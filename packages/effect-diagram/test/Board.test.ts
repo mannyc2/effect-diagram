@@ -54,7 +54,7 @@ describe("a board, driven by TestSession", () => {
       yield* still.drag(card, yield* doneAt(still))
       const s = yield* still.state
       // The pointer only hovers.
-      const told = tags(still.events()).filter((t) => t !== "Hovered")
+      const told = tags(yield* still.events).filter((t) => t !== "Hovered")
       expect([s.selection, s.drag, s.version, told]).toEqual([[], undefined, 0, []])
       // The same board with the type's drags: the press selects the card.
       const live = yield* TestSession.make(Kanban)(board, { animate: false })
@@ -73,7 +73,7 @@ describe("a board, driven by TestSession", () => {
       const card = yield* s.at("cards/docs")
       yield* s.drag(card, { x: card.x, y: card.y + 30 }, { release: false })
       yield* s.release(card)
-      expect([asked.length, tags(s.events())]).toEqual([0, []])
+      expect([asked.length, tags(yield* s.events)]).toEqual([0, []])
       yield* s.drag(card, yield* doneAt(s), { release: false })
       const choice = (yield* s.state).drag?.frame.choice
       expect(choice?.label).toBe("Move Write the docs into Done")
@@ -81,7 +81,7 @@ describe("a board, driven by TestSession", () => {
       expect(asked).toEqual([{ target: "model", patch: choice?.patch, by: "user", next: (yield* s.state).model }])
       const after = yield* s.state
       expect([columnOf(after.model, "docs"), after.version, after.canUndo]).toEqual(["done", 1, true])
-      expect(s.events().filter((e) => e._tag === "Edited")).toEqual([
+      expect((yield* s.events).filter((e) => e._tag === "Edited")).toEqual([
         { _tag: "Edited", version: 1, patch: choice?.patch, by: "user" }
       ])
       yield* s.board.undo
@@ -120,9 +120,9 @@ describe("a board, driven by TestSession", () => {
       yield* s.move(yield* doneAt(s))
       yield* s.release(yield* doneAt(s))
       const after = yield* s.state
-      const told = tags(s.events()).filter((t) => t !== "Hovered")
+      const told = tags(yield* s.events).filter((t) => t !== "Hovered")
       expect([after.version, columnOf(after.model, "docs"), told]).toEqual([0, "todo", ["Refused"]])
-      expect(s.frames().at(-1)).toEqual(st0.scene)
+      expect((yield* s.frames).at(-1)).toEqual(st0.scene)
     })))
 
   // Feature 8 (today's BoardDrag:135): the drag as data a page can write down and read back, dropping the same.
@@ -198,16 +198,16 @@ describe("a board, driven by TestSession", () => {
       const plan = Motion.between(from, to, { duration: 200 })
       // Nothing moves until the clock does.
       yield* s.settle
-      expect(s.frames()).toEqual([plan.at(0)])
+      expect(yield* s.frames).toEqual([plan.at(0)])
       yield* s.frame(100)
-      expect(s.frames().length).toBe(7)
-      expect(s.frames().at(-1)).toEqual(plan.at(96))
+      expect((yield* s.frames).length).toBe(7)
+      expect((yield* s.frames).at(-1)).toEqual(plan.at(96))
       yield* s.frame(100)
-      expect(s.frames().at(-1)).not.toEqual(to)
+      expect((yield* s.frames).at(-1)).not.toEqual(to)
       yield* s.frame(16)
-      expect([s.frames().length, s.frames().at(-1)]).toEqual([14, to])
+      expect([(yield* s.frames).length, (yield* s.frames).at(-1)]).toEqual([14, to])
       yield* s.frame(500)
-      expect(s.frames().length).toBe(14)
+      expect((yield* s.frames).length).toBe(14)
     })))
 
   // Feature 51 (today's BoardUpdate:353): a reader who asks for less motion sees no part travel, the change's
@@ -220,10 +220,10 @@ describe("a board, driven by TestSession", () => {
       const to = (yield* s.state).scene
       const plan = Motion.reduced(Motion.between(from, to, { duration: 200 }))
       yield* s.frame(208)
-      expect(s.frames()).toEqual([...Array.from({ length: 13 }, (_, i) => plan.at(i * 16)), to])
+      expect(yield* s.frames).toEqual([...Array.from({ length: 13 }, (_, i) => plan.at(i * 16)), to])
       // The card is only ever where it was (fading out) or where it lands (fading in).
       const at = new Set([from, to].map((scene) => JSON.stringify(box(scene, "cards/docs/box"))))
-      const seen = s.frames().flatMap((f) =>
+      const seen = (yield* s.frames).flatMap((f) =>
         f.marks.flatMap((m) =>
           (m.id === "cards/docs/box" || m.id === "cards/docs/box~from") && m._tag === "Rect"
             ? [JSON.stringify({ x: m.x, y: m.y, width: m.width, height: m.height })]
@@ -243,9 +243,9 @@ describe("a board, driven by TestSession", () => {
       yield* s.drag(card, yield* doneAt(s), { release: false })
       // The branch changed on the way: the board plays from the scene on screen to the new state's, for 120 ms.
       const target = (yield* s.state).drag?.frame.scene
-      const before = s.frames().length
+      const before = (yield* s.frames).length
       yield* s.frame(48)
-      const mid = s.frames().slice(before)
+      const mid = (yield* s.frames).slice(before)
       expect(mid.length).toBe(3)
       for (const f of mid) {
         expect(f).not.toEqual(target)
@@ -254,24 +254,24 @@ describe("a board, driven by TestSession", () => {
         )
       }
       yield* s.frame(100)
-      expect(s.frames().at(-1)).toEqual(target)
+      expect((yield* s.frames).at(-1)).toEqual(target)
       // The drop travels from where it was let go to its place over 200 ms.
       yield* s.release(yield* doneAt(s))
       const landed = (yield* s.state).scene
       yield* s.frame(100)
-      expect(s.frames().at(-1)).not.toEqual(landed)
+      expect((yield* s.frames).at(-1)).not.toEqual(landed)
       yield* s.frame(116)
-      expect(s.frames().at(-1)).toEqual(landed)
+      expect((yield* s.frames).at(-1)).toEqual(landed)
       // A cancel puts the part back, travelling home, and lands nothing.
       const home = landed
       yield* s.drag(yield* s.at("cards/docs"), { x: 20, y: 20 }, { release: false })
       yield* s.frame(200)
       yield* s.cancel
       yield* s.frame(100)
-      expect(s.frames().at(-1)).not.toEqual(home)
+      expect((yield* s.frames).at(-1)).not.toEqual(home)
       yield* s.frame(116)
-      expect(s.frames().at(-1)).toEqual(home)
-      expect([(yield* s.state).version, tags(s.events()).filter((t) => t === "Edited").length]).toEqual([1, 1])
+      expect((yield* s.frames).at(-1)).toEqual(home)
+      expect([(yield* s.state).version, tags(yield* s.events).filter((t) => t === "Edited").length]).toEqual([1, 1])
       expect(start).not.toEqual(home)
     })))
 
@@ -286,7 +286,7 @@ describe("a board, driven by TestSession", () => {
       yield* s.move({ x: -50, y: -50 })
       yield* s.move({ x: -60, y: -50 })
       expect((yield* s.state).hover).toBe(undefined)
-      expect(s.events()).toEqual([{ _tag: "Hovered", part: "cards/docs" }, { _tag: "Hovered", part: undefined }])
+      expect(yield* s.events).toEqual([{ _tag: "Hovered", part: "cards/docs" }, { _tag: "Hovered", part: undefined }])
     })))
 
   // Feature 44 (today's BoardUpdate:122): the arrows, Home and End walk the parts in reading order; an end stops.
@@ -325,13 +325,13 @@ describe("a board, driven by TestSession", () => {
       expect(yield* s.board.edit([{ op: "replace", path: "/nodes/2/label", value: "C2" }], { base: 0 })).toBe(2)
       expect(yield* s.board.edit([{ op: "replace", path: "/nodes/a/label", value: "A2" }], { base: 0 })).toBe(3)
       expect((yield* s.state).model.nodes.map((n) => `${n.id} ${n.label}`)).toEqual(["z Z", "a A2", "b B", "c C2"])
-      const edited = s.events().flatMap((e) => (e._tag === "Edited" ? [e.patch[0]?.path] : []))
+      const edited = (yield* s.events).flatMap((e) => (e._tag === "Edited" ? [e.patch[0]?.path] : []))
       expect(edited).toEqual(["/nodes/0", "/nodes/3/label", "/nodes/a/label"])
       // A line removed since version 3 cannot be relabelled by its old position; a version not reached is refused.
       expect(yield* s.board.edit([{ op: "remove", path: "/edges/1" }], { base: 3 })).toBe(4)
       yield* Effect.flip(s.board.edit([{ op: "replace", path: "/edges/1/label", value: "x" }], { base: 3 }))
       yield* Effect.flip(s.board.edit([{ op: "replace", path: "/title", value: "x" }], { base: 9 }))
-      const refused = s.events().flatMap((e) => (e._tag === "Refused" ? e.problems.map((p) => p.at) : []))
+      const refused = (yield* s.events).flatMap((e) => (e._tag === "Refused" ? e.problems.map((p) => p.at) : []))
       expect(refused).toEqual(["/edges/1/label", ""])
       expect((yield* s.state).version).toBe(4)
     })))

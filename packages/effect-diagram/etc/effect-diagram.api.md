@@ -25,6 +25,8 @@ import type * as JsonSchema from 'effect/JsonSchema';
 import * as Layer from 'effect/Layer';
 import { Literal } from 'effect/Schema';
 import { Literals } from 'effect/Schema';
+import * as McpProtocol from 'effect/ai/McpProtocol';
+import * as McpServer from 'effect/ai/McpServer';
 import { NullOr } from 'effect/Schema';
 import * as Optic from 'effect/Optic';
 import * as Option_2 from 'effect/Option';
@@ -114,6 +116,7 @@ declare namespace Agent {
         toolkit,
         toolkitLayer,
         McpOptions,
+        mcp,
         mcpStdio,
         mcpHttp,
         instructions,
@@ -3986,7 +3989,12 @@ declare namespace Look_4 {
 }
 
 // @public
-const make_10: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Board_4.Options<M> & NonNullable<Parameters<typeof BoardView>[2]>) => Effect.Effect<TestBoard<M>, Play.StepError, TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text_3.TextMetrics>;
+const make_10: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (session: TestSession_2<M>, options?: {
+    readonly name?: string | undefined;
+}) => Effect.Effect<TestAgent, never, Scope.Scope | Agent_2.Refs | Rpc.ToHandler<Agent_2.Verbs>>;
+
+// @public
+const make_11: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Board_4.Options<M> & NonNullable<Parameters<typeof BoardView>[2]>) => Effect.Effect<TestBoard<M>, Play.StepError, TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text_3.TextMetrics>;
 
 // @public
 const make_2: <S, Out>(options: {
@@ -4026,9 +4034,9 @@ const make_7: (options: {
 const make_8: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Board_4.Options<M>) => Effect.Effect<TestSession_2<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 // @public
-const make_9: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (session: TestSession_2<M>, options?: {
-    readonly name?: string | undefined;
-}) => Effect.Effect<TestAgent, never, Scope.Scope | Agent_2.Refs | Rpc.ToHandler<Agent_2.Verbs>>;
+const make_9: (motion: Motion_2.Timeline | Motion_2.Transition | Stream.Stream<Scene_2.Scene>, options?: {
+    readonly fps?: number | undefined;
+}) => Effect.Effect<TestMotion_2, never, Scope.Scope>;
 
 // @public
 const manual: Engine;
@@ -4060,6 +4068,15 @@ type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f
 
 // @public
 const MAX_ROWS = 10000;
+
+// @public
+const mcp: (options?: McpOptions) => {
+    name: string;
+    version: string;
+    instructions: string;
+    protocols: readonly [McpProtocol.ProtocolAdapter<"2025-11-25", McpProtocol.StatefulRuntimeDescriptor>, McpProtocol.ProtocolAdapter<"2025-06-18", McpProtocol.StatefulRuntimeDescriptor>, McpProtocol.ProtocolAdapter<"2025-03-26", McpProtocol.StatefulRuntimeDescriptor>, McpProtocol.ProtocolAdapter<"2024-11-05", McpProtocol.StatefulRuntimeDescriptor>];
+    registrations: Layer.Layer<never, never, McpServer.McpServer | Requirements>;
+};
 
 // @public
 const mcpHttp: (options?: McpOptions & {
@@ -6940,11 +6957,6 @@ const plan_2: (m: GitGraph) => Plan_2;
 // @public
 const play: <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>) => Stream.Stream<Scene_2.Scene, E, R>;
 
-// @public
-const play_2: (motion: Motion_2.Timeline | Motion_2.Transition | Stream.Stream<Scene_2.Scene>, options?: {
-    readonly fps?: number | undefined;
-}) => Effect.Effect<TestMotion_2, never, Scope.Scope>;
-
 declare namespace Png {
     export {
         PngError,
@@ -8849,6 +8861,7 @@ interface TestBoard<M> {
 declare namespace testing {
     export {
         TestSession,
+        TestTextMetrics,
         fixedText,
         arbitrary,
         LawOptions,
@@ -8875,14 +8888,14 @@ declare namespace testing_agent {
     export {
         Answer,
         TestAgent,
-        make_9 as make
+        make_10 as make
     }
 }
 
 declare namespace TestMotion {
     export {
         TestMotion_2 as TestMotion,
-        play_2 as play
+        make_9 as make
     }
 }
 
@@ -8890,7 +8903,7 @@ declare namespace TestMotion {
 interface TestMotion_2 {
     readonly advance: (ms: number) => Effect.Effect<Scene_2.Scene>;
     readonly done: Effect.Effect<boolean>;
-    readonly frames: () => ReadonlyArray<Scene_2.Scene>;
+    readonly frames: Effect.Effect<ReadonlyArray<Scene_2.Scene>>;
     readonly scene: Effect.Effect<Scene_2.Scene>;
 }
 
@@ -8912,10 +8925,10 @@ interface TestSession_2<M> {
         readonly steps?: number | undefined;
         readonly release?: boolean | undefined;
     }) => Effect.Effect<void>;
-    readonly events: () => ReadonlyArray<Board_4.Event>;
+    readonly events: Effect.Effect<ReadonlyArray<Board_4.Event>>;
     readonly frame: (ms?: number) => Effect.Effect<void>;
     // (undocumented)
-    readonly frames: () => ReadonlyArray<Scene_2.Scene>;
+    readonly frames: Effect.Effect<ReadonlyArray<Scene_2.Scene>>;
     // (undocumented)
     readonly key: (key: Key, shift?: boolean) => Effect.Effect<void>;
     readonly move: (at: Scene_2.Point) => Effect.Effect<void>;
@@ -8927,6 +8940,12 @@ interface TestSession_2<M> {
     // (undocumented)
     readonly state: Effect.Effect<Board_4.State<M>>;
 }
+
+// @public
+const TestTextMetrics: {
+    readonly make: (advance?: number) => Text_3.TextMetrics["Service"];
+    readonly layer: (advance?: number) => Layer.Layer<Text_3.TextMetrics>;
+};
 
 declare namespace Text_2 {
     export {
@@ -10593,7 +10612,7 @@ declare namespace ui {
 declare namespace ui_testing {
     export {
         TestBoard,
-        make_10 as make
+        make_11 as make
     }
 }
 

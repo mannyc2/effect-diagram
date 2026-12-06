@@ -75,30 +75,3 @@ it("serves guide, check, draw and edit; draw answers with a PNG to look at; mist
     mcp.close()
   }
 }, 60_000)
-
-it("serves the verbs it is asked for: diff and moves too; moves answers with a part's states", async () => {
-  const mcp = session("--verbs", "guide,check,draw,edit,diff,moves")
-  try {
-    await mcp.call("initialize", {
-      protocolVersion: "2025-11-25",
-      capabilities: {},
-      clientInfo: { name: "t", version: "0" }
-    })
-    mcp.notify("notifications/initialized")
-    const tools: ReadonlyArray<{ name: string }> = (await mcp.call("tools/list", {})).result.tools
-    expect(tools.map((t) => t.name).sort()).toEqual(["check", "diff", "draw", "edit", "guide", "moves"])
-    const flow = "flowchart\na \"Start\"\nb \"Mid\"\nc \"Other\"\nd \"End\"\na -> b\na -> c\nb -> d\nc -> d"
-    const moved = await mcp.call("tools/call", { name: "moves", arguments: { diagram: flow, part: "b" } })
-    expect(moved.result.isError).toBe(false)
-    expect(moved.result.structuredContent).toEqual({
-      problems: [],
-      choices: [{
-        key: expect.any(String),
-        label: "Move Mid after Other",
-        patch: [expect.objectContaining({ op: "add" })]
-      }]
-    })
-  } finally {
-    mcp.close()
-  }
-}, 60_000)

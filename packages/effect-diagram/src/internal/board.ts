@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FiberHandle from "effect/FiberHandle"
+import * as Latch from "effect/Latch"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
@@ -151,8 +152,15 @@ interface Live<M, E> {
   /** The transition playing, if any, and whether it is computing a frame (not waiting for the next). */
   play?: object | undefined
   busy: boolean
+  /** Open when `pending === 0 && !busy`; awaited by `TestSession.settle` instead of busy-spinning. */
+  readonly settled: Latch.Latch
   /** What presses cost (`TestBoard`): the draws run, a drag's renders among them, and the states the last press reached. */
   readonly cost: { draws: number; reached: number }
+}
+
+const syncLatch = <M, E>(live: Live<M, E>) => {
+  if (live.pending === 0 && !live.busy) live.settled.openUnsafe()
+  else live.settled.closeUnsafe()
 }
 
 /** Every event and frame, oldest first, as they happen (for `TestSession`). */
@@ -191,6 +199,7 @@ const play = <M, E>(live: Live<M, E>, to: () => Scene.Scene, motion?: Motion.Tra
     const token = {}
     live.play = token
     live.busy = true
+    syncLatch(live)
     const frames = Effect.gen(function*() {
       if (live.options.animate !== false) {
         const full = Motion.between(live.onScreen, to(), { duration: 200, ...motion })
@@ -199,8 +208,10 @@ const play = <M, E>(live: Live<M, E>, to: () => Scene.Scene, motion?: Motion.Tra
         for (let at = 0; at < t.duration; at = (yield* Clock.currentTimeMillis) - t0) {
           yield* emit(live, keep(t.at(at), to(), part))
           live.busy = false
+          syncLatch(live)
           yield* Effect.sleep(16)
           live.busy = true
+          syncLatch(live)
         }
       }
       yield* emit(live, to())
@@ -208,6 +219,7 @@ const play = <M, E>(live: Live<M, E>, to: () => Scene.Scene, motion?: Motion.Tra
       if (live.play !== token) return
       live.play = undefined
       live.busy = false
+      syncLatch(live)
     })))
     return Effect.asVoid(FiberHandle.run(live.playing, frames))
   })
@@ -571,7 +583,11 @@ export const make = <M, E>(
   model: M,
   options: Options<M>,
   log?: Log
-): Effect.Effect<{ readonly board: Board<M>; readonly idle: () => boolean }, never, Scope.Scope | Text.TextMetrics> =>
+): Effect.Effect<
+  { readonly board: Board<M>; readonly idle: () => boolean; readonly settled: Latch.Latch },
+  never,
+  Scope.Scope | Text.TextMetrics
+> =>
   Effect.gen(function*() {
     const services = yield* Effect.context<Text.TextMetrics>()
     const look = options.look ?? Look.standard
@@ -606,13 +622,21 @@ export const make = <M, E>(
       moves: new WeakMap(),
       cost: { draws: 0, reached: 0 },
       pending: 0,
-      busy: false
+      busy: false,
+      settled: Latch.makeUnsafe(true)
     }
     const mailbox = yield* Queue.unbounded<Input>()
     const resizing = yield* FiberHandle.make<void, never>()
     const next = Effect.flatMap(
       Queue.take(mailbox),
-      (input) => Effect.ensuring(handle(live, input), Effect.sync(() => void (live.pending -= 1)))
+      (input) =>
+        Effect.ensuring(
+          handle(live, input),
+          Effect.sync(() => {
+            live.pending -= 1
+            syncLatch(live)
+          })
+        )
     )
     yield* Effect.forkScoped(Effect.forever(next))
     const back = (from: Array<Step>, record: "undo" | "redo") =>
@@ -642,7 +666,12 @@ export const make = <M, E>(
       undo: back(live.done, "undo"),
       redo: back(live.undone, "redo"),
       select: (selection) => set(live, { selection }),
-      input: (event) => Effect.suspend(() => (live.pending += 1, Effect.asVoid(Queue.offer(mailbox, event)))),
+      input: (event) =>
+        Effect.suspend(() => {
+          live.pending += 1
+          syncLatch(live)
+          return Effect.asVoid(Queue.offer(mailbox, event))
+        }),
       resize: (width, measured) =>
         FiberHandle.run(resizing, reform(width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid),
       snapshot: Effect.map(SubscriptionRef.get(live.ref), (s) => ({
@@ -664,5 +693,5 @@ export const make = <M, E>(
       pin: options.pin === true,
       cost: () => ({ ...live.cost })
     })
-    return { board, idle }
+    return { board, idle, settled: live.settled }
   })

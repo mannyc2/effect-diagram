@@ -104,9 +104,14 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
     })
     const root = yield* TestHost.mount(Page, {})
     const ui = Effect.provide(TestHost.settle, context)
-    const settle = Effect.all([ui, session.settle, ui, session.settle, ui], { concurrency: 1, discard: true })
+    let frameCount = 0
+    const syncFrames = Effect.tap(session.frames, (f) => Effect.sync(() => void (frameCount = f.length)))
+    const settle = Effect.all([ui, session.settle, ui, session.settle, ui, syncFrames], {
+      concurrency: 1,
+      discard: true
+    })
     yield* settle
-    const counts = () => ({ ...(viewOf(board)?.cost() ?? { draws: 0, reached: 0 }), frames: session.frames().length })
+    const counts = () => ({ ...(viewOf(board)?.cost() ?? { draws: 0, reached: 0 }), frames: frameCount })
     let base = counts()
     const act = (send: Effect.Effect<void>): Effect.Effect<void, Play.StepError> =>
       Effect.suspend(() => {

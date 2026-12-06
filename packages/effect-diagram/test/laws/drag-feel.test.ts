@@ -2,7 +2,7 @@
  * The feel laws (U-drag-algebra) by the drag fuzzer, for every built-in type that drags. `dragFeel` lands the
  * renders nearest first, in a random order and slower than the pointer, by turns; each law must check something.
  */
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Testing from "effect-diagram/testing"
@@ -37,7 +37,7 @@ const expectAll = (results: ReadonlyArray<Testing.LawResult>, laws: ReadonlyArra
 
 const always = ["reach", "still", "small", "order", "escape"]
 
-describe("the feel laws, by the drag fuzzer", () => {
+layer(Testing.TestTextMetrics.layer())("the feel laws, by the drag fuzzer", (it) => {
   it.effect(
     "hold for the generated drags of a flowchart: ranks, groups in groups, the rail",
     () =>
@@ -46,14 +46,14 @@ describe("the feel laws, by the drag fuzzer", () => {
         const grid = { ...branching(12), layout: { engine: "grid" } } as Model
         const models = [branching(14), nested(14), rail, grid].map((m) => m as Model)
         expectAll(yield* Testing.dragFeel(Flowchart, { models, runs: 48 }), always)
-      }).pipe(Effect.provide(Testing.fixedText())),
+      }),
     240_000
   )
 
   it.effect("follow: a free move keeps the grabbed point under the pointer", () =>
     Effect.gen(function*() {
       expectAll(yield* Testing.dragFeel(Flowchart, { models: [free(8) as Model], runs: 12 }), [...always, "follow"])
-    }).pipe(Effect.provide(Testing.fixedText())), 120_000)
+    }), 120_000)
 
   it.effect("blend: between moves every mark continuously", () =>
     Effect.gen(function*() {
@@ -65,28 +65,33 @@ describe("the feel laws, by the drag fuzzer", () => {
           )
       const results = yield* Testing.dragFeel(Flowchart, { models: [branching(10) as Model], runs: 12, drag: blend })
       expectAll(results, ["reach", "still", "blend"])
-    }).pipe(Effect.provide(Testing.fixedText())), 120_000)
+    }), 120_000)
 
   // The types whose drags reach a state: pie's and sankey's values, quadrant's points and single-series xychart rows
   // are varies; radar and venn drag nothing.
-  const feel = <M, E>(name: string, type: Diagram.Diagram<M, E>) =>
-    it.effect(`hold for ${name}'s generated drags, on its example and generated models`, () =>
+  const feelTypes: ReadonlyArray<readonly [string, Diagram.Any]> = [
+    ["EventModeling", EventModeling],
+    ["Gantt", Gantt],
+    ["GitGraph", GitGraph],
+    ["Ishikawa", Ishikawa],
+    ["Journey", Journey],
+    ["Kanban", Kanban],
+    ["Mindmap", Mindmap],
+    ["Pie", Pie],
+    ["QuadrantChart", QuadrantChart],
+    ["Sankey", Sankey],
+    ["Sequence", Sequence],
+    ["Timeline", Timeline],
+    ["Treemap", Treemap],
+    ["TreeView", TreeView],
+    ["XyChart", XyChart]
+  ]
+  it.effect.each(feelTypes)(
+    "hold for %s's generated drags, on its example and generated models",
+    ([, type]) =>
       Effect.gen(function*() {
         expectAll(yield* Testing.dragFeel(type, { runs: 8 }), ["reach", "still", "small"])
-      }).pipe(Effect.provide(Testing.fixedText())), 240_000)
-  feel("EventModeling", EventModeling)
-  feel("Gantt", Gantt)
-  feel("GitGraph", GitGraph)
-  feel("Ishikawa", Ishikawa)
-  feel("Journey", Journey)
-  feel("Kanban", Kanban)
-  feel("Mindmap", Mindmap)
-  feel("Pie", Pie)
-  feel("QuadrantChart", QuadrantChart)
-  feel("Sankey", Sankey)
-  feel("Sequence", Sequence)
-  feel("Timeline", Timeline)
-  feel("Treemap", Treemap)
-  feel("TreeView", TreeView)
-  feel("XyChart", XyChart)
+      }),
+    240_000
+  )
 })

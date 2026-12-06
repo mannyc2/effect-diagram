@@ -88,7 +88,16 @@ const fixedMeasure = (advance: number): Text.Measure => (run) => {
 
 const fixed = (advance: number) => Text.TextMetrics.of({ prepare: () => Effect.succeed(fixedMeasure(advance)) })
 
-/** A fixed advance per character (8 px at 16 px by default): deterministic layouts for snapshots. */
+/**
+ * Deterministic fixed-advance `TextMetrics` test service (8 px at 16 px by default),
+ * following `effect/testing/TestClock` (`make` + `layer`).
+ */
+export const TestTextMetrics = {
+  make: (advance = 8): Text.TextMetrics["Service"] => fixed(advance),
+  layer: (advance = 8): Layer.Layer<Text.TextMetrics> => Layer.succeed(Text.TextMetrics, fixed(advance))
+} as const
+
+/** Alias for `TestTextMetrics.layer`. */
 export const fixedText = (advance = 8): Layer.Layer<Text.TextMetrics> => Layer.succeed(Text.TextMetrics, fixed(advance))
 
 const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown =>

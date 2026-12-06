@@ -17,6 +17,7 @@ import { Pie } from "effect-diagram/types/pie"
 import { mermaid as pie } from "effect-diagram/types/pie/mermaid"
 import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
 import { mermaid as timeline } from "effect-diagram/types/timeline/mermaid"
+import * as McpTest from "effect/ai/McpTest"
 import * as Skill from "effect/ai/Skill"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -286,7 +287,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
         version,
         problems: [expect.objectContaining({ message: "the page refused the change" })]
       })
-      expect(session.events()).toEqual([{ _tag: "Refused", patch: DOCS.patch, problems: [], by: "agent:planner" }])
+      expect(yield* session.events).toEqual([{ _tag: "Refused", patch: DOCS.patch, problems: [], by: "agent:planner" }])
       expect(columnOf((yield* session.state).model, "docs")).toBe("todo")
     }))
 
@@ -297,7 +298,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       const { ref } = yield* agent.look
       const [move] = (yield* agent.verbs.moves({ diagram: { ref }, part: "docs" })).choices
       expect(yield* agent.propose(move?.patch ?? [])).toEqual({ ok: true, version: 1, problems: [] })
-      expect(session.events()).toContainEqual({ _tag: "Edited", version: 1, patch: DOCS.patch, by: "agent:test" })
+      expect(yield* session.events).toContainEqual({ _tag: "Edited", version: 1, patch: DOCS.patch, by: "agent:test" })
       const now = yield* agent.look
       expect(now.version).toBe(1)
       expect((yield* agent.verbs.moves({ diagram: { ref: now.ref }, part: "docs" })).choices.map((c) => c.label))
@@ -306,4 +307,45 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       const stale = yield* agent.propose([{ op: "remove", path: "/cards/nope" }], 0)
       expect([stale.ok, stale.version]).toEqual([false, 1])
     }))
+})
+
+layer(host)("Agent.mcp via McpTest", (it) => {
+  it.effect("lists default and requested verbs and runs draw/check/moves in memory", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const defaults = Agent.mcp()
+      const client = yield* McpTest.makeClient(defaults.registrations, {
+        name: defaults.name,
+        version: defaults.version,
+        instructions: defaults.instructions,
+        protocols: defaults.protocols
+      })
+      const listed = yield* client.listTools({})
+      expect(listed.tools.map((t) => t.name).sort()).toEqual(["check", "draw", "edit", "guide"])
+      const checked = yield* client.callTool({ name: "check", arguments: { diagram: 5 } })
+      expect(checked.isError).toBe(false)
+      expect(checked.structuredContent).toMatchObject({ ok: false, problems: [{ code: "wrong-value" }] })
+
+      const full = Agent.mcp({ verbs: ["guide", "check", "draw", "edit", "diff", "moves"] })
+      const allClient = yield* McpTest.makeClient(full.registrations, {
+        name: full.name,
+        version: full.version,
+        instructions: full.instructions,
+        protocols: full.protocols
+      })
+      expect((yield* allClient.listTools({})).tools.map((t) => t.name).sort()).toEqual([
+        "check",
+        "diff",
+        "draw",
+        "edit",
+        "guide",
+        "moves"
+      ])
+      const flow = "flowchart\na \"Start\"\nb \"Mid\"\nc \"Other\"\nd \"End\"\na -> b\na -> c\nb -> d\nc -> d"
+      const moved = yield* allClient.callTool({ name: "moves", arguments: { diagram: flow, part: "b" } })
+      expect(moved.isError).toBe(false)
+      expect(moved.structuredContent).toMatchObject({
+        problems: [],
+        choices: [{ label: "Move Mid after Other" }]
+      })
+    })))
 })

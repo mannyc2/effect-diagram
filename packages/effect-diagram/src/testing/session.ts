@@ -49,8 +49,8 @@ export interface TestSession<M> {
   /** The middle of a part's main mark on the board's scene. */
   readonly at: (part: string) => Effect.Effect<Scene.Point>
   /** Every event and every frame so far, oldest first. */
-  readonly events: () => ReadonlyArray<Board.Event>
-  readonly frames: () => ReadonlyArray<Scene.Scene>
+  readonly events: Effect.Effect<ReadonlyArray<Board.Event>>
+  readonly frames: Effect.Effect<ReadonlyArray<Scene.Scene>>
 }
 
 /** A board for a model, driven by a TestSession for the life of the scope. */
@@ -61,11 +61,12 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
 ): Effect.Effect<TestSession<M>, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
     const log: Live.Log = { events: [], frames: [] }
-    const { board, idle } = yield* Live.make(diagram, model, options ?? {}, log)
-    // Idle twice running: a fiber the last step forked has started and suspended.
+    const { board, idle, settled } = yield* Live.make(diagram, model, options ?? {}, log)
+    // Wait on the board's idle latch, then confirm twice after yielding so newly forked drag fibers suspend.
     const settle = Effect.gen(function*() {
       for (let quiet = 0, n = 0; quiet < 2; n++) {
-        if (n > 1_000_000) return yield* Effect.die(new Error("the board did not settle"))
+        if (n > 100_000) return yield* Effect.die(new Error("the board did not settle"))
+        yield* settled.await
         quiet = idle() ? quiet + 1 : 0
         yield* Effect.yieldNow
       }
@@ -106,7 +107,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
           const b = Scenes.bounds([m])
           return Effect.succeed({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
         }),
-      events: () => log.events,
-      frames: () => log.frames
+      events: Effect.sync(() => log.events),
+      frames: Effect.sync(() => log.frames)
     }
   })

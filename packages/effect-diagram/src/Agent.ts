@@ -725,6 +725,12 @@ const mcpBase = (options: McpOptions | undefined) => {
 }
 
 /**
+ * The MCP server registrations and protocol configuration, ready for `effect/ai/McpTest.makeClient` or custom transports.
+ * @stability unstable
+ */
+export const mcp = (options?: McpOptions) => mcpBase(options)
+
+/**
  * The MCP server over stdio (`effect-diagram mcp`).
  * @stability unstable
  */

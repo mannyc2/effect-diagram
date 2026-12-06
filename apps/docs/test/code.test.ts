@@ -343,7 +343,7 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
         yield* s.release(to)
         const rust = yield* s.at("points/Rust")
         yield* s.drag(rust, { x: rust.x - 100, y: rust.y + 100 })
-        const told = s.events().filter((e) => e._tag === "Edited" || e._tag === "Refused")
+        const told = (yield* s.events).filter((e) => e._tag === "Edited" || e._tag === "Refused")
         return { to, held: held && Scene.bounds([held]), told, state: yield* s.state }
       }).pipe(
         Effect.scoped,

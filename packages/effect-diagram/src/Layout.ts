@@ -40,11 +40,14 @@ export const Side = /*#__PURE__*/ Schema.Literals(["before", "after", "start", "
 export type Side = typeof Side.Type
 
 /** Parts by id (`review`, or `nodes/review` when ids repeat across collections) or by selector. */
-export const Targets = /*#__PURE__*/ Schema.Union([/*#__PURE__*/ Schema.Array(Schema.String), Part.Select])
-export type Targets = typeof Targets.Type
+export type Targets = ReadonlyArray<string> | Part.Select
+export const Targets: Schema.Codec<Targets, Targets> = /*#__PURE__*/ Schema.Union([
+  /*#__PURE__*/ Schema.Array(Schema.String),
+  Part.Select
+])
 
 /** A layout rule. Every rule is JSON: in a model's `layout`, a file, Mermaid front matter, props, or an agent's edit. */
-export const Rule = /*#__PURE__*/ Schema.TaggedUnion({
+const RuleSchema = /*#__PURE__*/ Schema.TaggedUnion({
   /** Fix a part on one axis or both, in px from the drawing's origin; with `form`, only in that form. */
   Pin: {
     part: Schema.String,
@@ -101,11 +104,21 @@ export const Rule = /*#__PURE__*/ Schema.TaggedUnion({
     aspect: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
   }
 })
-export type Rule = typeof Rule.Type
+export type Rule = typeof RuleSchema.Type
+export const Rule: Schema.Codec<Rule, Rule> = RuleSchema
 export type Tag = Rule["_tag"]
 
 /** What a model, a file or a draw may ask of layout. Absent keys are the library's to decide, per width. */
-export const Settings = /*#__PURE__*/ Schema.Struct({
+export interface Settings {
+  readonly engine?: string | undefined
+  readonly direction?: Direction | undefined
+  readonly spacing?: { readonly node?: number | undefined; readonly rank?: number | undefined } | undefined
+  readonly routes?: "curved" | "orthogonal" | "straight" | undefined
+  readonly edgeLabels?: "inline" | "beside" | "notes" | undefined
+  readonly forms?: ReadonlyArray<string> | undefined
+  readonly rules?: ReadonlyArray<Rule> | undefined
+}
+export const Settings: Schema.Codec<Settings, Settings> = /*#__PURE__*/ Schema.Struct({
   engine: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   /**
    * Honoured wherever the drawing fits. At a width where it would scroll, the fitting ladder turns it and reports
@@ -125,7 +138,6 @@ export const Settings = /*#__PURE__*/ Schema.Struct({
   forms: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String)),
   rules: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Rule))
 }).annotate({ identifier: "LayoutSettings" })
-export type Settings = typeof Settings.Type
 
 /** Later settings win per key; rules concatenate, and a later rule wins for the dimensions it places. */
 export const combiner: Combiner.Combiner<Settings> = /*#__PURE__*/ Combiner.make((a, b) => {

@@ -46,22 +46,50 @@ export interface Entry {
   readonly file: string
 }
 
-/** Every concrete export of every package (patterns and nulls skipped), with its source file. */
+// Expands a single-wildcard export pattern (such as `./types/*` -> `./src/types/*/index.ts`) against files on disk.
+const expandPattern = (pkg: Package, subpath: string, source: string): ReadonlyArray<Entry> => {
+  const star = source.indexOf("*")
+  if (star < 0) return []
+  const dir = path.join(pkg.dir, source.slice(0, star))
+  const tail = source.slice(star + 1)
+  if (!fs.existsSync(dir)) return []
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(dir, d.name, tail.replace(/^\/+/, ""))))
+    .map((d) => d.name)
+    .sort()
+    .map((name) => {
+      const concrete = subpath.replace("*", name)
+      return {
+        subpath: concrete,
+        row: pkg.name === "effect-diagram" ? concrete : `${pkg.name} ${concrete}`,
+        pkg,
+        file: path.join(dir, name, tail.replace(/^\/+/, ""))
+      }
+    })
+}
+
+/** Every concrete export of every package (wildcards expanded from disk, nulls skipped), with its source file. */
 export const entries = (root = ROOT): ReadonlyArray<Entry> =>
   packages(root).flatMap((pkg) => {
     const exports = pkg.json.exports
     if (exports === undefined || exports === null) return []
     const map: Record<string, unknown> = typeof exports === "string" || SOURCE in exports ? { ".": exports } : exports
-    return Object.entries(map).flatMap(([subpath, value]) => {
-      if (subpath.includes("*") || value === null) return []
+    const out = Object.entries(map).flatMap(([subpath, value]) => {
+      if (value === null) return []
       const source = sourceOf(value)
       if (source === undefined || !source.startsWith("./src/")) return []
+      if (subpath.includes("*")) return expandPattern(pkg, subpath, source)
       return [{
         subpath,
         row: pkg.name === "effect-diagram" ? subpath : `${pkg.name} ${subpath}`,
         pkg,
         file: path.join(pkg.dir, source)
       }]
+    })
+    return out.sort((a, b) => {
+      const at = a.subpath.startsWith("./types/")
+      const bt = b.subpath.startsWith("./types/")
+      return at && bt ? a.subpath.localeCompare(b.subpath) : 0
     })
   })
 

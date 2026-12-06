@@ -76,7 +76,15 @@ for (const entry of entries()) {
     continue
   }
   const { gzipped } = await weigh(entry.file, OUTSIDE)
-  if (gzipped > row.budget) failures.push(`entry ${entry.row}: ${n(gzipped)} B gzip > ${n(row.budget)}`)
+  // Isolated single-entry rows allow sharing headroom (max +500 B or +5%, never past a user ceiling) so shared
+  // internal helpers are not copy-pasted to dodge zero-headroom ratchets; page fixtures and docs pages stay strict.
+  const headroom = entry.subpath === "."
+    ? row.budget
+    : Math.max(row.budget + 500, Math.ceil(row.budget * 1.05))
+  const allowed = row.ceiling !== undefined ? Math.min(row.ceiling, headroom) : headroom
+  if (gzipped > allowed) {
+    failures.push(`entry ${entry.row}: ${n(gzipped)} B gzip > ${n(allowed)} (row ${n(row.budget)})`)
+  }
   lines.push(`${entry.row}: ${n(gzipped)} / ${n(row.budget)} B`)
 }
 

@@ -301,7 +301,12 @@ export const fromPointer =
   }
 
 /** One field test: equal to a value, one of some values, or within a range. */
-export const Test = /*#__PURE__*/ Schema.Union([
+export type Test =
+  | { readonly is: Schema.Json }
+  | { readonly in: ReadonlyArray<Schema.Json> }
+  | { readonly from?: number | undefined; readonly to?: number | undefined }
+
+export const Test: Schema.Codec<Test, Test> = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.Struct({ is: Schema.Json }),
   /*#__PURE__*/ Schema.Struct({ in: /*#__PURE__*/ Schema.Array(Schema.Json) }),
   /*#__PURE__*/ Schema.Struct({
@@ -316,7 +321,22 @@ export const Test = /*#__PURE__*/ Schema.Union([
  *
  * `{ "collection": "nodes", "where": { "status": { "is": "blocked" } } }` picks the blocked nodes.
  */
-export const Select = /*#__PURE__*/ Schema.Struct({
+export interface Select {
+  /** A diagram type's name, for looks shared across types. */
+  readonly type?: string | undefined
+  readonly collection?: string | undefined
+  /** A mark role from the scene: node, edge, label, group, lane, axis, series, legend, title... */
+  readonly role?: string | undefined
+  readonly ids?: ReadonlyArray<string> | undefined
+  /** A class the model gives a part (Mermaid `classDef`, or a `class` field). */
+  readonly class?: string | undefined
+  /** Field tests on the part's model data; all must pass. */
+  readonly where?: Readonly<Record<string, Test>> | undefined
+  /** A presenter state: selected, hovered, dragging, candidate, provisional, or one the page names. */
+  readonly state?: string | undefined
+}
+
+export const Select: Schema.Codec<Select, Select> = /*#__PURE__*/ Schema.Struct({
   /** A diagram type's name, for looks shared across types. */
   type: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   collection: /*#__PURE__*/ Schema.optionalKey(Schema.String),
@@ -330,8 +350,6 @@ export const Select = /*#__PURE__*/ Schema.Struct({
   /** A presenter state: selected, hovered, dragging, candidate, provisional, or one the page names. */
   state: /*#__PURE__*/ Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "Select" })
-
-export type Select = typeof Select.Type
 
 /** The parts a selector picks, in model order (`role` and `state` are ignored here; they narrow marks). */
 export const select = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, selector: Select): ReadonlyArray<Ref> =>

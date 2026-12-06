@@ -1,0 +1,12 @@
+.note {
+  margin: var(--space-5) 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--rule-2);
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font: var(--type-small);
+}
+.note[data-tone="warning"] { border-left-color: var(--warn); }
+.note > :first-child { margin-top: 0; }
+.note > :last-child { margin-bottom: 0; }

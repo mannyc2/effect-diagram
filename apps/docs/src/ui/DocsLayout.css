@@ -1,0 +1,7 @@
+.docs-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-9); align-items: start; }
+.docs-layout-nav { position: sticky; top: 88px; max-height: calc(100vh - 112px); overflow-y: auto; margin-left: calc(-1 * var(--space-3)); }
+.docs-layout-body { min-width: 0; }
+@media (max-width: 860px) {
+  .docs-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .docs-layout-nav { position: static; max-height: none; margin: 0; padding-bottom: var(--space-5); border-bottom: 1px solid var(--rule); }
+}

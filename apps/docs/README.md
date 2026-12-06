@@ -82,6 +82,7 @@ drawings, `bun run test --project docs -u` writes them again, and the diff shows
 `test/pages.test.ts` renders the guide and the type pages, decodes their documents and finds every anchor on the page.
 `test/search.test.ts` covers the gallery's search, and `test/alt.test.ts` its cards' alt text.
 `test/room.test.ts` covers the room's morph on the flowchart's forms.
+`test/design.test.ts` holds the design system to its contract (below).
 The character's tests are below.
 
 ## The pages
@@ -99,6 +100,58 @@ Each route has a `.md` twin (`/e/<id>.md`), and `/llms.txt` lists them.
 Guides and type pages are page documents (`src/Page.ts`): blocks with ids, which step 14's JSON Patch edits. A
 drawing's marks carry `data-mark`, so `<block>#<part>` points at a part of a drawing. A guide's code block names the
 file it shows (`runs`), and the tests run that file, so the code on the page is code that runs.
+
+## The design system
+
+The pages being redesigned are built from `src/ui`: the foundations (`tokens.ts`: colours in both schemes, type,
+space, corners, shadows, motion), a ground stylesheet (`base.css`, which styles elements and no class), and a
+component per module, each beside its own stylesheet (`Button.ts`, `Button.css`). The build writes them, in that
+order, into `assets/ui.css`; the pages built from them load it instead of `site.css`, which the other pages keep
+until they are rebuilt.
+
+`/design` presents it, as its own documentation: the foundations, drawn with the custom properties themselves, then
+a page for each component (`/design/<name>`) that draws it in every value of every variant, its examples and its
+props. No link leads there, and its pages ask not to be indexed. A component that holds a page's landmarks (`Page`,
+`Navbar`, `Footer`) is drawn as a page of its own in a frame (`/design/frames/`), and again at a phone's width.
+
+A component is a view function of `h` and its props, and a `spec` made with `define` (`src/ui/Design.ts`):
+
+```ts
+export const spec = define<ButtonProps>()({
+  name: "Button",
+  group: "Primitives",
+  summary: "An action, or a link drawn as one.",
+  variants: { variant: ["primary", "quiet", "ghost"], size: ["md", "sm"] },
+  data: ["icon"],
+  props: { label: { type: "string", about: "What it does, in words: the label is its name." } /* and the rest */ },
+  demo: (h, choice) => Button(h, { label: "Open in the playground", href: "/play", ...choice })
+})
+```
+
+A variant is a prop whose values are a finite set (string literals or a boolean), and its values go in a data
+attribute (`data-variant="quiet"`), never in a class. The type check refuses a spec whose `variants` leave a value
+out; a finite prop that is content rather than a look (a button's icon, a card's type) is named in `data` instead. Drawings that use
+a real example come from `src/ui/samples.ts`, which draws a few examples the first time a page asks.
+
+`test/design.test.ts` holds the rest:
+
+- Every module in `src/ui` (but `Design.ts`, `registry.ts`, `tokens.ts`, `glyphs.ts` and `samples.ts`) has a spec
+  in `src/ui/registry.ts` and a stylesheet of its own. A component /design does not show cannot be added.
+- A stylesheet styles only its component's classes: each selector starts with `.<name>` (the kebab case of the
+  component's name) and every class in it is `<name>` or `<name>-*`. A composite never styles its children's
+  classes; it gives the child a variant.
+- A stylesheet writes no colour: every colour is a foundation's custom property, and any other `var()` is a
+  foundation's or the component's own (`--<name>-*`).
+- Every colour that carries words keeps 4.5:1, and every colour that marks a control 3:1, on every surface in both
+  schemes. `canvas`, the ground under a drawing on a card or a plate, is the library's own canvas.
+- Every value of every variant draws differently.
+- Nothing the docs have banned is drawn: no `·` or `•` between bits of metadata, no words set in capitals.
+
+The build checks one more thing: every class a /design page writes is one `ui.css` styles, or the library's (`ed-*`).
+
+`Masonry` lays cards in columns with no holes. CSS does it where the browser has `display: grid-lanes`; elsewhere
+`src/islands/masonry.ts` (plain DOM, loaded by a page that has one) spans each card over one-pixel rows, and the grid
+puts it in the shortest column.
 
 ## What hydrates
 
@@ -143,7 +196,7 @@ character` runs `scripts/frame.ts` against `character.frame` in `bench/budgets.j
 ## Bytes
 
 Each page has a row in `bench/budgets.json` under `docs.pages`, which `bun run bytes` checks. A page's bytes are its
-HTML, `site.css` and the scripts it loads (each entry and its static imports), gzipped at level 6 and summed; fonts
+HTML, its stylesheet (`site.css`, or `ui.css` on /design's pages) and the scripts it loads (each entry and its static imports), gzipped at level 6 and summed; fonts
 and thumbnails are not counted, nor an island's code and state that load on its first use (`dist/pages.json` lists
 that code as the page's `later`, and the gate searches it for Effect UI's development code all the same). A new
 page's row is its first measurement plus 10%: `bun run bytes --docs-rows` writes it, and lowers a row its page beats

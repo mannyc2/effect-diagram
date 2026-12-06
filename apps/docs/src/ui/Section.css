@@ -1,0 +1,7 @@
+.section { margin: var(--space-10) 0; }
+.section:first-child { margin-top: 0; }
+.section-head { max-width: 720px; margin-bottom: var(--space-6); }
+.section-body { min-width: 0; }
+.section-title { margin: 0; font: var(--type-heading); letter-spacing: var(--tracking-heading); text-wrap: balance; }
+.section-lede { margin: var(--space-2) 0 0; color: var(--ink-2); font: var(--type-body); text-wrap: pretty; }
+.section-more { margin-top: var(--space-5); margin-left: calc(-1 * var(--space-5)); }

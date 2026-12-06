@@ -1,0 +1,57 @@
+/* Every pane sits in the one grid cell, so the box keeps its height whichever is shown. */
+.tabs { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.tabs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); min-width: 0; }
+.tabs-caption { flex: 1 1 16em; min-width: 0; margin: 0; color: var(--ink); font: var(--type-strong); letter-spacing: var(--tracking-strong); text-wrap: pretty; }
+.tabs-list {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-2);
+}
+.tabs-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  font: var(--type-label);
+  font-size: 13.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-2) var(--ease-out), color var(--duration-2) var(--ease-out);
+}
+.tabs-tab:hover { color: var(--ink); }
+.tabs-tab:has(.tabs-input:checked) { background: var(--card-2); color: var(--ink); box-shadow: var(--shadow-1); }
+.tabs-tab:has(.tabs-input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tabs-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.tabs-panes { position: relative; display: grid; min-width: 0; }
+.tabs-pane { grid-area: 1 / 1; min-width: 0; visibility: hidden; }
+.tabs[data-size="first"] > .tabs-panes > .tabs-pane:not(:first-child) { position: absolute; inset: 0; overflow: auto; }
+.tabs:has(> .tabs-bar > .tabs-list > .tabs-tab:nth-child(1) > .tabs-input:checked) > .tabs-panes > .tabs-pane:nth-child(1),
+.tabs:has(> .tabs-bar > .tabs-list > .tabs-tab:nth-child(2) > .tabs-input:checked) > .tabs-panes > .tabs-pane:nth-child(2),
+.tabs:has(> .tabs-bar > .tabs-list > .tabs-tab:nth-child(3) > .tabs-input:checked) > .tabs-panes > .tabs-pane:nth-child(3),
+.tabs:has(> .tabs-bar > .tabs-list > .tabs-tab:nth-child(4) > .tabs-input:checked) > .tabs-panes > .tabs-pane:nth-child(4),
+.tabs:has(> .tabs-bar > .tabs-list > .tabs-tab:nth-child(5) > .tabs-input:checked) > .tabs-panes > .tabs-pane:nth-child(5),
+.tabs:has(> .tabs-bar > .tabs-list > .tabs-tab:nth-child(6) > .tabs-input:checked) > .tabs-panes > .tabs-pane:nth-child(6) {
+  visibility: visible;
+}
+.tabs[data-list="above"] > .tabs-bar:not(:has(.tabs-caption)) { align-self: flex-start; }
+.tabs[data-list="below"] > .tabs-bar:not(:has(.tabs-caption)) { align-self: flex-end; }
+
+/* On a plate: the panes padded, the bar along the plate's edge behind a hairline. */
+.tabs[data-frame="plate"] { gap: 0; border-radius: var(--radius-xl); background: var(--card-2); box-shadow: var(--shadow-1); overflow: hidden; }
+.tabs[data-frame="plate"] > .tabs-panes { background: var(--canvas); }
+.tabs[data-frame="plate"] > .tabs-panes > .tabs-pane { padding: var(--space-7); }
+.tabs[data-frame="plate"] > .tabs-bar { min-height: 64px; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-7); }
+.tabs[data-frame="plate"][data-list="above"] > .tabs-bar { border-bottom: 1px solid var(--rule); }
+.tabs[data-frame="plate"][data-list="below"] > .tabs-bar { border-top: 1px solid var(--rule); }
+@media (max-width: 720px) {
+  .tabs[data-frame="plate"] > .tabs-panes > .tabs-pane { padding: var(--space-5) var(--space-4); }
+  .tabs[data-frame="plate"] > .tabs-bar { padding-left: var(--space-4); }
+}
+
+/* /design's demo: text panes at a column's width. */
+.tabs-demo { width: min(520px, 100%); }

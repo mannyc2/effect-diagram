@@ -2623,7 +2623,7 @@
   }
  },
  "docs": {
-  "note": "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` (bench/lib/docs.ts): its HTML, assets/site.css and the closure of its entry scripts over their static imports, each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted, nor an island's code and state that load on its first use (its loader is). A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it, and lowers a row its page beats to the same figure); it falls freely and rises only through FRICTION.md.",
+  "note": "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` (bench/lib/docs.ts): its HTML, its stylesheet (assets/site.css, or assets/ui.css on /design's pages) and the closure of its entry scripts over their static imports, each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted, nor an island's code and state that load on its first use (its loader is). A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it, and lowers a row its page beats to the same figure); it falls freely and rises only through FRICTION.md.",
   "pages": {
    "/e/agentflow-check-fix-look": {
     "budget": 7200,
@@ -3191,9 +3191,9 @@
     "from": "step 13, lowered from 16,000 B at 4f0f360b (bun bench/gates/bytes.ts --docs-rows)"
    },
    "/e/genui-paste-text": {
-    "budget": 15900,
-    "measured": 14364,
-    "from": "step 13, lowered from 17,000 B at 4f0f360b (bun bench/gates/bytes.ts --docs-rows)"
+    "budget": 15800,
+    "measured": 14363,
+    "from": "step 13, lowered from 15,900 B at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
    },
    "/e/perf-bytes-per-import": {
     "budget": 8300,
@@ -3787,6 +3787,131 @@
     "budget": 196400,
     "measured": 178528,
     "from": "step 13, lowered from 197,700 B at 4f0f360b (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design": {
+    "budget": 12700,
+    "measured": 11461,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/button": {
+    "budget": 9100,
+    "measured": 8255,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/code-block": {
+    "budget": 8800,
+    "measured": 7919,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/icon": {
+    "budget": 9300,
+    "measured": 8444,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/kbd": {
+    "budget": 8500,
+    "measured": 7642,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/logo": {
+    "budget": 8300,
+    "measured": 7539,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/note": {
+    "budget": 8700,
+    "measured": 7866,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/prose": {
+    "budget": 8700,
+    "measured": 7852,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/table": {
+    "budget": 8700,
+    "measured": 7889,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/tabs": {
+    "budget": 12500,
+    "measured": 11302,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/type-icon": {
+    "budget": 12000,
+    "measured": 10862,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/example-card": {
+    "budget": 14200,
+    "measured": 12861,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/figure": {
+    "budget": 12500,
+    "measured": 11311,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/guide-card": {
+    "budget": 9300,
+    "measured": 8413,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/hero": {
+    "budget": 8900,
+    "measured": 8073,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/search-field": {
+    "budget": 8700,
+    "measured": 7867,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/section": {
+    "budget": 8800,
+    "measured": 7914,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/docs-layout": {
+    "budget": 8500,
+    "measured": 7673,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/footer": {
+    "budget": 8600,
+    "measured": 7784,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/masonry": {
+    "budget": 19500,
+    "measured": 17644,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/navbar": {
+    "budget": 8700,
+    "measured": 7838,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/page": {
+    "budget": 8800,
+    "measured": 7955,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/side-nav": {
+    "budget": 8600,
+    "measured": 7779,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/preview": {
+    "budget": 8800,
+    "measured": 7925,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/token": {
+    "budget": 9200,
+    "measured": 8294,
+    "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
    }
   },
   "chunksNote": "Steps 13 and 14: each script no page loads up front, weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character (step 14) loads after a page with tours is idle; the room's morph (step 13) loads when a type page's room first moves. Each is bundled on its own so that it leaves the pages' chunks as they were: the character one file with its own copy of Effect and Effect UI, the morph one file with the little of the library it needs (Motion.between and Svg.write). The files they fetch (a page's cast, /c/<page>.json; a type page's forms, assets/forms-<type>-<hash>.json) are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",

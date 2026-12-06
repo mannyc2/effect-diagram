@@ -1,0 +1,22 @@
+.prose { max-width: var(--width-prose); color: var(--ink); font: var(--type-body); }
+.prose > :first-child { margin-top: 0; }
+.prose h2 { margin: var(--space-8) 0 var(--space-3); font: var(--type-heading); letter-spacing: var(--tracking-heading); }
+.prose h3 { margin: var(--space-6) 0 var(--space-2); font: var(--type-subheading); letter-spacing: var(--tracking-subheading); }
+.prose p, .prose ul, .prose ol { margin: 0 0 var(--space-4); }
+.prose li { margin: var(--space-1) 0; }
+.prose li::marker { color: var(--ink-3); }
+.prose a { color: var(--link); }
+.prose pre {
+  margin: var(--space-4) 0;
+  padding: 14px var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  overflow-x: auto;
+  font: var(--type-code);
+}
+.prose pre code { padding: 0; background: none; font: inherit; }
+.prose blockquote { margin: var(--space-5) 0; padding-left: var(--space-4); border-left: 3px solid var(--rule-2); color: var(--ink-2); }
+.prose hr { margin: var(--space-7) 0; border: 0; border-top: 1px solid var(--rule); }
+.prose table { width: 100%; border-collapse: collapse; font: var(--type-small); }
+.prose th, .prose td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--rule); text-align: left; }

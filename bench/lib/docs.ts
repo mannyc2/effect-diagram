@@ -113,13 +113,16 @@ export const lowered = (row: DocsRow, bytes: number, commit: string, step: strin
 
 /**
  * bench/budgets.json with its `docs` section replaced, every other byte as it was: the file keeps its own layout,
- * which a whole rewrite would lose. `docs` is the file's last key.
+ * which a whole rewrite would lose. `docs` is the file's last key. The section is found and written at the file's
+ * own indent (its first key's), since the file has been written with one space and with two: looking for the
+ * other's would miss the section and add a second `docs` key.
  */
 export const withDocs = (text: string, docs: unknown): string => {
-  const body = JSON.stringify(docs, null, 2).replace(/\n/g, "\n  ")
-  const at = text.lastIndexOf("\n  \"docs\": ")
+  const indent = /^\{\n( +)"/.exec(text)?.[1] ?? "  "
+  const body = JSON.stringify(docs, null, indent.length).replace(/\n/g, `\n${indent}`)
+  const at = text.lastIndexOf(`\n${indent}"docs": `)
   const end = text.lastIndexOf("}")
-  if (at >= 0) return `${text.slice(0, at)}\n  "docs": ${body}\n${text.slice(end)}`
+  if (at >= 0) return `${text.slice(0, at)}\n${indent}"docs": ${body}\n${text.slice(end)}`
   const last = text.slice(0, end).trimEnd()
-  return `${last},\n  "docs": ${body}\n${text.slice(end)}`
+  return `${last},\n${indent}"docs": ${body}\n${text.slice(end)}`
 }

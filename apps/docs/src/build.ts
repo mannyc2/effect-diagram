@@ -21,6 +21,7 @@ import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
 import * as Character from "./character/pages.ts"
+import { designPages, FramePage, frames } from "./designPage.ts"
 import { altOf, at, drawAlso, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
 import { custom, type Example, formats, type From, ownTypeName } from "./Example.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
@@ -38,6 +39,8 @@ import { playProps } from "./playStart.ts"
 import type { Entry } from "./search.ts"
 import { typePage } from "./typePage.ts"
 import { isKey, type Key, keys, names } from "./types.ts"
+import { specs } from "./ui/registry.ts"
+import * as Tokens from "./ui/tokens.ts"
 import { DocumentPage, extension, GalleryPage, PlayPage, room, sheetColumn, SheetPage, type Site } from "./views.ts"
 
 const started = performance.now()
@@ -218,8 +221,11 @@ interface Route {
   /** The URL path: `/`, `/e/<id>`. */
   readonly path: string
   readonly file: string
-  readonly md: string
+  /** Its `.md` twin, which every page but /design's has. */
+  readonly md?: string | undefined
   readonly entries: ReadonlyArray<string>
+  /** Its stylesheet: the site's, or the design system's (`assets/ui.css`) for the pages built from it. */
+  readonly stylesheet?: string | undefined
   /** The page has tours: its cast is at /c/<key>.json, and an inline loader imports the character after idle. */
   readonly character?: boolean | undefined
 }
@@ -283,10 +289,10 @@ const document = (page: HtmlServer.Rendered<unknown>, islands: ReadonlyArray<Isl
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
     `<meta name="color-scheme" content="light dark">`,
     page.head,
-    `<link rel="stylesheet" href="/assets/site.css">`,
+    `<link rel="stylesheet" href="/${route.stylesheet ?? "assets/site.css"}">`,
     fontPreload,
     icon,
-    `<link rel="alternate" type="text/markdown" href="${route.md}">`,
+    ...(route.md === undefined ? [] : [`<link rel="alternate" type="text/markdown" href="${route.md}">`]),
     ...route.entries.map((e) => `<script type="module" src="/assets/${e}.js"></script>`),
     "</head>",
     `<body ${page.bodyAttributes}>`,
@@ -560,6 +566,35 @@ await emit(
   Character.playFacts
 )
 
+// The design system (internal): /design and a page for each component, on the design system's own stylesheet, with
+// no `.md` twin and no place in llms.txt. A component that holds a page's landmarks is drawn as a page of its own,
+// a frame, which no route lists. Every class a page writes is one the stylesheet styles, or the library's.
+
+const masonry = entry("masonry", `import "../src/islands/masonry.ts"\n`)
+const designed: Array<string> = []
+const designRoute = (path: string, file: string, html: string): Route => ({
+  path,
+  file,
+  entries: html.includes(`class="masonry"`) ? [masonry] : [],
+  stylesheet: "assets/ui.css"
+})
+for (const d of designPages({ commit: site.commit, day: site.day, effect: site.effect })) {
+  const page = await run(HtmlServer.renderToHtml(d.page, {}, once))
+  if (page.failures.length > 0) throw new Error(`${d.path}: ${JSON.stringify(page.failures)}`)
+  const r = designRoute(d.path, d.file, page.html)
+  const html = document(page, [], r)
+  write(d.file, html)
+  designed.push(html)
+  routes.push(r)
+}
+for (const f of frames()) {
+  const page = await run(HtmlServer.renderToHtml(FramePage(f), {}, once))
+  if (page.failures.length > 0) throw new Error(`${f.file}: ${JSON.stringify(page.failures)}`)
+  const html = document(page, [], designRoute(`/${f.file}`, f.file, page.html))
+  write(f.file, html)
+  designed.push(html)
+}
+
 // llms.txt -----------------------------------------------------------------------------------------------------------
 
 const listed = (path: string, title: string, about: string): Listed => ({ path, title, about })
@@ -612,13 +647,24 @@ const character = await Bun.build({
 })
 if (!character.success) throw new AggregateError(character.logs, "the character's bundle failed")
 
-const css = read("src/style.css").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ")
-  .replace(/\s*([{};])\s*/g, "$1").trim()
-write("assets/site.css", css)
-for (const font of ["geist-sub.woff2", "geist-latin.woff2"]) {
-  mkdirSync(join(dist, "assets/fonts"), { recursive: true })
+const minify = (text: string): string =>
+  text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{};])\s*/g, "$1").trim()
+write("assets/site.css", minify(read("src/style.css")))
+// The design system's stylesheet: the foundations, the page's ground, then each component's own, in /design's order.
+const ui = minify([Tokens.css(), read("src/ui/base.css"), ...specs.map((s) => read(`src/ui/${s.name}.css`))].join("\n"))
+write("assets/ui.css", ui)
+const styled = new Set([...ui.matchAll(/\.(-?[a-z_][\w-]*)/g)].map((m) => m[1]!))
+const stray = [
+  ...new Set(designed.flatMap((html) => [...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1]!.split(/\s+/))))
+]
+  .filter((c) => c !== "" && !styled.has(c) && !c.startsWith("ed-"))
+if (stray.length > 0) throw new Error(`the design pages write classes ui.css never styles: ${stray.join(", ")}`)
+mkdirSync(join(dist, "assets/fonts"), { recursive: true })
+for (const font of ["geist-sub.woff2", "geist-latin.woff2", "geist-mono-latin.woff2"]) {
   copyFileSync(join(repo, "packages/effect-diagram/fonts", font), join(dist, "assets/fonts", font))
 }
+copyFileSync(join(appDir, "src/ui/fonts/fraunces-display.woff2"), join(dist, "assets/fonts/fraunces-display.woff2"))
+copyFileSync(join(appDir, "src/ui/fonts/OFL.txt"), join(dist, "assets/fonts/fraunces-OFL.txt"))
 
 // The manifest: each page's files (its HTML, the stylesheet, every script it loads, followed through static imports),
 // and as `later` the scripts it loads on first use (followed through dynamic imports too), which the bytes gate
@@ -638,7 +684,7 @@ const closure = (names: ReadonlyArray<string>, dynamic = false): ReadonlyArray<s
 }
 const gzip = (file: string): number => Bun.gzipSync(readFileSync(join(dist, file)), { level: 6 }).length
 const pages = Object.fromEntries(routes.map((r) => {
-  const files = [r.file, "assets/site.css", ...closure(r.entries).map((f) => `assets/${f}`)]
+  const files = [r.file, r.stylesheet ?? "assets/site.css", ...closure(r.entries).map((f) => `assets/${f}`)]
   const later = closure(r.entries, true).map((f) => `assets/${f}`).filter((f) => !files.includes(f))
   return [r.path, { files, bytes: files.reduce((sum, f) => sum + gzip(f), 0), ...(later.length > 0 ? { later } : {}) }]
 }))
@@ -651,7 +697,8 @@ write("pages.json", `${JSON.stringify({ commit: site.commit, pages, chunks }, nu
 
 const total = Object.values(pages).reduce((sum, p) => sum + p.bytes, 0)
 console.log(
-  `docs: ${routes.length} pages (${built.length} examples, ${typeDocs.length} types, ${guides.length} guide), ` +
+  `docs: ${routes.length} pages (${built.length} examples, ${typeDocs.length} types, ${guides.length} guide, ` +
+    `${designed.length} design pages and frames), ` +
     `${bundles.reduce((n, b) => n + b.outputs.length, character.outputs.length)} scripts, ${
       Math.round(total / routes.length)
     } B gzip a page on average, ${casts} casts, ` +

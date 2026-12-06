@@ -1,0 +1,24 @@
+.code-block {
+  margin: var(--space-4) 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  overflow: hidden;
+}
+.code-block-title {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-3);
+  font: var(--type-caption);
+  font-family: var(--font-mono);
+}
+.code-block-body {
+  margin: 0;
+  padding: 14px var(--space-4);
+  overflow: auto;
+  font: var(--type-code);
+  color: var(--ink);
+  tab-size: 2;
+}
+.code-block-body[style] { max-height: calc(var(--code-block-lines) * 1.65em + 28px); }
+.code-block-body > code { font: inherit; background: none; padding: 0; }

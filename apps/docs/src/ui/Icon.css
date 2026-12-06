@@ -1,0 +1,15 @@
+/* An icon takes the colour of its words; the root's stroke reaches every line. */
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.2em;
+}
+.icon[data-size="sm"] { width: 16px; height: 16px; }
+.icon[data-size="lg"] { width: 24px; height: 24px; }

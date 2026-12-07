@@ -1,0 +1,36 @@
+.example-card {
+  position: relative;
+  min-width: 0;
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  transition: transform var(--duration-2) var(--ease-out), box-shadow var(--duration-2) var(--ease-out);
+}
+.example-card:has(.example-card-link:hover) { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+.example-card:has(.example-card-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+/* The card a link named (`#<id>`), ringed. */
+.example-card:target { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+.example-card-stage { position: relative; padding: var(--space-5); background: var(--canvas); overflow: hidden; }
+.example-card-stage > svg, .example-card-stage > img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+/* A tall drawing is cut at 1.4 times the card's width, and fades into the card where it is cut. */
+.example-card-stage[data-tall="true"] { aspect-ratio: 5 / 7; }
+.example-card-stage[data-tall="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 72px;
+  background: linear-gradient(to bottom, transparent, var(--canvas));
+  pointer-events: none;
+}
+
+.example-card-text { padding: var(--space-4) var(--space-5) var(--space-5); border-top: 1px solid var(--rule); }
+.example-card-title { margin: 0 0 6px; color: var(--ink); font: var(--type-strong); letter-spacing: var(--tracking-strong); text-wrap: pretty; }
+.example-card-link { color: inherit; text-decoration: none; outline: none; }
+/* The title's link answers for the whole card. */
+.example-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.example-card-type { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--ink-3); font: var(--type-caption); }
+
+/* /design's demo: a card at a grid column's width. */
+.example-card-demo { width: min(380px, 100%); }

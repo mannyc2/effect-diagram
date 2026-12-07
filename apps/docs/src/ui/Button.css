@@ -1,0 +1,26 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 42px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: var(--type-label);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-1) var(--ease-out), box-shadow var(--duration-1) var(--ease-out),
+    transform var(--duration-1) var(--ease-out);
+}
+.button:active { transform: scale(0.97); }
+.button[data-variant="primary"] { background: var(--ink); color: var(--card-2); }
+.button[data-variant="primary"]:hover { background: color-mix(in srgb, var(--ink) 86%, var(--paper)); }
+.button[data-variant="quiet"] { background: var(--card-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule-2); }
+.button[data-variant="quiet"]:hover { box-shadow: inset 0 0 0 1px var(--ink-4); }
+.button[data-variant="ghost"] { background: transparent; color: var(--ink-2); }
+.button[data-variant="ghost"]:hover { background: var(--paper-2); color: var(--ink); }
+.button[data-size="sm"] { height: 34px; padding: 0 var(--space-3); gap: 6px; font: var(--type-small); font-weight: 540; }
+
+.button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

@@ -1,0 +1,21 @@
+.figure { margin: 0; min-width: 0; }
+.figure-stage { min-width: 0; }
+/* A drawing narrower than its plate sits in the middle of it. */
+.figure-stage svg { margin-inline: auto; }
+.figure-caption { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-5); flex-wrap: wrap; }
+.figure-title { min-width: 0; text-wrap: pretty; }
+.figure-end { margin-left: auto; }
+
+.figure[data-frame="plate"] { border-radius: var(--radius-xl); background: var(--card-2); box-shadow: var(--shadow-1); overflow: hidden; }
+.figure[data-frame="plate"] > .figure-stage { padding: var(--space-7); background: var(--canvas); }
+.figure[data-frame="plate"] > .figure-caption { min-height: 64px; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-7); border-top: 1px solid var(--rule); color: var(--ink); font: var(--type-strong); letter-spacing: var(--tracking-strong); }
+
+.figure[data-frame="plain"] { margin: var(--space-6) 0; }
+.figure[data-frame="plain"] > .figure-caption { margin-top: var(--space-3); color: var(--ink-3); font: var(--type-small); }
+
+@media (max-width: 720px) {
+  .figure[data-frame="plate"] > .figure-stage { padding: var(--space-5) var(--space-4) var(--space-4); }
+  .figure[data-frame="plate"] > .figure-caption { padding-left: var(--space-4); }
+}
+/* Cut to a height (`most`), never taller than most of a screen: the rest of the drawing scrolls inside the plate. */
+.figure-stage[style] { max-height: min(var(--figure-most), 85svh); overflow: auto; }

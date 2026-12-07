@@ -1,7 +1,9 @@
 /**
  * The playground: text in (Mermaid, the line form, JSON or YAML), the drawing and its problems out, as you type.
  * The text, its format and its type live in the URL (`/play?format=mermaid&text=...`), written with
- * `Router.patchSearch`, so a sheet's "Open in the playground" link and a reload show the same text.
+ * `Router.patchSearch`, so a sheet's "Open in the playground" link and a reload show the same text. A card on the
+ * examples page names its example instead (`/play?example=<id>`): the loader fetches its text and writes it in the
+ * address first (playExample.ts).
  *
  * Its first load carries none of it: the page is the server's until a reader first uses a control, or at once when
  * the URL asks for a text (islands/load.ts). Nor does it carry a type when it starts. The text it starts with is read

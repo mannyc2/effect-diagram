@@ -1,0 +1,131 @@
+/**
+ * Check and fix: what happens to a text with a mistake in it. The four calls on one mistake are a file under
+ * `check-and-fix/`, which test/guides.test.ts runs, and the facts in the prose (a problem's path and fix, what salvage
+ * removed) are checked against what the file returns. Then the catalog's examples of checks, and every code.
+ */
+import * as Problem from "effect-diagram/Problem"
+import * as Schema from "effect/Schema"
+import { input } from "./check-and-fix/mistakes.ts"
+import { drawing, file, type Guide, note, page, section, shows, sub, text } from "./guide.ts"
+
+export const files = { mistakes: "guides/check-and-fix/mistakes.ts" } as const
+
+const json = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
+
+const codeLines = (severity: Problem.Severity) =>
+  Problem.codes.filter((c) => c.severity === severity).map((c) =>
+    `- \`${c.code}\`: ${c.summary}${c.fix === undefined ? "" : ` Its fix ${c.fix}.`}`
+  ).join("\n")
+
+export const guide: Guide = {
+  group: "Checking",
+  files,
+  page: (read) =>
+    page({
+      id: "check-and-fix",
+      title: "Check and fix",
+      lede: "What happens to a text with a mistake in it: each problem says where it is and how to fix it, the " +
+        "drawing is drawn anyway, and the fixes that can't be wrong are made for you.",
+      blocks: [
+        section("mistakes", "My text has a mistake. What happens?"),
+        text("mistakes-what", "That depends on what you ask. Here an edge goes to `chek`, but the node is `check`."),
+        file("mistakes-code", files.mistakes, read),
+        text(
+          "mistakes-calls",
+          "Four questions, four calls:\n\n" +
+            "- **Is it right?** `Diagram.check` gives back the model, or every problem. Here it fails.\n" +
+            "- **What is wrong?** `Diagram.problems` lists each problem with its code, where it is, and its fix. " +
+            "Here there is one: `dangling-ref` at `/edges/write->chek/to`, and its fix \"retargets chek to check, " +
+            "the nearest id\".\n" +
+            "- **Can I see it anyway?** `Diagram.drawUnknown` draws it anyway, and hands back the problems with the " +
+            "drawing.\n" +
+            "- **Can I have the repaired model, without a drawing?** `Diagram.salvage` gives back the model it would " +
+            "draw, the changes it made, and the problems.\n\n" +
+            "The path names parts by id, not by position. An edge with no id is known by its ends, `write->chek`."
+        ),
+        drawing(
+          "mistakes-drawn",
+          { format: "json", text: json(input), type: "flowchart" },
+          "The text with the mistake, drawn anyway: both nodes, and no edge."
+        ),
+        section("salvage", "Isn't drawing anyway just an option when I draw?"),
+        text(
+          "salvage-is",
+          "It is, and that option is `drawUnknown`. It runs `salvage`, then `draw`.\n\n" +
+            "- `draw` takes a model that is already right. Its type says so: a flowchart model, not unknown input.\n" +
+            "- `drawUnknown` takes anything: text a codec read, JSON from an agent, a half-written file. It repairs " +
+            "what it safely can, draws what is left, and tells you what it did.\n\n" +
+            "`salvage` is that first half on its own, for callers who want the repaired model and no picture. An " +
+            "agent's `check` tool returns it, so the agent can keep editing.\n\n" +
+            "`effect-diagram check --fix` does something else. It makes the fixes the problems offer (here, the edge " +
+            "to `chek` retargeted to `check`) and leaves the rest for you. Salvage's removals are never written to " +
+            "your file. [The command line](/guides/cli) shows it on a file."
+        ),
+        note(
+          "salvage-safe",
+          "Salvage makes only the fixes that can't be wrong. Above, it removed the edge to `chek`. It did not guess " +
+            "that you meant `check`: that guess is the problem's fix, for you, an agent or `check --fix` to apply."
+        ),
+        section("fix", "A fix is a patch"),
+        text(
+          "fix-what",
+          "A problem's fix is a JSON Patch on the model: a person, an agent or the command line can apply it, and " +
+            "check again. In this flow `laws` is typed `lasw`. The problem names the edge by its ends, " +
+            "`/edges/tests->lasw/to`, and its fix points the edge at the nearest id. Drawn anyway, the edge is left out."
+        ),
+        shows("misspelt", "check-misspelt-node", { text: true }),
+        section("where", "Where in the text"),
+        text(
+          "where-what",
+          "Reading Mermaid keeps where each part came from, so a problem names the model's path and the span of " +
+            "text it was read from, for an editor to underline. A retarget is offered only when an id is near: " +
+            "within a third of the name's length in edits. `v24curent` is five edits from `v24c`, so this problem " +
+            "offers none rather than guess; the read drops that `after`, as salvage would, and the rest draws."
+        ),
+        shows("gantt", "check-gantt-missing-dependency"),
+        section("schema", "A Schema's errors, all of them"),
+        text(
+          "schema-what",
+          "Decoding with the Schema alone stops at the first issue. `Diagram.problems` walks the whole input " +
+            "against the same Schema and the type's catalog, and gives each issue at its JSON pointer. Here a field " +
+            "typed `nmae` is an `unknown-field` warning whose fix moves it to `name`, and the missing `name` is the " +
+            "error that fix clears. `Patch.applyUnknown` applies the fixes and checks again."
+        ),
+        shows("schema-problems", "effect-schema-problems"),
+        section("width", "Problems found at a width"),
+        text(
+          "width-what",
+          "Drawing finds problems of its own, at the width it is given. At 390 px the ClientHello's words would " +
+            "run past the server's lane, so the narrow form wraps them over their arrow and says so: `wrapped` at " +
+            "`/steps/c->s/text`. Pinned to the form as written (`layout: { forms: [\"as-written\"] }`), the words " +
+            "keep one line and the drawing scrolls instead, which `scrolls`, `text-floor` and `too-narrow` say."
+        ),
+        shows("overlap", "check-overlapping-words"),
+        section("limits", "Limits"),
+        text(
+          "limits-what",
+          "Every read and drawing runs under a budget, `Kernel.Budget`, so a large input gets a typed answer, " +
+            "never a hang. A text longer than `maxSource` characters, or a model of more than `maxParts` parts, " +
+            "fails `TooLarge` before any layout; a layout that runs past `maxUnits` stops with a `too-large` " +
+            "problem and an empty scene. The defaults, 200,000 characters and 2,000 parts, hold this graph of " +
+            "the library's modules."
+        ),
+        shows("limits-graph", "check-limits"),
+        section("codes", "Every problem code"),
+        text(
+          "codes-about",
+          `These are the library's own ${Problem.codes.length} codes. A type can add codes of its own, named after ` +
+            "it, such as `pie/no-slices`. Each problem names its code, where it is and what it says; " +
+            `${Problem.codes.filter((c) => c.fix !== undefined).length} of these codes also come with a fix. ` +
+            "The board below raises every one of them, and every type's own, with a small model each."
+        ),
+        shows("every-code", "check-every-problem-code", { code: false }),
+        sub("codes-error", "Errors"),
+        text("codes-error-list", codeLines("error")),
+        sub("codes-warning", "Warnings"),
+        text("codes-warning-list", codeLines("warning")),
+        sub("codes-info", "Notes"),
+        text("codes-info-list", codeLines("info"))
+      ]
+    })
+}

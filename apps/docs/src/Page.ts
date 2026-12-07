@@ -30,7 +30,7 @@ export const Code = Schema.TaggedStruct("code", {
   id: Id,
   lang: Schema.String,
   code: Schema.String,
-  /** The test module this code is, so it runs as a test (`guides/plain/parts.ts`). */
+  /** The test module this code is, so it runs as a test (`guides/getting-started/draw.ts`). */
   runs: Schema.optionalKey(Schema.String)
 })
 export const Diagram = Schema.TaggedStruct("diagram", {
@@ -55,8 +55,22 @@ export const Blank = Schema.TaggedStruct("blank", {
   choices: Schema.optionalKey(Schema.Array(Schema.String))
 })
 export const Note = Schema.TaggedStruct("note", { id: Id, text: Prose })
+/**
+ * One of the catalog's examples, by id, as a guide shows it: its drawing in its own look, the drawings it adds
+ * (`also`), and the code it runs. The build draws it from the example itself, so an edit may not add or change one.
+ */
+export const Shows = Schema.TaggedStruct("shows", {
+  id: Id,
+  example: Id,
+  /** Its text under its drawing, where the text is what the guide is about. */
+  text: Schema.optionalKey(Schema.Boolean),
+  /** `false` leaves out the drawings it adds, and a number keeps that many of them, from the first. */
+  also: Schema.optionalKey(Schema.Union([Schema.Boolean, Schema.Int])),
+  /** `false` leaves out its code. */
+  code: Schema.optionalKey(Schema.Boolean)
+})
 
-export const Block = Schema.Union([Heading, Text, Code, Diagram, Example, Blank, Note])
+export const Block = Schema.Union([Heading, Text, Code, Diagram, Example, Blank, Note, Shows])
 export type Block = typeof Block.Type
 
 const unique = Schema.makeFilter((blocks: ReadonlyArray<{ readonly id: string }>) => {
@@ -88,4 +102,9 @@ export const make = (input: Page): Page => {
 export const anchors = (page: Page, parts: (block: string) => ReadonlyArray<string>): ReadonlyArray<string> =>
   page.blocks.flatMap((
     b
-  ) => [b.id, ...(b._tag === "diagram" || b._tag === "example" ? parts(b.id) : []).map((p) => `${b.id}#${p}`)])
+  ) => [
+    b.id,
+    ...(b._tag === "diagram" || b._tag === "example" || b._tag === "shows" ? parts(b.id) : []).map((p) =>
+      `${b.id}#${p}`
+    )
+  ])

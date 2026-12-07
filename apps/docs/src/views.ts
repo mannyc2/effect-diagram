@@ -15,6 +15,7 @@ import { Html, HtmlHead, Markdown, MarkdownParser } from "effect/ui/html"
 import type { Drawing } from "./draw.ts"
 import { custom, dataHead, ownTypeHref, ownTypeName } from "./Example.ts"
 import type { Example } from "./Example.ts"
+import { guidePath } from "./guidesPage.ts"
 import { fromLabel } from "./islands/Gallery.ts"
 import { box as roomBox } from "./islands/Room.ts"
 import type { Page } from "./Page.ts"
@@ -70,8 +71,8 @@ const shell = (h: H, site: Site, ...main: ReadonlyArray<View.Content<never>>) =>
     h.header.attrs({ class: "top" }).children(
       h.a.attrs({ href: "/", class: "brand" }).children("effect-diagram"),
       h.nav.attrs({ "aria-label": "Site" }).children(
-        h.a.attr("href", "/").children("Examples"),
-        h.a.attr("href", "/g/plain").children("Guide"),
+        h.a.attr("href", "/examples").children("Examples"),
+        h.a.attr("href", "/guides").children("Guides"),
         h.a.attr("href", "/play").children("Playground")
       )
     ),
@@ -156,7 +157,7 @@ export interface SheetInput {
   readonly fit: ReadonlyArray<{ readonly width: number; readonly problems: ReadonlyArray<Problem.Problem> }>
   readonly prev: Example | undefined
   readonly next: Example | undefined
-  /** The guide it links to: the one it names, else the plain one. */
+  /** The guide it links to: the one that shows it, else the first. */
   readonly guide: { readonly id: string; readonly title: string }
   /** A live board in place of the drawing (an example with `drag`). */
   readonly board: boolean
@@ -235,7 +236,7 @@ export const SheetPage = (site: Site, input: SheetInput) => {
         h,
         site,
         h.main.attrs({ class: "sheet" }).children(
-          h.p.attrs({ class: "back" }).children(h.a.attr("href", "/").children("All examples")),
+          h.p.attrs({ class: "back" }).children(h.a.attr("href", "/examples").children("All examples")),
           h.h1(e.title),
           h.p.attrs({ class: "story" }).children(e.story),
           h.p.attrs({ class: "sub" }).children(
@@ -291,7 +292,7 @@ export const SheetPage = (site: Site, input: SheetInput) => {
           ),
           h.nav.attrs({ class: "next", "aria-label": "More examples" }).children(
             input.prev === undefined ? null : h.a.attr("href", `/e/${input.prev.id}`).children(`← ${input.prev.title}`),
-            h.a.attr("href", `/g/${input.guide.id}`).children(input.guide.title),
+            h.a.attr("href", guidePath(input.guide.id)).children(input.guide.title),
             key === custom ? null : h.a.attr("href", `/t/${key}`).children(`Every ${name} example`),
             input.next === undefined ? null : h.a.attr("href", `/e/${input.next.id}`).children(`${input.next.title} →`)
           )
@@ -355,6 +356,12 @@ const block = (
     }
     case "blank":
       return h.div.key(b.id).attrs({ id: b.id, class: "blank" }).children(h.p(b.prompt))
+    case "shows": {
+      const d = drawings.get(b.id)
+      return h.figure.key(b.id).attrs({ id: b.id, class: "drawing" }).children(
+        d === undefined ? null : drawing(h, d, doc.title)
+      )
+    }
   }
 }
 

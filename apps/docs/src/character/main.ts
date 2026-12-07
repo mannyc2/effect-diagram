@@ -7,14 +7,9 @@ import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Layer from "effect/Layer"
 import { BrowserHost } from "effect/ui/html"
+import { castKey } from "./castKey.ts"
 import type { Cast } from "./pages.ts"
 import { make, type Runtime } from "./View.ts"
-
-/** The cast file of a page: `/` is `index`, `/t/flowchart` is `t-flowchart`. */
-export const castKey = (path: string): string =>
-  path === "/" || path === ""
-    ? "index"
-    : path.replace(/^\/+/, "").replace(/\.html$/, "").replace(/\/+$/, "").replace(/\//g, "-")
 
 const storage = (get: () => Storage): Storage | undefined => {
   try {

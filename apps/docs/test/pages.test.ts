@@ -1,19 +1,21 @@
 /**
- * The pages, rendered on the server as the build renders them. The plain guide and the 33 type pages decode as page
+ * The pages, rendered on the server as the build renders them. The guides and the 33 type pages decode as page
  * documents, also from their JSON (the form step 14's patches edit), and every anchor they offer is on the rendered
- * page: each block's id, and each part its drawings draw as a `data-mark`. A sheet's drawing is SVG with no script,
+ * page: each block's id, and each part its drawings draw as a `data-mark`, the drawings of the examples a guide shows
+ * among them. A sheet's drawing is SVG with no script,
  * an example with `drag` leaves its board's place for the island, and each route's `.md` twin holds its text.
  */
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { HtmlServer } from "effect/ui/html"
 import { describe, expect, it } from "vitest"
-import { plain, types as own } from "../guides/plain.ts"
+import { guides } from "../guides/index.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { renderBlocks } from "../src/character/pages.ts"
-import { at, drawBlocks, forms, marksOf, partsOf, prepare, scenesOf, widths } from "../src/draw.ts"
+import { at, drawBlocks, type Drawing, forms, marksOf, partsOf, prepare, scenesOf, widths } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { examples, read } from "../src/files.ts"
+import { GuidePage, type Listed } from "../src/guidesPage.ts"
 import { exampleMd, pageMd } from "../src/markdown.ts"
 import * as Page from "../src/Page.ts"
 import { typePage } from "../src/typePage.ts"
@@ -21,8 +23,10 @@ import { isKey, keys, names } from "../src/types.ts"
 import type { Key } from "../src/types.ts"
 import { DocumentPage, SheetPage } from "../src/views.ts"
 import type { Site } from "../src/views.ts"
+import { drawnOf } from "./guideDrawn.ts"
 
 const site: Site = { version: "0.0.0", effect: "4.2.0", commit: "00000000", day: "2026-12-03", names }
+const built = { commit: "00000000", day: "2026-12-03", effect: "4.2.0" }
 const once = { budget: 0, static: true } as const
 const all = await examples()
 
@@ -41,21 +45,43 @@ const oneLiner = (key: Key): Example => {
 const attr = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
-const docs: ReadonlyArray<{ readonly doc: Page.Page; readonly own: typeof own | Record<string, never> }> = [
-  { doc: plain(read), own },
-  ...keys.map((key) => ({ doc: typePage({ key, example: oneLiner(key), examples: [] }), own: {} }))
+const guideDocs = guides.map((g) => ({ doc: g.page(read), group: g.group, own: g.types ?? {} }))
+const listed: ReadonlyArray<Listed> = guideDocs.map(({ doc, group }) => ({ doc, group, types: [] }))
+const byId = (id: string): Example | undefined => all.find((e) => e.id === id)
+
+/** A page document, its drawings, and its page as the build renders it. */
+interface Rendered {
+  readonly doc: Page.Page
+  readonly drawings: ReadonlyMap<string, Drawing>
+  readonly render: () => Promise<string>
+}
+const html = (rendering: Effect.Effect<HtmlServer.Rendered<unknown>>): Promise<string> =>
+  Effect.runPromise(rendering).then((r) => r.html)
+const docs: ReadonlyArray<Rendered> = [
+  ...guideDocs.map(({ doc, own }): Rendered => {
+    const drawn = drawnOf(doc, own, all)
+    return {
+      doc,
+      drawings: drawn.drawings,
+      render: () => html(HtmlServer.renderToHtml(GuidePage(built, listed, doc, drawn), {}, once))
+    }
+  }),
+  ...keys.map((key): Rendered => {
+    const doc = typePage({ key, example: oneLiner(key), examples: [] })
+    const drawings = drawBlocks(doc, {})
+    return { doc, drawings, render: () => html(HtmlServer.renderToHtml(DocumentPage(site, doc, drawings), {}, once)) }
+  })
 ]
 
 const json = Schema.fromJsonString(Page.Page)
 
-describe.each(docs.map((d) => [d.doc.id, d] as const))("the page document %s", (_, { doc, own: types }) => {
+describe.each(docs.map((d) => [d.doc.id, d] as const))("the page document %s", (_, { doc, drawings, render }) => {
   it("decodes, also from its JSON", () => {
     expect(Schema.decodeSync(json)(Schema.encodeSync(json)(doc))).toEqual(doc)
   })
 
   it("has every anchor it offers on its rendered page, no id twice, and no script", async () => {
-    const drawings = drawBlocks(doc, types)
-    const page = await Effect.runPromise(HtmlServer.renderToHtml(DocumentPage(site, doc, drawings), {}, once))
+    const page = { html: await render() }
     const parts = (block: string): ReadonlyArray<string> => {
       const d = drawings.get(block)
       return d === undefined ? [] : [...new Set(scenesOf(d).flatMap(partsOf))]
@@ -75,11 +101,12 @@ describe.each(docs.map((d) => [d.doc.id, d] as const))("the page document %s", (
     expect(page.html).not.toMatch(/<script/i)
   })
 
-  it("has a .md twin with every heading and code block", () => {
-    const md = pageMd(doc)
+  it("has a .md twin with every heading and code block, and the text of every example it shows", () => {
+    const md = pageMd(doc, byId)
     for (const b of doc.blocks) {
       if (b._tag === "heading") expect(md).toContain(`${"#".repeat(b.level)} ${b.text}`)
       if (b._tag === "code") expect(md).toContain(b.code)
+      if (b._tag === "shows") expect(md).toContain(byId(b.example)?.text ?? `no example ${b.example}`)
     }
   })
 })
@@ -88,7 +115,7 @@ describe("an example's sheet", () => {
   const sheet = async (e: Example, board: boolean) => {
     const p = prepare(e.format, e.text, keyOf(e))
     const fit = widths.map((width) => ({ width, problems: at(p, width).problems }))
-    const guide = { id: "plain", title: plain(read).title }
+    const guide = { id: "getting-started", title: "Getting started" }
     const input = { example: e, key: keyOf(e), found: p.found, fit, prev: undefined, next: undefined, guide, board }
     const drawing = { _tag: "forms", forms: forms(p) } as const
     const page = await Effect.runPromise(HtmlServer.renderToHtml(SheetPage(site, { ...input, drawing }), {}, once))
@@ -104,7 +131,7 @@ describe("an example's sheet", () => {
     expect(page).not.toMatch(/<script/i)
     expect(page).toContain(`href="/e/${e.id}.mmd"`)
     expect(page).toContain(`href="/t/flowchart"`)
-    expect(page).toContain(`href="/g/plain"`)
+    expect(page).toContain(`href="/guides/getting-started"`)
     expect(md).toContain(e.text)
   })
 
@@ -164,12 +191,10 @@ describe("two responsive drawings on one page", () => {
     const added = renderBlocks({})(doc, ["pie"])["pie"] ?? ""
     expect([...formClasses(added)].filter((name) => formClasses(a).has(name))).toEqual([])
     for (const [name, rules] of formRules(html + added)) expect(rules.size, name).toBe(1)
-    // The plain guide's drawings have the same breakpoints, so they share their classes, and with them one rule.
-    const guide = plain(read)
-    const page = await Effect.runPromise(
-      HtmlServer.renderToHtml(DocumentPage(site, guide, drawBlocks(guide, own)), {}, once)
-    )
-    expect(formClasses(page.html).size).toBeGreaterThan(0)
-    for (const [name, rules] of formRules(page.html)) expect(rules.size, name).toBe(1)
+    // Drawings with the same breakpoints share their classes, and with them one rule: on every guide too.
+    for (const { render } of docs) {
+      const page = await render()
+      for (const [name, rules] of formRules(page)) expect(rules.size, name).toBe(1)
+    }
   })
 })

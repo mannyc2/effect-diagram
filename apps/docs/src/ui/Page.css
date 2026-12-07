@@ -1,0 +1,6 @@
+.page { display: flex; flex-direction: column; min-height: 100vh; }
+.page-main { width: 100%; max-width: calc(var(--width-page) + 2 * var(--space-6)); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-10); }
+.page-main[data-width="wide"] { max-width: none; }
+@media (max-width: 720px) {
+  .page-main { padding: var(--space-6) var(--space-4) var(--space-9); }
+}

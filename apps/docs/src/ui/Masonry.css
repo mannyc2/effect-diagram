@@ -1,0 +1,18 @@
+/* Columns at least 320 px wide; a card starts where its column's last one ends. */
+.masonry {
+  --masonry-gap: var(--space-5);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  align-items: start;
+  gap: var(--masonry-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.masonry-item { min-width: 0; }
+@supports (display: grid-lanes) {
+  .masonry { display: grid-lanes; }
+}
+/* Where the script placed it: one-pixel rows, each card spanning its height and the gap under it. */
+.masonry[data-placed] { grid-auto-rows: 1px; row-gap: 0; }
+.masonry[data-placed] > .masonry-item { grid-row-end: span var(--masonry-span, 1); }

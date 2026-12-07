@@ -200,14 +200,21 @@ export type Drawing =
 
 /**
  * Each diagram and example block of a page document drawn: every form, or one width when the block names it. `own`
- * holds a guide's own types, beyond the 33, by the name a block's source gives.
+ * holds a guide's own types, beyond the 33, by the name a block's source gives. A block that shows an example of the
+ * catalog is drawn as `shown` draws that example (its first drawing), and not at all without it.
  */
 export const drawBlocks = (
   doc: Page.Page,
-  own: Readonly<Record<string, Diagram.Any>> = {}
+  own: Readonly<Record<string, Diagram.Any>> = {},
+  shown?: (example: string) => Drawing | undefined
 ): ReadonlyMap<string, Drawing> => {
   const out = new Map<string, Drawing>()
   for (const block of doc.blocks) {
+    if (block._tag === "shows") {
+      const d = shown?.(block.example)
+      if (d !== undefined) out.set(block.id, d)
+      continue
+    }
     if (block._tag !== "diagram" && block._tag !== "example") continue
     const { format, text, type } = block.diagram
     const ownType = type === undefined ? undefined : own[type]

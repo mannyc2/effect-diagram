@@ -320,7 +320,7 @@ const PLANTS: ReadonlyArray<Plant> = [
     stage: "tests",
     apply: (at) =>
       edit(
-        at("apps/docs/tours/g-plain.json"),
+        at("apps/docs/tours/guides-getting-started.json"),
         "\"at\": \"draw-drawn#nodes/read\"",
         "\"at\": \"draw-drawn#nodes/reed\""
       ),

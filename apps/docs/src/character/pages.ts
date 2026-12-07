@@ -14,15 +14,17 @@ import * as Schema from "effect/Schema"
 import { HtmlServer } from "effect/ui/html"
 import { drawBlocks, type Drawing, marksOf, prepare, scenesOf } from "../draw.ts"
 import { tourFile, tourKeys } from "../files.ts"
+import { guidePath } from "../guidesPage.ts"
 import * as Page from "../Page.ts"
 import { BlockView } from "../views.ts"
+import { castKey } from "./castKey.ts"
 import * as Doc from "./Document.ts"
 import * as Script from "./Script.ts"
 import { boxOutline, fixed, type Stage, type Target } from "./Stage.ts"
 
 export interface Block {
   readonly id: string
-  readonly kind: "heading" | "text" | "code" | "note" | "blank" | "diagram" | "example" | "region"
+  readonly kind: "heading" | "text" | "code" | "note" | "blank" | "diagram" | "example" | "shows" | "region"
   readonly drawing?: Drawing | undefined
   /** A region's height on the test layout. */
   readonly height?: number | undefined
@@ -30,14 +32,23 @@ export interface Block {
 
 /** What a page has, for the character. */
 export interface Facts {
-  /** The cast file's name: `index`, `play`, `g-plain`, `t-flowchart`, `e-<id>`. */
+  /** The cast file's name, from the path (castKey.ts): `gallery`, `play`, `guides-getting-started`, `t-flowchart`. */
   readonly key: string
   readonly path: string
   readonly blocks: ReadonlyArray<Block>
   readonly ui: ReadonlyArray<string>
   readonly doc?: Page.Page | undefined
   readonly own?: Readonly<Record<string, Diagram.Any>> | undefined
+  /** How the page renders a block of its document, so an edit puts in markup like the page's own. */
+  readonly view?: BlockRender | undefined
 }
+
+/** A block of a page document as its page renders it: the markup an edit puts in. */
+export type BlockRender = (
+  doc: Page.Page,
+  drawings: ReadonlyMap<string, Drawing>,
+  b: Page.Block
+) => ReturnType<typeof BlockView>
 
 export const TourFile = Schema.Struct({
   tours: Schema.Array(Schema.Unknown).check(Schema.isMinLength(1), Schema.isMaxLength(3)),
@@ -71,10 +82,12 @@ const drawn = (b: Block): b is Block & { readonly drawing: Drawing } => b.drawin
 
 // WHAT EACH PAGE WITH TOURS OFFERS: one list for the build, the tests and the frame bench. ------------------------
 
+/** A page's path and its cast's name, which the chunk finds from the path, so the two cannot disagree. */
+const at = (path: string): { readonly key: string; readonly path: string } => ({ key: castKey(path), path })
+
 /** An example's sheet: its drawing, its source and the headings beside them. */
 export const sheetFacts = (id: string, drawing: Drawing): Facts => ({
-  key: `e-${id}`,
-  path: `/e/${id}`,
+  ...at(`/e/${id}`),
   blocks: [
     { id: "drawing", kind: "diagram", drawing },
     { id: "source-h", kind: "heading" },
@@ -85,29 +98,35 @@ export const sheetFacts = (id: string, drawing: Drawing): Facts => ({
   ui: ["dock"]
 })
 
-/** A guide: its page document, with the types it defines itself. */
-export const guideFacts = (doc: Page.Page, own: Readonly<Record<string, Diagram.Any>>): Facts => ({
-  key: `g-${doc.id}`,
-  path: `/g/${doc.id}`,
-  blocks: documentBlocks(doc, own),
+/**
+ * A guide: its page document, with the types it defines itself, the drawings of the examples it shows (`shown`), and
+ * how its page renders a block.
+ */
+export const guideFacts = (
+  doc: Page.Page,
+  own: Readonly<Record<string, Diagram.Any>>,
+  shown: (example: string) => Drawing | undefined,
+  view?: BlockRender
+): Facts => ({
+  ...at(guidePath(doc.id)),
+  blocks: documentBlocks(doc, own, shown),
   ui: ["dock"],
   doc,
-  own
+  own,
+  view
 })
 
 /** A type's page: its page document. */
 export const typeFacts = (key: string, doc: Page.Page): Facts => ({
-  key: `t-${key}`,
-  path: `/t/${key}`,
+  ...at(`/t/${key}`),
   blocks: documentBlocks(doc, {}),
   ui: ["dock"],
   doc
 })
 
-/** The home page: the lede, the facts and the gallery with its search. */
+/** The old gallery: the lede, the facts and the gallery with its search. */
 export const galleryFacts: Facts = {
-  key: "index",
-  path: "/",
+  ...at("/gallery"),
   blocks: [
     { id: "lede", kind: "region", height: 260 },
     { id: "facts", kind: "region", height: 140 },
@@ -118,8 +137,7 @@ export const galleryFacts: Facts = {
 
 /** The playground: its editor and what it draws. */
 export const playFacts: Facts = {
-  key: "play",
-  path: "/play",
+  ...at("/play"),
   blocks: [{ id: "play", kind: "region", height: 600 }],
   ui: ["play", "play-out", "dock"]
 }
@@ -131,13 +149,13 @@ const once = { budget: 0, static: true } as const
 
 /** Each block an edit adds or changes, rendered as its page renders it (a static render finishes synchronously). */
 export const renderBlocks =
-  (own: Readonly<Record<string, Diagram.Any>>) =>
+  (own: Readonly<Record<string, Diagram.Any>>, view: BlockRender = BlockView) =>
   (doc: Page.Page, ids: ReadonlyArray<string>): Readonly<Record<string, string>> => {
     const drawings = drawBlocks(doc, own)
     return Object.fromEntries(
       doc.blocks.filter((x) => ids.includes(x.id)).map((b) => [
         b.id,
-        Effect.runSync(HtmlServer.renderToHtml(BlockView(doc, drawings, b), {}, once)).html
+        Effect.runSync(HtmlServer.renderToHtml(view(doc, drawings, b), {}, once)).html
       ])
     )
   }
@@ -145,7 +163,7 @@ export const renderBlocks =
 /** A page's cast, when it has tours: checked against what the page has (a tour naming what it lacks throws). */
 export const castOf = (facts: Facts): Cast | undefined => {
   const file = tourFile(facts.key)
-  return file === undefined ? undefined : cast(facts, file, renderBlocks(facts.own ?? {}))
+  return file === undefined ? undefined : cast(facts, file, renderBlocks(facts.own ?? {}, facts.view))
 }
 
 /** A drawing's parts in reading order (`Scene.parts`, R-CHAR-07), from its widest form. */
@@ -175,9 +193,10 @@ export const anchorsOf = (blocks: ReadonlyArray<Block>, ui: ReadonlyArray<string
 /** A page document's blocks for the character. */
 export const documentBlocks = (
   doc: Page.Page,
-  own: Readonly<Record<string, Diagram.Any>> = {}
+  own: Readonly<Record<string, Diagram.Any>> = {},
+  shown?: (example: string) => Drawing | undefined
 ): ReadonlyArray<Block> => {
-  const drawings = drawBlocks(doc, own)
+  const drawings = drawBlocks(doc, own, shown)
   return doc.blocks.map((b) => ({ id: b.id, kind: b._tag, drawing: drawings.get(b.id) }))
 }
 
@@ -342,6 +361,7 @@ const HEIGHTS: Readonly<Record<Block["kind"], number>> = {
   blank: 60,
   diagram: 0,
   example: 150,
+  shows: 300,
   region: 300
 }
 

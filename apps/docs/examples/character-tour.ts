@@ -1,11 +1,11 @@
 import * as Schema from "effect/Schema"
 import { Tour } from "../src/character/Script.ts"
 import * as Example from "../src/Example.ts"
-import tours from "../tours/index.json" with { type: "json" }
+import tours from "../tours/gallery.json" with { type: "json" }
 
-// The home page's tour as the score it is: each step and what it names. No model wrote it, and none plays it.
-const home = Schema.decodeUnknownSync(Tour)(tours.tours[0])
-const what = (s: (typeof home.steps)[number]): string => {
+// The gallery's tour as the score it is: each step and what it names. No model wrote it, and none plays it.
+const tour = Schema.decodeUnknownSync(Tour)(tours.tours[0])
+const what = (s: (typeof tour.steps)[number]): string => {
   switch (s._tag) {
     case "go":
       return `${s.by ?? "roll"} to ${s.to}`
@@ -27,13 +27,13 @@ export default Example.make({
   types: ["timeline"],
   features: ["character", "score"],
   level: 1,
-  source: { from: "own", cite: "apps/docs/tours/index.json: the home page's tours" },
+  source: { from: "own", cite: "apps/docs/tours/gallery.json: the gallery's tours" },
   story:
-    `The home page's tour, step by step: ${home.steps.length} steps written by hand, checked when the site builds, played on press.`,
+    `The gallery's tour, step by step: ${tour.steps.length} steps written by hand, checked when the site builds, played on press.`,
   format: "mermaid",
   text: [
     "timeline",
-    `  title ${home.title}`,
-    ...home.steps.map((s, i) => `  Step ${i + 1} : ${s._tag} : ${what(s).replace(/:/g, " ")}`)
+    `  title ${tour.title}`,
+    ...tour.steps.map((s, i) => `  Step ${i + 1} : ${s._tag} : ${what(s).replace(/:/g, " ")}`)
   ].join("\n")
 })

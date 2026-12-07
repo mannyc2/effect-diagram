@@ -25,30 +25,15 @@
         { "_tag": "say", "text": "Your copy now checks before it draws. Undo puts the page back.", "mood": "happy" },
         { "_tag": "react", "kind": "cheer" }
       ]
-    },
-    {
-      "id": "custom",
-      "title": "Follow a type of your own as you scroll",
-      "words": ["custom", "own", "type", "scroll"],
-      "clock": "scroll",
-      "section": "custom",
-      "steps": [
-        { "_tag": "go", "to": "custom" },
-        { "_tag": "look", "at": "custom-drawn" },
-        { "_tag": "go", "to": "custom-drawn", "by": "hop" },
-        { "_tag": "point", "at": "custom-drawn#stops/measure", "hold": 700 },
-        { "_tag": "say", "text": "A type of your own is drawn the same way, part by part." },
-        { "_tag": "react", "kind": "nod" }
-      ]
     }
   ],
   "edits": {
     "e1": {
-      "words": "Added a drawing after the first one: the same steps, with a check before Draw it.",
+      "words": "Added a drawing after the one drawn from Mermaid: the same steps, with a check before Draw it.",
       "ops": [
         {
           "op": "add",
-          "path": "/blocks/8",
+          "path": "/blocks/12",
           "value": {
             "_tag": "diagram",
             "id": "draw-yours",

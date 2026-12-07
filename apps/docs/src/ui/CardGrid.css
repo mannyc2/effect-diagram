@@ -1,0 +1,10 @@
+/* Columns at least 320 px wide, in rows: each card fills its cell, so a row's cards end level. */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card-grid-item { display: grid; min-width: 0; }

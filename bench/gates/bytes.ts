@@ -149,7 +149,8 @@ if (relock) fs.writeFileSync(lockFile, `${JSON.stringify(nextLock, null, 2)}\n`)
 
 // Docs pages: the site as built, each page's own files (bench/lib/docs.ts).
 const DOCS_NOTE = "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` " +
-  "(bench/lib/docs.ts): its HTML, assets/site.css and the closure of its entry scripts over their static imports, " +
+  "(bench/lib/docs.ts): its HTML, its stylesheet (assets/site.css, or assets/ui.css on /design's pages) and the " +
+  "closure of its entry scripts over their static imports, " +
   "each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted, nor an " +
   "island's code and state that load on its first use (its loader is). A row starts at its first measurement plus " +
   "10%, rounded up to the next 100 B (--docs-rows writes it, and lowers a row its page beats to the same figure); " +

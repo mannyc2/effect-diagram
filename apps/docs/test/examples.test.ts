@@ -8,10 +8,11 @@
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
 import { describe, expect, it } from "vitest"
+import { areas } from "../src/areas.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { at, prepareExample, widths } from "../src/draw.ts"
 import { examples } from "../src/files.ts"
-import { keys } from "../src/types.ts"
+import { keys, names } from "../src/types.ts"
 
 const all = await examples()
 
@@ -50,6 +51,19 @@ describe("the set", () => {
 
   it("re-forms at 390 px: no example scrolls, or means to", () => {
     expect(all.filter((e) => e.problems?.includes("scrolls")).map((e) => e.id)).toEqual([])
+  })
+
+  it("names each example with a plain slug, which the playground fetches its text by (islands/playExample.ts)", () => {
+    expect(all.map((e) => e.id).filter((id) => !/^[a-z0-9][a-z0-9-]*$/.test(id))).toEqual([])
+  })
+
+  it("features in each area one of its examples of a type, as the catalog groups them (areas.ts)", () => {
+    const groups = new Map(catalog.map((r) => [r.id, r.group]))
+    for (const area of areas) {
+      const featured = all.find((e) => e.id === area.featured)
+      expect(area.types, area.slug).toContain(featured?.types[0])
+      expect([...Object.values(names), "Custom types"], area.slug).toContain(groups.get(area.featured))
+    }
   })
 
   it("draws only data committed under examples/data", () => {

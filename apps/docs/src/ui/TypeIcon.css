@@ -1,0 +1,43 @@
+/* A type icon: the root sets the stroke every line takes, a shape's own stroke-width wins over it; the roles paint. */
+.type-icon {
+  --type-icon-ink: var(--ink);
+  --type-icon-accent: var(--hue-1);
+  --type-icon-faint: var(--ink-4);
+  display: inline-block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.type-icon[data-size="sm"] { width: 18px; height: 18px; }
+.type-icon[data-size="lg"] { width: 32px; height: 32px; }
+.type-icon[data-size="xl"] { width: 64px; height: 64px; }
+.type-icon[data-tone="inverse"] { --type-icon-ink: var(--on-ink); --type-icon-faint: var(--on-ink-2); }
+.type-icon[data-tone="faint"] { --type-icon-ink: var(--ink-4); --type-icon-accent: var(--paper-3); }
+
+.type-icon-line { fill: none; stroke: var(--type-icon-ink); }
+.type-icon-ink { fill: var(--type-icon-ink); }
+.type-icon-accent { fill: var(--type-icon-accent); }
+.type-icon-mark { fill: var(--type-icon-accent); stroke: var(--type-icon-ink); }
+.type-icon-faint { fill: none; stroke: var(--type-icon-faint); }
+.type-icon-accent-line { fill: none; stroke: var(--type-icon-accent); }
+
+.type-icon[data-hue="2"] { --type-icon-accent: var(--hue-2); }
+.type-icon[data-hue="3"] { --type-icon-accent: var(--hue-3); }
+.type-icon[data-hue="4"] { --type-icon-accent: var(--hue-4); }
+.type-icon[data-hue="5"] { --type-icon-accent: var(--hue-5); }
+.type-icon[data-hue="6"] { --type-icon-accent: var(--hue-6); }
+.type-icon[data-hue="7"] { --type-icon-accent: var(--hue-7); }
+.type-icon[data-hue="8"] { --type-icon-accent: var(--hue-8); }
+.type-icon[data-hue="9"] { --type-icon-accent: var(--hue-9); }
+.type-icon[data-hue="10"] { --type-icon-accent: var(--hue-10); }
+.type-icon[data-hue="11"] { --type-icon-accent: var(--hue-11); }
+.type-icon[data-hue="12"] { --type-icon-accent: var(--hue-12); }
+.type-icon[data-tone="faint"][data-hue] { --type-icon-accent: var(--paper-3); }
+
+/* /design's demo: an inverse icon on the ink it is drawn on. */
+.type-icon-demo { display: inline-flex; padding: var(--space-2); border-radius: var(--radius-md); }
+.type-icon-demo[data-tone="inverse"] { background: var(--ink); }

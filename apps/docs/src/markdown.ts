@@ -6,6 +6,7 @@
 import type * as Problem from "effect-diagram/Problem"
 import { custom, dataHead, ownTypeHref } from "./Example.ts"
 import type { Example } from "./Example.ts"
+import { guidePath } from "./guidesPage.ts"
 import type { Page } from "./Page.ts"
 import type { Entry } from "./search.ts"
 
@@ -40,7 +41,7 @@ export interface ExampleFacts {
   /** The type's display name. */
   readonly name: string
   readonly key: string
-  /** The guide it links to: the one it names, else the plain one. */
+  /** The guide it links to: the one that shows it, else the first. */
   readonly guide: { readonly id: string; readonly title: string }
   readonly found: ReadonlyArray<Problem.Problem>
   readonly fit: ReadonlyArray<{ readonly width: number; readonly problems: ReadonlyArray<Problem.Problem> }>
@@ -52,8 +53,8 @@ export const exampleMd = ({ example: e, fit, found, guide, key, name }: ExampleF
     `# ${e.title}`,
     `> ${e.story}`,
     `A ${name.toLowerCase()} example, level ${e.level}. Its type: [${name}](${
-      key === custom ? ownTypeHref.replace("#", ".md#") : `/t/${key}.md`
-    }). Its guide: [${guide.title}](/g/${guide.id}.md).`,
+      key === custom ? `${ownTypeHref}.md` : `/t/${key}.md`
+    }). Its guide: [${guide.title}](${guidePath(guide.id)}.md).`,
     `## The text (${e.format})`,
     fence(langOf(e.format), e.text),
     ...(e.code === undefined ? [] : [`## The code (examples/code/${e.code.file})`, fence("ts", e.code.text)]),
@@ -73,8 +74,11 @@ export const exampleMd = ({ example: e, fit, found, guide, key, name }: ExampleF
   ].join("\n\n") + "\n"
 }
 
-/** A guide or a type page, block by block. */
-export const pageMd = (doc: Page): string =>
+/**
+ * A guide or a type page, block by block. A block that shows an example of the catalog gives its title and story,
+ * the text it draws and the code it runs, and links the example's own twin; `shown` finds the example.
+ */
+export const pageMd = (doc: Page, shown: (id: string) => Example | undefined = () => undefined): string =>
   [
     `# ${doc.title}`,
     `> ${doc.lede}`,
@@ -96,6 +100,17 @@ export const pageMd = (doc: Page): string =>
             .filter((s) => s !== "").join("\n\n")
         case "blank":
           return `${b.prompt}${b.choices === undefined ? "" : ` (${b.choices.join(", ")})`}`
+        case "shows": {
+          const e = shown(b.example)
+          if (e === undefined) return `[${b.example}](/e/${b.example}.md)`
+          return [
+            `**${e.title}.** ${e.story} Where it comes from: [/e/${e.id}.md](/e/${e.id}.md).`,
+            fence(langOf(e.format), e.text),
+            e.code === undefined || b.code === false
+              ? ""
+              : `The code, \`examples/code/${e.code.file}\`:\n\n${fence("ts", e.code.text)}`
+          ].filter((s) => s !== "").join("\n\n")
+        }
       }
     })
   ].join("\n\n") + "\n"
@@ -123,7 +138,8 @@ export const playMd = (formats: ReadonlyArray<string>): string =>
     "> Text in, the drawing and its problems out, as you type.",
     `It reads ${formats.join(", ")}. Mermaid and the line form name their type in their first word; JSON names it ` +
     "as `{ \"type\": ..., \"model\": ... }`, or by the type picked beside the text.",
-    "Its address holds the text: `/play?format=mermaid&text=...`. Each example's sheet links here with its text."
+    "Its address holds the text: `/play?format=mermaid&text=...`. An example's sheet links here with its text, and " +
+    "the examples page with its id (`/play?example=<id>`), whose text the playground fetches from `/e/<id>.mmd`."
   ].join("\n\n") + "\n"
 
 export interface Listed {

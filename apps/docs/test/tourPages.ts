@@ -9,7 +9,7 @@ import * as Result from "effect/Result"
 import { HtmlServer } from "effect/ui/html"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import { plain, types as own } from "../guides/plain.ts"
+import { guides } from "../guides/index.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import * as Doc from "../src/character/Document.ts"
 import * as Character from "../src/character/pages.ts"
@@ -20,15 +20,27 @@ import * as Verbs from "../src/character/Verbs.ts"
 import { at, drawBlocks, forms, prepare, widths } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { appDir, examplesOf, read } from "../src/files.ts"
+import { GuideBlockView, GuidePage, type Listed } from "../src/guidesPage.ts"
 import * as Gallery from "../src/islands/Gallery.ts"
 import * as Play from "../src/islands/Play.ts"
 import { playProps } from "../src/playStart.ts"
 import { typePage } from "../src/typePage.ts"
 import { isKey, type Key, names } from "../src/types.ts"
 import { DocumentPage, GalleryPage, PlayPage, SheetPage, type Site } from "../src/views.ts"
+import { drawnOf, shownIds } from "./guideDrawn.ts"
 
 const site: Site = { version: "0.0.0", effect: "4.2.0", commit: "00000000", day: "2026-12-03", names }
 const once = { budget: 0, static: true } as const
+const built = { commit: "00000000", day: "2026-12-03", effect: "4.2.0" }
+
+/** Every guide's page document, with its group and its own types, as the build makes them. */
+const guideDocs = guides.map((g) => ({ doc: g.page(read), group: g.group, own: g.types ?? {} }))
+const listed: ReadonlyArray<Listed> = guideDocs.map(({ doc, group }) => ({ doc, group, types: [] }))
+const guideOf = (key: string) => {
+  const g = guideDocs.find((x) => `guides-${x.doc.id}` === key)
+  if (g === undefined) throw new Error(`tours/${key}.json: no such guide`)
+  return g
+}
 
 export interface TourPage {
   readonly facts: Character.Facts
@@ -62,7 +74,7 @@ const keyOf = (e: Example): Key => {
 }
 
 const page = async (key: string, all: ReadonlyArray<Example>): Promise<TourPage> => {
-  if (key === "index") {
+  if (key === "gallery") {
     const front = await Effect.runPromise(
       HtmlServer.renderToHtml(GalleryPage(site, { drawn: 0, planned: 0, codes: 0, formats: 4 }), {}, once)
     )
@@ -74,12 +86,11 @@ const page = async (key: string, all: ReadonlyArray<Example>): Promise<TourPage>
     const play = await Effect.runPromise(Play.render("play", playProps()))
     return { facts: Character.playFacts, html: splice(frame.html, { play: play.html }) }
   }
-  if (key === "g-plain") {
-    const doc = plain(read)
-    const html = await Effect.runPromise(
-      HtmlServer.renderToHtml(DocumentPage(site, doc, drawBlocks(doc, own)), {}, once)
-    )
-    return { facts: Character.guideFacts(doc, own), html: html.html }
+  if (key.startsWith("guides-")) {
+    const { doc, own } = guideOf(key)
+    const drawn = drawnOf(doc, own, all)
+    const html = await Effect.runPromise(HtmlServer.renderToHtml(GuidePage(built, listed, doc, drawn), {}, once))
+    return { facts: Character.guideFacts(doc, own, drawn.shownDrawing, GuideBlockView(drawn.shown)), html: html.html }
   }
   if (key.startsWith("t-")) {
     const type = key.slice(2)
@@ -99,7 +110,7 @@ const page = async (key: string, all: ReadonlyArray<Example>): Promise<TourPage>
   const p = prepare(e.format, e.text, keyOf(e))
   const drawing = { _tag: "forms", forms: forms(p) } as const
   const fit = widths.map((width) => ({ width, problems: at(p, width).problems }))
-  const guide = { id: "plain", title: plain(read).title }
+  const guide = { id: guideDocs[0]!.doc.id, title: guideDocs[0]!.doc.title }
   const input = {
     example: e,
     key: keyOf(e),
@@ -120,7 +131,13 @@ export const tourPages = async (): Promise<ReadonlyArray<TourPage>> => {
   const keys = Character.tourKeys()
   const drawn = await examplesOf(
     keys.flatMap((key) =>
-      key.startsWith("e-") ? [key.slice(2)] : key.startsWith("t-") ? [oneLinerOf(key.slice(2))] : []
+      key.startsWith("e-")
+        ? [key.slice(2)]
+        : key.startsWith("t-")
+        ? [oneLinerOf(key.slice(2))]
+        : key.startsWith("guides-")
+        ? shownIds(guideOf(key).doc)
+        : []
     )
   )
   return Promise.all(keys.map((key) => page(key, drawn)))

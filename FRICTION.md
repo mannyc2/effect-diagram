@@ -4942,3 +4942,25 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   1. Profiling `internal/scene.ts` showed `overlapsOf` took 10–25% of small draws. We tested replacing `order.slice(0, i)` with pre-collected `checks`/`bodies`, lazy part-middle indexing, zero-allocation `spansOf`/`finite`, and caching `flat(m)`/`loose(m)` in `WeakMap`s inside `within`. Standalone warm `overlapsOf` dropped 32–57%, but in a 3-round full-order `ab` (`ab-2026-12-05T13-00-54-294Z`) eager full-outline flattening on fresh scenes regressed cold/early calls (`cynefin early` 1.41 -> 1.79, `pie early` 1.04 -> 1.49, `sankey early` 1.37 -> 1.82) and added +37 code lines and +100 B gzip across 8 byte rows, so it was reverted.
   2. In `internal/dragGen.ts` (`4f0f360b`, -1 line), replacing `fixes-e`'s O(E*N) duplicate-edge scan with a per-ref `Set` lookup cut 500-node line drag start 83x (`26.03 -> 0.31 ms`).
 - Win it back: in `internal/scene.ts`, a single per-scene loose-box array shared between `overlapsOf` and `shapesUnder` (without changing `within`'s lazy per-cubic flattening) can skip non-overlapping shapes in `shapesUnder`'s 5-point `covered` check with no cold-scene penalty.
+
+## 2026-12-06: bytes, three /design pages (docs redesign step 4, the guides)
+
+- Step and commit: docs redesign step 4, the guides (branch `docs-redesign`); the rows in the commit that adds this
+  entry.
+- Measurement: `bun bench/gates/bytes.ts --docs-rows` (2026-12-06, 471 weighed, 0 pending). Each raised row: its row
+  -> measured -> new row (rounded up to 100 B):
+  - `/design/figure` 12,500 -> 12,913 -> 13,000 (11,311 at its first measurement, 174ec645)
+  - `/design/section` 8,800 -> 9,019 -> 9,100 (7,914 at 174ec645)
+  - `/design/docs-layout` 8,500 -> 8,632 -> 8,700 (7,673 at 174ec645)
+
+  The guides' 13 pages (`/guides` and `/guides/<id>`) and the new components' pages (`/design/article`,
+  `/design/card-grid`, `/design/toc`) take first rows by `--docs-rows`; `/g/plain`'s row goes with the page.
+- Cause: every page on `assets/ui.css` loads the whole stylesheet, which grows from 6,386 to 6,670 B gzip (+284 B)
+  with the guides' rules: Article (its headings and blocks), Toc, CardGrid, DocsLayout's third column and its list
+  after the page on a phone, and Figure's cut to a height. Every /design page also lists the three new components.
+  `/design/figure` draws one more figure, the example of its `most` prop, and its props table now sets the names
+  a prop's words put in backticks as code (`Responsive`), as every /design page's does.
+- Smaller changes tried: the `most` example first drew the OAuth sequence (13,973 B); drawing the timeline the page's
+  demo already draws, cut to 160 px, costs 1,075 B less, since most of it compresses away.
+- Win it back: a page could load only the rules of the components it renders (the build knows them from its HTML, as
+  it checks every class against the stylesheet), which would take this back from every page and more.

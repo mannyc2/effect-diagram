@@ -409,6 +409,25 @@ const softly = (
   }
 }
 
+const springStep = (x0: number, v0: number, w: number, z: number, t: number): readonly [number, number] => {
+  if (w <= 0) return [x0 + v0 * t, v0]
+  if (z < 1) {
+    const [wd, e] = [w * Math.sqrt(1 - z * z), Math.exp(-z * w * t)]
+    const [c, sn, b] = [Math.cos(wd * t), Math.sin(wd * t), (v0 + z * w * x0) / wd]
+    return [e * (x0 * c + b * sn), e * ((b * wd - z * w * x0) * c - (x0 * wd + z * w * b) * sn)]
+  }
+  if (z === 1) {
+    const [e, b] = [Math.exp(-w * t), v0 + w * x0]
+    return [(x0 + b * t) * e, (v0 - w * b * t) * e]
+  }
+  const r2 = -w * (z + (z > 1e150 ? z : Math.sqrt(z * z - 1)))
+  const finite = Number.isFinite(r2)
+  const r1 = finite ? (w * w) / r2 : 0
+  const c1 = !finite || r1 === r2 ? x0 : (v0 - r2 * x0) / (r1 - r2)
+  const [e1, e2] = [Math.exp(r1 * t), finite ? Math.exp(r2 * t) : 0]
+  return [c1 * e1 + (x0 - c1) * e2, r1 * c1 * e1 + (e2 === 0 ? 0 : r2 * (x0 - c1) * e2)]
+}
+
 /** Closed-form damped spring with non-finite/negative guards and cancellation-free overdamped roots. */
 export const spring = (s: Motion.Spring, dt: number, rest = 0.01): Motion.Spring & { readonly settled: boolean } => {
   if (!Number.isFinite(s.value) || !Number.isFinite(s.velocity) || !Number.isFinite(s.target)) {
@@ -421,22 +440,7 @@ export const spring = (s: Motion.Spring, dt: number, rest = 0.01): Motion.Spring
     nonNeg(s.damping, 0),
     nonNeg(rest, 0.01)
   ]
-  const [x0, v0] = [s.value - s.target, s.velocity]
-  let [x, v] = [x0 + v0 * t, v0]
-  if (w > 0 && z < 1) {
-    const [wd, e] = [w * Math.sqrt(1 - z * z), Math.exp(-z * w * t)]
-    const [c, sn, b] = [Math.cos(wd * t), Math.sin(wd * t), (v0 + z * w * x0) / wd]
-    ;[x, v] = [e * (x0 * c + b * sn), e * ((b * wd - z * w * x0) * c - (x0 * wd + z * w * b) * sn)]
-  } else if (w > 0 && z === 1) {
-    const [e, b] = [Math.exp(-w * t), v0 + w * x0]
-    ;[x, v] = [(x0 + b * t) * e, (v0 - w * b * t) * e]
-  } else if (w > 0) {
-    const r2 = -w * (z + (z > 1e150 ? z : Math.sqrt(z * z - 1)))
-    const r1 = Number.isFinite(r2) ? (w * w) / r2 : 0
-    const c1 = r1 === r2 || !Number.isFinite(r2) ? x0 : (v0 - r2 * x0) / (r1 - r2)
-    const [e1, e2] = [Math.exp(r1 * t), Number.isFinite(r2) ? Math.exp(r2 * t) : 0]
-    ;[x, v] = [c1 * e1 + (x0 - c1) * e2, r1 * c1 * e1 + (e2 === 0 ? 0 : r2 * (x0 - c1) * e2)]
-  }
+  const [x, v] = springStep(s.value - s.target, s.velocity, w, z, t)
   if (!Number.isFinite(x) || !Number.isFinite(v)) return { ...s, value: s.target, velocity: 0, settled: true }
   const settled = Math.abs(x) < eps && Math.abs(v) < eps
   return { ...s, value: settled ? s.target : s.target + x, velocity: settled ? 0 : v, settled }

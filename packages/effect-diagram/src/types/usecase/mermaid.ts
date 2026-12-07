@@ -226,20 +226,20 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
       if (n.for === undefined) R.lossy({ report }, `the note ${n.id} is for no part; it is not written`)
       else w.line(`note for ${nameOf(n.for)} ${R.quote(n.text)}`)
     }
-    for (const r of m.relationships) {
+    const emitRel = (r: Model["relationships"][number]) => {
       const [from, to, at] = [nameOf(r.from), nameOf(r.to), r.id ? `${r.id}@` : ""]
       if (r.type === "include" || r.type === "extend") {
         if (r.label !== undefined || (r.head ?? "arrow") !== "arrow" || r.tail !== undefined) {
           R.lossy({ report }, `the ${r.type} ${r.from}->${r.to} is written with its arrow alone`)
         }
-        w.line(`${from} ${at}..> : ${r.type} ${to}`)
-        continue
+        return w.line(`${from} ${at}..> : ${r.type} ${to}`)
       }
       const dashes = "-".repeat(1 + (r.length ?? 1))
       const head = r.type === "generalization" ? "|>" : HEADS[r.head ?? "arrow"]
       const line = r.label === undefined ? dashes : `-- ${R.quote(r.label)} ${dashes}`
       w.line(`${from} ${at}${TAILS[r.tail ?? "none"]}${line}${head} ${to}`)
     }
+    m.relationships.forEach(emitRel)
     R.emitClasses(m.relationships, w.line)
     for (const l of R.carry(m.look, lineOf(m)).lines) w.line(l)
   })

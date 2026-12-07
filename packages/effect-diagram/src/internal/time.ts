@@ -107,20 +107,21 @@ const kept = (t: number, unit: Unit, step: number): boolean => {
   return at[unit] % step === 0
 }
 
+const startOfEvery = (from: number, unit: Unit, s: number): number => {
+  const t = floor(from, unit)
+  if (unit === "year" && s > 1) return utc(Math.floor(fields(t).y / s) * s, 0, 1)
+  return unit === "millisecond" && s > 1 ? Math.floor(from / s) * s : t
+}
+
 /** Every `step` units from `from` to `to`, on the unit's grid; undefined past `limit` times. */
 export const every = (from: number, to: number, unit: Unit, step: number, limit = 1000): Array<number> | undefined => {
-  if (!Number.isFinite(from) || !Number.isFinite(to) || !Number.isFinite(step) || !(to >= from) || !(step > 0)) {
-    return undefined
-  }
+  if (![from, to, step].every(Number.isFinite) || !(to >= from) || !(step > 0)) return undefined
   const s = Math.max(1, step)
   if ((to - from) / (APPROX[unit] * s) > limit) return undefined
   const out: Array<number> = []
-  let t = floor(from, unit)
-  if (unit === "year" && s > 1) t = utc(Math.floor(fields(t).y / s) * s, 0, 1)
-  else if (unit === "millisecond" && s > 1) t = Math.floor(from / s) * s
+  let t = startOfEvery(from, unit, s)
   const direct = unit === "year" || unit === "millisecond"
-  const by = direct ? s : 1
-  const cap = limit * (direct ? 1 : s) + 2
+  const [by, cap] = [direct ? s : 1, limit * (direct ? 1 : s) + 2]
   for (let guard = 0; t <= to && guard < cap; guard++) {
     if (t >= from && (direct || kept(t, unit, s))) out.push(t)
     const next = offset(t, unit, by)

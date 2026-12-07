@@ -226,6 +226,19 @@ export const breaks = (tests: Tests, key: string, element: unknown, inner: Reado
   return !("doc" in after && own.some((test) => test(after.doc)))
 }
 
+const peerCollections = (refs: Part.Catalog["refs"]): Map<string, Set<string>> => {
+  const peers = new Map<string, Set<string>>()
+  for (const r of refs) {
+    if (r.to.length < 2) continue
+    for (const a of r.to) {
+      const s = peers.get(a) ?? new Set<string>()
+      for (const b of r.to) if (b !== a) s.add(b)
+      peers.set(a, s)
+    }
+  }
+  return peers
+}
+
 /**
  * Duplicate ids (within a collection and across collections sharing a multi-collection `Part.ref([...])`) and
  * references that name no part, on raw or decoded input. A dangling name retargets to its nearest id only within
@@ -246,16 +259,7 @@ const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests, removals?: 
       taken: new Set(keys)
     }
   })
-  const byKey = new Map(raw.map((r) => [r.c.key, r]))
-  const peers = new Map<string, Set<string>>()
-  for (const r of cat.refs) {
-    if (r.to.length < 2) continue
-    for (const a of r.to) {
-      const s = peers.get(a) ?? new Set<string>()
-      for (const b of r.to) if (b !== a) s.add(b)
-      peers.set(a, s)
-    }
-  }
+  const [byKey, peers] = [new Map(raw.map((r) => [r.c.key, r])), peerCollections(cat.refs)]
   const named = new Map(
     raw.map(({ c, keys, tokens, own, ids, taken }, idx) => {
       const ps = [...(peers.get(c.key) ?? [])]

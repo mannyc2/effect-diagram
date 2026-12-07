@@ -126,12 +126,9 @@ export const keysOf = (elements: ReadonlyArray<unknown>, coll: Coll): Array<stri
 
 /** Strict RFC 6901 JSON Pointer syntax: `""` or leading `/`, with `~` only as `~0` or `~1`. */
 export const isPointer = (s: string): boolean => s === "" || (s.startsWith("/") && !/~(?![01])/.test(s))
-
 /** Strict RFC 6901 array index token: `"0"` or positive digits without leading zeros. */
 export const isIndex = (t: string): boolean => /^(?:0|[1-9]\d*)$/.test(t)
-
 export const escape = (token: string): string => token.replace(/~/g, "~0").replace(/\//g, "~1")
-
 /** Unescapes a strict RFC 6901 JSON Pointer, or `undefined` when malformed. */
 export const parsePointer = (pointer: string): Array<string> | undefined =>
   !isPointer(pointer)
@@ -274,37 +271,29 @@ export const descending = (a: Path, b: Path): number => {
   return b.length - a.length
 }
 
+const eqObj = (a: object, b: object, map: WeakMap<object, WeakSet<object>>): boolean => {
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => eq(x, b[i], map))
+  if (a instanceof Map && b instanceof Map) {
+    return a.size === b.size && [...a].every(([k, v]) => b.has(k) && eq(v, b.get(k), map))
+  }
+  if (a instanceof Set && b instanceof Set) return a.size === b.size && [...a].every((v) => b.has(v))
+  if (!isRec(a) || !isRec(b)) return false
+  const keys = Object.keys(a).filter((k) => a[k] !== undefined)
+  return keys.length === Object.keys(b).filter((k) => b[k] !== undefined).length &&
+    keys.every((k) => Object.hasOwn(b, k) && eq(a[k], b[k], map))
+}
+
 const eq = (a: unknown, b: unknown, seen?: WeakMap<object, WeakSet<object>>): boolean => {
-  if (a === b) return true
-  if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) {
-    return typeof a === "number" && typeof b === "number" && Number.isNaN(a) && Number.isNaN(b)
-  }
-  if (a instanceof Date || b instanceof Date) {
-    return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime())
-  }
-  if (a instanceof RegExp || b instanceof RegExp) {
-    return a instanceof RegExp && b instanceof RegExp && a.source === b.source && a.flags === b.flags
-  }
+  if (Object.is(a, b) || a === b) return true
+  if (typeof a !== "object" || !a || typeof b !== "object" || !b) return false
+  if (a instanceof Date) return b instanceof Date && Object.is(a.getTime(), b.getTime())
+  if (a instanceof RegExp) return b instanceof RegExp && a.source === b.source && a.flags === b.flags
   const map = seen ?? new WeakMap<object, WeakSet<object>>()
   let set = map.get(a)
   if (set?.has(b)) return true
   if (!set) map.set(a, set = new WeakSet())
   set.add(b)
-  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => eq(x, b[i], map))
-  if (a instanceof Map && b instanceof Map) {
-    if (a.size !== b.size) return false
-    for (const [k, v] of a) if (!b.has(k) || !eq(v, b.get(k), map)) return false
-    return true
-  }
-  if (a instanceof Set && b instanceof Set) {
-    if (a.size !== b.size) return false
-    for (const v of a) if (!b.has(v)) return false
-    return true
-  }
-  if (!isRec(a) || !isRec(b)) return false
-  const keys = Object.keys(a).filter((k) => a[k] !== undefined)
-  return keys.length === Object.keys(b).filter((k) => b[k] !== undefined).length &&
-    keys.every((k) => Object.hasOwn(b, k) && eq(a[k], b[k], map))
+  return eqObj(a, b, map)
 }
 
 /** Deep equality over plain records, arrays, Map, Set, Date and RegExp; guards cycles and treats undefined as absent. */

@@ -26,45 +26,14 @@ export type Span = typeof Span.Type
 export const Severity = /*#__PURE__*/ Schema.Literals(["error", "warning", "info"])
 export type Severity = typeof Severity.Type
 
-// dprint-ignore: single source of truth — Code, codes, CodeSchema and severityOf all derive from this table
+// dprint-ignore: runtime codes + severities (kept separate from prose `codes` so bundles tree-shake descriptions)
 const table = [
-  // model
-  ["duplicate-id", "error", "Two parts of one collection share an id.", "renames the later one"],
-  ["dangling-ref", "error", "A reference names no part.", "retargets it to the nearest id within a third of its length in edits (at least one), else unsets it or removes the part that must name it"],
-  ["wrong-value", "error", "A field holds a value its Schema refuses.", "replaces a misspelt choice with the nearest one"],
-  ["missing-field", "error", "A required field is absent."],
-  ["unknown-field", "warning", "A field the Schema does not know.", "moves it to the field it was likely meant for"],
-  ["cycle", "error", "Following a containment field loops.", "clears the field that closes the loop"],
-  ["too-large", "error", "Input past the budget: parts, source text or layout effort."],
-  // text in and out
-  ["syntax", "error", "Text that does not read."],
-  ["unsupported", "warning", "Text that reads but asks for something this library does not do."],
-  ["lossy", "info", "Something the target format or the model cannot hold, kept out."],
-  // layout
-  ["unhonored", "warning", "A layout rule the chosen engine does not honour.", "names an engine that does"],
-  ["unmet", "warning", "A layout rule the engine honours but could not meet."],
-  ["clash", "warning", "Two rules own one dimension of one part; the later wins."],
-  ["pin-against-flow", "warning", "A pin that places a part against the flow of its lines."],
-  ["unknown-engine", "warning", "Settings name an engine that is not available.", "names an available engine"],
-  // fit: what the drawing changed or gave up to fit its width
-  ["form-changed", "info", "The drawing took another form to fit its width."],
-  ["wrapped", "info", "Labels wrapped narrower to fit the width."],
-  ["too-narrow", "warning", "An author's setting keeps the drawing from fitting.", "removes the setting"],
-  ["text-floor", "info", "Text held at the legible floor rather than scaled further."],
-  ["scrolls", "warning", "The drawing is wider than its room at the floor: the box must scroll."],
-  ["omitted", "warning", "A part left out of the drawing."],
-  ["overflow", "warning", "A label cut short with an ellipsis."],
-  ["moved-label", "info", "A label moved off its part, such as edge labels as numbered notes."],
-  ["thinned-ticks", "info", "Axis ticks thinned to fit, or an authored tick dropped."],
-  // look and scene
-  ["low-contrast", "warning", "A colour pair under 4.5:1 for text or 3:1 for marks."],
-  ["small-text", "warning", "Text under the look's floor."],
-  ["series-too-close", "warning", "Two series colours too alike to tell apart."],
-  ["unknown-shape", "warning", "A shape the look does not define; drawn as a box."],
-  ["unknown-marker", "warning", "A line end the look does not define; drawn as an arrow."],
-  ["overlap", "warning", "Text over text, or over a line."],
-  ["small-target", "info", "A press target under 24 px."]
-] as const satisfies ReadonlyArray<readonly [code: string, severity: Severity, summary: string, fix?: string]>
+  ["duplicate-id", "error"], ["dangling-ref", "error"], ["wrong-value", "error"], ["missing-field", "error"], ["unknown-field", "warning"], ["cycle", "error"], ["too-large", "error"],
+  ["syntax", "error"], ["unsupported", "warning"], ["lossy", "info"],
+  ["unhonored", "warning"], ["unmet", "warning"], ["clash", "warning"], ["pin-against-flow", "warning"], ["unknown-engine", "warning"],
+  ["form-changed", "info"], ["wrapped", "info"], ["too-narrow", "warning"], ["text-floor", "info"], ["scrolls", "warning"], ["omitted", "warning"], ["overflow", "warning"], ["moved-label", "info"], ["thinned-ticks", "info"],
+  ["low-contrast", "warning"], ["small-text", "warning"], ["series-too-close", "warning"], ["unknown-shape", "warning"], ["unknown-marker", "warning"], ["overlap", "warning"], ["small-target", "info"]
+] as const satisfies ReadonlyArray<readonly [code: string, severity: Severity]>
 
 /** The built-in codes. Types add their own, namespaced and listed in their `codes`: `sequence/inactive`. */
 export type Code = (typeof table)[number][0]
@@ -83,12 +52,27 @@ export interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
   readonly code: `${string}/${string}`
 }
 
+type SameLen<T extends ReadonlyArray<unknown>, V> = { readonly [K in keyof T]: V }
+// dprint-ignore: parallel to `table`; exact length enforced by homomorphic tuple type, referenced only by `codes`
+const DOCS: SameLen<typeof table, readonly [summary: string, fix?: string]> = [
+  ["Two parts of one collection share an id.", "renames the later one"], ["A reference names no part.", "retargets it to the nearest id within a third of its length in edits (at least one), else unsets it or removes the part that must name it"],
+  ["A field holds a value its Schema refuses.", "replaces a misspelt choice with the nearest one"], ["A required field is absent."],
+  ["A field the Schema does not know.", "moves it to the field it was likely meant for"], ["Following a containment field loops.", "clears the field that closes the loop"],
+  ["Input past the budget: parts, source text or layout effort."], ["Text that does not read."], ["Text that reads but asks for something this library does not do."], ["Something the target format or the model cannot hold, kept out."],
+  ["A layout rule the chosen engine does not honour.", "names an engine that does"], ["A layout rule the engine honours but could not meet."], ["Two rules own one dimension of one part; the later wins."],
+  ["A pin that places a part against the flow of its lines."], ["Settings name an engine that is not available.", "names an available engine"],
+  ["The drawing took another form to fit its width."], ["Labels wrapped narrower to fit the width."], ["An author's setting keeps the drawing from fitting.", "removes the setting"],
+  ["Text held at the legible floor rather than scaled further."], ["The drawing is wider than its room at the floor: the box must scroll."], ["A part left out of the drawing."],
+  ["A label cut short with an ellipsis."], ["A label moved off its part, such as edge labels as numbered notes."], ["Axis ticks thinned to fit, or an authored tick dropped."],
+  ["A colour pair under 4.5:1 for text or 3:1 for marks."], ["Text under the look's floor."], ["Two series colours too alike to tell apart."],
+  ["A shape the look does not define; drawn as a box."], ["A line end the look does not define; drawn as an arrow."], ["Text over text, or over a line."], ["A press target under 24 px."]
+]
+
 /** Every built-in code, its severity and its fix. The docs page, the agent guide and `guide` read this. */
-export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ table.map((row) =>
-  row[3] === undefined
-    ? { code: row[0], severity: row[1], summary: row[2] }
-    : { code: row[0], severity: row[1], summary: row[2], fix: row[3] }
-)
+export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ table.map(([code, severity], i) => {
+  const [summary, fix] = DOCS[i] ?? [""]
+  return fix === undefined ? { code, severity, summary } : { code, severity, summary, fix }
+})
 
 /** Default severity for a built-in code, from `codes`. */
 export const severityOf = (code: Code): Severity => table.find((row) => row[0] === code)?.[1] ?? "error"

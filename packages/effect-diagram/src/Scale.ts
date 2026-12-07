@@ -146,45 +146,49 @@ export const thin = (
   return { ticks, problems: [] }
 }
 
+const logValues = (lo: number, hi: number): Array<number> => {
+  if (hi <= 0) return []
+  const start = logStart(lo, hi)
+  const [p0, p1] = [Math.floor(Math.log10(start)), Math.ceil(Math.log10(hi))]
+  const out: Array<number> = []
+  for (let p = p0; p <= p1; p++) {
+    const val = 10 ** p
+    if (val >= start && val <= hi) out.push(val)
+  }
+  if (out.length >= 2) return out
+  out.length = 0
+  for (let p = p0; p <= p1; p++) {
+    const base = 10 ** p
+    for (let m = 1; m <= 9; m++) {
+      const val = m * base
+      if (val >= start * (1 - 1e-12) && val <= hi * (1 + 1e-12) && (out.at(-1) ?? -Infinity) < val) out.push(val)
+    }
+  }
+  return out
+}
+
+const linearValues = (lo: number, hi: number, count: number): Array<number> => {
+  const step = Time.niceStep(hi - lo, count)
+  if (!(step > 0) || !Number.isFinite(step)) return [lo]
+  const eps = step * 1e-9
+  const [i0, i1] = [Math.ceil(lo / step), Math.floor((hi + eps) / step)]
+  const [out, maxSteps] = [new Array<number>(), Math.min(i1 - i0, 1000)]
+  let prev = -Infinity
+  for (let i = 0; i <= maxSteps; i++) {
+    const val = (i0 + i) * step
+    if (val > prev && val >= lo - eps && val <= hi + eps) out.push((prev = val) === 0 ? 0 : val)
+  }
+  return out
+}
+
 const values = (scale: Scale, d0: number, d1: number, count: number): Array<number> => {
   const [lo, hi] = d0 <= d1 ? [d0, d1] : [d1, d0]
   if (lo === hi) return Number.isFinite(lo) && (scale.kind !== "log" || lo > 0) ? [lo] : []
-  const out: Array<number> = []
-  if (scale.kind === "time") {
-    const { step, unit } = Time.autoStep(lo, hi, count)
-    out.push(...(Time.every(lo, hi, unit, step) ?? []))
-  } else if (scale.kind === "log") {
-    if (hi <= 0) return []
-    const start = logStart(lo, hi)
-    const [p0, p1] = [Math.floor(Math.log10(start)), Math.ceil(Math.log10(hi))]
-    for (let p = p0; p <= p1; p++) {
-      const val = 10 ** p
-      if (val >= start && val <= hi) out.push(val)
-    }
-    if (out.length < 2) {
-      out.length = 0
-      for (let p = p0; p <= p1; p++) {
-        const base = 10 ** p
-        for (let m = 1; m <= 9; m++) {
-          const val = m * base
-          if (val >= start * (1 - 1e-12) && val <= hi * (1 + 1e-12) && (out.at(-1) ?? -Infinity) < val) out.push(val)
-        }
-      }
-    }
-  } else {
-    const step = Time.niceStep(hi - lo, count)
-    if (!(step > 0) || !Number.isFinite(step)) return [lo]
-    const [i0, i1] = [Math.ceil(lo / step), Math.floor((hi + step * 1e-9) / step)]
-    const maxSteps = Math.min(i1 - i0, 1000)
-    let prev = -Infinity
-    for (let i = 0; i <= maxSteps; i++) {
-      const val = (i0 + i) * step
-      if (val > prev && val >= lo - step * 1e-9 && val <= hi + step * 1e-9) {
-        out.push(val === 0 ? 0 : val)
-        prev = val
-      }
-    }
-  }
+  const out = scale.kind === "time"
+    ? Time.every(lo, hi, ...(({ unit, step }) => [unit, step] as const)(Time.autoStep(lo, hi, count))) ?? []
+    : scale.kind === "log"
+    ? logValues(lo, hi)
+    : linearValues(lo, hi, count)
   const k = Math.ceil(out.length / TICKS)
   const kept = k > 1 ? out.filter((_, i) => i % k === 0) : out
   return d0 <= d1 ? kept : kept.reverse()

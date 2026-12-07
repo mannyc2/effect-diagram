@@ -695,6 +695,9 @@ const pointerDown = <M, E>(live: Live<M, E>, s: State<M>, at: Scene.Point, point
   return set(live, { selection: [part] })
 }
 
+const ownsPointer = <M>(h: Held<M> | undefined, pointer: number): h is Held<M> =>
+  h !== undefined && h.source._tag === "Pointer" && h.source.id === pointer
+
 /** One input, in order: a press holds a part, a move past the slop starts its drag, a release drops it. */
 const handle = <M, E>(live: Live<M, E>, input: Input) =>
   Effect.gen(function*() {
@@ -705,27 +708,22 @@ const handle = <M, E>(live: Live<M, E>, input: Input) =>
         return yield* key(live, input, s)
       case "Down":
         return h === undefined ? yield* pointerDown(live, s, input.at, input.pointer) : undefined
-      case "Move": {
+      case "Move":
         if (h === undefined) return yield* hover(live, s, input.at)
-        if (h.source._tag !== "Pointer" || h.source.id !== input.pointer) return
+        if (!ownsPointer(h, input.pointer)) return
         if (h.phase._tag === "Pressed" && Core.hyp(input.at, h.from) > SLOP) yield* begin(live, h, s)
         if (h.phase._tag === "Dragging") yield* show(live, h, yield* h.phase.session.move(input.at))
         return
-      }
-      case "Up": {
-        if (h === undefined || h.source._tag !== "Pointer" || h.source.id !== input.pointer) return
+      case "Up":
+        if (!ownsPointer(h, input.pointer)) return
         if (h.phase._tag === "Dragging") return yield* end(live, h, "drop")
         live.held = undefined
         if (live.options.pin === true && h.was) yield* set(live, { selection: [] })
         return
-      }
-      case "Cancel": {
-        if (h !== undefined && h.source._tag === "Pointer" && h.source.id === input.pointer) {
-          return yield* end(live, h, "cancel")
-        }
+      case "Cancel":
+        if (ownsPointer(h, input.pointer)) return yield* end(live, h, "cancel")
         if (h === undefined) yield* hover(live, s)
         return
-      }
       default:
         return input satisfies never
     }

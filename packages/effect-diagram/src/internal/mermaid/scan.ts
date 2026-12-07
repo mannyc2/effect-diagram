@@ -18,6 +18,35 @@ export const joinLines = (text: string, more: (line: string) => boolean): Array<
   return out
 }
 
+const splitBracedLine = (t: string, line: number, stripComments: boolean, out: Array<Grammar.Line>): void => {
+  let [start, quoted] = [0, false]
+  const push = (end: number) => {
+    const slice = t.slice(start, end)
+    if (slice.trim() !== "") out.push({ line, column: start + 1, endLine: line, text: slice })
+    start = end
+  }
+  if (!t.trimStart().startsWith("%%") && (/[{}]/.test(t) || (stripComments && t.includes("%%")))) {
+    for (let j = 0; j < t.length; j++) {
+      const c = t.charAt(j)
+      if (quoted && c === "\\") j++
+      else if (c === "\"") quoted = !quoted
+      else if (quoted) continue
+      else if (c === "%" && t.charAt(j + 1) === "%") {
+        if (stripComments && t.charAt(j + 2) !== "{") {
+          push(j)
+          return
+        }
+        break
+      } else if (c === "{") push(j + 1)
+      else if (c === "}") {
+        push(j)
+        push(j + 1)
+      }
+    }
+  }
+  push(t.length)
+}
+
 /** Splits `{` and `}` outside double quotes (`\"`/`\\`-aware, ignoring `%%` outside quotes); optional `%%` strip. */
 export const braced = (text: string, stripComments = false): Array<Grammar.Line> => {
   const raw = text.split(/\r?\n/)
@@ -28,34 +57,7 @@ export const braced = (text: string, stripComments = false): Array<Grammar.Line>
     if (/^\s*accDescr\s*\{/.test(t)) {
       while (!t.includes("}") && i + 1 < raw.length) t += "\n" + raw[++i]
       out.push({ line, endLine: i + 1, text: t })
-      continue
-    }
-    let [start, quoted] = [0, false]
-    const push = (end: number) => {
-      if (t.slice(start, end).trim() !== "") {
-        out.push({ line, column: start + 1, endLine: line, text: t.slice(start, end) })
-      }
-      start = end
-    }
-    const scan = (t.includes("{") || t.includes("}") || (stripComments && t.includes("%%"))) &&
-      !t.trimStart().startsWith("%%")
-    for (let j = 0; scan && j < t.length; j++) {
-      const c = t.charAt(j)
-      if (quoted && c === "\\") j++
-      else if (c === "\"") quoted = !quoted
-      else if (!quoted && c === "%" && t.charAt(j + 1) === "%") {
-        if (stripComments && t.charAt(j + 2) !== "{") {
-          push(j)
-          start = t.length
-        }
-        break
-      } else if (!quoted && c === "{") push(j + 1)
-      else if (!quoted && c === "}") {
-        push(j)
-        push(j + 1)
-      }
-    }
-    push(t.length)
+    } else splitBracedLine(t, line, stripComments, out)
   }
   return out
 }

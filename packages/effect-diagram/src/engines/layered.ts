@@ -480,6 +480,34 @@ const still = (st: State): boolean => {
 
 const alignSign = (at: string | undefined): number => (at === "start" ? -0.5 : at === "end" ? 0.5 : 0)
 
+const sharedCoord = (st: State, t: ReadonlyArray<number>, s: number, owner: Int32Array): number => {
+  let held = -1
+  for (const u of t) if ((owner[u] ?? -1) > (held < 0 ? -1 : owner[held] ?? -1)) held = u
+  if (held >= 0) return v(st.pinU, held) + s * v(st.W, held)
+  const vals = t.map((u) => v(st.x, u) + s * v(st.W, u))
+  return s < 0 ? Math.min(...vals) : s > 0 ? Math.max(...vals) : vals.reduce((a, b) => a + b, 0) / vals.length
+}
+
+const verifyAcross = (
+  st: State,
+  tb: boolean,
+  aligns: ReadonlyArray<{ readonly r: Extract<Rule, { readonly _tag: "Align" }>; readonly t: ReadonlyArray<number> }>
+) => {
+  const edge = (u: number, s: number) => v(st.x, u) + s * v(st.W, u)
+  for (const { r, t } of aligns) {
+    const s = alignSign(r.at)
+    if (t.length > 1 && t.some((u) => Math.abs(edge(u, s) - edge(v(t, 0), s)) > 0.5)) st.unmet.push(r)
+  }
+  for (const r of st.g.rules) {
+    const u = r._tag === "Pin" ? st.index.get(r.part) : undefined
+    const p = r._tag === "Pin" ? (tb ? r.x : r.y) : undefined
+    if (u !== undefined && p !== undefined && Math.abs(v(st.x, u) - p) > 0.5) st.unmet.push(r)
+  }
+  for (const { rule, t } of st.orderAcross) {
+    if (t.some((u, i) => i > 0 && v(st.x, u) <= v(st.x, v(t, i - 1)))) st.unmet.push(rule)
+  }
+}
+
 /** `Align` across the flow, then verifies aligns, pins and `Order` across against final positions. */
 const alignAcross = (st: State): void => {
   const { pinU, W, x } = st
@@ -495,20 +523,10 @@ const alignAcross = (st: State): void => {
       if (u !== undefined && !Number.isNaN(pinU[u] ?? NaN)) owner[u] = i
     } else if (r._tag === "Align" && (r.axis === "x") === tb) aligns.push({ r, i, t: P.members(r.targets, st.index) })
   })
-  const edge = (u: number, s: number) => v(x, u) + s * v(W, u)
   for (const { i, r, t } of aligns) {
     if (t.length < 2) continue
     const s = alignSign(r.at)
-    let held = -1
-    for (const u of t) if ((owner[u] ?? -1) > (held < 0 ? -1 : owner[held] ?? -1)) held = u
-    const vals = held >= 0 ? [] : t.map((u) => edge(u, s))
-    const shared = held >= 0
-      ? v(pinU, held) + s * v(W, held)
-      : s < 0
-      ? Math.min(...vals)
-      : s > 0
-      ? Math.max(...vals)
-      : vals.reduce((a, b) => a + b, 0) / vals.length
+    const shared = sharedCoord(st, t, s, owner)
     for (const u of t) if ((owner[u] ?? -1) <= i) [pinU[u], owner[u]] = [shared - s * v(W, u), i]
     for (const layer of st.layers) {
       if (!layer.some((u) => t.includes(u))) continue
@@ -519,33 +537,22 @@ const alignAcross = (st: State): void => {
       place(st, layer, want, weight)
     }
   }
-  for (const { r, t } of aligns) {
-    const s = alignSign(r.at)
-    const base = edge(v(t, 0), s)
-    if (t.length > 1 && t.some((u) => Math.abs(edge(u, s) - base) > 0.5)) st.unmet.push(r)
+  verifyAcross(st, tb, aligns)
+}
+
+const shiftUnpinnedLeft = (st: State): void => {
+  let left = Infinity
+  for (let u = 0; u < st.N; u++) {
+    if (!Number.isNaN(st.pinU[u] ?? NaN)) return
+    left = Math.min(left, v(st.x, u) - v(st.W, u) / 2)
   }
-  for (const r of st.g.rules) {
-    const u = r._tag === "Pin" ? st.index.get(r.part) : undefined
-    const p = r._tag !== "Pin" ? undefined : tb ? r.x : r.y
-    if (u !== undefined && p !== undefined && Math.abs(v(x, u) - p) > 0.5) st.unmet.push(r)
-  }
-  for (const { rule, t } of st.orderAcross) {
-    if (t.some((u, i) => i > 0 && v(x, u) <= v(x, v(t, i - 1)))) st.unmet.push(rule)
-  }
+  if (left !== Infinity) { for (let u = 0; u < st.N; u++) st.x[u] = v(st.x, u) - left }
 }
 
 /** Positions along the flow, layer by layer: a pinned node where it is pinned when the layer before allows. */
 const along = (st: State) => {
-  const { H, N, pinU, pinV, W, x, y } = st
-  let left = Infinity
-  for (let u = 0; u < N; u++) {
-    if (!Number.isNaN(pinU[u] ?? NaN)) {
-      left = Infinity
-      break
-    }
-    left = Math.min(left, v(x, u) - v(W, u) / 2)
-  }
-  if (left !== Infinity) { for (let u = 0; u < N; u++) x[u] = v(x, u) - left }
+  const { H, N, pinV, W, x, y } = st
+  shiftUnpinnedLeft(st)
   const [rankGap, layerH] = [st.half ? st.s.rank / 2 : st.s.rank, new Float64Array(st.layers.length)]
   let [top, first] = [0, true]
   for (let l = 0; l < st.layers.length; l++) {
@@ -553,7 +560,8 @@ const along = (st: State) => {
     let h = 0
     for (const u of layer) h = Math.max(h, v(H, u))
     layerH[l] = h
-    if (first && layer.length > 0) {
+    if (layer.length === 0) continue
+    if (first) {
       for (const u of layer) if (!Number.isNaN(pinV[u] ?? NaN)) top = Math.min(top, v(pinV, u) - v(H, u) / 2)
       first = false
     }
@@ -570,7 +578,7 @@ const along = (st: State) => {
       }
       y[u] = top + h / 2
     }
-    top = bottom + (layer.length > 0 ? rankGap : 0)
+    top = bottom + rankGap
   }
   let [right, low] = [0, 0]
   for (let u = 0; u < N; u++) {
@@ -580,14 +588,24 @@ const along = (st: State) => {
   return { layerH, width: tb ? right : low, height: tb ? low : right }
 }
 
-/** Spreads edge ends along each node side by asked `Port` order, then toward where each line goes. */
-const ports = (st: State) => {
-  const { g, x, y } = st
-  const m = g.edges.length
+const sortEnds = (ends: Int32Array, lo: number, count: number, order: Float64Array, toward: Float64Array): void => {
+  for (let i = lo + 1; i < lo + count; i++) {
+    const [e, oe, te] = [v(ends, i), order[v(ends, i)] ?? Infinity, v(toward, v(ends, i))]
+    let j = i - 1
+    for (; j >= lo; j--) {
+      const [q, oq] = [v(ends, j), order[v(ends, j)] ?? Infinity]
+      if (oe > oq || (oe === oq && te >= v(toward, q))) break
+      ends[j + 1] = q
+    }
+    ends[j + 1] = e
+  }
+}
+
+const collectPortRules = (g: State["g"], dir: State["dir"]) => {
   const [sides, orders] = [new Map<string, number>(), new Map<string, number>()]
   for (const r of g.rules) {
     if (r._tag !== "Port") continue
-    const side = FLOW[r.side] ?? FIXED[st.dir][r.side] ?? 3
+    const side = FLOW[r.side] ?? FIXED[dir][r.side] ?? 3
     for (const id of P.targetIds(r.lines)) {
       for (const end of r.end === "both" ? ["from", "to"] : [r.end]) {
         sides.set(`${id}\u0000${end}`, side)
@@ -595,7 +613,14 @@ const ports = (st: State) => {
       }
     }
   }
-  const has = sides.size > 0 || orders.size > 0
+  return [sides, orders, sides.size > 0 || orders.size > 0] as const
+}
+
+/** Spreads edge ends along each node side by asked `Port` order, then toward where each line goes. */
+const ports = (st: State) => {
+  const { g, x, y } = st
+  const m = g.edges.length
+  const [sides, orders, has] = collectPortRules(g, st.dir)
   const [endSide, key] = [new Uint8Array(m * 2), new Int32Array(m * 2).fill(-1)]
   const [toward, order] = [new Float64Array(m * 2), new Float64Array(m * 2).fill(Infinity)]
   const add = (e: number, node: number, other: number, defSide: number, id: string, end: string) => {
@@ -616,16 +641,7 @@ const ports = (st: State) => {
   for (let kk = 0; kk < keys; kk++) {
     const [lo, count] = [v(start, kk), v(start, kk + 1) - v(start, kk)]
     if (count === 0) continue
-    for (let i = lo + 1; i < lo + count; i++) {
-      const [e, oe, te] = [v(ends, i), order[v(ends, i)] ?? Infinity, v(toward, v(ends, i))]
-      let j = i - 1
-      for (; j >= lo; j--) {
-        const [q, oq] = [v(ends, j), order[v(ends, j)] ?? Infinity]
-        if (oe > oq || (oe === oq && te >= v(toward, q))) break
-        ends[j + 1] = q
-      }
-      ends[j + 1] = e
-    }
+    sortEnds(ends, lo, count, order, toward)
     const [u, sx, sy] = [kk >> 2, v(NX, kk & 3), v(NY, kk & 3)]
     const [xu, yu, wu, hu] = [v(x, u), v(y, u), v(st.W, u), v(st.H, u)]
     const span = sy !== 0 ? wu : hu

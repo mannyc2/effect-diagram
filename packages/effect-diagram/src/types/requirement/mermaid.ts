@@ -141,27 +141,31 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
         slots: { k: { _tag: "Word", of: ["id", "text", "risk", "verifymethod", "type", "docref"] } },
         read: (s, v, cx) => {
           const at = cx.blocks.at(-1)?.state ?? {}
-          const [k, said, el, id] = [String(v["k"]), R.clean(String(v["v"])), at["el"] === true, String(at["id"])]
-          if (el) {
+          const [k, said, id] = [String(v["k"]), R.clean(String(v["v"])), String(at["id"])]
+          const bad = (what: string) => R.expected(cx, `a field of ${what}, found "${k}"`)
+          if (at["el"] === true) {
             const e = s.els.get(id)
             if (e && k === "type") return void (e.type ??= said)
             if (e && k === "docref") return void (e.reference ??= said)
-            return R.expected(cx, `a field of an element, found "${k}"`)
+            return bad("an element")
           }
           const r = s.reqs.get(id)
-          if (r && k === "id") return void (r.number ??= said)
-          if (r && k === "text") return void (r.text ??= said)
-          if (r && k === "risk") {
-            const x = oneOf(RISKS, said, "a risk", cx)
-            if (x) r.risk ??= x
-            return
+          if (!r) return bad("a requirement")
+          const setOpt = <T>(cur: T | undefined, next: T | undefined, put: (v: T) => void) => {
+            if (cur === undefined && next !== undefined) put(next)
           }
-          if (r && k === "verifymethod") {
-            const x = oneOf(WAYS, said, "a way to verify", cx)
-            if (x) r.verification ??= x
-            return
+          switch (k) {
+            case "id":
+              return void (r.number ??= said)
+            case "text":
+              return void (r.text ??= said)
+            case "risk":
+              return setOpt(r.risk, oneOf(RISKS, said, "a risk", cx), (x) => (r.risk = x))
+            case "verifymethod":
+              return setOpt(r.verification, oneOf(WAYS, said, "a way to verify", cx), (x) => (r.verification = x))
+            default:
+              return bad("a requirement")
           }
-          R.expected(cx, `a field of a requirement, found "${k}"`)
         }
       }]
     }],

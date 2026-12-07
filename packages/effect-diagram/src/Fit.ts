@@ -135,10 +135,8 @@ export const run = <M>(
     : [...listed].sort((x, y) => rank(x) - rank(y))
   const cache = new Map<Form<M>, Layout.Settings>()
   const wants = (f: Form<M>): Layout.Settings => {
-    const hit = cache.get(f)
-    if (hit !== undefined) return hit
-    const w = f.settings?.(model, width ?? 0) ?? {}
-    cache.set(f, w)
+    let w = cache.get(f)
+    if (!w) cache.set(f, w = f.settings?.(model, width ?? 0) ?? {})
     return w
   }
   const turns = (f: Form<M>) =>
@@ -156,72 +154,75 @@ export const run = <M>(
   const [tried, blocked] = [new Array<Scene.Fit["tried"][number]>(), new Set<string>()]
   const drawnAs: Array<{ readonly as: unknown; readonly scene: Scene.Scene }> = []
   let last: (() => Kernel.Run<Scene.Scene>) | undefined
-  const attempt = (k: number): Kernel.Run<Scene.Scene> => {
-    const a = attempts[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
-    const wanted = wants(a.form)
-    const name = a.form.name + (a.tight ? " (tight)" : "") + (a.turn ? " (turned)" : "")
+  const filterRules = (rules: ReadonlyArray<Layout.Rule>, formName: string) => {
+    const [kept, origIndex]: [Array<Layout.Rule>, Array<number>] = [[], []]
+    rules.forEach((r, i) => {
+      if (r._tag !== "Pin" || !r.form || r.form === formName) {
+        kept.push(r)
+        origIndex.push(i)
+      }
+    })
+    const shifted = origIndex.some((orig, j) => orig !== j)
+    const remapPath = (p: string): string =>
+      p.replace(/^\/layout\/rules\/(\d+)(?=\/|$)/, (m, i) => {
+        const orig = origIndex[Number(i)]
+        return orig === undefined ? m : `/layout/rules/${orig}`
+      })
+    const remap = (ps: ReadonlyArray<Problem.Problem>) =>
+      shifted
+        ? ps.map((p) => ({
+          ...p,
+          at: remapPath(p.at),
+          ...(p.related && { related: p.related.map(remapPath) }),
+          ...(p.fix && { fix: p.fix.map((op) => ({ ...op, path: remapPath(op.path) })) })
+        }))
+        : ps
+    return [kept, remap] as const
+  }
+  const buildSettings = (wanted: Layout.Settings, formName: string, tight: boolean, turn: boolean) => {
     const settings: Record<string, unknown> = { ...authored }
     const changes: Array<Patch.Operation> = []
     for (const [key, value] of Object.entries(wanted)) {
       const mine: unknown = Reflect.get(authored, key)
       if (key === "rules" || value === undefined) continue
-      if (mine === undefined || (a.turn && key === "direction")) {
+      if (mine === undefined || (turn && key === "direction")) {
         settings[key] = value
         changes.push({ op: mine === undefined ? "add" : "replace", path: `/layout/${key}`, value: Keys.toJson(value) })
       } else if (!Keys.same(mine, value)) blocked.add(key)
     }
-    const authoredRules = authored.rules ?? []
-    const rules = [...authoredRules, ...(wanted.rules ?? [])]
-    const kept: Array<Layout.Rule> = []
-    const origIndex: Array<number> = []
-    rules.forEach((r, i) => {
-      if (r._tag !== "Pin" || r.form === undefined || r.form === a.form.name) {
-        kept.push(r)
-        origIndex.push(i)
-      }
-    })
+    const [kept, remap] = filterRules([...(authored.rules ?? []), ...(wanted.rules ?? [])], formName)
     settings["rules"] = kept
-    const shifted = origIndex.some((orig, j) => orig !== j)
-    const remapPath = (p: string): string => {
-      if (!shifted || !p.startsWith("/layout/rules/")) return p
-      const rest = p.slice(14)
-      const slash = rest.indexOf("/")
-      const head = slash < 0 ? rest : rest.slice(0, slash)
-      if (!/^\d+$/.test(head)) return p
-      const orig = origIndex[Number(head)]
-      return orig === undefined ? p : `/layout/rules/${orig}${slash < 0 ? "" : rest.slice(slash)}`
+    if (tight) {
+      const spacing = settings["spacing"] = tighterOf(wanted.spacing)
+      const i = changes.findIndex((c) => c.path === "/layout/spacing")
+      changes[i < 0 ? changes.length : i] = { op: "add", path: "/layout/spacing", value: spacing }
     }
-    const remapProblem = (p: Problem.Problem): Problem.Problem =>
-      !shifted ? p : {
-        ...p,
-        at: remapPath(p.at),
-        ...(p.related === undefined ? {} : { related: p.related.map(remapPath) }),
-        ...(p.fix === undefined ? {} : { fix: p.fix.map((op) => ({ ...op, path: remapPath(op.path) })) })
-      }
-    if (a.tight) {
-      const spacing = tighterOf(wanted.spacing)
-      settings["spacing"] = spacing
-      const prevIdx = changes.findIndex((c) => c.path === "/layout/spacing")
-      const op = { op: "add" as const, path: "/layout/spacing", value: spacing }
-      if (prevIdx >= 0) changes[prevIdx] = op
-      else changes.push(op)
-    }
+    return [settings, changes, remap] as const
+  }
+  const attempt = (k: number): Kernel.Run<Scene.Scene> => {
+    const a = attempts[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
+    const name = a.form.name + (a.tight ? " (tight)" : "") + (a.turn ? " (turned)" : "")
+    const [settings, changes, remap] = buildSettings(wants(a.form), a.form.name, a.tight, a.turn)
     const was = options.previous
-    const same = was?.fit.form === a.form.name && Keys.same(changes, was.fit.changes.slice(0, changes.length)) &&
-      was.fit.changes[changes.length]?.path.startsWith("/layout/") !== true
-    const previous = same ? was : undefined
+    const samePrev = () =>
+      was?.fit.form === a.form.name && Keys.same(changes, was.fit.changes.slice(0, changes.length)) &&
+      !was.fit.changes[changes.length]?.path.startsWith("/layout/")
+    const previous = samePrev() ? was : undefined
     const patch = width === undefined ? undefined : a.form.restate?.(model, width)
-    changes.push(...(patch ?? []))
-    const [drawn, next] = [patch === undefined || patch.length === 0 ? model : restated(model, patch), attempts[k + 1]]
-    const lastRung = next === undefined || next.index !== a.index || next.turn !== a.turn
-    const ask = width !== undefined && !a.turn && next?.turn === false ? options.context : undefined
-    const need = ask === undefined ? undefined : a.form.needs?.(drawn, ask(settings, width, previous))
-    const leastNeed = need === undefined || need.smallestText <= 0 ? 0 : minText / need.smallestText
-    if (
-      need !== undefined && width !== undefined && need.width > width + 0.5 &&
-      (!lastRung || (width === 0 && need.width > 0) || width / need.width < leastNeed)
-    ) {
-      tried.push({ form: name, needed: need.width, smallestText: need.smallestText })
+    if (patch) changes.push(...patch)
+    const [drawn, next] = [patch?.length ? restated(model, patch) : model, attempts[k + 1]]
+    const lastRung = next?.index !== a.index || next.turn !== a.turn
+    const skipNeed = () => {
+      if (width === undefined || a.turn || next?.turn !== false || !options.context) return undefined
+      const need = a.form.needs?.(drawn, options.context(settings, width, previous))
+      const least = need && need.smallestText > 0 ? minText / need.smallestText : 0
+      return need && need.width > width + 0.5 && (!lastRung || width === 0 || width / need.width < least)
+        ? need
+        : undefined
+    }
+    const skipped = skipNeed()
+    if (skipped) {
+      tried.push({ form: name, needed: skipped.width, smallestText: skipped.smallestText })
       return attempt(k + 1)
     }
     const done = (scene: Scene.Scene, scale: number, lost: ReadonlyArray<Problem.Problem>) => {
@@ -233,9 +234,11 @@ export const run = <M>(
       })
       const record = { form: a.form.name, tried, given: width, needed: scene.width, scale }
       const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }
-      const layout = shifted ? scene.layout.map(remapProblem) : scene.layout
-      const fitProblems = shifted ? scene.fit.problems.map(remapProblem) : scene.fit.problems
-      return Run.done({ ...scene, layout, fit: { ...fit, problems: [...moved, ...lost, ...fitProblems] } })
+      return Run.done({
+        ...scene,
+        layout: remap(scene.layout),
+        fit: { ...fit, problems: [...moved, ...lost, ...remap(scene.fit.problems)] }
+      })
     }
     const as = [settings, patch, previous]
     const known = drawnAs.find((d) => Keys.same(d.as, as))?.scene

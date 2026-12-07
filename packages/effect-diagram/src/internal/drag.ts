@@ -353,31 +353,34 @@ export const press = <M>(options: {
         : { _tag: "Pending" }
     })
   }
+  const addPoint = (s: Extract<Node<M>, { readonly _tag: "Fixed" | "Switch" }>, blended: boolean): void => {
+    const known = leaves.get(s.state.key)
+    if (known) return void (known.blended ||= blended)
+    const stay = s.state.patch.length === 0
+    const eff = stay ? start : s._tag === "Fixed" ? s.guess : undefined
+    addLeaf(
+      s.state,
+      { _tag: "Point", target: stay ? start : undefined, eff },
+      blended,
+      s._tag === "Switch" ? s.follow : undefined
+    )
+  }
   const walk = (s: Node<M>, path: string, blended: boolean): void => {
     switch (s._tag) {
       case "Fixed":
-      case "Switch": {
-        const known = leaves.get(s.state.key)
-        if (known !== undefined) return void (known.blended ||= blended)
-        const stay = s.state.patch.length === 0
-        const guess = s._tag === "Fixed" ? s.guess : undefined
-        return addLeaf(
-          s.state,
-          { _tag: "Point", target: stay ? start : undefined, eff: stay ? start : guess },
-          blended,
-          s._tag === "Switch" ? s.follow : undefined
-        )
-      }
+      case "Switch":
+        return addPoint(s, blended)
       case "DropTarget": {
         if (leaves.has(s.state.key)) return
         const box = boxOf(mainMark(scene, s.zone))
-        return addLeaf(s.state, {
-          _tag: "Zone",
+        const geom = {
+          _tag: "Zone" as const,
           zone: s.zone,
           zoneIn: s.in,
           box: s.in === "start" ? box : undefined,
           effBox: box
-        }, false)
+        }
+        return addLeaf(s.state, geom, false)
       }
       case "Vary":
         return void varies.set(path, varyOf(s, path, start))
@@ -917,46 +920,38 @@ const nextMissingProbe = (v: VaryMemory): Params | undefined => {
   return undefined
 }
 
+const markProbe = (v: VaryMemory, probe: number, delta: number, slope?: Point): void => {
+  v.probed[probe] = (v.probed[probe] ?? 0) | (delta > 0 ? 1 : 2)
+  if (slope !== undefined) v.slope[probe] = slope
+  v.wanted = nextMissingProbe(v)
+}
+
 /** A vary's render landed: the offset (or, with no guess, the slope) the next solves correct by. */
 export const landVary = <M>(m: Memory<M>, v: VaryMemory, params: Params, scene: Scene.Scene | undefined): void => {
   if (v.wanted === params) v.wanted = undefined
   const a = v.anchor
-  const dq = a === undefined ? undefined : params.map((x, i) => x - (a.params[i] ?? 0))
-  const probe = dq === undefined ? -1 : dq.findIndex((d) => d !== 0)
-  const singleAxis = dq !== undefined && probe >= 0 && v.slope[probe] === undefined &&
+  const dq = a?.params.map((x, i) => (params[i] ?? 0) - x)
+  const probe = dq?.findIndex((d) => d !== 0) ?? -1
+  const single = dq !== undefined && probe >= 0 && v.slope[probe] === undefined &&
     dq.every((d, i) => i === probe || d === 0)
   if (scene === undefined) {
-    // When the initial `+step` probe fails `check` (e.g. near an upper bound), retry `-step` before giving up.
-    if (v.node.guess === undefined && singleAxis && dq !== undefined) {
-      const bit = (dq[probe] ?? 0) > 0 ? 1 : 2
-      v.probed[probe] = (v.probed[probe] ?? 0) | bit
-      v.wanted = nextMissingProbe(v)
-    }
+    if (v.node.guess === undefined && single) markProbe(v, probe, dq[probe] ?? 0)
     return
   }
-  v.scene = scene
-  v.sceneParams = params
-  const g = grabIn(scene, partAfter(m.part, v.node.state(params), m.grab), m.grab)
-  v.grab = g
+  ;[v.scene, v.sceneParams] = [scene, params]
+  const g = v.grab = grabIn(scene, partAfter(m.part, v.node.state(params), m.grab), m.grab)
   if (g === undefined) return
-  const guess = v.node.guess
-  if (guess !== undefined) {
-    const at = guess(params)
+  if (v.node.guess !== undefined) {
+    const at = v.node.guess(params)
     v.offset = { x: g.x - at.x, y: g.y - at.y }
     return
   }
   if (a === undefined || dq === undefined) return
-  if (singleAxis) {
-    // A nudge along one number: that column of the slope, read straight off.
+  if (single) {
     const d = dq[probe] ?? 1
-    v.probed[probe] = (v.probed[probe] ?? 0) | (d > 0 ? 1 : 2)
-    v.slope[probe] = { x: (g.x - a.grab.x) / d, y: (g.y - a.grab.y) / d }
-    v.wanted = nextMissingProbe(v)
-    return
+    return markProbe(v, probe, d, { x: (g.x - a.grab.x) / d, y: (g.y - a.grab.y) / d })
   }
-  // Broyden: the slope corrected by what this render showed, along the step taken.
-  const p = predict(v, params)
-  const dd = dq.reduce((n, d) => n + d * d, 0)
+  const [p, dd] = [predict(v, params), dq.reduce((n, d) => n + d * d, 0)]
   if (p !== undefined && dd > 0) {
     v.slope = v.slope.map((s, i) => ({
       x: (s?.x ?? 0) + ((g.x - p.x) * (dq[i] ?? 0)) / dd,
@@ -1191,32 +1186,31 @@ export const transitions = <M>(
   return out
 }
 
+const leafCenter = <M>(l: Leaf<M>): Point | undefined =>
+  l.geom._tag === "Point"
+    ? l.geom.eff
+    : l.geom.effBox && { x: l.geom.effBox.x + l.geom.effBox.width / 2, y: l.geom.effBox.y + l.geom.effBox.height / 2 }
+
 /**
  * The keyboard: from `from`, the nearest target in the arrow's direction (within 45° of it), or undefined. A vary
  * is nudged instead, by its step per axis (`step[1] ?? step[0]` for Y; five times with Shift).
  */
 export const towards = <M>(m: Memory<M>, from: Point, dir: Point, big: boolean): Point | undefined => {
-  if (m.shown.active._tag === "Vary" || (m.list.length <= 1 && m.varies.size > 0)) {
-    const v = m.shown.active._tag === "Vary" ? m.shown.active.vary : m.varies.values().next().value
-    const mult = big ? 5 : 1
-    const sx = (v?.node.step?.[0] ?? 8) * mult
-    const sy = (v?.node.step?.[1] ?? v?.node.step?.[0] ?? 8) * mult
-    return { x: from.x + dir.x * sx, y: from.y + dir.y * sy }
+  const vary = m.shown.active._tag === "Vary"
+    ? m.shown.active.vary
+    : m.list.length <= 1
+    ? m.varies.values().next().value
+    : undefined
+  if (vary !== undefined) {
+    const [mult, s0] = [big ? 5 : 1, vary.node.step?.[0] ?? 8]
+    return { x: from.x + dir.x * s0 * mult, y: from.y + dir.y * (vary.node.step?.[1] ?? s0) * mult }
   }
   const shown = activeLeaf(m.shown.active)
-  let best: Point | undefined
-  let bestD = Infinity
+  let [best, bestD]: [Point | undefined, number] = [undefined, Infinity]
   for (const l of m.list) {
-    if (l.status._tag === "Bad" || l === shown) continue
-    const g = l.geom
-    const t = g._tag === "Point"
-      ? g.eff
-      : g.effBox === undefined
-      ? undefined
-      : { x: g.effBox.x + g.effBox.width / 2, y: g.effBox.y + g.effBox.height / 2 }
+    const t = l.status._tag === "Bad" || l === shown ? undefined : leafCenter(l)
     if (t === undefined) continue
-    const along = (t.x - from.x) * dir.x + (t.y - from.y) * dir.y
-    const d = hyp(t, from)
+    const [along, d] = [(t.x - from.x) * dir.x + (t.y - from.y) * dir.y, hyp(t, from)]
     if (along > 0.5 && along >= d * Math.SQRT1_2 && d < bestD) [bestD, best] = [d, t]
   }
   return best

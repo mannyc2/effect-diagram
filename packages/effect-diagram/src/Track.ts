@@ -135,6 +135,21 @@ const extent = (
   ]
 }
 
+const finiteOr = (v: number | undefined, scale = 1, fallback = 0): number =>
+  v !== undefined && Number.isFinite(v) ? v * scale : fallback
+
+const mergeSize = (cur: SizeSpec, rule: Extract<Layout.Rule, { readonly _tag: "Size" }>): SizeSpec => {
+  if (rule.width !== undefined && Number.isFinite(rule.width)) cur.width = rule.width
+  if (rule.minWidth !== undefined && Number.isFinite(rule.minWidth)) {
+    cur.minWidth = Math.max(cur.minWidth ?? -Infinity, rule.minWidth)
+  }
+  if (rule.height !== undefined && Number.isFinite(rule.height)) cur.height = rule.height
+  else if (rule.aspect !== undefined && Number.isFinite(rule.aspect)) {
+    ;[cur.aspect, cur.height] = [rule.aspect, undefined]
+  }
+  return cur
+}
+
 /** Solves tracks with 2-pass `Order` before `Gap`. Plain; linear in items and lines plus crossed spans. */
 export const solve = (
   tracks: Tracks,
@@ -143,8 +158,7 @@ export const solve = (
   options: Options = {}
 ): Solved => {
   const names = options.names ?? ((t: Layout.Targets) => ("length" in t ? t : t.ids ?? []))
-  const em = Number.isFinite(options.em) ? options.em ?? 16 : 16
-  const flow: Axis = options.flow ?? "x"
+  const [em, flow] = [finiteOr(options.em, 1, 16), options.flow ?? "x"]
   const unhonored: Array<{ rule: Layout.Rule; index: number }> = []
   const unmet: Array<{ rule: Layout.Rule; index: number }> = []
   const axes: Record<Axis, Array<string>> = { x: [...new Set(tracks.x)], y: [...new Set(tracks.y)] }
@@ -181,19 +195,7 @@ export const solve = (
     if (rule._tag === "Size") {
       const hit = [...new Set(named.filter((n) => placedIds.has(n)))]
       if (hit.length === 0) unmet.push(entry)
-      for (const n of hit) {
-        const cur = sized.get(n) ?? {}
-        if (rule.width !== undefined && Number.isFinite(rule.width)) cur.width = rule.width
-        if (rule.minWidth !== undefined && Number.isFinite(rule.minWidth)) {
-          cur.minWidth = Math.max(cur.minWidth ?? -Infinity, rule.minWidth)
-        }
-        if (rule.height !== undefined && Number.isFinite(rule.height)) cur.height = rule.height
-        else if (rule.aspect !== undefined && Number.isFinite(rule.aspect)) {
-          cur.aspect = rule.aspect
-          cur.height = undefined
-        }
-        sized.set(n, cur)
-      }
+      for (const n of hit) sized.set(n, mergeSize(sized.get(n) ?? {}, rule))
     } else if (rule._tag === "Gap") {
       const list = axes[rule.axis]
       const at = (id: string) => list.indexOf(names([id])[0] ?? id)
@@ -202,10 +204,8 @@ export const solve = (
       else needs[rule.axis].push({ a, b, w: rule.min })
     } else if (rule._tag === "Nudge") {
       const hit = [...new Set(named.filter((n) => placedIds.has(n) || lineSet.x.has(n) || lineSet.y.has(n)))]
-      const dx = rule.dx !== undefined && Number.isFinite(rule.dx) ? rule.dx * em : 0
-      const dy = rule.dy !== undefined && Number.isFinite(rule.dy) ? rule.dy * em : 0
       if (hit.length === 0) unmet.push(entry)
-      else nudges.push({ names: hit, dx, dy })
+      else nudges.push({ names: hit, dx: finiteOr(rule.dx, em), dy: finiteOr(rule.dy, em) })
     } else unhonored.push(entry)
   })
   unmet.sort((p, q) => p.index - q.index)

@@ -172,26 +172,31 @@ export const styled = (
       return problem("unhonored", "warning", at, message, j < 0 ? {} : { fix: [{ op: "remove", path: at }] })
     })
   })
+  const put = (p: Record<string, unknown>, k: string, v: unknown) => {
+    if (v !== undefined) p[k] = v
+  }
+  const styleMark = (mk: Scene.Mark, s: ReturnType<typeof style>): Scene.Mark => {
+    const [end, fills] = [mk.id.slice(mk.part?.length), (mk.paint?.fill ?? "none") !== "none"]
+    const closed = mk._tag !== "Path" || mk.outline.closed || fills
+    const [shape, head] = [closed && shapes.test(end), closed && heads.test(end)]
+    if (mk._tag === "Icon" || !mk.paint || (closed && !shape && !head)) return mk
+    const paint: Record<string, unknown> = { ...mk.paint }
+    put(paint, "fill", shape ? s.fill : head ? s.stroke : undefined)
+    put(paint, "opacity", s.opacity)
+    if (!head) {
+      put(paint, "stroke", s.stroke)
+      put(paint, "strokeWidth", s.strokeWidth !== undefined ? D.strokeWidth(look.metrics, s.strokeWidth, 0) : undefined)
+      put(paint, "dash", s.dash)
+    }
+    return { ...mk, paint }
+  }
   const one = (mk: Scene.Mark): ReadonlyArray<Scene.Mark> => {
     const at = mk.part === undefined ? undefined : parts.get(mk.part)
     if (at === undefined) return [mk]
     const s = style(...at, mk.role)
     if (s.hidden === true) return []
     if (mk._tag === "Text") return s.color === undefined ? [mk] : [{ ...mk, paint: { ...mk.paint, fill: s.color } }]
-    const [w, end, fills] = [s.strokeWidth, mk.id.slice(mk.part?.length), (mk.paint?.fill ?? "none") !== "none"]
-    const closed = mk._tag !== "Path" || mk.outline.closed || fills
-    const [shape, head] = [closed && shapes.test(end), closed && heads.test(end)]
-    if (mk._tag === "Icon" || mk.paint === undefined || (closed && !shape && !head)) return [mk]
-    const fill = shape ? s.fill : head ? s.stroke : undefined
-    const paint: Scene.Paint = {
-      ...mk.paint,
-      ...(fill !== undefined && { fill }),
-      ...(!head && s.stroke !== undefined && { stroke: s.stroke }),
-      ...(!head && w !== undefined && { strokeWidth: D.strokeWidth(look.metrics, w, 0) }),
-      ...(!head && s.dash !== undefined && { dash: s.dash }),
-      ...(s.opacity !== undefined && { opacity: s.opacity })
-    }
-    return [{ ...mk, paint }]
+    return [styleMark(mk, s)]
   }
   return { paint: (marks: ReadonlyArray<Scene.Mark>) => (rules.length === 0 ? marks : marks.flatMap(one)), problems }
 }

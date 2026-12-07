@@ -24,25 +24,22 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     ;[parent[b], via[b]] = [a, k]
   })
   for (const i of P.ordered(graph, index)) (P.v(parent, i) < 0 ? roots : kids[P.v(parent, i)] ?? []).push(i)
-  for (const stack = [...roots].reverse(); stack.length > 0;) {
-    const i = stack.pop() ?? 0
-    pre.push(i)
-    const p = P.v(parent, i)
-    const port = ports.get(`${graph.edges[P.v(via, i)]?.id}\u0000from`)
-    const [px, py] = port === undefined ? [0, 0] : P.sideVector(port, graph.direction)
-    const along = px * fx + py * fy
-    side[i] = along !== 0 ? Math.sign(along) : p < 0 ? 1 : P.v(side, p)
-    depth[i] = p < 0 ? 0 : P.v(depth, p) + 1
-    stack.push(...[...(kids[i] ?? [])].reverse())
-  }
-  const [x, y] = [new Float64Array(n), new Float64Array(n)]
-  if (outline) {
-    let row = 0
-    for (const i of pre) {
-      if (P.v(depth, i) <= 1 && row > 0) row += gap
-      ;[x[i], y[i], row] = [P.v(depth, i) * rank + P.v(w, i) / 2, row + P.v(h, i) / 2, row + P.v(h, i) + gap]
+  const walkTree = () => {
+    for (const stack = [...roots].reverse(); stack.length > 0;) {
+      const i = stack.pop() ?? 0
+      pre.push(i)
+      const p = P.v(parent, i)
+      const port = ports.get(`${graph.edges[P.v(via, i)]?.id}\u0000from`)
+      const [px, py] = port === undefined ? [0, 0] : P.sideVector(port, graph.direction)
+      const along = px * fx + py * fy
+      side[i] = along !== 0 ? Math.sign(along) : p < 0 ? 1 : P.v(side, p)
+      depth[i] = p < 0 ? 0 : P.v(depth, p) + 1
+      stack.push(...[...(kids[i] ?? [])].reverse())
     }
-  } else {
+  }
+  walkTree()
+  const [x, y] = [new Float64Array(n), new Float64Array(n)]
+  const placeTidy = () => {
     const [ext, mid, rel] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)]
     for (let k = pre.length - 1; k >= 0; k--) {
       const i = P.v(pre, k)
@@ -73,6 +70,13 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
       }
     }
   }
+  if (outline) {
+    let row = 0
+    for (const i of pre) {
+      if (P.v(depth, i) <= 1 && row > 0) row += gap
+      ;[x[i], y[i], row] = [P.v(depth, i) * rank + P.v(w, i) / 2, row + P.v(h, i) / 2, row + P.v(h, i) + gap]
+    }
+  } else placeTidy()
   for (let i = 0; i < n; i++) {
     if (fx < 0) x[i] = -P.v(x, i)
     if (fy < 0) y[i] = -P.v(y, i)

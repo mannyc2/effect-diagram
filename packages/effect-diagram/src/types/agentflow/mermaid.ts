@@ -172,15 +172,15 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
     for (const p of [...m.steps, ...flows]) {
       if (!ID.test(p.id)) R.unsupported(report, `the id ${p.id} does not read back in Mermaid`)
     }
-    for (const p of m.steps) {
+    const emitStep = (p: Model["steps"][number]) => {
       if (flows.some((f) => f.id === p.id)) R.unsupported(report, `the step ${p.id} shares its id with a flow`)
       if (p.kind !== "connector") {
-        w.line(`${p.id}${label(p)}${R.formatMeta(p.meta, p.kind ? [`shape: ${p.kind}`] : [])}`)
-      } else {
-        w.line(`connector ${p.id}${label(p)}`)
-        if (p.meta !== undefined) w.line(`${p.id}${R.formatMeta(p.meta)}`)
+        return w.line(`${p.id}${label(p)}${R.formatMeta(p.meta, p.kind ? [`shape: ${p.kind}`] : [])}`)
       }
+      w.line(`connector ${p.id}${label(p)}`)
+      if (p.meta !== undefined) w.line(`${p.id}${R.formatMeta(p.meta)}`)
     }
+    m.steps.forEach(emitStep)
     const order: Array<string> = []
     const emitTree = (parent?: string): void => {
       for (const f of flows) {

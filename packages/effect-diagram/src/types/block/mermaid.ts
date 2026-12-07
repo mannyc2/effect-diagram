@@ -123,14 +123,18 @@ const items = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
     EDGE.lastIndex = SPACE.lastIndex = NODE.lastIndex = at
     const e = last === undefined || edge !== undefined ? null : EDGE.exec(text)
     const gap = e !== null || edge !== undefined ? null : SPACE.exec(text)
-    if (e !== null) [edge, at] = [e, EDGE.lastIndex]
-    else if (gap !== null) {
-      const span = count(gap[1], cx)
-      if (span === null) return
+    const addSpace = (rawSpan: string | undefined): boolean => {
+      const span = count(rawSpan, cx)
+      if (span === null) return false
       const parent = parentOf(cx)
       const sp: B = { kind: "space", ...(span && { span }), ...(parent && { parent }) }
       s.blocks.push(sp)
       s.spans.set(sp, cx.span)
+      return true
+    }
+    if (e !== null) [edge, at] = [e, EDGE.lastIndex]
+    else if (gap !== null) {
+      if (!addSpace(gap[1])) return
       ;[at, last] = [SPACE.lastIndex, undefined]
     } else {
       const n = NODE.exec(text)

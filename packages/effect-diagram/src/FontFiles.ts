@@ -26,48 +26,40 @@ const subtableRank = (platform: number, encoding: number, format: number): numbe
   return platform === 3 && encoding === 0 ? (format === 12 ? 4 : 5) : format === 12 ? 2 : 3
 }
 
-/** A compact glyph-id lookup from the best Unicode `cmap` subtable, retaining no reference to the raw font bytes. */
-const glyphs = (v: DataView, cmap: number): (cp: number) => number | undefined => {
-  const numTables = v.getUint16(cmap + 2)
-  if (cmap + 4 + numTables * 8 > v.byteLength) throw new RangeError("truncated cmap directory")
-  let bestAt: number | undefined
-  let bestRank = 99
-  for (let i = 0; i < numTables; i++) {
-    const rec = cmap + 4 + i * 8
-    const at = cmap + v.getUint32(rec + 4)
-    if (at + 2 > v.byteLength) continue
-    const r = subtableRank(v.getUint16(rec), v.getUint16(rec + 2), v.getUint16(at))
-    if (r < bestRank) [bestAt, bestRank] = [at, r]
+const findRange = <T extends readonly [number, number, ...ReadonlyArray<number>]>(
+  rows: ReadonlyArray<T>,
+  cp: number
+): T | undefined => {
+  let [lo, hi] = [0, rows.length - 1]
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1
+    const r = rows[mid]
+    if (r === undefined) return undefined
+    if (cp < r[0]) hi = mid - 1
+    else if (cp > r[1]) lo = mid + 1
+    else return r
   }
-  if (bestAt === undefined) return () => undefined
-  const fmt = v.getUint16(bestAt)
-  if (fmt === 12) {
-    const n = v.getUint32(bestAt + 12)
-    if (bestAt + 16 + n * 12 > v.byteLength) throw new RangeError("truncated cmap format 12 table")
-    const ranges: Array<readonly [start: number, end: number, first: number]> = []
-    for (let g = 0; g < n; g++) {
-      const base = bestAt + 16 + g * 12
-      const start = v.getUint32(base)
-      const end = Math.min(v.getUint32(base + 4), MAX_CP)
-      const first = v.getUint32(base + 8)
-      if (start <= MAX_CP && start <= end) ranges.push([start, end, first])
-    }
-    ranges.sort((a, b) => a[0] - b[0])
-    return (cp) => {
-      let lo = 0, hi = ranges.length - 1
-      while (lo <= hi) {
-        const mid = (lo + hi) >>> 1
-        const r = ranges[mid]
-        if (r === undefined) return undefined
-        if (cp < r[0]) hi = mid - 1
-        else if (cp > r[1]) lo = mid + 1
-        else return r[2] + cp - r[0]
-      }
-      return undefined
-    }
+  return undefined
+}
+
+const cmap12 = (v: DataView, bestAt: number): (cp: number) => number | undefined => {
+  const n = v.getUint32(bestAt + 12)
+  if (bestAt + 16 + n * 12 > v.byteLength) throw new RangeError("truncated cmap format 12 table")
+  const ranges: Array<readonly [number, number, number]> = []
+  for (let g = 0; g < n; g++) {
+    const base = bestAt + 16 + g * 12
+    const [start, end, first] = [v.getUint32(base), Math.min(v.getUint32(base + 4), MAX_CP), v.getUint32(base + 8)]
+    if (start <= MAX_CP && start <= end) ranges.push([start, end, first])
   }
-  const segCountX2 = v.getUint16(bestAt + 6)
-  const subLen = v.getUint16(bestAt + 2)
+  ranges.sort((a, b) => a[0] - b[0])
+  return (cp) => {
+    const r = findRange(ranges, cp)
+    return r === undefined ? undefined : r[2] + cp - r[0]
+  }
+}
+
+const cmap4 = (v: DataView, bestAt: number): (cp: number) => number | undefined => {
+  const [segCountX2, subLen] = [v.getUint16(bestAt + 6), v.getUint16(bestAt + 2)]
   if (segCountX2 % 2 !== 0 || bestAt + 16 + segCountX2 * 4 > v.byteLength || bestAt + subLen > v.byteLength) {
     throw new RangeError("truncated cmap format 4 table")
   }
@@ -75,10 +67,9 @@ const glyphs = (v: DataView, cmap: number): (cp: number) => number | undefined =
   const idRangeBase = bestAt + 16 + segs * 6
   const glyphBase = idRangeBase + segs * 2
   const tableEnd = Math.max(glyphBase, bestAt + subLen)
-  const glyphCount = Math.max(0, (tableEnd - glyphBase) >> 1)
-  const glyphIds = new Uint16Array(glyphCount)
-  for (let i = 0; i < glyphCount; i++) glyphIds[i] = v.getUint16(glyphBase + i * 2)
-  const f4: Array<readonly [start: number, end: number, delta: number, glyphOff: number]> = []
+  const glyphIds = new Uint16Array(Math.max(0, (tableEnd - glyphBase) >> 1))
+  for (let i = 0; i < glyphIds.length; i++) glyphIds[i] = v.getUint16(glyphBase + i * 2)
+  const f4: Array<readonly [number, number, number, number]> = []
   for (let s = 0; s < segs; s++) {
     const [end, start] = [v.getUint16(bestAt + 14 + s * 2), v.getUint16(bestAt + 16 + segs * 2 + s * 2)]
     if (start === 0xffff || start > end) continue
@@ -97,21 +88,27 @@ const glyphs = (v: DataView, cmap: number): (cp: number) => number | undefined =
   }
   f4.sort((a, b) => a[0] - b[0])
   return (cp) => {
-    if (cp > 0xfffe) return undefined
-    let [lo, hi] = [0, f4.length - 1]
-    while (lo <= hi) {
-      const mid = (lo + hi) >>> 1
-      const seg = f4[mid]
-      if (seg === undefined) return undefined
-      if (cp < seg[0]) hi = mid - 1
-      else if (cp > seg[1]) lo = mid + 1
-      else {
-        const g = seg[3] < 0 ? cp + seg[2] : glyphIds[seg[3] + cp - seg[0]] ?? 0
-        return g === 0 ? undefined : (seg[3] < 0 ? g : g + seg[2]) & 0xffff
-      }
-    }
-    return undefined
+    const seg = cp > 0xfffe ? undefined : findRange(f4, cp)
+    if (seg === undefined) return undefined
+    const g = seg[3] < 0 ? cp + seg[2] : glyphIds[seg[3] + cp - seg[0]] ?? 0
+    return g === 0 ? undefined : (seg[3] < 0 ? g : g + seg[2]) & 0xffff
   }
+}
+
+/** A compact glyph-id lookup from the best Unicode `cmap` subtable, retaining no reference to the raw font bytes. */
+const glyphs = (v: DataView, cmap: number): (cp: number) => number | undefined => {
+  const numTables = v.getUint16(cmap + 2)
+  if (cmap + 4 + numTables * 8 > v.byteLength) throw new RangeError("truncated cmap directory")
+  let bestAt: number | undefined
+  let bestRank = 99
+  for (let i = 0; i < numTables; i++) {
+    const rec = cmap + 4 + i * 8
+    const at = cmap + v.getUint32(rec + 4)
+    if (at + 2 > v.byteLength) continue
+    const r = subtableRank(v.getUint16(rec), v.getUint16(rec + 2), v.getUint16(at))
+    if (r < bestRank) [bestAt, bestRank] = [at, r]
+  }
+  return bestAt === undefined ? () => undefined : v.getUint16(bestAt) === 12 ? cmap12(v, bestAt) : cmap4(v, bestAt)
 }
 
 /** A face's tables copied out of its file so raw font bytes can be released; fails with `FontError` when invalid. */

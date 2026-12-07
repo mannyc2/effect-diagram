@@ -117,13 +117,15 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
         w.line(`service ${s.id}${words}${titled(s.label)}${inside(s.group)}`)
       }
       for (const j of m.junctions ?? []) w.line(`junction ${j.id}${inside(j.group)}`)
-      for (const e of m.edges) {
-        const into = e.arrow === "from" || e.arrow === "both" ? "<" : ""
-        const out = e.arrow === "to" || e.arrow === "both" ? ">" : ""
+      const tag = (id: string, group?: boolean) => `${id}${group ? "{group}" : ""}`
+      const edgeLine = (e: Model["edges"][number]) => {
+        const arrow = { from: ["<", ""], to: ["", ">"], both: ["<", ">"], none: ["", ""] }[e.arrow ?? "none"]
         const line = e.label === undefined ? "--" : `-${titled(e.label)}-`
-        const [a, b] = [`${e.from}${e.fromGroup ? "{group}" : ""}`, `${e.to}${e.toGroup ? "{group}" : ""}`]
-        w.line(`${a}:${LETTER[e.fromSide]} ${into}${line}${out} ${LETTER[e.toSide]}:${b}`)
+        return `${tag(e.from, e.fromGroup)}:${LETTER[e.fromSide]} ${arrow[0]}${line}${arrow[1]} ${LETTER[e.toSide]}:${
+          tag(e.to, e.toGroup)
+        }`
       }
+      for (const e of m.edges) w.line(edgeLine(e))
       for (const r of m.layout?.rules ?? []) {
         const ids = alignIds(r)
         if (ids !== undefined && r._tag === "Align") {

@@ -184,20 +184,18 @@ const peg = (c: Cursor): Node | undefined => {
   return def()
 }
 
+const leafCtor = (f: "terminal" | "nonterminal" | "special", c: Cursor): Node | undefined => {
+  const raw = c.take("str")
+  if (raw === undefined || c.take(")") === undefined) return undefined
+  const s = unescape(raw)
+  return f === "terminal" ? { type: f, value: s } : f === "nonterminal" ? { type: f, name: s } : { type: f, text: s }
+}
+
 const constructors = (c: Cursor): Node | undefined => {
   const call = (): Node | undefined => {
     const f = c.take("id")
     if (f === undefined || c.take("(") === undefined) return undefined
-    if (f === "terminal" || f === "nonterminal" || f === "special") {
-      const raw = c.take("str")
-      if (raw === undefined || c.take(")") === undefined) return undefined
-      const s = unescape(raw)
-      return f === "terminal"
-        ? { type: f, value: s }
-        : f === "nonterminal"
-        ? { type: f, name: s }
-        : { type: f, text: s }
-    }
+    if (f === "terminal" || f === "nonterminal" || f === "special") return leafCtor(f, c)
     const first = call()
     if (first === undefined) return undefined
     const args = [first]
@@ -207,7 +205,8 @@ const constructors = (c: Cursor): Node | undefined => {
       args.push(next)
     }
     if (c.take(")") === undefined) return undefined
-    if (f === "sequence" || f === "choice") return f === "sequence" ? seq(args) : choice(args)
+    if (f === "sequence") return seq(args)
+    if (f === "choice") return choice(args)
     if (args.length > 1 || !["optional", "zeroOrMore", "oneOrMore"].includes(f)) {
       return c.fail(`${f}(...) is not one of Mermaid's railroad constructors`)
     }

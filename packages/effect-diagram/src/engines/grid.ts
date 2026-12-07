@@ -330,25 +330,28 @@ const layoutTracks = (
     Math.max(...size.h) + spacing.rank || 1,
     new Array<Layout.Rule>()
   ]
-  const taken = new Map(graph.nodes.map((_, i) => [key(P.v(col, i), P.v(row, i)), i] as const))
-  for (const [id, pin] of P.pinsOf(graph)) {
-    const i = index.get(id)
-    if (i === undefined) continue
-    const [cx, cy] = [Math.floor((pin.x ?? P.v(col, i) * cw) / cw), Math.floor((pin.y ?? P.v(row, i) * ch) / ch)]
-    const holds = (k: number) => {
-      for (let c = P.v(up, i); c !== G; c = P.v(up, N + c)) if (c === k) return true
-      return false
+  const applyPins = () => {
+    const taken = new Map(graph.nodes.map((_, i) => [key(P.v(col, i), P.v(row, i)), i] as const))
+    for (const [id, pin] of P.pinsOf(graph)) {
+      const i = index.get(id)
+      if (i === undefined) continue
+      const [cx, cy] = [Math.floor((pin.x ?? P.v(col, i) * cw) / cw), Math.floor((pin.y ?? P.v(row, i) * ch) / ch)]
+      const holds = (k: number) => {
+        for (let c = P.v(up, i); c !== G; c = P.v(up, N + c)) if (c === k) return true
+        return false
+      }
+      const inside = (k: number) =>
+        cx >= P.v(gc, k) && cx < P.v(gc, k) + P.v(w, N + k) && cy >= P.v(gr, k) && cy < P.v(gr, k) + P.v(h, N + k)
+      if ((taken.get(key(cx, cy)) ?? i) !== i || graph.groups.some((_, k) => inside(k) !== holds(k))) {
+        unmet.push(pin)
+        continue
+      }
+      taken.delete(key(P.v(col, i), P.v(row, i)))
+      taken.set(key(cx, cy), i)
+      ;[col[i], row[i]] = [cx, cy]
     }
-    const inside = (k: number) =>
-      cx >= P.v(gc, k) && cx < P.v(gc, k) + P.v(w, N + k) && cy >= P.v(gr, k) && cy < P.v(gr, k) + P.v(h, N + k)
-    if ((taken.get(key(cx, cy)) ?? i) !== i || graph.groups.some((_, k) => inside(k) !== holds(k))) {
-      unmet.push(pin)
-      continue
-    }
-    taken.delete(key(P.v(col, i), P.v(row, i)))
-    taken.set(key(cx, cy), i)
-    ;[col[i], row[i]] = [cx, cy]
   }
+  applyPins()
   const edges = (start: Int32Array, extent: Int32Array) =>
     graph.groups.flatMap((_, g) => [P.v(start, g), P.v(start, g) + P.v(extent, N + g) - 1])
   const [colOf, rowOf] = [rank([...col, ...edges(gc, w)]), rank([...row, ...edges(gr, h)])]

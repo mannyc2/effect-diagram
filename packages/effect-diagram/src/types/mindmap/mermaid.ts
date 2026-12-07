@@ -50,15 +50,16 @@ const node: Grammar.Pattern<State> = {
     const words = (md ?? quoted ?? plain ?? raw.trim()).replace(/#quot;/g, "\"")
     const shape = start === "(" ? (end === ")" ? "rounded" : "cloud") : OPENS[start]
     const level = cx.span.column - 1
-    s.base ??= level
-    const [id, parent] = R.pushTree(s, level - s.base, b !== null && raw.trim() !== "" ? raw : words)
+    const [id, parent] = R.pushTree(s, level - (s.base ??= level), b && raw.trim() ? raw : words)
     if (parent === undefined && s.items.length > 0) {
       return cx.fail(`there can be only one root, and no node above ${words.slice(0, 40)} is indented less`)
     }
-    const n: Node = { id }
-    if (words !== id) n.label = words
-    if (parent !== undefined) n.parent = parent
-    if (shape !== undefined) n.shape = shape
+    const n: Node = {
+      id,
+      ...(words !== id && { label: words }),
+      ...(parent !== undefined && { parent }),
+      ...(shape && { shape })
+    }
     cx.track("nodes", s.items.push(n) - 1)
   }
 }

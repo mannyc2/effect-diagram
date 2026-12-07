@@ -80,22 +80,25 @@ const colour = (p: Paints, token: string, s: Scene.Swatch): string => {
   return fallback === undefined ? `var(--ed-${ident(token)})` : `var(--ed-${ident(token)},${fallback})`
 }
 
+const paletteOf = (p: Paints, k: string | undefined) =>
+  k !== undefined && Object.hasOwn(p.palette, k) ? p.palette[k] : undefined
+
+const safePaint = (v: string | undefined, allowNone = false): string | undefined =>
+  v !== undefined && ((allowNone && v === "none") || safeCssValue(v)) ? v : undefined
+
 /** A mark's paint: tokens inline, safe literals as attributes, matching `Svg.ts` validation (#17). */
 const paintOf = (p: Paints, m: Scene.Mark, fill: string, fade: number) => {
   const { dash, fill: mf, opacity: mo = 1, stroke: ms, strokeWidth = 1 } = m.paint ?? {}
-  const f = mf ?? fill
-  const s = ms === "none" ? undefined : ms
-  const fs = Object.hasOwn(p.palette, f) ? p.palette[f] : undefined
-  const ss = s !== undefined && Object.hasOwn(p.palette, s) ? p.palette[s] : undefined
+  const [f, s] = [mf ?? fill, ms === "none" ? undefined : ms]
+  const [fs, ss] = [paletteOf(p, f), paletteOf(p, s)]
+  const [safeFill, safeStroke] = [safePaint(f, true), safePaint(s)]
   const css = [fs && `fill:${colour(p, f, fs)}`, ss && s && `stroke:${colour(p, s, ss)}`].filter(Boolean).join(";")
   const opacity = mo * fade
-  const safeFill = f === "none" || safeCssValue(f) ? f : undefined
-  const safeStroke = s !== undefined && safeCssValue(s) ? s : undefined
   return {
     style: css || undefined,
     fill: fs ? undefined : safeFill,
     stroke: ss ? undefined : safeStroke,
-    "stroke-width": s !== undefined && (ss !== undefined || safeStroke !== undefined) ? num(strokeWidth) : undefined,
+    "stroke-width": (ss ?? safeStroke) !== undefined ? num(strokeWidth) : undefined,
     "stroke-dasharray": dash?.map(num).join(" ") || undefined,
     opacity: opacity === 1 ? undefined : num(opacity),
     transform: m.transform && `matrix(${m.transform.map(num).join(" ")})`
@@ -156,61 +159,56 @@ interface Options {
   readonly parts?: ReadonlyMap<string, string> | undefined
 }
 
+const linkedMark = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, o: Options) => {
+  const state = o.state?.get(m.id) ?? (m.part === undefined ? undefined : o.parts?.get(m.part))
+  const node = markOf(h, p, m, face, o.live?.marking).attr("data-state", state)
+  const href = m.link === undefined ? undefined : safeHref(m.link)
+  return href === undefined
+    ? node.key(m.id)
+    : h.a.key(m.id).attrs({ href: safeText(href), rel: "noopener" }).children(node)
+}
+
 const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const p: Paints = { palette: scene.palette, scheme: o.scheme ?? "light" }
   const face = scene.marks.find((m): m is Scene.Text => m._tag === "Text")?.font.family ?? ""
   const live = o.live
-  const renderMark = (m: Scene.Mark) => {
-    const state = o.state?.get(m.id) ?? (m.part === undefined ? undefined : o.parts?.get(m.part))
-    const node = markOf(h, p, m, face, live?.marking).attr("data-state", state)
-    const href = m.link === undefined ? undefined : safeHref(m.link)
-    const cleanHref = href === undefined ? undefined : safeText(href)
-    return cleanHref === undefined
-      ? node.key(m.id)
-      : h.a.key(m.id).attrs({ href: cleanHref, rel: "noopener" }).children(node)
-  }
   const marks: Array<View.Content<Msg>> = groupLayers(scene.marks).flatMap(
     ({ layer, marks: group }, i): ReadonlyArray<View.Content<Msg>> => {
-      const rendered = group.map(renderMark)
+      const rendered = group.map((m) => linkedMark(h, p, m, face, o))
       return layer === undefined
         ? rendered
         : [h.g.key(`ed-layer:${i}:${layer}`).attrs({ "data-layer": safeText(layer) }).children(rendered)]
     }
   )
-  const width = scene.width * scene.fit.scale
-  const height = scene.height * scene.fit.scale
+  const [width, height] = [scene.width * scene.fit.scale, scene.height * scene.fit.scale]
+  const scrolls = scene.fit.given !== undefined && width > scene.fit.given + 0.5
   const fill = o.fill === true
   const title = titleOf(scene, o.label)
-  // A drawing that cannot fit its room at the text floor (`scrolls`) keeps the floor, and its box scrolls.
-  const scrolls = scene.fit.given !== undefined && width > scene.fit.given + 0.5
   const sizing = fill
     ? `;max-width:${num(width)}px;${scrolls ? `min-width:${num(width)}px;` : ""}height:auto;display:block`
     : ""
-  const canvas = Object.hasOwn(p.palette, "canvas") ? p.palette["canvas"] : undefined
+  const canvas = paletteOf(p, "canvas")
   const z = live?.zoom
   const transform = z !== undefined && (z.scale !== 1 || z.x !== 0 || z.y !== 0)
     ? `translate(${num(z.x)} ${num(z.y)}) scale(${num(z.scale)})`
     : undefined
+  const accent = paletteOf(p, "accent")
   const rings = live?.ring.flatMap((part) => {
     const b = boxesOf(scene).get(part)?.box
     if (b === undefined) return []
-    const accent = Object.hasOwn(p.palette, "accent") ? p.palette["accent"] : undefined
     const style = `stroke:${accent ? colour(p, "accent", accent) : "#3764cd"};stroke-width:2;stroke-dasharray:5 3`
     const box = { x: num(b.x - 4), y: num(b.y - 4), width: num(b.width + 8), height: num(b.height + 8), rx: "6" }
     return [h.rect.key(`ed-ring:${part}`).attrs({ ...box, fill: "none", style })]
   })
-  const colorScheme = p.scheme === "auto"
-    ? ";color-scheme:light dark"
-    : p.scheme === "attribute"
-    ? ";color-scheme:light"
-    : ""
+  const schemeCss =
+    { auto: ";color-scheme:light dark", attribute: ";color-scheme:light", light: "", dark: "" }[p.scheme]
   return h.svg.attrs({
     xmlns: "http://www.w3.org/2000/svg",
     class: "ed-root",
     viewBox: `0 0 ${num(scene.width)} ${num(scene.height)}`,
     width: fill ? "100%" : num(width),
     height: fill ? undefined : num(height),
-    style: `font-family:${stack(face)};stroke-linejoin:round;paint-order:stroke${colorScheme}${sizing}`,
+    style: `font-family:${stack(face)};stroke-linejoin:round;paint-order:stroke${schemeCss}${sizing}`,
     role: "img",
     "aria-label": title
   }).children(
@@ -721,36 +719,31 @@ const pinchOf = (at: (cx: number, cy: number) => Scene.Point, send: (m: LiveMess
     const [a, b] = [...points.values()]
     return a && b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : undefined
   }
+  const isEnd = (t: string) => t === "pointerup" || t === "pointercancel" || t === "lostpointercapture"
+  const onDown = (e: PointerEvent): boolean => {
+    if (points.size >= 2) return true
+    points.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (points.size !== 2) return false
+    for (const id of points.keys()) {
+      if (id !== e.pointerId) send(LiveMessage.Pointed({ phase: "Cancel", x: 0, y: 0, pointer: id }))
+    }
+    pinch = spread()?.d ?? 0
+    return true
+  }
   /** Whether a pinch takes the pointer's event. */
   const take = (e: PointerEvent): boolean => {
     const was = pinch !== undefined
-    if (e.type === "pointerup" || e.type === "pointercancel" || e.type === "lostpointercapture") {
-      if (!points.has(e.pointerId)) return was
-      points.delete(e.pointerId)
-      if (points.size < 2) pinch = undefined
+    if (isEnd(e.type)) {
+      if (points.delete(e.pointerId) && points.size < 2) pinch = undefined
       return was
     }
-    if (e.type === "pointerdown") {
-      // Ignore a 3rd+ finger while a 2-finger pinch is already tracked.
-      if (points.size >= 2) return true
-      points.set(e.pointerId, { x: e.clientX, y: e.clientY })
-      if (points.size === 2) {
-        for (const id of points.keys()) {
-          if (id !== e.pointerId) send(LiveMessage.Pointed({ phase: "Cancel", x: 0, y: 0, pointer: id }))
-        }
-        pinch = spread()?.d ?? 0
-        return true
-      }
-      return false
-    }
+    if (e.type === "pointerdown") return onDown(e)
     if (!points.has(e.pointerId)) return was
     points.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const s = e.type === "pointermove" && pinch !== undefined ? spread() : undefined
     if (s === undefined || pinch === undefined) return was
-    if (pinch > 0 && s.d > 0) {
-      const by = s.d / pinch
-      if (Number.isFinite(by) && by > 0) send(LiveMessage.Zoomed({ by, ...at(s.x, s.y) }))
-    }
+    const by = pinch > 0 && s.d > 0 ? s.d / pinch : 0
+    if (Number.isFinite(by) && by > 0) send(LiveMessage.Zoomed({ by, ...at(s.x, s.y) }))
     pinch = s.d
     return true
   }
@@ -887,39 +880,43 @@ const Live = /*#__PURE__*/ Html.component({
     const s = v.state()
     const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
     const walk = model.walk === undefined ? undefined : h.props.build?.walk?.(s.scene)
-    const scene = walk === undefined ? v.onScreen() : walk.at(model.walk ?? 0)
+    const scene = walk ? walk.at(model.walk ?? 0) : v.onScreen()
     const z = model.zoom
-    const pinned = drag === undefined ? s.selection : []
-    const lit = pinned.length === 0 ? undefined : new Set(pinned.flatMap((p) => [...tied(s.scene, p)]))
-    const parts = new Map<string, string>(s.selection.map((part) => [part, "selected"]))
-    if (drag !== undefined) parts.set(drag.part, "dragging")
-    const marking: Marking = {
-      fade: (part) => (lit === undefined || part === undefined || lit.has(part) ? 1 : FADED),
-      grab: (part) => part !== undefined && v.moves(part),
-      held: drag?.part
+    const makeOptions = (): Options => {
+      const pinned = drag ? [] : s.selection
+      const lit = pinned.length ? new Set(pinned.flatMap((p) => [...tied(s.scene, p)])) : undefined
+      const parts = new Map(s.selection.map((part) => [part, "selected"]))
+      if (drag) parts.set(drag.part, "dragging")
+      const marking: Marking = {
+        fade: (part) => (!lit || !part || lit.has(part) ? 1 : FADED),
+        grab: (part) => part !== undefined && v.moves(part),
+        held: drag?.part
+      }
+      return { label, scheme, parts, fill: true, desc: false, live: { marking, ring: pinned, zoom: z } }
     }
-    const o: Options = { label, scheme, parts, fill: true, desc: false, live: { marking, ring: pinned, zoom: z } }
+    const o = makeOptions()
     const [over, copies] = h.props.cards?.cards?.(h, scene, z) ?? []
     const naturalW = scene.width * scene.fit.scale
-    const scrolls = scene.fit.given !== undefined && naturalW > scene.fit.given + 0.5
-    const planeStyle = `position:relative;max-width:${num(naturalW)}px;${
-      scrolls ? `min-width:${num(naturalW)}px;` : ""
-    }overflow:hidden`
+    const minW = scene.fit.given !== undefined && naturalW > scene.fit.given + 0.5
+      ? `min-width:${num(naturalW)}px;`
+      : ""
     // Given no width and not yet measured, every form, switched by container queries, so nothing re-forms on load.
-    const drawing = s.width === undefined && walk === undefined
+    const drawing = s.width === undefined && !walk
       ? forms(h, formsOf(v), o)
-      : h.div.attrs({ class: "ed-plane", style: planeStyle }).children(
-        svgOf(h, scene, o).attr(
-          "data-zoom",
-          zooms === undefined ? undefined : `${num(z.scale)} ${num(z.x)} ${num(z.y)}`
-        ),
-        over
-      )
+      : h.div.attrs({
+        class: "ed-plane",
+        style: `position:relative;max-width:${num(naturalW)}px;${minW}overflow:hidden`
+      })
+        .children(
+          svgOf(h, scene, o).attr("data-zoom", zooms && `${num(z.scale)} ${num(z.x)} ${num(z.y)}`),
+          over
+        )
+    const boardStyle = `position:relative;overflow-x:auto;container-type:inline-size${drag ? ";user-select:none" : ""}${
+      zooms ? ";touch-action:none" : ""
+    }`
     return h.div.attrs({
       class: "ed-board",
-      style: `position:relative;overflow-x:auto;container-type:inline-size${
-        drag === undefined ? "" : ";user-select:none"
-      }${zooms === undefined ? "" : ";touch-action:none"}`,
+      style: boardStyle,
       tabindex: "0",
       role: "application",
       "aria-roledescription": "diagram board",

@@ -96,21 +96,23 @@ const endOf = (s: State, raw: string, lollipop: boolean, cx: Cx): string => {
   return id
 }
 
+const addRelation = (s: State, r: RegExpExecArray, cx: Grammar.Context<State>): void => {
+  const [, from = "", fromGen, fromLabel, tail = "", line, head = "", toLabel, to = "", toGen, label] = r
+  const e: Rel = { from: endOf(s, from, tail === "()", cx), to: endOf(s, to, head === "()", cx) }
+  if (fromGen !== undefined) classOf(s, from, cx).generic = fromGen
+  if (toGen !== undefined) classOf(s, to, cx).generic = toGen
+  if (HEAD[head] !== undefined) e.head = HEAD[head]
+  if (TAIL[tail] !== undefined) e.tail = TAIL[tail]
+  if (line === "..") e.line = "dashed"
+  if (label?.trim()) e.label = R.clean(label)
+  if (fromLabel !== undefined) e.fromLabel = R.clean(fromLabel)
+  if (toLabel !== undefined) e.toLabel = R.clean(toLabel)
+  cx.track("relations", s.relations.push(e) - 1)
+}
+
 const stmt = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
   const r = RELATION.exec(text)
-  if (r !== null) {
-    const [, from = "", fromGen, fromLabel, tail = "", line, head = "", toLabel, to = "", toGen, label] = r
-    const e: Rel = { from: endOf(s, from, tail === "()", cx), to: endOf(s, to, head === "()", cx) }
-    if (fromGen !== undefined) classOf(s, from, cx).generic = fromGen
-    if (toGen !== undefined) classOf(s, to, cx).generic = toGen
-    if (HEAD[head] !== undefined) e.head = HEAD[head]
-    if (TAIL[tail] !== undefined) e.tail = TAIL[tail]
-    if (line === "..") e.line = "dashed"
-    if (label?.trim()) e.label = R.clean(label)
-    if (fromLabel !== undefined) e.fromLabel = R.clean(fromLabel)
-    if (toLabel !== undefined) e.toLabel = R.clean(toLabel)
-    return void cx.track("relations", s.relations.push(e) - 1)
-  }
+  if (r !== null) return addRelation(s, r, cx)
   const m = MEMBER.exec(text)
   if (m !== null) return member(classOf(s, m[1] ?? "", cx), m[2] ?? "")
   const a = ANNOTATION.exec(text)
@@ -270,25 +272,21 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
     emitClasses(undefined)
     emitSpaces(undefined)
     let n = 0
-    for (const r of m.relations) {
+    const emitRel = (r: Model["relations"][number]) => {
       const [a, b] = [lollipops.get(r.from), lollipops.get(r.to)]
       if (a !== undefined || b !== undefined) {
         const l = a ?? b
-        if (l?.id !== `interface${n++}` || (a !== undefined && b !== undefined)) {
-          said(`the lollipop ${l?.id} is renumbered`)
-        }
-        w.line(
-          a !== undefined
-            ? `${nameOf(a.label ?? a.id)} ()-- ${nameOf(r.to)}`
-            : `${nameOf(r.from)} --() ${nameOf(b?.label ?? r.to)}`
+        if (l?.id !== `interface${n++}` || (a && b)) said(`the lollipop ${l?.id} is renumbered`)
+        return w.line(
+          a ? `${nameOf(a.label ?? a.id)} ()-- ${nameOf(r.to)}` : `${nameOf(r.from)} --() ${nameOf(b?.label ?? r.to)}`
         )
-        continue
       }
       const count = (t: string | undefined) => (t === undefined ? "" : ` ${R.quote(t)}`)
       const arrow = `${TAILS[r.tail ?? "none"]}${r.line === "dashed" ? ".." : "--"}${HEADS[r.head ?? "none"]}`
       const label = r.label === undefined ? "" : ` : ${r.label.replace(/\n/g, "<br>")}`
       w.line(`${nameOf(r.from)}${count(r.fromLabel)} ${arrow}${count(r.toLabel)} ${nameOf(r.to)}${label}`)
     }
+    m.relations.forEach(emitRel)
     ;(m.notes ?? []).forEach((nt, i) => {
       if (nt.id !== `note${i}`) said(`the note ${nt.id} is renumbered note${i}`)
       w.line(`note ${nt.for === undefined ? "" : `for ${nameOf(nt.for)} `}${R.quote(nt.text)}`)

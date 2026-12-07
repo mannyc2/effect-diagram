@@ -17,12 +17,15 @@ const morphFile = "/assets/room-morph.js"
 const reduced = (): boolean => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
 
 /** Loads the morph and the forms, and starts the morph in the box once both are in. */
-const playChanges = (box: HTMLElement, forms: string): void => {
+const playChanges = (box: HTMLElement, forms: string, onFail: () => void): void => {
   const url = new URL(morphFile, location.href).href
   const morph: Promise<typeof import("./RoomMorph.ts")> = import(url)
   // @effect-diagnostics-next-line globalFetch:off -- a static file the build wrote
-  const drawn = fetch(forms).then((r): Promise<unknown> => r.json())
-  void Promise.all([morph, drawn]).then(([m, f]) => m.start(box, f), () => undefined)
+  const drawn = fetch(forms).then((r): Promise<unknown> => {
+    if (!r.ok) throw new Error(`${r.status}`)
+    return r.json()
+  })
+  void Promise.all([morph, drawn]).then(([m, f]) => m.start(box, f), onFail)
 }
 
 const start = (room: HTMLElement): void => {
@@ -42,6 +45,7 @@ const start = (room: HTMLElement): void => {
   }
   /** The slider's top: the box's widest, or the room the stage has for it if that is less. */
   const fit = (): void => {
+    if (!stage.isConnected) return observer.disconnect()
     const pad = getComputedStyle(stage)
     const space = stage.clientWidth - Number.parseFloat(pad.paddingLeft) - Number.parseFloat(pad.paddingRight)
     const bottom = Number(slider.min)
@@ -55,13 +59,16 @@ const start = (room: HTMLElement): void => {
   slider.addEventListener("input", () => {
     if (!playing && forms !== undefined && !reduced()) {
       playing = true
-      playChanges(box, forms)
+      playChanges(box, forms, () => {
+        playing = false
+      })
     }
     moved = true
     box.style.width = `${slider.value}px`
     say(Number(slider.value))
   })
-  new ResizeObserver(fit).observe(stage)
+  const observer = new ResizeObserver(fit)
+  observer.observe(stage)
 }
 
 for (const room of document.querySelectorAll<HTMLElement>(".room")) start(room)

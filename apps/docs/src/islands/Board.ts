@@ -41,8 +41,11 @@ export const render = (key: string, diagram: Diagram.Any, props: Props, drag?: D
     return yield* HtmlServer.renderToHtml(pageFor(board, props.label), {}, { budget: 0, key, static: true })
   }).pipe(Effect.scoped)
 
-/** Encodes the props for their script: a board's state can't carry them, as its component has no props Schema. */
-export const encodeProps = Schema.encodeSync(Schema.fromJsonString(Props))
+const encodePropsJson = Schema.encodeSync(Schema.fromJsonString(Props))
+
+/** Encodes the props for their script, escaping `<` and JS line separators so `</script>` cannot break out. */
+export const encodeProps = (props: Props): string =>
+  encodePropsJson(props).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")
 
 /** Hydrates every board on the page from its own props script; a page's own board through `own`. */
 export const hydrateAll = (diagram: Diagram.Any, own?: Own): void =>

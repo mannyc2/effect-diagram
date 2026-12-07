@@ -113,7 +113,7 @@ const ready = (want: ReadonlyArray<Key>): boolean => reader !== undefined && wan
 
 const Load = Command.make(
   "PlayLoad",
-  { args: { want: Schema.Array(Schema.Literals(keys)) } },
+  { args: { want: Schema.Array(Schema.Literals(keys)) }, mode: "switch" },
   ({ want }) =>
     Effect.tryPromise({ try: () => load(want), catch: () => "unloaded" }).pipe(Effect.match({
       onFailure: () => PlayMessage.Loaded({ failed: true }),

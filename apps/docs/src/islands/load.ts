@@ -29,13 +29,18 @@ export const onFirstUse = (name: string, now: boolean, load: () => Promise<Islan
       if (started) return
       started = true
       // @effect-diagnostics-next-line globalFetch:off -- the loader runs before Effect loads: a first load carries none
-      const state = fetch(place.dataset["state"] ?? "").then((r) => r.json())
+      const state = fetch(place.dataset["state"] ?? "").then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`)
+        return r.json()
+      })
       void Promise.all([load(), state]).then(([island, s]) =>
         island.start(place, s, () => {
           live = true
           if (pressed?.isConnected === true) pressed.click()
-        })
-      )
+        }), () => {
+        started = false
+        pressed = undefined
+      })
     }
     const use = (e: Event): void => {
       if (e.target instanceof Element && e.target.closest(CONTROLS) !== null) start()

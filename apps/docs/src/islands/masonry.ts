@@ -9,17 +9,22 @@ const span = (item: HTMLElement, gap: number): void => {
   item.style.setProperty("--masonry-span", `${Math.ceil(item.getBoundingClientRect().height + gap)}`)
 }
 
+const gapOf = (grid: HTMLElement): number => Number.parseFloat(getComputedStyle(grid).columnGap) || 0
+
 const place = (grid: HTMLElement): void => {
-  const gap = Number.parseFloat(getComputedStyle(grid).columnGap) || 0
+  const gap = gapOf(grid)
   const items = [...grid.children].filter((c): c is HTMLElement => c instanceof HTMLElement)
   for (const item of items) span(item, gap)
   grid.dataset["placed"] = ""
+  if (typeof ResizeObserver === "undefined") return
   const watch = new ResizeObserver((entries) => {
-    for (const e of entries) if (e.target instanceof HTMLElement) span(e.target, gap)
+    if (!grid.isConnected) return watch.disconnect()
+    const g = gapOf(grid)
+    for (const e of entries) if (e.target instanceof HTMLElement) span(e.target, g)
   })
   for (const item of items) watch.observe(item)
 }
 
-if (!CSS.supports("display", "grid-lanes")) {
+if (typeof CSS === "undefined" || !CSS.supports("display", "grid-lanes")) {
   for (const grid of document.querySelectorAll<HTMLElement>(".masonry")) place(grid)
 }

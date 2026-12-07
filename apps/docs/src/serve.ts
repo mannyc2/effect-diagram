@@ -5,16 +5,23 @@
  *   bun apps/docs/src/serve.ts [port]
  */
 import { existsSync, statSync } from "node:fs"
-import { join, normalize } from "node:path"
+import { join, normalize, resolve, sep } from "node:path"
 
-const dist = join(import.meta.dir, "../dist")
+const dist = resolve(import.meta.dir, "../dist")
+const prefix = dist.endsWith(sep) ? dist : `${dist}${sep}`
 const port = Number(process.argv[2] ?? 4321)
 
 const fileFor = (pathname: string): string | undefined => {
-  const clean = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, "")
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(pathname)
+  } catch {
+    return undefined
+  }
+  const clean = normalize(decoded).replace(/^(\.\.[/\\])+/, "")
   for (const candidate of [clean, `${clean}.html`, join(clean, "index.html")]) {
-    const full = join(dist, candidate)
-    if (full.startsWith(dist) && existsSync(full) && statSync(full).isFile()) return full
+    const full = resolve(dist, `.${sep}${candidate}`)
+    if ((full === dist || full.startsWith(prefix)) && existsSync(full) && statSync(full).isFile()) return full
   }
   return undefined
 }

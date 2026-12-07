@@ -64,11 +64,14 @@ const morphOnFirstMove = (place: HTMLElement, forms: string): void => {
     const url = new URL(`/assets/${morphEntry}.js`, location.href).href
     const morph: Promise<typeof import("./RoomMorph.ts")> = import(url)
     // @effect-diagnostics-next-line globalFetch:off -- a static file, fetched as islands/load.ts fetches a state
-    const drawn = fetch(forms).then((r): Promise<unknown> => r.json())
+    const drawn = fetch(forms).then((r): Promise<unknown> => {
+      if (!r.ok) throw new Error(`${r.status}`)
+      return r.json()
+    })
     void Promise.all([morph, drawn]).then(([m, f]) => {
       const el = document.getElementById(box)
       if (el !== null) m.start(el, f)
-    }, () => undefined)
+    }, () => place.addEventListener("input", moved))
   }
   place.addEventListener("input", moved)
 }

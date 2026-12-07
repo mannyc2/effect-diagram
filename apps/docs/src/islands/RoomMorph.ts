@@ -73,18 +73,25 @@ const sized = (s: Scene.Scene): string => `max-width:${Math.round(s.width * s.fi
  * from their container, and draws in animation frames, never in the observer's callback, so a frame's height never
  * resizes what the observer watches while it reports. Room.ts calls it once this file and the forms have loaded.
  */
-export const start = (box: HTMLElement, forms: unknown): void => {
-  if (!isForms(forms) || forms.length === 0 || typeof ResizeObserver === "undefined") return
+export const start = (box: HTMLElement, forms: unknown): () => void => {
+  if (!isForms(forms) || !forms.length || !globalThis.ResizeObserver || box.querySelector(".room-morph")) {
+    return () => {}
+  }
   const layer = box.appendChild(document.createElement("div"))
   const rule = layer.appendChild(document.createElement("style"))
   const frame = layer.appendChild(document.createElement("div"))
   layer.className = "room-morph"
   layer.setAttribute("aria-hidden", "true")
   // While a change plays, the forms are hidden (not their description) and the frame stands in their place.
-  const playing = `#${box.id} .ed-responsive>div:not(.ed-said){display:none}` +
+  const playing = `#${globalThis.CSS?.escape?.(box.id) ?? box.id} .ed-responsive>div:not(.ed-said){display:none}` +
     ".room-morph svg{display:block;width:100%;height:auto}"
   let state = unmeasured
   let [pending, last] = [0, 0]
+  const stop = (): void => {
+    observer.disconnect()
+    cancelAnimationFrame(pending)
+    layer.remove()
+  }
   const draw = (): void => {
     const scene = state.moving?.at(state.t)
     const css = scene === undefined ? "" : playing
@@ -93,16 +100,20 @@ export const start = (box: HTMLElement, forms: unknown): void => {
     frame.innerHTML = scene === undefined ? "" : Svg.write(scene, { scheme: "auto", font: "none", idPrefix: "morph-" })
   }
   const tick = (now: number): void => {
+    if (!box.isConnected) return stop()
     state = ticked(state, last === 0 ? 0 : now - last)
     draw()
     ;[pending, last] = state.moving === undefined ? [0, 0] : [requestAnimationFrame(tick), now]
   }
   const reduced = (): boolean => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-  new ResizeObserver((entries) => {
+  const observer = new ResizeObserver((entries) => {
+    if (!box.isConnected) return stop()
     const width = entries[0]?.contentRect.width ?? 0
     const next = width > 0 ? resized(state, forms, width, reduced()) : state
     if (next === state) return
     state = next
     if (pending === 0) pending = requestAnimationFrame(tick)
-  }).observe(box.querySelector(".ed-responsive") ?? layer)
+  })
+  observer.observe(box.querySelector(".ed-responsive") ?? layer)
+  return stop
 }

@@ -29,7 +29,7 @@ import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { Html, HtmlServer } from "effect/ui/html"
 import * as fs from "node:fs"
-import * as PlainPatch from "../src/internal/patch.ts"
+import * as PlainPatch from "../src/internal/model/patch.ts"
 
 const baseScene = (
   overrides: Pick<Scene.Scene, "title" | "description" | "palette" | "marks">

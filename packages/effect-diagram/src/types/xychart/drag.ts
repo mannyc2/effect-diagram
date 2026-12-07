@@ -5,8 +5,8 @@
  * @since 1.0.0
  */
 import type * as Drag from "../../Drag.ts"
-import { clamp, roundAt, valueSpec } from "../../internal/dragGen.ts"
-import { escape } from "../../internal/keys.ts"
+import { clamp, roundAt, valueSpec } from "../../internal/board/dragGen.ts"
+import { escape } from "../../internal/model/keys.ts"
 import type { XyChart } from "./model.ts"
 
 const LARGEST = 1e300

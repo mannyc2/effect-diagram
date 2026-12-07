@@ -16,9 +16,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/graph.ts"
-import * as Cards from "../../internal/graphCards.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted, keysOf, list } from "../../internal/model/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { ClassDiagram } from "./model.ts"
@@ -53,7 +53,7 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
   const nodes = model.classes.map((c): Kit.NodeSpec => {
     const part = { key: `classes/${c.id}`, id: c.id, element: c, group: group(c.namespace), link: c.link }
     const name = c.label ?? c.id
-    if (c.kind === "lollipop") return { ...part, label: name, shape: "sm-circ", style: { fill: "surface" } }
+    if (c.kind === "lollipop") return { ...part, label: name, shape: "sm-circ" }
     const members = (c.members ?? []).map((m): readonly [string] => [generic(m)])
     const label = [
       ...(c.annotations ?? []).map((a) => `«${a}»`),
@@ -66,7 +66,7 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
       sections: [members.filter(([m]) => !m.includes("(")), members.filter(([m]) => m.includes("("))]
     }
   })
-  const keys = keysOf(model.relations, { key: "relations", id: "id", ends: ["from", "to"] })
+  const keys = keysOf(model.relations, list("relations"))
   const edges = model.relations.flatMap((r, i): Array<Kit.EdgeSpec> => {
     const id = keys[i] ?? ""
     if (!ids.has(r.from) || !ids.has(r.to)) {
@@ -112,4 +112,15 @@ export const forms: ReadonlyArray<Fit.Form<ClassDiagram>> = Kit.forms
 
 export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 
-export const drawable: Diagram.Drawable<ClassDiagram> = { name: "class", drawing, forms, engines }
+/** An interface's lollipop is an open ring, under the look's rules. */
+const styles = (model: ClassDiagram) =>
+  model.classes.flatMap((c) => (c.kind === "lollipop" ? [[`classes/${c.id}`, { fill: "surface" }] as const] : []))
+
+export const drawable: Diagram.Drawable<ClassDiagram> = {
+  name: "class",
+  drawing,
+  forms,
+  engines,
+  draws: Kit.DRAWS,
+  styles
+}

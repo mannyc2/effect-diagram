@@ -23,10 +23,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Dodge from "../../internal/dodge.ts"
-import { counted, keysOf, pointer } from "../../internal/keys.ts"
-import * as K from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
+import * as Dodge from "../../internal/kits/dodge.ts"
+import * as K from "../../internal/kits/order.ts"
+import { counted, keysOf, pointer } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -85,7 +85,11 @@ const resolve = (model: EventModeling) => {
 }
 
 const fontsOf = (m: Diagram.Context["look"]["metrics"]) =>
-  ({ name: K.fontOf(m, "label", 600), small: K.fontOf(m, "caption"), lane: K.fontOf(m, "caption", 600) }) as const
+  ({
+    name: K.fontOf(m, "label", { weight: 600 }),
+    small: K.fontOf(m, "caption"),
+    lane: K.fontOf(m, "caption", { weight: 600 })
+  }) as const
 
 /** A frame's caption, name and data, each measured on one line, and its card's width across: its words', 6 to 12 em. */
 const texts = (
@@ -170,12 +174,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
       items.push({ id: `${lineOf(i)}/notes`, x, y: after("notes"), width: s.w, height: under(i) })
     }
   }
-  const ids = (id: string) => {
-    const i = frames.findIndex((f) => f.id === id)
-    return i >= 0 ? [lineOf(i)] : /^frames\//.test(id) ? [id] : []
-  }
-  const framed = frames.map((f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const)
-  const names = K.namer("eventmodeling", ids, framed)
+  const names = K.namer("eventmodeling", frames.map((f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const))
   const tracks: Track.Tracks = stacked
     ? { x: ["list"], y: ["lanes", ...frames.map((_, i) => lineOf(i))], gap: { x: 0, y: gap.y } }
     : { x: ["lanes", ...frames.map((_, i) => lineOf(i))], y: [...lanes.map((_, k) => `lanes/${k}`), "notes"], gap }
@@ -204,7 +203,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     const [s, part, [x, y, w, h]] = [shown[i], lineOf(i), card(i)]
     if (s === undefined) continue
     marks.push(K.rect(`${part}/box`, "node", part, [x, y, w, h], paint, m.radius.bar))
-    marks.push(K.rect(`${part}/kind`, "node", part, [x, y, grid, h], { fill: `categorical.${TINT[f.kind]}` }))
+    marks.push(K.rect(`${part}/kind`, "decoration", part, [x, y, grid, h], { fill: `categorical.${TINT[f.kind]}` }))
     marks.push(K.text(`${part}/caption`, part, "label", s.cap, [x + px, y + py], "text2"))
     const ny = y + py + s.cap.box.height + grid
     marks.push(K.text(part, part, "label", s.words, [x + px, ny]))
@@ -252,27 +251,22 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   }
   for (const [i, k] of later) {
     const at = pointer(["frames", keys[i] ?? "", "sources", k])
-    problems.push(K.problem("omitted", "warning", at, `frame ${frames[i]?.id} is fed by one not before it: no arrow`))
+    problems.push(K.problem("omitted", at, `frame ${frames[i]?.id} is fed by one not before it: no arrow`))
   }
   for (const [k, d] of data.entries()) {
     if (!shown.some((s) => s.block === k)) {
-      problems.push(K.problem("omitted", "warning", pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
+      problems.push(K.problem("omitted", pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
     }
   }
   for (const n of notes) {
-    if (n.at < 0) problems.push(K.problem("omitted", "warning", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
+    if (n.at < 0) problems.push(K.problem("omitted", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
   }
   const size = [
     Math.max(width + 2 * grid, title?.box.width ?? 0) + 2 * margin,
     top + height + 2 * grid + margin
   ] as const
-  const keyed = (): K.Keyed => [
-    ...framed,
-    ...(model.notes ?? []).map((n, i) => ["notes", `#${i}`, n, `notes/#${i}`] as const),
-    ...(model.specifications ?? []).map((n, i) => ["specifications", `#${i}`, n, `specifications/#${i}`] as const)
-  ]
   const [all, desc] = [[...solve.problems, ...problems], model.description ?? describe(model)]
-  return Run.done(K.finish("eventmodeling", context, size, [...behind, ...marks], keyed, model, desc, all))
+  return Run.done(K.finish("eventmodeling", context, size, [...behind, ...marks], model, desc, all))
 }
 
 /** Alt text: the title, the counts, the lanes. */

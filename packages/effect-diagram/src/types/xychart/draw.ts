@@ -11,10 +11,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/chart.ts"
-import { counted, escape } from "../../internal/keys.ts"
-import * as Looks from "../../internal/look.ts"
-import * as Run from "../../internal/run.ts"
+import * as Chart from "../../internal/kits/chart.ts"
+import { counted, escape } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
+import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import { type Label, layout, type Placed } from "./layout.ts"
@@ -83,7 +83,7 @@ type Ctx = {
   placed: Placed
   m: Diagram.Context["look"]["metrics"]
   ink: Chart.Paints
-  style: ReturnType<typeof Looks.styler>
+  style: Look.Styles
   keyOf: (i: number) => string
   idOf: (r: number) => string
   rowOf: (r: number, s?: number) => Chart.Tags
@@ -97,8 +97,8 @@ const labelMark = (l: Label, id: string, role: Scene.Role, fill: string, t?: Cha
 const seriesColours = ({ model, keyOf, ink, style, problems }: Ctx): Array<SeriesColour> => {
   const base = ink.series(model.series.map((s) => s.kind))
   return model.series.map((s, i) => {
-    const st = style("series", keyOf(i), s, "series")
-    const colour = (s.kind === "bar" ? st.fill ?? st.stroke : st.stroke ?? st.fill) ?? base[i]?.colour ?? "accent"
+    const st = style(`series/${keyOf(i)}`, "series")
+    const colour = Chart.colourOf(s.kind, st, undefined, base[i]?.colour)
     const low = ink.worst(colour, "canvas")
     if (s.kind === "line" && low.ratio < 3) {
       const msg = `line ${s.title ?? keyOf(i)} in ${colour} is ${low.ratio.toFixed(2)}:1 on the ${low.scheme} canvas`
@@ -114,8 +114,8 @@ const paintSeries = (
 ) => {
   const paintOf = (r: number, s: number, kind: "bar" | "line"): Scene.Paint => {
     const row = model.rows[r]
-    const st = style("rows", row?.label ?? "", row, "series")
-    const colour = (kind === "bar" ? st.fill : st.stroke ?? st.fill) ?? colours[s]?.colour ?? "accent"
+    const st = style(`rows/${row?.label ?? ""}`, "series")
+    const colour = Chart.colourOf(kind, st, undefined, colours[s]?.colour)
     const opacity = st.opacity ?? colours[s]?.opacity
     return { ...ink.outline(colour), ...(opacity === undefined ? {} : { opacity }) }
   }
@@ -204,7 +204,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
   const [m, ink, style, placed] = [
     look.metrics,
     Chart.paints(look),
-    Looks.styler(look, "xychart"),
+    context.style,
     layout(model, context)
   ]
   const [problems, marks]: [Array<Problem.Problem>, Array<Scene.Mark>] = [[...placed.problems], []]
@@ -284,5 +284,8 @@ export const forms: ReadonlyArray<Fit.Form<XyChart>> = [
   { name: "rows", settings: () => ({ engine: "rows" }), tight: false }
 ]
 
+/** How its parts are keyed, which a page with no catalog cannot guess. */
+const collections = [{ key: "series" }, { key: "rows", id: "label" }] as const
+
 /** The Schema-free members: `Diagram.draw(drawable)` draws an XY chart; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<XyChart> = { name: "xychart", drawing, forms, engines: [], lint }
+export const drawable: Diagram.Drawable<XyChart> = { name: "xychart", drawing, forms, engines: [], lint, collections }

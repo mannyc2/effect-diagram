@@ -4,7 +4,8 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
+import { problem } from "../../internal/model/problem.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { EventModeling as Type } from "./index.ts"
 import type { EventModeling, Kind } from "./model.ts"
@@ -44,14 +45,7 @@ const statements = (t: string, cx: Cx): Array<{ readonly kind: Kind; readonly na
 const finish = (m: EventModeling, cx: Cx): EventModeling => {
   const [ids, blocks] = [new Set(m.frames.map((f) => f.id)), new Set((m.data ?? []).map((d) => d.id))]
   const kept = (ok: boolean, what: string) =>
-    ok ||
-    (cx.report({
-      code: "eventmodeling/dropped-ref",
-      severity: "warning",
-      at: "",
-      message: `${what}, so it is dropped`
-    }),
-      false)
+    ok || (cx.report(problem("eventmodeling/dropped-ref", "", `${what}, so it is dropped`)), false)
   const frames = m.frames.map(({ sources = [], ref, ...f }) => {
     const s = sources.filter((id) => kept(ids.has(id), `frame ${f.id} is fed by ${id}, which is no frame`))
     const shows = ref !== undefined && kept(blocks.has(ref), `frame ${f.id} shows ${ref}, which is no data block`)

@@ -16,7 +16,7 @@
  * Rules address parts by id or by `Part.Select`, so one vocabulary works on all 33 types. Each engine lists the
  * rules it honours; any other comes back as `unhonored` with a fix naming an engine that honours it, a rule it
  * could not meet as `unmet`. Nothing is dropped silently. The engines and the composer are plain code
- * (internal/compose.ts, engines/), so a page that only draws loads no Schema.
+ * (internal/layout/), so a page that only draws loads no Schema.
  *
  * @since 1.0.0
  */
@@ -26,9 +26,9 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Reducer from "effect/Reducer"
 import * as Schema from "effect/Schema"
-import * as Compose from "./internal/compose.ts"
-import { combine as combineSettings } from "./internal/layoutCombine.ts"
-import * as Run from "./internal/run.ts"
+import { combine as combineSettings } from "./internal/layout/combine.ts"
+import * as Compose from "./internal/layout/compose.ts"
+import * as Run from "./internal/run/run.ts"
 import * as Kernel from "./Kernel.ts"
 import * as Part from "./Part.ts"
 import type * as Problem from "./Problem.ts"

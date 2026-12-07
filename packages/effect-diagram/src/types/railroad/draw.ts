@@ -14,12 +14,11 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as D from "../../internal/draw.ts"
-import { counted } from "../../internal/keys.ts"
-import { styled } from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
-import * as Scenes from "../../internal/scene.ts"
-import { honorsNone } from "../../internal/unhonored.ts"
+import * as D from "../../internal/kits/draw.ts"
+import { honorsNone } from "../../internal/kits/unhonored.ts"
+import { counted } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
+import * as Scenes from "../../internal/scene/scene.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Node, Railroad } from "./model.ts"
@@ -295,8 +294,8 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
   }
   const fonts = {
     body: D.fontOf(m, "body"),
-    mono: D.fontOf(m, "body", undefined, { mono: true }),
-    special: D.fontOf(m, "body", undefined, { italic: true }),
+    mono: D.fontOf(m, "body", { font: "mono" }),
+    special: D.fontOf(m, "body", { italic: true }),
     cap: D.fontOf(m, "caption")
   }
   const e: Emit = { part, id, marks, track, line, context, stack, fonts }
@@ -350,7 +349,7 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
 const drawRule = (rule: Rule, context: Diagram.Context, top: number, stack: boolean, room: number) => {
   const marks: Array<Scene.Mark> = []
   const r = ruleOf(rule, context, marks, stack)
-  const head = D.fontOf(context.look.metrics, "label", 600)
+  const head = D.fontOf(context.look.metrics, "label", { weight: 600 })
   const name = context.measure({ text: rule.name, font: head })
   marks.push(D.text(`${r.part}#name`, r.part, "label", name, head, [0, top]))
   const d = rule.definition
@@ -358,7 +357,7 @@ const drawRule = (rule: Rule, context: Diagram.Context, top: number, stack: bool
   const kids = d.type === "sequence" ? flat(d.elements).map((e) => r.layout(e, avail)) : [r.layout(d, avail)]
   const boxes = pack(kids, avail, stack).map(r.row)
   let [y, right] = [top + name.height + 6 + (boxes[0]?.up ?? 0), 0]
-  const dot = (x: number, at: number) => marks.push(D.circle(r.id(), "decoration", r.part, x, at, 4, { fill: "edge" }))
+  const dot = (x: number, at: number) => marks.push(D.circle(r.id(), "edge", r.part, x, at, 4, { fill: "edge" }))
   dot(4, y)
   r.line(4, y, LEAD, y)
   boxes.forEach((b, i) => {
@@ -399,15 +398,12 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
     marks.push(...r.marks)
     ;[y, width] = [r.bottom + 20, Math.max(width, r.right)]
   }
-  const keyed = model.rules.map((r) => ["rules", r.id, r, `rules/${r.id}`] as const)
-  const look = styled(context.look, "railroad", () => keyed, model.look?.rules, /^#\d+$/)
   const box = { x: 0, y: 0, width, height: Math.max(0, y - 20) }
-  return Run.done(D.frameScene("railroad", m, context.measure, room, margin, box, look.paint(marks), {
+  return Run.done(D.frameScene("railroad", m, context.measure, room, margin, box, marks, {
     title: model.title,
     description: model.description ?? describe(model),
     titleGap: 16,
-    layout: honorsNone("railroad", context.settings.rules, "its track is the grammar"),
-    fitProblems: look.problems
+    layout: honorsNone("railroad", context.settings.rules, "its track is the grammar")
   }))
 }
 

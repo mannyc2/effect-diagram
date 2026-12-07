@@ -1,0 +1,6 @@
+{
+  // The bin's tests: they run it on Bun from its TypeScript, with the source condition.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["."]
+}

@@ -12,12 +12,12 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import type * as Diagram from "./Diagram.ts"
 import type * as Grammar from "./Grammar.ts"
-import * as Check from "./internal/check.ts"
-import * as Plain from "./internal/grammar.ts"
-import * as Keys from "./internal/keys.ts"
-import * as Run from "./internal/run.ts"
+import * as Plain from "./internal/formats/grammar.ts"
+import * as Check from "./internal/model/check.ts"
+import * as Keys from "./internal/model/keys.ts"
+import { problem } from "./internal/model/problem.ts"
+import * as Run from "./internal/run/run.ts"
 import type * as Kernel from "./Kernel.ts"
-import * as Part from "./Part.ts"
 import * as Problem from "./Problem.ts"
 
 /** A type's Mermaid reader and writer, and the type itself, so a test can draw what it read. */
@@ -60,13 +60,8 @@ const FENCE = /^[ \t]*---[ \t]*$/
 const BLOCK_SCALAR = /(?:^[^#]*?:\s*|\s*-\s+)[|>][+-]?\d*[+-]?\s*(?:#.*)?$/
 const YAML_ESC = /\\(?:["\\/bfnrt0aveN_LP ]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})|[\\"]/g
 
-const prob = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Prob => ({
-  code,
-  severity: code === "lossy" ? "info" : "error",
-  at: "",
-  message,
-  ...(span ? { span } : {})
-})
+const prob = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Prob =>
+  problem(code, "", message, { severity: code === "lossy" ? "info" : "error", ...(span ? { span } : {}) })
 const failWith = (reason: Problem.Invalid | Problem.Unreadable | Problem.TooLarge) =>
   Result.fail(new Problem.DiagramError({ reason }))
 const tooLong = (text: string, budget: Budget) => {
@@ -206,8 +201,7 @@ const scalar = (
 
 /** Pairs a diagram type with its grammar (the type's `mermaid.ts` module does this). */
 export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Grammar<M>): Codec<M> => {
-  const catalog = Part.catalog(diagram)
-  const colls = Keys.collsOf(catalog)
+  const [catalog, colls] = [diagram.catalog, diagram.collections]
   const core = (k: string) =>
     CORE.includes(k) && (diagram.ast._tag !== "Objects" || diagram.ast.propertySignatures.some((p) => p.name === k))
   const applyFront = (f: Front, d: Dirs, front: Keys.Rec, model: M, problems: Array<Prob>) => {

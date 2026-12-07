@@ -4,12 +4,12 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
+import { all as types } from "effect-diagram/Types"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as fs from "node:fs"
-import { types } from "../bin/types.ts"
 // The subset's character map, as bench/fonts.py writes it from fonts/geist-sub.woff2: the face every PNG draws in.
-import { chars } from "../src/internal/geist.ts"
+import { chars } from "../src/internal/scene/geist.ts"
 
 const CORPUS = new URL("./corpus/", import.meta.url)
 // A face draws nothing for these: zero-width marks and variation selectors.

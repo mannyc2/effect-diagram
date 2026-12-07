@@ -6,7 +6,7 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { QUADRANTS } from "./draw.ts"
 import { QuadrantChart as QuadrantType } from "./index.ts"

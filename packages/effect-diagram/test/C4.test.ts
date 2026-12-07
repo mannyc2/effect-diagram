@@ -119,7 +119,14 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
       }
       expect(found).toEqual([])
       // The authors' colours under their floors are kept and said, with the part and the ratio: text under 4.5:1 on
-      // its own fill, and the lines an author paints blue under 3:1 on the dark scheme's grounds.
+      // its own fill, the lines an author paints blue under 3:1 on the dark scheme's grounds, and the words they colour
+      // on a relation (`textColor`, which the graph kit dropped before the look's rules were painted in one place).
+      const rels = (k: number) => [
+        ...["customerA->SystemAA", "SystemAA->SystemE", "SystemAA->SystemC"].map((r) =>
+          `#${k} relations/${r}#label (blue) on #111418 in dark is 2.15:1, under 4.5:1`
+        ),
+        `#${k} relations/SystemC->customerA#label (red) on #ffffff in light is 4.00:1, under 4.5:1`
+      ]
       const low: Array<string> = []
       for (const [k, text] of docs.entries()) {
         const { problems } = yield* draw(read(text), 390)
@@ -130,10 +137,15 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
         "#0 relations/SystemAA->SystemE (blue) on #161a1f in dark is 2.03:1, under 3:1",
         "#0 relations/SystemAA->SystemC (blue) on #1d2228 in dark is 1.86:1, under 3:1",
         "#0 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1",
+        ...rels(0),
         "#1 relations/customerA->SystemAA (blue) on #161a1f in dark is 2.03:1, under 3:1",
         "#1 relations/SystemAA->SystemE (blue) on #161a1f in dark is 2.03:1, under 3:1",
         "#1 relations/SystemAA->SystemC (blue) on #1d2228 in dark is 1.86:1, under 3:1",
-        "#1 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1"
+        "#1 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1",
+        ...rels(1),
+        ...["c1->c2", "c2->c3", "c3->c4"].map((r) =>
+          `#4 relations/${r}#label (red) on #ffffff in light is 4.00:1, under 4.5:1`
+        )
       ])
     }))
 

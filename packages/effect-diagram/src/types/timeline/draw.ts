@@ -20,9 +20,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
-import * as K from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
+import * as K from "../../internal/kits/order.ts"
+import { counted, keysOf } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -34,7 +34,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const margin = K.marginOf(m, room)
   const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
   const [px, py, gap] = [3 * grid, 2 * grid, { x: (stacked ? 8 : 3) * grid, y: (stacked ? 3 : 8) * grid }]
-  const fonts = { period: K.fontOf(m, "body", 600), event: K.fontOf(m, "caption") }
+  const fonts = { period: K.fontOf(m, "body", { weight: 600 }), event: K.fontOf(m, "caption") }
   const [em, ps, sections] = [fonts.period.size, model.periods, model.sections ?? []]
   const measure = K.measurer(context.measure)
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
@@ -77,15 +77,11 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     const height = evs.reduce((a, t) => a + boxH(t) + 2 * grid, -2 * grid)
     if (evs.length > 0) items.push({ id: `${lineOf(i)}/events`, ...on(lineOf(i), "events"), width: colW, height })
   }
-  const ids = (id: string) => {
-    const [i, own] = [keys.indexOf(id), runs.filter((r) => r.section === id).map((r) => r.line)]
-    return i >= 0 ? [lineOf(i)] : own.length > 0 ? own : /^(periods|sections)\//.test(id) ? [id] : []
-  }
-  const keyed: K.Keyed = [
-    ...sections.map((s) => ["sections", s.id, s, `sections/${s.id}`] as const),
-    ...ps.map((p, i) => ["periods", keys[i] ?? "", p, lineOf(i)] as const)
-  ]
-  const names = K.namer("timeline", ids, keyed)
+  // A section drawn in runs is named by each.
+  const names = K.namer("timeline", [
+    ...ps.map((p, i) => ["periods", keys[i] ?? "", p, lineOf(i)] as const),
+    ...runs.map((r) => ["sections", r.section, sections.find((s) => s.id === r.section), r.line] as const)
+  ])
   const tracks: Track.Tracks = stacked
     ? { x: ["periods", "events"], y: major, gap }
     : { x: major, y: [...(runs.length > 0 ? ["sections"] : []), "periods", "events"], gap }
@@ -137,7 +133,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     top + (stacked ? h : solved.height) + margin
   ] as const
   const desc = model.description ?? describe(model)
-  return Run.done(K.finish("timeline", context, size, [...behind, ...marks], () => keyed, model, desc, problems))
+  return Run.done(K.finish("timeline", context, size, [...behind, ...marks], model, desc, problems))
 }
 
 /** A section with no periods: nothing of it is drawn. */

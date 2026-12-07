@@ -150,6 +150,11 @@
       "types": "./dist/Track.d.ts",
       "default": "./dist/Track.js"
     },
+    "./Types": {
+      "@effect-diagram/source": "./src/Types.ts",
+      "types": "./dist/Types.d.ts",
+      "default": "./dist/Types.js"
+    },
     "./types/*/draw": {
       "@effect-diagram/source": "./src/types/*/draw.ts",
       "types": "./dist/types/*/draw.d.ts",
@@ -197,12 +202,7 @@
     },
     "./internal/*": null
   },
-  "bin": {
-    "effect-diagram": "./bin/effect-diagram.ts"
-  },
   "files": [
-    "bin/effect-diagram.ts",
-    "bin/types.ts",
     "dist",
     "fonts/OFL.txt",
     "fonts/geist-400.ttf",
@@ -216,9 +216,6 @@
   },
   "scripts": {
     "prepack": "bun ../../bench/build.ts effect-diagram"
-  },
-  "dependencies": {
-    "@effect/platform-bun": "~4.2.0"
   },
   "peerDependencies": {
     "@resvg/resvg-wasm": "^2.6.2",

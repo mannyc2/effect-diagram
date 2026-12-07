@@ -17,12 +17,11 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/chart.ts"
-import { cheapest, hits, type Rect as Box } from "../../internal/dodge.ts"
-import { escape, nearest } from "../../internal/keys.ts"
-import * as Looks from "../../internal/look.ts"
-import * as Run from "../../internal/run.ts"
-import * as Scenes from "../../internal/scene.ts"
+import * as Chart from "../../internal/kits/chart.ts"
+import { cheapest, hits, type Rect as Box } from "../../internal/kits/dodge.ts"
+import { escape, nearest } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
+import * as Scenes from "../../internal/scene/scene.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Point, QuadrantChart } from "./model.ts"
@@ -169,7 +168,7 @@ const paintAxes = (marks: Array<Scene.Mark>, { xs, ys, font }: Axes, p: Box, xTo
 
 export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const { look, measure, settings } = context
-  const [m, style, ink] = [look.metrics, Looks.styler(look, "quadrantChart"), Chart.paints(look)]
+  const [m, ink] = [look.metrics, Chart.paints(look)]
   const g = m.space.grid
   const parts = model.points.map((p) => ({ collection: "points", key: p.label, element: p }))
   const rules = Chart.rules(settings, parts, "quadrantChart", ["Size", "Nudge"])
@@ -204,10 +203,10 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     ink.series(["bar"])[0]?.colour ?? "accent"
   ]
   const dots = model.points.flatMap((p, row) => {
-    const st = style("points", p.label, p, "series")
+    const st = context.style(`points/${p.label}`, "series")
     if (st.hidden === true) return []
     const c = p.class === undefined ? undefined : model.classes?.[p.class]
-    const fill = st.fill ?? css(p.color) ?? css(c?.color) ?? base
+    const fill = Chart.colourOf("bar", st, css(p.color) ?? c?.color, base)
     const sw = (p.strokeWidth ?? c?.strokeWidth ?? 0) * shrink
     const stroke = st.stroke ?? css(p.strokeColor) ?? css(c?.strokeColor)
     const paint: Scene.Paint = sw > 0 ? { fill, stroke: stroke ?? fill, strokeWidth: sw } : ink.outline(fill)
@@ -309,5 +308,15 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
 /** One form: the plot shrinks to its room, keeping its shape. */
 export const forms: ReadonlyArray<Fit.Form<QuadrantChart>> = [{ name: "square", settings: () => ({}), tight: false }]
 
+/** How its parts are keyed, which a page with no catalog cannot guess. */
+const collections = [{ key: "points", id: "label" }] as const
+
 /** The Schema-free members: `Diagram.draw(drawable)` draws a quadrant chart; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<QuadrantChart> = { name: "quadrantChart", drawing, forms, engines: [], lint }
+export const drawable: Diagram.Drawable<QuadrantChart> = {
+  name: "quadrantChart",
+  drawing,
+  forms,
+  engines: [],
+  lint,
+  collections
+}

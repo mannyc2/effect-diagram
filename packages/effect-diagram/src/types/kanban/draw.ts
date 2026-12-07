@@ -19,9 +19,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted, keysOf, pointer } from "../../internal/keys.ts"
-import * as K from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
+import * as K from "../../internal/kits/order.ts"
+import { counted, keysOf, pointer } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
@@ -37,7 +37,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const margin = K.marginOf(m, room)
   const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
   const [px, py, gap] = [3 * grid, 2 * grid, { x: 3 * grid, y: 3 * grid }]
-  const fonts = { head: K.fontOf(m, "body", 600), card: K.fontOf(m, "body"), meta: K.fontOf(m, "caption") }
+  const fonts = { head: K.fontOf(m, "body", { weight: 600 }), card: K.fontOf(m, "body"), meta: K.fontOf(m, "caption") }
   const [em, cols, cards, measure] = [fonts.head.size, model.columns, model.cards, K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const keys = keysOf(cards, { key: "cards", id: "id" })
@@ -59,7 +59,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     if (broken(c.name, words)) {
       const at = pointer(["cards", keys[i] ?? String(i), "name"])
       problems.push(
-        K.problem("wrapped", "info", at, `a word of ${c.name} is broken with a hyphen to fit ${Math.round(W)} px`)
+        K.problem("wrapped", at, `a word of ${c.name} is broken with a hyphen to fit ${Math.round(W)} px`)
       )
     }
     return { words, meta, height: words.box.height + (meta === undefined ? 0 : grid + meta.box.height) + 2 * py }
@@ -73,9 +73,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     items.push({ id: lineOf(c.id), x, y, width: colW, height: hh + (stacked ? height : 0) })
     if (!stacked) items.push({ id: `${lineOf(c.id)}/cards`, x, y: { on: "cards", side: "after" }, width: colW, height })
   }
-  const ids = (id: string) => (cols.some((c) => c.id === id) ? [lineOf(id)] : /^columns\//.test(id) ? [id] : [])
-  const columns = cols.map((c) => ["columns", c.id, c, lineOf(c.id)] as const)
-  const names = K.namer("kanban", ids, columns)
+  const names = K.namer("kanban", cols.map((c) => ["columns", c.id, c, lineOf(c.id)] as const))
   const tracks: Track.Tracks = stacked
     ? { x: ["board"], y: cols.map((c) => lineOf(c.id)), gap }
     : { x: cols.map((c) => lineOf(c.id)), y: ["heads", "cards"], gap: { x: gap.x, y: 0 } }
@@ -101,7 +99,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
         ? "accentLine"
         : undefined
       if (stripe !== undefined) {
-        marks.push(K.rect(`${part}/priority`, "node", part, [x, cy, grid, s.height], { fill: stripe }))
+        marks.push(K.rect(`${part}/priority`, "decoration", part, [x, cy, grid, s.height], { fill: stripe }))
       }
       marks.push(K.text(part, part, "label", s.words, [x + px, cy + py]))
       if (s.meta !== undefined) {
@@ -113,11 +111,9 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     }
   }
   const width = Math.max(solve.solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin
-  const keyed =
-    (): K.Keyed => [...columns, ...cards.map((c, i) => ["cards", keys[i] ?? "", c, `cards/${keys[i]}`] as const)]
   const [desc, all] = [model.description ?? describe(model), [...solve.problems, ...problems]]
   const size = [width, bottom + 2 * grid + margin] as const
-  return Run.done(K.finish("kanban", context, size, [...behind, ...marks], keyed, model, desc, all))
+  return Run.done(K.finish("kanban", context, size, [...behind, ...marks], model, desc, all))
 }
 
 /** Alt text: the title, the counts, the columns with how many cards each. */
@@ -138,7 +134,7 @@ const wide = (model: Kanban, context: Diagram.Context): Fit.Need => {
   if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
   const [margin, grid, cols] = [K.marginOf(m, room), m.space.grid, model.columns]
   const [title] = K.heading(K.measurer(context.measure), m, model.title, [margin, room], [])
-  const [lineOf, colW] = [(id: string) => `columns/${id}`, 12 * K.fontOf(m, "body", 600).size + 6 * grid]
+  const [lineOf, colW] = [(id: string) => `columns/${id}`, 12 * K.fontOf(m, "body", { weight: 600 }).size + 6 * grid]
   const items = cols.flatMap((c): Array<Track.Item> =>
     [lineOf(c.id), `${lineOf(c.id)}/cards`].map((id, k) => ({
       id,

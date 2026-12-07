@@ -5,8 +5,9 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import { isRec } from "../../internal/keys.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
+import { isRec } from "../../internal/model/keys.ts"
+import { problem } from "../../internal/model/problem.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { GitGraph as Type } from "./index.ts"
@@ -233,12 +234,8 @@ export const grammar: Grammar.Grammar<GitGraph> = /*#__PURE__*/ (() =>
           if (k !== "" || more.length > 0 || name === "") return cx.fail(`${kw} takes one branch name`)
           s.current = s.branches.get(name) ?? fresh(name, s.branchesList)
           if (!s.branches.has(name)) {
-            cx.report({
-              code: "gitGraph/refused",
-              severity: "warning",
-              at: "",
-              message: `${kw} ${name} names no branch made before it, nor the main branch: Mermaid refuses it`
-            })
+            const message = `${kw} ${name} names no branch made before it, nor the main branch: Mermaid refuses it`
+            cx.report(problem("gitGraph/refused", "", message))
           }
         }
       }

@@ -18,8 +18,8 @@
  */
 import * as Effect from "effect/Effect"
 import * as Diagram from "../packages/effect-diagram/src/Diagram.ts"
-import * as Core from "../packages/effect-diagram/src/internal/drag.ts"
-import * as Engine from "../packages/effect-diagram/src/internal/dragStart.ts"
+import * as Core from "../packages/effect-diagram/src/internal/board/drag.ts"
+import * as Engine from "../packages/effect-diagram/src/internal/board/dragStart.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"

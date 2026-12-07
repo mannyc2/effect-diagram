@@ -1,7 +1,7 @@
 /** Scale: data to positions, and ticks that fit their room: at most ten automatic ones, thinning reported. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Scale from "effect-diagram/Scale"
-import * as Time from "../src/internal/time.ts"
+import * as Time from "../src/internal/kits/time.ts"
 
 /** Labels 7 px a character. */
 const width = (label: string) => label.length * 7

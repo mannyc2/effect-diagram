@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { ArchitectureDiagram } from "./index.ts"

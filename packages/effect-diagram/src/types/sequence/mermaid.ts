@@ -6,10 +6,11 @@
 import * as Yaml from "effect/encoding/Yaml"
 import * as Result from "effect/Result"
 import * as Grammar from "../../Grammar.ts"
-import { names } from "../../internal/color.ts"
-import { isRec, type Rec } from "../../internal/keys.ts"
-import { quote } from "../../internal/lines.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import { quote } from "../../internal/formats/lines.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
+import { names } from "../../internal/look/color.ts"
+import { isRec, type Rec } from "../../internal/model/keys.ts"
+import { problem } from "../../internal/model/problem.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Sequence } from "./index.ts"
 import { isBlock } from "./layout.ts"
@@ -125,12 +126,8 @@ const declare = (s: State, v: Grammar.Values, cx: Cx): R.Mut<Participant> | unde
   if (alias?.wrap !== undefined) p.wrap = alias.wrap
   const box = cx.blocks.map((b) => b.state["box"]).find((b) => typeof b === "string")
   if (typeof box === "string" && p.box !== undefined && p.box !== box) {
-    cx.report({
-      code: "sequence/participant-in-two-boxes",
-      severity: "error",
-      at: "",
-      message: `${p.id} is in a box already and can't be in another; declare each participant inside one box only`
-    })
+    const message = `${p.id} is in a box already and can't be in another; declare each participant inside one box only`
+    cx.report(problem("sequence/participant-in-two-boxes", "", message, { severity: "error" }))
   } else if (typeof box === "string") p.box = box
   return p
 }
@@ -341,7 +338,7 @@ const branchLine: P = {
 }
 
 const finish = (s: State, cx: Cx): Model => {
-  const syntax = (message: string) => cx.report({ code: "syntax", severity: "error", at: "", message })
+  const syntax = (message: string) => cx.report(problem("syntax", "", message))
   if (s.create !== undefined) syntax(`${s.create} is created, and no message goes to it after`)
   if (s.destroy.length > 0) {
     syntax(`${s.destroy.join(", ")} is destroyed, and no message comes from or goes to it after`)

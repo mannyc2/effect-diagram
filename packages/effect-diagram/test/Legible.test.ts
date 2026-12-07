@@ -4,12 +4,12 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
+import { all as types } from "effect-diagram/Types"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import { types } from "../bin/types.ts"
-import * as Color from "../src/internal/color.ts"
-import * as Looks from "../src/internal/look.ts"
-import * as Scenes from "../src/internal/scene.ts"
+import * as Color from "../src/internal/look/color.ts"
+import * as Looks from "../src/internal/look/look.ts"
+import * as Scenes from "../src/internal/scene/scene.ts"
 import venn from "./corpus/venn-docs.json" with { type: "json" }
 
 const all: ReadonlyArray<Diagram.Any> = types.map((codec) => codec.diagram)

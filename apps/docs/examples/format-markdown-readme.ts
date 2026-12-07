@@ -20,7 +20,7 @@ export default Example.make({
     cite:
       "the Agent Skill's pages for flowchart and pie (Agent.skill, as effect-diagram types --skill writes them); at rewrite README.md holds no diagram and docs/GUIDE.md is gone",
     command:
-      "bun --conditions=@effect-diagram/source node_modules/effect-diagram/bin/effect-diagram.ts types --skill <folder>",
+      "bun --conditions=@effect-diagram/source node_modules/effect-diagram-cli/bin/effect-diagram.ts types --skill <folder>",
     at: "8d9c1637"
   },
   story:

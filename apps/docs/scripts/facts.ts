@@ -82,13 +82,15 @@ const pkg = JSON.parse(readFileSync(join(lib, "package.json"), "utf8"))
 const exportsList = Object.keys(pkg.exports).filter((k) => !k.startsWith("./types/") && !k.includes("*"))
 const typeEntries = Object.keys(pkg.exports).filter((k) => k.startsWith("./types/")).length
 save("exports.json", { command: "packages/effect-diagram/package.json exports", exports: exportsList, typeEntries })
+// The command's own package adds what only it needs (the library it runs is left out).
+const cli = JSON.parse(readFileSync(join(repo, "packages/effect-diagram-cli/package.json"), "utf8"))
 save("peers.json", {
-  command: "packages/effect-diagram/package.json peerDependencies and dependencies",
+  command:
+    "packages/effect-diagram/package.json peerDependencies, packages/effect-diagram-cli/package.json dependencies",
   version: pkg.version,
-  dependencies: Object.entries((pkg.dependencies ?? {}) as Record<string, string>).map(([name, range]) => ({
-    name,
-    range
-  })),
+  dependencies: Object.entries((cli.dependencies ?? {}) as Record<string, string>).flatMap(([name, range]) =>
+    name === pkg.name ? [] : [{ name, range }]
+  ),
   peers: Object.entries(pkg.peerDependencies as Record<string, string>).map(([name, range]) => ({
     name,
     range,
@@ -153,7 +155,7 @@ save("effect-modules.json", {
 const scratch = mkdtempSync(join(tmpdir(), "facts-"))
 const text = join(scratch, "steps.mmd")
 writeFileSync(text, "flowchart LR\n  write[Write the text] --> check[Check it] --> draw[Draw it]\n")
-const bin = join(lib, "bin/effect-diagram.ts")
+const bin = join(repo, "packages/effect-diagram-cli/bin/effect-diagram.ts")
 const timed = (args: ReadonlyArray<string>): number => {
   const began = performance.now()
   execFileSync(process.execPath, ["--conditions=@effect-diagram/source", bin, ...args], { cwd: scratch })

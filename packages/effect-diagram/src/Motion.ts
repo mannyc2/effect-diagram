@@ -25,8 +25,8 @@ import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
-import * as Plain from "./internal/motion.ts"
-import * as Scenes from "./internal/scene.ts"
+import * as Plain from "./internal/motion/motion.ts"
+import * as Scenes from "./internal/scene/scene.ts"
 import type * as Scene from "./Scene.ts"
 
 /** How marks pair across two scenes; `near` pairs what is left by nearest position (R-CHAR-18). */

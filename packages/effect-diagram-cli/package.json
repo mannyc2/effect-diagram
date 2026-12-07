@@ -1,0 +1,47 @@
+{
+  "name": "effect-diagram-cli",
+  "version": "0.1.0-beta.0",
+  "description": "The effect-diagram command on Bun: check, draw, fix and describe diagrams of every built-in type, and serve them to agents over MCP.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/effect-diagram-cli"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "diagram",
+    "mermaid",
+    "cli",
+    "mcp"
+  ],
+  "type": "module",
+  "bin": {
+    "effect-diagram": "./bin/effect-diagram.ts"
+  },
+  "files": [
+    "bin/effect-diagram.ts"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "~4.2.0",
+    "effect-diagram": "workspace:*"
+  },
+  "peerDependencies": {
+    "@resvg/resvg-wasm": "^2.6.2",
+    "effect": "~4.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@resvg/resvg-wasm": {
+      "optional": true
+    }
+  }
+}

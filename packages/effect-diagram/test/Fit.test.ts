@@ -14,7 +14,7 @@ import * as Text from "effect-diagram/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
-import { cuts } from "../src/internal/cuts.ts"
+import { cuts } from "../src/internal/run/cuts.ts"
 import { drawable } from "./toy-draw.ts"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
 

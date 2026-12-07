@@ -1,5 +1,5 @@
 {
-  "at": "4f0f360b",
+  "at": "7cc81b6e",
   "command": "packages/effect-diagram/package.json exports",
   "exports": [
     ".",
@@ -27,6 +27,7 @@
     "./Svg",
     "./Text",
     "./Track",
+    "./Types",
     "./fonts/geist",
     "./testing",
     "./testing/agent",

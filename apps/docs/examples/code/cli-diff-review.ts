@@ -9,7 +9,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { after, before } from "../cli-diff-review.ts"
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
+const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
 const Answer = Schema.fromJsonString(Schema.Struct({ words: Schema.String, patch: Schema.Array(Schema.Unknown) }))
 
 /** Runs the diff in `dir`: its answer, and whether the side-by-side PNG was written. */

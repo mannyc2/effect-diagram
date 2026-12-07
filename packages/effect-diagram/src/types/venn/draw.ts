@@ -15,12 +15,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/chart.ts"
-import * as D from "../../internal/draw.ts"
-import { escape } from "../../internal/keys.ts"
-import * as Looks from "../../internal/look.ts"
-import * as Run from "../../internal/run.ts"
-import { looksUndrawn } from "../../internal/unhonored.ts"
+import * as Chart from "../../internal/kits/chart.ts"
+import { escape } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -225,17 +222,8 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
   ]
   const rules = Chart.rules(settings, parts, "venn", ["Nudge"])
   const moved = Chart.nudges(rules, em)
-  // The look's rules under the styles: a set's circle and an overlap take fill, opacity (the fill's), stroke,
-  // strokeWidth and dash, words `color`; `hidden` leaves a part out but keeps its place. What else a rule sets is said
-  // `unhonored` (unhonored.ts's `looksUndrawn`, the report the order kit's `styled` gives with its painting).
-  const style = Looks.styler(look, "venn")
-  const byPart = new Map(parts.map((p) => [`${p.collection}/${p.key}`, p]))
-  const looks = (part: string, role: string): Look.Style => {
-    const p = byPart.get(part)
-    return p === undefined ? {} : style(p.collection, p.key, p.element, role)
-  }
-  const keyed = parts.map((p) => [p.collection, p.key, p.element] as const)
-  const problems: Array<Problem.Problem> = looksUndrawn("venn", look, keyed, model.look?.rules)
+  // The styles are the drawing's own paint; the draw paints the look's rules over them.
+  const problems: Array<Problem.Problem> = []
   const omit = (at: string, why: string) => void problems.push(Chart.problem("omitted", at, why))
   const { unique, circles, regions, styleOf } = place(model, measure, m, keys, omit)
   // Lengths so far are in the layout's units. The largest circle gets the set radius, grown (within limits) until
@@ -281,24 +269,22 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
   const head = title === undefined ? 0 : title.box.height + 3 * g
   const inner = Math.max(maxX - minX, title?.box.width ?? 0)
   const [ox, oy] = [margin + (inner - (maxX - minX)) / 2 - minX, margin + head - minY]
-  const marks: Array<Scene.Mark> = title === undefined ? [] : [title.mark]
+  const titleOp = title === undefined ? undefined : context.style(undefined, "title").opacity
+  const marks: Array<Scene.Mark> = title === undefined
+    ? []
+    : [titleOp === undefined ? title.mark : { ...title.mark, paint: { ...title.mark.paint, opacity: titleOp } }]
   const tones = ink.series(circles.map(() => "bar"))
   circles.forEach((c, i) => {
     const r = regions.get(Layout.keyOf([c.id]))
     const set = unique.get(c.id)
     if (r === undefined || set === undefined) return
-    const [tone, st, s] = [tones[i]?.colour ?? "accent", r.style, looks(r.part, "node")]
+    const [tone, st, s] = [tones[i]?.colour ?? "accent", r.style, context.style(r.part, "node")]
     const tags = { part: r.part, key: c.id, row: set.i }
     const [cx, cy, cr] = [c.x * scale + ox, c.y * scale + oy, c.r * scale]
     const label = `${named(set.s)}: ${Chart.formatNumber(size(set.s))}`
-    const fill = { fill: css(st["fill"]) ?? s.fill ?? tone, opacity: num(st["fill-opacity"], 1) ?? s.opacity ?? 0.2 }
+    const fill = { fill: css(st["fill"]) ?? tone, opacity: s.opacity ?? num(st["fill-opacity"], 1) ?? 0.2 }
     marks.push(Chart.circle(r.part, "node", [cx, cy, cr], fill, tags, label))
-    const stroke = {
-      fill: "none",
-      stroke: css(st["stroke"]) ?? s.stroke ?? tone,
-      strokeWidth: num(st["stroke-width"], 20) ?? D.strokeWidth(m, s.strokeWidth, 1),
-      ...(s.dash === undefined ? {} : { dash: s.dash })
-    }
+    const stroke = { fill: "none", stroke: css(st["stroke"]) ?? tone, strokeWidth: num(st["stroke-width"], 20) ?? 1 }
     marks.push(Chart.circle(`${r.part}.outline`, "node", [cx, cy, cr], stroke, tags))
   })
   // An overlap is drawn as its own region, filled only when a style gives it a fill; the circles show the rest.
@@ -316,14 +302,12 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
       omit(`/${r.part}`, "the circles as placed do not meet, so the overlap has no region")
       continue
     }
-    const [st, s] = [r.style, looks(r.part, "group")]
-    const [line, opacity] = [css(st["stroke"]) ?? s.stroke, num(st["fill-opacity"], 1) ?? s.opacity]
+    // An overlap no style or rule fills or outlines is not drawn: the circles show it.
+    const [st, s] = [r.style, context.style(r.part, "group")]
+    const [line, opacity] = [css(st["stroke"]) ?? s.stroke, s.opacity ?? num(st["fill-opacity"], 1)]
     const paint = {
       fill: css(st["fill"]) ?? s.fill ?? "none",
-      ...(line === undefined
-        ? {}
-        : { stroke: line, strokeWidth: num(st["stroke-width"], 20) ?? D.strokeWidth(m, s.strokeWidth, 1) }),
-      ...(line === undefined || s.dash === undefined ? {} : { dash: s.dash }),
+      ...(line === undefined ? {} : { stroke: line, strokeWidth: num(st["stroke-width"], 20) ?? 1 }),
       ...(opacity === undefined ? {} : { opacity })
     }
     marks.push(Chart.path(r.part, "group", outline, paint, { part: r.part, key: r.part.slice(9), row: r.row }))
@@ -332,16 +316,16 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     let top = r.spot.y * scale + oy - block(r).height / 2
     for (const l of r.lines) {
       const own = l.part === r.part ? r.style : styleOf([l.part.slice(6)])
-      const fill = css(own["color"]) ?? looks(l.part, "label").color
+      const fill = css(own["color"])
       const tags = { part: l.part, key: l.part.slice(l.part.indexOf("/") + 1), row: r.row }
-      marks.push(
-        Chart.text(l.id, l.box, l.font, {
-          x: r.spot.x * scale + ox,
-          top,
-          anchor: "middle",
-          ...(fill === undefined ? {} : { fill })
-        }, tags)
-      )
+      const op = l.part.startsWith("texts/") ? context.style(l.part, "label").opacity : undefined
+      const tm = Chart.text(l.id, l.box, l.font, {
+        x: r.spot.x * scale + ox,
+        top,
+        anchor: "middle",
+        ...(fill === undefined ? {} : { fill })
+      }, tags)
+      marks.push(op === undefined ? tm : { ...tm, paint: { ...tm.paint, opacity: op } })
       if (css(own["color"]) !== undefined && ink.ratio(css(own["color"]) ?? "", "canvas") < 4.5) {
         problems.push(Chart.problem("low-contrast", `/${l.part}`, `${l.text} in ${fill} is under 4.5:1 on the canvas`))
       }
@@ -350,7 +334,6 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
   }
   const all = marks.flatMap((k) => {
     const by = k.part === undefined ? undefined : moved.get(k.part)
-    if (k.part !== undefined && looks(k.part, k.role).hidden === true) return []
     return by === undefined ? [k] : [Chart.move(k, ...by)]
   })
   return Run.done(Chart.finish({
@@ -369,4 +352,12 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
 export const forms: ReadonlyArray<Fit.Form<Venn>> = [{ name: "circles", settings: () => ({}), tight: false }]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws a Venn diagram; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Venn> = { name: "venn", drawing, forms, engines: [], lint }
+export const drawable: Diagram.Drawable<Venn> = {
+  name: "venn",
+  drawing,
+  forms,
+  engines: [],
+  lint,
+  collections: [{ key: "sets" }, { key: "overlaps" }, { key: "texts" }],
+  draws: ["opacity"]
+}

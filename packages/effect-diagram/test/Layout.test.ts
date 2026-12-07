@@ -12,8 +12,8 @@ import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Place from "../src/internal/place.ts"
-import * as Unhonored from "../src/internal/unhonored.ts"
+import * as Unhonored from "../src/internal/kits/unhonored.ts"
+import * as Place from "../src/internal/layout/place.ts"
 import { Toy } from "./toy.ts"
 
 const SPACING: Layout.Spacing = { node: 24, rank: 48, edge: 12 }
@@ -412,7 +412,8 @@ describe("Layout.pick", () => {
       code: "unhonored",
       severity: "warning",
       at: "/layout/rules/0",
-      message: "the layered engine does not honour Near"
+      message: "the layered engine does not honour Near",
+      fix: [{ op: "remove", path: "/layout/rules/0" }]
     }])
   })
 

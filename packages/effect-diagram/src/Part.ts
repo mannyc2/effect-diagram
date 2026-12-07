@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
 import type * as Diagram from "./Diagram.ts"
-import * as Keys from "./internal/keys.ts"
+import * as Keys from "./internal/model/keys.ts"
 import type * as Scene from "./Scene.ts"
 
 declare module "effect/Schema" {
@@ -193,6 +193,16 @@ export interface Catalog {
   readonly refs: ReadonlyArray<RefSite>
 }
 
+/**
+ * A collection as plain code keys its parts, with no Schema: its field, its id field (default `"id"`, as `collection`
+ * has it) and an edge's two end fields. A part's key is its id; else `from->to` (`#2` for a repeat); else `#index`.
+ */
+export interface Keying {
+  readonly key: string
+  readonly id?: string | undefined
+  readonly ends?: readonly [from: string, to: string] | undefined
+}
+
 const catalogs = /*#__PURE__*/ new WeakMap<SchemaAST.AST, Catalog>()
 
 const isRefAnnotation = (u: unknown): u is RefAnnotation =>
@@ -282,15 +292,13 @@ export type Collections<M> =
 /** The element type of collection `K`. */
 export type ElementOf<M, K extends keyof M> = NonNullable<M[K]> extends ReadonlyArray<infer A> ? A : never
 
-const collsOf = (schema: Schema.Top) => Keys.collsOf(catalog(schema))
-
 /** A typed by-id optic on one part: the edit primitive for code. */
 export const at = <M, E, K extends Collections<M>>(
   diagram: Diagram.Diagram<M, E>,
   collection: K,
   id: string
 ): Optic.Optional<M, ElementOf<M, K>> => {
-  const colls = collsOf(diagram)
+  const colls = diagram.collections
   const find = (model: M) => {
     const elements: unknown = model[collection]
     const i = Keys.indexOf(colls, model, collection, id)
@@ -318,7 +326,7 @@ export const toIdPointer = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, 
   if (parts === undefined) return pointer
   const [head = "", token, ...rest] = parts
   if (token === undefined) return pointer
-  const coll = collsOf(diagram).find((c) => c.key === head)
+  const coll = diagram.collections.find((c) => c.key === head)
   const keys = coll === undefined ? [] : Keys.keysOf(Keys.elementsOf(model, head), coll)
   const tok = Keys.isIndex(token) && !keys.includes(token) ? Keys.tokensOf(keys)[Number(token)] : undefined
   return tok === undefined ? pointer : Keys.pointer([head, tok, ...rest])
@@ -326,12 +334,12 @@ export const toIdPointer = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, 
 
 export const fromIdPointer =
   <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): Option.Option<string> =>
-    Option.fromUndefinedOr(Keys.resolvePath(collsOf(diagram), model, pointer))
+    Option.fromUndefinedOr(Keys.resolvePath(diagram.collections, model, pointer))
 
 /** The part a pointer (either form) falls inside, if any. */
 export const fromPointer =
   <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): Option.Option<Ref> => {
-    const colls = collsOf(diagram)
+    const colls = diagram.collections
     const resolved = Keys.resolvePath(colls, model, pointer)
     if (resolved === undefined) return Option.none()
     const [collection = "", slot] = Keys.tokens(resolved)
@@ -366,7 +374,7 @@ export const Test: Schema.Codec<Test, Test> = /*#__PURE__*/ Schema.Union([
 
 /**
  * The one selector language. Layout rules, look rules, highlighting, the board and agents all pick parts and
- * marks with it. Every field narrows. Specificity for looks runs id, class, where, collection, role, type, state.
+ * marks with it. Every field narrows. Specificity for looks runs id, class, where, collection, role, type.
  *
  * `{ "collection": "nodes", "where": { "status": { "is": "blocked" } } }` picks the blocked nodes.
  */
@@ -381,8 +389,6 @@ export interface Select {
   readonly class?: string | undefined
   /** Field tests on the part's model data; all must pass. */
   readonly where?: Readonly<Record<string, Test>> | undefined
-  /** A presenter state: selected, hovered, dragging, candidate, provisional, or one the page names. */
-  readonly state?: string | undefined
 }
 
 export const Select: Schema.Codec<Select, Select> = /*#__PURE__*/ Schema.Struct({
@@ -395,11 +401,9 @@ export const Select: Schema.Codec<Select, Select> = /*#__PURE__*/ Schema.Struct(
   /** A class the model gives a part (Mermaid `classDef`, or a `class` field). */
   class: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   /** Field tests on the part's model data; all must pass. */
-  where: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Record(Schema.String, Test)),
-  /** A presenter state: selected, hovered, dragging, candidate, provisional, or one the page names. */
-  state: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  where: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Record(Schema.String, Test))
 }).annotate({ identifier: "Select" })
 
-/** The parts a selector picks, in model order (`role` and `state` are ignored here; they narrow marks). */
+/** The parts a selector picks, in model order (`role` is ignored here; it narrows marks). */
 export const select = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, selector: Select): ReadonlyArray<Ref> =>
-  Keys.selectIn(model, collsOf(diagram), selector, diagram.name)
+  Keys.selectIn(model, diagram.collections, selector, diagram.name)

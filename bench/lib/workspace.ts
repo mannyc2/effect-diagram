@@ -14,9 +14,12 @@ export interface Package {
   readonly json: any
 }
 
-/** The published package: one, its Effect UI views in src/ui (DECISIONS 1, the lead's default as re-checked 2026-12-02). */
+/**
+ * The published packages: the library, its Effect UI views in src/ui (DECISIONS 1), and the command on Bun, which
+ * alone depends on a platform.
+ */
 export const packages = (root = ROOT): ReadonlyArray<Package> =>
-  ["effect-diagram"].flatMap((name) => {
+  ["effect-diagram", "effect-diagram-cli"].flatMap((name) => {
     const dir = path.join(root, "packages", name)
     const file = path.join(dir, "package.json")
     return fs.existsSync(file) ? [{ name, dir, json: JSON.parse(fs.readFileSync(file, "utf8")) }] : []
@@ -106,8 +109,15 @@ export const typeFamilies = (
   b: { readonly lines: { readonly types: Record<string, { readonly family: string }> } } = budgets()
 ): Record<string, string> => Object.fromEntries(Object.entries(b.lines.types).map(([type, row]) => [type, row.family]))
 
-/** The folders whose code is the package: its src (the views in src/ui too) and its bins. */
-export const SOURCE_DIRS = ["packages/effect-diagram/src", "packages/effect-diagram/bin"] as const
+/**
+ * The folders whose code is the package: its src (the views in src/ui too) and the bin, in its own package since
+ * step 16. Its old folder stays listed, so the commits before that still count toward their steps.
+ */
+export const SOURCE_DIRS = [
+  "packages/effect-diagram/src",
+  "packages/effect-diagram/bin",
+  "packages/effect-diagram-cli/bin"
+] as const
 
 export const git = (args: ReadonlyArray<string>, cwd = ROOT): string => {
   const run = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" })

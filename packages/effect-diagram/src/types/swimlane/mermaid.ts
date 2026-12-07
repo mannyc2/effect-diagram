@@ -5,7 +5,7 @@
  * @since 1.0.0
  */
 import type * as Grammar from "../../Grammar.ts"
-import { withKeyword } from "../../internal/grammar.ts"
+import { withKeyword } from "../../internal/formats/grammar.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { grammar as flowchart } from "../flowchart/mermaid.ts"
 import { Swimlane } from "./index.ts"

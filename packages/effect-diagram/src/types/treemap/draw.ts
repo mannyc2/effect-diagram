@@ -15,12 +15,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as D from "../../internal/draw.ts"
-import { counted } from "../../internal/keys.ts"
-import * as Looks from "../../internal/look.ts"
-import * as Run from "../../internal/run.ts"
-import { kidsOf } from "../../internal/tree.ts"
-import { honorsNone } from "../../internal/unhonored.ts"
+import * as D from "../../internal/kits/draw.ts"
+import { kidsOf } from "../../internal/kits/tree.ts"
+import { honorsNone } from "../../internal/kits/unhonored.ts"
+import { counted } from "../../internal/model/keys.ts"
+import { problem } from "../../internal/model/problem.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -140,8 +140,7 @@ export const describe = (model: Treemap): string => {
 
 export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   const [{ look, measure, width: room }, m] = [context, context.look.metrics]
-  const style = Looks.styler(look, "treemap")
-  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "caption"), D.fontOf(m, "caption", 600)]
+  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "caption"), D.fontOf(m, "caption", { weight: 600 })]
   const { roots, leaves } = grow(model)
   const margin = D.marginOf(m, room)
   const W = Math.min(model.width ?? 640, room === undefined ? Infinity : Math.max(200, room - 2 * margin))
@@ -179,7 +178,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   ] = [[], [], {}, new Set()]
   const say = (code: "omitted" | "overflow", n: Node, what: string) => {
     said.add(n.id)
-    problems.push({ code, severity: "warning", at: `/nodes/${n.id}`, message: `${n.name ?? n.id}${what}` })
+    problems.push(problem(code, `/nodes/${n.id}`, `${n.name ?? n.id}${what}`))
   }
   const text = (id: string, box: Text.Box, f: Text.Font, x: number, y: number, anchor: Anchor, fill = "text") =>
     void marks.push(D.text(id, id.split("#")[0], "label", box, f, [x, y], fill, anchor))
@@ -192,13 +191,11 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
       say("omitted", n, " has no room to be drawn")
       continue
     }
-    const s = style("nodes", n.id, n, "node")
+    const s = context.style(key, section ? "group" : "node")
     const paint: Scene.Paint = {
       fill: s.fill ?? (!section ? wash(b.series) : b.head === 0 ? "none" : b.depth % 2 === 0 ? "subtle" : "muted"),
       stroke: s.stroke ?? (section && b.head > 0 ? "border" : "none"),
-      strokeWidth: D.strokeWidth(m, s.strokeWidth, m.stroke.border),
-      ...(s.dash === undefined ? {} : { dash: s.dash }),
-      ...(s.opacity === undefined ? {} : { opacity: s.opacity })
+      strokeWidth: m.stroke.border
     }
     marks.push(D.rect(key, section ? "group" : "node", key, [x, y, w, h], paint, Math.min(4, Math.min(w, h) / 4)))
     points[key] = { x: x + w / 2, y: y + h / 2 }
@@ -271,4 +268,4 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
 /** One form: the chart fills its width and height, laid out once. */
 export const forms: ReadonlyArray<Fit.Form<Treemap>> = [{ name: "squarified", settings: () => ({}), tight: false }]
 
-export const drawable: Diagram.Drawable<Treemap> = { name: "treemap", drawing, forms, engines: [] }
+export const drawable: Diagram.Drawable<Treemap> = { name: "treemap", drawing, forms, engines: [], draws: ["weight"] }

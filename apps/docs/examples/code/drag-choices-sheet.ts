@@ -36,7 +36,7 @@ export const boards = choices.map((choice, i) => {
   return { caption: `${i + 1}. ${choice.label}`, text: Schema.encodeSync(mermaid.codec)(next.success) }
 })
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
+const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
 const Answer = Schema.fromJsonString(Schema.Struct({ choices: Schema.Array(Schema.Unknown) }))
 
 /** The same question asked of the bin, in `dir`. */

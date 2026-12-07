@@ -9,11 +9,11 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
-import * as Plain from "./internal/run.ts"
-import { sliced } from "./internal/sliced.ts"
+import * as Plain from "./internal/run/run.ts"
+import { sliced } from "./internal/run/sliced.ts"
 import * as Problem from "./Problem.ts"
 
-export type { Limits, Run } from "./internal/run.ts"
+export type { Limits, Run } from "./internal/run/run.ts"
 
 export class Budget extends /*#__PURE__*/ Context.Reference<Plain.Limits>("effect-diagram/Kernel/Budget", {
   defaultValue: () => Plain.defaults

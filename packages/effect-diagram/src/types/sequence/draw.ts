@@ -25,11 +25,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Dodge from "../../internal/dodge.ts"
-import * as D from "../../internal/draw.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
-import * as K from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
+import * as Dodge from "../../internal/kits/dodge.ts"
+import * as D from "../../internal/kits/draw.ts"
+import * as K from "../../internal/kits/order.ts"
+import { counted, keysOf } from "../../internal/model/keys.ts"
+import { removable, ruleAt } from "../../internal/model/problem.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -118,11 +119,11 @@ const head = (P: Pen, c: L.Col, top: number, suffix: string) => {
   const label = (at: Xy) => marks.push(K.text(`${id}.label`, c.key, "label", c.label, at, "text", "middle"))
   const middle = (lx: number, dy = 0) => label([lx, top + (h + dy - c.label.box.height) / 2])
   const stroke = (k: string, ...pts: Array<number>) =>
-    marks.push(K.path(`${id}.${k}`, "decoration", c.key, K.poly(pts), line))
+    marks.push(K.path(`${id}.${k}`, "node", c.key, K.poly(pts), line))
   const figure = (ry: number, r: number, gx = cx) => {
     marks.push(K.rect(id, "node", c.key, [x, top, w, h], { fill: "canvas", opacity: 0 }))
     label([cx, top + L.GLYPH + L.GLYPH_GAP])
-    marks.push(K.circle(`${id}.face`, "decoration", c.key, gx, top + ry, r, { ...line, fill: "surface" }))
+    marks.push(K.circle(`${id}.face`, "node", c.key, gx, top + ry, r, { ...line, fill: "surface" }))
   }
   if (c.kind === "actor") {
     figure(7, 6)
@@ -141,12 +142,12 @@ const head = (P: Pen, c: L.Col, top: number, suffix: string) => {
     stroke("base", cx - 12, top + 30, cx + 12, top + 30)
   } else if (c.kind === "database" || c.kind === "queue") {
     const [o, lid] = drum(x, top, w, h, L.CAP, c.kind === "queue")
-    marks.push(K.path(id, "node", c.key, o, card, true), K.path(`${id}.lid`, "decoration", c.key, lid, card))
+    marks.push(K.path(id, "node", c.key, o, card, true), K.path(`${id}.lid`, "node", c.key, lid, card))
     if (c.kind === "queue") middle(cx - L.CAP / 2)
     else middle(cx, L.CAP)
   } else if (c.kind === "collections") {
     const [s, r] = [L.STACK, m.radius.node]
-    marks.push(K.rect(`${id}.back`, "decoration", c.key, [x + s, top, w - s, h - s], card, r))
+    marks.push(K.rect(`${id}.back`, "node", c.key, [x + s, top, w - s, h - s], card, r))
     marks.push(K.rect(id, "node", c.key, [x, top + s, w - s, h - s], card, r))
     label([x + (w - s) / 2, top + s + (h - s - c.label.box.height) / 2])
   } else {
@@ -336,7 +337,7 @@ const wrapped = (plan: L.Plan): Array<Problem.Problem> => {
   return said.flatMap(({ at, what, label, asked, text = "" }) =>
     label === undefined || asked === true || label.box.lines.length <= text.split("\n").length
       ? []
-      : [K.problem("wrapped", "info", at, `${what} wraps to ${label.box.lines.length} lines to fit ${plan.width} px`)]
+      : [K.problem("wrapped", at, `${what} wraps to ${label.box.lines.length} lines to fit ${plan.width} px`)]
   )
 }
 
@@ -400,8 +401,8 @@ const measure = (R: Rail, text: string, font: Text.Font, maxWidth: number): K.Me
   box: R.context.measure({ text, font, maxWidth: Math.max(40, maxWidth) }),
   font
 })
-const say = (R: Rail, code: Problem.Problem["code"], severity: Problem.Severity, at: string, message: string) =>
-  void R.problems.push(K.problem(code, severity, at, message))
+const say = (R: Rail, code: Problem.Problem["code"], at: string, message: string) =>
+  void R.problems.push(K.problem(code, at, message))
 
 const closeBand = (R: Rail, b: Band) => {
   const outline = b.step.type === "rect" ? {} : { stroke: "accentLine", strokeWidth: R.m.stroke.border }
@@ -416,7 +417,7 @@ const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) =
   const used = L.usedOf(model)
   const hidden = (q: L.Participant) => model.options?.hideUnused === true && !used.has(q.id)
   for (const q of people.filter(hidden)) {
-    say(R, "omitted", "warning", `/participants/${q.id}`, `${q.id} takes part in no step and is left out (hideUnused)`)
+    say(R, "omitted", `/participants/${q.id}`, `${q.id} takes part in no step and is left out (hideUnused)`)
   }
   const shown = people.filter((q) => !hidden(q))
   R.problems.push(...L.emptyBoxes(model, shown))
@@ -543,7 +544,7 @@ const railStep = (R: Rail, s: Exclude<Sequence["steps"][number], L.Message>, key
   } else if (s.type !== "autonumber") {
     const f = R.open.at(-1)
     if (f !== undefined) return railTag(R, key, s.type, s.label, f.depth, R.v.at() - 6)
-    say(R, "omitted", "warning", `/${key}`, `the ${s.type} ${key.slice(6)} is in no block; it is not drawn`)
+    say(R, "omitted", `/${key}`, `the ${s.type} ${key.slice(6)} is in no block; it is not drawn`)
   }
 }
 
@@ -582,21 +583,13 @@ const list = (model: Sequence, context: Diagram.Context, extra: ReadonlyArray<Pr
   for (const f of R.over) f()
   const tags = R.marks.splice(before)
   if (model.steps.some((s) => s.type === "message" && s.connect !== undefined)) {
-    say(
-      R,
-      "omitted",
-      "warning",
-      "/steps",
-      "the list form does not draw where a message meets the outside (central connections)"
-    )
+    say(R, "omitted", "/steps", "the list form does not draw where a message meets the outside (central connections)")
   }
   ;(context.settings.rules ?? []).forEach((r, i) => {
-    const path = `/layout/rules/${i}`
-    const fix = [{ op: "remove" as const, path }]
-    R.problems.push(K.problem("unhonored", "warning", path, `the list form does not honour ${r._tag}`, { fix }))
+    R.problems.push(removable("unhonored", ruleAt(i), `the list form does not honour ${r._tag}`))
   })
   if (model.options?.mirror === true) {
-    say(R, "omitted", "warning", "/options/mirror", "the list form does not repeat the heads at the foot")
+    say(R, "omitted", "/options/mirror", "the list form does not repeat the heads at the foot")
   }
   const description = model.description ?? describe(model)
   const more = { title: model.title, description, given: context.width, palette: R.tints.palette, engine: "list" }
@@ -631,32 +624,18 @@ export const describe = (model: Sequence): string => {
 export const drawing: Diagram.Drawing<Sequence> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const engine = context.settings.engine ?? "lanes"
-  const remove = (path: string) => ({ fix: [{ op: "remove" as const, path }] })
   if (engine !== "lanes" && engine !== "list") {
     const message = `sequence has no arrangement ${engine}; drawn as lanes`
-    const more = { expected: ["lanes", "list"], ...remove("/layout/engine") }
-    problems.push(K.problem("unknown-engine", "warning", "/layout/engine", message, more))
+    const fix = [{ op: "remove" as const, path: "/layout/engine" }]
+    problems.push(K.problem("unknown-engine", "/layout/engine", message, { expected: ["lanes", "list"], fix }))
   }
-  if (engine === "list") return Run.done(looked(model, context, list(model, context, problems)))
+  if (engine === "list") return Run.done(list(model, context, problems))
   if (context.settings.edgeLabels === "notes") {
     const message = "sequence sets each message's words over its arrow, never as notes"
-    problems.push(K.problem("unhonored", "warning", "/layout/edgeLabels", message, remove("/layout/edgeLabels")))
+    problems.push(removable("unhonored", "/layout/edgeLabels", message))
   }
   const plan = L.layout(model, context, context.settings.edgeLabels === "beside" ? "narrow" : "wide")
-  return Run.done(looked(model, context, paint(model, context, plan, problems)))
-}
-
-/** The look's rules on the participants, boxes and steps either form drew (`K.styled`). */
-const looked = (model: Sequence, context: Diagram.Context, scene: Scene.Scene): Scene.Scene => {
-  const parts = (keys = keysOf(model.steps, L.STEPS)): K.Keyed => [
-    ...model.participants.map((p) => ["participants", p.id, p, `participants/${p.id}`] as const),
-    ...(model.boxes ?? []).map((b) => ["boxes", b.id, b, `boxes/${b.id}`] as const),
-    ...model.steps.map((p, i) => ["steps", keys[i] ?? "", p, `steps/${keys[i]}`] as const)
-  ]
-  const look = K.styled(context.look, "sequence", parts, model.look?.rules, /^(\.foot)?(\.(lid|back|face))?$/)
-  const marks = look.paint(scene.marks)
-  // No rule for sequence: the scene as drawn, not a copy.
-  return marks === scene.marks ? scene : { ...scene, marks, layout: [...scene.layout, ...look.problems] }
+  return Run.done(paint(model, context, plan, problems))
 }
 
 /** Wide, then narrow, then the list; the narrow form and the list have nothing to tighten. */

@@ -14,7 +14,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import pkce from "../sequence-oauth-pkce.ts"
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
+const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
 const Answer = Schema.fromJsonString(Schema.Struct({
   words: Schema.String,
   problems: Schema.Array(Schema.Struct({ code: Schema.String, severity: Schema.String }))

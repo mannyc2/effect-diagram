@@ -5,7 +5,8 @@
  *
  * @since 1.0.0
  */
-import * as Time from "./internal/time.ts"
+import * as Time from "./internal/kits/time.ts"
+import { problem } from "./internal/model/problem.ts"
 import type * as Problem from "./Problem.ts"
 
 export type Kind = "linear" | "log" | "time" | "band" | "point"
@@ -122,14 +123,11 @@ const ordinal = (k: number): string => {
   return `${k}${m >= 11 && m <= 13 ? "th" : k % 10 === 1 ? "st" : k % 10 === 2 ? "nd" : k % 10 === 3 ? "rd" : "th"}`
 }
 
-const thinned = (all: number, kept: ReadonlyArray<Tick>, how: string): Problem.Problem => ({
-  code: "thinned-ticks",
-  severity: "info",
-  at: "",
-  message: `${all - kept.length} of ${all} axis labels left out to fit; ${how}`,
-  expected: all,
-  related: kept.map((t) => t.label)
-})
+const thinned = (all: number, kept: ReadonlyArray<Tick>, how: string): Problem.Problem =>
+  problem("thinned-ticks", "", `${all - kept.length} of ${all} axis labels left out to fit; ${how}`, {
+    expected: all,
+    related: kept.map((t) => t.label)
+  })
 
 /** Every kth tick, the smallest k whose labels clear each other; `thinned-ticks` (severity info) when k > 1. Plain. */
 export const thin = (

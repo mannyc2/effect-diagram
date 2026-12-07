@@ -8,7 +8,7 @@
  * @since 1.0.0
  */
 import type * as Schema from "effect/Schema"
-import * as M from "../../internal/model.ts"
+import * as M from "../../internal/model/model.ts"
 
 const _Model =
   /*#__PURE__*/ (() =>

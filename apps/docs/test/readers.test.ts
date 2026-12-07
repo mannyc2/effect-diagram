@@ -5,6 +5,7 @@
  * detection turns on: aliases, case, front matter, comments, JSON that names its type, and texts that name none.
  */
 import * as Mermaid from "effect-diagram/Mermaid"
+import * as Types from "effect-diagram/Types"
 import { describe, expect, it } from "vitest"
 import type { Format } from "../src/Example.ts"
 import { examples } from "../src/files.ts"
@@ -74,6 +75,10 @@ const cases: ReadonlyArray<Case> = [
 ]
 
 describe("the playground's readers", () => {
+  it("knows the library's types by their folders, in order, without loading them", () => {
+    expect(keys).toEqual(Types.folders)
+  })
+
   it("names each type by its grammar's words and its diagram name", () => {
     for (const k of keys) {
       expect(words[k].words[0]).toBe(codecs[k].keyword)

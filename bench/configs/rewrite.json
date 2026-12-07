@@ -1,6 +1,6 @@
 {
   "name": "rewrite",
-  "note": "The rewrite's workspace: the published package at packages/effect-diagram (source with its Effect UI views in src/ui, bin, tests), the gates and the yardstick at bench/. Paths are from the worktree root; packageDir is the package whose exports the probe reaches.",
+  "note": "The rewrite's workspace: the published packages at packages/effect-diagram (source with its Effect UI views in src/ui, tests) and packages/effect-diagram-cli (the bin), the gates and the yardstick at bench/. Paths are from the worktree root; packageDir is the package whose exports the probe reaches.",
   "probe": "../probes/rewrite.ts",
   "packageDir": "packages/effect-diagram",
   "scriptsDir": ".",
@@ -9,7 +9,7 @@
     "src": "packages/effect-diagram/src",
     "groups": [
       "packages/effect-diagram/src",
-      "packages/effect-diagram/bin",
+      "packages/effect-diagram-cli/bin",
       "packages/effect-diagram/test",
       "bench"
     ],

@@ -1,0 +1,84 @@
+/**
+ * `Diagram.scenes` and `Diagram.prefixes`, the streaming forms beside `atWidths`, in a module of their own that
+ * Diagram re-exports, as it does `Types`: an external import Diagram itself made would stay in every page that draws.
+ */
+import * as Effect from "effect/Effect"
+import * as Queue from "effect/Queue"
+import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
+import { type Diagram, draw, type Drawable, type Drawn, type DrawOptions, salvage } from "../../Diagram.ts"
+import * as Kernel from "../../Kernel.ts"
+import type * as Look from "../../Look.ts"
+import type * as Problem from "../../Problem.ts"
+import type * as Scene from "../../Scene.ts"
+import type * as Text from "../../Text.ts"
+import * as Json from "../formats/json.ts"
+import * as Looks from "../look/look.ts"
+import * as Keys from "../model/keys.ts"
+import * as Scenes from "../scene/scene.ts"
+
+const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
+
+/**
+ * One model's drawing as a stream: after each slice that leaves an attempt's run a better scene than the last
+ * (`Kernel.Run`'s `peek`), that scene, painted and `provisional`; then the drawing. `found` goes ahead of the
+ * problems of each.
+ */
+const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
+  Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
+    const theirs = Keys.isRec(model) && Object.hasOwn(model, "look") ? model["look"] : undefined
+    const look = Looks.merge(options?.look ?? Looks.standard, isOverride(theirs) ? theirs : undefined)
+    let last: Scene.Scene | undefined
+    const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
+      get units() {
+        return run.units
+      },
+      step: (budget) => {
+        const out = run.step(budget)
+        const seen = out === undefined ? run.peek?.() : undefined
+        if (seen !== undefined && seen !== last) {
+          const scene = { ...Scenes.repaint(last = seen, look), provisional: true }
+          Queue.offerUnsafe(queue, { scene, problems: found })
+        }
+        return out
+      },
+      peek: () => run.peek?.()
+    })
+    const watched: Drawable<M> = { ...self, drawing: (m, context) => watch(self.drawing(m, context)) }
+    return Effect.map(draw(watched)(model, options), (drawn) => {
+      Queue.offerUnsafe(queue, { ...drawn, problems: [...found, ...drawn.problems] })
+      Queue.endUnsafe(queue)
+    })
+  })
+
+/**
+ * One drawing per model of a stream. A new model cancels a stale layout within one slice, and that model is not drawn;
+ * in between, after each slice that leaves the drawing's run a better scene than the last (`Kernel.Run`'s `peek`),
+ * that scene, `provisional`. The built-in drawings do not peek yet, so each gives its drawing alone.
+ */
+export const scenes =
+  <M, E>(self: Diagram<M, E>) =>
+  <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
+    Stream.switchMap(models, (model) => drawings(self, model, [], options))
+
+/**
+ * Draws the complete parts of JSON text as it streams in (an LLM writing a model): after each chunk that completes a
+ * part, the text so far from its first `{`, a part half written left for a later chunk and the open lists and objects
+ * closed, salvaged and drawn as `scenes` draws a model. While any of the text lies outside what is drawn, an `omitted`
+ * warning says how much is; text that does not read leaves the drawing where it last read, with a `syntax` error.
+ */
+export const prefixes = <M, E>(self: Diagram<M, E>) =>
+<R, Err>(
+  text: Stream.Stream<string, Err, R>,
+  options?: DrawOptions
+): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
+  text.pipe(
+    Stream.mapAccum(() => Json.reader(readJson), (read, chunk: string) => [read, read(chunk)] as const),
+    Stream.switchMap(({ problems, value }) =>
+      Stream.unwrap(Effect.map(Kernel.Budget, (budget) => {
+        const salvaged = salvage(self)(value, { budget })
+        return drawings(self, salvaged.model, [...problems, ...salvaged.problems], options)
+      }))
+    )
+  )

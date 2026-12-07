@@ -22,10 +22,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as D from "../../internal/draw.ts"
-import { counted } from "../../internal/keys.ts"
-import * as K from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
+import * as D from "../../internal/kits/draw.ts"
+import * as K from "../../internal/kits/order.ts"
+import { counted } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
@@ -55,7 +55,7 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   const margin = K.marginOf(m, room)
   const [stacked, grid, n] = [dir === "TB" || dir === "BT", m.space.grid, model.commits.length]
   const [R, pad, marks, behind]: [number, number, Array<Scene.Mark>, Array<Scene.Mark>] = [2 * grid, grid, [], []]
-  const fonts = { name: K.fontOf(m, "body", 600), label: K.fontOf(m, "caption") }
+  const fonts = { name: K.fontOf(m, "body", { weight: 600 }), label: K.fontOf(m, "caption") }
   const measure = K.measurer(context.measure)
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const show = { names: model.showBranches !== false, labels: model.showCommitLabel !== false }
@@ -113,19 +113,11 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
       })
     }
   }
-  const ids = (id: string) =>
-    p.lanes.includes(id)
-      ? [lane(id)]
-      : p.keys.includes(id)
-      ? [`commits/${id}`]
-      : /^(branches|commits)\//.test(id)
-      ? [id]
-      : []
   const keyed: K.Keyed = [
-    ...model.branches.map((b) => ["branches", b.id, b, lane(b.id)] as const),
+    ...p.lanes.map((id) => ["branches", id, model.branches.find((b) => b.id === id), lane(id)] as const),
     ...model.commits.map((c, i) => ["commits", p.keys[i] ?? "", c, `commits/${p.keys[i]}`] as const)
   ]
-  const names = K.namer("gitGraph", ids, keyed)
+  const names = K.namer("gitGraph", keyed)
   const tracks: Track.Tracks = stacked
     ? { x: [...p.lanes.map(lane), "text"], y: times, gap: { x: grid, y: grid } }
     : { x: show.names ? ["names", ...times] : times, y: p.lanes.map(lane), gap: { x: 2 * grid, y: 2 * grid } }
@@ -197,7 +189,7 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   })
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
-  return Run.done(K.finish("gitGraph", context, size, [...behind, ...marks], () => keyed, model, desc, problems))
+  return Run.done(K.finish("gitGraph", context, size, [...behind, ...marks], model, desc, problems))
 }
 
 /** Alt text: the title, the counts, the branches, the merges. */
@@ -221,5 +213,11 @@ export const forms: ReadonlyArray<Fit.Form<GitGraph>> = [
 /** None: gitGraph lays out on tracks. */
 export const engines: ReadonlyArray<Layout.Engine> = []
 
+const derive = (model: GitGraph): GitGraph => {
+  const seen = new Set(model.branches.map((b) => b.id))
+  const extra = [...new Set(model.commits.map((c) => c.branch))].filter((id) => !seen.has(id)).map((id) => ({ id }))
+  return extra.length === 0 ? model : { ...model, branches: [...model.branches, ...extra] }
+}
+
 /** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<GitGraph> = { name: "gitGraph", drawing, forms, engines, lint: [lint] }
+export const drawable: Diagram.Drawable<GitGraph> = { name: "gitGraph", drawing, forms, engines, lint: [lint], derive }

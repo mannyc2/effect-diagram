@@ -3,7 +3,7 @@ face subset to CHARS, kern, liga and tnum kept, and instanced to wght 400-600). 
 (google/fonts, ofl/geist/Geist[wght].ttf, version 1.800), it writes that subset first; the glyphs already in it keep
 their outlines and widths, so only the new characters' measures change.
 
-- packages/effect-diagram/src/internal/geist.ts: the advance widths at wght 400, 500 and 600, for Text.builtin;
+- packages/effect-diagram/src/internal/scene/geist.ts: the advance widths at wght 400, 500 and 600, for Text.builtin;
 - packages/effect-diagram/src/fonts/geist.ts: the face as a WOFF2 data URL, `effect-diagram/fonts/geist`;
 - packages/effect-diagram/fonts/geist-{400,500,600}.ttf: the face as TrueType instances, for `Png.layerWasm`: resvg
   reads no WOFF2 and no variations, and loads a face only when it has a PostScript name.
@@ -49,7 +49,7 @@ lines = [
     f'export const chars = "{chars}"',
 ] + [f"export const w{w} = [{','.join(str(tables[w][cp]) for cp in cps)}]" for w in (400, 500, 600)]
 # One line per table, so the code-line count stays the data's size, not dprint's one number per line.
-(PKG / "src/internal/geist.ts").write_text("// dprint-ignore-file\n" + HEAD + "\n".join(lines) + "\n")
+(PKG / "src/internal/scene/geist.ts").write_text("// dprint-ignore-file\n" + HEAD + "\n".join(lines) + "\n")
 data = base64.b64encode(SRC.read_bytes()).decode()
 (PKG / "src/fonts/geist.ts").write_text(
     "/**\n"

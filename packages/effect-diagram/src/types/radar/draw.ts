@@ -15,11 +15,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/chart.ts"
-import { escape } from "../../internal/keys.ts"
-import * as Looks from "../../internal/look.ts"
-import * as Run from "../../internal/run.ts"
-import * as Scenes from "../../internal/scene.ts"
+import * as Chart from "../../internal/kits/chart.ts"
+import { escape } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
+import * as Scenes from "../../internal/scene/scene.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type { Radar } from "./model.ts"
@@ -80,7 +79,7 @@ export const lint: ReadonlyArray<Diagram.Lint<Radar>> = [
 
 export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const { look, measure, settings } = context
-  const [m, style, ink] = [look.metrics, Looks.styler(look, "radar"), Chart.paints(look)]
+  const [m, ink] = [look.metrics, Chart.paints(look)]
   const [g, em, n] = [m.space.grid, m.type.body.size, model.axes.length]
   const parts = [
     ...model.axes.map((a) => ({ collection: "axes", key: a.id, element: a })),
@@ -101,8 +100,9 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const { min, max } = scaleOf(model)
   const base = ink.series(model.curves.map(() => "line"))
   const curves = model.curves.flatMap((c, i) => {
-    const st = style("curves", c.id, c, "series")
-    const [part, colour] = [`curves/${c.id}`, st.stroke ?? st.fill ?? base[i]?.colour ?? "accent"]
+    const part = `curves/${c.id}`
+    const st = context.style(part, "series")
+    const colour = Chart.colourOf("line", st, undefined, base[i]?.colour)
     return st.hidden === true
       ? []
       : [{ c, part, tags: { part, key: c.id, row: i }, colour, dash: st.dash ?? base[i]?.dash }]
@@ -222,7 +222,10 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const [lx, ly] = beside
     ? [0, Math.max(top, cy - legend.height / 2)]
     : [margin - cx - x1 - legendGap, cy + y1 + legendGap]
-  const all = Chart.applyNudges([...marks, ...legend.marks.map((k) => Chart.move(k, lx, ly))], moved, true)
+  const all = Chart.applyNudges([...marks, ...legend.marks.map((k) => Chart.move(k, lx, ly))], moved, true).map((k) => {
+    const op = context.style(k.part, k.role).opacity
+    return op === undefined ? k : { ...k, paint: { ...k.paint, opacity: (k.paint?.opacity ?? 1) * op } }
+  })
   const width = 2 * margin + x1 - x0 + (beside ? legendGap + legendCol : 0)
   return Run.done(Chart.finish({
     type: "radar",
@@ -244,4 +247,11 @@ export const forms: ReadonlyArray<Fit.Form<Radar>> = [
 ]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws a radar; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Radar> = { name: "radar", drawing, forms, engines: [], lint }
+export const drawable: Diagram.Drawable<Radar> = {
+  name: "radar",
+  drawing,
+  forms,
+  engines: [],
+  lint,
+  draws: ["opacity"]
+}

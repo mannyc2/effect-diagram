@@ -5,7 +5,7 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Pie as PieType } from "./index.ts"
 import type { Pie } from "./model.ts"

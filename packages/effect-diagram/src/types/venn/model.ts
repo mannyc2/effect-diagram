@@ -7,7 +7,7 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as M from "../../internal/model.ts"
+import * as M from "../../internal/model/model.ts"
 import * as Part from "../../Part.ts"
 
 const size = (description: string) => M.opt(Schema.Finite.annotate(M.said(description)))
@@ -50,7 +50,11 @@ const _Model = /*#__PURE__*/ (() =>
     sets: Part.collection(VennSet, { role: "node", label: "label" }),
     overlaps: M.opt(Part.collection(Overlap, { role: "item", label: "label" })),
     texts: M.opt(Part.collection(Text, { role: "note", label: "label" })),
-    styles: M.opt(Schema.Array(Rule).annotate(M.said("Looks for sets, overlaps and texts, later ones winning")))
+    styles: M.opt(
+      Schema.Array(Rule).annotate(
+        M.said("Looks for sets, overlaps and texts, later ones winning; the look's rules paint over them")
+      )
+    )
   }, {
     identifier: "Venn",
     title: "Venn diagram",

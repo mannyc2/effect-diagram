@@ -6,7 +6,7 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as M from "../../internal/model.ts"
+import * as M from "../../internal/model/model.ts"
 import * as Part from "../../Part.ts"
 
 /** Mermaid's six bracket shapes; no shape draws a branch as a pill and a leaf as its words. */

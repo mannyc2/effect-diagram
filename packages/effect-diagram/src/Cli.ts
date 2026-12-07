@@ -1,7 +1,7 @@
 /**
  * The `effect-diagram` command, derived from the verbs' Schemas (flags read off the Schema AST), so the CLI, MCP
- * and the TypeScript API never drift. Platform runtimes appear only in the bin entry; flags and files, never
- * environment variables or Config, set every option.
+ * and the TypeScript API never drift. Platform runtimes appear only in the bin entry, the package
+ * `effect-diagram-cli`; flags and files, never environment variables or Config, set every option.
  *
  *   effect-diagram draw flow.mmd --png flow.png --width 390 --look brand.json
  *   effect-diagram check flow.json --fix
@@ -44,11 +44,11 @@ import * as SchemaAST from "effect/SchemaAST"
 import type * as Stdio from "effect/Stdio"
 import * as Agent from "./Agent.ts"
 import * as Diagram from "./Diagram.ts"
-import * as Check from "./internal/check.ts"
-import * as Keys from "./internal/keys.ts"
-import * as Lines from "./internal/lines.ts"
-import * as PlainPatch from "./internal/patch.ts"
-import * as Served from "./internal/served.ts"
+import * as Lines from "./internal/formats/lines.ts"
+import * as Check from "./internal/model/check.ts"
+import * as Keys from "./internal/model/keys.ts"
+import * as PlainPatch from "./internal/model/patch.ts"
+import * as Served from "./internal/run/served.ts"
 import * as Look from "./Look.ts"
 import * as Mermaid from "./Mermaid.ts"
 import * as Problem from "./Problem.ts"
@@ -208,7 +208,7 @@ const fixed = (input: unknown) =>
     const kept = checked.ref === undefined ? undefined : (yield* Agent.Refs).get(checked.ref)
     const d = kept && (yield* Diagram.Types).map(Served.typeOf).find((t) => t.name === kept.type)
     if (kept === undefined || d === undefined) return input
-    const colls = Keys.collsOf(d.catalog)
+    const colls = d.collections
     const fixes = (model: unknown) =>
       Diagram.problems(d)(model).flatMap((p) =>
         p.fix === undefined || (p.code === "dangling-ref" && p.fix.some((op) => op.op === "remove")) ? [] : [p.fix]

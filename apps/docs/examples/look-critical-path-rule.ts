@@ -30,13 +30,13 @@ export default Example.make({
   level: 2,
   source: { ...train.source, cite: `${train.source.cite} (the data of gantt-rust-release-train)` },
   story:
-    `The release that comes next, ${name} on ${day}, and the path that sets its date: six weeks as nightly, six as beta, then stable. One look rule picks those tasks by their data (their name is ${name}) and keeps them whole; another fades every other bar and greys its words. The text is gantt-rust-release-train's, unchanged: the highlight lives in the look.`,
+    `The release that comes next, ${name} on ${day}, and the path that sets its date: six weeks as nightly, six as beta, then stable. One look rule picks those tasks by their data (their name is ${name}) and keeps them whole; two more fade every other bar and grey its words. The text is gantt-rust-release-train's, unchanged: the highlight lives in the look.`,
   format: train.format,
   text: train.text,
   data: [data],
   look: {
     rules: [
-      { when: { type: "gantt", collection: "tasks" }, set: { opacity: 0.3 } },
+      { when: { type: "gantt", collection: "tasks", role: "series" }, set: { opacity: 0.3 } },
       { when: { type: "gantt", collection: "tasks", role: "label" }, set: { color: "text2" } },
       {
         when: { type: "gantt", collection: "tasks", where: { name: { is: name } } },

@@ -132,7 +132,7 @@ describe("a page of twelve drawings", () => {
     Svg.write(drawing(0, Look.standard, "Geist ED", "Purple")),
     Svg.write(drawing(1, Look.print, "Georgia", "#ff8800"), { scheme: "attribute" }),
     Svg.write(drawing(2, Look.contrast, "JetBrains Mono", "rgb(10, 200, 30)"), { scheme: "auto" }),
-    Svg.write(drawing(3, Look.sketch, "Geist ED", "hsl(200, 80%, 40%)", "Georgia"), { scheme: "dark" }),
+    Svg.write(drawing(3, Look.standard, "Geist ED", "hsl(200, 80%, 40%)", "Georgia"), { scheme: "dark" }),
     Svg.write(drawing(4, Look.mermaid, "trebuchet ms", "gold")),
     Svg.write(drawing(5, derived, "Geist ED", "#7c3aed80"), { scheme: "attribute" }),
     Svg.write(drawing(6, Look.standard, "Inter", "Purple"), { font: Geist.geist }),

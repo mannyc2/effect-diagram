@@ -3,7 +3,7 @@
  * plugins Mermaid loads), strict reading (a text is a date only when writing it back gives the text), durations
  * added as dayjs adds them, and excluded days. UTC, epoch ms, nothing read from the clock. Plain.
  */
-import { DAY, fields, format as d3, HOUR, MINUTE, MONTHS, SECOND, utc, WEEKDAYS } from "../../internal/time.ts"
+import { DAY, fields, format as d3, HOUR, MINUTE, MONTHS, SECOND, utc, WEEKDAYS } from "../../internal/kits/time.ts"
 import type { Gantt } from "./model.ts"
 
 export const DURATION = /^(\d+(?:\.\d+)?)(ms|[Mdhmswy])$/

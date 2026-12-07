@@ -5,7 +5,8 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
+import { problem } from "../../internal/model/problem.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import type * as Problem from "../../Problem.ts"
 import { Radar as RadarType } from "./index.ts"
@@ -125,13 +126,7 @@ const finish = (s: State, cx: Cx): Radar => {
     const unknown = [...by.keys()].filter((a) => !s.axes.some((x) => x.id === a))
     if (missing.length > 0 || s.axes.length === 0) {
       const what = s.axes.length === 0 ? "the chart has no axes" : `none for ${missing.join(", ")}`
-      cx.report({
-        code: "syntax",
-        severity: "error",
-        at: "",
-        message: `the curve ${c.id} gives values by axis, ${what}`,
-        span: p.span
-      })
+      cx.report(problem("syntax", "", `the curve ${c.id} gives values by axis, ${what}`, { span: p.span }))
     }
     if (unknown.length > 0) {
       R.lossy(cx, `the curve ${c.id} gives values for axes the chart has not: ${unknown.join(", ")}`, "", p.span)

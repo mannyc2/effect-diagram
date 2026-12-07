@@ -9,8 +9,8 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Effect from "effect/Effect"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import * as Core from "../src/internal/drag.ts"
-import * as Engine from "../src/internal/dragStart.ts"
+import * as Core from "../src/internal/board/drag.ts"
+import * as Engine from "../src/internal/board/dragStart.ts"
 import { branching, nested } from "./drag-models.ts"
 
 const settle = (n: number) =>

@@ -114,9 +114,9 @@ const STEPS: Record<Stage, () => ReadonlyArray<{ readonly name: string; readonly
     { name: "dprint check", ran: run([bun, "--bun", bin("dprint"), "check"]) }
   ],
   tests: () => [{
-    name: "vitest effect-diagram, bench, docs",
+    name: "vitest effect-diagram, cli, bench, docs",
     ran: vitest(
-      ["effect-diagram", "bench", "docs"],
+      ["effect-diagram", "cli", "bench", "docs"],
       !hasTests("packages/effect-diagram/test", (f) => !f.startsWith("laws/"))
     )
   }],

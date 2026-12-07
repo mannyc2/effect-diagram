@@ -12,7 +12,7 @@ import type { Model_ as Model } from "effect-diagram/types/quadrant"
 import { mermaid } from "effect-diagram/types/quadrant/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as Engine from "../src/internal/dragStart.ts"
+import * as Engine from "../src/internal/board/dragStart.ts"
 import docs from "./corpus/quadrant-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 

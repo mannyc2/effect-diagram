@@ -12,8 +12,9 @@ bun add effect-diagram@beta effect
 bun add @resvg/resvg-wasm          # only to write PNGs
 ```
 
-`effect` (~4.2.0) is a peer dependency. `@effect/platform-bun` is a dependency, installed with the package, for the
-bin. `@resvg/resvg-wasm` is an optional peer: without it a PNG fails with an error that names it.
+`effect` (~4.2.0) is a peer dependency and the package has no other: the command line is its own package,
+`effect-diagram-cli`, which brings `@effect/platform-bun`. `@resvg/resvg-wasm` is an optional peer: without it a PNG
+fails with an error that names it.
 
 ## A first drawing
 
@@ -52,7 +53,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Png`           | PNG from a scene through a `Rasterizer` service; `layerWasm` with `@resvg/resvg-wasm`                                             |
 | `effect-diagram/Text`          | fonts, measuring and wrapping: `layerBuiltin`, `layerTables`, `layerCanvas`                                                       |
 | `effect-diagram/FontFiles`     | a host's font files read with `FileSystem`, for measuring and for embedding                                                       |
-| `effect-diagram/Look`          | palette, metrics and rules: `standard`, `print`, `contrast`, `sketch`, `mermaid`, `merge`, `audit`                                |
+| `effect-diagram/Look`          | palette, metrics and rules: `standard`, `print`, `contrast`, `mermaid`, `merge`, `audit`                                          |
 | `effect-diagram/Fit`           | each type's forms by width, widest first, ending in a rail                                                                        |
 | `effect-diagram/Layout`        | layout as data beside the model: the engines and the rules (`Pin`, `Align`, `Size`, ...)                                          |
 | `effect-diagram/Track`         | named lines on each axis, the one local layout relation                                                                           |
@@ -63,6 +64,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 31 built-in codes                                                  |
 | `effect-diagram/Mermaid`       | Mermaid text in and out: `read`, `write`, `make`                                                                                  |
 | `effect-diagram/Grammar`       | line grammars that read and write, as Mermaid's readers and the line form use                                                     |
+| `effect-diagram/Types`         | every built-in type by its folder, its Mermaid codec and grammar; `all` to serve or read them all                                 |
 | `effect-diagram/Data`          | JSON, JSON5, JSONC, YAML and TOML models, CSV rows for charts, and the line form                                                  |
 | `effect-diagram/GraphView`     | any model as an `effect/Graph`, for graph algorithms over its parts                                                               |
 | `effect-diagram/Drag`          | one drag algebra: the states a drag reaches and how the pointer is matched to them                                                |
@@ -83,9 +85,11 @@ requirement, sankey, sequence, state, swimlane, timeline, treemap, treeview, use
 
 ## Command line and MCP server
 
-The bin runs on Bun. A diagram file is JSON (`{ "type": ..., "model": ... }`), Mermaid or the line form.
+The `effect-diagram` command is the package `effect-diagram-cli`, on Bun. A diagram file is JSON
+(`{ "type": ..., "model": ... }`), Mermaid or the line form.
 
 ```sh
+bun add -d effect-diagram-cli@beta effect                  # or, not installed: bunx -p effect-diagram-cli effect-diagram
 bunx effect-diagram guide --need "who approves a refund"   # which type fits
 bunx effect-diagram guide --type flowchart                 # its JSON Schema, an example and its codes
 bunx effect-diagram check flow.mmd                         # problems with their fixes; exits 1 on an error

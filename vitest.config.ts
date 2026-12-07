@@ -25,6 +25,11 @@ export default defineConfig({
         extends: true,
         test: { name: "laws", include: ["packages/effect-diagram/test/laws/**/*.test.ts"], exclude: skip }
       },
+      // The command's package: the bin itself, run on Bun.
+      {
+        extends: true,
+        test: { name: "cli", include: ["packages/effect-diagram-cli/test/**/*.test.ts"], exclude: skip }
+      },
       {
         extends: true,
         test: { name: "bench", include: ["bench/test/**/*.test.ts"], exclude: [...skip, "bench/test/gone.test.ts"] }

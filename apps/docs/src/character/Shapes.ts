@@ -10,7 +10,7 @@
  * - up to 12 pieces (split, merge, draw: R-CHAR-18).
  *
  * Two looks paint the same geometry (R-CHAR-35): ink, the library's standard look, on published pages, and pencil,
- * its sketch look (hachure fill, a drawn outline), on a reader's edited copy. A look changes paint only.
+ * the same look under a muted fill and a dashed outline (`PAINT`), on a reader's edited copy. A look changes paint only.
  */
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
@@ -293,8 +293,11 @@ export const centreOf = (m: Mark): Scene.Point => {
 
 // LOOKS --------------------------------------------------------------------------------------------------------------
 
-/** The two looks: the library's own standard look (ink) and its sketch look (pencil). */
-export const looks: Readonly<Record<LookName, Look.Look>> = { ink: Look.standard, pencil: Look.sketch }
+/** The two looks: the library's standard look, as ink and, renamed, as pencil; `PAINT` tells them apart. */
+export const looks: Readonly<Record<LookName, Look.Look>> = {
+  ink: Look.standard,
+  pencil: { ...Look.standard, name: "pencil" }
+}
 
 const PAINT: Readonly<Record<LookName, Readonly<Record<string, Scene.Paint>>>> = {
   ink: {

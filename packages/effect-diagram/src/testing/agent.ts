@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Agent from "../Agent.ts"
 import type * as Diagram from "../Diagram.ts"
+import { problem } from "../internal/model/problem.ts"
 import type * as Patch from "../Patch.ts"
 import type * as Problem from "../Problem.ts"
 import type { TestSession } from "./session.ts"
@@ -75,12 +76,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
             const problems: ReadonlyArray<Problem.Problem> = !reason
               ? []
               : reason._tag === "TooLarge"
-              ? [{
-                code: "too-large",
-                severity: "error",
-                at: "",
-                message: `past the budget of ${reason.max} ${reason.limit}`
-              }]
+              ? [problem("too-large", "", `past the budget of ${reason.max} ${reason.limit}`)]
               : reason.problems
             return { ok, version, problems }
           })

@@ -9,7 +9,7 @@
  *       adoption of landed targets). frame = the step plus composing what the frame shows (a cached render, the
  *       floating part). Between moves, untimed, up to three renders land, nearest first, as the background fiber
  *       would land them.
- * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start`'s engine (internal/dragStart.ts),
+ * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start`'s engine (internal/board/dragStart.ts),
  *       each on the event loop (under `runSync` the renderer fiber never runs, so no render lands) and each move
  *       followed by every render landing (the engine idle) before the next move and the drop, so the drag holds
  *       every state's render, the worst case, and what it drops is the same at any load; the drop kept.
@@ -60,8 +60,8 @@ const load = async (ctx: Context) => {
   const Patch = await import(ctx.entry("./Patch"))
   const Text = await import(ctx.entry("./Text"))
   const { Flowchart } = await import(ctx.entry("./types/flowchart"))
-  const Core = await import(ctx.file("src/internal/drag.ts"))
-  const Engine = await import(ctx.file("src/internal/dragStart.ts"))
+  const Core = await import(ctx.file("src/internal/board/drag.ts"))
+  const Engine = await import(ctx.file("src/internal/board/dragStart.ts"))
   const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
   const run = <A>(e: Any): A => Effect.runSync(Effect.provideContext(e, services))
   // On the event loop: a forked fiber (the drag's renderer, its draws) runs only there, never inside `runSync`.

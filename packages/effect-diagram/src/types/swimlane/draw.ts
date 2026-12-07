@@ -15,13 +15,13 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Compose from "../../internal/compose.ts"
-import { counted } from "../../internal/keys.ts"
-import { indexOf, sizes, targetIds } from "../../internal/place.ts"
-import * as Run from "../../internal/run.ts"
+import * as Compose from "../../internal/layout/compose.ts"
+import { indexOf, sizes, targetIds } from "../../internal/layout/place.ts"
+import { counted } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Scene from "../../Scene.ts"
-import { drawingOf } from "../flowchart/drawing.ts"
+import { drawingOf, DRAWS } from "../flowchart/drawing.ts"
 import type { Swimlane } from "./model.ts"
 
 const at = (a: ArrayLike<number>, i: number): number => a[i] ?? 0
@@ -262,4 +262,4 @@ const ALL = [Compose.layered, Compose.grid, Compose.manual]
 export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ ALL.map(laned)
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Swimlane> = { name: "swimlane", drawing, forms, engines }
+export const drawable: Diagram.Drawable<Swimlane> = { name: "swimlane", drawing, forms, engines, draws: DRAWS }

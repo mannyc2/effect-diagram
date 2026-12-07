@@ -16,18 +16,18 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Cells from "../../internal/cells.ts"
-import * as Compose from "../../internal/compose.ts"
-import * as Kit from "../../internal/graph.ts"
-import * as Cards from "../../internal/graphCards.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
+import * as Cells from "../../internal/kits/cells.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import * as Cards from "../../internal/kits/graphCards.ts"
+import * as Compose from "../../internal/layout/compose.ts"
+import { counted, keysOf, list } from "../../internal/model/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type { C4Diagram } from "./model.ts"
 
 type Element = C4Diagram["elements"][number]
-const RELATIONS = { key: "relations", id: "id", ends: ["from", "to"] as const }
+const RELATIONS = /*#__PURE__*/ list("relations")
 const NAMES: Readonly<Record<string, string>> = { system: "software system" }
 // dprint-ignore: a table of tones by kind, an external element grey
 const TONE: Readonly<Record<string, Look.Style>> = {
@@ -77,8 +77,7 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
     add(`${group}#e`, Cells.item(key, false, true))
     at.set(e.id, key)
     const shape = e.variant === "database" ? "cylinder" : e.variant === "queue" ? "h-cyl" : "round"
-    const style = TONE[e.external === true ? "external" : e.kind]
-    return { key, id: e.id, element: e, label: said(e), shape, group: group || undefined, link: e.link, style }
+    return { key, id: e.id, element: e, label: said(e), shape, group: group || undefined, link: e.link }
   })
   // Each frame a column of two grids: its elements' rows, then its boundaries'.
   const columns = new Map<string, number | undefined>()
@@ -132,4 +131,18 @@ export const forms: ReadonlyArray<Fit.Form<C4Diagram>> = [
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.manual, Compose.layered, Compose.grid]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<C4Diagram> = { name: "c4", drawing, forms, engines }
+export const drawable: Diagram.Drawable<C4Diagram> = {
+  name: "c4",
+  drawing,
+  forms,
+  engines,
+  draws: Kit.DRAWS,
+  // Each element in its kind's tone, under the look's rules.
+  styles: (model) => {
+    const keys = keysOf(model.elements, { key: "elements", id: "id" })
+    return model.elements.flatMap((e, i) => {
+      const tone = TONE[e.external === true ? "external" : e.kind]
+      return tone === undefined ? [] : [[`elements/${keys[i]}`, tone] as const]
+    })
+  }
+}

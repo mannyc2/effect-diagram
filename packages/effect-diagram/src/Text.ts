@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import { geist } from "./fonts/geist.ts"
-import * as Plain from "./internal/text.ts"
+import * as Plain from "./internal/scene/text.ts"
 
 /** A font: family, size in px, weight, style, line height as a multiple of size, and its file. */
 export interface Font {

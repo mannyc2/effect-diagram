@@ -44,15 +44,16 @@ import * as RpcGroup from "effect/rpc/RpcGroup"
 import * as Schema from "effect/Schema"
 import type * as Stdio from "effect/Stdio"
 import * as Diagram from "./Diagram.ts"
-import * as Core from "./internal/drag.ts"
-import * as Gen from "./internal/dragGen.ts"
-import * as Engine from "./internal/dragStart.ts"
-import { digest, hash } from "./internal/hash.ts"
-import * as Keys from "./internal/keys.ts"
-import * as Lines from "./internal/lines.ts"
-import * as PlainPatch from "./internal/patch.ts"
-import * as Run from "./internal/run.ts"
-import * as Served from "./internal/served.ts"
+import * as Core from "./internal/board/drag.ts"
+import * as Gen from "./internal/board/dragGen.ts"
+import * as Engine from "./internal/board/dragStart.ts"
+import * as Lines from "./internal/formats/lines.ts"
+import { digest, hash } from "./internal/model/hash.ts"
+import * as Keys from "./internal/model/keys.ts"
+import * as PlainPatch from "./internal/model/patch.ts"
+import { problem } from "./internal/model/problem.ts"
+import * as Run from "./internal/run/run.ts"
+import * as Served from "./internal/run/served.ts"
 import * as Kernel from "./Kernel.ts"
 import * as Look from "./Look.ts"
 import * as Mermaid from "./Mermaid.ts"
@@ -330,12 +331,8 @@ export const refs = (options?: RefsOptions): Layer.Layer<Refs> =>
 /** What every verb needs: refs, text metrics, fonts, a rasterizer; the types served are `Diagram.Types`. */
 export type Requirements = Refs | Text.TextMetrics | Text.Fonts | Png.Rasterizer
 
-const said = (code: Problem.Code, message: string, severity: Problem.Severity = "error"): Problem.Problem => ({
-  code,
-  severity,
-  at: "",
-  message
-})
+const said = (code: Problem.Code, message: string, severity: Problem.Severity = "error"): Problem.Problem =>
+  problem(code, "", message, { severity })
 const tooLargeProblem = (actual: number, max: number, limit: string): Problem.Problem =>
   said("too-large", `${actual} ${limit}, past the budget of ${max}`)
 const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> =>
@@ -424,7 +421,7 @@ const sizeOf = (d: Diagram.Any, model: unknown): string =>
 
 /** The patch's changes in words: each operation's own description, else what it does to which part. */
 const changesOf = (d: Diagram.Any, patch: Patch.Patch): string => {
-  const colls = Keys.collsOf(d.catalog)
+  const colls = d.collections
   const part = (op: Patch.Operation) => {
     const [coll = "", id = "", ...rest] = Keys.tokens(op.path)
     const c = colls.find((k) => k.key === coll)
@@ -457,7 +454,7 @@ const removeOp = (colls: ReadonlyArray<Keys.Coll>, line: string): Patch.Operatio
 /** Line-form edit lines as a patch against an evolving model: each line upserts by key, `-key` removes one. */
 const linesPatch = (d: Diagram.Any, model: unknown, text: string, maxSource: number): Patch.Patch | Problem.Problem => {
   if (text.length > maxSource) return tooLargeProblem(text.length, maxSource, "source")
-  const colls = Keys.collsOf(d.catalog)
+  const colls = d.collections
   const ops: Array<Patch.Operation> = []
   let current: unknown = model
   const push = (op: Patch.Operation) => {

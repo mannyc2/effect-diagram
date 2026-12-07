@@ -3,6 +3,7 @@
  */
 import type * as Grammar from "../../Grammar.ts"
 import type * as Problem from "../../Problem.ts"
+import { kidsOf } from "../tree.ts"
 import { lossy, uniqueId } from "./text.ts"
 
 export interface TreeState<T> {
@@ -43,14 +44,7 @@ export const writeTree = <T extends { readonly id: string; readonly parent?: str
   items: ReadonlyArray<T>,
   each: (item: T, walkKids: () => void, hasKids: boolean, next: (raw: string) => string) => void
 ): void => {
-  const ids = new Set(items.map((n) => n.id))
-  const kids = new Map<string | undefined, Array<T>>()
-  for (const n of items) {
-    const p = n.parent !== undefined && n.parent !== n.id && ids.has(n.parent) ? n.parent : undefined
-    const list = kids.get(p)
-    if (list) list.push(n)
-    else kids.set(p, [n])
-  }
+  const kids = kidsOf(items)
   const given = new Set<string>()
   const next = (raw: string) => uniqueId(given, raw)
   const walk = (n: T): void => {

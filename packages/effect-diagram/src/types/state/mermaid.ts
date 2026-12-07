@@ -29,8 +29,7 @@ type D = St & { at?: Scope; span?: Span | undefined }
 type Move = { readonly from: D; readonly to: D; readonly label?: string; readonly span: Span }
 const rootScope = (): Scope => ({ id: "root", owner: "", seq: 0 })
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   n: 0,
   states: new Map<string, D>(),
   moves: R.arr<Move>(),

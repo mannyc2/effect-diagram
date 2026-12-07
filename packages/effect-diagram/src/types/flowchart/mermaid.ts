@@ -18,8 +18,7 @@ type Group = R.Mut<NonNullable<Model["groups"]>[number]>
 type End = NonNullable<Edge["head"]>
 
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   layout: R.opt<Layout.Settings>(),
   nodeList: R.arr<Node>(),
   edgeList: R.arr<Edge>(),

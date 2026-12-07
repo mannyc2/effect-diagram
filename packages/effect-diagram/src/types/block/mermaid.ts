@@ -16,8 +16,7 @@ type E = R.Mut<Model["edges"][number]>
 type Shape = NonNullable<B["shape"]>
 type Point = NonNullable<B["points"]>[number]
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   columns: R.opt<number>(),
   n: 0,
   blocks: R.arr<B>(),

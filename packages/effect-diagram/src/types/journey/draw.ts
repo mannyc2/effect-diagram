@@ -170,10 +170,7 @@ export const describe = (model: Journey): string => {
 }
 
 /** Across, then down; neither has anything to tighten. */
-export const forms: ReadonlyArray<Fit.Form<Journey>> = [
-  { name: "wide", settings: () => ({ direction: "LR" }), tight: false },
-  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
-]
+export const forms: ReadonlyArray<Fit.Form<Journey>> = /*#__PURE__*/ K.wideNarrow()
 
 /** None: a journey lays out on tracks. */
 export const engines: ReadonlyArray<Layout.Engine> = []

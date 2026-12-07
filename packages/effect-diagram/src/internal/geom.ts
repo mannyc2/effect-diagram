@@ -84,13 +84,12 @@ interface SpatialGrid {
 
 /** 2D spatial hash grid; scans linearly below `minCount` or on wide queries (never drops normal boxes). */
 export const spatialGrid = (boxes: ReadonlyArray<Box4>, cell = 128, minCount = 48, maxCells = 64): SpatialGrid => {
-  const [count, cells, wide] = [boxes.length, new Map<number, Array<number>>(), new Array<number>()]
+  const count = boxes.length, cells = new Map<number, Array<number>>(), wide = new Array<number>()
   const indexed = count > minCount
-  const span = (x0: number, y0: number, x1: number, y1: number) =>
-    [Math.floor(x0 / cell), Math.floor(x1 / cell), Math.floor(y0 / cell), Math.floor(y1 / cell)] as const
   for (let i = 0; indexed && i < count; i++) {
     const b = boxes[i] ?? NO_BOX
-    const [cx0, cx1, cy0, cy1] = span(b[0], b[1], b[2], b[3])
+    const cx0 = Math.floor(b[0] / cell), cx1 = Math.floor(b[2] / cell)
+    const cy0 = Math.floor(b[1] / cell), cy1 = Math.floor(b[3] / cell)
     if (!((cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= maxCells)) {
       wide.push(i)
       continue
@@ -109,7 +108,8 @@ export const spatialGrid = (boxes: ReadonlyArray<Box4>, cell = 128, minCount = 4
   return {
     cell,
     some(x0, y0, x1, y1, test) {
-      const [cx0, cx1, cy0, cy1] = span(x0, y0, x1, y1)
+      const cx0 = Math.floor(x0 / cell), cx1 = Math.floor(x1 / cell)
+      const cy0 = Math.floor(y0 / cell), cy1 = Math.floor(y1 / cell)
       if (!indexed || !((cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= maxCells * 16)) {
         for (let i = 0; i < count; i++) if (test(i)) return true
         return false
@@ -124,7 +124,8 @@ export const spatialGrid = (boxes: ReadonlyArray<Box4>, cell = 128, minCount = 4
           }
         }
       }
-      return wide.some(test)
+      for (let j = 0; j < wide.length; j++) if (test(at(wide, j))) return true
+      return false
     }
   }
 }

@@ -21,8 +21,7 @@ type Arrow = Pick<Message, "line" | "head" | "side" | "ends">
 type Say = (message: string) => void
 
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   create: R.opt<string>(),
   participants: R.arr<R.Mut<Participant>>(),
   boxes: R.arr<NonNullable<Model["boxes"]>[number]>(),

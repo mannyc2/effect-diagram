@@ -462,10 +462,7 @@ export const describe = (model: Gantt): string => {
 }
 
 /** Wide, then narrow; neither has anything to tighten. */
-export const forms: ReadonlyArray<Fit.Form<Gantt>> = [
-  { name: "wide", settings: () => ({ direction: "LR" }), tight: false },
-  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
-]
+export const forms: ReadonlyArray<Fit.Form<Gantt>> = /*#__PURE__*/ K.wideNarrow()
 
 /** None: gantt lays out on tracks. */
 export const engines: ReadonlyArray<Layout.Engine> = []

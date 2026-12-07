@@ -13,8 +13,7 @@ import type { Radar } from "./model.ts"
 
 type Entry = readonly [axis: string | undefined, value: number]
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   legend: R.opt<boolean>(),
   ticks: R.opt<number>(),
   min: R.opt<number>(),

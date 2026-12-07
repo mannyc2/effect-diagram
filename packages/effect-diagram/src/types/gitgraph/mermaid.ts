@@ -18,8 +18,7 @@ const init = ({ front }: { readonly front: Readonly<Record<string, unknown>> }) 
   const name = ["config", "gitGraph", "mainBranchName"].reduce<unknown>((o, k) => (isRec(o) ? o[k] : undefined), front)
   const main = typeof name === "string" && name.trim() !== "" ? name : "main"
   return {
-    title: R.opt<string>(),
-    description: R.opt<string>(),
+    ...R.titled(),
     direction: R.opt<Layout.Direction>(),
     current: "main",
     branchesList: R.arr<R.Mut<Branch>>({ id: "main" }),

@@ -17,8 +17,7 @@ type Space = R.Mut<NonNullable<Model["namespaces"]>[number]>
 type Note = R.Mut<NonNullable<Model["notes"]>[number]>
 type End = NonNullable<Rel["head"]>
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   layout: R.opt<Layout.Settings>(),
   lollipops: 0,
   classes: new Map<string, Cls>(),

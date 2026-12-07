@@ -163,10 +163,7 @@ const wide = (model: Kanban, context: Diagram.Context): Fit.Need => {
 }
 
 /** Across, then down; neither has anything to tighten. */
-export const forms: ReadonlyArray<Fit.Form<Kanban>> = [
-  { name: "wide", settings: () => ({ direction: "LR" }), tight: false, needs: wide },
-  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
-]
+export const forms: ReadonlyArray<Fit.Form<Kanban>> = /*#__PURE__*/ K.wideNarrow(wide)
 
 /** None: a board lays out on tracks. */
 export const engines: ReadonlyArray<Layout.Engine> = []

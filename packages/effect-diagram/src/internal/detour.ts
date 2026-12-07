@@ -118,26 +118,35 @@ const throughBoxes = (route: Float64Array, query: Obstacles): boolean => {
   if (near !== undefined && near.length === 0) return false
   for (let i = 2; i + 5 < route.length; i += 6) {
     for (let s = 1; s < 24; s++) {
-      const [x, y] = [G.bezier(route, i, s / 24, 0), G.bezier(route, i, s / 24, 1)]
-      if (near === undefined ? query.point(x, y) : near.some((o) => G.overlaps(o, x, y, x, y))) return true
+      const x = G.bezier(route, i, s / 24, 0), y = G.bezier(route, i, s / 24, 1)
+      if (near === undefined) {
+        if (query.point(x, y)) return true
+      } else {
+        for (let j = 0; j < near.length; j++) {
+          const o = near[j]
+          if (o !== undefined && G.overlaps(o, x, y, x, y)) return true
+        }
+      }
     }
   }
   return false
 }
 
 const uvRect = (q: Obstacles, tb: boolean, u0: number, u1: number, v0: number, v1: number): Array<G.Box4> => {
-  const [lu, hu, lv, hv] = [Math.min(u0, u1), Math.max(u0, u1), Math.min(v0, v1), Math.max(v0, v1)]
+  const lu = Math.min(u0, u1), hu = Math.max(u0, u1), lv = Math.min(v0, v1), hv = Math.max(v0, v1)
   return tb ? q.rect(lu, lv, hu, hv) : q.rect(lv, lu, hv, hu)
 }
 
 const clearLeg = (bx: P.Box, tb: boolean, query: Obstacles, from: number, u: number): number | undefined => {
-  const [len, m, l, h] = [tb ? bx[3] : bx[2], tb ? bx[1] : bx[0], Math.min(from, u), Math.max(from, u)]
+  const len = tb ? bx[3] : bx[2], m = tb ? bx[1] : bx[0], l = Math.min(from, u), h = Math.max(from, u)
   const near = uvRect(query, tb, l, h, m - len * 0.35 - 1, m + len * 0.35 + 1)
-  return scanOut(
-    m,
-    len * 0.35,
-    (pos) => near.every((o) => !(tb ? G.overlaps(o, l, pos, h, pos) : G.overlaps(o, pos, l, pos, h)))
-  )
+  return scanOut(m, len * 0.35, (pos) => {
+    for (let i = 0; i < near.length; i++) {
+      const o = near[i]
+      if (o !== undefined && (tb ? G.overlaps(o, l, pos, h, pos) : G.overlaps(o, pos, l, pos, h))) return false
+    }
+    return true
+  })
 }
 
 const bracket = (
@@ -154,12 +163,13 @@ const bracket = (
     const start = tb ? a[0] + (s * a[2]) / 2 : a[1] + (s * a[3]) / 2
     const end = tb ? b[0] + (s * b[2]) / 2 : b[1] + (s * b[3]) / 2
     let u = s < 0 ? Math.min(start, end) - gap : Math.max(start, end) + gap
-    let [v0, v1, clear] = [tb ? a[1] : a[0], tb ? b[1] : b[0], false]
+    let v0 = tb ? a[1] : a[0], v1 = tb ? b[1] : b[0], clear = false
     for (let tries = 0; tries < 24 && !clear; tries++) {
-      const [legA, legB] = [clearLeg(a, tb, query, start, u), clearLeg(b, tb, query, end, u)]
+      const legA = clearLeg(a, tb, query, start, u), legB = clearLeg(b, tb, query, end, u)
       if (legA === undefined || legB === undefined) return undefined
-      ;[v0, v1] = [legA, legB]
-      const [lo, hi] = [Math.min(v0, v1), Math.max(v0, v1)]
+      v0 = legA
+      v1 = legB
+      const lo = Math.min(v0, v1), hi = Math.max(v0, v1)
       const hit = uvRect(query, tb, u, u, lo, hi)
       clear = hit.length === 0
       for (const bx of hit) {
@@ -168,13 +178,16 @@ const bracket = (
           : Math.max(u, (tb ? bx[2] : bx[3]) + gap)
       }
       const free = clear && past !== undefined ? past(tb, s, u, lo, hi) : u
-      if (free !== u) [u, clear] = [free, false]
+      if (free !== u) {
+        u = free
+        clear = false
+      }
     }
     return clear && u >= min
       ? { blocks: query, tb, s, u, start, end, v0, v1, cost: Math.abs(u - start) + Math.abs(u - end) }
       : undefined
   }
-  const [left, right] = [side(-1), side(1)]
+  const left = side(-1), right = side(1)
   return left === undefined || (right !== undefined && right.cost < left.cost) ? right : left
 }
 

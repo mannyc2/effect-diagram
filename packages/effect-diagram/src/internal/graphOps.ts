@@ -52,17 +52,21 @@ export const acyclic = (
   const [from, to] = [new Int32Array(m).fill(-1), new Int32Array(m).fill(-1)]
   for (let k = 0; k < m; k++) {
     const e = edges[k]
-    const [a, b] = e === undefined ? [undefined, undefined] : [index.get(e.from), index.get(e.to)]
+    if (e === undefined) continue
+    const a = index.get(e.from), b = index.get(e.to)
     if (a === undefined || b === undefined || a === b) continue
-    ;[from[k], to[k]] = [a, b]
+    from[k] = a
+    to[k] = b
     es.push(k)
   }
   const { start, to: out } = csr(n, from, undefined, m)
-  const [rev, mark, stack, cur] = [new Uint8Array(m), new Uint8Array(n), new Int32Array(n), new Int32Array(n)]
+  const rev = new Uint8Array(m), mark = new Uint8Array(n), stack = new Int32Array(n), cur = new Int32Array(n)
   for (let root = 0; root < n; root++) {
     if (mark[root] !== 0) continue
     let sp = 1
-    ;[stack[0], mark[root], cur[root]] = [root, 1, start[root] ?? 0]
+    stack[0] = root
+    mark[root] = 1
+    cur[root] = start[root] ?? 0
     while (sp > 0) {
       const u = stack[sp - 1] ?? 0
       const c = cur[u] ?? 0
@@ -75,7 +79,11 @@ export const acyclic = (
       const k = out[c] ?? 0
       const t = to[k] ?? 0
       if (mark[t] === 1) rev[k] = 1
-      else if (mark[t] === 0) [mark[t], cur[t], stack[sp++]] = [1, start[t] ?? 0, t]
+      else if (mark[t] === 0) {
+        mark[t] = 1
+        cur[t] = start[t] ?? 0
+        stack[sp++] = t
+      }
     }
   }
   return { from, to, es, rev }
@@ -92,25 +100,29 @@ export class MinHeap {
       const up = (i - 1) >> 1
       const uk = this.k[up] ?? 0
       if (uk <= cost) break
-      ;[this.k[i], this.v[i]] = [uk, this.v[up] ?? 0]
+      this.k[i] = uk
+      this.v[i] = this.v[up] ?? 0
       i = up
     }
-    ;[this.k[i], this.v[i]] = [cost, val]
+    this.k[i] = cost
+    this.v[i] = val
   }
   pop(): readonly [number, number] | undefined {
     const { k, v } = this
     if (k.length === 0) return undefined
     const top: readonly [number, number] = [k[0] ?? 0, v[0] ?? 0]
-    const [lk, lv] = [k.pop() ?? 0, v.pop() ?? 0]
+    const lk = k.pop() ?? 0, lv = v.pop() ?? 0
     for (let i = 0, n = k.length; n > 0;) {
-      const [l, r] = [2 * i + 1, 2 * i + 2]
+      const l = 2 * i + 1, r = 2 * i + 2
       let m = l < n && (k[l] ?? Infinity) < lk ? l : i
       if (r < n && (k[r] ?? Infinity) < (m === i ? lk : k[m] ?? Infinity)) m = r
       if (m === i) {
-        ;[k[i], v[i]] = [lk, lv]
+        k[i] = lk
+        v[i] = lv
         break
       }
-      ;[k[i], v[i]] = [k[m] ?? 0, v[m] ?? 0]
+      k[i] = k[m] ?? 0
+      v[i] = v[m] ?? 0
       i = m
     }
     return top

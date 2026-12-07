@@ -19,8 +19,7 @@ interface Plot {
   readonly span: Problem.Span
 }
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   orientation: R.opt<XyChart["orientation"]>(),
   categories: R.opt<Array<string>>(),
   xSpan: R.opt<Problem.Span>(),

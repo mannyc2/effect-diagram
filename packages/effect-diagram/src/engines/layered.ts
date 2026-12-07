@@ -10,6 +10,8 @@ import * as Run from "../internal/run.ts"
 import type * as Layout from "../Layout.ts"
 
 const { v } = P
+const vi = (a: Int32Array, i: number): number => a[i] ?? 0
+const vf = (a: Float64Array, i: number): number => a[i] ?? 0
 
 type Rule = Layout.Rule
 type Targeted = { readonly rule: Rule; readonly t: ReadonlyArray<number> }
@@ -39,18 +41,26 @@ const rankGraph = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.D
   const [src, dst, len] = [new Int32Array(total), new Int32Array(total), new Int32Array(total)]
   let c = 0
   for (const k of dag.es) {
-    const ml = unit * Math.max(1, g.edges[k]?.minlen ?? 1)
-    ;[src[c], dst[c], len[c++]] = [G.endAt(dag, k, false), G.endAt(dag, k, true), ml]
+    src[c] = G.endAt(dag, k, false)
+    dst[c] = G.endAt(dag, k, true)
+    len[c++] = unit * Math.max(1, g.edges[k]?.minlen ?? 1)
   }
-  for (let i = 0; i + 1 < extra.length; i += 2) [src[c], dst[c], len[c++]] = [v(extra, i), v(extra, i + 1), unit]
+  for (let i = 0; i + 1 < extra.length; i += 2) {
+    src[c] = v(extra, i)
+    dst[c] = v(extra, i + 1)
+    len[c++] = unit
+  }
   return { fwd: G.csr(g.nodes.length, src, dst, total, len), bwd: G.csr(g.nodes.length, dst, src, total, len), same }
 }
 
 const clampRanks = (rank: Int32Array, n: number, unit: number): void => {
-  let [low, high] = [Infinity, -Infinity]
+  let low = Infinity, high = -Infinity
   for (let u = 0; u < n; u++) {
     const r = v(rank, u)
-    if (r > -1e6 && r < 1e6) [low, high] = [Math.min(low, r), Math.max(high, r)]
+    if (r > -1e6 && r < 1e6) {
+      if (r < low) low = r
+      if (r > high) high = r
+    }
   }
   if (low === Infinity) low = high = 0
   for (let u = 0; u < n; u++) {
@@ -71,7 +81,7 @@ const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.Dag, 
     for (const u of topo) {
       const ru = v(rank, u)
       for (let j = v(fwd.start, u), end = v(fwd.start, u + 1); j < end; j++) {
-        const [t, want] = [v(fwd.to, j), ru + v(fwd.len, j)]
+        const t = v(fwd.to, j), want = ru + v(fwd.len, j)
         if (v(rank, t) < want) rank[t] = want
       }
     }
@@ -79,7 +89,7 @@ const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.Dag, 
   const slide = (use: G.Csr, other: G.Csr, sign: number) => {
     for (let k = 0; k < topo.length; k++) {
       const u = v(topo, sign < 0 ? topo.length - 1 - k : k)
-      const [s0, s1] = [v(use.start, u), v(use.start, u + 1)]
+      const s0 = v(use.start, u), s1 = v(use.start, u + 1)
       if (s1 === s0 || v(other.start, u + 1) - v(other.start, u) >= s1 - s0) continue
       let best = -Infinity
       for (let j = s0; j < s1; j++) best = Math.max(best, sign * (v(rank, v(use.to, j)) + sign * v(use.len, j)))
@@ -125,39 +135,34 @@ const chains = (g: Layout.Graph, dag: G.Dag, rank: Int32Array, size: ReturnType<
   const [segSrc, segDst] = [new Int32Array(segCount), new Int32Array(segCount)]
   const chainStart = new Int32Array(m + 1)
   const [chain, labelAt] = [new Int32Array(dag.es.length + segCount), new Int32Array(m).fill(-1)]
-  let [c, d, s] = [0, n, 0]
+  let c = 0, d = n, s = 0
   for (let k = 0; k < m; k++) {
     chainStart[k] = c
     if ((dag.from[k] ?? -1) === -1) continue
-    const [a, b] = [G.endAt(dag, k, false), G.endAt(dag, k, true)]
-    const [ra, rb] = [v(rank, a), v(rank, b)]
-    const [mid, label] = [ra + Math.max(1, (rb - ra) >> 1), g.edges[k]?.label]
+    const a = G.endAt(dag, k, false), b = G.endAt(dag, k, true)
+    const ra = v(rank, a), rb = v(rank, b)
+    const mid = ra + Math.max(1, (rb - ra) >> 1), label = g.edges[k]?.label
     let prev = a
     chain[c++] = a
     for (let r = ra + 1; r < rb; r++) {
       R[d] = r
       if (r === mid && label !== undefined && label.width > 0) {
-        ;[W[d], H[d], labelAt[k]] = [tb ? label.width : label.height, tb ? label.height : label.width, d]
+        W[d] = tb ? label.width : label.height
+        H[d] = tb ? label.height : label.width
+        labelAt[k] = d
       }
-      ;[segSrc[s], segDst[s++], chain[c++]] = [prev, prev = d, d++]
+      segSrc[s] = prev
+      segDst[s++] = prev = d
+      chain[c++] = d++
     }
-    ;[segSrc[s], segDst[s++], chain[c++]] = [prev, b, b]
+    segSrc[s] = prev
+    segDst[s++] = b
+    chain[c++] = b
   }
   chainStart[m] = c
-  const [down, up] = [G.csr(N, segSrc, segDst, s), G.csr(N, segDst, segSrc, s)]
-  return {
-    N,
-    W,
-    H,
-    rank: R,
-    chainStart,
-    chain,
-    labelAt,
-    upStart: up.start,
-    up: up.to,
-    downStart: down.start,
-    down: down.to
-  }
+  const { start: downStart, to: down } = G.csr(N, segSrc, segDst, s)
+  const { start: upStart, to: up } = G.csr(N, segDst, segSrc, s)
+  return { N, W, H, rank: R, chainStart, chain, labelAt, upStart, up, downStart, down }
 }
 
 /** The first order: depth first from the nodes in rank, then input, order. */
@@ -262,22 +267,22 @@ const layerCrossings = (st: State, layer: ReadonlyArray<number>, size: number): 
   const { ends, tree } = st.scratch
   const { down, downStart, pos } = st
   tree.fill(0, 0, size + 2)
-  let [total, seen] = [0, 0]
+  let total = 0, seen = 0
   for (let j = 0; j < layer.length; j++) {
-    const u = v(layer, j)
+    const u = layer[j] ?? 0
     let c = 0
-    for (let i = v(downStart, u), s1 = v(downStart, u + 1); i < s1; i++) {
-      const p = v(pos, v(down, i))
+    for (let i = downStart[u] ?? 0, s1 = downStart[u + 1] ?? 0; i < s1; i++) {
+      const p = pos[down[i] ?? 0] ?? 0
       let at = c++
-      for (; at > 0 && v(ends, at - 1) > p; at--) ends[at] = v(ends, at - 1)
+      for (; at > 0 && (ends[at - 1] ?? 0) > p; at--) ends[at] = ends[at - 1] ?? 0
       ends[at] = p
     }
     for (let e = 0; e < c; e++) {
-      const p = v(ends, e)
+      const p = ends[e] ?? 0
       let le = 0
-      for (let i = p + 1; i > 0; i -= i & -i) le += v(tree, i)
+      for (let i = p + 1; i > 0; i -= i & -i) le += tree[i] ?? 0
       total += seen - le
-      for (let i = p + 1; i <= size; i += i & -i) tree[i] = v(tree, i) + 1
+      for (let i = p + 1; i <= size; i += i & -i) tree[i] = (tree[i] ?? 0) + 1
       seen++
     }
   }
@@ -296,14 +301,14 @@ const crossings = (st: State): number => {
 const sortLayer = (layer: Array<number>, bary: Float64Array): void => {
   const k = layer.length
   if (k > SORT_INSERTION) {
-    layer.sort((a, b) => v(bary, a) - v(bary, b))
+    layer.sort((a, b) => (bary[a] ?? 0) - (bary[b] ?? 0))
     return
   }
   for (let i = 1; i < k; i++) {
-    const u = v(layer, i)
-    const b = v(bary, u)
+    const u = layer[i] ?? 0
+    const b = bary[u] ?? 0
     let j = i - 1
-    for (; j >= 0 && v(bary, v(layer, j)) > b; j--) layer[j + 1] = v(layer, j)
+    for (; j >= 0 && (bary[layer[j] ?? 0] ?? 0) > b; j--) layer[j + 1] = layer[j] ?? 0
     layer[j + 1] = u
   }
 }
@@ -312,55 +317,62 @@ const sortLayer = (layer: Array<number>, bary: Float64Array): void => {
 const sweep = (st: State, downward: boolean): number => {
   const { bary } = st.scratch
   const { pos } = st
-  const [L, start, list] = [st.layers.length, downward ? st.upStart : st.downStart, downward ? st.up : st.down]
+  const L = st.layers.length, start = downward ? st.upStart : st.downStart, list = downward ? st.up : st.down
   let work = 0
   for (let step = 1; step < L; step++) {
     const layer = st.layers[downward ? step : L - 1 - step] ?? []
     const k = layer.length
     for (let j = 0; j < k; j++) {
-      const u = v(layer, j)
+      const u = layer[j] ?? 0
       let sum = 0
-      const [a, b] = [v(start, u), v(start, u + 1)]
-      for (let i = a; i < b; i++) sum += v(pos, v(list, i))
-      bary[u] = b === a ? v(pos, u) : sum / (b - a)
+      const a = start[u] ?? 0, b = start[u + 1] ?? 0
+      for (let i = a; i < b; i++) sum += pos[list[i] ?? 0] ?? 0
+      bary[u] = b === a ? pos[u] ?? 0 : sum / (b - a)
       work += b - a + 1
     }
     sortLayer(layer, bary)
     for (const { t } of st.orderAcross) P.reorder(layer, t)
-    for (let i = 0; i < k; i++) pos[v(layer, i)] = i
+    for (let i = 0; i < k; i++) pos[layer[i] ?? 0] = i
   }
   const cross = crossings(st)
-  if (cross < st.bestCross) [st.bestCross, st.best, st.stale] = [cross, st.layers.map((l) => [...l]), 0]
-  else st.stale++
+  if (cross < st.bestCross) {
+    st.bestCross = cross
+    st.best = st.layers.map((l) => [...l])
+    st.stale = 0
+  } else st.stale++
   return work + st.N
 }
 
 const gap = (st: State, a: number, b: number): number => {
-  const [da, db] = [a >= st.n || (st.W[a] === 0 && st.H[a] === 0), b >= st.n || (st.W[b] === 0 && st.H[b] === 0)]
+  const da = a >= st.n || (st.W[a] === 0 && st.H[a] === 0), db = b >= st.n || (st.W[b] === 0 && st.H[b] === 0)
   const g = da && db ? st.s.edge : da || db ? (st.s.edge + st.s.node) / 2 : st.s.node
-  return (v(st.W, a) + v(st.W, b)) / 2 + g
+  return ((st.W[a] ?? 0) + (st.W[b] ?? 0)) / 2 + g
 }
 
 /** Weighted isotonic regression with separations: positions in a layer as close to `want` as order allows. */
 const place = (st: State, layer: ReadonlyArray<number>, want: Float64Array, weight: Float64Array): void => {
   const { bary: off, bn, bs, bw } = st.scratch
-  let [top, oi, prev] = [0, 0, 0]
+  let top = 0, oi = 0, prev = 0
   for (let i = 0; i < layer.length; i++) {
-    const u = v(layer, i)
+    const u = layer[i] ?? 0
     if (i > 0) oi += gap(st, prev, u)
-    ;[off[i], prev] = [oi, u]
-    let bw0 = weight[u] ?? 1
-    let [bs0, bn0] = [bw0 * (v(want, u) - oi), 1]
+    off[i] = oi
+    prev = u
+    let bw0 = weight[u] ?? 1, bs0 = bw0 * ((want[u] ?? 0) - oi), bn0 = 1
     while (top > 0) {
-      const [pw, ps] = [bw[top - 1] ?? 1, v(bs, top - 1)]
+      const pw = bw[top - 1] ?? 1, ps = bs[top - 1] ?? 0
       if (bs0 / bw0 >= ps / pw) break
-      ;[bw0, bs0, bn0] = [bw0 + pw, bs0 + ps, bn0 + v(bn, --top)]
+      bw0 += pw
+      bs0 += ps
+      bn0 += bn[--top] ?? 0
     }
-    ;[bw[top], bs[top], bn[top++]] = [bw0, bs0, bn0]
+    bw[top] = bw0
+    bs[top] = bs0
+    bn[top++] = bn0
   }
   for (let b = 0, i = 0; b < top; b++) {
-    const mean = v(bs, b) / (bw[b] ?? 1)
-    for (let end = i + v(bn, b); i < end; i++) st.x[v(layer, i)] = mean + v(off, i)
+    const mean = (bs[b] ?? 0) / (bw[b] ?? 1)
+    for (let end = i + (bn[b] ?? 0); i < end; i++) st.x[layer[i] ?? 0] = mean + (off[i] ?? 0)
   }
 }
 
@@ -368,33 +380,38 @@ const pull = (n: number, u: number, o: number): number => (u >= n && o >= n ? 8 
 
 /** One positioning pass over every layer, pulling each node toward its neighbours (mode 0 up, 1 down, 2 both). */
 const position = (st: State, mode: number): number => {
-  const dirs: ReadonlyArray<readonly [Int32Array, Int32Array]> = mode === 0
-    ? [[st.upStart, st.up]]
-    : mode === 1
-    ? [[st.downStart, st.down]]
-    : [[st.upStart, st.up], [st.downStart, st.down]]
   const { want, weight } = st.scratch
-  const { anchor, n, pinU, x } = st
+  const { anchor, down, downStart, n, pinU, up, upStart, x } = st
   const L = st.layers.length
   let work = 0
   for (let step = 0; step < L; step++) {
     const layer = st.layers[mode === 1 ? L - 1 - step : step] ?? []
     for (let j = 0; j < layer.length; j++) {
-      const u = v(layer, j)
-      let [sum, wsum] = [0, 0]
-      for (const [starts, adj] of dirs) {
-        for (let i = v(starts, u), b = v(starts, u + 1); i < b; i++) {
-          const o = v(adj, i)
-          const w = pull(n, u, o)
-          ;[sum, wsum] = [sum + w * v(x, o), wsum + w]
+      const u = layer[j] ?? 0
+      let sum = 0, wsum = 0
+      if (mode !== 1) {
+        for (let i = vi(upStart, u), b = vi(upStart, u + 1); i < b; i++) {
+          const o = vi(up, i), w = pull(n, u, o)
+          sum += w * vf(x, o)
+          wsum += w
+        }
+      }
+      if (mode !== 0) {
+        for (let i = vi(downStart, u), b = vi(downStart, u + 1); i < b; i++) {
+          const o = vi(down, i), w = pull(n, u, o)
+          sum += w * vf(x, o)
+          wsum += w
         }
       }
       work += wsum + 1
       const near = anchor[u] ?? NaN
-      if (!Number.isNaN(near)) [sum, wsum] = [sum + NEAR * near, wsum + NEAR]
+      if (!Number.isNaN(near)) {
+        sum += NEAR * near
+        wsum += NEAR
+      }
       const pin = pinU[u] ?? NaN
       const hasPin = !Number.isNaN(pin)
-      want[u] = hasPin ? pin : wsum > 0 ? sum / wsum : v(x, u)
+      want[u] = hasPin ? pin : wsum > 0 ? sum / wsum : vf(x, u)
       weight[u] = hasPin ? 1e9 : wsum > 0 ? wsum : 0.01
     }
     place(st, layer, want, weight)
@@ -456,7 +473,8 @@ const pack = (st: State): void => {
     for (let i = 0; i < layer.length; i++) {
       const u = v(layer, i)
       if (i > 0) at += gap(st, v(layer, i - 1), u)
-      ;[st.pos[u], st.x[u]] = [i, at]
+      st.pos[u] = i
+      st.x[u] = at
     }
   }
 }
@@ -553,8 +571,8 @@ const shiftUnpinnedLeft = (st: State): void => {
 const along = (st: State) => {
   const { H, N, pinV, W, x, y } = st
   shiftUnpinnedLeft(st)
-  const [rankGap, layerH] = [st.half ? st.s.rank / 2 : st.s.rank, new Float64Array(st.layers.length)]
-  let [top, first] = [0, true]
+  const rankGap = st.half ? st.s.rank / 2 : st.s.rank, layerH = new Float64Array(st.layers.length)
+  let top = 0, first = true
   for (let l = 0; l < st.layers.length; l++) {
     const layer = st.layers[l] ?? []
     let h = 0
@@ -567,9 +585,10 @@ const along = (st: State) => {
     }
     let bottom = top + h
     for (const u of layer) {
-      const [p, hu] = [pinV[u] ?? NaN, v(H, u)]
+      const p = pinV[u] ?? NaN, hu = v(H, u)
       if (!Number.isNaN(p) && p - hu / 2 >= top - 0.5) {
-        ;[y[u], bottom] = [p, Math.max(bottom, p + hu / 2)]
+        y[u] = p
+        bottom = Math.max(bottom, p + hu / 2)
         continue
       }
       if (!Number.isNaN(p)) {
@@ -580,9 +599,10 @@ const along = (st: State) => {
     }
     top = bottom + rankGap
   }
-  let [right, low] = [0, 0]
+  let right = 0, low = 0
   for (let u = 0; u < N; u++) {
-    ;[right, low] = [Math.max(right, v(x, u) + v(W, u) / 2), Math.max(low, v(y, u) + v(H, u) / 2)]
+    right = Math.max(right, v(x, u) + v(W, u) / 2)
+    low = Math.max(low, v(y, u) + v(H, u) / 2)
   }
   const { tb } = P.dirTransform(st.dir)
   return { layerH, width: tb ? right : low, height: tb ? low : right }
@@ -590,10 +610,10 @@ const along = (st: State) => {
 
 const sortEnds = (ends: Int32Array, lo: number, count: number, order: Float64Array, toward: Float64Array): void => {
   for (let i = lo + 1; i < lo + count; i++) {
-    const [e, oe, te] = [v(ends, i), order[v(ends, i)] ?? Infinity, v(toward, v(ends, i))]
+    const e = v(ends, i), oe = order[e] ?? Infinity, te = v(toward, e)
     let j = i - 1
     for (; j >= lo; j--) {
-      const [q, oq] = [v(ends, j), order[v(ends, j)] ?? Infinity]
+      const q = v(ends, j), oq = order[q] ?? Infinity
       if (oe > oq || (oe === oq && te >= v(toward, q))) break
       ends[j + 1] = q
     }
@@ -621,37 +641,37 @@ const ports = (st: State) => {
   const { g, x, y } = st
   const m = g.edges.length
   const [sides, orders, has] = collectPortRules(g, st.dir)
-  const [endSide, key] = [new Uint8Array(m * 2), new Int32Array(m * 2).fill(-1)]
-  const [toward, order] = [new Float64Array(m * 2), new Float64Array(m * 2).fill(Infinity)]
+  const endSide = new Uint8Array(m * 2), key = new Int32Array(m * 2).fill(-1)
+  const toward = new Float64Array(m * 2), order = new Float64Array(m * 2).fill(Infinity)
   const add = (e: number, node: number, other: number, defSide: number, id: string, end: string) => {
     const k = has ? `${id}\u0000${end}` : ""
     const side = has ? sides.get(k) ?? defSide : defSide
     if (has) order[e] = orders.get(k) ?? Infinity
-    ;[endSide[e], key[e], toward[e]] = [side, node * 4 + side, v(side >= 2 ? x : y, other)]
+    endSide[e] = side
+    key[e] = node * 4 + side
+    toward[e] = v(side >= 2 ? x : y, other)
   }
   for (let k = 0; k < m; k++) {
-    const [a, b] = [v(st.chainStart, k), v(st.chainStart, k + 1)]
+    const a = v(st.chainStart, k), b = v(st.chainStart, k + 1)
     if (b - a < 2) continue
-    const [id, rev] = [has ? g.edges[k]?.id ?? "" : "", st.rev[k] === 1]
+    const id = has ? g.edges[k]?.id ?? "" : "", rev = st.rev[k] === 1
     add(k * 2, v(st.chain, a), v(st.chain, a + 1), 3, id, rev ? "to" : "from")
     add(k * 2 + 1, v(st.chain, b - 1), v(st.chain, b - 2), 2, id, rev ? "from" : "to")
   }
   const keys = st.N * 4
-  const [{ start, to: ends }, portAt] = [G.csr(keys, key, undefined, m * 2), new Float64Array(m * 4).fill(NaN)]
+  const { start, to: ends } = G.csr(keys, key, undefined, m * 2), portAt = new Float64Array(m * 4).fill(NaN)
   for (let kk = 0; kk < keys; kk++) {
-    const [lo, count] = [v(start, kk), v(start, kk + 1) - v(start, kk)]
+    const lo = v(start, kk), count = v(start, kk + 1) - lo
     if (count === 0) continue
     sortEnds(ends, lo, count, order, toward)
-    const [u, sx, sy] = [kk >> 2, v(NX, kk & 3), v(NY, kk & 3)]
-    const [xu, yu, wu, hu] = [v(x, u), v(y, u), v(st.W, u), v(st.H, u)]
+    const u = kk >> 2, sx = v(NX, kk & 3), sy = v(NY, kk & 3)
+    const xu = v(x, u), yu = v(y, u), wu = v(st.W, u), hu = v(st.H, u)
     const span = sy !== 0 ? wu : hu
     for (let i = 0; i < count; i++) {
       const e = v(ends, lo + i)
       const t = count === 1 ? 0 : (i / (count - 1) - 0.5) * Math.min(span * 0.6, (count - 1) * 16)
-      ;[portAt[e * 2], portAt[e * 2 + 1]] = [
-        sx !== 0 ? xu + (sx * wu) / 2 : xu + t,
-        sy !== 0 ? yu + (sy * hu) / 2 : yu + t
-      ]
+      portAt[e * 2] = sx !== 0 ? xu + (sx * wu) / 2 : xu + t
+      portAt[e * 2 + 1] = sy !== 0 ? yu + (sy * hu) / 2 : yu + t
     }
   }
   return { portAt, endSide }
@@ -659,51 +679,49 @@ const ports = (st: State) => {
 
 type Put = (out: Float64Array, at: number, u: number, vv: number) => number
 
-const putSeg = (put: Put, r: Float64Array, at: number, a: P.End, b: P.End, band = 0): number => {
-  const r0 = Math.max(12, Math.abs(a[3] !== 0 ? b[1] - a[1] : b[0] - a[0]) / 2)
-  const r1 = Math.max(12, Math.abs(b[3] !== 0 ? b[1] - a[1] : b[0] - a[0]) / 2)
-  at = put(r, put(r, put(r, at, a[0] + a[2] * r0, a[1] + a[3] * r0), b[0] - b[2] * r1, b[1] - b[3] * r1), b[0], b[1])
-  return band <= 0
-    ? at
-    : put(r, put(r, put(r, at, b[0], b[1] + (2 * band) / 3), b[0], b[1] + (4 * band) / 3), b[0], b[1] + 2 * band)
-}
+type Ports = ReturnType<typeof ports>
 
-const buildRoute = (
-  st: State,
-  p: ReturnType<typeof ports>,
-  layerH: Float64Array,
-  put: Put,
-  k: number
-): Float64Array => {
-  const [a, count] = [v(st.chainStart, k), v(st.chainStart, k + 1) - v(st.chainStart, k)]
+const buildRoute = (st: State, p: Ports, layerH: Float64Array, put: Put, k: number): Float64Array => {
+  const a = vi(st.chainStart, k), count = vi(st.chainStart, k + 1) - a
   if (count < 2) {
     const e = st.g.edges[k]
     const u = e === undefined || e.from !== e.to ? undefined : st.index.get(e.from)
     if (u === undefined) return P.NONE
-    const [cx, cy, hw, hh] = [v(st.x, u), v(st.y, u), v(st.W, u) / 2, v(st.H, u) / 2]
-    const [rad, out, rx] = [Math.max(14, hh), new Float64Array(8), cx + hw]
+    const cx = vf(st.x, u), cy = vf(st.y, u), hw = vf(st.W, u) / 2, hh = vf(st.H, u) / 2
+    const rad = Math.max(14, hh), out = new Float64Array(8), rx = cx + hw
     let at = put(out, 0, rx, cy - hh / 2)
     at = put(out, at, rx + rad, cy - hh / 2 - rad / 2)
     put(out, put(out, at, rx + rad, cy + hh / 2 + rad / 2), rx, cy + hh / 2)
     return out
   }
   let length = 2 + 6 * (count - 1)
-  for (let i = 1; i < count - 1; i++) if (v(layerH, v(st.rank, v(st.chain, a + i))) > 0) length += 6
+  for (let i = 1; i < count - 1; i++) if (vf(layerH, vi(st.rank, vi(st.chain, a + i))) > 0) length += 6
   const r = new Float64Array(length)
-  const [s0, s1] = [p.endSide[k * 2] ?? 3, p.endSide[k * 2 + 1] ?? 2]
-  let cur: P.End = [v(p.portAt, k * 4), v(p.portAt, k * 4 + 1), v(NX, s0), v(NY, s0)]
-  let at = put(r, 0, cur[0], cur[1])
-  for (let i = 1; i < count - 1; i++) {
-    const c = v(st.chain, a + i)
-    const [band, vx] = [v(layerH, v(st.rank, c)) / 2, v(st.x, c)]
-    const vy = v(st.y, c) - band
-    at = putSeg(put, r, at, cur, [vx, vy, 0, 1], band)
-    cur = [vx, vy + 2 * band, 0, 1]
+  const s0 = p.endSide[k * 2] ?? 3, s1 = p.endSide[k * 2 + 1] ?? 2
+  let ax = vf(p.portAt, k * 4), ay = vf(p.portAt, k * 4 + 1), adx = NX[s0] ?? 0, ady = NY[s0] ?? 0
+  let at = put(r, 0, ax, ay)
+  const seg = (bx: number, by: number, bdx: number, bdy: number, band = 0): void => {
+    const r0 = Math.max(12, Math.abs(ady !== 0 ? by - ay : bx - ax) / 2)
+    const r1 = Math.max(12, Math.abs(bdy !== 0 ? by - ay : bx - ax) / 2)
+    at = put(r, put(r, put(r, at, ax + adx * r0, ay + ady * r0), bx - bdx * r1, by - bdy * r1), bx, by)
+    if (band > 0) at = put(r, put(r, put(r, at, bx, by + (2 * band) / 3), bx, by + (4 * band) / 3), bx, by + 2 * band)
+    ax = bx
+    ay = by + 2 * band
+    adx = bdx
+    ady = bdy
   }
-  putSeg(put, r, at, cur, [v(p.portAt, k * 4 + 2), v(p.portAt, k * 4 + 3), -v(NX, s1), -v(NY, s1)])
+  for (let i = 1; i < count - 1; i++) {
+    const c = vi(st.chain, a + i), band = vf(layerH, vi(st.rank, c)) / 2
+    seg(vf(st.x, c), vf(st.y, c) - band, 0, 1, band)
+  }
+  seg(vf(p.portAt, k * 4 + 2), vf(p.portAt, k * 4 + 3), -(NX[s1] ?? 0), -(NY[s1] ?? 0))
   if (st.rev[k]) {
     for (let i = 0, j = r.length - 2; i < j; i += 2, j -= 2) {
-      ;[r[i], r[i + 1], r[j], r[j + 1]] = [v(r, j), v(r, j + 1), v(r, i), v(r, i + 1)]
+      const tx = vf(r, i), ty = vf(r, i + 1)
+      r[i] = vf(r, j)
+      r[i + 1] = vf(r, j + 1)
+      r[j] = tx
+      r[j + 1] = ty
     }
   }
   return r
@@ -714,21 +732,23 @@ const finish = (st: State, aligned: boolean): Layout.Placed => {
   const m = st.g.edges.length
   if (!aligned) alignAcross(st)
   const { height, layerH, width } = along(st)
-  const [p, { tb }] = [ports(st), P.dirTransform(dir)]
+  const p = ports(st), { tb } = P.dirTransform(dir)
   const put: Put = (out, at, u, vv) => {
-    ;[out[at], out[at + 1]] = [tb ? u : dir === "LR" ? vv : width - vv, !tb ? u : dir === "TB" ? vv : height - vv]
+    out[at] = tb ? u : dir === "LR" ? vv : width - vv
+    out[at + 1] = !tb ? u : dir === "TB" ? vv : height - vv
     return at + 2
   }
-  const [routes, labels] = [new Array<Float64Array>(m), new Float64Array(m * 2).fill(NaN)]
+  const routes = new Array<Float64Array>(m), labels = new Float64Array(m * 2).fill(NaN)
   for (let k = 0; k < m; k++) {
     routes[k] = buildRoute(st, p, layerH, put, k)
     const d = st.labelAt[k] ?? -1
     if (d >= 0) put(labels, k * 2, v(x, d), v(y, d))
   }
-  const [px, py] = [new Float64Array(n), new Float64Array(n)]
+  const px = new Float64Array(n), py = new Float64Array(n)
   for (let u = 0; u < n; u++) {
-    const [xu, yu] = [v(x, u), v(y, u)]
-    ;[px[u], py[u]] = [tb ? xu : dir === "LR" ? yu : width - yu, !tb ? xu : dir === "TB" ? yu : height - yu]
+    const xu = v(x, u), yu = v(y, u)
+    px[u] = tb ? xu : dir === "LR" ? yu : width - yu
+    py[u] = !tb ? xu : dir === "TB" ? yu : height - yu
   }
   const unmet = st.unmet.length === 0 ? st.unmet : [...new Set(st.unmet)]
   return { width, height, x: px, y: py, routes, groups: P.NONE, unmet, labels }

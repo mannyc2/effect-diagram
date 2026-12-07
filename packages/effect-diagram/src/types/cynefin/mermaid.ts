@@ -15,8 +15,7 @@ import type { Cynefin as Model } from "./model.ts"
 
 type Name = Model["domains"][number]["name"]
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   domain: R.opt<Name>(),
   domains: R.arr<Model["domains"][number]>(),
   items: R.arr<Model["items"][number]>(),

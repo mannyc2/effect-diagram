@@ -17,15 +17,11 @@ type Step = R.Mut<Model["steps"][number]>
 type Flow = R.Mut<NonNullable<Model["flows"]>[number]>
 type Line = R.Mut<Model["lines"][number]>
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
-  way: R.opt<Layout.Direction>(),
+  ...R.graphHead(),
   steps: new Map<string, Step>(),
   flows: new Map<string, Flow>(),
-  spans: R.spans(),
   owner: new Map<string, string>(),
   lines: R.arr<Line>(),
-  rules: R.arr<Look.Rule>(),
   dirs: R.arr<Layout.Rule>(),
   styled: R.arr<readonly [string, Look.Style]>()
 })

@@ -17,16 +17,12 @@ type Rel = Model["relationships"][number]
 type Card = Rel["fromCardinality"]
 type Fr = R.Mut<NonNullable<Model["frames"]>[number]> & { way?: Layout.Direction }
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
-  way: R.opt<Layout.Direction>(),
+  ...R.graphHead(),
   entities: new Map<string, En>(),
   frames: new Map<string, Fr>(),
-  spans: R.spans(),
   open: R.arr<Fr>(),
   parents: new Map<string, string>(),
-  links: R.arr<Rel>(),
-  rules: R.arr<Look.Rule>()
+  links: R.arr<Rel>()
 })
 type State = ReturnType<typeof init>
 type Cx = Grammar.Context<State>

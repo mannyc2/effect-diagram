@@ -16,8 +16,7 @@ import { Sourcing, type Wardley as Model } from "./model.ts"
 type Node = R.Mut<Model["nodes"][number]>
 type Link = R.Mut<Model["links"][number]>
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   size: R.opt<Model["size"]>(),
   stages: R.opt<Model["stages"]>(),
   annotationsAt: R.opt<Model["annotationsAt"]>(),
@@ -222,18 +221,10 @@ const finish = (s: State, cx: Cx): Model => {
   }
 }
 
-const lines = (text: string): Array<Grammar.Line> => {
-  const raw = text.split(/\r?\n/)
-  const out: Array<Grammar.Line> = []
-  for (let i = 0; i < raw.length; i++) {
-    const start = i
-    let t = raw[i] ?? ""
-    if (/^\s*accDescr\s*\{/.test(t)) { while (!t.includes("}") && i + 1 < raw.length) t += "\n" + raw[++i] }
-    else if (!t.trimStart().startsWith("%%")) t = t.replace(/\s+%%.*$/, "")
-    out.push({ line: start + 1, text: t, endLine: i + 1 })
-  }
-  return out
-}
+const lines = (text: string): Array<Grammar.Line> =>
+  R.joinLines(text, (t) => /^\s*accDescr\s*\{/.test(t) && !t.includes("}")).map((l) =>
+    /^\s*(?:accDescr\s*\{|%%)/.test(l.text) ? l : { ...l, text: l.text.replace(/\s+%%.*$/, "") }
+  )
 
 const dec = (v: number): string => {
   const t = String(Number(v.toFixed(8)))

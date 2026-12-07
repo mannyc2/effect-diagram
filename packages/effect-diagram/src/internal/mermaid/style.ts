@@ -6,7 +6,7 @@ import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import { rest, type Titled } from "./meta.ts"
-import { lossy, tail } from "./text.ts"
+import { arr, lossy, opt, tail } from "./text.ts"
 
 type Style = { -readonly [K in keyof Look.Style]: Look.Style[K] }
 type Fronted = Titled & { readonly layout?: Layout.Settings | undefined; readonly look?: Look.Override | undefined }
@@ -211,6 +211,8 @@ export const ensure = <V>(
 }
 
 export const spans = () => new Map<string, Problem.Span>()
+export const titled = () => ({ title: opt<string>(), description: opt<string>() })
+export const graphHead = () => ({ ...titled(), way: opt<Layout.Direction>(), spans: spans(), rules: arr<Look.Rule>() })
 
 /** Flushes recorded per-item spans into `cx.track` once a deferred-build collection is finalized (#1). */
 export const flushSpans = <S, A>(

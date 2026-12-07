@@ -163,10 +163,7 @@ export const describe = (model: Timeline): string => {
 }
 
 /** Across, then down; neither has anything to tighten. */
-export const forms: ReadonlyArray<Fit.Form<Timeline>> = [
-  { name: "wide", settings: () => ({ direction: "LR" }), tight: false },
-  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
-]
+export const forms: ReadonlyArray<Fit.Form<Timeline>> = /*#__PURE__*/ K.wideNarrow()
 
 /** None: a timeline lays out on tracks. */
 export const engines: ReadonlyArray<Layout.Engine> = []

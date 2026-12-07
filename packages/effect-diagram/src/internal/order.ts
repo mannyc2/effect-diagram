@@ -6,6 +6,7 @@
  *
  * @since 1.0.0
  */
+import type * as Fit from "../Fit.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
@@ -16,6 +17,12 @@ import * as D from "./draw.ts"
 import { picks } from "./keys.ts"
 import * as Looks from "./look.ts"
 import { UNDRAWN } from "./unhonored.ts"
+
+/** Standard LR/TB responsive pair (`wide` then `narrow`, neither tightening). */
+export const wideNarrow = <M>(needs?: Fit.Form<M>["needs"]): ReadonlyArray<Fit.Form<M>> => [
+  { name: "wide", settings: () => ({ direction: "LR" }), tight: false, ...(needs ? { needs } : {}) },
+  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
+]
 
 /** A box as x, y, width and height. */
 export type Box = D.Box

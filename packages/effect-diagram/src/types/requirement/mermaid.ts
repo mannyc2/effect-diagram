@@ -5,7 +5,6 @@
  */
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../internal/mermaid/index.ts"
-import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { RequirementDiagram } from "./index.ts"
@@ -15,14 +14,10 @@ type Req = R.Mut<Model["requirements"][number]>
 type El = R.Mut<NonNullable<Model["elements"]>[number]>
 type Kind = NonNullable<Req["kind"]>
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
-  way: R.opt<Layout.Direction>(),
+  ...R.graphHead(),
   reqs: new Map<string, Req>(),
   els: new Map<string, El>(),
-  spans: R.spans(),
-  links: R.arr<Model["relations"][number]>(),
-  rules: R.arr<Look.Rule>()
+  links: R.arr<Model["relations"][number]>()
 })
 type State = ReturnType<typeof init>
 type Cx = Grammar.Context<State>

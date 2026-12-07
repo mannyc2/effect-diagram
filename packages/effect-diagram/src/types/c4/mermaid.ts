@@ -15,8 +15,7 @@ type Bd = R.Mut<NonNullable<Model["boundaries"]>[number]>
 type Rl = R.Mut<Model["relations"][number]>
 type Fields = Readonly<Record<string, string | undefined>>
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
+  ...R.titled(),
   level: R.opt<Model["level"]>(),
   elementsInRow: R.opt<number>(),
   boundariesInRow: R.opt<number>(),

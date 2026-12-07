@@ -326,10 +326,7 @@ const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
 }
 
 /** Across, then down; neither has anything to tighten. */
-export const forms: ReadonlyArray<Fit.Form<EventModeling>> = [
-  { name: "wide", settings: () => ({ direction: "LR" }), tight: false, needs: wide },
-  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
-]
+export const forms: ReadonlyArray<Fit.Form<EventModeling>> = /*#__PURE__*/ K.wideNarrow(wide)
 
 /** None: frames lay out on tracks. */
 export const engines: ReadonlyArray<Layout.Engine> = []

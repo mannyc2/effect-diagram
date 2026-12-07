@@ -7,7 +7,6 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../internal/mermaid/index.ts"
-import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { UseCaseDiagram } from "./index.ts"
@@ -21,16 +20,12 @@ type Bound = R.Mut<NonNullable<Model["boundaries"]>[number]>
 type Dat = R.Mut<NonNullable<Model["data"]>[number]>
 type End = NonNullable<Rel["head"]>
 const init = () => ({
-  title: R.opt<string>(),
-  description: R.opt<string>(),
-  way: R.opt<Layout.Direction>(),
+  ...R.graphHead(),
   nodes: new Map<string, Nd>(),
   bounds: new Map<string, Bound>(),
   data: new Map<string, Dat>(),
-  spans: R.spans(),
   notes: R.arr<R.Mut<NonNullable<Model["notes"]>[number]>>(),
   links: R.arr<Rel>(),
-  rules: R.arr<Look.Rule>(),
   styled: R.arr<readonly [string, Look.Style]>()
 })
 type State = ReturnType<typeof init>

@@ -213,10 +213,7 @@ export const describe = (model: GitGraph): string => {
 }
 
 /** Wide, then the rail; neither has anything to tighten. */
-export const forms: ReadonlyArray<Fit.Form<GitGraph>> = [
-  { name: "wide", settings: () => ({ direction: "LR" }), tight: false },
-  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
-]
+export const forms: ReadonlyArray<Fit.Form<GitGraph>> = /*#__PURE__*/ K.wideNarrow()
 
 /** None: gitGraph lays out on tracks. */
 export const engines: ReadonlyArray<Layout.Engine> = []

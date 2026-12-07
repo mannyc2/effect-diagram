@@ -38,7 +38,7 @@ const fitAllowed: string = Math.max(fitBudget + 500, Math.ceil(fitBudget * 1.05)
 
 /** The character's chunk row (step 14), read as the other rows are, so a raise through FRICTION.md moves the plant. */
 const chunkRow: string = budgetsJson.docs.chunks.character.budget.toLocaleString("en-US")
-const homeRow: string = budgetsJson.docs.pages["/"].budget.toLocaleString("en-US")
+const galleryRow: string = budgetsJson.docs.pages["/gallery"].budget.toLocaleString("en-US")
 /** Letters gzip can barely shrink: a 32-bit xorshift's, exact in JavaScript's integer operations. */
 const letters = (length: number): string => {
   let x = 2463534242
@@ -222,7 +222,7 @@ const PLANTS: ReadonlyArray<Plant> = [
         at("apps/docs/src/islands/Gallery.ts"),
         ";(globalThis as any).planted = \"unmounted and mounted again in the same flush\"\n"
       ),
-    expect: /bytes: FAIL docs page \/: assets\/[\w.-]+\.js holds Effect UI's development checks/
+    expect: /bytes: FAIL docs page \/gallery: assets\/[\w.-]+\.js holds Effect UI's development checks/
   },
   {
     name: "module-level call without /*#__PURE__*/, and an unmarked argument call inside a marked one",
@@ -414,7 +414,7 @@ const PLANTS: ReadonlyArray<Plant> = [
         "`import { asked, onFirstUse } from \"../src/islands/load.ts\"\\nonFirstUse(\"Gallery\"",
         "`import \"../src/character/main.ts\"\\nimport { asked, onFirstUse } from \"../src/islands/load.ts\"\\nonFirstUse(\"Gallery\""
       ),
-    expect: new RegExp(`bytes: FAIL docs page /: [\\d,]+ B gzip > ${homeRow}`)
+    expect: new RegExp(`bytes: FAIL docs page /gallery: [\\d,]+ B gzip > ${galleryRow}`)
   },
   {
     name: "public-surface change without an updated API report",

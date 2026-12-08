@@ -7,16 +7,16 @@ reference for good Effect code; the rule numbers PAT-01, PAT-02, PAT-03 and PAT-
 MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Each rule names what holds it: a check that runs today, or the
 phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule still applies to new code.
 
-| Rule   | In short                                                                      | Held by                                         |
-| ------ | ----------------------------------------------------------------------------- | ----------------------------------------------- |
-| PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics (today); review         |
-| PAT-02 | The command's configuration is a file of layers, checked after it is built    | a CLI test (plan phase 5)                       |
-| PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | a manifest test (plan phase 5)                  |
-| PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo oxlint presets (plan phases 2 to 5) |
-| PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | review; effect-tsgo oxlint presets              |
-| PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal` (today); review       |
-| PAT-07 | Import Effect by module path, as a namespace                                  | oxlint `no-restricted-imports` (today)          |
-| PAT-14 | A registry is a `Context.Reference`; its layers merge over the outer one      | tests of each registry                          |
+| Rule   | In short                                                                      | Held by                                                                      |
+| ------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics (today); review                                      |
+| PAT-02 | The command's configuration is a file of layers, checked after it is built    | a CLI test (plan phase 5)                                                    |
+| PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | a manifest test (plan phase 5)                                               |
+| PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset, per cleaned group (plan phases 3 to 5) |
+| PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                          |
+| PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal` (today); review                                    |
+| PAT-07 | Import Effect by module path, as a namespace                                  | oxlint `no-restricted-imports` (today)                                       |
+| PAT-14 | A registry is a `Context.Reference`; its layers merge over the outer one      | tests of each registry                                                       |
 
 ## PAT-01: Services
 
@@ -88,8 +88,10 @@ are such loops. Plain code there MUST carry an exception comment that names the 
 // pattern-exception: PAT-04 — per-node inner loop of crossing reduction (bench: budgets.json time, worst)
 ```
 
-**Held by:** effect-tsgo's oxlint presets (`strict` and `effect-native`), switched on one group at a time as plan
-phase 3 cleans it (phase 2 pins oxlint to a version effect-tsgo supports and adds the plugin).
+**Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
+`prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins once
+plan phase 3 or 5 has cleaned it. Effect's `strict` preset already holds for the whole repo, but for the rules the
+root config turns off until the cleanup fixes them.
 
 ## PAT-05: `Effect.fn` with a span name
 
@@ -153,5 +155,6 @@ A deviation needs a comment on the line, in this form, and a sentence in the com
 // pattern-exception: PAT-04 — <why the rule can't hold here> (bench: <the row or measurement>)
 ```
 
-The layers test (plan phase 2) checks that every such comment names a rule and gives a reason. The `bench:` part is
-required for PAT-04 and optional elsewhere.
+The `bench:` part is required for PAT-04 and optional elsewhere. The layers test
+(`packages/effect-diagram/test/architecture/layers.test.ts`) checks that every such comment names a rule and gives a
+reason, and that a PAT-04 one names its measurement.

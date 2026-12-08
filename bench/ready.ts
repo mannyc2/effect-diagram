@@ -5,7 +5,7 @@
  *
  * Stages, in order:
  *   types   the Effect-patched tsc on every project, then `effect-tsgo diagnostics --strict` (Effect warnings fail)
- *   lint    oxlint (warnings fail) and `dprint check`
+ *   lint    oxlint, Effect-patched and type-aware (`effect-tsgo oxlint`; warnings fail), and `dprint check`
  *   tests   vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's and the docs'
  *   laws    vitest: the laws every type passes
  *   gone    vitest: today's removed paths stay removed
@@ -109,7 +109,10 @@ const STEPS: Record<Stage, () => ReadonlyArray<{ readonly name: string; readonly
     return out
   },
   lint: () => [
-    { name: "oxlint", ran: run([bun, "--bun", bin("oxlint"), "--deny-warnings"]) },
+    {
+      name: "effect-tsgo oxlint --type-aware",
+      ran: run([bun, "--bun", bin("effect-tsgo"), "oxlint", "--type-aware", "--deny-warnings"])
+    },
     { name: "dprint check", ran: run([bun, "--bun", bin("dprint"), "check"]) }
   ],
   tests: () => [{

@@ -12,7 +12,7 @@ import * as Layout from "effect-diagram/Layout"
 import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import type * as Text from "effect-diagram/Text"
-import type { Model } from "./toy.ts"
+import type { Model } from "./toy-model.ts"
 
 /** Each edge's key as the catalog keys it: its id, else `from->to` (`#2` for a repeat). */
 export const edgeKeys = (edges: Model["edges"]): Array<string> => {

@@ -17,7 +17,7 @@ import { Responsive } from "effect-diagram/ui"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { Command, Route, Router, UiSchema } from "effect/ui"
-import type { Renderer, View } from "effect/ui"
+import type { Renderer } from "effect/ui"
 import { BrowserRouter, Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 import { formats } from "../Example.ts"
 import type { Format } from "../Example.ts"
@@ -25,6 +25,7 @@ import { isKey, keys } from "../keys.ts"
 import type { Key } from "../keys.ts"
 import { wanted } from "../readers.ts"
 import type * as PlayRead from "./PlayRead.ts"
+import { type Out, Shown } from "./playTypes.ts"
 
 const opt = Schema.optional(Schema.String)
 const search = { text: opt, format: opt, type: opt }
@@ -45,26 +46,6 @@ const PlayMessage = UiSchema.TaggedEnum({
   FocusedText: {},
   Loaded: { failed: Schema.Boolean }
 })
-
-/** A problem as the list shows it: its code, severity, path, message, line and fix in words. */
-export const Shown = Schema.Struct({
-  code: Schema.String,
-  severity: Schema.String,
-  at: Schema.String,
-  message: Schema.String,
-  line: Schema.optionalKey(Schema.Finite),
-  fix: Schema.optionalKey(Schema.String)
-})
-export type Shown = typeof Shown.Type
-
-/** What the output shows: the format the text was read in, its problems, and its drawing when it read. */
-export interface Out {
-  readonly format: Format
-  readonly problems: ReadonlyArray<Shown>
-  readonly draw?: <Msg>(h: Html.H<Msg>) => View.Content<Msg>
-  /** Why nothing is drawn, when the text did not read for another reason than its own. */
-  readonly nothing?: string
-}
 
 /** A type as the playground knows it before loading it: how a text names it, and its guide example. */
 export const TypeInfo = Schema.Struct({

@@ -10,7 +10,7 @@ import type { Format } from "../Example.ts"
 import { keys } from "../keys.ts"
 import type { Key } from "../keys.ts"
 import { type Codecs, reading } from "../reading.ts"
-import type { Out, Shown } from "./Play.ts"
+import type { Out, Shown } from "./playTypes.ts"
 
 /** A problem as the playground lists it. */
 export const shown = (p: Problem.Problem): Shown => ({

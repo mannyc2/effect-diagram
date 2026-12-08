@@ -7,7 +7,8 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
+import { problem } from "../../internal/model/problem.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import type * as Problem from "../../Problem.ts"
 import { Wardley } from "./index.ts"
@@ -192,12 +193,7 @@ const finish = (s: State, cx: Cx): Model => {
       links.push({ ...l, from, to })
       spans.push(s.linkSpans[i])
     } else {
-      cx.report({
-        code: "omitted",
-        severity: "warning",
-        at: "/links",
-        message: `the link ${l.from} -> ${l.to} names no node`
-      })
+      cx.report(problem("omitted", "/links", `the link ${l.from} -> ${l.to} names no node`))
     }
   })
   R.flushSpans(cx, "links", links, (_, i) => spans[i])
@@ -205,7 +201,7 @@ const finish = (s: State, cx: Cx): Model => {
   for (const [name, e] of s.evolves) {
     const id = find(name)
     if (id === undefined) {
-      cx.report({ code: "omitted", severity: "warning", at: "/nodes", message: `evolve ${name} names no node` })
+      cx.report(problem("omitted", "/nodes", `evolve ${name} names no node`))
     } else heading.set(id, e)
   }
   return {

@@ -12,7 +12,8 @@ named that way; it is not the user's pick.
   4.2.0 ships Effect UI inside `effect` (effect/ui, effect/ui/html, effect/ui/testing, effect/ui/html/testing), tagged
   `@stability unstable` and not experimental, which PLAN's "Unstable Effect modules are fine" admits to the
   published package. Step 1 first built the earlier default, two packages with a private `effect-diagram-ui`;
-  c6a5989c removed that package.
+  c6a5989c removed that package. Step 16 splits the command out, at the user's word (2026-12-06): the bin is
+  `effect-diagram-cli`, the one package with a platform dependency ("Step 16", below).
 - DECISIONS 10, the lead's default: Node hosts vitest (`bun run test` and `ready` run `node_modules/.bin/vitest`,
   whose shebang is node) and runs the bench's measured consumer rows (firstDraw, firstBoard, hot on node); every
   other command runs through bun. Without the user's confirmation the node rows go and tests run under
@@ -195,11 +196,11 @@ named that way; it is not the user's pick.
   round` and the halo's `paint-order: stroke` live in the rule every drawing shares, not on each element. A cubic
   whose handles lie on its chord is written as `L`.
 - Not drawn by Svg yet: an `Icon` is its `name` as text in `text2` until an icon set lands; `Paint.head` and `tail`
-  (the kits draw line ends, step 5); `Look.sketch` strokes (step 5).
+  (the kits draw line ends, step 5). `Look.sketch`, which nothing drew, is gone (step 16).
 - `toCss`'s prefix is the selector the properties go on (default `.ed-root`). `responsive` names each range's class
   by a hash of its container query; the first range is open below (max-width only); a given `idPrefix` becomes
   `<prefix><i>-` per drawing.
-- Looks: `print` tells series apart by tone (eight greys) and hatching (`sketch.fill: "hachure"`, roughness 0);
+- Looks: `print` tells series apart by tone (eight greys);
   `mermaid` is light only, with Okabe-Ito categories and diamonds as rhombi; `contrast` has no tints (they are the
   canvas) and lines a step heavier; every look's `readingWidth` is 816. Shapes keep s2's `!` prefix for an outline
   that is stroked and never filled.
@@ -4306,3 +4307,130 @@ All four disjoint cleanup lanes (`clean-core`, `clean-render`, `clean-types`, `c
   - `packages/effect-diagram/package.json`: ESM-only (`"type": "module"`), `"sideEffects": false` (`bun run pure`), explicit `"files"` allow-list (`bun run check-packed`), `"./internal/*": null` preventing deep imports, `"types"` condition before `"default"` on every export (preceded only by the workspace dev condition `"@effect-diagram/source"`), and `"publishConfig": { "access": "public", "provenance": true, "tag": "beta" }` matching `node_modules/effect/package.json`'s `publishConfig.provenance: true`.
   - `RELEASING.md`: aligned with Effect's trusted-publishing / provenance release flow (`bun pm pack`, `check-packed`, npm OIDC trusted publisher, `~4.2.0` peer range).
   - SVG 2 & WCAG 2.2 AA: `Svg.ts` emits `role="img"`, `<title>`, `<desc>`, `aria-labelledby`, and injective escaped unique ids; 1.4.3 (text >= 4.5:1), 1.4.11 (non-text >= 3:1, `radar-002` fixed in `4994cfe4`), and 2.5.8 (24 px press targets/plates) verified in the release audit.
+
+## Step 16: one style pass, internal/ by domain, the command's own package (lane internal-style-cli)
+
+The user's three asks (2026-12-06): look rules applied once, centrally, with no kit or type styling on its own;
+`internal/` grouped by what it is for; and the command split out of the library, now that the library's users never
+need its platform. Branch `refactor/internal-style-cli` from `7cc81b6e`.
+
+### internal/ by domain
+
+`internal/` was 40 flat modules plus `engines/` beside it. Now each folder is one concern, and `src/engines/` moved
+under `layout/`: `board/` (board, drag, dragGen, dragStart), `formats/` (grammar, json, lines, `mermaid/`), `kits/`
+(the drawing kits: cells, chart, dodge, draw, graph, graphCards, needs, order, time, tree, unhonored), `layout/`
+(combine, compose, detour, graphOps, place, quality, `engines/`), `look/` (color, look, style), `model/` (check, hash,
+keys, model, patch, problem, schemas), `motion/`, `run/` (cuts, network, pipeline, run, served, sliced, streams) and `scene/`
+(geist, geom, scene, svg, text). Only the paths changed; the move changes each page's gzip by a few bytes, from the
+order Bun now emits the modules in.
+
+### One style pass
+
+- **Where:** `internal/look/style.ts`. `Style.make` resolves a type's rules for one model once per draw (each part's
+  element found by its key, memoized per part and role) and is `Diagram.Context.style`; after `Fit.run`,
+  `Style.paint` sets every rule's paint on every mark by its part and role, before the range check (a width a rule
+  sets can be past SVG's range too), and `Style.unhonored` says each shaping field a type does not draw. The kits
+  and types lost their own rule painting (`order.ts`'s `styled`, the kits' `unhonored` for look rules, chart's
+  styler calls); a drawing reads only what it measures or places (`Look.Shaping`) and `hidden`.
+- **What paint does:** text takes `color`, or `ink` (legible picks it) on a part whose shape a rule fills; a shape
+  its `fill` if it has one and its `stroke`, width and dash if it has an outline; a line its `stroke`, width and
+  dash; a line end (an edge's shape that is not the part's own mark: a head, a rail's dot) its line's colour, as its
+  fill unless hollow; every mark `opacity`. Labels' halos, decorations and handles keep their paint. A mark no paint
+  shows (opacity 0, or neither fill nor stroke: a press target) is left as it is, and `hidden` drops every mark of
+  the part, its press target too. A colour chosen with a fill stays off words beside the fill when it does not read
+  3:1 on the canvas (a rail's label beside its dot).
+- **Keying:** a diagram keys parts by its catalog (`Keys.collsOf`, set on the type by `Diagram.make`); a page with no
+  Schema (`Diagram.draw(drawable)`) keys each list in the model as `Part.collection` does by default (`id`, else
+  `from->to`, else index, `Keys.listsOf`), and the six types whose parts that would miss or over-collect say theirs in
+  `Drawable.collections` (pie by `label`, sankey nodes by `name` and links by `source`/`target`, xychart, quadrant,
+  venn without `styles`, wardley without `stages`). `test/Style.test.ts` holds every type's draw-only keys to its
+  catalog's.
+- **`draws`:** the rule fields a drawing honours itself (or a function of the fitted scene when forms differ, as
+  ishikawa's `list` honours the graph kit's while its `fish` does not). A shaping field it reads (the graph kit's
+  `DRAWS`: size, weight, font, shape, head, tail; architecture adds `icon`; treemap's weight) is never `unhonored`; a
+  paint field it derives (the periodic table example washes a rule's fill with `Look.tint`; radar scales its 0.1 wash
+  and venn applies `opacity` to fills and overlaps without fading outlines or labels) is left as drawn. Knockout
+  `stroke: "canvas"` halos and separators stay `"canvas"`.
+- **A type's own emphasis** is no longer a rule the type prepends (mindmap's root, treeview's directories and
+  highlights, ishikawa's head and categories): it is the node's own style, under every author rule. `derive` gives
+  rules fields or implicit parts the drawing adds (mindmap's `depth`, ishikawa's `category`, gitGraph's implicit
+  lanes).
+- **Roles fixed so the pass paints the right marks:** sequence's actor shapes, packet's bars and wardley's dots are
+  `node` (`Scene.lint` checks `small-target` per node part when a part already has a 24 px press target); kanban's
+  priority, journey's score box and eventmodeling's kind badge are `decoration`; railroad's dots are `edge` (they take
+  their rails' colour).
+- **Behaviour changes, deliberate:** every type honours fill, stroke, width, dash, opacity and colour rules alike; a
+  shaping field a type does not draw is `unhonored` (graph types now draw `shape` — except sectioned nodes, which stay
+  boxes and report `unhonored` — and architecture draws `icon`); a rule with no role sets
+  every mark of its parts, words too (the critical-path example now names `role: series` to fade only bars); venn's
+  `styles` and a type's emphasis sit under author rules; C4's `textColor` reaches relation labels (new
+  `low-contrast` rows in its test); railroad's dots are their rails' colour, not a tint with an outline.
+- **Kept:** the graph kit still merges a node's rule style into the paint it draws from its spec (its spec styles,
+  Mermaid's `style` and `classDef`, are the model's own paint, and the pass repaints the rule's over them, so the
+  merge costs one spread). Chart types derive a series colour from the rule (one colour for a curve, its wash and its
+  swatch); the pass paints over the marks the same way.
+- **Cost:** `style.ts` is 3.1 KB minified and every page loads it; with the keying it needs (`Keys.listsOf`, `picks`,
+  `same`) and the pipeline's part, a draw-only page grows by about 3.6 KB minified, 1.4 KB gzip. FRICTION.md has the
+  rows raised.
+
+### The command's own package (DECISIONS 1, revisited)
+
+- **The split:** `packages/effect-diagram-cli` (npm `effect-diagram-cli`, bin `effect-diagram`) holds the bin and its
+  registry of the 33 types, and alone depends on `@effect/platform-bun`; `effect-diagram` has no dependency but its
+  peers. `effect-diagram/Cli` stays in the library (it is the command as data, platform-free, and reads internal
+  modules); only the Bun entry moved. The library stays one package with subpaths, as Effect ships its own: the
+  views need nothing installed, so splitting them out buys no install the user can skip.
+- **The registry** was the bin's at first (`bin/types.ts`, "every type the bin serves", with the library's tests
+  reading the folders through `test/every.ts`); it is now the library's, `effect-diagram/Types` (item 7 below).
+- **Gates:** `packages()` lists both; the lines gate counts `packages/effect-diagram-cli/bin` and keeps the old bin
+  folder in `SOURCE_DIRS`, so the commits before the move still count toward their steps and the move nets 0;
+  check-packed packs every package first and installs the command with the library's tarball (`overrides`), so it
+  runs the bin against the library as packed, not npm's; vitest has a `cli` project, run with the tests.
+- **Release:** both are published at one version (`bun pm pack` pins the library at it), the library first.
+  `effect-diagram-cli` is a new npm name, so its first version is published by hand and then trusted, as RELEASING.md
+  says.
+
+### Resolved once: the seven that followed (2026-12-06)
+
+The style pass asked of the other APIs: what is worked out in more than one place? Seven answers, each now done once.
+
+1. **Rule targets.** `Keys.named` and `Keys.targetsOf` turn a rule's `targets` (ids or a selector) into part keys;
+   the chart kit, the order kit (`K.namer`), `kits/unhonored` and the graph kit's `expandRules` call them, not their
+   own. An id names the first collection that has it, every part of that collection it names (a timeline or journey
+   section id names each run of the section); an id no part has is kept as written, so a type's own line (xychart's
+   `plot`) can be nudged by name; a selector picks gitgraph's implicit lanes too, and architecture's selector rules
+   leave out only the services they pick. A rule not honoured or not met is said by `P.removable`, with the fix that
+   removes it (`/layout/rules/<i>`): chart's now carry that fix as the other types' do.
+2. **Series colours.** `Chart.colourOf(kind, style, own, fallback)` is the one precedence: a bar's fill, else its
+   stroke; a line's stroke, else its fill; then the model's own CSS colour; then the palette's. Radar, pie, xychart,
+   quadrant and sankey call it, so pie, sankey, quadrant and xychart's bars take a rule's stroke when it sets no fill.
+3. **A type's own styles.** `Drawable.styles(model)` gives some parts a style of the type's own, by key: state's fork
+   and join bars, a class lollipop, C4's tones, architecture's junctions, mindmap's root, an awesome use-case actor,
+   treeview's directories and highlights, ishikawa's head and categories. `Style.make` merges it under the look's
+   rules, `Context.style` returns the merge and the pass paints it as it paints rules; the graph kit's
+   `NodeSpec.style` is gone. Kept: venn's `styles` are Mermaid's CSS (`fill-opacity`, a circle's 0.2 wash, a label's
+   contrast check), which `Look.Style` cannot say; venn draws them and the pass paints rules over them, so they sit
+   under the rules as the others do.
+4. **Keying.** `Diagram.collections` (required) is how a diagram keys its parts, read from the catalog once; Agent,
+   Cli, GraphView, Patch, Part, Mermaid, the board and testing read it instead of `Keys.collsOf(catalog)` each call.
+   `Keys.list(key)` is the default keying (id, else `from->to`, else index) that the hand-written ones in flowchart,
+   sequence, state, agentflow, requirement, class, er, usecase, wardley, architecture, c4 and block now are.
+5. **Problems and fonts.** `internal/model/problem.ts` holds each code's severity (the 7 errors and 7 infos; every other
+   code, a type's own too, is a warning; `Problem.ts` lists the 31 codes for the docs and the Schema) and one
+   constructor, `problem(code, at, message, more)`, with `removable` for a fix that removes what it is at.
+   `Problem.make`, the kits' `problem`, `look.ts`'s, `compose.ts`'s `warn`, gantt's and gitgraph's `drop`, the scene
+   check's `report`, `check.ts`'s `error`, the board's `issue`, `graphCards.omit` and about forty literals in the types,
+   Fit, Scale, the readers and the testing kit build with it; a severity is written only where it differs from the
+   code's (xychart's `info` code, Mermaid's refusals as errors). `D.fontOf(metrics, step, { size, weight, font, italic })`
+   replaced five copies.
+6. **Options nothing applied.** `Look.sketch` and `Sketch` (print's `hachure` with them) are gone: nothing drew them.
+   A rule's presenter state (`Part.Select.state`) is gone: the style filtered such rules out and nothing styled a
+   state; the live board still writes `data-state` for a page's CSS. `Style.shape` is drawn by the graph types and
+   `Style.icon` by architecture's services and groups, so neither is `unhonored` there.
+7. **The registry.** `effect-diagram/Types` holds every built-in type by folder: `byFolder` (each type's Mermaid
+   module, typed by its model), `folders`, `isFolder`, and `all` (the codecs, for `Diagram.types` and
+   `Mermaid.read`). The bin serves `Types.all` (`bin/types.ts` is gone, and `test/Bin.test.ts` reads what
+   `effect-diagram types` lists); the docs build `codecs` and `grammars` from it, while `keys.ts` stays a list that
+   loads no type, typed as `Folder` and held to `Types.folders` by a test; the library's tests read it
+   (`test/every.ts` is gone), and `test/Types.test.ts` holds it to the folders under `src/types`. It stays out of the
+   root barrel, which would load every type with it.

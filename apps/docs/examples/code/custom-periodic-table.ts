@@ -89,7 +89,6 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
       ...more
     })
   // A category's colour, as the look's rules set it, washed so the look's words read on it in both schemes.
-  const style = Look.styler(cx.look, "periodic")
   const wash = (fill: string | undefined): string => {
     if (fill === undefined) return "subtle"
     const token = `tint-${fill.replace(/\W/g, "")}`
@@ -145,7 +144,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   for (const e of model.elements) {
     const part = `elements/${e.id}`
     const { x, y } = at(e.row, e.column)
-    const fill = wash(style("elements", e.id, e, "node").fill)
+    const fill = wash(cx.style(part, "node").fill)
     used.set(e.category, fill)
     marks.push({
       _tag: "Rect",
@@ -219,6 +218,8 @@ const example: Model = {
 export const PeriodicTable = Diagram.make(Model, {
   name: "periodic",
   drawing,
+  // It washes a rule's fill itself, so the draw leaves the fill as washed.
+  draws: ["fill"],
   describe,
   guide: {
     use: "Elements placed by period and group, coloured by category.",

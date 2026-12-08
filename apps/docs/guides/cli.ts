@@ -1,5 +1,5 @@
 /**
- * The command line: the bin the package installs, checking in CI, fixing a file in place, a diff for review, the
+ * The command line: the bin `effect-diagram-cli` installs, checking in CI, fixing a file in place, a diff for review, the
  * types, parts and words of a drawing, and a PNG. Every example's code runs the bin in test/code.test.ts.
  */
 import { code, type Guide, page, section, shows, text } from "./guide.ts"
@@ -11,14 +11,14 @@ export const guide: Guide = {
       id: "cli",
       title: "The command line",
       lede: "Check every diagram in CI, fix a file in place, review what an edit changed and write PNGs, all with " +
-        "the command the package installs.",
+        "effect-diagram, the command the package effect-diagram-cli installs.",
       blocks: [
         section("ci", "Check every diagram in CI"),
         text(
           "ci-what",
           "`effect-diagram check <file>` prints its answer as JSON and exits 1 when the diagram has an error, so one " +
             "step fails a build on it. It reads Mermaid, JSON (`{ \"type\": ..., \"model\": ... }`) and the line " +
-            "form. In GitHub Actions, after `bun install`:"
+            "form. In GitHub Actions, with `effect-diagram-cli` among the dev dependencies, after `bun install`:"
         ),
         code("ci-step", "yaml", "- run: for f in docs/*.mmd; do bunx effect-diagram check \"$f\" || exit 1; done"),
         text(

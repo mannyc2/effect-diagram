@@ -5,8 +5,8 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import { escape } from "../../internal/keys.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
+import { escape } from "../../internal/model/keys.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import type * as Problem from "../../Problem.ts"
 import { XyChart as XyChartType } from "./index.ts"

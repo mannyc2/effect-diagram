@@ -9,20 +9,21 @@ now. Every claim was checked in both trees (the pinned 0.1.0-beta.0 and this bra
 ## Install and support
 
 ```sh
-bun add effect-diagram effect             # effect ~4.2.0; @effect/platform-bun comes with the package
+bun add effect-diagram effect             # effect ~4.2.0; the library needs nothing else
 bun add @resvg/resvg-wasm                 # only to write PNGs
+bun add -d effect-diagram-cli             # the command line, on Bun; @effect/platform-bun comes with it
 ```
 
 |                        | 0.1.0-beta.0                                                 | now                                                                                                                                                                             |
 | ---------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Effect                 | `effect` ~4.1.7                                              | `effect` ~4.2.0, a peer                                                                                                                                                         |
 | Effect UI              | `@effect/ui`, a snapshot from pkg.pr.new, an optional peer   | inside `effect` 4.2 (`effect/ui`): nothing to install                                                                                                                           |
-| `@effect/platform-bun` | an optional peer, for the bins                               | a dependency (the bin imports it first)                                                                                                                                         |
+| `@effect/platform-bun` | an optional peer, for the bins                               | a dependency of `effect-diagram-cli`, the command's own package (its bin imports it first); the library has none                                                                |
 | PNG                    | `@resvg/resvg-js` (native), an optional peer                 | `@resvg/resvg-wasm` (WASM), an optional peer                                                                                                                                    |
 | Fonts                  | `geist`, an optional peer                                    | Geist built in (a subset, "Geist ED", embedded in the SVG and PNG); `effect-diagram/fonts/geist` is the face                                                                    |
 | Lint                   | `effect-oxlint`, an optional peer, for `effect-diagram/lint` | gone (see "The lint plugin")                                                                                                                                                    |
 | TypeScript             | not stated (built with TypeScript 7.1 beta)                  | TypeScript 7 only: the declarations are checked with TypeScript 7 alone, in a project that installs the packed package (bundler and nodenext resolution, `skipLibCheck: false`) |
-| Runtimes               | the bins on Bun                                              | the library on Bun and Node (the tests run under Node, the yardstick measures both); the bin, `bin/effect-diagram.ts`, runs on Bun                                              |
+| Runtimes               | the bins on Bun                                              | the library on Bun and Node (the tests run under Node, the yardstick measures both); the command, the package `effect-diagram-cli` (bin `effect-diagram`), runs on Bun          |
 
 ## Mermaid text
 
@@ -109,7 +110,7 @@ and its `/model`, `/draw` and `/mermaid`). Import modules by path (`effect-diagr
 | 0.1.0-beta.0                                                                         | now                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `effect-diagram`                                                                     | the modules by path; the barrel's 23 namespaces are mapped below                                                                                                              |
-| `effect-diagram/types`                                                               | `effect-diagram/types/<type>`: the type (its Schema), with `/model`, `/draw` and `/mermaid`                                                                                   |
+| `effect-diagram/types`                                                               | `effect-diagram/types/<type>`: the type (its Schema), with `/model`, `/draw` and `/mermaid`; `effect-diagram/Types`: all 33 by folder (`Types.all`)                           |
 | `effect-diagram/mermaid`                                                             | `effect-diagram/Mermaid` (`read`, `write`, `make`) and each type's `effect-diagram/types/<type>/mermaid` codec                                                                |
 | `effect-diagram/formats`                                                             | `effect-diagram/Data`: JSON, JSON5, JSONC, YAML and TOML models, CSV rows, the line form                                                                                      |
 | `effect-diagram/drag`                                                                | `effect-diagram/Drag` (see "Drags")                                                                                                                                           |
@@ -130,31 +131,31 @@ and its `/model`, `/draw` and `/mermaid`). Import modules by path (`effect-diagr
 
 The 0.1.0-beta.0 barrel's namespaces:
 
-| `effect-diagram` namespace | now                                                                                                                                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Algorithm`                | `effect-diagram/Layout` (`Layout.Engines`; the engines `layered`, `tree`, `grid`, `radial`, `stress`, `rail`, `manual`)                                       |
-| `Channel`                  | `effect-diagram/Look` (what a rule sets: `Look.Rule`) and `Look.affects` (layout, paint or none)                                                              |
-| `Diff`                     | `effect-diagram/Agent` `diff` (by key: words, a patch, a picture) and `effect-diagram/Patch`                                                                  |
-| `Drawer`                   | `effect-diagram/Diagram` (`Diagram.draw`, `Diagram.responsive`, `Diagram.atWidths`)                                                                           |
-| `Figure`                   | `effect-diagram/Diagram` (a type is its Schema with members) and `effect-diagram/ui` `Figure`                                                                 |
-| `Font`                     | `effect-diagram/Text` (`TextMetrics`, `Fonts`, `layerBuiltin`, `layerTables`, `layerCanvas`) and `effect-diagram/FontFiles`                                   |
-| `Form`                     | `effect-diagram/Fit` (each type's forms, widest first, ending in a rail)                                                                                      |
-| `Format`                   | `effect-diagram/Data` and `effect-diagram/Mermaid`                                                                                                            |
-| `Guide`                    | each type's `guide` and `Agent.guide`                                                                                                                         |
-| `Limits`                   | the `too-large` problem, from `Kernel.Budget` and the readers' `maxSource` and `maxParts`                                                                     |
-| `Look`                     | `effect-diagram/Look` (palette, metrics and rules; `standard`, `print`, `contrast`, `sketch`, `mermaid`) and `effect-diagram/Layout` (rules beside the model) |
-| `Mark`                     | `effect-diagram/Scene` (marks with ids, roles and part keys)                                                                                                  |
-| `Motion`                   | `effect-diagram/Motion`                                                                                                                                       |
-| `Paint`                    | `effect-diagram/Svg` (`Svg.write`, `Svg.toCss`) and the look's palette                                                                                        |
-| `Panel`                    | none: a look's settings are its Schema (`Look.override`)                                                                                                      |
-| `Part`                     | `effect-diagram/Part` (collections and references on the Schema)                                                                                              |
-| `Picture`                  | `effect-diagram/Scene`                                                                                                                                        |
-| `Problem`                  | `effect-diagram/Problem` (one flat record: code, severity, pointer, message, a fix as a patch)                                                                |
-| `Rule`                     | `effect-diagram/Layout` (layout rules) and `Look.Rule` (paint rules)                                                                                          |
-| `Selector`                 | a rule's selection (`type`, `collection`, `role`, `ids`, `class`, `where`), in `Look`                                                                         |
-| `Svg`                      | `effect-diagram/Svg`                                                                                                                                          |
-| `Type`                     | `effect-diagram/Diagram` (`Diagram.make(Model, options)`)                                                                                                     |
-| `View`                     | `effect-diagram/ui` (`DiagramView`, `Responsive`) and `Svg.responsive`                                                                                        |
+| `effect-diagram` namespace | now                                                                                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Algorithm`                | `effect-diagram/Layout` (`Layout.Engines`; the engines `layered`, `tree`, `grid`, `radial`, `stress`, `rail`, `manual`)                             |
+| `Channel`                  | `effect-diagram/Look` (what a rule sets: `Look.Rule`) and `Look.affects` (layout, paint or none)                                                    |
+| `Diff`                     | `effect-diagram/Agent` `diff` (by key: words, a patch, a picture) and `effect-diagram/Patch`                                                        |
+| `Drawer`                   | `effect-diagram/Diagram` (`Diagram.draw`, `Diagram.responsive`, `Diagram.atWidths`)                                                                 |
+| `Figure`                   | `effect-diagram/Diagram` (a type is its Schema with members) and `effect-diagram/ui` `Figure`                                                       |
+| `Font`                     | `effect-diagram/Text` (`TextMetrics`, `Fonts`, `layerBuiltin`, `layerTables`, `layerCanvas`) and `effect-diagram/FontFiles`                         |
+| `Form`                     | `effect-diagram/Fit` (each type's forms, widest first, ending in a rail)                                                                            |
+| `Format`                   | `effect-diagram/Data` and `effect-diagram/Mermaid`                                                                                                  |
+| `Guide`                    | each type's `guide` and `Agent.guide`                                                                                                               |
+| `Limits`                   | the `too-large` problem, from `Kernel.Budget` and the readers' `maxSource` and `maxParts`                                                           |
+| `Look`                     | `effect-diagram/Look` (palette, metrics and rules; `standard`, `print`, `contrast`, `mermaid`) and `effect-diagram/Layout` (rules beside the model) |
+| `Mark`                     | `effect-diagram/Scene` (marks with ids, roles and part keys)                                                                                        |
+| `Motion`                   | `effect-diagram/Motion`                                                                                                                             |
+| `Paint`                    | `effect-diagram/Svg` (`Svg.write`, `Svg.toCss`) and the look's palette                                                                              |
+| `Panel`                    | none: a look's settings are its Schema (`Look.override`)                                                                                            |
+| `Part`                     | `effect-diagram/Part` (collections and references on the Schema)                                                                                    |
+| `Picture`                  | `effect-diagram/Scene`                                                                                                                              |
+| `Problem`                  | `effect-diagram/Problem` (one flat record: code, severity, pointer, message, a fix as a patch)                                                      |
+| `Rule`                     | `effect-diagram/Layout` (layout rules) and `Look.Rule` (paint rules)                                                                                |
+| `Selector`                 | a rule's selection (`type`, `collection`, `role`, `ids`, `class`, `where`), in `Look`                                                               |
+| `Svg`                      | `effect-diagram/Svg`                                                                                                                                |
+| `Type`                     | `effect-diagram/Diagram` (`Diagram.make(Model, options)`)                                                                                           |
+| `View`                     | `effect-diagram/ui` (`DiagramView`, `Responsive`) and `Svg.responsive`                                                                              |
 
 The 33 types moved from `effect-diagram/types`' namespaces (`Flowchart.Model`, `Flowchart.make`, `Flowchart.check`,
 `Flowchart.type`) to an entry each: `import { Flowchart } from "effect-diagram/types/flowchart"` is the Schema,
@@ -163,8 +164,9 @@ The 33 types moved from `effect-diagram/types`' namespaces (`Flowchart.Model`, `
 
 ## Command line
 
-The bin's commands are the agent's verbs, so the command line and the MCP server answer the same questions with the
-same JSON. A diagram file is JSON, Mermaid or the line form; YAML, TOML and JSON5 are read in code
+The command is its own package, `effect-diagram-cli`, whose bin is `effect-diagram`: `bunx effect-diagram <verb>`
+once it is installed, `bunx -p effect-diagram-cli effect-diagram <verb>` when it isn't. Its commands are the agent's
+verbs, so the command line and the MCP server answer the same questions with the same JSON. A diagram file is JSON, Mermaid or the line form; YAML, TOML and JSON5 are read in code
 (`effect-diagram/Data`).
 
 | 0.1.0-beta.0                             | now                                                                                                                                                                 |
@@ -540,12 +542,36 @@ own, written `<type>/<name>`. The table maps each old code by meaning; a code wi
 0.1.0-beta.0 coloured a drawing by a theme (`--theme light|dark|auto|none`, `Paint.css(scope, theme)`, the tones and
 `series-N` classes, and `board.css`). Now a look is data passed to every draw (`Diagram.draw(T)(model, { look })`):
 its palette (tokens such as `accent`, `edge`, `text2`, with a light and a dark value each), its metrics (font, sizes,
-spacing) and its rules (a selection and the style it sets). `Look.standard` is the default; `print`, `contrast`,
-`sketch` and `mermaid` are the others, and `Look.merge(look, override)` changes a few tokens (the `--look` flag takes
+spacing) and its rules (a selection and the style it sets). `Look.standard` is the default; `print`, `contrast`
+and `mermaid` are the others, and `Look.merge(look, override)` changes a few tokens (the `--look` flag takes
 an override as JSON). The scheme is the writer's choice, not the look's: `Svg.write(scene, { scheme })` with `light`
 (the default), `dark`, `auto` (the OS) or `attribute` (a `data-theme` on an ancestor), and `Svg.toCss` gives the
 palette as custom properties for a page. Contrast is a law: `testing.contrast(look)` holds a look's pairs at 4.5:1 for
 text and 3:1 for lines; venn, radar and xychart report an author's colour under those as `low-contrast`.
+
+A rule is painted the same way for every type, once, after the drawing: its fill, stroke (with its width and dash),
+opacity and text colour go on every mark of the parts it picks, of the role it names (any, when it names none), and
+`hidden` leaves them out. A type of your own (`Diagram.make`, `Diagram.draw(drawable)`) reads from
+`Diagram.Context.style` only what changes what it measures or places (`Look.Shaping`: text size, weight and face,
+shape, icon, line ends) and `hidden`, and names in `draws` the fields it honours itself: a shaping field it draws, or
+paint it derives from a rule (a wash of its fill), which the draw then leaves as drawn. A rule setting a shaping field
+the type does not draw is `unhonored`. A page with no Schema finds the parts its rules pick by each list in the model
+(by `id`, else `from->to`, else index), or by the `collections` its drawable declares.
+
+A type of your own can give some of its parts a style of its own (`Drawable.styles`, by part key: a fork's filled
+bar, a person's tone): it sits under the look's rules, and `Context.style` gives the two merged. In Venn diagrams,
+Mermaid `styles` entries now sit under look rules too (previously `styles` took precedence over look rules). A diagram's
+`collections` (how it keys its parts) is read from its catalog once, by `Diagram.make`. The graph types draw a rule's
+`shape` (sectioned nodes stay boxes and report `unhonored`), and architecture draws a rule's `icon` on its services and
+groups. `Look.sketch` is gone, as nothing drew it
+(`{ ...Look.standard, name: "sketch" }` names a look of your own), and so is a rule's presenter `state`, as nothing
+styled one; the live board still marks a part's state as `data-state`, for a page's CSS. A rule that names a state
+now applies at all times (a model's own look reports the field as `unknown-field`; the `--look` flag refuses it; the
+MCP/`Agent.draw` schema strips the unknown field), so delete it. A layout rule's id that names no part is kept as written, so a type's own line (xychart's `plot`) takes a
+nudge; a timeline or journey section's id names every run of the section; a selector picks gitgraph's implicit
+lanes. Unhonoured and unmet layout rules now carry the fix that removes them where no engine switch applies (charts,
+self-placed nudges, graph-kit `unmet`, and engine-level `unhonored` rules). Pie,
+sankey (nodes and links), quadrant and xychart's bars take a rule's `stroke` as their colour when it sets no `fill`.
 
 ## The lint plugin
 

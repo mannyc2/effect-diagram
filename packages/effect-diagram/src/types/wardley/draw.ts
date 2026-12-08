@@ -20,13 +20,13 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Dodge from "../../internal/dodge.ts"
-import * as D from "../../internal/draw.ts"
-import { counted, escape, keysOf } from "../../internal/keys.ts"
-import * as K from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
-import * as Scenes from "../../internal/scene.ts"
-import { nudge } from "../../internal/unhonored.ts"
+import * as Dodge from "../../internal/kits/dodge.ts"
+import * as D from "../../internal/kits/draw.ts"
+import { nudge } from "../../internal/kits/unhonored.ts"
+import { counted, escape, keysOf, list } from "../../internal/model/keys.ts"
+import { problem } from "../../internal/model/problem.ts"
+import * as Run from "../../internal/run/run.ts"
+import * as Scenes from "../../internal/scene/scene.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -36,7 +36,7 @@ type Node = Wardley["nodes"][number]
 type Pt = { x: number; y: number }
 type Spot = { readonly x: number; readonly top: number; readonly anchor: Scene.Text["anchor"] }
 
-const LINKS = { key: "links", id: "id", ends: ["from", "to"] as const }
+const LINKS = /*#__PURE__*/ list("links")
 const [R, SQUARE, PRESS, PAD, FORCE, HEAD, ARROW] = [6, 10, 24, 15, 60, 20, 7]
 const STAGES = ["Genesis", "Custom Built", "Product", "Commodity"]
 const RING = { build: "subtle", buy: "accentTint", outsource: "muted", market: "canvas" } as const
@@ -108,8 +108,8 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     fonts: {
       cap: D.fontOf(m, "caption"),
       body: D.fontOf(m, "body"),
-      bold: D.fontOf(m, "caption", 600),
-      strong: D.fontOf(m, "label", 600)
+      bold: D.fontOf(m, "caption", { weight: 600 }),
+      strong: D.fontOf(m, "label", { weight: 600 })
     },
     edge: { stroke: "edge", strokeWidth: m.stroke.border },
     X: (e: number) => (e / 100) * plotW,
@@ -229,22 +229,20 @@ const settle = (c: Canvas, t: Text.Box, spots: ReadonlyArray<Spot>, own?: string
 
 /** Words that cover something, said: where they had no clear spot, or where they were put (`where`). */
 const said = (c: Canvas, at: string, part: string, where?: string) =>
-  c.problems.push({
-    code: "overlap",
-    severity: "warning",
+  c.problems.push(problem(
+    "overlap",
     at,
-    message: where === undefined
+    where === undefined
       ? `${part}'s label has no spot clear of the lines, the marks, the other words and the axes`
       : `${part}'s label lies over a line, a mark, other words or an axis, ${where}`
-  })
+  ))
 
 /** The links' lines and arrowheads, and their words to place once every line and mark is down. */
 const links = (c: Canvas, p: Places): Array<() => void> => {
   const { box, fonts, model } = c
   const keys = keysOf(model.links, LINKS)
   const named: Array<() => void> = []
-  const omitted = (part: string, message: string) =>
-    c.problems.push({ code: "omitted", severity: "warning", at: `/${part}`, message })
+  const omitted = (part: string, message: string) => c.problems.push(problem("omitted", `/${part}`, message))
   model.links.forEach((l, k) => {
     const [a, b, part] = [p.pos.get(l.from), p.pos.get(l.to), `links/${keys[k]}`]
     if (a === undefined || b === undefined) return
@@ -337,11 +335,11 @@ const dot = (c: Canvas, p: Places, n: Node, x: number, y: number, part: string) 
       })
     }
   } else if (p.parts.has(n.id)) {
-    c.rect(`${part}#dot`, part, "decoration", [x - SQUARE / 2, y - SQUARE / 2, SQUARE, SQUARE], {
+    c.rect(`${part}#dot`, part, "node", [x - SQUARE / 2, y - SQUARE / 2, SQUARE, SQUARE], {
       fill: "canvas",
       ...edge
     })
-  } else c.ring(`${part}#dot`, part, "decoration", x, y, R, { fill: "canvas", ...edge })
+  } else c.ring(`${part}#dot`, part, "node", x, y, R, { fill: "canvas", ...edge })
   const r = n.sourcing !== undefined ? 2 * R : p.parts.has(n.id) ? SQUARE / 2 : R
   c.solid.push({ owner: n.id, box: [x - r, y - r, 2 * r, 2 * r] })
   if (n.inertia === true) {
@@ -425,7 +423,7 @@ const notes = (c: Canvas, p: Places) => {
     for (const [id, q] of p.pos) {
       if (q.x + R > x - 3 && q.x - R < x + t.width + 3 && q.y + R > top - 1 && q.y - R < top + t.height + 1) {
         const message = `${part} lies over nodes/${id}, where its author put it`
-        c.problems.push({ code: "overlap", severity: "warning", at: `/${part}`, message })
+        c.problems.push(problem("overlap", `/${part}`, message))
       }
     }
   })
@@ -522,20 +520,12 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
     slope = Math.min(1, Math.max(0.25, (nb.width - b.width) / (plotW - next)))
     ;[plotW, c] = [next, nc]
   }
-  const look = K.styled(
-    context.look,
-    "wardley",
-    () => c.parts,
-    model.look?.rules,
-    /^#dot$/,
-    /#(head|tail|evolve-head)$/
-  )
-  return Run.done(D.frameScene("wardley", m, context.measure, room, margin, b, look.paint(c.marks), {
+  return Run.done(D.frameScene("wardley", m, context.measure, room, margin, b, c.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     points: c.points,
     layout: c.layout,
-    fitProblems: [...c.problems, ...look.problems]
+    fitProblems: c.problems
   }))
 }
 
@@ -543,4 +533,10 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
 export const forms: ReadonlyArray<Fit.Form<Wardley>> = [{ name: "map", settings: () => ({}), tight: false }]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Wardley> = { name: "wardley", drawing, forms, engines: [] }
+export const drawable: Diagram.Drawable<Wardley> = {
+  name: "wardley",
+  drawing,
+  forms,
+  engines: [],
+  collections: [{ key: "nodes" }, LINKS, { key: "notes" }, { key: "annotations" }, { key: "forces" }]
+}

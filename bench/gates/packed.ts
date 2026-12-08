@@ -1,12 +1,13 @@
 /**
- * check-packed: the package as npm will ship it, used by a consumer (today's scripts/check-packed.sh, on bun).
+ * check-packed: each package as npm will ship it, used by a consumer (today's scripts/check-packed.sh, on bun).
  *
- *   bun bench/gates/packed.ts [--local] [--keep] [--tarball <file.tgz>]
+ *   bun bench/gates/packed.ts [--local] [--keep] [--tarball <file.tgz>]...
  *
- * 1. `bun pm pack` (its prepack builds dist/) and the tarball's file list against packages/<name>/etc/files.txt
- *    (`--local` rewrites the list after an intended change).
- * 2. A scratch consumer installs the tarball with Effect at the dev version, and bun imports every entry; the bin
- *    runs there with nothing else installed (a bare `bunx`), and a PNG names the optional peer it needs.
+ * 1. `bun pm pack` (its prepack builds dist/), or the `--tarball` given for it (`<name>-<version>.tgz`), and the
+ *    tarball's file list against packages/<name>/etc/files.txt (`--local` rewrites the list after an intended change).
+ * 2. A scratch consumer installs the tarball with Effect at the dev version, and the tarballs of the workspace's
+ *    packages it depends on (as a release publishes them together), and bun imports every entry; the bin runs there
+ *    with nothing else installed (a bare `bunx`), and a PNG names the optional peer it needs.
  * 3. TypeScript 7, the TypeScript effect-diagram supports for its consumers (the user's ruling), type-checks the
  *    installed package three ways, with skipLibCheck false: bundler resolution and nodenext, each over every entry
  *    with DOM (the views, `./ui` and `./ui/testing`, as soon as step 12 makes them); and the core entries without
@@ -16,14 +17,13 @@
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import { flag, hasFlag } from "../lib/cli.ts"
+import { hasFlag } from "../lib/cli.ts"
 import { entries, finish, packages, ROOT } from "../lib/workspace.ts"
 
 const local = hasFlag("--local")
 const keep = hasFlag("--keep")
-// --tarball <file>: check that archive (the one a release will publish) instead of packing one.
-const tarballArg = flag("--tarball")
-const given = tarballArg !== undefined ? path.resolve(tarballArg) : undefined
+// --tarball <file>, once per package: check those archives (the ones a release will publish) instead of packing.
+const given = process.argv.slice(2).flatMap((arg, at, all) => (all[at - 1] === "--tarball" ? [path.resolve(arg)] : []))
 const failures: Array<string> = []
 const notes: Array<string> = []
 const run = (cmd: ReadonlyArray<string>, cwd: string) => {
@@ -36,19 +36,25 @@ const isView = (subpath: string): boolean => subpath === "./ui" || subpath.start
 const effectVersion = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).devDependencies
   .effect as string
 
-for (const pkg of packages().filter((p) => p.json.private !== true)) {
+const published = packages().filter((p) => p.json.private !== true)
+const packs = fs.mkdtempSync(path.join(os.tmpdir(), "ed-packs-"))
+// 1. Every tarball first, since a package's consumer installs those of the packages it depends on.
+const tarballs = new Map<string, string>()
+for (const pkg of published) {
+  const named = `${pkg.name}-${pkg.json.version}.tgz`
+  const packed = given.length > 0
+    ? { code: given.some((file) => path.basename(file) === named) ? 0 : 1, text: given.join("\n") }
+    : run([process.execPath, "pm", "pack", "--destination", packs, "--quiet"], pkg.dir)
+  const tarball = packed.text.split("\n").map((line) => line.trim()).filter((line) => line.endsWith(named)).pop()
+  if (packed.code !== 0 || tarball === undefined) failures.push(`${pkg.name}: no ${named}\n${packed.text}`)
+  else tarballs.set(pkg.name, path.isAbsolute(tarball) ? tarball : path.join(packs, path.basename(tarball)))
+}
+for (const pkg of published) {
+  const tgz = tarballs.get(pkg.name)
+  if (tgz === undefined) continue
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "ed-packed-"))
   try {
-    // 1. The tarball and its file list.
-    const packed = given !== undefined
-      ? { code: 0, text: given }
-      : run([process.execPath, "pm", "pack", "--destination", work, "--quiet"], pkg.dir)
-    const tarball = packed.text.split("\n").map((line) => line.trim()).filter((line) => line.endsWith(".tgz")).pop()
-    if (packed.code !== 0 || tarball === undefined) {
-      failures.push(`${pkg.name}: bun pm pack failed\n${packed.text}`)
-      continue
-    }
-    const tgz = path.isAbsolute(tarball) ? tarball : path.join(work, path.basename(tarball))
+    // 1. Its file list.
     const listed = run(["tar", "-tzf", tgz], work).text.split("\n").map((line) => line.replace(/^package\//, ""))
       .filter((line) => line !== "" && !line.endsWith("/")).sort()
     const listFile = path.join(pkg.dir, "etc/files.txt")
@@ -65,14 +71,22 @@ for (const pkg of packages().filter((p) => p.json.private !== true)) {
     }
     notes.push(`${pkg.name}: ${listed.length} files, ${fs.statSync(tgz).size} B tarball`)
 
-    // 2. A consumer installs it and imports every entry.
+    // 2. A consumer installs it, with the workspace's packages it depends on from their tarballs, not the registry.
     const consumer = path.join(work, "consumer")
     fs.mkdirSync(consumer)
+    const siblings = Object.keys(pkg.json.dependencies ?? {}).flatMap((name) => {
+      const file = tarballs.get(name)
+      return file === undefined ? [] : [[name, file] as const]
+    })
+    const overrides = Object.fromEntries(siblings.map(([name, file]) => [name, `file:${file}`]))
     fs.writeFileSync(
       path.join(consumer, "package.json"),
-      `${JSON.stringify({ name: "consumer", private: true, type: "module" })}\n`
+      `${JSON.stringify({ name: "consumer", private: true, type: "module", overrides })}\n`
     )
-    const added = run([process.execPath, "add", "--silent", tgz, `effect@${effectVersion}`], consumer)
+    const added = run(
+      [process.execPath, "add", "--silent", tgz, ...siblings.map(([, file]) => file), `effect@${effectVersion}`],
+      consumer
+    )
     if (added.code !== 0) {
       failures.push(`${pkg.name}: the consumer could not install the tarball\n${added.text}`)
       continue
@@ -88,9 +102,11 @@ for (const pkg of packages().filter((p) => p.json.private !== true)) {
     )
     const imported = run([process.execPath, "imports.ts"], consumer)
     if (imported.code !== 0) failures.push(`${pkg.name}: bun could not import every entry\n${imported.text}`)
-    else {notes.push(
+    else if (specifiers.length > 0) {
+      notes.push(
         `${pkg.name}: bun imports ${specifiers.length} entries (names per entry ${imported.text.split("\n").pop()})`
-      )}
+      )
+    }
 
     // 2b. The bin with nothing but the package and its peer `effect` (a bare `bunx effect-diagram`): it runs and
     // serves every type, and a PNG, whose rasterizer is the optional peer this consumer lacks, fails naming it.
@@ -108,7 +124,9 @@ for (const pkg of packages().filter((p) => p.json.private !== true)) {
       } else notes.push(`${pkg.name}: \`${name}\` runs with only effect installed (${count} types; no PNG names resvg)`)
     }
 
-    // 3. TypeScript 7 consumers: every entry with DOM, by two resolutions; the core without DOM.
+    // 3. TypeScript 7 consumers: every entry with DOM, by two resolutions; the core without DOM. A package with no
+    // entries (the command's) has none to check.
+    if (specifiers.length === 0) continue
     const use = (file: string, from: ReadonlyArray<string>): void =>
       fs.writeFileSync(
         path.join(consumer, file),
@@ -181,5 +199,7 @@ for (const pkg of packages().filter((p) => p.json.private !== true)) {
     else fs.rmSync(work, { recursive: true, force: true })
   }
 }
+if (keep) console.log(`  kept ${packs}`)
+else fs.rmSync(packs, { recursive: true, force: true })
 for (const line of notes) console.log(`  ${line}`)
 finish("check-packed", failures, `${notes.length} checks`)

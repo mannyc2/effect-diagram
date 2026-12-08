@@ -5,8 +5,8 @@
  * @since 1.0.0
  */
 import type * as Drag from "../../Drag.ts"
-import { valueSpec } from "../../internal/dragGen.ts"
-import { escape } from "../../internal/keys.ts"
+import { valueSpec } from "../../internal/board/dragGen.ts"
+import { escape } from "../../internal/model/keys.ts"
 import type { QuadrantChart } from "./model.ts"
 
 export const drag: Drag.Override<QuadrantChart> = (generated, model, part) => {

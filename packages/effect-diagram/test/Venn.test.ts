@@ -189,7 +189,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
     }))
 
   it.effect(
-    "paints a set's circle, an overlap and words from look rules under the styles, hides a part, and says what it does not draw",
+    "paints a set's circle, an overlap and words from look rules over the styles, hides a part, and says what it does not draw",
     () =>
       Effect.gen(function*() {
         const look = {
@@ -212,7 +212,8 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
         const paint = (id: string) => mark(scene, id).paint
         expect(paint("sets/A")).toMatchObject({ fill: "danger", opacity: 0.5 })
         expect(paint("sets/A.outline")).toMatchObject({ fill: "none", stroke: "accentLine", dash: [3, 2] })
-        expect(paint("sets/B")?.fill).toBe("#336699")
+        // A style is the drawing's own paint, as a type's own colours are: the look's rules paint over it.
+        expect(paint("sets/B")?.fill).toBe("danger")
         expect(paint("sets/A.label")?.fill).toBe("accent")
         expect(paint("overlaps/#0")?.fill).toBe("warning")
         expect(scene.marks.some((k) => k.part === "texts/t")).toBe(false)

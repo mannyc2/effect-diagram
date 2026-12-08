@@ -21,10 +21,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Compose from "../../internal/compose.ts"
-import * as Needs from "../../internal/needs.ts"
+import * as Needs from "../../internal/kits/needs.ts"
+import * as Compose from "../../internal/layout/compose.ts"
 import type * as Layout from "../../Layout.ts"
-import { drawingOf, known, needsOf } from "./drawing.ts"
+import { drawingOf, DRAWS, known, needsOf } from "./drawing.ts"
 import type { Flowchart } from "./model.ts"
 
 export const drawing: Diagram.Drawing<Flowchart> = /*#__PURE__*/ drawingOf("flowchart", known)
@@ -50,4 +50,4 @@ export const engines: ReadonlyArray<Layout.Engine> = [
 ]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Flowchart> = { name: "flowchart", drawing, forms, engines }
+export const drawable: Diagram.Drawable<Flowchart> = { name: "flowchart", drawing, forms, engines, draws: DRAWS }

@@ -16,12 +16,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/chart.ts"
-import { cheapest, hits, type Rect as Box } from "../../internal/dodge.ts"
-import { escape, keysOf as partKeys } from "../../internal/keys.ts"
-import * as Looks from "../../internal/look.ts"
-import * as Run from "../../internal/run.ts"
-import * as Scenes from "../../internal/scene.ts"
+import * as Chart from "../../internal/kits/chart.ts"
+import { cheapest, hits, type Rect as Box } from "../../internal/kits/dodge.ts"
+import { escape, keysOf as partKeys } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
+import * as Scenes from "../../internal/scene/scene.ts"
+import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -137,7 +137,7 @@ type Ctx = {
   font: Text.Font
   line: number
   g: number
-  style: ReturnType<typeof Looks.styler>
+  style: Look.Styles
   ink: Chart.Paints
 }
 
@@ -219,7 +219,7 @@ const paintSankey = (
 ) => {
   const series = ink.series(model.nodes.map(() => "bar"))
   const colours = model.nodes.map((n, i) =>
-    style("nodes", n.name, n, "node").fill ?? Chart.cssColor(n.color) ?? series[i]?.colour ?? "accent"
+    Chart.colourOf("bar", style(`nodes/${n.name}`, "node"), n.color, series[i]?.colour)
   )
   const fixed = model.linkColor && !LINKS.includes(model.linkColor) ? Chart.cssColor(model.linkColor) : undefined
   const [marks, words, problems]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<Problem.Problem>] = [
@@ -231,9 +231,9 @@ const paintSankey = (
     const [l, f] = [model.links[k], flows[k]]
     if (l === undefined || f === undefined) return
     const [key, part] = [keys[k] ?? "", `links/${keys[k] ?? ""}`]
-    const st = style("links", key, l, "edge")
+    const st = style(part, "edge")
     if (st.hidden === true) return
-    const colour = st.fill ?? fixed ?? colours[model.linkColor === "target" ? f.target : f.source] ?? "accent"
+    const colour = Chart.colourOf("bar", st, fixed, colours[model.linkColor === "target" ? f.target : f.source])
     const [half, x0, x1] = [
       Math.max(p.thickness, 1) / 2,
       ox + (placed.nodes[f.source]?.x ?? 0) + nodeWidth,
@@ -248,7 +248,7 @@ const paintSankey = (
   })
   placed.nodes.forEach((p, i) => {
     const [n, label] = [model.nodes[i], labels[i]]
-    if (n === undefined || label === undefined || style("nodes", n.name, n, "node").hidden === true) return
+    if (n === undefined || label === undefined || style(`nodes/${n.name}`, "node").hidden === true) return
     const tags = { part: `nodes/${n.name}`, key: n.name, row: i }
     const bar = { x: ox + p.x, y: oy + p.y, width: nodeWidth, height: Math.max(p.height, 1) }
     const mk = Chart.rect(tags.part, "node", bar, { fill: colours[i] ?? "accent" }, tags, Math.min(2, bar.height / 2))
@@ -266,7 +266,7 @@ const paintSankey = (
 
 export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
   const { look, measure, settings } = context
-  const [m, style, ink, keys] = [look.metrics, Looks.styler(look, "sankey"), Chart.paints(look), keysOf(model.links)]
+  const [m, style, ink, keys] = [look.metrics, context.style, Chart.paints(look), keysOf(model.links)]
   const g = m.space.grid
   const parts = [
     ...model.nodes.map((n) => ({ collection: "nodes", key: n.name, element: n })),
@@ -319,5 +319,8 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
 /** One form: the chart gives up width to its room. */
 export const forms: ReadonlyArray<Fit.Form<Sankey>> = [{ name: "flow", settings: () => ({}), tight: false }]
 
+/** How its parts are keyed, which a page with no catalog cannot guess. */
+const collections = [{ key: "nodes", id: "name" }, { key: "links", ends: ["source", "target"] }] as const
+
 /** The Schema-free members: `Diagram.draw(drawable)` draws a Sankey diagram; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Sankey> = { name: "sankey", drawing, forms, engines: [], lint }
+export const drawable: Diagram.Drawable<Sankey> = { name: "sankey", drawing, forms, engines: [], lint, collections }

@@ -4,8 +4,8 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import { keysOf } from "../../internal/keys.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
+import { keysOf, list } from "../../internal/model/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -33,7 +33,7 @@ const init = () => ({
 type State = ReturnType<typeof init>
 type Cx = Grammar.Context<State>
 
-const EDGES = { key: "edges", id: "id", ends: ["from", "to"] as const }
+const EDGES = /*#__PURE__*/ list("edges")
 
 // dprint-ignore: shape alias table
 const TABLE = `box=rect proc process rectangle square squareRect;round=rounded event roundedRect;stadium=terminal pill;

@@ -8,12 +8,13 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Compose from "../../internal/compose.ts"
-import * as D from "../../internal/draw.ts"
-import * as Kit from "../../internal/graph.ts"
-import { counted } from "../../internal/keys.ts"
-import * as Run from "../../internal/run.ts"
-import { kidsOf } from "../../internal/tree.ts"
+import * as D from "../../internal/kits/draw.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import { kidsOf } from "../../internal/kits/tree.ts"
+import * as Compose from "../../internal/layout/compose.ts"
+import { counted } from "../../internal/model/keys.ts"
+import { problem } from "../../internal/model/problem.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -22,11 +23,12 @@ import type { TreeView } from "./model.ts"
 
 type Entry = TreeView["entries"][number]
 
-/** Directories bold, a highlighted entry tinted; an author's rule on the same entries wins. */
-const RULES: ReadonlyArray<Look.Rule> = [
-  { when: { where: { kind: { is: "directory" } } }, set: { weight: 600 } },
-  { when: { role: "node", class: "highlight" }, set: { fill: "accentTint", stroke: "accentTint" } }
-]
+/** Directories bold, a highlighted entry tinted, under the author's rules. */
+const [DIRECTORY, HIGHLIGHT]: readonly [Look.Style, Look.Style] = [{ weight: 600 }, {
+  fill: "accentTint",
+  stroke: "accentTint"
+}]
+const lit = (e: Entry) => (e.class ?? "").split(/\s+/).includes("highlight")
 
 /** Alt text: the counts, then the tree as an indented list. */
 export const describe = (model: TreeView): string => {
@@ -63,14 +65,7 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, w
     width = Math.max(width, x + box.width + margin)
   }
   const icons = model.entries.flatMap((e): Array<Problem.Problem> =>
-    e.icon === undefined
-      ? []
-      : [{
-        code: "omitted",
-        severity: "warning",
-        at: `/entries/${e.id}/icon`,
-        message: `${e.id}'s icon is kept, not drawn`
-      }]
+    e.icon === undefined ? [] : [problem("omitted", `/entries/${e.id}/icon`, `${e.id}'s icon is kept, not drawn`)]
   )
   return {
     ...scene,
@@ -87,7 +82,7 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
     id: e.id,
     element: e,
     label: e.name ?? e.id,
-    shape: (e.class ?? "").split(/\s+/).includes("highlight") ? "round" : "text"
+    shape: lit(e) ? "round" : "text"
   }))
   const edges = Array.from(kids).flatMap(([p, list]) =>
     p === undefined ? [] : list.map((e) => ({
@@ -105,8 +100,7 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
   const m = context.look.metrics
   const look: Look.Look = {
     ...context.look,
-    metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] } },
-    rules: [...RULES, ...context.look.rules]
+    metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] } }
   }
   const description = model.description ?? describe(model)
   const spec = { type: "treeView", title: model.title, description, nodes, edges, groups: [] }
@@ -135,4 +129,15 @@ export const forms: ReadonlyArray<Fit.Form<TreeView>> = [
 /** The tree engine first (the default), then layered and manual, for a model that names one. */
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.tree, Compose.layered, Compose.manual]
 
-export const drawable: Diagram.Drawable<TreeView> = { name: "treeView", drawing, forms, engines }
+export const drawable: Diagram.Drawable<TreeView> = {
+  name: "treeView",
+  drawing,
+  forms,
+  engines,
+  draws: Kit.DRAWS,
+  styles: (model) =>
+    model.entries.flatMap((e) => {
+      const own = { ...(e.kind === "directory" ? DIRECTORY : {}), ...(lit(e) ? HIGHLIGHT : {}) }
+      return Object.keys(own).length === 0 ? [] : [[`entries/${e.id}`, own] as const]
+    })
+}

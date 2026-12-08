@@ -8,7 +8,7 @@
  */
 import * as Graph from "effect/Graph"
 import type * as Diagram from "./Diagram.ts"
-import * as Keys from "./internal/keys.ts"
+import * as Keys from "./internal/model/keys.ts"
 import type * as Part from "./Part.ts"
 
 const memos = /*#__PURE__*/ new WeakMap<Part.Catalog, WeakMap<object, Graph.DirectedGraph<Part.Ref, Part.Ref>>>()
@@ -18,7 +18,7 @@ const memos = /*#__PURE__*/ new WeakMap<Part.Catalog, WeakMap<object, Graph.Dire
  * @stability unstable
  */
 export const of = <M, E>(self: Diagram.Diagram<M, E>) => {
-  const colls = Keys.collsOf(self.catalog)
+  const colls = self.collections
   const targets = new Set(self.catalog.refs.flatMap((r) => r.to))
   const edgeColls = colls.flatMap((coll) => {
     if (coll.ends === undefined) return []

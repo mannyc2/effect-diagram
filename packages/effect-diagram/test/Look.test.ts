@@ -1,14 +1,14 @@
-/** Look: the five looks audit clean, derive and tint keep contrast, merge and combine, affects, the styler, the codec. */
+/** Look: the four looks audit clean, derive and tint keep contrast, merge and combine, affects, the styler, the codec. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
 import * as Testing from "effect-diagram/testing"
 import * as Schema from "effect/Schema"
-import * as Color from "../src/internal/color.ts"
-import * as Looks from "../src/internal/look.ts"
+import * as Color from "../src/internal/look/color.ts"
+import * as Looks from "../src/internal/look/look.ts"
 
-const looks = [Look.standard, Look.print, Look.contrast, Look.sketch, Look.mermaid]
+const looks = [Look.standard, Look.print, Look.contrast, Look.mermaid]
 
-describe("the five looks", () => {
+describe("the four looks", () => {
   it("audit to nothing, and pass the contrast law with every CSS colour name tinted", () => {
     for (const look of looks) {
       expect(Look.audit(look), look.name).toEqual([])
@@ -109,7 +109,8 @@ describe("merging", () => {
   })
 
   it("says which half a change touched", () => {
-    expect(Look.affects(Look.standard, Look.sketch)).toBe("redraw")
+    const shaped = Look.merge(Look.standard, { shapes: { tri: { path: "M0 0L1 0L0 1Z" } } })
+    expect(Look.affects(Look.standard, shaped)).toBe("redraw")
     expect(Look.affects(Look.standard, Look.contrast)).toBe("layout")
     expect(Look.affects(Look.standard, { ...Look.standard })).toBe("none")
     expect(Look.affects(Look.standard, Look.merge(Look.standard, { light: { accent: "#000000" } }))).toBe("paint")
@@ -192,8 +193,7 @@ describe("Look.styler", () => {
     const look = Look.merge(Look.standard, {
       rules: [
         { when: { ids: ["a"] }, set: { fill: "danger" } },
-        { when: { role: "node" }, set: { fill: "accent", stroke: "edge" } },
-        { when: { role: "node", state: "hovered" }, set: { fill: "warning" } }
+        { when: { role: "node" }, set: { fill: "accent", stroke: "edge" } }
       ]
     })
     const style = Look.styler(look, "flowchart")

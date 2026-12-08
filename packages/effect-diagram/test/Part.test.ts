@@ -7,7 +7,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as Keys from "../src/internal/keys.ts"
+import * as Keys from "../src/internal/model/keys.ts"
 import { example, Toy } from "./toy.ts"
 
 describe("Part.catalog", () => {

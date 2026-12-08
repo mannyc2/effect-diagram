@@ -6,8 +6,8 @@
  *
  * @since 1.0.0
  */
-import { keysOf, pointer } from "../../internal/keys.ts"
-import { problem } from "../../internal/order.ts"
+import { keysOf, pointer } from "../../internal/model/keys.ts"
+import { problem, removable } from "../../internal/model/problem.ts"
 import type * as Problem from "../../Problem.ts"
 import type { GitGraph } from "./model.ts"
 
@@ -38,8 +38,7 @@ export const plan = (m: GitGraph): Plan => {
   const history = new Map<string, Array<number>>(ids.map((id) => [id, []]))
   m.commits.forEach((c, i) => history.get(c.branch)?.push(i))
   const problems: Array<Problem.Problem> = []
-  const drop = (at: string, message: string) =>
-    problems.push(problem(`gitGraph/refused`, "warning", at, message, { fix: [{ op: "remove", path: at }] }))
+  const drop = (at: string, message: string) => problems.push(removable("gitGraph/refused", at, message))
   const at = new Map<string, number>()
   for (const b of m.branches) {
     if (b.from === undefined) continue
@@ -76,7 +75,7 @@ export const plan = (m: GitGraph): Plan => {
       drop(`${path}/pick`, `commit ${keys[i]} picks ${c.pick}, which is no earlier commit on another branch`)
     } else if (picks && (m.commits[j]?.merge !== undefined) !== (c.parent !== undefined)) {
       const message = `commit ${keys[i]} picks ${c.pick}: a parent is named for a merge, and only for one`
-      if (c.parent === undefined) problems.push(problem(`gitGraph/refused`, "warning", path, message))
+      if (c.parent === undefined) problems.push(problem(`gitGraph/refused`, path, message))
       else drop(`${path}/parent`, message)
     } else if (c.parent !== undefined && !(picks && parents[j]?.includes(keys.indexOf(c.parent)))) {
       drop(`${path}/parent`, `commit ${keys[i]} takes ${c.parent}, no parent of a commit it picks`)
@@ -91,7 +90,7 @@ export const plan = (m: GitGraph): Plan => {
     else if (first !== undefined) {
       const message = `commit ${keys[i]} has the id ${said}, as commit ${first} does: Mermaid keeps only the later`
       const fix = c.label === undefined ? {} : { fix: [{ op: "remove" as const, path: `${path}/label` }] }
-      problems.push(problem("gitGraph/same-id", "warning", path, message, fix))
+      problems.push(problem("gitGraph/same-id", path, message, fix))
     }
   })
   const tips = new Map(lanes.map((id) => [id, head(id)]))

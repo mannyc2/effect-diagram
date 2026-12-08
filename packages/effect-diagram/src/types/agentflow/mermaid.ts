@@ -5,7 +5,7 @@
  */
 import * as Schema from "effect/Schema"
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"

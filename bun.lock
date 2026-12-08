@@ -15,6 +15,7 @@
         "dprint": "0.66.1",
         "effect": "4.2.0",
         "effect-diagram": "workspace:*",
+        "effect-diagram-cli": "workspace:*",
         "happy-dom": "21.0.4",
         "oxlint": "1.96.0",
         "puppeteer-core": "26.0.0",
@@ -28,6 +29,7 @@
       "dependencies": {
         "effect": "4.2.0",
         "effect-diagram": "workspace:*",
+        "effect-diagram-cli": "workspace:*",
       },
       "devDependencies": {
         "@resvg/resvg-wasm": "2.6.2",
@@ -36,11 +38,23 @@
     "packages/effect-diagram": {
       "name": "effect-diagram",
       "version": "0.1.0-beta.0",
+      "peerDependencies": {
+        "@resvg/resvg-wasm": "^2.6.2",
+        "effect": "~4.2.0",
+      },
+      "optionalPeers": [
+        "@resvg/resvg-wasm",
+      ],
+    },
+    "packages/effect-diagram-cli": {
+      "name": "effect-diagram-cli",
+      "version": "0.1.0-beta.0",
       "bin": {
         "effect-diagram": "./bin/effect-diagram.ts",
       },
       "dependencies": {
         "@effect/platform-bun": "~4.2.0",
+        "effect-diagram": "workspace:*",
       },
       "peerDependencies": {
         "@resvg/resvg-wasm": "^2.6.2",
@@ -315,6 +329,8 @@
     "effect": ["effect@4.2.0", "", {}, "sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ=="],
 
     "effect-diagram": ["effect-diagram@workspace:packages/effect-diagram"],
+
+    "effect-diagram-cli": ["effect-diagram-cli@workspace:packages/effect-diagram-cli"],
 
     "effect-diagram-docs": ["effect-diagram-docs@workspace:apps/docs"],
 

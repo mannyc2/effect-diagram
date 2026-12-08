@@ -13,9 +13,9 @@
  * @since 1.0.0
  */
 import type * as Diagram from "../../Diagram.ts"
-import * as Kit from "../../internal/graph.ts"
-import * as Cards from "../../internal/graphCards.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted, keysOf, list } from "../../internal/model/keys.ts"
 import type * as Problem from "../../Problem.ts"
 import type { AgentFlow } from "./model.ts"
 
@@ -74,7 +74,7 @@ export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
     const box = hidden(steps.has(id) ? steps.get(id)?.flow : id)
     return box !== undefined ? `flows/${box}` : steps.has(id) ? `steps/${id}` : key(id)
   }
-  const keys = keysOf(model.lines, { key: "lines", id: "id", ends: ["from", "to"] as const })
+  const keys = keysOf(model.lines, list("lines"))
   const edges = model.lines.flatMap((l, i): Array<Kit.EdgeSpec> => {
     const [from, to, k = ""] = [end(l.from), end(l.to), keys[i]]
     if (from === undefined || to === undefined) omit(`/lines/${k}`, `the line ${k} names no part; it is not drawn`)
@@ -94,4 +94,4 @@ export const forms = Kit.forms
 export const engines = Kit.engines
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<AgentFlow> = { name: "agentflow", drawing, forms, engines }
+export const drawable: Diagram.Drawable<AgentFlow> = { name: "agentflow", drawing, forms, engines, draws: Kit.DRAWS }

@@ -15,9 +15,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/graph.ts"
-import * as Cards from "../../internal/graphCards.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted, keysOf, list } from "../../internal/model/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { ErDiagram } from "./model.ts"
@@ -67,7 +67,7 @@ export const drawing: Diagram.Drawing<ErDiagram> = (model, context) => {
       return [a.type, a.name, ...(a.comment === undefined ? (k === "" ? [] : [k]) : [k, a.comment])]
     })]
   }))
-  const keys = keysOf(model.relationships, { key: "relationships", id: "id", ends: ["from", "to"] })
+  const keys = keysOf(model.relationships, list("relationships"))
   const edges = model.relationships.flatMap((r, i): Array<Kit.EdgeSpec> => {
     const [id, from, to] = [keys[i] ?? "", end(r.from), end(r.to)]
     if (from === undefined || to === undefined) {
@@ -100,4 +100,4 @@ export const forms: ReadonlyArray<Fit.Form<ErDiagram>> = Kit.forms
 
 export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 
-export const drawable: Diagram.Drawable<ErDiagram> = { name: "er", drawing, forms, engines }
+export const drawable: Diagram.Drawable<ErDiagram> = { name: "er", drawing, forms, engines, draws: Kit.DRAWS }

@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url"
 import { prepareExample } from "../../src/draw.ts"
 import misspelt from "../check-misspelt-node.ts"
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
+const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
 const json = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 const Checked = Schema.fromJsonString(Schema.Struct({
   problems: Schema.Array(

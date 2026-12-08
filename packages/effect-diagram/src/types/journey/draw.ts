@@ -21,9 +21,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted, keysOf, pointer } from "../../internal/keys.ts"
-import * as K from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
+import * as K from "../../internal/kits/order.ts"
+import { counted, keysOf, pointer } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -35,7 +35,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   const margin = K.marginOf(m, room)
   const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
   const [px, py, step, gap] = [3 * grid, 2 * grid, 5 * grid, { x: (stacked ? 6 : 3) * grid, y: 4 * grid }]
-  const fonts = { name: K.fontOf(m, "body", 600), small: K.fontOf(m, "caption") }
+  const fonts = { name: K.fontOf(m, "body", { weight: 600 }), small: K.fontOf(m, "caption") }
   const [em, ts, sections, measure] = [fonts.name.size, model.tasks, model.sections ?? [], K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const keys = keysOf(ts, { key: "tasks", id: "id" })
@@ -82,15 +82,11 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
     const size = stacked ? { width: band, height: ch } : { width: colW, height: band }
     items.push({ id: `${lineOf(i)}/score`, ...on(lineOf(i), "mood"), ...size })
   }
-  const ids = (id: string) => {
-    const [i, own] = [keys.indexOf(id), runs.filter((r) => r.section === id).map((r) => r.line)]
-    return i >= 0 ? [lineOf(i)] : own.length > 0 ? own : /^(tasks|sections)\//.test(id) ? [id] : []
-  }
-  const keyed: K.Keyed = [
-    ...sections.map((s) => ["sections", s.id, s, `sections/${s.id}`] as const),
-    ...ts.map((t, i) => ["tasks", keys[i] ?? "", t, lineOf(i)] as const)
-  ]
-  const names = K.namer("journey", ids, keyed)
+  // A section drawn in runs is named by each.
+  const names = K.namer("journey", [
+    ...ts.map((t, i) => ["tasks", keys[i] ?? "", t, lineOf(i)] as const),
+    ...runs.map((r) => ["sections", r.section, sections.find((s) => s.id === r.section), r.line] as const)
+  ])
   const tracks: Track.Tracks = stacked
     ? { x: ["tasks", "mood"], y: major, gap }
     : { x: major, y: [...(runs.length > 0 ? ["sections"] : []), "tasks", "mood"], gap }
@@ -132,7 +128,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
       stroke: s >= 4 ? "accentLine" : s <= 2 ? "danger" : "border",
       strokeWidth: m.stroke.emphasis
     }
-    marks.push(K.rect(`${part}/score/box`, "node", part, [cx - cw / 2, cy - chh / 2, cw, chh], ring, chh / 2))
+    marks.push(K.rect(`${part}/score/box`, "decoration", part, [cx - cw / 2, cy - chh / 2, cw, chh], ring, chh / 2))
     if (c !== undefined) {
       marks.push(K.text(`${part}/score`, part, "label", c, [cx, cy - c.box.height / 2], "text", "middle"))
     }
@@ -142,7 +138,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   }
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
-  return Run.done(K.finish("journey", context, size, [...behind, ...marks], () => keyed, model, desc, problems))
+  return Run.done(K.finish("journey", context, size, [...behind, ...marks], model, desc, problems))
 }
 
 /** A section with no tasks, and a score outside 1 to 5 (drawn at the nearer end). */
@@ -154,7 +150,7 @@ const lint = (model: Journey): ReadonlyArray<Problem.Problem> => {
       if (t.score >= 1 && t.score <= 5) return []
       const at = pointer(["tasks", keys[i] ?? String(i), "score"])
       const fix = [{ op: "replace" as const, path: at, value: t.score < 1 ? 1 : 5 }]
-      return [K.problem("journey/score", "warning", at, `${t.name} scores ${t.score}, outside 1 to 5`, { fix })]
+      return [K.problem("journey/score", at, `${t.name} scores ${t.score}, outside 1 to 5`, { fix })]
     })
   ]
 }

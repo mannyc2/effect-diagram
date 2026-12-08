@@ -1,0 +1,196 @@
+/**
+ * The look's rules, applied once for every type alike. The pipeline makes one `Styles` a draw, from the type's look,
+ * its collections and the model: the drawing reads from it what it measures or places (`Look.Shaping`: text size,
+ * weight and face, shape, icon, line ends) and `hidden`; after fitting, `paint` sets the rest on every mark by its
+ * part and role (fill and stroke, their width and dash, opacity, text colour), the chrome (title, axis, grid, legend)
+ * by rules that name its role, and leaves out what a rule hides. `unhonored` says each field a rule sets that the
+ * type does not draw. No Schema and no Effect.
+ */
+import type * as Look from "../../Look.ts"
+import type * as Problem from "../../Problem.ts"
+import type * as Scene from "../../Scene.ts"
+import * as Keys from "../model/keys.ts"
+import { removable } from "../model/problem.ts"
+import { lies } from "../scene/scene.ts"
+import * as Color from "./color.ts"
+import { colorOf, ordered, schemesOf, styler } from "./look.ts"
+
+/** What a rule sets that changes what is measured or placed (`Look.Shaping`): only a drawing can honour it. */
+const SHAPING: ReadonlyArray<Look.Shaping> = ["size", "weight", "font", "shape", "icon", "head", "tail"]
+type Styles = Look.Styles
+
+const NONE: Look.Style = {}
+/** A rule that names no part: a chrome mark (no part) takes it when it names the mark's role. */
+const partless = (w: Keys.Selector) =>
+  w.ids === undefined && w.class === undefined && w.where === undefined && w.collection === undefined
+
+/** One type's styles, with what `unhonored` asks of its model: whether a rule picks a part, and whether it has any. */
+export interface Resolved extends Styles {
+  readonly picks: (rule: Look.Rule) => boolean
+  readonly parted: boolean
+  /** Whether the type styles any part itself. */
+  readonly owned: boolean
+}
+
+/**
+ * The styles of one type's model: each part's element found by its key (`collection/key`, as `Keys.keysOf` keys
+ * it) in the collections the type keys, so `class` and `where` test the part's own fields; under the rules, the
+ * type's own style for a part (`Drawable.styles`).
+ */
+export const make = (
+  look: Look.Look,
+  type: string,
+  colls: ReadonlyArray<Keys.Coll>,
+  model: unknown,
+  own: Iterable<readonly [part: string, style: Look.Style]> = []
+): Resolved => {
+  const rules = ordered(look.rules)
+  const mine = new Map(own)
+  const memo = new Map<string, Look.Style>()
+  const parts = new Map<string, unknown>()
+  for (const c of rules.length === 0 ? [] : colls) {
+    const elements = Keys.elementsOf(model, c.key)
+    Keys.keysOf(elements, c).forEach((k, i) => parts.set(`${c.key}/${k}`, elements[i]))
+  }
+  const split = (part: string): readonly [string, string] => {
+    const at = part.indexOf("/")
+    return [at < 0 ? "" : part.slice(0, at), part.slice(at + 1)]
+  }
+  const of = styler(look, type)
+  // Chrome (no part) takes a rule only when it names the mark's role and no part.
+  const chrome = (role: string) =>
+    rules.reduce(
+      (out, { set, when: w }) => w.role === role && partless(w) && (w.type ?? type) === type ? { ...out, ...set } : out,
+      NONE
+    )
+  const styles = (part: string | undefined, role: string): Look.Style => {
+    const k = `${role}\u0000${part ?? ""}`
+    let out = rules.length === 0 && mine.size === 0 ? NONE : memo.get(k)
+    if (out === undefined) {
+      out = part === undefined ? chrome(role) : { ...mine.get(part), ...of(...split(part), parts.get(part), role) }
+      memo.set(k, out = Object.keys(out).length === 0 ? NONE : out)
+    }
+    return out
+  }
+  const picks = (r: Look.Rule) =>
+    Array.from(parts.keys()).some((part) => Keys.picks(r.when, type, ...split(part), parts.get(part)))
+  return Object.assign(styles, { rules, picks, parted: colls.length > 0, owned: mine.size > 0 })
+}
+
+/** A look rule's stroke width, a token or px, against the look's strokes. */
+export const widthOf = (m: Look.Metrics, w: Look.Style["strokeWidth"]): number | undefined =>
+  typeof w === "number" ? w : w === undefined ? undefined : m.stroke[w]
+
+/** Whether a colour reads on the canvas, 3:1, in each of the look's schemes. */
+const reads = (look: Look.Look, c: string) =>
+  schemesOf(look).every(([, p]) => (Color.ratio(colorOf(p, c) ?? c, colorOf(p, "canvas") ?? "") ?? 0) >= 3)
+
+/** Marks a rule leaves unpainted when it is not text: halos, ornaments and grips. */
+const KEPT = /*#__PURE__*/ new Set(["label", "decoration", "handle"])
+const shown = (c: unknown) => c !== undefined && c !== "none"
+const put = (p: Record<string, unknown>, k: string, v: unknown) => {
+  if (v !== undefined) p[k] = v
+}
+const isLine = (m: Scene.Mark) => m._tag === "Path" && !m.outline.closed
+const isShape = (m: Scene.Mark) => m._tag !== "Text" && m._tag !== "Icon"
+
+/** A mark no paint shows: one at opacity 0, or a shape with neither fill nor stroke (room, a press target). */
+const unseen = (m: Scene.Mark) =>
+  m.paint?.opacity === 0 || (isShape(m) && !isLine(m) && !shown(m.paint?.fill) && !shown(m.paint?.stroke))
+
+/**
+ * A shape or line painted from its style where it is drawn: its fill if it has one, its outline or line with the
+ * stroke's width and dash. A line end (an edge's shape that is not the part's own mark: a head, a rail's dot) takes
+ * its line's colour, as its fill too unless it is hollow (on the canvas). Whether a rule's fill now paints the shape.
+ */
+const shape = (m: Scene.Mark, p: Record<string, unknown>, s: Look.Style, metrics: Look.Metrics): boolean => {
+  const line = isLine(m)
+  const [fills, strokes] = [!line && shown(p["fill"]), p["stroke"] !== "canvas" && (line || shown(p["stroke"]))]
+  if (strokes) put(p, "stroke", s.stroke)
+  if (m.role === "edge" && !line && m.id !== m.part) {
+    if (fills && p["fill"] !== "canvas") put(p, "fill", s.stroke)
+    return false
+  }
+  if (fills) put(p, "fill", s.fill)
+  if (strokes) {
+    put(p, "strokeWidth", widthOf(metrics, s.strokeWidth))
+    put(p, "dash", s.dash)
+  }
+  return fills && s.fill !== undefined
+}
+
+/**
+ * Every mark painted from its style, but for the fields the type `draws` itself: text takes `color`, a shape or line
+ * its `fill` and `stroke` as drawn, every mark `opacity`. A mark whose style hides it is left out, an unseen one kept
+ * as it is, and words on a part whose shape a rule fills read on it (`ink`) unless a rule sets their colour.
+ */
+export const paint = (
+  scene: Scene.Scene,
+  styles: Resolved,
+  look: Look.Look,
+  draws: ReadonlyArray<keyof Look.Style>
+): Scene.Scene => {
+  if (styles.rules.length === 0 && !styles.owned) return scene
+  const skip = draws.filter((f) => !SHAPING.some((k) => k === f))
+  const own = (m: Scene.Mark): Look.Style => {
+    const s = styles(m.part, m.role)
+    if (skip.length === 0 || s === NONE) return s
+    const kept = Object.entries(s).filter(([f]) => !skip.some((k) => k === f))
+    return kept.length === 0 ? NONE : Object.fromEntries(kept)
+  }
+  const bodies = new Map<string | undefined, Array<Scene.Mark>>()
+  const painted = scene.marks.flatMap((m): Array<Scene.Mark> => {
+    const s = own(m)
+    if (s.hidden === true) return []
+    if (s === NONE || unseen(m)) return [m]
+    const p: Record<string, unknown> = { ...m.paint }
+    put(p, "opacity", s.opacity)
+    const mark = { ...m, paint: p }
+    const body = isShape(m) && !KEPT.has(m.role) && shape(m, p, s, look.metrics)
+    if (body && m.part !== undefined) bodies.set(m.part, [...(bodies.get(m.part) ?? []), mark])
+    return [mark]
+  })
+  // A colour chosen for the rule's fill stays off words beside that fill where it would not read (a rail's label).
+  const words = (m: Scene.Mark): Scene.Mark => {
+    const [s, on] = [own(m), bodies.get(m.part) ?? []]
+    const off = s.color !== undefined && s.fill !== undefined && !reads(look, s.color) && !lies(m, on)
+    const color = off ? undefined : s.color
+    const ink = color === undefined && on.length > 0 && (m.paint?.fill === undefined || m.paint.fill === "text")
+    return color === undefined && !ink ? m : { ...m, paint: { ...m.paint, fill: color ?? "ink" } }
+  }
+  return { ...scene, marks: painted.map((m) => (m._tag === "Text" ? words(m) : m)) }
+}
+
+/**
+ * Each field a rule sets that the type does not draw, as `unhonored` with a fix where the model's own look holds the
+ * rule (`own`, by path): a shaping field the drawing does not read (`draws`), and for a type with no parts, any rule
+ * for it. A rule that picks no part says nothing.
+ */
+export const unhonored = (
+  styles: Resolved,
+  type: string,
+  draws: ReadonlyArray<keyof Look.Style>,
+  own: ReadonlyArray<readonly [rule: Look.Rule, at: string]>,
+  scoped: ReadonlyArray<Look.Rule> = [],
+  marks: ReadonlyArray<Scene.Mark> = []
+): Array<Problem.Problem> => {
+  const out: Array<Problem.Problem> = []
+  const say = (at: string, message: string) => out.push(removable("unhonored", at, message))
+  const pathOf = (r: Look.Rule) => own.find(([o]) => o === r)?.[1] ?? ""
+  for (const r of styles.rules) {
+    const isChrome = partless(r.when) && r.when.role !== undefined && (r.when.type ?? type) === type &&
+      marks.some((m) => m.part === undefined && m.role === r.when.role)
+    if (!styles.parted && !isChrome) {
+      const at = pathOf(r)
+      if ((r.when.type ?? (at === "" && !scoped.includes(r) ? undefined : type)) === type) {
+        say(at, `a ${type} diagram has no parts, so a look rule for it sets nothing`)
+      }
+      continue
+    }
+    const undrawn = SHAPING.filter((f) => r.set[f] !== undefined && !draws.includes(f))
+    if (undrawn.length === 0 || (!isChrome && !styles.picks(r))) continue
+    const at = pathOf(r)
+    for (const f of undrawn) say(at === "" ? "" : `${at}/set/${f}`, `${type} does not draw a look rule's ${f}`)
+  }
+  return out
+}

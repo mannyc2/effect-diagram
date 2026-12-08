@@ -9,9 +9,10 @@
  * @since 1.0.0
  */
 import type * as Diagram from "./Diagram.ts"
-import { cuts } from "./internal/cuts.ts"
-import * as Keys from "./internal/keys.ts"
-import * as Run from "./internal/run.ts"
+import * as Keys from "./internal/model/keys.ts"
+import { problem, removable } from "./internal/model/problem.ts"
+import { cuts } from "./internal/run/cuts.ts"
+import * as Run from "./internal/run/run.ts"
 import type * as Kernel from "./Kernel.ts"
 import type * as Layout from "./Layout.ts"
 import type * as Patch from "./Patch.ts"
@@ -76,10 +77,8 @@ const tighterOf = (ws: Layout.Settings["spacing"]) =>
     : { node: Math.min(ws.node ?? TIGHT.node, TIGHT.node), rank: Math.min(ws.rank ?? TIGHT.rank, TIGHT.rank) }
 
 /** An authored key that keeps the drawing from fitting, with the fix that removes it. */
-const tooNarrow = (key: string): Problem.Problem => {
-  const [at, message] = [`/layout/${key}`, `${key} keeps the drawing from fitting`]
-  return { code: "too-narrow", severity: "warning", at, message, fix: [{ op: "remove", path: at }] }
-}
+const tooNarrow = (key: string): Problem.Problem =>
+  removable("too-narrow", `/layout/${key}`, `${key} keeps the drawing from fitting`)
 
 /** A form's restatement, applied to a copy without pulling `effect/JsonPatch` into draw-only pages. */
 const restated = <M>(model: M, patch: Patch.Patch): M => {
@@ -230,7 +229,7 @@ export const run = <M>(
       const changed = [...(a.index > 0 || a.turn ? [{ op: "form", path: "/layout" }] : []), ...(patch ?? [])]
       const moved = changed.map((op): Problem.Problem => {
         const code = op.op === "remove" ? "omitted" : "form-changed"
-        return { code, severity: code === "omitted" ? "warning" : "info", at: op.path, message, expected: a.form.name }
+        return problem(code, op.path, message, { expected: a.form.name })
       })
       const record = { form: a.form.name, tried, given: width, needed: scene.width, scale }
       const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }
@@ -256,15 +255,8 @@ export const run = <M>(
       const message = `needs ${expected.overflow} px more than its ${width}; it scrolls`
       const scrolls = () =>
         done(scene, least, [
-          { code: "scrolls", severity: "warning", at: "", message, expected },
-          ...(small > 0
-            ? [{
-              code: "text-floor" as const,
-              severity: "info" as const,
-              at: "",
-              message: `text at the ${minText} px floor`
-            }]
-            : []),
+          problem("scrolls", "", message, { expected }),
+          ...(small > 0 ? [problem("text-floor", "", `text at the ${minText} px floor`)] : []),
           ...(asWritten ? ["forms"] : [...blocked].filter((b) => b !== "direction")).map(tooNarrow)
         ])
       if (!a.turn) last = scrolls

@@ -9,7 +9,7 @@
  *
  * @since 1.0.0
  */
-import * as Plain from "./internal/grammar.ts"
+import * as Plain from "./internal/formats/grammar.ts"
 import type * as Problem from "./Problem.ts"
 
 /** Reports a problem at the line being read or the part being printed. */

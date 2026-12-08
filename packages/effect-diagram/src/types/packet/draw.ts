@@ -15,13 +15,13 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { placeLane } from "../../internal/dodge.ts"
-import * as D from "../../internal/draw.ts"
-import { counted } from "../../internal/keys.ts"
-import { styled } from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
-import * as Scenes from "../../internal/scene.ts"
-import { honorsNone } from "../../internal/unhonored.ts"
+import { placeLane } from "../../internal/kits/dodge.ts"
+import * as D from "../../internal/kits/draw.ts"
+import { honorsNone } from "../../internal/kits/unhonored.ts"
+import { counted } from "../../internal/model/keys.ts"
+import { problem } from "../../internal/model/problem.ts"
+import * as Run from "../../internal/run/run.ts"
+import * as Scenes from "../../internal/scene/scene.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -87,8 +87,7 @@ const canvas = (context: Diagram.Context) => {
     void marks.push(D.text(id, partOf(id), role, b, font, [x, t], role === "axis" ? "text2" : "text", anchor))
   const rect = (id: string, role: Scene.Role, x: number, y: number, w: number, h: number, paint: Scene.Paint) =>
     void marks.push(D.rect(id, role, partOf(id), [x, y, w, h], paint, 4))
-  const say = (code: Problem.Problem["code"], message: string) =>
-    void problems.push({ code, severity: "info", at: "/fields", message })
+  const say = (code: Problem.Problem["code"], message: string) => void problems.push(problem(code, "/fields", message))
   const fonts = { body: D.fontOf(m, "body"), cap: D.fontOf(m, "caption") }
   /** Words in `w`, at the body size or the caption size, on two lines at most and never cut in a word. */
   const fit = (s: string, w: number) => {
@@ -106,16 +105,14 @@ const canvas = (context: Diagram.Context) => {
 }
 type Canvas = ReturnType<typeof canvas>
 
-const finish = (model: Packet, c: Canvas, shapes: RegExp) => {
+const finish = (model: Packet, c: Canvas) => {
   const b = Scenes.bounds(c.marks)
-  const keyed = model.fields.map((f) => ["fields", f.id, f, `fields/${f.id}`] as const)
-  const look = styled(c.look, "packet", () => keyed, model.look?.rules, shapes)
   const box = { x: 0, y: 0, width: Math.max(0, b.x + b.width), height: Math.max(0, b.y + b.height) }
-  return Run.done(D.frameScene("packet", c.m, c.measure, c.room, c.margin, box, look.paint(c.marks), {
+  return Run.done(D.frameScene("packet", c.m, c.measure, c.room, c.margin, box, c.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     points: c.points,
-    fitProblems: [...c.problems, ...look.problems]
+    fitProblems: c.problems
   }))
 }
 
@@ -166,7 +163,7 @@ const grid = (model: Packet, c: Canvas) => {
     y += h + (under.length === 0 ? 0 : 4 + under.length * 18) + GAP
   }
   if (moved.length > 0) c.say("moved-label", `${moved.join(", ")}: labels under their rows`)
-  return finish(model, c, /^(#\d+)?$/)
+  return finish(model, c)
 }
 
 const label = (model: Packet, p: Piece) => model.fields[p.field]?.label ?? ""
@@ -193,14 +190,14 @@ const list = (model: Packet, c: Canvas) => {
       const count = p.end - p.start + 1
       const at = model.bitOrder === "descending" ? wide - (p.start % wide) - count : p.start % wide
       rect(`${part}#row-${p.part + 1}`, "decoration", 0, y, inner, BAR, { fill: "subtle" })
-      rect(`${part}#bar-${p.part + 1}`, "decoration", at * unit, y, Math.max(2, count * unit), BAR, tint)
+      rect(`${part}#bar-${p.part + 1}`, "node", at * unit, y, Math.max(2, count * unit), BAR, tint)
       y += BAR + 2
     }
     rect(part, "node", 0, start - 2, inner, y - start + 2, { fill: "none" })
     c.points[part] = { x: inner / 2, y: (start + y) / 2 }
     y += 10
   })
-  return finish(model, c, /^#bar-\d+$/)
+  return finish(model, c)
 }
 
 export const drawing: Diagram.Drawing<Packet> = (model, context) =>

@@ -5,8 +5,7 @@ edge #565e69 #989fa8
 surface #ffffff #191d23
 text #1a2028 #eceff2
 participants/client.line Path 38 56 38 139.7 38 223.3 38 307 fill=none stroke=border strokeWidth=1.5
-participants/server.line Path 352 56 352 63.3 352 70.7 352 78 fill=none stroke=border strokeWidth=1.5
-participants/server.line2 Path 352 98 352 167.7 352 237.3 352 307 fill=none stroke=border strokeWidth=1.5
+participants/server.line Path 352 56 352 139.7 352 223.3 352 307 fill=none stroke=border strokeWidth=1.5
 steps/client->server Path 38 105 140 105 241.9 105 343.9 105 fill=none stroke=edge strokeWidth=1.5
 steps/client->server.head Path 343 100.5 346 102 349 103.5 352 105 349 106.5 346 108 343 109.5 343 106.5 343 103.5 343 100.5 z fill=edge
 steps/server->client Path 352 152 250 152 148.1 152 46.1 152 fill=none stroke=edge strokeWidth=1.5 dash=5 4
@@ -21,7 +20,7 @@ participants/client Rect 16 16 94.1 40 r8 fill=surface stroke=border strokeWidth
 participants/client.label Text 63 41 middle "MCP client" widths=74.1 font=14/600 "Geist ED" fill=text
 participants/server Rect 217.3 16 156.7 40 r8 fill=surface stroke=border strokeWidth=1
 participants/server.label Text 295.6 41 middle "effect-diagram mcp" widths=136.7 font=14/600 "Geist ED" fill=text
-steps/client->server.label Text 54 93 start "start bunx effect-diagram mcp, then initialize" widths=302.6 font=14/500 "Geist ED" fill=text
+steps/client->server.label Text 54 93 start "start effect-diagram mcp, then initialize" widths=265.7 font=14/500 "Geist ED" fill=text
 steps/server->client.label Text 54 140 start "serverInfo effect-diagram 1.0.0, tools, logging" widths=295.4 font=14/400 "Geist ED" fill=text
 steps/client->server#2.label Text 54 187 start "notifications/initialized" widths=155.9 font=14/500 "Geist ED" fill=text
 steps/client->server#3.label Text 54 234 start "tools/list" widths=61.4 font=14/500 "Geist ED" fill=text

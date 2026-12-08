@@ -8,7 +8,7 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as M from "../../internal/model.ts"
+import * as M from "../../internal/model/model.ts"
 import * as Part from "../../Part.ts"
 
 /** What a state is besides a plain one: a start or end point, a choice, a fork or join bar, a concurrent region. */

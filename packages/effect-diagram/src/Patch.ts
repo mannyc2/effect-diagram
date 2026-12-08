@@ -12,14 +12,14 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TextDiff from "effect/TextDiff"
 import type * as Diagram from "./Diagram.ts"
-import * as Check from "./internal/check.ts"
-import * as Keys from "./internal/keys.ts"
-import * as Plain from "./internal/patch.ts"
+import * as Check from "./internal/model/check.ts"
+import * as Keys from "./internal/model/keys.ts"
+import * as Plain from "./internal/model/patch.ts"
 import type * as Kernel from "./Kernel.ts"
 import * as Part from "./Part.ts"
 import type * as Problem from "./Problem.ts"
 
-export { Operation, Patch } from "./internal/patch.ts"
+export { Operation, Patch } from "./internal/model/patch.ts"
 
 type Patch = Plain.Patch
 type Operation = Plain.Operation
@@ -34,8 +34,6 @@ export const combine: {
 
 /** Concatenation as a Reducer: an undo history folds with it. */
 export const ReducerConcat: Reducer.Reducer<Patch> = /*#__PURE__*/ Reducer.make<Patch>(combine, empty)
-
-const collsOf = <M, E>(diagram: Diagram.Diagram<M, E>) => Keys.collsOf(Part.catalog(diagram))
 
 type Checked<A> = Result.Result<A, Problem.DiagramError>
 
@@ -65,7 +63,7 @@ export const apply = <M, E>(diagram: Diagram.Diagram<M, E>): {
   dual(
     2,
     (model: M, patch: Patch): Checked<M> =>
-      Result.flatMap(run(collsOf(diagram), Check.encode(diagram, model), patch), (doc) => Check.check(diagram, doc))
+      Result.flatMap(run(diagram.collections, Check.encode(diagram, model), patch), (doc) => Check.check(diagram, doc))
   )
 
 /**
@@ -78,8 +76,8 @@ export const applyUnknown = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   patch: Patch,
   options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
 ): Result.Result<M, Problem.DiagramError> =>
-  Check.overParts(Part.catalog(diagram), input, options?.budget) ??
-    Result.flatMap(run(collsOf(diagram), input, patch), (doc) => Check.check(diagram, doc, options?.budget))
+  Check.overParts(diagram.catalog, input, options?.budget) ??
+    Result.flatMap(run(diagram.collections, input, patch), (doc) => Check.check(diagram, doc, options?.budget))
 
 type Writer = ReturnType<typeof Plain.writer>
 
@@ -137,20 +135,20 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
  * reorder is a few operations. Each path names its element by key as the document stands when it applies.
  */
 export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after: M): Patch =>
-  between(collsOf(diagram), Check.encode(diagram, before), Check.encode(diagram, after))
+  between(diagram.collections, Check.encode(diagram, before), Check.encode(diagram, after))
 
 /** The patch that undoes `patch` when it was applied to `before`, or a `DiagramError` if `patch` does not apply. */
 export const invert =
   <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> => {
-    const colls = collsOf(diagram)
+    const colls = diagram.collections
     const doc = Check.encode(diagram, before)
     return Result.map(run(colls, doc, patch), (after) => between(colls, after, doc))
   }
 
 /** Renames a part and every reference to it, found through the catalog. */
 export const rename = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part: Part.Ref, id: string): Patch => {
-  const cat = Part.catalog(diagram)
-  const colls = Keys.collsOf(cat)
+  const cat = diagram.catalog
+  const colls = diagram.collections
   const doc = Check.encode(diagram, model)
   const field = colls.find((c) => c.key === part.collection)?.id
   const index = Keys.indexOf(colls, doc, part.collection, part.id)
@@ -169,8 +167,8 @@ export const rename = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part:
 
 /** Removes a part and what depends on it: parts that must name it go too; optional references to it are unset. */
 export const remove = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part: Part.Ref): Patch => {
-  const cat = Part.catalog(diagram)
-  const colls = Keys.collsOf(cat)
+  const cat = diagram.catalog
+  const colls = diagram.collections
   const doc = Check.encode(diagram, model)
   const refs = Keys.references(cat.refs, doc)
   const tests = Check.elementTests(diagram)
@@ -220,7 +218,7 @@ export const resolve =
     Result.flatMap(decodePatch(patch), (ops) => {
       const doc = Check.encode(diagram, model)
       if (!Keys.isJson(doc)) return Check.wrong("", "the document is not JSON")
-      const colls = collsOf(diagram)
+      const colls = diagram.collections
       let at: Schema.Json = doc
       const out: Array<Operation> = []
       for (const op of ops) {

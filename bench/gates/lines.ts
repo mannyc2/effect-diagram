@@ -92,7 +92,7 @@ for (const sha of commits) {
   add(step, delta)
 }
 const dirty = [
-  ...git(["diff", "--name-only", "HEAD", "--", ...SOURCE_DIRS]).split("\n"),
+  ...git(["diff", "--no-renames", "--name-only", "HEAD", "--", ...SOURCE_DIRS]).split("\n"),
   ...git(["ls-files", "--others", "--exclude-standard", "--", ...SOURCE_DIRS]).split("\n")
 ].filter(Boolean)
 const dirtyDelta = [...new Set(dirty)].reduce((sum, file) => {

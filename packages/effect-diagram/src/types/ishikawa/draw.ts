@@ -12,15 +12,14 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Compose from "../../internal/compose.ts"
-import * as D from "../../internal/draw.ts"
-import * as Kit from "../../internal/graph.ts"
-import { counted } from "../../internal/keys.ts"
-import { styled } from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
-import * as Scenes from "../../internal/scene.ts"
-import { kidsOf } from "../../internal/tree.ts"
-import { nudge } from "../../internal/unhonored.ts"
+import * as D from "../../internal/kits/draw.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import { kidsOf } from "../../internal/kits/tree.ts"
+import { nudge } from "../../internal/kits/unhonored.ts"
+import * as Compose from "../../internal/layout/compose.ts"
+import { counted } from "../../internal/model/keys.ts"
+import * as Run from "../../internal/run/run.ts"
+import * as Scenes from "../../internal/scene/scene.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
@@ -45,11 +44,17 @@ interface Bone {
 const [SLANT, FIRST, GAP, END, STEP, STUB, TEXT, PAIR, HEAD, TAIL, ARROW] = [0.5, 14, 6, 8, 22, 18, 5, 26, 34, 28, 8]
 const LEN = 1.118033988749895
 
-/** The list's head in the accent tint and its categories bold; an author's rule on the same causes wins. */
-const RULES: ReadonlyArray<Look.Rule> = [
-  { when: { where: { effect: { is: true } } }, set: { fill: "accentTint", stroke: "accentLine", weight: 600 } },
-  { when: { where: { category: { is: true } } }, set: { weight: 600 } }
+/** The effect stressed in the list, and each category bold, under the author's rules. */
+const [EFFECT, CATEGORY]: readonly [Look.Style, Look.Style] = [
+  { fill: "accentTint", stroke: "accentLine", weight: 600 },
+  { weight: 600 }
 ]
+const rootIds = (kids: Kids) => new Set((kids.get(undefined) ?? []).map((c) => c.id))
+const withCategory = (model: Ishikawa, kids: Kids = kidsOf(model.causes)): ReadonlyArray<Cause> => {
+  const top = rootIds(kids)
+  return model.causes.map((c) => (top.has(c.id) ? { ...c, category: true } : c))
+}
+const derive = (model: Ishikawa): Ishikawa => ({ ...model, causes: withCategory(model) })
 
 /** Alt text: the effect, the counts, and the categories. */
 export const describe = (model: Ishikawa): string => {
@@ -109,7 +114,7 @@ const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Te
 
 const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scene => {
   const m = context.look.metrics
-  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "label"), D.fontOf(m, "body", 600)]
+  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "label"), D.fontOf(m, "body", { weight: 600 })]
   const measure = (text: string, f: Text.Font, maxWidth: number) => context.measure({ text, font: f, maxWidth })
   const marks: Array<Scene.Mark> = []
   const ink = { fill: "none", stroke: "edge", strokeWidth: m.stroke.edge }
@@ -158,35 +163,35 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
   marks.push(D.rect("effect", "node", undefined, [0, -headH / 2, headW, headH], headPaint, headH / 2))
   text("effect#label", head, bold, headW / 2, 0, "middle")
   const up = new Map([...kids].flatMap(([p, cs]) => (p === undefined ? [] : cs.map((c) => [c.id, `causes/${p}`]))))
-  const keyed = model.causes.map((c) =>
-    ["causes", c.id, up.has(c.id) ? c : { ...c, category: true }, `causes/${c.id}`] as const
-  )
+  const keyed = withCategory(model, kids).map((c) => ["causes", c.id, c, `causes/${c.id}`] as const)
   const moved = nudge("ishikawa", context, { marks, points: {} }, {
     parts: keyed,
     ends: (k) => (k.id === k.part ? [up.get(k.id.slice(7)) ?? "", k.id] : undefined),
     fixed: (k) => k.id.endsWith("#head")
   })
-  const look = styled(context.look, "ishikawa", () => keyed, model.look?.rules, /^#box$/)
-  const painted = look.paint(moved.marks)
   const margin = D.marginOf(m, context.width)
-  return D.frameScene("ishikawa", m, context.measure, context.width, margin, Scenes.bounds(painted), painted, {
+  return D.frameScene("ishikawa", m, context.measure, context.width, margin, Scenes.bounds(moved.marks), moved.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     titleMaxWidth: 4000,
-    layout: moved.problems,
-    fitProblems: look.problems
+    layout: moved.problems
   })
 }
 
 /** The list: the effect as the root of an outline, each category under it, each cause under its own. */
 const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
-  const head = { key: "effect", id: "effect", element: { effect: true }, label: model.effect ?? "", shape: "stadium" }
+  const head = {
+    key: "effect",
+    id: "effect",
+    element: undefined,
+    label: model.effect ?? "",
+    shape: "stadium"
+  }
   const top = model.effect === undefined ? [] : [head]
-  const cats = new Set(kids.get(undefined))
-  const nodes = model.causes.map((c) => ({
+  const nodes = withCategory(model, kids).map((c) => ({
     key: `causes/${c.id}`,
     id: c.id,
-    element: cats.has(c) ? { ...c, category: true } : c,
+    element: c,
     label: c.label ?? c.id,
     shape: "text"
   }))
@@ -204,8 +209,7 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
   const m = context.look.metrics
   const look = {
     ...context.look,
-    metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] as const } },
-    rules: [...RULES, ...context.look.rules]
+    metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] as const } }
   }
   const spec = {
     type: "ishikawa",
@@ -234,4 +238,15 @@ export const forms: ReadonlyArray<Fit.Form<Ishikawa>> = [
 /** The tree engine for the list (the default), then layered and manual, for a model that names one. */
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.tree, Compose.layered, Compose.manual]
 
-export const drawable: Diagram.Drawable<Ishikawa> = { name: "ishikawa", drawing, forms, engines }
+export const drawable: Diagram.Drawable<Ishikawa> = {
+  name: "ishikawa",
+  drawing,
+  forms,
+  engines,
+  draws: (scene) => (scene.engine === "none" ? [] : Kit.DRAWS),
+  derive,
+  styles: (model) => [
+    ["effect", EFFECT],
+    ...(kidsOf(model.causes).get(undefined) ?? []).map((c) => [`causes/${c.id}`, CATEGORY] as const)
+  ]
+}

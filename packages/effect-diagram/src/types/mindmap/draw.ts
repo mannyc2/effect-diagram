@@ -17,11 +17,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Compose from "../../internal/compose.ts"
-import * as Kit from "../../internal/graph.ts"
-import { counted } from "../../internal/keys.ts"
-import * as Run from "../../internal/run.ts"
-import { kidsOf } from "../../internal/tree.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import { kidsOf } from "../../internal/kits/tree.ts"
+import * as Compose from "../../internal/layout/compose.ts"
+import { counted } from "../../internal/model/keys.ts"
+import { problem } from "../../internal/model/problem.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -38,10 +39,25 @@ const SHAPES: Record<NonNullable<Node["shape"]>, string> = {
   hexagon: "hexagon"
 }
 
-/** A root's emphasis; an author's rule on the same nodes, by class or id, wins. */
-const ROOT: Look.Rule = {
-  when: { collection: "nodes", where: { depth: { is: 0 } } },
-  set: { fill: "accentTint", stroke: "accentLine", color: "text", size: "heading" }
+/** A root's emphasis, under the author's rules. */
+const ROOT: Look.Style = { fill: "accentTint", stroke: "accentLine", color: "text", size: "heading" }
+
+/** Each node's depth, 0 at a root. */
+const depths = (nodes: ReadonlyArray<Node>, kids = kidsOf(nodes)) => {
+  const depth = new Map<string, number>()
+  const down = (n: Node, d: number): void => {
+    if (depth.has(n.id)) return
+    depth.set(n.id, d)
+    for (const c of kids.get(n.id) ?? []) down(c, d + 1)
+  }
+  for (const r of kids.get(undefined) ?? []) down(r, 0)
+  return depth
+}
+
+/** Each node with its `depth`, for look rules to test. */
+const derive = (model: Mindmap): Mindmap => {
+  const depth = depths(model.nodes)
+  return { ...model, nodes: model.nodes.map((n) => ({ ...n, depth: depth.get(n.id) })) }
 }
 
 /** Alt text: the title, the count, the root and its first branches. */
@@ -62,13 +78,7 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
   const kids = kidsOf(model.nodes)
   const roots = kids.get(undefined) ?? []
   const isRoot = new Set(roots)
-  const depth = new Map<string, number>()
-  const down = (n: Node, d: number): void => {
-    if (depth.has(n.id)) return
-    depth.set(n.id, d)
-    for (const c of kids.get(n.id) ?? []) down(c, d + 1)
-  }
-  for (const r of roots) down(r, 0)
+  const depth = depths(model.nodes, kids)
   const count = new Map<string, number>()
   const leaves = (n: Node): number => {
     const known = count.get(n.id)
@@ -120,14 +130,11 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
     space: { ...m.space, nodePadding: [Math.round(pb * 0.6), Math.round(pi * 0.72)] },
     label: { ...m.label, wrap: model.maxNodeWidth === undefined ? m.label.wrap : model.maxNodeWidth / m.font.size }
   }
-  const look = { ...context.look, metrics, rules: [ROOT, ...context.look.rules] }
+  const look = { ...context.look, metrics }
   const icons = model.nodes.flatMap((n): Array<Problem.Problem> =>
-    n.icon === undefined ? [] : [{
-      code: "omitted",
-      severity: "warning",
-      at: `/nodes/${n.id}/icon`,
-      message: `the icon ${n.icon} on ${n.id} is not drawn`
-    }]
+    n.icon === undefined
+      ? []
+      : [problem("omitted", `/nodes/${n.id}/icon`, `the icon ${n.icon} on ${n.id} is not drawn`)]
   )
   return { spec, context: { ...context, look }, rules, icons, kids, roots, before }
 }
@@ -178,4 +185,13 @@ export const forms: ReadonlyArray<Fit.Form<Mindmap>> = [
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.tree, Compose.layered, Compose.manual]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Mindmap> = { name: "mindmap", drawing, forms, engines }
+export const drawable: Diagram.Drawable<Mindmap> = {
+  name: "mindmap",
+  drawing,
+  forms,
+  engines,
+  draws: Kit.DRAWS,
+  derive,
+  // A root in the accent's tint, a heading, under the look's rules.
+  styles: (model) => [...depths(model.nodes)].flatMap(([id, d]) => (d === 0 ? [[`nodes/${id}`, ROOT] as const] : []))
+}

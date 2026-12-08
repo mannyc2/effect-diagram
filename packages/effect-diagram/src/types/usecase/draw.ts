@@ -17,9 +17,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/graph.ts"
-import * as Cards from "../../internal/graphCards.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted, keysOf, list } from "../../internal/model/keys.ts"
+import { problem } from "../../internal/model/problem.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { UseCaseDiagram } from "./model.ts"
@@ -84,7 +85,6 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
       ...node("actors", a),
       shape: a.kind ?? (a.business === true ? "business-actor" : "actor"),
       figure: [28, 44],
-      style: a.kind === "awesome" ? { fill: "strong" } : undefined,
       group: group(a.boundary)
     })
   }
@@ -96,7 +96,7 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
     const rows = Object.entries(d.json).map(([k, v]) => [k, show(v, true)])
     nodes.push({ ...node("data", d), shape: "box", sections: rows.length === 0 ? undefined : [rows] })
   }
-  const relKeys = keysOf(model.relationships, { key: "relationships", id: "id", ends: ["from", "to"] })
+  const relKeys = keysOf(model.relationships, list("relationships"))
   const edges = model.relationships.flatMap((r, i): Array<Kit.EdgeSpec> => {
     const id = relKeys[i] ?? ""
     const from = keys.get(r.from)
@@ -108,12 +108,8 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
     const label = said && r.label ? `${said} ${r.label}` : said ?? r.label
     const length = r.length === undefined ? undefined : Math.min(16, Math.max(1, r.length))
     if (length !== r.length) {
-      problems.push({
-        code: "unhonored",
-        severity: "warning",
-        at: `/relationships/${id}/length`,
-        message: `the relationship ${id} spans ${length} ranks, not ${r.length}`
-      })
+      const message = `the relationship ${id} spans ${length} ranks, not ${r.length}`
+      problems.push(problem("unhonored", `/relationships/${id}/length`, message))
     }
     return [{
       key: `relationships/${id}`,
@@ -143,4 +139,13 @@ export const forms: ReadonlyArray<Fit.Form<UseCaseDiagram>> = /*#__PURE__*/ [1, 
 
 export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 
-export const drawable: Diagram.Drawable<UseCaseDiagram> = { name: "usecase", drawing, forms, engines }
+export const drawable: Diagram.Drawable<UseCaseDiagram> = {
+  name: "usecase",
+  drawing,
+  forms,
+  engines,
+  draws: Kit.DRAWS,
+  // An awesome actor is a filled figure, under the look's rules.
+  styles: (model) =>
+    (model.actors ?? []).flatMap((a) => (a.kind === "awesome" ? [[`actors/${a.id}`, { fill: "strong" }] as const] : []))
+}

@@ -6,7 +6,7 @@
  *
  * @since 1.0.0
  */
-import { clampSize } from "./internal/place.ts"
+import { clampSize } from "./internal/layout/place.ts"
 import type * as Layout from "./Layout.ts"
 
 /** Where an item sits on one axis: on a line (centred, or beside it) or between two lines. */

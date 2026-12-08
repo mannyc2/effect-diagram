@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
+const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
 
 export const Answer = Schema.fromJsonString(Schema.Struct({
   schema: Schema.Struct({ dialect: Schema.String, schema: Schema.Record(Schema.String, Schema.Unknown) }),

@@ -9,7 +9,7 @@ const { data, value } = dataJson(
 
 // Each entry by what the first line of its module's documentation says it does.
 const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
-  ["The model", ["./Diagram", "./Part", "./Problem", "./Patch", "./Kernel", "./GraphView"]],
+  ["The model", ["./Diagram", "./Types", "./Part", "./Problem", "./Patch", "./Kernel", "./GraphView"]],
   ["Text in and out", ["./Mermaid", "./Data", "./Grammar"]],
   ["Layout", ["./Layout", "./Fit", "./Scale", "./Track"]],
   ["Paint", ["./Look", "./Text", "./FontFiles", "./fonts/geist", "./Scene"]],

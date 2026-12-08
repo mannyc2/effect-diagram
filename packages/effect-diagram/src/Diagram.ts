@@ -27,14 +27,14 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type * as Drag from "./Drag.ts"
 import * as Fit from "./Fit.ts"
-import * as Check from "./internal/check.ts"
-import { cuts } from "./internal/cuts.ts"
-import * as Keys from "./internal/keys.ts"
-import * as Network from "./internal/network.ts"
-import * as Pipeline from "./internal/pipeline.ts"
-import * as Run from "./internal/run.ts"
-import { sliced } from "./internal/sliced.ts"
-import * as Texts from "./internal/text.ts"
+import * as Check from "./internal/model/check.ts"
+import * as Keys from "./internal/model/keys.ts"
+import { cuts } from "./internal/run/cuts.ts"
+import * as Network from "./internal/run/network.ts"
+import * as Pipeline from "./internal/run/pipeline.ts"
+import * as Run from "./internal/run/run.ts"
+import { sliced } from "./internal/run/sliced.ts"
+import * as Texts from "./internal/scene/text.ts"
 import * as Kernel from "./Kernel.ts"
 import * as Layout from "./Layout.ts"
 import * as Look from "./Look.ts"
@@ -46,9 +46,9 @@ import * as Text from "./Text.ts"
 
 // Types and types live in their own module: a page that never serves types loads no import of Context or Layer for
 // them, as an external import Diagram itself made would stay in every bundle that draws.
-export { Types, types } from "./internal/served.ts"
+export { Types, types } from "./internal/run/served.ts"
 // The streaming forms too: a page that never streams loads no import of Queue for them.
-export { prefixes, scenes } from "./internal/streams.ts"
+export { prefixes, scenes } from "./internal/run/streams.ts"
 
 export const TypeId = "~effect-diagram/Diagram" as const
 export type TypeId = typeof TypeId
@@ -57,6 +57,12 @@ export type TypeId = typeof TypeId
 export interface Context {
   /** The look for this type, already merged with the model's `look` and refined per type. */
   readonly look: Look.Look
+  /**
+   * The look's rules resolved for this model, over the type's own styles (`Drawable.styles`): read what you measure
+   * or place from it (`Look.Shaping`, and `hidden`); the draw paints fill, stroke, width, dash, opacity and text
+   * colour on every mark by its part and role, but the fields the type `draws` itself.
+   */
+  readonly style: Look.Styles
   /** The room in CSS px, or undefined for natural size. */
   readonly width: number | undefined
   readonly measure: Text.Measure
@@ -100,6 +106,27 @@ export interface Drawable<M> {
   readonly engines: ReadonlyArray<Layout.Engine>
   readonly lint?: ReadonlyArray<Lint<M>> | undefined
   readonly describe?: ((model: M) => string) | undefined
+  /**
+   * How a page with no Schema keys its parts, for look rules to find a mark's: absent, as `Part.collection` does by
+   * default, each list in the model by `id`, else `from->to`, else index. A diagram keys them by its catalog.
+   */
+  readonly collections?: ReadonlyArray<Part.Keying> | undefined
+  /**
+   * The rule fields its drawing honours itself from `Context.style` besides `hidden`: what it measures or places
+   * (`Look.Shaping`; a rule setting another is `unhonored`) and paint it derives (a wash of a rule's fill), which the
+   * draw leaves as drawn. A function gives them for the fitted scene when forms differ.
+   */
+  readonly draws?:
+    | ReadonlyArray<keyof Look.Style>
+    | ((scene: Scene.Scene) => ReadonlyArray<keyof Look.Style>)
+    | undefined
+  /** The model as look rules see it, with fields its drawing derives for them to test (a mind map's `depth`). */
+  readonly derive?: ((model: M) => M) | undefined
+  /**
+   * The type's own style for some parts, by key (a fork's filled bar, a C4 person's tone), under the look's rules:
+   * `Context.style` gives it merged with them, and the draw paints it as it paints them.
+   */
+  readonly styles?: ((model: M) => Iterable<readonly [part: string, style: Look.Style]>) | undefined
 }
 
 /** A type's reading of a table (`Data.csv`): header and rows as text in, a model input out, which the Schema checks. */
@@ -111,6 +138,8 @@ export interface Table {
 export interface Members<M> extends Drawable<M> {
   readonly [TypeId]: TypeId
   readonly catalog: Part.Catalog
+  /** How its parts are keyed, from the catalog: each collection's id field and an edge's two ends. */
+  readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
   readonly lint: ReadonlyArray<Lint<M>>
   readonly describe: ((model: M) => string) | undefined
   readonly guide: Guide<M>
@@ -151,6 +180,15 @@ export interface Options<M> {
   readonly drag?: Drag.Override<M> | undefined
   /** The codes of the problems the type raises beyond the built-in ones, namespaced by its name: `sankey/cycle`. */
   readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
+  /** The rule fields its drawing honours itself (`Drawable.draws`). */
+  readonly draws?:
+    | ReadonlyArray<keyof Look.Style>
+    | ((scene: Scene.Scene) => ReadonlyArray<keyof Look.Style>)
+    | undefined
+  /** The model as look rules see it, with fields its drawing derives for them to test (`Drawable.derive`). */
+  readonly derive?: ((model: M) => M) | undefined
+  /** The type's own style for some parts, under the look's rules (`Drawable.styles`). */
+  readonly styles?: ((model: M) => Iterable<readonly [part: string, style: Look.Style]>) | undefined
 }
 
 export const make: {
@@ -163,8 +201,10 @@ export const make: {
   // Schemas are functions in Effect 4, so `name` is a read-only own property: define it before the members land.
   Object.defineProperty(self, "name", { value: options.name, enumerable: true, configurable: true, writable: true })
   const base = { describe: undefined, table: undefined, drag: undefined, ...options, [TypeId]: TypeId }
+  const catalog = Part.catalog(model)
   return Object.assign(self, base, {
-    catalog: Part.catalog(model),
+    catalog,
+    collections: Keys.collsOf(catalog),
     forms: options.forms ?? [],
     engines: options.engines ?? [],
     lint: options.lint ?? [],
@@ -209,10 +249,9 @@ export const salvage =
 const spoken = (name: string): string => name.replace(/(?<=[a-z])(?=[A-Z])/g, " ").toLowerCase()
 
 /** What `describe` says with no hook: the model's own `description`, else words from the catalog and the labels. */
-const said = (catalog: Part.Catalog, name: string, model: unknown): string => {
+const said = (catalog: Part.Catalog, colls: ReadonlyArray<Keys.Coll>, name: string, model: unknown): string => {
   const doc: Keys.Rec = Keys.isRec(model) ? model : {}
   if (typeof doc["description"] === "string") return doc["description"]
-  const colls = Keys.collsOf(catalog)
   const counts = colls.flatMap(({ key }) => {
     const n = Keys.elementsOf(doc, key).length
     const one = key.replace(/ies$/, "y").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "")
@@ -242,7 +281,7 @@ const said = (catalog: Part.Catalog, name: string, model: unknown): string => {
  */
 export const describe = <M, E>(self: Diagram<M, E>) => (model: M): string =>
   self.describe === undefined || typeof Keys.valueAt(model, ["description"]) === "string"
-    ? said(self.catalog, self.name, model)
+    ? said(self.catalog, self.collections, self.name, model)
     : self.describe(model)
 
 /** What a draw takes besides the model. */
@@ -384,5 +423,7 @@ export const toJsonSchema = <M, E>(self: Diagram<M, E>): JsonSchema.Document<"dr
  * halos. A line whose end names no part, and a parent that names none, are `omitted`. Its scene says what `describe`
  * says of a type named `network`.
  */
-export const network = (catalog: Part.Catalog): Drawing<unknown> => (model, context) =>
-  Network.draw(catalog, model, context, said(catalog, "network", model))
+export const network = (catalog: Part.Catalog): Drawing<unknown> => {
+  const colls = Keys.collsOf(catalog)
+  return (model, context) => Network.draw(catalog, model, context, said(catalog, colls, "network", model))
+}

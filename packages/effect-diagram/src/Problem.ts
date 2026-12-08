@@ -11,7 +11,17 @@
  */
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Schema from "effect/Schema"
-import * as PatchSchema from "./internal/patch.ts"
+import * as PatchSchema from "./internal/model/patch.ts"
+import * as Plain from "./internal/model/problem.ts"
+
+// dprint-ignore: the built-in codes, in the docs' order (a code's severity is `severityOf`'s)
+const CODES = [
+  "duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large",
+  "syntax", "unsupported", "lossy",
+  "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine",
+  "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks",
+  "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target"
+] as const
 
 /** A range in source text; lines and columns count from 1. */
 export const Span = /*#__PURE__*/ Schema.Struct({
@@ -26,17 +36,8 @@ export type Span = typeof Span.Type
 export const Severity = /*#__PURE__*/ Schema.Literals(["error", "warning", "info"])
 export type Severity = typeof Severity.Type
 
-// dprint-ignore: runtime codes + severities (kept separate from prose `codes` so bundles tree-shake descriptions)
-const table = [
-  ["duplicate-id", "error"], ["dangling-ref", "error"], ["wrong-value", "error"], ["missing-field", "error"], ["unknown-field", "warning"], ["cycle", "error"], ["too-large", "error"],
-  ["syntax", "error"], ["unsupported", "warning"], ["lossy", "info"],
-  ["unhonored", "warning"], ["unmet", "warning"], ["clash", "warning"], ["pin-against-flow", "warning"], ["unknown-engine", "warning"],
-  ["form-changed", "info"], ["wrapped", "info"], ["too-narrow", "warning"], ["text-floor", "info"], ["scrolls", "warning"], ["omitted", "warning"], ["overflow", "warning"], ["moved-label", "info"], ["thinned-ticks", "info"],
-  ["low-contrast", "warning"], ["small-text", "warning"], ["series-too-close", "warning"], ["unknown-shape", "warning"], ["unknown-marker", "warning"], ["overlap", "warning"], ["small-target", "info"]
-] as const satisfies ReadonlyArray<readonly [code: string, severity: Severity]>
-
 /** The built-in codes. Types add their own, namespaced and listed in their `codes`: `sequence/inactive`. */
-export type Code = (typeof table)[number][0]
+export type Code = (typeof CODES)[number]
 
 /** One row of the codes table. */
 export interface CodeInfo {
@@ -53,13 +54,13 @@ export interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
 }
 
 type SameLen<T extends ReadonlyArray<unknown>, V> = { readonly [K in keyof T]: V }
-// dprint-ignore: parallel to `table`; exact length enforced by homomorphic tuple type, referenced only by `codes`
-const DOCS: SameLen<typeof table, readonly [summary: string, fix?: string]> = [
+// dprint-ignore: parallel to `CODES`; exact length enforced by homomorphic tuple type, referenced only by `codes`
+const DOCS: SameLen<typeof CODES, readonly [summary: string, fix?: string]> = [
   ["Two parts of one collection share an id.", "renames the later one"], ["A reference names no part.", "retargets it to the nearest id within a third of its length in edits (at least one), else unsets it or removes the part that must name it"],
   ["A field holds a value its Schema refuses.", "replaces a misspelt choice with the nearest one"], ["A required field is absent."],
   ["A field the Schema does not know.", "moves it to the field it was likely meant for"], ["Following a containment field loops.", "clears the field that closes the loop"],
   ["Input past the budget: parts, source text or layout effort."], ["Text that does not read."], ["Text that reads but asks for something this library does not do."], ["Something the target format or the model cannot hold, kept out."],
-  ["A layout rule the chosen engine does not honour.", "names an engine that does"], ["A layout rule the engine honours but could not meet."], ["Two rules own one dimension of one part; the later wins."],
+  ["A layout rule the chosen engine does not honour.", "names an engine that does, else removes the rule"], ["A layout rule the engine honours but could not meet.", "removes the rule"], ["Two rules own one dimension of one part; the later wins."],
   ["A pin that places a part against the flow of its lines."], ["Settings name an engine that is not available.", "names an available engine"],
   ["The drawing took another form to fit its width."], ["Labels wrapped narrower to fit the width."], ["An author's setting keeps the drawing from fitting.", "removes the setting"],
   ["Text held at the legible floor rather than scaled further."], ["The drawing is wider than its room at the floor: the box must scroll."], ["A part left out of the drawing."],
@@ -69,17 +70,18 @@ const DOCS: SameLen<typeof table, readonly [summary: string, fix?: string]> = [
 ]
 
 /** Every built-in code, its severity and its fix. The docs page, the agent guide and `guide` read this. */
-export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ table.map(([code, severity], i) => {
+export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ CODES.map((code, i) => {
   const [summary, fix] = DOCS[i] ?? [""]
+  const severity = Plain.severityOf(code)
   return fix === undefined ? { code, severity, summary } : { code, severity, summary, fix }
 })
 
-/** Default severity for a built-in code, from `codes`. */
-export const severityOf = (code: Code): Severity => table.find((row) => row[0] === code)?.[1] ?? "error"
+/** A built-in code's severity, as `codes` lists it. */
+export const severityOf: (code: Code) => Severity = Plain.severityOf
 
 /** The Schema of a code: a built-in one, or a type's own namespaced one. Closed in shape, so agents can rely on it. */
 export const CodeSchema = /*#__PURE__*/ Schema.Union([
-  /*#__PURE__*/ Schema.Literals(/*#__PURE__*/ table.map((row) => row[0])),
+  /*#__PURE__*/ Schema.Literals(CODES),
   /*#__PURE__*/ Schema.TemplateLiteral([Schema.String, "/", Schema.String])
 ])
 
@@ -101,12 +103,12 @@ export const Problem = /*#__PURE__*/ Schema.Struct({
 export type Problem = typeof Problem.Type
 
 /** Builds a built-in problem at its declared default severity. */
-export const make = (
+export const make: (
   code: Code,
   at: string,
   message: string,
   more?: Omit<Partial<Problem>, "code" | "severity" | "at" | "message">
-): Problem => ({ code, severity: severityOf(code), at, message, ...more })
+) => Problem = Plain.problem
 
 export const isError = (problem: Problem): boolean => problem.severity === "error"
 

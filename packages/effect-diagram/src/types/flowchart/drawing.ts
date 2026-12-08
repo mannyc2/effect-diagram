@@ -5,13 +5,16 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/graph.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
-import * as Run from "../../internal/run.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import { counted, keysOf, list } from "../../internal/model/keys.ts"
+import { problem } from "../../internal/model/problem.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Problem from "../../Problem.ts"
 import type { Flowchart } from "./model.ts"
 
-const EDGES = { key: "edges", id: "id", ends: ["from", "to"] as const }
+export { DRAWS } from "../../internal/kits/graph.ts"
+
+const EDGES = /*#__PURE__*/ list("edges")
 
 /** Alt text: the title, the counts, and the first steps. */
 export const describe = (model: Flowchart): string => {
@@ -86,12 +89,9 @@ const specOf = (type: string, model: Flowchart) => {
       // A line spans 1 to 16 ranks; more (or fewer) is drawn at the nearest and reported.
       const length = e.length === undefined ? undefined : Math.min(16, Math.max(1, e.length))
       if (length !== e.length) {
-        problems.push({
-          code: "unhonored",
-          severity: "warning",
-          at: `/edges/${keys[i]}/length`,
-          message: `the line ${keys[i]} spans ${length} ranks, not ${e.length}`
-        })
+        problems.push(
+          problem("unhonored", `/edges/${keys[i]}/length`, `the line ${keys[i]} spans ${length} ranks, not ${e.length}`)
+        )
       }
       return [{
         key: `edges/${keys[i]}`,
@@ -107,12 +107,7 @@ const specOf = (type: string, model: Flowchart) => {
       }]
     }
     const at = `/edges/${keys[i]}/${from === undefined ? "from" : "to"}`
-    problems.push({
-      code: "omitted",
-      severity: "warning",
-      at,
-      message: `the line ${keys[i]} names no part; it is not drawn`
-    })
+    problems.push(problem("omitted", at, `the line ${keys[i]} names no part; it is not drawn`))
     return []
   })
   const group = (g: string | undefined) => (g !== undefined && groupIds.has(g) ? `groups/${g}` : undefined)

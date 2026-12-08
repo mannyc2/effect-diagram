@@ -10,7 +10,7 @@ import type { Model_ as Model } from "effect-diagram/types/pie"
 import { mermaid } from "effect-diagram/types/pie/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as Engine from "../src/internal/dragStart.ts"
+import * as Engine from "../src/internal/board/dragStart.ts"
 import docs from "./corpus/pie-docs.json" with { type: "json" }
 import real from "./corpus/pie-real.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"

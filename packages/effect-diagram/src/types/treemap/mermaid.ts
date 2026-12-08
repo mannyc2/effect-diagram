@@ -8,8 +8,8 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as Keys from "../../internal/keys.ts"
-import * as R from "../../internal/mermaid/index.ts"
+import * as R from "../../internal/formats/mermaid/index.ts"
+import * as Keys from "../../internal/model/keys.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Treemap } from "./index.ts"

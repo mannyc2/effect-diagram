@@ -10,11 +10,12 @@
  */
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
-import { isRec, keysOf, pointer, type Rec, tokensOf } from "../../internal/keys.ts"
+import { isRec, keysOf, list, pointer, type Rec, tokensOf } from "../../internal/model/keys.ts"
+import { problem, removable } from "../../internal/model/problem.ts"
 import type * as Problem from "../../Problem.ts"
 
 /** The steps as plain code keys them: an id, else `from->to`, else the index. */
-export const STEPS = { key: "steps", id: "id", ends: ["from", "to"] as const }
+const STEPS = /*#__PURE__*/ list("steps")
 
 /** The kinds of block, and the branch each block that has parts takes. */
 export const BLOCKS = /*#__PURE__*/ new Set<unknown>(["loop", "alt", "opt", "par", "critical", "break", "rect"])
@@ -153,12 +154,7 @@ export const lint = (
 ): ReadonlyArray<Problem.Problem> => {
   const out: Array<Problem.Problem> = []
   if (model.participants.length === 0) {
-    out.push({
-      code: "sequence/no-participants",
-      severity: "warning",
-      at: "/participants",
-      message: "the diagram has no participants"
-    })
+    out.push(problem("sequence/no-participants", "/participants", "the diagram has no participants"))
   }
   const tokens = tokensOf(keysOf(model.steps, STEPS))
   model.steps.forEach((s, i) => {
@@ -166,21 +162,11 @@ export const lint = (
     const at = (field: string) => pointer(["steps", tokens[i] ?? i, field])
     if (s["over"] === true && s["type"] !== "par") {
       const message = `only a par runs its parts over each other; over on a ${str(s["type"])} is ignored`
-      out.push({
-        code: "sequence/over-without-par",
-        severity: "warning",
-        at: at("over"),
-        message,
-        fix: [{ op: "remove" as const, path: at("over") }]
-      })
+      out.push(removable("sequence/over-without-par", at("over"), message))
     }
     if (s["type"] === "message" && s["destroy"] !== undefined && s["from"] === s["to"]) {
-      out.push({
-        code: "sequence/destroyed-by-itself",
-        severity: "warning",
-        at: at("destroy"),
-        message: `${str(s["from"])} ends its own life in a message to itself`
-      })
+      const message = `${str(s["from"])} ends its own life in a message to itself`
+      out.push(problem("sequence/destroyed-by-itself", at("destroy"), message))
     }
   })
   return out

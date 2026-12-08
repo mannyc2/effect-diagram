@@ -4965,3 +4965,100 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   demo already draws, cut to 160 px, costs 1,075 B less, since most of it compresses away.
 - Win it back: a page could load only the rules of the components it renders (the build knows them from its HTML, as
   it checks every class against the stylesheet), which would take this back from every page and more.
+
+## 2026-12-06: lines, the package and step 16 Simplify, and bytes, nineteen rows (lane internal-style-cli: one style pass)
+
+- Step and commit: 16, branch `refactor/internal-style-cli` from `7cc81b6e`; the commit that holds this entry.
+- Measured (`STEP=16 bun bench/ready.ts`, 2026-12-06; bytes 471 weighed, 0 pending). Each row: its row -> measured
+  -> new row (bytes rounded up to 100 B), and what it grew over the row's last measurement:
+  - lines: `package` 38,653 -> 38,712 -> 38,712; `step 16 Simplify` 2,162 -> 2,221 -> 2,221. The new
+    `internal/look/style.ts` is 139 code lines; the kits and types lost 79 net (`kits/order.ts` -64, `kits/unhonored.ts`
+    -31, venn -19, sequence -10, wardley -9, seven more -1 to -5; mindmap +13 for `depth`, pipeline +15, the four
+    types' `collections` and the graph types' `draws`). The bin's move to `packages/effect-diagram-cli` nets 0.
+  - bytes, entries: `.` 139,500 -> 140,847 -> 140,900 (+1,429); `./ui` 35,800 -> 38,226 -> 38,300 (+2,442).
+  - bytes, draw-only pages: `flowchart` 61,600 -> 63,158 -> 63,200 (+1,569); `pie` 28,900 -> 30,322 -> 30,400
+    (+1,478); `xychart` 35,600 -> 37,171 -> 37,200 (+1,616); `toy` 43,900 -> 45,969 -> 46,000 (+2,109);
+    `eventmodeling` 29,400 -> 30,161 -> 30,200 (+833); `gantt` 37,200 -> 38,053 -> 38,100 (+909); `gitgraph`
+    29,000 -> 29,851 -> 29,900 (+886); `journey` 27,500 -> 28,349 -> 28,400 (+910); `kanban` 27,000 -> 27,916 ->
+    28,000 (+922); `timeline` 27,700 -> 28,540 -> 28,600 (+896); `sequence` 38,500 -> 39,182 -> 39,200 (+750); `morph
+    page, bars to pie` 45,800 -> 47,272 -> 47,300 (+1,553).
+  - bytes, pages from Mermaid (which held the keying already): `flowchart` 84,100 -> 84,797 -> 84,800 (+784);
+    `charts` 61,300 -> 61,772 -> 61,800 (+568); `gantt` 55,900 -> 55,918 -> 56,000 (+87).
+  - bytes, docs pages: `/e/eventmodeling-board-drag` 181,000 -> 181,135 -> 181,200; `/e/kanban-rewrite-plan`
+    179,000 -> 179,115 -> 179,200.
+  - **Not raised: the board page**, 102,101 B against its row and the user's ceiling, 101,300 B (`U-board-93` as
+    raised at 7f68f220; +872 B over its last measurement, 101,229). A rise past the ceiling is the user's to make, so
+    the bytes gate fails on that row until they rule or the bytes come back.
+- Cause: the look's rules are resolved and painted once, centrally, for every type (the user's ask; NOTES.md "Step
+  16"). Every page now holds `internal/look/style.ts` (3,090 B minified: `make`, `paint`, `unhonored`), the
+  selection it needs (`Keys.picks` and its `where` tests, `keysOf`, `listsOf`; `ordered`, `styler`, `schemesOf` in
+  `look/look.ts`) and the pipeline's part (+411 B minified). Pages whose kit painted rules itself got some back (the
+  order kit's `styled`, -1,469 B minified on the journey page), and pages that read Mermaid held the selection
+  already; draw-only chart pages had nothing to give back, since their types derive one series colour from a rule
+  (a curve's line, wash and swatch) and still do. `./ui` and the toy page held no selection before.
+- Smaller changes tried:
+  1. Dropping the chart types' own series colours for the pass: rejected, since a rule naming `role: series` would
+     then colour a slice and not its legend swatch.
+  2. Dropping `Keys.same` from `unhonored`'s fallback: no saving, since `passes` (`where: { is }`) holds it on every
+     page.
+  3. Explicit `collections` on every drawable (first version): +217 code lines; replaced by `Keys.listsOf` and four
+     declarations.
+- Win it back: `unhonored` and `Resolved.picks` say what an author's rules miss, which `Diagram.check` could say
+  instead of every draw (about 700 B minified off every page); the graph kit could paint the model's own styles
+  (Mermaid's `style`, `classDef`) through the same pass, as rules under the author's, and drop its own `n.s` paint
+  (about 30 lines); and one chart series resolver (rule, then the type's own colour, then the palette) would replace
+  the five copies in radar, pie, xychart, quadrant and sankey.
+
+## 2026-12-07: bytes, twelve draw-only rows and the new entry ./Types (lane internal-style-cli: resolved once)
+
+- Step and commit: 16, branch `refactor/internal-style-cli` from `7cc81b6e`; the commit that holds this entry.
+- Measured (`STEP=16 bun bench/ready.ts`, 2026-12-07; bytes 472 weighed, 0 pending). Each row: its row -> measured
+  -> new row (rounded up to 100 B), and what it grew over the last entry's measurement:
+  - bytes, draw-only pages: `flowchart` 63,200 -> 63,288 -> 63,300 (+130); `pie` 30,400 -> 30,449 -> 30,500 (+127);
+    `xychart` 37,200 -> 37,262 -> 37,300 (+91); `toy` 46,000 -> 46,060 -> 46,100 (+91); `eventmodeling` 30,200 ->
+    30,336 -> 30,400 (+175); `gantt` 38,100 -> 38,184 -> 38,200 (+131); `gitgraph` 29,900 -> 30,023 -> 30,100
+    (+172); `journey` 28,400 -> 28,486 -> 28,500 (+137); `kanban` 28,000 -> 28,082 -> 28,100 (+166); `timeline`
+    28,600 -> 28,691 -> 28,700 (+151); `sequence` 39,200 -> 39,275 -> 39,300 (+93); `morph page, bars to pie`
+    47,300 -> 47,420 -> 47,500 (+148).
+  - bytes, the new entry `./Types` (every built-in type's Mermaid module, item 7): 247,018 -> 247,100.
+  - lines: none raised; the package stood at 38,597 of 38,712 code lines (-115 vs cap, -55 vs `7cc81b6e`; updated from
+    the earlier 38,585 / -127 note before the audit fixes below).
+  - **Not raised: the board page**, 101,906 B against its row and the user's ceiling, 101,300 B: 195 B under the last
+    entry's 102,101, still the user's to rule on.
+- Cause: the seven things worked out in more than one place are worked out once (NOTES.md "Resolved once"), and
+  the shared code is smaller minified but compresses worse. The pie page: 70,864 -> 70,801 B minified (-63), 30,322
+  -> 30,449 gzip (+127); the flowchart page: 152,433 -> 152,368 minified (-65), 63,158 -> 63,288 gzip (+130). About
+  forty problem literals each wrote `{code:"omitted",severity:"warning",at:…,message:…}`, which gzip stores nearly
+  free; they now call `problem()` (`internal/model/problem.ts`, 405 B minified on the pie page). The kits' own
+  target lookups became `Keys.named`, `targetsOf` and `list` (+273 B minified in `keys.ts`, -367 in `chart.ts`,
+  -244 in `graph.ts`).
+- Smaller changes tried: the plain module first held the whole code table (31 codes with their severities): about
+  +250 B gzip a page. It now holds only the 7 errors and 7 infos (every other code is a warning), and `Problem.ts`
+  lists the codes for the docs and the Schema: about -120 B gzip on each page.
+- Win it back: as the last entry says, `unhonored` and `Resolved.picks` could move to `Diagram.check` (about 700 B
+  minified off every page).
+
+## 2026-12-07: bytes, audit fixes and board page ceiling (lane internal-style-cli)
+
+- Step and commit: 16, branch `refactor/internal-style-cli` from `7cc81b6e`; the commit that holds this entry.
+- Measured (`STEP=16 bun bench/ready.ts`, 2026-12-07; bytes 472 weighed, 0 pending). Each row: its previous row ->
+  measured -> new row (rounded up to 100 B):
+  - bytes, board page (ceiling raised with user approval): `board page` 101,300 -> 102,117 -> 102,200 (ceiling
+    101,300 -> 102,200; +888 B over 101,229 measured before Step 16, +211 B over 101,906 before the audit fixes).
+  - bytes, pages: `flowchart` draw only 63,300 -> 63,484 -> 63,500; `flowchart` from Mermaid 84,800 -> 84,907 ->
+    85,000; `eventmodeling` draw only 30,400 -> 30,418 -> 30,500; `gantt` draw only 38,200 -> 38,310 -> 38,400;
+    `gitgraph` draw only 30,100 -> 30,158 -> 30,200; `gitgraph` from Mermaid 47,700 -> 47,750 -> 47,800; `journey`
+    draw only 28,500 -> 28,585 -> 28,600; `kanban` draw only 28,100 -> 28,159 -> 28,200; `timeline` draw only
+    28,700 -> 28,777 -> 28,800; `morph page, bars to pie` 47,500 -> 47,509 -> 47,600; `pie` draw only 30,500 ->
+    30,535 -> 30,600; `sequence` draw only 39,300 -> 39,338 -> 39,400; `xychart` draw only 37,300 -> 37,347 ->
+    37,400; `toy` draw only 46,100 -> 46,183 -> 46,200.
+  - bytes, docs pages: `/e/eventmodeling-board-drag` 181,200 -> 181,265 -> 181,300; `/e/kanban-rewrite-plan`
+    179,200 -> 179,248 -> 179,300.
+  - lines: none raised; the package is 38,685 of 38,712 code lines (step 16 Simplify +2,194 / 2,221).
+- Cause: post-refactor audit bug fixes in `internal/look/style.ts` and `internal/run/pipeline.ts` (preserving
+  knockout `stroke: "canvas"` halos, tracking external per-type `scoped` rules and chrome marks in `unhonored`,
+  escaping `self.name` in pointers, form-aware `draws`), `internal/scene/scene.ts` (per-part `small-target` check),
+  `internal/kits/graph.ts` (clearing actor `figure` on shape override, reporting `unhonored` for rule `shape` on
+  sectioned nodes, `removable` on `unmet`, guarding rewritten `remove` fixes against `/layout/rules`),
+  `internal/layout/compose.ts` (`removable` on `unhonored`), and `Problem.ts` (`unmet` fix docs). Passing `scoped`
+  and `fitted.marks` directly as arrays avoided extra `Set` allocations and shaved a few bytes per draw-only page.

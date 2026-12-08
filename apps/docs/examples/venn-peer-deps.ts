@@ -24,12 +24,12 @@ export default Example.make({
   source: {
     from: "own",
     cite:
-      "packages/effect-diagram/package.json (peerDependencies, peerDependenciesMeta, dependencies); bin/effect-diagram.ts",
+      "packages/effect-diagram/package.json (peerDependencies, peerDependenciesMeta); packages/effect-diagram-cli/package.json (dependencies) and bin/effect-diagram.ts",
     command: "bun apps/docs/scripts/facts.ts",
     at: value.at
   },
   story:
-    "Every entry needs effect; Png needs the optional resvg peer too; the bin also runs on @effect/platform-bun, a dependency.",
+    "Every entry needs effect; Png needs the optional resvg peer too; the bin, in its own package effect-diagram-cli, also runs on @effect/platform-bun, that package's dependency.",
   format: "mermaid",
   data: [data],
   text: `venn-beta

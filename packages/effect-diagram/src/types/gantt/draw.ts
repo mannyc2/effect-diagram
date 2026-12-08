@@ -21,12 +21,13 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Dodge from "../../internal/dodge.ts"
-import * as D from "../../internal/draw.ts"
-import { counted } from "../../internal/keys.ts"
-import * as K from "../../internal/order.ts"
-import * as Run from "../../internal/run.ts"
-import * as Time from "../../internal/time.ts"
+import * as Dodge from "../../internal/kits/dodge.ts"
+import * as D from "../../internal/kits/draw.ts"
+import * as K from "../../internal/kits/order.ts"
+import * as Time from "../../internal/kits/time.ts"
+import { counted } from "../../internal/model/keys.ts"
+import { removable } from "../../internal/model/problem.ts"
+import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -179,7 +180,7 @@ const axisOf = (G: G): Axis => {
     ?.map((t) => t + shift)
   if (unit !== undefined && every === undefined) {
     const message = `tickInterval ${model.tickInterval} gives too many ticks for this chart; round steps are drawn`
-    problems.push(K.problem("thinned-ticks", "info", "/tickInterval", message))
+    problems.push(K.problem("thinned-ticks", "/tickInterval", message))
   }
   const given = every === undefined
     ? undefined
@@ -210,10 +211,7 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
       return [bar, { id: `${id}/label`, x: { on: "plot" }, y, width: lab.box.width, height: lab.box.height }]
     })
   })
-  const [tasks, sections] = [new Set(p.keys), new Set((model.sections ?? []).map((s) => s.id))]
-  const ids = (id: string) =>
-    tasks.has(id) ? [`tasks/${id}`] : sections.has(id) ? [`sections/${id}`] : /^(tasks|sections)\//.test(id) ? [id] : []
-  const names = K.namer("gantt", ids, keyedOf(G))
+  const names = K.namer("gantt", keyedOf(G))
   const rules = G.context.settings.rules ?? []
   const gap = { x: 0, y: Math.min(240, Math.max(0, G.context.settings.spacing?.node ?? 4 * grid)) }
   const { solved, problems } = K.solve({ x: ["plot"], y: rows.map((r) => r.line), gap }, items, rules, {
@@ -223,15 +221,12 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
   })
   G.problems.push(...problems)
   rules.forEach((r, i) => {
-    if (r._tag !== "Size" || (r.width === undefined && r.minWidth === undefined && r.aspect === undefined)) return
-    G.problems.push(
-      K.problem(
-        "unmet",
-        "warning",
-        `/layout/rules/${i}`,
-        "a bar's width is its time; only a Size rule's height is drawn"
-      )
-    )
+    const at = `/layout/rules/${i}`
+    if (
+      r._tag !== "Size" || (r.width === undefined && r.minWidth === undefined && r.aspect === undefined) ||
+      problems.some((q) => q.code === "unmet" && q.at === at)
+    ) return
+    G.problems.push(removable("unmet", at, "a bar's width is its time; only a Size rule's height is drawn"))
   })
   const rowsTop = top + K.lineHeight(fonts.axis) + 4 * grid
   const plotX = solved.lines.x.get("plot") ?? 0
@@ -303,7 +298,7 @@ const bars = (G: G, A: Axis, R: Rows) => {
         if (span !== undefined && lx === x0 + pad) [halo, ink] = [false, t.active === true ? "text" : "textOnAccent"]
         else if (span !== undefined && meets(mine, [lx, lx + w], 0)) {
           const message = `${key}'s label meets another bar or label on its row, with no room beside its bar`
-          G.problems.push({ code: "overlap", severity: "warning", at: `/${key}/label`, message })
+          G.problems.push(K.problem("overlap", `/${key}/label`, message))
         }
       }
       if (halo) take(row.line, lx, lx + w)
@@ -333,7 +328,6 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
       G.problems.push(
         K.problem(
           "omitted",
-          "warning",
           `/tasks/${p.keys[i]}`,
           `task ${p.keys[i]} is a line down the chart with no start; not drawn`
         )
@@ -382,7 +376,7 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
   const excluded = A.dated ? Dates.excluder(model, p.template) : undefined
   if (excluded !== undefined && (A.d1 - A.d0) / Time.DAY > 366 * 6) {
     G.problems.push(
-      K.problem("omitted", "warning", "/excludes", "excluded days are not shaded on a chart of six years or more")
+      K.problem("omitted", "/excludes", "excluded days are not shaded on a chart of six years or more")
     )
   } else if (excluded !== undefined) {
     let run: number | undefined
@@ -404,7 +398,7 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
     const message = `the today line takes the look's colour; the style "${
       marker.slice(0, 60)
     }" is Mermaid's, kept and not drawn`
-    G.problems.push(K.problem("unhonored", "warning", "/todayMarker", message))
+    G.problems.push(K.problem("unhonored", "/todayMarker", message))
   }
   const tx = A.x(p.today)
   if (model.today === undefined || marker === "off" || !A.dated || tx < A.px0 || tx > A.px1) return
@@ -421,7 +415,11 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   const room = context.width
   const margin = K.marginOf(m, room)
   const W = Math.min(room ?? Infinity, m.maxWidth["gantt"] ?? 1200)
-  const fonts = { label: K.fontOf(m, "body"), section: K.fontOf(m, "caption", 600), axis: K.fontOf(m, "caption") }
+  const fonts = {
+    label: K.fontOf(m, "body"),
+    section: K.fontOf(m, "caption", { weight: 600 }),
+    axis: K.fontOf(m, "caption")
+  }
   const stacked = context.settings.direction === "TB" || context.settings.direction === "BT"
   const base = { model, context, p: plan(model), m, fonts, stacked, margin, W, inner: Math.max(1, W - 2 * margin) }
   const G: G = { ...base, grid: m.space.grid, marks: [], behind: [], problems: [], needed: W }
@@ -438,7 +436,7 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
     model.description ?? describe(model)
   ]
   return Run.done(
-    K.finish("gantt", context, size, [...G.behind, ...G.marks], () => keyedOf(G), model, desc, G.problems)
+    K.finish("gantt", context, size, [...G.behind, ...G.marks], model, desc, G.problems)
   )
 }
 

@@ -1,26 +1,26 @@
-sequence 549x355
+sequence 541x355
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
 surface #ffffff #191d23
 text #1a2028 #eceff2
 participants/client.line Path 85 72 85 155.7 85 239.3 85 323 fill=none stroke=border strokeWidth=1.5
-participants/server.line Path 431.7 72 431.7 155.7 431.7 239.3 431.7 323 fill=none stroke=border strokeWidth=1.5
-steps/client->server Path 85 121 197.9 121 310.7 121 423.6 121 fill=none stroke=edge strokeWidth=1.5
-steps/client->server.head Path 422.7 116.5 425.7 118 428.7 119.5 431.7 121 428.7 122.5 425.7 124 422.7 125.5 422.7 122.5 422.7 119.5 422.7 116.5 z fill=edge
-steps/server->client Path 431.7 168 318.8 168 206 168 93.1 168 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+participants/server.line Path 424.5 72 424.5 155.7 424.5 239.3 424.5 323 fill=none stroke=border strokeWidth=1.5
+steps/client->server Path 85 121 195.5 121 305.9 121 416.4 121 fill=none stroke=edge strokeWidth=1.5
+steps/client->server.head Path 415.5 116.5 418.5 118 421.5 119.5 424.5 121 421.5 122.5 418.5 124 415.5 125.5 415.5 122.5 415.5 119.5 415.5 116.5 z fill=edge
+steps/server->client Path 424.5 168 314 168 203.6 168 93.1 168 fill=none stroke=edge strokeWidth=1.5 dash=5 4
 steps/server->client.head Path 94 172.5 91 171 88 169.5 85 168 88 166.5 91 165 94 163.5 94 166.5 94 169.5 94 172.5 z fill=edge
-steps/client->server#2 Path 85 215 197.9 215 310.7 215 423.6 215 fill=none stroke=edge strokeWidth=1.5
-steps/client->server#2.head Path 422.7 210.5 425.7 212 428.7 213.5 431.7 215 428.7 216.5 425.7 218 422.7 219.5 422.7 216.5 422.7 213.5 422.7 210.5 z fill=edge
-steps/client->server#3 Path 85 262 197.9 262 310.7 262 423.6 262 fill=none stroke=edge strokeWidth=1.5
-steps/client->server#3.head Path 422.7 257.5 425.7 259 428.7 260.5 431.7 262 428.7 263.5 425.7 265 422.7 266.5 422.7 263.5 422.7 260.5 422.7 257.5 z fill=edge
-steps/server->client#2 Path 431.7 309 318.8 309 206 309 93.1 309 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/client->server#2 Path 85 215 195.5 215 305.9 215 416.4 215 fill=none stroke=edge strokeWidth=1.5
+steps/client->server#2.head Path 415.5 210.5 418.5 212 421.5 213.5 424.5 215 421.5 216.5 418.5 218 415.5 219.5 415.5 216.5 415.5 213.5 415.5 210.5 z fill=edge
+steps/client->server#3 Path 85 262 195.5 262 305.9 262 416.4 262 fill=none stroke=edge strokeWidth=1.5
+steps/client->server#3.head Path 415.5 257.5 418.5 259 421.5 260.5 424.5 262 421.5 263.5 418.5 265 415.5 266.5 415.5 263.5 415.5 260.5 415.5 257.5 z fill=edge
+steps/server->client#2 Path 424.5 309 314 309 203.6 309 93.1 309 fill=none stroke=edge strokeWidth=1.5 dash=5 4
 steps/server->client#2.head Path 94 313.5 91 312 88 310.5 85 309 88 307.5 91 306 94 304.5 94 307.5 94 310.5 94 313.5 z fill=edge
 participants/client Rect 32 32 106.1 40 r8 fill=surface stroke=border strokeWidth=1
 participants/client.label Text 85 57 middle "MCP client" widths=74.1 font=14/600 "Geist ED" fill=text
-participants/server Rect 347.3 32 168.7 40 r8 fill=surface stroke=border strokeWidth=1
-participants/server.label Text 431.7 57 middle "effect-diagram mcp" widths=136.7 font=14/600 "Geist ED" fill=text
-steps/client->server.label Text 101 109 start "start bunx effect-diagram mcp, then initialize" widths=302.6 font=14/500 "Geist ED" fill=text
+participants/server Rect 340.1 32 168.7 40 r8 fill=surface stroke=border strokeWidth=1
+participants/server.label Text 424.5 57 middle "effect-diagram mcp" widths=136.7 font=14/600 "Geist ED" fill=text
+steps/client->server.label Text 101 109 start "start effect-diagram mcp, then initialize" widths=265.7 font=14/500 "Geist ED" fill=text
 steps/server->client.label Text 101 156 start "serverInfo effect-diagram 1.0.0, tools, logging" widths=295.4 font=14/400 "Geist ED" fill=text
 steps/client->server#2.label Text 101 203 start "notifications/initialized" widths=155.9 font=14/500 "Geist ED" fill=text
 steps/client->server#3.label Text 101 250 start "tools/list" widths=61.4 font=14/500 "Geist ED" fill=text

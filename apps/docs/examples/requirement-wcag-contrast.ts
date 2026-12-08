@@ -15,7 +15,7 @@ export default Example.make({
     licence: "W3C Document License"
   },
   story:
-    "Two success criteria, each satisfied by the five looks, whose text keeps 4.5:1 and whose identifying lines keep 3:1 in light and dark, an author's colours washed by Look.tint until they do. Look.audit verifies both on a look's colour pairs; Scene.lint verifies the first on the drawing itself, every word against what it sits on, at 4.5:1 even where large text could take 3:1.",
+    "Two success criteria, each satisfied by the four looks, whose text keeps 4.5:1 and whose identifying lines keep 3:1 in light and dark, an author's colours washed by Look.tint until they do. Look.audit verifies both on a look's colour pairs; Scene.lint verifies the first on the drawing itself, every word against what it sits on, at 4.5:1 even where large text could take 3:1.",
   format: "mermaid",
   text: `requirementDiagram
   requirement "Contrast (Minimum)" {
@@ -30,7 +30,7 @@ export default Example.make({
     risk: low
     verifymethod: test
   }
-  element "The five looks" {
+  element "The four looks" {
     type: "Look, and Look.tint for an author's colours"
   }
   element "Look.audit" {
@@ -39,8 +39,8 @@ export default Example.make({
   element "Scene.lint" {
     type: "function, on a drawing's words"
   }
-  "The five looks" - satisfies -> "Contrast (Minimum)"
-  "The five looks" - satisfies -> "Non-text Contrast"
+  "The four looks" - satisfies -> "Contrast (Minimum)"
+  "The four looks" - satisfies -> "Non-text Contrast"
   "Look.audit" - verifies -> "Contrast (Minimum)"
   "Look.audit" - verifies -> "Non-text Contrast"
   "Scene.lint" - verifies -> "Contrast (Minimum)"`

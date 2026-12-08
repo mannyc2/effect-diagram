@@ -11,7 +11,7 @@ import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as PlainPatch from "../src/internal/patch.ts"
+import * as PlainPatch from "../src/internal/model/patch.ts"
 import { example, type Model, Toy } from "./toy.ts"
 
 const blankDraw = () => Kernel.done(Scene.empty(0, 0))

@@ -9,8 +9,8 @@
  */
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
-import * as Keys from "../../internal/keys.ts"
-import * as M from "../../internal/model.ts"
+import * as Keys from "../../internal/model/keys.ts"
+import * as M from "../../internal/model/model.ts"
 import * as Part from "../../Part.ts"
 
 const NODES = ["services", "junctions"]

@@ -11,7 +11,7 @@ export default Example.make({
   source: {
     from: "own",
     cite:
-      "packages/effect-diagram/bin/effect-diagram.ts (the layers it provides), src/Cli.ts (the mcp command), src/Agent.ts (mcpStdio, Verbs, refs, Requirements)",
+      "packages/effect-diagram-cli/bin/effect-diagram.ts (the layers it provides), src/Cli.ts (the mcp command), src/Agent.ts (mcpStdio, Verbs, refs, Requirements)",
     at: "aa05223d"
   },
   story:

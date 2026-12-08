@@ -13,7 +13,7 @@ import * as Base64 from "effect/encoding/Base64"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import { geist } from "./fonts/geist.ts"
-import * as Plain from "./internal/text.ts"
+import * as Plain from "./internal/scene/text.ts"
 import * as Text from "./Text.ts"
 
 const MAX_CP = 0x10ffff

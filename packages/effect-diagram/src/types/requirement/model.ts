@@ -7,7 +7,7 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as M from "../../internal/model.ts"
+import * as M from "../../internal/model/model.ts"
 import * as Part from "../../Part.ts"
 
 /** What a requirement is: a plain one, functional, interface, performance, physical, or a design constraint. */

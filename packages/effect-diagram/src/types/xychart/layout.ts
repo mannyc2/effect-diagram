@@ -12,8 +12,8 @@
  * thinned or dropped. Sizes come from the look and from `Size` and `Gap` rules; `Order` reorders rows. Plain.
  */
 import type * as Diagram from "../../Diagram.ts"
-import * as Chart from "../../internal/chart.ts"
-import { type Box as TupleBox, meets } from "../../internal/dodge.ts"
+import * as Chart from "../../internal/kits/chart.ts"
+import { type Box as TupleBox, meets } from "../../internal/kits/dodge.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import * as Scale from "../../Scale.ts"

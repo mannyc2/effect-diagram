@@ -15,11 +15,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/chart.ts"
-import * as D from "../../internal/draw.ts"
-import * as Looks from "../../internal/look.ts"
-import * as Run from "../../internal/run.ts"
-import * as Scenes from "../../internal/scene.ts"
+import * as Chart from "../../internal/kits/chart.ts"
+import * as Run from "../../internal/run/run.ts"
+import * as Scenes from "../../internal/scene/scene.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -79,9 +77,9 @@ const described = (model: Pie): string => {
 export const lint: ReadonlyArray<Diagram.Lint<Pie>> = [
   (model) =>
     model.slices.length === 0
-      ? [{ code: "pie/no-slices", severity: "warning", at: "/slices", message: "the pie has no slices to draw" }]
+      ? [Chart.problem("pie/no-slices", "/slices", "the pie has no slices to draw")]
       : model.slices.every((s) => s.value === 0)
-      ? [{ code: "pie/empty", severity: "warning", at: "/slices", message: "every slice is 0: the pie is drawn empty" }]
+      ? [Chart.problem("pie/empty", "/slices", "every slice is 0: the pie is drawn empty")]
       : []
 ]
 
@@ -117,7 +115,7 @@ interface Placed {
 /** Sizes, gaps, pulls and order from the rules; the slices drawn (a look rule may hide one) and their angles. */
 const prepare = (model: Pie, context: Diagram.Context) => {
   const { look, settings, measure } = context
-  const [m, style] = [look.metrics, Looks.styler(look, "pie")]
+  const m = look.metrics
   const [g, em] = [m.space.grid, m.type.body.size]
   const parts = model.slices.map((s) => ({ collection: "slices", key: s.label, element: s }))
   const rules = Chart.rules(settings, parts, "pie", ["Order", "Size", "Gap", "Nudge"])
@@ -148,7 +146,7 @@ const prepare = (model: Pie, context: Diagram.Context) => {
     const rank = (s: { readonly slice: { readonly label: string } }) => picked.indexOf(`slices/${s.slice.label}`) >>> 0
     list = [...list].sort((a, b) => r.by === "value" ? b.slice.value - a.slice.value : rank(a) - rank(b))
   }
-  const shown = list.map((s) => ({ ...s, st: style("slices", s.slice.label, s.slice, "series") }))
+  const shown = list.map((s) => ({ ...s, st: context.style(`slices/${s.slice.label}`, "series") }))
     .filter((s) => s.st.hidden !== true)
   const total = shown.reduce((t, s) => t + Math.max(0, s.slice.value), 0)
   let angle = 0
@@ -157,7 +155,7 @@ const prepare = (model: Pie, context: Diagram.Context) => {
     const size = rules.of("Size").findLast((r) => rules.targets(r.targets).includes(part))
     angle += share * TAU
     const scale = size === undefined ? 1 : rules.hold(size, (size.width ?? size.height ?? natural) / natural, [0, 4])
-    const fill = st.fill ?? Chart.SLICES[index % Chart.SLICES.length] ?? "accent"
+    const fill = Chart.colourOf("bar", st, undefined, Chart.SLICES[index % Chart.SLICES.length])
     const [tags, value, percent] = [
       { part, key: slice.label, row: index },
       Chart.formatNumber(slice.value),
@@ -178,7 +176,7 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   }
   const ink = Chart.paints(look)
   // dprint-ignore
-  return { model, context, m, g, style, ink, rules, slots, total, moved, natural, gap, kMax, pMax, room, margin, fonts, head, top, fit, inner: room - 2 * margin }
+  return { model, context, m, g, ink, rules, slots, total, moved, natural, gap, kMax, pMax, room, margin, fonts, head, top, fit, inner: room - 2 * margin }
 }
 
 /** Past eight slices: each labelled outside, its name over its figure, joined to its rim by a leader. */
@@ -218,7 +216,7 @@ const direct = (p: Prep): Placed => {
     const leader = { stroke: "edge", strokeWidth: m.stroke.border }
     return [
       Chart.line(`${l.s.part}.leader`, "decoration", [...rim, ...knee, x - sign * g, y], leader, l.s.tags),
-      Chart.text(`${l.s.part}.name`, l.name, fonts.name, { x, top: t, anchor, fill: l.s.style.color }, l.s.tags),
+      Chart.text(`${l.s.part}.name`, l.name, fonts.name, { x, top: t, anchor }, l.s.tags),
       Chart.text(
         `${l.s.part}.figure`,
         l.fig,
@@ -280,7 +278,7 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
   }
   let y = ly
   const marks = slots.flatMap((s, i) => {
-    const [top, right, legend] = [y, lx + legendW, p.style("slices", s.slice.label, s.slice, "legend")]
+    const [top, right] = [y, lx + legendW]
     y += rowH(i)
     const sw = { x: lx, y: top + (m.type.body.line - 3 * g) / 2, width: 3 * g, height: 3 * g }
     const cell = (id: string, box: Text.Box | undefined, x: number, anchor?: "end", fill?: string) =>
@@ -289,7 +287,7 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
         : [Chart.text(`${s.part}.${id}`, box, fonts.name, { x, top, role: "legend", anchor, fill }, s.tags)]
     return [
       Chart.rect(`${s.part}.swatch`, "legend", sw, p.ink.outline(s.fill), s.tags, m.radius.bar),
-      ...cell("name", names[i], lx + 5 * g, undefined, legend.color),
+      ...cell("name", names[i], lx + 5 * g),
       ...cell("value", values[i], right - shareW - 4 * g, "end"),
       ...cell("legend-share", shares[i], right, "end", "text2")
     ]
@@ -320,11 +318,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
   for (const s of slots.filter((s) => s.share > 0)) {
     const [mid, rs, to] = [(s.from + s.to) / 2, r * s.scale, Math.min(s.to, s.from + TAU - 1e-6)]
     const [sx, sy] = at(cx, cy, s.pull, mid)
-    const stroke = {
-      stroke: s.style.stroke ?? "canvas",
-      strokeWidth: D.strokeWidth(m, s.style.strokeWidth, m.stroke.edge)
-    }
-    const paint = { fill: s.fill, ...stroke, ...(s.style.opacity === undefined ? {} : { opacity: s.style.opacity }) }
+    const paint = { fill: s.fill, stroke: "canvas", strokeWidth: m.stroke.edge }
     const label = `${s.slice.label}: ${s.value} (${s.percent})`
     const outline = wedge(sx, sy, rs, ring * r, s.from, to)
     marks.push({ _tag: "Path", id: s.part, role: "series", ...s.tags, outline, paint, label })
@@ -375,5 +369,8 @@ export const forms: ReadonlyArray<Fit.Form<Pie>> = [
   { name: "below", settings: () => ({ direction: "TB" }), tight: false }
 ]
 
+/** How its parts are keyed, which a page with no catalog cannot guess. */
+const collections = [{ key: "slices", id: "label" }] as const
+
 /** The Schema-free members: `Diagram.draw(drawable)` draws a pie; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Pie> = { name: "pie", drawing, forms, engines: [], lint }
+export const drawable: Diagram.Drawable<Pie> = { name: "pie", drawing, forms, engines: [], lint, collections }

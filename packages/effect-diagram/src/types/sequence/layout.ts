@@ -13,8 +13,9 @@
  * sender where the room allows: the lifelines no longer have to make room for words.
  */
 import type * as Diagram from "../../Diagram.ts"
-import { keysOf, pointer } from "../../internal/keys.ts"
-import { fontOf, marginOf, type Measured, measurer, namer, problem, solve } from "../../internal/order.ts"
+import { fontOf, marginOf, type Measured, measurer, namer, problem, solve } from "../../internal/kits/order.ts"
+import { keysOf, list, pointer } from "../../internal/model/keys.ts"
+import { removable, ruleAt } from "../../internal/model/problem.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -35,7 +36,7 @@ type At = { x: number; y: number; w: number; h: number }
 type BoxAt = (id: string) => Track.Solved["boxes"] extends ReadonlyMap<string, infer B> ? B | undefined : never
 
 /** How steps are keyed, as the catalog keys them: an id, else `from->to`, else `#index`. */
-export const STEPS = { key: "steps", id: "id", ends: ["from", "to"] as const }
+export const STEPS = /*#__PURE__*/ list("steps")
 export const BLOCKS = /*#__PURE__*/ new Set<string>(["loop", "alt", "opt", "par", "critical", "break", "rect"])
 /** Whether a step is a block: narrowing on `type` cannot tell, as a branch's and an activation's are unions too. */
 export const isBlock = (s: Step): s is Block => BLOCKS.has(s.type)
@@ -69,15 +70,15 @@ export const TAG_H = 20, TAG_PAD = 7, BADGE_H = 20, CENTRAL_R = 4
 
 /** The type scale as sequence uses it (r11): heads 600, requests 500, replies 400, tags and numbers 12 px. */
 export const fontsOf = (m: Look.Metrics) => ({
-  head: fontOf(m, "label", 600),
-  request: fontOf(m, "body", 500),
-  reply: fontOf(m, "body", 400),
-  note: fontOf(m, "body", 400),
-  tag: fontOf(m, "caption", 600),
-  frame: fontOf(m, "label", 500),
-  number: fontOf(m, "caption", 600),
-  title: fontOf(m, "title", 600),
-  caption: fontOf(m, "caption", 500)
+  head: fontOf(m, "label", { weight: 600 }),
+  request: fontOf(m, "body", { weight: 500 }),
+  reply: fontOf(m, "body", { weight: 400 }),
+  note: fontOf(m, "body", { weight: 400 }),
+  tag: fontOf(m, "caption", { weight: 600 }),
+  frame: fontOf(m, "label", { weight: 500 }),
+  number: fontOf(m, "caption", { weight: 600 }),
+  title: fontOf(m, "title", { weight: 600 }),
+  caption: fontOf(m, "caption", { weight: 500 })
 })
 export type Fonts = ReturnType<typeof fontsOf>
 
@@ -162,7 +163,7 @@ export const numbering = (model: Sequence, keys: ReadonlyArray<string>) => {
   const done = () => {
     if (num.used || num.by === undefined) return
     const message = `the autonumber step ${num.by.slice(6)} numbers no message; it has no mark of its own`
-    problems.push(problem("omitted", "warning", `/${num.by}`, message))
+    problems.push(problem("omitted", `/${num.by}`, message))
   }
   model.steps.forEach((s, i) => {
     if (s.type === "autonumber") {
@@ -212,17 +213,17 @@ const participants = (model: Sequence, problems: Array<Problem.Problem>): Array<
   return model.participants.filter((p) => {
     const at = pointer(["participants", p.id])
     if (seen.has(p.id)) {
-      problems.push(problem("duplicate-id", "error", at, `a second participant ${p.id} is not drawn`))
+      problems.push(problem("duplicate-id", at, `a second participant ${p.id} is not drawn`))
       return false
     }
     seen.add(p.id)
     if (model.options?.hideUnused === true && !used.has(p.id)) {
-      problems.push(problem("omitted", "warning", at, `${p.id} takes part in no step and is left out (hideUnused)`))
+      problems.push(problem("omitted", at, `${p.id} takes part in no step and is left out (hideUnused)`))
       return false
     }
     if (p.box !== undefined && !boxIds.has(p.box)) {
       const message = `${p.id} names no box ${p.box}; drawn outside any box`
-      problems.push(problem("dangling-ref", "error", `${at}/box`, message))
+      problems.push(problem("dangling-ref", `${at}/box`, message))
     }
     return true
   })
@@ -323,12 +324,7 @@ export const emptyBoxes = (model: Sequence, drawn: ReadonlyArray<Participant>) =
     drawn.some((p) => p.box === b.id)
       ? []
       : [
-        problem(
-          "omitted",
-          "warning",
-          pointer(["boxes", b.id]),
-          `the box ${b.id} holds no participant drawn; it is not drawn`
-        )
+        problem("omitted", pointer(["boxes", b.id]), `the box ${b.id} holds no participant drawn; it is not drawn`)
       ]
   )
 
@@ -414,7 +410,7 @@ const close = (L: Lay, f: FramePlan) => {
 
 const dangling = (L: Lay, i: number, field: string, what: string, name: string) => {
   const message = `the ${what} ${L.keys[i]} names no participant ${name}; it is not drawn`
-  L.problems.push(problem("dangling-ref", "error", pointer(["steps", L.keys[i] ?? "", field]), message))
+  L.problems.push(problem("dangling-ref", pointer(["steps", L.keys[i] ?? "", field]), message))
 }
 
 const message = (L: Lay, s: Message, i: number, key: string) => {
@@ -495,7 +491,7 @@ const activation = (L: Lay, s: Kinded<"activate" | "deactivate">, i: number, key
     return
   }
   const message = `the deactivate step ${L.keys[i]} ends no activation of ${s.participant}; it draws nothing`
-  L.problems.push(problem("omitted", "warning", pointer(["steps", L.keys[i] ?? ""]), message))
+  L.problems.push(problem("omitted", pointer(["steps", L.keys[i] ?? ""]), message))
 }
 
 /** A block's or branch's first row: a tag with the kind and the label after it. */
@@ -511,7 +507,7 @@ const branch = (L: Lay, s: Branch, i: number, key: string) => {
   const f = L.open.at(-1)
   if (f === undefined) {
     const message = `the ${s.type} ${L.keys[i]} is in no block; it is not drawn`
-    return void L.problems.push(problem("omitted", "warning", pointer(["steps", L.keys[i] ?? ""]), message))
+    return void L.problems.push(problem("omitted", pointer(["steps", L.keys[i] ?? ""]), message))
   }
   const o = opening(L, s.type, s.label)
   f.dividers.push({ key, tag: o.tag, label: o.label, y: 0 })
@@ -540,18 +536,9 @@ export const badgeWidth = (context: Diagram.Context, font: Text.Font, number: st
 
 /** The author's rules: `Nudge` here (in em, after placement), the rest to the tracks with their targets named. */
 const rules = (L: Lay) => {
-  const { model, colOf, keys } = L
-  const ids = (id: string): ReadonlyArray<string> => {
-    const c = colOf.get(id)
-    if (c !== undefined) return [c.key]
-    const k = keys.indexOf(id)
-    return k >= 0 ? [`steps/${keys[k]}`] : id.startsWith("participants/") || id.startsWith("steps/") ? [id] : []
-  }
-  const heads = model.participants.flatMap((
-    p
-  ) => (colOf.has(p.id) ? [["participants", p.id, p, `participants/${p.id}`] as const] : []))
-  const names = namer("sequence", ids, [
-    ...heads,
+  const { model, keys } = L
+  const names = namer("sequence", [
+    ...L.cols.map((c) => ["participants", c.id, c.element, c.key] as const),
     ...model.steps.map((s, i) => ["steps", keys[i] ?? "", s, `steps/${keys[i]}`] as const)
   ])
   const nudges = new Map<string, { readonly dx: number; readonly dy: number }>()
@@ -566,10 +553,10 @@ const rules = (L: Lay) => {
       continue
     }
     const hit = names(r.targets).filter((n) => movable.has(n))
-    const at = `/layout/rules/${i}`
     if (hit.length === 0) {
-      const message = "the Nudge rule is not met: it names no participant, message or note"
-      L.problems.push(problem("unmet", "warning", at, message, { fix: [{ op: "remove", path: at }] }))
+      L.problems.push(
+        removable("unmet", ruleAt(i), "the Nudge rule is not met: it names no participant, message or note")
+      )
     }
     for (const n of hit) {
       const o = nudges.get(n) ?? { dx: 0, dy: 0 }
@@ -631,7 +618,7 @@ const place = (L: Lay): Plan => {
   placeWords(L, W, boxAt, r.nudges)
   placeFrames(L, W, lineY, (c) => shiftOf(c.key), boxAt)
   for (const key of L.frames.flatMap((f) => (f.w > 0 ? [] : [f.key, ...f.dividers.map((d) => d.key)]))) {
-    L.problems.push(problem("omitted", "warning", `/${key}`, `${key.slice(6)} frames no participant; it is not drawn`))
+    L.problems.push(problem("omitted", `/${key}`, `${key.slice(6)} frames no participant; it is not drawn`))
   }
   const bottom = feet ? Math.max(endY, ...cols.map((c) => (c.destroyed === undefined ? endY + c.h : 0))) : endY
   for (const b of L.boxes) {

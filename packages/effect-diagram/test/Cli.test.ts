@@ -1,5 +1,5 @@
 /** Cli: each verb's subcommand is its Schema (the help read off the AST is the JSON Schema MCP serves), and runs. */
-import { expect, it, layer } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
 import * as Cli from "effect-diagram/Cli"
 import * as Diagram from "effect-diagram/Diagram"
@@ -17,7 +17,6 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Schema from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Terminal from "effect/Terminal"
-import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
@@ -347,32 +346,3 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       expect(JSON.parse((yield* run("guide", "--type", "flowchart")).printed).schema.dialect).toBe("draft-2020-12")
     }))
 })
-
-/** The bin itself, on Bun with its own files: what it prints on stdout and stderr, and its exit code. */
-const bin = (...argv: ReadonlyArray<string>) => {
-  const BIN = new URL("../bin/effect-diagram.ts", import.meta.url).pathname
-  const r = spawnSync("bun", ["--conditions=@effect-diagram/source", BIN, ...argv], { encoding: "utf8" })
-  return { status: r.status, stdout: r.stdout, stderr: r.stderr }
-}
-
-it("the bin: a failure is one line on stderr and exit 1, never a stack; problems are the answer on stdout", () => {
-  const missing = at("missing.mmd")
-  expect(bin("check", missing)).toEqual({
-    status: 1,
-    stdout: "",
-    stderr: `effect-diagram: cannot read ${missing}: no such file or folder\n`
-  })
-  const bare = at("dangling.json", JSON.stringify({ nodes: [{ id: "a" }], edges: [{ from: "a", to: "zz" }] }))
-  const failed = bin("check", bare, "--type", "flowchart")
-  expect([failed.status, JSON.parse(failed.stdout).ok]).toEqual([1, false])
-  expect(failed.stderr).toMatch(new RegExp(`^effect-diagram: ${bare}: 1 error, the first dangling-ref at [^\n]+\n$`))
-  expect(bin("check")).toEqual({
-    status: 1,
-    stdout: "",
-    stderr: "effect-diagram: Missing required argument: diagram (see effect-diagram check --help)\n"
-  })
-  // `--devtools` after `--` is a positional argument, not stripped as a devtools flag.
-  const afterSep = bin("check", "--", "--devtools")
-  expect(afterSep.status).toBe(1)
-  expect(afterSep.stderr).toContain("cannot read --devtools")
-}, 30_000)

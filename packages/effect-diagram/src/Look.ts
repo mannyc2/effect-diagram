@@ -4,7 +4,7 @@
  * the colours its marks use, so one scene writes light or dark with no new layout.
  *
  * A look has two halves that do different work. `metrics` (fonts, type scale, spacing, padding, corner radius,
- * line widths, wrap width) change layout. `light` and `dark` palettes, shadows and the sketch amount only paint.
+ * line widths, wrap width) change layout. `light` and `dark` palettes and shadows only paint.
  * `affects` says which half a change touched, so a restyle that only paints calls `Scene.repaint` and never lays
  * out again. Rules restyle parts by the shared `Part.Select` language; their text fields apply before measuring,
  * so a styled label is measured as drawn.
@@ -22,8 +22,8 @@ import * as Order from "effect/Order"
 import * as Reducer from "effect/Reducer"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
-import * as Plain from "./internal/look.ts"
-import * as Schemas from "./internal/schemas.ts"
+import * as Plain from "./internal/look/look.ts"
+import * as Schemas from "./internal/model/schemas.ts"
 import * as Part from "./Part.ts"
 import type * as Problem from "./Problem.ts"
 import type * as Scene from "./Scene.ts"
@@ -109,12 +109,6 @@ export interface Palette {
   readonly dash: { readonly reply: string; readonly deadEnd: string }
 }
 
-/** A hand-drawn look, seeded by mark id so a scene always draws the same strokes. Paint only. */
-export interface Sketch {
-  readonly roughness: number
-  readonly fill: "solid" | "hachure" | "cross"
-}
-
 /** A node outline as SVG path data in a unit box, stretched to the node's box. */
 export const ShapeDef = /*#__PURE__*/ Schema.Struct({
   path: Schema.String,
@@ -150,7 +144,12 @@ export const Style = /*#__PURE__*/ (() =>
     /** A stroke token, or px (Mermaid's `stroke-width:2px`). */
     strokeWidth: opt(Schema.Union([Schema.Literals(["grid", "border", "edge", "emphasis"]), drawn(0, 8)])),
     dash: opt(Schema.Array(drawn(0, 16))), opacity: opt(drawn(0, 1)),
-    shape: opt(Schema.String), head: opt(Schema.String), tail: opt(Schema.String), icon: opt(Schema.String),
+    /** A node's shape by name (the look's `shapes` or the type's), drawn by the graph types. */
+    shape: opt(Schema.String),
+    /** A line's end markers by name, drawn by the graph types. */
+    head: opt(Schema.String), tail: opt(Schema.String),
+    /** An icon by name, drawn on architecture's services and groups. */
+    icon: opt(Schema.String),
     /** Leaves the part undrawn (hide a series, a slice); the part stays in the model. */
     hidden: opt(Schema.Boolean),
     /** Text colour (Mermaid's `color:`). */
@@ -180,7 +179,6 @@ export interface Look {
   readonly light: Palette
   /** A dark palette over the same metrics; writers switch between them without new layout. */
   readonly dark?: Palette | undefined
-  readonly sketch?: Sketch | undefined
   readonly shapes: Readonly<Record<string, ShapeDef>>
   readonly markers: Readonly<Record<string, MarkerDef>>
   readonly motion: Motion
@@ -195,7 +193,6 @@ export interface Override {
   readonly metrics?: { readonly [K in keyof Metrics]?: K extends "maxWidth" ? Metrics[K] : Partial<Metrics[K]> }
   readonly light?: Partial<Palette>
   readonly dark?: Partial<Palette>
-  readonly sketch?: Sketch
   readonly shapes?: Readonly<Record<string, ShapeDef>>
   readonly markers?: Readonly<Record<string, MarkerDef>>
   readonly motion?: Partial<Motion>
@@ -233,7 +230,6 @@ const codecs = () => {
     dangerTint: str, warning: str, success: str, categorical: list, sequential: list, diverging: list,
     dash: Schema.Struct({ reply: str, deadEnd: str })
   })
-  const sketch = Schema.Struct({ roughness: within(0, 4), fill: Schema.Literals(["solid", "hachure", "cross"]) })
   const [shapes, markers, rules] = [Schema.Record(str, ShapeDef), Schema.Record(str, MarkerDef), Schema.Array(Rule)]
   const easing = Schema.Literals(["linear", "ease", "ease-in-out", "spring"])
   const motion = Schema.Struct({ duration: within(0, 10_000), easing })
@@ -243,7 +239,7 @@ const codecs = () => {
       stroke: part(stroke), radius: part(radius), arrowhead: part(arrowhead), curve: may(curve), label: part(label),
       minText: may(floor), maxWidth: may(maxWidth), readingWidth: may(room)
     })),
-    light: part(palette), dark: part(palette), sketch: may(sketch), shapes: may(shapes), markers: may(markers),
+    light: part(palette), dark: part(palette), shapes: may(shapes), markers: may(markers),
     motion: part(motion), rules: may(rules)
   }).annotate({ identifier: "LookOverride" })
   const look = Schema.Struct({
@@ -251,7 +247,7 @@ const codecs = () => {
       font, mono: font, type, space, density, stroke, radius, arrowhead, curve, label, minText: floor, maxWidth,
       readingWidth: room
     }),
-    light: palette, dark: Schema.optional(palette), sketch: Schema.optional(sketch), shapes, markers, motion, rules,
+    light: palette, dark: Schema.optional(palette), shapes, markers, motion, rules,
     types: Schema.optional(Schema.Record(str, override))
   }).annotate({ identifier: "Look" })
   return { look: () => look, override: () => override }
@@ -262,7 +258,7 @@ const built = /*#__PURE__*/ codecs()
  * The Schema of a look, for files, tools and a board's restyle. Its numbers keep the ranges a real look keeps: text
  * from the 11 px floor to 48 px (line heights to 96, weights 100 to 900, a font's line height 1 to 2.5), the floor to
  * 32 px, spaces, paddings and corners 0 to 64 px (the grid 1 to 16), strokes 0.5 to 8 px, arrowheads 1 to 16 and 0.5
- * to 8 strokes, a label's wrap 4 to 80 and its lines 1 to 20, widths 320 to 4,096 px, roughness 0 to 4, motion 0 to
+ * to 8 strokes, a label's wrap 4 to 80 and its lines 1 to 20, widths 320 to 4,096 px, motion 0 to
  * 10,000 ms, and a marker 1 to 16 line widths. A rule's style keeps any finite number, as Mermaid's CSS does (the
  * styles `Testing.arbitrary` draws keep strokes to 8 px, dashes to 16 and opacity 0 to 1).
  */
@@ -284,9 +280,6 @@ export const print: Look = Plain.print
 
 /** High contrast: 7:1 text, strong lines, no tints. */
 export const contrast: Look = Plain.contrast
-
-/** The standard look drawn by hand. */
-export const sketch: Look = Plain.sketch
 
 /** Mermaid's default palette and shapes, for migrating pages that should look as they did. */
 export const mermaid: Look = Plain.mermaid
@@ -329,15 +322,29 @@ export const tint: (
   css: string
 ) => { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> } = Plain.tint
 
-/** What work a look change needs: `layout`, `redraw` (sketch/shapes/markers/dash/rules), `paint` (`Scene.repaint`), or `none`. Plain. */
+/** What work a look change needs: `layout`, `redraw` (shapes/markers/dash/rules), `paint` (`Scene.repaint`), or `none`. Plain. */
 export const affects: (before: Look, after: Look) => "layout" | "redraw" | "paint" | "none" = Plain.affects
 
 /** The look one type sees: the base, then its per-type refinements. Plain. */
 export const forType: (look: Look, type: string) => Look = Plain.forType
 
 /**
+ * A type's look rules resolved for one model (`Diagram.Context.style`): the style a part's marks of one role get, the
+ * chrome's (no part) from the rules that name its role. A drawing reads what it measures or places (`Shaping`) and
+ * `hidden`; the draw paints the rest on every mark.
+ */
+export interface Styles {
+  (part: string | undefined, role: string): Style
+  /** The rules, least specific first. */
+  readonly rules: ReadonlyArray<Rule>
+}
+
+/** What a rule sets that only a drawing can honour, since it changes what is measured or placed. */
+export type Shaping = "size" | "weight" | "font" | "shape" | "icon" | "head" | "tail"
+
+/**
  * The style a part's marks of one role get from the look's rules: every rule that picks them, least specific first,
- * ties in order. Every type's drawing and every kit paints with it. Plain.
+ * ties in order. Plain.
  */
 export const styler: (
   look: Look,

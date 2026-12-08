@@ -16,11 +16,11 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Cells from "../../internal/cells.ts"
-import * as Compose from "../../internal/compose.ts"
-import * as Kit from "../../internal/graph.ts"
-import * as Cards from "../../internal/graphCards.ts"
-import { counted, escape, keysOf } from "../../internal/keys.ts"
+import * as Cells from "../../internal/kits/cells.ts"
+import * as Kit from "../../internal/kits/graph.ts"
+import * as Cards from "../../internal/kits/graphCards.ts"
+import * as Compose from "../../internal/layout/compose.ts"
+import { counted, escape, keysOf, list } from "../../internal/model/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Patch from "../../Patch.ts"
@@ -29,7 +29,7 @@ import type { BlockDiagram } from "./model.ts"
 
 type Block = BlockDiagram["blocks"][number]
 const BLOCKS = { key: "blocks", id: "id" }
-const EDGES = { key: "edges", id: "id", ends: ["from", "to"] as const }
+const EDGES = /*#__PURE__*/ list("edges")
 /** Shapes that keep their own size in the middle of their cells. */
 const KEEP: ReadonlyArray<string | undefined> = ["circle", "dbl-circ", "diamond"]
 
@@ -162,4 +162,4 @@ export const forms: ReadonlyArray<Fit.Form<BlockDiagram>> = [
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.manual, Compose.layered, Compose.grid]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<BlockDiagram> = { name: "block", drawing, forms, engines }
+export const drawable: Diagram.Drawable<BlockDiagram> = { name: "block", drawing, forms, engines, draws: Kit.DRAWS }

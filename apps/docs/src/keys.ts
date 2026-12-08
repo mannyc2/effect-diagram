@@ -1,7 +1,9 @@
 /**
  * The 33 types by key, with nothing of theirs imported: their keys and their names on the page. A module that names
- * types without drawing them (the example format, the playground's first load) imports this, not types.ts.
+ * types without drawing them (the example format, the playground's first load) imports this, not types.ts. The keys
+ * are the library's type folders (`effect-diagram/Types`), checked as a type here and in order by a test.
  */
+import type { Folder } from "effect-diagram/Types"
 
 /** The folder name of each type, as its subpath and its docs page (`/t/<key>`) name it. */
 export const keys = [
@@ -38,7 +40,7 @@ export const keys = [
   "venn",
   "wardley",
   "xychart"
-] as const
+] as const satisfies ReadonlyArray<Folder>
 export type Key = (typeof keys)[number]
 
 export const isKey = (s: string): s is Key => (keys as ReadonlyArray<string>).includes(s)

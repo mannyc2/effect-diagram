@@ -46,11 +46,11 @@ import * as Stream from "effect/Stream"
 import * as Data from "../Data.ts"
 import * as Diagram from "../Diagram.ts"
 import type * as Drag from "../Drag.ts"
-import * as Check from "../internal/check.ts"
-import * as Color from "../internal/color.ts"
-import * as Keys from "../internal/keys.ts"
-import * as Looks from "../internal/look.ts"
-import * as PlainPatch from "../internal/patch.ts"
+import * as Color from "../internal/look/color.ts"
+import * as Looks from "../internal/look/look.ts"
+import * as Check from "../internal/model/check.ts"
+import * as Keys from "../internal/model/keys.ts"
+import * as PlainPatch from "../internal/model/patch.ts"
 import type * as Layout from "../Layout.ts"
 import * as Look from "../Look.ts"
 import * as Mermaid from "../Mermaid.ts"
@@ -107,7 +107,7 @@ const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => Chec
  * however many edits away (a random name is rarely within a fix's reach, and removals would leave few references).
  */
 const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unknown => {
-  const colls = Keys.collsOf(diagram.catalog)
+  const colls = diagram.collections
   for (let round = 0; round < 100; round++) {
     const fix = Check.problems(diagram, doc, undefined, Infinity).problems.find((p) => Problem.isError(p) && p.fix)?.fix
     const next = fix && PlainPatch.apply(colls, doc, fix)
@@ -317,10 +317,8 @@ export const fitSound = <M, E>(
         const own = Keys.isRec(model) && Keys.isRec(model["look"]) ? model["look"] : undefined
         const merged = Looks.forType(Looks.merge(look, own), diagram.name)
         const floor = Math.max(11, merged.metrics.minText)
-        const hides = merged.rules.filter((r) => r.set.hidden === true && !r.when.role && !r.when.state)
-        const roleHides = merged.rules.filter((r) =>
-          r.set.hidden === true && r.when.role !== undefined && !r.when.state
-        )
+        const hides = merged.rules.filter((r) => r.set.hidden === true && !r.when.role)
+        const roleHides = merged.rules.filter((r) => r.set.hidden === true && r.when.role !== undefined)
         const hidden = new Set(hides.flatMap((r) => Part.select(diagram)(model, r.when).map(Part.key)))
         const parts = Part.select(diagram)(model, {})
         for (const width of widths) {
@@ -786,7 +784,7 @@ const unused = (taken: ReadonlySet<string>, id: string): string => {
  * fails tries the next part and the next donor's part, eight times.
  */
 const edit = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, donor: Keys.Rec, c: typeof Choices.Type) => {
-  const colls = Keys.collsOf(diagram.catalog)
+  const colls = diagram.collections
   const doc = rec(encode(diagram, model))
   const parts = colls.flatMap((coll) =>
     Keys.keysOf(Keys.elementsOf(doc, coll.key), coll).map((id, i) => ({ coll, id, i }))

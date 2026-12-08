@@ -27,8 +27,8 @@
  * @since 1.0.0
  */
 import * as Effect from "effect/Effect"
-import { digest, hash } from "./internal/hash.ts"
-import { num, safeHref } from "./internal/scene.ts"
+import { digest, hash } from "./internal/model/hash.ts"
+import { num, safeHref } from "./internal/scene/scene.ts"
 import {
   containerRules,
   describeMark,
@@ -40,7 +40,7 @@ import {
   safeFontSrc,
   stack,
   xml
-} from "./internal/svg.ts"
+} from "./internal/scene/svg.ts"
 import type * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"

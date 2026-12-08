@@ -21,7 +21,7 @@ import * as Chart from "../../internal/kits/chart.ts"
 import { cheapest, hits, type Rect as Box } from "../../internal/kits/dodge.ts"
 import { escape, nearest } from "../../internal/model/keys.ts"
 import * as Run from "../../internal/run/run.ts"
-import * as Scenes from "../../internal/scene/scene.ts"
+import * as Outlines from "../../internal/scene/outline.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Point, QuadrantChart } from "./model.ts"
@@ -286,9 +286,9 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     labels.push(Chart.text(`${d.part}.label`, b, fonts.small, { x: spot.x, top: spot.y }, d.tags))
   })
   const baseMarks = [...marks, ...labels]
-  const baseBox = Scenes.bounds(baseMarks)
+  const baseBox = Outlines.bounds(baseMarks)
   const nudged = Chart.applyNudges(baseMarks, moved)
-  const box = Scenes.bounds(nudged)
+  const box = Outlines.bounds(nudged)
   const [dx, dy] = [Math.max(0, -baseBox.x, -box.x), Math.max(0, -baseBox.y, -box.y)]
   const all = dx === 0 && dy === 0 ? nudged : nudged.map((k) => Chart.move(k, dx, dy))
   const height = top + plotH + (dots.length === 0 ? 0 : across) + margin

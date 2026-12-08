@@ -6,14 +6,19 @@
  * by rules that name its role, and leaves out what a rule hides. `unhonored` says each field a rule sets that the
  * type does not draw. No Schema and no Effect.
  */
+import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
+import * as Color from "../../Color.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
-import * as Keys from "../model/keys.ts"
-import { removable } from "../model/problem.ts"
-import { lies } from "../scene/scene.ts"
-import * as Color from "./color.ts"
-import { colorOf, ordered, schemesOf, styler } from "./look.ts"
+import { lies } from "../scene/lint.ts"
+import { ordered, styler } from "./look.ts"
+import { colorOf, schemesOf } from "./palettes.ts"
 
 /** What a rule sets that changes what is measured or placed (`Look.Shaping`): only a drawing can honour it. */
 const SHAPING: ReadonlyArray<Look.Shaping> = ["size", "weight", "font", "shape", "icon", "head", "tail"]
@@ -21,7 +26,7 @@ type Styles = Look.Styles
 
 const NONE: Look.Style = {}
 /** A rule that names no part: a chrome mark (no part) takes it when it names the mark's role. */
-const partless = (w: Keys.Selector) =>
+const partless = (w: Part.Select) =>
   w.ids === undefined && w.class === undefined && w.where === undefined && w.collection === undefined
 
 /** One type's styles, with what `unhonored` asks of its model: whether a rule picks a part, and whether it has any. */
@@ -40,7 +45,7 @@ export interface Resolved extends Styles {
 export const make = (
   look: Look.Look,
   type: string,
-  colls: ReadonlyArray<Keys.Coll>,
+  colls: ReadonlyArray<Part.Keying>,
   model: unknown,
   own: Iterable<readonly [part: string, style: Look.Style]> = []
 ): Resolved => {
@@ -49,31 +54,32 @@ export const make = (
   const memo = new Map<string, Look.Style>()
   const parts = new Map<string, unknown>()
   for (const c of rules.length === 0 ? [] : colls) {
-    const elements = Keys.elementsOf(model, c.key)
-    Keys.keysOf(elements, c).forEach((k, i) => parts.set(`${c.key}/${k}`, elements[i]))
+    for (const [k, element] of Part.keyed(model, c)) parts.set(`${c.key}/${k}`, element)
   }
-  const split = (part: string): readonly [string, string] => {
-    const at = part.indexOf("/")
-    return [at < 0 ? "" : part.slice(0, at), part.slice(at + 1)]
-  }
+  const split = (part: string): readonly [string, string] =>
+    Option.match(String.indexOf(part, "/"), {
+      onNone: () => ["", part],
+      onSome: (at) => [String.slice(part, 0, at), String.slice(part, at + 1)]
+    })
   const of = styler(look, type)
   // Chrome (no part) takes a rule only when it names the mark's role and no part.
   const chrome = (role: string) =>
-    rules.reduce(
-      (out, { set, when: w }) => w.role === role && partless(w) && (w.type ?? type) === type ? { ...out, ...set } : out,
-      NONE
+    Array.reduce(
+      rules,
+      NONE,
+      (out, { set, when: w }) => w.role === role && partless(w) && (w.type ?? type) === type ? { ...out, ...set } : out
     )
   const styles = (part: string | undefined, role: string): Look.Style => {
     const k = `${role}\u0000${part ?? ""}`
     let out = rules.length === 0 && mine.size === 0 ? NONE : memo.get(k)
     if (out === undefined) {
       out = part === undefined ? chrome(role) : { ...mine.get(part), ...of(...split(part), parts.get(part), role) }
-      memo.set(k, out = Object.keys(out).length === 0 ? NONE : out)
+      memo.set(k, out = Struct.keys(out).length === 0 ? NONE : out)
     }
     return out
   }
   const picks = (r: Look.Rule) =>
-    Array.from(parts.keys()).some((part) => Keys.picks(r.when, type, ...split(part), parts.get(part)))
+    Array.some(Array.fromIterable(parts.keys()), (part) => Part.picks(r.when, type, ...split(part), parts.get(part)))
   return Object.assign(styles, { rules, picks, parted: colls.length > 0, owned: mine.size > 0 })
 }
 
@@ -83,7 +89,10 @@ export const widthOf = (m: Look.Metrics, w: Look.Style["strokeWidth"]): number |
 
 /** Whether a colour reads on the canvas, 3:1, in each of the look's schemes. */
 const reads = (look: Look.Look, c: string) =>
-  schemesOf(look).every(([, p]) => (Color.ratio(colorOf(p, c) ?? c, colorOf(p, "canvas") ?? "") ?? 0) >= 3)
+  Array.every(
+    schemesOf(look),
+    ([, p]) => Option.exists(Color.ratio(colorOf(p, c) ?? c, colorOf(p, "canvas") ?? ""), (r) => r >= 3)
+  )
 
 /** Marks a rule leaves unpainted when it is not text: halos, ornaments and grips. */
 const KEPT = /*#__PURE__*/ new Set(["label", "decoration", "handle"])
@@ -131,15 +140,15 @@ export const paint = (
   draws: ReadonlyArray<keyof Look.Style>
 ): Scene.Scene => {
   if (styles.rules.length === 0 && !styles.owned) return scene
-  const skip = draws.filter((f) => !SHAPING.some((k) => k === f))
+  const skip = Array.filter(draws, (f) => !Array.some(SHAPING, (k) => k === f))
   const own = (m: Scene.Mark): Look.Style => {
     const s = styles(m.part, m.role)
     if (skip.length === 0 || s === NONE) return s
-    const kept = Object.entries(s).filter(([f]) => !skip.some((k) => k === f))
-    return kept.length === 0 ? NONE : Object.fromEntries(kept)
+    const kept = Struct.omit(s, skip)
+    return Struct.keys(kept).length === 0 ? NONE : kept
   }
   const bodies = new Map<string | undefined, Array<Scene.Mark>>()
-  const painted = scene.marks.flatMap((m): Array<Scene.Mark> => {
+  const painted = Array.flatMap(scene.marks, (m): Array<Scene.Mark> => {
     const s = own(m)
     if (s.hidden === true) return []
     if (s === NONE || unseen(m)) return [m]
@@ -158,7 +167,7 @@ export const paint = (
     const ink = color === undefined && on.length > 0 && (m.paint?.fill === undefined || m.paint.fill === "text")
     return color === undefined && !ink ? m : { ...m, paint: { ...m.paint, fill: color ?? "ink" } }
   }
-  return { ...scene, marks: painted.map((m) => (m._tag === "Text" ? words(m) : m)) }
+  return { ...scene, marks: Array.map(painted, (m) => (m._tag === "Text" ? words(m) : m)) }
 }
 
 /**
@@ -175,11 +184,12 @@ export const unhonored = (
   marks: ReadonlyArray<Scene.Mark> = []
 ): Array<Problem.Problem> => {
   const out: Array<Problem.Problem> = []
-  const say = (at: string, message: string) => out.push(removable("unhonored", at, message))
-  const pathOf = (r: Look.Rule) => own.find(([o]) => o === r)?.[1] ?? ""
+  const say = (at: string, message: string) => out.push(Problem.removable("unhonored", at, message))
+  const pathOf = (r: Look.Rule) =>
+    pipe(Array.findFirst(own, ([o]) => o === r), Option.map(([, at]) => at), Option.getOrElse(() => ""))
   for (const r of styles.rules) {
     const isChrome = partless(r.when) && r.when.role !== undefined && (r.when.type ?? type) === type &&
-      marks.some((m) => m.part === undefined && m.role === r.when.role)
+      Array.some(marks, (m) => m.part === undefined && m.role === r.when.role)
     if (!styles.parted && !isChrome) {
       const at = pathOf(r)
       if ((r.when.type ?? (at === "" && !scoped.includes(r) ? undefined : type)) === type) {
@@ -187,7 +197,7 @@ export const unhonored = (
       }
       continue
     }
-    const undrawn = SHAPING.filter((f) => r.set[f] !== undefined && !draws.includes(f))
+    const undrawn = Array.filter(SHAPING, (f) => r.set[f] !== undefined && !Array.contains(draws, f))
     if (undrawn.length === 0 || (!isChrome && !styles.picks(r))) continue
     const at = pathOf(r)
     for (const f of undrawn) say(at === "" ? "" : `${at}/set/${f}`, `${type} does not draw a look rule's ${f}`)

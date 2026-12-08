@@ -8,7 +8,7 @@ import type * as Motion from "../../Motion.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Plain from "../model/patch.ts"
 import { mixMarks } from "../motion/motion.ts"
-import * as Scenes from "../scene/scene.ts"
+import * as Outlines from "../scene/outline.ts"
 import { type Choice, type Frame, type Spec, SpecTypeId } from "./dragTypes.ts"
 
 type Point = Scene.Point
@@ -199,7 +199,7 @@ const isFinitePoint = (p: Point): boolean => Number.isFinite(p.x) && Number.isFi
 // overflow it.
 export const hyp = (a: Point, b: Point): number => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2)
 const inBox = (b: Box, p: Point) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height
-const boxOf = (m: Mark | undefined): Box | undefined => (m === undefined ? undefined : Scenes.bounds([m]))
+const boxOf = (m: Mark | undefined): Box | undefined => (m === undefined ? undefined : Outlines.bounds([m]))
 const applyMatrix = (p: Point, t: Scene.Matrix | undefined): Point =>
   t === undefined ? p : { x: t[0] * p.x + t[2] * p.y + t[4], y: t[1] * p.x + t[3] * p.y + t[5] }
 
@@ -231,10 +231,10 @@ export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | un
       const i = grab.end === "from" ? 0 : p.length - 2
       return applyMatrix({ x: p[i] ?? 0, y: p[i + 1] ?? 0 }, m.transform)
     }
-    const b = Scenes.bounds([m])
+    const b = Outlines.bounds([m])
     return { x: b.x + 0.5 * b.width, y: b.y + 0.5 * b.height }
   }
-  const b = Scenes.bounds([m])
+  const b = Outlines.bounds([m])
   return { x: b.x + grab.u * b.width, y: b.y + grab.v * b.height }
 }
 
@@ -1004,7 +1004,7 @@ export const switched = <M>(
 const shift = (scene: Scene.Scene, part: string, d: Point): Scene.Scene =>
   d.x === 0 && d.y === 0
     ? scene
-    : { ...scene, marks: scene.marks.map((mk) => (mk.part === part ? Scenes.move(mk, d.x, d.y) : mk)) }
+    : { ...scene, marks: scene.marks.map((mk) => (mk.part === part ? Outlines.move(mk, d.x, d.y) : mk)) }
 
 /** A blend of scenes, marks matched by id: numeric geometry & transform interpolate via shared `mixMarks`. */
 export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): Scene.Scene | undefined => {

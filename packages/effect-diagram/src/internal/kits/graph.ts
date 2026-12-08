@@ -15,11 +15,12 @@ import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import * as Compose from "../layout/compose.ts"
 import { flowOrder } from "../layout/graphOps.ts"
-import { NATIVE_SHAPES } from "../look/look.ts"
+import { NATIVE_SHAPES } from "../look/presets.ts"
 import * as Keys from "../model/keys.ts"
 import { problem, removable } from "../model/problem.ts"
 import type * as Diagram from "../run/diagramTypes.ts"
 import * as Run from "../run/run.ts"
+import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
 import { meets as hits } from "./dodge.ts"
 import * as D from "./draw.ts"
@@ -238,9 +239,9 @@ const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Array<numbe
         : leaves || enters
         ? [leaves ? [x, y0] : [x0, y]]
         : [[x0, (y0 + y) / 2], [x, (y0 + y) / 2]]
-      for (const [mx, my] of mid) Scenes.line(out, mx, my)
+      for (const [mx, my] of mid) Outlines.line(out, mx, my)
     }
-    Scenes.line(out, x, y)
+    Outlines.line(out, x, y)
   }
   return out
 }
@@ -872,7 +873,7 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     let y0 = by + n.head
     n.rows?.forEach((sec, k) => {
       const rule = [bx, y0]
-      Scenes.line(rule, bx + n.w, y0)
+      Outlines.line(rule, bx + n.w, y0)
       c.marks.push(path(`${n.key}#rule${k}`, n.key, "decoration", { points: rule, closed: false }, detail))
       let ry = y0 + 4
       sec.forEach((row, j) => {
@@ -953,12 +954,12 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const placed = at.placed
   const all = [...c.marks, ...c.late]
   // Painted from the margin: only a mark the engine's box does not hold (a loop, a head, a label) moves the rest.
-  const bounds = all.length === 0 ? { x: margin, y: top, width: 0, height: 0 } : Scenes.bounds(all)
+  const bounds = all.length === 0 ? { x: margin, y: top, width: 0, height: 0 } : Outlines.bounds(all)
   const [dx, dy] = [Math.max(0, margin - bounds.x), Math.max(0, top - bounds.y)]
   let width = Math.max(placed.width + margin, bounds.x + bounds.width) + dx + margin
   let bottom = Math.max(placed.height + top, bounds.y + bounds.height) + dy
   const shift = (ms: ReadonlyArray<Scene.Mark>, x: number, y: number) =>
-    x === 0 && y === 0 ? [...ms] : ms.map((m) => Scenes.move(m, x, y))
+    x === 0 && y === 0 ? [...ms] : ms.map((m) => Outlines.move(m, x, y))
   const out = shift(all, dx, dy)
   if (title !== undefined) {
     width = Math.max(width, title.width + 2 * margin)

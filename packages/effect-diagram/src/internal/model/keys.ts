@@ -12,12 +12,6 @@ import type * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
 import type * as Part from "./partTypes.ts"
 
-/** Mark roles shared by `Scene.Role` and `Part.Select.role` without pulling `Scene` into `./Part`. */
-// dprint-ignore: the declared grouping
-export const ROLES = [
-  "node", "edge", "label", "group", "lane", "axis", "grid", "series", "legend", "title", "note", "decoration", "handle"
-] as const
-
 /** Plain error text from an unknown thrown value. */
 export const errorMessage = (u: unknown): string => (u instanceof Error ? u.message : globalThis.String(u))
 

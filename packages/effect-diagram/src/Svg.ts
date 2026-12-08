@@ -28,7 +28,7 @@
  */
 import * as Effect from "effect/Effect"
 import { digest, hash } from "./internal/model/hash.ts"
-import { num, safeHref } from "./internal/scene/scene.ts"
+import { num, safeHref } from "./internal/scene/svg.ts"
 import {
   containerRules,
   describeMark,

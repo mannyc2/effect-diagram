@@ -40,6 +40,11 @@
       "types": "./dist/Cli.d.ts",
       "default": "./dist/Cli.js"
     },
+    "./Color": {
+      "@effect-diagram/source": "./src/Color.ts",
+      "types": "./dist/Color.d.ts",
+      "default": "./dist/Color.js"
+    },
     "./Data": {
       "@effect-diagram/source": "./src/Data.ts",
       "types": "./dist/Data.d.ts",

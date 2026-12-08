@@ -23,9 +23,23 @@ import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 import { geist } from "./fonts/geist.ts"
 import * as Plain from "./internal/scene/text.ts"
-import type { Font, Measure, Run, Table } from "./internal/scene/textTypes.ts"
+import type * as T from "./internal/scene/textTypes.ts"
+import type { Measure, Run, Table } from "./internal/scene/textTypes.ts"
 
-export type { Box, Font, FontFace, Measure, Run, Table } from "./internal/scene/textTypes.ts"
+export type { Box, FontFace, Measure, Run, Table } from "./internal/scene/textTypes.ts"
+
+/** A font as data, as a text mark and a look's metrics carry it: `family` and `size` required, the rest optional. */
+export const Font = /*#__PURE__*/ Schema.Struct({
+  family: Schema.String,
+  size: Schema.Finite,
+  weight: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+  style: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(["normal", "italic"])),
+  lineHeight: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+  src: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+})
+
+/** A font: family, size in px, weight, style, line height as a multiple of size, and its file. */
+export type Font = T.Font
 
 // @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
 export class FontError extends /*#__PURE__*/ Schema.TaggedError<FontError>()("FontError", {

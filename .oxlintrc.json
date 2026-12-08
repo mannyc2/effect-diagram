@@ -160,14 +160,18 @@
       "files": [
         // doc (phase 3.1)
         "packages/effect-diagram/src/{Part,Problem,Patch,Data,GraphView,Kernel}.ts",
-        "packages/effect-diagram/src/internal/model/{check,hash,keys,partTypes,patch,problem,schemas}.ts",
+        "packages/effect-diagram/src/internal/model/{check,hash,keys,partTypes,patch,problem}.ts",
         "packages/effect-diagram/src/internal/run/{run,sliced}.ts",
         "packages/effect-diagram/src/internal/formats/{json,lines}.ts",
         // grammar, scale, text (phase 3.2)
         "packages/effect-diagram/src/{Grammar,Scale,Time,Text,FontFiles}.ts",
         "packages/effect-diagram/src/internal/formats/{grammar,grammarTypes}.ts",
         "packages/effect-diagram/src/internal/scene/{text,textTypes,geist}.ts",
-        "packages/effect-diagram/src/fonts/geist.ts"
+        "packages/effect-diagram/src/fonts/geist.ts",
+        // scene, look, colour (phase 3.3)
+        "packages/effect-diagram/src/{Scene,Look,Color}.ts",
+        "packages/effect-diagram/src/internal/scene/{scene,sceneTypes,geom,outline,hit,lint}.ts",
+        "packages/effect-diagram/src/internal/look/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

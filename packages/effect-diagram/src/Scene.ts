@@ -15,12 +15,15 @@
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import type * as Look from "./internal/look/lookTypes.ts"
-import * as Keys from "./internal/model/keys.ts"
-import * as PatchSchema from "./internal/model/patch.ts"
-import * as Schemas from "./internal/model/schemas.ts"
+import * as Hits from "./internal/scene/hit.ts"
+import * as Lints from "./internal/scene/lint.ts"
+import * as Outlines from "./internal/scene/outline.ts"
 import * as Plain from "./internal/scene/scene.ts"
 import type { Box, Deform, Mark, Outline, PageBox, Placement, Point, Role, Scene } from "./internal/scene/sceneTypes.ts"
+import * as Part from "./Part.ts"
+import * as Patch from "./Patch.ts"
 import * as Problem from "./Problem.ts"
+import * as Text from "./Text.ts"
 
 export type {
   Box,
@@ -46,10 +49,12 @@ export type {
 /** The scene Schema, built on first use. Numbers may be non-finite (`lint` reports them); `given` may be absent. */
 // dprint-ignore: the fields of each mark, a few per line
 const codec = () => {
+  // A scene keeps what it was drawn with, non-finite numbers too, for `lint` to report.
+  // oxlint-disable-next-line effecttsgo/schema-number
   const [num, str, opt, list] = [Schema.Number, Schema.String, Schema.optionalKey, Schema.Array]
   const base = {
     id: str,
-    role: Schema.Literals(Keys.ROLES),
+    role: Schema.Literals(Part.MARK_ROLES),
     part: opt(str), parts: opt(list(str)), row: opt(num), key: opt(str), class: opt(str),
     paint: opt(Schema.Struct({
       fill: opt(str), stroke: opt(str), strokeWidth: opt(num), dash: opt(list(num)), opacity: opt(num), head: opt(str),
@@ -62,7 +67,7 @@ const codec = () => {
     Schema.TaggedStruct("Ellipse", { ...base, cx: num, cy: num, rx: num, ry: num }),
     Schema.TaggedStruct("Path", { ...base, outline: Schema.Struct({ points: list(num), closed: Schema.Boolean }) }),
     Schema.TaggedStruct("Text", {
-      ...base, x: num, y: num, lines: list(str), widths: list(num), font: Schemas.Font,
+      ...base, x: num, y: num, lines: list(str), widths: list(num), font: Text.Font,
       anchor: Schema.Literals(["start", "middle", "end"])
     }).check(Schema.makeFilter((t) => (t.lines.length === t.widths.length ? undefined : "lines and widths must match"))),
     Schema.TaggedStruct("Icon", { ...base, x: num, y: num, size: num, name: str })
@@ -71,7 +76,7 @@ const codec = () => {
     form: str, tried: list(Schema.Struct({ form: str, needed: num, smallestText: num })),
     given: Schema.UndefinedOr(num).pipe(Schema.withDecodingDefaultKey(Effect.undefined)),
     needed: num, scale: num, smallestText: num,
-    changes: PatchSchema.Patch, problems: list(Problem.Problem)
+    changes: Patch.Patch, problems: list(Problem.Problem)
   })
   return Schema.Struct({
     type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,
@@ -88,17 +93,17 @@ export const schema: Schema.Codec<Scene, unknown> = /*#__PURE__*/ codec()
  * within `slop + 2` px of its drawn curve, never its control polygon (cubics cut into chords within half a pixel,
  * by Wang's bound). A grid index is built once per scene.
  */
-export const hit: (scene: Scene, at: Point, slop?: number) => Mark | undefined = Plain.hit
+export const hit: (scene: Scene, at: Point, slop?: number) => Mark | undefined = Hits.hit
 
 /** The marks within `radius` of a point, nearest first, each with its `distance` from the point (R-CHAR-05). */
 export const near: (
   scene: Scene,
   at: Point,
   radius: number
-) => ReadonlyArray<{ readonly mark: Mark; readonly distance: number }> = Plain.near
+) => ReadonlyArray<{ readonly mark: Mark; readonly distance: number }> = Hits.near
 
 /** The distance from a point to a mark's outline; 0 inside a closed shape (R-CHAR-05). */
-export const distance: (mark: Mark, at: Point) => number = Plain.distance
+export const distance: (mark: Mark, at: Point) => number = Outlines.distance
 
 export const find: (scene: Scene, id: string) => Mark | undefined = Plain.find
 
@@ -106,10 +111,10 @@ export const find: (scene: Scene, id: string) => Mark | undefined = Plain.find
 export const ofPart: (scene: Scene, part: string) => ReadonlyArray<Mark> = Plain.ofPart
 
 /** Where a line attaches to a mark, on a side or toward a point. */
-export const anchor: (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left") => Point = Plain.anchor
+export const anchor: (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left") => Point = Outlines.anchor
 
 /** Any mark as an outline with `segments` cubic segments, for morphing; rectangles keep their round corners. */
-export const outline: (mark: Mark, segments?: number) => Outline = Plain.outline
+export const outline: (mark: Mark, segments?: number) => Outline = Outlines.outline
 
 /**
  * A point along an outline by arc length (R-CHAR-08): at a distance in px or a share of the length, with the unit
@@ -119,25 +124,25 @@ export const outline: (mark: Mark, segments?: number) => Outline = Plain.outline
 export const pointAt: (
   outline: Outline,
   at: { readonly distance: number } | { readonly share: number }
-) => { readonly point: Point; readonly tangent: Point; readonly angle: number } = Plain.pointAt
+) => { readonly point: Point; readonly tangent: Point; readonly angle: number } = Outlines.pointAt
 
 /** An outline's length in px, by arc length (R-CHAR-08). */
-export const length: (outline: Outline) => number = Plain.length
+export const length: (outline: Outline) => number = Outlines.length
 
 /** The stretch of an outline between two shares of its length: an edge drawn 60%, a line unrolling (R-CHAR-08). */
-export const trim: (outline: Outline, from: number, to: number) => Outline = Plain.trim
+export const trim: (outline: Outline, from: number, to: number) => Outline = Outlines.trim
 
 /** The placement of a drawing that sits at `inner` inside a drawing that sits at `outer` (R-CHAR-03). */
-export const compose: (outer: Placement, inner: Placement) => Placement = Plain.compose
+export const compose: (outer: Placement, inner: Placement) => Placement = Outlines.compose
 
 /** A drawing's point, or outline (R-CHAR-17), in the space a placement maps it into (R-CHAR-03). */
 export const toSpace: {
   (placement: Placement, point: Point): Point
   (placement: Placement, outline: Outline): Outline
-} = Plain.toSpace
+} = Outlines.toSpace
 
 /** A point of the placed space back in the drawing's coordinates: where the reader tapped (R-CHAR-03). */
-export const fromSpace: (placement: Placement, point: Point) => Point = Plain.fromSpace
+export const fromSpace: (placement: Placement, point: Point) => Point = Outlines.fromSpace
 
 /**
  * A page's boxes as a scene (R-CHAR-04), in viewport or document coordinates: each box a `Rect` whose id and part
@@ -180,11 +185,11 @@ export const repaint: (scene: Scene, look: Look.Look) => Scene = Plain.repaint
  * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text
  * or over lines, text under the floor, press targets under 24 px, and text contrast against what it sits on.
  */
-export const lint: (scene: Scene) => ReadonlyArray<Problem.Problem> = Plain.lint
+export const lint: (scene: Scene) => ReadonlyArray<Problem.Problem> = Lints.lint
 
 export const bounds: (
   marks: ReadonlyArray<Mark>
-) => { readonly x: number; readonly y: number; readonly width: number; readonly height: number } = Plain.bounds
+) => { readonly x: number; readonly y: number; readonly width: number; readonly height: number } = Outlines.bounds
 
 export const empty: (width: number, height: number) => Scene = Plain.empty
 export const overlay: (scene: Scene, marks: ReadonlyArray<Mark>) => Scene = Plain.overlay

@@ -7,6 +7,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import type * as Equivalence from "effect/Equivalence"
 import { dual, pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -22,6 +23,12 @@ import * as Part from "./Part.ts"
 import type * as Problem from "./Problem.ts"
 
 export { Operation, Patch } from "./internal/model/patch.ts"
+
+/**
+ * Whether two values are the same as a patch sees them: records, arrays, Map, Set, Date and RegExp compared deeply,
+ * cycles guarded, and a key whose value is undefined taken as absent (`{ a: 1, b: undefined }` is `{ a: 1 }`).
+ */
+export const same: Equivalence.Equivalence<unknown> = Keys.same
 
 type Patch = Plain.Patch
 type Operation = Plain.Operation

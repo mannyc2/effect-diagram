@@ -1,11 +1,11 @@
 /** The scene types `Scene` shares with its plain code (`./scene.ts`) and with `Look`; `Scene` re-exports them. */
+import type * as Part from "../../Part.ts"
+import type * as Patch from "../../Patch.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as TextModule from "../../Text.ts"
-import type * as Keys from "../model/keys.ts"
-import type * as PatchSchema from "../model/patch.ts"
 
 /** What a mark is for, shared across types so looks, motion and drag treat marks alike. */
-export type Role = (typeof Keys.ROLES)[number]
+export type Role = (typeof Part.MARK_ROLES)[number]
 
 /** Paint. Colours are token names resolved through the scene's palette, or CSS colours. */
 export interface Paint {
@@ -107,7 +107,7 @@ export interface Fit {
   /** The smallest text drawn, in CSS px at the given width. Never below the look's `minText`. */
   readonly smallestText: number
   /** What fitting decided, as a patch from the author's model and settings to what was drawn. */
-  readonly changes: PatchSchema.Patch
+  readonly changes: Patch.Patch
   /** form-changed, wrapped, too-narrow, text-floor, scrolls, omitted, overflow, moved-label, thinned-ticks. */
   readonly problems: ReadonlyArray<Problem.Problem>
 }

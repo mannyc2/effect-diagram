@@ -26,7 +26,7 @@ import { nudge } from "../../internal/kits/unhonored.ts"
 import { counted, escape, keysOf, list } from "../../internal/model/keys.ts"
 import { problem } from "../../internal/model/problem.ts"
 import * as Run from "../../internal/run/run.ts"
-import * as Scenes from "../../internal/scene/scene.ts"
+import * as Outlines from "../../internal/scene/outline.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -510,13 +510,13 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
   const margin = D.marginOf(m, room)
   const natural = (model.size?.width ?? 900) - 96
   let [plotW, c, slope] = [natural, plot(model, context, natural, natural), 1]
-  let b = Scenes.bounds(c.marks)
+  let b = Outlines.bounds(c.marks)
   for (let pass = 0; pass < 5 && room !== undefined; pass++) {
     const over = b.width + 2 * margin - room
     if (over <= 0 || plotW <= 160) break
     const next = Math.max(160, Math.floor(plotW - over / slope))
     const [nc, nb] = [plot(model, context, next, natural), b]
-    b = Scenes.bounds(nc.marks)
+    b = Outlines.bounds(nc.marks)
     slope = Math.min(1, Math.max(0.25, (nb.width - b.width) / (plotW - next)))
     ;[plotW, c] = [next, nc]
   }

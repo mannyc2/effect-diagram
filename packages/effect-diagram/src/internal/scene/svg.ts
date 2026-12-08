@@ -3,7 +3,6 @@
  * escaping, container-query rules, layer grouping, and a sink-agnostic mark descriptor.
  */
 import type * as Scene from "../../Scene.ts"
-import { num, pathData } from "./scene.ts"
 
 const SANS = "system-ui, sans-serif"
 const MONO = "ui-monospace, monospace"
@@ -183,4 +182,31 @@ export const describeMark = (m: Scene.Mark): DescribedMark => {
     default:
       return m satisfies never
   }
+}
+
+/** One plain number format: two decimals at most, no negative zero, finite only. */
+export const num = (v: number): string => {
+  const r = Math.round(v * 100) / 100
+  return Number.isFinite(r) ? String(r || 0) : "0"
+}
+
+/** A link's address if it is http, https, mailto, tel or relative; otherwise none. Controls are stripped, spaces kept. */
+export const safeHref = (href: string): string | undefined => {
+  // oxlint-disable-next-line no-control-regex
+  const h = href.replace(/[\u0000-\u001f\u007f]/g, "").trim()
+  if (h === "" || /^(\/\/|\/\\|\\)/.test(h)) return undefined
+  return /^(https?:|mailto:|tel:|(?![a-z][a-z0-9+.-]*:))/i.test(h) ? h : undefined
+}
+
+/** Path data for an outline; a cubic whose handles lie on its chord is written as a line. */
+export const pathData = ({ closed, points: p }: Scene.Outline): string => {
+  const v = (i: number) => p[i] ?? 0
+  let d = p.length < 2 ? "" : `M${num(v(0))} ${num(v(1))}`
+  for (let i = 2; i + 5 < p.length; i += 6) {
+    const [x0, y0, x1, y1] = [v(i - 2), v(i - 1), v(i + 4), v(i + 5)]
+    const off = (j: number) =>
+      Math.abs((x1 - x0) * (v(j + 1) - y0) - (y1 - y0) * (v(j) - x0)) > 0.01 * Math.max(1, Math.hypot(x1 - x0, y1 - y0))
+    d += off(i) || off(i + 2) ? `C${p.slice(i, i + 6).map(num).join(" ")}` : `L${num(x1)} ${num(y1)}`
+  }
+  return closed && d !== "" ? d + "Z" : d
 }

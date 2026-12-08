@@ -40,14 +40,16 @@
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as Color from "../Color.ts"
 import * as Data from "../Data.ts"
 import * as Diagram from "../Diagram.ts"
 import type * as Drag from "../Drag.ts"
-import * as Color from "../internal/look/color.ts"
 import * as Looks from "../internal/look/look.ts"
+import * as Palettes from "../internal/look/palettes.ts"
 import * as Check from "../internal/model/check.ts"
 import * as Keys from "../internal/model/keys.ts"
 import * as PlainPatch from "../internal/model/patch.ts"
@@ -639,10 +641,10 @@ export const contrast = (look: Look.Look): LawResult => {
   if (found.length > 0) return failed("contrast", found, found.map((p) => p.message).join("; "))
   for (const css of Color.names()) {
     const { swatch, problems } = Look.tint(look, css)
-    for (const [scheme, palette] of Looks.schemesOf(look)) {
+    for (const [scheme, palette] of Palettes.schemesOf(look)) {
       const wash = scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
       for (const [token, least] of [["text", 4.5], ["text2", 4.5], ["border", 3], ["edge", 3]] as const) {
-        const ratio = Color.ratio(palette[token], wash) ?? 0
+        const ratio = Option.getOrElse(Color.ratio(palette[token], wash), () => 0)
         if (problems.length > 0 || ratio < least) {
           return failed(
             "contrast",

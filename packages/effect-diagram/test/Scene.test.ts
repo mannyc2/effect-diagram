@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Schema from "effect/Schema"
-import { num, safeHref } from "../src/internal/scene/scene.ts"
+import { num, safeHref } from "../src/internal/scene/svg.ts"
 
 const rect = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
   _tag: "Rect",

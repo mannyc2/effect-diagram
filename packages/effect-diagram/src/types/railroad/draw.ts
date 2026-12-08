@@ -18,7 +18,7 @@ import * as D from "../../internal/kits/draw.ts"
 import { honorsNone } from "../../internal/kits/unhonored.ts"
 import { counted } from "../../internal/model/keys.ts"
 import * as Run from "../../internal/run/run.ts"
-import * as Scenes from "../../internal/scene/scene.ts"
+import * as Outlines from "../../internal/scene/outline.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Node, Railroad } from "./model.ts"
@@ -69,7 +69,7 @@ const pen = (x: number, y: number) => {
   const out = [x, y]
   const self = {
     out,
-    to: (x1: number, y1: number) => (Scenes.line(out, x1, y1), self),
+    to: (x1: number, y1: number) => (Outlines.line(out, x1, y1), self),
     turn: (x1: number, y1: number, across: boolean) => (D.quarter(out, x1, y1, across), self)
   }
   return self

@@ -8,7 +8,7 @@ import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import { targetsOf } from "../model/keys.ts"
 import * as P from "../model/problem.ts"
-import { move } from "../scene/scene.ts"
+import { move } from "../scene/outline.ts"
 import type { Keyed } from "./order.ts"
 
 /** Every rule `unhonored`, for a type whose placement is its meaning (`why`): none is dropped silently. */

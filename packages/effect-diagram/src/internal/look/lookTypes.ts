@@ -6,8 +6,7 @@ import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as Part from "../../Part.ts"
-import type * as Text from "../../Text.ts"
-import * as Schemas from "../model/schemas.ts"
+import * as Text from "../../Text.ts"
 
 /** One step of the type scale: size and line height in px, and weight. */
 export interface TypeStep {
@@ -212,7 +211,7 @@ const codecs = () => {
   const arrowhead = Schema.Struct({ lengthPerStroke: within(1, 16), halfWidthPerStroke: within(0.5, 8) })
   const curve = Schema.Literals(["curved", "orthogonal", "straight"])
   const label = Schema.Struct({ wrap: within(4, 80), maxLines: within(1, 20).check(Schema.isInt()) })
-  const font = Schemas.Font.mapFields((f) => ({ ...f, size: px, weight: opt(weight), lineHeight: opt(within(1, 2.5)) }))
+  const font = Text.Font.mapFields((f) => ({ ...f, size: px, weight: opt(weight), lineHeight: opt(within(1, 2.5)) }))
   const [maxWidth, list] = [Schema.Record(str, room), Schema.Array(str)]
   const palette = Schema.Struct({
     canvas: str, surface: str, subtle: str, muted: str, grid: str, border: str, edge: str, strong: str, text: str,

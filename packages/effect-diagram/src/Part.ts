@@ -338,6 +338,12 @@ export const fromPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointe
   return Option.map(Array.get(keys, Number(slot)), (id) => ({ collection, id }))
 }
 
+/** The roles a scene's marks play (`Scene.Role`), which a selector's `role` names. */
+// dprint-ignore: the declared grouping
+export const MARK_ROLES = [
+  "node", "edge", "label", "group", "lane", "axis", "grid", "series", "legend", "title", "note", "decoration", "handle"
+] as const
+
 /** One field test: equal to a value, one of some values, or within a bounded finite range (`from <= to`). */
 export type Test =
   | { readonly is: Schema.Json }
@@ -372,7 +378,7 @@ export interface Select {
   readonly type?: string | undefined
   readonly collection?: string | undefined
   /** A mark role from the scene: node, edge, label, group, lane, axis, grid, series, legend, title... */
-  readonly role?: (typeof Keys.ROLES)[number] | undefined
+  readonly role?: (typeof MARK_ROLES)[number] | undefined
   readonly ids?: ReadonlyArray<string> | undefined
   /** A class the model gives a part (Mermaid `classDef`, or a `class` field). */
   readonly class?: string | undefined
@@ -385,7 +391,7 @@ export const Select: Schema.Codec<Select, Select> = /*#__PURE__*/ Schema.Struct(
   type: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   collection: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   /** A mark role from the scene: node, edge, label, group, lane, axis, grid, series, legend, title... */
-  role: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(Keys.ROLES)),
+  role: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(MARK_ROLES)),
   ids: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String)),
   /** A class the model gives a part (Mermaid `classDef`, or a `class` field). */
   class: /*#__PURE__*/ Schema.optionalKey(Schema.String),
@@ -396,3 +402,16 @@ export const Select: Schema.Codec<Select, Select> = /*#__PURE__*/ Schema.Struct(
 /** The parts a selector picks, in model order (`role` is ignored here; it narrows marks). */
 export const select = <M, E>(diagram: Cataloged<M, E>) => (model: M, selector: Select): ReadonlyArray<Ref> =>
   Keys.selectIn(model, diagram.collections, selector, diagram.name)
+
+/**
+ * Whether a selector picks one part: its diagram type, its collection, its key and its element (the model's own data,
+ * which `class` and `where` test). `role` is ignored here; it narrows marks.
+ */
+export const picks = (selector: Select, type: string, collection: string, key: string, element: unknown): boolean =>
+  Keys.picks(selector, type, collection, key, element)
+
+/** A collection's elements in a model, in order, each with its key as `Keying` gives it; none when the model has none. */
+export const keyed = (model: unknown, keying: Keying): ReadonlyArray<readonly [key: string, element: unknown]> => {
+  const elements = Keys.elementsOf(model, keying.key)
+  return Array.zip(Keys.keysOf(elements, { ...keying, id: keying.id ?? "id" }), elements)
+}

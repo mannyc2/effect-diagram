@@ -1,10 +1,11 @@
 /** Look: the four looks audit clean, derive and tint keep contrast, merge and combine, affects, the styler, the codec. */
 import { describe, expect, it } from "@effect/vitest"
+import * as Color from "effect-diagram/Color"
 import * as Look from "effect-diagram/Look"
 import * as Testing from "effect-diagram/testing"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import * as Color from "../src/internal/look/color.ts"
-import * as Looks from "../src/internal/look/look.ts"
+import * as Palettes from "../src/internal/look/palettes.ts"
 
 const looks = [Look.standard, Look.print, Look.contrast, Look.mermaid]
 
@@ -168,8 +169,8 @@ describe("merging", () => {
     expect(probs.some((p) => p.code === "small-text" && p.at === "/metrics/mono/size")).toBe(true)
     expect(probs.some((p) => p.code === "wrong-value" && p.at === "/types/a/rules/0/set/fill")).toBe(true)
     expect(probs.some((p) => p.code === "wrong-value" && p.at === "/types/b/rules/0/set/fill")).toBe(true)
-    expect(Looks.colorOf(Look.standard.light, "categorical.")).toBeUndefined()
-    expect(Looks.colorOf(Look.standard.light, "categorical.0.extra")).toBeUndefined()
+    expect(Palettes.colorOf(Look.standard.light, "categorical.")).toBeUndefined()
+    expect(Palettes.colorOf(Look.standard.light, "categorical.0.extra")).toBeUndefined()
     // Monoid-action law on light-only look + explicit undefined does not clobber.
     const o1: Look.Override = { light: { accent: "#112233" }, motion: { duration: 100 } }
     const o2 = { dark: { text: "#eeeeee" }, light: { accent: undefined } } as unknown as Look.Override
@@ -180,9 +181,9 @@ describe("merging", () => {
     // S7: non-finite OKLCH terminates cleanly; strict CSS parsing & NaN/clamp guards.
     expect(Color.fromOklch(0.5, NaN, 0)).toBe("#000000")
     expect(Color.fromOklch(0.5, Infinity, 0)).toBe("#000000")
-    expect(Color.rgba("rgb(255foo, 0, 0)")).toBeUndefined()
-    expect(Color.rgba("hsl(0.5turn 100 50)")).toEqual([0, 255, 255, 1])
-    expect(Color.rgba("hsl(200grad, 100%, 50%)")).toEqual([0, 255, 255, 1])
+    expect(Color.rgba("rgb(255foo, 0, 0)")).toEqual(Option.none())
+    expect(Color.rgba("hsl(0.5turn 100 50)")).toEqual(Option.some([0, 255, 255, 1]))
+    expect(Color.rgba("hsl(200grad, 100%, 50%)")).toEqual(Option.some([0, 255, 255, 1]))
     expect(Color.hex(NaN, 300, -5)).toBe("#00ff00")
     expect(Color.wash([255, 0, 0, 1], "#ffffff", ["not-a-color"], ["#000000"], 0.5)).toBe("#ffffff")
   })

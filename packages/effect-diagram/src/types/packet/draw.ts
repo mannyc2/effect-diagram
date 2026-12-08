@@ -21,7 +21,7 @@ import { honorsNone } from "../../internal/kits/unhonored.ts"
 import { counted } from "../../internal/model/keys.ts"
 import { problem } from "../../internal/model/problem.ts"
 import * as Run from "../../internal/run/run.ts"
-import * as Scenes from "../../internal/scene/scene.ts"
+import * as Outlines from "../../internal/scene/outline.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -106,7 +106,7 @@ const canvas = (context: Diagram.Context) => {
 type Canvas = ReturnType<typeof canvas>
 
 const finish = (model: Packet, c: Canvas) => {
-  const b = Scenes.bounds(c.marks)
+  const b = Outlines.bounds(c.marks)
   const box = { x: 0, y: 0, width: Math.max(0, b.x + b.width), height: Math.max(0, b.y + b.height) }
   return Run.done(D.frameScene("packet", c.m, c.measure, c.room, c.margin, box, c.marks, {
     title: model.title,

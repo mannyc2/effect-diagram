@@ -42,7 +42,7 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | 1     | `grammar` | Grammar                                       | `internal/formats/grammar.ts`, `grammarTypes.ts`                                                                                            | doc                                      |
 | 1     | `scale`   | Scale, Time                                   | (none)                                                                                                                                      | doc                                      |
 | 1     | `text`    | Text, FontFiles, `fonts/geist`                | `internal/scene/text.ts`, `textTypes.ts`, `geist.ts`                                                                                        | (effect only)                            |
-| 1     | `scene`   | Scene, Look                                   | `internal/scene/scene.ts`, `sceneTypes.ts`, `geom.ts`, `internal/look/*`                                                                    | doc, text                                |
+| 1     | `scene`   | Scene, Look, Color                            | `internal/scene/scene.ts`, `outline.ts`, `hit.ts`, `lint.ts`, `sceneTypes.ts`, `geom.ts`, `internal/look/*`                                 | doc, text                                |
 | 1     | `layout`  | Layout, Track                                 | `internal/layout/**`, `internal/kits/dodge.ts` (moves to layout's folder)                                                                   | doc                                      |
 | 2     | `render`  | Svg, Png                                      | `internal/scene/svg.ts`                                                                                                                     | doc, text, scene                         |
 | 2     | `motion`  | Motion                                        | `internal/motion/*`                                                                                                                         | doc, scene                               |
@@ -134,8 +134,8 @@ counted them, are gone (2026-12-08).
 
 **Held by:** oxlint `max-lines` (`max: 500`, `skipBlankLines`, `skipComments`) in the last override of
 `.oxlintrc.json`, which a group joins whole once plan phase 3 or 5 has cleaned it (the layers test fails on a group
-that is in part); the whole package by the end of phase 5. `doc` (phase 3.1) and `grammar`, `scale` and `text`
-(phase 3.2) have joined. Twenty-seven files are over the cap today (2026-12-08).
+that is in part); the whole package by the end of phase 5. `doc` (phase 3.1), `grammar`, `scale` and `text`
+(phase 3.2) and `scene` (phase 3.3) have joined. Twenty-six files are over the cap today (2026-12-08).
 
 ## LAY-08: Pure modules and no platform code
 

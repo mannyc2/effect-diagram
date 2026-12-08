@@ -2,14 +2,16 @@
  * Shared plain scene-building, typography, path/marker, tinting, and framing primitives across all family kits
  * (`graph`, `order`, `chart`) and standalone diagram types. Schema-free, Track-free, and side-effect-free.
  */
+import * as Option from "effect/Option"
+import * as Color from "../../Color.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import * as Color from "../look/color.ts"
-import * as Looks from "../look/look.ts"
+import * as Palettes from "../look/palettes.ts"
 import { widthOf } from "../look/style.ts"
 import { K } from "../scene/geom.ts"
+import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
 import type { Box } from "./dodge.ts"
 
@@ -74,13 +76,13 @@ export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, 
 /** Straight runs through flat points, as flat cubics. */
 export const poly = (pts: ReadonlyArray<number>): Array<number> => {
   const out = pts.slice(0, 2)
-  for (let i = 2; i + 1 < pts.length; i += 2) Scenes.line(out, pts[i] ?? 0, pts[i + 1] ?? 0)
+  for (let i = 2; i + 1 < pts.length; i += 2) Outlines.line(out, pts[i] ?? 0, pts[i + 1] ?? 0)
   return out
 }
 
 /** Appends straight runs to flat cubic points. */
 export const lines = (out: Array<number>, ...pts: ReadonlyArray<number>): Array<number> => {
-  for (let i = 0; i + 1 < pts.length; i += 2) Scenes.line(out, pts[i] ?? 0, pts[i + 1] ?? 0)
+  for (let i = 0; i + 1 < pts.length; i += 2) Outlines.line(out, pts[i] ?? 0, pts[i + 1] ?? 0)
   return out
 }
 
@@ -95,7 +97,7 @@ export const quarter = (out: Array<number>, x: number, y: number, alongX: boolea
 /** Polyline as straight cubic segments; closes back to the start point when `closed` is true. */
 export const outline = (pts: ReadonlyArray<number>, closed = false): Scene.Outline => {
   const out = poly(pts)
-  if (closed && pts.length >= 2) Scenes.line(out, pts[0] ?? 0, pts[1] ?? 0)
+  if (closed && pts.length >= 2) Outlines.line(out, pts[0] ?? 0, pts[1] ?? 0)
   return { points: out, closed }
 }
 
@@ -244,12 +246,12 @@ export const tinter = (look: Look.Look) => {
   const [palette, problems]: [Record<string, Scene.Swatch>, Array<Problem.Problem>] = [{}, []]
   const of = (css: Part, none: string, at: string): string => {
     if (css === undefined || css.trim() === "") return none
-    const t = Looks.tint(look, css)
+    const t = Palettes.tint(look, css)
     if (t.problems.length > 0) {
       problems.push(...t.problems.map((p) => ({ ...p, at, message: `${css} is no CSS colour; ${none} stands in` })))
       return none
     }
-    if (Color.rgba(css)?.[3] === 0) return "none"
+    if (Option.exists(Color.rgba(css), (c) => c[3] === 0)) return "none"
     let h = 0
     for (const c of css) h = (h * 31 + (c.codePointAt(0) ?? 0)) >>> 0
     const name = `tint-${h.toString(36)}`
@@ -274,10 +276,10 @@ export const unitPath = (d: string): ReadonlyArray<SubPath> => {
       ;[start, cur] = [[sx, sy], [sx, sy]]
     } else if (c === "L") {
       const [x = 0, y = 0] = n(2)
-      Scenes.line(cur, x, y)
+      Outlines.line(cur, x, y)
     } else if (c === "C") cur.push(...n(6))
     else if (c === "Z") {
-      if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) Scenes.line(cur, ...start)
+      if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) Outlines.line(cur, ...start)
       out.push({ points: cur, closed: !d.startsWith("!") })
       cur = []
     }

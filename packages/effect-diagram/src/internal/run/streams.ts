@@ -13,6 +13,7 @@ import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import * as Json from "../formats/json.ts"
 import * as Looks from "../look/look.ts"
+import * as Presets from "../look/presets.ts"
 import * as Check from "../model/check.ts"
 import * as Keys from "../model/keys.ts"
 import * as Scenes from "../scene/scene.ts"
@@ -30,7 +31,7 @@ const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
   Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
     const theirs = Keys.isRec(model) && Object.hasOwn(model, "look") ? model["look"] : undefined
-    const look = Looks.merge(options?.look ?? Looks.standard, isOverride(theirs) ? theirs : undefined)
+    const look = Looks.merge(options?.look ?? Presets.standard, isOverride(theirs) ? theirs : undefined)
     let last: Scene.Scene | undefined
     const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
       get units() {

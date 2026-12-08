@@ -7,6 +7,7 @@
  * conflicting palette tokens namespaced (`~from`); from `duration` on, the scene is `to` itself (s4).
  */
 import type * as Scene from "../../Scene.ts"
+import * as Outlines from "../scene/outline.ts"
 import * as Plain from "../scene/scene.ts"
 import type * as Motion from "./motionTypes.ts"
 
@@ -123,7 +124,7 @@ const mix = (x: Scene.Matrix, y: Scene.Matrix, p: number): Scene.Matrix => {
 }
 
 const middle = (b: Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
-const centre = (m: Mark): Scene.Point => middle(Plain.bounds([m]))
+const centre = (m: Mark): Scene.Point => middle(Outlines.bounds([m]))
 
 /** CSS cubic-bezier timing: x(s) solved by bisection, monotone for control points in [0, 1]. */
 const bezier = ([x1, y1, x2, y2]: readonly [number, number, number, number]) => (x: number): number => {
@@ -271,12 +272,12 @@ const identity = (m: Shape) =>
     : (({ _tag: _t, outline: _o, ...rest }) => rest)(m)
 
 const morph = (a: Shape, b: Shape): Tween => {
-  const [oa, ob] = [Plain.outline(a), Plain.outline(b)]
+  const [oa, ob] = [Outlines.outline(a), Outlines.outline(b)]
   const [sa, sb] = [segmentsOf(oa.points), segmentsOf(ob.points)]
   const n = sa === sb && oa.closed === ob.closed ? sa : Math.max(oa.closed || ob.closed ? SEGMENTS : 0, sa, sb)
   const [pa, pb] = [
-    sa === n ? oa.points : Plain.outline(a, n).points,
-    sb === n ? ob.points : Plain.outline(b, n).points
+    sa === n ? oa.points : Outlines.outline(a, n).points,
+    sb === n ? ob.points : Outlines.outline(b, n).points
   ]
   if (pa.length !== pb.length || pa.length < 8) return crossFade<Mark>(a, b)
   const target = oa.closed && ob.closed ? rotate(pb, bestTurn(pa, pb)) : pb
@@ -290,9 +291,9 @@ const morph = (a: Shape, b: Shape): Tween => {
 }
 
 const textTween = (a: Scene.Text, b: Scene.Text): Tween => {
-  const [ba, bb] = [Plain.bounds([a]), Plain.bounds([b])]
+  const [ba, bb] = [Outlines.bounds([a]), Outlines.bounds([b])]
   const move = (m: Scene.Text, p: number) =>
-    Plain.move(m, lerp(ba.x, bb.x, p) - (m === a ? ba : bb).x, lerp(ba.y, bb.y, p) - (m === a ? ba : bb).y)
+    Outlines.move(m, lerp(ba.x, bb.x, p) - (m === a ? ba : bb).x, lerp(ba.y, bb.y, p) - (m === a ? ba : bb).y)
   return sameList(a.lines, b.lines) && a.anchor === b.anchor && sameFont(a.font, b.font)
     ? painted(a, b, (p) => move(b, p))
     : crossFade(a, b, move)
@@ -316,7 +317,7 @@ const tweenOf = (a: Mark, b: Mark): Tween => {
 
 const still = (a: Mark, b: Mark): boolean => {
   if (a._tag !== b._tag || !sameList(a.transform, b.transform)) return false
-  const [p, q] = [Plain.bounds([a]), Plain.bounds([b])]
+  const [p, q] = [Outlines.bounds([a]), Outlines.bounds([b])]
   if (p.x !== q.x || p.y !== q.y || p.width !== q.width || p.height !== q.height) return false
   return a._tag === "Rect" && b._tag === "Rect"
     ? (a.radius ?? 0) === (b.radius ?? 0)
@@ -475,19 +476,19 @@ const pathOf = (scene: Scene.Scene, step: Along) => {
   } else {
     const stops = step.through.flatMap((name) => {
       const marks = scene.marks.filter((m) => m.id === name || m.part === name || m.parts?.includes(name))
-      const p = scene.points[name] ?? (marks.length === 0 ? undefined : middle(Plain.bounds(marks)))
+      const p = scene.points[name] ?? (marks.length === 0 ? undefined : middle(Outlines.bounds(marks)))
       return p === undefined ? [] : [p]
     })
     if (stops[0] === undefined) return undefined
     const line = [stops[0].x, stops[0].y]
-    for (const p of stops.slice(1)) Plain.line(line, p.x, p.y)
+    for (const p of stops.slice(1)) Outlines.line(line, p.x, p.y)
     o = { points: line, closed: false }
   }
   if (step.from === undefined && step.to === undefined) return { outline: o, reverse: false }
   const [from, to] = [step.from ?? 0, step.to ?? 1]
   return from > to
-    ? { outline: Plain.trim(o, to, from), reverse: true }
-    : { outline: Plain.trim(o, from, to), reverse: false }
+    ? { outline: Outlines.trim(o, to, from), reverse: true }
+    : { outline: Outlines.trim(o, from, to), reverse: false }
 }
 
 export const timeline = (
@@ -560,19 +561,19 @@ export const timeline = (
     if (time < w.start) return []
     const p = (time - w.start) / (w.end - w.start)
     return [
-      m._tag === "Path" && !m.outline.closed && moving ? { ...m, outline: Plain.trim(m.outline, 0, p) } : faded(m, p)
+      m._tag === "Path" && !m.outline.closed && moving ? { ...m, outline: Outlines.trim(m.outline, 0, p) } : faded(m, p)
     ]
   }
   const along = (scene: Scene.Scene, a: (typeof paths)[number], time: number): Scene.Scene => {
     if (a.path === undefined) return scene
     const raw = !moving || time >= a.end || a.end <= a.start ? 1 : (time - a.start) / (a.end - a.start)
-    const { point } = Plain.pointAt(a.path.outline, { share: a.path.reverse ? 1 - raw : raw })
+    const { point } = Outlines.pointAt(a.path.outline, { share: a.path.reverse ? 1 - raw : raw })
     return {
       ...scene,
       marks: scene.marks.map((m) => {
         if (m.id !== a.step.mark) return m
         const c = centre(m)
-        return Plain.move(m, point.x - c.x, point.y - c.y)
+        return Outlines.move(m, point.x - c.x, point.y - c.y)
       })
     }
   }
@@ -661,7 +662,7 @@ const carrySpring = (prev: Scene.Scene, dt: number): WrapFirst => (tr) => {
         ...sc,
         marks: sc.marks.map((m) => {
           const v = vels.get(m.id)
-          return v === undefined ? m : Plain.move(m, v.vx * k, v.vy * k)
+          return v === undefined ? m : Outlines.move(m, v.vx * k, v.vy * k)
         })
       }
     }

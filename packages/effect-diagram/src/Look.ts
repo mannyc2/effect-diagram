@@ -19,8 +19,12 @@
  */
 import type * as Combiner from "effect/Combiner"
 import * as Reducer from "effect/Reducer"
+import * as Audit from "./internal/look/audit.ts"
+import * as Derive from "./internal/look/derive.ts"
 import * as Plain from "./internal/look/look.ts"
 import type { Brand, Look, Override, Rule, Style } from "./internal/look/lookTypes.ts"
+import * as Palettes from "./internal/look/palettes.ts"
+import * as Presets from "./internal/look/presets.ts"
 import type * as Scene from "./internal/scene/sceneTypes.ts"
 import type * as Problem from "./Problem.ts"
 
@@ -28,16 +32,16 @@ export { MarkerDef, override, Rule, schema, ShapeDef, Style } from "./internal/l
 export type { Brand, Look, Metrics, Motion, Override, Palette, Scheme, TypeStep } from "./internal/look/lookTypes.ts"
 
 /** The designed default (r11's tokens), light and dark. */
-export const standard: Look = Plain.standard
+export const standard: Look = Presets.standard
 
 /** Print and e-ink: greyscale, series told apart by dash and hatch as well as tone. */
-export const print: Look = Plain.print
+export const print: Look = Presets.print
 
 /** High contrast: 7:1 text, strong lines, no tints. */
-export const contrast: Look = Plain.contrast
+export const contrast: Look = Presets.contrast
 
 /** Mermaid's default palette and shapes, for migrating pages that should look as they did. */
-export const mermaid: Look = Plain.mermaid
+export const mermaid: Look = Presets.mermaid
 
 /** Overrides merged left to right: objects one level deep, rules concatenated, types merged per type. Plain. */
 export const merge: (look: Look, ...overrides: ReadonlyArray<Override | undefined>) => Look = Plain.merge
@@ -51,10 +55,10 @@ export const CombinerOverride: Combiner.Combiner<Override> = ReducerOverride
  * palette at fixed OKLCH lightness and chroma rotated from the accent, semantic colours pulled toward it, a dark
  * palette, all checked by `audit` and nudged until they pass. Plain.
  */
-export const derive: (from: Brand) => Look = Plain.derive
+export const derive: (from: Brand) => Look = Derive.derive
 
 /** Text contrast (4.5:1), mark contrast (3:1), series separation, text under the floor, unknown names. Plain. */
-export const audit: (look: Look) => ReadonlyArray<Problem.Problem> = Plain.audit
+export const audit: (look: Look) => ReadonlyArray<Problem.Problem> = Audit.audit
 
 /**
  * An author's colour (`box Purple`, `rect rgb(...)`, a group's fill) as a wash the look stays legible on; every
@@ -68,7 +72,7 @@ export const audit: (look: Look) => ReadonlyArray<Problem.Problem> = Plain.audit
 export const tint: (
   look: Look,
   css: string
-) => { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> } = Plain.tint
+) => { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> } = Palettes.tint
 
 /** What work a look change needs: `layout`, `redraw` (shapes/markers/dash/rules), `paint` (`Scene.repaint`), or `none`. Plain. */
 export const affects: (before: Look, after: Look) => "layout" | "redraw" | "paint" | "none" = Plain.affects

@@ -11,7 +11,9 @@
  */
 import * as Array from "effect/Array"
 import * as ErrorReporter from "effect/ErrorReporter"
+import type * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as Keys from "./internal/model/keys.ts"
 import * as PatchSchema from "./internal/model/patch.ts"
 import * as Plain from "./internal/model/problem.ts"
 import { type Code, CODES, Problem, type Severity } from "./internal/model/problem.ts"
@@ -70,6 +72,19 @@ export const make: (
   message: string,
   more?: Omit<Partial<Problem>, "code" | "at" | "message">
 ) => Problem = Plain.problem
+
+/** A problem whose fix removes what it is at (a rule not honoured or not met); at the whole document, no fix. */
+export const removable: (code: Problem["code"], at: string, message: string) => Problem = Plain.removable
+
+/**
+ * The candidate nearest `name` within `most` edits, by default its reach (a third of its length, at least one), for a
+ * fix that names what was meant: a far name is a guess, not a fix. Ties go to the first candidate; `avoid` loses them.
+ */
+export const suggest: (
+  name: string,
+  candidates: Iterable<string>,
+  options?: { readonly avoid?: string | undefined; readonly most?: number | undefined }
+) => Option.Option<string> = Keys.suggest
 
 export const isError = (problem: Problem): boolean => problem.severity === "error"
 

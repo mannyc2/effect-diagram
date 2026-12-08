@@ -39,7 +39,10 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["grammar", /^(Grammar\.ts|internal\/formats\/grammar(Types)?\.ts)$/],
   ["scale", /^(Scale|Time)\.ts$/],
   ["text", /^(Text\.ts|FontFiles\.ts|fonts\/[^/]+|internal\/scene\/(text|textTypes|geist)\.ts)$/],
-  ["scene", /^(Scene\.ts|Look\.ts|internal\/scene\/(scene|sceneTypes|geom)\.ts|internal\/look\/[^/]+)$/],
+  [
+    "scene",
+    /^(Scene\.ts|Look\.ts|Color\.ts|internal\/scene\/(scene|sceneTypes|geom|outline|hit|lint)\.ts|internal\/look\/[^/]+)$/
+  ],
   ["layout", /^(Layout\.ts|Track\.ts|internal\/layout\/.+|internal\/kits\/dodge\.ts)$/],
   ["render", /^(Svg\.ts|Png\.ts|internal\/scene\/svg\.ts)$/],
   ["motion", /^(Motion\.ts|internal\/motion\/[^/]+)$/],
@@ -87,8 +90,6 @@ const KNOWN: Readonly<Record<string, string>> = {
   "LAY-05 layout -> scene": "phase 3",
   "LAY-05 motion -> scene": "phase 3",
   "LAY-05 render -> doc": "phase 3",
-  "LAY-05 render -> scene": "phase 3",
-  "LAY-05 scene -> doc": "phase 3",
   "LAY-05 core -> doc": "phase 5",
   "LAY-05 core -> drag": "phase 5",
   "LAY-05 core -> grammar": "phase 5",
@@ -108,7 +109,6 @@ const KNOWN: Readonly<Record<string, string>> = {
   "LAY-05 board -> drag": "phase 5",
   "LAY-05 board -> motion": "phase 5",
   "LAY-05 board -> render": "phase 5",
-  "LAY-05 board -> scene": "phase 5",
   "LAY-05 agent -> core": "phase 5",
   "LAY-05 agent -> doc": "phase 5",
   "LAY-05 agent -> drag": "phase 5",

@@ -14,9 +14,12 @@ import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import { combine, withEngines } from "../layout/combine.ts"
 import * as Looks from "../look/look.ts"
+import * as Presets from "../look/presets.ts"
 import * as Style from "../look/style.ts"
 import * as Keys from "../model/keys.ts"
 import { problem } from "../model/problem.ts"
+import * as Lints from "../scene/lint.ts"
+import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
 import type * as Diagram from "./diagramTypes.ts"
 import * as Run from "./run.ts"
@@ -59,7 +62,7 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const [own, theirs] = Keys.isRec(model) ? [model["layout"], model["look"]] : []
   const mine = isOverride(theirs) ? theirs : undefined
   const scoped = options.look?.types?.[self.name]?.rules
-  const look = Looks.typeLook(Looks.merge(options.look ?? Looks.standard, mine), self.name)
+  const look = Looks.typeLook(Looks.merge(options.look ?? Presets.standard, mine), self.name)
   const [style, ownRules] = stylesOf(self, model, look, mine)
   const asked = combine(isSettings(own) ? own : {}, options.layout ?? {})
   const offered = options.engines ?? []
@@ -164,7 +167,7 @@ const held = (q: Scene.Point) => holds(q.x) && holds(q.y)
  */
 const drawable = (s: Scene.Scene): Scene.Scene => {
   const marks = s.marks.filter((m) => outside(m) === "")
-  const box = Scenes.bounds(marks)
+  const box = Outlines.bounds(marks)
   const edge = (size: number, far: number) => (holds(size) ? size : Math.min(Math.max(far, 0), RANGE))
   const points = Object.fromEntries(Object.entries(s.points).filter(([, q]) => held(q)))
   return { ...s, marks, points, width: edge(s.width, box.x + box.width), height: edge(s.height, box.y + box.height) }
@@ -190,8 +193,8 @@ export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, f
   const lost = styled.marks.filter((m) => outside(m) !== "")
   const whole = lost.length === 0 && holds(styled.width) && holds(styled.height) &&
     Object.values(styled.points).every(held)
-  const [scene, legible] = Scenes.legible(Scenes.repaint(whole ? styled : drawable(styled), p.look), p.look)
-  const overlaps = Scenes.overlapsOf(scene)
+  const [scene, legible] = Lints.legible(Scenes.repaint(whole ? styled : drawable(styled), p.look), p.look)
+  const overlaps = Lints.overlapsOf(scene)
   const lint = (self.lint ?? []).flatMap((rule) => rule(model))
   const looks = Style.unhonored(p.style, self.name, draws, p.ownRules, p.scoped, fitted.marks)
   const problems = [...lint, ...scene.layout, ...scene.fit.problems, ...looks, ...lost.flatMap(unseen), ...overlaps]

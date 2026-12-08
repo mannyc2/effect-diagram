@@ -10,7 +10,7 @@ import type * as Part from "../../Part.ts"
 import type * as Scene from "../../Scene.ts"
 import * as Keys from "../model/keys.ts"
 import * as Plain from "../model/patch.ts"
-import * as Scenes from "../scene/scene.ts"
+import * as Outlines from "../scene/outline.ts"
 import * as Core from "./drag.ts"
 import type { Choice, Generated, Spec } from "./dragTypes.ts"
 
@@ -498,7 +498,7 @@ const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, Box> => {
   const known = drawnBoxes.get(scene)
   if (known !== undefined) return known
   const boxes = new Map<string, Box>()
-  for (const [p, m] of Core.mainMarks(scene)) boxes.set(p, Scenes.bounds([m]))
+  for (const [p, m] of Core.mainMarks(scene)) boxes.set(p, Outlines.bounds([m]))
   drawnBoxes.set(scene, boxes)
   return boxes
 }

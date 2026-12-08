@@ -4,16 +4,18 @@
  * their fill in both schemes); the layout rules a chart honours, and nudges;
  * legends that wrap rather than drop; the scene record. Plain: no Effect, no Schema.
  */
+import * as Option from "effect/Option"
+import * as Color from "../../Color.ts"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import * as Color from "../look/color.ts"
-import * as Looks from "../look/look.ts"
+import * as Palettes from "../look/palettes.ts"
 import * as Keys from "../model/keys.ts"
 import * as P from "../model/problem.ts"
+import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
 import { flowWrap } from "./dodge.ts"
 import * as D from "./draw.ts"
@@ -23,7 +25,7 @@ type Box = { readonly x: number; readonly y: number; readonly width: number; rea
 
 /** A CSS colour the drawing can paint, or undefined. */
 export const cssColor = (c: string | undefined): string | undefined =>
-  c !== undefined && Color.rgba(c) !== undefined ? c : undefined
+  c !== undefined && Option.isSome(Color.rgba(c)) ? c : undefined
 
 /**
  * A series' colour, which every mark of it takes (a line, its wash and dots, its legend swatch, a sankey's bands): a
@@ -122,7 +124,7 @@ export interface Paints {
   readonly outline: (fill: string) => Scene.Paint
   /**
    * A label's colour on `fill`: the first of the look's text colours that passes 4.5:1 on it in every scheme, else a
-   * swatch of the first that does in each scheme, black and white after the look's, named as `Scenes.legible` names
+   * swatch of the first that does in each scheme, black and white after the look's, named as the lint's `legible` names
    * its own. A token either way, never a literal colour, which the paint would take for an author's.
    */
   readonly onFill: (fill: string) => readonly [token: string, swatch?: Scene.Swatch]
@@ -133,15 +135,15 @@ export const paints = (look: Look.Look): Paints => {
   RATIOS.set(look, cache)
   const inks = INKS.get(look) ?? new Map<string, Ink>()
   INKS.set(look, inks)
-  const schemes = Looks.schemesOf(look)
-  const css = (c: string, p: Look.Palette) => Looks.colorOf(p, c) ?? Looks.colorOf(look.light, c) ?? c
+  const schemes = Palettes.schemesOf(look)
+  const css = (c: string, p: Look.Palette) => Palettes.colorOf(p, c) ?? Palettes.colorOf(look.light, c) ?? c
   const worst = (a: string, b: string) => {
     const row = cache.get(a) ?? new Map<string, Worst>()
     let low = row.get(b)
     if (low !== undefined) return low
     low = { ratio: Infinity, scheme: "light" }
     for (const [scheme, p] of schemes) {
-      const r = Color.ratio(css(a, p), css(b, p))
+      const r = Option.getOrUndefined(Color.ratio(css(a, p), css(b, p)))
       if (r !== undefined && r < low.ratio) low = { ratio: r, scheme }
     }
     cache.set(a, row.set(b, low))
@@ -175,7 +177,8 @@ export const paints = (look: Look.Look): Paints => {
       const known = inks.get(fill)
       if (known !== undefined) return known
       const token = ["textOnAccent", "text"].find((c) => ratio(c, fill) >= 4.5)
-      const reads = (p: Look.Palette) => (c: string) => (Color.ratio(css(c, p), css(fill, p)) ?? 0) >= 4.5
+      const reads = (p: Look.Palette) => (c: string) =>
+        Option.exists(Color.ratio(css(c, p), css(fill, p)), (r) => r >= 4.5)
       const [light = "#000000", dark = light] = schemes.map(([, p]) =>
         css(["text", "textOnAccent", "#000000", "#ffffff"].find(reads(p)) ?? "#000000", p)
       )
@@ -317,11 +320,11 @@ export const applyNudges = (
     const key = includeId ? k.part ?? k.id : k.part
     const by = (key === undefined ? undefined : moved.get(key)) ??
       k.parts?.map((q) => moved.get(q)).find((b) => b !== undefined)
-    return by === undefined ? k : Scenes.move(k, by[0], by[1])
+    return by === undefined ? k : Outlines.move(k, by[0], by[1])
   })
 
 /** A mark moved by `dx`, `dy`. */
-export const move = Scenes.move
+export const move = Outlines.move
 
 // ---------------------------------------------------------------------------------------------------------------
 // Marks

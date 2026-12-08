@@ -19,7 +19,7 @@ import { nudge } from "../../internal/kits/unhonored.ts"
 import * as Compose from "../../internal/layout/compose.ts"
 import { counted } from "../../internal/model/keys.ts"
 import * as Run from "../../internal/run/run.ts"
-import * as Scenes from "../../internal/scene/scene.ts"
+import * as Outlines from "../../internal/scene/outline.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
@@ -170,12 +170,21 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     fixed: (k) => k.id.endsWith("#head")
   })
   const margin = D.marginOf(m, context.width)
-  return D.frameScene("ishikawa", m, context.measure, context.width, margin, Scenes.bounds(moved.marks), moved.marks, {
-    title: model.title,
-    description: model.description ?? describe(model),
-    titleMaxWidth: 4000,
-    layout: moved.problems
-  })
+  return D.frameScene(
+    "ishikawa",
+    m,
+    context.measure,
+    context.width,
+    margin,
+    Outlines.bounds(moved.marks),
+    moved.marks,
+    {
+      title: model.title,
+      description: model.description ?? describe(model),
+      titleMaxWidth: 4000,
+      layout: moved.problems
+    }
+  )
 }
 
 /** The list: the effect as the root of an outline, each category under it, each cause under its own. */

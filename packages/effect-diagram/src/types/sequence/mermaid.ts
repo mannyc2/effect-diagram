@@ -5,10 +5,10 @@
  */
 import * as Yaml from "effect/encoding/Yaml"
 import * as Result from "effect/Result"
+import * as Color from "../../Color.ts"
 import * as Grammar from "../../Grammar.ts"
 import { quote } from "../../internal/formats/lines.ts"
 import * as R from "../../internal/formats/mermaid/index.ts"
-import { names } from "../../internal/look/color.ts"
 import { isRec, type Rec } from "../../internal/model/keys.ts"
 import { problem } from "../../internal/model/problem.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -156,7 +156,7 @@ const boxLine: P = {
     const rest = String(v["rest"] ?? "").trim()
     const first = /^(?:(?:rgba?|hsla?)\([^)]*\)|#[0-9a-f]{3,8}\b|[a-z]+)/i.exec(rest)?.[0] ?? ""
     const lower = first.toLowerCase()
-    const color = /[(#]/.test(first) || lower === "transparent" || names().includes(lower) ? first : undefined
+    const color = /[(#]/.test(first) || lower === "transparent" || Color.names().includes(lower) ? first : undefined
     const label = words(rest.slice(color?.length ?? 0))
     const id = `box${s.boxes.length + 1}`
     const idx = s.boxes.push({

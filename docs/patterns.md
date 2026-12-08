@@ -96,9 +96,15 @@ and JSON Pointer escaping ran twice as slow. And leave the skipped elements out 
 not with an `Array.flatMap` that returns `[]` for most of them: that, with an `Option.match` per element, cost
 `inspect` 19%.
 
+Three more from the scene group (2026-12-08). `Array.fromIterable` over a string or an array's `keys()` walks an
+iterator: a colour's short hex digits doubled that way cost `legible` 15%, and a scene's mark indices taken from
+`marks.keys()` cost `overlapsOf` a tenth (`Array.map(marks, (_, i) => i)` walks none). `Predicate.hasProperty`
+walks the prototype too: a palette lookup took 14% longer than with an own-key test. And `Array.reduce` wraps its
+callback: over a text mark's few line widths it ran at half the native method's speed.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
-once plan phase 3 or 5 has cleaned it; `doc` (phase 3.1) and `grammar`, `scale` and `text` (phase 3.2) have joined. Effect's `strict` preset already holds for the
+once plan phase 3 or 5 has cleaned it; `doc` (phase 3.1), `grammar`, `scale` and `text` (phase 3.2) and `scene` (phase 3.3) have joined. Effect's `strict` preset already holds for the
 whole repo, but for the rules the root config turns off until the cleanup fixes them.
 
 ## PAT-05: `Effect.fn` with a span name

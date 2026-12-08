@@ -1,14 +1,17 @@
 /** Text on an author's colours, in every type's drawing: the paint picks a colour that reads, or says the author's. */
 import { describe, expect, it } from "@effect/vitest"
+import * as Color from "effect-diagram/Color"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { all as types } from "effect-diagram/Types"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import * as Color from "../src/internal/look/color.ts"
-import * as Looks from "../src/internal/look/look.ts"
+import * as Palettes from "../src/internal/look/palettes.ts"
+import * as Presets from "../src/internal/look/presets.ts"
+import * as Lints from "../src/internal/scene/lint.ts"
 import * as Scenes from "../src/internal/scene/scene.ts"
 import venn from "./corpus/venn-docs.json" with { type: "json" }
 
@@ -118,7 +121,9 @@ describe("legible lines", () => {
       expect(drawn.problems.filter((p) => p.code === "low-contrast")).toEqual([])
     }
     const rule = stroke(draw(inputs["classes/Animal#rule0"]).scene, "classes/Animal#rule0")
-    for (const c of [rule.light, rule.dark ?? ""]) expect(Color.ratio(c, "#ff9966")).toBeGreaterThanOrEqual(3)
+    for (const c of [rule.light, rule.dark ?? ""]) {
+      expect(Option.getOrElse(Color.ratio(c, "#ff9966"), () => 0)).toBeGreaterThanOrEqual(3)
+    }
   })
 
   it("a stroke the author set is kept and said low-contrast, naming the part and the ratio", () => {
@@ -150,7 +155,7 @@ describe("legible lines", () => {
     const scene: Scene.Scene = {
       ...Scenes.empty(120, 100),
       palette: Object.fromEntries(
-        ["canvas", "edge", "grid", "border", "text"].map((t) => [t, Looks.swatchOf(Looks.standard, t)!])
+        ["canvas", "edge", "grid", "border", "text"].map((t) => [t, Palettes.swatchOf(Presets.standard, t)!])
       ),
       marks: [
         {
@@ -170,7 +175,7 @@ describe("legible lines", () => {
         at("line#head0", "edge", { fill: "border" }, [100, 46, 100, 46, 104, 50, 104, 50, 104, 50, 100, 54, 100, 54])
       ]
     }
-    const [out, problems] = Scenes.legible(scene, Looks.standard)
+    const [out, problems] = Lints.legible(scene, Presets.standard)
     const paint = (id: string) => out.marks.find((m) => m.id === id)?.paint
     expect([paint("grid.1")?.stroke, paint("line.casing")?.stroke]).toEqual(["grid", "canvas"])
     expect(paint("line")?.stroke).toBe("ink-565e6903060d")

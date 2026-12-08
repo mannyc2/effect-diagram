@@ -925,7 +925,7 @@ export const laws = <M, E>(
   Effect.all([
     // First, before `drawTotal` parses each sample's JSON: once V8 13.6 (Node 24) has parsed an object with a key
     // that is one backslash, its JSON.parse can read an escaped one-character key in the same place (the escape of
-    // NUL) as that backslash, and the line form reads its values with JSON.parse (NOTES.md, the five exports).
+    // NUL) as that backslash, and the line form reads its values with JSON.parse (docs/archive/NOTES.md, the five exports).
     roundTrip(Data.codec(diagram, "lines"), arbitrary(diagram), options),
     drawTotal(diagram, options),
     fitSound(diagram, options),

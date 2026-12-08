@@ -7,9 +7,8 @@
  *                        [--quick] [--chrome <path>] [--out <dir>]
  *
  * Stages, in order (the names --only and --skip take):
- *   ready      bun bench/ready.ts: every stage it runs (types, lint, tests, laws, gone, lines, pure, api, packed,
- *              and any a later lane adds), each with its verdict and last line
- *   plant      bun bench/plant.ts: each gate shown failing once on a planted violation
+ *   ready      bun bench/ready.ts: every stage it runs (types, lint, tests, laws, gone, pure, api, packed, and
+ *              any added later), each with its verdict and last line
  *   yardstick  bun bench/measure.ts with probes/rewrite.ts: layout (time, allocMB, worst), typeDraw, firstDraw and
  *              firstBoard (bun and node), hot and parse, the motion frame; `types` (tsc's time) is unheld
  *   drag       bun bench/measure.ts with probes/drag-algebra.ts on a chain of 100 nodes (drag, heap) and 500 (drag)
@@ -25,8 +24,8 @@
  * frame, the longest wait behind the pointer) and every kB, byte, count and ratio row pass at their figure. A row
  * whose kind is `target` is a goal no run has met yet: it is judged at its figure, and a miss is `open`, reported but
  * not failed. A row no script measures on the rewrite is `unheld`. The rest of budgets.json is held inside the stages'
- * own scripts: lines by ready's gate, corpus by its laws, and the looks row's lookAudit, class collisions and duplicate
- * ids by its tests (Look.test.ts, Svg.test.ts).
+ * own scripts: corpus by ready's laws, and the looks row's lookAudit, class collisions and duplicate ids by its tests
+ * (Look.test.ts, Svg.test.ts).
  *
  * --budgets judges against another budgets.json (a scratch copy with a planted violation, say). It moves only the rows
  * this script judges (yardstick, drag, behind, character, audit): ready's gates read bench/budgets.json,
@@ -42,7 +41,7 @@ import { loadCorpus } from "./lib/corpus.ts"
 import { mdTable } from "./lib/md.ts"
 import { git as runGit, plain, ROOT, typeFamilies } from "./lib/workspace.ts"
 
-const STAGES = ["ready", "plant", "yardstick", "drag", "behind", "character", "audit", "hydration"] as const
+const STAGES = ["ready", "yardstick", "drag", "behind", "character", "audit", "hydration"] as const
 type Stage = (typeof STAGES)[number]
 
 const argv = process.argv.slice(2)
@@ -238,32 +237,8 @@ const ready = async (): Promise<Result> => {
   }
 }
 
-/** `bun bench/plant.ts`: one row per plant. */
-const plant = async (): Promise<Result> => {
-  const ran = await spawn("plant", [bun, "bench/plant.ts"])
-  const rows = ran.text.split("\n").flatMap((line): Array<Row> => {
-    // The stage is a word (`lines`) or two (`release.ts behind`, a gate outside ready).
-    const m = /^ {2}(ok {2}|MISS) (.+?) -> (\S+(?: \S+)?) (fails|PASSES): (.*)$/.exec(line)
-    return m === null
-      ? []
-      : [{
-        name: m[2]!,
-        unit: "",
-        verdict: m[1] === "MISS" ? "fail" : "pass",
-        note: `${m[3]} ${m[4]}: ${m[5]!.slice(0, 200)}`
-      }]
-  })
-  const summary = ran.text.split("\n").find((l) => l.startsWith("plant: ") && l.includes(" of "))
-  return {
-    rows,
-    runs: [ran],
-    failed: ran.code !== 0 ? `plant exited ${ran.code}${summary === undefined ? "" : `: ${summary}`}` : undefined,
-    note: summary
-  }
-}
-
-/** The type families of budgets.json `lines.types` / `typeDraw.families`. */
-const FAMILY = typeFamilies(B)
+/** Each type's family (bench/lib/workspace.ts), whose budgets.json `typeDraw.families` figure it is held to. */
+const FAMILY = typeFamilies()
 
 /** The yardstick's rows that `ready` does not hold, each against its row in budgets.json. */
 const yardstick = async (): Promise<Result> => {
@@ -856,7 +831,6 @@ const hydration = async (): Promise<Result> => {
 
 const PLANS: ReadonlyArray<Plan> = [
   { stage: "ready", commands: ["bun bench/ready.ts"], run: ready },
-  { stage: "plant", commands: ["bun bench/plant.ts"], run: plant },
   {
     stage: "yardstick",
     commands: [

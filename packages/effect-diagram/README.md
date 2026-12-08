@@ -112,6 +112,6 @@ without DOM); earlier TypeScript versions are not supported. It is built for Eff
 `effect` 4.2 (`effect/ui`), and some of the Effect modules it uses are marked unstable, so a minor release of Effect
 is checked before the range widens.
 
-Moving from 0.1.0-beta.0: [MIGRATING.md](https://github.com/mannyc2/effect-diagram/blob/main/MIGRATING.md).
+Moving from 0.1.0-beta.0: [MIGRATING.md](https://github.com/mannyc2/effect-diagram/blob/main/docs/MIGRATING.md).
 
 MIT licensed. The Geist fonts are under the SIL Open Font License (fonts/OFL.txt).

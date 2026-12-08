@@ -1,4 +1,4 @@
-flowchart 374x1276
+flowchart 384x1148
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
@@ -6,53 +6,49 @@ strong #202730 #dadee5
 surface #ffffff #191d23
 text #1a2028 #eceff2
 title Text 16 37.1 start "bun run ready" widths=133.4 font=20/600 "Geist ED" fill=text
-edges/types->lint Path 190.5 136 190.5 148 190.5 148 190.5 160 190.5 172 190.5 166.2 190.5 178.2 fill=none stroke=edge strokeWidth=1.5
-edges/types->lint#head0 Path 194.1 176.8 192.9 179.2 191.7 181.6 190.5 184 189.3 181.6 188.1 179.2 186.9 176.8 189.3 176.8 191.7 176.8 194.1 176.8 z fill=edge
-edges/lint->tests Path 190.5 244 190.5 256 190.5 256 190.5 268 190.5 280 190.5 274.2 190.5 286.2 fill=none stroke=edge strokeWidth=1.5
-edges/lint->tests#head0 Path 194.1 284.8 192.9 287.2 191.7 289.6 190.5 292 189.3 289.6 188.1 287.2 186.9 284.8 189.3 284.8 191.7 284.8 194.1 284.8 z fill=edge
-edges/tests->laws Path 190.5 372 190.5 384 190.5 384 190.5 396 190.5 408 190.5 402.2 190.5 414.2 fill=none stroke=edge strokeWidth=1.5
-edges/tests->laws#head0 Path 194.1 412.8 192.9 415.2 191.7 417.6 190.5 420 189.3 417.6 188.1 415.2 186.9 412.8 189.3 412.8 191.7 412.8 194.1 412.8 z fill=edge
-edges/laws->gone Path 190.5 480 190.5 492 190.5 492 190.5 504 190.5 516 190.5 510.2 190.5 522.2 fill=none stroke=edge strokeWidth=1.5
-edges/laws->gone#head0 Path 194.1 520.8 192.9 523.2 191.7 525.6 190.5 528 189.3 525.6 188.1 523.2 186.9 520.8 189.3 520.8 191.7 520.8 194.1 520.8 z fill=edge
-edges/gone->lines Path 190.5 608 190.5 620 190.5 620 190.5 632 190.5 644 190.5 638.2 190.5 650.2 fill=none stroke=edge strokeWidth=1.5
-edges/gone->lines#head0 Path 194.1 648.8 192.9 651.2 191.7 653.6 190.5 656 189.3 653.6 188.1 651.2 186.9 648.8 189.3 648.8 191.7 648.8 194.1 648.8 z fill=edge
-edges/lines->pure Path 190.5 716 190.5 728 190.5 728 190.5 740 190.5 752 190.5 746.2 190.5 758.2 fill=none stroke=edge strokeWidth=1.5
-edges/lines->pure#head0 Path 194.1 756.8 192.9 759.2 191.7 761.6 190.5 764 189.3 761.6 188.1 759.2 186.9 756.8 189.3 756.8 191.7 756.8 194.1 756.8 z fill=edge
-edges/pure->api Path 190.5 824 190.5 836 190.5 836 190.5 848 190.5 860 190.5 854.2 190.5 866.2 fill=none stroke=edge strokeWidth=1.5
-edges/pure->api#head0 Path 194.1 864.8 192.9 867.2 191.7 869.6 190.5 872 189.3 869.6 188.1 867.2 186.9 864.8 189.3 864.8 191.7 864.8 194.1 864.8 z fill=edge
-edges/api->packed Path 190.5 932 190.5 944 190.5 944 190.5 956 190.5 968 190.5 962.2 190.5 974.2 fill=none stroke=edge strokeWidth=1.5
-edges/api->packed#head0 Path 194.1 972.8 192.9 975.2 191.7 977.6 190.5 980 189.3 977.6 188.1 975.2 186.9 972.8 189.3 972.8 191.7 972.8 194.1 972.8 z fill=edge
-edges/packed->passed Path 190.5 1040 190.5 1052 190.5 1052 190.5 1064 190.5 1076 190.5 1070.2 190.5 1082.2 fill=none stroke=edge strokeWidth=1.5
-edges/packed->passed#head0 Path 194.1 1080.8 192.9 1083.2 191.7 1085.6 190.5 1088 189.3 1085.6 188.1 1083.2 186.9 1080.8 189.3 1080.8 191.7 1080.8 194.1 1080.8 z fill=edge
-edges/passed->merge Path 182.5 1128 182.5 1140 99 1140 99 1152 99 1160 99 1168 99 1176 99 1188 99 1182.2 99 1194.2 fill=none stroke=edge strokeWidth=1.5
-edges/passed->merge#head0 Path 102.6 1192.8 101.4 1195.2 100.2 1197.6 99 1200 97.8 1197.6 96.6 1195.2 95.4 1192.8 97.8 1192.8 100.2 1192.8 102.6 1192.8 z fill=edge
-edges/passed->fix Path 198.5 1128 198.5 1140 282 1140 282 1152 282 1160 282 1168 282 1176 282 1193 282 1187.2 282 1204.2 fill=none stroke=edge strokeWidth=1.5
-edges/passed->fix#head0 Path 285.6 1202.8 284.4 1205.2 283.2 1207.6 282 1210 280.8 1207.6 279.6 1205.2 278.4 1202.8 280.8 1202.8 283.2 1202.8 285.6 1202.8 z fill=edge
-nodes/types Rect 112.5 56 156 80 r3 fill=surface stroke=border strokeWidth=1
-nodes/lint Rect 129.5 184 122 60 r3 fill=surface stroke=border strokeWidth=1
-nodes/tests Rect 122.5 292 136 80 r3 fill=surface stroke=border strokeWidth=1
-nodes/laws Rect 107.5 420 166 60 r3 fill=surface stroke=border strokeWidth=1
-nodes/gone Rect 127.5 528 126 80 r3 fill=surface stroke=border strokeWidth=1
-nodes/lines Rect 131.5 656 118 60 r3 fill=surface stroke=border strokeWidth=1
-nodes/pure Rect 132 764 117 60 r3 fill=surface stroke=border strokeWidth=1
-nodes/api Rect 137 872 107 60 r3 fill=surface stroke=border strokeWidth=1
-nodes/packed Rect 122.5 980 136 60 r3 fill=surface stroke=border strokeWidth=1
-nodes/passed Path 108.8 1088 163.3 1088 217.7 1088 272.2 1088 280.8 1094.7 289.4 1101.3 298 1108 289.4 1114.7 280.8 1121.3 272.2 1128 217.7 1128 163.3 1128 108.8 1128 100.2 1121.3 91.6 1114.7 83 1108 91.6 1101.3 100.2 1094.7 108.8 1088 z fill=surface stroke=strong strokeWidth=1.5
-nodes/merge Rect 16 1200 166 60 r30 fill=surface stroke=border strokeWidth=1
-nodes/fix Rect 206 1210 152 40 r3 fill=surface stroke=border strokeWidth=1
-nodes/types#label Text 190.5 81 middle "types: tsc, then\neffect-tsgo --strict,\non every project" widths=100.5 127.5 105.5 font=14/400 leading=20 "Geist ED" fill=text
-nodes/lint#label Text 190.5 209 middle "lint: oxlint and\ndprint check" widths=93.1 82 font=14/400 leading=20 "Geist ED" fill=text
-nodes/tests#label Text 190.5 317 middle "tests: vitest: the\npackage's tests\nand the bench's" widths=107.2 102.5 102.5 font=14/400 leading=20 "Geist ED" fill=text
-nodes/laws#label Text 190.5 445 middle "laws: vitest: the laws\nevery type passes" widths=137.7 118 font=14/400 leading=20 "Geist ED" fill=text
-nodes/gone#label Text 190.5 553 middle "gone: vitest:\nremoved paths\nstay removed" widths=81.2 97.6 88.6 font=14/400 leading=20 "Geist ED" fill=text
-nodes/lines#label Text 190.5 681 middle "lines: bench/\ngates/lines.ts" widths=84.9 89.4 font=14/400 leading=20 "Geist ED" fill=text
-nodes/pure#label Text 190.5 789 middle "pure: bench/\ngates/pure.ts" widths=84 88.5 font=14/400 leading=20 "Geist ED" fill=text
-nodes/api#label Text 190.5 897 middle "api: bench/\ngates/api.ts" widths=73.9 78.4 font=14/400 leading=20 "Geist ED" fill=text
-nodes/packed#label Text 190.5 1005 middle "packed: bench/\ngates/packed.ts" widths=102.6 107.1 font=14/400 leading=20 "Geist ED" fill=text
-nodes/passed#label Text 190.5 1113 middle "Every stage passed?" widths=134.9 font=14/400 "Geist ED" fill=text
-nodes/merge#label Text 99 1225 middle "The lane merges\ninto rewrite" widths=107 75.3 font=14/400 leading=20 "Geist ED" fill=text
-nodes/fix#label Text 282 1235 middle "Fix it and run again" widths=123.7 font=14/400 "Geist ED" fill=text
-edges/passed->merge#back Rect 83.7 1152 30.7 24 r3 fill=canvas
-edges/passed->merge#label Text 99 1169 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
-edges/passed->fix#back Rect 269.9 1152 24.2 24 r3 fill=canvas
-edges/passed->fix#label Text 282 1169 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text
+edges/types->lint Path 198 136 198 148 198 148 198 160 198 172 198 166.2 198 178.2 fill=none stroke=edge strokeWidth=1.5
+edges/types->lint#head0 Path 201.6 176.8 200.4 179.2 199.2 181.6 198 184 196.8 181.6 195.6 179.2 194.4 176.8 196.8 176.8 199.2 176.8 201.6 176.8 z fill=edge
+edges/lint->tests Path 198 244 198 256 198 256 198 268 198 280 198 274.2 198 286.2 fill=none stroke=edge strokeWidth=1.5
+edges/lint->tests#head0 Path 201.6 284.8 200.4 287.2 199.2 289.6 198 292 196.8 289.6 195.6 287.2 194.4 284.8 196.8 284.8 199.2 284.8 201.6 284.8 z fill=edge
+edges/tests->laws Path 198 372 198 384 198 384 198 396 198 408 198 402.2 198 414.2 fill=none stroke=edge strokeWidth=1.5
+edges/tests->laws#head0 Path 201.6 412.8 200.4 415.2 199.2 417.6 198 420 196.8 417.6 195.6 415.2 194.4 412.8 196.8 412.8 199.2 412.8 201.6 412.8 z fill=edge
+edges/laws->gone Path 198 480 198 492 198 492 198 504 198 516 198 510.2 198 522.2 fill=none stroke=edge strokeWidth=1.5
+edges/laws->gone#head0 Path 201.6 520.8 200.4 523.2 199.2 525.6 198 528 196.8 525.6 195.6 523.2 194.4 520.8 196.8 520.8 199.2 520.8 201.6 520.8 z fill=edge
+edges/gone->pure Path 198 608 198 620 198 620 198 632 198 644 198 638.2 198 650.2 fill=none stroke=edge strokeWidth=1.5
+edges/gone->pure#head0 Path 201.6 648.8 200.4 651.2 199.2 653.6 198 656 196.8 653.6 195.6 651.2 194.4 648.8 196.8 648.8 199.2 648.8 201.6 648.8 z fill=edge
+edges/pure->api Path 198 716 198 728 198 728 198 740 198 752 198 746.2 198 758.2 fill=none stroke=edge strokeWidth=1.5
+edges/pure->api#head0 Path 201.6 756.8 200.4 759.2 199.2 761.6 198 764 196.8 761.6 195.6 759.2 194.4 756.8 196.8 756.8 199.2 756.8 201.6 756.8 z fill=edge
+edges/api->packed Path 198 824 198 836 198 836 198 848 198 860 198 854.2 198 866.2 fill=none stroke=edge strokeWidth=1.5
+edges/api->packed#head0 Path 201.6 864.8 200.4 867.2 199.2 869.6 198 872 196.8 869.6 195.6 867.2 194.4 864.8 196.8 864.8 199.2 864.8 201.6 864.8 z fill=edge
+edges/packed->passed Path 198 932 198 944 198 944 198 956 198 968 198 962.2 198 974.2 fill=none stroke=edge strokeWidth=1.5
+edges/packed->passed#head0 Path 201.6 972.8 200.4 975.2 199.2 977.6 198 980 196.8 977.6 195.6 975.2 194.4 972.8 196.8 972.8 199.2 972.8 201.6 972.8 z fill=edge
+edges/passed->merge Path 190 1020 190 1032 104 1032 104 1044 104 1052 104 1060 104 1068 104 1080 104 1074.2 104 1086.2 fill=none stroke=edge strokeWidth=1.5
+edges/passed->merge#head0 Path 107.6 1084.8 106.4 1087.2 105.2 1089.6 104 1092 102.8 1089.6 101.6 1087.2 100.4 1084.8 102.8 1084.8 105.2 1084.8 107.6 1084.8 z fill=edge
+edges/passed->fix Path 206 1020 206 1032 292 1032 292 1044 292 1052 292 1060 292 1068 292 1080 292 1074.2 292 1086.2 fill=none stroke=edge strokeWidth=1.5
+edges/passed->fix#head0 Path 295.6 1084.8 294.4 1087.2 293.2 1089.6 292 1092 290.8 1089.6 289.6 1087.2 288.4 1084.8 290.8 1084.8 293.2 1084.8 295.6 1084.8 z fill=edge
+nodes/types Rect 120 56 156 80 r3 fill=surface stroke=border strokeWidth=1
+nodes/lint Rect 137 184 122 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/tests Rect 130 292 136 80 r3 fill=surface stroke=border strokeWidth=1
+nodes/laws Rect 115 420 166 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/gone Rect 135 528 126 80 r3 fill=surface stroke=border strokeWidth=1
+nodes/pure Rect 139.5 656 117 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/api Rect 144.5 764 107 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/packed Rect 130 872 136 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/passed Path 116.3 980 170.8 980 225.2 980 279.7 980 288.3 986.7 296.9 993.3 305.5 1000 296.9 1006.7 288.3 1013.3 279.7 1020 225.2 1020 170.8 1020 116.3 1020 107.7 1013.3 99.1 1006.7 90.5 1000 99.1 993.3 107.7 986.7 116.3 980 z fill=surface stroke=strong strokeWidth=1.5
+nodes/merge Rect 16 1092 176 40 r20 fill=surface stroke=border strokeWidth=1
+nodes/fix Rect 216 1092 152 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/types#label Text 198 81 middle "types: tsc, then\neffect-tsgo --strict,\non every project" widths=100.5 127.5 105.5 font=14/400 leading=20 "Geist ED" fill=text
+nodes/lint#label Text 198 209 middle "lint: oxlint and\ndprint check" widths=93.1 82 font=14/400 leading=20 "Geist ED" fill=text
+nodes/tests#label Text 198 317 middle "tests: vitest: the\npackage's tests\nand the bench's" widths=107.2 102.5 102.5 font=14/400 leading=20 "Geist ED" fill=text
+nodes/laws#label Text 198 445 middle "laws: vitest: the laws\nevery type passes" widths=137.7 118 font=14/400 leading=20 "Geist ED" fill=text
+nodes/gone#label Text 198 553 middle "gone: vitest:\nremoved paths\nstay removed" widths=81.2 97.6 88.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/pure#label Text 198 681 middle "pure: bench/\ngates/pure.ts" widths=84 88.5 font=14/400 leading=20 "Geist ED" fill=text
+nodes/api#label Text 198 789 middle "api: bench/\ngates/api.ts" widths=73.9 78.4 font=14/400 leading=20 "Geist ED" fill=text
+nodes/packed#label Text 198 897 middle "packed: bench/\ngates/packed.ts" widths=102.6 107.1 font=14/400 leading=20 "Geist ED" fill=text
+nodes/passed#label Text 198 1005 middle "Every stage passed?" widths=134.9 font=14/400 "Geist ED" fill=text
+nodes/merge#label Text 104 1117 middle "The change merges" widths=127.4 font=14/400 "Geist ED" fill=text
+nodes/fix#label Text 292 1117 middle "Fix it and run again" widths=123.7 font=14/400 "Geist ED" fill=text
+edges/passed->merge#back Rect 88.7 1044 30.7 24 r3 fill=canvas
+edges/passed->merge#label Text 104 1061 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/passed->fix#back Rect 279.9 1044 24.2 24 r3 fill=canvas
+edges/passed->fix#label Text 292 1061 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text

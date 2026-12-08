@@ -44,21 +44,21 @@
         "typescript/no-non-null-assertion": "error",
         "no-restricted-globals": [
           "error",
-          { "name": "fetch", "message": "Platform code lives in packages/effect-diagram/bin." },
-          { "name": "process", "message": "Platform code lives in packages/effect-diagram/bin." },
-          { "name": "Bun", "message": "Platform code lives in packages/effect-diagram/bin." }
+          { "name": "fetch", "message": "Platform code lives in packages/effect-diagram-cli." },
+          { "name": "process", "message": "Platform code lives in packages/effect-diagram-cli." },
+          { "name": "Bun", "message": "Platform code lives in packages/effect-diagram-cli." }
         ],
         "no-restricted-imports": [
           "error",
           {
             "paths": [
               { "name": "effect", "message": "Import Effect by subpath (effect/Schema), never the effect barrel." },
-              { "name": "bun", "message": "Platform code lives in packages/effect-diagram/bin." }
+              { "name": "bun", "message": "Platform code lives in packages/effect-diagram-cli." }
             ],
             "patterns": [
               {
                 "group": ["node:*", "bun:*", "@effect/platform-*"],
-                "message": "Platform code lives in packages/effect-diagram/bin."
+                "message": "Platform code lives in packages/effect-diagram-cli."
               },
               {
                 "group": ["effect/ui", "effect/ui/*"],
@@ -89,12 +89,12 @@
           {
             "paths": [
               { "name": "effect", "message": "Import Effect by subpath (effect/Schema), never the effect barrel." },
-              { "name": "bun", "message": "Platform code lives in packages/effect-diagram/bin." }
+              { "name": "bun", "message": "Platform code lives in packages/effect-diagram-cli." }
             ],
             "patterns": [
               {
                 "group": ["node:*", "bun:*", "@effect/platform-*"],
-                "message": "Platform code lives in packages/effect-diagram/bin."
+                "message": "Platform code lives in packages/effect-diagram-cli."
               },
               {
                 "group": ["@effect/ui", "@effect/ui/*"],

@@ -1,6 +1,6 @@
 /**
  * The workspace as the gates see it: where the packages are, what each exports (through the source condition), and
- * the budgets the gates enforce (bench/budgets.json, copied from plan/BUDGETS.json in step 1).
+ * the built-in types by family.
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
@@ -81,28 +81,31 @@ export const entries = (root = ROOT): ReadonlyArray<Entry> =>
     })
   })
 
-export const budgets = (root = ROOT): any => JSON.parse(fs.readFileSync(path.join(root, "bench/budgets.json"), "utf8"))
+/**
+ * The built-in types by family, by type name: the types drawn with the same shared code (the graphs on the graph kit,
+ * the order types on the order kit, and so on). release.ts holds a type with no draw-time figure of its own to its
+ * family's. bench/test/types.test.ts keeps this list equal to the package's own (effect-diagram/Types).
+ */
+export const FAMILIES = {
+  graphs: ["flowchart", "swimlane", "state", "class", "er", "requirement", "usecase", "agentflow"],
+  grid: ["block", "c4", "architecture"],
+  order: ["sequence", "gantt", "gitGraph", "timeline", "journey", "eventmodeling", "kanban"],
+  trees: ["mindmap", "treeView", "ishikawa", "treemap"],
+  charts: ["pie", "xychart", "radar", "quadrantChart", "sankey", "venn"],
+  maps: ["wardley", "cynefin"],
+  strips: ["railroad", "packet"],
+  info: ["info"]
+} as const satisfies Record<string, ReadonlyArray<string>>
 
 /** Canonical diagram type folder name under `packages/effect-diagram/src/types/`. */
 export const typeFolder = (type: string): string => (type === "quadrantChart" ? "quadrant" : type.toLowerCase())
 
-/** Sorted list of the 33 diagram type names, derived from `bench/budgets.json` `lines.types`. */
-export const typeNames = (root = ROOT): ReadonlyArray<string> => Object.keys(budgets(root).lines.types).sort()
+/** The built-in type names, sorted. */
+export const typeNames = (): ReadonlyArray<string> => Object.values(FAMILIES).flat().sort()
 
-/** Map from diagram type name to family name, derived from `lines.types` in `budgets.json`. */
-export const typeFamilies = (
-  b: { readonly lines: { readonly types: Record<string, { readonly family: string }> } } = budgets()
-): Record<string, string> => Object.fromEntries(Object.entries(b.lines.types).map(([type, row]) => [type, row.family]))
-
-/**
- * The folders whose code is the package: its src (the views in src/ui too) and the bin, in its own package since
- * step 16. Its old folder stays listed, so the commits before that still count toward their steps.
- */
-export const SOURCE_DIRS = [
-  "packages/effect-diagram/src",
-  "packages/effect-diagram/bin",
-  "packages/effect-diagram-cli/bin"
-] as const
+/** Each built-in type's family, by type name. */
+export const typeFamilies = (): Record<string, string> =>
+  Object.fromEntries(Object.entries(FAMILIES).flatMap(([family, types]) => types.map((type) => [type, family])))
 
 export const git = (args: ReadonlyArray<string>, cwd = ROOT): string => {
   const run = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" })

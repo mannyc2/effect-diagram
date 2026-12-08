@@ -1,7 +1,7 @@
 /**
- * `bun run ready`: every gate, each stage timed. A lane merges into `rewrite` only when this passes.
+ * `bun run ready`: every gate, each stage timed. A change merges only when this passes.
  *
- *   bun bench/ready.ts [--only types,lint,...] [--bail] [--step <id>]
+ *   bun bench/ready.ts [--only types,lint,...] [--bail]
  *
  * Stages, in order:
  *   types   the Effect-patched tsc on every project, then `effect-tsgo diagnostics --strict` (Effect warnings fail)
@@ -9,15 +9,15 @@
  *   tests   vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's and the docs'
  *   laws    vitest: the laws every type passes
  *   gone    vitest: today's removed paths stay removed
- *   lines   bench/gates/lines.ts       pure   bench/gates/pure.ts
- *   api     bench/gates/api.ts         packed bench/gates/packed.ts (check-packed)
+ *   pure    bench/gates/pure.ts        api    bench/gates/api.ts
+ *   packed  bench/gates/packed.ts (check-packed)
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { flag, hasFlag } from "./lib/cli.ts"
 import { plain, ROOT } from "./lib/workspace.ts"
 
-const STAGES = ["types", "lint", "tests", "laws", "gone", "lines", "pure", "api", "packed"] as const
+const STAGES = ["types", "lint", "tests", "laws", "gone", "pure", "api", "packed"] as const
 type Stage = (typeof STAGES)[number]
 const only = flag("--only")?.split(",").map((s) => s.trim())
 for (const name of only ?? []) {
@@ -26,7 +26,6 @@ for (const name of only ?? []) {
   }
 }
 const bail = hasFlag("--bail")
-const step = flag("--step")
 const bin = (name: string): string => path.join(ROOT, "node_modules/.bin", name)
 const bun = process.execPath
 
@@ -122,10 +121,6 @@ const STEPS: Record<Stage, () => ReadonlyArray<{ readonly name: string; readonly
   }],
   laws: () => [{ name: "vitest laws", ran: vitest(["laws"], !hasTests("packages/effect-diagram/test/laws")) }],
   gone: () => [{ name: "vitest gone", ran: vitest(["gone"], false) }],
-  lines: () => [{
-    name: "bench/gates/lines.ts",
-    ran: run([bun, "bench/gates/lines.ts", ...(step === undefined ? [] : ["--step", step])])
-  }],
   pure: () => [{ name: "bench/gates/pure.ts", ran: run([bun, "bench/gates/pure.ts"]) }],
   api: () => [{ name: "bench/gates/api.ts", ran: run([bun, "bench/gates/api.ts"]) }],
   packed: () => [{ name: "bench/gates/packed.ts", ran: run([bun, "bench/gates/packed.ts"]) }]

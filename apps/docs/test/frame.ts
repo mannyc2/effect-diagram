@@ -1,7 +1,7 @@
 /**
  * A frame of the character as the overlay's painter computes it (R-CHAR-41): the marks at that time, each element's
  * path data and opacity, and the page's touches due, before the DOM writes (those are the browser's, measured by the
- * trace in NOTES.md). Every tour plays on its page's test layout, a frame every 1/60 s from its start to its end.
+ * trace in docs/archive/NOTES.md). Every tour plays on its page's test layout, a frame every 1/60 s from its start to its end.
  * test/cost.test.ts holds that every frame of every tour computes; scripts/frame.ts times them, and bench/release.ts's
  * `character` stage judges its figures against `character.frame` in bench/budgets.json.
  */

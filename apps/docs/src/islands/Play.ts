@@ -187,7 +187,7 @@ export const Play = Html.component({
     const a = asked(h.props, model.route)
     // The page serves the text with a newline after it, which the browser's first render takes away. Hydration
     // skips writing a textarea's value that equals what the page shows, then drops the served text, which empties
-    // the field (an Effect UI issue in NOTES.md); a value that differs is written and kept.
+    // the field (an Effect UI issue in docs/archive/NOTES.md); a value that differs is written and kept.
     const shown = typeof document === "undefined" ? `${a.text}\n` : a.text
     const want = wanted(a.text, a.format, a.type, types)
     const firstOut: Out = {

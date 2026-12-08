@@ -14,7 +14,6 @@ const runs: Readonly<Record<string, string>> = {
   tests: "vitest: the package's tests and the bench's",
   laws: "vitest: the laws every type passes",
   gone: "vitest: removed paths stay removed",
-  lines: "bench/gates/lines.ts",
   pure: "bench/gates/pure.ts",
   api: "bench/gates/api.ts",
   packed: "bench/gates/packed.ts"
@@ -28,7 +27,7 @@ const { stages } = value
 
 export default Example.make({
   id: "flowchart-ready-gate",
-  title: "What has to pass before a lane merges",
+  title: "What has to pass before a change merges",
   types: ["flowchart"],
   features: ["yaml", "check"],
   level: 1,
@@ -38,7 +37,8 @@ export default Example.make({
     command: "bun apps/docs/scripts/facts.ts",
     at: value.at
   },
-  story: `bun run ready's ${stages.length} stages in the order it runs them; a lane merges only when every one passes.`,
+  story:
+    `bun run ready's ${stages.length} stages in the order it runs them; a change merges only when every one passes.`,
   format: "yaml",
   data: [data],
   text: [
@@ -51,7 +51,7 @@ export default Example.make({
     "    label: Every stage passed?",
     "    shape: diamond",
     "  - id: merge",
-    "    label: The lane merges into rewrite",
+    "    label: The change merges",
     "    shape: stadium",
     "  - id: fix",
     "    label: Fix it and run again",

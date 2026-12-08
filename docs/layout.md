@@ -1,0 +1,142 @@
+# Layout: layers, imports and file size (LAY-01 to LAY-08)
+
+How the code is arranged: which groups of modules exist, what each may import, where a file goes and how big it may
+get. The companion, [patterns.md](patterns.md), says how the code inside a file is written.
+
+MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Each rule names what holds it: a check that runs today, or the
+phase of the 2026-12-08 plan that turns the check on. Until a check is on, the rule still applies to new code: don't
+add a violation, and fix one when you touch it.
+
+## Where does this code go?
+
+1. **A public module**, something a user imports: `src/<PascalCase>.ts`, reached as `effect-diagram/<Name>`.
+2. **Its implementation**, which no one outside the package imports: `src/internal/<domain>/<camelCase>.ts`, in the
+   folder of the group that owns it (the table under LAY-02).
+3. **A built-in diagram type**: `src/types/<folder>/` (its model, layout, draw and Mermaid modules).
+4. **Effect UI views**: `src/ui/`, the only folder that imports `effect/ui`.
+5. **Test helpers that users run against their own types**: `src/testing/`.
+6. **Platform code** (files, processes, the network, Bun): `packages/effect-diagram-cli`, never the library.
+7. **A new package**: only if it passes LAY-01.
+
+## LAY-01: What earns a package
+
+Each package MUST be a library that someone with no interest in diagrams would still install: a document model with
+patches and pointers, a line-grammar reader and writer, D3-style scales, text measurement, a 2D scene with looks, graph
+layout, rendering, animation, a drag engine. A package that exists only to hold code that another package needs is not
+one: generic `utils`, `helpers`, `shared`, `common` or `misc` packages and folders are forbidden.
+
+Today there is one library package (`packages/effect-diagram`) and the command (`packages/effect-diagram-cli`). The
+groups below become packages (`@effect-diagram/*`, with `effect-diagram` kept as a thin package that re-exports them)
+only once LAY-02 holds inside the one package, so the split moves files and changes no imports (plan phase 6).
+
+**Held by:** review, until the split.
+
+## LAY-02: The layers
+
+Every file belongs to exactly one group. A group MUST import only the groups its row lists, and only through their
+public modules (LAY-05). Imports never go up a layer, and never sideways to a group that its row doesn't list.
+
+| Layer | Group     | Public modules today                          | Internal folders today                                                                                                       | May import                               |
+| ----- | --------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| 0     | `doc`     | Part, Problem, Patch, Data, GraphView, Kernel | `internal/model/*`, `internal/run/run.ts`, `internal/run/sliced.ts`, `internal/formats/json.ts`, `internal/formats/lines.ts` | (effect only)                            |
+| 1     | `grammar` | Grammar                                       | `internal/formats/grammar.ts`                                                                                                | doc                                      |
+| 1     | `scale`   | Scale                                         | `internal/kits/time.ts` (moves to scale's folder)                                                                            | doc                                      |
+| 1     | `text`    | Text, FontFiles, `fonts/geist`                | `internal/scene/text.ts`, `internal/scene/geist.ts`                                                                          | (effect only)                            |
+| 1     | `scene`   | Scene, Look                                   | `internal/scene/scene.ts`, `internal/scene/geom.ts`, `internal/look/*`                                                       | doc, text                                |
+| 1     | `layout`  | Layout, Track                                 | `internal/layout/**`, `internal/kits/dodge.ts` (moves to layout's folder)                                                    | doc                                      |
+| 2     | `render`  | Svg, Png                                      | `internal/scene/svg.ts`                                                                                                      | doc, text, scene                         |
+| 2     | `motion`  | Motion                                        | `internal/motion/*`                                                                                                          | doc, scene                               |
+| 3     | `core`    | Diagram, Fit, Mermaid                         | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*` (but time.ts, dodge.ts)            | doc, grammar, scale, text, scene, layout |
+| 4     | `types`   | `types/*`, Types                              | (none: a type's own modules are in its folder)                                                                               | layers 0 to 3                            |
+| 5     | `drag`    | Drag                                          | `internal/board/drag.ts`, `dragGen.ts`, `dragStart.ts`                                                                       | doc, text, scene, layout, motion         |
+| 5     | `board`   | Board, `ui/*`                                 | `internal/board/board.ts`                                                                                                    | layers 0 to 3, drag                      |
+| 5     | `agent`   | Agent                                         | (none yet)                                                                                                                   | layers 0 to 3, drag                      |
+| 5     | `cli`     | Cli, and `packages/effect-diagram-cli`        | (none yet)                                                                                                                   | layers 0 to 4, agent                     |
+| 5     | `testing` | `testing/*`                                   | (none yet)                                                                                                                   | layers 0 to 3, drag, board, agent        |
+
+`src/index.ts` is outside the layers: it only re-exports (LAY-03).
+
+Known violations, each with the plan step that removes it: `Part`, `Patch`, `Data` and `GraphView` import `Diagram`
+(phase 1: they take a Schema); `Diagram` imports `Drag` (phase 1: the drawable types move out of `Diagram`); `Scene`
+and `Look` import each other (phase 1); `Scale` reads `internal/kits/time.ts` and the kits read `internal/kits/dodge.ts`
+across groups (phase 3 moves both); `drag` reaches `Diagram` (phase 5: the drag engine takes `{ render, apply }`).
+
+**Held by:** `packages/effect-diagram/test/architecture/layers.test.ts` (plan phase 2), which assigns every file under
+`src/` to one group, fails on a file it can't place, and fails on an import its group's row doesn't allow.
+
+## LAY-03: Exports and barrels
+
+- The package's `exports` map gives one entry per public module (`./Diagram`, `./types/flowchart`, ...) and MUST block
+  `./internal/*` with `null`.
+- `src/index.ts` MUST hold only `export * as Name from "./Name.ts"` lines and comments: no flat `export *`, no code. It
+  is for documentation and quick scripts; library code and pages import by path.
+- No other `index.ts` barrels, except `src/testing/index.ts` and the per-type entry points the exports map names.
+- `sideEffects: false` stays set. A module MUST have no effect when imported: nothing registers, nothing runs.
+
+**Held by:** `bench/gates/api.ts` (the declared API), `bench/gates/packed.ts` (the packed package installs and its
+entries resolve), `bench/gates/pure.ts` (LAY-08).
+
+## LAY-04: Folders and names
+
+- Public modules are `PascalCase.ts` at the top of `src/`. Internal modules are `camelCase.ts` under
+  `src/internal/<domain>/`, where `<domain>` names a group's concern (`model`, `layout`, `scene`, `look`, `motion`,
+  `formats`, `board`, `run`, `kits`).
+- A folder or file is named for what it does. `utils`, `helpers`, `common`, `misc`, `shared` and `types` (for a file of
+  type declarations) are forbidden names.
+- Tests import a public module by its package path (`effect-diagram/Scene`), as a user would. A test of an internal
+  module MAY import it by relative path.
+
+**Held by:** review; the layers test (phase 2) fails on a file under `src/` outside the known folders.
+
+## LAY-05: Internal modules stay internal
+
+A module under `internal/` MUST be imported only by modules of its own group. Another group gets at the behaviour
+through the owning group's public module. If a second group needs an internal helper, that helper is either part of
+the owner's public API (make it public, with a doc comment) or belongs to a lower group.
+
+The built-in types (layer 4) MUST NOT import `internal/*` once the type kit is public (plan phase 5, the `kit/*`
+modules). Until then they MAY import `internal/kits/*` and nothing else under `internal/`.
+
+**Held by:** the layers test (phase 2), with the types' rule switched on in phase 5. The docs app already imports only
+public entries (oxlint's `apps/docs/**` override).
+
+## LAY-06: No import cycles
+
+There MUST be no import cycle between files: value imports and `import type` both count, because a type-only cycle
+still ties the modules into one unit that can't be split into packages.
+
+**Held by:** oxlint `import/no-cycle` with `ignoreTypes: false` (plan phase 2, after phase 1 removes today's cycles).
+
+## LAY-07: File size
+
+A file under `src/` MUST have at most 500 code lines (blank lines and comment-only lines don't count). There are no
+per-file exceptions: a file over the cap is split along its responsibilities (a layout engine into ranking, ordering,
+coordinates and routing, say), not by moving lines into a second file at random. A test file SHOULD stay under 600.
+
+There are no line budgets beyond this cap: the per-type and per-step line ceilings, and the `Step:` trailers that
+counted them, are gone (2026-12-08).
+
+**Held by:** oxlint `max-lines` (`max: 500`, `skipBlankLines`, `skipComments`), switched on one group at a time as
+plan phase 3 cleans it, and for the whole package by the end of phase 5.
+
+## LAY-08: Pure modules and no platform code
+
+- Every module-level call MUST be marked `/*#__PURE__*/` (a `Context.Service` class's base, a `Layer`, a Schema built
+  by a call), so a bundler drops what a page doesn't use.
+- The library MUST NOT import `node:*`, `bun:*`, `bun` or `@effect/platform-*`, or use the `fetch`, `process` or `Bun`
+  globals. Those belong to `packages/effect-diagram-cli`.
+- Only `src/ui/` imports `effect/ui`.
+
+**Held by:** `bench/gates/pure.ts`; oxlint's `no-restricted-imports` and `no-restricted-globals` overrides for
+`packages/effect-diagram/src/**` (today).
+
+## Exceptions
+
+A deviation needs a comment on the line, in this form, and a sentence in the commit message:
+
+```ts
+// pattern-exception: LAY-07 — <why the rule can't hold here>
+```
+
+The layers test (phase 2) checks that every such comment names a rule and gives a reason. LAY-06 (cycles) and LAY-08
+(platform code in the library) take no exceptions.

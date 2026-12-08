@@ -112,7 +112,7 @@ without DOM); earlier TypeScript versions are not supported. It is built for Eff
 `effect` 4.2 (`effect/ui`), and some of the Effect modules it uses are marked unstable, so a minor release of Effect
 is checked before the range widens.
 
-Moving from 0.1.0-beta.0: [MIGRATING.md](MIGRATING.md). Releasing: [RELEASING.md](RELEASING.md).
+Moving from 0.1.0-beta.0: [docs/MIGRATING.md](docs/MIGRATING.md). Releasing: [RELEASING.md](RELEASING.md).
 
 ## Developing
 
@@ -124,11 +124,13 @@ Moving from 0.1.0-beta.0: [MIGRATING.md](MIGRATING.md). Releasing: [RELEASING.md
 
 ```sh
 bun install --frozen-lockfile
-bun run ready            # types, lint, tests and laws, gone, lines, pure, api, packed
-bun bench/release.ts     # every gate in one run, with the yardstick, A/B, the render audit and plant
+bun run ready            # types, lint, tests and laws, gone, pure, api, packed
+bun bench/release.ts     # every gate in one run, with the yardstick, A/B and the render audit
 ```
 
-`bench/budgets.json` holds the budgets the gates enforce; `NOTES.md` records the choices made along the way and
-`FRICTION.md` every change to the declared API and every budget raised.
+How the code is written: [docs/patterns.md](docs/patterns.md) (the Effect patterns) and
+[docs/layout.md](docs/layout.md) (the layers, what may import what, and file size). `bench/budgets.json` holds the
+time figures the release run holds the yardstick to. The rewrite's logs are in `docs/archive/`: `NOTES.md`, the
+choices made along the way, and `FRICTION.md`, every change to the declared API and every budget raised.
 
 MIT licensed. The Geist fonts are under the SIL Open Font License (packages/effect-diagram/fonts/OFL.txt).

@@ -59,7 +59,7 @@ Then, once, in npm's and GitHub's settings:
 - **`@effect/platform-bun` is `effect-diagram-cli`'s dependency** (`~4.2.0`, with `effect`), and the library has
   none: the bin imports it first, so a bare `bunx -p effect-diagram-cli effect-diagram` needs it installed with the
   command, as `@effect/docgen` lists its runtime, `@effect/platform-node` (the user's ruling U-aligned, 2026-12-03).
-  The library's users never install it (NOTES.md DECISIONS 1, the split).
+  The library's users never install it (docs/archive/NOTES.md DECISIONS 1, the split).
 - **`@resvg/resvg-wasm` is an optional peer** (`^2.6.2`, 2.5 MB of WASM): only PNGs need it, and without it a PNG
   fails with an error that names the package to install. check-packed runs the bin with nothing but `effect` (and
   the library it pins) installed and checks both.
@@ -80,19 +80,17 @@ them, when they decide to.
    bun run api --local    # packages/effect-diagram/etc/effect-diagram.api.md
    ```
 
-   `VERSION` is package code: while the lines gate runs, the commit carries a `Step:` trailer.
-
 2. Run every gate in one run, on the commit you mean to tag:
 
    ```sh
    bun bench/release.ts
    ```
 
-   It runs `bun run ready`, `bun bench/plant.ts`, the yardstick rows `ready` does not hold (layout, each type's draw,
+   It runs `bun run ready`, the yardstick rows `ready` does not hold (layout, each type's draw,
    the first draw and board, the hot paths, motion, dragging and what renders behind the pointer), the A/B ratios
    against 0.1.0-beta.0 (a worktree of it at `~/Documents/effect-diagram-pinned-main`, or `--pinned <path>`), the
    render audit in Chrome, and the hydration state, and writes `bench/runs/release-<time>.json` and `.md`. A full run
-   took 35.2 minutes on the shared Mac (NOTES.md, "Release preparation"); its time rows are judged at their row's
+   took 35.2 minutes on the shared Mac (docs/archive/NOTES.md, "Release preparation"); its time rows are judged at their row's
    ratio of a quiet figure, so run it when the machine is quiet. A failed gate stops the release. An open target (a
    `target` row missed) and an unheld row (one no script measures) are listed for the owner to decide; neither fails
    the run. `--dry-run` lists what it would run.

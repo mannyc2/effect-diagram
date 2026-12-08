@@ -1,5 +1,5 @@
 {
-  "note": "Paths today's main (9fed63dc) had and step 1 removed. bench/test/gone.test.ts fails if any comes back: a folder by any file under it, a file by name. test/corpus lives on at packages/effect-diagram/test/corpus, the fonts at packages/effect-diagram/fonts.",
+  "note": "Paths today's main (9fed63dc) had and step 1 removed. bench/test/gone.test.ts fails if any comes back: a folder by any file under it, a file by name. test/corpus lives on at packages/effect-diagram/test/corpus, the fonts at packages/effect-diagram/fonts. The docs folder came back on 2026-12-08 for the code standard (docs/patterns.md, docs/layout.md); its five old files are listed instead.",
   "base": "9fed63dc",
   "removed": 705,
   "dirs": [
@@ -7,7 +7,6 @@
     "test",
     "examples",
     "scripts",
-    "docs",
     "lint",
     "fonts",
     "bench/ui",
@@ -33,6 +32,11 @@
     "bench/mermaid.ts",
     "bench/near.ts",
     "bench/run.ts",
+    "docs/GUIDE.md",
+    "docs/RELEASING.md",
+    "docs/cli.md",
+    "docs/png.md",
+    "docs/ui.md",
     "tsconfig.build.json"
   ]
 }

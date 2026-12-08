@@ -76,7 +76,7 @@ const { value } = dataJson("ready.json", Schema.Struct({ at: Schema.String, stag
 export const file = [
   "arrows",
   "passed = Every stage passed?",
-  "merge = The lane merges into rewrite",
+  "merge = The change merges",
   "fix = Fix it and run again",
   ...value.stages.slice(1).map((s, i) => `${value.stages[i]} -> ${s}`),
   `${value.stages[value.stages.length - 1]} -> passed`,

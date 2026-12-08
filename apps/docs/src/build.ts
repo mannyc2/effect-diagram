@@ -929,6 +929,18 @@ const character = await Bun.build({
   naming: { entry: "[name].js" }
 })
 if (!character.success) throw new AggregateError(character.logs, "the character's bundle failed")
+// No script ships development code: Effect UI's development checks or hot reload, or a devtools client.
+const development = [
+  ["unmounted and mounted again in the same flush", "Effect UI's development checks (#ui/dev)"],
+  ["[effect/ui] hot reload", "Effect UI's hot reload (#ui/hot)"],
+  ["effect/ui/devtools", "Effect UI's devtools hook"],
+  ["ws://localhost:34437", "Effect's devtools client (effect/devtools)"]
+] as const
+const held = (await Promise.all([...bundles.flatMap((b) => b.outputs), ...character.outputs].map(async (output) => {
+  const text = await output.text()
+  return development.filter(([marker]) => text.includes(marker)).map(([, what]) => `${output.path} holds ${what}`)
+}))).flat()
+if (held.length > 0) throw new Error(`the docs' scripts hold development code:\n${held.join("\n")}`)
 
 const minify = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{};])\s*/g, "$1").trim()

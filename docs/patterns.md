@@ -1,0 +1,157 @@
+# Effect patterns (PAT-01 to PAT-07, PAT-14)
+
+How code inside a module is written. The companion, [layout.md](layout.md), says where a module goes and what it may
+import. Both are adapted from the shopify-dvr standard (its `docs/patterns`), which the user pointed to as the
+reference for good Effect code; the rule numbers PAT-01, PAT-02, PAT-03 and PAT-14 keep that standard's meaning.
+
+MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Each rule names what holds it: a check that runs today, or the
+phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule still applies to new code.
+
+| Rule   | In short                                                                      | Held by                                         |
+| ------ | ----------------------------------------------------------------------------- | ----------------------------------------------- |
+| PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics (today); review         |
+| PAT-02 | The command's configuration is a file of layers, checked after it is built    | a CLI test (plan phase 5)                       |
+| PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | a manifest test (plan phase 5)                  |
+| PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo oxlint presets (plan phases 2 to 5) |
+| PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | review; effect-tsgo oxlint presets              |
+| PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal` (today); review       |
+| PAT-07 | Import Effect by module path, as a namespace                                  | oxlint `no-restricted-imports` (today)          |
+| PAT-14 | A registry is a `Context.Reference`; its layers merge over the outer one      | tests of each registry                          |
+
+## PAT-01: Services
+
+A service MUST be a `Context.Service` class whose shape is written out (inline or as a named interface), with an id of
+the form `effect-diagram/<Module>/<Name>`. Its layers MUST be module-level constants named `layer` or `layer<Variant>`,
+each marked `/*#__PURE__*/`, never static members of the class.
+
+The second half is measured, not taste. Bun's bundler keeps every static member of a class that a page uses, so a
+static `layerBuiltin` would ship the built-in font tables to every page that names `TextMetrics`. An unused
+module-level layer is dropped. (Checked on Bun 1.4 with a class holding two static layers and a module holding two
+layer constants: the unused static one stayed in the bundle, the unused constant did not.)
+
+```ts
+/** SVG text to PNG bytes, `scale` device pixels per CSS pixel. */
+export class Rasterizer extends /*#__PURE__*/ Context.Service<Rasterizer, {
+  readonly rasterize: (svg: string, options: { readonly scale: number }) => Effect.Effect<Uint8Array, PngError>
+}>()("effect-diagram/Png/Rasterizer") {}
+
+/** resvg in WASM: the module, its WASM and the default face are read on the first PNG. */
+export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path> = /*#__PURE__*/ Layer
+  .effect(
+    Rasterizer,
+    /*#__PURE__*/ Effect.gen(function*() {
+      // ...
+      return Rasterizer.of({ rasterize })
+    })
+  )
+```
+
+Not this: a service as a plain object passed by argument through five functions, a `static readonly layer` on the
+class, or a module-level `let` holding the instance.
+
+A service's methods return Effects whose error channel names the service's own errors (PAT-06). Two of today's ids
+(`effect-diagram/Fonts`, `effect-diagram/TextMetrics`) predate the `<Module>/<Name>` form; plan phase 3 renames them.
+
+## PAT-02: Configuration is a file of layers (the command only)
+
+The command MAY load `effect-diagram.config.ts`, whose default export holds layers (custom types, looks, layout
+engines, fonts, assets, a rasterizer). The loader MUST build those layers and check that the built context holds each
+service it promised (`Context.getOption`), failing with a typed `ConfigError` that names the file and the missing
+service. `Layer.isLayer` alone proves nothing about what the layer provides. Only the command imports a file by a
+computed path; the library never does.
+
+## PAT-03: Optional capabilities
+
+Where a feature works without some service (PNG output without a rasterizer, images without an asset store), the code
+MUST look the service up with `Effect.serviceOption` and fall back or report, not require it in its type and not catch
+a missing-service defect. Because `serviceOption` hides the requirement from the type, each host that offers optional
+services (the agent, the command) MUST list which ones it found, and a test MUST fail if a capability it promises is
+missing.
+
+```ts
+const rasterizer = yield * Effect.serviceOption(Png.Rasterizer)
+if (Option.isNone(rasterizer)) return { svg, png: undefined, note: "no rasterizer: provide Png.layerWasm for PNGs" }
+```
+
+## PAT-04: Effect's data modules by default
+
+Code MUST use Effect's modules for data: `effect/Array`, `Option`, `Record`, `String`, `Number`, `Predicate`, `Order`,
+`Struct`, `Match`. That means `Option` for a value that may be missing (not `undefined` threaded through ten
+functions), `Array.groupBy` and `Array.sortWith` over hand-written loops, `Match` over a `switch` on `_tag`.
+
+The exception is a measured hot loop. Effect's Array functions cost about what a plain loop costs on Bun, but an
+`Option` chain, `Number.clamp` or a `Match` inside a per-element loop measured 9 to 50 times slower (2026-12-08).
+Layout engines (layered, stress, detour), geometry, the scene's hit grid and the scale's epoch-millisecond arithmetic
+are such loops. Plain code there MUST carry an exception comment that names the measurement:
+
+```ts
+// pattern-exception: PAT-04 — per-node inner loop of crossing reduction (bench: budgets.json time, worst)
+```
+
+**Held by:** effect-tsgo's oxlint presets (`strict` and `effect-native`), switched on one group at a time as plan
+phase 3 cleans it (phase 2 pins oxlint to a version effect-tsgo supports and adds the plugin).
+
+## PAT-05: `Effect.fn` with a span name
+
+An exported function that returns an Effect MUST be written with `Effect.fn("effect-diagram/<Module>/<function>")`, so
+traces and errors name it. A small internal helper MAY use `Effect.fnUntraced`. Don't wrap a plain function in
+`Effect.sync` to make it look effectful: if it can't fail and needs no service, it stays plain.
+
+```ts
+export const write = /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(function*(scene, options) {
+  const rasterizer = yield* Rasterizer
+  // ...
+})
+```
+
+## PAT-06: Errors
+
+- A failure a caller can act on MUST be a `Schema.TaggedError` class, one family per group (`FontError`, `PngError`,
+  `DiagramError`), named for what went wrong, with the fields a caller needs to react.
+- A mistake in a diagram is not a failure: drawing is total. Check, draw and read return `Problem` values (codes from
+  `Problem`, with a fix where one exists) and draw what they can. A type MUST NOT fail or throw on a bad model.
+- `throw` is for defects only (a broken invariant, a bug), never for input. A thrown error carries a message that
+  names the invariant.
+- Errors cross a group boundary as that group's own error type, mapped at the boundary (`Effect.mapError`), not as
+  `unknown` or a string.
+
+## PAT-07: Imports
+
+Effect MUST be imported by module path, as a namespace: `import * as Effect from "effect/Effect"`, never from the
+`effect` barrel (which costs most of the root import time and hides unstable modules). Within the package, relative
+imports carry the `.ts` extension.
+
+**Held by:** oxlint `no-restricted-imports` (today).
+
+## PAT-14: Registries
+
+Where a host offers a set of named things (layout engines, the types it serves, motion presets), the set MUST be a
+`Context.Reference` with an empty default, and the layer that offers more MUST merge over the outer value, inner names
+winning. Nothing registers on import, and no module keeps a mutable map. `Layout.provide` is the model:
+
+```ts
+export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-diagram/Layout/Engines", {
+  defaultValue: () => ({ engines: {} })
+}) {}
+
+export const provide = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
+  Layer.effect(
+    Engines,
+    Effect.map(Engines, (outer) => ({
+      engines: { ...outer.engines, ...Object.fromEntries(engines.map((e) => [e.name, e])) }
+    }))
+  )
+```
+
+`Diagram.types` replaces the outer list instead of merging; plan phase 1 makes it merge.
+
+## Exceptions
+
+A deviation needs a comment on the line, in this form, and a sentence in the commit message:
+
+```ts
+// pattern-exception: PAT-04 — <why the rule can't hold here> (bench: <the row or measurement>)
+```
+
+The layers test (plan phase 2) checks that every such comment names a rule and gives a reason. The `bench:` part is
+required for PAT-04 and optional elsewhere.

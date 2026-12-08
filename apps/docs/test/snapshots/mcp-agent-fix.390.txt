@@ -39,6 +39,6 @@ steps/verbs->agent.label Text 54 160 start "dangling-ref at /edges/\ntests->lasw
 steps/agent->page.label Text 54 227 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent.label Text 54 274 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#2.label Text 54 321 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#2.label Text 54 368 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#2.label Text 54 368 start "11 nodes, 10 edges, 0 groups: no problems" widths=270.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#3.label Text 54 415 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#3.label Text 54 462 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text

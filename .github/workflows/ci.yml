@@ -1,5 +1,5 @@
 # Every pull request and every push to main or rewrite: `bun run ready` on Effect 4.2.0 (types, lint, tests, laws,
-# the removed paths, lines, PURE marks, the API report and check-packed), and r11's render audit in Chrome
+# the removed paths, PURE marks, the API report and check-packed), and r11's render audit in Chrome
 # (width and looks; it reports unsupported until a type draws). Nothing here publishes. The Effect-main job ended
 # when Effect 4.2.0 shipped; bench/effect-main.ts is now a manual check.
 name: CI
@@ -21,10 +21,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      # The whole history: the lines gate counts each step's commits since 9fed63dc (`git rev-list 9fed63dc..HEAD`).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       # Node hosts vitest (DECISIONS 10, the lead's default).
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

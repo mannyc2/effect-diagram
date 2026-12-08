@@ -8,16 +8,16 @@
  * @stability unstable
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import { geist } from "./fonts/geist.ts"
-import * as Plain from "./internal/scene/text.ts"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Text from "./Text.ts"
 
 const MAX_CP = 0x10ffff
-const DATA_FONT = /^data:font\/(?:woff2|woff|ttf|otf|sfnt);base64,[A-Za-z0-9+/]+={0,2}$/i
 
 /** Prefers Unicode `cmap` subtables (`(0,*)`, `(3,10)`, `(3,1)`) and format 12 over Symbol `(3,0)`. */
 const subtableRank = (platform: number, encoding: number, format: number): number => {
@@ -127,7 +127,7 @@ const tableOf = (family: string, file: string, bytes: Uint8Array): Effect.Effect
     if (offset + length > bytes.length) return fail("truncated font table")
     dir.set(String.fromCharCode(...bytes.subarray(rec, rec + 4)), offset)
   }
-  const [head, hhea, hmtx, cmap] = ["head", "hhea", "hmtx", "cmap"].map((t) => dir.get(t))
+  const [head, hhea, hmtx, cmap] = Array.map(["head", "hhea", "hmtx", "cmap"], (t) => dir.get(t))
   if (head === undefined || hhea === undefined || hmtx === undefined || cmap === undefined) {
     return fail("not a TrueType or OpenType font: no head, hhea, hmtx or cmap table")
   }
@@ -174,19 +174,11 @@ const mimeOf = (bytes: Uint8Array): string => {
 
 const loadFace =
   /*#__PURE__*/ (() =>
-    Effect.fn("FontFiles.loadFace")(function*(fs: FileSystem.FileSystem, family: string, file: string) {
+    Effect.fn("effect-diagram/FontFiles/loadFace")(function*(fs: FileSystem.FileSystem, family: string, file: string) {
       const bytes = yield* Effect.mapError(fs.readFile(file), (e) => new Text.FontError({ family, reason: e.message }))
       const table = yield* tableOf(family, file, bytes)
       return { table, src: `data:${mimeOf(bytes)};base64,${Base64.encode(bytes)}` }
     }))()
-
-const inlineFallback = (font: Text.Font): Text.Font => {
-  if (font.src !== undefined && DATA_FONT.test(font.src)) return font
-  if (font.family === geist.family) return { ...font, src: geist.src }
-  if (font.src === undefined) return font
-  const { src: _, ...rest } = font
-  return rest
-}
 
 /**
  * The `Fonts` service from font files by family; other families measure as the bundled default face.
@@ -200,17 +192,22 @@ export const layer = (
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
       const loaded = yield* Effect.forEach(
-        Object.entries(files),
+        Record.toEntries(files),
         ([family, file]) => Effect.map(loadFace(fs, family, file), (face) => [family, face] as const),
         { concurrency: "unbounded" }
       )
-      const faces = new Map(loaded)
+      const faces = Record.fromEntries(loaded)
       return Text.Fonts.of({
-        table: (font) => Effect.succeed(faces.get(font.family)?.table ?? Plain.builtin),
-        inline: (font) => {
-          const hit = faces.get(font.family)
-          return Effect.succeed(hit !== undefined ? { ...font, src: hit.src } : inlineFallback(font))
-        }
+        table: (font) =>
+          Option.match(Record.get(faces, font.family), {
+            onNone: () => Text.fontsBuiltin.table(font),
+            onSome: (face) => Effect.succeed(face.table)
+          }),
+        inline: (font) =>
+          Option.match(Record.get(faces, font.family), {
+            onNone: () => Text.fontsBuiltin.inline(font),
+            onSome: (face) => Effect.succeed({ ...font, src: face.src })
+          })
       })
     })
   )

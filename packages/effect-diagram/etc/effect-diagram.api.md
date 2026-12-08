@@ -178,6 +178,9 @@ const audit: (look: Look_3) => ReadonlyArray<Problem_2.Problem>;
 // @public
 type Author = "user" | `agent:${string}` | "fix" | "undo";
 
+// @public
+const autoStep: (from: number, to: number, count: number) => Step_2;
+
 // @public (undocumented)
 const Axis: Schema.Literals<readonly ["x", "y"]>;
 
@@ -971,6 +974,9 @@ const Data_5: Schema.Struct<{
     json: Schema.$Record<Schema.String, Schema.Codec<Schema.Json, Schema.Json, never, never>>;
     class: Schema.optionalKey<Schema.String>;
 }>;
+
+// @public
+const DAY: number;
 
 // @public
 interface Deform {
@@ -2249,6 +2255,9 @@ interface EventModeling extends M.Of<typeof _Model_8> {
 const EventModeling_2: Codec_2<EventModeling, unknown, never, never> & Diagram_2.Members<EventModeling>;
 
 // @public
+const every: (from: number, to: number, unit: Unit, step: number, limit?: number) => Option_2.Option<ReadonlyArray<number>>;
+
+// @public
 interface FailOptions {
     // (undocumented)
     readonly code?: Problem_2.Code | undefined;
@@ -2266,12 +2275,27 @@ const Field: Schema.Struct<{
 }>;
 
 // @public
+interface Fields {
+    readonly d: number;
+    readonly h: number;
+    readonly mi: number;
+    readonly mo: number;
+    readonly ms: number;
+    readonly s: number;
+    readonly wd: number;
+    readonly y: number;
+}
+
+// @public
 const fields: {
     title: Schema.optionalKey<Schema.String>;
     description: Schema.optionalKey<Schema.String>;
     look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
     layout: Schema.optionalKey<Schema.Codec<Layout_2.Settings, Layout_2.Settings, never, never>>;
 };
+
+// @public
+const fields_2: (t: number) => Fields;
 
 // @public
 const Figure: <M, E, Msg>(h: Html.H<Msg>, diagram: Diagram_2.Diagram<M, E>, model: M, options?: Diagram_2.DrawOptions & {
@@ -2341,6 +2365,9 @@ const flatMap_2: {
     <A, B>(f: (a: A) => Plain.Run<B>): (self: Plain.Run<A>) => Plain.Run<B>;
     <A, B>(self: Plain.Run<A>, f: (a: A) => Plain.Run<B>): Plain.Run<B>;
 };
+
+// @public
+const floor: (t: number, unit: Unit) => number;
 
 // @public (undocumented)
 const Flow: Schema.Struct<{
@@ -2412,6 +2439,9 @@ declare namespace fonts_geist {
 }
 
 // @public
+const fontsBuiltin: typeof Fonts.Service;
+
+// @public
 interface Form<in M> {
     // (undocumented)
     readonly name: string;
@@ -2423,6 +2453,9 @@ interface Form<in M> {
 
 // @public (undocumented)
 type Format = "json" | "json5" | "jsonc" | "yaml" | "toml" | "lines";
+
+// @public
+const format: (spec: string) => (t: number) => string;
 
 // @public (undocumented)
 const forms: readonly Form<unknown>[];
@@ -2955,6 +2988,9 @@ const handlers: Layer.Layer<Rpc.ToHandler<Verbs>, never, Requirements>;
 // @public
 const hit: (scene: Scene_3, at: Point, slop?: number) => Mark | undefined;
 
+// @public
+const HOUR: number;
+
 // @public (undocumented)
 interface Icon extends Base {
     // (undocumented)
@@ -2992,6 +3028,7 @@ declare namespace index {
         Scene_5 as Scene,
         Svg_2 as Svg,
         Text_5 as Text,
+        Time_2 as Time,
         Track_2 as Track
     }
 }
@@ -3514,7 +3551,7 @@ declare namespace Look_5 {
 }
 
 // @public
-const make: (code: Code, at: string, message: string, more?: Omit<Partial<Problem_3>, "code" | "severity" | "at" | "message">) => Problem_3;
+const make: (code: Problem_3["code"], at: string, message: string, more?: Omit<Partial<Problem_3>, "code" | "at" | "message">) => Problem_3;
 
 // @public
 const make_10: (motion: Motion_3.Timeline | Motion_3.Transition | Stream.Stream<Scene_4.Scene>, options?: {
@@ -3864,6 +3901,9 @@ interface Mindmap extends M.Of<typeof _Model_16> {
 // @public (undocumented)
 const Mindmap_2: Codec_2<Mindmap, unknown, never, never> & Diagram_2.Members<Mindmap>;
 
+// @public
+const MINUTE: number;
+
 // @public (undocumented)
 const Model: Schema.Codec<AgentFlow, unknown>;
 
@@ -3970,6 +4010,9 @@ interface ModelSpec<M> extends BaseSpec<M, M> {
     // (undocumented)
     readonly finish?: ((model: M, context: Context_3<M>) => M) | undefined;
 }
+
+// @public
+const MONTHS: ReadonlyArray<string>;
 
 declare namespace Motion {
     export {
@@ -4106,6 +4149,9 @@ const MovesResult: Schema.Struct<{
 type MovesResult = typeof MovesResult.Type;
 
 // @public
+const multiFormat: (t: number) => string;
+
+// @public
 const Name: Schema.Literals<readonly ["complex", "complicated", "clear", "chaotic", "confusion"]>;
 
 // @public (undocumented)
@@ -4134,6 +4180,9 @@ interface Need {
 
 // @public
 const network: (catalog: Part_2.Catalog) => Drawing<unknown>;
+
+// @public
+const niceStep: (span: number, count: number) => number;
 
 // @public (undocumented)
 type Node_2 = {
@@ -4274,6 +4323,9 @@ const Numbering: Schema.Struct<{
 
 // @public
 const of: <M, E>(self: Part_2.Cataloged<M, E>) => (model: M) => Graph_2.DirectedGraph<Part_2.Ref, Part_2.Ref>;
+
+// @public
+const offset: (t: number, unit: Unit, n: number) => number;
 
 // @public
 const ofPart: (scene: Scene_3, part: string) => ReadonlyArray<Mark>;
@@ -5480,6 +5532,9 @@ const schema_2: Schema.Codec<Scene_3, unknown>;
 // @public
 type Scheme = "light" | "dark" | "attribute" | "auto";
 
+// @public
+const SECOND = 1000;
+
 // @public (undocumented)
 const Section: Schema.Struct<{
     id: Schema.String;
@@ -5918,8 +5973,14 @@ type Step = {
     readonly duration: number;
 });
 
+// @public
+interface Step_2 {
+    readonly step: number;
+    readonly unit: Unit;
+}
+
 // @public (undocumented)
-const Step_2: Schema.Struct<{
+const Step_3: Schema.Struct<{
     id: Schema.String;
     label: Schema.optionalKey<Schema.String>;
     kind: Schema.optionalKey<Schema.Literals<readonly ["task", "tool", "input", "decision", "refdoc", "action", "connector"]>>;
@@ -5929,7 +5990,7 @@ const Step_2: Schema.Struct<{
 }>;
 
 // @public (undocumented)
-const Step_3: Schema.Union<readonly [Schema.Struct<{
+const Step_4: Schema.Union<readonly [Schema.Struct<{
     from: Schema.String;
     to: Schema.String;
     type: Schema.Literal<"message">;
@@ -5980,7 +6041,7 @@ const Step_3: Schema.Union<readonly [Schema.Struct<{
 }>]>;
 
 // @public (undocumented)
-type Step_3 = Sequence["steps"][number];
+type Step_4 = Sequence["steps"][number];
 
 // @public
 const stress: Engine;
@@ -6292,6 +6353,7 @@ declare namespace Text_2 {
         wrap,
         layerTables,
         layerCanvas,
+        fontsBuiltin,
         layerFontsBuiltin,
         metricsBuiltin,
         layerBuiltin
@@ -6332,6 +6394,7 @@ declare namespace Text_5 {
         wrap,
         layerTables,
         layerCanvas,
+        fontsBuiltin,
         layerFontsBuiltin,
         metricsBuiltin,
         layerBuiltin
@@ -6375,6 +6438,54 @@ const ticks: (scale: Scale_3, options: {
     readonly ticks: ReadonlyArray<Tick>;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
 };
+
+declare namespace Time {
+    export {
+        SECOND,
+        MINUTE,
+        HOUR,
+        DAY,
+        WEEK,
+        Unit,
+        Step_2 as Step,
+        MONTHS,
+        WEEKDAYS,
+        Fields,
+        fields_2 as fields,
+        utc,
+        offset,
+        floor,
+        every,
+        niceStep,
+        autoStep,
+        multiFormat,
+        format
+    }
+}
+
+declare namespace Time_2 {
+    export {
+        SECOND,
+        MINUTE,
+        HOUR,
+        DAY,
+        WEEK,
+        Unit,
+        Step_2 as Step,
+        MONTHS,
+        WEEKDAYS,
+        Fields,
+        fields_2 as fields,
+        utc,
+        offset,
+        floor,
+        every,
+        niceStep,
+        autoStep,
+        multiFormat,
+        format
+    }
+}
 
 // @public (undocumented)
 interface Timeline {
@@ -6566,7 +6677,7 @@ declare namespace types_agentflow {
         AgentFlow as Model_,
         AgentFlow_2 as AgentFlow,
         Kind_2 as Kind,
-        Step_2 as Step,
+        Step_3 as Step,
         Flow,
         Line_2 as Line,
         Model
@@ -6593,7 +6704,7 @@ declare namespace types_agentflow_mermaid {
 declare namespace types_agentflow_model {
     export {
         Kind_2 as Kind,
-        Step_2 as Step,
+        Step_3 as Step,
         Flow,
         Line_2 as Line,
         AgentFlow,
@@ -7457,7 +7568,7 @@ declare namespace types_sequence {
         Branch_2 as Branch,
         Activation,
         Numbering,
-        Step_3 as Step,
+        Step_4 as Step,
         Options_6 as Options,
         Model_24 as Model
     }
@@ -7492,7 +7603,7 @@ declare namespace types_sequence_model {
         Branch_2 as Branch,
         Activation,
         Numbering,
-        Step_3 as Step,
+        Step_4 as Step,
         Options_6 as Options,
         Sequence,
         Model_24 as Model
@@ -7875,6 +7986,9 @@ declare namespace ui_testing {
 }
 
 // @public
+type Unit = "millisecond" | "second" | "minute" | "hour" | "day" | "week" | "month" | "year";
+
+// @public
 class Unreadable extends /*#__PURE__*/ Unreadable_base {
 }
 
@@ -7895,6 +8009,9 @@ interface UseCaseDiagram extends M.Of<typeof _Model_29> {
 
 // @public (undocumented)
 const UseCaseDiagram_2: Codec_2<UseCaseDiagram, unknown, never, never> & Diagram_2.Members<UseCaseDiagram>;
+
+// @public
+const utc: (y: number, mo: number, d?: number, h?: number, mi?: number, s?: number, ms?: number) => number;
 
 // @public
 type ValueField = string | readonly [string, string];
@@ -8517,6 +8634,12 @@ const Way: Schema.Literals<readonly ["right", "left", "up", "down", "x", "y"]>;
 
 // @public
 const wedge: (cx: number, cy: number, r: number, hole: number, from: number, to: number) => Scene_4.Outline;
+
+// @public
+const WEEK: number;
+
+// @public
+const WEEKDAYS: ReadonlyArray<string>;
 
 // @public (undocumented)
 const weekdays: readonly ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];

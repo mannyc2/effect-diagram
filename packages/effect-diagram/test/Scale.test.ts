@@ -1,7 +1,8 @@
 /** Scale: data to positions, and ticks that fit their room: at most ten automatic ones, thinning reported. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Scale from "effect-diagram/Scale"
-import * as Time from "../src/internal/kits/time.ts"
+import * as Time from "effect-diagram/Time"
+import * as Option from "effect/Option"
 
 /** Labels 7 px a character. */
 const width = (label: string) => label.length * 7
@@ -114,7 +115,8 @@ describe("Scale.thin", () => {
     expect(Scale.ticks(nine, { room: 200, width }).problems[0]?.message).toContain("3rd")
     // Time helpers: reversed range, direct ms stepping, fractional ms floor, negative year padding.
     expect(Time.autoStep(Time.DAY * 10, 0, 5)).toEqual(Time.autoStep(0, Time.DAY * 10, 5))
-    expect(Time.every(0, 100, "millisecond", 25)).toEqual([0, 25, 50, 75, 100])
+    expect(Option.getOrUndefined(Time.every(0, 100, "millisecond", 25))).toEqual([0, 25, 50, 75, 100])
+    expect(Option.isNone(Time.every(0, 100, "millisecond", 1, 10))).toBe(true)
     expect(Time.multiFormat(1000.5)).toBe(".000")
     expect(Time.multiFormat(Time.utc(-5, 0, 1))).toBe("-0005")
   })

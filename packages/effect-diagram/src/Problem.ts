@@ -59,12 +59,16 @@ export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ Array.map(CODES, (co
 /** A built-in code's severity, as `codes` lists it. */
 export const severityOf: (code: Code) => Severity = Plain.severityOf
 
-/** Builds a built-in problem at its declared default severity. */
+/**
+ * Builds a problem: a built-in code at the severity `codes` gives it, a type's own namespaced code
+ * (`gantt/no-tasks`) as a warning. `more` adds a fix, the expected value, a span or related places, or sets
+ * another severity.
+ */
 export const make: (
-  code: Code,
+  code: Problem["code"],
   at: string,
   message: string,
-  more?: Omit<Partial<Problem>, "code" | "severity" | "at" | "message">
+  more?: Omit<Partial<Problem>, "code" | "at" | "message">
 ) => Problem = Plain.problem
 
 export const isError = (problem: Problem): boolean => problem.severity === "error"

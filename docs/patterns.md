@@ -49,8 +49,7 @@ export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
 Not this: a service as a plain object passed by argument through five functions, a `static readonly layer` on the
 class, or a module-level `let` holding the instance.
 
-A service's methods return Effects whose error channel names the service's own errors (PAT-06). Two of today's ids
-(`effect-diagram/Fonts`, `effect-diagram/TextMetrics`) predate the `<Module>/<Name>` form; plan phase 3 renames them.
+A service's methods return Effects whose error channel names the service's own errors (PAT-06).
 
 ## PAT-02: Configuration is a file of layers (the command only)
 
@@ -79,10 +78,13 @@ Code MUST use Effect's modules for data: `effect/Array`, `Option`, `Record`, `St
 `Struct`, `Match`. That means `Option` for a value that may be missing (not `undefined` threaded through ten
 functions), `Array.groupBy` and `Array.sortWith` over hand-written loops, `Match` over a `switch` on `_tag`.
 
-The exception is a measured hot loop. Effect's Array functions cost about what a plain loop costs on Bun, but an
-`Option` chain, `Number.clamp` or a `Match` inside a per-element loop measured 9 to 50 times slower (2026-12-08).
-Layout engines (layered, stress, detour), geometry, the scene's hit grid and the scale's epoch-millisecond arithmetic
-are such loops. Plain code there MUST carry an exception comment that names the measurement:
+The exception is a measured hot loop. Alone, one of Effect's `Array` or `String` functions costs about what the native
+method costs on Bun; but each is a single function that every caller in the program shares, so the callback or native
+method it calls is no longer specialized to any one caller. In a per-element loop that cost the grammar's line reader
+13%, label wrapping 31% and per-character text measuring 3.1 times (2026-12-08). An `Option` chain, `Number.clamp` or
+a `Match` inside a per-element loop measured 9 to 50 times slower. Layout engines (layered, stress, detour), geometry,
+the scene's hit grid, the grammar's reader, text measuring and wrapping are such loops. Plain code there MUST carry an
+exception comment that names the measurement:
 
 ```ts
 // pattern-exception: PAT-04 — per-node inner loop of crossing reduction (bench: budgets.json time, worst)
@@ -96,7 +98,7 @@ not with an `Array.flatMap` that returns `[]` for most of them: that, with an `O
 
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
-once plan phase 3 or 5 has cleaned it; `doc` has joined (phase 3.1). Effect's `strict` preset already holds for the
+once plan phase 3 or 5 has cleaned it; `doc` (phase 3.1) and `grammar`, `scale` and `text` (phase 3.2) have joined. Effect's `strict` preset already holds for the
 whole repo, but for the rules the root config turns off until the cleanup fixes them.
 
 ## PAT-05: `Effect.fn` with a span name

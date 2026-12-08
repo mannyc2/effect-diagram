@@ -2,16 +2,24 @@
  * The plain half of `Grammar`: compiled line patterns, logical lines, zero-throw reading with typed state `S`,
  * `cx.fail`, `cx.track`, `Block.body`, line-1 `header` precedence, declarative `front`, and `Writer` output.
  */
-import type * as Problem from "../../Problem.ts"
-import * as Keys from "../model/keys.ts"
-import { problem } from "../model/problem.ts"
+import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
+import * as Match from "effect/Match"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
+import * as Problem from "../../Problem.ts"
 import type * as Grammar from "./grammarTypes.ts"
 
 type Slot = Grammar.Slot
 type Span = Problem.Span
-type Compiled = {
+
+/** A pattern compiled: its regex, each slot's name and how its text reads, and the text every match starts with. */
+interface Compiled {
   readonly regex: RegExp
-  readonly names: ReadonlyArray<readonly [string, Slot]>
+  readonly slots: ReadonlyArray<readonly [name: string, read: (raw: string) => unknown]>
   readonly lead: string
 }
 
@@ -22,72 +30,142 @@ const SOURCE = {
   Date: "(\\d{4}-\\d{2}-\\d{2})",
   Rest: "(.*?)"
 }
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-const source = (slot: Slot): string => {
-  if (slot._tag === "Word") {
-    const whole = (w: string) => esc(w) + (/^\p{L}.*[\p{L}\p{N}_]$/u.test(w) ? "(?![\\p{L}\\p{N}_])" : "")
-    return `(${[...slot.of].sort((a, b) => b.length - a.length).map(whole).join("|")})`
-  }
-  if (slot._tag !== "Date" || slot.format === undefined) return SOURCE[slot._tag]
-  return `(${
-    esc(slot.format).replace(/YYYY|MM|DD|HH|mm|ss|M|D|H/g, (t) =>
-      t === "YYYY" ? "\\d{4}" : t.length === 1 ? "\\d{1,2}" : "\\d{2}")
-  })`
+
+const esc = (s: string): string => String.replace(s, /[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/** A word in an alternation: whole when it starts with a letter and ends in a word character (`end`, not `endless`). */
+const whole = (w: string): string => esc(w) + (/^\p{L}.*[\p{L}\p{N}_]$/u.test(w) ? "(?![\\p{L}\\p{N}_])" : "")
+
+/** Longer words first, so that an alternation never stops at a word that begins a longer one. */
+const longestFirst: Order.Order<string> = /*#__PURE__*/ Order.mapInput(
+  /*#__PURE__*/ Order.flip(Order.Number),
+  (w: string) => w.length
+)
+
+/** A date format's tokens as digits: `YYYY` four, `MM`, `DD`, `HH`, `mm` and `ss` two, a lone `M`, `D` or `H` one or two. */
+const dateSource = (format: string): string =>
+  pipe(
+    esc(format),
+    String.replace(/YYYY/g, "\\d{4}"),
+    String.replace(/MM|DD|HH|mm|ss/g, "\\d{2}"),
+    String.replace(/[MDH]/g, "\\d{1,2}")
+  )
+
+const source = (slot: Slot): string =>
+  Match.valueTags(slot, {
+    Word: ({ of }) => `(${Array.join(Array.map(Array.sort(of, longestFirst), whole), "|")})`,
+    Date: ({ format }) => (format === undefined ? SOURCE.Date : `(${dateSource(format)})`),
+    Id: () => SOURCE.Id,
+    Label: () => SOURCE.Label,
+    Number: () => SOURCE.Number,
+    Rest: () => SOURCE.Rest
+  })
+
+/** Each pattern's compiled forms, by case and semicolon handling: four at most, made on first use. */
+const compiled = /*#__PURE__*/ new WeakMap<object, Array<Compiled | undefined>>()
+
+/** A slot in a pattern's text, `{name}` or `{name:Tag}`; and the same for `split`, which keeps it as a piece. */
+const SLOT = /^\{([A-Za-z_$][\w$]*)(?::([A-Za-z]+))?\}$/
+const PIECES = /(\{[A-Za-z_$][\w$]*(?::[A-Za-z]+)?\})/
+
+/** The slot a piece of a pattern is, by name: the spec's own, else its tag's (`{n:Number}`), else the rest of the line. */
+const slotOf = (slots: Readonly<Record<string, Slot>>, piece: string): Option.Option<readonly [string, Slot]> =>
+  Option.map(Option.fromNullOr(SLOT.exec(piece)), ([, name = "", tag]): readonly [string, Slot] => [
+    name,
+    Option.getOrElse(Record.get(slots, name), (): Slot => ({
+      _tag: tag === "Id" || tag === "Label" || tag === "Number" || tag === "Date" ? tag : "Rest"
+    }))
+  ])
+
+/**
+ * A literal piece of a pattern as a regex: escaped, with a run of spaces `\s+` between two word characters (a slot
+ * counts as one) and `\s*` elsewhere.
+ */
+const literal = (pieces: ReadonlyArray<string>, i: number): string => {
+  const words = String.split(pieces[i] ?? "", /(\s+)/)
+  return Array.join(
+    Array.map(words, (w, j) => {
+      if (!/^\s+$/.test(w)) return esc(w)
+      const [before, after] = [words[j - 1] || pieces[i - 1] || "", words[j + 1] || pieces[i + 1] || ""]
+      return /[\w}]$/.test(before) && /^[\w{]/.test(after) ? "\\s+" : "\\s*"
+    }),
+    ""
+  )
 }
 
-const compiled = /*#__PURE__*/ new WeakMap<object, Array<Compiled>>()
+const unquote = (raw: string): string =>
+  /^".*"$/s.test(raw) ? String.replace(String.slice(raw, 1, -1), /\\(.)/g, "$1") : raw
+
+/** A word as the pattern spells it, matched without case. */
+const spelled = (of: ReadonlyArray<string>, raw: string): string => {
+  const lower = String.toLowerCase(raw)
+  return Option.getOrElse(Array.findFirst(of, (w) => String.toLowerCase(w) === lower), () => raw)
+}
+
+/** Text as it is: a function of this module's own, not Function.identity, which every caller shares (parse 0.5%). */
+const asIs = (raw: string): string => raw
+
+/** How a slot's matched text reads: a number, a label unquoted, a word as the pattern spells it, else as written. */
+const reader = (slot: Slot, ic: boolean): (raw: string) => unknown =>
+  Match.valueTags(slot, {
+    Number: () => (raw: string) => Number(raw),
+    Label: () => unquote,
+    Word: ({ of }) => (ic ? (raw: string) => spelled(of, raw) : asIs),
+    Id: () => asIs,
+    Date: () => asIs,
+    Rest: () => asIs
+  })
 
 const compile = <S>(pattern: Grammar.Pattern<S>, ic: boolean, semi: boolean): Compiled => {
   const key = (ic ? 2 : 0) + (semi ? 1 : 0)
-  const known = compiled.get(pattern)?.[key]
-  if (known) return known
-  const slots = pattern.slots ?? {}
-  const names: Array<readonly [string, Slot]> = []
-  const parts = pattern.pattern.split(/(\{[A-Za-z_$][\w$]*(?::[A-Za-z]+)?\})/)
-  const body = parts.map((part, i) => {
-    const named = /^\{([A-Za-z_$][\w$]*)(?::([A-Za-z]+))?\}$/.exec(part)
-    if (!named) {
-      return part.split(/(\s+)/).map((p, j, ps) => {
-        if (!/^\s+$/.test(p)) return esc(p)
-        const [b, a] = [ps[j - 1] || parts[i - 1] || "", ps[j + 1] || parts[i + 1] || ""]
-        return /[\w}]$/.test(b) && /^[\w{]/.test(a) ? "\\s+" : "\\s*"
-      }).join("")
-    }
-    const [, name = "", tag] = named
-    const slot: Slot = slots[name] ??
-      { _tag: tag === "Id" || tag === "Label" || tag === "Number" || tag === "Date" ? tag : "Rest" }
-    names.push([name, slot])
-    return source(slot)
-  }).join("")
-  const lead = /^[!-~]*/.exec(parts[0]?.trimStart() ?? "")?.[0] ?? ""
-  const out = { regex: new RegExp(`^\\s*${body}\\s*${semi ? ";?\\s*" : ""}$`, ic ? "sui" : "su"), names, lead }
-  compiled.set(pattern, Object.assign(compiled.get(pattern) ?? [], { [key]: out }))
+  const known = compiled.get(pattern)
+  const hit = known?.[key]
+  if (hit !== undefined) return hit
+  const pieces = String.split(pattern.pattern, PIECES)
+  const slotted = Array.map(pieces, (piece) => slotOf(pattern.slots ?? {}, piece))
+  const body = Array.join(
+    Array.map(
+      slotted,
+      (slot, i) => Option.match(slot, { onNone: () => literal(pieces, i), onSome: ([, s]) => source(s) })
+    ),
+    ""
+  )
+  const out: Compiled = {
+    regex: new RegExp(`^\\s*${body}\\s*${semi ? ";?\\s*" : ""}$`, ic ? "sui" : "su"),
+    slots: Array.map(Array.getSomes(slotted), ([name, slot]) => [name, reader(slot, ic)] as const),
+    lead: /^[!-~]*/.exec(String.trimStart(Array.headNonEmpty(pieces)))?.[0] ?? ""
+  }
+  compiled.set(pattern, Object.assign(known ?? [], { [key]: out }))
   return out
 }
 
-const match = <S>(pattern: Grammar.Pattern<S>, line: string, ic = false, semi = true) => {
-  const { regex, names, lead } = compile(pattern, ic, semi)
-  const head = line.trimStart().slice(0, lead.length)
-  const ok = head === lead || (ic && (/[^\0-\x7f]/.test(head) || head.toLowerCase() === lead.toLowerCase()))
-  const m = ok ? regex.exec(line) : null
-  if (!m) return undefined
-  const out: Record<string, unknown> = {}
-  names.forEach(([name, slot], i) => {
-    const raw = m[i + 1]?.trim()
-    if (raw === undefined) return
-    out[name] = slot._tag === "Number" ?
-      Number(raw)
-      : slot._tag === "Label" ?
-      (/^".*"$/s.test(raw) ? raw.slice(1, -1).replace(/\\(.)/g, "$1") : raw)
-      : slot._tag === "Word" && ic ?
-      (slot.of.find((w) => w.toLowerCase() === raw.toLowerCase()) ?? raw)
-      : raw
+const frontOf = (s: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => {
+  const front = s["mermaid/front"]
+  return Predicate.isObject(front) ? front : {}
+}
+
+// pattern-exception: PAT-04 — the reader's line loop (bench: parse, 400 runs, 14.3 ms a run, 16.1 on effect/String)
+/* oxlint-disable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
+
+/** A trimmed line's values by slot name, when the pattern matches it. */
+const match = <S>(
+  pattern: Grammar.Pattern<S>,
+  line: string,
+  ic: boolean,
+  semi: boolean
+): Option.Option<Grammar.Values> => {
+  const { lead, regex, slots } = compile(pattern, ic, semi)
+  const head = line.slice(0, lead.length)
+  const near = head === lead || (ic && (/[^\0-\x7f]/.test(head) || head.toLowerCase() === lead.toLowerCase()))
+  const m = near ? regex.exec(line) : null
+  if (m === null) return Option.none()
+  const values: Record<string, unknown> = {}
+  slots.forEach(([name, read], i) => {
+    const raw = m[i + 1]
+    if (raw !== undefined) values[name] = read(raw.trim())
   })
-  return out
+  return Option.some(values)
 }
-
-const format = <S>(p: Grammar.Pattern<S>, v: Grammar.Values): string =>
-  p.pattern.replace(/\{([A-Za-z_$][\w$]*)(?::[A-Za-z]+)?\}/g, (_, n: string) => String(v[n] ?? "")).replace(/\s+$/, "")
 
 /** Whether a `"` or `{` stays open, respecting `\"`/`\\` escapes and `%%` comments outside quotes. */
 const open = (s: string): boolean => {
@@ -106,7 +184,7 @@ const open = (s: string): boolean => {
   return quoted || braces > 0
 }
 
-/** Logical lines: runs on while a quote or `{` is open (at most 50 lines). */
+/** Logical lines: one runs on while a quote or `{` is open, at most 50 lines more. */
 export const lines = (text: string): Array<Grammar.Line> => {
   const raw = text.split(/\r?\n/)
   const out: Array<Grammar.Line> = []
@@ -118,9 +196,6 @@ export const lines = (text: string): Array<Grammar.Line> => {
   }
   return out
 }
-
-const frontOf = (s: Record<string, unknown>): Readonly<Record<string, unknown>> =>
-  Keys.isRec(s["mermaid/front"]) ? s["mermaid/front"] : {}
 
 const run = <M, S>(
   spec: Grammar.BaseSpec<M, S>,
@@ -148,7 +223,7 @@ const run = <M, S>(
   const fail: Grammar.Context<S>["fail"] = (message, o) => {
     const at = o?.span ?? span
     const more = { severity: "error" as const, span: at, ...(o?.fix === undefined ? {} : { fix: o.fix }) }
-    report(problem(o?.code ?? "syntax", "", `line ${at.line}: ${message}`, more))
+    report(Problem.make(o?.code ?? "syntax", "", `line ${at.line}: ${message}`, more))
   }
   const track: Grammar.Context<S>["track"] = (coll, i, at = span) => {
     if (i < 0) return
@@ -156,39 +231,60 @@ const run = <M, S>(
     spans.set(coll, list)
     list[i] = at
   }
+  /** Gives each element a line added to a collection of the state that line's span, and drops removed ones'. */
+  const record = (s: S, at: Span): void => {
+    if (!Predicate.isObject(s)) return
+    // Record.toEntries, not Object.entries: over parse's 400 runs, 0.1 s against 0.33 to 0.45 s.
+    for (const [k, v] of Record.toEntries(s)) {
+      if (!Array.isArray(v)) continue
+      const list = spans.get(k) ?? []
+      spans.set(k, list)
+      list.length = Math.min(list.length, v.length)
+      for (let i = list.length; i < v.length; i++) list[i] = at
+    }
+  }
   const cx = (): Grammar.Context<S> => ({ blocks: [...opened], state: extra, front, report, fail, track, span })
-  const syntax = (message: string) => report(problem("syntax", "", message))
+  const syntax = (message: string) => report(Problem.make("syntax", "", message))
   const apply = (next: S | void) => {
     if (next !== undefined) state = next
   }
-  const first = <P>(list: ReadonlyArray<P> | undefined, of: (p: P) => Grammar.Pattern<S>, t: string) => {
+  const itself = (p: Grammar.Pattern<S>) => p
+  const first = <P>(
+    list: ReadonlyArray<P> | undefined,
+    of: (p: P) => Grammar.Pattern<S>,
+    t: string
+  ): Option.Option<{ readonly p: P; readonly values: Grammar.Values }> => {
     for (const p of list ?? []) {
       const values = match(of(p), t, ic, semi)
-      if (values) return { p, values }
+      if (Option.isSome(values)) return Option.some({ p, values: values.value })
     }
+    return Option.none()
   }
   const close = (b: Grammar.Block<S>) => {
     if (b.closed) apply(b.closed(state, cx()))
     opened.pop()
   }
   const step = (t: string, line: number): void => {
-    if (!started && (started = true) && head) {
-      const hv = match(head, t, ic, semi)
-      if (hv) return apply(head.read(state, hv, cx()))
+    const firstLine = !started
+    started = true
+    if (firstLine && head !== undefined) {
+      const header = match(head, t, ic, semi)
+      if (Option.isSome(header)) return apply(head.read(state, header.value, cx()))
     }
     const top = opened.at(-1)
     if (top && isClose(top.block, t)) return close(top.block)
-    const scoped = first(top?.block.dividers, (d) => d, t) ?? first(top?.block.body, (d) => d, t)
-    if (scoped) return apply(scoped.p.read(state, scoped.values, cx()))
+    const scoped = Option.orElse(first(top?.block.dividers, itself, t), () => first(top?.block.body, itself, t))
+    if (Option.isSome(scoped)) return apply(scoped.value.p.read(state, scoped.value.values, cx()))
     const block = first(spec.blocks, (b) => b.open, t)
-    if (block) {
-      opened.push({ block: block.p, values: block.values, line, state: {} })
-      return apply(block.p.open.read(state, block.values, cx()))
+    if (Option.isSome(block)) {
+      opened.push({ block: block.value.p, values: block.value.values, line, state: {} })
+      return apply(block.value.p.open.read(state, block.value.values, cx()))
     }
-    const pat = first(spec.patterns, (p) => p, t)
-    if (pat) return apply(pat.p.read(state, pat.values, cx()))
-    if (spec.blocks?.some((b) => isClose(b, t))) syntax(`line ${line}: ${t} closes no block`)
-    else if (spec.blocks?.some((b) => first(b.dividers, (d) => d, t))) {
+    const pattern = first(spec.patterns, itself, t)
+    if (Option.isSome(pattern)) return apply(pattern.value.p.read(state, pattern.value.values, cx()))
+    const blocks = spec.blocks ?? []
+    if (blocks.some((b) => isClose(b, t))) syntax(`line ${line}: ${t} closes no block`)
+    else if (blocks.some((b) => Option.isSome(first(b.dividers, itself, t)))) {
       syntax(`line ${line}: ${t.split(/\s/)[0]} is outside the block that takes it`)
     } else syntax(`line ${line}: does not read: ${t.slice(0, 80)}`)
   }
@@ -203,85 +299,102 @@ const run = <M, S>(
       endColumn: col + (l.text.split("\n").at(-1) ?? "").length
     }
     step(t, l.line)
-    if (typeof state === "object" && state !== null) {
-      for (const [k, v] of Object.entries(state)) {
-        if (!Array.isArray(v)) continue
-        const list = spans.get(k) ?? []
-        spans.set(k, list)
-        list.length = Math.min(list.length, v.length)
-        for (let i = list.length; i < v.length; i++) list[i] ??= span
-      }
-    }
+    record(state, span)
   }
-  for (let top = opened.at(-1); top !== undefined; top = opened.at(-1)) {
+  Array.forEach(Array.reverse(opened), (top) => {
     span = { line: top.line, column: 1, endLine: top.line, endColumn: 1 }
     syntax(`the block opened on line ${top.line} has no ${top.block.close}`)
     close(top.block)
-  }
+  })
   return { model: done(state, { ...cx(), blocks: [] }), problems, spans }
 }
 
+/* oxlint-enable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
+
+/** A value as a pattern prints it: text as written, a number or boolean as text, anything else as nothing. */
+const shown = (u: unknown): string =>
+  Predicate.isString(u) ? u : Predicate.isNumber(u) || Predicate.isBoolean(u) ? globalThis.String(u) : ""
+
+/** A slot anywhere in a pattern's text; `split` keeps its name. */
+const SLOT_NAMES = /\{([A-Za-z_$][\w$]*)(?::[A-Za-z]+)?\}/
+
+/** A pattern's text with each slot's value in its place. */
+const format = <S>(p: Grammar.Pattern<S>, v: Grammar.Values): string =>
+  String.trimEnd(
+    Array.join(
+      Array.map(String.split(p.pattern, SLOT_NAMES), (piece, i) => (i % 2 === 0 ? piece : shown(v[piece]))),
+      ""
+    )
+  )
+
 const writer = (out: Array<string>): Grammar.Writer => {
   let depth = 0
+  const at = (d: number) => String.repeat("  ", Math.max(0, d))
   const indent = (body: () => void) => {
     depth++
     body()
     depth--
   }
   return {
-    line: (t) => void out.push(`${"  ".repeat(depth)}${t}`),
-    divider: (t) => void out.push(`${"  ".repeat(Math.max(0, depth - 1))}${t}`),
+    line: (t) => void out.push(`${at(depth)}${t}`),
+    divider: (t) => void out.push(`${at(depth - 1)}${t}`),
     indent,
     block: (head, body, close) => {
-      out.push(`${"  ".repeat(depth)}${head}`)
+      out.push(`${at(depth)}${head}`)
       indent(body)
-      if (close !== undefined) out.push(`${"  ".repeat(depth)}${close}`)
+      if (close !== undefined) out.push(`${at(depth)}${close}`)
     }
   }
 }
 
 const compileFront = <M>(f: Grammar.FrontSpec<M>) => {
-  const secs = typeof f.section === "string" ? [f.section] : f.section
-  const primary = secs[0] ?? ""
+  const sections = typeof f.section === "string" ? [f.section] : f.section
+  const primary = sections[0] ?? ""
   return {
-    readFront: (m: M, path: string, v: unknown, report: Grammar.Report) => {
-      const hit = secs.find((s) => path.startsWith(`config.${s}.`))
-      const key = hit === undefined ? "" : path.slice(hit.length + 8)
-      return hit !== undefined && Object.hasOwn(f.fields, key)
-        ? f.fields[key]?.read(m, v, report)
-        : f.read?.(m, path, v, report)
-    },
+    readFront: (m: M, path: string, v: unknown, report: Grammar.Report) =>
+      Option.match(
+        Option.flatMap(
+          Array.findFirst(sections, (s) => String.startsWith(path, `config.${s}.`)),
+          (s) => Record.get(f.fields, String.slice(path, s.length + 8))
+        ),
+        { onNone: () => f.read?.(m, path, v, report), onSome: (field) => field.read(m, v, report) }
+      ),
     writeFront: (m: M): Readonly<Record<string, unknown>> => {
-      const cfg: Record<string, unknown> = {}
-      for (const [k, field] of Object.entries(f.fields)) {
-        const v = field.write?.(m)
-        if (v !== undefined) cfg[k] = v
-      }
+      const config = Record.getSomes(Record.map(f.fields, (field) => Option.fromUndefinedOr(field.write?.(m))))
       const extra = f.write?.(m) ?? {}
-      if (Object.keys(cfg).length === 0) return extra
-      const prev = Keys.isRec(extra["config"]) ? extra["config"] : {}
-      const prevSec = Keys.isRec(prev[primary]) ? prev[primary] : {}
-      return { ...extra, config: { ...prev, [primary]: { ...prevSec, ...cfg } } }
+      if (Record.isEmptyRecord(config)) return extra
+      const prev = Predicate.isObject(extra["config"]) ? extra["config"] : {}
+      const section = Predicate.isObject(prev[primary]) ? prev[primary] : {}
+      return { ...extra, config: { ...prev, [primary]: { ...section, ...config } } }
     }
   }
 }
 
+/** A model's lines by each pattern's own `print`: the header and the patterns in table order, then the blocks. */
+const printed = <M>(spec: Grammar.ModelSpec<M>, model: M, report: Grammar.Report): Array<string> =>
+  Array.appendAll(
+    Array.flatMap(
+      spec.header ? [spec.header, ...spec.patterns] : spec.patterns,
+      (p) => Array.map(p.print?.(model, report) ?? [], (v) => format(p, v))
+    ),
+    Array.flatMap(
+      spec.blocks ?? [],
+      (b) => Array.flatMap(b.open.print?.(model, report) ?? [], (v) => [format(b.open, v), b.close])
+    )
+  )
+
 const printModel = <M, S>(spec: Grammar.Spec<M, S>, model: M, keyword?: string) => {
   const problems: Array<Problem.Problem> = []
   const report: Grammar.Report = (p) => void problems.push(p)
-  let out: Array<string> = []
-  if (spec.write) spec.write(model, writer(out), report)
-  else if (!("init" in spec)) {
-    const pats = spec.header ? [spec.header, ...spec.patterns] : spec.patterns
-    out = [
-      ...pats.flatMap((p) => (p.print?.(model, report) ?? []).map((v) => format(p, v))),
-      ...(spec.blocks ?? []).flatMap((b) =>
-        (b.open.print?.(model, report) ?? []).flatMap((v) => [format(b.open, v), b.close])
-      )
-    ]
+  const written: Array<string> = []
+  if (spec.write) spec.write(model, writer(written), report)
+  const out = Array.join(spec.write || "init" in spec ? written : printed(spec, model, report), "\n")
+  return {
+    text: keyword !== undefined && String.startsWith(out, spec.keyword)
+      ? keyword + String.slice(out, spec.keyword.length)
+      : out,
+    problems
   }
-  if (keyword !== undefined && out[0]?.startsWith(spec.keyword)) out[0] = keyword + out[0].slice(spec.keyword.length)
-  return { text: out.join("\n"), problems }
 }
 
 /** Compiles a `Grammar.Spec<M, S>` into an encapsulated `Grammar<M>`. */

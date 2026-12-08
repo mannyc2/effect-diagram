@@ -145,6 +145,11 @@
       "types": "./dist/Text.d.ts",
       "default": "./dist/Text.js"
     },
+    "./Time": {
+      "@effect-diagram/source": "./src/Time.ts",
+      "types": "./dist/Time.d.ts",
+      "default": "./dist/Time.js"
+    },
     "./Track": {
       "@effect-diagram/source": "./src/Track.ts",
       "types": "./dist/Track.d.ts",

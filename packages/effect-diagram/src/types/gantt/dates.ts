@@ -3,7 +3,8 @@
  * plugins Mermaid loads), strict reading (a text is a date only when writing it back gives the text), durations
  * added as dayjs adds them, and excluded days. UTC, epoch ms, nothing read from the clock. Plain.
  */
-import { DAY, fields, format as d3, HOUR, MINUTE, MONTHS, SECOND, utc, WEEKDAYS } from "../../internal/kits/time.ts"
+import * as Record from "effect/Record"
+import { DAY, fields, format as d3, HOUR, MINUTE, MONTHS, SECOND, utc, WEEKDAYS } from "../../Time.ts"
 import type { Gantt } from "./model.ts"
 
 export const DURATION = /^(\d+(?:\.\d+)?)(ms|[Mdhmswy])$/
@@ -17,12 +18,17 @@ const p2 = (n: number) => String(n).padStart(2, "0")
 /** Within the range a JavaScript date holds (100,000,000 days either side of 1970). */
 const valid = (t: number) => Number.isFinite(t) && Math.abs(t) <= 8.64e15
 
-// dprint-ignore: dayjs tokens as d3 directives
-const D3: Readonly<Record<string, string>> = {
-  YYYY: "%Y", YY: "%y", MMMM: "%B", MMM: "%b", MM: "%m", M: "%-m", DD: "%d", D: "%-d", dddd: "%A", ddd: "%a", d: "%w",
-  HH: "%H", H: "%-H", hh: "%I", h: "%-I", mm: "%M", m: "%-M", ss: "%S", s: "%-S", SSS: "%L", A: "%p", X: "%s", x: "%Q",
-  Q: "%q", WW: "%V", W: "%-V", GGGG: "%G", ZZ: "+0000", Z: "+00:00"
-}
+/** dayjs tokens as d3 directives, each formatter made once: a date is written and read back token by token. */
+const D3: Record.ReadonlyRecord<string, (t: number) => string> = /*#__PURE__*/ Record.map(
+  // dprint-ignore: the table
+  {
+    YYYY: "%Y", YY: "%y", MMMM: "%B", MMM: "%b", MM: "%m", M: "%-m", DD: "%d", D: "%-d", dddd: "%A", ddd: "%a", d: "%w",
+    HH: "%H", H: "%-H", hh: "%I", h: "%-I", mm: "%M", m: "%-M", ss: "%S", s: "%-S", SSS: "%L", A: "%p", X: "%s", x: "%Q",
+    Q: "%q", WW: "%V", W: "%-V", GGGG: "%G", ZZ: "+0000", Z: "+00:00"
+  },
+  (spec) => d3(spec)
+)
+const isoYear = /*#__PURE__*/ d3("%G")
 // dprint-ignore: the tokens d3 has no directive for
 const OWN: Readonly<Record<string, (f: Fields) => string>> = {
   Do: (f) => `${f.d}${SUFFIX[((f.d % 100) - 20) % 10] ?? SUFFIX[f.d % 100] ?? "th"}`,
@@ -35,8 +41,8 @@ export const format = (t: number, template: string): string => {
   if (!valid(t)) return "Invalid Date"
   const f = fields(t)
   return (template || DEFAULT).replace(TOKENS, (token: string, literal: string | undefined) => {
-    const spec = D3[token]
-    return literal ?? (spec === undefined ? OWN[token]?.(f) ?? token : d3(spec)(t))
+    const write = D3[token]
+    return literal ?? (write === undefined ? OWN[token]?.(f) ?? token : write(t))
   })
 }
 
@@ -124,7 +130,7 @@ export const parse = (text: string, template: string, ref: number): number | und
   const local = r.stamp !== undefined
     ? r.stamp + r.zone * MINUTE
     : noCal && (r.isoYear !== undefined || r.isoWeek !== undefined)
-    ? isoDate(r.isoYear ?? Number(d3("%G")(ref)), r.isoWeek ?? 1, r.wd) + r.h * HOUR + r.mi * MINUTE + r.s * SECOND +
+    ? isoDate(r.isoYear ?? Number(isoYear(ref)), r.isoWeek ?? 1, r.wd) + r.h * HOUR + r.mi * MINUTE + r.s * SECOND +
       r.ms
     : utc(r.y ?? now.y, mo, d, r.h, r.mi, r.s, r.ms)
   const t = r.stamp ?? local - r.zone * MINUTE
@@ -137,8 +143,8 @@ export const parse = (text: string, template: string, ref: number): number | und
     if (token === "Z" || token === "ZZ") return raw
     if (token === "X" && Math.round(Number.parseFloat(raw) * 1000) === t) return raw
     if (token === "x" && Number(raw) === t) return raw
-    const spec = D3[token]
-    return spec === undefined ? OWN[token]?.(f) ?? token : d3(spec)(local)
+    const write = D3[token]
+    return write === undefined ? OWN[token]?.(f) ?? token : write(local)
   })
   return check === text ? t : undefined
 }

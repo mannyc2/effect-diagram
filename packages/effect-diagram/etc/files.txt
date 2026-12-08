@@ -46,6 +46,8 @@ dist/Svg.d.ts
 dist/Svg.js
 dist/Text.d.ts
 dist/Text.js
+dist/Time.d.ts
+dist/Time.js
 dist/Track.d.ts
 dist/Track.js
 dist/Types.d.ts
@@ -104,8 +106,6 @@ dist/internal/kits/needs.d.ts
 dist/internal/kits/needs.js
 dist/internal/kits/order.d.ts
 dist/internal/kits/order.js
-dist/internal/kits/time.d.ts
-dist/internal/kits/time.js
 dist/internal/kits/tree.d.ts
 dist/internal/kits/tree.js
 dist/internal/kits/unhonored.d.ts

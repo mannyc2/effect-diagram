@@ -162,7 +162,12 @@
         "packages/effect-diagram/src/{Part,Problem,Patch,Data,GraphView,Kernel}.ts",
         "packages/effect-diagram/src/internal/model/{check,hash,keys,partTypes,patch,problem,schemas}.ts",
         "packages/effect-diagram/src/internal/run/{run,sliced}.ts",
-        "packages/effect-diagram/src/internal/formats/{json,lines}.ts"
+        "packages/effect-diagram/src/internal/formats/{json,lines}.ts",
+        // grammar, scale, text (phase 3.2)
+        "packages/effect-diagram/src/{Grammar,Scale,Time,Text,FontFiles}.ts",
+        "packages/effect-diagram/src/internal/formats/{grammar,grammarTypes}.ts",
+        "packages/effect-diagram/src/internal/scene/{text,textTypes,geist}.ts",
+        "packages/effect-diagram/src/fonts/geist.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

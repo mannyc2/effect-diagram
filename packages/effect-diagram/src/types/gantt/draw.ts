@@ -19,12 +19,12 @@
  *
  * @since 1.0.0
  */
+import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Dodge from "../../internal/kits/dodge.ts"
 import * as D from "../../internal/kits/draw.ts"
 import * as K from "../../internal/kits/order.ts"
-import * as Time from "../../internal/kits/time.ts"
 import { counted } from "../../internal/model/keys.ts"
 import { removable } from "../../internal/model/problem.ts"
 import * as Run from "../../internal/run/run.ts"
@@ -34,6 +34,7 @@ import type * as Problem from "../../Problem.ts"
 import * as Scale from "../../Scale.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
+import * as Time from "../../Time.ts"
 import type * as Track from "../../Track.ts"
 import * as Dates from "./dates.ts"
 import type { Gantt, Task } from "./model.ts"
@@ -176,8 +177,9 @@ const axisOf = (G: G): Axis => {
   const unit = UNITS.find((u) => u === interval?.[2])
   // Weeks start on `weekday`: Sunday weeks of the times as many days earlier, moved back.
   const shift = unit === "week" ? Math.max(0, WEEK_STARTS.indexOf(model.weekday ?? "sunday")) * Time.DAY : 0
-  const every = unit === undefined ? undefined : Time.every(d0 - shift, end - shift, unit, Number(interval?.[1]))
-    ?.map((t) => t + shift)
+  const every = unit === undefined
+    ? undefined
+    : Option.getOrUndefined(Time.every(d0 - shift, end - shift, unit, Number(interval?.[1])))?.map((t) => t + shift)
   if (unit !== undefined && every === undefined) {
     const message = `tickInterval ${model.tickInterval} gives too many ticks for this chart; round steps are drawn`
     problems.push(K.problem("thinned-ticks", "/tickInterval", message))

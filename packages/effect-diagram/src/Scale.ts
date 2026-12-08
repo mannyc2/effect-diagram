@@ -1,13 +1,17 @@
 /**
- * Scales map data to positions for charts, gantt and timelines. Times are plain numbers (epoch ms): Duration costs
- * 45-235x plain arithmetic in hot loops (r5). Automatic ticks are at most ten round steps (d3's and Mermaid's
- * count), and a narrower room takes a coarser step first. Thinning is reported as `thinned-ticks` (severity info).
+ * Scales map data to positions for charts, gantt and timelines. Times are plain numbers (epoch ms, see `Time`).
+ * Automatic ticks are at most ten round steps (d3's and Mermaid's count), and a narrower room takes a coarser step
+ * first. Thinning is reported as `thinned-ticks` (severity info).
  *
  * @since 1.0.0
  */
-import * as Time from "./internal/kits/time.ts"
-import { problem } from "./internal/model/problem.ts"
-import type * as Problem from "./Problem.ts"
+import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
+import * as Problem from "./Problem.ts"
+import * as Time from "./Time.ts"
 
 export type Kind = "linear" | "log" | "time" | "band" | "point"
 
@@ -22,34 +26,41 @@ export interface Scale {
 
 const [LABEL_GAP, TICKS] = [8, 10]
 
-const toNum = (v: number | string): number => (typeof v === "number" ? v : v.trim() === "" ? NaN : Number(v))
+const toNum = (v: number | string): number => (typeof v === "number" ? v : String.trim(v) === "" ? NaN : Number(v))
 const logStart = (lo: number, hi: number): number => (lo > 0 ? lo : hi > 1 ? 1 : hi > 0 ? hi / 10 : 1)
 
+/** The integers from `a` to `b`; none when `b` is less (where `Array.range` gives `[a]`). */
+const upTo = (a: number, b: number): ReadonlyArray<number> => (b < a ? [] : Array.range(a, b))
+
+/** The domain's finite numbers as `[lo, hi]`, turned round when the first comes after the last; `[0, 1]` without any. */
 const numbers = (domain: ReadonlyArray<number | string>): readonly [number, number] => {
-  let [lo, hi, first, last] = [Infinity, -Infinity, NaN, NaN]
-  for (const v of domain) {
-    const n = toNum(v)
-    if (!Number.isFinite(n)) continue
-    if (Number.isNaN(first)) first = n
-    last = n
-    ;[lo, hi] = [Math.min(lo, n), Math.max(hi, n)]
-  }
-  return lo === Infinity ? [0, 1] : first > last ? [hi, lo] : [lo, hi]
+  const finite = Array.filter(Array.map(domain, toNum), Number.isFinite)
+  if (!Array.isReadonlyArrayNonEmpty(finite)) return [0, 1]
+  const [lo, hi] = [Array.min(finite, Order.Number), Array.max(finite, Order.Number)]
+  return Array.headNonEmpty(finite) > Array.lastNonEmpty(finite) ? [hi, lo] : [lo, hi]
 }
 
+const niceTime = (lo: number, hi: number): readonly [number, number] => {
+  const { step, unit } = Time.autoStep(lo, hi, TICKS)
+  const up = Time.floor(hi, unit)
+  return [Time.floor(lo, unit), up < hi ? Time.offset(up, unit, unit === "year" ? step : 1) : up]
+}
+
+const niceLinear = (lo: number, hi: number): readonly [number, number] => {
+  const step = Time.niceStep(hi - lo, TICKS)
+  return step > 0 ? [Math.floor(lo / step) * step, Math.ceil(hi / step) * step] : [lo, hi]
+}
+
+/** The domain widened to round steps at both ends, in its own direction. */
 const nice = (kind: Kind, d0: number, d1: number): readonly [number, number] => {
   const [lo, hi] = d0 <= d1 ? [d0, d1] : [d1, d0]
-  let out: readonly [number, number] = [lo, hi]
-  if (kind === "time") {
-    const { step, unit } = Time.autoStep(lo, hi, TICKS)
-    const up = Time.floor(hi, unit)
-    out = [Time.floor(lo, unit), up < hi ? Time.offset(up, unit, unit === "year" ? step : 1) : up]
-  } else if (kind === "linear") {
-    const step = Time.niceStep(hi - lo, TICKS)
-    if (step > 0) out = [Math.floor(lo / step) * step, Math.ceil(hi / step) * step]
-  }
+  const out = kind === "time" ? niceTime(lo, hi) : kind === "linear" ? niceLinear(lo, hi) : [lo, hi] as const
   return d0 <= d1 ? out : [out[1], out[0]]
 }
+
+/** The domain's values without repeats (compared as text), each at its first place. */
+const distinct = (domain: ReadonlyArray<number | string>): ReadonlyMap<string, number | string> =>
+  Array.reduce(domain, new Map<string, number | string>(), (seen, d) => (seen.has(`${d}`) ? seen : seen.set(`${d}`, d)))
 
 export const make = (options: {
   readonly kind: Kind
@@ -62,26 +73,20 @@ export const make = (options: {
   const [r0, r1] = range
   if (kind === "band" || kind === "point") {
     const pad = Number.isFinite(padding) ? Math.min(Math.max(padding, 0), 1 - 1e-9) : 0
-    const uniq: Array<number | string> = []
-    const index = new Map<string, number>()
-    for (const d of domain) {
-      const k = String(d)
-      if (!index.has(k)) {
-        index.set(k, uniq.length)
-        uniq.push(d)
-      }
-    }
+    const firsts = distinct(domain)
+    const uniq = Array.fromIterable(firsts.values())
+    const index = new Map(Array.map(Array.fromIterable(firsts.keys()), (k, i) => [k, i] as const))
     const n = uniq.length
     if (kind === "band") {
       const step = Math.abs(r1 - r0) / Math.max(1, n + pad)
       const [start, signed, bandwidth] = r1 < r0
         ? [r0 - step, -step, step * (1 - pad)]
         : [r0 + step * pad, step, step * (1 - pad)]
-      return { kind, domain: uniq, range, bandwidth, map: (v) => start + (index.get(String(v)) ?? NaN) * signed }
+      return { kind, domain: uniq, range, bandwidth, map: (v) => start + (index.get(`${v}`) ?? NaN) * signed }
     }
     const step = (r1 - r0) / Math.max(1, n - 1 + 2 * pad)
     const start = n === 1 ? (r0 + r1) / 2 : r0 + step * pad
-    return { kind, domain: uniq, range, bandwidth: 0, map: (v) => start + (index.get(String(v)) ?? NaN) * step }
+    return { kind, domain: uniq, range, bandwidth: 0, map: (v) => start + (index.get(`${v}`) ?? NaN) * step }
   }
   const [lo, hi] = numbers(domain)
   const [d0, d1] = options.nice === true && lo !== hi ? nice(kind, lo, hi) : [lo, hi]
@@ -108,15 +113,12 @@ export interface Tick {
   readonly label: string
 }
 
-const clear = (scale: Scale, ticks: ReadonlyArray<Tick>, width: (label: string) => number): boolean => {
-  for (let i = 1; i < ticks.length; i++) {
-    const [a, b] = [ticks[i - 1], ticks[i]]
-    if (a === undefined || b === undefined) continue
-    const gap = Math.abs(scale.map(b.value) - scale.map(a.value))
-    if (!(gap >= (width(a.label) + width(b.label)) / 2 + LABEL_GAP)) return false
-  }
-  return true
-}
+/** Whether each label clears the next by `LABEL_GAP` at the scale's positions. */
+const clear = (scale: Scale, ticks: ReadonlyArray<Tick>, width: (label: string) => number): boolean =>
+  Array.every(
+    Array.zip(ticks, Array.drop(ticks, 1)),
+    ([a, b]) => Math.abs(scale.map(b.value) - scale.map(a.value)) >= (width(a.label) + width(b.label)) / 2 + LABEL_GAP
+  )
 
 const ordinal = (k: number): string => {
   const m = k % 100
@@ -124,9 +126,9 @@ const ordinal = (k: number): string => {
 }
 
 const thinned = (all: number, kept: ReadonlyArray<Tick>, how: string): Problem.Problem =>
-  problem("thinned-ticks", "", `${all - kept.length} of ${all} axis labels left out to fit; ${how}`, {
+  Problem.make("thinned-ticks", "", `${all - kept.length} of ${all} axis labels left out to fit; ${how}`, {
     expected: all,
-    related: kept.map((t) => t.label)
+    related: Array.map(kept, (t) => t.label)
   })
 
 /** Every kth tick, the smallest k whose labels clear each other; `thinned-ticks` (severity info) when k > 1. Plain. */
@@ -134,63 +136,63 @@ export const thin = (
   scale: Scale,
   ticks: ReadonlyArray<Tick>,
   width: (label: string) => number
-): { readonly ticks: ReadonlyArray<Tick>; readonly problems: ReadonlyArray<Problem.Problem> } => {
-  for (let k = 1; k <= ticks.length; k++) {
-    const kept = ticks.filter((_, i) => i % k === 0)
-    if (clear(scale, kept, width) || (k > 1 && kept.length === 1)) {
-      return { ticks: kept, problems: k > 1 ? [thinned(ticks.length, kept, `every ${ordinal(k)} is kept`)] : [] }
-    }
-  }
-  return { ticks, problems: [] }
-}
+): { readonly ticks: ReadonlyArray<Tick>; readonly problems: ReadonlyArray<Problem.Problem> } =>
+  pipe(
+    upTo(1, Math.max(1, ticks.length)),
+    Array.findFirst((k) => {
+      const kept = Array.filter(ticks, (_, i) => i % k === 0)
+      return clear(scale, kept, width) || (k > 1 && kept.length === 1) ? Option.some({ k, kept }) : Option.none()
+    }),
+    Option.match({
+      onNone: () => ({ ticks, problems: [] }),
+      onSome: ({ k, kept }) => ({
+        ticks: kept,
+        problems: k > 1 ? [thinned(ticks.length, kept, `every ${ordinal(k)} is kept`)] : []
+      })
+    })
+  )
 
-const logValues = (lo: number, hi: number): Array<number> => {
+/** The powers of ten in range; with fewer than two, each one to nine times each power, within a hair of the ends. */
+const logValues = (lo: number, hi: number): ReadonlyArray<number> => {
   if (hi <= 0) return []
   const start = logStart(lo, hi)
-  const [p0, p1] = [Math.floor(Math.log10(start)), Math.ceil(Math.log10(hi))]
-  const out: Array<number> = []
-  for (let p = p0; p <= p1; p++) {
-    const val = 10 ** p
-    if (val >= start && val <= hi) out.push(val)
-  }
-  if (out.length >= 2) return out
-  out.length = 0
-  for (let p = p0; p <= p1; p++) {
-    const base = 10 ** p
-    for (let m = 1; m <= 9; m++) {
-      const val = m * base
-      if (val >= start * (1 - 1e-12) && val <= hi * (1 + 1e-12) && (out.at(-1) ?? -Infinity) < val) out.push(val)
-    }
-  }
-  return out
+  const powers = upTo(Math.floor(Math.log10(start)), Math.ceil(Math.log10(hi)))
+  const decades = Array.filter(Array.map(powers, (p) => 10 ** p), (v) => v >= start && v <= hi)
+  if (decades.length >= 2) return decades
+  const all = Array.flatMap(powers, (p) => Array.map(upTo(1, 9), (m) => m * 10 ** p))
+  return Array.filter(all, (v) => v >= start * (1 - 1e-12) && v <= hi * (1 + 1e-12))
 }
 
-const linearValues = (lo: number, hi: number, count: number): Array<number> => {
+/** Round steps from `lo` to `hi`, a thousand and one at most, each larger than the last; `-0` is `0`. */
+const linearValues = (lo: number, hi: number, count: number): ReadonlyArray<number> => {
   const step = Time.niceStep(hi - lo, count)
   if (!(step > 0) || !Number.isFinite(step)) return [lo]
   const eps = step * 1e-9
   const [i0, i1] = [Math.ceil(lo / step), Math.floor((hi + eps) / step)]
-  const [out, maxSteps] = [new Array<number>(), Math.min(i1 - i0, 1000)]
-  let prev = -Infinity
-  for (let i = 0; i <= maxSteps; i++) {
-    const val = (i0 + i) * step
-    if (val > prev && val >= lo - eps && val <= hi + eps) out.push((prev = val) === 0 ? 0 : val)
-  }
-  return out
+  const all = Array.map(upTo(0, Math.min(i1 - i0, 1000)), (i) => (i0 + i) * step)
+  const kept = Array.filter(all, (v, i) => v >= lo - eps && v <= hi + eps && (i === 0 || (all[i - 1] ?? -Infinity) < v))
+  return Array.map(kept, (v) => (v === 0 ? 0 : v))
 }
 
-const values = (scale: Scale, d0: number, d1: number, count: number): Array<number> => {
+const timeValues = (lo: number, hi: number, count: number): ReadonlyArray<number> => {
+  const { step, unit } = Time.autoStep(lo, hi, count)
+  return Option.getOrElse(Time.every(lo, hi, unit, step), Array.empty)
+}
+
+const values = (scale: Scale, d0: number, d1: number, count: number): ReadonlyArray<number> => {
   const [lo, hi] = d0 <= d1 ? [d0, d1] : [d1, d0]
   if (lo === hi) return Number.isFinite(lo) && (scale.kind !== "log" || lo > 0) ? [lo] : []
-  const out = scale.kind === "time"
-    ? Time.every(lo, hi, ...(({ unit, step }) => [unit, step] as const)(Time.autoStep(lo, hi, count))) ?? []
+  const all = scale.kind === "time"
+    ? timeValues(lo, hi, count)
     : scale.kind === "log"
     ? logValues(lo, hi)
     : linearValues(lo, hi, count)
-  const k = Math.ceil(out.length / TICKS)
-  const kept = k > 1 ? out.filter((_, i) => i % k === 0) : out
-  return d0 <= d1 ? kept : kept.reverse()
+  const k = Math.ceil(all.length / TICKS)
+  const kept = k > 1 ? Array.filter(all, (_, i) => i % k === 0) : all
+  return d0 <= d1 ? kept : Array.reverse(kept)
 }
+
+const COARSER = "a coarser step is taken"
 
 /** Tick values and labels that fit `room` px with labels measured by `width`; thinning is reported. Plain. */
 export const ticks = (
@@ -203,33 +205,25 @@ export const ticks = (
 ): { readonly ticks: ReadonlyArray<Tick>; readonly problems: ReadonlyArray<Problem.Problem> } => {
   const { format, room, width } = options
   if (scale.kind === "band" || scale.kind === "point") {
-    return thin(
-      scale,
-      scale.domain.map((v) => ({
-        value: v,
-        label: format === undefined || typeof v !== "number" ? String(v) : format(v)
-      })),
-      width
-    )
+    const label = (v: number | string) => (format === undefined || typeof v !== "number" ? `${v}` : format(v))
+    return thin(scale, Array.map(scale.domain, (v) => ({ value: v, label: label(v) })), width)
   }
   const [d0, d1] = numbers(scale.domain)
-  const fmt = format ?? (scale.kind === "time" ? Time.multiFormat : (v: number) => String(Math.round(v * 1e6) / 1e6))
+  const fmt = format ?? (scale.kind === "time" ? Time.multiFormat : (v: number) => `${Math.round(v * 1e6) / 1e6}`)
   const full = values(scale, d0, d1, TICKS).length
   const sample = Math.max(width(fmt(d0)), width(fmt(d1)), 1)
   const safeRoom = Number.isFinite(room) ? Math.max(0, room) : 0
-  let count = Math.max(1, Math.min(TICKS, Math.floor(safeRoom / (sample + LABEL_GAP))))
-  let last: Array<Tick> = []
-  for (let attempt = 0; attempt < 8; attempt++) {
-    last = values(scale, d0, d1, count).map((value) => ({ value, label: fmt(value) }))
+  /** Ticks at about `count` steps; while their labels collide, seven tenths as many, eight tries in all, then thinned. */
+  const fit = (count: number, tries: number): ReturnType<typeof thin> => {
+    const last = Array.map(values(scale, d0, d1, count), (value) => ({ value, label: fmt(value) }))
     if (clear(scale, last, width)) {
-      return { ticks: last, problems: last.length < full ? [thinned(full, last, "a coarser step is taken")] : [] }
+      return { ticks: last, problems: last.length < full ? [thinned(full, last, COARSER)] : [] }
     }
-    if (count === 1) break
-    count = Math.max(1, Math.floor(count * 0.7))
+    if (count > 1 && tries < 7) return fit(Math.max(1, Math.floor(count * 0.7)), tries + 1)
+    const out = thin(scale, last, width)
+    return last.length < full && out.ticks.length < full
+      ? { ticks: out.ticks, problems: [thinned(full, out.ticks, COARSER)] }
+      : out
   }
-  const out = thin(scale, last, width)
-  if (last.length < full && out.ticks.length < full) {
-    return { ticks: out.ticks, problems: [thinned(full, out.ticks, "a coarser step is taken")] }
-  }
-  return out
+  return fit(Math.max(1, Math.min(TICKS, Math.floor(safeRoom / (sample + LABEL_GAP)))), 0)
 }

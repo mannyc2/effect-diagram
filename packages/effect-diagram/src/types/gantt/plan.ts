@@ -7,10 +7,10 @@
  * - Excluded days push an end reached by a duration out day by day; the bar is drawn to where it was to end.
  * - Today is the model's `today`, else the earliest start written, else the epoch. No clock is read.
  */
-import { DAY } from "../../internal/kits/time.ts"
 import { keysOf, pointer } from "../../internal/model/keys.ts"
 import { problem, removable } from "../../internal/model/problem.ts"
 import type * as Problem from "../../Problem.ts"
+import { DAY } from "../../Time.ts"
 import * as Dates from "./dates.ts"
 import type { Gantt, Task } from "./model.ts"
 

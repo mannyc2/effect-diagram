@@ -9,7 +9,7 @@
  *   tests   vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's and the docs'
  *   laws    vitest: the laws every type passes
  *   gone    vitest: today's removed paths stay removed
- *   lines   bench/gates/lines.ts       bytes  bench/gates/bytes.ts       pure  bench/gates/pure.ts
+ *   lines   bench/gates/lines.ts       pure   bench/gates/pure.ts
  *   api     bench/gates/api.ts         packed bench/gates/packed.ts (check-packed)
  */
 import * as fs from "node:fs"
@@ -17,7 +17,7 @@ import * as path from "node:path"
 import { flag, hasFlag } from "./lib/cli.ts"
 import { plain, ROOT } from "./lib/workspace.ts"
 
-const STAGES = ["types", "lint", "tests", "laws", "gone", "lines", "bytes", "pure", "api", "packed"] as const
+const STAGES = ["types", "lint", "tests", "laws", "gone", "lines", "pure", "api", "packed"] as const
 type Stage = (typeof STAGES)[number]
 const only = flag("--only")?.split(",").map((s) => s.trim())
 for (const name of only ?? []) {
@@ -126,7 +126,6 @@ const STEPS: Record<Stage, () => ReadonlyArray<{ readonly name: string; readonly
     name: "bench/gates/lines.ts",
     ran: run([bun, "bench/gates/lines.ts", ...(step === undefined ? [] : ["--step", step])])
   }],
-  bytes: () => [{ name: "bench/gates/bytes.ts", ran: run([bun, "bench/gates/bytes.ts"]) }],
   pure: () => [{ name: "bench/gates/pure.ts", ran: run([bun, "bench/gates/pure.ts"]) }],
   api: () => [{ name: "bench/gates/api.ts", ran: run([bun, "bench/gates/api.ts"]) }],
   packed: () => [{ name: "bench/gates/packed.ts", ran: run([bun, "bench/gates/packed.ts"]) }]

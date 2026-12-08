@@ -9,8 +9,10 @@
  */
 import * as Effect from "effect/Effect"
 import { execSync } from "node:child_process"
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { build, OUTSIDE } from "../../../bench/lib/bytes.ts"
+import { entries, SOURCE } from "../../../bench/lib/workspace.ts"
 
 const repo = join(import.meta.dirname, "../../..")
 const out = join(import.meta.dirname, "../examples/data")
@@ -53,16 +55,21 @@ const write = (file: string, value: object): void => {
   })
 }
 
-// Each public entry's gzipped bytes, as the bytes gate last measured them (bench/budgets.json bytes.entries).
+// Each public module's entry and each type's, gzipped: built alone by bench/lib/bytes.ts (minified for a browser,
+// Effect outside, gzip level 6), but the entries no page loads (bench/configs/rewrite.json's bytes.outside).
 {
-  const budgets = JSON.parse(sh("git show HEAD:bench/budgets.json")) as {
-    readonly bytes: { readonly entries: Readonly<Record<string, { readonly measured?: number }>> }
+  const outside = (JSON.parse(readFileSync(join(repo, "bench/configs/rewrite.json"), "utf8")) as {
+    readonly bytes: { readonly outside: Readonly<Record<string, string>> }
+  }).bytes.outside
+  const rows: Array<{ readonly entry: string; readonly gzipped: number }> = []
+  for (const entry of entries()) {
+    if (entry.subpath in outside || !/^\.\/([A-Z]\w*|types\/\w+)$/.test(entry.subpath)) continue
+    const { gzipped } = await build(entry.file, { external: OUTSIDE, conditions: [SOURCE] })
+    rows.push({ entry: entry.subpath, gzipped })
   }
-  const rows = Object.entries(budgets.bytes.entries)
-    .filter(([entry, row]) => /^\.\/([A-Z]\w*|types\/\w+)$/.test(entry) && row.measured !== undefined)
-    .map(([entry, row]) => ({ entry, gzipped: row.measured }))
   write("bytes-per-import.json", {
-    command: "bench/budgets.json bytes.entries (measured by bun bench/gates/bytes.ts)",
+    command:
+      "bench/lib/bytes.ts build of each module's and each type's entry (bench/configs/rewrite.json bytes.outside left out)",
     rows
   })
 }

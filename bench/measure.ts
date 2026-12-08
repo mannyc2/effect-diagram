@@ -103,7 +103,6 @@ interface Config {
   }
   readonly bytes?: {
     readonly external?: ReadonlyArray<string>
-    readonly budgets?: string
     readonly fixtures?: ReadonlyArray<FixtureRow>
     readonly outside?: Readonly<Record<string, string>>
   }
@@ -717,9 +716,6 @@ const built = async (file: string, first: boolean, target: "browser" | "bun" = "
 
 const measureBytes = async () => {
   const conditions = new Set([...sourceConditions, "import", "default"])
-  const budgetsFile = config.bytes?.budgets !== undefined ? path.join(packageDir, config.bytes.budgets) : undefined
-  const budgets: Record<string, { budget: number; fixture?: string; file?: string }> =
-    budgetsFile !== undefined && fs.existsSync(budgetsFile) ? readJson(budgetsFile).bytes?.entries ?? {} : {}
   const outside = config.bytes?.outside ?? {}
   const exportsMap =
     typeof pkg.exports === "object" && pkg.exports !== null && Object.keys(pkg.exports).some((k) => k.startsWith("."))
@@ -758,29 +754,23 @@ const measureBytes = async () => {
         first: row.first,
         outside: isOutside ? outside[row.entry] : null
       }
-      // A budgets.json row with a fixture measures the fixture, so the whole entry of the same name is not the budgeted number.
-      const budgetRow = budgets[row.name]
-      const budget = budgetRow !== undefined && (row.kind === "fixture" || budgetRow.fixture === undefined)
-        ? budgetRow.budget
-        : null
       try {
-        return { ...base, target: "browser", budget, ...(await built(row.file, row.first)) }
+        return { ...base, target: "browser", ...(await built(row.file, row.first)) }
       } catch (error) {
         if (!isOutside) {
-          return { ...base, budget, status: "failed", error: String((error as Error).message ?? error).slice(0, 400) }
+          return { ...base, status: "failed", error: String((error as Error).message ?? error).slice(0, 400) }
         }
         try {
           return {
             ...base,
             target: "bun",
-            budget,
             note: `does not build for a browser (${
               String((error as Error).message ?? error).split("\n")[0]?.slice(0, 160)
             }); built with target bun`,
             ...(await built(row.file, row.first, "bun"))
           }
         } catch (again) {
-          return { ...base, budget, status: "failed", error: String((again as Error).message ?? again).slice(0, 400) }
+          return { ...base, status: "failed", error: String((again as Error).message ?? again).slice(0, 400) }
         }
       }
     }))

@@ -6,8 +6,8 @@
  *
  * The playground's entry is bundled alone, as build.ts bundles it (a browser target, minified, split, the production
  * condition), each chunk named for its module so a type's reader can be found. Each file is weighed gzipped at
- * level 6, as the bytes gate weighs a page, and a load counts the files it adds to those already loaded: a chunk two
- * readers share is counted with the first that needs it.
+ * level 6, as the build weighs a page for dist/pages.json, and a load counts the files it adds to those already
+ * loaded: a chunk two readers share is counted with the first that needs it.
  */
 import { execSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"

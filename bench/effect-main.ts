@@ -3,7 +3,7 @@
  * L-effect-main until Effect 4.2.0 shipped, its end condition; with the pin at 4.2.0 and one package nothing runs on
  * two copies of effect, so CI no longer does. Swaps effect and @effect/vitest for that commit's builds, reports
  * whether its version is inside the package's peer range (reported, not failed), then runs the stages of `ready`
- * that depend on Effect: types, tests, laws, gone, pure and bytes.
+ * that depend on Effect: types, tests, laws, gone and pure.
  *
  *   bun bench/effect-main.ts [--commit <sha>] [--in-place] [--keep]
  *
@@ -61,7 +61,7 @@ console.log(
     inside ? "includes" : "does not include"
   } it${inside ? "" : " (reported, not failed)"}`
 )
-const ready = sh([process.execPath, "bench/ready.ts", "--only", "types,tests,laws,gone,pure,bytes"], dir)
+const ready = sh([process.execPath, "bench/ready.ts", "--only", "types,tests,laws,gone,pure"], dir)
 console.log(
   ready.text.split("\n").filter((line) => !line.startsWith("       ok")).map((line) => `  ${line}`).join("\n")
 )

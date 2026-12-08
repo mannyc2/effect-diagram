@@ -6,49 +6,47 @@ text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 tint-16gy4ne #d8eefa #1c2e39
 tint-1t6eswx #f9e9c4 #332a14
-nodes/Types Rect 16 16 358 301 r4 fill=subtle stroke=border strokeWidth=1
+nodes/Types Rect 16 16 358 296 r4 fill=subtle stroke=border strokeWidth=1
 nodes/Types#label Text 24 34.3 start "Types" widths=35 font=12/600 "Geist ED" fill=text
-nodes/Types#value Text 366 34.3 end "750.4" widths=32.2 font=12/500 "Geist ED" fill=text2
-nodes/Core_modules Rect 16 321 358 95 r4 fill=subtle stroke=border strokeWidth=1
-nodes/Core_modules#label Text 24 339.3 start "Core modules" widths=80.6 font=12/600 "Geist ED" fill=text
-nodes/Core_modules#value Text 366 339.3 end "244.4" widths=32.8 font=12/500 "Geist ED" fill=text2
-nodes/The_other_22_types Rect 22 44 233 267 r4 fill=tint-16gy4ne
-nodes/The_other_22_types#label Text 138.5 174.5 middle "The other 22 types" widths=122.8 font=14/400 "Geist ED" fill=text
-nodes/The_other_22_types#value Text 138.5 191.8 middle "507.1" widths=29.6 font=12/500 "Geist ED" fill=text2
-nodes/flowchart Rect 259 44 109 57 r4 fill=tint-16gy4ne
-nodes/flowchart#label Text 313.5 69.5 middle "flowchart" widths=63 font=14/400 "Geist ED" fill=text
-nodes/flowchart#value Text 313.5 86.8 middle "54.9" widths=25.1 font=12/500 "Geist ED" fill=text2
-nodes/architecture Rect 259 105 53 82 r4 fill=tint-16gy4ne
-nodes/architecture#label Text 285.5 133 middle "archit-\necture" widths=43.6 42.2 font=14/400 leading=20 "Geist ED" fill=text
-nodes/architecture#value Text 285.5 170.3 middle "39.3" widths=24.8 font=12/500 "Geist ED" fill=text2
-nodes/c4 Rect 316 105 52 82 r4 fill=tint-16gy4ne
-nodes/c4#label Text 342 143 middle "c4" widths=16.3 font=14/400 "Geist ED" fill=text
-nodes/c4#value Text 342 160.3 middle "38.2" widths=25.1 font=12/500 "Geist ED" fill=text2
-nodes/block Rect 259 191 53 80 r4 fill=tint-16gy4ne
-nodes/block#label Text 285.5 228 middle "block" widths=36 font=14/400 "Geist ED" fill=text
-nodes/block#value Text 285.5 245.3 middle "37.9" widths=23.7 font=12/500 "Geist ED" fill=text2
-nodes/sequence Rect 316 191 52 80 r4 fill=tint-16gy4ne
-nodes/sequence#label Text 342 218 middle "sequ-\nence" widths=37.4 31.5 font=14/400 leading=20 "Geist ED" fill=text
-nodes/sequence#value Text 342 255.3 middle "36.8" widths=24.8 font=12/500 "Geist ED" fill=text2
-nodes/ishikawa Rect 259 275 109 36 r4 fill=tint-16gy4ne
-nodes/ishikawa#label Text 313.5 289.3 middle "ishikawa" widths=50.5 font=12/500 "Geist ED" fill=text
-nodes/ishikawa#value Text 313.5 305.3 middle "36.2" widths=24.9 font=12/500 "Geist ED" fill=text2
-nodes/The_other_14_modules Rect 22 349 85 61 r4 fill=tint-1t6eswx
-nodes/The_other_14_modules#label Text 64.5 366.5 middle "The other\n14 modules" widths=62 73 font=14/400 leading=20 "Geist ED" fill=text
-nodes/The_other_14_modules#value Text 64.5 403.8 middle "61.9" widths=21.9 font=12/500 "Geist ED" fill=text2
-nodes/Diagram Rect 111 349 70 61 r4 fill=tint-1t6eswx
-nodes/Diagram#label Text 146 376.5 middle "Diagram" widths=54.5 font=14/400 "Geist ED" fill=text
-nodes/Diagram#value Text 146 393.8 middle "52.2" widths=25.4 font=12/500 "Geist ED" fill=text2
-nodes/Board Rect 185 349 58 61 r4 fill=tint-1t6eswx
-nodes/Board#label Text 214 376.5 middle "Board" widths=38.9 font=14/400 "Geist ED" fill=text
-nodes/Board#value Text 214 393.8 middle "43.2" widths=25.2 font=12/500 "Geist ED" fill=text2
-nodes/Drag Rect 247 349 39 61 r4 fill=tint-1t6eswx
-nodes/Drag#label Text 266.5 375.8 middle "Drag" widths=27.2 font=12/500 "Geist ED" fill=text
-nodes/Drag#value Text 266.5 391.8 middle "29.9" widths=24.7 font=12/500 "Geist ED" fill=text2
-nodes/Layout Rect 290 349 34 61 r4 fill=tint-1t6eswx
-nodes/Layout#label Text 307 367.8 middle "Lay-\nout" widths=25.5 19 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Layout#value Text 307 399.8 middle "26.6" widths=24.6 font=12/500 "Geist ED" fill=text2
-nodes/Look Rect 328 349 40 31 r4 fill=tint-1t6eswx
-nodes/Look#label Text 348 368.8 middle "Look" widths=28.4 font=12/500 "Geist ED" fill=text
-nodes/Text Rect 328 384 40 26 r4 fill=tint-1t6eswx
-nodes/Text#label Text 348 402 middle "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+nodes/Types#value Text 366 34.3 end "826.4" widths=32.4 font=12/500 "Geist ED" fill=text2
+nodes/Core_modules Rect 16 316 358 100 r4 fill=subtle stroke=border strokeWidth=1
+nodes/Core_modules#label Text 24 334.3 start "Core modules" widths=80.6 font=12/600 "Geist ED" fill=text
+nodes/Core_modules#value Text 366 334.3 end "286.3" widths=32.4 font=12/500 "Geist ED" fill=text2
+nodes/The_other_27_types Rect 22 44 236 262 r4 fill=tint-16gy4ne
+nodes/The_other_27_types#label Text 140 172 middle "The other 27 types" widths=121.5 font=14/400 "Geist ED" fill=text
+nodes/The_other_27_types#value Text 140 189.3 middle "566.2" widths=32.3 font=12/500 "Geist ED" fill=text2
+nodes/flowchart Rect 262 44 52 90 r4 fill=tint-16gy4ne
+nodes/flowchart#label Text 288 76 middle "flowc-\nhart" widths=42.3 26.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/flowchart#value Text 288 113.3 middle "46.9" widths=24.6 font=12/500 "Geist ED" fill=text2
+nodes/architecture Rect 318 44 50 90 r4 fill=tint-16gy4ne
+nodes/architecture#label Text 343 66 middle "archi-\ntect-\nure" widths=38.1 32.3 21.2 font=14/400 leading=20 "Geist ED" fill=text
+nodes/architecture#value Text 343 123.3 middle "45.2" widths=25.4 font=12/500 "Geist ED" fill=text2
+nodes/swimlane Rect 262 138 52 84 r4 fill=tint-16gy4ne
+nodes/swimlane#label Text 288 167 middle "swim-\nlane" widths=40.3 27.4 font=14/400 leading=20 "Geist ED" fill=text
+nodes/swimlane#value Text 288 204.3 middle "43.4" widths=25.2 font=12/500 "Geist ED" fill=text2
+nodes/c4 Rect 318 138 50 84 r4 fill=tint-16gy4ne
+nodes/c4#label Text 343 177 middle "c4" widths=16.3 font=14/400 "Geist ED" fill=text
+nodes/c4#value Text 343 194.3 middle "42.4" widths=25.2 font=12/500 "Geist ED" fill=text2
+nodes/block Rect 262 226 52 80 r4 fill=tint-16gy4ne
+nodes/block#label Text 288 263 middle "block" widths=36 font=14/400 "Geist ED" fill=text
+nodes/block#value Text 288 280.3 middle "42.2" widths=25.2 font=12/500 "Geist ED" fill=text2
+nodes/ishikawa Rect 318 226 50 80 r4 fill=tint-16gy4ne
+nodes/ishikawa#label Text 343 253 middle "ishik-\nawa" widths=36.4 26.9 font=14/400 leading=20 "Geist ED" fill=text
+nodes/ishikawa#value Text 343 290.3 middle "40.1" widths=23.1 font=12/500 "Geist ED" fill=text2
+nodes/The_other_15_modules Rect 22 344 95 66 r4 fill=tint-1t6eswx
+nodes/The_other_15_modules#label Text 69.5 364 middle "The other\n15 modules" widths=62 73.2 font=14/400 leading=20 "Geist ED" fill=text
+nodes/The_other_15_modules#value Text 69.5 401.3 middle "81.3" widths=22.4 font=12/500 "Geist ED" fill=text2
+nodes/Diagram Rect 121 344 67 66 r4 fill=tint-1t6eswx
+nodes/Diagram#label Text 154.5 374 middle "Diagram" widths=54.5 font=14/400 "Geist ED" fill=text
+nodes/Diagram#value Text 154.5 391.3 middle "58" widths=15.2 font=12/500 "Geist ED" fill=text2
+nodes/Board Rect 192 344 58 66 r4 fill=tint-1t6eswx
+nodes/Board#label Text 221 374 middle "Board" widths=38.9 font=14/400 "Geist ED" fill=text
+nodes/Board#value Text 221 391.3 middle "50.6" widths=25.6 font=12/500 "Geist ED" fill=text2
+nodes/Drag Rect 254 344 41 66 r4 fill=tint-1t6eswx
+nodes/Drag#label Text 274.5 374 middle "Drag" widths=31.1 font=14/400 "Geist ED" fill=text
+nodes/Drag#value Text 274.5 391.3 middle "36.5" widths=25 font=12/500 "Geist ED" fill=text2
+nodes/Layout Rect 299 344 35 66 r4 fill=tint-1t6eswx
+nodes/Layout#label Text 316.5 365.3 middle "Lay-\nout" widths=25.5 19 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Layout#value Text 316.5 397.3 middle "31.9" widths=22.2 font=12/500 "Geist ED" fill=text2
+nodes/Text Rect 338 344 30 35 r4 fill=tint-1t6eswx
+nodes/Look Rect 338 383 30 27 r4 fill=tint-1t6eswx

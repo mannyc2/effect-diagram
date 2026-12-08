@@ -7,8 +7,8 @@
  *                        [--quick] [--chrome <path>] [--out <dir>]
  *
  * Stages, in order (the names --only and --skip take):
- *   ready      bun bench/ready.ts: every stage it runs (types, lint, tests, laws, gone, lines, bytes, pure, api,
- *              packed, and any a later lane adds), each with its verdict and last line
+ *   ready      bun bench/ready.ts: every stage it runs (types, lint, tests, laws, gone, lines, pure, api, packed,
+ *              and any a later lane adds), each with its verdict and last line
  *   plant      bun bench/plant.ts: each gate shown failing once on a planted violation
  *   yardstick  bun bench/measure.ts with probes/rewrite.ts: layout (time, allocMB, worst), typeDraw, firstDraw and
  *              firstBoard (bun and node), hot and parse, the motion frame; `types` (tsc's time) is unheld
@@ -25,9 +25,8 @@
  * frame, the longest wait behind the pointer) and every kB, byte, count and ratio row pass at their figure. A row
  * whose kind is `target` is a goal no run has met yet: it is judged at its figure, and a miss is `open`, reported but
  * not failed. A row no script measures on the rewrite is `unheld`. The rest of budgets.json is held inside the stages'
- * own scripts: bytes (the package's entries and pages, and `docs.pages`, each docs page) and lines by ready's gates,
- * corpus by its laws, and the looks row's lookAudit, class collisions and duplicate ids by its tests (Look.test.ts,
- * Svg.test.ts).
+ * own scripts: lines by ready's gate, corpus by its laws, and the looks row's lookAudit, class collisions and duplicate
+ * ids by its tests (Look.test.ts, Svg.test.ts).
  *
  * --budgets judges against another budgets.json (a scratch copy with a planted violation, say). It moves only the rows
  * this script judges (yardstick, drag, behind, character, audit): ready's gates read bench/budgets.json,
@@ -243,7 +242,7 @@ const ready = async (): Promise<Result> => {
 const plant = async (): Promise<Result> => {
   const ran = await spawn("plant", [bun, "bench/plant.ts"])
   const rows = ran.text.split("\n").flatMap((line): Array<Row> => {
-    // The stage is a word (`bytes`) or two (`release.ts behind`, a gate outside ready).
+    // The stage is a word (`lines`) or two (`release.ts behind`, a gate outside ready).
     const m = /^ {2}(ok {2}|MISS) (.+?) -> (\S+(?: \S+)?) (fails|PASSES): (.*)$/.exec(line)
     return m === null
       ? []

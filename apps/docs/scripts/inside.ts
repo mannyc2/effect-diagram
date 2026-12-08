@@ -1,7 +1,7 @@
 /**
  * What the package's root entry holds, module by module, into apps/docs/examples/data/inside-root.json: the root
- * entry built as the bytes gate builds it (bench/lib/bytes.ts: minified, for a browser, Effect outside), and each
- * source module's bytes in that output as Bun's metafile counts them. Run it from anywhere:
+ * entry built by bench/lib/bytes.ts (minified, for a browser, Effect outside), and each source module's bytes in that
+ * output as Bun's metafile counts them. Run it from anywhere:
  *
  *   bun apps/docs/scripts/inside.ts
  */

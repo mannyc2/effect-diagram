@@ -1,198 +1,222 @@
 {
-  "at": "48a6f4b3",
-  "command": "bench/budgets.json bytes.entries (measured by bun bench/gates/bytes.ts)",
+  "at": "909d7af5",
+  "command": "bench/lib/bytes.ts build of each module's and each type's entry (bench/configs/rewrite.json bytes.outside left out)",
   "rows": [
     {
-      "entry": "./Board",
-      "gzipped": 43160
+      "entry": "./Data",
+      "gzipped": 9981
     },
     {
-      "entry": "./Data",
-      "gzipped": 8035
+      "entry": "./Board",
+      "gzipped": 50587
     },
     {
       "entry": "./Diagram",
-      "gzipped": 52247
+      "gzipped": 57989
     },
     {
       "entry": "./Drag",
-      "gzipped": 29913
+      "gzipped": 36494
     },
     {
       "entry": "./Fit",
-      "gzipped": 2212
+      "gzipped": 3519
     },
     {
       "entry": "./Grammar",
-      "gzipped": 2417
+      "gzipped": 3178
     },
     {
       "entry": "./GraphView",
-      "gzipped": 862
+      "gzipped": 944
     },
     {
       "entry": "./Kernel",
-      "gzipped": 2918
+      "gzipped": 2207
     },
     {
       "entry": "./Layout",
-      "gzipped": 26569
+      "gzipped": 31880
     },
     {
       "entry": "./Look",
-      "gzipped": 16371
+      "gzipped": 12381
     },
     {
       "entry": "./Mermaid",
-      "gzipped": 9511
+      "gzipped": 9484
     },
     {
       "entry": "./Motion",
-      "gzipped": 8030
+      "gzipped": 10116
     },
     {
       "entry": "./Part",
-      "gzipped": 2809
+      "gzipped": 3810
     },
     {
       "entry": "./Patch",
-      "gzipped": 6835
+      "gzipped": 8208
+    },
+    {
+      "entry": "./Png",
+      "gzipped": 7841
     },
     {
       "entry": "./Problem",
-      "gzipped": 1897
+      "gzipped": 1933
     },
     {
       "entry": "./Scale",
-      "gzipped": 2935
+      "gzipped": 3239
     },
     {
       "entry": "./Scene",
-      "gzipped": 8676
+      "gzipped": 10830
     },
     {
       "entry": "./Svg",
-      "gzipped": 3435
+      "gzipped": 4088
     },
     {
       "entry": "./Text",
-      "gzipped": 14241
+      "gzipped": 15645
     },
     {
       "entry": "./Track",
-      "gzipped": 1305
+      "gzipped": 1899
     },
     {
       "entry": "./types/agentflow",
-      "gzipped": 34998
+      "gzipped": 36300
     },
     {
       "entry": "./types/architecture",
-      "gzipped": 39343
+      "gzipped": 45203
     },
     {
       "entry": "./types/block",
-      "gzipped": 37892
+      "gzipped": 42236
     },
     {
       "entry": "./types/c4",
-      "gzipped": 38223
+      "gzipped": 42369
     },
     {
       "entry": "./types/class",
-      "gzipped": 34903
+      "gzipped": 36309
+    },
+    {
+      "entry": "./types/cynefin",
+      "gzipped": 13173
     },
     {
       "entry": "./types/er",
-      "gzipped": 34847
+      "gzipped": 36188
     },
     {
       "entry": "./types/eventmodeling",
-      "gzipped": 10043
+      "gzipped": 12929
     },
     {
       "entry": "./types/flowchart",
-      "gzipped": 54910
+      "gzipped": 46891
     },
     {
       "entry": "./types/gantt",
-      "gzipped": 30089
+      "gzipped": 21387
     },
     {
       "entry": "./types/gitgraph",
-      "gzipped": 9994
+      "gzipped": 12978
+    },
+    {
+      "entry": "./types/info",
+      "gzipped": 5358
     },
     {
       "entry": "./types/ishikawa",
-      "gzipped": 36209
+      "gzipped": 40137
     },
     {
       "entry": "./types/journey",
-      "gzipped": 8512
+      "gzipped": 10859
     },
     {
       "entry": "./types/kanban",
-      "gzipped": 7621
+      "gzipped": 10347
     },
     {
       "entry": "./types/mindmap",
-      "gzipped": 35055
+      "gzipped": 37745
+    },
+    {
+      "entry": "./types/packet",
+      "gzipped": 10300
     },
     {
       "entry": "./types/pie",
-      "gzipped": 24048
+      "gzipped": 14792
     },
     {
       "entry": "./types/quadrant",
-      "gzipped": 13264
+      "gzipped": 15802
     },
     {
       "entry": "./types/radar",
-      "gzipped": 12714
+      "gzipped": 14166
+    },
+    {
+      "entry": "./types/railroad",
+      "gzipped": 10208
     },
     {
       "entry": "./types/requirement",
-      "gzipped": 34580
+      "gzipped": 35798
     },
     {
       "entry": "./types/sankey",
-      "gzipped": 13524
+      "gzipped": 15566
     },
     {
       "entry": "./types/sequence",
-      "gzipped": 36765
+      "gzipped": 27322
     },
     {
       "entry": "./types/state",
-      "gzipped": 34750
+      "gzipped": 36126
     },
     {
       "entry": "./types/swimlane",
-      "gzipped": 35962
+      "gzipped": 43407
     },
     {
       "entry": "./types/timeline",
-      "gzipped": 8361
+      "gzipped": 10935
     },
     {
       "entry": "./types/treemap",
-      "gzipped": 10821
+      "gzipped": 12633
     },
     {
       "entry": "./types/treeview",
-      "gzipped": 34818
+      "gzipped": 37190
     },
     {
       "entry": "./types/usecase",
-      "gzipped": 35202
+      "gzipped": 36658
     },
     {
       "entry": "./types/venn",
-      "gzipped": 13736
+      "gzipped": 16377
+    },
+    {
+      "entry": "./types/wardley",
+      "gzipped": 15273
     },
     {
       "entry": "./types/xychart",
-      "gzipped": 29302
+      "gzipped": 23435
     }
   ]
 }

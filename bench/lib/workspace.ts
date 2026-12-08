@@ -39,8 +39,6 @@ const sourceOf = (value: unknown): string | undefined => {
 export interface Entry {
   /** "./Diagram", or "." */
   readonly subpath: string
-  /** The row name in budgets.json: the subpath ("./Diagram", "./ui"), after the package's name in any other package. */
-  readonly row: string
   readonly pkg: Package
   /** The source file (absolute), through the source condition. */
   readonly file: string
@@ -57,15 +55,7 @@ const expandPattern = (pkg: Package, subpath: string, source: string): ReadonlyA
     .filter((d) => d.isDirectory() && fs.existsSync(path.join(dir, d.name, tail.replace(/^\/+/, ""))))
     .map((d) => d.name)
     .sort()
-    .map((name) => {
-      const concrete = subpath.replace("*", name)
-      return {
-        subpath: concrete,
-        row: pkg.name === "effect-diagram" ? concrete : `${pkg.name} ${concrete}`,
-        pkg,
-        file: path.join(dir, name, tail.replace(/^\/+/, ""))
-      }
-    })
+    .map((name) => ({ subpath: subpath.replace("*", name), pkg, file: path.join(dir, name, tail.replace(/^\/+/, "")) }))
 }
 
 /** Every concrete export of every package (wildcards expanded from disk, nulls skipped), with its source file. */
@@ -79,12 +69,7 @@ export const entries = (root = ROOT): ReadonlyArray<Entry> =>
       const source = sourceOf(value)
       if (source === undefined || !source.startsWith("./src/")) return []
       if (subpath.includes("*")) return expandPattern(pkg, subpath, source)
-      return [{
-        subpath,
-        row: pkg.name === "effect-diagram" ? subpath : `${pkg.name} ${subpath}`,
-        pkg,
-        file: path.join(pkg.dir, source)
-      }]
+      return [{ subpath, pkg, file: path.join(pkg.dir, source) }]
     })
     return out.sort((a, b) => {
       const at = a.subpath.startsWith("./types/")

@@ -19,8 +19,7 @@ const { data, value } = dataJson(
 
 // Gzip does not add up module by module, so each entry's gzipped bytes are shared out by each module's minified
 // bytes in it. A module that is a tenth or more of some entry is a node of its own; the rest of each entry flows
-// from one node. Each entry is weighed alone, as the bytes gate weighs it, so a module two entries hold flows
-// into both.
+// from one node. Each entry is weighed alone, so a module two entries hold flows into both.
 const own = new Set(value.entries.flatMap((e) => {
   const total = e.modules.reduce((n, m) => n + m.minified, 0)
   return e.modules.filter((m) => m.minified >= total / 10).map((m) => m.module)
@@ -73,9 +72,9 @@ export default Example.make({
     command: "bun --conditions=@effect-diagram/source apps/docs/scripts/charts.ts",
     at: value.at
   },
-  story: `Kilobytes gzipped, from module to entry, as the bytes gate weighs each entry: ./Diagram is ${
-    gz("./Diagram")
-  } kB, ${share("./Diagram", kit)}% of it the graph drawing kit, the layout composer and the layered engine; ./Board (${
+  story: `Kilobytes gzipped, from module to entry, each entry weighed alone: ./Diagram is ${gz("./Diagram")} kB, ${
+    share("./Diagram", kit)
+  }% of it the graph drawing kit, the layout composer and the layered engine; ./Board (${
     gz("./Board")
   } kB) adds drag and the board's state; ./ui (${
     gz("./ui")

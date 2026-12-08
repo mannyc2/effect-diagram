@@ -85,9 +85,9 @@ const source = (entry: string): string => {
   }
 }
 
-// Each entry's bytes by module: the entry built as the bytes gate builds it (bench/lib/bytes.ts: minified, for a
-// browser, Effect outside) for its gzipped total, and again with Bun's metafile for each module's minified bytes in
-// that output (apps/docs/scripts/inside.ts does the same for the root entry).
+// Each entry's bytes by module: the entry built by bench/lib/bytes.ts (minified, for a browser, Effect outside) for
+// its gzipped total, and again with Bun's metafile for each module's minified bytes in that output
+// (apps/docs/scripts/inside.ts does the same for the root entry).
 {
   const entries = ["./Diagram", "./Mermaid", "./Svg", "./Board", "./ui"]
   const rows = []

@@ -119,7 +119,7 @@ Moving from 0.1.0-beta.0: [MIGRATING.md](MIGRATING.md). Releasing: [RELEASING.md
 
 ```sh
 bun install --frozen-lockfile
-bun run ready            # types, lint, tests and laws, gone, lines, bytes, pure, api, packed
+bun run ready            # types, lint, tests and laws, gone, lines, pure, api, packed
 bun bench/release.ts     # every gate in one run, with the yardstick, A/B, the render audit and plant
 ```
 

@@ -15,7 +15,6 @@ const runs: Readonly<Record<string, string>> = {
   laws: "vitest: the laws every type passes",
   gone: "vitest: removed paths stay removed",
   lines: "bench/gates/lines.ts",
-  bytes: "bench/gates/bytes.ts",
   pure: "bench/gates/pure.ts",
   api: "bench/gates/api.ts",
   packed: "bench/gates/packed.ts"

@@ -13,9 +13,10 @@ const { data, value } = dataJson(
   })
 )
 
-// The rewrite has no ./types entry (each type is its own), so this weighs the root entry, `effect-diagram`, as the
-// bytes gate does. A section is a folder of the package's src (the top-level modules are one); a leaf is a module's
-// bytes in the minified output, as Bun's metafile counts them. Bytes are minified; the title gives the gzipped whole.
+// The rewrite has no ./types entry (each type is its own), so this weighs the root entry, `effect-diagram`, as
+// bench/lib/bytes.ts builds it. A section is a folder of the package's src (the top-level modules are one); a leaf is a
+// module's bytes in the minified output, as Bun's metafile counts them. Bytes are minified; the title gives the
+// gzipped whole.
 const folderOf = (file: string) => file.includes("/") ? file.slice(0, file.indexOf("/")) : "modules"
 const folders = [...new Set(value.modules.map((m) => folderOf(m.file)))]
 const kb = (n: number) => `${(n / 1000).toFixed(1)} kB`

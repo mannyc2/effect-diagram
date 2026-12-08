@@ -2,9 +2,10 @@
 
 Two kinds of entry, each with the commit that needs it.
 
-A budget in `bench/budgets.json` falls freely and rises only through an entry here (plan/PLAN.md, "Where and how to
-work"); the next lane to touch that module tries to win the difference back and adds a line under the entry with
-what it measured:
+A budget in `bench/budgets.json` (a line, time or other yardstick row; there are no byte budgets since the user
+removed them with the bytes gate on 2026-12-08, so the bytes rows named below are history) falls freely and rises only
+through an entry here (plan/PLAN.md, "Where and how to work"); the next lane to touch that module tries to win the
+difference back and adds a line under the entry with what it measured:
 
 ```md
 ## <date>: <budget row>, <old> -> <new>

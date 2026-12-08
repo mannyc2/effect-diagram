@@ -1,9 +1,9 @@
 /**
- * The toy type's drawing, apart from its Schema so a draw-only page loads none (bench/fixtures/toy-draw.ts): nodes as
- * boxes with their labels, edges as routed lines with their labels on a backing, groups as frames with captions, and
- * notes listed under the drawing. Laid out by the type's engines in three forms: wide (left to right), tall (top to
- * bottom) and the rail. Labels wrap to a quarter of the room. An edge whose end names nothing, and a part the engine
- * gave no place, is left out and reported `omitted`; its lint warns about a node no edge touches.
+ * The toy type's drawing, apart from its Schema so a draw-only page loads none: nodes as boxes with their labels, edges
+ * as routed lines with their labels on a backing, groups as frames with captions, and notes listed under the drawing.
+ * Laid out by the type's engines in three forms: wide (left to right), tall (top to bottom) and the rail. Labels wrap
+ * to a quarter of the room. An edge whose end names nothing, and a part the engine gave no place, is left out and
+ * reported `omitted`; its lint warns about a node no edge touches.
  */
 import type * as Diagram from "effect-diagram/Diagram"
 import type * as Fit from "effect-diagram/Fit"

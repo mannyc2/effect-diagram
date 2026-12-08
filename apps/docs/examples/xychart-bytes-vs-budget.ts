@@ -6,7 +6,7 @@ const { data, value } = dataJson(
   "bytes.json",
   Schema.Struct({
     at: Schema.String,
-    rows: Schema.Array(Schema.Struct({ entry: Schema.String, budget: Schema.Finite, measured: Schema.Finite }))
+    rows: Schema.Array(Schema.Struct({ entry: Schema.String, measured: Schema.Finite }))
   })
 )
 
@@ -18,25 +18,24 @@ const kb = (bytes: number): string => (bytes / 1000).toFixed(1)
 
 export default Example.make({
   id: "xychart-bytes-vs-budget",
-  title: "The heaviest entries against their budgets",
+  title: "The heaviest entries, gzipped",
   types: ["xychart"],
   features: ["mermaid"],
   level: 1,
   source: {
     from: "own",
-    cite: "bench/budgets.json bytes.entries, measured by bench/gates/bytes.ts",
+    cite: "each entry built alone by bench/lib/bytes.ts: minified for a browser, Effect outside, gzipped at level 6",
     command: "bun apps/docs/scripts/facts.ts",
     at: value.at
   },
   story:
-    "Bars for each entry's gzipped bytes, a line for its budget: every budget is its first measurement plus a margin, so the bars sit just under the line.",
+    "A bar for each of the eight heaviest entries, the types and the test kits left out: each entry bundled on its own, minified for a browser with Effect outside, and gzipped.",
   format: "mermaid",
   data: [data],
   text: [
     "xychart",
-    "title \"kB gzipped, measured and budgeted\"",
+    "title \"kB gzipped\"",
     `x-axis [${rows.map((r) => name(r.entry)).join(", ")}]`,
-    `bar "measured" [${rows.map((r) => kb(r.measured)).join(", ")}]`,
-    `line "budget" [${rows.map((r) => kb(r.budget)).join(", ")}]`
+    `bar "measured" [${rows.map((r) => kb(r.measured)).join(", ")}]`
   ].join("\n")
 })

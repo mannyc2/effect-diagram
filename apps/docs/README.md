@@ -260,14 +260,11 @@ character` runs `scripts/frame.ts` against `character.frame` in `bench/budgets.j
 
 ## Bytes
 
-Each page has a row in `bench/budgets.json` under `docs.pages`, which `bun run bytes` checks. A page's bytes are its
-HTML, its stylesheet (`site.css`, or `ui.css` on the pages built from the design system) and the scripts it loads (each
-entry and its static imports), gzipped at level 6 and summed; fonts and thumbnails are not counted, nor an island's code
-and state that load on its first use (`dist/pages.json` lists that code as the page's `later`, and the gate searches it
-for Effect UI's development code all the same). A new page's row is its first measurement plus 10%: `bun run bytes
---docs-rows` writes it, and lowers a row its page beats to the same figure. A row falls freely, and rises only through a
-FRICTION.md entry with the measurement. The scripts no page loads up front have their own rows under `docs.chunks`: the
-character's chunk, after idle, and the room's morph, on first use. The build bundles each on its own, the character with
-its own copy of Effect and the morph with the little of the library it needs. Bundled with the pages' entries, the
-character would split the chunks the islands share and add to every island page's first load, and the morph would split
-the room's and put a preload map in the loader every type page loads.
+The build writes each page's files and bytes to `dist/pages.json` and prints the average. A page's bytes are its HTML,
+its stylesheet (`site.css`, or `ui.css` on the pages built from the design system) and the scripts it loads (each entry
+and its static imports), gzipped at level 6 and summed; fonts and thumbnails are not counted, nor an island's code and
+state that load on its first use. They are measured, not gated: there are no byte budgets. The scripts no page loads up
+front are the character's chunk, after idle, and the room's morph, on first use. The build bundles each on its own, the
+character with its own copy of Effect and the morph with the little of the library it needs. Bundled with the pages'
+entries, the character would split the chunks the islands share and add to every island page's first load, and the
+morph would split the room's and put a preload map in the loader every type page loads.

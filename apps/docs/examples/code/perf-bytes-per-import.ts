@@ -1,4 +1,4 @@
-// What each import costs. Every public entry is bundled and gzipped on its own (bench/gates/bytes.ts), so a page
+// What each import costs. Every public entry is bundled and gzipped on its own (bench/lib/bytes.ts), so a page
 // pays only for the entries it imports: the core modules it uses, and one entry per type it draws.
 import * as Schema from "effect/Schema"
 import { dataJson } from "../../src/files.ts"

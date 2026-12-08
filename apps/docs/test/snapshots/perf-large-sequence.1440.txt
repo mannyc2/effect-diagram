@@ -618,7 +618,7 @@ steps/verbs->agent.label Text 84.6 156 start "dangling-ref at /edges/tests->lasw
 steps/agent->page.label Text 84.6 203 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent.label Text 84.6 250 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#2.label Text 84.6 297 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#2.label Text 84.6 344 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#2.label Text 84.6 344 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#3.label Text 84.6 391 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#3.label Text 84.6 438 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#4.label Text 84.6 485 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -626,7 +626,7 @@ steps/verbs->agent#4.label Text 84.6 532 start "dangling-ref at /edges/tests->la
 steps/agent->page#2.label Text 84.6 579 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#2.label Text 84.6 626 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#5.label Text 84.6 673 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#5.label Text 84.6 720 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#5.label Text 84.6 720 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#6.label Text 84.6 767 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#6.label Text 84.6 814 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#7.label Text 84.6 861 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -634,7 +634,7 @@ steps/verbs->agent#7.label Text 84.6 908 start "dangling-ref at /edges/tests->la
 steps/agent->page#3.label Text 84.6 955 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#3.label Text 84.6 1002 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#8.label Text 84.6 1049 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#8.label Text 84.6 1096 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#8.label Text 84.6 1096 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#9.label Text 84.6 1143 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#9.label Text 84.6 1190 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#10.label Text 84.6 1237 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -642,7 +642,7 @@ steps/verbs->agent#10.label Text 84.6 1284 start "dangling-ref at /edges/tests->
 steps/agent->page#4.label Text 84.6 1331 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#4.label Text 84.6 1378 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#11.label Text 84.6 1425 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#11.label Text 84.6 1472 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#11.label Text 84.6 1472 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#12.label Text 84.6 1519 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#12.label Text 84.6 1566 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#13.label Text 84.6 1613 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -650,7 +650,7 @@ steps/verbs->agent#13.label Text 84.6 1660 start "dangling-ref at /edges/tests->
 steps/agent->page#5.label Text 84.6 1707 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#5.label Text 84.6 1754 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#14.label Text 84.6 1801 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#14.label Text 84.6 1848 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#14.label Text 84.6 1848 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#15.label Text 84.6 1895 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#15.label Text 84.6 1942 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#16.label Text 84.6 1989 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -658,7 +658,7 @@ steps/verbs->agent#16.label Text 84.6 2036 start "dangling-ref at /edges/tests->
 steps/agent->page#6.label Text 84.6 2083 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#6.label Text 84.6 2130 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#17.label Text 84.6 2177 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#17.label Text 84.6 2224 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#17.label Text 84.6 2224 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#18.label Text 84.6 2271 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#18.label Text 84.6 2318 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#19.label Text 84.6 2365 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -666,7 +666,7 @@ steps/verbs->agent#19.label Text 84.6 2412 start "dangling-ref at /edges/tests->
 steps/agent->page#7.label Text 84.6 2459 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#7.label Text 84.6 2506 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#20.label Text 84.6 2553 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#20.label Text 84.6 2600 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#20.label Text 84.6 2600 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#21.label Text 84.6 2647 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#21.label Text 84.6 2694 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#22.label Text 84.6 2741 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -674,7 +674,7 @@ steps/verbs->agent#22.label Text 84.6 2788 start "dangling-ref at /edges/tests->
 steps/agent->page#8.label Text 84.6 2835 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#8.label Text 84.6 2882 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#23.label Text 84.6 2929 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#23.label Text 84.6 2976 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#23.label Text 84.6 2976 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#24.label Text 84.6 3023 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#24.label Text 84.6 3070 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#25.label Text 84.6 3117 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -682,7 +682,7 @@ steps/verbs->agent#25.label Text 84.6 3164 start "dangling-ref at /edges/tests->
 steps/agent->page#9.label Text 84.6 3211 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#9.label Text 84.6 3258 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#26.label Text 84.6 3305 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#26.label Text 84.6 3352 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#26.label Text 84.6 3352 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#27.label Text 84.6 3399 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#27.label Text 84.6 3446 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#28.label Text 84.6 3493 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -690,7 +690,7 @@ steps/verbs->agent#28.label Text 84.6 3540 start "dangling-ref at /edges/tests->
 steps/agent->page#10.label Text 84.6 3587 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#10.label Text 84.6 3634 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#29.label Text 84.6 3681 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#29.label Text 84.6 3728 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#29.label Text 84.6 3728 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#30.label Text 84.6 3775 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#30.label Text 84.6 3822 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#31.label Text 84.6 3869 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -698,7 +698,7 @@ steps/verbs->agent#31.label Text 84.6 3916 start "dangling-ref at /edges/tests->
 steps/agent->page#11.label Text 84.6 3963 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#11.label Text 84.6 4010 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#32.label Text 84.6 4057 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#32.label Text 84.6 4104 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#32.label Text 84.6 4104 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#33.label Text 84.6 4151 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#33.label Text 84.6 4198 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#34.label Text 84.6 4245 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -706,7 +706,7 @@ steps/verbs->agent#34.label Text 84.6 4292 start "dangling-ref at /edges/tests->
 steps/agent->page#12.label Text 84.6 4339 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#12.label Text 84.6 4386 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#35.label Text 84.6 4433 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#35.label Text 84.6 4480 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#35.label Text 84.6 4480 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#36.label Text 84.6 4527 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#36.label Text 84.6 4574 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#37.label Text 84.6 4621 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -714,7 +714,7 @@ steps/verbs->agent#37.label Text 84.6 4668 start "dangling-ref at /edges/tests->
 steps/agent->page#13.label Text 84.6 4715 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#13.label Text 84.6 4762 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#38.label Text 84.6 4809 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#38.label Text 84.6 4856 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#38.label Text 84.6 4856 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#39.label Text 84.6 4903 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#39.label Text 84.6 4950 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#40.label Text 84.6 4997 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -722,7 +722,7 @@ steps/verbs->agent#40.label Text 84.6 5044 start "dangling-ref at /edges/tests->
 steps/agent->page#14.label Text 84.6 5091 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#14.label Text 84.6 5138 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#41.label Text 84.6 5185 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#41.label Text 84.6 5232 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#41.label Text 84.6 5232 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#42.label Text 84.6 5279 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#42.label Text 84.6 5326 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#43.label Text 84.6 5373 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -730,7 +730,7 @@ steps/verbs->agent#43.label Text 84.6 5420 start "dangling-ref at /edges/tests->
 steps/agent->page#15.label Text 84.6 5467 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#15.label Text 84.6 5514 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#44.label Text 84.6 5561 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#44.label Text 84.6 5608 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#44.label Text 84.6 5608 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#45.label Text 84.6 5655 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#45.label Text 84.6 5702 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#46.label Text 84.6 5749 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -738,7 +738,7 @@ steps/verbs->agent#46.label Text 84.6 5796 start "dangling-ref at /edges/tests->
 steps/agent->page#16.label Text 84.6 5843 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#16.label Text 84.6 5890 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#47.label Text 84.6 5937 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#47.label Text 84.6 5984 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#47.label Text 84.6 5984 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#48.label Text 84.6 6031 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#48.label Text 84.6 6078 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#49.label Text 84.6 6125 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -746,7 +746,7 @@ steps/verbs->agent#49.label Text 84.6 6172 start "dangling-ref at /edges/tests->
 steps/agent->page#17.label Text 84.6 6219 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#17.label Text 84.6 6266 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#50.label Text 84.6 6313 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#50.label Text 84.6 6360 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#50.label Text 84.6 6360 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#51.label Text 84.6 6407 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#51.label Text 84.6 6454 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#52.label Text 84.6 6501 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -754,7 +754,7 @@ steps/verbs->agent#52.label Text 84.6 6548 start "dangling-ref at /edges/tests->
 steps/agent->page#18.label Text 84.6 6595 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#18.label Text 84.6 6642 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#53.label Text 84.6 6689 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#53.label Text 84.6 6736 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#53.label Text 84.6 6736 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#54.label Text 84.6 6783 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#54.label Text 84.6 6830 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#55.label Text 84.6 6877 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -762,7 +762,7 @@ steps/verbs->agent#55.label Text 84.6 6924 start "dangling-ref at /edges/tests->
 steps/agent->page#19.label Text 84.6 6971 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#19.label Text 84.6 7018 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#56.label Text 84.6 7065 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#56.label Text 84.6 7112 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#56.label Text 84.6 7112 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#57.label Text 84.6 7159 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#57.label Text 84.6 7206 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#58.label Text 84.6 7253 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -770,7 +770,7 @@ steps/verbs->agent#58.label Text 84.6 7300 start "dangling-ref at /edges/tests->
 steps/agent->page#20.label Text 84.6 7347 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#20.label Text 84.6 7394 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#59.label Text 84.6 7441 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#59.label Text 84.6 7488 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#59.label Text 84.6 7488 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#60.label Text 84.6 7535 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#60.label Text 84.6 7582 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#61.label Text 84.6 7629 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -778,7 +778,7 @@ steps/verbs->agent#61.label Text 84.6 7676 start "dangling-ref at /edges/tests->
 steps/agent->page#21.label Text 84.6 7723 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#21.label Text 84.6 7770 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#62.label Text 84.6 7817 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#62.label Text 84.6 7864 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#62.label Text 84.6 7864 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#63.label Text 84.6 7911 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#63.label Text 84.6 7958 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#64.label Text 84.6 8005 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -786,7 +786,7 @@ steps/verbs->agent#64.label Text 84.6 8052 start "dangling-ref at /edges/tests->
 steps/agent->page#22.label Text 84.6 8099 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#22.label Text 84.6 8146 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#65.label Text 84.6 8193 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#65.label Text 84.6 8240 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#65.label Text 84.6 8240 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#66.label Text 84.6 8287 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#66.label Text 84.6 8334 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#67.label Text 84.6 8381 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -794,7 +794,7 @@ steps/verbs->agent#67.label Text 84.6 8428 start "dangling-ref at /edges/tests->
 steps/agent->page#23.label Text 84.6 8475 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#23.label Text 84.6 8522 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#68.label Text 84.6 8569 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#68.label Text 84.6 8616 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#68.label Text 84.6 8616 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#69.label Text 84.6 8663 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#69.label Text 84.6 8710 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#70.label Text 84.6 8757 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -802,7 +802,7 @@ steps/verbs->agent#70.label Text 84.6 8804 start "dangling-ref at /edges/tests->
 steps/agent->page#24.label Text 84.6 8851 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#24.label Text 84.6 8898 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#71.label Text 84.6 8945 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#71.label Text 84.6 8992 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#71.label Text 84.6 8992 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#72.label Text 84.6 9039 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#72.label Text 84.6 9086 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#73.label Text 84.6 9133 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -810,7 +810,7 @@ steps/verbs->agent#73.label Text 84.6 9180 start "dangling-ref at /edges/tests->
 steps/agent->page#25.label Text 84.6 9227 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#25.label Text 84.6 9274 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#74.label Text 84.6 9321 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#74.label Text 84.6 9368 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#74.label Text 84.6 9368 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#75.label Text 84.6 9415 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#75.label Text 84.6 9462 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#76.label Text 84.6 9509 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -818,7 +818,7 @@ steps/verbs->agent#76.label Text 84.6 9556 start "dangling-ref at /edges/tests->
 steps/agent->page#26.label Text 84.6 9603 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#26.label Text 84.6 9650 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#77.label Text 84.6 9697 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#77.label Text 84.6 9744 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#77.label Text 84.6 9744 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#78.label Text 84.6 9791 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#78.label Text 84.6 9838 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#79.label Text 84.6 9885 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -826,7 +826,7 @@ steps/verbs->agent#79.label Text 84.6 9932 start "dangling-ref at /edges/tests->
 steps/agent->page#27.label Text 84.6 9979 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#27.label Text 84.6 10026 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#80.label Text 84.6 10073 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#80.label Text 84.6 10120 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#80.label Text 84.6 10120 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#81.label Text 84.6 10167 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#81.label Text 84.6 10214 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#82.label Text 84.6 10261 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -834,7 +834,7 @@ steps/verbs->agent#82.label Text 84.6 10308 start "dangling-ref at /edges/tests-
 steps/agent->page#28.label Text 84.6 10355 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#28.label Text 84.6 10402 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#83.label Text 84.6 10449 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#83.label Text 84.6 10496 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#83.label Text 84.6 10496 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#84.label Text 84.6 10543 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#84.label Text 84.6 10590 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#85.label Text 84.6 10637 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -842,7 +842,7 @@ steps/verbs->agent#85.label Text 84.6 10684 start "dangling-ref at /edges/tests-
 steps/agent->page#29.label Text 84.6 10731 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#29.label Text 84.6 10778 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#86.label Text 84.6 10825 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#86.label Text 84.6 10872 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#86.label Text 84.6 10872 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#87.label Text 84.6 10919 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#87.label Text 84.6 10966 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#88.label Text 84.6 11013 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -850,7 +850,7 @@ steps/verbs->agent#88.label Text 84.6 11060 start "dangling-ref at /edges/tests-
 steps/agent->page#30.label Text 84.6 11107 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#30.label Text 84.6 11154 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#89.label Text 84.6 11201 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#89.label Text 84.6 11248 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#89.label Text 84.6 11248 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#90.label Text 84.6 11295 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#90.label Text 84.6 11342 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#91.label Text 84.6 11389 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -858,7 +858,7 @@ steps/verbs->agent#91.label Text 84.6 11436 start "dangling-ref at /edges/tests-
 steps/agent->page#31.label Text 84.6 11483 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#31.label Text 84.6 11530 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#92.label Text 84.6 11577 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#92.label Text 84.6 11624 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#92.label Text 84.6 11624 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#93.label Text 84.6 11671 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#93.label Text 84.6 11718 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#94.label Text 84.6 11765 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -866,7 +866,7 @@ steps/verbs->agent#94.label Text 84.6 11812 start "dangling-ref at /edges/tests-
 steps/agent->page#32.label Text 84.6 11859 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#32.label Text 84.6 11906 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#95.label Text 84.6 11953 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#95.label Text 84.6 12000 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#95.label Text 84.6 12000 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#96.label Text 84.6 12047 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#96.label Text 84.6 12094 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#97.label Text 84.6 12141 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -874,7 +874,7 @@ steps/verbs->agent#97.label Text 84.6 12188 start "dangling-ref at /edges/tests-
 steps/agent->page#33.label Text 84.6 12235 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#33.label Text 84.6 12282 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#98.label Text 84.6 12329 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#98.label Text 84.6 12376 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#98.label Text 84.6 12376 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#99.label Text 84.6 12423 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#99.label Text 84.6 12470 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#100.label Text 84.6 12517 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -882,7 +882,7 @@ steps/verbs->agent#100.label Text 84.6 12564 start "dangling-ref at /edges/tests
 steps/agent->page#34.label Text 84.6 12611 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#34.label Text 84.6 12658 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#101.label Text 84.6 12705 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#101.label Text 84.6 12752 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#101.label Text 84.6 12752 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#102.label Text 84.6 12799 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#102.label Text 84.6 12846 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#103.label Text 84.6 12893 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -890,7 +890,7 @@ steps/verbs->agent#103.label Text 84.6 12940 start "dangling-ref at /edges/tests
 steps/agent->page#35.label Text 84.6 12987 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#35.label Text 84.6 13034 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#104.label Text 84.6 13081 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#104.label Text 84.6 13128 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#104.label Text 84.6 13128 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#105.label Text 84.6 13175 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#105.label Text 84.6 13222 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#106.label Text 84.6 13269 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -898,7 +898,7 @@ steps/verbs->agent#106.label Text 84.6 13316 start "dangling-ref at /edges/tests
 steps/agent->page#36.label Text 84.6 13363 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#36.label Text 84.6 13410 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#107.label Text 84.6 13457 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#107.label Text 84.6 13504 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#107.label Text 84.6 13504 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#108.label Text 84.6 13551 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#108.label Text 84.6 13598 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#109.label Text 84.6 13645 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
@@ -906,7 +906,7 @@ steps/verbs->agent#109.label Text 84.6 13692 start "dangling-ref at /edges/tests
 steps/agent->page#37.label Text 84.6 13739 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
 steps/page->agent#37.label Text 84.6 13786 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#110.label Text 84.6 13833 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
-steps/verbs->agent#110.label Text 84.6 13880 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/verbs->agent#110.label Text 84.6 13880 start "12 nodes, 11 edges, 0 groups: no problems" widths=270.2 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#111.label Text 84.6 13927 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
 steps/verbs->agent#111.label Text 84.6 13974 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text
 steps/agent->verbs#112.label Text 84.6 14021 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text

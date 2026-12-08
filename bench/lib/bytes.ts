@@ -2,8 +2,8 @@
  * One page's bytes, as today's bench/bytes.ts and research/baseline/measure.ts weigh them: Bun.build, minified, for
  * a browser, with the external modules left out; chunk names rewritten from the modules each holds (today's
  * bench/chunks.ts), so the same files weigh the same from any folder; each chunk a page loads at first (the entry's
- * chunk and its static imports) gzipped at level 6 and summed. The metafile's inputs come back too, so a gate can
- * say which modules a page holds (no effect/Schema on a draw-only page).
+ * chunk and its static imports) gzipped at level 6 and summed. The metafile's inputs come back too, so a caller can
+ * say which modules a page holds.
  */
 import { createHash } from "node:crypto"
 import * as path from "node:path"
@@ -25,10 +25,8 @@ export interface BuildOptions {
   readonly target?: "browser" | "bun"
 }
 
-/** Effect outside, Effect UI with it (effect/ui since 4.2.0): the figures the budgets were measured with. */
+/** Effect outside, Effect UI with it (effect/ui since 4.2.0): how the yardstick and the docs weigh an entry. */
 export const OUTSIDE: ReadonlyArray<string> = ["effect", "effect/*"]
-/** Effect inside (what a reader downloads), Effect UI with it now that it ships inside `effect`. */
-export const EFFECT_INSIDE: ReadonlyArray<string> = []
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
 
@@ -96,11 +94,6 @@ export const build = async (file: string, options: BuildOptions): Promise<Built>
   return { minified, gzipped, chunks: loaded.size, modules: inputs.length, inputs }
 }
 
-/** Effect's Schema modules (Schema, SchemaAST, JsonSchema, internal/schema/*, ...) and Optic, among a build's inputs. */
-export const schemaModules = (inputs: ReadonlyArray<string>): ReadonlyArray<string> =>
-  inputs.filter((input) =>
-    /node_modules\/effect\/dist\/(?:[^/]*\/)*[^/]*schema[^/]*\.js$/i.test(input) ||
-    /node_modules\/effect\/dist\/(?:[^/]*\/)*schema\//i.test(input)
-  )
+/** Effect's Optic modules among a build's inputs. */
 export const opticModules = (inputs: ReadonlyArray<string>): ReadonlyArray<string> =>
   inputs.filter((input) => /node_modules\/effect\/dist\/(?:.*\/)?Optic[^/]*\.js$/.test(input))

@@ -23,34 +23,11 @@ interface Plant {
   readonly apply: (at: (file: string) => string) => void
   /** The line the stage must print. */
   readonly expect: RegExp
-  /** Runs before the stage (a lock, say). */
-  readonly before?: ReadonlyArray<ReadonlyArray<string>>
   /** Runs in place of `bench/ready.ts --only <stage>`: a gate outside ready, such as a stage of bench/release.ts. */
   readonly command?: ReadonlyArray<string>
 }
 
-const budgetsJson = budgets()
-const stepRow: number = budgetsJson.lines.steps["2 Model"].budget
-/** ./Fit's byte row and sharing-headroom allowance (matches bench/gates/bytes.ts). */
-const fitBudget: number = budgetsJson.bytes.entries["./Fit"].budget
-const fitRow: string = fitBudget.toLocaleString("en-US")
-const fitAllowed: string = Math.max(fitBudget + 500, Math.ceil(fitBudget * 1.05)).toLocaleString("en-US")
-
-/** The character's chunk row (step 14), read as the other rows are, so a raise through FRICTION.md moves the plant. */
-const chunkRow: string = budgetsJson.docs.chunks.character.budget.toLocaleString("en-US")
-const galleryRow: string = budgetsJson.docs.pages["/gallery"].budget.toLocaleString("en-US")
-/** Letters gzip can barely shrink: a 32-bit xorshift's, exact in JavaScript's integer operations. */
-const letters = (length: number): string => {
-  let x = 2463534242
-  let out = ""
-  for (let i = 0; i < length; i++) {
-    x ^= x << 13
-    x ^= x >>> 17
-    x ^= x << 5
-    out += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[(x >>> 0) % 62]
-  }
-  return out
-}
+const stepRow: number = budgets().lines.steps["2 Model"].budget
 /** Replaces text in a scratch file, failing loudly when the text is gone (the plant would plant nothing). */
 const edit = (file: string, from: string, to: string): void => {
   const text = fs.readFileSync(file, "utf8")
@@ -61,19 +38,6 @@ const edit = (file: string, from: string, to: string): void => {
 const write = (file: string, text: string): void => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, text)
-}
-const exportsAdd = (at: (file: string) => string, subpath: string, source: string): void => {
-  const file = at("packages/effect-diagram/package.json")
-  const json = JSON.parse(fs.readFileSync(file, "utf8"))
-  json.exports = {
-    ...json.exports,
-    [subpath]: {
-      "@effect-diagram/source": source,
-      types: source.replace("./src/", "./dist/").replace(/\.ts$/, ".d.ts"),
-      default: source.replace("./src/", "./dist/").replace(/\.ts$/, ".js")
-    }
-  }
-  fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
 }
 
 const PLANTS: ReadonlyArray<Plant> = [
@@ -151,78 +115,6 @@ const PLANTS: ReadonlyArray<Plant> = [
         Array.from({ length: stepRow + 1 }, (_, i) => `export const v${i} = ${i}`).join("\n") + "\n"
       ),
     expect: new RegExp(`lines: FAIL step 2 Model: [\\d,]+ code lines > ${stepRow.toLocaleString("en-US")}`)
-  },
-  {
-    name: `entry over its byte budget (./Fit, ${fitRow} B)`,
-    stage: "bytes",
-    apply: (at) => {
-      write(at("packages/effect-diagram/src/Fit.ts"), `export const planted = "${letters(6000)}"\n`)
-      exportsAdd(at, "./Fit", "./src/Fit.ts")
-    },
-    expect: new RegExp(`bytes: FAIL entry \\./Fit: [\\d,]+ B gzip > ${fitAllowed} \\(row ${fitRow}\\)`)
-  },
-  {
-    name: "entry missing from budgets.json",
-    stage: "bytes",
-    apply: (at) => {
-      write(at("packages/effect-diagram/src/Planted.ts"), "export const planted = 1\n")
-      exportsAdd(at, "./Planted", "./src/Planted.ts")
-    },
-    expect:
-      /bytes: FAIL entry \.\/Planted \(packages\/effect-diagram\/src\/Planted\.ts\) has no row in bench\/budgets\.json/
-  },
-  {
-    name: "effect/Schema on a draw-only page",
-    stage: "bytes",
-    before: [[process.execPath, "bench/gates/bytes.ts", "--lock"]],
-    apply: (at) =>
-      write(
-        at("bench/fixtures/pie-draw.ts"),
-        "import * as Schema from \"effect/Schema\"\n\nexport const page = Schema.decodeUnknownSync(Schema.Struct({ slices: Schema.Array(Schema.Number) }))({ slices: [1, 2] })\n"
-      ),
-    expect: /bytes: FAIL page pie page, draw only: \d+ effect\/Schema modules on a draw-only page/
-  },
-  {
-    // Step 13's docs rows: a page whose stylesheet grew past its row's 10% headroom.
-    name: "docs page over its byte budget",
-    stage: "bytes",
-    apply: (at) => fs.appendFileSync(at("apps/docs/src/style.css"), `.planted-${letters(4000)} { color: red; }\n`),
-    expect: /bytes: FAIL docs page \/[\w/.-]*: [\d,]+ B gzip > [\d,]+/
-  },
-  {
-    name: "docs page with no row in budgets.json",
-    stage: "bytes",
-    apply: (at) => {
-      const file = at("bench/budgets.json")
-      const json = JSON.parse(fs.readFileSync(file, "utf8"))
-      delete json.docs.pages["/play"]
-      fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
-    },
-    expect: /bytes: FAIL docs page \/play has no row in bench\/budgets\.json docs\.pages/
-  },
-  {
-    // The docs bundle Effect UI without the `production` condition: its development checks come in.
-    name: "Effect UI's development code in a docs page",
-    stage: "bytes",
-    apply: (at) => {
-      const file = at("apps/docs/src/build.ts")
-      fs.writeFileSync(
-        file,
-        fs.readFileSync(file, "utf8").replace(`"@effect-diagram/source", "production"`, `"@effect-diagram/source"`)
-      )
-    },
-    expect: /bytes: FAIL docs page \/[\w/.-]*: assets\/[\w.-]+\.js holds Effect UI's development checks/
-  },
-  {
-    // The gallery's island loads on first use, outside the page's weighed files: its scripts are searched all the same.
-    name: "Effect UI's development code in an island that loads on first use",
-    stage: "bytes",
-    apply: (at) =>
-      fs.appendFileSync(
-        at("apps/docs/src/islands/Gallery.ts"),
-        ";(globalThis as any).planted = \"unmounted and mounted again in the same flush\"\n"
-      ),
-    expect: /bytes: FAIL docs page \/gallery: assets\/[\w.-]+\.js holds Effect UI's development checks/
   },
   {
     name: "module-level call without /*#__PURE__*/, and an unmarked argument call inside a marked one",
@@ -373,50 +265,6 @@ const PLANTS: ReadonlyArray<Plant> = [
     expect: /release: FAIL character a frame, the median: [\d.]+ ms <= 0\.0020 \(2 x 0\.0010\)/
   },
   {
-    name: "character: its chunk over its byte row",
-    stage: "bytes",
-    // 40,000 letters from a 32-bit xorshift gzip to about 30 KB, past the row's 10% headroom over a chunk of this
-    // size. (A linear congruential generator in floating point would not do: its products pass 2^53, so its letters
-    // fall into a cycle, and 200,000 of them gzip to 13 KB.)
-    apply: (at) =>
-      fs.appendFileSync(at("apps/docs/src/character/main.ts"), `;(globalThis as any).planted = "${letters(40000)}"\n`),
-    expect: new RegExp(`bytes: FAIL docs chunk character: [\\d,]+ B gzip > ${chunkRow}`)
-  },
-  {
-    name: "character: its chunk with no row in budgets.json",
-    stage: "bytes",
-    apply: (at) => {
-      const file = at("bench/budgets.json")
-      const json = JSON.parse(fs.readFileSync(file, "utf8"))
-      delete json.docs.chunks.character
-      fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
-    },
-    expect: /bytes: FAIL docs chunk character has no row in bench\/budgets\.json docs\.chunks/
-  },
-  {
-    // The character is bundled on its own: without the `production` condition, Effect UI's development checks.
-    name: "character: Effect UI's development code in its chunk",
-    stage: "bytes",
-    apply: (at) =>
-      edit(
-        at("apps/docs/src/build.ts"),
-        "  splitting: false,\n",
-        "  splitting: false,\n  conditions: [\"@effect-diagram/source\"],\n"
-      ),
-    expect: /bytes: FAIL docs chunk character: assets\/character\.js holds Effect UI's development checks/
-  },
-  {
-    name: "character: loaded with the page instead of after idle",
-    stage: "bytes",
-    apply: (at) =>
-      edit(
-        at("apps/docs/src/build.ts"),
-        "`import { asked, onFirstUse } from \"../src/islands/load.ts\"\\nonFirstUse(\"Gallery\"",
-        "`import \"../src/character/main.ts\"\\nimport { asked, onFirstUse } from \"../src/islands/load.ts\"\\nonFirstUse(\"Gallery\""
-      ),
-    expect: new RegExp(`bytes: FAIL docs page /gallery: [\\d,]+ B gzip > ${galleryRow}`)
-  },
-  {
     name: "public-surface change without an updated API report",
     stage: "api",
     apply: (at) => fs.appendFileSync(at("packages/effect-diagram/src/index.ts"), "export const planted = 1\n"),
@@ -474,7 +322,6 @@ const results: Array<{ name: string; ok: boolean; line: string }> = []
 for (const plant of PLANTS) {
   if (only !== undefined && !plant.name.includes(only)) continue
   plant.apply(at)
-  for (const cmd of plant.before ?? []) sh(cmd, scratch, env)
   const ran = sh(
     plant.command ?? [process.execPath, "bench/ready.ts", "--only", plant.stage, ...(plant.args ?? [])],
     scratch,

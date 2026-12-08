@@ -8,7 +8,7 @@
  * and the guides' pages, and /design) load its stylesheet, assets/ui.css, and the scripts of the masonry and the room
  * where they have them.
  *
- * dist/pages.json maps each page to the files it loads, for the bytes gate (bench/gates/bytes.ts --docs).
+ * dist/pages.json maps each page to the files it loads and their gzipped bytes.
  */
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Problem from "effect-diagram/Problem"
@@ -953,18 +953,17 @@ for (const font of ["geist-sub.woff2", "geist-latin.woff2", "geist-mono-latin.wo
 copyFileSync(join(appDir, "src/ui/fonts/fraunces-display.woff2"), join(dist, "assets/fonts/fraunces-display.woff2"))
 copyFileSync(join(appDir, "src/ui/fonts/OFL.txt"), join(dist, "assets/fonts/fraunces-OFL.txt"))
 
-// The manifest: each page's files (its HTML, the stylesheet, every script it loads, followed through static imports),
-// and as `later` the scripts it loads on first use (followed through dynamic imports too), which the bytes gate
-// searches for development code but does not weigh.
-const imports = (file: string, dynamic: boolean): ReadonlyArray<string> =>
+// The manifest: each page's files (its HTML, the stylesheet, every script it loads, followed through static imports)
+// and its bytes, those files gzipped at level 6 and summed (scripts/lazy.ts reads the playground's).
+const imports = (file: string): ReadonlyArray<string> =>
   [...readFileSync(join(dist, "assets", file), "utf8").matchAll(/(?:from|import)\s*(\(\s*)?"\.\/([^"]+\.js)"/g)]
-    .filter((m) => dynamic || m[1] === undefined).map((m) => m[2]!)
-const closure = (names: ReadonlyArray<string>, dynamic = false): ReadonlyArray<string> => {
+    .filter((m) => m[1] === undefined).map((m) => m[2]!)
+const closure = (names: ReadonlyArray<string>): ReadonlyArray<string> => {
   const seen = new Set<string>()
   const visit = (file: string): void => {
     if (seen.has(file)) return
     seen.add(file)
-    for (const next of imports(file, dynamic)) visit(next)
+    for (const next of imports(file)) visit(next)
   }
   for (const name of names) visit(`${name}.js`)
   return [...seen].sort()
@@ -972,15 +971,9 @@ const closure = (names: ReadonlyArray<string>, dynamic = false): ReadonlyArray<s
 const gzip = (file: string): number => Bun.gzipSync(readFileSync(join(dist, file)), { level: 6 }).length
 const pages = Object.fromEntries(routes.map((r) => {
   const files = [r.file, r.stylesheet ?? "assets/site.css", ...closure(r.entries).map((f) => `assets/${f}`)]
-  const later = closure(r.entries, true).map((f) => `assets/${f}`).filter((f) => !files.includes(f))
-  return [r.path, { files, bytes: files.reduce((sum, f) => sum + gzip(f), 0), ...(later.length > 0 ? { later } : {}) }]
+  return [r.path, { files, bytes: files.reduce((sum, f) => sum + gzip(f), 0) }]
 }))
-// The scripts no page loads up front, each weighed as a page's scripts are (its file and its static imports): the
-// character's, after idle, and the room's morph, on first use.
-const chunks = Object.fromEntries(
-  ["character", Room.morphEntry].map((name) => [name, { files: closure([name]).map((f) => `assets/${f}`) }])
-)
-write("pages.json", `${JSON.stringify({ commit: site.commit, pages, chunks }, null, 2)}\n`)
+write("pages.json", `${JSON.stringify({ commit: site.commit, pages }, null, 2)}\n`)
 
 const total = Object.values(pages).reduce((sum, p) => sum + p.bytes, 0)
 console.log(

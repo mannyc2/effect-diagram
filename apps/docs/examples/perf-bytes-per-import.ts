@@ -16,12 +16,12 @@ export default Example.make({
   level: 1,
   source: {
     from: "own",
-    cite: "bench/budgets.json bytes.entries: each entry gzipped, as bench/gates/bytes.ts last measured it",
+    cite: "each entry built alone by bench/lib/bytes.ts: minified for a browser, Effect outside, gzipped at level 6",
     command: "bun --conditions=@effect-diagram/source apps/docs/scripts/features.ts",
     at
   },
   story:
-    `Gzipped kB per public entry, bundled one at a time: ${modules.length} core modules and the ${types.length} type entries the bytes gate has measured. A page pays for the modules it imports and for each type it draws, never for the rest.`,
+    `Gzipped kB per public entry, bundled one at a time: ${modules.length} core modules and the ${types.length} type entries. A page pays for the modules it imports and for each type it draws, never for the rest.`,
   // Small cells omit values that do not fit, reported as `omitted`.
   problems: ["omitted"],
   format: "mermaid",

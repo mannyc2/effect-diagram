@@ -222,14 +222,13 @@ if (ok(M.bytes)) {
   )
   out(
     table(
-      ["row", "kind", "gzipped", "minified", "chunks", "budget (budgets.json)", "note"],
+      ["row", "kind", "gzipped", "minified", "chunks", "note"],
       M.bytes.rows.map((r: any) => [
         r.name,
         r.kind,
         r.gzipped === undefined ? "failed" : n(r.gzipped),
         n(r.minified),
         n(r.chunks),
-        r.budget === null || r.budget === undefined ? "" : n(r.budget),
         [
           r.outside ? `outside: ${r.outside}` : "",
           r.target === "bun" ? "built for bun" : "",

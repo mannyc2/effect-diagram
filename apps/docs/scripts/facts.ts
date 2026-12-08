@@ -11,6 +11,8 @@ import { execFileSync, execSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
+import { build, OUTSIDE } from "../../../bench/lib/bytes.ts"
+import { entries, SOURCE } from "../../../bench/lib/workspace.ts"
 
 const repo = join(import.meta.dir, "../../..")
 const lib = join(repo, "packages/effect-diagram")
@@ -70,12 +72,21 @@ const corpus = readdirSync(corpusDir).filter((f) => f.endsWith("-docs.json")).so
 }))
 save("corpus.json", { command: "the entries of packages/effect-diagram/test/corpus/*-docs.json", corpus })
 
-// The bytes gate's rows: each entry's budget and its last measurement.
-const budgets = JSON.parse(readFileSync(join(repo, "bench/budgets.json"), "utf8"))
-const rows = Object.entries(budgets.bytes.entries as Record<string, { budget: number; measured?: number }>)
-  .filter(([name, row]) => (name === "." || name.startsWith("./")) && row.measured !== undefined)
-  .map(([name, row]) => ({ entry: name, budget: row.budget, measured: row.measured }))
-save("bytes.json", { command: "bench/budgets.json bytes.entries, measured by bun bench/gates/bytes.ts", rows })
+// Each entry's gzipped bytes, built alone by bench/lib/bytes.ts (minified for a browser, Effect outside, gzip level 6),
+// but the entries no page loads: those the yardstick's config calls outside (the bins' and the test kits').
+const outside = (JSON.parse(readFileSync(join(repo, "bench/configs/rewrite.json"), "utf8")) as {
+  readonly bytes: { readonly outside: Readonly<Record<string, string>> }
+}).bytes.outside
+const rows: Array<{ readonly entry: string; readonly measured: number }> = []
+for (const entry of entries()) {
+  if (entry.subpath in outside) continue
+  const { gzipped } = await build(entry.file, { external: OUTSIDE, conditions: [SOURCE] })
+  rows.push({ entry: entry.subpath, measured: gzipped })
+}
+save("bytes.json", {
+  command: "bench/lib/bytes.ts build of each entry a page can load (bench/configs/rewrite.json bytes.outside left out)",
+  rows
+})
 
 // The package's entry points other than the 33 types, and its peers.
 const pkg = JSON.parse(readFileSync(join(lib, "package.json"), "utf8"))

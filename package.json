@@ -17,7 +17,6 @@
     "test": "vitest run",
     "laws": "vitest run --project laws",
     "lines": "bun bench/gates/lines.ts",
-    "bytes": "bun bench/gates/bytes.ts",
     "pure": "bun bench/gates/pure.ts",
     "build": "bun bench/build.ts",
     "api": "bun bench/gates/api.ts",

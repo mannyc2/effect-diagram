@@ -1,5 +1,5 @@
 # Every pull request and every push to main or rewrite: `bun run ready` on Effect 4.2.0 (types, lint, tests, laws,
-# the removed paths, lines, bytes, PURE marks, the API report and check-packed), and r11's render audit in Chrome
+# the removed paths, lines, PURE marks, the API report and check-packed), and r11's render audit in Chrome
 # (width and looks; it reports unsupported until a type draws). Nothing here publishes. The Effect-main job ended
 # when Effect 4.2.0 shipped; bench/effect-main.ts is now a manual check.
 name: CI

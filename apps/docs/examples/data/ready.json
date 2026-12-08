@@ -1,5 +1,5 @@
 {
-  "at": "4f0f360b",
+  "at": "909d7af5",
   "command": "the STAGES of bench/ready.ts",
   "stages": [
     "types",
@@ -8,7 +8,6 @@
     "laws",
     "gone",
     "lines",
-    "bytes",
     "pure",
     "api",
     "packed"

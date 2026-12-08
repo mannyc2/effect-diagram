@@ -140,13 +140,13 @@ const outs = (name: string, ns: ReadonlyArray<number> | undefined) => {
   return ""
 }
 /** `x` or `y` when SVG can't draw a mark's place, else "". */
-const place = (m: Scene.Rect | Scene.Text | Scene.Icon) => out("x", m.x) || out("y", m.y)
+const place = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon) => out("x", m.x) || out("y", m.y)
 
 /** The field of a mark's own kind holding a number SVG can't draw, else "". A kind added fails to compile here. */
 // dprint-ignore: one kind a line
 const own = (m: Scene.Mark): string => {
   switch (m._tag) {
-    case "Rect": return place(m) || out("width", m.width) || out("height", m.height) || out("radius", m.radius)
+    case "Rect": case "Image": return place(m) || out("width", m.width) || out("height", m.height) || out("radius", m.radius)
     case "Ellipse": return out("cx", m.cx) || out("cy", m.cy) || out("rx", m.rx) || out("ry", m.ry)
     case "Path": return outs("outline", m.outline.points)
     case "Text": return place(m) || outs("text width", m.widths) || out("font size", m.font.size) ||

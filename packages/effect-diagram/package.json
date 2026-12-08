@@ -35,6 +35,11 @@
       "types": "./dist/Agent.d.ts",
       "default": "./dist/Agent.js"
     },
+    "./Assets": {
+      "@effect-diagram/source": "./src/Assets.ts",
+      "types": "./dist/Assets.d.ts",
+      "default": "./dist/Assets.js"
+    },
     "./Cli": {
       "@effect-diagram/source": "./src/Cli.ts",
       "types": "./dist/Cli.d.ts",

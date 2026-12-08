@@ -11,7 +11,8 @@ export const CODES = [
   "syntax", "unsupported", "lossy",
   "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine",
   "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks",
-  "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area"
+  "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area",
+  "missing-image"
 ] as const
 
 /** A range in source text; lines and columns count from 1. */

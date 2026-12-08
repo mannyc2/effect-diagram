@@ -352,4 +352,38 @@ describe("DiagramView, Responsive and Figure", () => {
       expect(card?.querySelector(`[data-mark="photo"]`)).not.toBeNull()
       expect(doc.querySelector(`g[data-group="hud"] [data-mark="title"]`)?.closest("g[data-camera]")).toBeNull()
     })))
+
+  it.effect("draws a picture cut by CSS inset(), never a shared clip id, and a placeholder for an asset", () =>
+    run(Effect.gen(function*() {
+      const photo = (id: string, href: string): Scene.Mark => ({
+        _tag: "Image",
+        id,
+        role: "node",
+        x: 10,
+        y: 20,
+        width: 100,
+        height: 100,
+        href,
+        radius: 8,
+        natural: { width: 400, height: 200 },
+        alt: "A cat"
+      })
+      const scene = Scene.overlay(Scene.empty(200, 160), [
+        photo("cat", "https://example.test/cat.png"),
+        photo("logo", "asset:logo")
+      ])
+      const doc = parse(yield* server((h) => DiagramView(h, scene)))
+      const cat = doc.querySelector(`image[data-mark="cat"]`)
+      expect(["x", "width", "href", "preserveAspectRatio", "aria-label"].map((k) => cat?.getAttribute(k))).toEqual([
+        "-40",
+        "200",
+        "https://example.test/cat.png",
+        "none",
+        "A cat"
+      ])
+      expect(cat?.getAttribute("style")).toContain("clip-path:inset(0px 50px 0px 50px round 8px)")
+      expect(doc.querySelector("clipPath")).toBeNull()
+      const logo = doc.querySelector(`[data-mark="logo"]`)
+      expect([logo?.tagName.toLowerCase(), logo?.getAttribute("stroke-dasharray")]).toEqual(["rect", "4 4"])
+    })))
 })

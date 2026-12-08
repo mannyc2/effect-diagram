@@ -27,16 +27,36 @@ const PAINT_DISCRETE = ["fill", "stroke", "head", "tail"] as const
 const FONT = ["family", "size", "weight", "style", "lineHeight"] as const
 const OPTS: unique symbol = /*#__PURE__*/ Symbol.for("effect-diagram/Motion/options")
 
+/** A weighted mean of what `get` reads off each peer, `fb` when none has it. */
+const avg = <A>(list: ReadonlyArray<readonly [A, number]>, get: (x: A) => number | undefined, fb: number) => {
+  let [sum, ws] = [0, 0]
+  for (const [o, w] of list) {
+    const v = get(o)
+    if (v !== undefined) [sum, ws] = [sum + v * w, ws + w]
+  }
+  return ws === 0 ? fb : sum / ws
+}
+
+/** An image's box, corners and focus across its peers that are images, `t` (its transform) on top: the focus pans. */
+const imageMix = (base: Scene.Image, peers: ReadonlyArray<readonly [Mark, number]>, t: object): Scene.Image => {
+  const is = Array.filter(peers, (e): e is readonly [Scene.Image, number] => e[0]._tag === "Image")
+  const f = (k: "x" | "y" | "width" | "height") => avg(is, (o) => o[k], base[k])
+  const has = (k: "radius" | "focus") => base[k] !== undefined || Array.some(is, ([o]) => o[k] !== undefined)
+  const focus = (k: 0 | 1) => avg(is, (o) => o.focus?.[k] ?? 0.5, base.focus?.[k] ?? 0.5)
+  return {
+    ...base,
+    x: f("x"),
+    y: f("y"),
+    width: f("width"),
+    height: f("height"),
+    ...(has("radius") && { radius: avg(is, (o) => o.radius ?? 0, base.radius ?? 0) }),
+    ...(has("focus") && { focus: [focus(0), focus(1)] }),
+    ...t
+  }
+}
+
 /** Blends one mark's numeric geometry and `transform` across weighted peer marks; shared by `Motion` and `Drag.between`. */
 export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number]>, withTransform = true): Mark => {
-  const avg = <A>(list: ReadonlyArray<readonly [A, number]>, get: (x: A) => number | undefined, fb: number) => {
-    let [sum, ws] = [0, 0]
-    for (const [o, w] of list) {
-      const v = get(o)
-      if (v !== undefined) [sum, ws] = [sum + v * w, ws + w]
-    }
-    return ws === 0 ? fb : sum / ws
-  }
   const hasT = withTransform && (base.transform !== undefined || Array.some(peers, ([o]) => o.transform !== undefined))
   const atM = (i: 0 | 1 | 2 | 3 | 4 | 5) => avg(peers, (o) => (o.transform ?? ID)[i], (base.transform ?? ID)[i])
   const t: { readonly transform?: Scene.Matrix } = hasT
@@ -59,6 +79,8 @@ export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number
         ...t
       }
     }
+    case "Image":
+      return imageMix(base, peers, t)
     case "Ellipse": {
       const es = peers.filter((e): e is readonly [Scene.Ellipse, number] => e[0]._tag === "Ellipse")
       const f = (k: "cx" | "cy" | "rx" | "ry") => avg(es, (o) => o[k], base[k])
@@ -209,6 +231,8 @@ const tweenOf = (a: Mark, b: Mark): Tween => {
     ? textTween(a, b)
     : a._tag === "Icon" && b._tag === "Icon"
     ? (a.name === b.name ? painted(a, b, (p) => two(b, p)) : crossFade(a, b, (m, p) => two(m, p)))
+    : a._tag === "Image" && b._tag === "Image"
+    ? (samePicture(a, b) ? painted(a, b, (p) => two(b, p)) : crossFade(a, b, (m, p) => two(m, p)))
     : isShape(a) && isShape(b)
     ? morph(a, b)
     : crossFade(a, b)
@@ -217,20 +241,37 @@ const tweenOf = (a: Mark, b: Mark): Tween => {
     : after(t, (m, p) => ({ ...m, transform: Scene.mixMatrix(a.transform ?? ID, b.transform ?? ID, p) }))
 }
 
-/** Whether a pair's mark stays where it is: same kind, transform and box (and corners, points, words or glyph). */
+/** Whether two images show one picture the same way: the same address and fit. */
+const samePicture = (a: Scene.Image, b: Scene.Image) => a.href === b.href && (a.fit ?? "cover") === (b.fit ?? "cover")
+
+/** Whether two images show one picture alike in their box: the same picture, corners and focus. */
+const sameView = (a: Scene.Image, b: Scene.Image) =>
+  samePicture(a, b) && (a.radius ?? 0) === (b.radius ?? 0) && sameList(a.focus, b.focus)
+
+/** Whether two marks of one kind draw alike within their box: corners, points, words, glyph or picture. */
+const alike = (a: Mark, b: Mark): boolean => {
+  switch (a._tag) {
+    case "Rect":
+      return b._tag === "Rect" && (a.radius ?? 0) === (b.radius ?? 0)
+    case "Ellipse":
+      return true
+    case "Path":
+      return b._tag === "Path" && a.outline.closed === b.outline.closed && sameList(a.outline.points, b.outline.points)
+    case "Text":
+      return b._tag === "Text" && sameList(a.lines, b.lines) && a.anchor === b.anchor
+    case "Icon":
+      return b._tag === "Icon" && a.name === b.name && a.size === b.size
+    case "Image":
+      return b._tag === "Image" && sameView(a, b)
+  }
+}
+
+/** Whether a pair's mark stays where it is: same kind, transform and box, and drawn alike within it. */
 const still = (a: Mark, b: Mark): boolean => {
   if (a._tag !== b._tag || !sameList(a.transform, b.transform)) return false
   const [p, q] = [Scene.bounds([a]), Scene.bounds([b])]
   if (p.x !== q.x || p.y !== q.y || p.width !== q.width || p.height !== q.height) return false
-  return a._tag === "Rect" && b._tag === "Rect"
-    ? (a.radius ?? 0) === (b.radius ?? 0)
-    : a._tag === "Path" && b._tag === "Path"
-    ? a.outline.closed === b.outline.closed && sameList(a.outline.points, b.outline.points)
-    : a._tag === "Text" && b._tag === "Text"
-    ? sameList(a.lines, b.lines) && a.anchor === b.anchor
-    : a._tag === "Icon" && b._tag === "Icon"
-    ? a.name === b.name && a.size === b.size
-    : true
+  return alike(a, b)
 }
 
 // Transitions -------------------------------------------------------------------------------------------------------

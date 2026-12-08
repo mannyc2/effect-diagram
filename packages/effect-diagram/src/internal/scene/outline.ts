@@ -111,9 +111,9 @@ const cubic = (p: ReadonlyArray<number>, seg: number, t: number) => {
 }
 export const segmentsOf = (o: Outline) => Math.max(0, Math.floor((o.points.length - 2) / 6))
 
-/** The box of a mark drawn as one: a rectangle, a text or an icon. */
-const square = (m: Scene.Rect | Scene.Text | Scene.Icon): Box =>
-  m._tag === "Rect" ? m : m._tag === "Text" ? textBox(m) : { ...m, width: m.size, height: m.size }
+/** The box of a mark drawn as one: a rectangle, an image, a text or an icon. */
+const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box =>
+  m._tag === "Rect" || m._tag === "Image" ? m : m._tag === "Text" ? textBox(m) : { ...m, width: m.size, height: m.size }
 
 /** Any mark as an outline with `segments` cubic segments, for morphing; rectangles keep their round corners. */
 export const outline = (mark: Mark, segments?: number): Outline => {
@@ -131,7 +131,13 @@ export const outline = (mark: Mark, segments?: number): Outline => {
       cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy]
   } else {
     const b = square(mark)
-    points = rectOutline(b.x, b.y, b.width, b.height, mark._tag === "Rect" ? mark.radius ?? 0 : 0)
+    points = rectOutline(
+      b.x,
+      b.y,
+      b.width,
+      b.height,
+      mark._tag === "Rect" || mark._tag === "Image" ? mark.radius ?? 0 : 0
+    )
   }
   while (
     segments !== undefined && Number.isFinite(segments) && points.length >= 8 && (points.length - 2) / 6 < segments
@@ -372,5 +378,5 @@ export const move = (m: Mark, dx: number, dy: number): Mark => {
       outline: { ...m.outline, points: Array.map(m.outline.points, (v, i) => v + (i % 2 === 0 ? dx : dy)) }
     }
   }
-  return { ...(m satisfies Scene.Rect | Scene.Text | Scene.Icon), x: m.x + dx, y: m.y + dy }
+  return { ...(m satisfies Scene.Rect | Scene.Image | Scene.Text | Scene.Icon), x: m.x + dx, y: m.y + dy }
 }

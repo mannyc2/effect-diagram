@@ -1,4 +1,4 @@
-ishikawa 202x1097
+ishikawa 202x1124
 accentLine #587dce #5b7ec8
 accentTint #eff4fd #1a2438
 canvas #ffffff #111418
@@ -42,6 +42,7 @@ lines/overlap Path 46 838 46 838 46 839 46 839 46 839 46 983 46 983 46 985.2 48.
 lines/small-target Path 46 838 46 838 46 839 46 839 46 839 46 1010 46 1010 46 1012.2 48.8 1015 51 1015 52.7 1015 54.3 1015 56 1015 fill=none stroke=edge strokeWidth=1.5
 lines/split-group Path 46 838 46 838 46 839 46 839 46 839 46 1037 46 1037 46 1039.2 48.8 1042 51 1042 52.7 1042 54.3 1042 56 1042 fill=none stroke=edge strokeWidth=1.5
 lines/outside-safe-area Path 46 838 46 838 46 839 46 839 46 839 46 1064 46 1064 46 1066.2 48.8 1069 51 1069 52.7 1069 54.3 1069 56 1069 fill=none stroke=edge strokeWidth=1.5
+lines/missing-image Path 46 838 46 838 46 839 46 839 46 839 46 1091 46 1091 46 1093.2 48.8 1096 51 1096 52.7 1096 54.3 1096 56 1096 fill=none stroke=edge strokeWidth=1.5
 effect Rect 16 16 94 24 r12 fill=accentTint stroke=accentLine strokeWidth=1
 causes/The_model Rect 36 46 83 24 fill=canvas
 causes/duplicate-id Rect 56 73 91 24 fill=canvas
@@ -81,6 +82,7 @@ causes/overlap Rect 56 976 61 24 fill=canvas
 causes/small-target Rect 56 1003 93 24 fill=canvas
 causes/split-group Rect 56 1030 85 24 fill=canvas
 causes/outside-safe-area Rect 56 1057 130 24 fill=canvas
+causes/missing-image Rect 56 1084 108 24 fill=canvas
 effect#label Text 63 33 middle "A problem" widths=69.7 font=14/600 "Geist ED" fill=text
 causes/The_model#label Text 77.5 63 middle "The model" widths=70.2 font=14/600 "Geist ED" fill=text
 causes/duplicate-id#label Text 101.5 90 middle "duplicate-id" widths=78.2 font=14/400 "Geist ED" fill=text
@@ -120,3 +122,4 @@ causes/overlap#label Text 86.5 993 middle "overlap" widths=48.5 font=14/400 "Gei
 causes/small-target#label Text 102.5 1020 middle "small-target" widths=80.8 font=14/400 "Geist ED" fill=text
 causes/split-group#label Text 98.5 1047 middle "split-group" widths=72.1 font=14/400 "Geist ED" fill=text
 causes/outside-safe-area#label Text 121 1074 middle "outside-safe-area" widths=117.1 font=14/400 "Geist ED" fill=text
+causes/missing-image#label Text 110 1101 middle "missing-image" widths=95.6 font=14/400 "Geist ED" fill=text

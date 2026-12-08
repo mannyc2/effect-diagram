@@ -32,8 +32,16 @@ import * as Diagram from "../Diagram.ts"
 import { pressedAt, type Viewed, viewOf } from "../internal/board/board.ts"
 import { mainMarks } from "../internal/board/drag.ts"
 import { num, safeHref } from "../internal/scene/svg.ts"
-import { containerRules, describeMark, ident, safeCssValue } from "../internal/scene/svg.ts"
+import {
+  containerRules,
+  describeMark,
+  ident,
+  picturePaint,
+  placeholderPaint,
+  safeCssValue
+} from "../internal/scene/svg.ts"
 import { safeText, stack } from "../internal/scene/svg.ts"
+import type { DescribedMark } from "../internal/scene/svg.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
 import type * as Png from "../Png.ts"
@@ -87,12 +95,12 @@ const safePaint = (v: string | undefined, allowNone = false): string | undefined
   v !== undefined && ((allowNone && v === "none") || safeCssValue(v)) ? v : undefined
 
 /** A mark's paint: tokens inline, safe literals as attributes, matching `Svg.ts` validation (#17). */
-const paintOf = (p: Paints, m: Scene.Mark, fill: string, fade: number) => {
+const paintOf = (p: Paints, m: Scene.Mark, fill: string | undefined, fade: number) => {
   const { dash, fill: mf, opacity: mo = 1, stroke: ms, strokeWidth = 1 } = m.paint ?? {}
   const [f, s] = [mf ?? fill, ms === "none" ? undefined : ms]
   const [fs, ss] = [paletteOf(p, f), paletteOf(p, s)]
   const [safeFill, safeStroke] = [safePaint(f, true), safePaint(s)]
-  const css = [fs && `fill:${colour(p, f, fs)}`, ss && s && `stroke:${colour(p, s, ss)}`].filter(Boolean).join(";")
+  const css = [fs && f && `fill:${colour(p, f, fs)}`, ss && s && `stroke:${colour(p, s, ss)}`].filter(Boolean).join(";")
   const opacity = mo * fade
   return {
     style: css || undefined,
@@ -114,16 +122,35 @@ interface Marking {
   readonly held: string | undefined
 }
 
+/**
+ * The cut of a picture drawn at `rect` to its box, as CSS `inset()` from the picture's own edges: a page holds many
+ * boards, so no `<clipPath>` id is shared among them.
+ */
+const insetOf = (rect: Scene.Box, clip: NonNullable<Scene.Placed["clip"]>) => {
+  const b = clip.box
+  const [top, left] = [b.y - rect.y, b.x - rect.x]
+  const [bottom, right] = [rect.y + rect.height - b.y - b.height, rect.x + rect.width - b.x - b.width]
+  const round = clip.radius > 0 ? ` round ${num(clip.radius)}px` : ""
+  return `;clip-path:inset(${num(top)}px ${num(right)}px ${num(bottom)}px ${num(left)}px${round})`
+}
+
+/** The mark as painted: a missing picture's placeholder in its dashed line, a picture with its opacity alone. */
+const paintedAs = (p: Paints, m: Scene.Mark, d: DescribedMark): Scene.Mark =>
+  d.tag === "placeholder" ? { ...m, paint: placeholderPaint(p.palette, m) } : d.tag === "image" ? picturePaint(m) : m
+
+/** A picture's cut to its box as style, when it has one. */
+const cutOf = (d: DescribedMark) => (d.tag === "image" && d.clip !== undefined ? insetOf(d.rect, d.clip) : "")
+
 const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: Marking | undefined) => {
   const d = describeMark(m)
   // Only a draggable mark takes the touch: a swipe anywhere else scrolls the page (feature 62).
   const grab = k?.grab(m.part) === true
   const cursor = grab ? `;cursor:${k?.held === m.part ? "grabbing" : "grab"};touch-action:none` : ""
-  const { style, ...paint } = paintOf(p, m, d.fill, k?.fade(m.part) ?? 1)
+  const { style, ...paint } = paintOf(p, paintedAs(p, m, d), d.fill, k?.fade(m.part) ?? 1)
   const a = {
     "data-mark": safeText(m.id),
     "data-drag": grab ? "" : undefined,
-    style: (style ?? "") + cursor || undefined,
+    style: (style ?? "") + cursor + cutOf(d) || undefined,
     ...paint
   }
   switch (d.tag) {
@@ -135,6 +162,10 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
       return h.path.attrs({ ...d.attrs, ...a })
     case "icon":
       return h.svgText.attrs({ ...d.attrs, ...a }).children(safeText(d.text))
+    case "image":
+      return h.image.attrs({ ...d.attrs, ...a })
+    case "placeholder":
+      return h.rect.attrs({ ...d.attrs, ...a })
     case "text":
       return h.svgText.attrs({
         ...a,

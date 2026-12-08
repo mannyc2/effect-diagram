@@ -904,7 +904,7 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     const e = byId("check-every-problem-code")
     const p = prepareExample(e)
     expect(at(p, 390).scene.description).toBe(
-      "A kanban board of 33 cards in 3 columns (Errors 7, Warnings 19, Notes 7)."
+      "A kanban board of 34 cards in 3 columns (Errors 7, Warnings 20, Notes 7)."
     )
     const typesBoard = alsoOf(e, p, e.also![0]!)
     expect(typesBoard.found.filter((q) => q.severity !== "info")).toEqual([])

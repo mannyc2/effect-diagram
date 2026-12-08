@@ -14,6 +14,7 @@ import * as Problem from "../../Problem.ts"
 import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
 import { around, candidates } from "./hit.ts"
+import { safeImageHref } from "./image.ts"
 import { apply, boxed, boxOf, cornersOf, finite, flat, flatten, ID, inside, outline, segmentsOf } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { cameraFor, groupsOf, placed } from "./space.ts"
@@ -99,9 +100,23 @@ const loose = (m: Mark): Box =>
     : boxOf(m.outline.points)
 
 const filled = (f: string | undefined) => f !== undefined && f !== "none" && f !== "transparent"
+/** Whether a point lies on a mark's area: by its box or shape when that tells, else by its drawn outline. */
+const on = (m: Mark, at: Point) => within(m, at) ?? (flat(m).closed && inside(flat(m).points, at.x, at.y))
 const covers = (m: Mark | undefined, at: Point) =>
-  m !== undefined && m._tag !== "Text" && filled(m.paint?.fill) &&
-  (within(m, at) ?? (flat(m).closed && inside(flat(m).points, at.x, at.y)))
+  m !== undefined && m._tag !== "Text" && m._tag !== "Image" && filled(m.paint?.fill) && on(m, at)
+/**
+ * Whether what shows at a point, of `under` in drawing order, is a picture, whose colours are not known: an image
+ * with no opaque fill drawn over it there.
+ */
+const pictured = (under: ReadonlyArray<Mark | undefined>, at: Point): boolean => {
+  let seen = false
+  for (const o of under) {
+    if (o === undefined) continue
+    if (o._tag === "Image") seen ||= on(o, at)
+    else if (seen && (o.paint?.opacity ?? 1) >= 1 && covers(o, at)) seen = false
+  }
+  return seen
+}
 /** Whether a mark's middle lies on one of `shapes`' fills. */
 export const lies = (m: Mark, shapes: ReadonlyArray<Mark>): boolean =>
   Array.some(shapes, (o) => covers(o, center(loose(m))))
@@ -297,6 +312,7 @@ export const lint = (authored: Scene.Scene, options: LintOptions = {}): Readonly
     return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
   }
   const [schemes, ids] = [schemesOf(scene.palette), new Set<string>()]
+  const pictures = Array.some(scene.marks, (m) => m._tag === "Image")
   // A mark the camera moves may leave the frame on purpose: a pan or a zoom takes it out.
   const framed = (m: Mark) =>
     authored.camera === undefined || cameraFor(authored, groupsOf(authored, m)[0]) === undefined
@@ -306,10 +322,12 @@ export const lint = (authored: Scene.Scene, options: LintOptions = {}): Readonly
     if (size < minText) report(out, "small-text", m, `${m.id} is ${size.toFixed(1)} px, under ${minText}`)
     if (safe !== undefined && !holds(safe, b)) report(out, "outside-safe-area", m, `${m.id} runs outside the safe area`)
     const centre = center(b)
-    const unders = Array.flatMap(candidates(scene, b, 0), (k) => {
+    const below = Array.flatMap(candidates(scene, b, 0), (k) => {
       const o = k < i ? scene.marks[k] : undefined
-      return o !== undefined && covers(o, centre) ? [o] : []
+      return o === undefined ? [] : [o]
     })
+    if (pictures && pictured(below, centre)) return
+    const unders = Array.filter(below, (o) => covers(o, centre))
     for (const scheme of schemes) {
       const bg = groundOn(unders, (c) => colour(c, scheme))
       const fg = Color.over(colour(m.paint?.fill ?? "text", scheme), bg, m.paint?.opacity)
@@ -335,6 +353,9 @@ export const lint = (authored: Scene.Scene, options: LintOptions = {}): Readonly
   for (const [i, m] of scene.marks.entries()) {
     if (ids.has(m.id)) report(out, "duplicate-id", m, `mark id ${m.id} is used twice`)
     ids.add(m.id)
+    if (m._tag === "Image" && safeImageHref(m.href) === undefined) {
+      report(out, "missing-image", m, `image ${m.id} has an address no writer loads; it draws as a placeholder`)
+    }
     const b = boxed(m)
     if (!finite(b)) {
       report(out, "wrong-value", m, `mark ${m.id} has a number that is not finite`)
@@ -355,7 +376,11 @@ export const lint = (authored: Scene.Scene, options: LintOptions = {}): Readonly
 const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Point> } | undefined => {
   const { fill, stroke, strokeWidth = 1 } = m.paint ?? {}
   const text = m._tag === "Text"
-  if (text ? Array.every(m.lines, String.isEmpty) : m._tag === "Icon" || m.role === "grid" || !(strokeWidth > 0)) return
+  if (
+    text
+      ? Array.every(m.lines, String.isEmpty)
+      : m._tag === "Icon" || m._tag === "Image" || m.role === "grid" || !(strokeWidth > 0)
+  ) return
   if (!text && (stroke === undefined || stroke === "none" || stroke === "canvas" || stroke === fill)) return
   if (text || filled(fill)) return { line: false, at: [center(loose(m))] }
   const o = m._tag === "Path" ? m.outline : outline(m)
@@ -387,6 +412,7 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
   const swatch = (c: string) => palette[c] ?? Palettes.swatchOf(look, c)
   const colour = (c: string, s?: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
   const schemes = schemesOf(palette)
+  const pictures = Array.some(scene.marks, (m) => m._tag === "Image")
   const authored = Array.flatMap(
     scene.marks,
     (m, j) => m._tag === "Text" || named(m.paint?.fill) ? [] : [{ j, m, box: loose(m) }]
@@ -405,6 +431,8 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     if (isLook && !Array.some(where.at, behind)) {
       return
     }
+    // On a picture the ground is not known, so neither is the contrast.
+    if (pictures && Array.some(where.at, (q) => pictured(Array.take(scene.marks, i), q))) return
     const r = (mp.strokeWidth ?? 1) / 2 + 1
     const sides: ReadonlyArray<readonly [number, number]> = [[r, 0], [-r, 0], [0, r], [0, -r]]
     const onEdge = (o: Mark, q: Point) => Array.some(sides, ([dx, dy]) => !covers(o, { x: q.x + dx, y: q.y + dy }))

@@ -1,14 +1,17 @@
 /**
  * PNG from a scene through a `Rasterizer` service: a WASM rasterizer in the CLI and the MCP server (so an agent can
  * look at what it drew), the browser's canvas in pages. Fonts are embedded before rasterizing: `write` writes the SVG
- * with every font inlined through `Text.Fonts`, on the look's canvas colour.
+ * with every font inlined through `Text.Fonts`, on the look's canvas colour. Pictures are read through `Assets` when
+ * the program has one (raster data URLs need none) and reach the rasterizer as bytes beside the SVG, each named in it
+ * by a reserved address (`https://effect-diagram.invalid/<n>`), so no picture is written into the SVG as text; a
+ * picture nothing resolves is a dashed placeholder.
  *
  * `layerWasm` is resvg compiled to WASM (`@resvg/resvg-wasm`, an optional peer dependency: without it a PNG fails
  * with a `PngError` that names the package to install). On the first PNG, once per layer, it reads the WASM file and
  * the default face as TrueType (resvg reads no WOFF2) through `FileSystem` and `Path`, which the bins' platform layer
- * provides; a host without them fails only its PNGs. It
- * resolves the drawing's CSS custom properties, which resvg does not read, sets faces the SVG embeds as TrueType or
- * OpenType, and keeps a PNG's longer side within 8,000 px, the most a vision model takes.
+ * provides; a host without them fails only its PNGs. It resolves the drawing's CSS custom properties, which resvg does
+ * not read, sets faces the SVG embeds as TrueType or OpenType, hands resvg each picture's bytes, and keeps a PNG's
+ * longer side within 8,000 px, the most a vision model takes.
  *
  * @stability unstable
  * @since 1.0.0
@@ -22,6 +25,7 @@ import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as Assets from "./Assets.ts"
 import { safeCssValue } from "./internal/scene/svg.ts"
 import type * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
@@ -31,17 +35,29 @@ import type * as Text from "./Text.ts"
 // @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
 export class PngError extends /*#__PURE__*/ Schema.TaggedError<PngError>()("PngError", { reason: Schema.String }) {}
 
-/** SVG text to PNG bytes, `scale` device pixels per CSS pixel. */
+/**
+ * SVG text to PNG bytes, `scale` device pixels per CSS pixel. `images` holds the bytes of each picture the SVG names
+ * by an address it cannot load itself, keyed by that address.
+ */
 export class Rasterizer extends /*#__PURE__*/ Context.Service<Rasterizer, {
-  readonly rasterize: (svg: string, options: { readonly scale: number }) => Effect.Effect<Uint8Array, PngError>
+  readonly rasterize: (
+    svg: string,
+    options: { readonly scale: number; readonly images?: ReadonlyMap<string, Uint8Array> | undefined }
+  ) => Effect.Effect<Uint8Array, PngError>
 }>()("effect-diagram/Png/Rasterizer") {}
+
+/** The reserved address of a scene's `n`th picture: a domain that never resolves (RFC 2606), so nothing fetches it. */
+const pictureAt = (n: number) => `https://effect-diagram.invalid/${n}`
 
 const badScale = (scale: number): PngError | undefined =>
   Number.isFinite(scale) && scale > 0
     ? undefined
     : new PngError({ reason: `scale must be a positive finite number, got ${scale}` })
 
-/** The scene as a PNG, its fonts embedded, on the look's canvas (the scene's own without a look), at `scale` (2). */
+/**
+ * The scene as a PNG, its fonts embedded and its pictures read through `Assets` when the program has one, on the
+ * look's canvas (the scene's own without a look), at `scale` (2).
+ */
 export const write: (
   scene: Scene.Scene,
   options?: {
@@ -59,14 +75,22 @@ export const write: (
   const canvas = look === undefined
     ? (dark ? own?.dark : undefined) ?? own?.light
     : (dark ? look.dark ?? look.light : look.light).canvas
-  const svg = yield* Svg.writeWithFonts(scene, { scheme: dark ? "dark" : "light" })
+  const pictures = yield* Assets.pictures(scene)
+  const [named, images] = [new Map<string, string>(), new Map<string, Uint8Array>()]
+  for (const [href, r] of pictures) {
+    const at = pictureAt(images.size)
+    named.set(href, at)
+    images.set(at, r.bytes)
+  }
+  const svg = yield* Svg.writeWithFonts(scene, { scheme: dark ? "dark" : "light", images: (href) => named.get(href) })
   // A safe CSS value holds no `$`, so it is written as it is after the opening tag (`$&`).
   const fill = canvas !== undefined && safeCssValue(canvas) ? canvas : "#fff"
   const backed = String.replace(svg, /^<svg[^>]*>/, `$&<rect width="100%" height="100%" fill="${fill}"/>`)
-  return yield* (yield* Rasterizer).rasterize(backed, { scale })
+  return yield* (yield* Rasterizer).rasterize(backed, images.size === 0 ? { scale } : { scale, images })
 })
 
 const LONGEST = 8000
+const NO_IMAGES: ReadonlyMap<string, Uint8Array> = /*#__PURE__*/ new Map()
 const FACE = "Geist ED"
 const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi
 
@@ -148,8 +172,8 @@ export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
           (w) => read(new URL(`../fonts/geist-${w}.ttf`, import.meta.url)),
           { concurrency: 1 }
         )
-        return (svg: string, fonts: Array<Uint8Array>, value: number) =>
-          new resvg.Resvg(svg, {
+        return (svg: string, fonts: Array<Uint8Array>, value: number, images: ReadonlyMap<string, Uint8Array>) => {
+          const drawn = new resvg.Resvg(svg, {
             fitTo: { mode: "zoom", value },
             font: {
               fontBuffers: [...fonts, ...faces],
@@ -158,21 +182,31 @@ export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
               monospaceFamily: FACE
             }
           })
+          if (images.size > 0) {
+            const asked: ReadonlyArray<unknown> = drawn.imagesToResolve()
+            for (const href of asked) {
+              if (typeof href !== "string") continue
+              const bytes = images.get(href)
+              if (bytes !== undefined) drawn.resolveImage(href, bytes)
+            }
+          }
+          return drawn
+        }
       })
       const loaded = yield* Effect.cachedWithTTL(load, (exit) => (exit._tag === "Success" ? Infinity : 0))
       return Rasterizer.of({
-        rasterize: (text, { scale }) => {
+        rasterize: (text, { images = NO_IMAGES, scale }) => {
           const invalid = badScale(scale)
           if (invalid !== undefined) return Effect.fail(invalid)
           return Effect.flatMap(loaded, (draw) =>
             Effect.try({
               try: () => {
                 const [svg, fonts] = [literal(text), embedded(text)]
-                const first = draw(svg, fonts, scale)
+                const first = draw(svg, fonts, scale, images)
                 let fitted: typeof first | undefined
                 try {
                   const longest = Math.max(first.width, first.height) * scale
-                  fitted = longest <= LONGEST ? first : draw(svg, fonts, (scale * LONGEST) / longest)
+                  fitted = longest <= LONGEST ? first : draw(svg, fonts, (scale * LONGEST) / longest, images)
                   const image = fitted.render()
                   try {
                     return image.asPng()

@@ -5,8 +5,9 @@
 import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 
 const SANS = "system-ui, sans-serif"
 const MONO = "ui-monospace, monospace"
@@ -101,7 +102,7 @@ export const containerRules = <T extends { readonly from: number }>(
   return { entries, css: Array.join(Array.map(entries, (e) => e.rule), "") }
 }
 
-type DescribedMark =
+export type DescribedMark =
   | {
     readonly tag: "rect" | "ellipse" | "path"
     readonly fill: "none"
@@ -120,9 +121,77 @@ type DescribedMark =
     readonly family: string
     readonly spans: ReadonlyArray<{ readonly attrs: Record<string, string | undefined>; readonly text: string }>
   }
+  | {
+    readonly tag: "image"
+    readonly fill: undefined
+    readonly attrs: Record<string, string | undefined>
+    /** The box the picture is cut to, in the image's own space, with its corners; none when it is not cut. */
+    readonly clip: Scene.Placed["clip"]
+    /** Where the picture is drawn. */
+    readonly rect: Scene.Box
+  }
+  | {
+    /** A picture the writer could not load: its box, round-cornered, painted by `placeholderPaint`. */
+    readonly tag: "placeholder"
+    readonly fill: "none"
+    readonly attrs: Record<string, string | undefined>
+  }
 
-/** Sink-agnostic geometry & typography description for one mark, clamping negative dimensions. */
-export const describeMark = (m: Scene.Mark): DescribedMark => {
+const ASSET = /^asset:/i
+
+/** The address of an image as a writer with no `Assets` loads it: as it is, when that is safe and names no asset. */
+export const loadAsIs = (href: string): string | undefined =>
+  Scene.safeImageHref(href) === undefined || ASSET.test(href) ? undefined : href
+
+/** A missing picture's paint: a thin dashed line, half seen, in the first quiet ink the palette has. */
+export const placeholderPaint = (palette: Scene.Scene["palette"], m: Scene.Mark): Scene.Paint => ({
+  fill: "none",
+  stroke: Record.has(palette, "border")
+    ? "border"
+    : Record.has(palette, "text2")
+    ? "text2"
+    : Record.has(palette, "text")
+    ? "text"
+    : "currentColor",
+  strokeWidth: 1,
+  dash: [4, 4],
+  opacity: (m.paint?.opacity ?? 1) / 2
+})
+
+/** An image's paint: its opacity alone, as a picture takes no fill or stroke. */
+export const picturePaint = (m: Scene.Mark): Scene.Mark =>
+  m.paint === undefined ? m : { ...m, paint: m.paint.opacity === undefined ? undefined : { opacity: m.paint.opacity } }
+
+/** An image as `describeMark` gives it: placed by `Scene.placeImage`, or, with no address to load, a placeholder. */
+const describeImage = (m: Scene.Image, href: string | undefined): DescribedMark => {
+  const [w, h] = [Math.max(0, m.width), Math.max(0, m.height)]
+  if (href === undefined) {
+    const rx = m.radius && m.radius > 0 ? num(Math.min(m.radius, w / 2, h / 2)) : undefined
+    return { tag: "placeholder", fill: "none", attrs: { x: num(m.x), y: num(m.y), width: num(w), height: num(h), rx } }
+  }
+  const { aspect, clip, rect } = Scene.placeImage(m)
+  return {
+    tag: "image",
+    fill: undefined,
+    clip,
+    rect,
+    attrs: {
+      x: num(rect.x),
+      y: num(rect.y),
+      width: num(rect.width),
+      height: num(rect.height),
+      href,
+      preserveAspectRatio: aspect === "xMidYMid meet" ? undefined : aspect,
+      "aria-label": m.alt
+    }
+  }
+}
+
+/**
+ * Sink-agnostic geometry & typography description for one mark, clamping negative dimensions. `href` is an image's
+ * address as the writer loads it (`loadAsIs` without `Assets`); with none, the image is a placeholder.
+ */
+export const describeMark = (m: Scene.Mark, load: (href: string) => string | undefined = loadAsIs): DescribedMark => {
   switch (m._tag) {
     case "Rect": {
       const [w, h] = [Math.max(0, m.width), Math.max(0, m.height)]
@@ -181,6 +250,8 @@ export const describeMark = (m: Scene.Mark): DescribedMark => {
         })
       }
     }
+    case "Image":
+      return describeImage(m, load(m.href))
     default:
       return m satisfies never
   }

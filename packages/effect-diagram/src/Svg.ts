@@ -23,6 +23,10 @@
  * - Groups as drawn: each run of a group's marks is one `<g data-group>` with the group's map and opacity, so a
  *   see-through group fades as one; the runs the camera moves sit in one `<g data-camera>` with the camera's map,
  *   and those pinned to the viewport outside it (`Scene.nested`).
+ * - Pictures: an image is an `<image>` placed by `Scene.placeImage`, cut by a `<clipPath>` (its id the mark's
+ *   with `:clip`) when it is cropped exactly or has round corners. `write` keeps each address as it is; an `asset:`
+ *   id, or an address the `images` option or `Scene.safeImageHref` refuses, is a dashed placeholder.
+ *   `writeSelfContained` inlines every picture through `Assets`.
  *
  * `responsive` writes one SVG per form range and switches between them with container queries, so a static page
  * re-forms at 390 px instead of shrinking.
@@ -31,9 +35,11 @@
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Base64 from "effect/encoding/Base64"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import * as Assets from "./Assets.ts"
 import * as Digest from "./Digest.ts"
 import { num, safeHref } from "./internal/scene/svg.ts"
 import {
@@ -41,12 +47,15 @@ import {
   describeMark,
   ident,
   idOf,
+  loadAsIs,
+  placeholderPaint,
   quoted,
   safeCssValue,
   safeFontSrc,
   stack,
   xml
 } from "./internal/scene/svg.ts"
+import type { DescribedMark } from "./internal/scene/svg.ts"
 import type * as Look from "./Look.ts"
 import * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
@@ -66,6 +75,12 @@ export interface Options {
    * the same scene twice on one page needs an `idPrefix` per copy; DiagramView and the docs pass one.
    */
   readonly idPrefix?: string | undefined
+  /**
+   * Each image's address as written, or none for a dashed placeholder; what it gives must still pass
+   * `Scene.safeImageHref` and name no asset. By default an address is written as it is; a page may map `asset:` ids
+   * to its own URLs here.
+   */
+  readonly images?: ((href: string) => string | undefined) | undefined
 }
 
 type Palette = Scene.Scene["palette"]
@@ -73,7 +88,11 @@ type Palette = Scene.Scene["palette"]
 interface Writer extends Readonly<Record<"fill" | "stroke", Map<string, string>>> {
   readonly palette: Palette
   readonly rules: Map<string, string>
+  /** An image's address as written, none for a placeholder. */
+  readonly load: (href: string) => string | undefined
 }
+
+type Pictured = Extract<DescribedMark, { readonly tag: "image" | "placeholder" }>
 
 /** Stands for the id prefix until the drawing's hash is known; control characters never reach the output. */
 const PREFIX = "\u0001"
@@ -163,20 +182,45 @@ const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
 
 const matrix = (t: Scene.Matrix): string => `matrix(${Array.join(Array.map(t, num), " ")})`
 
+/** A picture, cut by a `<clipPath>` named for its mark when it is cropped or round-cornered; or its placeholder. */
+const picture = (w: Writer, m: Scene.Mark, d: Pictured, fam: string): string => {
+  if (d.tag === "placeholder") {
+    return `<rect${attrMap(d.attrs)}${attrs(w, { ...m, paint: placeholderPaint(w.palette, m) }, d.fill, fam)}/>`
+  }
+  // A picture takes no fill, stroke or font: its id, opacity and map are all it carries.
+  const common = ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${attr("opacity", m.paint?.opacity)}${
+    attr("transform", m.transform && matrix(m.transform))
+  }`
+  if (d.clip === undefined) return `<image${attrMap(d.attrs)}${common}/>`
+  const [id, b, r] = [`${PREFIX}${idOf(m.id)}:clip`, d.clip.box, d.clip.radius]
+  const box = {
+    x: num(b.x),
+    y: num(b.y),
+    width: num(b.width),
+    height: num(b.height),
+    rx: r > 0 ? num(r) : undefined
+  }
+  return `<clipPath id="${id}"><rect${attrMap(box)}/></clipPath><image${
+    attrMap(d.attrs)
+  }${common} clip-path="url(#${id})"/>`
+}
+
 const element = (w: Writer, m: Scene.Mark, fam: string): string => {
-  const d = describeMark(m)
-  const common = attrs(w, m, d.fill, fam)
+  const d = describeMark(m, w.load)
   switch (d.tag) {
     case "rect":
     case "ellipse":
     case "path":
-      return `<${d.tag}${attrMap(d.attrs)}${common}/>`
+      return `<${d.tag}${attrMap(d.attrs)}${attrs(w, m, d.fill, fam)}/>`
     case "icon":
-      return `<text${attrMap(d.attrs)}${common}>${xml(d.text)}</text>`
+      return `<text${attrMap(d.attrs)}${attrs(w, m, d.fill, fam)}>${xml(d.text)}</text>`
     case "text":
-      return `<text${attrMap(d.attrs)}${common}>${
+      return `<text${attrMap(d.attrs)}${attrs(w, m, d.fill, fam)}>${
         Array.join(Array.map(d.spans, (s) => `<tspan${attrMap(s.attrs)}>${xml(s.text)}</tspan>`), "")
       }</text>`
+    case "image":
+    case "placeholder":
+      return picture(w, m, d, fam)
     default:
       return d satisfies never
   }
@@ -210,7 +254,12 @@ const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string
   )
 
 const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string => {
-  const w: Writer = { palette: scene.palette, rules: new Map(), fill: new Map(), stroke: new Map() }
+  const images = options.images
+  const load = images === undefined ? loadAsIs : (href: string) => {
+    const to = images(href)
+    return to === undefined ? undefined : loadAsIs(to)
+  }
+  const w: Writer = { palette: scene.palette, rules: new Map(), fill: new Map(), stroke: new Map(), load }
   const fonts = fontsOf(scene), faceOf = fonts[0]?.family ?? ""
   const body = nodes(w, Scene.nested(scene), faceOf)
   const canvas = Record.has(scene.palette, "canvas") ? paintClass(w, "fill", "canvas") : ""
@@ -257,6 +306,31 @@ export const writeWithFonts: (
     return write(scene, { ...options, font: facesOf(Array.map(used, (f) => ({ ...f, src: src.get(keyOf(f)) }))) })
   }
 )
+
+/**
+ * The SVG text standing alone: every font embedded through `Text.Fonts`, and every picture inlined as a data URL,
+ * read through `Assets` when the program has one (raster data URLs need none). A picture nothing resolves is a
+ * dashed placeholder, and a warning says which and why.
+ */
+export const writeSelfContained: (
+  scene: Scene.Scene,
+  options?: Omit<Options, "font" | "images">
+) => Effect.Effect<string, Text.FontError, Text.Fonts> = /*#__PURE__*/ Effect.fn(
+  "effect-diagram/Svg/writeSelfContained"
+)(function*(scene, options = {}) {
+  const pictures = yield* Assets.pictures(scene)
+  const inlined = new Map<string, string>()
+  const images = (href: string) => {
+    const known = inlined.get(href)
+    if (known !== undefined) return known
+    const r = pictures.get(href)
+    if (r === undefined) return undefined
+    const data = `data:${r.mime};base64,${Base64.encode(r.bytes)}`
+    inlined.set(href, data)
+    return data
+  }
+  return yield* writeWithFonts(scene, { ...options, images })
+})
 
 /** One element holding a drawing per form range, switched by container queries on its own width. Plain. */
 export const responsive = (

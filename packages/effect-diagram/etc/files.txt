@@ -2,6 +2,8 @@ LICENSE
 README.md
 dist/Agent.d.ts
 dist/Agent.js
+dist/Assets.d.ts
+dist/Assets.js
 dist/Board.d.ts
 dist/Board.js
 dist/Cli.d.ts
@@ -228,6 +230,8 @@ dist/internal/scene/geist.d.ts
 dist/internal/scene/geist.js
 dist/internal/scene/hit.d.ts
 dist/internal/scene/hit.js
+dist/internal/scene/image.d.ts
+dist/internal/scene/image.js
 dist/internal/scene/lint.d.ts
 dist/internal/scene/lint.js
 dist/internal/scene/outline.d.ts

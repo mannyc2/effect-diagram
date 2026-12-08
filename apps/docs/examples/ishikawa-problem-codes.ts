@@ -37,7 +37,8 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "overlap",
     "small-target",
     "split-group",
-    "outside-safe-area"
+    "outside-safe-area",
+    "missing-image"
   ]]
 ]
 const grouped = groups.flatMap(([, codes]) => codes)

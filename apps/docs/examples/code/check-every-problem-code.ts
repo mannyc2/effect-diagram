@@ -295,6 +295,21 @@ export const cases: ReadonlyArray<Case> = [
       Scene.lint(drawn("flowchart TB\n  a[Title]", 1080).scene, {
         safeArea: Frame.safeBox({ ...Frame.reel, safe: { top: 220, bottom: 420 } })
       })
+  },
+  {
+    code: "missing-image",
+    model: "a photo whose address is SVG data, linted",
+    raise: () =>
+      Scene.lint(Scene.overlay(Scene.empty(200, 100), [{
+        _tag: "Image",
+        id: "photo",
+        role: "node",
+        x: 10,
+        y: 10,
+        width: 80,
+        height: 60,
+        href: "data:image/svg+xml;base64,PHN2Zy8+"
+      }]))
   }
 ]
 

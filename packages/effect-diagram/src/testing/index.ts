@@ -881,6 +881,17 @@ export const snapshot = (scene: Scene.Scene): string => {
     if (m._tag === "Ellipse") return [at([m.cx, m.cy, m.rx, m.ry])]
     if (m._tag === "Path") return [at(m.outline.points), m.outline.closed && "z"]
     if (m._tag === "Icon") return [at([m.x, m.y, m.size]), m.name]
+    if (m._tag === "Image") {
+      const r = Math.min(m.radius ?? 0, m.width / 2, m.height / 2)
+      const href = m.href.length > 64 ? `${m.href.slice(0, 48)}…${m.href.length}` : m.href
+      return [
+        at([m.x, m.y, m.width, m.height]),
+        r > 0 && `r${at([r])}`,
+        m.fit ?? "cover",
+        m.focus && `focus=${at(m.focus, 100)}`,
+        quote(href)
+      ]
+    }
     const f = m.font
     const font = `font=${at([f.size])}/${f.weight ?? 400}${f.style === "italic" ? "/italic" : ""}`
     const leading = m.lines.length > 1 && `leading=${at([(f.lineHeight ?? 1.25) * f.size])}`

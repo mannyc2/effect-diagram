@@ -52,6 +52,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Frame`         | fixed frames for video and posts: reel, video, square and og sizes, and the safe box text stays in                                |
 | `effect-diagram/Svg`           | SVG from a scene, the look's palette as CSS custom properties                                                                     |
 | `effect-diagram/Png`           | PNG from a scene through a `Rasterizer` service; `layerWasm` with `@resvg/resvg-wasm`                                             |
+| `effect-diagram/Assets`        | pictures for the writers that carry them: an `Assets` service from files (`layerFiles`) or memory (`layerMemory`)                 |
 | `effect-diagram/Text`          | fonts, measuring and wrapping: `layerBuiltin`, `layerTables`, `layerCanvas`                                                       |
 | `effect-diagram/FontFiles`     | a host's font files read with `FileSystem`, for measuring and for embedding                                                       |
 | `effect-diagram/Look`          | palette, metrics and rules: `standard`, `print`, `contrast`, `mermaid`, `merge`, `audit`                                          |
@@ -64,7 +65,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Kernel`        | layout run in time slices, under a `Kernel.Budget`                                                                                |
 | `effect-diagram/Part`          | a model's collections of parts and the references between them                                                                    |
 | `effect-diagram/Patch`         | RFC 6902 JSON Patches: every fix, edit, drop and undo                                                                             |
-| `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 33 built-in codes                                                  |
+| `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 34 built-in codes                                                  |
 | `effect-diagram/Mermaid`       | Mermaid text in and out: `read`, `write`, `make`                                                                                  |
 | `effect-diagram/Grammar`       | line grammars that read and write, as Mermaid's readers and the line form use                                                     |
 | `effect-diagram/Types`         | every built-in type by its folder, its Mermaid codec and grammar; `all` to serve or read them all                                 |

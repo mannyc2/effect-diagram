@@ -5,7 +5,7 @@
  * Import modules by path (`effect-diagram/Diagram`, `effect-diagram/types/flowchart`): every module is side-effect
  * free and the package sets `sideEffects: false`. This barrel exists for documentation and quick scripts; library
  * code and pages use deep imports. Modules whose types expose a module Effect 4 marks unstable are tagged unstable and
- * reached by their paths only: `Agent`, `Cli`, `FontFiles`, `GraphView`, `Png` and `testing`. Each step of the rewrite
+ * reached by their paths only: `Agent`, `Assets`, `Cli`, `FontFiles`, `GraphView`, `Png` and `testing`. Each step of the rewrite
  * adds its modules here.
  *
  * @since 1.0.0

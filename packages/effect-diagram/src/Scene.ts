@@ -10,6 +10,9 @@
  * geometry; queries read each where it is drawn (`worldTransform`), and writers draw each run of a group as one
  * element (`nested`).
  *
+ * A picture is an `Image` mark: an address (`safeImageHref` says which load), a fit, a focus and round corners.
+ * Writers draw a picture they cannot load as a dashed placeholder; `Assets` resolves `asset:` ids and embeds bytes.
+ *
  * Hit-testing is code (`hit`, a grid index built once per scene), never invisible bands in the SVG.
  *
  * Geometry for whatever moves over a drawing: placements map a drawing into a page and back, a page the library
@@ -22,6 +25,7 @@ import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import type * as Look from "./internal/look/lookTypes.ts"
 import * as Hits from "./internal/scene/hit.ts"
+import * as Images from "./internal/scene/image.ts"
 import * as Lints from "./internal/scene/lint.ts"
 import * as Outlines from "./internal/scene/outline.ts"
 import * as Plain from "./internal/scene/scene.ts"
@@ -29,6 +33,7 @@ import type {
   Box,
   Deform,
   Group,
+  Image,
   Mark,
   Matrix,
   Outline,
@@ -44,6 +49,7 @@ import * as Patch from "./Patch.ts"
 import * as Problem from "./Problem.ts"
 import * as Text from "./Text.ts"
 
+export type { Placed } from "./internal/scene/image.ts"
 export type { LintOptions } from "./internal/scene/lint.ts"
 export type {
   Box,
@@ -52,6 +58,8 @@ export type {
   Fit,
   Group,
   Icon,
+  Image,
+  ImageFit,
   Mark,
   Matrix,
   Origin,
@@ -107,7 +115,12 @@ const codec = () => {
       ...base, x: num, y: num, lines: list(str), widths: list(num), font: Text.Font,
       anchor: Schema.Literals(["start", "middle", "end"])
     }).check(Schema.makeFilter((t) => (t.lines.length === t.widths.length ? undefined : "lines and widths must match"))),
-    Schema.TaggedStruct("Icon", { ...base, x: num, y: num, size: num, name: str })
+    Schema.TaggedStruct("Icon", { ...base, x: num, y: num, size: num, name: str }),
+    Schema.TaggedStruct("Image", {
+      ...base, x: num, y: num, width: num, height: num, href: str, fit: opt(Schema.Literals(["cover", "contain", "fill"])),
+      focus: opt(Schema.Tuple([num, num])), radius: opt(num), alt: opt(str),
+      natural: opt(Schema.Struct({ width: num, height: num }))
+    })
   ])
   const fit = Schema.Struct({
     form: str, tried: list(Schema.Struct({ form: str, needed: num, smallestText: num })),
@@ -271,6 +284,21 @@ export const nested: (scene: Scene) => ReadonlyArray<Space.Nested> = Space.neste
  * collapsing through a point, and moved in a straight line. Exact at both ends.
  */
 export const mixMatrix: (from: Matrix, to: Matrix, t: number) => Matrix = Space.mixMatrix
+
+/**
+ * An image's address if a writer may load it: http(s), a relative path (not `//`), an `asset:` id for an `Assets`
+ * service, or base64 PNG, JPEG, WebP, GIF or AVIF data. Never SVG data (it can carry script), another scheme, or an
+ * address with whitespace, controls, quotes, angle brackets or backslashes. Plain.
+ */
+export const safeImageHref: (href: string) => string | undefined = Images.safeImageHref
+
+/**
+ * Where an image's picture sits in its box, as CSS's `object-fit` and `object-position` put it: the rectangle it is
+ * drawn in, how it keeps its shape there (SVG's `preserveAspectRatio`), and the box it is cut to, with the image's
+ * round corners. Exact when the image knows its picture's own size (`natural`); else the focus goes to the nearest
+ * third and a `cover` crops itself. Plain.
+ */
+export const placeImage: (image: Image) => Images.Placed = Images.placeImage
 
 /** A mark moved by `by`: through its transform when it has one, else its geometry. */
 export const move = (mark: Mark, by: Point): Mark => Outlines.move(mark, by.x, by.y)

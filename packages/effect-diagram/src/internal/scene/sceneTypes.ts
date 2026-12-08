@@ -138,7 +138,37 @@ export interface Icon extends Base {
   readonly name: string
 }
 
-export type Mark = Rect | Ellipse | Path | Text | Icon
+/** How a picture fills its box: all of the box, cropped (`cover`); all of the picture, inside it (`contain`); stretched. */
+export type ImageFit = "cover" | "contain" | "fill"
+
+/**
+ * A picture in a box. `href` is an http(s) address, a relative path, an `asset:<id>` an `Assets` service resolves,
+ * or base64 PNG, JPEG, WebP, GIF or AVIF data; one `safeImageHref` refuses, or one a writer cannot load, draws as a
+ * dashed placeholder, and `lint` reports the refused ones (`missing-image`).
+ */
+export interface Image extends Base {
+  readonly _tag: "Image"
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+  readonly href: string
+  /** How the picture fills the box: `cover` unless given. */
+  readonly fit?: ImageFit | undefined
+  /**
+   * Where a cropped or letterboxed picture sits, as shares of its width and height: its point at these shares meets
+   * the box's at the same shares, so that point stays in view. The middle, [0.5, 0.5], unless given.
+   */
+  readonly focus?: readonly [u: number, v: number] | undefined
+  /** Round corners: the picture is cut to them. */
+  readonly radius?: number | undefined
+  /** What the picture shows, for readers who cannot see it. */
+  readonly alt?: string | undefined
+  /** The picture's own size in pixels, when known: the crop and the focus are then exact, not to the nearest third. */
+  readonly natural?: { readonly width: number; readonly height: number } | undefined
+}
+
+export type Mark = Rect | Ellipse | Path | Text | Icon | Image
 
 /** How a drawing fit the width it was given. */
 export interface Fit {

@@ -6,6 +6,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import { clampSize } from "./internal/layout/place.ts"
 import type * as Layout from "./Layout.ts"
 
@@ -79,7 +80,7 @@ const place = (
   items: ReadonlyArray<readonly [Span, number]>,
   extra: ReadonlyArray<Need>
 ) => {
-  const index = new Map(lines.map((name, i) => [name, i] as const))
+  const index = new Map(Array.map(lines, (name, i) => [name, i] as const))
   const n = lines.length
   const [before, after] = [new Float64Array(n), new Float64Array(n)]
   const reach = (i: number, b: number, a: number) => {
@@ -102,7 +103,7 @@ const place = (
   }
   const pos = new Float64Array(n)
   for (let j = 0; j < n; j++) pos[j] = (pos[j - 1] ?? 0) + (after[j - 1] ?? 0) + (before[j] ?? 0) + (j && gap)
-  spans.sort((p, q) => p.b - q.b || q.a - p.a).forEach((s) => {
+  Array.forEach(spans.sort((p, q) => p.b - q.b || q.a - p.a), (s) => {
     const short = s.w - ((pos[s.b] ?? 0) - (pos[s.a] ?? 0))
     if (short <= 0) return
     for (let k = s.a + 1; k < n; k++) pos[k] = (pos[k] ?? 0) + (short * Math.min(k - s.a, s.b - s.a)) / (s.b - s.a)
@@ -164,13 +165,13 @@ export const solve = (
   const axes: Record<Axis, Array<string>> = { x: [...new Set(tracks.x)], y: [...new Set(tracks.y)] }
   const lineSet: Record<Axis, ReadonlySet<string>> = { x: new Set(axes.x), y: new Set(axes.y) }
   const placedIds = new Set(
-    items.filter((it) => hasSpan(it.x, lineSet.x) && hasSpan(it.y, lineSet.y)).map((it) => it.id)
+    Array.map(Array.filter(items, (it) => hasSpan(it.x, lineSet.x) && hasSpan(it.y, lineSet.y)), (it) => it.id)
   )
   const sized = new Map<string, SizeSpec>()
   const needs: Record<Axis, Array<Need>> = { x: [], y: [] }
   const nudges: Array<{ readonly names: ReadonlyArray<string>; readonly dx: number; readonly dy: number }> = []
   // Pass 1: resolve all `Order` rules before `Gap` reads numeric line indices.
-  rules.forEach((rule, index) => {
+  Array.forEach(rules, (rule, index) => {
     if (rule._tag !== "Order" || rule.by !== undefined) return
     const named = names(rule.targets)
     const which: ReadonlyArray<Axis> = rule.axis === undefined
@@ -178,22 +179,22 @@ export const solve = (
       : [rule.axis === "flow" ? flow : flow === "x" ? "y" : "x"]
     let used = false
     for (const axis of which) {
-      const wanted = [...new Set(named.filter((n) => lineSet[axis].has(n)))]
+      const wanted = [...new Set(Array.filter(named, (n) => lineSet[axis].has(n)))]
       if (wanted.length < 2) continue
       const pick = new Set(wanted)
       let k = 0
-      axes[axis] = axes[axis].map((n) => (pick.has(n) ? wanted[k++] ?? n : n))
+      axes[axis] = Array.map(axes[axis], (n) => (pick.has(n) ? wanted[k++] ?? n : n))
       used = true
     }
     if (!used) unmet.push({ rule, index })
   })
   // Pass 2: Size (merged), Gap (against final line order), Nudge (deduped), and unhonored rules.
-  rules.forEach((rule, index) => {
+  Array.forEach(rules, (rule, index) => {
     if (rule._tag === "Order" && rule.by === undefined) return
     const named = "targets" in rule ? names(rule.targets) : []
     const entry = { rule, index }
     if (rule._tag === "Size") {
-      const hit = [...new Set(named.filter((n) => placedIds.has(n)))]
+      const hit = [...new Set(Array.filter(named, (n) => placedIds.has(n)))]
       if (hit.length === 0) unmet.push(entry)
       for (const n of hit) sized.set(n, mergeSize(sized.get(n) ?? {}, rule))
     } else if (rule._tag === "Gap") {
@@ -203,13 +204,13 @@ export const solve = (
       if (a < 0 || b <= a || !Number.isFinite(rule.min) || rule.min < 0) unmet.push(entry)
       else needs[rule.axis].push({ a, b, w: rule.min })
     } else if (rule._tag === "Nudge") {
-      const hit = [...new Set(named.filter((n) => placedIds.has(n) || lineSet.x.has(n) || lineSet.y.has(n)))]
+      const hit = [...new Set(Array.filter(named, (n) => placedIds.has(n) || lineSet.x.has(n) || lineSet.y.has(n)))]
       if (hit.length === 0) unmet.push(entry)
       else nudges.push({ names: hit, dx: finiteOr(rule.dx, em), dy: finiteOr(rule.dy, em) })
     } else unhonored.push(entry)
   })
   unmet.sort((p, q) => p.index - q.index)
-  const dims = items.map((item): readonly [number, number] => {
+  const dims = Array.map(items, (item): readonly [number, number] => {
     const s = sized.get(item.id)
     if (s === undefined) return [clampSize(item.width), clampSize(item.height)]
     const w = clampSize(Math.max(s.width ?? item.width, s.minWidth ?? 0))
@@ -217,8 +218,18 @@ export const solve = (
     const h = clampSize(s.height ?? (aspect > 0 && Number.isFinite(aspect) ? w / aspect : item.height))
     return [w, h]
   })
-  const X = place(axes.x, safeGap(tracks.gap.x), items.map((it, i) => [it.x, dims[i]?.[0] ?? 0] as const), needs.x)
-  const Y = place(axes.y, safeGap(tracks.gap.y), items.map((it, i) => [it.y, dims[i]?.[1] ?? 0] as const), needs.y)
+  const X = place(
+    axes.x,
+    safeGap(tracks.gap.x),
+    Array.map(items, (it, i) => [it.x, dims[i]?.[0] ?? 0] as const),
+    needs.x
+  )
+  const Y = place(
+    axes.y,
+    safeGap(tracks.gap.y),
+    Array.map(items, (it, i) => [it.y, dims[i]?.[1] ?? 0] as const),
+    needs.y
+  )
   const itemShift = new Map<string, [number, number]>()
   for (const { dx, dy, names: hit } of nudges) {
     for (const name of hit) {
@@ -234,7 +245,7 @@ export const solve = (
     }
   }
   const boxes = new Map<string, { x: number; y: number; width: number; height: number }>()
-  items.forEach((it, i) => {
+  Array.forEach(items, (it, i) => {
     const [w, h] = dims[i] ?? [0, 0]
     const [ex, ey] = [extent(it.x, w, X.pos, X.index), extent(it.y, h, Y.pos, Y.index)]
     if (ex === undefined || ey === undefined) return
@@ -246,6 +257,6 @@ export const solve = (
     ;[width, height] = [Math.max(0, ...X.pos), Math.max(0, ...Y.pos)]
     for (const b of boxes.values()) [width, height] = [Math.max(width, b.x + b.width), Math.max(height, b.y + b.height)]
   }
-  const lineMap = (axis: Axis, pos: Float64Array) => new Map(axes[axis].map((n, i) => [n, pos[i] ?? 0] as const))
+  const lineMap = (axis: Axis, pos: Float64Array) => new Map(Array.map(axes[axis], (n, i) => [n, pos[i] ?? 0] as const))
   return { lines: { x: lineMap("x", X.pos), y: lineMap("y", Y.pos) }, boxes, width, height, unhonored, unmet }
 }

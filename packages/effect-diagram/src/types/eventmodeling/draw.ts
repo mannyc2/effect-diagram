@@ -23,8 +23,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Dodge from "../../internal/kits/dodge.ts"
 import * as K from "../../internal/kits/order.ts"
+import * as Dodge from "../../internal/layout/dodge.ts"
 import { counted, keysOf, pointer } from "../../internal/model/keys.ts"
 import * as Run from "../../internal/run/run.ts"
 import type * as Layout from "../../Layout.ts"

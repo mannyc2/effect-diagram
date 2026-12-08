@@ -1,5 +1,9 @@
-/** Shared plain 2D geometry helpers: cubic Bezier eval/sampling, AABB overlap/growth, corner rounder, spatial grid. */
+/**
+ * Layout's plain 2D geometry: cubic Bezier evaluation and sampling, box overlap and growth, a corner rounder and a
+ * spatial grid.
+ */
 
+/** How far a quarter circle's cubic reaches toward its corner, as a share of the radius: 4(√2 − 1)/3, rounded. */
 export const K = 0.5523
 export type Pt = readonly [number, number]
 export type Box4 = readonly [number, number, number, number]

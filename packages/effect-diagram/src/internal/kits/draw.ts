@@ -8,12 +8,12 @@ import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
+import type { Box } from "../layout/dodge.ts"
+import { K } from "../layout/geom.ts"
 import * as Palettes from "../look/palettes.ts"
 import { widthOf } from "../look/style.ts"
-import { K } from "../scene/geom.ts"
 import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
-import type { Box } from "./dodge.ts"
 
 export type { Box }
 export type Step = keyof Look.Metrics["type"]

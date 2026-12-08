@@ -2,6 +2,7 @@
  * The radial engine for one flat level: rings around a centre, wedges proportional to subtree width, and radii spaced
  * past the ring inside and wide enough for neighbours. Honours Order, Rank and Size; the composer adds groups.
  */
+import * as Array from "effect/Array"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
@@ -11,14 +12,14 @@ const TAU = Math.PI * 2
 const ringsOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>, seq: ReadonlyArray<number>) => {
   const n = graph.nodes.length
   const position = new Int32Array(n)
-  seq.forEach((i, k) => (position[i] = k))
+  Array.forEach(seq, (i, k) => (position[i] = k))
   const near = P.adjOf(graph, index)
   for (const list of near) list.sort((a, b) => P.v(position, a) - P.v(position, b))
   const [ring, parent] = [new Int32Array(n).fill(-1), new Int32Array(n).fill(-1)]
-  const ranks = graph.rules.flatMap((
+  const ranks = Array.flatMap(graph.rules, (
     r
   ) => (r._tag === "Rank" ? [{ rank: r.rank, of: P.members(r.targets, index) }] : []))
-  const firsts = ranks.flatMap((r) => (r.rank === "first" ? r.of : []))
+  const firsts = Array.flatMap(ranks, (r) => (r.rank === "first" ? r.of : []))
   const queue: Array<number> = []
   for (const i of firsts.length > 0 ? firsts : seq.slice(0, 1)) {
     if (ring[i] === -1) [ring[i], queue[queue.length]] = [0, i]
@@ -35,7 +36,7 @@ const ringsOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>, seq: R
   for (const r of ranks) {
     if (r.rank === "last") { for (const i of r.of) ring[i] = last }
     else if (r.rank === "same") {
-      const to = Math.max(0, ...r.of.map((i) => P.v(ring, i)))
+      const to = Math.max(0, ...Array.map(r.of, (i) => P.v(ring, i)))
       for (const i of r.of) ring[i] = to
     }
   }
@@ -51,7 +52,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const extent = (i: number) => Math.hypot(P.v(size.w, i), P.v(size.h, i))
   const inward = [...seq].sort((a, b) => P.v(ring, a) - P.v(ring, b) || P.v(position, a) - P.v(position, b))
   const wedgeAngles = () => {
-    const [kids, tops] = [Array.from({ length: n }, (): Array<number> => []), new Array<number>()]
+    const [kids, tops] = [P.lists<number>(n), Array.empty<number>()]
     for (const i of inward) {
       const p = P.v(parent, i)
       ;(p >= 0 && P.v(ring, p) < P.v(ring, i) ? kids[p] : tops)?.push(i)
@@ -59,12 +60,12 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     const [weight, angle] = [new Float64Array(n), new Float64Array(n)]
     for (let k = inward.length - 1; k >= 0; k--) {
       const i = P.v(inward, k)
-      weight[i] = Math.max(extent(i) + spacing.node, (kids[i] ?? []).reduce((s, c) => s + P.v(weight, c), 0))
+      weight[i] = Math.max(extent(i) + spacing.node, Array.reduce(kids[i] ?? [], 0, (s, c) => s + P.v(weight, c)))
     }
     const cuts: Array<readonly [ReadonlyArray<number>, number, number]> = [[tops, 0, TAU]]
     for (let cut = cuts.pop(); cut !== undefined; cut = cuts.pop()) {
       const [list, from, span] = cut
-      const total = list.reduce((s, c) => s + P.v(weight, c), 0)
+      const total = Array.reduce(list, 0, (s, c) => s + P.v(weight, c))
       let at = from
       for (const c of list) {
         const share = (P.v(weight, c) / total) * span
@@ -76,19 +77,19 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     return angle
   }
   const angle = wedgeAngles()
-  const rings: Array<Array<number>> = Array.from({ length: Math.max(...ring) + 1 }, () => [])
+  const rings = P.lists<number>(Math.max(...ring) + 1)
   for (const i of seq) rings[P.v(ring, i)]?.push(i)
   const radius = new Float64Array(n)
   let [outer, before, inner, lead] = [0, 0, true, -1]
   for (const list of rings) {
     if (list.length === 0) continue
     list.sort((a, b) => P.v(angle, a) - P.v(angle, b))
-    const chord = list.length < 2 ? 0 : Math.max(...list.map((i, k) => {
+    const chord = list.length < 2 ? 0 : Math.max(...Array.map(list, (i, k) => {
       const j = list[(k + 1) % list.length] ?? i
       const gap = (P.v(angle, j) - P.v(angle, i) + TAU) % TAU || TAU
       return ((extent(i) + extent(j)) / 2 + spacing.node) / (2 * Math.sin(Math.min(Math.PI, gap) / 2))
     }))
-    const widest = Math.max(...list.map(extent))
+    const widest = Math.max(...Array.map(list, extent))
     const r = inner ? chord : Math.max(chord, outer + (before + widest) / 2 + spacing.rank)
     for (const i of list) radius[i] = r
     if (lead === -1 && r > 0) lead = list[0] ?? -1

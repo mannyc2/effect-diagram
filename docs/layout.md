@@ -42,11 +42,11 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | 1     | `grammar` | Grammar                                       | `internal/formats/grammar.ts`, `grammarTypes.ts`                                                                                            | doc                                      |
 | 1     | `scale`   | Scale, Time                                   | (none)                                                                                                                                      | doc                                      |
 | 1     | `text`    | Text, FontFiles, `fonts/geist`                | `internal/scene/text.ts`, `textTypes.ts`, `geist.ts`                                                                                        | (effect only)                            |
-| 1     | `scene`   | Scene, Look, Color                            | `internal/scene/scene.ts`, `outline.ts`, `hit.ts`, `lint.ts`, `sceneTypes.ts`, `geom.ts`, `internal/look/*`                                 | doc, text                                |
-| 1     | `layout`  | Layout, Track                                 | `internal/layout/**`, `internal/kits/dodge.ts` (moves to layout's folder)                                                                   | doc                                      |
+| 1     | `scene`   | Scene, Look, Color                            | `internal/scene/scene.ts`, `outline.ts`, `hit.ts`, `lint.ts`, `sceneTypes.ts`, `internal/look/*`                                            | doc, text                                |
+| 1     | `layout`  | Layout, Track                                 | `internal/layout/**`                                                                                                                        | doc                                      |
 | 2     | `render`  | Svg, Png                                      | `internal/scene/svg.ts`                                                                                                                     | doc, text, scene                         |
 | 2     | `motion`  | Motion                                        | `internal/motion/*`                                                                                                                         | doc, scene                               |
-| 3     | `core`    | Diagram, Fit, Mermaid                         | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*` (but dodge.ts), `internal/model/model.ts`         | doc, grammar, scale, text, scene, layout |
+| 3     | `core`    | Diagram, Fit, Mermaid                         | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*`, `internal/model/model.ts`                        | doc, grammar, scale, text, scene, layout |
 | 4     | `types`   | `types/*`, Types                              | (none: a type's own modules are in its folder)                                                                                              | layers 0 to 3                            |
 | 5     | `drag`    | Drag                                          | `internal/board/drag.ts`, `dragGen.ts`, `dragStart.ts`, `dragTypes.ts`                                                                      | doc, text, scene, layout, motion         |
 | 5     | `board`   | Board, `ui/*`                                 | `internal/board/board.ts`, `boardTypes.ts`                                                                                                  | layers 0 to 3, drag                      |
@@ -56,8 +56,8 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 
 `src/index.ts` is outside the layers: it only re-exports (LAY-03).
 
-Two files sit in another group's folder: `internal/kits/dodge.ts` is layout's (phase 3 moves it), and
-`internal/model/model.ts`, the type kit's model helpers, is core's (phase 5's `kit/Model` takes it).
+One file sits in another group's folder: `internal/model/model.ts`, the type kit's model helpers, is core's (phase 5's
+`kit/Model` takes it).
 
 The layers test lists today's violations (its `KNOWN` table), each with the plan phase that removes it. Most are
 reaches into another group's internal modules (LAY-05). These are imports the table doesn't allow:
@@ -67,7 +67,6 @@ reaches into another group's internal modules (LAY-05). These are imports the ta
   extends `Diagram.Drawable`, and `start` calls `Diagram.draw`). Phase 5 gives the drag engine `{ render, apply }`,
   which puts `drag` below `core` and makes the first import a lawful one. It does the same for `types`, whose
   quadrant and xychart drag specs import `Drag`.
-- `layout` measures with `internal/scene/geom.ts`, scene's geometry (phase 3 moves it down).
 - `ui/testing.ts` (board) drives `testing/session.ts` (phase 5 splits the board and takes the session in).
 
 **Held by:** `packages/effect-diagram/test/architecture/layers.test.ts`, which assigns every file under `src/` to one
@@ -135,7 +134,8 @@ counted them, are gone (2026-12-08).
 **Held by:** oxlint `max-lines` (`max: 500`, `skipBlankLines`, `skipComments`) in the last override of
 `.oxlintrc.json`, which a group joins whole once plan phase 3 or 5 has cleaned it (the layers test fails on a group
 that is in part); the whole package by the end of phase 5. `doc` (phase 3.1), `grammar`, `scale` and `text`
-(phase 3.2) and `scene` (phase 3.3) have joined. Twenty-six files are over the cap today (2026-12-08).
+(phase 3.2), `scene` (phase 3.3) and `layout` (phase 3.4) have joined. Twelve files are over the cap today
+(2026-12-08).
 
 ## LAY-08: Pure modules and no platform code
 

@@ -2,6 +2,8 @@
  * The phone rail: one column of stops in reading order (longest path as trunk, branches indented), groups as cards,
  * edge labels above the stop they lead to, and non-straight edges bundled onto left lanes. Honours Order and Nudge.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import { acyclic, csr, topoSort } from "../graphOps.ts"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
@@ -15,14 +17,14 @@ const [ANCHOR, LANE] = [10, 14]
 const walk = (graph: Graph, index: Index): { readonly seq: Array<number>; readonly depth: Int32Array } => {
   const n = graph.nodes.length
   const d = acyclic(n, graph.edges, index)
-  const kept = d.es.filter((k) => d.rev[k] === 0)
+  const kept = Array.filter(d.es, (k) => d.rev[k] === 0)
   const [src, dst, indeg, longest] = [
     new Int32Array(kept.length),
     new Int32Array(kept.length),
     new Int32Array(n),
     new Int32Array(n)
   ]
-  kept.forEach((k, i) => {
+  Array.forEach(kept, (k, i) => {
     const [a, b] = [P.v(d.from, k), P.v(d.to, k)]
     ;[src[i], dst[i], indeg[b]] = [a, b, P.v(indeg, b) + 1]
   })
@@ -36,7 +38,7 @@ const walk = (graph: Graph, index: Index): { readonly seq: Array<number>; readon
     }
     longest[u] = best
   }
-  const [depth, seq, seen] = [new Int32Array(n), new Array<number>(), new Uint8Array(n)]
+  const [depth, seq, seen] = [new Int32Array(n), Array.empty<number>(), new Uint8Array(n)]
   const go = (u: number, dep: number) => {
     ;[seen[u], depth[u]] = [1, dep]
     seq.push(u)
@@ -55,7 +57,7 @@ const walk = (graph: Graph, index: Index): { readonly seq: Array<number>; readon
   for (let u = 0; u < n; u++) if (indeg[u] === 0 && !seen[u]) go(u, 0)
   for (let u = 0; u < n; u++) if (!seen[u]) go(u, 0)
   const at = new Int32Array(n)
-  seq.forEach((u, i) => (at[u] = i))
+  Array.forEach(seq, (u, i) => (at[u] = i))
   const sorted = topoSort(n, fwd, Int32Array.from(indeg), (u) => P.v(at, u), false)
   const out = sorted.length === n ? sorted : seq
   for (const r of graph.rules) if (r._tag === "Order") P.reorder(out, P.members(r.targets, index))
@@ -65,13 +67,13 @@ const walk = (graph: Graph, index: Index): { readonly seq: Array<number>; readon
 const groupOf = (graph: Graph, groupIx: Index, id: string) => graph.groups[groupIx.get(id) ?? -1]
 
 const cluster = (list: ReadonlyArray<number>, level: number, chains: ReadonlyArray<ReadonlyArray<string>>) => {
-  const [out, done] = [new Array<number>(), new Set<string>()]
+  const [out, done] = [Array.empty<number>(), new Set<string>()]
   for (const u of list) {
     const g = chains[u]?.[level]
     if (g === undefined) out.push(u)
     else if (!done.has(g)) {
       done.add(g)
-      out.push(...cluster(list.filter((w) => chains[w]?.[level] === g), level + 1, chains))
+      out.push(...cluster(Array.filter(list, (w) => chains[w]?.[level] === g), level + 1, chains))
     }
   }
   return out
@@ -99,7 +101,7 @@ const column = ({ chains, depth, graph, groupIx, index, order, size: { h, w }, s
     new Uint8Array(graph.groups.length),
     new Map<number, number>()
   ]
-  graph.edges.forEach((e, k) => {
+  Array.forEach(graph.edges, (e, k) => {
     const [a, b] = [index.get(e.from), index.get(e.to)]
     if (a !== undefined && b !== undefined && a !== b && (e.label?.height ?? 0) > 0) {
       slotOf.set(k, P.v(above, b))
@@ -131,7 +133,7 @@ const column = ({ chains, depth, graph, groupIx, index, order, size: { h, w }, s
       cursor += (g?.padding ?? 0) + (g?.label === undefined ? 0 : g.label.height + 4)
       open.push(id)
     }
-    const lx = P.v(depth, u) * indent + open.reduce((s, id) => s + (group(id)?.padding ?? 0), 0)
+    const lx = P.v(depth, u) * indent + Array.reduce(open, 0, (s, id) => s + (group(id)?.padding ?? 0))
     ;[labelTop[u], cursor] = [cursor, cursor + P.v(above, u)]
     ;[x[u], y[u]] = [lx + P.v(w, u) / 2, cursor + P.v(h, u) / 2]
     for (const id of open) {
@@ -144,11 +146,13 @@ const column = ({ chains, depth, graph, groupIx, index, order, size: { h, w }, s
     cursor += P.v(h, u) + gap
   }
   close(0)
-  graph.groups.forEach((g, i) => {
+  Array.forEach(graph.groups, (g, i) => {
     if (!seen[i]) return
     const [l, t, r, b] = [P.v(groups, i * 4), P.v(groups, i * 4 + 1), P.v(groups, i * 4 + 2), P.v(groups, i * 4 + 3)]
-    const first = order.find((u) => chains[u]?.includes(g.id))
-    const nest = first === undefined ? 0 : chains[first]?.indexOf(g.id) ?? 0
+    const nest = Option.match(Array.findFirst(order, (u) => chains[u]?.includes(g.id) === true), {
+      onNone: () => 0,
+      onSome: (u) => chains[u]?.indexOf(g.id) ?? 0
+    })
     const lx = Math.max(0, l - g.padding)
     const rx = Math.max(r, lx + g.padding * 2 + (g.label?.width ?? 0)) + g.padding * (nest + 1)
     groups.set([lx, t, rx - lx, b - t], i * 4)
@@ -160,7 +164,7 @@ const column = ({ chains, depth, graph, groupIx, index, order, size: { h, w }, s
 const routes = ({ graph, index, order, size: { h, w } }: Ctx, c: ReturnType<typeof column>) => {
   const { x, y } = c
   const pos = new Int32Array(graph.nodes.length)
-  order.forEach((u, i) => (pos[u] = i))
+  Array.forEach(order, (u, i) => (pos[u] = i))
   const [ax, ay] = [
     (u: number) => P.v(x, u) - P.v(w, u) / 2 + ANCHOR,
     (u: number) => P.v(y, u) - P.v(h, u) / 2 + ANCHOR
@@ -169,7 +173,7 @@ const routes = ({ graph, index, order, size: { h, w } }: Ctx, c: ReturnType<type
     new Float64Array(graph.edges.length * 2).fill(NaN),
     Float64Array.from(x, (cx, u) => cx + P.v(w, u) / 2)
   ]
-  graph.edges.forEach((e, k) => {
+  Array.forEach(graph.edges, (e, k) => {
     const [b, slot] = [index.get(e.to), c.slotOf.get(k)]
     if (b === undefined || slot === undefined || e.label === undefined) return
     labels[k * 2] = ax(b) + ANCHOR + 4 + e.label.width / 2
@@ -179,22 +183,22 @@ const routes = ({ graph, index, order, size: { h, w } }: Ctx, c: ReturnType<type
   const spans = (u: number, at: number) => at >= P.v(x, u) - P.v(w, u) / 2 - 1 && at <= P.v(right, u) + 1
   type Leg = readonly [k: number, x0: number, y0: number, under: number, x1: number, y1: number]
   const bundles = new Map<number, { reach: number; lo: number; hi: number; lines: Array<Leg> }>()
-  const out = graph.edges.map((e, k) => {
+  const out = Array.map(graph.edges, (e, k) => {
     const [a, b] = [index.get(e.from), index.get(e.to)]
     if (a === undefined || b === undefined) return P.NONE
     const [x0, y0, x1, y1] = [ax(a), ay(a), ax(b), ay(b)]
     if (a === b) return Float64Array.of(x0 - 6, y0, x0 - 26, y0 - 14, x0 - 26, y0 + 14, x0 - 6, y0 + 4)
     const between = order.slice(Math.min(P.v(pos, a), P.v(pos, b)) + 1, Math.max(P.v(pos, a), P.v(pos, b)))
-    const blocked = between.some((u) => spans(u, x0))
+    const blocked = Array.some(between, (u) => spans(u, x0))
     if (y1 > y0 && Math.abs(x1 - x0) < 1 && !blocked) return P.straight(x0, y0 + 6, x1, y1 - 6)
     if (y1 > y0 && x1 > x0 && !blocked) return Float64Array.of(x0, y0 + 6, x0, y1, x0, y1, x1 - 6, y1)
-    if (y1 > y0 && x1 < x0 && !between.some((u) => spans(u, x1) || spans(u, x0))) {
+    if (y1 > y0 && x1 < x0 && !Array.some(between, (u) => spans(u, x1) || spans(u, x0))) {
       const mid = (y0 + y1) / 2
       return Float64Array.of(x0, y0 + 6, x0, mid, x1, mid, x1, y1 - 6)
     }
     const [under, reach] = [
       P.v(y, a) + P.v(h, a) / 2 + 4,
-      between.reduce((m, u) => Math.min(m, ax(u)), Math.min(x0, x1)) - LANE
+      Array.reduce(between, Math.min(x0, x1), (m, u) => Math.min(m, ax(u))) - LANE
     ]
     const lane = bundles.get(b) ?? { reach, lo: under, hi: under, lines: [] }
     ;[lane.reach, lane.lo, lane.hi] = [
@@ -208,7 +212,10 @@ const routes = ({ graph, index, order, size: { h, w } }: Ctx, c: ReturnType<type
   })
   const held: Array<readonly [number, number, number]> = []
   for (const lane of [...bundles.values()].sort((p, q) => p.hi - p.lo - (q.hi - q.lo) || p.lo - q.lo)) {
-    const beside = held.filter(([, lo, hi]) => lo <= lane.hi && lane.lo <= hi).map(([qx]) => qx).sort((p, q) => q - p)
+    const beside = Array.map(Array.filter(held, ([, lo, hi]) => lo <= lane.hi && lane.lo <= hi), ([qx]) => qx).sort((
+      p,
+      q
+    ) => q - p)
     let lx = lane.reach
     for (const qx of beside) {
       if (qx <= lx - 3) break
@@ -227,7 +234,7 @@ const place = (graph: Graph, spacing: Layout.Spacing): Layout.Placed => {
   if (n === 0) return P.empty(graph)
   const index = P.indexOf(graph)
   const [gt, size, { depth, seq }] = [P.groupTree(graph, index), P.sizes(graph, index), walk(graph, index)]
-  const chains = graph.nodes.map((node) => gt.chainOf(node.id).slice(0, -1).reverse())
+  const chains = Array.map(graph.nodes, (node) => gt.chainOf(node.id).slice(0, -1).reverse())
   const ctx: Ctx = { graph, spacing, index, groupIx: gt.groupIx, size, order: cluster(seq, 0, chains), depth, chains }
   const c = column(ctx)
   const { labels, routes: lines } = routes(ctx, c)
@@ -235,7 +242,7 @@ const place = (graph: Graph, spacing: Layout.Spacing): Layout.Placed => {
   let width = 0
   for (let u = 0; u < n; u++) width = Math.max(width, P.v(x, u) + P.v(size.w, u) / 2)
   for (let i = 0; i < graph.groups.length; i++) width = Math.max(width, P.v(groups, i * 4) + P.v(groups, i * 4 + 2))
-  graph.edges.forEach((e, k) => {
+  Array.forEach(graph.edges, (e, k) => {
     const lx = labels[k * 2] ?? NaN
     if (!Number.isNaN(lx)) width = Math.max(width, lx + (e.label?.width ?? 0) / 2)
   })

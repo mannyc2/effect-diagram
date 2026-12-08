@@ -474,8 +474,26 @@ describe("Layout helpers", () => {
     const read = Effect.gen(function*() {
       return yield* Layout.Engines
     })
-    expect(Object.keys(Effect.runSync(Effect.provide(read, Layout.provide([Layout.grid]))).engines)).toEqual(["grid"])
+    expect(Object.keys(Effect.runSync(Effect.provide(read, Layout.register([Layout.grid]))).engines)).toEqual(["grid"])
     expect(Effect.runSync(read).engines).toEqual({})
+  })
+
+  it("registers as PAT-14 asks: empty by default, merged over the outer offer, the inner name winning", () => {
+    const read = Effect.gen(function*() {
+      return yield* Layout.Engines
+    })
+    const [outer, inner]: ReadonlyArray<Layout.Engine> = [{ ...Layout.grid, name: "mine" }, {
+      ...Layout.rail,
+      name: "mine"
+    }]
+    const nested = Layout.register([inner ?? Layout.rail]).pipe(
+      Layer.provide(Layout.register([outer ?? Layout.grid, Layout.grid]))
+    )
+    const { engines } = Effect.runSync(Effect.provide(read, nested))
+    expect(Object.keys(engines).sort()).toEqual(["grid", "mine"])
+    expect(engines["mine"]).toBe(inner)
+    expect(Effect.runSync(read).engines).toEqual({})
+    expect(Layout.provide).toBe(Layout.register)
   })
 
   it("scores placements and keeps the best", () => {
@@ -510,11 +528,11 @@ describe("Layout helpers", () => {
       const placed = place(Layout.layered, grouped, [{ _tag: "Group", group: "g", engine: eng }])
       expect(placed.problems?.some((p) => p.code === "unknown-engine") ?? false).toBe(false)
     }
-    // Nested Layout.provide merges outer engines; ReducerSettings combines with initialValue {}.
+    // Nested Layout.register merges outer engines; ReducerSettings combines with initialValue {}.
     const merged = Effect.runSync(
       Effect.gen(function*() {
         return yield* Layout.Engines
-      }).pipe(Effect.provide(Layout.provide([Layout.grid]).pipe(Layer.provide(Layout.provide([Layout.rail])))))
+      }).pipe(Effect.provide(Layout.register([Layout.grid]).pipe(Layer.provide(Layout.register([Layout.rail])))))
     )
     expect(Object.keys(merged.engines).sort()).toEqual(["grid", "rail"])
     expect(Layout.ReducerSettings.initialValue).toEqual({})
@@ -545,7 +563,7 @@ describe("Layout helpers", () => {
       })(
         { nodes: [], edges: [] },
         { width: 900, layout: { rules: [{ _tag: "Group", group: "g", engine: "custom-group" }] } }
-      ).pipe(Effect.provide(Layer.merge(Text.layerBuiltin, Layout.provide([custom]))))
+      ).pipe(Effect.provide(Layer.merge(Text.layerBuiltin, Layout.register([custom]))))
     )
     expect(used).toBe(true)
     expect(drawn.problems.some((p) => p.code === "unknown-engine")).toBe(false)

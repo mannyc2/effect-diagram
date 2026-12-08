@@ -10,7 +10,7 @@
  * Forms, each filling only what the author left unset: `tall` (top to bottom, Mermaid's default), `wide` (left to
  * right), `narrow` (top to bottom, line labels as numbered notes), `stacked` (one box a row in one column).
  * Engines: the graph kit's, layered (the default) and manual; grid when the host offers it by name
- * (`Layout.provide([Layout.grid])`).
+ * (`Layout.register([Layout.grid])`).
  *
  * @since 1.0.0
  */

@@ -1,5 +1,6 @@
 /** Placement quality metrics (crossings, total edge length, bends, area, aspect ratio). Plain. */
-import { sample } from "../scene/geom.ts"
+import * as Array from "effect/Array"
+import { sample } from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
 import { v } from "./place.ts"
 
@@ -19,7 +20,7 @@ const crosses = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): boolean =>
 }
 
 export const quality = (graph: Layout.Graph, placed: Layout.Placed) => {
-  const lines = placed.routes.map((r) => sample(r))
+  const lines = Array.map(placed.routes, (r) => sample(r))
   let [crossings, length] = [0, 0]
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i] ?? []
@@ -30,7 +31,7 @@ export const quality = (graph: Layout.Graph, placed: Layout.Placed) => {
       if (crosses(l, lines[j] ?? [])) crossings++
     }
   }
-  const bends = placed.routes.reduce((s, r) => s + Math.max(0, (r.length - 2) / 6 - 1), 0)
+  const bends = Array.reduce(placed.routes, 0, (s, r) => s + Math.max(0, (r.length - 2) / 6 - 1))
   const { height, width } = placed
   return {
     crossings,

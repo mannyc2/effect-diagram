@@ -285,11 +285,11 @@ describe("Diagram.draw", () => {
       expect(problems.map((p) => p.code)).toEqual(["form-changed"])
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
-  it.effect("run an engine that waits, offered with Layout.provide", () =>
+  it.effect("run an engine that waits, offered with Layout.register", () =>
     Effect.gen(function*() {
       const calls: Array<string> = []
       const options = { width: 1440, layout: { engine: "waits" } }
-      const drawn = yield* Diagram.draw(Toy)(example, options).pipe(Effect.provide(Layout.provide([waits(calls)])))
+      const drawn = yield* Diagram.draw(Toy)(example, options).pipe(Effect.provide(Layout.register([waits(calls)])))
       const layered = yield* Diagram.draw(Toy)(example, { width: 1440 })
       expect(drawn.scene.engine).toBe("waits")
       expect(calls).toEqual(["draft,review,done"])
@@ -342,7 +342,7 @@ describe("Diagram.draw", () => {
         })
       expect(yield* ranges()).toEqual([1, 1])
       expect(yield* ranges({ minText: 13 })).toEqual([2, 2])
-      expect(yield* Effect.provide(ranges(), Layout.provide([waits([])]))).toEqual([2, 2])
+      expect(yield* Effect.provide(ranges(), Layout.register([waits([])]))).toEqual([2, 2])
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("report a drawing that throws instead of throwing", () =>

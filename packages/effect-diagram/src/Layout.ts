@@ -24,11 +24,13 @@ import type * as Combiner from "effect/Combiner"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Record from "effect/Record"
 import * as Reducer from "effect/Reducer"
 import { combine as combineSettings } from "./internal/layout/combine.ts"
 import * as Compose from "./internal/layout/compose.ts"
 import type { EffectEngine, Engine, Graph, Placed, Settings } from "./internal/layout/layoutTypes.ts"
-import * as Run from "./internal/run/run.ts"
+import * as Pick from "./internal/layout/pick.ts"
+import * as Quality from "./internal/layout/quality.ts"
 import * as Kernel from "./Kernel.ts"
 import type * as Problem from "./Problem.ts"
 
@@ -68,7 +70,8 @@ function custom(options: Engine | EffectEngine): Engine | EffectEngine {
       Effect.flatMap(
         effect(graph, spacing),
         (p) =>
-          Effect.map(Kernel.Budget, (budget) => Compose.settle(graph, p, options, spacing, Run.limits(budget).maxUnits))
+          Effect.map(Kernel.Budget, (budget) =>
+            Compose.settle(graph, p, options, spacing, Kernel.limits(budget).maxUnits))
       )
   }
 }
@@ -93,14 +96,21 @@ export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-d
   defaultValue: () => ({ engines: {} })
 }) {}
 
-/** Offers engines to everything drawn inside, merging over outer `Engines`. Offering never chooses. */
-export const provide = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
+/**
+ * Offers engines by name to everything drawn inside, merged over the outer `Engines`: an inner engine wins over an
+ * outer one of the same name, and leaving the layer's scope takes the offer back. Offering never chooses; a model or a
+ * group names the engine it wants.
+ */
+export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
   Layer.effect(
     Engines,
     Effect.map(Engines, (outer) => ({
-      engines: { ...outer.engines, ...Object.fromEntries(engines.map((e) => [e.name, e])) }
+      engines: { ...outer.engines, ...Record.fromIterableBy(engines, (e) => e.name) }
     }))
   )
+
+/** `register` by its first name. */
+export const provide: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never> = register
 
 /**
  * The engine to run, from the settings, then the type's default. Unknown names and rules the chosen engine does
@@ -110,10 +120,10 @@ export const pick: (
   available: ReadonlyArray<Engine>,
   settings: Settings,
   fallback: Engine
-) => { readonly engine: Engine; readonly problems: ReadonlyArray<Problem.Problem> } = Compose.pick
+) => { readonly engine: Engine; readonly problems: ReadonlyArray<Problem.Problem> } = Pick.pick
 
 /** An engine that runs several and keeps the placement with the lowest score (fewest crossings by default). */
-export const best: (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number) => Engine = Compose.best
+export const best: (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number) => Engine = Pick.best
 
 /** Crossings, total edge length, bends, area and aspect ratio of a placement. Plain. */
 export const quality: (graph: Graph, placed: Placed) => {
@@ -122,4 +132,4 @@ export const quality: (graph: Graph, placed: Placed) => {
   readonly bends: number
   readonly area: number
   readonly aspect: number
-} = Compose.quality
+} = Quality.quality

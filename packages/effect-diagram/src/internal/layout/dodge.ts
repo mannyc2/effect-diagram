@@ -2,6 +2,7 @@
  * Shared 2D collision, candidate-spot label dodging, 1D lane packing, and row-wrapping primitives.
  * Schema-free and side-effect-free.
  */
+import * as Array from "effect/Array"
 
 export type Box = readonly [x: number, y: number, w: number, h: number]
 export type Rect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
@@ -58,8 +59,8 @@ export const packLanes1D = (
   runs: ReadonlyArray<readonly [number, number]>,
   gap = 0
 ): { readonly of: Array<number>; readonly count: number } => {
-  const [ends, of] = [new Array<number>(), new Array<number>(runs.length)]
-  for (const i of runs.map((_, k) => k).sort((p, q) => (runs[p]?.[0] ?? 0) - (runs[q]?.[0] ?? 0))) {
+  const [ends, of] = [Array.empty<number>(), Array.map(runs, () => 0)]
+  for (const i of Array.map(runs, (_, k) => k).sort((p, q) => (runs[p]?.[0] ?? 0) - (runs[q]?.[0] ?? 0))) {
     const [a = 0, b = 0] = runs[i] ?? []
     of[i] = placeLane(ends, a, b, gap)
   }

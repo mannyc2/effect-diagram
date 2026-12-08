@@ -1,4 +1,5 @@
 /** Plain typed-array graph primitives: CSR, iterative DFS `acyclic`, `MinHeap`, FIFO/priority `topoSort`. */
+import * as Array from "effect/Array"
 
 export interface Csr {
   readonly start: Int32Array
@@ -48,7 +49,7 @@ export const acyclic = (
   edges: ReadonlyArray<{ readonly from: string; readonly to: string }>,
   index: ReadonlyMap<string, number>
 ): Dag => {
-  const [m, es] = [edges.length, new Array<number>()]
+  const [m, es] = [edges.length, Array.empty<number>()]
   const [from, to] = [new Int32Array(m).fill(-1), new Int32Array(m).fill(-1)]
   for (let k = 0; k < m; k++) {
     const e = edges[k]
@@ -163,12 +164,12 @@ export const flowOrder = (
   edges: ReadonlyArray<{ readonly from: string; readonly to: string }>
 ): Array<string> => {
   const n = nodes.length
-  const index = new Map(nodes.map((x, i) => [x.id, i]))
+  const index = new Map(Array.map(nodes, (x, i) => [x.id, i]))
   const dag = acyclic(n, edges, index)
   const [src, dst, into] = [new Int32Array(dag.es.length), new Int32Array(dag.es.length), new Int32Array(n)]
-  dag.es.forEach((k, i) => {
+  Array.forEach(dag.es, (k, i) => {
     const [a, b] = [endAt(dag, k, false), endAt(dag, k, true)]
     ;[src[i], dst[i], into[b]] = [a, b, (into[b] ?? 0) + 1]
   })
-  return topoSort(n, csr(n, src, dst, dag.es.length), into, (u) => u).map((u) => nodes[u]?.id ?? "")
+  return Array.map(topoSort(n, csr(n, src, dst, dag.es.length), into, (u) => u), (u) => nodes[u]?.id ?? "")
 }

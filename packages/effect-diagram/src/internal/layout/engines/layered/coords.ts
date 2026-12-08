@@ -1,0 +1,236 @@
+/**
+ * The layered engine's positions: across the flow by weighted isotonic regression (pool adjacent violators), each
+ * node pulled toward its neighbours and the last scene's place, pins and `Align` across honoured and checked; then
+ * along the flow, rank by rank, a pinned node where its pin asks when the rank before allows.
+ */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import type * as Layout from "../../layoutTypes.ts"
+import * as P from "../../place.ts"
+import { type State, vf, vi } from "./state.ts"
+
+const { v } = P
+
+type Rule = Layout.Rule
+const NEAR = 256
+
+const gap = (st: State, a: number, b: number): number => {
+  const da = a >= st.n || (st.W[a] === 0 && st.H[a] === 0), db = b >= st.n || (st.W[b] === 0 && st.H[b] === 0)
+  const g = da && db ? st.s.edge : da || db ? (st.s.edge + st.s.node) / 2 : st.s.node
+  return ((st.W[a] ?? 0) + (st.W[b] ?? 0)) / 2 + g
+}
+
+/** Weighted isotonic regression with separations: positions in a layer as close to `want` as order allows. */
+const place = (st: State, layer: ReadonlyArray<number>, want: Float64Array, weight: Float64Array): void => {
+  const { bary: off, bn, bs, bw } = st.scratch
+  let top = 0, oi = 0, prev = 0
+  for (let i = 0; i < layer.length; i++) {
+    const u = layer[i] ?? 0
+    if (i > 0) oi += gap(st, prev, u)
+    off[i] = oi
+    prev = u
+    let bw0 = weight[u] ?? 1, bs0 = bw0 * ((want[u] ?? 0) - oi), bn0 = 1
+    while (top > 0) {
+      const pw = bw[top - 1] ?? 1, ps = bs[top - 1] ?? 0
+      if (bs0 / bw0 >= ps / pw) break
+      bw0 += pw
+      bs0 += ps
+      bn0 += bn[--top] ?? 0
+    }
+    bw[top] = bw0
+    bs[top] = bs0
+    bn[top++] = bn0
+  }
+  for (let b = 0, i = 0; b < top; b++) {
+    const mean = (bs[b] ?? 0) / (bw[b] ?? 1)
+    for (let end = i + (bn[b] ?? 0); i < end; i++) st.x[layer[i] ?? 0] = mean + (off[i] ?? 0)
+  }
+}
+
+const pull = (n: number, u: number, o: number): number => (u >= n && o >= n ? 8 : u >= n || o >= n ? 2 : 1)
+
+/** One positioning pass over every layer, pulling each node toward its neighbours (mode 0 up, 1 down, 2 both). */
+export const position = (st: State, mode: number): number => {
+  const { want, weight } = st.scratch
+  const { anchor, down, downStart, n, pinU, up, upStart, x } = st
+  const L = st.layers.length
+  let work = 0
+  for (let step = 0; step < L; step++) {
+    const layer = st.layers[mode === 1 ? L - 1 - step : step] ?? []
+    for (let j = 0; j < layer.length; j++) {
+      const u = layer[j] ?? 0
+      let sum = 0, wsum = 0
+      if (mode !== 1) {
+        for (let i = vi(upStart, u), b = vi(upStart, u + 1); i < b; i++) {
+          const o = vi(up, i), w = pull(n, u, o)
+          sum += w * vf(x, o)
+          wsum += w
+        }
+      }
+      if (mode !== 0) {
+        for (let i = vi(downStart, u), b = vi(downStart, u + 1); i < b; i++) {
+          const o = vi(down, i), w = pull(n, u, o)
+          sum += w * vf(x, o)
+          wsum += w
+        }
+      }
+      work += wsum + 1
+      const near = anchor[u] ?? NaN
+      if (!Number.isNaN(near)) {
+        sum += NEAR * near
+        wsum += NEAR
+      }
+      const pin = pinU[u] ?? NaN
+      const hasPin = !Number.isNaN(pin)
+      want[u] = hasPin ? pin : wsum > 0 ? sum / wsum : vf(x, u)
+      weight[u] = hasPin ? 1e9 : wsum > 0 ? wsum : 0.01
+    }
+    place(st, layer, want, weight)
+  }
+  return work
+}
+
+/** Each rank packed from zero, its nodes a gap apart: where positioning starts. */
+export const pack = (st: State): void => {
+  for (const layer of st.layers) {
+    let at = 0
+    for (let i = 0; i < layer.length; i++) {
+      const u = v(layer, i)
+      if (i > 0) at += gap(st, v(layer, i - 1), u)
+      st.pos[u] = i
+      st.x[u] = at
+    }
+  }
+}
+
+/** Whether the placement keeps to the last scene's, up to one shift; if not, anchors each node to where it was. */
+export const still = (st: State): boolean => {
+  const [pins, unmet] = [st.pinU.slice(), st.unmet.length]
+  alignAcross(st)
+  let [lo, hi, sum, count] = [Infinity, -Infinity, 0, 0]
+  for (let u = 0; u < st.n; u++) {
+    const d = v(st.x, u) - (st.prevU[u] ?? NaN)
+    if (Number.isNaN(d)) continue
+    ;[lo, hi] = [Math.min(lo, d), Math.max(hi, d)]
+    if (Number.isNaN(pins[u] ?? NaN)) [sum, count] = [sum + d, count + 1]
+  }
+  if (hi - lo <= 1e-6) return true
+  st.pinU.set(pins)
+  st.unmet.length = unmet
+  for (let u = 0; u < st.n; u++) st.anchor[u] = (st.prevU[u] ?? NaN) + sum / count
+  return false
+}
+
+const alignSign = (at: string | undefined): number => (at === "start" ? -0.5 : at === "end" ? 0.5 : 0)
+
+const sharedCoord = (st: State, t: ReadonlyArray<number>, s: number, owner: Int32Array): number => {
+  let held = -1
+  for (const u of t) if ((owner[u] ?? -1) > (held < 0 ? -1 : owner[held] ?? -1)) held = u
+  if (held >= 0) return v(st.pinU, held) + s * v(st.W, held)
+  const vals = Array.map(t, (u) => v(st.x, u) + s * v(st.W, u))
+  return s < 0 ? Math.min(...vals) : s > 0 ? Math.max(...vals) : Array.reduce(vals, 0, (a, b) => a + b) / vals.length
+}
+
+const verifyAcross = (
+  st: State,
+  tb: boolean,
+  aligns: ReadonlyArray<{ readonly r: Extract<Rule, { readonly _tag: "Align" }>; readonly t: ReadonlyArray<number> }>
+) => {
+  const edge = (u: number, s: number) => v(st.x, u) + s * v(st.W, u)
+  for (const { r, t } of aligns) {
+    const s = alignSign(r.at)
+    if (t.length > 1 && Array.some(t, (u) => Math.abs(edge(u, s) - edge(v(t, 0), s)) > 0.5)) st.unmet.push(r)
+  }
+  for (const r of st.g.rules) {
+    const u = r._tag === "Pin" ? st.index.get(r.part) : undefined
+    const p = r._tag === "Pin" ? (tb ? r.x : r.y) : undefined
+    if (u !== undefined && p !== undefined && Math.abs(v(st.x, u) - p) > 0.5) st.unmet.push(r)
+  }
+  for (const { rule, t } of st.orderAcross) {
+    if (Array.some(t, (u, i) => i > 0 && v(st.x, u) <= v(st.x, v(t, i - 1)))) st.unmet.push(rule)
+  }
+}
+
+/** `Align` across the flow, then verifies aligns, pins and `Order` across against final positions. */
+export const alignAcross = (st: State): void => {
+  const { pinU, W, x } = st
+  const { want, weight } = st.scratch
+  const { tb } = P.dirTransform(st.dir)
+  const owner = new Int32Array(st.N).fill(-1)
+  const aligns: Array<
+    { readonly r: Extract<Rule, { readonly _tag: "Align" }>; readonly i: number; readonly t: ReadonlyArray<number> }
+  > = []
+  Array.forEach(st.g.rules, (r, i) => {
+    if (r._tag === "Pin") {
+      const u = st.index.get(r.part)
+      if (u !== undefined && !Number.isNaN(pinU[u] ?? NaN)) owner[u] = i
+    } else if (r._tag === "Align" && (r.axis === "x") === tb) aligns.push({ r, i, t: P.members(r.targets, st.index) })
+  })
+  for (const { i, r, t } of aligns) {
+    if (t.length < 2) continue
+    const s = alignSign(r.at)
+    const shared = sharedCoord(st, t, s, owner)
+    for (const u of t) if ((owner[u] ?? -1) <= i) [pinU[u], owner[u]] = [shared - s * v(W, u), i]
+    for (const layer of st.layers) {
+      if (!Array.some(layer, (u) => t.includes(u))) continue
+      for (const u of layer) {
+        const p = pinU[u] ?? NaN
+        ;[want[u], weight[u]] = Number.isNaN(p) ? [v(x, u), 1] : [p, 1e9]
+      }
+      place(st, layer, want, weight)
+    }
+  }
+  verifyAcross(st, tb, aligns)
+}
+
+const shiftUnpinnedLeft = (st: State): void => {
+  let left = Infinity
+  for (let u = 0; u < st.N; u++) {
+    if (!Number.isNaN(st.pinU[u] ?? NaN)) return
+    left = Math.min(left, v(st.x, u) - v(st.W, u) / 2)
+  }
+  if (left !== Infinity) { for (let u = 0; u < st.N; u++) st.x[u] = v(st.x, u) - left }
+}
+
+/** Positions along the flow, layer by layer: a pinned node where it is pinned when the layer before allows. */
+export const along = (st: State) => {
+  const { H, N, pinV, W, x, y } = st
+  shiftUnpinnedLeft(st)
+  const rankGap = st.half ? st.s.rank / 2 : st.s.rank, layerH = new Float64Array(st.layers.length)
+  let top = 0, first = true
+  for (let l = 0; l < st.layers.length; l++) {
+    const layer = st.layers[l] ?? []
+    let h = 0
+    for (const u of layer) h = Math.max(h, v(H, u))
+    layerH[l] = h
+    if (layer.length === 0) continue
+    if (first) {
+      for (const u of layer) if (!Number.isNaN(pinV[u] ?? NaN)) top = Math.min(top, v(pinV, u) - v(H, u) / 2)
+      first = false
+    }
+    let bottom = top + h
+    for (const u of layer) {
+      const p = pinV[u] ?? NaN, hu = v(H, u)
+      if (!Number.isNaN(p) && p - hu / 2 >= top - 0.5) {
+        y[u] = p
+        bottom = Math.max(bottom, p + hu / 2)
+        continue
+      }
+      if (!Number.isNaN(p)) {
+        const pin = Option.getOrUndefined(
+          Array.findFirst(st.g.rules, (r) => r._tag === "Pin" && r.part === st.g.nodes[u]?.id)
+        )
+        if (pin !== undefined) st.unmet.push(pin)
+      }
+      y[u] = top + h / 2
+    }
+    top = bottom + rankGap
+  }
+  let right = 0, low = 0
+  for (let u = 0; u < N; u++) {
+    right = Math.max(right, v(x, u) + v(W, u) / 2)
+    low = Math.max(low, v(y, u) + v(H, u) / 2)
+  }
+  const { tb } = P.dirTransform(st.dir)
+  return { layerH, width: tb ? right : low, height: tb ? low : right }
+}

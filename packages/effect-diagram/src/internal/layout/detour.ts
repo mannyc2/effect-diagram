@@ -1,5 +1,6 @@
 /** Cross-group rerouting, obstacle-avoiding bracket detours, lane labels, group boxing, and end snapping. Plain. */
-import * as G from "../scene/geom.ts"
+import * as Array from "effect/Array"
+import * as G from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
 
@@ -70,8 +71,8 @@ const indexBoxes = (k: DetourCtx, out: DetourOut) => {
   const boxes: Array<G.Box4> = []
   const meta: Array<readonly [id: string, kind: number]> = []
   const add = (b: G.Box4, id: string, kind: number) => (boxes.push(b), meta.push([id, kind]))
-  k.graph.nodes.forEach((nd, i) => add(boxAt(nd.width, nd.height, P.v(out.X, i), P.v(out.Y, i)), nd.id, 0))
-  k.graph.groups.forEach((g, i) => {
+  Array.forEach(k.graph.nodes, (nd, i) => add(boxAt(nd.width, nd.height, P.v(out.X, i), P.v(out.Y, i)), nd.id, 0))
+  Array.forEach(k.graph.groups, (g, i) => {
     const w = P.v(out.G, i * 4 + 2)
     if (w <= 0) return
     const [x, y, p] = [P.v(out.G, i * 4), P.v(out.G, i * 4 + 1), g.padding]
@@ -205,12 +206,12 @@ const spreadLegs = (legs: ReadonlyArray<Leg>): void => {
   const step = Math.min(16, (length * 0.6) / Math.max(1, n - 1))
   const centre = legs[0] ? pos(legs[0]) : 0
   const set = (l: Leg, val: number) => (l.atStart ? (l.d.v0 = val) : (l.d.v1 = val))
-  const before = order.map(pos)
+  const before = Array.map(order, pos)
   const found = scanOut(0, Math.max(0, length * 0.35 - ((n - 1) / 2) * step), (sh) => {
-    order.forEach((l, i) => set(l, centre + sh + (i - (n - 1) / 2) * step))
-    return order.every((l) => clearDetour(l.d))
+    Array.forEach(order, (l, i) => set(l, centre + sh + (i - (n - 1) / 2) * step))
+    return Array.every(order, (l) => clearDetour(l.d))
   })
-  if (found === undefined) order.forEach((l, i) => set(l, before[i] ?? 0))
+  if (found === undefined) Array.forEach(order, (l, i) => set(l, before[i] ?? 0))
 }
 
 const lay = (
@@ -235,7 +236,7 @@ const addLeg = (legsAt: Map<string, Array<Leg>>, key: string, d: Detour, atStart
   P.pushMap(legsAt, key, { d, atStart, length: d.tb ? bx[3] : bx[2] })
 
 export const boxesAround = (k: DetourCtx, out: DetourOut): void => {
-  const parts = [...k.graph.nodes.map((n) => n.id), ...k.graph.groups.map((g) => g.id)]
+  const parts = [...Array.map(k.graph.nodes, (n) => n.id), ...Array.map(k.graph.groups, (g) => g.id)]
   for (const g of [...k.graph.groups].sort((a, b) => k.chainOf(b.id).length - k.chainOf(a.id).length)) {
     const gi = k.groupIx.get(g.id) ?? 0
     if (P.v(out.G, gi * 4 + 2) > 0) continue
@@ -255,7 +256,7 @@ export const reroute = (k: DetourCtx, out: DetourOut): void => {
   let ix: Boxes | undefined
   const detours: Array<{ readonly i: number; readonly d: Detour }> = []
   const legsAt = new Map<string, Array<Leg>>()
-  k.graph.edges.forEach((e, i) => {
+  Array.forEach(k.graph.edges, (e, i) => {
     const lv = k.levelOfEdge[i]
     if (lv === undefined || (out.routes[i]?.length ?? 0) < 8) return
     if (k.repAt(e.from, lv) === e.from && k.repAt(e.to, lv) === e.to) return
@@ -295,21 +296,22 @@ const placeDetourLabels = (
   lanes: ReadonlyArray<{ readonly d: Detour }>,
   detours: ReadonlyArray<{ readonly i: number; readonly d: Detour }>
 ): void => {
-  const moved = new Set(detours.map((t) => t.i))
-  const blocked: Array<G.Box4> = ix.boxes.filter((_, i) => ix.meta[i]?.[1] !== 1)
-  k.graph.edges.forEach((e, i) => {
+  const moved = new Set(Array.map(detours, (t) => t.i))
+  const blocked: Array<G.Box4> = Array.filter(ix.boxes, (_, i) => ix.meta[i]?.[1] !== 1)
+  Array.forEach(k.graph.edges, (e, i) => {
     const r = out.routes[i] ?? P.NONE
     if (moved.has(i) || e.label === undefined) return
     if (!Number.isNaN(out.labels[i * 2] ?? NaN)) {
       blocked.push(boxAt(e.label.width, e.label.height, P.v(out.labels, i * 2), P.v(out.labels, i * 2 + 1)))
     } else if (r.length === 8) blocked.push(boxAt(e.label.width, e.label.height, G.cubicMid(r, 0), G.cubicMid(r, 1)))
   })
-  const hit = (list: ReadonlyArray<G.Box4>, b: G.Box4) => list.some((o) => G.overlaps(o, b[0], b[1], b[2], b[3], 0))
+  const hit = (list: ReadonlyArray<G.Box4>, b: G.Box4) =>
+    Array.some(list, (o) => G.overlaps(o, b[0], b[1], b[2], b[3], 0))
   for (const { d, i } of detours) {
     const lb = k.graph.edges[i]?.label
     if (lb === undefined) continue
     const [lo, hi] = [Math.min(d.v0, d.v1), Math.max(d.v0, d.v1)]
-    const lines = lanes.flatMap(({ d: o }): Array<G.Box4> => {
+    const lines = Array.flatMap(lanes, ({ d: o }): Array<G.Box4> => {
       if (o === d) return []
       const [p, q] = [Math.min(o.v0, o.v1), Math.max(o.v0, o.v1)]
       return [o.tb ? [o.u - 1, p, o.u + 1, q] : [p, o.u - 1, q, o.u + 1]]
@@ -328,7 +330,7 @@ const placeDetourLabels = (
 export const around = (k: DetourCtx, out: DetourOut): void => {
   let ix: Boxes | undefined
   const gap = k.edgeGap
-  const wanted = k.graph.edges.flatMap((e, i) => {
+  const wanted = Array.flatMap(k.graph.edges, (e, i) => {
     const [r, a, b] = [out.routes[i], boxOf(k, out, e.from), boxOf(k, out, e.to)]
     if (r === undefined || r.length < 8 || e.from === e.to || a === undefined || b === undefined) return []
     ix ??= indexBoxes(k, out)

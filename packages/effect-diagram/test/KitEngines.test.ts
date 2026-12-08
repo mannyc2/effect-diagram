@@ -1,6 +1,6 @@
 /**
  * The graph kit's engines: class, er, state, requirement, usecase and agentflow ship layered (the default) and
- * manual. A model of one that names grid gets it when the host offers it (`Layout.provide([Layout.grid])`), the
+ * manual. A model of one that names grid gets it when the host offers it (`Layout.register([Layout.grid])`), the
  * drawing a type that ships grid makes; without the offer the name is said as `unknown-engine` and the default engine
  * draws, as it draws the model that names none.
  */
@@ -48,7 +48,7 @@ const check = <M, E>(type: Diagram.Diagram<M, E>) =>
       expect(alone.scene.engine).toBe("layered")
 
       // Offered: grid draws it, the drawing a type that ships grid makes.
-      const offered = yield* Diagram.draw(type)(model).pipe(Effect.provide(Layout.provide([Layout.grid])))
+      const offered = yield* Diagram.draw(type)(model).pipe(Effect.provide(Layout.register([Layout.grid])))
       const ships = { name: type.name, drawing: type.drawing, forms: type.forms, lint: type.lint }
       const shipped = yield* Diagram.draw({ ...ships, engines: [...type.engines, Layout.grid] })(model)
       expect(unknown(offered)).toEqual([])

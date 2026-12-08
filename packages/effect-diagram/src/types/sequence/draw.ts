@@ -25,9 +25,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Dodge from "../../internal/kits/dodge.ts"
 import * as D from "../../internal/kits/draw.ts"
 import * as K from "../../internal/kits/order.ts"
+import * as Dodge from "../../internal/layout/dodge.ts"
 import { counted, keysOf } from "../../internal/model/keys.ts"
 import { removable, ruleAt } from "../../internal/model/problem.ts"
 import * as Run from "../../internal/run/run.ts"

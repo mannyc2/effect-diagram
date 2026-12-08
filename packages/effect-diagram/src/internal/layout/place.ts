@@ -2,8 +2,9 @@
  * What flat engines and the composer share: rule targets as node indexes, sizes with `Size` rules, pins, `Order`
  * slots, cycle-free `groupTree`, `dirTransform`, `recallAxes`, and plain routes that honour `Port` sides.
  */
-import * as Run from "../run/run.ts"
-import { rounded, straight } from "../scene/geom.ts"
+import * as Array from "effect/Array"
+import * as Kernel from "../../Kernel.ts"
+import { rounded, straight } from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
 
 export { rounded, straight }
@@ -23,6 +24,12 @@ export const NONE: Float64Array = /*#__PURE__*/ new Float64Array(0)
 
 /** Plain typed-array read defaulting to 0. */
 export const v = (a: ArrayLike<number>, i: number): number => a[i] ?? 0
+
+/** `n` new empty lists, none when `n` is 0 (`Array.makeBy` makes at least one). */
+export const lists = <A>(n: number): Array<Array<A>> => (n > 0 ? Array.makeBy(n, (): Array<A> => []) : [])
+
+/** The indices `0` to `n - 1`, none when `n` is 0. */
+export const indices = (n: number): Array<number> => (n > 0 ? Array.makeBy(n, (i) => i) : [])
 
 /** Exhaustiveness helper for `_tag` switches (zero runtime overhead, no exceptions). */
 export const absurd = (x: never): never => x
@@ -56,7 +63,7 @@ export const targetIds = (t: Layout.Targets): ReadonlyArray<string> => ("length"
 
 /** Node index by id. */
 export const indexOf = (graph: Graph): Map<string, number> =>
-  new Map(graph.nodes.map((node, i) => [node.id, i] as const))
+  new Map(Array.map(graph.nodes, (node, i) => [node.id, i] as const))
 
 /** A rule's targets as node indexes, in the rule's order; ids that name no node are left out. */
 export const members = (t: Layout.Targets, index: ReadonlyMap<string, number>): Array<number> => {
@@ -70,21 +77,21 @@ export const members = (t: Layout.Targets, index: ReadonlyMap<string, number>): 
 
 /** Puts `t`'s members in the slots they hold in `seq`, in `t`'s order (an `Order` rule over a sequence). */
 export const reorder = (seq: Array<number>, t: ReadonlyArray<number>): void => {
-  const present = t.filter((x) => seq.includes(x))
-  const slots = present.map((x) => seq.indexOf(x)).sort((a, b) => a - b)
-  slots.forEach((slot, i) => (seq[slot] = present[i] ?? 0))
+  const present = Array.filter(t, (x) => seq.includes(x))
+  const slots = Array.map(present, (x) => seq.indexOf(x)).sort((a, b) => a - b)
+  Array.forEach(slots, (slot, i) => (seq[slot] = present[i] ?? 0))
 }
 
 /** Node order with every `Order` rule applied. */
 export const ordered = (graph: Graph, index: ReadonlyMap<string, number>): Array<number> => {
-  const seq = graph.nodes.map((_, i) => i)
+  const seq = Array.map(graph.nodes, (_, i) => i)
   for (const r of graph.rules) if (r._tag === "Order") reorder(seq, members(r.targets, index))
   return seq
 }
 
 /** Cycle-broken group hierarchy, ancestor chains (innermost first, ending with `""`), and inherited directions. */
 export const groupTree = (graph: Graph, nodeIx: ReadonlyMap<string, number>) => {
-  const groupIx = new Map(graph.groups.map((g, i) => [g.id, i] as const))
+  const groupIx = new Map(Array.map(graph.groups, (g, i) => [g.id, i] as const))
   const parentOf = new Map<string, string>()
   for (const g of graph.groups) {
     if (g.parent !== undefined && groupIx.has(g.parent) && g.parent !== g.id) parentOf.set(g.id, g.parent)
@@ -132,7 +139,7 @@ export const recallAxes = (
   axes: ReadonlyArray<Float64Array>,
   rounds = 2
 ): void => {
-  const [sums, count] = [axes.map(() => new Float64Array(n)), new Int32Array(n)]
+  const [sums, count] = [Array.map(axes, () => new Float64Array(n)), new Int32Array(n)]
   const add = (u: number, o: number) => {
     if (Number.isNaN(axes[0]?.[o] ?? NaN)) return
     for (let a = 0; a < axes.length; a++) {
@@ -265,7 +272,7 @@ export const routeAll = (
   dirOf: (i: number) => Layout.Direction = () => graph.direction
 ): Array<Float64Array> => {
   const sides = portSides(graph)
-  return graph.edges.map((e, k) => {
+  return Array.map(graph.edges, (e, k) => {
     const [a, b] = [index.get(e.from), index.get(e.to)]
     if (a === undefined || b === undefined || !keep(k)) return NONE
     const [ax, ay, aw, ah] = [v(x, a), v(y, a), v(w, a), v(h, a)]
@@ -280,13 +287,13 @@ export const routeAll = (
 
 /** The placement with every line an engine left unrouted given a curve between facing sides (or its ports). */
 export const withRoutes = (graph: Graph, placed: Placed): Placed => {
-  if (graph.edges.every((_, k) => (placed.routes[k]?.length ?? 0) >= 4)) return placed
+  if (Array.every(graph.edges, (_, k) => (placed.routes[k]?.length ?? 0) >= 4)) return placed
   const index = indexOf(graph)
   const { h, w } = sizes(graph, index)
   const fill = routeAll(graph, index, placed.x, placed.y, w, h)
   return {
     ...placed,
-    routes: graph.edges.map((
+    routes: Array.map(graph.edges, (
       _,
       k
     ) => ((placed.routes[k]?.length ?? 0) >= 4 ? placed.routes[k] ?? NONE : fill[k] ?? NONE))
@@ -334,8 +341,8 @@ export const finishPlaced = (
 }
 
 /** An engine that places in one step. */
-export const once = (graph: Graph, place: () => Placed): Run.Run<Placed> =>
-  Run.make({
+export const once = (graph: Graph, place: () => Placed): Kernel.Run<Placed> =>
+  Kernel.make({
     init: () => undefined,
     step: () => ({ units: graph.nodes.length + graph.edges.length + 1, done: place() })
   })
@@ -346,7 +353,7 @@ export const adjOf = (
   index: ReadonlyMap<string, number>,
   undirected = true
 ): Array<Array<number>> => {
-  const adj: Array<Array<number>> = Array.from({ length: graph.nodes.length }, () => [])
+  const adj = lists<number>(graph.nodes.length)
   for (const e of graph.edges) {
     const [a, b] = [index.get(e.from), index.get(e.to)]
     if (a === undefined || b === undefined || a === b) continue
@@ -374,7 +381,7 @@ export const empty = (graph: Graph): Placed => ({
   height: 0,
   x: NONE,
   y: NONE,
-  routes: graph.edges.map(() => NONE),
+  routes: Array.map(graph.edges, () => NONE),
   groups: NONE,
   unmet: []
 })

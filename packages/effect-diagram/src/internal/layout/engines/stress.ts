@@ -2,7 +2,9 @@
  * The stress engine for one flat level: stress majorization (Gansner, Koren and North, 2004) with overlap removal and
  * recall from `Graph.previous`. Honours Pin, Align, Distribute, Gap, Near and Size; the composer adds groups/nudges.
  */
-import * as Run from "../../run/run.ts"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Kernel from "../../../Kernel.ts"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
@@ -44,12 +46,12 @@ const setup = (graph: Layout.Graph, spacing: Layout.Spacing) => {
     }
   }
   const [x, y, fx, fy] = [new Float64Array(n), new Float64Array(n), new Uint8Array(n), new Uint8Array(n)]
-  P.ordered(graph, index).forEach((i, k) => {
+  Array.forEach(P.ordered(graph, index), (i, k) => {
     const r = unit * Math.sqrt(k) * 0.6
     ;[x[i], y[i]] = [Math.cos(k * GOLDEN) * r, Math.sin(k * GOLDEN) * r]
   })
   const pins = P.pinsOf(graph)
-  graph.nodes.forEach((node, i) => {
+  Array.forEach(graph.nodes, (node, i) => {
     const pin = pins.get(node.id)
     if (pin?.x !== undefined) [x[i], fx[i]] = [pin.x, 1]
     if (pin?.y !== undefined) [y[i], fy[i]] = [pin.y, 1]
@@ -63,7 +65,7 @@ type Seeds = { readonly x: Float64Array; readonly y: Float64Array; readonly all:
 const recall = (graph: Layout.Graph, s: State): Seeds | undefined => {
   const [x, y] = [new Float64Array(s.n).fill(NaN), new Float64Array(s.n).fill(NaN)]
   let old = 0
-  graph.nodes.forEach((node, i) => {
+  Array.forEach(graph.nodes, (node, i) => {
     const q = graph.previous?.get(node.id)
     if (q !== undefined) [x[i], y[i], old] = [q.x, q.y, old + 1]
   })
@@ -93,7 +95,7 @@ const seed = (s: State, seeds: Seeds): void => {
 }
 
 const held = (s: State, seeds: Seeds): boolean =>
-  [[s.x, seeds.x], [s.y, seeds.y]].every(([p, q]) => {
+  Array.every([[s.x, seeds.x], [s.y, seeds.y]], ([p, q]) => {
     let [lo, hi] = [Infinity, -Infinity]
     for (let i = 0; i < s.n; i++) {
       const d = (p?.[i] ?? 0) - (q?.[i] ?? 0)
@@ -112,19 +114,19 @@ const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule
       const [t, sign] = [P.members(r.targets, s.index), r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0]
       if (t.length === 0) continue
       const off = (i: number) => sign * P.v(ext, i)
-      const pin = t.find((i) => fixed[i] === 1)
-      const to = pin === undefined
-        ? t.reduce((sum, i) => sum + P.v(p, i) + off(i), 0) / t.length
-        : P.v(p, pin) + off(pin)
+      const to = Option.match(Array.findFirst(t, (i) => fixed[i] === 1), {
+        onNone: () => Array.reduce(t, 0, (sum, i) => sum + P.v(p, i) + off(i)) / t.length,
+        onSome: (pin) => P.v(p, pin) + off(pin)
+      })
       for (const i of t) if (fixed[i] === 0) p[i] = to - off(i)
-      if (t.some((i) => Math.abs(P.v(p, i) + off(i) - to) > 0.5)) unmet.push(r)
+      if (Array.some(t, (i) => Math.abs(P.v(p, i) + off(i) - to) > 0.5)) unmet.push(r)
     } else if (r._tag === "Distribute") {
       const [p, fixed] = axis(r.axis)
       const t = P.members(r.targets, s.index).sort((a, b) => P.v(p, a) - P.v(p, b))
       if (t.length === 0) continue
       const [lo, hi, k] = [P.v(p, P.v(t, 0)), P.v(p, P.v(t, t.length - 1)), Math.max(1, t.length - 1)]
-      t.forEach((i, at) => fixed[i] === 0 && (p[i] = lo + ((hi - lo) * at) / k))
-      if (t.some((i, at) => Math.abs(P.v(p, i) - lo - ((hi - lo) * at) / k) > 0.5)) unmet.push(r)
+      Array.forEach(t, (i, at) => fixed[i] === 0 && (p[i] = lo + ((hi - lo) * at) / k))
+      if (Array.some(t, (i, at) => Math.abs(P.v(p, i) - lo - ((hi - lo) * at) / k) > 0.5)) unmet.push(r)
     } else if (r._tag === "Gap") {
       const [p, fixed] = axis(r.axis)
       const [a, b] = [s.index.get(r.from), s.index.get(r.to)]
@@ -169,7 +171,7 @@ const round = (s: State, rules: ReadonlyArray<Layout.Rule>): readonly [number, n
 /** Parts that overlap pushed apart along the axis of least overlap left free by pins, a pixel past touching. */
 const separate = (s: State, gap: number): void => {
   const { fx, fy, n, size, x, y } = s
-  const [order, left] = [Array.from({ length: n }, (_, i) => i), (i: number) => P.v(x, i) - P.v(size.w, i) / 2]
+  const [order, left] = [P.indices(n), (i: number) => P.v(x, i) - P.v(size.w, i) / 2]
   for (let pass = 0, again = true; pass < PASSES && again; pass++) {
     again = false
     order.sort((a, b) => left(a) - left(b))
@@ -207,7 +209,7 @@ export const stress: Layout.Engine = {
   name: "stress",
   honors: ["Pin", "Align", "Distribute", "Gap", "Near", "Group", "Size", "Nudge"],
   run: (graph, spacing) =>
-    graph.nodes.length === 0 ? Run.done(P.empty(graph)) : Run.make({
+    graph.nodes.length === 0 ? Kernel.done(P.empty(graph)) : Kernel.make({
       init: () => {
         const s = setup(graph, spacing)
         const seeds = recall(graph, s)

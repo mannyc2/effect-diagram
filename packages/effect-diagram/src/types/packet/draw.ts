@@ -15,9 +15,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { placeLane } from "../../internal/kits/dodge.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { honorsNone } from "../../internal/kits/unhonored.ts"
+import { placeLane } from "../../internal/layout/dodge.ts"
 import { counted } from "../../internal/model/keys.ts"
 import { problem } from "../../internal/model/problem.ts"
 import * as Run from "../../internal/run/run.ts"

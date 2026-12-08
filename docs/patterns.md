@@ -102,10 +102,20 @@ iterator: a colour's short hex digits doubled that way cost `legible` 15%, and a
 walks the prototype too: a palette lookup took 14% longer than with an own-key test. And `Array.reduce` wraps its
 callback: over a text mark's few line widths it ran at half the native method's speed.
 
+One more from the layout group (2026-12-08). The layered engine copies its layer orders once a sweep;
+`Array.map(layers, (l) => [...l])` made the whole engine a tenth slower than the native method (1.78 ms a run on a
+200-node random graph, 1.93 ms through Effect): the copy itself is cheap, but the sweeps after it slowed (the sort's
+self time went from 11 ms to 510 ms over the run). A helper that wraps the native method doesn't help, being one shared
+call again (157 ms against 116 ms in place): the native call sits at the site, with its exception. Time an engine change
+with a steady loop of the engine alone: the runner's `layout` row, a few draws of the whole diagram, didn't show this
+one. What is left is about 2% at every size (8, 50 and 200 nodes, twelve pairs each), with no site behind it in a
+profile: the time inside array calls, native or Effect's, went down. It stays, recorded.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
-once plan phase 3 or 5 has cleaned it; `doc` (phase 3.1), `grammar`, `scale` and `text` (phase 3.2) and `scene` (phase 3.3) have joined. Effect's `strict` preset already holds for the
-whole repo, but for the rules the root config turns off until the cleanup fixes them.
+once plan phase 3 or 5 has cleaned it; `doc` (phase 3.1), `grammar`, `scale` and `text` (phase 3.2), `scene`
+(phase 3.3) and `layout` (phase 3.4) have joined. Effect's `strict` preset already holds for the whole repo, but for the
+rules the root config turns off until the cleanup fixes them.
 
 ## PAT-05: `Effect.fn` with a span name
 
@@ -143,23 +153,30 @@ imports carry the `.ts` extension.
 
 Where a host offers a set of named things (layout engines, the types it serves, motion presets), the set MUST be a
 `Context.Reference` with an empty default, and the layer that offers more MUST merge over the outer value, inner names
-winning. Nothing registers on import, and no module keeps a mutable map. `Layout.provide` is the model:
+winning. Nothing registers on import, and no module keeps a mutable map. `Layout.register` is the model
+(`Layout.provide` is its first name, kept as an alias):
 
 ```ts
 export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-diagram/Layout/Engines", {
   defaultValue: () => ({ engines: {} })
 }) {}
 
-export const provide = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
+export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
   Layer.effect(
     Engines,
     Effect.map(Engines, (outer) => ({
-      engines: { ...outer.engines, ...Object.fromEntries(engines.map((e) => [e.name, e])) }
+      engines: { ...outer.engines, ...Record.fromIterableBy(engines, (e) => e.name) }
     }))
   )
 ```
 
 `Diagram.types` follows it: an outer type of the same name gives way to the inner one.
+
+Layout's composer doesn't hold to it yet, and says so in three exceptions. The built-in engines a group may name
+register as they load (`held`, in `internal/layout/groups.ts`), so that a page bundles only the engines it uses; what
+the composer knows of each engine it wraps sits in a `WeakMap` and four `WeakSet`s keyed by the engine; and the engines
+a draw offers reach the composer through a scope set round each slice (`active`, in `combine.ts`), engines being plain
+code out of Context's reach. Phase 5 hands the composer the drawing's engines and puts what it knows on the wrapper.
 
 ## Exceptions
 

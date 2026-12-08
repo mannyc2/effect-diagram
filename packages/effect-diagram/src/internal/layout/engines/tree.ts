@@ -2,7 +2,8 @@
  * The tree engine for one flat level: tidy trees along LR/RL (both sides of a root when `Port` says `before`) and
  * indented outlines along TB/BT. Honours Order, Port and Size; the composer adds Group, the drawing Nudge.
  */
-import { K } from "../../scene/geom.ts"
+import * as Array from "effect/Array"
+import { K } from "../geom.ts"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
@@ -15,9 +16,9 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const [outline, { node: gap, rank }] = [fy !== 0, spacing]
   const [parent, via] = [new Int32Array(n).fill(-1), new Int32Array(n).fill(-1)]
   const [side, depth] = [new Int8Array(n).fill(1), new Int32Array(n)]
-  const kids = Array.from({ length: n }, (): Array<number> => [])
+  const kids = P.lists<number>(n)
   const [roots, pre]: [Array<number>, Array<number>] = [[], []]
-  graph.edges.forEach((e, k) => {
+  Array.forEach(graph.edges, (e, k) => {
     const [a = -1, b = -1] = [index.get(e.from), index.get(e.to)]
     if (a < 0 || b < 0 || a === b || P.v(parent, b) !== -1) return
     for (let q = a; q !== -1; q = P.v(parent, q)) if (q === b) return
@@ -45,9 +46,9 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
       const i = P.v(pre, k)
       let [top, bottom] = [-P.v(h, i) / 2, P.v(h, i) / 2]
       for (const s of [1, -1]) {
-        const list = (kids[i] ?? []).filter((c) => side[c] === s)
+        const list = Array.filter(kids[i] ?? [], (c) => side[c] === s)
         let [at, last] = [0, 0]
-        list.forEach((c, j) => {
+        Array.forEach(list, (c, j) => {
           const next = list[j + 1]
           rel[c] = at
           last = next === undefined ? 0 : (kids[c]?.length ?? 0) + (kids[next]?.length ?? 0) > 0 ? 2 * gap : gap
@@ -84,7 +85,9 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const [width, height] = [P.shiftToOrigin(x, w), P.shiftToOrigin(y, h)]
   const own = (c: number, id = graph.edges[P.v(via, c)]?.id) =>
     P.v(parent, c) >= 0 && !ports.has(`${id}\u0000from`) && !ports.has(`${id}\u0000to`)
-  const mine = new Set(Array.from({ length: n }, (_, c) => c).filter((c) => own(c)).map((c) => P.v(via, c)))
+  const mine = new Set(
+    Array.map(Array.filter(P.indices(n), (c) => own(c)), (c) => P.v(via, c))
+  )
   const routes = P.routeAll(graph, index, x, y, w, h, (k) => !mine.has(k))
   const at = (
     i: number,

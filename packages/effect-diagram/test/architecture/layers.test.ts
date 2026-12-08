@@ -41,9 +41,9 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["text", /^(Text\.ts|FontFiles\.ts|fonts\/[^/]+|internal\/scene\/(text|textTypes|geist)\.ts)$/],
   [
     "scene",
-    /^(Scene\.ts|Look\.ts|Color\.ts|internal\/scene\/(scene|sceneTypes|geom|outline|hit|lint)\.ts|internal\/look\/[^/]+)$/
+    /^(Scene\.ts|Look\.ts|Color\.ts|internal\/scene\/(scene|sceneTypes|outline|hit|lint)\.ts|internal\/look\/[^/]+)$/
   ],
-  ["layout", /^(Layout\.ts|Track\.ts|internal\/layout\/.+|internal\/kits\/dodge\.ts)$/],
+  ["layout", /^(Layout\.ts|Track\.ts|internal\/layout\/.+)$/],
   ["render", /^(Svg\.ts|Png\.ts|internal\/scene\/svg\.ts)$/],
   ["motion", /^(Motion\.ts|internal\/motion\/[^/]+)$/],
   ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
@@ -84,10 +84,7 @@ const KNOWN: Readonly<Record<string, string>> = {
   "LAY-02 board -> testing": "phase 5: ui/testing.ts drives testing/session.ts; the board split takes the session in",
   "LAY-02 core -> drag": "phase 5: Diagram's members name Drag.Override; drag moves below core",
   "LAY-02 drag -> core": "phase 5: the drag engine takes { render, apply } instead of a Diagram",
-  "LAY-02 layout -> scene": "phase 3: layout measures with internal/scene/geom.ts, which moves down",
   "LAY-02 types -> drag": "phase 5: quadrant and xychart drag specs; lawful once drag is below core",
-  "LAY-05 layout -> doc": "phase 3",
-  "LAY-05 layout -> scene": "phase 3",
   "LAY-05 motion -> scene": "phase 3",
   "LAY-05 render -> doc": "phase 3",
   "LAY-05 core -> doc": "phase 5",

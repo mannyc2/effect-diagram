@@ -14,7 +14,9 @@ import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import * as Compose from "../layout/compose.ts"
+import { meets as hits } from "../layout/dodge.ts"
 import { flowOrder } from "../layout/graphOps.ts"
+import * as Pick from "../layout/pick.ts"
 import { NATIVE_SHAPES } from "../look/presets.ts"
 import * as Keys from "../model/keys.ts"
 import { problem, removable } from "../model/problem.ts"
@@ -22,7 +24,6 @@ import type * as Diagram from "../run/diagramTypes.ts"
 import * as Run from "../run/run.ts"
 import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
-import { meets as hits } from "./dodge.ts"
 import * as D from "./draw.ts"
 
 /** A part to draw: its key (`nodes/review`), its id, and the model element, for selectors and look rules. */
@@ -342,7 +343,7 @@ const expandRules = (
   const keyOf = (id: string) => Keys.named(id, all)[0] ?? id
   const targets = (t: Layout.Targets): Array<string> => Keys.targetsOf(t, all, spec.type)
   const authored = (settings.rules ?? []).filter((r) => !STACKED.includes(r))
-  const picked = Compose.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Compose.layered)
+  const picked = Pick.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Compose.layered)
   const pinned = new Set(authored.flatMap((r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
   const ruleAt = new Map<Layout.Rule, number>()
   const rules = (settings.rules ?? []).flatMap((r, i): Array<Layout.Rule> => {
@@ -1086,7 +1087,7 @@ export const forms: ReadonlyArray<Diagram.Form<unknown>> = [
 
 /**
  * A graph's engines: layered first (the default), then manual. Grid is the host's to offer by name
- * (`Layout.provide([Layout.grid])`) for a model that names it, so a class diagram never loads it; the types that run
+ * (`Layout.register([Layout.grid])`) for a model that names it, so a class diagram never loads it; the types that run
  * it (architecture, block, c4, swimlane, flowchart) list it themselves.
  */
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.manual]

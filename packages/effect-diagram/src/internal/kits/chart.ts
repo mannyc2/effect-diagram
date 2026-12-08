@@ -12,12 +12,12 @@ import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
+import { flowWrap } from "../layout/dodge.ts"
 import * as Palettes from "../look/palettes.ts"
 import * as Keys from "../model/keys.ts"
 import * as P from "../model/problem.ts"
 import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
-import { flowWrap } from "./dodge.ts"
 import * as D from "./draw.ts"
 
 export type Step = D.Step

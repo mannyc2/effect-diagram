@@ -18,7 +18,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
-import { cheapest, hits, type Rect as Box } from "../../internal/kits/dodge.ts"
+import { cheapest, hits, type Rect as Box } from "../../internal/layout/dodge.ts"
 import { escape, nearest } from "../../internal/model/keys.ts"
 import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"

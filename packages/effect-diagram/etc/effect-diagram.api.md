@@ -3191,6 +3191,7 @@ declare namespace Kernel {
         Limits,
         Run_2 as Run,
         Budget,
+        limits_2 as limits,
         Progress,
         done_2 as done,
         make_3 as make,
@@ -3207,6 +3208,7 @@ declare namespace Kernel_3 {
         Limits,
         Run_2 as Run,
         Budget,
+        limits_2 as limits,
         Progress,
         done_2 as done,
         make_3 as make,
@@ -3337,6 +3339,7 @@ declare namespace Layout {
         engine,
         Registry,
         Engines,
+        register,
         provide,
         pick,
         best_3 as best,
@@ -3370,6 +3373,7 @@ declare namespace Layout_3 {
         engine,
         Registry,
         Engines,
+        register,
         provide,
         pick,
         best_3 as best,
@@ -3399,6 +3403,11 @@ interface Limits {
     // (undocumented)
     readonly sliceMs: number;
 }
+
+// @public
+const limits_2: (budget?: Partial<Plain.Limits>) => Plain.Limits & {
+    readonly maxUnits: number;
+};
 
 // @public
 interface Line {
@@ -5193,6 +5202,9 @@ interface RefsOptions {
     // (undocumented)
     readonly ttlMs?: number | undefined;
 }
+
+// @public
+const register: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>;
 
 // @public
 interface Registry {

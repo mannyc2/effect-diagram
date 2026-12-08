@@ -4,7 +4,6 @@
  * No Schema and no Effect.
  */
 import * as Array from "effect/Array"
-import { K } from "./geom.ts"
 import type * as Scene from "./sceneTypes.ts"
 
 type Mark = Scene.Mark
@@ -12,6 +11,9 @@ type Point = Scene.Point
 type Box = Scene.Box
 type Outline = Scene.Outline
 type Matrix = Scene.Matrix
+
+/** How far a quarter circle's cubic reaches toward its corner, as a share of the radius: 4(√2 − 1)/3, rounded. */
+const K = 0.5523
 
 export const ID: Matrix = [1, 0, 0, 1, 0, 0]
 export const rad = (deg: number) => (deg * Math.PI) / 180

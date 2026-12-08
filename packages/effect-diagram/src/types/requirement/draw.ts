@@ -8,7 +8,7 @@
  *
  * Forms: the graph kit's, `tall` (top to bottom, Mermaid's default), `wide`, `narrow` and `stacked`.
  * Engines: the graph kit's, layered (the default) and manual; grid when the host offers it by name
- * (`Layout.provide([Layout.grid])`).
+ * (`Layout.register([Layout.grid])`).
  *
  * @since 1.0.0
  */

@@ -8,7 +8,7 @@
  * one that fails solid with a cross.
  *
  * Forms and engines: the graph kit's (tall, wide, narrow, stacked; layered and manual, and grid when the host offers it
- * by name with `Layout.provide([Layout.grid])`).
+ * by name with `Layout.register([Layout.grid])`).
  *
  * @since 1.0.0
  */

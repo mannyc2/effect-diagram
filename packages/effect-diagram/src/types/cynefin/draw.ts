@@ -16,9 +16,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Dodge from "../../internal/kits/dodge.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { nudge } from "../../internal/kits/unhonored.ts"
+import * as Dodge from "../../internal/layout/dodge.ts"
 import { problem } from "../../internal/model/problem.ts"
 import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"

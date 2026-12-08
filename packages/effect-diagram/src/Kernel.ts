@@ -19,6 +19,12 @@ export class Budget extends /*#__PURE__*/ Context.Reference<Plain.Limits>("effec
   defaultValue: () => Plain.defaults
 }) {}
 
+/**
+ * A budget with every limit filled in and made finite and non-negative, `maxUnits` a whole number: absent, it is
+ * `maxParts * (5_000 + 10 * maxParts)`, so a model within `maxParts` never runs out of units.
+ */
+export const limits: (budget?: Partial<Plain.Limits>) => Plain.Limits & { readonly maxUnits: number } = Plain.limits
+
 export type Progress<Out> =
   | { readonly _tag: "Partial"; readonly value: Out; readonly units: number }
   | { readonly _tag: "Done"; readonly value: Out; readonly units: number }

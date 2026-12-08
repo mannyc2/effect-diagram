@@ -1,8 +1,9 @@
-// Every built-in problem code (`Problem.codes`, 31) and every type's own code (`Diagram.codes`, 50 across eleven
+// Every built-in problem code (`Problem.codes`, 33) and every type's own code (`Diagram.codes`, 50 across eleven
 // types), each raised by a small model through the public API alone: a model's checks (`Diagram.problems`), a text
 // read (`Mermaid.read`), a drawing at a width (`Diagram.draw`), a drawing's lint (`Scene.lint`) or a look's audit
 // (`Look.audit`). `raise` runs every case and keeps the problem with its code, fix and all.
 import * as Diagram from "effect-diagram/Diagram"
+import * as Frame from "effect-diagram/Frame"
 import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Problem from "effect-diagram/Problem"
@@ -76,6 +77,16 @@ const drawn = (text: string, width: number, override?: Look.Override) => {
   return { problems: [...r.success.problems, ...problems, ...out.problems], scene: out.scene }
 }
 const draw = (text: string, width: number, override?: Look.Override) => drawn(text, width, override).problems
+/** A plain box at `x`, for a scene made by hand. */
+const box = (id: string, x: number): Scene.Mark => ({
+  _tag: "Rect",
+  id,
+  role: "decoration",
+  x,
+  y: 10,
+  width: 40,
+  height: 40
+})
 /** A look's audit: the standard look with `override` merged in. */
 const audit = (override: Look.Override) => Look.audit(Look.merge(Look.standard, override))
 
@@ -267,6 +278,23 @@ export const cases: ReadonlyArray<Case> = [
     code: "small-target",
     model: "eight steps at 390 px, linted",
     raise: () => Scene.lint(drawn(`flowchart LR\n  ${ids.join(" --> ")}`, 390).scene)
+  },
+  {
+    code: "split-group",
+    model: "a half-faded card with its tape drawn between the photo and the caption",
+    raise: () => {
+      const card = { id: "card", opacity: 0.5 }
+      const photo = Scene.group(Scene.empty(200, 100), card, [box("photo", 10)])
+      return Scene.lint(Scene.group(Scene.overlay(photo, [box("tape", 40)]), card, [box("caption", 80)]))
+    }
+  },
+  {
+    code: "outside-safe-area",
+    model: "a label in a reel's top 220 px, linted",
+    raise: () =>
+      Scene.lint(drawn("flowchart TB\n  a[Title]", 1080).scene, {
+        safeArea: Frame.safeBox({ ...Frame.reel, safe: { top: 220, bottom: 420 } })
+      })
   }
 ]
 

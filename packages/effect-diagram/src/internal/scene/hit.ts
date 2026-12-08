@@ -1,12 +1,14 @@
 /**
- * Which marks are near a point: a grid of 64 px cells over a scene's marks, made on its first query and kept for the
- * scene, gives the candidates near a box, and `hit` and `near` measure them. No Schema and no Effect.
+ * Which marks are near a point: a grid of 64 px cells over a scene's marks where they are drawn (every group, pose and
+ * the camera applied), made on its first query and kept for the scene, gives the candidates near a box, and `hit` and
+ * `near` measure them there. They answer with the marks as authored. No Schema and no Effect.
  */
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import { boxed, distance, finite } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
+import { placed } from "./space.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
@@ -36,7 +38,7 @@ export const candidates = (scene: Scene.Scene, b: Box, pad: number): ReadonlyArr
   let grid = grids.get(scene)
   if (grid === undefined) {
     grid = new Map()
-    for (const [i, m] of scene.marks.entries()) for (const k of cellsOf(boxed(m), 0)) add(grid, k, i)
+    for (const [i, m] of placed(scene).marks.entries()) for (const k of cellsOf(boxed(m), 0)) add(grid, k, i)
     grids.set(scene, grid)
   }
   const out = new Set(grid.get(WIDE))
@@ -48,8 +50,9 @@ export const around = (at: Point): Box => ({ ...at, width: 0, height: 0 })
 
 /** The topmost mark of a part under a point, decorations skipped: shapes within `slop`, lines within `slop + 2`. */
 export const hit = (scene: Scene.Scene, at: Point, slop = 4): Mark | undefined => {
+  const drawn = placed(scene).marks
   const top = Array.findLast(candidates(scene, around(at), slop + 2), (i) => {
-    const m = scene.marks[i]
+    const m = drawn[i]
     const reach = m?._tag === "Path" && !m.outline.closed ? slop + 2 : slop
     return m !== undefined && m.part !== undefined && m.role !== "decoration" && distance(m, at) <= reach
   })
@@ -57,15 +60,17 @@ export const hit = (scene: Scene.Scene, at: Point, slop = 4): Mark | undefined =
 }
 
 /** The marks within `radius` of a point, nearest first, each with its distance from the point. */
-export const near = (scene: Scene.Scene, at: Point, radius: number) =>
-  Array.sort(
+export const near = (scene: Scene.Scene, at: Point, radius: number) => {
+  const drawn = placed(scene).marks
+  return Array.sort(
     Array.flatMap(candidates(scene, around(at), radius), (i) => {
-      const mark = scene.marks[i]
-      const d = mark === undefined ? Infinity : distance(mark, at)
+      const [mark, there] = [scene.marks[i], drawn[i]]
+      const d = there === undefined ? Infinity : distance(there, at)
       return mark === undefined || !(d <= radius) ? [] : [{ mark, distance: d }]
     }),
     NEAREST
   )
+}
 
 /** Nearest first. */
 const NEAREST: Order.Order<{ readonly distance: number }> = /*#__PURE__*/ Order.mapInput(

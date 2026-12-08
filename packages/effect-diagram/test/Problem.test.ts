@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema"
 describe("Problem.codes", () => {
   it("lists every built-in code once, each one the code Schema takes", () => {
     const codes = Problem.codes.map((c) => c.code)
-    expect(codes).toHaveLength(31)
+    expect(codes).toHaveLength(33)
     expect(new Set(codes).size).toBe(codes.length)
     expect(new Set(Problem.CodeSchema.members[0].literals)).toEqual(new Set(codes))
     expect(Problem.codes.find((c) => c.code === "dangling-ref")).toMatchObject({ severity: "error" })

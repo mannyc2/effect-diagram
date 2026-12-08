@@ -27,6 +27,49 @@ export interface Outline {
 /** A 2D affine map in SVG order: x' = a x + c y + e, y' = b x + d y + f. */
 export type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number]
 
+/** The point a pose turns and scales about: a named spot of the box it poses, a share of that box, or a point. */
+export type Origin =
+  | "center"
+  | "top-left"
+  | "top"
+  | "top-right"
+  | "left"
+  | "right"
+  | "bottom-left"
+  | "bottom"
+  | "bottom-right"
+  | readonly [u: number, v: number]
+  | Point
+
+/**
+ * How a mark or a group is held, about `origin` (the centre of its box unless it names another): scaled, skewed
+ * and turned (degrees clockwise, unwrapped, so a spin past a half turn stays a spin), then moved by `x`, `y`.
+ */
+export interface Pose {
+  readonly x?: number | undefined
+  readonly y?: number | undefined
+  readonly scale?: number | readonly [sx: number, sy: number] | undefined
+  readonly rotate?: number | undefined
+  readonly skew?: readonly [kx: number, ky: number] | undefined
+  readonly origin?: Origin | undefined
+}
+
+/**
+ * Marks that move together: each names its group, a group may name its parent, and a writer draws each run of a
+ * group's marks in one element, its opacity composited once. A root group sits in the camera's world (by
+ * `parallax`, 1 unless given: less moves less) or, with `space: "viewport"`, stays where it is on the screen.
+ */
+export interface Group {
+  readonly id: string
+  readonly parent?: string | undefined
+  readonly space?: "world" | "viewport" | undefined
+  readonly parallax?: number | undefined
+  readonly pose?: Pose | undefined
+  /** Applied before the pose, which turns about the box of what the group holds with this applied. */
+  readonly transform?: Matrix | undefined
+  readonly opacity?: number | undefined
+}
+
 export interface Base {
   readonly id: string
   readonly role: Role
@@ -40,8 +83,12 @@ export interface Base {
   readonly key?: string | undefined
   readonly class?: string | undefined
   readonly paint?: Paint | undefined
-  /** A named layer; writers group each run of a layer so a page can move or hide it as one. */
+  /** A named layer; writers group each run of a layer so a page can move or hide it as one. `group` supersedes it. */
   readonly layer?: string | undefined
+  /** The group the mark moves with (see `Group`). */
+  readonly group?: string | undefined
+  /** How the mark is held about its box (after `transform`), as a scene's writers and queries place it. */
+  readonly pose?: Pose | undefined
   readonly label?: string | undefined
   /** An address the mark opens; `Svg.write` wraps the mark in `<a href>` (see `Svg`). */
   readonly link?: string | undefined
@@ -188,4 +235,8 @@ export interface Scene {
   readonly layout: ReadonlyArray<Problem.Problem>
   /** Named points for notes, cameras and characters: "center", "nodes/review", "slices/2:outer". */
   readonly points: Readonly<Record<string, Point>>
+  /** The groups marks name (see `Group`). */
+  readonly groups?: ReadonlyArray<Group> | undefined
+  /** Where the camera looks: the map from the drawing (the world) to the screen, for every group in the world. */
+  readonly camera?: Matrix | undefined
 }

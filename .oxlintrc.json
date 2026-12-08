@@ -169,8 +169,8 @@
         "packages/effect-diagram/src/internal/scene/{text,textTypes,geist}.ts",
         "packages/effect-diagram/src/fonts/geist.ts",
         // scene, look, colour (phase 3.3)
-        "packages/effect-diagram/src/{Scene,Look,Color}.ts",
-        "packages/effect-diagram/src/internal/scene/{scene,sceneTypes,outline,hit,lint}.ts",
+        "packages/effect-diagram/src/{Scene,Look,Color,Frame}.ts",
+        "packages/effect-diagram/src/internal/scene/{scene,sceneTypes,outline,hit,lint,space}.ts",
         "packages/effect-diagram/src/internal/look/*.ts",
         // layout, track (phase 3.4)
         "packages/effect-diagram/src/{Layout,Track}.ts",

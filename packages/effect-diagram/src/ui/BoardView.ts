@@ -32,7 +32,7 @@ import * as Diagram from "../Diagram.ts"
 import { pressedAt, type Viewed, viewOf } from "../internal/board/board.ts"
 import { mainMarks } from "../internal/board/drag.ts"
 import { num, safeHref } from "../internal/scene/svg.ts"
-import { containerRules, describeMark, groupLayers, ident, safeCssValue } from "../internal/scene/svg.ts"
+import { containerRules, describeMark, ident, safeCssValue } from "../internal/scene/svg.ts"
 import { safeText, stack } from "../internal/scene/svg.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
@@ -101,9 +101,11 @@ const paintOf = (p: Paints, m: Scene.Mark, fill: string, fade: number) => {
     "stroke-width": (ss ?? safeStroke) !== undefined ? num(strokeWidth) : undefined,
     "stroke-dasharray": dash?.map(num).join(" ") || undefined,
     opacity: opacity === 1 ? undefined : num(opacity),
-    transform: m.transform && `matrix(${m.transform.map(num).join(" ")})`
+    transform: m.transform && matrix(m.transform)
   }
 }
+
+const matrix = (t: Scene.Matrix) => `matrix(${t.map(num).join(" ")})`
 
 /** How the live board marks a part: faded by a pin, draggable, or in a presenter state. */
 interface Marking {
@@ -168,18 +170,49 @@ const linkedMark = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string,
     : h.a.key(m.id).attrs({ href: safeText(href), rel: "noopener" }).children(node)
 }
 
+/**
+ * The scene's nodes as elements: the camera, each group's run and each layer's a keyed `<g>` (a run's key counts the
+ * runs of its kind and id before it), a posed mark with its own map.
+ */
+const nodesOf = <Msg>(
+  h: Html.H<Msg>,
+  p: Paints,
+  all: ReadonlyArray<Scene.Nested>,
+  face: string,
+  o: Options,
+  seen: Map<string, number>
+): Array<View.Content<Msg>> =>
+  all.map((n): View.Content<Msg> => {
+    const run = (key: string) => {
+      const k = seen.get(key) ?? 0
+      seen.set(key, k + 1)
+      return `${key}:${k}`
+    }
+    switch (n._tag) {
+      case "Camera":
+        return h.g.key(run("ed-camera")).attrs({ "data-camera": "", transform: matrix(n.transform) })
+          .children(nodesOf(h, p, n.children, face, o, seen))
+      case "Group":
+        return h.g.key(run(`ed-group:${n.id}`)).attrs({
+          "data-group": safeText(n.id),
+          transform: n.transform && matrix(n.transform),
+          opacity: n.opacity === undefined ? undefined : num(n.opacity)
+        }).children(nodesOf(h, p, n.children, face, o, seen))
+      case "Layer":
+        return h.g.key(run(`ed-layer:${n.id}`)).attrs({ "data-layer": safeText(n.id) })
+          .children(nodesOf(h, p, n.children, face, o, seen))
+      case "Posed":
+        return linkedMark(h, p, { ...n.mark, transform: n.transform }, face, o)
+      default:
+        return linkedMark(h, p, n, face, o)
+    }
+  })
+
 const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const p: Paints = { palette: scene.palette, scheme: o.scheme ?? "light" }
   const face = scene.marks.find((m): m is Scene.Text => m._tag === "Text")?.font.family ?? ""
   const live = o.live
-  const marks: Array<View.Content<Msg>> = groupLayers(scene.marks).flatMap(
-    ({ layer, marks: group }, i): ReadonlyArray<View.Content<Msg>> => {
-      const rendered = group.map((m) => linkedMark(h, p, m, face, o))
-      return layer === undefined
-        ? rendered
-        : [h.g.key(`ed-layer:${i}:${layer}`).attrs({ "data-layer": safeText(layer) }).children(rendered)]
-    }
-  )
+  const marks = nodesOf(h, p, Scene.nested(scene), face, o, new Map())
   const [width, height] = [scene.width * scene.fit.scale, scene.height * scene.fit.scale]
   const scrolls = scene.fit.given !== undefined && width > scene.fit.given + 0.5
   const fill = o.fill === true

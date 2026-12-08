@@ -162,8 +162,9 @@ export const timeline = (
     const k = w > 0 && h > 0 ? Math.min(scene.width / w, scene.height / h) : 0
     const [e, f] = [scene.width / 2 - k * (x + w / 2), scene.height / 2 - k * (y + h / 2)]
     if (!Number.isFinite(k) || k <= 0 || (k === 1 && e === 0 && f === 0)) return scene
-    const zoom = (t: Scene.Matrix) => [k * t[0], k * t[1], k * t[2], k * t[3], k * t[4] + e, k * t[5] + f] as const
-    return { ...scene, marks: Array.map(scene.marks, (m) => ({ ...m, transform: zoom(m.transform ?? ID) })) }
+    const t = scene.camera ?? ID
+    // One map for the scene, not one per mark: a group pinned to the viewport stays where it is.
+    return { ...scene, camera: [k * t[0], k * t[1], k * t[2], k * t[3], k * t[4] + e, k * t[5] + f] }
   }
   const at = (time: number, withOverlays = true): Scene.Scene => {
     const first = shows[0]

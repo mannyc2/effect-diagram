@@ -1,6 +1,6 @@
 /**
  * Shared SVG helpers for `Svg.ts` and `ui/BoardView.ts`: hardened CSS/font-src/XML escaping, injective identifier
- * escaping, container-query rules, layer grouping, and a sink-agnostic mark descriptor.
+ * escaping, container-query rules, and a sink-agnostic mark descriptor.
  */
 import * as Array from "effect/Array"
 import * as Order from "effect/Order"
@@ -99,17 +99,6 @@ export const containerRules = <T extends { readonly from: number }>(
     return { item, name, rule: `.${name}{display:none}@container ${q}{.${name}{display:block}}` }
   })
   return { entries, css: Array.join(Array.map(entries, (e) => e.rule), "") }
-}
-
-/** Consecutive marks grouped by `layer`. */
-export const groupLayers = (marks: ReadonlyArray<Scene.Mark>) => {
-  const out: Array<{ readonly layer: string | undefined; readonly marks: Array<Scene.Mark> }> = []
-  for (const m of marks) {
-    const last = out[out.length - 1]
-    if (last !== undefined && last.layer === m.layer) last.marks.push(m)
-    else out.push({ layer: m.layer, marks: [m] })
-  }
-  return out
 }
 
 type DescribedMark =

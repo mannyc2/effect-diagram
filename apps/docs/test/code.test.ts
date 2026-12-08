@@ -418,8 +418,8 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       4,
       5
     ])
-    const framed = scenes.map((s) => s.marks.find((m) => m.id === "states/CLOSED")?.transform !== undefined)
-    expect(framed).toEqual([false, true, true, true, false])
+    // The camera is one map on the scene; the drawing's own marks never move.
+    expect(scenes.map((s) => s.camera !== undefined)).toEqual([false, true, true, true, false])
   },
   "motion-video-frames": async () => {
     // At 30 fps every frame of the score, at both sizes: the first shows no part yet, the last all of them, and the
@@ -904,7 +904,7 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     const e = byId("check-every-problem-code")
     const p = prepareExample(e)
     expect(at(p, 390).scene.description).toBe(
-      "A kanban board of 31 cards in 3 columns (Errors 7, Warnings 17, Notes 7)."
+      "A kanban board of 33 cards in 3 columns (Errors 7, Warnings 19, Notes 7)."
     )
     const typesBoard = alsoOf(e, p, e.also![0]!)
     expect(typesBoard.found.filter((q) => q.severity !== "info")).toEqual([])

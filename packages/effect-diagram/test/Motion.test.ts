@@ -220,14 +220,16 @@ describe("Motion", () => {
       { _tag: "Camera", frame: [], duration: 300 }
     ])
     const close = tl.at(350)
-    expect(close.marks.every((m) => m.transform !== undefined)).toBe(true)
-    const framed = centre(box(close, "nodes/c"))
+    // One map for the scene, the marks as laid out: queries read them through it.
+    expect(close.camera).toBeDefined()
+    expect(close.marks).toBe(wide.marks)
+    const framed = centre(Scene.frame(close, ["nodes/c"]))
     expect(framed.x).toBeCloseTo(wide.width / 2, 6)
     expect(framed.y).toBeCloseTo(wide.height / 2, 6)
-    expect(box(close, "nodes/c").height).toBeGreaterThan(box(wide, "nodes/c").height)
+    expect(Scene.frame(close, ["nodes/c"]).height).toBeGreaterThan(box(wide, "nodes/c").height)
     expect(tl.at(700)).toBe(wide)
     // Reduced, a camera move is a cut.
-    expect(Motion.reduced(tl).at(1).marks[0]?.transform).toEqual(close.marks[0]?.transform)
+    expect(Motion.reduced(tl).at(1).camera).toEqual(close.camera)
   })
 
   it("a mark goes along named points at even speed and stays where it arrived", () => {

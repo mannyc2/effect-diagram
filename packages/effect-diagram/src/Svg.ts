@@ -20,6 +20,9 @@
  *   relative addresses (the reader and the drawing refuse others with a warning); a text halo is a `paint-order`
  *   stroke.
  * - No hit bands: interactive pages hit-test in code (`Scene.hit`).
+ * - Groups as drawn: each run of a group's marks is one `<g data-group>` with the group's map and opacity, so a
+ *   see-through group fades as one; the runs the camera moves sit in one `<g data-camera>` with the camera's map,
+ *   and those pinned to the viewport outside it (`Scene.nested`).
  *
  * `responsive` writes one SVG per form range and switches between them with container queries, so a static page
  * re-forms at 390 px instead of shrinking.
@@ -36,7 +39,6 @@ import { num, safeHref } from "./internal/scene/svg.ts"
 import {
   containerRules,
   describeMark,
-  groupLayers,
   ident,
   idOf,
   quoted,
@@ -46,7 +48,7 @@ import {
   xml
 } from "./internal/scene/svg.ts"
 import type * as Look from "./Look.ts"
-import type * as Scene from "./Scene.ts"
+import * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
 
 export interface Options {
@@ -155,9 +157,11 @@ const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
     attr("stroke-width", strokeCls === "" ? undefined : p.strokeWidth ?? 1) +
     attr("stroke-dasharray", p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined) +
     attr("opacity", p.opacity) +
-    attr("transform", m.transform && `matrix(${Array.join(Array.map(m.transform, num), " ")})`) +
+    attr("transform", m.transform && matrix(m.transform)) +
     attr("style", family === undefined ? undefined : `font-family:${String.replace(stack(family), /"/g, "'")}`)
 }
+
+const matrix = (t: Scene.Matrix): string => `matrix(${Array.join(Array.map(t, num), " ")})`
 
 const element = (w: Writer, m: Scene.Mark, fam: string): string => {
   const d = describeMark(m)
@@ -178,22 +182,37 @@ const element = (w: Writer, m: Scene.Mark, fam: string): string => {
   }
 }
 
-const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string => {
-  const w: Writer = { palette: scene.palette, rules: new Map(), fill: new Map(), stroke: new Map() }
-  const fonts = fontsOf(scene), faceOf = fonts[0]?.family ?? ""
-  const body = Array.join(
-    Array.map(groupLayers(scene.marks), ({ layer, marks }) => {
-      const content = Array.join(
-        Array.map(marks, (m) => {
-          const href = m.link === undefined ? undefined : safeHref(m.link), drawn = element(w, m, faceOf)
-          return href === undefined ? drawn : `<a href="${xml(href)}" rel="noopener">${drawn}</a>`
-        }),
-        ""
-      )
-      return layer === undefined ? content : `<g data-layer="${xml(layer)}">${content}</g>`
+const linked = (w: Writer, m: Scene.Mark, fam: string): string => {
+  const href = m.link === undefined ? undefined : safeHref(m.link), drawn = element(w, m, fam)
+  return href === undefined ? drawn : `<a href="${xml(href)}" rel="noopener">${drawn}</a>`
+}
+
+/** The scene's nodes as SVG: the camera, each group's run and each layer's a `<g>`; a posed mark with its own map. */
+const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string =>
+  Array.join(
+    Array.map(all, (n) => {
+      switch (n._tag) {
+        case "Camera":
+          return `<g data-camera=""${attr("transform", matrix(n.transform))}>${nodes(w, n.children, fam)}</g>`
+        case "Group":
+          return `<g data-group="${xml(n.id)}"${attr("transform", n.transform && matrix(n.transform))}${
+            attr("opacity", n.opacity)
+          }>${nodes(w, n.children, fam)}</g>`
+        case "Layer":
+          return `<g data-layer="${xml(n.id)}">${nodes(w, n.children, fam)}</g>`
+        case "Posed":
+          return linked(w, { ...n.mark, transform: n.transform }, fam)
+        default:
+          return linked(w, n, fam)
+      }
     }),
     ""
   )
+
+const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string => {
+  const w: Writer = { palette: scene.palette, rules: new Map(), fill: new Map(), stroke: new Map() }
+  const fonts = fontsOf(scene), faceOf = fonts[0]?.family ?? ""
+  const body = nodes(w, Scene.nested(scene), faceOf)
   const canvas = Record.has(scene.palette, "canvas") ? paintClass(w, "fill", "canvas") : ""
   const font = options.font ??
     (Array.some(fonts, (f) => f.src !== undefined && safeFontSrc(f.src) && !String.startsWith(f.src, "data:"))

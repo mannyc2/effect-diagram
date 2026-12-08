@@ -1,7 +1,7 @@
 /**
  * The plain half of `Scene` for whole scenes: an empty one and one of page boxes; marks found by id or part, the parts
- * and their boxes, a frame around some, and the surfaces things stand on; and a scene laid over, moved, filtered,
- * deformed or repainted. No Schema and no Effect.
+ * and their boxes, a frame around some, and the surfaces things stand on (each where it is drawn: every group, pose
+ * and the camera applied); and a scene laid over, moved, filtered, deformed or repainted. No Schema and no Effect.
  */
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
@@ -11,6 +11,7 @@ import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
 import { bounds, finite, flat, ID, move, rad, times } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
+import { placed } from "./space.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
@@ -48,7 +49,9 @@ export const fromPage = (boxes: ReadonlyArray<Scene.PageBox>, space: "viewport" 
 
 export const parts = (scene: Scene.Scene) => {
   const by = new Map<string, Array<Mark>>()
-  for (const m of scene.marks) for (const p of new Set([m.part, ...(m.parts ?? [])])) if (p !== undefined) add(by, p, m)
+  for (const m of placed(scene).marks) {
+    for (const p of new Set([m.part, ...(m.parts ?? [])])) if (p !== undefined) add(by, p, m)
+  }
   const all = Array.flatMap(Array.fromIterable(by), ([part, marks]) => {
     const main = Option.getOrUndefined(Array.findFirst(marks, (m) => m._tag !== "Text")) ?? marks[0]
     const text = Array.findFirst(marks, (m): m is Scene.Text => m._tag === "Text")
@@ -68,14 +71,14 @@ const READING: Order.Order<{ readonly part: string; readonly box: Box }> = /*#__
 const picks = (m: Mark, ids: ReadonlyArray<string>) => ids.includes(m.id) || Array.some(ids, (id) => shows(m, id))
 
 export const frame = (scene: Scene.Scene, ids: ReadonlyArray<string>, padding = 0): Box => {
-  const b = bounds(Array.filter(scene.marks, (m) => picks(m, ids)))
+  const b = bounds(Array.filter(placed(scene).marks, (m) => picks(m, ids)))
   return { x: b.x - padding, y: b.y - padding, width: b.width + padding * 2, height: b.height + padding * 2 }
 }
 
 export const surfaces = (scene: Scene.Scene) =>
   Array.sort(
     Array.map(
-      Array.filter(scene.marks, (m) =>
+      Array.filter(placed(scene).marks, (m) =>
         (m.role === "node" || m.role === "group") && m._tag !== "Text" && finite(flat(m).box)),
       (m) => {
         const b = flat(m).box
@@ -132,11 +135,23 @@ export const overlay = (scene: Scene.Scene, marks: ReadonlyArray<Mark>): Scene.S
   marks: [...scene.marks, ...marks]
 })
 
-export const translate = (scene: Scene.Scene, by: Point): Scene.Scene => ({
-  ...scene,
-  marks: Array.map(scene.marks, (m) => move(m, by.x, by.y)),
-  points: Record.map(scene.points, (p) => ({ x: p.x + by.x, y: p.y + by.y }))
-})
+export const translate = (scene: Scene.Scene, by: Point): Scene.Scene => {
+  const groups = scene.groups ?? []
+  const points = Record.map(scene.points, (p) => ({ x: p.x + by.x, y: p.y + by.y }))
+  if (groups.length === 0) return { ...scene, marks: Array.map(scene.marks, (m) => move(m, by.x, by.y)), points }
+  // A group's marks move with it: each outermost group is moved, and only the marks in no group are.
+  const known = new Set(Array.map(groups, (g) => g.id))
+  const step: Matrix = [1, 0, 0, 1, by.x, by.y]
+  return {
+    ...scene,
+    points,
+    groups: Array.map(
+      groups,
+      (g) => g.parent !== undefined && known.has(g.parent) ? g : { ...g, transform: times(step, g.transform ?? ID) }
+    ),
+    marks: Array.map(scene.marks, (m) => (m.group !== undefined && known.has(m.group) ? m : move(m, by.x, by.y)))
+  }
+}
 
 export const filter = (scene: Scene.Scene, keep: (mark: Mark) => boolean): Scene.Scene => ({
   ...scene,

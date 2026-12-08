@@ -48,7 +48,8 @@ const DOCS: SameLen<typeof CODES, readonly [summary: string, fix?: string]> = [
   ["Text held at the legible floor rather than scaled further."], ["The drawing is wider than its room at the floor: the box must scroll."], ["A part left out of the drawing."],
   ["A label cut short with an ellipsis."], ["A label moved off its part, such as edge labels as numbered notes."], ["Axis ticks thinned to fit, or an authored tick dropped."],
   ["A colour pair under 4.5:1 for text or 3:1 for marks."], ["Text under the look's floor."], ["Two series colours too alike to tell apart."],
-  ["A shape the look does not define; drawn as a box."], ["A line end the look does not define; drawn as an arrow."], ["Text over text, or over a line."], ["A press target under 24 px."]
+  ["A shape the look does not define; drawn as a box."], ["A line end the look does not define; drawn as an arrow."], ["Text over text, or over a line."], ["A press target under 24 px."],
+  ["A see-through group drawn in more than one run: where the runs overlap, each shows through the other."], ["Text outside the frame's safe area, where a player's controls can cover it."]
 ]
 
 /** Every built-in code, its severity and its fix. The docs page, the agent guide and `guide` read this. */

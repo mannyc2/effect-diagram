@@ -4,6 +4,12 @@
  * alike. It records everything that shaped it: the look, the engine, the form, the width, and what fitting
  * changed or gave up. Scenes are plain immutable data; queries are plain functions with lazy per-scene indexes.
  *
+ * Things that move together are a group: a mark names its group, a group its parent, and a group, like a mark, may
+ * be posed (moved, scaled, turned or skewed about a spot of its box) and fade as one. The camera moves the world: a
+ * root group takes it in full, in part (`parallax`) or not at all (`space: "viewport"`). Marks keep their own
+ * geometry; queries read each where it is drawn (`worldTransform`), and writers draw each run of a group as one
+ * element (`nested`).
+ *
  * Hit-testing is code (`hit`, a grid index built once per scene), never invisible bands in the SVG.
  *
  * Geometry for whatever moves over a drawing: placements map a drawing into a page and back, a page the library
@@ -19,32 +25,50 @@ import * as Hits from "./internal/scene/hit.ts"
 import * as Lints from "./internal/scene/lint.ts"
 import * as Outlines from "./internal/scene/outline.ts"
 import * as Plain from "./internal/scene/scene.ts"
-import type { Box, Deform, Mark, Outline, PageBox, Placement, Point, Role, Scene } from "./internal/scene/sceneTypes.ts"
+import type {
+  Box,
+  Deform,
+  Group,
+  Mark,
+  Matrix,
+  Outline,
+  PageBox,
+  Placement,
+  Point,
+  Role,
+  Scene
+} from "./internal/scene/sceneTypes.ts"
+import * as Space from "./internal/scene/space.ts"
 import * as Part from "./Part.ts"
 import * as Patch from "./Patch.ts"
 import * as Problem from "./Problem.ts"
 import * as Text from "./Text.ts"
 
+export type { LintOptions } from "./internal/scene/lint.ts"
 export type {
   Box,
   Deform,
   Ellipse,
   Fit,
+  Group,
   Icon,
   Mark,
   Matrix,
+  Origin,
   Outline,
   PageBox,
   Paint,
   Path,
   Placement,
   Point,
+  Pose,
   Rect,
   Role,
   Scene,
   Swatch,
   Text
 } from "./internal/scene/sceneTypes.ts"
+export type { Nested, Posed } from "./internal/scene/space.ts"
 
 /** The scene Schema, built on first use. Numbers may be non-finite (`lint` reports them); `given` may be absent. */
 // dprint-ignore: the fields of each mark, a few per line
@@ -52,6 +76,19 @@ const codec = () => {
   // A scene keeps what it was drawn with, non-finite numbers too, for `lint` to report.
   // oxlint-disable-next-line effecttsgo/schema-number
   const [num, str, opt, list] = [Schema.Number, Schema.String, Schema.optionalKey, Schema.Array]
+  const matrix = Schema.Tuple([num, num, num, num, num, num])
+  const origin = Schema.Union([
+    Schema.Literals(["center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]),
+    Schema.Tuple([num, num]), Schema.Struct({ x: num, y: num })
+  ])
+  const pose = Schema.Struct({
+    x: opt(num), y: opt(num), scale: opt(Schema.Union([num, Schema.Tuple([num, num])])), rotate: opt(num),
+    skew: opt(Schema.Tuple([num, num])), origin: opt(origin)
+  })
+  const group = Schema.Struct({
+    id: str, parent: opt(str), space: opt(Schema.Literals(["world", "viewport"])), parallax: opt(num), pose: opt(pose),
+    transform: opt(matrix), opacity: opt(num)
+  })
   const base = {
     id: str,
     role: Schema.Literals(Part.MARK_ROLES),
@@ -60,7 +97,7 @@ const codec = () => {
       fill: opt(str), stroke: opt(str), strokeWidth: opt(num), dash: opt(list(num)), opacity: opt(num), head: opt(str),
       tail: opt(str)
     })),
-    layer: opt(str), label: opt(str), link: opt(str), transform: opt(Schema.Tuple([num, num, num, num, num, num]))
+    layer: opt(str), group: opt(str), pose: opt(pose), label: opt(str), link: opt(str), transform: opt(matrix)
   }
   const mark = Schema.Union([
     Schema.TaggedStruct("Rect", { ...base, x: num, y: num, width: num, height: num, radius: opt(num) }),
@@ -81,7 +118,8 @@ const codec = () => {
   return Schema.Struct({
     type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,
     look: str, palette: Schema.Record(str, Schema.Struct({ light: str, dark: opt(str) })), engine: str,
-    layout: list(Problem.Problem), points: Schema.Record(str, Schema.Struct({ x: num, y: num }))
+    layout: list(Problem.Problem), points: Schema.Record(str, Schema.Struct({ x: num, y: num })),
+    groups: opt(list(group)), camera: opt(matrix)
   }).annotate({ identifier: "Scene" })
 }
 
@@ -175,7 +213,10 @@ export const surfaces: (
   scene: Scene
 ) => ReadonlyArray<{ readonly id: string; readonly from: Point; readonly to: Point }> = Plain.surfaces
 
-/** Marks deformed after layout (R-CHAR-12), by mark id or part key, labels included; nothing is laid out again. */
+/**
+ * Marks deformed after layout (R-CHAR-12), by mark id or part key, labels included; nothing is laid out again. A mark
+ * in a group is deformed in its group's space.
+ */
 export const deform: (scene: Scene, ids: ReadonlyArray<string>, by: Deform) => Scene = Plain.deform
 
 /**
@@ -185,10 +226,13 @@ export const deform: (scene: Scene, ids: ReadonlyArray<string>, by: Deform) => S
 export const repaint: (scene: Scene, look: Look.Look) => Scene = Plain.repaint
 
 /**
- * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text
- * or over lines, text under the floor, press targets under 24 px, and text contrast against what it sits on.
+ * Checks any scene, whatever drew it, as it is drawn (every group, pose and the camera applied): duplicate ids,
+ * groups that loop or that marks name but the scene lacks, see-through groups drawn in more than one run, non-finite
+ * numbers, marks outside the scene (those the camera moves may leave it), text over text or over lines, text under
+ * `minText` (11 px) as drawn, text outside `safeArea` when given one, press targets under 24 px, and text contrast
+ * against what it sits on.
  */
-export const lint: (scene: Scene) => ReadonlyArray<Problem.Problem> = Lints.lint
+export const lint: (scene: Scene, options?: Lints.LintOptions) => ReadonlyArray<Problem.Problem> = Lints.lint
 
 export const bounds: (
   marks: ReadonlyArray<Mark>
@@ -196,7 +240,38 @@ export const bounds: (
 
 export const empty: (width: number, height: number) => Scene = Plain.empty
 export const overlay: (scene: Scene, marks: ReadonlyArray<Mark>) => Scene = Plain.overlay
+/** The scene moved by `by`: its points, the marks in no group, and each outermost group (its marks move with it). */
 export const translate: (scene: Scene, by: Point) => Scene = Plain.translate
+/**
+ * A mark's whole map as drawn: its transform, then its pose, then each of its groups' from the innermost out, then
+ * the camera, as much of it as the mark's root group takes. The identity for a mark nothing places.
+ */
+export const worldTransform = (scene: Scene, mark: Mark): Matrix => Space.worldMatrix(scene, mark) ?? [1, 0, 0, 1, 0, 0]
+
+/** A mark's opacity as drawn: its own times each of its groups'. */
+export const effectiveOpacity: (scene: Scene, mark: Mark) => number = Space.opacityOf
+
+/** Where a point of the drawing (the world) shows on the screen: through the camera. */
+export const project: (scene: Scene, point: Point) => Point = Space.project
+
+/**
+ * Marks added as one group that moves, turns, scales and fades as one: each takes the group's id and they follow
+ * the scene's marks, so a writer draws them in one element. A group of the same id is replaced.
+ */
+export const group: (scene: Scene, group: Group, marks: ReadonlyArray<Mark>) => Scene = Space.group
+
+/**
+ * The scene as writers draw it: its marks in order, each consecutive run of a group (or a layer) in one node with
+ * the group's map and opacity, the runs in the camera's world inside its node, and a posed mark with its own map.
+ */
+export const nested: (scene: Scene) => ReadonlyArray<Space.Nested> = Space.nested
+
+/**
+ * Two transforms mixed at `t`: turned, scaled and sheared apart, so that a half turn stays a turn rather than
+ * collapsing through a point, and moved in a straight line. Exact at both ends.
+ */
+export const mixMatrix: (from: Matrix, to: Matrix, t: number) => Matrix = Space.mixMatrix
+
 /** A mark moved by `by`: through its transform when it has one, else its geometry. */
 export const move = (mark: Mark, by: Point): Mark => Outlines.move(mark, by.x, by.y)
 export const filter: (scene: Scene, keep: (mark: Mark) => boolean) => Scene = Plain.filter

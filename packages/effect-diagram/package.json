@@ -75,6 +75,11 @@
       "types": "./dist/Fit.d.ts",
       "default": "./dist/Fit.js"
     },
+    "./Frame": {
+      "@effect-diagram/source": "./src/Frame.ts",
+      "types": "./dist/Frame.d.ts",
+      "default": "./dist/Frame.js"
+    },
     "./FontFiles": {
       "@effect-diagram/source": "./src/FontFiles.ts",
       "types": "./dist/FontFiles.d.ts",

@@ -324,4 +324,32 @@ describe("DiagramView, Responsive and Figure", () => {
       const attrHtml = yield* server((h) => BoardView(h, board, { scheme: "attribute" }))
       expect(attrHtml).toContain(`[data-theme="dark"] .ed-root`)
     })))
+
+  it.effect("nests groups and the camera as Svg does, the viewport's runs outside the camera", () =>
+    run(Effect.gen(function*() {
+      const box = (id: string, group?: string): Scene.Mark => ({
+        _tag: "Rect",
+        id,
+        role: "node",
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+        ...(group !== undefined && { group })
+      })
+      const scene: Scene.Scene = {
+        ...Scene.empty(120, 60),
+        camera: [2, 0, 0, 2, 0, 0],
+        groups: [{ id: "card", opacity: 0.5, transform: [1, 0, 0, 1, 5, 0] }, { id: "hud", space: "viewport" }],
+        marks: [box("w"), box("photo", "card"), box("title", "hud")]
+      }
+      const doc = parse(yield* server((h) => DiagramView(h, scene)))
+      const camera = doc.querySelector(`g[data-camera]`)
+      expect(camera?.getAttribute("transform")).toBe("matrix(2 0 0 2 0 0)")
+      expect(camera?.querySelector(`[data-mark="w"]`)).not.toBeNull()
+      const card = camera?.querySelector(`g[data-group="card"]`)
+      expect([card?.getAttribute("transform"), card?.getAttribute("opacity")]).toEqual(["matrix(1 0 0 1 5 0)", "0.5"])
+      expect(card?.querySelector(`[data-mark="photo"]`)).not.toBeNull()
+      expect(doc.querySelector(`g[data-group="hud"] [data-mark="title"]`)?.closest("g[data-camera]")).toBeNull()
+    })))
 })

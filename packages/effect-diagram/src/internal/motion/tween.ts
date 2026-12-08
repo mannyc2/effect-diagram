@@ -98,30 +98,6 @@ export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number
   /* oxlint-enable effecttsgo/prefer-effect-array */
 }
 
-const qr = (m: Scene.Matrix) => {
-  const [sx, det] = [Math.hypot(m[0], m[1]), m[0] * m[3] - m[1] * m[2]]
-  return sx > 1e-9 && det > 1e-9
-    ? { sx, sy: det / sx, sh: (m[0] * m[2] + m[1] * m[3]) / (sx * sx), r: Math.atan2(m[1], m[0]) }
-    : undefined
-}
-
-/** 2D affine matrix mix via QR decomposition for positive determinants (avoids 180° singular collapse). */
-const mix = (x: Scene.Matrix, y: Scene.Matrix, p: number): Scene.Matrix => {
-  if (p <= 0) return x
-  if (p >= 1) return y
-  const [a, b] = [qr(x), qr(y)]
-  if (a !== undefined && b !== undefined) {
-    let dr = b.r - a.r
-    if (dr > Math.PI) dr -= 2 * Math.PI
-    else if (dr < -Math.PI) dr += 2 * Math.PI
-    const [r, sx, sy, sh] = [a.r + dr * p, lerp(a.sx, b.sx, p), lerp(a.sy, b.sy, p), lerp(a.sh, b.sh, p)]
-    const [ca, sa] = [Math.cos(r), Math.sin(r)]
-    return [ca * sx, sa * sx, ca * sx * sh - sa * sy, sa * sx * sh + ca * sy, lerp(x[4], y[4], p), lerp(x[5], y[5], p)]
-  }
-  // dprint-ignore: the six entries
-  return [lerp(x[0], y[0], p), lerp(x[1], y[1], p), lerp(x[2], y[2], p), lerp(x[3], y[3], p), lerp(x[4], y[4], p), lerp(x[5], y[5], p)]
-}
-
 // Tweens ------------------------------------------------------------------------------------------------------------
 
 const segmentsOf = (points: ReadonlyArray<number>) => Math.max(0, Math.floor((points.length - 2) / 6))
@@ -238,7 +214,7 @@ const tweenOf = (a: Mark, b: Mark): Tween => {
     : crossFade(a, b)
   return sameList(a.transform, b.transform)
     ? t
-    : after(t, (m, p) => ({ ...m, transform: mix(a.transform ?? ID, b.transform ?? ID, p) }))
+    : after(t, (m, p) => ({ ...m, transform: Scene.mixMatrix(a.transform ?? ID, b.transform ?? ID, p) }))
 }
 
 /** Whether a pair's mark stays where it is: same kind, transform and box (and corners, points, words or glyph). */
@@ -308,6 +284,10 @@ export const between = (
   const n = entering.length
   const stagger = n > 1 && rawS * (n - 1) >= duration ? duration / n : rawS
   const span = Math.max(1e-9, duration - stagger * Math.max(0, n - 1))
+  // The camera moves from the one scene's to the other's, as a mark's transform does.
+  const camera = from.camera === undefined && to.camera === undefined
+    ? undefined
+    : (p: number) => Scene.mixMatrix(from.camera ?? ID, to.camera ?? ID, p)
   const at = (t: number): Scene.Scene => {
     if (!(t < duration)) return to
     if (t <= 0) return from
@@ -318,7 +298,14 @@ export const between = (
       if (list !== undefined) { for (const tween of list) tween(p, marks) }
       else marks.push(faded(m, stagger === 0 ? p : ease(clamp01((t - (rank.get(j) ?? 0) * stagger) / span))))
     })
-    return { ...to, width: lerp(from.width, to.width, p), height: lerp(from.height, to.height, p), marks, palette }
+    const frame = {
+      ...to,
+      width: lerp(from.width, to.width, p),
+      height: lerp(from.height, to.height, p),
+      marks,
+      palette
+    }
+    return camera === undefined ? frame : { ...frame, camera: camera(p) }
   }
   const out: BuiltTransition = { from, to, duration, at, [OPTS]: options }
   return out

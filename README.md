@@ -48,7 +48,8 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | Entry                          | What it holds                                                                                                                     |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | `effect-diagram/Diagram`       | a type as its model Schema with members: `make`, `check`, `problems`, `salvage`, `draw`, `responsive`, `atWidths`, `toJsonSchema` |
-| `effect-diagram/Scene`         | what every type draws to: a flat list of marks with ids, roles and part keys                                                      |
+| `effect-diagram/Scene`         | what every type draws to: a flat list of marks with ids, roles and part keys, groups that move as one, a camera                   |
+| `effect-diagram/Frame`         | fixed frames for video and posts: reel, video, square and og sizes, and the safe box text stays in                                |
 | `effect-diagram/Svg`           | SVG from a scene, the look's palette as CSS custom properties                                                                     |
 | `effect-diagram/Png`           | PNG from a scene through a `Rasterizer` service; `layerWasm` with `@resvg/resvg-wasm`                                             |
 | `effect-diagram/Text`          | fonts, measuring and wrapping: `layerBuiltin`, `layerTables`, `layerCanvas`                                                       |
@@ -63,7 +64,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Kernel`        | layout run in time slices, under a `Kernel.Budget`                                                                                |
 | `effect-diagram/Part`          | a model's collections of parts and the references between them                                                                    |
 | `effect-diagram/Patch`         | RFC 6902 JSON Patches: every fix, edit, drop and undo                                                                             |
-| `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 31 built-in codes                                                  |
+| `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 33 built-in codes                                                  |
 | `effect-diagram/Mermaid`       | Mermaid text in and out: `read`, `write`, `make`                                                                                  |
 | `effect-diagram/Grammar`       | line grammars that read and write, as Mermaid's readers and the line form use                                                     |
 | `effect-diagram/Types`         | every built-in type by its folder, its Mermaid codec and grammar; `all` to serve or read them all                                 |

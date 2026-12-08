@@ -50,6 +50,16 @@ export const line = (out: Array<number>, x: number, y: number): void => {
   out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
 }
 
+/** An open outline through points, each two joined by a straight segment (a cubic, its handles at the thirds). */
+export const polyline = (points: ReadonlyArray<Point>): Outline => {
+  const out: Array<number> = []
+  for (const p of points) {
+    if (out.length === 0) out.push(p.x, p.y)
+    else line(out, p.x, p.y)
+  }
+  return { points: out, closed: false }
+}
+
 /** A box's outline, clockwise from the top left, its corners rounded as quarter ellipses. */
 const rectOutline = (x: number, y: number, w: number, h: number, radius: number): Array<number> => {
   const r = Math.max(0, Math.min(radius, w / 2, h / 2))

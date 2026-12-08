@@ -60,6 +60,11 @@
       "types": "./dist/Diagram.d.ts",
       "default": "./dist/Diagram.js"
     },
+    "./Digest": {
+      "@effect-diagram/source": "./src/Digest.ts",
+      "types": "./dist/Digest.d.ts",
+      "default": "./dist/Digest.js"
+    },
     "./Drag": {
       "@effect-diagram/source": "./src/Drag.ts",
       "types": "./dist/Drag.d.ts",

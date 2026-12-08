@@ -7,7 +7,7 @@ import * as Pipeable from "effect/Pipeable"
 import type * as Motion from "../../Motion.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Plain from "../model/patch.ts"
-import { mixMarks } from "../motion/motion.ts"
+import { mixMarks } from "../motion/tween.ts"
 import * as Outlines from "../scene/outline.ts"
 import { type Choice, type Frame, type Spec, SpecTypeId } from "./dragTypes.ts"
 

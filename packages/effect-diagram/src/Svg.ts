@@ -26,8 +26,12 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { digest, hash } from "./internal/model/hash.ts"
+import * as Order from "effect/Order"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
+import * as Digest from "./Digest.ts"
 import { num, safeHref } from "./internal/scene/svg.ts"
 import {
   containerRules,
@@ -73,13 +77,13 @@ interface Writer extends Readonly<Record<"fill" | "stroke", Map<string, string>>
 const PREFIX = "\u0001"
 
 const css = (palette: Palette, scheme: Look.Scheme, at = ".ed-root", extra = ""): string => {
-  const block = (dark: boolean) =>
-    `{${
-      Object.entries(palette).flatMap(([k, v]) => {
-        const c = dark ? v.dark ?? v.light : v.light
-        return safeCssValue(c) ? [`--ed-${ident(k)}:${c}`] : []
-      }).concat(extra === "" ? [] : [extra]).join(";")
-    }}`
+  const block = (dark: boolean) => {
+    const vars = Array.flatMap(Record.toEntries(palette), ([k, v]) => {
+      const c = dark ? v.dark ?? v.light : v.light
+      return safeCssValue(c) ? [`--ed-${ident(k)}:${c}`] : []
+    })
+    return `{${Array.join(extra === "" ? vars : Array.append(vars, extra), ";")}}`
+  }
   return scheme === "attribute"
     ? `${at}${block(false)}[data-theme="dark"] ${at},${at}[data-theme="dark"]${block(true)}`
     : scheme === "auto"
@@ -95,11 +99,11 @@ const face = (f: Text.FontFace): string => {
   if (!safeFontSrc(f.src)) return ""
   const style = f.style === "italic" ? "italic" : "normal"
   return `@font-face{font-family:${quoted(f.family)};src:url("${f.src}");font-weight:${
-    [f.weight].flat().map(num).join(" ")
+    Array.join(Array.map([f.weight].flat(), num), " ")
   };font-style:${style};font-display:block}`
 }
 
-const fontsOf = (scene: Scene.Scene) => scene.marks.flatMap((m) => (m._tag === "Text" ? [m.font] : []))
+const fontsOf = (scene: Scene.Scene) => Array.flatMap(scene.marks, (m) => (m._tag === "Text" ? [m.font] : []))
 
 /** One face per family, style and file, with the weights drawn. */
 const facesOf = (fonts: ReadonlyArray<Text.Font>): Array<Text.FontFace> => {
@@ -119,9 +123,9 @@ const paintClass = (w: Writer, property: "fill" | "stroke", value: string | unde
   if (value === undefined || value === "none") return ""
   const known = w[property].get(value)
   if (known !== undefined) return known
-  const token = Object.hasOwn(w.palette, value)
+  const token = Record.has(w.palette, value)
   const rule = `{${property}:${token ? `var(--ed-${ident(value)})` : value}}`
-  const name = token || safeCssValue(value) ? `ed-${property[0]}${token ? `-${ident(value)}` : hash(rule)}` : ""
+  const name = token || safeCssValue(value) ? `ed-${property[0]}${token ? `-${ident(value)}` : Digest.of(rule)}` : ""
   if (name !== "") w.rules.set(name, rule)
   w[property].set(value, name)
   return name
@@ -133,25 +137,26 @@ const attr = (k: string, v: string | number | undefined): string =>
 
 const attrMap = (map: Readonly<Record<string, string | undefined>>): string => {
   let out = ""
-  for (const [k, v] of Object.entries(map)) out += attr(k, v)
+  for (const k in map) out += attr(k, map[k])
   return out
 }
 
 /** A mark's id, paint and transform; `def` is its colour when its paint names none. */
 const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
   const p = m.paint ?? {}
-  const f = p.fill ?? (def === "none" || Object.hasOwn(w.palette, def) ? def : undefined)
+  const f = p.fill ?? (def === "none" || Record.has(w.palette, def) ? def : undefined)
   const s = p.stroke === "none" ? undefined : p.stroke
   const strokeCls = paintClass(w, "stroke", s)
-  const classes = `${paintClass(w, "fill", f)} ${strokeCls}`.trim()
+  const classes = String.trim(`${paintClass(w, "fill", f)} ${strokeCls}`)
   const family = m._tag === "Text" && m.font.family !== fam && m.font.family !== "" ? m.font.family : undefined
   // Class names are made of letters, digits, `-` and `_`: nothing to escape.
   return ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${classes && ` class="${classes}"`}` +
     attr("fill", f === "none" ? f : undefined) +
     attr("stroke-width", strokeCls === "" ? undefined : p.strokeWidth ?? 1) +
-    attr("stroke-dasharray", p.dash?.map(num).join(" ") || undefined) + attr("opacity", p.opacity) +
-    attr("transform", m.transform && `matrix(${m.transform.map(num).join(" ")})`) +
-    attr("style", family === undefined ? undefined : `font-family:${stack(family).replace(/"/g, "'")}`)
+    attr("stroke-dasharray", p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined) +
+    attr("opacity", p.opacity) +
+    attr("transform", m.transform && `matrix(${Array.join(Array.map(m.transform, num), " ")})`) +
+    attr("style", family === undefined ? undefined : `font-family:${String.replace(stack(family), /"/g, "'")}`)
 }
 
 const element = (w: Writer, m: Scene.Mark, fam: string): string => {
@@ -166,7 +171,7 @@ const element = (w: Writer, m: Scene.Mark, fam: string): string => {
       return `<text${attrMap(d.attrs)}${common}>${xml(d.text)}</text>`
     case "text":
       return `<text${attrMap(d.attrs)}${common}>${
-        d.spans.map((s) => `<tspan${attrMap(s.attrs)}>${xml(s.text)}</tspan>`).join("")
+        Array.join(Array.map(d.spans, (s) => `<tspan${attrMap(s.attrs)}>${xml(s.text)}</tspan>`), "")
       }</text>`
     default:
       return d satisfies never
@@ -176,22 +181,31 @@ const element = (w: Writer, m: Scene.Mark, fam: string): string => {
 const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string => {
   const w: Writer = { palette: scene.palette, rules: new Map(), fill: new Map(), stroke: new Map() }
   const fonts = fontsOf(scene), faceOf = fonts[0]?.family ?? ""
-  const body = groupLayers(scene.marks).map(({ layer, marks }) => {
-    const content = marks.map((m) => {
-      const href = m.link === undefined ? undefined : safeHref(m.link), drawn = element(w, m, faceOf)
-      return href === undefined ? drawn : `<a href="${xml(href)}" rel="noopener">${drawn}</a>`
-    }).join("")
-    return layer === undefined ? content : `<g data-layer="${xml(layer)}">${content}</g>`
-  }).join("")
-  const canvas = Object.hasOwn(scene.palette, "canvas") ? paintClass(w, "fill", "canvas") : ""
+  const body = Array.join(
+    Array.map(groupLayers(scene.marks), ({ layer, marks }) => {
+      const content = Array.join(
+        Array.map(marks, (m) => {
+          const href = m.link === undefined ? undefined : safeHref(m.link), drawn = element(w, m, faceOf)
+          return href === undefined ? drawn : `<a href="${xml(href)}" rel="noopener">${drawn}</a>`
+        }),
+        ""
+      )
+      return layer === undefined ? content : `<g data-layer="${xml(layer)}">${content}</g>`
+    }),
+    ""
+  )
+  const canvas = Record.has(scene.palette, "canvas") ? paintClass(w, "fill", "canvas") : ""
   const font = options.font ??
-    (fonts.some((f) => f.src !== undefined && safeFontSrc(f.src) && !f.src.startsWith("data:")) ? "link" : "none")
+    (Array.some(fonts, (f) => f.src !== undefined && safeFontSrc(f.src) && !String.startsWith(f.src, "data:"))
+      ? "link"
+      : "none")
   const faces = font === "none" ? [] : font === "link" ? facesOf(fonts) : "src" in font ? [font] : font
   const own = css(scene.palette, options.scheme ?? "light", "&", `--ed-face:${stack(faceOf)}`)
-  const palette = `ed-p${hash(own)}`
-  const style = faces.map(face).join("") +
+  const palette = `ed-p${Digest.of(own)}`
+  const style = Array.join(Array.map(faces, face), "") +
     ".ed-root text{font-family:var(--ed-face);paint-order:stroke}.ed-root *{stroke-linejoin:round}" +
-    own.replaceAll("&", `.${palette}`) + [...w.rules].map(([k, v]) => `.${k}${v}`).sort().join("")
+    String.replaceAll(own, "&", `.${palette}`) +
+    Array.join(Array.sort(Array.map([...w.rules], ([k, v]) => `.${k}${v}`), Order.String), "")
   const desc = scene.description === "" ? "" : `<desc id="${PREFIX}:desc">${xml(scene.description)}</desc>`
   const size = options.size === "none" ? "" : options.size === "fill" ?
     ` width="100%"`
@@ -200,41 +214,43 @@ const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string 
     canvas === "" ? "" : `<rect width="100%" height="100%" class="${canvas}"/>`
   }${body}`
   const labels = `${PREFIX}:title${desc === "" ? "" : ` ${PREFIX}:desc`}`
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="ed-root ${palette}"${size} viewBox="0 0 ${num(scene.width)} ${
-    num(scene.height)
-  }" role="img" aria-labelledby="${labels}">${inner}</svg>`.replaceAll(
-    PREFIX,
-    idOf(options.idPrefix ?? `ed${digest(inner)}${suffix}-`)
-  )
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="ed-root ${palette}"${size} viewBox="0 0 ${
+    num(scene.width)
+  } ${num(scene.height)}" role="img" aria-labelledby="${labels}">${inner}</svg>`
+  return String.replaceAll(svg, PREFIX, idOf(options.idPrefix ?? `ed${Digest.ofLong(inner)}${suffix}-`))
 }
 
 /** The SVG text. Plain. */
 export const write = (scene: Scene.Scene, options: Options = {}): string => writeSvg(scene, options, "")
 
 /** The SVG text with every font embedded as `@font-face`, read through the `Fonts` service. */
-export const writeWithFonts = (
+export const writeWithFonts: (
   scene: Scene.Scene,
-  options: Omit<Options, "font"> = {}
-): Effect.Effect<string, Text.FontError, Text.Fonts> =>
-  Effect.gen(function*() {
+  options?: Omit<Options, "font">
+) => Effect.Effect<string, Text.FontError, Text.Fonts> = /*#__PURE__*/ Effect.fn("effect-diagram/Svg/writeWithFonts")(
+  function*(scene, options = {}) {
     const fonts = yield* Text.Fonts, used = fontsOf(scene), src = new Map<string, string | undefined>()
     const keyOf = (f: Text.Font) => `${f.family}\n${f.weight ?? 400}\n${f.style ?? "normal"}`
     for (const f of used) {
       const k = keyOf(f)
       if (!src.has(k)) src.set(k, (yield* fonts.inline(f)).src)
     }
-    return write(scene, { ...options, font: facesOf(used.map((f) => ({ ...f, src: src.get(keyOf(f)) }))) })
-  })
+    return write(scene, { ...options, font: facesOf(Array.map(used, (f) => ({ ...f, src: src.get(keyOf(f)) }))) })
+  }
+)
 
 /** One element holding a drawing per form range, switched by container queries on its own width. Plain. */
 export const responsive = (
   drawings: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>,
   options: Options = {}
 ): string => {
-  const { css: rules, entries } = containerRules(drawings, (q) => `ed-r${hash(q)}`)
-  const parts = entries.map(({ item, name }, i) => {
-    const idPrefix = options.idPrefix === undefined ? undefined : `${options.idPrefix}${i}-`
-    return `<div class="${name}">${writeSvg(item.scene, { ...options, size: "fill", idPrefix }, `-${i}`)}</div>`
-  }).join("")
+  const { css: rules, entries } = containerRules(drawings, (q) => `ed-r${Digest.of(q)}`)
+  const parts = Array.join(
+    Array.map(entries, ({ item, name }, i) => {
+      const idPrefix = options.idPrefix === undefined ? undefined : `${options.idPrefix}${i}-`
+      return `<div class="${name}">${writeSvg(item.scene, { ...options, size: "fill", idPrefix }, `-${i}`)}</div>`
+    }),
+    ""
+  )
   return `<div class="ed-responsive" style="container-type:inline-size"><style>${rules}</style>${parts}</div>`
 }

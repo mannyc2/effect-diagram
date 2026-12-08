@@ -21,6 +21,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { safeCssValue } from "./internal/scene/svg.ts"
 import type * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
@@ -53,19 +54,15 @@ export const write: (
 )(function*(scene, options) {
   const scale = options?.scale ?? 2
   const invalid = badScale(scale)
-  if (invalid !== undefined) return yield* Effect.fail(invalid)
+  if (invalid !== undefined) return yield* invalid
   const [dark, look, own] = [options?.scheme === "dark", options?.look, scene.palette["canvas"]]
   const canvas = look === undefined
     ? (dark ? own?.dark : undefined) ?? own?.light
     : (dark ? look.dark ?? look.light : look.light).canvas
   const svg = yield* Svg.writeWithFonts(scene, { scheme: dark ? "dark" : "light" })
-  const backed = svg.replace(
-    /^<svg[^>]*>/,
-    (open) =>
-      `${open}<rect width="100%" height="100%" fill="${
-        canvas !== undefined && safeCssValue(canvas) ? canvas : "#fff"
-      }"/>`
-  )
+  // A safe CSS value holds no `$`, so it is written as it is after the opening tag (`$&`).
+  const fill = canvas !== undefined && safeCssValue(canvas) ? canvas : "#fff"
+  const backed = String.replace(svg, /^<svg[^>]*>/, `$&<rect width="100%" height="100%" fill="${fill}"/>`)
   return yield* (yield* Rasterizer).rasterize(backed, { scale })
 })
 
@@ -76,21 +73,28 @@ const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi
 /** resvg reads no custom properties: each `var(--ed-x)` inside `<style>` becomes the palette's literal value. */
 const literal = (svg: string): string => {
   const values = new Map<string, string>()
-  for (const [, , css = ""] of svg.matchAll(STYLE)) {
-    for (const [, k = "", v = ""] of css.matchAll(/--(ed-[\w-]+):([^;}]+)/g)) if (!values.has(k)) values.set(k, v)
+  for (const [, , css = ""] of String.matchAll(svg, STYLE)) {
+    for (const [, k = "", v = ""] of String.matchAll(css, /--(ed-[\w-]+):([^;}]+)/g)) {
+      if (!values.has(k)) values.set(k, v)
+    }
   }
+  // pattern-exception: PAT-04 — each `var()` is read inside its `<style>` only (no Effect form: String.replace takes no replacer function)
+  /* oxlint-disable effecttsgo/prefer-effect-string */
   return svg.replace(
     STYLE,
     (_, open: string, css: string, close: string) =>
       `${open}${css.replace(/var\(--(ed-[\w-]+)\)/g, (all, k: string) => values.get(k) ?? all)}${close}`
   )
+  /* oxlint-enable effecttsgo/prefer-effect-string */
 }
 
 /** The faces embedded inside `<style>` that resvg reads: TrueType and OpenType data URLs. */
 const embedded = (svg: string): Array<Uint8Array> => {
   const out: Array<Uint8Array> = []
-  for (const [, , css = ""] of svg.matchAll(STYLE)) {
-    for (const [, data = ""] of css.matchAll(/url\("data:font\/(?:ttf|otf|sfnt);base64,([A-Za-z0-9+/=]+)"\)/g)) {
+  for (const [, , css = ""] of String.matchAll(svg, STYLE)) {
+    for (
+      const [, data = ""] of String.matchAll(css, /url\("data:font\/(?:ttf|otf|sfnt);base64,([A-Za-z0-9+/=]+)"\)/g)
+    ) {
       const r = Base64.decode(data)
       if (Result.isSuccess(r)) out.push(r.success)
     }
@@ -98,7 +102,8 @@ const embedded = (svg: string): Array<Uint8Array> => {
   return out
 }
 
-const failed = (cause: unknown) => new PngError({ reason: cause instanceof Error ? cause.message : String(cause) })
+const failed = (cause: unknown) =>
+  new PngError({ reason: cause instanceof Error ? cause.message : globalThis.String(cause) })
 
 /** resvg is an optional peer dependency: a host without it is told which package to install. */
 const missing = (cause: unknown) =>
@@ -114,7 +119,7 @@ let wasmInit: Promise<void> | undefined
 const initOnce = (init: (wasm: Uint8Array) => Promise<void>, wasm: Uint8Array): Promise<void> => {
   if (wasmInit !== undefined) return wasmInit
   wasmInit = init(wasm).catch((e: unknown) => {
-    if (failed(e).reason.includes("Already initialized")) return
+    if (String.includes(failed(e).reason, "Already initialized")) return
     wasmInit = undefined
     throw e
   })

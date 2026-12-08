@@ -44,11 +44,11 @@ import * as RpcGroup from "effect/rpc/RpcGroup"
 import * as Schema from "effect/Schema"
 import type * as Stdio from "effect/Stdio"
 import * as Diagram from "./Diagram.ts"
+import * as Digest from "./Digest.ts"
 import * as Core from "./internal/board/drag.ts"
 import * as Gen from "./internal/board/dragGen.ts"
 import * as Engine from "./internal/board/dragStart.ts"
 import * as Lines from "./internal/formats/lines.ts"
-import { digest, hash } from "./internal/model/hash.ts"
 import * as Keys from "./internal/model/keys.ts"
 import * as PlainPatch from "./internal/model/patch.ts"
 import { problem } from "./internal/model/problem.ts"
@@ -267,7 +267,7 @@ export class Refs extends /*#__PURE__*/ Context.Service<Refs, {
 
 const makeRefId = /*#__PURE__*/ Schema.decodeSync(RefId)
 const refHash = (payload: string): RefId =>
-  makeRefId(hash(payload, 0x811c9dc5) + hash(payload, 0x9e3779b9) + digest(payload))
+  makeRefId(Digest.of(payload, 0x811c9dc5) + Digest.of(payload, 0x9e3779b9) + Digest.ofLong(payload))
 
 /** Options for the in-memory `Refs` store: bounded LRU `capacity` (>= 1, default 64), optional `ttlMs` and `nonce`. */
 export interface RefsOptions {

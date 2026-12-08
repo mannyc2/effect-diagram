@@ -159,8 +159,8 @@
       // list.
       "files": [
         // doc (phase 3.1)
-        "packages/effect-diagram/src/{Part,Problem,Patch,Data,GraphView,Kernel}.ts",
-        "packages/effect-diagram/src/internal/model/{check,hash,keys,partTypes,patch,problem}.ts",
+        "packages/effect-diagram/src/{Part,Problem,Patch,Data,GraphView,Kernel,Digest}.ts",
+        "packages/effect-diagram/src/internal/model/{check,keys,partTypes,patch,problem}.ts",
         "packages/effect-diagram/src/internal/run/{run,sliced}.ts",
         "packages/effect-diagram/src/internal/formats/{json,lines}.ts",
         // grammar, scale, text (phase 3.2)
@@ -174,7 +174,11 @@
         "packages/effect-diagram/src/internal/look/*.ts",
         // layout, track (phase 3.4)
         "packages/effect-diagram/src/{Layout,Track}.ts",
-        "packages/effect-diagram/src/internal/layout/**/*.ts"
+        "packages/effect-diagram/src/internal/layout/**/*.ts",
+        // render, motion (phase 3.5)
+        "packages/effect-diagram/src/{Svg,Png,Motion}.ts",
+        "packages/effect-diagram/src/internal/scene/svg.ts",
+        "packages/effect-diagram/src/internal/motion/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

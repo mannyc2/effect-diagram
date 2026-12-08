@@ -54,10 +54,12 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Text`          | fonts, measuring and wrapping: `layerBuiltin`, `layerTables`, `layerCanvas`                                                       |
 | `effect-diagram/FontFiles`     | a host's font files read with `FileSystem`, for measuring and for embedding                                                       |
 | `effect-diagram/Look`          | palette, metrics and rules: `standard`, `print`, `contrast`, `mermaid`, `merge`, `audit`                                          |
+| `effect-diagram/Color`         | colours as CSS writes them: read, compared by WCAG contrast, made in OKLCH, washed onto a canvas                                  |
 | `effect-diagram/Fit`           | each type's forms by width, widest first, ending in a rail                                                                        |
 | `effect-diagram/Layout`        | layout as data beside the model: the engines and the rules (`Pin`, `Align`, `Size`, ...)                                          |
 | `effect-diagram/Track`         | named lines on each axis, the one local layout relation                                                                           |
 | `effect-diagram/Scale`         | scales and ticks for charts, gantt and timelines                                                                                  |
+| `effect-diagram/Time`          | calendar arithmetic on epoch milliseconds in UTC: floors, steps, ticks and d3's time formats                                      |
 | `effect-diagram/Kernel`        | layout run in time slices, under a `Kernel.Budget`                                                                                |
 | `effect-diagram/Part`          | a model's collections of parts and the references between them                                                                    |
 | `effect-diagram/Patch`         | RFC 6902 JSON Patches: every fix, edit, drop and undo                                                                             |
@@ -67,6 +69,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Types`         | every built-in type by its folder, its Mermaid codec and grammar; `all` to serve or read them all                                 |
 | `effect-diagram/Data`          | JSON, JSON5, JSONC, YAML and TOML models, CSV rows for charts, and the line form                                                  |
 | `effect-diagram/GraphView`     | any model as an `effect/Graph`, for graph algorithms over its parts                                                               |
+| `effect-diagram/Digest`        | short stable names for strings: an SVG's class names and id prefix, an agent's references                                         |
 | `effect-diagram/Drag`          | one drag algebra: the states a drag reaches and how the pointer is matched to them                                                |
 | `effect-diagram/Board`         | a live diagram session, headless: inputs, edits, events and frames                                                                |
 | `effect-diagram/Motion`        | transitions between scenes and seekable timelines                                                                                 |

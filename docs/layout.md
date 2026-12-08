@@ -36,23 +36,23 @@ only once LAY-02 holds inside the one package, so the split moves files and chan
 Every file belongs to exactly one group. A group MUST import only the groups its row lists, and only through their
 public modules (LAY-05). Imports never go up a layer, and never sideways to a group that its row doesn't list.
 
-| Layer | Group     | Public modules today                          | Internal folders today                                                                                                                      | May import                               |
-| ----- | --------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| 0     | `doc`     | Part, Problem, Patch, Data, GraphView, Kernel | `internal/model/*` (but model.ts), `internal/run/run.ts`, `internal/run/sliced.ts`, `internal/formats/json.ts`, `internal/formats/lines.ts` | (effect only)                            |
-| 1     | `grammar` | Grammar                                       | `internal/formats/grammar.ts`, `grammarTypes.ts`                                                                                            | doc                                      |
-| 1     | `scale`   | Scale, Time                                   | (none)                                                                                                                                      | doc                                      |
-| 1     | `text`    | Text, FontFiles, `fonts/geist`                | `internal/scene/text.ts`, `textTypes.ts`, `geist.ts`                                                                                        | (effect only)                            |
-| 1     | `scene`   | Scene, Look, Color                            | `internal/scene/scene.ts`, `outline.ts`, `hit.ts`, `lint.ts`, `sceneTypes.ts`, `internal/look/*`                                            | doc, text                                |
-| 1     | `layout`  | Layout, Track                                 | `internal/layout/**`                                                                                                                        | doc                                      |
-| 2     | `render`  | Svg, Png                                      | `internal/scene/svg.ts`                                                                                                                     | doc, text, scene                         |
-| 2     | `motion`  | Motion                                        | `internal/motion/*`                                                                                                                         | doc, scene                               |
-| 3     | `core`    | Diagram, Fit, Mermaid                         | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*`, `internal/model/model.ts`                        | doc, grammar, scale, text, scene, layout |
-| 4     | `types`   | `types/*`, Types                              | (none: a type's own modules are in its folder)                                                                                              | layers 0 to 3                            |
-| 5     | `drag`    | Drag                                          | `internal/board/drag.ts`, `dragGen.ts`, `dragStart.ts`, `dragTypes.ts`                                                                      | doc, text, scene, layout, motion         |
-| 5     | `board`   | Board, `ui/*`                                 | `internal/board/board.ts`, `boardTypes.ts`                                                                                                  | layers 0 to 3, drag                      |
-| 5     | `agent`   | Agent                                         | (none yet)                                                                                                                                  | layers 0 to 3, drag                      |
-| 5     | `cli`     | Cli, and `packages/effect-diagram-cli`        | (none yet)                                                                                                                                  | layers 0 to 4, agent                     |
-| 5     | `testing` | `testing/*`                                   | (none yet)                                                                                                                                  | layers 0 to 3, drag, board, agent        |
+| Layer | Group     | Public modules today                                  | Internal folders today                                                                                                                      | May import                               |
+| ----- | --------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| 0     | `doc`     | Part, Problem, Patch, Data, GraphView, Kernel, Digest | `internal/model/*` (but model.ts), `internal/run/run.ts`, `internal/run/sliced.ts`, `internal/formats/json.ts`, `internal/formats/lines.ts` | (effect only)                            |
+| 1     | `grammar` | Grammar                                               | `internal/formats/grammar.ts`, `grammarTypes.ts`                                                                                            | doc                                      |
+| 1     | `scale`   | Scale, Time                                           | (none)                                                                                                                                      | doc                                      |
+| 1     | `text`    | Text, FontFiles, `fonts/geist`                        | `internal/scene/text.ts`, `textTypes.ts`, `geist.ts`                                                                                        | (effect only)                            |
+| 1     | `scene`   | Scene, Look, Color                                    | `internal/scene/scene.ts`, `outline.ts`, `hit.ts`, `lint.ts`, `sceneTypes.ts`, `internal/look/*`                                            | doc, text                                |
+| 1     | `layout`  | Layout, Track                                         | `internal/layout/**`                                                                                                                        | doc                                      |
+| 2     | `render`  | Svg, Png                                              | `internal/scene/svg.ts`                                                                                                                     | doc, text, scene                         |
+| 2     | `motion`  | Motion                                                | `internal/motion/*`                                                                                                                         | doc, scene                               |
+| 3     | `core`    | Diagram, Fit, Mermaid                                 | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*`, `internal/model/model.ts`                        | doc, grammar, scale, text, scene, layout |
+| 4     | `types`   | `types/*`, Types                                      | (none: a type's own modules are in its folder)                                                                                              | layers 0 to 3                            |
+| 5     | `drag`    | Drag                                                  | `internal/board/drag.ts`, `dragGen.ts`, `dragStart.ts`, `dragTypes.ts`                                                                      | doc, text, scene, layout, motion         |
+| 5     | `board`   | Board, `ui/*`                                         | `internal/board/board.ts`, `boardTypes.ts`                                                                                                  | layers 0 to 3, drag                      |
+| 5     | `agent`   | Agent                                                 | (none yet)                                                                                                                                  | layers 0 to 3, drag                      |
+| 5     | `cli`     | Cli, and `packages/effect-diagram-cli`                | (none yet)                                                                                                                                  | layers 0 to 4, agent                     |
+| 5     | `testing` | `testing/*`                                           | (none yet)                                                                                                                                  | layers 0 to 3, drag, board, agent        |
 
 `src/index.ts` is outside the layers: it only re-exports (LAY-03).
 
@@ -110,9 +110,9 @@ The built-in types (layer 4) MUST NOT import `internal/*` once the type kit is p
 modules). Until then they MAY import `internal/kits/*` and nothing else under `internal/`.
 
 **Held by:** the layers test: an import of another group's internal module fails unless the test lists the pair of
-groups, with the phase that removes it (phase 3 for groups in layers 0 to 2, phase 5 for the rest). The built-in
-types' imports of `internal/kits/*` pass until phase 5. The docs app already imports only public entries (oxlint's
-`apps/docs/**` override).
+groups, with the phase that removes it (phase 5 for every entry left: phase 3 removed those of layers 0 to 2). The
+built-in types' imports of `internal/kits/*` pass until phase 5. The docs app already imports only public entries
+(oxlint's `apps/docs/**` override).
 
 ## LAY-06: No import cycles
 
@@ -134,8 +134,8 @@ counted them, are gone (2026-12-08).
 **Held by:** oxlint `max-lines` (`max: 500`, `skipBlankLines`, `skipComments`) in the last override of
 `.oxlintrc.json`, which a group joins whole once plan phase 3 or 5 has cleaned it (the layers test fails on a group
 that is in part); the whole package by the end of phase 5. `doc` (phase 3.1), `grammar`, `scale` and `text`
-(phase 3.2), `scene` (phase 3.3) and `layout` (phase 3.4) have joined. Twelve files are over the cap today
-(2026-12-08).
+(phase 3.2), `scene` (phase 3.3), `layout` (phase 3.4), and `render` and `motion` (phase 3.5) have joined: every
+group in layers 0 to 2. Eleven files are over the cap today (2026-12-08), all in groups that phase 5 cleans.
 
 ## LAY-08: Pure modules and no platform code
 

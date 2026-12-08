@@ -2,6 +2,10 @@
  * Shared SVG helpers for `Svg.ts` and `ui/BoardView.ts`: hardened CSS/font-src/XML escaping, injective identifier
  * escaping, container-query rules, layer grouping, and a sink-agnostic mark descriptor.
  */
+import * as Array from "effect/Array"
+import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 import type * as Scene from "../../Scene.ts"
 
 const SANS = "system-ui, sans-serif"
@@ -15,38 +19,40 @@ const FONT_URL = /^(?:https?:\/\/.+|data:font\/(?:woff2|woff|ttf|otf|sfnt);base6
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/
 // oxlint-disable-next-line no-control-regex
 const BAD_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF]/
-// oxlint-disable-next-line no-control-regex
-const BAD_XMLS = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF]/g
+/** What XML 1.0 forbids: C0 controls but tab, line feed and return, U+FFFE, U+FFFF and lone UTF-16 surrogates. */
+const BAD_XMLS =
+  // oxlint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
 // oxlint-disable-next-line no-control-regex
 const MARKUP = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF&<>"]/
 // oxlint-disable-next-line no-control-regex
-const MARKUPS = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF&<>"]/g
-// oxlint-disable-next-line no-control-regex
 const BAD_QUOTE = /&#\d+;|['\\;{}\r\n\f\u007f]/g
-const ESCAPES = /*#__PURE__*/ Array.from({ length: 128 }, (_, c) => `_${c.toString(16)}_`)
+const ESCAPES = /*#__PURE__*/ Array.makeBy(128, (c) => `_${c.toString(16)}_`)
+/** Each of `&<>"` and the character reference it is written as, `&` first. */
+const ENTITIES: ReadonlyArray<readonly [string, string]> = [["&", "&#38;"], ["<", "&#60;"], [">", "&#62;"], [
+  "\"",
+  "&#34;"
+]]
 
 /** Strips XML 1.0 forbidden C0 controls, U+FFFE/U+FFFF, and lone UTF-16 surrogates (keeps `&<>"` for DOM escaping). */
-export const safeText = (s: string): string =>
-  BAD_XML.test(s) ? s.replace(BAD_XMLS, (c) => (c.length === 2 ? c : "")) : s
+export const safeText = (s: string): string => (BAD_XML.test(s) ? String.replace(s, BAD_XMLS, "") : s)
 
 /** Text for XML 1.0: escapes `&<>"` and drops forbidden C0 controls, U+FFFE/U+FFFF, and lone UTF-16 surrogates. */
-export const xml = (s: string): string =>
-  MARKUP.test(s)
-    ? s.replace(MARKUPS, (c) => {
-      if (c.length === 2) return c
-      const k = c.charCodeAt(0)
-      return k === 38 || k === 60 || k === 62 || k === 34 ? `&#${k};` : ""
-    })
-    : s
+export const xml = (s: string): string => {
+  if (!MARKUP.test(s)) return s
+  let out = safeText(s)
+  for (const [c, ref] of ENTITIES) out = String.replaceAll(out, c, ref)
+  return out
+}
 
 /** A CSS value that cannot leave its declaration: non-empty, no `url(`, balanced `()`, allows `/`. */
 export const safeCssValue = (value: string): boolean => {
-  if (value.trim() === "" || !SAFE_CHARS.test(value) || URL_CALL.test(value)) return false
+  if (String.trim(value) === "" || !SAFE_CHARS.test(value) || URL_CALL.test(value)) return false
   let depth = 0
   for (let i = 0; i < value.length; i++) {
-    const c = value.charCodeAt(i)
-    if (c === 40) depth++
-    else if (c === 41 && --depth < 0) return false
+    const c = value[i]
+    if (c === "(") depth++
+    else if (c === ")" && --depth < 0) return false
   }
   return depth === 0
 }
@@ -54,8 +60,10 @@ export const safeCssValue = (value: string): boolean => {
 /** A font source URL safe inside `@font-face { src: url("...") }`: http(s), relative path, or base64 font data. */
 export const safeFontSrc = (src: string): boolean =>
   src !== "" && !BAD_SRC_WS.test(src) && xml(src) === src &&
-  (FONT_URL.test(src) || (!src.startsWith("//") && !SCHEME.test(src)))
+  (FONT_URL.test(src) || (!String.startsWith(src, "//") && !SCHEME.test(src)))
 
+// pattern-exception: PAT-04 — a loop per UTF-16 unit of every id and class name (bench: 2,000 ids, 38 ns an id native, 211 ns with String.charCodeAt's Option)
+/* oxlint-disable effecttsgo/prefer-effect-string */
 const escapeOutside = (dot: boolean) => (s: string): string => {
   let [out, from] = ["", 0]
   for (let i = 0, c = 0; i < s.length; i++) {
@@ -65,27 +73,32 @@ const escapeOutside = (dot: boolean) => (s: string): string => {
   }
   return from === 0 ? s : out + s.slice(from)
 }
+/* oxlint-enable effecttsgo/prefer-effect-string */
 
 export const ident: (s: string) => string = /*#__PURE__*/ escapeOutside(false)
 export const idOf: (s: string) => string = /*#__PURE__*/ escapeOutside(true)
-export const quoted = (name: string): string => `"${xml(name).replace(BAD_QUOTE, "")}"`
+export const quoted = (name: string): string => `"${String.replace(xml(name), BAD_QUOTE, "")}"`
 export const stack = (name: string): string =>
   name === "" ? SANS : `${quoted(name)}, ${/mono|code|courier/i.test(name) ? MONO : SANS}`
+
+/** Drawings by the width each starts at. */
+const BY_FROM: Order.Order<{ readonly from: number }> = /*#__PURE__*/ Order.mapInput(Order.Number, (d) => d.from)
 
 /** Sorted, deduplicated container-query rules using CSS range `(width < Xpx)` to avoid subpixel gaps. */
 export const containerRules = <T extends { readonly from: number }>(
   drawings: ReadonlyArray<T>,
   nameOf: (query: string, index: number, sorted: ReadonlyArray<T>) => string
 ) => {
-  const sorted = [...drawings].sort((a, b) => a.from - b.from).filter((d, i, xs) => xs[i + 1]?.from !== d.from)
-  const entries = sorted.map((item, i) => {
+  const byFrom = Array.sort(drawings, BY_FROM)
+  const sorted = Array.filter(byFrom, (d, i) => byFrom[i + 1]?.from !== d.from)
+  const entries = Array.map(sorted, (item, i) => {
     const next = sorted[i + 1]
-    const q = [i > 0 && `(min-width:${num(item.from)}px)`, next && `(width < ${num(next.from)}px)`]
-      .filter(Boolean).join(" and ") || "(min-width:0px)"
+    const bounds = [i > 0 && `(min-width:${num(item.from)}px)`, next && `(width < ${num(next.from)}px)`]
+    const q = Array.join(Array.filter(bounds, Predicate.isString), " and ") || "(min-width:0px)"
     const name = nameOf(q, i, sorted)
     return { item, name, rule: `.${name}{display:none}@container ${q}{.${name}{display:block}}` }
   })
-  return { entries, css: entries.map((e) => e.rule).join("") }
+  return { entries, css: Array.join(Array.map(entries, (e) => e.rule), "") }
 }
 
 /** Consecutive marks grouped by `layer`. */
@@ -165,7 +178,7 @@ export const describeMark = (m: Scene.Mark): DescribedMark => {
           "font-style": f.style === "italic" ? f.style : undefined,
           "text-anchor": m.anchor === "start" ? undefined : m.anchor
         },
-        spans: m.lines.map((text, i) => {
+        spans: Array.map(m.lines, (text, i) => {
           const w = m.widths[i] ?? 0
           return {
             text,
@@ -187,13 +200,13 @@ export const describeMark = (m: Scene.Mark): DescribedMark => {
 /** One plain number format: two decimals at most, no negative zero, finite only. */
 export const num = (v: number): string => {
   const r = Math.round(v * 100) / 100
-  return Number.isFinite(r) ? String(r || 0) : "0"
+  return Number.isFinite(r) ? `${r || 0}` : "0"
 }
 
 /** A link's address if it is http, https, mailto, tel or relative; otherwise none. Controls are stripped, spaces kept. */
 export const safeHref = (href: string): string | undefined => {
   // oxlint-disable-next-line no-control-regex
-  const h = href.replace(/[\u0000-\u001f\u007f]/g, "").trim()
+  const h = String.trim(String.replace(href, /[\u0000-\u001f\u007f]/g, ""))
   if (h === "" || /^(\/\/|\/\\|\\)/.test(h)) return undefined
   return /^(https?:|mailto:|tel:|(?![a-z][a-z0-9+.-]*:))/i.test(h) ? h : undefined
 }
@@ -206,7 +219,10 @@ export const pathData = ({ closed, points: p }: Scene.Outline): string => {
     const [x0, y0, x1, y1] = [v(i - 2), v(i - 1), v(i + 4), v(i + 5)]
     const off = (j: number) =>
       Math.abs((x1 - x0) * (v(j + 1) - y0) - (y1 - y0) * (v(j) - x0)) > 0.01 * Math.max(1, Math.hypot(x1 - x0, y1 - y0))
-    d += off(i) || off(i + 2) ? `C${p.slice(i, i + 6).map(num).join(" ")}` : `L${num(x1)} ${num(y1)}`
+    // Written out, not mapped: through Effect's Array.map and join per segment, a morph's frames wrote a tenth slower.
+    d += off(i) || off(i + 2)
+      ? `C${num(v(i))} ${num(v(i + 1))} ${num(v(i + 2))} ${num(v(i + 3))} ${num(x1)} ${num(y1)}`
+      : `L${num(x1)} ${num(y1)}`
   }
   return closed && d !== "" ? d + "Z" : d
 }

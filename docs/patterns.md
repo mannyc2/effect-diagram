@@ -90,6 +90,13 @@ exception comment that names the measurement:
 // pattern-exception: PAT-04 — per-node inner loop of crossing reduction (bench: budgets.json time, worst)
 ```
 
+A native call that Effect has no form of carries one too, naming what is missing instead of a measurement. Effect's
+`String.replace` takes only a string to put in, so a replacement made by a function stays native:
+
+```ts
+// pattern-exception: PAT-04 — each `var()` is read inside its `<style>` only (no Effect form: String.replace takes no replacer function)
+```
+
 Two traps when converting a loop, both measured (2026-12-08). In a helper called once per token or element, call the
 function data-first (`String.replace(s, re, to)`): through `pipe`, the data-last form builds a closure on every call,
 and JSON Pointer escaping ran twice as slow. And leave the skipped elements out with `Array.filter` before `Array.map`,
@@ -111,11 +118,25 @@ with a steady loop of the engine alone: the runner's `layout` row, a few draws o
 one. What is left is about 2% at every size (8, 50 and 200 nodes, twelve pairs each), with no site behind it in a
 profile: the time inside array calls, native or Effect's, went down. It stays, recorded.
 
+One more from the render group (2026-12-08). `String.charCodeAt` returns an `Option`, so a loop over a string's UTF-16
+units allocates one per character: escaping an SVG id that way took 211 ns an id against 38 ns with the native method
+(2,000 ids). The id escaper stays native, with its exception.
+
+Two from the motion group (2026-12-08), both on a morph's frames, where every line bends into curves: a static
+drawing's `paint` row showed neither. SVG path data wrote each curve's six numbers through `Array.map` and
+`Array.join`, and a morph's frames wrote a tenth slower; written out one by one, with no array at all, they write a
+tenth faster than the native chain did. And a morph's per-point `lerp` through `Array.map` made each frame 14 to 22%
+slower: the callback is a few operations, so the shared call is most of the work. `mixMarks`, which a frame calls
+once per mark, measured level when a loop called it alone, yet its `Array.filter` and `Array.some` cost the
+flowchart morph's frames 4%: time a function where it runs, not only alone. What is left, 2 to 3% on the flowchart
+morphs' frames in a steady loop, doesn't show in a profile, where the frames made in a fixed time are level.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
 once plan phase 3 or 5 has cleaned it; `doc` (phase 3.1), `grammar`, `scale` and `text` (phase 3.2), `scene`
-(phase 3.3) and `layout` (phase 3.4) have joined. Effect's `strict` preset already holds for the whole repo, but for the
-rules the root config turns off until the cleanup fixes them.
+(phase 3.3), `layout` (phase 3.4), and `render` and `motion` (phase 3.5) have joined: every group in layers 0 to 2.
+Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
+cleanup fixes them.
 
 ## PAT-05: `Effect.fn` with a span name
 
@@ -186,6 +207,7 @@ A deviation needs a comment on the line, in this form, and a sentence in the com
 // pattern-exception: PAT-04 — <why the rule can't hold here> (bench: <the row or measurement>)
 ```
 
-The `bench:` part is required for PAT-04 and optional elsewhere. The layers test
+A PAT-04 comment names its measurement (`bench:`) or, for an operation Effect has no form of, what is missing
+(`no Effect form:`); elsewhere the part is optional. The layers test
 (`packages/effect-diagram/test/architecture/layers.test.ts`) checks that every such comment names a rule and gives a
-reason, and that a PAT-04 one names its measurement.
+reason, and that a PAT-04 one names its measurement or the missing form.

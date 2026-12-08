@@ -1298,6 +1298,20 @@ const DiffResult: Schema.Struct<{
 // @public (undocumented)
 type DiffResult = typeof DiffResult.Type;
 
+declare namespace Digest {
+    export {
+        of,
+        ofLong
+    }
+}
+
+declare namespace Digest_2 {
+    export {
+        of,
+        ofLong
+    }
+}
+
 // @public (undocumented)
 const Direction: Schema.Literals<readonly ["TB", "BT", "LR", "RL"]>;
 
@@ -2939,7 +2953,7 @@ interface Graph {
 
 declare namespace GraphView {
     export {
-        of
+        of_2 as of
     }
 }
 
@@ -3052,6 +3066,7 @@ declare namespace index {
         Color_2 as Color,
         Data_3 as Data,
         Diagram_5 as Diagram,
+        Digest_2 as Digest,
         Drag_4 as Drag,
         Fit_4 as Fit,
         Grammar_4 as Grammar,
@@ -4130,6 +4145,9 @@ const Move: Schema.Struct<{
     label: Schema.optionalKey<Schema.String>;
 }>;
 
+// @public
+const move: (mark: Mark, by: Point) => Mark;
+
 // @public (undocumented)
 const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text_3.TextMetrics>;
 
@@ -4379,10 +4397,16 @@ const Numbering: Schema.Struct<{
 }>;
 
 // @public
-const of: <M, E>(self: Part_2.Cataloged<M, E>) => (model: M) => Graph_2.DirectedGraph<Part_2.Ref, Part_2.Ref>;
+const of: (s: string, seed?: number) => string;
+
+// @public
+const of_2: <M, E>(self: Part_2.Cataloged<M, E>) => (model: M) => Graph_2.DirectedGraph<Part_2.Ref, Part_2.Ref>;
 
 // @public
 const offset: (t: number, unit: Unit, n: number) => number;
+
+// @public
+const ofLong: (s: string) => string;
 
 // @public
 const ofPart: (scene: Scene_3, part: string) => ReadonlyArray<Mark>;
@@ -4939,6 +4963,9 @@ const pointAt: (outline: Outline, at: {
     readonly tangent: Point;
     readonly angle: number;
 };
+
+// @public
+const polyline: (points: ReadonlyArray<Point>) => Outline;
 
 // @public
 const prefixes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(text: Stream.Stream<string, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn, Err, R | Text_3.TextMetrics>;
@@ -5524,6 +5551,7 @@ declare namespace Scene {
         pointAt,
         length_2 as length,
         trim,
+        polyline,
         compose,
         toSpace,
         fromSpace,
@@ -5538,6 +5566,7 @@ declare namespace Scene {
         empty_2 as empty,
         overlay,
         translate,
+        move,
         filter
     }
 }
@@ -5598,6 +5627,7 @@ declare namespace Scene_5 {
         pointAt,
         length_2 as length,
         trim,
+        polyline,
         compose,
         toSpace,
         fromSpace,
@@ -5612,6 +5642,7 @@ declare namespace Scene_5 {
         empty_2 as empty,
         overlay,
         translate,
+        move,
         filter
     }
 }

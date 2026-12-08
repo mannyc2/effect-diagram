@@ -20,12 +20,14 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
-import * as Plain from "./internal/motion/motion.ts"
+import * as Curves from "./internal/motion/curve.ts"
+import * as Live from "./internal/motion/live.ts"
 import type {
   LiveEvent,
   LiveTimeline,
@@ -35,8 +37,10 @@ import type {
   Transition,
   TransitionOptions
 } from "./internal/motion/motionTypes.ts"
-import * as Scenes from "./internal/scene/scene.ts"
-import type * as Scene from "./Scene.ts"
+import * as Springs from "./internal/motion/spring.ts"
+import * as Timelines from "./internal/motion/timeline.ts"
+import * as Tweens from "./internal/motion/tween.ts"
+import * as Scene from "./Scene.ts"
 
 export type {
   LiveEvent,
@@ -51,15 +55,16 @@ export type {
 } from "./internal/motion/motionTypes.ts"
 
 /** `a·(1 − t) + b·t`: exact at both ends, so `lerp(a, b, 1) === b` for every finite pair. Plain. */
-export const lerp: (a: number, b: number, t: number) => number = Plain.lerp
+export const lerp: (a: number, b: number, t: number) => number = Curves.lerp
 
-export const between: (from: Scene.Scene, to: Scene.Scene, options?: TransitionOptions) => Transition = Plain.between
+export const between: (from: Scene.Scene, to: Scene.Scene, options?: TransitionOptions) => Transition = Tweens.between
 
 /**
  * The spring `dt` ms later, in closed form, so frame rate never changes its path; `settled` once it is within
  * `rest` of the target and moving slower than `rest` per second (default 0.01). Plain.
  */
-export const spring: (state: Spring, dt: number, rest?: number) => Spring & { readonly settled: boolean } = Plain.spring
+export const spring: (state: Spring, dt: number, rest?: number) => Spring & { readonly settled: boolean } =
+  Springs.spring
 
 /**
  * Steps on one time line. A camera frames the marks or parts it names (none: the whole scene) and keeps its frame
@@ -68,7 +73,7 @@ export const spring: (state: Spring, dt: number, rest?: number) => Spring & { re
 export const timeline = (
   steps: ReadonlyArray<Step>,
   options?: { readonly narration?: ReadonlyArray<{ readonly word: string; readonly time: number }> | undefined }
-): Timeline => Plain.timeline(steps, options?.narration)
+): Timeline => Timelines.timeline(steps, options?.narration)
 
 const sanitizeFps = (fps: number | undefined): number =>
   fps !== undefined && Number.isFinite(fps) && fps > 0 ? Math.max(1, fps) : 60
@@ -87,56 +92,55 @@ type Phase =
  * first frame. `interrupt` drops queued steps not yet begun. After `close`, `append` and `interrupt` are ignored,
  * and frames and events end once the steps queued so far finish.
  */
-export const live = (
+export const live: (
   first?: ReadonlyArray<Step>,
   options?: { readonly fps?: number | undefined }
-): Effect.Effect<LiveTimeline> =>
-  Effect.gen(function*() {
-    const fps = sanitizeFps(options?.fps)
-    const [wake, events] = [yield* Queue.dropping<void>(1), yield* Queue.unbounded<LiveEvent, Cause.Done>()]
-    const p = Plain.player(first ?? [])
-    const tell = (f: (now: number) => ReadonlyArray<LiveEvent> | void, allowClosed = false) =>
-      Effect.suspend(() =>
-        !allowClosed && p.closed()
-          ? Effect.void
-          : Effect.asVoid(Effect.flatMap(Clock.currentTimeMillis, (now) => {
-            const emitted = f(now) ?? []
-            return (emitted.length > 0 ? Queue.offerAll(events, emitted) : Effect.void).pipe(
-              Effect.andThen(Queue.offer(wake, undefined))
-            )
-          }))
-      )
-    const next = (phase: Phase): Effect.Effect<readonly [Scene.Scene, Phase] | undefined> =>
-      Effect.gen(function*() {
-        const now = yield* Clock.currentTimeMillis
-        if (phase._tag === "Idle" && p.finished(now)) {
-          return yield* (p.closed()
-            ? Effect.as(Queue.end(events), undefined)
-            : Effect.andThen(Queue.take(wake), next(phase)))
-        }
-        let start = now
-        let index = 0
-        if (phase._tag === "Next") {
-          start = phase.start
-          index = phase.index + 1
-          const target = start + Math.round((index * 1000) / fps)
-          const wait = Math.max(0, target - now)
-          if (wait > 0) yield* Effect.sleep(wait)
-        }
-        const t = phase._tag === "Next" ? yield* Clock.currentTimeMillis : now
-        const f = p.frame(t)
-        if (f.events.length > 0) yield* Queue.offerAll(events, f.events)
-        const nextPhase: Phase = f.finished ? { _tag: "Idle" } : { _tag: "Next", start, index }
-        return [f.scene, nextPhase] as const
-      })
-    return {
-      append: (steps) => tell((now) => p.append(steps, now)),
-      interrupt: (steps) => tell((now) => p.interrupt(steps, now)),
-      close: tell(p.close, true),
-      frames: Stream.unfold<Phase, Scene.Scene, never, never>({ _tag: "First" }, next),
-      events: Stream.fromQueue(events)
-    }
-  })
+) => Effect.Effect<LiveTimeline> = /*#__PURE__*/ Effect.fn("effect-diagram/Motion/live")(function*(first, options) {
+  const fps = sanitizeFps(options?.fps)
+  const [wake, events] = [yield* Queue.dropping<void>(1), yield* Queue.unbounded<LiveEvent, Cause.Done>()]
+  const p = Live.player(first ?? [])
+  const tell = (f: (now: number) => ReadonlyArray<LiveEvent> | void, allowClosed = false) =>
+    Effect.suspend(() =>
+      !allowClosed && p.closed()
+        ? Effect.void
+        : Effect.asVoid(Effect.flatMap(Clock.currentTimeMillis, (now) => {
+          const emitted = f(now) ?? []
+          return (emitted.length > 0 ? Queue.offerAll(events, emitted) : Effect.void).pipe(
+            Effect.andThen(Queue.offer(wake, undefined))
+          )
+        }))
+    )
+  const next = (phase: Phase): Effect.Effect<readonly [Scene.Scene, Phase] | undefined> =>
+    Effect.gen(function*() {
+      const now = yield* Clock.currentTimeMillis
+      if (phase._tag === "Idle" && p.finished(now)) {
+        return yield* (p.closed()
+          ? Effect.as(Queue.end(events), undefined)
+          : Effect.andThen(Queue.take(wake), next(phase)))
+      }
+      let start = now
+      let index = 0
+      if (phase._tag === "Next") {
+        start = phase.start
+        index = phase.index + 1
+        const target = start + Math.round((index * 1000) / fps)
+        const wait = Math.max(0, target - now)
+        if (wait > 0) yield* Effect.sleep(wait)
+      }
+      const t = phase._tag === "Next" ? yield* Clock.currentTimeMillis : now
+      const f = p.frame(t)
+      if (f.events.length > 0) yield* Queue.offerAll(events, f.events)
+      const nextPhase: Phase = f.finished ? { _tag: "Idle" } : { _tag: "Next", start, index }
+      return [f.scene, nextPhase] as const
+    })
+  return {
+    append: (steps) => tell((now) => p.append(steps, now)),
+    interrupt: (steps) => tell((now) => p.interrupt(steps, now)),
+    close: tell(p.close, true),
+    frames: Stream.unfold<Phase, Scene.Scene, never, never>({ _tag: "First" }, next),
+    events: Stream.fromQueue(events)
+  }
+})
 
 /**
  * Reveals a drawn scene part by part in reading order (or `order`): the scene is one layout of the whole, so nothing
@@ -147,8 +151,8 @@ export const build = (
   options?: { readonly order?: ReadonlyArray<string> | undefined; readonly step?: number | undefined }
 ): Timeline => {
   const reveal = (part: string): Step => ({ _tag: "Reveal", parts: [part], duration: options?.step ?? 400 })
-  const parts = options?.order ?? Scenes.parts(scene).map((p) => p.part)
-  return Plain.timeline([{ _tag: "Show", scene }, ...parts.map(reveal)])
+  const parts = options?.order ?? Array.map(Scene.parts(scene), (p) => p.part)
+  return Timelines.timeline([{ _tag: "Show", scene }, ...Array.map(parts, reveal)])
 }
 
 /**
@@ -194,4 +198,4 @@ export const frames = (
 export const reduced: {
   (transition: Transition, options?: { readonly fade?: number | undefined }): Transition
   (timeline: Timeline, options?: { readonly fade?: number | undefined }): Timeline
-} = Plain.reduced
+} = Timelines.reduced

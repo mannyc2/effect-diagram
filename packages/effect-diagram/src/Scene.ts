@@ -132,6 +132,9 @@ export const length: (outline: Outline) => number = Outlines.length
 /** The stretch of an outline between two shares of its length: an edge drawn 60%, a line unrolling (R-CHAR-08). */
 export const trim: (outline: Outline, from: number, to: number) => Outline = Outlines.trim
 
+/** An open outline through points, straight between each two: a path to send a mark along. */
+export const polyline: (points: ReadonlyArray<Point>) => Outline = Outlines.polyline
+
 /** The placement of a drawing that sits at `inner` inside a drawing that sits at `outer` (R-CHAR-03). */
 export const compose: (outer: Placement, inner: Placement) => Placement = Outlines.compose
 
@@ -194,4 +197,6 @@ export const bounds: (
 export const empty: (width: number, height: number) => Scene = Plain.empty
 export const overlay: (scene: Scene, marks: ReadonlyArray<Mark>) => Scene = Plain.overlay
 export const translate: (scene: Scene, by: Point) => Scene = Plain.translate
+/** A mark moved by `by`: through its transform when it has one, else its geometry. */
+export const move = (mark: Mark, by: Point): Mark => Outlines.move(mark, by.x, by.y)
 export const filter: (scene: Scene, keep: (mark: Mark) => boolean) => Scene = Plain.filter

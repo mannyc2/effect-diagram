@@ -34,7 +34,7 @@ type Group =
 const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   // The type kit's model helpers, which `kit/Model` takes over in phase 5.
   ["core", /^internal\/model\/model\.ts$/],
-  ["doc", /^(Part|Problem|Patch|Data|GraphView|Kernel)\.ts$/],
+  ["doc", /^(Part|Problem|Patch|Data|GraphView|Kernel|Digest)\.ts$/],
   ["doc", /^internal\/(model\/[^/]+|run\/(run|sliced)\.ts|formats\/(json|lines)\.ts)$/],
   ["grammar", /^(Grammar\.ts|internal\/formats\/grammar(Types)?\.ts)$/],
   ["scale", /^(Scale|Time)\.ts$/],
@@ -85,8 +85,6 @@ const KNOWN: Readonly<Record<string, string>> = {
   "LAY-02 core -> drag": "phase 5: Diagram's members name Drag.Override; drag moves below core",
   "LAY-02 drag -> core": "phase 5: the drag engine takes { render, apply } instead of a Diagram",
   "LAY-02 types -> drag": "phase 5: quadrant and xychart drag specs; lawful once drag is below core",
-  "LAY-05 motion -> scene": "phase 3",
-  "LAY-05 render -> doc": "phase 3",
   "LAY-05 core -> doc": "phase 5",
   "LAY-05 core -> drag": "phase 5",
   "LAY-05 core -> grammar": "phase 5",
@@ -206,11 +204,12 @@ describe("the layers (docs/layout.md)", () => {
   })
 
   it("gives every pattern-exception comment a rule and a reason (docs/layout.md, docs/patterns.md)", () => {
-    // A rule and a reason; never LAY-06 or LAY-08, which take no exceptions; PAT-04 names its measurement.
+    // A rule and a reason; never LAY-06 or LAY-08, which take no exceptions; PAT-04 names its measurement, or the
+    // operation Effect has no form of.
     const lawful = (line: string) =>
       /\/\/ pattern-exception: (PAT|LAY)-\d+ — \S/.test(line) &&
       !/pattern-exception: LAY-0[68]\b/.test(line) &&
-      (!line.includes("pattern-exception: PAT-04") || /\(bench: [^)]+\)/.test(line))
+      (!line.includes("pattern-exception: PAT-04") || /\((bench|no Effect form): [^)]+\)/.test(line))
     const sources = ["packages", "apps", "bench"].flatMap((d) => walk(path.join(ROOT, d)))
     const bad = sources.flatMap((f) =>
       fs.readFileSync(f, "utf8").split("\n").flatMap((line, i) =>

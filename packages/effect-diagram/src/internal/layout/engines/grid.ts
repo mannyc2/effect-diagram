@@ -4,9 +4,9 @@
  * shelf-packed; columns and rows size to their parts plus group insets and captions; lines whose square route would
  * cross a part route along the inter-cell gaps with fewest turns. Honours Pin, Order, Align, Port, Group, Size.
  */
-import type * as Layout from "../../../Layout.ts"
 import { type Box4, K, overlaps, type Pt } from "../../scene/geom.ts"
 import { MinHeap } from "../graphOps.ts"
+import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
 type Vec = readonly [number, number]

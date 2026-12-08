@@ -4,9 +4,9 @@
  * by crossings, and positions across the flow by weighted isotonic regression (pool adjacent violators). Plain
  * typed-array code in resumable phases, laid out top to bottom and turned for the direction at the end.
  */
-import type * as Layout from "../../../Layout.ts"
 import * as Run from "../../run/run.ts"
 import * as G from "../graphOps.ts"
+import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
 const { v } = P

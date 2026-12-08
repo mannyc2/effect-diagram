@@ -62,7 +62,7 @@ data = base64.b64encode(SRC.read_bytes()).decode()
     " *\n"
     " * @since 1.0.0\n"
     " */\n"
-    'import type * as Text from "../Text.ts"\n\n'
+    'import type * as Text from "../internal/scene/textTypes.ts"\n\n'
     '/** Family "Geist ED", weights 400 to 600, as a WOFF2 data URL. */\n'
     'export const geist: Text.FontFace = {\n  family: "Geist ED",\n  weight: [400, 600],\n  style: "normal",\n'
     f'  src:\n    "data:font/woff2;base64,{data}"\n}}\n'

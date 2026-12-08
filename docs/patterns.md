@@ -143,7 +143,7 @@ export const provide = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.La
   )
 ```
 
-`Diagram.types` replaces the outer list instead of merging; plan phase 1 makes it merge.
+`Diagram.types` follows it: an outer type of the same name gives way to the inner one.
 
 ## Exceptions
 

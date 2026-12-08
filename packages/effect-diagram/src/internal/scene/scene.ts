@@ -2,13 +2,13 @@
  * The plain half of `Scene`: outlines, the hit grid, distances, arc length, placements, page boxes, parts,
  * deformation, repainting and the lint. No Schema and no Effect.
  */
-import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
 import * as Color from "../look/color.ts"
 import * as Looks from "../look/look.ts"
+import type * as Look from "../look/lookTypes.ts"
 import { problem } from "../model/problem.ts"
 import { K } from "./geom.ts"
+import type * as Scene from "./sceneTypes.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point

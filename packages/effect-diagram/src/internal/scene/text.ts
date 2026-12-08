@@ -2,8 +2,8 @@
  * Plain text measuring: advance widths from font tables, balanced wrapping, ellipsis. No Effect, so a drawing can
  * measure in its inner loop and a page that only draws loads nothing else.
  */
-import type * as Text from "../../Text.ts"
 import * as G from "./geist.ts"
+import type * as Text from "./textTypes.ts"
 
 const codes = /*#__PURE__*/ Array.from(G.chars, (c) => c.codePointAt(0) ?? 0)
 const weights = [G.w400, G.w500, G.w600] as const

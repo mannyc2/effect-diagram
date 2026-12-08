@@ -6,9 +6,9 @@
  * lerp directly, while colour/dash changes cross-fade two copies (`~from` at `1 − p`, target at `p`) with
  * conflicting palette tokens namespaced (`~from`); from `duration` on, the scene is `to` itself (s4).
  */
-import type * as Motion from "../../Motion.ts"
 import type * as Scene from "../../Scene.ts"
 import * as Plain from "../scene/scene.ts"
+import type * as Motion from "./motionTypes.ts"
 
 type Mark = Scene.Mark
 type Shape = Scene.Rect | Scene.Ellipse | Scene.Path

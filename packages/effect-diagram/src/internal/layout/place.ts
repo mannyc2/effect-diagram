@@ -2,9 +2,9 @@
  * What flat engines and the composer share: rule targets as node indexes, sizes with `Size` rules, pins, `Order`
  * slots, cycle-free `groupTree`, `dirTransform`, `recallAxes`, and plain routes that honour `Port` sides.
  */
-import type * as Layout from "../../Layout.ts"
 import * as Run from "../run/run.ts"
 import { rounded, straight } from "../scene/geom.ts"
+import type * as Layout from "./layoutTypes.ts"
 
 export { rounded, straight }
 

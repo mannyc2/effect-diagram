@@ -8,8 +8,6 @@
  * tinted boxes with captions. Edge labels go inline, or as numbered notes under the drawing. Layout problems are
  * deduplicated by code and `at`. Schema-free.
  */
-import type * as Diagram from "../../Diagram.ts"
-import type * as Fit from "../../Fit.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -20,6 +18,7 @@ import { flowOrder } from "../layout/graphOps.ts"
 import { NATIVE_SHAPES } from "../look/look.ts"
 import * as Keys from "../model/keys.ts"
 import { problem, removable } from "../model/problem.ts"
+import type * as Diagram from "../run/diagramTypes.ts"
 import * as Run from "../run/run.ts"
 import * as Scenes from "../scene/scene.ts"
 import { meets as hits } from "./dodge.ts"
@@ -1077,7 +1076,7 @@ const STACKED: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets: [], axis:
  * (as narrow, one box a row in one column, groups one under another in it, a line past the next box routed beside
  * the column) where boxes side by side would scroll.
  */
-export const forms: ReadonlyArray<Fit.Form<unknown>> = [
+export const forms: ReadonlyArray<Diagram.Form<unknown>> = [
   { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },
   { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },
   { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) },

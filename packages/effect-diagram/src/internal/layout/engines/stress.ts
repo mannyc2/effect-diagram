@@ -2,8 +2,8 @@
  * The stress engine for one flat level: stress majorization (Gansner, Koren and North, 2004) with overlap removal and
  * recall from `Graph.previous`. Honours Pin, Align, Distribute, Gap, Near and Size; the composer adds groups/nudges.
  */
-import type * as Layout from "../../../Layout.ts"
 import * as Run from "../../run/run.ts"
+import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
 const [ROUNDS, STILL, SETTLED, PASSES, GOLDEN] = [300, 0.1, 1e-4, 400, 2.399963229728653]

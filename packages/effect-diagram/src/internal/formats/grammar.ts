@@ -2,10 +2,10 @@
  * The plain half of `Grammar`: compiled line patterns, logical lines, zero-throw reading with typed state `S`,
  * `cx.fail`, `cx.track`, `Block.body`, line-1 `header` precedence, declarative `front`, and `Writer` output.
  */
-import type * as Grammar from "../../Grammar.ts"
 import type * as Problem from "../../Problem.ts"
 import * as Keys from "../model/keys.ts"
 import { problem } from "../model/problem.ts"
+import type * as Grammar from "./grammarTypes.ts"
 
 type Slot = Grammar.Slot
 type Span = Problem.Span

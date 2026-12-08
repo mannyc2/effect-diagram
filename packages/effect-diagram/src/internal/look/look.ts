@@ -2,12 +2,12 @@
  * The plain half of `Look`: the four looks, merging, per-type refinement, which half a change touched, the audit,
  * a look from one colour, authors' colours as washes, and the styler. No Schema, so a page that only draws loads none.
  */
-import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
 import * as Keys from "../model/keys.ts"
 import * as P from "../model/problem.ts"
+import type * as Scene from "../scene/sceneTypes.ts"
 import * as Color from "./color.ts"
+import type * as Look from "./lookTypes.ts"
 
 type Palette = Look.Palette
 type Metrics = Look.Metrics
@@ -512,7 +512,7 @@ const paletteFor = (canvas: string, accent: string, H: number, C: number): Palet
 }
 
 /** A full look from one brand colour, checked by `audit` and nudged until it passes. */
-export const derive = (from: Parameters<typeof Look.derive>[0]): Look.Look => {
+export const derive = (from: Look.Brand): Look.Look => {
   const acc = Color.rgba(from.accent)
   const accent = acc === undefined ? standard.light.accent : Color.hex(acc[0], acc[1], acc[2])
   const bgc = from.background === undefined ? undefined : Color.rgba(from.background)
@@ -527,7 +527,10 @@ export const derive = (from: Parameters<typeof Look.derive>[0]): Look.Look => {
   })
 }
 
-type Tinted = ReturnType<typeof Look.tint>
+interface Tinted {
+  readonly swatch: Scene.Swatch
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
 const tints = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Tinted>>()
 
 /** An author's colour as the strongest wash, per scheme, that keeps the look's lines at 3:1 and words at 4.5:1. */

@@ -4,19 +4,17 @@
  * schedules: it renders the leaves this module ranks and hands each scene to `land`.
  */
 import * as Pipeable from "effect/Pipeable"
-import type { Choice, Frame, Spec } from "../../Drag.ts"
 import type * as Motion from "../../Motion.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Plain from "../model/patch.ts"
 import { mixMarks } from "../motion/motion.ts"
 import * as Scenes from "../scene/scene.ts"
+import { type Choice, type Frame, type Spec, SpecTypeId } from "./dragTypes.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
 type Mark = Scene.Mark
 type Params = ReadonlyArray<number>
-
-export const SpecTypeId = "~effect-diagram/Drag/Spec" as const
 
 export interface VaryNode {
   readonly _tag: "Vary"

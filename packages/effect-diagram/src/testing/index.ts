@@ -60,6 +60,9 @@ import * as Problem from "../Problem.ts"
 import * as Scene from "../Scene.ts"
 import * as Text from "../Text.ts"
 import * as Feel from "./drag.ts"
+import type { LawResult } from "./law.ts"
+
+export type { LawResult } from "./law.ts"
 
 /** The headless `Board` driven with no Effect UI, on the TestClock: presses, drags, keys, resizes and frames. */
 export * as TestSession from "./session.ts"
@@ -150,14 +153,6 @@ export interface LawOptions {
   readonly models?: ReadonlyArray<unknown> | undefined
   /** The parts `fitSound` expects a mark for (an untitled bar series draws as its rows' bars); absent, every part. */
   readonly drawn?: ((part: Part.Ref, model: unknown) => boolean) | undefined
-}
-
-/** One law's result: the first counterexample, if any. */
-export interface LawResult {
-  readonly law: string
-  readonly ok: boolean
-  readonly counterexample?: unknown
-  readonly message?: string | undefined
 }
 
 const failed = (law: string, counterexample: unknown, message: string): LawResult => (

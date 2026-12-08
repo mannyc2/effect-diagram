@@ -13,13 +13,31 @@ import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Diagram from "../../Diagram.ts"
-import type { Choice, Draggable, Frame, Session, StartOptions } from "../../Drag.ts"
 import * as Part from "../../Part.ts"
 import * as Patch from "../../Patch.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import * as Core from "./drag.ts"
 import * as Gen from "./dragGen.ts"
+import type { Choice, Frame, Override, Session } from "./dragTypes.ts"
+
+// Draggable and StartOptions name Diagram's types, so they live here, not in ./dragTypes.ts, which Diagram imports.
+
+/** What a drag needs of a type: its Schema-free members and its catalog. A `Diagram.Diagram` is one. */
+export interface Draggable<M> extends Diagram.Drawable<M> {
+  readonly catalog: Part.Catalog
+  /** The type's own drags; absent, `generated.all`. */
+  readonly drag?: Override<M> | undefined
+}
+
+export interface StartOptions<M> {
+  /** The draw's own options (look, width), since a scene records only its look's name. */
+  readonly draw?: Diagram.DrawOptions | undefined
+  /** A page's drags over the type's (`Board.Options.drag`). */
+  readonly drag?: Override<M> | undefined
+  /** Scenes kept beside the targets, the nearest the pointer; default 8. Targets are kept for every state. */
+  readonly keep?: number | undefined
+}
 
 /** The check a state passes before it is shown: the diagram's own when it has a Schema, else the patch applies. */
 export const checkOf = <M>(diagram: Draggable<M>): Core.Check<M> => {

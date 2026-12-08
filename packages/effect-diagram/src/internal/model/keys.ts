@@ -4,7 +4,7 @@
  */
 import type * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
-import type * as Part from "../../Part.ts"
+import type * as Part from "./partTypes.ts"
 
 /** Mark roles shared by `Scene.Role` and `Part.Select.role` without pulling `Scene` into `./Part`. */
 // dprint-ignore: the declared grouping

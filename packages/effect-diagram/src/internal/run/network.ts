@@ -6,13 +6,13 @@
  * type's engine (the first, unless the settings name another; layered when it has none) and paints it in the look. A
  * line whose end names no part, and a parent that names none or holds the part itself, are reported `omitted`.
  */
-import type * as Diagram from "../../Diagram.ts"
 import type * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import * as Kit from "../kits/graph.ts"
 import * as Keys from "../model/keys.ts"
 import { problem } from "../model/problem.ts"
+import type * as Diagram from "./diagramTypes.ts"
 import type * as Run from "./run.ts"
 
 export const draw = (

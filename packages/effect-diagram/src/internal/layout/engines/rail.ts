@@ -2,8 +2,8 @@
  * The phone rail: one column of stops in reading order (longest path as trunk, branches indented), groups as cards,
  * edge labels above the stop they lead to, and non-straight edges bundled onto left lanes. Honours Order and Nudge.
  */
-import type * as Layout from "../../../Layout.ts"
 import { acyclic, csr, topoSort } from "../graphOps.ts"
+import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
 type Graph = Layout.Graph

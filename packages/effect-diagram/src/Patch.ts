@@ -11,7 +11,6 @@ import * as Reducer from "effect/Reducer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TextDiff from "effect/TextDiff"
-import type * as Diagram from "./Diagram.ts"
 import * as Check from "./internal/model/check.ts"
 import * as Keys from "./internal/model/keys.ts"
 import * as Plain from "./internal/model/patch.ts"
@@ -56,7 +55,7 @@ const run = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: unknown): Che
   })
 
 /** Applies a patch to the encoded model, then decodes through the diagram, so every check runs. */
-export const apply = <M, E>(diagram: Diagram.Diagram<M, E>): {
+export const apply = <M, E>(diagram: Part.Cataloged<M, E>): {
   (patch: Patch): (model: M) => Result.Result<M, Problem.DiagramError>
   (model: M, patch: Patch): Result.Result<M, Problem.DiagramError>
 } =>
@@ -70,7 +69,7 @@ export const apply = <M, E>(diagram: Diagram.Diagram<M, E>): {
  * Applies a patch to input that does not decode yet, then checks it: how a checker's fix reaches a broken model
  * (id-pointers resolve against the raw input). Past `maxParts` it fails `too-large`.
  */
-export const applyUnknown = <M, E>(diagram: Diagram.Diagram<M, E>) =>
+export const applyUnknown = <M, E>(diagram: Part.Cataloged<M, E>) =>
 (
   input: unknown,
   patch: Patch,
@@ -134,19 +133,19 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
  * The patch from `before` to `after`; collection elements are matched by id (`TextDiff` over their keys), so a
  * reorder is a few operations. Each path names its element by key as the document stands when it applies.
  */
-export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after: M): Patch =>
+export const diff = <M, E>(diagram: Part.Cataloged<M, E>) => (before: M, after: M): Patch =>
   between(diagram.collections, Check.encode(diagram, before), Check.encode(diagram, after))
 
 /** The patch that undoes `patch` when it was applied to `before`, or a `DiagramError` if `patch` does not apply. */
 export const invert =
-  <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> => {
+  <M, E>(diagram: Part.Cataloged<M, E>) => (before: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> => {
     const colls = diagram.collections
     const doc = Check.encode(diagram, before)
     return Result.map(run(colls, doc, patch), (after) => between(colls, after, doc))
   }
 
 /** Renames a part and every reference to it, found through the catalog. */
-export const rename = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part: Part.Ref, id: string): Patch => {
+export const rename = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: Part.Ref, id: string): Patch => {
   const cat = diagram.catalog
   const colls = diagram.collections
   const doc = Check.encode(diagram, model)
@@ -166,7 +165,7 @@ export const rename = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part:
 }
 
 /** Removes a part and what depends on it: parts that must name it go too; optional references to it are unset. */
-export const remove = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part: Part.Ref): Patch => {
+export const remove = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: Part.Ref): Patch => {
   const cat = diagram.catalog
   const colls = diagram.collections
   const doc = Check.encode(diagram, model)
@@ -214,7 +213,7 @@ export const remove = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part:
 
 /** Rewrites id-pointer paths to index paths against a model (what `apply` does first), validating once. */
 export const resolve =
-  <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> =>
+  <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> =>
     Result.flatMap(decodePatch(patch), (ops) => {
       const doc = Check.encode(diagram, model)
       if (!Keys.isJson(doc)) return Check.wrong("", "the document is not JSON")

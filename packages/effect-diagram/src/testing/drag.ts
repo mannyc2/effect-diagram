@@ -14,7 +14,7 @@ import * as Engine from "../internal/board/dragStart.ts"
 import * as Part from "../Part.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
-import type { LawResult } from "./index.ts"
+import type { LawResult } from "./law.ts"
 
 type Point = Scene.Point
 type Law = "reach" | "still" | "small" | "follow" | "blend" | "order" | "escape"

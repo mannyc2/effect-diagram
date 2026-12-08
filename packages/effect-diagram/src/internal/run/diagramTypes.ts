@@ -1,0 +1,165 @@
+/**
+ * The drawing contract `Diagram` and `Fit` share with their implementation (`./pipeline.ts`, `./streams.ts`,
+ * `./served.ts`, `../kits/*`) and with `Mermaid`: what a type's drawing gets and returns, its forms, and the members
+ * `Diagram.make` attaches. `Diagram` and `Fit` re-export them.
+ */
+import type * as Schema from "effect/Schema"
+import type * as Data from "../../Data.ts"
+import type * as Kernel from "../../Kernel.ts"
+import type * as Layout from "../../Layout.ts"
+import type * as Look from "../../Look.ts"
+import type * as Part from "../../Part.ts"
+import type * as Patch from "../../Patch.ts"
+import type * as Problem from "../../Problem.ts"
+import type * as Scene from "../../Scene.ts"
+import type * as Text from "../../Text.ts"
+import type * as Drag from "../board/dragTypes.ts"
+
+export const TypeId = "~effect-diagram/Diagram" as const
+export type TypeId = typeof TypeId
+
+/** What a drawing gets: everything explicit, nothing ambient. */
+export interface Context {
+  /** The look for this type, already merged with the model's `look` and refined per type. */
+  readonly look: Look.Look
+  /**
+   * The look's rules resolved for this model, over the type's own styles (`Drawable.styles`): read what you measure
+   * or place from it (`Look.Shaping`, and `hidden`); the draw paints fill, stroke, width, dash, opacity and text
+   * colour on every mark by its part and role, but the fields the type `draws` itself.
+   */
+  readonly style: Look.Styles
+  /** The room in CSS px, or undefined for natural size. */
+  readonly width: number | undefined
+  readonly measure: Text.Measure
+  /** Settings for this attempt: type defaults, then a form's (unset keys only), the model's, the draw's layer. */
+  readonly settings: Layout.Settings
+  /** Plain engines only: `draw` has already run any engine that waits and hands its placement on. */
+  readonly engines: ReadonlyArray<Layout.Engine>
+  /**
+   * The last scene of this diagram, so an edit moves only what it must: given only to the attempt that drew it (its
+   * form, as tight and as turned), else undefined.
+   */
+  readonly previous: Scene.Scene | undefined
+}
+
+/** A type's drawing: plain code returning a resumable run (`Kernel.done(scene)` when it is quick). */
+export interface Drawing<in M> {
+  (model: M, context: Context): Kernel.Run<Scene.Scene>
+}
+
+/** A lint rule: warnings that never fail a check (an unconnected node, a label too long for any form). */
+export interface Lint<in M> {
+  (model: M): ReadonlyArray<Problem.Problem>
+}
+
+/** What an agent reads before writing a model of this type (d4); `toJsonSchema` supplies the schema. */
+export interface Guide<out M = unknown> {
+  readonly use: string
+  readonly avoid: string
+  readonly example: M
+}
+
+/**
+ * The Schema-free members a drawing needs: what `draw` takes. A type's `draw` module exports one (`drawable`), so a
+ * page that draws typed models loads no Schema; its `lint` comes along, so the drawing reports the type's own
+ * problems too.
+ */
+export interface Drawable<M> {
+  readonly name: string
+  readonly drawing: Drawing<M>
+  readonly forms: ReadonlyArray<Form<M>>
+  readonly engines: ReadonlyArray<Layout.Engine>
+  readonly lint?: ReadonlyArray<Lint<M>> | undefined
+  readonly describe?: ((model: M) => string) | undefined
+  /**
+   * How a page with no Schema keys its parts, for look rules to find a mark's: absent, as `Part.collection` does by
+   * default, each list in the model by `id`, else `from->to`, else index. A diagram keys them by its catalog.
+   */
+  readonly collections?: ReadonlyArray<Part.Keying> | undefined
+  /**
+   * The rule fields its drawing honours itself from `Context.style` besides `hidden`: what it measures or places
+   * (`Look.Shaping`; a rule setting another is `unhonored`) and paint it derives (a wash of a rule's fill), which the
+   * draw leaves as drawn. A function gives them for the fitted scene when forms differ.
+   */
+  readonly draws?:
+    | ReadonlyArray<keyof Look.Style>
+    | ((scene: Scene.Scene) => ReadonlyArray<keyof Look.Style>)
+    | undefined
+  /** The model as look rules see it, with fields its drawing derives for them to test (a mind map's `depth`). */
+  readonly derive?: ((model: M) => M) | undefined
+  /**
+   * The type's own style for some parts, by key (a fork's filled bar, a C4 person's tone), under the look's rules:
+   * `Context.style` gives it merged with them, and the draw paints it as it paints them.
+   */
+  readonly styles?: ((model: M) => Iterable<readonly [part: string, style: Look.Style]>) | undefined
+}
+
+/** What `make` attaches to a model Schema. */
+export interface Members<M> extends Drawable<M> {
+  readonly [TypeId]: TypeId
+  readonly catalog: Part.Catalog
+  /** How its parts are keyed, from the catalog: each collection's id field and an edge's two ends. */
+  readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
+  readonly lint: ReadonlyArray<Lint<M>>
+  readonly describe: ((model: M) => string) | undefined
+  readonly guide: Guide<M>
+  readonly table: Data.Table | undefined
+  readonly drag: Drag.Override<M> | undefined
+  /** The type's own problem codes, empty when none: each problem it raises has one of them or a built-in one. */
+  readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
+}
+
+/** A diagram type: a model Schema plus its members. */
+export interface Diagram<M, E = M> extends Schema.Codec<M, E>, Members<M> {}
+
+// oxlint-disable-next-line typescript/no-explicit-any -- declared: M is invariant, so only any spans every type
+export type Any = Diagram<any, any>
+
+/** What a draw takes besides the model. */
+export interface DrawOptions {
+  /** Default `Look.standard`; the scene records which. */
+  readonly look?: Look.Look | undefined
+  /** The room in CSS px. Absent: the look's `readingWidth`. A type's `maxWidth` caps a given width. */
+  readonly width?: number | undefined
+  readonly minText?: number | undefined
+  /** A layout layer over the model's settings (a file, props, an agent's rules). */
+  readonly layout?: Layout.Settings | undefined
+  /** The last scene of this diagram: the graph engines start from it, so an edit moves only what it must. */
+  readonly previous?: Scene.Scene | undefined
+}
+
+/**
+ * A drawing and everything found on the way: the type's lint, layout and fit problems. Every number in the scene is
+ * one SVG draws, within single precision's ±3.4028235e38: a mark holding one past it is left out, and said `omitted`
+ * at each part it draws or shows; a named point holding one is dropped; a size past it is the size of the marks kept.
+ */
+export interface Drawn {
+  readonly scene: Scene.Scene
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
+
+/** A named way to draw a type at some widths. */
+export interface Form<in M> {
+  readonly name: string
+  /** Settings this form wants; only keys the author left unset are taken. */
+  readonly settings?: ((model: M, width: number) => Layout.Settings) | undefined
+  /**
+   * A restatement of the model for this form (edge labels as numbered notes, a long title shortened with the full
+   * text kept for screen readers), reported in `fit.changes` and as problems. Never removes a part silently.
+   */
+  readonly restate?: ((model: M, width: number) => Patch.Patch) | undefined
+  /** `false`: the form has nothing to tighten (a chart, a track type), so the ladder does not lay it out twice. */
+  readonly tight?: false | undefined
+  /**
+   * What the form needs, when the type can tell before laying it out (from the attempt's own context, so it can
+   * measure). An attempt that could then neither fit nor scale within the text floor is passed by unlaid, its
+   * estimate kept in `fit.tried`; the last form the author's direction holds is always laid out.
+   */
+  readonly needs?: ((model: M, context: Context) => Need) | undefined
+}
+
+/** What a form needs: at least `width`, and its smallest text at most `smallestText` (0 when it may draw none). */
+export interface Need {
+  readonly width: number
+  readonly smallestText: number
+}

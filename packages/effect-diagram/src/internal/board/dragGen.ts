@@ -5,7 +5,6 @@
  * before any of its lines' far ends), a free engine's pin, a sequence engine's places in reading order, a grid's
  * cells. Plain.
  */
-import type { Choice, Draggable, Generated, Spec } from "../../Drag.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Part from "../../Part.ts"
 import type * as Scene from "../../Scene.ts"
@@ -13,6 +12,7 @@ import * as Keys from "../model/keys.ts"
 import * as Plain from "../model/patch.ts"
 import * as Scenes from "../scene/scene.ts"
 import * as Core from "./drag.ts"
+import type { Choice, Generated, Spec } from "./dragTypes.ts"
 
 type Box = Scene.Box
 type Point = Scene.Point
@@ -548,7 +548,13 @@ const contextOf = (
   return { catalog, rec, scene, part, grab, boxes, coll, own, i, element, label: nameOf(own, i), home, placed }
 }
 
-const moveNodes = <M>(cx: Context, diagram: Draggable<M>): Core.VaryNode | Array<Node<M>> => {
+/** What generating a part's drags reads of its type: the catalog, and the engines, for the moves a layout meets. */
+interface Source {
+  readonly catalog: Part.Catalog
+  readonly engines: ReadonlyArray<Layout.Engine>
+}
+
+const moveNodes = <M>(cx: Context, diagram: Source): Core.VaryNode | Array<Node<M>> => {
   const home = cx.home
   if (cx.own.info.role !== "node" || home === undefined || cx.grab._tag === "End") return []
   const eng = cx.scene.engine
@@ -561,7 +567,7 @@ const moveNodes = <M>(cx: Context, diagram: Draggable<M>): Core.VaryNode | Array
 }
 
 export const generate = <M>(
-  diagram: Draggable<M>,
+  diagram: Source,
   model: M,
   scene: Scene.Scene,
   part: Part.Ref,
@@ -573,7 +579,7 @@ export const generate = <M>(
     const s = Core.make(stay)
     return { stay: s, into: undefined, order: undefined, move: undefined, value: undefined, end: undefined, all: s }
   }
-  const moved = moveNodes(cx, diagram)
+  const moved = moveNodes<M>(cx, diagram)
   const free = Array.isArray(moved) ? undefined : moved
   const moves = Array.isArray(moved) ? moved : []
   const into = intoNodes<M>(cx)
@@ -605,7 +611,7 @@ export const hasEnds = (catalog: Part.Catalog, collection: string): boolean =>
   catalog.refs.some((r) => r.from === collection && r.end !== undefined)
 
 /** The plain check a Schema-free drawable has: the patch applies. */
-export const applies = <M>(diagram: Draggable<M>): Core.Check<M> => (model, patch) => {
+export const applies = <M>(diagram: Source): Core.Check<M> => (model, patch) => {
   const r = Plain.apply(Keys.collsOf(diagram.catalog), model, patch)
   return "doc" in r && isLike(model, r.doc) ? { next: r.doc } : undefined
 }

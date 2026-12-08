@@ -2,7 +2,6 @@
  * The plain half of `Layout`: recursive group composer, built-in engine wrappers, rule narrowing/verification,
  * and `pick`, `best` and `quality`. No Schema and no Effect.
  */
-import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import * as Keys from "../model/keys.ts"
 import { problem, removable } from "../model/problem.ts"
@@ -17,6 +16,7 @@ import { radial as radialFlat } from "./engines/radial.ts"
 import { rail as railFlat } from "./engines/rail.ts"
 import { stress as stressFlat } from "./engines/stress.ts"
 import { tree as treeFlat } from "./engines/tree.ts"
+import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
 import { quality } from "./quality.ts"
 

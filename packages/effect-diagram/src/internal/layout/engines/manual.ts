@@ -2,7 +2,7 @@
  * The manual engine: pinned parts where they are pinned (one axis or both), the rest in a grid to the right of
  * them. Honours Pin and Size.
  */
-import type * as Layout from "../../../Layout.ts"
+import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
 const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {

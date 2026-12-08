@@ -8,10 +8,10 @@
  *
  * @since 1.0.0
  */
-import type * as Diagram from "./Diagram.ts"
 import * as Keys from "./internal/model/keys.ts"
 import { problem, removable } from "./internal/model/problem.ts"
 import { cuts } from "./internal/run/cuts.ts"
+import type { Context, Form } from "./internal/run/diagramTypes.ts"
 import * as Run from "./internal/run/run.ts"
 import type * as Kernel from "./Kernel.ts"
 import type * as Layout from "./Layout.ts"
@@ -19,31 +19,7 @@ import type * as Patch from "./Patch.ts"
 import type * as Problem from "./Problem.ts"
 import type * as Scene from "./Scene.ts"
 
-/** A named way to draw a type at some widths. */
-export interface Form<in M> {
-  readonly name: string
-  /** Settings this form wants; only keys the author left unset are taken. */
-  readonly settings?: ((model: M, width: number) => Layout.Settings) | undefined
-  /**
-   * A restatement of the model for this form (edge labels as numbered notes, a long title shortened with the full
-   * text kept for screen readers), reported in `fit.changes` and as problems. Never removes a part silently.
-   */
-  readonly restate?: ((model: M, width: number) => Patch.Patch) | undefined
-  /** `false`: the form has nothing to tighten (a chart, a track type), so the ladder does not lay it out twice. */
-  readonly tight?: false | undefined
-  /**
-   * What the form needs, when the type can tell before laying it out (from the attempt's own context, so it can
-   * measure). An attempt that could then neither fit nor scale within the text floor is passed by unlaid, its
-   * estimate kept in `fit.tried`; the last form the author's direction holds is always laid out.
-   */
-  readonly needs?: ((model: M, context: Diagram.Context) => Need) | undefined
-}
-
-/** What a form needs: at least `width`, and its smallest text at most `smallestText` (0 when it may draw none). */
-export interface Need {
-  readonly width: number
-  readonly smallestText: number
-}
+export type { Form, Need } from "./internal/run/diagramTypes.ts"
 
 /** What fitting needs besides the model. */
 export interface Options {
@@ -53,7 +29,7 @@ export interface Options {
   readonly minText?: number | undefined
   /** The drawing's context for an attempt's settings, room and last scene, which a form's `needs` is given. */
   readonly context?:
-    | ((settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) => Diagram.Context)
+    | ((settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) => Context)
     | undefined
   /** The last scene of this diagram: the attempt that drew it (its form, as tight and as turned) starts from it. */
   readonly previous?: Scene.Scene | undefined

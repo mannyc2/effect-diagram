@@ -17,9 +17,10 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
-import type * as Diagram from "./Diagram.ts"
 import * as Keys from "./internal/model/keys.ts"
-import type * as Scene from "./Scene.ts"
+import type { Catalog, Collection, RefSite, Role, ValueField } from "./internal/model/partTypes.ts"
+
+export type { Catalog, Collection, RefSite, Role, ValueField } from "./internal/model/partTypes.ts"
 
 declare module "effect/Schema" {
   namespace Annotations {
@@ -29,12 +30,6 @@ declare module "effect/Schema" {
     }
   }
 }
-
-/** What the parts of a collection are. It drives the graph view, the line form and the `network` drawing. */
-export type Role = "node" | "edge" | "group" | "item" | "note"
-
-/** Numeric field(s) a value drag varies: a field (`"value"`), a `/`-path (`"values/0"`), or a 2D pair (`["x", "y"]`). */
-export type ValueField = string | readonly [string, string]
 
 /** What `collection` records on an array of parts. */
 export interface CollectionAnnotation {
@@ -162,37 +157,6 @@ export const acyclic = (collection: string, field: string): SchemaAST.Filter<unk
     return issues.length === 0 ? undefined : issues
   })
 
-/** One collection in a catalog. */
-export interface Collection {
-  readonly key: string
-  readonly id: string
-  readonly role: Role
-  readonly label: string | undefined
-  readonly order: boolean
-  readonly value: ValueField | undefined
-}
-
-/**
- * One place where a part names another; `at` is a path inside an element of `from` (`"*"` for every element). A list
- * of ids whose element is a `ref` (`after: ["a", "b"]`) is a site at `[...at, "*"]`, checked entry by entry; its fix
- * never offers the part itself.
- */
-export interface RefSite {
-  readonly from: string
-  readonly at: ReadonlyArray<string>
-  readonly to: ReadonlyArray<string>
-  readonly end: "from" | "to" | undefined
-  readonly parent: boolean
-  /** The field may be left out: a deep remove unsets it rather than removing the part that holds it. */
-  readonly optional: boolean
-}
-
-/** The parts and references a model Schema declares. */
-export interface Catalog {
-  readonly collections: ReadonlyArray<Collection>
-  readonly refs: ReadonlyArray<RefSite>
-}
-
 /**
  * A collection as plain code keys its parts, with no Schema: its field, its id field (default `"id"`, as `collection`
  * has it) and an edge's two end fields. A part's key is its id; else `from->to` (`#2` for a repeat); else `#index`.
@@ -292,9 +256,19 @@ export type Collections<M> =
 /** The element type of collection `K`. */
 export type ElementOf<M, K extends keyof M> = NonNullable<M[K]> extends ReadonlyArray<infer A> ? A : never
 
+/**
+ * A model Schema that knows its parts: its catalog, how it keys them, and its name for messages. It is what the
+ * document modules (`Part`, `Patch`, `Data`, `GraphView`) need of a diagram type; every `Diagram` is one.
+ */
+export interface Cataloged<M, E = M> extends Schema.Codec<M, E> {
+  readonly name: string
+  readonly catalog: Catalog
+  readonly collections: ReadonlyArray<Keying & { readonly id: string }>
+}
+
 /** A typed by-id optic on one part: the edit primitive for code. */
 export const at = <M, E, K extends Collections<M>>(
-  diagram: Diagram.Diagram<M, E>,
+  diagram: Cataloged<M, E>,
   collection: K,
   id: string
 ): Optic.Optional<M, ElementOf<M, K>> => {
@@ -321,7 +295,7 @@ export const at = <M, E, K extends Collections<M>>(
  * Id-pointers. `toIdPointer` turns `/nodes/3/label` into `/nodes/review/label`; `fromIdPointer` goes back. Every
  * `at` in a problem and every path in a patch may use either form; ids win where a part has one.
  */
-export const toIdPointer = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): string => {
+export const toIdPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string): string => {
   const parts = Keys.parsePointer(pointer)
   if (parts === undefined) return pointer
   const [head = "", token, ...rest] = parts
@@ -332,22 +306,20 @@ export const toIdPointer = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, 
   return tok === undefined ? pointer : Keys.pointer([head, tok, ...rest])
 }
 
-export const fromIdPointer =
-  <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): Option.Option<string> =>
-    Option.fromUndefinedOr(Keys.resolvePath(diagram.collections, model, pointer))
+export const fromIdPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string): Option.Option<string> =>
+  Option.fromUndefinedOr(Keys.resolvePath(diagram.collections, model, pointer))
 
 /** The part a pointer (either form) falls inside, if any. */
-export const fromPointer =
-  <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): Option.Option<Ref> => {
-    const colls = diagram.collections
-    const resolved = Keys.resolvePath(colls, model, pointer)
-    if (resolved === undefined) return Option.none()
-    const [collection = "", slot] = Keys.tokens(resolved)
-    const coll = colls.find((c) => c.key === collection)
-    if (slot === undefined || coll === undefined || !Keys.isIndex(slot)) return Option.none()
-    const id = Keys.keysOf(Keys.elementsOf(model, collection), coll)[Number(slot)]
-    return id === undefined ? Option.none() : Option.some({ collection, id })
-  }
+export const fromPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string): Option.Option<Ref> => {
+  const colls = diagram.collections
+  const resolved = Keys.resolvePath(colls, model, pointer)
+  if (resolved === undefined) return Option.none()
+  const [collection = "", slot] = Keys.tokens(resolved)
+  const coll = colls.find((c) => c.key === collection)
+  if (slot === undefined || coll === undefined || !Keys.isIndex(slot)) return Option.none()
+  const id = Keys.keysOf(Keys.elementsOf(model, collection), coll)[Number(slot)]
+  return id === undefined ? Option.none() : Option.some({ collection, id })
+}
 
 /** One field test: equal to a value, one of some values, or within a bounded finite range (`from <= to`). */
 export type Test =
@@ -383,7 +355,7 @@ export interface Select {
   readonly type?: string | undefined
   readonly collection?: string | undefined
   /** A mark role from the scene: node, edge, label, group, lane, axis, grid, series, legend, title... */
-  readonly role?: Scene.Role | undefined
+  readonly role?: (typeof Keys.ROLES)[number] | undefined
   readonly ids?: ReadonlyArray<string> | undefined
   /** A class the model gives a part (Mermaid `classDef`, or a `class` field). */
   readonly class?: string | undefined
@@ -405,5 +377,5 @@ export const Select: Schema.Codec<Select, Select> = /*#__PURE__*/ Schema.Struct(
 }).annotate({ identifier: "Select" })
 
 /** The parts a selector picks, in model order (`role` is ignored here; it narrows marks). */
-export const select = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, selector: Select): ReadonlyArray<Ref> =>
+export const select = <M, E>(diagram: Cataloged<M, E>) => (model: M, selector: Select): ReadonlyArray<Ref> =>
   Keys.selectIn(model, diagram.collections, selector, diagram.name)

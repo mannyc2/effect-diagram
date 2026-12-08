@@ -21,13 +21,18 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
-import type * as Diagram from "./Diagram.ts"
 import * as Lines from "./internal/formats/lines.ts"
 import * as Check from "./internal/model/check.ts"
 import * as Keys from "./internal/model/keys.ts"
+import type * as Part from "./Part.ts"
 import * as Problem from "./Problem.ts"
 
 export type Format = "json" | "json5" | "jsonc" | "yaml" | "toml" | "lines"
+
+/** A type's reading of a table (`csv`): header and rows as text in, a model input out, which the Schema checks. */
+export interface Table {
+  (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown
+}
 
 type Op<A, B> = (a: A) => Result.Result<B, { readonly message: string }>
 
@@ -99,7 +104,7 @@ const PARSE = { json5: Json5.parse, jsonc: Jsonc.parse, yaml: Yaml.parse, toml: 
 const PRINT: Partial<Record<Format, Op<unknown, string>>> = { yaml: Yaml.stringify, toml }
 
 const parserOf = <M, E>(
-  diagram: Diagram.Diagram<M, E>,
+  diagram: Part.Cataloged<M, E>,
   format: Format,
   maxSource?: number | undefined
 ): Op<string, unknown> =>
@@ -110,7 +115,7 @@ const parserOf = <M, E>(
     : (s) => PARSE[format](stripBom(s))
 
 /** A model codec for one text format. */
-export const codec = <M, E>(diagram: Diagram.Diagram<M, E>, format: Format): Schema.Codec<M, string> => {
+export const codec = <M, E>(diagram: Part.Cataloged<M, E>, format: Format): Schema.Codec<M, string> => {
   if (format === "json") return Schema.fromJsonString(diagram, { space: 2 })
   const to: Schema.Codec<M, unknown> = diagram
   const print = format === "lines" ? Lines.print(diagram.catalog, diagram.name) : PRINT[format]
@@ -186,7 +191,7 @@ const unreadable = (problem: Problem.Problem) =>
  * where `codec` fails on the whole text at once. A text the format does not read is `Unreadable`, a `syntax` problem.
  */
 export const parse = <M, E>(
-  diagram: Diagram.Diagram<M, E>,
+  diagram: Part.Cataloged<M, E>,
   format: Format,
   options?: { readonly maxSource?: number | undefined }
 ) =>
@@ -204,7 +209,7 @@ export const parse = <M, E>(
  * are its columns); otherwise columns map to the first collection's fields by header or by `columns`.
  */
 export const csv = <M, E>(
-  diagram: Diagram.Diagram<M, E>,
+  diagram: Part.Cataloged<M, E> & { readonly table?: Table | undefined },
   options?: {
     readonly columns?: Readonly<Record<string, string>> | undefined
     readonly maxSource?: number | undefined

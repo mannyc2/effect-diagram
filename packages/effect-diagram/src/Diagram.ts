@@ -25,16 +25,27 @@ import type * as JsonSchema from "effect/JsonSchema"
 import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import type * as Drag from "./Drag.ts"
+import type * as Data from "./Data.ts"
 import * as Fit from "./Fit.ts"
+import type * as Drag from "./internal/board/dragTypes.ts"
 import * as Check from "./internal/model/check.ts"
 import * as Keys from "./internal/model/keys.ts"
 import { cuts } from "./internal/run/cuts.ts"
+import {
+  type Any,
+  type Diagram,
+  type Drawing,
+  type Drawn,
+  type DrawOptions,
+  type Guide,
+  type Lint,
+  type Members,
+  TypeId
+} from "./internal/run/diagramTypes.ts"
+import { draw, measureFor } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Pipeline from "./internal/run/pipeline.ts"
 import * as Run from "./internal/run/run.ts"
-import { sliced } from "./internal/run/sliced.ts"
-import * as Texts from "./internal/scene/text.ts"
 import * as Kernel from "./Kernel.ts"
 import * as Layout from "./Layout.ts"
 import * as Look from "./Look.ts"
@@ -44,116 +55,26 @@ import type * as Problem from "./Problem.ts"
 import type * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
 
+export { TypeId } from "./internal/run/diagramTypes.ts"
+export type {
+  Any,
+  Context,
+  Diagram,
+  Drawable,
+  Drawing,
+  Drawn,
+  DrawOptions,
+  Guide,
+  Lint,
+  Members
+} from "./internal/run/diagramTypes.ts"
+export { draw } from "./internal/run/draw.ts"
+
 // Types and types live in their own module: a page that never serves types loads no import of Context or Layer for
 // them, as an external import Diagram itself made would stay in every bundle that draws.
 export { Types, types } from "./internal/run/served.ts"
 // The streaming forms too: a page that never streams loads no import of Queue for them.
 export { prefixes, scenes } from "./internal/run/streams.ts"
-
-export const TypeId = "~effect-diagram/Diagram" as const
-export type TypeId = typeof TypeId
-
-/** What a drawing gets: everything explicit, nothing ambient. */
-export interface Context {
-  /** The look for this type, already merged with the model's `look` and refined per type. */
-  readonly look: Look.Look
-  /**
-   * The look's rules resolved for this model, over the type's own styles (`Drawable.styles`): read what you measure
-   * or place from it (`Look.Shaping`, and `hidden`); the draw paints fill, stroke, width, dash, opacity and text
-   * colour on every mark by its part and role, but the fields the type `draws` itself.
-   */
-  readonly style: Look.Styles
-  /** The room in CSS px, or undefined for natural size. */
-  readonly width: number | undefined
-  readonly measure: Text.Measure
-  /** Settings for this attempt: type defaults, then a form's (unset keys only), the model's, the draw's layer. */
-  readonly settings: Layout.Settings
-  /** Plain engines only: `draw` has already run any engine that waits and hands its placement on. */
-  readonly engines: ReadonlyArray<Layout.Engine>
-  /**
-   * The last scene of this diagram, so an edit moves only what it must: given only to the attempt that drew it (its
-   * form, as tight and as turned), else undefined.
-   */
-  readonly previous: Scene.Scene | undefined
-}
-
-/** A type's drawing: plain code returning a resumable run (`Kernel.done(scene)` when it is quick). */
-export interface Drawing<in M> {
-  (model: M, context: Context): Kernel.Run<Scene.Scene>
-}
-
-/** A lint rule: warnings that never fail a check (an unconnected node, a label too long for any form). */
-export interface Lint<in M> {
-  (model: M): ReadonlyArray<Problem.Problem>
-}
-
-/** What an agent reads before writing a model of this type (d4); `toJsonSchema` supplies the schema. */
-export interface Guide<out M = unknown> {
-  readonly use: string
-  readonly avoid: string
-  readonly example: M
-}
-
-/**
- * The Schema-free members a drawing needs: what `draw` takes. A type's `draw` module exports one (`drawable`), so a
- * page that draws typed models loads no Schema; its `lint` comes along, so the drawing reports the type's own
- * problems too.
- */
-export interface Drawable<M> {
-  readonly name: string
-  readonly drawing: Drawing<M>
-  readonly forms: ReadonlyArray<Fit.Form<M>>
-  readonly engines: ReadonlyArray<Layout.Engine>
-  readonly lint?: ReadonlyArray<Lint<M>> | undefined
-  readonly describe?: ((model: M) => string) | undefined
-  /**
-   * How a page with no Schema keys its parts, for look rules to find a mark's: absent, as `Part.collection` does by
-   * default, each list in the model by `id`, else `from->to`, else index. A diagram keys them by its catalog.
-   */
-  readonly collections?: ReadonlyArray<Part.Keying> | undefined
-  /**
-   * The rule fields its drawing honours itself from `Context.style` besides `hidden`: what it measures or places
-   * (`Look.Shaping`; a rule setting another is `unhonored`) and paint it derives (a wash of a rule's fill), which the
-   * draw leaves as drawn. A function gives them for the fitted scene when forms differ.
-   */
-  readonly draws?:
-    | ReadonlyArray<keyof Look.Style>
-    | ((scene: Scene.Scene) => ReadonlyArray<keyof Look.Style>)
-    | undefined
-  /** The model as look rules see it, with fields its drawing derives for them to test (a mind map's `depth`). */
-  readonly derive?: ((model: M) => M) | undefined
-  /**
-   * The type's own style for some parts, by key (a fork's filled bar, a C4 person's tone), under the look's rules:
-   * `Context.style` gives it merged with them, and the draw paints it as it paints them.
-   */
-  readonly styles?: ((model: M) => Iterable<readonly [part: string, style: Look.Style]>) | undefined
-}
-
-/** A type's reading of a table (`Data.csv`): header and rows as text in, a model input out, which the Schema checks. */
-export interface Table {
-  (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown
-}
-
-/** What `make` attaches to a model Schema. */
-export interface Members<M> extends Drawable<M> {
-  readonly [TypeId]: TypeId
-  readonly catalog: Part.Catalog
-  /** How its parts are keyed, from the catalog: each collection's id field and an edge's two ends. */
-  readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
-  readonly lint: ReadonlyArray<Lint<M>>
-  readonly describe: ((model: M) => string) | undefined
-  readonly guide: Guide<M>
-  readonly table: Table | undefined
-  readonly drag: Drag.Override<M> | undefined
-  /** The type's own problem codes, empty when none: each problem it raises has one of them or a built-in one. */
-  readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
-}
-
-/** A diagram type: a model Schema plus its members. */
-export interface Diagram<M, E = M> extends Schema.Codec<M, E>, Members<M> {}
-
-// oxlint-disable-next-line typescript/no-explicit-any -- declared: M is invariant, so only any spans every type
-export type Any = Diagram<any, any>
 
 /** The fields every built-in model has: a title, an accessible description, a look override and layout settings. */
 export const fields = {
@@ -175,7 +96,7 @@ export interface Options<M> {
   readonly describe?: ((model: M) => string) | undefined
   readonly guide: Guide<M>
   /** How a table maps onto the model; absent, columns map onto the first collection's fields by header. */
-  readonly table?: Table | undefined
+  readonly table?: Data.Table | undefined
   /** The type's own drags over the generated ones (`Drag.generate`); absent, the generated `all`. */
   readonly drag?: Drag.Override<M> | undefined
   /** The codes of the problems the type raises beyond the built-in ones, namespaced by its name: `sankey/cycle`. */
@@ -283,77 +204,6 @@ export const describe = <M, E>(self: Diagram<M, E>) => (model: M): string =>
   self.describe === undefined || typeof Keys.valueAt(model, ["description"]) === "string"
     ? said(self.catalog, self.collections, self.name, model)
     : self.describe(model)
-
-/** What a draw takes besides the model. */
-export interface DrawOptions {
-  /** Default `Look.standard`; the scene records which. */
-  readonly look?: Look.Look | undefined
-  /** The room in CSS px. Absent: the look's `readingWidth`. A type's `maxWidth` caps a given width. */
-  readonly width?: number | undefined
-  readonly minText?: number | undefined
-  /** A layout layer over the model's settings (a file, props, an agent's rules). */
-  readonly layout?: Layout.Settings | undefined
-  /** The last scene of this diagram: the graph engines start from it, so an edit moves only what it must. */
-  readonly previous?: Scene.Scene | undefined
-}
-
-/**
- * A drawing and everything found on the way: the type's lint, layout and fit problems. Every number in the scene is
- * one SVG draws, within single precision's ±3.4028235e38: a mark holding one past it is left out, and said `omitted`
- * at each part it draws or shows; a named point holding one is dropped; a size past it is the size of the marks kept.
- */
-export interface Drawn {
-  readonly scene: Scene.Scene
-  readonly problems: ReadonlyArray<Problem.Problem>
-}
-
-/** Spans without a captured stack: each would cost an Error a draw, and point only into this library. */
-const SPAN = { captureStackTrace: false } as const
-
-const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
-  Effect.flatMap(Text.TextMetrics, (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Texts.measure))
-
-/**
- * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with
- * `TextMetrics`. Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
- * `Layout.provide`. An engine that waits is run on each graph the drawing asks it to place, and the drawing drawn
- * again with the placements, until it asks for none it lacks. The budget's `maxParts` is the cap the doors that take
- * unknown input check (`check`, `salvage`, `drawUnknown`), not this one: a model handed here is drawn whatever its
- * parts, its layout within `maxUnits`, past which it draws nothing and says `too-large`.
- */
-export const draw =
-  <M>(self: Drawable<M>) => (model: M, options?: DrawOptions): Effect.Effect<Drawn, never, Text.TextMetrics> =>
-    Effect.gen(function*() {
-      const measure = yield* Effect.withSpan(measureFor(options?.look ?? Look.standard), "effect-diagram/measure", SPAN)
-      const engines = Object.values((yield* Layout.Engines).engines)
-      const budget = yield* Kernel.Budget
-      const known: Array<Pipeline.Wanted> = []
-      for (let round = 0;; round++) {
-        const began = performance.now()
-        const p = Pipeline.prepare(self, model, { ...options, engines, measure }, Pipeline.waiting(known))
-        const fitted = yield* Effect.withSpan(
-          sliced(Pipeline.fit(self, model, p), budget),
-          "effect-diagram/layout",
-          SPAN
-        )
-        const unplaced = known.filter((w) => w.placed === undefined)
-        if (unplaced.length === 0 || round === 31) {
-          // Painting is a slice of its own after a layout that ran past half a slice.
-          const finish = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
-          const paint = performance.now() - began > budget.sliceMs / 2
-            ? Effect.andThen(Effect.yieldNow, finish)
-            : finish
-          return yield* Effect.withSpan(paint, "effect-diagram/paint", SPAN)
-        }
-        for (const w of unplaced) {
-          w.placed = yield* Effect.withSpan(w.engine.effect(w.graph, w.spacing), "effect-diagram/engine", SPAN)
-        }
-      }
-    }).pipe(
-      Effect.catch((e) => Effect.succeed(Pipeline.failed(self.name, options?.width, "too-large", e.max))),
-      Effect.catchDefect((e) => Effect.succeed(Pipeline.failed(self.name, options?.width, "omitted", e))),
-      Effect.withSpan("effect-diagram/draw", { ...SPAN, attributes: { type: self.name } })
-    )
 
 /** Salvages unknown input within `Kernel.Budget`, then draws it; the problems include what salvage did. */
 export const drawUnknown =

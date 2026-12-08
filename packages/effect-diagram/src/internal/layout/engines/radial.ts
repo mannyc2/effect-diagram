@@ -2,7 +2,7 @@
  * The radial engine for one flat level: rings around a centre, wedges proportional to subtree width, and radii spaced
  * past the ring inside and wide enough for neighbours. Honours Order, Rank and Size; the composer adds groups.
  */
-import type * as Layout from "../../../Layout.ts"
+import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
 const TAU = Math.PI * 2

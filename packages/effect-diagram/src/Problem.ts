@@ -13,31 +13,10 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import * as Schema from "effect/Schema"
 import * as PatchSchema from "./internal/model/patch.ts"
 import * as Plain from "./internal/model/problem.ts"
+import { type Code, CODES, Problem, type Severity } from "./internal/model/problem.ts"
 
-// dprint-ignore: the built-in codes, in the docs' order (a code's severity is `severityOf`'s)
-const CODES = [
-  "duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large",
-  "syntax", "unsupported", "lossy",
-  "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine",
-  "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks",
-  "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target"
-] as const
-
-/** A range in source text; lines and columns count from 1. */
-export const Span = /*#__PURE__*/ Schema.Struct({
-  line: Schema.Int,
-  column: Schema.Int,
-  endLine: Schema.Int,
-  endColumn: Schema.Int
-}).annotate({ identifier: "Span" })
-
-export type Span = typeof Span.Type
-
-export const Severity = /*#__PURE__*/ Schema.Literals(["error", "warning", "info"])
-export type Severity = typeof Severity.Type
-
-/** The built-in codes. Types add their own, namespaced and listed in their `codes`: `sequence/inactive`. */
-export type Code = (typeof CODES)[number]
+export { CodeSchema, Problem, Severity, Span } from "./internal/model/problem.ts"
+export type { Code } from "./internal/model/problem.ts"
 
 /** One row of the codes table. */
 export interface CodeInfo {
@@ -78,29 +57,6 @@ export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ CODES.map((code, i) 
 
 /** A built-in code's severity, as `codes` lists it. */
 export const severityOf: (code: Code) => Severity = Plain.severityOf
-
-/** The Schema of a code: a built-in one, or a type's own namespaced one. Closed in shape, so agents can rely on it. */
-export const CodeSchema = /*#__PURE__*/ Schema.Union([
-  /*#__PURE__*/ Schema.Literals(CODES),
-  /*#__PURE__*/ Schema.TemplateLiteral([Schema.String, "/", Schema.String])
-])
-
-/** A problem. `at` is a JSON Pointer into the model (an id-pointer when the part has an id); `""` is the whole. */
-export const Problem = /*#__PURE__*/ Schema.Struct({
-  code: CodeSchema,
-  severity: Severity,
-  at: Schema.String,
-  message: Schema.String,
-  /** What would fit: a JSON Schema fragment, an engine name, a width; for `scrolls`, `{ room, needs, overflow }` px. */
-  expected: /*#__PURE__*/ Schema.optionalKey(Schema.Json),
-  fix: /*#__PURE__*/ Schema.optionalKey(PatchSchema.Patch),
-  /** Where in source text, when the model came from text. */
-  span: /*#__PURE__*/ Schema.optionalKey(Span),
-  /** Other places involved: the other rule of a clash, the parts of a cycle. */
-  related: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String))
-}).annotate({ identifier: "Problem" })
-
-export type Problem = typeof Problem.Type
 
 /** Builds a built-in problem at its declared default severity. */
 export const make: (

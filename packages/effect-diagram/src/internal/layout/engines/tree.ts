@@ -2,8 +2,8 @@
  * The tree engine for one flat level: tidy trees along LR/RL (both sides of a root when `Port` says `before`) and
  * indented outlines along TB/BT. Honours Order, Port and Size; the composer adds Group, the drawing Nudge.
  */
-import type * as Layout from "../../../Layout.ts"
 import { K } from "../../scene/geom.ts"
+import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
 const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {

@@ -39,27 +39,31 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | Layer | Group     | Public modules today                          | Internal folders today                                                                                                       | May import                               |
 | ----- | --------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | 0     | `doc`     | Part, Problem, Patch, Data, GraphView, Kernel | `internal/model/*`, `internal/run/run.ts`, `internal/run/sliced.ts`, `internal/formats/json.ts`, `internal/formats/lines.ts` | (effect only)                            |
-| 1     | `grammar` | Grammar                                       | `internal/formats/grammar.ts`                                                                                                | doc                                      |
+| 1     | `grammar` | Grammar                                       | `internal/formats/grammar.ts`, `grammarTypes.ts`                                                                             | doc                                      |
 | 1     | `scale`   | Scale                                         | `internal/kits/time.ts` (moves to scale's folder)                                                                            | doc                                      |
-| 1     | `text`    | Text, FontFiles, `fonts/geist`                | `internal/scene/text.ts`, `internal/scene/geist.ts`                                                                          | (effect only)                            |
-| 1     | `scene`   | Scene, Look                                   | `internal/scene/scene.ts`, `internal/scene/geom.ts`, `internal/look/*`                                                       | doc, text                                |
+| 1     | `text`    | Text, FontFiles, `fonts/geist`                | `internal/scene/text.ts`, `textTypes.ts`, `geist.ts`                                                                         | (effect only)                            |
+| 1     | `scene`   | Scene, Look                                   | `internal/scene/scene.ts`, `sceneTypes.ts`, `geom.ts`, `internal/look/*`                                                     | doc, text                                |
 | 1     | `layout`  | Layout, Track                                 | `internal/layout/**`, `internal/kits/dodge.ts` (moves to layout's folder)                                                    | doc                                      |
 | 2     | `render`  | Svg, Png                                      | `internal/scene/svg.ts`                                                                                                      | doc, text, scene                         |
 | 2     | `motion`  | Motion                                        | `internal/motion/*`                                                                                                          | doc, scene                               |
 | 3     | `core`    | Diagram, Fit, Mermaid                         | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*` (but time.ts, dodge.ts)            | doc, grammar, scale, text, scene, layout |
 | 4     | `types`   | `types/*`, Types                              | (none: a type's own modules are in its folder)                                                                               | layers 0 to 3                            |
-| 5     | `drag`    | Drag                                          | `internal/board/drag.ts`, `dragGen.ts`, `dragStart.ts`                                                                       | doc, text, scene, layout, motion         |
-| 5     | `board`   | Board, `ui/*`                                 | `internal/board/board.ts`                                                                                                    | layers 0 to 3, drag                      |
+| 5     | `drag`    | Drag                                          | `internal/board/drag.ts`, `dragGen.ts`, `dragStart.ts`, `dragTypes.ts`                                                       | doc, text, scene, layout, motion         |
+| 5     | `board`   | Board, `ui/*`                                 | `internal/board/board.ts`, `boardTypes.ts`                                                                                   | layers 0 to 3, drag                      |
 | 5     | `agent`   | Agent                                         | (none yet)                                                                                                                   | layers 0 to 3, drag                      |
 | 5     | `cli`     | Cli, and `packages/effect-diagram-cli`        | (none yet)                                                                                                                   | layers 0 to 4, agent                     |
 | 5     | `testing` | `testing/*`                                   | (none yet)                                                                                                                   | layers 0 to 3, drag, board, agent        |
 
 `src/index.ts` is outside the layers: it only re-exports (LAY-03).
 
-Known violations, each with the plan step that removes it: `Part`, `Patch`, `Data` and `GraphView` import `Diagram`
-(phase 1: they take a Schema); `Diagram` imports `Drag` (phase 1: the drawable types move out of `Diagram`); `Scene`
-and `Look` import each other (phase 1); `Scale` reads `internal/kits/time.ts` and the kits read `internal/kits/dodge.ts`
-across groups (phase 3 moves both); `drag` reaches `Diagram` (phase 5: the drag engine takes `{ render, apply }`).
+Known violations, each with the plan step that removes it:
+
+- `core` and `drag` reach each other. `Diagram`'s members name the drag vocabulary (`Members.drag` is a
+  `Drag.Override`, from `internal/board/dragTypes.ts`), and the drag engine draws through `Diagram` (`Drag.Draggable`
+  extends `Diagram.Drawable`, and `start` calls `Diagram.draw`). Phase 5 gives the drag engine `{ render, apply }`,
+  which puts `drag` below `core` and makes the first import a lawful one.
+- `Scale` reads `internal/kits/time.ts`, and the kits read `internal/kits/dodge.ts`, across groups (phase 3 moves
+  both).
 
 **Held by:** `packages/effect-diagram/test/architecture/layers.test.ts` (plan phase 2), which assigns every file under
 `src/` to one group, fails on a file it can't place, and fails on an import its group's row doesn't allow.
@@ -83,6 +87,9 @@ entries resolve), `bench/gates/pure.ts` (LAY-08).
   `formats`, `board`, `run`, `kits`).
 - A folder or file is named for what it does. `utils`, `helpers`, `common`, `misc`, `shared` and `types` (for a file of
   type declarations) are forbidden names.
+- The types a public module shares with its implementation, with the Schemas and type ids they are built from, live in
+  `internal/<domain>/<module>Types.ts` (`layoutTypes.ts`, `dragTypes.ts`), and the public module re-exports them. The
+  implementation imports them from there, never from the public module, so the two never import each other (LAY-06).
 - Tests import a public module by its package path (`effect-diagram/Scene`), as a user would. A test of an internal
   module MAY import it by relative path.
 
@@ -105,7 +112,8 @@ public entries (oxlint's `apps/docs/**` override).
 There MUST be no import cycle between files: value imports and `import type` both count, because a type-only cycle
 still ties the modules into one unit that can't be split into packages.
 
-**Held by:** oxlint `import/no-cycle` with `ignoreTypes: false` (plan phase 2, after phase 1 removes today's cycles).
+**Held by:** oxlint `import/no-cycle` with `ignoreTypes: false` (plan phase 2). Phase 1 removed every cycle in `src/`,
+type imports included.
 
 ## LAY-07: File size
 

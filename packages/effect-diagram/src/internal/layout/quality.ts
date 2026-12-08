@@ -1,6 +1,6 @@
 /** Placement quality metrics (crossings, total edge length, bends, area, aspect ratio). Plain. */
-import type * as Layout from "../../Layout.ts"
 import { sample } from "../scene/geom.ts"
+import type * as Layout from "./layoutTypes.ts"
 import { v } from "./place.ts"
 
 const crosses = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): boolean => {

@@ -1,6 +1,6 @@
 /** Schema-free `Layout.Settings` combination and active-engine scope (avoids importing `Layout.ts` or `compose.ts`). */
-import type * as Layout from "../../Layout.ts"
 import type * as Run from "../run/run.ts"
+import type * as Layout from "./layoutTypes.ts"
 
 const defined = <T extends object>(base: T, patch: T): T => {
   const out = { ...base }

@@ -1,6 +1,6 @@
 /** Cross-group rerouting, obstacle-avoiding bracket detours, lane labels, group boxing, and end snapping. Plain. */
-import type * as Layout from "../../Layout.ts"
 import * as G from "../scene/geom.ts"
+import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
 
 export interface DetourCtx {

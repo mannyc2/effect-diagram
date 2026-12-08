@@ -8,7 +8,7 @@
  *
  * @since 1.0.0
  */
-import type * as Text from "../Text.ts"
+import type * as Text from "../internal/scene/textTypes.ts"
 
 /** Family "Geist ED", weights 400 to 600, as a WOFF2 data URL. */
 export const geist: Text.FontFace = {

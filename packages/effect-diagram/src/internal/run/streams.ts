@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import { type Diagram, draw, type Drawable, type Drawn, type DrawOptions, salvage } from "../../Diagram.ts"
 import * as Kernel from "../../Kernel.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -14,8 +13,11 @@ import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import * as Json from "../formats/json.ts"
 import * as Looks from "../look/look.ts"
+import * as Check from "../model/check.ts"
 import * as Keys from "../model/keys.ts"
 import * as Scenes from "../scene/scene.ts"
+import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
+import { draw } from "./draw.ts"
 
 const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
@@ -77,7 +79,7 @@ export const prefixes = <M, E>(self: Diagram<M, E>) =>
     Stream.mapAccum(() => Json.reader(readJson), (read, chunk: string) => [read, read(chunk)] as const),
     Stream.switchMap(({ problems, value }) =>
       Stream.unwrap(Effect.map(Kernel.Budget, (budget) => {
-        const salvaged = salvage(self)(value, { budget })
+        const salvaged = Check.salvage(self, value, budget, self.guide.example)
         return drawings(self, salvaged.model, [...problems, ...salvaged.problems], options)
       }))
     )

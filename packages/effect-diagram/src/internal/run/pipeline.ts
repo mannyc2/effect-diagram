@@ -6,7 +6,6 @@
  * leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans, slices and the engines that wait; nothing here
  * loads Schema.
  */
-import type * as Diagram from "../../Diagram.ts"
 import * as Fit from "../../Fit.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
@@ -19,6 +18,7 @@ import * as Style from "../look/style.ts"
 import * as Keys from "../model/keys.ts"
 import { problem } from "../model/problem.ts"
 import * as Scenes from "../scene/scene.ts"
+import type * as Diagram from "./diagramTypes.ts"
 import * as Run from "./run.ts"
 
 /** What a draw takes, with its measure and the engines offered by name (`Layout.Engines`). */

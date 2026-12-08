@@ -1,8 +1,9 @@
 /** `Diagram.Types` and `Diagram.types`: the types a host serves. */
 import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type { Any } from "../../Diagram.ts"
 import type * as Mermaid from "../../Mermaid.ts"
+import type { Any } from "./diagramTypes.ts"
 
 // oxlint-disable-next-line typescript/no-explicit-any -- declared: one list holds every type's codec
 export type AnyCodec = Mermaid.Codec<any>
@@ -20,4 +21,15 @@ export class Types extends /*#__PURE__*/ Context.Reference<ReadonlyArray<Served>
   { defaultValue: () => [] }
 ) {}
 
-export const types = (types: ReadonlyArray<Served>): Layer.Layer<never> => Layer.succeed(Types, types)
+/**
+ * Serves `types` to everything inside, merged over the outer `Types`: an outer type of the same name gives way to the
+ * one given here. Serving never chooses.
+ */
+export const types = (types: ReadonlyArray<Served>): Layer.Layer<never> =>
+  Layer.effect(
+    Types,
+    Effect.map(Types, (outer) => {
+      const names = new Set(types.map((t) => typeOf(t).name))
+      return [...outer.filter((t) => !names.has(typeOf(t).name)), ...types]
+    })
+  )

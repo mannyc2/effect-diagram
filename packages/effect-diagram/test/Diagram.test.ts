@@ -9,9 +9,10 @@ import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { example, options, Toy } from "./toy.ts"
+import { example, Model, options, Toy } from "./toy.ts"
 
 const input = Schema.encodeSync(Toy)(example)
 
@@ -24,6 +25,19 @@ describe("Diagram.make", () => {
     expect(Toy.lint).toHaveLength(1)
     expect(Schema.decodeUnknownSync(Toy)(input)).toEqual(example)
     expect(Schema.encodeSync(Schema.fromJsonString(Toy))(example)).toBe(JSON.stringify(input))
+  })
+})
+
+describe("Diagram.types", () => {
+  it.effect("merges over the outer types: an outer type of the same name gives way to the inner one", () => {
+    const again = Diagram.make(Model, options)
+    return Effect.gen(function*() {
+      const served = yield* Diagram.Types
+      expect(served).toHaveLength(3)
+      expect(served[0]).toBe(Flowchart)
+      expect(served[1]).toBe(again)
+      expect(served[2]).toBe(Pie)
+    }).pipe(Effect.provide(Diagram.types([again, Pie]).pipe(Layer.provide(Diagram.types([Flowchart, Toy, Pie])))))
   })
 })
 

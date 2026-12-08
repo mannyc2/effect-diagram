@@ -7,7 +7,6 @@
  * @since 1.0.0
  */
 import * as Graph from "effect/Graph"
-import type * as Diagram from "./Diagram.ts"
 import * as Keys from "./internal/model/keys.ts"
 import type * as Part from "./Part.ts"
 
@@ -17,7 +16,7 @@ const memos = /*#__PURE__*/ new WeakMap<Part.Catalog, WeakMap<object, Graph.Dire
  * The model's graph: vertex data and edge data are the parts' refs.
  * @stability unstable
  */
-export const of = <M, E>(self: Diagram.Diagram<M, E>) => {
+export const of = <M, E>(self: Part.Cataloged<M, E>) => {
   const colls = self.collections
   const targets = new Set(self.catalog.refs.flatMap((r) => r.to))
   const edgeColls = colls.flatMap((coll) => {

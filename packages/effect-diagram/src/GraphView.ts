@@ -6,7 +6,9 @@
  * @stability unstable
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Graph from "effect/Graph"
+import * as Option from "effect/Option"
 import * as Keys from "./internal/model/keys.ts"
 import type * as Part from "./Part.ts"
 
@@ -18,12 +20,16 @@ const memos = /*#__PURE__*/ new WeakMap<Part.Catalog, WeakMap<object, Graph.Dire
  */
 export const of = <M, E>(self: Part.Cataloged<M, E>) => {
   const colls = self.collections
-  const targets = new Set(self.catalog.refs.flatMap((r) => r.to))
-  const edgeColls = colls.flatMap((coll) => {
-    if (coll.ends === undefined) return []
-    const from = self.catalog.refs.find((r) => r.from === coll.key && r.end === "from" && r.at.length === 1)
-    const to = self.catalog.refs.find((r) => r.from === coll.key && r.end === "to" && r.at.length === 1)
-    return from !== undefined && to !== undefined ? [{ coll, ends: coll.ends, sites: [from, to] as const }] : []
+  const targets = new Set(Array.flatMap(self.catalog.refs, (r) => r.to))
+  const edgeColls = Array.flatMap(colls, (coll) => {
+    const ends = coll.ends
+    if (ends === undefined) return []
+    const site = (end: "from" | "to") =>
+      Array.findFirst(self.catalog.refs, (r) => r.from === coll.key && r.end === end && r.at.length === 1)
+    return Option.match(Option.all([site("from"), site("to")]), {
+      onNone: () => [],
+      onSome: (sites) => [{ coll, ends, sites }]
+    })
   })
   let memo = memos.get(self.catalog)
   if (memo === undefined) memos.set(self.catalog, memo = new WeakMap())
@@ -41,15 +47,17 @@ export const of = <M, E>(self: Part.Cataloged<M, E>) => {
       }
       for (const { coll, ends, sites } of edgeColls) {
         const elements = Keys.elementsOf(model, coll.key)
-        Keys.keysOf(elements, coll).forEach((id, i) => {
-          const [a, b] = sites.map((site, k) => {
+        Array.forEach(Keys.keysOf(elements, coll), (id, i) => {
+          // The vertex an end names: the first of the collections it may point into that holds the id.
+          const vertex = (k: 0 | 1) => {
             const field = ends[k]
             const end = field !== undefined ? Keys.valueAt(elements[i], [field]) : undefined
             return typeof end === "string"
-              ? site.to.map((key) => at.get(`${key}/${end}`)).find((n) => n !== undefined)
-              : undefined
-          })
-          if (a !== undefined && b !== undefined) Graph.addEdge(g, a, b, { collection: coll.key, id })
+              ? Array.findFirst(sites[k].to, (key) => Option.fromUndefinedOr(at.get(`${key}/${end}`)))
+              : Option.none()
+          }
+          const edge = Option.all([vertex(0), vertex(1)])
+          if (Option.isSome(edge)) Graph.addEdge(g, edge.value[0], edge.value[1], { collection: coll.key, id })
         })
       }
       return undefined

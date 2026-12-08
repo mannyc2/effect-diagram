@@ -2,6 +2,7 @@
  * The plain half of `Kernel`: resumable runs, their combinators, the limits and the slicer, with no Effect and no
  * Schema (`sliced.ts` drives the slicer in Effect).
  */
+import * as Array from "effect/Array"
 import { dual } from "effect/Function"
 
 /** A resumable computation: does at most `budget` units of plain work; returns its output when finished. */
@@ -35,7 +36,7 @@ const bound = (v: number | undefined, fallback: number, min: number): number =>
  * The limits with `maxUnits` filled in and sanitized to finite non-negative numbers (`maxUnits` rounded to an int).
  * Absent, `maxUnits` is `maxParts * (5_000 + 10 * maxParts)` (50 million at 2,000 parts).
  */
-export const limits = (budget?: Partial<Limits> | undefined): Limits & { readonly maxUnits: number } => {
+export const limits = (budget?: Partial<Limits>): Limits & { readonly maxUnits: number } => {
   const maxParts = Math.round(bound(budget?.maxParts, defaults.maxParts, 0))
   const maxSource = Math.round(bound(budget?.maxSource, defaults.maxSource, 0))
   const sliceMs = bound(budget?.sliceMs, defaults.sliceMs, 0.05)
@@ -146,7 +147,7 @@ export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => nu
   let winner: Out | undefined
   return {
     get units() {
-      return runs.reduce((n, r) => n + r.units, 0)
+      return Array.reduce(runs, 0, (n, r) => n + r.units)
     },
     step(budget) {
       while (i < runs.length) {

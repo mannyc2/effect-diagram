@@ -6,6 +6,7 @@
  */
 import * as Effect from "effect/Effect"
 import * as Yaml from "effect/encoding/Yaml"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -251,7 +252,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     const problems = [...f.problems, ...d.problems, ...r.problems]
     const doc = applyFront(f, d, front, r.model, problems)
     const over = Check.overParts(catalog, doc, budget)
-    if (over) return over
+    if (Option.isSome(over)) return Result.fail(over.value)
     const unreadable = problems.some(Problem.isError)
     const checked = Check.inspect(diagram, doc)
     for (const p of checked.problems) {

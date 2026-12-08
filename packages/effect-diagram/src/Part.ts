@@ -11,12 +11,16 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as String from "effect/String"
 import * as Keys from "./internal/model/keys.ts"
 import type { Catalog, Collection, RefSite, Role, ValueField } from "./internal/model/partTypes.ts"
 
@@ -66,7 +70,9 @@ export const Id: Schema.String = /*#__PURE__*/ Schema.String.check(
 
 /** A branded part key (`collection/id`). */
 export const PartKey = /*#__PURE__*/ Schema.String.check(
-  /*#__PURE__*/ Schema.makeFilter((s) => (s.indexOf("/") > 0 ? undefined : "expected collection/id"))
+  /*#__PURE__*/ Schema.makeFilter((s) =>
+    Option.exists(String.indexOf(s, "/"), (slash) => slash > 0) ? undefined : "expected collection/id"
+  )
 ).pipe(/*#__PURE__*/ Schema.brand("PartKey")).annotate({ identifier: "PartKey" })
 
 export type PartKey = typeof PartKey.Type
@@ -97,7 +103,7 @@ export const ref = (
 ): Schema.String =>
   Schema.String.annotate({
     "diagram/ref": { ...options, to },
-    description: `Id of a part in ${typeof to === "string" ? to : to.join(" or ")}`
+    description: `Id of a part in ${typeof to === "string" ? to : Array.join(to, " or ")}`
   })
 
 /**
@@ -112,12 +118,12 @@ export const acyclic = (collection: string, field: string): SchemaAST.Filter<unk
     })
     const next = new Map<string, string>()
     const index = new Map<string, number>()
-    Keys.elementsOf(input, collection).forEach((e, i) => {
-      if (!Keys.isRec(e) || !Object.hasOwn(e, idField)) return
+    Array.forEach(Keys.elementsOf(input, collection), (e, i) => {
+      if (!Keys.isRec(e) || !Record.has(e, idField)) return
       const id = e[idField]
       if (typeof id !== "string" || index.has(id)) return
       index.set(id, i)
-      const to = Object.hasOwn(e, field) ? e[field] : undefined
+      const to = Record.has(e, field) ? e[field] : undefined
       if (typeof to === "string") next.set(id, to)
     })
     const issues: Array<Schema.FilterIssue> = []
@@ -143,7 +149,7 @@ export const acyclic = (collection: string, field: string): SchemaAST.Filter<unk
           issues.push({
             path: [collection, index.get(closer) ?? 0, field],
             issue: new SchemaIssue.InvalidValue({
-              message: `${collection} ${[...ring, at].join(" > ")} loops`,
+              message: `${collection} ${Array.join([...ring, at], " > ")} loops`,
               "diagram/code": "cycle",
               "diagram/related": ring,
               "diagram/fix": fix
@@ -173,7 +179,8 @@ const isRefAnnotation = (u: unknown): u is RefAnnotation =>
   Keys.isRec(u) && (typeof u["to"] === "string" || Keys.isStrings(u["to"]))
 
 const isCollectionAnnotation = (u: unknown): u is CollectionAnnotation =>
-  Keys.isRec(u) && typeof u["id"] === "string" && ["node", "edge", "group", "item", "note"].includes(String(u["role"]))
+  Keys.isRec(u) && typeof u["id"] === "string" &&
+  ["node", "edge", "group", "item", "note"].includes(globalThis.String(u["role"]))
 
 /**
  * Walks a Schema's AST (unions and suspended schemas included) once and returns its catalog. A field path has one
@@ -188,7 +195,7 @@ export const catalog = (schema: Schema.Top): Catalog => {
   const walk = (ast: SchemaAST.AST, from: string, at: ReadonlyArray<string>, optional: boolean): void => {
     const own = ast.annotations?.["diagram/ref"]
     if (isRefAnnotation(own)) {
-      const id = `${from}\u0000${at.join("\u0000")}`
+      const id = `${from}\u0000${Array.join(at, "\u0000")}`
       const to = typeof own.to === "string" ? [own.to] : own.to
       const was = sites.get(id) ?? { from, at, to: [], end: undefined, parent: false, optional: false }
       sites.set(id, {
@@ -205,20 +212,22 @@ export const catalog = (schema: Schema.Top): Catalog => {
     seen.add(ast)
     if (ast._tag === "Suspend") walk(ast.thunk(), from, at, optional)
     else if (ast._tag === "Union") {
-      const hasUndef = ast.types.some((t) => t._tag === "Undefined")
-      ast.types.forEach((t) => walk(t, from, at, optional || hasUndef))
+      const hasUndef = Array.some(ast.types, (t) => t._tag === "Undefined")
+      Array.forEach(ast.types, (t) => walk(t, from, at, optional || hasUndef))
     } else if (ast._tag === "Arrays") {
-      ;[...ast.elements, ...ast.rest].forEach((t) => walk(t, from, [...at, "*"], true))
+      Array.forEach([...ast.elements, ...ast.rest], (t) => walk(t, from, [...at, "*"], true))
     } else if (ast._tag === "Objects") {
-      ast.propertySignatures.forEach((ps) =>
-        walk(ps.type, from, [...at, String(ps.name)], optional || ps.type.context?.isOptional === true)
+      Array.forEach(
+        ast.propertySignatures,
+        (ps) =>
+          walk(ps.type, from, [...at, globalThis.String(ps.name)], optional || ps.type.context?.isOptional === true)
       )
-      ast.indexSignatures.forEach((is) => walk(is.type, from, [...at, "*"], true))
+      Array.forEach(ast.indexSignatures, (is) => walk(is.type, from, [...at, "*"], true))
     }
     seen.delete(ast)
   }
   Keys.eachCollection(schema.ast, (key, arr, c) => {
-    if (!isCollectionAnnotation(c) || collections.some((x) => x.key === key)) return
+    if (!isCollectionAnnotation(c) || Array.some(collections, (x) => x.key === key)) return
     collections.push({ key, id: c.id, role: c.role, label: c.label, order: c.order === true, value: c.value })
     for (const t of arr.rest) walk(t, key, [], false)
   })
@@ -237,14 +246,17 @@ export interface Ref {
 export const key = (ref: Ref): string => `${ref.collection}/${ref.id}`
 
 /** Parses a key or a mark id back into a part. */
-export const fromKey = (key: string): Option.Option<Ref> => {
-  const slash = key.indexOf("/")
-  if (slash <= 0) return Option.none()
-  // Strip only trailing mark suffixes (`#label`, `#head0`, `#bit-1`, `#0.1.2`), never bare `#` (`C#`), edge arrows
-  // (`C#->Go`), leading index keys (`#1`) or repeated-edge numbers (`#2`).
-  const id = key.slice(slash + 1).replace(/(?!^)(?:#(?:[a-z][a-z0-9-]*|\d+(?:\.\d+)+))+$/, "")
-  return Option.some({ collection: key.slice(0, slash), id })
-}
+export const fromKey = (key: string): Option.Option<Ref> =>
+  pipe(
+    String.indexOf(key, "/"),
+    Option.filter((slash) => slash > 0),
+    Option.map((slash) => ({
+      collection: String.slice(key, 0, slash),
+      // Strip only trailing mark suffixes (`#label`, `#head0`, `#bit-1`, `#0.1.2`), never bare `#` (`C#`), edge
+      // arrows (`C#->Go`), leading index keys (`#1`) or repeated-edge numbers (`#2`).
+      id: String.replace(String.slice(key, slash + 1), /(?!^)(?:#(?:[a-z][a-z0-9-]*|\d+(?:\.\d+)+))+$/, "")
+    }))
+  )
 
 /** The keys of `M` whose values are arrays of records. */
 export type Collections<M> =
@@ -273,21 +285,24 @@ export const at = <M, E, K extends Collections<M>>(
   id: string
 ): Optic.Optional<M, ElementOf<M, K>> => {
   const colls = diagram.collections
+  const name: string = collection
+  // The model's field holds `ElementOf<M, K>` by its type: the test only rules out a field that is no array.
+  const isElements = (u: unknown): u is ReadonlyArray<ElementOf<M, K>> => Array.isArray(u)
   const find = (model: M) => {
     const elements: unknown = model[collection]
-    const i = Keys.indexOf(colls, model, collection, id)
-    return i < 0 || !Array.isArray(elements) ? undefined : { elements, i }
+    const i = Keys.indexOf(colls, model, name, id)
+    return isElements(elements)
+      ? Option.map(Array.get(elements, i), (element) => ({ elements, i, element }))
+      : Option.none()
   }
-  const missing = () => Result.fail(new SchemaIssue.InvalidValue({ message: `no ${collection}/${id}` }))
+  const missing = () => Result.fail(new SchemaIssue.InvalidValue({ message: `no ${name}/${id}` }))
   return Optic.makeOptional<M, ElementOf<M, K>>(
-    (model: M) => {
-      const hit = find(model)
-      return hit ? Result.succeed(hit.elements[hit.i]) : missing()
-    },
-    (element: ElementOf<M, K>, model: M) => {
-      const hit = find(model)
-      return hit ? Result.succeed({ ...model, [collection]: hit.elements.with(hit.i, element) }) : missing()
-    }
+    (model: M) => Option.match(find(model), { onNone: missing, onSome: (hit) => Result.succeed(hit.element) }),
+    (element: ElementOf<M, K>, model: M) =>
+      Option.match(find(model), {
+        onNone: missing,
+        onSome: (hit) => Result.succeed({ ...model, [collection]: hit.elements.with(hit.i, element) })
+      })
   )
 }
 
@@ -300,8 +315,10 @@ export const toIdPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointe
   if (parts === undefined) return pointer
   const [head = "", token, ...rest] = parts
   if (token === undefined) return pointer
-  const coll = diagram.collections.find((c) => c.key === head)
-  const keys = coll === undefined ? [] : Keys.keysOf(Keys.elementsOf(model, head), coll)
+  const keys = Option.match(Array.findFirst(diagram.collections, (c) => c.key === head), {
+    onNone: (): Array<string> => [],
+    onSome: (coll) => Keys.keysOf(Keys.elementsOf(model, head), coll)
+  })
   const tok = Keys.isIndex(token) && !keys.includes(token) ? Keys.tokensOf(keys)[Number(token)] : undefined
   return tok === undefined ? pointer : Keys.pointer([head, tok, ...rest])
 }
@@ -315,10 +332,10 @@ export const fromPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointe
   const resolved = Keys.resolvePath(colls, model, pointer)
   if (resolved === undefined) return Option.none()
   const [collection = "", slot] = Keys.tokens(resolved)
-  const coll = colls.find((c) => c.key === collection)
-  if (slot === undefined || coll === undefined || !Keys.isIndex(slot)) return Option.none()
-  const id = Keys.keysOf(Keys.elementsOf(model, collection), coll)[Number(slot)]
-  return id === undefined ? Option.none() : Option.some({ collection, id })
+  const coll = Array.findFirst(colls, (c) => c.key === collection)
+  if (slot === undefined || Option.isNone(coll) || !Keys.isIndex(slot)) return Option.none()
+  const keys = Keys.keysOf(Keys.elementsOf(model, collection), coll.value)
+  return Option.map(Array.get(keys, Number(slot)), (id) => ({ collection, id }))
 }
 
 /** One field test: equal to a value, one of some values, or within a bounded finite range (`from <= to`). */

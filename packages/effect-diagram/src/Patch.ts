@@ -6,7 +6,10 @@
  *
  * @since 1.0.0
  */
-import { dual } from "effect/Function"
+import * as Array from "effect/Array"
+import { dual, pipe } from "effect/Function"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Reducer from "effect/Reducer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -75,13 +78,16 @@ export const applyUnknown = <M, E>(diagram: Part.Cataloged<M, E>) =>
   patch: Patch,
   options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
 ): Result.Result<M, Problem.DiagramError> =>
-  Check.overParts(diagram.catalog, input, options?.budget) ??
-    Result.flatMap(run(diagram.collections, input, patch), (doc) => Check.check(diagram, doc, options?.budget))
+  Option.match(Check.overParts(diagram.catalog, input, options?.budget), {
+    onSome: (e) => Result.fail(e),
+    onNone: () =>
+      Result.flatMap(run(diagram.collections, input, patch), (doc) => Check.check(diagram, doc, options?.budget))
+  })
 
 type Writer = ReturnType<typeof Plain.writer>
 
 /** A record's own keys with a value: an undefined value is an absent key, as in JSON text. */
-const present = (r: Keys.Rec): Array<string> => Object.keys(r).filter((k) => r[k] !== undefined)
+const present = (r: Keys.Rec): Array<string> => Array.filter(Record.keys(r), (k) => r[k] !== undefined)
 
 /** Field operations from one record to another: nested records recurse, anything else is replaced whole. */
 const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, w: Writer): void => {
@@ -125,7 +131,7 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
       }
     }
   }
-  fields([], Object.fromEntries(Object.entries(a).filter(([k]) => k in rest || !(k in b))), rest, w)
+  fields([], Record.filter(a, (_, k) => k in rest || !(k in b)), rest, w)
   return w.out
 }
 
@@ -149,9 +155,10 @@ export const rename = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: 
   const cat = diagram.catalog
   const colls = diagram.collections
   const doc = Check.encode(diagram, model)
-  const field = colls.find((c) => c.key === part.collection)?.id
+  const found = Keys.idField(colls, part.collection)
   const index = Keys.indexOf(colls, doc, part.collection, part.id)
-  if (field === undefined || index < 0) return []
+  if (Option.isNone(found) || index < 0) return []
+  const field = found.value
   const old = Keys.valueAt(doc, [part.collection, index, field])
   const w = Plain.writer(colls, doc)
   const description = `renames ${part.id} to ${id}`
@@ -180,7 +187,7 @@ export const remove = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: 
   const visit = (key: string, index: number): void => {
     if (index < 0 || gone.has(`${key}/${index}`)) return
     gone.set(`${key}/${index}`, [key, index])
-    const id = Keys.valueAt(doc, [key, index, colls.find((c) => c.key === key)?.id ?? ""])
+    const id = Keys.valueAt(doc, [key, index, Option.getOrElse(Keys.idField(colls, key), () => "")])
     for (const { site, e, i, path, v } of typeof id === "string" ? refs : []) {
       if (v !== id || !site.to.includes(key)) continue
       const holder = Check.holder(site, path, tests, e)
@@ -204,8 +211,12 @@ export const remove = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: 
     }
   }
   const w = Plain.writer(colls, doc)
-  const stays = [...unsets].flatMap(([at, u]) =>
-    gone.has(at) ? [] : [...u.paths.values()].map((p): Keys.Path => [u.key, u.index, ...p])
+  const stays = Array.flatMap(
+    Array.fromIterable(unsets),
+    ([at, u]) =>
+      gone.has(at)
+        ? []
+        : pipe(Array.fromIterable(u.paths.values()), Array.map((p): Keys.Path => [u.key, u.index, ...p]))
   )
   for (const path of Check.prunePaths([...gone.values(), ...stays])) w.push({ op: "remove", path })
   return w.out

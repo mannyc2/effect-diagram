@@ -4,7 +4,10 @@
  * string, number and literal whole, each element of a list whole (a part half written is left for the next chunk),
  * and the lists and objects still open closed. Plain: the caller's `parse` reads the JSON.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import type * as Problem from "../../Problem.ts"
 import { problem } from "../model/problem.ts"
 
@@ -19,7 +22,7 @@ export const reader = (parse: (json: string) => Result.Result<unknown, unknown>)
   let last: { readonly said: string; readonly value: unknown; readonly to: number } | undefined
   const open: Array<"}" | "]"> = []
   const mark = (i: number) => {
-    if (parts === 0) [to, shut] = [i, open.toReversed().join("")]
+    if (parts === 0) [to, shut] = [i, Array.join(Array.reverse(open), "")]
   }
   const step = (c: string | undefined): void => {
     if (quoted) {
@@ -56,11 +59,12 @@ export const reader = (parse: (json: string) => Result.Result<unknown, unknown>)
   }
   return (chunk: string) => {
     text += chunk
-    if (from < 0) from = at = text.indexOf("{")
+    if (from < 0) from = at = Option.getOrElse(String.indexOf(text, "{"), () => -1)
     if (from < 0 || last?.said === "") return []
     for (; at < text.length && !whole; at++) step(text[at])
-    const json = text.slice(from, to) + shut
-    const outside = !whole || text.slice(0, from).trim() !== "" || text.slice(to).trim() !== ""
+    const json = String.slice(text, from, to) + shut
+    const outside = !whole || String.isNonEmpty(String.trim(String.slice(text, 0, from))) ||
+      String.isNonEmpty(String.trim(String.slice(text, to)))
     const said = `${json}${outside}`
     if (said === last?.said) return []
     const read = parse(json)

@@ -6,7 +6,12 @@
  * the same string, else JSON with no spaces outside its strings. Lines starting `#` are comments. The form holds the
  * model's encoded side exactly, so it round-trips every model. Plain.
  */
+import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import type * as Part from "../../Part.ts"
 import * as Keys from "../model/keys.ts"
 
@@ -15,25 +20,28 @@ const FIELD = /^([A-Za-z_$][\w$-]*)=([\s\S]*)$/
 const HEADER = /^([\w-]+)(?:\s*$|\s+(?:"|[A-Za-z_$][\w$-]*=))/
 const NUMBER = /^-?(?:\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|Infinity)$|^NaN$/
 const ESCAPES: Readonly<Record<string, string>> = { "\\": "\\\\", "\"": "\\\"", "\n": "\\n", "\r": "\\r", "\t": "\\t" }
-// oxlint-disable-next-line no-control-regex -- JSON/TOML control chars and DEL must be escaped; lone surrogates stripped
-const CTRL = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\\"\x00-\x1f\x7f\uD800-\uDFFF\u2028\u2029]/g
+// The characters `quote` escapes, captured, so a split keeps each at an odd index. Control chars and DEL are
+// escaped as JSON and TOML need; lone surrogates are dropped.
+// oxlint-disable-next-line no-control-regex -- the control characters are what it finds
+const CTRL = /([\uD800-\uDBFF][\uDC00-\uDFFF]|[\\"\x00-\x1f\x7f\uD800-\uDFFF\u2028\u2029])/
 
 const set = (o: Record<string, unknown>, k: string, v: unknown): void => {
   if (k === "__proto__") Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true })
   else o[k] = v
 }
-const own = (o: Keys.Rec, k: string): unknown => (Object.hasOwn(o, k) ? o[k] : undefined)
+const own = (o: Keys.Rec, k: string): unknown => (Record.has(o, k) ? o[k] : undefined)
+
+/** What `quote` writes for one match of `CTRL`: a surrogate pair as it is, a lone surrogate as nothing, else escaped. */
+const escaped = (c: string): string => {
+  if (c.length === 2) return c
+  const k = Option.getOrElse(String.charCodeAt(c, 0), () => 0)
+  if (k >= 0xd800 && k <= 0xdfff) return ""
+  return Option.getOrElse(Record.get(ESCAPES, c), () => `\\u${String.padStart(k.toString(16), 4, "0")}`)
+}
 
 /** A JSON string; also a TOML basic string (`Data`'s writer quotes with it). Strips lone UTF-16 surrogates. */
 export const quote = (s: string): string =>
-  `"${
-    s.replace(CTRL, (c) => {
-      if (c.length === 2) return c
-      const k = c.charCodeAt(0)
-      if (k >= 0xd800 && k <= 0xdfff) return ""
-      return (Object.hasOwn(ESCAPES, c) ? ESCAPES[c] : undefined) ?? `\\u${k.toString(16).padStart(4, "0")}`
-    })
-  }"`
+  `"${Array.join(Array.map(String.split(s, CTRL), (part, i) => (i % 2 === 0 ? part : escaped(part))), "")}"`
 
 /** Splits one line on whitespace outside double-quoted strings and arbitrary-depth `[]`/`{}` brackets. */
 export const tokenize = (s: string): Array<string> => {
@@ -56,20 +64,21 @@ export const tokenize = (s: string): Array<string> => {
       else if (depth === 0 && /\s/.test(c)) break
       i++
     }
-    out.push(s.slice(start, i))
+    out.push(String.slice(s, start, i))
   }
   return out
 }
 
+/** The first line that is neither blank nor a `#` comment, trimmed. */
+export const firstLine = (text: string): Option.Option<string> =>
+  Array.findFirst(String.split(text, /\r\n?|\n/), (raw) => {
+    const line = String.trim(raw)
+    return line === "" || String.startsWith(line, "#") ? Option.none() : Option.some(line)
+  })
+
 /** First non-blank, non-`#` line's type name when it matches a line-form header (name, optional title or `k=v`). */
-export const headerName = (text: string): string | undefined => {
-  for (const raw of text.split(/\r\n?|\n/)) {
-    const line = raw.trim()
-    if (line === "" || line.startsWith("#")) continue
-    return HEADER.exec(line)?.[1]
-  }
-  return undefined
-}
+export const headerName = (text: string): string | undefined =>
+  pipe(firstLine(text), Option.flatMap((line) => Option.fromNullishOr(HEADER.exec(line)?.[1])), Option.getOrUndefined)
 
 const bare = (v: unknown): v is string =>
   typeof v === "string" && BARE.test(v) && !/^(?:true|false|null|NaN|Infinity)$/.test(v)
@@ -77,27 +86,33 @@ const bare = (v: unknown): v is string =>
 /** JSON with no spaces outside its strings; a number JSON cannot hold is null there. */
 const json = (v: unknown): string => {
   if (typeof v === "string") return quote(v)
-  if (typeof v === "boolean" || Number.isFinite(v)) return String(v)
-  if (Array.isArray(v)) return `[${v.map(json).join(",")}]`
+  if (typeof v === "boolean" || Number.isFinite(v)) return globalThis.String(v)
+  if (Array.isArray(v)) return `[${Array.join(Array.map(v, json), ",")}]`
   if (!Keys.isRec(v)) return "null"
-  return `{${Object.entries(v).flatMap(([k, x]) => (x === undefined ? [] : [`${quote(k)}:${json(x)}`])).join(",")}}`
+  const fields = Array.flatMap(Record.toEntries(v), ([k, x]) => (x === undefined ? [] : [`${quote(k)}:${json(x)}`]))
+  return `{${Array.join(fields, ",")}}`
 }
 
-const token = (v: unknown): string => (bare(v) ? v : typeof v === "number" ? String(v) : json(v))
+const token = (v: unknown): string => (bare(v) ? v : typeof v === "number" ? globalThis.String(v) : json(v))
 
 const value = (t: string): Result.Result<unknown, { readonly message: string }> =>
   /^["[{]/.test(t)
     ? Result.try({
       // @effect-diagnostics-next-line globalJson:off -- plain module wrapped in Result.try (avoids 4.1 KB Jsonc)
       try: () => JSON.parse(t),
-      catch: (e) => ({ message: e instanceof Error ? e.message : String(e) })
+      catch: (e) => ({ message: Keys.errorMessage(e) })
     })
     : Result.succeed(NUMBER.test(t) ? Number(t) : t === "true" ? true : t === "false" ? false : t === "null" ? null : t)
 
 const shape = (catalog: Part.Catalog) => {
   const colls = Keys.collsOf(catalog)
-  const labels = new Map(catalog.collections.map((c) => [c.key, c.label]))
-  return { colls, labels, main: colls.find((c) => !c.ends), edge: colls.find((c) => c.ends) }
+  const labels = new Map(Array.map(catalog.collections, (c): readonly [string, string | undefined] => [c.key, c.label]))
+  return {
+    colls,
+    labels,
+    main: Array.findFirst(colls, (c) => c.ends === undefined),
+    edge: Array.findFirst(colls, (c) => c.ends !== undefined)
+  }
 }
 
 /** One part's line: its ends or its id, its label quoted, its other fields as `key=value`. */
@@ -106,8 +121,12 @@ const partLine = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): strin
   const [a, b] = [own(e, from), own(e, to)]
   const ends = Boolean(c.ends && bare(a) && bare(b))
   const id = own(e, c.id)
-  const named = !c.ends && bare(id) && !s.colls.some((k) => k.key === id)
-  const [out, used] = ends ? [[String(a), "->", String(b)], [from, to]] : named ? [[String(id)], [c.id]] : [[], []]
+  const named = !c.ends && bare(id) && !Array.some(s.colls, (k) => k.key === id)
+  const [out, used] = ends
+    ? [[globalThis.String(a), "->", globalThis.String(b)], [from, to]]
+    : named
+    ? [[globalThis.String(id)], [c.id]]
+    : [[], []]
   const label = s.labels.get(c.key)
   const labelVal = label ? own(e, label) : undefined
   if (label && typeof labelVal === "string") {
@@ -115,8 +134,9 @@ const partLine = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): strin
     if (!named || label !== c.id) out.push(quote(labelVal))
     used.push(label)
   }
-  for (const [k, v] of Object.entries(e)) if (!used.includes(k) && v !== undefined) out.push(`${k}=${token(v)}`)
-  return (out.length > 0 && (c === s.main || (c === s.edge && ends)) ? out : [c.key, ...out]).join(" ")
+  for (const [k, v] of Record.toEntries(e)) if (!used.includes(k) && v !== undefined) out.push(`${k}=${token(v)}`)
+  const bareLine = Option.contains(s.main, c) || (ends && Option.contains(s.edge, c))
+  return Array.join(out.length > 0 && bareLine ? out : [c.key, ...out], " ")
 }
 
 /** Prints a model's encoded form. */
@@ -125,13 +145,13 @@ export const print = (catalog: Part.Catalog, name: string) => (doc: unknown): Re
   const rec = Keys.isRec(doc) ? doc : {}
   const title = own(rec, "title")
   const head = [name, ...(typeof title === "string" ? [quote(title)] : [])]
-  for (const [k, v] of Object.entries(rec)) {
-    const listed = s.colls.some((c) => c.key === k) && Array.isArray(v) && v.length > 0
+  for (const [k, v] of Record.toEntries(rec)) {
+    const listed = Array.some(s.colls, (c) => c.key === k) && Array.isArray(v) && v.length > 0
     if (v !== undefined && !listed && !(k === "title" && typeof v === "string")) head.push(`${k}=${token(v)}`)
   }
-  const out = [head.join(" ")]
+  const out = [Array.join(head, " ")]
   for (const c of s.colls) for (const e of Keys.elementsOf(rec, c.key)) out.push(partLine(s, c, Keys.isRec(e) ? e : {}))
-  return Result.succeed(`${out.join("\n")}\n`)
+  return Result.succeed(`${Array.join(out, "\n")}\n`)
 }
 
 /** Reads the line form into a model's encoded form, or the lines it cannot read. */
@@ -150,7 +170,7 @@ export const read =
     const fields = (toks: Array<string>, label: string | undefined, line: number, e: Record<string, unknown>) => {
       for (const tok of toks) {
         const field = FIELD.exec(tok)
-        const key = field?.[1] ?? (tok.startsWith("\"") && label !== undefined && !Object.hasOwn(e, label)
+        const key = field?.[1] ?? (String.startsWith(tok, "\"") && label !== undefined && !Record.has(e, label)
           ? label
           : undefined)
         const v = value(field?.[2] ?? tok)
@@ -159,23 +179,25 @@ export const read =
         else set(e, key, v.success)
       }
     }
-    text.split(/\r\n?|\n/).forEach((raw, i) => {
-      const t = tokenize(raw.trim())
-      if (t.length === 0 || t[0]?.startsWith("#")) return
+    Array.forEach(String.split(text, /\r\n?|\n/), (raw, i) => {
+      const t = tokenize(String.trim(raw))
+      const first = t[0]
+      if (first === undefined || String.startsWith(first, "#")) return
       if (header) {
         header = false
-        if (t[0] !== name) problems.push(`line ${i + 1}: the first line names the type, ${name}`)
+        if (first !== name) problems.push(`line ${i + 1}: the first line names the type, ${name}`)
         return fields(t.slice(1), "title", i + 1, doc)
       }
-      const keyed = t[1] !== "->" ? s.colls.find((c) => c.key === t[0]) : undefined
-      const c = t[1] === "->" ? s.edge : keyed ?? s.main
-      if (!c) return void problems.push(`line ${i + 1}: no collection takes ${raw.trim()}`)
-      const rest = keyed ? t.slice(1) : t
+      const keyed = t[1] !== "->" ? Array.findFirst(s.colls, (c) => c.key === first) : Option.none()
+      const found = t[1] === "->" ? s.edge : Option.orElse(keyed, () => s.main)
+      if (Option.isNone(found)) return void problems.push(`line ${i + 1}: no collection takes ${String.trim(raw)}`)
+      const c = found.value
+      const rest = Option.isSome(keyed) ? t.slice(1) : t
       const e: Record<string, unknown> = {}
       let k = 0
       if (c.ends && rest[1] === "->") {
         const target = rest[2]
-        if (target === undefined || target.startsWith("\"") || FIELD.test(target)) {
+        if (target === undefined || String.startsWith(target, "\"") || FIELD.test(target)) {
           return void problems.push(`line ${i + 1}: missing edge target after ->`)
         }
         set(e, c.ends[0], rest[0])
@@ -191,5 +213,5 @@ export const read =
       else set(doc, c.key, [e])
     })
     if (header) problems.push(`line 1: expected header naming the type, ${name}`)
-    return problems.length === 0 ? Result.succeed(doc) : Result.fail({ message: problems.join("; ") })
+    return problems.length === 0 ? Result.succeed(doc) : Result.fail({ message: Array.join(problems, "; ") })
   }

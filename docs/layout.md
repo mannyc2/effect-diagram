@@ -134,8 +134,9 @@ There are no line budgets beyond this cap: the per-type and per-step line ceilin
 counted them, are gone (2026-12-08).
 
 **Held by:** oxlint `max-lines` (`max: 500`, `skipBlankLines`, `skipComments`) in the last override of
-`.oxlintrc.json`, which a group joins once plan phase 3 or 5 has cleaned it; the whole package by the end of phase 5.
-Sixteen files are over the cap today (2026-12-08).
+`.oxlintrc.json`, which a group joins whole once plan phase 3 or 5 has cleaned it (the layers test fails on a group
+that is in part); the whole package by the end of phase 5. `doc` has joined (phase 3.1). Sixteen files are over the cap
+today (2026-12-08).
 
 ## LAY-08: Pure modules and no platform code
 

@@ -149,6 +149,27 @@ const importsOf = (file: string): ReadonlyArray<string> =>
     )
   ].map((m) => path.posix.normalize(path.posix.join(path.posix.dirname(file), m[1]!)))
 
+/** The strict lint set: the `files` globs of the last override of .oxlintrc.json (LAY-07, PAT-04). */
+const strictGlobs = (): ReadonlyArray<string> => {
+  const text = fs.readFileSync(path.join(ROOT, ".oxlintrc.json"), "utf8")
+  const json = text.split("\n").filter((l) => !l.trimStart().startsWith("//")).join("\n").replace(/,(\s*[}\]])/g, "$1")
+  const config: { readonly overrides: ReadonlyArray<{ readonly files: ReadonlyArray<string> }> } = JSON.parse(json)
+  return config.overrides.at(-1)?.files ?? []
+}
+
+/** A glob as a regular expression: `{a,b}` alternatives, `*` inside a folder, `**` across folders. */
+const globRe = (glob: string): RegExp =>
+  new RegExp(
+    `^${
+      glob
+        .replace(/[.+^$()|[\]\\]/g, "\\$&")
+        .replace(/\{([^}]*)\}/g, (_, alts: string) => `(?:${alts.split(",").join("|")})`)
+        .replace(/\*\*\//g, "<globstar>")
+        .replace(/\*/g, "[^/]*")
+        .replace(/<globstar>/g, "(?:.*/)?")
+    }$`
+  )
+
 /** Each violation, with the imports behind it. */
 const violations = (): ReadonlyMap<string, ReadonlyArray<string>> => {
   const found = new Map<string, Array<string>>()
@@ -202,5 +223,18 @@ describe("the layers (docs/layout.md)", () => {
       )
     )
     expect(bad).toEqual([])
+  })
+
+  it("puts a group on the strict lint set whole or not at all (LAY-07, PAT-04)", () => {
+    const library = strictGlobs().filter((g) => g.startsWith("packages/effect-diagram/src/")).map(globRe)
+    const strict = (file: string) => library.some((re) => re.test(`packages/effect-diagram/src/${file}`))
+    const groups = [...new Set(files.flatMap((f) => groupOf(f) ?? []))]
+    const partial = groups.flatMap((g) => {
+      const own = files.filter((f) => groupOf(f) === g)
+      return own.some(strict) ? own.filter((f) => !strict(f)).map((f) => `${g}: ${f}`) : []
+    })
+    expect(partial).toEqual([])
+    // A glob that names no file is a typo, or a file since moved.
+    expect(library.filter((re) => !files.some((f) => re.test(`packages/effect-diagram/src/${f}`)))).toEqual([])
   })
 })

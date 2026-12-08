@@ -1,10 +1,15 @@
+import * as String from "effect/String"
+
+// pattern-exception: PAT-04 — a loop per UTF-16 unit (bench: FNV-1a over 4 KB, native 4.7 µs, an Option a unit 46 µs)
+/* oxlint-disable effecttsgo/prefer-effect-string */
+
 /**
  * A short stable name for a string: FNV-1a over its UTF-16 units, 32 bits, as seven base-36 digits. `h` is the state
  * to start from (FNV-1a's offset basis unless given).
  */
 export const hash = (s: string, h = 0x811c9dc5): string => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
-  return (h >>> 0).toString(36).padStart(7, "0")
+  return String.padStart((h >>> 0).toString(36), 7, "0")
 }
 
 /**
@@ -22,5 +27,5 @@ export const digest = (s: string): string => {
     d = Math.imul(d ^ (s.charCodeAt(i + 6) | (s.charCodeAt(i + 7) << 16)), 0x01000193)
   }
   // The last few units, by FNV-1a from the four lanes mixed.
-  return hash(s.slice(i), Math.imul(Math.imul(Math.imul(a ^ b, 0x01000193) ^ c, 0x01000193) ^ d, 0x01000193))
+  return hash(String.slice(s, i), Math.imul(Math.imul(Math.imul(a ^ b, 0x01000193) ^ c, 0x01000193) ^ d, 0x01000193))
 }

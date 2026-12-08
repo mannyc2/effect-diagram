@@ -88,10 +88,16 @@ are such loops. Plain code there MUST carry an exception comment that names the 
 // pattern-exception: PAT-04 — per-node inner loop of crossing reduction (bench: budgets.json time, worst)
 ```
 
+Two traps when converting a loop, both measured (2026-12-08). In a helper called once per token or element, call the
+function data-first (`String.replace(s, re, to)`): through `pipe`, the data-last form builds a closure on every call,
+and JSON Pointer escaping ran twice as slow. And leave the skipped elements out with `Array.filter` before `Array.map`,
+not with an `Array.flatMap` that returns `[]` for most of them: that, with an `Option.match` per element, cost
+`inspect` 19%.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
-`prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins once
-plan phase 3 or 5 has cleaned it. Effect's `strict` preset already holds for the whole repo, but for the rules the
-root config turns off until the cleanup fixes them.
+`prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
+once plan phase 3 or 5 has cleaned it; `doc` has joined (phase 3.1). Effect's `strict` preset already holds for the
+whole repo, but for the rules the root config turns off until the cleanup fixes them.
 
 ## PAT-05: `Effect.fn` with a span name
 

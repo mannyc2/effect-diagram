@@ -21,6 +21,7 @@ import * as McpProtocol from 'effect/ai/McpProtocol';
 import * as McpServer from 'effect/ai/McpServer';
 import * as Optic from 'effect/Optic';
 import * as Option_2 from 'effect/Option';
+import * as Order from 'effect/Order';
 import * as Path_3 from 'effect/Path';
 import type * as Pipeable from 'effect/Pipeable';
 import * as PlatformError from 'effect/PlatformError';

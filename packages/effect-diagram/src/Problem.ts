@@ -9,6 +9,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Schema from "effect/Schema"
 import * as PatchSchema from "./internal/model/patch.ts"
@@ -49,7 +50,7 @@ const DOCS: SameLen<typeof CODES, readonly [summary: string, fix?: string]> = [
 ]
 
 /** Every built-in code, its severity and its fix. The docs page, the agent guide and `guide` read this. */
-export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ CODES.map((code, i) => {
+export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ Array.map(CODES, (code, i) => {
   const [summary, fix] = DOCS[i] ?? [""]
   const severity = Plain.severityOf(code)
   return fix === undefined ? { code, severity, summary } : { code, severity, summary, fix }
@@ -69,7 +70,8 @@ export const make: (
 export const isError = (problem: Problem): boolean => problem.severity === "error"
 
 /** The problems' fixes, concatenated in order. */
-export const fixes = (problems: Iterable<Problem>): PatchSchema.Patch => Array.from(problems, (p) => p.fix ?? []).flat()
+export const fixes = (problems: Iterable<Problem>): PatchSchema.Patch =>
+  Array.flatMap(Array.fromIterable(problems), (p) => p.fix ?? [])
 
 // Unbranded `TaggedClass`/`TaggedError` keeps direct `new Invalid(...)` construction and public `.d.ts` shapes clean.
 /** The model failed its checks. */

@@ -862,7 +862,9 @@ export const edits = <M, E>(
  * paints with (light, then dark; the canvas always), then a line per mark in drawing order, led by its id: its kind,
  * its geometry to a tenth of a pixel (half pixels, common in layouts, sit clear of the rounding's edges), its words
  * with their widths and font, and its paint, each as `Svg.write` draws it (an unset fill as its default, a stroke's
- * width only with a stroke, a corner no rounder than the box allows). What no one sees (parts, keys, rows, roles,
+ * width only with a stroke, a corner no rounder than the box allows), its clip, effects, blend and group. Each
+ * gradient, pattern and effect a mark or a group names is a `def` line after the colours, by its fields, and the
+ * camera and each group (its map, opacity, clip, effects and blend) a line before the marks. What no one sees (parts, keys, rows, roles,
  * classes, layers, labels for screen readers, arrowhead names, the title and description, the rest of the fit
  * report, the look's name, the engine) is left out, so a drawing that shows the same gives the same text; ids stay,
  * as the lines' names. Plain.
@@ -898,12 +900,41 @@ export const snapshot = (scene: Scene.Scene): string => {
     const widths = m.widths.some((w) => w > 0) && `widths=${at(m.widths.map((w) => Math.max(0, w)))}`
     return [at([m.x, m.y]), m.anchor, quote(m.lines.join("\n")), widths, font, leading, quote(f.family)]
   }
+  // The gradients, patterns and effects the marks and groups name, each written once as a `def` line.
+  const [fillDefs, effectDefs] = [scene.defs?.fills ?? {}, scene.defs?.effects ?? {}]
+  const [fills, effects] = [new Set<string>(), new Set<string>()]
+  const clipOf = (c: Scene.ClipShape): string =>
+    c._tag === "Rect"
+      ? `clip=rect ${at([c.x, c.y, c.width, c.height])}${(c.radius ?? 0) > 0 ? ` r${at([c.radius ?? 0])}` : ""}`
+      : c._tag === "Ellipse"
+      ? `clip=ellipse ${at([c.cx, c.cy, c.rx, c.ry])}`
+      : `clip=outline ${at(c.outline.points)}${c.outline.closed ? " z" : ""}`
+  /** A mark's or a group's clip, effects and blend. */
+  const styled = (
+    clip: Scene.ClipShape | undefined,
+    effect: string | ReadonlyArray<string> | undefined,
+    blend: Scene.BlendMode | undefined
+  ) => {
+    const named = effect === undefined ? [] : typeof effect === "string" ? [effect] : effect
+    for (const e of named) if (Object.hasOwn(effectDefs, e)) effects.add(e)
+    return [
+      clip !== undefined && clipOf(clip),
+      named.length > 0 && `effect=${named.join(",")}`,
+      blend !== undefined && blend !== "normal" && `blend=${blend}`
+    ]
+  }
+  /** Notes the colours and the gradient or pattern a mark paints with: a gradient's or a pattern's name shadows a token's. */
+  const note = (fill: string | undefined, stroke: string | undefined) => {
+    if (fill !== undefined && Object.hasOwn(fillDefs, fill)) fills.add(fill)
+    else if (token(fill)) used.add(fill)
+    if (token(stroke)) used.add(stroke)
+  }
   const line = (m: Scene.Mark): string => {
     const p = m.paint ?? {}
     const ink = m._tag === "Text" ? "text" : m._tag === "Icon" ? "text2" : "none"
     const fill = p.fill ?? (ink === "none" || token(ink) ? ink : undefined)
     const stroke = p.stroke === "none" ? undefined : p.stroke
-    for (const t of [fill, stroke]) if (token(t)) used.add(t)
+    note(fill, stroke)
     return [
       m.id,
       m._tag,
@@ -913,14 +944,71 @@ export const snapshot = (scene: Scene.Scene): string => {
       p.dash?.length && `dash=${at(p.dash, 100)}`,
       p.opacity !== undefined && p.opacity !== 1 && `opacity=${at([p.opacity], 100)}`,
       m.transform && `transform=${at(m.transform, 100)}`,
+      ...styled(m.clip, p.effect, p.blend),
+      m.group !== undefined && `group=${m.group}`,
       m.link !== undefined && `link=${m.link}`
     ].filter((w) => typeof w === "string").join(" ")
   }
   const marks = scene.marks.map(line)
+  const groups = (scene.groups ?? []).map((g) =>
+    [
+      "group",
+      g.id,
+      g.parent !== undefined && `parent=${g.parent}`,
+      g.space === "viewport" && "space=viewport",
+      g.parallax !== undefined && `parallax=${at([g.parallax], 100)}`,
+      g.pose !== undefined && `pose=${valueOf(g.pose)}`,
+      g.transform && `transform=${at(g.transform, 100)}`,
+      g.opacity !== undefined && g.opacity !== 1 && `opacity=${at([g.opacity], 100)}`,
+      ...styled(g.clip, g.effect, g.blend)
+    ].filter((w) => typeof w === "string").join(" ")
+  )
+  const camera = scene.camera === undefined ? [] : [`camera ${at(scene.camera, 100)}`]
+  if (Object.hasOwn(fillDefs, "canvas")) fills.add("canvas")
+  const defLine = (kind: "fill" | "effect", name: string, def: Scene.FillDef | Scene.EffectDef) => {
+    // Its colours are the palette's when they are tokens: a stop's, a tile's, its ground's, a shadow's.
+    const colours = (v: unknown): void => {
+      if (typeof v !== "object" || v === null) return
+      for (const [k, w] of Object.entries(v)) {
+        if ((k === "color" || k === "background") && typeof w === "string" && token(w)) used.add(w)
+        else colours(w)
+      }
+    }
+    colours(def)
+    return `def ${kind} ${name} ${def._tag} ${fieldsOf(def)}`.trimEnd()
+  }
+  const defs = [
+    ...[...fills].sort().flatMap((n) => (fillDefs[n] === undefined ? [] : [defLine("fill", n, fillDefs[n])])),
+    ...[...effects].sort().flatMap((n) => (effectDefs[n] === undefined ? [] : [defLine("effect", n, effectDefs[n])]))
+  ]
   const palette = [...used].sort().map((t) => [t, scene.palette[t]?.light, scene.palette[t]?.dark].join(" ").trim())
   const scale = scene.fit.scale === 1 ? "" : ` scale ${at([scene.fit.scale], 100)}`
-  return [`${scene.type} ${at([scene.width])}x${at([scene.height])}${scale}`, ...palette, ...marks].join("\n")
+  return [
+    `${scene.type} ${at([scene.width])}x${at([scene.height])}${scale}`,
+    ...palette,
+    ...defs,
+    ...camera,
+    ...groups,
+    ...marks
+  ].join("\n")
 }
+
+/** A def's or a pose's fields, by name, as `name=value`: numbers to a hundredth, lists by commas, records in (). */
+const fieldsOf = (o: object): string =>
+  Object.keys(o).sort().flatMap((k) => {
+    const v: unknown = Reflect.get(o, k)
+    return k === "_tag" || v === undefined ? [] : [`${k}=${valueOf(v)}`]
+  }).join(" ")
+const valueOf = (v: unknown): string =>
+  typeof v === "number"
+    ? `${Math.round(v * 100) / 100}`
+    : typeof v === "string"
+    ? /[\s"\\(),=]/.test(v) ? `"${v.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"` : v
+    : Array.isArray(v)
+    ? v.map(valueOf).join(",")
+    : typeof v === "object" && v !== null
+    ? `(${fieldsOf(v)})`
+    : `${v}`
 
 /**
  * Every law for a type, with the line form as its round trip and `contrast` on its look; `corpus` runs apart, on

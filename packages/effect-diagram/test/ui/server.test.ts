@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
@@ -385,5 +386,60 @@ describe("DiagramView, Responsive and Figure", () => {
       expect(doc.querySelector("clipPath")).toBeNull()
       const logo = doc.querySelector(`[data-mark="logo"]`)
       expect([logo?.tagName.toLowerCase(), logo?.getAttribute("stroke-dasharray")]).toEqual(["rect", "4 4"])
+    })))
+
+  it.effect("defines each gradient, effect and clip once in its <defs>, named by what it draws in the scheme", () =>
+    run(Effect.gen(function*() {
+      const box = (id: string, x: number, paint: Scene.Paint, clip?: Scene.ClipShape): Scene.Mark => ({
+        _tag: "Rect",
+        id,
+        role: "node",
+        x,
+        y: 10,
+        width: 40,
+        height: 40,
+        paint,
+        ...(clip !== undefined && { clip })
+      })
+      const scene = Scene.repaint({
+        ...Scene.empty(200, 60),
+        type: "test",
+        defs: {
+          fills: {
+            sky: {
+              _tag: "LinearGradient",
+              angle: 90,
+              stops: [{ offset: 0, color: "accent" }, { offset: 1, color: "#ffffff" }]
+            }
+          }
+        },
+        marks: [
+          box("a", 10, { fill: "sky", effect: "shadow-md" }),
+          box("b", 60, { fill: "sky" }, { _tag: "Ellipse", cx: 80, cy: 30, rx: 20, ry: 10 }),
+          box("c", 110, { fill: "accent", blend: "multiply" })
+        ]
+      }, Look.standard)
+      const view = (scheme: Look.Scheme) => Effect.map(server((h) => DiagramView(h, scene, { scheme })), parse)
+      const [light, dark] = [yield* view("light"), yield* view("dark")]
+      const defined = [...light.querySelectorAll("defs > [id]")]
+      expect(defined.map((e) => [e.tagName.toLowerCase(), e.id.slice(0, 6)])).toEqual([
+        ["lineargradient", "ed-fx-"],
+        ["filter", "ed-fx-"],
+        ["clippath", "ed-fx-"]
+      ])
+      // Every url() the drawing names is one its defs hold, and each is held once.
+      const named = [...light.body.innerHTML.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1])
+      expect(new Set(named)).toEqual(new Set(defined.map((e) => e.id)))
+      const [sky, shadow, cut] = defined.map((e) => `url(#${e.id})`)
+      const mark = (id: string) => light.querySelector(`[data-mark="${id}"]`)
+      expect([mark("a")?.getAttribute("fill"), mark("b")?.getAttribute("fill")]).toEqual([sky, sky])
+      expect(mark("a")?.closest("g[filter]")?.getAttribute("filter")).toBe(shadow)
+      expect(mark("b")?.closest("g[clip-path]")?.getAttribute("clip-path")).toBe(cut)
+      expect(mark("c")?.closest("g[style]")?.getAttribute("style")).toBe("mix-blend-mode:multiply")
+      // A stop names its token through its variable, the scheme's colour the fallback, so a dark view's is its own.
+      const stops = (doc: Document) => [...doc.querySelectorAll("stop")].map((s) => s.getAttribute("style"))
+      expect(stops(light)).toEqual(["stop-color:var(--ed-accent,#3764cd)", "stop-color:#ffffff"])
+      expect(stops(dark)).toEqual(["stop-color:var(--ed-accent,#94b7fe)", "stop-color:#ffffff"])
+      expect(dark.querySelector("defs > [id]")?.id).not.toBe(defined[0]?.id)
     })))
 })

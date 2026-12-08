@@ -9,6 +9,7 @@
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
+import * as Patch from "../../Patch.ts"
 import * as Scene from "../../Scene.ts"
 import { clamp01, easing, lerp, nonNeg } from "./curve.ts"
 import type * as Motion from "./motionTypes.ts"
@@ -23,7 +24,7 @@ export const DURATION = 200
 export const FADE = 150
 const SEGMENTS = 24
 export const ID: Scene.Matrix = [1, 0, 0, 1, 0, 0]
-const PAINT_DISCRETE = ["fill", "stroke", "head", "tail"] as const
+const PAINT_DISCRETE = ["fill", "stroke", "head", "tail", "blend"] as const
 const FONT = ["family", "size", "weight", "style", "lineHeight"] as const
 const OPTS: unique symbol = /*#__PURE__*/ Symbol.for("effect-diagram/Motion/options")
 
@@ -146,8 +147,14 @@ const bestTurn = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): number =>
 
 const sameList = <A>(a: ReadonlyArray<A> | undefined, b: ReadonlyArray<A> | undefined) =>
   a === b || (a !== undefined && b !== undefined && a.length === b.length && Array.every(a, (v, i) => v === b[i]))
+/** Whether two marks name the same effects, in order. */
+const sameEffect = (a: Scene.Paint["effect"], b: Scene.Paint["effect"]) =>
+  a === b || (a !== undefined && b !== undefined && sameList(Array.ensure(a), Array.ensure(b)))
 const sameDiscrete = (a: Scene.Paint = {}, b: Scene.Paint = {}) =>
-  Array.every(PAINT_DISCRETE, (k) => a[k] === b[k]) && sameList(a.dash, b.dash)
+  Array.every(PAINT_DISCRETE, (k) => a[k] === b[k]) && sameList(a.dash, b.dash) && sameEffect(a.effect, b.effect)
+/** Whether two marks are cut to the same shape. */
+const sameClip = (a: Mark, b: Mark) =>
+  a.clip === b.clip || (a.clip !== undefined && b.clip !== undefined && Patch.same(a.clip, b.clip))
 const sameFont = (a: Scene.Text["font"], b: Scene.Text["font"]) => Array.every(FONT, (k) => a[k] === b[k])
 export const faded = (m: Mark, f: number): Mark => ({
   ...m,
@@ -162,7 +169,7 @@ const after = (t: Tween, f: (m: Mark, p: number) => Mark): Tween => (p, out) => 
 const painted = (a: Mark, b: Mark, at: (p: number) => Mark): Tween => {
   const [ap, bp] = [a.paint ?? {}, b.paint ?? {}]
   const [op, sw] = [ap.opacity !== bp.opacity, ap.strokeWidth !== bp.strokeWidth]
-  if (sameDiscrete(ap, bp)) {
+  if (sameDiscrete(ap, bp) && sameClip(a, b)) {
     return !op && !sw ? (p, out) => void out.push(at(p)) : (p, out) => {
       const m = at(p)
       out.push({
@@ -175,9 +182,11 @@ const painted = (a: Mark, b: Mark, at: (p: number) => Mark): Tween => {
       })
     }
   }
+  // The earlier mark fades out in its own paint, cut to its own clip when the two are cut apart.
+  const clip = a.clip === b.clip ? undefined : { clip: a.clip }
   return (p, out) => {
     const m = at(p)
-    out.push(faded({ ...m, id: `${b.id}~from`, paint: ap }, 1 - p), faded(m, p))
+    out.push(faded({ ...m, id: `${b.id}~from`, paint: ap, ...clip }, 1 - p), faded(m, p))
   }
 }
 
@@ -276,9 +285,30 @@ const still = (a: Mark, b: Mark): boolean => {
 
 // Transitions -------------------------------------------------------------------------------------------------------
 
+/** One family of both scenes' defs: the later's, and each of the earlier's that differs from it as `name~from`. */
+const mergeDefs = <D>(
+  from: Readonly<Record<string, D>> | undefined,
+  to: Readonly<Record<string, D>> | undefined,
+  clash: Set<string>
+): Readonly<Record<string, D>> | undefined => {
+  if (from === undefined || to === undefined) return to ?? from
+  const out: Record<string, D> = { ...from, ...to }
+  for (const [k, d] of Record.toEntries(from)) {
+    if (Record.has(to, k) && !Patch.same(to[k], d)) {
+      clash.add(k)
+      out[`${k}~from`] = d
+    }
+  }
+  return out
+}
+
+/**
+ * Both scenes' palettes and defs as one, the later's over the earlier's: a token or a def the two define apart
+ * stays the earlier's as `name~from`, and the earlier scene's marks name it so.
+ */
 const mergePalettes = (from: Scene.Scene, to: Scene.Scene) => {
   const palette: Record<string, Scene.Swatch> = { ...from.palette, ...to.palette }
-  const clash = new Set<string>()
+  const [clash, effects] = [new Set<string>(), new Set<string>()]
   for (const [k, s] of Record.toEntries(from.palette)) {
     const t = Record.get(to.palette, k)
     if (Option.isSome(t) && (s.light !== t.value.light || s.dark !== t.value.dark)) {
@@ -286,13 +316,28 @@ const mergePalettes = (from: Scene.Scene, to: Scene.Scene) => {
       palette[`${k}~from`] = s
     }
   }
-  if (clash.size === 0) return { palette, fromMarks: from.marks }
+  const [fills, effect] = from.defs === undefined && to.defs === undefined
+    ? [undefined, undefined]
+    : [mergeDefs(from.defs?.fills, to.defs?.fills, clash), mergeDefs(from.defs?.effects, to.defs?.effects, effects)]
+  const defs = fills === undefined && effect === undefined
+    ? undefined
+    : { ...(fills && { fills }), ...(effect && { effects: effect }) }
+  if (clash.size === 0 && effects.size === 0) return { palette, defs, fromMarks: from.marks }
   const map = (k: string | undefined) => (k !== undefined && clash.has(k) ? `${k}~from` : k)
+  // An effect renamed keeps its form: one name, or a list.
+  const rename = (k: string) => (effects.has(k) ? `${k}~from` : k)
+  const named = (e: Scene.Paint["effect"]) =>
+    e === undefined ? e : typeof e === "string" ? rename(e) : Array.map(e, rename)
   return {
     palette,
-    fromMarks: Array.map(from.marks, (
-      m
-    ) => (m.paint ? { ...m, paint: { ...m.paint, fill: map(m.paint.fill), stroke: map(m.paint.stroke) } } : m))
+    defs,
+    fromMarks: Array.map(from.marks, (m) =>
+      m.paint
+        ? {
+          ...m,
+          paint: { ...m.paint, fill: map(m.paint.fill), stroke: map(m.paint.stroke), effect: named(m.paint.effect) }
+        }
+        : m)
   }
 }
 
@@ -309,7 +354,7 @@ export const between = (
 ): Motion.Transition => {
   const duration = nonNeg(options.duration, DURATION)
   const ease = easing(options.easing)
-  const { fromMarks, palette } = mergePalettes(from, to)
+  const { defs, fromMarks, palette } = mergePalettes(from, to)
   const { entering, leaving, pairs } = pair(fromMarks, to.marks, options, accept)
   const ids = new Set(Array.map(to.marks, (m) => m.id))
   const left = Array.map(leaving, (m) => (ids.has(m.id) ? { ...m, id: `${m.id}~from` } : m))
@@ -329,6 +374,8 @@ export const between = (
   const camera = from.camera === undefined && to.camera === undefined
     ? undefined
     : (p: number) => Scene.mixMatrix(from.camera ?? ID, to.camera ?? ID, p)
+  // What every frame shares: the later scene with both scenes' palettes and defs, made once.
+  const shared: Scene.Scene = defs === undefined ? { ...to, palette } : { ...to, palette, defs }
   const at = (t: number): Scene.Scene => {
     if (!(t < duration)) return to
     if (t <= 0) return from
@@ -340,11 +387,10 @@ export const between = (
       else marks.push(faded(m, stagger === 0 ? p : ease(clamp01((t - (rank.get(j) ?? 0) * stagger) / span))))
     })
     const frame = {
-      ...to,
+      ...shared,
       width: lerp(from.width, to.width, p),
       height: lerp(from.height, to.height, p),
-      marks,
-      palette
+      marks
     }
     return camera === undefined ? frame : { ...frame, camera: camera(p) }
   }

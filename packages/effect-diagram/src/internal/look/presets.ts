@@ -1,10 +1,12 @@
 /**
  * The four looks a diagram can be drawn in: `standard` (the designed default, light and dark), `print`, `contrast`
- * and `mermaid`; the path data of the shapes and line ends they draw; and the shapes every drawing knows without any.
+ * and `mermaid`; the path data of the shapes and line ends they draw; the effects they all define; and the shapes
+ * every drawing knows without any.
  * No Schema and no Effect.
  */
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import type * as Scene from "../scene/sceneTypes.ts"
 import type * as Look from "./lookTypes.ts"
 
 type Metrics = Look.Metrics
@@ -90,6 +92,20 @@ const metrics: Metrics = {
 
 export const dash = { reply: "5 4", deadEnd: "4 3" }
 
+/**
+ * The effects every built-in look defines: two soft shadows, a hard one in the ink's colour, a sticker's white
+ * outline with its own shadow, a glow in the accent, and paper grain.
+ */
+// dprint-ignore: a table, one effect per line
+export const effects: Readonly<Record<string, Scene.EffectDef>> = {
+  "shadow-sm": { _tag: "Shadow", dx: 0, dy: 1, blur: 2, color: "#000000", opacity: 0.18 },
+  "shadow-md": { _tag: "Shadow", dx: 0, dy: 4, blur: 8, color: "#000000", opacity: 0.2 },
+  "shadow-hard": { _tag: "Shadow", dx: 4, dy: 4, blur: 0, color: "text" },
+  sticker: { _tag: "Sticker", width: 4, color: "#ffffff", shadow: { dx: 0, dy: 2, blur: 3, color: "#000000", opacity: 0.25 } },
+  "glow-accent": { _tag: "Glow", blur: 6, color: "accent", opacity: 0.6 },
+  "grain-paper": { _tag: "Grain", amount: 0.25, color: "text", seed: 7 }
+}
+
 /** The designed default (r11's tokens), light and dark. */
 // dprint-ignore: palettes are tables, a few tokens per line
 export const standard: Look.Look = {
@@ -122,7 +138,8 @@ export const standard: Look.Look = {
     cross: { path: "M0 0L1 1 M1 0L0 1", size: 5, filled: false }
   },
   motion: { duration: 200, easing: "ease-in-out" },
-  rules: []
+  rules: [],
+  defs: { effects }
 }
 
 /** Print and e-ink: greys eight steps apart in lightness, and fills hatched with straight strokes. Light only. */

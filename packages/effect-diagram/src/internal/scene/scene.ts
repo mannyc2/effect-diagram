@@ -114,20 +114,80 @@ export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene
   }
 }
 
+/** The colours a scene's defs paint with: their stops, tiles, shadows, outlines and glows. */
+const coloursOf = (defs: Scene.Defs): ReadonlyArray<string> => [
+  ...Array.flatMap(Record.values(defs.fills ?? {}), (f) =>
+    f._tag === "Pattern"
+      ? f.background === undefined ? [f.color] : [f.color, f.background]
+      : Array.map(f.stops, (s) => s.color)),
+  ...Array.flatMap(Record.values(defs.effects ?? {}), (e) =>
+    e._tag === "Sticker"
+      ? e.shadow === undefined ? [e.color] : [e.color, e.shadow.color]
+      : e._tag === "Shadow" || e._tag === "Glow"
+      ? [e.color]
+      : e._tag === "Grain" && e.color !== undefined
+      ? [e.color]
+      : [])
+]
+
+/** Of `names`, those `look` or `own` defines (the look first), by name; none when it defines none of them. */
+const named = <D>(
+  names: Iterable<string>,
+  own: Readonly<Record<string, D>> | undefined,
+  look: Readonly<Record<string, D>> | undefined
+): Record<string, D> | undefined => {
+  let out: Record<string, D> | undefined
+  for (const n of names) {
+    const d = (look !== undefined && Record.has(look, n) ? look[n] : undefined) ??
+      (own !== undefined && Record.has(own, n) ? own[n] : undefined)
+    if (d !== undefined) (out ??= {})[n] = d
+  }
+  return out
+}
+
+/**
+ * The defs a scene names, the look's over its own: the gradients and patterns its fills name, and the effects its
+ * marks and groups name. None when it names none.
+ */
+const defsFor = (
+  scene: Scene.Scene,
+  look: Look.Look,
+  fills: Iterable<string>,
+  effects: ReadonlyArray<string>
+): Scene.Defs | undefined => {
+  const [own, theirs] = [scene.defs, look.defs]
+  if (own === undefined && theirs === undefined) return undefined
+  // Every built-in look defines effects, and most scenes name none: those look up nothing.
+  const f = own?.fills === undefined && theirs?.fills === undefined
+    ? undefined
+    : named(fills, own?.fills, theirs?.fills)
+  const groups = scene.groups ?? []
+  const all = Array.some(groups, (g) => g.effect !== undefined)
+    ? [...effects, ...Array.flatMap(groups, (g) => (g.effect === undefined ? [] : Array.ensure(g.effect)))]
+    : effects
+  const e = all.length === 0 ? undefined : named(all, own?.effects, theirs?.effects)
+  return f === undefined && e === undefined ? undefined : { ...(f && { fills: f }), ...(e && { effects: e }) }
+}
+
 export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   const palette: Record<string, Scene.Swatch> = { ...scene.palette }
   // Every colour a mark names, in order, without a pair of them made per mark (a seventh of repaint's time).
   const tokens = new Set(["canvas", "text", ...Record.keys(scene.palette)])
   const add = (c: string | undefined) => c !== undefined && tokens.add(c)
+  const effects: Array<string> = []
   Array.forEach(scene.marks, (m) => {
     add(m.paint?.fill)
     add(m.paint?.stroke)
+    if (m.paint?.effect !== undefined) effects.push(...Array.ensure(m.paint.effect))
   })
+  const defs = defsFor(scene, look, tokens, effects)
+  if (defs !== undefined) Array.forEach(coloursOf(defs), add)
   for (const token of tokens) {
     const swatch = Palettes.swatchOf(look, token)
     if (swatch !== undefined) palette[token] = swatch
   }
-  return { ...scene, look: look.name, palette }
+  const out = { ...scene, look: look.name, palette }
+  return defs === undefined && scene.defs === undefined ? out : { ...out, defs }
 }
 
 export const overlay = (scene: Scene.Scene, marks: ReadonlyArray<Mark>): Scene.Scene => ({

@@ -9,7 +9,8 @@
  * Effect.
  */
 import * as Array from "effect/Array"
-import { boxOf, flat, flatten, ID, outline, rad, times } from "./outline.ts"
+import { boxOf, clipOutline, flat, flatOf, flatten, ID, outline, rad, times } from "./outline.ts"
+import type { Flat } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 
 type Mark = Scene.Mark
@@ -97,6 +98,8 @@ interface Space {
   readonly byId: ReadonlyMap<string, Group>
   readonly chains: Map<string, ReadonlyArray<Group>>
   readonly maps: Map<string, Matrix | undefined>
+  /** The clips of each group and the groups around it, where they are drawn. */
+  readonly cuts: Map<string, ReadonlyArray<Flat>>
 }
 const spaces = /*#__PURE__*/ new WeakMap<Scene.Scene, Space>()
 
@@ -105,7 +108,7 @@ const spaceOf = (scene: Scene.Scene): Space => {
   if (known !== undefined) return known
   const byId = new Map<string, Group>()
   for (const g of scene.groups ?? []) if (!byId.has(g.id)) byId.set(g.id, g)
-  const out: Space = { byId, chains: new Map(), maps: new Map() }
+  const out: Space = { byId, chains: new Map(), maps: new Map(), cuts: new Map() }
   spaces.set(scene, out)
   return out
 }
@@ -186,6 +189,36 @@ export const worldMatrix = (scene: Scene.Scene, m: Mark): Matrix | undefined => 
   return camera === undefined ? map : times(camera, map ?? ID)
 }
 
+const UNCUT: ReadonlyArray<Flat> = []
+
+/**
+ * The clips of the groups a mark sits in, each where it is drawn (through the group's map, those around it and the
+ * camera): nothing of the mark shows outside any of them. Kept per group.
+ */
+export const cutsOf = (scene: Scene.Scene, m: Mark): ReadonlyArray<Flat> => {
+  const chain = groupsOf(scene, m)
+  const inner = chain[chain.length - 1]
+  if (inner === undefined) return UNCUT
+  const space = spaceOf(scene)
+  const known = space.cuts.get(inner.id)
+  if (known !== undefined) return known
+  const out: Array<Flat> = []
+  let map = cameraFor(scene, chain[0])
+  for (const g of chain) {
+    const own = groupMatrix(scene, g)
+    if (own !== undefined) map = times(map ?? ID, own)
+    if (g.clip !== undefined) out.push(flatOf({ ...clipOutline(g.clip), closed: true }, map))
+  }
+  const cuts = out.length === 0 ? UNCUT : out
+  space.cuts.set(inner.id, cuts)
+  return cuts
+}
+
+const clipped = (g: Scene.Group): boolean => g.clip !== undefined
+
+/** Whether any group of a scene is cut to a clip. */
+export const cuts = (scene: Scene.Scene): boolean => scene.groups !== undefined && Array.some(scene.groups, clipped)
+
 /** Whether anything but a mark's own transform places it: a group, a pose or a camera. */
 export const spaced = (scene: Scene.Scene): boolean =>
   (scene.groups?.length ?? 0) > 0 || scene.camera !== undefined || Array.some(scene.marks, (m) => m.pose !== undefined)
@@ -238,10 +271,18 @@ export const group = (scene: Scene.Scene, g: Group, marks: ReadonlyArray<Mark>):
   marks: [...scene.marks, ...Array.map(marks, (m) => ({ ...m, group: g.id }))]
 })
 
-/** What a writer opens around a run of marks: the camera, a group or a layer. */
+/** What a writer opens around a run of marks: the camera, a group (with what it is cut to, its effects and blend) or a layer. */
 type Open =
   | { readonly _tag: "Camera"; readonly transform: Matrix }
-  | { readonly _tag: "Group"; readonly id: string; readonly transform?: Matrix; readonly opacity?: number }
+  | {
+    readonly _tag: "Group"
+    readonly id: string
+    readonly transform?: Matrix
+    readonly opacity?: number
+    readonly clip?: Scene.ClipShape
+    readonly effect?: string | ReadonlyArray<string>
+    readonly blend?: Scene.BlendMode
+  }
   | { readonly _tag: "Layer"; readonly id: string }
 
 /** An open with the key its runs are known by: two marks in a row with the same key share the node. */
@@ -280,7 +321,10 @@ const opensOf = (scene: Scene.Scene, made: Map<string, Keyed>, m: Mark): Readonl
         _tag: "Group",
         id: g.id,
         ...(transform !== undefined && { transform }),
-        ...(opacity !== undefined && { opacity })
+        ...(opacity !== undefined && { opacity }),
+        ...(g.clip !== undefined && { clip: g.clip }),
+        ...(g.effect !== undefined && { effect: g.effect }),
+        ...(g.blend !== undefined && g.blend !== "normal" && { blend: g.blend })
       }
     }))
   }

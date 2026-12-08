@@ -24,6 +24,7 @@
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import type * as Look from "./internal/look/lookTypes.ts"
+import * as Defs from "./internal/scene/defs.ts"
 import * as Hits from "./internal/scene/hit.ts"
 import * as Images from "./internal/scene/image.ts"
 import * as Lints from "./internal/scene/lint.ts"
@@ -52,10 +53,18 @@ import * as Text from "./Text.ts"
 export type { Placed } from "./internal/scene/image.ts"
 export type { LintOptions } from "./internal/scene/lint.ts"
 export type {
+  BlendMode,
+  Blur,
   Box,
+  ClipShape,
   Deform,
+  Defs,
+  EffectDef,
   Ellipse,
+  FillDef,
   Fit,
+  Glow,
+  Grain,
   Group,
   Icon,
   Image,
@@ -67,12 +76,16 @@ export type {
   PageBox,
   Paint,
   Path,
+  PatternKind,
   Placement,
   Point,
   Pose,
   Rect,
   Role,
   Scene,
+  Shadow,
+  Sticker,
+  Stop,
   Swatch,
   Text
 } from "./internal/scene/sceneTypes.ts"
@@ -93,9 +106,15 @@ const codec = () => {
     x: opt(num), y: opt(num), scale: opt(Schema.Union([num, Schema.Tuple([num, num])])), rotate: opt(num),
     skew: opt(Schema.Tuple([num, num])), origin: opt(origin)
   })
+  const outline = Schema.Struct({ points: list(num), closed: Schema.Boolean })
+  const clip = Schema.Union([
+    Schema.TaggedStruct("Rect", { x: num, y: num, width: num, height: num, radius: opt(num) }),
+    Schema.TaggedStruct("Ellipse", { cx: num, cy: num, rx: num, ry: num }),
+    Schema.TaggedStruct("Outline", { outline })
+  ])
   const group = Schema.Struct({
     id: str, parent: opt(str), space: opt(Schema.Literals(["world", "viewport"])), parallax: opt(num), pose: opt(pose),
-    transform: opt(matrix), opacity: opt(num)
+    transform: opt(matrix), opacity: opt(num), clip: opt(clip), effect: opt(Defs.EffectNames), blend: opt(Defs.BlendMode)
   })
   const base = {
     id: str,
@@ -103,14 +122,15 @@ const codec = () => {
     part: opt(str), parts: opt(list(str)), row: opt(num), key: opt(str), class: opt(str),
     paint: opt(Schema.Struct({
       fill: opt(str), stroke: opt(str), strokeWidth: opt(num), dash: opt(list(num)), opacity: opt(num), head: opt(str),
-      tail: opt(str)
+      tail: opt(str), effect: opt(Defs.EffectNames), blend: opt(Defs.BlendMode)
     })),
-    layer: opt(str), group: opt(str), pose: opt(pose), label: opt(str), link: opt(str), transform: opt(matrix)
+    layer: opt(str), group: opt(str), pose: opt(pose), label: opt(str), link: opt(str), transform: opt(matrix),
+    clip: opt(clip)
   }
   const mark = Schema.Union([
     Schema.TaggedStruct("Rect", { ...base, x: num, y: num, width: num, height: num, radius: opt(num) }),
     Schema.TaggedStruct("Ellipse", { ...base, cx: num, cy: num, rx: num, ry: num }),
-    Schema.TaggedStruct("Path", { ...base, outline: Schema.Struct({ points: list(num), closed: Schema.Boolean }) }),
+    Schema.TaggedStruct("Path", { ...base, outline }),
     Schema.TaggedStruct("Text", {
       ...base, x: num, y: num, lines: list(str), widths: list(num), font: Text.Font,
       anchor: Schema.Literals(["start", "middle", "end"])
@@ -132,7 +152,7 @@ const codec = () => {
     type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,
     look: str, palette: Schema.Record(str, Schema.Struct({ light: str, dark: opt(str) })), engine: str,
     layout: list(Problem.Problem), points: Schema.Record(str, Schema.Struct({ x: num, y: num })),
-    groups: opt(list(group)), camera: opt(matrix)
+    groups: opt(list(group)), camera: opt(matrix), defs: opt(Defs.Defs)
   }).annotate({ identifier: "Scene" })
 }
 
@@ -142,7 +162,8 @@ export const schema: Schema.Codec<Scene, unknown> = /*#__PURE__*/ codec()
 /**
  * The topmost mark of a part under a point (decorations are skipped): a shape within `slop` px (default 4), a line
  * within `slop + 2` px of its drawn curve, never its control polygon (cubics cut into chords within half a pixel,
- * by Wang's bound). A grid index is built once per scene.
+ * by Wang's bound). A point a clip hides, the mark's own or a group's it sits in, is as far as the clip's edge.
+ * A grid index is built once per scene.
  */
 export const hit: (scene: Scene, at: Point, slop?: number) => Mark | undefined = Hits.hit
 
@@ -153,7 +174,7 @@ export const near: (
   radius: number
 ) => ReadonlyArray<{ readonly mark: Mark; readonly distance: number }> = Hits.near
 
-/** The distance from a point to a mark's outline; 0 inside a closed shape (R-CHAR-05). */
+/** The distance from a point to a mark's outline; 0 inside a closed shape, and at least its clip's (R-CHAR-05). */
 export const distance: (mark: Mark, at: Point) => number = Outlines.distance
 
 export const find: (scene: Scene, id: string) => Mark | undefined = Plain.find
@@ -234,7 +255,9 @@ export const deform: (scene: Scene, ids: ReadonlyArray<string>, by: Deform) => S
 
 /**
  * The same scene in a look whose change only paints (`Look.affects` is "paint"). No layout runs. Swatches the look
- * does not name (a type's tints of authors' colours) are kept as they were.
+ * does not name (a type's tints of authors' colours) are kept as they were. The scene's `defs` become the
+ * gradients, patterns and effects its marks and groups name, the look's over the scene's own, and their colours
+ * join the palette.
  */
 export const repaint: (scene: Scene, look: Look.Look) => Scene = Plain.repaint
 
@@ -247,6 +270,7 @@ export const repaint: (scene: Scene, look: Look.Look) => Scene = Plain.repaint
  */
 export const lint: (scene: Scene, options?: Lints.LintOptions) => ReadonlyArray<Problem.Problem> = Lints.lint
 
+/** The box of what marks draw, each mark's cut by its clip; none (all zero) for no marks. */
 export const bounds: (
   marks: ReadonlyArray<Mark>
 ) => { readonly x: number; readonly y: number; readonly width: number; readonly height: number } = Outlines.bounds

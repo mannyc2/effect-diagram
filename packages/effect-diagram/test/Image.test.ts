@@ -20,7 +20,8 @@ import * as Path from "effect/Path"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as nodePath from "node:path"
-import { rasterizer, sizeOf } from "./host.ts"
+import { rasterizer } from "./host.ts"
+import { pixels, resvg } from "./pixels.ts"
 
 const image = (over: Partial<Omit<Scene.Image, "_tag">> = {}): Scene.Image => ({
   _tag: "Image",
@@ -83,31 +84,11 @@ const header = (
   return b
 }
 
-/** resvg in the test itself: a picture drawn from SVG, and the pixels of a PNG read back. */
-const resvg = Effect.promise(async () => {
-  const wasm = await import("@resvg/resvg-wasm")
-  const file = fs.readFileSync(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")))
-  await wasm.initWasm(file).catch((e: unknown) => {
-    if (!String(e).includes("Already initialized")) throw e
-  })
-  return wasm
-})
 /** A 40 × 20 picture, red on its left half and blue on its right. */
 const halves = Effect.map(resvg, (r) =>
   new r.Resvg(
     `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="20" height="20" fill="#f00"/><rect x="20" width="20" height="20" fill="#00f"/></svg>`
   ).render().asPng())
-/** A PNG's pixel at x, y as "r,g,b,a". */
-const pixels = (png: Uint8Array) =>
-  Effect.map(resvg, (r) => {
-    const [w, h] = sizeOf(png)
-    const drawn = new r.Resvg(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image width="${w}" height="${h}" href="data:image/png;base64,${
-        Base64.encode(png)
-      }"/></svg>`
-    ).render()
-    return (x: number, y: number) => Array.from(drawn.pixels.slice((y * w + x) * 4, (y * w + x) * 4 + 4)).join(",")
-  })
 
 /** Warnings an effect logs, kept from the console. */
 const warned = <A, E, R>(f: Effect.Effect<A, E, R>) =>

@@ -170,14 +170,14 @@
         "packages/effect-diagram/src/fonts/geist.ts",
         // scene, look, colour (phase 3.3)
         "packages/effect-diagram/src/{Scene,Look,Color,Frame}.ts",
-        "packages/effect-diagram/src/internal/scene/{scene,sceneTypes,outline,hit,lint,space,image}.ts",
+        "packages/effect-diagram/src/internal/scene/{scene,sceneTypes,outline,hit,lint,space,image,defs}.ts",
         "packages/effect-diagram/src/internal/look/*.ts",
         // layout, track (phase 3.4)
         "packages/effect-diagram/src/{Layout,Track}.ts",
         "packages/effect-diagram/src/internal/layout/**/*.ts",
         // render, motion (phase 3.5)
         "packages/effect-diagram/src/{Svg,Png,Assets,Motion}.ts",
-        "packages/effect-diagram/src/internal/scene/svg.ts",
+        "packages/effect-diagram/src/internal/scene/{svg,svgDefs}.ts",
         "packages/effect-diagram/src/internal/motion/*.ts"
       ],
       "rules": {

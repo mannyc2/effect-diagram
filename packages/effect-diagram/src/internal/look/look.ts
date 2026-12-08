@@ -9,6 +9,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Part from "../../Part.ts"
 import * as Patch from "../../Patch.ts"
+import type * as Scene from "../scene/sceneTypes.ts"
 import type * as Look from "./lookTypes.ts"
 
 const METRIC_GROUPS = ["font", "mono", "type", "space", "stroke", "radius", "arrowhead", "label", "maxWidth"] as const
@@ -41,6 +42,13 @@ const mergeTypes = (a: Types | undefined, b: Types | undefined): Types | undefin
   return out
 }
 
+/** Two sets of defs as one: each family merged by name, the later's def of a name replacing the earlier's. */
+const mergeDefs = (a: Scene.Defs | undefined, b: Scene.Defs | undefined): Scene.Defs | undefined =>
+  a === undefined ? b : b === undefined ? a : {
+    ...((a.fills !== undefined || b.fills !== undefined) && { fills: { ...a.fills, ...b.fills } }),
+    ...((a.effects !== undefined || b.effects !== undefined) && { effects: { ...a.effects, ...b.effects } })
+  }
+
 /** Two overrides as one: objects one level deep (skipping explicit `undefined`), rules concatenated. Associative. */
 export const combine = (a: Look.Override, b: Look.Override): Look.Override => {
   const out = mergeFields(mergeFields<Look.Override>({}, a, OVER_GROUPS), b, OVER_GROUPS)
@@ -48,8 +56,14 @@ export const combine = (a: Look.Override, b: Look.Override): Look.Override => {
     ? mergeFields(mergeFields({}, a.metrics ?? {}, METRIC_GROUPS), b.metrics ?? {}, METRIC_GROUPS)
     : undefined
   const rules = a.rules && b.rules ? [...a.rules, ...b.rules] : b.rules ?? a.rules
-  const types = mergeTypes(a.types, b.types)
-  return { ...out, ...(metrics && { metrics }), ...(rules && { rules }), ...(types && { types }) }
+  const [types, defs] = [mergeTypes(a.types, b.types), mergeDefs(a.defs, b.defs)]
+  return {
+    ...out,
+    ...(metrics && { metrics }),
+    ...(rules && { rules }),
+    ...(types && { types }),
+    ...(defs && { defs })
+  }
 }
 
 /** Overrides merged left to right: objects one level deep, skipping explicit `undefined`, rules concatenated. */
@@ -57,7 +71,7 @@ export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Look.Override
   Array.reduce(overrides, look, (out, o) => {
     if (o === undefined) return out
     const light = mergeDefined(out.light, o.light)
-    const types = mergeTypes(out.types, o.types)
+    const [types, defs] = [mergeTypes(out.types, o.types), mergeDefs(out.defs, o.defs)]
     return {
       ...out,
       name: o.name ?? out.name,
@@ -68,7 +82,8 @@ export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Look.Override
       markers: mergeDefined(out.markers, o.markers),
       motion: mergeDefined(out.motion, o.motion),
       rules: [...out.rules, ...(o.rules ?? [])],
-      ...(types === undefined ? {} : { types })
+      ...(types === undefined ? {} : { types }),
+      ...(defs === undefined ? {} : { defs })
     }
   })
 
@@ -124,7 +139,7 @@ const redrawOf = (look: Look.Look) => ({
   types: look.types && Record.map(look.types, (o) => ({ ...pickRedraw(o), light: o.light, dark: o.dark }))
 })
 
-/** What work a look change needs: `layout`, `redraw`, `paint` (`Scene.repaint` palette only), or `none`. */
+/** What work a look change needs: `layout`, `redraw`, `paint` (`Scene.repaint`: the palette and the defs), or `none`. */
 export const affects = (before: Look.Look, after: Look.Look): "layout" | "redraw" | "paint" | "none" =>
   Patch.same(before, after)
     ? "none"

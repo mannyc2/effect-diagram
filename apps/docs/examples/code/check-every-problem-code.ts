@@ -310,6 +310,21 @@ export const cases: ReadonlyArray<Case> = [
         height: 60,
         href: "data:image/svg+xml;base64,PHN2Zy8+"
       }]))
+  },
+  {
+    code: "unknown-effect",
+    model: "a card that names a shadow its scene does not define, linted",
+    raise: () =>
+      Scene.lint(Scene.overlay(Scene.empty(200, 100), [{
+        _tag: "Rect",
+        id: "card",
+        role: "node",
+        x: 10,
+        y: 10,
+        width: 80,
+        height: 60,
+        paint: { fill: "surface", effect: "shadow-xl" }
+      }]))
   }
 ]
 

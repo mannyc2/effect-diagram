@@ -1,4 +1,4 @@
-ishikawa 834.3x649
+ishikawa 847.8x676
 accentLine #587dce #5b7ec8
 accentTint #eff4fd #1a2438
 border #808790 #6e757e
@@ -6,74 +6,76 @@ canvas #ffffff #111418
 edge #565e69 #989fa8
 surface #ffffff #191d23
 text #1a2028 #eceff2
-spine Path 232.7 338 386.4 338 540 338 693.6 338 fill=none stroke=edge strokeWidth=1.5
-spine#head Path 700.6 338 697.9 339.3 695.3 340.7 692.6 342 692.6 339.3 692.6 336.7 692.6 334 695.3 335.3 697.9 336.7 700.6 338 z fill=edge
-causes/The_model Path 663.5 331.7 629.4 263.5 595.2 195.2 561.1 127 fill=none stroke=edge strokeWidth=1.5
-causes/The_model#head Path 666.6 338 664.2 336.2 661.8 334.4 659.5 332.6 661.8 331.4 664.2 330.2 666.6 329.1 666.6 332 666.6 335 666.6 338 z fill=edge
-causes/too-large Path 652.9 310.5 646.9 310.5 640.9 310.5 634.9 310.5 fill=none stroke=edge strokeWidth=1.5
-causes/too-large#label Text 629.9 315.5 end "too-large" widths=62 font=14/500 "Geist ED" fill=text
-causes/cycle Path 639.4 283.5 633.4 283.5 627.4 283.5 621.4 283.5 fill=none stroke=edge strokeWidth=1.5
-causes/cycle#label Text 616.4 288.5 end "cycle" widths=35.5 font=14/500 "Geist ED" fill=text
-causes/unknown-field Path 625.9 256.5 619.9 256.5 613.9 256.5 607.9 256.5 fill=none stroke=edge strokeWidth=1.5
-causes/unknown-field#label Text 602.9 261.5 end "unknown-field" widths=97.1 font=14/500 "Geist ED" fill=text
-causes/missing-field Path 612.4 229.5 606.4 229.5 600.4 229.5 594.4 229.5 fill=none stroke=edge strokeWidth=1.5
-causes/missing-field#label Text 589.4 234.5 end "missing-field" widths=87.2 font=14/500 "Geist ED" fill=text
-causes/wrong-value Path 598.9 202.5 592.9 202.5 586.9 202.5 580.9 202.5 fill=none stroke=edge strokeWidth=1.5
-causes/wrong-value#label Text 575.9 207.5 end "wrong-value" widths=84 font=14/500 "Geist ED" fill=text
-causes/dangling-ref Path 585.4 175.5 579.4 175.5 573.4 175.5 567.4 175.5 fill=none stroke=edge strokeWidth=1.5
-causes/dangling-ref#label Text 562.4 180.5 end "dangling-ref" widths=82.7 font=14/500 "Geist ED" fill=text
-causes/duplicate-id Path 571.9 148.5 565.9 148.5 559.9 148.5 553.9 148.5 fill=none stroke=edge strokeWidth=1.5
-causes/duplicate-id#label Text 548.9 153.5 end "duplicate-id" widths=80.4 font=14/500 "Geist ED" fill=text
-causes/The_model#box Rect 517.4 97 87.4 30 r4 fill=surface stroke=border strokeWidth=1
-causes/The_model#label Text 561.1 117 middle "The model" widths=67.4 font=14/400 "Geist ED" fill=text
-causes/The_text Path 663.5 344.3 647.4 376.5 631.2 408.8 615.1 441 fill=none stroke=edge strokeWidth=1.5
-causes/The_text#head Path 666.6 338 666.6 341 666.6 344 666.6 346.9 664.2 345.8 661.8 344.6 659.5 343.4 661.8 341.6 664.2 339.8 666.6 338 z fill=edge
-causes/syntax Path 652.9 365.5 646.9 365.5 640.9 365.5 634.9 365.5 fill=none stroke=edge strokeWidth=1.5
-causes/syntax#label Text 629.9 370.5 end "syntax" widths=45.7 font=14/500 "Geist ED" fill=text
-causes/unsupported Path 639.4 392.5 633.4 392.5 627.4 392.5 621.4 392.5 fill=none stroke=edge strokeWidth=1.5
-causes/unsupported#label Text 616.4 397.5 end "unsupported" widths=85.3 font=14/500 "Geist ED" fill=text
-causes/lossy Path 625.9 419.5 619.9 419.5 613.9 419.5 607.9 419.5 fill=none stroke=edge strokeWidth=1.5
-causes/lossy#label Text 602.9 424.5 end "lossy" widths=35 font=14/500 "Geist ED" fill=text
-causes/The_text#box Rect 578 441 74.2 30 r4 fill=surface stroke=border strokeWidth=1
-causes/The_text#label Text 615.1 461 middle "The text" widths=54.2 font=14/400 "Geist ED" fill=text
-causes/Layout_rules Path 465.3 331.7 440.2 281.5 415 231.2 389.9 181 fill=none stroke=edge strokeWidth=1.5
-causes/Layout_rules#head Path 468.4 338 466 336.2 463.6 334.4 461.3 332.6 463.6 331.4 466 330.2 468.4 329.1 468.4 332 468.4 335 468.4 338 z fill=edge
-causes/unknown-engine Path 454.7 310.5 448.7 310.5 442.7 310.5 436.7 310.5 fill=none stroke=edge strokeWidth=1.5
-causes/unknown-engine#label Text 431.7 315.5 end "unknown-engine" widths=112 font=14/500 "Geist ED" fill=text
-causes/pin-against-flow Path 441.2 283.5 435.2 283.5 429.2 283.5 423.2 283.5 fill=none stroke=edge strokeWidth=1.5
-causes/pin-against-flow#label Text 418.2 288.5 end "pin-against-flow" widths=111.1 font=14/500 "Geist ED" fill=text
-causes/clash Path 427.7 256.5 421.7 256.5 415.7 256.5 409.7 256.5 fill=none stroke=edge strokeWidth=1.5
-causes/clash#label Text 404.7 261.5 end "clash" widths=35.5 font=14/500 "Geist ED" fill=text
-causes/unmet Path 414.2 229.5 408.2 229.5 402.2 229.5 396.2 229.5 fill=none stroke=edge strokeWidth=1.5
-causes/unmet#label Text 391.2 234.5 end "unmet" widths=42.7 font=14/500 "Geist ED" fill=text
-causes/unhonored Path 400.7 202.5 394.7 202.5 388.7 202.5 382.7 202.5 fill=none stroke=edge strokeWidth=1.5
-causes/unhonored#label Text 377.7 207.5 end "unhonored" widths=71.6 font=14/500 "Geist ED" fill=text
-causes/Layout_rules#box Rect 339.6 151 100.6 30 r4 fill=surface stroke=border strokeWidth=1
-causes/Layout_rules#label Text 389.9 171 middle "Layout rules" widths=80.6 font=14/400 "Geist ED" fill=text
-causes/Fitting_the_width Path 465.3 344.3 422.2 430.5 379 516.8 335.9 603 fill=none stroke=edge strokeWidth=1.5
-causes/Fitting_the_width#head Path 468.4 338 468.4 341 468.4 344 468.4 346.9 466 345.8 463.6 344.6 461.3 343.4 463.6 341.6 466 339.8 468.4 338 z fill=edge
-causes/form-changed Path 454.7 365.5 448.7 365.5 442.7 365.5 436.7 365.5 fill=none stroke=edge strokeWidth=1.5
-causes/form-changed#label Text 431.7 370.5 end "form-changed" widths=95.2 font=14/500 "Geist ED" fill=text
-causes/wrapped Path 441.2 392.5 435.2 392.5 429.2 392.5 423.2 392.5 fill=none stroke=edge strokeWidth=1.5
-causes/wrapped#label Text 418.2 397.5 end "wrapped" widths=58.6 font=14/500 "Geist ED" fill=text
-causes/too-narrow Path 427.7 419.5 421.7 419.5 415.7 419.5 409.7 419.5 fill=none stroke=edge strokeWidth=1.5
-causes/too-narrow#label Text 404.7 424.5 end "too-narrow" widths=75.1 font=14/500 "Geist ED" fill=text
-causes/text-floor Path 414.2 446.5 408.2 446.5 402.2 446.5 396.2 446.5 fill=none stroke=edge strokeWidth=1.5
-causes/text-floor#label Text 391.2 451.5 end "text-floor" widths=65.6 font=14/500 "Geist ED" fill=text
-causes/scrolls Path 400.7 473.5 394.7 473.5 388.7 473.5 382.7 473.5 fill=none stroke=edge strokeWidth=1.5
-causes/scrolls#label Text 377.7 478.5 end "scrolls" widths=44.6 font=14/500 "Geist ED" fill=text
-causes/omitted Path 387.2 500.5 381.2 500.5 375.2 500.5 369.2 500.5 fill=none stroke=edge strokeWidth=1.5
-causes/omitted#label Text 364.2 505.5 end "omitted" widths=52.3 font=14/500 "Geist ED" fill=text
-causes/overflow Path 373.7 527.5 367.7 527.5 361.7 527.5 355.7 527.5 fill=none stroke=edge strokeWidth=1.5
-causes/overflow#label Text 350.7 532.5 end "overflow" widths=59.2 font=14/500 "Geist ED" fill=text
-causes/moved-label Path 360.2 554.5 354.2 554.5 348.2 554.5 342.2 554.5 fill=none stroke=edge strokeWidth=1.5
-causes/moved-label#label Text 337.2 559.5 end "moved-label" widths=83.3 font=14/500 "Geist ED" fill=text
-causes/thinned-ticks Path 346.7 581.5 340.7 581.5 334.7 581.5 328.7 581.5 fill=none stroke=edge strokeWidth=1.5
-causes/thinned-ticks#label Text 323.7 586.5 end "thinned-ticks" widths=89.9 font=14/500 "Geist ED" fill=text
-causes/Fitting_the_width#box Rect 272 603 127.8 30 r4 fill=surface stroke=border strokeWidth=1
-causes/Fitting_the_width#label Text 335.9 623 middle "Fitting the width" widths=107.8 font=14/400 "Geist ED" fill=text
-causes/The_picture Path 257.6 331.7 210 236.5 162.4 141.2 114.7 46 fill=none stroke=edge strokeWidth=1.5
-causes/The_picture#head Path 260.7 338 258.3 336.2 256 334.4 253.6 332.6 256 331.4 258.3 330.2 260.7 329.1 260.7 332 260.7 335 260.7 338 z fill=edge
+spine Path 246.2 365 399.9 365 553.5 365 707.1 365 fill=none stroke=edge strokeWidth=1.5
+spine#head Path 714.1 365 711.4 366.3 708.8 367.7 706.1 369 706.1 366.3 706.1 363.7 706.1 361 708.8 362.3 711.4 363.7 714.1 365 z fill=edge
+causes/The_model Path 677 358.7 642.9 290.5 608.7 222.2 574.6 154 fill=none stroke=edge strokeWidth=1.5
+causes/The_model#head Path 680.1 365 677.7 363.2 675.3 361.4 673 359.6 675.3 358.4 677.7 357.2 680.1 356.1 680.1 359 680.1 362 680.1 365 z fill=edge
+causes/too-large Path 666.4 337.5 660.4 337.5 654.4 337.5 648.4 337.5 fill=none stroke=edge strokeWidth=1.5
+causes/too-large#label Text 643.4 342.5 end "too-large" widths=62 font=14/500 "Geist ED" fill=text
+causes/cycle Path 652.9 310.5 646.9 310.5 640.9 310.5 634.9 310.5 fill=none stroke=edge strokeWidth=1.5
+causes/cycle#label Text 629.9 315.5 end "cycle" widths=35.5 font=14/500 "Geist ED" fill=text
+causes/unknown-field Path 639.4 283.5 633.4 283.5 627.4 283.5 621.4 283.5 fill=none stroke=edge strokeWidth=1.5
+causes/unknown-field#label Text 616.4 288.5 end "unknown-field" widths=97.1 font=14/500 "Geist ED" fill=text
+causes/missing-field Path 625.9 256.5 619.9 256.5 613.9 256.5 607.9 256.5 fill=none stroke=edge strokeWidth=1.5
+causes/missing-field#label Text 602.9 261.5 end "missing-field" widths=87.2 font=14/500 "Geist ED" fill=text
+causes/wrong-value Path 612.4 229.5 606.4 229.5 600.4 229.5 594.4 229.5 fill=none stroke=edge strokeWidth=1.5
+causes/wrong-value#label Text 589.4 234.5 end "wrong-value" widths=84 font=14/500 "Geist ED" fill=text
+causes/dangling-ref Path 598.9 202.5 592.9 202.5 586.9 202.5 580.9 202.5 fill=none stroke=edge strokeWidth=1.5
+causes/dangling-ref#label Text 575.9 207.5 end "dangling-ref" widths=82.7 font=14/500 "Geist ED" fill=text
+causes/duplicate-id Path 585.4 175.5 579.4 175.5 573.4 175.5 567.4 175.5 fill=none stroke=edge strokeWidth=1.5
+causes/duplicate-id#label Text 562.4 180.5 end "duplicate-id" widths=80.4 font=14/500 "Geist ED" fill=text
+causes/The_model#box Rect 530.9 124 87.4 30 r4 fill=surface stroke=border strokeWidth=1
+causes/The_model#label Text 574.6 144 middle "The model" widths=67.4 font=14/400 "Geist ED" fill=text
+causes/The_text Path 677 371.3 660.9 403.5 644.7 435.8 628.6 468 fill=none stroke=edge strokeWidth=1.5
+causes/The_text#head Path 680.1 365 680.1 368 680.1 371 680.1 373.9 677.7 372.8 675.3 371.6 673 370.4 675.3 368.6 677.7 366.8 680.1 365 z fill=edge
+causes/syntax Path 666.4 392.5 660.4 392.5 654.4 392.5 648.4 392.5 fill=none stroke=edge strokeWidth=1.5
+causes/syntax#label Text 643.4 397.5 end "syntax" widths=45.7 font=14/500 "Geist ED" fill=text
+causes/unsupported Path 652.9 419.5 646.9 419.5 640.9 419.5 634.9 419.5 fill=none stroke=edge strokeWidth=1.5
+causes/unsupported#label Text 629.9 424.5 end "unsupported" widths=85.3 font=14/500 "Geist ED" fill=text
+causes/lossy Path 639.4 446.5 633.4 446.5 627.4 446.5 621.4 446.5 fill=none stroke=edge strokeWidth=1.5
+causes/lossy#label Text 616.4 451.5 end "lossy" widths=35 font=14/500 "Geist ED" fill=text
+causes/The_text#box Rect 591.5 468 74.2 30 r4 fill=surface stroke=border strokeWidth=1
+causes/The_text#label Text 628.6 488 middle "The text" widths=54.2 font=14/400 "Geist ED" fill=text
+causes/Layout_rules Path 478.8 358.7 453.7 308.5 428.5 258.2 403.4 208 fill=none stroke=edge strokeWidth=1.5
+causes/Layout_rules#head Path 481.9 365 479.5 363.2 477.1 361.4 474.8 359.6 477.1 358.4 479.5 357.2 481.9 356.1 481.9 359 481.9 362 481.9 365 z fill=edge
+causes/unknown-engine Path 468.2 337.5 462.2 337.5 456.2 337.5 450.2 337.5 fill=none stroke=edge strokeWidth=1.5
+causes/unknown-engine#label Text 445.2 342.5 end "unknown-engine" widths=112 font=14/500 "Geist ED" fill=text
+causes/pin-against-flow Path 454.7 310.5 448.7 310.5 442.7 310.5 436.7 310.5 fill=none stroke=edge strokeWidth=1.5
+causes/pin-against-flow#label Text 431.7 315.5 end "pin-against-flow" widths=111.1 font=14/500 "Geist ED" fill=text
+causes/clash Path 441.2 283.5 435.2 283.5 429.2 283.5 423.2 283.5 fill=none stroke=edge strokeWidth=1.5
+causes/clash#label Text 418.2 288.5 end "clash" widths=35.5 font=14/500 "Geist ED" fill=text
+causes/unmet Path 427.7 256.5 421.7 256.5 415.7 256.5 409.7 256.5 fill=none stroke=edge strokeWidth=1.5
+causes/unmet#label Text 404.7 261.5 end "unmet" widths=42.7 font=14/500 "Geist ED" fill=text
+causes/unhonored Path 414.2 229.5 408.2 229.5 402.2 229.5 396.2 229.5 fill=none stroke=edge strokeWidth=1.5
+causes/unhonored#label Text 391.2 234.5 end "unhonored" widths=71.6 font=14/500 "Geist ED" fill=text
+causes/Layout_rules#box Rect 353.1 178 100.6 30 r4 fill=surface stroke=border strokeWidth=1
+causes/Layout_rules#label Text 403.4 198 middle "Layout rules" widths=80.6 font=14/400 "Geist ED" fill=text
+causes/Fitting_the_width Path 478.8 371.3 435.7 457.5 392.5 543.8 349.4 630 fill=none stroke=edge strokeWidth=1.5
+causes/Fitting_the_width#head Path 481.9 365 481.9 368 481.9 371 481.9 373.9 479.5 372.8 477.1 371.6 474.8 370.4 477.1 368.6 479.5 366.8 481.9 365 z fill=edge
+causes/form-changed Path 468.2 392.5 462.2 392.5 456.2 392.5 450.2 392.5 fill=none stroke=edge strokeWidth=1.5
+causes/form-changed#label Text 445.2 397.5 end "form-changed" widths=95.2 font=14/500 "Geist ED" fill=text
+causes/wrapped Path 454.7 419.5 448.7 419.5 442.7 419.5 436.7 419.5 fill=none stroke=edge strokeWidth=1.5
+causes/wrapped#label Text 431.7 424.5 end "wrapped" widths=58.6 font=14/500 "Geist ED" fill=text
+causes/too-narrow Path 441.2 446.5 435.2 446.5 429.2 446.5 423.2 446.5 fill=none stroke=edge strokeWidth=1.5
+causes/too-narrow#label Text 418.2 451.5 end "too-narrow" widths=75.1 font=14/500 "Geist ED" fill=text
+causes/text-floor Path 427.7 473.5 421.7 473.5 415.7 473.5 409.7 473.5 fill=none stroke=edge strokeWidth=1.5
+causes/text-floor#label Text 404.7 478.5 end "text-floor" widths=65.6 font=14/500 "Geist ED" fill=text
+causes/scrolls Path 414.2 500.5 408.2 500.5 402.2 500.5 396.2 500.5 fill=none stroke=edge strokeWidth=1.5
+causes/scrolls#label Text 391.2 505.5 end "scrolls" widths=44.6 font=14/500 "Geist ED" fill=text
+causes/omitted Path 400.7 527.5 394.7 527.5 388.7 527.5 382.7 527.5 fill=none stroke=edge strokeWidth=1.5
+causes/omitted#label Text 377.7 532.5 end "omitted" widths=52.3 font=14/500 "Geist ED" fill=text
+causes/overflow Path 387.2 554.5 381.2 554.5 375.2 554.5 369.2 554.5 fill=none stroke=edge strokeWidth=1.5
+causes/overflow#label Text 364.2 559.5 end "overflow" widths=59.2 font=14/500 "Geist ED" fill=text
+causes/moved-label Path 373.7 581.5 367.7 581.5 361.7 581.5 355.7 581.5 fill=none stroke=edge strokeWidth=1.5
+causes/moved-label#label Text 350.7 586.5 end "moved-label" widths=83.3 font=14/500 "Geist ED" fill=text
+causes/thinned-ticks Path 360.2 608.5 354.2 608.5 348.2 608.5 342.2 608.5 fill=none stroke=edge strokeWidth=1.5
+causes/thinned-ticks#label Text 337.2 613.5 end "thinned-ticks" widths=89.9 font=14/500 "Geist ED" fill=text
+causes/Fitting_the_width#box Rect 285.5 630 127.8 30 r4 fill=surface stroke=border strokeWidth=1
+causes/Fitting_the_width#label Text 349.4 650 middle "Fitting the width" widths=107.8 font=14/400 "Geist ED" fill=text
+causes/The_picture Path 271.1 358.7 219 254.5 166.9 150.2 114.7 46 fill=none stroke=edge strokeWidth=1.5
+causes/The_picture#head Path 274.2 365 271.8 363.2 269.5 361.4 267.1 359.6 269.5 358.4 271.8 357.2 274.2 356.1 274.2 359 274.2 362 274.2 365 z fill=edge
+causes/unknown-effect Path 260.5 337.5 254.5 337.5 248.5 337.5 242.5 337.5 fill=none stroke=edge strokeWidth=1.5
+causes/unknown-effect#label Text 237.5 342.5 end "unknown-effect" widths=108.5 font=14/500 "Geist ED" fill=text
 causes/missing-image Path 247 310.5 241 310.5 235 310.5 229 310.5 fill=none stroke=edge strokeWidth=1.5
 causes/missing-image#label Text 224 315.5 end "missing-image" widths=97.7 font=14/500 "Geist ED" fill=text
 causes/outside-safe-area Path 233.5 283.5 227.5 283.5 221.5 283.5 215.5 283.5 fill=none stroke=edge strokeWidth=1.5
@@ -96,5 +98,5 @@ causes/low-contrast Path 125.5 67.5 119.5 67.5 113.5 67.5 107.5 67.5 fill=none s
 causes/low-contrast#label Text 102.5 72.5 end "low-contrast" widths=86.5 font=14/500 "Geist ED" fill=text
 causes/The_picture#box Rect 68.1 16 93.3 30 r4 fill=surface stroke=border strokeWidth=1
 causes/The_picture#label Text 114.7 36 middle "The picture" widths=73.3 font=14/400 "Geist ED" fill=text
-effect Rect 700.6 314 117.7 48 r24 fill=accentTint stroke=accentLine strokeWidth=1
-effect#label Text 759.5 343 middle "A problem" widths=69.7 font=14/600 "Geist ED" fill=text
+effect Rect 714.1 341 117.7 48 r24 fill=accentTint stroke=accentLine strokeWidth=1
+effect#label Text 773 370 middle "A problem" widths=69.7 font=14/600 "Geist ED" fill=text

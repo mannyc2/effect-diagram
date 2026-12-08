@@ -115,21 +115,32 @@ export const segmentsOf = (o: Outline) => Math.max(0, Math.floor((o.points.lengt
 const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box =>
   m._tag === "Rect" || m._tag === "Image" ? m : m._tag === "Text" ? textBox(m) : { ...m, width: m.size, height: m.size }
 
+/** An ellipse's outline, clockwise from its right, a cubic per quarter. */
+const ellipseOutline = (cx: number, cy: number, rx: number, ry: number): Array<number> => {
+  const [kx, ky] = [rx * K, ry * K]
+  // dprint-ignore: one quarter per line
+  return [cx + rx, cy,
+    cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry,
+    cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy,
+    cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry,
+    cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy]
+}
+
+/** A clip as an outline, in the space of what it cuts. */
+export const clipOutline = (c: Scene.ClipShape): Outline =>
+  c._tag === "Outline"
+    ? c.outline
+    : c._tag === "Rect"
+    ? { points: rectOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), closed: true }
+    : { points: ellipseOutline(c.cx, c.cy, Math.max(0, c.rx), Math.max(0, c.ry)), closed: true }
+
 /** Any mark as an outline with `segments` cubic segments, for morphing; rectangles keep their round corners. */
 export const outline = (mark: Mark, segments?: number): Outline => {
   let points: Array<number> = []
   let closed = true
   if (mark._tag === "Path") [points, closed] = [[...mark.outline.points], mark.outline.closed]
-  else if (mark._tag === "Ellipse") {
-    const { cx, cy, rx, ry } = mark
-    const [kx, ky] = [rx * K, ry * K]
-    // dprint-ignore: one quarter per line
-    points = [cx + rx, cy,
-      cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry,
-      cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy,
-      cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry,
-      cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy]
-  } else {
+  else if (mark._tag === "Ellipse") points = ellipseOutline(mark.cx, mark.cy, mark.rx, mark.ry)
+  else {
     const b = square(mark)
     points = rectOutline(
       b.x,
@@ -181,25 +192,55 @@ export const flatten = (o: Outline, t?: Matrix, fine?: (cubic: ReadonlyArray<num
   return out
 }
 
-interface Flat {
+export interface Flat {
   readonly points: ReadonlyArray<number>
   readonly closed: boolean
   readonly box: Box
 }
 const flats = /*#__PURE__*/ new WeakMap<Mark, Flat>()
+const clipFlats = /*#__PURE__*/ new WeakMap<Mark, Flat>()
+
+/** An outline as a polyline through a map, with its box. */
+export const flatOf = (o: Outline, t: Matrix | undefined): Flat => {
+  const points = flatten(o, t)
+  return { points, closed: o.closed, box: boxOf(points) }
+}
 
 export const flat = (mark: Mark): Flat => {
   const known = flats.get(mark)
   if (known !== undefined) return known
-  const o = mark._tag === "Path" ? mark.outline : outline(mark)
-  const points = flatten(o, mark.transform)
-  const out = { points, closed: o.closed, box: boxOf(points) }
+  const out = flatOf(mark._tag === "Path" ? mark.outline : outline(mark), mark.transform)
   flats.set(mark, out)
   return out
 }
 
-export const boxed = (m: Mark): Box =>
-  m.transform !== undefined || m._tag === "Path" || m._tag === "Ellipse" ? flat(m).box : square(m)
+/** A mark's clip where it is drawn, through its map; none when it is not cut. Kept per mark. */
+export const clipFlat = (m: Mark): Flat | undefined => {
+  if (m.clip === undefined) return undefined
+  const known = clipFlats.get(m)
+  if (known !== undefined) return known
+  const out = flatOf({ ...clipOutline(m.clip), closed: true }, m.transform)
+  clipFlats.set(m, out)
+  return out
+}
+
+/** Where two boxes meet: a box with no width or no height where they do not. */
+export const meet = (a: Box, b: Box): Box => {
+  const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)]
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(a.x + a.width, b.x + b.width) - x),
+    height: Math.max(0, Math.min(a.y + a.height, b.y + b.height) - y)
+  }
+}
+
+/** The box of what a mark draws: its shape's, where its clip cuts it. */
+export const boxed = (m: Mark): Box => {
+  const own = m.transform !== undefined || m._tag === "Path" || m._tag === "Ellipse" ? flat(m).box : square(m)
+  const clip = m.clip === undefined ? undefined : clipFlat(m)
+  return clip === undefined ? own : meet(own, clip.box)
+}
 
 export const bounds = (marks: ReadonlyArray<Mark>): Box => {
   const corners = cornersOf(Array.filter(Array.map(marks, (m) => boxed(m)), (b) => finite(b)))
@@ -221,9 +262,18 @@ export const inside = (p: ReadonlyArray<number>, x: number, y: number): boolean 
   return odd
 }
 
-/** The distance from a point to a mark's outline as drawn; 0 inside a closed shape, unless `edge` asks for its edge's. */
+/**
+ * The distance from a point to a mark's outline as drawn; 0 inside a closed shape, unless `edge` asks for its edge's.
+ * A cut mark's is the farther of its outline's and its clip's: a point its clip hides is as far as the clip's edge.
+ */
 export const distance = (mark: Mark, at: Point, edge = false): number => {
-  const { closed, points: p } = flat(mark)
+  const own = flatDistance(flat(mark), at, edge)
+  const clip = mark.clip === undefined ? undefined : clipFlat(mark)
+  return clip === undefined ? own : Math.max(own, flatDistance(clip, at, false))
+}
+
+/** The distance from a point to a polyline; 0 inside a closed one, unless `edge` asks for its edge's. */
+export const flatDistance = ({ closed, points: p }: Flat, at: Point, edge: boolean): number => {
   if (!edge && closed && inside(p, at.x, at.y)) return 0
   let d = p.length >= 2 ? Math.hypot(at.x - (p[0] ?? 0), at.y - (p[1] ?? 0)) : Infinity
   for (let i = 0; i + 3 < p.length; i += 2) {

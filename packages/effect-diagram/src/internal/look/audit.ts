@@ -112,15 +112,47 @@ const auditSizes = (metrics: Look.Metrics, out: Array<Problem.Problem>): void =>
   }
 }
 
-/** The names a look's rules use: its colours (a token or CSS), its shapes and its line ends. */
+/** Whether a colour reads: a token of the look or a CSS colour. */
+const reads = (look: Look.Look, v: string) => colorOf(look.light, v) !== undefined || Option.isSome(Color.rgba(v))
+
+/** The colours of the look's defs, each a token of the look or a CSS colour. */
+const auditDefs = (look: Look.Look, out: Array<Problem.Problem>): void => {
+  const check = (v: string | undefined, at: string) => {
+    if (v !== undefined && !reads(look, v)) {
+      out.push(problem("wrong-value", at, `${v} is neither a token of the look nor a CSS colour`, {}))
+    }
+  }
+  for (const [name, f] of Record.toEntries(look.defs?.fills ?? {})) {
+    const at = `/defs/fills/${name}`
+    if (f._tag === "Pattern") {
+      check(f.color, `${at}/color`)
+      check(f.background, `${at}/background`)
+    } else Array.forEach(f.stops, (s, k) => check(s.color, `${at}/stops/${k}/color`))
+  }
+  for (const [name, e] of Record.toEntries(look.defs?.effects ?? {})) {
+    const at = `/defs/effects/${name}`
+    if (e._tag === "Shadow" || e._tag === "Glow" || e._tag === "Sticker") check(e.color, `${at}/color`)
+    if (e._tag === "Sticker") check(e.shadow?.color, `${at}/shadow/color`)
+    if (e._tag === "Grain") check(e.color, `${at}/color`)
+  }
+}
+
+/** The names a look's rules use: its colours (a token, CSS or a def), its effects, its shapes and its line ends. */
 const auditRules = (look: Look.Look, out: Array<Problem.Problem>): void => {
   const colorKeys = Array.filter(Struct.keys(look.light), (k) => Predicate.isString(look.light[k]))
+  const [fills, effects] = [look.defs?.fills ?? {}, look.defs?.effects ?? {}]
   Array.forEach(look.rules, (rule, i) => {
+    for (const e of rule.set.effect === undefined ? [] : Array.ensure(rule.set.effect)) {
+      if (!Record.has(effects, e)) {
+        const at = `/rules/${i}/set/effect`
+        out.push(problem("unknown-effect", at, `${e} is not defined by the look`, { expected: Record.keys(effects) }))
+      }
+    }
     for (const f of ["shape", "head", "tail", "fill", "stroke", "color"] as const) {
       const [v, at] = [rule.set[f], `/rules/${i}/set/${f}`]
       if (v === undefined) continue
       if (f === "fill" || f === "stroke" || f === "color") {
-        if (colorOf(look.light, v) !== undefined || Option.isSome(Color.rgba(v))) continue
+        if (reads(look, v) || (f === "fill" && Record.has(fills, v))) continue
         const guess = Option.getOrUndefined(Problem.suggest(v, colorKeys))
         out.push(problem("wrong-value", at, `${v} is neither a token of the look nor a CSS colour`, {}, guess))
       } else {
@@ -140,6 +172,7 @@ export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
   for (const [scheme, p] of schemesOf(look)) auditPalette(scheme, p, out)
   auditSizes(look.metrics, out)
   auditRules(look, out)
+  auditDefs(look, out)
   // Each type's refinements audited as the look that type sees, saying only what the base did not.
   const baseLen = look.rules.length
   const baseSeen = new Set(Array.map(out, (p) => `${p.at}\u0000${p.message}`))

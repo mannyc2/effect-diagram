@@ -7,6 +7,8 @@ import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as Part from "../../Part.ts"
 import * as Text from "../../Text.ts"
+import * as Defs from "../scene/defs.ts"
+import type * as Scene from "../scene/sceneTypes.ts"
 
 /** One step of the type scale: size and line height in px, and weight. */
 export interface TypeStep {
@@ -133,6 +135,10 @@ export const Style = /*#__PURE__*/ (() =>
     hidden: opt(Schema.Boolean),
     /** Text colour (Mermaid's `color:`). */
     color: opt(Schema.String),
+    /** Effects by name in the look's `defs.effects`, on a part's shapes and lines: a shadow, a sticker, a glow. */
+    effect: opt(Defs.EffectNames),
+    /** How a part's shapes and lines mix with what is under them. */
+    blend: opt(Defs.BlendMode),
     /** Text fields: applied before measuring. */
     size: opt(Schema.Literals(["caption", "body", "label", "heading", "title"])),
     weight: opt(Schema.Literals([400, 500, 600, 700])),
@@ -151,7 +157,10 @@ export interface Motion {
   readonly easing: "linear" | "ease" | "ease-in-out" | "spring"
 }
 
-/** A look. */
+/**
+ * A look. Its `defs` name gradients and patterns a fill may name instead of a colour, and effects a rule's `effect`
+ * names; their colours are tokens or CSS colours, so the dark palette repaints them too.
+ */
 export interface Look {
   readonly name: string
   readonly metrics: Metrics
@@ -164,6 +173,7 @@ export interface Look {
   readonly rules: ReadonlyArray<Rule>
   /** Per-type refinements, by type name. */
   readonly types?: Readonly<Record<string, Override>> | undefined
+  readonly defs?: Scene.Defs | undefined
 }
 
 /** What a model's `look` field, a file, Mermaid front matter or an LLM writes: any field, one level deep. */
@@ -177,6 +187,8 @@ export interface Override {
   readonly motion?: Partial<Motion>
   readonly rules?: ReadonlyArray<Rule>
   readonly types?: Readonly<Record<string, Override>>
+  /** Merged by name: a def given here replaces the look's of that name. */
+  readonly defs?: Scene.Defs
 }
 
 /** What `derive` builds a look from: one brand colour, and optionally a name, a background, a font, a density and rules. */
@@ -229,7 +241,7 @@ const codecs = () => {
       minText: may(floor), maxWidth: may(maxWidth), readingWidth: may(room)
     })),
     light: part(palette), dark: part(palette), shapes: may(shapes), markers: may(markers),
-    motion: part(motion), rules: may(rules)
+    motion: part(motion), rules: may(rules), defs: may(Defs.Defs)
   }).annotate({ identifier: "LookOverride" })
   const look = Schema.Struct({
     name: str, metrics: Schema.Struct({
@@ -237,7 +249,7 @@ const codecs = () => {
       readingWidth: room
     }),
     light: palette, dark: Schema.optional(palette), shapes, markers, motion, rules,
-    types: Schema.optional(Schema.Record(str, override))
+    types: Schema.optional(Schema.Record(str, override)), defs: Schema.optional(Defs.Defs)
   }).annotate({ identifier: "Look" })
   return { look: () => look, override: () => override }
 }

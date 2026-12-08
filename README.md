@@ -65,7 +65,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Kernel`        | layout run in time slices, under a `Kernel.Budget`                                                                                |
 | `effect-diagram/Part`          | a model's collections of parts and the references between them                                                                    |
 | `effect-diagram/Patch`         | RFC 6902 JSON Patches: every fix, edit, drop and undo                                                                             |
-| `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 34 built-in codes                                                  |
+| `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 35 built-in codes                                                  |
 | `effect-diagram/Mermaid`       | Mermaid text in and out: `read`, `write`, `make`                                                                                  |
 | `effect-diagram/Grammar`       | line grammars that read and write, as Mermaid's readers and the line form use                                                     |
 | `effect-diagram/Types`         | every built-in type by its folder, its Mermaid codec and grammar; `all` to serve or read them all                                 |

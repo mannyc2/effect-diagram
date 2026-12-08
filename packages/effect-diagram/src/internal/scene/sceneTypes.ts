@@ -9,6 +9,7 @@ export type Role = (typeof Part.MARK_ROLES)[number]
 
 /** Paint. Colours are token names resolved through the scene's palette, or CSS colours. */
 export interface Paint {
+  /** A colour, or the name of a gradient or pattern in the scene's `defs.fills`. */
   readonly fill?: string | undefined
   readonly stroke?: string | undefined
   readonly strokeWidth?: number | undefined
@@ -16,6 +17,132 @@ export interface Paint {
   readonly opacity?: number | undefined
   readonly head?: string | undefined
   readonly tail?: string | undefined
+  /** Effects by name in the scene's `defs.effects`, applied in order: shadows, a sticker's outline, glow, blur, grain. */
+  readonly effect?: string | ReadonlyArray<string> | undefined
+  /** How the mark mixes with what is drawn under it. */
+  readonly blend?: BlendMode | undefined
+}
+
+/** One colour of a gradient: where along it (0 to 1), its colour (a token or a CSS colour), and how much shows. */
+export interface Stop {
+  readonly offset: number
+  readonly color: string
+  readonly opacity?: number | undefined
+}
+
+/** The tiles a pattern repeats: dots, a grid, lines one way (hatch) or both (cross), bands, or a path of its own. */
+export type PatternKind = "dots" | "grid" | "hatch" | "cross" | "stripes" | "custom"
+
+/**
+ * A paint a fill names instead of a colour: a gradient across the box it fills, or a pattern tiled over the drawing.
+ * Its colours are tokens or CSS colours, so a dark palette repaints it as it repaints every colour.
+ */
+export type FillDef =
+  | {
+    readonly _tag: "LinearGradient"
+    /** Degrees clockwise from left to right, across the box as if it were square: 90 runs down, 45 corner to corner. */
+    readonly angle: number
+    readonly stops: ReadonlyArray<Stop>
+  }
+  | {
+    readonly _tag: "RadialGradient"
+    /** The centre and the radius as shares of the box: 0.5 each unless given. */
+    readonly cx?: number | undefined
+    readonly cy?: number | undefined
+    readonly r?: number | undefined
+    readonly stops: ReadonlyArray<Stop>
+  }
+  | {
+    readonly _tag: "Pattern"
+    readonly kind: PatternKind
+    /** The tile's side in px. */
+    readonly size: number
+    readonly color: string
+    /** The tile's ground; none shows what is under it. */
+    readonly background?: string | undefined
+    /** The width of a grid's, a hatch's or a cross's lines (1 unless given). */
+    readonly strokeWidth?: number | undefined
+    /** Degrees the tiles turn: hatch, cross and stripes lean 45 unless given. */
+    readonly angle?: number | undefined
+    readonly opacity?: number | undefined
+    /** A custom tile's shape: SVG path data in the tile's px, filled with `color`. */
+    readonly path?: string | undefined
+  }
+
+/** A shadow cast by what is drawn: moved `dx`, `dy`, grown by `spread` and blurred by `blur` (px, the blur's sigma). */
+export interface Shadow {
+  readonly _tag: "Shadow"
+  readonly dx: number
+  readonly dy: number
+  /** 0 for a crisp shadow. */
+  readonly blur: number
+  readonly spread?: number | undefined
+  readonly color: string
+  readonly opacity?: number | undefined
+}
+
+/** A die-cut outline `width` px around whatever is drawn, a picture's own shape or words included. */
+export interface Sticker {
+  readonly _tag: "Sticker"
+  readonly width: number
+  readonly color: string
+  /** A shadow the outline casts. */
+  readonly shadow?: Omit<Shadow, "_tag"> | undefined
+}
+
+/** Light around what is drawn, or inside its edge (`inner`). */
+export interface Glow {
+  readonly _tag: "Glow"
+  readonly blur: number
+  readonly color: string
+  readonly opacity?: number | undefined
+  readonly inner?: boolean | undefined
+}
+
+/** What is drawn, blurred by `radius` px (the blur's sigma). */
+export interface Blur {
+  readonly _tag: "Blur"
+  readonly radius: number
+}
+
+/**
+ * Grain over what is drawn, about `size` px (1 unless given) and the same per `seed`: specks of `color` as strong as
+ * `amount` (0 to 1), paper's grain; or, with no colour, film's, lightening and darkening what is drawn by `amount`,
+ * in grey when `monochrome`.
+ */
+export interface Grain {
+  readonly _tag: "Grain"
+  readonly amount: number
+  readonly size?: number | undefined
+  /** The specks' colour, a token or a CSS colour. */
+  readonly color?: string | undefined
+  readonly monochrome?: boolean | undefined
+  readonly seed?: number | undefined
+}
+
+/** What an effect does to what a mark or a group draws. */
+export type EffectDef = Shadow | Sticker | Glow | Blur | Grain
+
+/** A shape a mark or a group is cut to, in its own coordinates (those of its geometry, inside its transform). */
+export type ClipShape =
+  | {
+    readonly _tag: "Rect"
+    readonly x: number
+    readonly y: number
+    readonly width: number
+    readonly height: number
+    readonly radius?: number | undefined
+  }
+  | { readonly _tag: "Ellipse"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number }
+  | { readonly _tag: "Outline"; readonly outline: Outline }
+
+/** How what is drawn mixes with what is under it. */
+export type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "soft-light"
+
+/** Paints and effects by name: a look's, and in a scene the ones its marks and groups name. */
+export interface Defs {
+  readonly fills?: Readonly<Record<string, FillDef>> | undefined
+  readonly effects?: Readonly<Record<string, EffectDef>> | undefined
 }
 
 /** An outline as flat cubic Bezier segments: x0 y0 then (c1x c1y c2x c2y x y) per segment. */
@@ -68,6 +195,11 @@ export interface Group {
   /** Applied before the pose, which turns about the box of what the group holds with this applied. */
   readonly transform?: Matrix | undefined
   readonly opacity?: number | undefined
+  /** The shape the group's marks are cut to, in the group's own coordinates. */
+  readonly clip?: ClipShape | undefined
+  /** Effects by name in the scene's `defs.effects`, on all the group draws at once: one shadow for a polaroid. */
+  readonly effect?: string | ReadonlyArray<string> | undefined
+  readonly blend?: BlendMode | undefined
 }
 
 export interface Base {
@@ -94,6 +226,8 @@ export interface Base {
   readonly link?: string | undefined
   /** Applied after layout (`deform`), never by it: writers emit it as `transform`, and hit-testing inverts it. */
   readonly transform?: Matrix | undefined
+  /** The shape the mark is cut to, in the coordinates of its geometry: nothing outside it draws or takes a press. */
+  readonly clip?: ClipShape | undefined
 }
 
 export interface Rect extends Base {
@@ -269,4 +403,6 @@ export interface Scene {
   readonly groups?: ReadonlyArray<Group> | undefined
   /** Where the camera looks: the map from the drawing (the world) to the screen, for every group in the world. */
   readonly camera?: Matrix | undefined
+  /** The gradients, patterns and effects the marks and groups name, as the look defines them. */
+  readonly defs?: Defs | undefined
 }

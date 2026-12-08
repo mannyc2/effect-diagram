@@ -11,7 +11,9 @@
  *
  * The views paint inline (`fill:var(--ed-accent,#3764cd)`, both schemes through `light-dark()` for `auto` and
  * `attribute`), not with classes in a `style` element: happy-dom fails to hydrate one inside an `svg` (s1 F7; Chrome
- * 158 hydrates it). A live session rides in the props through `Schema.declare`, never serialized, and the Model is
+ * 158 hydrates it). Gradients, patterns, filters and clips sit in the view's own `<defs>`, each id (`ed-fx-…`) a
+ * hash of what it draws with its colours resolved, so views on one page share a definition only where they draw the
+ * same, and a dark view never takes a light one's. A live session rides in the props through `Schema.declare`, never serialized, and the Model is
  * a change counter, the view's zoom and how far a build has played: hydration ships no scene. One element takes one
  * mount, so one mount on the board's box takes the pointer, the wheel, a pinch and the box's size.
  *
@@ -29,6 +31,7 @@ import type { View } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
 import type * as Board from "../Board.ts"
 import * as Diagram from "../Diagram.ts"
+import * as Digest from "../Digest.ts"
 import { pressedAt, type Viewed, viewOf } from "../internal/board/board.ts"
 import { mainMarks } from "../internal/board/drag.ts"
 import { num, safeHref } from "../internal/scene/svg.ts"
@@ -42,6 +45,18 @@ import {
 } from "../internal/scene/svg.ts"
 import { safeText, stack } from "../internal/scene/svg.ts"
 import type { DescribedMark } from "../internal/scene/svg.ts"
+import {
+  clipNode,
+  drawnBy,
+  effectsOf,
+  fillNode,
+  fillOf,
+  filterNode,
+  strokeOf,
+  styledMark,
+  writeNode
+} from "../internal/scene/svgDefs.ts"
+import type { Colour, DefNode } from "../internal/scene/svgDefs.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
 import type * as Png from "../Png.ts"
@@ -71,6 +86,12 @@ const attrThemeStyle = <Msg>(h: Html.H<Msg>, scheme: Look.Scheme | undefined) =>
 interface Paints {
   readonly palette: Scene.Scene["palette"]
   readonly scheme: Look.Scheme
+  /** The scene's gradients, patterns and effects. */
+  readonly defs?: Scene.Defs | undefined
+  /** What the view defines, by id, for its `<defs>`. */
+  readonly defined?: Map<string, DefNode> | undefined
+  /** Each gradient's and pattern's `url()`, by the name a fill gives it. */
+  readonly fills?: ReadonlyMap<string, string> | undefined
 }
 
 /** A token through its variable, the scheme's safe colour the fallback; `auto`/`attribute` use `light-dark()`. */
@@ -94,17 +115,27 @@ const paletteOf = (p: Paints, k: string | undefined) =>
 const safePaint = (v: string | undefined, allowNone = false): string | undefined =>
   v !== undefined && ((allowNone && v === "none") || safeCssValue(v)) ? v : undefined
 
+/**
+ * A fill as painted: a token inline through its swatch, else an attribute, the `url()` of a gradient or a pattern it
+ * names (a name the defs hold shadows a token) or a safe literal.
+ */
+const fillPaint = (p: Paints, f: string | undefined) => {
+  const named = f === undefined ? undefined : p.fills?.get(f)
+  if (named !== undefined) return { swatch: undefined, attr: named }
+  const swatch = paletteOf(p, f)
+  return { swatch, attr: swatch ? undefined : safePaint(f, true) }
+}
+
 /** A mark's paint: tokens inline, safe literals as attributes, matching `Svg.ts` validation (#17). */
 const paintOf = (p: Paints, m: Scene.Mark, fill: string | undefined, fade: number) => {
   const { dash, fill: mf, opacity: mo = 1, stroke: ms, strokeWidth = 1 } = m.paint ?? {}
   const [f, s] = [mf ?? fill, ms === "none" ? undefined : ms]
-  const [fs, ss] = [paletteOf(p, f), paletteOf(p, s)]
-  const [safeFill, safeStroke] = [safePaint(f, true), safePaint(s)]
+  const [{ swatch: fs, attr: fillAttr }, ss, safeStroke] = [fillPaint(p, f), paletteOf(p, s), safePaint(s)]
   const css = [fs && f && `fill:${colour(p, f, fs)}`, ss && s && `stroke:${colour(p, s, ss)}`].filter(Boolean).join(";")
   const opacity = mo * fade
   return {
     style: css || undefined,
-    fill: fs ? undefined : safeFill,
+    fill: fillAttr,
     stroke: ss ? undefined : safeStroke,
     "stroke-width": (ss ?? safeStroke) !== undefined ? num(strokeWidth) : undefined,
     "stroke-dasharray": dash?.map(num).join(" ") || undefined,
@@ -114,6 +145,74 @@ const paintOf = (p: Paints, m: Scene.Mark, fill: string | undefined, fade: numbe
 }
 
 const matrix = (t: Scene.Matrix) => `matrix(${t.map(num).join(" ")})`
+
+/** A definition's colour inline, as a mark's: a token through its variable, a safe literal as it is. */
+const colourStyle = (p: Paints, c: Colour): string | undefined => {
+  if (c.value === "none") return `${c.property}:none`
+  // A tile painted with a gradient or a pattern could name its own: it takes no paint.
+  if ((c.property === "fill" || c.property === "stroke") && fillOf(p.defs, c.value) !== undefined) return undefined
+  const s = paletteOf(p, c.value)
+  const v = s === undefined ? safePaint(c.value) : colour(p, c.value, s)
+  return v === undefined ? undefined : `${c.property}:${v}`
+}
+
+/**
+ * A definition the view writes once in its `<defs>`: its id. Ids on a page are shared by every view on it, so each
+ * is a hash of what it draws, its colours resolved: two views share one only where it draws the same.
+ */
+const defineIn = (p: Paints, n: DefNode): string => {
+  const id = `ed-fx-${
+    Digest.ofLong(writeNode(n, (c) => {
+      const style = colourStyle(p, c)
+      return style === undefined ? "" : ` style="${style}"`
+    }))
+  }`
+  p.defined?.set(id, n)
+  return id
+}
+
+/** A scene's paints: its palette in a scheme, and each gradient and pattern defined, by the name a fill gives it. */
+const paintsOf = (scene: Scene.Scene, scheme: Look.Scheme): Paints => {
+  const p: Paints = { palette: scene.palette, scheme, defs: scene.defs, defined: new Map() }
+  const fills = scene.defs?.fills
+  if (fills === undefined) return p
+  return {
+    ...p,
+    fills: new Map(Object.entries(fills).map(([name, def]) => [name, `url(#${defineIn(p, fillNode(def))})`]))
+  }
+}
+
+/** A definition as an element, its colours inline. */
+const defElement = <Msg>(h: Html.H<Msg>, p: Paints, n: DefNode, id?: string): View.ContainerBuilder<Msg> =>
+  h.el(n.tag).attrs({ ...n.attrs, id, style: n.colour === undefined ? undefined : colourStyle(p, n.colour) })
+    .children((n.children ?? []).map((c) => defElement(h, p, c)))
+
+/** What is drawn, inside its filter and its blend when it takes either. */
+const wrapIn = <Msg>(
+  h: Html.H<Msg>,
+  p: Paints,
+  inner: View.Content<Msg>,
+  filter: DefNode | undefined,
+  blend: Scene.BlendMode | undefined
+) =>
+  filter === undefined && (blend === undefined || blend === "normal") ? undefined : h.g.attrs({
+    filter: filter === undefined ? undefined : `url(#${defineIn(p, filter)})`,
+    style: blend === undefined || blend === "normal" ? undefined : `mix-blend-mode:${blend}`
+  }).children(inner)
+
+/**
+ * A mark cut to its clip, with its effects and blend, as `Svg.ts` draws it: the clip inside its map, the effects and
+ * the blend outside it; none when it takes none of them. `el` is the mark, drawn without its map when it is cut.
+ */
+const styledOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, el: View.Content<Msg>) => {
+  const clipped = m.clip === undefined ? undefined : h.g.attrs({
+    transform: m.transform && matrix(m.transform),
+    "clip-path": `url(#${defineIn(p, clipNode(m.clip))})`
+  }).children(el)
+  const effects = effectsOf(p.defs, m.paint?.effect)
+  const filter = effects.length === 0 ? undefined : filterNode(effects, Scene.bounds([m]), strokeOf(m))
+  return wrapIn(h, p, clipped ?? el, filter, m.paint?.blend) ?? clipped
+}
 
 /** How the live board marks a part: faded by a pin, draggable, or in a presenter state. */
 interface Marking {
@@ -194,11 +293,14 @@ interface Options {
 
 const linkedMark = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, o: Options) => {
   const state = o.state?.get(m.id) ?? (m.part === undefined ? undefined : o.parts?.get(m.part))
-  const node = markOf(h, p, m, face, o.live?.marking).attr("data-state", state)
+  const styled = styledMark(m)
+  const own = styled && m.clip !== undefined ? { ...m, transform: undefined } : m
+  const node = markOf(h, p, own, face, o.live?.marking).attr("data-state", state)
+  const drawn = (styled ? styledOf(h, p, m, node) : undefined) ?? node
   const href = m.link === undefined ? undefined : safeHref(m.link)
   return href === undefined
-    ? node.key(m.id)
-    : h.a.key(m.id).attrs({ href: safeText(href), rel: "noopener" }).children(node)
+    ? drawn.key(m.id)
+    : h.a.key(m.id).attrs({ href: safeText(href), rel: "noopener" }).children(drawn)
 }
 
 /**
@@ -223,12 +325,19 @@ const nodesOf = <Msg>(
       case "Camera":
         return h.g.key(run("ed-camera")).attrs({ "data-camera": "", transform: matrix(n.transform) })
           .children(nodesOf(h, p, n.children, face, o, seen))
-      case "Group":
-        return h.g.key(run(`ed-group:${n.id}`)).attrs({
+      case "Group": {
+        const key = run(`ed-group:${n.id}`)
+        const inner = h.g.attrs({
           "data-group": safeText(n.id),
           transform: n.transform && matrix(n.transform),
-          opacity: n.opacity === undefined ? undefined : num(n.opacity)
+          opacity: n.opacity === undefined ? undefined : num(n.opacity),
+          "clip-path": n.clip === undefined ? undefined : `url(#${defineIn(p, clipNode(n.clip))})`
         }).children(nodesOf(h, p, n.children, face, o, seen))
+        if (n.effect === undefined && n.blend === undefined) return inner.key(key)
+        const drawn = drawnBy(n.children, n.transform)
+        const filter = filterNode(effectsOf(p.defs, n.effect), drawn.box, drawn.stroke)
+        return (wrapIn(h, p, inner, filter, n.blend) ?? inner).key(key)
+      }
       case "Layer":
         return h.g.key(run(`ed-layer:${n.id}`)).attrs({ "data-layer": safeText(n.id) })
           .children(nodesOf(h, p, n.children, face, o, seen))
@@ -239,8 +348,24 @@ const nodesOf = <Msg>(
     }
   })
 
+/** What the view defined, once each, by id; none when it defined nothing. */
+const defsOf = <Msg>(h: Html.H<Msg>, p: Paints) =>
+  p.defined === undefined || p.defined.size === 0
+    ? undefined
+    : h.el("defs").key("ed-defs").children([...p.defined].map(([id, n]) => defElement(h, p, n, id).key(id)))
+
+/** The canvas, in its colour or in the gradient or pattern the defs name `canvas`. */
+const canvasOf = <Msg>(h: Html.H<Msg>, p: Paints, canvas: Scene.Swatch) => {
+  const named = p.fills?.get("canvas")
+  return h.rect.attrs(
+    named === undefined
+      ? { width: "100%", height: "100%", style: `fill:${colour(p, "canvas", canvas)}` }
+      : { width: "100%", height: "100%", fill: named }
+  )
+}
+
 const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
-  const p: Paints = { palette: scene.palette, scheme: o.scheme ?? "light" }
+  const p = paintsOf(scene, o.scheme ?? "light")
   const face = scene.marks.find((m): m is Scene.Text => m._tag === "Text")?.font.family ?? ""
   const live = o.live
   const marks = nodesOf(h, p, Scene.nested(scene), face, o, new Map())
@@ -278,8 +403,8 @@ const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   }).children(
     h.el("title").children(title),
     o.desc !== false && scene.description !== "" && h.el("desc").children(safeText(scene.description)),
-    canvas !== undefined &&
-      h.rect.attrs({ width: "100%", height: "100%", style: `fill:${colour(p, "canvas", canvas)}` }),
+    defsOf(h, p),
+    canvas !== undefined && canvasOf(h, p, canvas),
     live === undefined ? marks : h.g.attrs({ class: "ed-plane", transform }).children(marks, rings)
   )
 }

@@ -109,12 +109,17 @@ const unseen = (m: Scene.Mark) =>
 
 /**
  * A shape or line painted from its style where it is drawn: its fill if it has one, its outline or line with the
- * stroke's width and dash. A line end (an edge's shape that is not the part's own mark: a head, a rail's dot) takes
- * its line's colour, as its fill too unless it is hollow (on the canvas). Whether a rule's fill now paints the shape.
+ * stroke's width and dash, and the effects and blend of either. A line end (an edge's shape that is not the part's own
+ * mark: a head, a rail's dot) takes its line's colour, as its fill too unless it is hollow (on the canvas). Whether a
+ * rule's fill now paints the shape.
  */
 const shape = (m: Scene.Mark, p: Record<string, unknown>, s: Look.Style, metrics: Look.Metrics): boolean => {
   const line = isLine(m)
   const [fills, strokes] = [!line && shown(p["fill"]), p["stroke"] !== "canvas" && (line || shown(p["stroke"]))]
+  if (fills || strokes) {
+    put(p, "effect", s.effect)
+    put(p, "blend", s.blend)
+  }
   if (strokes) put(p, "stroke", s.stroke)
   if (m.role === "edge" && !line && m.id !== m.part) {
     if (fills && p["fill"] !== "canvas") put(p, "fill", s.stroke)

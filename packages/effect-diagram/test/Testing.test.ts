@@ -1,6 +1,7 @@
 /** The test kits on real types (a flowchart, a chart, an order type): `geometry`, random edits, scene snapshots. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
@@ -274,6 +275,65 @@ describe("snapshot", () => {
       expect(Testing.snapshot(Scene.translate(drawn, { x: 1e-6, y: -1e-6 }))).toBe(text)
     })
   }
+
+  it("writes the defs the marks and groups name, the camera, each group, and each mark's clip, effects and blend", () => {
+    const rect = (id: string, paint: Scene.Paint, over: Partial<Omit<Scene.Rect, "_tag">> = {}): Scene.Rect => ({
+      _tag: "Rect",
+      id,
+      role: "node",
+      x: 20,
+      y: 20,
+      width: 40,
+      height: 40,
+      paint,
+      ...over
+    })
+    const styled = Scene.repaint({
+      ...Scene.empty(100, 80),
+      type: "test",
+      camera: [2, 0, 0, 2, 0, 0],
+      defs: {
+        fills: {
+          sky: {
+            _tag: "LinearGradient",
+            angle: 90,
+            stops: [{ offset: 0, color: "accent" }, { offset: 1, color: "#ffffff", opacity: 0.5 }]
+          },
+          unused: { _tag: "Pattern", kind: "dots", size: 8, color: "text" }
+        },
+        effects: { lift: { _tag: "Shadow", dx: 0, dy: 4, blur: 8, color: "danger", opacity: 0.2 } }
+      },
+      groups: [{
+        id: "card",
+        transform: [1, 0, 0, 1, 5, 0],
+        opacity: 0.5,
+        clip: { _tag: "Ellipse", cx: 40, cy: 40, rx: 20, ry: 10 },
+        effect: "sticker"
+      }],
+      marks: [
+        rect("a", { fill: "sky", effect: ["lift", "shadow-sm"], blend: "multiply" }, {
+          clip: { _tag: "Rect", x: 25, y: 25, width: 30, height: 30, radius: 4 }
+        }),
+        rect("b", { fill: "surface" }, { group: "card" })
+      ]
+    }, Look.standard)
+    // A def no mark names is left out; a def's colours that are tokens are the palette's (accent, danger).
+    expect(Testing.snapshot(styled)).toMatchInlineSnapshot(`
+      "test 100x80
+      accent #3764cd #94b7fe
+      canvas #ffffff #111418
+      danger #c92f33 #f2716a
+      surface #ffffff #191d23
+      def fill sky LinearGradient angle=90 stops=(color=accent offset=0),(color=#ffffff offset=1 opacity=0.5)
+      def effect lift Shadow blur=8 color=danger dx=0 dy=4 opacity=0.2
+      def effect shadow-sm Shadow blur=2 color=#000000 dx=0 dy=1 opacity=0.18
+      def effect sticker Sticker color=#ffffff shadow=(blur=3 color=#000000 dx=0 dy=2 opacity=0.25) width=4
+      camera 2 0 0 2 0 0
+      group card transform=1 0 0 1 5 0 opacity=0.5 clip=ellipse 40 40 20 10 effect=sticker
+      a Rect 20 20 40 40 fill=sky clip=rect 25 25 30 30 r4 effect=lift,shadow-sm blend=multiply
+      b Rect 20 20 40 40 fill=surface group=card"
+    `)
+  })
 
   it("changes where something visible changes, in the lines that show it", () => {
     // A label's words.

@@ -31,7 +31,7 @@ const commandsFor = (board: Session) => ({
     "effect-diagram/board/ResizeBoard",
     { args: RESIZE_ARGS },
     ({ width, sizes }) =>
-      board.resize(width, Record.keys(sizes).length === 0 ? undefined : sizes).pipe(Effect.as(Component.noop))
+      board.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes).pipe(Effect.as(Component.noop))
   )
 })
 /**

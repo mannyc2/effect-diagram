@@ -10,6 +10,7 @@
  */
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
@@ -78,8 +79,8 @@ const restated = <M>(model: M, patch: Patch.Patch): M => {
     if (path === undefined || path.length === 0) continue
     const last = path.pop() ?? ""
     let at: unknown = root
-    for (const t of path) at = typeof at === "object" && at !== null ? Reflect.get(at, slot(at, t)) : undefined
-    if (typeof at !== "object" || at === null) continue
+    for (const t of path) at = Predicate.isObjectOrArray(at) ? Reflect.get(at, slot(at, t)) : undefined
+    if (!Predicate.isObjectOrArray(at)) continue
     const key = slot(at, last)
     const values = "value" in op ? [op.value] : []
     if (Array.isArray(at)) {
@@ -116,7 +117,7 @@ export const run = <M>(
   const rank = (f: Form<M>) => named.indexOf(f.name) >>> 0
   const order: ReadonlyArray<Form<M>> = asWritten
     ? [{ name: "as-written" }]
-    : [...listed].sort((x, y) => rank(x) - rank(y))
+    : Array.sortWith(listed, rank, Order.Number)
   const cache = new Map<Form<M>, Layout.Settings>()
   const wants = (f: Form<M>): Layout.Settings => {
     let w = cache.get(f)

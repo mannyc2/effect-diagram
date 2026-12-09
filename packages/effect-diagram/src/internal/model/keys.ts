@@ -3,7 +3,8 @@
  * with no Schema and no effects, so Schema-free drawings, drags and plain patches key parts the way the catalog does.
  */
 import * as Array from "effect/Array"
-import { pipe } from "effect/Function"
+import { memoize, pipe } from "effect/Function"
+import * as JsonPointer from "effect/JsonPointer"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
@@ -84,25 +85,19 @@ export const eachCollection = (
   top(ast)
 }
 
-const cache = /*#__PURE__*/ new WeakMap<Part.Catalog, ReadonlyArray<Coll>>()
-
 /** A catalog's collections with their end fields: the `end: "from"` and `end: "to"` sites on an element's own fields. */
-export const collsOf = (catalog: Part.Catalog): Colls => {
-  const known = cache.get(catalog)
-  if (known) return known
+export const collsOf: (catalog: Part.Catalog) => Colls = /*#__PURE__*/ memoize((catalog: Part.Catalog): Colls => {
   const end = (key: string, which: "from" | "to") =>
     pipe(
       Array.findFirst(catalog.refs, (r) => r.from === key && r.end === which && r.at.length === 1),
       Option.flatMap((r) => Array.head(r.at))
     )
-  const out = Array.map(catalog.collections, (c): Coll => ({
+  return Array.map(catalog.collections, (c): Coll => ({
     key: c.key,
     id: c.id,
     ends: Option.getOrUndefined(Option.all([end(c.key, "from"), end(c.key, "to")]))
   }))
-  cache.set(catalog, out)
-  return out
-}
+})
 
 /** Each element's key: its id; else `from->to` when both ends are set (`#2` for a repeat); else `#index`. */
 export const keysOf = (elements: ReadonlyArray<unknown>, coll: Part.Keying): Array<string> => {
@@ -131,10 +126,8 @@ export const isPointer = (s: string): boolean => s === "" || (String.startsWith(
 /** Strict RFC 6901 array index token: `"0"` or positive digits without leading zeros. */
 export const isIndex = (t: string): boolean => /^(?:0|[1-9]\d*)$/.test(t)
 /** A token as pointer text: `~` as `~0`, `/` as `~1`. Most tokens hold neither and come back as they are. */
-export const escape = (token: string): string =>
-  /[~/]/.test(token) ? String.replace(String.replace(token, /~/g, "~0"), /\//g, "~1") : token
-const unescapeToken = (token: string): string =>
-  /~/.test(token) ? String.replace(String.replace(token, /~1/g, "/"), /~0/g, "~") : token
+export const escape = (token: string): string => /[~/]/.test(token) ? JsonPointer.escapeToken(token) : token
+const unescapeToken = (token: string): string => /~/.test(token) ? JsonPointer.unescapeToken(token) : token
 /** Unescapes a strict RFC 6901 JSON Pointer, or `undefined` when malformed. */
 export const parsePointer = (pointer: string): Array<string> | undefined =>
   !isPointer(pointer)

@@ -203,7 +203,7 @@ export const grammar: Grammar.Grammar<XyChart> = /*#__PURE__*/ Grammar.make<XyCh
       // Mermaid writes a series up to its first gap; the values after that are lost.
       const gap = Array.findFirstIndex(m.rows, (r) => (r.values[i] ?? null) === null)
       const upTo = Option.getOrElse(gap, () => m.rows.length)
-      const left = Array.filter(m.rows.slice(upTo), (r) => (r.values[i] ?? null) !== null).length
+      const left = Array.countBy(m.rows.slice(upTo), (r) => (r.values[i] ?? null) !== null)
       if (Option.exists(gap, (k) => k === 0)) {
         return R.lossy(
           { report },

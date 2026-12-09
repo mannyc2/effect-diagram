@@ -20,7 +20,7 @@ type Rec = { readonly [key: string]: unknown }
 
 /** The patch that puts a look back: each top-level field as it was. */
 const lookBack = (before: Rec, after: Rec): Patch.Patch =>
-  Array.flatMap([...new Set([...Record.keys(before), ...Record.keys(after)])], (k): Patch.Patch => {
+  Array.flatMap(Array.dedupe([...Record.keys(before), ...Record.keys(after)]), (k): Patch.Patch => {
     const path = Part.pointer([k])
     if (Patch.same(before[k], after[k])) return []
     if (before[k] === undefined) return [{ op: "remove", path }]

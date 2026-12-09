@@ -196,7 +196,7 @@ const intervalOf = (G: G, d0: number, end: number): ReadonlyArray<number> | unde
 const axisOf = (G: G): Axis => {
   const { model, p, margin, W, problems } = G
   const [d0, end, dated] = domainOf(p)
-  const fmt = String.trim(model.axisFormat ?? "") === "" ? Time.multiFormat : Time.format(model.axisFormat ?? "")
+  const fmt = String.hasNonWhitespace(model.axisFormat ?? "") ? Time.format(model.axisFormat ?? "") : Time.multiFormat
   const wide = (text: string) => G.context.measure({ text, font: G.fonts.axis }).width
   const inset = Math.ceil(Math.max(wide(fmt(d0)), wide(fmt(end))) / 2)
   const [px0, px1] = [margin + inset, Math.max(margin + inset + 1, W - margin - inset)]
@@ -318,7 +318,11 @@ const besideBar = (
 const bars = (G: G, A: Axis, R: Rows) => {
   const { model, p, grid, margin, stacked, fonts } = G
   const taken = new Map<string, Array<Span>>()
-  const take = (line: string, a: number, b: number) => taken.set(line, [...(taken.get(line) ?? []), [a, b]])
+  const take = (line: string, a: number, b: number) => {
+    const held = taken.get(line)
+    if (held === undefined) taken.set(line, [[a, b]])
+    else held.push([a, b])
+  }
   const spans = new Map<number, Span>()
   for (const row of R.rows) {
     for (const i of row.tasks) {

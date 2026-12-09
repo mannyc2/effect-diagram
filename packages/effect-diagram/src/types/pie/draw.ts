@@ -14,6 +14,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
@@ -60,15 +61,7 @@ const inside = (x: number, y: number, w: number, h: number, hole: number, r: num
   })
 
 /** Alt text: the title, the kind, the total and each slice with its share; once per model, which redraws share. */
-export const describe = (model: Pie): string => {
-  const known = DESCRIBED.get(model)
-  if (known !== undefined) return known
-  const said = described(model)
-  DESCRIBED.set(model, said)
-  return said
-}
-const DESCRIBED = /*#__PURE__*/ new WeakMap<Pie, string>()
-const described = (model: Pie): string => {
+export const describe: (model: Pie) => string = /*#__PURE__*/ memoize((model: Pie): string => {
   const total = Number.sumAll(Array.map(model.slices, (x) => x.value))
   const share = (v: number) => (total > 0 ? ` (${Chart.percent(v / total)})` : "")
   const each = Array.join(
@@ -80,7 +73,7 @@ const described = (model: Pie): string => {
     n === 1 ? "" : "s"
   }`
   return `${head}, ${Chart.formatNumber(total)} in all${n > 0 ? `: ${each}` : ""}.`
-}
+})
 
 export const lint: ReadonlyArray<Diagram.Lint<Pie>> = [
   (model) =>
@@ -152,7 +145,9 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   for (const r of rules.of("Order")) {
     const picked = rules.targets(r.targets)
     const rank = (s: { readonly slice: { readonly label: string } }) => picked.indexOf(`slices/${s.slice.label}`) >>> 0
-    list = [...list].sort((a, b) => r.by === "value" ? b.slice.value - a.slice.value : rank(a) - rank(b))
+    list = r.by === "value"
+      ? [...list].sort((a, b) => b.slice.value - a.slice.value)
+      : Array.sortWith(list, rank, Number.Order)
   }
   const shown = Array.filter(
     Array.map(list, (s) => ({ ...s, st: context.style(`slices/${s.slice.label}`, "series") })),

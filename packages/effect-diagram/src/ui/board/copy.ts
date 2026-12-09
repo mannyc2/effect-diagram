@@ -5,6 +5,7 @@
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Predicate from "effect/Predicate"
 import type * as Look from "../../Look.ts"
 import type * as Png from "../../Png.ts"
 import type * as Scene from "../../Scene.ts"
@@ -13,7 +14,7 @@ import { type BoardFeature, featureOf } from "./definition.ts"
 import { DiagramBoardMessage } from "./messages.ts"
 
 const reasonOf = (e: unknown): string =>
-  typeof e === "object" && e !== null && "reason" in e ? String(e.reason) : e instanceof Error ? e.message : String(e)
+  Predicate.hasProperty(e, "reason") ? String(e.reason) : e instanceof Error ? e.message : String(e)
 
 /**
  * Feature 65: the picture on the clipboard as a PNG. The clipboard's write starts first, inside the key's listener and

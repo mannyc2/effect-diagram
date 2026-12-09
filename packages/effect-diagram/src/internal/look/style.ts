@@ -165,7 +165,11 @@ export const paint = (
     put(p, "opacity", s.opacity)
     const mark = { ...m, paint: p }
     const body = isShape(m) && !KEPT.has(m.role) && shape(m, p, s, look.metrics)
-    if (body && m.part !== undefined) bodies.set(m.part, [...(bodies.get(m.part) ?? []), mark])
+    if (body && m.part !== undefined) {
+      const shapes = bodies.get(m.part)
+      if (shapes === undefined) bodies.set(m.part, [mark])
+      else shapes.push(mark)
+    }
     return [mark]
   })
   // A colour chosen for the rule's fill stays off words beside that fill where it would not read (a rail's label).

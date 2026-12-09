@@ -3,6 +3,7 @@
  */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import type * as Grammar from "../../../Grammar.ts"
@@ -124,13 +125,19 @@ export const idOf = (raw: string, fallback: string): { readonly id: string; read
 
 /** `o` without its undefined values, or undefined when none is left. */
 export const defined = (o: Record<string, unknown>): Record<string, unknown> | undefined => {
-  const given = Array.filter(Record.toEntries(o), ([, v]) => v !== undefined)
-  return given.length === 0 ? undefined : Record.fromEntries(given)
+  const given = Record.filter(o, Predicate.isNotUndefined)
+  return Record.isEmptyRecord(given) ? undefined : given
 }
 
 /** `list`'s items grouped by `key`, in order. */
 export const groupBy = <A>(list: ReadonlyArray<A>, key: (a: A) => string): Map<string, Array<A>> =>
-  Array.reduce(list, new Map<string, Array<A>>(), (out, a) => (out.get(key(a))?.push(a) ?? out.set(key(a), [a]), out))
+  Array.reduce(list, new Map<string, Array<A>>(), (out, a) => {
+    const k = key(a)
+    const group = out.get(k)
+    if (group === undefined) out.set(k, [a])
+    else group.push(a)
+    return out
+  })
 
 /** Where the trailing run of items that `held` holds for starts: `list.length` when the last item is not held. */
 export const tail = <A>(list: ReadonlyArray<A>, held: (a: A) => boolean): number => {

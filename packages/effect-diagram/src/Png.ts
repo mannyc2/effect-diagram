@@ -30,6 +30,7 @@ import * as Base64 from "effect/encoding/Base64"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -400,8 +401,7 @@ interface Native {
   readonly Resvg: new(svg: string, options: object) => Tree
 }
 
-const isNative = (m: unknown): m is Native =>
-  typeof m === "object" && m !== null && "Resvg" in m && typeof m.Resvg === "function"
+const isNative = (m: unknown): m is Native => Predicate.hasProperty(m, "Resvg") && Predicate.isFunction(m.Resvg)
 
 /** Imported by a name the type checker does not follow. */
 const NATIVE = "@resvg/resvg-js"

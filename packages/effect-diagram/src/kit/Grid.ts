@@ -106,7 +106,8 @@ export const arrange = (
     if (g === undefined) return
     const colW = stretch ? Math.max(g.colW, (W - (g.C - 1) * gap) / g.C) : g.colW
     const extra = !stretch || g.rowH.length === 0 ? 0 : Math.max(0, H - g.h) / g.rowH.length
-    const tops = Array.map(g.rowH, (_, r) => y0 + Array.reduce(g.rowH.slice(0, r), 0, (a, b) => a + b + extra + down))
+    // Each row's top, from the running sum of the rows above it (one more, the foot, is never read).
+    const tops = Array.map(Array.scan(g.rowH, 0, (a, b) => a + b + extra + down), (t) => y0 + t)
     for (const it of kids.get(c) ?? []) {
       const [x, y] = [x0 + it.col * (colW + gap), tops[it.row] ?? y0]
       const [w, h] = [it.span * colW + (it.span - 1) * gap, (g.rowH[it.row] ?? 0) + extra]

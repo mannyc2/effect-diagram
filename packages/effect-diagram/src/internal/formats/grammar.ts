@@ -9,6 +9,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as RegExp from "effect/RegExp"
 import * as String from "effect/String"
 import * as Problem from "../../Problem.ts"
 import type * as Grammar from "./grammarTypes.ts"
@@ -18,7 +19,7 @@ type Span = Problem.Span
 
 /** A pattern compiled: its regex, each slot's name and how its text reads, and the text every match starts with. */
 interface Compiled {
-  readonly regex: RegExp
+  readonly regex: globalThis.RegExp
   readonly slots: ReadonlyArray<readonly [name: string, read: (raw: string) => string | number]>
   readonly lead: string
 }
@@ -31,10 +32,8 @@ const SOURCE = {
   Rest: "(.*?)"
 }
 
-const esc = (s: string): string => String.replace(s, /[.*+?^${}()|[\]\\]/g, "\\$&")
-
 /** A word in an alternation: whole when it starts with a letter and ends in a word character (`end`, not `endless`). */
-const whole = (w: string): string => esc(w) + (/^\p{L}.*[\p{L}\p{N}_]$/u.test(w) ? "(?![\\p{L}\\p{N}_])" : "")
+const whole = (w: string): string => RegExp.escape(w) + (/^\p{L}.*[\p{L}\p{N}_]$/u.test(w) ? "(?![\\p{L}\\p{N}_])" : "")
 
 /** Longer words first, so that an alternation never stops at a word that begins a longer one. */
 const longestFirst: Order.Order<string> = /*#__PURE__*/ Order.mapInput(
@@ -45,7 +44,7 @@ const longestFirst: Order.Order<string> = /*#__PURE__*/ Order.mapInput(
 /** A date format's tokens as digits: `YYYY` four, `MM`, `DD`, `HH`, `mm` and `ss` two, a lone `M`, `D` or `H` one or two. */
 const dateSource = (format: string): string =>
   pipe(
-    esc(format),
+    RegExp.escape(format),
     String.replace(/YYYY/g, "\\d{4}"),
     String.replace(/MM|DD|HH|mm|ss/g, "\\d{2}"),
     String.replace(/[MDH]/g, "\\d{1,2}")
@@ -85,7 +84,7 @@ const literal = (pieces: ReadonlyArray<string>, i: number): string => {
   const words = String.split(pieces[i] ?? "", /(\s+)/)
   return Array.join(
     Array.map(words, (w, j) => {
-      if (!/^\s+$/.test(w)) return esc(w)
+      if (!/^\s+$/.test(w)) return RegExp.escape(w)
       const [before, after] = [words[j - 1] || pieces[i - 1] || "", words[j + 1] || pieces[i + 1] || ""]
       return /[\w}]$/.test(before) && /^[\w{]/.test(after) ? "\\s+" : "\\s*"
     }),
@@ -131,7 +130,7 @@ const compile = <S>(pattern: Grammar.Pattern<S>, ic: boolean, semi: boolean): Co
     ""
   )
   const out: Compiled = {
-    regex: new RegExp(`^\\s*${body}\\s*${semi ? ";?\\s*" : ""}$`, ic ? "sui" : "su"),
+    regex: new RegExp.RegExp(`^\\s*${body}\\s*${semi ? ";?\\s*" : ""}$`, ic ? "sui" : "su"),
     slots: Array.map(Array.getSomes(slotted), ([name, slot]) => [name, reader(slot, ic)] as const),
     lead: /^[!-~]*/.exec(String.trimStart(Array.headNonEmpty(pieces)))?.[0] ?? ""
   }

@@ -24,7 +24,7 @@ const init = ({ front }: { readonly front: Readonly<Record<string, unknown>> }) 
     front,
     (o, k) => (Predicate.isObject(o) ? o[k] : undefined)
   )
-  const main = typeof name === "string" && String.trim(name) !== "" ? name : "main"
+  const main = typeof name === "string" && String.hasNonWhitespace(name) ? name : "main"
   return {
     ...R.titled(),
     direction: R.opt<Layout.Direction>(),
@@ -138,7 +138,7 @@ const finish = (s: State): GitGraph => ({
     // The commits on the branch it starts from before its own first, or all of them.
     const own = Array.findFirstIndex(s.commitsList, (c) => c.branch === b.id)
     const upTo = Option.getOrElse(own, () => s.commitsList.length)
-    const n = Array.filter(s.commitsList, (c, i) => c.branch === b.from && i < upTo).length
+    const n = Array.countBy(s.commitsList, (c, i) => c.branch === b.from && i < upTo)
     if (b.at !== n) return b
     const { at: _, ...rest } = b
     return rest
@@ -287,7 +287,7 @@ export const grammar: Grammar.Grammar<GitGraph> = /*#__PURE__*/ (() =>
         parallelCommits: R.bool("parallelCommits"),
         rotateCommitLabel: { read: (m, v) => (v === false ? m : undefined) },
         mainBranchName: {
-          read: (m, v) => (typeof v === "string" && String.trim(v) !== "" ? rename(m, v) : undefined),
+          read: (m, v) => (typeof v === "string" && String.hasNonWhitespace(v) ? rename(m, v) : undefined),
           write: (m) => {
             const main = m.branches[0]
             const n = main?.name ?? main?.id

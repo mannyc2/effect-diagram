@@ -8,6 +8,7 @@
  * - Today is the model's `today`, else the earliest start written, else the epoch. No clock is read.
  */
 import * as Array from "effect/Array"
+import { memoize } from "effect/Function"
 import * as String from "effect/String"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
@@ -27,13 +28,6 @@ export type Plan = { readonly keys: ReadonlyArray<string>; readonly tasks: Reado
 const WORK_LIMIT = 4_000_000
 /** Days an end may be pushed before every later day counts as excluded. */
 const PUSH_LIMIT = 10_000
-const plans = /*#__PURE__*/ new WeakMap<object, Plan>()
-
-export const plan = (model: Gantt): Plan => {
-  const known = plans.get(model) ?? compute(model)
-  plans.set(model, known)
-  return known
-}
 
 const hasRefs = (refs: ReadonlyArray<string> | undefined): refs is ReadonlyArray<string> =>
   refs !== undefined && refs.length > 0
@@ -168,6 +162,8 @@ const compute = (model: Gantt): Plan => {
   return { keys, template, today, problems, tasks: planned }
 }
 
+export const plan: (model: Gantt) => Plan = /*#__PURE__*/ memoize(compute)
+
 export const TICK_INTERVAL = /^([1-9]\d*)(millisecond|second|minute|hour|day|week|month)$/
 
 /** The type's lint: the plan's problems, then a chart with no tasks, a task with no name, an end before its start. */
@@ -180,7 +176,7 @@ export const lint = (model: Gantt): ReadonlyArray<Problem.Problem> => {
   Array.forEach(model.tasks, (t, i) => {
     const [at, q] = [Part.pointer(["tasks", p.keys[i] ?? globalThis.String(i)]), p.tasks[i]]
     const task = `task ${p.keys[i]}`
-    if (String.trim(t.name) === "") out.push(Problem.make("gantt/no-name", `${at}/name`, `${task} has no name`))
+    if (!String.hasNonWhitespace(t.name)) out.push(Problem.make("gantt/no-name", `${at}/name`, `${task} has no name`))
     if (q?.start !== undefined && q.end !== undefined && q.end < q.start) {
       out.push(Problem.make("gantt/backwards", at, `${task} ends before it starts`))
     }

@@ -4,6 +4,7 @@
  * passes, each a value that carries its code.
  */
 import type * as Effect from "effect/Effect"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -21,7 +22,7 @@ export interface Session {
   readonly input: (event: Board.Input) => Effect.Effect<void>
   readonly resize: (width: number, sizes?: Readonly<Record<string, Board.Size>>) => Effect.Effect<void>
 }
-const isSession = (u: unknown): u is Session => typeof u === "object" && u !== null && viewOf(u) !== undefined
+const isSession = (u: unknown): u is Session => Predicate.isObjectOrArray(u) && viewOf(u) !== undefined
 
 /**
  * A part of the live board a page passes under its name only when it uses it (`zoom`, `build`, `cards` and `copy`
@@ -50,8 +51,7 @@ export interface Code {
  * @stability experimental
  */
 export const featureOf = <Name extends string>(_tag: Name, code: Code): BoardFeature<Name> => ({ _tag, ...code })
-const isFeature = <Name extends string>(u: unknown): u is BoardFeature<Name> & Code =>
-  typeof u === "object" && u !== null && "_tag" in u
+const isFeature = <Name extends string>(u: unknown): u is BoardFeature<Name> & Code => Predicate.hasProperty(u, "_tag")
 const optFeature = <Name extends string>(expected: string) =>
   Schema.optional(Schema.declare(isFeature<Name>, { expected }))
 

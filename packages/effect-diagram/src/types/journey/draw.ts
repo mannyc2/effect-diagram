@@ -196,7 +196,7 @@ const lint = (model: Journey): ReadonlyArray<Problem.Problem> => {
 export const describe = (model: Journey): string => {
   const head = model.title === undefined ? "A user journey" : `${model.title}: a user journey`
   const [n, k, scores] = [model.tasks.length, model.sections?.length ?? 0, Array.map(model.tasks, (t) => t.score)]
-  const actors = Array.join([...new Set(Array.flatMap(model.tasks, (t) => t.actors ?? []))].slice(0, 6), ", ")
+  const actors = Array.join(Array.dedupe(Array.flatMap(model.tasks, (t) => t.actors ?? [])).slice(0, 6), ", ")
   const range = n === 0
     ? ""
     : `, scored ${Number.ReducerMin.combineAll(scores)} to ${Number.ReducerMax.combineAll(scores)} of 5`

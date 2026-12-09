@@ -5,6 +5,7 @@
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import * as Chart from "../../kit/Chart.ts"
@@ -75,13 +76,11 @@ const orderOf = (model: XyChart, rules: Chart.Rules, label: (i: number) => strin
     const rank = (i: number) => picked.indexOf(`rows/${label(i)}`) >>> 0
     const first = (i: number) =>
       Option.getOrElse(Array.findFirst(model.rows[i]?.values ?? [], (v) => v !== null), () => -Infinity)
-    order = [...order].sort((a, b) =>
-      r.by === "value"
-        ? first(b) - first(a)
-        : r.by === "label"
-        ? String.localeCompare(label(a), label(b))
-        : rank(a) - rank(b)
-    )
+    order = r.by === "value"
+      ? Array.sortWith(order, first, Order.flip(Number.Order))
+      : r.by === "label"
+      ? Array.sortWith(order, label, String.localeCompare)
+      : Array.sortWith(order, rank, Number.Order)
   }
   return order
 }

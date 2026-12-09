@@ -12,7 +12,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
-import { pipe } from "effect/Function"
+import { memoize, pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
@@ -164,8 +164,6 @@ export const acyclic = (collection: string, field: string): SchemaAST.Filter<unk
     return issues.length === 0 ? undefined : issues
   })
 
-const catalogs = /*#__PURE__*/ new WeakMap<SchemaAST.AST, Catalog>()
-
 const isRefAnnotation = (u: unknown): u is RefAnnotation =>
   Keys.isRec(u) && (typeof u["to"] === "string" || Keys.isStrings(u["to"]))
 
@@ -173,13 +171,8 @@ const isCollectionAnnotation = (u: unknown): u is CollectionAnnotation =>
   Keys.isRec(u) && typeof u["id"] === "string" &&
   ["node", "edge", "group", "item", "note"].includes(globalThis.String(u["role"]))
 
-/**
- * Walks a Schema's AST (unions and suspended schemas included) once and returns its catalog. A field path has one
- * ref site however many union members name it, optional when any member's field is.
- */
-export const catalog = (schema: Schema.Top): Catalog => {
-  const known = catalogs.get(schema.ast)
-  if (known) return known
+/** One AST's catalog, walked once and kept for that AST (`catalog`). */
+const catalogOf = /*#__PURE__*/ memoize((root: SchemaAST.AST): Catalog => {
   const collections: Array<Collection> = []
   const sites = new Map<string, RefSite>()
   const seen = new Set<SchemaAST.AST>()
@@ -192,7 +185,7 @@ export const catalog = (schema: Schema.Top): Catalog => {
       sites.set(id, {
         from,
         at,
-        to: [...new Set([...was.to, ...to])],
+        to: Array.dedupe([...was.to, ...to]),
         end: was.end ?? own.end,
         parent: was.parent || own.parent === true,
         optional: was.optional || optional
@@ -217,15 +210,19 @@ export const catalog = (schema: Schema.Top): Catalog => {
     }
     seen.delete(ast)
   }
-  Keys.eachCollection(schema.ast, (key, arr, c) => {
+  Keys.eachCollection(root, (key, arr, c) => {
     if (!isCollectionAnnotation(c) || Array.some(collections, (x) => x.key === key)) return
     collections.push({ key, id: c.id, role: c.role, label: c.label, order: c.order === true, value: c.value })
     for (const t of arr.rest) walk(t, key, [], false)
   })
-  const out: Catalog = { collections, refs: [...sites.values()] }
-  catalogs.set(schema.ast, out)
-  return out
-}
+  return { collections, refs: [...sites.values()] }
+})
+
+/**
+ * Walks a Schema's AST (unions and suspended schemas included) once and returns its catalog. A field path has one
+ * ref site however many union members name it, optional when any member's field is.
+ */
+export const catalog = (schema: Schema.Top): Catalog => catalogOf(schema.ast)
 
 /** One part: a collection key and an id. */
 export interface Ref {

@@ -5,6 +5,7 @@
  */
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
@@ -97,7 +98,7 @@ const treeOrder = <T extends St>(all: ReadonlyArray<T>): Array<T> => {
   const point = (st: St) => Number(st.kind === "start" || st.kind === "end")
   const out: Array<T> = []
   const walk = (p: string): void => {
-    for (const st of (kids.get(p) ?? []).sort((a, b) => point(a) - point(b))) {
+    for (const st of Array.sortWith(kids.get(p) ?? [], point, Order.Number)) {
       out.push(st)
       walk(st.id)
     }
@@ -123,7 +124,7 @@ const dirRulesOf = (s: State, scopes: ReadonlyArray<Scope>, rank: ReadonlyMap<st
     if (sc.region && sc.way && sc.way !== "TB") ways.set(sc.id, sc.way)
   }
   return Array.map(
-    [...ways].sort(([a], [b]) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0)),
+    Array.sortWith(ways, ([group]) => rank.get(group) ?? 0, Order.Number),
     ([group, direction]): Layout.Rule => ({ _tag: "Group", group, direction })
   )
 }

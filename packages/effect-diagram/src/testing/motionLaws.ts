@@ -91,7 +91,11 @@ const sameBox = (a: Scene.Box, b: Scene.Box): boolean =>
 /** Where each mark of a scene is drawn, by id (a scene that repeats an id has each). */
 const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, ReadonlyArray<Scene.Box>> => {
   const out = new Map<string, Array<Scene.Box>>()
-  for (const m of scene.marks) out.set(m.id, [...(out.get(m.id) ?? []), drawnBox(scene, m)])
+  for (const m of scene.marks) {
+    const boxes = out.get(m.id)
+    if (boxes === undefined) out.set(m.id, [drawnBox(scene, m)])
+    else boxes.push(drawnBox(scene, m))
+  }
   return out
 }
 

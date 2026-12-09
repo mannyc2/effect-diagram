@@ -121,7 +121,7 @@ export type Tools = {
 // tool result with `isError: true` and no problem codes from it on.
 const tool = <const Name extends Verb, S>(name: Name, params: Schema.Top, success: Schema.Codec<S, unknown>) => {
   const doc = Schema.toJsonSchemaDocument(params)
-  const parameters: JsonSchema.JsonSchema = Record.keys(doc.definitions).length === 0
+  const parameters: JsonSchema.JsonSchema = Record.isEmptyRecord(doc.definitions)
     ? doc.schema
     : { ...doc.schema, $defs: doc.definitions }
   return Tool.dynamic(name, {

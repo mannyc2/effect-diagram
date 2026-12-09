@@ -46,7 +46,7 @@ const bestFit = (served: ReadonlyArray<Diagram.Any>, json: unknown): string =>
   Option.match(
     Array.head(
       Array.sort(
-        Array.map(served, (d) => ({ d, n: Array.filter(Diagram.problems(d)(json), Problem.isError).length })),
+        Array.map(served, (d) => ({ d, n: Array.countBy(Diagram.problems(d)(json), Problem.isError) })),
         Order.mapInput(Order.Number, (x: { readonly n: number }) => x.n)
       )
     ),
@@ -190,11 +190,11 @@ export const writePicture = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writePic
   svg: string | undefined,
   png: string | undefined
 ) {
-  if (svg !== undefined && String.trim(svg) === "") {
+  if (svg !== undefined && !String.hasNonWhitespace(svg)) {
     const p = wrongValue("--svg requires a non-empty file path")
     return { refused: [p], extraProblems: [p] } satisfies After
   }
-  if (png !== undefined && String.trim(png) === "") {
+  if (png !== undefined && !String.hasNonWhitespace(png)) {
     const p = wrongValue("--png requires a non-empty file path")
     return { refused: [p], extraProblems: [p] } satisfies After
   }
@@ -219,7 +219,7 @@ export const writeSkill = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writeSkill
   dir: string,
   served: ReadonlyArray<Diagram.Any>
 ) {
-  if (String.trim(dir) === "") return yield* invalid([wrongValue("--skill requires a non-empty directory path")])
+  if (!String.hasNonWhitespace(dir)) return yield* invalid([wrongValue("--skill requires a non-empty directory path")])
   const bad = Array.findFirst(
     served,
     (d) => d.name === "" || d.name === "." || d.name === ".." || UNSAFE_NAME.test(d.name)

@@ -127,7 +127,7 @@ export const place = (p: Prep, placed: Layout.Placed) => {
     if (r === undefined || pair === undefined || !repeated.has(pair)) return
     const mids = pairs.get(pair) ?? []
     const [mx, my] = along(r, 0.5)
-    const n = Array.filter(mids, ([qx, qy]) => Math.hypot(qx - mx, qy - my) < 6).length
+    const n = Array.countBy(mids, ([qx, qy]) => Math.hypot(qx - mx, qy - my) < 6)
     pairs.set(pair, [...mids, [mx, my]])
     if (n === 0) return
     const [ax, ay, bx, by] = [v(r, 0), v(r, 1), v(r, r.length - 2), v(r, r.length - 1)]

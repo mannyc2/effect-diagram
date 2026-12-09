@@ -118,7 +118,7 @@ const frontOf = (text: string): Front => {
     Array.join(raw.slice(start + 1, end), "\n"),
     String.repeat("\n", end + 1) + Array.join(raw.slice(end + 1), "\n")
   ]
-  if (String.trim(inner) === "") return { front: {}, body, span, problems: [] }
+  if (!String.hasNonWhitespace(inner)) return { front: {}, body, span, problems: [] }
   const first = Yaml.parse(inner)
   const parsed = Result.isSuccess(first) ? first : Yaml.parse(foldQuoted(inner))
   if (Result.isFailure(parsed)) {
@@ -152,7 +152,7 @@ const deep = (a: Rec, b: Rec): Rec => {
 }
 
 const markOrigins = (origins: Map<string, Origin>, v: unknown, path: string, origin: Origin): void => {
-  if (!Predicate.isObject(v) || Record.keys(v).length === 0) return void origins.set(path, origin)
+  if (!Predicate.isObject(v) || Record.isEmptyRecord(v)) return void origins.set(path, origin)
   for (const [k, child] of Record.toEntries(v)) markOrigins(origins, child, `${path}.${k}`, origin)
 }
 
@@ -236,7 +236,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     const walk = (v: unknown, path: string): boolean => {
       const at = d.origins.get(path)?.span ?? f.span ?? START
       const report: Grammar.Report = (p) => void problems.push(p.span ? p : { ...p, span: at })
-      if (!Predicate.isObject(v) || Record.keys(v).length === 0) {
+      if (!Predicate.isObject(v) || Record.isEmptyRecord(v)) {
         const next = grammar.readFront?.(model, path, v, report)
         return next !== undefined && ((model = next), true)
       }
@@ -263,7 +263,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
   }
   const read = (f: Front, d: Dirs, budget: Budget): Result.Result<Read<M>, Problem.DiagramError> => {
     const cfg = Record.has(f.front, "config") ? f.front["config"] : undefined
-    const front = Record.keys(d.config).length === 0
+    const front = Record.isEmptyRecord(d.config)
       ? f.front
       : { ...f.front, config: deep(Predicate.isObject(cfg) ? cfg : {}, d.config) }
     const r = Grammar.read(grammar)(d.body, { front })
@@ -290,10 +290,10 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
   const write = (model: M): Written => {
     const body = Grammar.print(grammar)(model)
     const own: Rec = Predicate.isObject(model) ? model : {}
-    const front: Record<string, unknown> = { ...grammar.writeFront?.(model) }
-    for (const k of ["layout", "look"]) if (own[k] !== undefined && !(k in front)) front[k] = own[k]
-    for (const k in front) if (front[k] === undefined) delete front[k]
-    const yaml = Record.keys(front).length === 0 ? Result.succeed("") : Yaml.stringify(front)
+    const given: Record<string, unknown> = { ...grammar.writeFront?.(model) }
+    for (const k of ["layout", "look"]) if (own[k] !== undefined && !(k in given)) given[k] = own[k]
+    const front = Record.filter(given, Predicate.isNotUndefined)
+    const yaml = Record.isEmptyRecord(front) ? Result.succeed("") : Yaml.stringify(front)
     const problems = [...body.problems]
     if (Result.isFailure(yaml)) {
       problems.push(prob("unsupported", `the front matter does not write: ${yaml.failure.message}`))

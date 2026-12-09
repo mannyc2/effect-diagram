@@ -146,7 +146,7 @@ export const describe = (model: Kanban): string => {
   const head = model.title === undefined ? "A kanban board" : `${model.title}: a kanban board`
   const each = Array.map(
     model.columns.slice(0, 8),
-    (c) => `${c.name} ${Array.filter(model.cards, (d) => d.column === c.id).length}`
+    (c) => `${c.name} ${Array.countBy(model.cards, (d) => d.column === c.id)}`
   )
   return `${head} of ${D.counted(model.cards.length, "card", "cards")} in ${
     D.counted(model.columns.length, "column", "columns")

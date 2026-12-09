@@ -7,6 +7,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 
 import * as Record from "effect/Record"
+import * as RegExp from "effect/RegExp"
 import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
@@ -41,12 +42,14 @@ const SHAPES: ReadonlyArray<Shape> = [
   "parallelogram", "trap-b", "lean-l", "trap-t", "hexagon", "diamond", "odd"
 ]
 const WAYS: ReadonlyArray<Point> = ["right", "left", "up", "down", "x", "y"]
-const esc = (s: string) => String.replace(s, /[[\]()/\\{}]/g, "\\$&")
 const ID = "[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_.]|-(?=[\\p{L}\\p{N}_]))*"
 const NODE = /*#__PURE__*/ (() =>
-  new RegExp(
+  new RegExp.RegExp(
     `(${ID})(?:${
-      Array.join(Array.map(R.BRACKETS, ([o, c]) => `${esc(o)}\\s*("[^"]*"|[^"]*?)\\s*${esc(c)}`), "|")
+      Array.join(
+        Array.map(R.BRACKETS, ([o, c]) => `${RegExp.escape(o)}\\s*("[^"]*"|[^"]*?)\\s*${RegExp.escape(c)}`),
+        "|"
+      )
     }|<\\[\\s*("[^"]*"|[^"]*?)\\s*\\]>\\(([\\w\\s,]*)\\))?(?::(\\S*))?`,
     "uy"
   ))()

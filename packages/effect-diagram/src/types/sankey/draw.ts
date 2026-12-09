@@ -62,7 +62,12 @@ const keysOf = (links: ReadonlyArray<Link>) => Part.keysOf(links, LINK_COLL)
 /** A node on a loop of flows (a node into itself is said apart), or undefined. */
 const loopOf = (model: Sankey): string | undefined => {
   const next = new Map<string, Array<string>>()
-  for (const l of model.links) if (l.source !== l.target) next.set(l.source, [...(next.get(l.source) ?? []), l.target])
+  for (const l of model.links) {
+    if (l.source === l.target) continue
+    const targets = next.get(l.source)
+    if (targets === undefined) next.set(l.source, [l.target])
+    else targets.push(l.target)
+  }
   const state = new Map<string, number>()
   const visit = (v: string): string | undefined => {
     if (state.get(v) !== undefined) return state.get(v) === 1 ? v : undefined

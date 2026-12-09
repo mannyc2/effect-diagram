@@ -237,7 +237,7 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
 /** Alt text: the title, the counts, the branches, the merges. */
 export const describe = (model: GitGraph): string => {
   const head = model.title === undefined ? "A git graph" : `${model.title}: a git graph`
-  const merges = Array.filter(model.commits, (c) => c.merge !== undefined).length
+  const merges = Array.countBy(model.commits, (c) => c.merge !== undefined)
   const names = Array.join(Array.map(model.branches.slice(0, 6), (b) => b.name ?? b.id), ", ")
   const of = `${D.counted(model.commits.length, "commit", "commits")} on ${
     D.counted(model.branches.length, "branch", "branches")
@@ -255,7 +255,7 @@ export const engines: ReadonlyArray<Layout.Engine> = []
 const derive = (model: GitGraph): GitGraph => {
   const seen = new Set(Array.map(model.branches, (b) => b.id))
   const extra = Array.map(
-    Array.filter([...new Set(Array.map(model.commits, (c) => c.branch))], (id) => !seen.has(id)),
+    Array.filter(Array.dedupe(Array.map(model.commits, (c) => c.branch)), (id) => !seen.has(id)),
     (id) => ({ id })
   )
   return extra.length === 0 ? model : { ...model, branches: [...model.branches, ...extra] }

@@ -6,6 +6,7 @@
  */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { rec } from "../internal/testing/doc.ts"
@@ -177,6 +178,6 @@ const valueOf = (v: unknown): string =>
     ? /[\s"\\(),=]/.test(v) ? `"${String.replace(String.replace(v, /\\/g, "\\\\"), /"/g, "\\\"")}"` : v
     : Array.isArray(v)
     ? Array.join(Array.map(v, valueOf), ",")
-    : typeof v === "object" && v !== null
+    : Predicate.isObjectOrArray(v)
     ? `(${fieldsOf(v)})`
     : globalThis.String(v)

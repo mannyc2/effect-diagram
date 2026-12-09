@@ -137,8 +137,7 @@ export const make: {
   })
 })
 
-export const isDiagram = (u: unknown): u is Any =>
-  (typeof u === "object" || typeof u === "function") && u !== null && TypeId in u && u[TypeId] === TypeId
+export const isDiagram = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 /** Field and reference problems in one round, each with its pointer and fix; past `maxParts` it fails `too-large`. */
 export const check = <M, E>(self: Diagram<M, E>) =>

@@ -276,7 +276,7 @@ export const frameScene = (
 export const tinter = (look: Look.Look) => {
   const [palette, problems]: [Record<string, Scene.Swatch>, Array<Problem.Problem>] = [{}, []]
   const of = (css: Part, none: string, at: string): string => {
-    if (css === undefined || String.trim(css) === "") return none
+    if (css === undefined || !String.hasNonWhitespace(css)) return none
     const t = Look.tint(look, css)
     if (t.problems.length > 0) {
       problems.push(

@@ -5,7 +5,7 @@
  */
 import * as Array from "effect/Array"
 import * as Formatter from "effect/Formatter"
-import { pipe } from "effect/Function"
+import { memoize, pipe } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as Number from "effect/Number"
@@ -225,22 +225,22 @@ export const holder = (site: Part.RefSite, inPart: Path, tests?: Tests, element?
 /** Per collection, tests that an encoded element decodes as its kind: one per model member that declares it. */
 export type Tests = ReadonlyMap<string, ReadonlyArray<(element: unknown) => boolean>>
 
-const testsCache = /*#__PURE__*/ new WeakMap<SchemaAST.AST, Tests>()
-
-export const elementTests = (schema: Schema.Top): Tests => {
-  const known = testsCache.get(schema.ast)
-  if (known) return known
-  const out = new Map<string, ReadonlyArray<(element: unknown) => boolean>>()
-  Keys.eachCollection(schema.ast, (key, arr) => {
+/** A model AST's tests, made once for each AST. */
+const testsOf = /*#__PURE__*/ memoize((ast: SchemaAST.AST): Tests => {
+  const out = new Map<string, Array<(element: unknown) => boolean>>()
+  Keys.eachCollection(ast, (key, arr) => {
     const tests = Array.map(arr.rest, (item) => {
       const run = decoder(item)
       return (element: unknown) => Result.isSuccess(run(element))
     })
-    out.set(key, Array.appendAll(out.get(key) ?? [], tests))
+    const known = out.get(key)
+    if (known === undefined) out.set(key, tests)
+    else known.push(...tests)
   })
-  testsCache.set(schema.ast, out)
   return out
-}
+})
+
+export const elementTests = (schema: Schema.Top): Tests => testsOf(schema.ast)
 
 /** Deduplicates paths and drops any path whose strict ancestor is also present, sorted descending for safe removal. */
 export const prunePaths = (paths: Iterable<Path>): Array<Path> => {
@@ -285,18 +285,12 @@ const keyed = (colls: ReadonlyArray<Keys.Coll>, doc: unknown): Array<Keyed> =>
     return { coll, keys, tokens: Keys.tokensOf(keys), own, ids, taken: new Set(keys) }
   })
 
-const peerCache = /*#__PURE__*/ new WeakMap<Part.Catalog, ReadonlyMap<string, ReadonlyArray<string>>>()
-
 /** Per collection, the others a multi-collection `Part.ref([...])` names with it: their ids share one namespace. */
-const peersOf = (cat: Part.Catalog): ReadonlyMap<string, ReadonlyArray<string>> => {
-  const known = peerCache.get(cat)
-  if (known) return known
+const peersOf = /*#__PURE__*/ memoize((cat: Part.Catalog): ReadonlyMap<string, ReadonlyArray<string>> => {
   const others = (key: string) =>
     Array.dedupe(Array.flatMap(cat.refs, (r) => (r.to.includes(key) ? Array.filter(r.to, (t) => t !== key) : [])))
-  const out = new Map(Array.map(cat.collections, (c) => [c.key, others(c.key)] as const))
-  peerCache.set(cat, out)
-  return out
-}
+  return new Map(Array.map(cat.collections, (c) => [c.key, others(c.key)] as const))
+})
 
 /** The first `id-n`, counting from 2, that is not `used`; the count has no end, so there is one. */
 const freeName = (id: string, used: (name: string) => boolean): string =>

@@ -281,7 +281,7 @@ export const describe = (model: Swimlane): string => {
 const flowchart = /*#__PURE__*/ drawingOf("swimlane", undefined, (spec, context) => {
   const { direction, edgeLabels } = context.settings
   if (edgeLabels !== "notes" || (direction !== "TB" && direction !== "BT")) return spec
-  const lanes = Math.max(1, Array.filter(spec.groups, (g) => g.parent === undefined).length)
+  const lanes = Math.max(1, Array.countBy(spec.groups, (g) => g.parent === undefined))
   return { ...spec, narrow: Math.max(1, ((context.width ?? 800) - 32 - (lanes - 1) * 4) / lanes - 20) }
 })
 

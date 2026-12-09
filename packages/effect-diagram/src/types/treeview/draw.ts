@@ -32,7 +32,7 @@ const lit = (e: Entry) => String.split(e.class ?? "", /\s+/).includes("highlight
 
 /** Alt text: the counts, then the tree as an indented list. */
 export const describe = (model: TreeView): string => {
-  const [kids, dirs] = [kidsOf(model.entries), Array.filter(model.entries, (e) => e.kind === "directory").length]
+  const [kids, dirs] = [kidsOf(model.entries), Array.countBy(model.entries, (e) => e.kind === "directory")]
   const files = D.counted(model.entries.length - dirs, "file", "files")
   const out = [`${model.title ?? "A tree view"}: ${files} and ${D.counted(dirs, "directory", "directories")}.`]
   const visit = (e: Entry, depth: number): void => {

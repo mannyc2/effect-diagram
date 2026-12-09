@@ -162,7 +162,7 @@ const known = (
   let out = t
   for (const f of ["after", "until"] as const) {
     const [list = [], path, { [f]: _, ...rest }] = [t[f], `${at}/${f}`, out]
-    const value = [...new Set(Array.filter(Array.map(list, (id) => near(id)), Predicate.isNotUndefined))]
+    const value = Array.dedupe(Array.filter(Array.map(list, (id) => near(id)), Predicate.isNotUndefined))
     for (const [k, id] of list.entries()) {
       const fix = [{ op: "add" as const, path, value, description: `retargets ${id} to ${near(id)}, the nearest task` }]
       const message = `${f} names ${id}, which is no task, so it is dropped`

@@ -73,7 +73,7 @@ export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
 
 /** Alt text: the title, the series by kind, the first categories and the value axis. */
 export const describe = (model: XyChart): string => {
-  const bars = Array.filter(model.series, (s) => s.kind === "bar").length
+  const bars = Array.countBy(model.series, (s) => s.kind === "bar")
   const lines = model.series.length - bars
   const kinds = Array.join(
     Array.filter([bars > 0 ? `${bars} bar series` : "", lines > 0 ? `${lines} line series` : ""], (s) => s !== ""),

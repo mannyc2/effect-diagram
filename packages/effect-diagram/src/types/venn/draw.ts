@@ -176,7 +176,7 @@ const place = (
     })
   }
   Array.forEach(model.overlaps ?? [], (o, i) => {
-    const ids = [...new Set(o.sets)].sort()
+    const ids = Array.dedupe(o.sets).sort()
     const part = `overlaps/#${i}`
     if (ids.length < 2) return omit(`/${part}`, "an overlap is where two or more sets meet; it names fewer")
     const lost = Array.filter(ids, (id) => !unique.has(id))

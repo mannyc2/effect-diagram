@@ -112,7 +112,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     g.parent === undefined
       ? 0
       : 1 + Option.match(Array.findFirst(spec.groups, (q) => q.key === g.parent), { onNone: () => 0, onSome: depth })
-  for (const g of [...groups].sort((a, b) => depth(a) - depth(b))) {
+  for (const g of Array.sortWith(groups, depth, Number.Order)) {
     const b = at.boxOf(g.key)
     if (g.s.hidden === true) continue
     if (b === undefined || !(b[2] > 0)) {

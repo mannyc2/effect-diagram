@@ -93,7 +93,7 @@ const headWraps = (L: Lay, texts: ReadonlyArray<string>, room: number): Array<nu
   const extra = (i: number) => (one[i] ?? 0) - (word[i] ?? 0)
   const out = [...word]
   let spare = room - Number.sumAll(word)
-  for (const i of Array.map(texts, (_, i) => i).sort((a, b) => extra(a) - extra(b))) {
+  for (const i of Array.sortWith(Array.map(texts, (_, i) => i), extra, Number.Order)) {
     if (extra(i) > spare) continue
     out[i] = one[i] ?? 0
     spare -= extra(i)
@@ -227,7 +227,7 @@ export const boxes = (L: Lay) => {
     const b = Option.getOrUndefined(Array.findFirst(L.model.boxes ?? [], (x) => x.id === c.box))
     const last = cols[j]
     if (b === undefined || last === undefined) return
-    const run = Array.filter(L.boxes, (x) => x.id === b.id).length
+    const run = Array.countBy(L.boxes, (x) => x.id === b.id)
     const wrap = b.wrap === true ? L.wrapEm : L.narrow ? L.room - 2 * L.margin - 2 * BOX_PAD : Infinity
     const label = b.label === undefined || b.label === "" ? undefined : L.measure(b.label, L.fonts.head, wrap)
     const key = `boxes/${b.id}${run === 0 ? "" : `#${run + 1}`}`

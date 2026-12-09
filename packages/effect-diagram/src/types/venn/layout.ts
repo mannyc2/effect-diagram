@@ -315,10 +315,10 @@ export const region = (list: ReadonlyArray<Circle>): Scene.Outline | undefined =
     Number.sumAll(Array.map(corners, (p) => p.x)) / corners.length,
     Number.sumAll(Array.map(corners, (p) => p.y)) / corners.length
   ]
-  corners.sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx))
-  const points = [corners[0]?.x ?? 0, corners[0]?.y ?? 0]
-  Array.forEach(corners, (from, i) => {
-    const to = corners[(i + 1) % corners.length] ?? from
+  const ring = Array.sortWith(corners, (p) => Math.atan2(p.y - cy, p.x - cx), Number.Order)
+  const points = [ring[0]?.x ?? 0, ring[0]?.y ?? 0]
+  Array.forEach(ring, (from, i) => {
+    const to = ring[(i + 1) % ring.length] ?? from
     // The side between two corners is an arc of a circle through both; of those, the one that stays inside the rest.
     let best: { c: Circle; start: number; sweep: number } | undefined
     let narrowest = Infinity

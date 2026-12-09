@@ -7,6 +7,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
@@ -26,14 +27,10 @@ export type Plan = {
   readonly problems: ReadonlyArray<Problem.Problem>
 }
 
-const cache = /*#__PURE__*/ new WeakMap<GitGraph, Plan>()
-
-export const plan = (m: GitGraph): Plan => {
-  const known = cache.get(m)
-  if (known !== undefined) return known
+export const plan: (m: GitGraph) => Plan = /*#__PURE__*/ memoize((m: GitGraph): Plan => {
   const keys = Part.keysOf(m.commits, { key: "commits", id: "id" })
   const byId = new Map(Array.map(m.branches, (b) => [b.id, b]))
-  const ids = [...new Set([...Array.map(m.branches, (b) => b.id), ...Array.map(m.commits, (c) => c.branch)])]
+  const ids = Array.dedupe([...Array.map(m.branches, (b) => b.id), ...Array.map(m.commits, (c) => c.branch)])
   const rank = (id: string, i: number) => byId.get(id)?.order ?? i / (ids.length + 1)
   const lanes = Array.map(
     Array.map(ids, (id, i) => [id, rank(id, i)] as const).sort((a, b) => a[1] - b[1]),
@@ -47,7 +44,7 @@ export const plan = (m: GitGraph): Plan => {
   for (const b of m.branches) {
     if (b.from === undefined) continue
     const [own, from] = [history.get(b.id)?.[0] ?? Infinity, history.get(b.from) ?? []]
-    const n = b.at ?? Array.filter(from, Number.isLessThan(own)).length
+    const n = b.at ?? Array.countBy(from, Number.isLessThan(own))
     at.set(b.id, n)
     if (n !== 0 && !((from[n - 1] ?? Infinity) < own)) {
       drop(
@@ -115,10 +112,8 @@ export const plan = (m: GitGraph): Plan => {
     sameId(c, i, path)
   })
   const tips = new Map(Array.map(lanes, (id) => [id, head(id)]))
-  const out: Plan = { keys, lanes, parents, at, tips, problems }
-  cache.set(m, out)
-  return out
-}
+  return { keys, lanes, parents, at, tips, problems }
+})
 
 /** The plan's problems: what Mermaid refuses to draw. */
 export const lint = (model: GitGraph): ReadonlyArray<Problem.Problem> => plan(model).problems

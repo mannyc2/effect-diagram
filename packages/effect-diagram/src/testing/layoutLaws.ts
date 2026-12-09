@@ -163,7 +163,10 @@ const dishonest = <M, E>(
       // Keyed by the frame's own value: the drawing, and a part whose parent is unset, are one frame.
       const p = Option.getOrUndefined(parent(r.part))
       const delta = (a: "x" | "y") => (r[a] === undefined ? undefined : centre(r.part, b, a) - r[a])
-      pins.set(p, [...(pins.get(p) ?? []), { i, x: delta("x"), y: delta("y") }])
+      const pin = { i, x: delta("x"), y: delta("y") }
+      const held = pins.get(p)
+      if (held === undefined) pins.set(p, [pin])
+      else held.push(pin)
     } else if (r._tag === "Align") {
       const [axis, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
       const at = Array.flatMap(named(r.targets), (t) => {

@@ -259,7 +259,7 @@ export const describe = (model: Sequence): string => {
       onSome: (q) => q.label ?? id
     })
   const messages = Array.filter(model.steps, (s): s is L.Message => s.type === "message")
-  const blocks = Array.filter(model.steps, (s) => L.BLOCKS.has(s.type)).length
+  const blocks = Array.countBy(model.steps, (s) => L.BLOCKS.has(s.type))
   const first = Array.join(
     Array.map(
       messages.slice(0, 3),

@@ -9,6 +9,7 @@
 import * as Array from "effect/Array"
 import * as Graph from "effect/Graph"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Keys from "./internal/model/keys.ts"
 import type * as Part from "./Part.ts"
 
@@ -34,7 +35,7 @@ export const of = <M, E>(self: Part.Cataloged<M, E>) => {
   let memo = memos.get(self.catalog)
   if (memo === undefined) memos.set(self.catalog, memo = new WeakMap())
   return (model: M): Graph.DirectedGraph<Part.Ref, Part.Ref> => {
-    const known = typeof model === "object" && model !== null ? memo.get(model) : undefined
+    const known = Predicate.isObjectOrArray(model) ? memo.get(model) : undefined
     if (known !== undefined) return known
     const graph = Graph.directed<Part.Ref, Part.Ref>((g) => {
       const at = new Map<string, number>()
@@ -62,7 +63,7 @@ export const of = <M, E>(self: Part.Cataloged<M, E>) => {
       }
       return undefined
     })
-    if (typeof model === "object" && model !== null) memo.set(model, graph)
+    if (Predicate.isObjectOrArray(model)) memo.set(model, graph)
     return graph
   }
 }

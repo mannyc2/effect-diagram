@@ -6,6 +6,7 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -27,7 +28,7 @@ interface Drawing {
   readonly scheme: Look.Scheme | undefined
   readonly reduced: boolean | undefined
 }
-const isDrawing = (u: unknown): u is Drawing => typeof u === "object" && u !== null && "drawings" in u
+const isDrawing = (u: unknown): u is Drawing => Predicate.hasProperty(u, "drawings")
 
 /** The form for a width: the last whose range starts at or under it. */
 const formAt = (d: Drawing, width: number) =>
@@ -173,7 +174,7 @@ export const Figure = <M, E, Msg>(
       reduced
     }
   }
-  const drawing = typeof model === "object" && model !== null
+  const drawing = Predicate.isObjectOrArray(model)
     ? memo(
       memo(figures, model, () => new Map()),
       Array.join(

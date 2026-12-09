@@ -181,7 +181,9 @@ const places = (c: Canvas) => {
   const parts = new Map<string, Array<Node>>()
   for (const n of model.nodes) {
     if (n.pipeline !== undefined && n.pipeline !== n.id && pos.has(n.pipeline)) {
-      parts.set(n.pipeline, [...(parts.get(n.pipeline) ?? []), n])
+      const members = parts.get(n.pipeline)
+      if (members === undefined) parts.set(n.pipeline, [n])
+      else members.push(n)
     }
   }
   for (const [id, list] of parts) {

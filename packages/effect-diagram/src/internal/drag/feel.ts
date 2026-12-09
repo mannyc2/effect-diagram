@@ -358,10 +358,10 @@ const runOne = <M>(
         }
         yield* session.cancel
         const frame = yield* SubscriptionRef.get(session.frame)
-        const drawn = Array.filter(session.memory().list, Memory.isDrawn).length
+        const drawn = Array.countBy(session.memory().list, Memory.isDrawn)
         for (let k = 0; k < 20; k++) yield* Effect.yieldNow
         t.counts.escape++
-        const after = Array.filter(session.memory().list, Memory.isDrawn).length
+        const after = Array.countBy(session.memory().list, Memory.isDrawn)
         if (frame.choice !== undefined || frame.scene !== scene || after !== drawn) {
           fail("escape", { choice: frame.choice?.key, sameScene: frame.scene === scene, drawn, after })
         }

@@ -5,6 +5,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -32,16 +36,19 @@ const words = (s: string, report: Grammar.Report) => {
 }
 
 const styles = (s: string, cx: Cx): Style | undefined => {
-  if (s.trim() === "") return {}
+  if (String.trim(s) === "") return {}
   let st: Style = {}
-  for (const kv of s.split(",")) {
+  for (const kv of String.split(s, ",")) {
     const [, k = "", v = ""] = /^\s*([\w-]+)\s*:\s*(\S*?)\s*$/.exec(kv) ?? []
-    const hex = HEX.test(v) || HEX.test(`#${v}`) ? (v.startsWith("#") ? v : `#${v}`) : undefined
+    const hex = HEX.test(v) || HEX.test(`#${v}`) ? (String.startsWith(v, "#") ? v : `#${v}`) : undefined
     if (k === "radius" && /^\d+$/.test(v)) st = { ...st, radius: Number(v) }
     else if (k === "color" && hex !== undefined) st = { ...st, color: hex }
     else if (k === "stroke-color" && hex !== undefined) st = { ...st, strokeColor: hex }
     else if (k === "stroke-width" && /^\d+px$/.test(v)) st = { ...st, strokeWidth: parseInt(v, 10) }
-    else return void cx.fail(`not a style: ${kv.trim()}`)
+    else {
+      cx.fail(`not a style: ${String.trim(kv)}`)
+      return undefined
+    }
   }
   return st
 }
@@ -53,19 +60,22 @@ const formatStyle = (st: Style, report: Grammar.Report) => {
   }
   if (st.color !== undefined && !HEX.test(st.color)) bad(report, `colour ${st.color}; it takes #hex`)
   if (st.strokeColor !== undefined && !HEX.test(st.strokeColor)) bad(report, `colour ${st.strokeColor}; it takes #hex`)
-  return [
+  return Array.join([
     ...(st.radius === undefined ? [] : [`radius: ${st.radius}`]),
     ...(st.color === undefined ? [] : [`color: ${st.color}`]),
     ...(st.strokeColor === undefined ? [] : [`stroke-color: ${st.strokeColor}`]),
     ...(st.strokeWidth === undefined ? [] : [`stroke-width: ${st.strokeWidth}px`])
-  ].join(", ")
+  ], ", ")
 }
 
 const axis: P = {
   pattern: "{axis:Word} {rest:Rest}",
   slots: { axis: { _tag: "Word", of: ["x-axis", "y-axis"] } },
   read: (m, v, cx) => {
-    const [low = "", high, more] = String(v["rest"]).split(/\s*--+>\s*/).map((s) => strip(s.trim()))
+    const [low, high, more] = Array.map(
+      String.split(globalThis.String(v["rest"]), /\s*--+>\s*/),
+      (s) => strip(String.trim(s))
+    )
     if (more !== undefined) return cx.fail(`an axis has two ends: ${v["rest"]}`)
     const ends: Ends = {
       ...(low === "" ? {} : { low: high === "" ? `${low} →` : low }),
@@ -79,7 +89,7 @@ const quadrant: P = {
   pattern: "quadrant-{n:Word} {rest:Rest}",
   slots: { n: { _tag: "Word", of: ["1", "2", "3", "4"] } },
   read: (m, v) => {
-    const name = strip(String(v["rest"]).trim())
+    const name = strip(String.trim(globalThis.String(v["rest"])))
     const q = QUADRANTS[Number(v["n"]) - 1] ?? "topRight"
     return name === "" ? m : { ...m, quadrants: { ...m.quadrants, [q]: name } }
   }
@@ -87,16 +97,16 @@ const quadrant: P = {
 
 const classDef: P = /*#__PURE__*/ R.rest("classDef", (m, raw, cx) => {
   const [, name = "", rest = ""] = /^(\S+)\s+(.*)$/s.exec(raw) ?? []
-  if (rest.trim() === "") return cx.fail(`a class needs a name and styles: ${raw}`)
+  if (String.trim(rest) === "") return cx.fail(`a class needs a name and styles: ${raw}`)
   const st = styles(rest, cx)
   return st === undefined ? undefined : { ...m, classes: { ...m.classes, [name]: st } }
 })
 
 const point: P = /*#__PURE__*/ R.stmt((m, raw, cx) => {
   const [, name = "", cls, x = "", y = "", rest = ""] = POINT.exec(raw) ?? []
-  const label = strip(name.trim())
+  const label = strip(String.trim(name))
   if (label === "" || !UNIT.test(x) || !UNIT.test(y) || Number(x) > 1 || Number(y) > 1) {
-    return cx.fail(`not a point (a name, then [x, y] from 0 to 1): ${raw.slice(0, 60)}`)
+    return cx.fail(`not a point (a name, then [x, y] from 0 to 1): ${String.slice(raw, 0, 60)}`)
   }
   const st = styles(rest, cx)
   if (st === undefined) return
@@ -127,13 +137,13 @@ export const grammar: Grammar.Grammar<QuadrantChart> = /*#__PURE__*/ Grammar.mak
       const low = a.low === undefined ? "\"\"" : words(a.low, report)
       w.line(`${name} ${a.high === undefined ? low : `${low} --> ${words(a.high, report)}`}`)
     }
-    QUADRANTS.forEach((q, i) => {
+    Array.forEach(QUADRANTS, (q, i) => {
       const name = m.quadrants?.[q]
       if (name !== undefined) w.line(`quadrant-${i + 1} ${words(name, report)}`)
     })
-    for (const [name, st] of Object.entries(m.classes ?? {})) {
+    for (const [name, st] of Record.toEntries(m.classes ?? {})) {
       if (!/^\w+$/.test(name)) bad(report, `class name ${name}; a point names only word characters`)
-      if (Object.keys(st).length === 0) bad(report, `class ${name} with no style`)
+      if (Struct.keys(st).length === 0) bad(report, `class ${name} with no style`)
       w.line(`classDef ${name} ${formatStyle(st, report)}`)
     }
     for (const p of m.points) {

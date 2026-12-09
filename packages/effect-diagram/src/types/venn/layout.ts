@@ -7,6 +7,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import { arc } from "../../kit/Chart.ts"
 import * as Scene from "../../Scene.ts"
 
@@ -31,25 +33,26 @@ const TAU = Math.PI * 2
 
 /** One key for a list of set ids, in any order: each id after its length, so no two lists share one. */
 export const keyOf = (ids: ReadonlyArray<string>): string =>
-  [...new Set(ids)].sort().map((id) => `${id.length}:${id}`).join("")
+  Array.join(Array.map([...new Set(ids)].sort(), (id) => `${id.length}:${id}`), "")
 
 /** The pairwise overlaps an overlap of three or more sets implies and the diagram does not state, a quarter of the
  * smaller set each, so the circles are drawn overlapping. */
 const pairwise = (subsets: ReadonlyArray<Subset>): Array<Subset> => {
-  const present = new Set(subsets.map((s) => keyOf(s.sets)))
-  const sizes = new Map(subsets.flatMap((s) => (s.sets.length === 1 ? [[s.sets[0] ?? "", s.size] as const] : [])))
+  const present = new Set(Array.map(subsets, (s) => keyOf(s.sets)))
+  const sizes = new Map(
+    Array.flatMap(subsets, (s) => (s.sets.length === 1 ? [[s.sets[0] ?? "", s.size] as const] : []))
+  )
   const added: Array<Subset> = []
   for (const s of subsets) {
     const members = [...s.sets].sort()
     if (members.length < 3) continue
-    members.forEach((a, i) =>
-      members.slice(i + 1).forEach((b) => {
+    Array.forEach(members, (a, i) =>
+      Array.forEach(members.slice(i + 1), (b) => {
         if (present.has(keyOf([a, b]))) return
         present.add(keyOf([a, b]))
         const [x, y] = [sizes.get(a), sizes.get(b)]
         added.push({ sets: [a, b], size: x !== undefined && y !== undefined ? Math.min(x, y) / 4 : 2.5 })
-      })
-    )
+      }))
   }
   return [...subsets, ...added]
 }
@@ -100,19 +103,26 @@ const margin = (
   return best
 }
 /** The eight ways the walk uphill tries, as unit steps. */
-const WAYS = /*#__PURE__*/ Array.from({ length: 8 }, (_, k) => [Math.cos((k * TAU) / 8), Math.sin((k * TAU) / 8)])
+const WAYS = /*#__PURE__*/ globalThis.Array.from(
+  { length: 8 },
+  (_, k) => [Math.cos((k * TAU) / 8), Math.sin((k * TAU) / 8)]
+)
 
 /**
  * The roomiest point of a region: the smallest of its circles sampled on a grid, then a walk uphill from the best
  * sample. Ties go to the point nearest the region's middle, so a symmetric arrangement gets symmetric words.
  */
 export const spot = (circles: ReadonlyArray<Circle>, inside: ReadonlyArray<number>, outside: ReadonlyArray<number>) => {
-  const own = inside.flatMap((i) => circles[i] ?? [])
-  const smallest = own.reduce<Circle | undefined>((s, c) => (s === undefined || c.r < s.r ? c : s), undefined)
+  const own = Array.filter(Array.map(inside, (i) => circles[i]), Predicate.isNotUndefined)
+  const smallest = Array.reduce<Circle, Circle | undefined>(
+    own,
+    undefined,
+    (s, c) => (s === undefined || c.r < s.r ? c : s)
+  )
   if (smallest === undefined) return { x: 0, y: 0, margin: -Infinity }
   const [cx, cy, r] = [
-    own.reduce((s, c) => s + c.x, 0) / own.length,
-    own.reduce((s, c) => s + c.y, 0) / own.length,
+    Array.reduce(own, 0, (s, c) => s + c.x) / own.length,
+    Array.reduce(own, 0, (s, c) => s + c.y) / own.length,
     smallest.r
   ]
   let [x, y, best, off] = [cx, cy, margin(circles, inside, outside, cx, cy, -Infinity), 0]
@@ -141,59 +151,76 @@ export const spot = (circles: ReadonlyArray<Circle>, inside: ReadonlyArray<numbe
   return { x, y, margin: best }
 }
 
+/** The circle at an index of a list made for it: the fallback is never met, and only satisfies the types. */
+const nth = (out: ReadonlyArray<Circle>, i: number): Circle => out[i] ?? { id: "", x: 0, y: 0, r: 0 }
+
 /**
- * One circle per set, with areas in proportion to the sets' sizes and each pair as far apart as its overlap asks:
- * one, two and three sets exactly, more by relaxing a ring of circles toward those distances. Lengths are in units
- * of the square root of a size.
+ * One circle per set at the origin, its area in proportion to its size, and the largest set's radius; a set too small
+ * to hold its name, or with no size at all, still gets a circle that shows.
  */
-export const circles = (subsets: ReadonlyArray<Subset>): Array<Circle> => {
+const sized = (subsets: ReadonlyArray<Subset>): readonly [Array<Circle>, number] => {
   const sizes = new Map<string, number>()
   for (const s of subsets) for (const id of s.sets) if (!sizes.has(id)) sizes.set(id, 10)
   for (const s of subsets) if (s.sets.length === 1) sizes.set(s.sets[0] ?? "", s.size)
-  const largest = Math.max(0, ...[...sizes.values()].filter((v) => Number.isFinite(v))) || 10
+  const largest = Math.max(0, ...Array.filter([...sizes.values()], (v) => Number.isFinite(v))) || 10
   const widest = Math.sqrt(largest / Math.PI)
-  // A set too small to hold its name, or with no size at all, still gets a circle that shows.
-  const out = [...sizes].map(([id, v]): Circle => ({
+  const out = Array.map([...sizes], ([id, v]): Circle => ({
     id,
     x: 0,
     y: 0,
     r: Math.max(Number.isFinite(v) && v > 0 ? Math.sqrt(v / Math.PI) : 0, widest * 0.3)
   }))
+  return [out, widest]
+}
+
+/** How far apart each overlapping pair should be, keyed by its lower index times the count, plus its higher. */
+const wantedOf = (subsets: ReadonlyArray<Subset>, out: ReadonlyArray<Circle>): Map<number, number> => {
   const n = out.length
-  if (n < 2) return out
-  const index = new Map(out.map((c, i) => [c.id, i]))
-  const at = (i: number): Circle => out[i] ?? { id: "", x: 0, y: 0, r: 0 }
-  // How far apart each overlapping pair should be; pairs that do not overlap only keep a gap.
+  const index = new Map(Array.map(out, (c, i) => [c.id, i]))
   const wanted = new Map<number, number>()
   for (const s of pairwise(subsets)) {
     const [a, b] = [index.get(s.sets[0] ?? ""), index.get(s.sets[1] ?? "")]
     if (s.sets.length !== 2 || a === undefined || b === undefined || a === b) continue
-    wanted.set(Math.min(a, b) * n + Math.max(a, b), apart(at(a).r, at(b).r, s.size))
+    wanted.set(Math.min(a, b) * n + Math.max(a, b), apart(nth(out, a).r, nth(out, b).r, s.size))
   }
-  const gap = widest * 0.15
-  const distance = (a: number, b: number) => wanted.get(a * n + b) ?? at(a).r + at(b).r + gap
-  if (n === 2) {
-    at(1).x = distance(0, 1)
-    return out
+  return wanted
+}
+
+/**
+ * Three sets: two side by side and the third below, the corners of a triangle whose sides are the three distances;
+ * an overlap of all three has to show, so the triangle shrinks until it does.
+ */
+const triangle = (
+  subsets: ReadonlyArray<Subset>,
+  out: ReadonlyArray<Circle>,
+  sides: readonly [ab: number, ac: number, bc: number],
+  widest: number
+): void => {
+  let [ab, ac, bc] = sides
+  const triple = Array.some(subsets, (s) => new Set(s.sets).size === 3)
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const x = ab > 0 ? (ab * ab + ac * ac - bc * bc) / (2 * ab) : 0
+    nth(out, 1).x = ab
+    nth(out, 2).x = Math.max(-ac, Math.min(ac, x))
+    nth(out, 2).y = Math.sqrt(Math.max(ac * ac - x * x, 0))
+    if (!triple || spot(out, [0, 1, 2], []).margin > widest * 0.12) break
+    ;[ab, ac, bc] = [ab * 0.94, ac * 0.94, bc * 0.94]
   }
-  if (n === 3) {
-    // Two side by side and the third below, the corners of a triangle whose sides are the three distances; an
-    // overlap of all three has to show, so the triangle shrinks until it does.
-    let [ab, ac, bc] = [distance(0, 1), distance(0, 2), distance(1, 2)]
-    const triple = subsets.some((s) => new Set(s.sets).size === 3)
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const x = ab > 0 ? (ab * ab + ac * ac - bc * bc) / (2 * ab) : 0
-      at(1).x = ab
-      at(2).x = Math.max(-ac, Math.min(ac, x))
-      at(2).y = Math.sqrt(Math.max(ac * ac - x * x, 0))
-      if (!triple || spot(out, [0, 1, 2], []).margin > widest * 0.12) break
-      ;[ab, ac, bc] = [ab * 0.94, ac * 0.94, bc * 0.94]
-    }
-    return out
-  }
-  const ring = out.reduce((s, c) => s + 2 * c.r + gap, 0) / TAU
+}
+
+/**
+ * More sets: a ring of circles (a grid past 64), then rounds in which every circle moves by the mean of its pulls,
+ * each overlapping pair toward its distance and each other pair apart while closer than the gap.
+ */
+const relax = (
+  out: ReadonlyArray<Circle>,
+  wanted: ReadonlyMap<number, number>,
+  [gap, widest]: readonly [gap: number, widest: number]
+): void => {
+  const n = out.length
+  const ring = Array.reduce(out, 0, (s, c) => s + 2 * c.r + gap) / TAU
   const columns = Math.ceil(Math.sqrt(n))
-  out.forEach((c, i) => {
+  Array.forEach(out, (c, i) => {
     const angle = (i * TAU) / n - Math.PI / 2
     ;[c.x, c.y] = n <= 64
       ? [Math.cos(angle) * ring, Math.sin(angle) * ring]
@@ -206,7 +233,7 @@ export const circles = (subsets: ReadonlyArray<Subset>): Array<Circle> => {
     pulls.fill(0)
     for (let a = 0; a < n; a++) {
       for (let b = a + 1; b < n; b++) {
-        const [overlap, ca, cb] = [wanted.get(a * n + b), at(a), at(b)]
+        const [overlap, ca, cb] = [wanted.get(a * n + b), nth(out, a), nth(out, b)]
         const away = ca.r + cb.r + gap
         let [ux, uy] = [cb.x - ca.x, cb.y - ca.y]
         let length = Math.hypot(ux, uy)
@@ -221,11 +248,29 @@ export const circles = (subsets: ReadonlyArray<Subset>): Array<Circle> => {
         pulls[b] = (pulls[b] ?? 0) + 1
       }
     }
-    out.forEach((c, i) => {
+    Array.forEach(out, (c, i) => {
       const pull = pulls[i] ?? 0
       if (pull > 0) [c.x, c.y] = [c.x + (dx[i] ?? 0) / pull, c.y + (dy[i] ?? 0) / pull]
     })
   }
+}
+
+/**
+ * One circle per set, with areas in proportion to the sets' sizes and each pair as far apart as its overlap asks:
+ * one, two and three sets exactly, more by relaxing a ring of circles toward those distances. Lengths are in units
+ * of the square root of a size.
+ */
+export const circles = (subsets: ReadonlyArray<Subset>): Array<Circle> => {
+  const [out, widest] = sized(subsets)
+  const n = out.length
+  if (n < 2) return out
+  // How far apart each overlapping pair should be; pairs that do not overlap only keep a gap.
+  const wanted = wantedOf(subsets, out)
+  const gap = widest * 0.15
+  const distance = (a: number, b: number) => wanted.get(a * n + b) ?? nth(out, a).r + nth(out, b).r + gap
+  if (n === 2) nth(out, 1).x = distance(0, 1)
+  else if (n === 3) triangle(subsets, out, [distance(0, 1), distance(0, 2), distance(1, 2)], widest)
+  else relax(out, wanted, [gap, widest])
   return out
 }
 
@@ -238,11 +283,11 @@ export const region = (list: ReadonlyArray<Circle>): Scene.Outline | undefined =
   if (first === undefined) return undefined
   if (list.length === 1) return whole(first)
   const within = (x: number, y: number, a: Circle, b: Circle) =>
-    list.every((c) => c === a || c === b || Math.hypot(x - c.x, y - c.y) <= c.r * (1 + 1e-9))
+    Array.every(list, (c) => c === a || c === b || Math.hypot(x - c.x, y - c.y) <= c.r * (1 + 1e-9))
   // The corners: where two outlines cross inside all the other circles.
   const corners: Array<{ x: number; y: number; a: Circle; b: Circle }> = []
-  list.forEach((a, i) =>
-    list.slice(i + 1).forEach((b) => {
+  Array.forEach(list, (a, i) =>
+    Array.forEach(list.slice(i + 1), (b) => {
       const d = Math.hypot(b.x - a.x, b.y - a.y)
       if (d >= a.r + b.r || d <= Math.abs(a.r - b.r) || d === 0) return
       const along = (a.r * a.r - b.r * b.r + d * d) / (2 * d)
@@ -252,23 +297,23 @@ export const region = (list: ReadonlyArray<Circle>): Scene.Outline | undefined =
         const [x, y] = [mx + (sign * up * (b.y - a.y)) / d, my - (sign * up * (b.x - a.x)) / d]
         if (within(x, y, a, b)) corners.push({ x, y, a, b })
       }
-    })
-  )
+    }))
   if (corners.length < 2) {
     // No corners: one circle lies inside all the others, or nothing is shared.
-    const small = list.reduce((s, c) => (c.r < s.r ? c : s), first)
-    const inside = list.every((c) =>
-      c === small || Math.hypot(c.x - small.x, c.y - small.y) + small.r <= c.r * (1 + 1e-9)
+    const small = Array.reduce(list, first, (s, c) => (c.r < s.r ? c : s))
+    const inside = Array.every(
+      list,
+      (c) => c === small || Math.hypot(c.x - small.x, c.y - small.y) + small.r <= c.r * (1 + 1e-9)
     )
     return inside ? whole(small) : undefined
   }
   const [cx, cy] = [
-    corners.reduce((s, p) => s + p.x, 0) / corners.length,
-    corners.reduce((s, p) => s + p.y, 0) / corners.length
+    Array.reduce(corners, 0, (s, p) => s + p.x) / corners.length,
+    Array.reduce(corners, 0, (s, p) => s + p.y) / corners.length
   ]
   corners.sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx))
   const points = [corners[0]?.x ?? 0, corners[0]?.y ?? 0]
-  corners.forEach((from, i) => {
+  Array.forEach(corners, (from, i) => {
     const to = corners[(i + 1) % corners.length] ?? from
     // The side between two corners is an arc of a circle through both; of those, the one that stays inside the rest.
     let best: { c: Circle; start: number; sweep: number } | undefined

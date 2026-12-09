@@ -12,6 +12,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Diagram from "../../Diagram.ts"
 import { csvNumber } from "../../kit/Model.ts"
 import { drag } from "./drag.ts"
@@ -22,17 +24,17 @@ export * from "./model.ts"
 export type { XyChart as Model_ } from "./model.ts"
 
 const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown => {
-  const first = header[0]?.trim() ?? ""
+  const first = String.trim(header[0] ?? "")
   return {
     ...(first === "" ? {} : { x: { title: first } }),
-    series: header.slice(1).map((h) => {
+    series: Array.map(header.slice(1), (h) => {
       const m = /^\s*(bar|line)\s*:\s*(.*)$/.exec(h)
-      const [kind, title] = m === null ? ["bar", h.trim()] : [m[1] ?? "bar", (m[2] ?? "").trim()]
+      const [kind, title] = m === null ? ["bar", String.trim(h)] : [m[1] ?? "bar", String.trim(m[2] ?? "")]
       return title === "" ? { kind } : { kind, title }
     }),
-    rows: rows.map((r) => ({
-      label: (r[0] ?? "").trim(),
-      values: header.slice(1).map((_, i) => {
+    rows: Array.map(rows, (r) => ({
+      label: String.trim(r[0] ?? ""),
+      values: Array.map(header.slice(1), (_, i) => {
         const value = csvNumber(r[i + 1])
         return value === "" ? null : value
       })

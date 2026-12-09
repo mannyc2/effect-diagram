@@ -11,6 +11,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Diagram from "../../Diagram.ts"
 import { csvNumber } from "../../kit/Model.ts"
 import { describe, drawable } from "./draw.ts"
@@ -22,12 +24,12 @@ export type { Sankey as Model_ } from "./model.ts"
 const table = (_: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown => {
   const names = new Set<string>()
   const node = (cell: string | undefined) => {
-    const name = (cell ?? "").trim()
+    const name = String.trim(cell ?? "")
     names.add(name)
     return name
   }
-  const links = rows.map((r) => ({ source: node(r[0]), target: node(r[1]), value: csvNumber(r[2]) }))
-  return { nodes: [...names].map((name) => ({ name })), links }
+  const links = Array.map(rows, (r) => ({ source: node(r[0]), target: node(r[1]), value: csvNumber(r[2]) }))
+  return { nodes: Array.map([...names], (name) => ({ name })), links }
 }
 
 export const Sankey = /*#__PURE__*/ (() =>

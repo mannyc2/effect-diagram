@@ -175,13 +175,22 @@ tries, and each value's thousands. The fourth: Effect's `Array.map`
 and `Array.reduce` where a builder runs for every node, more than once a drawing, every caller's callback passing one
 shared call site: treemap's `grow` (draw 1.018, 1.011 native) and ishikawa's `withCategory` (1.020, 0.991).
 
+From the charts (phase 5e.6), the fourth shape where it runs most: sankey's label cost runs three `Array.filter`s for
+every spot it tries, 24 or more a node, for every node (draw 1.053, 1.020 native), and its layout's `fits` an
+`Array.every` and an `Array.reduce` a column for each of its bisection's 40 steps (1.016, 1.009 native, 41 pairs). And
+one with an Effect form: quadrant sorted its naming choices (up to 81) with a comparator that summed both through
+`Array.reduce` on every comparison, four-item arrays hundreds of times (draw 1.089). Each call pays `dual`'s dispatch
+and a closure, which four items never earn back. `Array.sortWith` pairs each item with its key once, before it sorts
+(0.992). A sort whose key costs anything takes `sortWith`, not a comparator that works the key out again.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
 once plan phase 3 or 5 has cleaned it, and the types a type at a time; `doc` (phase 3.1), `grammar`, `scale` and
 `text` (phase 3.2), `scene` (phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), `drag` (phase 5e.1)
 and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types, `info`, `railroad`, `packet`,
 `wardley` and `cynefin` have joined, with `Types.ts` (phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4),
-then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5).
+then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5), then `pie`, `xychart`, `radar`, `quadrant`,
+`sankey` and `venn` (phase 5e.6).
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 

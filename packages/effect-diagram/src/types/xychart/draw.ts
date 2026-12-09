@@ -9,6 +9,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -27,12 +28,14 @@ export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
   ) => (model.series.length === 0 ? Chart.warn("xychart/no-series", "/series", "the chart has no bar or line") : []),
   (model) => (model.rows.length === 0 ? Chart.warn("xychart/no-rows", "/rows", "the chart has no rows to draw") : []),
   (model) =>
-    model.rows.flatMap((row) => {
+    Array.flatMap(model.rows, (row) => {
       const [n, at, [v, notes]] = [model.series.length, `/rows/${JsonPointer.escapeToken(row.label)}`, [
         row.values,
         row.notes
       ]]
-      const past = v.length > n ? `${v.slice(n).join(", ")} are not drawn` : "the rest are drawn as gaps"
+      const past = v.length > n
+        ? `${Array.join(Array.map(v.slice(n), (x) => (x === null ? "" : String(x))), ", ")} are not drawn`
+        : "the rest are drawn as gaps"
       return [
         ...(v.length === n
           ? []
@@ -53,7 +56,7 @@ export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
       ]
     }),
   (model) =>
-    (["x", "y"] as const).flatMap((name) => {
+    Array.flatMap(["x", "y"] as const, (name) => {
       const axis = model[name]
       if (axis?.min === undefined && axis?.max === undefined) return []
       if (axis.min === undefined || axis.max === undefined) {
@@ -69,11 +72,13 @@ export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
 
 /** Alt text: the title, the series by kind, the first categories and the value axis. */
 export const describe = (model: XyChart): string => {
-  const bars = model.series.filter((s) => s.kind === "bar").length
+  const bars = Array.filter(model.series, (s) => s.kind === "bar").length
   const lines = model.series.length - bars
-  const kinds = [bars > 0 ? `${bars} bar series` : "", lines > 0 ? `${lines} line series` : ""]
-    .filter((s) => s !== "").join(" and ") || "no series"
-  const first = model.rows.slice(0, 5).map((r) => r.label).join(", ")
+  const kinds = Array.join(
+    Array.filter([bars > 0 ? `${bars} bar series` : "", lines > 0 ? `${lines} line series` : ""], (s) => s !== ""),
+    " and "
+  ) || "no series"
+  const first = Array.join(Array.map(model.rows.slice(0, 5), (r) => r.label), ", ")
   const over = model.rows.length === 0
     ? ""
     : ` over ${counted(model.rows.length, "category", "categories")} (${first}${model.rows.length > 5 ? ", ..." : ""})`
@@ -99,8 +104,8 @@ const labelMark = (l: Label, id: string, role: Scene.Role, fill: string, t?: Cha
   Chart.text(id, l.box, l.font, { x: l.x, top: l.top, anchor: l.anchor, role, fill }, t)
 
 const seriesColours = ({ model, keyOf, ink, style, problems }: Ctx): Array<SeriesColour> => {
-  const base = ink.series(model.series.map((s) => s.kind))
-  return model.series.map((s, i) => {
+  const base = ink.series(Array.map(model.series, (s) => s.kind))
+  return Array.map(model.series, (s, i) => {
     const st = style(`series/${keyOf(i)}`, "series")
     const colour = Chart.colourOf(s.kind, st, undefined, base[i]?.colour)
     const low = ink.worst(colour, "canvas")
@@ -152,7 +157,7 @@ const paintSeries = (
       ...(c?.dash ? { dash: c.dash } : {}),
       ...(c?.opacity === undefined ? {} : { opacity: c.opacity })
     }
-    runs.filter((run) => run.length >= 4).forEach((run, k) => {
+    Array.forEach(Array.filter(runs, (run) => run.length >= 4), (run, k) => {
       const id = k === 0 ? `series/${key}` : `series/${key}.${k}`
       if (placed.bars.length > 0) marks.push(Chart.line(`${id}.casing`, "series", run, casing, tags))
       marks.push(Chart.line(id, "series", run, paint, tags))
@@ -172,7 +177,7 @@ const paintSeries = (
 
 const paintLabels = ({ placed, m, keyOf, idOf, rowOf, marks }: Ctx) => {
   const g = m.space.grid
-  placed.categories.forEach((c, i) => {
+  Array.forEach(placed.categories, (c, i) => {
     if (c.row < 0) return void marks.push(labelMark(c, `axis.category.${i}`, "axis", "text2"))
     const [id, tags] = [`${idOf(c.row)}.label`, rowOf(c.row)]
     const left = c.anchor === "start" ? c.x : c.anchor === "end" ? c.x - c.box.width : c.x - c.box.width / 2
@@ -183,11 +188,11 @@ const paintLabels = ({ placed, m, keyOf, idOf, rowOf, marks }: Ctx) => {
     const first = v.pieces[0]
     if (first === undefined) continue
     const [id, tags] = [`${idOf(v.row)}.${keyOf(first.series)}.value`, rowOf(v.row)]
-    const total = v.pieces.reduce((w, q, k) => w + q.box.width + (k === 0 ? 0 : g), 0)
-    const h = Math.max(...v.pieces.map((q) => q.box.height))
+    const total = Array.reduce(v.pieces, 0, (w, q, k) => w + q.box.width + (k === 0 ? 0 : g))
+    const h = Math.max(...Array.map(v.pieces, (q) => q.box.height))
     let x = v.anchor === "start" ? v.x : v.anchor === "end" ? v.x - total : v.x - total / 2
     if (v.halo) marks.push(Chart.halo(`${id}.halo`, { x, y: v.top, width: total, height: h }, g / 2, tags))
-    v.pieces.forEach((q, k) => {
+    Array.forEach(v.pieces, (q, k) => {
       const at = { x, top: v.top + (h - q.box.height) / 2, fill: k === 0 ? "text" : "text2" }
       marks.push(Chart.text(k === 0 ? id : `${id}.${k}`, q.box, q.font, at, tags))
       x += q.box.width + g
@@ -212,7 +217,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
     layout(model, context)
   ]
   const [problems, marks]: [Array<Problem.Problem>, Array<Scene.Mark>] = [[...placed.problems], []]
-  const keys = model.series.map((s, i) => s.id ?? `#${i}`)
+  const keys = Array.map(model.series, (s, i) => s.id ?? `#${i}`)
   const [keyOf, idOf] = [(i: number) => keys[i] ?? `#${i}`, (r: number) => `rows/${model.rows[r]?.label ?? ""}`]
   const rowOf = (r: number, s?: number): Chart.Tags => {
     const key = model.rows[r]?.label ?? ""
@@ -222,7 +227,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
   const colours = seriesColours(ctx)
   if (placed.title !== undefined) marks.push(labelMark(placed.title, "title", "title", "text"))
   if (placed.legend !== undefined) {
-    const items = model.series.flatMap((s, i): Array<Chart.LegendItem> => {
+    const items = Array.flatMap(model.series, (s, i): Array<Chart.LegendItem> => {
       const [c, key] = [colours[i], keyOf(i)]
       if (!s.title || c === undefined) return []
       const paint = s.kind === "bar" ? ink.outline(c.colour) : { stroke: c.colour, ...(c.dash ? { dash: c.dash } : {}) }
@@ -241,18 +246,17 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
   if (placed.categoryTitle !== undefined) {
     marks.push(labelMark(placed.categoryTitle, "axis.category.title", "axis", "text2"))
   }
-  placed.ticks.forEach((t, i) =>
+  Array.forEach(placed.ticks, (t, i) =>
     marks.push(
       Chart.line(`grid.${i}`, "grid", t.line, { stroke: "grid", strokeWidth: m.stroke.grid }),
       labelMark(t, `axis.${i}`, "axis", "text2")
-    )
-  )
+    ))
   marks.push(Chart.line("axis.base", "axis", placed.baseline, { stroke: "border", strokeWidth: m.stroke.border }))
   paintSeries(ctx, colours)
   paintLabels(ctx)
   const all = Chart.applyNudges(marks, Chart.nudges(placed.rules, m.type.body.size), true)
-  const drawn = new Set<string | undefined>(all.flatMap((k) => [k.part, ...(k.parts ?? [])]))
-  model.series.forEach((s, i) => {
+  const drawn = new Set<string | undefined>(Array.flatMap(all, (k) => [k.part, ...(k.parts ?? [])]))
+  Array.forEach(model.series, (s, i) => {
     const key = keyOf(i)
     if (!drawn.has(`series/${key}`)) {
       problems.push(

@@ -11,6 +11,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Diagram from "../../Diagram.ts"
 import { csvNumber } from "../../kit/Model.ts"
 import { describe, drawable } from "./draw.ts"
@@ -20,16 +22,20 @@ export * from "./model.ts"
 export type { Radar as Model_ } from "./model.ts"
 
 /** A name as an id: what an id cannot hold becomes `-`. */
-const idOf = (name: string, i: number) => name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^-+/, "") || `c${i + 1}`
+const idOf = (name: string, i: number) =>
+  String.replace(String.replace(name, /[^\p{L}\p{N}_.-]+/gu, "-"), /^-+/, "") || `c${i + 1}`
 const part = (name: string, i: number) => {
-  const label = name.trim()
+  const label = String.trim(name)
   const id = idOf(label, i)
   return id === label ? { id } : { id, label }
 }
 
 const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown => ({
-  axes: header.slice(1).map(part),
-  curves: rows.map((r, i) => ({ ...part(r[0] ?? "", i), values: header.slice(1).map((_, k) => csvNumber(r[k + 1])) }))
+  axes: Array.map(header.slice(1), part),
+  curves: Array.map(
+    rows,
+    (r, i) => ({ ...part(r[0] ?? "", i), values: Array.map(header.slice(1), (_, k) => csvNumber(r[k + 1])) })
+  )
 })
 
 export const Radar = /*#__PURE__*/ (() =>

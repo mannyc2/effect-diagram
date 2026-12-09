@@ -15,8 +15,11 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Record from "effect/Record"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -25,7 +28,7 @@ import * as D from "../../kit/Draw.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import type { Point, QuadrantChart } from "./model.ts"
+import type { Point, QuadrantChart, Style } from "./model.ts"
 
 /** Mermaid's quadrant-1 to quadrant-4. */
 export const QUADRANTS = ["topRight", "topLeft", "bottomLeft", "bottomRight"] as const
@@ -39,14 +42,14 @@ const css = Chart.cssColor
 export const describe = (model: QuadrantChart): string => {
   const ends = (way: string, a: QuadrantChart["xAxis"]) =>
     a === undefined ? "" : `; ${way} from ${a.low ?? "low"} to ${a.high ?? "high"}`
-  const named = QUADRANTS.flatMap((q, i) => (model.quadrants?.[q] ? [`${PLACES[i]} ${model.quadrants[q]}`] : []))
+  const named = Array.flatMap(QUADRANTS, (q, i) => (model.quadrants?.[q] ? [`${PLACES[i]} ${model.quadrants[q]}`] : []))
   const n = model.points.length
   const at = (p: Point) =>
     `${p.label} at ${Chart.formatNumber(p.x)}, ${Chart.formatNumber(p.y)} (${PLACES[quarter(p)]})`
   return `${model.title === undefined ? "" : `${model.title}: `}a quadrant chart of ${n} point${n === 1 ? "" : "s"}${
     ends("across", model.xAxis)
-  }${ends("up", model.yAxis)}${named.length === 0 ? "" : `; quadrants ${named.join(", ")}`}${
-    n === 0 ? "" : `: ${model.points.map(at).join("; ")}`
+  }${ends("up", model.yAxis)}${named.length === 0 ? "" : `; quadrants ${Array.join(named, ", ")}`}${
+    n === 0 ? "" : `: ${Array.join(Array.map(model.points, at), "; ")}`
   }.`
 }
 
@@ -56,24 +59,28 @@ export const lint: ReadonlyArray<Diagram.Lint<QuadrantChart>> = [
       ? Chart.warn("quadrantChart/empty", "/points", "the chart has no points or quadrant names to draw")
       : [],
   (model) =>
-    model.points.flatMap((p) => {
+    Array.flatMap(model.points, (p) => {
       if (p.class === undefined || model.classes?.[p.class] !== undefined) return []
       const message = `${p.label} takes the class ${p.class}, which is not defined; it is drawn plain`
-      const near = Option.getOrUndefined(Problem.suggest(p.class, Object.keys(model.classes ?? {}), { most: Infinity }))
+      const near = Option.getOrUndefined(Problem.suggest(p.class, Record.keys(model.classes ?? {}), { most: Infinity }))
       return Chart.warn("quadrantChart/class", `/points/${JsonPointer.escapeToken(p.label)}/class`, message, near)
     }),
-  (model) =>
-    [
-      ...model.points.map((p) => [`/points/${JsonPointer.escapeToken(p.label)}`, p] as const),
-      ...Object.entries(model.classes ?? {}).map(([k, s]) => [`/classes/${JsonPointer.escapeToken(k)}`, s] as const)
-    ].flatMap(([at, s]) =>
-      (["color", "strokeColor"] as const).flatMap((f) => {
+  (model) => {
+    const styled: ReadonlyArray<readonly [string, Style]> = [
+      ...Array.map(model.points, (p) => [`/points/${JsonPointer.escapeToken(p.label)}`, p] as const),
+      ...Array.map(
+        Record.toEntries(model.classes ?? {}),
+        ([k, s]) => [`/classes/${JsonPointer.escapeToken(k)}`, s] as const
+      )
+    ]
+    return Array.flatMap(styled, ([at, s]) =>
+      Array.flatMap(["color", "strokeColor"] as const, (f) => {
         const c = s[f]
         return c === undefined || css(c) !== undefined
           ? []
           : Chart.warn("quadrantChart/color", `${at}/${f}`, `${c} is not a CSS colour; the look's colour is drawn`)
-      })
-    )
+      }))
+  }
 ]
 
 type Dot = { readonly x: number; readonly y: number; readonly r: number; readonly b: { width: number; height: number } }
@@ -92,24 +99,24 @@ const labelsAgainst = (
 ) => {
   const texts = [...names]
   let covered = 0
-  const spots = dots.map((d) => {
+  const spots = Array.map(dots, (d) => {
     const [w, h, a] = [d.b.width, d.b.height, d.r + g]
     const score = (s: D.Rect) =>
-      texts.reduce((n, t) => n + (D.hits(s, t) ? 100 : 0), 0) + discs.reduce((n, t) => n + (D.hits(s, t) ? 1 : 0), 0)
-    const cands = [a, a + h + g].flatMap((t) =>
-      WAYS.map(([ux = 0, uy = 0]): D.Rect => ({
+      Array.reduce(texts, 0, (n, t) => n + (D.hits(s, t) ? 100 : 0)) +
+      Array.reduce(discs, 0, (n, t) => n + (D.hits(s, t) ? 1 : 0))
+    const cands = Array.flatMap([a, a + h + g], (t) =>
+      Array.map(WAYS, ([ux = 0, uy = 0]): D.Rect => ({
         x: Math.min(Math.max(d.x + ux * t - (ux < 0 ? w : ux === 0 ? w / 2 : 0), plot.x), plot.x + plot.width - w),
         y: Math.min(Math.max(d.y + uy * t - (uy < 0 ? h : uy === 0 ? h / 2 : 0), plot.y), plot.y + plot.height - h),
         width: w,
         height: h
-      }))
-    )
+      })))
     const [spot] = D.cheapest(cands, score, { x: plot.x, y: plot.y, width: w, height: h })
-    if (texts.some((t) => D.hits(spot, t))) covered += 2
+    if (Array.some(texts, (t) => D.hits(spot, t))) covered += 2
     texts.push(spot)
     return spot
   })
-  for (const n of names) if (discs.some((d) => D.hits(n, d))) covered++
+  for (const n of names) if (Array.some(discs, (d) => D.hits(n, d))) covered++
   return { names, spots, covered }
 }
 
@@ -124,12 +131,18 @@ const chooseNames = (
   plot: D.Rect,
   g: number
 ) => {
-  const choices = named.reduce<Array<Array<number>>>(
-    (all, n) => all.flatMap((c) => n.places.map((_, k) => [...c, k])),
-    [[]]
-  ).sort((a, b) => a.reduce((x, y) => x + y, 0) - b.reduce((x, y) => x + y, 0))
+  // Each choice's moves summed once, not twice a comparison: four named tiles make 81 choices, sorted in hundreds.
+  const choices = Array.sortWith(
+    Array.reduce<NamedTile, Array<Array<number>>>(
+      named,
+      [[]],
+      (all, n) => Array.flatMap(all, (c) => Array.map(n.places, (_, k) => [...c, k]))
+    ),
+    (c) => Array.reduce(c, 0, (x, y) => x + y),
+    Order.Number
+  )
   const pick = (c: ReadonlyArray<number>) =>
-    labelsAgainst(named.map((n, i) => n.places[c[i] ?? 0] ?? n.places[0]), dots, discs, plot, g)
+    labelsAgainst(Array.map(named, (n, i) => n.places[c[i] ?? 0] ?? n.places[0]), dots, discs, plot, g)
   let chosen = pick(choices[0] ?? [])
   for (const c of choices.slice(1)) {
     if (chosen.covered === 0) break
@@ -141,7 +154,7 @@ const chooseNames = (
 
 const paintAxes = (marks: Array<Scene.Mark>, { xs, ys, font }: Axes, p: D.Rect, xTop: number, g: number) => {
   const ends = { role: "axis" as const, fill: "text2" }
-  xs.forEach((b, i) => {
+  Array.forEach(xs, (b, i) => {
     if (b) {
       marks.push(
         Chart.text(`xAxis.${i ? "high" : "low"}`, b, font, {
@@ -153,7 +166,7 @@ const paintAxes = (marks: Array<Scene.Mark>, { xs, ys, font }: Axes, p: D.Rect, 
       )
     }
   })
-  ys.forEach((b, i) => {
+  Array.forEach(ys, (b, i) => {
     if (b) {
       marks.push(
         Chart.text(`yAxis.${i ? "low" : "high"}`, b, font, {
@@ -167,20 +180,52 @@ const paintAxes = (marks: Array<Scene.Mark>, { xs, ys, font }: Axes, p: D.Rect, 
   })
 }
 
-export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
-  const { look, measure, settings } = context
-  const [m, ink] = [look.metrics, Chart.paints(look)]
-  const g = m.space.grid
-  const parts = model.points.map((p) => ({ collection: "points", key: p.label, element: p }))
-  const rules = Chart.rules(settings, parts, "quadrantChart", ["Size", "Nudge"])
-  const size = Chart.sizeRule(rules, "quadrantChart", "a quadrant chart sizes the chart (targets: [\"quadrantChart\"])")
+/**
+ * The chart's natural size: a `Size` rule's (its width for both when it gives no height), else the model's; each held
+ * to 100–4000 px, 500 when unset.
+ */
+const naturalOf = (
+  model: QuadrantChart,
+  rules: Chart.Rules,
+  size: ReturnType<typeof Chart.sizeRule>
+): readonly [number, number] => {
   const held = (v: number | undefined) => Math.min(4000, Math.max(100, v ?? 500))
-  const [natW, natH] = size === undefined
+  return size === undefined
     ? [held(model.width), held(model.height)]
     : [
       rules.hold(size, size.width ?? 500, [100, 4000]),
       rules.hold(size, size.height ?? size.width ?? 500, [100, 4000])
     ]
+}
+
+/** Each tile, then its name where `chooseNames` put it. */
+const tileMarks = (
+  tiles: ReadonlyArray<D.Rect & { readonly q: NamedTile["q"] }>,
+  named: ReadonlyArray<NamedTile>,
+  names: ReadonlyArray<D.Rect>,
+  font: Text.Font,
+  g: number
+): Array<Scene.Mark> =>
+  Array.flatMap(tiles, ({ q, ...box }) => [
+    Chart.rect(`quadrant.${q}`, "group", box, { fill: "subtle" }, undefined, g),
+    ...Option.match(Array.findFirstIndex(named, (n) => n.q === q), {
+      onNone: () => [],
+      onSome: (i) => {
+        const [n, at] = [named[i], names[i]]
+        const pos = (y: number) => ({ x: box.x + box.width / 2, top: y, anchor: "middle" as const, fill: "text2" })
+        return n && at ? [Chart.text(`quadrant.${q}.name`, n.b, font, pos(at.y))] : []
+      }
+    })
+  ])
+
+export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
+  const { look, measure, settings } = context
+  const [m, ink] = [look.metrics, Chart.paints(look)]
+  const g = m.space.grid
+  const parts = Array.map(model.points, (p) => ({ collection: "points", key: p.label, element: p }))
+  const rules = Chart.rules(settings, parts, "quadrantChart", ["Size", "Nudge"])
+  const size = Chart.sizeRule(rules, "quadrantChart", "a quadrant chart sizes the chart (targets: [\"quadrantChart\"])")
+  const [natW, natH] = naturalOf(model, rules, size)
   const moved = Chart.nudges(rules, m.type.body.size)
   const fonts = { name: D.fontOf(m, "body"), small: D.fontOf(m, "caption") }
   const { width: room, margin } = Chart.room(context, "quadrantChart", natW)
@@ -189,21 +234,21 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
       ? undefined
       : measure({ text, font: fonts.small, maxWidth: Math.max(maxWidth, Chart.widest(measure, fonts.small, text)) })
   const ys = [model.yAxis?.high, model.yAxis?.low]
-  const col = Math.max(0, ...ys.map((t) => words(t, (room - 2 * margin) / 4)?.width ?? 0))
+  const col = Math.max(0, ...Array.map(ys, (t) => words(t, (room - 2 * margin) / 4)?.width ?? 0))
   const aside = col > 0 ? col + 2 * g : 0
   const width = Math.min(natW + aside, room)
   const title = D.heading(measure, m, model.title, margin, width - 2 * margin, 0)
   const [head, left] = [margin + (title === undefined ? 0 : title.box.height + 3 * g), margin + aside]
   const plotW = Math.max(8 * g, width - margin - left)
   const xs = [words(model.xAxis?.low, plotW / 2 - 2 * g), words(model.xAxis?.high, plotW / 2 - 2 * g)]
-  const row = Math.max(0, ...xs.map((b) => b?.height ?? 0))
+  const row = Math.max(0, ...Array.map(xs, (b) => b?.height ?? 0))
   const across = row > 0 ? row + 2 * g : 0
   const plotH = (plotW * Math.max(8 * g, natH - 2 * margin - (head - margin) - across)) / Math.max(1, natW - 2 * margin)
   const [shrink, base] = [
     Math.min(1, plotW / Math.max(1, natW - 2 * margin)),
     ink.series(["bar"])[0]?.colour ?? "accent"
   ]
-  const dots = model.points.flatMap((p, row) => {
+  const dots = Array.flatMap(model.points, (p, row) => {
     const st = context.style(`points/${p.label}`, "series")
     if (st.hidden === true) return []
     const c = p.class === undefined ? undefined : model.classes?.[p.class]
@@ -222,14 +267,14 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   })
   const [top, tw, th] = [head + (dots.length === 0 ? across : 0), (plotW - g) / 2, (plotH - g) / 2]
   const marks: Array<Scene.Mark> = title === undefined ? [] : [title.mark]
-  const tiles = QUADRANTS.map((q, k) => ({
+  const tiles = Array.map(QUADRANTS, (q, k) => ({
     q,
     x: k === 0 || k === 3 ? left + plotW - tw : left,
     y: k < 2 ? top : top + plotH - th,
     width: tw,
     height: th
   }))
-  const named = tiles.flatMap(({ q, ...box }): Array<NamedTile> => {
+  const named = Array.flatMap(tiles, ({ q, ...box }): Array<NamedTile> => {
     const name = model.quadrants?.[q]
     if (!name) return []
     const b = measure({
@@ -245,7 +290,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
       places: dots.length === 0 ? [middle] : [at(box.y + 2 * g), at(box.y + th - 2 * g - b.height), middle]
     }]
   })
-  const placed = dots.map((d) => ({
+  const placed = Array.map(dots, (d) => ({
     ...d,
     b: measure({
       text: d.p.label,
@@ -255,35 +300,25 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     x: left + d.p.x * plotW,
     y: top + (1 - d.p.y) * plotH
   }))
-  const discs = placed.map((d) => ({ x: d.x - d.r, y: d.y - d.r, width: 2 * d.r, height: 2 * d.r }))
+  const discs = Array.map(placed, (d) => ({ x: d.x - d.r, y: d.y - d.r, width: 2 * d.r, height: 2 * d.r }))
   const plot = { x: left, y: top, width: plotW, height: plotH }
   const chosen = chooseNames(named, placed, discs, plot, g)
-  const centres: Record<string, Scene.Point> = {}
-  for (const { q, ...box } of tiles) {
-    centres[q] = { x: box.x + tw / 2, y: box.y + th / 2 }
-    marks.push(Chart.rect(`quadrant.${q}`, "group", box, { fill: "subtle" }, undefined, g))
-    const i = named.findIndex((n) => n.q === q)
-    const [n, at] = [named[i], chosen.names[i]]
-    if (n && at) {
-      const pos = { x: box.x + tw / 2, top: at.y, anchor: "middle" as const, fill: "text2" }
-      marks.push(Chart.text(`quadrant.${q}.name`, n.b, fonts.name, pos))
-    }
-  }
+  marks.push(...tileMarks(tiles, named, chosen.names, fonts.name, g))
   paintAxes(
     marks,
-    { xs, ys: ys.map((t) => words(t, col)), font: fonts.small },
+    { xs, ys: Array.map(ys, (t) => words(t, col)), font: fonts.small },
     plot,
     dots.length ? top + plotH + 2 * g : head,
     g
   )
   const labels: Array<Scene.Mark> = []
-  placed.forEach((d, i) => {
+  Array.forEach(placed, (d, i) => {
     const { b, p: { label, x, y } } = d
     const aria = `${label}: ${Chart.formatNumber(x)}, ${Chart.formatNumber(y)}`
     marks.push(Chart.circle(d.part, "series", [d.x, d.y, d.r], d.paint, d.tags, aria))
     const spot = chosen.spots[i]
     if (spot === undefined) return
-    if (discs.some((t) => D.hits(spot, t))) labels.push(Chart.halo(`${d.part}.halo`, spot, g / 2, d.tags))
+    if (Array.some(discs, (t) => D.hits(spot, t))) labels.push(Chart.halo(`${d.part}.halo`, spot, g / 2, d.tags))
     labels.push(Chart.text(`${d.part}.label`, b, fonts.small, { x: spot.x, top: spot.y }, d.tags))
   })
   const baseMarks = [...marks, ...labels]
@@ -291,7 +326,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const nudged = Chart.applyNudges(baseMarks, moved)
   const box = Scene.bounds(nudged)
   const [dx, dy] = [Math.max(0, -baseBox.x, -box.x), Math.max(0, -baseBox.y, -box.y)]
-  const all = dx === 0 && dy === 0 ? nudged : nudged.map((k) => Scene.move(k, { x: dx, y: dy }))
+  const all = dx === 0 && dy === 0 ? nudged : Array.map(nudged, (k) => Scene.move(k, { x: dx, y: dy }))
   const height = top + plotH + (dots.length === 0 ? 0 : across) + margin
   return Kernel.done(Chart.finish({
     type: "quadrantChart",
@@ -302,7 +337,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     description: model.description ?? describe(model),
     layout: rules.problems,
     problems: [],
-    points: Object.fromEntries(Object.entries(centres).map(([q, c]) => [q, { x: c.x + dx, y: c.y + dy }]))
+    points: Record.fromEntries(Array.map(tiles, ({ q, x, y }) => [q, { x: x + tw / 2 + dx, y: y + th / 2 + dy }]))
   }))
 }
 

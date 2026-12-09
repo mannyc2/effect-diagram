@@ -4,6 +4,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -15,12 +17,12 @@ const LEGENDS: ReadonlyArray<NonNullable<Pie["legend"]>> = ["left", "top", "bott
 const header: Grammar.Pattern<Pie> = {
   pattern: "pie{rest:Rest}",
   read: (m, v, cx) => {
-    const t = /^(showData)?\s*(?:title\b\s*(.*))?$/.exec(String(v["rest"] ?? ""))
+    const t = /^(showData)?\s*(?:title\b\s*(.*))?$/.exec(globalThis.String(v["rest"] ?? ""))
     if (t === null) return cx.fail(`the pie header does not read: pie${v["rest"]}`)
     return {
       ...m,
       ...(t[1] === undefined ? {} : { showData: true }),
-      ...(t[2] === undefined ? {} : { title: t[2].trim() })
+      ...(t[2] === undefined ? {} : { title: String.trim(t[2]) })
     }
   }
 }
@@ -28,8 +30,8 @@ const header: Grammar.Pattern<Pie> = {
 const slice: Grammar.Pattern<Pie> = {
   pattern: "{label:Label} : {value:Number}",
   read: (m, v, cx) => {
-    const label = String(v["label"])
-    if (!m.slices.some((s) => s.label === label)) {
+    const label = globalThis.String(v["label"])
+    if (!Array.some(m.slices, (s) => s.label === label)) {
       return { ...m, slices: [...m.slices, { label, value: Number(v["value"]) }] }
     }
     R.lossy(cx, `the slice ${label} is named twice; its first value is kept`)

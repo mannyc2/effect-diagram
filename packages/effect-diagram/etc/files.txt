@@ -614,6 +614,8 @@ dist/types/xychart/mermaid.d.ts
 dist/types/xychart/mermaid.js
 dist/types/xychart/model.d.ts
 dist/types/xychart/model.js
+dist/types/xychart/prep.d.ts
+dist/types/xychart/prep.js
 dist/ui/BoardView.d.ts
 dist/ui/BoardView.js
 dist/ui/testing.d.ts

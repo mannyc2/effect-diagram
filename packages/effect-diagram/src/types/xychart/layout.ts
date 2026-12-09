@@ -11,21 +11,19 @@
  * A layout that cannot hold every label returns the width it needs, so fitting moves to the next form; nothing is
  * thinned or dropped. Sizes come from the look and from `Size` and `Gap` rules; `Order` reorders rows. Plain.
  */
+import * as Array from "effect/Array"
 import type * as Diagram from "../../Diagram.ts"
 import * as Chart from "../../kit/Chart.ts"
 import * as D from "../../kit/Draw.ts"
-import type * as Layout from "../../Layout.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scale from "../../Scale.ts"
 import type * as Text from "../../Text.ts"
 import type { XyChart } from "./model.ts"
+import { type Label, type Piece, type Prep, prepare, span } from "./prep.ts"
 
-export const honors: ReadonlyArray<Layout.Tag> = ["Order", "Size", "Gap", "Nudge"]
-export const layouts: ReadonlyArray<string> = ["columns", "compact", "rows"]
+export type { Label } from "./prep.ts"
 
-export type Label = { box: Text.Box; x: number; top: number; anchor: "start" | "middle" | "end"; font: Text.Font }
 type Box = { row: number; series: number; x: number; y: number; width: number; height: number }
-type Piece = { text: string; box: Text.Box; font: Text.Font; series: number }
 type Value = {
   row: number
   pieces: ReadonlyArray<Piece>
@@ -37,15 +35,15 @@ type Value = {
 type Note = Label & { row: number; series: number }
 type Seg4 = readonly [number, number, number, number]
 const emptyLists = () => ({
-  ticks: new Array<Label & { line: Seg4 }>(),
-  categories: new Array<Label & { row: number; halo?: boolean | undefined }>(),
-  bars: new Array<Box>(),
-  lines: new Array<{ series: number; points: ReadonlyArray<readonly [number, number] | null> }>(),
-  dots: new Array<Box>(),
-  ticksOf: new Array<Box>(),
-  values: new Array<Value>(),
-  notes: new Array<Note>(),
-  footnotes: new Array<Note>()
+  ticks: new globalThis.Array<Label & { line: Seg4 }>(),
+  categories: new globalThis.Array<Label & { row: number; halo?: boolean | undefined }>(),
+  bars: new globalThis.Array<Box>(),
+  lines: new globalThis.Array<{ series: number; points: ReadonlyArray<readonly [number, number] | null> }>(),
+  dots: new globalThis.Array<Box>(),
+  ticksOf: new globalThis.Array<Box>(),
+  values: new globalThis.Array<Value>(),
+  notes: new globalThis.Array<Note>(),
+  footnotes: new globalThis.Array<Note>()
 })
 type Lists = ReturnType<typeof emptyLists>
 type Frame = {
@@ -72,17 +70,6 @@ const columnFor = (measure: Text.Measure, font: Text.Font, text: string, lines: 
   return hi
 }
 
-/**
- * A range Scale can step through: wider than the numbers' precision (ticks step from one end to the other, and
- * 10¹⁷ + 1 is 10¹⁷), low below high.
- */
-const span = (lo: number, hi: number): readonly [number, number] => {
-  const big = Math.max(Math.abs(lo), Math.abs(hi), 1)
-  const [a, b] = [Math.max(-LARGEST, lo), Math.min(LARGEST, hi)]
-  return b - a >= big * 1e-9 ? [a, b] : [a, a + big * 1e-9]
-}
-
-const LARGEST = 1e300
 /** A press target's least size, as the board's (WCAG 2.5.8). */
 const PRESS = 24
 const lab = (box: Text.Box, x: number, top: number, anchor: Label["anchor"], font: Text.Font): Label => ({
@@ -101,186 +88,65 @@ const rect = (row: number, series: number, x: number, y: number, width: number, 
   height
 })
 
-type Prep = ReturnType<typeof prepare>
+/** A `Size` rule's plot width, kept where the room holds it, else unmet: the plot's right end. */
+const plotEnd = (p: Prep, x0: number, x1: number): number => {
+  const plotSize = p.plotSize
+  if (plotSize?.width === undefined) return x1
+  if (plotSize.width <= x1 - x0) return x0 + plotSize.width
+  p.rules.unmet(plotSize, `the room holds a plot of ${Math.floor(x1 - x0)} px, not ${plotSize.width}`)
+  return x1
+}
 
-/** Rules, order, the value range, fonts, the title and the legend: what every layout shares. */
-const prepare = (model: XyChart, context: Diagram.Context) => {
-  const [{ settings, measure }, m, widest] = [context, context.look.metrics, new Map<string, number>()]
-  const g = m.space.grid
-  const parts: Array<Chart.Named> = [
-    ...model.rows.map((row) => ({ collection: "rows", key: row.label, element: row })),
-    ...model.series.map((s, i) => ({ collection: "series", key: s.id ?? `#${i}`, element: s }))
-  ]
-  const rules = Chart.rules(settings, parts, "xychart", honors, layouts)
-  const name: "columns" | "compact" | "rows" = settings.engine === "rows"
-    ? "rows"
-    : settings.engine === "compact"
-    ? "compact"
-    : "columns"
-  const vertical = name === "columns" && model.orientation !== "horizontal"
-  const heading = { weight: 600 } as const
-  const fonts = {
-    title: D.fontOf(m, "title"),
-    // Vertical categories are dense: the secondary step. Rows and labels down the side: the text step (r11).
-    label: D.fontOf(m, vertical ? "caption" : "body"),
-    tick: D.fontOf(m, "caption"),
-    axis: D.fontOf(m, "caption", heading),
-    value: D.fontOf(m, vertical ? "caption" : "body", heading),
-    other: D.fontOf(m, vertical ? "caption" : "body", { weight: 400 })
-  }
-  const room = Chart.room(context, "xychart", model.width ?? m.readingWidth)
-  // The author's width, held to the room and to 320 px at least; a width not kept is said.
-  const [W, margin] = [Math.min(room.width, Math.max(model.width ?? Infinity, 80 * g)), room.margin]
-  const problems: Array<Problem.Problem> = []
-  if (model.width !== undefined && Math.abs(model.width - W) > 0.5) {
-    const why = model.width > W ? "to fit its room" : "the narrowest an XY chart is drawn"
-    const message = `the chart asks for ${model.width} px; drawn ${Math.round(W)} px wide, ${why}`
-    problems.push(Problem.make("xychart/resized", "/width", message, { severity: "info" }))
-  }
-  const label = (i: number) => model.rows[i]?.label ?? ""
-  let order = model.rows.map((_, i) => i)
-  for (const r of rules.of("Order")) {
-    const picked = rules.targets(r.targets)
-    const rank = (i: number) => picked.indexOf(`rows/${label(i)}`) >>> 0
-    const first = (i: number) => model.rows[i]?.values.find((v) => v !== null) ?? -Infinity
-    order = [...order].sort((a, b) =>
-      r.by === "value" ? first(b) - first(a) : r.by === "label" ? label(a).localeCompare(label(b)) : rank(a) - rank(b)
-    )
-  }
-  const n = order.length
-  const barSeries = model.series.flatMap((s, i) => (s.kind === "bar" ? [i] : []))
-  const lineSeries = model.series.flatMap((s, i) => (s.kind === "line" ? [i] : []))
-  // Values past ±10³⁰⁰ are drawn at ±10³⁰⁰ (said below), so every scale stays finite.
-  const valueOf = (row: number, s: number) => {
-    const v = model.rows[row]?.values[s] ?? null
-    return v === null ? null : Math.min(LARGEST, Math.max(-LARGEST, v))
-  }
-  const gapRule = (from: string, to: string) => {
-    const r = rules.of("Gap").find((r) => r.from === from && r.to === to)
-    return r === undefined ? undefined : rules.hold(r, r.min, [0, 100 * g])
-  }
-  // Size rules: the plot (width, height, aspect, minWidth), or rows' bar thickness; a bar's length is its value.
-  const plotSize = rules.of("Size").find((r) => rules.targets(r.targets).includes("plot"))
-  const thickness = new Map<number, number>()
-  for (const r of rules.of("Size")) {
-    if (r === plotSize) continue
-    const keys = rules.targets(r.targets).filter((k) => k.startsWith("rows/"))
-    if (keys.length === 0) rules.unmet(r, "it names no row and is not the plot")
-    if ((vertical ? r.height : r.width) !== undefined) {
-      rules.unmet(r, `a bar's ${vertical ? "height" : "width"} is its value`)
-    }
-    const along = vertical ? r.width : r.height
-    if (along === undefined) continue
-    for (const k of keys) {
-      thickness.set(model.rows.findIndex((row) => `rows/${row.label}` === k), rules.hold(r, along, [1, 50 * g]))
-    }
-  }
-  // Gap rules: between two rows (extra room before the later), or between title, legend and plot.
-  const extra = new Array<number>(n).fill(0)
-  const indexIn = (key: string) => order.findIndex((i) => label(i) === key || `rows/${label(i)}` === key)
-  const blocks = ["title", "legend", "plot"]
-  for (const r of rules.of("Gap")) {
-    const [a, b] = [indexIn(r.from), indexIn(r.to)]
-    if (a >= 0 && b >= 0 && r.axis === (vertical ? "x" : "y")) {
-      extra[Math.max(a, b)] = Math.max(extra[Math.max(a, b)] ?? 0, rules.hold(r, r.min, [0, 100 * g]))
-    } else if (!(blocks.includes(r.from) && blocks.includes(r.to))) {
-      const along = vertical ? "x" : "y"
-      rules.unmet(r, `gaps run between two rows along the category axis (${along}), or between title, legend and plot`)
-    }
-  }
-  // The value axis holds every value; an author's range that does not is widened and said.
-  const all = model.rows.flatMap((row) => row.values.filter((v): v is number => v !== null))
-  if (all.some((v) => Math.abs(v) > LARGEST)) {
-    problems.push(Problem.make("xychart/range", "/rows", "values past ±10³⁰⁰ are drawn at ±10³⁰⁰"))
-    for (const [i, v] of all.entries()) all[i] = Math.min(LARGEST, Math.max(-LARGEST, v))
-  }
-  let lo = model.y?.min ?? (all.length === 0 ? 0 : Math.min(...all))
-  let hi = model.y?.max ?? (all.length === 0 ? 1 : Math.max(...all))
-  if (barSeries.length > 0 && model.y?.min === undefined) lo = Math.min(lo, 0)
-  if (barSeries.length > 0 && model.y?.max === undefined) hi = Math.max(hi, 0)
-  const outside = model.rows.flatMap((row) =>
-    row.values.filter((v): v is number => v !== null && (v < lo || v > hi)).map((v) => `${row.label} ${v}`)
+/**
+ * The label column beside horizontal bars, as wide as the widest label on one line: up to a third of the room, then
+ * two lines; compact keeps every label on one line and gives the plot less room. The plot's ends beside it, and the
+ * width a plot narrower than its least needs. The rail has no column.
+ */
+const labelColumn = (p: Prep, label: (r: number) => string, piecesW: number) => {
+  const { g, measure, name, fonts, margin, inner, order, plotSize } = p
+  if (name === "rows") return { labelW: 0, x0: margin, x1: margin + inner, width: p.W }
+  const columnOf = (r: number, one: number) =>
+    name === "compact" ? one : Math.min(one, Math.max(inner / 3, columnFor(measure, fonts.label, label(r), 2)))
+  const labelW = Math.max(
+    0,
+    ...Array.map(order, (r) => columnOf(r, measure({ text: label(r), font: fonts.label }).width))
   )
-  if (outside.length > 0) {
-    const message = `the value axis (${lo} to ${hi}) is widened to hold ${outside.join(", ")}`
-    problems.push(Problem.make("xychart/range", "/y", message, { related: outside }))
-    ;[lo, hi] = [Math.min(lo, ...all), Math.max(hi, ...all)]
-  }
-  ;[lo, hi] = span(lo, hi)
-  // Title, then the legend.
-  const inner = W - 2 * margin
-  let top = margin
-  const titleBox = model.title === undefined || model.title === ""
-    ? undefined
-    : measure({ text: model.title, font: fonts.title, maxWidth: inner })
-  const title: Label | undefined = titleBox === undefined
-    ? undefined
-    : { box: titleBox, x: margin, top, anchor: "start", font: fonts.title }
-  if (titleBox !== undefined) top += titleBox.height + (gapRule("title", "legend") ?? gapRule("title", "plot") ?? 4 * g)
-  const titled = model.series.flatMap((s) => (s.title === undefined || s.title === "" ? [] : [s.title]))
-  const legend = model.legend !== false && titled.length > 0 ? { x: margin, top, maxWidth: inner } : undefined
-  const fmt = (v: number) => Chart.formatNumber(v)
-  // A tick that is a whole number under 10,000 has no separator: a year reads 1960, not 1,960.
-  const tick = (v: number) => (Number.isInteger(v) && Math.abs(v) < 10_000 ? String(v + 0) : fmt(v))
-  /** A row's values as written beside it: the first series' set heavier, the others after a slash. */
-  const direct = (row: number): ReadonlyArray<Piece> =>
-    [...barSeries, ...lineSeries].filter((s) => valueOf(row, s) !== null).map((s, k) => {
-      const text = (k === 0 ? "" : "/ ") + fmt(valueOf(row, s) ?? 0)
-      const font = k === 0 ? fonts.value : fonts.other
-      return { text, box: measure({ text, font }), font, series: s }
-    })
-  // dprint-ignore
-  return {
-    model, m, g, measure, rules, name, vertical, fonts, W, margin, inner, problems, order, n, barSeries, lineSeries,
-    valueOf, gapRule, plotSize, thickness, extra, lo, hi, fmt, tick, direct, top, title,
-    // Bars start at 0, which a bar chart's axis holds; a line chart's axis line lies at 0 or the plot's low edge.
-    base: ([lo, hi]: ReadonlyArray<number | string>) => (Number(lo) <= 0 && 0 <= Number(hi) ? 0 : Number(lo)),
-    // Round ends, unless the author's range holds every value, or rounding would pass the largest number.
-    nice: !(model.y?.min !== undefined && model.y.max !== undefined && outside.length === 0) &&
-      Math.max(Math.abs(lo), Math.abs(hi)) < LARGEST / 10,
-    numericX: model.x?.min !== undefined && model.x.max !== undefined, legend,
-    legendH: legend === undefined ? 0 : Chart.legendFlow(titled, legend, m, measure).height,
-    valueTitle: model.y?.title === undefined ? undefined : measure({ text: model.y.title, font: fonts.axis, maxWidth: inner / 2 }),
-    categoryTitle: model.x?.title === undefined ? undefined : measure({ text: model.x.title, font: fonts.axis, maxWidth: inner }),
-    widthOf: (p: ReadonlyArray<Piece>) => p.reduce((w, x, k) => w + x.box.width + (k === 0 ? 0 : g), 0),
-    tickW: (l: string) => measure({ text: l, font: fonts.tick }).width,
-    lines: (text: string, maxWidth: number) => {
-      if (!widest.has(text)) widest.set(text, Chart.widest(measure, fonts.label, text))
-      return measure({ text, font: fonts.label, maxWidth: Math.max(maxWidth, widest.get(text) ?? 0) })
+  const [x0, x1] = [margin + labelW + 3 * g, margin + inner - (piecesW > 0 ? piecesW + 2 * g : 0)]
+  const least = Math.max(plotSize?.minWidth ?? 0, name === "compact" ? 30 * g : Math.max(40 * g, labelW))
+  return { labelW, x0, x1, width: x1 - x0 < least ? p.W + least - (x1 - x0) : p.W }
+}
+
+/** A line's point labels have no point to sit by across: they are listed under the chart. */
+const listNotes = (p: Prep, out: Lists, label: (r: number) => string) => {
+  const { model, measure, fonts, margin, inner } = p
+  for (const s of p.lineSeries) {
+    for (const r of p.order) {
+      const [note, v] = [model.rows[r]?.notes?.[s] ?? "", p.valueOf(r, s)]
+      if (note === "" || v === null) continue
+      const box = measure({ text: `${note}: ${p.fmt(v)} (${label(r)})`, font: fonts.tick, maxWidth: inner })
+      out.footnotes.push({ ...lab(box, margin, 0, "start", fonts.tick), row: r, series: s })
     }
   }
 }
 
 /** Categories down the page, the value axis across with its labels at the top: horizontal columns, compact, rows. */
 const across = (p: Prep, out: Lists): Frame => {
-  const { model, m, g, measure, name, fonts, margin, inner, order, barSeries, lineSeries, valueOf, plotSize } = p
-  let [top, width] = [p.top, p.W]
-  const pieces = order.map((r) => p.direct(r))
-  const piecesW = Math.max(0, ...pieces.map(p.widthOf))
+  const { model, m, g, measure, name, fonts, margin, inner, order, barSeries, lineSeries, valueOf } = p
+  let top = p.top
+  const pieces = Array.map(order, (r) => p.direct(r))
+  const piecesW = Math.max(0, ...Array.map(pieces, p.widthOf))
   const vt = p.valueTitle
   const valueTitle = vt && lab(vt, margin + inner, top + Math.max(0, p.legendH - vt.height), "end", fonts.axis)
   const headH = Math.max(p.legendH, p.valueTitle?.height ?? 0)
   if (headH > 0) top += headH + (p.gapRule("legend", "plot") ?? 4 * g)
   const label = (r: number) => model.rows[r]?.label ?? ""
-  let labelW = 0
-  let [x0, x1] = [margin, margin + inner]
-  if (name !== "rows") {
-    // A label column as wide as the widest label on one line: up to a third of the room, then two lines; compact
-    // keeps every label on one line and gives the plot less room.
-    const columnOf = (r: number, one: number) =>
-      name === "compact" ? one : Math.min(one, Math.max(inner / 3, columnFor(measure, fonts.label, label(r), 2)))
-    labelW = Math.max(0, ...order.map((r) => columnOf(r, measure({ text: label(r), font: fonts.label }).width)))
-    ;[x0, x1] = [margin + labelW + 3 * g, margin + inner - (piecesW > 0 ? piecesW + 2 * g : 0)]
-    const least = Math.max(plotSize?.minWidth ?? 0, name === "compact" ? 30 * g : Math.max(40 * g, labelW))
-    if (x1 - x0 < least) width = p.W + least - (x1 - x0)
-  }
-  if (plotSize?.width !== undefined) {
-    if (plotSize.width <= x1 - x0) x1 = x0 + plotSize.width
-    else p.rules.unmet(plotSize, `the room holds a plot of ${Math.floor(x1 - x0)} px, not ${plotSize.width}`)
-  }
+  const column = labelColumn(p, label, piecesW)
+  const { labelW, x0 } = column
+  let width = column.width
+  const x1 = plotEnd(p, x0, column.x1)
   const scale = Scale.make({ kind: "linear", domain: [p.lo, p.hi], range: [x0, x1], nice: p.nice })
   const tk = Scale.ticks(scale, { room: x1 - x0, width: p.tickW, format: p.tick })
-  p.problems.push(...tk.problems.map((q) => ({ ...q, at: "/y" })))
+  p.problems.push(...Array.map(tk.problems, (q) => ({ ...q, at: "/y" })))
   const x = scale.map
   const zero = x(p.base(scale.domain))
   const tickTop = top
@@ -288,7 +154,7 @@ const across = (p: Prep, out: Lists): Frame => {
   const plotTop = top
   let y = plotTop
   const nb = Math.max(1, barSeries.length)
-  order.forEach((r, k) => {
+  Array.forEach(order, (r, k) => {
     const pc = pieces[k] ?? []
     const pw = p.widthOf(pc)
     const thick = p.thickness.get(r) ?? 3 * g
@@ -314,8 +180,8 @@ const across = (p: Prep, out: Lists): Frame => {
       out.categories.push({ ...lab(box, margin, y, "start", fonts.label), row: r, halo: true })
       if (pc.length > 0) out.values.push({ row: r, pieces: pc, x: margin + inner, top: y, anchor: "end", halo: true })
       y += box.height + g
-      barSeries.forEach((s, j) => bar(s, j, y))
-      lineSeries.forEach((s) => tick(s, y - g, blockH + 2 * g))
+      Array.forEach(barSeries, (s, j) => bar(s, j, y))
+      Array.forEach(lineSeries, (s) => tick(s, y - g, blockH + 2 * g))
       y += blockH + 4 * g
       return
     }
@@ -323,25 +189,17 @@ const across = (p: Prep, out: Lists): Frame => {
     const bandH = Math.max(box.height, m.type.body.line, blockH) + 2 * g
     out.categories.push({ ...lab(box, margin + labelW, y + (bandH - box.height) / 2, "end", fonts.label), row: r })
     const ends = [
-      ...barSeries.map((s, j) => bar(s, j, y + (bandH - blockH) / 2)),
-      ...lineSeries.map((s) => tick(s, y + g, bandH - 2 * g))
+      ...Array.map(barSeries, (s, j) => bar(s, j, y + (bandH - blockH) / 2)),
+      ...Array.map(lineSeries, (s) => tick(s, y + g, bandH - 2 * g))
     ]
     const end = Math.max(zero, ...ends)
-    const h = Math.max(0, ...pc.map((q) => q.box.height))
+    const h = Math.max(0, ...Array.map(pc, (q) => q.box.height))
     if (pc.length > 0) {
       out.values.push({ row: r, pieces: pc, x: end + 2 * g, top: y + (bandH - h) / 2, anchor: "start", halo: true })
     }
     y += bandH
   })
-  // A line's point labels have no point to sit by here: they are listed under the chart.
-  for (const s of lineSeries) {
-    for (const r of order) {
-      const [note, v] = [model.rows[r]?.notes?.[s] ?? "", valueOf(r, s)]
-      if (note === "" || v === null) continue
-      const box = measure({ text: `${note}: ${p.fmt(v)} (${label(r)})`, font: fonts.tick, maxWidth: inner })
-      out.footnotes.push({ ...lab(box, margin, 0, "start", fonts.tick), row: r, series: s })
-    }
-  }
+  listNotes(p, out, label)
   const plotBottom = y - (name === "rows" ? 3 * g : 0)
   for (const t of tk.ticks) {
     const tx = x(t.value)
@@ -356,43 +214,115 @@ const across = (p: Prep, out: Lists): Frame => {
   return { width, height, baseline: [zero, plotTop - g, zero, plotBottom], valueTitle, categoryTitle }
 }
 
+/** The plot's height before its aspect: a `Size` rule's, held, else what the author's height leaves, else 80 grid. */
+const plotHeight = (p: Prep, top: number): number => {
+  const { model, g, plotSize } = p
+  const natural = model.height !== undefined ? Math.max(40 * g, model.height - top - 24 * g) : 80 * g
+  return plotSize?.height === undefined ? natural : p.rules.hold(plotSize, plotSize.height, [10 * g, 500 * g])
+}
+
+/** A `Size` rule's aspect, when it gives no height: the plot's height from its width. */
+const aspectHeight = (p: Prep, plotH: number, plotW: number): number => {
+  const plotSize = p.plotSize
+  return plotSize?.aspect !== undefined && plotSize.height === undefined
+    ? plotW / p.rules.hold(plotSize, plotSize.aspect, [0.1, 10])
+    : plotH
+}
+
+/** Where each category's band starts: one step apart after the leading padding, with the gap rules' extra room. */
+const startsOf = (extra: ReadonlyArray<number>, n: number, first: number, step: number): Array<number> => {
+  const startOf: Array<number> = []
+  let acc = first
+  for (let k = 0; k < n; k++) {
+    acc += extra[k] ?? 0
+    startOf.push(acc)
+    acc += step
+  }
+  return startOf
+}
+
+/** The step a category needs when its label, wrapped to `room`, is wider than that or takes more than two lines. */
+const labelsNeed = (p: Prep, rows: ReadonlyArray<number>, label: (r: number) => string, room: number): number => {
+  let need = 0
+  for (const r of rows) {
+    const [l, box] = [label(r), p.lines(label(r), room)]
+    if (box.width > room || box.lines.length > 2) {
+      need = Math.max(need, columnFor(p.measure, p.fonts.label, l, 2) + p.g)
+    }
+  }
+  return need
+}
+
+/** Each line series' points, and a dot at each value. */
+const lineMarks = (p: Prep, out: Lists, at: (k: number) => number, y: (v: number) => number, dotR: number) => {
+  for (const s of p.lineSeries) {
+    out.lines.push({
+      series: s,
+      points: Array.map(p.order, (r, k) => ((v) => (v === null ? null : [at(k), y(v)] as const))(p.valueOf(r, s)))
+    })
+  }
+  for (const s of p.lineSeries) {
+    Array.forEach(p.order, (r, k) => {
+      const v = p.valueOf(r, s)
+      if (v !== null) out.dots.push(rect(r, s, at(k) - dotR, y(v) - dotR, 2 * dotR, 2 * dotR))
+    })
+  }
+}
+
+/**
+ * The category axis's labels under the plot from `bottom`: a numeric axis's ticks, else each category's label wrapped
+ * to its step. The bottom below them.
+ */
+const categoryLabels = (
+  p: Prep,
+  out: Lists,
+  xNum: Scale.Scale | undefined,
+  [at, label, room]: readonly [(k: number) => number, (r: number) => string, number],
+  [x0, x1, bottom]: readonly [number, number, number]
+): number => {
+  const { m, measure, fonts } = p
+  if (xNum !== undefined) {
+    const xt = Scale.ticks(xNum, { room: x1 - x0, width: p.tickW, format: p.tick })
+    p.problems.push(...Array.map(xt.problems, (q) => ({ ...q, at: "/x" })))
+    for (const t of xt.ticks) {
+      const box = measure({ text: t.label, font: fonts.tick })
+      out.categories.push({ ...lab(box, xNum.map(t.value), bottom, "middle", fonts.tick), row: -1 })
+    }
+    return bottom + m.type.caption.line
+  }
+  let tallest = 0
+  Array.forEach(p.order, (r, k) => {
+    const box = p.lines(label(r), room)
+    out.categories.push({ ...lab(box, at(k), bottom, "middle", fonts.label), row: r })
+    tallest = Math.max(tallest, box.height)
+  })
+  return bottom + tallest
+}
+
 /** Vertical columns: categories across under the plot, the value axis up the left. */
 const upright = (p: Prep, out: Lists): Frame => {
-  const { model, m, g, measure, fonts, margin, inner, order, n, barSeries, lineSeries, valueOf, plotSize, fmt } = p
+  const { model, m, g, measure, fonts, margin, inner, order, n, barSeries, valueOf, fmt } = p
   let [top, width] = [p.top, p.W]
   if (p.legendH > 0) top += p.legendH + 2 * g
   const valueTitle = p.valueTitle && lab(p.valueTitle, margin, top, "start", fonts.axis)
   top += p.valueTitle?.height ?? 0
   top += p.gapRule("legend", "plot") ?? 3 * g
-  const natural = model.height !== undefined ? Math.max(40 * g, model.height - top - 24 * g) : 80 * g
-  let plotH = plotSize?.height === undefined ? natural : p.rules.hold(plotSize, plotSize.height, [10 * g, 500 * g])
-  const probe = Scale.make({ kind: "linear", domain: [p.lo, p.hi], range: [plotH, 0], nice: p.nice })
-  const tk = Scale.ticks(probe, { room: plotH, width: () => m.type.caption.line + g, format: p.tick })
-  p.problems.push(...tk.problems.map((q) => ({ ...q, at: "/y" })))
-  const x0 = margin + Math.max(0, ...tk.ticks.map((t) => p.tickW(t.label))) + 2 * g
-  let x1 = margin + inner
-  if (plotSize?.width !== undefined) {
-    if (plotSize.width <= x1 - x0) x1 = x0 + plotSize.width
-    else p.rules.unmet(plotSize, `the room holds a plot of ${Math.floor(x1 - x0)} px, not ${plotSize.width}`)
-  }
-  if (plotSize?.aspect !== undefined && plotSize.height === undefined) {
-    plotH = (x1 - x0) / p.rules.hold(plotSize, plotSize.aspect, [0.1, 10])
-  }
+  const natH = plotHeight(p, top)
+  const probe = Scale.make({ kind: "linear", domain: [p.lo, p.hi], range: [natH, 0], nice: p.nice })
+  const tk = Scale.ticks(probe, { room: natH, width: () => m.type.caption.line + g, format: p.tick })
+  p.problems.push(...Array.map(tk.problems, (q) => ({ ...q, at: "/y" })))
+  const x0 = margin + Math.max(0, ...Array.map(tk.ticks, (t) => p.tickW(t.label))) + 2 * g
+  const x1 = plotEnd(p, x0, margin + inner)
+  const plotH = aspectHeight(p, natH, x1 - x0)
   const plotTop = top
   const y = Scale.make({ kind: "linear", domain: probe.domain, range: [plotTop + plotH, plotTop] }).map
   const base = p.base(probe.domain)
   const zero = y(base)
   // Bands (points for lines only), with the extra room gap rules ask for.
   const padding = barSeries.length > 0 ? 0.3 : 0.5
-  const step = (x1 - x0 - p.extra.reduce((s, v) => s + v, 0)) / Math.max(1, n + padding)
+  const step = (x1 - x0 - Array.reduce(p.extra, 0, (s, v) => s + v)) / Math.max(1, n + padding)
   const band = step * (1 - padding)
-  const startOf: Array<number> = []
-  let acc = x0 + step * padding
-  for (let k = 0; k < n; k++) {
-    acc += p.extra[k] ?? 0
-    startOf.push(acc)
-    acc += step
-  }
+  const startOf = startsOf(p.extra, n, x0 + step * padding, step)
   const [xmin, xmax] = span(model.x?.min ?? 0, model.x?.max ?? 1)
   const xNum = p.numericX ? Scale.make({ kind: "linear", domain: [xmin, xmax], range: [x0, x1] }) : undefined
   const at = (k: number) =>
@@ -400,16 +330,10 @@ const upright = (p: Prep, out: Lists): Frame => {
   // Every category label wraps to its step on at most two lines; a word wider than that needs a wider chart.
   const room = step - g
   const label = (r: number) => model.rows[r]?.label ?? ""
-  let need = 0
-  for (const r of xNum === undefined ? order : []) {
-    const [l, box] = [label(r), p.lines(label(r), room)]
-    if (box.width > room || box.lines.length > 2) {
-      need = Math.max(need, columnFor(measure, fonts.label, l, 2) + g)
-    }
-  }
+  let need = labelsNeed(p, xNum === undefined ? order : [], label, room)
   const sub = band / Math.max(1, barSeries.length)
-  order.forEach((r, k) =>
-    barSeries.forEach((s, j) => {
+  Array.forEach(order, (r, k) =>
+    Array.forEach(barSeries, (s, j) => {
       const v = valueOf(r, s)
       if (v === null) return
       const w = Math.min(p.thickness.get(r) ?? sub, sub)
@@ -429,48 +353,19 @@ const upright = (p: Prep, out: Lists): Frame => {
         v >= base ? y(v) - g - box.height : y(v) + g
       ]
       out.values.push({ row: r, pieces, x: bx + w / 2, top, anchor: "middle", halo: true })
-    })
-  )
+    }))
   if (need > step + 0.01) width = p.W + (need - step) * Math.max(1, n + padding)
-  for (const s of lineSeries) {
-    out.lines.push({
-      series: s,
-      points: order.map((r, k) => ((v) => (v === null ? null : [at(k), y(v)] as const))(valueOf(r, s)))
-    })
-  }
   const dotR = m.stroke.emphasis * 1.5
+  lineMarks(p, out, at, y, dotR)
   // A dot for each point only where points sit a press target apart, as a line draws none unless they are told apart.
   const bare = n > 1 && Math.abs(at(1) - at(0)) < PRESS
-  for (const s of lineSeries) {
-    order.forEach((r, k) => {
-      const v = valueOf(r, s)
-      if (v !== null) out.dots.push(rect(r, s, at(k) - dotR, y(v) - dotR, 2 * dotR, 2 * dotR))
-    })
-  }
   points(p, out, { at, y, dotR, plotTop, plotH, width })
   for (const t of tk.ticks) {
     const ty = y(t.value)
     const box = measure({ text: t.label, font: fonts.tick })
     out.ticks.push({ ...lab(box, x0 - 2 * g, ty - box.height / 2, "end", fonts.tick), line: [x0, ty, x1, ty] })
   }
-  let bottom = plotTop + plotH + 2 * g
-  if (xNum !== undefined) {
-    const xt = Scale.ticks(xNum, { room: x1 - x0, width: p.tickW, format: p.tick })
-    p.problems.push(...xt.problems.map((q) => ({ ...q, at: "/x" })))
-    for (const t of xt.ticks) {
-      const box = measure({ text: t.label, font: fonts.tick })
-      out.categories.push({ ...lab(box, xNum.map(t.value), bottom, "middle", fonts.tick), row: -1 })
-    }
-    bottom += m.type.caption.line
-  } else {
-    let tallest = 0
-    order.forEach((r, k) => {
-      const box = p.lines(label(r), room)
-      out.categories.push({ ...lab(box, at(k), bottom, "middle", fonts.label), row: r })
-      tallest = Math.max(tallest, box.height)
-    })
-    bottom += tallest
-  }
+  const bottom = categoryLabels(p, out, xNum, [at, label, room], [x0, x1, plotTop + plotH + 2 * g])
   const ct = p.categoryTitle
   const categoryTitle = ct && lab(ct, x0 + (x1 - x0) / 2, bottom + 2 * g, "middle", fonts.axis)
   const height = bottom + (ct === undefined ? 0 : 2 * g + ct.height)
@@ -491,15 +386,15 @@ const points = (
   }
 ) => {
   const { g, margin, measure, fonts } = p
-  const taken: Array<D.Box> = out.values.map((v) => {
+  const taken: Array<D.Box> = Array.map(out.values, (v) => {
     const b = v.pieces[0]?.box
     return [v.x - (b?.width ?? 0) / 2, v.top, b?.width ?? 0, b?.height ?? 0]
   })
   const free = (b: D.Box) =>
     b[0] >= margin / 2 && b[0] + b[2] <= o.width - margin / 2 && b[1] >= o.plotTop - 2 * g &&
-    b[1] + b[3] <= o.plotTop + o.plotH && !taken.some((t) => D.meets(b, t))
+    b[1] + b[3] <= o.plotTop + o.plotH && !Array.some(taken, (t) => D.meets(b, t))
   for (const s of p.lineSeries) {
-    p.order.forEach((r, k) => {
+    Array.forEach(p.order, (r, k) => {
       const row = p.model.rows[r]
       const [note, v] = [row?.notes?.[s] ?? "", p.valueOf(r, s)]
       if (row === undefined || note === "" || v === null) return
@@ -524,12 +419,12 @@ export const layout = (model: XyChart, context: Diagram.Context) => {
   let height = frame.height
   if (out.footnotes.length > 0) {
     height += 3 * p.g
-    out.footnotes.forEach((f, i) => {
+    Array.forEach(out.footnotes, (f, i) => {
       out.footnotes[i] = { ...f, top: height }
       height += f.box.height + p.g
     })
     const k = out.footnotes.length
-    const related = out.footnotes.map((f) => model.rows[f.row]?.label ?? "")
+    const related = Array.map(out.footnotes, (f) => model.rows[f.row]?.label ?? "")
     const message = `${k} point label${k === 1 ? " is" : "s are"} listed under the chart, with ${
       k === 1 ? "its" : "their"
     } value`

@@ -4,20 +4,27 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Option from "effect/Option"
 import * as Drag from "../../Drag.ts"
 import type { QuadrantChart } from "./model.ts"
 
-export const drag: Drag.Override<QuadrantChart> = (generated, model, part) => {
-  const p = part.collection === "points" ? model.points.find((q) => q.label === part.id) : undefined
-  if (p === undefined) return generated.all
-  const at = (field: "x" | "y") => `/points/${JsonPointer.escapeToken(p.label)}/${field}`
-  return Drag.valueSpec(
-    [
-      { path: at("x"), value: p.x, min: 0, max: 1, step: 0.05 },
-      { path: at("y"), value: p.y, min: 0, max: 1, step: 0.05 }
-    ],
-    ([x = p.x, y = p.y]) => `Set ${p.label} to ${x} across and ${y} up`,
-    { precision: 1000, fine: 1e9 }
+export const drag: Drag.Override<QuadrantChart> = (generated, model, part) =>
+  Option.match(
+    part.collection === "points" ? Array.findFirst(model.points, (q) => q.label === part.id) : Option.none(),
+    {
+      onNone: () => generated.all,
+      onSome: (p) => {
+        const at = (field: "x" | "y") => `/points/${JsonPointer.escapeToken(p.label)}/${field}`
+        return Drag.valueSpec(
+          [
+            { path: at("x"), value: p.x, min: 0, max: 1, step: 0.05 },
+            { path: at("y"), value: p.y, min: 0, max: 1, step: 0.05 }
+          ],
+          ([x = p.x, y = p.y]) => `Set ${p.label} to ${x} across and ${y} up`,
+          { precision: 1000, fine: 1e9 }
+        )
+      }
+    }
   )
-}

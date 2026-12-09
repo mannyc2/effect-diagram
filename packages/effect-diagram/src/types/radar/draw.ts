@@ -13,6 +13,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -30,7 +31,7 @@ const side = (u: number) => (u > 0.01 ? 1 : u < -0.01 ? -1 : 0)
 
 /** The scale: `min` at the middle and `max` at the rim, the largest value when left out, kept above `min`. */
 const scaleOf = (model: Radar) => {
-  const [min, top] = [model.min ?? 0, model.max ?? Math.max(-Infinity, ...model.curves.flatMap((c) => c.values))]
+  const [min, top] = [model.min ?? 0, model.max ?? Math.max(-Infinity, ...Array.flatMap(model.curves, (c) => c.values))]
   return { min, top, max: Number.isFinite(top) && top > min ? top : min + 1 }
 }
 
@@ -38,7 +39,7 @@ const scaleOf = (model: Radar) => {
 const closed = (xy: ReadonlyArray<readonly [number, number]>, curved: boolean): Scene.Outline => {
   const p = (i: number) => xy[(i + xy.length) % xy.length] ?? [0, 0]
   const points = [...p(0)]
-  xy.forEach((_, i) => {
+  Array.forEach(xy, (_, i) => {
     const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = [p(i - 1), p(i), p(i + 1), p(i + 2)]
     if (!curved) return Scene.lineTo(points, x2, y2)
     points.push(x1 + (x2 - x0) * TENSION, y1 + (y2 - y0) * TENSION, x2 - (x3 - x1) * TENSION, y2 - (y3 - y1) * TENSION)
@@ -57,8 +58,8 @@ export const describe = (model: Radar): string => {
     Chart.formatNumber(max)
   } at the rim`
   const values = (c: Radar["curves"][number]) =>
-    model.axes.map((a, i) => `${name(a)} ${Chart.formatNumber(c.values[i] ?? Number.NaN)}`).join(", ")
-  return `${head}${n === 0 ? "" : `: ${model.curves.map((c) => `${name(c)}, ${values(c)}`).join("; ")}`}.`
+    Array.join(Array.map(model.axes, (a, i) => `${name(a)} ${Chart.formatNumber(c.values[i] ?? Number.NaN)}`), ", ")
+  return `${head}${n === 0 ? "" : `: ${Array.join(Array.map(model.curves, (c) => `${name(c)}, ${values(c)}`), "; ")}`}.`
 }
 
 export const lint: ReadonlyArray<Diagram.Lint<Radar>> = [
@@ -77,29 +78,30 @@ export const lint: ReadonlyArray<Diagram.Lint<Radar>> = [
   }
 ]
 
-export const drawing: Diagram.Drawing<Radar> = (model, context) => {
-  const { look, measure, settings } = context
-  const [m, ink] = [look.metrics, Chart.paints(look)]
-  const [g, em, n] = [m.space.grid, m.type.body.size, model.axes.length]
-  const parts = [
-    ...model.axes.map((a) => ({ collection: "axes", key: a.id, element: a })),
-    ...model.curves.map((c) => ({ collection: "curves", key: c.id, element: c }))
-  ]
-  const rules = Chart.rules(settings, parts, "radar", ["Size", "Gap", "Nudge"])
+/**
+ * The circle's natural size: a `Size` rule's, held to 8 to 1,000 grid, else the smaller of the author's width and
+ * height (320 px when left out).
+ */
+const naturalOf = (model: Radar, rules: Chart.Rules, g: number): number => {
   const size = Chart.sizeRule(rules, "radar", "a radar sizes its circle (targets: [\"radar\"])")
-  const natural = size === undefined
+  return size === undefined
     ? Math.min(model.width ?? 320, model.height ?? 320)
     : rules.hold(size, size.width ?? size.height ?? 320, [8 * g, 1000 * g])
+}
+
+/** A radar's gaps run from the radar to its legend or title; any other is unmet. */
+const checkGaps = (rules: Chart.Rules) => {
   for (const r of rules.of("Gap")) {
     if (r.from !== "radar" || (r.to !== "legend" && r.to !== "title")) {
       rules.unmet(r, `a radar has gaps from the radar to its legend or title, not ${r.from} to ${r.to}`)
     }
   }
-  const gap = (to: string, d: number) => Chart.gapOf(rules, "radar", to, d, 100 * g)
-  const moved = Chart.nudges(rules, em)
-  const { min, max } = scaleOf(model)
-  const base = ink.series(model.curves.map(() => "line"))
-  const curves = model.curves.flatMap((c, i) => {
+}
+
+/** The curves a look rule leaves shown, each with its part, its tags, its colour and its dash. */
+const shownCurves = (model: Radar, context: Diagram.Context, ink: ReturnType<typeof Chart.paints>) => {
+  const base = ink.series(Array.map(model.curves, () => "line"))
+  return Array.flatMap(model.curves, (c, i) => {
     const part = `curves/${c.id}`
     const st = context.style(part, "series")
     const colour = Chart.colourOf("line", st, undefined, base[i]?.colour)
@@ -107,17 +109,104 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
       ? []
       : [{ c, part, tags: { part, key: c.id, row: i }, colour, dash: st.dash ?? base[i]?.dash }]
   })
+}
+
+/** The graticule: `ticks` rings (5 when left out), circles or, past two axes, polygons through the spokes. */
+const ringMarks = (
+  model: Radar,
+  [cx, cy, r]: readonly [number, number, number],
+  ring: (d: number) => ReadonlyArray<readonly [number, number]>,
+  strokeWidth: number
+): Array<Scene.Mark> => {
+  const grid = { fill: "none", stroke: "grid", strokeWidth }
+  const marks: Array<Scene.Mark> = []
+  for (let t = 1; t <= (model.ticks ?? 5); t++) {
+    const d = (r * t) / (model.ticks ?? 5)
+    marks.push(
+      model.graticule === "polygon" && model.axes.length > 2
+        ? Chart.path(`ring.${t}`, "grid", closed(ring(d), false), grid)
+        : Chart.circle(`ring.${t}`, "grid", [cx, cy, d], grid)
+    )
+  }
+  return marks
+}
+
+/**
+ * Each shown curve's fill and outline through its values, clamped to the scale (a value past it said). A curve with a
+ * value for each axis is drawn, else said; a line under 3:1 on the canvas is said.
+ */
+const curveMarks = (
+  model: Radar,
+  shown: ReturnType<typeof shownCurves>,
+  o: {
+    readonly scale: { readonly min: number; readonly max: number }
+    readonly r: number
+    readonly corner: (i: number, d: number) => [number, number]
+    readonly edge: number
+    readonly ink: ReturnType<typeof Chart.paints>
+  },
+  problems: Array<Problem.Problem>
+): Array<Scene.Mark> => {
+  const n = model.axes.length
+  const { min, max } = o.scale
+  const [marks, past]: [Array<Scene.Mark>, Array<string>] = [[], []]
+  for (const k of shown) {
+    const at = `/curves/${JsonPointer.escapeToken(k.c.id)}`
+    if (k.c.values.length !== n || n === 0) {
+      const fix = [{ op: "replace" as const, path: `${at}/values`, value: Chart.fitted(k.c.values, n, min) }]
+      const message = `${name(k.c)} has ${k.c.values.length} values for ${n} axes; it is not drawn`
+      problems.push(Problem.make("omitted", at, message, n === 0 ? {} : { fix }))
+      continue
+    }
+    const low = o.ink.worst(k.colour, "canvas")
+    if (low.ratio < 3) {
+      const message = `${name(k.c)} in ${k.colour} is ${low.ratio.toFixed(2)}:1 on the ${low.scheme} canvas`
+      problems.push(Problem.make("low-contrast", at, `${message}; a line needs 3:1`))
+    }
+    const xy = Array.map(k.c.values, (v, i) => {
+      if (v < min || v > max) past.push(`${name(k.c)} ${name(model.axes[i] ?? { id: "" })} ${Chart.formatNumber(v)}`)
+      return o.corner(i, (o.r * (Math.min(max, Math.max(min, v)) - min)) / (max - min))
+    })
+    const outline = closed(xy, model.graticule !== "polygon" && n > 2)
+    const label = `${name(k.c)}: ${
+      Array.join(Array.map(model.axes, (a, i) => `${name(a)} ${Chart.formatNumber(k.c.values[i] ?? 0)}`), ", ")
+    }`
+    const line = { fill: "none", stroke: k.colour, strokeWidth: o.edge, ...(k.dash ? { dash: k.dash } : {}) }
+    marks.push(Chart.path(k.part, "series", outline, { fill: k.colour, opacity: 0.1 }, k.tags))
+    marks.push({ ...Chart.path(`${k.part}.outline`, "series", outline, line, k.tags), label })
+  }
+  if (past.length > 0) {
+    problems.push(Problem.make("radar/range", "/curves", `past the scale, drawn at its end: ${Array.join(past, ", ")}`))
+  }
+  return marks
+}
+
+export const drawing: Diagram.Drawing<Radar> = (model, context) => {
+  const { look, measure, settings } = context
+  const [m, ink] = [look.metrics, Chart.paints(look)]
+  const [g, em, n] = [m.space.grid, m.type.body.size, model.axes.length]
+  const parts = [
+    ...Array.map(model.axes, (a) => ({ collection: "axes", key: a.id, element: a })),
+    ...Array.map(model.curves, (c) => ({ collection: "curves", key: c.id, element: c }))
+  ]
+  const rules = Chart.rules(settings, parts, "radar", ["Size", "Gap", "Nudge"])
+  const natural = naturalOf(model, rules, g)
+  checkGaps(rules)
+  const gap = (to: string, d: number) => Chart.gapOf(rules, "radar", to, d, 100 * g)
+  const moved = Chart.nudges(rules, em)
+  const { min, max } = scaleOf(model)
+  const curves = shownCurves(model, context, ink)
   const nameFont = D.fontOf(m, "caption")
   const items: Array<Chart.LegendItem> = model.legend === false
     ? []
-    : curves.map((k) => {
+    : Array.map(curves, (k) => {
       const paint = { fill: k.colour, ...(k.dash === undefined ? {} : { dash: k.dash }) }
       return { id: k.part, text: name(k.c), swatch: "box" as const, paint, ...k.tags }
     })
   const beside = items.length > 0 && settings.direction !== "TB" && settings.direction !== "BT"
-  const legendW = Math.max(0, ...items.map((it) => measure({ text: it.text, font: nameFont }).width)) + 5 * g
+  const legendW = Math.max(0, ...Array.map(items, (it) => measure({ text: it.text, font: nameFont }).width)) + 5 * g
   const [lift, pad, legendGap] = [2 * g, 4 * g, gap("legend", 6 * g)]
-  const wide = Math.max(0, ...model.axes.map((a) => measure({ text: name(a), font: nameFont }).width))
+  const wide = Math.max(0, ...Array.map(model.axes, (a) => measure({ text: name(a), font: nameFont }).width))
   const naturalW = natural * REACH + 2 * (lift + wide) + 64 + (beside ? legendGap + legendW : 0)
   const { width: room, margin } = Chart.room(context, "radar", naturalW)
   const inner = room - 2 * margin
@@ -125,7 +214,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const top = margin + (head === undefined ? 0 : head.box.height + gap("title", 6 * g))
   const legendCol = beside ? Math.min(legendW, inner / 3) : 0
   const avail = inner - (beside ? legendCol + legendGap : 0)
-  const names = model.axes.map((a, i) => {
+  const names = Array.map(model.axes, (a, i) => {
     const [turn, text, part] = [(TAU * i) / n, name(a), `axes/${a.id}`]
     const box = measure({
       text,
@@ -138,26 +227,28 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   // `fixed + grows * share`, and the two sides' reaches sum to at most the room.
   const reach = (way: 1 | -1) => [
     { fixed: pad, grows: natural / 2 },
-    ...names.map((k) => ({
+    ...Array.map(names, (k) => ({
       fixed: way * k.ux * lift + ((1 + way * side(k.ux)) * k.box.width) / 2,
       grows: (way * k.ux * natural * REACH) / 2
     }))
   ]
   const lefts = reach(-1)
-  const shares = reach(1).flatMap((a) =>
-    lefts.flatMap((b) => (a.grows + b.grows > 0 ? [(avail - a.fixed - b.fixed) / (a.grows + b.grows)] : []))
+  const shares = Array.flatMap(
+    reach(1),
+    (a) =>
+      Array.flatMap(lefts, (b) => (a.grows + b.grows > 0 ? [(avail - a.fixed - b.fixed) / (a.grows + b.grows)] : []))
   )
   const r = (natural / 2) * Math.max(beside ? 2 / 3 : 3 / 8, Math.min(1, ...shares))
   const at = r * REACH + lift
-  const placed = names.map((k) => ({
+  const placed = Array.map(names, (k) => ({
     ...k,
     x: k.ux * at + (side(k.ux) * k.box.width) / 2,
     y: k.uy * at + (side(k.uy) * k.box.height) / 2
   }))
-  const x0 = Math.min(-r - pad, ...placed.map((k) => k.x - k.box.width / 2))
-  const x1 = Math.max(r + pad, ...placed.map((k) => k.x + k.box.width / 2))
-  const y0 = Math.min(-r - pad, ...placed.map((k) => k.y - k.box.height / 2))
-  const y1 = Math.max(r + pad, ...placed.map((k) => k.y + k.box.height / 2))
+  const x0 = Math.min(-r - pad, ...Array.map(placed, (k) => k.x - k.box.width / 2))
+  const x1 = Math.max(r + pad, ...Array.map(placed, (k) => k.x + k.box.width / 2))
+  const y0 = Math.min(-r - pad, ...Array.map(placed, (k) => k.y - k.box.height / 2))
+  const y1 = Math.max(r + pad, ...Array.map(placed, (k) => k.y + k.box.height / 2))
   const [cx, cy] = [margin - x0, top - y0]
   const corner = (
     i: number,
@@ -166,53 +257,21 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const marks: Array<Scene.Mark> = []
   const problems: Array<Problem.Problem> = []
   if (head !== undefined) marks.push(head.mark)
-  const grid = { fill: "none", stroke: "grid", strokeWidth: m.stroke.grid }
-  for (let t = 1; t <= (model.ticks ?? 5); t++) {
-    const d = (r * t) / (model.ticks ?? 5)
-    marks.push(
-      model.graticule === "polygon" && n > 2
-        ? Chart.path(`ring.${t}`, "grid", closed(names.map((k) => corner(k.i, d)), false), grid)
-        : Chart.circle(`ring.${t}`, "grid", [cx, cy, d], grid)
-    )
-  }
-  for (const k of placed) {
+  marks.push(...ringMarks(model, [cx, cy, r], (d) => Array.map(names, (k) => corner(k.i, d)), m.stroke.grid))
+  // Each axis: its spoke to the rim, and its name past it, anchored away from the middle.
+  marks.push(...Array.flatMap(placed, (k) => {
     const spoke = { stroke: "border", strokeWidth: m.stroke.border }
-    marks.push(Chart.line(`${k.part}.spoke`, "axis", [cx, cy, ...corner(k.i, r)], spoke, k.tags))
     const [s, top] = [side(k.ux), cy + k.y - k.box.height / 2]
     const [x, anchor] = s === 0
       ? [cx + k.x, "middle" as const]
       : [cx + k.ux * at, s > 0 ? "start" as const : "end" as const]
-    marks.push(Chart.text(`${k.part}.name`, k.box, nameFont, { x, top, anchor, fill: "text2" }, k.tags))
-  }
-  const past: Array<string> = []
-  for (const k of curves) {
-    const at = `/curves/${JsonPointer.escapeToken(k.c.id)}`
-    if (k.c.values.length !== n || n === 0) {
-      const fix = [{ op: "replace" as const, path: `${at}/values`, value: Chart.fitted(k.c.values, n, min) }]
-      const message = `${name(k.c)} has ${k.c.values.length} values for ${n} axes; it is not drawn`
-      problems.push(Problem.make("omitted", at, message, n === 0 ? {} : { fix }))
-      continue
-    }
-    const low = ink.worst(k.colour, "canvas")
-    if (low.ratio < 3) {
-      const message = `${name(k.c)} in ${k.colour} is ${low.ratio.toFixed(2)}:1 on the ${low.scheme} canvas`
-      problems.push(Problem.make("low-contrast", at, `${message}; a line needs 3:1`))
-    }
-    const xy = k.c.values.map((v, i) => {
-      if (v < min || v > max) past.push(`${name(k.c)} ${name(model.axes[i] ?? { id: "" })} ${Chart.formatNumber(v)}`)
-      return corner(i, (r * (Math.min(max, Math.max(min, v)) - min)) / (max - min))
-    })
-    const outline = closed(xy, model.graticule !== "polygon" && n > 2)
-    const label = `${name(k.c)}: ${
-      model.axes.map((a, i) => `${name(a)} ${Chart.formatNumber(k.c.values[i] ?? 0)}`).join(", ")
-    }`
-    const line = { fill: "none", stroke: k.colour, strokeWidth: m.stroke.edge, ...(k.dash ? { dash: k.dash } : {}) }
-    marks.push(Chart.path(k.part, "series", outline, { fill: k.colour, opacity: 0.1 }, k.tags))
-    marks.push({ ...Chart.path(`${k.part}.outline`, "series", outline, line, k.tags), label })
-  }
-  if (past.length > 0) {
-    problems.push(Problem.make("radar/range", "/curves", `past the scale, drawn at its end: ${past.join(", ")}`))
-  }
+    return [
+      Chart.line(`${k.part}.spoke`, "axis", [cx, cy, ...corner(k.i, r)], spoke, k.tags),
+      Chart.text(`${k.part}.name`, k.box, nameFont, { x, top, anchor, fill: "text2" }, k.tags)
+    ]
+  }))
+  const scale = { min, max }
+  marks.push(...curveMarks(model, curves, { scale, r, corner, edge: m.stroke.edge, ink }, problems))
   const legend = Chart.legend(
     items,
     { x: cx + x1 + legendGap, top: 0, maxWidth: beside ? legendCol : inner },
@@ -222,11 +281,13 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const [lx, ly] = beside
     ? [0, Math.max(top, cy - legend.height / 2)]
     : [margin - cx - x1 - legendGap, cy + y1 + legendGap]
-  const all = Chart.applyNudges([...marks, ...legend.marks.map((k) => Scene.move(k, { x: lx, y: ly }))], moved, true)
-    .map((k) => {
+  const all = Array.map(
+    Chart.applyNudges([...marks, ...Array.map(legend.marks, (k) => Scene.move(k, { x: lx, y: ly }))], moved, true),
+    (k) => {
       const op = context.style(k.part, k.role).opacity
       return op === undefined ? k : { ...k, paint: { ...k.paint, opacity: (k.paint?.opacity ?? 1) * op } }
-    })
+    }
+  )
   const width = 2 * margin + x1 - x0 + (beside ? legendGap + legendCol : 0)
   return Kernel.done(Chart.finish({
     type: "radar",

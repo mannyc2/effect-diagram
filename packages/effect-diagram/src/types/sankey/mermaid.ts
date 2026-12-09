@@ -4,7 +4,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -12,35 +15,40 @@ import { Sankey as SankeyType } from "./index.ts"
 import type { Sankey } from "./model.ts"
 
 const field = (name: string, report: Grammar.Report) => {
-  if (name === "" || name.trim() !== name) {
+  if (name === "" || String.trim(name) !== name) {
     R.unsupported(report, `Mermaid's sankey trims the name ${R.chartQuote(name)}`)
   }
-  return /[",\r\n]/.test(name) ? `"${name.replace(/"/g, "\"\"")}"` : name
+  return /[",\r\n]/.test(name) ? `"${String.replace(name, /"/g, "\"\"")}"` : name
 }
 
 const row: Grammar.Pattern<Sankey> = {
   pattern: "{rest:Rest}",
   read: (m, v, cx) => {
-    const raw = String(v["rest"])
+    const raw = globalThis.String(v["rest"])
     const parsed = R.csvRow(raw)
     if (Result.isFailure(parsed)) return cx.fail(parsed.failure)
     const f = parsed.success
-    const [source = "", target = "", cell = ""] = f.map((s) => s.trim())
+    const [source = "", target = "", cell = ""] = Array.map(f, (s) => String.trim(s))
     const value = Number.parseFloat(cell)
     if (f.length !== 3 || !Number.isFinite(value) || value < 0) {
-      return cx.fail(`not a flow (source, target, a value of 0 or more): ${raw.slice(0, 60)}`)
+      return cx.fail(`not a flow (source, target, a value of 0 or more): ${String.slice(raw, 0, 60)}`)
     }
-    const known = new Set(m.nodes.map((n) => n.name))
-    const added = [source, ...(target === source ? [] : [target])].filter((n) => !known.has(n)).map((name) => ({
-      name
-    }))
+    const known = new Set(Array.map(m.nodes, (n) => n.name))
+    const added = Array.map(
+      Array.filter([source, ...(target === source ? [] : [target])], (n) => !known.has(n)),
+      (name) => ({
+        name
+      })
+    )
     return { ...m, nodes: [...m.nodes, ...added], links: [...m.links, { source, target, value }] }
   }
 }
 
 const affix = (key: "prefix" | "suffix"): Grammar.FrontField<Sankey> => ({
   read: (m, v) =>
-    typeof v === "string" || typeof v === "number" ? (String(v) === "" ? m : { ...m, [key]: String(v) }) : undefined,
+    typeof v === "string" || typeof v === "number"
+      ? (globalThis.String(v) === "" ? m : { ...m, [key]: globalThis.String(v) })
+      : undefined,
   write: (m) => m[key]
 })
 
@@ -76,16 +84,16 @@ export const grammar: Grammar.Grammar<Sankey> = /*#__PURE__*/ Grammar.make<Sanke
       }
     },
     read: (m, path, value) => {
-      if (!path.startsWith("config.sankey.nodeColors.") || typeof value !== "string") return undefined
-      const name = path.slice(25)
-      if (!m.nodes.some((n) => n.name === name)) return undefined
-      return { ...m, nodes: m.nodes.map((n) => (n.name === name ? { ...n, color: value } : n)) }
+      if (!String.startsWith(path, "config.sankey.nodeColors.") || typeof value !== "string") return undefined
+      const name = String.slice(path, 25)
+      if (!Array.some(m.nodes, (n) => n.name === name)) return undefined
+      return { ...m, nodes: Array.map(m.nodes, (n) => (n.name === name ? { ...n, color: value } : n)) }
     },
     write: (m) => {
-      const colours = m.nodes.flatMap((n) => (n.color === undefined ? [] : [[n.name, n.color] as const]))
+      const colours = Array.flatMap(m.nodes, (n) => (n.color === undefined ? [] : [[n.name, n.color] as const]))
       return R.plainFront(
         m,
-        colours.length === 0 ? undefined : { config: { sankey: { nodeColors: Object.fromEntries(colours) } } }
+        colours.length === 0 ? undefined : { config: { sankey: { nodeColors: Record.fromEntries(colours) } } }
       )
     }
   },
@@ -93,7 +101,7 @@ export const grammar: Grammar.Grammar<Sankey> = /*#__PURE__*/ Grammar.make<Sanke
     w.line("sankey")
     const first: Array<string> = []
     for (const l of m.links) for (const n of [l.source, l.target]) if (!first.includes(n)) first.push(n)
-    if (first.join("\n") !== m.nodes.map((n) => n.name).join("\n")) {
+    if (Array.join(first, "\n") !== Array.join(Array.map(m.nodes, (n) => n.name), "\n")) {
       R.unsupported(report, "Mermaid's sankey names nodes by their first flow, and orders them so", "/nodes")
     }
     for (const l of m.links) w.line(`${field(l.source, report)},${field(l.target, report)},${R.written(l.value)}`)

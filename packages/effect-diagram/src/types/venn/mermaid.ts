@@ -4,7 +4,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -41,22 +44,25 @@ const lex = (s: string): Result.Result<Array<Token>, string> => {
         break
       }
     }
-    if (hit === undefined) return Result.fail(`Mermaid's venn lexer reads nothing at ${s.slice(at, at + 20)}`)
+    if (hit === undefined) return Result.fail(`Mermaid's venn lexer reads nothing at ${String.slice(s, at, at + 20)}`)
     at += hit.m[0].length
-    if (hit.kind === "label") out.push({ kind: "label", text: (hit.m[1] ?? hit.m[2] ?? "").trim() })
+    if (hit.kind === "label") out.push({ kind: "label", text: String.trim(hit.m[1] ?? hit.m[2] ?? "") })
     else if (hit.kind !== "skip") out.push({ kind: hit.kind, text: hit.m[0] })
   }
   return Result.succeed(out)
 }
 
 const bare = (s: string) => {
-  const t = s.trim()
-  return t.length >= 2 && t.startsWith("\"") && t.endsWith("\"") ? t.slice(1, -1) : t
+  const t = String.trim(s)
+  return t.length >= 2 && String.startsWith(t, "\"") && String.endsWith(t, "\"") ? String.slice(t, 1, -1) : t
 }
 
 const reader = (raw: string, cx: Cx) => {
   const tokens = lex(raw)
-  if (Result.isFailure(tokens)) return void cx.fail(tokens.failure)
+  if (Result.isFailure(tokens)) {
+    cx.fail(tokens.failure)
+    return undefined
+  }
   const list = tokens.success
   let i = 0
   let bad = false
@@ -103,24 +109,33 @@ const reader = (raw: string, cx: Cx) => {
   return { peek, fail, id, ids, label, size, end, take: () => list[i++] }
 }
 
+/** A style's value: one quoted word, else the ids, numbers and values up to the next comma or the end. */
+const valueOf = (r: NonNullable<ReturnType<typeof reader>>): Array<string> => {
+  const words: Array<string> = []
+  const next = r.peek()
+  if (next?.kind === "id" && String.startsWith(next.text, "\"")) words.push(r.take()?.text ?? "")
+  else while (["id", "number", "value"].includes(r.peek()?.kind ?? "")) words.push(r.take()?.text ?? "")
+  return words
+}
+
 const put = <A>(list: ReadonlyArray<A>, same: (a: A) => boolean, a: A) =>
-  list.some(same) ? list.map((b) => (same(b) ? a : b)) : [...list, a]
+  Array.some(list, same) ? Array.map(list, (b) => (same(b) ? a : b)) : [...list, a]
 
 /** Whether Mermaid's lexer reads `s` back as one unquoted token of `kinds` (zero-throw via `Result`). */
 const plain = (s: string, kinds: ReadonlyArray<Kind>): boolean => {
   const r = lex(s)
   return Result.isSuccess(r) && r.success.length === 1 && r.success[0]?.text === s &&
-    kinds.includes(r.success[0].kind) && !s.startsWith("\"")
+    kinds.includes(r.success[0].kind) && !String.startsWith(s, "\"")
 }
 const titled = (t: string | undefined): t is string => t !== undefined && /^[^\s#;](?:[^\n#;]*[^\s#;])?$/.test(t)
 const bad = (report: Grammar.Report, what: string) => R.unsupported(report, `Mermaid's venn reads no ${what}`)
 const idOf = (s: string, report: Grammar.Report) => {
-  if (/["\r\n]/.test(s) || s !== s.trim() || s === "") bad(report, `the id ${R.chartQuote(s)}`)
+  if (/["\r\n]/.test(s) || s !== String.trim(s) || s === "") bad(report, `the id ${R.chartQuote(s)}`)
   return plain(s, ["id"]) && !/^title$/i.test(s) ? s : `"${s}"`
 }
 const labelOf = (s: string | undefined, report: Grammar.Report) => {
   if (s === undefined) return ""
-  if (/["\r\n]/.test(s) || s !== s.trim()) bad(report, `the label ${R.chartQuote(s)}`)
+  if (/["\r\n]/.test(s) || s !== String.trim(s)) bad(report, `the label ${R.chartQuote(s)}`)
   return `["${s}"]`
 }
 
@@ -140,8 +155,8 @@ const union = /*#__PURE__*/ R.rest<Venn>("union", (m, raw, cx) => {
   const [sets, said, size] = [r.ids(), r.label(), r.size()]
   if (!r.end() || sets === undefined) return
   if (sets.length < 2) return cx.fail("a union names two or more sets")
-  const lost = sets.filter((s) => !m.sets.some((k) => k.id === s))
-  if (lost.length > 0) return cx.fail(`a union names ${lost.join(", ")}, which no set is`)
+  const lost = Array.filter(sets, (s) => !Array.some(m.sets, (k) => k.id === s))
+  if (lost.length > 0) return cx.fail(`a union names ${Array.join(lost, ", ")}, which no set is`)
   cx.state["region"] = sets
   const overlap = { sets, ...(said === undefined ? {} : { label: said }), ...(size === undefined ? {} : { size }) }
   return { ...m, overlaps: put(m.overlaps ?? [], (o) => keyOf(o.sets) === keyOf(sets), overlap) }
@@ -155,7 +170,9 @@ const text = /*#__PURE__*/ R.rest<Venn>("text", (m, raw, cx) => {
   const first = r.ids()
   if (first === undefined) return
   const explicit = r.peek()?.kind === "id" || r.peek()?.kind === "number" || !under || first.length > 1
-  const [sets, one] = explicit ? [first, r.id(true)] : [Array.isArray(region) ? region.map(String) : [], first[0]]
+  const [sets, one] = explicit
+    ? [first, r.id(true)]
+    : [Array.isArray(region) ? Array.map(region, globalThis.String) : [], first[0]]
   const said = r.label()
   if (!r.end() || one === undefined) return
   return { ...m, texts: [...(m.texts ?? []), { id: one, ...(said && { label: said }), in: [...sets].sort() }] }
@@ -170,11 +187,9 @@ const style = /*#__PURE__*/ R.rest<Venn>("style", (m, raw, cx) => {
   do {
     const key = r.take()
     if (key?.kind !== "id" || r.take()?.kind !== ":") return r.fail("a key and a colon")
-    const words: Array<string> = []
-    if (r.peek()?.kind === "id" && r.peek()?.text.startsWith("\"")) words.push(r.take()?.text ?? "")
-    else while (["id", "number", "value"].includes(r.peek()?.kind ?? "")) words.push(r.take()?.text ?? "")
+    const words = valueOf(r)
     if (words.length === 0) return r.fail("a value")
-    css[key.text] = bare(words.join(" "))
+    css[key.text] = bare(Array.join(words, " "))
   } while (r.peek()?.kind === "," && r.take() !== undefined)
   if (!r.end()) return
   return { ...m, styles: [...(m.styles ?? []), { on, style: css }] }
@@ -200,21 +215,25 @@ export const grammar: Grammar.Grammar<Venn> = /*#__PURE__*/ Grammar.make<Venn>({
       )
     }
     for (const o of m.overlaps ?? []) {
-      if (new Set(o.sets).size < 2) bad(report, `overlap of fewer than two sets (${o.sets.join(", ")})`)
+      if (new Set(o.sets).size < 2) bad(report, `overlap of fewer than two sets (${Array.join(o.sets, ", ")})`)
       const sz = o.size === undefined ? "" : `:${R.written(o.size)}`
-      w.line(`union ${o.sets.map((s) => idOf(s, report)).join(",")}${labelOf(o.label, report)}${sz}`)
+      w.line(`union ${Array.join(Array.map(o.sets, (s) => idOf(s, report)), ",")}${labelOf(o.label, report)}${sz}`)
     }
     for (const t of m.texts ?? []) {
       if (t.in.length === 0) bad(report, `text in no set (${t.id})`)
-      w.line(`text ${t.in.map((s) => idOf(s, report)).join(",")} ${idOf(t.id, report)}${labelOf(t.label, report)}`)
+      w.line(
+        `text ${Array.join(Array.map(t.in, (s) => idOf(s, report)), ",")} ${idOf(t.id, report)}${
+          labelOf(t.label, report)
+        }`
+      )
     }
     for (const s of m.styles ?? []) {
-      const pairs = Object.entries(s.style).map(([k, v]) => {
+      const pairs = Array.map(Record.toEntries(s.style), ([k, v]) => {
         if (!/^[a-zA-Z_][\w-]*$/.test(k) || /["\r\n]/.test(v)) bad(report, `style ${k}: ${v}`)
         return `${k}:${plain(v, ["id", "number", "value"]) ? v : `"${v}"`}`
       })
-      if (pairs.length === 0) bad(report, `style on ${s.on.join(", ")} with nothing in it`)
-      w.line(`style ${s.on.map((k) => idOf(k, report)).join(",")} ${pairs.join(",")}`)
+      if (pairs.length === 0) bad(report, `style on ${Array.join(s.on, ", ")} with nothing in it`)
+      w.line(`style ${Array.join(Array.map(s.on, (k) => idOf(k, report)), ",")} ${Array.join(pairs, ",")}`)
     }
   }
 })

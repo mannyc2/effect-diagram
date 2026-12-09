@@ -96,8 +96,8 @@ it("the face has every character a type writes of its own: its catalog words, ma
   const said = (where: string) => (c: string) => [c, where] as const
   expect(Object.fromEntries([...outside].map(([c, where]) => [c, [...where].join(", ")]))).toEqual(Object.fromEntries([
     // Said, never drawn: xychart's range problem and its code's summary (`±10³⁰⁰`); ± is a sequence entity too.
-    ...["³", "⁰"].map(said("types/xychart/index.ts, types/xychart/layout.ts")),
-    said("types/sequence/mermaid.ts, types/xychart/index.ts, types/xychart/layout.ts")("±"),
+    ...["³", "⁰"].map(said("types/xychart/index.ts, types/xychart/prep.ts")),
+    said("types/sequence/mermaid.ts, types/xychart/index.ts, types/xychart/prep.ts")("±"),
     // Read, never drawn: treeView's Mermaid takes a tree drawn with box lines.
     ...["└", "┗", "├", "┣", "─", "━", "│", "┃"].map(said("types/treeview/mermaid.ts")),
     // Read: an author's entity (`#hearts;`, `#check;`) becomes its character, the author's to draw, not the type's.

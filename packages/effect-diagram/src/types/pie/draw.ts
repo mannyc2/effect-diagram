@@ -13,6 +13,9 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -48,7 +51,7 @@ export const wedge = (cx: number, cy: number, r: number, hole: number, from: num
 
 /** Whether a box `w` by `h` centred at (x, y) from the centre lies inside the ring's wedge from `from` to `to`. */
 const inside = (x: number, y: number, w: number, h: number, hole: number, r: number, from: number, to: number) =>
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([sx = 0, sy = 0]) => {
+  Array.every([[-1, -1], [1, -1], [-1, 1], [1, 1]], ([sx = 0, sy = 0]) => {
     const [px, py] = [x + (sx * w) / 2, y + (sy * h) / 2]
     const turn = (Math.atan2(px, -py) - from + 2 * TAU) % TAU
     return Math.hypot(px, py) <= r && Math.hypot(px, py) >= hole && (to - from >= TAU - 1e-9 || turn <= to - from)
@@ -64,9 +67,12 @@ export const describe = (model: Pie): string => {
 }
 const DESCRIBED = /*#__PURE__*/ new WeakMap<Pie, string>()
 const described = (model: Pie): string => {
-  const total = model.slices.reduce((s, x) => s + x.value, 0)
+  const total = Array.reduce(model.slices, 0, (s, x) => s + x.value)
   const share = (v: number) => (total > 0 ? ` (${Chart.percent(v / total)})` : "")
-  const each = model.slices.map((s) => `${s.label} ${Chart.formatNumber(s.value)}${share(s.value)}`).join(", ")
+  const each = Array.join(
+    Array.map(model.slices, (s) => `${s.label} ${Chart.formatNumber(s.value)}${share(s.value)}`),
+    ", "
+  )
   const [n, kind] = [model.slices.length, (model.ring ?? 0) > 0 ? "ring" : "pie"]
   const head = `${model.title === undefined ? "" : `${model.title}: `}a ${kind} chart of ${n} slice${
     n === 1 ? "" : "s"
@@ -78,7 +84,7 @@ export const lint: ReadonlyArray<Diagram.Lint<Pie>> = [
   (model) =>
     model.slices.length === 0
       ? [Problem.make("pie/no-slices", "/slices", "the pie has no slices to draw")]
-      : model.slices.every((s) => s.value === 0)
+      : Array.every(model.slices, (s) => s.value === 0)
       ? [Problem.make("pie/empty", "/slices", "every slice is 0: the pie is drawn empty")]
       : []
 ]
@@ -117,13 +123,13 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   const { look, settings, measure } = context
   const m = look.metrics
   const [g, em] = [m.space.grid, m.type.body.size]
-  const parts = model.slices.map((s) => ({ collection: "slices", key: s.label, element: s }))
+  const parts = Array.map(model.slices, (s) => ({ collection: "slices", key: s.label, element: s }))
   const rules = Chart.rules(settings, parts, "pie", ["Order", "Size", "Gap", "Nudge"])
   const pie = Chart.sizeRule(
     rules,
     "pie",
     "a pie sizes the pie (targets: [\"pie\"]) or its slices",
-    (k) => k === "pie" || k.startsWith("slices/")
+    (k) => k === "pie" || String.startsWith(k, "slices/")
   )
   const natural = pie === undefined ? 60 * g : rules.hold(pie, pie.width ?? pie.height ?? 60 * g, [4 * g, 500 * g])
   const gap = (to: string, d: number) => Chart.gapOf(rules, "pie", to, d, 100 * g)
@@ -131,7 +137,7 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   for (const r of rules.of("Nudge")) {
     const [dx, dy] = [rules.hold(r, r.dx ?? 0, [-50, 50]) * em, rules.hold(r, r.dy ?? 0, [-50, 50]) * em]
     for (const k of rules.targets(r.targets)) {
-      if (k.startsWith("slices/")) pulls.set(k, Math.min(10 * em, (pulls.get(k) ?? 0) + Math.hypot(dx, dy)))
+      if (String.startsWith(k, "slices/")) pulls.set(k, Math.min(10 * em, (pulls.get(k) ?? 0) + Math.hypot(dx, dy)))
       else moved.set(k, [dx, dy])
     }
   }
@@ -140,21 +146,25 @@ const prepare = (model: Pie, context: Diagram.Context) => {
       rules.unmet(r, `a pie has gaps from the pie to its legend or title, not ${r.from} to ${r.to}`)
     }
   }
-  let list = model.slices.map((slice, index) => ({ slice, index }))
+  let list = Array.map(model.slices, (slice, index) => ({ slice, index }))
   for (const r of rules.of("Order")) {
     const picked = rules.targets(r.targets)
     const rank = (s: { readonly slice: { readonly label: string } }) => picked.indexOf(`slices/${s.slice.label}`) >>> 0
     list = [...list].sort((a, b) => r.by === "value" ? b.slice.value - a.slice.value : rank(a) - rank(b))
   }
-  const shown = list.map((s) => ({ ...s, st: context.style(`slices/${s.slice.label}`, "series") }))
-    .filter((s) => s.st.hidden !== true)
-  const total = shown.reduce((t, s) => t + Math.max(0, s.slice.value), 0)
+  const shown = Array.filter(
+    Array.map(list, (s) => ({ ...s, st: context.style(`slices/${s.slice.label}`, "series") })),
+    (s) => s.st.hidden !== true
+  )
+  const total = Array.reduce(shown, 0, (t, s) => t + Math.max(0, s.slice.value))
   let angle = 0
-  const slots = shown.map(({ index, slice, st }): Slot => {
+  const slots = Array.map(shown, ({ index, slice, st }): Slot => {
     const [part, share, from] = [`slices/${slice.label}`, total > 0 ? Math.max(0, slice.value) / total : 0, angle]
-    const size = rules.of("Size").findLast((r) => rules.targets(r.targets).includes(part))
+    const scale = Option.match(Array.findLast(rules.of("Size"), (r) => rules.targets(r.targets).includes(part)), {
+      onNone: () => 1,
+      onSome: (size) => rules.hold(size, (size.width ?? size.height ?? natural) / natural, [0, 4])
+    })
     angle += share * TAU
-    const scale = size === undefined ? 1 : rules.hold(size, (size.width ?? size.height ?? natural) / natural, [0, 4])
     const fill = Chart.colourOf("bar", st, undefined, Chart.SLICES[index % Chart.SLICES.length])
     const [tags, value, percent] = [
       { part, key: slice.label, row: index },
@@ -164,7 +174,10 @@ const prepare = (model: Pie, context: Diagram.Context) => {
     // dprint-ignore
     return { slice, index, part, tags, share, from, to: angle, fill, style: st, value, percent, scale, pull: pulls.get(part) ?? 0 }
   })
-  const [kMax, pMax] = [Math.max(1, ...slots.map((s) => s.scale)), Math.max(0, ...slots.map((s) => s.pull))]
+  const [kMax, pMax] = [
+    Math.max(1, ...Array.map(slots, (s) => s.scale)),
+    Math.max(0, ...Array.map(slots, (s) => s.pull))
+  ]
   const { width: room, margin } = Chart.room(context, "pie", Infinity)
   const fonts = { name: D.fontOf(m, "body"), figure: D.fontOf(m, "caption") }
   const head = D.heading(measure, m, model.title, margin, room - 2 * margin, 0)
@@ -185,27 +198,28 @@ const direct = (p: Prep): Placed => {
   const measure = p.context.measure
   const [space, elbow] = [6 * g, 3 * g]
   const figure = (s: Slot) => `${p.model.showData === true ? `${s.value}  ` : ""}${s.percent}`
-  const figures = slots.map((s) => measure({ text: figure(s), font: fonts.figure }))
-  const need = (w: (s: Slot) => number) => Math.max(...slots.map((s, i) => Math.max(w(s), figures[i]?.width ?? 0)))
+  const figures = Array.map(slots, (s) => measure({ text: figure(s), font: fonts.figure }))
+  const need = (w: (s: Slot) => number) =>
+    Math.max(...Array.map(slots, (s, i) => Math.max(w(s), figures[i]?.width ?? 0)))
   const colMax = need((s) => measure({ text: s.slice.label, font: fonts.name }).width)
   const colMin = need((s) => Chart.widest(measure, fonts.name, s.slice.label))
   const col = Math.min(colMax, Math.max(colMin, (inner - 2 * space - (p.natural * p.kMax + 2 * p.pMax)) / 2))
   const { d, frame } = p.fit(inner - 2 * (col + space))
   const [cx, cy0] = [margin + col + space + frame / 2, top + frame / 2]
-  const labels = slots.map((s, i) => {
+  const labels = Array.map(slots, (s, i) => {
     const [mid, name] = [(s.from + s.to) / 2, measure({ text: s.slice.label, font: fonts.name, maxWidth: col })]
     const fig = figures[i] ?? name
     const y = cy0 - Math.cos(mid) * (frame / 2 + elbow) - m.type.body.line / 2
     return { s, mid, name, fig, right: mid < Math.PI, top: y, h: name.height + fig.height }
   })
   for (const right of [true, false]) {
-    const side = labels.filter((l) => l.right === right).sort((a, b) => a.top - b.top)
-    const tops = Chart.spread(side.map((l) => l.top), side.map((l) => l.h), g)
-    side.forEach((l, i) => void (l.top = tops[i] ?? l.top))
+    const side = Array.filter(labels, (l) => l.right === right).sort((a, b) => a.top - b.top)
+    const tops = Chart.spread(Array.map(side, (l) => l.top), Array.map(side, (l) => l.h), g)
+    Array.forEach(side, (l, i) => void (l.top = tops[i] ?? l.top))
   }
-  const shift = Math.max(0, top - Math.min(top, ...labels.map((l) => l.top)))
+  const shift = Math.max(0, top - Math.min(top, ...Array.map(labels, (l) => l.top)))
   const cy = cy0 + shift
-  const marks = labels.flatMap((l) => {
+  const marks = Array.flatMap(labels, (l) => {
     const [t, sign] = [l.top + shift, l.right ? 1 : -1]
     const [x, y, anchor] = [
       cx + sign * (frame / 2 + space),
@@ -226,39 +240,22 @@ const direct = (p: Prep): Placed => {
       )
     ]
   })
-  const bottom = Math.max(cy + frame / 2, ...labels.map((l) => l.top + shift + l.h))
+  const bottom = Math.max(cy + frame / 2, ...Array.map(labels, (l) => l.top + shift + l.h))
   return { cx, cy, d, width: 2 * margin + frame + 2 * (col + space), bottom, marks }
 }
 
-/** A legend table beside or below: names wrap only when the room is narrower than the table, never in a word. */
-const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
-  const { model, m, g, slots, margin, inner, fonts, top } = p
-  const measure = p.context.measure
-  const direction = p.context.settings.direction
-  const side = model.legend ?? (direction === "TB" || direction === "BT" ? "bottom" : "right")
-  const beside = side === "left" || side === "right"
-  const pieGap = p.gap("legend", 8 * g)
-  const shares = slots.map((s) => measure({ text: s.percent, font: fonts.name }))
-  const values = model.showData === true ? slots.map((s) => measure({ text: s.value, font: fonts.name })) : []
-  const shareW = Math.max(0, ...shares.map((b) => b.width))
-  const valueW = values.length > 0 ? Math.max(...values.map((b) => b.width)) + 4 * g : 0
-  const columns = 9 * g + valueW + shareW
-  const nameRoom = (beside ? inner - ((p.natural * 2) / 3) * p.kMax - 2 * p.pMax - pieGap : inner) - columns
-  // Names as written when they fit the room; else wrapped to it, never inside a word.
-  let names = slots.map((s) => measure({ text: s.slice.label, font: fonts.name }))
-  if (names.some((b) => b.width > nameRoom)) {
-    const nameMax = Math.max(Chart.widest(measure, fonts.name, slots.map((s) => s.slice.label).join(" ")), nameRoom)
-    names = slots.map((s) => measure({ text: s.slice.label, font: fonts.name, maxWidth: nameMax }))
-  }
-  const legendW = Math.max(0, ...names.map((b) => b.width)) + columns
-  const { d, frame } = p.fit(beside ? inner - pieGap - legendW : inner)
-  const width = 2 * margin + (beside ? frame + pieGap + legendW : Math.max(frame, legendW))
-  if (width > p.room + 0.5 && model.legend !== undefined && beside) {
-    const [fix, why] = [[{ op: "remove" as const, path: "/legend" }], `keeps the pie from fitting ${p.room} px`]
-    problems.push(Problem.make("too-narrow", "/legend", `the legend at the ${side} ${why}`, { fix }))
-  }
-  const rowH = (i: number) => Math.max(names[i]?.height ?? 0, m.type.body.line) + 2 * g
-  const legendH = slots.reduce((h, _, i) => h + rowH(i), 0) - (slots.length > 0 ? 2 * g : 0)
+/**
+ * The pie's centre and the table's corner, by the side the table takes: a centred table sits in the ring's hole when it
+ * fits there, else below, said.
+ */
+const tableAt = (
+  p: Prep,
+  side: NonNullable<Pie["legend"]>,
+  [frame, d, pieGap]: readonly [number, number, number],
+  [legendW, legendH]: readonly [number, number],
+  problems: Array<Problem.Problem>
+): readonly [cx: number, cy: number, lx: number, ly: number] => {
+  const { margin, top } = p
   const block = Math.max(frame, legendH)
   const mid = margin + Math.max(frame, legendW) / 2
   let [cx, cy, lx, ly] = [mid, top + frame / 2, margin, top + frame + pieGap]
@@ -270,14 +267,49 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
     ;[cx, cy, lx, ly] = [margin + frame / 2, top + block / 2, margin + frame + pieGap, top + (block - legendH) / 2]
   }
   if (side === "center") {
-    // In the ring's hole when the table fits there; else below, said.
-    const hole = (model.ring ?? 0) * d * Math.SQRT1_2
+    const hole = (p.model.ring ?? 0) * d * Math.SQRT1_2
     const below = Problem.make("moved-label", "/legend", "the legend does not fit in the ring's hole; it is below")
     if (legendW <= hole && legendH <= hole) [lx, ly] = [cx - legendW / 2, cy - legendH / 2]
     else problems.push(below)
   }
+  return [cx, cy, lx, ly]
+}
+
+/** A legend table beside or below: names wrap only when the room is narrower than the table, never in a word. */
+const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
+  const { model, m, g, slots, margin, inner, fonts } = p
+  const measure = p.context.measure
+  const direction = p.context.settings.direction
+  const side = model.legend ?? (direction === "TB" || direction === "BT" ? "bottom" : "right")
+  const beside = side === "left" || side === "right"
+  const pieGap = p.gap("legend", 8 * g)
+  const shares = Array.map(slots, (s) => measure({ text: s.percent, font: fonts.name }))
+  const values = model.showData === true ? Array.map(slots, (s) => measure({ text: s.value, font: fonts.name })) : []
+  const shareW = Math.max(0, ...Array.map(shares, (b) => b.width))
+  const valueW = values.length > 0 ? Math.max(...Array.map(values, (b) => b.width)) + 4 * g : 0
+  const columns = 9 * g + valueW + shareW
+  const nameRoom = (beside ? inner - ((p.natural * 2) / 3) * p.kMax - 2 * p.pMax - pieGap : inner) - columns
+  // Names as written when they fit the room; else wrapped to it, never inside a word.
+  let names = Array.map(slots, (s) => measure({ text: s.slice.label, font: fonts.name }))
+  if (Array.some(names, (b) => b.width > nameRoom)) {
+    const nameMax = Math.max(
+      Chart.widest(measure, fonts.name, Array.join(Array.map(slots, (s) => s.slice.label), " ")),
+      nameRoom
+    )
+    names = Array.map(slots, (s) => measure({ text: s.slice.label, font: fonts.name, maxWidth: nameMax }))
+  }
+  const legendW = Math.max(0, ...Array.map(names, (b) => b.width)) + columns
+  const { d, frame } = p.fit(beside ? inner - pieGap - legendW : inner)
+  const width = 2 * margin + (beside ? frame + pieGap + legendW : Math.max(frame, legendW))
+  if (width > p.room + 0.5 && model.legend !== undefined && beside) {
+    const [fix, why] = [[{ op: "remove" as const, path: "/legend" }], `keeps the pie from fitting ${p.room} px`]
+    problems.push(Problem.make("too-narrow", "/legend", `the legend at the ${side} ${why}`, { fix }))
+  }
+  const rowH = (i: number) => Math.max(names[i]?.height ?? 0, m.type.body.line) + 2 * g
+  const legendH = Array.reduce(slots, 0, (h, _, i) => h + rowH(i)) - (slots.length > 0 ? 2 * g : 0)
+  const [cx, cy, lx, ly] = tableAt(p, side, [frame, d, pieGap], [legendW, legendH], problems)
   let y = ly
-  const marks = slots.flatMap((s, i) => {
+  const marks = Array.flatMap(slots, (s, i) => {
     const [top, right] = [y, lx + legendW]
     y += rowH(i)
     const sw = { x: lx, y: top + (m.type.body.line - 3 * g) / 2, width: 3 * g, height: 3 * g }
@@ -315,7 +347,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     const paint = { fill: "none", stroke: "border", strokeWidth: m.stroke.border, dash: [4, 3] }
     marks.push(Chart.circle("empty", "decoration", [cx, cy, r], paint))
   }
-  for (const s of slots.filter((s) => s.share > 0)) {
+  for (const s of Array.filter(slots, (s) => s.share > 0)) {
     const [mid, rs, to] = [(s.from + s.to) / 2, r * s.scale, Math.min(s.to, s.from + TAU - 1e-6)]
     const [sx, sy] = at(cx, cy, s.pull, mid)
     const paint = { fill: s.fill, stroke: "canvas", strokeWidth: m.stroke.edge }
@@ -340,9 +372,11 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
   }
   if (off.length > 0) {
     const where = `${off.length === 1 ? "its slice" : "their slices"}; it is in the legend`
-    problems.push(Problem.make("moved-label", "/slices", `the share of ${off.join(", ")} does not fit on ${where}`, {
-      related: off
-    }))
+    problems.push(
+      Problem.make("moved-label", "/slices", `the share of ${Array.join(off, ", ")} does not fit on ${where}`, {
+        related: off
+      })
+    )
   }
   const all = Chart.applyNudges(
     [...marks, ...(head === undefined ? [] : [head.mark]), ...shares, ...placed.marks],

@@ -14,6 +14,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -82,45 +83,43 @@ const valueOf = (model: Sankey, v: number) => `${model.prefix ?? ""}${Chart.form
 /** Alt text: the title, the kind, and each flow. */
 export const describe = (model: Sankey): string => {
   const [n, k] = [model.nodes.length, model.links.length]
-  const flows = model.links.map((l) => `${l.source} to ${l.target} ${valueOf(model, l.value)}`)
+  const flows = Array.map(model.links, (l) => `${l.source} to ${l.target} ${valueOf(model, l.value)}`)
   return `${model.title === undefined ? "" : `${model.title}: `}a Sankey diagram of ${n} node${
     n === 1 ? "" : "s"
-  } and ${k} flow${k === 1 ? "" : "s"}${k === 0 ? "" : `: ${flows.join("; ")}`}.`
+  } and ${k} flow${k === 1 ? "" : "s"}${k === 0 ? "" : `: ${Array.join(flows, "; ")}`}.`
 }
 
 export const lint: ReadonlyArray<Diagram.Lint<Sankey>> = [
   (model) =>
     model.links.length === 0
       ? Chart.warn("sankey/empty", "/links", "the diagram has no links to draw")
-      : model.links.every((l) => l.value === 0)
+      : Array.every(model.links, (l) => l.value === 0)
       ? Chart.warn("sankey/zero", "/links", "every flow is 0, so no band has a thickness")
       : [],
   (model) => {
     const keys = keysOf(model.links)
-    const self = model.links.flatMap((l, i) =>
+    const self = Array.flatMap(model.links, (l, i) =>
       l.source === l.target
         ? Chart.warn(
           "sankey/self",
           `/links/${JsonPointer.escapeToken(keys[i] ?? "")}`,
           `${l.source} flows into itself; it has no column`
         )
-        : []
-    )
+        : [])
     const loop = self.length > 0 ? undefined : loopOf(model)
     return loop === undefined
       ? self
       : Chart.warn("sankey/cycle", "/links", `${loop} is on a loop of flows; the bands into the loop are drawn thin`)
   },
   (model) => [
-    ...model.nodes.flatMap((n) =>
+    ...Array.flatMap(model.nodes, (n) =>
       n.color === undefined || Chart.cssColor(n.color) !== undefined
         ? []
         : Chart.warn(
           "sankey/color",
           `/nodes/${JsonPointer.escapeToken(n.name)}/color`,
           `${n.color} is not a CSS colour; the look's is drawn`
-        )
-    ),
+        )),
     ...(model.linkColor === undefined || LINKS.includes(model.linkColor) ||
         Chart.cssColor(model.linkColor) !== undefined
       ? []
@@ -155,15 +154,18 @@ const buildPlot = (
     labelHeight: line,
     alignment: model.alignment ?? "justify"
   })
-  const bars = placed.nodes.map((p) => ({ x: p.x, y: p.y, width: nodeWidth, height: Math.max(p.height, 1) }))
-  const bands = placed.links.flatMap((l, k): Array<Band> => {
+  const bars = Array.map(placed.nodes, (p) => ({ x: p.x, y: p.y, width: nodeWidth, height: Math.max(p.height, 1) }))
+  const bands = Array.flatMap(placed.links, (l, k): Array<Band> => {
     const [s, t] = [placed.nodes[flows[k]?.source ?? 0], placed.nodes[flows[k]?.target ?? 0]]
     const [x0, x1] = [(s?.x ?? 0) + nodeWidth, t?.x ?? 0]
     return x1 > x0 ? [{ x0, x1, sy: l.sourceY, ty: l.targetY, half: Math.max(l.thickness, 1) / 2 }] : []
   })
-  const [left, right] = [Math.min(...placed.nodes.map((p) => p.x)), Math.max(...placed.nodes.map((p) => p.x))]
+  const [left, right] = [
+    Math.min(...Array.map(placed.nodes, (p) => p.x)),
+    Math.max(...Array.map(placed.nodes, (p) => p.x))
+  ]
   const taken: Array<D.Rect> = []
-  const labels = placed.nodes.map((p, i) => {
+  const labels = Array.map(placed.nodes, (p, i) => {
     const name = model.nodes[i]?.name ?? ""
     const text = model.showValues === false ? name : `${name} ${valueOf(model, p.value)}`
     const least = Chart.widest(measure, font, text)
@@ -181,19 +183,28 @@ const buildPlot = (
       box: t
     })
     const reach = Math.max(4, Math.floor(p.height / line))
-    const dys = [0, ...Array.from({ length: reach }, (_, k) => [-(k + 1), k + 1]).flat()].map((k) => (k * line) / 2)
+    const dys = Array.map(
+      [0, ...globalThis.Array.from({ length: reach }, (_, k) => [-(k + 1), k + 1]).flat()],
+      (k) => (k * line) / 2
+    )
     const [top, foot] = [p.y - g - box.height, p.y + Math.max(p.height, 1) + g]
     const xs = [p.x + nodeWidth / 2 - box.width / 2, p.x, p.x + nodeWidth - box.width]
     const spots = [
-      ...dys.map((dy) => beside(out, dy, outer)),
-      ...dys.map((dy) => beside(!out, dy, box)),
-      ...[top, foot].flatMap((y) => xs.map((x): Spot => ({ x, y, width: box.width, height: box.height, box })))
+      ...Array.map(dys, (dy) => beside(out, dy, outer)),
+      ...Array.map(dys, (dy) => beside(!out, dy, box)),
+      ...Array.flatMap(
+        [top, foot],
+        (y) => Array.map(xs, (x): Spot => ({ x, y, width: box.width, height: box.height, box }))
+      )
     ]
+    // pattern-exception: PAT-04 — a spot's cost, for every spot tried for every node's label (bench: sankey draw 1.053 with Effect's filter here, 1.020 native)
+    /* oxlint-disable effecttsgo/prefer-effect-array */
     const cost = (b: D.Rect) =>
       (b.y >= -line && b.y + b.height <= chartH + line && b.x >= lo && b.x + b.width <= hi ? 0 : 1e6) +
       1e4 * taken.filter((t) => D.hits(b, t, gap)).length +
       100 * bars.filter((t, j) => j !== i && D.hits(b, t, gap)).length +
       bands.filter((d) => covers(d, { x: b.x - g / 2, y: b.y, width: b.width + g, height: b.height })).length
+    /* oxlint-enable effecttsgo/prefer-effect-array */
     const [spot, low] = D.cheapest(spots, cost, beside(out, 0, outer))
     taken.push(spot)
     return { box: spot.box, spot, covered: low % 1e4 > 0 }
@@ -204,10 +215,10 @@ const buildPlot = (
     nodeWidth,
     placed,
     labels,
-    minX: Math.min(0, ...extent.map((b) => b.x)),
-    minY: Math.min(0, ...extent.map((b) => b.y)),
-    maxX: Math.max(chartW, ...extent.map((b) => b.x + b.width)),
-    maxY: Math.max(chartH, ...extent.map((b) => b.y + b.height))
+    minX: Math.min(0, ...Array.map(extent, (b) => b.x)),
+    minY: Math.min(0, ...Array.map(extent, (b) => b.y)),
+    maxX: Math.max(chartW, ...Array.map(extent, (b) => b.x + b.width)),
+    maxY: Math.max(chartH, ...Array.map(extent, (b) => b.y + b.height))
   }
 }
 
@@ -217,9 +228,10 @@ const paintSankey = (
   [ox, oy]: readonly [number, number],
   titleMark: Scene.Text | undefined
 ) => {
-  const series = ink.series(model.nodes.map(() => "bar"))
-  const colours = model.nodes.map((n, i) =>
-    Chart.colourOf("bar", style(`nodes/${n.name}`, "node"), n.color, series[i]?.colour)
+  const series = ink.series(Array.map(model.nodes, () => "bar"))
+  const colours = Array.map(
+    model.nodes,
+    (n, i) => Chart.colourOf("bar", style(`nodes/${n.name}`, "node"), n.color, series[i]?.colour)
   )
   const fixed = model.linkColor && !LINKS.includes(model.linkColor) ? Chart.cssColor(model.linkColor) : undefined
   const [marks, words, problems]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<Problem.Problem>] = [
@@ -227,7 +239,7 @@ const paintSankey = (
     [],
     []
   ]
-  placed.links.forEach((p, k) => {
+  Array.forEach(placed.links, (p, k) => {
     const [l, f] = [model.links[k], flows[k]]
     if (l === undefined || f === undefined) return
     const [key, part] = [keys[k] ?? "", `links/${keys[k] ?? ""}`]
@@ -246,7 +258,7 @@ const paintSankey = (
     const mk = Chart.path(part, "edge", { points, closed: true }, { fill: colour, opacity: 0.4 }, { part, key, row: k })
     marks.push({ ...mk, label: `${l.source} to ${l.target}: ${valueOf(model, l.value)}` })
   })
-  placed.nodes.forEach((p, i) => {
+  Array.forEach(placed.nodes, (p, i) => {
     const [n, label] = [model.nodes[i], labels[i]]
     if (n === undefined || label === undefined || style(`nodes/${n.name}`, "node").hidden === true) return
     const tags = { part: `nodes/${n.name}`, key: n.name, row: i }
@@ -269,8 +281,8 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
   const [m, style, ink, keys] = [look.metrics, context.style, Chart.paints(look), keysOf(model.links)]
   const g = m.space.grid
   const parts = [
-    ...model.nodes.map((n) => ({ collection: "nodes", key: n.name, element: n })),
-    ...model.links.map((l, i) => ({ collection: "links", key: keys[i] ?? "", element: l }))
+    ...Array.map(model.nodes, (n) => ({ collection: "nodes", key: n.name, element: n })),
+    ...Array.map(model.links, (l, i) => ({ collection: "links", key: keys[i] ?? "", element: l }))
   ]
   const rules = Chart.rules(settings, parts, "sankey", ["Size", "Nudge"])
   const size = Chart.sizeRule(rules, "sankey", "a sankey sizes the chart (targets: [\"sankey\"])")
@@ -282,8 +294,8 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
   const font = D.fontOf(m, "caption")
   const { width: room, margin } = Chart.room(context, "sankey", natW + 2 * m.space.margin.wide)
   const title = D.heading(measure, m, model.title, margin, room - 2 * margin, 0)
-  const index = new Map(model.nodes.map((n, i) => [n.name, i]))
-  const flows = model.links.map((l) => ({
+  const index = new Map(Array.map(model.nodes, (n, i) => [n.name, i]))
+  const flows = Array.map(model.links, (l) => ({
     source: index.get(l.source) ?? 0,
     target: index.get(l.target) ?? 0,
     value: l.value

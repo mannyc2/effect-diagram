@@ -4,6 +4,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -35,12 +37,15 @@ const OPTIONS = ["showLegend", "ticks", "min", "max", "graticule"]
 
 const items = (rest: string, what: string, cx: Cx) => {
   const out: Array<{ readonly id: string; readonly label?: string; readonly inside: string | undefined }> = []
-  for (let s = rest.trim(); s !== "";) {
+  for (let s = String.trim(rest); s !== "";) {
     const m = ITEM.exec(s)
-    if (m === null) return void cx.fail(`not ${what}: ${s.slice(0, 40)}`)
-    const [id = "", label = id] = [m[1], m[2]?.replace(/\\(.)/g, "$1")]
+    if (m === null) {
+      cx.fail(`not ${what}: ${String.slice(s, 0, 40)}`)
+      return undefined
+    }
+    const [id = "", label = id] = [m[1], m[2] === undefined ? undefined : String.replace(m[2], /\\(.)/g, "$1")]
     out.push({ id, ...(label === id ? {} : { label }), inside: m[3] })
-    s = s.slice(m[0].length)
+    s = String.slice(s, m[0].length)
   }
   return out
 }
@@ -57,7 +62,7 @@ const named = (item: { readonly id: string; readonly label?: string | undefined 
 const header: Grammar.Pattern<State> = {
   pattern: "radar-beta{rest:Rest}",
   read: (_, v, cx) => {
-    if (!/^:?\s*$/.test(String(v["rest"] ?? ""))) cx.fail(`the header does not read: radar-beta${v["rest"]}`)
+    if (!/^:?\s*$/.test(globalThis.String(v["rest"] ?? ""))) cx.fail(`the header does not read: radar-beta${v["rest"]}`)
   }
 }
 
@@ -76,16 +81,16 @@ const curve = /*#__PURE__*/ R.rest<State>("curve", (s, raw, cx) => {
   for (const { inside, ...c } of list) {
     if (inside === undefined) return cx.fail(`the curve ${c.id} has no values in braces`)
     const entries: Array<Entry> = []
-    for (const e of inside.split(",").map((x) => x.trim()).filter((x) => x !== "")) {
+    for (const e of Array.filter(Array.map(String.split(inside, ","), (x) => String.trim(x)), (x) => x !== "")) {
       const x = ENTRY.exec(e)
-      if (x === null) return cx.fail(`not a value: ${e.slice(0, 40)}`)
+      if (x === null) return cx.fail(`not a value: ${String.slice(e, 0, 40)}`)
       entries.push([x[1], Number(x[2])])
     }
-    if (entries.some(([a]) => a === undefined) && entries.some(([a]) => a !== undefined)) {
+    if (Array.some(entries, ([a]) => a === undefined) && Array.some(entries, ([a]) => a !== undefined)) {
       return cx.fail(`the curve ${c.id} gives some values by axis and some in order`)
     }
     const idx = s.curves.length
-    if (entries[0]?.[0] === undefined) s.curves.push({ ...c, values: entries.map(([, n]) => n) })
+    if (entries[0]?.[0] === undefined) s.curves.push({ ...c, values: Array.map(entries, ([, n]) => n) })
     else {
       s.byAxis.set(idx, { entries, span: cx.span })
       s.curves.push({ ...c, values: [] })
@@ -98,11 +103,11 @@ const option: Grammar.Pattern<State> = {
   pattern: "{kind:Word}{rest:Rest}",
   slots: { kind: { _tag: "Word", of: OPTIONS } },
   read: (s, v, cx) => {
-    for (const o of `${v["kind"]} ${v["rest"]}`.split(",")) {
+    for (const o of String.split(`${v["kind"]} ${v["rest"]}`, ",")) {
       const [, k = "", x = ""] = /^\s*(\w+)\s+(\S+)\s*$/.exec(o) ?? []
       if (k === "showLegend" && (x === "true" || x === "false")) s.legend = x === "true"
       else if (k === "graticule" && (x === "circle" || x === "polygon")) s.graticule = x
-      else if (!OPTIONS.includes(k) || !NUMBER.test(x)) return cx.fail(`not an option: ${o.trim()}`)
+      else if (!OPTIONS.includes(k) || !NUMBER.test(x)) return cx.fail(`not an option: ${String.trim(o)}`)
       else if (k === "min") s.min = Number(x)
       else if (k === "max") s.max = Number(x)
       else {
@@ -115,21 +120,21 @@ const option: Grammar.Pattern<State> = {
 }
 
 const finish = (s: State, cx: Cx): Radar => {
-  const curves = s.curves.map((c, i) => {
+  const curves = Array.map(s.curves, (c, i) => {
     const p = s.byAxis.get(i)
     if (p === undefined) return c
     const by = new Map<string, number>()
     for (const [a = "", n] of p.entries) if (!by.has(a)) by.set(a, n)
-    const missing = s.axes.filter((a) => !by.has(a.id)).map((a) => a.id)
-    const unknown = [...by.keys()].filter((a) => !s.axes.some((x) => x.id === a))
+    const missing = Array.map(Array.filter(s.axes, (a) => !by.has(a.id)), (a) => a.id)
+    const unknown = Array.filter([...by.keys()], (a) => !Array.some(s.axes, (x) => x.id === a))
     if (missing.length > 0 || s.axes.length === 0) {
-      const what = s.axes.length === 0 ? "the chart has no axes" : `none for ${missing.join(", ")}`
+      const what = s.axes.length === 0 ? "the chart has no axes" : `none for ${Array.join(missing, ", ")}`
       cx.report(Problem.make("syntax", "", `the curve ${c.id} gives values by axis, ${what}`, { span: p.span }))
     }
     if (unknown.length > 0) {
-      R.lossy(cx, `the curve ${c.id} gives values for axes the chart has not: ${unknown.join(", ")}`, "", p.span)
+      R.lossy(cx, `the curve ${c.id} gives values for axes the chart has not: ${Array.join(unknown, ", ")}`, "", p.span)
     }
-    return { ...c, values: s.axes.map((a) => by.get(a.id) ?? 0) }
+    return { ...c, values: Array.map(s.axes, (a) => by.get(a.id) ?? 0) }
   })
   return {
     ...R.plainFront(s),
@@ -162,8 +167,10 @@ export const grammar: Grammar.Grammar<Radar> = /*#__PURE__*/ Grammar.make<Radar,
   write: (m, w, report) => {
     w.line("radar-beta")
     R.writeChartMeta(m, w)
-    if (m.axes.length > 0) w.line(`axis ${m.axes.map((a) => named(a, report)).join(", ")}`)
-    for (const c of m.curves) w.line(`curve ${named(c, report)}{${c.values.map((v) => number(v, report)).join(", ")}}`)
+    if (m.axes.length > 0) w.line(`axis ${Array.join(Array.map(m.axes, (a) => named(a, report)), ", ")}`)
+    for (const c of m.curves) {
+      w.line(`curve ${named(c, report)}{${Array.join(Array.map(c.values, (v) => number(v, report)), ", ")}}`)
+    }
     if (m.legend !== undefined) w.line(`showLegend ${m.legend}`)
     if (m.ticks !== undefined) w.line(`ticks ${m.ticks}`)
     if (m.min !== undefined) w.line(`min ${number(m.min, report)}`)

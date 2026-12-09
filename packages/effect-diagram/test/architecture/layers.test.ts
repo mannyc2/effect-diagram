@@ -1,7 +1,8 @@
 /**
  * The layers of docs/layout.md, checked. Every file under `src/` belongs to one group (LAY-02, LAY-04). A group imports
  * only the groups its row lists (LAY-02). A module under `internal/` is imported only by its own group (LAY-05).
- * `src/index.ts` only re-exports (LAY-03). Every `pattern-exception` comment names a rule and gives a reason.
+ * `src/index.ts` only re-exports (LAY-03). Every `pattern-exception` comment names a rule and gives a reason. Lint
+ * holds every file to one config, whose root turns a rule off only by a ruling, and to 500 code lines (LAY-07).
  *
  * The violations there are today are listed in `KNOWN`, each with the plan phase that removes it. The list only
  * shrinks: a violation not on it fails the test, and so does an entry that no longer occurs, until it is deleted.
@@ -133,17 +134,6 @@ const listed = Effect.gen(function*() {
 const groupOf = (file: string): Group | undefined =>
   Option.getOrUndefined(Array.findFirst(PLACES, ([, re]) => re.test(file)))?.[0]
 
-/**
- * What joins the strict lint set whole (LAY-07): a group, but for the types, which join a type at a time. A type is
- * its folder under `types/`, and `Types.ts` stands alone as `types`.
- */
-const unitOf = (file: string): string | undefined => {
-  const group = groupOf(file)
-  return group === "types" && String.startsWith(file, "types/")
-    ? Array.join(String.split(file, "/").slice(0, 2), "/")
-    : group
-}
-
 /** Code without its comments, so an import written in a doc comment is not one. */
 const code = (text: string): string =>
   Array.join(
@@ -174,13 +164,18 @@ const graph = Effect.gen(function*() {
   return { files, importsOf: (file: string): ReadonlyArray<string> => byFile.get(file) ?? [] }
 })
 
-/** The `files` globs of each override of .oxlintrc.json, read as JSON once its comment lines and trailing commas go. */
+/** The rules of .oxlintrc.json, the root's and each override's, read once its comment lines and trailing commas go. */
 const Config = Schema.fromJsonString(
-  Schema.Struct({ overrides: Schema.Array(Schema.Struct({ files: Schema.Array(Schema.String) })) })
+  Schema.Struct({
+    rules: Schema.Record(Schema.String, Schema.Unknown),
+    overrides: Schema.Array(
+      Schema.Struct({ files: Schema.Array(Schema.String), rules: Schema.Record(Schema.String, Schema.Unknown) })
+    )
+  })
 )
 
-/** The strict lint set: the `files` globs of the last override of .oxlintrc.json (LAY-07, PAT-04). */
-const strictGlobs = Effect.gen(function*() {
+/** The lint config, .oxlintrc.json. */
+const lintConfig = Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const { root } = yield* places
   const text = yield* fs.readFileString(path.join(root, ".oxlintrc.json"))
@@ -189,26 +184,15 @@ const strictGlobs = Effect.gen(function*() {
     /,(\s*[}\]])/g,
     "$1"
   )
-  const config = yield* Schema.decodeEffect(Config)(json)
-  return config.overrides.at(-1)?.files ?? []
+  return yield* Schema.decodeEffect(Config)(json)
 })
 
-/** A glob as a regular expression: `{a,b}` alternatives, `*` inside a folder, `**` across folders. */
-const globRe = (glob: string): RegExp => {
-  const escaped = String.replace(glob, /[.+^$()|[\]\\]/g, "\\$&")
-  // pattern-exception: PAT-04 — each `{a,b}` becomes the alternation of its parts (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const alternatives = escaped.replace(
-    /\{([^}]*)\}/g,
-    (_, alts: string) => `(?:${Array.join(String.split(alts, ","), "|")})`
-  )
-  const stars = String.replace(
-    String.replace(String.replace(alternatives, /\*\*\//g, "<globstar>"), /\*/g, "[^/]*"),
-    /<globstar>/g,
-    "(?:.*/)?"
-  )
-  return new RegExp(`^${stars}$`)
-}
+/**
+ * The rules the root of .oxlintrc.json turns off, each by a ruling and none to wait for a cleanup: unstable Effect
+ * modules may be used (the user's), and the type check, not lint, holds a namespace's members and a default export
+ * (lint reads the package's own modules through dist, which may be older than the source).
+ */
+const RULINGS = ["effecttsgo/unstable-api-usage", "import/default", "import/namespace"]
 
 /** Each violation, with the imports behind it. */
 const violations = (
@@ -293,23 +277,14 @@ describe("the layers (docs/layout.md)", () => {
         expect(bad).toEqual([])
       }))
 
-    it.effect("puts a group, or a type, on the strict lint set whole or not at all (LAY-07, PAT-04)", () =>
+    it.effect("holds every file to one lint config: no rule off but by a ruling, 500 code lines (LAY-07, PAT-04)", () =>
       Effect.gen(function*() {
-        const files = yield* listed
-        const library = Array.map(
-          Array.filter(yield* strictGlobs, (g) => String.startsWith(g, "packages/effect-diagram/src/")),
-          globRe
-        )
-        const strict = (file: string) => Array.some(library, (re) => re.test(`packages/effect-diagram/src/${file}`))
-        const units = [...new Set(Array.flatMap(files, (f) => Option.toArray(Option.fromUndefinedOr(unitOf(f)))))]
-        const partial = Array.flatMap(units, (u) => {
-          const own = Array.filter(files, (f) => unitOf(f) === u)
-          return Array.some(own, strict) ? Array.map(Array.filter(own, (f) => !strict(f)), (f) => `${u}: ${f}`) : []
-        })
-        expect(partial).toEqual([])
-        // A glob that names no file is a typo, or a file since moved.
-        expect(Array.filter(library, (re) => !Array.some(files, (f) => re.test(`packages/effect-diagram/src/${f}`))))
-          .toEqual([])
+        const { overrides, rules } = yield* lintConfig
+        // No ratchet: a rule the root turns off is off by a ruling, not until a cleanup.
+        expect(Record.keys(Record.filter(rules, (setting) => setting === "off")).sort()).toEqual(RULINGS)
+        // At most 500 code lines in every file, with no override to raise the cap for some.
+        expect(rules["max-lines"]).toEqual(["error", { max: 500, skipBlankLines: true, skipComments: true }])
+        expect(Array.filter(overrides, (o) => Record.has(o.rules, "max-lines"))).toEqual([])
       }))
   })
 })

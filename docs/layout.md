@@ -133,28 +133,19 @@ still ties the modules into one unit that can't be split into packages.
 
 ## LAY-07: File size
 
-A file under `src/` MUST have at most 500 code lines (blank lines and comment-only lines don't count). There are no
-per-file exceptions: a file over the cap is split along its responsibilities (a layout engine into ranking, ordering,
-coordinates and routing, say), not by moving lines into a second file at random. A test file SHOULD stay under 600.
+A file MUST have at most 500 code lines (blank lines and comment-only lines don't count): the library's sources, the
+CLI package, the tests, the bench and the docs app alike. There are no per-file exceptions: a file over the cap is
+split along its responsibilities (a layout engine into ranking, ordering, coordinates and routing, say), not by moving
+lines into a second file at random. A test file is split by concern, and keeps every test.
 
 There are no line budgets beyond this cap: the per-type and per-step line ceilings, and the `Step:` trailers that
 counted them, are gone (2026-12-08).
 
-**Held by:** oxlint `max-lines` (`max: 500`, `skipBlankLines`, `skipComments`) in the last override of
-`.oxlintrc.json`, which a group joins whole once plan phase 3 or 5 has cleaned it, and the types a type at a time (the
-layers test fails on a group, or a type, that is in part); the whole package by the end of phase 5. `doc`
-(phase 3.1), `grammar`, `scale` and `text` (phase 3.2), `scene` (phase 3.3), `layout` (phase 3.4), `render` and
-`motion` (phase 3.5), `drag` (phase 5e.1, once it moved below core) and `core` (phase 5e.2) have joined: every group in
-layers 0 to 3. Of the types, `info`, `railroad`, `packet`, `wardley` and `cynefin` have joined, with `Types.ts`
-(phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4), then `mindmap`, `treeview`, `ishikawa` and
-`treemap` (phase 5e.5), then the charts: `pie`, `xychart`, `radar`, `quadrant`, `sankey` and `venn` (phase 5e.6),
-then the order types: `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and `kanban` (phase
-5e.7), then the graphs: `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow` (phase
-5e.8). Every type is on the strict set, under the library's complexity cap of 20. Of layer 5, `agent` (phase 5f.1),
-`cli` (phase 5f.2, with the CLI package's bin and host), `testing` (phase 5f.3) and `board` (phase 5f.4) have
-joined, split into `internal/agent/*`, `internal/cli/*`, `testing/*` with `internal/testing/*`, and `internal/board/*`
-with `ui/board/*` and `ui/drawing/*`. Every file under `src/` is on the strict set (2026-12-09) but `index.ts`, which
-only re-exports, and none is over the line cap.
+**Held by:** oxlint `max-lines` (`max: 500`, `skipBlankLines`, `skipComments`) in the root rules of `.oxlintrc.json`,
+with the rest of the strict set and a complexity cap of 20, for every file (phase 5g.2c, 2026-12-09). The layers test
+fails if an override sets another cap. Until then a ratchet held the strict set off at the root, and each area joined
+a list in the last override once it was clean: the groups of layers 0 to 3 in phases 3.1 to 5e.2, the types a type at
+a time in 5e.3 to 5e.8, layer 5 in 5f, then the bench, the docs app and the tests in 5g.2.
 
 ## LAY-08: Pure modules and no platform code
 

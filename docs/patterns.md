@@ -261,20 +261,14 @@ Not adopted: `Number.remainder`, which computes through BigInt to be exact in de
 number; and the two-argument `Number.min` and `Number.max` for `Math.min` and `Math.max`, the same operation behind a
 `dual`, with other answers for NaN, in the engines' inner loops (809 calls).
 
-**Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-number`,
-`prefer-effect-record`, `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`,
-which a group joins whole
-once plan phase 3 or 5 has cleaned it, and the types a type at a time; `doc` (phase 3.1), `grammar`, `scale` and
-`text` (phase 3.2), `scene` (phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), `drag` (phase 5e.1)
-and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types, `info`, `railroad`, `packet`,
-`wardley` and `cynefin` have joined, with `Types.ts` (phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4),
-then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5), then `pie`, `xychart`, `radar`, `quadrant`,
-`sankey` and `venn` (phase 5e.6), then `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and
-`kanban` (phase 5e.7), then `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow`
-(phase 5e.8): every type. Of layer 5, `agent` (phase 5f.1), `cli` (phase 5f.2), `testing` (phase 5f.3) and `board`
-(phase 5f.4) have joined: every group.
-Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
-cleanup fixes them.
+**Held by:** effect-tsgo's `effect-native` rules (`prefer-effect-array`, `prefer-effect-number`,
+`prefer-effect-record`, `prefer-effect-string` and the platform globals) and Effect's `strict` preset, in the root
+rules of `.oxlintrc.json` for every file of the repo (phase 5g.2c, 2026-12-09). The root turns a rule off only by a
+ruling: `effecttsgo/unstable-api-usage` (the user's), and `import/namespace` and `import/default`, which the type check
+holds against the source while lint reads the package's own modules through dist. The layers test fails on any other.
+Until then a ratchet kept the rules with findings off at the root, and each area joined a list in the last override
+once it was clean: the library's groups in phases 3 and 5 (the types a type at a time), then the bench, the docs app
+and the tests in 5g.2.
 
 Two of the repo's rules hold this one in every file. `effect-diagram/no-option-ternary`: a ternary on `Option.isSome`
 or `Option.isNone` that reads `.value` by hand is an `Option.match` (or `Option.map` and `Option.getOrElse`, or

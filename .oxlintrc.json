@@ -28,26 +28,63 @@
     "import/default": "off",
     // The user's ruling, which the type check keeps too (tsconfig.base.json): unstable modules may be used.
     "effecttsgo/unstable-api-usage": "off",
-    // The ratchet: rules with findings today (2026-12-08), off until the cleanup fixes them. The last override turns
-    // them back on for each group that plan phase 3 or 5 has cleaned.
-    "typescript/unbound-method": "off",
-    "typescript/no-base-to-string": "off",
-    "typescript/no-misused-spread": "off",
-    "typescript/no-meaningless-void-operator": "off",
-    "typescript/restrict-template-expressions": "off",
-    "typescript/no-useless-default-assignment": "off",
-    "typescript/require-array-sort-compare": "off",
-    "typescript/no-duplicate-type-constituents": "off",
-    "typescript/no-floating-promises": "off",
-    "effecttsgo/schema-number": "off",
-    "effecttsgo/schema-sync-in-effect": "off",
-    "effecttsgo/prefer-typed-schema-decoder": "off",
-    "effecttsgo/unnecessary-fail-yieldable-error": "off",
-    "effecttsgo/schema-struct-with-tag": "off",
-    "effecttsgo/unnecessary-effect-gen": "off",
-    "effecttsgo/effect-sleep-zero-to-yield-now": "off",
-    "effecttsgo/sync-to-succeed": "off",
-    "effecttsgo/lazy-effect": "off",
+    // The strict set, for the whole repo (PAT-04, LAY-07): Effect's effect-native rules, the type-aware checks, at most
+    // 500 code lines a file and a complexity of 20. Until phase 5g.2c a ratchet held these off at the root, and each
+    // area joined a list in the last override once it was clean (2026-12-08 to 2026-12-09).
+    "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
+    "complexity": ["error", { "max": 20 }],
+    "effecttsgo/async-function": "error",
+    "effecttsgo/crypto-random-uuid": "error",
+    "effecttsgo/crypto-random-uuid-in-effect": "error",
+    "effecttsgo/extends-native-error": "error",
+    "effecttsgo/global-console": "error",
+    "effecttsgo/global-console-in-effect": "error",
+    "effecttsgo/global-date": "error",
+    "effecttsgo/global-date-in-effect": "error",
+    "effecttsgo/global-fetch": "error",
+    "effecttsgo/global-fetch-in-effect": "error",
+    "effecttsgo/global-json": "error",
+    "effecttsgo/global-json-in-effect": "error",
+    "effecttsgo/global-random": "error",
+    "effecttsgo/global-random-in-effect": "error",
+    "effecttsgo/global-timers": "error",
+    "effecttsgo/global-timers-in-effect": "error",
+    "effecttsgo/instance-of-schema": "error",
+    "effecttsgo/new-promise": "error",
+    "effecttsgo/node-builtin-import": "error",
+    "effecttsgo/prefer-effect-array": "error",
+    "effecttsgo/prefer-effect-number": "error",
+    "effecttsgo/prefer-effect-record": "error",
+    "effecttsgo/prefer-effect-string": "error",
+    "effecttsgo/process-env": "error",
+    "effecttsgo/process-env-in-effect": "error",
+    "effecttsgo/promise-all-in-effect": "error",
+    "effecttsgo/promise-race-in-effect": "error",
+    "effecttsgo/schema-sync": "error",
+    "typescript/unbound-method": "error",
+    "typescript/no-base-to-string": "error",
+    // Layout.Settings is a plain interface; its schema shares the name, which this rule takes for a class. The path
+    // is from the package, the type checker's project. A `Settings | undefined` is not allowed: spread a `Settings`
+    // (`m.layout ?? {}`).
+    "typescript/no-misused-spread": [
+      "error",
+      { "allow": [{ "from": "file", "name": "Settings", "path": "src/internal/layout/layoutTypes.ts" }] }
+    ],
+    "typescript/no-meaningless-void-operator": "error",
+    "typescript/restrict-template-expressions": "error",
+    "typescript/no-useless-default-assignment": "error",
+    "typescript/require-array-sort-compare": "error",
+    "typescript/no-duplicate-type-constituents": "error",
+    "typescript/no-floating-promises": "error",
+    "effecttsgo/schema-number": "error",
+    "effecttsgo/schema-sync-in-effect": "error",
+    "effecttsgo/prefer-typed-schema-decoder": "error",
+    "effecttsgo/unnecessary-fail-yieldable-error": "error",
+    "effecttsgo/schema-struct-with-tag": "error",
+    "effecttsgo/unnecessary-effect-gen": "error",
+    "effecttsgo/effect-sleep-zero-to-yield-now": "error",
+    "effecttsgo/sync-to-succeed": "error",
+    "effecttsgo/lazy-effect": "error",
     "no-unused-vars": [
       "error",
       {
@@ -208,129 +245,6 @@
         "effect-diagram/no-throwing-url-globals": "off",
         "effect-diagram/scoped-innermost": "off",
         "effecttsgo/missing-concurrency-option": "off"
-      }
-    },
-    {
-      // The strict set, for each group of docs/layout.md that plan phase 3 or 5 has cleaned (PAT-04, LAY-07): Effect's
-      // effect-native preset, the root's ratchet back on, and at most 500 code lines a file. A group joins `files`
-      // whole once it is clean, and the types join a type at a time (the layers test checks); phase 5 puts the whole
-      // library on these rules and drops the list.
-      "files": [
-        // docs (phase 5g.2b)
-        "apps/docs/{src,scripts,test,examples,guides}/**/*.ts",
-        // doc (phase 3.1)
-        "packages/effect-diagram/src/{Part,Problem,Patch,Data,GraphView,Kernel,Digest}.ts",
-        "packages/effect-diagram/src/internal/model/{check,keys,partTypes,patch,problem}.ts",
-        "packages/effect-diagram/src/internal/run/{run,sliced}.ts",
-        "packages/effect-diagram/src/internal/formats/{json,lines}.ts",
-        // grammar, scale, text (phase 3.2)
-        "packages/effect-diagram/src/{Grammar,Scale,Time,Text,FontFiles}.ts",
-        "packages/effect-diagram/src/internal/formats/{grammar,grammarTypes}.ts",
-        "packages/effect-diagram/src/internal/scene/{text,textTypes,geist}.ts",
-        "packages/effect-diagram/src/fonts/geist.ts",
-        // scene, look, colour (phase 3.3)
-        "packages/effect-diagram/src/{Scene,Look,Color,Frame}.ts",
-        "packages/effect-diagram/src/internal/scene/{scene,sceneTypes,outline,hit,lint,space,image,defs}.ts",
-        "packages/effect-diagram/src/internal/look/*.ts",
-        // layout, track (phase 3.4)
-        "packages/effect-diagram/src/{Layout,Track}.ts",
-        "packages/effect-diagram/src/internal/layout/**/*.ts",
-        // render, motion (phase 3.5; Frames and internal/render, phase 4e)
-        "packages/effect-diagram/src/{Svg,Png,Frames,Assets,Motion}.ts",
-        "packages/effect-diagram/src/internal/scene/{svg,svgDefs}.ts",
-        "packages/effect-diagram/src/internal/render/*.ts",
-        "packages/effect-diagram/src/internal/motion/*.ts",
-        // drag (phase 5e.1; DragTesting, phase 5g.1d)
-        "packages/effect-diagram/src/{Drag,DragTesting}.ts",
-        "packages/effect-diagram/src/internal/drag/**/*.ts",
-        // core (phase 5e.2)
-        "packages/effect-diagram/src/{Diagram,Fit,Mermaid}.ts",
-        "packages/effect-diagram/src/kit/*.ts",
-        "packages/effect-diagram/src/internal/run/*.ts",
-        "packages/effect-diagram/src/internal/kits/*.ts",
-        "packages/effect-diagram/src/internal/formats/mermaid/*.ts",
-        // the types, a family at a time: info, strips, maps (phase 5e.3); grid (5e.4); trees (5e.5); charts (5e.6); order
-        // (5e.7); graphs (5e.8)
-        "packages/effect-diagram/src/Types.ts",
-        "packages/effect-diagram/src/types/**/*.ts",
-        // agent (phase 5f.1)
-        "packages/effect-diagram/src/Agent.ts",
-        "packages/effect-diagram/src/internal/agent/*.ts",
-        // board (phase 5f.4)
-        "packages/effect-diagram/src/Board.ts",
-        "packages/effect-diagram/src/ui/**/*.ts",
-        "packages/effect-diagram/src/internal/board/*.ts",
-        // cli (phase 5f.2): the command, its internal domain, and the CLI package's bin and host
-        "packages/effect-diagram/src/Cli.ts",
-        "packages/effect-diagram/src/internal/cli/*.ts",
-        "packages/effect-diagram-cli/bin/*.ts",
-        "packages/effect-diagram-cli/src/*.ts",
-        // testing (phase 5f.3)
-        "packages/effect-diagram/src/testing/*.ts",
-        "packages/effect-diagram/src/internal/testing/*.ts",
-        // bench (phase 5g.2a)
-        "bench/**/*.ts",
-        // tests (phase 5g.2c): the library's tests, the CLI package's, and the workspace's vitest config
-        "packages/effect-diagram/test/**/*.ts",
-        "packages/effect-diagram-cli/test/**/*.ts",
-        "vitest.config.ts"
-      ],
-      "rules": {
-        "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
-        // The library's cap, repeated so no override between can raise it for the strict set.
-        "complexity": ["error", { "max": 20 }],
-        "effecttsgo/async-function": "error",
-        "effecttsgo/crypto-random-uuid": "error",
-        "effecttsgo/crypto-random-uuid-in-effect": "error",
-        "effecttsgo/extends-native-error": "error",
-        "effecttsgo/global-console": "error",
-        "effecttsgo/global-console-in-effect": "error",
-        "effecttsgo/global-date": "error",
-        "effecttsgo/global-date-in-effect": "error",
-        "effecttsgo/global-fetch": "error",
-        "effecttsgo/global-fetch-in-effect": "error",
-        "effecttsgo/global-json": "error",
-        "effecttsgo/global-json-in-effect": "error",
-        "effecttsgo/global-random": "error",
-        "effecttsgo/global-random-in-effect": "error",
-        "effecttsgo/global-timers": "error",
-        "effecttsgo/global-timers-in-effect": "error",
-        "effecttsgo/instance-of-schema": "error",
-        "effecttsgo/new-promise": "error",
-        "effecttsgo/node-builtin-import": "error",
-        "effecttsgo/prefer-effect-array": "error",
-        "effecttsgo/prefer-effect-number": "error",
-        "effecttsgo/prefer-effect-record": "error",
-        "effecttsgo/prefer-effect-string": "error",
-        "effecttsgo/process-env": "error",
-        "effecttsgo/process-env-in-effect": "error",
-        "effecttsgo/promise-all-in-effect": "error",
-        "effecttsgo/promise-race-in-effect": "error",
-        "effecttsgo/schema-sync": "error",
-        "typescript/unbound-method": "error",
-        "typescript/no-base-to-string": "error",
-        // Layout.Settings is a plain interface; its schema shares the name, which this rule takes for a class. The path
-        // is from the package, the type checker's project. A `Settings | undefined` is not allowed: spread a `Settings`
-        // (`m.layout ?? {}`).
-        "typescript/no-misused-spread": [
-          "error",
-          { "allow": [{ "from": "file", "name": "Settings", "path": "src/internal/layout/layoutTypes.ts" }] }
-        ],
-        "typescript/no-meaningless-void-operator": "error",
-        "typescript/restrict-template-expressions": "error",
-        "typescript/no-useless-default-assignment": "error",
-        "typescript/require-array-sort-compare": "error",
-        "typescript/no-duplicate-type-constituents": "error",
-        "typescript/no-floating-promises": "error",
-        "effecttsgo/schema-number": "error",
-        "effecttsgo/schema-sync-in-effect": "error",
-        "effecttsgo/prefer-typed-schema-decoder": "error",
-        "effecttsgo/unnecessary-fail-yieldable-error": "error",
-        "effecttsgo/schema-struct-with-tag": "error",
-        "effecttsgo/unnecessary-effect-gen": "error",
-        "effecttsgo/effect-sleep-zero-to-yield-now": "error",
-        "effecttsgo/sync-to-succeed": "error",
-        "effecttsgo/lazy-effect": "error"
       }
     }
   ]

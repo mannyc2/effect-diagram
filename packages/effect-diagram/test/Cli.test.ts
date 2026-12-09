@@ -1,63 +1,25 @@
-/** Cli: each verb's subcommand is its Schema (the help read off the AST is the JSON Schema MCP serves), and runs. */
+/**
+ * Cli: each verb's subcommand is its Schema (the help read off the AST is the JSON Schema MCP serves), and runs, on real
+ * files, with what it prints caught by `TestConsole`: the answer on stdout, and a failure as one line on stderr.
+ */
 import { expect, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
-import * as Cli from "effect-diagram/Cli"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Png from "effect-diagram/Png"
 import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
-import * as CliOutput from "effect/cli/CliOutput"
-import * as Command from "effect/cli/Command"
-import type * as HelpDoc from "effect/cli/HelpDoc"
-import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
-import * as Path from "effect/Path"
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Schema from "effect/Schema"
-import * as Stdio from "effect/Stdio"
-import * as Terminal from "effect/Terminal"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import { files, host, isPng } from "./host.ts"
+import { environment, helpOf, modules, run } from "./cliHost.ts"
+import { host, isPng } from "./host.ts"
 import * as Toy from "./toy.ts"
 
-const terminal = Terminal.make({
-  columns: Effect.succeed(100),
-  rows: Effect.succeed(40),
-  size: Effect.die("unused"),
-  readInput: Effect.die("unused"),
-  readLine: Effect.die("unused"),
-  display: () => Effect.void
-})
-const environment = Layer.mergeAll(
-  files,
-  Path.layer,
-  Stdio.layerTest({}),
-  Layer.succeed(Terminal.Terminal, terminal),
-  Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, ChildProcessSpawner.make(() => Effect.die("unused")))
-)
-
-/** Runs the command, and what it printed: the answer, and the lines on stderr. */
-const run = (...argv: ReadonlyArray<string>) =>
-  Effect.gen(function*() {
-    const [printed, said, help]: [Array<string>, Array<string>, Array<HelpDoc.HelpDoc>] = [[], [], []]
-    const console = {
-      ...globalThis.console,
-      log: (...args: ReadonlyArray<unknown>) => printed.push(args.join(" ")),
-      error: (...args: ReadonlyArray<unknown>) => said.push(args.join(" "))
-    }
-    const presenter = {
-      present: (e: CliOutput.Presenter.Event) => Effect.sync(() => e._tag === "Help" && help.push(e.helpDoc))
-    }
-    const exit = yield* Command.runWith(Cli.command, { version: "0" })(argv).pipe(
-      Effect.provideService(Console.Console, console),
-      Effect.provide(CliOutput.layerPresenter(presenter)),
-      Effect.exit
-    )
-    return { exit, printed: printed.join("\n"), said, help: help[0] }
-  })
+/** The staging folders atomic writes leave behind: none, whether a write went through or not. */
+const staged = () => fs.readdirSync(dir).filter((name) => name.startsWith(".effect-diagram-"))
 
 const PARAMS = {
   guide: Agent.GuideParams,
@@ -75,11 +37,11 @@ const at = (name: string, text?: string) => {
   return file
 }
 
-layer(Layer.merge(host, environment))("Cli", (it) => {
+layer(Layer.merge(host, environment(modules().importer)))("Cli", (it) => {
   it.effect("help: a verb's diagrams are arguments, its other fields flags described as its JSON Schema", () =>
     Effect.gen(function*() {
       for (const [verb, params] of Object.entries(PARAMS)) {
-        const { help } = yield* run(verb, "--help")
+        const help = yield* helpOf(verb)
         const schema = Schema.toJsonSchemaDocument(params).schema
         type Property = {
           readonly description?: string
@@ -131,6 +93,13 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       expect(JSON.parse(failed.printed).problems).toEqual([
         expect.objectContaining({ message: "no PNG: no resvg here" })
       ])
+      // A file is written whole or not at all: staged beside its target, then renamed over it.
+      const nowhere = path.join(dir, "no-such-folder", "flow.png")
+      const unwritten = yield* run("draw", flow, "--png", nowhere)
+      expect([unwritten.exit._tag, unwritten.said]).toEqual(["Failure", [
+        `effect-diagram: cannot write ${nowhere}: no such file or folder`
+      ]])
+      expect(staged()).toEqual([])
     }))
 
   it.effect("check exits 1 on errors with one line on stderr, and takes a bare model's type from its fit", () =>
@@ -152,6 +121,7 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
         edges: [{ from: "write", to: "chek" }]
       }
       const json = at("chek.json", JSON.stringify(input))
+      fs.chmodSync(json, 0o640)
       const fixed = yield* run("check", json, "--fix")
       expect([fixed.exit._tag, JSON.parse(fixed.printed).problems, JSON.parse(fixed.printed).wrote]).toEqual([
         "Success",
@@ -159,6 +129,8 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
         json
       ])
       expect(JSON.parse(fs.readFileSync(json, "utf8"))).toEqual({ ...input, edges: [{ from: "write", to: "check" }] })
+      // The file replaced keeps its mode.
+      expect(fs.statSync(json).mode & 0o777).toBe(0o640)
       const lines = at("chek.txt", "flowchart\nwrite \"Write\"\ncheck \"Check\"\nwrite -> chek\n")
       expect((yield* run("check", lines, "--fix")).exit._tag).toBe("Success")
       expect(fs.readFileSync(lines, "utf8")).toBe("flowchart\nwrite \"Write\"\ncheck \"Check\"\nwrite -> check\n")
@@ -327,8 +299,12 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
           patch: [expect.objectContaining({ path: "/layout" })]
         }]
       })
-      expect((yield* run("moves", flow)).exit._tag).toBe("Failure")
-      expect((yield* run("moves", "--help")).help?.flags.find((f) => f.name === "part")?.required).toBe(true)
+      // An invalid invocation is one line too, with the help to read.
+      const partless = yield* run("moves", flow)
+      expect([partless.exit._tag, partless.printed, partless.said]).toEqual(["Failure", "", [
+        "effect-diagram: Missing required flag: --part (see effect-diagram moves --help)"
+      ]])
+      expect((yield* helpOf("moves"))?.flags.find((f) => f.name === "part")?.required).toBe(true)
     }))
 
   it.effect("flags of JSON take a file or inline JSON; numbers may be listed", () =>

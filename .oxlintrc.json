@@ -195,7 +195,12 @@
         // board (phase 5f.4)
         "packages/effect-diagram/src/Board.ts",
         "packages/effect-diagram/src/ui/**/*.ts",
-        "packages/effect-diagram/src/internal/board/*.ts"
+        "packages/effect-diagram/src/internal/board/*.ts",
+        // cli (phase 5f.2): the command, its internal domain, and the CLI package's bin and host
+        "packages/effect-diagram/src/Cli.ts",
+        "packages/effect-diagram/src/internal/cli/*.ts",
+        "packages/effect-diagram-cli/bin/*.ts",
+        "packages/effect-diagram-cli/src/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

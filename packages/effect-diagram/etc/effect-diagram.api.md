@@ -5,6 +5,8 @@
 ```ts
 
 import * as Arbitrary from 'effect/Arbitrary';
+import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner';
+import * as CliError from 'effect/cli/CliError';
 import { Codec as Codec_2 } from 'effect/Schema';
 import type * as Combiner from 'effect/Combiner';
 import * as Command from 'effect/cli/Command';
@@ -26,7 +28,6 @@ import * as Option_2 from 'effect/Option';
 import * as Order from 'effect/Order';
 import * as Path_3 from 'effect/Path';
 import type * as Pipeable from 'effect/Pipeable';
-import * as PlatformError from 'effect/PlatformError';
 import type { Play } from 'effect/ui/testing';
 import * as Reducer from 'effect/Reducer';
 import * as Result from 'effect/Result';
@@ -619,6 +620,10 @@ const build_2: (options?: {
 }) => BoardFeature<"Build">;
 
 // @public
+class BuildFailed extends /*#__PURE__*/ BuildFailed_base {
+}
+
+// @public
 const builtin: Table;
 
 // @public
@@ -931,6 +936,10 @@ const circle_2: (id: string, role: Role_3, part: Part_5, cx: number, cy: number,
 // @public
 const clamp: (v: number, lo: number, hi: number) => number;
 
+// @public
+class Clash extends /*#__PURE__*/ Clash_base {
+}
+
 // @public (undocumented)
 const Class: Schema.Struct<{
     id: Schema.String;
@@ -973,7 +982,24 @@ const cleanXml: (raw: string) => string;
 
 declare namespace Cli {
     export {
+        BuildFailed,
+        Clash,
+        ConfigFileError,
+        ConfigImport,
+        EncoderFailed,
+        Missing,
+        NoEncoder,
+        NoFrames,
+        NotAConfig,
+        NotAnimation,
+        NotLoaded,
+        OutTaken,
+        RenderError,
+        ToTerminal,
         CliRequirements,
+        Config,
+        Slot_2 as Slot,
+        layerOutput,
         command
     }
 }
@@ -998,7 +1024,7 @@ type ClipShape = {
 };
 
 // @public
-type CliRequirements = Agent_2.Requirements | FileSystem_2.FileSystem | Path_3.Path | Stdio.Stdio;
+type CliRequirements = Agent_2.Requirements | Png_2.Rasterizer | Text_3.Fonts | Text_3.TextMetrics | FileSystem_2.FileSystem | Path_3.Path | Stdio.Stdio | ChildProcessSpawner.ChildProcessSpawner | ConfigImport;
 
 // @public
 const closeOwner: <S>(ownerOf: (s: S) => Map<string, string>) => (s: S, cx: Grammar_2.Context<S>) => void;
@@ -1139,7 +1165,11 @@ const combiner: Combiner.Combiner<Settings>;
 const CombinerOverride: Combiner.Combiner<Override>;
 
 // @public
-const command: Command.Command<"effect-diagram", {}, {}, Problem_2.DiagramError | Schema.SchemaError | PlatformError.PlatformError, CliRequirements>;
+const command: Command.Command<"effect-diagram", {
+    readonly config: Option_2.Option<string>;
+}, {
+    readonly config: Option_2.Option<string>;
+}, CliError.UserError | ConfigFileError, CliRequirements>;
 
 // @public (undocumented)
 const Commit: Schema.Struct<{
@@ -1159,6 +1189,31 @@ type Commit = typeof Commit.Type;
 
 // @public
 const compose: (outer: Placement, inner: Placement) => Placement;
+
+// @public
+interface Config {
+    readonly assets?: SlotLayer | undefined;
+    readonly engines?: SlotLayer | undefined;
+    readonly fonts?: SlotLayer | undefined;
+    readonly override?: true | {
+        readonly types?: true | ReadonlyArray<string> | undefined;
+        readonly engines?: true | ReadonlyArray<string> | undefined;
+    } | undefined;
+    readonly rasterizer?: SlotLayer | undefined;
+    readonly types?: SlotLayer | undefined;
+}
+
+// @public
+class ConfigFileError extends /*#__PURE__*/ ConfigFileError_base {
+    // (undocumented)
+    get [CliError.userMessage](): string;
+    // (undocumented)
+    get message(): string;
+}
+
+// @public
+class ConfigImport extends /*#__PURE__*/ ConfigImport_base {
+}
 
 // @public
 interface Context_2 {
@@ -2550,6 +2605,10 @@ const empty: Patch_4;
 
 // @public (undocumented)
 const empty_2: (width: number, height: number) => Scene_3;
+
+// @public
+class EncoderFailed extends /*#__PURE__*/ EncoderFailed_base {
+}
 
 // @public
 const End: Schema.Literals<readonly ["none", "arrow", "triangle", "diamond", "filled-diamond"]>;
@@ -4594,6 +4653,9 @@ const layerMemory: (pictures: ReadonlyMap<string, Uint8Array> | Readonly<Record<
 const layerNative: Layer.Layer<Rasterizer, PngError, FileSystem_2.FileSystem | Path_3.Path>;
 
 // @public
+const layerOutput: Layer.Layer<never>;
+
+// @public
 const layerTables: Layer.Layer<TextMetrics_2, never, Fonts>;
 
 // @public
@@ -5399,6 +5461,10 @@ const minItems: (n: number) => SchemaAST.Filter<readonly unknown[]>;
 const MINUTE: number;
 
 // @public
+class Missing extends /*#__PURE__*/ Missing_base {
+}
+
+// @public
 const missingEnd: (problems: Array<Problem_2.Problem>, coll: string, key: string, fromMissing: boolean, singular: string, target: string) => [];
 
 // @public
@@ -5888,7 +5954,23 @@ interface NodeSpec extends PartSpec {
 }
 
 // @public
+class NoEncoder extends /*#__PURE__*/ NoEncoder_base {
+}
+
+// @public
+class NoFrames extends /*#__PURE__*/ NoFrames_base {
+}
+
+// @public
 const nonEmpty: (d?: string) => Schema.String;
+
+// @public
+class NotAConfig extends /*#__PURE__*/ NotAConfig_base {
+}
+
+// @public
+class NotAnimation extends /*#__PURE__*/ NotAnimation_base {
+}
 
 // @public (undocumented)
 const Notation: Schema.Literals<readonly ["railroad", "ebnf", "abnf", "peg"]>;
@@ -5947,6 +6029,10 @@ const noteFields: (target: string | ReadonlyArray<string>) => {
     text: Schema.String;
     for: Schema.optionalKey<Schema.String>;
 };
+
+// @public
+class NotLoaded extends /*#__PURE__*/ NotLoaded_base {
+}
 
 // @public
 const nudge: (type: string, context: Diagram_2.Context, drawn: Drawn_2, options: {
@@ -6182,6 +6268,10 @@ const outline: (mark: Mark, segments?: number) => Outline;
 
 // @public
 const outline_2: (pts: ReadonlyArray<number>, closed?: boolean) => Scene_4.Outline;
+
+// @public
+class OutTaken extends /*#__PURE__*/ OutTaken_base {
+}
 
 // @public
 interface Over {
@@ -7518,6 +7608,14 @@ const remove: <M, E>(diagram: Part_2.Cataloged<M, E>) => (model: M, part: Part_2
 const rename: <M, E>(diagram: Part_2.Cataloged<M, E>) => (model: M, part: Part_2.Ref, id: string) => Patch_4;
 
 // @public
+class RenderError extends /*#__PURE__*/ RenderError_base {
+    // (undocumented)
+    get [CliError.userMessage](): string;
+    // (undocumented)
+    get message(): string;
+}
+
+// @public
 const repaint: (scene: Scene_3, look: Look_4.Look) => Scene_3;
 
 // @public
@@ -8425,6 +8523,9 @@ type Slot = {
 } | {
     readonly _tag: "Rest";
 };
+
+// @public
+type Slot_2 = (typeof slots)[number];
 
 // @public
 const slug: (s: string) => string;
@@ -9571,6 +9672,10 @@ const toSpace: {
     (placement: Placement, point: Point): Point;
     (placement: Placement, outline: Outline): Outline;
 };
+
+// @public
+class ToTerminal extends /*#__PURE__*/ ToTerminal_base {
+}
 
 declare namespace Track {
     export {

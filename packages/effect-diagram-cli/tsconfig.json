@@ -1,0 +1,6 @@
+{
+  // The package's source: the bin's host, platform code (Bun) run by bun from its TypeScript.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["bun"] },
+  "include": ["src"]
+}

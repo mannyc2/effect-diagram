@@ -10,7 +10,7 @@ phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule sti
 | Rule   | In short                                                                      | Held by                                                                      |
 | ------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics (today); review                                      |
-| PAT-02 | The command's configuration is a file of layers, checked after it is built    | a CLI test (plan phase 5)                                                    |
+| PAT-02 | The command's configuration is a file of layers, checked after it is built    | the config tests (`CliConfig.test.ts`)                                       |
 | PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | the agent's tests (`Agent.capabilities`); the command's (plan phase 5)       |
 | PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset, per cleaned group (plan phases 3 to 5) |
 | PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                          |
@@ -53,11 +53,25 @@ A service's methods return Effects whose error channel names the service's own e
 
 ## PAT-02: Configuration is a file of layers (the command only)
 
-The command MAY load `effect-diagram.config.ts`, whose default export holds layers (custom types, looks, layout
-engines, fonts, assets, a rasterizer). The loader MUST build those layers and check that the built context holds each
-service it promised (`Context.getOption`), failing with a typed `ConfigError` that names the file and the missing
-service. `Layer.isLayer` alone proves nothing about what the layer provides. Only the command imports a file by a
-computed path; the library never does.
+The command loads the file `--config` names, else `./effect-diagram.config.ts` when there is one. Its default export is
+a record of slots, each one layer (`Cli.Config`): `fonts`, `assets`, `rasterizer`, `engines` and `types`, built in that
+order, each with the host's services and the slots before it. The loader MUST check that what a slot built holds what
+the slot promises, and fail with a typed `ConfigFileError` that names the file and the slot: it did not import
+(`NotLoaded`), is no record of slots (`NotAConfig`), a slot failed to build (`BuildFailed`), holds nothing of what it
+promised (`Missing`), or takes a name the host serves (`Clash`, PAT-14). `Layer.isLayer` alone proves nothing about what
+a layer provides. A service slot is checked with `Context.getOption`; a registry slot with `Context.getOrUndefined`,
+since a `Context.Reference` reads as its default when nothing stored it. There is no slot for looks yet, as there is no
+Look registry: a look is a value a verb takes (`--look`). Only the command imports a file by a computed path, through
+the host's `Cli.ConfigImport`; the library never does.
+
+```ts
+// effect-diagram.config.ts
+import type * as Cli from "effect-diagram/Cli"
+import * as Diagram from "effect-diagram/Diagram"
+import { mermaid as orgChart } from "./orgChart.ts"
+
+export default { types: Diagram.register([orgChart]) } satisfies Cli.Config
+```
 
 ## PAT-03: Optional capabilities
 
@@ -237,7 +251,7 @@ and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types,
 then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5), then `pie`, `xychart`, `radar`, `quadrant`,
 `sankey` and `venn` (phase 5e.6), then `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and
 `kanban` (phase 5e.7), then `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow`
-(phase 5e.8): every type. Of layer 5, `agent` (phase 5f.1) and `board` (phase 5f.4) have joined.
+(phase 5e.8): every type. Of layer 5, `agent` (phase 5f.1), `cli` (phase 5f.2) and `board` (phase 5f.4) have joined.
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 
@@ -300,7 +314,9 @@ export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.L
 ```
 
 `Diagram.register` follows it (`Diagram.types` is its first name, kept as an alias): an outer type of the same name
-gives way to the inner one.
+gives way to the inner one. A config file (PAT-02) asks first: its `types` or `engines` slot fails (`Clash`) where it
+would replace a type or an engine the host serves, unless the config's `override` names it, as in
+`override: { types: ["flowchart"] }`, or `true` for every name. A name served as the very same thing is no clash.
 
 Layout's composer doesn't hold to it yet, and says so in two exceptions. The built-in engines a group may name
 register as they load (`held`, in `internal/layout/groups.ts`), so that a page bundles only the engines it uses; and

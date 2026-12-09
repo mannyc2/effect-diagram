@@ -24,7 +24,8 @@
     "effect-diagram": "./bin/effect-diagram.ts"
   },
   "files": [
-    "bin/effect-diagram.ts"
+    "bin/effect-diagram.ts",
+    "src/host.ts"
   ],
   "publishConfig": {
     "access": "public",

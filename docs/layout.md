@@ -51,7 +51,7 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | 4     | `types`   | `types/*`, Types                                      | (none: a type's own modules are in its folder)                                                                                      | layers 0 to 3                                  |
 | 5     | `board`   | Board, `ui/*`                                         | `internal/board/*`                                                                                                                  | layers 0 to 3                                  |
 | 5     | `agent`   | Agent                                                 | `internal/agent/*`                                                                                                                  | layers 0 to 3                                  |
-| 5     | `cli`     | Cli, and `packages/effect-diagram-cli`                | (none yet)                                                                                                                          | layers 0 to 4, agent                           |
+| 5     | `cli`     | Cli, and `packages/effect-diagram-cli`                | `internal/cli/*`                                                                                                                    | layers 0 to 4, agent                           |
 | 5     | `testing` | `testing/*`                                           | (none yet)                                                                                                                          | layers 0 to 3, board, agent                    |
 
 `src/index.ts` is outside the layers: it only re-exports (LAY-03).
@@ -87,7 +87,7 @@ entries resolve), `bench/gates/pure.ts` (LAY-08).
 
 - Public modules are `PascalCase.ts` at the top of `src/`. Internal modules are `camelCase.ts` under
   `src/internal/<domain>/`, where `<domain>` names a group's concern (`model`, `layout`, `scene`, `look`, `motion`,
-  `drag`, `formats`, `board`, `agent`, `run`, `kits`).
+  `drag`, `formats`, `board`, `agent`, `cli`, `run`, `kits`).
 - Under `src/ui/`, past its two entries (`BoardView.ts` for `effect-diagram/ui`, `testing.ts` for
   `effect-diagram/ui/testing`), files are `camelCase.ts`, in folders named for what they draw (`ui/drawing/`,
   `ui/board/`). They import `effect/ui`, so they live there, not under `internal/` (LAY-08).
@@ -140,9 +140,10 @@ layers 0 to 3. Of the types, `info`, `railroad`, `packet`, `wardley` and `cynefi
 `treemap` (phase 5e.5), then the charts: `pie`, `xychart`, `radar`, `quadrant`, `sankey` and `venn` (phase 5e.6),
 then the order types: `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and `kanban` (phase
 5e.7), then the graphs: `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow` (phase
-5e.8). Every type is on the strict set, under the library's complexity cap of 20. Of layer 5, `agent` (phase 5f.1) and
-`board` (phase 5f.4) have joined, split into `internal/agent/*`, and `internal/board/*` with `ui/board/*` and
-`ui/drawing/*`. One file is over the line cap today (2026-12-09): `testing/index.ts`, which phase 5f.3 splits.
+5e.8). Every type is on the strict set, under the library's complexity cap of 20. Of layer 5, `agent` (phase 5f.1),
+`cli` (phase 5f.2, with the CLI package's bin and host) and `board` (phase 5f.4) have joined, split into
+`internal/agent/*`, `internal/cli/*`, and `internal/board/*` with `ui/board/*` and `ui/drawing/*`. One file is over
+the line cap today (2026-12-09): `testing/index.ts`, which phase 5f.3 splits.
 
 ## LAY-08: Pure modules and no platform code
 

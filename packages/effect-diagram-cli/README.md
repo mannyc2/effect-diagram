@@ -5,14 +5,31 @@ over its 33 diagram types, in a terminal and as an MCP server.
 
 ```sh
 bun add -d effect-diagram-cli@beta effect
-bun add -d @resvg/resvg-wasm                               # only to write PNGs
+bun add -d @resvg/resvg-wasm                               # only to write PNGs, and to render
 bunx effect-diagram guide --need "who approves a refund"   # which type fits
 bunx effect-diagram check flow.mmd                         # problems with their fixes; exits 1 on an error
 bunx effect-diagram draw flow.mmd --png flow.png           # also --svg, --as scene, parts or words, --width, --widths
+bunx effect-diagram render flow.mmd                        # its build, part by part, as PNG frames in flow-frames/
+bunx effect-diagram render flow.mmd --to mp4               # or webm, mov through ffmpeg on PATH; rgba to a pipe
 bunx effect-diagram mcp                                    # the verbs over MCP on stdio
 ```
 
 The command is `effect-diagram/Cli`'s, run on `@effect/platform-bun` with every built-in type served, the default
-face measured and embedded, and PNGs through resvg in WASM. `--devtools[=url]` sends traces to Effect DevTools.
+face measured and embedded, and PNGs through resvg in WASM. It writes a file, or a folder of frames, whole or not at
+all, and logs only on stderr. `render` also films a `.ts` module whose default export is a `Frames.Seekable`; ffmpeg
+is never a dependency. `--devtools[=url]` sends traces to Effect DevTools.
+
+`--config <file>` (by default `./effect-diagram.config.ts`, when there is one) serves more: its default export is a
+record of layers, a slot each, checked once built. A type or an engine of a name the command serves already is refused
+unless `override` names it.
+
+```ts
+// effect-diagram.config.ts
+import type * as Cli from "effect-diagram/Cli"
+import * as Diagram from "effect-diagram/Diagram"
+import { mermaid as orgChart } from "./orgChart.ts"
+
+export default { types: Diagram.register([orgChart]) } satisfies Cli.Config // also fonts, assets, rasterizer, engines
+```
 
 MIT licensed.

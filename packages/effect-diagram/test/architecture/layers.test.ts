@@ -49,7 +49,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["drag", /^(Drag\.ts|internal\/drag\/.+)$/],
   ["board", /^(Board\.ts|ui\/.+|internal\/board\/[^/]+)$/],
   ["agent", /^(Agent\.ts|internal\/agent\/[^/]+)$/],
-  ["cli", /^Cli\.ts$/],
+  ["cli", /^(Cli\.ts|internal\/cli\/[^/]+)$/],
   ["testing", /^testing\/.+$/]
 ]
 
@@ -99,8 +99,8 @@ const KNOWN: Readonly<Record<string, string>> = {
   "LAY-05 agent -> core": "phase 5",
   "LAY-05 agent -> doc": "phase 5",
   "LAY-05 agent -> drag": "phase 5",
-  "LAY-05 cli -> core": "phase 5",
-  "LAY-05 cli -> doc": "phase 5",
+  "LAY-05 cli -> doc":
+    "phase 5 seam: the line form printed from a model that need not decode, and a fix applied with no check; Data and Patch have only checked forms",
   "LAY-05 testing -> board": "phase 5",
   "LAY-05 testing -> doc": "phase 5",
   "LAY-05 testing -> drag": "phase 5",

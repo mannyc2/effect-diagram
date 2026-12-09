@@ -2,3 +2,4 @@ LICENSE
 README.md
 bin/effect-diagram.ts
 package.json
+src/host.ts

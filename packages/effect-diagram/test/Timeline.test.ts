@@ -6,7 +6,10 @@ import { Timeline } from "effect-diagram/types/timeline"
 import type { Model_ as Model } from "effect-diagram/types/timeline"
 import { drawable } from "effect-diagram/types/timeline/draw"
 import { mermaid } from "effect-diagram/types/timeline/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/timeline-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -19,7 +22,7 @@ const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
 const { box, codes, lines } = TestDiagram.Asserts
-const inputs = docs.map(read)
+const inputs = Array.map(docs, read)
 
 layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
   it.effect("passes every law", () => laws.verifyEffect())
@@ -47,7 +50,8 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
   })
 
   it("refuses an event with no period, a colon with no space after it and a header direction it does not know", () => {
-    const at = (text: string) => readAll(text).problems.filter((p) => p.code === "syntax").map((p) => p.message)
+    const at = (text: string) =>
+      Array.map(Array.filter(readAll(text).problems, (p) => p.code === "syntax"), (p) => p.message)
     expect(at("timeline\n  : orphan")).toEqual([expect.stringMatching(/^line 2: events need a period/)])
     expect(at("timeline\n  10:30 : meeting")).toEqual([expect.stringMatching(/^line 2: .*is no period/)])
     expect(at("timeline BT\n  2002")).toEqual([expect.stringMatching(/^line 1: timeline takes LR or TD/)])
@@ -80,17 +84,18 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
           const { scene, problems } = yield* draw(m, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
           expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
-          expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap" || p.code === "omitted")).toEqual(
-            []
-          )
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          expect(Array.filter(problems, (p) => p.code === "scrolls" || p.code === "overlap" || p.code === "omitted"))
+            .toEqual(
+              []
+            )
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
         }
       }
     }))
 
   it.effect("runs periods across under their sections with events below, and down at 390 px, saying so", () =>
     Effect.gen(function*() {
-      const m = inputs.find((x) => (x.sections?.length ?? 0) > 1) ?? { periods: [] }
+      const m = Option.getOrUndefined(Array.findFirst(inputs, (x) => (x.sections?.length ?? 0) > 1)) ?? { periods: [] }
       const wide = (yield* draw(m, 1440)).scene
       const [p0, p1] = [box(wide, `periods/#0/box`), box(wide, `periods/#1/box`)]
       expect([p1.x > p0.x, p1.y]).toEqual([true, p0.y])
@@ -121,8 +126,8 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
     Effect.gen(function*() {
       const m: Model = { sections: [{ id: "s", name: "S" }], periods: [{ name: "x" }] }
       const { scene, problems } = yield* draw(m, 1440)
-      expect(problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/sections/s"])
-      expect(scene.marks.some((k) => k.id.startsWith("sections/"))).toBe(false)
+      expect(Array.map(Array.filter(problems, (p) => p.code === "omitted"), (p) => p.at)).toEqual(["/sections/s"])
+      expect(Array.some(scene.marks, (k) => String.startsWith(k.id, "sections/"))).toBe(false)
     }))
 
   it.effect(
@@ -142,13 +147,15 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
             ]
           }
         })
-        const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+        const paint = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint
         expect([paint("periods/p1/box"), paint("periods/p1")?.fill]).toEqual([
           expect.objectContaining({ fill: "dangerTint", stroke: "danger" }),
           "danger"
         ])
-        expect(scene.marks.filter((k) => k.part === "periods/p2")).toEqual([])
-        expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/weight"])
+        expect(Array.filter(scene.marks, (k) => k.part === "periods/p2")).toEqual([])
+        expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
+          "/look/rules/0/set/weight"
+        ])
       })
   )
 

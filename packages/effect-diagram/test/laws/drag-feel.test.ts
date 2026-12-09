@@ -23,14 +23,16 @@ import { Timeline } from "effect-diagram/types/timeline"
 import { Treemap } from "effect-diagram/types/treemap"
 import { TreeView } from "effect-diagram/types/treeview"
 import { XyChart } from "effect-diagram/types/xychart"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { branching, free, nested } from "../drag-models.ts"
 
 const checked = (r: Testing.LawResult): number => ("checked" in r && typeof r.checked === "number" ? r.checked : 0)
 
 const expectAll = (results: ReadonlyArray<Testing.LawResult>, laws: ReadonlyArray<string>) => {
   for (const r of results) {
-    expect(r, `${r.law}: ${JSON.stringify(r.counterexample)}`).toMatchObject({ ok: true })
+    expect(r, `${r.law}: ${Formatter.format(r.counterexample)}`).toMatchObject({ ok: true })
     if (laws.includes(r.law)) expect(checked(r), `${r.law} checked nothing`).toBeGreaterThan(0)
   }
 }
@@ -44,7 +46,7 @@ layer(Testing.TestTextMetrics.layer())("the feel laws, by the drag fuzzer", (it)
       Effect.gen(function*() {
         const rail = { ...nested(14), layout: { engine: "rail" } } as Model
         const grid = { ...branching(12), layout: { engine: "grid" } } as Model
-        const models = [branching(14), nested(14), rail, grid].map((m) => m as Model)
+        const models = Array.map([branching(14), nested(14), rail, grid], (m) => m as Model)
         expectAll(yield* Testing.dragFeel(Flowchart, { models, runs: 48 }), always)
       }),
     240_000
@@ -60,9 +62,10 @@ layer(Testing.TestTextMetrics.layer())("the feel laws, by the drag fuzzer", (it)
       const blend: Drag.Override<Model> = (g) =>
         g.move === undefined
           ? g.all
-          : Drag.between([g.stay, ...Drag.reach(g.move).map((c) => Drag.fixed<Model>(c))], { sharpness: 2 }).pipe(
-            Drag.withFloating
-          )
+          : Drag.between([g.stay, ...Array.map(Drag.reach(g.move), (c) => Drag.fixed<Model>(c))], { sharpness: 2 })
+            .pipe(
+              Drag.withFloating
+            )
       const results = yield* Testing.dragFeel(Flowchart, { models: [branching(10) as Model], runs: 12, drag: blend })
       expectAll(results, ["reach", "still", "blend"])
     }), 120_000)

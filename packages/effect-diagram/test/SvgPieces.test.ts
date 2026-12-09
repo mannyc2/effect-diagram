@@ -6,6 +6,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 
 const rect = (id: string, paint: Scene.Paint, over: Partial<Omit<Scene.Rect, "_tag">> = {}): Scene.Rect => ({
   _tag: "Rect",
@@ -48,7 +51,7 @@ const sceneOf = (marks: ReadonlyArray<Scene.Mark>, over: Partial<Scene.Scene> = 
 const literal = (c: Svg.DefColour): string => ` ${c.property}="${c.value}"`
 /** What `write` writes with literal colours, its ids left out. */
 const written = (scene: Scene.Scene): string =>
-  Svg.write(scene, { colorMode: "literal" }).replace(/ (?:id|clip-path|filter)="[^"]*"/g, "")
+  String.replace(Svg.write(scene, { colorMode: "literal" }), / (?:id|clip-path|filter)="[^"]*"/g, "")
 
 describe("the SVG writer's pieces", () => {
   it("describes each mark as its element, with the paint it is drawn with", () => {
@@ -93,8 +96,11 @@ describe("the SVG writer's pieces", () => {
     const filter = Svg.markFilter(lifted, scene.defs)
     expect(filter?.tag).toBe("filter")
     expect(out).toContain(Svg.writeNode(filter!, literal))
-    const group = Scene.nested(scene).find((n): n is Extract<Scene.Nested, { readonly _tag: "Group" }> =>
-      n._tag === "Group"
+    const group = Option.getOrUndefined(
+      Array.findFirst(
+        Scene.nested(scene),
+        (n): n is Extract<Scene.Nested, { readonly _tag: "Group" }> => n._tag === "Group"
+      )
     )
     const shadow = Svg.groupFilter(group!, scene.defs)
     expect(shadow?.tag).toBe("filter")
@@ -131,7 +137,7 @@ describe("the SVG writer's pieces", () => {
     expect(Svg.safeHref(" https://example.com/x ")).toBe("https://example.com/x")
     expect(Svg.safeHref("mailto:a@example.com")).toBe("mailto:a@example.com")
     expect([Svg.safeHref("javascript:alert(1)"), Svg.safeHref("//evil.example")]).toStrictEqual([undefined, undefined])
-    expect(["#fff", "rgb(1, 2, 3)", "url(#x)", "red;x", "rgb(1, 2"].map(Svg.safeCssValue)).toStrictEqual([
+    expect(Array.map(["#fff", "rgb(1, 2, 3)", "url(#x)", "red;x", "rgb(1, 2"], Svg.safeCssValue)).toStrictEqual([
       true,
       true,
       false,
@@ -142,7 +148,7 @@ describe("the SVG writer's pieces", () => {
 
   it("writes container rules as responsive does", () => {
     const { css, entries } = Svg.containerRules([{ from: 390 }, { from: 0 }, { from: 390 }], (_q, i) => `r${i}`)
-    expect(entries.map((e) => [e.item.from, e.name])).toStrictEqual([[0, "r0"], [390, "r1"]])
+    expect(Array.map(entries, (e) => [e.item.from, e.name])).toStrictEqual([[0, "r0"], [390, "r1"]])
     expect(css).toBe(
       ".r0{display:none}@container (width < 390px){.r0{display:block}}" +
         ".r1{display:none}@container (min-width:390px){.r1{display:block}}"

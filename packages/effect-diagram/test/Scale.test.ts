@@ -2,6 +2,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Scale from "effect-diagram/Scale"
 import * as Time from "effect-diagram/Time"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 
 /** Labels 7 px a character. */
@@ -28,7 +29,7 @@ describe("Scale.ticks", () => {
   it("gives at most ten round steps in a wide room, with no problem", () => {
     const { problems, ticks } = Scale.ticks(linear, { room: 1000, width })
     expect(ticks.length).toBeLessThanOrEqual(10)
-    expect(ticks.map((t) => t.label).slice(0, 3)).toEqual(["0", "200", "400"])
+    expect(Array.map(ticks, (t) => t.label).slice(0, 3)).toEqual(["0", "200", "400"])
     expect(problems).toEqual([])
     const fine = Scale.ticks(Scale.make({ kind: "linear", domain: [0, 100], range: [0, 5000] }), { room: 5000, width })
     expect(fine.ticks.length).toBeLessThanOrEqual(10)
@@ -43,14 +44,14 @@ describe("Scale.ticks", () => {
 
   it("labels times by the coarsest unit they are not a whole multiple of, every kth past ten", () => {
     const year = Scale.make({ kind: "time", domain: [Date.UTC(2026, 0, 1), Date.UTC(2026, 11, 31)], range: [0, 1200] })
-    const labels = Scale.ticks(year, { room: 1200, width }).ticks.map((t) => t.label)
+    const labels = Array.map(Scale.ticks(year, { room: 1200, width }).ticks, (t) => t.label)
     expect(labels.slice(0, 3)).toEqual(["2026", "March", "May"])
     expect(labels.length).toBeLessThanOrEqual(10)
   })
 
   it("gives powers of ten on a log scale", () => {
     const log = Scale.make({ kind: "log", domain: [1, 1e4], range: [0, 800] })
-    expect(Scale.ticks(log, { room: 800, width }).ticks.map((t) => t.value)).toEqual([1, 10, 100, 1000, 10000])
+    expect(Array.map(Scale.ticks(log, { room: 800, width }).ticks, (t) => t.value)).toEqual([1, 10, 100, 1000, 10000])
   })
 })
 
@@ -62,13 +63,13 @@ describe("Scale.thin", () => {
       range: [0, 200]
     })
     const { problems, ticks } = Scale.ticks(band, { room: 200, width })
-    expect(ticks.map((t) => t.label)).toEqual(["January", "March", "May"])
+    expect(Array.map(ticks, (t) => t.label)).toEqual(["January", "March", "May"])
     expect(problems).toMatchObject([{ code: "thinned-ticks", severity: "info", expected: 6 }])
   })
 
   it("keeps every tick that fits, with no problem", () => {
     const band = Scale.make({ kind: "band", domain: ["a", "b", "c"], range: [0, 300] })
-    expect(Scale.thin(band, band.domain.map((v) => ({ value: v, label: String(v) })), width)).toEqual({
+    expect(Scale.thin(band, Array.map(band.domain, (v) => ({ value: v, label: String(v) })), width)).toEqual({
       ticks: [{ value: "a", label: "a" }, { value: "b", label: "b" }, { value: "c", label: "c" }],
       problems: []
     })
@@ -80,12 +81,12 @@ describe("Scale.thin", () => {
     expect(Scale.ticks(huge, { room: 500, width }).ticks.length).toBeLessThanOrEqual(10)
     // Constant linear domain returns [5].
     const constant = Scale.make({ kind: "linear", domain: [5, 5], range: [0, 200] })
-    expect(Scale.ticks(constant, { room: 200, width }).ticks.map((t) => t.value)).toEqual([5])
+    expect(Array.map(Scale.ticks(constant, { room: 200, width }).ticks, (t) => t.value)).toEqual([5])
     // Log scale guards v <= 0, d0 <= 0 ticks, and sub-decade [2, 9].
     const logZero = Scale.make({ kind: "log", domain: [0, 100], range: [0, 400] })
     expect(Number.isFinite(logZero.map(0))).toBe(true)
     expect(Number.isFinite(logZero.map(-5))).toBe(true)
-    expect(Scale.ticks(logZero, { room: 400, width }).ticks.map((t) => t.value)).toEqual([1, 10, 100])
+    expect(Array.map(Scale.ticks(logZero, { room: 400, width }).ticks, (t) => t.value)).toEqual([1, 10, 100])
     const subDecade = Scale.make({ kind: "log", domain: [2, 9], range: [0, 400] })
     expect(Scale.ticks(subDecade, { room: 400, width }).ticks.length).toBeGreaterThan(0)
     // Descending domain preserved; empty string ignored.
@@ -109,7 +110,7 @@ describe("Scale.thin", () => {
     expect(Scale.ticks(six, { room: 200, width }).problems[0]?.message).toContain("2nd")
     const nine = Scale.make({
       kind: "band",
-      domain: Array.from({ length: 6 }, (_, i) => `September${i}`),
+      domain: globalThis.Array.from({ length: 6 }, (_, i) => `September${i}`),
       range: [0, 200]
     })
     expect(Scale.ticks(nine, { room: 200, width }).problems[0]?.message).toContain("3rd")

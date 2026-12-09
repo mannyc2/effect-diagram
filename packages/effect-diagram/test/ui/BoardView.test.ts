@@ -14,9 +14,13 @@ import { Pie } from "effect-diagram/types/pie"
 import type { Model_ as PieModel } from "effect-diagram/types/pie"
 import { build, cards, copy, zoom } from "effect-diagram/ui"
 import * as TestBoard from "effect-diagram/ui/testing"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
@@ -32,7 +36,7 @@ const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
 
 const state = <M>(t: TestBoard.TestBoard<M>) => SubscriptionRef.get(t.board.state)
 const boxOf = (scene: Scene.Scene, part: string) => Scene.bounds(Scene.ofPart(scene, part))
-const markBox = (scene: Scene.Scene, id: string) => Scene.bounds(scene.marks.filter((m) => m.id === id))
+const markBox = (scene: Scene.Scene, id: string) => Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
 /** A point of the drawing that presses `part`: the first on a 4 px grid over its box. */
 const pointOn = (scene: Scene.Scene, part: string) => {
   const b = boxOf(scene, part)
@@ -46,7 +50,7 @@ const middleOf = <M>(t: TestBoard.TestBoard<M>, part: string) =>
     const b = boxOf(s.scene, part)
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
   })
-const opacity = <M>(t: TestBoard.TestBoard<M>, id: string) => Number(t.marks().get(id)?.["opacity"] ?? 1)
+const opacity = <M>(t: TestBoard.TestBoard<M>, id: string) => globalThis.Number(t.marks().get(id)?.["opacity"] ?? 1)
 const frames = <M>(t: TestBoard.TestBoard<M>, n: number, delta = 16) =>
   Effect.gen(function*() {
     for (let i = 0; i < n; i++) yield* t.frame(delta)
@@ -66,8 +70,8 @@ describe("TestBoard", () => {
       yield* t.drag(card, { x: done.x, y: card.y })
       yield* frames(t, 30)
       const s = yield* state(t)
-      expect(s.model.cards.find((c) => c.id === "docs")?.column).toBe("done")
-      expect(Number(t.marks().get("cards/docs/box")?.["x"])).toBe(markBox(s.scene, "cards/docs/box").x)
+      expect(Option.getOrUndefined(Array.findFirst(s.model.cards, (c) => c.id === "docs"))?.column).toBe("done")
+      expect(globalThis.Number(t.marks().get("cards/docs/box")?.["x"])).toBe(markBox(s.scene, "cards/docs/box").x)
       // The keys reach the board through the board's box.
       yield* t.key("Escape")
       expect((yield* state(t)).selection).toEqual([])
@@ -77,16 +81,16 @@ describe("TestBoard", () => {
   it.effect("plays a page's change from the scene on screen to the new one, frame by frame", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
-      const from = Number(t.marks().get("cards/docs/box")?.["x"])
+      const from = globalThis.Number(t.marks().get("cards/docs/box")?.["x"])
       yield* t.board.edit([{ op: "replace", path: "/cards/docs/column", value: "done" }])
       yield* t.frame()
       const to = markBox((yield* state(t)).scene, "cards/docs/box").x
       const xs: Array<number> = []
       for (let i = 0; i < 20; i++) {
         yield* t.frame()
-        xs.push(Number(t.marks().get("cards/docs/box")?.["x"]))
+        xs.push(globalThis.Number(t.marks().get("cards/docs/box")?.["x"]))
       }
-      expect(xs.some((x) => x > from && x < to)).toBe(true)
+      expect(Array.some(xs, (x) => x > from && x < to)).toBe(true)
       expect(xs.at(-1)).toBe(to)
     })))
 
@@ -117,7 +121,7 @@ describe("press plates (feature 20, today's BoardElements:161)", () => {
       // A box taller than the plate gains no margin: 10 px over it is the ground.
       yield* t.press({ x: node.x + node.width / 2, y: node.y - 10 })
       expect((yield* state(t)).selection).toEqual([])
-      const line = s.scene.marks.find((m) => m.id === "edges/write->check")
+      const line = Option.getOrUndefined(Array.findFirst(s.scene.marks, (m) => m.id === "edges/write->check"))
       if (line?._tag !== "Path") return expect.unreachable()
       const at = Scene.pointAt(line.outline, { share: 0.5 })
       yield* t.press({ x: at.point.x - at.tangent.y * 9, y: at.point.y + at.tangent.x * 9 })
@@ -174,7 +178,8 @@ describe("the live region, in words", () => {
   it.effect("confirms a drop, and says a part Escape puts back", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
-      const column = (s: { readonly model: KanbanModel }) => s.model.cards.find((c) => c.id === "docs")?.column
+      const column = (s: { readonly model: KanbanModel }) =>
+        Option.getOrUndefined(Array.findFirst(s.model.cards, (c) => c.id === "docs"))?.column
       const was = column(yield* state(t))
       yield* t.press(yield* middleOf(t, "cards/docs"))
       yield* t.key("Space")
@@ -232,7 +237,7 @@ describe("zoom and pan (features 21 and 59, today's Browser:200 and BoardUpdate:
       expect(t.svg()["data-zoom"]).toBe("1 0 0")
       yield* t.zoomKey("+")
       // About the middle: the middle stays where it was.
-      const at = (c: number) => String(Math.round((c - c * 1.25) * 100) / 100 || 0)
+      const at = (c: number) => globalThis.String(Number.round(c - c * 1.25, 2) || 0)
       expect(t.svg()["data-zoom"]).toBe(`1.25 ${at(w / 2)} ${at(h / 2)}`)
       yield* t.zoomKey("-")
       expect(t.svg()["data-zoom"]).toBe("1 0 0")
@@ -249,7 +254,7 @@ describe("zoom and pan (features 21 and 59, today's Browser:200 and BoardUpdate:
       expect(t.svg()["data-zoom"]).toBe("1 0 0")
       // A drag of the ground pans, held so a quarter of the room still shows the drawing.
       yield* t.drag({ x: w - 2, y: h - 2 }, { x: w - 2 + 10_000, y: h - 2 })
-      expect(t.svg()["data-zoom"]).toBe(`1 ${Math.round(w * 0.75 * 100) / 100} 0`)
+      expect(t.svg()["data-zoom"]).toBe(`1 ${Number.round(w * 0.75, 2)} 0`)
     })))
 
   it.effect("leaves the keys, the wheel and the ground alone on a board that doesn't zoom", () =>
@@ -274,8 +279,9 @@ describe("a build (features 56, 57, 58 and 77, today's BoardUpdate:193, :360 and
   it.effect("reveals the parts one by one, each `step` ms, held `hold` ms between them, and a reader's press ends it", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, build: build({ step: 100, hold: 200 }) })
-      const nodes = () => [...t.marks().keys()].filter((id) => id.startsWith("nodes/") && !id.includes("#"))
-      const shown = () => nodes().filter((id) => opacity(t, id) === 1)
+      const nodes = () =>
+        Array.filter([...t.marks().keys()], (id) => String.startsWith(id, "nodes/") && !String.includes(id, "#"))
+      const shown = () => Array.filter(nodes(), (id) => opacity(t, id) === 1)
       yield* t.frame(1)
       // The first part fades in over its step; none of the others has begun.
       expect([nodes(), shown()]).toEqual([["nodes/write"], []])
@@ -296,7 +302,8 @@ describe("draggable markup (feature 62, today's BoardElements:361)", () => {
   it.effect("gives only a part that drags a grab cursor and touch-action none, and the held part grabbing", () =>
     run(Effect.gen(function*() {
       const still = yield* TestBoard.make(Kanban)(kanban, { width: 640, drag: (g) => g.stay })
-      expect([...still.marks().values()].filter((m) => m["style"]?.includes("touch-action"))).toEqual([])
+      expect(Array.filter([...still.marks().values()], (m) => String.includes(m["style"] ?? "", "touch-action")))
+        .toEqual([])
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
       const card = t.marks().get("cards/docs/box")
       expect(card?.["style"]).toContain("cursor:grab;touch-action:none")
@@ -316,7 +323,7 @@ describe("the page's cards (feature 68, today's BoardElements:320)", () => {
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, {
         width: 640,
-        cards: cards((part, h) => (part.startsWith("nodes/") ? h.span.children(`card ${part}`) : undefined))
+        cards: cards((part, h) => (String.startsWith(part, "nodes/") ? h.span.children(`card ${part}`) : undefined))
       })
       const before = markBox((yield* state(t)).scene, "nodes/draw")
       yield* t.resize(640, { "nodes/draw": { height: before.height + 60 } })

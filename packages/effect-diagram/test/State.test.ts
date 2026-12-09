@@ -5,8 +5,11 @@ import * as Text from "effect-diagram/Text"
 import { StateDiagram } from "effect-diagram/types/state"
 import type { Model_ as Model } from "effect-diagram/types/state"
 import { mermaid } from "effect-diagram/types/state/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import docs from "./corpus/state-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -84,7 +87,7 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
   state C {
     p --> q
   }`)
-    const regions = m.states.filter((s) => s.kind === "region").map((s) => [s.id, s.parent])
+    const regions = Array.map(Array.filter(m.states, (s) => s.kind === "region"), (s) => [s.id, s.parent])
     expect(regions).toEqual([
       ["divider-id-2", "A"],
       ["divider-id-1", "B"],
@@ -119,9 +122,11 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
 
   it("reads 1,903 transitions in linear time (today's reader took 45.5 s)", () => {
     const chain = (n: number) =>
-      ["stateDiagram-v2", "  [*] --> S0", ...Array.from({ length: n - 1 }, (_, i) => `  S${i} --> S${i + 1}`)].join(
-        "\n"
-      )
+      Array.join([
+        "stateDiagram-v2",
+        "  [*] --> S0",
+        ...globalThis.Array.from({ length: n - 1 }, (_, i) => `  S${i} --> S${i + 1}`)
+      ], "\n")
     const t0 = performance.now()
     expect(read(chain(1903), { maxParts: 10_000 }).transitions).toHaveLength(1903)
     expect(performance.now() - t0).toBeLessThan(2000)
@@ -130,8 +135,8 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
   it.effect("draws starts, ends, choices, forks and composites, and reports nothing on the docs' examples", () =>
     Effect.gen(function*() {
       const { scene, problems } = yield* draw(read(docs[14] ?? ""))
-      expect(problems.filter((p) => p.code !== "lossy")).toEqual([])
-      expect(scene.marks.some((k) => k.id === "states/fork_state")).toBe(true)
+      expect(Array.filter(problems, (p) => p.code !== "lossy")).toEqual([])
+      expect(Array.some(scene.marks, (k) => k.id === "states/fork_state")).toBe(true)
       // At 390 px every drawing fits: the three concurrent regions of #16, which stayed side by side and scrolled
       // (today's draws 1,044 px), stack one under another in the stacked form.
       const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor", "low-contrast"]
@@ -139,7 +144,7 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
       for (const width of [390, 768, 1440]) {
         for (const [i, text] of docs.entries()) {
           const { problems: ps } = yield* draw(read(text), width)
-          found.push(...ps.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`))
+          found.push(...Array.map(Array.filter(ps, (p) => !told.includes(p.code)), (p) => `#${i}@${width} ${p.code}`))
         }
       }
       expect(found).toEqual([])
@@ -147,7 +152,7 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
       const low: Array<string> = []
       for (const [k, text] of docs.entries()) {
         const { problems: ps } = yield* draw(read(text), 390)
-        low.push(...ps.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
+        low.push(...Array.flatMap(ps, (p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
       }
       expect(low).toEqual([
         "#19 states/Crash#label (white) on #f00 in light is 4.00:1, under 4.5:1",
@@ -196,20 +201,25 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
       )
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-      const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
-      const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
-      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
-      const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
-      const xs = scene.marks.flatMap((m) =>
-        m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
+      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
+      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const xs = Array.flatMap(
+        scene.marks,
+        (m) => m._tag === "Path" && m.role === "edge" ? Array.filter(m.outline.points, (_, i) => i % 2 === 0) : []
       )
-      expect(Math.max(...xs)).toBeGreaterThan(right)
-      const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+      expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
+      const drawn = Array.flatMap(
+        scene.marks,
+        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+      )
       for (
-        const word
-          of "Waiting Downloading Verifying Installing Configuring Uninstalling Exporting Reporting fetch got bytes checked edit settings remove export report"
-            .split(" ")
+        const word of String.split(
+          "Waiting Downloading Verifying Installing Configuring Uninstalling Exporting Reporting fetch got bytes checked edit settings remove export report",
+          " "
+        )
       ) expect(drawn).toContain(word)
     }))
 
@@ -252,6 +262,6 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
       const { problems, scene } = yield* draw(model, 390)
       expect([scene.fit.form, scene.fit.scale]).toEqual(["narrow", 1])
       expect(scene.width).toBeLessThanOrEqual(390)
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
     }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)))
 })

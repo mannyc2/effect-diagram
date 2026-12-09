@@ -212,7 +212,11 @@
         "packages/effect-diagram/src/testing/*.ts",
         "packages/effect-diagram/src/internal/testing/*.ts",
         // bench (phase 5g.2a)
-        "bench/**/*.ts"
+        "bench/**/*.ts",
+        // tests (phase 5g.2c): the library's tests, the CLI package's, and the workspace's vitest config
+        "packages/effect-diagram/test/**/*.ts",
+        "packages/effect-diagram-cli/test/**/*.ts",
+        "vitest.config.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

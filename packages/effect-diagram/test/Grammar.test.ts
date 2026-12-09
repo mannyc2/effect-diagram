@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Grammar from "effect-diagram/Grammar"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 
 interface Step {
   readonly type: string
@@ -38,10 +40,10 @@ const message: P = {
   read: (m, v, cx) =>
     push(m, {
       type: "message",
-      from: String(v["from"]),
-      arrow: String(v["arrow"]),
-      to: String(v["to"]),
-      text: String(v["text"]),
+      from: globalThis.String(v["from"]),
+      arrow: globalThis.String(v["arrow"]),
+      to: globalThis.String(v["to"]),
+      text: globalThis.String(v["text"]),
       ...within(cx, false)
     })
 }
@@ -49,9 +51,9 @@ const blockLine: P = {
   pattern: "{kind}{label}",
   slots: { kind: word("loop", "alt", "opt", "par", "par_over", "critical", "break"), label: REST },
   read: (m, v, cx) => {
-    const kind = String(v["kind"])
+    const kind = globalThis.String(v["kind"])
     const type = kind === "par_over" ? "par" : kind
-    const id = `${type}${m.steps.filter((s) => s.type === type).length + 1}`
+    const id = `${type}${Array.filter(m.steps, (s) => s.type === type).length + 1}`
     const own = cx.blocks.at(-1)
     if (own !== undefined) own.state["id"] = id
     return push(m, {
@@ -66,7 +68,7 @@ const blockLine: P = {
 const branch: P = {
   pattern: "{kind}{label}",
   slots: { kind: word("else", "and", "option"), label: REST },
-  read: (m, v, cx) => push(m, { type: String(v["kind"]), ...label(v["label"]), ...within(cx, false) })
+  read: (m, v, cx) => push(m, { type: globalThis.String(v["kind"]), ...label(v["label"]), ...within(cx, false) })
 }
 const DIVIDERS = ["else", "and", "option"]
 
@@ -119,7 +121,7 @@ describe("Grammar", () => {
       "steps\n  alt ok\n    A->>B: yes\n    loop each\n      B->>B: work\n    end\n  else not ok\n    A-xB: no\n  end\n  par_over both\n    A->>B: one\n  and\n    B->>A: two\n  end\n  critical db\n    A->>B: connect\n  option timeout\n    A->>A: log\n  end\n  break gone\n    A->>B: bye\n  end\n  opt maybe\n  end"
     const { model, problems } = read(text)
     expect(problems).toEqual([])
-    expect(model.steps.map((s) => [s.type, s.id, s.in])).toEqual([
+    expect(Array.map(model.steps, (s) => [s.type, s.id, s.in])).toEqual([
       ["alt", "alt1", undefined],
       ["message", undefined, "alt1"],
       ["loop", "loop1", "alt1"],
@@ -145,12 +147,12 @@ describe("Grammar", () => {
 
   it("matches whole words only: opt is not option, alt is not alternative", () => {
     const { model, problems } = read("steps\n  critical x\n  option y\n  end\n  alternative z")
-    expect(model.steps.map((s) => s.type)).toEqual(["critical", "option"])
-    expect(problems.map((p) => p.message)).toEqual(["line 5: does not read: alternative z"])
+    expect(Array.map(model.steps, (s) => s.type)).toEqual(["critical", "option"])
+    expect(Array.map(problems, (p) => p.message)).toEqual(["line 5: does not read: alternative z"])
   })
 
   it("reports lines it cannot read with their span: unreadable, unclosed, a stray end, a branch outside its block", () => {
-    const at = (text: string) => read(text).problems.map((p) => [p.code, p.message, p.span])
+    const at = (text: string) => Array.map(read(text).problems, (p) => [p.code, p.message, p.span])
     expect(at("steps\n  A->>B: ok\n  A=>B: no")).toEqual([
       ["syntax", "line 3: does not read: A=>B: no", { line: 3, column: 3, endLine: 3, endColumn: 11 }]
     ])
@@ -159,7 +161,7 @@ describe("Grammar", () => {
     ])
     expect(at("steps\n  end")[0]?.[1]).toBe("line 2: end closes no block")
     expect(at("steps\n  else y")[0]?.[1]).toBe("line 2: else is outside the block that takes it")
-    expect(read("steps\n  loop x\n  else y\n  end").model.steps.map((s) => [s.type, s.in])).toEqual([
+    expect(Array.map(read("steps\n  loop x\n  else y\n  end").model.steps, (s) => [s.type, s.in])).toEqual([
       ["loop", undefined],
       ["else", "loop1"]
     ])
@@ -167,9 +169,9 @@ describe("Grammar", () => {
 
   it("takes a grammar's own lines and case: ; ends a statement, # starts a comment, keywords in any case", () => {
     const semis = (text: string): Array<Grammar.Line> =>
-      text.split("\n").flatMap((raw, i) => {
+      Array.flatMap(String.split(text, "\n"), (raw, i) => {
         let column = 1
-        return raw.replace(/#.*$/, "").split(";").map((piece) => {
+        return Array.map(String.split(String.replace(raw, /#.*$/, ""), ";"), (piece) => {
           const line = { line: i + 1, column, endLine: i + 1, text: piece }
           column += piece.length + 1
           return line
@@ -186,7 +188,7 @@ describe("Grammar", () => {
       { type: "alt", id: "alt1", label: "x" },
       { type: "message", from: "A", arrow: "-x", to: "B", text: "no", in: "alt1" }
     ])
-    expect(Grammar.read(lexed)("steps\n  A->>B: one; B=>A: two").problems.map((p) => p.span)).toEqual([
+    expect(Array.map(Grammar.read(lexed)("steps\n  A->>B: one; B=>A: two").problems, (p) => p.span)).toEqual([
       { line: 2, column: 15, endLine: 2, endColumn: 24 }
     ])
   })
@@ -209,11 +211,11 @@ describe("Grammar", () => {
         {
           pattern: "all {list:Rest}",
           read: (m, v, cx) => {
-            const ids = String(v["list"]).split("&").map((s) => s.trim())
-            if (ids.some((id) => id === "")) {
+            const ids = Array.map(String.split(globalThis.String(v["list"]), "&"), (s) => String.trim(s))
+            if (Array.some(ids, (id) => id === "")) {
               cx.report({ code: "syntax", severity: "error", at: "", message: "an empty name" })
             }
-            return { rows: [...m.rows, { ids: ids.filter((id) => id !== "") }] }
+            return { rows: [...m.rows, { ids: Array.filter(ids, (id) => id !== "") }] }
           }
         },
         { pattern: "bad {x:Rest}", read: (_, __, cx) => cx.fail("no such thing") }
@@ -228,7 +230,10 @@ describe("Grammar", () => {
       { when: "2/12/2026", name: "x.y" },
       { ids: ["a", "b"] }
     ])
-    expect(problems.map((p) => [p.message, p.span?.line])).toEqual([["an empty name", 5], ["line 6: no such thing", 6]])
+    expect(Array.map(problems, (p) => [p.message, p.span?.line])).toEqual([["an empty name", 5], [
+      "line 6: no such thing",
+      6
+    ]])
   })
 
   it("handles escaped quotes and %% inside quoted strings without merging lines (#4)", () => {
@@ -239,7 +244,7 @@ describe("Grammar", () => {
       keyword: "items",
       empty: () => ({ items: [] }),
       header: { pattern: "items", read: () => {} },
-      patterns: [{ pattern: "item {s:Label}", read: (m, v) => ({ items: [...m.items, String(v["s"])] }) }]
+      patterns: [{ pattern: "item {s:Label}", read: (m, v) => ({ items: [...m.items, globalThis.String(v["s"])] }) }]
     })
     const { model, problems } = Grammar.read(g)(
       "items\nitem \"say \\\"hi\\\"\"\nitem \"100%% ok\"\nitem \"path\\\\\"\nitem \"multi\nline\""
@@ -263,11 +268,19 @@ describe("Grammar", () => {
       header: { pattern: "box", read: () => {} },
       patterns: [],
       blocks: [
-        { open: { pattern: "box", read: (s) => void s.nested++ }, close: "end" },
+        {
+          open: {
+            pattern: "box",
+            read: (s) => {
+              s.nested++
+            }
+          },
+          close: "end"
+        },
         {
           open: { pattern: "note", read: () => {} },
           close: "end note",
-          body: [{ pattern: "{t:Rest}", read: (s, v) => void s.notes.push(String(v["t"])) }]
+          body: [{ pattern: "{t:Rest}", read: (s, v) => void s.notes.push(globalThis.String(v["t"])) }]
         }
       ],
       finish: (s) => ({ notes: s.notes, nested: s.nested })
@@ -276,7 +289,7 @@ describe("Grammar", () => {
     expect(ok.problems).toEqual([])
     expect(ok.model).toEqual({ notes: ["hello", "world"], nested: 1 })
     const outside = Grammar.read(g)("box\n  stray")
-    expect(outside.problems.map((p) => p.message)).toEqual(["line 2: does not read: stray"])
+    expect(Array.map(outside.problems, (p) => p.message)).toEqual(["line 2: does not read: stray"])
   })
 
   it("runs closed when a block closes or is left open, and finish once at the end", () => {
@@ -289,7 +302,7 @@ describe("Grammar", () => {
         dividers: [branch],
         closed: (m, cx) => (closes.push(cx.span.line), m)
       }],
-      finish: (m, cx) => push(m, { type: "finished", label: String(cx.blocks.length) })
+      finish: (m, cx) => push(m, { type: "finished", label: globalThis.String(cx.blocks.length) })
     })
     const { model } = Grammar.read(g)("steps\n  loop a\n  end\n  loop b\n    A->>B: x")
     expect(closes).toEqual([3, 4])
@@ -305,13 +318,13 @@ describe("Grammar", () => {
         ...message,
         print: (m, report) => {
           report({ code: "lossy", severity: "info", at: "", message: "no labels" })
-          return m.steps.map((s) => ({ ...s }))
+          return Array.map(m.steps, (s) => ({ ...s }))
         }
       }],
       blocks: [{ open: { ...blockLine, print: () => [{ kind: "loop", label: " again" }] }, close: "end" }]
     })
     const out = Grammar.print(g)({ steps: [{ type: "message", from: "a", arrow: "->>", to: "b", text: "hi" }] })
     expect(out.text).toBe("steps\na->>b: hi\nloop again\nend")
-    expect(out.problems.map((p) => p.code)).toEqual(["lossy"])
+    expect(Array.map(out.problems, (p) => p.code)).toEqual(["lossy"])
   })
 })

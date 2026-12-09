@@ -7,20 +7,25 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import { example, Toy } from "./toy.ts"
 
 const isModel = Schema.is(FlowchartModel)
-const draw = (text: string, width: number): Scene.Scene => {
+const draw = (text: string, width: number): Effect.Effect<Scene.Scene> => {
   const r = Mermaid.read([mermaid])(text)
   if (Result.isFailure(r) || !isModel(r.success.model)) throw new Error("does not read")
-  return Effect.runSync(Diagram.draw(Flowchart)(r.success.model, { width }).pipe(Effect.provide(Testing.fixedText())))
-    .scene
+  return Effect.map(Diagram.draw(Flowchart)(r.success.model, { width }), (d) => d.scene).pipe(
+    Effect.provide(Testing.fixedText())
+  )
 }
 const CHART = `flowchart LR
   a[Start] --> b{Check}
@@ -32,108 +37,122 @@ const CHART = `flowchart LR
   f --> g[Celebrate the release]
   g --> h[Retro]`
 // The same chart re-formed (wide at 1440, a rail at 390), and edited (Fix gone, a node added).
-const wide = draw(CHART, 1440)
-const rail = draw(CHART, 390)
-const edited = draw(CHART.replace(/\n.*d\[Fix\]\n.*d --> b/, "\n  h --> i[Again]"), 1440)
+const charts = Effect.all({
+  wide: draw(CHART, 1440),
+  rail: draw(CHART, 390),
+  edited: draw(String.replace(CHART, /\n.*d\[Fix\]\n.*d --> b/, "\n  h --> i[Again]"), 1440)
+}, { concurrency: 1 })
 
-const ids = (scene: Scene.Scene) => scene.marks.map((m) => m.id)
+const ids = (scene: Scene.Scene) => Array.map(scene.marks, (m) => m.id)
 const box = (scene: Scene.Scene, part: string) => Scene.bounds(Scene.ofPart(scene, part))
 const centre = (b: Scene.Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 const numbers = (scene: Scene.Scene): Array<number> =>
-  scene.marks.flatMap((m) =>
+  Array.flatMap(scene.marks, (m) =>
     m._tag === "Path"
       ? [...m.outline.points]
       : m._tag === "Ellipse"
       ? [m.cx, m.cy, m.rx, m.ry]
       : m._tag === "Rect"
       ? [m.x, m.y, m.width, m.height]
-      : [m.x, m.y]
-  )
+      : [m.x, m.y])
 
 describe("Motion", () => {
-  it("a settled morph returns its target scene itself, a re-form and an edit alike", () => {
-    expect(rail.fit.form).toBe("rail")
-    expect(wide.fit.form).toBe("wide")
-    for (const [from, to] of [[wide, rail], [rail, wide], [wide, edited]] as const) {
-      const tr = Motion.between(from, to)
-      expect(tr.duration).toBe(200)
-      expect(tr.at(0)).toBe(from)
-      expect(tr.at(200)).toBe(to)
-      expect(tr.at(1e9)).toBe(to)
-      const mid = tr.at(100)
-      expect(new Set(ids(mid)).size).toBe(mid.marks.length)
-    }
-    const tl = Motion.timeline([
-      { _tag: "Show", scene: wide },
-      { _tag: "Show", scene: rail, transition: { duration: 600 } },
-      { _tag: "Hold", duration: 100 },
-      { _tag: "Show", scene: edited }
-    ])
-    expect(tl.duration).toBe(900)
-    expect([tl.at(-5), tl.at(0), tl.at(600), tl.at(700), tl.at(900)]).toEqual([wide, wide, rail, rail, edited])
-    expect(tl.at(900)).toBe(edited)
-  })
-
-  it("lerp lands on b exactly, for every pair of numbers in both drawings", () => {
-    const values = [...new Set([...numbers(wide), ...numbers(rail), 0.1, 0.2, 0.3, -7.5, 1e-9, 12345.678])]
-    let [pairs, misses, today] = [0, 0, 0]
-    for (const a of values) {
-      for (const b of values) {
-        pairs++
-        if (Motion.lerp(a, b, 1) !== b || Motion.lerp(a, b, 0) !== a) misses++
-        if (a + (b - a) * 1 !== b) today++
+  it.effect("a settled morph returns its target scene itself, a re-form and an edit alike", () =>
+    Effect.gen(function*() {
+      const { edited, rail, wide } = yield* charts
+      expect(rail.fit.form).toBe("rail")
+      expect(wide.fit.form).toBe("wide")
+      for (const [from, to] of [[wide, rail], [rail, wide], [wide, edited]] as const) {
+        const tr = Motion.between(from, to)
+        expect(tr.duration).toBe(200)
+        expect(tr.at(0)).toBe(from)
+        expect(tr.at(200)).toBe(to)
+        expect(tr.at(1e9)).toBe(to)
+        const mid = tr.at(100)
+        expect(new Set(ids(mid)).size).toBe(mid.marks.length)
       }
-    }
-    expect(pairs).toBeGreaterThan(10_000)
-    expect(misses).toBe(0)
-    expect(today).toBeGreaterThan(0)
-  })
+      const tl = Motion.timeline([
+        { _tag: "Show", scene: wide },
+        { _tag: "Show", scene: rail, transition: { duration: 600 } },
+        { _tag: "Hold", duration: 100 },
+        { _tag: "Show", scene: edited }
+      ])
+      expect(tl.duration).toBe(900)
+      expect([tl.at(-5), tl.at(0), tl.at(600), tl.at(700), tl.at(900)]).toEqual([wide, wide, rail, rail, edited])
+      expect(tl.at(900)).toBe(edited)
+    }))
 
-  it("an edit moves what stays, fades out what left and fades in what came", () => {
-    const mid = Motion.between(wide, edited, { easing: "linear" }).at(100)
-    const opacity = (id: string) => mid.marks.find((m) => m.id === id)?.paint?.opacity
-    expect(opacity("nodes/d")).toBe(0.5)
-    expect(opacity("nodes/i")).toBe(0.5)
-    const moved = ["a", "b", "c", "e", "f", "g", "h"].map((n) => `nodes/${n}`).filter((p) =>
-      box(wide, p).x !== box(edited, p).x || box(wide, p).y !== box(edited, p).y
-    )
-    expect(moved.length).toBeGreaterThan(0)
-    for (const p of moved) {
-      const [from, to, now] = [box(wide, p), box(edited, p), box(mid, p)]
-      expect([now.x, now.y]).toEqual([(from.x + to.x) / 2, (from.y + to.y) / 2].map((v) => expect.closeTo(v, 6)))
-    }
-    // A line keeps its segment count when it has the same one in both, and lands on the target's points.
-    const edge = (scene: Scene.Scene) => scene.marks.find((m) => m.id === "edges/c->e")
-    const late = edge(Motion.between(wide, edited, { easing: "linear" }).at(199.999))
-    const target = edge(edited)
-    if (late?._tag !== "Path" || target?._tag !== "Path") throw new Error("edges are paths")
-    expect(late.outline.points.length).toBe(target.outline.points.length)
-    late.outline.points.forEach((v, i) => expect(v).toBeCloseTo(target.outline.points[i] ?? NaN, 1))
-  })
+  it.effect("lerp lands on b exactly, for every pair of numbers in both drawings", () =>
+    Effect.gen(function*() {
+      const { rail, wide } = yield* charts
+      const values = [...new Set([...numbers(wide), ...numbers(rail), 0.1, 0.2, 0.3, -7.5, 1e-9, 12345.678])]
+      let [pairs, misses, today] = [0, 0, 0]
+      for (const a of values) {
+        for (const b of values) {
+          pairs++
+          if (Motion.lerp(a, b, 1) !== b || Motion.lerp(a, b, 0) !== a) misses++
+          if (a + (b - a) * 1 !== b) today++
+        }
+      }
+      expect(pairs).toBeGreaterThan(10_000)
+      expect(misses).toBe(0)
+      expect(today).toBeGreaterThan(0)
+    }))
 
-  it("a paint change cross-fades two copies, and a shape of another kind morphs through an outline", () => {
-    const restyled = {
-      ...wide,
-      marks: wide.marks.map((m) => (m.id === "nodes/a" ? { ...m, paint: { fill: "accent" } } : m))
-    }
-    const mid = Motion.between(wide, restyled, { easing: "linear" }).at(100)
-    const copies = mid.marks.filter((m) => m.part === "nodes/a" && m.role === "node")
-    expect(copies.map((m) => [m.id, m.paint?.fill, m.paint?.opacity])).toEqual([
-      ["nodes/a~from", "surface", 0.5],
-      ["nodes/a", "accent", 0.5]
-    ])
-    // A box turning into a diamond (other ids, paired by row): a path with equal segment counts all the way.
-    const square: Scene.Mark = { _tag: "Rect", id: "s", role: "node", row: 1, x: 0, y: 0, width: 40, height: 40 }
-    const diamond = wide.marks.find((m) => m.id === "nodes/b")
-    if (diamond === undefined) throw new Error("the diamond")
-    const tr = Motion.between(Scene.overlay(Scene.empty(100, 100), [square]), {
-      ...Scene.empty(100, 100),
-      marks: [{ ...diamond, row: 1 }]
-    })
-    const shape = tr.at(100).marks[0]
-    expect(shape?._tag).toBe("Path")
-    expect(shape?._tag === "Path" && (shape.outline.points.length - 2) / 6).toBe(24)
-  })
+  it.effect("an edit moves what stays, fades out what left and fades in what came", () =>
+    Effect.gen(function*() {
+      const { edited, wide } = yield* charts
+      const mid = Motion.between(wide, edited, { easing: "linear" }).at(100)
+      const opacity = (id: string) =>
+        Option.getOrUndefined(Array.findFirst(mid.marks, (m) => m.id === id))?.paint?.opacity
+      expect(opacity("nodes/d")).toBe(0.5)
+      expect(opacity("nodes/i")).toBe(0.5)
+      const moved = Array.filter(
+        Array.map(["a", "b", "c", "e", "f", "g", "h"], (n) => `nodes/${n}`),
+        (p) => box(wide, p).x !== box(edited, p).x || box(wide, p).y !== box(edited, p).y
+      )
+      expect(moved.length).toBeGreaterThan(0)
+      for (const p of moved) {
+        const [from, to, now] = [box(wide, p), box(edited, p), box(mid, p)]
+        expect([now.x, now.y]).toEqual(
+          Array.map([(from.x + to.x) / 2, (from.y + to.y) / 2], (v) => expect.closeTo(v, 6))
+        )
+      }
+      // A line keeps its segment count when it has the same one in both, and lands on the target's points.
+      const edge = (scene: Scene.Scene) =>
+        Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === "edges/c->e"))
+      const late = edge(Motion.between(wide, edited, { easing: "linear" }).at(199.999))
+      const target = edge(edited)
+      if (late?._tag !== "Path" || target?._tag !== "Path") throw new Error("edges are paths")
+      expect(late.outline.points.length).toBe(target.outline.points.length)
+      Array.forEach(late.outline.points, (v, i) => expect(v).toBeCloseTo(target.outline.points[i] ?? NaN, 1))
+    }))
+
+  it.effect("a paint change cross-fades two copies, and a shape of another kind morphs through an outline", () =>
+    Effect.gen(function*() {
+      const { wide } = yield* charts
+      const restyled = {
+        ...wide,
+        marks: Array.map(wide.marks, (m) => (m.id === "nodes/a" ? { ...m, paint: { fill: "accent" } } : m))
+      }
+      const mid = Motion.between(wide, restyled, { easing: "linear" }).at(100)
+      const copies = Array.filter(mid.marks, (m) => m.part === "nodes/a" && m.role === "node")
+      expect(Array.map(copies, (m) => [m.id, m.paint?.fill, m.paint?.opacity])).toEqual([
+        ["nodes/a~from", "surface", 0.5],
+        ["nodes/a", "accent", 0.5]
+      ])
+      // A box turning into a diamond (other ids, paired by row): a path with equal segment counts all the way.
+      const square: Scene.Mark = { _tag: "Rect", id: "s", role: "node", row: 1, x: 0, y: 0, width: 40, height: 40 }
+      const diamond = Option.getOrUndefined(Array.findFirst(wide.marks, (m) => m.id === "nodes/b"))
+      if (diamond === undefined) throw new Error("the diamond")
+      const tr = Motion.between(Scene.overlay(Scene.empty(100, 100), [square]), {
+        ...Scene.empty(100, 100),
+        marks: [{ ...diamond, row: 1 }]
+      })
+      const shape = tr.at(100).marks[0]
+      expect(shape?._tag).toBe("Path")
+      expect(shape?._tag === "Path" && (shape.outline.points.length - 2) / 6).toBe(24)
+    }))
 
   it("splits a whole into its pieces and merges them back, each copy with its own id", () => {
     const rect = (id: string, x: number): Scene.Mark => ({
@@ -159,7 +178,7 @@ describe("Motion", () => {
   })
 
   it("staggers entering marks, each landing by the end", () => {
-    const dots = ["a", "b", "c"].map((id, i): Scene.Mark => ({
+    const dots = Array.map(["a", "b", "c"], (id, i): Scene.Mark => ({
       _tag: "Ellipse",
       id,
       role: "node",
@@ -172,8 +191,8 @@ describe("Motion", () => {
       stagger: 50,
       easing: "linear"
     })
-    expect(tr.at(50).marks.map((m) => m.paint?.opacity)).toEqual([0.5, 0, 0])
-    expect(tr.at(199).marks.every((m) => (m.paint?.opacity ?? 1) > 0.98)).toBe(true)
+    expect(Array.map(tr.at(50).marks, (m) => m.paint?.opacity)).toEqual([0.5, 0, 0])
+    expect(Array.every(tr.at(199).marks, (m) => (m.paint?.opacity ?? 1) > 0.98)).toBe(true)
   })
 
   it.effect("a build reveals a drawn scene part by part in reading order, lines growing, on its one layout", () =>
@@ -181,128 +200,151 @@ describe("Motion", () => {
       const { scene } = yield* Diagram.draw(Toy)(example)
       const tl = Motion.build(scene, { step: 100 })
       expect(tl.steps[0]).toEqual({ _tag: "Show", scene })
-      const parts = Scene.parts(scene).map((p) => p.part)
+      const parts = Array.map(Scene.parts(scene), (p) => p.part)
       // `order` replaces reading order; a part's reveal takes 400 ms by default.
       expect(Motion.build(scene, { order: ["x"] }).steps.slice(1)).toEqual([{
         _tag: "Reveal",
         targets: ["x"],
         duration: 400
       }])
-      expect(tl.steps.slice(1).map((s) => (s._tag === "Reveal" ? s.targets : []))).toEqual(parts.map((p) => [p]))
+      expect(Array.map(tl.steps.slice(1), (s) => (s._tag === "Reveal" ? s.targets : []))).toEqual(
+        Array.map(parts, (p) => [p])
+      )
       expect(tl.duration).toBe(parts.length * 100)
       expect(tl.at(tl.duration)).toBe(scene)
       // Before its turn a part is not drawn; marks of no part (the title) are there from the start.
       const late = parts.length - 1
       const lastPart = parts[late] ?? ""
-      expect(tl.at(0).marks.some((m) => m.part === lastPart)).toBe(false)
-      expect(tl.at(0).marks.filter((m) => m.part === undefined)).toEqual(
-        scene.marks.filter((m) => m.part === undefined)
+      expect(Array.some(tl.at(0).marks, (m) => m.part === lastPart)).toBe(false)
+      expect(Array.filter(tl.at(0).marks, (m) => m.part === undefined)).toEqual(
+        Array.filter(scene.marks, (m) => m.part === undefined)
       )
       // A line grows from its start: half way through its reveal it is half as long.
-      const edge = scene.marks.find((m): m is Scene.Path => m._tag === "Path" && m.role === "edge" && !m.outline.closed)
+      const edge = Option.getOrUndefined(
+        Array.findFirst(
+          scene.marks,
+          (m): m is Scene.Path => m._tag === "Path" && m.role === "edge" && !m.outline.closed
+        )
+      )
       const at = parts.indexOf(edge?.part ?? "")
-      const half = tl.at(at * 100 + 50).marks.find((m) => m.id === edge?.id)
+      const half = Option.getOrUndefined(Array.findFirst(tl.at(at * 100 + 50).marks, (m) => m.id === edge?.id))
       if (edge === undefined || half?._tag !== "Path") throw new Error("an edge mid-reveal")
       expect(Scene.length(half.outline)).toBeCloseTo(Scene.length(edge.outline) / 2, 6)
       // Laid out once: every frame's marks sit where the whole drawing put them.
-      const placed = new Map(scene.marks.map((m) => [m.id, m]))
+      const placed = new Map(Array.map(scene.marks, (m) => [m.id, m]))
       expect(
-        tl.at(at * 100 + 50).marks.filter((m) => m._tag === "Rect").every((m) => placed.get(m.id)?._tag === "Rect")
+        Array.every(
+          Array.filter(tl.at(at * 100 + 50).marks, (m) => m._tag === "Rect"),
+          (m) => placed.get(m.id)?._tag === "Rect"
+        )
       )
         .toBe(true)
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  it("a camera frames parts, keeps its frame, and returns the scene itself on frame []", () => {
-    const tl = Motion.timeline([
-      { _tag: "Show", scene: wide },
-      { _tag: "Camera", frame: ["nodes/c"], duration: 300 },
-      { _tag: "Hold", duration: 100 },
-      { _tag: "Camera", frame: [], duration: 300 }
-    ])
-    const close = tl.at(350)
-    // One map for the scene, the marks as laid out: queries read them through it.
-    expect(close.camera).toBeDefined()
-    expect(close.marks).toBe(wide.marks)
-    const framed = centre(Scene.frame(close, ["nodes/c"]))
-    expect(framed.x).toBeCloseTo(wide.width / 2, 6)
-    expect(framed.y).toBeCloseTo(wide.height / 2, 6)
-    expect(Scene.frame(close, ["nodes/c"]).height).toBeGreaterThan(box(wide, "nodes/c").height)
-    expect(tl.at(700)).toBe(wide)
-    // Reduced, a camera move is a cut.
-    expect(Motion.reduced(tl).at(1).camera).toEqual(close.camera)
-  })
+  it.effect("a camera frames parts, keeps its frame, and returns the scene itself on frame []", () =>
+    Effect.gen(function*() {
+      const { wide } = yield* charts
+      const tl = Motion.timeline([
+        { _tag: "Show", scene: wide },
+        { _tag: "Camera", frame: ["nodes/c"], duration: 300 },
+        { _tag: "Hold", duration: 100 },
+        { _tag: "Camera", frame: [], duration: 300 }
+      ])
+      const close = tl.at(350)
+      // One map for the scene, the marks as laid out: queries read them through it.
+      expect(close.camera).toBeDefined()
+      expect(close.marks).toBe(wide.marks)
+      const framed = centre(Scene.frame(close, ["nodes/c"]))
+      expect(framed.x).toBeCloseTo(wide.width / 2, 6)
+      expect(framed.y).toBeCloseTo(wide.height / 2, 6)
+      expect(Scene.frame(close, ["nodes/c"]).height).toBeGreaterThan(box(wide, "nodes/c").height)
+      expect(tl.at(700)).toBe(wide)
+      // Reduced, a camera move is a cut.
+      expect(Motion.reduced(tl).at(1).camera).toEqual(close.camera)
+    }))
 
-  it("a mark goes along named points at even speed and stays where it arrived", () => {
-    const dot: Scene.Mark = { _tag: "Ellipse", id: "dot", role: "decoration", cx: 0, cy: 0, rx: 4, ry: 4 }
-    const scene = Scene.overlay(wide, [dot])
-    const tl = Motion.timeline([
-      { _tag: "Show", scene },
-      { _tag: "Along", mark: "dot", through: ["nodes/a", "nodes/e"], duration: 1000 },
-      { _tag: "Hold", duration: 500 }
-    ])
-    const dotAt = (time: number) => centre(Scene.bounds(tl.at(time).marks.filter((m) => m.id === "dot")))
-    const [a, e] = [centre(box(scene, "nodes/a")), centre(box(scene, "nodes/e"))]
-    expect(dotAt(0)).toEqual({ x: a.x, y: a.y })
-    expect(dotAt(500).x).toBeCloseTo((a.x + e.x) / 2, 6)
-    expect(dotAt(1500).x).toBeCloseTo(e.x, 6)
-    expect(dotAt(1500).y).toBeCloseTo(e.y, 6)
-    // `to` trims the path: a quarter of the way, then it stays.
-    const short = Motion.timeline([
-      { _tag: "Show", scene },
-      { _tag: "Along", mark: "dot", through: ["nodes/a", "nodes/e"], to: 0.25, duration: 100 }
-    ])
-    expect(centre(Scene.bounds(short.at(100).marks.filter((m) => m.id === "dot"))).x).toBeCloseTo(
-      a.x + (e.x - a.x) / 4,
-      6
-    )
-  })
+  it.effect("a mark goes along named points at even speed and stays where it arrived", () =>
+    Effect.gen(function*() {
+      const { wide } = yield* charts
+      const dot: Scene.Mark = { _tag: "Ellipse", id: "dot", role: "decoration", cx: 0, cy: 0, rx: 4, ry: 4 }
+      const scene = Scene.overlay(wide, [dot])
+      const tl = Motion.timeline([
+        { _tag: "Show", scene },
+        { _tag: "Along", mark: "dot", through: ["nodes/a", "nodes/e"], duration: 1000 },
+        { _tag: "Hold", duration: 500 }
+      ])
+      const dotAt = (time: number) => centre(Scene.bounds(Array.filter(tl.at(time).marks, (m) => m.id === "dot")))
+      const [a, e] = [centre(box(scene, "nodes/a")), centre(box(scene, "nodes/e"))]
+      expect(dotAt(0)).toEqual({ x: a.x, y: a.y })
+      expect(dotAt(500).x).toBeCloseTo((a.x + e.x) / 2, 6)
+      expect(dotAt(1500).x).toBeCloseTo(e.x, 6)
+      expect(dotAt(1500).y).toBeCloseTo(e.y, 6)
+      // `to` trims the path: a quarter of the way, then it stays.
+      const short = Motion.timeline([
+        { _tag: "Show", scene },
+        { _tag: "Along", mark: "dot", through: ["nodes/a", "nodes/e"], to: 0.25, duration: 100 }
+      ])
+      expect(centre(Scene.bounds(Array.filter(short.at(100).marks, (m) => m.id === "dot"))).x).toBeCloseTo(
+        a.x + (e.x - a.x) / 4,
+        6
+      )
+    }))
 
-  it("overlays draw on top while they last, in their reduced form for less motion", () => {
-    const tick = (
-      x: number
-    ): ReadonlyArray<Scene.Mark> => [{ _tag: "Rect", id: "tick", role: "note", x, y: 0, width: 4, height: 4 }]
-    const tl = Motion.timeline([
-      { _tag: "Show", scene: wide },
-      { _tag: "Overlay", at: (t) => tick(t), reduced: () => tick(0), duration: 100 }
-    ])
-    expect(tl.at(50).marks.at(-1)).toMatchObject({ id: "tick", x: 50 })
-    expect(Motion.reduced(tl).at(50).marks.at(-1)).toMatchObject({ id: "tick", x: 0 })
-    expect(tl.at(100).marks.at(-1)).toMatchObject({ id: "tick", x: 100 })
-    expect(tl.at(101)).toBe(wide)
-  })
+  it.effect("overlays draw on top while they last, in their reduced form for less motion", () =>
+    Effect.gen(function*() {
+      const { wide } = yield* charts
+      const tick = (
+        x: number
+      ): ReadonlyArray<Scene.Mark> => [{ _tag: "Rect", id: "tick", role: "note", x, y: 0, width: 4, height: 4 }]
+      const tl = Motion.timeline([
+        { _tag: "Show", scene: wide },
+        { _tag: "Overlay", at: (t) => tick(t), reduced: () => tick(0), duration: 100 }
+      ])
+      expect(tl.at(50).marks.at(-1)).toMatchObject({ id: "tick", x: 50 })
+      expect(Motion.reduced(tl).at(50).marks.at(-1)).toMatchObject({ id: "tick", x: 0 })
+      expect(tl.at(100).marks.at(-1)).toMatchObject({ id: "tick", x: 100 })
+      expect(tl.at(101)).toBe(wide)
+    }))
 
-  it("steps start after the previous one, at a time, or on a narration word", () => {
-    const tl = Motion.timeline([
-      { _tag: "Show", scene: wide },
-      { _tag: "Hold", duration: 100 },
-      { _tag: "Show", scene: rail, start: { _tag: "Cue", word: "narrow" } },
-      { _tag: "Show", scene: edited, start: { _tag: "At", time: 2000 } }
-    ], { narration: [{ word: "narrow", time: 1000 }] })
-    expect(tl.duration).toBe(2200)
-    expect([tl.at(999), tl.at(1200), tl.at(1999), tl.at(2200)]).toEqual([wide, rail, rail, edited])
-  })
+  it.effect("steps start after the previous one, at a time, or on a narration word", () =>
+    Effect.gen(function*() {
+      const { edited, rail, wide } = yield* charts
+      const tl = Motion.timeline([
+        { _tag: "Show", scene: wide },
+        { _tag: "Hold", duration: 100 },
+        { _tag: "Show", scene: rail, start: { _tag: "Cue", word: "narrow" } },
+        { _tag: "Show", scene: edited, start: { _tag: "At", time: 2000 } }
+      ], { narration: [{ word: "narrow", time: 1000 }] })
+      expect(tl.duration).toBe(2200)
+      expect([tl.at(999), tl.at(1200), tl.at(1999), tl.at(2200)]).toEqual([wide, rail, rail, edited])
+    }))
 
-  it("the reduced form cross-fades what moves within the fade and keeps the end state", () => {
-    const tr = Motion.reduced(Motion.between(wide, rail))
-    expect(tr.duration).toBe(200)
-    expect(tr.at(150)).toBe(rail)
-    // Mid-fade, every rectangle sits where one of the two drawings has it: nothing travels.
-    const places = new Set([...wide.marks, ...rail.marks].map((m) => `${m._tag} ${numbers({ ...wide, marks: [m] })}`))
-    const mid = tr.at(75)
-    expect(mid.marks.every((m) => places.has(`${m._tag} ${numbers({ ...wide, marks: [m] })}`))).toBe(true)
-    expect(new Set(ids(mid)).size).toBe(mid.marks.length)
-    expect(Motion.reduced(Motion.between(wide, rail), { fade: 50 }).at(50)).toBe(rail)
-  })
+  it.effect("the reduced form cross-fades what moves within the fade and keeps the end state", () =>
+    Effect.gen(function*() {
+      const { rail, wide } = yield* charts
+      const tr = Motion.reduced(Motion.between(wide, rail))
+      expect(tr.duration).toBe(200)
+      expect(tr.at(150)).toBe(rail)
+      // Mid-fade, every rectangle sits where one of the two drawings has it: nothing travels.
+      const where = (m: Scene.Mark) => `${m._tag} ${globalThis.String(numbers({ ...wide, marks: [m] }))}`
+      const places = new Set(Array.map([...wide.marks, ...rail.marks], where))
+      const mid = tr.at(75)
+      expect(Array.every(mid.marks, (m) => places.has(where(m)))).toBe(true)
+      expect(new Set(ids(mid)).size).toBe(mid.marks.length)
+      expect(Motion.reduced(Motion.between(wide, rail), { fade: 50 }).at(50)).toBe(rail)
+    }))
 
-  it("a transition's reduced form is the same through reducedTransition, which takes no timeline", () => {
-    const full = Motion.between(wide, rail)
-    const [reduced, transition] = [Motion.reduced(full), Motion.reducedTransition(full)]
-    expect(transition.duration).toBe(reduced.duration)
-    for (const t of [0, 40, 75, 120, 150, 200]) expect(transition.at(t)).toStrictEqual(reduced.at(t))
-    const quick = Motion.reducedTransition(full, { fade: 50 })
-    expect(quick.at(25)).toStrictEqual(Motion.reduced(full, { fade: 50 }).at(25))
-    expect(quick.at(50)).toBe(rail)
-  })
+  it.effect("a transition's reduced form is the same through reducedTransition, which takes no timeline", () =>
+    Effect.gen(function*() {
+      const { rail, wide } = yield* charts
+      const full = Motion.between(wide, rail)
+      const [reduced, transition] = [Motion.reduced(full), Motion.reducedTransition(full)]
+      expect(transition.duration).toBe(reduced.duration)
+      for (const t of [0, 40, 75, 120, 150, 200]) expect(transition.at(t)).toStrictEqual(reduced.at(t))
+      const quick = Motion.reducedTransition(full, { fade: 50 })
+      expect(quick.at(25)).toStrictEqual(Motion.reduced(full, { fade: 50 }).at(25))
+      expect(quick.at(50)).toBe(rail)
+    }))
 
   it("springs: closed form at any frame rate, overshoot below critical damping, settled on the target", () => {
     const s: Motion.Spring = { value: 0, velocity: 0, target: 100, frequency: 2, damping: 0.4 }
@@ -311,10 +353,10 @@ describe("Motion", () => {
     expect(halves.value).toBeCloseTo(whole.value, 9)
     expect(halves.velocity).toBeCloseTo(whole.velocity, 9)
     const path = (damping: number) =>
-      Array.from({ length: 200 }, (_, i) => Motion.spring({ ...s, damping }, i * 10).value)
-    expect(Math.max(...path(0.4))).toBeGreaterThan(100)
-    expect(Math.max(...path(1))).toBeLessThanOrEqual(100)
-    expect(Math.max(...path(2))).toBeLessThanOrEqual(100)
+      globalThis.Array.from({ length: 200 }, (_, i) => Motion.spring({ ...s, damping }, i * 10).value)
+    expect(Number.ReducerMax.combineAll(path(0.4))).toBeGreaterThan(100)
+    expect(Number.ReducerMax.combineAll(path(1))).toBeLessThanOrEqual(100)
+    expect(Number.ReducerMax.combineAll(path(2))).toBeLessThanOrEqual(100)
     for (const damping of [0.4, 1, 2]) {
       expect(Motion.spring({ ...s, damping }, 20_000)).toMatchObject({ value: 100, velocity: 0, settled: true })
     }
@@ -327,6 +369,7 @@ describe("Motion", () => {
 
   it.effect("play seeks the timeline at each time of any stream", () =>
     Effect.gen(function*() {
+      const { rail, wide } = yield* charts
       const tl = Motion.timeline([{ _tag: "Show", scene: wide }, { _tag: "Show", scene: rail }])
       expect(yield* Stream.runCollect(Motion.play(tl, Stream.fromIterable([0, 200, 100])))).toEqual([
         wide,
@@ -337,6 +380,7 @@ describe("Motion", () => {
 
   it.effect("frames are paced by the Clock, the last is the settled scene, unpaced they come at once", () =>
     Effect.gen(function*() {
+      const { rail, wide } = yield* charts
       const tl = Motion.timeline([{ _tag: "Show", scene: wide }, { _tag: "Show", scene: rail }])
       const fiber = yield* Effect.forkChild(Stream.runCollect(Motion.frames(tl, { fps: 10 })))
       yield* TestClock.adjust(99)
@@ -351,6 +395,7 @@ describe("Motion", () => {
 
   it.effect("a live timeline appends, interrupts from the scene on screen, reports, and ends on close", () =>
     Effect.gen(function*() {
+      const { edited, rail, wide } = yield* charts
       const live = yield* Motion.live([{ _tag: "Show", scene: wide }])
       const frames = yield* Effect.forkChild(Stream.runCollect(live.frames))
       const events = yield* Effect.forkChild(Stream.runCollect(live.events))
@@ -378,46 +423,54 @@ describe("Motion", () => {
       ])
     }))
 
-  it("handles extreme spring damping, numeric paint lerp, palette conflicts, and out-of-order timelines", () => {
-    const neg = Motion.spring({ value: 0, velocity: 0, target: 100, frequency: 2, damping: -1 }, 100)
-    expect(Number.isFinite(neg.value)).toBe(true)
-    expect(Number.isFinite(neg.velocity)).toBe(true)
-    const huge = Motion.spring({ value: 0, velocity: 0, target: 100, frequency: 2, damping: 1e8 }, 1e9)
-    expect(Number.isFinite(huge.value)).toBe(true)
-    expect(huge.value).toBeGreaterThan(0)
+  it.effect("handles extreme spring damping, numeric paint lerp, palette conflicts, and out-of-order timelines", () =>
+    Effect.gen(function*() {
+      const { rail, wide } = yield* charts
+      const neg = Motion.spring({ value: 0, velocity: 0, target: 100, frequency: 2, damping: -1 }, 100)
+      expect(globalThis.Number.isFinite(neg.value)).toBe(true)
+      expect(globalThis.Number.isFinite(neg.velocity)).toBe(true)
+      const huge = Motion.spring({ value: 0, velocity: 0, target: 100, frequency: 2, damping: 1e8 }, 1e9)
+      expect(globalThis.Number.isFinite(huge.value)).toBe(true)
+      expect(huge.value).toBeGreaterThan(0)
 
-    // Numeric-only paint change lerps opacity directly without a `~from` copy.
-    const fadedScene = {
-      ...wide,
-      marks: wide.marks.map((m) => (m.id === "nodes/a" ? { ...m, paint: { ...m.paint, opacity: 0.2 } } : m))
-    }
-    const midOp = Motion.between(wide, fadedScene, { easing: "linear" }).at(100)
-    expect(midOp.marks.filter((m) => m.id.startsWith("nodes/a~from"))).toEqual([])
-    expect(midOp.marks.find((m) => m.id === "nodes/a")?.paint?.opacity).toBeCloseTo(0.6, 6)
+      // Numeric-only paint change lerps opacity directly without a `~from` copy.
+      const fadedScene = {
+        ...wide,
+        marks: Array.map(wide.marks, (m) => (m.id === "nodes/a" ? { ...m, paint: { ...m.paint, opacity: 0.2 } } : m))
+      }
+      const midOp = Motion.between(wide, fadedScene, { easing: "linear" }).at(100)
+      expect(Array.filter(midOp.marks, (m) => String.startsWith(m.id, "nodes/a~from"))).toEqual([])
+      expect(Option.getOrUndefined(Array.findFirst(midOp.marks, (m) => m.id === "nodes/a"))?.paint?.opacity)
+        .toBeCloseTo(
+          0.6,
+          6
+        )
 
-    // Conflicting palette tokens are namespaced as `~from` so cross-look transitions fade instead of snapping.
-    const s1: Scene.Scene = {
-      ...Scene.empty(20, 20),
-      palette: { accent: { light: "#111111" } },
-      marks: [{ _tag: "Rect", id: "r", role: "node", x: 0, y: 0, width: 10, height: 10, paint: { fill: "accent" } }]
-    }
-    const s2: Scene.Scene = { ...s1, palette: { accent: { light: "#eeeeee" } } }
-    const cross = Motion.between(s1, s2, { easing: "linear" }).at(100)
-    expect(cross.palette["accent~from"]).toEqual({ light: "#111111" })
-    expect(cross.palette["accent"]).toEqual({ light: "#eeeeee" })
-    expect(cross.marks.find((m) => m.id === "r~from")?.paint?.fill).toBe("accent~from")
+      // Conflicting palette tokens are namespaced as `~from` so cross-look transitions fade instead of snapping.
+      const s1: Scene.Scene = {
+        ...Scene.empty(20, 20),
+        palette: { accent: { light: "#111111" } },
+        marks: [{ _tag: "Rect", id: "r", role: "node", x: 0, y: 0, width: 10, height: 10, paint: { fill: "accent" } }]
+      }
+      const s2: Scene.Scene = { ...s1, palette: { accent: { light: "#eeeeee" } } }
+      const cross = Motion.between(s1, s2, { easing: "linear" }).at(100)
+      expect(cross.palette["accent~from"]).toEqual({ light: "#111111" })
+      expect(cross.palette["accent"]).toEqual({ light: "#eeeeee" })
+      expect(Option.getOrUndefined(Array.findFirst(cross.marks, (m) => m.id === "r~from"))?.paint?.fill).toBe(
+        "accent~from"
+      )
 
-    // Out-of-order Show steps sort chronologically before building transitions; at() before first Show is empty.
-    const ooo = Motion.timeline([
-      { _tag: "Show", scene: rail, start: { _tag: "At", time: 500 }, transition: { duration: 200 } },
-      { _tag: "Show", scene: wide, start: { _tag: "At", time: 100 } }
-    ])
-    expect(ooo.at(50).marks).toEqual([])
-    expect(ooo.at(100)).toBe(wide)
-    expect(ooo.at(700)).toBe(rail)
-    expect(ooo.at(600)).not.toBe(wide)
-    expect(ooo.at(600)).not.toBe(rail)
-  })
+      // Out-of-order Show steps sort chronologically before building transitions; at() before first Show is empty.
+      const ooo = Motion.timeline([
+        { _tag: "Show", scene: rail, start: { _tag: "At", time: 500 }, transition: { duration: 200 } },
+        { _tag: "Show", scene: wide, start: { _tag: "At", time: 100 } }
+      ])
+      expect(ooo.at(50).marks).toEqual([])
+      expect(ooo.at(100)).toBe(wide)
+      expect(ooo.at(700)).toBe(rail)
+      expect(ooo.at(600)).not.toBe(wide)
+      expect(ooo.at(600)).not.toBe(rail)
+    }))
 
   it.effect("live timeline emits terminal events on append after completion, ignores post-close, and keeps spring velocity (#21)", () =>
     Effect.gen(function*() {
@@ -446,14 +499,14 @@ describe("Motion", () => {
       yield* TestClock.adjust(100)
       const gotFrames = yield* Fiber.join(frames)
       const gotEvents = yield* Fiber.join(events)
-      expect(gotEvents.some((e) => e._tag === "Finished" && e.step === 1 && e.interrupted)).toBe(true)
-      expect(gotEvents.some((e) => e._tag === "Finished" && e.step === 2 && !e.interrupted)).toBe(true)
-      expect(gotEvents.every((e) => e.step <= 3)).toBe(true)
+      expect(Array.some(gotEvents, (e) => e._tag === "Finished" && e.step === 1 && e.interrupted)).toBe(true)
+      expect(Array.some(gotEvents, (e) => e._tag === "Finished" && e.step === 2 && !e.interrupted)).toBe(true)
+      expect(Array.every(gotEvents, (e) => e.step <= 3)).toBe(true)
       // Velocity preserved on interrupt: the box overshoots right slightly past the interrupt frame before returning.
-      const xs = gotFrames.map((sc) => {
+      const xs = Array.map(gotFrames, (sc) => {
         const m = sc.marks[0]
         return m?._tag === "Rect" ? m.x : 0
       })
-      expect(Math.max(...xs)).toBeGreaterThan(xs[3] ?? 0)
+      expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(xs[3] ?? 0)
     }))
 })

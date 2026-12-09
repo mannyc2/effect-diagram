@@ -5,7 +5,11 @@ import * as Text from "effect-diagram/Text"
 import { TreeView } from "effect-diagram/types/treeview"
 import type { Model_ as Model } from "effect-diagram/types/treeview"
 import { mermaid } from "effect-diagram/types/treeview/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/treeview-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -14,13 +18,13 @@ const model = (text: string): Model => td.reading().succeed(text).model
 const write = td.writing().succeed
 const draw = (m: Model, width = 1440) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
-const mark = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id)
+const mark = (scene: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
 
 layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
   it.effect("passes every law", () =>
     Effect.gen(function*() {
       const results = yield* Testing.laws(TreeView)
-      expect(results.map((r) => r.law)).toEqual([
+      expect(Array.map(results, (r) => r.law)).toEqual([
         "roundTrip",
         "drawTotal",
         "fitSound",
@@ -33,7 +37,7 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
         "cameraText",
         "reducedCuts"
       ])
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
     }))
 
   it.effect("the corpus law holds on Mermaid's 13 examples", () => laws.verifyCorpusEffect(docs, "treeView", 13))
@@ -57,7 +61,7 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
     const boxed = model("treeView-beta\n├── src/\n│   ├── App.tsx\n│   └── lib/\n│       └── a.ts\n└── README.md\n")
     const plain = model("treeView-beta\n  src/\n    App.tsx\n    lib/\n      a.ts\n  README.md\n")
     expect(boxed.entries).toEqual(plain.entries)
-    expect(boxed.entries.map((e) => e.parent)).toEqual([undefined, "src", "src", "lib", undefined])
+    expect(Array.map(boxed.entries, (e) => e.parent)).toEqual([undefined, "src", "src", "lib", undefined])
   })
 
   it("writes the indented form Mermaid reads back, quoting a name the bare form would misread", () => {
@@ -80,8 +84,8 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
       const m = model(docs[1] ?? "")
       const { problems, scene } = yield* draw(m)
       const at = (id: string) => scene.points[`entries/${id}`] ?? { x: NaN, y: NaN }
-      const ids = m.entries.map((e) => e.id)
-      ids.slice(1).forEach((id, i) => expect(at(id).y).toBeGreaterThan(at(ids[i] ?? "").y))
+      const ids = Array.map(m.entries, (e) => e.id)
+      Array.forEach(ids.slice(1), (id, i) => expect(at(id).y).toBeGreaterThan(at(ids[i] ?? "").y))
       const left = (id: string) => {
         const box = mark(scene, `entries/${id}`)
         return box?._tag === "Rect" ? box.x : NaN
@@ -92,14 +96,14 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
       const label = mark(scene, "entries/src#label")
       expect(label?._tag === "Text" && label.font.weight).toBe(600)
       expect(mark(scene, "entries/App.tsx")?.paint?.fill).toBe("accentTint")
-      const notes = scene.marks.filter((n) => n.role === "note")
-      expect(notes.map((n) => n.part)).toEqual(["entries/App.tsx", "entries/index.ts", "entries/.env"])
-      expect(new Set(notes.map((n) => n._tag === "Text" && n.x)).size).toBe(1)
-      expect(scene.marks.filter((n) => n.role === "edge").map((n) => n.part)).toEqual([
+      const notes = Array.filter(scene.marks, (n) => n.role === "note")
+      expect(Array.map(notes, (n) => n.part)).toEqual(["entries/App.tsx", "entries/index.ts", "entries/.env"])
+      expect(new Set(Array.map(notes, (n) => n._tag === "Text" && n.x)).size).toBe(1)
+      expect(Array.map(Array.filter(scene.marks, (n) => n.role === "edge"), (n) => n.part)).toEqual([
         "entries/App.tsx",
         "entries/index.ts"
       ])
-      expect(problems.filter((p) => p.code === "omitted").map((p) => [p.severity, p.at])).toEqual([
+      expect(Array.map(Array.filter(problems, (p) => p.code === "omitted"), (p) => [p.severity, p.at])).toEqual([
         ["warning", "/entries/App.tsx/icon"]
       ])
     }))
@@ -128,14 +132,14 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
       const m: Model = {
         entries: [
           { id: "top", name: "/", kind: "directory" },
-          ...fhs.map(([dir, note]) => ({
-            id: dir.replace(/\W/g, ""),
+          ...Array.map(fhs, ([dir, note]) => ({
+            id: String.replace(dir, /\W/g, ""),
             name: dir,
             parent: "top",
             kind: "directory" as const,
             note
           })),
-          ...under.map(([parent, dir, note]) => ({
+          ...Array.map(under, ([parent, dir, note]) => ({
             id: `${parent}-${dir}`,
             name: dir,
             parent,
@@ -147,15 +151,15 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
       for (const width of [390, 1440]) {
         const { problems, scene } = yield* draw(m, width)
         expect([scene.width <= width, scene.fit.scale], `at ${width}`).toEqual([true, 1])
-        expect(Scene.lint(scene).filter((p) => p.code === "small-target" || p.code === "overlap"), `at ${width}`)
+        expect(Array.filter(Scene.lint(scene), (p) => p.code === "small-target" || p.code === "overlap"), `at ${width}`)
           .toEqual([])
         expect(problems, `at ${width}`).toEqual([])
         for (const n of scene.marks) {
           if (n._tag !== "Text" || n.role !== "note") continue
           const row = mark(scene, n.part ?? "")
-          const note = m.entries.find((e) => `entries/${e.id}` === n.part)?.note
-          expect(n.lines.join(" "), `${n.part} at ${width}`).toBe(note)
-          expect(n.x + Math.max(...n.widths), `${n.part} at ${width}`).toBeLessThanOrEqual(scene.width)
+          const note = Option.getOrUndefined(Array.findFirst(m.entries, (e) => `entries/${e.id}` === n.part))?.note
+          expect(Array.join(n.lines, " "), `${n.part} at ${width}`).toBe(note)
+          expect(n.x + Number.ReducerMax.combineAll(n.widths), `${n.part} at ${width}`).toBeLessThanOrEqual(scene.width)
           // Its row as tall as its lines.
           const tall = n.lines.length * n.font.size * (n.font.lineHeight ?? 1.25)
           expect(row?._tag === "Rect" ? row.height : 0, `${n.part}'s row at ${width}`).toBeGreaterThanOrEqual(tall)

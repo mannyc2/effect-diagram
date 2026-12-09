@@ -16,8 +16,11 @@ import { Mindmap } from "effect-diagram/types/mindmap"
 import { Sequence } from "effect-diagram/types/sequence"
 import { StateDiagram } from "effect-diagram/types/state"
 import { Swimlane } from "effect-diagram/types/swimlane"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Keys from "../src/internal/model/keys.ts"
 import { example, Model, type Model as ToyModel, options, Toy } from "./toy.ts"
 
@@ -60,7 +63,8 @@ const Org = Diagram.make(OrgModel, {
   guide: { use: "Who reports to whom, by team.", avoid: "Anything else.", example: org }
 })
 
-const box = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id && m._tag === "Rect")
+const box = (scene: Scene.Scene, id: string) =>
+  Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id && m._tag === "Rect"))
 const inside = (a: Scene.Mark | undefined, b: Scene.Mark | undefined) =>
   a?._tag === "Rect" && b?._tag === "Rect" && a.x > b.x && a.y > b.y && a.x + a.width < b.x + b.width &&
   a.y + a.height < b.y + b.height
@@ -70,7 +74,10 @@ describe("Diagram.network", () => {
     Effect.gen(function*() {
       const { problems, scene } = yield* Diagram.draw(Network)(example)
       const main = (tag: Scene.Mark["_tag"]) =>
-        scene.marks.filter((m) => m._tag === tag && !m.id.includes("#")).map((m) => `${m.id} ${m.role}`)
+        Array.map(
+          Array.filter(scene.marks, (m) => m._tag === tag && !String.includes(m.id, "#")),
+          (m) => `${m.id} ${m.role}`
+        )
       expect(main("Rect")).toEqual([
         "groups/work group",
         "nodes/draft node",
@@ -82,7 +89,10 @@ describe("Diagram.network", () => {
       expect(inside(box(scene, "nodes/draft"), box(scene, "groups/work"))).toBe(true)
       expect(inside(box(scene, "nodes/review"), box(scene, "groups/work"))).toBe(true)
       expect(inside(box(scene, "nodes/done"), box(scene, "groups/work"))).toBe(false)
-      const words = scene.marks.flatMap((m) => (m._tag === "Text" ? [`${m.part} ${m.lines.join(" ")}`] : []))
+      const words = Array.flatMap(
+        scene.marks,
+        (m) => (m._tag === "Text" ? [`${m.part} ${Array.join(m.lines, " ")}`] : [])
+      )
       expect(words).toEqual(
         expect.arrayContaining(["groups/work Work", "nodes/done done", "edges/draft->review submit"])
       )
@@ -91,7 +101,7 @@ describe("Diagram.network", () => {
         "Review",
         Diagram.describe(Network)(example)
       ])
-      expect(problems.filter((p) => p.code === "omitted")).toEqual([])
+      expect(Array.filter(problems, (p) => p.code === "omitted")).toEqual([])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("says what it leaves out: a line to no part, a parent that is none or holds itself", () =>
@@ -102,7 +112,7 @@ describe("Diagram.network", () => {
         groups: [{ id: "g1", parent: "g2" }, { id: "g2", parent: "g1" }, { id: "g3", parent: "g3" }]
       }
       const { problems, scene } = yield* Diagram.draw(Network)(model)
-      expect(problems.filter((p) => p.code === "omitted").map((p) => `${p.code} ${p.at}`))
+      expect(Array.map(Array.filter(problems, (p) => p.code === "omitted"), (p) => `${p.code} ${p.at}`))
         .toEqual([
           "omitted /nodes/a/group",
           "omitted /groups/g2/parent",
@@ -120,14 +130,17 @@ describe("Diagram.network", () => {
       for (const type of [Flowchart, Kanban, Mindmap, Sequence, StateDiagram, Swimlane]) {
         const drawable = { name: "network", drawing: Diagram.network(type.catalog), forms: [], engines: [] }
         const { problems, scene } = yield* Diagram.draw(drawable)(type.guide.example)
-        const drawn = new Set([...scene.marks.map((m) => m.part), ...problems.map((p) => p.at.slice(1))])
+        const drawn = new Set([
+          ...Array.map(scene.marks, (m) => m.part),
+          ...Array.map(problems, (p) => String.slice(p.at, 1))
+        ])
         const colls = Keys.collsOf(type.catalog)
-        const parts = colls.flatMap((c) => {
+        const parts = Array.flatMap(colls, (c) => {
           const elements = Keys.elementsOf(type.guide.example, c.key)
-          return Keys.keysOf(elements, c).map((id) => `${c.key}/${id}`)
+          return Array.map(Keys.keysOf(elements, c), (id) => `${c.key}/${id}`)
         })
         expect(parts.length, type.name).toBeGreaterThan(2)
-        expect(parts.filter((p) => !drawn.has(p)), type.name).toEqual([])
+        expect(Array.filter(parts, (p) => !drawn.has(p)), type.name).toEqual([])
         expect(scene.engine, type.name).toBe("layered")
       }
       const settings = { engine: "grid" }
@@ -137,18 +150,18 @@ describe("Diagram.network", () => {
         forms: [],
         engines: [Layout.layered, Layout.grid]
       })(example, { layout: settings })
-      expect([scene.engine, problems.filter((p) => p.code === "unknown-engine")]).toEqual(["grid", []])
+      expect([scene.engine, Array.filter(problems, (p) => p.code === "unknown-engine")]).toEqual(["grid", []])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("draws a type that is a Schema alone: every word of its model drawn, and every law, drawTotal first", () =>
     Effect.gen(function*() {
       const { problems, scene } = yield* Diagram.draw(Org)(org)
-      const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? [m.lines.join(" ")] : []))
+      const drawn = Array.flatMap(scene.marks, (m) => (m._tag === "Text" ? [Array.join(m.lines, " ")] : []))
       const words = ["Platform", "Ana Lima", "Bo Chen", "Cy Okafor", "Di Novak", "Core", "Web", "reports to"]
-      expect(words.filter((w) => !drawn.includes(w))).toEqual([])
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+      expect(Array.filter(words, (w) => !drawn.includes(w))).toEqual([])
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
       expect(yield* Testing.drawTotal(Org)).toEqual({ law: "drawTotal", ok: true })
       const results = yield* Testing.laws(Org)
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
     }).pipe(Effect.provide(Testing.fixedText())))
 })

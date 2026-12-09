@@ -8,8 +8,11 @@ import * as Testing from "effect-diagram/testing"
 import { Venn } from "effect-diagram/types/venn"
 import type { Model_ as Model } from "effect-diagram/types/venn"
 import { mermaid } from "effect-diagram/types/venn/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import docs from "./corpus/venn-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -19,7 +22,7 @@ const write = td.writing().succeed
 const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
-const models = docs.map((text) => read(text).model)
+const models = Array.map(docs, (text) => read(text).model)
 const two: Model = { sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "B"], label: "both" }] }
 
 layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
@@ -55,7 +58,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
 
   it("refuses what Mermaid refuses", () => {
     const fails = (text: string) => Result.isFailure(Mermaid.read([mermaid])(`venn-beta\n  set A\n  ${text}`))
-    expect(["union A,B", "union A", "set B:x", "text A,B", "style A fill", "set B[\"x\"] y"].map(fails))
+    expect(Array.map(["union A,B", "union A", "set B:x", "text A,B", "style A fill", "set B[\"x\"] y"], fails))
       .toEqual([true, true, true, true, true, true])
   })
 
@@ -64,7 +67,11 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
     assertDefined(seventh)
     const model: Model = { ...seventh, title: "A; B", description: "two sets" }
     const { text, problems } = write(model)
-    expect([problems, text.includes("title: A; B"), text.includes("text A A1[\"React\"]")]).toEqual([[], true, true])
+    expect([problems, String.includes(text, "title: A; B"), String.includes(text, "text A A1[\"React\"]")]).toEqual([
+      [],
+      true,
+      true
+    ])
     expect(read(text).model).toEqual(model)
     const odd: Model = {
       sets: [{ id: "set" }, { id: "title" }, { id: "1" }],
@@ -76,15 +83,24 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
       sets: [{ id: "A", label: "say \"hi\"" }, { id: "B\"" }],
       overlaps: [{ sets: ["A"] }]
     })
-    expect(refused.problems.map((p) => [p.code, p.message.replace(/^Mermaid's venn reads no /, "").slice(0, 24)]))
+    expect(
+      Array.map(
+        refused.problems,
+        (p) => [p.code, String.slice(String.replace(p.message, /^Mermaid's venn reads no /, ""), 0, 24)]
+      )
+    )
       .toContainEqual(["unsupported", "the label \"say \\\"hi\\\"\""])
-    expect(codes(refused.problems).filter((c) => c === "unsupported").length).toBeGreaterThanOrEqual(3)
+    expect(Array.filter(codes(refused.problems), (c) => c === "unsupported").length).toBeGreaterThanOrEqual(3)
   })
 
   it.effect("checks for nothing to draw, sizes, overlaps too big, styles on nothing and colours", () =>
     Effect.gen(function*() {
       const at = (m: Model) =>
-        draw(m).pipe(Effect.map((d) => d.problems.filter((p) => p.code.startsWith("venn/")).map((p) => [p.code, p.at])))
+        draw(m).pipe(
+          Effect.map((d) =>
+            Array.map(Array.filter(d.problems, (p) => String.startsWith(p.code, "venn/")), (p) => [p.code, p.at])
+          )
+        )
       expect(yield* at({ sets: [] })).toEqual([["venn/empty", "/sets"]])
       expect(
         yield* at({ sets: [{ id: "a/b", size: 0 }, { id: "c", size: 4 }], overlaps: [{ sets: ["a/b", "c"], size: 5 }] })
@@ -96,7 +112,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
           ["venn/color", "/styles/1/style/fill"]
         ])
       const named = Diagram.problems(Venn)({ sets: [{ id: "A" }, { id: "A" }], overlaps: [{ sets: ["A", "Z"] }] })
-      expect(named.map((p) => [p.code, p.at])).toEqual([
+      expect(Array.map(named, (p) => [p.code, p.at])).toEqual([
         ["duplicate-id", "/sets/1"],
         ["dangling-ref", "/overlaps/#0/sets/1"]
       ])
@@ -109,7 +125,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
         overlaps: [{ sets: ["A", "A"] }],
         texts: [{ id: "t", in: [] }, { id: "u", in: ["A", "B"] }]
       })
-      expect(problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual([
+      expect(Array.map(Array.filter(problems, (p) => p.code === "omitted"), (p) => p.at)).toEqual([
         "/overlaps/#0",
         "/texts/t",
         "/texts/u"
@@ -130,14 +146,15 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
           const { problems, scene } = yield* draw(model, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
           expect(codes(problems)).not.toContain("scrolls")
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target" && p.code !== "low-contrast")).toEqual([])
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target" && p.code !== "low-contrast"))
+            .toEqual([])
           for (const s of model.sets) {
             expect([mark(scene, `sets/${s.id}`)._tag, mark(scene, `sets/${s.id}.label`)._tag]).toEqual([
               "Ellipse",
               "Text"
             ])
           }
-          ;(model.overlaps ?? []).forEach((_, i) => expect(mark(scene, `overlaps/#${i}`)._tag).toBe("Path"))
+          Array.forEach(model.overlaps ?? [], (_, i) => expect(mark(scene, `overlaps/#${i}`)._tag).toBe("Path"))
           for (const t of model.texts ?? []) expect(mark(scene, `texts/${t.id}`)._tag).toBe("Text")
         }
       }
@@ -162,7 +179,10 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
       const t = mark(scene, "texts/t")
       expect([t.paint?.fill, t._tag === "Text" && t.font.weight]).toEqual(["#aaa", 600])
       // The text under 4.5:1, and the outline #333 under 3:1 on the dark scheme's canvas.
-      expect(problems.map((p) => [p.code, p.at])).toEqual([["low-contrast", "/texts/t"], ["low-contrast", "/sets/A"]])
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["low-contrast", "/texts/t"], [
+        "low-contrast",
+        "/sets/A"
+      ]])
       expect(problems[1]?.message).toBe("sets/A.outline (#333) on #111418 in dark is 1.46:1, under 3:1")
     }))
 
@@ -182,7 +202,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
         ...two,
         layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["A"] }] }
       })
-      expect(problems.map((p) => [p.code, p.at])).toEqual([
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([
         ["unknown-engine", "/layout/engine"],
         ["unhonored", "/layout/rules/0"]
       ])
@@ -216,8 +236,10 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
         expect(paint("sets/B")?.fill).toBe("danger")
         expect(paint("sets/A.label")?.fill).toBe("accent")
         expect(paint("overlaps/#0")?.fill).toBe("warning")
-        expect(scene.marks.some((k) => k.part === "texts/t")).toBe(false)
-        expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/1/set/font"])
+        expect(Array.some(scene.marks, (k) => k.part === "texts/t")).toBe(false)
+        expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
+          "/look/rules/1/set/font"
+        ])
       })
   )
 
@@ -230,8 +252,8 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
     expect(ok({ sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A"] }] })).toBe(false)
     expect(ok({ sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "A"] }] })).toBe(false)
     expect(ok({ sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "B"] }] })).toBe(true)
-    const defs = Object.keys(Diagram.toJsonSchema(Venn).definitions ?? {})
+    const defs = Record.keys(Diagram.toJsonSchema(Venn).definitions ?? {})
     expect(defs).toContain("VennRule")
-    expect(defs.filter((k) => /_\d+$/.test(k))).toEqual([])
+    expect(Array.filter(defs, (k) => /_\d+$/.test(k))).toEqual([])
   })
 })

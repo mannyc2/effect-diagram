@@ -16,25 +16,40 @@ import * as Text from "effect-diagram/Text"
 import * as Types from "effect-diagram/Types"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Xml from "effect/encoding/Xml"
+import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import * as fs from "node:fs"
+import * as String from "effect/String"
+import { files } from "./host.ts"
 
-const corpus = new URL("./corpus/", import.meta.url)
+/** A corpus file: a list of Mermaid texts. */
+const CorpusFile = Schema.fromJsonString(Schema.Array(Schema.String))
+
 /** Each Mermaid text of the corpus, named by its file and index. */
-const texts: ReadonlyArray<readonly [string, string]> = fs.readdirSync(corpus)
-  .filter((name) => /-(docs|real)\.json$/.test(name))
-  .sort()
-  .flatMap((name) =>
-    (JSON.parse(fs.readFileSync(new URL(name, corpus), "utf8")) as ReadonlyArray<string>).map((text, i) =>
-      [`${name.replace(/\.json$/, "")}[${i}]`, text] as const
-    )
+const corpus: Effect.Effect<ReadonlyArray<readonly [string, string]>> = Effect.gen(function*() {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const dir = yield* path.fromFileUrl(new URL("./corpus/", import.meta.url))
+  const names = Array.filter(yield* fs.readDirectory(dir), (name) => /-(docs|real)\.json$/.test(name)).sort()
+  const each = yield* Effect.forEach(
+    names,
+    (name) =>
+      Effect.map(
+        Effect.flatMap(fs.readFileString(path.join(dir, name)), Schema.decodeEffect(CorpusFile)),
+        (texts) => Array.map(texts, (text, i) => [`${String.replace(name, /\.json$/, "")}[${i}]`, text] as const)
+      ),
+    { concurrency: 1 }
   )
-const byName = new Map(Types.all.map((codec) => [codec.diagram.name, codec.diagram] as const))
+  return Array.flatten(each)
+}).pipe(Effect.orDie, Effect.provide(Layer.merge(files, Path.layer)))
+const byName = new Map(Array.map(Types.all, (codec) => [codec.diagram.name, codec.diagram] as const))
 const services = Layer.mergeAll(Layer.succeed(Text.TextMetrics, Text.metricsBuiltin), Text.layerFontsBuiltin)
 
 type Events = ReadonlyArray<Xml.Event>
@@ -60,19 +75,19 @@ const dangling = (events: Events): ReadonlyArray<string> => {
   const refs: Array<readonly [string, string]> = []
   const open: Array<string> = []
   const urls = (where: string, value: string) => {
-    for (const m of value.matchAll(URL_REF)) if (m[1] === undefined) refs.push([where, m[2] ?? ""])
+    for (const m of String.matchAll(value, URL_REF)) if (m[1] === undefined) refs.push([where, m[2] ?? ""])
   }
   for (const e of events) {
     if (e._tag === "StartElement") {
       open.push(e.name)
-      for (const [k, v] of Object.entries(e.attributes)) {
+      for (const [k, v] of Record.toEntries(e.attributes)) {
         const where = `<${e.name} ${k}>`
         if (k === "id") ids.set(v, (ids.get(v) ?? 0) + 1)
-        if ((k === "href" || k === "xlink:href") && e.name !== "a" && e.name !== "image" && v.startsWith("#")) {
-          refs.push([where, v.slice(1)])
+        if ((k === "href" || k === "xlink:href") && e.name !== "a" && e.name !== "image" && String.startsWith(v, "#")) {
+          refs.push([where, String.slice(v, 1)])
         }
         if (k === "aria-labelledby" || k === "aria-describedby") {
-          for (const id of v.split(/\s+/).filter((t) => t !== "")) refs.push([where, id])
+          for (const id of Array.filter(String.split(v, /\s+/), (t) => t !== "")) refs.push([where, id])
         }
         urls(where, v)
       }
@@ -80,8 +95,11 @@ const dangling = (events: Events): ReadonlyArray<string> => {
     else if (e._tag === "Text" && open.at(-1) === "style") urls("<style>", e.text)
   }
   return [
-    ...[...ids].filter(([, n]) => n > 1).map(([id, n]) => `id ${JSON.stringify(id)} ${n} times`),
-    ...refs.filter(([, id]) => !ids.has(id)).map(([where, id]) => `${where} names ${JSON.stringify(id)}, no element`)
+    ...Array.map(Array.filter([...ids], ([, n]) => n > 1), ([id, n]) => `id ${Formatter.format(id)} ${n} times`),
+    ...Array.map(
+      Array.filter(refs, ([, id]) => !ids.has(id)),
+      ([where, id]) => `${where} names ${Formatter.format(id)}, no element`
+    )
   ]
 }
 
@@ -90,8 +108,8 @@ const faultsOf = (svg: string) =>
   Effect.map(Effect.result(decode(svg)), (events) => {
     if (Result.isSuccess(events)) return dangling(events.success)
     const { column = 1, line = 1, message } = events.failure
-    const at = svg.split(/\r\n|\r|\n/)[line - 1] ?? ""
-    return [`${message} near ${JSON.stringify(at.slice(Math.max(0, column - 61), column + 59))}`]
+    const at = String.split(svg, /\r\n|\r|\n/)[line - 1] ?? ""
+    return [`${message} near ${Formatter.format(String.slice(at, Math.max(0, column - 61), column + 59))}`]
   })
 
 /** A grain tile, so the literal text also repeats one (`<feImage href="#…">`) instead of computing noise. */
@@ -106,7 +124,9 @@ const faults = (scene: Scene.Scene, idPrefix?: string) =>
       standalone: yield* Svg.writeSelfContained(scene, { idPrefix })
     }
     const found: Array<string> = []
-    for (const [how, svg] of Object.entries(svgs)) found.push(...(yield* faultsOf(svg)).map((f) => `${how}: ${f}`))
+    for (const [how, svg] of Record.toEntries(svgs)) {
+      found.push(...Array.map(yield* faultsOf(svg), (f) => `${how}: ${f}`))
+    }
     return found
   })
 
@@ -117,7 +137,7 @@ const checked = (name: string, text: string, options: Diagram.DrawOptions = {}) 
     const diagram = Result.isSuccess(read) ? byName.get(read.success.type) : undefined
     if (diagram === undefined || Result.isFailure(read)) return [`${name}: not read`]
     const { scene } = yield* Diagram.drawUnknown(diagram)(read.success.model, options)
-    return (yield* faults(scene)).map((f) => `${name} ${f}`)
+    return Array.map(yield* faults(scene), (f) => `${name} ${f}`)
   })
 
 /** A look that puts the look's gradients, patterns, effects and blends on every kind of part. */
@@ -277,11 +297,16 @@ const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
  * writer escapes a CR (`&#13;`), which XML would read as LF, and in an attribute a tab and an LF too (`&#9;`, `&#10;`),
  * which it would read as spaces.
  */
-const readBack = (s: string): string => s.replace(NOT_XML, "")
+const readBack = (s: string): string => String.replace(s, NOT_XML, "")
 
 /** What a decoded text says: its title, its description, each line of text, and each mark's `data-mark`. */
 const said = (events: Events) => {
-  const out = { title: "", description: "", lines: new Array<string>(), marks: new Array<string>() }
+  const out = {
+    title: "",
+    description: "",
+    lines: new globalThis.Array<string>(),
+    marks: new globalThis.Array<string>()
+  }
   const open: Array<string> = []
   for (const e of events) {
     if (e._tag === "StartElement") {
@@ -303,16 +328,16 @@ const said = (events: Events) => {
 const misread = (w: Words) =>
   Effect.map(Effect.result(decode(Svg.write(sceneOf(w), { idPrefix: w.prefix }))), (events): ReadonlyArray<string> => {
     if (Result.isFailure(events)) return []
-    const ids = [w.id, ...["label", "image", "data", "icon", "line", "dot"].map((s) => `${w.id}#${s}`)]
+    const ids = [w.id, ...Array.map(["label", "image", "data", "icon", "line", "dot"], (s) => `${w.id}#${s}`)]
     const want = {
       title: readBack(w.title || w.token),
       description: readBack(w.description),
-      lines: [w.text, w.label].map((line) => readBack(line)).filter((line) => line !== ""),
-      marks: ids.map((id) => readBack(id)).sort()
+      lines: Array.filter(Array.map([w.text, w.label], (line) => readBack(line)), (line) => line !== ""),
+      marks: Array.map(ids, (id) => readBack(id)).sort()
     }
     const got = said(events.success)
-    return (["title", "description", "lines", "marks"] as const).flatMap((k) => {
-      const [a, b] = [JSON.stringify(k === "marks" ? [...got.marks].sort() : got[k]), JSON.stringify(want[k])]
+    return Array.flatMap(["title", "description", "lines", "marks"] as const, (k) => {
+      const [a, b] = [Formatter.format(k === "marks" ? [...got.marks].sort() : got[k]), Formatter.format(want[k])]
       return a === b ? [] : [`${k} reads ${a}, not ${b}`]
     })
   })
@@ -342,6 +367,7 @@ describe("Svg as XML", () => {
 
   it.effect("every corpus drawing decodes, plain, literal and standing alone: unique ids, references resolved", () =>
     Effect.gen(function*() {
+      const texts = yield* corpus
       expect(texts.length).toBeGreaterThan(400)
       const found = yield* Effect.forEach(texts, ([name, text]) => checked(name, text), { concurrency: 1 })
       expect(found.flat()).toEqual([])
@@ -349,7 +375,7 @@ describe("Svg as XML", () => {
 
   it.effect("so does each type's first corpus drawing in a look that paints its parts with defs, effects and blends", () =>
     Effect.gen(function*() {
-      const firsts = texts.filter(([name]) => name.endsWith("[0]"))
+      const firsts = Array.filter(yield* corpus, ([name]) => String.endsWith(name, "[0]"))
       const found = yield* Effect.forEach(firsts, ([name, text]) => checked(name, text, { look: dressed }), {
         concurrency: 1
       })
@@ -392,14 +418,18 @@ describe("Svg as XML", () => {
       const scene = (ids: ReadonlyArray<string>): Scene.Scene => ({
         ...Scene.overlay(Scene.empty(100, 100), [
           rect("grainy", { fill: "sky", effect: "grain" }),
-          ...ids.map((id) => rect(id, { fill: "#888" }))
+          ...Array.map(ids, (id) => rect(id, { fill: "#888" }))
         ]),
         defs: { fills: { sky }, effects: { grain } }
       })
       // The ids the writer makes for its gradient and grain, and marks called by each of them.
-      const made = [...Svg.write(scene([]), { idPrefix: "", noise: () => TILE }).matchAll(/ id="([^"]+)"/g)]
-        .map((m) => m[1] ?? "")
-      const named = made.filter((id) => !id.startsWith("grainy")).map((id) => id.replace(/^:/, ""))
+      const made = Array.map([
+        ...String.matchAll(Svg.write(scene([]), { idPrefix: "", noise: () => TILE }), / id="([^"]+)"/g)
+      ], (m) => m[1] ?? "")
+      const named = Array.map(
+        Array.filter(made, (id) => !String.startsWith(id, "grainy")),
+        (id) => String.replace(id, /^:/, "")
+      )
       expect(named.length).toBeGreaterThan(2)
       expect(named).toEqual(expect.arrayContaining(["title", "noise-0"]))
       expect(yield* faults(scene(named), "")).toEqual([])

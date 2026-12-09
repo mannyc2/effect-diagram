@@ -5,7 +5,10 @@ import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 
 const edge: Scene.Outline = { points: [130, 30, 150, 30, 180, 30, 200, 30], closed: false }
 
@@ -97,15 +100,15 @@ const drawing = (n: number, look: Look.Look, family: string, author: string, sec
 /** Every rule on a page, keyed by its at-rule context and selector. */
 const rulesOf = (page: string): Array<readonly [string, string]> => {
   const out: Array<readonly [string, string]> = []
-  for (const [, css = ""] of page.matchAll(/<style>([\s\S]*?)<\/style>/g)) {
+  for (const [, css = ""] of String.matchAll(page, /<style>([\s\S]*?)<\/style>/g)) {
     const stack: Array<string> = []
     let buffer = ""
     for (const ch of css) {
-      if (ch === "{") [stack[stack.length], buffer] = [buffer.trim(), ""]
+      if (ch === "{") [stack[stack.length], buffer] = [String.trim(buffer), ""]
       else if (ch === "}") {
         const selector = stack.pop() ?? ""
-        if (!selector.startsWith("@") || buffer.trim() !== "") {
-          out.push([[...stack, selector].join(" | "), buffer.trim()])
+        if (!String.startsWith(selector, "@") || String.trim(buffer) !== "") {
+          out.push([Array.join([...stack, selector], " | "), String.trim(buffer)])
         }
         buffer = ""
       } else buffer += ch
@@ -116,12 +119,12 @@ const rulesOf = (page: string): Array<readonly [string, string]> => {
 const collisions = (page: string): Array<string> => {
   const bodies = new Map<string, Set<string>>()
   for (const [selector, body] of rulesOf(page)) bodies.set(selector, (bodies.get(selector) ?? new Set()).add(body))
-  return [...bodies].filter(([, b]) => b.size > 1).map(([selector]) => selector)
+  return Array.map(Array.filter([...bodies], ([, b]) => b.size > 1), ([selector]) => selector)
 }
 const duplicateIds = (page: string): Array<string> => {
   const seen = new Set<string>()
   const twice = new Set<string>()
-  for (const [, id = ""] of page.matchAll(/\sid="([^"]+)"/g)) (seen.has(id) ? twice : seen).add(id)
+  for (const [, id = ""] of String.matchAll(page, /\sid="([^"]+)"/g)) (seen.has(id) ? twice : seen).add(id)
   return [...twice]
 }
 
@@ -142,7 +145,7 @@ describe("a page of twelve drawings", () => {
     Svg.write(same, { idPrefix: "first-" }),
     Svg.write(same, { idPrefix: "second-" })
   ]
-  const page = drawn.join("\n")
+  const page = Array.join(drawn, "\n")
 
   it("has no class collisions and no duplicate ids", () => {
     expect(collisions("<style>.x{fill:red}</style><style>.x{fill:blue}</style>")).toEqual([".x"])
@@ -154,7 +157,7 @@ describe("a page of twelve drawings", () => {
   it("labels each drawing by its own title and description", () => {
     for (const svg of drawn) {
       const [, labels = ""] = /aria-labelledby="([^"]+)"/.exec(svg) ?? []
-      for (const id of labels.split(" ")) expect(svg).toContain(` id="${id}"`)
+      for (const id of String.split(labels, " ")) expect(svg).toContain(` id="${id}"`)
     }
     expect(drawn[10]).toContain(`<title id="first-:title">Drawing 10</title>`)
   })
@@ -174,12 +177,15 @@ describe("a page of twelve drawings", () => {
   })
 
   it("carries font data only when asked", () => {
-    expect(drawn.filter((svg) => svg.includes("base64"))).toHaveLength(1)
+    expect(Array.filter(drawn, (svg) => String.includes(svg, "base64"))).toHaveLength(1)
     expect(drawn[6]).toContain(`@font-face{font-family:"Geist ED";src:url("data:font/woff2;base64,`)
     const linked = { ...drawing(0, Look.standard, "Geist ED", "red") }
     const withUrl = {
       ...linked,
-      marks: linked.marks.map((m) => (m._tag === "Text" ? { ...m, font: { ...m.font, src: "/fonts/geist.woff2" } } : m))
+      marks: Array.map(
+        linked.marks,
+        (m) => (m._tag === "Text" ? { ...m, font: { ...m.font, src: "/fonts/geist.woff2" } } : m)
+      )
     }
     expect(Svg.write(withUrl)).toContain(`src:url("/fonts/geist.woff2");font-weight:400 600`)
   })
@@ -262,7 +268,7 @@ describe("Svg.toCss and Svg.responsive", () => {
     ], { idPrefix: "r-" })
     expect(html).toContain("@container (width < 600px)")
     expect(html).toContain("@container (min-width:600px)")
-    expect(html.match(/<svg /g)).toHaveLength(2)
+    expect(Option.getOrNull(String.match(html, /<svg /g))).toHaveLength(2)
     expect(duplicateIds(html)).toEqual([])
     expect(collisions(html)).toEqual([])
   })
@@ -339,7 +345,7 @@ describe("Svg.toCss and Svg.responsive", () => {
       { from: 0, scene: same },
       { from: 600, scene: same }
     ])
-    expect(resp.match(/<svg /g)).toHaveLength(2)
+    expect(Option.getOrNull(String.match(resp, /<svg /g))).toHaveLength(2)
     expect(duplicateIds(resp)).toEqual([])
   })
 })
@@ -382,7 +388,9 @@ describe("Svg.write for renderers (Frames)", () => {
     const dark = Svg.write(tinted, { colorMode: "literal", scheme: "dark" })
     expect(dark).toContain(`fill="${surface?.dark ?? surface?.light}"`)
     // Each mark's look is the same as with variables: the same elements, the colours moved into attributes.
-    expect(Svg.write(tinted).match(/<rect/g)).toHaveLength(light.match(/<rect/g)?.length ?? 0)
+    expect(Option.getOrNull(String.match(Svg.write(tinted), /<rect/g))).toHaveLength(
+      Option.getOrNull(String.match(light, /<rect/g))?.length ?? 0
+    )
   })
 
   it("writes a map's turn and scale to a millionth and its move to a hundredth of a px", () => {

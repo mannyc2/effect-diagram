@@ -5,8 +5,10 @@ import * as Testing from "effect-diagram/testing"
 import { C4Diagram } from "effect-diagram/types/c4"
 import type { Model_ as Model } from "effect-diagram/types/c4"
 import { mermaid } from "effect-diagram/types/c4/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import docs from "./corpus/c4-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -14,12 +16,12 @@ const td = new TestDiagram.Asserts(C4Diagram, mermaid)
 const reading = td.reading()
 const read = (text: string): Model => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440, layout: Model["layout"] = undefined) =>
+const draw = (model: Model, width = 1440, layout?: Model["layout"]) =>
   td.drawing().succeedEffect({ ...model, ...(layout && { layout }) }, { width })
 const laws = td.laws()
 const { box } = TestDiagram.Asserts
 const centre = (scene: Scene.Scene, id: string) => {
-  const b = Scene.bounds(scene.marks.filter((m) => m.id === id))
+  const b = Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
   return [b.x + b.width / 2, b.y + b.height / 2] as const
 }
 
@@ -75,7 +77,7 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
       { when: { ids: ["relations/user->web"] }, set: { stroke: "red" } }
     ])
     // What the model has no room for is said, not dropped silently.
-    expect(problems.map((p) => [p.code, p.message])).toEqual([
+    expect(Array.map(problems, (p) => [p.code, p.message])).toEqual([
       ["lossy", "RelIndex's tags \"x\" is not kept"],
       ["lossy", "UpdateRelStyle's offsetX \"5\" is not kept"]
     ])
@@ -85,35 +87,38 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
       "C4Context\n  System_Boundary(b, \"B\")",
       "C4Context\n  Boundary(b, \"B\") {\n    Person(a, \"A\")"
     ]
-    expect(refused.filter((text) => Result.isSuccess(Mermaid.read([mermaid])(text)))).toEqual([])
+    expect(Array.filter(refused, (text) => Result.isSuccess(Mermaid.read([mermaid])(text)))).toEqual([])
   })
 
   it.effect("puts each frame's elements in rows, then its boundaries, and says what does not fit", () =>
     Effect.gen(function*() {
       // #2: the boundary's four to a row, its fifth under its first; the boundary under the top's row of three.
       const { scene } = yield* draw(read(docs[2] ?? ""))
+      // A tuple of the six centres, so each is there by its type and the checks need no fallback.
+      const of = (id: string) => centre(scene, `elements/${id}`)
       const [email, customer, spa, web, db, api] = [
-        "email_system",
-        "customer",
-        "spa",
-        "web_app",
-        "database",
-        "backend_api"
-      ]
-        .map((id) => centre(scene, `elements/${id}`))
-      expect(customer?.[1]).toBeCloseTo(email?.[1] ?? NaN)
-      expect(spa?.[1]).toBeGreaterThan(customer?.[1] ?? NaN)
-      expect(web?.[1]).toBeCloseTo(spa?.[1] ?? NaN)
-      expect(db?.[1]).toBeCloseTo(spa?.[1] ?? NaN)
-      expect(api?.[0]).toBeCloseTo(spa?.[0] ?? NaN)
-      expect(api?.[1]).toBeGreaterThan(spa?.[1] ?? NaN)
+        of("email_system"),
+        of("customer"),
+        of("spa"),
+        of("web_app"),
+        of("database"),
+        of("backend_api")
+      ] as const
+      expect(customer[1]).toBeCloseTo(email[1])
+      expect(spa[1]).toBeGreaterThan(customer[1])
+      expect(web[1]).toBeCloseTo(spa[1])
+      expect(db[1]).toBeCloseTo(spa[1])
+      expect(api[0]).toBeCloseTo(spa[0])
+      expect(api[1]).toBeGreaterThan(spa[1])
       const found: Array<string> = []
       for (const width of [390, 768, 1440]) {
         for (const [k, text] of docs.entries()) {
           const { problems } = yield* draw(read(text), width)
           found.push(
-            ...problems.filter((p) => !["form-changed", "moved-label", "low-contrast"].includes(p.code))
-              .map((p) => `#${k}@${width} ${p.code}`)
+            ...Array.map(
+              Array.filter(problems, (p) => !["form-changed", "moved-label", "low-contrast"].includes(p.code)),
+              (p) => `#${k}@${width} ${p.code}`
+            )
           )
         }
       }
@@ -122,15 +127,16 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
       // its own fill, the lines an author paints blue under 3:1 on the dark scheme's grounds, and the words they colour
       // on a relation (`textColor`, which the graph kit dropped before the look's rules were painted in one place).
       const rels = (k: number) => [
-        ...["customerA->SystemAA", "SystemAA->SystemE", "SystemAA->SystemC"].map((r) =>
-          `#${k} relations/${r}#label (blue) on #111418 in dark is 2.15:1, under 4.5:1`
+        ...Array.map(
+          ["customerA->SystemAA", "SystemAA->SystemE", "SystemAA->SystemC"],
+          (r) => `#${k} relations/${r}#label (blue) on #111418 in dark is 2.15:1, under 4.5:1`
         ),
         `#${k} relations/SystemC->customerA#label (red) on #ffffff in light is 4.00:1, under 4.5:1`
       ]
       const low: Array<string> = []
       for (const [k, text] of docs.entries()) {
         const { problems } = yield* draw(read(text), 390)
-        low.push(...problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
+        low.push(...Array.flatMap(problems, (p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
       }
       expect(low).toEqual([
         "#0 relations/customerA->SystemAA (blue) on #161a1f in dark is 2.03:1, under 3:1",
@@ -143,8 +149,9 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
         "#1 relations/SystemAA->SystemC (blue) on #1d2228 in dark is 1.86:1, under 3:1",
         "#1 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1",
         ...rels(1),
-        ...["c1->c2", "c2->c3", "c3->c4"].map((r) =>
-          `#4 relations/${r}#label (red) on #ffffff in light is 4.00:1, under 4.5:1`
+        ...Array.map(
+          ["c1->c2", "c2->c3", "c3->c4"],
+          (r) => `#4 relations/${r}#label (red) on #ffffff in light is 4.00:1, under 4.5:1`
         )
       ])
     }))
@@ -155,8 +162,8 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
       const found: Array<readonly [string, number, Array<string>]> = []
       for (const engine of ["manual", "layered", "grid"]) {
         const { problems, scene } = yield* draw(model, 1440, { engine })
-        const drawn = scene.marks.filter((m) => m.role === "node" && m.id.startsWith("elements/")).length
-        found.push([engine, drawn, problems.filter((p) => p.severity !== "info").map((p) => p.code)])
+        const drawn = Array.filter(scene.marks, (m) => m.role === "node" && String.startsWith(m.id, "elements/")).length
+        found.push([engine, drawn, Array.map(Array.filter(problems, (p) => p.severity !== "info"), (p) => p.code)])
       }
       expect(found).toEqual([["manual", 8, []], ["layered", 8, []], ["grid", 8, []]])
     }))
@@ -193,13 +200,19 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
   Rel(reader, lib, "Views")`)
       // A line's points strictly inside a card it does not join (3 px in from the card's edges).
       const through = (scene: Scene.Scene) => {
-        const cards = scene.marks.filter((m) => m.role === "node" && m.part !== undefined && !m.id.includes("#"))
-        return scene.marks.flatMap((line) => {
-          if (line._tag !== "Path" || line.role !== "edge" || line.id.includes("#")) return []
+        const cards = Array.filter(
+          scene.marks,
+          (m) => m.role === "node" && m.part !== undefined && !String.includes(m.id, "#")
+        )
+        return Array.flatMap(scene.marks, (line) => {
+          if (line._tag !== "Path" || line.role !== "edge" || String.includes(line.id, "#")) return []
           const q = line.outline.points
-          return cards.flatMap((card) => {
+          return Array.flatMap(cards, (card) => {
             const b = Scene.bounds([card])
-            if (line.id.split("/")[1]?.split("->").some((end) => card.part === `elements/${end}`)) return []
+            const ends = String.split(line.id, "/")[1]
+            if (ends !== undefined && Array.some(String.split(ends, "->"), (end) => card.part === `elements/${end}`)) {
+              return []
+            }
             for (let i = 0; i + 7 < q.length; i += 6) {
               for (let k = 1; k < 20; k++) {
                 const [t, u] = [k / 20, 1 - k / 20]

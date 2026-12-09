@@ -3,7 +3,11 @@ import * as Testing from "effect-diagram/testing"
 import { ErDiagram } from "effect-diagram/types/er"
 import type { Model_ as Model } from "effect-diagram/types/er"
 import { mermaid } from "effect-diagram/types/er/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/er-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -81,7 +85,7 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
   outer ||--|| later : y`)
     expect(m.entities).toEqual([{ id: "C", frame: "outer" }, { id: "A", frame: "inner" }, { id: "B", frame: "inner" }])
     expect(m.frames).toEqual([{ id: "outer", label: "The outside" }, { id: "inner", parent: "outer" }, { id: "later" }])
-    expect(m.relationships.map((r) => [r.from, r.to])).toEqual([["A", "B"], ["outer", "later"]])
+    expect(Array.map(m.relationships, (r) => [r.from, r.to])).toEqual([["A", "B"], ["outer", "later"]])
     expect(m.layout).toEqual({ direction: "LR", rules: [{ _tag: "Group", group: "outer", direction: "TB" }] })
   })
 
@@ -89,7 +93,8 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
     Effect.gen(function*() {
       const { scene, problems } = yield* draw(read(docs[11] ?? ""))
       expect(problems).toEqual([])
-      const ends = (end: string) => scene.marks.filter((k) => k.id.startsWith(`relationships/CAR->NAMED-DRIVER#${end}`))
+      const ends = (end: string) =>
+        Array.filter(scene.marks, (k) => String.startsWith(k.id, `relationships/CAR->NAMED-DRIVER#${end}`))
       // A foot and a ring for zero or more at NAMED-DRIVER, two bars for exactly one at CAR.
       expect([ends("head").length, ends("tail").length]).toEqual([2, 1])
       // At 390 px #11's attribute tables stay side by side and scroll, reported (today's draws 691 px).
@@ -98,7 +103,7 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
       for (const width of [390, 768, 1440]) {
         for (const [i, text] of docs.entries()) {
           const { problems: ps } = yield* draw(read(text), width)
-          found.push(...ps.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`))
+          found.push(...Array.map(Array.filter(ps, (p) => !told.includes(p.code)), (p) => `#${i}@${width} ${p.code}`))
         }
       }
       expect(found).toEqual(["#11@390 scrolls"])
@@ -108,7 +113,7 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
       const low: Array<string> = []
       for (const [k, text] of docs.entries()) {
         const { problems: ps } = yield* draw(read(text), 390)
-        low.push(...ps.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
+        low.push(...Array.flatMap(ps, (p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
       }
       expect(low).toEqual([
         "#20 entities/id2 (#f66) on #ffffff in light is 2.86:1, under 3:1",
@@ -129,7 +134,7 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
     string stop_name
     string parent_station FK
   }`))
-      const mark = (id: string) => scene.marks.find((m) => m.id === id)
+      const mark = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
       const loop = mark("relationships/STOP->STOP")
       const back = mark("relationships/STOP->STOP#back")
       const box = mark("entities/STOP")
@@ -141,7 +146,7 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
       const mid = (i: number) => ((p[i] ?? 0) + 3 * (p[i + 2] ?? 0) + 3 * (p[i + 4] ?? 0) + (p[i + 6] ?? 0)) / 8
       expect(p.length).toBe(8)
       expect(mid(0)).toBeGreaterThan(box.x + box.width)
-      expect([back.x - mid(0), back.y + back.height / 2 - mid(1)].map((n) => Math.round(n))).toEqual([6, 0])
+      expect(Array.map([back.x - mid(0), back.y + back.height / 2 - mid(1)], (n) => Math.round(n))).toEqual([6, 0])
     }))
 
   it("writes what it reads", () => {
@@ -182,20 +187,25 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
       )
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-      const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
-      const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
-      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
-      const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
-      const xs = scene.marks.flatMap((m) =>
-        m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
+      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
+      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const xs = Array.flatMap(
+        scene.marks,
+        (m) => m._tag === "Path" && m.role === "edge" ? Array.filter(m.outline.points, (_, i) => i % 2 === 0) : []
       )
-      expect(Math.max(...xs)).toBeGreaterThan(right)
-      const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+      expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
+      const drawn = Array.flatMap(
+        scene.marks,
+        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+      )
       for (
-        const word
-          of "CUSTOMER CUSTOMER-ORDER ORDER-LINE PRODUCT-ITEM SALES-INVOICE POSTAL-ADDRESS CARD-PAYMENT SUPPORT-TICKET places contains names receives has makes opens"
-            .split(" ")
+        const word of String.split(
+          "CUSTOMER CUSTOMER-ORDER ORDER-LINE PRODUCT-ITEM SALES-INVOICE POSTAL-ADDRESS CARD-PAYMENT SUPPORT-TICKET places contains names receives has makes opens",
+          " "
+        )
       ) expect(drawn).toContain(word)
     }))
 })

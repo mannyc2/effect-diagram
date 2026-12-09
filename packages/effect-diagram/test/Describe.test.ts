@@ -40,9 +40,13 @@ import { UseCaseDiagram } from "effect-diagram/types/usecase"
 import { Venn } from "effect-diagram/types/venn"
 import { Wardley } from "effect-diagram/types/wardley"
 import { XyChart } from "effect-diagram/types/xychart"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
 
 const TYPES: ReadonlyArray<Diagram.Any> = [
@@ -101,29 +105,30 @@ describe("Diagram.describe", () => {
   })
 
   it("names four labels, an id where a part has none, and counts the rest", () => {
-    const nodes = ["a", "b", "c", "d", "e", "f"].map((
+    const nodes = Array.map(["a", "b", "c", "d", "e", "f"], (
       id,
       i
-    ) => (i % 2 === 0 ? { id, label: id.toUpperCase() } : { id }))
+    ) => (i % 2 === 0 ? { id, label: String.toUpperCase(id) } : { id }))
     expect(Diagram.describe(Toy)({ nodes, edges: [{ from: "a", to: "b" }] })).toBe(
       "A toy diagram of 6 nodes and 1 edge: A; b; C; d and 2 more."
     )
     expect(Diagram.describe(Toy)({ nodes: [], edges: [] })).toBe("A toy diagram with no parts.")
   })
 
-  it("names a sequence's message ends by the participants' names, as the drawing shows them", () => {
-    // cli-describe (lane fixes-e): the PKCE sequence's messages were heard as `U to C`, the participants' ids.
-    const model = {
-      participants: [{ id: "U", label: "User" }, { id: "C", label: "Client app" }, { id: "S" }],
-      steps: [
-        { type: "message", from: "U", to: "C", text: "Sign in" },
-        { type: "message", from: "C", to: "S", text: "Authorize" }
-      ]
-    }
-    expect(Diagram.describe(Sequence)(Schema.decodeUnknownSync(Sequence)(model))).toBe(
-      "A sequence of 2 messages between 3 participants (User, Client app, S), starting: User to Client app: Sign in; Client app to S: Authorize."
-    )
-  })
+  it.effect("names a sequence's message ends by the participants' names, as the drawing shows them", () =>
+    Effect.gen(function*() {
+      // cli-describe (lane fixes-e): the PKCE sequence's messages were heard as `U to C`, the participants' ids.
+      const model = {
+        participants: [{ id: "U", label: "User" }, { id: "C", label: "Client app" }, { id: "S" }],
+        steps: [
+          { type: "message", from: "U", to: "C", text: "Sign in" },
+          { type: "message", from: "C", to: "S", text: "Authorize" }
+        ]
+      }
+      expect(Diagram.describe(Sequence)(yield* Schema.decodeEffect(Sequence)(model))).toBe(
+        "A sequence of 2 messages between 3 participants (User, Client app, S), starting: User to Client app: Sign in; Client app to S: Authorize."
+      )
+    }))
 
   it("takes the model's own description first, then the type's hook", () => {
     const Hooked = Diagram.make(Model, { ...options, describe: (m) => `${m.nodes.length} steps` })
@@ -143,10 +148,10 @@ describe("Diagram.describe", () => {
           expect(drawn.scene.description, type.name).not.toBe("")
           expect(Diagram.describe(type)(type.guide.example), type.name).toBe(drawn.scene.description)
           // Every model takes a description, which the scene says as given.
-          const encoded = Schema.encodeSync(type)(type.guide.example)
+          const encoded = yield* Schema.encodeEffect(type)(type.guide.example)
           const said = Result.getOrThrow(Diagram.check(type)({ ...encoded, description: "Said by its author." }))
           expect([said.description, Diagram.describe(type)(said)], type.name).toEqual(
-            Array(2).fill("Said by its author.")
+            globalThis.Array(2).fill("Said by its author.")
           )
           expect((yield* Diagram.draw(type)(said)).scene.description, type.name).toBe("Said by its author.")
         }
@@ -157,7 +162,7 @@ describe("Diagram.describe", () => {
   it("says each count with a word that agrees with it, of every type's guide example and of one of each part", () => {
     // The guide example with each list of parts cut to its first, and to its last: one step, one line, one leaf.
     const cut = (model: unknown, end: (parts: Array<unknown>) => Array<unknown>) =>
-      Object.fromEntries(Object.entries(model ?? {}).map(([k, v]) => [k, Array.isArray(v) ? end(v) : v]))
+      Record.fromEntries(Array.map(Record.toEntries(model ?? {}), ([k, v]) => [k, Array.isArray(v) ? end(v) : v]))
     // Each count word, one and many, as the types give them (no English rule makes a plural here).
     // dprint-ignore: a table, a few forms per line
     const forms: ReadonlyArray<readonly [string, string]> = [
@@ -176,14 +181,17 @@ describe("Diagram.describe", () => {
     ]
     // A count and the word it counts ("2 use cases", "1 bar series"); "scored 1 to 5", "0 at the middle" count nothing.
     const counts = (text: string) => [
-      ...text.matchAll(/(?<![\w.,:-])(\d+) (?!(?:to|of|in|on|and|or|at)\b)((?:bar|line) series|use cases?|[a-z]+)/g)
+      ...String.matchAll(
+        text,
+        /(?<![\w.,:-])(\d+) (?!(?:to|of|in|on|and|or|at)\b)((?:bar|line) series|use cases?|[a-z]+)/g
+      )
     ]
-    const [wrong, unknown] = [new Array<string>(), new Array<string>()]
+    const [wrong, unknown] = [new globalThis.Array<string>(), new globalThis.Array<string>()]
     for (const type of TYPES) {
       const example = type.guide.example
       for (const model of [example, cut(example, (v) => v.slice(0, 1)), cut(example, (v) => v.slice(-1))]) {
         for (const [all, n, word] of counts(Diagram.describe(type)(model))) {
-          const form = forms.find(([one, many]) => word === one || word === many)
+          const form = Option.getOrUndefined(Array.findFirst(forms, ([one, many]) => word === one || word === many))
           // No "1 sections", no "2 section": the word for 1 with 1, the word for many with any other number.
           if (form === undefined) unknown.push(`${type.name}: ${all}`)
           else if (word !== form[n === "1" ? 0 : 1]) wrong.push(`${type.name}: ${all}`)

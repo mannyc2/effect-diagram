@@ -7,8 +7,11 @@ import { GitGraph, plan } from "effect-diagram/types/gitgraph"
 import type { Model_ as Model } from "effect-diagram/types/gitgraph"
 import { drawable } from "effect-diagram/types/gitgraph/draw"
 import { mermaid } from "effect-diagram/types/gitgraph/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import docs from "./corpus/git-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -20,7 +23,7 @@ const write = td.writing().succeed
 const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
-const mark = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id)
+const mark = (scene: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
 const { box, codes, lines } = TestDiagram.Asserts
 const corpus: ReadonlyArray<string> = docs
 const served = Layer.merge(Agent.refs(), Diagram.register([mermaid]))
@@ -48,7 +51,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   it("renames main for mainBranchName, and sorts lanes by order, mainBranchOrder, then Mermaid's 0.1, 0.2", () => {
     const metro = read(corpus[14] ?? "")
     expect(metro.branches[0]).toEqual({ id: "MetroLine1" })
-    expect(metro.commits.filter((c) => c.branch === "MetroLine1").length).toBe(10)
+    expect(Array.filter(metro.commits, (c) => c.branch === "MetroLine1").length).toBe(10)
     expect(plan(read(corpus[16] ?? "")).lanes).toEqual(["test2", "test3", "test4", "main", "test1"])
     expect(plan(read(corpus[15] ?? "")).lanes).toEqual(["main", "test3", "test2", "test1"])
   })
@@ -56,8 +59,8 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   it("keeps a Mermaid id that is no id as a label, a repeated one as a second commit, a slashed name as a name", () => {
     const eleven = read(corpus[11] ?? "")
     expect(eleven.commits[0]).toEqual({ id: "feat-api-...", label: "feat(api): ...", branch: "main" })
-    const bostons = read(corpus[14] ?? "").commits.filter((c) => (c.label ?? c.id) === "Boston")
-    expect(bostons.map((c) => c.id)).toEqual(["Boston", "Boston-2"])
+    const bostons = Array.filter(read(corpus[14] ?? "").commits, (c) => (c.label ?? c.id) === "Boston")
+    expect(Array.map(bostons, (c) => c.id)).toEqual(["Boston", "Boston-2"])
     const m = read("gitGraph\n  commit\n  branch \"feature/login\"\n  commit msg: \"Add the form\"")
     expect(m.branches[1]).toEqual({ id: "feature-login", name: "feature/login", from: "main" })
     expect(m.commits[1]).toEqual({ branch: "feature-login", message: "Add the form" })
@@ -92,12 +95,12 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
     ) {
       const { model, problems } = readAll(text)
       expect(model).toBeUndefined()
-      expect(problems.find((p) => p.severity === "error")?.span?.line).toBe(2)
+      expect(Option.getOrUndefined(Array.findFirst(problems, (p) => p.severity === "error"))?.span?.line).toBe(2)
     }
     const r = readAll(
       "---\nconfig:\n  gitGraph:\n    rotateCommitLabel: true\n    showBranches: false\n---\ngitGraph\n  commit"
     )
-    expect([td.isModel(r.model) ? r.model.showBranches : undefined, r.problems.map((p) => p.message)]).toEqual([
+    expect([td.isModel(r.model) ? r.model.showBranches : undefined, Array.map(r.problems, (p) => p.message)]).toEqual([
       false,
       ["front matter config.gitGraph.rotateCommitLabel is not kept"]
     ])
@@ -152,8 +155,8 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
         { branch: "b", pick: "a", parent: "c" }
       ]
     }
-    const found = drawable.lint?.flatMap((l) => l(m)) ?? []
-    expect(found.map((p) => [p.code, p.at])).toEqual([
+    const found = Array.flatMap(drawable.lint ?? [], (l) => l(m))
+    expect(Array.map(found, (p) => [p.code, p.at])).toEqual([
       ["gitGraph/refused", "/branches/b/at"],
       ["gitGraph/refused", "/commits/d/merge"],
       ["gitGraph/refused", "/commits/#3/pick"],
@@ -165,9 +168,9 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
     Effect.gen(function*() {
       const unmade = "gitGraph\n  commit\n  checkout zz\n  checkout main\n  commit"
       const said = readAll(unmade).problems
-      expect(said.map((p) => [p.code, p.severity, p.span?.line])).toEqual([["gitGraph/refused", "warning", 3]])
+      expect(Array.map(said, (p) => [p.code, p.severity, p.span?.line])).toEqual([["gitGraph/refused", "warning", 3]])
       const twice = "gitGraph\n  commit id: \"a\"\n  branch b\n  commit id: \"a\""
-      expect(Diagram.problems(GitGraph)(read(twice)).map((p) => [p.code, p.severity, p.at, p.fix])).toEqual([
+      expect(Array.map(Diagram.problems(GitGraph)(read(twice)), (p) => [p.code, p.severity, p.at, p.fix])).toEqual([
         ["gitGraph/same-id", "warning", "/commits/a-2", [{ op: "remove", path: "/commits/a-2/label" }]]
       ])
       for (const [text, code] of [[unmade, "gitGraph/refused"], [twice, "gitGraph/same-id"]] as const) {
@@ -175,14 +178,14 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
         expect([checked.ok, codes(checked.problems)]).toEqual([true, [code]])
       }
       // A checkout of the main branch's own name, and a name a commit is then made on, say nothing more.
-      expect(readAll(corpus[14] ?? "").problems.filter((p) => p.severity !== "info")).toEqual([])
+      expect(Array.filter(readAll(corpus[14] ?? "").problems, (p) => p.severity !== "info")).toEqual([])
       expect(codes(readAll("gitGraph\n  commit\n  checkout zz\n  commit").problems)).toEqual(["dangling-ref"])
     }))
 
   it("checks out the main branch by its own name, renamed or not, with nothing after, as Mermaid does; refuses others", () => {
     const front = (name: string) => `---\nconfig:\n  gitGraph:\n    mainBranchName: ${name}\n---\n`
     const said = (text: string) =>
-      readAll(text).problems.flatMap((p) => p.severity === "info" ? [] : [[p.code, p.span?.line]])
+      Array.flatMap(readAll(text).problems, (p) => p.severity === "info" ? [] : [[p.code, p.span?.line]])
     const lines = "gitGraph\n  commit\n  branch dev\n  commit\n  checkout "
     expect(said(`${lines}main`)).toEqual([])
     expect(said(`${front("trunk")}${lines}trunk`)).toEqual([])
@@ -195,7 +198,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
     })
   })
 
-  const inputs = corpus.map(read)
+  const inputs = Array.map(corpus, read)
 
   it.effect("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () =>
     Effect.gen(function*() {
@@ -203,9 +206,11 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
         for (const width of [390, 768, 1440]) {
           const { scene, problems } = yield* draw(m, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
-          if (scene.marks.some((k) => k._tag === "Text")) expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
-          expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          if (Array.some(scene.marks, (k) => k._tag === "Text")) {
+            expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
+          }
+          expect(Array.filter(problems, (p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
         }
       }
     }))
@@ -217,9 +222,9 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
         const m = inputs[9] ?? { branches: [], commits: [] }
         const { scene, problems } = yield* draw(m, 390)
         expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["form-changed"]])
-        const dots = m.commits.map((_, i) => box(scene, `commits/${plan(m).keys[i]}/dot`))
-        expect(dots.every((d, i) => i === 0 || d.y > (dots[i - 1]?.y ?? 0))).toBe(true)
-        const lanes = Math.max(...dots.map((d) => d.x + d.width))
+        const dots = Array.map(m.commits, (_, i) => box(scene, `commits/${plan(m).keys[i]}/dot`))
+        expect(Array.every(dots, (d, i) => i === 0 || d.y > (dots[i - 1]?.y ?? 0))).toBe(true)
+        const lanes = Number.ReducerMax.combineAll(Array.map(dots, (d) => d.x + d.width))
         expect(box(scene, "commits/ZERO/label").x).toBeGreaterThan(lanes)
         expect(box(scene, "commits/TWO/chip/0").x).toBeGreaterThan(lanes)
         expect(mark(scene, "commits/TWO/chip/0")).toMatchObject({ part: "branches/main", lines: ["main"] })
@@ -259,11 +264,11 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
       }
       for (const width of [320, 390]) {
         const { scene, problems } = yield* draw(flow, width)
-        expect([scene.fit.form, problems.filter((p) => p.code === "scrolls")]).toEqual(["narrow", []])
+        expect([scene.fit.form, Array.filter(problems, (p) => p.code === "scrolls")]).toEqual(["narrow", []])
         expect(scene.width).toBeLessThanOrEqual(width)
         const label = mark(scene, "commits/abbe5d6/label")
         const lines = label?._tag === "Text" ? label.lines : []
-        expect([lines.length > 1, lines.join(" ")]).toEqual([true, "abbe5d6 Fixed severe production problem"])
+        expect([lines.length > 1, Array.join(lines, " ")]).toEqual([true, "abbe5d6 Fixed severe production problem"])
       }
     }))
 
@@ -275,7 +280,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
       expect(x(together, 2)).toBe(x(together, 4))
       const apart = (yield* draw(m, 1440)).scene
       expect(x(apart, 2)).toBeLessThan(x(apart, 4))
-      expect(together.marks.filter((k) => k._tag === "Text")).toEqual([])
+      expect(Array.filter(together.marks, (k) => k._tag === "Text")).toEqual([])
       const shown = (yield* draw({ ...m, showBranches: true, showCommitLabel: true }, 1440)).scene
       expect(mark(shown, "branches/hotfix/name")).toBeDefined()
       expect(mark(shown, "commits/ash/label")).toBeDefined()
@@ -294,7 +299,9 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
       })
       expect(y(gapped.scene, "develop") - y(gapped.scene, "main")).toBeCloseTo(120, 0)
       const pinned = yield* draw(m, 1440, { rules: [{ _tag: "Pin", part: "A", x: 0 }] })
-      expect(pinned.problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/layout/rules/0"])
+      expect(Array.map(Array.filter(pinned.problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
+        "/layout/rules/0"
+      ])
     }))
 
   it.effect("draws a merge as a ring, a reversal crossed, a highlight square, and a pick's line from what it copies", () =>
@@ -332,8 +339,10 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
           "danger",
           expect.objectContaining({ stroke: "danger", dash: [2, 2] })
         ])
-        expect(scene.marks.filter((k) => k.part === "commits/c")).toEqual([])
-        expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/icon"])
+        expect(Array.filter(scene.marks, (k) => k.part === "commits/c")).toEqual([])
+        expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
+          "/look/rules/0/set/icon"
+        ])
       })
   )
 
@@ -345,9 +354,9 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
     }))
 
   it("keeps branch declaration order past the 10th branch when order is omitted", () => {
-    const names = ["main", ...Array.from({ length: 12 }, (_, i) => `b${i + 1}`)]
+    const names = ["main", ...globalThis.Array.from({ length: 12 }, (_, i) => `b${i + 1}`)]
     const m: Model = {
-      branches: names.map((id, i) => (i === 0 ? { id } : { id, from: "main" })),
+      branches: Array.map(names, (id, i) => (i === 0 ? { id } : { id, from: "main" })),
       commits: [{ id: "c0", branch: "main" }]
     }
     expect(plan(m).lanes).toEqual(names)

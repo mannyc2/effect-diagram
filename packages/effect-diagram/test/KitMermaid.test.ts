@@ -10,6 +10,8 @@ import * as R from "effect-diagram/kit/Mermaid"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import { mermaid as packet } from "effect-diagram/types/packet/mermaid"
+import * as Array from "effect/Array"
+import * as Formatter from "effect/Formatter"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 
@@ -56,15 +58,17 @@ const codec = Mermaid.make(
 
 /** The text with `lines` under `config.fields` in its front matter, read. */
 const read = (...lines: ReadonlyArray<string>) => {
-  const r = Mermaid.read([codec])(`---\nconfig:\n  fields:\n${lines.map((l) => `    ${l}\n`).join("")}---\nfields`)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  const r = Mermaid.read([codec])(
+    `---\nconfig:\n  fields:\n${Array.join(Array.map(lines, (l) => `    ${l}\n`), "")}---\nfields`
+  )
+  if (Result.isFailure(r)) throw new Error(Formatter.format(r.failure.reason))
   return r.success
 }
 /** The front matter's span, from its first fence to its last, for `lines` lines under `config.fields`. */
 const front = (lines: number) => ({ line: 1, column: 1, endLine: lines + 4, endColumn: 4 })
 /** Each problem's code, severity, message and span. */
 const said = (problems: ReadonlyArray<{ code: string; severity: string; message: string; span?: unknown }>) =>
-  problems.map((p) => [p.code, p.severity, p.message, p.span])
+  Array.map(problems, (p) => [p.code, p.severity, p.message, p.span])
 /** The warning a value no field takes gets, at the front matter's span. */
 const mistyped = (path: string, takes: string, found: string, lines = 1) => [
   "unsupported",
@@ -155,7 +159,7 @@ describe("kit/Mermaid's front-matter fields", () => {
   it("a real type: packet's bitsPerRow given a word is a warning, and the packet keeps its default row", () => {
     const text = "---\nconfig:\n  packet:\n    bitsPerRow: wide\n    showBits: true\n---\npacket\n0-15: \"Source Port\""
     const r = Mermaid.read([packet])(text)
-    if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+    if (Result.isFailure(r)) throw new Error(Formatter.format(r.failure.reason))
     expect(r.success.model).toMatchObject({ showBits: true })
     expect(r.success.model).not.toHaveProperty("bitsPerRow")
     expect(said(r.success.problems)).toEqual([[

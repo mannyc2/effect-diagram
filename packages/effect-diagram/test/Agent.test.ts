@@ -20,11 +20,16 @@ import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
 import { mermaid as timeline } from "effect-diagram/types/timeline/mermaid"
 import * as McpTest from "effect/ai/McpTest"
 import * as Skill from "effect/ai/Skill"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import * as Record from "effect/Record"
 import * as RpcTest from "effect/rpc/RpcTest"
+import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import { boards, host, isPng, sizeOf } from "./host.ts"
 import * as Toy from "./toy.ts"
@@ -41,7 +46,7 @@ layer(live)("Agent", (it) => {
       const all = yield* verbs.guide({})
       expect(all._tag).toBe("Types")
       if (all._tag === "Types") {
-        expect(all.types.map((t) => t.type)).toEqual(["flowchart", "pie"])
+        expect(Array.map(all.types, (t) => t.type)).toEqual(["flowchart", "pie"])
         // The loop to follow, then what this host can do: it draws PNGs, and has no Assets service.
         expect(all.advice).toBe(`${Agent.instructions}\n\n${Agent.describeCapabilities(yield* Agent.capabilities)}`)
         expect(all.advice).toMatch(/PNG drawing available\. Pictures by address unavailable: no Assets service/)
@@ -53,14 +58,14 @@ layer(live)("Agent", (it) => {
       expect(one._tag).toBe("Type")
       if (one._tag === "Type") {
         expect(one.schema.dialect).toBe("draft-2020-12")
-        expect(Object.keys(one.schema.definitions).length).toBeGreaterThan(0)
+        expect(Record.keys(one.schema.definitions).length).toBeGreaterThan(0)
         expect(one.example).toMatch(/^flowchart\n/)
-        expect(one.codes.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
+        expect(Array.map(one.codes, (c) => c.code)).toEqual(Array.map(Problem.codes, (c) => c.code))
       }
       // A type's own codes follow the built-in ones, with their severity, summary and fix.
       const pie = yield* verbs.guide({ type: "pie" })
       expect(pie._tag === "Type" && pie.codes).toEqual([...Problem.codes, ...Pie.codes])
-      expect(Pie.codes.map((c) => c.code)).toEqual(["pie/no-slices", "pie/empty"])
+      expect(Array.map(Pie.codes, (c) => c.code)).toEqual(["pie/no-slices", "pie/empty"])
       expect((yield* verbs.guide({ type: "nope" })).advice).toMatch(/No type here is named nope/)
     }))
 
@@ -99,10 +104,10 @@ layer(live)("Agent", (it) => {
       expect(bad.problems[0]?.fix?.length).toBeGreaterThan(0)
       expect(bad.diagram).toMatch(/^flowchart/)
       const gone = yield* verbs.check({ diagram: { ref: Agent.RefId.make("0000000") } })
-      expect(gone.problems.map((p) => p.code)).toEqual(["dangling-ref"])
+      expect(Array.map(gone.problems, (p) => p.code)).toEqual(["dangling-ref"])
       expect(gone.ref).toBeUndefined()
       const unknown = yield* verbs.check({ diagram: { type: "nope", model: {} } })
-      expect(unknown.problems.map((p) => p.code)).toEqual(["unsupported"])
+      expect(Array.map(unknown.problems, (p) => p.code)).toEqual(["unsupported"])
       expect((yield* verbs.check({ diagram: "zzz\nwhat is this" })).ok).toBe(false)
     }))
 
@@ -114,14 +119,16 @@ layer(live)("Agent", (it) => {
         "pie\n  \"Dogs\" : -1\n": "Expected a valid value",
         "timeline\n  title History\n  : an event\n": "events need a period before them"
       }
-      for (const [text, says] of Object.entries(refused)) {
+      for (const [text, says] of Record.toEntries(refused)) {
         const { problems } = yield* Agent.check({ diagram: text })
         expect(problems[0]?.message).toContain(says)
         expect(problems.at(-1)?.message).toMatch(/^the line form does not read: /)
       }
       // No Mermaid reader takes the word: the line form's message alone.
       const lines = yield* Agent.check({ diagram: "flowchart\na \"unclosed\n" })
-      expect(lines.problems.map((p) => p.message)).toEqual([expect.stringMatching(/^the line form does not read/)])
+      expect(Array.map(lines.problems, (p) => p.message)).toEqual([
+        expect.stringMatching(/^the line form does not read/)
+      ])
     }).pipe(Effect.provide(Diagram.register([quadrant, gitgraph, pie, timeline, Flowchart]))))
 
   it.effect("draw gives a PNG, SVG with its fonts, the scene, the parts with boxes, words, and a contact sheet", () =>
@@ -142,7 +149,7 @@ layer(live)("Agent", (it) => {
       expect(parts._tag).toBe("Parts")
       if (parts._tag === "Parts") {
         expect(parts.parts).toContainEqual(expect.objectContaining({ at: "/nodes/write", label: "Write the model" }))
-        expect(parts.parts.every((p) => p.box.length === 4 && p.box[2] > 0)).toBe(true)
+        expect(Array.every(parts.parts, (p) => p.box.length === 4 && p.box[2] > 0)).toBe(true)
       }
       const [wide, narrow] = [
         yield* verbs.draw({ diagram: { ref }, as: "scene", width: 900 }),
@@ -227,7 +234,7 @@ layer(live)("Agent", (it) => {
       expect((yield* verbs.diff({ before: example, after: example })).words).toBe("no change")
       expect((yield* verbs.diff({ before: example, after: PIE })).problems[0]?.code).toBe("wrong-value")
       const salvaged = yield* verbs.diff({ before: BAD, after: example })
-      expect(salvaged.problems.some((p) => p.code === "dangling-ref")).toBe(true)
+      expect(Array.some(salvaged.problems, (p) => p.code === "dangling-ref")).toBe(true)
     }))
 })
 
@@ -239,7 +246,7 @@ describe("Agent.skill and Agent.refs hardening (S10, S12)", () => {
     expect(files["types/flowchart.md"]).toMatch(/```\nflowchart\n[\s\S]*"dialect": "draft-2020-12"/)
     const evil = Diagram.make(Toy.Model, { ...Toy.options, name: "../../etc/passwd" })
     const evilFiles = Skill.toFiles(Agent.skill([evil]))
-    for (const key of Object.keys(evilFiles)) {
+    for (const key of Record.keys(evilFiles)) {
       expect(key).not.toContain("..")
       expect(key === "SKILL.md" || /^types\/[A-Za-z0-9_-]+\.md$/.test(key)).toBe(true)
     }
@@ -339,7 +346,8 @@ const DOCS = {
   label: "Move Write the docs into Done",
   patch: [{ op: "replace", path: "/cards/docs/column", value: "done" }]
 }
-const columnOf = (m: KanbanModel, id: string) => m.cards.find((c) => c.id === id)?.column
+const columnOf = (m: KanbanModel, id: string) =>
+  Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
 
 layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAgent at a page", (it) => {
   it.effect("moves lists the states a drag of one part reaches, each with its key, label and patch", () =>
@@ -349,7 +357,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       const byPointer = yield* verbs.moves({ diagram, part: "/cards/docs" })
       expect(byPointer).toEqual({ problems: [], choices: [DOCS] })
       expect(yield* verbs.moves({ diagram, part: "docs" })).toEqual(byPointer)
-      expect((yield* verbs.moves({ diagram, part: "/columns/done" })).choices.map((c) => c.label)).toEqual([
+      expect(Array.map((yield* verbs.moves({ diagram, part: "/columns/done" })).choices, (c) => c.label)).toEqual([
         "Put Done before Todo"
       ])
       // A choice's patch is an edit to send.
@@ -358,17 +366,20 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       // On a layered drawing a move stays in the part's rank, written as an order rule.
       const flow = "flowchart\na \"Start\"\nb \"Mid\"\nc \"Other\"\nd \"End\"\na -> b\na -> c\nb -> d\nc -> d"
       const across = yield* verbs.moves({ diagram: flow, part: "b" })
-      expect(across.choices.map((c) => [c.label, c.patch[0]?.path])).toEqual([["Move Mid after Other", "/layout"]])
+      expect(Array.map(across.choices, (c) => [c.label, c.patch[0]?.path])).toEqual([[
+        "Move Mid after Other",
+        "/layout"
+      ]])
       // A line moves by its ends: pressed at each, each end's states named by it.
       const line = "flowchart\na \"Start\"\nb \"Mid\"\nc \"End\"\na -> b\nb -> c"
       const ends = (yield* verbs.moves({ diagram: line, part: "/edges/a->b" })).choices
-      expect(ends.map((c) => [c.key, c.label]).sort()).toEqual([
+      expect(Array.sort(Array.map(ends, (c) => [c.key, c.label]), Array.makeOrder(Order.String))).toEqual([
         ["end:from:nodes/b", "Connect a->b from Mid"],
         ["end:from:nodes/c", "Connect a->b from End"],
         ["end:to:nodes/a", "Connect a->b to Start"],
         ["end:to:nodes/c", "Connect a->b to End"]
       ])
-      expect(ends.find((c) => c.key === "end:to:nodes/c")?.patch).toEqual([
+      expect(Option.getOrUndefined(Array.findFirst(ends, (c) => c.key === "end:to:nodes/c"))?.patch).toEqual([
         { op: "replace", path: "/edges/a->b/to", value: "c" }
       ])
       // An end offers no part where the line would only repeat one drawn (drag-flowchart-reconnect, lane fixes-e):
@@ -376,7 +387,9 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       const twice = (ab: string, ac: string) => `flowchart\na "A"\nb "B"\nc "C"\na -> b${ab}\na -> c${ac}`
       const to = (text: string) =>
         verbs.moves({ diagram: text, part: "/edges/a->c" }).pipe(
-          Effect.map((r) => r.choices.filter((c) => c.key.startsWith("end:to:")).map((c) => c.key))
+          Effect.map((r) =>
+            Array.map(Array.filter(r.choices, (c) => String.startsWith(c.key, "end:to:")), (c) => c.key)
+          )
         )
       expect(yield* to(twice("", ""))).toEqual(["end:to:nodes/a"])
       expect(yield* to(twice(" \"yes\"", " \"yes\""))).toEqual(["end:to:nodes/a"])
@@ -416,7 +429,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       expect(yield* session.events).toContainEqual({ _tag: "Edited", version: 1, patch: DOCS.patch, by: "agent:test" })
       const now = yield* agent.look
       expect(now.version).toBe(1)
-      expect((yield* agent.verbs.moves({ diagram: { ref: now.ref }, part: "docs" })).choices.map((c) => c.label))
+      expect(Array.map((yield* agent.verbs.moves({ diagram: { ref: now.ref }, part: "docs" })).choices, (c) => c.label))
         .not.toContain(DOCS.label)
       // A patch made against a version the board has moved past, that no longer applies, is refused.
       const stale = yield* agent.propose([{ op: "remove", path: "/cards/nope" }], 0)
@@ -435,7 +448,7 @@ layer(host)("Agent.mcp via McpTest", (it) => {
         protocols: defaults.protocols
       })
       const listed = yield* client.listTools({})
-      expect(listed.tools.map((t) => t.name).sort()).toEqual(["check", "draw", "edit", "guide"])
+      expect(Array.map(listed.tools, (t) => t.name).sort()).toEqual(["check", "draw", "edit", "guide"])
       const checked = yield* client.callTool({ name: "check", arguments: { diagram: 5 } })
       expect(checked.isError).toBe(false)
       expect(checked.structuredContent).toMatchObject({ ok: false, problems: [{ code: "wrong-value" }] })
@@ -447,7 +460,7 @@ layer(host)("Agent.mcp via McpTest", (it) => {
         instructions: full.instructions,
         protocols: full.protocols
       })
-      expect((yield* allClient.listTools({})).tools.map((t) => t.name).sort()).toEqual([
+      expect(Array.map((yield* allClient.listTools({})).tools, (t) => t.name).sort()).toEqual([
         "check",
         "diff",
         "draw",

@@ -3,7 +3,11 @@ import * as Testing from "effect-diagram/testing"
 import { AgentFlow } from "effect-diagram/types/agentflow"
 import type { Model_ as Model } from "effect-diagram/types/agentflow"
 import { mermaid } from "effect-diagram/types/agentflow/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/agentflow-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -11,7 +15,7 @@ const td = new TestDiagram.Asserts(AgentFlow, mermaid)
 const reading = td.reading()
 const read = (text: string) => {
   const { model, problems } = reading.succeed(text)
-  return { model, problems: problems.map((p) => p.message) }
+  return { model, problems: Array.map(problems, (p) => p.message) }
 }
 const write = td.writing().succeed
 const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
@@ -103,13 +107,15 @@ agentflow-beta LR
   it.effect("draws a folded flow as one box that counts its steps, its lines to it, and reports what it hides", () =>
     Effect.gen(function*() {
       const { scene, problems } = yield* draw(read(docs[7] ?? "").model)
-      expect(problems.map((p) => `${p.code} ${p.severity} ${p.at}`)).toEqual([
+      expect(Array.map(problems, (p) => `${p.code} ${p.severity} ${p.at}`)).toEqual([
         "omitted warning /steps/validate",
         "omitted warning /steps/enrich",
         "omitted warning /lines/validate->enrich"
       ])
-      const parts = new Set(scene.marks.map((k) => k.part))
-      expect([...parts].filter((p) => p !== undefined && !p.startsWith("flows/intake")).sort()).toEqual([
+      const parts = new Set(Array.map(scene.marks, (k) => k.part))
+      expect(
+        Array.filter([...parts], (p): p is string => p !== undefined && !String.startsWith(p, "flows/intake")).sort()
+      ).toEqual([
         "flows/output",
         "flows/processing",
         "lines/enrich->publish",
@@ -117,7 +123,10 @@ agentflow-beta LR
         "steps/publish",
         "steps/receive"
       ])
-      const said = scene.marks.flatMap((k) => (k._tag === "Text" && k.part === "flows/processing" ? k.lines : []))
+      const said = Array.flatMap(
+        scene.marks,
+        (k) => (k._tag === "Text" && k.part === "flows/processing" ? k.lines : [])
+      )
       expect(said).toEqual(["Processing", "2 steps"])
     }))
 
@@ -142,20 +151,25 @@ agentflow-beta LR
       )
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-      const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
-      const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
-      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
-      const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
-      const xs = scene.marks.flatMap((m) =>
-        m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
+      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
+      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const xs = Array.flatMap(
+        scene.marks,
+        (m) => m._tag === "Path" && m.role === "edge" ? Array.filter(m.outline.points, (_, i) => i % 2 === 0) : []
       )
-      expect(Math.max(...xs)).toBeGreaterThan(right)
-      const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+      expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
+      const drawn = Array.flatMap(
+        scene.marks,
+        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+      )
       for (
-        const word
-          of "Release brief Draft the notes Check claims Publish changelog_search Tone of voice guide Contributor list Issue tracker"
-            .split(" ")
+        const word of String.split(
+          "Release brief Draft the notes Check claims Publish changelog_search Tone of voice guide Contributor list Issue tracker",
+          " "
+        )
       ) expect(drawn).toContain(word)
     }))
 
@@ -187,15 +201,17 @@ agentflow-beta LR
       )
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-      const flows = ["chaining", "parallel", "evaluation"].map((id) =>
-        scene.marks.find((m) => m.id === `flows/${id}` && m._tag === "Rect")
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
+      const flows = Array.map(
+        ["chaining", "parallel", "evaluation"],
+        (id) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === `flows/${id}` && m._tag === "Rect"))
       )
-      const boxes = flows.map((m) => (m?._tag === "Rect" ? m : { x: 0, y: 0, width: 0, height: 0 }))
-      expect(boxes.map((b, i) => i === 0 || b.y >= (boxes[i - 1]?.y ?? 0) + (boxes[i - 1]?.height ?? 0))).toEqual([
-        true,
-        true,
-        true
-      ])
+      const boxes = Array.map(flows, (m) => (m?._tag === "Rect" ? m : { x: 0, y: 0, width: 0, height: 0 }))
+      expect(Array.map(boxes, (b, i) => i === 0 || b.y >= (boxes[i - 1]?.y ?? 0) + (boxes[i - 1]?.height ?? 0)))
+        .toEqual([
+          true,
+          true,
+          true
+        ])
     }))
 })

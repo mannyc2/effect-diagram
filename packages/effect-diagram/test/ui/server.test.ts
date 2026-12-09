@@ -15,10 +15,14 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { BoardView, cards, DiagramView, Figure, Responsive } from "effect-diagram/ui"
 import * as TestBoard from "effect-diagram/ui/testing"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { View } from "effect/ui"
 import { Html, HtmlServer, Markdown, MarkdownParser } from "effect/ui/html"
@@ -132,7 +136,7 @@ describe("BoardView on the server and in hydration", () => {
             })
           )
         )
-        expect(yield* said(text), JSON.stringify(text)).toBe(markdown.body.firstElementChild?.innerHTML)
+        expect(yield* said(text), Formatter.format(text)).toBe(markdown.body.firstElementChild?.innerHTML)
       }
       // Marks inside a line are words: a label's asterisk or underscore is not emphasis, nor its address a link.
       expect(yield* said("*a* and `b` and a_b_c & [c](d)")).toBe("<p>*a* and `b` and a_b_c &amp; [c](d)</p>")
@@ -148,7 +152,7 @@ describe("BoardView on the server and in hydration", () => {
       const s = yield* SubscriptionRef.get(board.state)
       const html = yield* server((h) =>
         BoardView(h, board, {
-          cards: cards((part, h) => (part.startsWith("nodes/") ? h.span.children(`card ${part}`) : undefined))
+          cards: cards((part, h) => (String.startsWith(part, "nodes/") ? h.span.children(`card ${part}`) : undefined))
         })
       )
       const doc = parse(html)
@@ -175,19 +179,20 @@ describe("DiagramView, Responsive and Figure", () => {
       const view = parse(yield* server((h) => DiagramView(h, scene)))
       const svg = new DOMParser().parseFromString(Svg.write(scene), "image/svg+xml")
       const geometry = (doc: Document) =>
-        [...doc.querySelectorAll("[data-mark]")].map((e) => {
+        Array.map([...doc.querySelectorAll("[data-mark]")], (e) => {
           const at = (name: string) => e.getAttribute(name) ?? ""
-          const spans = [...e.querySelectorAll("tspan")].map((t) => `${t.getAttribute("x")},${t.getAttribute("y")}`)
-          return [
+          const spans = Array.map([...e.querySelectorAll("tspan")], (t) =>
+            `${t.getAttribute("x")},${t.getAttribute("y")}`)
+          return Array.join([
             at("data-mark"),
-            e.tagName.toLowerCase(),
+            String.toLowerCase(e.tagName),
             at("x"),
             at("y"),
             at("width"),
             at("height"),
             at("d"),
             ...spans
-          ].join(" ")
+          ], " ")
         })
       expect(geometry(view)).toEqual(geometry(svg))
     })))
@@ -198,20 +203,21 @@ describe("DiagramView, Responsive and Figure", () => {
       const scene = yield* drawn(Flowchart, flow, 640)
       const linked: Scene.Scene = {
         ...scene,
-        marks: scene.marks.map((m) =>
+        marks: Array.map(scene.marks, (m) =>
           m.id === "nodes/write"
             ? { ...m, link: "https://example.com/write" }
             : m.id === "nodes/draw"
             ? { ...m, link: "javascript:alert(1)" }
-            : m
-        )
+            : m)
       }
       const state = new Map([["nodes/check", "active"]])
       const doc = parse(yield* server((h) => DiagramView(h, linked, { label: "Flow", scheme: "auto", state })))
       expect(doc.querySelector("svg")?.getAttribute("aria-label")).toBe("Flow")
       expect(doc.querySelector("svg title")?.textContent).toBe("Flow")
       expect(doc.querySelector(`a[href="https://example.com/write"] [data-mark="nodes/write"]`)).not.toBeNull()
-      expect(doc.querySelector(`[data-mark="nodes/draw"]`)?.parentElement?.tagName.toLowerCase()).toBe("svg")
+      expect(String.toLowerCase(doc.querySelector(`[data-mark="nodes/draw"]`)?.parentElement?.tagName ?? "")).toBe(
+        "svg"
+      )
       expect(doc.querySelector(`[data-mark="nodes/check"]`)?.getAttribute("data-state")).toBe("active")
       expect(doc.querySelector(`[data-mark="nodes/write"]`)?.getAttribute("style")).toContain("light-dark(")
       expect(doc.querySelector("svg")?.getAttribute("style")).toContain("color-scheme:light dark")
@@ -220,7 +226,7 @@ describe("DiagramView, Responsive and Figure", () => {
   it.effect("ships every form of a drawing under container queries, with no script", () =>
     run(Effect.gen(function*() {
       const forms = yield* Diagram.responsive(Flowchart)(branching(12), { min: 320, max: 1440 })
-      const drawings = forms.map((f) => ({ from: f.from, scene: f.drawn.scene }))
+      const drawings = Array.map(forms, (f) => ({ from: f.from, scene: f.drawn.scene }))
       const result = yield* ssr(page((h) => Responsive(h, drawings)), {})
       const doc = parse(result.html)
       expect(doc.querySelectorAll(".ed-responsive svg").length).toBe(drawings.length)
@@ -240,7 +246,10 @@ describe("DiagramView, Responsive and Figure", () => {
       const drawings = [...doc.querySelectorAll(".ed-responsive")]
       expect(drawings).toHaveLength(2)
       for (const d of drawings) {
-        const names = [...(d.querySelector("style")?.textContent ?? "").matchAll(/\.(ed-r[\w-]+)/g)].map((m) => m[1])
+        const names = Array.map(
+          [...String.matchAll(d.querySelector("style")?.textContent ?? "", /\.(ed-r[\w-]+)/g)],
+          (m) => m[1]
+        )
         expect(names.length).toBeGreaterThan(0)
         for (const name of names) for (const e of doc.querySelectorAll(`.${name}`)) expect(d.contains(e)).toBe(true)
       }
@@ -253,7 +262,10 @@ describe("DiagramView, Responsive and Figure", () => {
       yield* TestHost.settle
       expect(root.all(Locator.tag("svg")).length).toBeGreaterThan(1)
       const measure = (width: number) => {
-        host.host.mounts().find((m) => m.mount.name === "MeasureFigure")?.answer({ width, reduced: false })
+        Option.getOrUndefined(Array.findFirst(host.host.mounts(), (m) => m.mount.name === "MeasureFigure"))?.answer({
+          width,
+          reduced: false
+        })
         return TestHost.settle
       }
       const viewBox = () => {
@@ -371,17 +383,18 @@ describe("DiagramView, Responsive and Figure", () => {
       ])
       const doc = parse(yield* server((h) => DiagramView(h, scene)))
       const cat = doc.querySelector(`image[data-mark="cat"]`)
-      expect(["x", "width", "href", "preserveAspectRatio", "aria-label"].map((k) => cat?.getAttribute(k))).toEqual([
-        "-40",
-        "200",
-        "https://example.test/cat.png",
-        "none",
-        "A cat"
-      ])
+      expect(Array.map(["x", "width", "href", "preserveAspectRatio", "aria-label"], (k) => cat?.getAttribute(k)))
+        .toEqual([
+          "-40",
+          "200",
+          "https://example.test/cat.png",
+          "none",
+          "A cat"
+        ])
       expect(cat?.getAttribute("style")).toContain("clip-path:inset(0px 50px 0px 50px round 8px)")
       expect(doc.querySelector("clipPath")).toBeNull()
       const logo = doc.querySelector(`[data-mark="logo"]`)
-      expect([logo?.tagName.toLowerCase(), logo?.getAttribute("stroke-dasharray")]).toEqual(["rect", "4 4"])
+      expect([String.toLowerCase(logo?.tagName ?? ""), logo?.getAttribute("stroke-dasharray")]).toEqual(["rect", "4 4"])
     })))
 
   it.effect("defines each gradient, effect and clip once in its <defs>, named by what it draws in the scheme", () =>
@@ -418,22 +431,22 @@ describe("DiagramView, Responsive and Figure", () => {
       const view = (scheme: Look.Scheme) => Effect.map(server((h) => DiagramView(h, scene, { scheme })), parse)
       const [light, dark] = [yield* view("light"), yield* view("dark")]
       const defined = [...light.querySelectorAll("defs > [id]")]
-      expect(defined.map((e) => [e.tagName.toLowerCase(), e.id.slice(0, 6)])).toEqual([
+      expect(Array.map(defined, (e) => [String.toLowerCase(e.tagName), String.slice(e.id, 0, 6)])).toEqual([
         ["lineargradient", "ed-fx-"],
         ["filter", "ed-fx-"],
         ["clippath", "ed-fx-"]
       ])
       // Every url() the drawing names is one its defs hold, and each is held once.
-      const named = [...light.body.innerHTML.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1])
-      expect(new Set(named)).toEqual(new Set(defined.map((e) => e.id)))
-      const [sky, shadow, cut] = defined.map((e) => `url(#${e.id})`)
+      const named = Array.map([...String.matchAll(light.body.innerHTML, /url\(#([^)]+)\)/g)], (m) => m[1])
+      expect(new Set(named)).toEqual(new Set(Array.map(defined, (e) => e.id)))
+      const [sky, shadow, cut] = Array.map(defined, (e) => `url(#${e.id})`)
       const mark = (id: string) => light.querySelector(`[data-mark="${id}"]`)
       expect([mark("a")?.getAttribute("fill"), mark("b")?.getAttribute("fill")]).toEqual([sky, sky])
       expect(mark("a")?.closest("g[filter]")?.getAttribute("filter")).toBe(shadow)
       expect(mark("b")?.closest("g[clip-path]")?.getAttribute("clip-path")).toBe(cut)
       expect(mark("c")?.closest("g[style]")?.getAttribute("style")).toBe("mix-blend-mode:multiply")
       // A stop names its token through its variable, the scheme's colour the fallback, so a dark view's is its own.
-      const stops = (doc: Document) => [...doc.querySelectorAll("stop")].map((s) => s.getAttribute("style"))
+      const stops = (doc: Document) => Array.map([...doc.querySelectorAll("stop")], (s) => s.getAttribute("style"))
       expect(stops(light)).toEqual(["stop-color:var(--ed-accent,#3764cd)", "stop-color:#ffffff"])
       expect(stops(dark)).toEqual(["stop-color:var(--ed-accent,#94b7fe)", "stop-color:#ffffff"])
       expect(dark.querySelector("defs > [id]")?.id).not.toBe(defined[0]?.id)

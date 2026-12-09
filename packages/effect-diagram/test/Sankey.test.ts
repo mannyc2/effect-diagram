@@ -9,8 +9,10 @@ import * as Testing from "effect-diagram/testing"
 import { Sankey } from "effect-diagram/types/sankey"
 import type { Model_ as Model } from "effect-diagram/types/sankey"
 import { mermaid } from "effect-diagram/types/sankey/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import * as Engine from "../src/internal/drag/engine.ts"
 import docs from "./corpus/sankey-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
@@ -21,7 +23,7 @@ const write = td.writing().succeed
 const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
-const models = docs.map((text) => read(text).model)
+const models = Array.map(docs, (text) => read(text).model)
 const flow: Model = {
   nodes: [{ name: "a" }, { name: "b" }, { name: "c" }],
   links: [{ source: "a", target: "b", value: 3 }, { source: "b", target: "c", value: 2 }]
@@ -65,12 +67,12 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
 
   it("refuses what Mermaid refuses, and says what it cannot hold", () => {
     const fails = (text: string) => Result.isFailure(Mermaid.read([mermaid])(`sankey\n${text}`))
-    expect(["A,B", "A,B,-1", "A,B,x", "\"A,B,1", "A,B,1,2"].map(fails)).toEqual([true, true, true, true, true])
+    expect(Array.map(["A,B", "A,B,-1", "A,B,x", "\"A,B,1", "A,B,1,2"], fails)).toEqual([true, true, true, true, true])
     const { model, problems } = read(
       "---\nconfig:\n  sankey:\n    linkColor: gradient\n    height: 0\n---\nsankey\nA,B,1"
     )
     // A height under its minimum is a warning, and the model keeps its default.
-    expect([model.linkColor, model.height, problems.map((p) => [p.code, p.severity, p.message])]).toEqual([
+    expect([model.linkColor, model.height, Array.map(problems, (p) => [p.code, p.severity, p.message])]).toEqual([
       undefined,
       undefined,
       [
@@ -95,11 +97,12 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       linkColor: "#ccc"
     }
     const { text, problems } = write(model)
-    expect([problems, text.includes("nodePadding: 0"), text.includes("Electricity grid: \"#4e79a7\"")]).toEqual([
-      [],
-      true,
-      true
-    ])
+    expect([problems, String.includes(text, "nodePadding: 0"), String.includes(text, "Electricity grid: \"#4e79a7\"")])
+      .toEqual([
+        [],
+        true,
+        true
+      ])
     expect(read(text).model).toEqual(model)
     const quoted: Model = {
       nodes: [{ name: "Heat, \"homes\"" }, { name: "two\nlines" }],
@@ -110,7 +113,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       nodes: [{ name: "b" }, { name: " a" }, { name: "lonely" }],
       links: [{ source: " a", target: "b", value: 1 }]
     })
-    expect(refused.problems.map((p) => [p.code, p.severity, p.message.slice(0, 32)])).toEqual([
+    expect(Array.map(refused.problems, (p) => [p.code, p.severity, String.slice(p.message, 0, 32)])).toEqual([
       ["unsupported", "error", "Mermaid's sankey names nodes by "],
       ["unsupported", "error", "Mermaid's sankey trims the name "]
     ])
@@ -120,7 +123,9 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
     Effect.gen(function*() {
       const at = (m: Model) =>
         draw(m).pipe(
-          Effect.map((d) => d.problems.filter((p) => p.code.startsWith("sankey/")).map((p) => [p.code, p.at]))
+          Effect.map((d) =>
+            Array.map(Array.filter(d.problems, (p) => String.startsWith(p.code, "sankey/")), (p) => [p.code, p.at])
+          )
         )
       const two = [{ name: "a" }, { name: "b" }]
       expect(yield* at({ nodes: [], links: [] })).toEqual([["sankey/empty", "/links"]])
@@ -145,7 +150,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
         nodes: [{ name: "a" }, { name: "a" }],
         links: [{ ...self, target: "z" }]
       })
-      expect(named.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/nodes/1"], [
+      expect(Array.map(named, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/nodes/1"], [
         "dangling-ref",
         "/links/a->z/target"
       ]])
@@ -176,8 +181,8 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
           expect(codes(problems)).not.toContain("scrolls")
           // The lint takes a band's colour without its opacity, so a label on a band reads as low contrast; the
           // audit measures the drawn page instead (6.9:1 at the least on the corpus).
-          const found = Scene.lint(scene).filter((p) => p.code !== "small-target" && p.code !== "low-contrast")
-          const said = problems.map((p) => `${p.code} ${p.message}`)
+          const found = Array.filter(Scene.lint(scene), (p) => p.code !== "small-target" && p.code !== "low-contrast")
+          const said = Array.map(problems, (p) => `${p.code} ${p.message}`)
           for (const p of found) expect(said).toContain(`${p.code} ${p.message}`)
           // Only the 48 nodes of Mermaid's first example crowd 390 and 768: a pair of labels, said, and labels that
           // run across another column's bar (nine at 390, one at 768), said since the lint finds words over shapes.
@@ -195,10 +200,10 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       // A label covers a shape where one of the points 2 px apart inside it lies inside the shape.
       const covers = (scene: Scene.Scene, label: Scene.Mark, own: string) => {
         const b = Scene.bounds([label])
-        const shapes = scene.marks.filter((k) => (k.role === "edge" || k.role === "node") && k.id !== own)
+        const shapes = Array.filter(scene.marks, (k) => (k.role === "edge" || k.role === "node") && k.id !== own)
         for (let x = b.x + 1; x < b.x + b.width - 1; x += 2) {
           for (let y = b.y + 1; y < b.y + b.height - 1; y += 2) {
-            if (shapes.some((k) => Scene.distance(k, { x, y }) === 0)) return true
+            if (Array.some(shapes, (k) => Scene.distance(k, { x, y }) === 0)) return true
           }
         }
         return false
@@ -207,11 +212,13 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       for (const model of models) {
         for (const width of [390, 768, 1440]) {
           const { problems, scene } = yield* draw(model, width)
-          const said = problems.filter((p) => p.code === "overlap").map((p) => p.at)
+          const said = Array.map(Array.filter(problems, (p) => p.code === "overlap"), (p) => p.at)
           for (const n of model.nodes) {
             const covered = covers(scene, mark(scene, `nodes/${n.name}.label`), `nodes/${n.name}`)
             if (covered) {
-              expect(said, `${width}: ${n.name}`).toContain(`/nodes/${n.name.replace(/~/g, "~0").replace(/\//g, "~1")}`)
+              expect(said, `${width}: ${n.name}`).toContain(
+                `/nodes/${String.replace(String.replace(n.name, /~/g, "~0"), /\//g, "~1")}`
+              )
             } else clear++
           }
         }
@@ -238,7 +245,9 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
         )
       expect(yield* lines({ ...flow, prefix: "$", suffix: " k" })).toEqual(["b $3 k"])
       expect(yield* lines({ ...flow, showValues: false })).toEqual(["b"])
-      expect((yield* draw({ ...flow, outlined: true })).scene.marks.some((k) => k.id === "nodes/b.halo")).toBe(true)
+      expect(Array.some((yield* draw({ ...flow, outlined: true })).scene.marks, (k) => k.id === "nodes/b.halo")).toBe(
+        true
+      )
       expect((yield* draw(flow)).scene.description).toBe("a Sankey diagram of 3 nodes and 2 flows: a to b 3; b to c 2.")
     }))
 
@@ -275,7 +284,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
         ...flow,
         layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["a"] }] }
       })
-      expect(problems.map((p) => [p.code, p.at])).toEqual([
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([
         ["unknown-engine", "/layout/engine"],
         ["unhonored", "/layout/rules/0"]
       ])
@@ -302,7 +311,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
       expect(Engine.grabAt(Sankey, scene, part, at)._tag).toBe("Body")
       const session = yield* Engine.start(Diagram.draggable(Sankey), model, scene, part, at)
-      expect(Drag.reach(session.spec).map((c) => [c.gesture, c.patch[0]?.path])).toEqual([
+      expect(Array.map(Drag.reach(session.spec), (c) => [c.gesture, c.patch[0]?.path])).toEqual([
         ["value", "/links/a->c/value"],
         ["value", "/links/a->c/value"]
       ])

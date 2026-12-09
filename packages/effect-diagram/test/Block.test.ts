@@ -4,7 +4,11 @@ import * as Testing from "effect-diagram/testing"
 import { BlockDiagram } from "effect-diagram/types/block"
 import type { Model_ as Model } from "effect-diagram/types/block"
 import { mermaid } from "effect-diagram/types/block/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/block-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -12,10 +16,10 @@ const td = new TestDiagram.Asserts(BlockDiagram, mermaid)
 const reading = td.reading()
 const read = (text: string): Model => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440, layout: Model["layout"] = undefined) =>
+const draw = (model: Model, width = 1440, layout?: Model["layout"]) =>
   td.drawing().succeedEffect({ ...model, ...(layout && { layout }) }, { width })
 const laws = td.laws()
-const boxOf = (scene: Scene.Scene, id: string) => Scene.bounds(scene.marks.filter((m) => m.id === id))
+const boxOf = (scene: Scene.Scene, id: string) => Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
 
 const SAMPLE = `block
   columns 3
@@ -37,7 +41,7 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
   it.effect("passes every law", () => {
     // A space is empty cells: nothing to draw.
     const space = (id: string, model: unknown) =>
-      td.isModel(model) && model.blocks.some((b, i) => b.kind === "space" && (b.id ?? `#${i}`) === id)
+      td.isModel(model) && Array.some(model.blocks, (b, i) => b.kind === "space" && (b.id ?? `#${i}`) === id)
     return laws.verifyEffect({
       drawn: (part, model) => !(part.collection === "blocks" && space(part.id, model))
     })
@@ -73,7 +77,7 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       { id: "x", label: " go", points: ["x"] }
     ])
     // A group without an id is numbered; a span that is not a count is refused.
-    expect(read("block\n  block\n    a\n  end\n  block\n  end").blocks.map((b) => b.id)).toEqual([
+    expect(Array.map(read("block\n  block\n    a\n  end\n  block\n  end").blocks, (b) => b.id)).toEqual([
       "group-1",
       "a",
       "group-2"
@@ -84,26 +88,40 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
   it.effect("fills its columns in order, spans and groups taking their cells, blocks growing to fill them", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw(read(docs[5] ?? ""))
-      const [a, g1, h, i, j, g, g2, l] = ["a", "group1", "h", "i", "j", "g", "group2", "l"].map((id) =>
-        boxOf(scene, `blocks/${id}`)
-      )
+      // A tuple of the eight boxes, so each is there by its type and the checks need no fallback.
+      const of = (id: string) => boxOf(scene, `blocks/${id}`)
+      const [a, g1, h, i, j, g, g2, l] = [
+        of("a"),
+        of("group1"),
+        of("h"),
+        of("i"),
+        of("j"),
+        of("g"),
+        of("group2"),
+        of("l")
+      ] as const
       // `a:3` spans the three columns; group1 two of them with g beside it, as tall as it; group2 under both.
-      expect(a?.width).toBeCloseTo((g1?.width ?? 0) + (g?.width ?? 0) + 24, 0)
-      expect(g?.height).toBeCloseTo(g1?.height ?? 0, 0)
-      expect(g?.x).toBeGreaterThan((g1?.x ?? 0) + (g1?.width ?? 0))
-      expect(i?.y).toBeCloseTo(h?.y ?? NaN)
-      expect(j?.x).toBeCloseTo(h?.x ?? NaN)
-      expect(j?.y).toBeGreaterThan((h?.y ?? 0) + (h?.height ?? 0))
-      expect(g2?.y).toBeGreaterThan((g1?.y ?? 0) + (g1?.height ?? 0))
-      expect(l?.y).toBeGreaterThan(g2?.y ?? NaN)
+      expect(a.width).toBeCloseTo(g1.width + g.width + 24, 0)
+      expect(g.height).toBeCloseTo(g1.height, 0)
+      expect(g.x).toBeGreaterThan(g1.x + g1.width)
+      expect(i.y).toBeCloseTo(h.y)
+      expect(j.x).toBeCloseTo(h.x)
+      expect(j.y).toBeGreaterThan(h.y + h.height)
+      expect(g2.y).toBeGreaterThan(g1.y + g1.height)
+      expect(l.y).toBeGreaterThan(g2.y)
       // Each width reports what does not fit: a row too long for 390 scrolls, said.
       const found: Array<string> = []
       for (const width of [390, 768, 1440]) {
         for (const [k, text] of docs.entries()) {
           const { problems } = yield* draw(read(text), width)
           found.push(
-            ...problems.filter((p) => !["scrolls", "text-floor", "form-changed", "low-contrast"].includes(p.code))
-              .map((p) => `#${k}@${width} ${p.code}`)
+            ...Array.map(
+              Array.filter(
+                problems,
+                (p) => !["scrolls", "text-floor", "form-changed", "low-contrast"].includes(p.code)
+              ),
+              (p) => `#${k}@${width} ${p.code}`
+            )
           )
         }
       }
@@ -113,7 +131,7 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       const low: Array<string> = []
       for (const [k, text] of docs.entries()) {
         const { problems } = yield* draw(read(text), 390)
-        low.push(...problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
+        low.push(...Array.flatMap(problems, (p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
       }
       expect(low).toEqual([
         "#22 blocks/B (#333) on #161a1f in dark is 1.38:1, under 3:1",
@@ -142,14 +160,14 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       const formed: Array<readonly [string, Array<string>]> = []
       for (const width of [390, 260]) {
         const { scene, problems } = yield* draw(m, width)
-        expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-        expect(problems.filter((p) => p.code === "form-changed").map((p) => p.at)).toEqual(
+        expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
+        expect(Array.map(Array.filter(problems, (p) => p.code === "form-changed"), (p) => p.at)).toEqual(
           ["/layout", "/columns", "/blocks/draw/columns"]
         )
-        const changes = scene.fit.changes.filter((c) => c.path.endsWith("columns"))
+        const changes = Array.filter(scene.fit.changes, (c) => String.endsWith(c.path, "columns"))
         formed.push([
           scene.fit.form,
-          changes.map((c) => `${c.op} ${c.path} ${String("value" in c ? c.value : undefined)}`)
+          Array.map(changes, (c) => `${c.op} ${c.path} ${Formatter.format("value" in c ? c.value : undefined)}`)
         ])
       }
       expect(formed).toEqual([
@@ -170,7 +188,8 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       const text =
         "block\n  columns 1\n  block:margin\n    columns 1\n    content\n  end\n  block:top[\"Top\"]\n    b\n  end\n"
       const { scene } = yield* td.drawing().succeedEffect(read(text))
-      const label = (part: string) => Scene.parts(scene).find((p) => p.part === part)?.label
+      const label = (part: string) =>
+        Option.getOrUndefined(Array.findFirst(Scene.parts(scene), (p) => p.part === part))?.label
       expect([label("blocks/margin"), label("blocks/content"), label("blocks/top")]).toEqual([
         "margin",
         "content",
@@ -184,8 +203,8 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       const found: Array<readonly [string, number, Array<string>]> = []
       for (const engine of ["manual", "layered", "grid"]) {
         const { problems, scene } = yield* draw(model, 1440, { engine })
-        const drawn = scene.marks.filter((m) => m.role === "node" && m.id.startsWith("blocks/")).length
-        found.push([engine, drawn, problems.filter((p) => p.severity !== "info").map((p) => p.code)])
+        const drawn = Array.filter(scene.marks, (m) => m.role === "node" && String.startsWith(m.id, "blocks/")).length
+        found.push([engine, drawn, Array.map(Array.filter(problems, (p) => p.severity !== "info"), (p) => p.code)])
       }
       expect(found).toEqual([["manual", 6, []], ["layered", 6, []], ["grid", 6, []]])
     }))

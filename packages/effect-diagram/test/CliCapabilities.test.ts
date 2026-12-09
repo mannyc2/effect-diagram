@@ -11,17 +11,16 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Png from "effect-diagram/Png"
 import * as Text from "effect-diagram/Text"
 import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
-import * as fs from "node:fs"
-import * as os from "node:os"
-import * as path from "node:path"
-import { environment, modules, nothingOnPath, run } from "./cliHost.ts"
+import { environment, folder, modules, nothingOnPath, run } from "./cliHost.ts"
 import { host, noPng } from "./host.ts"
 
 /** What a fake spawner was asked to run. */
@@ -35,7 +34,7 @@ const program = (exited: Effect.Effect<number>, asked: Array<Asked> = []) =>
   ChildProcessSpawner.make((command) =>
     Effect.sync(() => {
       if (command._tag === "StandardCommand") {
-        asked.push({ command: command.command, args: command.args.map(String) })
+        asked.push({ command: command.command, args: Array.map(command.args, globalThis.String) })
       }
       const exitCode = Effect.map(exited, ChildProcessSpawner.ExitCode)
       return ChildProcessSpawner.makeHandle({
@@ -61,7 +60,7 @@ const withSpawner = (spawner: typeof ChildProcessSpawner.ChildProcessSpawner.Ser
   Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner)
 
 /** The list as `[id, active]` pairs. */
-const pairs = (list: ReadonlyArray<Cli.Capability>) => list.map((c) => [c.id, c.active] as const)
+const pairs = (list: ReadonlyArray<Cli.Capability>) => Array.map(list, (c) => [c.id, c.active] as const)
 
 /** A host's own faces: the default face's tables, as a service of their own. */
 const ownFonts = Text.Fonts.of({ table: Text.fontsBuiltin.table, inline: Text.fontsBuiltin.inline })
@@ -117,7 +116,6 @@ describe("Cli.capabilities", () => {
     }).pipe(Effect.provide(host)))
 })
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "cli-capabilities-")))
 const imports = modules()
 
 layer(Layer.merge(host, environment(imports.importer)))("Cli types and doctor", (it) => {
@@ -125,15 +123,16 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli types and doctor", 
     Effect.gen(function*() {
       const listed = yield* run("types").pipe(withSpawner(ffmpeg))
       expect(listed.exit._tag).toBe("Success")
-      expect(listed.printed.split("\n").map((line) => line.slice(0, line.indexOf(":")))).toEqual(["flowchart", "pie"])
-      expect(listed.said).toEqual([["", SAYS.png.yes, SAYS.assets, SAYS.fonts, SAYS.ffmpeg.yes].join("\n")])
+      expect(Array.map(String.split(listed.printed, "\n"), (line) => Array.headNonEmpty(String.split(line, ":"))))
+        .toEqual(["flowchart", "pie"])
+      expect(listed.said).toEqual([Array.join(["", SAYS.png.yes, SAYS.assets, SAYS.fonts, SAYS.ffmpeg.yes], "\n")])
     }))
 
   it.effect("doctor: the types served, the config read, and each capability; it exits 0", () =>
     Effect.gen(function*() {
       const told = yield* run("doctor").pipe(withSpawner(ffmpeg))
       expect([told.exit._tag, told.said]).toEqual(["Success", []])
-      expect(told.printed.split("\n")).toEqual([
+      expect(String.split(told.printed, "\n")).toEqual([
         "types   2 served: flowchart, pie",
         "config  none: no --config, and no ./effect-diagram.config.ts",
         SAYS.png.yes,
@@ -142,12 +141,13 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli types and doctor", 
         SAYS.ffmpeg.yes
       ])
       // A config file: its name and the slots it fills, and what they serve.
-      const file = imports.add(
-        path.join(dir, "quadrant.ts"),
+      const { at } = yield* folder("cli-capabilities-")
+      const file = yield* imports.add(
+        at("quadrant.ts"),
         () => Promise.resolve({ default: { types: Diagram.register([quadrant]) } satisfies Cli.Config })
       )
       const configured = yield* run("--config", file, "doctor")
-      expect(configured.printed.split("\n").slice(0, 2)).toEqual([
+      expect(String.split(configured.printed, "\n").slice(0, 2)).toEqual([
         "types   3 served: flowchart, pie, quadrantChart",
         `config  ${file}: types`
       ])
@@ -165,7 +165,7 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli types and doctor", 
       })
       const told = yield* run("doctor").pipe(Effect.provideService(Png.Rasterizer, failing))
       expect([told.exit._tag, tried]).toEqual(["Success", [1]])
-      expect(told.printed.split("\n").slice(2)).toEqual([
+      expect(String.split(told.printed, "\n").slice(2)).toEqual([
         "png     fails: PNGs need @resvg/resvg-wasm: bun add @resvg/resvg-wasm",
         SAYS.assets,
         SAYS.fonts,
@@ -173,13 +173,18 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli types and doctor", 
       ])
       // types lists without trying.
       const listed = yield* run("types").pipe(Effect.provideService(Png.Rasterizer, failing))
-      expect([listed.said, tried]).toEqual([[["", SAYS.png.yes, SAYS.assets, SAYS.fonts, SAYS.ffmpeg.no].join("\n")], [
+      expect([listed.said, tried]).toEqual([[
+        Array.join(["", SAYS.png.yes, SAYS.assets, SAYS.fonts, SAYS.ffmpeg.no], "\n")
+      ], [
         1
       ]])
       // A rasterizer that dies is said the same way: doctor is where a broken one is looked at.
       const dying = Png.Rasterizer.of({ rasterize: () => Effect.die(new Error("resvg panicked")) })
       const died = yield* run("doctor").pipe(Effect.provideService(Png.Rasterizer, dying))
-      expect([died.exit._tag, died.printed.split("\n")[2]]).toEqual(["Success", "png     fails: resvg panicked"])
+      expect([died.exit._tag, String.split(died.printed, "\n")[2]]).toEqual([
+        "Success",
+        "png     fails: resvg panicked"
+      ])
     }))
 })
 
@@ -187,7 +192,7 @@ layer(Layer.merge(noPng, environment(imports.importer)))("Cli without a rasteriz
   it.effect("doctor says there is none, and how to add one; it exits 0", () =>
     Effect.gen(function*() {
       const told = yield* run("doctor")
-      expect([told.exit._tag, told.printed.split("\n").slice(2)]).toEqual([
+      expect([told.exit._tag, String.split(told.printed, "\n").slice(2)]).toEqual([
         "Success",
         [SAYS.png.no, SAYS.assets, SAYS.fonts, SAYS.ffmpeg.no]
       ])

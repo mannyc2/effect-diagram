@@ -6,7 +6,10 @@ import { EventModeling } from "effect-diagram/types/eventmodeling"
 import type { Model_ as Model } from "effect-diagram/types/eventmodeling"
 import { drawable } from "effect-diagram/types/eventmodeling/draw"
 import { mermaid } from "effect-diagram/types/eventmodeling/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/eventmodeling-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -19,8 +22,8 @@ const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
 const { box, codes, lines } = TestDiagram.Asserts
-const inputs = docs.map(read)
-const FULL = [
+const inputs = Array.map(docs, read)
+const FULL = Array.join([
   "eventmodeling",
   "entity Cart.Item",
   "tf 01 ui CartUI",
@@ -38,7 +41,7 @@ const FULL = [
   "  Ask twice",
   "}",
   "gwt 03 given cmd AddItem when ui CartUI then evt ItemAdded rmo Items"
-].join("\n")
+], "\n")
 
 layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
   it.effect("passes every law", () => laws.verifyEffect())
@@ -58,7 +61,7 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       { id: "04", kind: "event", entity: "External.Changed", reset: true },
       { id: "05", kind: "readmodel", entity: "Items", sources: ["03"] }
     ])
-    expect(readAll(FULL).problems.map((p) => [p.code, p.severity, p.message])).toEqual([
+    expect(Array.map(readAll(FULL).problems, (p) => [p.code, p.severity, p.message])).toEqual([
       ["eventmodeling/dropped-ref", "warning", "frame 05 is fed by 09, which is no frame, so it is dropped"]
     ])
     expect(m.data).toEqual([
@@ -72,11 +75,12 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       when: [{ kind: "ui", name: "CartUI" }],
       then: [{ kind: "event", name: "ItemAdded" }, { kind: "readmodel", name: "Items" }]
     }])
-    expect(inputs[2]?.frames.map((f) => f.kind)).toEqual(["ui", "command", "event"])
+    expect(Array.map(inputs[2]?.frames ?? [], (f) => f.kind)).toEqual(["ui", "command", "event"])
   })
 
   it("refuses a frame number used twice and an unknown kind, at their lines", () => {
-    const syntax = (text: string) => readAll(text).problems.filter((p) => p.code === "syntax").map((p) => p.message)
+    const syntax = (text: string) =>
+      Array.map(Array.filter(readAll(text).problems, (p) => p.code === "syntax"), (p) => p.message)
     expect(syntax("eventmodeling\ntf 01 ui A\ntf 01 cmd B")).toEqual([
       expect.stringMatching(/^line 3: frame 01 is used twice/)
     ])
@@ -119,10 +123,10 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
   it.effect("names each group's own lane before its namespaces, and feeds a frame from the last in another lane", () =>
     Effect.gen(function*() {
       const wide = (yield* draw(read(FULL), 1440)).scene
-      const names = wide.marks.filter((k) => /^lanes\/\d+\/name$/.test(k.id)).sort((a, b) =>
+      const names = Array.filter(wide.marks, (k) => /^lanes\/\d+\/name$/.test(k.id)).sort((a, b) =>
         Scene.bounds([a]).y - Scene.bounds([b]).y
       )
-      expect(names.map((k) => (k._tag === "Text" ? k.lines.join(" ") : k.id))).toEqual([
+      expect(Array.map(names, (k) => (k._tag === "Text" ? Array.join(k.lines, " ") : k.id))).toEqual([
         "UI/Automation",
         "Command/Read Model",
         "Stream: Cart",
@@ -137,7 +141,7 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       ])
       const arrows = (text: string) =>
         draw(read(text), 1440).pipe(
-          Effect.map((d) => d.scene.marks.flatMap((k) => (/\/from\/[^/]+$/.test(k.id) ? [k.id] : [])))
+          Effect.map((d) => Array.flatMap(d.scene.marks, (k) => (/\/from\/[^/]+$/.test(k.id) ? [k.id] : [])))
         )
       expect(yield* arrows("eventmodeling\ntf 01 cmd A\ntf 02 evt B\ntf 03 evt C")).toEqual([
         "frames/02/from/01",
@@ -156,8 +160,8 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
           const { scene, problems } = yield* draw(m, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
           expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
-          expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          expect(Array.filter(problems, (p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
         }
       }
     }))
@@ -170,7 +174,7 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       expect(box(wide.scene, "frames/02/box").x).toBeGreaterThan(box(wide.scene, "frames/01/box").x)
       expect(box(wide.scene, "frames/02/box").y).toBeGreaterThan(box(wide.scene, "frames/01/box").y)
       expect(box(wide.scene, "notes/#0/box").y).toBeGreaterThan(box(wide.scene, "frames/04/box").y)
-      expect(wide.scene.marks.filter((k) => k.id.includes("/from/")).map((k) => k.id)).toEqual([
+      expect(Array.map(Array.filter(wide.scene.marks, (k) => String.includes(k.id, "/from/")), (k) => k.id)).toEqual([
         "frames/02/from/01",
         "frames/02/from/01/head",
         "frames/03/from/02",
@@ -178,13 +182,17 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
         "frames/05/from/03",
         "frames/05/from/03/head"
       ])
-      expect(wide.problems.map((p) => [p.code, p.severity, p.at])).toEqual([["omitted", "warning", "/data/Unused"]])
+      expect(Array.map(wide.problems, (p) => [p.code, p.severity, p.at])).toEqual([[
+        "omitted",
+        "warning",
+        "/data/Unused"
+      ]])
       const { scene, problems } = yield* draw(m, 390)
       expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["omitted", "form-changed"]])
       expect(box(scene, "frames/02/box").y).toBeGreaterThan(box(scene, "frames/01/box").y)
       expect(box(scene, "frames/02/box").x).toBeGreaterThan(box(scene, "frames/01/box").x)
       const later = (yield* draw(read("eventmodeling\ntf 01 evt A\ntf 02 rmo B ->> 03\ntf 03 evt C"), 1440)).problems
-      expect(later.map((p) => [p.code, p.at])).toEqual([["omitted", "/frames/02/sources/0"]])
+      expect(Array.map(later, (p) => [p.code, p.at])).toEqual([["omitted", "/frames/02/sources/0"]])
     }))
 
   it.effect(
@@ -202,14 +210,17 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
           ["08", "event", "pull_request_review.submitted"],
           ["09", "command", "Maintainer.Merge"]
         ] as const
-        const pr: Model = { frames: rows.map(([id, kind, entity]) => ({ id, kind, entity })) }
+        const pr: Model = { frames: Array.map(rows, ([id, kind, entity]) => ({ id, kind, entity })) }
         const many: Model = {
-          frames: Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, kind: "event", entity: `stream_${i}.happened` }))
+          frames: globalThis.Array.from(
+            { length: 40 },
+            (_, i) => ({ id: `f${i}`, kind: "event", entity: `stream_${i}.happened` })
+          )
         }
         for (const [m, lanes] of [[pr, 8], [many, 40]] as const) {
           const { scene, problems } = yield* draw(m, 390)
-          expect(scene.marks.filter((k) => /^lanes\/\d+\/name$/.test(k.id)).length).toBe(lanes)
-          expect([scene.fit.form, problems.filter((p) => p.code === "scrolls"), scene.width]).toEqual([
+          expect(Array.filter(scene.marks, (k) => /^lanes\/\d+\/name$/.test(k.id)).length).toBe(lanes)
+          expect([scene.fit.form, Array.filter(problems, (p) => p.code === "scrolls"), scene.width]).toEqual([
             "narrow",
             [],
             390
@@ -242,14 +253,16 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
           ]
         }
       }, 1440)
-      const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+      const paint = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint
       expect([paint("frames/02/box")?.fill, paint("frames/02")?.fill, paint("notes/#0/box")?.fill]).toEqual([
         "dangerTint",
         "danger",
         "accentTint"
       ])
-      expect(scene.marks.filter((k) => k.part === "frames/03")).toEqual([])
-      expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/1/set/size"])
+      expect(Array.filter(scene.marks, (k) => k.part === "frames/03")).toEqual([])
+      expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
+        "/look/rules/1/set/size"
+      ])
     }))
 
   it.effect("draws the same through the Schema-free drawable and the type, problems included", () =>

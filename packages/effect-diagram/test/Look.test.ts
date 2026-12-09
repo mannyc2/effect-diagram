@@ -3,8 +3,11 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
 import * as Look from "effect-diagram/Look"
 import * as Testing from "effect-diagram/testing"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Palettes from "../src/internal/look/palettes.ts"
 
 const looks = [Look.standard, Look.print, Look.contrast, Look.mermaid]
@@ -17,9 +20,10 @@ describe("the four looks", () => {
     }
   })
 
-  it("decode with the codec", () => {
-    for (const look of looks) expect(Schema.decodeUnknownSync(Look.schema)(look).name).toBe(look.name)
-  })
+  it.effect("decode with the codec", () =>
+    Effect.gen(function*() {
+      for (const look of looks) expect((yield* Schema.decodeEffect(Look.schema)(look)).name).toBe(look.name)
+    }))
 
   it("the contrast law fails a look whose text does not read", () => {
     const grey = Look.merge(Look.standard, { light: { text: "#cccccc" } })
@@ -38,11 +42,13 @@ describe("Look.audit", () => {
       rules: [{ when: { role: "node" }, set: { shape: "blob", fill: "acent" } }]
     })
     const found = Look.audit(look)
-    expect(found.find((p) => p.at === "/metrics/minText")?.fix).toEqual([
+    expect(Option.getOrUndefined(Array.findFirst(found, (p) => p.at === "/metrics/minText"))?.fix).toEqual([
       { op: "replace", path: "/metrics/minText", value: 12 }
     ])
-    expect(found.find((p) => p.code === "unknown-shape")).toMatchObject({ at: "/rules/0/set/shape" })
-    expect(found.find((p) => p.code === "wrong-value")).toMatchObject({
+    expect(Option.getOrUndefined(Array.findFirst(found, (p) => p.code === "unknown-shape"))).toMatchObject({
+      at: "/rules/0/set/shape"
+    })
+    expect(Option.getOrUndefined(Array.findFirst(found, (p) => p.code === "wrong-value"))).toMatchObject({
       severity: "error",
       fix: [expect.objectContaining({ value: "accent" })]
     })
@@ -55,7 +61,7 @@ describe("Look.audit", () => {
     const found = Look.audit(look)
     expect(found.length).toBeGreaterThan(0)
     for (const p of found) {
-      expect(p.at.startsWith("/types/gantt/light/text2")).toBe(true)
+      expect(String.startsWith(p.at, "/types/gantt/light/text2")).toBe(true)
       for (const op of p.fix ?? []) expect(op.path).toBe("/types/gantt/light/text2")
     }
   })
@@ -151,7 +157,7 @@ describe("merging", () => {
     expect(Look.audit(Look.derive({ accent: "not-a-color", background: "nope" }))).toEqual([])
     // Invalid background blamed once on canvas, not on every foreground token.
     const badBg = Look.audit(Look.merge(Look.standard, { light: { canvas: "bad" } }))
-    expect(badBg.filter((p) => p.code === "wrong-value").map((p) => p.at)).toEqual(["/light/canvas"])
+    expect(Array.map(Array.filter(badBg, (p) => p.code === "wrong-value"), (p) => p.at)).toEqual(["/light/canvas"])
     // Shapes are not valid line markers, font/mono sizes honor floor, far/non-color guesses omitted.
     const badLook = Look.merge(Look.standard, {
       metrics: { font: { size: 9 }, mono: { size: 10 } },
@@ -166,13 +172,13 @@ describe("merging", () => {
       }
     })
     const probs = Look.audit(badLook)
-    expect(probs.some((p) => p.code === "unknown-marker" && p.at === "/rules/0/set/head")).toBe(true)
-    expect(probs.find((p) => p.at === "/rules/1/set/fill")?.fix).toBeUndefined()
-    expect(probs.find((p) => p.at === "/rules/2/set/fill")?.fix).toBeUndefined()
-    expect(probs.some((p) => p.code === "small-text" && p.at === "/metrics/font/size")).toBe(true)
-    expect(probs.some((p) => p.code === "small-text" && p.at === "/metrics/mono/size")).toBe(true)
-    expect(probs.some((p) => p.code === "wrong-value" && p.at === "/types/a/rules/0/set/fill")).toBe(true)
-    expect(probs.some((p) => p.code === "wrong-value" && p.at === "/types/b/rules/0/set/fill")).toBe(true)
+    expect(Array.some(probs, (p) => p.code === "unknown-marker" && p.at === "/rules/0/set/head")).toBe(true)
+    expect(Option.getOrUndefined(Array.findFirst(probs, (p) => p.at === "/rules/1/set/fill"))?.fix).toBeUndefined()
+    expect(Option.getOrUndefined(Array.findFirst(probs, (p) => p.at === "/rules/2/set/fill"))?.fix).toBeUndefined()
+    expect(Array.some(probs, (p) => p.code === "small-text" && p.at === "/metrics/font/size")).toBe(true)
+    expect(Array.some(probs, (p) => p.code === "small-text" && p.at === "/metrics/mono/size")).toBe(true)
+    expect(Array.some(probs, (p) => p.code === "wrong-value" && p.at === "/types/a/rules/0/set/fill")).toBe(true)
+    expect(Array.some(probs, (p) => p.code === "wrong-value" && p.at === "/types/b/rules/0/set/fill")).toBe(true)
     expect(Palettes.colorOf(Look.standard.light, "categorical.")).toBeUndefined()
     expect(Palettes.colorOf(Look.standard.light, "categorical.0.extra")).toBeUndefined()
     // Monoid-action law on light-only look + explicit undefined does not clobber.

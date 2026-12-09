@@ -3,7 +3,11 @@ import * as Testing from "effect-diagram/testing"
 import { RequirementDiagram } from "effect-diagram/types/requirement"
 import type { Model_ as Model } from "effect-diagram/types/requirement"
 import { mermaid } from "effect-diagram/types/requirement/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/requirement-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -67,10 +71,11 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
     Effect.gen(function*() {
       const { scene, problems } = yield* draw(read(docs[2] ?? ""))
       expect(problems).toEqual([])
-      const ends = (id: string) => scene.marks.map((k) => k.id).filter((k) => /#(head|tail)/.test(k) && k.includes(id))
+      const ends = (id: string) =>
+        Array.filter(Array.map(scene.marks, (k) => k.id), (k) => /#(head|tail)/.test(k) && String.includes(k, id))
       // Contains ends in a circled cross at the container and nothing at the part, the others in an arrow.
       expect(ends("checkout_req->payment_req")).toEqual(
-        ["#tail0", "#tail1"].map((e) => `relations/checkout_req->payment_req${e}`)
+        Array.map(["#tail0", "#tail1"], (e) => `relations/checkout_req->payment_req${e}`)
       )
       expect(ends("checkout_service->payment_req")).toEqual(["relations/checkout_service->payment_req#head0"])
       const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
@@ -78,7 +83,7 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
       for (const width of [390, 768, 1440]) {
         for (const [i, text] of docs.entries()) {
           const { problems: ps } = yield* draw(read(text), width)
-          found.push(...ps.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`))
+          found.push(...Array.map(Array.filter(ps, (p) => !told.includes(p.code)), (p) => `#${i}@${width} ${p.code}`))
         }
       }
       // At 390 px, boxes side by side (#1 and #2 505 px wide, #4 549 px) stack one a row instead of scrolling.
@@ -105,9 +110,11 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
       expect(wide.scene.fit.form).toBe("tall")
       const { scene, problems } = yield* draw(m, 390)
       expect(scene.fit.form).toBe("stacked")
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
       const box = (part: string) => {
-        const r = scene.marks.find((k) => k.part === part && k._tag === "Rect" && k.role === "node")
+        const r = Option.getOrUndefined(
+          Array.findFirst(scene.marks, (k) => k.part === part && k._tag === "Rect" && k.role === "node")
+        )
         if (r?._tag !== "Rect") throw new Error(`no box for ${part}`)
         return r
       }
@@ -115,13 +122,13 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
       const contrast = box("requirements/contrast")
       const nontext = box("requirements/nontext")
       // One column, the element that verifies both above them, in the model's order after it.
-      const middles = [check, contrast, nontext].map((r) => r.x + r.width / 2)
-      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+      const middles = Array.map([check, contrast, nontext], (r) => r.x + r.width / 2)
+      expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
       expect(check.y < contrast.y && contrast.y < nontext.y).toBe(true)
       // The line to nontext goes round contrast, not through it.
-      const line = scene.marks.find((k) => k.id === "relations/check->nontext")
-      const xs = line?._tag === "Path" ? line.outline.points.filter((_, i) => i % 2 === 0) : []
-      expect(Math.max(...xs)).toBeGreaterThan(contrast.x + contrast.width)
+      const line = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === "relations/check->nontext"))
+      const xs = line?._tag === "Path" ? Array.filter(line.outline.points, (_, i) => i % 2 === 0) : []
+      expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(contrast.x + contrast.width)
     }))
 
   it.effect("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () =>
@@ -155,19 +162,24 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
       const { scene, problems } = yield* draw(read(text), 390)
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-      const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
-      const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
+      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
+      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
       expect(boxes.length).toBe(5)
-      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
-      const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
-      const xs = scene.marks.flatMap((m) =>
-        m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+      expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const xs = Array.flatMap(
+        scene.marks,
+        (m) => m._tag === "Path" && m.role === "edge" ? Array.filter(m.outline.points, (_, i) => i % 2 === 0) : []
       )
-      expect(Math.max(...xs)).toBeGreaterThan(right)
-      const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
-      const said = [...text.matchAll(/text: "([^"]+)"/g)].flatMap((m) => (m[1] ?? "").split(" "))
-      expect([...said, "page", "contrast", "resize", "reflow", "nontext"].filter((w) => !drawn.includes(w))).toEqual([])
+      expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
+      const drawn = Array.flatMap(
+        scene.marks,
+        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+      )
+      const said = Array.flatMap([...String.matchAll(text, /text: "([^"]+)"/g)], (m) => String.split(m[1] ?? "", " "))
+      expect(Array.filter([...said, "page", "contrast", "resize", "reflow", "nontext"], (w) => !drawn.includes(w)))
+        .toEqual([])
     }))
 
   it("writes what it reads", () => {

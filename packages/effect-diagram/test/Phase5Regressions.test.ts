@@ -22,14 +22,18 @@ import type { Flowchart as FlowchartModel } from "effect-diagram/types/flowchart
 import { QuadrantChart } from "effect-diagram/types/quadrant"
 import { Wardley } from "effect-diagram/types/wardley"
 import { DiagramView } from "effect-diagram/ui"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
 import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { Html, HtmlServer } from "effect/ui/html"
-import * as fs from "node:fs"
 import * as PlainPatch from "../src/internal/model/patch.ts"
+import { files } from "./host.ts"
 
 const baseScene = (
   overrides: Pick<Scene.Scene, "title" | "description" | "palette" | "marks">
@@ -76,15 +80,15 @@ const makeFormat4OverlapTtf = (segs: number): Uint8Array => {
     ["hmtx", hmtx]
   ]
   const headerLen = 12 + tables.length * 16
-  const total = headerLen + tables.reduce((a, [, b]) => a + b.length, 0)
+  const total = headerLen + Array.reduce(tables, 0, (a, [, b]) => a + b.length)
   const out = new Uint8Array(total)
   const ov = new DataView(out.buffer)
   ov.setUint32(0, 0x00010000)
   ov.setUint16(4, tables.length)
   let off = headerLen
-  tables.forEach(([tag, body], i) => {
+  Array.forEach(tables, ([tag, body], i) => {
     const rec = 12 + i * 16
-    for (let j = 0; j < 4; j++) out[rec + j] = tag.charCodeAt(j)
+    for (let j = 0; j < 4; j++) out[rec + j] = Option.getOrElse(String.charCodeAt(tag, j), () => 0)
     ov.setUint32(rec + 8, off)
     ov.setUint32(rec + 12, body.length)
     out.set(body, off)
@@ -108,7 +112,7 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         }
       }
       const { problems } = yield* Diagram.draw(Flowchart)(model, { width: 800 })
-      const hit = problems.find((p) => p.code === "unhonored" || p.code === "unmet")
+      const hit = Option.getOrUndefined(Array.findFirst(problems, (p) => p.code === "unhonored" || p.code === "unmet"))
       expect(hit?.at).toBe("/layout/rules/1")
     }))
 
@@ -143,7 +147,7 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         { x: Number.NaN, y: Number.POSITIVE_INFINITY }
       )
       const frame = yield* handle.move({ x: 80, y: 40 })
-      const mark = frame.scene.marks.find((m) => m.part === "nodes/a")
+      const mark = Option.getOrUndefined(Array.findFirst(frame.scene.marks, (m) => m.part === "nodes/a"))
       expect(mark?._tag).toBe("Rect")
       if (mark?._tag === "Rect") {
         expect(Number.isFinite(mark.x)).toBe(true)
@@ -226,7 +230,7 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         expect(out).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]/)
         // Valid emoji surrogate pair preserved, lone surrogates stripped.
         expect(out).toContain("🚀")
-        expect(out.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, "")).not.toMatch(/[\uD800-\uDFFF]/)
+        expect(String.replace(out, /[\uD800-\uDBFF][\uDC00-\uDFFF]/g, "")).not.toMatch(/[\uD800-\uDFFF]/)
       }
     }))
 })
@@ -235,7 +239,10 @@ describe("Phase 5 FontFiles, bounds, writer & static types", () => {
   it.effect("FontFiles parses overlapping cmap format-4 segments in O(segs log segs) and rejects truncated TTFs", () =>
     Effect.gen(function*() {
       const evil = makeFormat4OverlapTtf(64)
-      const real = new Uint8Array(fs.readFileSync(new URL("../fonts/geist-400.ttf", import.meta.url)))
+      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const real = new Uint8Array(
+        yield* fs.readFile(yield* path.fromFileUrl(new URL("../fonts/geist-400.ttf", import.meta.url)))
+      )
       const truncated = real.subarray(0, 2000)
       const mem = FileSystem.layerNoop({
         readFile: (p) => Effect.succeed(p === "/evil.ttf" ? evil : truncated)
@@ -251,7 +258,7 @@ describe("Phase 5 FontFiles, bounds, writer & static types", () => {
       expect(table.advance(65)).toBeGreaterThan(0)
       const truncErr = yield* Effect.flip(load("/trunc.ttf"))
       expect(truncErr.reason).toContain("truncated")
-    }))
+    }).pipe(Effect.provide(Layer.merge(files, Path.layer))))
 
   it("quadrant radius and wardley labelOffset reject astronomical float64 values", () => {
     expect(Schema.is(QuadrantChart)({ points: [{ label: "p", x: 0.5, y: 0.5, radius: 1e200 }] })).toBe(false)

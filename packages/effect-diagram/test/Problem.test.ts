@@ -1,16 +1,22 @@
 /** Problem: the codes table is the single source, and a type's own codes are namespaced. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Problem from "effect-diagram/Problem"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 describe("Problem.codes", () => {
   it("lists every built-in code once, each one the code Schema takes", () => {
-    const codes = Problem.codes.map((c) => c.code)
+    const codes = Array.map(Problem.codes, (c) => c.code)
     expect(codes).toHaveLength(36)
     expect(new Set(codes).size).toBe(codes.length)
     expect(new Set(Problem.CodeSchema.members[0].literals)).toEqual(new Set(codes))
-    expect(Problem.codes.find((c) => c.code === "dangling-ref")).toMatchObject({ severity: "error" })
-    expect(Problem.codes.find((c) => c.code === "dangling-ref")?.fix).toBeTypeOf("string")
+    expect(Option.getOrUndefined(Array.findFirst(Problem.codes, (c) => c.code === "dangling-ref"))).toMatchObject({
+      severity: "error"
+    })
+    expect(Option.getOrUndefined(Array.findFirst(Problem.codes, (c) => c.code === "dangling-ref"))?.fix).toBeTypeOf(
+      "string"
+    )
   })
 
   it("derives severityOf and make from the single codes table", () => {

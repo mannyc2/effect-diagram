@@ -15,27 +15,29 @@ import { ErDiagram } from "effect-diagram/types/er"
 import { RequirementDiagram } from "effect-diagram/types/requirement"
 import { StateDiagram } from "effect-diagram/types/state"
 import { UseCaseDiagram } from "effect-diagram/types/usecase"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Struct from "effect/Struct"
 
 /** The type's guide example, its layout naming grid. */
 const namingGrid = <M>(model: M): M => {
   const layout = (model as { readonly layout?: Layout.Settings }).layout
-  return { ...model, layout: { ...layout, engine: "grid" } }
+  return { ...model, layout: Struct.assign(layout ?? {}, { engine: "grid" }) }
 }
 
 const unknown = (drawn: Diagram.Drawn) =>
-  drawn.problems.filter((p) => p.code === "unknown-engine").map((p) => [p.at, p.message])
+  Array.map(Array.filter(drawn.problems, (p) => p.code === "unknown-engine"), (p) => [p.at, p.message])
 
 /** The scene but the report of the engine not offered, which the scene keeps with its layout problems. */
 const drawing = (scene: Scene.Scene): Scene.Scene => ({
   ...scene,
-  layout: scene.layout.filter((p) => p.code !== "unknown-engine")
+  layout: Array.filter(scene.layout, (p) => p.code !== "unknown-engine")
 })
 
 const check = <M, E>(type: Diagram.Diagram<M, E>) =>
   it.effect(`${type.name}: grid only when the host offers it`, () =>
     Effect.gen(function*() {
-      expect(type.engines.map((e) => e.name)).toEqual(["layered", "manual"])
+      expect(Array.map(type.engines, (e) => e.name)).toEqual(["layered", "manual"])
       // The guide's example is typed loosely (`Diagram.Guide`); it is the type's own model.
       const example = type.guide.example as M
       const model = namingGrid(example)

@@ -4,7 +4,11 @@ import * as Frame from "effect-diagram/Frame"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { placed } from "../src/internal/scene/space.ts"
 
 const rect = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
@@ -38,12 +42,12 @@ const make = (marks: ReadonlyArray<Scene.Mark>, more: Partial<Scene.Scene> = {})
 })
 const near = (actual: ReadonlyArray<number>, expected: ReadonlyArray<number>) => {
   expect(actual).toHaveLength(expected.length)
-  expected.forEach((v, i) => expect(actual[i]).toBeCloseTo(v, 9))
+  Array.forEach(expected, (v, i) => expect(actual[i]).toBeCloseTo(v, 9))
 }
 const nearBox = (actual: Scene.Box, expected: Scene.Box) =>
   near([actual.x, actual.y, actual.width, actual.height], [expected.x, expected.y, expected.width, expected.height])
 /** The `<g>`s, their ends and the marks of an SVG, in order. */
-const shape = (svg: string) => svg.match(/<g[^>]*>|<\/g>|data-mark="[^"]*"/g) ?? []
+const shape = (svg: string) => Option.getOrElse(String.match(svg, /<g[^>]*>|<\/g>|data-mark="[^"]*"/g), () => [])
 
 describe("poses and groups", () => {
   it("poses a mark about its box: a quarter turn about its centre", () => {
@@ -72,7 +76,7 @@ describe("poses and groups", () => {
     })
     // The card holds 0..200 by 0..100; doubled about its centre (100, 50).
     nearBox(Scene.frame(card, ["photo", "tape"]), { x: -100, y: -50, width: 400, height: 200 })
-    expect(Scene.parts(card).map((p) => p.part)).toEqual(["photo", "tape"])
+    expect(Array.map(Scene.parts(card), (p) => p.part)).toEqual(["photo", "tape"])
   })
 
   it("multiplies a mark's opacity by each of its groups'", () => {
@@ -86,7 +90,7 @@ describe("poses and groups", () => {
     const once = Scene.group(base, { id: "card", opacity: 0.5 }, [rect("photo", 0, 0)])
     const twice = Scene.group(once, { id: "card", opacity: 0.8 }, [rect("caption", 0, 60)])
     expect(twice.groups).toEqual([{ id: "card", opacity: 0.8 }])
-    expect(twice.marks.map((m) => [m.id, m.group])).toEqual([["photo", "card"], ["caption", "card"]])
+    expect(Array.map(twice.marks, (m) => [m.id, m.group])).toEqual([["photo", "card"], ["caption", "card"]])
   })
 
   it("moves a turned group by exactly the offset: its outermost group moves, its marks do not", () => {
@@ -109,14 +113,16 @@ describe("poses and groups", () => {
     expect(placed(posed).marks[0]?.pose).toBeUndefined()
   })
 
-  it("decodes and encodes groups, poses and the camera", () => {
-    const s = make([rect("a", 0, 0, { group: "g", pose: { rotate: 10, origin: [0, 1], skew: [5, 0] } })], {
-      groups: [{ id: "g", space: "viewport", parallax: 0.5, opacity: 0.5, pose: { origin: { x: 1, y: 2 } } }],
-      camera: [2, 0, 0, 2, 0, 0]
-    })
-    const encoded = Schema.encodeSync(Scene.schema)(s)
-    expect(Schema.decodeUnknownSync(Scene.schema)(JSON.parse(JSON.stringify(encoded)))).toEqual(s)
-  })
+  it.effect("decodes and encodes groups, poses and the camera", () =>
+    Effect.gen(function*() {
+      const s = make([rect("a", 0, 0, { group: "g", pose: { rotate: 10, origin: [0, 1], skew: [5, 0] } })], {
+        groups: [{ id: "g", space: "viewport", parallax: 0.5, opacity: 0.5, pose: { origin: { x: 1, y: 2 } } }],
+        camera: [2, 0, 0, 2, 0, 0]
+      })
+      // Through its JSON text: the scene encoded and written, then read and decoded.
+      const json = Schema.fromJsonString(Scene.schema)
+      expect(yield* Schema.decodeEffect(json)(yield* Schema.encodeEffect(json)(s))).toEqual(s)
+    }))
 })
 
 describe("the camera", () => {
@@ -215,7 +221,8 @@ describe("writers", () => {
 })
 
 describe("Scene.lint of groups and frames", () => {
-  const codes = (scene: Scene.Scene, options?: Scene.LintOptions) => Scene.lint(scene, options).map((p) => p.code)
+  const codes = (scene: Scene.Scene, options?: Scene.LintOptions) =>
+    Array.map(Scene.lint(scene, options), (p) => p.code)
 
   it("draws and hit-tests a scene whose groups loop, posed or not, without end", () => {
     const loop = make([rect("a", 0, 0, { group: "a" }), rect("b", 0, 60, { group: "b" })], {
@@ -269,7 +276,7 @@ describe("Scene.lint of groups and frames", () => {
 
 describe("Frame", () => {
   it("has the common sizes, and a safe box inside its margins", () => {
-    expect([Frame.reel, Frame.video, Frame.square, Frame.og].map((f) => [f.width, f.height])).toEqual([
+    expect(Array.map([Frame.reel, Frame.video, Frame.square, Frame.og], (f) => [f.width, f.height])).toEqual([
       [1080, 1920],
       [1920, 1080],
       [1080, 1080],

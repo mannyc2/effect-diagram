@@ -8,10 +8,13 @@ import * as Testing from "effect-diagram/testing"
 import { ErDiagram } from "effect-diagram/types/er"
 import { mermaid as erMermaid } from "effect-diagram/types/er/mermaid"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Lines from "../src/internal/formats/lines.ts"
 import * as Json from "../src/internal/run/prefix.ts"
 import { example, fields, type Model, options, Toy } from "./toy.ts"
@@ -57,15 +60,22 @@ describe("Data", () => {
     expect(read("lines", Result.getOrThrow(write("lines", odd)))).toEqual(Result.succeed(odd))
   })
 
-  it("prints the line form of a document that does not decode, which parse reads back as it was", () => {
-    // A second `a`, a number for a label and an edge to nothing: the codec would refuse to write or read it.
-    const broken = { title: "Odd", nodes: [{ id: "a" }, { id: "a", label: 3 }], edges: [{ from: "a", to: "nowhere" }] }
-    const text = Data.printLines(Toy)(broken)
-    expect(text).toBe("toy \"Odd\"\na\na label=3\na -> nowhere\n")
-    expect(Data.parse(Toy, "lines")(text)).toEqual(Result.succeed(broken))
-    expect(Result.isFailure(read("lines", text))).toBe(true)
-    expect(Data.printLines(Toy)(Schema.encodeSync(Toy)(example))).toBe(Result.getOrThrow(write("lines", example)))
-  })
+  it.effect("prints the line form of a document that does not decode, which parse reads back as it was", () =>
+    Effect.gen(function*() {
+      // A second `a`, a number for a label and an edge to nothing: the codec would refuse to write or read it.
+      const broken = {
+        title: "Odd",
+        nodes: [{ id: "a" }, { id: "a", label: 3 }],
+        edges: [{ from: "a", to: "nowhere" }]
+      }
+      const text = Data.printLines(Toy)(broken)
+      expect(text).toBe("toy \"Odd\"\na\na label=3\na -> nowhere\n")
+      expect(Data.parse(Toy, "lines")(text)).toEqual(Result.succeed(broken))
+      expect(Result.isFailure(read("lines", text))).toBe(true)
+      expect(Data.printLines(Toy)(yield* Schema.encodeEffect(Toy)(example))).toBe(
+        Result.getOrThrow(write("lines", example))
+      )
+    }))
 
   it("names the type a line-form header names, and splits a line into its tokens", () => {
     expect(Data.linesType("# a comment\n\n  toy \"Review\"\ndraft")).toEqual(Option.some("toy"))
@@ -123,42 +133,46 @@ describe("Data", () => {
     expect(Result.isFailure(read("yaml", "nodes: [a, b]\nedges: []"))).toBe(true)
   })
 
-  it("parses each format to the document unchecked, so a YAML model's field errors come at JSON's pointers", () => {
-    // er-osm-elements' model, lat's name misspelt nmae: the docs example effect-schema-problems, in JSON and YAML.
-    const osm = [
-      "erDiagram",
-      "  NODE {\n    int id PK\n    float lat\n    float lon\n  }",
-      "  WAY {\n    int id PK\n  }",
-      "  RELATION {\n    int id PK\n  }",
-      "  MEMBER {\n    string type\n    int ref\n    string role\n  }",
-      "  TAG {\n    string k\n    string v\n  }",
-      "  WAY }o--|{ NODE : \"lists in order\"",
-      "  RELATION ||--|{ MEMBER : has",
-      "  NODE ||--o{ TAG : carries",
-      "  WAY ||--o{ TAG : carries",
-      "  RELATION ||--o{ TAG : carries"
-    ].join("\n")
-    const model = Schema.decodeSync(erMermaid.codec)(osm)
-    const misspelt = (format: "json" | "yaml", field: string) => {
-      const text = Schema.encodeSync(Data.codec(ErDiagram, format))(model)
-      expect(text.split(field)).toHaveLength(2)
-      return text.replace(field, field.replace("name", "nmae"))
-    }
-    const problems = (format: "json" | "yaml", text: string) =>
-      Result.map(Data.parse(ErDiagram, format)(text), Diagram.problems(ErDiagram))
-    const json = problems("json", misspelt("json", `"name": "lat"`))
-    const yaml = misspelt("yaml", "name: lat")
-    expect(Result.map(json, (ps) => ps.map((p) => [p.code, p.at]))).toEqual(Result.succeed([
-      ["unknown-field", "/entities/NODE/attributes/1/nmae"],
-      ["missing-field", "/entities/NODE/attributes/1/name"]
-    ]))
-    expect(problems("yaml", yaml)).toEqual(json)
-    // The codec checks as it reads: the Schema's first issue fails the whole text.
-    expect(Result.isFailure(Schema.decodeResult(Data.codec(ErDiagram, "yaml"))(yaml))).toBe(true)
-    const unread = Data.parse(ErDiagram, "yaml")("entities: [")
-    const reason = Result.isFailure(unread) ? unread.failure.reason : undefined
-    expect(reason?._tag === "Unreadable" && reason.problems.map((p) => [p.code, p.at])).toEqual([["syntax", ""]])
-  })
+  it.effect("parses each format to the document unchecked, so a YAML model's field errors come at JSON's pointers", () =>
+    Effect.gen(function*() {
+      // er-osm-elements' model, lat's name misspelt nmae: the docs example effect-schema-problems, in JSON and YAML.
+      const osm = Array.join([
+        "erDiagram",
+        "  NODE {\n    int id PK\n    float lat\n    float lon\n  }",
+        "  WAY {\n    int id PK\n  }",
+        "  RELATION {\n    int id PK\n  }",
+        "  MEMBER {\n    string type\n    int ref\n    string role\n  }",
+        "  TAG {\n    string k\n    string v\n  }",
+        "  WAY }o--|{ NODE : \"lists in order\"",
+        "  RELATION ||--|{ MEMBER : has",
+        "  NODE ||--o{ TAG : carries",
+        "  WAY ||--o{ TAG : carries",
+        "  RELATION ||--o{ TAG : carries"
+      ], "\n")
+      const model = yield* Schema.decodeEffect(erMermaid.codec)(osm)
+      const misspelt = (format: "json" | "yaml", field: string) =>
+        Effect.map(Schema.encodeEffect(Data.codec(ErDiagram, format))(model), (text) => {
+          expect(String.split(text, field)).toHaveLength(2)
+          return String.replace(text, field, String.replace(field, "name", "nmae"))
+        })
+      const problems = (format: "json" | "yaml", text: string) =>
+        Result.map(Data.parse(ErDiagram, format)(text), Diagram.problems(ErDiagram))
+      const json = problems("json", yield* misspelt("json", `"name": "lat"`))
+      const yaml = yield* misspelt("yaml", "name: lat")
+      expect(Result.map(json, (ps) => Array.map(ps, (p) => [p.code, p.at]))).toEqual(Result.succeed([
+        ["unknown-field", "/entities/NODE/attributes/1/nmae"],
+        ["missing-field", "/entities/NODE/attributes/1/name"]
+      ]))
+      expect(problems("yaml", yaml)).toEqual(json)
+      // The codec checks as it reads: the Schema's first issue fails the whole text.
+      expect(Result.isFailure(Schema.decodeResult(Data.codec(ErDiagram, "yaml"))(yaml))).toBe(true)
+      const unread = Data.parse(ErDiagram, "yaml")("entities: [")
+      const reason = Result.isFailure(unread) ? unread.failure.reason : undefined
+      expect(reason?._tag === "Unreadable" && Array.map(reason.problems, (p) => [p.code, p.at])).toEqual([[
+        "syntax",
+        ""
+      ]])
+    }))
 
   it("writes TOML numbers JSON cannot hold, and refuses a null", () => {
     const Measured = Diagram.make(
@@ -241,7 +255,7 @@ describe("Data", () => {
       drawing: Rows.drawing,
       guide: { use: "Columns.", avoid: "Anything else.", example: { rows: [] } },
       table: (header, rows) => ({
-        rows: header.map((h, i) => ({ id: h, value: rows.length === 0 ? 0 : Number(rows[0]?.[i]) }))
+        rows: Array.map(header, (h, i) => ({ id: h, value: rows.length === 0 ? 0 : Number(rows[0]?.[i]) }))
       })
     })
     expect(Data.csv(Columns)("a,b\n1,2")).toEqual(
@@ -256,7 +270,7 @@ describe("Data", () => {
     if (Result.isSuccess(proto)) {
       expect(Object.getPrototypeOf(proto.success)).toBe(Object.prototype)
       expect("polluted" in proto.success).toBe(false)
-      expect(Object.hasOwn(proto.success, "__proto__")).toBe(true)
+      expect(Record.has(proto.success, "__proto__")).toBe(true)
     }
     // quote(): escapes \x7f (TOML round-trip), strips lone surrogates, preserves valid surrogate pairs.
     expect(Lines.quote("a\x7fb")).toBe("\"a\\u007fb\"")
@@ -336,7 +350,7 @@ describe("Data", () => {
     for (const bad of ["{\"nodes\": [[}]}", "{\"nodes\": [{\"a\": [}]}]}"]) {
       const feed = Json.reader(parseJson)
       const events = feed(bad)
-      expect(events.some((e) => e.problems.some((p) => p.code === "syntax")), bad).toBe(true)
+      expect(Array.some(events, (e) => Array.some(e.problems, (p) => p.code === "syntax")), bad).toBe(true)
     }
   })
 })

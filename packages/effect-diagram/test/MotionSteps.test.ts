@@ -6,11 +6,15 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 const rect = (id: string, x: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
@@ -43,8 +47,9 @@ const label = (id: string, x: number, y: number): Scene.Text => ({
 /** 400 by 200: three boxes in a row under a line. */
 const base = Scene.overlay(Scene.empty(400, 200), [rect("a", 40), rect("b", 180), rect("c", 320), line])
 
-const markOf = (s: Scene.Scene, id: string) => s.marks.find((m) => m.id === id)
-const groupOf = (s: Scene.Scene, id: string) => s.groups?.find((g) => g.id === id)
+const markOf = (s: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === id))
+const groupOf = (s: Scene.Scene, id: string) =>
+  Option.getOrUndefined(Array.findFirst(s.groups ?? [], (g) => g.id === id))
 /** The group a mark sits in directly. */
 const holderOf = (s: Scene.Scene, id: string) => {
   const m = markOf(s, id)
@@ -58,7 +63,7 @@ const opacityOf = (s: Scene.Scene, id: string) => {
 const scaleOf = (g: Scene.Group | undefined) => (typeof g?.pose?.scale === "number" ? g.pose.scale : 1)
 const apply = (m: Scene.Matrix | undefined, x: number, y: number) =>
   m === undefined ? { x, y } : { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] }
-const samples = (f: (x: number) => number) => Array.from({ length: 99 }, (_, i) => f((i + 1) / 100))
+const samples = (f: (x: number) => number) => globalThis.Array.from({ length: 99 }, (_, i) => f((i + 1) / 100))
 const fade = (target: string, start?: Motion.Start, duration = 100): Motion.Step => ({
   _tag: "Reveal",
   targets: [target],
@@ -68,32 +73,33 @@ const fade = (target: string, start?: Motion.Start, duration = 100): Motion.Step
 })
 
 describe("Motion with character", () => {
-  it("curves: names, Beziers, steps, and springs that ring past the target and land on it", () => {
-    const overshoot = Motion.curve("overshoot")
-    expect(Math.max(...samples(overshoot))).toBeGreaterThan(1.05)
-    expect([overshoot(0), overshoot(1)]).toEqual([0, 1])
-    expect(Motion.curve("anticipate")(0.1)).toBeLessThan(0)
-    expect(Motion.curve({ _tag: "Bezier", points: [0.25, 0.1, 0.25, 1] })(0.3)).toBe(Motion.curve("ease")(0.3))
-    // Steps as CSS has them: a jump at the start is taken at 0.
-    const steps = Motion.curve({ _tag: "Steps", count: 4 })
-    expect([steps(0), steps(0.1), steps(0.3), steps(0.99), steps(1)]).toEqual([0, 0, 0.25, 0.75, 1])
-    expect(Motion.curve({ _tag: "Steps", count: 4, jump: "start" })(0)).toBe(0.25)
-    expect(Motion.curve({ _tag: "Steps", count: 4, jump: "none" })(0.5)).toBeCloseTo(2 / 3, 12)
-    // A spring under critical damping rings past 1 and still ends on it exactly; a critical one never passes.
-    const spring = Motion.curve({ _tag: "Spring", frequency: 3, damping: 0.3 }, 1000)
-    expect(Math.max(...samples(spring))).toBeGreaterThan(1.2)
-    expect(spring(1)).toBe(1)
-    expect(Math.max(...samples(Motion.curve("bouncy")))).toBeGreaterThan(1)
-    expect(Math.max(...samples(Motion.curve("gentle")))).toBeLessThan(1)
-    // The codecs a look's motion takes, with their ranges.
-    expect(Schema.is(Look.Curve)({ _tag: "Spring", frequency: 2, damping: 0.5 })).toBe(true)
-    expect(Schema.is(Look.Curve)({ _tag: "Spring", frequency: 0, damping: 0.5 })).toBe(false)
-    expect(Schema.is(Look.Curve)("wobbly")).toBe(false)
-    expect(Schema.is(Look.Preset)({ _tag: "Pose", from: { y: 30 }, blur: 6 })).toBe(true)
-    expect(Schema.is(Look.Preset)({ _tag: "Pose", blur: -1 })).toBe(false)
-    const motion = { duration: 300, easing: { _tag: "Spring", frequency: 2, damping: 0.5 }, reveal: "pop" }
-    expect(Schema.decodeUnknownSync(Look.schema)({ ...Look.standard, motion }).motion).toEqual(motion)
-  })
+  it.effect("curves: names, Beziers, steps, and springs that ring past the target and land on it", () =>
+    Effect.gen(function*() {
+      const overshoot = Motion.curve("overshoot")
+      expect(Number.ReducerMax.combineAll(samples(overshoot))).toBeGreaterThan(1.05)
+      expect([overshoot(0), overshoot(1)]).toEqual([0, 1])
+      expect(Motion.curve("anticipate")(0.1)).toBeLessThan(0)
+      expect(Motion.curve({ _tag: "Bezier", points: [0.25, 0.1, 0.25, 1] })(0.3)).toBe(Motion.curve("ease")(0.3))
+      // Steps as CSS has them: a jump at the start is taken at 0.
+      const steps = Motion.curve({ _tag: "Steps", count: 4 })
+      expect([steps(0), steps(0.1), steps(0.3), steps(0.99), steps(1)]).toEqual([0, 0, 0.25, 0.75, 1])
+      expect(Motion.curve({ _tag: "Steps", count: 4, jump: "start" })(0)).toBe(0.25)
+      expect(Motion.curve({ _tag: "Steps", count: 4, jump: "none" })(0.5)).toBeCloseTo(2 / 3, 12)
+      // A spring under critical damping rings past 1 and still ends on it exactly; a critical one never passes.
+      const spring = Motion.curve({ _tag: "Spring", frequency: 3, damping: 0.3 }, 1000)
+      expect(Number.ReducerMax.combineAll(samples(spring))).toBeGreaterThan(1.2)
+      expect(spring(1)).toBe(1)
+      expect(Number.ReducerMax.combineAll(samples(Motion.curve("bouncy")))).toBeGreaterThan(1)
+      expect(Number.ReducerMax.combineAll(samples(Motion.curve("gentle")))).toBeLessThan(1)
+      // The codecs a look's motion takes, with their ranges.
+      expect(Schema.is(Look.Curve)({ _tag: "Spring", frequency: 2, damping: 0.5 })).toBe(true)
+      expect(Schema.is(Look.Curve)({ _tag: "Spring", frequency: 0, damping: 0.5 })).toBe(false)
+      expect(Schema.is(Look.Curve)("wobbly")).toBe(false)
+      expect(Schema.is(Look.Preset)({ _tag: "Pose", from: { y: 30 }, blur: 6 })).toBe(true)
+      expect(Schema.is(Look.Preset)({ _tag: "Pose", blur: -1 })).toBe(false)
+      const motion = { duration: 300, easing: { _tag: "Spring", frequency: 2, damping: 0.5 }, reveal: "pop" }
+      expect((yield* Schema.decodeEffect(Look.schema)({ ...Look.standard, motion })).motion).toEqual(motion)
+    }))
 
   it("steps start after the step before, with it, or on a cue, offset; parallels end with their last", () => {
     const tl = Motion.timeline([
@@ -143,7 +149,11 @@ describe("Motion with character", () => {
       duration: 600,
       preset: "pop"
     }])
-    expect(Math.max(...Array.from({ length: 60 }, (_, i) => scaleOf(holderOf(pop.at(i * 10), "b"))))).toBeGreaterThan(1)
+    expect(
+      Number.ReducerMax.combineAll(
+        globalThis.Array.from({ length: 60 }, (_, i) => scaleOf(holderOf(pop.at(i * 10), "b")))
+      )
+    ).toBeGreaterThan(1)
     // A slap alternates: every other target turns the other way.
     const slap = Motion.timeline([{ _tag: "Show", scene: base }, {
       _tag: "Reveal",
@@ -183,7 +193,7 @@ describe("Motion with character", () => {
       fade("a", { _tag: "At", time: 800 })
     ])
     const seen = (t: number) => opacityOf(tl.at(t), "a")
-    expect([50, 150, 300, 450, 600, 850, 1000].map(seen)).toEqual([undefined, 0.5, 1, 0.5, undefined, 0.5, 1])
+    expect(Array.map([50, 150, 300, 450, 600, 850, 1000], seen)).toEqual([undefined, 0.5, 1, 0.5, undefined, 0.5, 1])
     // What a hide names first shows until then; a kinetic one leaves by its pose.
     const drop = Motion.timeline([{ _tag: "Show", scene: base }, { _tag: "Hold", duration: 100 }, {
       _tag: "Hide",
@@ -200,7 +210,7 @@ describe("Motion with character", () => {
     const row: Scene.Scene = {
       ...base,
       groups: [{ id: "row", transform: [1, 0, 0, 1, 0, 10] }],
-      marks: base.marks.map((m) => (m.id === "a" || m.id === "b" ? { ...m, group: "row" } : m))
+      marks: Array.map(base.marks, (m) => (m.id === "a" || m.id === "b" ? { ...m, group: "row" } : m))
     }
     expect(Scene.groupBounds(row, "row")).toEqual({ x: 40, y: 90, width: 180, height: 40 })
     expect(Scene.frame(row, ["row"], 0)).toEqual(Scene.groupBounds(row, "row"))
@@ -232,7 +242,7 @@ describe("Motion with character", () => {
       const at = tl.at(125)
       return {
         duration: tl.duration,
-        delays: targets.map((t) => {
+        delays: Array.map(targets, (t) => {
           const o = opacityOf(at, t)
           return o === undefined ? 150 : o === 1 ? 0 : 125 - 100 * o
         })
@@ -244,7 +254,7 @@ describe("Motion with character", () => {
     expect(turns({ each: 50, from: "edges" }).delays).toEqual([0, 50, 50, 0])
     const shuffled = turns({ each: 50, from: "random", seed: 7 }).delays
     expect(turns({ each: 50, from: "random", seed: 7 }).delays).toEqual(shuffled)
-    expect([...shuffled].sort((x, y) => x - y)).toEqual([0, 50, 100, 150])
+    expect(Array.sort(shuffled, Number.Order)).toEqual([0, 50, 100, 150])
   })
 
   it("an animation plays keyframes from the target as drawn and holds the last", () => {
@@ -393,9 +403,9 @@ describe("Motion with character", () => {
       { _tag: "Reveal", targets: ["ghost"], duration: 100, preset: "zoom" },
       { _tag: "Hold", duration: 100, start: { _tag: "Cue", word: "later" } }
     ])
-    const found = Motion.audit(tl).map((f) => [f.problem.code, f.problem.at, f.start, f.end])
+    const found = Array.map(Motion.audit(tl), (f) => [f.problem.code, f.problem.at, f.start, f.end])
     expect(found).toEqual([
-      ["small-text", expect.any(String), 400, 1000],
+      ["small-text", expect.any(globalThis.String), 400, 1000],
       ["unknown-preset", "/steps/4/preset", 800, 900],
       ["dangling-ref", "/steps/4/targets/0", 800, 900],
       ["dangling-ref", "/steps/5/start/word", 900, 1000]
@@ -410,11 +420,15 @@ describe("Motion with character", () => {
       frame: { width: 400, height: 200, safe: { left: 60 } },
       presets: { zoom: { _tag: "Pose", from: { scale: 3 } } }
     })
-    expect(Motion.audit(safe).map((f) => [f.problem.code, f.start, f.end])).toEqual([["outside-safe-area", 0, 400]])
+    expect(Array.map(Motion.audit(safe), (f) => [f.problem.code, f.start, f.end])).toEqual([[
+      "outside-safe-area",
+      0,
+      400
+    ]])
     const fallback = Motion.timeline([{ _tag: "Show", scene: base }, { _tag: "Hold", duration: 100 }], {
       reveal: "nope"
     })
-    expect(Motion.audit(fallback).map((f) => [f.problem.code, f.problem.at, f.start, f.end])).toEqual([
+    expect(Array.map(Motion.audit(fallback), (f) => [f.problem.code, f.problem.at, f.start, f.end])).toEqual([
       ["unknown-preset", "/reveal", 0, 100]
     ])
   })
@@ -426,8 +440,8 @@ describe("Motion with character", () => {
       { _tag: "Camera", frame: "all", duration: 0, maxZoom: 0.5 },
       { _tag: "Hold", duration: 400 }
     ])
-    const small = Motion.audit(tl).flatMap((f) => (f.problem.code === "small-text" ? [f.problem.message] : []))
-    expect(small.map((m) => m.slice(0, m.indexOf(" is "))).sort()).toEqual(["legend a", "legend b"])
+    const small = Array.flatMap(Motion.audit(tl), (f) => (f.problem.code === "small-text" ? [f.problem.message] : []))
+    expect(Array.map(small, (m) => String.split(m, " is ")[0]).sort()).toEqual(["legend a", "legend b"])
   })
 
   it("draws a mark that leaves through the earlier scene's groups, a group in a renamed group renamed too", () => {
@@ -452,11 +466,11 @@ describe("Motion with character", () => {
     const row = (prefix: string, n: number) =>
       Scene.overlay(
         Scene.empty(400, 200),
-        Array.from({ length: n }, (_, i) =>
+        globalThis.Array.from({ length: n }, (_, i) =>
           rect(`${prefix}${i}`, i % 2 === 0 ? i : i + (prefix === "b" ? 5 : 0), { part: "p" }))
       )
     const mid = Motion.reduced(Motion.between(row("a", 4), row("b", 4), { duration: 400 })).at(75)
-    expect(mid.marks.map((m) => m.id).sort()).toEqual(["a1", "a3", "b0", "b1", "b2", "b3"])
+    expect(Array.map(mid.marks, (m) => m.id).sort()).toEqual(["a1", "a3", "b0", "b1", "b2", "b3"])
     expect(markOf(mid, "b0")?.paint?.opacity).toBeUndefined()
     expect(markOf(mid, "b1")?.paint?.opacity).toBeCloseTo(0.5)
     const n = 6000
@@ -488,7 +502,7 @@ describe("Motion with character", () => {
       yield* live.close
       yield* TestClock.adjust(100)
       const shown = yield* Fiber.join(frames)
-      expect(shown.some((s) => scaleOf(holderOf(s, "b")) > 1)).toBe(true)
+      expect(Array.some(shown, (s) => scaleOf(holderOf(s, "b")) > 1)).toBe(true)
     }))
 
   it("curves past their ends move past them, but never to a negative size or an opacity outside 0 to 1", () => {

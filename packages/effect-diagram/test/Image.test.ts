@@ -11,16 +11,16 @@ import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
+import * as Option from "effect/Option"
 import * as Path from "effect/Path"
-import * as fs from "node:fs"
-import * as os from "node:os"
-import * as nodePath from "node:path"
-import { rasterizer } from "./host.ts"
+import * as String from "effect/String"
+import { files as platformFiles, rasterizer } from "./host.ts"
 import { pixels, resvg } from "./pixels.ts"
 
 const image = (over: Partial<Omit<Scene.Image, "_tag">> = {}): Scene.Image => ({
@@ -160,7 +160,7 @@ describe("Scene.placeImage", () => {
       aspect: "none",
       clip: { box, radius: 0 }
     })
-    expect([0, 1].map((u) => Scene.placeImage(image({ natural, focus: [u, 0.5] })).rect.x)).toEqual([10, -90])
+    expect(Array.map([0, 1], (u) => Scene.placeImage(image({ natural, focus: [u, 0.5] })).rect.x)).toEqual([10, -90])
     expect(Scene.placeImage(image({ natural, fit: "contain" }))).toEqual({
       rect: { x: 10, y: 45, width: 100, height: 50 },
       aspect: "none",
@@ -207,14 +207,16 @@ describe("Svg.write", () => {
   it("writes the address the images option gives, if it is safe", () => {
     const images = (href: string) => (href === "asset:logo" ? "https://cdn.test/logo.png" : "javascript:alert(1)")
     const svg = Svg.write(sceneOf(image({ href: "asset:logo" }), image({ id: "bad", href: "asset:bad" })), { images })
-    expect(svg.match(/<image [^>]*>/g)).toEqual([expect.stringContaining(`href="https://cdn.test/logo.png"`)])
+    expect(Option.getOrNull(String.match(svg, /<image [^>]*>/g))).toEqual([
+      expect.stringContaining(`href="https://cdn.test/logo.png"`)
+    ])
     expect(svg).not.toContain("javascript")
   })
 })
 
 describe("Scene.lint", () => {
   it("reports an image whose address no writer loads, not one an Assets service may resolve", () => {
-    const codes = (href: string) => Scene.lint(sceneOf(image({ href }))).map((p) => p.code)
+    const codes = (href: string) => Array.map(Scene.lint(sceneOf(image({ href }))), (p) => p.code)
     expect(codes("javascript:alert(1)")).toContain("missing-image")
     expect(codes("asset:logo")).not.toContain("missing-image")
     expect(codes("https://example.test/a.png")).not.toContain("missing-image")
@@ -235,7 +237,7 @@ describe("Scene.lint", () => {
     }
     const card: Scene.Mark = { _tag: "Rect", id: "card", role: "node", ...box, paint: { fill: "#ffffff" } }
     const low = (...marks: ReadonlyArray<Scene.Mark>) =>
-      Scene.lint(sceneOf(...marks)).filter((p) => p.code === "low-contrast").length
+      Array.filter(Scene.lint(sceneOf(...marks)), (p) => p.code === "low-contrast").length
     expect([low(words), low(image(), words), low(image(), card, words)]).toEqual([1, 0, 2])
   })
 })
@@ -252,7 +254,7 @@ describe("Motion", () => {
 
   it("cross-fades to another picture", () => {
     const marks = halfway(image({ href: "https://example.test/dog.png" }))
-    expect(marks.map((m) => [m.id, m._tag === "Image" ? m.href : "", m.paint?.opacity])).toEqual([
+    expect(Array.map(marks, (m) => [m.id, m._tag === "Image" ? m.href : "", m.paint?.opacity])).toEqual([
       ["photo~from", "https://example.test/cat.png", 0.5],
       ["photo", "https://example.test/dog.png", 0.5]
     ])
@@ -262,8 +264,8 @@ describe("Motion", () => {
 describe("Assets", () => {
   it("names a picture's kind and reads its size from its header", () => {
     const kinds = ["png", "gif", "jpeg", "webp", "webp-lossless", "webp-lossy", "avif"] as const
-    expect(kinds.map((k) => [Assets.mimeOf(header(k, 300, 150)), Assets.sizeOf(header(k, 300, 150))])).toEqual(
-      kinds.map((k) => [`image/${k.replace(/-.*/, "")}`, { width: 300, height: 150 }])
+    expect(Array.map(kinds, (k) => [Assets.mimeOf(header(k, 300, 150)), Assets.sizeOf(header(k, 300, 150))])).toEqual(
+      Array.map(kinds, (k) => [`image/${String.replace(k, /-.*/, "")}`, { width: 300, height: 150 }])
     )
     expect(Assets.mimeOf(new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg"/>`))).toBeUndefined()
   })
@@ -286,30 +288,33 @@ describe("Assets", () => {
       "asset:svg": new TextEncoder().encode("<svg/>")
     }))))
 
-  it.effect("reads files under its folder once each, never outside it or from the web", () => {
-    const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "ed-assets-"))
-    fs.mkdirSync(nodePath.join(dir, "art"))
-    fs.writeFileSync(nodePath.join(dir, "art", "a cat.png"), header("png", 30, 20))
-    fs.writeFileSync(nodePath.join(dir, "..", nodePath.basename(dir) + "-secret.png"), header("png", 1, 1))
-    fs.symlinkSync(nodePath.join(dir, "..", nodePath.basename(dir) + "-secret.png"), nodePath.join(dir, "out.png"))
-    const reads: Array<string> = []
-    const files = FileSystem.layerNoop({
-      readFile: (file) => Effect.sync(() => (reads.push(file), new Uint8Array(fs.readFileSync(file)))),
-      realPath: (file) => Effect.sync(() => fs.realpathSync(file))
-    })
-    return Effect.gen(function*() {
-      const assets = yield* Assets.Assets
-      const size = (href: string) =>
-        Effect.match(assets.probe(href), { onFailure: (e): Assets.Size | string => e.reason, onSuccess: (s) => s })
-      expect(yield* size("asset:art/a%20cat.png")).toEqual({ width: 30, height: 20 })
-      expect(yield* size("art/a%20cat.png?v=2")).toEqual({ width: 30, height: 20 })
-      expect(yield* size(`../${nodePath.basename(dir)}-secret.png`)).toContain("it leaves the assets folder")
-      expect(yield* size("out.png")).toContain("it links outside the assets folder")
-      expect(yield* size("https://example.test/a.png")).toContain("reads files, not web addresses")
-      yield* size("asset:art/a%20cat.png")
-      expect(reads.filter((f) => f.endsWith("a cat.png"))).toHaveLength(2)
-    }).pipe(Effect.provide(Assets.layerFiles(dir).pipe(Layer.provide(Layer.merge(files, Path.layer)))))
-  })
+  it.effect("reads files under its folder once each, never outside it or from the web", () =>
+    Effect.gen(function*() {
+      // The assets folder in a temporary one the test's scope removes, a picture beside it and a link out to that.
+      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const dir = path.join(yield* fs.makeTempDirectoryScoped({ prefix: "ed-assets-" }), "assets")
+      yield* fs.makeDirectory(path.join(dir, "art"), { recursive: true })
+      yield* fs.writeFile(path.join(dir, "art", "a cat.png"), header("png", 30, 20))
+      yield* fs.writeFile(path.join(dir, "..", path.basename(dir) + "-secret.png"), header("png", 1, 1))
+      yield* fs.symlink(path.join(dir, "..", path.basename(dir) + "-secret.png"), path.join(dir, "out.png"))
+      const reads: Array<string> = []
+      const files = FileSystem.layerNoop({
+        readFile: (file) => Effect.andThen(Effect.sync(() => reads.push(file)), fs.readFile(file)),
+        realPath: (file) => fs.realPath(file)
+      })
+      yield* Effect.gen(function*() {
+        const assets = yield* Assets.Assets
+        const size = (href: string) =>
+          Effect.match(assets.probe(href), { onFailure: (e): Assets.Size | string => e.reason, onSuccess: (s) => s })
+        expect(yield* size("asset:art/a%20cat.png")).toEqual({ width: 30, height: 20 })
+        expect(yield* size("art/a%20cat.png?v=2")).toEqual({ width: 30, height: 20 })
+        expect(yield* size(`../${path.basename(dir)}-secret.png`)).toContain("it leaves the assets folder")
+        expect(yield* size("out.png")).toContain("it links outside the assets folder")
+        expect(yield* size("https://example.test/a.png")).toContain("reads files, not web addresses")
+        yield* size("asset:art/a%20cat.png")
+        expect(Array.filter(reads, (f) => String.endsWith(f, "a cat.png"))).toHaveLength(2)
+      }).pipe(Effect.provide(Assets.layerFiles(dir).pipe(Layer.provide(Layer.merge(files, Path.layer)))))
+    }).pipe(Effect.provide(Layer.merge(platformFiles, Path.layer))))
 })
 
 describe("Svg.writeSelfContained", () => {
@@ -320,13 +325,13 @@ describe("Svg.writeSelfContained", () => {
       const [svg, warnings] = yield* warned(
         Svg.writeSelfContained(scene).pipe(Effect.provide(Assets.layerMemory({ "asset:logo": png })))
       )
-      expect(svg.match(/<image [^>]*>/g)).toEqual([
+      expect(Option.getOrNull(String.match(svg, /<image [^>]*>/g))).toEqual([
         expect.stringContaining(`href="data:image/png;base64,${Base64.encode(png)}"`)
       ])
       expect(warnings).toEqual([expect.stringContaining("missing-image: https://example.test/a.png")])
       const data = `data:image/png;base64,${Base64.encode(header("png", 3, 2))}`
       const [alone, none] = yield* warned(Svg.writeSelfContained(sceneOf(image({ href: data }))))
-      expect([alone.includes(`href="${data}"`), none]).toEqual([true, []])
+      expect([String.includes(alone, `href="${data}"`), none]).toEqual([true, []])
     }).pipe(Effect.provide(Text.layerFontsBuiltin)))
 })
 
@@ -341,7 +346,7 @@ describe("Png.write", () => {
       yield* Png.write(sceneOf(image({ href: data }), image({ id: "b", href: data }))).pipe(Effect.provide(fake))
       const [svg, images] = seen[0] ?? ["", undefined]
       expect(svg).not.toContain("base64,")
-      expect(svg.match(/href="[^"]*"/g)).toEqual([
+      expect(Option.getOrNull(String.match(svg, /href="[^"]*"/g))).toEqual([
         `href="https://effect-diagram.invalid/0"`,
         `href="https://effect-diagram.invalid/0"`
       ])

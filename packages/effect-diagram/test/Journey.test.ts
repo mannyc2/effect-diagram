@@ -6,7 +6,9 @@ import { Journey } from "effect-diagram/types/journey"
 import type { Model_ as Model } from "effect-diagram/types/journey"
 import { drawable } from "effect-diagram/types/journey/draw"
 import { mermaid } from "effect-diagram/types/journey/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import docs from "./corpus/journey-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -23,7 +25,7 @@ const day = read(docs[0] ?? "")
 const many: Model = {
   title: "A longer day",
   sections: [{ id: "a", name: "Morning" }, { id: "b", name: "Afternoon and a long evening at home" }],
-  tasks: Array.from({ length: 9 }, (_, i) => ({
+  tasks: globalThis.Array.from({ length: 9 }, (_, i) => ({
     name: `Task number ${i + 1}`,
     score: (i % 5) + 1,
     section: i < 4 ? "a" : "b",
@@ -52,7 +54,8 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
   })
 
   it("refuses a score that is no number and a line with no score, at its line", () => {
-    const at = (text: string) => readAll(text).problems.filter((p) => p.code === "syntax").map((p) => p.message)
+    const at = (text: string) =>
+      Array.map(Array.filter(readAll(text).problems, (p) => p.code === "syntax"), (p) => p.message)
     expect(at("journey\n  Wait: soon: Me")).toEqual([expect.stringMatching(/^line 2: a task's score is a number/)])
     expect(at("journey\n  Wait")).toEqual([expect.stringMatching(/^line 2: does not read/)])
   })
@@ -75,10 +78,11 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
           const { scene, problems } = yield* draw(m, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
           expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
-          expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap" || p.code === "omitted")).toEqual(
-            []
-          )
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          expect(Array.filter(problems, (p) => p.code === "scrolls" || p.code === "overlap" || p.code === "omitted"))
+            .toEqual(
+              []
+            )
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
         }
       }
     }))
@@ -108,7 +112,12 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
     Effect.gen(function*() {
       const m: Model = { sections: [{ id: "s", name: "S" }], tasks: [{ id: "t", name: "T", score: 7 }] }
       const { problems } = yield* draw(m, 1440)
-      expect(problems.filter((p) => p.code !== "form-changed").map((p) => [p.code, p.severity, p.at, p.fix?.[0]]))
+      expect(
+        Array.map(
+          Array.filter(problems, (p) => p.code !== "form-changed"),
+          (p) => [p.code, p.severity, p.at, p.fix?.[0]]
+        )
+      )
         .toEqual([
           ["omitted", "warning", "/sections/s", undefined],
           ["journey/score", "warning", "/tasks/t/score", { op: "replace", path: "/tasks/t/score", value: 5 }]
@@ -135,14 +144,16 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
           ]
         }
       })
-      const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+      const paint = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint
       expect([paint("tasks/t2/box")?.fill, paint("tasks/t2")?.fill, paint("sections/s/box")?.fill]).toEqual([
         "dangerTint",
         "danger",
         "accentTint"
       ])
-      expect(scene.marks.filter((k) => k.part === "tasks/t3")).toEqual([])
-      expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/font"])
+      expect(Array.filter(scene.marks, (k) => k.part === "tasks/t3")).toEqual([])
+      expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
+        "/look/rules/0/set/font"
+      ])
     }))
 
   it.effect("draws the same through the Schema-free drawable and the type, problems included", () =>

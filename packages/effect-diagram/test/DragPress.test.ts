@@ -12,7 +12,9 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import { branching } from "./drag-models.ts"
 
 const centre = (scene: Scene.Scene, part: string): Scene.Point => {
@@ -21,7 +23,7 @@ const centre = (scene: Scene.Scene, part: string): Scene.Point => {
   const b = Scene.bounds(mark === undefined ? [] : [mark])
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
-const keys = <M>(spec: Drag.Spec<M>) => Drag.reach(spec).map((c) => c.key)
+const keys = <M>(spec: Drag.Spec<M>) => Array.map(Drag.reach(spec), (c) => c.key)
 const moveDone: Drag.Choice = {
   key: "to:done",
   gesture: "into",
@@ -38,11 +40,11 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const model = branching(6) as Model
       const { scene } = yield* Draw.draw(Flowchart)(model)
       const marks = Drag.mainMarks(scene)
-      const parts = [...new Set(scene.marks.flatMap((m) => (m.part === undefined ? [] : [m.part])))]
+      const parts = [...new Set(Array.flatMap(scene.marks, (m) => (m.part === undefined ? [] : [m.part])))]
       expect([...marks.keys()]).toEqual(parts)
       expect([...marks.keys()]).toEqual([
-        ...model.edges.map((e) => `edges/${e.from}->${e.to}`),
-        ...model.nodes.map((n) => `nodes/${n.id}`)
+        ...Array.map(model.edges, (e) => `edges/${e.from}->${e.to}`),
+        ...Array.map(model.nodes, (n) => `nodes/${n.id}`)
       ])
       // A node's main mark is the mark named as the part.
       expect(marks.get("nodes/n2")?.id).toBe("nodes/n2")
@@ -70,12 +72,14 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const toEnd = keys(Drag.specAt(Flowchart)(model, scene, edge, centre(scene, "nodes/n1")))
       expect(fromEnd.length).toBeGreaterThan(0)
       expect(toEnd.length).toBeGreaterThan(0)
-      expect(fromEnd.every((k) => k.startsWith("end:from:"))).toBe(true)
-      expect(toEnd.every((k) => k.startsWith("end:to:"))).toBe(true)
-      expect(Drag.moves(Flowchart)(model, scene, edge).map((c) => c.key)).toEqual([...new Set([...fromEnd, ...toEnd])])
+      expect(Array.every(fromEnd, (k) => String.startsWith(k, "end:from:"))).toBe(true)
+      expect(Array.every(toEnd, (k) => String.startsWith(k, "end:to:"))).toBe(true)
+      expect(Array.map(Drag.moves(Flowchart)(model, scene, edge), (c) => c.key)).toEqual([
+        ...new Set([...fromEnd, ...toEnd])
+      ])
       // A part that is not a line: the states of a press at its centre.
       const node = { collection: "nodes", id: "n2" }
-      expect(Drag.moves(Flowchart)(model, scene, node).map((c) => c.key)).toEqual(
+      expect(Array.map(Drag.moves(Flowchart)(model, scene, node), (c) => c.key)).toEqual(
         keys(Drag.specAt(Flowchart)(model, scene, node, centre(scene, "nodes/n2")))
       )
     }))
@@ -91,7 +95,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
         "into:column:columns/done",
         "to:done"
       ])
-      expect(Drag.moves(Kanban)(kb, scene, docs, { drag: page }).map((c) => c.key)).toEqual([
+      expect(Array.map(Drag.moves(Kanban)(kb, scene, docs, { drag: page }), (c) => c.key)).toEqual([
         "into:column:columns/done",
         "to:done"
       ])

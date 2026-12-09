@@ -7,7 +7,11 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Engine from "../src/internal/drag/engine.ts"
 import * as Land from "../src/internal/drag/land.ts"
@@ -43,10 +47,11 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       }, at)
       const memory = session.memory()
       // The guesses as the drag started, before any render landed.
-      const guesses = memory.list
-        .filter((l) => l.choice.patch.length > 0 && pointEff(l) !== undefined)
-        .map((l) => ({ key: l.key, at: pointEff(l)! }))
-      const drawn = () => memory.list.filter(Memory.isDrawn).length
+      const guesses = Array.map(
+        Array.filter(memory.list, (l) => l.choice.patch.length > 0 && pointEff(l) !== undefined),
+        (l) => ({ key: l.key, at: pointEff(l)! })
+      )
+      const drawn = () => Array.filter(memory.list, Memory.isDrawn).length
       const before = drawn()
       yield* session.move({ x: at.x + 6, y: at.y + 2 })
       expect(drawn()).toBe(before)
@@ -64,9 +69,12 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       }
       expect(landOrder.length).toBeGreaterThan(4)
       // The first four drawn are among the six nearest by guess when the drag started.
-      const byGuess = guesses
-        .sort((a, b) => Math.hypot(a.at.x - at.x, a.at.y - at.y) - Math.hypot(b.at.x - at.x, b.at.y - at.y))
-        .slice(0, 6).map((l) => l.key)
+      const byGuess = Array.map(
+        guesses
+          .sort((a, b) => Math.hypot(a.at.x - at.x, a.at.y - at.y) - Math.hypot(b.at.x - at.x, b.at.y - at.y))
+          .slice(0, 6),
+        (l) => l.key
+      )
       for (const key of landOrder.slice(0, 4)) expect(byGuess).toContain(key)
     })))
 
@@ -90,9 +98,9 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const frame = yield* SubscriptionRef.get(session.frame)
       expect(frame.choice).toBeUndefined()
       expect(frame.scene).toBe(scene)
-      const drawn = session.memory().list.filter(Memory.isDrawn).length
+      const drawn = Array.filter(session.memory().list, Memory.isDrawn).length
       yield* settle(100)
-      expect(session.memory().list.filter(Memory.isDrawn).length).toBe(drawn)
+      expect(Array.filter(session.memory().list, Memory.isDrawn).length).toBe(drawn)
     })))
 
   it.effect("a drop lands on the state under the pointer, checked, and stops the renders", () =>
@@ -109,8 +117,11 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       )
       yield* settle(2000)
       const memory = session.memory()
-      const into = memory.list.find((l) =>
-        l.key.startsWith("into:") && pointTarget(l) !== undefined && !Memory.isBad(l)
+      const into = Option.getOrUndefined(
+        Array.findFirst(
+          memory.list,
+          (l) => String.startsWith(l.key, "into:") && pointTarget(l) !== undefined && !Memory.isBad(l)
+        )
       )!
       const intoTarget = pointTarget(into)!
       // Walk to the state's own target in small steps, so every target glides in on the way.
@@ -127,7 +138,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       // Another state may draw the part at the same place; then the one shown is within the stickiness of it.
       const shownTarget = pointTarget(memory.leaves.get(dropped!.key)!)!
       expect(Math.hypot(shownTarget.x - p.x, shownTarget.y - p.y)).toBeLessThanOrEqual(8 + 1e-6)
-      expect(Drag.reach(session.spec).map((c) => c.key)).toContain(dropped!.key)
+      expect(Array.map(Drag.reach(session.spec), (c) => c.key)).toContain(dropped!.key)
     })))
 
   it.effect("public combinators: dropTarget, whenFar, withSnapRadius, switchToStateAndFollow, withChaining", () =>
@@ -219,7 +230,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         drag: () => chainSpec
       })
       expect(s5.memory().chains).toBe(true)
-      expect(Drag.reach(chainSpec).map((c) => c.key)).toEqual(["to:done"])
+      expect(Array.map(Drag.reach(chainSpec), (c) => c.key)).toEqual(["to:done"])
 
       // during decorates the rendered scene without altering the drop choice.
       const decorated = Drag.fixed<KanbanModel>(stay, { guess: cardAt }).pipe(
@@ -321,8 +332,8 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       root: { _tag: "Fixed", state: stay },
       check: () => ({ next: {} })
     })
-    expect(Match.glide(mem, { x: Number.NaN, y: 10 })).toBe(false)
-    expect(Match.glide(mem, { x: Number.POSITIVE_INFINITY, y: 10 })).toBe(false)
+    expect(Match.glide(mem, { x: globalThis.Number.NaN, y: 10 })).toBe(false)
+    expect(Match.glide(mem, { x: globalThis.Number.POSITIVE_INFINITY, y: 10 })).toBe(false)
     expect(mem.pointer).toEqual({ x: 50, y: 25 })
   })
 
@@ -352,7 +363,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       check: (_m, patch) => {
         const op = patch[0]
         const v = op !== undefined && op.op !== "remove" && typeof op.value === "number" ? op.value : 0
-        return v <= 100 && v >= 0 ? { next: { v } } : undefined
+        return Number.between(v, { minimum: 0, maximum: 100 }) ? { next: { v } } : undefined
       }
     })
     const job1 = Land.next(mem)

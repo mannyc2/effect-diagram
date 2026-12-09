@@ -10,8 +10,12 @@ import * as Text from "effect-diagram/Text"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
 import type { Model_ as Model } from "effect-diagram/types/quadrant"
 import { mermaid } from "effect-diagram/types/quadrant/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import * as Engine from "../src/internal/drag/engine.ts"
 import docs from "./corpus/quadrant-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
@@ -22,7 +26,7 @@ const write = td.writing().succeed
 const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
-const models = docs.map((text) => read(text).model)
+const models = Array.map(docs, (text) => read(text).model)
 const two: Model = { points: [{ label: "a", x: 0.25, y: 0.75 }, { label: "b", x: 0.75, y: 0.25 }] }
 
 layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
@@ -58,7 +62,10 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
   it("refuses what Mermaid refuses, and says what it cannot hold", () => {
     const fails = (text: string) => Result.isFailure(Mermaid.read([mermaid])(`quadrantChart\n  ${text}`))
     expect(
-      ["A: [1.5, 0.2]", "A: [0.2]", "A: [0.1, 0.2] size: 3", "A: [0.1, 0.2] color: red", "classDef hot"].map(fails)
+      Array.map(
+        ["A: [1.5, 0.2]", "A: [0.2]", "A: [0.1, 0.2] size: 3", "A: [0.1, 0.2] color: red", "classDef hot"],
+        fails
+      )
     )
       .toEqual([true, true, true, true, true])
     const { model, problems } = read(
@@ -80,19 +87,25 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       height: 300
     }
     const { text, problems } = write(model)
-    expect([problems, text.includes("chartWidth: 400"), text.includes("\"title is a keyword\"")]).toEqual([
-      [],
-      true,
-      true
-    ])
+    expect([problems, String.includes(text, "chartWidth: 400"), String.includes(text, "\"title is a keyword\"")])
+      .toEqual([
+        [],
+        true,
+        true
+      ])
     expect(read(text).model).toEqual(model)
     const refused = write({
       points: [{ label: "say \"hi\"", x: 0.5, y: 0.5, radius: 2.5, color: "red" }],
       yAxis: { high: "up" },
       classes: { "a-b": {} }
     })
-    expect(refused.problems.map((p) => [p.code, p.severity])).toContainEqual(["unsupported", "error"])
-    expect(refused.problems.map((p) => p.message.replace(/^Mermaid's quadrant chart reads no /, "").slice(0, 22)))
+    expect(Array.map(refused.problems, (p) => [p.code, p.severity])).toContainEqual(["unsupported", "error"])
+    expect(
+      Array.map(
+        refused.problems,
+        (p) => String.slice(String.replace(p.message, /^Mermaid's quadrant chart reads no /, ""), 0, 22)
+      )
+    )
       .toEqual([
         "y-axis with a high end",
         "class name a-b; a poin",
@@ -110,7 +123,10 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       const at = (m: Model) =>
         draw(m).pipe(
           Effect.map((d) =>
-            d.problems.filter((p) => p.code.startsWith("quadrantChart/")).map((p) => [p.code, p.at, p.fix?.[0]])
+            Array.map(
+              Array.filter(d.problems, (p) => String.startsWith(p.code, "quadrantChart/")),
+              (p) => [p.code, p.at, p.fix?.[0]]
+            )
           )
         )
       expect(yield* at({ points: [] })).toEqual([["quadrantChart/empty", "/points", undefined]])
@@ -124,7 +140,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       const twice = Diagram.problems(QuadrantChart)({
         points: [{ label: "a", x: 0, y: 0 }, { label: "a", x: 1, y: 1 }]
       })
-      expect(twice.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/points/1"]])
+      expect(Array.map(twice, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/points/1"]])
     }))
 
   it("reads CSV as its points, by header", () => {
@@ -140,7 +156,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
         for (const width of [390, 768, 1440]) {
           const { problems, scene } = yield* draw(model, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
           expect(codes(problems)).not.toContain("scrolls")
           for (const p of model.points) {
             expect([mark(scene, `points/${p.label}`)._tag, mark(scene, `points/${p.label}.label`)._tag])
@@ -185,7 +201,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
           bottomLeft: "Poorer, shorter lives",
           bottomRight: "Richer, shorter lives"
         },
-        points: [
+        points: Array.map([
           ["India", 0.35, 0.44],
           ["China", 0.61, 0.6],
           ["United States", 0.93, 0.59],
@@ -198,7 +214,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
           ["Mexico", 0.56, 0.49],
           ["Ethiopia", 0, 0.32],
           ["Japan", 0.81, 0.74]
-        ].map(([label, x, y]) => ({ label: String(label), x: Number(x), y: Number(y) }))
+        ], ([label, x, y]) => ({ label: globalThis.String(label), x: Number(x), y: Number(y) }))
       }
       const names = ["topRight", "topLeft", "bottomLeft", "bottomRight"]
       const meets = (a: Scene.Box, b: Scene.Box) =>
@@ -222,14 +238,19 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       for (const [model, drawn, at390, parts] of cases) {
         for (const width of [390, 1440]) {
           const { problems, scene } = yield* drawn(model, width)
-          expect([codes(problems), Scene.lint(scene).map((p) => p.code)], `${width}`).toEqual([[], []])
-          const covers = model.points.flatMap((p) => parts.map((part) => box(scene, `points/${p.label}${part}`)))
-          for (const q of names) expect(covers.some((c) => meets(c, box(scene, `quadrant.${q}.name`))), q).toBe(false)
-          if (width === 390) expect(names.map((q) => where(scene, q))).toEqual(at390)
+          expect([codes(problems), Array.map(Scene.lint(scene), (p) => p.code)], `${width}`).toEqual([[], []])
+          const covers = Array.flatMap(
+            model.points,
+            (p) => Array.map(parts, (part) => box(scene, `points/${p.label}${part}`))
+          )
+          for (const q of names) {
+            expect(Array.some(covers, (c) => meets(c, box(scene, `quadrant.${q}.name`))), q).toBe(false)
+          }
+          if (width === 390) expect(Array.map(names, (q) => where(scene, q))).toEqual(at390)
         }
       }
       const docsWide = (yield* draw(docs, 1440)).scene
-      expect(names.map((q) => where(docsWide, q))).toEqual(names.map(() => "top"))
+      expect(Array.map(names, (q) => where(docsWide, q))).toEqual(Array.map(names, () => "top"))
     }))
 
   it.effect("puts the x axis's ends above and the names in the middle when there are no points", () =>
@@ -264,7 +285,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
         ...two,
         layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["a"] }] }
       })
-      expect(problems.map((p) => [p.code, p.at])).toEqual([
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([
         ["unknown-engine", "/layout/engine"],
         ["unhonored", "/layout/rules/0"]
       ])
@@ -282,7 +303,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       const dot = box(scene, "points/a")
       const at = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
       const session = yield* Engine.start(Diagram.draggable(QuadrantChart), model, scene, part, at)
-      expect(Drag.reach(session.spec).map((c) => c.key)).toEqual([
+      expect(Array.map(Drag.reach(session.spec), (c) => c.key)).toEqual([
         "value:0.25,0.4",
         "value:0.35,0.4",
         "value:0.3,0.35",
@@ -297,21 +318,21 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       }
       const dropped = yield* session.drop
       const of = (field: string) => {
-        const op = dropped?.patch.find((o) => o.path === `/points/a/${field}`)
+        const op = Option.getOrUndefined(Array.findFirst(dropped?.patch ?? [], (o) => o.path === `/points/a/${field}`))
         return op !== undefined && "value" in op && typeof op.value === "number" ? op.value : Number.NaN
       }
       expect(dropped?.gesture).toBe("value")
       expect(of("x")).toBeCloseTo(0.5, 1)
       expect(of("y")).toBeGreaterThan(0.45)
       // The drop is in thousandths, though the renders on the way drew the solved numbers whole.
-      expect([of("x"), of("y")].every((v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-9)).toBe(true)
+      expect(Array.every([of("x"), of("y")], (v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-9)).toBe(true)
       // Far past the corner, it stops at the edge.
       const far = yield* Engine.start(Diagram.draggable(QuadrantChart), model, scene, part, at)
       for (let k = 1; k <= 20; k++) {
         yield* far.move({ x: at.x + 100 * k, y: at.y - 100 * k })
         yield* settle(60)
       }
-      const corner = (yield* far.drop)?.patch.map((o) => ("value" in o ? o.value : undefined))
+      const corner = Array.map((yield* far.drop)?.patch ?? [], (o) => ("value" in o ? o.value : undefined))
       expect(corner).toEqual([1, 1])
       // A point at the corner reads its slopes nudged back into the chart, not past its edge where nothing moves.
       const edged: Model = { points: [{ label: "a", x: 1, y: 1 }, { label: "b", x: 0.5, y: 0.5 }] }
@@ -324,7 +345,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
         yield* back.move({ x: from.x - (w / 40) * k, y: from.y + (h / 40) * k })
         yield* settle(60)
       }
-      const inside = (yield* back.drop)?.patch.map((o) => ("value" in o ? Number(o.value) : NaN)) ?? []
-      expect(inside.map((v) => Math.abs(v - 0.75) < 0.01), `${inside}`).toEqual([true, true])
+      const inside = Array.map((yield* back.drop)?.patch ?? [], (o) => ("value" in o ? Number(o.value) : NaN))
+      expect(Array.map(inside, (v) => Math.abs(v - 0.75) < 0.01), Formatter.format(inside)).toEqual([true, true])
     })))
 })

@@ -4,20 +4,22 @@
  */
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import * as Cli from "effect-diagram/Cli"
+import * as Array from "effect/Array"
 import * as CliOutput from "effect/cli/CliOutput"
 import * as Command from "effect/cli/Command"
 import type * as HelpDoc from "effect/cli/HelpDoc"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Schema from "effect/Schema"
 import * as Stdio from "effect/Stdio"
+import * as String from "effect/String"
 import * as Terminal from "effect/Terminal"
 import * as TestConsole from "effect/testing/TestConsole"
-import * as fs from "node:fs"
-import { pathToFileURL } from "node:url"
 
 const terminal = Terminal.make({
   columns: Effect.succeed(100),
@@ -28,17 +30,37 @@ const terminal = Terminal.make({
   display: () => Effect.void
 })
 
+/**
+ * A folder of the test's own, by its real path, removed when the test's scope closes: `at` names a file in it, `put`
+ * writes one and names it, and `staged` lists the staging folders atomic writes leave behind, none whether a write went
+ * through or not.
+ */
+export const folder = (prefix: string) =>
+  Effect.gen(function*() {
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const dir = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix }))
+    const at = (...names: ReadonlyArray<string>) => path.join(dir, ...names)
+    return {
+      dir,
+      at,
+      put: (name: string, text: string) => Effect.as(fs.writeFileString(at(name), text), at(name)),
+      staged: Effect.map(fs.readDirectory(dir), Array.filter((name) => String.startsWith(name, ".effect-diagram-")))
+    }
+  })
+
 /** Modules for the command's import, by the URL of their file, which is written for `--config` to find. */
 export const modules = () => {
   const served = new Map<string, () => Promise<unknown>>()
   return {
     importer: (url: string): Promise<unknown> =>
       served.get(url)?.() ?? Promise.reject(new Error(`no module at ${url}`)),
-    add: (file: string, mod: () => Promise<unknown>): string => {
-      fs.writeFileSync(file, "export default {}\n")
-      served.set(pathToFileURL(file).href, mod)
-      return file
-    }
+    add: (file: string, mod: () => Promise<unknown>) =>
+      Effect.gen(function*() {
+        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        yield* fs.writeFileString(file, "export default {}\n")
+        served.set((yield* path.toFileUrl(path.resolve(file))).href, mod)
+        return file
+      })
   }
 }
 
@@ -59,12 +81,25 @@ export const environment = (importer: (url: string) => Promise<unknown>) =>
     Cli.layerOutput
   )
 
+/** What `Console` was handed, as text: the command logs strings. */
+const asText = (lines: ReadonlyArray<unknown>) => Array.map(lines, (line) => globalThis.String(line))
+
 /** Runs the command: its exit, the answer it printed on stdout, and the lines it said on stderr. */
 export const run = (...argv: ReadonlyArray<string>) =>
   Effect.gen(function*() {
     const exit = yield* Effect.exit(Command.runWith(Cli.command, { version: "0" })(argv))
-    return { exit, printed: (yield* TestConsole.logLines).join("\n"), said: yield* TestConsole.errorLines }
+    return {
+      exit,
+      printed: Array.join(asText(yield* TestConsole.logLines), "\n"),
+      said: asText(yield* TestConsole.errorLines)
+    }
   }).pipe(Effect.provideServiceEffect(Console.Console, TestConsole.make))
+
+/** JSON the command answered with, or a file holds, read field by field as a client reads it. */
+export const answer = Schema.decodeEffect(Schema.fromJsonString(Schema.Any))
+
+/** A value as the JSON a file or a flag holds. */
+export const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 
 /** A subcommand's help, as the presenter is handed it. */
 export const helpOf = (...argv: ReadonlyArray<string>) =>

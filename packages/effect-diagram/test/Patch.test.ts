@@ -9,6 +9,8 @@ import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as PlainPatch from "../src/internal/model/patch.ts"
@@ -16,13 +18,17 @@ import { example, type Model, Toy } from "./toy.ts"
 
 const blankDraw = () => Kernel.done(Scene.empty(0, 0))
 
-/** An agent's operations arrive as JSON text, so nothing has checked their form yet. */
-const agent = (text: string): Patch.Patch => JSON.parse(text)
+/** An agent's operations arrive as JSON text, so nothing has checked their form yet: read as JSON, not decoded. */
+const agent = (text: string): Effect.Effect<Patch.Patch, Schema.SchemaError> =>
+  Effect.map(Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(text), (ops) => ops as Patch.Patch)
+
+/** The example as a model arrives: encoded. */
+const encoded = Schema.encodeEffect(Toy)(example)
 
 const problemsOf = (r: Result.Result<unknown, Problem.DiagramError>): ReadonlyArray<Problem.Problem> =>
   Result.isFailure(r) && "problems" in r.failure.reason ? r.failure.reason.problems : []
 
-const lines = (patch: Patch.Patch): ReadonlyArray<string> => patch.map((op) => `${op.op} ${op.path}`)
+const lines = (patch: Patch.Patch): ReadonlyArray<string> => Array.map(patch, (op) => `${op.op} ${op.path}`)
 
 describe("Patch.apply", () => {
   // Well formed, so only applying it fails, at its own path: what a second, malformed operation must preempt.
@@ -35,63 +41,77 @@ describe("Patch.apply", () => {
     `null`
   ]
 
-  it("applies a well-formed operation, and a failed one is a problem at its path", () => {
-    const found = problemsOf(Patch.applyUnknown(Toy)(Schema.encodeSync(Toy)(example), agent(`[${first}]`)))
-    expect(found.map((p) => [p.code, p.at])).toEqual([["wrong-value", "/nodes/nobody"]])
-  })
+  it.effect("applies a well-formed operation, and a failed one is a problem at its path", () =>
+    Effect.gen(function*() {
+      const found = problemsOf(Patch.applyUnknown(Toy)(yield* encoded, yield* agent(`[${first}]`)))
+      expect(Array.map(found, (p) => [p.code, p.at])).toEqual([["wrong-value", "/nodes/nobody"]])
+    }))
 
-  it("decodes every operation before any applies, so a malformed one changes nothing", () => {
-    for (const op of malformed) {
-      for (
-        const r of [
-          Patch.apply(Toy)(example, agent(`[${first}, ${op}]`)),
-          Patch.applyUnknown(Toy)(Schema.encodeSync(Toy)(example), agent(`[${first}, ${op}]`))
-        ]
-      ) {
-        const found = problemsOf(r)
-        expect(found.map((p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
-        expect(found[0]?.message).toMatch(/^the patch is not a list of RFC 6902 add, remove and replace operations: /)
+  it.effect("decodes every operation before any applies, so a malformed one changes nothing", () =>
+    Effect.gen(function*() {
+      for (const op of malformed) {
+        const text = `[${first}, ${op}]`
+        for (
+          const r of [
+            Patch.apply(Toy)(example, yield* agent(text)),
+            Patch.applyUnknown(Toy)(yield* encoded, yield* agent(text))
+          ]
+        ) {
+          const found = problemsOf(r)
+          expect(Array.map(found, (p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
+          expect(found[0]?.message).toMatch(/^the patch is not a list of RFC 6902 add, remove and replace operations: /)
+        }
       }
-    }
-    expect(problemsOf(Patch.apply(Toy)(example, agent(`{ "op": "remove", "path": "/title" }`)))).toHaveLength(1)
-  })
+      expect(problemsOf(Patch.apply(Toy)(example, yield* agent(`{ "op": "remove", "path": "/title" }`)))).toHaveLength(
+        1
+      )
+    }))
 })
 
 describe("Patch.applyUnchecked", () => {
-  const input = Schema.encodeSync(Toy)(example)
   // Two problems from checking: a second `draft`, and an edge whose end names no node.
-  const broken = { ...input, nodes: [...input.nodes, { id: "draft" }], edges: [{ from: "draft", to: "reveiw" }] }
+  const encodedBroken = Effect.map(encoded, (input) => ({
+    ...input,
+    nodes: [...input.nodes, { id: "draft" }],
+    edges: [{ from: "draft", to: "reveiw" }]
+  }))
 
-  it("lands one fix on a document that does not check, and gives back one that need not check either", () => {
-    const [renamed, retargeted] = Diagram.problems(Toy)(broken)
-    const once = Result.getOrThrow(Patch.applyUnchecked(Toy)(broken, renamed?.fix ?? []))
-    expect(Part.valueAt(once, ["nodes", 3, "id"])).toBe("draft-2")
-    expect(Diagram.problems(Toy)(once).map((p) => [p.code, p.at])).toEqual([[
-      "dangling-ref",
-      "/edges/draft->reveiw/to"
-    ]])
-    const twice = Result.getOrThrow(Patch.applyUnchecked(Toy)(once, retargeted?.fix ?? []))
-    expect(Result.getOrThrow(Diagram.check(Toy)(twice)).edges).toEqual([{ from: "draft", to: "review" }])
-    expect(broken.nodes).toHaveLength(4)
-  })
+  it.effect("lands one fix on a document that does not check, and gives back one that need not check either", () =>
+    Effect.gen(function*() {
+      const broken = yield* encodedBroken
+      const [renamed, retargeted] = Diagram.problems(Toy)(broken)
+      const once = Result.getOrThrow(Patch.applyUnchecked(Toy)(broken, renamed?.fix ?? []))
+      expect(Part.valueAt(once, ["nodes", 3, "id"])).toBe("draft-2")
+      expect(Array.map(Diagram.problems(Toy)(once), (p) => [p.code, p.at])).toEqual([[
+        "dangling-ref",
+        "/edges/draft->reveiw/to"
+      ]])
+      const twice = Result.getOrThrow(Patch.applyUnchecked(Toy)(once, retargeted?.fix ?? []))
+      expect(Result.getOrThrow(Diagram.check(Toy)(twice)).edges).toEqual([{ from: "draft", to: "review" }])
+      expect(broken.nodes).toHaveLength(4)
+    }))
 
-  it("resolves each id-pointer against the document as the operations before it left it", () => {
-    const added = Patch.applyUnchecked(Toy)(broken, [
-      { op: "add", path: "/nodes/-", value: { id: "late" } },
-      { op: "add", path: "/nodes/late/label", value: "Late" }
-    ])
-    expect(Result.map(added, (doc) => Part.valueAt(doc, ["nodes", 4]))).toEqual(
-      Result.succeed({ id: "late", label: "Late" })
-    )
-  })
+  it.effect("resolves each id-pointer against the document as the operations before it left it", () =>
+    Effect.gen(function*() {
+      const broken = yield* encodedBroken
+      const added = Patch.applyUnchecked(Toy)(broken, [
+        { op: "add", path: "/nodes/-", value: { id: "late" } },
+        { op: "add", path: "/nodes/late/label", value: "Late" }
+      ])
+      expect(Result.map(added, (doc) => Part.valueAt(doc, ["nodes", 4]))).toEqual(
+        Result.succeed({ id: "late", label: "Late" })
+      )
+    }))
 
-  it("fails at the path of the operation that does not apply, and gives back nothing of the patch", () => {
-    const failed = Patch.applyUnchecked(Toy)(broken, [
-      { op: "replace", path: "/title", value: "Kept?" },
-      { op: "remove", path: "/nodes/nobody" }
-    ])
-    expect(problemsOf(failed).map((p) => [p.code, p.at])).toEqual([["wrong-value", "/nodes/nobody"]])
-  })
+  it.effect("fails at the path of the operation that does not apply, and gives back nothing of the patch", () =>
+    Effect.gen(function*() {
+      const broken = yield* encodedBroken
+      const failed = Patch.applyUnchecked(Toy)(broken, [
+        { op: "replace", path: "/title", value: "Kept?" },
+        { op: "remove", path: "/nodes/nobody" }
+      ])
+      expect(Array.map(problemsOf(failed), (p) => [p.code, p.at])).toEqual([["wrong-value", "/nodes/nobody"]])
+    }))
 })
 
 describe("Patch.remove", () => {
@@ -183,7 +203,7 @@ describe("Patch.diff and Patch.invert", () => {
 
   it("fails instead of returning [] silently when inverting an invalid patch", () => {
     const failed = Patch.invert(Toy)(example, [{ op: "remove", path: "/nodes/nobody" }])
-    expect(problemsOf(failed).map((p) => [p.code, p.at])).toEqual([["wrong-value", "/nodes/nobody"]])
+    expect(Array.map(problemsOf(failed), (p) => [p.code, p.at])).toEqual([["wrong-value", "/nodes/nobody"]])
   })
 
   it("treats a valid string root document as success, not an error", () => {
@@ -220,7 +240,7 @@ describe("Patch.rename", () => {
   it("renames a part and every reference to it", () => {
     const patch = Patch.rename(Toy)(example, { collection: "nodes", id: "draft" }, "start")
     const renamed = Result.getOrThrow(Patch.apply(Toy)(example, patch))
-    expect(renamed.nodes.map((n) => n.id)).toEqual(["start", "review", "done"])
+    expect(Array.map(renamed.nodes, (n) => n.id)).toEqual(["start", "review", "done"])
     expect(renamed.nodes[1]?.after).toEqual(["start"])
     expect(renamed.edges[0]).toMatchObject({ from: "start", to: "review" })
     expect(renamed.notes?.[0]?.on).toBe("start")
@@ -234,13 +254,15 @@ describe("Patch.resolve", () => {
       { op: "add", path: "/nodes/1/label", value: "One" },
       { op: "add", path: "/nodes/y/label", value: "Why" }
     ]
-    expect(Result.getOrThrow(Patch.resolve(Toy)(model, patch)).map((op) => op.path)).toEqual([
+    expect(Array.map(Result.getOrThrow(Patch.resolve(Toy)(model, patch)), (op) => op.path)).toEqual([
       "/nodes/2/label",
       "/nodes/1/label"
     ])
-    expect(problemsOf(Patch.resolve(Toy)(model, [{ op: "remove", path: "/nodes/z" }])).map((p) => p.at)).toEqual([
-      "/nodes/z"
-    ])
+    expect(Array.map(problemsOf(Patch.resolve(Toy)(model, [{ op: "remove", path: "/nodes/z" }])), (p) => p.at)).toEqual(
+      [
+        "/nodes/z"
+      ]
+    )
   })
 })
 

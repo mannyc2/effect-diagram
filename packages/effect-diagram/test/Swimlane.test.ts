@@ -5,8 +5,13 @@ import * as Testing from "effect-diagram/testing"
 import { Swimlane } from "effect-diagram/types/swimlane"
 import type { Model_ as Model } from "effect-diagram/types/swimlane"
 import { mermaid } from "effect-diagram/types/swimlane/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import docs from "./corpus/swimlane-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -20,7 +25,10 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
   it.effect("passes every law", () => {
     // An invisible line (`~~~`) only spaces its ends, as flowchart's does: fitSound expects no mark for it.
     const invisible = (id: string, model: Model) =>
-      model.edges.some((e) => e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(id.replace(/#\d+$/, "")))
+      Array.some(
+        model.edges,
+        (e) => e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(String.replace(id, /#\d+$/, ""))
+      )
     return laws.verifyEffect({
       drawn: (part, model) => !(part.collection === "edges" && td.isModel(model) && invisible(part.id, model))
     })
@@ -56,30 +64,40 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
         Effect.gen(function*() {
           const { scene, problems } = yield* draw(m)
           expect(problems).toEqual([])
-          const box = (id: string) => Scene.bounds(scene.marks.filter((k) => k.id === id))
+          const box = (id: string) => Scene.bounds(Array.filter(scene.marks, (k) => k.id === id))
           const [at, size] = axis === "y" ? (["y", "height"] as const) : (["x", "width"] as const)
-          const lanes = (m.groups ?? []).map((g) => box(`groups/${g.id}`))
+          const lanes = Array.map(m.groups ?? [], (g) => box(`groups/${g.id}`))
           // Bands in the groups' order, apart, and each node inside its own.
-          lanes.forEach((b, i) =>
-            expect(b[at]).toBeGreaterThan((lanes[i - 1]?.[at] ?? -1) + (lanes[i - 1]?.[size] ?? 0))
-          )
+          Array.forEach(lanes, (b, i) =>
+            expect(b[at]).toBeGreaterThan((lanes[i - 1]?.[at] ?? -1) + (lanes[i - 1]?.[size] ?? 0)))
           for (const n of m.nodes) {
-            const [b, lane] = [box(`nodes/${n.id}`), lanes[(m.groups ?? []).findIndex((g) => g.id === n.group)]]
+            const [b, lane] = [
+              box(`nodes/${n.id}`),
+              Option.getOrUndefined(
+                Option.flatMap(
+                  Array.findFirstIndex(m.groups ?? [], (g) =>
+                    g.id === n.group),
+                  (i) => Array.get(lanes, i)
+                )
+              )
+            ]
             expect(b[at] >= (lane?.[at] ?? 0) && b[at] + b[size] <= (lane?.[at] ?? 0) + (lane?.[size] ?? 0)).toBe(true)
           }
           return lanes
         })
       // Rows for LR, as long as the drawing; columns for TB.
       const rows = yield* across(read(docs[9] ?? ""), "y")
-      expect(new Set(rows.map((b) => `${b.x} ${b.width}`)).size).toBe(1)
+      expect(new Set(Array.map(rows, (b) => `${b.x} ${b.width}`)).size).toBe(1)
       const columns = yield* across(read(docs[10] ?? ""), "x")
-      expect(new Set(columns.map((b) => `${b.y} ${b.height}`)).size).toBe(1)
+      expect(new Set(Array.map(columns, (b) => `${b.y} ${b.height}`)).size).toBe(1)
       const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
       const found: Array<string> = []
       for (const width of [390, 768, 1440]) {
         for (const [i, text] of docs.entries()) {
           const { problems } = yield* draw(read(text), width)
-          found.push(...problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`))
+          found.push(
+            ...Array.map(Array.filter(problems, (p) => !told.includes(p.code)), (p) => `#${i}@${width} ${p.code}`)
+          )
         }
       }
       // At 390 px every drawing fits: the seven whose author holds a direction, which scrolled, turn to the narrow form,
@@ -95,8 +113,8 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
         { _tag: "Align", targets: ["Applicant", "screen"], axis: "x" },
         { _tag: "Align", targets: ["apply", "screen"], axis: "y" }
       ]
-      const { problems } = yield* draw({ ...m, layout: { ...m.layout, rules } })
-      expect(problems.filter((p) => p.code === "unmet").map((p) => p.at)).toEqual([
+      const { problems } = yield* draw({ ...m, layout: Struct.assign(m.layout ?? {}, { rules }) })
+      expect(Array.map(Array.filter(problems, (p) => p.code === "unmet"), (p) => p.at)).toEqual([
         "/layout/rules/0",
         "/layout/rules/1"
       ])
@@ -135,20 +153,29 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
       const { problems, scene } = yield* draw(read(text), 390)
       expect(scene.fit.form).toBe("narrow")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-      const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
-      const said = [...text.matchAll(/\["([^"]+)"\]|"([^"]+)"/g)].flatMap((m) => (m[1] ?? m[2] ?? "").split(" "))
-      expect(said.filter((word) => !drawn.includes(word))).toEqual([])
-      // The four lanes side by side, each holding its steps.
-      const lanes = ["author", "wg", "iesg", "editor"].map((id) =>
-        Scene.bounds(scene.marks.filter((m) => m.id === `groups/${id}`))
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
+      const drawn = Array.flatMap(
+        scene.marks,
+        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
       )
-      expect(lanes.map((b, i) => i === 0 || b.x >= (lanes[i - 1]?.x ?? 0) + (lanes[i - 1]?.width ?? 0))).toEqual([
-        true,
-        true,
-        true,
-        true
-      ])
+      const said = Array.flatMap(
+        [...String.matchAll(text, /\["([^"]+)"\]|"([^"]+)"/g)],
+        (m) => String.split(m[1] ?? m[2] ?? "", " ")
+      )
+      expect(Array.filter(said, (word) => !drawn.includes(word))).toEqual([])
+      // The four lanes side by side, each holding its steps.
+      const lanes = Array.map(
+        ["author", "wg", "iesg", "editor"],
+        (id) => Scene.bounds(Array.filter(scene.marks, (m) => m.id === `groups/${id}`))
+      )
+      expect(Array.map(lanes, (b, i) => i === 0 || b.x >= (lanes[i - 1]?.x ?? 0) + (lanes[i - 1]?.width ?? 0))).toEqual(
+        [
+          true,
+          true,
+          true,
+          true
+        ]
+      )
     }))
 
   it.effect(
@@ -181,14 +208,16 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
   show -- Escape --> home`)
         for (const width of [390, 768, 1440]) {
           const { problems, scene } = yield* draw(model, width)
-          expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-          const box = Scene.bounds(scene.marks.filter((m) => m.role === "group" && !m.id.includes("#")))
-          const outside = scene.marks.flatMap((m) => {
-            if (m._tag !== "Path" || m.role !== "edge" || m.id.includes("#")) return []
-            const off = Array.from({ length: 49 }, (_, i) => Scene.pointAt(Scene.outline(m), { share: i / 48 }).point)
-              .filter((p) =>
-                p.x < box.x - 1 || p.x > box.x + box.width + 1 || p.y < box.y - 1 || p.y > box.y + box.height + 1
-              )
+          expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
+          const box = Scene.bounds(Array.filter(scene.marks, (m) => m.role === "group" && !String.includes(m.id, "#")))
+          const outside = Array.flatMap(scene.marks, (m) => {
+            if (m._tag !== "Path" || m.role !== "edge" || String.includes(m.id, "#")) return []
+            const off = Array.filter(
+              globalThis.Array.from({ length: 49 }, (_, i) => Scene.pointAt(Scene.outline(m), { share: i / 48 }).point),
+              (p) =>
+                !Number.between(p.x, { minimum: box.x - 1, maximum: box.x + box.width + 1 }) ||
+                !Number.between(p.y, { minimum: box.y - 1, maximum: box.y + box.height + 1 })
+            )
             return off.length === 0 ? [] : [`${m.id}@${width}`]
           })
           expect(outside).toEqual([])
@@ -213,7 +242,7 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
     const m = read(text)
     const written = write(m)
     expect(written.problems).toEqual([])
-    expect(written.text.startsWith("swimlane-beta TB")).toBe(true)
+    expect(String.startsWith(written.text, "swimlane-beta TB")).toBe(true)
     expect(read(written.text)).toEqual(m)
   })
 
@@ -224,7 +253,7 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
         const drawNear = (model: Model, width?: number, previous?: Scene.Scene) =>
           td.drawing().succeedEffect(model, { width, previous })
         // nearStill on Swimlane's guide example at natural, narrow and wide widths.
-        const guide = Schema.decodeUnknownSync(Swimlane)(Swimlane.guide.example)
+        const guide = yield* Schema.decodeEffect(Swimlane)(Swimlane.guide.example)
         for (const width of [undefined, 390, 1440]) {
           const first = (yield* drawNear(guide, width)).scene
           const again = (yield* drawNear(guide, width, first)).scene
@@ -274,8 +303,8 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
           ["c", "f"]
         ]
         const nestBefore: Model = {
-          nodes: ids.map((id) => ({ id, label: `Step ${id}`, group: "sub" })),
-          edges: pairs.map(([from, to]) => ({ from, to })),
+          nodes: Array.map(ids, (id) => ({ id, label: `Step ${id}`, group: "sub" })),
+          edges: Array.map(pairs, ([from, to]) => ({ from, to })),
           groups: [{ id: "lane", label: "Lane" }, { id: "sub", label: "Sub", parent: "lane" }]
         }
         const nestAfter: Model = {
@@ -286,14 +315,11 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
         const [n1, nFresh] = [(yield* drawNear(nestBefore, 1440)).scene, (yield* drawNear(nestAfter, 1440)).scene]
         const nNear = (yield* drawNear(nestAfter, 1440, n1)).scene
         const drift = (s: Scene.Scene) =>
-          Math.max(
-            ...ids.map((id) =>
-              Math.hypot(
-                (s.points[`nodes/${id}`]?.x ?? 0) - (n1.points[`nodes/${id}`]?.x ?? 0),
-                (s.points[`nodes/${id}`]?.y ?? 0) - (n1.points[`nodes/${id}`]?.y ?? 0)
-              )
-            )
-          )
+          Number.ReducerMax.combineAll(Array.map(ids, (id) =>
+            Math.hypot(
+              (s.points[`nodes/${id}`]?.x ?? 0) - (n1.points[`nodes/${id}`]?.x ?? 0),
+              (s.points[`nodes/${id}`]?.y ?? 0) - (n1.points[`nodes/${id}`]?.y ?? 0)
+            )))
         expect(drift(nFresh)).toBeGreaterThan(10)
         expect(drift(nNear)).toBeLessThan(2)
       })

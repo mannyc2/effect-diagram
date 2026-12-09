@@ -13,6 +13,7 @@ import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
@@ -20,18 +21,23 @@ import { hand, spend } from "./hand.ts"
 import { mermaid } from "./toy-mermaid.ts"
 import { example, Model, options, Toy } from "./toy.ts"
 
-const input = Schema.encodeSync(Toy)(example)
+/** The example as a model arrives: encoded. */
+const encoded = Schema.encodeEffect(Toy)(example)
 
 describe("Diagram.make", () => {
-  it("makes the model Schema a diagram: it decodes as before and carries its members", () => {
-    expect(Diagram.isDiagram(Toy)).toBe(true)
-    expect(Diagram.isDiagram(Schema.String)).toBe(false)
-    expect(Toy.name).toBe("toy")
-    expect(Toy.guide).toBe(options.guide)
-    expect(Toy.lint).toHaveLength(1)
-    expect(Schema.decodeUnknownSync(Toy)(input)).toEqual(example)
-    expect(Schema.encodeSync(Schema.fromJsonString(Toy))(example)).toBe(JSON.stringify(input))
-  })
+  it.effect("makes the model Schema a diagram: it decodes as before and carries its members", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      expect(Diagram.isDiagram(Toy)).toBe(true)
+      expect(Diagram.isDiagram(Schema.String)).toBe(false)
+      expect(Toy.name).toBe("toy")
+      expect(Toy.guide).toBe(options.guide)
+      expect(Toy.lint).toHaveLength(1)
+      expect(yield* Schema.decodeEffect(Toy)(input)).toEqual(example)
+      expect(yield* Schema.encodeEffect(Schema.fromJsonString(Toy))(example)).toBe(
+        yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(input)
+      )
+    }))
 })
 
 describe("Diagram.register", () => {
@@ -62,62 +68,79 @@ describe("Diagram.register", () => {
 })
 
 describe("Diagram.check and Diagram.problems", () => {
-  it("passes the example, and problems adds the type's lint", () => {
-    expect(Result.getOrThrow(Diagram.check(Toy)(input))).toEqual(example)
-    expect(Diagram.problems(Toy)(input).map((p) => [p.code, p.at])).toEqual([])
-    const lonely = { ...input, nodes: [...input.nodes, { id: "alone" }] }
-    expect(Diagram.problems(Toy)(lonely).map((p) => [p.code, p.severity, p.at])).toEqual([
-      ["toy/unconnected", "warning", "/nodes/alone"]
-    ])
-  })
+  it.effect("passes the example, and problems adds the type's lint", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      expect(Result.getOrThrow(Diagram.check(Toy)(input))).toEqual(example)
+      expect(Array.map(Diagram.problems(Toy)(input), (p) => [p.code, p.at])).toEqual([])
+      const lonely = { ...input, nodes: [...input.nodes, { id: "alone" }] }
+      expect(Array.map(Diagram.problems(Toy)(lonely), (p) => [p.code, p.severity, p.at])).toEqual([
+        ["toy/unconnected", "warning", "/nodes/alone"]
+      ])
+    }))
 
-  it("reports each problem at its id-pointer with a fix, and the fixes repair the input", () => {
-    const broken = { ...input, nodes: [...input.nodes, { id: "draft" }], edges: [{ from: "draft", to: "reveiw" }] }
-    const found = Diagram.problems(Toy)(broken)
-    expect(found.map((p) => [p.code, p.at])).toEqual([
-      ["duplicate-id", "/nodes/3"],
-      ["dangling-ref", "/edges/draft->reveiw/to"]
-    ])
-    expect(found.map((p) => p.fix?.map((op) => [op.op, op.path, "value" in op ? op.value : undefined]))).toEqual([
-      [["replace", "/nodes/3/id", "draft-2"]],
-      [["replace", "/edges/draft->reveiw/to", "review"]]
-    ])
-    expect(Result.isFailure(Diagram.check(Toy)(broken))).toBe(true)
-    const fixed = Result.getOrThrow(Patch.applyUnknown(Toy)(broken, Problem.fixes(found)))
-    expect(fixed.nodes.map((n) => n.id)).toEqual(["draft", "review", "done", "draft-2"])
-    expect(fixed.edges).toEqual([{ from: "draft", to: "review" }])
-  })
+  it.effect("reports each problem at its id-pointer with a fix, and the fixes repair the input", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      const broken = { ...input, nodes: [...input.nodes, { id: "draft" }], edges: [{ from: "draft", to: "reveiw" }] }
+      const found = Diagram.problems(Toy)(broken)
+      expect(Array.map(found, (p) => [p.code, p.at])).toEqual([
+        ["duplicate-id", "/nodes/3"],
+        ["dangling-ref", "/edges/draft->reveiw/to"]
+      ])
+      expect(
+        Array.map(found, (p) =>
+          p.fix === undefined
+            ? undefined
+            : Array.map(p.fix, (op) => [op.op, op.path, "value" in op ? op.value : undefined]))
+      ).toEqual(
+        [
+          [["replace", "/nodes/3/id", "draft-2"]],
+          [["replace", "/edges/draft->reveiw/to", "review"]]
+        ]
+      )
+      expect(Result.isFailure(Diagram.check(Toy)(broken))).toBe(true)
+      const fixed = Result.getOrThrow(Patch.applyUnknown(Toy)(broken, Problem.fixes(found)))
+      expect(Array.map(fixed.nodes, (n) => n.id)).toEqual(["draft", "review", "done", "draft-2"])
+      expect(fixed.edges).toEqual([{ from: "draft", to: "review" }])
+    }))
 
-  it("retargets a dangling name only within a third of its length in edits; a far name's fix is salvage's removal", () => {
-    const fixOf = (to: string) => {
-      const broken = { ...input, nodes: [...input.nodes, { id: "check" }], edges: [{ from: "draft", to }] }
-      return Diagram.problems(Toy)(broken).find((p) => p.code === "dangling-ref")?.fix
-    }
-    // `chek` is one edit from `check`, its reach at four letters; `dnoe` one swap from `done` (a swap is one edit).
-    expect(fixOf("chek")).toEqual([
-      {
-        op: "replace",
-        path: "/edges/draft->chek/to",
-        value: "check",
-        description: "retargets chek to check, the nearest id"
+  it.effect("retargets a dangling name only within a third of its length in edits; a far name's fix is salvage's removal", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      const fixOf = (to: string) => {
+        const broken = { ...input, nodes: [...input.nodes, { id: "check" }], edges: [{ from: "draft", to }] }
+        return Option.getOrUndefined(Array.findFirst(Diagram.problems(Toy)(broken), (p) => p.code === "dangling-ref"))
+          ?.fix
       }
-    ])
-    expect(fixOf("dnoe")?.[0]).toMatchObject({ op: "replace", value: "done" })
-    // Twelve letters, more edits from every id than its reach of four: a guess, so no retarget.
-    expect(fixOf("qqqqqqqqqqqq")).toEqual([
-      { op: "remove", path: "/edges/draft->qqqqqqqqqqqq", description: "removes what must name qqqqqqqqqqqq" }
-    ])
-  })
+      // `chek` is one edit from `check`, its reach at four letters; `dnoe` one swap from `done` (a swap is one edit).
+      expect(fixOf("chek")).toEqual([
+        {
+          op: "replace",
+          path: "/edges/draft->chek/to",
+          value: "check",
+          description: "retargets chek to check, the nearest id"
+        }
+      ])
+      expect(fixOf("dnoe")?.[0]).toMatchObject({ op: "replace", value: "done" })
+      // Twelve letters, more edits from every id than its reach of four: a guess, so no retarget.
+      expect(fixOf("qqqqqqqqqqqq")).toEqual([
+        { op: "remove", path: "/edges/draft->qqqqqqqqqqqq", description: "removes what must name qqqqqqqqqqqq" }
+      ])
+    }))
 
-  it("names the choices of a misspelt literal and the nearest", () => {
-    const misspelt = { ...input, notes: [{ type: "txt", id: "n1", text: "two steps" }] }
-    const [problem] = Diagram.problems(Toy)(misspelt)
-    expect(problem).toMatchObject({ code: "wrong-value", at: "/notes/n1/type", expected: ["text", "link"] })
-    expect(problem?.fix?.[0]).toMatchObject({ op: "replace", path: "/notes/n1/type", value: "text" })
-  })
+  it.effect("names the choices of a misspelt literal and the nearest", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      const misspelt = { ...input, notes: [{ type: "txt", id: "n1", text: "two steps" }] }
+      const [problem] = Diagram.problems(Toy)(misspelt)
+      expect(problem).toMatchObject({ code: "wrong-value", at: "/notes/n1/type", expected: ["text", "link"] })
+      expect(problem?.fix?.[0]).toMatchObject({ op: "replace", path: "/notes/n1/type", value: "text" })
+    }))
 
   it("fixes a misspelt Literals value to its nearest choice within reach; past it, names the choices and fixes nothing", () => {
-    const fixOf = (p: Problem.Problem | undefined) => p?.fix?.map((op) => [op.path, "value" in op ? op.value : "-"])
+    const fixOf = (p: Problem.Problem | undefined) =>
+      p?.fix === undefined ? undefined : Array.map(p.fix, (op) => [op.path, "value" in op ? op.value : "-"])
     const flow = {
       nodes: [{ id: "a", shape: "diamnd" }, { id: "b" }],
       edges: [{ from: "a", to: "b", line: "dashd" }],
@@ -140,16 +163,18 @@ describe("Diagram.check and Diagram.problems", () => {
     expect(fixOf(legend)).toEqual([["/legend", "left"]])
   })
 
-  it("fails too-large past maxParts and checks no further", () => {
-    const r = Diagram.check(Toy)(input, { budget: { maxParts: 3 } })
-    expect(Result.isFailure(r) && r.failure.reason).toMatchObject({
-      _tag: "TooLarge",
-      limit: "parts",
-      max: 3,
-      actual: 7
-    })
-    expect(Diagram.problems(Toy)(input, { budget: { maxParts: 3 } }).map((p) => p.code)).toEqual(["too-large"])
-  })
+  it.effect("fails too-large past maxParts and checks no further", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      const r = Diagram.check(Toy)(input, { budget: { maxParts: 3 } })
+      expect(Result.isFailure(r) && r.failure.reason).toMatchObject({
+        _tag: "TooLarge",
+        limit: "parts",
+        max: 3,
+        actual: 7
+      })
+      expect(Array.map(Diagram.problems(Toy)(input, { budget: { maxParts: 3 } }), (p) => p.code)).toEqual(["too-large"])
+    }))
 })
 
 describe("Diagram.draw and the budget", () => {
@@ -157,14 +182,16 @@ describe("Diagram.draw and the budget", () => {
   // now says so, and that a model handed to draw is bounded by maxUnits, the units of its layout.
   it.effect("draws a model past maxParts as given, within maxUnits; drawUnknown keeps the first maxParts parts", () =>
     Effect.gen(function*() {
+      const input = yield* encoded
       const limits = { sliceMs: 4, maxParts: 3, maxSource: 200_000 }
-      const parts = (d: Diagram.Drawn) => new Set(d.scene.marks.flatMap((m) => (m.part === undefined ? [] : [m.part])))
+      const parts = (d: Diagram.Drawn) =>
+        new Set(Array.flatMap(d.scene.marks, (m) => (m.part === undefined ? [] : [m.part])))
       const drawn = yield* Effect.provideService(Diagram.draw(Toy)(example), Kernel.Budget, limits)
-      expect([drawn.problems.map((p) => p.code), parts(drawn).size > limits.maxParts]).toEqual([[], true])
+      expect([Array.map(drawn.problems, (p) => p.code), parts(drawn).size > limits.maxParts]).toEqual([[], true])
       const salvaged = yield* Effect.provideService(Diagram.drawUnknown(Toy)(input), Kernel.Budget, limits)
-      expect(salvaged.problems.map((p) => p.code)).toContain("too-large")
+      expect(Array.map(salvaged.problems, (p) => p.code)).toContain("too-large")
       const capped = yield* Effect.provideService(Diagram.draw(Toy)(example), Kernel.Budget, { ...limits, maxUnits: 1 })
-      expect(capped.problems.map((p) => p.code)).toEqual(["too-large"])
+      expect(Array.map(capped.problems, (p) => p.code)).toEqual(["too-large"])
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("paints in a slice of its own after a layout past half a slice by the fiber's Clock, else at once", () =>
@@ -204,43 +231,47 @@ describe("Diagram.draw and the budget", () => {
 })
 
 describe("Diagram.salvage", () => {
-  it("keeps the largest drawable model: a dangling edge removed, a duplicate id renamed, every problem kept", () => {
-    const broken = {
-      ...input,
-      nodes: [...input.nodes, { id: "done" }],
-      edges: [...input.edges, { from: "draft", to: "x" }]
-    }
-    const salvaged = Diagram.salvage(Toy)(broken)
-    expect(salvaged.model).toEqual({ ...example, nodes: [...example.nodes, { id: "done-2" }] })
-    expect(salvaged.applied.map((op) => `${op.op} ${op.path}`)).toEqual([
-      "replace /nodes/3/id",
-      "remove /edges/draft->x"
-    ])
-    expect(salvaged.problems.map((p) => p.code)).toEqual(["duplicate-id", "dangling-ref"])
-  })
+  it.effect("keeps the largest drawable model: a dangling edge removed, a duplicate id renamed, every problem kept", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      const broken = {
+        ...input,
+        nodes: [...input.nodes, { id: "done" }],
+        edges: [...input.edges, { from: "draft", to: "x" }]
+      }
+      const salvaged = Diagram.salvage(Toy)(broken)
+      expect(salvaged.model).toEqual({ ...example, nodes: [...example.nodes, { id: "done-2" }] })
+      expect(Array.map(salvaged.applied, (op) => `${op.op} ${op.path}`)).toEqual([
+        "replace /nodes/3/id",
+        "remove /edges/draft->x"
+      ])
+      expect(Array.map(salvaged.problems, (p) => p.code)).toEqual(["duplicate-id", "dangling-ref"])
+    }))
 
-  it("keeps the first maxParts parts in document order", () => {
-    const salvaged = Diagram.salvage(Toy)(input, { budget: { maxParts: 3 } })
-    expect(salvaged.problems[0]).toMatchObject({ code: "too-large", expected: 3 })
-    expect(salvaged.model.nodes.map((n) => n.id)).toEqual(["draft", "review", "done"])
-    expect(salvaged.model.nodes.map((n) => n.group)).toEqual([undefined, undefined, undefined])
-    expect([salvaged.model.edges, salvaged.model.groups, salvaged.model.notes]).toEqual([[], [], []])
-  })
+  it.effect("keeps the first maxParts parts in document order", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      const salvaged = Diagram.salvage(Toy)(input, { budget: { maxParts: 3 } })
+      expect(salvaged.problems[0]).toMatchObject({ code: "too-large", expected: 3 })
+      expect(Array.map(salvaged.model.nodes, (n) => n.id)).toEqual(["draft", "review", "done"])
+      expect(Array.map(salvaged.model.nodes, (n) => n.group)).toEqual([undefined, undefined, undefined])
+      expect([salvaged.model.edges, salvaged.model.groups, salvaged.model.notes]).toEqual([[], [], []])
+    }))
 
   it("gives a required collection the input lacks the example's emptied, keeping every part", () => {
     const salvaged = Diagram.salvage(Toy)({ title: "Review", nodes: [{ id: "draft" }] })
     expect(salvaged.model).toEqual({ title: "Review", nodes: [{ id: "draft" }], edges: [] })
-    expect(salvaged.applied.map((op) => `${op.op} ${op.path}`)).toEqual(["add /edges"])
-    expect(salvaged.problems.map((p) => p.code)).toEqual(["missing-field"])
+    expect(Array.map(salvaged.applied, (op) => `${op.op} ${op.path}`)).toEqual(["add /edges"])
+    expect(Array.map(salvaged.problems, (p) => p.code)).toEqual(["missing-field"])
   })
 
   it("starts from the guide's example, emptied, when the input is no model at all, and reports a problem", () => {
     const salvaged = Diagram.salvage(Toy)("not a diagram")
     expect(salvaged.model).toEqual({ title: "Review", nodes: [], edges: [], groups: [], notes: [] })
     expect(salvaged.applied[0]).toMatchObject({ op: "replace", path: "" })
-    expect(salvaged.problems.map((p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
+    expect(Array.map(salvaged.problems, (p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
     const fromNull = Diagram.salvage(Flowchart)(null)
-    expect(fromNull.problems.map((p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
+    expect(Array.map(fromNull.problems, (p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
   })
 
   it("removes newly dangling edges after repair drops an invalid node", () => {
@@ -249,31 +280,36 @@ describe("Diagram.salvage", () => {
       edges: [{ from: "bad", to: "ok" }]
     }
     const salvaged = Diagram.salvage(Toy)(broken)
-    expect(salvaged.model.nodes.map((n) => n.id)).toEqual(["ok"])
+    expect(Array.map(salvaged.model.nodes, (n) => n.id)).toEqual(["ok"])
     expect(salvaged.model.edges).toEqual([])
-    expect(Diagram.problems(Toy)(salvaged.model).filter(Problem.isError)).toEqual([])
+    expect(Array.filter(Diagram.problems(Toy)(salvaged.model), Problem.isError)).toEqual([])
   })
 
   it("stops numeric part id '2' from hijacking duplicate-id index-fallback fixes", () => {
     const broken = { nodes: [{ id: "a" }, { id: "2" }, { id: "a" }], edges: [] }
     const found = Diagram.problems(Toy)(broken)
-    expect(found.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/nodes/#2"]])
+    expect(Array.map(found, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/nodes/#2"]])
     const fixed = Result.getOrThrow(Patch.applyUnknown(Toy)(broken, Problem.fixes(found)))
-    expect(fixed.nodes.map((n) => n.id)).toEqual(["a", "2", "a-2"])
-    expect(Diagram.salvage(Toy)(broken).model.nodes.map((n) => n.id)).toEqual(["a", "2", "a-2"])
+    expect(Array.map(fixed.nodes, (n) => n.id)).toEqual(["a", "2", "a-2"])
+    expect(Array.map(Diagram.salvage(Toy)(broken).model.nodes, (n) => n.id)).toEqual(["a", "2", "a-2"])
   })
 
-  it("preserves unknown-field warnings inside discriminated union members and flags cross-collection id collisions", () => {
-    const extra = { ...input, notes: [{ type: "text", id: "n1", text: "hi", txet: "typo" }] }
-    expect(Diagram.problems(Toy)(extra).map((p) => [p.code, p.severity, p.at])).toEqual([
-      ["unknown-field", "warning", "/notes/n1/txet"]
-    ])
-    const clash = { nodes: [{ id: "shared" }], edges: [], groups: [{ id: "shared" }] }
-    const found = Diagram.problems(Toy)(clash)
-    expect(found.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/groups/shared"]])
-    const fixed = Result.getOrThrow(Patch.applyUnknown(Toy)(clash, Problem.fixes(found)))
-    expect([fixed.nodes.map((n) => n.id), fixed.groups?.map((g) => g.id)]).toEqual([["shared"], ["shared-2"]])
-  })
+  it.effect("preserves unknown-field warnings inside discriminated union members and flags cross-collection id collisions", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      const extra = { ...input, notes: [{ type: "text", id: "n1", text: "hi", txet: "typo" }] }
+      expect(Array.map(Diagram.problems(Toy)(extra), (p) => [p.code, p.severity, p.at])).toEqual([
+        ["unknown-field", "warning", "/notes/n1/txet"]
+      ])
+      const clash = { nodes: [{ id: "shared" }], edges: [], groups: [{ id: "shared" }] }
+      const found = Diagram.problems(Toy)(clash)
+      expect(Array.map(found, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/groups/shared"]])
+      const fixed = Result.getOrThrow(Patch.applyUnknown(Toy)(clash, Problem.fixes(found)))
+      expect([
+        Array.map(fixed.nodes, (n) => n.id),
+        fixed.groups === undefined ? undefined : Array.map(fixed.groups, (g) => g.id)
+      ]).toEqual([["shared"], ["shared-2"]])
+    }))
 
   it("enforces matching lines and widths lengths in Scene.schema Text marks", () => {
     const base = Scene.empty(100, 40)

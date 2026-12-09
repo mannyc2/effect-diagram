@@ -9,16 +9,19 @@ import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as String from "effect/String"
 import { drawing, example, fields, Model, Node, options } from "../toy.ts"
 
 /** drawTotal's mutant: the drawing titles itself with every node's label, which is optional ("done" has none). */
 const ReadsEveryLabel = Diagram.make(Model, {
   ...options,
   name: "toy-reads-every-label",
-  drawing: (model, context) => drawing({ ...model, title: model.nodes.map((n) => n.label!.trim()).join(", ") }, context)
+  drawing: (model, context) =>
+    drawing({ ...model, title: Array.join(Array.map(model.nodes, (n) => String.trim(n.label!)), ", ") }, context)
 })
 
 /** drawTotal's second mutant: the drawing raises a code the toy does not list in its `codes`. */
@@ -56,7 +59,7 @@ const SaysNoRule = Diagram.make(Model, {
   drawing: (model, context) =>
     Kernel.map(drawing(model, context), (scene) => ({
       ...scene,
-      layout: scene.layout.filter((p) => p.code !== "unhonored")
+      layout: Array.filter(scene.layout, (p) => p.code !== "unhonored")
     }))
 })
 
@@ -68,7 +71,7 @@ const Drifts = Diagram.make(Model, {
     Kernel.map(drawing(model, context), (scene) =>
       context.previous === undefined
         ? scene
-        : { ...scene, marks: scene.marks.map((m) => (m._tag === "Rect" ? { ...m, x: m.x + 1 } : m)) })
+        : { ...scene, marks: Array.map(scene.marks, (m) => (m._tag === "Rect" ? { ...m, x: m.x + 1 } : m)) })
 })
 
 /** groupsCompose's mutant: the drawing puts its marks in a group it does not draw, so no group around it holds them. */
@@ -78,7 +81,7 @@ const LostGroup = Diagram.make(Model, {
   drawing: (model, context) =>
     Kernel.map(drawing(model, context), (scene) => ({
       ...scene,
-      marks: scene.marks.map((m) => ({ ...m, group: "nowhere" }))
+      marks: Array.map(scene.marks, (m) => ({ ...m, group: "nowhere" }))
     }))
 })
 
@@ -121,7 +124,7 @@ const Pans = Diagram.make(Model, {
 
 /** patchInverse's mutant: a node's label is trimmed when it decodes, so an inverse cannot put the spaces back. */
 const Trimmed = Schema.String.pipe(
-  Schema.decode({ decode: SchemaGetter.transform((s: string) => s.trim()), encode: SchemaGetter.passthrough() })
+  Schema.decode({ decode: SchemaGetter.transform((s: string) => String.trim(s)), encode: SchemaGetter.passthrough() })
 )
 const TrimmedModel = Schema.Struct({
   ...fields,

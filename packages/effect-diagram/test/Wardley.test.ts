@@ -4,7 +4,11 @@ import * as Testing from "effect-diagram/testing"
 import { Wardley } from "effect-diagram/types/wardley"
 import type { Model_ as Model } from "effect-diagram/types/wardley"
 import { mermaid } from "effect-diagram/types/wardley/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/wardley-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -41,7 +45,7 @@ annotations [0.1, 0.2]
 accelerator Open source [0.4, 0.6]
 deaccelerator "Inertia" [0.2, 0.3]`)
     expect(m.title).toBe("Tea")
-    expect(m.nodes.map((n) => [n.id, n.label, n.kind, n.visibility, n.evolution, n.pipeline])).toEqual([
+    expect(Array.map(m.nodes, (n) => [n.id, n.label, n.kind, n.visibility, n.evolution, n.pipeline])).toEqual([
       ["Business", undefined, "anchor", 95, 63, undefined],
       ["Cup_of_Tea", "Cup of Tea", undefined, 79, 61, undefined],
       ["Kettle", undefined, undefined, 43, 35, undefined],
@@ -67,10 +71,10 @@ deaccelerator "Inertia" [0.2, 0.3]`)
   })
 
   it("refuses a place past 100 and drops a link to no node, saying so", () => {
-    expect(JSON.stringify(reading.fail("wardley-beta\ncomponent A [1.5, 120]"))).toContain("percentage")
+    expect(Formatter.format(reading.fail("wardley-beta\ncomponent A [1.5, 120]"))).toContain("percentage")
     const r = read("wardley-beta\ncomponent A [0.5, 0.5]\nA -> Nowhere")
     expect(r.model.links).toEqual([])
-    expect(r.problems.map((p) => p.code)).toContain("omitted")
+    expect(Array.map(r.problems, (p) => p.code)).toContain("omitted")
   })
 
   it.effect("sets each label clear of every link and the axes, or says it could not", () =>
@@ -95,42 +99,49 @@ effect-diagram -> Browser`)
       // A label's halo covers a line where one of the points 1 px apart inside it lies on the line.
       const covered = (scene: Scene.Scene, back: Scene.Mark) => {
         const b = Scene.bounds([back])
-        const lines = scene.marks.filter((k) => (k.role === "edge" && !k.id.includes("#")) || k.id === "axis")
+        const lines = Array.filter(scene.marks, (k) =>
+          (k.role === "edge" && !String.includes(k.id, "#")) || k.id === "axis")
         for (let x = b.x + 1; x <= b.x + b.width - 1; x += 1) {
           for (let y = b.y + 1; y <= b.y + b.height - 1; y += 1) {
-            if (lines.some((k) => Scene.distance(k, { x, y }) <= 0.75)) return true
+            if (
+              Array.some(lines, (k) =>
+                Scene.distance(k, { x, y }) <= 0.75)
+            ) return true
           }
         }
         return false
       }
       let clear = 0
-      for (const m of [chain, ...docs.map(model)]) {
+      for (const m of [chain, ...Array.map(docs, model)]) {
         for (const width of [390, 768, 1440]) {
           const { problems, scene } = yield* draw(m, width)
-          const said = problems.filter((p) => p.code === "overlap").map((p) => p.at)
-          for (const back of scene.marks.filter((k) => k.id.endsWith("#label#back"))) {
+          const said = Array.map(Array.filter(problems, (p) => p.code === "overlap"), (p) => p.at)
+          for (const back of Array.filter(scene.marks, (k) => String.endsWith(k.id, "#label#back"))) {
             const part = back.part ?? ""
             if (!covered(scene, back)) clear++
-            else if (!part.startsWith("nodes/") || m.nodes.find((n) => `nodes/${n.id}` === part)?.kind !== "anchor") {
+            else if (
+              !String.startsWith(part, "nodes/") ||
+              Option.getOrUndefined(Array.findFirst(m.nodes, (n) => `nodes/${n.id}` === part))?.kind !== "anchor"
+            ) {
               expect(said, `${width}: ${part}`).toContain(`/${part}`)
             }
           }
         }
       }
       expect(clear).toBeGreaterThan(0)
-      expect((yield* draw(chain, 1440)).problems.filter((p) => p.code === "overlap")).toEqual([])
+      expect(Array.filter((yield* draw(chain, 1440)).problems, (p) => p.code === "overlap")).toEqual([])
     }))
 
   it.effect("draws dots, a pipeline's square on its box, arrowheads for flow and the evolve arrow, and narrows the plot", () =>
     Effect.gen(function*() {
       const m = model(docs[0] ?? "")
       const wide = yield* draw(m)
-      expect(wide.scene.marks.some((k) => k.part === "nodes/Kettle" && k.role === "node")).toBe(true)
-      expect(wide.scene.marks.some((k) => k.id === "nodes/Kettle#evolve")).toBe(true)
+      expect(Array.some(wide.scene.marks, (k) => k.part === "nodes/Kettle" && k.role === "node")).toBe(true)
+      expect(Array.some(wide.scene.marks, (k) => k.id === "nodes/Kettle#evolve")).toBe(true)
       const narrow = (yield* draw(m, 390)).scene
       expect(narrow.width).toBeLessThanOrEqual(390)
       const flows = (yield* draw(model("wardley-beta\ncomponent A [0.8, 0.2]\ncomponent B [0.2, 0.8]\nA +<> B"))).scene
-      expect(flows.marks.filter((k) => k.part === "links/A->B").map((k) => k.id)).toEqual([
+      expect(Array.map(Array.filter(flows.marks, (k) => k.part === "links/A->B"), (k) => k.id)).toEqual([
         "links/A->B",
         "links/A->B#head",
         "links/A->B#tail"
@@ -148,14 +159,16 @@ effect-diagram -> Browser`)
         ]
       }
       const { problems, scene } = yield* draw({ ...m, look })
-      const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+      const paint = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint
       expect(paint("nodes/A#dot")?.fill).toBe("danger")
       expect(paint("nodes/A#label")?.fill).toBe("accent")
       expect(paint("nodes/A")?.fill).toBe("none")
       expect(paint("links/A->B")).toMatchObject({ stroke: "accentLine", dash: [2, 2] })
       expect(paint("links/A->B#head")?.fill).toBe("accentLine")
-      expect(scene.marks.some((k) => k.part === "nodes/B")).toBe(false)
-      expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/icon"])
+      expect(Array.some(scene.marks, (k) => k.part === "nodes/B")).toBe(false)
+      expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
+        "/look/rules/0/set/icon"
+      ])
     }))
 
   it.effect("honours Nudge: a component and its words move, its links' ends, heads and words follow, other rules say so", () =>
@@ -169,10 +182,10 @@ effect-diagram -> Browser`)
       ]
       const [plain, { problems, scene }] = [(yield* draw(base)).scene, yield* draw({ ...base, layout: { rules } })]
       const at = (s: typeof scene, id: string): ReadonlyArray<number> => {
-        const k = s.marks.find((m) => m.id === id)
+        const k = Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === id))
         return k?._tag === "Path" ? k.outline.points : k?._tag === "Text" ? [k.x, k.y] : []
       }
-      const shift = (id: string) => at(scene, id).map((v, i) => Math.round(v - (at(plain, id)[i] ?? 0)))
+      const shift = (id: string) => Array.map(at(scene, id), (v, i) => Math.round(v - (at(plain, id)[i] ?? 0)))
       const em = 14
       expect(shift("nodes/B#label")).toEqual([em, em])
       expect(shift("nodes/A#label")).toEqual([0, 0])
@@ -185,9 +198,10 @@ effect-diagram -> Browser`)
       expect(shift("links/A->B").slice(-2)).toEqual([em, em])
       expect(new Set(shift("links/A->B#head"))).toEqual(new Set([em]))
       expect(shift("links/A->B#label")).toEqual([em / 2, em / 2])
-      expect(problems.filter((p) => p.at.startsWith("/layout/")).map((p) => [p.code, p.at])).toEqual([
-        ["unhonored", "/layout/rules/1"],
-        ["unmet", "/layout/rules/2"]
-      ])
+      expect(Array.map(Array.filter(problems, (p) => String.startsWith(p.at, "/layout/")), (p) => [p.code, p.at]))
+        .toEqual([
+          ["unhonored", "/layout/rules/1"],
+          ["unmet", "/layout/rules/2"]
+        ])
     }))
 })

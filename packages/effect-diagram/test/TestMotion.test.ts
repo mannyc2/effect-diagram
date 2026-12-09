@@ -16,6 +16,7 @@ import type { Model_ as SequenceModel } from "effect-diagram/types/sequence"
 import { mermaid as sequence } from "effect-diagram/types/sequence/mermaid"
 import { XyChart } from "effect-diagram/types/xychart"
 import type { Model_ as XyChartModel } from "effect-diagram/types/xychart"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -63,7 +64,9 @@ describe("TestMotion", () => {
   it.effect("halfway through the bars-to-pie morph, each bar is on its way to its slice", () =>
     run(Effect.gen(function*() {
       const bars = yield* draw(XyChart, chart)
-      const pie = yield* draw(Pie, { slices: chart.rows.map((r) => ({ label: r.label, value: r.values[0] ?? 0 })) })
+      const pie = yield* draw(Pie, {
+        slices: Array.map(chart.rows, (r) => ({ label: r.label, value: r.values[0] ?? 0 }))
+      })
       const timeline = Motion.timeline([
         { _tag: "Show", scene: bars },
         { _tag: "Show", scene: pie, transition: { duration: 600 } }

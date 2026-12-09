@@ -2,6 +2,7 @@ import { expect, layer } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
 import { Info, VERSION } from "effect-diagram/types/info"
 import { mermaid } from "effect-diagram/types/info/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import pkg from "../package.json" with { type: "json" }
 import docs from "./corpus/info-docs.json" with { type: "json" }
@@ -29,7 +30,7 @@ layer(Testing.TestTextMetrics.layer())("Info", (it) => {
     Effect.gen(function*() {
       expect(VERSION).toBe(pkg.version)
       const d = yield* draw({ title: "About" }, { width: 390 })
-      expect(d.scene.marks.map((k) => k.id)).toEqual(["title", "version"])
+      expect(Array.map(d.scene.marks, (k) => k.id)).toEqual(["title", "version"])
       expect(d.scene.width).toBeLessThanOrEqual(390)
     }))
 
@@ -42,8 +43,9 @@ layer(Testing.TestTextMetrics.layer())("Info", (it) => {
         ]
       }
       const { problems } = yield* draw({ look }, { width: 768 })
-      expect(problems.filter((p) => p.code === "unhonored").map((p) => [p.at, p.severity, p.fix?.[0]])).toEqual([
-        ["/look/rules/0", "warning", { op: "remove", path: "/look/rules/0" }]
-      ])
+      expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => [p.at, p.severity, p.fix?.[0]]))
+        .toEqual([
+          ["/look/rules/0", "warning", { op: "remove", path: "/look/rules/0" }]
+        ])
     }))
 })

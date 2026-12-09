@@ -8,8 +8,10 @@ import * as Testing from "effect-diagram/testing"
 import { Pie } from "effect-diagram/types/pie"
 import type { Model_ as Model } from "effect-diagram/types/pie"
 import { mermaid } from "effect-diagram/types/pie/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import * as Engine from "../src/internal/drag/engine.ts"
 import docs from "./corpus/pie-docs.json" with { type: "json" }
 import real from "./corpus/pie-real.json" with { type: "json" }
@@ -23,7 +25,7 @@ const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { 
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
 const corpus = [...docs, ...real]
-const models = corpus.map((text) => read(text).model)
+const models = Array.map(corpus, (text) => read(text).model)
 /** A slice's radius: the farthest point of its outline (control points aside) from the pie's centre. */
 const radius = (scene: Scene.Scene, id: string) => {
   const m = mark(scene, id)
@@ -74,7 +76,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
     const { problems } = read(
       "---\nconfig:\n  pie:\n    highlightSlice: a\n  themeVariables:\n    pie1: '#ff0000'\n---\npie\n  \"a\" : 1"
     )
-    expect(problems.map((p) => [p.code, p.severity, p.message])).toEqual([[
+    expect(Array.map(problems, (p) => [p.code, p.severity, p.message])).toEqual([[
       "lossy",
       "info",
       "front matter config is not kept"
@@ -90,13 +92,13 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
   })
 
   it("checks a hole past 0.9 and a negative value at their places", () => {
-    expect(Diagram.problems(Pie)({ ring: 0.95, slices: [{ label: "a", value: 1 }] }).map((p) => p.at)).toEqual([
+    expect(Array.map(Diagram.problems(Pie)({ ring: 0.95, slices: [{ label: "a", value: 1 }] }), (p) => p.at)).toEqual([
       "/ring"
     ])
     const twice = Diagram.problems(Pie)({
       slices: [{ label: "a", value: -1 }, { label: "b", value: 1 }, { label: "b", value: 2 }]
     })
-    expect(twice.map((p) => [p.code, p.at])).toEqual([["wrong-value", "/slices/a/value"], [
+    expect(Array.map(twice, (p) => [p.code, p.at])).toEqual([["wrong-value", "/slices/a/value"], [
       "duplicate-id",
       "/slices/2"
     ]])
@@ -115,7 +117,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
         for (const width of [390, 768, 1440]) {
           const { problems, scene } = yield* draw(model, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
           expect(codes(problems)).not.toContain("scrolls")
         }
       }
@@ -135,8 +137,8 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
     Effect.gen(function*() {
       const { problems, scene } = yield* draw({ slices: [{ label: "big", value: 99 }, { label: "tiny", value: 1 }] })
       expect(codes(problems)).toEqual(["moved-label"])
-      expect(scene.marks.some((m) => m.id === "slices/tiny.legend-share")).toBe(true)
-      expect(scene.marks.some((m) => m.id === "slices/tiny.share")).toBe(false)
+      expect(Array.some(scene.marks, (m) => m.id === "slices/tiny.legend-share")).toBe(true)
+      expect(Array.some(scene.marks, (m) => m.id === "slices/tiny.share")).toBe(false)
     }))
 
   it.effect("paints each share in the look's colours, never a literal one the paint would take for an author's", () =>
@@ -145,11 +147,11 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       // other four no text token does, so each share is a swatch of the first that reads in each scheme, named as the
       // paint names its own: the look's text, or black on vermilion, in light, and textOnAccent in dark. They were
       // black in both, a colour the paint took for the author's.
-      const slices = ["a", "b", "c", "d", "e"].map((label) => ({ label, value: 20 }))
+      const slices = Array.map(["a", "b", "c", "d", "e"], (label) => ({ label, value: 20 }))
       const { problems, scene } = yield* draw({ slices })
-      const shares = scene.marks.filter((m) => m.id.endsWith(".share"))
+      const shares = Array.filter(scene.marks, (m) => String.endsWith(m.id, ".share"))
       expect([codes(problems), shares.length]).toEqual([[], 5])
-      expect(shares.map((m) => [m.paint?.fill, scene.palette[m.paint?.fill ?? ""]])).toEqual([
+      expect(Array.map(shares, (m) => [m.paint?.fill, scene.palette[m.paint?.fill ?? ""]])).toEqual([
         ["textOnAccent", { light: "#ffffff", dark: "#03060d" }],
         ["ink-1a202803060d", { light: "#1a2028", dark: "#03060d" }],
         ["ink-1a202803060d", { light: "#1a2028", dark: "#03060d" }],
@@ -160,7 +162,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
 
   it.effect("labels a pie past eight slices at its slices, with leaders, and draws no legend", () =>
     Effect.gen(function*() {
-      const slices = Array.from({ length: 10 }, (_, i) => ({ label: `part ${i}`, value: 10 - i }))
+      const slices = globalThis.Array.from({ length: 10 }, (_, i) => ({ label: `part ${i}`, value: 10 - i }))
       for (const width of [390, 1440]) {
         const { problems, scene } = yield* draw({ slices }, width)
         expect(problems).toEqual([])
@@ -168,7 +170,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
           expect(mark(scene, `slices/${s.label}.leader`).role).toBe("decoration")
           expect(mark(scene, `slices/${s.label}.name`)._tag).toBe("Text")
         }
-        expect(scene.marks.filter((m) => m.role === "legend")).toEqual([])
+        expect(Array.filter(scene.marks, (m) => m.role === "legend")).toEqual([])
       }
     }))
 
@@ -201,7 +203,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
         slices: [{ label: "a", value: 1 }],
         layout: { engine: "layered", rules: [{ _tag: "Pin", part: "slices/a", x: 0, y: 0 }] }
       })
-      expect(problems.map((p) => [p.code, p.at])).toEqual([
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([
         ["unknown-engine", "/layout/engine"],
         ["unhonored", "/layout/rules/0"]
       ])
@@ -216,10 +218,11 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
         { _tag: "Order", targets: { ids: ["Fish"] } }
       ] as const
       const { problems } = yield* td.drawing().succeedEffect(model, { width: 768, layout: { rules } })
-      expect(problems.filter((p) => p.at.startsWith("/layout/rules")).map((p) => [p.code, p.at])).toEqual([
-        ["unmet", "/layout/rules/0"],
-        ["unmet", "/layout/rules/2"]
-      ])
+      expect(Array.map(Array.filter(problems, (p) => String.startsWith(p.at, "/layout/rules")), (p) => [p.code, p.at]))
+        .toEqual([
+          ["unmet", "/layout/rules/0"],
+          ["unmet", "/layout/rules/2"]
+        ])
     }))
 
   it.effect("never writes a slice that is there as 0%: one decimal under 1%, <0.1% under 0.05%", () =>
@@ -232,9 +235,9 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       })
       const words = (id: string) => {
         const m = mark(scene, id)
-        return m._tag === "Text" ? m.lines.join(" ") : ""
+        return m._tag === "Text" ? Array.join(m.lines, " ") : ""
       }
-      expect(["b", "c", "d"].map((s) => words(`slices/${s}.legend-share`))).toEqual(["0.4%", "<0.1%", "<0.1%"])
+      expect(Array.map(["b", "c", "d"], (s) => words(`slices/${s}.legend-share`))).toEqual(["0.4%", "<0.1%", "<0.1%"])
       expect(words("slices/e.legend-share")).toBe("0%")
     }))
 
@@ -249,7 +252,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       const part = { collection: "slices", id: "a" }
       const value = Drag.generate(Pie)(model, scene, part).value
       assertDefined(value)
-      expect(Drag.reach(value).map((c) => [c.gesture, c.patch])).toEqual([
+      expect(Array.map(Drag.reach(value), (c) => [c.gesture, c.patch])).toEqual([
         ["value", [{ op: "replace", path: "/slices/a/value", value: 27 }]],
         ["value", [{ op: "replace", path: "/slices/a/value", value: 33 }]]
       ])
@@ -282,7 +285,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       const hugeValue = Drag.generate(Pie)(huge, hugeScene, part).value
       assertDefined(hugeValue)
       const nudges = Drag.reach(hugeValue)
-      expect(nudges.flatMap((c) => c.patch.map((o) => ("value" in o ? Number.isFinite(o.value) : false))))
+      expect(Array.flatMap(nudges, (c) => Array.map(c.patch, (o) => ("value" in o ? Number.isFinite(o.value) : false))))
         .toEqual([true, true])
     })))
 })

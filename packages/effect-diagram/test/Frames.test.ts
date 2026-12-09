@@ -8,10 +8,13 @@ import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import * as Layers from "../src/internal/render/layers.ts"
 import { isPng, rasterizer, sizeOf } from "./host.ts"
 
@@ -83,11 +86,11 @@ const write = (s: Scene.Scene) =>
 /** Each frame's plan, as `Frames` plans them: each read in order, then planned with the frames beside it. */
 const planned = (frames: ReadonlyArray<Scene.Scene>, reuse: Layers.Reuse = "moving") => {
   const p = Layers.planner({ scale: 1, reuse, write })
-  const read = frames.map((s) => p.read(s))
-  return frames.map((s, i) => p.plan(s, read[i] ?? [], read[i - 1], read[i + 1]))
+  const read = Array.map(frames, (s) => p.read(s))
+  return Array.map(frames, (s, i) => p.plan(s, read[i] ?? [], read[i - 1], read[i + 1]))
 }
 
-const pastesIn = (s: Scene.Scene) => s.marks.filter((m) => m.group === PASTES)
+const pastesIn = (s: Scene.Scene) => Array.filter(s.marks, (m) => m.group === PASTES)
 const hrefOf = (m: Scene.Mark | undefined) => (m?._tag === "Image" ? m.href : undefined)
 
 describe("Frames' layers", () => {
@@ -100,12 +103,11 @@ describe("Frames' layers", () => {
     expect(p.read({ ...card(), groups: [{ id: "card" }] })).toEqual([])
     // A picture pays for itself, where it covers most of the group.
     const pictured = card({ loose: true })
-    const marks = pictured.marks.map((m): Scene.Mark =>
+    const marks = Array.map(pictured.marks, (m): Scene.Mark =>
       m.id === "photo" && m._tag === "Rect"
         ? { ...m, _tag: "Image", x: 40, y: 30, width: 80, height: 60, href: "https://example.invalid/p.png" }
-        : { ...m, paint: { ...m.paint, effect: undefined } }
-    )
-    expect(p.read({ ...pictured, marks }).map((l) => l.id)).toEqual(["card"])
+        : { ...m, paint: { ...m.paint, effect: undefined } })
+    expect(Array.map(p.read({ ...pictured, marks }), (l) => l.id)).toEqual(["card"])
   })
 
   it("leaves out a group drawn in two runs, and one whose blends fall outside its effects", () => {
@@ -135,46 +137,54 @@ describe("Frames' layers", () => {
   })
 
   it("pastes a layer the camera pans over by whole pixels in place, from one sprite drawn once", () => {
-    const plans = planned([0, 1, 2, 3].map((pan) => card({ pan })))
-    const fresh = plans.flatMap((p) => p.fresh)
+    const plans = planned(Array.map([0, 1, 2, 3], (pan) => card({ pan })))
+    const fresh = Array.flatMap(plans, (p) => p.fresh)
     expect(fresh).toHaveLength(1)
-    const pastes = plans.map((p) => pastesIn(p.scene))
-    expect(pastes.map((m) => m.length)).toEqual([1, 1, 1, 1])
-    expect(pastes.map((m) => hrefOf(m[0]))).toEqual(Array.from({ length: 4 }, () => fresh[0]?.address))
-    expect(pastes.map((m) => m[0]?.transform)).toEqual([undefined, undefined, undefined, undefined])
-    const xs = pastes.map((m) => (m[0]?._tag === "Image" ? m[0].x : NaN))
-    expect(xs.map((x) => x - (xs[0] ?? 0))).toEqual([0, -1, -2, -3])
+    const pastes = Array.map(plans, (p) => pastesIn(p.scene))
+    expect(Array.map(pastes, (m) => m.length)).toEqual([1, 1, 1, 1])
+    expect(Array.map(pastes, (m) => hrefOf(m[0]))).toEqual(
+      globalThis.Array.from({ length: 4 }, () => fresh[0]?.address)
+    )
+    expect(Array.map(pastes, (m) => m[0]?.transform)).toEqual([undefined, undefined, undefined, undefined])
+    const xs = Array.map(pastes, (m) => (m[0]?._tag === "Image" ? m[0].x : NaN))
+    expect(Array.map(xs, (x) => x - (xs[0] ?? 0))).toEqual([0, -1, -2, -3])
     // The card's marks are gone from each frame: its paste draws them.
-    expect(plans.map((p) => p.scene.marks.map((m) => m.id))).toEqual(
-      Array.from({ length: 4 }, () => ["back", `${PASTES}:card`])
+    expect(Array.map(plans, (p) => Array.map(p.scene.marks, (m) => m.id))).toEqual(
+      globalThis.Array.from({ length: 4 }, () => ["back", `${PASTES}:card`])
     )
   })
 
   it("leaves a layer off the canvas, or faded out, undrawn", () => {
     const [off] = planned([card({ pan: 500 })])
-    expect(off?.scene.marks.map((m) => m.id)).toEqual(["back"])
+    expect(Array.map(off?.scene.marks ?? [], (m) => m.id)).toEqual(["back"])
     expect(off?.fresh).toEqual([])
     const [faded] = planned([card({ loose: true, card: { opacity: 0 } })])
-    expect(faded?.scene.marks.map((m) => m.id)).toEqual(["back"])
+    expect(Array.map(faded?.scene.marks ?? [], (m) => m.id)).toEqual(["back"])
     expect(faded?.fresh).toEqual([])
   })
 
   it("pastes a moving layer scaled from its nearest sprite, and draws it exactly where it rests", () => {
-    const frames = [1, 1, 0.95, 0.9, 0.85].map((scale) => card({ loose: true, card: { pose: { scale } } }))
+    const frames = Array.map([1, 1, 0.95, 0.9, 0.85], (scale) => card({ loose: true, card: { pose: { scale } } }))
     const moving = planned(frames)
-    expect(moving.flatMap((p) => p.fresh)).toHaveLength(1)
-    expect(moving.map((p) => pastesIn(p.scene)[0]?.transform === undefined)).toEqual([true, true, false, false, false])
+    expect(Array.flatMap(moving, (p) => p.fresh)).toHaveLength(1)
+    expect(Array.map(moving, (p) => pastesIn(p.scene)[0]?.transform === undefined)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false
+    ])
     // Only where the pixels are the same: the moving frames draw the card themselves.
     const exact = planned(frames, "exact")
-    expect(exact.map((p) => pastesIn(p.scene).length)).toEqual([1, 1, 0, 0, 0])
-    expect(exact[3]?.scene.marks.map((m) => m.id)).toEqual(["back", "paper", "photo"])
+    expect(Array.map(exact, (p) => pastesIn(p.scene).length)).toEqual([1, 1, 0, 0, 0])
+    expect(Array.map(exact[3]?.scene.marks ?? [], (m) => m.id)).toEqual(["back", "paper", "photo"])
   })
 
   it("drops a sprite three frames after its last paste", () => {
-    const gone: Scene.Scene = { ...card(), marks: card().marks.filter((m) => m.group === undefined) }
+    const gone: Scene.Scene = { ...card(), marks: Array.filter(card().marks, (m) => m.group === undefined) }
     const plans = planned([card(), card({ pan: 1 }), gone, gone, gone, gone, gone])
     const address = plans[0]?.fresh[0]?.address
-    expect(plans.map((p) => p.dropped)).toEqual([[], [], [], [], [], [address], []])
+    expect(Array.map(plans, (p) => p.dropped)).toEqual([[], [], [], [], [], [address], []])
   })
 })
 
@@ -238,7 +248,7 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
     const still = () => card()
     expect(Frames.times(over(100, still), 30)).toEqual([0, 1000 / 30, 2000 / 30, 100])
     expect(Frames.times(over(0, still))).toEqual([0])
-    expect(Frames.times(over(Number.NaN, still))).toEqual([0])
+    expect(Frames.times(over(globalThis.Number.NaN, still))).toEqual([0])
     expect(Frames.times(over(1000, still), -5)).toHaveLength(31)
   })
 
@@ -246,15 +256,15 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
     Effect.gen(function*() {
       const still = card()
       const frames = yield* collect(over(100, (t) => (t < 50 ? still : { ...still })))
-      expect(frames.map((f) => [f.index, f.time, f.repeat])).toEqual([
+      expect(Array.map(frames, (f) => [f.index, f.time, f.repeat])).toEqual([
         [0, 0, false],
         [1, 1000 / 30, true],
         [2, 2000 / 30, true],
         [3, 100, true]
       ])
-      expect(new Set(frames.map((f) => f.data)).size).toBe(1)
-      expect(frames.map((f) => [f.width, f.height, f.data.length])).toEqual(
-        Array.from({ length: 4 }, () => [200, 120, 200 * 120 * 4])
+      expect(new Set(Array.map(frames, (f) => f.data)).size).toBe(1)
+      expect(Array.map(frames, (f) => [f.width, f.height, f.data.length])).toEqual(
+        globalThis.Array.from({ length: 4 }, () => [200, 120, 200 * 120 * 4])
       )
     }))
 
@@ -265,8 +275,8 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
       expect(err._tag).toBe("PngError")
       expect(err._tag === "PngError" && err.reason).toContain("opens no sessions")
       const pngs = yield* collect(timeline, { format: "png" }).pipe(Effect.provide(sessionless))
-      expect(pngs.map((f) => [isPng(f.data), f.width, f.height])).toEqual(
-        Array.from({ length: 3 }, () => [true, 200, 120])
+      expect(Array.map(pngs, (f) => [isPng(f.data), f.width, f.height])).toEqual(
+        globalThis.Array.from({ length: 3 }, () => [true, 200, 120])
       )
       expect(sizeOf(pngs[1]?.data)).toEqual([200, 120])
       const bad = yield* Effect.flip(collect(timeline, { scale: 0 }))
@@ -285,9 +295,11 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
         expect(apart(f.data, whole[i]?.data ?? new Uint8Array())).toBeLessThanOrEqual(1)
       }
       // Each frame drawn, and the card's one sprite.
-      const drawnFrames = exact.filter((f) => !f.repeat).length
+      const drawnFrames = Array.filter(exact, (f) => !f.repeat).length
       expect(seen).toHaveLength(drawnFrames + 1)
-      expect(seen.filter((svg) => svg.includes("https://effect-diagram.invalid/layer-"))).toHaveLength(drawnFrames)
+      expect(Array.filter(seen, (svg) => String.includes(svg, "https://effect-diagram.invalid/layer-"))).toHaveLength(
+        drawnFrames
+      )
     }))
 
   it.effect("pastes a moving layer close to drawing it, and draws it exactly where it rests", () =>
@@ -296,8 +308,8 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
       const shrink = (t: number) => card({ loose: true, card: { pose: { scale: 1 - Math.min(t, 300) / 1500 } } })
       const moving = yield* collect(over(500, shrink))
       const plain = yield* collect(over(500, shrink), { reuse: "none" })
-      const db = moving.map((f, i) => psnr(f.data, plain[i]?.data ?? new Uint8Array()))
-      expect(Math.min(...db)).toBeGreaterThan(30)
+      const db = Array.map(moving, (f, i) => psnr(f.data, plain[i]?.data ?? new Uint8Array()))
+      expect(Number.ReducerMin.combineAll(db)).toBeGreaterThan(30)
       // At rest it is drawn as it is.
       for (const [i, f] of moving.entries()) {
         if (i >= moving.length - 4) expect(apart(f.data, plain[i]?.data ?? new Uint8Array())).toBeLessThanOrEqual(1)
@@ -316,15 +328,16 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
       const timeline = over(100, (t) => Scene.overlay(card({ pan: Math.round(t / 50) }), [photo]))
       const frames = yield* collect(timeline).pipe(Effect.provide(noted(seen, rasterized)))
       // Halved twice (to 400 by 300, then 200 by 150), then drawn at 100 by 75: 80 by 60 with a quarter to spare.
-      const shrinks = seen.filter((svg) => !svg.includes("ed-root"))
-      expect(shrinks.map((svg) => /width="([\d.]+)" height="([\d.]+)"/.exec(svg)?.slice(1))).toEqual([
+      const shrinks = Array.filter(seen, (svg) => !String.includes(svg, "ed-root"))
+      expect(Array.map(shrinks, (svg) => /width="([\d.]+)" height="([\d.]+)"/.exec(svg)?.slice(1))).toEqual([
         ["400", "300"],
         ["200", "150"],
         ["100", "75"]
       ])
       // No frame carries the picture as text.
-      expect(seen.some((svg) => svg.includes("data:image/png"))).toBe(false)
-      expect(seen.filter((svg) => svg.includes(`href="https://effect-diagram.invalid/0"`)).length).toBeGreaterThan(3)
+      expect(Array.some(seen, (svg) => String.includes(svg, "data:image/png"))).toBe(false)
+      expect(Array.filter(seen, (svg) => String.includes(svg, `href="https://effect-diagram.invalid/0"`)).length)
+        .toBeGreaterThan(3)
       // And it is drawn: the circle's yellow at the picture's middle.
       const f = frames[0]
       const at = (60 * 200 + 100) * 4
@@ -345,6 +358,7 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
       expect(frames).toHaveLength(4)
       expect(rasterized).toHaveLength(1)
       expect(rasterized[0]).toContain(`stitchTiles="stitch"`)
-      expect(seen.every((svg) => svg.includes("<feTile") && !svg.includes("<feTurbulence"))).toBe(true)
+      expect(Array.every(seen, (svg) => String.includes(svg, "<feTile") && !String.includes(svg, "<feTurbulence")))
+        .toBe(true)
     }))
 })

@@ -6,7 +6,11 @@ import { Gantt, plan } from "effect-diagram/types/gantt"
 import type { Model_ as Model } from "effect-diagram/types/gantt"
 import { drawable } from "effect-diagram/types/gantt/draw"
 import { mermaid } from "effect-diagram/types/gantt/mermaid"
+import * as Array from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { add, excluder, loose, parse } from "../src/types/gantt/dates.ts"
 import docs from "./corpus/gantt-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
@@ -19,9 +23,11 @@ const write = td.writing().succeed
 const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
-const day = (t: number | undefined) => (t === undefined ? undefined : new Date(t).toISOString().slice(0, 16))
-const dates = (m: Model) => plan(m).tasks.map((t) => [day(t.start), day(t.end)])
-const mark = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id)
+const day = (
+  t: number | undefined
+) => (t === undefined ? undefined : String.slice(DateTime.formatIso(DateTime.makeUnsafe(t)), 0, 16))
+const dates = (m: Model) => Array.map(plan(m).tasks, (t) => [day(t.start), day(t.end)])
+const mark = (scene: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
 const { box, codes } = TestDiagram.Asserts
 
 layer(Testing.TestTextMetrics.layer())("Gantt", (it) => {
@@ -40,8 +46,8 @@ layer(Testing.TestTextMetrics.layer())("Gantt", (it) => {
     Effect.gen(function*() {
       const { model: m, problems } = reading.succeed(docs[10] ?? "")
       expect([m.title, m.compact, m.topAxis]).toEqual(["Timeline - Gantt Sampler", true, true])
-      expect(problems.filter((p) => p.code === "lossy").length).toBeGreaterThanOrEqual(3)
-      expect(codes((yield* draw(m)).problems.filter((p) => p.severity !== "info"))).toEqual([
+      expect(Array.filter(problems, (p) => p.code === "lossy").length).toBeGreaterThanOrEqual(3)
+      expect(codes(Array.filter((yield* draw(m)).problems, (p) => p.severity !== "info"))).toEqual([
         "gantt/date",
         "gantt/date",
         "gantt/tick-interval"
@@ -59,7 +65,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt reading and writing", (it) => {
     const m = read(
       "gantt\n  dateFormat YYYY-MM-DD\n  a :2024-01-01, 2d\n  b :3d\n  c :after task1, 1d\n  click task2 href \"https://x.test\""
     )
-    expect(m.tasks.map((t) => t.id)).toEqual(["task1", "task2", undefined])
+    expect(Array.map(m.tasks, (t) => t.id)).toEqual(["task1", "task2", undefined])
     expect(m.tasks[1]?.link).toBe("https://x.test")
   })
 
@@ -75,7 +81,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt reading and writing", (it) => {
     expect(m.excludes).toEqual(["weekends", "2024-01-03", "sunday"])
     expect(m.tasks[0]).toMatchObject({ id: "x1", crit: true, done: true })
     const r = readAll(`${text}\n  this is not a task`)
-    expect(r.problems.map((p) => [p.code, p.span?.line])).toEqual([["syntax", 5]])
+    expect(Array.map(r.problems, (p) => [p.code, p.span?.line])).toEqual([["syntax", 5]])
   })
 
   it.effect(
@@ -85,7 +91,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt reading and writing", (it) => {
         const text =
           "gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  c :c, 2024-01-05, 1d\n  b :b, after aa c, 1d\n  d :d, 2024-01-01, until bb\n  e :e, after release, 1d"
         const r = readAll(text)
-        expect(r.problems.map((p) => [p.code, p.severity, p.at, p.span?.line, p.fix?.[0]])).toEqual([
+        expect(Array.map(r.problems, (p) => [p.code, p.severity, p.at, p.span?.line, p.fix?.[0]])).toEqual([
           [
             "gantt/dropped-ref",
             "warning",
@@ -109,7 +115,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt reading and writing", (it) => {
     const m = read(
       "gantt\n  a :a1, 2024-01-01, 1d\n  b :b1, 2024-01-02, 1d\n  click a1 href \"javascript:alert(1)\"\n  click b1 call go(1)"
     )
-    expect(m.tasks.map((t) => [t.link, t.call])).toEqual([["about:blank", undefined], [undefined, "go(1)"]])
+    expect(Array.map(m.tasks, (t) => [t.link, t.call])).toEqual([["about:blank", undefined], [undefined, "go(1)"]])
     const text = write(m).text
     expect(text).toContain("click a1 href \"about:blank\"")
     expect(text).toContain("click b1 call go(1)")
@@ -118,7 +124,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt reading and writing", (it) => {
   it("writes sections, settings and tasks so they read back the same", () => {
     const m = read(docs[1] ?? "")
     const text = write(m).text
-    const lines = text.split("\n")
+    const lines = String.split(text, "\n")
     expect(lines.slice(lines.indexOf("gantt"), lines.indexOf("gantt") + 4)).toEqual([
       "gantt",
       "  dateFormat YYYY-MM-DD",
@@ -169,7 +175,7 @@ describe("Gantt schedule", () => {
     const m = read(
       "gantt\n  a :2024-01-31, 1.5d\n  b :2024-01-31, 0.5w\n  c :2024-01-31, 1M\n  d :2024-01-01T00:00, 90m\n  dateFormat YYYY-MM-DD"
     )
-    expect(dates(m).map((d) => d[1])).toEqual([
+    expect(Array.map(dates(m), (d) => d[1])).toEqual([
       "2024-02-02T00:00",
       "2024-02-04T00:00",
       "2024-02-29T00:00",
@@ -190,7 +196,7 @@ describe("Gantt schedule", () => {
 
   it("says a task that waits on a loop never starts, and a chart whose every later day is excluded", () => {
     const loop = plan(read("gantt\n  a :a, after b, 1d\n  b :b, after a, 1d"))
-    expect(loop.problems.map((p) => [p.code, p.at])).toEqual([["gantt/never-starts", "/tasks/a"], [
+    expect(Array.map(loop.problems, (p) => [p.code, p.at])).toEqual([["gantt/never-starts", "/tasks/a"], [
       "gantt/never-starts",
       "/tasks/b"
     ]])
@@ -211,7 +217,7 @@ describe("Gantt checks", () => {
         { id: "tests", name: "T2", after: ["testss"], duration: "1d" }
       ]
     })
-    expect(problems.filter((p) => p.code === "dangling-ref").map((p) => [p.at, p.fix?.[0]]))
+    expect(Array.map(Array.filter(problems, (p) => p.code === "dangling-ref"), (p) => [p.at, p.fix?.[0]]))
       .toEqual([
         ["/tasks/test/after/0", expect.objectContaining({ op: "replace", value: "build" })],
         ["/tasks/tests/after/0", expect.objectContaining({ op: "replace", value: "test" })]
@@ -231,7 +237,7 @@ describe("Gantt checks", () => {
 })
 
 layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
-  const inputs = docs.map(read)
+  const inputs = Array.map(docs, read)
 
   it.effect("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () =>
     Effect.gen(function*() {
@@ -239,9 +245,11 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
         for (const width of [390, 768, 1440]) {
           const { scene, problems } = yield* draw(m, width)
           expect(scene.width).toBeLessThanOrEqual(width)
-          if (scene.marks.some((k) => k._tag === "Text")) expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
-          expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          if (Array.some(scene.marks, (k) => k._tag === "Text")) {
+            expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
+          }
+          expect(Array.filter(problems, (p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
         }
       }
     }))
@@ -254,7 +262,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       expect(box(scene, "tasks/des1/label").y + box(scene, "tasks/des1/label").height).toBeLessThanOrEqual(
         box(scene, "tasks/des1/bar").y
       )
-      expect(scene.marks.some((m) => m.id.startsWith("axis/foot/"))).toBe(true)
+      expect(Array.some(scene.marks, (m) => String.startsWith(m.id, "axis/foot/"))).toBe(true)
     }))
 
   it.effect("packs compact rows in the wide form only", () =>
@@ -276,15 +284,15 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
           "09-25",
           "11-06"
         ]]
-        const m = read([
+        const m = read(Array.join([
           "---\ndisplayMode: compact\n---\ngantt\n  dateFormat YYYY-MM-DD\n  section Nightly",
-          ...rides.map(([id, a, b], i) => `    1.${98 + i} :done, ${id}, 2026-${a}, 2026-${b}`),
+          ...Array.map(rides, ([id, a, b], i) => `    1.${98 + i} :done, ${id}, 2026-${a}, 2026-${b}`),
           "  section Stable\n    1.98 :done, s0, 2026-08-20, 2026-10-01\n    1.99 :s1, 2026-10-01, 2026-11-12",
           "    1.100 :s2, 2026-11-12, 2026-12-24"
-        ].join("\n"))
+        ], "\n"))
         for (const width of [390, 1440]) {
           const { scene, problems } = yield* draw(m, width)
-          expect(problems.filter((p) => p.code === "overlap")).toEqual([])
+          expect(Array.filter(problems, (p) => p.code === "overlap")).toEqual([])
           expect(box(scene, "tasks/n2/bar").y).toBe(box(scene, "tasks/n0/bar").y)
           expect(box(scene, "tasks/n1/bar").y).toBeGreaterThan(box(scene, "tasks/n0/bar").y)
         }
@@ -312,17 +320,19 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
     Effect.gen(function*() {
       const m = { ...(inputs[1] ?? { tasks: [] }), tickInterval: "1day" }
       const { problems, scene } = yield* draw(m, 390, { rules: [{ _tag: "Pin", part: "des1", x: 0 }] })
-      expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/layout/rules/0"])
-      const thinned = problems.filter((p) => p.code === "thinned-ticks")
-      expect(thinned.map((p) => [p.severity, p.at])).toEqual([["info", "/tickInterval"]])
-      const auto = (yield* draw({ ...(inputs[2] ?? { tasks: [] }) }, 390)).problems.filter((p) =>
-        p.code === "thinned-ticks"
+      expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual(["/layout/rules/0"])
+      const thinned = Array.filter(problems, (p) => p.code === "thinned-ticks")
+      expect(Array.map(thinned, (p) => [p.severity, p.at])).toEqual([["info", "/tickInterval"]])
+      const auto = Array.filter(
+        (yield* draw({ ...(inputs[2] ?? { tasks: [] }) }, 390)).problems,
+        (p) => p.code === "thinned-ticks"
       )
-      expect(auto.map((p) => [p.severity, p.message])).toEqual([[
+      expect(Array.map(auto, (p) => [p.severity, p.message])).toEqual([[
         "info",
         expect.stringMatching(/a coarser step is taken$/)
       ]])
-      expect(scene.marks.filter((k) => k._tag === "Text" && k.lines.some((l) => l.endsWith("…")))).toEqual([])
+      expect(Array.filter(scene.marks, (k) => k._tag === "Text" && Array.some(k.lines, (l) => String.endsWith(l, "…"))))
+        .toEqual([])
     }))
 
   it.effect("draws a link, the today line, excluded days and vert lines, and says what it leaves out", () =>
@@ -333,19 +343,21 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       const s = (yield* draw({ ...m, today: "2024-01-03" }, 1440)).scene
       expect(mark(s, "tasks/a/bar")?.key).toBe("https://x.test")
       expect(mark(s, "today")).toBeDefined()
-      expect(s.marks.filter((k) => k.id.startsWith("excluded/")).length).toBe(2)
+      expect(Array.filter(s.marks, (k) => String.startsWith(k.id, "excluded/")).length).toBe(2)
       expect(mark(s, "tasks/#1/bar")?._tag).toBe("Path")
       const styled = yield* draw({ ...m, today: "2024-01-03", todayMarker: "stroke:red" }, 1440)
-      expect(styled.problems.filter((p) => p.at === "/todayMarker").map((p) => [p.code, p.severity])).toEqual([
-        ["unhonored", "warning"]
-      ])
+      expect(Array.map(Array.filter(styled.problems, (p) => p.at === "/todayMarker"), (p) => [p.code, p.severity]))
+        .toEqual([
+          ["unhonored", "warning"]
+        ])
       const unstarted = yield* draw({
         tasks: [{ id: "v", name: "v", vert: true, after: ["w"] }, { id: "w", name: "w", after: ["v"] }]
       })
-      expect(unstarted.problems.filter((p) => p.at === "/tasks/v").map((p) => [p.code, p.severity])).toContainEqual([
-        "omitted",
-        "warning"
-      ])
+      expect(Array.map(Array.filter(unstarted.problems, (p) => p.at === "/tasks/v"), (p) => [p.code, p.severity]))
+        .toContainEqual([
+          "omitted",
+          "warning"
+        ])
     }))
 
   it.effect(
@@ -364,9 +376,9 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
         })
         const paint = (id: string) => mark(scene, id)?.paint
         expect([paint("tasks/a/bar")?.fill, paint("tasks/a/label")?.fill]).toEqual(["danger", "accentText"])
-        expect(scene.marks.filter((k) => k.part === "tasks/b")).toEqual([])
+        expect(Array.filter(scene.marks, (k) => k.part === "tasks/b")).toEqual([])
         const path = "/look/rules/0/set/shape"
-        expect(problems.filter((p) => p.code === "unhonored")).toEqual([
+        expect(Array.filter(problems, (p) => p.code === "unhonored")).toEqual([
           expect.objectContaining({ at: path, fix: [{ op: "remove", path }] })
         ])
       })
@@ -390,8 +402,8 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
     expect(parse("0000-01-01", "YYYY-MM-DD", ref)).toBe(year0)
     expect(parse("0000", "YYYY", ref)).toBe(year0)
     const t0 = performance.now()
-    expect(parse("a".repeat(100), "MMMM".repeat(25), ref)).toBeUndefined()
-    expect(parse("1".repeat(40), "M".repeat(25), ref)).toBeUndefined()
+    expect(parse(String.repeat("a", 100), String.repeat("MMMM", 25), ref)).toBeUndefined()
+    expect(parse(String.repeat("1", 40), String.repeat("M", 25), ref)).toBeUndefined()
     expect(performance.now() - t0).toBeLessThan(200)
     expect(parse("2026-W01-1", "GGGG-[W]WW-d", ref)).toBe(Date.UTC(2025, 11, 29))
     expect(parse("2026-Q2", "YYYY-[Q]Q", ref)).toBe(Date.UTC(2026, 3, 1))
@@ -417,6 +429,6 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       ]
     })
     expect(planned.tasks[0]?.start).toBe(Date.UTC(2026, 0, 2))
-    expect(planned.problems.filter((p) => p.code === "lossy")).toEqual([])
+    expect(Array.filter(planned.problems, (p) => p.code === "lossy")).toEqual([])
   })
 })

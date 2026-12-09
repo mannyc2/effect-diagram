@@ -12,12 +12,14 @@ import * as Layout from "effect-diagram/Layout"
 import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import type * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type { Model } from "./toy-model.ts"
 
 /** Each edge's key as the catalog keys it: its id, else `from->to` (`#2` for a repeat). */
 export const edgeKeys = (edges: Model["edges"]): Array<string> => {
   const seen = new Map<string, number>()
-  return edges.map((e) => {
+  return Array.map(edges, (e) => {
     if (e.id !== undefined) return e.id
     const base = `${e.from}->${e.to}`
     const n = (seen.get(base) ?? 0) + 1
@@ -46,7 +48,7 @@ const label = (
   _tag: "Text",
   id,
   role,
-  part: id.split("#")[0],
+  part: String.split(id, "#")[0],
   x: at.x,
   y: at.top + box.ascent,
   lines: box.lines,
@@ -69,12 +71,12 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
   const wrap = context.width === undefined ? undefined : Math.max(96, context.width / 4)
   const measure = (text: string, f: Text.Font, maxWidth = wrap) => context.measure({ text, font: f, maxWidth })
   const groups = model.groups ?? []
-  const gids = new Set(groups.map((g) => g.id))
-  const ends = new Set([...model.nodes.map((n) => n.id), ...gids])
+  const gids = new Set(Array.map(groups, (g) => g.id))
+  const ends = new Set([...Array.map(model.nodes, (n) => n.id), ...gids])
   const keys = edgeKeys(model.edges)
   const lost: Array<Problem.Problem> = []
-  const nodes = model.nodes.map((n) => ({ n, box: measure(n.label ?? n.id, font) }))
-  const edges = model.edges.flatMap((e, i) => {
+  const nodes = Array.map(model.nodes, (n) => ({ n, box: measure(n.label ?? n.id, font) }))
+  const edges = Array.flatMap(model.edges, (e, i) => {
     const key = keys[i] ?? ""
     if (ends.has(e.from) && ends.has(e.to)) {
       return [{ e, key, box: e.label === undefined ? undefined : measure(e.label, small) }]
@@ -82,19 +84,22 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
     lost.push(omitted(`edges/${key}`, `edge ${key} names no part at one end`))
     return []
   })
-  const captions = groups.map((g) => (g.label === undefined ? undefined : measure(g.label, small)))
+  const captions = Array.map(groups, (g) => (g.label === undefined ? undefined : measure(g.label, small)))
   const sized = (box: Text.Box | undefined) => box && { width: box.width + 8, height: box.height + 4 }
   const inGroup = (id: string | undefined) => (id !== undefined && gids.has(id) ? id : undefined)
   const graph: Layout.Graph = {
     direction: context.settings.direction ?? "LR",
-    nodes: nodes.map(({ box, n }) => ({
+    nodes: Array.map(nodes, ({ box, n }) => ({
       id: n.id,
       width: box.width + 24,
       height: box.height + 16,
       group: inGroup(n.group)
     })),
-    edges: edges.map(({ box, e, key }) => ({ id: key, from: e.from, to: e.to, label: sized(box) })),
-    groups: groups.map((g, i) => ({ id: g.id, parent: inGroup(g.parent), padding: 12, label: sized(captions[i]) })),
+    edges: Array.map(edges, ({ box, e, key }) => ({ id: key, from: e.from, to: e.to, label: sized(box) })),
+    groups: Array.map(
+      groups,
+      (g, i) => ({ id: g.id, parent: inGroup(g.parent), padding: 12, label: sized(captions[i]) })
+    ),
     rules: []
   }
   const picked = Layout.pick(context.engines, context.settings, context.engines[0] ?? Layout.layered)
@@ -113,9 +118,9 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
         readonly width: number
       }
     > = []
-    groups.forEach((g, i) => {
+    Array.forEach(groups, (g, i) => {
       const [x = NaN, y = NaN, width = NaN, height = NaN] = placed.groups.subarray(4 * i, 4 * i + 4)
-      if (![x, y, width, height].every(Number.isFinite)) {
+      if (!Array.every([x, y, width, height], Number.isFinite)) {
         return lost.push(omitted(`groups/${g.id}`, `group ${g.id} has no place`))
       }
       const id = `groups/${g.id}`
@@ -136,11 +141,11 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
       if (caption !== undefined) frames.push({ id, caption, x: x + o, y: y + o, width })
     })
     const texts: Array<Scene.Mark> = []
-    edges.forEach(({ box, key }, i) => {
+    Array.forEach(edges, ({ box, key }, i) => {
       const route = placed.routes[i] ?? new Float64Array(0)
       const id = `edges/${key}`
       if (route.length < 8 || !route.every(Number.isFinite)) return lost.push(omitted(id, `edge ${key} has no route`))
-      const points = Array.from(route, (v) => v + o)
+      const points = globalThis.Array.from(route, (v) => v + o)
       const paint = { fill: "none", stroke: "edge", strokeWidth: stroke.edge }
       marks.push({ _tag: "Path", id, role: "edge", part: id, outline: { points, closed: false }, paint })
       if (box === undefined) return
@@ -162,7 +167,7 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
       } as const
       texts.push(back, label(`${id}#label`, "label", box, small, { x: cx, top: cy - box.height / 2, anchor: "middle" }))
     })
-    nodes.forEach(({ box, n }, i) => {
+    Array.forEach(nodes, ({ box, n }, i) => {
       const [x, y] = [(placed.x[i] ?? NaN) + o, (placed.y[i] ?? NaN) + o]
       const id = `nodes/${n.id}`
       if (!Number.isFinite(x) || !Number.isFinite(y)) return lost.push(omitted(id, `node ${n.id} has no place`))
@@ -183,7 +188,7 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
       texts.push(label(`${id}#label`, "label", box, font, { x, top: y - box.height / 2, anchor: "middle" }))
     })
     // A caption sits at its frame's start, or its end when a line crosses the start (s0-16); else it stays, reported.
-    const lines = marks.filter((m) => m._tag === "Path")
+    const lines = Array.filter(marks, (m) => m._tag === "Path")
     for (const f of frames) {
       const at = (anchor: "start" | "end") =>
         label(`${f.id}#label`, "label", f.caption, small, {
@@ -192,7 +197,10 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
           anchor
         })
       const crossed = (mark: Scene.Text) =>
-        Scene.lint(Scene.overlay(Scene.empty(Infinity, Infinity), [...lines, mark])).some((p) => p.code === "overlap")
+        Array.some(
+          Scene.lint(Scene.overlay(Scene.empty(Infinity, Infinity), [...lines, mark])),
+          (p) => p.code === "overlap"
+        )
       const start = at("start")
       texts.unshift(crossed(start) && !crossed(at("end")) ? at("end") : start)
     }
@@ -216,9 +224,9 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
       // The toy hands its engine no rules: each comes back unhonoured, once.
       layout: [
         ...picked.problems,
-        ...(context.settings.rules ?? []).flatMap((r, i): Array<Problem.Problem> => {
+        ...Array.flatMap(context.settings.rules ?? [], (r, i): Array<Problem.Problem> => {
           const at = `/layout/rules/${i}`
-          const said = picked.problems.some((p) => p.at === at)
+          const said = Array.some(picked.problems, (p) => p.at === at)
           return said
             ? []
             : [{ code: "unhonored", severity: "warning", at, message: `the toy lays out no ${r._tag} rule` }]
@@ -231,12 +239,11 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
 
 /** A node no edge touches. */
 export const unconnected: Diagram.Lint<Model> = (model) => {
-  const touched = new Set(model.edges.flatMap((e) => [e.from, e.to]))
-  return model.nodes.flatMap((n): Array<Problem.Problem> =>
+  const touched = new Set(Array.flatMap(model.edges, (e) => [e.from, e.to]))
+  return Array.flatMap(model.nodes, (n): Array<Problem.Problem> =>
     touched.has(n.id)
       ? []
-      : [{ code: "toy/unconnected", severity: "warning", at: `/nodes/${n.id}`, message: `${n.id} has no edge` }]
-  )
+      : [{ code: "toy/unconnected", severity: "warning", at: `/nodes/${n.id}`, message: `${n.id} has no edge` }])
 }
 
 /** Widest first, ending in the rail. */

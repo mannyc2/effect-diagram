@@ -15,9 +15,12 @@ import { mermaid as sequence } from "effect-diagram/types/sequence/mermaid"
 import { mermaid as state } from "effect-diagram/types/state/mermaid"
 import { mermaid as usecase } from "effect-diagram/types/usecase/mermaid"
 import { mermaid as xychart } from "effect-diagram/types/xychart/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { examples, grammar, mermaid } from "./toy-mermaid.ts"
 import { example, type Model, Toy } from "./toy.ts"
 
@@ -28,7 +31,7 @@ const ok = <M>(
   codecs: ReadonlyArray<Mermaid.Codec<M>> = [mermaid] as ReadonlyArray<Mermaid.Codec<any>>
 ) => {
   const r = Mermaid.read(codecs)(text)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  if (Result.isFailure(r)) throw new Error(Formatter.format(r.failure.reason))
   return r.success
 }
 const reasonOf = (text: string, options?: Parameters<typeof read>[1]) => {
@@ -36,7 +39,7 @@ const reasonOf = (text: string, options?: Parameters<typeof read>[1]) => {
   if (Result.isSuccess(r)) throw new Error("read")
   return r.failure.reason
 }
-const messages = (problems: ReadonlyArray<Problem.Problem>) => problems.map((p) => p.message)
+const messages = (problems: ReadonlyArray<Problem.Problem>) => Array.map(problems, (p) => p.message)
 
 describe("Mermaid", () => {
   it.effect("the corpus law holds on every toy example, through Mermaid.read dispatch", () =>
@@ -61,7 +64,10 @@ describe("Mermaid", () => {
         keyword: "plain",
         empty: () => ({ nodes: [], edges: [] }),
         header: { pattern: "plain", read: () => {} },
-        patterns: [{ pattern: "{id:Id}", read: (m, v) => ({ ...m, nodes: [...m.nodes, { id: String(v["id"]) }] }) }]
+        patterns: [{
+          pattern: "{id:Id}",
+          read: (m, v) => ({ ...m, nodes: [...m.nodes, { id: globalThis.String(v["id"]) }] })
+        }]
       })
     )
     expect(ok("plain\n  a\n  b", [plain, mermaid]).model).toEqual({ nodes: [{ id: "a" }, { id: "b" }], edges: [] })
@@ -87,13 +93,13 @@ describe("Mermaid", () => {
     const seen: Array<readonly [string, unknown]> = []
     const recording = Mermaid.make(Toy, {
       ...grammar,
-      readFront: (m, path, value) => (seen.push([path, value]), path.startsWith("config.toy") ? m : undefined)
+      readFront: (m, path, value) => (seen.push([path, value]), String.startsWith(path, "config.toy") ? m : undefined)
     })
     const text =
       "---\nconfig:\n  toy:\n    a: 1\n    b: 2\n---\n%%{init: {'toy': {'b': 3}, 'theme': 'dark'}}%%\n%%{wrap}%%\n%%{other: x}%%\ntoy\n  node a"
     const { problems } = ok(text, [recording])
     expect(seen).toEqual([["config.toy.a", 1], ["config.toy.b", 3], ["config.theme", "dark"], ["config.wrap", true]])
-    expect(problems.map((p) => [p.code, p.message, p.span?.line])).toEqual([
+    expect(Array.map(problems, (p) => [p.code, p.message, p.span?.line])).toEqual([
       ["lossy", "the other directive is not kept", 9],
       ["lossy", "the init directive's theme is not kept", 7],
       ["lossy", "the wrap directive is not kept", 8]
@@ -102,10 +108,12 @@ describe("Mermaid", () => {
       _tag: "Unreadable",
       problems: [{ code: "syntax", span: { line: 1 } }]
     })
-    expect(ok("%%{init: {'theme': 'dark'}}%%\ntoy\n  node a").problems.map((p) => [p.code, p.message, p.span?.line]))
+    expect(
+      Array.map(ok("%%{init: {'theme': 'dark'}}%%\ntoy\n  node a").problems, (p) => [p.code, p.message, p.span?.line])
+    )
       .toEqual([["lossy", "the init directive is not kept", 1]])
     expect(
-      ok("%%{init: {'toy': {'b': 3}, 'theme': 'dark'}}%%\ntoy\n  node a", [recording]).problems.map((p) => [
+      Array.map(ok("%%{init: {'toy': {'b': 3}, 'theme': 'dark'}}%%\ntoy\n  node a", [recording]).problems, (p) => [
         p.code,
         p.message,
         p.span?.line
@@ -117,7 +125,7 @@ describe("Mermaid", () => {
     const multi = "%%{init: {\n  'theme': 'dark',\n  'flowchart': { 'curve': 'linear' }\n}}%%\nflowchart LR\n  a --> b"
     const r = ok(multi, [flowchart])
     expect(r.model).toMatchObject({ layout: { direction: "LR", routes: "straight" } })
-    expect(r.problems.map((p) => [p.code, p.message, p.span?.line, p.span?.endLine])).toEqual([
+    expect(Array.map(r.problems, (p) => [p.code, p.message, p.span?.line, p.span?.endLine])).toEqual([
       ["lossy", "the init directive's theme is not kept", 1, 4]
     ])
     expect(reasonOf("%%{init: [1, 2, 3]}%%\ntoy\n  node a")).toMatchObject({
@@ -166,7 +174,7 @@ describe("Mermaid", () => {
       nodes: [{ id: "a", label: "#constructor; #99999999; #55296; \"" }],
       look: { rules: [{ when: { ids: ["nodes/a"] }, set: { stroke: "#333" } }] }
     })
-    expect(fc.problems.map((p) => p.message)).toEqual(["the style \"fill!\" is not kept"])
+    expect(Array.map(fc.problems, (p) => p.message)).toEqual(["the style \"fill!\" is not kept"])
     const seq = ok("sequenceDiagram\n  Alice->>Bob: #constructor; #99999999; #x110000; #hearts;", [sequence])
     expect(seq.model).toMatchObject({
       steps: [{ type: "message", text: "#constructor; #99999999; #x110000; ♥" }]
@@ -263,7 +271,7 @@ describe("Mermaid", () => {
       problems: [{ code: "syntax", message: "line 2: node a does not read: \"open\n  a ->> a" }]
     })
     const both = reasonOf("toy\n  group g\n  a --> b")
-    expect(both._tag === "Unreadable" && both.problems.map((p) => [p.code, p.span?.line])).toEqual([
+    expect(both._tag === "Unreadable" && Array.map(both.problems, (p) => [p.code, p.span?.line])).toEqual([
       ["syntax", 2],
       ["dangling-ref", 3],
       ["dangling-ref", 3]
@@ -285,13 +293,13 @@ describe("Mermaid", () => {
       edges: [{ from: "title", to: "a" }, { from: "a", to: "a", label: "two\nlines" }],
       groups: [{ id: "inner", parent: "outer" }, { id: "outer" }]
     }
-    expect(Mermaid.write(mermaid)(odd).problems.map((p) => [p.code, p.severity, p.message])).toEqual([
+    expect(Array.map(Mermaid.write(mermaid)(odd).problems, (p) => [p.code, p.severity, p.message])).toEqual([
       ["lossy", "info", "groups are written as a tree, in its order"],
       ["unsupported", "error", "an edge from title reads as a title line"],
       ["unsupported", "error", "Mermaid would not read this back: line 10: does not read: lines"]
     ])
     const stranger: Mermaid.Codec<Model> = { ...mermaid }
-    expect(Mermaid.write(stranger)(example).problems.map((p) => p.code)).toEqual(["unsupported"])
+    expect(Array.map(Mermaid.write(stranger)(example).problems, (p) => p.code)).toEqual(["unsupported"])
   })
 
   it("is a Schema codec: decoding reads and checks, encoding writes, and a failure carries the problems' messages", () => {

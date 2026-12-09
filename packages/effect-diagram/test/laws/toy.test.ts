@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { Toy } from "../toy.ts"
 
@@ -7,7 +8,7 @@ describe("the toy type", () => {
   it.effect("passes every law", () =>
     Effect.gen(function*() {
       const results = yield* Testing.laws(Toy)
-      expect(results.map((r) => r.law)).toEqual([
+      expect(Array.map(results, (r) => r.law)).toEqual([
         "roundTrip",
         "drawTotal",
         "fitSound",

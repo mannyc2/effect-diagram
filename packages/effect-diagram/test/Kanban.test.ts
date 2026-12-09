@@ -7,7 +7,10 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as Model } from "effect-diagram/types/kanban"
 import { drawable } from "effect-diagram/types/kanban/draw"
 import { mermaid } from "effect-diagram/types/kanban/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/kanban-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -20,7 +23,7 @@ const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
 const { box, codes, lines } = TestDiagram.Asserts
-const inputs = docs.map(read)
+const inputs = Array.map(docs, read)
 
 layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
   it.effect("passes every law", () => laws.verifyEffect())
@@ -30,7 +33,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
   it("reads columns at the first indent and cards under them, their data, bare words, and an id used twice", () => {
     const m = inputs[2] ?? { columns: [], cards: [] }
     expect(m.ticketBaseUrl).toBe("https://mermaidchart.atlassian.net/browse/#TICKET#")
-    expect(m.columns.map((c) => [c.id, c.name])).toEqual([
+    expect(Array.map(m.columns, (c) => [c.id, c.name])).toEqual([
       ["Todo", "Todo"],
       ["In-progress", "In progress"],
       ["id9", "Ready for deploy"],
@@ -42,7 +45,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
       { name: "Create Documentation", column: "Todo" },
       { id: "docs", name: "Create Blog about the new diagram", column: "Todo" }
     ])
-    expect(m.cards.find((c) => c.id === "id4")).toEqual({
+    expect(Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === "id4"))).toEqual({
       id: "id4",
       name: "Create parsing tests",
       column: "id10",
@@ -50,10 +53,11 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
       assigned: "K.Sveidqvist",
       priority: "High"
     })
-    expect(m.cards.filter((c) => c.name.startsWith("Weird") || c.id === "id3").map((c) => c.id)).toEqual([
-      "id3",
-      "id3-2"
-    ])
+    expect(Array.map(Array.filter(m.cards, (c) => String.startsWith(c.name, "Weird") || c.id === "id3"), (c) => c.id))
+      .toEqual([
+        "id3",
+        "id3-2"
+      ])
     expect(read("kanban\ntodo[Todo]\n  id3[Update]@{ ticket: MC-2037 }").cards).toEqual([
       { id: "id3", name: "Update", column: "todo", ticket: "MC-2037" }
     ])
@@ -61,7 +65,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
 
   it("refuses a card indented less than its column, and keeps no icon, at its line", () => {
     const r = readAll("kanban\n    todo[Todo]\n  a[A]")
-    expect(r.problems.filter((p) => p.code === "syntax").map((p) => p.message)).toEqual([
+    expect(Array.map(Array.filter(r.problems, (p) => p.code === "syntax"), (p) => p.message)).toEqual([
       expect.stringMatching(/^line 3: A is indented less than its column/)
     ])
     const icon = readAll("kanban\n  todo[Todo]\n    a[A]@{ icon: 'star' }\n    ::icon(fa fa-book)")
@@ -96,8 +100,8 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
           const { scene, problems } = yield* draw(m, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
           expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
-          expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          expect(Array.filter(problems, (p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
         }
       }
     }))
@@ -109,9 +113,9 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
         const name = "Pneumonoultramicroscopicsilicovolcanoconiosis, again"
         const m: Model = { columns: [{ id: "c", name: "Words" }], cards: [{ id: "u", name, column: "c" }] }
         const { scene, problems } = yield* draw(m, 1440)
-        const words = scene.marks.find((k) => k.id === "cards/u")
-        expect(words?._tag === "Text" && words.lines[0]?.endsWith("-")).toBe(true)
-        expect(problems.filter((p) => p.code === "wrapped").map((p) => [p.severity, p.at])).toEqual([[
+        const words = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === "cards/u"))
+        expect(words?._tag === "Text" && String.endsWith(words.lines[0] ?? "", "-")).toBe(true)
+        expect(Array.map(Array.filter(problems, (p) => p.code === "wrapped"), (p) => [p.severity, p.at])).toEqual([[
           "info",
           "/cards/u/name"
         ]])
@@ -156,14 +160,16 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
           ]
         }
       })
-      const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+      const paint = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint
       expect([paint("cards/c1/box"), paint("cards/c1")?.fill, paint("columns/done/lane")?.fill]).toEqual([
         expect.objectContaining({ fill: "accentTint", opacity: 0.5 }),
         "accentText",
         "muted"
       ])
-      expect(scene.marks.filter((k) => k.part === "cards/c2")).toEqual([])
-      expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/2/set/shape"])
+      expect(Array.filter(scene.marks, (k) => k.part === "cards/c2")).toEqual([])
+      expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
+        "/look/rules/2/set/shape"
+      ])
     }))
 
   it.effect("draws the same through the Schema-free drawable and the type, problems included", () =>

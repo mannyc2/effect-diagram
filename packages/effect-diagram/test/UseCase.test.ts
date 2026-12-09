@@ -3,7 +3,10 @@ import * as Testing from "effect-diagram/testing"
 import { UseCaseDiagram } from "effect-diagram/types/usecase"
 import type { Model_ as Model } from "effect-diagram/types/usecase"
 import { mermaid } from "effect-diagram/types/usecase/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import docs from "./corpus/usecase-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -63,18 +66,26 @@ layer(Testing.TestTextMetrics.layer())("UseCaseDiagram", (it) => {
       const { scene, problems } = yield* draw(read(docs[2] ?? ""))
       expect(problems).toEqual([])
       // The stick figure's head, then its limbs in one stroke; the label's first baseline below the feet.
-      const [body, label] = ["actors/Customer#1", "actors/Customer#label"].map((id) =>
-        scene.marks.find((k) => k.id === id)
+      const [body, label] = Array.map(
+        ["actors/Customer#1", "actors/Customer#label"],
+        (id) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))
       )
-      const feet = body?._tag === "Path" ? Math.max(...body.outline.points.filter((_, i) => i % 2 === 1)) : Infinity
+      const feet = body?._tag === "Path"
+        ? Number.ReducerMax.combineAll(Array.filter(body.outline.points, (_, i) => i % 2 === 1))
+        : Infinity
       expect(label?._tag === "Text" && label.y > feet).toBe(true)
       const found: Array<string> = []
       for (const width of [390, 768, 1440]) {
         for (const [i, text] of docs.entries()) {
           const { problems: ps } = yield* draw(read(text), width)
           found.push(
-            ...ps.filter((p) => !["lossy", "form-changed", "wrapped", "moved-label", "text-floor"].includes(p.code))
-              .map((p) => `#${i}@${width} ${p.code}`)
+            ...Array.map(
+              Array.filter(
+                ps,
+                (p) => !["lossy", "form-changed", "wrapped", "moved-label", "text-floor"].includes(p.code)
+              ),
+              (p) => `#${i}@${width} ${p.code}`
+            )
           )
         }
       }

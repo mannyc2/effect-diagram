@@ -1,6 +1,7 @@
 /** Kernel: resumable runs and their combinators, run in slices under `Budget`, capped by `maxUnits`. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Kernel from "effect-diagram/Kernel"
+import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
@@ -40,9 +41,9 @@ describe("Kernel.run and Kernel.progress", () => {
       expect(error.reason).toMatchObject({ _tag: "TooLarge", limit: "units", max: 1_000 })
       const steps = yield* Stream.runCollect(Kernel.progress(count(50_000), "count"))
       expect(steps.at(-1)).toEqual({ _tag: "Done", value: 50_000, units: 50_000 })
-      expect(steps.slice(0, -1).every((s) => s._tag === "Partial" && s.value < 50_000)).toBe(true)
+      expect(Array.every(steps.slice(0, -1), (s) => s._tag === "Partial" && s.value < 50_000)).toBe(true)
       // On the TestClock each slice takes no time, so the slices are the same every run: 2,000 units, then 4 times more.
-      expect(steps.map((s) => s.units)).toEqual([2_000, 10_000, 42_000, 50_000])
+      expect(Array.map(steps, (s) => s.units)).toEqual([2_000, 10_000, 42_000, 50_000])
     }))
 
   it.effect("handles NaN scores, best.peek, empty best, flatMap budget, map.peek memo, and single-step cap", () =>
@@ -111,7 +112,7 @@ describe("Kernel's slices, timed by the fiber's Clock", () => {
     Effect.gen(function*() {
       // Each step spends 1.5 ms of real time in a slice of 1 ms: the wall clock would shrink the slices.
       const budgets: Array<number> = []
-      yield* Kernel.run(recorded(budgets, Array.from({ length: 8 }, () => () => spend(1.5))), "still").pipe(
+      yield* Kernel.run(recorded(budgets, globalThis.Array.from({ length: 8 }, () => () => spend(1.5))), "still").pipe(
         Effect.provideService(Kernel.Budget, { sliceMs: 1, maxParts: 2_000, maxSource: 200_000 })
       )
       expect(budgets).toEqual([2_000, 8_000, 32_000, 128_000, 512_000, 1_000_000, 1_000_000, 1_000_000])
@@ -123,13 +124,13 @@ describe("Kernel's slices, timed by the fiber's Clock", () => {
       const taking = (ms: number) => () => clock.move(ms)
       // 8 ms of a 4 ms slice: half the units next time, down to 100.
       const slow: Array<number> = []
-      yield* Kernel.run(recorded(slow, Array.from({ length: 7 }, () => taking(8))), "slow").pipe(
+      yield* Kernel.run(recorded(slow, globalThis.Array.from({ length: 7 }, () => taking(8))), "slow").pipe(
         Effect.provideService(Clock.Clock, clock.clock)
       )
       expect(slow).toEqual([2_000, 1_000, 500, 250, 125, 100, 100])
       // Each slice's time sets the next one's units: 8 ms halves them, none or 1 ms quadruples, 4 ms keeps, 2 ms doubles.
       const mixed: Array<number> = []
-      yield* Kernel.sliced(recorded(mixed, [8, 8, 0, 1, 4, 2, 0].map(taking)), Kernel.limits()).pipe(
+      yield* Kernel.sliced(recorded(mixed, Array.map([8, 8, 0, 1, 4, 2, 0], taking)), Kernel.limits()).pipe(
         Effect.provideService(Clock.Clock, clock.clock)
       )
       expect(mixed).toEqual([2_000, 1_000, 500, 2_000, 8_000, 8_000, 16_000])

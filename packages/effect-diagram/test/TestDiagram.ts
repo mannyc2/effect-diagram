@@ -10,9 +10,12 @@ import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 
 export interface ReadOutcome<M> {
   readonly model: M | undefined
@@ -30,24 +33,21 @@ export class Asserts<M, E = M> {
     this.isModel = Schema.is(diagram)
   }
 
-  static lines(text: string): ReadonlyArray<string> {
-    return text.split("\n").map((l) => l.trim()).filter((l) => l !== "" && l !== "---")
-  }
+  // The helpers are arrow functions, not methods, so a test may take them off the class: `const { box } = Asserts`.
+  static readonly lines = (text: string): ReadonlyArray<string> =>
+    Array.filter(Array.map(String.split(text, "\n"), (l) => String.trim(l)), (l) => l !== "" && l !== "---")
 
-  static codes(problems: ReadonlyArray<{ readonly code: string }>): ReadonlyArray<string> {
-    return problems.map((p) => p.code)
-  }
+  static readonly codes = (problems: ReadonlyArray<{ readonly code: string }>): ReadonlyArray<string> =>
+    Array.map(problems, (p) => p.code)
 
-  static mark(scene: Scene.Scene, id: string): Scene.Mark {
-    const mark = scene.marks.find((k) => k.id === id)
+  static readonly mark = (scene: Scene.Scene, id: string): Scene.Mark => {
+    const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))
     if (mark === undefined) fail(`expected mark ${id} in scene`)
     assertDefined(mark)
     return mark
   }
 
-  static box(scene: Scene.Scene, id: string): Scene.Box {
-    return Scene.bounds([Asserts.mark(scene, id)])
-  }
+  static readonly box = (scene: Scene.Scene, id: string): Scene.Box => Scene.bounds([Asserts.mark(scene, id)])
 
   reading() {
     const codecs = [this.codec] as const
@@ -63,7 +63,7 @@ export class Asserts<M, E = M> {
     const succeed = (text: string): { readonly model: M; readonly problems: ReadonlyArray<Problem.Problem> } => {
       const { model, problems } = all(text)
       if (model === undefined) {
-        fail(`expected Mermaid.read to succeed: ${problems.map((p) => p.message).join("; ")}`)
+        fail(`expected Mermaid.read to succeed: ${Array.join(Array.map(problems, (p) => p.message), "; ")}`)
         throw new Error("unreachable")
       }
       return { model, problems }
@@ -109,8 +109,9 @@ export class Asserts<M, E = M> {
           Effect.map((results) => {
             // A law that fails says the token that checks its shrunk model again: `{ replay }` in the options.
             deepStrictEqual(
-              results.filter((r) => !r.ok).map((r) =>
-                `${r.law}: ${r.message}${r.replay === undefined ? "" : ` (replay ${r.replay})`}`
+              Array.map(
+                Array.filter(results, (r) => !r.ok),
+                (r) => `${r.law}: ${r.message}${r.replay === undefined ? "" : ` (replay ${r.replay})`}`
               ),
               []
             )
@@ -121,7 +122,7 @@ export class Asserts<M, E = M> {
         prefix: string,
         expectedHeld = docs.length
       ): Effect.Effect<void> =>
-        Testing.corpus(codec, docs.map((text, i) => ({ name: `${prefix} #${i}`, text }))).pipe(
+        Testing.corpus(codec, Array.map(docs, (text, i) => ({ name: `${prefix} #${i}`, text }))).pipe(
           Effect.map((result) => {
             strictEqual(result.ok, true, `${prefix} corpus failed: ${result.message ?? ""}`)
             strictEqual(result.held, expectedHeld)

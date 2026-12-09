@@ -4,24 +4,34 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Keys from "../src/internal/model/keys.ts"
 import { example, Toy } from "./toy.ts"
+
+/** A native `Date` at `ms`, as a model may hold one. */
+const date = (ms: number): Date => DateTime.toDateUtc(DateTime.makeUnsafe(ms))
 
 describe("Part.catalog", () => {
   it("finds every collection and every reference site through the Schema", () => {
     const cat = Part.catalog(Toy)
     expect(cat).toEqual(Toy.catalog)
-    expect(cat.collections.map((c) => `${c.key} ${c.role} ${c.id} ${c.label ?? "-"} ${c.order}`)).toEqual([
+    expect(Array.map(cat.collections, (c) => `${c.key} ${c.role} ${c.id} ${c.label ?? "-"} ${c.order}`)).toEqual([
       "nodes node id label true",
       "edges edge id label false",
       "groups group id label false",
       "notes note id - false"
     ])
     expect(
-      cat.refs.map((r) => `${r.from}.${r.at.join(".")} -> ${r.to.join("|")} ${r.end ?? "-"} ${r.parent} ${r.optional}`)
+      Array.map(
+        cat.refs,
+        (r) =>
+          `${r.from}.${Array.join(r.at, ".")} -> ${Array.join(r.to, "|")} ${r.end ?? "-"} ${r.parent} ${r.optional}`
+      )
     )
       .toEqual([
         "nodes.group -> groups - true true",
@@ -39,7 +49,7 @@ describe("Part.at", () => {
     const review = Part.at(Toy, "nodes", "review")
     expect(Result.getOrThrow(review.getResult(example))).toEqual(example.nodes[1])
     const next = review.replace({ id: "review", label: "Check" }, example)
-    expect(next.nodes.map((n) => n.label)).toEqual(["Draft", "Check", undefined])
+    expect(Array.map(next.nodes, (n) => n.label)).toEqual(["Draft", "Check", undefined])
     expect(Result.isFailure(Part.at(Toy, "nodes", "nobody").getResult(example))).toBe(true)
   })
 })
@@ -71,15 +81,15 @@ describe("Part pointers", () => {
 
 describe("Part.Id", () => {
   it("takes letters, digits, _ . and -, so # and >, which keys use, never occur", () => {
-    expect(["a", "a-b", "2", "review_step", "1.2", "Überblick"].every(Schema.is(Part.Id))).toBe(true)
-    expect(["", "#1", "a->b", "a>b", "review step", "-a"].some(Schema.is(Part.Id))).toBe(false)
+    expect(Array.every(["a", "a-b", "2", "review_step", "1.2", "Überblick"], Schema.is(Part.Id))).toBe(true)
+    expect(Array.some(["", "#1", "a->b", "a>b", "review step", "-a"], Schema.is(Part.Id))).toBe(false)
   })
 })
 
 describe("Part.acyclic", () => {
   it("rejects a cycle through a parent field, with the loop in the message", () => {
     const input = { nodes: [], edges: [], groups: [{ id: "a", parent: "b" }, { id: "b", parent: "a" }] }
-    const cycles = Diagram.problems(Toy)(input).filter((p) => p.code === "cycle")
+    const cycles = Array.filter(Diagram.problems(Toy)(input), (p) => p.code === "cycle")
     expect(cycles).toHaveLength(1)
     expect(cycles[0]?.message).toMatch(/a/)
   })
@@ -93,8 +103,8 @@ describe("Part.acyclic", () => {
       { id: "e", parent: "c" },
       { id: "f", parent: "a" }
     ]
-    const cycles = Diagram.problems(Toy)({ nodes: [], edges: [], groups }).filter((p) => p.code === "cycle")
-    expect(cycles.map((p) => [p.at, p.related, p.fix?.[0]?.path])).toEqual([
+    const cycles = Array.filter(Diagram.problems(Toy)({ nodes: [], edges: [], groups }), (p) => p.code === "cycle")
+    expect(Array.map(cycles, (p) => [p.at, p.related, p.fix?.[0]?.path])).toEqual([
       ["/groups/b/parent", ["a", "b"], "/groups/b/parent"],
       ["/groups/e/parent", ["c", "d", "e"], "/groups/e/parent"]
     ])
@@ -104,12 +114,12 @@ describe("Part.acyclic", () => {
 describe("Part.select", () => {
   it("selects parts by type, collection, id and field tests, in model order", () => {
     const select = Part.select(Toy)
-    expect(select(example, { collection: "nodes", where: { group: { is: "work" } } }).map(Part.key)).toEqual([
+    expect(Array.map(select(example, { collection: "nodes", where: { group: { is: "work" } } }), Part.key)).toEqual([
       "nodes/draft",
       "nodes/review"
     ])
-    expect(select(example, { ids: ["done", "work"] }).map(Part.key)).toEqual(["nodes/done", "groups/work"])
-    expect(select(example, { type: "toy", collection: "edges" }).map(Part.key)).toEqual([
+    expect(Array.map(select(example, { ids: ["done", "work"] }), Part.key)).toEqual(["nodes/done", "groups/work"])
+    expect(Array.map(select(example, { type: "toy", collection: "edges" }), Part.key)).toEqual([
       "edges/draft->review",
       "edges/ship"
     ])
@@ -130,6 +140,8 @@ describe("Part.select", () => {
     expect(Schema.is(Part.Select)({ role: "not-a-role" })).toBe(false)
     expect(Keys.picks({ class: "" }, "t", "c", "a", { class: "  x  " })).toBe(false)
     expect(Keys.picks({ class: "x" }, "t", "c", "a", { class: "  x  y " })).toBe(true)
+    // pattern-exception: PAT-04 — the value under test is the inherited native method itself, never called (no Effect form: binding or wrapping it makes another value)
+    // oxlint-disable-next-line typescript/unbound-method
     expect(Keys.picks({ where: { toString: { is: Object.prototype.toString } } }, "t", "c", "a", {})).toBe(false)
     expect(Keys.picks({ where: { n: { from: 0 } } }, "t", "c", "a", { n: Number.NaN })).toBe(false)
     expect(Keys.picks({ where: { n: { from: 0 } } }, "t", "c", "a", { n: Infinity })).toBe(false)
@@ -139,7 +151,7 @@ describe("Part.select", () => {
 
 describe("Part & Keys regressions", () => {
   it("handles Map/Set/Date/RegExp and cycles in isRec, isJson and same", () => {
-    for (const nonPlain of [new Map([["a", 1]]), new Set([1]), new Date(0), /a/]) {
+    for (const nonPlain of [new Map([["a", 1]]), new Set([1]), date(0), /a/]) {
       expect(Keys.isRec(nonPlain)).toBe(false)
       expect(Keys.isJson(nonPlain)).toBe(false)
     }
@@ -149,7 +161,7 @@ describe("Part & Keys regressions", () => {
     expect(Keys.same(new Map([["a", 1]]), new Map([["a", 2]]))).toBe(false)
     expect(Keys.same(new Map([["a", 1]]), new Map([["a", 1]]))).toBe(true)
     expect(Keys.same(new Set([1]), new Set([2]))).toBe(false)
-    expect(Keys.same(new Date(1), new Date(2))).toBe(false)
+    expect(Keys.same(date(1), date(2))).toBe(false)
     expect(Keys.same(/a/g, /a/i)).toBe(false)
     const a: Record<string, unknown> = { x: 1 }
     const b: Record<string, unknown> = { x: 1 }
@@ -159,6 +171,8 @@ describe("Part & Keys regressions", () => {
     expect(Keys.same(a, b)).toBe(true)
     b["x"] = 2
     expect(Keys.same(a, b)).toBe(false)
+    // pattern-exception: PAT-04 — the value under test is the inherited native method itself, never called (no Effect form: binding or wrapping it makes another value)
+    // oxlint-disable-next-line typescript/unbound-method
     expect(Keys.same({ toString: Object.prototype.toString }, {})).toBe(false)
   })
 
@@ -220,18 +234,18 @@ describe("Part & Keys regressions", () => {
       extras: Schema.optional(Part.collection(Schema.Struct({ id: Schema.String }), { role: "item" }))
     }).check(Part.acyclic("nodes", "parent"))
     const cat = Part.catalog(Custom)
-    expect(cat.collections.map((c) => [c.key, c.id, c.value])).toEqual([
+    expect(Array.map(cat.collections, (c) => [c.key, c.id, c.value])).toEqual([
       ["nodes", "name", ["x", "y"]],
       ["extras", "id", undefined]
     ])
-    expect(cat.refs.map((r) => [r.at.join("."), r.optional])).toEqual([
+    expect(Array.map(cat.refs, (r) => [Array.join(r.at, "."), r.optional])).toEqual([
       ["parent", true],
       ["meta.target", true],
       ["links.*", true],
       ["items.*.to", true]
     ])
     // Part.acyclic uses declared custom key `name` and ignores duplicate masking (first-wins).
-    const cyclic = Schema.decodeUnknownResult(Custom)({
+    const cyclic = Schema.decodeResult(Custom)({
       nodes: [
         { name: "a", parent: "b" },
         { name: "b", parent: "a" },
@@ -251,8 +265,8 @@ describe("Part & Keys regressions", () => {
     expect(Keys.descending([10], [2])).toBeLessThan(0)
     expect(Keys.descending([2], ["15"])).toBeLessThan(0)
     expect(Keys.descending([10], ["15"])).toBeLessThan(0)
-    expect(Keys.distance("a".repeat(20_000), "b", 3)).toBe(4)
-    expect(Keys.nearest("a".repeat(20_000), ["b", "c"], undefined, 3)).toBeUndefined()
+    expect(Keys.distance(String.repeat("a", 20_000), "b", 3)).toBe(4)
+    expect(Keys.nearest(String.repeat("a", 20_000), ["b", "c"], undefined, 3)).toBeUndefined()
     expect(Keys.errorMessage(new Error("boom"))).toBe("boom")
     expect(Keys.errorMessage(42)).toBe("42")
   })

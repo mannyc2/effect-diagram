@@ -10,10 +10,15 @@ import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { rasterizer } from "./host.ts"
 import { drawn, pixels } from "./pixels.ts"
 
@@ -38,50 +43,54 @@ const sky: Scene.FillDef = {
 }
 
 describe("defs in a scene and a look", () => {
-  it("reads and writes defs, clips, effects and blends, and refuses what a look would not keep", () => {
-    const scene: Scene.Scene = {
-      ...Scene.empty(100, 100),
-      type: "test",
-      defs: {
-        fills: {
-          sky,
-          sun: { _tag: "RadialGradient", cx: 0.3, stops: [{ offset: 0, color: "accent", opacity: 0.5 }] },
-          dots: { _tag: "Pattern", kind: "custom", size: 8, color: "text", path: "M0 0h4v4z" }
+  it.effect("reads and writes defs, clips, effects and blends, and refuses what a look would not keep", () =>
+    Effect.gen(function*() {
+      const scene: Scene.Scene = {
+        ...Scene.empty(100, 100),
+        type: "test",
+        defs: {
+          fills: {
+            sky,
+            sun: { _tag: "RadialGradient", cx: 0.3, stops: [{ offset: 0, color: "accent", opacity: 0.5 }] },
+            dots: { _tag: "Pattern", kind: "custom", size: 8, color: "text", path: "M0 0h4v4z" }
+          },
+          effects: {
+            lift: { _tag: "Shadow", dx: 0, dy: 4, blur: 8, spread: 1, color: "#000", opacity: 0.2 },
+            cut: { _tag: "Sticker", width: 4, color: "#fff", shadow: { dx: 0, dy: 2, blur: 3, color: "#000" } },
+            rim: { _tag: "Glow", blur: 4, color: "accent", inner: true },
+            soft: { _tag: "Blur", radius: 2 },
+            paper: { _tag: "Grain", amount: 0.2, color: "text", seed: 3 }
+          }
         },
-        effects: {
-          lift: { _tag: "Shadow", dx: 0, dy: 4, blur: 8, spread: 1, color: "#000", opacity: 0.2 },
-          cut: { _tag: "Sticker", width: 4, color: "#fff", shadow: { dx: 0, dy: 2, blur: 3, color: "#000" } },
-          rim: { _tag: "Glow", blur: 4, color: "accent", inner: true },
-          soft: { _tag: "Blur", radius: 2 },
-          paper: { _tag: "Grain", amount: 0.2, color: "text", seed: 3 }
-        }
-      },
-      marks: [
-        rect("a", { fill: "sky", effect: ["lift", "paper"], blend: "multiply" }, {
-          clip: { _tag: "Ellipse", cx: 40, cy: 40, rx: 20, ry: 10 }
-        })
-      ],
-      groups: [{ id: "g", clip: { _tag: "Rect", x: 0, y: 0, width: 50, height: 50, radius: 4 }, effect: "cut" }]
-    }
-    const encoded = Schema.encodeSync(Scene.schema)(scene)
-    expect(Schema.decodeUnknownSync(Scene.schema)(JSON.parse(JSON.stringify(encoded)))).toEqual(scene)
-    const refused = (patch: object) =>
-      Schema.decodeUnknownExit(Scene.schema)({ ...JSON.parse(JSON.stringify(encoded)), ...patch })._tag
-    expect(refused({ defs: { effects: { x: { _tag: "Shadow", dx: 0, dy: 0, blur: 200, color: "#000" } } } }))
-      .toBe("Failure")
-    expect(refused({ defs: { fills: { x: { _tag: "LinearGradient", angle: 0, stops: [] } } } })).toBe("Failure")
-    const path = "M0 0<a"
-    expect(refused({ defs: { fills: { x: { _tag: "Pattern", kind: "custom", size: 8, color: "#000", path } } } }))
-      .toBe("Failure")
-    expect(refused({ marks: [{ ...rect("b", {}), paint: { blend: "difference" } }] })).toBe("Failure")
-  })
+        marks: [
+          rect("a", { fill: "sky", effect: ["lift", "paper"], blend: "multiply" }, {
+            clip: { _tag: "Ellipse", cx: 40, cy: 40, rx: 20, ry: 10 }
+          })
+        ],
+        groups: [{ id: "g", clip: { _tag: "Rect", x: 0, y: 0, width: 50, height: 50, radius: 4 }, effect: "cut" }]
+      }
+      // The scene as JSON text, read back; and that JSON as an object, to take each patch the codec must refuse.
+      const json = yield* Schema.encodeEffect(Schema.fromJsonString(Scene.schema))(scene)
+      expect(yield* Schema.decodeEffect(Schema.fromJsonString(Scene.schema))(json)).toEqual(scene)
+      const encoded = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))(
+        json
+      )
+      const refused = (patch: object) => Schema.decodeExit(Scene.schema)({ ...encoded, ...patch })._tag
+      expect(refused({ defs: { effects: { x: { _tag: "Shadow", dx: 0, dy: 0, blur: 200, color: "#000" } } } }))
+        .toBe("Failure")
+      expect(refused({ defs: { fills: { x: { _tag: "LinearGradient", angle: 0, stops: [] } } } })).toBe("Failure")
+      const path = "M0 0<a"
+      expect(refused({ defs: { fills: { x: { _tag: "Pattern", kind: "custom", size: 8, color: "#000", path } } } }))
+        .toBe("Failure")
+      expect(refused({ marks: [{ ...rect("b", {}), paint: { blend: "difference" } }] })).toBe("Failure")
+    }))
 
   it("merges a look's defs by name, as paint, and repaints a scene with the ones it names, the look's first", () => {
     const own: Scene.EffectDef = { _tag: "Glow", blur: 2, color: "danger" }
     const look = Look.merge(Look.standard, {
       defs: { fills: { sky }, effects: { "shadow-md": { _tag: "Blur", radius: 1 }, own } }
     })
-    expect(Object.keys(look.defs?.effects ?? {})).toEqual([
+    expect(Record.keys(look.defs?.effects ?? {})).toEqual([
       "shadow-sm",
       "shadow-md",
       "shadow-hard",
@@ -102,16 +111,16 @@ describe("defs in a scene and a look", () => {
       marks: [rect("a", { fill: "sky", effect: ["shadow-hard", "mine", "own", "nowhere"] })]
     }, look)
     expect(scene.defs?.fills).toEqual({ sky })
-    expect(Object.keys(scene.defs?.effects ?? {})).toEqual(["shadow-hard", "mine", "own"])
+    expect(Record.keys(scene.defs?.effects ?? {})).toEqual(["shadow-hard", "mine", "own"])
     expect(scene.defs?.effects?.["shadow-hard"]).toEqual(Look.standard.defs?.effects?.["shadow-hard"])
     // Each colour the defs paint with is a swatch: the hard shadow's ink, the glow's danger.
-    expect(Object.keys(scene.palette)).toEqual(expect.arrayContaining(["text", "danger"]))
+    expect(Record.keys(scene.palette)).toEqual(expect.arrayContaining(["text", "danger"]))
     expect("defs" in sceneOf([rect("a", { fill: "surface" })])).toBe(false)
   })
 
   it("lints an effect the scene does not define, and audits a look's names and colours", () => {
     const scene = sceneOf([rect("a", { fill: "surface", effect: ["shadow-md", "shadow-xl"] })])
-    expect(Scene.lint(scene).filter((p) => p.code === "unknown-effect").map((p) => p.message)).toEqual([
+    expect(Array.map(Array.filter(Scene.lint(scene), (p) => p.code === "unknown-effect"), (p) => p.message)).toEqual([
       "a names the effect shadow-xl, which the scene does not define"
     ])
     expect(Look.audit(Look.standard)).toEqual([])
@@ -120,7 +129,7 @@ describe("defs in a scene and a look", () => {
       defs: { fills: { sky }, effects: { bad: { _tag: "Glow", blur: 2, color: "not-a-colour" } } }
     })
     const found = Look.audit(look)
-    expect(found.map((p) => [p.code, p.at])).toEqual([
+    expect(Array.map(found, (p) => [p.code, p.at])).toEqual([
       ["unknown-effect", "/rules/0/set/effect"],
       ["wrong-value", "/defs/effects/bad/color"]
     ])
@@ -136,19 +145,19 @@ describe("defs in a scene and a look", () => {
     const same = Motion.between(at(2, 20), at(2, 40), { duration: 100 }).at(50)
     expect(same.defs?.effects).toEqual({ soft: { _tag: "Blur", radius: 2 } })
     // The mark names the earlier's effect as it fades out, the later's as it fades in.
-    expect(half.marks.map((m) => [m.id, m.paint?.effect])).toEqual([["a~from", "soft~from"], ["a", "soft"]])
+    expect(Array.map(half.marks, (m) => [m.id, m.paint?.effect])).toEqual([["a~from", "soft~from"], ["a", "soft"]])
   })
 
   it("cross-fades a mark cut to another shape, each copy cut to its own", () => {
     const cut = (rx: number): Scene.ClipShape => ({ _tag: "Ellipse", cx: 40, cy: 40, rx, ry: 10 })
-    const [from, to] = [10, 20].map((rx) => sceneOf([rect("a", { fill: "surface" }, { clip: cut(rx) })]))
+    const [from, to] = Array.map([10, 20], (rx) => sceneOf([rect("a", { fill: "surface" }, { clip: cut(rx) })]))
     const half = Motion.between(from!, to!, { duration: 100 }).at(50)
-    expect(half.marks.map((m) => [m.id, m.clip])).toEqual([["a~from", cut(10)], ["a", cut(20)]])
+    expect(Array.map(half.marks, (m) => [m.id, m.clip])).toEqual([["a~from", cut(10)], ["a", cut(20)]])
     // A clip that does not change keeps one mark, moving.
     const still = Motion.between(from!, sceneOf([rect("a", { fill: "surface" }, { x: 30, clip: cut(10) })]), {
       duration: 100
     }).at(50)
-    expect(still.marks.map((m) => [m.id, m.clip])).toEqual([["a", cut(10)]])
+    expect(Array.map(still.marks, (m) => [m.id, m.clip])).toEqual([["a", cut(10)]])
   })
 })
 
@@ -172,9 +181,9 @@ describe("Svg.write with defs", () => {
 
   it("writes each def once after the style, names it by a prefixed id, and its fill by a class of its own", () => {
     const svg = Svg.write(styled, { idPrefix: "p-" })
-    expect(svg.match(/<linearGradient /g)).toHaveLength(1)
+    expect(Option.getOrNull(String.match(svg, /<linearGradient /g))).toHaveLength(1)
     // The two cards are one size: they share a filter, its region in shares of the box.
-    expect(svg.match(/<filter /g)).toHaveLength(2)
+    expect(Option.getOrNull(String.match(svg, /<filter /g))).toHaveLength(2)
     expect(svg).toMatch(/<\/style><defs><linearGradient id="p-:fx-[0-9a-z]{7}"/)
     const [, hash] = /<linearGradient id="p-:fx-([0-9a-z]{7})"/.exec(svg) ?? []
     expect(svg).toContain(`.ed-fx-p-${hash}{fill:url(#p-:fx-${hash})}`)
@@ -232,7 +241,7 @@ describe("clips in hit-testing and bounds", () => {
     })
     expect(Scene.hit(grouped, { x: 125, y: 25 })?.id).toBe("b")
     expect(Scene.hit(grouped, { x: 175, y: 25 })).toBeUndefined()
-    expect(Scene.near(grouped, { x: 175, y: 25 }, 30).map((n) => [n.mark.id, Math.round(n.distance)])).toEqual([[
+    expect(Array.map(Scene.near(grouped, { x: 175, y: 25 }, 30), (n) => [n.mark.id, Math.round(n.distance)])).toEqual([[
       "b",
       25
     ]])
@@ -246,7 +255,7 @@ describe("effects drawn by resvg", () => {
     over: Partial<Scene.Scene> = {}
   ) =>
     Effect.flatMap(Png.write(sceneOf(marks, over), { scale: 1, scheme }), pixels).pipe(
-      Effect.map((at) => (x: number, y: number) => at(x, y).split(",").map(Number))
+      Effect.map((at) => (x: number, y: number) => Array.map(String.split(at(x, y), ","), globalThis.Number))
     )
   const layers = Layer.merge(rasterizer, Text.layerFontsBuiltin)
 
@@ -321,8 +330,8 @@ describe("effects drawn by resvg", () => {
       const [[inside], [outside]] = [at(61, 50), at(58, 50)]
       expect(inside).toBeGreaterThan(0)
       expect(outside).toBeLessThan(255)
-      const row = Array.from({ length: 90 }, (_, x) => at(x + 5, 87)[0] ?? 0)
+      const row = globalThis.Array.from({ length: 90 }, (_, x) => at(x + 5, 87)[0] ?? 0)
       expect(new Set(row).size).toBeGreaterThan(3)
-      expect(Math.min(...row)).toBeLessThan(255)
+      expect(Number.ReducerMin.combineAll(row)).toBeLessThan(255)
     }).pipe(Effect.provide(layers)))
 })

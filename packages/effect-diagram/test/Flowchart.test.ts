@@ -9,8 +9,15 @@ import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import docs from "./corpus/flowchart-docs.json" with { type: "json" }
 import real from "./corpus/flowchart-real.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
@@ -22,20 +29,20 @@ const write = td.writing().succeed
 const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { codes } = TestDiagram.Asserts
-const marks = (scene: Scene.Scene, part: string) => scene.marks.filter((m) => m.part === part)
+const marks = (scene: Scene.Scene, part: string) => Array.filter(scene.marks, (m) => m.part === part)
 
 layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   it.effect("passes every law", () =>
     Effect.gen(function*() {
       // An invisible line (`~~~`) only spaces its ends, as Mermaid's does: fitSound expects no mark for it.
       const invisible = (id: string, model: Model) =>
-        model.edges.some((e) =>
-          e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(id.replace(/#\d+$/, ""))
-        )
+        Array.some(model.edges, (e) =>
+          e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(String.replace(id, /#\d+$/, "")))
       const results = yield* Testing.laws(Flowchart, {
-        drawn: (part, model) => !(part.collection === "edges" && td.isModel(model) && invisible(part.id, model))
+        drawn: (part, model) =>
+          !(part.collection === "edges" && td.isModel(model) && invisible(part.id, model))
       })
-      expect(results.map((r) => r.law)).toEqual([
+      expect(Array.map(results, (r) => r.law)).toEqual([
         "roundTrip",
         "drawTotal",
         "fitSound",
@@ -48,7 +55,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         "cameraText",
         "reducedCuts"
       ])
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
     }))
 
   it.effect(
@@ -60,7 +67,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
     const m = read(`flowchart LR
   a{{six}} --> b[(db)] --> c@{ shape: folder, label: "Files" } --> d@{ shape: docs } --> e@{ shape: cloud }
   f[plain] --> g@{ shape: nope }`)
-    expect(m.nodes.map((n) => n.shape)).toEqual([
+    expect(Array.map(m.nodes, (n) => n.shape)).toEqual([
       "hexagon",
       "cylinder",
       "folder",
@@ -92,12 +99,14 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       expect(m.edges[2]).toEqual({ from: "c", to: "d", tail: "arrow" })
       expect(m.edges[3]).toMatchObject({ head: "cross", tail: "circle" })
       expect(m.edges[4]).toMatchObject({ length: 3 })
-      expect(m.nodes.find((n) => n.id === "f")?.link).toBe("https://example.org")
+      expect(Option.getOrUndefined(Array.findFirst(m.nodes, (n) => n.id === "f"))?.link).toBe("https://example.org")
       const { scene, problems } = yield* draw(m)
       expect(codes(problems)).not.toContain("omitted")
       expect(marks(scene, "edges/z->one").length).toBeGreaterThan(0)
-      expect(marks(scene, "edges/b->c").filter((k) => k.role === "edge")).toEqual([])
-      expect(scene.marks.find((k) => k.id === "nodes/f")).toMatchObject({ link: "https://example.org" })
+      expect(Array.filter(marks(scene, "edges/b->c"), (k) => k.role === "edge")).toEqual([])
+      expect(Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === "nodes/f"))).toMatchObject({
+        link: "https://example.org"
+      })
     }))
 
   it("writes what it reads and reads it back equal", () => {
@@ -119,12 +128,13 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         `flowchart LR\n  a --> b\n  classDef hot fill:#f96,stroke:#333\n  class a hot\n  style b fill:#bbf`
       )
       const { scene } = yield* draw(m)
-      const node = (id: string) => scene.marks.find((k) => k.part === `nodes/${id}` && k.role === "node")
+      const node = (id: string) =>
+        Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.part === `nodes/${id}` && k.role === "node"))
       expect(node("a")?.paint).toMatchObject({ fill: "#f96", stroke: "#333" })
       expect(node("b")?.paint).toMatchObject({ fill: "#bbf" })
       const { look, ...plain } = m
       expect(look).toBeDefined()
-      expect((yield* draw(plain)).scene.marks.some((k) => k.paint?.fill === "#f96")).toBe(false)
+      expect(Array.some((yield* draw(plain)).scene.marks, (k) => k.paint?.fill === "#f96")).toBe(false)
     }))
 
   it.effect("draws in each of its forms and with each of its engines, and an engine it lacks with layered, reported", () =>
@@ -137,7 +147,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       for (const engine of ["layered", "stress", "grid", "tree", "manual", "rail"]) {
         const { problems, scene } = yield* draw({ ...m, layout: { engine } })
         expect([scene.engine, codes(problems)]).toEqual([engine, []])
-        const nodes = scene.marks.filter((k) => k.role === "node").map((k) => k.part)
+        const nodes = Array.map(Array.filter(scene.marks, (k) => k.role === "node"), (k) => k.part)
         expect(nodes, engine).toEqual(["nodes/a", "nodes/b", "nodes/c", "nodes/d"])
       }
       expect(Mermaid.read([mermaid])("flowchart LR\n  a@{ shape: blob }")).toMatchObject({
@@ -148,7 +158,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       })
       const elk = yield* draw({ ...m, layout: { engine: "elk" } })
       expect(elk.scene.engine).toBe("layered")
-      const unknown = elk.problems.find((p) => p.code === "unknown-engine")
+      const unknown = Option.getOrUndefined(Array.findFirst(elk.problems, (p) => p.code === "unknown-engine"))
       expect(unknown?.fix).toEqual([{ op: "replace", path: "/layout/engine", value: "layered" }])
       const fixed = Patch.apply(Flowchart)({ ...m, layout: { engine: "elk" } }, unknown?.fix ?? [])
       expect(Result.isSuccess(fixed)).toBe(true)
@@ -157,7 +167,8 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         expect([redrawn.scene.engine, redrawn.problems, redrawn.scene.marks]).toEqual(["layered", [], elk.scene.marks])
       }
       // Nudge is the drawing's to apply: no engine moves a part after placement.
-      const label = (s: Scene.Scene) => s.marks.find((k) => k.part === "nodes/b" && k._tag === "Text")
+      const label = (s: Scene.Scene) =>
+        Option.getOrUndefined(Array.findFirst(s.marks, (k) => k.part === "nodes/b" && k._tag === "Text"))
       const before = label((yield* draw(m)).scene)
       const after = label((yield* draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["b"], dy: 1 }] } })).scene)
       expect(before?._tag === "Text" && after?._tag === "Text" && after.y - before.y).toBe(
@@ -169,7 +180,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
     Effect.gen(function*() {
       let laid = 0
       const counted = { ...Flowchart, drawing: (m: Model, c: Diagram.Context) => (laid++, Flowchart.drawing(m, c)) }
-      const bare = { ...counted, forms: Flowchart.forms.map(({ needs: _, ...f }) => f) }
+      const bare = { ...counted, forms: Array.map(Flowchart.forms, ({ needs: _, ...f }) => f) }
       const grouped = read(`flowchart LR\n  subgraph one [The first]\n    a --> b --> c\n  end\n  c --> d --> e`)
       const rows = read(`flowchart TB\n  r --> a & b & c & d & e & f`)
       // At 320 px each lays out its tight wide form only: the plain one is wider than the room, by its least width.
@@ -212,7 +223,9 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         const { scene } = yield* draw(m, 390)
         expect([scene.fit.form, scene.fit.scale]).toEqual(["wide", 1])
         expect(scene.width).toBeLessThanOrEqual(390)
-        expect(Math.min(...scene.marks.map((k) => Scene.bounds([k]).x))).toBeGreaterThanOrEqual(12)
+        expect(Number.ReducerMin.combineAll(Array.map(scene.marks, (k) => Scene.bounds([k]).x))).toBeGreaterThanOrEqual(
+          12
+        )
       }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
   )
 
@@ -232,13 +245,17 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   n15 --> n0`)
         const { problems, scene } = yield* draw({ ...m, layout: { forms: ["rail"] } }, 390)
         expect(scene.fit.form).toBe("rail")
-        expect(problems.filter((p) => p.code === "overlap").map((p) => p.message)).toEqual([])
+        expect(Array.map(Array.filter(problems, (p) => p.code === "overlap"), (p) => p.message)).toEqual([])
         // Each lane runs left of every dot: no point of a line that leaves its stops sideways is right of a dot it passes.
-        const dots = scene.marks.filter((k) => k._tag === "Ellipse" && k.role === "node")
-        const left = Math.min(...dots.map((k) => (k._tag === "Ellipse" ? k.cx - k.rx : Infinity)))
+        const dots = Array.filter(scene.marks, (k) => k._tag === "Ellipse" && k.role === "node")
+        const left = Number.ReducerMin.combineAll(
+          Array.map(dots, (k) => (k._tag === "Ellipse" ? k.cx - k.rx : Infinity))
+        )
         const lane = (id: string) => {
-          const line = scene.marks.find((k) => k.id === id)
-          return line?._tag === "Path" ? Math.min(...line.outline.points.filter((_, i) => i % 2 === 0)) : NaN
+          const line = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))
+          return line?._tag === "Path"
+            ? Number.ReducerMin.combineAll(Array.filter(line.outline.points, (_, i) => i % 2 === 0))
+            : NaN
         }
         expect(lane("edges/n11->n15")).toBeLessThan(left)
         expect(lane("edges/n15->n0")).toBeLessThan(left)
@@ -257,11 +274,11 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
           { from: "b", to: "c", label: "on" }
         ]
       }
-      const engines = ["stress", "grid", "tree"].map((engine) => ({ engine }))
+      const engines = Array.map(["stress", "grid", "tree"], (engine) => ({ engine }))
       for (const layout of [{}, ...engines, { forms: ["rail"] }, { forms: ["tall"] }]) {
         for (const width of [390, 1440]) {
           const { problems } = yield* draw({ ...m, layout }, width)
-          expect(codes(problems), JSON.stringify({ layout, width })).not.toContain("overlap")
+          expect(codes(problems), Formatter.format({ layout, width })).not.toContain("overlap")
         }
       }
     }))
@@ -275,9 +292,9 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
     end
   end`)
       const { scene } = yield* draw(m)
-      const fill = (id: string) => scene.marks.find((k) => k.id === id)?.paint?.fill
+      const fill = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint?.fill
       expect([fill("groups/outer"), fill("groups/inner")]).toEqual(["subtle", "muted"])
-      expect(scene.marks.filter((k) => k.part === "nodes/a" && k.role === "decoration")).toHaveLength(2)
+      expect(Array.filter(scene.marks, (k) => k.part === "nodes/a" && k.role === "decoration")).toHaveLength(2)
     }))
 
   it.effect("says a rule a group's own engine does not honour, and a rule that names no part", () =>
@@ -295,12 +312,18 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         { _tag: "Nudge", targets: ["nowhere"], dx: 1 }
       ]
       const { problems } = yield* td.drawing().succeedEffect(model, { width: 1440, layout: { rules } })
-      const said = problems.filter((p) => p.at.startsWith("/layout/rules"))
-      expect(said.map((p) => [p.code, p.at]).sort()).toEqual([["unhonored", "/layout/rules/1"], [
+      const said = Array.filter(problems, (p) => String.startsWith(p.at, "/layout/rules"))
+      expect(Array.sort(Array.map(said, (p) => [p.code, p.at]), Array.makeOrder(Order.String))).toEqual([[
+        "unhonored",
+        "/layout/rules/1"
+      ], [
         "unmet",
         "/layout/rules/2"
       ]])
-      expect(said.find((p) => p.code === "unmet")?.fix).toEqual([{ op: "remove", path: "/layout/rules/2" }])
+      expect(Option.getOrUndefined(Array.findFirst(said, (p) => p.code === "unmet"))?.fix).toEqual([{
+        op: "remove",
+        path: "/layout/rules/2"
+      }])
     }))
 
   it.effect("holds layoutHonest on a pin against the flow, which the drawing says at the rule's pointer", () =>
@@ -309,11 +332,12 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       // (layoutHonest measures pins against each other, so one pin alone is always met.)
       const model = read("flowchart TB\n  a --> b --> c")
       const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Pin", part: "a", y: 0 }, { _tag: "Pin", part: "c", y: 0 }]
-      const ruled: Model = { ...model, layout: { ...model.layout, rules } }
+      const ruled: Model = { ...model, layout: Struct.assign(model.layout ?? {}, { rules }) }
       const { problems } = yield* draw(ruled)
-      expect(problems.filter((p) => p.at.startsWith("/layout/rules")).map((p) => [p.code, p.at])).toEqual([
-        ["pin-against-flow", "/layout/rules/1"]
-      ])
+      expect(Array.map(Array.filter(problems, (p) => String.startsWith(p.at, "/layout/rules")), (p) => [p.code, p.at]))
+        .toEqual([
+          ["pin-against-flow", "/layout/rules/1"]
+        ])
       const result = yield* Testing.layoutHonest(Flowchart, { models: [ruled] })
       expect([result.ok, result.message]).toEqual([true, undefined])
     }))
@@ -325,9 +349,9 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       for (const width of [390, 1440]) {
         const { scene } = yield* draw(m, width)
         const lines = (id: string) =>
-          scene.marks.flatMap((k) => (k.id === `nodes/${id}#label` && k._tag === "Text" ? k.lines : []))
+          Array.flatMap(scene.marks, (k) => (k.id === `nodes/${id}#label` && k._tag === "Text" ? k.lines : []))
         expect(lines("A"), `at ${width}`).toEqual(["Authenticator", "AssertionResponse"])
-        expect(lines("B").join(""), `at ${width}`).toBe("OrderedCollectionPageAuthenticator")
+        expect(Array.join(lines("B"), ""), `at ${width}`).toBe("OrderedCollectionPageAuthenticator")
       }
     }).pipe(Effect.provide(Text.layerBuiltin)))
 })

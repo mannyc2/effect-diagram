@@ -14,10 +14,16 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Formatter from "effect/Formatter"
+import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
+import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as TestClock from "effect/testing/TestClock"
 import { setFlagsFromString } from "node:v8"
 import { runInNewContext } from "node:vm"
 import { branching, free } from "./drag-models.ts"
@@ -28,7 +34,7 @@ const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 
 const box = (scene: Scene.Scene, id: string) => {
-  const m = scene.marks.find((x) => x.id === id)
+  const m = Option.getOrUndefined(Array.findFirst(scene.marks, (x) => x.id === id))
   if (m === undefined || m._tag !== "Rect") throw new Error(`${id} is no box`)
   return { x: m.x, y: m.y, width: m.width, height: m.height }
 }
@@ -42,8 +48,9 @@ const doneAt = (s: Testing.TestSession.TestSession<KanbanModel>) =>
     const st = yield* s.state
     return { x: middle(box(st.scene, "columns/done/lane")).x, y: (yield* s.at("cards/docs")).y }
   })
-const tags = (events: ReadonlyArray<Board.Event>) => events.map((e) => e._tag)
-const columnOf = (m: KanbanModel, id: string) => m.cards.find((c) => c.id === id)?.column
+const tags = (events: ReadonlyArray<Board.Event>) => Array.map(events, (e) => e._tag)
+const columnOf = (m: KanbanModel, id: string) =>
+  Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
 const dragOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Dragging" ? s.interaction : undefined)
 const hoverOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Hover" ? s.interaction.part : undefined)
 
@@ -58,7 +65,7 @@ describe("a board, driven by TestSession", () => {
       yield* still.drag(card, yield* doneAt(still))
       const s = yield* still.state
       // The pointer only hovers.
-      const told = tags(yield* still.events).filter((t) => t !== "Hovered")
+      const told = Array.filter(tags(yield* still.events), (t) => t !== "Hovered")
       expect([s.selection, dragOf(s), s.version, told]).toEqual([[], undefined, 0, []])
       // The same board with the type's drags: the press selects the card.
       const live = yield* TestSession.make(Kanban)(board, { animate: false })
@@ -85,7 +92,7 @@ describe("a board, driven by TestSession", () => {
       expect(asked).toEqual([{ target: "model", patch: choice?.patch, by: "user", next: (yield* s.state).model }])
       const after = yield* s.state
       expect([columnOf(after.model, "docs"), after.version, after.canUndo]).toEqual(["done", 1, true])
-      expect((yield* s.events).filter((e) => e._tag === "Edited")).toEqual([
+      expect(Array.filter(yield* s.events, (e) => e._tag === "Edited")).toEqual([
         { _tag: "Edited", version: 1, patch: choice?.patch, by: "user" }
       ])
       yield* s.board.undo
@@ -124,7 +131,7 @@ describe("a board, driven by TestSession", () => {
       yield* s.move(yield* doneAt(s))
       yield* s.release(yield* doneAt(s))
       const after = yield* s.state
-      const told = tags(yield* s.events).filter((t) => t !== "Hovered")
+      const told = Array.filter(tags(yield* s.events), (t) => t !== "Hovered")
       expect([after.version, columnOf(after.model, "docs"), told]).toEqual([0, "todo", ["Refused"]])
       expect((yield* s.frames).at(-1)).toEqual(st0.scene)
     })))
@@ -135,7 +142,9 @@ describe("a board, driven by TestSession", () => {
       const s = yield* TestSession.make(Kanban)(board, { animate: false })
       yield* s.drag(yield* s.at("cards/docs"), yield* doneAt(s), { release: false })
       const drag = dragOf(yield* s.state)
-      const read: unknown = JSON.parse(JSON.stringify(drag))
+      // The drag written as JSON text and read back.
+      const json = Schema.fromJsonString(Schema.Unknown)
+      const read: unknown = yield* Schema.decodeEffect(json)(yield* Schema.encodeEffect(json)(drag))
       expect(read).toEqual(drag)
       const again = yield* TestSession.make(Kanban)(board, { animate: false })
       yield* again.board.edit(drag?.frame.choice?.patch ?? [])
@@ -187,7 +196,7 @@ describe("a board, driven by TestSession", () => {
         expect(now).not.toBe(st.model)
         dropped.push(new WeakRef(now))
       }
-      const still = yield* Effect.promise(() => held(dropped.slice(0, 4)))
+      const still = yield* TestClock.withLive(held(dropped.slice(0, 4)))
       expect(still).toEqual([false, false, false, false])
       expect(dropped.at(-1)?.deref()).toBe((yield* s.state).model)
     })))
@@ -224,18 +233,22 @@ describe("a board, driven by TestSession", () => {
       const to = (yield* s.state).scene
       const plan = Motion.reduced(Motion.between(from, to, { duration: 200 }))
       yield* s.frame(208)
-      expect(yield* s.frames).toEqual([...Array.from({ length: 13 }, (_, i) => plan.at(i * 16)), to])
+      expect(yield* s.frames).toEqual([...globalThis.Array.from({ length: 13 }, (_, i) => plan.at(i * 16)), to])
       // The card is only ever where it was (fading out) or where it lands (fading in).
-      const at = new Set([from, to].map((scene) => JSON.stringify(box(scene, "cards/docs/box"))))
-      const seen = (yield* s.frames).flatMap((f) =>
-        f.marks.flatMap((m) =>
-          (m.id === "cards/docs/box" || m.id === "cards/docs/box~from") && m._tag === "Rect"
-            ? [JSON.stringify({ x: m.x, y: m.y, width: m.width, height: m.height })]
-            : []
-        )
+      const at = new Set(Array.map([from, to], (scene) => Formatter.format(box(scene, "cards/docs/box"))))
+      const seen = Array.flatMap(
+        yield* s.frames,
+        (f) =>
+          Array.flatMap(
+            f.marks,
+            (m) =>
+              (m.id === "cards/docs/box" || m.id === "cards/docs/box~from") && m._tag === "Rect"
+                ? [Formatter.format({ x: m.x, y: m.y, width: m.width, height: m.height })]
+                : []
+          )
       )
       expect(seen.length).toBeGreaterThan(13)
-      expect(seen.filter((b) => !at.has(b))).toEqual([])
+      expect(Array.filter(seen, (b) => !at.has(b))).toEqual([])
     })))
 
   // Features 16, 41 and 42 (today's BoardDrag:111, :124 and :148): the drag's motion.
@@ -253,8 +266,8 @@ describe("a board, driven by TestSession", () => {
       expect(mid.length).toBe(3)
       for (const f of mid) {
         expect(f).not.toEqual(target)
-        expect(f.marks.filter((m) => m.part === "cards/docs")).toEqual(
-          target?.marks.filter((m) => m.part === "cards/docs")
+        expect(Array.filter(f.marks, (m) => m.part === "cards/docs")).toEqual(
+          target === undefined ? undefined : Array.filter(target.marks, (m) => m.part === "cards/docs")
         )
       }
       yield* s.frame(100)
@@ -275,7 +288,10 @@ describe("a board, driven by TestSession", () => {
       expect((yield* s.frames).at(-1)).not.toEqual(home)
       yield* s.frame(116)
       expect((yield* s.frames).at(-1)).toEqual(home)
-      expect([(yield* s.state).version, tags(yield* s.events).filter((t) => t === "Edited").length]).toEqual([1, 1])
+      expect([(yield* s.state).version, Array.filter(tags(yield* s.events), (t) => t === "Edited").length]).toEqual([
+        1,
+        1
+      ])
       expect(start).not.toEqual(home)
     })))
 
@@ -318,7 +334,7 @@ describe("a board, driven by TestSession", () => {
     scoped(Effect.gen(function*() {
       const model = {
         title: "Three",
-        nodes: ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase() })),
+        nodes: Array.map(["a", "b", "c"], (id) => ({ id, label: String.toUpperCase(id) })),
         edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }]
       } as FlowModel
       const s = yield* TestSession.make(Flowchart)(model, { animate: false })
@@ -328,14 +344,22 @@ describe("a board, driven by TestSession", () => {
       )
       expect(yield* s.board.edit([{ op: "replace", path: "/nodes/2/label", value: "C2" }], { base: 0 })).toBe(2)
       expect(yield* s.board.edit([{ op: "replace", path: "/nodes/a/label", value: "A2" }], { base: 0 })).toBe(3)
-      expect((yield* s.state).model.nodes.map((n) => `${n.id} ${n.label}`)).toEqual(["z Z", "a A2", "b B", "c C2"])
-      const edited = (yield* s.events).flatMap((e) => (e._tag === "Edited" ? [e.patch[0]?.path] : []))
+      expect(Array.map((yield* s.state).model.nodes, (n) => `${n.id} ${n.label}`)).toEqual([
+        "z Z",
+        "a A2",
+        "b B",
+        "c C2"
+      ])
+      const edited = Array.flatMap(yield* s.events, (e) => (e._tag === "Edited" ? [e.patch[0]?.path] : []))
       expect(edited).toEqual(["/nodes/0", "/nodes/3/label", "/nodes/a/label"])
       // A line removed since version 3 cannot be relabelled by its old position; a version not reached is refused.
       expect(yield* s.board.edit([{ op: "remove", path: "/edges/1" }], { base: 3 })).toBe(4)
       yield* Effect.flip(s.board.edit([{ op: "replace", path: "/edges/1/label", value: "x" }], { base: 3 }))
       yield* Effect.flip(s.board.edit([{ op: "replace", path: "/title", value: "x" }], { base: 9 }))
-      const refused = (yield* s.events).flatMap((e) => (e._tag === "Refused" ? e.problems.map((p) => p.at) : []))
+      const refused = Array.flatMap(
+        yield* s.events,
+        (e) => (e._tag === "Refused" ? Array.map(e.problems, (p) => p.at) : [])
+      )
       expect(refused).toEqual(["/edges/1/label", ""])
       expect((yield* s.state).version).toBe(4)
     })))
@@ -346,8 +370,8 @@ describe("a board, driven by TestSession", () => {
       const ids = ["a", "b", "c", "d"]
       const chain = {
         title: "Chain",
-        nodes: ids.map((id) => ({ id, label: id.toUpperCase() })),
-        edges: ids.slice(1).map((to, i) => ({ from: ids[i]!, to }))
+        nodes: Array.map(ids, (id) => ({ id, label: String.toUpperCase(id) })),
+        edges: Array.map(ids.slice(1), (to, i) => ({ from: ids[i]!, to }))
       } as FlowModel
       const asked: Array<string> = []
       const drag: Drag.Override<FlowModel> = (g, _, part) => {
@@ -443,7 +467,7 @@ describe("a board, driven by TestSession", () => {
 
       // restyle() passes next.look (not stale model) to accept.
       yield* s.board.restyle([{ op: "replace", path: "/light/accent", value: "#1d4ed8" }])
-      const lookChange = seenChanges.find((c) => c.target === "look")
+      const lookChange = Option.getOrUndefined(Array.findFirst(seenChanges, (c) => c.target === "look"))
       expect(lookChange?.target === "look" ? lookChange.next.light.accent : undefined).toBe("#1d4ed8")
 
       // Invalid base versions (NaN, negative) are refused.
@@ -528,16 +552,18 @@ describe("Board.makeRecorded", () => {
 /**
  * Which of these something still holds, as Node's collector finds once the flag is set: run after a turn of the
  * event loop, and again after a longer wait while any is still there, up to twenty times (today's DragMemory test).
+ * The waits are the clock's: the test runs this on the live one (`TestClock.withLive`), for the collector needs them.
  */
-const held = async (refs: ReadonlyArray<WeakRef<object>>): Promise<ReadonlyArray<boolean>> => {
-  setFlagsFromString("--expose-gc")
-  const collect: unknown = runInNewContext("gc")
-  if (typeof collect !== "function") throw new Error("Node gave no collector")
-  let still = refs.map(() => true)
-  for (let pass = 0; pass < 20 && still.includes(true); pass++) {
-    await new Promise((resolve) => setTimeout(resolve, pass))
-    collect()
-    still = refs.map((each) => each.deref() !== undefined)
-  }
-  return still
-}
+const held = (refs: ReadonlyArray<WeakRef<object>>): Effect.Effect<ReadonlyArray<boolean>> =>
+  Effect.gen(function*() {
+    setFlagsFromString("--expose-gc")
+    const collect: unknown = runInNewContext("gc")
+    if (typeof collect !== "function") return yield* Effect.die(new Error("Node gave no collector"))
+    let still = Array.map(refs, () => true)
+    for (let pass = 0; pass < 20 && still.includes(true); pass++) {
+      yield* Effect.sleep(pass)
+      collect()
+      still = Array.map(refs, (each) => each.deref() !== undefined)
+    }
+    return still
+  })

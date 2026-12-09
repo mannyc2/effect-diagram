@@ -8,6 +8,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Array from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -15,6 +16,7 @@ import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import * as Json from "../src/internal/run/prefix.ts"
 import { example, type Model, Model as ToyModel, options, Toy } from "./toy.ts"
 
@@ -44,7 +46,7 @@ const Slow = Diagram.make(ToyModel, {
   }
 })
 
-const titles = (drawn: ReadonlyArray<Diagram.Drawn>) => drawn.map((d) => [d.scene.title, d.scene.provisional])
+const titles = (drawn: ReadonlyArray<Diagram.Drawn>) => Array.map(drawn, (d) => [d.scene.title, d.scene.provisional])
 
 describe("Diagram.scenes", () => {
   it.effect("draws a model as draw does, and a stream's last model last", () =>
@@ -81,11 +83,14 @@ describe("Diagram.scenes", () => {
 })
 
 const parse = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
-const write = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
+const write = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 /** What a reader answers to each chunk, the problems by code and severity. */
 const reads = (...chunks: ReadonlyArray<string>) => {
   const read = Json.reader(parse)
-  return chunks.map((c) => read(c).map((r) => [r.value, r.problems.map((p) => `${p.code} ${p.severity}`)]))
+  return Array.map(
+    chunks,
+    (c) => Array.map(read(c), (r) => [r.value, Array.map(r.problems, (p) => `${p.code} ${p.severity}`)])
+  )
 }
 
 describe("the JSON reader prefixes reads with", () => {
@@ -101,14 +106,22 @@ describe("the JSON reader prefixes reads with", () => {
     ])
   })
 
-  it("answers only when the value or what it says changes, read chunk by chunk as at once", () => {
-    const text = write(example)
-    const read = Json.reader(parse)
-    const answers = [...text].flatMap((c) => read(c))
-    expect(answers.at(-1)).toEqual({ value: example, problems: [] })
-    expect(new Set(answers.map((a) => `${write(a.value)} ${a.problems.length}`)).size).toBe(answers.length)
-    expect(reads(text)).toEqual([[[example, []]]])
-  })
+  it.effect("answers only when the value or what it says changes, read chunk by chunk as at once", () =>
+    Effect.gen(function*() {
+      const text = yield* write(example)
+      const read = Json.reader(parse)
+      const answers = Array.flatMap(Array.fromIterable(text), (c) => read(c))
+      expect(answers.at(-1)).toEqual({ value: example, problems: [] })
+      expect(
+        new Set(
+          yield* Effect.forEach(answers, (a) => Effect.map(write(a.value), (w) => `${w} ${a.problems.length}`), {
+            concurrency: 1
+          })
+        )
+          .size
+      ).toBe(answers.length)
+      expect(reads(text)).toEqual([[[example, []]]])
+    }))
 
   it("says what of the text lies outside the JSON, and stops where the JSON does not read", () => {
     expect(reads("Here:\n{\"a\":1}", "\n```", " ")).toEqual([[[{ a: 1 }, ["omitted warning"]]], [], []])
@@ -124,14 +137,14 @@ describe("the JSON reader prefixes reads with", () => {
 describe("Diagram.prefixes", () => {
   it.effect("draws the complete parts of the text so far, salvaged, and the whole text as drawUnknown does", () =>
     Effect.gen(function*() {
-      const text = write(example)
-      const cut = text.indexOf("{\"id\":\"review\"") + 6
-      const [drawn] = yield* Stream.runCollect(Diagram.prefixes(Toy)(Stream.make(text.slice(0, cut))))
+      const text = yield* write(example)
+      const cut = (yield* Effect.fromOption(String.indexOf(text, "{\"id\":\"review\""))) + 6
+      const [drawn] = yield* Stream.runCollect(Diagram.prefixes(Toy)(Stream.make(String.slice(text, 0, cut))))
       expect(drawn?.problems[0]).toMatchObject({ code: "omitted", severity: "warning" })
-      expect(Scene.parts(drawn?.scene ?? Scene.empty(0, 0)).map((p) => p.part)).toEqual(["nodes/draft"])
-      const chunks = Array.from(
+      expect(Array.map(Scene.parts(drawn?.scene ?? Scene.empty(0, 0)), (p) => p.part)).toEqual(["nodes/draft"])
+      const chunks = globalThis.Array.from(
         { length: 12 },
-        (_, i) => text.slice((i * text.length) / 12, ((i + 1) * text.length) / 12)
+        (_, i) => String.slice(text, (i * text.length) / 12, ((i + 1) * text.length) / 12)
       )
       const streamed = yield* Stream.runCollect(Diagram.prefixes(Toy)(Stream.fromIterable(chunks)))
       expect(streamed.at(-1)).toEqual(yield* Diagram.drawUnknown(Toy)(example))

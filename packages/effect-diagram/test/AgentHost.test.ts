@@ -12,11 +12,15 @@ import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as RpcTest from "effect/rpc/RpcTest"
+import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import { host } from "./host.ts"
 import * as Toy from "./toy.ts"
 
@@ -69,7 +73,7 @@ const fakeRasterizer = Layer.succeed(Png.Rasterizer, {
 })
 
 const missing = (problems: ReadonlyArray<{ readonly code: string }>) =>
-  problems.filter((p) => p.code === "missing-image")
+  Array.filter(problems, (p) => p.code === "missing-image")
 
 layer(Agent.handlers.pipe(Layer.provideMerge(noPng)))("Agent without a rasterizer", (it) => {
   it.effect("lists what the host can do, and guide's advice says it", () =>
@@ -108,7 +112,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(noPng)))("Agent without a rasterize
       const diff = yield* verbs.diff({ before: FLOW, after: `${FLOW}c\nb -> c\n`, as: "png" })
       expect(diff.png).toBeUndefined()
       expect(diff.svg).toMatch(/^<svg /)
-      expect(diff.problems.map((p) => p.message)).toEqual([expect.stringMatching(/^PNG drawing unavailable/)])
+      expect(Array.map(diff.problems, (p) => p.message)).toEqual([expect.stringMatching(/^PNG drawing unavailable/)])
       // Png.write itself fails with a PngError that says what to provide.
       expect(yield* Effect.flip(Png.write(Scene.empty(10, 10)))).toMatchObject({
         _tag: "PngError",
@@ -127,7 +131,9 @@ layer(Agent.handlers.pipe(Layer.provideMerge(noPng)))("Agent without a rasterize
       expect(missing(drawn.problems)[0]).toMatchObject({ message: expect.stringContaining("asset:gone") })
       const svg = drawn._tag === "Svg" ? drawn.svg : ""
       // The picture the host holds is inlined; the other is a dashed placeholder.
-      expect(svg.match(/<image [^>]*>/g)).toEqual([expect.stringContaining("href=\"data:image/png;base64,")])
+      expect(Option.getOrNull(String.match(svg, /<image [^>]*>/g))).toEqual([
+        expect.stringContaining("href=\"data:image/png;base64,")
+      ])
       expect(svg).toMatch(/<rect [^>]*data-mark="review-photo"[^>]*stroke-dasharray="4 4"/)
       // Two widths side by side name each picture twice: still one problem a picture.
       const sheet = yield* verbs.draw({ diagram: pictured, as: "svg", widths: [400, 600] })
@@ -166,7 +172,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(Layer.merge(noPng, fakeRasterizer))
       const drawn = yield* verbs.draw({ diagram: pictured })
       expect(drawn._tag).toBe("Png")
       expect(missing(drawn.problems)).toEqual([expect.objectContaining({ at: "/nodes/review" })])
-      expect(handed.map((images) => images?.size)).toEqual([1])
+      expect(Array.map(handed, (images) => images?.size)).toEqual([1])
       const diff = yield* verbs.diff({ before: pictured, after: pictured, as: "png" })
       expect([diff.png !== undefined, diff.svg, missing(diff.problems).length]).toEqual([true, undefined, 1])
     }))
@@ -192,56 +198,72 @@ describe("Agent.toolkitLayer", () => {
     ))
 })
 
+/** What an MCP reply says that the test reads: the server's instructions, and a tool call's structured content. */
+const Reply = Schema.fromJsonString(Schema.Struct({
+  result: Schema.optional(Schema.Struct({
+    instructions: Schema.optional(Schema.Unknown),
+    structuredContent: Schema.optional(Schema.Record(Schema.String, Schema.Unknown))
+  }))
+}))
+
 describe("Agent.mcpHttp", () => {
-  it("keeps each MCP session's refs to itself, and its instructions say what the host can do", async () => {
-    const app = HttpRouter.toWebHandler(Agent.mcpHttp().pipe(Layer.provide(noPng)), { disableLogger: true })
-    let id = 0
-    const post = async (session: string | undefined, method: string, params?: unknown) => {
-      const response = await app.handler(
-        new Request("http://localhost/mcp", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            accept: "application/json, text/event-stream",
-            ...(session === undefined ? {} : { "mcp-session-id": session, "mcp-protocol-version": "2025-06-18" })
-          },
-          body: JSON.stringify(
-            method.startsWith("notifications/")
+  it.effect("keeps each MCP session's refs to itself, and its instructions say what the host can do", () =>
+    Effect.gen(function*() {
+      // The app as a web handler, disposed of when the test's scope closes.
+      const app = yield* Effect.acquireRelease(
+        Effect.sync(() => HttpRouter.toWebHandler(Agent.mcpHttp().pipe(Layer.provide(noPng)), { disableLogger: true })),
+        (app) => Effect.promise(() => app.dispose())
+      )
+      let id = 0
+      const post = (session: string | undefined, method: string, params?: unknown) =>
+        Effect.gen(function*() {
+          const json = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+            String.startsWith(method, "notifications/")
               ? { jsonrpc: "2.0", method, params }
               : { jsonrpc: "2.0", id: ++id, method, params }
           )
+          const response = yield* Effect.promise(() =>
+            app.handler(
+              new Request("http://localhost/mcp", {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  accept: "application/json, text/event-stream",
+                  ...(session === undefined ? {} : { "mcp-session-id": session, "mcp-protocol-version": "2025-06-18" })
+                },
+                body: json
+              })
+            )
+          )
+          const text = yield* Effect.promise(() => response.text())
+          return {
+            session: response.headers.get("mcp-session-id") ?? session,
+            body: text === "" ? undefined : yield* Schema.decodeEffect(Reply)(text)
+          }
         })
-      )
-      const text = await response.text()
-      return {
-        session: response.headers.get("mcp-session-id") ?? session,
-        body: text === "" ? undefined : JSON.parse(text)
-      }
-    }
-    const open = async () => {
-      const init = await post(undefined, "initialize", {
-        protocolVersion: "2025-06-18",
-        capabilities: {},
-        clientInfo: { name: "test", version: "1" }
+      const open = Effect.gen(function*() {
+        const init = yield* post(undefined, "initialize", {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "test", version: "1" }
+        })
+        yield* post(init.session, "notifications/initialized")
+        return { session: init.session ?? "", instructions: globalThis.String(init.body?.result?.instructions) }
       })
-      await post(init.session, "notifications/initialized")
-      return { session: init.session ?? "", instructions: String(init.body?.result?.instructions) }
-    }
-    const check = async (session: string, diagram: unknown) =>
-      (await post(session, "tools/call", { name: "check", arguments: { diagram } })).body?.result?.structuredContent
-    try {
-      const [a, b] = [await open(), await open()]
+      const check = (session: string, diagram: unknown) =>
+        Effect.map(
+          post(session, "tools/call", { name: "check", arguments: { diagram } }),
+          (reply) => reply.body?.result?.structuredContent
+        )
+      const [a, b] = [yield* open, yield* open]
       expect(a.session).not.toBe(b.session)
       expect(a.instructions).toMatch(/^Draw diagrams with effect-diagram/)
       expect(a.instructions).toContain("PNG drawing unavailable: no rasterizer provided")
-      const first = await check(a.session, FLOW)
+      const first = yield* check(a.session, FLOW)
       expect(first).toMatchObject({ ok: true })
-      expect((await check(b.session, { ref: first.ref })).problems).toEqual([
+      expect((yield* check(b.session, { ref: first?.["ref"] }))?.["problems"]).toEqual([
         expect.objectContaining({ code: "dangling-ref" })
       ])
-      expect(await check(a.session, { ref: first.ref })).toMatchObject({ ok: true, type: "flowchart" })
-    } finally {
-      await app.dispose()
-    }
-  })
+      expect(yield* check(a.session, { ref: first?.["ref"] })).toMatchObject({ ok: true, type: "flowchart" })
+    }))
 })

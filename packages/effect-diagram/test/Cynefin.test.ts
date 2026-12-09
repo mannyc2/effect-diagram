@@ -3,7 +3,11 @@ import * as Testing from "effect-diagram/testing"
 import { Cynefin } from "effect-diagram/types/cynefin"
 import type { Model_ as Model } from "effect-diagram/types/cynefin"
 import { mermaid } from "effect-diagram/types/cynefin/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import docs from "./corpus/cynefin-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -36,7 +40,7 @@ cynefin-beta
   clear --> chaotic`
     const m = model(text)
     expect(m).toMatchObject({ title: "Triage", seed: 42, showDescriptions: false })
-    expect(m.domains.map((d) => d.id)).toEqual(["complex", "clear", "chaotic"])
+    expect(Array.map(m.domains, (d) => d.id)).toEqual(["complex", "clear", "chaotic"])
     expect(m.items).toEqual([
       { id: "Probe", domain: "complex", text: "Probe" },
       { id: "Sense", domain: "complex", text: "Sense" },
@@ -51,8 +55,8 @@ cynefin-beta
 
   it("keeps a later block's items, reported, and refuses what is not a domain", () => {
     const r = read("cynefin-beta\n  clear\n    \"a\"\n  clear\n    \"b\"")
-    expect(r.model.items.map((i) => i.text)).toEqual(["b"])
-    expect(r.problems.map((p) => [p.code, p.severity])).toEqual([["lossy", "info"]])
+    expect(Array.map(r.model.items, (i) => i.text)).toEqual(["b"])
+    expect(Array.map(r.problems, (p) => [p.code, p.severity])).toEqual([["lossy", "info"]])
     for (const bad of ["complex --> simple", "\"an item first\"", "complex \"a\" b"]) {
       reading.fail(`cynefin-beta\n${bad}`)
     }
@@ -65,10 +69,10 @@ cynefin-beta
       )
       const d = yield* draw(m, 390)
       expect(d.scene.width).toBeLessThanOrEqual(390)
-      expect(d.scene.marks.filter((k) => k.role === "group").length).toBe(5)
-      expect(d.scene.marks.some((k) => k.id === "more.confusion")).toBe(true)
-      expect(d.problems.map((p) => p.code)).toContain("omitted")
-      expect(d.scene.marks.some((k) => k.id === "moves/complex-complicated#label")).toBe(true)
+      expect(Array.filter(d.scene.marks, (k) => k.role === "group").length).toBe(5)
+      expect(Array.some(d.scene.marks, (k) => k.id === "more.confusion")).toBe(true)
+      expect(Array.map(d.problems, (p) => p.code)).toContain("omitted")
+      expect(Array.some(d.scene.marks, (k) => k.id === "moves/complex-complicated#label")).toBe(true)
     }))
 
   it.effect("honours Nudge on items and words, keeps the regions, and applies the look's rules", () =>
@@ -87,7 +91,7 @@ cynefin-beta
       const plain = (yield* draw(base, 1440)).scene
       const { problems, scene } = yield* draw({ ...base, layout: { rules }, look }, 1440)
       const box = (s: typeof scene, id: string) => {
-        const k = s.marks.find((m) => m.id === id)
+        const k = Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === id))
         return k === undefined
           ? undefined
           : [
@@ -102,23 +106,31 @@ cynefin-beta
       expect(shift(`items/${item}`)).toEqual([14, 14])
       expect(shift(`items/${item}#text`)).toEqual([14, 14])
       expect(shift("label.complex")).toEqual([-14, 0])
-      const region = (s: typeof scene) => s.marks.find((m) => m.id === "region.complex")
+      const region = (s: typeof scene) =>
+        Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === "region.complex"))
       expect(region(scene)?._tag === "Path" && region(plain)?._tag === "Path").toBe(true)
-      expect(JSON.stringify(region(scene))).toBe(JSON.stringify(region(plain)))
+      const json = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+      expect(yield* json(region(scene))).toBe(yield* json(region(plain)))
       expect(
-        problems.filter((p) => p.at.startsWith("/layout/") || p.at.startsWith("/look/")).map((p) => [p.code, p.at])
+        Array.map(
+          Array.filter(problems, (p) => String.startsWith(p.at, "/layout/") || String.startsWith(p.at, "/look/")),
+          (p) => [p.code, p.at]
+        )
       )
         .toEqual([
           ["unhonored", "/layout/rules/2"],
           ["unhonored", "/look/rules/0/set/weight"]
         ])
-      expect(scene.marks.filter((m) => m.paint?.fill === "#dcfce7").map((m) => m.id)).toEqual(["region.clear"])
+      expect(Array.map(Array.filter(scene.marks, (m) => m.paint?.fill === "#dcfce7"), (m) => m.id)).toEqual([
+        "region.clear"
+      ])
       const still = yield* draw(
         { ...base, layout: { rules: [{ _tag: "Nudge", targets: [`moves/${move}`], dx: 1 }] } },
         1440
       )
-      expect(still.problems.filter((p) => p.at.startsWith("/layout/")).map((p) => p.code)).toEqual(
-        base.moves[0]?.label === undefined ? ["unmet"] : []
-      )
+      expect(Array.map(Array.filter(still.problems, (p) => String.startsWith(p.at, "/layout/")), (p) => p.code))
+        .toEqual(
+          base.moves[0]?.label === undefined ? ["unmet"] : []
+        )
     }))
 })

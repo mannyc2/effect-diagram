@@ -2,6 +2,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
 import { num, safeHref } from "../src/internal/scene/svg.ts"
 
@@ -52,7 +55,10 @@ describe("Scene.hit", () => {
   })
 
   it("lists what is near, nearest first, and measures distance to the outline (0 inside)", () => {
-    expect(Scene.near(scene, { x: 50, y: 75 }, 30).map((n) => [n.mark.id, n.distance])).toEqual([["a", 15], ["e", 25]])
+    expect(Array.map(Scene.near(scene, { x: 50, y: 75 }, 30), (n) => [n.mark.id, n.distance])).toEqual([["a", 15], [
+      "e",
+      25
+    ]])
     expect(Scene.distance(rect("a", 10, 10), { x: 50, y: 30 })).toBe(0)
     expect(Scene.distance(rect("a", 10, 10), { x: 0, y: 0 })).toBeCloseTo(Math.SQRT2 * 10)
     expect(Scene.find(scene, "e")?._tag).toBe("Path")
@@ -119,17 +125,24 @@ describe("page boxes, parts, deform and repaint", () => {
       rect("a", 0, 0),
       text("a-label", 10, 30, { part: "a", lines: ["Start"] })
     ])
-    expect(Scene.parts(s).map((p) => [p.part, p.label])).toEqual([["a", "Start"], ["b", "b"], ["c", "c"]])
+    expect(Array.map(Scene.parts(s), (p) => [p.part, p.label])).toEqual([["a", "Start"], ["b", "b"], ["c", "c"]])
     expect(Scene.frame(s, ["a", "b"])).toEqual({ x: 0, y: 0, width: 300, height: 50 })
     const tops = Scene.surfaces(s)
-    expect(tops.map((t) => t.id).sort()).toEqual(["a", "b", "c"])
-    expect(tops.map((t) => t.from.x)).toEqual([...tops.map((t) => t.from.x)].sort((x, y) => x - y))
+    expect(Array.map(tops, (t) => t.id).sort()).toEqual(["a", "b", "c"])
+    expect(Array.map(tops, (t) => t.from.x)).toEqual(Array.sort(Array.map(tops, (t) => t.from.x), Number.Order))
   })
 
   it("deforms only the marks it names, keeping the area when keep is 1", () => {
     const d = Scene.deform(scene, ["a"], { origin: { x: 0, y: 0 }, angle: 0, scale: 2, keep: 1 })
     const [a, e] = d.marks
-    expect(a?.transform?.map((v) => Math.round(v * 1000) / 1000)).toEqual([2, 0, 0, 0.5, 0, 0])
+    expect(a?.transform === undefined ? undefined : Array.map(a.transform, Number.round(3))).toEqual([
+      2,
+      0,
+      0,
+      0.5,
+      0,
+      0
+    ])
     expect(e?.transform).toBeUndefined()
   })
 
@@ -145,7 +158,7 @@ describe("page boxes, parts, deform and repaint", () => {
   it("translates and filters", () => {
     const t = Scene.translate(scene, { x: 5, y: 5 })
     expect(t.marks[0]).toMatchObject({ x: 15, y: 15 })
-    expect(Scene.filter(scene, (m) => m.role === "edge").marks.map((m) => m.id)).toEqual(["e"])
+    expect(Array.map(Scene.filter(scene, (m) => m.role === "edge").marks, (m) => m.id)).toEqual(["e"])
     expect(Scene.bounds(scene.marks)).toEqual({ x: 0, y: 10, width: 200, height: 90 })
   })
 })
@@ -158,9 +171,11 @@ describe("Scene.lint", () => {
   })
 
   it("reports ids, numbers, bounds, small text, overlaps and contrast", () => {
-    const codes = (marks: ReadonlyArray<Scene.Mark>) => Scene.lint(Scene.overlay(base, marks)).map((p) => p.code)
+    const codes = (marks: ReadonlyArray<Scene.Mark>) => Array.map(Scene.lint(Scene.overlay(base, marks)), (p) => p.code)
     expect(codes([rect("a", 10, 10), rect("a", 150, 10)])).toContain("duplicate-id")
-    expect(Scene.lint(Scene.overlay(base, [rect("n", Number.NaN, 0)]))[0]).toMatchObject({ severity: "error" })
+    expect(Scene.lint(Scene.overlay(base, [rect("n", globalThis.Number.NaN, 0)]))[0]).toMatchObject({
+      severity: "error"
+    })
     expect(Scene.lint(Scene.overlay(base, [rect("far", 280, 10)]))[0]).toMatchObject({
       code: "wrong-value",
       severity: "error"
@@ -177,7 +192,7 @@ describe("Scene.lint", () => {
     const poly = (id: string, ...v: ReadonlyArray<readonly [number, number]>): Scene.Path => ({
       ...line(id, 0, 0, 0, 0),
       outline: {
-        points: v.flatMap(([x, y], i) => {
+        points: Array.flatMap(v, ([x, y], i) => {
           const [px, py] = v[i - 1] ?? [x, y]
           return i === 0
             ? [x, y]
@@ -187,7 +202,7 @@ describe("Scene.lint", () => {
       }
     })
     const over = (marks: ReadonlyArray<Scene.Mark>) =>
-      Scene.lint(Scene.overlay(base, marks)).flatMap((p) => (p.code === "overlap" ? [p.related] : []))
+      Array.flatMap(Scene.lint(Scene.overlay(base, marks)), (p) => (p.code === "overlap" ? [p.related] : []))
     const label = text("t", 100, 100)
     // Around the label, the line's box over the label's: every run misses it.
     expect(over([poly("around", [10, 20], [280, 20], [280, 180], [10, 180]), label])).toEqual([])
@@ -198,14 +213,14 @@ describe("Scene.lint", () => {
     expect(over([poly("in", [10, 20], [117, 96]), label])).toEqual([["in"]])
     expect(over([poly("short", [10, 20], [60, 60]), label])).toEqual([])
     // A long line, sixteen chords at a time: the span down through the label after two far from it, and none.
-    const steps = Array.from({ length: 34 }, (_, i) => [10 + i * 8, i % 2 === 0 ? 20 : 30] as const)
+    const steps = globalThis.Array.from({ length: 34 }, (_, i) => [10 + i * 8, i % 2 === 0 ? 20 : 30] as const)
     expect(over([poly("late", ...steps, [117, 40], [117, 180]), label])).toEqual([["late"]])
     expect(over([poly("never", ...steps, [117, 40], [280, 180]), label])).toEqual([])
   })
 
   it("finds words over another part's shape, not over their own part's, one that holds their part, or a region", () => {
     const over = (marks: ReadonlyArray<Scene.Mark>) =>
-      Scene.lint(Scene.overlay(base, marks)).flatMap((p) => (p.code === "overlap" ? [p.related] : []))
+      Array.flatMap(Scene.lint(Scene.overlay(base, marks)), (p) => (p.code === "overlap" ? [p.related] : []))
     const shape = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}) =>
       rect(id, x, y, { width: 60, height: 20, paint: { fill: "#e8eef9" }, ...more })
     const words = (part: string, x: number, width: number) =>
@@ -230,7 +245,7 @@ describe("Scene.lint", () => {
   })
 
   it("weighs contrast by opacity: a shape's over the one below it, and the text's own", () => {
-    const codes = (marks: ReadonlyArray<Scene.Mark>) => Scene.lint(Scene.overlay(base, marks)).map((p) => p.code)
+    const codes = (marks: ReadonlyArray<Scene.Mark>) => Array.map(Scene.lint(Scene.overlay(base, marks)), (p) => p.code)
     const band = (opacity?: number) => rect("band", 10, 10, { paint: { fill: "#1f4e99", opacity } })
     expect(codes([band(), text("t", 20, 40)])).toEqual(["low-contrast"])
     expect(codes([band(0.2), text("t", 20, 40)])).toEqual([])
@@ -242,18 +257,20 @@ describe("Scene.lint", () => {
 })
 
 describe("Scene.schema", () => {
-  it("round-trips a scene", () => {
-    const s = Scene.overlay(scene, [text("t", 20, 30, { link: "https://example.com" })])
-    const encoded = Schema.encodeSync(Scene.schema)(s)
-    expect(Schema.decodeUnknownSync(Scene.schema)(JSON.parse(JSON.stringify(encoded)))).toEqual(s)
-  })
+  it.effect("round-trips a scene", () =>
+    Effect.gen(function*() {
+      const s = Scene.overlay(scene, [text("t", 20, 30, { link: "https://example.com" })])
+      // Through its JSON text: the scene encoded and written, then read and decoded.
+      const json = Schema.fromJsonString(Scene.schema)
+      expect(yield* Schema.decodeEffect(json)(yield* Schema.encodeEffect(json)(s))).toEqual(s)
+    }))
 })
 
 describe("scene geometry & security regressions", () => {
   it("handles WIDE spatial grid queries and negative/NaN radius", () => {
-    expect(Scene.near(scene, { x: 50, y: 30 }, 100_000).map((n) => n.mark.id)).toEqual(["a", "e"])
+    expect(Array.map(Scene.near(scene, { x: 50, y: 30 }, 100_000), (n) => n.mark.id)).toEqual(["a", "e"])
     expect(Scene.near(scene, { x: 50, y: 30 }, -1)).toEqual([])
-    expect(Scene.near(scene, { x: 50, y: 30 }, Number.NaN)).toEqual([])
+    expect(Scene.near(scene, { x: 50, y: 30 }, globalThis.Number.NaN)).toEqual([])
   })
 
   it("subdivides curved closed paths right of ray origin in within() / hit()", () => {
@@ -302,9 +319,11 @@ describe("scene geometry & security regressions", () => {
       _tag: "Path",
       id: "bad",
       role: "edge",
-      outline: { points: [0, 0, Number.NaN, 0, 50, 0, 100, 0], closed: false }
+      outline: { points: [0, 0, globalThis.Number.NaN, 0, 50, 0, 100, 0], closed: false }
     }
-    expect(Scene.lint(Scene.overlay(Scene.empty(100, 100), [bad])).some((p) => p.code === "wrong-value")).toBe(true)
+    expect(Array.some(Scene.lint(Scene.overlay(Scene.empty(100, 100), [bad])), (p) => p.code === "wrong-value")).toBe(
+      true
+    )
     expect(Scene.fromSpace({ x: 10, y: 20, scale: 0, rotate: 0 }, { x: 5, y: 5 })).toEqual({ x: 0, y: 0 })
     const baseDeform = { origin: { x: 0, y: 0 }, angle: 0, keep: 0 }
     expect(Scene.deform(scene, ["a"], { ...baseDeform, scale: 0 })).toBe(scene)
@@ -312,8 +331,12 @@ describe("scene geometry & security regressions", () => {
     expect(Scene.bounds([text("empty", 10, 20, { lines: [], widths: [] })]).height).toBeGreaterThanOrEqual(0)
     const flatEllipse: Scene.Ellipse = { _tag: "Ellipse", id: "z", role: "node", cx: 10, cy: 10, rx: 0, ry: 20 }
     expect(Scene.distance(flatEllipse, { x: 20, y: 10 })).toBeCloseTo(10, 1)
-    expect(Scene.outline(rect("r", 0, 0), Number.POSITIVE_INFINITY).points.length).toBeGreaterThan(0)
-    expect([num(Number.POSITIVE_INFINITY), num(Number.NEGATIVE_INFINITY), num(Number.NaN)]).toEqual(["0", "0", "0"])
+    expect(Scene.outline(rect("r", 0, 0), globalThis.Number.POSITIVE_INFINITY).points.length).toBeGreaterThan(0)
+    expect([
+      num(globalThis.Number.POSITIVE_INFINITY),
+      num(globalThis.Number.NEGATIVE_INFINITY),
+      num(globalThis.Number.NaN)
+    ]).toEqual(["0", "0", "0"])
     expect(safeHref("my file.pdf")).toBe("my file.pdf")
     expect(safeHref("  my file.pdf  ")).toBe("my file.pdf")
     expect([

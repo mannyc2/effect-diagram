@@ -35,22 +35,29 @@ import { drawable as vennDrawable } from "effect-diagram/types/venn/draw"
 import { Wardley } from "effect-diagram/types/wardley"
 import { drawable as wardleyDrawable } from "effect-diagram/types/wardley/draw"
 import { XyChart } from "effect-diagram/types/xychart"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { listsOf } from "../src/internal/run/pipeline.ts"
 import * as Chart from "../src/kit/Chart.ts"
 
 const root = new URL("../src/types/", import.meta.url)
 const load = (dir: string) =>
-  Effect.promise(async () => {
-    const [free, full] = await Promise.all([
-      import(new URL(`${dir}/draw.ts`, root).href),
-      import(new URL(`${dir}/index.ts`, root).href)
-    ])
-    return { drawable: free.drawable as Diagram.Drawable<unknown>, type: Object.values(full).find(Diagram.isDiagram)! }
-  })
+  Effect.map(
+    Effect.all([
+      Effect.promise(() => import(new URL(`${dir}/draw.ts`, root).href)),
+      Effect.promise(() => import(new URL(`${dir}/index.ts`, root).href))
+    ], { concurrency: "unbounded" }),
+    ([free, full]) => ({
+      drawable: free.drawable as Diagram.Drawable<unknown>,
+      type: Option.getOrUndefined(Array.findFirst(Record.values(full), Diagram.isDiagram))!
+    })
+  )
 
-const mark = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id)
+const mark = (scene: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
 
 describe("Style", () => {
   it.effect("keys each part with no Schema as the catalog does, and every part a drawing names is the model's", () =>
@@ -61,7 +68,10 @@ describe("Style", () => {
         const free = drawable.collections ?? listsOf(model)
         const keys = new Set<string>()
         for (const c of type.collections) {
-          const [mine, elements] = [free.find((k) => k.key === c.key), Part.elementsOf(model, c.key)]
+          const [mine, elements] = [
+            Option.getOrUndefined(Array.findFirst(free, (k) => k.key === c.key)),
+            Part.elementsOf(model, c.key)
+          ]
           if (elements.length === 0) continue
           expect(mine, `${type.name} keys ${c.key}`).toBeDefined()
           expect(Part.keysOf(elements, { ...c, ...mine, id: mine?.id ?? "id" }), `${type.name} ${c.key}`).toEqual(
@@ -70,11 +80,15 @@ describe("Style", () => {
           for (const k of Part.keysOf(elements, c)) keys.add(`${c.key}/${k}`)
         }
         const { scene } = yield* Diagram.draw(drawable)(model, { width: 1440 })
-        const strays = scene.marks.flatMap((m) => (m.part === undefined || keys.has(m.part) ? [] : [m.part]))
+        const strays = Array.flatMap(scene.marks, (m) => (m.part === undefined || keys.has(m.part) ? [] : [m.part]))
         expect([...new Set(strays)], `${type.name} draws parts the model does not hold`).toEqual([])
       }
-      expect(vennDrawable.collections?.map((c) => c.key)).toEqual(["sets", "overlaps", "texts"])
-      expect(wardleyDrawable.collections?.map((c) => c.key)).toEqual([
+      expect(
+        vennDrawable.collections === undefined ? undefined : Array.map(vennDrawable.collections, (c) => c.key)
+      ).toEqual(["sets", "overlaps", "texts"])
+      expect(
+        wardleyDrawable.collections === undefined ? undefined : Array.map(wardleyDrawable.collections, (c) => c.key)
+      ).toEqual([
         "nodes",
         "links",
         "notes",
@@ -107,19 +121,19 @@ describe("Style", () => {
       }
       const fish = yield* Diagram.draw(Ishikawa)(fishModel, { width: 1440 })
       expect(mark(fish.scene, "causes/cat#box")?.paint?.fill).toBe("danger")
-      expect(fish.problems.some((p) => p.code === "unhonored" && p.at === "/look/rules/0/set/weight")).toBe(true)
+      expect(Array.some(fish.problems, (p) => p.code === "unhonored" && p.at === "/look/rules/0/set/weight")).toBe(true)
 
       const list = yield* Diagram.draw(Ishikawa)({ ...fishModel, layout: { engine: "tree" } }, { width: 1440 })
       expect(mark(list.scene, "causes/cat")?.paint?.fill).toBe("danger")
       expect(mark(list.scene, "causes/sub")?.paint?.fill).toBe("canvas")
-      expect(list.problems.filter((p) => p.code === "unhonored")).toEqual([])
+      expect(Array.filter(list.problems, (p) => p.code === "unhonored")).toEqual([])
 
       const git = yield* Diagram.draw(GitGraph)({
         branches: [{ id: "main" }],
         commits: [{ id: "c1", branch: "main" }, { id: "c2", branch: "hotfix" }],
         look: { rules: [{ when: { collection: "branches", ids: ["hotfix"] }, set: { weight: 700 } }] }
       }, { width: 1440 })
-      expect(git.problems.some((p) => p.code === "unhonored" && p.at === "/look/rules/0/set/weight")).toBe(true)
+      expect(Array.some(git.problems, (p) => p.code === "unhonored" && p.at === "/look/rules/0/set/weight")).toBe(true)
 
       const CustomModel = Schema.Struct({
         items: Part.collection(Schema.Struct({ id: Schema.String }), { role: "node" }),
@@ -127,12 +141,12 @@ describe("Style", () => {
       })
       const Custom = Diagram.make(CustomModel, {
         name: "custom",
-        derive: (m) => ({ ...m, items: m.items.map((x, i) => (i === 0 ? { ...x, first: true } : x)) }),
+        derive: (m) => ({ ...m, items: Array.map(m.items, (x, i) => (i === 0 ? { ...x, first: true } : x)) }),
         drawing: (m) =>
           Kernel.done({
             ...Scene.empty(100, 40),
             type: "custom",
-            marks: m.items.map((x, i) => ({
+            marks: Array.map(m.items, (x, i) => ({
               _tag: "Rect" as const,
               id: `items/${x.id}`,
               part: `items/${x.id}`,
@@ -159,14 +173,14 @@ describe("Style", () => {
   it.effect("draws rule shape and icon, clears actor figure on shape override, and guards prototype keys", () =>
     Effect.gen(function*() {
       const noneLook = Look.merge(Look.standard, { rules: [{ when: { ids: ["a"] }, set: { shape: "none" } }] })
-      expect(Look.audit(noneLook).some((p) => p.code === "unknown-shape")).toBe(true)
+      expect(Array.some(Look.audit(noneLook), (p) => p.code === "unknown-shape")).toBe(true)
 
       const badShape = yield* Diagram.draw(Flowchart)({
         nodes: [{ id: "a" }],
         edges: [],
         look: { rules: [{ when: { ids: ["a"] }, set: { shape: "none" } }] }
       })
-      expect(badShape.problems.some((p) => p.code === "unknown-shape")).toBe(true)
+      expect(Array.some(badShape.problems, (p) => p.code === "unknown-shape")).toBe(true)
 
       const uc = yield* Diagram.draw(UseCaseDiagram)({
         actors: [{ id: "u" }, { id: "v" }],
@@ -188,7 +202,7 @@ describe("Style", () => {
         look: { rules: [{ when: { ids: ["A"] }, set: { shape: "circle" } }] }
       })
       expect(mark(cls.scene, "classes/A")?._tag).toBe("Rect")
-      expect(cls.problems.some((p) => p.code === "unhonored" && p.at === "/classes/A")).toBe(true)
+      expect(Array.some(cls.problems, (p) => p.code === "unhonored" && p.at === "/classes/A")).toBe(true)
 
       const arch = yield* Diagram.draw(ArchitectureDiagram)({
         groups: [{ id: "g" }],
@@ -202,7 +216,7 @@ describe("Style", () => {
           ]
         }
       })
-      expect(arch.problems.filter((p) => p.code === "unknown-shape").map((p) => p.at)).toEqual([
+      expect(Array.map(Array.filter(arch.problems, (p) => p.code === "unknown-shape"), (p) => p.at)).toEqual([
         "/services/api",
         "/services/db",
         "/groups/g"
@@ -219,9 +233,9 @@ describe("Style", () => {
           ]
         }
       })
-      expect(archOk.problems.filter((p) => p.code === "unknown-shape")).toEqual([])
+      expect(Array.filter(archOk.problems, (p) => p.code === "unknown-shape")).toEqual([])
       expect(mark(archOk.scene, "services/db")?._tag).toBe("Path")
-      expect(archOk.scene.marks.some((m) => m.id.startsWith("groups/g#icon"))).toBe(true)
+      expect(Array.some(archOk.scene.marks, (m) => String.startsWith(m.id, "groups/g#icon"))).toBe(true)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("applies Drawable.styles under rules and omits bar fill on composite fork states", () =>
@@ -243,12 +257,14 @@ describe("Style", () => {
 
   it.effect("uses stroke as bar colour fallback in pie, sankey (nodes and links), quadrant, and xychart", () =>
     Effect.gen(function*() {
+      /** The paint of the mark `id`, when it is drawn and painted. */
+      const paint = (scene: Scene.Scene, id: string) => mark(scene, id)?.paint
       const pie = yield* Diagram.draw(Pie)({
         slices: [{ label: "A", value: 10 }, { label: "B", value: 5 }],
         look: { rules: [{ when: { ids: ["A"] }, set: { stroke: "danger" } }] }
       })
-      expect(mark(pie.scene, "slices/A")?.paint?.fill).toBe("danger")
-      expect(mark(pie.scene, "slices/A")?.paint?.stroke).toBe("canvas")
+      expect(paint(pie.scene, "slices/A")?.fill).toBe("danger")
+      expect(paint(pie.scene, "slices/A")?.stroke).toBe("canvas")
 
       const sankey = yield* Diagram.draw(Sankey)({
         nodes: [{ name: "a" }, { name: "b" }],
@@ -260,14 +276,14 @@ describe("Style", () => {
           ]
         }
       })
-      expect(mark(sankey.scene, "nodes/a")?.paint?.fill).toBe("danger")
-      expect(mark(sankey.scene, "links/a->b")?.paint?.fill).toBe("success")
+      expect(paint(sankey.scene, "nodes/a")?.fill).toBe("danger")
+      expect(paint(sankey.scene, "links/a->b")?.fill).toBe("success")
 
       const quad = yield* Diagram.draw(QuadrantChart)({
         points: [{ label: "P1", x: 0.5, y: 0.5 }],
         look: { rules: [{ when: { ids: ["P1"] }, set: { stroke: "danger" } }] }
       })
-      expect(mark(quad.scene, "points/P1")?.paint?.fill).toBe("danger")
+      expect(paint(quad.scene, "points/P1")?.fill).toBe("danger")
 
       const xy = yield* Diagram.draw(XyChart)({
         series: [{ id: "rev", kind: "bar" }, { id: "trend", kind: "line" }],
@@ -281,12 +297,12 @@ describe("Style", () => {
         }
       })
       expect(xy.problems).toEqual([])
-      expect(mark(xy.scene, "rows/Q2.rev")?.paint?.fill).toBe("danger")
-      expect(mark(xy.scene, "rows/Q1.rev")?.paint?.fill).toBe("warning")
+      expect(paint(xy.scene, "rows/Q2.rev")?.fill).toBe("danger")
+      expect(paint(xy.scene, "rows/Q1.rev")?.fill).toBe("warning")
       // Knockout canvas strokes on line casing and dots remain `"canvas"`.
-      expect(mark(xy.scene, "series/trend.casing")?.paint?.stroke).toBe("canvas")
-      expect(mark(xy.scene, "series/trend")?.paint?.stroke).toBe("success")
-      expect(mark(xy.scene, "rows/Q1.trend")?.paint?.stroke).toBe("canvas")
+      expect(paint(xy.scene, "series/trend.casing")?.stroke).toBe("canvas")
+      expect(paint(xy.scene, "series/trend")?.stroke).toBe("success")
+      expect(paint(xy.scene, "rows/Q1.trend")?.stroke).toBe("canvas")
 
       const rail = yield* Diagram.draw(Flowchart)({
         nodes: [{ id: "a" }, { id: "b" }],
@@ -294,7 +310,7 @@ describe("Style", () => {
         layout: { engine: "rail" },
         look: { rules: [{ when: { ids: ["a"] }, set: { stroke: "danger" } }] }
       })
-      expect(mark(rail.scene, "nodes/a")?.paint?.stroke).toBe("canvas")
+      expect(paint(rail.scene, "nodes/a")?.stroke).toBe("canvas")
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("does not emit small-target on sequence, packet, or wardley sub-marks with 24 px press targets", () =>
@@ -306,7 +322,7 @@ describe("Style", () => {
       const pkt = yield* Diagram.draw(Packet)(Packet.guide.example, { width: 1440 })
       const war = yield* Diagram.draw(Wardley)(Wardley.guide.example, { width: 1440 })
       for (const [name, scene] of [["sequence", seq.scene], ["packet", pkt.scene], ["wardley", war.scene]] as const) {
-        expect(Scene.lint(scene).filter((p) => p.code === "small-target"), name).toEqual([])
+        expect(Array.filter(Scene.lint(scene), (p) => p.code === "small-target"), name).toEqual([])
       }
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
@@ -317,7 +333,7 @@ describe("Style", () => {
         slices: [{ label: "A", value: 1 }],
         look: { rules: [{ ...shared }] }
       }, { look: Look.merge(Look.standard, { rules: [shared] }) })
-      expect(pie.problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual([
+      expect(Array.map(Array.filter(pie.problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
         "",
         "/look/rules/0/set/weight"
       ])
@@ -325,20 +341,20 @@ describe("Style", () => {
       const extInfo = yield* Diagram.draw(Info)({}, {
         look: Look.merge(Look.standard, { types: { info: { rules: [{ when: {}, set: { color: "accent" } }] } } })
       })
-      expect(extInfo.problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual([""])
+      expect(Array.map(Array.filter(extInfo.problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([""])
 
       const chromeOk = yield* Diagram.draw(Info)({
         title: "About",
         look: { rules: [{ when: { role: "title" }, set: { color: "accent" } }] }
       })
-      expect(chromeOk.problems.filter((p) => p.code === "unhonored")).toEqual([])
+      expect(Array.filter(chromeOk.problems, (p) => p.code === "unhonored")).toEqual([])
       expect(mark(chromeOk.scene, "title")?.paint?.fill).toBe("accent")
 
       const chromeBad = yield* Diagram.draw(Info)({
         title: "About",
         look: { rules: [{ when: { role: "title" }, set: { weight: 700 } }] }
       })
-      expect(chromeBad.problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual([
+      expect(Array.map(Array.filter(chromeBad.problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
         "/look/rules/0/set/weight"
       ])
     }).pipe(Effect.provide(Text.layerBuiltin)))
@@ -382,8 +398,12 @@ describe("Style", () => {
       }, { width: 800 })
       expect(mark(tm.scene, "nodes/sec")?.paint?.fill).toBe("danger")
       expect(mark(tm.scene, "nodes/leaf")?.paint?.fill).not.toBe("danger")
-      const secText = tm.scene.marks.find((m) => m._tag === "Text" && m.part === "nodes/sec")
-      const leafText = tm.scene.marks.find((m) => m._tag === "Text" && m.part === "nodes/leaf")
+      const secText = Option.getOrUndefined(
+        Array.findFirst(tm.scene.marks, (m) => m._tag === "Text" && m.part === "nodes/sec")
+      )
+      const leafText = Option.getOrUndefined(
+        Array.findFirst(tm.scene.marks, (m) => m._tag === "Text" && m.part === "nodes/leaf")
+      )
       expect(secText?._tag === "Text" ? secText.font.weight : undefined).toBe(700)
       expect(leafText?._tag === "Text" ? leafText.font.weight : undefined).not.toBe(700)
     }).pipe(Effect.provide(Text.layerBuiltin)))
@@ -392,7 +412,7 @@ describe("Style", () => {
     Effect.gen(function*() {
       const dupRule = { _tag: "Nudge" as const, targets: ["missing"], dx: 1 }
       const cr = Chart.rules({ rules: [dupRule, dupRule] }, [], "pie", ["Nudge"])
-      expect(cr.problems.map((p) => [p.at, p.fix])).toEqual([
+      expect(Array.map(cr.problems, (p) => [p.at, p.fix])).toEqual([
         ["/layout/rules/0", [{ op: "remove", path: "/layout/rules/0" }]],
         ["/layout/rules/1", [{ op: "remove", path: "/layout/rules/1" }]]
       ])
@@ -413,14 +433,14 @@ describe("Style", () => {
         ],
         layout: { rules: [{ _tag: "Nudge", targets: ["s1"], dx: 1 }] }
       }, { width: 1440 })
-      expect(tl.problems.filter((p) => p.code === "unmet")).toEqual([])
+      expect(Array.filter(tl.problems, (p) => p.code === "unmet")).toEqual([])
 
       const warUnmet = yield* Diagram.draw(Wardley)({
         nodes: [{ id: "a", visibility: 50, evolution: 50 }],
         links: [],
         layout: { rules: [{ _tag: "Nudge", targets: ["missing"], dx: 1 }] }
       })
-      expect(warUnmet.problems.find((p) => p.code === "unmet")?.fix).toEqual([{
+      expect(Option.getOrUndefined(Array.findFirst(warUnmet.problems, (p) => p.code === "unmet"))?.fix).toEqual([{
         op: "remove",
         path: "/layout/rules/0"
       }])
@@ -431,7 +451,7 @@ describe("Style", () => {
         edges: [],
         layout: { rules: [{ _tag: "Nudge", targets: ["g"], dx: 1 }] }
       })
-      expect(grpNudge.problems.find((p) => p.code === "unmet")?.fix).toEqual([{
+      expect(Option.getOrUndefined(Array.findFirst(grpNudge.problems, (p) => p.code === "unmet"))?.fix).toEqual([{
         op: "remove",
         path: "/layout/rules/0"
       }])
@@ -440,7 +460,7 @@ describe("Style", () => {
         ...Gantt.guide.example,
         layout: { rules: [{ _tag: "Size", targets: ["missing"], width: 100 }] }
       })
-      const ganttUnmet = gantt.problems.filter((p) => p.code === "unmet" && p.at === "/layout/rules/0")
+      const ganttUnmet = Array.filter(gantt.problems, (p) => p.code === "unmet" && p.at === "/layout/rules/0")
       expect(ganttUnmet).toHaveLength(1)
       expect(ganttUnmet[0]?.fix).toEqual([{ op: "remove", path: "/layout/rules/0" }])
 
@@ -449,6 +469,6 @@ describe("Style", () => {
         edges: [],
         look: { rules: [{ when: { ids: ["a"], state: "focus" }, set: { fill: "danger" } }] }
       })
-      expect(stateProblems.some((p) => p.code === "unknown-field" && p.at.endsWith("/state"))).toBe(true)
+      expect(Array.some(stateProblems, (p) => p.code === "unknown-field" && String.endsWith(p.at, "/state"))).toBe(true)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 })

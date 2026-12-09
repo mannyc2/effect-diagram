@@ -10,7 +10,10 @@ import * as Layout from "effect-diagram/Layout"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 
 /** People and their photos: a node each, with its roles as one compartment when it has any. */
 interface Album {
@@ -29,14 +32,14 @@ const Album: Diagram.Drawable<Album> = {
       type: "album",
       title: undefined,
       description: "People and their photos.",
-      nodes: album.people.map((p) => ({
+      nodes: Array.map(album.people, (p) => ({
         key: `people/${p.id}`,
         id: p.id,
         element: p,
         label: p.name,
         shape: "box",
         image: p.photo,
-        sections: p.roles === undefined ? undefined : [p.roles.map((r) => [r])]
+        sections: p.roles === undefined ? undefined : [Array.map(p.roles, (r) => [r])]
       })),
       edges: [],
       groups: []
@@ -50,7 +53,7 @@ const href = "https://example.test/ada.png"
 const draw = (people: Album["people"]) => Diagram.draw(Album)({ people }).pipe(Effect.provide(Testing.fixedText()))
 
 const byId = (scene: Scene.Scene, id: string) => {
-  const found = scene.marks.find((m) => m.id === id)
+  const found = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
   if (found === undefined) throw new Error(`no mark ${id}`)
   return found
 }
@@ -75,7 +78,10 @@ describe("kit/Graph: a node's picture", () => {
         { id: "left", name: "Ada", photo: { href, position: "left" } },
         { id: "badge", name: "Ada", photo: { href, position: "badge" } }
       ])
-      const [plain, top, left, badge] = ["plain", "top", "left", "badge"].map((id) => rectOf(scene, `people/${id}`))
+      const [plain, top, left, badge] = Array.map(
+        ["plain", "top", "left", "badge"],
+        (id) => rectOf(scene, `people/${id}`)
+      )
       // The look's grid unit is 4 px; a picture is 48 px unless given, 20 as a badge.
       expect(top?.height).toBe((plain?.height ?? 0) + 48 + 4)
       expect(left?.width).toBe((plain?.width ?? 0) + 48 + 8)
@@ -129,18 +135,19 @@ describe("kit/Graph: a node's picture", () => {
         { id: "fill", name: "Ada", photo: { href, position: "fill" } }
       ])
       const { scene } = drawn
-      expect(scene.groups?.map((g) => g.id)).toEqual(["people/top", "people/fill"])
+      expect(Array.map(scene.groups ?? [], (g) => g.id)).toEqual(["people/top", "people/fill"])
       for (const key of ["people/top", "people/fill"]) {
-        const at = scene.marks.flatMap((m, i) => (m.part === key ? [i] : []))
+        const at = Array.flatMap(scene.marks, (m, i) => (m.part === key ? [i] : []))
         expect(at.length).toBeGreaterThan(2)
         expect(at.at(-1)! - at[0]!).toBe(at.length - 1)
-        expect(at.every((i) => scene.marks[i]?.group === key)).toBe(true)
+        expect(Array.every(at, (i) => scene.marks[i]?.group === key)).toBe(true)
       }
-      expect(scene.marks.filter((m) => m.part === "people/plain").every((m) => m.group === undefined)).toBe(true)
-      expect(drawn.problems.filter((p) => p.code === "split-group")).toEqual([])
+      expect(Array.every(Array.filter(scene.marks, (m) => m.part === "people/plain"), (m) => m.group === undefined))
+        .toBe(true)
+      expect(Array.filter(drawn.problems, (p) => p.code === "split-group")).toEqual([])
       const svg = Svg.write(scene)
-      expect(svg.split(`data-group="people/top"`)).toHaveLength(2)
-      expect(svg.split("<image")).toHaveLength(3)
+      expect(String.split(svg, `data-group="people/top"`)).toHaveLength(2)
+      expect(String.split(svg, "<image")).toHaveLength(3)
     }))
 
   it.effect("in a node with compartments is a badge on its corner, said", () =>
@@ -149,7 +156,7 @@ describe("kit/Graph: a node's picture", () => {
       const node = rectOf(drawn.scene, "people/rex")
       const badge = imageOf(drawn.scene, "rex")
       expect([badge.width, badge.x + 10, badge.y + 10]).toEqual([20, node.x + node.width, node.y])
-      expect(drawn.problems.filter((p) => p.code === "unhonored").map((p) => [p.at, p.message])).toEqual([
+      expect(Array.map(Array.filter(drawn.problems, (p) => p.code === "unhonored"), (p) => [p.at, p.message])).toEqual([
         [
           "/people/rex",
           "album draws rex with compartments, so its picture is a badge on its corner, not above its label"

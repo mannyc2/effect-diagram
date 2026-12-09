@@ -2,11 +2,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import type * as Layout from "effect-diagram/Layout"
 import * as Track from "effect-diagram/Track"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 
 // Three lifelines with heads 80 px wide, and a message from the first to the third under them.
 const tracks: Track.Tracks = { x: ["alice", "bob", "carol"], y: ["head", "m1"], gap: { x: 20, y: 10 } }
 const items: ReadonlyArray<Track.Item> = [
-  ...["alice", "bob", "carol"].map((id) => ({ id, x: { on: id }, y: { on: "head" }, width: 80, height: 30 })),
+  ...Array.map(["alice", "bob", "carol"], (id) => ({ id, x: { on: id }, y: { on: "head" }, width: 80, height: 30 })),
   { id: "m1", x: { from: "alice", to: "carol" }, y: { on: "m1" }, width: 400, height: 14 }
 ]
 
@@ -29,7 +31,8 @@ describe("Track.solve", () => {
       { _tag: "Size", targets: ["people/bob"], width: 120 },
       { _tag: "Gap", from: "people/head", to: "people/m1", axis: "y", min: 100 }
     ]
-    const names = (t: Layout.Targets) => ("length" in t ? t : t.ids ?? []).map((id) => id.replace("people/", ""))
+    const names = (t: Layout.Targets) =>
+      Array.map("length" in t ? t : t.ids ?? [], (id) => String.replace(id, "people/", ""))
     const solved = Track.solve(tracks, items, rules, { names })
     expect([...solved.lines.x.keys()]).toEqual(["carol", "bob", "alice"])
     expect(solved.boxes.get("bob")?.width).toBe(120)
@@ -115,7 +118,7 @@ describe("Track.solve", () => {
         { _tag: "Gap", from: "a", to: "b", axis: "x", min: -10 }
       ]
     )
-    expect(unplaced.unmet.map((u) => u.index)).toEqual([0, 1, 2])
+    expect(Array.map(unplaced.unmet, (u) => u.index)).toEqual([0, 1, 2])
     expect(Number.isFinite(unplaced.width)).toBe(true)
   })
 })

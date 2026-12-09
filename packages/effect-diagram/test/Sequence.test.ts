@@ -7,7 +7,11 @@ import * as Text from "effect-diagram/Text"
 import { Sequence } from "effect-diagram/types/sequence"
 import type { Model_ as Model } from "effect-diagram/types/sequence"
 import { mermaid } from "effect-diagram/types/sequence/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/sequence-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -19,7 +23,7 @@ const write = td.writing().succeed
 const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
-const mark = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id)
+const mark = (scene: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
 const { box, codes } = TestDiagram.Asserts
 
 layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
@@ -33,10 +37,10 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
         for (const width of [390, 768, 1440]) {
           const { scene, problems } = yield* draw(read(text), width)
           const at = `#${i} at ${width}`
-          expect(problems.filter((p) => p.severity === "error"), at).toEqual([])
+          expect(Array.filter(problems, (p) => p.severity === "error"), at).toEqual([])
           expect(scene.width * scene.fit.scale, at).toBeLessThanOrEqual(width + 0.5)
-          const sizes = scene.marks.flatMap((m) => (m._tag === "Text" ? [m.font.size * scene.fit.scale] : []))
-          expect(Math.min(...sizes), at).toBeGreaterThanOrEqual(12)
+          const sizes = Array.flatMap(scene.marks, (m) => (m._tag === "Text" ? [m.font.size * scene.fit.scale] : []))
+          expect(Number.ReducerMin.combineAll(sizes), at).toBeGreaterThanOrEqual(12)
           if (scene.fit.form !== "wide") expect(codes(problems), at).toContain("form-changed")
         }
       }
@@ -45,7 +49,9 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
   it("reads and writes all 26 arrows", () => {
     const arrows = ["->", "-->", "->>", "-->>", "<<->>", "<<-->>", "-x", "--x", "-)", "--)", "-|\\", "-|/", "-\\\\"]
     const all = [...arrows, "-//", "--|\\", "--|/", "--\\\\", "--//", "/|-", "\\|-", "//-", "\\\\-", "/|--", "\\|--"]
-    const text = `sequenceDiagram\n${[...all, "//--", "\\\\--"].map((a, i) => `  A${a}B: m${i}`).join("\n")}`
+    const text = `sequenceDiagram\n${
+      Array.join(Array.map([...all, "//--", "\\\\--"], (a, i) => `  A${a}B: m${i}`), "\n")
+    }`
     const { model, problems } = reading.succeed(text)
     expect(problems).toEqual([])
     expect(model.steps.slice(0, 2)).toEqual([
@@ -75,7 +81,7 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
   end
 `
     const model = read(text)
-    expect(model.steps.map((s) => [s.type, "id" in s ? s.id : undefined, s.in])).toEqual([
+    expect(Array.map(model.steps, (s) => [s.type, "id" in s ? s.id : undefined, s.in])).toEqual([
       ["alt", "alt1", undefined],
       ["message", undefined, "alt1"],
       ["loop", "loop1", "alt1"],
@@ -130,7 +136,10 @@ sequenceDiagram
     expect(model.boxes).toEqual([{ id: "box1", label: "Front", color: "Aqua" }])
     expect(model).toMatchObject({ title: "Pay", options: { mirror: true }, layout: { routes: "orthogonal" } })
     expect(
-      model.steps.map((s) => (s.type === "message" ? [s.activate, s.deactivate, s.connect, s.create, s.destroy] : []))
+      Array.map(
+        model.steps,
+        (s) => (s.type === "message" ? [s.activate, s.deactivate, s.connect, s.create, s.destroy] : [])
+      )
     )
       .toEqual([
         [true, undefined, undefined, undefined, undefined],
@@ -142,7 +151,7 @@ sequenceDiagram
   })
 
   it("reports lines it cannot read with their span, and what Mermaid cannot hold as lossy", () => {
-    const at = (text: string) => readAll(text).problems.map((p) => [p.message, p.span])
+    const at = (text: string) => Array.map(readAll(text).problems, (p) => [p.message, p.span])
     expect(at("sequenceDiagram\n  A->>B: ok\n  A=>B: no")[0]).toEqual([
       "line 3: does not read: A=>B: no",
       { line: 3, column: 3, endLine: 3, endColumn: 11 }
@@ -163,7 +172,7 @@ sequenceDiagram
         in: "again"
       }]
     })
-    expect(problems.map((p) => p.message)).toEqual([
+    expect(Array.map(problems, (p) => p.message)).toEqual([
       "box ids are made from their order; front is read back as box1",
       "box front stands in two places; written as two boxes",
       "box ids are made from their order; front is read back as box1",
@@ -206,8 +215,8 @@ sequenceDiagram
       ]
     ]
     for (const [input, code, at] of cases) {
-      const found = problems(input).filter((p) => p.severity === "error")
-      expect(found.map((p) => [p.code, p.at])).toEqual([[code, at]])
+      const found = Array.filter(problems(input), (p) => p.severity === "error")
+      expect(Array.map(found, (p) => [p.code, p.at])).toEqual([[code, at]])
       const fix = found[0]?.fix
       if (fix !== undefined) expect(Patch.applyUnknown(Sequence)(input, fix)._tag, code).toBe("Success")
     }
@@ -226,10 +235,11 @@ sequenceDiagram
         "collections",
         "queue"
       ] as const
-      const all = (yield* draw({ participants: kinds.map((kind) => ({ id: kind, kind })), steps: [] })).scene
+      const all = (yield* draw({ participants: Array.map(kinds, (kind) => ({ id: kind, kind })), steps: [] })).scene
       for (const k of kinds) expect(mark(all, `participants/${k}.label`), k).toBeDefined()
-      const bottoms = kinds.map((k) =>
-        Math.round(box(all, `participants/${k}`).y + box(all, `participants/${k}`).height)
+      const bottoms = Array.map(
+        kinds,
+        (k) => Math.round(box(all, `participants/${k}`).y + box(all, `participants/${k}`).height)
       )
       expect(new Set(bottoms).size).toBe(1)
       const bars = (yield* draw(
@@ -241,15 +251,16 @@ sequenceDiagram
       const numbered = yield* draw(
         read("sequenceDiagram\n  autonumber 10 5\n  A->>B: one\n  B->>A: two\n  autonumber off\n  A->>B: x")
       )
-      const labels = numbered.scene.marks.flatMap((
+      const labels = Array.flatMap(numbered.scene.marks, (
         m
-      ) => (m._tag === "Text" && m.id.endsWith(".number.label") ? m.lines : []))
+      ) => (m._tag === "Text" && String.endsWith(m.id, ".number.label") ? m.lines : []))
       expect(labels).toEqual(["10", "15"])
       const crossing = yield* draw(
         read("sequenceDiagram\n  participant A\n  participant B\n  participant C\n  A->>C: from A to C over B")
       )
-      const [above, below, words] = ["participants/B.line", "participants/B.line2", "steps/A->C.label"].map((id) =>
-        box(crossing.scene, id)
+      const [above, below, words] = Array.map(
+        ["participants/B.line", "participants/B.line2", "steps/A->C.label"],
+        (id) => box(crossing.scene, id)
       )
       // Within a line's half width: bounds take in the stroke.
       expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThanOrEqual((words?.y ?? 0) + 1)
@@ -306,10 +317,10 @@ sequenceDiagram
     () =>
       Effect.gen(function*() {
         const at260 = (yield* draw(read(docs[32] ?? ""), 260)).scene
-        const words = at260.marks.filter((m) =>
-          m._tag === "Text" && m.id.startsWith("steps/") && m.id.endsWith(".label")
-        )
-        const bars = at260.marks.filter((m) => m._tag === "Rect" && /\.bar\d*(\.\d+)?$/.test(m.id))
+        const words = Array.filter(at260.marks, (m) =>
+          m._tag === "Text" && String.startsWith(m.id, "steps/") && String.endsWith(m.id, ".label"))
+        const bars = Array.filter(at260.marks, (m) =>
+          m._tag === "Rect" && /\.bar\d*(\.\d+)?$/.test(m.id))
         for (const w of words) {
           for (const b of bars) {
             const [p, q] = [Scene.bounds([w]), Scene.bounds([b])]
@@ -359,7 +370,7 @@ sequenceDiagram
       expect(codes(elk.problems)).toContain("unknown-engine")
       const hidden = yield* draw({ ...four, options: { hideUnused: true } })
       expect(mark(hidden.scene, "participants/C")).toBeUndefined()
-      expect(hidden.problems.filter((p) => p.code === "omitted").map((p) => [p.severity, p.at])).toEqual([
+      expect(Array.map(Array.filter(hidden.problems, (p) => p.code === "omitted"), (p) => [p.severity, p.at])).toEqual([
         ["warning", "/participants/C"]
       ])
     }))
@@ -371,7 +382,7 @@ sequenceDiagram
         const m = read(
           "sequenceDiagram\n  actor a as Alice\n  participant b as Bob\n  a->>b: Hi\n  Note over a: thinks"
         )
-        const steps = m.steps.map((s, i) => (i === 0 ? { ...s, id: "m1" } : s))
+        const steps = Array.map(m.steps, (s, i) => (i === 0 ? { ...s, id: "m1" } : s))
         const { scene, problems } = yield* draw({
           ...m,
           steps,
@@ -390,15 +401,17 @@ sequenceDiagram
           [3, 3]
         ])
         expect(paint("steps/m1.head")?.fill).toBe("danger")
-        expect(scene.marks.filter((k) => k.part === "steps/#1")).toEqual([])
-        expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/1/set/head"])
+        expect(Array.filter(scene.marks, (k) => k.part === "steps/#1")).toEqual([])
+        expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
+          "/look/rules/1/set/head"
+        ])
       })
   )
 
   it("keeps Branch.in required, avoids duplicate fixes on dangling in, tracks alt/else activations, rejects self create/deactivate, and keys duplicate steps by index", () => {
     const two = [{ id: "a" }, { id: "b" }]
     const errors = (steps: ReadonlyArray<unknown>) =>
-      Diagram.problems(Sequence)({ participants: two, steps }).filter((p) => p.severity === "error")
+      Array.filter(Diagram.problems(Sequence)({ participants: two, steps }), (p) => p.severity === "error")
 
     // Split Branch with no open block must NOT emit a remove fix on required `in`.
     const splitBranch = errors([
@@ -406,7 +419,7 @@ sequenceDiagram
       { type: "message", from: "a", to: "b" },
       { type: "else", in: "alt1" }
     ])
-    expect(splitBranch.map((p) => [p.code, p.fix])).toEqual([["sequence/split-block", undefined]])
+    expect(Array.map(splitBranch, (p) => [p.code, p.fix])).toEqual([["sequence/split-block", undefined]])
 
     // Split Branch inside an incompatible open block (`loop`) gets no incompatible replace fix and no wrong-branch duplicate.
     const badRetarget = errors([
@@ -414,7 +427,7 @@ sequenceDiagram
       { type: "loop", id: "l1" },
       { type: "else", in: "alt1" }
     ])
-    expect(badRetarget.map((p) => [p.code, p.fix])).toEqual([["sequence/split-block", undefined]])
+    expect(Array.map(badRetarget, (p) => [p.code, p.fix])).toEqual([["sequence/split-block", undefined]])
 
     // Split Branch inside a compatible open block (`alt2`) retargets cleanly.
     const goodRetarget = errors([
@@ -429,15 +442,16 @@ sequenceDiagram
       { type: "alt", id: "alt1" },
       { type: "message", from: "a", to: "b", in: "alt2" }
     ])
-    expect(dangling.filter((p) => p.at === "/steps/a->b/in" && p.fix !== undefined).map((p) => p.code)).toEqual([
-      "dangling-ref"
-    ])
+    expect(Array.map(Array.filter(dangling, (p) => p.at === "/steps/a->b/in" && p.fix !== undefined), (p) => p.code))
+      .toEqual([
+        "dangling-ref"
+      ])
     // Existing non-block step in `in` emits `sequence/not-a-block` WITH its safe fix and no `dangling-ref`.
     const nonBlock = errors([
       { type: "message", id: "m1", from: "a", to: "b" },
       { type: "message", from: "b", to: "a", in: "m1" }
     ])
-    expect(nonBlock.map((p) => [p.code, p.fix !== undefined])).toEqual([["sequence/not-a-block", true]])
+    expect(Array.map(nonBlock, (p) => [p.code, p.fix !== undefined])).toEqual([["sequence/not-a-block", true]])
 
     // Branch-aware activation: deactivating in both `alt` and `else` is valid; deactivating again after is invalid.
     const branchedOk = errors([
@@ -456,11 +470,11 @@ sequenceDiagram
       { type: "message", from: "b", to: "a", deactivate: true, in: "alt1" },
       { type: "message", from: "b", to: "a", deactivate: true }
     ])
-    expect(branchedOver.map((p) => p.code)).toEqual(["sequence/inactive"])
+    expect(Array.map(branchedOver, (p) => p.code)).toEqual(["sequence/inactive"])
 
     // Self-message with create + activate + deactivate fails both self-create and inactive deactivate.
     const self = errors([{ type: "message", from: "a", to: "a", create: true, activate: true, deactivate: true }])
-    expect(self.map((p) => [p.code, p.at])).toEqual([
+    expect(Array.map(self, (p) => [p.code, p.at])).toEqual([
       ["sequence/created-twice", "/steps/a->a/create"],
       ["sequence/inactive", "/steps/a->a/deactivate"]
     ])
@@ -470,7 +484,7 @@ sequenceDiagram
       { type: "message", id: "s1", from: "a", to: "b" },
       { type: "message", id: "s1", from: "b", to: "a", deactivate: true }
     ])
-    const inactive = dup.find((p) => p.code === "sequence/inactive")
+    const inactive = Option.getOrUndefined(Array.findFirst(dup, (p) => p.code === "sequence/inactive"))
     expect(inactive?.fix?.[0]?.path).toBe("/steps/1/deactivate")
   })
 })

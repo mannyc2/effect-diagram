@@ -6,12 +6,25 @@
  * The violations there are today are listed in `KNOWN`, each with the plan phase that removes it. The list only
  * shrinks: a violation not on it fails the test, and so does an entry that no longer occurs, until it is deleted.
  */
-import { describe, expect, it } from "@effect/vitest"
-import * as fs from "node:fs"
-import * as path from "node:path"
+import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
+import { describe, expect, layer } from "@effect/vitest"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as Record from "effect/Record"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 
-const ROOT = path.resolve(import.meta.dirname, "../../../..")
-const SRC = path.join(ROOT, "packages/effect-diagram/src")
+/** The repository's root, and the library's sources under it. */
+const places = Effect.gen(function*() {
+  const path = yield* Path.Path
+  const root = path.resolve(import.meta.dirname, "../../../..")
+  return { root, src: path.join(root, "packages/effect-diagram/src") }
+})
 
 type Group =
   | "doc"
@@ -92,19 +105,33 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
 const KNOWN: Readonly<Record<string, string>> = {}
 
 /** Every TypeScript file under a folder, but dependencies and build output. */
-const walk = (dir: string): ReadonlyArray<string> =>
-  fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.name === "node_modules" || e.name === "dist"
-      ? []
-      : e.isDirectory()
-      ? walk(path.join(dir, e.name))
-      : e.name.endsWith(".ts")
-      ? [path.join(dir, e.name)]
-      : []
-  )
+const walk = (
+  dir: string
+): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const found = yield* Effect.forEach(
+      yield* fs.readDirectoryEntries(dir),
+      (e) =>
+        e.name === "node_modules" || e.name === "dist"
+          ? Effect.succeed(Array.empty<string>())
+          : e.type === "Directory"
+          ? walk(path.join(dir, e.name))
+          : Effect.succeed(String.endsWith(e.name, ".ts") ? Array.of(path.join(dir, e.name)) : Array.empty<string>()),
+      { concurrency: 1 }
+    )
+    return Array.flatten(found)
+  })
 
-const files = walk(SRC).map((f) => path.relative(SRC, f).split(path.sep).join("/")).sort()
-const groupOf = (file: string): Group | undefined => PLACES.find(([, re]) => re.test(file))?.[0]
+/** The files under `src/`, as paths from it with `/` between folders, sorted. */
+const listed = Effect.gen(function*() {
+  const path = yield* Path.Path
+  const { src } = yield* places
+  return Array.map(yield* walk(src), (f) => Array.join(String.split(path.relative(src, f), path.sep), "/")).sort()
+})
+
+const groupOf = (file: string): Group | undefined =>
+  Option.getOrUndefined(Array.findFirst(PLACES, ([, re]) => re.test(file)))?.[0]
 
 /**
  * What joins the strict lint set whole (LAY-07): a group, but for the types, which join a type at a time. A type is
@@ -112,44 +139,81 @@ const groupOf = (file: string): Group | undefined => PLACES.find(([, re]) => re.
  */
 const unitOf = (file: string): string | undefined => {
   const group = groupOf(file)
-  return group === "types" && file.startsWith("types/") ? file.split("/").slice(0, 2).join("/") : group
+  return group === "types" && String.startsWith(file, "types/")
+    ? Array.join(String.split(file, "/").slice(0, 2), "/")
+    : group
 }
 
 /** Code without its comments, so an import written in a doc comment is not one. */
 const code = (text: string): string =>
-  text.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => !l.trimStart().startsWith("//")).join("\n")
-
-/** The files under `src/` a file imports: static, type-only, re-exported and dynamic imports alike. */
-const importsOf = (file: string): ReadonlyArray<string> =>
-  [
-    ...code(fs.readFileSync(path.join(SRC, file), "utf8")).matchAll(
-      /(?:\bfrom\s+|\bimport\s*\(\s*|^import\s+)"(\.{1,2}\/[^"]+)"/gm
-    )
-  ].map((m) => path.posix.normalize(path.posix.join(path.posix.dirname(file), m[1]!)))
-
-/** The strict lint set: the `files` globs of the last override of .oxlintrc.json (LAY-07, PAT-04). */
-const strictGlobs = (): ReadonlyArray<string> => {
-  const text = fs.readFileSync(path.join(ROOT, ".oxlintrc.json"), "utf8")
-  const json = text.split("\n").filter((l) => !l.trimStart().startsWith("//")).join("\n").replace(/,(\s*[}\]])/g, "$1")
-  const config: { readonly overrides: ReadonlyArray<{ readonly files: ReadonlyArray<string> }> } = JSON.parse(json)
-  return config.overrides.at(-1)?.files ?? []
-}
-
-/** A glob as a regular expression: `{a,b}` alternatives, `*` inside a folder, `**` across folders. */
-const globRe = (glob: string): RegExp =>
-  new RegExp(
-    `^${
-      glob
-        .replace(/[.+^$()|[\]\\]/g, "\\$&")
-        .replace(/\{([^}]*)\}/g, (_, alts: string) => `(?:${alts.split(",").join("|")})`)
-        .replace(/\*\*\//g, "<globstar>")
-        .replace(/\*/g, "[^/]*")
-        .replace(/<globstar>/g, "(?:.*/)?")
-    }$`
+  Array.join(
+    Array.filter(String.split(String.replace(text, /\/\*[\s\S]*?\*\//g, ""), "\n"), (l) =>
+      !String.startsWith(String.trimStart(l), "//")),
+    "\n"
   )
 
+/**
+ * The files under `src/`, and for each the files under `src/` it imports: static, type-only, re-exported and dynamic
+ * imports alike.
+ */
+const graph = Effect.gen(function*() {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const { src } = yield* places
+  const files = yield* listed
+  const imports = yield* Effect.forEach(
+    files,
+    (file) =>
+      Effect.map(fs.readFileString(path.join(src, file)), (text) =>
+        Array.map(
+          [...String.matchAll(code(text), /(?:\bfrom\s+|\bimport\s*\(\s*|^import\s+)"(\.{1,2}\/[^"]+)"/gm)],
+          (m) => path.normalize(path.join(path.dirname(file), m[1]!))
+        )),
+    { concurrency: 16 }
+  )
+  const byFile = new Map(Array.zip(files, imports))
+  return { files, importsOf: (file: string): ReadonlyArray<string> => byFile.get(file) ?? [] }
+})
+
+/** The `files` globs of each override of .oxlintrc.json, read as JSON once its comment lines and trailing commas go. */
+const Config = Schema.fromJsonString(
+  Schema.Struct({ overrides: Schema.Array(Schema.Struct({ files: Schema.Array(Schema.String) })) })
+)
+
+/** The strict lint set: the `files` globs of the last override of .oxlintrc.json (LAY-07, PAT-04). */
+const strictGlobs = Effect.gen(function*() {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const { root } = yield* places
+  const text = yield* fs.readFileString(path.join(root, ".oxlintrc.json"))
+  const json = String.replace(
+    Array.join(Array.filter(String.split(text, "\n"), (l) => !String.startsWith(String.trimStart(l), "//")), "\n"),
+    /,(\s*[}\]])/g,
+    "$1"
+  )
+  const config = yield* Schema.decodeEffect(Config)(json)
+  return config.overrides.at(-1)?.files ?? []
+})
+
+/** A glob as a regular expression: `{a,b}` alternatives, `*` inside a folder, `**` across folders. */
+const globRe = (glob: string): RegExp => {
+  const escaped = String.replace(glob, /[.+^$()|[\]\\]/g, "\\$&")
+  // pattern-exception: PAT-04 — each `{a,b}` becomes the alternation of its parts (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const alternatives = escaped.replace(
+    /\{([^}]*)\}/g,
+    (_, alts: string) => `(?:${Array.join(String.split(alts, ","), "|")})`
+  )
+  const stars = String.replace(
+    String.replace(String.replace(alternatives, /\*\*\//g, "<globstar>"), /\*/g, "[^/]*"),
+    /<globstar>/g,
+    "(?:.*/)?"
+  )
+  return new RegExp(`^${stars}$`)
+}
+
 /** Each violation, with the imports behind it. */
-const violations = (): ReadonlyMap<string, ReadonlyArray<string>> => {
+const violations = (
+  { files, importsOf }: Effect.Success<typeof graph>
+): ReadonlyMap<string, ReadonlyArray<string>> => {
   const found = new Map<string, Array<string>>()
   const add = (key: string, where: string) => found.set(key, [...(found.get(key) ?? []), where])
   for (const file of files) {
@@ -159,59 +223,93 @@ const violations = (): ReadonlyMap<string, ReadonlyArray<string>> => {
       const to = groupOf(target)
       if (to === undefined || to === from) continue
       if (!MAY[from].includes(to)) add(`LAY-02 ${from} -> ${to}`, `${file} -> ${target}`)
-      if (target.startsWith("internal/")) add(`LAY-05 ${from} -> ${to}`, `${file} -> ${target}`)
+      if (String.startsWith(target, "internal/")) add(`LAY-05 ${from} -> ${to}`, `${file} -> ${target}`)
     }
   }
   return found
 }
 
 describe("the layers (docs/layout.md)", () => {
-  it("places every file under src/ in a group (LAY-02, LAY-04)", () => {
-    expect(files.filter((f) => f !== "index.ts" && groupOf(f) === undefined)).toEqual([])
-  })
+  layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
+    it.effect("places every file under src/ in a group (LAY-02, LAY-04)", () =>
+      Effect.gen(function*() {
+        const files = yield* listed
+        expect(Array.filter(files, (f) => f !== "index.ts" && groupOf(f) === undefined)).toEqual([])
+      }))
 
-  it("resolves every relative import to a file under src/", () => {
-    const missing = files.flatMap((f) => importsOf(f).filter((t) => !files.includes(t)).map((t) => `${f} -> ${t}`))
-    expect(missing).toEqual([])
-  })
+    it.effect("resolves every relative import to a file under src/", () =>
+      Effect.gen(function*() {
+        const { files, importsOf } = yield* graph
+        const missing = Array.flatMap(
+          files,
+          (f) => Array.map(Array.filter(importsOf(f), (t) => !files.includes(t)), (t) => `${f} -> ${t}`)
+        )
+        expect(missing).toEqual([])
+      }))
 
-  it("imports across groups only as LAY-02 and LAY-05 allow, but for the known violations", () => {
-    const found = violations()
-    const where = [...found].filter(([key]) => !(key in KNOWN)).flatMap(([key, at]) => at.map((a) => `${key}: ${a}`))
-    expect([...found.keys()].sort(), where.join("\n")).toEqual(Object.keys(KNOWN).sort())
-  })
+    it.effect("imports across groups only as LAY-02 and LAY-05 allow, but for the known violations", () =>
+      Effect.gen(function*() {
+        const found = violations(yield* graph)
+        const where = Array.flatMap(
+          Array.filter([...found], ([key]) => !(key in KNOWN)),
+          ([key, at]: readonly [string, ReadonlyArray<string>]) => Array.map(at, (a) => `${key}: ${a}`)
+        )
+        expect([...found.keys()].sort(), Array.join(where, "\n")).toEqual(Record.keys(KNOWN).sort())
+      }))
 
-  it("keeps src/index.ts to namespace re-exports (LAY-03)", () => {
-    const lines = code(fs.readFileSync(path.join(SRC, "index.ts"), "utf8")).split("\n").filter((l) => l.trim() !== "")
-    expect(lines.filter((l) => !/^export \* as \w+ from "\.\/\w+\.ts"$/.test(l))).toEqual([])
-  })
+    it.effect("keeps src/index.ts to namespace re-exports (LAY-03)", () =>
+      Effect.gen(function*() {
+        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const { src } = yield* places
+        const lines = Array.filter(
+          String.split(code(yield* fs.readFileString(path.join(src, "index.ts"))), "\n"),
+          (l) => String.trim(l) !== ""
+        )
+        expect(Array.filter(lines, (l) => !/^export \* as \w+ from "\.\/\w+\.ts"$/.test(l))).toEqual([])
+      }))
 
-  it("gives every pattern-exception comment a rule and a reason (docs/layout.md, docs/patterns.md)", () => {
-    // A rule and a reason; never LAY-06 or LAY-08, which take no exceptions; PAT-04 names its measurement, or the
-    // operation Effect has no form of.
-    const lawful = (line: string) =>
-      /\/\/ pattern-exception: (PAT|LAY)-\d+ — \S/.test(line) &&
-      !/pattern-exception: LAY-0[68]\b/.test(line) &&
-      (!line.includes("pattern-exception: PAT-04") || /\((bench|no Effect form): [^)]+\)/.test(line))
-    const sources = ["packages", "apps", "bench"].flatMap((d) => walk(path.join(ROOT, d)))
-    const bad = sources.flatMap((f) =>
-      fs.readFileSync(f, "utf8").split("\n").flatMap((line, i) =>
-        /\/\/\s*pattern-exception\b/.test(line) && !lawful(line) ? [`${path.relative(ROOT, f)}:${i + 1}`] : []
-      )
-    )
-    expect(bad).toEqual([])
-  })
+    it.effect("gives every pattern-exception comment a rule and a reason (docs/layout.md, docs/patterns.md)", () =>
+      Effect.gen(function*() {
+        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const { root } = yield* places
+        // A rule and a reason; never LAY-06 or LAY-08, which take no exceptions; PAT-04 names its measurement, or the
+        // operation Effect has no form of.
+        const lawful = (line: string) =>
+          /\/\/ pattern-exception: (PAT|LAY)-\d+ — \S/.test(line) &&
+          !/pattern-exception: LAY-0[68]\b/.test(line) &&
+          (!String.includes(line, "pattern-exception: PAT-04") || /\((bench|no Effect form): [^)]+\)/.test(line))
+        const sources = Array.flatten(
+          yield* Effect.forEach(["packages", "apps", "bench"], (d) => walk(path.join(root, d)), { concurrency: 1 })
+        )
+        const bad = Array.flatten(
+          yield* Effect.forEach(sources, (f) =>
+            Effect.map(fs.readFileString(f), (text) =>
+              Array.flatMap(
+                String.split(text, "\n"),
+                (line, i) =>
+                  /\/\/\s*pattern-exception\b/.test(line) && !lawful(line) ? [`${path.relative(root, f)}:${i + 1}`] : []
+              )), { concurrency: 16 })
+        )
+        expect(bad).toEqual([])
+      }))
 
-  it("puts a group, or a type, on the strict lint set whole or not at all (LAY-07, PAT-04)", () => {
-    const library = strictGlobs().filter((g) => g.startsWith("packages/effect-diagram/src/")).map(globRe)
-    const strict = (file: string) => library.some((re) => re.test(`packages/effect-diagram/src/${file}`))
-    const units = [...new Set(files.flatMap((f) => unitOf(f) ?? []))]
-    const partial = units.flatMap((u) => {
-      const own = files.filter((f) => unitOf(f) === u)
-      return own.some(strict) ? own.filter((f) => !strict(f)).map((f) => `${u}: ${f}`) : []
-    })
-    expect(partial).toEqual([])
-    // A glob that names no file is a typo, or a file since moved.
-    expect(library.filter((re) => !files.some((f) => re.test(`packages/effect-diagram/src/${f}`)))).toEqual([])
+    it.effect("puts a group, or a type, on the strict lint set whole or not at all (LAY-07, PAT-04)", () =>
+      Effect.gen(function*() {
+        const files = yield* listed
+        const library = Array.map(
+          Array.filter(yield* strictGlobs, (g) => String.startsWith(g, "packages/effect-diagram/src/")),
+          globRe
+        )
+        const strict = (file: string) => Array.some(library, (re) => re.test(`packages/effect-diagram/src/${file}`))
+        const units = [...new Set(Array.flatMap(files, (f) => Option.toArray(Option.fromUndefinedOr(unitOf(f)))))]
+        const partial = Array.flatMap(units, (u) => {
+          const own = Array.filter(files, (f) => unitOf(f) === u)
+          return Array.some(own, strict) ? Array.map(Array.filter(own, (f) => !strict(f)), (f) => `${u}: ${f}`) : []
+        })
+        expect(partial).toEqual([])
+        // A glob that names no file is a typo, or a file since moved.
+        expect(Array.filter(library, (re) => !Array.some(files, (f) => re.test(`packages/effect-diagram/src/${f}`))))
+          .toEqual([])
+      }))
   })
 })

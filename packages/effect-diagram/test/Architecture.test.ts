@@ -7,8 +7,12 @@ import * as Testing from "effect-diagram/testing"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import type { Model_ as Model } from "effect-diagram/types/architecture"
 import { mermaid } from "effect-diagram/types/architecture/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import docs from "./corpus/architecture-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -16,22 +20,22 @@ const td = new TestDiagram.Asserts(ArchitectureDiagram, mermaid)
 const reading = td.reading()
 const read = (text: string): Model => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440, layout: Model["layout"] = undefined) =>
+const draw = (model: Model, width = 1440, layout?: Model["layout"]) =>
   td.drawing().succeedEffect({ ...model, ...(layout && { layout }) }, { width })
 const laws = td.laws()
 const centre = (scene: Scene.Scene, id: string) => {
-  const b = Scene.bounds(scene.marks.filter((m) => m.id === id))
+  const b = Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
   return [b.x + b.width / 2, b.y + b.height / 2] as const
 }
 /** Each line that runs through a label other than its own. */
 const crossings = (scene: Scene.Scene): Array<string> => {
-  const texts = scene.marks.filter((m) => m._tag === "Text")
-  return scene.marks.flatMap((l) => {
-    if (l._tag !== "Path" || l.role !== "edge" || l.id.includes("#")) return []
-    const at = Array.from({ length: 97 }, (_, i) => Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
-    return texts.flatMap((t) => {
+  const texts = Array.filter(scene.marks, (m) => m._tag === "Text")
+  return Array.flatMap(scene.marks, (l) => {
+    if (l._tag !== "Path" || l.role !== "edge" || String.includes(l.id, "#")) return []
+    const at = globalThis.Array.from({ length: 97 }, (_, i) => Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
+    return Array.flatMap(texts, (t) => {
       const b = Scene.bounds([t])
-      const inside = at.some((p) => p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height)
+      const inside = Array.some(at, (p) => p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height)
       return t.part !== l.part && inside ? [`${l.id} x ${t.id}`] : []
     })
   })
@@ -86,12 +90,12 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       "architecture-beta\n  service a\n  service b\n  a:L{group} -- R:b",
       "architecture-beta\n  group"
     ]
-    expect(refused.filter((text) => Result.isSuccess(Mermaid.read([mermaid])(text)))).toEqual([])
+    expect(Array.filter(refused, (text) => Result.isSuccess(Mermaid.read([mermaid])(text)))).toEqual([])
   })
 
   it("reports an align that names no part as a dangling reference, as check, problems and salvage do any", () => {
     const said = (problems: ReadonlyArray<{ code: string; severity: string; at: string }>) =>
-      problems.map((p) => `${p.code} ${p.severity} ${p.at}`)
+      Array.map(problems, (p) => `${p.code} ${p.severity} ${p.at}`)
     const refused = (r: Result.Result<unknown, { readonly reason: Problem.DiagramError["reason"] }>) =>
       Result.isFailure(r) && r.failure.reason._tag === "Invalid" ? said(r.failure.reason.problems) : []
     const text = "architecture-beta\n  service a(server)[A]\n  service b(database)[B]\n  a:R --> L:b\n  align row a zz"
@@ -119,7 +123,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
     expect(Diagram.problems(ArchitectureDiagram)({ ...model, layout: named })).toEqual([])
     // With no part to retarget to, the fix removes the align.
     const alone = { services: [], edges: [], layout: { rules: [{ _tag: "Align", targets: ["x", "y"], axis: "x" }] } }
-    expect(Diagram.problems(ArchitectureDiagram)(alone).map((p) => p.fix?.[0]?.path)).toEqual([
+    expect(Array.map(Diagram.problems(ArchitectureDiagram)(alone), (p) => p.fix?.[0]?.path)).toEqual([
       "/layout/rules/0",
       "/layout/rules/0"
     ])
@@ -129,7 +133,8 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
     Effect.gen(function*() {
       // On the stress engine, which puts each part at its pin and runs its lines straight (the grid routes round parts,
       // and the manual engine's lines go round them too).
-      const at = (y: number) => [40, 160, 280].map((x, i) => ({ _tag: "Pin" as const, part: "abc".charAt(i), x, y }))
+      const at = (y: number) =>
+        Array.zipWith(["a", "b", "c"], [40, 160, 280], (part, x) => ({ _tag: "Pin" as const, part, x, y }))
       const model = (b: number): Model => ({
         services: [
           { id: "a", icon: "server", label: "A" },
@@ -139,10 +144,10 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
         edges: [{ from: "a", fromSide: "right", to: "c", toSide: "left", arrow: "to" }],
         layout: {
           engine: "stress",
-          rules: [...at(40).filter((r) => r.part !== "b"), ...at(b).filter((r) => r.part === "b")]
+          rules: [...Array.filter(at(40), (r) => r.part !== "b"), ...Array.filter(at(b), (r) => r.part === "b")]
         }
       })
-      const said = (yield* draw(model(40))).problems.map((p) => [p.code, p.at, p.related])
+      const said = Array.map((yield* draw(model(40))).problems, (p) => [p.code, p.at, p.related])
       expect(said).toEqual([["overlap", "/edges/a->c", ["services/b"]]])
       // Out of the line's way, b is no stop on it, and nothing is said.
       expect((yield* draw(model(200))).problems).toEqual([])
@@ -152,7 +157,10 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
     Effect.gen(function*() {
       // #0: db:L -- R:server puts the server left of the database, disk1:T -- B:server the disk under the server.
       const { scene } = yield* draw(read(docs[0] ?? ""))
-      const [server, db, disk1] = ["services/server", "services/db", "services/disk1"].map((id) => centre(scene, id))
+      const [server, db, disk1] = Array.map(
+        ["services/server", "services/db", "services/disk1"],
+        (id) => centre(scene, id)
+      )
       expect(server?.[0]).toBeLessThan(db?.[0] ?? NaN)
       expect(server?.[1]).toBeCloseTo(db?.[1] ?? NaN)
       expect(disk1?.[0]).toBeCloseTo(server?.[0] ?? NaN)
@@ -165,8 +173,10 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       for (const width of [390, 768, 1440]) {
         for (const [i, text] of docs.entries()) {
           const drawn = yield* draw(read(text), width)
-          const said = drawn.problems.filter((p) => !["unknown-shape", "wrapped"].includes(p.code))
-          found.push(...[...crossings(drawn.scene), ...said.map((p) => p.code)].map((s) => `#${i}@${width} ${s}`))
+          const said = Array.filter(drawn.problems, (p) => !["unknown-shape", "wrapped"].includes(p.code))
+          found.push(
+            ...Array.map([...crossings(drawn.scene), ...Array.map(said, (p) => p.code)], (s) => `#${i}@${width} ${s}`)
+          )
         }
       }
       expect(found).toEqual([])
@@ -175,26 +185,27 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
   it.effect("draws icons in squares, a pack's icon the look lacks as a card, reported, and junctions as dots", () =>
     Effect.gen(function*() {
       const { problems, scene } = yield* draw(read(docs[5] ?? ""))
-      expect(problems.map((p) => [p.code, p.severity, p.at])).toEqual([
+      expect(Array.map(problems, (p) => [p.code, p.severity, p.at])).toEqual([
         ["unknown-shape", "warning", "/services/db/icon"],
         ["unknown-shape", "warning", "/services/disk1/icon"],
         ["unknown-shape", "warning", "/services/disk2/icon"],
         ["unknown-shape", "warning", "/services/server/icon"],
         ["unknown-shape", "warning", "/groups/api/icon"]
       ])
-      expect(scene.marks.some((m) => m.id === "groups/api#icon0")).toBe(true)
+      expect(Array.some(scene.marks, (m) => m.id === "groups/api#icon0")).toBe(true)
       // #4: both lines through a junction meet at its dot, from opposite sides.
       const four = (yield* draw(read(docs[4] ?? ""))).scene
       const dot = centre(four, "junctions/junctionCenter")
-      const ends = ["edges/left_disk->junctionCenter", "edges/junctionCenter->junctionRight"].map((id) => {
-        const m = four.marks.find((k) => k.id === id)
+      const ends = Array.map(["edges/left_disk->junctionCenter", "edges/junctionCenter->junctionRight"], (id) => {
+        const m = Option.getOrUndefined(Array.findFirst(four.marks, (k) => k.id === id))
         const p = m?._tag === "Path" ? m.outline.points : []
-        return id.endsWith("junctionCenter") ? [p.at(-2), p.at(-1)] : [p[0], p[1]]
+        return String.endsWith(id, "junctionCenter") ? [p.at(-2), p.at(-1)] : [p[0], p[1]]
       })
-      expect(ends.map(([x, y]) => [Math.abs((x ?? 0) - dot[0]) <= 6, Math.abs((y ?? 0) - dot[1]) < 0.5])).toEqual([
-        [true, true],
-        [true, true]
-      ])
+      expect(Array.map(ends, ([x, y]) => [Math.abs((x ?? 0) - dot[0]) <= 6, Math.abs((y ?? 0) - dot[1]) < 0.5]))
+        .toEqual([
+          [true, true],
+          [true, true]
+        ])
     }))
 
   it.effect("routes a line the square way would run through a part round it by the gaps, at 390 and 1440", () =>
@@ -219,11 +230,11 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
   view:L --> R:text`)
       for (const width of [390, 1440]) {
         const { problems, scene } = yield* draw(model, width)
-        expect(problems.map((p) => p.code)).toEqual([])
+        expect(Array.map(problems, (p) => p.code)).toEqual([])
         expect(crossings(scene)).toEqual([])
         // Into the right side of the part beside Motion, from the gap between them.
-        const line = scene.marks.find((m) => m.id === "edges/view->diagram")
-        const [motion, diagram] = ["services/motion", "services/diagram"].map((id) => centre(scene, id))
+        const line = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === "edges/view->diagram"))
+        const [motion, diagram] = Array.map(["services/motion", "services/diagram"], (id) => centre(scene, id))
         const q = line?._tag === "Path" ? line.outline.points : []
         expect(motion?.[0]).toBeGreaterThan(diagram?.[0] ?? NaN)
         expect(q.at(-2)).toBeLessThan(motion?.[0] ?? NaN)
@@ -257,23 +268,25 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
         const { problems, scene } = yield* draw(model, 390)
         expect(scene.fit.form).toBe("narrow")
         expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-        expect(problems.filter((p) => p.code !== "form-changed").map((p) => p.code)).toEqual([])
+        expect(Array.map(Array.filter(problems, (p) => p.code !== "form-changed"), (p) => p.code)).toEqual([])
         // No line crosses a title, its ends' included, nor runs inside the icon of a service it joins.
         expect(crossings(scene)).toEqual([])
-        const inside = scene.marks.flatMap((l) => {
-          if (l._tag !== "Path" || l.role !== "edge" || l.id.includes("#")) return []
-          const at = Array.from({ length: 97 }, (_, i) => Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
-          return (l.part ?? "").replace("edges/", "").split("->").flatMap((end) => {
-            const b = Scene.bounds(scene.marks.filter((m) => m.id === `services/${end}`))
-            const hit = at.some((p) =>
-              p.x > b.x + 2 && p.x < b.x + b.width - 2 && p.y > b.y + 2 && p.y < b.y + b.height - 2
-            )
+        const inside = Array.flatMap(scene.marks, (l) => {
+          if (l._tag !== "Path" || l.role !== "edge" || String.includes(l.id, "#")) return []
+          const at = globalThis.Array.from({ length: 97 }, (_, i) =>
+            Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
+          return Array.flatMap(String.split(String.replace(l.part ?? "", "edges/", ""), "->"), (end) => {
+            const b = Scene.bounds(Array.filter(scene.marks, (m) =>
+              m.id === `services/${end}`))
+            const hit = Array.some(at, (p) =>
+              p.x > b.x + 2 && p.x < b.x + b.width - 2 && p.y > b.y + 2 && p.y < b.y + b.height - 2)
             return hit ? [`${l.id} in services/${end}`] : []
           })
         })
         expect(inside).toEqual([])
         // Joined to nothing, each in a rank of its own, not side by side in the first.
-        const ys = ["i", "j", "k"].map((id) => Math.round(centre(scene, `services/${id}`)[1]))
+        const ys = Array.map(["i", "j", "k"], (id) =>
+          Math.round(centre(scene, `services/${id}`)[1]))
         expect(new Set(ys).size).toBe(3)
       })
   )
@@ -283,9 +296,9 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       const model = read(docs[1] ?? "")
       const found: Array<readonly [string, number, Array<string>]> = []
       for (const engine of ["grid", "layered", "stress", "manual"]) {
-        const { problems, scene } = yield* draw(model, 1440, { ...model.layout, engine })
-        const drawn = scene.marks.filter((m) => m.role === "node" && m.id.startsWith("services/")).length
-        found.push([engine, drawn, problems.filter((p) => p.code === "unhonored").map((p) => p.message)])
+        const { problems, scene } = yield* draw(model, 1440, Struct.assign(model.layout ?? {}, { engine }))
+        const drawn = Array.filter(scene.marks, (m) => m.role === "node" && String.startsWith(m.id, "services/")).length
+        found.push([engine, drawn, Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.message)])
       }
       // The `align column` line is the author's: an engine that does not honour Align says so.
       expect(found).toEqual([

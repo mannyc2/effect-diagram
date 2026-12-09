@@ -2,17 +2,20 @@
 import { expect, it } from "@effect/vitest"
 import * as FontFiles from "effect-diagram/FontFiles"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import * as fs from "node:fs"
-import * as os from "node:os"
-import * as path from "node:path"
+import * as Number from "effect/Number"
+import * as Path from "effect/Path"
 import { files } from "./host.ts"
 
 const regular = new URL("../fonts/geist-400.ttf", import.meta.url).pathname
 const font = (family: string): Text.Font => ({ family, size: 14 })
 const fonts = (paths: Record<string, string>) =>
   Effect.provide(Effect.service(Text.Fonts), Layer.provide(FontFiles.layer(paths), files))
+/** The platform's files and paths, to write the fonts a test reads. */
+const local = Layer.merge(files, Path.layer)
 
 /** Builds a minimal synthetic SFNT font file with customizable `head`/`hhea`/`hmtx`/`cmap` tables for S4/S6 tests. */
 const makeSfnt = (opts: {
@@ -44,15 +47,15 @@ const makeSfnt = (opts: {
     ["hmtx", hmtx]
   ]
   const headerLen = 12 + tables.length * 16
-  const total = headerLen + tables.reduce((s, [, b]) => s + b.length, 0)
+  const total = headerLen + Number.sumAll(Array.map(tables, ([, b]) => b.length))
   const out = new Uint8Array(total)
   const dv = new DataView(out.buffer)
   dv.setUint32(0, opts.sfntTag ?? 0x00010000)
   dv.setUint16(4, tables.length)
   let offset = headerLen
-  tables.forEach(([tag, data], i) => {
+  Array.forEach(tables, ([tag, data], i) => {
     const rec = 12 + i * 16
-    for (let k = 0; k < 4; k++) out[rec + k] = tag.charCodeAt(k)
+    out.set(new TextEncoder().encode(tag), rec)
     dv.setUint32(rec + 8, offset)
     dv.setUint32(rec + 12, data.length)
     out.set(data, offset)
@@ -81,32 +84,38 @@ it.effect("measures unknown families as builtin and attaches Geist data only for
 
 it.effect("refuses a WOFF file and a file that is no font", () =>
   Effect.gen(function*() {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fontfiles-"))
-    fs.writeFileSync(path.join(dir, "a.woff2"), new Uint8Array([0x77, 0x4f, 0x46, 0x32, ...new Array(40).fill(0)]))
-    fs.writeFileSync(path.join(dir, "b.ttf"), new Uint8Array(40))
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "fontfiles-" })
+    yield* fs.writeFile(
+      path.join(dir, "a.woff2"),
+      new Uint8Array([0x77, 0x4f, 0x46, 0x32, ...new globalThis.Array(40).fill(0)])
+    )
+    yield* fs.writeFile(path.join(dir, "b.ttf"), new Uint8Array(40))
     const woff = yield* Effect.flip(fonts({ A: path.join(dir, "a.woff2") }))
     expect(woff).toMatchObject({ _tag: "FontError", family: "A" })
     expect(woff.reason).toMatch(/WOFF/)
     expect((yield* Effect.flip(fonts({ B: path.join(dir, "b.ttf") }))).reason).toMatch(/not a TrueType/)
-  }))
+  }).pipe(Effect.provide(local)))
 
 it.effect("S6/S4: validates unitsPerEm/hmtx, caps cmap format-12 ranges without OOM, prefers Unicode cmap, derives MIME from magic bytes", () =>
   Effect.gen(function*() {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fontfiles-sec-"))
-    const write = (name: string, data: Uint8Array) => {
-      const file = path.join(dir, name)
-      fs.writeFileSync(file, data)
-      return file
-    }
-    expect((yield* Effect.flip(fonts({ Z: write("zero-upm.ttf", makeSfnt({ unitsPerEm: 0 })) }))).reason).toContain(
-      "unitsPerEm"
-    )
-    expect((yield* Effect.flip(fonts({ M: write("zero-hmtx.ttf", makeSfnt({ numHMetrics: 0 })) }))).reason).toContain(
-      "numberOfHMetrics"
-    )
-    expect((yield* Effect.flip(fonts({ T: write("short-hmtx.ttf", makeSfnt({ numHMetrics: 10 })) }))).reason).toContain(
-      "hmtx"
-    )
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "fontfiles-sec-" })
+    /** `data` written to the file `name` in the folder: the file's path. */
+    const write = (name: string, data: Uint8Array) =>
+      Effect.as(fs.writeFile(path.join(dir, name), data), path.join(dir, name))
+    expect((yield* Effect.flip(fonts({ Z: yield* write("zero-upm.ttf", makeSfnt({ unitsPerEm: 0 })) }))).reason)
+      .toContain(
+        "unitsPerEm"
+      )
+    expect((yield* Effect.flip(fonts({ M: yield* write("zero-hmtx.ttf", makeSfnt({ numHMetrics: 0 })) }))).reason)
+      .toContain(
+        "numberOfHMetrics"
+      )
+    expect((yield* Effect.flip(fonts({ T: yield* write("short-hmtx.ttf", makeSfnt({ numHMetrics: 10 })) }))).reason)
+      .toContain(
+        "hmtx"
+      )
     // cmap format 12 with huge range 0..0xFFFFFFFF must cap <= 0x10FFFF and binary search without OOM.
     const cmap12 = new Uint8Array(4 + 8 + 16 + 12)
     const c12 = new DataView(cmap12.buffer)
@@ -119,14 +128,14 @@ it.effect("S6/S4: validates unitsPerEm/hmtx, caps cmap format-12 ranges without 
     c12.setUint32(12 + 16, 0x41) // start = 'A'
     c12.setUint32(12 + 20, 0xffffffff) // end = 4B DoS range
     c12.setUint32(12 + 24, 1) // startGlyphID = 1
-    const otfFile = write("myfont.constructor", makeSfnt({ sfntTag: 0x4f54544f, cmapBytes: cmap12 }))
+    const otfFile = yield* write("myfont.constructor", makeSfnt({ sfntTag: 0x4f54544f, cmapBytes: cmap12 }))
     const loaded = yield* fonts({ Otf: otfFile })
     const t = yield* loaded.table(font("Otf"))
     expect(t.advance(0x41)).toBe(650)
     expect(t.advance(0x200000)).toBe(500) // above 0x10FFFF -> notdef
     expect((yield* loaded.inline(font("Otf"))).src).toMatch(/^data:font\/otf;base64,/)
     // TTF with .constructor extension derives font/ttf from magic bytes (never Object.prototype.constructor).
-    const ttfCtor = write("evil.constructor", fs.readFileSync(regular))
+    const ttfCtor = yield* write("evil.constructor", yield* fs.readFile(regular))
     expect((yield* (yield* fonts({ C: ttfCtor })).inline(font("C"))).src).toMatch(/^data:font\/ttf;base64,/)
     // Prefer Unicode cmap (3,1) over Symbol cmap (3,0) even when Symbol appears first.
     const fmt4 = (cp: number, glyph: number) => {
@@ -161,7 +170,7 @@ it.effect("S6/S4: validates unitsPerEm/hmtx, caps cmap format-12 ranges without 
     dual.set(sym, 20)
     dual.set(uni, 20 + sym.length)
     const dualFonts = yield* fonts({
-      Dual: write("dual.ttf", makeSfnt({ numHMetrics: 3, hmtxBytes: hmtx3, cmapBytes: dual }))
+      Dual: yield* write("dual.ttf", makeSfnt({ numHMetrics: 3, hmtxBytes: hmtx3, cmapBytes: dual }))
     })
     expect((yield* dualFonts.table(font("Dual"))).advance(0x41)).toBe(777)
-  }))
+  }).pipe(Effect.provide(local)))

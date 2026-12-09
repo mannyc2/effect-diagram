@@ -7,8 +7,10 @@ import * as Testing from "effect-diagram/testing"
 import { Radar } from "effect-diagram/types/radar"
 import type { Model_ as Model } from "effect-diagram/types/radar"
 import { mermaid } from "effect-diagram/types/radar/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import docs from "./corpus/radar-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -19,7 +21,7 @@ const write = td.writing().succeed
 const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
-const models = docs.map((text) => read(text).model)
+const models = Array.map(docs, (text) => read(text).model)
 const three: Model = {
   axes: [{ id: "a" }, { id: "b" }, { id: "c" }],
   curves: [{ id: "x", values: [1, 2, 3] }, { id: "y", values: [3, 2, 1] }]
@@ -59,7 +61,10 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
         "  curve c{a: 1, b: 2, c: 3, d: 4}\n  ticks 2.5"
     )
     expect([model.width, model.ticks, model.curves[0]?.values]).toEqual([400, 3, [1, 2, 3]])
-    expect(problems.map((p) => [p.code, p.severity])).toEqual([["lossy", "info"], ["lossy", "info"], ["lossy", "info"]])
+    expect(Array.map(problems, (p) => [p.code, p.severity])).toEqual([["lossy", "info"], ["lossy", "info"], [
+      "lossy",
+      "info"
+    ]])
   })
 
   it("writes what the model holds back as Mermaid and config, and refuses what Mermaid cannot read", () => {
@@ -74,10 +79,10 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
       graticule: "circle"
     }
     const { text, problems } = write(model)
-    expect([problems, text.includes("width: 500")]).toEqual([[], true])
+    expect([problems, String.includes(text, "width: 500")]).toEqual([[], true])
     expect(read(text).model).toEqual(model)
     const refused = write({ ...three, axes: [{ id: "a.b" }, ...three.axes.slice(1)], min: -1 })
-    expect(refused.problems.map((p) => [p.code, p.severity, p.message.slice(0, 32)])).toEqual([
+    expect(Array.map(refused.problems, (p) => [p.code, p.severity, String.slice(p.message, 0, 32)])).toEqual([
       ["unsupported", "error", "Mermaid's radar reads no id a.b"],
       ["unsupported", "error", "Mermaid's radar reads no -1"],
       ["unsupported", "error", "Mermaid would not read this back"]
@@ -87,21 +92,25 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
   it.effect("checks the axes, the scale and each curve's values, a fix where one is safe", () =>
     Effect.gen(function*() {
       const at = (m: Model) =>
-        draw(m).pipe(Effect.map((d) => d.problems.filter((p) => p.code.startsWith("radar/") || p.code === "omitted")))
-      expect((yield* at({ axes: [], curves: [] })).map((p) => p.code)).toEqual(["radar/empty"])
-      expect((yield* at({ axes: [{ id: "a" }], curves: [{ id: "x", values: [1] }] })).map((p) => p.code)).toEqual([
+        draw(m).pipe(
+          Effect.map((d) =>
+            Array.filter(d.problems, (p) => String.startsWith(p.code, "radar/") || p.code === "omitted")
+          )
+        )
+      expect(Array.map(yield* at({ axes: [], curves: [] }), (p) => p.code)).toEqual(["radar/empty"])
+      expect(Array.map(yield* at({ axes: [{ id: "a" }], curves: [{ id: "x", values: [1] }] }), (p) => p.code)).toEqual([
         "radar/axes"
       ])
-      expect((yield* at({ ...three, max: 0 })).map((p) => [p.code, p.at])).toEqual([["radar/range", "/max"], [
+      expect(Array.map(yield* at({ ...three, max: 0 }), (p) => [p.code, p.at])).toEqual([["radar/range", "/max"], [
         "radar/range",
         "/curves"
       ]])
       const off = yield* at({ ...three, curves: [{ id: "x", values: [1] }] })
-      expect(off.map((p) => [p.code, p.at, p.fix?.[0]])).toEqual([
+      expect(Array.map(off, (p) => [p.code, p.at, p.fix?.[0]])).toEqual([
         ["omitted", "/curves/x", { op: "replace", path: "/curves/x/values", value: [1, 0, 0] }]
       ])
       const twice = Diagram.problems(Radar)({ axes: [{ id: "a" }, { id: "a" }], curves: [] })
-      expect(twice.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/axes/1"]])
+      expect(Array.map(twice, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/axes/1"]])
     }))
 
   it("reads CSV: the header names the axes, each row is a curve", () => {
@@ -118,7 +127,7 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
         for (const width of [390, 768, 1440]) {
           const { problems, scene } = yield* draw(model, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
-          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
           expect(codes(problems)).not.toContain("scrolls")
           for (const axis of model.axes) expect(mark(scene, `axes/${axis.id}.name`)._tag).toBe("Text")
         }
@@ -156,7 +165,7 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
         ...three,
         layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["a"] }] }
       })
-      expect(problems.map((p) => [p.code, p.at])).toEqual([
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([
         ["unknown-engine", "/layout/engine"],
         ["unhonored", "/layout/rules/0"]
       ])
@@ -164,7 +173,7 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
 
   it.effect("draws each curve's dash in its legend swatch, so a sixth curve in the first's colour reads apart", () =>
     Effect.gen(function*() {
-      const curves = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, values: [1, 2, 3] }))
+      const curves = globalThis.Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, values: [1, 2, 3] }))
       const { scene } = yield* draw({ ...three, curves })
       const paint = (id: string) => mark(scene, id).paint
       expect(paint("curves/c5.outline")?.dash).toBeDefined()

@@ -1,17 +1,32 @@
 /** resvg in the test itself: a picture drawn from SVG, and the pixels of a PNG read back by drawing it as a picture. */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
-import * as fs from "node:fs"
-import { sizeOf } from "./host.ts"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
+import { files, sizeOf } from "./host.ts"
 
-export const resvg = Effect.promise(async () => {
-  const wasm = await import("@resvg/resvg-wasm")
-  const file = fs.readFileSync(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")))
-  await wasm.initWasm(file).catch((e: unknown) => {
-    if (!String(e).includes("Already initialized")) throw e
-  })
+/** resvg's WASM refusing to start, in its own words. */
+class WasmStart extends Schema.TaggedError<WasmStart, { readonly brand: unique symbol }>()("WasmStart", {
+  message: Schema.String
+}) {}
+
+/** resvg's WASM build, its WASM read from the platform's files; a second start is no failure. */
+export const resvg = Effect.gen(function*() {
+  const wasm = yield* Effect.promise(() => import("@resvg/resvg-wasm"))
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const file = yield* fs.readFile(
+    yield* path.fromFileUrl(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")))
+  )
+  yield* Effect.tryPromise({
+    try: () => wasm.initWasm(file),
+    catch: (e) => new WasmStart({ message: globalThis.String(e) })
+  }).pipe(Effect.catchIf((e) => String.includes(e.message, "Already initialized"), () => Effect.void))
   return wasm
-})
+}).pipe(Effect.orDie, Effect.provide(Layer.merge(files, Path.layer)))
 
 /** An SVG drawn by resvg at its own size, as a PNG. */
 export const drawn = (svg: string) => Effect.map(resvg, (r) => new r.Resvg(svg).render().asPng())
@@ -25,5 +40,8 @@ export const pixels = (png: Uint8Array) =>
         Base64.encode(png)
       }"/></svg>`
     ).render()
-    return (x: number, y: number) => Array.from(drawn.pixels.slice((y * w + x) * 4, (y * w + x) * 4 + 4)).join(",")
+    return (x: number, y: number) => {
+      const at = (y * w + x) * 4
+      return Array.join(Array.map(Array.fromIterable(drawn.pixels.slice(at, at + 4)), (b) => `${b}`), ",")
+    }
   })

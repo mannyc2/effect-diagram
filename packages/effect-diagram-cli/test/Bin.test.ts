@@ -3,114 +3,167 @@
  * and what it prints on stdout and stderr, and its exit code. Its host logs on stderr, and keeps the capability it
  * promises, a rasterizer (PAT-03), which `doctor` tries.
  */
-import { afterAll, describe, expect, it } from "@effect/vitest"
+import * as BunChildProcessSpawner from "@effect/platform-bun/BunChildProcessSpawner"
+import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
+import * as BunPath from "@effect/platform-bun/BunPath"
+import { describe, expect, it } from "@effect/vitest"
 import * as Cli from "effect-diagram/Cli"
 import * as Types from "effect-diagram/Types"
+import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Command from "effect/cli/Command"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
+import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
-import { spawnSync } from "node:child_process"
-import * as fs from "node:fs"
-import * as os from "node:os"
-import * as path from "node:path"
 import * as Host from "../src/host.ts"
 
 const BIN = new URL("../bin/effect-diagram.ts", import.meta.url).pathname
-const bin = (...argv: ReadonlyArray<string>) => {
-  const r = spawnSync("bun", ["--conditions=@effect-diagram/source", BIN, ...argv], { encoding: "utf8" })
-  return { status: r.status, stdout: r.stdout, stderr: r.stderr }
-}
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bin-"))
-const at = (name: string, text?: string) => {
-  const file = path.join(dir, name)
-  if (text !== undefined) fs.writeFileSync(file, text)
-  return file
-}
 
-describe("bin", () => {
-  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+/** Bun's processes, and the files and paths they need. */
+const platform = BunChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(BunFileSystem.layer, BunPath.layer)))
 
-  it("serves every built-in type, each once, and says on stderr what it can do here", () => {
-    const listed = bin("types")
-    const served = listed.stdout.trim().split("\n").map((line) => line.slice(0, line.indexOf(":")))
-    expect(served).toEqual(Types.all.map((codec) => codec.diagram.name))
-    expect(new Set(served).size).toBe(33)
-    // ffmpeg is wherever PATH has it, or nowhere.
-    expect(listed.stderr).toMatch(
-      /^\npng {5}yes: [^\n]+\nassets {2}no: [^\n]+\nfonts {3}no: [^\n]+\nffmpeg {2}(yes|no): [^\n]+\n$/
+/** What a program printed, as text. */
+const text = (bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>) =>
+  Stream.mkString(Stream.decodeText(bytes))
+
+/** The bin on Bun, run to its end (in `cwd`, when given): its exit code, and what it printed on stdout and stderr. */
+const binIn = (cwd: string | undefined, ...argv: ReadonlyArray<string>) =>
+  Effect.gen(function*() {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const child = yield* spawner.spawn(
+      ChildProcess.make("bun", ["--conditions=@effect-diagram/source", BIN, ...argv], { cwd, stdin: "ignore" })
     )
-  })
-
-  it("doctor says the types, the config and each capability, a PNG drawn, and exits 0", () => {
-    const told = spawnSync("bun", ["--conditions=@effect-diagram/source", BIN, "doctor"], {
-      cwd: dir,
-      encoding: "utf8"
+    const [status, stdout, stderr] = yield* Effect.all([child.exitCode, text(child.stdout), text(child.stderr)], {
+      concurrency: "unbounded"
     })
-    const lines = told.stdout.trimEnd().split("\n")
-    expect([told.status, told.stderr, lines.map((line) => line.slice(0, 8).trim())]).toEqual([0, "", [
-      "types",
-      "config",
-      "png",
-      "assets",
-      "fonts",
-      "ffmpeg"
-    ]])
-    expect(lines.slice(0, 3)).toEqual([
-      `types   33 served: ${Types.all.map((codec) => codec.diagram.name).join(", ")}`,
-      "config  none: no --config, and no ./effect-diagram.config.ts",
-      "png     yes: draw and diff write PNGs, and render films frames"
-    ])
-  }, 30_000)
+    return { status, stdout, stderr }
+  }).pipe(Effect.scoped)
+const bin = (...argv: ReadonlyArray<string>) => binIn(undefined, ...argv)
 
-  it("an answer longer than a pipe holds (64 KiB) reaches stdout whole", () => {
-    const answer = bin("guide", "--type", "gantt")
-    expect(answer.stdout.length).toBeGreaterThan(65_536)
-    expect([answer.status, JSON.parse(answer.stdout).type, answer.stderr]).toEqual([0, "gantt", ""])
-  }, 30_000)
-
-  it("a failure is one line on stderr and exit 1, never a stack; problems are the answer on stdout", () => {
-    const missing = at("missing.mmd")
-    expect(bin("check", missing)).toEqual({
-      status: 1,
-      stdout: "",
-      stderr: `effect-diagram: cannot read ${missing}: no such file or folder\n`
-    })
-    const bare = at("dangling.json", JSON.stringify({ nodes: [{ id: "a" }], edges: [{ from: "a", to: "zz" }] }))
-    const failed = bin("check", bare, "--type", "flowchart")
-    expect([failed.status, JSON.parse(failed.stdout).ok]).toEqual([1, false])
-    expect(failed.stderr).toMatch(new RegExp(`^effect-diagram: ${bare}: 1 error, the first dangling-ref at [^\n]+\n$`))
-    expect(bin("check")).toEqual({
-      status: 1,
-      stdout: "",
-      stderr: "effect-diagram: Missing required argument: diagram (see effect-diagram check --help)\n"
-    })
-    // `--devtools` after `--` is a positional argument, not stripped as a devtools flag.
-    const afterSep = bin("check", "--", "--devtools")
-    expect(afterSep.status).toBe(1)
-    expect(afterSep.stderr).toContain("cannot read --devtools")
-    // Removed `when.state` selector field is refused by `--look`.
-    const sample = at("ok.mmd", "flowchart LR\n  a --> b\n")
-    const badLook = bin(
-      "draw",
-      sample,
-      "--look",
-      JSON.stringify({ rules: [{ when: { state: "focus" }, set: { fill: "danger" } }] })
-    )
-    expect(badLook.status).toBe(1)
-    expect(badLook.stderr).toContain("state")
-  }, 30_000)
+/** A folder of the test's own, removed as its scope closes: `at` names a file in it, `put` writes one and names it. */
+const folder = Effect.gen(function*() {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const dir = yield* fs.makeTempDirectoryScoped({ prefix: "bin-" })
+  const at = (name: string) => path.join(dir, name)
+  return { dir, at, put: (name: string, content: string) => Effect.as(fs.writeFileString(at(name), content), at(name)) }
 })
 
-/** What an effect prints with a fresh console: the lines on stdout, and the lines on stderr. */
+/** JSON the bin answered with, read field by field as a client reads it. */
+const answer = Schema.decodeEffect(Schema.fromJsonString(Schema.Any))
+/** A value as the JSON a file or a flag holds. */
+const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+
+describe("bin", () => {
+  it.live("serves every built-in type, each once, and says on stderr what it can do here", () =>
+    Effect.gen(function*() {
+      const listed = yield* bin("types")
+      const served = Array.map(
+        String.split(String.trim(listed.stdout), "\n"),
+        (line) => Array.headNonEmpty(String.split(line, ":"))
+      )
+      expect(served).toEqual(Array.map(Types.all, (codec) => codec.diagram.name))
+      expect(new Set(served).size).toBe(33)
+      // ffmpeg is wherever PATH has it, or nowhere.
+      expect(listed.stderr).toMatch(
+        /^\npng {5}yes: [^\n]+\nassets {2}no: [^\n]+\nfonts {3}no: [^\n]+\nffmpeg {2}(yes|no): [^\n]+\n$/
+      )
+    }).pipe(Effect.provide(platform)))
+
+  it.live(
+    "doctor says the types, the config and each capability, a PNG drawn, and exits 0",
+    () =>
+      Effect.gen(function*() {
+        const { dir } = yield* folder
+        const told = yield* binIn(dir, "doctor")
+        const lines = String.split(String.trimEnd(told.stdout), "\n")
+        expect([told.status, told.stderr, Array.map(lines, (line) => String.trim(String.slice(line, 0, 8)))]).toEqual([
+          0,
+          "",
+          [
+            "types",
+            "config",
+            "png",
+            "assets",
+            "fonts",
+            "ffmpeg"
+          ]
+        ])
+        expect(lines.slice(0, 3)).toEqual([
+          `types   33 served: ${Array.join(Array.map(Types.all, (codec) => codec.diagram.name), ", ")}`,
+          "config  none: no --config, and no ./effect-diagram.config.ts",
+          "png     yes: draw and diff write PNGs, and render films frames"
+        ])
+      }).pipe(Effect.provide(platform)),
+    30_000
+  )
+
+  it.live("an answer longer than a pipe holds (64 KiB) reaches stdout whole", () =>
+    Effect.gen(function*() {
+      const guide = yield* bin("guide", "--type", "gantt")
+      expect(guide.stdout.length).toBeGreaterThan(65_536)
+      expect([guide.status, (yield* answer(guide.stdout)).type, guide.stderr]).toEqual([0, "gantt", ""])
+    }).pipe(Effect.provide(platform)), 30_000)
+
+  it.live(
+    "a failure is one line on stderr and exit 1, never a stack; problems are the answer on stdout",
+    () =>
+      Effect.gen(function*() {
+        const { at, put } = yield* folder
+        const missing = at("missing.mmd")
+        expect(yield* bin("check", missing)).toEqual({
+          status: 1,
+          stdout: "",
+          stderr: `effect-diagram: cannot read ${missing}: no such file or folder\n`
+        })
+        const bare = yield* put(
+          "dangling.json",
+          yield* toJson({ nodes: [{ id: "a" }], edges: [{ from: "a", to: "zz" }] })
+        )
+        const failed = yield* bin("check", bare, "--type", "flowchart")
+        expect([failed.status, (yield* answer(failed.stdout)).ok]).toEqual([1, false])
+        expect(failed.stderr).toMatch(
+          new RegExp(`^effect-diagram: ${bare}: 1 error, the first dangling-ref at [^\n]+\n$`)
+        )
+        expect(yield* bin("check")).toEqual({
+          status: 1,
+          stdout: "",
+          stderr: "effect-diagram: Missing required argument: diagram (see effect-diagram check --help)\n"
+        })
+        // `--devtools` after `--` is a positional argument, not stripped as a devtools flag.
+        const afterSep = yield* bin("check", "--", "--devtools")
+        expect(afterSep.status).toBe(1)
+        expect(afterSep.stderr).toContain("cannot read --devtools")
+        // Removed `when.state` selector field is refused by `--look`.
+        const sample = yield* put("ok.mmd", "flowchart LR\n  a --> b\n")
+        const badLook = yield* bin(
+          "draw",
+          sample,
+          "--look",
+          yield* toJson({ rules: [{ when: { state: "focus" }, set: { fill: "danger" } }] })
+        )
+        expect(badLook.status).toBe(1)
+        expect(badLook.stderr).toContain("state")
+      }).pipe(Effect.provide(platform)),
+    30_000
+  )
+})
+
+/** What an effect prints with a fresh console: the lines on stdout, and the lines on stderr, as text. */
 const lines = <A, E, R>(self: Effect.Effect<A, E, R>) =>
   Effect.gen(function*() {
     yield* Effect.exit(self)
-    return [yield* TestConsole.logLines, yield* TestConsole.errorLines] as const
+    const asText = (logged: ReadonlyArray<unknown>) => Array.map(logged, (line) => globalThis.String(line))
+    return [asText(yield* TestConsole.logLines), asText(yield* TestConsole.errorLines)] as const
   }).pipe(Effect.provideServiceEffect(Console.Console, TestConsole.make))
 
 describe("host", () => {
@@ -118,21 +171,22 @@ describe("host", () => {
     Effect.gen(function*() {
       // Without the host, Effect's logger writes on stdout.
       const [stdout] = yield* lines(Effect.logWarning("a warning"))
-      expect(stdout.join(" ")).toContain("a warning")
+      expect(Array.join(stdout, " ")).toContain("a warning")
       const [none, stderr] = yield* lines(Effect.logWarning("a warning")).pipe(Effect.provide(Host.layer))
       expect(none).toEqual([])
-      expect(stderr.join(" ")).toContain("a warning")
+      expect(Array.join(stderr, " ")).toContain("a warning")
     }))
 
   it.effect("logs what runMain would report, a defect, and never a failure the command said already", () =>
     Effect.gen(function*() {
+      const { at } = yield* folder
       const missing = at("gone.mmd")
       const failed = Command.runWith(Cli.command, { version: "0" })(["check", missing])
       expect(yield* lines(Effect.tapCause(failed, Host.logUnreported))).toEqual([[], [
         `effect-diagram: cannot read ${missing}: no such file or folder`
       ]])
       const [, logged] = yield* lines(Host.logUnreported(Cause.die(new Error("a bug"))))
-      expect(logged.join(" ")).toContain("a bug")
+      expect(Array.join(logged, " ")).toContain("a bug")
       expect(yield* lines(Host.logUnreported(Cause.interrupt()))).toEqual([[], []])
     }).pipe(Effect.provide(Host.layer)))
 

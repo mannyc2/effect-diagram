@@ -5,7 +5,11 @@ import * as Text from "effect-diagram/Text"
 import { ClassDiagram } from "effect-diagram/types/class"
 import type { Model_ as Model } from "effect-diagram/types/class"
 import { mermaid } from "effect-diagram/types/class/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/class-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -57,7 +61,7 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
       { from: "Class01", to: "interface0" },
       { from: "interface1", to: "Class01" }
     ])
-    expect(m.classes.filter((c) => c.kind === "lollipop").map((c) => c.label)).toEqual(["bar", "foo"])
+    expect(Array.map(Array.filter(m.classes, (c) => c.kind === "lollipop"), (c) => c.label)).toEqual(["bar", "foo"])
   })
 
   it("reads nested and dotted namespaces as a tree, and notes", () => {
@@ -75,7 +79,7 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
       { id: "Company.Engineering", label: "Engineering", parent: "Company" },
       { id: "Company.Engineering.Backend", label: "The back end", parent: "Company.Engineering" }
     ])
-    expect(m.classes.map((c) => c.namespace)).toEqual(["Company.Engineering", "Company.Engineering.Backend"])
+    expect(Array.map(m.classes, (c) => c.namespace)).toEqual(["Company.Engineering", "Company.Engineering.Backend"])
     expect(m.notes).toEqual([{ id: "note0", text: "alone" }, { id: "note1", text: "writes\ncode", for: "Dev" }])
   })
 
@@ -83,14 +87,17 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
     Effect.gen(function*() {
       const m = read(docs[1] ?? "")
       const { scene, problems } = yield* draw(m)
-      const texts = scene.marks.flatMap((k) => (k._tag === "Text" ? k.lines : []))
+      const texts = Array.flatMap(scene.marks, (k) => (k._tag === "Text" ? k.lines : []))
       expect(texts).toEqual(expect.arrayContaining(["+String name", "+total() Money", "«interface»", "1", "*"]))
-      expect(scene.marks.some((k) => k.id === "relations/Order->LineItem#tail0" && k.paint?.fill === "edge")).toBe(true)
-      expect(problems.filter((p) => p.code !== "lossy")).toEqual([])
+      expect(Array.some(scene.marks, (k) => k.id === "relations/Order->LineItem#tail0" && k.paint?.fill === "edge"))
+        .toBe(true)
+      expect(Array.filter(problems, (p) => p.code !== "lossy")).toEqual([])
       for (const width of [390, 768]) {
         for (const text of docs) {
           const drawn = yield* draw(read(text), width)
-          expect(drawn.problems.filter((p) => !["lossy", "form-changed", "wrapped", "low-contrast"].includes(p.code)))
+          expect(
+            Array.filter(drawn.problems, (p) => !["lossy", "form-changed", "wrapped", "low-contrast"].includes(p.code))
+          )
             .toEqual([])
         }
       }
@@ -99,7 +106,7 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
       const low: Array<string> = []
       for (const [k, text] of docs.entries()) {
         const { problems: ps } = yield* draw(read(text), 390)
-        low.push(...ps.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
+        low.push(...Array.flatMap(ps, (p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
       }
       expect(low).toEqual([
         "#32 classes/Mineral (#f66) on #ffffff in light is 2.86:1, under 3:1",
@@ -144,20 +151,25 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
       )
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-      const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
-      const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
-      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
-      const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
-      const xs = scene.marks.flatMap((m) =>
-        m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+      expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
+      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
+      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const xs = Array.flatMap(
+        scene.marks,
+        (m) => m._tag === "Path" && m.role === "edge" ? Array.filter(m.outline.points, (_, i) => i % 2 === 0) : []
       )
-      expect(Math.max(...xs)).toBeGreaterThan(right)
-      const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+      expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
+      const drawn = Array.flatMap(
+        scene.marks,
+        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+      )
       for (
-        const word
-          of "AccountHolder LedgerAccount JournalEntry PostingLine CustomerProfile MonthlyStatement WireTransfer StandingOrder"
-            .split(" ")
+        const word of String.split(
+          "AccountHolder LedgerAccount JournalEntry PostingLine CustomerProfile MonthlyStatement WireTransfer StandingOrder",
+          " "
+        )
       ) expect(drawn).toContain(word)
     }))
 
@@ -171,7 +183,9 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
   }`)
       for (const width of [390, 1440]) {
         const { scene } = yield* draw(m, width)
-        const name = scene.marks.find((k) => k.id === "classes/OrderedCollectionPage#label")
+        const name = Option.getOrUndefined(
+          Array.findFirst(scene.marks, (k) => k.id === "classes/OrderedCollectionPage#label")
+        )
         expect(name?._tag === "Text" ? name.lines : []).toEqual(["OrderedCollectionPage"])
       }
     }).pipe(Effect.provide(Text.layerBuiltin)))
@@ -187,9 +201,10 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
         width: 390,
         layout: { rules }
       })
-      expect(problems.filter((p) => p.at.startsWith("/layout/rules")).map((p) => [p.code, p.at])).toEqual([
-        ["unmet", "/layout/rules/0"],
-        ["unmet", "/layout/rules/2"]
-      ])
+      expect(Array.map(Array.filter(problems, (p) => String.startsWith(p.at, "/layout/rules")), (p) => [p.code, p.at]))
+        .toEqual([
+          ["unmet", "/layout/rules/0"],
+          ["unmet", "/layout/rules/2"]
+        ])
     }))
 })

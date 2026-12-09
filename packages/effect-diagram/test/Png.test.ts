@@ -4,12 +4,13 @@ import * as Look from "effect-diagram/Look"
 import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
-import * as fs from "node:fs"
+import * as String from "effect/String"
 import { stored } from "../src/internal/render/png.ts"
 import { files, isPng, rasterizer, sizeOf } from "./host.ts"
 
@@ -213,6 +214,7 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
 
   it.effect("does not cache transient load failures forever in layerWasm", () =>
     Effect.gen(function*() {
+      const platform = yield* FileSystem.FileSystem
       let failOnce = true
       const flaky = FileSystem.layerNoop({
         readFile: (file) =>
@@ -226,7 +228,7 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
                 pathOrDescriptor: file
               }))
             })
-            : Effect.sync(() => new Uint8Array(fs.readFileSync(file)))
+            : platform.readFile(file)
       })
       const flakyLayer = Layer.merge(
         Layer.fresh(Png.layerWasm).pipe(Layer.provide(Layer.merge(flaky, Path.layer))),
@@ -238,7 +240,7 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
         const second = yield* Png.write(scene(80, 40), { scale: 1 })
         expect(isPng(second)).toBe(true)
       }).pipe(Effect.provide(flakyLayer))
-    }))
+    }).pipe(Effect.provide(files)))
 })
 
 const local = Layer.merge(files, Path.layer)
@@ -250,8 +252,8 @@ describe("Png sessions on other engines", () => {
       const open = (yield* Png.Rasterizer).session
       if (open === undefined) return yield* Effect.die("the rasterizer opens no sessions")
       const session = yield* open({ scale: 2, format: "rgba" })
-      return yield* Effect.forEach(Array.from({ length: n }, (_, i) => i), (i) =>
-        session.render(busy.replace(`x="10.3"`, `x="${10.3 + i}"`)), { concurrency: "unbounded" })
+      return yield* Effect.forEach(globalThis.Array.from({ length: n }, (_, i) => i), (i) =>
+        session.render(String.replace(busy, `x="10.3"`, `x="${10.3 + i}"`)), { concurrency: "unbounded" })
     })).pipe(Effect.provide(engine))
 
   it.effect(
@@ -266,7 +268,9 @@ describe("Png sessions on other engines", () => {
           return
         }
         const [pool, wasm] = [yield* drawn(pooled, 6), yield* drawn(rasterizer, 6)]
-        expect(pool.map((f) => [f.width, f.height])).toEqual(Array.from({ length: 6 }, () => [240, 160]))
+        expect(Array.map(pool, (f) => [f.width, f.height])).toEqual(
+          globalThis.Array.from({ length: 6 }, () => [240, 160])
+        )
         for (const [i, frame] of pool.entries()) expect(frame.data).toEqual(wasm[i]?.data)
       }),
     30_000

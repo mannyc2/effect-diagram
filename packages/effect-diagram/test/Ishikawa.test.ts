@@ -3,7 +3,10 @@ import * as Testing from "effect-diagram/testing"
 import { Ishikawa } from "effect-diagram/types/ishikawa"
 import type { Model_ as Model } from "effect-diagram/types/ishikawa"
 import { mermaid } from "effect-diagram/types/ishikawa/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import docs from "./corpus/ishikawa-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -17,7 +20,7 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
   it.effect("passes every law", () =>
     Effect.gen(function*() {
       const results = yield* Testing.laws(Ishikawa)
-      expect(results.map((r) => r.law)).toEqual([
+      expect(Array.map(results, (r) => r.law)).toEqual([
         "roundTrip",
         "drawTotal",
         "fitSound",
@@ -30,7 +33,7 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
         "cameraText",
         "reducedCuts"
       ])
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
     }))
 
   it.effect("the corpus law holds on Mermaid's example", () => laws.verifyCorpusEffect(docs, "ishikawa", 1))
@@ -55,7 +58,7 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
     }
     const { problems, text } = write(m)
     expect(text).toContain("ishikawa-beta\n  Late deliveries\n  People\n    Too few drivers\n  Process\n")
-    expect(problems.map((p) => [p.code, p.severity, p.at])).toEqual([["lossy", "info", "/causes/drivers"]])
+    expect(Array.map(problems, (p) => [p.code, p.severity, p.at])).toEqual([["lossy", "info", "/causes/drivers"]])
     expect(model(text)).toEqual({
       ...m,
       causes: [m.causes[0], { ...m.causes[1], id: "Too_few_drivers" }, m.causes[2]]
@@ -68,20 +71,20 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
       const wide = (yield* draw(m)).scene
       expect(wide.fit.form).toBe("fish")
       const box = (id: string) => {
-        const mark = wide.marks.find((k) => k.id === `causes/${id}#box`)
+        const mark = Option.getOrUndefined(Array.findFirst(wide.marks, (k) => k.id === `causes/${id}#box`))
         return mark?._tag === "Rect" ? mark : undefined
       }
-      const spine = wide.marks.find((k) => k.id === "spine")
+      const spine = Option.getOrUndefined(Array.findFirst(wide.marks, (k) => k.id === "spine"))
       const y = spine?._tag === "Path" ? spine.outline.points[1] ?? 0 : 0
       expect(box("Process")?.y).toBeLessThan(y)
       expect(box("User")?.y).toBeGreaterThan(y)
       expect(box("Equipment")?.x).toBeLessThan(box("Process")?.x ?? 0)
-      const parts = new Set(wide.marks.map((k) => k.part))
-      expect(m.causes.every((c) => parts.has(`causes/${c.id}`))).toBe(true)
+      const parts = new Set(Array.map(wide.marks, (k) => k.part))
+      expect(Array.every(m.causes, (c) => parts.has(`causes/${c.id}`))).toBe(true)
       const narrow = (yield* draw(m, 390)).scene
       expect(narrow.fit.form).toBe("list")
-      const rows = ["Process", "Out_of_focus", "User"].map((id) => narrow.points[`causes/${id}`]?.y ?? 0)
-      rows.slice(1).forEach((r, i) => expect(r).toBeGreaterThan(rows[i] ?? 0))
+      const rows = Array.map(["Process", "Out_of_focus", "User"], (id) => narrow.points[`causes/${id}`]?.y ?? 0)
+      Array.forEach(rows.slice(1), (r, i) => expect(r).toBeGreaterThan(rows[i] ?? 0))
     }))
 
   it.effect(
@@ -109,7 +112,8 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
         const plain = (yield* draw(bare)).scene
         const { problems, scene } = yield* draw(m)
         expect(scene.fit.form).toBe("fish")
-        const find = (s: typeof scene, id: string) => s.marks.find((k) => k.id === id)
+        const find = (s: typeof scene, id: string) =>
+          Option.getOrUndefined(Array.findFirst(s.marks, (k) => k.id === id))
         const [was, now] = [find(plain, "causes/Out_of_focus#label"), find(scene, "causes/Out_of_focus#label")]
         const em = 14
         // Both scenes are framed round their marks, so compare against a mark that does not move: the spine's head.
@@ -122,7 +126,7 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
         expect([now.x - b1[0] - (was.x - b0[0]), now.y - b1[1] - (was.y - b0[1])]).toEqual([2 * em, -em])
         const bone = (s: typeof scene) => {
           const k = find(s, "causes/Out_of_focus")
-          return k?._tag === "Path" ? Array.from(k.outline.points) : []
+          return k?._tag === "Path" ? globalThis.Array.from(k.outline.points) : []
         }
         const [p0, p1] = [bone(plain), bone(scene)]
         // Its start stays where it leaves its parent's bone; its end moves with its words.
@@ -132,14 +136,19 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
           (p1.at(-1) ?? 0) - b1[1] - ((p0.at(-1) ?? 0) - b0[1])
         ]).toEqual([2 * em, -em])
         expect(
-          problems.filter((p) => p.at.startsWith("/layout/") || p.at.startsWith("/look/")).map((p) => [p.code, p.at])
+          Array.map(
+            Array.filter(problems, (p) => String.startsWith(p.at, "/layout/") || String.startsWith(p.at, "/look/")),
+            (p) => [p.code, p.at]
+          )
         )
           .toEqual([
             ["unhonored", "/layout/rules/1"],
             ["unhonored", "/look/rules/0/set/weight"]
           ])
         expect(find(scene, "causes/Process#box")?.paint).toMatchObject({ fill: "#fde68a", stroke: "#b45309" })
-        expect(scene.marks.filter((k) => k.paint?.fill === "#fde68a").map((k) => k.id)).toEqual(["causes/Process#box"])
+        expect(Array.map(Array.filter(scene.marks, (k) => k.paint?.fill === "#fde68a"), (k) => k.id)).toEqual([
+          "causes/Process#box"
+        ])
         expect(find(scene, "causes/Process")?.paint).toMatchObject({ stroke: "#b45309" })
       })
   )

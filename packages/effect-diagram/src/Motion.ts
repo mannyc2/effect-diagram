@@ -320,7 +320,7 @@ export interface FramesOptions {
  * The same motion for readers who ask for less (R-CHAR-36): end states unchanged; movement, large scaling and
  * camera moves become cuts or cross-fades of `fade` ms (default 150); opacity and colour changes stay; overlays
  * play their `reduced` form. Apply it when the platform asks (the presenter reads the preference), or force it
- * either way.
+ * either way. A page that reduces only transitions takes `reducedTransition`, which brings no timeline's builder.
  */
 export const reduced: {
   (options?: { readonly fade?: number | undefined }): <A extends Transition | Timeline>(
@@ -329,6 +329,18 @@ export const reduced: {
   (transition: Transition, options?: { readonly fade?: number | undefined }): Transition
   (timeline: Timeline, options?: { readonly fade?: number | undefined }): Timeline
 } = /*#__PURE__*/ dual((args) => isSeekable(args[0]), Timelines.reduced)
+
+/**
+ * A transition in its reduced form, as `reduced` gives it (R-CHAR-36): the same ends and length, the marks that stay
+ * put kept, everything else a cross-fade of `fade` ms (default 150); the transition's `match` and `splits` still pair
+ * its marks. For transitions only: `reduced` also takes a timeline, so it brings the timeline's builder into a page
+ * that only plays transitions (a board), and this one does not. Plain.
+ * @stability unstable
+ */
+export const reducedTransition: {
+  (options?: { readonly fade?: number | undefined }): (self: Transition) => Transition
+  (self: Transition, options?: { readonly fade?: number | undefined }): Transition
+} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), Tweens.reducedTransition)
 
 /** Whether a dual's first argument is the timeline (or transition): options never seek. */
 const isSeekable = (u: unknown): u is Timeline | Transition => Predicate.hasProperty(u, "at")

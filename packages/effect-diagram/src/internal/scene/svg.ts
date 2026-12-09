@@ -1,6 +1,7 @@
 /**
- * Shared SVG helpers for `Svg.ts` and `ui/BoardView.ts`: hardened CSS/font-src/XML escaping, injective identifier
- * escaping, container-query rules, and a sink-agnostic mark descriptor.
+ * The SVG writer's pieces: hardened CSS/font-src/XML escaping, injective identifier escaping, container-query rules,
+ * and a sink-agnostic mark descriptor. `Svg.ts` writes text with them, and makes them public for a renderer of one's
+ * own (the live board's views among them).
  */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -53,7 +54,11 @@ const ATTR_ENTITIES: ReadonlyArray<readonly [string, string]> = [
   ["\n", "&#10;"]
 ]
 
-/** Strips XML 1.0 forbidden C0 controls, U+FFFE/U+FFFF, and lone UTF-16 surrogates (keeps `&<>"` for DOM escaping). */
+/**
+ * Text as a DOM takes it from the writer: what XML 1.0 forbids dropped (C0 controls but tab, line feed and return,
+ * U+FFFE, U+FFFF and lone UTF-16 surrogates), `&<>"` kept, which the DOM escapes itself. Plain.
+ * @stability unstable
+ */
 export const safeText = (s: string): string => (BAD_XML.test(s) ? String.replace(s, BAD_XMLS, "") : s)
 
 /**
@@ -75,7 +80,11 @@ export const xmlAttr = (s: string): string => {
   return out
 }
 
-/** A CSS value that cannot leave its declaration: non-empty, no `url(`, balanced `()`, allows `/`. */
+/**
+ * Whether a CSS value cannot leave its declaration: non-empty, no `url(`, balanced `()`, `/` allowed. The writer
+ * writes a colour only when it passes. Plain.
+ * @stability unstable
+ */
 export const safeCssValue = (value: string): boolean => {
   if (String.trim(value) === "" || !SAFE_CHARS.test(value) || URL_CALL.test(value)) return false
   let depth = 0
@@ -111,13 +120,29 @@ const escapeOutside = (dot: boolean) => (s: string): string => {
 export const ident: (s: string) => string = /*#__PURE__*/ escapeOutside(false)
 export const idOf: (s: string) => string = /*#__PURE__*/ escapeOutside(true)
 export const quoted = (name: string): string => `"${String.replace(xml(name), BAD_QUOTE, "")}"`
-export const stack = (name: string): string =>
+/**
+ * The `font-family` the writer gives a face: the family quoted, then the system's monospace stack for a family named
+ * mono, code or courier and its sans stack for the rest; the sans stack alone for `""`. Plain.
+ * @stability unstable
+ */
+export const fontStack = (name: string): string =>
   name === "" ? SANS : `${quoted(name)}, ${/mono|code|courier/i.test(name) ? MONO : SANS}`
+/**
+ * The CSS custom property a palette token is written as: `--ed-` and the token, escaped as an identifier
+ * (`cssVariable("accent")` is `--ed-accent`), which a page sets to rebrand a drawing. Plain.
+ * @stability unstable
+ */
+export const cssVariable = (token: string): string => `--ed-${ident(token)}`
 
 /** Drawings by the width each starts at. */
 const BY_FROM: Order.Order<{ readonly from: number }> = /*#__PURE__*/ Order.mapInput(Order.Number, (d) => d.from)
 
-/** Sorted, deduplicated container-query rules using CSS range `(width < Xpx)` to avoid subpixel gaps. */
+/**
+ * Container-query rules for drawings by the width each starts at (`from`), as `responsive` writes them: each
+ * drawing once (the last of a width), sorted, with its class from `nameOf` and the rule that shows it alone in its
+ * range, in CSS ranges (`width < Xpx`) so no subpixel width falls between two; `css` holds every rule. Plain.
+ * @stability unstable
+ */
 export const containerRules = <T extends { readonly from: number }>(
   drawings: ReadonlyArray<T>,
   nameOf: (query: string, index: number, sorted: ReadonlyArray<T>) => string
@@ -134,22 +159,34 @@ export const containerRules = <T extends { readonly from: number }>(
   return { entries, css: Array.join(Array.map(entries, (e) => e.rule), "") }
 }
 
+/**
+ * A mark as the element the writer draws it with, before its paint is written: the element's `tag`, its geometry and
+ * type as `attrs` (each number in `num`'s format, an attribute left out where it is undefined), the `paint` it is
+ * drawn with, and `fill`, the token it fills with when its paint names none. A text's lines are `spans` (`<tspan>`)
+ * and its `family` the face it asks for; an icon draws its `text`. A picture is drawn at `rect`, cut to `clip` when
+ * it is cropped or round-cornered (in its own space); a picture the writer cannot load is a `placeholder`, its box
+ * round-cornered and drawn in a dashed line. Text in `text` and `spans` is as the scene holds it: a writer escapes it.
+ * @stability unstable
+ */
 export type DescribedMark =
   | {
     readonly tag: "rect" | "ellipse" | "path"
     readonly fill: "none"
     readonly attrs: Record<string, string | undefined>
+    readonly paint: Scene.Paint | undefined
   }
   | {
     readonly tag: "icon"
     readonly fill: "text2"
     readonly attrs: Record<string, string | undefined>
+    readonly paint: Scene.Paint | undefined
     readonly text: string
   }
   | {
     readonly tag: "text"
     readonly fill: "text"
     readonly attrs: Record<string, string | undefined>
+    readonly paint: Scene.Paint | undefined
     readonly family: string
     readonly spans: ReadonlyArray<{ readonly attrs: Record<string, string | undefined>; readonly text: string }>
   }
@@ -157,16 +194,20 @@ export type DescribedMark =
     readonly tag: "image"
     readonly fill: undefined
     readonly attrs: Record<string, string | undefined>
+    /** A picture's opacity alone: it takes no fill or stroke. */
+    readonly paint: Scene.Paint | undefined
     /** The box the picture is cut to, in the image's own space, with its corners; none when it is not cut. */
     readonly clip: Scene.Placed["clip"]
     /** Where the picture is drawn. */
     readonly rect: Scene.Box
   }
   | {
-    /** A picture the writer could not load: its box, round-cornered, painted by `placeholderPaint`. */
+    /** A picture the writer could not load: its box, round-cornered. */
     readonly tag: "placeholder"
     readonly fill: "none"
     readonly attrs: Record<string, string | undefined>
+    /** A thin dashed line, half seen, in the first quiet ink the palette has. */
+    readonly paint: Scene.Paint
   }
 
 const ASSET = /^asset:/i
@@ -176,7 +217,7 @@ export const loadAsIs = (href: string): string | undefined =>
   Scene.safeImageHref(href) === undefined || ASSET.test(href) ? undefined : href
 
 /** A missing picture's paint: a thin dashed line, half seen, in the first quiet ink the palette has. */
-export const placeholderPaint = (palette: Scene.Scene["palette"], m: Scene.Mark): Scene.Paint => ({
+const placeholderPaint = (palette: Scene.Scene["palette"], m: Scene.Mark): Scene.Paint => ({
   fill: "none",
   stroke: Record.has(palette, "border")
     ? "border"
@@ -191,20 +232,26 @@ export const placeholderPaint = (palette: Scene.Scene["palette"], m: Scene.Mark)
 })
 
 /** An image's paint: its opacity alone, as a picture takes no fill or stroke. */
-export const picturePaint = (m: Scene.Mark): Scene.Mark =>
-  m.paint === undefined ? m : { ...m, paint: m.paint.opacity === undefined ? undefined : { opacity: m.paint.opacity } }
+const picturePaint = (p: Scene.Paint | undefined): Scene.Paint | undefined =>
+  p?.opacity === undefined ? undefined : { opacity: p.opacity }
 
 /** An image as `describeMark` gives it: placed by `Scene.placeImage`, or, with no address to load, a placeholder. */
-const describeImage = (m: Scene.Image, href: string | undefined): DescribedMark => {
+const describeImage = (m: Scene.Image, href: string | undefined, palette: Scene.Scene["palette"]): DescribedMark => {
   const [w, h] = [Math.max(0, m.width), Math.max(0, m.height)]
   if (href === undefined) {
     const rx = m.radius && m.radius > 0 ? num(Math.min(m.radius, w / 2, h / 2)) : undefined
-    return { tag: "placeholder", fill: "none", attrs: { x: num(m.x), y: num(m.y), width: num(w), height: num(h), rx } }
+    return {
+      tag: "placeholder",
+      fill: "none",
+      attrs: { x: num(m.x), y: num(m.y), width: num(w), height: num(h), rx },
+      paint: placeholderPaint(palette, m)
+    }
   }
   const { aspect, clip, rect } = Scene.placeImage(m)
   return {
     tag: "image",
     fill: undefined,
+    paint: picturePaint(m.paint),
     clip,
     rect,
     attrs: {
@@ -220,10 +267,15 @@ const describeImage = (m: Scene.Image, href: string | undefined): DescribedMark 
 }
 
 /**
- * Sink-agnostic geometry & typography description for one mark, clamping negative dimensions. `href` is an image's
- * address as the writer loads it (`loadAsIs` without `Assets`); with none, the image is a placeholder.
+ * Sink-agnostic geometry & typography description for one mark, clamping negative dimensions, with the paint it is
+ * drawn with (a missing picture's from `palette`). `load` gives an image's address as the writer loads it (`loadAsIs`
+ * without `Assets`); with none, the image is a placeholder.
  */
-export const describeMark = (m: Scene.Mark, load: (href: string) => string | undefined = loadAsIs): DescribedMark => {
+export const describeMark = (
+  m: Scene.Mark,
+  palette: Scene.Scene["palette"],
+  load: (href: string) => string | undefined = loadAsIs
+): DescribedMark => {
   switch (m._tag) {
     case "Rect": {
       const [w, h] = [Math.max(0, m.width), Math.max(0, m.height)]
@@ -236,23 +288,26 @@ export const describeMark = (m: Scene.Mark, load: (href: string) => string | und
           width: num(w),
           height: num(h),
           rx: m.radius && m.radius > 0 ? num(Math.min(m.radius, w / 2, h / 2)) : undefined
-        }
+        },
+        paint: m.paint
       }
     }
     case "Ellipse":
       return {
         tag: "ellipse",
         fill: "none",
-        attrs: { cx: num(m.cx), cy: num(m.cy), rx: num(Math.max(0, m.rx)), ry: num(Math.max(0, m.ry)) }
+        attrs: { cx: num(m.cx), cy: num(m.cy), rx: num(Math.max(0, m.rx)), ry: num(Math.max(0, m.ry)) },
+        paint: m.paint
       }
     case "Path":
-      return { tag: "path", fill: "none", attrs: { d: pathData(m.outline) } }
+      return { tag: "path", fill: "none", attrs: { d: pathData(m.outline) }, paint: m.paint }
     case "Icon": {
       const size = Math.max(0, m.size)
       return {
         tag: "icon",
         fill: "text2",
         attrs: { x: num(m.x), y: num(m.y + size * 0.8), "font-size": num(size) },
+        paint: m.paint,
         text: m.name
       }
     }
@@ -268,6 +323,7 @@ export const describeMark = (m: Scene.Mark, load: (href: string) => string | und
           "font-style": f.style === "italic" ? f.style : undefined,
           "text-anchor": m.anchor === "start" ? undefined : m.anchor
         },
+        paint: m.paint,
         spans: Array.map(m.lines, (text, i) => {
           const w = m.widths[i] ?? 0
           return {
@@ -283,19 +339,27 @@ export const describeMark = (m: Scene.Mark, load: (href: string) => string | und
       }
     }
     case "Image":
-      return describeImage(m, load(m.href))
+      return describeImage(m, load(m.href), palette)
     default:
       return m satisfies never
   }
 }
 
-/** One plain number format: two decimals at most, no negative zero, finite only. */
+/**
+ * A number as the writer writes it, in every attribute and style: to a hundredth, no negative zero, `0` for what is
+ * not finite. Plain.
+ * @stability unstable
+ */
 export const num = (v: number): string => {
   const r = Number.round(v, 2)
   return globalThis.Number.isFinite(r) ? `${r || 0}` : "0"
 }
 
-/** A link's address if it is http, https, mailto, tel or relative; otherwise none. Controls are stripped, spaces kept. */
+/**
+ * A link's address as the writer writes it, if it is http, https, mailto, tel or relative; none otherwise, and the
+ * mark is drawn unlinked. Controls are stripped, spaces kept. Plain.
+ * @stability unstable
+ */
 export const safeHref = (href: string): string | undefined => {
   // oxlint-disable-next-line no-control-regex
   const h = String.trim(String.replace(href, /[\u0000-\u001f\u007f]/g, ""))

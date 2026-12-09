@@ -5,9 +5,9 @@
 import * as Array from "effect/Array"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { num } from "../../internal/scene/svg.ts"
 import * as Motion from "../../Motion.ts"
 import type * as Scene from "../../Scene.ts"
+import * as Svg from "../../Svg.ts"
 import { boxesOf } from "../drawing/parts.ts"
 import { memo } from "../memo.ts"
 import { type BoardFeature, featureOf } from "./definition.ts"
@@ -56,8 +56,8 @@ export const build = (options?: {
 export const cards = (card: <A>(part: string, h: Html.H<A>) => View.Content<A> | undefined): BoardFeature<"Cards"> =>
   featureOf("Cards", {
     cards: (h, scene, z) => {
-      const W = (n: number) => `${scene.width > 0 ? num((n / scene.width) * 100) : 0}%`
-      const H = (n: number) => `${scene.height > 0 ? num((n / scene.height) * 100) : 0}%`
+      const W = (n: number) => `${scene.width > 0 ? Svg.num((n / scene.width) * 100) : 0}%`
+      const H = (n: number) => `${scene.height > 0 ? Svg.num((n / scene.height) * 100) : 0}%`
       const parts = Array.flatMap([...boxesOf(scene)], ([part, { box: b }]) => {
         const shown = card(part, h)
         return shown === undefined ? [] : [{ part, b, shown }]
@@ -67,7 +67,7 @@ export const cards = (card: <A>(part: string, h: Html.H<A>) => View.Content<A> |
         class: "ed-cards",
         style: `position:absolute;inset:0;pointer-events:none;transform-origin:0 0;transform:translate(${W(z.x)},${
           H(z.y)
-        }) scale(${num(z.scale)})`
+        }) scale(${Svg.num(z.scale)})`
       }).children(Array.map(parts, ({ part, b, shown }) =>
         h.div.key(part).attrs({
           class: "ed-card",
@@ -84,7 +84,7 @@ export const cards = (card: <A>(part: string, h: Html.H<A>) => View.Content<A> |
         Array.map(parts, ({ part, b, shown }) =>
           h.div.key(part).attrs({
             "data-measure": part,
-            style: `display:grid;width:${num(b.width * scene.fit.scale)}px`
+            style: `display:grid;width:${Svg.num(b.width * scene.fit.scale)}px`
           }).children(shown))
       )
       return [overlay, copies]

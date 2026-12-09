@@ -222,19 +222,19 @@ class AssetError extends /*#__PURE__*/ AssetError_base {
 
 declare namespace Assets {
     export {
-        AssetError,
-        Mime,
-        Resolved_2 as Resolved,
-        Size_2 as Size,
-        Assets_2 as Assets,
-        mimeOf,
-        sizeOf,
-        layerMemory,
         layerFiles,
+        AssetError,
+        Assets_2 as Assets,
+        findAll,
+        layerMemory,
+        mimeOf,
         pictures,
         resolveAll,
+        sizeOf,
         Found,
-        findAll
+        Mime,
+        Resolved_2 as Resolved,
+        Size_2 as Size
     }
 }
 
@@ -1048,6 +1048,9 @@ declare namespace Cli {
 }
 
 // @public
+const clipNode: (c: Scene_4.ClipShape) => DefNode;
+
+// @public
 type ClipShape = {
     readonly _tag: "Rect";
     readonly x: number;
@@ -1262,6 +1265,18 @@ class ConfigImport extends /*#__PURE__*/ ConfigImport_base {
 }
 
 // @public
+const containerRules: <T extends {
+    readonly from: number;
+}>(drawings: ReadonlyArray<T>, nameOf: (query: string, index: number, sorted: ReadonlyArray<T>) => string) => {
+    entries: {
+        item: T;
+        name: string;
+        rule: string;
+    }[];
+    css: string;
+};
+
+// @public
 interface Context_2 {
     readonly engines: ReadonlyArray<Layout_2.Engine>;
     readonly look: Look_2.Look;
@@ -1324,6 +1339,9 @@ const cssColor: (c: string | undefined) => string | undefined;
 
 // @public
 const cssOf: (set: Look_2.Style) => string | undefined;
+
+// @public
+const cssVariable: (token: string) => string;
 
 // @public
 const csv: <M, E>(diagram: Part_2.Cataloged<M, E> & {
@@ -1446,10 +1464,25 @@ const Data_5: Schema.Struct<{
 const DAY: number;
 
 // @public
+interface DefColour {
+    readonly property: "stop-color" | "flood-color" | "fill" | "stroke";
+    readonly value: string;
+}
+
+// @public
 const deferStyle: <S>(styled: (s: S) => Array<readonly [string, Look_2.Style]>) => Grammar_2.Pattern<S>;
 
 // @public
 const defined: (o: Record<string, unknown>) => Record<string, unknown> | undefined;
+
+// @public
+interface DefNode {
+    readonly attrs: Readonly<Record<string, string | undefined>>;
+    readonly children?: ReadonlyArray<DefNode> | undefined;
+    readonly colour?: DefColour | undefined;
+    readonly refs?: Readonly<Record<string, string>> | undefined;
+    readonly tag: string;
+}
 
 // @public
 interface Deform {
@@ -1585,10 +1618,52 @@ const describe_9: (model: EventModeling) => string;
 const describeCapabilities: (capabilities: Capabilities) => string;
 
 // @public
+type DescribedMark = {
+    readonly tag: "rect" | "ellipse" | "path";
+    readonly fill: "none";
+    readonly attrs: Record<string, string | undefined>;
+    readonly paint: Scene_4.Paint | undefined;
+} | {
+    readonly tag: "icon";
+    readonly fill: "text2";
+    readonly attrs: Record<string, string | undefined>;
+    readonly paint: Scene_4.Paint | undefined;
+    readonly text: string;
+} | {
+    readonly tag: "text";
+    readonly fill: "text";
+    readonly attrs: Record<string, string | undefined>;
+    readonly paint: Scene_4.Paint | undefined;
+    readonly family: string;
+    readonly spans: ReadonlyArray<{
+        readonly attrs: Record<string, string | undefined>;
+        readonly text: string;
+    }>;
+} | {
+    readonly tag: "image";
+    readonly fill: undefined;
+    readonly attrs: Record<string, string | undefined>;
+    readonly paint: Scene_4.Paint | undefined;
+    readonly clip: Scene_4.Placed["clip"];
+    readonly rect: Scene_4.Box;
+} | {
+    readonly tag: "placeholder";
+    readonly fill: "none";
+    readonly attrs: Record<string, string | undefined>;
+    readonly paint: Scene_4.Paint;
+};
+
+// @public
 const describeList: (title: string | undefined, kind: string, counts: string, items: ReadonlyArray<{
     readonly id: string;
     readonly label?: string | undefined;
 }>) => string;
+
+// @public
+const describeMark: {
+    (palette: Scene_4.Scene["palette"]): (mark: Scene_4.Mark) => DescribedMark;
+    (mark: Scene_4.Mark, palette: Scene_4.Scene["palette"]): DescribedMark;
+};
 
 // @public
 const descriptions: Readonly<Record<Verb, string>>;
@@ -2957,6 +3032,9 @@ type FillDef = {
 };
 
 // @public
+const fillNode: (def: Scene_4.FillDef) => DefNode;
+
+// @public
 const filter: {
     (keep: (mark: Mark) => boolean): (scene: Scene_3) => Scene_3;
     (scene: Scene_3, keep: (mark: Mark) => boolean): Scene_3;
@@ -3159,6 +3237,9 @@ declare namespace fonts_geist {
 
 // @public
 const fontsBuiltin: typeof Fonts.Service;
+
+// @public
+const fontStack: (name: string) => string;
 
 // @public
 interface FontStyle {
@@ -3955,6 +4036,16 @@ const groupFields: (collection: string) => {
 };
 
 // @public
+const groupFilter: {
+    (defs: Scene_4.Defs | undefined): (group: Extract<Scene_4.Nested, {
+        readonly _tag: "Group";
+    }>) => DefNode | undefined;
+    (group: Extract<Scene_4.Nested, {
+        readonly _tag: "Group";
+    }>, defs: Scene_4.Defs | undefined): DefNode | undefined;
+};
+
+// @public
 const groupsCompose: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
@@ -4586,7 +4677,7 @@ declare namespace kit_Mermaid {
         chartFront,
         writeChartMeta,
         writeDescr,
-        num,
+        num_2 as num,
         bool_2 as bool,
         str_2 as str,
         oneOf,
@@ -5302,6 +5393,12 @@ const MarkerDef: Schema.Struct<{
 type MarkerDef = typeof MarkerDef.Type;
 
 // @public
+const markFilter: {
+    (defs: Scene_4.Defs | undefined): (mark: Scene_4.Mark) => DefNode | undefined;
+    (mark: Scene_4.Mark, defs: Scene_4.Defs | undefined): DefNode | undefined;
+};
+
+// @public
 type Match = "id" | "part" | "key" | "row" | "near";
 
 // @public
@@ -5779,7 +5876,8 @@ declare namespace Motion {
         play,
         frames_2 as frames,
         FramesOptions,
-        reduced
+        reduced,
+        reducedTransition
     }
 }
 
@@ -5833,7 +5931,8 @@ declare namespace Motion_5 {
         play,
         frames_2 as frames,
         FramesOptions,
-        reduced
+        reduced,
+        reducedTransition
     }
 }
 
@@ -6213,7 +6312,10 @@ const nudge: (type: string, context: Diagram_2.Context, drawn: Drawn_2, options:
 const nudges: (r: Rules_2, em: number) => Map<string, readonly [number, number]>;
 
 // @public
-const num: <M, K extends KeysOf<M, number>>(key: K, o?: NumOpts) => Grammar_2.FrontField<M>;
+const num: (v: number) => string;
+
+// @public
+const num_2: <M, K extends KeysOf<M, number>>(key: K, o?: NumOpts) => Grammar_2.FrontField<M>;
 
 // @public (undocumented)
 const Numbering: Schema.Struct<{
@@ -7667,6 +7769,16 @@ const reduced: {
 const reducedCuts: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
+const reducedTransition: {
+    (options?: {
+        readonly fade?: number | undefined;
+    }): (self: Transition) => Transition;
+    (self: Transition, options?: {
+        readonly fade?: number | undefined;
+    }): Transition;
+};
+
+// @public
 const ReducerConcat: Reducer.Reducer<Patch_4>;
 
 // @public (undocumented)
@@ -8183,7 +8295,16 @@ const safeBox: (frame: Frame_4) => Scene_4.Box;
 const safeCodePoint: (cp: number, fallback: string) => string;
 
 // @public
+const safeCssValue: (value: string) => boolean;
+
+// @public
+const safeHref: (href: string) => string | undefined;
+
+// @public
 const safeImageHref: (href: string) => string | undefined;
+
+// @public
+const safeText: (s: string) => string;
 
 // @public
 const said: (description: string) => {
@@ -9321,6 +9442,9 @@ const Style_2: Schema.Struct<{
 type Style_2 = typeof Style_2.Type;
 
 // @public
+const styledMark: (m: Scene_4.Mark) => boolean;
+
+// @public
 const styleLine: <S>(coll: string, rules: (s: S) => Array<Look_2.Rule>, idOf?: (id: string) => string) => Grammar_2.Pattern<S>;
 
 // @public
@@ -9365,23 +9489,57 @@ const surfaces: (scene: Scene_3) => ReadonlyArray<{
 
 declare namespace Svg {
     export {
+        containerRules,
+        cssVariable,
+        fontStack,
+        num,
+        safeCssValue,
+        safeHref,
+        safeText,
+        DescribedMark,
+        clipNode,
+        fillNode,
+        styledMark,
+        DefColour,
+        DefNode,
         Options_4 as Options,
         toCss,
         write_2 as write,
         writeWithFonts,
         writeSelfContained,
-        responsive_2 as responsive
+        responsive_2 as responsive,
+        describeMark,
+        markFilter,
+        groupFilter,
+        writeNode
     }
 }
 
 declare namespace Svg_2 {
     export {
+        containerRules,
+        cssVariable,
+        fontStack,
+        num,
+        safeCssValue,
+        safeHref,
+        safeText,
+        DescribedMark,
+        clipNode,
+        fillNode,
+        styledMark,
+        DefColour,
+        DefNode,
         Options_4 as Options,
         toCss,
         write_2 as write,
         writeWithFonts,
         writeSelfContained,
-        responsive_2 as responsive
+        responsive_2 as responsive,
+        describeMark,
+        markFilter,
+        groupFilter,
+        writeNode
     }
 }
 
@@ -12259,6 +12417,12 @@ const writeChartMeta: (m: Titled, w: Grammar_2.Writer, fmt?: (s: string) => stri
 
 // @public
 const writeDescr: (m: Titled, w: Grammar_2.Writer) => void;
+
+// @public
+const writeNode: {
+    (paint: (colour: DefColour) => string): (node: DefNode) => string;
+    (node: DefNode, paint: (colour: DefColour) => string): string;
+};
 
 // @public
 interface Writer {

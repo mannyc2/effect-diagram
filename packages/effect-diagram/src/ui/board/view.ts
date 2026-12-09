@@ -11,8 +11,8 @@ import { Mount } from "effect/ui"
 import * as Diagram from "../../Diagram.ts"
 import * as Drag from "../../Drag.ts"
 import { pressedAt, type Viewed, viewOf } from "../../internal/board/board.ts"
-import { num } from "../../internal/scene/svg.ts"
 import * as Scene from "../../Scene.ts"
+import * as Svg from "../../Svg.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
 import { type Marking, type Options, svgOf, titleOf } from "../drawing/marks.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
@@ -106,17 +106,17 @@ export const view = /*#__PURE__*/ DiagramBoardDef.view((h, model) => {
   const [over, copies] = h.props.cards?.cards?.(h, scene, z) ?? []
   const naturalW = scene.width * scene.fit.scale
   const minW = scene.fit.given !== undefined && naturalW > scene.fit.given + 0.5
-    ? `min-width:${num(naturalW)}px;`
+    ? `min-width:${Svg.num(naturalW)}px;`
     : ""
   // Given no width and not yet measured, every form, switched by container queries, so nothing re-forms on load.
   const drawing = s.width === undefined && !walk
     ? forms(h, formsOf(v), o)
     : h.div.attrs({
       class: "ed-plane",
-      style: `position:relative;max-width:${num(naturalW)}px;${minW}overflow:hidden`
+      style: `position:relative;max-width:${Svg.num(naturalW)}px;${minW}overflow:hidden`
     })
       .children(
-        svgOf(h, scene, o).attr("data-zoom", zooms && `${num(z.scale)} ${num(z.x)} ${num(z.y)}`),
+        svgOf(h, scene, o).attr("data-zoom", zooms && `${Svg.num(z.scale)} ${Svg.num(z.x)} ${Svg.num(z.y)}`),
         over
       )
   const boardStyle = `position:relative;overflow-x:auto;container-type:inline-size${drag ? ";user-select:none" : ""}${

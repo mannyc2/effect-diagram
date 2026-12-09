@@ -113,12 +113,14 @@ Agent, cli and testing reach doc and board through such seams: `Patch.applyUnche
 need not decode, `Data.printLines`, `Data.linesType` and `Data.lineTokens` give the line form without a decode,
 `Diagram.typeOf` and `Diagram.isCodec` say what a served entry is, and `Board.makeRecorded` makes a board that keeps
 its log and says when it is idle. The board patches its look with Effect's `JsonPatch` and finds parts with `Part`'s
-pointers.
+pointers. Its views draw with `Svg`'s writer pieces (`describeMark`, `markFilter`, `groupFilter`, `writeNode` and the
+formats beside them), public for any renderer of one's own, and it plays a transition's reduced form with
+`Motion.reducedTransition`, which brings no timeline's builder.
 
 The built-in types (layer 4) MUST NOT import `internal/*`: they are written with the public type kit (`kit/*`).
 
 **Held by:** the layers test: an import of another group's internal module fails unless the test lists the pair of
-groups, with the phase that removes it (phase 5 for every entry left: phase 3 removed those of layers 0 to 2). The docs
+groups, with the phase that removes it (none is left: phase 3 removed those of layers 0 to 2, phase 5 the rest). The docs
 app already imports only public entries (oxlint's `apps/docs/**` override).
 
 ## LAY-06: No import cycles

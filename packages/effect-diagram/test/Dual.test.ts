@@ -101,6 +101,12 @@ describe("dual", () => {
     expect(pipe(transition, Motion.reduced({ fade: 50 })).at(20)).toStrictEqual(
       Motion.reduced(transition, { fade: 50 }).at(20)
     )
+    expect(pipe(transition, Motion.reducedTransition()).at(20)).toStrictEqual(
+      Motion.reducedTransition(transition).at(20)
+    )
+    expect(pipe(transition, Motion.reducedTransition({ fade: 50 })).at(20)).toStrictEqual(
+      Motion.reducedTransition(transition, { fade: 50 }).at(20)
+    )
     const times = Stream.make(0, 150, 300)
     const run = <A>(s: Stream.Stream<A>) => Effect.runSync(Stream.runCollect(s))
     expect(run(pipe(timeline, Motion.play(times)))).toStrictEqual(run(Motion.play(timeline, times)))
@@ -144,6 +150,16 @@ describe("dual", () => {
       expect(yield* pipe(scene, Svg.writeSelfContained({ idPrefix: "y-" }))).toBe(
         yield* Svg.writeSelfContained(scene, { idPrefix: "y-" })
       )
+      expect(pipe(mark, Svg.describeMark(scene.palette))).toStrictEqual(Svg.describeMark(mark, scene.palette))
+      const defs: Scene.Defs = { effects: { lift: { _tag: "Shadow", dx: 0, dy: 2, blur: 4, color: "#000" } } }
+      const lifted: Scene.Mark = { ...mark, paint: { ...mark.paint, effect: "lift" } }
+      const filter = Svg.markFilter(lifted, defs)
+      expect(filter?.tag).toBe("filter")
+      expect(pipe(lifted, Svg.markFilter(defs))).toStrictEqual(filter)
+      const group = { _tag: "Group", id: "g", effect: "lift", children: [lifted] } as const
+      expect(pipe(group, Svg.groupFilter(defs))).toStrictEqual(Svg.groupFilter(group, defs))
+      const paint = (c: Svg.DefColour) => ` ${c.property}="${c.value}"`
+      expect(pipe(filter!, Svg.writeNode(paint))).toBe(Svg.writeNode(filter!, paint))
       const renamed = pipe(grammar, Grammar.withKeyword("flow", ["flows"]))
       const text = "flows TD\n  a --> b"
       expect(Grammar.read(renamed)(text)).toStrictEqual(

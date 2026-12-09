@@ -6,9 +6,9 @@ import * as Array from "effect/Array"
 import * as String from "effect/String"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { containerRules, num } from "../../internal/scene/svg.ts"
 import type * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
+import * as Svg from "../../Svg.ts"
 import { type Options, svgOf } from "./marks.ts"
 import { said } from "./said.ts"
 
@@ -43,9 +43,9 @@ export const forms = <Msg>(
   drawings: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>,
   o: Options
 ) => {
-  const { css, entries } = containerRules(drawings, (_q, i, sorted) => {
+  const { css, entries } = Svg.containerRules(drawings, (_q, i, sorted) => {
     // Named for the drawing's breakpoints: a drawing beside it on the page with others takes none of its rules.
-    const scope = Array.join(Array.map(sorted, (d) => String.replace(num(d.from), ".", "_")), "-")
+    const scope = Array.join(Array.map(sorted, (d) => String.replace(Svg.num(d.from), ".", "_")), "-")
     return `ed-r${i}-${scope}`
   })
   return [

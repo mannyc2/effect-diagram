@@ -7,8 +7,8 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { safeText } from "../../internal/scene/svg.ts"
 import type * as Scene from "../../Scene.ts"
+import * as Svg from "../../Svg.ts"
 
 export const HIDDEN = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
 
@@ -119,5 +119,5 @@ export const said = <Msg>(h: Html.H<Msg>, scene: Scene.Scene) =>
   scene.description === ""
     ? undefined
     : h.div.attrs({ class: "ed-said", style: HIDDEN }).children(
-      blocks(h, String.split(safeText(scene.description), "\n"))
+      blocks(h, String.split(Svg.safeText(scene.description), "\n"))
     )

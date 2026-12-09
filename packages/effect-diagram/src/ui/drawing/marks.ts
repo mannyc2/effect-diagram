@@ -7,19 +7,9 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import {
-  describeMark,
-  num,
-  picturePaint,
-  placeholderPaint,
-  safeHref,
-  safeText,
-  stack
-} from "../../internal/scene/svg.ts"
-import type { DescribedMark } from "../../internal/scene/svg.ts"
-import { clipNode, drawnBy, effectsOf, filterNode, styledMark } from "../../internal/scene/svgDefs.ts"
 import type * as Look from "../../Look.ts"
 import * as Scene from "../../Scene.ts"
+import * as Svg from "../../Svg.ts"
 import type { Zoom } from "../board/zoom.ts"
 import {
   colour,
@@ -35,7 +25,7 @@ import {
 } from "./paint.ts"
 import { boxesOf } from "./parts.ts"
 
-export const titleOf = (scene: Scene.Scene, label?: string) => safeText(label ?? (scene.title || scene.type))
+export const titleOf = (scene: Scene.Scene, label?: string) => Svg.safeText(label ?? (scene.title || scene.type))
 
 /** How the live board marks a part: faded by a pin, draggable, or in a presenter state. */
 export interface Marking {
@@ -52,25 +42,25 @@ const insetOf = (rect: Scene.Box, clip: NonNullable<Scene.Placed["clip"]>) => {
   const b = clip.box
   const [top, left] = [b.y - rect.y, b.x - rect.x]
   const [bottom, right] = [rect.y + rect.height - b.y - b.height, rect.x + rect.width - b.x - b.width]
-  const round = clip.radius > 0 ? ` round ${num(clip.radius)}px` : ""
-  return `;clip-path:inset(${num(top)}px ${num(right)}px ${num(bottom)}px ${num(left)}px${round})`
+  const round = clip.radius > 0 ? ` round ${Svg.num(clip.radius)}px` : ""
+  return `;clip-path:inset(${Svg.num(top)}px ${Svg.num(right)}px ${Svg.num(bottom)}px ${Svg.num(left)}px${round})`
 }
 
 /** The mark as painted: a missing picture's placeholder in its dashed line, a picture with its opacity alone. */
-const paintedAs = (p: Paints, m: Scene.Mark, d: DescribedMark): Scene.Mark =>
-  d.tag === "placeholder" ? { ...m, paint: placeholderPaint(p.palette, m) } : d.tag === "image" ? picturePaint(m) : m
+const paintedAs = (m: Scene.Mark, d: Svg.DescribedMark): Scene.Mark =>
+  d.paint === m.paint ? m : { ...m, paint: d.paint }
 
 /** A picture's cut to its box as style, when it has one. */
-const cutOf = (d: DescribedMark) => (d.tag === "image" && d.clip !== undefined ? insetOf(d.rect, d.clip) : "")
+const cutOf = (d: Svg.DescribedMark) => (d.tag === "image" && d.clip !== undefined ? insetOf(d.rect, d.clip) : "")
 
 const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: Marking | undefined) => {
-  const d = describeMark(m)
+  const d = Svg.describeMark(m, p.palette)
   // Only a draggable mark takes the touch: a swipe anywhere else scrolls the page (feature 62).
   const grab = k?.grab(m.part) === true
   const cursor = grab ? `;cursor:${k?.held === m.part ? "grabbing" : "grab"};touch-action:none` : ""
-  const { style, ...paint } = paintOf(p, paintedAs(p, m, d), d.fill, k?.fade(m.part) ?? 1)
+  const { style, ...paint } = paintOf(p, paintedAs(m, d), d.fill, k?.fade(m.part) ?? 1)
   const a = {
-    "data-mark": safeText(m.id),
+    "data-mark": Svg.safeText(m.id),
     "data-drag": grab ? "" : undefined,
     style: (style ?? "") + cursor + cutOf(d) || undefined,
     ...paint
@@ -83,7 +73,7 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
     case "path":
       return h.path.attrs({ ...d.attrs, ...a })
     case "icon":
-      return h.svgText.attrs({ ...d.attrs, ...a }).children(safeText(d.text))
+      return h.svgText.attrs({ ...d.attrs, ...a }).children(Svg.safeText(d.text))
     case "image":
       return h.image.attrs({ ...d.attrs, ...a })
     case "placeholder":
@@ -92,8 +82,8 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
       return h.svgText.attrs({
         ...a,
         ...d.attrs,
-        "font-family": d.family === face || d.family === "" ? undefined : stack(d.family)
-      }).children(Array.map(d.spans, (s) => h.tspan.attrs(s.attrs).children(safeText(s.text))))
+        "font-family": d.family === face || d.family === "" ? undefined : Svg.fontStack(d.family)
+      }).children(Array.map(d.spans, (s) => h.tspan.attrs(s.attrs).children(Svg.safeText(s.text))))
     default:
       return d satisfies never
   }
@@ -116,14 +106,14 @@ export interface Options {
 
 const linkedMark = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, o: Options) => {
   const state = o.state?.get(m.id) ?? (m.part === undefined ? undefined : o.parts?.get(m.part))
-  const styled = styledMark(m)
+  const styled = Svg.styledMark(m)
   const own = styled && m.clip !== undefined ? { ...m, transform: undefined } : m
   const node = markOf(h, p, own, face, o.live?.marking).attr("data-state", state)
   const drawn = (styled ? styledOf(h, p, m, node) : undefined) ?? node
-  const href = m.link === undefined ? undefined : safeHref(m.link)
+  const href = m.link === undefined ? undefined : Svg.safeHref(m.link)
   return href === undefined
     ? drawn.key(m.id)
-    : h.a.key(m.id).attrs({ href: safeText(href), rel: "noopener" }).children(drawn)
+    : h.a.key(m.id).attrs({ href: Svg.safeText(href), rel: "noopener" }).children(drawn)
 }
 
 /**
@@ -151,18 +141,16 @@ const nodesOf = <Msg>(
       case "Group": {
         const key = run(`ed-group:${n.id}`)
         const inner = h.g.attrs({
-          "data-group": safeText(n.id),
+          "data-group": Svg.safeText(n.id),
           transform: n.transform && matrix(n.transform),
-          opacity: n.opacity === undefined ? undefined : num(n.opacity),
-          "clip-path": n.clip === undefined ? undefined : `url(#${defineIn(p, clipNode(n.clip))})`
+          opacity: n.opacity === undefined ? undefined : Svg.num(n.opacity),
+          "clip-path": n.clip === undefined ? undefined : `url(#${defineIn(p, Svg.clipNode(n.clip))})`
         }).children(nodesOf(h, p, n.children, face, o, seen))
         if (n.effect === undefined && n.blend === undefined) return inner.key(key)
-        const drawn = drawnBy(n.children, n.transform)
-        const filter = filterNode(effectsOf(p.defs, n.effect), drawn.box, drawn.stroke)
-        return (wrapIn(h, p, inner, filter, n.blend) ?? inner).key(key)
+        return (wrapIn(h, p, inner, Svg.groupFilter(n, p.defs), n.blend) ?? inner).key(key)
       }
       case "Layer":
-        return h.g.key(run(`ed-layer:${n.id}`)).attrs({ "data-layer": safeText(n.id) })
+        return h.g.key(run(`ed-layer:${n.id}`)).attrs({ "data-layer": Svg.safeText(n.id) })
           .children(nodesOf(h, p, n.children, face, o, seen))
       case "Posed":
         return linkedMark(h, p, { ...n.mark, transform: n.transform }, face, o)
@@ -204,19 +192,25 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const fill = o.fill === true
   const title = titleOf(scene, o.label)
   const sizing = fill
-    ? `;max-width:${num(width)}px;${scrolls ? `min-width:${num(width)}px;` : ""}height:auto;display:block`
+    ? `;max-width:${Svg.num(width)}px;${scrolls ? `min-width:${Svg.num(width)}px;` : ""}height:auto;display:block`
     : ""
   const canvas = paletteOf(p, "canvas")
   const z = live?.zoom
   const transform = z !== undefined && (z.scale !== 1 || z.x !== 0 || z.y !== 0)
-    ? `translate(${num(z.x)} ${num(z.y)}) scale(${num(z.scale)})`
+    ? `translate(${Svg.num(z.x)} ${Svg.num(z.y)}) scale(${Svg.num(z.scale)})`
     : undefined
   const accent = paletteOf(p, "accent")
   const rings = live === undefined ? undefined : Array.flatMap(live.ring, (part) => {
     const b = boxesOf(scene).get(part)?.box
     if (b === undefined) return []
     const style = `stroke:${accent ? colour(p, "accent", accent) : "#3764cd"};stroke-width:2;stroke-dasharray:5 3`
-    const box = { x: num(b.x - 4), y: num(b.y - 4), width: num(b.width + 8), height: num(b.height + 8), rx: "6" }
+    const box = {
+      x: Svg.num(b.x - 4),
+      y: Svg.num(b.y - 4),
+      width: Svg.num(b.width + 8),
+      height: Svg.num(b.height + 8),
+      rx: "6"
+    }
     return [h.rect.key(`ed-ring:${part}`).attrs({ ...box, fill: "none", style })]
   })
   const schemeCss =
@@ -224,15 +218,15 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   return h.svg.attrs({
     xmlns: "http://www.w3.org/2000/svg",
     class: "ed-root",
-    viewBox: `0 0 ${num(scene.width)} ${num(scene.height)}`,
-    width: fill ? "100%" : num(width),
-    height: fill ? undefined : num(height),
-    style: `font-family:${stack(face)};stroke-linejoin:round;paint-order:stroke${schemeCss}${sizing}`,
+    viewBox: `0 0 ${Svg.num(scene.width)} ${Svg.num(scene.height)}`,
+    width: fill ? "100%" : Svg.num(width),
+    height: fill ? undefined : Svg.num(height),
+    style: `font-family:${Svg.fontStack(face)};stroke-linejoin:round;paint-order:stroke${schemeCss}${sizing}`,
     role: "img",
     "aria-label": title
   }).children(
     h.el("title").children(title),
-    o.desc !== false && scene.description !== "" && h.el("desc").children(safeText(scene.description)),
+    o.desc !== false && scene.description !== "" && h.el("desc").children(Svg.safeText(scene.description)),
     defsOf(h, p),
     canvas !== undefined && canvasOf(h, p, canvas),
     live === undefined ? marks : h.g.attrs({ class: "ed-plane", transform }).children(marks, rings)

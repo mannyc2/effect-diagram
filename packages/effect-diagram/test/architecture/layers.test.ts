@@ -89,11 +89,7 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
  * Today's violations, each with the plan phase that removes it. `LAY-02 a -> b`: group `a` imports group `b`, which
  * its row doesn't list. `LAY-05 a -> b`: group `a` imports a module under `internal/` that group `b` owns.
  */
-const KNOWN: Readonly<Record<string, string>> = {
-  "LAY-05 board -> motion":
-    "phase 5 seam: a transition's reduced form without the timeline's builder, which Motion.reduced brings for its Timeline overload",
-  "LAY-05 board -> render": "phase 5"
-}
+const KNOWN: Readonly<Record<string, string>> = {}
 
 /** Every TypeScript file under a folder, but dependencies and build output. */
 const walk = (dir: string): ReadonlyArray<string> =>

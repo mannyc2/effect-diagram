@@ -294,6 +294,16 @@ describe("Motion", () => {
     expect(Motion.reduced(Motion.between(wide, rail), { fade: 50 }).at(50)).toBe(rail)
   })
 
+  it("a transition's reduced form is the same through reducedTransition, which takes no timeline", () => {
+    const full = Motion.between(wide, rail)
+    const [reduced, transition] = [Motion.reduced(full), Motion.reducedTransition(full)]
+    expect(transition.duration).toBe(reduced.duration)
+    for (const t of [0, 40, 75, 120, 150, 200]) expect(transition.at(t)).toStrictEqual(reduced.at(t))
+    const quick = Motion.reducedTransition(full, { fade: 50 })
+    expect(quick.at(25)).toStrictEqual(Motion.reduced(full, { fade: 50 }).at(25))
+    expect(quick.at(50)).toBe(rail)
+  })
+
   it("springs: closed form at any frame rate, overshoot below critical damping, settled on the target", () => {
     const s: Motion.Spring = { value: 0, velocity: 0, target: 100, frequency: 2, damping: 0.4 }
     const whole = Motion.spring(s, 160)

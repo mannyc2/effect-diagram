@@ -1,7 +1,7 @@
 /**
  * What a styled drawing defines once and names from its marks and groups: the gradients and patterns its fills name,
  * the filters its effects make, and the shapes it is cut to. Nodes for any writer: `Svg.ts` writes them as text, each
- * colour a class, and `ui/BoardView.ts` as elements, each colour inline.
+ * colour a class, and `ui/BoardView.ts` as elements, each colour inline (through `Svg`'s public pieces).
  *
  * - A gradient spans the box it fills, its angle taken on the box as if it were square, so one serves every mark. A
  *   pattern's tiles are px in the space of what it fills.
@@ -17,19 +17,32 @@ import * as Record from "effect/Record"
 import * as Scene from "../../Scene.ts"
 import { num, pathData, xmlAttr } from "./svg.ts"
 
-/** A colour a definition paints: the property it sets, and a token or a CSS colour. */
-export interface Colour {
+/**
+ * A colour a definition paints: the property it sets, and a token or a CSS colour.
+ * @stability unstable
+ */
+export interface DefColour {
+  /** What it colours: a gradient's stop, a shadow's or a glow's flood, a pattern tile's fill or line. */
   readonly property: "stop-color" | "flood-color" | "fill" | "stroke"
+  /** A palette token or a CSS colour, as the scene names it. */
   readonly value: string
 }
 
-/** One definition, or a part of one: an element, its attributes, the colour it paints, what it holds. */
+/**
+ * One definition, or a part of one: an element, its attributes, the colour it paints, what it holds. A writer writes
+ * it once in its `<defs>`, under an id of its own, and names it from what it fills, filters or cuts.
+ * @stability unstable
+ */
 export interface DefNode {
+  /** The element: `linearGradient`, `stop`, `filter`, `feGaussianBlur`, `clipPath`, `rect`... */
   readonly tag: string
+  /** Its attributes, each number in `num`'s format; one left out where it is undefined. */
   readonly attrs: Readonly<Record<string, string | undefined>>
   /** Attributes that name another definition, written as they are: the id named holds the drawing's prefix. */
   readonly refs?: Readonly<Record<string, string>> | undefined
-  readonly colour?: Colour | undefined
+  /** The colour it paints, which a writer writes its own way (a class, a style, a value). */
+  readonly colour?: DefColour | undefined
+  /** What it holds: a gradient's stops, a filter's primitives, a clip's shape. */
   readonly children?: ReadonlyArray<DefNode> | undefined
 }
 
@@ -108,7 +121,11 @@ const tile = (p: Pattern): DefNode => {
   }
 }
 
-/** A gradient or a pattern as a definition. */
+/**
+ * A gradient or a pattern as a definition: a gradient spans the box it fills, a pattern's tiles are px in the space of
+ * what it fills. Plain.
+ * @stability unstable
+ */
 export const fillNode = (def: Scene.FillDef): DefNode => {
   switch (def._tag) {
     case "LinearGradient": {
@@ -384,7 +401,10 @@ export const filterNode = (
   return node("filter", { ...region, "color-interpolation-filters": "sRGB" }, out)
 }
 
-/** A shape to cut to, in the space of what it cuts. */
+/**
+ * A shape to cut to as a definition (`<clipPath>`), in the space of what it cuts. Plain.
+ * @stability unstable
+ */
 export const clipNode = (c: Scene.ClipShape): DefNode => {
   switch (c._tag) {
     case "Rect": {
@@ -404,7 +424,7 @@ export const clipNode = (c: Scene.ClipShape): DefNode => {
 }
 
 /** A definition as text, with `id` when given; `paint` writes its colour as an attribute (a class, or a style). */
-export const writeNode = (n: DefNode, paint: (c: Colour) => string, id?: string): string => {
+export const writeNode = (n: DefNode, paint: (c: DefColour) => string, id?: string): string => {
   let out = id === undefined ? `<${n.tag}` : `<${n.tag} id="${id}"`
   for (const k in n.attrs) {
     const v = n.attrs[k]
@@ -423,9 +443,22 @@ export const writeNode = (n: DefNode, paint: (c: Colour) => string, id?: string)
 export const strokeOf = (m: Scene.Mark): number =>
   m.paint?.stroke === undefined || m.paint.stroke === "none" ? 0 : Math.max(0, m.paint.strokeWidth ?? 1)
 
-/** Whether a mark is drawn through definitions or a wrapper: it is cut, takes effects, or blends. */
+/**
+ * Whether a mark is drawn through definitions or a wrapper: it is cut, takes effects, or blends. The writer draws such
+ * a mark inside a `<g>` for its clip, inside one for its filter and blend. Plain.
+ * @stability unstable
+ */
 export const styledMark = (m: Scene.Mark): boolean =>
   m.clip !== undefined || m.paint?.effect !== undefined || (m.paint?.blend !== undefined && m.paint.blend !== "normal")
+
+/**
+ * The filter for a mark's effects (those `defs` defines), on the mark's box and line; none when it takes none or they
+ * draw nothing. Grain repeats `noise`'s tile when it gives one.
+ */
+export const markFilter = (m: Scene.Mark, defs: Scene.Defs | undefined, noise?: Noise): DefNode | undefined => {
+  const effects = effectsOf(defs, m.paint?.effect)
+  return effects.length === 0 ? undefined : filterNode(effects, Scene.bounds([m]), strokeOf(m), noise)
+}
 
 type Matrix = Scene.Matrix
 
@@ -469,4 +502,18 @@ export const drawnBy = (
   const marks: Array<Scene.Mark> = []
   marksOf(all, t, marks)
   return { box: Scene.bounds(marks), stroke: Math.max(0, Number.ReducerMax.combineAll(Array.map(marks, strokeOf))) }
+}
+
+/** A run of a group as writers draw it (`Scene.nested`): its map, opacity, clip, effects and blend, and what it holds. */
+export type GroupNode = Extract<Scene.Nested, { readonly _tag: "Group" }>
+
+/**
+ * The filter for a group's effects (those `defs` defines), on all it draws at once, in the space that holds it; none
+ * when it takes none or they draw nothing. Grain repeats `noise`'s tile when it gives one.
+ */
+export const groupFilter = (g: GroupNode, defs: Scene.Defs | undefined, noise?: Noise): DefNode | undefined => {
+  const effects = effectsOf(defs, g.effect)
+  if (effects.length === 0) return undefined
+  const drawn = drawnBy(g.children, g.transform)
+  return filterNode(effects, drawn.box, drawn.stroke, noise)
 }

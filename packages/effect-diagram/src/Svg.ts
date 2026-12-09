@@ -36,6 +36,13 @@
  * `responsive` writes one SVG per form range and switches between them with container queries, so a static page
  * re-forms at 390 px instead of shrinking.
  *
+ * A renderer of one's own (a DOM, a canvas, a virtual DOM) draws what `write` writes with the writer's pieces, all
+ * unstable: `describeMark` gives each mark's element, geometry and paint; `styledMark` says which marks sit in a
+ * `<g>` for a clip, effects or a blend; `markFilter`, `groupFilter`, `fillNode` and `clipNode` give what the
+ * drawing defines, as `DefNode`s that `writeNode` writes; `num`, `fontStack` and `cssVariable` write numbers, faces
+ * and tokens as `write` does; `safeText`, `safeHref` and `safeCssValue` check what it writes. The live board's
+ * views draw with them, each colour inline.
+ *
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
@@ -47,40 +54,44 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import * as Assets from "./Assets.ts"
 import * as Digest from "./Digest.ts"
-import { num, safeHref } from "./internal/scene/svg.ts"
+import * as Assets from "./internal/render/assets.ts"
 import {
   containerRules,
-  describeMark,
+  cssVariable,
+  describeMark as describeWith,
+  fontStack,
   ident,
   idOf,
   loadAsIs,
-  placeholderPaint,
+  num,
   quoted,
   safeCssValue,
   safeFontSrc,
-  stack,
+  safeHref,
   xml,
   xmlAttr
 } from "./internal/scene/svg.ts"
 import type { DescribedMark } from "./internal/scene/svg.ts"
 import {
   clipNode,
-  drawnBy,
-  effectsOf,
   fillNode,
   fillOf,
-  filterNode,
-  strokeOf,
+  groupFilter as groupFilterWith,
+  markFilter as markFilterWith,
   styledMark,
   TILE,
-  writeNode
+  writeNode as writeNodeWith
 } from "./internal/scene/svgDefs.ts"
-import type { Colour, DefNode, Noise } from "./internal/scene/svgDefs.ts"
+import type { DefColour, DefNode, Noise } from "./internal/scene/svgDefs.ts"
 import type * as Look from "./Look.ts"
 import * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
+
+export { containerRules, cssVariable, fontStack, num, safeCssValue, safeHref, safeText } from "./internal/scene/svg.ts"
+export type { DescribedMark } from "./internal/scene/svg.ts"
+export { clipNode, fillNode, styledMark } from "./internal/scene/svgDefs.ts"
+export type { DefColour, DefNode } from "./internal/scene/svgDefs.ts"
 
 export interface Options {
   readonly scheme?: Look.Scheme | undefined
@@ -164,7 +175,7 @@ const css = (palette: Palette, scheme: Look.Scheme, at = ".ed-root", extra = "")
   const block = (dark: boolean) => {
     const vars = Array.flatMap(Record.toEntries(palette), ([k, v]) => {
       const c = dark ? v.dark ?? v.light : v.light
-      return safeCssValue(c) ? [`--ed-${ident(k)}:${c}`] : []
+      return safeCssValue(c) ? [`${cssVariable(k)}:${c}`] : []
     })
     return `{${Array.join(extra === "" ? vars : Array.append(vars, extra), ";")}}`
   }
@@ -210,7 +221,7 @@ const facesOf = (fonts: ReadonlyArray<Text.Font>): Array<Text.FontFace> => {
 /** A colour's class, made: a token's names its variable; a literal's is named by a hash of its rule. */
 const classFor = (w: Writer, property: string, short: string, value: string): string => {
   const token = Record.has(w.palette, value)
-  const rule = `{${property}:${token ? `var(--ed-${ident(value)})` : value}}`
+  const rule = `{${property}:${token ? `var(${cssVariable(value)})` : value}}`
   const name = token || safeCssValue(value) ? `ed-${short}${token ? `-${ident(value)}` : Digest.of(rule)}` : ""
   if (name !== "") w.rules.set(name, rule)
   return name
@@ -244,7 +255,7 @@ const paintValue = (w: Writer, property: "fill" | "stroke", value: string | unde
 }
 
 /** A definition's colour as an attribute: a tile's fill or line as a mark's, a stop's or a flood's its own class. */
-const colourAttr = (w: Writer, fx: Fx, c: Colour): string => {
+const colourAttr = (w: Writer, fx: Fx, c: DefColour): string => {
   if (c.value === "none") return ` ${c.property}="none"`
   if (w.literal) {
     const fills = c.property === "fill" || c.property === "stroke"
@@ -273,7 +284,7 @@ const newFx = (): Fx => ({ ids: new Map(), taken: new Set(), out: [], colours: n
 /** A definition written once in the drawing's `<defs>`: the hash its id takes, of what it is. */
 const define = (w: Writer, n: DefNode): string => {
   const fx = (w.fx ??= newFx())
-  const body = writeNode(n, (c) => colourAttr(w, fx, c))
+  const body = writeNodeWith(n, (c) => colourAttr(w, fx, c))
   const known = fx.ids.get(body)
   if (known !== undefined) return known
   let [h, seed] = [Digest.of(body), 0]
@@ -365,7 +376,7 @@ const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
     attr("stroke-dasharray", p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined) +
     attr("opacity", p.opacity) +
     attr("transform", m.transform && matrix(m.transform)) +
-    attr("style", family === undefined ? undefined : `font-family:${String.replace(stack(family), /"/g, "'")}`)
+    attr("style", family === undefined ? undefined : `font-family:${String.replace(fontStack(family), /"/g, "'")}`)
 }
 
 /** A map's turn and scale to a millionth: at a hundredth, a zoom of 0.8439 drew at 0.84, 4 px off at 1000 px. */
@@ -381,7 +392,7 @@ const matrix = (t: Scene.Matrix): string =>
 /** A picture, cut by a `<clipPath>` named for its mark when it is cropped or round-cornered; or its placeholder. */
 const picture = (w: Writer, m: Scene.Mark, d: Pictured, fam: string): string => {
   if (d.tag === "placeholder") {
-    return `<rect${attrMap(d.attrs)}${attrs(w, { ...m, paint: placeholderPaint(w.palette, m) }, d.fill, fam)}/>`
+    return `<rect${attrMap(d.attrs)}${attrs(w, { ...m, paint: d.paint }, d.fill, fam)}/>`
   }
   // A picture takes no fill, stroke or font: its id, opacity and map are all it carries.
   const common = ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${attr("opacity", m.paint?.opacity)}${
@@ -402,7 +413,7 @@ const picture = (w: Writer, m: Scene.Mark, d: Pictured, fam: string): string => 
 }
 
 const element = (w: Writer, m: Scene.Mark, fam: string): string => {
-  const d = describeMark(m, w.load)
+  const d = describeWith(m, w.palette, w.load)
   switch (d.tag) {
     case "rect":
     case "ellipse":
@@ -433,13 +444,7 @@ const styledElement = (w: Writer, m: Scene.Mark, fam: string): string => {
     `<g${attr("transform", m.transform && matrix(m.transform))}${` clip-path="${url(define(w, clipNode(clip)))}"`}>${
       element(w, { ...m, transform: undefined }, fam)
     }</g>`
-  const effects = effectsOf(w.defs, p?.effect)
-  return wrapped(
-    w,
-    inner,
-    effects.length === 0 ? undefined : filterNode(effects, Scene.bounds([m]), strokeOf(m), w.noise),
-    p?.blend
-  )
+  return wrapped(w, inner, markFilterWith(m, w.defs, w.noise), p?.blend)
 }
 
 /** What is drawn, inside its filter and its blend when it takes either. */
@@ -469,8 +474,7 @@ const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string
             attr("opacity", n.opacity)
           }${clip}>${nodes(w, n.children, fam)}</g>`
           if (n.effect === undefined && n.blend === undefined) return inner
-          const [effects, drawn] = [effectsOf(w.defs, n.effect), drawnBy(n.children, n.transform)]
-          return wrapped(w, inner, filterNode(effects, drawn.box, drawn.stroke, w.noise), n.blend)
+          return wrapped(w, inner, groupFilterWith(n, w.defs, w.noise), n.blend)
         }
         case "Layer":
           return `<g data-layer="${xmlAttr(n.id)}">${nodes(w, n.children, fam)}</g>`
@@ -517,10 +521,10 @@ const styleOf = (
       ? "link"
       : "none")
   const faces = font === "none" ? [] : font === "link" ? facesOf(fonts) : "src" in font ? [font] : font
-  const own = w.literal ? "" : css(w.palette, options.scheme ?? "light", "&", `--ed-face:${stack(faceOf)}`)
+  const own = w.literal ? "" : css(w.palette, options.scheme ?? "light", "&", `--ed-face:${fontStack(faceOf)}`)
   const palette = w.literal ? "" : `ed-p${Digest.of(own)}`
   const style = Array.join(Array.map(faces, face), "") +
-    `.ed-root text{font-family:${w.literal ? stack(faceOf) : "var(--ed-face)"};paint-order:stroke}` +
+    `.ed-root text{font-family:${w.literal ? fontStack(faceOf) : "var(--ed-face)"};paint-order:stroke}` +
     ".ed-root *{stroke-linejoin:round}" +
     String.replaceAll(own, "&", `.${palette}`) +
     Array.join(Array.sort(Array.map([...w.rules], ([k, v]) => `.${k}${v}`), Order.String), "")
@@ -639,3 +643,45 @@ export const responsive = (
   )
   return `<div class="ed-responsive" style="container-type:inline-size"><style>${rules}</style>${parts}</div>`
 }
+
+/**
+ * A mark as the element `write` draws it with: its tag, its geometry and type as attributes, and the paint it is drawn
+ * with, a missing picture's in the first quiet ink of `palette` (the scene's). An image's address loads as `write`
+ * loads it without `images`: kept when `Scene.safeImageHref` passes it and it names no asset, a placeholder
+ * otherwise, so a renderer that maps `asset:` ids maps the mark's `href` first. Plain.
+ * @stability unstable
+ */
+export const describeMark: {
+  (palette: Scene.Scene["palette"]): (mark: Scene.Mark) => DescribedMark
+  (mark: Scene.Mark, palette: Scene.Scene["palette"]): DescribedMark
+} = /*#__PURE__*/ dual(2, describeWith)
+
+/**
+ * The filter a mark's effects make (those `defs` defines), on the mark's box and line, as `write` defines it; none
+ * when the mark takes none or they draw nothing. Plain.
+ * @stability unstable
+ */
+export const markFilter: {
+  (defs: Scene.Defs | undefined): (mark: Scene.Mark) => DefNode | undefined
+  (mark: Scene.Mark, defs: Scene.Defs | undefined): DefNode | undefined
+} = /*#__PURE__*/ dual(2, markFilterWith)
+
+/**
+ * The filter a group's effects make (those `defs` defines), on all its run draws at once in the space that holds it,
+ * as `write` defines it; none when it takes none or they draw nothing. Plain.
+ * @stability unstable
+ */
+export const groupFilter: {
+  (defs: Scene.Defs | undefined): (group: Extract<Scene.Nested, { readonly _tag: "Group" }>) => DefNode | undefined
+  (group: Extract<Scene.Nested, { readonly _tag: "Group" }>, defs: Scene.Defs | undefined): DefNode | undefined
+} = /*#__PURE__*/ dual(2, groupFilterWith)
+
+/**
+ * A definition as text, as `write` writes it in its `<defs>` but for its id; `paint` writes each colour it paints as
+ * an attribute (a class, or a style). A renderer that names definitions by what they draw hashes it. Plain.
+ * @stability unstable
+ */
+export const writeNode: {
+  (paint: (colour: DefColour) => string): (node: DefNode) => string
+  (node: DefNode, paint: (colour: DefColour) => string): string
+} = /*#__PURE__*/ dual(2, writeNodeWith)

@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect"
 import * as FiberHandle from "effect/FiberHandle"
 import * as Motion from "../../Motion.ts"
 import type * as Scene from "../../Scene.ts"
-import { reducedTransition } from "../motion/tween.ts"
 import { emit, type Live, syncLatch } from "./live.ts"
 
 /** A frame of a transition with the held part as the target draws it: the part never lags the pointer. */
@@ -23,8 +22,8 @@ const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | undefined)
 /**
  * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form (a cut or
  * a cross-fade) for a reader who asks for less motion, or synchronously after clearing any running transition
- * when `animate: false`. The reduced form is tween.ts's, what `Motion.reduced` gives a transition: the public
- * one also takes a Timeline, so it would bring the timeline's builder into every bundle with a board.
+ * when `animate: false`. The reduced form is `Motion.reducedTransition`: `Motion.reduced` also takes a Timeline, so
+ * it would bring the timeline's builder into every bundle with a board.
  */
 export const play = <M, E>(
   live: Live<M, E>,
@@ -49,7 +48,7 @@ export const play = <M, E>(
     syncLatch(live)
     const frames = Effect.gen(function*() {
       const full = Motion.between(live.onScreen, to(), { duration: 200, ...motion })
-      const t = live.options.reduced === true ? reducedTransition(full) : full
+      const t = live.options.reduced === true ? Motion.reducedTransition(full) : full
       const t0 = yield* Clock.currentTimeMillis
       for (let at = 0; at < t.duration; at = (yield* Clock.currentTimeMillis) - t0) {
         yield* emit(live, keep(t.at(at), to(), part))

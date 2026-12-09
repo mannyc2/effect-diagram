@@ -290,6 +290,10 @@ dist/internal/motion/timeline.d.ts
 dist/internal/motion/timeline.js
 dist/internal/motion/tween.d.ts
 dist/internal/motion/tween.js
+dist/internal/render/assetFiles.d.ts
+dist/internal/render/assetFiles.js
+dist/internal/render/assets.d.ts
+dist/internal/render/assets.js
 dist/internal/render/layers.d.ts
 dist/internal/render/layers.js
 dist/internal/render/png.d.ts

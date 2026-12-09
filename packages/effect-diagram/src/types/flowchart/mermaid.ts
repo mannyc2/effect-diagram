@@ -5,7 +5,6 @@
  */
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import * as Order from "effect/Order"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Grammar from "../../Grammar.ts"
@@ -149,30 +148,29 @@ const statement = (text: string, s: State, cx: Cx): void => {
     return out
   }
   const readBracket = (id: string): { label?: string | undefined; shape?: string | undefined } | undefined => {
-    const bracket = Array.findFirst(GROUPED_BRACKETS, ([open]) => String.startsWith(text, open, i))
-    if (Option.isNone(bracket)) return {}
-    const [open, closes] = bracket.value
+    // pattern-exception: PAT-04 — the bracket a node's shape opens with, for every node read (bench: flowchart parse 1.017 with this and the closing search through effect/Array and effect/String, 0.982 native)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string
+    const bracket = GROUPED_BRACKETS.find(([open]) => text.startsWith(open, i))
+    if (bracket === undefined) return {}
+    const [open, closes] = bracket
     i += open.length
     ws()
     const q = quoted()
     if (q === null) return undefined
     if (q !== undefined) ws()
-    // Where a closing bracket ends the label: its first place after the label, or right after a quoted one.
-    const endOf = (close: string): Option.Option<number> =>
-      q === undefined
-        ? String.indexOf(text, close, i)
-        : String.startsWith(text, close, i)
-        ? Option.some(i)
-        : Option.none()
-    const ends = Array.getSomes(
-      Array.map(closes, ([close, shape]) => Option.map(endOf(close), (at) => ({ at, close, shape })))
-    )
-    const hit = Array.head(Array.sortWith(ends, (e) => e.at, Order.Number))
-    if (Option.isNone(hit)) return fail(`the end of ${id}'s shape`)
-    const { at, close, shape } = hit.value
-    const label = R.clean(q ?? String.slice(text, i, at))
-    i = at + close.length
-    return { label, shape }
+    // The closing bracket that ends the label: the nearest after it, or the one right after a quoted label; on a tie,
+    // the first in `closes`.
+    let hit: { readonly at: number; readonly close: string; readonly shape: string } | undefined
+    for (const [close, shape] of closes) {
+      // pattern-exception: PAT-04 — each closing bracket of a node's shape, for every node read (bench: flowchart parse 1.017 with this and the opening search through effect/Array and effect/String, 0.982 native)
+      // oxlint-disable-next-line effecttsgo/prefer-effect-string
+      const at = q === undefined ? text.indexOf(close, i) : text.startsWith(close, i) ? i : -1
+      if (at >= 0 && (hit === undefined || at < hit.at)) hit = { at, close, shape }
+    }
+    if (hit === undefined) return fail(`the end of ${id}'s shape`)
+    const label = R.clean(q ?? String.slice(text, i, hit.at))
+    i = hit.at + hit.close.length
+    return { label, shape: hit.shape }
   }
   const readAttrs = (
     id: string,
@@ -318,9 +316,10 @@ const statements = (t: string): Array<string> => {
       i++
       continue
     }
+    // Compared one by one, not looked up in a string: this runs for every character of the text.
     if (c === "\"") quoted = !quoted
-    else if (!quoted && String.includes("([{", c)) depth++
-    else if (!quoted && String.includes(")]}", c)) depth--
+    else if (!quoted && (c === "(" || c === "[" || c === "{")) depth++
+    else if (!quoted && (c === ")" || c === "]" || c === "}")) depth--
     else if (!quoted && depth <= 0 && c === ";") {
       out.push(String.slice(t, start, i))
       start = i + 1

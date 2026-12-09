@@ -179,7 +179,10 @@
         "packages/effect-diagram/src/{Svg,Png,Frames,Assets,Motion}.ts",
         "packages/effect-diagram/src/internal/scene/{svg,svgDefs}.ts",
         "packages/effect-diagram/src/internal/render/*.ts",
-        "packages/effect-diagram/src/internal/motion/*.ts"
+        "packages/effect-diagram/src/internal/motion/*.ts",
+        // drag (phase 5e.1)
+        "packages/effect-diagram/src/Drag.ts",
+        "packages/effect-diagram/src/internal/drag/**/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

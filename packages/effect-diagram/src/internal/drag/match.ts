@@ -4,6 +4,8 @@
  * force. A landed render is admitted at the pointer's pace, so nothing the drag shows moves while the pointer is
  * still. Plain.
  */
+import * as Array from "effect/Array"
+import * as Order from "effect/Order"
 import type * as Patch from "../../Patch.ts"
 import type * as Scene from "../../Scene.ts"
 import type { Choice, Frame, Spec } from "./dragTypes.ts"
@@ -113,7 +115,7 @@ export const press = <M>(options: {
         return void varies.set(path, varyOf(s, path, start))
       case "Closest":
       case "Between":
-        return s.nodes.forEach((c, i) => walk(c, `${path}.${i}`, blended || s._tag === "Between"))
+        return Array.forEach(s.nodes, (c, i) => walk(c, `${path}.${i}`, blended || s._tag === "Between"))
       case "WhenFar":
         walk(s.node, `${path}.s`, blended)
         return walk(s.background, `${path}.b`, blended)
@@ -184,11 +186,11 @@ export const checked = <M>(m: Memory<M>, leaf: Leaf<M>): boolean => {
   return leaf.status._tag !== "Bad"
 }
 
+/** A weighted entry by its weight; `Array.max` keeps the first of equal weights. */
+const BY_WEIGHT: Order.Order<readonly [unknown, number]> = /*#__PURE__*/ Order.mapInput(Order.Number, ([, w]) => w)
+
 export const heaviestOf = <A>(list: ReadonlyArray<readonly [A, number]>): (readonly [A, number]) | undefined =>
-  list.reduce<readonly [A, number] | undefined>(
-    (best, cur) => (best === undefined || cur[1] > best[1] ? cur : best),
-    undefined
-  )
+  Array.isReadonlyArrayNonEmpty(list) ? Array.max(list, BY_WEIGHT) : undefined
 
 export const activeLeaf = <M>(a: Active<M>): Leaf<M> | undefined =>
   a._tag === "Leaf" || a._tag === "Blended" ? a.leaf : undefined
@@ -261,7 +263,7 @@ export const decide = <M>(m: Memory<M>, p: Point, commit: boolean): Shown<M> => 
   const leafAt = (r: MatchResult<M> | undefined): Leaf<M> | undefined =>
     r === undefined ? undefined : activeLeaf(r.active)
   const evalClosest = (s: Extract<Node<M>, { readonly _tag: "Closest" }>, path: string): MatchResult<M> => {
-    const results = s.nodes.map((c, i) => (isState(c) ? stateResult(c) : evaluate(c, `${path}.${i}`)))
+    const results = Array.map(s.nodes, (c, i) => (isState(c) ? stateResult(c) : evaluate(c, `${path}.${i}`)))
     let best = pick(results, path, s.stickiness)
     // A state is checked before it is first shown; one that fails is out, and the next nearest is tried.
     for (
@@ -279,7 +281,7 @@ export const decide = <M>(m: Memory<M>, p: Point, commit: boolean): Shown<M> => 
     return won === undefined ? { ...nothing(), near } : { ...won, near }
   }
   const evalBetween = (s: Extract<Node<M>, { readonly _tag: "Between" }>, path: string): MatchResult<M> => {
-    const results = s.nodes.map((c, i) => evaluate(c, `${path}.${i}`))
+    const results = Array.map(s.nodes, (c, i) => evaluate(c, `${path}.${i}`))
     let total = 0
     let near = Infinity
     let gap = Infinity
@@ -303,7 +305,7 @@ export const decide = <M>(m: Memory<M>, p: Point, commit: boolean): Shown<M> => 
       gap,
       near,
       area: Infinity,
-      active: { _tag: "Blended", leaf: heaviest[0], weights: weights.map(([l, w]) => [l, w / total] as const) }
+      active: { _tag: "Blended", leaf: heaviest[0], weights: Array.map(weights, ([l, w]) => [l, w / total] as const) }
     }
   }
   const evaluate = (s: Node<M>, path: string): MatchResult<M> => {

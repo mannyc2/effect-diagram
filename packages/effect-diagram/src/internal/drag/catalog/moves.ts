@@ -4,6 +4,8 @@
  * engine's pin; a sequence engine's places in reading order; a grid's cells. Each writes layout rules into the model,
  * never touching a bystander's. Plain.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type * as Layout from "../../../Layout.ts"
 import * as Part from "../../../Part.ts"
@@ -27,7 +29,7 @@ import {
 
 type Box = Scene.Box
 
-const isStrings = (u: unknown): u is ReadonlyArray<string> => Array.isArray(u) && u.every(Predicate.isString)
+const isStrings = (u: unknown): u is ReadonlyArray<string> => Array.isArray(u) && Array.every(u, Predicate.isString)
 
 /**
  * Layout rules written into the model: strips earlier `Pin` / `Rank` rules ONLY for the moved `part` (never wiping
@@ -40,7 +42,7 @@ const ruleOps = (
   band?: ReadonlySet<string>,
   orderAxis?: string
 ): Patch.Patch => {
-  const values = rules.map(Patch.toJson)
+  const values = Array.map(rules, Patch.toJson)
   const layout = rec["layout"]
   if (!Predicate.isObject(layout)) return [{ op: "add", path: "/layout", value: { rules: values } }]
   const existing = layout["rules"]
@@ -54,7 +56,7 @@ const ruleOps = (
     const ranked = r["_tag"] === "Rank" && isStrings(targets) && targets.includes(part)
     const ordered = r["_tag"] === "Order" && isStrings(targets) &&
       (orderAxis === undefined || r["axis"] === orderAxis) &&
-      (targets.includes(part) || (band !== undefined && targets.length > 0 && targets.every((t) => band.has(t))))
+      (targets.includes(part) || (band !== undefined && targets.length > 0 && Array.every(targets, (t) => band.has(t))))
     if (pinned || ranked || ordered) ops.push({ op: "remove", path: `/layout/rules/${i}` })
   }
   for (const value of values) ops.push({ op: "add", path: "/layout/rules/-", value })
@@ -81,8 +83,10 @@ const directionOf = (rec: Rec, scene: Scene.Scene): string => {
   const layout = rec["layout"]
   const own = Predicate.isObject(layout) ? layout["direction"] : undefined
   if (typeof own === "string") return own
-  const change = scene.fit.changes.find((c) => c.path === "/layout/direction")
-  return change !== undefined && "value" in change && typeof change.value === "string" ? change.value : "TB"
+  return Option.match(Array.findFirst(scene.fit.changes, (c) => c.path === "/layout/direction"), {
+    onNone: () => "TB",
+    onSome: (c) => ("value" in c && typeof c.value === "string" ? c.value : "TB")
+  })
 }
 
 /** Drawn boxes at the far end of the part's outgoing lines, resolving cross-collection edge target refs. */
@@ -91,9 +95,12 @@ const successorBoxes = (cx: Context): Array<Box | undefined> => {
   for (const c of Part.keyings(cx.catalog)) {
     const [from, to] = c.ends ?? []
     if (from === undefined || to === undefined) continue
-    const fromRef = cx.catalog.refs.find((r) => r.from === c.key && r.end === "from")
-    if (fromRef !== undefined && !fromRef.to.includes(cx.part.collection)) continue
-    const toColls = cx.catalog.refs.find((r) => r.from === c.key && r.end === "to")?.to ?? [cx.part.collection]
+    const fromRef = Array.findFirst(cx.catalog.refs, (r) => r.from === c.key && r.end === "from")
+    if (Option.exists(fromRef, (r) => !r.to.includes(cx.part.collection))) continue
+    const toColls = Option.match(Array.findFirst(cx.catalog.refs, (r) => r.from === c.key && r.end === "to"), {
+      onNone: (): ReadonlyArray<string> => [cx.part.collection],
+      onSome: (r) => r.to
+    })
     for (const e of Part.elementsOf(cx.rec, c.key)) {
       const r = Predicate.isObject(e) ? e : {}
       const targetId = r[to]
@@ -132,18 +139,18 @@ const layeredNodes = <M>(cx: Context, home: Box): Array<Node<M>> => {
   const ownAt = boxMid(home, flow)
   const ends = successorBoxes(cx)
   const later = (b: number) =>
-    sign * (b - ownAt) > 2 && ends.every((e) => e !== undefined && sign * (boxMid(e, flow) - b) > 2)
+    sign * (b - ownAt) > 2 && Array.every(ends, (e) => e !== undefined && sign * (boxMid(e, flow) - b) > 2)
   const out: Array<Node<M>> = []
   const byAcross = (xs: ReadonlyArray<Placed>) => [...xs].sort((a, b) => boxMid(a.box, across) - boxMid(b.box, across))
   const addBand = (band: { readonly at: number; readonly members: Array<Placed> }, mine: boolean) => {
-    const members = byAcross(band.members.filter((s) => s.j !== cx.i))
-    const ids = members.map((s) => s.id)
-    const current = mine ? byAcross(band.members).map((s) => s.id).join("\u0000") : ""
+    const members = byAcross(Array.filter(band.members, (s) => s.j !== cx.i))
+    const ids = Array.map(members, (s) => s.id)
+    const current = mine ? Array.join(Array.map(byAcross(band.members), (s) => s.id), "\u0000") : ""
     const first = members[0]
     if (!mine && first === undefined) return
     for (let s = 0; s <= members.length; s++) {
       const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
-      if (mine && ord.join("\u0000") === current) continue
+      if (mine && Array.join(ord, "\u0000") === current) continue
       const [prev, nxt] = [members[s - 1], members[s]]
       const pos = slotPos(prev, nxt, across, 12 + boxSize(home, across) / 2, boxMid(home, across))
       const rules: Array<Layout.Rule> = []
@@ -163,7 +170,7 @@ const layeredNodes = <M>(cx: Context, home: Box): Array<Node<M>> => {
     }
   }
   for (const band of bandsOf(cx.placed, flow)) {
-    const mine = band.members.some((s) => s.j === cx.i)
+    const mine = Array.some(band.members, (s) => s.j === cx.i)
     if (mine || later(band.at)) addBand(band, mine)
   }
   return out
@@ -175,14 +182,14 @@ const layeredNodes = <M>(cx: Context, home: Box): Array<Node<M>> => {
  */
 const sequenceNodes = <M>(cx: Context, home: Box, cells: boolean): Array<Node<M>> => {
   const seq = [...cx.placed].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x)
-  const others = seq.filter((s) => s.j !== cx.i)
-  const ids = others.map((s) => s.id)
-  const holds = seq.findIndex((s) => s.j === cx.i)
+  const others = Array.filter(seq, (s) => s.j !== cx.i)
+  const ids = Array.map(others, (s) => s.id)
+  const holds = Array.findFirstIndex(seq, (s) => s.j === cx.i)
   const out: Array<Node<M>> = []
   for (let s = 0; s <= others.length && others.length > 0; s++) {
     const [prev, nxt, cell] = [others[s - 1], others[s], seq[s]]
     const ref = nxt ?? prev
-    if (s === holds || ref === undefined) continue
+    if (Option.contains(holds, s) || ref === undefined) continue
     const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
     const y = slotPos(prev, nxt, "y", 12 + home.height / 2, 0)
     const c = cells && cell !== undefined ? center(cell.box) : { x: ref.box.x + home.width / 2, y }
@@ -223,7 +230,10 @@ export const moveNodes = <M>(cx: Context, diagram: Draggable<M>): VaryNode | Arr
   const eng = cx.scene.engine
   if (eng === "manual") return pinNode(cx, home)
   if (eng === "layered") return layeredNodes<M>(cx, home)
-  const honors = diagram.engines.find((e) => e.name === eng)?.honors ?? []
+  const honors = Option.match(Array.findFirst(diagram.engines, (e) => e.name === eng), {
+    onNone: (): ReadonlyArray<string> => [],
+    onSome: (e) => e.honors
+  })
   return eng === "grid" || (!honors.includes("Pin") && honors.includes("Order"))
     ? sequenceNodes<M>(cx, home, eng === "grid")
     : []

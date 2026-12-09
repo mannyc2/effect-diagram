@@ -2,6 +2,8 @@
  * Renders landing. Which state the engine draws next (nearest the pointer first) and the model it draws; each landed
  * render's target, admitted at the pointer's pace; a `vary`'s probes and solutions; a switch's new start. Plain.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import type * as Scene from "../../Scene.ts"
 import { activeLeaf, adopt, checked, press } from "./match.ts"
 import {
@@ -130,12 +132,14 @@ const markProbe = (v: VaryMemory, probe: number, delta: number, slope?: Point): 
 export const landVary = <M>(m: Memory<M>, v: VaryMemory, params: Params, scene: Scene.Scene | undefined): void => {
   if (v.wanted === params) v.wanted = undefined
   const a = v.anchor
-  const dq = a?.params.map((x, i) => (params[i] ?? 0) - x)
-  const probe = dq?.findIndex((d) => d !== 0) ?? -1
-  const single = dq !== undefined && probe >= 0 && v.slope[probe] === undefined &&
-    dq.every((d, i) => i === probe || d === 0)
+  const dq = a === undefined ? undefined : Array.map(a.params, (x, i) => (params[i] ?? 0) - x)
+  // A probe's render: the one number that moved since the anchor, while its slope is unknown.
+  const probe = dq === undefined ? Option.none<number>() : Option.filter(
+    Array.findFirstIndex(dq, (d) => d !== 0),
+    (k) => v.slope[k] === undefined && Array.every(dq, (d, i) => i === k || d === 0)
+  )
   if (scene === undefined) {
-    if (v.node.guess === undefined && single) markProbe(v, probe, dq[probe] ?? 0)
+    if (v.node.guess === undefined && Option.isSome(probe)) markProbe(v, probe.value, dq?.[probe.value] ?? 0)
     return
   }
   ;[v.scene, v.sceneParams] = [scene, params]
@@ -147,13 +151,13 @@ export const landVary = <M>(m: Memory<M>, v: VaryMemory, params: Params, scene: 
     return
   }
   if (a === undefined || dq === undefined) return
-  if (single) {
-    const d = dq[probe] ?? 1
-    return markProbe(v, probe, d, { x: (g.x - a.grab.x) / d, y: (g.y - a.grab.y) / d })
+  if (Option.isSome(probe)) {
+    const d = dq[probe.value] ?? 1
+    return markProbe(v, probe.value, d, { x: (g.x - a.grab.x) / d, y: (g.y - a.grab.y) / d })
   }
-  const [p, dd] = [predict(v, params), dq.reduce((n, d) => n + d * d, 0)]
+  const [p, dd] = [predict(v, params), Array.reduce(dq, 0, (n, d) => n + d * d)]
   if (p !== undefined && dd > 0) {
-    v.slope = v.slope.map((s, i) => ({
+    v.slope = Array.map(v.slope, (s, i) => ({
       x: (s?.x ?? 0) + ((g.x - p.x) * (dq[i] ?? 0)) / dd,
       y: (s?.y ?? 0) + ((g.y - p.y) * (dq[i] ?? 0)) / dd
     }))

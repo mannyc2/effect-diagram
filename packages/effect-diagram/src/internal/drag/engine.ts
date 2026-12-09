@@ -4,6 +4,7 @@
  * plain (`match.ts`, `land.ts`, `view.ts`); this module only schedules and publishes frames. What draws and checks a
  * state is the target's (`Drag.Target`), so the engine knows nothing of a diagram.
  */
+import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -66,7 +67,7 @@ const isPriority = <M>(mem: Memory.Memory<M>, job: Land.Job<M>): boolean => {
   if ("vary" in job) return true
   const a = mem.shown.active
   return (a._tag === "Leaf" && a.leaf === job.leaf) ||
-    (a._tag === "Blended" && (a.leaf === job.leaf || a.weights.some(([l]) => l === job.leaf)))
+    (a._tag === "Blended" && (a.leaf === job.leaf || Array.some(a.weights, ([l]) => l === job.leaf)))
 }
 
 export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
@@ -143,7 +144,7 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
         if (active._tag === "Leaf" && active.leaf === leaf) {
           memory = Land.switched(memory, respec) ?? memory
           yield* show
-        } else if (active._tag === "Blended" && active.weights.some(([l]) => l === leaf)) {
+        } else if (active._tag === "Blended" && Array.some(active.weights, ([l]) => l === leaf)) {
           yield* show
         }
       })

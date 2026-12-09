@@ -2,6 +2,7 @@
  * The catalog's drags as specs (s1's generator, on the algebra): every state is a `fixed` with a guess read from the
  * scene on screen in one pass, or a `vary`. A part gets one spec per gesture it has, and `all`, the default. Plain.
  */
+import * as Array from "effect/Array"
 import type * as Part from "../../../Part.ts"
 import type * as Scene from "../../../Scene.ts"
 import type { Draggable, Generated } from "../dragTypes.ts"
@@ -54,4 +55,4 @@ export const generate = <M>(
 
 /** Whether a collection's parts have ends a drag can move (a line's `from` and `to`). */
 export const hasEnds = (catalog: Part.Catalog, collection: string): boolean =>
-  catalog.refs.some((r) => r.from === collection && r.end !== undefined)
+  Array.some(catalog.refs, (r) => r.from === collection && r.end !== undefined)

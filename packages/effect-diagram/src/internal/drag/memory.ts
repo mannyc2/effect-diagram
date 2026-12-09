@@ -3,6 +3,7 @@
  * target and status; each `vary`'s numbers and slope; the state shown. Also what the memory reads of a scene: each
  * part's main mark, and where a grab sits in it. Every number in px. Plain.
  */
+import * as Array from "effect/Array"
 import type * as Patch from "../../Patch.ts"
 import * as Scene from "../../Scene.ts"
 import type { Choice, Frame, Spec } from "./dragTypes.ts"
@@ -211,19 +212,24 @@ export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true)
 }
 
 /** The part's key after a patch: a line keyed `from->to` (with optional `#N` duplicate suffix) follows a moved end. */
+// pattern-exception: PAT-04 — once per choice a press offers (bench: start-windows-ab.ts, a line's press over 2,000 presses, p50 1.155 through effect/String and Option, 1.011 native)
+/* oxlint-disable effecttsgo/prefer-effect-string */
 export const partAfter = (part: string, choice: Choice, grab?: Grab): string => {
+  const op = choice.patch[0]
+  if (choice.gesture !== "end" || op === undefined || op.op === "remove") return part
+  // The end a line moves to is a part's key: a string, or a number written as one.
+  const key = op.value
+  if (typeof key !== "string" && typeof key !== "number") return part
+  // The id after the collection's slash, without its duplicate suffix.
   const slash = part.indexOf("/")
   const id = part.slice(slash + 1).replace(/#\d+$/, "")
   const arrow = id.indexOf("->")
-  const op = choice.patch[0]
-  if (arrow < 0 || choice.gesture !== "end" || op === undefined || op.op === "remove") return part
-  const to = String(op.value)
-  const isFrom = grab?._tag === "End"
-    ? grab.end === "from"
-    : op.path.endsWith("/from") || op.path.endsWith("/source")
-  const prefix = slash < 0 ? "" : `${part.slice(0, slash)}/`
-  return isFrom ? `${prefix}${to}->${id.slice(arrow + 2)}` : `${prefix}${id.slice(0, arrow)}->${to}`
+  if (arrow < 0) return part
+  const isFrom = grab?._tag === "End" ? grab.end === "from" : op.path.endsWith("/from") || op.path.endsWith("/source")
+  const prefix = part.slice(0, slash + 1)
+  return isFrom ? `${prefix}${key}->${id.slice(arrow + 2)}` : `${prefix}${id.slice(0, arrow)}->${key}`
 }
+/* oxlint-enable effecttsgo/prefer-effect-string */
 
 /** The nudge a slope is read off: `+step`, or `-step` where `+step` leaves the constraint (a point at its edge). */
 export const reading = (node: VaryNode, i: number, tried = 0): Params | undefined => {
@@ -249,7 +255,7 @@ export const varyOf = (node: VaryNode, key: string, start: Point | undefined): V
   grab: undefined,
   // With no guess the slope is read first: the state nudged along each number, one render each.
   wanted: node.guess === undefined ? (node.params.length > 0 ? reading(node, 0) : undefined) : node.params,
-  slope: node.params.map(() => undefined),
-  probed: node.params.map(() => 0),
+  slope: Array.map(node.params, () => undefined),
+  probed: Array.map(node.params, () => 0),
   anchor: node.guess === undefined && start !== undefined ? { params: node.params, grab: start } : undefined
 })

@@ -3,6 +3,8 @@
  * part's collection and element, its siblings the scene draws, every part's box. Also the helpers the gestures share
  * to name a state and place its guess. Plain.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Part from "../../../Part.ts"
 import * as Scene from "../../../Scene.ts"
@@ -115,17 +117,19 @@ export const contextOf = (
   const coll = (key: string): Coll | undefined => {
     const known = cache.get(key)
     if (known !== undefined) return known
-    const info = catalog.collections.find((c) => c.key === key)
-    const shape = colls.find((c) => c.key === key)
+    const info = Array.findFirst(catalog.collections, (c) => c.key === key)
+    const shape = Array.findFirst(colls, (c) => c.key === key)
     const elements = rec[key]
-    if (info === undefined || shape === undefined || !Array.isArray(elements)) return undefined
-    const keys = Part.keysOf(elements, shape)
+    if (Option.isNone(info) || Option.isNone(shape) || !Array.isArray(elements)) return undefined
+    const keys = Part.keysOf(elements, shape.value)
     // First-wins duplicate keys (matching `Part.indexOf`).
     const index = new Map<string, number>()
+    // pattern-exception: PAT-04 — per element of a collection, every press (bench: start-windows-ab.ts, a node's press over 2,000 presses, p50 1.044 through Array.forEach, 1.022 native)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-array
     keys.forEach((k, idx) => {
       if (!index.has(k)) index.set(k, idx)
     })
-    const c: Coll = { info, elements, keys, index }
+    const c: Coll = { info: info.value, elements, keys, index }
     cache.set(key, c)
     return c
   }
@@ -135,9 +139,14 @@ export const contextOf = (
   const boxes = boxesOf(scene)
   const e = own.elements[i]
   const element: Rec = Predicate.isObject(e) ? e : {}
-  const parentRef = catalog.refs.find((r) => r.from === part.collection && r.parent && r.at.length === 1)?.at[0]
-  const parentOf = (x: unknown) => (parentRef !== undefined && Predicate.isObject(x) ? x[parentRef] : undefined)
+  const parentRef = Option.flatMap(
+    Array.findFirst(catalog.refs, (r) => r.from === part.collection && r.parent && r.at.length === 1),
+    (r) => Array.head(r.at)
+  )
+  const parentOf = (x: unknown) => Option.isSome(parentRef) && Predicate.isObject(x) ? x[parentRef.value] : undefined
   const placed: Array<Placed> = []
+  // pattern-exception: PAT-04 — per element of a collection, every press (bench: start-windows-ab.ts, a node's press over 2,000 presses, p50 1.044 through Array.forEach, 1.022 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-array
   own.elements.forEach((x, j) => {
     const id = own.keys[j]
     const box = id === undefined ? undefined : boxes.get(`${part.collection}/${id}`)

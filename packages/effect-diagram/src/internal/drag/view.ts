@@ -2,6 +2,7 @@
  * What a drag shows on a frame: the shown state's render or a blend, a floating part at the pointer, and what a drop
  * there does. Also where the keyboard goes next. Plain.
  */
+import * as Array from "effect/Array"
 import * as Motion from "../../Motion.ts"
 import * as Scene from "../../Scene.ts"
 import type { Choice, Frame } from "./dragTypes.ts"
@@ -15,15 +16,15 @@ type Mark = Scene.Mark
 const shift = (scene: Scene.Scene, part: string, d: Point): Scene.Scene =>
   d.x === 0 && d.y === 0
     ? scene
-    : { ...scene, marks: scene.marks.map((mk) => (mk.part === part ? Scene.move(mk, d) : mk)) }
+    : { ...scene, marks: Array.map(scene.marks, (mk) => (mk.part === part ? Scene.move(mk, d) : mk)) }
 
 /** A blend of scenes, marks matched by id: numeric geometry & transform interpolate via `Motion.mixMarks`. */
 export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): Scene.Scene | undefined => {
   const heaviest = heaviestOf(weights)
   if (heaviest === undefined || weights.length === 1) return heaviest?.[0]
-  const byId = weights.map(([s, w]) => [new Map(s.marks.map((mk) => [mk.id, mk] as const)), w] as const)
-  const marks = heaviest[0].marks.map((mk): Mark => {
-    const peers = byId.flatMap(([ids, w]) => {
+  const byId = Array.map(weights, ([s, w]) => [new Map(Array.map(s.marks, (mk) => [mk.id, mk] as const)), w] as const)
+  const marks = Array.map(heaviest[0].marks, (mk): Mark => {
+    const peers = Array.flatMap(byId, ([ids, w]) => {
       const o = ids.get(mk.id)
       return o === undefined ? [] : [[o, w] as const]
     })
@@ -40,12 +41,14 @@ const choiceOf = <M>(m: Memory<M>): Choice | undefined => {
     : s.active._tag === "Leaf" || s.active._tag === "Blended"
     ? s.active.leaf.choice
     : undefined
-  const own = base === undefined || base.patch.length === 0 ? undefined : s.onDrop.reduce((c, f) => f(c, m.model), base)
+  const own = base === undefined || base.patch.length === 0
+    ? undefined
+    : Array.reduce(s.onDrop, base, (c, f) => f(c, m.model))
   if (m.before.length === 0) return own
   if (own === undefined) {
-    return { key: m.beforeKeys.join(">"), gesture: "custom", label: "", patch: m.before, layout: [] }
+    return { key: Array.join(m.beforeKeys, ">"), gesture: "custom", label: "", patch: m.before, layout: [] }
   }
-  return { ...own, key: [...m.beforeKeys, own.key].join(">"), patch: [...m.before, ...own.patch] }
+  return { ...own, key: Array.join([...m.beforeKeys, own.key], ">"), patch: [...m.before, ...own.patch] }
 }
 
 const progressOf = <M>(m: Memory<M>): { readonly drawn: number; readonly settled: boolean } => {
@@ -70,7 +73,7 @@ export const frame = <M>(m: Memory<M>): Frame => {
   switch (s.active._tag) {
     case "Blended": {
       const blended = blend(
-        s.active.weights.flatMap(([l, w]) => {
+        Array.flatMap(s.active.weights, ([l, w]) => {
           const sc = leafScene(l)
           return sc === undefined ? [] : [[sc, w] as const]
         })
@@ -111,7 +114,7 @@ export const frame = <M>(m: Memory<M>): Frame => {
     ...progressOf(m),
     states: m.list.length + m.varies.size
   }
-  return s.during.length === 0 ? f : { ...f, scene: s.during.reduce((sc, fn) => fn(sc, f), scene) }
+  return s.during.length === 0 ? f : { ...f, scene: Array.reduce(s.during, scene, (sc, fn) => fn(sc, f)) }
 }
 
 const leafCenter = <M>(l: Leaf<M>): Point | undefined =>

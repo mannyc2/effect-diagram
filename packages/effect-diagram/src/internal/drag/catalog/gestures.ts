@@ -3,6 +3,8 @@
  * out of it), a place in an ordered collection, a line's end moved to another part. Each state is a `fixed` with its
  * guess. Plain.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Part from "../../../Part.ts"
 import * as Patch from "../../../Patch.ts"
@@ -22,7 +24,7 @@ export const intoNodes = <M>(cx: Context): Array<Node<M>> => {
     const held = new Set<string>([cx.part.id])
     for (let grew = r.to.includes(cx.part.collection); grew;) {
       grew = false
-      cx.own.elements.forEach((e, j) => {
+      Array.forEach(cx.own.elements, (e, j) => {
         const v = Predicate.isObject(e) ? e[field] : undefined
         const k = cx.own.keys[j]
         if (typeof v !== "string" || k === undefined || !held.has(v) || held.has(k)) return
@@ -32,7 +34,8 @@ export const intoNodes = <M>(cx: Context): Array<Node<M>> => {
     }
     for (const t of r.to) {
       const target = cx.coll(t)
-      target?.keys.forEach((k, j) => {
+      if (target === undefined) continue
+      Array.forEach(target.keys, (k, j) => {
         if (k === current || (t === cx.part.collection && held.has(k))) return
         const box = cx.boxes.get(`${t}/${k}`)
         const patch: Patch.Patch = [{ op: current === undefined ? "add" : "replace", path: at(cx, field), value: k }]
@@ -43,7 +46,7 @@ export const intoNodes = <M>(cx: Context): Array<Node<M>> => {
       })
     }
     if (!r.optional || typeof current !== "string") continue
-    const parent = r.to.flatMap((t) => {
+    const parent = Array.flatMap(r.to, (t) => {
       const c = cx.coll(t)
       const j = c?.index.get(current)
       return c === undefined || j === undefined ? [] : [{ t, c, j }]
@@ -80,12 +83,12 @@ export const orderNodes = <M>(cx: Context): Array<Node<M>> => {
   const siblings = cx.placed
   if (!cx.own.info.order || siblings.length < 2 || cx.grab._tag === "End") return []
   const spread = (axis: "x" | "y") => {
-    const v = siblings.map((s) => boxMid(s.box, axis))
+    const v = Array.map(siblings, (s) => boxMid(s.box, axis))
     return Math.max(...v) - Math.min(...v)
   }
   const along: "x" | "y" = spread("x") >= spread("y") ? "x" : "y"
-  const others = siblings.filter((s) => s.j !== cx.i).sort((a, b) => a.box[along] - b.box[along])
-  const afterKeys = cx.own.keys.filter((_, k) => k !== cx.i)
+  const others = Array.filter(siblings, (s) => s.j !== cx.i).sort((a, b) => a.box[along] - b.box[along])
+  const afterKeys = Array.filter(cx.own.keys, (_, k) => k !== cx.i)
   const removeTok = safeIndexToken(cx.own.keys, cx.i)
   const out: Array<Node<M>> = []
   for (let s = 0; s <= others.length; s++) {
@@ -103,7 +106,7 @@ export const orderNodes = <M>(cx: Context): Array<Node<M>> => {
         { op: "add", path: Part.pointer([cx.part.collection, addTok]), value: Patch.toJson(cx.own.elements[cx.i]) }
       ]
     } else {
-      const reordered = cx.own.elements.filter((_, k) => k !== cx.i)
+      const reordered = Array.filter(cx.own.elements, (_, k) => k !== cx.i)
       reordered.splice(to, 0, cx.own.elements[cx.i])
       patch = [{ op: "replace", path: Part.pointer([cx.part.collection]), value: Patch.toJson(reordered) }]
     }
@@ -130,17 +133,23 @@ export const endNodes = <M>(cx: Context): Array<Node<M>> => {
   for (const r of cx.catalog.refs) {
     const field = r.at[0]
     if (r.from !== cx.part.collection || r.end !== cx.grab.end || r.at.length !== 1 || !field) continue
-    const other = cx.catalog.refs.find((q) => q.from === r.from && q.end && q.end !== r.end)?.at[0]
+    // The line's other end: a part is taken only by a line that shares it (decided once, not per line).
+    const sharesOther = Option.match(
+      Option.flatMap(
+        Array.findFirst(cx.catalog.refs, (q) => q.from === r.from && q.end !== undefined && q.end !== r.end),
+        (q) => Array.head(q.at)
+      ),
+      { onNone: () => (_: Rec) => true, onSome: (o) => (x: Rec) => x[o] === el[o] }
+    )
     const strip = (x: Rec) => ({ ...x, [id]: undefined, [field]: undefined })
     const [base, taken] = [strip(el), new Set<unknown>([el[field]])]
-    cx.own.elements.forEach((x, j) => {
-      if (j !== cx.i && Predicate.isObject(x) && (!other || x[other] === el[other]) && Patch.same(strip(x), base)) {
-        taken.add(x[field])
-      }
+    Array.forEach(cx.own.elements, (x, j) => {
+      if (j !== cx.i && Predicate.isObject(x) && sharesOther(x) && Patch.same(strip(x), base)) taken.add(x[field])
     })
     for (const t of r.to) {
       const target = cx.coll(t)
-      target?.keys.forEach((k, j) => {
+      if (target === undefined) continue
+      Array.forEach(target.keys, (k, j) => {
         if (taken.has(k)) return
         const [box, label] = [cx.boxes.get(`${t}/${k}`), `Connect ${cx.label} ${r.end} ${nameOf(target, j)}`]
         const patch: Patch.Patch = [{ op: "replace", path: at(cx, field), value: k }]

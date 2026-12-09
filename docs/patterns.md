@@ -131,10 +131,19 @@ once per mark, measured level when a loop called it alone, yet its `Array.filter
 flowchart morph's frames 4%: time a function where it runs, not only alone. What is left, 2 to 3% on the flowchart
 morphs' frames in a steady loop, doesn't show in a profile, where the frames made in a fixed time are level.
 
+Two from the drag group (2026-12-09), on a press's start, which builds every choice the press offers. A function
+called once per choice (a line's key after its end moves) went through `String.indexOf`, `String.slice` and
+`Option.match`, and moving a line started 14% slower; native, level. And Effect's `Array.forEach` wraps its callback
+in a closure that calls it, an extra call per element: two loops over a collection on every press, with `pipe`
+and data-last `Option` functions for a few lookups, cost moving a node 4.4%, and 2.2% once the loops were native and
+the lookups data-first. What is left, about 2%, is spread over the wrappers. Judge a press by many presses after
+warm-up (`start-windows-ab.ts`): the runner's drag rows are the first 200, where the gap reads larger.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
 once plan phase 3 or 5 has cleaned it; `doc` (phase 3.1), `grammar`, `scale` and `text` (phase 3.2), `scene`
-(phase 3.3), `layout` (phase 3.4), and `render` and `motion` (phase 3.5) have joined: every group in layers 0 to 2.
+(phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), and `drag` (phase 5e.1) have joined: every
+group in layers 0 to 2.
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 

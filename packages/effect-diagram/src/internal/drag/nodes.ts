@@ -4,6 +4,7 @@
  * drag's memory from it and matches the pointer, `land.ts` admits each landed render, `view.ts` shows the result,
  * `engine.ts` schedules the renders.
  */
+import * as Array from "effect/Array"
 import * as Pipeable from "effect/Pipeable"
 import type * as Motion from "../../Motion.ts"
 import type * as Scene from "../../Scene.ts"
@@ -60,10 +61,10 @@ const none = <M>(): Node<M> => ({ _tag: "Closest", nodes: [], stickiness: 0 })
 export const nodeOf = <M>(spec: Spec<M>): Node<M> => (spec instanceof SpecImpl ? spec.node : none())
 
 export const nudged = (node: VaryNode, i: number, sign: number, shift = 1): Params =>
-  node.params.map((x, j) => (j === i ? x + sign * shift * (node.step?.[j] ?? 8) : x))
+  Array.map(node.params, (x, j) => (j === i ? x + sign * shift * (node.step?.[j] ?? 8) : x))
 
 export const fitsConstraint = (node: VaryNode, q: Params): boolean =>
-  node.constraint === undefined || node.constraint(q).every((c) => c <= 1e-9)
+  node.constraint === undefined || Array.every(node.constraint(q), (c) => c <= 1e-9)
 
 export type StateNode<M> = Extract<Node<M>, { readonly state: Choice }>
 
@@ -86,15 +87,15 @@ export const reach = <M>(root: Node<M>, shift = 1): ReadonlyArray<Choice> => {
       case "DropTarget":
         return add(s.state)
       case "Vary":
-        return s.params.forEach((_, i) => {
+        return Array.forEach(s.params, (_, i) => {
           for (const sign of [-1, 1]) {
             const q = nudged(s, i, sign, shift)
-            if (s.constraint === undefined || s.constraint(q).every((c) => c <= 0)) add(s.state(q))
+            if (s.constraint === undefined || Array.every(s.constraint(q), (c) => c <= 0)) add(s.state(q))
           }
         })
       case "Closest":
       case "Between":
-        return s.nodes.forEach(walk)
+        return Array.forEach(s.nodes, walk)
       case "WhenFar":
         walk(s.node)
         return walk(s.background)

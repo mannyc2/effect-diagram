@@ -48,6 +48,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import type * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as Scope from "effect/Scope"
@@ -122,13 +123,13 @@ export const dropTarget = <M>(
 export const closest = <M>(
   specs: ReadonlyArray<Spec<M>>,
   options?: { readonly stickiness?: number | undefined }
-): Spec<M> => Nodes.make({ _tag: "Closest", nodes: specs.map(node), stickiness: options?.stickiness ?? 8 })
+): Spec<M> => Nodes.make({ _tag: "Closest", nodes: Array.map(specs, node), stickiness: options?.stickiness ?? 8 })
 
 /** A blend of states weighted by inverse distance to the power `sharpness` (2); a drop lands on the heaviest. */
 export const between = <M>(
   specs: ReadonlyArray<Spec<M>>,
   options?: { readonly sharpness?: number | undefined }
-): Spec<M> => Nodes.make({ _tag: "Between", nodes: specs.map(node), sharpness: options?.sharpness ?? 2 })
+): Spec<M> => Nodes.make({ _tag: "Between", nodes: Array.map(specs, node), sharpness: options?.sharpness ?? 2 })
 
 /** `background` while the pointer is more than `gap` px (48) from the spec's nearest target. */
 export const whenFar: {

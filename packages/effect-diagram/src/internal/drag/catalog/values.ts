@@ -3,6 +3,8 @@
  * guess, drawn exact and dropped rounded. A type that writes its own value drags uses `valueSpec` (`Drag.valueSpec`).
  * Plain.
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Part from "../../../Part.ts"
 import type * as Patch from "../../../Patch.ts"
 import type { Spec } from "../dragTypes.ts"
@@ -36,9 +38,9 @@ const valueVary = (
   renderPrec?: number
 ): VaryNode => ({
   _tag: "Vary",
-  params: axes.map((a) => a.value),
+  params: Array.map(axes, (a) => a.value),
   state: (params) => {
-    const values = axes.map((a, k) => {
+    const values = Array.map(axes, (a, k) => {
       const raw = params[k]
       const bounded = clamp(
         raw !== undefined && Number.isFinite(raw) ? raw : a.value,
@@ -47,20 +49,26 @@ const valueVary = (
       )
       return renderPrec !== undefined ? roundAt(bounded, renderPrec) : bounded
     })
-    const shown = values.map((v) => roundAt(v, prec))
-    const patch: Patch.Patch = axes.map((a, k) => ({ op: "replace", path: a.path, value: values[k] ?? a.value }))
-    return { key: `value:${shown.join(",")}`, gesture: "value", label: label(shown), patch, layout: [] }
+    const shown = Array.map(values, (v) => roundAt(v, prec))
+    const patch: Patch.Patch = Array.map(axes, (a, k) => ({ op: "replace", path: a.path, value: values[k] ?? a.value }))
+    return {
+      key: `value:${Array.join(Array.map(shown, (v) => `${v}`), ",")}`,
+      gesture: "value",
+      label: label(shown),
+      patch,
+      layout: []
+    }
   },
-  ...(axes.some((a) => a.min !== undefined || a.max !== undefined)
+  ...(Array.some(axes, (a) => a.min !== undefined || a.max !== undefined)
     ? {
       constraint: (params) =>
-        axes.flatMap((a, k) => {
+        Array.flatMap(axes, (a, k) => {
           const v = params[k] ?? a.value
           return [...(a.min !== undefined ? [a.min - v] : []), ...(a.max !== undefined ? [v - a.max] : [])]
         })
     }
     : {}),
-  step: axes.map((a) => a.step)
+  step: Array.map(axes, (a) => a.step)
 })
 
 /** Shared value-drag spec: renders exact (or `fine`-rounded) values for accurate slopes, rounds to `precision` on drop. */
@@ -75,8 +83,9 @@ export const valueSpec = <M>(
     node: valueVary(axes, label, prec, options?.fine),
     f: (choice) => ({
       ...choice,
-      patch: choice.patch.map((op) =>
-        "value" in op && typeof op.value === "number" ? { ...op, value: roundAt(op.value, prec) } : op
+      patch: Array.map(
+        choice.patch,
+        (op) => "value" in op && typeof op.value === "number" ? { ...op, value: roundAt(op.value, prec) } : op
       )
     })
   })
@@ -88,7 +97,7 @@ export const valueNode = (cx: Context): VaryNode | undefined => {
   if (spec === undefined || cx.grab._tag === "End") return undefined
   const axes: Array<ValueAxis> = []
   for (const s of typeof spec === "string" ? [spec] : spec) {
-    const segs: ReadonlyArray<string | number> = s.split("/").map((t) => (isIndex(t) ? Number(t) : t))
+    const segs: ReadonlyArray<string | number> = Array.map(String.split(s, "/"), (t) => (isIndex(t) ? Number(t) : t))
     const v0 = Part.valueAt(cx.element, segs)
     if (typeof v0 !== "number" || !Number.isFinite(v0)) return undefined
     axes.push({
@@ -97,5 +106,5 @@ export const valueNode = (cx: Context): VaryNode | undefined => {
       step: Math.max(1, Math.abs(v0) / 10)
     })
   }
-  return valueVary(axes, (shown) => `Set ${cx.label} to ${shown.join(", ")}`, 100, 100)
+  return valueVary(axes, (shown) => `Set ${cx.label} to ${Array.join(Array.map(shown, (v) => `${v}`), ", ")}`, 100, 100)
 }

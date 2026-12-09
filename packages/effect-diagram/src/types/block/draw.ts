@@ -14,6 +14,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -47,7 +48,7 @@ const arrow = (points: ReadonlyArray<string>): string => {
       ...(start ? [k, 1 - t, k, 1] : [0, 1 - t])
     ]
     const at = (k: number) => `${pts[k + (flip ? 1 : 0)] ?? 0} ${pts[k + (flip ? 0 : 1)] ?? 0}`
-    return `M${Array.from({ length: pts.length / 2 }, (_, k) => at(k * 2)).join("L")}Z`
+    return `M${Array.join(globalThis.Array.from({ length: pts.length / 2 }, (_, k) => at(k * 2)), "L")}Z`
   }
   const [left, right, up, down] = [has("left", "x"), has("right", "x"), has("up", "y"), has("down", "y")]
   const across = left || right || !(up || down)
@@ -56,12 +57,12 @@ const arrow = (points: ReadonlyArray<string>): string => {
 
 /** Alt text: the title, the counts, and the first blocks. */
 export const describe = (model: BlockDiagram): string => {
-  const shown = model.blocks.filter((b) => b.kind !== "space")
+  const shown = Array.filter(model.blocks, (b) => b.kind !== "space")
   return describeList(
     model.title,
     "block diagram",
     `${counted(shown.length, "block", "blocks")} and ${counted(model.edges.length, "edge", "edges")}`,
-    shown.map((b) => ({ id: b.id ?? "", label: b.label }))
+    Array.map(shown, (b) => ({ id: b.id ?? "", label: b.label }))
   )
 }
 
@@ -69,8 +70,11 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const keys = Part.keysOf(model.blocks, BLOCKS)
   const keyOf = new Map<string, string>()
-  model.blocks.forEach((b, i) => b.id !== undefined && b.kind !== "space" && keyOf.set(b.id, `blocks/${keys[i] ?? ""}`))
-  const groups = new Set(model.blocks.flatMap((b, i) => (b.kind === "group" ? [`blocks/${keys[i] ?? ""}`] : [])))
+  Array.forEach(
+    model.blocks,
+    (b, i) => b.id !== undefined && b.kind !== "space" && keyOf.set(b.id, `blocks/${keys[i] ?? ""}`)
+  )
+  const groups = new Set(Array.flatMap(model.blocks, (b, i) => (b.kind === "group" ? [`blocks/${keys[i] ?? ""}`] : [])))
   const inside = (b: Block, key: string) => {
     const at = b.parent === undefined ? undefined : keyOf.get(b.parent)
     return at !== undefined && at !== key && groups.has(at) ? at : undefined
@@ -80,7 +84,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
   const boxes: Array<Kit.GroupSpec> = []
   const kids = new Map<string, Array<Cells.Item>>([["", []]])
   const columns = new Map<string, number | undefined>([["", model.columns]])
-  model.blocks.forEach((b, i) => {
+  Array.forEach(model.blocks, (b, i) => {
     const key = `blocks/${keys[i] ?? ""}`
     const group = inside(b, key)
     const list = kids.get(group ?? "") ?? kids.set(group ?? "", []).get(group ?? "")
@@ -95,13 +99,13 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     }
     let shape: string = b.shape ?? "box"
     if (b.points !== undefined) {
-      shape = `arrow-${[...b.points].sort().join("-")}`
+      shape = `arrow-${Array.join([...b.points].sort(), "-")}`
       shapes[shape] ??= { path: arrow(b.points) }
     }
     nodes.push({ ...part, label: b.label ?? b.id, shape, group })
   })
   const edgeKeys = Part.keysOf(model.edges, EDGES)
-  const edges = model.edges.flatMap((e, i): Array<Kit.EdgeSpec> => {
+  const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${edgeKeys[i] ?? ""}`
     const [from, to] = [keyOf.get(e.from), keyOf.get(e.to)]
     if (from === undefined || to === undefined) {
@@ -136,11 +140,10 @@ const fewer = (to: (columns: number) => number) => (model: BlockDiagram): Patch.
   }
   return [
     ...cut("/columns", model.columns, ""),
-    ...model.blocks.flatMap((b) =>
+    ...Array.flatMap(model.blocks, (b) =>
       b.kind === "group" && b.id !== undefined
         ? cut(`/blocks/${JsonPointer.escapeToken(b.id)}/columns`, b.columns, b.id)
-        : []
-    )
+        : [])
   ]
 }
 

@@ -162,12 +162,17 @@ types' parse 1.027 against 1.013). And an `Option.match` on `String.indexOf` for
 drawing 2.7 points, as drag's `partAfter` did. Look at these two shapes first when a type reads slower. What is left,
 under 1.5% on the five types' parse and draw (1.008 and 1.012, their A/As 1.005 and 0.988), stays, recorded.
 
+A third shape, from the grid types (phase 5e.4): an `Array.findLast` whose callback lifts each item into an Option,
+on a path that runs per statement. block's `parentOf` finds the innermost open block's id for every block, space and
+group read; block's parse read 1.023 with it (A/A 1.000) and 1.002 with it native. c4's same lookup is level, each c4
+statement doing more regex work: what a shape costs depends on its share of a type's work, so time each type.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
 once plan phase 3 or 5 has cleaned it, and the types a type at a time; `doc` (phase 3.1), `grammar`, `scale` and
 `text` (phase 3.2), `scene` (phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), `drag` (phase 5e.1)
 and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types, `info`, `railroad`, `packet`,
-`wardley` and `cynefin` have joined, with `Types.ts` (phase 5e.3).
+`wardley` and `cynefin` have joined, with `Types.ts` (phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4).
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 

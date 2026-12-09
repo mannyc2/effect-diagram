@@ -7,10 +7,12 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as String from "effect/String"
 import * as M from "../../kit/Model.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
@@ -59,43 +61,55 @@ export const Edge = /*#__PURE__*/ (() =>
   }, ["Edge", "A line from a side of one part to a side of another"]))()
 
 const PLACED = ["services", "junctions", "groups"]
-const isStrings = (u: unknown): u is ReadonlyArray<string> => Array.isArray(u) && u.every(Predicate.isString)
+const isStrings = (u: unknown): u is ReadonlyArray<string> => Array.isArray(u) && Array.every(u, Predicate.isString)
 
 /**
  * An `Align` rule (Mermaid's `align`) names the parts it lines up, by id or key: a name that is no service, junction
  * or group is a dangling reference, retargeted to the nearest id within reach or, with none, dropped with its rule.
  */
 const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
-  const ids: Array<readonly [string, string]> = PLACED.flatMap((c) =>
-    Part.elementsOf(input, c).flatMap((e) =>
-      Predicate.isObject(e) && typeof e["id"] === "string" ? [[c, e["id"]] as const] : []
-    )
+  const ids: Array<readonly [string, string]> = Array.flatMap(
+    PLACED,
+    (c) =>
+      Array.flatMap(
+        Part.elementsOf(input, c),
+        (e) => Predicate.isObject(e) && typeof e["id"] === "string" ? [[c, e["id"]] as const] : []
+      )
   )
-  const names = new Set(ids.flatMap(([c, id]) => [id, `${c}/${id}`]))
+  const names = new Set(Array.flatMap(ids, ([c, id]) => [id, `${c}/${id}`]))
   const layout = Predicate.isObject(input) ? input["layout"] : undefined
   const rules = Predicate.isObject(layout) && Array.isArray(layout["rules"]) ? layout["rules"] : []
   const issues: Array<Schema.FilterIssue> = []
-  rules.forEach((r: unknown, i) => {
+  Array.forEach(rules, (r: unknown, i) => {
     if (!Predicate.isObject(r) || r["_tag"] !== "Align" || !isStrings(r["targets"])) return
     const targets = r["targets"]
     const taken = new Set(targets)
-    targets.forEach((v, j) => {
+    Array.forEach(targets, (v, j) => {
       if (names.has(v)) return
-      const slash = v.indexOf("/")
-      const avail = ids.filter(([c, id]) => !taken.has(id) && !taken.has(`${c}/${id}`))
-      let near: string | undefined
-      if (slash >= 0) {
-        const [col, bare] = [v.slice(0, slash), v.slice(slash + 1)]
-        if (PLACED.includes(col)) {
-          const hit = Option.getOrUndefined(Problem.suggest(bare, avail.filter(([c]) => c === col).map(([, id]) => id)))
-          near = hit === undefined ? undefined : `${col}/${hit}`
-        } else near = Option.getOrUndefined(Problem.suggest(v, avail.map(([c, id]) => `${c}/${id}`)))
-      } else near = Option.getOrUndefined(Problem.suggest(v, avail.map(([, id]) => id)))
+      const avail = Array.filter(ids, ([c, id]) => !taken.has(id) && !taken.has(`${c}/${id}`))
+      // The nearest id: in the collection the target names, when it names one of the placed ones; else any.
+      const near = Option.match(String.indexOf(v, "/"), {
+        onNone: () => Problem.suggest(v, Array.map(avail, ([, id]) => id)),
+        onSome: (slash) => {
+          const [col, bare] = [String.slice(v, 0, slash), String.slice(v, slash + 1)]
+          return PLACED.includes(col)
+            ? Option.map(
+              Problem.suggest(bare, Array.map(Array.filter(avail, ([c]) => c === col), ([, id]) => id)),
+              (hit) => `${col}/${hit}`
+            )
+            : Problem.suggest(v, Array.map(avail, ([c, id]) => `${c}/${id}`))
+        }
+      })
       const at = Part.pointer(["layout", "rules", i, "targets", j])
-      const fix = near !== undefined
-        ? { op: "replace", path: at, value: near, description: `retargets ${v} to ${near}, the nearest id` }
-        : { op: "remove", path: Part.pointer(["layout", "rules", i]), description: `removes the align of ${v}` }
-      const message = `the align names ${v}, which is no part of ${PLACED.join(" or ")}`
+      const fix = Option.match(near, {
+        onNone: () => ({
+          op: "remove",
+          path: Part.pointer(["layout", "rules", i]),
+          description: `removes the align of ${v}`
+        }),
+        onSome: (n) => ({ op: "replace", path: at, value: n, description: `retargets ${v} to ${n}, the nearest id` })
+      })
+      const message = `the align names ${v}, which is no part of ${Array.join(PLACED, " or ")}`
       issues.push({
         path: ["layout", "rules", i, "targets", j],
         issue: new SchemaIssue.InvalidValue({ message, "diagram/code": "dangling-ref", "diagram/fix": [fix] })

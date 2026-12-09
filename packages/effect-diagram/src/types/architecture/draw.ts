@@ -17,6 +17,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -49,9 +53,14 @@ let made: Record<string, Look.ShapeDef> | undefined
  * name (flowchart's `cloud`) does not stand in for one; and the junction's dot. Made once, when first drawn.
  */
 const shapes = (): Record<string, Look.ShapeDef> =>
-  made ??= Object.fromEntries([
-    ...Object.entries(GLYPHS).map(([name, d]) => {
-      const unit = d.replace(/[\d.]+/g, (n) => String(Math.round(1000 / 7 + (Number(n) * 5000) / 168) / 1000))
+  made ??= Record.fromEntries([
+    ...Array.map(Record.toEntries(GLYPHS), ([name, d]) => {
+      // pattern-exception: PAT-04 — a glyph's numbers scaled into the unit square (no Effect form: String.replace takes no replacer function)
+      // oxlint-disable-next-line effecttsgo/prefer-effect-string
+      const unit = d.replace(
+        /[\d.]+/g,
+        (n) => globalThis.String(Math.round(1000 / 7 + (Number(n) * 5000) / 168) / 1000)
+      )
       return [`icon-${name}`, { path: `M0 0L1 0L1 1L0 1Z${unit}` }] as const
     }),
     ["icon-dot", { path: DOT }]
@@ -60,7 +69,7 @@ const shapes = (): Record<string, Look.ShapeDef> =>
 /** Alt text: the title, the counts, and the first services. */
 export const describe = (model: ArchitectureDiagram): string => {
   const head = model.title === undefined ? "An architecture diagram" : `${model.title}: an architecture diagram`
-  const first = model.services.slice(0, 4).map((s) => s.label ?? s.id).join("; ")
+  const first = Array.join(Array.map(model.services.slice(0, 4), (s) => s.label ?? s.id), "; ")
   const counts = `${counted(model.services.length, "service", "services")} and ${
     counted(model.edges.length, "edge", "edges")
   }`
@@ -70,17 +79,17 @@ export const describe = (model: ArchitectureDiagram): string => {
 export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const own = shapes()
-  const spaces = new Set((model.groups ?? []).map((g) => g.id))
+  const spaces = new Set(Array.map(model.groups ?? [], (g) => g.id))
   const group = (g: string | undefined) => (g !== undefined && spaces.has(g) ? `groups/${g}` : undefined)
   /** An icon's shape: Mermaid's five, else the look's by its name (a pack's), else a card, reported. */
   const icon = (name: string | undefined, at: string): string | undefined => {
-    if (name !== undefined && Object.hasOwn(own, `icon-${name}`)) return `icon-${name}`
-    if (name === undefined || Object.hasOwn(context.look.shapes, name)) return name
+    if (name !== undefined && Record.has(own, `icon-${name}`)) return `icon-${name}`
+    if (name === undefined || Record.has(context.look.shapes, name)) return name
     problems.push(Problem.make("unknown-shape", at, `the icon ${name} is not in the look; a card`))
     return "icon-card"
   }
   const parts = new Map<string, { readonly key: string; readonly group?: string | undefined }>()
-  const nodes = model.services.map((s): Kit.NodeSpec => {
+  const nodes = Array.map(model.services, (s): Kit.NodeSpec => {
     const part = { key: `services/${s.id}`, id: s.id, element: s, group: group(s.group) }
     parts.set(s.id, part)
     const ruleIcon = context.style(part.key, "node").icon
@@ -97,7 +106,7 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
   }
   const keys = Part.keysOf(model.edges, EDGES)
   const ports: Array<Layout.Rule> = []
-  const edges = model.edges.flatMap((e, i): Array<Kit.EdgeSpec> => {
+  const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${keys[i] ?? ""}`
     const [a, b] = [parts.get(e.from), parts.get(e.to)]
     if (a === undefined || b === undefined) {
@@ -127,7 +136,7 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
     description: model.description ?? describe(model),
     nodes,
     edges,
-    groups: (model.groups ?? []).map((g) => {
+    groups: Array.map(model.groups ?? [], (g) => {
       const ruleIcon = context.style(`groups/${g.id}`, "group").icon
       const named = ruleIcon ?? g.icon
       const label = g.label ?? (named === undefined ? undefined : "")
@@ -148,21 +157,24 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
   // back through its own service and title. Services joined to nothing, and named by no rule of the author's, follow
   // one another down its flow, a rank each, rather than all sharing its first. They go ahead of the author's rules,
   // which win, and whose problems keep their pointers.
-  const engine = engines.find((e) => e.name === context.settings.engine) ?? Layout.grid
+  const engine = Option.getOrElse(
+    Array.findFirst(engines, (e) => e.name === context.settings.engine),
+    () => Layout.grid
+  )
   if (engine !== Layout.layered) {
     return Kit.draw(spec, context, () => ({ rules: engine.honors.includes("Port") ? ports : [] }))
   }
   const dir = context.settings.direction
   const tb = dir === undefined || dir === "TB" || dir === "BT"
-  const along = ports.filter((r) => r._tag === "Port" && (r.side === "top" || r.side === "bottom") === tb)
-  const services = model.services.map((s) => ["services", s.id, s, `services/${s.id}`] as const)
-  const named = new Set((context.settings.rules ?? []).flatMap((r) => {
+  const along = Array.filter(ports, (r) => r._tag === "Port" && (r.side === "top" || r.side === "bottom") === tb)
+  const services = Array.map(model.services, (s) => ["services", s.id, s, `services/${s.id}`] as const)
+  const named = new Set(Array.flatMap(context.settings.rules ?? [], (r) => {
     const ids = r._tag === "Pin" ? [r.part] : r._tag === "Gap" ? [r.from, r.to] : "targets" in r ? r.targets : []
     return targetsOf(ids, services, "architecture")
   }))
-  const joined = new Set(model.edges.flatMap((e) => [e.from, e.to]))
-  const alone = model.services.filter((s) => !joined.has(s.id) && !named.has(`services/${s.id}`))
-  const order: Layout.Rule = { _tag: "Order", targets: alone.map((s) => `services/${s.id}`), axis: "flow" }
+  const joined = new Set(Array.flatMap(model.edges, (e) => [e.from, e.to]))
+  const alone = Array.filter(model.services, (s) => !joined.has(s.id) && !named.has(`services/${s.id}`))
+  const order: Layout.Rule = { _tag: "Order", targets: Array.map(alone, (s) => `services/${s.id}`), axis: "flow" }
   return Kit.draw(spec, context, () => ({ rules: [...along, ...(alone.length > 1 ? [order] : [])] }))
 }
 
@@ -183,7 +195,7 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.grid, Layout.layere
 
 /** A box's corners, x0 y0 x1 y1, round a run of x y numbers. */
 const corners = (q: ReadonlyArray<number>) => {
-  const [xs, ys] = [q.filter((_, i) => i % 2 === 0), q.filter((_, i) => i % 2 === 1)]
+  const [xs, ys] = [Array.filter(q, (_, i) => i % 2 === 0), Array.filter(q, (_, i) => i % 2 === 1)]
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const
 }
 
@@ -194,13 +206,12 @@ const corners = (q: ReadonlyArray<number>) => {
 const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene => {
   const keys = Part.keysOf(model.edges, EDGES)
   const ends = new Map<string, readonly [string, string]>(
-    model.edges.map((e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]])
+    Array.map(model.edges, (e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]])
   )
-  const parts = scene.marks.flatMap((m) =>
+  const parts = Array.flatMap(scene.marks, (m) =>
     m._tag === "Path" && m.role === "node" && m.part !== undefined
       ? [{ part: m.part, box: corners(m.outline.points) }]
-      : []
-  )
+      : [])
   const crosses = (q: ReadonlyArray<number>, a: number, b: number, c: number, d: number): boolean => {
     for (let i = 0; i + 7 < q.length; i += 6) {
       for (let k = 0; k <= 10; k++) {
@@ -219,12 +230,13 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
   const said: Array<Problem.Problem> = []
   for (const line of scene.marks) {
     const joins = line.part === undefined ? undefined : ends.get(line.part)
-    if (line._tag !== "Path" || line.role !== "edge" || line.id.includes("#") || joins === undefined) continue
+    if (line._tag !== "Path" || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) continue
     const q = line.outline.points
     const [x0, y0, x1, y1] = corners(q)
     for (const { part, box: [a, b, c, d] } of parts) {
       if (
-        joins.some((id) => part.endsWith(`/${id}`)) || c < x0 || a > x1 || d < y0 || b > y1 || !crosses(q, a, b, c, d)
+        Array.some(joins, (id) => String.endsWith(part, `/${id}`)) || c < x0 || a > x1 || d < y0 || b > y1 ||
+        !crosses(q, a, b, c, d)
       ) {
         continue
       }
@@ -245,5 +257,5 @@ export const drawable: Diagram.Drawable<ArchitectureDiagram> = {
   draws: /*#__PURE__*/ Kit.DRAWS.concat("icon"),
   // A junction is a dot in the lines' colour, under the look's rules.
   styles: (model) =>
-    (model.junctions ?? []).map((j) => [`junctions/${j.id}`, { fill: "edge", stroke: "edge" }] as const)
+    Array.map(model.junctions ?? [], (j) => [`junctions/${j.id}`, { fill: "edge", stroke: "edge" }] as const)
 }

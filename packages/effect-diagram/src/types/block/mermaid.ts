@@ -3,6 +3,11 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import type * as Look from "../../Look.ts"
@@ -36,12 +41,12 @@ const SHAPES: ReadonlyArray<Shape> = [
   "parallelogram", "trap-b", "lean-l", "trap-t", "hexagon", "diamond", "odd"
 ]
 const WAYS: ReadonlyArray<Point> = ["right", "left", "up", "down", "x", "y"]
-const esc = (s: string) => s.replace(/[[\]()/\\{}]/g, "\\$&")
+const esc = (s: string) => String.replace(s, /[[\]()/\\{}]/g, "\\$&")
 const ID = "[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_.]|-(?=[\\p{L}\\p{N}_]))*"
 const NODE = /*#__PURE__*/ (() =>
   new RegExp(
     `(${ID})(?:${
-      R.BRACKETS.map(([o, c]) => `${esc(o)}\\s*("[^"]*"|[^"]*?)\\s*${esc(c)}`).join("|")
+      Array.join(Array.map(R.BRACKETS, ([o, c]) => `${esc(o)}\\s*("[^"]*"|[^"]*?)\\s*${esc(c)}`), "|")
     }|<\\[\\s*("[^"]*"|[^"]*?)\\s*\\]>\\(([\\w\\s,]*)\\))?(?::(\\S*))?`,
     "uy"
   ))()
@@ -58,7 +63,10 @@ const count = (raw: string | undefined, cx: Cx): number | null | undefined => {
   return Number(raw) === 1 ? undefined : Number(raw)
 }
 
+/** The id of the innermost open block that has one. */
 const parentOf = (cx: Cx): string | undefined => {
+  // pattern-exception: PAT-04 — the innermost open block's id, for every block, space and group read (bench: block parse 1.021 with Effect's findLast and an Option per open block, 1.006 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-array
   const id = cx.blocks.findLast((b) => typeof b.state["id"] === "string")?.state["id"]
   return typeof id === "string" ? id : undefined
 }
@@ -80,19 +88,22 @@ const named = (s: State, cx: Cx, m: RegExpExecArray, placed: boolean): B | undef
     if (placed) s.early.delete(b)
     else s.early.add(b)
   }
-  const k = m.slice(2, 2 + R.BRACKETS.length).findIndex((t) => t !== undefined)
-  const raw = k >= 0 ? m[2 + k] : m[2 + R.BRACKETS.length]
+  // Which bracket's group matched: its text is the label, its shape the block's.
+  const k = Array.findFirstIndex(R.BRACKETS, (_, i) => m[2 + i] !== undefined)
+  const raw = Option.match(k, { onNone: () => m[2 + R.BRACKETS.length], onSome: (i) => m[2 + i] })
   if (raw !== undefined) {
     const label = R.cleanXml(raw)
     if (label !== "" && label !== id) b.label = label
-    const name = k >= 0 ? R.BRACKETS[k]?.[2] : undefined
-    const shape = SHAPES.find((x) => x === name)
-    if (shape === undefined) delete b.shape
-    else b.shape = shape
+    const shape = Option.flatMap(k, (i) => Array.findFirst(SHAPES, (x) => x === R.BRACKETS[i]?.[2]))
+    if (Option.isSome(shape)) b.shape = shape.value
+    else delete b.shape
   }
   const ways = m[3 + R.BRACKETS.length]
   if (ways !== undefined) {
-    b.points = ways.split(",").map((w) => w.trim()).flatMap((w) => WAYS.filter((p) => p === w))
+    b.points = Array.flatMap(
+      Array.map(String.split(ways, ","), (w) => String.trim(w)),
+      (w) => Array.filter(WAYS, (p) => p === w)
+    )
   }
   if (span !== undefined) b.span = span
   return b
@@ -104,8 +115,8 @@ const edgeOf = (e: RegExpExecArray, from: string, to: string): E => {
   const raw = said ?? piped
   const out: E = { from, to }
   if (raw !== undefined && R.cleanXml(raw) !== "") out.label = R.cleanXml(raw)
-  if (line.includes(".")) out.line = "dotted"
-  else if (line.includes("=")) out.line = "thick"
+  if (String.includes(line, ".")) out.line = "dotted"
+  else if (String.includes(line, "=")) out.line = "thick"
   if (end === "") out.head = "none"
   if (start !== "") out.tail = "arrow"
   return out
@@ -137,7 +148,7 @@ const items = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
       ;[at, last] = [SPACE.lastIndex, undefined]
     } else {
       const n = NODE.exec(text)
-      if (n === null) return R.expected(cx, `a block, found "${text.slice(at, at + 24)}"`)
+      if (n === null) return R.expected(cx, `a block, found "${String.slice(text, at, at + 24)}"`)
       at = NODE.lastIndex
       const b = named(s, cx, n, !linked)
       if (b === undefined) return
@@ -155,7 +166,7 @@ const opened = (anonymous: boolean): Grammar.Block<State> => ({
     pattern: anonymous ? "block" : "block:{rest:Rest}",
     read: (s, v, cx) => {
       NODE.lastIndex = 0
-      const n = anonymous ? undefined : NODE.exec(String(v["rest"]).trim())
+      const n = anonymous ? undefined : NODE.exec(String.trim(globalThis.String(v["rest"])))
       if (n === null) return R.expected(cx, "a group's id")
       const id = n?.[1] ?? `group-${++s.n}`
       const prior = s.byId.get(id)
@@ -173,7 +184,7 @@ const opened = (anonymous: boolean): Grammar.Block<State> => ({
 })
 
 const columns = /*#__PURE__*/ R.rest<State>("columns", (s, rawRest, cx) => {
-  const raw = rawRest.trim()
+  const raw = String.trim(rawRest)
   const c = raw === "auto" ? undefined : count(raw, cx)
   if (c === null) return
   const n = raw === "auto" ? undefined : c ?? 1
@@ -199,13 +210,13 @@ const finish = (s: State, cx: Cx): Model => {
 }
 
 const OPEN: Readonly<Record<string, readonly [string, string]>> =
-  /*#__PURE__*/ (() => Object.fromEntries(R.BRACKETS.map(([o, c, shape]) => [shape, [o, c] as const])))()
+  /*#__PURE__*/ (() => Record.fromEntries(Array.map(R.BRACKETS, ([o, c, shape]) => [shape, [o, c] as const])))()
 
 const textOf = (b: Model["blocks"][number]): string => {
-  const said = b.label === undefined ? "" : R.quote(b.label).replace(/&/g, "&amp;")
+  const said = b.label === undefined ? "" : String.replace(R.quote(b.label), /&/g, "&amp;")
   const [o, c] = OPEN[b.shape ?? "box"] ?? ["[", "]"]
   const words = b.points !== undefined
-    ? `<[${said === "" ? "\"\"" : said}]>(${b.points.join(", ")})`
+    ? `<[${said === "" ? "\"\"" : said}]>(${Array.join(b.points, ", ")})`
     : said === "" && b.shape === undefined
     ? ""
     : `${o}${said === "" ? R.quote(b.id ?? "") : said}${c}`
@@ -214,11 +225,12 @@ const textOf = (b: Model["blocks"][number]): string => {
 
 const write = (m: Model, w: Grammar.Writer): void =>
   w.block("block", () => {
-    const ids = new Set(m.blocks.flatMap((b) => (b.kind === "group" && b.id !== undefined ? [b.id] : [])))
+    const ids = new Set(Array.flatMap(m.blocks, (b) => (b.kind === "group" && b.id !== undefined ? [b.id] : [])))
     const inside = (p: string | undefined): void => {
-      const g = m.blocks.find((b) => b.id === p && b.kind === "group")
-      const n = p === undefined ? m.columns : g?.columns
-      if (n !== undefined) w.line(`columns ${n}`)
+      const n = p === undefined
+        ? Option.fromNullishOr(m.columns)
+        : Option.flatMapNullishOr(Array.findFirst(m.blocks, (b) => b.id === p && b.kind === "group"), (g) => g.columns)
+      if (Option.isSome(n)) w.line(`columns ${n.value}`)
       for (const b of m.blocks) {
         if ((b.parent !== undefined && ids.has(b.parent) ? b.parent : undefined) !== p) continue
         if (b.kind === "group") w.block(`block:${textOf(b)}`, () => inside(b.id), "end")
@@ -232,11 +244,11 @@ const write = (m: Model, w: Grammar.Writer): void =>
       const [l, r] = e.line === "dotted" ? ["-.", ".-"] : e.line === "thick" ? ["==", "=="] : ["--", "--"]
       const [tail, head] = [e.tail === "arrow" ? "<" : "", e.head === "none" ? "" : ">"]
       const plain = e.line === "dotted" ? `-.-${head}` : `${(e.line === "thick" ? "==" : "--") + (head || l[0])}`
-      const op = e.label === undefined ? plain : `${l} ${R.quote(e.label).replace(/&/g, "&amp;")} ${r}${head}`
+      const op = e.label === undefined ? plain : `${l} ${String.replace(R.quote(e.label), /&/g, "&amp;")} ${r}${head}`
       w.line(`${e.from} ${tail}${op} ${e.to}`)
     }
     for (const b of m.blocks) if (b.class !== undefined && b.id !== undefined) w.line(`class ${b.id} ${b.class}`)
-    const has = (id: string) => m.blocks.some((b) => b.id === id)
+    const has = (id: string) => Array.some(m.blocks, (b) => b.id === id)
     for (const l of R.carry(m.look, (r) => R.ruleLine(r, "blocks", has)).lines) w.line(l)
   })
 
@@ -257,7 +269,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
   ],
   blocks: [/*#__PURE__*/ opened(true), /*#__PURE__*/ opened(false)],
   finish,
-  writeFront: (m) => R.graphFront(m, "blocks", (id) => m.blocks.some((b) => b.id === id)),
+  writeFront: (m) => R.graphFront(m, "blocks", (id) => Array.some(m.blocks, (b) => b.id === id)),
   write
 })
 

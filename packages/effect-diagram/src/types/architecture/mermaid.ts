@@ -3,6 +3,9 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import type * as Layout from "../../Layout.ts"
@@ -27,13 +30,13 @@ const EDGE = /*#__PURE__*/ new RegExp(
 const NAME = /*#__PURE__*/ new RegExp(`^${ID}$`)
 
 const titleOf = (raw: string): string => {
-  const t = raw.trim()
-  return /^(".*"|'.*')$/.test(t) ? t.slice(1, -1).trim() : t
+  const t = String.trim(raw)
+  return /^(".*"|'.*')$/.test(t) ? String.trim(String.slice(t, 1, -1)) : t
 }
 
 const declared = (word: "group" | "service" | "junction") =>
   R.rest<Model>(word, (m, raw, cx) => {
-    const hit = PART.exec(raw.trim())
+    const hit = PART.exec(String.trim(raw))
     if (hit === null) return R.expected(cx, `a ${word}`)
     const [, id = "", icon, text, lbl, inside] = hit
     const label = lbl === undefined ? {} : { label: titleOf(lbl) }
@@ -50,18 +53,19 @@ const align: Grammar.Pattern<Model> = {
   pattern: "align {way:Word} {ids:Rest}",
   slots: { way: { _tag: "Word", of: ["row", "column"] } },
   read: (m, v) => {
-    const targets = String(v["ids"]).trim().split(/\s+/)
+    const targets = String.split(String.trim(globalThis.String(v["ids"])), /\s+/)
     const rule: Layout.Rule = v["way"] === "row"
       ? { _tag: "Align", targets, axis: "y", at: "start" }
       : { _tag: "Align", targets, axis: "x" }
-    return { ...m, layout: { ...m.layout, rules: [...(m.layout?.rules ?? []), rule] } }
+    const layout: Layout.Settings = m.layout ?? {}
+    return { ...m, layout: { ...layout, rules: [...(layout.rules ?? []), rule] } }
   }
 }
 
 const edge = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
-  const t = raw.trim()
+  const t = String.trim(raw)
   const r = EDGE.exec(t)
-  if (r === null) return R.expected(cx, `an edge, found "${t.slice(0, 32)}"`)
+  if (r === null) return R.expected(cx, `an edge, found "${String.slice(t, 0, 32)}"`)
   const [, from = "", fg, fs = "L", into, lbl, out, ts = "R", to = "", tg] = r
   const e: Edge = { from, fromSide: SIDES[fs] ?? "left", to, toSide: SIDES[ts] ?? "right" }
   if (lbl !== undefined && titleOf(lbl) !== "") e.label = titleOf(lbl)
@@ -73,12 +77,16 @@ const edge = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
 
 const alignIds = (r: Layout.Rule): ReadonlyArray<string> | undefined =>
   r._tag === "Align" && (r.axis === "y" ? r.at === "start" : (r.at ?? "center") === "center") &&
-    Array.isArray(r.targets) && r.targets.length > 1 && r.targets.every((t: string) => NAME.test(t))
+    Array.isArray<Layout.Targets>(r.targets) && r.targets.length > 1 && Array.every(r.targets, (t) => NAME.test(t))
     ? r.targets
     : undefined
 
 const titled = (label: string | undefined) =>
-  label === undefined ? "" : /[[\]"]|^\s|\s$/.test(label) && !label.includes("\"") ? `["${label}"]` : `[${label}]`
+  label === undefined
+    ? ""
+    : /[[\]"]|^\s|\s$/.test(label) && !String.includes(label, "\"")
+    ? `["${label}"]`
+    : `[${label}]`
 
 /** The architecture grammar. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
@@ -86,7 +94,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
   empty: () => ({ services: [], edges: [] }),
   header: /*#__PURE__*/ R.header("architecture-beta"),
   patterns: [
-    /*#__PURE__*/ R.title((t) => t.trim()),
+    /*#__PURE__*/ R.title((t) => String.trim(t)),
     /*#__PURE__*/ R.accTitle(),
     /*#__PURE__*/ R.accDescr(),
     /*#__PURE__*/ declared("group"),
@@ -96,13 +104,13 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     edge
   ],
   writeFront: (m) => {
-    const rules = (m.layout?.rules ?? []).filter((r) => alignIds(r) === undefined)
+    const rules = Array.filter(m.layout?.rules ?? [], (r) => alignIds(r) === undefined)
     const { rules: _, ...rest } = m.layout ?? {}
     const layout = rules.length === 0 ? rest : { ...rest, rules }
     return {
       ...(m.title === undefined ? {} : { title: m.title }),
-      ...(m.description?.includes("\n") === true ? { description: m.description } : {}),
-      layout: Object.keys(layout).length === 0 ? undefined : layout,
+      ...(m.description !== undefined && String.includes(m.description, "\n") ? { description: m.description } : {}),
+      layout: Struct.keys(layout).length === 0 ? undefined : layout,
       look: m.look
     }
   },
@@ -129,7 +137,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
       for (const r of m.layout?.rules ?? []) {
         const ids = alignIds(r)
         if (ids !== undefined && r._tag === "Align") {
-          w.line(`align ${r.axis === "y" ? "row" : "column"} ${ids.join(" ")}`)
+          w.line(`align ${r.axis === "y" ? "row" : "column"} ${Array.join(ids, " ")}`)
         }
       }
     })

@@ -133,7 +133,7 @@ layers test fails on a group, or a type, that is in part); the whole package by 
 (phase 3.1), `grammar`, `scale` and `text` (phase 3.2), `scene` (phase 3.3), `layout` (phase 3.4), `render` and
 `motion` (phase 3.5), `drag` (phase 5e.1, once it moved below core) and `core` (phase 5e.2) have joined: every group in
 layers 0 to 3. Of the types, `info`, `railroad`, `packet`, `wardley` and `cynefin` have joined, with `Types.ts`
-(phase 5e.3). Eight files are over the cap
+(phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4). Eight files are over the cap
 today (2026-12-09): four in the types (sequence's layout, drawing and Mermaid reader, and flowchart's Mermaid
 reader), which phase 5e splits, and four in layer 5, which phase 5f splits.
 

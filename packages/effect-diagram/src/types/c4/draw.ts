@@ -14,6 +14,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
@@ -41,7 +43,7 @@ const TONE: Readonly<Record<string, Look.Style>> = {
 const said = (e: Element): string => {
   const kind = `${e.external === true ? "external " : ""}${NAMES[e.kind] ?? e.kind}${e.variant ? ` ${e.variant}` : ""}`
   const tech = e.technology === undefined || e.technology === "" ? [] : [`[${e.technology}]`]
-  return [`«${kind}»`, e.label ?? e.id, ...tech, ...(e.description ? [e.description] : [])].join("\n")
+  return Array.join([`«${kind}»`, e.label ?? e.id, ...tech, ...(e.description ? [e.description] : [])], "\n")
 }
 
 /** Alt text: the level, the counts, and the first elements. */
@@ -58,12 +60,12 @@ export const describe = (model: C4Diagram): string =>
 export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const bounds = model.boundaries ?? []
-  const known = new Set(bounds.map((b) => b.id))
+  const known = new Set(Array.map(bounds, (b) => b.id))
   const frame = (id: string | undefined) => (id !== undefined && known.has(id) ? `boundaries/${id}` : "")
   const kids = new Map<string, Array<Cells.Item>>()
   const add = (grid: string, it: Cells.Item) => void (kids.get(grid) ?? kids.set(grid, []).get(grid))?.push(it)
   const at = new Map<string, string>()
-  const groups = bounds.map((b): Kit.GroupSpec => {
+  const groups = Array.map(bounds, (b): Kit.GroupSpec => {
     const [key, parent] = [`boundaries/${b.id}`, frame(b.boundary)]
     add(`${parent}#b`, Cells.item(key, true, false))
     at.set(b.id, key)
@@ -71,7 +73,7 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
     return { key, id: b.id, element: b, label, parent: parent || undefined }
   })
   const keys = Part.keysOf(model.elements, { key: "elements", id: "id" })
-  const nodes = model.elements.map((e, i): Kit.NodeSpec => {
+  const nodes = Array.map(model.elements, (e, i): Kit.NodeSpec => {
     const [key, group] = [`elements/${keys[i] ?? ""}`, frame(e.boundary)]
     add(`${group}#e`, Cells.item(key, false, true))
     at.set(e.id, key)
@@ -80,14 +82,14 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   })
   // Each frame a column of two grids: its elements' rows, then its boundaries'.
   const columns = new Map<string, number | undefined>()
-  for (const f of ["", ...groups.map((g) => g.key)]) {
-    kids.set(f, ["#e", "#b"].filter((r) => kids.has(f + r)).map((r) => Cells.item(f + r, true, false)))
+  for (const f of ["", ...Array.map(groups, (g) => g.key)]) {
+    kids.set(f, Array.map(Array.filter(["#e", "#b"], (r) => kids.has(f + r)), (r) => Cells.item(f + r, true, false)))
     columns.set(f, 1)
     columns.set(`${f}#e`, Math.min(model.elementsInRow ?? 4, kids.get(`${f}#e`)?.length ?? 1))
     columns.set(`${f}#b`, Math.min(model.boundariesInRow ?? 2, kids.get(`${f}#b`)?.length ?? 1))
   }
   const relKeys = Part.keysOf(model.relations, RELATIONS)
-  const edges = model.relations.flatMap((r, i): Array<Kit.EdgeSpec> => {
+  const edges = Array.flatMap(model.relations, (r, i): Array<Kit.EdgeSpec> => {
     const key = `relations/${relKeys[i] ?? ""}`
     const [a, b] = r.way === "back" ? [r.to, r.from] : [r.from, r.to]
     const [from, to] = [at.get(a), at.get(b)]
@@ -99,7 +101,7 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
       ),
         [])
     }
-    const label = r.technology ? `${r.label ?? ""} [${r.technology}]`.trim() : r.label
+    const label = r.technology ? String.trim(`${r.label ?? ""} [${r.technology}]`) : r.label
     const tail = r.way === "both" ? "arrow" : "none"
     return [{ key, id: relKeys[i] ?? "", element: r, from, to, label, line: "solid", head: "arrow", tail }]
   })
@@ -107,10 +109,10 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   const spec = { type: "c4", title: model.title, description, nodes, edges, groups, problems }
   // Room between the cards for a line and its words, as wide as the widest words and as tall as the tallest.
   return Kit.draw(spec, context, (p) => {
-    const words = p.edges.map((e) => e.text ?? { width: 0, height: 0 })
+    const words = Array.map(p.edges, (e) => e.text ?? { width: 0, height: 0 })
     const room = [
-      Math.max(48, ...words.map((t) => t.width + 24)),
-      Math.max(56, ...words.map((t) => t.height + 32))
+      Math.max(48, ...Array.map(words, (t) => t.width + 24)),
+      Math.max(56, ...Array.map(words, (t) => t.height + 32))
     ] as const
     return Cells.arrange(kids, columns, false, p, room)
   })
@@ -139,7 +141,7 @@ export const drawable: Diagram.Drawable<C4Diagram> = {
   // Each element in its kind's tone, under the look's rules.
   styles: (model) => {
     const keys = Part.keysOf(model.elements, { key: "elements", id: "id" })
-    return model.elements.flatMap((e, i) => {
+    return Array.flatMap(model.elements, (e, i) => {
       const tone = TONE[e.external === true ? "external" : e.kind]
       return tone === undefined ? [] : [[`elements/${keys[i]}`, tone] as const]
     })

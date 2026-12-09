@@ -15,7 +15,7 @@ import * as TestClock from "effect/testing/TestClock"
 import type * as Board from "../Board.ts"
 import type * as Diagram from "../Diagram.ts"
 import * as Live from "../internal/board/board.ts"
-import * as Core from "../internal/board/drag.ts"
+import * as Memory from "../internal/drag/memory.ts"
 import * as Outlines from "../internal/scene/outline.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
@@ -102,7 +102,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       state: SubscriptionRef.get(board.state),
       at: (part) =>
         Effect.flatMap(SubscriptionRef.get(board.state), (s) => {
-          const m = Core.mainMark(s.scene, part)
+          const m = Memory.mainMark(s.scene, part)
           if (m === undefined) return Effect.die(new Error(`${part} has no mark`))
           const b = Outlines.bounds([m])
           return Effect.succeed({ x: b.x + b.width / 2, y: b.y + b.height / 2 })

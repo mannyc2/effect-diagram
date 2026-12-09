@@ -10,7 +10,7 @@ import type { Model_ as Model } from "effect-diagram/types/pie"
 import { mermaid } from "effect-diagram/types/pie/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as Engine from "../src/internal/board/dragStart.ts"
+import * as Engine from "../src/internal/drag/engine.ts"
 import docs from "./corpus/pie-docs.json" with { type: "json" }
 import real from "./corpus/pie-real.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
@@ -256,7 +256,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       // Grabbed at the middle of its box and pulled down and left, round the pie: the slice takes more of it.
       const b = box(scene, "slices/a")
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-      const session = yield* Engine.start(Pie, model, scene, part, at)
+      const session = yield* Engine.start(Diagram.draggable(Pie), model, scene, part, at)
       for (let k = 1; k <= 12; k++) {
         yield* session.move({ x: at.x - 6 * k, y: at.y + 8 * k })
         yield* settle(60)
@@ -267,7 +267,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       expect(set !== undefined && "value" in set && typeof set.value === "number" && set.value > 30).toBe(true)
       // Pulled up and left, far past where the slice ends: it shrinks and stops at a value the Schema takes (0 or
       // more), where the solve would go on below 0; the drop is that value, not nothing.
-      const back = yield* Engine.start(Pie, model, scene, part, at)
+      const back = yield* Engine.start(Diagram.draggable(Pie), model, scene, part, at)
       for (let k = 1; k <= 30; k++) {
         yield* back.move({ x: at.x - 8 * k, y: at.y - 8 * k })
         yield* settle(60)

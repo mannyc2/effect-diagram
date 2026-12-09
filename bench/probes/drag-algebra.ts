@@ -9,7 +9,7 @@
  *       adoption of landed targets). frame = the step plus composing what the frame shows (a cached render, the
  *       floating part). Between moves, untimed, up to three renders land, nearest first, as the background fiber
  *       would land them.
- * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start`'s engine (internal/board/dragStart.ts),
+ * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start`'s engine (internal/drag/engine.ts),
  *       each on the event loop (under `runSync` the renderer fiber never runs, so no render lands) and each move
  *       followed by every render landing (the engine idle) before the next move and the drop, so the drag holds
  *       every state's render, the worst case, and what it drops is the same at any load; the drop kept.
@@ -60,14 +60,26 @@ const load = async (ctx: Context) => {
   const Patch = await import(ctx.entry("./Patch"))
   const Text = await import(ctx.entry("./Text"))
   const { Flowchart } = await import(ctx.entry("./types/flowchart"))
-  const Core = await import(ctx.file("src/internal/board/drag.ts"))
-  const Engine = await import(ctx.file("src/internal/board/dragStart.ts"))
+  // The engine's modules are split under internal/drag/ since plan phase 5c, which also brought `Diagram.draggable`, a
+  // session's target; before, they were one file under internal/board/ and the target was the diagram. An A/B across
+  // that commit runs this probe on both trees.
+  const split = typeof Diagram.draggable === "function"
+  const Core = split
+    ? {
+      ...(await import(ctx.file("src/internal/drag/memory.ts"))),
+      ...(await import(ctx.file("src/internal/drag/match.ts"))),
+      ...(await import(ctx.file("src/internal/drag/land.ts"))),
+      ...(await import(ctx.file("src/internal/drag/view.ts")))
+    }
+    : await import(ctx.file("src/internal/board/drag.ts"))
+  const Engine = await import(ctx.file(split ? "src/internal/drag/engine.ts" : "src/internal/board/dragStart.ts"))
   const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
   const run = <A>(e: Any): A => Effect.runSync(Effect.provideContext(e, services))
   // On the event loop: a forked fiber (the drag's renderer, its draws) runs only there, never inside `runSync`.
   const runLoop = <A>(e: Any): Promise<A> => Effect.runPromise(Effect.provideContext(e, services))
   const draw = (model: Any, options: Any = {}): Any => run<Any>(Diagram.draw(Flowchart)(model, options)).scene
-  return { Effect, Result, Drag, Patch, Flowchart, Core, Engine, services, run, runLoop, draw }
+  const target = split ? Diagram.draggable(Flowchart) : Flowchart
+  return { Effect, Result, Drag, Patch, Flowchart, target, Core, Engine, services, run, runLoop, draw }
 }
 
 export const probe: Probe = {
@@ -90,7 +102,7 @@ export const probe: Probe = {
         key,
         "node" in part ? { _tag: "Body", u: 0.5, v: 0.5 } : { _tag: "End", end: "to" }
       )
-      const check = L.Engine.checkOf(L.Flowchart)
+      const check = L.Engine.checkOf(L.target)
       const press = () => {
         const grab = L.Core.grabOf(scene, key, from)
         const root = L.Engine.specFor(L.Flowchart, undefined, grab)(model, scene, key)
@@ -140,7 +152,7 @@ export const probe: Probe = {
           const from = L.Core.grabIn(scene, `nodes/${part}`, { _tag: "Body", u: 0.5, v: 0.5 })
           const to = L.Core.grabIn(scene, `nodes/${onto}`, { _tag: "Body", u: 0.5, v: 0.5 })
           const dropped = await L.runLoop<Any>(Effect.scoped(Effect.gen(function*() {
-            const session = yield* L.Engine.start(L.Flowchart, model, scene, { collection: "nodes", id: part }, from)
+            const session = yield* L.Engine.start(L.target, model, scene, { collection: "nodes", id: part }, from)
             for (const at of [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]) {
               yield* session.move(at)
               // Every render lands before the pointer goes on: the most the drag holds, whatever the machine's load.

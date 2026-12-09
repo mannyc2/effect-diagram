@@ -23,12 +23,12 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as JsonSchema from "effect/JsonSchema"
 import * as Predicate from "effect/Predicate"
-import type * as Result from "effect/Result"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Data from "./Data.ts"
+import type * as Drag from "./Drag.ts"
 import * as Fit from "./Fit.ts"
-import type * as Drag from "./internal/board/dragTypes.ts"
 import { counted } from "./internal/kits/describe.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {
@@ -49,7 +49,7 @@ import * as Kernel from "./Kernel.ts"
 import * as Layout from "./Layout.ts"
 import * as Look from "./Look.ts"
 import * as Part from "./Part.ts"
-import type * as Patch from "./Patch.ts"
+import * as Patch from "./Patch.ts"
 import type * as Problem from "./Problem.ts"
 import type * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
@@ -217,6 +217,23 @@ export const drawUnknown =
       const drawn = yield* draw(self)(model, options)
       return { ...drawn, problems: [...problems, ...drawn.problems] }
     })
+
+/**
+ * A diagram as a drag's target (`Drag.start`): its catalog, engines and own drags; a state is checked by its Schema
+ * (`Patch.apply`) and drawn as the scene the drag starts from was, at that scene's width and from it. `options` go
+ * over those: a page's look (a scene records only its look's name) and the width it draws at.
+ */
+export const draggable = <M, E>(self: Diagram<M, E>, options?: DrawOptions): Drag.Target<M> => {
+  const apply = Patch.apply(self)
+  return {
+    catalog: self.catalog,
+    engines: self.engines,
+    drag: self.drag,
+    apply: (model, patch) => Result.getSuccess(apply(model, patch)),
+    render: (model, from) =>
+      Effect.map(draw(self)(model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene)
+  }
+}
 
 /** One drawing per width of a resizing box, re-formed rather than shrunk. */
 export const atWidths = <M, E>(self: Diagram<M, E>) =>

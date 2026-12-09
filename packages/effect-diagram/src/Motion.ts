@@ -97,6 +97,17 @@ export const curve = (c?: Curve, duration?: number): (x: number) => number => Cu
 export const between: (from: Scene.Scene, to: Scene.Scene, options?: TransitionOptions) => Transition = Tweens.between
 
 /**
+ * One mark's numbers blended across its peers, each `[mark, weight]`: its geometry from the peers of its own kind (a
+ * path's from those with as many points), its transform from all of them unless `withTransform` is false. A number
+ * no peer has stays the mark's. Paint is the mark's own. How `Drag.between` blends states. Plain.
+ */
+export const mixMarks: (
+  base: Scene.Mark,
+  peers: ReadonlyArray<readonly [Scene.Mark, number]>,
+  withTransform?: boolean
+) => Scene.Mark = Tweens.mixMarks
+
+/**
  * The spring `dt` ms later, in closed form, so frame rate never changes its path; `settled` once it is within
  * `rest` of the target and moving slower than `rest` per second (default 0.01). Plain.
  */

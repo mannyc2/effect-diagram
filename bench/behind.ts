@@ -18,8 +18,10 @@
  */
 import * as Effect from "effect/Effect"
 import * as Diagram from "../packages/effect-diagram/src/Diagram.ts"
-import * as Core from "../packages/effect-diagram/src/internal/board/drag.ts"
-import * as Engine from "../packages/effect-diagram/src/internal/board/dragStart.ts"
+import * as Engine from "../packages/effect-diagram/src/internal/drag/engine.ts"
+import * as Land from "../packages/effect-diagram/src/internal/drag/land.ts"
+import * as Match from "../packages/effect-diagram/src/internal/drag/match.ts"
+import * as Memory from "../packages/effect-diagram/src/internal/drag/memory.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"
@@ -35,8 +37,8 @@ const model: Model_ = modelOf(undefined, nodes, kind)
 const scene = run(Diagram.draw(Flowchart)(model)).scene
 const at41 = Math.floor(nodes * 0.41)
 const key = which === "node" ? `nodes/n${at41}` : `edges/n${at41 - 1}->n${at41}`
-const leafTarget = <M>(l: Core.Leaf<M>) => (l.geom._tag === "Point" ? l.geom.target : undefined)
-const at = Core.grabIn(scene, key, which === "node" ? Core.CENTER_GRAB : { _tag: "End", end: "to" })
+const leafTarget = <M>(l: Memory.Leaf<M>) => (l.geom._tag === "Point" ? l.geom.target : undefined)
+const at = Memory.grabIn(scene, key, which === "node" ? Memory.CENTER_GRAB : { _tag: "End", end: "to" })
 if (at === undefined) throw new Error(`no mark for ${key}`)
 const pct = (xs: Array<number>, f: number) => {
   xs.sort((a, b) => a - b)
@@ -44,9 +46,9 @@ const pct = (xs: Array<number>, f: number) => {
 }
 const draw = (next: Model_) => run(Diagram.draw(Flowchart)(next, { previous: scene, width: scene.fit.given })).scene
 const fresh = () => {
-  const grab = Core.grabOf(scene, key, at)
+  const grab = Memory.grabOf(scene, key, at)
   const root = Engine.specFor(Flowchart, undefined, grab)(model, scene, key)
-  return Core.press({ model, scene, part: key, at, root, check: Engine.checkOf(Flowchart), grab })
+  return Match.press({ model, scene, part: key, at, root, check: Engine.checkOf(Diagram.draggable(Flowchart)), grab })
 }
 
 // The real engine with a ticker: the longest wait a frame would see while every state is drawn.
@@ -61,7 +63,7 @@ const tick = () => {
 }
 const part = { collection: key.slice(0, key.indexOf("/")), id: key.slice(key.indexOf("/") + 1) }
 const engine = Effect.scoped(Effect.gen(function*() {
-  const session = yield* Engine.start(Flowchart, model, scene, part, at)
+  const session = yield* Engine.start(Diagram.draggable(Flowchart), model, scene, part, at)
   const began = performance.now()
   while (!session.idle() && performance.now() - began < 120_000) yield* Effect.sleep(5)
   return performance.now() - began
@@ -76,9 +78,9 @@ const g = gaps.slice(1)
 Bun.gc(true)
 const before = process.memoryUsage().heapUsed
 const held = fresh()
-for (let job = Core.next(held); job !== undefined && "leaf" in job; job = Core.next(held)) {
-  const next = Core.nextModel(held, job.leaf)
-  Core.land(held, job.leaf, next === undefined ? undefined : draw(next))
+for (let job = Land.next(held); job !== undefined && "leaf" in job; job = Land.next(held)) {
+  const next = Land.nextModel(held, job.leaf)
+  Land.land(held, job.leaf, next === undefined ? undefined : draw(next))
 }
 Bun.gc(true)
 const heldKB = (process.memoryUsage().heapUsed - before) / 1000
@@ -90,7 +92,7 @@ const cost = new Map<string, number>()
 const scenes = new Map<string, ReturnType<typeof draw>>()
 for (const leaf of truth.list) {
   if (leaf.choice.patch.length === 0) continue
-  const next = Core.nextModel(truth, leaf)
+  const next = Land.nextModel(truth, leaf)
   if (next === undefined) continue
   const t = performance.now()
   const s = draw(next)
@@ -98,13 +100,13 @@ for (const leaf of truth.list) {
   draws.push(ms)
   cost.set(leaf.key, ms)
   scenes.set(leaf.key, s)
-  Core.land(truth, leaf, s)
+  Land.land(truth, leaf, s)
 }
 const ranked = truth.list.filter((l) => leafTarget(l) !== undefined && l.choice.patch.length > 0)
-  .sort((a, b) => Core.hyp(leafTarget(a) ?? at, at) - Core.hyp(leafTarget(b) ?? at, at))
+  .sort((a, b) => Memory.hyp(leafTarget(a) ?? at, at) - Memory.hyp(leafTarget(b) ?? at, at))
 const near = ranked.slice(0, 8).map((l) => l.key)
 const targets = new Map(ranked.map((l) => [l.key, leafTarget(l)]))
-const tie = Core.hyp(
+const tie = Memory.hyp(
   (ranked[Math.min(7, ranked.length - 1)] && leafTarget(ranked[Math.min(7, ranked.length - 1)]!)) ?? at,
   at
 )
@@ -119,16 +121,16 @@ let renders = 0
 let nearDone = near.length === 0 ? 0 : NaN
 let nearRenders = near.length === 0 ? 0 : NaN
 const want = new Set(near)
-for (let job = Core.next(m); job !== undefined && "leaf" in job; job = Core.next(m)) {
+for (let job = Land.next(m); job !== undefined && "leaf" in job; job = Land.next(m)) {
   const leaf = job.leaf
   spent += cost.get(leaf.key) ?? 0
   renders++
-  Core.land(m, leaf, Core.nextModel(m, leaf) === undefined ? undefined : scenes.get(leaf.key) ?? scene)
+  Land.land(m, leaf, Land.nextModel(m, leaf) === undefined ? undefined : scenes.get(leaf.key) ?? scene)
   want.delete(leaf.key)
   if (want.size === 0 && Number.isNaN(nearDone)) [nearDone, nearRenders] = [spent, renders]
   // Ties: any 8 drawn as near as the 8th nearest (within 8 px of it), which the pointer cannot tell apart.
   const tl = truth.leaves.get(leaf.key)
-  const d = Core.hyp((tl ? leafTarget(tl) : undefined) ?? targets.get(leaf.key) ?? at, at)
+  const d = Memory.hyp((tl ? leafTarget(tl) : undefined) ?? targets.get(leaf.key) ?? at, at)
   if (d <= tie + 8 && ++tied === 8) [tiedDone, tiedRenders] = [spent, renders]
 }
 scenes.clear()
@@ -147,7 +149,7 @@ console.log(JSON.stringify({
   readyMs: { near8: +nearDone.toFixed(1), near8Tied: +tiedDone.toFixed(1), all: +spent.toFixed(1) },
   // The same in renders, which the machine's load does not change.
   readyRenders: { near8: nearRenders, near8Tied: tiedRenders, all: renders },
-  within8: ranked.filter((l) => Core.hyp(leafTarget(l) ?? at, at) <= tie + 8).length,
+  within8: ranked.filter((l) => Memory.hyp(leafTarget(l) ?? at, at) <= tie + 8).length,
   engineWallMs: +wall.toFixed(1),
   stretchMs: { max: +Math.max(0, ...g).toFixed(2), p99: +pct(g, 0.99).toFixed(2), ticks: g.length },
   heldKB: +heldKB.toFixed(0),

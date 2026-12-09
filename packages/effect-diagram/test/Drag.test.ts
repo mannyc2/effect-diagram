@@ -9,8 +9,12 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Effect from "effect/Effect"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import * as Core from "../src/internal/board/drag.ts"
-import * as Engine from "../src/internal/board/dragStart.ts"
+import * as Engine from "../src/internal/drag/engine.ts"
+import * as Land from "../src/internal/drag/land.ts"
+import * as Match from "../src/internal/drag/match.ts"
+import * as Memory from "../src/internal/drag/memory.ts"
+import * as Nodes from "../src/internal/drag/nodes.ts"
+import * as View from "../src/internal/drag/view.ts"
 import { branching, nested } from "./drag-models.ts"
 
 const settle = (n: number) =>
@@ -18,12 +22,12 @@ const settle = (n: number) =>
     for (let i = 0; i < n; i++) yield* Effect.yieldNow
   })
 const centre = (scene: Scene.Scene, part: string) => {
-  const b = Scene.bounds([Core.mainMark(scene, part)!])
+  const b = Scene.bounds([Memory.mainMark(scene, part)!])
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
-const pointTarget = <M>(leaf: Core.Leaf<M>) => (leaf.geom._tag === "Point" ? leaf.geom.target : undefined)
-const pointEff = <M>(leaf: Core.Leaf<M>) => (leaf.geom._tag === "Point" ? leaf.geom.eff : undefined)
-const activeLeafKey = <M>(m: Core.Memory<M>) =>
+const pointTarget = <M>(leaf: Memory.Leaf<M>) => (leaf.geom._tag === "Point" ? leaf.geom.target : undefined)
+const pointEff = <M>(leaf: Memory.Leaf<M>) => (leaf.geom._tag === "Point" ? leaf.geom.eff : undefined)
+const activeLeafKey = <M>(m: Memory.Memory<M>) =>
   m.shown.active._tag === "Leaf" || m.shown.active._tag === "Blended" ? m.shown.active.leaf.key : undefined
 
 layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
@@ -32,14 +36,17 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const model = branching(12) as Model
       const { scene } = yield* Draw.draw(Flowchart)(model)
       // A line's end reaches every other node: eleven states.
-      const at = Core.grabIn(scene, "edges/n2->n5", { _tag: "End", end: "to" })!
-      const session = yield* Engine.start(Flowchart, model, scene, { collection: "edges", id: "n2->n5" }, at)
+      const at = Memory.grabIn(scene, "edges/n2->n5", { _tag: "End", end: "to" })!
+      const session = yield* Engine.start(Draw.draggable(Flowchart), model, scene, {
+        collection: "edges",
+        id: "n2->n5"
+      }, at)
       const memory = session.memory()
       // The guesses as the drag started, before any render landed.
       const guesses = memory.list
         .filter((l) => l.choice.patch.length > 0 && pointEff(l) !== undefined)
         .map((l) => ({ key: l.key, at: pointEff(l)! }))
-      const drawn = () => memory.list.filter(Core.isDrawn).length
+      const drawn = () => memory.list.filter(Memory.isDrawn).length
       const before = drawn()
       yield* session.move({ x: at.x + 6, y: at.y + 2 })
       expect(drawn()).toBe(before)
@@ -49,7 +56,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       for (let i = 0; i < 400; i++) {
         yield* Effect.yieldNow
         for (const l of memory.list) {
-          if (Core.isDrawn(l) && l.choice.patch.length > 0 && !seen.has(l.key)) {
+          if (Memory.isDrawn(l) && l.choice.patch.length > 0 && !seen.has(l.key)) {
             seen.add(l.key)
             landOrder.push(l.key)
           }
@@ -68,7 +75,13 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const model = nested(14) as Model
       const { scene } = yield* Draw.draw(Flowchart)(model)
       const at = centre(scene, "nodes/n4")
-      const session = yield* Engine.start(Flowchart, model, scene, { collection: "nodes", id: "n4" }, at)
+      const session = yield* Engine.start(
+        Draw.draggable(Flowchart),
+        model,
+        scene,
+        { collection: "nodes", id: "n4" },
+        at
+      )
       for (let k = 1; k <= 30; k++) {
         yield* session.move({ x: at.x + 3 * k, y: at.y + 2 * k })
         yield* settle(5)
@@ -77,9 +90,9 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const frame = yield* SubscriptionRef.get(session.frame)
       expect(frame.choice).toBeUndefined()
       expect(frame.scene).toBe(scene)
-      const drawn = session.memory().list.filter(Core.isDrawn).length
+      const drawn = session.memory().list.filter(Memory.isDrawn).length
       yield* settle(100)
-      expect(session.memory().list.filter(Core.isDrawn).length).toBe(drawn)
+      expect(session.memory().list.filter(Memory.isDrawn).length).toBe(drawn)
     })))
 
   it.effect("a drop lands on the state under the pointer, checked, and stops the renders", () =>
@@ -87,10 +100,18 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const model = nested(14) as Model
       const { scene } = yield* Draw.draw(Flowchart)(model)
       const at = centre(scene, "nodes/n4")
-      const session = yield* Engine.start(Flowchart, model, scene, { collection: "nodes", id: "n4" }, at)
+      const session = yield* Engine.start(
+        Draw.draggable(Flowchart),
+        model,
+        scene,
+        { collection: "nodes", id: "n4" },
+        at
+      )
       yield* settle(2000)
       const memory = session.memory()
-      const into = memory.list.find((l) => l.key.startsWith("into:") && pointTarget(l) !== undefined && !Core.isBad(l))!
+      const into = memory.list.find((l) =>
+        l.key.startsWith("into:") && pointTarget(l) !== undefined && !Memory.isBad(l)
+      )!
       const intoTarget = pointTarget(into)!
       // Walk to the state's own target in small steps, so every target glides in on the way.
       let p = at
@@ -134,7 +155,9 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       // dropTarget (in: "start") matches pointer inside the target zone's bbox.
       const dropSpec: Drag.Override<KanbanModel> = () =>
         Drag.closest([Drag.fixed(stay, { guess: cardAt }), Drag.dropTarget("columns/done", moveDone, { in: "start" })])
-      const s1 = yield* Engine.start(Kanban, kb, scene, { collection: "cards", id: "docs" }, cardAt, { drag: dropSpec })
+      const s1 = yield* Engine.start(Draw.draggable(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
+        drag: dropSpec
+      })
       yield* settle(400)
       yield* s1.move(doneAt)
       expect((yield* s1.drop)?.key).toBe("to:done")
@@ -144,7 +167,9 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         Drag.fixed<KanbanModel>(moveDone, { guess: doneAt }).pipe(
           Drag.whenFar(Drag.fixed(stay, { guess: cardAt }), { gap: 20 })
         )
-      const s2 = yield* Engine.start(Kanban, kb, scene, { collection: "cards", id: "docs" }, cardAt, { drag: farSpec })
+      const s2 = yield* Engine.start(Draw.draggable(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
+        drag: farSpec
+      })
       yield* settle(400)
       const farTarget = pointTarget(s2.memory().leaves.get("to:done")!)!
       yield* s2.move(farTarget)
@@ -156,13 +181,15 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       // withSnapRadius snaps a floating mark onto its target when within radius px.
       const snapSpec: Drag.Override<KanbanModel> = () =>
         Drag.fixed<KanbanModel>(moveDone, { guess: doneAt }).pipe(Drag.withFloating, Drag.withSnapRadius(40))
-      const s3 = yield* Engine.start(Kanban, kb, scene, { collection: "cards", id: "docs" }, cardAt, { drag: snapSpec })
+      const s3 = yield* Engine.start(Draw.draggable(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
+        drag: snapSpec
+      })
       yield* settle(400)
       const target = pointTarget(s3.memory().leaves.get("to:done")!)!
       yield* s3.move({ x: target.x + 10, y: target.y })
-      const nearBox = Scene.bounds([Core.mainMark((yield* SubscriptionRef.get(s3.frame)).scene, "cards/docs")!])
+      const nearBox = Scene.bounds([Memory.mainMark((yield* SubscriptionRef.get(s3.frame)).scene, "cards/docs")!])
       const targetBox = Scene.bounds([
-        Core.mainMark(Core.leafScene(s3.memory().leaves.get("to:done")!)!, "cards/docs")!
+        Memory.mainMark(Memory.leafScene(s3.memory().leaves.get("to:done")!)!, "cards/docs")!
       ])
       expect(nearBox.x).toBeCloseTo(targetBox.x, 1)
 
@@ -172,7 +199,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
           Drag.fixed(stay, { guess: cardAt }),
           Drag.switchToStateAndFollow(moveDone, () => Drag.fixed(moveTodo, { guess: cardAt }))
         ])
-      const s4 = yield* Engine.start(Kanban, kb, scene, { collection: "cards", id: "docs" }, cardAt, {
+      const s4 = yield* Engine.start(Draw.draggable(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
         drag: followSpec
       })
       yield* settle(400)
@@ -188,7 +215,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         Drag.fixed<KanbanModel>(moveDone, { guess: doneAt })
       ])
         .pipe(Drag.withChaining)
-      const s5 = yield* Engine.start(Kanban, kb, scene, { collection: "cards", id: "docs" }, cardAt, {
+      const s5 = yield* Engine.start(Draw.draggable(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
         drag: () => chainSpec
       })
       expect(s5.memory().chains).toBe(true)
@@ -198,7 +225,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const decorated = Drag.fixed<KanbanModel>(stay, { guess: cardAt }).pipe(
         Drag.during((sc) => ({ ...sc, description: `${sc.description}|overlay` }))
       )
-      const s6 = yield* Engine.start(Kanban, kb, scene, { collection: "cards", id: "docs" }, cardAt, {
+      const s6 = yield* Engine.start(Draw.draggable(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
         drag: () => decorated
       })
       yield* s6.move(cardAt)
@@ -210,7 +237,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const branched = Drag.fixed<KanbanModel>(stay, { guess: cardAt }).pipe(
         Drag.withBranchTransition({ duration: 120, easing: "linear" })
       )
-      expect(Core.transitions(Core.nodeOf(branched)).branch).toEqual({
+      expect(Nodes.transitions(Nodes.nodeOf(branched)).branch).toEqual({
         duration: 120,
         easing: "linear"
       })
@@ -234,7 +261,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         Drag.onDrop((c) => ({ ...c, label: `${c.label}>inner` })),
         Drag.onDrop((c) => ({ ...c, label: `${c.label}>outer` }))
       )
-      const s = yield* Engine.start(Kanban, kb, scene, { collection: "cards", id: "docs" }, cardAt, {
+      const s = yield* Engine.start(Draw.draggable(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
         drag: () => spec
       })
       yield* s.move(cardAt)
@@ -248,7 +275,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
     const nestedSpec = Drag.closest([
       Drag.fixed<KanbanModel>(stay).pipe(Drag.withBranchTransition({ duration: 90 }))
     ])
-    expect(Core.transitions(Core.nodeOf(nestedSpec)).branch).toEqual({ duration: 90 })
+    expect(Nodes.transitions(Nodes.nodeOf(nestedSpec)).branch).toEqual({ duration: 90 })
   })
 
   it("partAfter handles non-from end fields (sankey source) and #N duplicate suffixes (bug #15)", () => {
@@ -259,8 +286,8 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       patch: [{ op: "replace", path: "/links/a->b/source", value: "c" }],
       layout: []
     }
-    expect(Core.partAfter("links/a->b", srcChoice)).toBe("links/c->b")
-    expect(Core.partAfter("links/a->b#2", srcChoice)).toBe("links/c->b")
+    expect(Memory.partAfter("links/a->b", srcChoice)).toBe("links/c->b")
+    expect(Memory.partAfter("links/a->b#2", srcChoice)).toBe("links/c->b")
     const dupFrom: Drag.Choice = {
       key: "end:from:nodes/z",
       gesture: "end",
@@ -268,7 +295,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       patch: [{ op: "replace", path: "/edges/a->b#3/from", value: "z" }],
       layout: []
     }
-    expect(Core.partAfter("edges/a->b#3", dupFrom)).toBe("edges/z->b")
+    expect(Memory.partAfter("edges/a->b#3", dupFrom)).toBe("edges/z->b")
   })
 
   it("glide guards NaN pointer and grabIn/grabOf apply transform on Path endpoints", () => {
@@ -282,11 +309,11 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         transform: [1, 0, 0, 1, 50, 25]
       }
     ])
-    expect(Core.grabIn(pathScene, "edges/a->b", { _tag: "End", end: "from" })).toEqual({ x: 50, y: 25 })
-    expect(Core.grabIn(pathScene, "edges/a->b", { _tag: "End", end: "to" })).toEqual({ x: 80, y: 25 })
-    expect(Core.grabOf(pathScene, "edges/a->b", { x: 79, y: 25 }, true)).toEqual({ _tag: "End", end: "to" })
+    expect(Memory.grabIn(pathScene, "edges/a->b", { _tag: "End", end: "from" })).toEqual({ x: 50, y: 25 })
+    expect(Memory.grabIn(pathScene, "edges/a->b", { _tag: "End", end: "to" })).toEqual({ x: 80, y: 25 })
+    expect(Memory.grabOf(pathScene, "edges/a->b", { x: 79, y: 25 }, true)).toEqual({ _tag: "End", end: "to" })
     const stay: Drag.Choice = { key: "stay", gesture: "custom", label: "Stay", patch: [], layout: [] }
-    const mem = Core.press({
+    const mem = Match.press({
       model: {},
       scene: pathScene,
       part: "edges/a->b",
@@ -294,8 +321,8 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       root: { _tag: "Fixed", state: stay },
       check: () => ({ next: {} })
     })
-    expect(Core.glide(mem, { x: Number.NaN, y: 10 })).toBe(false)
-    expect(Core.glide(mem, { x: Number.POSITIVE_INFINITY, y: 10 })).toBe(false)
+    expect(Match.glide(mem, { x: Number.NaN, y: 10 })).toBe(false)
+    expect(Match.glide(mem, { x: Number.POSITIVE_INFINITY, y: 10 })).toBe(false)
     expect(mem.pointer).toEqual({ x: 50, y: 25 })
   })
 
@@ -304,7 +331,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       Scene.overlay(Scene.empty(200, 200), [
         { _tag: "Rect", id: "p/a", part: "p/a", role: "node", x, y: 50, width: 10, height: 10 }
       ])
-    const varyNode: Core.VaryNode = {
+    const varyNode: Nodes.VaryNode = {
       _tag: "Vary",
       params: [100],
       step: [10, 25],
@@ -316,7 +343,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         layout: []
       })
     }
-    const mem = Core.press({
+    const mem = Match.press({
       model: { v: 100 },
       scene: sceneAt(100),
       part: "p/a",
@@ -328,19 +355,19 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         return v <= 100 && v >= 0 ? { next: { v } } : undefined
       }
     })
-    const job1 = Core.next(mem)
+    const job1 = Land.next(mem)
     expect(job1 && "vary" in job1 ? job1.params : undefined).toEqual([110])
-    if (job1 && "vary" in job1) Core.landVary(mem, job1.vary, job1.params, undefined)
-    const job2 = Core.next(mem)
+    if (job1 && "vary" in job1) Land.landVary(mem, job1.vary, job1.params, undefined)
+    const job2 = Land.next(mem)
     expect(job2 && "vary" in job2 ? job2.params : undefined).toEqual([90])
-    if (job2 && "vary" in job2) Core.landVary(mem, job2.vary, job2.params, sceneAt(90))
-    expect(Core.next(mem)).toBeUndefined()
+    if (job2 && "vary" in job2) Land.landVary(mem, job2.vary, job2.params, sceneAt(90))
+    expect(Land.next(mem)).toBeUndefined()
     // Move left from upper bound now solves smoothly below 100.
-    Core.step(mem, { x: 75, y: 55 })
-    expect(Core.frame(mem).choice?.key).toBe("v:70")
+    Match.step(mem, { x: 75, y: 55 })
+    expect(View.frame(mem).choice?.key).toBe("v:70")
     // towards() uses step[1] (25) for Y axis and step[0] (10) for X axis.
-    expect(Core.towards(mem, { x: 0, y: 0 }, { x: 1, y: 0 }, false)).toEqual({ x: 10, y: 0 })
-    expect(Core.towards(mem, { x: 0, y: 0 }, { x: 0, y: 1 }, false)).toEqual({ x: 0, y: 25 })
+    expect(View.towards(mem, { x: 0, y: 0 }, { x: 1, y: 0 }, false)).toEqual({ x: 10, y: 0 })
+    expect(View.towards(mem, { x: 0, y: 0 }, { x: 0, y: 1 }, false)).toEqual({ x: 0, y: 25 })
   })
 
   it.effect("non-interrupt draw defect marks leaf Bad instead of spinning forever", () =>
@@ -358,7 +385,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         layout: []
       }
       const s = yield* Engine.launch({
-        diagram: Kanban,
+        target: Draw.draggable(Kanban),
         model: kb,
         scene,
         part: { collection: "cards", id: "docs" },

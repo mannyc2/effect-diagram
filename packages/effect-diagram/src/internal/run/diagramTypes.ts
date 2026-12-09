@@ -5,6 +5,7 @@
  */
 import type * as Schema from "effect/Schema"
 import type * as Data from "../../Data.ts"
+import type * as Drag from "../../Drag.ts"
 import type * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
@@ -13,7 +14,6 @@ import type * as Patch from "../../Patch.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import type * as Drag from "../board/dragTypes.ts"
 
 export const TypeId = "~effect-diagram/Diagram" as const
 export type TypeId = typeof TypeId

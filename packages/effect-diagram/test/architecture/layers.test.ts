@@ -48,14 +48,25 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["motion", /^(Motion\.ts|internal\/motion\/[^/]+)$/],
   ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
   ["types", /^(Types\.ts|types\/.+)$/],
-  ["drag", /^(Drag\.ts|internal\/board\/drag(Gen|Start|Types)?\.ts)$/],
+  ["drag", /^(Drag\.ts|internal\/drag\/.+)$/],
   ["board", /^(Board\.ts|ui\/.+|internal\/board\/board(Types)?\.ts)$/],
   ["agent", /^Agent\.ts$/],
   ["cli", /^Cli\.ts$/],
   ["testing", /^testing\/.+$/]
 ]
 
-const TO_CORE: ReadonlyArray<Group> = ["doc", "grammar", "scale", "text", "scene", "layout", "render", "motion", "core"]
+const TO_CORE: ReadonlyArray<Group> = [
+  "doc",
+  "grammar",
+  "scale",
+  "text",
+  "scene",
+  "layout",
+  "render",
+  "motion",
+  "drag",
+  "core"
+]
 
 /** The "May import" column of LAY-02. A group always imports itself. */
 const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
@@ -67,13 +78,13 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
   layout: ["doc"],
   render: ["doc", "text", "scene"],
   motion: ["doc", "scene"],
-  core: ["doc", "grammar", "scale", "text", "scene", "layout"],
+  core: ["doc", "grammar", "scale", "text", "scene", "layout", "drag"],
   types: TO_CORE,
   drag: ["doc", "text", "scene", "layout", "motion"],
-  board: [...TO_CORE, "drag"],
-  agent: [...TO_CORE, "drag"],
+  board: TO_CORE,
+  agent: TO_CORE,
   cli: [...TO_CORE, "types", "agent"],
-  testing: [...TO_CORE, "drag", "board", "agent"]
+  testing: [...TO_CORE, "board", "agent"]
 }
 
 /**
@@ -82,15 +93,7 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
  */
 const KNOWN: Readonly<Record<string, string>> = {
   "LAY-02 board -> testing": "phase 5: ui/testing.ts drives testing/session.ts; the board split takes the session in",
-  "LAY-02 core -> drag": "phase 5: Diagram's members name Drag.Override; drag moves below core",
-  "LAY-02 drag -> core": "phase 5: the drag engine takes { render, apply } instead of a Diagram",
-  "LAY-02 types -> drag": "phase 5: quadrant and xychart drag specs; lawful once drag is below core",
-  "LAY-05 core -> drag": "phase 5",
   "LAY-05 types -> core": "phase 5: the public type kit",
-  "LAY-05 types -> drag": "phase 5",
-  "LAY-05 drag -> doc": "phase 5",
-  "LAY-05 drag -> motion": "phase 5",
-  "LAY-05 drag -> scene": "phase 5",
   "LAY-05 board -> doc": "phase 5",
   "LAY-05 board -> drag": "phase 5",
   "LAY-05 board -> motion": "phase 5",

@@ -51,26 +51,47 @@
 import type * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as Scope from "effect/Scope"
-import * as Core from "./internal/board/drag.ts"
-import * as Gen from "./internal/board/dragGen.ts"
-import * as Engine from "./internal/board/dragStart.ts"
-import type { Draggable, StartOptions } from "./internal/board/dragStart.ts"
-import type { Choice, Frame, Generated, Session, Spec } from "./internal/board/dragTypes.ts"
+import * as Catalog from "./internal/drag/catalog/generate.ts"
+import { type ValueAxis, valueSpec as valueSpecOf } from "./internal/drag/catalog/values.ts"
+import type {
+  Choice,
+  Draggable,
+  Frame,
+  Generated,
+  Session,
+  Spec,
+  StartOptions,
+  Target
+} from "./internal/drag/dragTypes.ts"
+import * as Engine from "./internal/drag/engine.ts"
+import * as Memory from "./internal/drag/memory.ts"
+import * as Nodes from "./internal/drag/nodes.ts"
 import type * as Motion from "./Motion.ts"
 import type * as Part from "./Part.ts"
 import type * as Scene from "./Scene.ts"
 import type * as Text from "./Text.ts"
 
-export type { Draggable, StartOptions } from "./internal/board/dragStart.ts"
-export { SpecTypeId } from "./internal/board/dragTypes.ts"
-export type { Choice, Frame, Generated, Gesture, Override, Session, Spec } from "./internal/board/dragTypes.ts"
+export type { ValueAxis } from "./internal/drag/catalog/values.ts"
+export { SpecTypeId } from "./internal/drag/dragTypes.ts"
+export type {
+  Choice,
+  Draggable,
+  Frame,
+  Generated,
+  Gesture,
+  Override,
+  Session,
+  Spec,
+  StartOptions,
+  Target
+} from "./internal/drag/dragTypes.ts"
 
-const node = Core.nodeOf
-const isSpec = (u: unknown): boolean => u instanceof Core.SpecImpl
+const node = Nodes.nodeOf
+const isSpec = (u: unknown): boolean => u instanceof Nodes.SpecImpl
 
 /** One state. Its target is where the grabbed point sits when it is drawn; `guess`, where it is expected till then. */
 export const fixed = <M>(state: Choice, options?: { readonly guess?: Scene.Point | undefined }): Spec<M> =>
-  Core.make({ _tag: "Fixed", state, guess: options?.guess })
+  Nodes.make({ _tag: "Fixed", state, guess: options?.guess })
 
 /**
  * A continuous family of states whose numbers the drag solves each frame so the grabbed point sits under the
@@ -88,26 +109,26 @@ export const vary = <M>(options: {
   readonly guess?: ((params: ReadonlyArray<number>) => Scene.Point) | undefined
   /** The keyboard's nudge per number; default 8 (40 with Shift). */
   readonly step?: ReadonlyArray<number> | undefined
-}): Spec<M> => Core.make({ _tag: "Vary", ...options })
+}): Spec<M> => Nodes.make({ _tag: "Vary", ...options })
 
 /** One state while the pointer is inside `zone` as that state draws it, or as the scene on screen does (`start`). */
 export const dropTarget = <M>(
   zone: string,
   state: Choice,
   options?: { readonly in?: "state" | "start" | undefined }
-): Spec<M> => Core.make({ _tag: "DropTarget", zone, state, in: options?.in ?? "state" })
+): Spec<M> => Nodes.make({ _tag: "DropTarget", zone, state, in: options?.in ?? "state" })
 
 /** The spec whose target is nearest; the one shown keeps winning until another is `stickiness` px nearer (8). */
 export const closest = <M>(
   specs: ReadonlyArray<Spec<M>>,
   options?: { readonly stickiness?: number | undefined }
-): Spec<M> => Core.make({ _tag: "Closest", nodes: specs.map(node), stickiness: options?.stickiness ?? 8 })
+): Spec<M> => Nodes.make({ _tag: "Closest", nodes: specs.map(node), stickiness: options?.stickiness ?? 8 })
 
 /** A blend of states weighted by inverse distance to the power `sharpness` (2); a drop lands on the heaviest. */
 export const between = <M>(
   specs: ReadonlyArray<Spec<M>>,
   options?: { readonly sharpness?: number | undefined }
-): Spec<M> => Core.make({ _tag: "Between", nodes: specs.map(node), sharpness: options?.sharpness ?? 2 })
+): Spec<M> => Nodes.make({ _tag: "Between", nodes: specs.map(node), sharpness: options?.sharpness ?? 2 })
 
 /** `background` while the pointer is more than `gap` px (48) from the spec's nearest target. */
 export const whenFar: {
@@ -116,15 +137,15 @@ export const whenFar: {
 } = /*#__PURE__*/ dual(
   (args) => isSpec(args[1]),
   <M>(self: Spec<M>, background: Spec<M>, options?: { readonly gap?: number | undefined }): Spec<M> =>
-    Core.make({ _tag: "WhenFar", node: node(self), background: node(background), gap: options?.gap ?? 48 })
+    Nodes.make({ _tag: "WhenFar", node: node(self), background: node(background), gap: options?.gap ?? 48 })
 )
 
 /** When the drag reaches `state` it goes on from there: the start becomes that state and the spec `follow(model)`. */
 export const switchToStateAndFollow = <M>(state: Choice, follow: (model: M) => Spec<M>): Spec<M> =>
-  Core.make({ _tag: "Switch", state, follow })
+  Nodes.make({ _tag: "Switch", state, follow })
 
 /** The grabbed part drawn at the pointer over the state behind it, so it never leaves the pointer. */
-export const withFloating = <M>(self: Spec<M>): Spec<M> => Core.make({ _tag: "Floating", node: node(self) })
+export const withFloating = <M>(self: Spec<M>): Spec<M> => Nodes.make({ _tag: "Floating", node: node(self) })
 
 /** Within `radius` px of the winning state's target, a floating part snaps to its place in that state. */
 export const withSnapRadius: {
@@ -132,7 +153,7 @@ export const withSnapRadius: {
   <M>(self: Spec<M>, radius: number): Spec<M>
 } = /*#__PURE__*/ dual(2, <M>(self: Spec<M>, radius: number): Spec<M> => {
   const s = node(self)
-  return Core.make(s._tag === "Floating" ? { ...s, snap: radius } : { _tag: "Floating", node: s, snap: radius })
+  return Nodes.make(s._tag === "Floating" ? { ...s, snap: radius } : { _tag: "Floating", node: s, snap: radius })
 })
 
 /** Maps the state a drop lands on (one more edit: a label, a tidy-up); still checked when it lands. */
@@ -142,7 +163,7 @@ export const onDrop: {
 } = /*#__PURE__*/ dual(
   2,
   <M>(self: Spec<M>, f: (choice: Choice, model: M) => Choice): Spec<M> =>
-    Core.make<M>({ _tag: "OnDrop", node: node(self), f })
+    Nodes.make<M>({ _tag: "OnDrop", node: node(self), f })
 )
 
 /** Maps what the drag shows (a highlighted target, a measuring line), never what a drop does. */
@@ -152,17 +173,17 @@ export const during: {
 } = /*#__PURE__*/ dual(
   2,
   <M>(self: Spec<M>, f: (scene: Scene.Scene, frame: Frame) => Scene.Scene): Spec<M> =>
-    Core.make<M>({ _tag: "During", node: node(self), f })
+    Nodes.make<M>({ _tag: "During", node: node(self), f })
 )
 
 /** Each `fixed` state the drag reaches becomes the start (`switchToStateAndFollow` on each), with the same spec. */
-export const withChaining = <M>(self: Spec<M>): Spec<M> => Core.make({ _tag: "Chaining", node: node(self) })
+export const withChaining = <M>(self: Spec<M>): Spec<M> => Nodes.make({ _tag: "Chaining", node: node(self) })
 
 const transition = (which: "drop" | "branch") =>
   dual(
     2,
     <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M> =>
-      Core.make({ _tag: "Transition", node: node(self), which, options })
+      Nodes.make({ _tag: "Transition", node: node(self), which, options })
   )
 
 /** How the drop and a change of state play (`Motion.between`'s options); the states are unchanged. */
@@ -181,16 +202,28 @@ export const withBranchTransition: {
  * rank before its next line's end; an author adds re-layout moves to a spec.
  */
 export const generate = <M>(diagram: Draggable<M>) => (model: M, scene: Scene.Scene, part: Part.Ref): Generated<M> =>
-  Gen.generate(diagram, model, scene, part, Core.CENTER_GRAB)
+  Catalog.generate(diagram, model, scene, part, Memory.CENTER_GRAB)
 
 /** Every state a spec reaches, in the order the keyboard offers them; a `vary` offers its state nudged. Plain. */
-export const reach = <M>(spec: Spec<M>): ReadonlyArray<Choice> => Core.reach(node(spec))
+export const reach = <M>(spec: Spec<M>): ReadonlyArray<Choice> => Nodes.reach(node(spec))
+
+/**
+ * A value along a scale that the drag solves for, one number per axis, each at its pointer `path` from `value`, kept
+ * within `min` and `max` and nudged by `step`. Its states are drawn exact (or rounded to `fine`) so the slope read off
+ * them is true, and a drop rounds to `precision` (100: hundredths). How a chart writes its own value drags.
+ */
+export const valueSpec: <M>(
+  axes: ReadonlyArray<ValueAxis>,
+  label: (shown: ReadonlyArray<number>) => string,
+  options?: { readonly precision?: number | undefined; readonly fine?: number | undefined }
+) => Spec<M> = valueSpecOf
 
 /**
  * Starts a drag of `part`, grabbed at `at` on `scene`. The first frame is matched against the guesses; the renders
- * run behind the pointer, nearest first, until every state is drawn or the drag ends.
+ * run behind the pointer, nearest first, until every state is drawn or the drag ends. A diagram is a target through
+ * `Diagram.draggable`.
  */
-export const start = <M>(diagram: Draggable<M>) =>
+export const start = <M>(target: Target<M>) =>
 (
   model: M,
   scene: Scene.Scene,
@@ -198,4 +231,4 @@ export const start = <M>(diagram: Draggable<M>) =>
   at: Scene.Point,
   options?: StartOptions<M>
 ): Effect.Effect<Session<M>, never, Scope.Scope | Text.TextMetrics> =>
-  Engine.launch({ diagram, model, scene, part, at, options })
+  Engine.launch({ target, model, scene, part, at, options })

@@ -11,7 +11,7 @@ import type { Model_ as Model } from "effect-diagram/types/sankey"
 import { mermaid } from "effect-diagram/types/sankey/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as Engine from "../src/internal/board/dragStart.ts"
+import * as Engine from "../src/internal/drag/engine.ts"
 import docs from "./corpus/sankey-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -297,7 +297,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       const b = box(scene, "links/a->c")
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
       expect(Engine.grabAt(Sankey, scene, part, at)._tag).toBe("Body")
-      const session = yield* Engine.start(Sankey, model, scene, part, at)
+      const session = yield* Engine.start(Diagram.draggable(Sankey), model, scene, part, at)
       expect(Drag.reach(session.spec).map((c) => [c.gesture, c.patch[0]?.path])).toEqual([
         ["value", "/links/a->c/value"],
         ["value", "/links/a->c/value"]

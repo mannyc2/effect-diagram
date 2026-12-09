@@ -45,9 +45,10 @@ import * as Schema from "effect/Schema"
 import type * as Stdio from "effect/Stdio"
 import * as Diagram from "./Diagram.ts"
 import * as Digest from "./Digest.ts"
-import * as Core from "./internal/board/drag.ts"
-import * as Gen from "./internal/board/dragGen.ts"
-import * as Engine from "./internal/board/dragStart.ts"
+import * as Catalog from "./internal/drag/catalog/generate.ts"
+import * as Engine from "./internal/drag/engine.ts"
+import * as Memory from "./internal/drag/memory.ts"
+import * as Nodes from "./internal/drag/nodes.ts"
 import * as Lines from "./internal/formats/lines.ts"
 import * as Keys from "./internal/model/keys.ts"
 import * as PlainPatch from "./internal/model/patch.ts"
@@ -713,8 +714,8 @@ export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requ
 })
 
 /** A press at a part's centre, as the board tests whether a part moves. */
-const CENTRE: Core.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
-const ENDS: ReadonlyArray<Core.Grab> = [{ _tag: "End", end: "from" }, { _tag: "End", end: "to" }]
+const CENTRE: Memory.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
+const ENDS: ReadonlyArray<Memory.Grab> = [{ _tag: "End", end: "from" }, { _tag: "End", end: "to" }]
 
 export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text.TextMetrics> =
   /*#__PURE__*/ Effect.fn("effect-diagram/Agent/moves")(function*(params) {
@@ -734,9 +735,9 @@ export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, R
     // any other part at its centre. The engine's spec for each press (the type's drags over the generated ones).
     const partRef = Option.getOrElse(Part.fromKey(key), () => ({ collection: "", id: key }))
     const choices = new Map<string, MovesResult["choices"][number]>()
-    for (const press of Gen.hasEnds(r.diagram.catalog, partRef.collection) ? ENDS : [CENTRE]) {
-      const grab = Engine.grabAt(r.diagram, scene, partRef, Core.grabIn(scene, key, press) ?? { x: 0, y: 0 })
-      for (const c of Core.reach(Engine.specFor(r.diagram, undefined, grab)(model, scene, key))) {
+    for (const press of Catalog.hasEnds(r.diagram.catalog, partRef.collection) ? ENDS : [CENTRE]) {
+      const grab = Engine.grabAt(r.diagram, scene, partRef, Memory.grabIn(scene, key, press) ?? { x: 0, y: 0 })
+      for (const c of Nodes.reach(Engine.specFor(r.diagram, undefined, grab)(model, scene, key))) {
         if (!choices.has(c.key)) choices.set(c.key, { key: c.key, label: c.label, patch: c.patch })
       }
     }

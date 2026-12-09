@@ -344,11 +344,11 @@ declare namespace Board {
         Event_2 as Event,
         Input,
         Interaction,
-        Options_3 as Options,
+        Options,
         Size,
         Snapshot,
         State,
-        make_8 as make
+        make_5 as make
     }
 }
 
@@ -360,11 +360,11 @@ declare namespace Board_2 {
         Event_2 as Event,
         Input,
         Interaction,
-        Options_3 as Options,
+        Options,
         Size,
         Snapshot,
         State,
-        make_8 as make
+        make_5 as make
     }
 }
 
@@ -1281,14 +1281,15 @@ declare namespace Diagram {
         prefixes,
         scenes,
         fields,
-        Options,
-        make_7 as make,
+        Options_2 as Options,
+        make_8 as make,
         isDiagram,
         check_2 as check,
         problems_2 as problems,
         salvage_2 as salvage,
         describe,
         drawUnknown,
+        draggable,
         atWidths,
         responsive,
         toJsonSchema,
@@ -1319,14 +1320,15 @@ declare namespace Diagram_5 {
         prefixes,
         scenes,
         fields,
-        Options,
-        make_7 as make,
+        Options_2 as Options,
+        make_8 as make,
         isDiagram,
         check_2 as check,
         problems_2 as problems,
         salvage_2 as salvage,
         describe,
         drawUnknown,
+        draggable,
         atWidths,
         responsive,
         toJsonSchema,
@@ -1466,16 +1468,18 @@ const done_2: <Out>(value: Out) => Plain_2.Run<Out>;
 
 declare namespace Drag {
     export {
-        Draggable,
-        StartOptions,
+        ValueAxis,
         SpecTypeId,
         Choice,
+        Draggable,
         Frame_2 as Frame,
         Generated,
         Gesture,
         Override_2 as Override,
         Session,
         Spec,
+        StartOptions,
+        Target,
         fixed,
         vary,
         dropTarget,
@@ -1492,22 +1496,25 @@ declare namespace Drag {
         withBranchTransition,
         generate,
         reach,
+        valueSpec,
         start
     }
 }
 
-declare namespace Drag_4 {
+declare namespace Drag_3 {
     export {
-        Draggable,
-        StartOptions,
+        ValueAxis,
         SpecTypeId,
         Choice,
+        Draggable,
         Frame_2 as Frame,
         Generated,
         Gesture,
         Override_2 as Override,
         Session,
         Spec,
+        StartOptions,
+        Target,
         fixed,
         vary,
         dropTarget,
@@ -1524,6 +1531,7 @@ declare namespace Drag_4 {
         withBranchTransition,
         generate,
         reach,
+        valueSpec,
         start
     }
 }
@@ -1534,11 +1542,14 @@ const dragFeel: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions & 
 }) => Effect.Effect<ReadonlyArray<LawResult>, never, Text_3.TextMetrics>;
 
 // @public
-interface Draggable<M> extends Diagram_2.Drawable<M> {
-    // (undocumented)
+interface Draggable<M> {
     readonly catalog: Part_2.Catalog;
     readonly drag?: Override_2<M> | undefined;
+    readonly engines: ReadonlyArray<Layout_2.Engine>;
 }
+
+// @public
+const draggable: <M, E>(self: Diagram_3<M, E>, options?: DrawOptions) => Drag_2.Target<M>;
 
 // @public
 const draw: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions) => Effect.Effect<Drawn, never, Text_3.TextMetrics>;
@@ -2537,7 +2548,7 @@ declare namespace Fit {
     export {
         Form,
         Need,
-        Options_2 as Options,
+        Options_3 as Options,
         run_2 as run,
         boundaries
     }
@@ -2564,7 +2575,7 @@ declare namespace Fit_4 {
     export {
         Form,
         Need,
-        Options_2 as Options,
+        Options_3 as Options,
         run_2 as run,
         boundaries
     }
@@ -3006,7 +3017,7 @@ interface Grain {
 
 declare namespace Grammar {
     export {
-        make_6 as make,
+        make_7 as make,
         BaseSpec,
         Block,
         Context_3 as Context,
@@ -3134,7 +3145,7 @@ const grammar_33: Grammar_2.Grammar<XyChart>;
 
 declare namespace Grammar_4 {
     export {
-        make_6 as make,
+        make_7 as make,
         BaseSpec,
         Block,
         Context_3 as Context,
@@ -3389,7 +3400,7 @@ declare namespace index {
         Data_3 as Data,
         Diagram_5 as Diagram,
         Digest_2 as Digest,
-        Drag_4 as Drag,
+        Drag_3 as Drag,
         Fit_4 as Fit,
         Frame_5 as Frame,
         Grammar_4 as Grammar,
@@ -4086,22 +4097,22 @@ const make_3: <S, Out>(options: {
 }) => Plain_2.Run<Out>;
 
 // @public
-const make_5: <M, E>(diagram: Diagram_4.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
-
-// @public (undocumented)
-function make_6<M>(spec: ModelSpec<M>): Grammar_3<M>;
-
-// @public (undocumented)
-function make_6<M, S>(spec: StateSpec<M, S>): Grammar_3<M>;
-
-// @public (undocumented)
-const make_7: {
-    <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
-    <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>;
-};
+const make_5: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 // @public
-const make_8: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options_3<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
+const make_6: <M, E>(diagram: Diagram_4.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
+
+// @public (undocumented)
+function make_7<M>(spec: ModelSpec<M>): Grammar_3<M>;
+
+// @public (undocumented)
+function make_7<M, S>(spec: StateSpec<M, S>): Grammar_3<M>;
+
+// @public (undocumented)
+const make_8: {
+    <M>(options: Options_2<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
+    <S extends Schema.Codec<any, any>>(model: S, options: Options_2<S["Type"]>): S & Members<S["Type"]>;
+};
 
 // @public (undocumented)
 const make_9: (options: {
@@ -4212,7 +4223,7 @@ interface Members<M> extends Drawable<M> {
     // (undocumented)
     readonly describe: ((model: M) => string) | undefined;
     // (undocumented)
-    readonly drag: Drag_3.Override<M> | undefined;
+    readonly drag: Drag_2.Override<M> | undefined;
     // (undocumented)
     readonly guide: Guide<M>;
     // (undocumented)
@@ -4227,7 +4238,7 @@ const merge: (look: Look_3, ...overrides: ReadonlyArray<Override | undefined>) =
 declare namespace Mermaid {
     export {
         Codec,
-        make_5 as make,
+        make_6 as make,
         read_2 as read,
         write
     }
@@ -4302,7 +4313,7 @@ const mermaid_29: Mermaid_2.Codec<Treemap>;
 declare namespace Mermaid_3 {
     export {
         Codec,
-        make_5 as make,
+        make_6 as make,
         read_2 as read,
         write
     }
@@ -4433,6 +4444,9 @@ const Mindmap_2: Codec_2<Mindmap, unknown, never, never> & Diagram_2.Members<Min
 
 // @public
 const MINUTE: number;
+
+// @public
+const mixMarks: (base: Scene_4.Mark, peers: ReadonlyArray<readonly [Scene_4.Mark, number]>, withTransform?: boolean) => Scene_4.Mark;
 
 // @public
 const mixMatrix_2: (from: Matrix, to: Matrix, t: number) => Matrix;
@@ -4571,6 +4585,7 @@ declare namespace Motion {
         lerp,
         curve,
         between_2 as between,
+        mixMarks,
         spring,
         builtinPresets,
         Registry_2 as Registry,
@@ -4622,6 +4637,7 @@ declare namespace Motion_5 {
         lerp,
         curve,
         between_2 as between,
+        mixMarks,
         spring,
         builtinPresets,
         Registry_2 as Registry,
@@ -4971,13 +4987,28 @@ const Operation: Schema.Union<readonly [Schema.Struct<{
 // @public (undocumented)
 type Operation = typeof Operation.Type;
 
-// @public
+// @public (undocumented)
 interface Options<M> {
+    readonly accept?: ((change: Change<M>) => Effect.Effect<boolean>) | undefined;
+    // (undocumented)
+    readonly animate?: boolean | undefined;
+    readonly drag?: Drag_2.Override<M> | undefined;
+    // (undocumented)
+    readonly history?: number | undefined;
+    // (undocumented)
+    readonly look?: Look_2.Look | undefined;
+    readonly pin?: boolean | undefined;
+    readonly reduced?: boolean | undefined;
+    readonly width?: number | undefined;
+}
+
+// @public
+interface Options_2<M> {
     readonly codes?: ReadonlyArray<Problem_2.TypeCodeInfo> | undefined;
     readonly derive?: ((model: M) => M) | undefined;
     // (undocumented)
     readonly describe?: ((model: M) => string) | undefined;
-    readonly drag?: Drag_3.Override<M> | undefined;
+    readonly drag?: Drag_2.Override<M> | undefined;
     // (undocumented)
     readonly drawing: Drawing<M>;
     readonly draws?: ReadonlyArray<keyof Look_2.Style> | ((scene: Scene_4.Scene) => ReadonlyArray<keyof Look_2.Style>) | undefined;
@@ -4994,25 +5025,10 @@ interface Options<M> {
 }
 
 // @public
-interface Options_2 {
+interface Options_3 {
     readonly context?: ((settings: Layout_2.Settings, width: number | undefined, previous?: Scene_4.Scene) => Context_2) | undefined;
     readonly minText?: number | undefined;
     readonly previous?: Scene_4.Scene | undefined;
-    readonly width?: number | undefined;
-}
-
-// @public (undocumented)
-interface Options_3<M> {
-    readonly accept?: ((change: Change<M>) => Effect.Effect<boolean>) | undefined;
-    // (undocumented)
-    readonly animate?: boolean | undefined;
-    readonly drag?: Drag_2.Override<M> | undefined;
-    // (undocumented)
-    readonly history?: number | undefined;
-    // (undocumented)
-    readonly look?: Look_2.Look | undefined;
-    readonly pin?: boolean | undefined;
-    readonly reduced?: boolean | undefined;
     readonly width?: number | undefined;
 }
 
@@ -6207,7 +6223,7 @@ interface Run_2<Out> {
 }
 
 // @public
-const run_2: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined, previous?: Scene_4.Scene) => Kernel_2.Run<Scene_4.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, options: Options_2) => Kernel_2.Run<Scene_4.Scene>;
+const run_2: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined, previous?: Scene_4.Scene) => Kernel_2.Run<Scene_4.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, options: Options_3) => Kernel_2.Run<Scene_4.Scene>;
 
 // @public
 interface RunOptions {
@@ -6915,12 +6931,11 @@ type Start = {
 };
 
 // @public
-const start: <M>(diagram: Draggable<M>) => (model: M, scene: Scene_4.Scene, part: Part_2.Ref, at: Scene_4.Point, options?: StartOptions<M>) => Effect.Effect<Session<M>, never, Scope.Scope | Text_3.TextMetrics>;
+const start: <M>(target: Target<M>) => (model: M, scene: Scene_4.Scene, part: Part_2.Ref, at: Scene_4.Point, options?: StartOptions<M>) => Effect.Effect<Session<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
-// @public (undocumented)
+// @public
 interface StartOptions<M> {
     readonly drag?: Override_2<M> | undefined;
-    readonly draw?: Diagram_2.DrawOptions | undefined;
     readonly keep?: number | undefined;
 }
 
@@ -7304,6 +7319,12 @@ interface Table_2 {
 
 // @public (undocumented)
 type Tag = Rule_2["_tag"];
+
+// @public
+interface Target<M> extends Draggable<M> {
+    readonly apply: (model: M, patch: Patch_2.Patch) => Option_2.Option<M>;
+    readonly render: (model: M, from: Scene_4.Scene) => Effect.Effect<Scene_4.Scene, never, Text_3.TextMetrics>;
+}
 
 // @public
 const targetIds: (targets: Targets) => ReadonlyArray<string>;
@@ -9193,10 +9214,25 @@ const utc: (y: number, mo: number, d?: number, h?: number, mi?: number, s?: numb
 const valueAt: (model: unknown, path: ReadonlyArray<PropertyKey>) => unknown;
 
 // @public
+interface ValueAxis {
+    readonly max?: number | undefined;
+    readonly min?: number | undefined;
+    readonly path: string;
+    readonly step: number;
+    readonly value: number;
+}
+
+// @public
 type ValueField = string | readonly [string, string];
 
 // @public
 type Values = Readonly<Record<string, unknown>>;
+
+// @public
+const valueSpec: <M>(axes: ReadonlyArray<ValueAxis>, label: (shown: ReadonlyArray<number>) => string, options?: {
+    readonly precision?: number | undefined;
+    readonly fine?: number | undefined;
+}) => Spec<M>;
 
 // @public
 const vary: <M>(options: {

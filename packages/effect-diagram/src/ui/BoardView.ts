@@ -33,7 +33,7 @@ import type * as Board from "../Board.ts"
 import * as Diagram from "../Diagram.ts"
 import * as Digest from "../Digest.ts"
 import { pressedAt, type Viewed, viewOf } from "../internal/board/board.ts"
-import { mainMarks } from "../internal/board/drag.ts"
+import { mainMarks } from "../internal/drag/memory.ts"
 import { num, safeHref } from "../internal/scene/svg.ts"
 import {
   containerRules,

@@ -9,7 +9,7 @@ import type { Model_ as Model } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as Engine from "../src/internal/board/dragStart.ts"
+import * as Engine from "../src/internal/drag/engine.ts"
 import docs from "./corpus/xychart-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -294,7 +294,13 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
           const { scene } = yield* draw(model, 768)
           const b = box(scene, `rows/${row}.#0`)
           const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-          const session = yield* Engine.start(XyChart, model, scene, { collection: "rows", id: row }, at)
+          const session = yield* Engine.start(
+            Diagram.draggable(XyChart),
+            model,
+            scene,
+            { collection: "rows", id: row },
+            at
+          )
           for (let k = 1; k <= 12; k++) {
             yield* session.move({ x: at.x + (dx * k) / 12, y: at.y + (dy * k) / 12 })
             yield* settle(60)

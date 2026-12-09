@@ -1,9 +1,10 @@
 /**
- * The drag vocabulary `Drag` shares with its engine (`./drag.ts`, `./dragGen.ts`, `./dragStart.ts`) and that a
- * diagram type's members name (`Diagram.Members.drag`): specs, the states they reach, the frames a drag shows.
- * `Drag` re-exports them. None names a `Diagram` type, so `Diagram` can import them.
+ * The drag vocabulary `Drag` shares with its engine (`./engine.ts`, `./nodes.ts`, `./catalog/generate.ts`) and that
+ * a diagram type's members name (`Diagram.Members.drag`): specs, the states they reach, the frames a drag shows, and
+ * what a drag is handed. `Drag` re-exports them.
  */
 import type * as Effect from "effect/Effect"
+import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Stream from "effect/Stream"
 import type * as SubscriptionRef from "effect/SubscriptionRef"
@@ -11,8 +12,9 @@ import type * as Layout from "../../Layout.ts"
 import type * as Part from "../../Part.ts"
 import type * as Patch from "../../Patch.ts"
 import type * as Scene from "../../Scene.ts"
+import type * as Text from "../../Text.ts"
 
-/** The brand every `Spec` carries; the engine's specs (`./drag.ts`) implement it. */
+/** The brand every `Spec` carries; the engine's specs (`./nodes.ts`) implement it. */
 export const SpecTypeId = "~effect-diagram/Drag/Spec" as const
 export type SpecTypeId = typeof SpecTypeId
 
@@ -37,6 +39,38 @@ export interface Spec<M> extends Pipeable.Pipeable {
 /** A type's or a page's own drags, from the generated ones: compose, override or replace them. */
 export interface Override<M> {
   (generated: Generated<M>, model: M, part: Part.Ref): Spec<M>
+}
+
+/**
+ * What generating a part's drags reads of a type: its catalog, the engines it lays out with (a move offers what the
+ * scene's engine meets) and its own drags. A `Diagram` is one.
+ */
+export interface Draggable<M> {
+  /** The parts, their collections and references: what a drag may change. */
+  readonly catalog: Part.Catalog
+  /** The engines the type lays out with; a move writes the rules the scene's engine honours. */
+  readonly engines: ReadonlyArray<Layout.Engine>
+  /** The type's own drags; absent, `generated.all`. */
+  readonly drag?: Override<M> | undefined
+}
+
+/**
+ * What a drag session is handed: a draggable that checks a state and draws it. `Diagram.draggable` makes one of a
+ * diagram; a free drawing writes its own.
+ */
+export interface Target<M> extends Draggable<M> {
+  /** The model a state's patch makes, checked; `None` where the model refuses it, so the drag never shows it. */
+  readonly apply: (model: M, patch: Patch.Patch) => Option.Option<M>
+  /** A state drawn as the scene the drag starts from was: at its width, from it. */
+  readonly render: (model: M, from: Scene.Scene) => Effect.Effect<Scene.Scene, never, Text.TextMetrics>
+}
+
+/** How a drag runs beside its target: a page's own drags, and how many scenes it keeps. */
+export interface StartOptions<M> {
+  /** A page's drags over the type's (`Board.Options.drag`). */
+  readonly drag?: Override<M> | undefined
+  /** Scenes kept beside the targets, the nearest the pointer; default 8. Targets are kept for every state. */
+  readonly keep?: number | undefined
 }
 
 /** A part's drags from the catalog, one spec per gesture it has; each `fixed` carries a guess from the scene. */

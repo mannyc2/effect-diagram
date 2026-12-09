@@ -11,8 +11,8 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Data from "../../Data.ts"
 import type * as Diagram from "../../Diagram.ts"
+import * as Patch from "../../Patch.ts"
 import * as Problem from "../../Problem.ts"
-import * as PlainPatch from "../model/patch.ts"
 
 /** A JSON object, as an encoded model and its parts are. */
 export type Rec = { readonly [key: string]: unknown }
@@ -30,10 +30,11 @@ export const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: unknown): un
 /**
  * Applies the first error's fix until none is left: a duplicate is renamed, a reference retargets to the nearest id
  * however many edits away (a random name is rarely within a fix's reach, and removals would leave few references).
- * A fix lands on a document that does not check yet, so it goes through the plain apply, which `Patch` does not
- * offer (`Patch.applyUnknown` checks the result and gives back no document).
+ * A fix lands on a document that does not check yet, so it goes through `Patch.applyUnchecked` (`Patch.applyUnknown`
+ * checks the result and gives back no document).
  */
 export const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unknown => {
+  const applyTo = Patch.applyUnchecked(diagram)
   let at = doc
   for (let round = 0; round < 100; round++) {
     const fix = Array.findFirst(
@@ -41,9 +42,9 @@ export const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unk
       (p) => Problem.isError(p) && p.fix !== undefined
     )
     if (Option.isNone(fix) || fix.value.fix === undefined) break
-    const next = PlainPatch.apply(diagram.collections, at, fix.value.fix)
-    if (!("doc" in next)) break
-    at = next.doc
+    const next = applyTo(at, fix.value.fix)
+    if (Result.isFailure(next)) break
+    at = next.success
   }
   return at
 }

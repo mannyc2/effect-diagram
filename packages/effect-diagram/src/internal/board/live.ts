@@ -20,13 +20,11 @@ import type * as Patch from "../../Patch.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import type * as Plain from "../model/patch.ts"
-import { problem } from "../model/problem.ts"
 import type { Event, Interaction, Options, Size, State } from "./boardTypes.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
 
-export const issue = (message: string, at = ""): Problem.Problem => problem("wrong-value", at, message)
+export const issue = (message: string, at = ""): Problem.Problem => Problem.make("wrong-value", at, message)
 export const invalid = (message: string, at = "") =>
   new Problem.DiagramError({ reason: new Problem.Invalid({ problems: [issue(message, at)] }) })
 
@@ -66,7 +64,7 @@ export interface Step {
 }
 
 /** An operation as a rebase reads it: its kind and its path's tokens. */
-export type Moved = { readonly op: Plain.Operation["op"]; readonly path: ReadonlyArray<string> }
+export type Moved = { readonly op: Patch.Operation["op"]; readonly path: ReadonlyArray<string> }
 
 /** A landed change, each path a position in the document as its operation found it: what a rebase moves past. */
 type Landed = { readonly version: number; readonly target: "model" | "look"; readonly ops: ReadonlyArray<Moved> }

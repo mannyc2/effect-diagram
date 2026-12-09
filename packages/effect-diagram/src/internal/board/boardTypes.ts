@@ -112,6 +112,27 @@ export interface Board<M> {
   readonly snapshot: Effect.Effect<Snapshot>
 }
 
+/**
+ * A board that keeps a log of what it showed and told, and says when it is idle (`Board.makeRecorded`): what a harness
+ * that drives it as a hand would (`TestSession`, `TestBoard`) reads besides the board's own streams.
+ *
+ * @stability unstable
+ */
+export interface Recorded<M> {
+  /** The board itself, as `make` gives it. */
+  readonly board: Board<M>
+  /**
+   * Waits until the board is idle: every input handled, a drag's renders landed, and a transition that plays waiting
+   * for its next frame. It confirms twice, yielding between, so fibers just forked have run to where they wait; a
+   * board busy past 100,000 rounds is a defect.
+   */
+  readonly settle: Effect.Effect<void>
+  /** Every event told so far, oldest first. */
+  readonly events: Effect.Effect<ReadonlyArray<Event>>
+  /** Every frame shown so far, oldest first. */
+  readonly frames: Effect.Effect<ReadonlyArray<Scene.Scene>>
+}
+
 export interface Options<M> {
   readonly look?: Look.Look | undefined
   /**

@@ -207,7 +207,10 @@ layer(live)("Agent", (it) => {
       })
       expect(fixed.ok).toBe(true)
       expect(fixed.diagram).not.toMatch(/write/)
-      expect((yield* verbs.edit({ diagram: example, lines: "x \"unclosed" })).problems[0]?.code).toBe("syntax")
+      const unclosed = (yield* verbs.edit({ diagram: example, lines: "x \"unclosed" })).problems[0]
+      expect(unclosed?.code).toBe("syntax")
+      // The line, then the reader's own words: no preamble of a whole text's reader, no number of the one line read.
+      expect(unclosed?.message).toMatch(/^x "unclosed: label does not read: /)
     }))
 
   it.effect("diff compares two diagrams of a type in words, as a patch and as a picture, preserving salvage problems", () =>

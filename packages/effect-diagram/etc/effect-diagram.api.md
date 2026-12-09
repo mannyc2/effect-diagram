@@ -161,6 +161,9 @@ interface Answer {
 type Any = Diagram_3<any, any>;
 
 // @public
+type AnyCodec = Mermaid_2.Codec<any>;
+
+// @public
 const apply_2: <M, E>(diagram: Part_2.Cataloged<M, E>) => {
     (patch: Patch_4): (model: M) => Result.Result<M, Problem_2.DiagramError>;
     (model: M, patch: Patch_4): Result.Result<M, Problem_2.DiagramError>;
@@ -173,6 +176,9 @@ const applyNudges: (marks: ReadonlyArray<Scene_4.Mark>, moved: ReadonlyMap<strin
 const applyStyles: (cx: {
     readonly report: Grammar_2.Report;
 }, styled: ReadonlyArray<readonly [string, Look_2.Style]>, rules: Array<Look_2.Rule>, keyOf: (id: string) => string | undefined) => void;
+
+// @public
+const applyUnchecked: <M, E>(diagram: Part_2.Cataloged<M, E>) => (input: unknown, patch: Patch_4) => Result.Result<unknown, Problem_2.DiagramError>;
 
 // @public
 const applyUnknown: <M, E>(diagram: Part_2.Cataloged<M, E>) => (input: unknown, patch: Patch_4, options?: {
@@ -410,10 +416,12 @@ declare namespace Board {
         Input,
         Interaction,
         Options,
+        Recorded,
         Size,
         Snapshot,
         State,
-        make_5 as make
+        make_5 as make,
+        makeRecorded
     }
 }
 
@@ -426,10 +434,12 @@ declare namespace Board_2 {
         Input,
         Interaction,
         Options,
+        Recorded,
         Size,
         Snapshot,
         State,
-        make_5 as make
+        make_5 as make,
+        makeRecorded
     }
 }
 
@@ -1390,7 +1400,10 @@ declare namespace Data {
         problems,
         inspect,
         salvage,
-        quote
+        quote,
+        printLines,
+        linesType,
+        lineTokens
     }
 }
 
@@ -1408,7 +1421,10 @@ declare namespace Data_3 {
         problems,
         inspect,
         salvage,
-        quote
+        quote,
+        printLines,
+        linesType,
+        lineTokens
     }
 }
 
@@ -1594,9 +1610,13 @@ declare namespace Diagram {
         Lint,
         Members,
         draw,
+        isCodec,
         register_3 as register,
+        typeOf,
         Types_2 as Types,
         types,
+        AnyCodec,
+        Served,
         prefixes,
         scenes,
         fields,
@@ -1634,9 +1654,13 @@ declare namespace Diagram_5 {
         Lint,
         Members,
         draw,
+        isCodec,
         register_3 as register,
+        typeOf,
         Types_2 as Types,
         types,
+        AnyCodec,
+        Served,
         prefixes,
         scenes,
         fields,
@@ -4231,6 +4255,9 @@ class Invalid extends /*#__PURE__*/ Invalid_base {
 // @public
 const invert: <M, E>(diagram: Part_2.Cataloged<M, E>) => (before: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
 
+// @public
+const isCodec: (t: Served) => t is AnyCodec;
+
 // @public (undocumented)
 const isDiagram: (u: unknown) => u is Any;
 
@@ -4950,7 +4977,13 @@ const lineHeight: (font: Text_3.Font, lines?: number) => number;
 const lines: (out: Array<number>, ...pts: ReadonlyArray<number>) => Array<number>;
 
 // @public
+const linesType: (text: string) => Option_2.Option<string>;
+
+// @public
 const lineTo: (points: Array<number>, x: number, y: number) => void;
+
+// @public
+const lineTokens: (line: string) => Array<string>;
 
 // @public (undocumented)
 const Link: Schema.Struct<{
@@ -5226,6 +5259,9 @@ const make_9: (options: {
     readonly nice?: boolean | undefined;
     readonly padding?: number | undefined;
 }) => Scale_3;
+
+// @public
+const makeRecorded: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options<M>) => Effect.Effect<Recorded<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 // @public
 const manual: Engine;
@@ -6736,6 +6772,7 @@ declare namespace Patch {
         ReducerConcat,
         apply_2 as apply,
         applyUnknown,
+        applyUnchecked,
         diff,
         invert,
         rename,
@@ -6775,6 +6812,7 @@ declare namespace Patch_5 {
         ReducerConcat,
         apply_2 as apply,
         applyUnknown,
+        applyUnchecked,
         diff,
         invert,
         rename,
@@ -7330,6 +7368,9 @@ const print_2: Look_3;
 const print_3: <M>(grammar: Grammar_3<M>) => (model: M) => PrintOut;
 
 // @public
+const printLines: <M, E>(diagram: Part_2.Cataloged<M, E>) => (doc: unknown) => string;
+
+// @public
 type PrintOut = {
     readonly text: string;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
@@ -7549,6 +7590,14 @@ interface ReadOut<M> {
     readonly model: M;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     readonly spans: ReadonlyMap<string, ReadonlyArray<Problem_2.Span>>;
+}
+
+// @public
+interface Recorded<M> {
+    readonly board: Board_3<M>;
+    readonly events: Effect.Effect<ReadonlyArray<Event_2>>;
+    readonly frames: Effect.Effect<ReadonlyArray<Scene_4.Scene>>;
+    readonly settle: Effect.Effect<void>;
 }
 
 // @public (undocumented)
@@ -8521,6 +8570,9 @@ const Series: Schema.Struct<{
 
 // @public (undocumented)
 type Series = typeof Series.Type;
+
+// @public
+type Served = Any | AnyCodec;
 
 // @public (undocumented)
 const Service: Schema.Struct<{
@@ -10047,6 +10099,9 @@ const TypeId: "~effect-diagram/Diagram";
 
 // @public (undocumented)
 type TypeId = typeof TypeId;
+
+// @public
+const typeOf: (t: Served) => Any;
 
 declare namespace Types {
     export {

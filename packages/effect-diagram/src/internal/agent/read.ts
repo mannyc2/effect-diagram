@@ -12,6 +12,7 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as Data from "../../Data.ts"
 import * as Diagram from "../../Diagram.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -19,9 +20,6 @@ import * as Part from "../../Part.ts"
 import * as Patch from "../../Patch.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
-import * as Lines from "../formats/lines.ts"
-import * as PlainPatch from "../model/patch.ts"
-import * as Served from "../run/served.ts"
 import { Refs } from "./agentTypes.ts"
 import type { Input, RefId, Reply } from "./agentTypes.ts"
 
@@ -42,8 +40,7 @@ export const encoded = (d: Diagram.Any, model: unknown): unknown => {
   return Result.isSuccess(r) ? r.success : model
 }
 /** A model in the line form; empty where it does not print. */
-export const linesOf = (d: Diagram.Any, model: unknown): string =>
-  Result.getOrElse(Lines.print(d.catalog, d.name)(encoded(d, model)), () => "")
+export const linesOf = (d: Diagram.Any, model: unknown): string => Data.printLines(d)(encoded(d, model))
 export const replyField = (d: Diagram.Any, model: unknown, reply: Reply | undefined): { readonly diagram?: unknown } =>
   reply === "none" ? {} : { diagram: reply === "json" ? encoded(d, model) : linesOf(d, model) }
 export const putRef = (d: Diagram.Any, model: unknown): Effect.Effect<RefId, never, Refs> =>
@@ -74,11 +71,11 @@ export interface Read {
 export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.Problem>, never, Refs> =
   /*#__PURE__*/ Effect.fnUntraced(function*(input: Input) {
     const [served, budget] = [yield* Diagram.Types, yield* Kernel.Budget]
-    const named = (name: string) => Array.findFirst(Array.map(served, Served.typeOf), (d) => d.name === name)
+    const named = (name: string) => Array.findFirst(Array.map(served, Diagram.typeOf), (d) => d.name === name)
     const unknown = (name: string) =>
       said(
         "unsupported",
-        `no type here is named ${name}; served: ${Array.join(Array.map(served, (t) => Served.typeOf(t).name), ", ")}`
+        `no type here is named ${name}; served: ${Array.join(Array.map(served, (t) => Diagram.typeOf(t).name), ", ")}`
       )
     if (typeof input !== "string") {
       const given = "ref" in input ? (yield* Refs).get(input.ref) : input
@@ -90,16 +87,16 @@ export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.
     }
     const { maxSource } = Kernel.limits(budget)
     if (input.length > maxSource) return [tooLargeProblem(input.length, maxSource, "source")]
-    const word = Lines.headerName(input) ?? ""
+    const word = Option.getOrElse(Data.linesType(input), () => "")
     // The line form, where the first word names a type served.
     const asLines = Option.map(word === "" ? Option.none() : named(word), (diagram) => ({
       diagram,
-      read: Lines.read(diagram.catalog, diagram.name, { maxSource })(input)
+      read: Data.parse(diagram, "lines", { maxSource })(input)
     }))
     if (Option.isSome(asLines) && Result.isSuccess(asLines.value.read)) {
       return { diagram: asLines.value.diagram, model: asLines.value.read.success, problems: [], budget }
     }
-    const codecs = Array.filter(served, Served.isCodec)
+    const codecs = Array.filter(served, Diagram.isCodec)
     const mermaid = Mermaid.read(codecs)(input, { budget })
     if (Result.isSuccess(mermaid)) {
       const { model, problems, type } = mermaid.success
@@ -110,8 +107,8 @@ export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.
     }
     if (Option.isNone(asLines) || Result.isSuccess(asLines.value.read)) return problemsOf(mermaid.failure)
     // Both refused: a Mermaid reader that takes the first word says what the author needs, the line form after it.
-    const line = said("syntax", `the line form does not read: ${asLines.value.read.failure.message}`)
-    return Array.some(codecs, (c) => c.keyword === word) ? [...problemsOf(mermaid.failure), line] : [line]
+    const line = problemsOf(asLines.value.read.failure)
+    return Array.some(codecs, (c) => c.keyword === word) ? [...problemsOf(mermaid.failure), ...line] : line
   })
 
 export const isRead = (r: Read | ReadonlyArray<Problem.Problem>): r is Read => !Array.isArray(r)
@@ -153,7 +150,7 @@ const unquote = (tok: string): string => {
 }
 
 const removeOp = (colls: ReadonlyArray<Part.Keying>, line: string): Patch.Operation => {
-  const [rawA = "", rawB = "", rawC = "", rawD = ""] = Lines.tokenize(String.trim(String.slice(line, 1)))
+  const [rawA = "", rawB = "", rawC = "", rawD = ""] = Data.lineTokens(String.trim(String.slice(line, 1)))
   const keyed = !String.startsWith(rawA, "\"") && rawB !== "->" && rawB !== ""
     ? Array.findFirst(colls, (k) => k.key === rawA)
     : Option.none()
@@ -171,6 +168,17 @@ const removeOp = (colls: ReadonlyArray<Part.Keying>, line: string): Patch.Operat
   return { op: "remove", path: Part.pointer([Option.match(coll, { onNone: () => "", onSome: (k) => k.key }), target]) }
 }
 
+/**
+ * Why one edit line, read as the line form's second line under its type's header, does not read: the reader's words,
+ * without `Data.parse`'s preamble or the number of the one line read.
+ */
+const whyNot = (e: Problem.DiagramError): string =>
+  String.replace(
+    Array.join(Array.map(problemsOf(e), (p) => p.message), "; "),
+    /^the line form does not read: (?:line 2: )?/,
+    ""
+  )
+
 /** Line-form edit lines as a patch against an evolving model: each line upserts by key, `-key` removes one. */
 export const linesPatch = (
   d: Diagram.Any,
@@ -181,11 +189,12 @@ export const linesPatch = (
   if (text.length > maxSource) return tooLargeProblem(text.length, maxSource, "source")
   const colls = d.collections
   const ops: Array<Patch.Operation> = []
+  const applyTo = Patch.applyUnchecked(d)
   let current: unknown = model
   const push = (op: Patch.Operation) => {
     ops.push(op)
-    const applied = PlainPatch.apply(colls, current, [op])
-    if ("doc" in applied) current = applied.doc
+    const applied = applyTo(current, [op])
+    if (Result.isSuccess(applied)) current = applied.success
   }
   for (const line of Array.map(String.split(text, /\r\n?|\n/), (l) => String.trim(l))) {
     if (line === "" || String.startsWith(line, "#")) continue
@@ -193,8 +202,8 @@ export const linesPatch = (
       push(removeOp(colls, line))
       continue
     }
-    const r = Lines.read(d.catalog, d.name, { maxSource: maxSource + d.name.length + 1 })(`${d.name}\n${line}`)
-    if (Result.isFailure(r)) return said("syntax", `${line}: ${String.replace(r.failure.message, /^line 2: /, "")}`)
+    const r = Data.parse(d, "lines", { maxSource: maxSource + d.name.length + 1 })(`${d.name}\n${line}`)
+    if (Result.isFailure(r)) return said("syntax", `${line}: ${whyNot(r.failure)}`)
     for (const c of colls) {
       for (const e of Part.elementsOf(r.success, c.key)) {
         if (Predicate.isObject(current) && !Record.has(current, c.key)) {

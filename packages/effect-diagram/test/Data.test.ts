@@ -9,6 +9,7 @@ import { ErDiagram } from "effect-diagram/types/er"
 import { mermaid as erMermaid } from "effect-diagram/types/er/mermaid"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Lines from "../src/internal/formats/lines.ts"
@@ -54,6 +55,30 @@ describe("Data", () => {
       "toy groups=[]\n\"a \\\"quoted\\\"\\nline\" id=\"1st\"\nid=edges\nid=\"true\"\nedges from=\"1st\" to=edges\n"
     ))
     expect(read("lines", Result.getOrThrow(write("lines", odd)))).toEqual(Result.succeed(odd))
+  })
+
+  it("prints the line form of a document that does not decode, which parse reads back as it was", () => {
+    // A second `a`, a number for a label and an edge to nothing: the codec would refuse to write or read it.
+    const broken = { title: "Odd", nodes: [{ id: "a" }, { id: "a", label: 3 }], edges: [{ from: "a", to: "nowhere" }] }
+    const text = Data.printLines(Toy)(broken)
+    expect(text).toBe("toy \"Odd\"\na\na label=3\na -> nowhere\n")
+    expect(Data.parse(Toy, "lines")(text)).toEqual(Result.succeed(broken))
+    expect(Result.isFailure(read("lines", text))).toBe(true)
+    expect(Data.printLines(Toy)(Schema.encodeSync(Toy)(example))).toBe(Result.getOrThrow(write("lines", example)))
+  })
+
+  it("names the type a line-form header names, and splits a line into its tokens", () => {
+    expect(Data.linesType("# a comment\n\n  toy \"Review\"\ndraft")).toEqual(Option.some("toy"))
+    expect(Data.linesType("toy")).toEqual(Option.some("toy"))
+    expect(Data.linesType("toy-beta edges=[]")).toEqual(Option.some("toy-beta"))
+    expect(Data.linesType("flowchart LR\n  a --> b")).toEqual(Option.none())
+    expect(Data.linesType("# only a comment\n")).toEqual(Option.none())
+    expect(Data.lineTokens("  a \"A b\"  tags=[1, [2, 3]] meta={\"k\": \"v w\"}")).toEqual([
+      "a",
+      "\"A b\"",
+      "tags=[1, [2, 3]]",
+      "meta={\"k\": \"v w\"}"
+    ])
   })
 
   it("reads the line form's comments and blank lines, and reports the lines it cannot read", () => {

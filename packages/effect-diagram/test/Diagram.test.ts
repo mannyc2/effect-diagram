@@ -8,10 +8,12 @@ import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { mermaid } from "./toy-mermaid.ts"
 import { example, Model, options, Toy } from "./toy.ts"
 
 const input = Schema.encodeSync(Toy)(example)
@@ -43,6 +45,16 @@ describe("Diagram.register", () => {
   it("is `types` by its first name", () => {
     expect(Diagram.types).toBe(Diagram.register)
   })
+
+  it.effect("serves a type or its codec: typeOf gives the type each entry is, isCodec finds the codecs", () =>
+    Effect.gen(function*() {
+      const served = yield* Diagram.Types
+      const [first, second] = Array.map(served, Diagram.typeOf)
+      expect(first).toBe(Toy)
+      expect(second).toBe(Pie)
+      expect(Array.filter(served, Diagram.isCodec)).toEqual([mermaid])
+      expect(Diagram.typeOf(Pie)).toBe(Pie)
+    }).pipe(Effect.provide(Diagram.register([mermaid, Pie]))))
 })
 
 describe("Diagram.check and Diagram.problems", () => {

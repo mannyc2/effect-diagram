@@ -20,7 +20,6 @@ import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import * as Svg from "../../Svg.ts"
 import type * as Text from "../../Text.ts"
-import * as Served from "../run/served.ts"
 import type {
   CheckParams,
   CheckResult,
@@ -81,7 +80,7 @@ const STOP = /*#__PURE__*/ new Set([
 export const guide: (params: GuideParams) => Effect.Effect<GuideResult> = /*#__PURE__*/ Effect.fn(
   "effect-diagram/Agent/guide"
 )(function*(params) {
-  const all = Array.map(yield* Diagram.Types, Served.typeOf)
+  const all = Array.map(yield* Diagram.Types, Diagram.typeOf)
   const types = Array.map(all, (d) => ({ type: d.name, use: d.guide.use, avoid: d.guide.avoid }))
   const advice = instructionsFor(yield* capabilities)
   if (params.type !== undefined) {

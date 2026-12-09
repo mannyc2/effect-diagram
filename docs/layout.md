@@ -65,9 +65,9 @@ checks and draws a state (`apply`, `render`), and `Diagram.draggable` makes one 
 drive it through `Drag` alone (`mainMarks`, `specAt`, `moves`, `start`, `transitions`). Its feel laws read the
 engine's memory, so they stay beside it, in `DragTesting`, which `testing`'s `dragFeel` runs on a type's models.
 
-The layers test lists today's violations (its `KNOWN` table), each with the plan phase that removes it. Most are
-reaches into another group's internal modules (LAY-05). One is an import the table doesn't allow: `ui/testing.ts`
-(board) drives `testing/session.ts` (phase 5 splits the board and takes the session in).
+The layers test lists today's violations (its `KNOWN` table), each with the plan phase that removes it. Each is a reach
+into another group's internal modules (LAY-05): `ui/testing.ts` (board) makes its board with `Board.makeRecorded`, as
+`TestSession` does, so no import goes to a group the table doesn't allow.
 
 **Held by:** `packages/effect-diagram/test/architecture/layers.test.ts`, which assigns every file under `src/` to one
 group, fails on a file it can't place, and fails on an import its group's row doesn't allow but for the ones it
@@ -108,6 +108,12 @@ entries resolve), `bench/gates/pure.ts` (LAY-08).
 A module under `internal/` MUST be imported only by modules of its own group. Another group gets at the behaviour
 through the owning group's public module. If a second group needs an internal helper, that helper is either part of
 the owner's public API (make it public, with a doc comment) or belongs to a lower group.
+
+Agent, cli and testing reach doc and board through such seams: `Patch.applyUnchecked` applies a patch to input that
+need not decode, `Data.printLines`, `Data.linesType` and `Data.lineTokens` give the line form without a decode,
+`Diagram.typeOf` and `Diagram.isCodec` say what a served entry is, and `Board.makeRecorded` makes a board that keeps
+its log and says when it is idle. The board patches its look with Effect's `JsonPatch` and finds parts with `Part`'s
+pointers.
 
 The built-in types (layer 4) MUST NOT import `internal/*`: they are written with the public type kit (`kit/*`).
 

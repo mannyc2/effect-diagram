@@ -2,7 +2,8 @@
  * One value for every change. A checker's fix, an editor action, a drop, an undo step, a form's restatement of a
  * model, a board restyle and an agent's edit are all RFC 6902 JSON Patches over the model's encoded JSON. Paths
  * may be id-pointers (`/edges/approved->receipt/to`). `apply` re-checks through the diagram's Schema, so a patch
- * never leaves an invalid model behind. Effect's `JsonPatch` covers add, remove and replace; so does this module.
+ * never leaves an invalid model behind; `applyUnchecked` is for a document that need not check yet. Effect's
+ * `JsonPatch` covers add, remove and replace; so does this module.
  *
  * @since 1.0.0
  */
@@ -57,15 +58,18 @@ const decodePatch = (patch: unknown): Checked<Patch> => {
     : Result.succeed(ops.success)
 }
 
+/** Applies operations as they are, with no check; a failed one is a problem at its path. */
+const plain = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, ops: Patch): Checked<unknown> => {
+  const r = Plain.apply(colls, doc, ops)
+  return "doc" in r ? Result.succeed(r.doc) : Check.wrong(ops[r.at]?.path ?? "", r.message)
+}
+
 /**
  * Applies operations with no check; a failed one is a problem at its path. An agent's operations are decoded before
  * any applies: an unknown `op` or a missing `value` changes nothing.
  */
 const run = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: unknown): Checked<unknown> =>
-  Result.flatMap(decodePatch(patch), (ops) => {
-    const r = Plain.apply(colls, doc, ops)
-    return "doc" in r ? Result.succeed(r.doc) : Check.wrong(ops[r.at]?.path ?? "", r.message)
-  })
+  Result.flatMap(decodePatch(patch), (ops) => plain(colls, doc, ops))
 
 /** Applies a patch to the encoded model, then decodes through the diagram, so every check runs. */
 export const apply = <M, E>(diagram: Part.Cataloged<M, E>): {
@@ -93,6 +97,20 @@ export const applyUnknown = <M, E>(diagram: Part.Cataloged<M, E>) =>
     onNone: () =>
       Result.flatMap(run(diagram.collections, input, patch), (doc) => Check.check(diagram, doc, options?.budget))
   })
+
+/**
+ * Applies a patch to input that need not decode, and checks nothing: the document it gives back need not decode
+ * either. How a checker's fix lands on a broken model before the next is found, or an editor builds a document an
+ * operation at a time. Id-pointers resolve against the input as each operation finds it, and a failed operation is a
+ * problem at its path. The operations are taken as typed: decode a patch that arrives as JSON with the `Patch` Schema
+ * first, which `apply` and `applyUnknown` do themselves.
+ *
+ * @stability unstable
+ */
+export const applyUnchecked =
+  <M, E>(diagram: Part.Cataloged<M, E>) =>
+  (input: unknown, patch: Patch): Result.Result<unknown, Problem.DiagramError> =>
+    plain(diagram.collections, input, patch)
 
 type Writer = ReturnType<typeof Plain.writer>
 

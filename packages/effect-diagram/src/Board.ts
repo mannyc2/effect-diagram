@@ -4,7 +4,7 @@
  * undo applies the inverse; the page may veto any change before it lands.
  *
  * The session needs no DOM and no Effect UI, so it lives outside `effect-diagram/ui`, which renders it
- * (`BoardView`); `TestSession` in `effect-diagram/testing` drives it on the TestClock.
+ * (`BoardView`); `TestSession` in `effect-diagram/testing` drives it on the TestClock, through `makeRecorded`.
  *
  * Keyboard: with nothing held, the arrow keys, Tab/Shift+Tab, Home and End walk the parts that move, in order
  * (nodes and groups before lines), and stop at an end. Space or Enter picks the part up; then the arrows go to the
@@ -26,7 +26,7 @@ import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import type * as Diagram from "./Diagram.ts"
 import * as Live from "./internal/board/board.ts"
-import type { Board, Options } from "./internal/board/boardTypes.ts"
+import type { Board, Options, Recorded } from "./internal/board/boardTypes.ts"
 import type * as Text from "./Text.ts"
 
 export type {
@@ -37,6 +37,7 @@ export type {
   Input,
   Interaction,
   Options,
+  Recorded,
   Size,
   Snapshot,
   State
@@ -47,3 +48,15 @@ export const make =
   <M, E>(diagram: Diagram.Diagram<M, E>) =>
   (model: M, options: Options<M> = {}): Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics> =>
     Live.make(diagram, model, options).pipe(Effect.map((live) => live.board))
+
+/**
+ * A board for a model that keeps a log of every event it tells and every frame it shows, and can wait until it is
+ * idle: for a harness that drives it as a hand would (`TestSession`, `TestBoard`), or a recording of a session. A page
+ * wants `make`, which keeps no log. It lives as long as the scope.
+ *
+ * @stability unstable
+ */
+export const makeRecorded =
+  <M, E>(diagram: Diagram.Diagram<M, E>) =>
+  (model: M, options: Options<M> = {}): Effect.Effect<Recorded<M>, never, Scope.Scope | Text.TextMetrics> =>
+    Live.makeRecorded(diagram, model, options)

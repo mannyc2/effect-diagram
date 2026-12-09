@@ -331,3 +331,32 @@ export const salvage = <M, E>(
 
 /** A string as a JSON string, which is also a TOML basic string: control characters escaped, lone surrogates dropped. */
 export const quote: (s: string) => string = Lines.quote
+
+/**
+ * A document in the line form, not checked: what `codec(diagram, "lines")` writes for a model, written for a document
+ * that need not decode (a broken model shown back to its author, a fix written to its file). `parse(diagram, "lines")`
+ * reads it back.
+ *
+ * @stability unstable
+ */
+export const printLines = <M, E>(diagram: Part.Cataloged<M, E>): (doc: unknown) => string => {
+  const print = Lines.print(diagram.catalog, diagram.name)
+  return (doc) => Result.merge(print(doc))
+}
+
+/**
+ * The type a text in the line form names: the first word of its first line that is neither blank nor a `#` comment,
+ * when that line reads as the form's header (the word alone, or before a quoted title or a `key=value`). None for a
+ * text whose first line is no header, such as Mermaid's `flowchart LR`.
+ *
+ * @stability unstable
+ */
+export const linesType = (text: string): Option.Option<string> => Option.fromUndefinedOr(Lines.headerName(text))
+
+/**
+ * One line of the line form as its tokens: split at whitespace outside double-quoted strings and outside `[]` and `{}`
+ * brackets however deep, so `a "A b" tags=[1, 2]` is three tokens.
+ *
+ * @stability unstable
+ */
+export const lineTokens = (line: string): Array<string> => Lines.tokenize(line)

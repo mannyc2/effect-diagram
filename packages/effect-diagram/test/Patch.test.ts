@@ -57,6 +57,43 @@ describe("Patch.apply", () => {
   })
 })
 
+describe("Patch.applyUnchecked", () => {
+  const input = Schema.encodeSync(Toy)(example)
+  // Two problems from checking: a second `draft`, and an edge whose end names no node.
+  const broken = { ...input, nodes: [...input.nodes, { id: "draft" }], edges: [{ from: "draft", to: "reveiw" }] }
+
+  it("lands one fix on a document that does not check, and gives back one that need not check either", () => {
+    const [renamed, retargeted] = Diagram.problems(Toy)(broken)
+    const once = Result.getOrThrow(Patch.applyUnchecked(Toy)(broken, renamed?.fix ?? []))
+    expect(Part.valueAt(once, ["nodes", 3, "id"])).toBe("draft-2")
+    expect(Diagram.problems(Toy)(once).map((p) => [p.code, p.at])).toEqual([[
+      "dangling-ref",
+      "/edges/draft->reveiw/to"
+    ]])
+    const twice = Result.getOrThrow(Patch.applyUnchecked(Toy)(once, retargeted?.fix ?? []))
+    expect(Result.getOrThrow(Diagram.check(Toy)(twice)).edges).toEqual([{ from: "draft", to: "review" }])
+    expect(broken.nodes).toHaveLength(4)
+  })
+
+  it("resolves each id-pointer against the document as the operations before it left it", () => {
+    const added = Patch.applyUnchecked(Toy)(broken, [
+      { op: "add", path: "/nodes/-", value: { id: "late" } },
+      { op: "add", path: "/nodes/late/label", value: "Late" }
+    ])
+    expect(Result.map(added, (doc) => Part.valueAt(doc, ["nodes", 4]))).toEqual(
+      Result.succeed({ id: "late", label: "Late" })
+    )
+  })
+
+  it("fails at the path of the operation that does not apply, and gives back nothing of the patch", () => {
+    const failed = Patch.applyUnchecked(Toy)(broken, [
+      { op: "replace", path: "/title", value: "Kept?" },
+      { op: "remove", path: "/nodes/nobody" }
+    ])
+    expect(problemsOf(failed).map((p) => [p.code, p.at])).toEqual([["wrong-value", "/nodes/nobody"]])
+  })
+})
+
 describe("Patch.remove", () => {
   const model: Model = {
     nodes: [{ id: "a", group: "g" }, { id: "b", group: "g", after: ["a"] }],

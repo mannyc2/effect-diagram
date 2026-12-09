@@ -14,18 +14,17 @@ import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Agent from "../../Agent.ts"
 import * as Diagram from "../../Diagram.ts"
 import * as Patch from "../../Patch.ts"
 import type * as Problem from "../../Problem.ts"
-// LAY-05 cli -> doc: applying a fix without checking the model it lands in has no public form yet.
-import * as PlainPatch from "../model/patch.ts"
 import { collect, type FieldEntry, flagOf, formatAnswer, some } from "./args.ts"
 import { capabilities, rows } from "./capabilities.ts"
 import type { After, CliRequirements, Errors, Given, Read } from "./cliTypes.ts"
-import { beside, typeOf, writeBack, writePicture, writeSkill } from "./files.ts"
+import { beside, writeBack, writePicture, writeSkill } from "./files.ts"
 import { invalid, refuse, sayAt, wrongValue } from "./said.ts"
 
 interface VerbOptions<A> {
@@ -90,9 +89,9 @@ const fixed = /*#__PURE__*/ Effect.fnUntraced(function*(input: unknown) {
   const checked = yield* Agent.check({ diagram: input, reply: "none" })
   const kept = checked.ref === undefined ? undefined : (yield* Agent.Refs).get(checked.ref)
   if (kept === undefined) return input
-  const d = Array.findFirst(Array.map(yield* Diagram.Types, typeOf), (t) => t.name === kept.type)
+  const d = Array.findFirst(Array.map(yield* Diagram.Types, Diagram.typeOf), (t) => t.name === kept.type)
   if (Option.isNone(d)) return input
-  const colls = d.value.collections
+  const applyTo = Patch.applyUnchecked(d.value)
   const fixes = (model: unknown) =>
     Array.flatMap(
       Diagram.problems(d.value)(model),
@@ -105,9 +104,9 @@ const fixed = /*#__PURE__*/ Effect.fnUntraced(function*(input: unknown) {
   for (let step = 0; step < ROUNDS; step++) {
     let next: unknown
     for (const fix of fixes(model)) {
-      const r = PlainPatch.apply(colls, model, fix)
-      if ("doc" in r && !Patch.same(r.doc, model)) {
-        next = r.doc
+      const r = applyTo(model, fix)
+      if (Result.isSuccess(r) && !Patch.same(r.success, model)) {
+        next = r.success
         break
       }
     }
@@ -229,7 +228,7 @@ export const types = () =>
     "types",
     { skill: file("skill", "Write the Agent Skill (SKILL.md and a page per type) into this directory") },
     Effect.fn("effect-diagram/Cli/types")(function*({ skill }) {
-      const served = Array.map(yield* Diagram.Types, typeOf)
+      const served = Array.map(yield* Diagram.Types, Diagram.typeOf)
       yield* Console.log(Array.join(Array.map(served, (d) => `${d.name}: ${d.guide.use}`), "\n"))
       if (Option.isSome(skill)) yield* writeSkill(skill.value, served)
       yield* Console.error(`\n${Array.join(rows(yield* capabilities), "\n")}`)

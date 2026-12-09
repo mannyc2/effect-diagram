@@ -6,11 +6,26 @@ import * as Layer from "effect/Layer"
 import type * as Mermaid from "../../Mermaid.ts"
 import type { Any } from "./diagramTypes.ts"
 
+/** The Mermaid codec of a type of any model: it carries its type (`diagram`) and reads the type's Mermaid text. */
 // oxlint-disable-next-line typescript/no-explicit-any -- declared: one list holds every type's codec
 export type AnyCodec = Mermaid.Codec<any>
+
+/** One of the types a host serves (`Types`): a type, or its Mermaid codec. */
 export type Served = Any | AnyCodec
 
+/**
+ * Whether a served entry is a Mermaid codec, which carries its type and reads its text, rather than the type alone:
+ * `Array.filter(yield* Types, isCodec)` is what `Mermaid.read` takes.
+ *
+ * @stability unstable
+ */
 export const isCodec = (t: Served): t is AnyCodec => "diagram" in t
+
+/**
+ * The type a served entry is: the entry itself, or the type its Mermaid codec carries.
+ *
+ * @stability unstable
+ */
 export const typeOf = (t: Served): Any => (isCodec(t) ? t.diagram : t)
 
 /**

@@ -21,8 +21,6 @@ import * as Data from "../../Data.ts"
 import * as Diagram from "../../Diagram.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import * as Problem from "../../Problem.ts"
-// LAY-05 cli -> doc: the line form's printer of a model that need not decode has no public form yet.
-import * as Lines from "../formats/lines.ts"
 import type { After, Read } from "./cliTypes.ts"
 import { invalid, wrongValue } from "./said.ts"
 
@@ -32,10 +30,6 @@ export const parse = /*#__PURE__*/ Schema.decodeUnknownEffect(/*#__PURE__*/ Sche
 export const pretty = /*#__PURE__*/ Schema.encodeEffect(
   /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown, { space: 2 })
 )
-
-/** A served type: itself, or the type its Mermaid codec carries. */
-export const typeOf = (t: Diagram.Any | { readonly diagram: Diagram.Any }): Diagram.Any =>
-  Diagram.isDiagram(t) ? t : t.diagram
 
 /** Whether text is JSON rather than Mermaid or the line form. */
 export const isJsonText = (text: string): boolean => /^\s*[[{]/.test(text)
@@ -65,7 +59,7 @@ export const readDiagram = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/readDiagr
   type: string | undefined
 ) {
   const text = yield* (yield* FileSystem.FileSystem).readFileString(file)
-  const served = Array.map(yield* Diagram.Types, typeOf)
+  const served = Array.map(yield* Diagram.Types, Diagram.typeOf)
   if (!isJsonText(text)) {
     const d = Option.flatMap(headOf(text), (name) => Array.findFirst(served, (t) => t.name === name))
     const lines = Option.isSome(d) && Result.isSuccess(Data.parse(d.value, "lines")(text))
@@ -147,10 +141,7 @@ const formatBack = /*#__PURE__*/ Effect.fnUntraced(function*(
   if (read.form === "json" || read.form === "wrapped") {
     return { text: `${yield* pretty(read.form === "json" ? model : { type, model })}\n` }
   }
-  if (read.form === "lines") {
-    const text = Result.getOrUndefined(Lines.print(d.catalog, d.name)(model))
-    return text === undefined ? { form: "the line form", why: "its printer fails" } : { text }
-  }
+  if (read.form === "lines") return { text: Data.printLines(d)(model) }
   const codec = Array.findFirst(
     yield* Diagram.Types,
     (t) => (Diagram.isDiagram(t) || t.diagram !== d ? Option.none() : Option.some(t))
@@ -173,7 +164,7 @@ export const writeBack = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writeBack")
   model: unknown,
   what: "fixed" | "edited"
 ) {
-  const d = Array.findFirst(Array.map(yield* Diagram.Types, typeOf), (t) => t.name === type)
+  const d = Array.findFirst(Array.map(yield* Diagram.Types, Diagram.typeOf), (t) => t.name === type)
   if (Option.isNone(d) || model === undefined) return {} satisfies After
   const out = yield* formatBack(read, d.value, type, model)
   if ("why" in out) {

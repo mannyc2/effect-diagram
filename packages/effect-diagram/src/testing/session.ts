@@ -3,7 +3,8 @@
  * keys and resizes go to `Board.input` and `Board.resize` in scene coordinates, and each settles before it returns:
  * every input handled, the drag's renders landed, a transition waiting for its next frame. Time moves only by
  * `frame`, on the TestClock (`it.effect` provides it), so a test steps a change frame by frame. Every event and frame
- * is recorded. `TestBoard` (`effect-diagram/ui/testing`) is a TestSession plus the DOM.
+ * is recorded (`Board.makeRecorded`). `TestBoard` (`effect-diagram/ui/testing`) is the same recorded board plus the
+ * DOM.
  *
  * @stability unstable
  * @since 1.0.0
@@ -12,10 +13,9 @@ import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import type * as Board from "../Board.ts"
+import * as Board from "../Board.ts"
 import type * as Diagram from "../Diagram.ts"
 import * as Drag from "../Drag.ts"
-import * as Live from "../internal/board/board.ts"
 import * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
 
@@ -59,17 +59,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   options?: Board.Options<M>
 ): Effect.Effect<TestSession<M>, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
-    const log: Live.Log = { events: [], frames: [] }
-    const { board, idle, settled } = yield* Live.make(diagram, model, options ?? {}, log)
-    // Wait on the board's idle latch, then confirm twice after yielding so newly forked drag fibers suspend.
-    const settle = Effect.gen(function*() {
-      for (let quiet = 0, n = 0; quiet < 2; n++) {
-        if (n > 100_000) return yield* Effect.die(new Error("the board did not settle"))
-        yield* settled.await
-        quiet = idle() ? quiet + 1 : 0
-        yield* Effect.yieldNow
-      }
-    })
+    const { board, settle, events, frames } = yield* Board.makeRecorded(diagram)(model, options)
     let last: Scene.Point = { x: 0, y: 0 }
     const send = (input: Board.Input) =>
       Effect.suspend(() => {
@@ -106,7 +96,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
           const b = Scene.bounds([m])
           return Effect.succeed({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
         }),
-      events: Effect.sync(() => log.events),
-      frames: Effect.sync(() => log.frames)
+      events,
+      frames
     }
   })

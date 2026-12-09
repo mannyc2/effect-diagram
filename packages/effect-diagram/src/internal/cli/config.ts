@@ -39,7 +39,6 @@ import {
   type SlotLayer,
   slots
 } from "./cliTypes.ts"
-import { typeOf } from "./files.ts"
 
 /** The file read when `--config` names none, from the folder the command runs in. */
 const DEFAULT = "effect-diagram.config.ts"
@@ -125,18 +124,18 @@ const clashes = (slot: Slot, seen: Context.Context<never>, built: Context.Contex
   const served = Context.getOrUndefined(seen, Diagram.Types) ?? []
   if (slot === "types") {
     const host = new Set(served)
-    const names = new Set(Array.map(served, (t) => typeOf(t).name))
+    const names = new Set(Array.map(served, (t) => Diagram.typeOf(t).name))
     return pipe(
       Context.getOrUndefined(built, Diagram.Types) ?? [],
-      Array.filter((t) => !host.has(t) && names.has(typeOf(t).name)),
-      Array.map((t) => typeOf(t).name)
+      Array.filter((t) => !host.has(t) && names.has(Diagram.typeOf(t).name)),
+      Array.map((t) => Diagram.typeOf(t).name)
     )
   }
   if (slot !== "engines") return []
   const outer = Context.getOrUndefined(seen, Layout.Engines)?.engines ?? {}
   const names = new Set([
     ...Record.keys(outer),
-    ...Array.flatMap(served, (t) => Array.map(typeOf(t).engines, (e) => e.name))
+    ...Array.flatMap(served, (t) => Array.map(Diagram.typeOf(t).engines, (e) => e.name))
   ])
   const inner = Context.getOrUndefined(built, Layout.Engines)?.engines ?? {}
   return Array.filter(Record.keys(inner), (name) => inner[name] !== outer[name] && names.has(name))

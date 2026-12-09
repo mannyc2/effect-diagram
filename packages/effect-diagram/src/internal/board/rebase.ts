@@ -3,25 +3,39 @@
  * position shifts past the adds and removes before it, a path that names a part by its id stays as written.
  */
 import * as Array from "effect/Array"
+import * as JsonPatch from "effect/JsonPatch"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Look from "../../Look.ts"
+import * as Part from "../../Part.ts"
 import * as Patch from "../../Patch.ts"
 import type * as Problem from "../../Problem.ts"
-import * as Keys from "../model/keys.ts"
-import * as Plain from "../model/patch.ts"
 import type { State } from "./boardTypes.ts"
 import { invalid, issue, type Live, type Moved } from "./live.ts"
 
+type Rec = { readonly [key: string]: unknown }
+
 /** The patch that puts a look back: each top-level field as it was. */
-const lookBack = (before: Keys.Rec, after: Keys.Rec): Patch.Patch =>
+const lookBack = (before: Rec, after: Rec): Patch.Patch =>
   Array.flatMap([...new Set([...Record.keys(before), ...Record.keys(after)])], (k): Patch.Patch => {
-    const path = `/${Keys.escape(k)}`
-    if (Keys.same(before[k], after[k])) return []
+    const path = Part.pointer([k])
+    if (Patch.same(before[k], after[k])) return []
     if (before[k] === undefined) return [{ op: "remove", path }]
-    return [{ op: after[k] === undefined ? "add" : "replace", path, value: Keys.toJson(before[k]) }]
+    return [{ op: after[k] === undefined ? "add" : "replace", path, value: Patch.toJson(before[k]) }]
   })
+
+/**
+ * Plain RFC 6902 operations on a JSON document, which has no parts to name by id (a look, or a patch already resolved
+ * to positions): Effect's `JsonPatch`, which throws on a path it cannot follow.
+ */
+const applyPlain = (doc: unknown, patch: Patch.Patch): Result.Result<Schema.Json, unknown> =>
+  Result.try(() => JsonPatch.apply(patch, Patch.toJson(doc)))
+
+/** A pointer's tokens; none when it is no strict RFC 6901 pointer. */
+const tokensOf = (pointer: string): Array<string> => Option.getOrElse(Part.tokens(pointer), (): Array<string> => [])
 
 type Applied<M> =
   | {
@@ -47,9 +61,9 @@ export const apply = <M, E>(
     const undo = Result.getOrElse(Patch.invert(live.diagram)(s.model, patch), () => [])
     return { model: applied.success, look: s.look, undo }
   }
-  const r = Plain.apply([], s.look, patch)
-  const look = "doc" in r && isLook(r.doc) ? r.doc : undefined
-  if (look === undefined || !Keys.isRec(look) || !Keys.isRec(s.look)) {
+  const r = applyPlain(s.look, patch)
+  const look = Result.isSuccess(r) && isLook(r.success) ? r.success : undefined
+  if (look === undefined || !Predicate.isObject(look) || !Predicate.isObject(s.look)) {
     const msg = "the look patch does not apply"
     return { problems: [issue(msg)], error: invalid(msg) }
   }
@@ -108,8 +122,8 @@ export const since = <M, E>(
   const { colls, doc } = docOf(live, s, target)
   const byId = ([head = "", token]: ReadonlyArray<string>) =>
     token !== undefined && Array.some(colls, (c) => c.key === head) &&
-    (!isIndex(token) || Keys.indexOf(colls, doc, head, token) >= 0)
-  const made = Array.map(patch, (op): Moved => ({ op: op.op, path: Keys.tokens(op.path) }))
+    (!isIndex(token) || Part.indexOf(colls, doc, head, token) >= 0)
+  const made = Array.map(patch, (op): Moved => ({ op: op.op, path: tokensOf(op.path) }))
   const ops = [...made]
   const theirs = Array.filter(later, (l) => l.target === target)
   for (const landed of Array.flatMap(theirs, (l) => l.ops)) {
@@ -125,22 +139,33 @@ export const since = <M, E>(
   }
   return Array.map(patch, (op, i) => {
     const moved = ops[i]
-    return moved === undefined || moved === made[i] ? op : { ...op, path: Keys.pointer(moved.path) }
+    return moved === undefined || moved === made[i] ? op : { ...op, path: Part.pointer(moved.path) }
   })
 }
 
-/** A patch's paths as positions, each against the document as its operation finds it (resolving trailing `/-`). */
-export const positions = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: Patch.Patch): Array<Moved> => {
-  let at = doc
-  return Array.map(patch, (op) => {
-    const path = Keys.resolvePath(colls, at, op.path) ?? op.path
-    const toks = Keys.tokens(path)
+/**
+ * A patch that has just applied to the target, its paths as positions, each against the document as its operation
+ * finds it (a trailing `/-` as the length it appends at). A model patch's id-pointers resolve as `Patch.apply`
+ * resolved them, a look's paths are positions already.
+ */
+export const positions = <M, E>(
+  live: Live<M, E>,
+  s: State<M>,
+  target: "model" | "look",
+  patch: Patch.Patch
+): Array<Moved> => {
+  const resolved = target === "look"
+    ? patch
+    : Result.getOrElse(Patch.resolve(live.diagram)(s.model, patch), () => patch)
+  let at: unknown = docOf(live, s, target).doc
+  return Array.map(resolved, (op) => {
+    const toks = tokensOf(op.path)
     if (op.op === "add" && toks[toks.length - 1] === "-") {
-      const parent = Keys.valueAt(at, toks.slice(0, -1))
+      const parent = Part.valueAt(at, toks.slice(0, -1))
       if (Array.isArray(parent)) toks[toks.length - 1] = String(parent.length)
     }
-    const r = Plain.apply([], at, [{ ...op, path }])
-    if ("doc" in r) at = r.doc
+    const r = applyPlain(at, [op])
+    if (Result.isSuccess(r)) at = r.success
     return { op: op.op, path: toks }
   })
 }

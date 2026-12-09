@@ -1,7 +1,8 @@
 /**
  * The board's session (`Board.make`): a live context the steps share, a mailbox read in order, and the drag the
- * board holds. `make` also gives what `TestSession` needs and no page does: whether the board is idle (every input
- * handled, the drag's renders landed, no transition between frames), and a log of every event and frame.
+ * board holds. `makeRecorded` (`Board.makeRecorded`) also gives what a harness needs and no page does: a way to wait
+ * until the board is idle (every input handled, the drag's renders landed, no transition between frames), and a log
+ * of every event and frame.
  */
 import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
@@ -20,7 +21,7 @@ import * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
 import * as Svg from "../../Svg.ts"
 import type * as Text from "../../Text.ts"
-import type { Board, Event, Input, Interaction, Options, Size, State } from "./boardTypes.ts"
+import type { Board, Event, Input, Interaction, Options, Recorded, Size, State } from "./boardTypes.ts"
 import { handle, movable } from "./input.ts"
 import { abortDrag, land, landLocked } from "./land.ts"
 import {
@@ -39,7 +40,6 @@ import {
 import { play } from "./play.ts"
 
 export { pressedAt } from "./input.ts"
-export type { Log } from "./live.ts"
 
 /** What a view reads that `Board` does not declare: the scene on screen, the type and its model, what moves. */
 export interface Viewed {
@@ -212,4 +212,25 @@ export const make = <M, E>(
       cost: () => ({ ...live.cost })
     })
     return { board, idle, settled: live.settled }
+  })
+
+/** A board that keeps its log, and settles on its idle latch (`Board.makeRecorded`). */
+export const makeRecorded = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  model: M,
+  options: Options<M>
+): Effect.Effect<Recorded<M>, never, Scope.Scope | Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const log: Log = { events: [], frames: [] }
+    const { board, idle, settled } = yield* make(diagram, model, options, log)
+    // Wait on the board's idle latch, then confirm twice after yielding so newly forked drag fibers suspend.
+    const settle = Effect.gen(function*() {
+      for (let quiet = 0, n = 0; quiet < 2; n++) {
+        if (n > 100_000) return yield* Effect.die(new Error("the board did not settle"))
+        yield* settled.await
+        quiet = idle() ? quiet + 1 : 0
+        yield* Effect.yieldNow
+      }
+    })
+    return { board, settle, events: Effect.sync(() => log.events), frames: Effect.sync(() => log.frames) }
   })

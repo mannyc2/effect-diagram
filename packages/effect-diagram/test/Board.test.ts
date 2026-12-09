@@ -3,7 +3,7 @@
  * `TestSession` as a hand drives a view, with time on the TestClock. Each test names today's test it follows.
  */
 import { describe, expect, it } from "@effect/vitest"
-import type * as Board from "effect-diagram/Board"
+import * as Board from "effect-diagram/Board"
 import * as Drag from "effect-diagram/Drag"
 import * as Motion from "effect-diagram/Motion"
 import type * as Patch from "effect-diagram/Patch"
@@ -17,6 +17,7 @@ import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Scope from "effect/Scope"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import { setFlagsFromString } from "node:v8"
 import { runInNewContext } from "node:vm"
 import { branching, free } from "./drag-models.ts"
@@ -504,6 +505,24 @@ describe("a board, driven by TestSession", () => {
       for (let i = 0; i < 40; i++) yield* Effect.yieldNow
       expect(drawsAfterClose).toBe(0)
     }).pipe(Effect.provide(Testing.fixedText())))
+})
+
+describe("Board.makeRecorded", () => {
+  it.effect("logs every event told and frame shown, and settles once every input is handled", () =>
+    scoped(Effect.gen(function*() {
+      const recorded = yield* Board.makeRecorded(Kanban)(board, { animate: false })
+      yield* recorded.settle
+      expect(yield* recorded.events).toEqual([])
+      expect(yield* recorded.frames).toEqual([])
+      yield* recorded.board.edit([{ op: "replace", path: "/cards/docs/name", value: "Write the guide" }])
+      expect(tags(yield* recorded.events)).toEqual(["Edited", "Drawn"])
+      const state = yield* SubscriptionRef.get(recorded.board.state)
+      expect(yield* recorded.frames).toEqual([state.scene])
+      // An input waits in the mailbox: its event is in the log once the board settles.
+      yield* recorded.board.input({ _tag: "Move", at: middle(box(state.scene, "cards/docs/box")), pointer: 1 })
+      yield* recorded.settle
+      expect((yield* recorded.events).at(-1)).toEqual({ _tag: "Hovered", part: "cards/docs" })
+    })))
 })
 
 /**

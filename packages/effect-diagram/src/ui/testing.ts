@@ -1,9 +1,10 @@
 /**
- * `effect-diagram/ui/testing`: `TestBoard` drives a `BoardView` on Effect UI's test host, with no browser: a
- * `TestSession` plus the DOM. It answers for the view's gesture mount with what the mount reports once it has turned
- * the browser's events into points in the drawing's box, which the view maps to its messages, and fires keys at the
- * board's box, so every input reaches `Board.input` through the view's own handlers and Commands. `frame` moves the
- * TestClock and fires an animation frame; `marks` and `svg` read what the view drew.
+ * `effect-diagram/ui/testing`: `TestBoard` drives a `BoardView` on Effect UI's test host, with no browser: a board
+ * from `Board.makeRecorded`, settled as `TestSession` settles one, plus the DOM. It answers for the view's gesture
+ * mount with what the mount reports once it has turned the browser's events into points in the drawing's box, which
+ * the view maps to its messages, and fires keys at the board's box, so every input reaches `Board.input` through the
+ * view's own handlers and Commands. `frame` moves the TestClock and fires an animation frame; `marks` and `svg` read
+ * what the view drew.
  *
  * @stability experimental
  * @since 1.0.0
@@ -19,11 +20,10 @@ import { Html } from "effect/ui/html"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import type { Play } from "effect/ui/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import type * as Board from "../Board.ts"
+import * as Board from "../Board.ts"
 import type * as Diagram from "../Diagram.ts"
 import { viewOf } from "../internal/board/board.ts"
 import type * as Scene from "../Scene.ts"
-import * as TestSession from "../testing/session.ts"
 import type * as Text from "../Text.ts"
 import { Gesture, TrackGestures, TrackZoomGestures } from "./board/gestures.ts"
 import { BoardView } from "./BoardView.ts"
@@ -98,8 +98,8 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 > =>
   Effect.gen(function*() {
-    const session = yield* TestSession.make(diagram)(model, options)
-    const { board } = session
+    const recorded = yield* Board.makeRecorded(diagram)(model, options)
+    const { board } = recorded
     const host = yield* TestHost.TestHost
     const context = yield* Effect.context<TestHost.TestHost | TestAnimationFrames.TestAnimationFrames>()
     const { scheme, label, zoom, build, cards, copy } = options ?? {}
@@ -112,8 +112,8 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
     const root = yield* TestHost.mount(Page, {})
     const ui = Effect.provide(TestHost.settle, context)
     let frameCount = 0
-    const syncFrames = Effect.tap(session.frames, (f) => Effect.sync(() => void (frameCount = f.length)))
-    const settle = Effect.all([ui, session.settle, ui, session.settle, ui, syncFrames], {
+    const syncFrames = Effect.tap(recorded.frames, (f) => Effect.sync(() => void (frameCount = f.length)))
+    const settle = Effect.all([ui, recorded.settle, ui, recorded.settle, ui, syncFrames], {
       concurrency: 1,
       discard: true
     })

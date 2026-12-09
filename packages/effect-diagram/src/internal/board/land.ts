@@ -28,7 +28,7 @@ import {
   withLock
 } from "./live.ts"
 import { play } from "./play.ts"
-import { apply, docOf, positions, since } from "./rebase.ts"
+import { apply, positions, since } from "./rebase.ts"
 
 /** The look a model is drawn in, as the pipeline paints it: the model's own `look` field over the look, and its type's. */
 const drawnIn = (look: Look.Look, model: unknown, type: string): Look.Look => {
@@ -86,8 +86,7 @@ export const landLocked = <M, E>(
       }
       : yield* draw(live, next.model, next.look, s.width, s.scene, true)
     const cap = historyCap(live.options)
-    const { colls, doc } = docOf(live, s, target)
-    const ops = positions(colls, doc, patch)
+    const ops = positions(live, s, target, patch)
     const present = presentParts(drawn.scene)
     const selection = Array.filter(s.selection, (id) => present.has(id))
     const hoverGone = s.interaction._tag === "Hover" && !present.has(s.interaction.part)

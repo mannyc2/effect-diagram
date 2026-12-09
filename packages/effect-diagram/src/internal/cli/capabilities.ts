@@ -21,7 +21,6 @@ import * as Png from "../../Png.ts"
 import * as Scene from "../../Scene.ts"
 import * as Text from "../../Text.ts"
 import { type Capability, Loaded, messageOf, oneLine } from "./cliTypes.ts"
-import { typeOf } from "./files.ts"
 
 /** How long `ffmpeg -version` may take: past it, ffmpeg counts as absent. */
 const PATIENCE = "2 seconds"
@@ -117,7 +116,7 @@ export const doctor = () =>
     "doctor",
     {},
     Effect.fn("effect-diagram/Cli/doctor")(function*() {
-      const served = Array.map(yield* Diagram.Types, (t) => typeOf(t).name)
+      const served = Array.map(yield* Diagram.Types, (t) => Diagram.typeOf(t).name)
       const { file, slots } = yield* Loaded
       const config = Option.match(file, {
         onNone: () => "none: no --config, and no ./effect-diagram.config.ts",

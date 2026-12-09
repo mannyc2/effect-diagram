@@ -3,6 +3,7 @@
  * without importing `Diagram`.
  */
 import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import * as Kernel from "../../Kernel.ts"
@@ -36,9 +37,10 @@ export const draw =
       const measure = yield* Effect.withSpan(measureFor(options?.look ?? Look.standard), "effect-diagram/measure", SPAN)
       const engines = Record.values((yield* Layout.Engines).engines)
       const budget = yield* Kernel.Budget
+      const clock = yield* Clock.Clock
       const known: Array<Pipeline.Wanted> = []
       for (let round = 0;; round++) {
-        const began = performance.now()
+        const began = clock.monotonicTimeNanosUnsafe()
         const p = Pipeline.prepare(self, model, { ...options, engines, measure }, Pipeline.waiting(known))
         const fitted = yield* Effect.withSpan(
           Kernel.sliced(Pipeline.fit(self, model, p), budget),
@@ -47,9 +49,10 @@ export const draw =
         )
         const unplaced = Array.filter(known, (w) => w.placed === undefined)
         if (unplaced.length === 0 || round === 31) {
-          // Painting is a slice of its own after a layout that ran past half a slice.
+          // Painting is a slice of its own after a layout that ran past half a slice, by the fiber's `Clock` (as the
+          // slices are timed): its monotonic time, as fine as `performance.now`.
           const finish = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
-          const paint = performance.now() - began > budget.sliceMs / 2
+          const paint = Number(clock.monotonicTimeNanosUnsafe() - began) / 1_000_000 > budget.sliceMs / 2
             ? Effect.andThen(Effect.yieldNow, finish)
             : finish
           return yield* Effect.withSpan(paint, "effect-diagram/paint", SPAN)

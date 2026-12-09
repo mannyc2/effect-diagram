@@ -9,10 +9,14 @@ import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
 import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as TestClock from "effect/testing/TestClock"
+import { hand, spend } from "./hand.ts"
 import { mermaid } from "./toy-mermaid.ts"
 import { example, Model, options, Toy } from "./toy.ts"
 
@@ -161,6 +165,41 @@ describe("Diagram.draw and the budget", () => {
       expect(salvaged.problems.map((p) => p.code)).toContain("too-large")
       const capped = yield* Effect.provideService(Diagram.draw(Toy)(example), Kernel.Budget, { ...limits, maxUnits: 1 })
       expect(capped.problems.map((p) => p.code)).toEqual(["too-large"])
+    }).pipe(Effect.provide(Text.layerBuiltin)))
+
+  it.effect("paints in a slice of its own after a layout past half a slice by the fiber's Clock, else at once", () =>
+    Effect.gen(function*() {
+      const clock = hand(yield* TestClock.testClockWith(Effect.succeed))
+      /** A type whose layout, one step, first does `took` once a draw. */
+      const taking = (took: () => void) => {
+        let done = false
+        return Diagram.make(Model, {
+          ...options,
+          forms: undefined,
+          drawing: () =>
+            Kernel.make({
+              init: () => null,
+              step: () => {
+                if (!done) took()
+                done = true
+                return { units: 1, done: Scene.empty(10, 10) }
+              }
+            })
+        })
+      }
+      /** Whether a draw, forked to start at once, is still running when the fork returns: it yielded to paint. */
+      const yielded = (d: ReturnType<typeof taking>) =>
+        Effect.gen(function*() {
+          const fiber = yield* Effect.forkChild(Diagram.draw(d)(example), { startImmediately: true })
+          const running = fiber.pollUnsafe() === undefined
+          yield* Fiber.join(fiber)
+          return running
+        }).pipe(Effect.provideService(Clock.Clock, clock.clock))
+      // 3 ms of real time in a slice of 4 is past half, but the TestClock did not move: painting follows at once.
+      expect(yield* yielded(taking(() => spend(3)))).toBe(false)
+      // 3 ms on the clock: painting yields first. 1 ms: it follows at once.
+      expect(yield* yielded(taking(() => clock.move(3)))).toBe(true)
+      expect(yield* yielded(taking(() => clock.move(1)))).toBe(false)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 

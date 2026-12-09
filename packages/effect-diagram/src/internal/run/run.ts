@@ -179,14 +179,15 @@ export interface Over {
 }
 
 /**
- * Slices of about `sliceMs`: the units per slice adapt to how long the last slice took. Each call steps once and
- * returns the output, `Over` once the work passes `maxUnits`, or undefined to go on.
+ * Slices of about `sliceMs`: the units per slice adapt to how long the last slice took by `now`, the time in
+ * milliseconds from any origin, finer than a millisecond (a slice's time is floored at 0.05 ms). Each call steps once
+ * and returns the output, `Over` once the work passes `maxUnits`, or undefined to go on.
  */
-export const slices = <Out>(run: Run<Out>, budget: Limits) => {
+export const slices = <Out>(run: Run<Out>, budget: Limits, now: () => number) => {
   const { maxUnits, sliceMs } = limits(budget)
   let [per, spent] = [2_000, 0]
   return (): { readonly value: Out } | Over | undefined => {
-    const [t0, before] = [performance.now(), run.units]
+    const [t0, before] = [now(), run.units]
     // pattern-exception: PAT-04 — once a slice, for every run a draw makes (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
     // oxlint-disable-next-line effecttsgo/prefer-effect-number
     const out = run.step(Math.min(per, Math.max(1, maxUnits - spent)))
@@ -198,7 +199,7 @@ export const slices = <Out>(run: Run<Out>, budget: Limits) => {
     // At least 1 a step, so a run that reports no units still reaches the cap.
     spent += Math.max(1, delta)
     if (spent >= maxUnits) return { over: Math.round(spent), max: maxUnits }
-    per = Number.clamp(Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05))), {
+    per = Number.clamp(Math.round(per * Math.min(4, sliceMs / Math.max(now() - t0, 0.05))), {
       minimum: 100,
       maximum: 1000000
     })

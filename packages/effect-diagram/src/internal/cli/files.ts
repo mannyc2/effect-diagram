@@ -151,7 +151,10 @@ const formatBack = /*#__PURE__*/ Effect.fnUntraced(function*(
   if (Result.isFailure(decoded)) return { form: "Mermaid", why: decoded.failure.message }
   const written = Mermaid.write(codec.value)(decoded.success)
   const err = Array.findFirst(written.problems, Problem.isError)
-  return Option.isNone(err) ? { text: written.text } : { form: "Mermaid", why: err.value.message }
+  return Option.match(err, {
+    onNone: () => ({ text: written.text }),
+    onSome: (e) => ({ form: "Mermaid", why: e.message })
+  })
 })
 
 /**

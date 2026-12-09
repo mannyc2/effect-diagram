@@ -221,7 +221,7 @@ export const resolveAll = (hrefs: ReadonlyArray<string>): Effect.Effect<Readonly
   Effect.gen(function*() {
     if (hrefs.length === 0) return NONE
     const assets = yield* Effect.serviceOption(Assets)
-    const resolve = Option.isSome(assets) ? assets.value.resolve : alone
+    const resolve = Option.match(assets, { onNone: () => alone, onSome: (a) => a.resolve })
     const found = yield* Effect.forEach(
       hrefs,
       (href) =>

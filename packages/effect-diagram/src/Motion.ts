@@ -137,7 +137,7 @@ export class Presets extends /*#__PURE__*/ Context.Reference<Registry>("effect-d
  * (`Motion.timeline(steps, { presets: (yield* Motion.Presets).presets })`); `live` reads them itself.
  */
 export const register = (presets: Readonly<Record<string, PosePreset>>): Layer.Layer<never> =>
-  Layer.effect(Presets, Effect.map(Presets, (outer) => ({ presets: { ...outer.presets, ...presets } })))
+  Layer.effect(Presets, Effect.map(Presets, (outer) => Presets.of({ presets: { ...outer.presets, ...presets } })))
 
 /**
  * Steps on one time line, each after the one before it unless its `start` says otherwise. A camera frames the marks,

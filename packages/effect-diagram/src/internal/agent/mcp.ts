@@ -47,25 +47,22 @@ const pictured = <A>(
   return bytes === undefined ? [rest] : [{ type: "image" as const, data: bytes, mimeType: "image/png" }, rest]
 }
 
-const drawContent = /*#__PURE__*/ (() => {
-  const encodeDraw = Schema.encodeResult(Schema.toCodecJson(DrawResult))
-  const encodePngMeta = Schema.encodeResult(Schema.toCodecJson(DrawPngMeta))
-  return pictured<DrawResult>(
-    (r) =>
-      r._tag === "Png"
-        ? encodePngMeta({ _tag: r._tag, problems: r.problems, words: r.words, ref: r.ref })
-        : encodeDraw(r),
-    (r) => (r._tag === "Png" ? r.png : undefined)
-  )
-})()
+const encodeDraw = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(DrawResult))
+const encodePngMeta = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(DrawPngMeta))
+const encodeDiff = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(DiffResult))
 
-const diffContent = /*#__PURE__*/ (() => {
-  const encodeDiff = Schema.encodeResult(Schema.toCodecJson(DiffResult))
-  return pictured<DiffResult>(
-    (r) => encodeDiff(r.png === undefined ? r : { problems: r.problems, words: r.words, patch: r.patch }),
-    (r) => r.png
-  )
-})()
+const drawContent = /*#__PURE__*/ pictured<DrawResult>(
+  (r) =>
+    r._tag === "Png"
+      ? encodePngMeta({ _tag: r._tag, problems: r.problems, words: r.words, ref: r.ref })
+      : encodeDraw(r),
+  (r) => (r._tag === "Png" ? r.png : undefined)
+)
+
+const diffContent = /*#__PURE__*/ pictured<DiffResult>(
+  (r) => encodeDiff(r.png === undefined ? r : { problems: r.problems, words: r.words, patch: r.patch }),
+  (r) => r.png
+)
 
 const PROTOCOLS = [
   McpProtocol.v2025_11_25,

@@ -50,8 +50,10 @@ export const ReducerConcat: Reducer.Reducer<Patch> = /*#__PURE__*/ Reducer.make<
 
 type Checked<A> = Result.Result<A, Problem.DiagramError>
 
+const decodeOps = /*#__PURE__*/ Schema.decodeUnknownResult(Plain.Patch, { errors: "all" })
+
 const decodePatch = (patch: unknown): Checked<Patch> => {
-  const ops = Schema.decodeUnknownResult(Plain.Patch, { errors: "all" })(patch)
+  const ops = decodeOps(patch)
   const rfc = "the patch is not a list of RFC 6902 add, remove and replace operations"
   return Result.isFailure(ops)
     ? Check.wrong("", `${rfc}: ${Check.format(ops.failure.issue)}`)

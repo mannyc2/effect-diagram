@@ -97,7 +97,7 @@ export const layerTables: Layer.Layer<TextMetrics, never, Fonts> = /*#__PURE__*/
               return Effect.map(fonts.table(font), (table) =>
                 [font.family, table] as const)
             },
-            { concurrency: "unbounded" }
+            { concurrency: 8 }
           ),
           (entries) => Plain.fromTables(new Map(entries))
         )

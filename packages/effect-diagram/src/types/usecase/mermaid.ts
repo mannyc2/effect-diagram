@@ -42,6 +42,8 @@ const REL = /*#__PURE__*/ new RegExp(
     `(?::\\s*(include|extend)\\s+)?${NAME}$`
 )
 const JSON_OBJECT = /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.Record(Schema.String, Schema.Json))
+const decodeJsonObject = /*#__PURE__*/ Schema.decodeResult(JSON_OBJECT)
+const encodeJsonObject = /*#__PURE__*/ Schema.encodeUnknownResult(JSON_OBJECT)
 const ENDS: Readonly<Record<string, End>> = { ">": "arrow", "<": "arrow", o: "circle", x: "cross" }
 const META = { actor: ["hollow", "awesome", "business", "icon"], use: ["business"], bound: ["package"] } as const
 const idOf = (raw: string) => R.idOf(String.trim(raw), "usecase")
@@ -120,7 +122,7 @@ const json = /*#__PURE__*/ R.rest<State>("json", (s, t, cx) => {
   const hit = /^([\w.]+)\s*@(\{[\s\S]*\})\s*(?::::\s*([\w,-]+))?$/.exec(String.trim(t))
   if (hit === null) return R.expected(cx, "json Id@{ ... }")
   const [, id = "", body = "", classes] = hit
-  const r = Schema.decodeResult(JSON_OBJECT)(body)
+  const r = decodeJsonObject(body)
   if (Result.isFailure(r)) return R.expected(cx, `a JSON object after ${id}@`)
   const d: Dat = { id, json: r.success }
   s.data.set(id, d)
@@ -224,7 +226,7 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
     emitParts()
     for (const b of m.boundaries ?? []) w.block(`systemBoundary ${decl(b, true)}`, () => emitParts(b.id), "end")
     for (const d of m.data ?? []) {
-      const encoded = Schema.encodeUnknownResult(JSON_OBJECT)(d.json)
+      const encoded = encodeJsonObject(d.json)
       const cls = d.class ? `:::${String.replace(d.class, / /g, ",")}` : ""
       w.line(`json ${nameOf(d.id)}@${Result.isSuccess(encoded) ? encoded.success : "{}"}${cls}`)
     }

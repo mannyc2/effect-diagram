@@ -28,6 +28,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as FileSystem from "effect/FileSystem"
+import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Predicate from "effect/Predicate"
@@ -193,6 +194,8 @@ const missing = (pkg: string) => (cause: unknown) =>
     }): install it beside effect-diagram, as \`bun add ${pkg}\``
   })
 
+// pattern-exception: PAT-14 — resvg's WASM is initialized once per process (its module keeps that state), so the promise that guards it is the process's too
+// oxlint-disable-next-line effect-diagram/no-module-let
 let wasmInit: Promise<void> | undefined
 
 /** One shared WASM initialization per process; resets on unexpected errors so retries can succeed. */
@@ -282,7 +285,8 @@ const serviceOf = (load: Effect.Effect<Engine, PngError>) =>
   )
 
 /** The default face's weights, as files beside the module. */
-const faceFile = (weight: number): URL => new URL(`../fonts/geist-${weight}.ttf`, import.meta.url)
+const faceFile = (weight: number): Effect.Effect<URL, PngError> =>
+  Effect.mapError(Effect.fromResult(Url.fromString(`../fonts/geist-${weight}.ttf`, import.meta.url)), failed)
 
 const WEIGHTS: ReadonlyArray<number> = [400, 500, 600]
 
@@ -302,11 +306,14 @@ const wasmEngine = (fs: FileSystem.FileSystem, path: Path.Path, pool: number | u
   Effect.gen(function*() {
     const read = (url: URL) => Effect.mapError(Effect.flatMap(path.fromFileUrl(url), fs.readFile), failed)
     const resvg = yield* Effect.tryPromise({ try: () => import("@resvg/resvg-wasm"), catch: missing(WASM) })
-    const where = Effect.try({ try: () => new URL(import.meta.resolve(`${WASM}/index_bg.wasm`)), catch: missing(WASM) })
+    const where = Effect.flatMap(
+      Effect.try({ try: () => import.meta.resolve(`${WASM}/index_bg.wasm`), catch: missing(WASM) }),
+      (href) => Effect.mapError(Effect.fromResult(Url.fromString(href)), missing(WASM))
+    )
     const bytes = yield* Effect.flatMap(where, read)
     const module = yield* Effect.tryPromise({ try: () => WebAssembly.compile(new Uint8Array(bytes)), catch: failed })
     yield* Effect.tryPromise({ try: () => initOnce(resvg.initWasm, module), catch: failed })
-    const faces = yield* Effect.forEach(WEIGHTS, (w) => read(faceFile(w)), { concurrency: 1 })
+    const faces = yield* Effect.forEach(WEIGHTS, (w) => Effect.flatMap(faceFile(w), read), { concurrency: 1 })
     const engine: Engine = {
       reader: (given) => {
         const { fonts, ...names } = fontOptions(given, faces)
@@ -343,7 +350,10 @@ const pooled = (
     // The worker beside this module, as source (.ts) or as built (.js). A URL's text holds no quote: it is
     // percent-encoded, so it is written into the module as it is.
     const ext = String.endsWith(".ts")(import.meta.url) ? "ts" : "js"
-    const worker = new URL(`./internal/render/worker.${ext}`, import.meta.url)
+    const worker = yield* Effect.mapError(
+      Effect.fromResult(Url.fromString(`./internal/render/worker.${ext}`, import.meta.url)),
+      failed
+    )
     const boot = yield* Effect.acquireRelease(
       Effect.sync(() =>
         URL.createObjectURL(
@@ -430,7 +440,9 @@ export const layerNative: Layer.Layer<Rasterizer, PngError, FileSystem.FileSyste
         const resvg: unknown = yield* Effect.tryPromise({ try: () => import(NATIVE), catch: missing(NATIVE) })
         if (!isNative(resvg)) return yield* missing(NATIVE)("it has no Resvg")
         const faces = yield* Effect.mapError(
-          Effect.forEach(WEIGHTS, (w) => path.fromFileUrl(faceFile(w)), { concurrency: 1 }),
+          Effect.forEach(WEIGHTS, (w) => Effect.flatMap(faceFile(w), (url) => path.fromFileUrl(url)), {
+            concurrency: 1
+          }),
           failed
         )
         const engine: Engine = {

@@ -10,6 +10,7 @@ import type { Corpus } from "../probe.ts"
 import { ROOT } from "./workspace.ts"
 
 const Texts = Schema.fromJsonString(Schema.Array(Schema.String))
+const decodeTexts = Schema.decodeEffect(Texts)
 
 /** Every `*-docs.json` file of the corpus folder, by name, in name order. */
 export const loadCorpus = Effect.fn("bench/corpus/loadCorpus")(function*(dir?: string) {
@@ -18,7 +19,7 @@ export const loadCorpus = Effect.fn("bench/corpus/loadCorpus")(function*(dir?: s
   const names = Array.sort(Array.filter(yield* fs.readDirectory(from), String.endsWith("-docs.json")), String.Order)
   const files = yield* Effect.forEach(names, (file) =>
     Effect.map(
-      Effect.flatMap(fs.readFileString(path.join(from, file)), Schema.decodeEffect(Texts)),
+      Effect.flatMap(fs.readFileString(path.join(from, file)), decodeTexts),
       (texts) => [file, texts] as const
     ), { concurrency: 1 })
   return { files: Record.fromEntries(files) } satisfies Corpus

@@ -7,5 +7,7 @@ export const memo = <K, V>(map: { get(k: K): V | undefined; set(k: K, v: V): unk
 }
 
 const objIds = /*#__PURE__*/ new WeakMap<object, number>()
+// pattern-exception: PAT-14 — a count over the whole process by design: no two objects the views key share a number
+// oxlint-disable-next-line effect-diagram/no-module-let
 let nextObjId = 1
 export const objectId = (o: object): number => memo(objIds, o, () => nextObjId++)

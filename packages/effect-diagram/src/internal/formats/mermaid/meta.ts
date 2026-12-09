@@ -238,12 +238,15 @@ export const num = <M, K extends KeysOf<M, number>>(key: K, o?: NumOpts): Gramma
   }
 }
 
+const decodeBoolean = /*#__PURE__*/ Schema.decodeUnknownOption(Schema.Boolean)
+const decodeString = /*#__PURE__*/ Schema.decodeUnknownOption(Schema.String)
+
 /**
  * A boolean front-matter field for `key`; read as `omitWhen`, it leaves the model as it is. Any other value than true
  * or false is a warning, and the model keeps its default.
  */
 export const bool = <M, K extends KeysOf<M, boolean>>(key: K, omitWhen?: boolean): Grammar.FrontField<M> => {
-  const read = decoded<M>(key, Schema.decodeUnknownOption(Schema.Boolean), "true or false")
+  const read = decoded<M>(key, decodeBoolean, "true or false")
   return {
     read: (m, v, report, path) => (omitWhen !== undefined && v === omitWhen ? m : read(m, v, report, path)),
     write: (m) => m[key]
@@ -252,7 +255,7 @@ export const bool = <M, K extends KeysOf<M, boolean>>(key: K, omitWhen?: boolean
 
 /** A string front-matter field for `key`. Any other value is a warning, and the model keeps its default. */
 export const str = <M, K extends KeysOf<M, string>>(key: K): Grammar.FrontField<M> => ({
-  read: decoded(key, Schema.decodeUnknownOption(Schema.String), "a string"),
+  read: decoded(key, decodeString, "a string"),
   write: (m) => m[key]
 })
 

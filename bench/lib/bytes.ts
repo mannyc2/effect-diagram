@@ -125,7 +125,7 @@ export const build: (file: string, options: BuildOptions) => Effect.Effect<Built
         text,
         modules: Array.map(inputsOf(output.path), (input) => path.resolve(input))
       })),
-    { concurrency: "unbounded" }
+    { concurrency: 8 }
   )
   const dir = path.dirname(file)
   const kept = Array.filter(Array.zip(out.outputs, yield* renamed(raw, dir)), ([output]) => loaded.has(output.path))

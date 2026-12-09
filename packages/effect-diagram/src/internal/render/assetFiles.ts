@@ -3,10 +3,11 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { Assets, make, refuse } from "./assets.ts"
 
-const decoded = (s: string) => Effect.try({ try: () => decodeURIComponent(s), catch: () => undefined })
+const decoded = /*#__PURE__*/ Schema.decodeEffect(Schema.StringFromUriComponent)
 
 /**
  * Pictures from files under `root`: an `asset:` id and a relative address both name a file there (its query and

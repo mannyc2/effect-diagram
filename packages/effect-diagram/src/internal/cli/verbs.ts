@@ -80,12 +80,14 @@ const toggle = (name: string, description: string) =>
 /** The most rounds `check --fix` applies fixes in: each round recomputes the problems after one change. */
 const ROUNDS = 200
 
+const isInput = /*#__PURE__*/ Schema.is(Agent.Input)
+
 /**
  * Applies one non-removal problem fix per round, recomputing problems and positions after each change until none
  * changes the model; salvage's removals are never written back.
  */
 const fixed = /*#__PURE__*/ Effect.fnUntraced(function*(input: unknown) {
-  if (!Schema.is(Agent.Input)(input)) return input
+  if (!isInput(input)) return input
   const checked = yield* Agent.check({ diagram: input, reply: "none" })
   const kept = checked.ref === undefined ? undefined : (yield* Agent.Refs).get(checked.ref)
   if (kept === undefined) return input
@@ -214,7 +216,7 @@ export const mcp = () =>
     "mcp",
     { verbs: file("verbs", "The verbs to serve, comma-separated (default guide,check,draw,edit; diff and moves too)") },
     Effect.fn("effect-diagram/Cli/mcp")(function*({ verbs }) {
-      const chosen = Option.isSome(verbs) ? yield* parseVerbs(verbs.value) : undefined
+      const chosen = Option.getOrUndefined(yield* Effect.transposeOption(Option.map(verbs, parseVerbs)))
       return yield* Layer.launch(Agent.mcpStdio({ verbs: chosen }))
     }, sayAt(undefined))
   ).pipe(Command.withDescription("Serves the verbs over MCP on stdio, for an agent to add as a server."))

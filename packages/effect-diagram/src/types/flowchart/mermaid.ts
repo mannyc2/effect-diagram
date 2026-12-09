@@ -54,6 +54,8 @@ st-rect=procs processes stacked-rectangle;bow-rect=stored-data bow-tie-rectangle
 tag-doc=tagged-document;tag-rect=tagged-rectangle tag-proc tagged-process;flag=paper-tape;odd=rect_left_inv_arrow;
 lin-doc=lined-document;text;note;bucket;console;browser;person;bang;cloud;brace-r;braces`
 
+// pattern-exception: PAT-14 — the shape aliases, built from TABLE on the first `shape:` read and the same for every caller; it is read per node on the reader's path, so it stays until a measurement clears a memo there
+// oxlint-disable-next-line effect-diagram/no-module-let
 let aliases: Map<string, string> | undefined
 const shapeOf = (name: string): string | undefined =>
   (aliases ??= new Map(

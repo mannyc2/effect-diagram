@@ -10,6 +10,7 @@ import * as Number from "effect/Number"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import * as os from "node:os"
 import { build, OUTSIDE } from "../lib/bytes.ts"
 import { exportTarget } from "../lib/context.ts"
 import * as Json from "../lib/json.ts"
@@ -102,14 +103,15 @@ const builtRow = Effect.fn("bench/measure/bytes/row")(function*(s: Setup, row: R
 export const measureBytes = Effect.fn("bench/measure/bytes")(function*(s: Setup) {
   const path = yield* Path.Path
   const rows = rowsOf(s, path)
-  // Bun.build resolves from the working folder: the package's, while the rows build.
+  // Bun.build resolves from the working folder: the package's, while the rows build. They build as many at once as
+  // the host has cores.
   const results: ReadonlyArray<Loose> = yield* Effect.acquireUseRelease(
     Effect.sync(() => {
       const cwd = process.cwd()
       process.chdir(s.packageDir)
       return cwd
     }),
-    () => Effect.forEach(rows, (row) => builtRow(s, row), { concurrency: "unbounded" }),
+    () => Effect.forEach(rows, (row) => builtRow(s, row), { concurrency: os.availableParallelism() }),
     (cwd) => Effect.sync(() => process.chdir(cwd))
   )
   const page = Array.filter(

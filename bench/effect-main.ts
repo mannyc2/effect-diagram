@@ -56,6 +56,8 @@ const must = Effect.fnUntraced(function*(cmd: Array.NonEmptyReadonlyArray<string
 
 const Installed = Schema.fromJsonString(Schema.Struct({ version: Schema.String }))
 const Peers = Schema.fromJsonString(Schema.Struct({ peerDependencies: Schema.Struct({ effect: Schema.String }) }))
+const decodeInstalled = Schema.decodeEffect(Installed)
+const decodePeers = Schema.decodeEffect(Peers)
 
 // The scratch clone is the only folder this script deletes, by the exact path the temporary folder got; the folder
 // it works in may be the repository itself (--in-place) and is never deleted.
@@ -89,10 +91,10 @@ const check = Effect.gen(function*() {
     dir,
     "bun add"
   )
-  const installed = (yield* Schema.decodeEffect(Installed)(
+  const installed = (yield* decodeInstalled(
     yield* fs.readFileString(path.join(dir, "node_modules/effect/package.json"))
   )).version
-  const range = (yield* Schema.decodeEffect(Peers)(
+  const range = (yield* decodePeers(
     yield* fs.readFileString(path.join(dir, "packages/effect-diagram/package.json"))
   )).peerDependencies.effect
   const inside = Bun.semver.satisfies(installed, range)

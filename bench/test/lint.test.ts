@@ -1,0 +1,245 @@
+/**
+ * The `effect-diagram` oxlint plugin's rules (bench/lint), each on the bad forms its reference test (shopify-dvr's
+ * packages/lint/test) names and the good forms that look close to them, plus this repo's own. oxlint's RuleTester
+ * parses each case with oxlint's parser and runs the rule as `.oxlintrc.json` loads it.
+ */
+import { describe, it } from "@effect/vitest"
+import { RuleTester } from "oxlint/plugins-dev"
+import { plugin } from "../lint/plugin.ts"
+
+RuleTester.describe = (name, body) => {
+  describe(name, body)
+}
+RuleTester.it = (name, body) => {
+  it(name, body)
+}
+const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } })
+
+const schemaNs = "import * as Schema from \"effect/Schema\";\nconst User = Schema.Struct({});\n"
+const schemaNamed = "import { Schema } from \"effect\";\nconst User = Schema.Struct({});\n"
+
+tester.run("hoist-schema-codecs", plugin.rules["hoist-schema-codecs"], {
+  valid: [
+    `${schemaNs}const decodeUser = Schema.decodeUnknownEffect(User);`,
+    `${schemaNs}export const isUser = Schema.is(User);`,
+    `${schemaNs}const decodeWith = (schema) => Schema.decodeUnknownEffect(schema);`,
+    `${schemaNs}const f = (options) => Schema.decodeUnknownEffect(options.schema);`,
+    `${schemaNs}const f = (raw) => Schema.decodeUnknownEffect(User, raw);`,
+    `${schemaNs}const f = (s) => Schema.decodeEffect(Schema.fromJsonString(s));`,
+    `${schemaNs}const f = () => { const Local = Schema.Struct({}); return Schema.is(Local); };`,
+    `${schemaNs}class A { decode() { return Schema.decodeUnknownEffect(this.schema); } }`,
+    `${schemaNs}const f = (u) => Schema.decodeTo(User)(u);`,
+    `${schemaNs}const f = (u) => Schema.asserts(User, u);`,
+    `${schemaNs}const f = (u) => Schema.isInt()(u);`,
+    "import * as Other from \"./Other.ts\";\nconst User = 1;\nconst f = (u) => Other.decodeUnknownEffect(User)(u);",
+    `${schemaNs}const f = (Schema) => Schema.decodeUnknownEffect(User);`
+  ],
+  invalid: [
+    { code: `${schemaNs}const f = (u) => Schema.decodeUnknownEffect(User)(u);`, errors: [{ messageId: "hoist" }] },
+    { code: `${schemaNamed}function f(u) { return Schema.is(User)(u); }`, errors: [{ messageId: "hoist" }] },
+    {
+      code:
+        "import * as Schema from \"effect/Schema\";\nimport { User } from \"./User.ts\";\nconst f = (u) => Schema.encodeSync(User)(u);",
+      errors: [{ messageId: "hoist" }]
+    },
+    {
+      code:
+        `${schemaNs}const program = Effect.gen(function* () { return yield* Schema.decodeEffect(Schema.Array(User))([]); });`,
+      errors: [{ messageId: "hoist" }]
+    },
+    {
+      code: `${schemaNs}const f = (u) => Schema.decodeUnknownOption(User, { onExcessProperty: "error" })(u);`,
+      errors: [{ messageId: "hoist" }]
+    },
+    {
+      code:
+        `${schemaNs}const f = (u) => Schema.decodeUnknownSync(Schema.Struct({ a: Schema.suspend(() => User) }))(u);`,
+      errors: [{ messageId: "hoist" }]
+    }
+  ]
+})
+
+const layerNs = "import * as Layer from \"effect/Layer\";\nimport * as Effect from \"effect/Effect\";\n"
+
+tester.run("layer-service-of", plugin.rules["layer-service-of"], {
+  valid: [
+    `${layerNs}const l = Layer.succeed(Svc, Svc.of({ a: 1 }));`,
+    `${layerNs}const l = Layer.succeed(Svc, impl);`,
+    `${layerNs}const l = Layer.succeed(Svc)(Svc.of({ a: 1 }));`,
+    `${layerNs}const l = Layer.sync(Svc, () => Svc.of({ a: 1 }));`,
+    `${layerNs}const l = Layer.effect(Svc, Effect.gen(function* () { return Svc.of({ a: 1 }); }));`,
+    `${layerNs}const l = Layer.effect(Svc, Effect.gen(function* () { const f = () => { return { a: 1 }; }; return Svc.of({ f }); }));`,
+    `${layerNs}const l = Layer.effect(Svc, Effect.map(Dep, (d) => Svc.of({ d })));`,
+    `${layerNs}const l = Layer.effect(Svc, makeSvc);`,
+    `${layerNs}const l = Layer.succeed(Factory, () => ({ a: 1 }));`,
+    `${layerNs}const l = Layer.effectDiscard(Effect.gen(function* () { return { a: 1 }; }));`,
+    // A reference's value is not a service's shape: a boolean or a registry record stays as it is.
+    `${layerNs}const l = Layer.succeed(Logger.LogToStderr, true);`,
+    "import * as Layer from \"./Layer.ts\";\nconst l = Layer.succeed(Svc, { a: 1 });"
+  ],
+  invalid: [
+    { code: `${layerNs}const l = Layer.succeed(Svc, { a: 1 });`, errors: [{ messageId: "serviceOf" }] },
+    {
+      code: "import { Layer } from \"effect\";\nconst l = Layer.succeed(Svc)({ a: 1 });",
+      errors: [{ messageId: "serviceOf" }]
+    },
+    { code: `${layerNs}const l = Layer.sync(Svc, () => ({ a: 1 }));`, errors: [{ messageId: "serviceOf" }] },
+    {
+      code: `${layerNs}const l = Layer.sync(Svc, () => { const a = 1; return { a }; });`,
+      errors: [{ messageId: "serviceOf" }]
+    },
+    {
+      code: `${layerNs}const l = Layer.effect(Svc, Effect.gen(function* () { const a = yield* Dep; return { a }; }));`,
+      errors: [{ messageId: "serviceOf" }]
+    },
+    {
+      code: `${layerNs}class S { static layer = Layer.effect(this, Effect.map(Dep, (d) => ({ d }))); }`,
+      errors: [{ messageId: "serviceOf" }]
+    },
+    {
+      code: `${layerNs}const l = Layer.effect(Svc, Effect.succeed({ a: 1 }));`,
+      errors: [{ messageId: "serviceOf" }]
+    }
+  ]
+})
+
+const optionNs = "import * as Option from \"effect/Option\";\n"
+
+tester.run("no-option-ternary", plugin.rules["no-option-ternary"], {
+  valid: [
+    `${optionNs}const a = Option.getOrElse(maybe, () => 0);`,
+    `${optionNs}const a = Option.isSome(maybe) ? f(maybe) : 0;`,
+    `${optionNs}const a = Option.isSome(maybe) && maybe.value;`,
+    `${optionNs}const a = Option.isSome(maybe) ? 1 : maybe.value;`,
+    `${optionNs}const a = Option.isNone(maybe) ? maybe.value : 0;`,
+    `${optionNs}const a = Option.isSome(maybe) ? other.maybe.value : 0;`,
+    `${optionNs}const a = Option.isSome(maybe) ? "maybe.value" : 0;`,
+    `${optionNs}const a = Option.isSome(f()) ? 1 : 0;`,
+    "import * as O from \"./O.ts\";\nconst a = O.isSome(maybe) ? maybe.value : 0;"
+  ],
+  invalid: [
+    {
+      code: `${optionNs}const a = Option.isSome(maybe) ? maybe.value : 0;`,
+      errors: [{ messageId: "optionTernary" }]
+    },
+    {
+      code: `${optionNs}const a = Option.isNone(maybe) ? 0 : maybe.value + 1;`,
+      errors: [{ messageId: "optionTernary" }]
+    },
+    {
+      code:
+        "import { Option } from \"effect\";\nconst a = Option.isSome(model.selected) ? render(model.selected.value) : null;",
+      errors: [{ messageId: "optionTernary" }]
+    }
+  ]
+})
+
+tester.run("no-raw-context-provide", plugin.rules["no-raw-context-provide"], {
+  valid: [
+    `function* f() {
+      const pinned = yield* capturePinnedContext(Db);
+      return handler.pipe(Effect.provideContext(pinned));
+    }`,
+    `function* f() {
+      const services = (yield* Effect.context<R>()).pipe(stripRequestContext);
+      return handler.pipe(Effect.provideContext(services));
+    }`,
+    // This repo's form: the captured context pinned to the services the effect reads.
+    `function* f() {
+      const services = Context.pick(Text.TextMetrics)(yield* Effect.context<Text.TextMetrics>());
+      return handler.pipe(Effect.provideContext(services));
+    }`,
+    "const run = (context) => handler.pipe(Effect.provideContext(context));"
+  ],
+  invalid: [
+    {
+      code: `function* f() {
+        const ctx = yield* Effect.context<Db>();
+        handlers.set(topic, flow(handler, Effect.provideContext(ctx), Effect.scoped));
+      }`,
+      errors: [{ messageId: "rawContext" }]
+    },
+    {
+      code: "function* f() { return handler.pipe(Effect.provideContext(yield* Effect.context())); }",
+      errors: [{ messageId: "rawContext" }]
+    }
+  ]
+})
+
+tester.run("scoped-innermost", plugin.rules["scoped-innermost"], {
+  valid: [
+    "flow(handler, Effect.scoped, Effect.provideContext(ctx));",
+    "handler.pipe(Effect.provide(layer), Effect.scoped);",
+    "pipe(handler, Effect.scoped);"
+  ],
+  invalid: [
+    {
+      code: "flow(auditOrder, Effect.provideContext(ctx), Effect.scoped);",
+      errors: [{ messageId: "scopedOutside" }]
+    },
+    {
+      code: "handler.pipe(Effect.provideContext(ctx), Effect.orDie, Effect.scoped);",
+      errors: [{ messageId: "scopedOutside" }]
+    }
+  ]
+})
+
+tester.run("bounded-concurrency", plugin.rules["bounded-concurrency"], {
+  valid: [
+    "Effect.forEach(xs, f, { concurrency: 4 });",
+    "Effect.all(xs, { concurrency: 1 });",
+    "const o = { mode: 'unbounded' };",
+    "const { concurrency = 'unbounded' } = options;",
+    // A method named `concurrency` is not the option (oxlint 1.96 types it apart from a property).
+    "const o = { concurrency() { return 'unbounded'; } };"
+  ],
+  invalid: [
+    {
+      code: "Effect.forEach(xs, f, { concurrency: \"unbounded\" });",
+      errors: [{ messageId: "unbounded", data: { value: "unbounded" } }]
+    },
+    {
+      code: "Effect.all(xs, { 'concurrency': 'inherit' });",
+      errors: [{ messageId: "unbounded", data: { value: "inherit" } }]
+    }
+  ]
+})
+
+tester.run("no-module-let", plugin.rules["no-module-let"], {
+  valid: [
+    "const cache = 1;",
+    "function f() { let i = 0; return i; }",
+    "const g = () => { let x = 1; return x; };"
+  ],
+  invalid: [
+    { code: "let runtime = undefined;", errors: [{ messageId: "moduleLet" }] },
+    { code: "export let counter = 0;", errors: [{ messageId: "moduleLet" }] }
+  ]
+})
+
+tester.run("no-throwing-url-globals", plugin.rules["no-throwing-url-globals"], {
+  valid: [
+    "const e = encodeURIComponent(x);",
+    "const u = Url.fromString(x);",
+    "const u = URL.parse(x);",
+    "const ok = URL.canParse(x);",
+    "const p = UrlParams.fromInput({ a: 1 });",
+    "const d = codec.decodeURIComponent(x);",
+    "import { URL } from \"./url.ts\";\nconst u = new URL(x);",
+    "const decodeURI = (s: string) => s;\nconst d = decodeURI(x);"
+  ],
+  invalid: [
+    { code: "const d = decodeURIComponent(x);", errors: [{ messageId: "decode" }] },
+    { code: "const d = decodeURI(x);", errors: [{ messageId: "decode" }] },
+    { code: "const d = globalThis.decodeURIComponent(x);", errors: [{ messageId: "decode" }] },
+    { code: "const u = new URL(x);", errors: [{ messageId: "url" }] },
+    { code: "const u = new URL(x, base);", errors: [{ messageId: "url" }] },
+    { code: "const u = new globalThis.URL(x);", errors: [{ messageId: "url" }] },
+    {
+      code: "import { URL } from \"./url.ts\";\nconst u = new globalThis.URL(x);",
+      errors: [{ messageId: "url" }]
+    },
+    { code: "const p = new URLSearchParams();", errors: [{ messageId: "searchParams" }] },
+    { code: "const p = new URLSearchParams(q);", errors: [{ messageId: "searchParams" }] }
+  ]
+})

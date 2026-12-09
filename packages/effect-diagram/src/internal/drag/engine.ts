@@ -27,7 +27,7 @@ import * as View from "./view.ts"
 /** The check a state passes before it is shown: the target's own. */
 export const checkOf = <M>(target: Target<M>): Memory.Check<M> => (model, patch) => {
   const next = target.apply(model, patch)
-  return Option.isSome(next) ? { next: next.value } : undefined
+  return Option.match(next, { onNone: () => undefined, onSome: (to) => ({ next: to }) })
 }
 
 /** The spec for a part: the type's drags over the generated ones, then the page's over the type's. */
@@ -113,14 +113,11 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
     const ref = yield* SubscriptionRef.make(startFrame)
     const latch = yield* Latch.make(true)
     const scope = yield* Effect.scope
-    const services = yield* Effect.context<Text.TextMetrics>()
     const prefetchCap = Math.max(32, (options?.keep ?? 8) * 4)
     let prefetched = 0
-    const draw = (next: M): Effect.Effect<Scene.Scene> =>
-      target.render(next, scene).pipe(
-        Effect.map((s) => (drew?.(), s)),
-        Effect.provideContext(services)
-      )
+    // A render runs on the rendering fiber, which this one forks below: it measures with this fiber's TextMetrics.
+    const draw = (next: M): Effect.Effect<Scene.Scene, never, Text.TextMetrics> =>
+      Effect.map(target.render(next, scene), (s) => (drew?.(), s))
     let inFlight: { readonly leaf: Memory.Leaf<M>; readonly fiber: Fiber.Fiber<Scene.Scene> } | undefined
     const show = Effect.suspend(() => SubscriptionRef.set(ref, View.frame(memory)))
     const nextJob = (): Land.Job<M> | undefined => {

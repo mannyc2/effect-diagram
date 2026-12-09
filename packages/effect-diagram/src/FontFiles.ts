@@ -194,7 +194,7 @@ export const layer = (
       const loaded = yield* Effect.forEach(
         Record.toEntries(files),
         ([family, file]) => Effect.map(loadFace(fs, family, file), (face) => [family, face] as const),
-        { concurrency: "unbounded" }
+        { concurrency: 8 }
       )
       const faces = Record.fromEntries(loaded)
       return Text.Fonts.of({

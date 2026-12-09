@@ -5,6 +5,9 @@
   // its own severities (tsconfig.base.json).
   "extends": ["./node_modules/@effect/tsgo/oxlint-presets/strict.json"],
   "plugins": ["typescript", "import", "effecttsgo"],
+  // The repo's own rules, ported from shopify-dvr's `@dvr/lint` (bench/lint/plugin.ts, not published; docs/patterns.md
+  // names each under its pattern).
+  "jsPlugins": [{ "name": "effect-diagram", "specifier": "./bench/lint/plugin.ts" }],
   "categories": {
     "correctness": "error"
   },
@@ -55,6 +58,17 @@
       }
     ],
     "typescript/ban-ts-comment": "error",
+    // The repo's rules (bench/lint) and Effect's check that a batch names its concurrency: services and contexts
+    // (PAT-01), Effect's modules (PAT-04), throwing parsers (PAT-06), module state (PAT-14), bounded batches (PAT-18).
+    "effect-diagram/bounded-concurrency": "error",
+    "effect-diagram/hoist-schema-codecs": "error",
+    "effect-diagram/layer-service-of": "error",
+    "effect-diagram/no-module-let": "error",
+    "effect-diagram/no-option-ternary": "error",
+    "effect-diagram/no-raw-context-provide": "error",
+    "effect-diagram/no-throwing-url-globals": "error",
+    "effect-diagram/scoped-innermost": "error",
+    "effecttsgo/missing-concurrency-option": "error",
     // Deep imports only: the effect barrel is 88% of the root import time and hides unstable modules.
     "no-restricted-imports": [
       "error",
@@ -151,6 +165,49 @@
             ]
           }
         ]
+      }
+    },
+    {
+      // Tests run Effects through @effect/vitest (`it.effect`, `layer`), and the testing helpers hand back Effects and
+      // Layers for them to run (PAT-09): neither runs an Effect itself.
+      "files": [
+        "bench/test/**/*.test.ts",
+        "packages/effect-diagram/src/testing/**",
+        "packages/effect-diagram/src/internal/testing/**",
+        "packages/effect-diagram/src/DragTesting.ts",
+        "packages/effect-diagram/src/ui/testing.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          { "object": "Effect", "property": "runPromise", "message": "PAT-09: tests run Effects with it.effect." },
+          { "object": "Effect", "property": "runPromiseExit", "message": "PAT-09: tests run Effects with it.effect." },
+          { "object": "Effect", "property": "runSync", "message": "PAT-09: tests run Effects with it.effect." },
+          { "object": "Effect", "property": "runSyncExit", "message": "PAT-09: tests run Effects with it.effect." },
+          { "object": "Effect", "property": "runFork", "message": "PAT-09: tests run Effects with it.effect." },
+          { "object": "Effect", "property": "runCallback", "message": "PAT-09: tests run Effects with it.effect." },
+          {
+            "object": "ManagedRuntime",
+            "property": "make",
+            "message": "PAT-09: tests take their services from @effect/vitest's layer()."
+          }
+        ]
+      }
+    },
+    {
+      // Until 5g.2b and 5g.2c land: the docs app and the tests are being converted in other worktrees, so the repo's
+      // rules wait for them there (5g.6 counts what they find, then fixes it and drops this override).
+      "files": ["apps/docs/**", "packages/*/test/**"],
+      "rules": {
+        "effect-diagram/bounded-concurrency": "off",
+        "effect-diagram/hoist-schema-codecs": "off",
+        "effect-diagram/layer-service-of": "off",
+        "effect-diagram/no-module-let": "off",
+        "effect-diagram/no-option-ternary": "off",
+        "effect-diagram/no-raw-context-provide": "off",
+        "effect-diagram/no-throwing-url-globals": "off",
+        "effect-diagram/scoped-innermost": "off",
+        "effecttsgo/missing-concurrency-option": "off"
       }
     },
     {

@@ -60,6 +60,7 @@ const Config = Schema.fromJsonString(Schema.Struct({
   packageDir: Schema.optional(Schema.String),
   sourceConditions: Schema.optional(Schema.Array(Schema.String))
 }))
+const decodeConfig = Schema.decodeEffect(Config)
 
 /** The files of `dir` ending in `ext`, without it, in name order. */
 const stems = Effect.fn("bench/audit/stems")(function*(dir: string, ext: string) {
@@ -124,7 +125,7 @@ const draw = Effect.fn("bench/audit/draw")(function*(out: string, names: Readonl
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const worktree = yield* home(flag("--worktree") || ROOT)
   const probeFile = yield* home(flag("--probe") || path.join(ROOT, "bench/probes/rewrite.ts"))
-  const config = yield* Schema.decodeEffect(Config)(
+  const config = yield* decodeConfig(
     yield* fs.readFileString(path.join(ROOT, "bench/configs/rewrite.json"))
   )
   const ctx = yield* Effect.try({

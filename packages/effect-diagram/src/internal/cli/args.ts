@@ -66,6 +66,9 @@ const jsonOf = /*#__PURE__*/ Effect.fnUntraced(function*(text: string, numArray:
   return yield* parse(/^\s*[[{]/.test(text) ? text : `[${text}]`)
 })
 
+/** A `--look` value: a look override, whose fields it doesn't know fail it. */
+const decodeLook = /*#__PURE__*/ Schema.decodeUnknownEffect(Look.override, { onExcessProperty: "error" })
+
 /** An optional flag's value as text, when given. */
 export const some = (value: unknown): string | undefined =>
   Option.isOption(value) && Option.isSome(value) ? globalThis.String(value.value) : undefined
@@ -95,7 +98,7 @@ export const collect = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/collect")(fun
     raw[key] = json ? yield* jsonOf(text, numArray).pipe(sayAt(at)) : value.value
     // A look is read as a diagram is: one that doesn't decode, a field it doesn't know included, fails.
     if (key === "look") {
-      yield* Schema.decodeUnknownEffect(Look.override, { onExcessProperty: "error" })(raw[key]).pipe(sayAt(at))
+      yield* decodeLook(raw[key]).pipe(sayAt(at))
     }
   }
   return { raw, reads }

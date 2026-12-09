@@ -77,6 +77,8 @@ export const known = (spec: Kit.Spec, context: Diagram.Context): Kit.Prepared | 
  * The kit's spec of a model and the problems found building it. The last is kept: a draw's forms, their needs and
  * their draws, all take the same model, and a drag's states are let go once drawn.
  */
+// pattern-exception: PAT-14 — a pure memo of one entry, keyed by the model and the type: a WeakMap would keep a spec for every model still held (a board's history, a drag's states), and the draw reads it for each form, so it stays until a measurement clears one
+// oxlint-disable-next-line effect-diagram/no-module-let
 let last: { model: Flowchart; type: string; spec: Kit.Spec; problems: Array<Problem.Problem> } | undefined
 const specOf = (type: string, model: Flowchart) => {
   if (last?.model === model && last.type === type) return last

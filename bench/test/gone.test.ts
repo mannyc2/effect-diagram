@@ -12,13 +12,14 @@ const Gone = Schema.fromJsonString(Schema.Struct({
   dirs: Schema.Array(Schema.String),
   files: Schema.Array(Schema.String)
 }))
+const decodeGone = Schema.decodeEffect(Gone)
 
 // The paths step 1 removed (bench/gone.json) stay removed: the hard cutover, held by a test.
 layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("today's removed paths", (it) => {
   it.effect("none comes back", () =>
     Effect.gen(function*() {
       const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-      const gone = yield* Schema.decodeEffect(Gone)(yield* fs.readFileString(path.join(ROOT, "bench/gone.json")))
+      const gone = yield* decodeGone(yield* fs.readFileString(path.join(ROOT, "bench/gone.json")))
       const back = yield* Effect.filter([...gone.dirs, ...gone.files], (p) => fs.exists(path.join(ROOT, p)), {
         concurrency: 1
       })

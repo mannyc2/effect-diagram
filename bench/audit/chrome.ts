@@ -9,8 +9,11 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Url from "effect/http/Url"
+import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Str from "effect/String"
 import * as os from "node:os"
@@ -125,11 +128,14 @@ const runsOf = (schemes: boolean): ReadonlyArray<Run> => [
     : [])
 ]
 
+/** A requested path with its escapes decoded; none if they are malformed. */
+const decodePath = Schema.decodeOption(Schema.StringFromUriComponent)
+
 /** The page, harness.js, the drawings in the out folder and the library's fonts, served on a free port. */
 const serve = Effect.fn("bench/audit/serve")(function*(out: string, fonts: string) {
   const path = yield* Path.Path
-  const respond = (req: Request): Response => {
-    const p = new URL(req.url).pathname
+  const bad = () => new Response("bad request", { status: 400 })
+  const at = (p: string): Response => {
     if (p === "/h") return new Response(PAGE, { headers: { "content-type": "text/html" } })
     if (p === "/harness.js") {
       return new Response(Bun.file(path.join(import.meta.dirname, "harness.js")), {
@@ -137,8 +143,9 @@ const serve = Effect.fn("bench/audit/serve")(function*(out: string, fonts: strin
       })
     }
     if (Str.startsWith(p, "/draw/")) {
-      return new Response(Bun.file(path.join(out, decodeURIComponent(p))), {
-        headers: { "content-type": "image/svg+xml" }
+      return Option.match(decodePath(p), {
+        onNone: bad,
+        onSome: (file) => new Response(Bun.file(path.join(out, file)), { headers: { "content-type": "image/svg+xml" } })
       })
     }
     if (Str.startsWith(p, "/fonts/")) {
@@ -146,6 +153,8 @@ const serve = Effect.fn("bench/audit/serve")(function*(out: string, fonts: strin
     }
     return new Response("no", { status: 404 })
   }
+  const respond = (req: Request): Response =>
+    Result.match(Url.fromString(req.url), { onFailure: bad, onSuccess: (url) => at(url.pathname) })
   return yield* Effect.acquireRelease(
     Effect.sync(() => Bun.serve({ port: 0, fetch: respond })),
     (server) => Effect.promise(() => server.stop())

@@ -6,12 +6,14 @@ import * as Array from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Url from "effect/http/Url"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { fileURLToPath } from "node:url"
@@ -22,8 +24,12 @@ import * as Proc from "./proc.ts"
 
 export { FAMILIES, typeFolder, typeNames } from "./families.ts"
 
-/** The workspace's root folder, with no separator at its end. */
-export const ROOT = String.replace(fileURLToPath(new URL("../..", import.meta.url)), /[\\/]$/, "")
+/** The workspace's root folder, with no separator at its end: two folders up from this module, whose URL is valid. */
+export const ROOT = String.replace(
+  fileURLToPath(Result.getOrThrow(Url.fromString("../..", import.meta.url))),
+  /[\\/]$/,
+  ""
+)
 export const SOURCE = "@effect-diagram/source"
 
 export interface Package {

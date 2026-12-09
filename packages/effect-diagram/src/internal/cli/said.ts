@@ -36,6 +36,9 @@ const WHY: Partial<Record<string, string>> = {
   PermissionDenied: "permission denied"
 }
 
+const isDiagramError = /*#__PURE__*/ Schema.is(Problem.DiagramError)
+const isUserError = /*#__PURE__*/ Schema.is(CliError.UserError)
+
 /**
  * A failure as one line: its own message when it has one (the config's, render's), what can't be read or written and
  * why, else the file or flag in hand (`at`) and what went wrong.
@@ -51,7 +54,7 @@ export const said = (e: unknown, at: string | undefined): string => {
     }`
   }
   const where = at === undefined ? "" : `${at}: `
-  if (Schema.is(Problem.DiagramError)(e)) {
+  if (isDiagramError(e)) {
     const r = e.reason
     if (r._tag === "TooLarge") return `${where}${r.actual} ${r.limit}, past the budget of ${r.max}`
     const [first, n] = [r.problems[0], r.problems.length]
@@ -66,6 +69,5 @@ export const said = (e: unknown, at: string | undefined): string => {
 export const sayAt = (at: string | undefined) => <A, E, R>(self: Effect.Effect<A, E, R>) =>
   Effect.mapError(
     self,
-    (e): CliError.UserError =>
-      Schema.is(CliError.UserError)(e) ? e : new CliError.UserError({ cause: e, userMessage: said(e, at) })
+    (e): CliError.UserError => isUserError(e) ? e : new CliError.UserError({ cause: e, userMessage: said(e, at) })
   )

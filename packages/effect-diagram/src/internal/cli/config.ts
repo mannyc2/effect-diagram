@@ -87,6 +87,8 @@ const ConfigSchema = /*#__PURE__*/ Schema.Struct({
     ])
   )
 })
+const decodeConfig = /*#__PURE__*/ Schema.decodeEffect(ConfigSchema)
+
 /** The config module's default export, checked: a record of known slots, each a layer. */
 const configOf = (file: string, mod: unknown): Effect.Effect<Config, ConfigFileError> => {
   const fail = (message: string) => Effect.fail(new ConfigFileError({ file, reason: new NotAConfig({ message }) }))
@@ -103,7 +105,7 @@ const configOf = (file: string, mod: unknown): Effect.Effect<Config, ConfigFileE
     return fail(`${Array.join(unknown, ", ")}: no such slot; the slots are ${Array.join(slots, ", ")}, and override`)
   }
   return Effect.mapError(
-    Schema.decodeEffect(ConfigSchema)(d),
+    decodeConfig(d),
     (e) => new ConfigFileError({ file, reason: new NotAConfig({ message: e.message }) })
   )
 }

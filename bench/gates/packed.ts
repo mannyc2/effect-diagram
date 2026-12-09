@@ -48,6 +48,7 @@ const isView = (subpath: string): boolean => subpath === "./ui" || String.starts
 
 /** The Effect version the workspace develops against (the root package.json's devDependencies). */
 const Root = Schema.fromJsonString(Schema.Struct({ devDependencies: Schema.Struct({ effect: Schema.String }) }))
+const decodeRoot = Schema.decodeEffect(Root)
 
 /** A scratch folder, deleted with the scope unless --keep asks to keep it (it says where it is). */
 const scratch = (prefix: string, keep: boolean) =>
@@ -262,7 +263,7 @@ Host.main(Effect.gen(function*() {
   // --tarball <file>, once per package: check those archives (the ones a release will publish) instead of packing.
   const argv = Array.drop(process.argv, 2)
   const given = Array.flatMap(argv, (arg, at) => (argv[at - 1] === "--tarball" ? [path.resolve(arg)] : []))
-  const root = yield* Schema.decodeEffect(Root)(yield* fs.readFileString(path.join(ROOT, "package.json")))
+  const root = yield* decodeRoot(yield* fs.readFileString(path.join(ROOT, "package.json")))
   const published = Array.filter(yield* packages(), (p) => p.json.private !== true)
   const found: Found = { failures: [], notes: [] }
   yield* Effect.scoped(Effect.gen(function*() {

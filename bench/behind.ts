@@ -60,17 +60,24 @@ const fresh = () => {
 
 // The real engine with a ticker: the longest wait a frame would see while every state is drawn.
 // pattern-exception: PAT-04 — the ticker and the engine run between the stretch's clock reads (bench: behind.ts stretchMs; no harness code inside a measurement)
-const gaps: Array<number> = []
-let last = performance.now()
-let ticking = true
-const tick = () => {
-  const now = performance.now()
-  gaps.push(now - last)
-  last = now
-  // The ticker is the stretch's instrument: a bare timer, so that only the engine runs between two ticks.
-  // oxlint-disable-next-line effecttsgo/global-timers
-  if (ticking) setTimeout(tick, 0)
+const ticker = () => {
+  const gaps: Array<number> = []
+  let last = performance.now()
+  let ticking = true
+  const tick = () => {
+    const now = performance.now()
+    gaps.push(now - last)
+    last = now
+    // The ticker is the stretch's instrument: a bare timer, so that only the engine runs between two ticks.
+    // oxlint-disable-next-line effecttsgo/global-timers
+    if (ticking) setTimeout(tick, 0)
+  }
+  const stop = () => {
+    ticking = false
+  }
+  return { gaps, tick, stop }
 }
+const ticks = ticker()
 const [collection, ...path] = String.split(key, "/")
 const part = { collection, id: Array.join(path, "/") }
 const engine = Effect.scoped(Effect.gen(function*() {
@@ -81,10 +88,10 @@ const engine = Effect.scoped(Effect.gen(function*() {
 }))
 Bun.gc(true)
 // oxlint-disable-next-line effecttsgo/global-timers
-setTimeout(tick, 0)
+setTimeout(ticks.tick, 0)
 const wall = await Effect.runPromise(provide(engine))
-ticking = false
-const g = gaps.slice(1)
+ticks.stop()
+const g = ticks.gaps.slice(1)
 
 // The heap one drag holds with every state drawn.
 // pattern-exception: PAT-04 — one drag's states landed between two full collections (bench: behind.ts heldKB; no harness code inside a measurement)
@@ -126,29 +133,32 @@ const tie = Memory.hyp(
   (ranked[Math.min(7, ranked.length - 1)] && leafTarget(ranked[Math.min(7, ranked.length - 1)]!)) ?? at,
   at
 )
-let tied = 0
-let tiedDone = ranked.length === 0 ? 0 : NaN
-let tiedRenders = ranked.length === 0 ? 0 : NaN
-
 // The engine's order with the pointer still: render work until the 8 nearest are in, and until all are.
-const m = fresh()
-let spent = 0
-let renders = 0
-let nearDone = near.length === 0 ? 0 : NaN
-let nearRenders = near.length === 0 ? 0 : NaN
-const want = new Set(near)
-for (let job = Land.next(m); job !== undefined && "leaf" in job; job = Land.next(m)) {
-  const leaf = job.leaf
-  spent += cost.get(leaf.key) ?? 0
-  renders++
-  Land.land(m, leaf, Land.nextModel(m, leaf) === undefined ? undefined : scenes.get(leaf.key) ?? scene)
-  want.delete(leaf.key)
-  if (want.size === 0 && globalThis.Number.isNaN(nearDone)) [nearDone, nearRenders] = [spent, renders]
-  // Ties: any 8 drawn as near as the 8th nearest (within 8 px of it), which the pointer cannot tell apart.
-  const tl = truth.leaves.get(leaf.key)
-  const d = Memory.hyp((tl ? leafTarget(tl) : undefined) ?? targets.get(leaf.key) ?? at, at)
-  if (d <= tie + 8 && ++tied === 8) [tiedDone, tiedRenders] = [spent, renders]
+const readiness = () => {
+  const m = fresh()
+  let tied = 0
+  let tiedDone = ranked.length === 0 ? 0 : NaN
+  let tiedRenders = ranked.length === 0 ? 0 : NaN
+  let spent = 0
+  let renders = 0
+  let nearDone = near.length === 0 ? 0 : NaN
+  let nearRenders = near.length === 0 ? 0 : NaN
+  const want = new Set(near)
+  for (let job = Land.next(m); job !== undefined && "leaf" in job; job = Land.next(m)) {
+    const leaf = job.leaf
+    spent += cost.get(leaf.key) ?? 0
+    renders++
+    Land.land(m, leaf, Land.nextModel(m, leaf) === undefined ? undefined : scenes.get(leaf.key) ?? scene)
+    want.delete(leaf.key)
+    if (want.size === 0 && globalThis.Number.isNaN(nearDone)) [nearDone, nearRenders] = [spent, renders]
+    // Ties: any 8 drawn as near as the 8th nearest (within 8 px of it), which the pointer cannot tell apart.
+    const tl = truth.leaves.get(leaf.key)
+    const d = Memory.hyp((tl ? leafTarget(tl) : undefined) ?? targets.get(leaf.key) ?? at, at)
+    if (d <= tie + 8 && ++tied === 8) [tiedDone, tiedRenders] = [spent, renders]
+  }
+  return { spent, renders, nearDone, nearRenders, tiedDone, tiedRenders }
 }
+const { nearDone, nearRenders, renders, spent, tiedDone, tiedRenders } = readiness()
 scenes.clear()
 
 await Effect.runPromise(Effect.flatMap(

@@ -403,10 +403,11 @@ export const stream: {
     const draw = (d: Due): Effect.Effect<Drawn, Png.PngError> => {
       if (d.svg === undefined) return Effect.succeed({ due: d, raster: undefined })
       const text = d.svg
+      // The sprites it pastes, drawn through the session as many at once as it draws frames.
       return Effect.forEach(
         d.sprites,
         ([a, s]) => Effect.map(s, (bytes): readonly [string, Uint8Array] => [a, bytes]),
-        { concurrency: "unbounded" }
+        { concurrency: session.concurrency }
       ).pipe(
         Effect.flatMap((pairs) => {
           const images = new Map([...d.pictures, ...pairs])

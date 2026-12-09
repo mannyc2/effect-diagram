@@ -15,6 +15,8 @@ const refHash = (payload: string): RefId =>
   RefId.make(Digest.of(payload, 0x811c9dc5) + Digest.of(payload, 0x9e3779b9) + Digest.ofLong(payload))
 
 /** How many stores this process has made: each store's salt, so two stores never give one diagram the same ref. */
+// pattern-exception: PAT-14 — a count over the whole process by design: it keeps two stores' refs apart even where their Random is seeded alike
+// oxlint-disable-next-line effect-diagram/no-module-let
 let storeSeq = 0
 
 type Stored = { readonly type: string; readonly model: unknown }

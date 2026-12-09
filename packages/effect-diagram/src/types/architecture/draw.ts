@@ -18,6 +18,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -48,14 +49,13 @@ const GLYPHS: Readonly<Record<string, string>> = {
 /** A junction: a dot 10 px across in the middle of an icon's room, so it lines up with the icons beside it. */
 const DOT =
   "M0.5 0.396C0.557 0.396 0.604 0.443 0.604 0.5C0.604 0.557 0.557 0.604 0.5 0.604C0.443 0.604 0.396 0.557 0.396 0.5C0.396 0.443 0.443 0.396 0.5 0.396Z"
-let made: Record<string, Look.ShapeDef> | undefined
 /**
  * The icons as shapes, each a square and its glyph, named `icon-` and the icon's name so a look's shape of the same
  * name (flowchart's `cloud`) does not stand in for one; and the junction's dot. Made once, when first drawn.
  */
-const shapes = (): Record<string, Look.ShapeDef> =>
-  made ??= Record.fromEntries([
-    ...Array.map(Record.toEntries(GLYPHS), ([name, d]) => {
+const shapes = /*#__PURE__*/ memoize((glyphs: Readonly<Record<string, string>>): Record<string, Look.ShapeDef> =>
+  Record.fromEntries([
+    ...Array.map(Record.toEntries(glyphs), ([name, d]) => {
       // pattern-exception: PAT-04 — a glyph's numbers scaled into the unit square (no Effect form: String.replace takes no replacer function)
       // oxlint-disable-next-line effecttsgo/prefer-effect-string
       const unit = d.replace(
@@ -66,6 +66,7 @@ const shapes = (): Record<string, Look.ShapeDef> =>
     }),
     ["icon-dot", { path: DOT }]
   ])
+)
 
 /** Alt text: the title, the counts, and the first services. */
 export const describe = (model: ArchitectureDiagram): string => {
@@ -79,7 +80,7 @@ export const describe = (model: ArchitectureDiagram): string => {
 
 export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
-  const own = shapes()
+  const own = shapes(GLYPHS)
   const spaces = new Set(Array.map(model.groups ?? [], (g) => g.id))
   const group = (g: string | undefined) => (g !== undefined && spaces.has(g) ? `groups/${g}` : undefined)
   /** An icon's shape: Mermaid's five, else the look's by its name (a pack's), else a card, reported. */

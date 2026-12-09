@@ -86,11 +86,12 @@ const Manifest = Schema.fromJsonString(Schema.Struct({
   sha: Schema.String,
   files: Schema.Record(Schema.String, Schema.Struct({ sha256: Schema.String }))
 }))
+const decodeManifest = Schema.decodeEffect(Manifest)
 
 /** Each fixture's SHA-256 and size against the manifest's, and whether all match. */
 export const verifyFixtures = Effect.fn("bench/measure/verifyFixtures")(function*(fixturesDir: string) {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-  const manifest = yield* Schema.decodeEffect(Manifest)(
+  const manifest = yield* decodeManifest(
     yield* fs.readFileString(path.join(fixturesDir, "manifest.json"))
   )
   const files = yield* Effect.forEach(Record.toEntries(manifest.files), ([name, want]) =>

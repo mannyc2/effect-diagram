@@ -30,6 +30,7 @@
     "@effect/tsgo": "0.76.0",
     "@effect/vitest": "4.2.1",
     "@microsoft/api-extractor": "7.60.2",
+    "@oxlint/plugins": "1.96.0",
     "@resvg/resvg-js": "2.6.2",
     "@resvg/resvg-wasm": "2.6.2",
     "@types/bun": "1.4.5",

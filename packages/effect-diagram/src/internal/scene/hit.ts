@@ -73,7 +73,7 @@ export const hit = (scene: Scene.Scene, at: Point, slop = 4): Mark | undefined =
     return m !== undefined && m.part !== undefined && m.role !== "decoration" &&
       (cut ? reachTo(scene, scene.marks[i], m, at) : distance(m, at)) <= reach
   })
-  return Option.isSome(top) ? scene.marks[top.value] : undefined
+  return Option.match(top, { onNone: () => undefined, onSome: (i) => scene.marks[i] })
 }
 
 /** The marks within `radius` of a point, nearest first, each with its distance from the point. */

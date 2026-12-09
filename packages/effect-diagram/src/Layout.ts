@@ -118,9 +118,10 @@ export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-d
 export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
   Layer.effect(
     Engines,
-    Effect.map(Engines, (outer) => ({
-      engines: { ...outer.engines, ...Record.fromIterableBy(engines, (e) => e.name) }
-    }))
+    Effect.map(Engines, (outer) =>
+      Engines.of({
+        engines: { ...outer.engines, ...Record.fromIterableBy(engines, (e) => e.name) }
+      }))
   )
 
 /** `register` by its first name. */

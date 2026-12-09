@@ -1,23 +1,29 @@
-# Effect patterns (PAT-01 to PAT-08, PAT-14)
+# Effect patterns (PAT-01 to PAT-09, PAT-14, PAT-18)
 
 How code inside a module is written. The companion, [layout.md](layout.md), says where a module goes and what it may
 import. Both are adapted from the shopify-dvr standard (its `docs/patterns`), which the user pointed to as the
-reference for good Effect code; the rule numbers PAT-01, PAT-02, PAT-03 and PAT-14 keep that standard's meaning.
+reference for good Effect code; the rule numbers PAT-01, PAT-02, PAT-03, PAT-14 and PAT-18 keep that standard's
+meaning.
 
 MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Each rule names what holds it: a check that runs today, or the
-phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule still applies to new code.
+phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule still applies to new code. The repo's own
+oxlint rules (`effect-diagram/*`, ported from that standard's `@dvr/lint` into `bench/lint`, which is not published)
+are named under the rule each holds. They hold in every file, the docs app and the tests once plan phases 5g.2b and
+5g.2c have landed.
 
 | Rule   | In short                                                                      | Held by                                                                      |
 | ------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics (today); review                                      |
+| PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics, `layer-service-of`, `no-raw-context-provide`        |
 | PAT-02 | The command's configuration is a file of layers, checked after it is built    | the config tests (`CliConfig.test.ts`)                                       |
 | PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | the agent's tests (`Agent.capabilities`); the command's (`Cli.capabilities`) |
 | PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset, per cleaned group (plan phases 3 to 5) |
 | PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                          |
-| PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal` (today); review                                    |
+| PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal`, `no-throwing-url-globals`; review                 |
 | PAT-07 | Import Effect by module path, as a namespace                                  | oxlint `no-restricted-imports` (today)                                       |
 | PAT-08 | A public function whose first argument is its subject is `dual`               | `Dual.test.ts`; the API report; review                                       |
-| PAT-14 | A registry is a `Context.Reference`; its layers merge over the outer one      | tests of each registry                                                       |
+| PAT-09 | Tests run their Effects through `@effect/vitest`, never `Effect.run*`         | oxlint `no-restricted-properties` on the tests and the testing modules       |
+| PAT-14 | A registry is a `Context.Reference`; its layers merge over the outer one      | tests of each registry; `no-module-let`                                      |
+| PAT-18 | A batch of Effects names its bound, a number sized to the work                | `bounded-concurrency`; effect-tsgo `missing-concurrency-option`              |
 
 ## PAT-01: Services
 
@@ -51,6 +57,13 @@ Not this: a service as a plain object passed by argument through five functions,
 class, or a module-level `let` holding the instance.
 
 A service's methods return Effects whose error channel names the service's own errors (PAT-06).
+
+A layer builds its service with the tag's `of` (`Rasterizer.of({ rasterize })`, a registry's `Engines.of(…)`), so the
+object is checked against the service's shape where it is written: `effect-diagram/layer-service-of` holds it. An
+Effect that runs later is given the services it needs, never the whole context captured around it, whose Scope, span
+and references would leak into whatever runs it: `no-raw-context-provide` refuses `Effect.provideContext` of a raw
+`yield* Effect.context()` (pin with `Context.pick`, or fork where the services are, as the drag engine's renders do),
+and `scoped-innermost` puts `Effect.scoped` inside such a provide, not after it.
 
 ## PAT-02: Configuration is a file of layers (the command only)
 
@@ -263,6 +276,12 @@ then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5), then `pie`, `
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 
+Two of the repo's rules hold this one in every file. `effect-diagram/no-option-ternary`: a ternary on `Option.isSome`
+or `Option.isNone` that reads `.value` by hand is an `Option.match` (or `Option.map` and `Option.getOrElse`, or
+`Effect.transposeOption` for an optional Effect). `hoist-schema-codecs`: a decoder, encoder or guard built inside a
+function from module-level schemas is built again on every call, so it is built once, as a module-level constant
+marked `/*#__PURE__*/` (`const decodeConfig = /*#__PURE__*/ Schema.decodeEffect(ConfigSchema)`).
+
 ## PAT-05: `Effect.fn` with a span name
 
 An exported function that returns an Effect MUST be written with `Effect.fn("effect-diagram/<Module>/<function>")`, so
@@ -289,6 +308,10 @@ export const write = /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(functio
   names the invariant.
 - Errors cross a group boundary as that group's own error type, mapped at the boundary (`Effect.mapError`), not as
   `unknown` or a string.
+- Text that may not parse is read through Effect's forms, which return the failure as a value, never through
+  `decodeURIComponent`, `decodeURI`, `new URL` or `new URLSearchParams`, which throw on it: `%` escapes through
+  `Schema.StringFromUriComponent`, a URL through `Url.fromString` (a `Result`), a query through `UrlParams` (both from
+  `effect/http`). `effect-diagram/no-throwing-url-globals` holds it.
 
 ## PAT-07: Imports
 
@@ -329,6 +352,16 @@ called once per element calls the data-first form (PAT-04's first trap).
 **Held by:** `Dual.test.ts` (each dual's two forms agree, with and without its optional arguments) and the API report
 (`etc/effect-diagram.api.md`); review.
 
+## PAT-09: Tests run their Effects through `@effect/vitest`
+
+A test MUST run its Effects with `it.effect` (`it.live` where it needs the real clock) and take its services from
+`layer(…)`, which report a failure with its cause and give each test its own test services; it never calls
+`Effect.runPromise`, `runPromiseExit`, `runSync`, `runSyncExit`, `runFork` or `runCallback`, and never builds a
+`ManagedRuntime`. The testing modules (`src/testing`, `DragTesting`, `ui/testing`) hand back Effects and layers for
+the tests to run, and run none.
+
+**Held by:** oxlint `no-restricted-properties` on the test files and the testing modules, as in shopify-dvr.
+
 ## PAT-14: Registries
 
 Where a host offers a set of named things (layout engines, the types it serves, motion presets), the set MUST be a
@@ -346,9 +379,10 @@ export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-d
 export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
   Layer.effect(
     Engines,
-    Effect.map(Engines, (outer) => ({
-      engines: { ...outer.engines, ...Record.fromIterableBy(engines, (e) => e.name) }
-    }))
+    Effect.map(Engines, (outer) =>
+      Engines.of({
+        engines: { ...outer.engines, ...Record.fromIterableBy(engines, (e) => e.name) }
+      }))
   )
 ```
 
@@ -362,6 +396,22 @@ register as they load (`held`, in `internal/layout/groups.ts`), so that a page b
 what the composer knows of each engine it wraps sits in a `WeakMap` and four `WeakSet`s keyed by the engine. Phase 5
 puts what it knows on the wrapper. The engines a draw offers reach the composer as an argument: a drawing hands
 `Diagram.Context.engines` to the engine it runs (`Layout.RunOptions`), and every engine that runs another hands them on.
+
+`effect-diagram/no-module-let` holds the rest: a module-level `let` is state that every diagram, board and session
+loading the module shares. A table built on first use is a constant built lazily, `Function.memoize` over what it is
+built from (architecture's icon shapes, from its glyphs). A count the whole process keeps by design (the agent's
+stores, the views' object numbers, resvg's one WASM start) carries an exception, and so does a table read on a hot
+path (CSS colour names, flowchart's shape aliases, flowchart's last spec), until a measurement clears its memo.
+
+## PAT-18: Bounded concurrency
+
+A batch of Effects run at once (`Effect.forEach`, `Effect.all`, a stream's `mapEffect`) MUST name how many run at a
+time, as a number sized to the work: files read (`FontFiles.layer`'s faces, `Assets`' pictures: 8), what a session
+draws at once (`Frames`' sprites, `session.concurrency`), builds on the machine's cores (the bench's bytes). Never
+`"unbounded"` or `"inherit"`, which leave the bound to the input's size or to the caller.
+
+**Held by:** `effect-diagram/bounded-concurrency`, and effect-tsgo's `missing-concurrency-option`, which asks every
+batch to say its concurrency (`1` where it runs one at a time).
 
 ## Exceptions
 

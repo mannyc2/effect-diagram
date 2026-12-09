@@ -1,10 +1,10 @@
 /**
- * Shared drawing helpers for card/compartment graph types (class, ER, state, use case, requirement, agent flow, C4,
- * architecture, block): omitted-part warnings, note nodes with dotted `#for` links, and group-spec mapping. Kept
- * separate from `graph.ts` so flowchart and board pages load zero extra bytes. Schema-free.
+ * Helpers for the graph types that draw cards and compartments (class, ER, state, use case, requirement, agent flow,
+ * C4, block): warnings for parts left out, notes linked to what they are for, and the hollow triangle of a
+ * generalisation. Schema-free.
  */
 import * as Problem from "../../Problem.ts"
-import type * as Kit from "./graph.ts"
+import type { EdgeSpec, NodeSpec } from "./graphPrepare.ts"
 
 /** A hollow triangle marker shared by class inheritance and use-case generalization. */
 export const TRIANGLE = { path: "M0 0L1 0.5L0 1Z", size: 10, filled: false } as const
@@ -35,8 +35,8 @@ export const missingEnd = (
 /** Appends note nodes and dotted `#for` edges onto `nodes` and `edges`. */
 export const addNotes = <N extends { readonly id: string; readonly text: string; readonly for?: string | undefined }>(
   list: ReadonlyArray<N> | undefined,
-  nodes: Array<Kit.NodeSpec>,
-  edges: Array<Kit.EdgeSpec>,
+  nodes: Array<NodeSpec>,
+  edges: Array<EdgeSpec>,
   target: (id: string) => string | undefined,
   group?: (id: string | undefined) => string | undefined
 ): void => {

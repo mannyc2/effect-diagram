@@ -16,10 +16,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Cells from "../../internal/kits/cells.ts"
-import * as Kit from "../../internal/kits/graph.ts"
-import * as Cards from "../../internal/kits/graphCards.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
+import * as Kit from "../../kit/Graph.ts"
+import * as Cells from "../../kit/Grid.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -93,7 +92,7 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
     const [a, b] = r.way === "back" ? [r.to, r.from] : [r.from, r.to]
     const [from, to] = [at.get(a), at.get(b)]
     if (from === undefined || to === undefined) {
-      return (Cards.omit(
+      return (Kit.omit(
         problems,
         `/${key}`,
         `the relation's end ${from === undefined ? a : b} is no element or boundary`

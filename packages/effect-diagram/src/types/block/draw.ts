@@ -17,10 +17,9 @@
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Cells from "../../internal/kits/cells.ts"
-import * as Kit from "../../internal/kits/graph.ts"
-import * as Cards from "../../internal/kits/graphCards.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
+import * as Kit from "../../kit/Graph.ts"
+import * as Cells from "../../kit/Grid.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -88,7 +87,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     const fill = b.points === undefined && !KEEP.includes(b.shape)
     list?.push(Cells.item(key, b.kind === "group", fill, Math.max(1, Math.min(b.span ?? 1, 1000))))
     if (b.kind === "space") return
-    if (b.id === undefined) return Cards.omit(problems, `/${key}`, `a ${b.kind ?? "block"} without an id is not drawn`)
+    if (b.id === undefined) return Kit.omit(problems, `/${key}`, `a ${b.kind ?? "block"} without an id is not drawn`)
     const part = { key, id: b.id, element: b }
     if (b.kind === "group") {
       columns.set(key, b.columns)
@@ -106,7 +105,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     const key = `edges/${edgeKeys[i] ?? ""}`
     const [from, to] = [keyOf.get(e.from), keyOf.get(e.to)]
     if (from === undefined || to === undefined) {
-      return (Cards.omit(problems, `/${key}`, `the edge's end ${from === undefined ? e.from : e.to} is no block`), [])
+      return (Kit.omit(problems, `/${key}`, `the edge's end ${from === undefined ? e.from : e.to} is no block`), [])
     }
     const { label, line = "solid", head = "arrow", tail = "none" } = e
     return [{ key, id: edgeKeys[i] ?? "", element: e, from, to, label, line, head, tail }]

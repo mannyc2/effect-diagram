@@ -16,9 +16,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/kits/graph.ts"
-import * as Cards from "../../internal/kits/graphCards.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
+import * as Kit from "../../kit/Graph.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
@@ -27,7 +26,7 @@ import type { ClassDiagram } from "./model.ts"
 const DIAMOND = "M0 0.5L0.5 0.2L1 0.5L0.5 0.8Z"
 /** The ends a class diagram draws besides the look's arrow. */
 const markers = {
-  triangle: Cards.TRIANGLE,
+  triangle: Kit.TRIANGLE,
   diamond: { path: DIAMOND, size: 13, filled: false },
   "filled-diamond": { path: DIAMOND, size: 13, filled: true }
 }
@@ -71,7 +70,7 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
   const edges = model.relations.flatMap((r, i): Array<Kit.EdgeSpec> => {
     const id = keys[i] ?? ""
     if (!ids.has(r.from) || !ids.has(r.to)) {
-      return Cards.missingEnd(problems, "relations", id, !ids.has(r.from), "relation", "class")
+      return Kit.missingEnd(problems, "relations", id, !ids.has(r.from), "relation", "class")
     }
     return [{
       key: `relations/${id}`,
@@ -87,7 +86,7 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
       label: r.label
     }]
   })
-  Cards.addNotes(model.notes, nodes, edges, (id) => (ids.has(id) ? `classes/${id}` : undefined))
+  Kit.addNotes(model.notes, nodes, edges, (id) => (ids.has(id) ? `classes/${id}` : undefined))
   return Kit.draw(
     {
       type: "class",

@@ -165,9 +165,7 @@ const violations = (): ReadonlyMap<string, ReadonlyArray<string>> => {
       const to = groupOf(target)
       if (to === undefined || to === from) continue
       if (!MAY[from].includes(to)) add(`LAY-02 ${from} -> ${to}`, `${file} -> ${target}`)
-      // Until the type kit is public (phase 5), the built-in types may use `internal/kits/*`.
-      const kit = from === "types" && target.startsWith("internal/kits/")
-      if (target.startsWith("internal/") && !kit) add(`LAY-05 ${from} -> ${to}`, `${file} -> ${target}`)
+      if (target.startsWith("internal/")) add(`LAY-05 ${from} -> ${to}`, `${file} -> ${target}`)
     }
   }
   return found

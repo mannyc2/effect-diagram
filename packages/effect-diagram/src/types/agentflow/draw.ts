@@ -13,9 +13,8 @@
  * @since 1.0.0
  */
 import type * as Diagram from "../../Diagram.ts"
-import * as Kit from "../../internal/kits/graph.ts"
-import * as Cards from "../../internal/kits/graphCards.ts"
 import { counted } from "../../kit/Draw.ts"
+import * as Kit from "../../kit/Graph.ts"
 import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
 import type { AgentFlow } from "./model.ts"
@@ -50,7 +49,7 @@ export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
     return out
   }
   const problems: Array<Problem.Problem> = []
-  const omit = (at: string, why: string) => Cards.omit(problems, at, why)
+  const omit = (at: string, why: string) => Kit.omit(problems, at, why)
   const held = new Map<string, number>()
   const nodes = model.steps.flatMap((s): Array<Kit.NodeSpec> => {
     const box = hidden(s.flow)

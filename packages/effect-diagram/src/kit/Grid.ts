@@ -2,23 +2,34 @@
  * Parts in rows and columns, as Mermaid's block and C4 diagrams place them, for the manual engine: each grid fills its
  * columns in order, a part across as many as it spans (wrapping to the next row when the row has too few left), a
  * column as wide as its widest part's share and a row as tall as its tallest. A grid inside a grid (a group, or a
- * frame of nothing round a run of parts) is sized from its own parts first. Schema-free; the package does not export
- * it.
+ * frame of nothing round a run of parts) is sized from its own parts first. A type hands `arrange` to kit/Graph's
+ * `draw` as its arrangement.
+ *
+ * @since 1.0.0
  */
-import type * as Layout from "../../Layout.ts"
-import type * as Kit from "./graph.ts"
+import type * as Layout from "../Layout.ts"
+import type { Arranged, Prepared } from "./Graph.ts"
 
 /** A cell's part: its key, whether it holds a grid of its own, and whether it grows to fill its cells. */
 export interface Item {
+  /** Its part key. */
   readonly key: string
+  /** Whether it holds a grid of its own (a group, or a frame round a run of parts). */
   readonly grid: boolean
+  /** Whether it grows to fill its cells. */
   readonly fill: boolean
+  /** How many columns it spans, held to its grid's. */
   span: number
+  /** Its column, once placed. */
   col: number
+  /** Its row, once placed. */
   row: number
+  /** Its width, once sized. */
   w: number
+  /** Its height, once sized. */
   h: number
 }
+/** A part for a grid, across `span` columns (one by default), not yet sized or placed. */
 export const item = (key: string, grid: boolean, fill: boolean, span = 1): Item => ({
   key,
   grid,
@@ -48,9 +59,9 @@ export const arrange = (
   kids: ReadonlyMap<string, ReadonlyArray<Item>>,
   columns: ReadonlyMap<string, number | undefined>,
   stretch: boolean,
-  p: Kit.Prepared,
+  p: Prepared,
   [gap, down]: readonly [number, number] = [p.spacing.node, p.spacing.node]
-): Kit.Arranged => {
+): Arranged => {
   if (p.picked.engine.name !== "manual") return {}
   const size = new Map(p.nodes.map((n) => [n.key, [n.w, n.h] as const]))
   const box = new Map(p.graph.groups.map((g) => [g.id, g] as const))

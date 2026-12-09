@@ -12,9 +12,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/kits/graph.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as D from "../../kit/Draw.ts"
+import * as Kit from "../../kit/Graph.ts"
 import { kidsOf } from "../../kit/Tree.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"

@@ -114,8 +114,6 @@ dist/internal/formats/mermaid/text.d.ts
 dist/internal/formats/mermaid/text.js
 dist/internal/formats/mermaid/tree.d.ts
 dist/internal/formats/mermaid/tree.js
-dist/internal/kits/cells.d.ts
-dist/internal/kits/cells.js
 dist/internal/kits/chart.d.ts
 dist/internal/kits/chart.js
 dist/internal/kits/chartPaints.d.ts
@@ -130,8 +128,16 @@ dist/internal/kits/draw.d.ts
 dist/internal/kits/draw.js
 dist/internal/kits/graph.d.ts
 dist/internal/kits/graph.js
+dist/internal/kits/graphArrange.d.ts
+dist/internal/kits/graphArrange.js
 dist/internal/kits/graphCards.d.ts
 dist/internal/kits/graphCards.js
+dist/internal/kits/graphGeometry.d.ts
+dist/internal/kits/graphGeometry.js
+dist/internal/kits/graphPaint.d.ts
+dist/internal/kits/graphPaint.js
+dist/internal/kits/graphPrepare.d.ts
+dist/internal/kits/graphPrepare.js
 dist/internal/kits/needs.d.ts
 dist/internal/kits/needs.js
 dist/internal/kits/targets.d.ts
@@ -298,6 +304,10 @@ dist/kit/Chart.d.ts
 dist/kit/Chart.js
 dist/kit/Draw.d.ts
 dist/kit/Draw.js
+dist/kit/Graph.d.ts
+dist/kit/Graph.js
+dist/kit/Grid.d.ts
+dist/kit/Grid.js
 dist/kit/Mermaid.d.ts
 dist/kit/Mermaid.js
 dist/kit/Model.d.ts

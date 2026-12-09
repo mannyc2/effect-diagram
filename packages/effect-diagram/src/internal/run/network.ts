@@ -8,10 +8,10 @@
  */
 import * as Predicate from "effect/Predicate"
 import type * as Kernel from "../../Kernel.ts"
+import * as Kit from "../../kit/Graph.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
-import * as Kit from "../kits/graph.ts"
 import type * as Diagram from "./diagramTypes.ts"
 
 export const draw = (

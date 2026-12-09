@@ -1,11 +1,10 @@
 /**
  * A graph's needs before layout, for a form's `needs` (`Fit.Form.needs`): the kit's measured parts against the
- * layered engine's least width (`Layout.leastWidth`). Its own module, so only a type whose forms say what they need
- * loads this.
+ * layered engine's least width (`Layout.leastWidth`).
  */
 import type * as Fit from "../../Fit.ts"
 import * as Layout from "../../Layout.ts"
-import type { Prepared } from "./graph.ts"
+import type { Prepared } from "./graphPrepare.ts"
 
 /**
  * What a graph needs (`Fit.Form.needs`), from its measured parts before layout: laid out by the layered engine with no

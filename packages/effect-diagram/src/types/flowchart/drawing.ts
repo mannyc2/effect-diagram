@@ -5,14 +5,14 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/kits/graph.ts"
 import * as Kernel from "../../Kernel.ts"
 import { counted } from "../../kit/Draw.ts"
+import * as Kit from "../../kit/Graph.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
 import type { Flowchart } from "./model.ts"
 
-export { DRAWS } from "../../internal/kits/graph.ts"
+export { DRAWS } from "../../kit/Graph.ts"
 
 const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 

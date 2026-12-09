@@ -1,0 +1,370 @@
+/**
+ * The graph kit's painting, in the look's tokens: groups outermost first with their captions, lines and their ends,
+ * nodes with their outlines, details, labels and compartments, line labels clear of nodes and of each other, and the
+ * frame (the title, numbered notes, points and problems).
+ */
+import type * as Layout from "../../Layout.ts"
+import * as Look from "../../Look.ts"
+import * as Problem from "../../Problem.ts"
+import * as Scene from "../../Scene.ts"
+import type * as Text from "../../Text.ts"
+import { type Box, meets as hits } from "./dodge.ts"
+import * as D from "./draw.ts"
+import type { Placed } from "./graphArrange.ts"
+import { along, bezier, DOTS, icon, once, own, parse, PARSED, type Pt, shorten, tangent, v } from "./graphGeometry.ts"
+import type { GroupSpec, Prep } from "./graphPrepare.ts"
+const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number => D.strokeWidth(m, s.strokeWidth, fallback)
+
+const textAt = (id: string, part: string, box: Text.Box, font: Text.Font, x: number, top: number, fill = "text") =>
+  D.text(id, part, "label", box, font, [x, top], fill, "middle")
+
+const rect = (id: string, part: string, role: Scene.Role, box: Box, paint: Scene.Paint, r = 0) =>
+  D.rect(id, role, part, box, paint, r)
+
+const path = (id: string, part: string, role: Scene.Role, outline: D.SubPath, paint: Scene.Paint) =>
+  D.path(id, role, part, outline.points, paint, outline.closed)
+
+/** Marks painted under the labels (`marks`), labels and their backings (`late`), and boxes labels keep clear of. */
+export interface Canvas {
+  readonly marks: Array<Scene.Mark>
+  readonly late: Array<Scene.Mark>
+  readonly blocked: Array<Box>
+}
+
+/** Groups outermost first, with captions; then lines and their ends. */
+export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
+  const { m, look, spec, groups, edges } = p
+  const depth = (g: GroupSpec): number =>
+    g.parent === undefined ? 0 : 1 + depth(spec.groups.find((q) => q.key === g.parent) ?? { ...g, parent: undefined })
+  for (const g of [...groups].sort((a, b) => depth(a) - depth(b))) {
+    const b = at.boxOf(g.key)
+    if (g.s.hidden === true) continue
+    if (b === undefined || !(b[2] > 0)) {
+      p.say("omitted", g.key, `the group ${g.id} holds nothing; it is not drawn`)
+      continue
+    }
+    const tint = g.s.fill ?? (depth(g) % 2 === 0 ? "subtle" : "muted")
+    const edge = g.s.stroke === undefined ? {} : { stroke: g.s.stroke, strokeWidth: strokeOf(m, g.s, m.stroke.border) }
+    const box = rect(g.key, g.key, "group", b, { fill: tint, ...edge }, m.radius.group)
+    c.marks.push(g.text === undefined ? { ...box, label: g.id } : box)
+    if (g.text === undefined) continue
+    const [ink, h, wide] = [g.s.color ?? "text2", g.text.height, g.text.width + icon(g)]
+    const passing = at.routes.flatMap((r) => {
+      const xs: Array<number> = []
+      for (let i = 0; i + 7 < r.length; i += 6) {
+        for (let t = 0; t <= 1; t += 0.125) {
+          const [qx, qy] = bezier(r, i, t)
+          if (qx > b[0] && qx < b[0] + b[2] && qy > b[1] && qy < b[1] + h + 8) xs.push(qx)
+        }
+      }
+      return xs
+    }).sort((p, q) => p - q)
+    let start = b[0] + 8
+    for (const q of [...passing, b[0] + b[2] - 4]) {
+      if (q - 6 - start >= wide) break
+      start = Math.max(start, q + 6)
+    }
+    if (start + wide > b[0] + b[2] - 4) start = b[0] + 8
+    const cap: Box = [start + icon(g), b[1] + 4, g.text.width, h]
+    c.blocked.push([start, cap[1], wide, h])
+    for (const [j, sub] of (g.icon === undefined ? [] : p.unit(g.icon)).entries()) {
+      const points = sub.points.map((q, k) => (k % 2 === 0 ? start + q * h : cap[1] + q * h))
+      c.late.push(
+        path(`${g.key}#icon${j}`, g.key, "decoration", { points, closed: false }, { stroke: ink, fill: "none" })
+      )
+    }
+    const caption = textAt(`${g.key}#label`, g.key, g.text, g.font, cap[0], cap[1], ink)
+    c.late.push(rect(`${g.key}#back`, g.key, "label", [cap[0] - 2, cap[1], cap[2] + 4, cap[3]], { fill: tint }))
+    c.late.push({ ...caption, anchor: "start" })
+  }
+  edges.forEach((e, k) => {
+    const r = at.routes[k] ?? []
+    if (e.line === "invisible" || e.s.hidden === true) return
+    if (r.length < 4) {
+      p.say("omitted", e.key, `the engine gave the line ${e.id} no route; it is not drawn`)
+      return
+    }
+    at.clip(r, true, e.to)
+    at.clip(r, false, e.from)
+    const w = strokeOf(m, e.s, e.line === "thick" ? m.stroke.emphasis * 1.5 : m.stroke.edge)
+    const color = e.s.stroke ?? "edge"
+    const ends: Array<Scene.Mark> = []
+    const addEnd = (end: boolean, name: string) => {
+      const def = name === "none" ? undefined : own(look.markers, name) ?? look.markers["arrow"]
+      if (def === undefined) return
+      if (own(look.markers, name) === undefined) {
+        p.say("unknown-marker", e.key, `the line end ${name} is not in the look; drawn as an arrow`)
+      }
+      const len = Math.min(24, Math.max(0, def.size ?? 6)) * Math.max(1, w * 0.8)
+      const [tx, ty] = tangent(r, end)
+      const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
+      for (const [j, sub] of once(PARSED, def.path, parse).entries()) {
+        const pts = sub.points.map((q, i) => {
+          const [u, s] = i % 2 === 0 ? [q, v(sub.points, i + 1)] : [v(sub.points, i - 1), q]
+          const [a, b] = [(u - 1) * len, (s - 0.5) * len]
+          return i % 2 === 0 ? ex + tx * a - ty * b : ey + ty * a + tx * b
+        })
+        // An unfilled closed end (a hollow triangle or diamond) is backed by the canvas, so the line stops at it.
+        const filled = def.filled !== false && sub.closed
+        const ink = filled ? { fill: color } : { fill: sub.closed ? "canvas" : "none", stroke: color, strokeWidth: w }
+        ends.push(
+          path(`${e.key}#${end ? "head" : "tail"}${j}`, e.part, "edge", { points: pts, closed: sub.closed }, ink)
+        )
+      }
+      if (def.filled !== false) shorten(r, end, len * 0.8)
+    }
+    addEnd(true, e.s.head ?? e.head)
+    addEnd(false, e.s.tail ?? e.tail)
+    const dash = e.s.dash ?? (e.line === "dotted" ? [3 * w, 2.5 * w] : undefined)
+    const ink = { fill: "none", stroke: color, strokeWidth: w, ...(dash && { dash }) }
+    c.marks.push(path(e.key, e.part, "edge", { points: r, closed: false }, ink), ...ends)
+  })
+}
+
+/** Nodes: outline, details and label. */
+export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
+  const { m, look, unit, rail } = p
+  const { x, y } = at
+  p.nodes.forEach((n, i) => {
+    const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
+    c.blocked.push([bx, by, n.w, n.h])
+    if (n.s.hidden === true) return
+    const paint: Scene.Paint = {
+      fill: n.s.fill ?? (n.shape === "f-circ" ? "strong" : "surface"),
+      stroke: n.s.stroke ?? (n.shape === "diamond" ? "strong" : "border"),
+      strokeWidth: strokeOf(m, n.s, n.shape === "diamond" ? m.stroke.edge : m.stroke.border)
+    }
+    const detail = { fill: "none", stroke: paint.stroke, strokeWidth: paint.strokeWidth }
+    const link = n.link === undefined ? {} : { link: n.link }
+    const ring = (id: string, cx: number, cy: number, r: number, over?: Partial<Scene.Paint>): Scene.Mark => ({
+      _tag: "Ellipse",
+      id,
+      role: id === n.key ? "node" : "decoration",
+      part: n.key,
+      ...link,
+      cx,
+      cy,
+      rx: r,
+      ry: r,
+      paint: over === undefined ? paint : { ...paint, ...over }
+    })
+    // The look's outline for the shape in a box; later subpaths are stroked details.
+    const outline = ([ox, oy, ow, oh]: Box) => {
+      const open = (own(look.shapes, n.shape)?.path ?? "").startsWith("!")
+      unit(n.shape).forEach((sub, j) => {
+        const points = sub.points.map((q, k) => (k % 2 === 0 ? ox + q * ow : oy + q * oh))
+        const fill = j === 0 && !open && sub.closed
+        c.marks.push({
+          ...path(
+            j === 0 ? n.key : `${n.key}#${j}`,
+            n.key,
+            j === 0 ? "node" : "decoration",
+            { points, closed: fill },
+            fill ? paint : detail
+          ),
+          ...link
+        })
+      })
+    }
+    const paintShape = () => {
+      if (n.shape === "rail") {
+        c.marks.push(ring(n.key, bx + 10, by + 10, 5, { fill: n.s.fill ?? "edge", stroke: "canvas" }))
+      } else if (n.figure !== undefined) outline([v(x, i) - n.figure[0] / 2, by, n.figure[0], n.figure[1]])
+      else if (DOTS.includes(n.shape)) {
+        if (!Look.NATIVE_SHAPES.includes(n.shape)) outline([v(x, i) - 9, by + 1, 18, 18])
+        else {c.marks.push(
+            ring(n.key, v(x, i), by + 10, 9, n.shape === "sm-circ" ? { fill: n.s.fill ?? "strong" } : undefined)
+          )}
+        if (n.shape === "fr-circ") {
+          c.marks.push(ring(`${n.key}#inner`, v(x, i), by + 10, 5, { fill: n.s.stroke ?? "strong", stroke: "none" }))
+        }
+      } else if (n.shape === "circle" || n.shape === "dbl-circ") {
+        const r = Math.min(n.w, n.h) / 2
+        c.marks.push(ring(n.key, v(x, i), v(y, i), r))
+        if (n.shape === "dbl-circ") c.marks.push(ring(`${n.key}#inner`, v(x, i), v(y, i), r - 4, { fill: "none" }))
+      } else if (n.shape === "text") {
+        c.marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], { fill: "canvas", stroke: "none" }), ...link })
+      } else if (Look.NATIVE_SHAPES.includes(n.shape)) {
+        const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
+        c.marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius), ...link })
+      } else outline([bx, by, n.w, n.h])
+    }
+    paintShape()
+    // `ink` on a fill the author chose: the paint picks the look's text that reads on it, in each scheme. The rail form
+    // draws no fill behind the label.
+    const ink = rail && n.s.fill !== undefined ? "text" : n.s.color ?? (n.s.fill === undefined ? "text" : "ink")
+    const top = rail
+      ? by + (n.h - n.text.height) / 2
+      : by + (DOTS.includes(n.shape) ? 24 : n.figure === undefined ? n.cy * n.h - n.text.height / 2 : n.figure[1] + 4)
+    const cx = rail ? bx + 24 + n.text.width / 2 : bx + n.cx * n.w
+    if (n.label !== "") c.late.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
+    // Compartments: a rule above each, its rows' cells in columns from the left padding.
+    let y0 = by + n.head
+    n.rows?.forEach((sec, k) => {
+      const rule = [bx, y0]
+      Scene.lineTo(rule, bx + n.w, y0)
+      c.marks.push(path(`${n.key}#rule${k}`, n.key, "decoration", { points: rule, closed: false }, detail))
+      let ry = y0 + 4
+      sec.forEach((row, j) => {
+        let rx = bx + m.space.nodePadding[1]
+        row.forEach((t, q) => {
+          c.late.push({ ...textAt(`${n.key}#${k}.${j}.${q}`, n.key, t, n.rowFont, rx, ry, ink), anchor: "start" })
+          rx += (n.cols[q] ?? 0) + m.font.size
+        })
+        ry += Math.max(0, ...row.map((t) => t.height))
+      })
+      y0 += n.bands[k] ?? 0
+    })
+  })
+}
+
+/** Edge labels: the engine's place first, then along the line and beside it, clear of nodes and each other. */
+export const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
+  const placedLabels: Array<Box> = []
+  const free = (b: Box) => !c.blocked.some((o) => hits(b, o)) && !placedLabels.some((o) => hits(b, o))
+  // End labels first, beside the line and its end mark, on whichever side is clear; the line's label then keeps
+  // clear of them.
+  p.edges.forEach((e, k) => {
+    const r = at.routes[k] ?? []
+    for (const [end, t] of [[false, e.fromText], [true, e.toText]] as const) {
+      if (t === undefined || e.s.hidden === true || r.length < 4) continue
+      const [w, h] = [t.width + 6, t.height + 2]
+      const [tx, ty] = tangent(r, end)
+      const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
+      const flat = Math.abs(tx) > Math.abs(ty)
+      const boxes = [4, 16, 30].flatMap((d) =>
+        [1, -1].map((side): Box => {
+          const [along, off] = [d + (flat ? w : h) / 2, side * ((flat ? h : w) / 2 + 8)]
+          return [ex - tx * along - ty * off - w / 2, ey - ty * along + tx * off - h / 2, w, h]
+        })
+      )
+      const box = boxes.find(free) ?? boxes[0] ?? [ex, ey, w, h]
+      placedLabels.push(box)
+      const id = `${e.key}#${end ? "to" : "from"}`
+      const label = textAt(id, e.part, t, e.font, box[0] + w / 2, box[1] + 1)
+      c.late.push(rect(`${id}-back`, e.part, "label", box, { fill: "canvas" }, 3), label)
+    }
+  })
+  p.edges.forEach((e, k) => {
+    const r = at.routes[k] ?? []
+    if (e.text === undefined || e.s.hidden === true || r.length < 4) return
+    const [w, h] = [e.text.width + 8, e.text.height + 4]
+    const tries: Array<Pt> = Number.isNaN(v(at.labels, k * 2)) || at.labels.length <= k * 2
+      ? []
+      : [[v(at.labels, k * 2), v(at.labels, k * 2 + 1)]]
+    const loop = e.from === e.to
+    for (const t of loop ? [0.5] : [0.5, 0.35, 0.65, 0.2, 0.8]) {
+      const [px, py] = along(r, t)
+      // A loop's normal points out of it, from the middle of its ends through its own middle: the label beside it.
+      const [ox, oy] = tangent([(v(r, 0) + v(r, r.length - 2)) / 2, (v(r, 1) + v(r, r.length - 1)) / 2, px, py], true)
+      const [tx, ty] = loop ? [oy, -ox] : tangent(r, true)
+      const side = Math.abs(tx) > Math.abs(ty) ? h / 2 + 4 : w / 2 + 6
+      tries.push([px, py], [px - ty * side, py + tx * side], [px + ty * side, py - tx * side])
+    }
+    const boxAt = (q: Pt): Box => [q[0] - w / 2, q[1] - h / 2, w, h]
+    const clear = (q: Pt) => free(boxAt(q))
+    // Crowded (a rail's short segment, a bundle of lines): side by side from the first place, then below it.
+    const [fx, fy] = tries[0] ?? [0, 0]
+    for (let s = 1; s <= 8; s++) tries.push([fx + s * (w + 4), fy], [fx, fy + s * (h + 2)])
+    const q = tries.find(clear) ?? tries[0] ?? [0, 0]
+    const box = boxAt(q)
+    placedLabels.push(box)
+    const label = textAt(`${e.key}#label`, e.part, e.text, e.font, q[0], box[1] + 2)
+    c.late.push(rect(`${e.key}#back`, e.part, "label", box, { fill: "canvas" }, 3), label)
+  })
+}
+
+/** What a drawing's margins give when it passes its room by rounding: its parts' sizes are whole pixels. */
+const ROUNDING = 2
+
+/** The frame: the title above, the notes below, points and problems; a mark past the margin shifts everything. */
+export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
+  const { room, spec, wrap, measure, margin, titleFont, title, top } = p
+  const placed = at.placed
+  const all = [...c.marks, ...c.late]
+  // Painted from the margin: only a mark the engine's box does not hold (a loop, a head, a label) moves the rest.
+  const bounds = all.length === 0 ? { x: margin, y: top, width: 0, height: 0 } : Scene.bounds(all)
+  const [dx, dy] = [Math.max(0, margin - bounds.x), Math.max(0, top - bounds.y)]
+  let width = Math.max(placed.width + margin, bounds.x + bounds.width) + dx + margin
+  let bottom = Math.max(placed.height + top, bounds.y + bounds.height) + dy
+  const shift = (ms: ReadonlyArray<Scene.Mark>, x: number, y: number) => {
+    const by = { x, y }
+    return x === 0 && y === 0 ? [...ms] : ms.map((m) => Scene.move(m, by))
+  }
+  const out = shift(all, dx, dy)
+  if (title !== undefined) {
+    width = Math.max(width, title.width + 2 * margin)
+    out.unshift({
+      ...textAt("title", "", title, titleFont, margin, margin),
+      role: "title",
+      anchor: "start",
+      part: undefined
+    })
+  }
+  p.numbered.forEach((e, n) => {
+    const font = p.edgeFont(e)
+    const box = measure(`${n + 1}  ${e.label ?? ""}`, font, Math.max(wrap, (room ?? 800) - 2 * margin))
+    out.push({
+      ...textAt(`${e.key}#note`, e.part ?? e.key, box, font, margin, bottom + 8),
+      role: "note",
+      anchor: "start"
+    })
+    bottom += box.height + 8
+    width = Math.max(width, box.width + 2 * margin)
+  })
+  // A drawing past its room by no more than ROUNDING (its parts' sizes rounded up to whole pixels) takes the excess
+  // from its margins: rounding never passes the room, so it never scales a drawing. Past that, the ladder tightens.
+  const give = room !== undefined && width > room && width - room <= ROUNDING ? (width - room) / 2 : 0
+  const marks = shift(out, -give, 0)
+  width -= 2 * give
+  const points: Record<string, Scene.Point> = { center: { x: width / 2, y: (bottom + margin) / 2 } }
+  p.nodes.forEach((n, i) => {
+    points[n.key] = { x: v(at.x, i) + dx - give, y: v(at.y, i) + dy }
+  })
+  // A rule at its index among the author's (the type's own, `arrange`'s, and a form's have none).
+  const ruleAt = (r: Layout.Rule | undefined) => {
+    const i = r === undefined ? undefined : p.ruleAt.get(r)
+    return i === undefined || i < 0 ? "/layout/rules" : `/layout/rules/${i}`
+  }
+  const form = (r: Layout.Rule | undefined) => r !== undefined && p.ruleAt.get(r) === -1
+  const warn = (at: string, message: string): Problem.Problem =>
+    /\/\d+$/.test(at) ? Problem.removable("unmet", at, message) : Problem.make("unmet", at, message)
+  const unmet = placed.unmet.flatMap((
+    r
+  ) => (form(r) ? [] : [warn(ruleAt(r), `the engine could not meet a ${r._tag} rule`)]))
+  // The composer's, at the graph's rules: moved to the author's.
+  const authored = (at: string) => at.replace(/^\/layout\/rules\/(\d+)/, (_, i) => ruleAt(p.graph.rules[Number(i)]))
+  const graphRule = (at: string) => p.graph.rules[Number(/^\/layout\/rules\/(\d+)/.exec(at)?.[1] ?? NaN)]
+  const composed = (placed.problems ?? []).filter((q) => !form(graphRule(q.at))).map((q): Problem.Problem => {
+    const { fix: raw, ...rest } = q
+    const fix = raw?.flatMap((op) => {
+      const path = authored(op.path)
+      return op.op === "remove" && path === "/layout/rules" ? [] : [{ ...op, path }]
+    })
+    return {
+      ...rest,
+      at: authored(q.at),
+      ...(q.related && { related: q.related.map(authored) }),
+      ...(fix && fix.length > 0 ? { fix } : {})
+    }
+  })
+  // A nudge moves nodes and line labels: a group it names stays where it is, said.
+  const still = p.nudges.flatMap(({ i, keys }) =>
+    keys.some((k) => p.groups.some((g) => g.key === k)) ? [warn(`/layout/rules/${i}`, "a nudge moves no group")] : []
+  )
+  const layout = [...p.picked.problems, ...composed, ...unmet, ...still].filter((q, i, all) =>
+    all.findIndex((o) => o.code === q.code && o.at === q.at) === i
+  )
+  const base = Scene.empty(width, bottom + margin)
+  return {
+    ...base,
+    type: spec.type,
+    title: spec.title ?? "",
+    description: spec.description,
+    marks,
+    engine: p.picked.engine.name,
+    layout,
+    points,
+    fit: { ...base.fit, problems: p.problems }
+  }
+}

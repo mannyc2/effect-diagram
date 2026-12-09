@@ -15,9 +15,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/kits/graph.ts"
-import * as Cards from "../../internal/kits/graphCards.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
+import * as Kit from "../../kit/Graph.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -69,7 +68,7 @@ export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
   const edges = model.transitions.flatMap((t, i): Array<Kit.EdgeSpec> => {
     const id = keys[i] ?? ""
     if (!ids.has(t.from) || !ids.has(t.to)) {
-      return Cards.missingEnd(problems, "transitions", id, !ids.has(t.from), "transition", "state")
+      return Kit.missingEnd(problems, "transitions", id, !ids.has(t.from), "transition", "state")
     }
     return [{
       key: `transitions/${id}`,
@@ -83,7 +82,7 @@ export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
       tail: "none"
     }]
   })
-  Cards.addNotes(model.notes, nodes, edges, (id) => (ids.has(id) ? `states/${id}` : undefined), group)
+  Kit.addNotes(model.notes, nodes, edges, (id) => (ids.has(id) ? `states/${id}` : undefined), group)
   const description = model.description ?? describe(model)
   // In the narrow forms (notes below), tighter side padding lets a three-state rank fit 390 px at scale 1.
   const narrow = context.settings.edgeLabels === "notes" ? 10 * context.look.metrics.font.size : undefined

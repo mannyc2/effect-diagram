@@ -17,9 +17,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/kits/graph.ts"
-import * as Cards from "../../internal/kits/graphCards.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
+import * as Kit from "../../kit/Graph.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
@@ -40,7 +39,7 @@ const shapes = {
   ellipse: { path: ELLIPSE },
   "business-ellipse": { path: `${ELLIPSE}M0.1 0.75L0.3 0.12` }
 }
-const markers = { triangle: Cards.TRIANGLE }
+const markers = { triangle: Kit.TRIANGLE }
 
 /** Alt text: the title, the counts, and the first use cases. */
 export const describe = (model: UseCaseDiagram): string =>
@@ -102,7 +101,7 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
     const from = keys.get(r.from)
     const to = keys.get(r.to)
     if (from === undefined || to === undefined) {
-      return Cards.missingEnd(problems, "relationships", id, from === undefined, "relationship", "part")
+      return Kit.missingEnd(problems, "relationships", id, from === undefined, "relationship", "part")
     }
     const said = r.type === "include" || r.type === "extend" ? `«${r.type}»` : undefined
     const label = said && r.label ? `${said} ${r.label}` : said ?? r.label
@@ -124,7 +123,7 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
       length
     }]
   })
-  Cards.addNotes(model.notes, nodes, edges, (id) => keys.get(id))
+  Kit.addNotes(model.notes, nodes, edges, (id) => keys.get(id))
   const description = model.description ?? describe(model)
   return Kit.draw(
     { type: "usecase", title: model.title, description, nodes, edges, groups, shapes, markers, problems },

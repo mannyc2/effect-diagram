@@ -14,9 +14,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Kit from "../../internal/kits/graph.ts"
-import * as Cards from "../../internal/kits/graphCards.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
+import * as Kit from "../../kit/Graph.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
@@ -85,7 +84,7 @@ export const drawing: Diagram.Drawing<RequirementDiagram> = (model, context) => 
   const edges = model.relations.flatMap((r, i): Array<Kit.EdgeSpec> => {
     const [id, from, to] = [keys[i] ?? "", end(r.from), end(r.to)]
     if (from === undefined || to === undefined) {
-      return Cards.missingEnd(problems, "relations", id, from === undefined, "relation", "part")
+      return Kit.missingEnd(problems, "relations", id, from === undefined, "relation", "part")
     }
     const contains = r.type === "contains"
     return [{

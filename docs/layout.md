@@ -56,9 +56,9 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 
 `src/index.ts` is outside the layers: it only re-exports (LAY-03).
 
-The type kit is core's `kit/*` modules (`effect-diagram/kit/Model`, `kit/Mermaid`, …): what a type is written with,
-built in or not. The built-in types reach core through them and core's other public modules, and through the drawing
-kits still under `internal/kits/*` until phase 5 makes those public too.
+The type kit is core's `kit/*` modules (`effect-diagram/kit/Model`, `kit/Mermaid`, `kit/Draw`, `kit/Graph`, …): what a
+type is written with, built in or not. The built-in types reach core only through them and core's other public
+modules.
 
 `drag` sits below `core` because the engine knows nothing of a diagram: a session is handed a `Drag.Target`, which
 checks and draws a state (`apply`, `render`), and `Diagram.draggable` makes one of a diagram.
@@ -104,13 +104,11 @@ A module under `internal/` MUST be imported only by modules of its own group. An
 through the owning group's public module. If a second group needs an internal helper, that helper is either part of
 the owner's public API (make it public, with a doc comment) or belongs to a lower group.
 
-The built-in types (layer 4) MUST NOT import `internal/*`: they are written with the public type kit (`kit/*`). Until
-phase 5 has made all of it public, they MAY import `internal/kits/*` and nothing else under `internal/`.
+The built-in types (layer 4) MUST NOT import `internal/*`: they are written with the public type kit (`kit/*`).
 
 **Held by:** the layers test: an import of another group's internal module fails unless the test lists the pair of
-groups, with the phase that removes it (phase 5 for every entry left: phase 3 removed those of layers 0 to 2). The
-built-in types' imports of `internal/kits/*` pass until phase 5. The docs app already imports only public entries
-(oxlint's `apps/docs/**` override).
+groups, with the phase that removes it (phase 5 for every entry left: phase 3 removed those of layers 0 to 2). The docs
+app already imports only public entries (oxlint's `apps/docs/**` override).
 
 ## LAY-06: No import cycles
 

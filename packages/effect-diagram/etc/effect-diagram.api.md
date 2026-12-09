@@ -76,6 +76,13 @@ const Actor: Schema.Struct<{
 const acyclic: (collection: string, field: string) => SchemaAST.Filter<unknown>;
 
 // @public
+const addNotes: <N extends {
+    readonly id: string;
+    readonly text: string;
+    readonly for?: string | undefined;
+}>(list: ReadonlyArray<N> | undefined, nodes: Array<NodeSpec>, edges: Array<EdgeSpec>, target: (id: string) => string | undefined, group?: (id: string | undefined) => string | undefined) => void;
+
+// @public
 const affects: (before: Look_3, after: Look_3) => "layout" | "redraw" | "paint" | "none";
 
 declare namespace Agent {
@@ -179,6 +186,15 @@ const ArchitectureDiagram_2: Codec_2<ArchitectureDiagram, unknown, never, never>
 
 // @public
 const arr: <T>(...xs: Array<T>) => Array<T>;
+
+// @public
+const arrange: (kids: ReadonlyMap<string, ReadonlyArray<Item_3>>, columns: ReadonlyMap<string, number | undefined>, stretch: boolean, p: Prepared, input?: readonly [number, number]) => Arranged;
+
+// @public
+interface Arranged {
+    readonly rules?: ReadonlyArray<Layout_2.Rule> | undefined;
+    readonly sizes?: ReadonlyMap<string, readonly [number, number]> | undefined;
+}
 
 // @public
 const arrow: (m: Look_2.Metrics, pts: ReadonlyArray<number>, r: number) => readonly [number[], number[]];
@@ -1746,6 +1762,9 @@ const draw: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions) => Effec
 const draw_2: (params: DrawParams) => Effect.Effect<DrawResult, never, Requirements>;
 
 // @public
+const draw_3: (spec: Spec_3, context: Context_2, arrange?: (p: Prepared) => Arranged, prepared?: Prepared) => Kernel_2.Run<Scene_4.Scene>;
+
+// @public
 interface Drawable<M> {
     readonly collections?: ReadonlyArray<Part_2.Keying> | undefined;
     readonly derive?: ((model: M) => M) | undefined;
@@ -2223,6 +2242,9 @@ const DrawResult: Schema.Union<readonly [Schema.Struct<{
 type DrawResult = typeof DrawResult.Type;
 
 // @public
+const DRAWS: ReadonlyArray<Look_2.Shaping>;
+
+// @public
 const drawTotal: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
@@ -2278,6 +2300,20 @@ const Edge_3: Schema.Struct<{
     length: Schema.optionalKey<Schema.Int>;
     class: Schema.optionalKey<Schema.String>;
 }>;
+
+// @public
+interface EdgeSpec extends PartSpec {
+    readonly from: string;
+    readonly fromLabel?: string | undefined;
+    readonly head: string;
+    readonly label?: string | undefined;
+    readonly length?: number | undefined;
+    readonly line: "solid" | "dotted" | "thick" | "invisible";
+    readonly part?: string | undefined;
+    readonly tail: string;
+    readonly to: string;
+    readonly toLabel?: string | undefined;
+}
 
 // @public
 interface Edit<M> {
@@ -2562,6 +2598,9 @@ const engines_20: ReadonlyArray<Layout_2.Engine>;
 
 // @public (undocumented)
 const engines_21: ReadonlyArray<Layout_2.Engine>;
+
+// @public
+const engines_22: ReadonlyArray<Layout_2.Engine>;
 
 // @public
 const engines_3: ReadonlyArray<Layout_2.Engine>;
@@ -3045,6 +3084,9 @@ const forms_32: ReadonlyArray<Fit_3.Form<Wardley>>;
 
 // @public
 const forms_33: ReadonlyArray<Fit_3.Form<XyChart>>;
+
+// @public
+const forms_34: ReadonlyArray<Form<unknown>>;
 
 // @public (undocumented)
 const forms_4: ReadonlyArray<Fit_3.Form<C4Diagram>>;
@@ -3699,6 +3741,13 @@ const groupFields: (collection: string) => {
 };
 
 // @public
+interface GroupSpec extends PartSpec {
+    readonly icon?: string | undefined;
+    readonly label?: string | undefined;
+    readonly parent?: string | undefined;
+}
+
+// @public
 interface Guide<out M = unknown> {
     // (undocumented)
     readonly avoid: string;
@@ -4003,12 +4052,27 @@ interface Item {
     readonly y: Span_2;
 }
 
+// @public
+const item: (key: string, grid: boolean, fill: boolean, span?: number) => Item_3;
+
 // @public (undocumented)
 const Item_2: Schema.Struct<{
     id: Schema.String;
     domain: Schema.String;
     text: Schema.String;
 }>;
+
+// @public
+interface Item_3 {
+    col: number;
+    readonly fill: boolean;
+    readonly grid: boolean;
+    h: number;
+    readonly key: string;
+    row: number;
+    span: number;
+    w: number;
+}
 
 // @public
 const joinLines: (text: string, more: (line: string) => boolean) => Array<Grammar_2.Line>;
@@ -4233,6 +4297,36 @@ declare namespace kit_Draw {
         targetsOf,
         honorsNone,
         nudge
+    }
+}
+
+declare namespace kit_Graph {
+    export {
+        draw_3 as draw,
+        DRAWS,
+        engines_22 as engines,
+        forms_34 as forms,
+        Arranged,
+        addNotes,
+        missingEnd,
+        omit,
+        TRIANGLE,
+        EdgeSpec,
+        GroupSpec,
+        NodeSpec,
+        PartSpec,
+        prepare,
+        Prepared,
+        Spec_3 as Spec,
+        needs
+    }
+}
+
+declare namespace kit_Grid {
+    export {
+        Item_3 as Item,
+        item,
+        arrange
     }
 }
 
@@ -5247,6 +5341,9 @@ const minItems: (n: number) => SchemaAST.Filter<readonly unknown[]>;
 const MINUTE: number;
 
 // @public
+const missingEnd: (problems: Array<Problem_2.Problem>, coll: string, key: string, fromMissing: boolean, singular: string, target: string) => [];
+
+// @public
 const mixMarks: (base: Scene_4.Mark, peers: ReadonlyArray<readonly [Scene_4.Mark, number]>, withTransform?: boolean) => Scene_4.Mark;
 
 // @public
@@ -5618,6 +5715,9 @@ interface Need {
 }
 
 // @public
+const needs: (p: Prepared) => Fit_3.Need;
+
+// @public
 type Nested = Mark_2 | Posed | (Open & {
     readonly children: ReadonlyArray<Nested>;
 });
@@ -5717,6 +5817,16 @@ const Node_7: Schema.Struct<{
 
 // @public
 const nodeIndex: (graph: Graph) => Map<string, number>;
+
+// @public
+interface NodeSpec extends PartSpec {
+    readonly figure?: readonly [number, number] | undefined;
+    readonly group?: string | undefined;
+    readonly label: string;
+    readonly link?: string | undefined;
+    readonly sections?: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> | undefined;
+    readonly shape: string;
+}
 
 // @public
 const nonEmpty: (d?: string) => Schema.String;
@@ -5829,6 +5939,9 @@ const og: Frame_4;
 
 // @public
 const oklch: (c: Rgba) => readonly [lightness: number, chroma: number, hue: number];
+
+// @public
+const omit: (problems: Array<Problem_2.Problem>, at: string, message: string) => [];
 
 // @public
 const onceHeader: <S extends {
@@ -6312,6 +6425,13 @@ const parts: (scene: Scene_3) => ReadonlyArray<{
     readonly box: Box_2;
 }>;
 
+// @public
+interface PartSpec {
+    readonly element: unknown;
+    readonly id: string;
+    readonly key: string;
+}
+
 declare namespace Patch {
     export {
         Operation,
@@ -6633,6 +6753,241 @@ type PosePreset_2 = Look_2.PosePreset;
 
 // @public
 const prefixes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(text: Stream.Stream<string, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn, Err, R | Text_3.TextMetrics>;
+
+// @public
+const prepare: (spec: Spec_3, context: Context_2) => {
+    spec: Spec_3;
+    look: Look_2.Look;
+    m: Look_2.Metrics;
+    room: number | undefined;
+    settings: Layout_2.Settings;
+    rail: boolean;
+    tb: boolean;
+    wrap: number;
+    measure: (text: string, font: Text_3.Font, maxWidth?: number) => Text_3.Box;
+    unit: (shape: string) => readonly SubPath[];
+    problems: {
+        readonly code: "clash" | "cycle" | "dangling-ref" | "duplicate-id" | "form-changed" | "lossy" | "low-contrast" | "missing-field" | "missing-image" | "moved-label" | "omitted" | "outside-safe-area" | "overflow" | "overlap" | "pin-against-flow" | "scrolls" | "series-too-close" | "small-target" | "small-text" | "split-group" | "syntax" | "text-floor" | "thinned-ticks" | "too-large" | "too-narrow" | "unhonored" | "unknown-effect" | "unknown-engine" | "unknown-field" | "unknown-marker" | "unknown-preset" | "unknown-shape" | "unmet" | "unsupported" | "wrapped" | "wrong-value" | `${string}/${string}`;
+        readonly severity: "error" | "info" | "warning";
+        readonly at: string;
+        readonly message: string;
+        readonly expected?: Json;
+        readonly fix?: readonly ({
+            readonly op: "add";
+            readonly path: string;
+            readonly value: Json;
+            readonly description?: string;
+        } | {
+            readonly op: "remove";
+            readonly path: string;
+            readonly description?: string;
+        } | {
+            readonly op: "replace";
+            readonly path: string;
+            readonly value: Json;
+            readonly description?: string;
+        })[];
+        readonly span?: {
+            readonly line: number;
+            readonly column: number;
+            readonly endLine: number;
+            readonly endColumn: number;
+        };
+        readonly related?: readonly string[];
+    }[];
+    say: (code: Problem_2.Code, at: string, message: string) => number;
+    nodes: {
+        key: string;
+        id: string;
+        element: unknown;
+        label: string;
+        group?: string | undefined;
+        link?: string | undefined;
+        sections?: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> | undefined;
+        figure?: readonly [number, number] | undefined;
+        s: {
+            readonly fill?: string;
+            readonly stroke?: string;
+            readonly strokeWidth?: number | "border" | "edge" | "emphasis" | "grid";
+            readonly dash?: readonly number[];
+            readonly opacity?: number;
+            readonly shape?: string;
+            readonly head?: string;
+            readonly tail?: string;
+            readonly icon?: string;
+            readonly hidden?: boolean;
+            readonly color?: string;
+            readonly effect?: string | readonly string[];
+            readonly blend?: Scene_4.BlendMode;
+            readonly size?: "body" | "caption" | "heading" | "label" | "title";
+            readonly weight?: 400 | 500 | 600 | 700;
+            readonly font?: "body" | "mono";
+        };
+        font: Font;
+        text: Text_3.Box;
+        shape: string;
+        w: number;
+        h: number;
+        cx: number;
+        cy: number;
+        rows: Text_3.Box[][][] | undefined;
+        rowFont: Font;
+        cols: number[];
+        bands: number[];
+        head: number;
+    }[];
+    edges: {
+        key: string;
+        id: string;
+        element: unknown;
+        from: string;
+        to: string;
+        label?: string | undefined;
+        line: "solid" | "dotted" | "thick" | "invisible";
+        head: string;
+        tail: string;
+        length?: number | undefined;
+        fromLabel?: string | undefined;
+        toLabel?: string | undefined;
+        part: string;
+        s: {
+            readonly fill?: string;
+            readonly stroke?: string;
+            readonly strokeWidth?: number | "border" | "edge" | "emphasis" | "grid";
+            readonly dash?: readonly number[];
+            readonly opacity?: number;
+            readonly shape?: string;
+            readonly head?: string;
+            readonly tail?: string;
+            readonly icon?: string;
+            readonly hidden?: boolean;
+            readonly color?: string;
+            readonly effect?: string | readonly string[];
+            readonly blend?: Scene_4.BlendMode;
+            readonly size?: "body" | "caption" | "heading" | "label" | "title";
+            readonly weight?: 400 | 500 | 600 | 700;
+            readonly font?: "body" | "mono";
+        };
+        font: Font;
+        text: Text_3.Box | undefined;
+        fromText: Text_3.Box | undefined;
+        toText: Text_3.Box | undefined;
+    }[];
+    groups: {
+        key: string;
+        id: string;
+        element: unknown;
+        label?: string | undefined;
+        parent?: string | undefined;
+        icon?: string | undefined;
+        s: {
+            readonly fill?: string;
+            readonly stroke?: string;
+            readonly strokeWidth?: number | "border" | "edge" | "emphasis" | "grid";
+            readonly dash?: readonly number[];
+            readonly opacity?: number;
+            readonly shape?: string;
+            readonly head?: string;
+            readonly tail?: string;
+            readonly icon?: string;
+            readonly hidden?: boolean;
+            readonly color?: string;
+            readonly effect?: string | readonly string[];
+            readonly blend?: Scene_4.BlendMode;
+            readonly size?: "body" | "caption" | "heading" | "label" | "title";
+            readonly weight?: 400 | 500 | 600 | 700;
+            readonly font?: "body" | "mono";
+        };
+        font: Font;
+        text: Text_3.Box | undefined;
+    }[];
+    numbered: EdgeSpec[];
+    edgeFont: (e: EdgeSpec) => Font;
+    nudges: {
+        i: number;
+        dx: number;
+        dy: number;
+        keys: string[];
+    }[];
+    graph: Layout_2.Graph;
+    picked: {
+        readonly engine: Layout_2.Engine;
+        readonly problems: ReadonlyArray<Problem_2.Problem>;
+    };
+    engines: readonly Layout_2.Engine[];
+    spacing: {
+        node: number;
+        rank: number;
+        edge: number;
+    };
+    margin: number;
+    titleFont: Font;
+    title: Text_3.Box | undefined;
+    top: number;
+    pathOf: (shape: string) => string;
+    ruleAt: Map<{
+        readonly _tag: "Distribute";
+        readonly targets: Layout_2.Targets;
+        readonly axis: "x" | "y";
+    } | {
+        readonly _tag: "Gap";
+        readonly from: string;
+        readonly to: string;
+        readonly axis: "x" | "y";
+        readonly min: number;
+    } | {
+        readonly _tag: "Rank";
+        readonly targets: Layout_2.Targets;
+        readonly rank: "first" | "last" | "same";
+    } | {
+        readonly _tag: "Align";
+        readonly targets: Layout_2.Targets;
+        readonly axis: "x" | "y";
+        readonly at?: "center" | "end" | "start";
+    } | {
+        readonly _tag: "Group";
+        readonly group: string;
+        readonly direction?: "BT" | "LR" | "RL" | "TB";
+        readonly engine?: string;
+        readonly gap?: number;
+    } | {
+        readonly _tag: "Near";
+        readonly targets: Layout_2.Targets;
+        readonly gap?: number;
+    } | {
+        readonly _tag: "Nudge";
+        readonly targets: Layout_2.Targets;
+        readonly dx?: number;
+        readonly dy?: number;
+    } | {
+        readonly _tag: "Order";
+        readonly targets: Layout_2.Targets;
+        readonly axis?: "across" | "flow";
+        readonly by?: string;
+    } | {
+        readonly _tag: "Pin";
+        readonly part: string;
+        readonly x?: number;
+        readonly y?: number;
+        readonly form?: string;
+    } | {
+        readonly _tag: "Port";
+        readonly lines: Layout_2.Targets;
+        readonly end: "both" | "from" | "to";
+        readonly side: "after" | "before" | "bottom" | "end" | "left" | "right" | "start" | "top";
+        readonly order?: number;
+    } | {
+        readonly _tag: "Size";
+        readonly targets: Layout_2.Targets;
+        readonly width?: number;
+        readonly height?: number;
+        readonly minWidth?: number;
+        readonly aspect?: number;
+    }, number>;
+};
+
+// @public
+type Prepared = Prep;
 
 // @public
 type Preset = PresetName | (string & {}) | PosePreset;
@@ -8115,6 +8470,20 @@ interface Spec<M> extends Pipeable.Pipeable {
 // @public
 type Spec_2<M, S = M> = ModelSpec<M> | StateSpec<M, S>;
 
+// @public
+interface Spec_3 {
+    readonly description: string;
+    readonly edges: ReadonlyArray<EdgeSpec>;
+    readonly groups: ReadonlyArray<GroupSpec>;
+    readonly markers?: Readonly<Record<string, Look_2.MarkerDef>> | undefined;
+    readonly narrow?: number | undefined;
+    readonly nodes: ReadonlyArray<NodeSpec>;
+    readonly problems?: ReadonlyArray<Problem_2.Problem> | undefined;
+    readonly shapes?: Readonly<Record<string, Look_2.ShapeDef>> | undefined;
+    readonly title: string | undefined;
+    readonly type: string;
+}
+
 // @public (undocumented)
 const Specification: Schema.Struct<{
     frame: Schema.String;
@@ -9233,6 +9602,13 @@ interface TreeView extends M.Of<typeof _Model_28> {
 
 // @public (undocumented)
 const TreeView_2: Codec_2<TreeView, unknown, never, never> & Diagram_2.Members<TreeView>;
+
+// @public
+const TRIANGLE: {
+    readonly path: "M0 0L1 0.5L0 1Z";
+    readonly size: 10;
+    readonly filled: false;
+};
 
 // @public
 const trim: (outline: Outline, from: number, to: number) => Outline;

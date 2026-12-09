@@ -21,7 +21,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Needs from "../../internal/kits/needs.ts"
+import * as Kit from "../../kit/Graph.ts"
 import * as Layout from "../../Layout.ts"
 import { drawingOf, DRAWS, known, needsOf } from "./drawing.ts"
 import type { Flowchart } from "./model.ts"
@@ -29,7 +29,7 @@ import type { Flowchart } from "./model.ts"
 export const drawing: Diagram.Drawing<Flowchart> = /*#__PURE__*/ drawingOf("flowchart", known)
 
 /** Each form but the last says what it needs from its measured parts before layout, so one that cannot fit is not laid out. */
-const needs = /*#__PURE__*/ needsOf("flowchart", Needs.needs)
+const needs = /*#__PURE__*/ needsOf("flowchart", Kit.needs)
 
 export const forms: ReadonlyArray<Fit.Form<Flowchart>> = [
   { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }), needs },

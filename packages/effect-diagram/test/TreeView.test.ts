@@ -27,7 +27,9 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
         "patchInverse",
         "contrast",
         "layoutHonest",
-        "nearStill"
+        "nearStill",
+        "groupsCompose",
+        "reducedCuts"
       ])
       expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
     }))

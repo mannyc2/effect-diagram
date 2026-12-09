@@ -17,9 +17,8 @@ import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Agent from "../Agent.ts"
 import type * as Diagram from "../Diagram.ts"
-import { problem } from "../internal/model/problem.ts"
 import type * as Patch from "../Patch.ts"
-import type * as Problem from "../Problem.ts"
+import * as Problem from "../Problem.ts"
 import type { TestSession } from "./session.ts"
 
 /** What the page did with a proposal. */
@@ -50,7 +49,7 @@ export interface TestAgent {
  * @stability unstable
  */
 export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
-  const encode = Schema.encodeSync(diagram)
+  const encode = Schema.encodeEffect(diagram)
   return (
     session: TestSession<M>,
     options?: { readonly name?: string | undefined }
@@ -62,9 +61,12 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
       let seen = 0
       return {
         verbs,
-        look: Effect.map(session.state, (s) => {
+        look: Effect.gen(function*() {
+          const s = yield* session.state
           seen = s.version
-          return { ref: refs.put({ type: diagram.name, model: encode(s.model) }), version: s.version }
+          // The board's model is valid, so it encodes.
+          const model = yield* Effect.orDie(encode(s.model))
+          return { ref: refs.put({ type: diagram.name, model }), version: s.version }
         }),
         propose: (patch, base) =>
           Effect.gen(function*() {
@@ -76,7 +78,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
             const problems: ReadonlyArray<Problem.Problem> = !reason
               ? []
               : reason._tag === "TooLarge"
-              ? [problem("too-large", "", `past the budget of ${reason.max} ${reason.limit}`)]
+              ? [Problem.make("too-large", "", `past the budget of ${reason.max} ${reason.limit}`)]
               : reason.problems
             return { ok, version, problems }
           })

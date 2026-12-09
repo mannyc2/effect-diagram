@@ -107,8 +107,11 @@ export class Asserts<M, E = M> {
       verifyEffect: (options?: Testing.LawOptions): Effect.Effect<void, never, Text.TextMetrics> =>
         Testing.laws(diagram, options).pipe(
           Effect.map((results) => {
+            // A law that fails says the token that checks its shrunk model again: `{ replay }` in the options.
             deepStrictEqual(
-              results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`),
+              results.filter((r) => !r.ok).map((r) =>
+                `${r.law}: ${r.message}${r.replay === undefined ? "" : ` (replay ${r.replay})`}`
+              ),
               []
             )
           })

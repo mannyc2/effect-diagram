@@ -14,7 +14,9 @@ describe("the toy type", () => {
         "patchInverse",
         "contrast",
         "layoutHonest",
-        "nearStill"
+        "nearStill",
+        "groupsCompose",
+        "reducedCuts"
       ])
       for (const r of results) expect(r, `${r.law}: ${r.message}`).toMatchObject({ ok: true })
     }).pipe(Effect.provide(Testing.fixedText())))

@@ -50,6 +50,6 @@ export const make = (
       scene,
       advance: (ms) => Effect.andThen(TestClock.adjust(ms), scene),
       done: Effect.sync(() => fiber.pollUnsafe() !== undefined),
-      frames: Effect.sync(() => shown)
+      frames: Effect.succeed(shown)
     }
   })

@@ -674,6 +674,9 @@ interface C4Diagram extends M.Of<typeof _Model_4> {
 const C4Diagram_2: Codec_2<C4Diagram, unknown, never, never> & Diagram_2.Members<C4Diagram>;
 
 // @public
+const cameraText: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 interface Capabilities {
     // (undocumented)
     readonly services: ReadonlyArray<Capability>;
@@ -3841,6 +3844,9 @@ const groupFields: (collection: string) => {
 };
 
 // @public
+const groupsCompose: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 interface GroupSpec extends PartSpec {
     readonly icon?: string | undefined;
     readonly label?: string | undefined;
@@ -4598,15 +4604,14 @@ declare namespace kit_Tree {
     }
 }
 
-// @public (undocumented)
+// @public
 interface LawOptions {
     readonly drawn?: ((part: Part_2.Ref, model: unknown) => boolean) | undefined;
-    // (undocumented)
     readonly look?: Look_2.Look | undefined;
     readonly models?: ReadonlyArray<unknown> | undefined;
-    // (undocumented)
+    readonly replay?: string | undefined;
     readonly runs?: number | undefined;
-    // (undocumented)
+    readonly seed?: number | undefined;
     readonly widths?: ReadonlyArray<number> | undefined;
 }
 
@@ -4620,6 +4625,7 @@ interface LawResult {
     readonly message?: string | undefined;
     // (undocumented)
     readonly ok: boolean;
+    readonly replay?: string | undefined;
 }
 
 // @public
@@ -6386,6 +6392,9 @@ interface Paint {
 const paint_2: (scene: Scene_2.Scene, styles: Rules.Resolved, look: Look_3, draws: ReadonlyArray<keyof Style>) => Scene_2.Scene;
 
 // @public
+const paintOnly: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 interface Paints {
     readonly onFill: (fill: string) => readonly [token: string, swatch?: Scene_4.Swatch];
     readonly outline: (fill: string) => Scene_4.Paint;
@@ -7448,6 +7457,9 @@ const reduced: {
         readonly fade?: number | undefined;
     }): Timeline;
 };
+
+// @public
+const reducedCuts: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
 const ReducerConcat: Reducer.Reducer<Patch_4>;
@@ -9284,24 +9296,28 @@ declare namespace testing {
     export {
         LawResult,
         TestSession,
-        TestTextMetrics,
         fixedText,
+        TestTextMetrics,
         arbitrary,
         LawOptions,
         drawTotal,
         fitSound,
-        roundTrip,
-        patchInverse,
-        layoutHonest,
         nearStill,
-        contrast_2 as contrast,
+        corpus,
+        patchInverse,
+        roundTrip,
         geometry,
+        layoutHonest,
+        contrast_2 as contrast,
+        paintOnly,
+        groupsCompose,
+        cameraText,
+        reducedCuts,
         TestMotion,
         Edit,
         edits,
         snapshot,
         laws,
-        corpus,
         dragFeel
     }
 }

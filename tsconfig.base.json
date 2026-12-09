@@ -165,10 +165,12 @@
           {
             // Tests, the gates and the yardstick are not the library: they read files, time things and print. They
             // drive and weigh the views, so they import effect/ui, experimental since Effect 4.2.1, and the views built
-            // on it (effect-diagram/ui, tagged experimental for it).
+            // on it (effect-diagram/ui, tagged experimental for it). effect/encoding/Xml is the oracle that decodes every
+            // corpus drawing's SVG (test/SvgXml.test.ts: well-formed, unique ids, every reference resolves); the library
+            // never imports it, since it writes SVG with its own writer.
             "include": ["**/test/**/*.ts", "**/bench/**/*.ts", "**/vitest.config.ts"],
             "options": {
-              "allowedExperimentalApis": ["effect/ui", "effect-diagram/ui"],
+              "allowedExperimentalApis": ["effect/ui", "effect-diagram/ui", "effect/encoding/Xml"],
               "diagnosticSeverity": {
                 "nodeBuiltinImport": "off",
                 "processEnv": "off",

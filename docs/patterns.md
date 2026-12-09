@@ -251,7 +251,8 @@ and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types,
 then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5), then `pie`, `xychart`, `radar`, `quadrant`,
 `sankey` and `venn` (phase 5e.6), then `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and
 `kanban` (phase 5e.7), then `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow`
-(phase 5e.8): every type. Of layer 5, `agent` (phase 5f.1), `cli` (phase 5f.2) and `board` (phase 5f.4) have joined.
+(phase 5e.8): every type. Of layer 5, `agent` (phase 5f.1), `cli` (phase 5f.2), `testing` (phase 5f.3) and `board`
+(phase 5f.4) have joined: every group.
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 

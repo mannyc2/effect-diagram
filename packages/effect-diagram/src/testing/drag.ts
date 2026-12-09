@@ -4,7 +4,10 @@
  * slower than the pointer moves. The laws are checked on every frame of the plain core, the code the engine runs;
  * `escape` runs the engine itself.
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Diagram from "../Diagram.ts"
 import type * as Drag from "../Drag.ts"
@@ -15,10 +18,12 @@ import * as Match from "../internal/drag/match.ts"
 import * as Memory from "../internal/drag/memory.ts"
 import * as Nodes from "../internal/drag/nodes.ts"
 import * as View from "../internal/drag/view.ts"
+import { failed, samples } from "../internal/testing/run.ts"
 import * as Part from "../Part.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
 import type { LawResult } from "./law.ts"
+import type { LawOptions } from "./models.ts"
 
 type Point = Scene.Point
 type Law = "reach" | "still" | "small" | "follow" | "blend" | "order" | "escape"
@@ -74,7 +79,7 @@ const blendAt = <M>(m: Memory.Memory<M>, p: Point): Scene.Scene | undefined => {
   const a = Match.decide(m, p, false).active
   const weights = a._tag === "Blended" ? a.weights : []
   return View.blend(
-    weights.flatMap(([l, w]) => {
+    Array.flatMap(weights, ([l, w]) => {
       const sc = Memory.leafScene(l)
       return sc === undefined ? [] : [[sc, w] as const]
     })
@@ -83,7 +88,7 @@ const blendAt = <M>(m: Memory.Memory<M>, p: Point): Scene.Scene | undefined => {
 
 const maxMove = (a: Scene.Scene | undefined, b: Scene.Scene | undefined, part: string): number => {
   if (!a || !b) return 0
-  const was = new Map(a.marks.map((mk) => [mk.id, mk] as const))
+  const was = new Map(Array.map(a.marks, (mk) => [mk.id, mk] as const))
   let most = 0
   for (const mk of b.marks) {
     const o = was.get(mk.id)
@@ -114,7 +119,7 @@ const checkSmall = <M>(
   s: number
 ) => {
   counts.small++
-  m.list.forEach((l, i) => {
+  Array.forEach(m.list, (l, i) => {
     const e0 = step.eff[i]
     const e1 = leafEff(l)
     if (l.blended && e0 && e1 && Memory.hyp(e0, e1) > s + EPS) {
@@ -125,14 +130,16 @@ const checkSmall = <M>(
   if (shownKey(m) === step.was || a._tag !== "Leaf") return
   const now = a.leaf
   if (m.shown.far !== step.farWas) {
-    const [g, gap] = [Math.min(...step.gaps), root._tag === "WhenFar" ? root.gap : 48]
+    const [g, gap] = [Number.ReducerMin.combineAll(step.gaps), root._tag === "WhenFar" ? root.gap : 48]
     if (g !== Infinity && Math.abs(g - gap) > 2 * s + EPS) fail("small", { at: step.p, whenFar: g })
     return
   }
   const old = step.was === undefined ? undefined : m.leaves.get(step.was)
   if (!old || old.geom._tag === "Zone" || now.geom._tag === "Zone") return
   const margin = (step.gaps[m.list.indexOf(old)] ?? Infinity) - (step.gaps[m.list.indexOf(now)] ?? Infinity)
-  if (margin < sigma - EPS || margin > sigma + 4 * s + EPS) {
+  // Two infinite gaps leave no margin (Infinity - Infinity is NaN), and between counts NaN as out of range.
+  if (globalThis.Number.isNaN(margin)) return
+  if (!Number.between(margin, { minimum: sigma - EPS, maximum: sigma + 4 * s + EPS })) {
     fail("small", { at: step.p, from: old.key, to: now.key, margin, step: s })
   }
 }
@@ -142,17 +149,19 @@ const checkSmooth = <M>(counts: Tally["counts"], fail: Fail, m: Memory.Memory<M>
   const a = m.shown.active
   if (a._tag === "Blended" && a.weights.length >= 2 && s > 0) {
     counts.blend++
-    const scenes = Array.from(
-      { length: 9 },
-      (_, k) => blendAt(m, { x: from.x + ((p.x - from.x) * k) / 8, y: from.y + ((p.y - from.y) * k) / 8 })
+    const scenes = Array.makeBy(
+      9,
+      (k) => blendAt(m, { x: from.x + ((p.x - from.x) * k) / 8, y: from.y + ((p.y - from.y) * k) / 8 })
     )
-    const moves = scenes.slice(1).map((sc, k) => maxMove(scenes[k], sc, m.part))
-    if (Math.max(...moves) > (3 / 8) * moves.reduce((acc, b) => acc + b, 0) + 0.5) fail("blend", { moves, step: s })
+    const moves = Array.map(scenes.slice(1), (sc, k) => maxMove(scenes[k], sc, m.part))
+    if (Number.ReducerMax.combineAll(moves) > (3 / 8) * Number.sumAll(moves) + 0.5) {
+      fail("blend", { moves, step: s })
+    }
   }
   if (a._tag !== "Vary") return
   const v = a.vary
   if (!v.scene || v.sceneParams !== v.params || v.node.params.length < 2) return
-  if (v.node.constraint && !v.node.constraint(v.params).every((c) => c < -1e-6)) return
+  if (v.node.constraint && !Array.every(v.node.constraint(v.params), (c) => c < -1e-6)) return
   counts.follow++
   const g = Memory.grabIn(v.scene, Memory.partAfter(m.part, v.choice), m.grab)
   if (!g || Memory.hyp(g, p) > 1) fail("follow", { at: p, grab: g })
@@ -170,7 +179,7 @@ const checkStill = <M>(
   counts.still++
   const again = Match.decide(m, m.pointer, false).active
   const cur = m.shown.active
-  const blendMoved = m.list.some((l, i) => l.blended && eff[i] !== undefined && leafEff(l) !== eff[i])
+  const blendMoved = Array.some(m.list, (l, i) => l.blended && eff[i] !== undefined && leafEff(l) !== eff[i])
   const sameActive = cur._tag === again._tag && (
     cur._tag === "Empty" ||
     (cur._tag === "Leaf" && again._tag === "Leaf" && cur.leaf === again.leaf) ||
@@ -198,7 +207,7 @@ const runOne = <M, E>(
     const scene = (yield* Diagram.draw(diagram)(model)).scene
     const parts = [...Memory.mainMarks(scene).keys()]
     const key = parts[Math.floor(rng() * parts.length)]
-    const isEdge = key !== undefined && Catalog.hasEnds(target.catalog, key.slice(0, key.indexOf("/")))
+    const isEdge = key !== undefined && Catalog.hasEnds(target.catalog, String.split(key, "/")[0])
     const at = key === undefined
       ? undefined
       : Memory.grabIn(
@@ -238,12 +247,12 @@ const runOne = <M, E>(
           const [was, farWas, eff, from, before] = [
             shownKey(m),
             m.shown.far,
-            m.list.map(leafEff),
+            Array.map(m.list, leafEff),
             m.pointer,
             View.frame(m).scene
           ]
           if (p && Match.glide(m, p)) m.shown = Match.decide(m, p, true)
-          const gaps = m.list.map((l) => Match.gapOf(l, m.pointer))
+          const gaps = Array.map(m.list, (l) => Match.gapOf(l, m.pointer))
           if (p) {
             Match.adoptPending(m)
             for (const v of m.varies.values()) {
@@ -260,7 +269,7 @@ const runOne = <M, E>(
           const landing = rate >= 1 ? (p ? (rng() < 0.5 ? 1 : 0) : 1 + Math.floor(rng() * 2)) : rng() < rate ? 1 : 0
           for (let k = 0; k < landing; k++) {
             const job = Land.next(m)
-            const open = m.list.filter((l) => !Memory.isDrawn(l) && !Memory.isBad(l))
+            const open = Array.filter(m.list, (l) => !Memory.isDrawn(l) && !Memory.isBad(l))
             const leaf = order === "nearest"
               ? (job && "leaf" in job ? job.leaf : undefined)
               : open[Math.floor(rng() * open.length)]
@@ -270,17 +279,17 @@ const runOne = <M, E>(
         }
       })
     const m = press()
-    const aims = m.list.flatMap((l) => {
+    const aims = Array.flatMap(m.list, (l) => {
       const e = leafEff(l)
       return e ? [e] : []
     })
-    const wander = [0, 1, 2].map(() => ({ x: at.x + (rng() - 0.5) * 300, y: at.y + (rng() - 0.5) * 300 }))
+    const wander = Array.map([0, 1, 2], () => ({ x: at.x + (rng() - 0.5) * 300, y: at.y + (rng() - 0.5) * 300 }))
     const path = pathOf(rng, at, [...aims, ...wander], 400)
     const regime = n % 3
     yield* drive(m, path, regime === 1 ? "random" : "nearest", regime === 2 ? 0.1 : 1, true)
     t.counts.reach++
     const drop = View.frame(m).choice
-    const known = !drop || m.shown.active._tag === "Vary" || Nodes.reach(root).some((c) => c.key === drop.key)
+    const known = !drop || m.shown.active._tag === "Vary" || Array.some(Nodes.reach(root), (c) => c.key === drop.key)
     if (drop && (!known || !check(model, drop.patch))) fail("reach", { drop: drop.key, known })
     const checkOrder = () =>
       Effect.gen(function*() {
@@ -297,7 +306,7 @@ const runOne = <M, E>(
         for (let k = 0; k < 2000 && !(View.frame(m).settled && View.frame(b).settled); k++) {
           both({ x: c.x + 10 * Math.cos(k / 5), y: c.y + 10 * Math.sin(k / 5) })
         }
-        const targets = m.list.flatMap((l) => {
+        const targets = Array.flatMap(m.list, (l) => {
           const pt = leafTarget(l)
           return pt && leafOk(l) ? [pt] : []
         })
@@ -307,7 +316,9 @@ const runOne = <M, E>(
           p = d <= 2 ? goal : { x: p.x + (2 * (goal.x - p.x)) / d, y: p.y + (2 * (goal.y - p.y)) / d }
           both(p)
         }
-        const gaps = m.list.map((l) => Match.gapOf(l, goal)).filter((g) => g !== Infinity).sort((x, y) => x - y)
+        const gaps = Array.filter(Array.map(m.list, (l) => Match.gapOf(l, goal)), (g) => g !== Infinity).sort(
+          Number.Order
+        )
         if (
           !View.frame(m).settled || !View.frame(b).settled ||
           (gaps.length >= 2 && (gaps[1] ?? 0) - (gaps[0] ?? 0) <= sigma)
@@ -327,10 +338,10 @@ const runOne = <M, E>(
         }
         yield* session.cancel
         const frame = yield* SubscriptionRef.get(session.frame)
-        const drawn = session.memory().list.filter(Memory.isDrawn).length
+        const drawn = Array.filter(session.memory().list, Memory.isDrawn).length
         for (let k = 0; k < 20; k++) yield* Effect.yieldNow
         t.counts.escape++
-        const after = session.memory().list.filter(Memory.isDrawn).length
+        const after = Array.filter(session.memory().list, Memory.isDrawn).length
         if (frame.choice !== undefined || frame.scene !== scene || after !== drawn) {
           fail("escape", { choice: frame.choice?.key, sameScene: frame.scene === scene, drawn, after })
         }
@@ -357,10 +368,29 @@ export const feel = <M, E>(
       const model = models[n % models.length]
       if (model !== undefined) yield* runOne(t, diagram, target, model, n, rng, check, options?.drag)
     }
-    return LAWS.map((law) => {
+    return Array.map(LAWS, (law) => {
       const example = t.fails[law]
       return example === undefined
         ? { law, ok: true, checked: t.counts[law] }
         : { law, ok: false, checked: t.counts[law], counterexample: example, message: `${law} failed` }
     })
   })
+
+/**
+ * The feel laws of a type's drags (U-drag-algebra), by a drag fuzzer with no browser: random parts of random models,
+ * pointer paths in steps of at most 2 px, pauses, and renders landing nearest first, in random orders and slower
+ * than the pointer. One result per law: `reach`, `still`, `small`, `follow`, `blend`, `order` and `escape`. The
+ * fuzzer plays its models in turn on one random walk, so it samples them (`runs`, 12 unless given) rather than
+ * checking each alone.
+ */
+export const dragFeel = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions & { readonly drag?: Drag.Override<M> | undefined }
+): Effect.Effect<ReadonlyArray<LawResult>, never, Text.TextMetrics> =>
+  Effect.flatMap(
+    Effect.mapError(
+      samples(diagram, { ...options, runs: options?.runs ?? 12 }),
+      (e) => `could draw only ${e.generated} models, ${e.discards} discarded (seed ${e.seed})`
+    ),
+    (models) => feel(diagram, models, { runs: Math.max(24, models.length), drag: options?.drag })
+  ).pipe(Effect.catch((why) => Effect.succeed([failed("dragFeel", undefined, why)])))

@@ -5,6 +5,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
+import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
@@ -68,6 +69,44 @@ const Drifts = Diagram.make(Model, {
       context.previous === undefined
         ? scene
         : { ...scene, marks: scene.marks.map((m) => (m._tag === "Rect" ? { ...m, x: m.x + 1 } : m)) })
+})
+
+/** groupsCompose's mutant: the drawing puts its marks in a group it does not draw, so no group around it holds them. */
+const LostGroup = Diagram.make(Model, {
+  ...options,
+  name: "toy-lost-group",
+  drawing: (model, context) =>
+    Kernel.map(drawing(model, context), (scene) => ({
+      ...scene,
+      marks: scene.marks.map((m) => ({ ...m, group: "nowhere" }))
+    }))
+})
+
+/** paintOnly's mutant: in any accent but the standard look's, the drawing leaves its first mark out. */
+const AccentShy = Diagram.make(Model, {
+  ...options,
+  name: "toy-accent-shy",
+  drawing: (model, context) =>
+    Kernel.map(
+      drawing(model, context),
+      (scene) =>
+        context.look.light.accent === Look.standard.light.accent ? scene : { ...scene, marks: scene.marks.slice(1) }
+    )
+})
+
+/**
+ * reducedCuts' mutant: the drawing sits in a group its node count moves, so a mark that fades out is drawn where the
+ * next drawing's group is, not where it was.
+ */
+const Shifts = Diagram.make(Model, {
+  ...options,
+  name: "toy-shifts",
+  drawing: (model, context) =>
+    Kernel.map(drawing(model, context), (scene) => ({
+      ...scene,
+      groups: [...(scene.groups ?? []), { id: "all", transform: [1, 0, 0, 1, 40 * model.nodes.length, 0] as const }],
+      marks: scene.marks.map((m) => (m.group === undefined ? { ...m, group: "all" } : m))
+    }))
 })
 
 /** patchInverse's mutant: a node's label is trimmed when it decodes, so an inverse cannot put the spaces back. */
@@ -136,6 +175,15 @@ describe("each law fails on a planted mutation", () => {
 
   it.effect("patchInverse: a label that trims when it decodes", () =>
     Testing.patchInverse(TrimsLabels).pipe(Effect.flatMap(fails)))
+
+  it.effect("groupsCompose: a drawing whose marks name a group it does not draw", () =>
+    Testing.groupsCompose(LostGroup).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+
+  it.effect("paintOnly: a drawing that leaves a mark out in another accent", () =>
+    Testing.paintOnly(AccentShy).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+
+  it.effect("reducedCuts: a drawing whose group moves with its model, so what fades out jumps", () =>
+    Testing.reducedCuts(Shifts).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("roundTrip: a writer that drops the last edge", () =>
     Testing.roundTrip(DropsLastEdge, Testing.arbitrary(Diagram.make(Model, options))).pipe(Effect.flatMap(fails)))

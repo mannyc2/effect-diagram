@@ -1,0 +1,190 @@
+/**
+ * What the laws share, and no user calls: a law run as a property (`Arbitrary.checkEffect`, so a failure shrinks to
+ * the smallest model that still fails and comes with a token that replays it), a failure's result, and the checks
+ * every drawing law makes (a drawing that threw, a problem whose code its type does not list).
+ */
+import * as Arbitrary from "effect/Arbitrary"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import * as Diagram from "../../Diagram.ts"
+import * as Problem from "../../Problem.ts"
+import type { LawResult } from "../../testing/law.ts"
+import { arbitrary, type LawOptions } from "../../testing/models.ts"
+
+/** The models a law checks before any it draws: those given, salvaged, else the type's guide example if it decodes. */
+export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined): ReadonlyArray<M> => {
+  if (options?.models !== undefined) return Array.map(options.models, (m) => Diagram.salvage(diagram)(m).model)
+  const example = diagram.guide.example
+  return Schema.is(diagram)(example) ? [example] : []
+}
+
+/**
+ * The guide example and `runs` models drawn at size 8, for the drag fuzzer, which plays them in turn rather than
+ * checking each on its own: the models given in their place.
+ */
+export const samples = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options: LawOptions | undefined
+): Effect.Effect<ReadonlyArray<M>, Arbitrary.SampleError> => {
+  const first = given(diagram, options)
+  if (options?.models !== undefined) return Effect.succeed(first)
+  return Effect.map(
+    Arbitrary.sampleEffect(arbitrary(diagram), { count: options?.runs ?? 50, seed: options?.seed ?? 1, size: 8 }),
+    (models) => [...first, ...models]
+  )
+}
+
+/** Why a model breaks a law: the counterexample to report (the model, and where in it), and why. */
+export interface Broken {
+  readonly at: unknown
+  readonly message: string
+}
+
+/** A law on one model: it holds, or it fails with why. */
+export type Holds<A, R> = (model: A) => Effect.Effect<void, Broken, R>
+
+/** A law's failure, as its result reports it. */
+export const failed = (law: string, counterexample: unknown, message: string): LawResult => ({
+  law,
+  ok: false,
+  counterexample,
+  message
+})
+
+/** Breaks a law at `at`, for `message`. */
+export const broken = (at: unknown, message: string): Effect.Effect<never, Broken> => Effect.fail({ at, message })
+
+/** A thrown value in one line. */
+export const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : globalThis.String(e))
+
+/** A law that throws on a model fails on it, so a throw shrinks as any failure does (as `@effect/vitest`'s do). */
+const total = <A, R>(holds: Holds<A, R>) => (model: A): Effect.Effect<boolean, Broken, R> =>
+  Effect.as(
+    Effect.catchDefect(Effect.suspend(() => holds(model)), (e) => broken(model, `threw ${thrown(e)}`)),
+    true
+  )
+
+/** A check's outcome as a law's result: its shrunk counterexample, why, and the token that replays it. */
+const resultOf = <A>(law: string, r: Arbitrary.CheckResult<A, Broken>): LawResult =>
+  Match.valueTags(r, {
+    Passed: (): LawResult => ({ law, ok: true }),
+    Falsified: (f): LawResult => {
+      const why = f.failure._tag === "PropertyError"
+        ? f.failure.error
+        : { at: f.shrunkInput, message: "returned false" }
+      return { ...failed(law, why.at, why.message), replay: f.replay }
+    },
+    Exhausted: (e): LawResult => failed(law, undefined, Arbitrary.formatCheckFailure(e) ?? "exhausted"),
+    ReplayMismatch: (m): LawResult => failed(law, undefined, Arbitrary.formatCheckFailure(m) ?? "replay failed")
+  })
+
+/**
+ * A law as a property: `first` checked in order, then `runs` models from `models` (50 unless given, from `seed`, 1
+ * unless given, growing to size 8) through `Arbitrary.checkEffect`. A `replay` token checks only the model it names.
+ */
+export const check = <A, R>(
+  law: string,
+  models: Arbitrary.Arbitrary<A> | undefined,
+  first: ReadonlyArray<A>,
+  holds: Holds<A, R>,
+  options: LawOptions | undefined
+): Effect.Effect<LawResult, never, R> =>
+  Effect.gen(function*() {
+    const property = total(holds)
+    if (options?.replay === undefined) {
+      for (const model of first) {
+        const r = yield* Effect.result(property(model))
+        if (Result.isFailure(r)) return failed(law, r.failure.at, r.failure.message)
+      }
+    }
+    if (models === undefined) return { law, ok: true }
+    const runs = options?.runs ?? 50
+    if (runs <= 0 && options?.replay === undefined) return { law, ok: true }
+    return resultOf(
+      law,
+      yield* Arbitrary.checkEffect(models, property, {
+        runs,
+        seed: options?.seed ?? 1,
+        size: 8,
+        replay: options?.replay
+      })
+    )
+  })
+
+/**
+ * A law over a type's models: those given (`LawOptions.models`), salvaged; else its guide example, then the models
+ * `arbitrary` draws.
+ */
+export const overModels = <M, E, R>(
+  law: string,
+  diagram: Diagram.Diagram<M, E>,
+  holds: Holds<M, R>,
+  options: LawOptions | undefined
+): Effect.Effect<LawResult, never, R> =>
+  check(law, options?.models === undefined ? arbitrary(diagram) : undefined, given(diagram, options), holds, options)
+
+/**
+ * A law over a type's models, each with a value `extra` draws (a look, a zoom, a group): the models `overModels`
+ * checks first, each with `first`, then the pairs drawn.
+ */
+export const overModelsWith = <M, E, A, R>(
+  law: string,
+  diagram: Diagram.Diagram<M, E>,
+  extra: Arbitrary.Arbitrary<A>,
+  first: A,
+  holds: Holds<readonly [M, A], R>,
+  options: LawOptions | undefined
+): Effect.Effect<LawResult, never, R> =>
+  check<readonly [M, A], R>(
+    law,
+    options?.models === undefined ? Arbitrary.all([arbitrary(diagram), extra]) : undefined,
+    Array.map(given(diagram, options), (model) => [model, first] as const),
+    holds,
+    options
+  )
+
+/** A failure's problems in one line. */
+export const explain = (e: Problem.DiagramError): string =>
+  e.reason._tag === "TooLarge"
+    ? `${e.reason.actual} ${e.reason.limit}, past ${e.reason.max}`
+    : Array.join(Array.map(e.reason.problems, (p) => `${p.code} at ${p.at || "/"}: ${p.message}`), "; ")
+
+/** What a door reports for a drawing that threw. */
+export const threw = (p: Problem.Problem): boolean => p.code === "omitted" && p.severity === "error"
+const allowed = (p: Problem.Problem, writing: boolean) =>
+  threw(p) || (writing && p.code === "unsupported" && p.severity === "error")
+
+/**
+ * The first problem whose code is neither one of the built-in codes nor one the type declares in its `codes`, or that
+ * comes at another severity than its code's row: a type raises only codes the docs, the agent guide and `guide` can
+ * list, each at its row's severity. Exempts only the two declared refusals that carry a warning code at `error`:
+ * `unsupported` from a write refusal (`writing: true`, e.g. `Mermaid.write`) and `omitted` from a drawing that threw.
+ */
+export const undeclared = <M, E>(diagram: Diagram.Diagram<M, E>) => {
+  const rows = new Map(Array.map([...Problem.codes, ...diagram.codes], (c) => [c.code, c.severity] as const))
+  return (problems: ReadonlyArray<Problem.Problem>, writing = false): Option.Option<string> =>
+    Option.map(
+      Array.findFirst(problems, (q) => !allowed(q, writing) && rows.get(q.code) !== q.severity),
+      (p) => {
+        const row = rows.get(p.code)
+        const why = row === undefined
+          ? `is no built-in code and not in ${diagram.name}'s codes`
+          : `is at ${p.severity}, not its code's ${row}: ${p.message}`
+        return `${p.code} at ${p.at || "/"} ${why}`
+      }
+    )
+}
+
+/** Why a drawing is no drawing: it threw, or its size is not finite. */
+export const verdict = ({ problems, scene }: Diagram.Drawn): Option.Option<string> =>
+  Option.orElse(
+    Option.map(Array.findFirst(problems, threw), (p) => p.message),
+    () =>
+      Number.isFinite(scene.width) && Number.isFinite(scene.height)
+        ? Option.none()
+        : Option.some("no scene with a finite size")
+  )

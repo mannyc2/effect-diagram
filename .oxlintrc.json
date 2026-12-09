@@ -200,7 +200,10 @@
         "packages/effect-diagram/src/Cli.ts",
         "packages/effect-diagram/src/internal/cli/*.ts",
         "packages/effect-diagram-cli/bin/*.ts",
-        "packages/effect-diagram-cli/src/*.ts"
+        "packages/effect-diagram-cli/src/*.ts",
+        // testing (phase 5f.3)
+        "packages/effect-diagram/src/testing/*.ts",
+        "packages/effect-diagram/src/internal/testing/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

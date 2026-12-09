@@ -32,8 +32,6 @@ type Group =
 
 /** Where each file goes, first match wins: the "Public modules" and "Internal folders" columns of LAY-02. */
 const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
-  // The type kit's model helpers, which `kit/Model` takes over in phase 5.
-  ["core", /^internal\/model\/model\.ts$/],
   ["doc", /^(Part|Problem|Patch|Data|GraphView|Kernel|Digest)\.ts$/],
   ["doc", /^internal\/(model\/[^/]+|run\/(run|sliced)\.ts|formats\/lines\.ts)$/],
   ["grammar", /^(Grammar\.ts|internal\/formats\/grammar(Types)?\.ts)$/],
@@ -46,7 +44,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["layout", /^(Layout\.ts|Track\.ts|internal\/layout\/.+)$/],
   ["render", /^(Svg\.ts|Png\.ts|Frames\.ts|Assets\.ts|internal\/scene\/(svg|svgDefs)\.ts|internal\/render\/[^/]+)$/],
   ["motion", /^(Motion\.ts|internal\/motion\/[^/]+)$/],
-  ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
+  ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|kit\/[^/]+\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
   ["types", /^(Types\.ts|types\/.+)$/],
   ["drag", /^(Drag\.ts|internal\/drag\/.+)$/],
   ["board", /^(Board\.ts|ui\/.+|internal\/board\/board(Types)?\.ts)$/],
@@ -93,7 +91,6 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
  */
 const KNOWN: Readonly<Record<string, string>> = {
   "LAY-02 board -> testing": "phase 5: ui/testing.ts drives testing/session.ts; the board split takes the session in",
-  "LAY-05 types -> core": "phase 5: the public type kit",
   "LAY-05 board -> doc": "phase 5",
   "LAY-05 board -> drag": "phase 5",
   "LAY-05 board -> motion": "phase 5",

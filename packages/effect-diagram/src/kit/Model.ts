@@ -1,25 +1,35 @@
 /**
- * Shared Schema building blocks for the 33 diagram models: lightweight numeric, string and array filters (one
- * `makeFilter` each, carrying JSON Schema and Arbitrary metadata without pulling Effect's larger combinators),
- * optional field shorthands, and repeated part fragments (`struct`, `section`, `group`, `note`, `ends`, `model`).
+ * What a type's model is written with, as the built-in types write theirs: field shorthands over Effect's Schema
+ * (optional keys, described strings, ranges, literals, references to parts), the parts most models share (sections,
+ * groups, notes, a line's two ends), and `model`, the struct every diagram's model is.
+ *
+ * The filters (`range`, `minItems`, `uniqueStrings`) are one `Schema.makeFilter` each, carrying their JSON Schema and
+ * Arbitrary constraints, so a model's JSON Schema says them and generated models keep them.
  *
  * @since 1.0.0
  */
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
-import * as Diagram from "../../Diagram.ts"
-import * as Part from "../../Part.ts"
+import * as Diagram from "../Diagram.ts"
+import * as Part from "../Part.ts"
 
 /** Decoded type of a schema, for nominal `export interface X extends M.Of<typeof _X> {}` declarations. */
 export type Of<S extends Schema.Top> = S["Type"]
 
+/** A description as an annotation: `schema.annotate(said("…"))`. */
 export const said = (description: string) => ({ description })
+/** An optional key: the field may be left out (`Schema.optionalKey`). */
 export const opt = <S extends Schema.Top>(schema: S): Schema.optionalKey<S> => Schema.optionalKey(schema)
+/** A record of strings by string, as a part's free-form attributes. */
 export const StringMap = /*#__PURE__*/ Schema.Record(Schema.String, Schema.String)
+/** An optional string field with no description (`optStr()`). */
 export const str = /*#__PURE__*/ Schema.optionalKey(Schema.String)
+/** An optional boolean field with no description (`optBool()`). */
 export const bool = /*#__PURE__*/ Schema.optionalKey(Schema.Boolean)
+/** An optional list of strings with no description (`optStrings()`). */
 export const strs = /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String))
+/** An optional part id with no description (`optId()`). */
 export const idOpt = /*#__PURE__*/ Schema.optionalKey(Part.Id)
 
 const ann = <S extends Schema.Top & { readonly Rebuild: S }>(s: S, description?: string): S =>
@@ -41,6 +51,7 @@ const isNonEmpty = /*#__PURE__*/ Schema.makeFilter((s: string) => s.length >= 1,
   arbitraryConstraint: { minLength: 1 }
 })
 
+/** Lists of at least `n` items. */
 export const minItems = (n: number) =>
   Schema.makeFilter((a: ReadonlyArray<unknown>) => a.length >= n, {
     expected: `at least ${n} item${n === 1 ? "" : "s"}`,
@@ -48,28 +59,48 @@ export const minItems = (n: number) =>
     arbitraryConstraint: { minLength: n }
   })
 
+/** Lists of strings with no value twice. */
 export const uniqueStrings = /*#__PURE__*/ Schema.makeFilter(
   (a: ReadonlyArray<string>) => new Set(a).size === a.length,
   { expected: "distinct values", toJsonSchema: () => ({ uniqueItems: true }) }
 )
 
+/** A required string of at least one character, described by `d`. */
 export const nonEmpty = (d?: string) => ann(Schema.String.check(isNonEmpty), d)
+/** A required string, described by `d`. */
 export const text = (d?: string) => ann(Schema.String, d)
+/** An optional string, described by `d`; without one, `str`. */
 export const optStr = (d?: string) => (d === undefined ? str : opt(ann(Schema.String, d)))
+/** An optional boolean, described by `d`; without one, `bool`. */
 export const optBool = (d?: string) => (d === undefined ? bool : opt(ann(Schema.Boolean, d)))
+/** An optional list of strings, described by `d`; without one, `strs`. */
 export const optStrings = (d?: string) => (d === undefined ? strs : opt(ann(Schema.Array(Schema.String), d)))
 /** Required/optional `Part.Id`, described via `annotateKey` so `$defs.Id` is never duplicated. */
 export const id = (d?: string) => annKey(Part.Id, d)
+/** An optional part id, described on its key as `id` is; without a description, `idOpt`. */
 export const optId = (d?: string) => (d === undefined ? idOpt : annKey(idOpt, d))
+/**
+ * An optional reference to a part of the collection `to` (or one of several), by id (`Part.ref`); `parent` marks
+ * containment: the part sits inside the one it names.
+ */
 export const optRef = (to: string | ReadonlyArray<string>, parent?: true) =>
   opt(Part.ref(to, parent ? { parent } : undefined))
+/** A required integer from `min` to `max` (when given), described by `d`. */
 export const intRange = (min: number, max?: number, d?: string) => ann(Schema.Int.check(range(min, max)), d)
+/** A required finite number from `min` to `max` (when given), described by `d`. */
 export const numRange = (min: number, max?: number, d?: string) => ann(Schema.Finite.check(range(min, max)), d)
+/** An optional size in pixels: a finite number from `min` to `max` (when given), described by `d`. */
 export const px = (min: number, max?: number, d?: string) => opt(numRange(min, max, d))
+/** An optional integer from `min` to `max` (when given), described by `d`. */
 export const optInt = (min: number, max?: number, d?: string) => opt(intRange(min, max, d))
+/** An optional choice of `literals`, described by `d`. */
 export const optLit = <const L extends ReadonlyArray<SchemaAST.LiteralValue>>(literals: L, d?: string) =>
   opt(ann(Schema.Literals(literals), d))
 
+/**
+ * A struct named in the JSON Schema: `meta` is its identifier (its `$defs` name), or its identifier and a
+ * description.
+ */
 export const struct = <F extends Schema.Struct.Fields>(
   fields: F,
   meta: string | readonly [identifier: string, description: string]
@@ -77,23 +108,33 @@ export const struct = <F extends Schema.Struct.Fields>(
   Schema.Struct(fields).annotate(
     typeof meta === "string" ? { identifier: meta } : { identifier: meta[0], description: meta[1] }
   )
+/** A line's two ends, `from` and `to`: references to parts of `to`'s collections, each marked as its end. */
 export const ends = (to: string | ReadonlyArray<string>) => ({
   from: Part.ref(to, { end: "from" }),
   to: Part.ref(to, { end: "to" })
 })
+/** A section: an id and the name it shows, as a struct named `identifier`. */
 export const section = (identifier: string, description: string) =>
   struct({ id: Part.Id, name: Schema.String }, [identifier, description])
+/** A group's fields: its id, an optional label, and an optional parent group in `collection`. */
 export const groupFields = (collection: string) => ({ id: Part.Id, label: str, parent: optRef(collection, true) })
+/** A group of the collection `collection`, as a struct named `identifier` (`groupFields`). */
 export const group = (collection: string, identifier: string, description?: string) =>
   struct(groupFields(collection), description === undefined ? identifier : [identifier, description])
+/** A note's fields: its id, its text, and an optional reference to the part of `target` it is for. */
 export const noteFields = (target: string | ReadonlyArray<string>) => ({
   id: Part.Id,
   text: Schema.String,
   for: optRef(target)
 })
+/** A note on a part of `target`, as a struct named `identifier` (`noteFields`). */
 export const note = (target: string | ReadonlyArray<string>, identifier = "Note") =>
   struct(noteFields(target), identifier)
 
+/**
+ * A diagram's model: the fields every diagram has (`Diagram.fields`: a title, an accessible description, a look
+ * override and layout settings) and the type's own, named and titled for its JSON Schema.
+ */
 export const model = <F extends Schema.Struct.Fields>(
   fields: F,
   meta: { readonly identifier: string; readonly title: string; readonly description?: string | undefined }

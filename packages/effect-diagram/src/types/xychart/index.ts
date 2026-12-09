@@ -13,7 +13,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { csvNumber } from "../../internal/model/model.ts"
+import { csvNumber } from "../../kit/Model.ts"
 import { drag } from "./drag.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"

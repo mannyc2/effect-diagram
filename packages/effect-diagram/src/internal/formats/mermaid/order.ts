@@ -6,8 +6,13 @@ import type * as Layout from "../../../Layout.ts"
 import { plainFront, type Titled } from "./meta.ts"
 import { brs, cleaner, dashSlug, lossy } from "./text.ts"
 
+/** A section: its id and the name it shows. */
 export type Named = { readonly id: string; readonly name: string }
 
+/**
+ * An order type's front matter: title and description, `config`, and the layout settings, less a direction the header
+ * line can say (`header` lists those).
+ */
 export const orderFront = (
   m: Titled & { readonly layout?: Layout.Settings | undefined },
   header: ReadonlyArray<string>,
@@ -18,6 +23,10 @@ export const orderFront = (
   return plainFront(m, { ...(config ? { config } : {}), layout: Object.keys(layout).length === 0 ? undefined : layout })
 }
 
+/**
+ * A `section …` line: a new section, its id slugged from its name (`-2`, `-3`… when taken), and the one the items after
+ * it are in (`inSection`).
+ */
 export const section = <S extends { readonly sections?: ReadonlyArray<Named> | undefined }>(): Grammar.Pattern<S> => ({
   pattern: "section {name:Rest}",
   read: (s, v, cx) => {
@@ -30,9 +39,14 @@ export const section = <S extends { readonly sections?: ReadonlyArray<Named> | u
   }
 })
 
+/** The section the line being read is in, as an item's `section` field; none before the first `section` line. */
 export const inSection = <S>(cx: Grammar.Context<S>): { readonly section?: string } =>
   typeof cx.state["section"] === "string" ? { section: cx.state["section"] } : {}
 
+/**
+ * Writes items under `section` lines, each section's line before its first item and empty sections at the end. An item
+ * outside sections after one inside is reported `lossy`: it reads back in that section.
+ */
 export const writeSectioned = <I extends { readonly section?: string | undefined; readonly name: string }>(
   items: ReadonlyArray<I>,
   sections: ReadonlyArray<Named>,

@@ -11,6 +11,10 @@ import { arr, lossy, opt, tail } from "./text.ts"
 type Style = { -readonly [K in keyof Look.Style]: Look.Style[K] }
 type Fronted = Titled & { readonly layout?: Layout.Settings | undefined; readonly look?: Look.Override | undefined }
 
+/**
+ * A node's shape by its brackets, as flowchart and block write them: opening, closing and shape, the longest openings
+ * first so a reader can try them in order.
+ */
 // dprint-ignore: longest opening brackets first (shared by `flowchart` and `block`)
 export const BRACKETS: ReadonlyArray<readonly [string, string, string]> = [
   ["(((", ")))", "dbl-circ"], ["((", "))", "circle"], ["([", "])", "stadium"], ["(", ")", "round"],
@@ -24,6 +28,7 @@ const CSS: Readonly<Record<string, string>> = {
   dash: "stroke-dasharray", opacity: "opacity", weight: "font-weight"
 }
 
+/** Adds the class `name` to a part's space-separated `class`, once. */
 export const classify = (part: { class?: string | undefined }, name: string): void => {
   const list = part.class?.split(" ") ?? []
   if (!list.includes(name)) part.class = [...list, name].join(" ")
@@ -66,6 +71,10 @@ export const cssOf = (set: Look.Style): string | undefined => {
   return out.length === 0 ? undefined : out.join(",")
 }
 
+/**
+ * A look rule as one Mermaid line, or undefined: a class's as `classDef <class> <css>`, the collection `coll`'s as
+ * `classDef default <css>`, one part's of `coll` that `has` as `style <id> <css>`.
+ */
 export const ruleLine = (r: Look.Rule, coll: string, has: (id: string) => boolean): string | undefined => {
   const [css, w] = [cssOf(r.set), r.when]
   if (css === undefined || Object.keys(w).length !== 1) return undefined
@@ -76,12 +85,17 @@ export const ruleLine = (r: Look.Rule, coll: string, has: (id: string) => boolea
   return more === undefined && key.startsWith(`${coll}/`) && has(id) ? `style ${id} ${css}` : undefined
 }
 
+/**
+ * `ruleLine` for a type with several collections: the collection is the rule's first id's (else `defColl`), and the
+ * part is the one `keyOf` finds.
+ */
 export const multiRuleLine = (r: Look.Rule, defColl: string, keyOf: (id: string) => string | undefined) => {
   const [key = ""] = r.when.ids ?? []
   const at = key.indexOf("/")
   return ruleLine(r, at < 0 ? defColl : key.slice(0, at) || defColl, (id) => keyOf(id) === key)
 }
 
+/** The part key (`collection/id`) of `id` in the first of `colls` that holds it, or undefined. */
 export const findKey = (
   colls: ReadonlyArray<readonly [string, ReadonlyArray<{ readonly id?: string | undefined }> | undefined]>,
   id: string
@@ -90,6 +104,10 @@ export const findKey = (
   return undefined
 }
 
+/**
+ * A look override split for writing: its trailing rules that Mermaid's lines can hold, as those lines (`line`), and the
+ * rest, which front matter carries.
+ */
 export const carry = (look: Look.Override | undefined, line: (r: Look.Rule) => string | undefined) => {
   const rules = look?.rules ?? []
   const cut = tail(rules, (r) => line(r) !== undefined)
@@ -101,6 +119,7 @@ export const carry = (look: Look.Override | undefined, line: (r: Look.Rule) => s
   }
 }
 
+/** A `class a,b name1,name2` line: `apply` gets each id with each class name. */
 export const classLine = <S>(apply: (s: S, id: string, name: string, cx: Grammar.Context<S>) => void) =>
   rest<S>("class", (s, t, cx) => {
     const [ids = "", names = ""] = t.trim().split(/\s+/)
@@ -117,18 +136,25 @@ const cssEach = <S>(
     for (const id of ids.split(",")) each(s, id, set)
   })
 
+/**
+ * A `classDef <name> <css>` line as a look rule (`styleOf`): `default` styles the collection `coll`, any other name a
+ * class.
+ */
 export const classDefLine = <S>(coll: string, rules: (s: S) => Array<Look.Rule>) =>
   cssEach<S>(
     "classDef",
     (s, name, set) => rules(s).push({ when: name === "default" ? { collection: coll } : { class: name }, set })
   )
 
+/** A `style <id> <css>` line as a look rule for the part `coll/<idOf(id)>`. */
 export const styleLine = <S>(coll: string, rules: (s: S) => Array<Look.Rule>, idOf: (id: string) => string = String) =>
   cssEach<S>("style", (s, id, set) => rules(s).push({ when: { ids: [`${coll}/${idOf(id.trim())}`] }, set }))
 
+/** A `style <id> <css>` line kept as `[id, style]` until the parts are known (`applyStyles`). */
 export const deferStyle = <S>(styled: (s: S) => Array<readonly [string, Look.Style]>) =>
   cssEach<S>("style", (s, id, set) => styled(s).push([id, set]))
 
+/** Deferred `style` lines as look rules for the parts `keyOf` finds; a style that names no part is reported `lossy`. */
 export const applyStyles = (
   cx: { readonly report: Grammar.Report },
   styled: ReadonlyArray<readonly [string, Look.Style]>,
@@ -142,6 +168,10 @@ export const applyStyles = (
   }
 }
 
+/**
+ * A block's close, for grammars whose blocks own the parts first named inside them: each id the block saw (its `seen`)
+ * without an owner gets the block's id.
+ */
 export const closeOwner = <S>(ownerOf: (s: S) => Map<string, string>) => (s: S, cx: Grammar.Context<S>): void => {
   const { id, seen } = cx.blocks.at(-1)?.state ?? {}
   const owner = ownerOf(s)
@@ -150,6 +180,10 @@ export const closeOwner = <S>(ownerOf: (s: S) => Map<string, string>) => (s: S, 
   }
 }
 
+/**
+ * The trailing layout rules that only set a group's direction (a `Group` rule with `direction` for one of `groups`):
+ * the ones a grammar writes as `direction` lines inside its groups.
+ */
 export const groupDirs = (
   rules: ReadonlyArray<Layout.Rule> = [],
   groups: ReadonlyArray<{ readonly id: string }> = []
@@ -163,6 +197,7 @@ export const groupDirs = (
   )
 }
 
+/** Writes `class <id> <names>` for each part with classes; `onMissing` for one without an id. */
 export const emitClasses = (
   parts: ReadonlyArray<{ readonly id?: string | undefined; readonly class?: string | undefined }>,
   say: (s: string) => void,
@@ -175,6 +210,10 @@ export const emitClasses = (
   }
 }
 
+/**
+ * A graph type's front matter: the title, a description that spans lines, the layout settings less their direction and
+ * the rules `drop` takes, and the look override less the rules written as lines (`carry` with `rule`).
+ */
 export const graphFront = (
   m: Fronted,
   coll: string,
@@ -210,8 +249,11 @@ export const ensure = <V>(
   return v
 }
 
+/** An empty map of spans by key, for `ensure`. */
 export const spans = () => new Map<string, Problem.Span>()
+/** A grammar state's title and description, both unset. */
 export const titled = () => ({ title: opt<string>(), description: opt<string>() })
+/** A graph grammar's state to start from: title, description, direction (`way`), spans and look rules. */
 export const graphHead = () => ({ ...titled(), way: opt<Layout.Direction>(), spans: spans(), rules: arr<Look.Rule>() })
 
 /** Flushes recorded per-item spans into `cx.track` once a deferred-build collection is finalized (#1). */

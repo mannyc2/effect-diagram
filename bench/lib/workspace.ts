@@ -47,13 +47,21 @@ export interface Entry {
   readonly file: string
 }
 
-// Expands a single-wildcard export pattern (such as `./types/*` -> `./src/types/*/index.ts`) against files on disk.
+// Expands a single-wildcard export pattern against files on disk: a folder's (`./types/*` ->
+// `./src/types/*/index.ts`) or a file's name (`./kit/*` -> `./src/kit/*.ts`).
 const expandPattern = (pkg: Package, subpath: string, source: string): ReadonlyArray<Entry> => {
   const star = source.indexOf("*")
   if (star < 0) return []
   const dir = path.join(pkg.dir, source.slice(0, star))
   const tail = source.slice(star + 1)
   if (!fs.existsSync(dir)) return []
+  if (!tail.startsWith("/")) {
+    return fs.readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isFile() && d.name.endsWith(tail) && d.name.length > tail.length)
+      .map((d) => d.name.slice(0, -tail.length))
+      .sort()
+      .map((name) => ({ subpath: subpath.replace("*", name), pkg, file: path.join(dir, name + tail) }))
+  }
   return fs.readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isDirectory() && fs.existsSync(path.join(dir, d.name, tail.replace(/^\/+/, ""))))
     .map((d) => d.name)

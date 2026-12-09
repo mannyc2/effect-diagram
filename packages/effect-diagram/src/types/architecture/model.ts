@@ -11,7 +11,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
-import * as M from "../../internal/model/model.ts"
+import * as M from "../../kit/Model.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
 

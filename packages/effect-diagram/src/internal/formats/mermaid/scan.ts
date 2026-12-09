@@ -95,9 +95,14 @@ export const splitComma = (inside: string): Array<string> => {
   return out
 }
 
+/** The `key: value` pairs inside `@{ … }` (a value quoted, or up to the next comma), each value cleaned (`clean`). */
 export const metaOf = (t: string): Map<string, string> =>
   new Map([...t.matchAll(/(\w+)\s*:\s*("[^"]*"|[^,]*?)\s*(?:,|$)/g)].map(([, k = "", v = ""]) => [k, clean(v)]))
 
+/**
+ * `@{ … }` metadata to write: `first` as given, then each pair as `key: "value"` (`quote`); empty when there is
+ * nothing.
+ */
 export const formatMeta = (pairs: Readonly<Record<string, string>> = {}, first: ReadonlyArray<string> = []): string => {
   const all = [...first, ...Object.entries(pairs).map(([k, v]) => `${k}: ${quote(v)}`)]
   return all.length === 0 ? "" : `@{ ${all.join(", ")} }`

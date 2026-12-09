@@ -102,8 +102,6 @@ dist/internal/formats/grammarTypes.d.ts
 dist/internal/formats/grammarTypes.js
 dist/internal/formats/lines.d.ts
 dist/internal/formats/lines.js
-dist/internal/formats/mermaid/index.d.ts
-dist/internal/formats/mermaid/index.js
 dist/internal/formats/mermaid/meta.d.ts
 dist/internal/formats/mermaid/meta.js
 dist/internal/formats/mermaid/order.d.ts
@@ -210,8 +208,6 @@ dist/internal/model/check.d.ts
 dist/internal/model/check.js
 dist/internal/model/keys.d.ts
 dist/internal/model/keys.js
-dist/internal/model/model.d.ts
-dist/internal/model/model.js
 dist/internal/model/partTypes.d.ts
 dist/internal/model/partTypes.js
 dist/internal/model/patch.d.ts
@@ -298,6 +294,10 @@ dist/internal/scene/text.d.ts
 dist/internal/scene/text.js
 dist/internal/scene/textTypes.d.ts
 dist/internal/scene/textTypes.js
+dist/kit/Mermaid.d.ts
+dist/kit/Mermaid.js
+dist/kit/Model.d.ts
+dist/kit/Model.js
 dist/testing/agent.d.ts
 dist/testing/agent.js
 dist/testing/drag.d.ts

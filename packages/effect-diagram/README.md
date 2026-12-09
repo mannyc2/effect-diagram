@@ -70,6 +70,8 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Mermaid`       | Mermaid text in and out: `read`, `write`, `make`                                                                                  |
 | `effect-diagram/Grammar`       | line grammars that read and write, as Mermaid's readers and the line form use                                                     |
 | `effect-diagram/Types`         | every built-in type by its folder, its Mermaid codec and grammar; `all` to serve or read them all                                 |
+| `effect-diagram/kit/Model`     | what a type's model is written with: field shorthands, sections, groups, notes, a line's ends, `model`                            |
+| `effect-diagram/kit/Mermaid`   | what a type's Mermaid grammar is written with: patterns, front matter, styles and classes, sections, trees                        |
 | `effect-diagram/Data`          | JSON, JSON5, JSONC, YAML and TOML models, CSV rows, the line form, and checks of any model                                        |
 | `effect-diagram/GraphView`     | any model as an `effect/Graph`, for graph algorithms over its parts                                                               |
 | `effect-diagram/Digest`        | short stable names for strings: an SVG's class names and id prefix, an agent's references                                         |

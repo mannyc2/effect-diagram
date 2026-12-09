@@ -38,7 +38,7 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 
 | Layer | Group     | Public modules today                                  | Internal folders today                                                                                                              | May import                                     |
 | ----- | --------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| 0     | `doc`     | Part, Problem, Patch, Data, GraphView, Kernel, Digest | `internal/model/*` (but model.ts), `internal/run/run.ts`, `internal/run/sliced.ts`, `internal/formats/lines.ts`                     | (effect only)                                  |
+| 0     | `doc`     | Part, Problem, Patch, Data, GraphView, Kernel, Digest | `internal/model/*`, `internal/run/run.ts`, `internal/run/sliced.ts`, `internal/formats/lines.ts`                                    | (effect only)                                  |
 | 1     | `grammar` | Grammar                                               | `internal/formats/grammar.ts`, `grammarTypes.ts`                                                                                    | doc                                            |
 | 1     | `scale`   | Scale, Time                                           | (none)                                                                                                                              | doc                                            |
 | 1     | `text`    | Text, FontFiles, `fonts/geist`                        | `internal/scene/text.ts`, `textTypes.ts`, `geist.ts`                                                                                | (effect only)                                  |
@@ -47,7 +47,7 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | 2     | `render`  | Svg, Png, Frames, Assets                              | `internal/scene/svg.ts`, `svgDefs.ts`, `internal/render/*`                                                                          | doc, text, scene                               |
 | 2     | `motion`  | Motion                                                | `internal/motion/*`                                                                                                                 | doc, scene                                     |
 | 2     | `drag`    | Drag                                                  | `internal/drag/**`                                                                                                                  | doc, text, scene, layout, motion               |
-| 3     | `core`    | Diagram, Fit, Mermaid                                 | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*`, `internal/model/model.ts`                | doc, grammar, scale, text, scene, layout, drag |
+| 3     | `core`    | Diagram, Fit, Mermaid, `kit/*`                        | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*`                                           | doc, grammar, scale, text, scene, layout, drag |
 | 4     | `types`   | `types/*`, Types                                      | (none: a type's own modules are in its folder)                                                                                      | layers 0 to 3                                  |
 | 5     | `board`   | Board, `ui/*`                                         | `internal/board/board.ts`, `boardTypes.ts`                                                                                          | layers 0 to 3                                  |
 | 5     | `agent`   | Agent                                                 | (none yet)                                                                                                                          | layers 0 to 3                                  |
@@ -56,8 +56,9 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 
 `src/index.ts` is outside the layers: it only re-exports (LAY-03).
 
-One file sits in another group's folder: `internal/model/model.ts`, the type kit's model helpers, is core's (phase 5's
-`kit/Model` takes it).
+The type kit is core's `kit/*` modules (`effect-diagram/kit/Model`, `kit/Mermaid`, …): what a type is written with,
+built in or not. The built-in types reach core through them and core's other public modules, and through the drawing
+kits still under `internal/kits/*` until phase 5 makes those public too.
 
 `drag` sits below `core` because the engine knows nothing of a diagram: a session is handed a `Drag.Target`, which
 checks and draws a state (`apply`, `render`), and `Diagram.draggable` makes one of a diagram.
@@ -103,8 +104,8 @@ A module under `internal/` MUST be imported only by modules of its own group. An
 through the owning group's public module. If a second group needs an internal helper, that helper is either part of
 the owner's public API (make it public, with a doc comment) or belongs to a lower group.
 
-The built-in types (layer 4) MUST NOT import `internal/*` once the type kit is public (plan phase 5, the `kit/*`
-modules). Until then they MAY import `internal/kits/*` and nothing else under `internal/`.
+The built-in types (layer 4) MUST NOT import `internal/*`: they are written with the public type kit (`kit/*`). Until
+phase 5 has made all of it public, they MAY import `internal/kits/*` and nothing else under `internal/`.
 
 **Held by:** the layers test: an import of another group's internal module fails unless the test lists the pair of
 groups, with the phase that removes it (phase 5 for every entry left: phase 3 removed those of layers 0 to 2). The

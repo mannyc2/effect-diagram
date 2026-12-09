@@ -6,7 +6,7 @@
  */
 import * as Result from "effect/Result"
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/formats/mermaid/index.ts"
+import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Venn as VennType } from "./index.ts"
 import { keyOf } from "./layout.ts"

@@ -205,6 +205,11 @@
       "types": "./dist/types/*/index.d.ts",
       "default": "./dist/types/*/index.js"
     },
+    "./kit/*": {
+      "@effect-diagram/source": "./src/kit/*.ts",
+      "types": "./dist/kit/*.d.ts",
+      "default": "./dist/kit/*.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

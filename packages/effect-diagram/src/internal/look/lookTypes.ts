@@ -9,6 +9,7 @@ import * as Part from "../../Part.ts"
 import * as Text from "../../Text.ts"
 import * as Defs from "../scene/defs.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
+import * as Motions from "./motion.ts"
 
 /** One step of the type scale: size and line height in px, and weight. */
 export interface TypeStep {
@@ -151,10 +152,14 @@ export const Rule =
   /*#__PURE__*/ (() => Schema.Struct({ when: Part.Select, set: Style }).annotate({ identifier: "LookRule" }))()
 export type Rule = typeof Rule.Type
 
-/** Motion defaults for transitions and the board. */
+/**
+ * Motion defaults: a transition's length (ms) and curve, and the preset a timeline's reveals and hides take when they
+ * name none (`Motion.timeline`'s `reveal`).
+ */
 export interface Motion {
   readonly duration: number
-  readonly easing: "linear" | "ease" | "ease-in-out" | "spring"
+  readonly easing: Motions.Curve
+  readonly reveal?: Motions.Preset | undefined
 }
 
 /**
@@ -232,8 +237,7 @@ const codecs = () => {
     dash: Schema.Struct({ reply: str, deadEnd: str })
   })
   const [shapes, markers, rules] = [Schema.Record(str, ShapeDef), Schema.Record(str, MarkerDef), Schema.Array(Rule)]
-  const easing = Schema.Literals(["linear", "ease", "ease-in-out", "spring"])
-  const motion = Schema.Struct({ duration: within(0, 10_000), easing })
+  const motion = Schema.Struct({ duration: within(0, 10_000), easing: Motions.Curve, reveal: may(Motions.Preset) })
   const override = Schema.Struct({
     name: may(str), metrics: may(Schema.Struct({
       font: part(font), mono: part(font), type: part(type), space: part(space), density: may(density),

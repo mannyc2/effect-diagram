@@ -235,7 +235,10 @@ export const parts: (
 ) => ReadonlyArray<{ readonly part: string; readonly role: Role; readonly label: string; readonly box: Box }> =
   Plain.parts
 
-/** The box around some marks plus padding: what a camera frames or a note points at. */
+/**
+ * The box around some marks plus padding, as drawn: what a camera frames or a note points at. Each id names a mark, a
+ * part, or a group (all it holds).
+ */
 export const frame: (
   scene: Scene,
   ids: ReadonlyArray<string>,
@@ -285,6 +288,12 @@ export const translate: (scene: Scene, by: Point) => Scene = Plain.translate
  */
 export const worldTransform = (scene: Scene, mark: Mark): Matrix => Space.worldMatrix(scene, mark) ?? [1, 0, 0, 1, 0, 0]
 
+/**
+ * The box of what a group holds in its parent's space: its own map applied (transform and pose), its parents' and the
+ * camera's not. None (all zero) for a group the scene lacks or one that holds nothing.
+ */
+export const groupBounds: (scene: Scene, id: string) => Box = Space.groupBounds
+
 /** A mark's opacity as drawn: its own times each of its groups'. */
 export const effectiveOpacity: (scene: Scene, mark: Mark) => number = Space.opacityOf
 
@@ -305,7 +314,8 @@ export const nested: (scene: Scene) => ReadonlyArray<Space.Nested> = Space.neste
 
 /**
  * Two transforms mixed at `t`: turned, scaled and sheared apart, so that a half turn stays a turn rather than
- * collapsing through a point, and moved in a straight line. Exact at both ends.
+ * collapsing through a point, and moved in a straight line. Exact at both ends; past them it carries on (a curve that
+ * overshoots).
  */
 export const mixMatrix: (from: Matrix, to: Matrix, t: number) => Matrix = Space.mixMatrix
 

@@ -185,10 +185,10 @@ describe("Motion", () => {
       // `order` replaces reading order; a part's reveal takes 400 ms by default.
       expect(Motion.build(scene, { order: ["x"] }).steps.slice(1)).toEqual([{
         _tag: "Reveal",
-        parts: ["x"],
+        targets: ["x"],
         duration: 400
       }])
-      expect(tl.steps.slice(1).map((s) => (s._tag === "Reveal" ? s.parts : []))).toEqual(parts.map((p) => [p]))
+      expect(tl.steps.slice(1).map((s) => (s._tag === "Reveal" ? s.targets : []))).toEqual(parts.map((p) => [p]))
       expect(tl.duration).toBe(parts.length * 100)
       expect(tl.at(tl.duration)).toBe(scene)
       // Before its turn a part is not drawn; marks of no part (the title) are there from the start.

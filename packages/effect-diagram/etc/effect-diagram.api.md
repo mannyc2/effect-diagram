@@ -200,6 +200,16 @@ const atWidths: <M, E>(self: Diagram_3<M, E>) => <R, Err>(model: M, widths: Stre
 const audit: (look: Look_3) => ReadonlyArray<Problem_2.Problem>;
 
 // @public
+const audit_2: (timeline: Timeline, options?: Audits.AuditOptions) => ReadonlyArray<Finding>;
+
+// @public
+interface AuditOptions {
+    readonly fps?: number | undefined;
+    readonly minText?: number | undefined;
+    readonly safeArea?: Scene_4.Box | undefined;
+}
+
+// @public
 type Author = "user" | `agent:${string}` | "fix" | "undo";
 
 // @public
@@ -517,6 +527,7 @@ class Budget extends /*#__PURE__*/ Budget_base {
 const build: (scene: Scene_4.Scene, options?: {
     readonly order?: ReadonlyArray<string> | undefined;
     readonly step?: number | undefined;
+    readonly preset?: Preset_2 | undefined;
 }) => Timeline;
 
 // @public
@@ -528,6 +539,9 @@ const build_2: (options?: {
 
 // @public
 const builtin: Table;
+
+// @public
+const builtinPresets: Readonly<Record<PresetName_2, PosePreset_2>>;
 
 // @public
 const byFolder: {
@@ -554,7 +568,7 @@ const byFolder: {
     readonly railroad: typeof railroad;
     readonly requirement: typeof requirement;
     readonly sankey: typeof sankey;
-    readonly sequence: typeof sequence;
+    readonly sequence: typeof sequence_2;
     readonly state: typeof state;
     readonly swimlane: typeof swimlane;
     readonly timeline: typeof timeline_2;
@@ -662,7 +676,7 @@ const CheckResult: Schema.Union<readonly [Schema.Struct<{
     readonly ok: Schema.Literal<true>;
     readonly type: Schema.String;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -697,7 +711,7 @@ const CheckResult: Schema.Union<readonly [Schema.Struct<{
     readonly ok: Schema.Literal<false>;
     readonly type: Schema.optional<Schema.String>;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -831,7 +845,7 @@ interface CodeInfo {
 const codes: ReadonlyArray<CodeInfo>;
 
 // @public
-const CodeSchema: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+const CodeSchema: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
 
 // @public
 interface Collection {
@@ -844,14 +858,14 @@ interface Collection {
     // (undocumented)
     readonly order: boolean;
     // (undocumented)
-    readonly role: Role;
+    readonly role: Role_2;
     // (undocumented)
     readonly value: ValueField | undefined;
 }
 
 // @public
 const collection: <S extends Schema.Top>(item: S, options: {
-    readonly role: Role;
+    readonly role: Role_2;
     readonly id?: string | undefined;
     readonly label?: string | undefined;
     readonly order?: boolean | undefined;
@@ -864,7 +878,7 @@ interface CollectionAnnotation {
     readonly label?: string | undefined;
     readonly order?: boolean | undefined;
     // (undocumented)
-    readonly role: Role;
+    readonly role: Role_2;
     readonly value?: ValueField | undefined;
 }
 
@@ -1006,15 +1020,42 @@ const csv: <M, E>(diagram: Part_2.Cataloged<M, E> & {
     readonly maxSource?: number | undefined;
 }) => (text: string) => Result.Result<M, Problem_2.DiagramError>;
 
+// @public
+type Curve = CurveName | {
+    readonly _tag: "Bezier";
+    readonly points: readonly [x1: number, y1: number, x2: number, y2: number];
+} | {
+    readonly _tag: "Spring";
+    readonly frequency: number;
+    readonly damping: number;
+    readonly velocity?: number | undefined;
+} | {
+    readonly _tag: "Steps";
+    readonly count: number;
+    readonly jump?: "start" | "end" | "none" | "both" | undefined;
+};
+
+// @public
+const Curve: Schema.Codec<Curve>;
+
+// @public
+const curve: (c?: Curve_2, duration?: number) => (x: number) => number;
+
+// @public
+type Curve_2 = Look_2.Curve;
+
 // @public (undocumented)
-const Curve: Schema.Struct<{
+const Curve_3: Schema.Struct<{
     id: Schema.String;
     label: Schema.optionalKey<Schema.String>;
     values: Schema.$Array<Schema.Finite>;
 }>;
 
 // @public (undocumented)
-type Curve = typeof Curve.Type;
+type Curve_3 = typeof Curve_3.Type;
+
+// @public
+type CurveName = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "spring" | "snappy" | "bouncy" | "gentle" | "overshoot" | "anticipate";
 
 // @public (undocumented)
 interface Cynefin extends M.Of<typeof _Model_6> {
@@ -1309,7 +1350,7 @@ type DiffParams = typeof DiffParams.Type;
 // @public (undocumented)
 const DiffResult: Schema.Struct<{
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -1373,11 +1414,14 @@ declare namespace Digest_2 {
     }
 }
 
-// @public (undocumented)
-const Direction: Schema.Literals<readonly ["TB", "BT", "LR", "RL"]>;
+// @public
+type Direction = "left" | "right" | "up" | "down";
 
 // @public (undocumented)
-type Direction = typeof Direction.Type;
+const Direction_2: Schema.Literals<readonly ["TB", "BT", "LR", "RL"]>;
+
+// @public (undocumented)
+type Direction_2 = typeof Direction_2.Type;
 
 // @public
 const distance_2: (mark: Mark, at: Point) => number;
@@ -1740,7 +1784,7 @@ type DrawParams = typeof DrawParams.Type;
 const DrawResult: Schema.Union<readonly [Schema.Struct<{
     readonly _tag: Schema.Literal<"Png">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -1775,7 +1819,7 @@ const DrawResult: Schema.Union<readonly [Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Svg">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -1810,7 +1854,7 @@ const DrawResult: Schema.Union<readonly [Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Scene">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -1845,7 +1889,7 @@ const DrawResult: Schema.Union<readonly [Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Parts">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -1885,7 +1929,7 @@ const DrawResult: Schema.Union<readonly [Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Words">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -1918,7 +1962,7 @@ const DrawResult: Schema.Union<readonly [Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Refused">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -2055,7 +2099,7 @@ type EditParams = typeof EditParams.Type;
 const EditResult: Schema.Union<readonly [Schema.Struct<{
     readonly ok: Schema.Literal<true>;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -2104,7 +2148,7 @@ const EditResult: Schema.Union<readonly [Schema.Struct<{
 }>, Schema.Struct<{
     readonly ok: Schema.Literal<false>;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -2201,6 +2245,9 @@ interface Ellipse extends Base {
     // (undocumented)
     readonly _tag: "Ellipse";
 }
+
+// @public
+type EmphasisName = "pulse" | "shake" | "float" | "tilt" | "highlight";
 
 // @public (undocumented)
 const empty: Patch_4;
@@ -2446,6 +2493,16 @@ const filter: (scene: Scene_3, keep: (mark: Mark) => boolean) => Scene_3;
 
 // @public (undocumented)
 const find: (scene: Scene_3, id: string) => Mark | undefined;
+
+// @public
+interface Finding {
+    // (undocumented)
+    readonly end: number;
+    // (undocumented)
+    readonly problem: Problem_2.Problem;
+    // (undocumented)
+    readonly start: number;
+}
 
 declare namespace Fit {
     export {
@@ -2727,18 +2784,6 @@ interface Frame_2 {
     readonly states: number;
 }
 
-declare namespace Frame_3 {
-    export {
-        Margins,
-        Frame_4 as Frame,
-        reel,
-        video,
-        square,
-        og,
-        safeBox
-    }
-}
-
 // @public
 interface Frame_4 {
     readonly background?: string | undefined;
@@ -2751,15 +2796,27 @@ interface Frame_4 {
     readonly width: number;
 }
 
+declare namespace Frame_5 {
+    export {
+        Margins,
+        Frame_4 as Frame,
+        reel,
+        video,
+        square,
+        og,
+        safeBox
+    }
+}
+
 // @public (undocumented)
-const Frame_5: Schema.Struct<{
+const Frame_6: Schema.Struct<{
     id: Schema.String;
     label: Schema.optionalKey<Schema.String>;
     parent: Schema.optionalKey<Schema.String>;
 }>;
 
 // @public (undocumented)
-const Frame_6: Schema.Struct<{
+const Frame_7: Schema.Struct<{
     id: Schema.String;
     kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
     entity: Schema.String;
@@ -2771,7 +2828,7 @@ const Frame_6: Schema.Struct<{
 }>;
 
 // @public (undocumented)
-type Frame_6 = typeof Frame_6.Type;
+type Frame_7 = typeof Frame_7.Type;
 
 // @public
 const frames_2: (timeline: Timeline, options?: {
@@ -3069,7 +3126,7 @@ const grammar_9: Grammar_2.Grammar<Flowchart>;
 // @public
 interface Graph {
     // (undocumented)
-    readonly direction: Direction;
+    readonly direction: Direction_2;
     // (undocumented)
     readonly edges: ReadonlyArray<{
         readonly id: string;
@@ -3156,6 +3213,9 @@ const Group_4: Schema.Struct<{
 }>;
 
 // @public
+const groupBounds: (scene: Scene_3, id: string) => Box_2;
+
+// @public
 interface Guide<out M = unknown> {
     // (undocumented)
     readonly avoid: string;
@@ -3197,7 +3257,7 @@ const GuideResult: Schema.Union<readonly [Schema.Struct<{
     }>;
     readonly example: Schema.String;
     readonly codes: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly summary: Schema.String;
         readonly fix: Schema.optional<Schema.String>;
@@ -3275,13 +3335,13 @@ declare namespace index {
         Digest_2 as Digest,
         Drag_4 as Drag,
         Fit_4 as Fit,
-        Frame_3 as Frame,
+        Frame_5 as Frame,
         Grammar_4 as Grammar,
         Kernel_3 as Kernel,
         Layout_3 as Layout,
         Look_5 as Look,
         Mermaid_3 as Mermaid,
-        Motion_4 as Motion,
+        Motion_5 as Motion,
         Part_4 as Part,
         Patch_5 as Patch,
         Problem_4 as Problem,
@@ -3454,6 +3514,22 @@ const key: (ref: Ref) => string;
 const keyed: (model: unknown, keying: Keying) => ReadonlyArray<readonly [key: string, element: unknown]>;
 
 // @public
+interface Keyframe_2 {
+    // (undocumented)
+    readonly at?: number | undefined;
+    // (undocumented)
+    readonly blur?: number | undefined;
+    // (undocumented)
+    readonly easing?: Curve_2 | undefined;
+    // (undocumented)
+    readonly opacity?: number | undefined;
+    // (undocumented)
+    readonly pose?: Scene_4.Pose | undefined;
+    // (undocumented)
+    readonly trim?: number | undefined;
+}
+
+// @public
 interface Keying {
     // (undocumented)
     readonly ends?: readonly [from: string, to: string] | undefined;
@@ -3544,7 +3620,7 @@ const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem_2.FileSystem | Pat
 declare namespace Layout {
     export {
         Axis,
-        Direction,
+        Direction_2 as Direction,
         Rule_2 as Rule,
         Settings,
         Side,
@@ -3578,7 +3654,7 @@ declare namespace Layout {
 declare namespace Layout_3 {
     export {
         Axis,
-        Direction,
+        Direction_2 as Direction,
         Rule_2 as Rule,
         Settings,
         Side,
@@ -3715,6 +3791,8 @@ interface LintOptions {
 // @public
 const live: (first?: ReadonlyArray<Step>, options?: {
     readonly fps?: number | undefined;
+    readonly frame?: TimelineOptions["frame"];
+    readonly reveal?: Preset_2 | undefined;
 }) => Effect.Effect<LiveTimeline>;
 
 // @public
@@ -3763,6 +3841,12 @@ declare namespace Look {
         Palette,
         Scheme,
         TypeStep,
+        Curve,
+        Preset,
+        CurveName,
+        Direction,
+        PosePreset,
+        PresetName,
         standard,
         print_2 as print,
         contrast,
@@ -3819,6 +3903,12 @@ declare namespace Look_5 {
         Palette,
         Scheme,
         TypeStep,
+        Curve,
+        Preset,
+        CurveName,
+        Direction,
+        PosePreset,
+        PresetName,
         standard,
         print_2 as print,
         contrast,
@@ -4327,19 +4417,37 @@ const MONTHS: ReadonlyArray<string>;
 
 declare namespace Motion {
     export {
+        AuditOptions,
+        Curve_2 as Curve,
+        EmphasisName,
+        Finding,
+        Keyframe_2 as Keyframe,
         LiveEvent,
         LiveTimeline,
         Match,
+        Preset_2 as Preset,
         Spring,
+        Stagger,
         Start,
         Step,
         Timeline,
+        TimelineOptions,
         Transition,
         TransitionOptions,
+        PosePreset_2 as PosePreset,
+        PresetName_2 as PresetName,
         lerp,
+        curve,
         between_2 as between,
         spring,
+        builtinPresets,
+        Registry_2 as Registry,
+        Presets,
+        register_2 as register,
         timeline,
+        parallel,
+        sequence,
+        audit_2 as audit,
         live,
         build,
         play,
@@ -4353,24 +4461,44 @@ interface Motion_2 {
     // (undocumented)
     readonly duration: number;
     // (undocumented)
-    readonly easing: "linear" | "ease" | "ease-in-out" | "spring";
+    readonly easing: Motions.Curve;
+    // (undocumented)
+    readonly reveal?: Motions.Preset | undefined;
 }
 
-declare namespace Motion_4 {
+declare namespace Motion_5 {
     export {
+        AuditOptions,
+        Curve_2 as Curve,
+        EmphasisName,
+        Finding,
+        Keyframe_2 as Keyframe,
         LiveEvent,
         LiveTimeline,
         Match,
+        Preset_2 as Preset,
         Spring,
+        Stagger,
         Start,
         Step,
         Timeline,
+        TimelineOptions,
         Transition,
         TransitionOptions,
+        PosePreset_2 as PosePreset,
+        PresetName_2 as PresetName,
         lerp,
+        curve,
         between_2 as between,
         spring,
+        builtinPresets,
+        Registry_2 as Registry,
+        Presets,
+        register_2 as register,
         timeline,
+        parallel,
+        sequence,
+        audit_2 as audit,
         live,
         build,
         play,
@@ -4410,7 +4538,7 @@ type MovesParams = typeof MovesParams.Type;
 // @public (undocumented)
 const MovesResult: Schema.Struct<{
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -4931,6 +5059,9 @@ interface Palette {
 }
 
 // @public
+const parallel: (...steps: ReadonlyArray<Step>) => Step;
+
+// @public
 const parse: <M, E>(diagram: Part_2.Cataloged<M, E>, format: Format, options?: {
     readonly maxSource?: number | undefined;
 }) => (text: string) => Result.Result<unknown, Problem_2.DiagramError>;
@@ -4940,7 +5071,7 @@ declare namespace Part {
         Catalog,
         Collection,
         RefSite,
-        Role,
+        Role_2 as Role,
         ValueField,
         CollectionAnnotation,
         RefAnnotation,
@@ -4976,7 +5107,7 @@ declare namespace Part_4 {
         Catalog,
         Collection,
         RefSite,
-        Role,
+        Role_2 as Role,
         ValueField,
         CollectionAnnotation,
         RefAnnotation,
@@ -5027,7 +5158,7 @@ type PartKey = typeof PartKey.Type;
 // @public
 const parts: (scene: Scene_3) => ReadonlyArray<{
     readonly part: string;
-    readonly role: Role_2;
+    readonly role: Role;
     readonly label: string;
     readonly box: Box_2;
 }>;
@@ -5272,7 +5403,51 @@ interface Posed {
 }
 
 // @public
+interface PosePreset {
+    // (undocumented)
+    readonly alternate?: boolean | undefined;
+    // (undocumented)
+    readonly blur?: number | undefined;
+    // (undocumented)
+    readonly draw?: boolean | undefined;
+    // (undocumented)
+    readonly easing?: Curve | undefined;
+    // (undocumented)
+    readonly fade?: number | undefined;
+    // (undocumented)
+    readonly from?: Scene_2.Pose | undefined;
+    // (undocumented)
+    readonly opacity?: number | undefined;
+    // (undocumented)
+    readonly _tag: "Pose";
+    // (undocumented)
+    readonly wipe?: Direction | undefined;
+}
+
+// @public
+type PosePreset_2 = Look_2.PosePreset;
+
+// @public
 const prefixes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(text: Stream.Stream<string, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn, Err, R | Text_3.TextMetrics>;
+
+// @public
+type Preset = PresetName | (string & {}) | PosePreset;
+
+// @public
+const Preset: Schema.Codec<Preset>;
+
+// @public
+type Preset_2 = Look_2.Preset;
+
+// @public
+type PresetName = "fade" | "draw" | "pop" | "slap" | "stamp" | "rise" | "drop" | "slide" | "flip" | "wipe" | "unroll";
+
+// @public
+type PresetName_2 = Look_2.PresetName;
+
+// @public
+class Presets extends /*#__PURE__*/ Presets_base {
+}
 
 // @public
 const print_2: Look_3;
@@ -5305,7 +5480,7 @@ declare namespace Problem {
 
 // @public
 const Problem_3: Schema.Struct<{
-    readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+    readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
     readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
     readonly at: Schema.String;
     readonly message: Schema.String;
@@ -5544,9 +5719,18 @@ interface RefsOptions {
 const register: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>;
 
 // @public
+const register_2: (presets: Readonly<Record<string, PosePreset_2>>) => Layer.Layer<never>;
+
+// @public
 interface Registry {
     // (undocumented)
     readonly engines: Readonly<Record<string, Engine | EffectEngine>>;
+}
+
+// @public
+interface Registry_2 {
+    // (undocumented)
+    readonly presets: Readonly<Record<string, PosePreset_2>>;
 }
 
 // @public (undocumented)
@@ -5690,10 +5874,10 @@ type Rgba = readonly [r: number, g: number, b: number, a: number];
 const rgba: (css: string) => Option_2.Option<Rgba>;
 
 // @public
-type Role = "node" | "edge" | "group" | "item" | "note";
+type Role = (typeof Part_2.MARK_ROLES)[number];
 
 // @public
-type Role_2 = (typeof Part_2.MARK_ROLES)[number];
+type Role_2 = "node" | "edge" | "group" | "item" | "note";
 
 // @public
 const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions) => Effect.Effect<LawResult>;
@@ -5878,7 +6062,7 @@ declare namespace Scene {
         Point,
         Pose,
         Rect,
-        Role_2 as Role,
+        Role,
         Scene_3 as Scene,
         Shadow,
         Sticker,
@@ -5914,6 +6098,7 @@ declare namespace Scene {
         overlay,
         translate,
         worldTransform,
+        groupBounds,
         effectiveOpacity,
         project,
         group,
@@ -5986,7 +6171,7 @@ declare namespace Scene_5 {
         Point,
         Pose,
         Rect,
-        Role_2 as Role,
+        Role,
         Scene_3 as Scene,
         Shadow,
         Sticker,
@@ -6022,6 +6207,7 @@ declare namespace Scene_5 {
         overlay,
         translate,
         worldTransform,
+        groupBounds,
         effectiveOpacity,
         project,
         group,
@@ -6098,6 +6284,9 @@ const select: <M, E>(diagram: Cataloged<M, E>) => (model: M, selector: Select) =
 interface Sequence extends M.Of<typeof _Model_24> {
 }
 
+// @public
+const sequence: (...steps: ReadonlyArray<Step>) => Step;
+
 // @public (undocumented)
 const Sequence_2: Codec_2<Sequence, unknown, never, never> & Diagram_2.Members<Sequence>;
 
@@ -6135,7 +6324,7 @@ interface Session<M> {
 // @public
 interface Settings {
     // (undocumented)
-    readonly direction?: Direction | undefined;
+    readonly direction?: Direction_2 | undefined;
     // (undocumented)
     readonly edgeLabels?: "inline" | "beside" | "notes" | undefined;
     // (undocumented)
@@ -6403,17 +6592,30 @@ const spring: (state: Spring, dt: number, rest?: number) => Spring & {
 const square: Frame_4;
 
 // @public
+type Stagger = number | {
+    readonly each: number;
+    readonly from?: "first" | "last" | "center" | "edges" | "random" | undefined;
+    readonly easing?: Curve_2 | undefined;
+    readonly seed?: number | undefined;
+};
+
+// @public
 const standard: Look_3;
 
 // @public
 type Start = {
     readonly _tag: "After";
+    readonly offset?: number | undefined;
+} | {
+    readonly _tag: "With";
+    readonly offset?: number | undefined;
 } | {
     readonly _tag: "At";
     readonly time: number;
 } | {
     readonly _tag: "Cue";
     readonly word: string;
+    readonly offset?: number | undefined;
 };
 
 // @public
@@ -6485,18 +6687,62 @@ type Step = {
     readonly scene: Scene_4.Scene;
     readonly transition?: TransitionOptions | undefined;
 }
-/** Parts appear on the layout already drawn; lines grow from their start (`Scene.trim`). */
+/**
+* Targets appear on the layout already drawn, hidden until then: by `preset` (the timeline's `reveal`, else
+* `draw`: lines grow from their start and the rest fades in), along `easing` (the preset's unless given).
+*/
 | {
     readonly _tag: "Reveal";
-    readonly parts: ReadonlyArray<string>;
+    readonly targets: ReadonlyArray<string>;
     readonly duration: number;
+    readonly preset?: Preset_2 | undefined;
+    readonly easing?: Curve_2 | undefined;
+    readonly stagger?: Stagger | undefined;
+}
+/** A reveal read backward: the targets leave by the preset, and stay gone. */
+| {
+    readonly _tag: "Hide";
+    readonly targets: ReadonlyArray<string>;
+    readonly duration: number;
+    readonly preset?: Preset_2 | undefined;
+    readonly easing?: Curve_2 | undefined;
+    readonly stagger?: Stagger | undefined;
+}
+/** Targets moved, faded, blurred or drawn through keyframes from how they are drawn; the last holds after. */
+| {
+    readonly _tag: "Animate";
+    readonly targets: ReadonlyArray<string>;
+    readonly keyframes: ReadonlyArray<Keyframe_2>;
+    readonly duration: number;
+    readonly easing?: Curve_2 | undefined;
+    readonly stagger?: Stagger | undefined;
+}
+/** Targets stressed and back (`amount` scales how much, 1 unless given). */
+| {
+    readonly _tag: "Emphasis";
+    readonly targets: ReadonlyArray<string>;
+    readonly preset: EmphasisName;
+    readonly duration: number;
+    readonly amount?: number | undefined;
+    readonly stagger?: Stagger | undefined;
 } | {
     readonly _tag: "Hold";
     readonly duration: number;
-} | {
+}
+/**
+* A camera that frames marks, parts or groups (none: the whole scene), a box of the scene, or `"all"` it draws,
+* `padding` px around (24 unless given), into the timeline's frame's safe box (the scene without a frame), its
+* zoom kept from `minZoom` to `maxZoom`, turned `rotate` degrees clockwise. It keeps its frame until the next.
+*/
+| {
     readonly _tag: "Camera";
-    readonly frame: ReadonlyArray<string>;
+    readonly frame: ReadonlyArray<string> | Scene_4.Box | "all";
     readonly duration: number;
+    readonly padding?: number | undefined;
+    readonly easing?: Curve_2 | undefined;
+    readonly minZoom?: number | undefined;
+    readonly maxZoom?: number | undefined;
+    readonly rotate?: number | undefined;
 }
 /**
 * A mark (the character) moving at even speed (R-CHAR-08) through named scene points, along any outline (a drawn
@@ -6516,6 +6762,16 @@ type Step = {
     readonly at: (t: number) => ReadonlyArray<Scene_4.Mark>;
     readonly reduced?: ((t: number) => ReadonlyArray<Scene_4.Mark>) | undefined;
     readonly duration: number;
+}
+/** Steps that start together (each with the parallel, unless it says otherwise); it ends with the last of them. */
+| {
+    readonly _tag: "Parallel";
+    readonly steps: ReadonlyArray<Step>;
+}
+/** Steps one after another, from when the sequence starts; it ends with the last of them. */
+| {
+    readonly _tag: "Sequence";
+    readonly steps: ReadonlyArray<Step>;
 });
 
 // @public
@@ -7068,17 +7324,13 @@ interface Timeline {
     readonly at: (time: number) => Scene_4.Scene;
     // (undocumented)
     readonly duration: number;
+    readonly frame?: Frame_3.Frame | undefined;
     // (undocumented)
     readonly steps: ReadonlyArray<Step>;
 }
 
 // @public
-const timeline: (steps: ReadonlyArray<Step>, options?: {
-    readonly narration?: ReadonlyArray<{
-        readonly word: string;
-        readonly time: number;
-    }> | undefined;
-}) => Timeline;
+const timeline: (steps: ReadonlyArray<Step>, options?: TimelineOptions) => Timeline;
 
 // @public (undocumented)
 interface Timeline_2 extends M.Of<typeof _Model_26> {
@@ -7086,6 +7338,17 @@ interface Timeline_2 extends M.Of<typeof _Model_26> {
 
 // @public (undocumented)
 const Timeline_3: Codec_2<Timeline_2, unknown, never, never> & Diagram_2.Members<Timeline_2>;
+
+// @public
+interface TimelineOptions {
+    readonly frame?: Frame_3.Frame | undefined;
+    readonly narration?: ReadonlyArray<{
+        readonly word: string;
+        readonly time: number;
+    }> | undefined;
+    readonly presets?: Readonly<Record<string, Look_2.PosePreset>> | undefined;
+    readonly reveal?: Preset_2 | undefined;
+}
 
 // @public
 const tint: (look: Look_3, css: string) => {
@@ -7185,8 +7448,7 @@ const Transition_2: Schema.Struct<{
 interface TransitionOptions {
     // (undocumented)
     readonly duration?: number | undefined;
-    // (undocumented)
-    readonly easing?: "linear" | "ease" | "ease-in-out" | "spring" | undefined;
+    readonly easing?: Curve_2 | undefined;
     readonly match?: ReadonlyArray<Match> | undefined;
     readonly splits?: ReadonlyArray<{
         readonly whole: string;
@@ -7501,7 +7763,7 @@ declare namespace types_er {
         Attribute,
         Entity,
         Relationship,
-        Frame_5 as Frame,
+        Frame_6 as Frame,
         Model_7 as Model
     }
 }
@@ -7529,7 +7791,7 @@ declare namespace types_er_model {
         Attribute,
         Entity,
         Relationship,
-        Frame_5 as Frame,
+        Frame_6 as Frame,
         ErDiagram,
         Model_7 as Model
     }
@@ -7540,7 +7802,7 @@ declare namespace types_eventmodeling {
         EventModeling as Model_,
         EventModeling_2 as EventModeling,
         Kind_4 as Kind,
-        Frame_6 as Frame,
+        Frame_7 as Frame,
         Data_4 as Data,
         Note_2 as Note,
         Specification,
@@ -7568,7 +7830,7 @@ declare namespace types_eventmodeling_mermaid {
 declare namespace types_eventmodeling_model {
     export {
         Kind_4 as Kind,
-        Frame_6 as Frame,
+        Frame_7 as Frame,
         Data_4 as Data,
         Note_2 as Note,
         Specification,
@@ -7982,7 +8244,7 @@ declare namespace types_radar {
         Radar as Model_,
         Radar_2 as Radar,
         Axis_2 as Axis,
-        Curve,
+        Curve_3 as Curve,
         Model_20 as Model
     }
 }
@@ -8007,7 +8269,7 @@ declare namespace types_radar_mermaid {
 declare namespace types_radar_model {
     export {
         Axis_2 as Axis,
-        Curve,
+        Curve_3 as Curve,
         Radar,
         Model_20 as Model
     }
@@ -8637,7 +8899,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
     readonly ok: Schema.Literal<true>;
     readonly type: Schema.String;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -8672,7 +8934,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
     readonly ok: Schema.Literal<false>;
     readonly type: Schema.optional<Schema.String>;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -8719,7 +8981,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
     readonly as: Schema.optional<Schema.Literals<readonly ["words", "patch", "png"]>>;
 }>, Schema.Struct<{
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -8779,7 +9041,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
 }>, Schema.Union<readonly [Schema.Struct<{
     readonly _tag: Schema.Literal<"Png">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -8814,7 +9076,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Svg">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -8849,7 +9111,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Scene">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -8884,7 +9146,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Parts">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -8924,7 +9186,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Words">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -8957,7 +9219,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
 }>, Schema.Struct<{
     readonly _tag: Schema.Literal<"Refused">;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -9014,7 +9276,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
 }>, Schema.Union<readonly [Schema.Struct<{
     readonly ok: Schema.Literal<true>;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -9063,7 +9325,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
 }>, Schema.Struct<{
     readonly ok: Schema.Literal<false>;
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;
@@ -9117,7 +9379,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
     }>;
     readonly example: Schema.String;
     readonly codes: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly summary: Schema.String;
         readonly fix: Schema.optional<Schema.String>;
@@ -9135,7 +9397,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
     readonly part: Schema.String;
 }>, Schema.Struct<{
     readonly problems: Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly at: Schema.String;
         readonly message: Schema.String;

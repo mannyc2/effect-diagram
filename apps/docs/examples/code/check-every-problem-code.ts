@@ -1,11 +1,12 @@
-// Every built-in problem code (`Problem.codes`, 33) and every type's own code (`Diagram.codes`, 50 across eleven
-// types), each raised by a small model through the public API alone: a model's checks (`Diagram.problems`), a text
-// read (`Mermaid.read`), a drawing at a width (`Diagram.draw`), a drawing's lint (`Scene.lint`) or a look's audit
-// (`Look.audit`). `raise` runs every case and keeps the problem with its code, fix and all.
+// Every built-in problem code (`Problem.codes`) and every type's own code (`Diagram.codes`), each raised by a small
+// model through the public API alone: a model's checks (`Diagram.problems`), a text read (`Mermaid.read`), a drawing
+// at a width (`Diagram.draw`), a drawing's lint (`Scene.lint`), a look's audit (`Look.audit`) or a timeline's
+// (`Motion.audit`). `raise` runs every case and keeps the problem with its code, fix and all.
 import * as Diagram from "effect-diagram/Diagram"
 import * as Frame from "effect-diagram/Frame"
 import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
+import * as Motion from "effect-diagram/Motion"
 import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
@@ -325,6 +326,15 @@ export const cases: ReadonlyArray<Case> = [
         height: 60,
         paint: { fill: "surface", effect: "shadow-xl" }
       }]))
+  },
+  {
+    code: "unknown-preset",
+    model: "a timeline that reveals a node by a preset it never registered, audited",
+    raise: () =>
+      Motion.audit(Motion.timeline([
+        { _tag: "Show", scene: drawn("flowchart LR\n  a --> b", 390).scene },
+        { _tag: "Reveal", targets: ["nodes/b"], duration: 400, preset: "zoom" }
+      ])).map((f) => f.problem)
   }
 ]
 

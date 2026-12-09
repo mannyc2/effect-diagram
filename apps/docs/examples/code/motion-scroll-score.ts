@@ -18,7 +18,7 @@ export const score = Motion.timeline([
   { _tag: "Camera", frame: [], duration: 300 },
   ...arrows.flatMap((arrow, i): Array<Motion.Step> => [
     { _tag: "Camera", frame: [`states/${walk[i]}`, `states/${walk[i + 1]}`], duration: 400 },
-    { _tag: "Reveal", parts: [arrow], duration: 500 }
+    { _tag: "Reveal", targets: [arrow], duration: 500 }
   ]),
   { _tag: "Camera", frame: [], duration: 600 }
 ])

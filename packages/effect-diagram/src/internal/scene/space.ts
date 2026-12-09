@@ -87,9 +87,10 @@ const blend = (x: Matrix, y: Matrix, t: number): Matrix => {
 
 /**
  * Two transforms mixed at `t`: turned, scaled and sheared apart by a QR decomposition, so that a half turn stays a turn
- * rather than collapsing through a point, and moved in a straight line. Exact at both ends, and held there.
+ * rather than collapsing through a point, and moved in a straight line. Exact at both ends; past them it carries on,
+ * so a curve that overshoots turns and scales past its end too.
  */
-export const mixMatrix = (x: Matrix, y: Matrix, t: number): Matrix => (t <= 0 ? x : t >= 1 ? y : blend(x, y, t))
+export const mixMatrix = (x: Matrix, y: Matrix, t: number): Matrix => (t === 0 ? x : t === 1 ? y : blend(x, y, t))
 
 const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 }
 
@@ -134,8 +135,8 @@ const NO_GROUPS: ReadonlyArray<Group> = []
 export const groupsOf = (scene: Scene.Scene, m: Mark): ReadonlyArray<Group> =>
   m.group === undefined ? NO_GROUPS : chainOf(spaceOf(scene), m.group)
 
-/** The box a group's marks take in the group's space, its own transform applied and its pose not. */
-const heldBox = (scene: Scene.Scene, space: Space, g: Group): Box => {
+/** The box a group's marks take through `outer`, each mark's map and those of the groups inside this one applied first. */
+const boxThrough = (scene: Scene.Scene, space: Space, g: Group, outer: Matrix): Box => {
   const corners: Array<number> = []
   for (const m of scene.marks) {
     const chain = groupsOf(scene, m)
@@ -143,11 +144,14 @@ const heldBox = (scene: Scene.Scene, space: Space, g: Group): Box => {
     if (at < 0) continue
     let map = markMatrix(m) ?? ID
     for (const inner of Array.reverse(chain.slice(at + 1))) map = times(groupMatrixIn(scene, space, inner) ?? ID, map)
-    const b = boxOf(flatten(m._tag === "Path" ? m.outline : outline(m), times(g.transform ?? ID, map)))
+    const b = boxOf(flatten(m._tag === "Path" ? m.outline : outline(m), times(outer, map)))
     corners.push(b.x, b.y, b.x + b.width, b.y + b.height)
   }
   return corners.length === 0 ? NOWHERE : boxOf(corners)
 }
+
+/** The box a group's marks take in the group's space, its own transform applied and its pose not. */
+const heldBox = (scene: Scene.Scene, space: Space, g: Group): Box => boxThrough(scene, space, g, g.transform ?? ID)
 
 const groupMatrixIn = (scene: Scene.Scene, space: Space, g: Group): Matrix | undefined => {
   if (space.maps.has(g.id)) return space.maps.get(g.id)
@@ -164,6 +168,16 @@ const groupMatrixIn = (scene: Scene.Scene, space: Space, g: Group): Matrix | und
 
 /** A group's map in its parent's space: its transform, then its pose about the box its marks take. */
 export const groupMatrix = (scene: Scene.Scene, g: Group): Matrix | undefined => groupMatrixIn(scene, spaceOf(scene), g)
+
+/**
+ * The box of what a group holds in its parent's space: its own map applied (transform and pose), its parents' and the
+ * camera's not. None (all zero) for a group the scene lacks or one that holds nothing.
+ */
+export const groupBounds = (scene: Scene.Scene, id: string): Box => {
+  const space = spaceOf(scene)
+  const g = space.byId.get(id)
+  return g === undefined ? NOWHERE : boxThrough(scene, space, g, groupMatrixIn(scene, space, g) ?? ID)
+}
 
 /** How much of the camera a root group takes: none in the viewport, else its parallax (1 when it gives none). */
 const weightOf = (root: Group | undefined): number => root?.space === "viewport" ? 0 : root?.parallax ?? 1

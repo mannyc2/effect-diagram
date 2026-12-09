@@ -40,7 +40,8 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "outside-safe-area",
     "missing-image",
     "unknown-effect"
-  ]]
+  ]],
+  ["The timeline", ["unknown-preset"]]
 ]
 const grouped = groups.flatMap(([, codes]) => codes)
 const missing = Problem.codes.filter((c) => !grouped.includes(c.code))
@@ -58,7 +59,7 @@ export default Example.make({
     at: "7501d5c2"
   },
   story:
-    `The library's ${Problem.codes.length} problem codes as causes of one effect, in the five groups its source declares.`,
+    `The library's ${Problem.codes.length} problem codes as causes of one effect, in the six groups its source declares.`,
   format: "mermaid",
   text: [
     "ishikawa-beta",

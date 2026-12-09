@@ -1,12 +1,12 @@
-kanban 672x1732
+kanban 672x1836
 border #808790 #6e757e
 canvas #ffffff #111418
 subtle #f5f7f9 #161a1f
 surface #ffffff #191d23
 text #1a2028 #eceff2
-columns/error/lane Rect 28 28 200 1668 r12 fill=subtle
-columns/warning/lane Rect 232 28 200 1668 r12 fill=subtle
-columns/info/lane Rect 436 28 200 1668 r12 fill=subtle
+columns/error/lane Rect 28 28 200 1772 r12 fill=subtle
+columns/warning/lane Rect 232 28 200 1772 r12 fill=subtle
+columns/info/lane Rect 436 28 200 1772 r12 fill=subtle
 columns/error Text 44 55 start "Errors" widths=42 font=14/600 "Geist ED" fill=text
 cards/duplicate-id/box Rect 32 76 192 76 r3 fill=surface stroke=border strokeWidth=1
 cards/duplicate-id Text 44 99 start "duplicate-id: two nodes\nnamed a. Fix: renames\nthe later a to a-2" widths=153.9 145.8 109 font=14/400 leading=20 "Geist ED" fill=text
@@ -65,6 +65,8 @@ cards/missing-image/box Rect 236 1512 192 76 r3 fill=surface stroke=border strok
 cards/missing-image Text 248 1535 start "missing-image: a\nphoto whose address\nis SVG data, linted" widths=110.9 139.8 118.3 font=14/400 leading=20 "Geist ED" fill=text
 cards/unknown-effect/box Rect 236 1596 192 96 r3 fill=surface stroke=border strokeWidth=1
 cards/unknown-effect Text 248 1619 start "unknown-effect: a\ncard that names a\nshadow its scene\ndoes not define, linted" widths=121.3 117.3 112.9 144.5 font=14/400 leading=20 "Geist ED" fill=text
+cards/unknown-preset/box Rect 236 1700 192 96 r3 fill=surface stroke=border strokeWidth=1
+cards/unknown-preset Text 248 1723 start "unknown-preset: a\ntimeline that reveals a\nnode by a preset it never\nregistered, audited" widths=123.6 144.5 161.1 122.5 font=14/400 leading=20 "Geist ED" fill=text
 columns/info Text 452 55 start "Notes" widths=40.9 font=14/600 "Geist ED" fill=text
 cards/lossy/box Rect 440 76 192 36 r3 fill=surface stroke=border strokeWidth=1
 cards/lossy Text 452 99 start "lossy: an init directive" widths=141.6 font=14/400 "Geist ED" fill=text

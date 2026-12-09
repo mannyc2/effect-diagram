@@ -1,44 +1,59 @@
 /**
- * Timelines: steps placed on one time line (shows, reveals, overlays, camera moves, marks sent along a path, holds),
- * each after the one before it, at a time or on a narrated word; and the reduced form of every motion. A timeline is
- * a pure function of time, as a transition is.
+ * Timelines: steps placed on one time line (shows, reveals and hides, animations and emphasis, overlays, camera
+ * moves, marks sent along a path, holds, and parallels and sequences of them), each after the one before it, with
+ * it, at a time or on a narrated word; and the reduced form of every motion. A timeline is a pure function of time,
+ * as a transition is.
  */
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import type * as Look from "../../Look.ts"
 import * as Scene from "../../Scene.ts"
-import { easing, lerp, nonNeg } from "./curve.ts"
+import { framed, intoOf, mapped, shoot, type View, whole } from "./camera.ts"
+import { curveOf, nonNeg } from "./curve.ts"
 import type * as Motion from "./motionTypes.ts"
 import { centre, middle } from "./pair.ts"
-import { between, DURATION, FADE, faded, ID, reducedTransition, softly } from "./tween.ts"
+import { type Leaf, place, type Spot, type Window } from "./place.ts"
+import { BUILTIN, delays, emphasis, entrance, keyframes, presetOf, type State } from "./presets.ts"
+import { type Named, namedIn, picker, touched, type Vis, visible, type Wrap, wrapAll } from "./targets.ts"
+import { between, DURATION, FADE, reducedTransition, softly } from "./tween.ts"
 
-type Mark = Scene.Mark
 type Box = Scene.Box
-type Window = { readonly start: number; readonly end: number }
-type Narration = ReadonlyArray<{ readonly word: string; readonly time: number }>
-type Along = Extract<Motion.Step, { readonly _tag: "Along" }>
-type ShowStep = Extract<Motion.Step, { readonly _tag: "Show" }>
+type Along = Extract<Leaf, { readonly _tag: "Along" }>
+type CameraStep = Extract<Leaf, { readonly _tag: "Camera" }>
 type Fade = { readonly fade?: number | undefined }
 /** What a live timeline does to the first transition after an interrupt (carry the marks' velocity). */
 export type WrapFirst = (tr: Motion.Transition) => Motion.Transition
 
 const PADDING = 24
-const EMPTY = /*#__PURE__*/ Scene.empty(0, 0)
-const NARRATION: unique symbol = /*#__PURE__*/ Symbol.for("effect-diagram/Motion/narration")
+const INSIDE: unique symbol = /*#__PURE__*/ Symbol.for("effect-diagram/Motion/inside")
 
-/** A timeline with each step's window, its narration, and a seek that can leave the overlays out. */
+/** A step acting on targets after the reveals: its window, how its targets look over it, and whether that holds. */
+interface Anim extends Window {
+  readonly name: string
+  readonly at: (x: number) => State
+  readonly hold: boolean
+}
+
+/** A highlight's dimming of every mark its step does not name. */
+interface Dim extends Window {
+  readonly names: ReadonlyArray<string>
+  readonly at: (x: number) => number
+}
+
+/** What a timeline keeps for its reduced form and `Motion.audit`: what it was built with and where each step sits. */
+export interface Inside {
+  readonly options: Motion.TimelineOptions
+  readonly spots: ReadonlyArray<Spot>
+  /** The scene showing when a time comes, settled, and where its own box lands in the frame. */
+  readonly settled: (time: number) => { readonly scene: Scene.Scene; readonly home: Box }
+}
+
+/** A timeline with each step's window, a seek that can leave the overlays out, and what it was built from. */
 export interface Placed extends Motion.Timeline {
   readonly windows: ReadonlyArray<Window>
   readonly at: (time: number, overlays?: boolean) => Scene.Scene
-  readonly [NARRATION]: Narration
+  readonly [INSIDE]: Inside
 }
-
-const whole = (scene: Scene.Scene): Box => ({ x: 0, y: 0, width: scene.width, height: scene.height })
-const startOf = (s: Motion.Start | undefined, narration: Narration, cursor: number): number =>
-  s?._tag === "At"
-    ? (Number.isFinite(s.time) ? s.time : cursor)
-    : s?._tag === "Cue"
-    ? Option.getOrUndefined(Array.findFirst(narration, (w) => w.word === s.word))?.time ?? cursor
-    : cursor
 
 const pathOf = (scene: Scene.Scene, step: Along) => {
   let o: Scene.Outline
@@ -64,80 +79,233 @@ const pathOf = (scene: Scene.Scene, step: Along) => {
     : { outline: Scene.trim(o, from, to), reverse: false }
 }
 
+type Acting = Extract<Leaf, { readonly _tag: "Reveal" | "Hide" | "Animate" | "Emphasis" }>
+const acting = (step: Leaf): step is Acting =>
+  step._tag === "Reveal" || step._tag === "Hide" || step._tag === "Animate" || step._tag === "Emphasis"
+
+/** How long a leaf lasts from its start: a staggered one until its last target is done. */
+const lengthOf = (step: Exclude<Leaf, { readonly _tag: "Show" }>): number => {
+  const own = nonNeg(step.duration, 0)
+  return acting(step) ? own + Math.max(0, ...delays(step.targets.length, step.stagger)) : own
+}
+
+const isBox = (f: CameraStep["frame"]): f is Box => typeof f === "object" && "width" in f
+
+type ShowStep = Extract<Leaf, { readonly _tag: "Show" }>
+const isShow = (s: Spot): s is Spot & { readonly step: ShowStep } => s.step._tag === "Show"
+const isCamera = (s: Spot): s is Spot & { readonly step: CameraStep } => s.step._tag === "Camera"
+const isAlong = (s: Spot): s is Spot & { readonly step: Along } => s.step._tag === "Along"
+
+/** Whether some ids name a mark, a part or a group of the scene. */
+const names = (scene: Scene.Scene, ids: ReadonlyArray<string>): boolean =>
+  ids.length > 0 &&
+  (Array.some(scene.marks, (m) =>
+    ids.includes(m.id) || (m.part !== undefined && ids.includes(m.part)) ||
+    (m.parts !== undefined && Array.some(m.parts, (p) => ids.includes(p)))) ||
+    (scene.groups !== undefined && Array.some(scene.groups, (g) => ids.includes(g.id))))
+
+/** What a camera frames in the scene showing as it starts: `home` when it names nothing there. */
+const viewOf = (step: CameraStep, scene: Scene.Scene, home: Box): View => {
+  const pad = nonNeg(step.padding, PADDING)
+  const f = step.frame
+  const box = f === "all"
+    ? Scene.frame(scene, Array.map(scene.marks, (m) => m.id), pad)
+    : isBox(f)
+    ? mapped({ x: f.x - pad, y: f.y - pad, width: f.width + 2 * pad, height: f.height + 2 * pad }, scene.camera)
+    : names(scene, f)
+    ? Scene.frame(scene, f, pad)
+    : home
+  const max = step.maxZoom !== undefined && step.maxZoom > 0 ? step.maxZoom : Infinity
+  return {
+    box: box.width > 0 && box.height > 0 ? box : home,
+    rotate: step.rotate !== undefined && Number.isFinite(step.rotate) ? step.rotate : 0,
+    minZoom: Math.min(max, nonNeg(step.minZoom, 0)),
+    maxZoom: max
+  }
+}
+
+const isPlaced = (m: Motion.Timeline): m is Placed => INSIDE in m
+
+/** What a placed timeline keeps; for any other, what placing its steps again gives. */
+export const insideOf = (m: Motion.Timeline): Inside => (isPlaced(m) ? m : timeline(m.steps))[INSIDE]
+
+/** Each top-level step's window: a leaf's own (a show's as its transition made it), a group's from its leaves. */
+const windowsOf = (
+  steps: ReadonlyArray<Motion.Step>,
+  placed: ReadonlyArray<Window>,
+  spots: ReadonlyArray<Spot>
+): ReadonlyArray<Window> => {
+  const ends = Array.map(placed, (w) => w.start)
+  const own: Array<Window | undefined> = Array.map(placed, () => undefined)
+  for (const s of spots) {
+    ends[s.top] = Math.max(ends[s.top] ?? s.end, s.end)
+    if (steps[s.top] === s.step) own[s.top] = s
+  }
+  return Array.map(placed, (w, t) => own[t] ?? { start: w.start, end: ends[t] ?? w.end })
+}
+
+/** A preset made ready: a name the timeline's or the built-in presets know, else the default, else `draw`. */
+const ready = (preset: Motion.Preset | undefined, options: Motion.TimelineOptions): Look.PosePreset => {
+  const find = (p: Motion.Preset | undefined) =>
+    p === undefined ? undefined : typeof p === "string" ? presetOf(p, options.presets) : p
+  return find(preset) ?? find(options.reveal) ?? BUILTIN.draw
+}
+
+/** A state that leaves a target as drawn but for its pose. */
+const REST: State = { pose: undefined, opacity: 1, blur: 0, wipe: undefined, trim: undefined }
+
+/** The share of a window a time has reached, 1 for a window with no length. */
+const share = (w: Window, time: number) => (w.end > w.start ? Math.min(1, (time - w.start) / (w.end - w.start)) : 1)
+
+/**
+ * What the reveals, hides, animations and emphasis do to a scene at a time, and the overlays: reveals and hides one
+ * mark at a time, then what moves held in groups made for it (animations inside, reveals outside), then dimming.
+ */
+const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, moving: boolean, fade: number) => {
+  const vis = new Map<string, Array<Vis>>()
+  const anims: Array<Anim> = []
+  const dims: Array<Dim> = []
+  const overlays: Array<Window & { readonly at: (t: number) => ReadonlyArray<Scene.Mark> }> = []
+  let order = 0
+  const visOf = (step: Extract<Acting, { readonly _tag: "Reveal" | "Hide" }>, name: string, i: number, w: Window) => {
+    const dur = w.end - w.start
+    const e = entrance(ready(step.preset, options), dur, i, step.easing)
+    // Less motion: what moves becomes a short fade from its start; lines fade instead of drawing.
+    const lowered = moving
+      ? { ...w, entrance: e }
+      : e.kinetic
+      ? { start: w.start, end: w.start + Math.min(fade, dur), entrance: entrance(BUILTIN.fade, dur, i, undefined) }
+      : { ...w, entrance: { ...e, draw: false } }
+    const list = vis.get(name) ?? []
+    list.push({ ...lowered, kind: step._tag === "Reveal" ? "reveal" : "hide", name, order: order++ })
+    vis.set(name, list)
+  }
+  for (const spot of spots) {
+    const step = spot.step
+    if (step._tag === "Overlay") overlays.push({ ...spot, at: moving ? step.at : step.reduced ?? step.at })
+    if (!acting(step)) continue
+    const dur = nonNeg(step.duration, 0)
+    const ds = delays(step.targets.length, step.stagger)
+    Array.forEach(step.targets, (name, i) => {
+      const start = spot.start + (ds[i] ?? 0)
+      const w = { start, end: start + dur }
+      if (step._tag === "Reveal" || step._tag === "Hide") visOf(step, name, i, w)
+      else if (step._tag === "Animate") {
+        const frames = keyframes(step.keyframes, dur, step.easing)
+        // Less motion keeps the fades and cuts to the end of the rest.
+        const at = moving ? frames : (x: number) => ({ ...frames(1), opacity: frames(x).opacity })
+        anims.push({ ...w, name, at, hold: true })
+      } else if (moving) {
+        const f = emphasis(step.preset, dur, nonNeg(step.amount, 1))
+        anims.push({ ...w, name, hold: false, at: (x) => ({ ...REST, pose: f(x).pose }) })
+      }
+    })
+    if (step._tag === "Emphasis" && step.preset === "highlight") {
+      const f = emphasis("highlight", dur, nonNeg(step.amount, 1))
+      dims.push({ start: spot.start, end: spot.end, names: step.targets, at: (x) => f(x).dim })
+    }
+  }
+  const lists = [...vis.values()]
+  for (const list of lists) list.sort((a, b) => a.start - b.start || a.order - b.order)
+  // After the last reveal nothing is left to do, unless something hides: what is hidden stays hidden.
+  const until = Array.some(lists, (l) => Array.some(l, (v) => v.kind === "hide"))
+    ? Infinity
+    : Math.max(-Infinity, ...Array.flatMap(lists, (l) => Array.map(l, (v) => v.end)))
+  // A scene is named once while it shows: its marks' events and the groups they name stay what they are.
+  const kept = new WeakMap<Scene.Scene, Named>()
+  const namedOf = (scene: Scene.Scene): Named => {
+    const known = kept.get(scene)
+    if (known !== undefined) return known
+    const made = namedIn(scene, vis)
+    kept.set(scene, made)
+    return made
+  }
+  const act = (scene: Scene.Scene, time: number): Scene.Scene => {
+    if (time >= until && anims.length === 0 && dims.length === 0) return scene
+    const shown = time < until ? visible(scene, namedOf(scene), time) : { scene, wraps: [] }
+    if (anims.length === 0 && dims.length === 0) return wrapAll(shown.scene, shown.wraps)
+    let out = shown.scene
+    const moved: Array<Wrap> = []
+    for (const a of anims) {
+      if (a.start > time || (!a.hold && time >= a.end)) continue
+      const state = a.at(share(a, time))
+      moved.push({ name: a.name, id: `${a.name}~a${a.start}`, state })
+      if (state.trim !== undefined) out = touched(out, picker(out, a.name), state.trim, 0)
+    }
+    for (const d of dims) {
+      if (d.start > time || time >= d.end) continue
+      const picks = Array.map(d.names, (n) => picker(out, n))
+      out = touched(out, (m) => Array.some(picks, (p) => p(m)), undefined, d.at(share(d, time)))
+    }
+    return wrapAll(out, [...moved, ...shown.wraps])
+  }
+  // A timeline nothing acts in leaves every frame as it is.
+  return { act: vis.size === 0 && anims.length === 0 && dims.length === 0 ? undefined : act, overlays }
+}
+
 export const timeline = (
   steps: ReadonlyArray<Motion.Step>,
-  narration: Narration = [],
+  options: Motion.TimelineOptions = {},
   fade?: number,
   wrapFirst?: WrapFirst
 ): Placed => {
   const moving = fade === undefined
-  const rawShows: Array<{ readonly index: number; readonly start: number; readonly step: ShowStep }> = []
-  const reveals = new Map<string, Window>()
-  const overlays: Array<Window & { readonly at: (t: number) => ReadonlyArray<Mark> }> = []
-  const cameras: Array<Window & { readonly frame: ReadonlyArray<string> }> = []
-  const alongs: Array<Window & { readonly step: Along }> = []
-  const windows: Array<Window> = []
-  let cursor = 0
-  Array.forEach(steps, (step, i) => {
-    const start = startOf(step.start, narration, cursor)
-    const dur = step._tag === "Show"
-      ? (Array.some(rawShows, (r) => r.start <= start) ? nonNeg(step.transition?.duration, DURATION) : 0)
-      : nonNeg(step.duration, 0)
-    const w = { start, end: start + dur }
-    if (step._tag === "Show") rawShows.push({ index: i, start, step })
-    else if (step._tag === "Reveal") {
-      for (const p of step.parts) if ((reveals.get(p)?.start ?? Infinity) > start) reveals.set(p, w)
-    } else if (step._tag === "Overlay") overlays.push({ ...w, at: moving ? step.at : step.reduced ?? step.at })
-    else if (step._tag === "Camera") cameras.push({ ...w, frame: step.frame })
-    else if (step._tag === "Along") alongs.push({ ...w, step })
-    windows.push(w)
-    cursor = w.end
+  const { frame } = options
+  const starts: Array<number> = []
+  const placed = place(steps, options.narration ?? [], (step, start) => {
+    if (step._tag !== "Show") return lengthOf(step)
+    const later = Array.some(starts, (s) => s <= start)
+    starts.push(start)
+    return later ? nonNeg(step.transition?.duration, DURATION) : 0
   })
-  rawShows.sort((a, b) => a.start - b.start || a.index - b.index)
-  const shows: Array<Window & { readonly scene: Scene.Scene; readonly transition: Motion.Transition | undefined }> = []
+  const spots = Array.copy(placed.spots)
+  const rawShows = Array.map(
+    Array.filter(
+      Array.map(spots, (s, i) => ({ i, s })),
+      (e): e is { readonly i: number; readonly s: Spot & { readonly step: ShowStep } } => isShow(e.s)
+    ),
+    ({ i, s }) => ({
+      i,
+      start: s.start,
+      step: s.step
+    })
+  )
+  rawShows.sort((a, b) => a.start - b.start || a.i - b.i)
+  type Shown = Window & { readonly scene: Scene.Scene; readonly home: Box; readonly transition?: Motion.Transition }
+  const shows: Array<Shown> = []
   let last: Scene.Scene | undefined
-  Array.forEach(rawShows, ({ index, start, step }, k) => {
+  Array.forEach(rawShows, ({ i, start, step }, k) => {
+    const held = frame === undefined ? { scene: step.scene, home: whole(step.scene) } : framed(step.scene, frame)
     const raw = last === undefined
       ? undefined
       : moving
-      ? between(last, step.scene, step.transition)
-      : softly(last, step.scene, step.transition ?? {}, fade)
+      ? between(last, held.scene, step.transition)
+      : softly(last, held.scene, step.transition ?? {}, nonNeg(fade, FADE))
     const tr = raw !== undefined && k === 1 && wrapFirst !== undefined ? wrapFirst(raw) : raw
     const w = { start, end: start + (tr?.duration ?? 0) }
-    windows[index] = w
-    shows.push({ ...w, scene: (last = step.scene), transition: tr })
+    const spot = spots[i]
+    if (spot !== undefined) spots[i] = { ...spot, ...w }
+    last = held.scene
+    shows.push(tr === undefined ? { ...w, ...held } : { ...w, ...held, transition: tr })
   })
+  const windows = windowsOf(steps, placed.windows, spots)
   const end = Array.reduce(windows, 0, (max, w) => Math.max(max, w.end))
+  const empty = Scene.empty(frame?.width ?? 0, frame?.height ?? 0)
+  const settled = (time: number): { readonly scene: Scene.Scene; readonly home: Box } =>
+    Option.getOrUndefined(Array.findLast(shows, (s) => s.start <= time)) ?? shows[0] ??
+      { scene: empty, home: whole(empty) }
+  const { act, overlays } = actsOf(spots, options, moving, nonNeg(fade, FADE))
+  const into = intoOf(frame)
   const byStart = (a: Window, b: Window) => a.start - b.start
-  const settled = (time: number) =>
-    Option.getOrUndefined(Array.findLast(shows, (s) => s.start <= time))?.scene ?? shows[0]?.scene ?? EMPTY
-  const framed = Array.map(cameras.sort(byStart), (c) => {
-    const scene = settled(c.start)
-    const has = c.frame.length > 0 &&
-      Array.some(scene.marks, (m) =>
-        c.frame.includes(m.id) || (m.part !== undefined && c.frame.includes(m.part)) ||
-        (m.parts !== undefined && Array.some(m.parts, (p) => c.frame.includes(p))))
-    const box = has ? Scene.frame(scene, c.frame, PADDING) : whole(scene)
-    return { ...c, scene, to: box.width > 0 && box.height > 0 ? box : whole(scene) }
+  const cameras = Array.map(Array.filter(spots, isCamera), (s) => ({ start: s.start, end: s.end, step: s.step }))
+  const targets = Array.map(cameras.sort(byStart), (c) => {
+    const { home, scene } = settled(c.start)
+    return { ...c, scene, to: viewOf(c.step, scene, home), ease: curveOf(c.step.easing, c.end - c.start) }
   })
-  const views = Array.map(framed, (c, i) => ({ ...c, from: framed[i - 1]?.to ?? whole(c.scene) }))
-  const paths = Array.map(alongs.sort(byStart), (a) => ({ ...a, path: pathOf(settled(a.start), a.step) }))
-  const revealed = Math.max(-Infinity, ...Array.map([...reveals.values()], (w) => w.end))
-  const ease = easing("ease-in-out")
-  const reveal = (m: Mark, time: number): ReadonlyArray<Mark> => {
-    const keys = [m.id, ...(m.part === undefined ? [] : [m.part]), ...(m.parts ?? [])]
-    let w: Window | undefined
-    for (const k of keys) {
-      const r = reveals.get(k)
-      if (r !== undefined && (w === undefined || r.start < w.start)) w = r
-    }
-    if (w === undefined || time >= w.end) return [m]
-    if (time < w.start) return []
-    const p = (time - w.start) / (w.end - w.start)
-    return [
-      m._tag === "Path" && !m.outline.closed && moving ? { ...m, outline: Scene.trim(m.outline, 0, p) } : faded(m, p)
-    ]
-  }
+  const still = (scene: Scene.Scene): View => ({ box: into ?? whole(scene), rotate: 0, minZoom: 0, maxZoom: Infinity })
+  const views = Array.map(targets, (c, i) => ({ ...c, from: targets[i - 1]?.to ?? still(c.scene) }))
+  const alongs = Array.map(Array.filter(spots, isAlong), (s) => ({ start: s.start, end: s.end, step: s.step }))
+  const paths = Array.map(alongs.sort(byStart), (a) => ({ ...a, path: pathOf(settled(a.start).scene, a.step) }))
   const along = (scene: Scene.Scene, a: (typeof paths)[number], time: number): Scene.Scene => {
     if (a.path === undefined) return scene
     const raw = !moving || time >= a.end || a.end <= a.start ? 1 : (time - a.start) / (a.end - a.start)
@@ -152,43 +320,30 @@ export const timeline = (
     }
   }
   const camera = (scene: Scene.Scene, c: (typeof views)[number], time: number): Scene.Scene => {
-    const p = !moving || time >= c.end || c.end <= c.start ? 1 : ease((time - c.start) / (c.end - c.start))
-    const [x, y, w, h] = [
-      lerp(c.from.x, c.to.x, p),
-      lerp(c.from.y, c.to.y, p),
-      lerp(c.from.width, c.to.width, p),
-      lerp(c.from.height, c.to.height, p)
-    ]
-    const k = w > 0 && h > 0 ? Math.min(scene.width / w, scene.height / h) : 0
-    const [e, f] = [scene.width / 2 - k * (x + w / 2), scene.height / 2 - k * (y + h / 2)]
-    if (!Number.isFinite(k) || k <= 0 || (k === 1 && e === 0 && f === 0)) return scene
-    const t = scene.camera ?? ID
-    // One map for the scene, not one per mark: a group pinned to the viewport stays where it is.
-    return { ...scene, camera: [k * t[0], k * t[1], k * t[2], k * t[3], k * t[4] + e, k * t[5] + f] }
+    const p = !moving || time >= c.end || c.end <= c.start ? 1 : c.ease((time - c.start) / (c.end - c.start))
+    return shoot(scene, c.from, c.to, p, into)
   }
   const at = (time: number, withOverlays = true): Scene.Scene => {
     const first = shows[0]
-    let scene = first !== undefined && (first.start <= 0 || time >= first.start) ? first.scene : EMPTY
+    let scene = first !== undefined && (first.start <= 0 || time >= first.start) ? first.scene : empty
     for (const show of shows) {
       if (show.start > time) break
       scene = show.transition !== undefined && time < show.end ? show.transition.at(time - show.start) : show.scene
     }
-    if (time < revealed) scene = { ...scene, marks: Array.flatMap(scene.marks, (m) => reveal(m, time)) }
+    if (act !== undefined) scene = act(scene, time)
     const over = withOverlays ? Array.filter(overlays, (o) => o.start <= time && time <= o.end) : []
     if (over.length > 0) scene = Scene.overlay(scene, Array.flatMap(over, (o) => o.at(time - o.start)))
     for (const a of paths) if (a.start <= time) scene = along(scene, a, time)
     const view = Option.getOrUndefined(Array.findLast(views, (c) => c.start <= time))
     return view === undefined ? scene : camera(scene, view, time)
   }
-  return { duration: end, steps, at, windows, [NARRATION]: narration }
+  return { duration: end, steps, frame, at, windows, [INSIDE]: { options, spots, settled } }
 }
-
-const isPlaced = (m: Motion.Timeline): m is Placed => NARRATION in m
 
 export function reduced(motion: Motion.Transition, options?: Fade): Motion.Transition
 export function reduced(motion: Motion.Timeline, options?: Fade): Motion.Timeline
 export function reduced(m: Motion.Transition | Motion.Timeline, o?: Fade): Motion.Transition | Motion.Timeline {
   return "steps" in m
-    ? timeline(m.steps, isPlaced(m) ? m[NARRATION] : undefined, nonNeg(o?.fade, FADE))
+    ? timeline(m.steps, isPlaced(m) ? m[INSIDE].options : {}, nonNeg(o?.fade, FADE))
     : reducedTransition(m, o)
 }

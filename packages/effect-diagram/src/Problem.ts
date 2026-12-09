@@ -51,7 +51,8 @@ const DOCS: SameLen<typeof CODES, readonly [summary: string, fix?: string]> = [
   ["A shape the look does not define; drawn as a box."], ["A line end the look does not define; drawn as an arrow."], ["Text over text, or over a line."], ["A press target under 24 px."],
   ["A see-through group drawn in more than one run: where the runs overlap, each shows through the other."], ["Text outside the frame's safe area, where a player's controls can cover it."],
   ["An image whose address is refused or could not be loaded; drawn as a dashed placeholder."],
-  ["An effect the look or the scene does not define; drawn without it."]
+  ["An effect the look or the scene does not define; drawn without it."],
+  ["A motion preset no timeline knows; the target enters by the default instead."]
 ]
 
 /** Every built-in code, its severity and its fix. The docs page, the agent guide and `guide` read this. */

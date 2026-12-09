@@ -11,7 +11,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Patch from "../../Patch.ts"
 import * as Scene from "../../Scene.ts"
-import { clamp01, easing, lerp, nonNeg } from "./curve.ts"
+import { clamp01, curveOf, lerp, nonNeg } from "./curve.ts"
 import type * as Motion from "./motionTypes.ts"
 import { isShape, pair, type Shape } from "./pair.ts"
 
@@ -156,9 +156,10 @@ const sameDiscrete = (a: Scene.Paint = {}, b: Scene.Paint = {}) =>
 const sameClip = (a: Mark, b: Mark) =>
   a.clip === b.clip || (a.clip !== undefined && b.clip !== undefined && Patch.same(a.clip, b.clip))
 const sameFont = (a: Scene.Text["font"], b: Scene.Text["font"]) => Array.every(FONT, (k) => a[k] === b[k])
+/** A mark at `f` of its opacity; `f` is held to 0 to 1, so a curve past its end never shows a mark more than drawn. */
 export const faded = (m: Mark, f: number): Mark => ({
   ...m,
-  paint: { ...m.paint, opacity: (m.paint?.opacity ?? 1) * f }
+  paint: { ...m.paint, opacity: (m.paint?.opacity ?? 1) * clamp01(f) }
 })
 const after = (t: Tween, f: (m: Mark, p: number) => Mark): Tween => (p, out) => {
   const from = out.length
@@ -176,8 +177,8 @@ const painted = (a: Mark, b: Mark, at: (p: number) => Mark): Tween => {
         ...m,
         paint: {
           ...m.paint,
-          ...(op && { opacity: lerp(ap.opacity ?? 1, bp.opacity ?? 1, p) }),
-          ...(sw && { strokeWidth: lerp(ap.strokeWidth ?? 1, bp.strokeWidth ?? 1, p) })
+          ...(op && { opacity: lerp(ap.opacity ?? 1, bp.opacity ?? 1, clamp01(p)) }),
+          ...(sw && { strokeWidth: Math.max(0, lerp(ap.strokeWidth ?? 1, bp.strokeWidth ?? 1, p)) })
         }
       })
     }
@@ -232,8 +233,31 @@ const textTween = (a: Scene.Text, b: Scene.Text): Tween => {
     : crossFade(a, b, move)
 }
 
+/** A mark with no size under 0: a box, a corner, an ellipse or an icon a curve shrinks past nothing stays nothing. */
+const floored = (m: Mark): Mark => {
+  switch (m._tag) {
+    case "Rect":
+    case "Image":
+      return {
+        ...m,
+        width: Math.max(0, m.width),
+        height: Math.max(0, m.height),
+        ...(m.radius !== undefined && { radius: Math.max(0, m.radius) })
+      }
+    case "Ellipse":
+      return { ...m, rx: Math.max(0, m.rx), ry: Math.max(0, m.ry) }
+    case "Icon":
+      return { ...m, size: Math.max(0, m.size) }
+    default:
+      return m
+  }
+}
+
 const tweenOf = (a: Mark, b: Mark): Tween => {
-  const two = (base: Mark, p: number) => mixMarks(base, [[a, 1 - p], [b, p]], false)
+  const two = (base: Mark, p: number) => {
+    const m = mixMarks(base, [[a, 1 - p], [b, p]], false)
+    return p >= 0 && p <= 1 ? m : floored(m)
+  }
   const t = (a._tag === "Rect" && b._tag === "Rect") || (a._tag === "Ellipse" && b._tag === "Ellipse")
     ? painted(a, b, (p) => two(b, p))
     : a._tag === "Text" && b._tag === "Text"
@@ -353,7 +377,7 @@ export const between = (
   accept: (a: Mark, b: Mark) => boolean = () => true
 ): Motion.Transition => {
   const duration = nonNeg(options.duration, DURATION)
-  const ease = easing(options.easing)
+  const ease = curveOf(options.easing, duration)
   const { defs, fromMarks, palette } = mergePalettes(from, to)
   const { entering, leaving, pairs } = pair(fromMarks, to.marks, options, accept)
   const ids = new Set(Array.map(to.marks, (m) => m.id))
@@ -388,8 +412,9 @@ export const between = (
     })
     const frame = {
       ...shared,
-      width: lerp(from.width, to.width, p),
-      height: lerp(from.height, to.height, p),
+      // The canvas holds its size between the two: only what is drawn runs past.
+      width: lerp(from.width, to.width, clamp01(p)),
+      height: lerp(from.height, to.height, clamp01(p)),
       marks
     }
     return camera === undefined ? frame : { ...frame, camera: camera(p) }

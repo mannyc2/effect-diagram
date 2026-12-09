@@ -25,7 +25,7 @@ export const score = (size: Size) => {
   return Motion.timeline([
     { _tag: "Show", scene: { ...drawn, width: size.width, height: size.height } },
     { _tag: "Camera", frame: parts, duration: 1 },
-    ...parts.map((part): Motion.Step => ({ _tag: "Reveal", parts: [part], duration: 300 }))
+    ...parts.map((part): Motion.Step => ({ _tag: "Reveal", targets: [part], duration: 300 }))
   ])
 }
 

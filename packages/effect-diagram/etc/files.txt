@@ -176,6 +176,8 @@ dist/internal/look/look.d.ts
 dist/internal/look/look.js
 dist/internal/look/lookTypes.d.ts
 dist/internal/look/lookTypes.js
+dist/internal/look/motion.d.ts
+dist/internal/look/motion.js
 dist/internal/look/palettes.d.ts
 dist/internal/look/palettes.js
 dist/internal/look/presets.d.ts
@@ -194,6 +196,10 @@ dist/internal/model/patch.d.ts
 dist/internal/model/patch.js
 dist/internal/model/problem.d.ts
 dist/internal/model/problem.js
+dist/internal/motion/audit.d.ts
+dist/internal/motion/audit.js
+dist/internal/motion/camera.d.ts
+dist/internal/motion/camera.js
 dist/internal/motion/curve.d.ts
 dist/internal/motion/curve.js
 dist/internal/motion/live.d.ts
@@ -202,8 +208,14 @@ dist/internal/motion/motionTypes.d.ts
 dist/internal/motion/motionTypes.js
 dist/internal/motion/pair.d.ts
 dist/internal/motion/pair.js
+dist/internal/motion/place.d.ts
+dist/internal/motion/place.js
+dist/internal/motion/presets.d.ts
+dist/internal/motion/presets.js
 dist/internal/motion/spring.d.ts
 dist/internal/motion/spring.js
+dist/internal/motion/targets.d.ts
+dist/internal/motion/targets.js
 dist/internal/motion/timeline.d.ts
 dist/internal/motion/timeline.js
 dist/internal/motion/tween.d.ts

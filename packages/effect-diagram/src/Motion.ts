@@ -10,9 +10,16 @@
  * A build reveals a diagram part by part in reading order on a layout computed once, so nothing jumps (the docs'
  * explainer and the character use it).
  *
+ * Motion with character, as data: curves by name or as springs, Beziers and steps (`Curve`); presets a target
+ * enters and leaves by (`pop`, `slap`, `stamp`, `rise`, `wipe`... or a pose of one's own, `Preset`), registered by
+ * name (`register`); keyframed animation, emphasis, staggered targets, and steps that start with the one before, after
+ * it by an offset, in a `parallel` or a `sequence`. A timeline given a `Frame` holds every scene to its size and frames
+ * its camera into the frame's safe box; `audit` says when a camera shrinks text past reading or pushes it out of the
+ * safe area.
+ *
  * For whatever moves over a drawing (the docs character among them, r10's R-CHAR musts): springs that keep their
  * velocity, split and merge, any clock as a driver, a live timeline that can be interrupted and reports what it
- * did, and a reduced form of every transition and timeline.
+ * did, and a reduced form of every transition and timeline, where what moves becomes a cut or a short fade.
  *
  * Sources: d2 (match by id then key, cross-type morph, keyframe channels with a Lerp), d3 (Transition, frames as a
  * stream, scenes as streams), d4 (Timeline as data, steps after another or on a word, live append; lay out a build
@@ -23,39 +30,69 @@
 import * as Array from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
+import * as Audits from "./internal/motion/audit.ts"
 import * as Curves from "./internal/motion/curve.ts"
 import * as Live from "./internal/motion/live.ts"
 import type {
+  Curve,
+  Finding,
   LiveEvent,
   LiveTimeline,
+  Preset,
   Spring,
   Step,
   Timeline,
+  TimelineOptions,
   Transition,
   TransitionOptions
 } from "./internal/motion/motionTypes.ts"
+import * as Built from "./internal/motion/presets.ts"
 import * as Springs from "./internal/motion/spring.ts"
 import * as Timelines from "./internal/motion/timeline.ts"
 import * as Tweens from "./internal/motion/tween.ts"
+import type * as Look from "./Look.ts"
 import * as Scene from "./Scene.ts"
 
+export type { AuditOptions } from "./internal/motion/audit.ts"
 export type {
+  Curve,
+  EmphasisName,
+  Finding,
+  Keyframe,
   LiveEvent,
   LiveTimeline,
   Match,
+  Preset,
   Spring,
+  Stagger,
   Start,
   Step,
   Timeline,
+  TimelineOptions,
   Transition,
   TransitionOptions
 } from "./internal/motion/motionTypes.ts"
 
+/** A preset as data (`Look.PosePreset`): where a target enters from, its opacity, blur, wipe and curve. */
+export type PosePreset = Look.PosePreset
+
+/** The built-in presets' names (`Look.PresetName`). */
+export type PresetName = Look.PresetName
+
 /** `a·(1 − t) + b·t`: exact at both ends, so `lerp(a, b, 1) === b` for every finite pair. Plain. */
 export const lerp: (a: number, b: number, t: number) => number = Curves.lerp
+
+/**
+ * The function a curve names, from a share of the time to a share of the way (`ease-in-out` unless given): 0 at 0
+ * and 1 at 1, and between them past either end when the curve overshoots or pulls back. A spring given in Hz runs
+ * over `duration` ms (1000 unless given). Plain.
+ */
+export const curve = (c?: Curve, duration?: number): (x: number) => number => Curves.curveOf(c, duration ?? 1000)
 
 export const between: (from: Scene.Scene, to: Scene.Scene, options?: TransitionOptions) => Transition = Tweens.between
 
@@ -66,14 +103,49 @@ export const between: (from: Scene.Scene, to: Scene.Scene, options?: TransitionO
 export const spring: (state: Spring, dt: number, rest?: number) => Spring & { readonly settled: boolean } =
   Springs.spring
 
+/** The presets every timeline knows, as data: a start for one's own (`{ ...Motion.builtinPresets.pop, fade: 1 }`). */
+export const builtinPresets: Readonly<Record<PresetName, PosePreset>> = Built.BUILTIN
+
+/** Presets a host offers by name: what `register` adds, for timelines `live` makes and those built with them. */
+export interface Registry {
+  readonly presets: Readonly<Record<string, PosePreset>>
+}
+
+/** Empty by default: the built-in presets need no registry. */
+export class Presets extends /*#__PURE__*/ Context.Reference<Registry>("effect-diagram/Motion/Presets", {
+  defaultValue: () => ({ presets: {} })
+}) {}
+
 /**
- * Steps on one time line. A camera frames the marks or parts it names (none: the whole scene) and keeps its frame
- * until the next; a mark sent along a path stays where it arrived; a part a reveal names is hidden until then.
+ * Offers presets by name to everything inside, merged over the outer `Presets`: an inner preset wins over an outer
+ * one of the same name, and both over a built-in one. A plain timeline takes them as its `presets`
+ * (`Motion.timeline(steps, { presets: (yield* Motion.Presets).presets })`); `live` reads them itself.
  */
-export const timeline = (
-  steps: ReadonlyArray<Step>,
-  options?: { readonly narration?: ReadonlyArray<{ readonly word: string; readonly time: number }> | undefined }
-): Timeline => Timelines.timeline(steps, options?.narration)
+export const register = (presets: Readonly<Record<string, PosePreset>>): Layer.Layer<never> =>
+  Layer.effect(Presets, Effect.map(Presets, (outer) => ({ presets: { ...outer.presets, ...presets } })))
+
+/**
+ * Steps on one time line, each after the one before it unless its `start` says otherwise. A camera frames the marks,
+ * parts or groups it names (none: the whole scene) and keeps its frame until the next; a mark sent along a path stays
+ * where it arrived; a target a reveal names is hidden until then, and one a hide names stays gone. With a `frame`,
+ * every scene is the frame's size, a scene of another size takes it by the frame's fit, and a camera frames into the
+ * frame's safe box.
+ */
+export const timeline = (steps: ReadonlyArray<Step>, options?: TimelineOptions): Timeline =>
+  Timelines.timeline(steps, options ?? {})
+
+/** Steps that start together, each with the parallel unless its `start` says otherwise; it ends with the last. */
+export const parallel = (...steps: ReadonlyArray<Step>): Step => ({ _tag: "Parallel", steps })
+
+/** Steps one after another from when the sequence starts; it ends with the last. */
+export const sequence = (...steps: ReadonlyArray<Step>): Step => ({ _tag: "Sequence", steps })
+
+/**
+ * A timeline's problems with the times they show (`Finding`): text a camera shrinks under `minText` (11 px unless
+ * given) or pushes outside the safe area (the timeline's frame's safe box unless given), from frames taken at `fps`
+ * (10 unless given) and at every step's start and end; and presets, targets and cue words that name nothing. Plain.
+ */
+export const audit: (timeline: Timeline, options?: Audits.AuditOptions) => ReadonlyArray<Finding> = Audits.audit
 
 const sanitizeFps = (fps: number | undefined): number =>
   fps !== undefined && Number.isFinite(fps) && fps > 0 ? Math.max(1, fps) : 60
@@ -90,15 +162,21 @@ type Phase =
  *
  * Pulling `frames` plays it, deadline-paced at `fps` (default 60) on the `Clock`; times in events count from the
  * first frame. `interrupt` drops queued steps not yet begun. After `close`, `append` and `interrupt` are ignored,
- * and frames and events end once the steps queued so far finish.
+ * and frames and events end once the steps queued so far finish. Its steps take the presets `register` offers, and
+ * `frame` and `reveal` as `timeline` does.
  */
 export const live: (
   first?: ReadonlyArray<Step>,
-  options?: { readonly fps?: number | undefined }
+  options?: {
+    readonly fps?: number | undefined
+    readonly frame?: TimelineOptions["frame"]
+    readonly reveal?: Preset | undefined
+  }
 ) => Effect.Effect<LiveTimeline> = /*#__PURE__*/ Effect.fn("effect-diagram/Motion/live")(function*(first, options) {
   const fps = sanitizeFps(options?.fps)
   const [wake, events] = [yield* Queue.dropping<void>(1), yield* Queue.unbounded<LiveEvent, Cause.Done>()]
-  const p = Live.player(first ?? [])
+  const { presets } = yield* Presets
+  const p = Live.player(first ?? [], { presets, frame: options?.frame, reveal: options?.reveal })
   const tell = (f: (now: number) => ReadonlyArray<LiveEvent> | void, allowClosed = false) =>
     Effect.suspend(() =>
       !allowClosed && p.closed()
@@ -144,13 +222,21 @@ export const live: (
 
 /**
  * Reveals a drawn scene part by part in reading order (or `order`): the scene is one layout of the whole, so nothing
- * jumps. Each part takes `step` ms (default 400), lines growing from their start. Plain.
+ * jumps. Each part takes `step` ms (default 400), lines growing from their start, or enters by `preset`. Plain.
  */
 export const build = (
   scene: Scene.Scene,
-  options?: { readonly order?: ReadonlyArray<string> | undefined; readonly step?: number | undefined }
+  options?: {
+    readonly order?: ReadonlyArray<string> | undefined
+    readonly step?: number | undefined
+    readonly preset?: Preset | undefined
+  }
 ): Timeline => {
-  const reveal = (part: string): Step => ({ _tag: "Reveal", parts: [part], duration: options?.step ?? 400 })
+  const [duration, preset] = [options?.step ?? 400, options?.preset]
+  const reveal = (part: string): Step =>
+    preset === undefined
+      ? { _tag: "Reveal", targets: [part], duration }
+      : { _tag: "Reveal", targets: [part], duration, preset }
   const parts = options?.order ?? Array.map(Scene.parts(scene), (p) => p.part)
   return Timelines.timeline([{ _tag: "Show", scene }, ...Array.map(parts, reveal)])
 }

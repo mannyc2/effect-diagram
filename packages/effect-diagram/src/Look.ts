@@ -30,6 +30,8 @@ import type * as Problem from "./Problem.ts"
 
 export { MarkerDef, override, Rule, schema, ShapeDef, Style } from "./internal/look/lookTypes.ts"
 export type { Brand, Look, Metrics, Motion, Override, Palette, Scheme, TypeStep } from "./internal/look/lookTypes.ts"
+export { Curve, Preset } from "./internal/look/motion.ts"
+export type { CurveName, Direction, PosePreset, PresetName } from "./internal/look/motion.ts"
 
 /** The designed default (r11's tokens), light and dark. */
 export const standard: Look = Presets.standard

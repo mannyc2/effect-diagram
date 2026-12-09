@@ -54,7 +54,7 @@ export default Example.make({
     at: "8b513f70"
   },
   story:
-    `The library's ${builtIn.length} built-in codes (Problem.codes) and ${typeCards.length} type-specific codes (Diagram.codes across ${typeCount} types) under their severities, each with a small model that raises it through the public API alone: a model's checks, a text read, a drawing at a width, a drawing's lint (Scene.lint) or a look's audit (Look.audit). The code runs all ${
+    `The library's ${builtIn.length} built-in codes (Problem.codes) and ${typeCards.length} type-specific codes (Diagram.codes across ${typeCount} types) under their severities, each with a small model that raises it through the public API alone: a model's checks, a text read, a drawing at a width, a drawing's lint (Scene.lint), a look's audit (Look.audit) or a timeline's (Motion.audit). The code runs all ${
       builtIn.length + typeCards.length
     } as the page is built, and a code no model raises stops the build; ${fixed} built-in problems and ${typeFixed} type-specific ones carry a fix, matching the codes tables. One model can raise more than its card's code: eight steps held across a phone raise too-narrow, scrolls and text-floor together.`,
   format: "mermaid",

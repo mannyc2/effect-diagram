@@ -11,7 +11,7 @@ import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
 import { bounds, finite, flat, ID, move, rad, times } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
-import { placed } from "./space.ts"
+import { groupsOf, placed } from "./space.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
@@ -71,7 +71,13 @@ const READING: Order.Order<{ readonly part: string; readonly box: Box }> = /*#__
 const picks = (m: Mark, ids: ReadonlyArray<string>) => ids.includes(m.id) || Array.some(ids, (id) => shows(m, id))
 
 export const frame = (scene: Scene.Scene, ids: ReadonlyArray<string>, padding = 0): Box => {
-  const b = bounds(Array.filter(placed(scene).marks, (m) => picks(m, ids)))
+  // A group id frames all the group holds: the marks whose chain of groups names it.
+  const grouped = scene.groups !== undefined && Array.some(scene.groups, (g) => ids.includes(g.id))
+  const held = (i: number) => {
+    const m = scene.marks[i]
+    return m !== undefined && Array.some(groupsOf(scene, m), (g) => ids.includes(g.id))
+  }
+  const b = bounds(Array.filter(placed(scene).marks, (m, i) => picks(m, ids) || (grouped && held(i))))
   return { x: b.x - padding, y: b.y - padding, width: b.width + padding * 2, height: b.height + padding * 2 }
 }
 

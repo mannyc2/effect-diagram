@@ -1,4 +1,4 @@
-ishikawa 202x1151
+ishikawa 202x1208
 accentLine #587dce #5b7ec8
 accentTint #eff4fd #1a2438
 canvas #ffffff #111418
@@ -9,6 +9,7 @@ lines/The_text Path 26 40 26 40 26 41 26 41 26 41 26 272 26 272 26 274.2 28.8 27
 lines/Layout_rules Path 26 40 26 40 26 41 26 41 26 41 26 383 26 383 26 385.2 28.8 388 31 388 32.7 388 34.3 388 36 388 fill=none stroke=edge strokeWidth=1.5
 lines/Fitting_the_width Path 26 40 26 40 26 41 26 41 26 41 26 548 26 548 26 550.2 28.8 553 31 553 32.7 553 34.3 553 36 553 fill=none stroke=edge strokeWidth=1.5
 lines/The_picture Path 26 40 26 40 26 41 26 41 26 41 26 821 26 821 26 823.2 28.8 826 31 826 32.7 826 34.3 826 36 826 fill=none stroke=edge strokeWidth=1.5
+lines/The_timeline Path 26 40 26 40 26 41 26 41 26 41 26 1148 26 1148 26 1150.2 28.8 1153 31 1153 32.7 1153 34.3 1153 36 1153 fill=none stroke=edge strokeWidth=1.5
 lines/duplicate-id Path 46 70 46 70 46 71 46 71 46 71 46 80 46 80 46 82.2 48.8 85 51 85 52.7 85 54.3 85 56 85 fill=none stroke=edge strokeWidth=1.5
 lines/dangling-ref Path 46 70 46 70 46 71 46 71 46 71 46 107 46 107 46 109.2 48.8 112 51 112 52.7 112 54.3 112 56 112 fill=none stroke=edge strokeWidth=1.5
 lines/wrong-value Path 46 70 46 70 46 71 46 71 46 71 46 134 46 134 46 136.2 48.8 139 51 139 52.7 139 54.3 139 56 139 fill=none stroke=edge strokeWidth=1.5
@@ -44,6 +45,7 @@ lines/split-group Path 46 838 46 838 46 839 46 839 46 839 46 1037 46 1037 46 103
 lines/outside-safe-area Path 46 838 46 838 46 839 46 839 46 839 46 1064 46 1064 46 1066.2 48.8 1069 51 1069 52.7 1069 54.3 1069 56 1069 fill=none stroke=edge strokeWidth=1.5
 lines/missing-image Path 46 838 46 838 46 839 46 839 46 839 46 1091 46 1091 46 1093.2 48.8 1096 51 1096 52.7 1096 54.3 1096 56 1096 fill=none stroke=edge strokeWidth=1.5
 lines/unknown-effect Path 46 838 46 838 46 839 46 839 46 839 46 1118 46 1118 46 1120.2 48.8 1123 51 1123 52.7 1123 54.3 1123 56 1123 fill=none stroke=edge strokeWidth=1.5
+lines/unknown-preset Path 46 1165 46 1165 46 1166 46 1166 46 1166 46 1175 46 1175 46 1177.2 48.8 1180 51 1180 52.7 1180 54.3 1180 56 1180 fill=none stroke=edge strokeWidth=1.5
 effect Rect 16 16 94 24 r12 fill=accentTint stroke=accentLine strokeWidth=1
 causes/The_model Rect 36 46 83 24 fill=canvas
 causes/duplicate-id Rect 56 73 91 24 fill=canvas
@@ -85,6 +87,8 @@ causes/split-group Rect 56 1030 85 24 fill=canvas
 causes/outside-safe-area Rect 56 1057 130 24 fill=canvas
 causes/missing-image Rect 56 1084 108 24 fill=canvas
 causes/unknown-effect Rect 56 1111 118 24 fill=canvas
+causes/The_timeline Rect 36 1141 96 24 fill=canvas
+causes/unknown-preset Rect 56 1168 121 24 fill=canvas
 effect#label Text 63 33 middle "A problem" widths=69.7 font=14/600 "Geist ED" fill=text
 causes/The_model#label Text 77.5 63 middle "The model" widths=70.2 font=14/600 "Geist ED" fill=text
 causes/duplicate-id#label Text 101.5 90 middle "duplicate-id" widths=78.2 font=14/400 "Geist ED" fill=text
@@ -126,3 +130,5 @@ causes/split-group#label Text 98.5 1047 middle "split-group" widths=72.1 font=14
 causes/outside-safe-area#label Text 121 1074 middle "outside-safe-area" widths=117.1 font=14/400 "Geist ED" fill=text
 causes/missing-image#label Text 110 1101 middle "missing-image" widths=95.6 font=14/400 "Geist ED" fill=text
 causes/unknown-effect#label Text 115 1128 middle "unknown-effect" widths=106 font=14/400 "Geist ED" fill=text
+causes/The_timeline#label Text 84 1158 middle "The timeline" widths=83.3 font=14/600 "Geist ED" fill=text
+causes/unknown-preset#label Text 116.5 1185 middle "unknown-preset" widths=108.2 font=14/400 "Geist ED" fill=text

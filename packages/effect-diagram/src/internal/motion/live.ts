@@ -4,6 +4,7 @@
  */
 import * as Array from "effect/Array"
 import * as Scene from "../../Scene.ts"
+import { isSpring } from "./curve.ts"
 import type * as Motion from "./motionTypes.ts"
 import { centre } from "./pair.ts"
 import { spring } from "./spring.ts"
@@ -47,7 +48,7 @@ const carrySpring = (prev: Scene.Scene, dt: number): WrapFirst => (tr) => {
 }
 
 /** The state behind `Motion.live`: every method takes the time now (ms), so the clock stays outside. */
-export const player = (first: ReadonlyArray<Motion.Step>) => {
+export const player = (first: ReadonlyArray<Motion.Step>, options: Motion.TimelineOptions = {}) => {
   let count = 0
   const number = (steps: ReadonlyArray<Motion.Step>) => Array.map(steps, (step) => ({ step, index: count++ }))
   let [steps, closed, origin] = [number(first), false, 0]
@@ -57,8 +58,7 @@ export const player = (first: ReadonlyArray<Motion.Step>) => {
   let made: Placed | undefined
   const told = new Set<string>()
   const shown = (): ReadonlyArray<Motion.Step> => (base === undefined ? [] : [{ _tag: "Show", scene: base }])
-  const run =
-    () => (made ??= timeline([...shown(), ...Array.map(steps, (s) => s.step)], undefined, undefined, wrapFirst))
+  const run = () => (made ??= timeline([...shown(), ...Array.map(steps, (s) => s.step)], options, undefined, wrapFirst))
   const finished = (now: number) => t0 !== undefined && now >= t0 + run().duration
   const due = (now: number): Array<Motion.LiveEvent> => {
     const [start, shift] = [t0, shown().length]
@@ -106,14 +106,14 @@ export const player = (first: ReadonlyArray<Motion.Step>) => {
       if (start === undefined) [steps, made] = [number(more), undefined]
       else {
         const cut = Array.filter(steps, (s) => told.has(`${s.index} Started`) && !told.has(`${s.index} Finished`))
-        const wasSpring = Array.some(cut, (s) => s.step._tag === "Show" && s.step.transition?.easing === "spring")
+        const wasSpring = Array.some(cut, (s) => s.step._tag === "Show" && isSpring(s.step.transition?.easing))
         for (const { index } of cut) {
           told.add(`${index} Finished`)
           events.push({ _tag: "Finished", step: index, time: now - origin, interrupted: true })
         }
         const elapsed = Math.max(0, now - start)
         const h = Math.min(1, elapsed)
-        const nextSpring = more[0]?._tag === "Show" && more[0].transition?.easing === "spring"
+        const nextSpring = more[0]?._tag === "Show" && isSpring(more[0].transition?.easing)
         const wrap = (wasSpring || nextSpring) && more[0]?._tag === "Show" && h > 0
           ? carrySpring(run().at(elapsed - h, false), h)
           : undefined

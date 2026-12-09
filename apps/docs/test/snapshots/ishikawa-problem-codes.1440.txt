@@ -98,5 +98,11 @@ causes/low-contrast Path 125.5 67.5 119.5 67.5 113.5 67.5 107.5 67.5 fill=none s
 causes/low-contrast#label Text 102.5 72.5 end "low-contrast" widths=86.5 font=14/500 "Geist ED" fill=text
 causes/The_picture#box Rect 68.1 16 93.3 30 r4 fill=surface stroke=border strokeWidth=1
 causes/The_picture#label Text 114.7 36 middle "The picture" widths=73.3 font=14/400 "Geist ED" fill=text
+causes/The_timeline Path 271.1 371.3 264 385.5 256.9 399.8 249.7 414 fill=none stroke=edge strokeWidth=1.5
+causes/The_timeline#head Path 274.2 365 274.2 368 274.2 371 274.2 373.9 271.8 372.8 269.5 371.6 267.1 370.4 269.5 368.6 271.8 366.8 274.2 365 z fill=edge
+causes/unknown-preset Path 260.5 392.5 254.5 392.5 248.5 392.5 242.5 392.5 fill=none stroke=edge strokeWidth=1.5
+causes/unknown-preset#label Text 237.5 397.5 end "unknown-preset" widths=110.7 font=14/500 "Geist ED" fill=text
+causes/The_timeline#box Rect 200 414 99.4 30 r4 fill=surface stroke=border strokeWidth=1
+causes/The_timeline#label Text 249.7 434 middle "The timeline" widths=79.4 font=14/400 "Geist ED" fill=text
 effect Rect 714.1 341 117.7 48 r24 fill=accentTint stroke=accentLine strokeWidth=1
 effect#label Text 773 370 middle "A problem" widths=69.7 font=14/600 "Geist ED" fill=text

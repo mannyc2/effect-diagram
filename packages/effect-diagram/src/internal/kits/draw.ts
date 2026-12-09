@@ -2,7 +2,9 @@
  * Shared plain scene-building, typography, path/marker, tinting, and framing primitives across all family kits
  * (`graph`, `order`, `chart`) and standalone diagram types. Schema-free, Track-free, and side-effect-free.
  */
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Color from "../../Color.ts"
 import * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -73,7 +75,7 @@ export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, 
   const max = maxWidth !== undefined && Number.isFinite(maxWidth) ? maxWidth : undefined
   const t = measure({ text, font, maxWidth: max })
   if (max === undefined || t.lines.length < 2) return t
-  const widest = Math.max(...text.split(/\s+/).map((w) => measure({ text: w, font }).width))
+  const widest = Math.max(...Array.map(String.split(text, /\s+/), (w) => measure({ text: w, font }).width))
   return widest <= max ? t : measure({ text, font, maxWidth: widest })
 }
 
@@ -170,7 +172,7 @@ export const image = (
  * its `groups`; `Scene.group` does both for a scene.
  */
 export const group = (id: string, marks: ReadonlyArray<Scene.Mark>): ReadonlyArray<Scene.Mark> =>
-  marks.map((m) => ({ ...m, group: id }))
+  Array.map(marks, (m) => ({ ...m, group: id }))
 
 /** A filled triangular arrowhead pointing along unit vector `(ux, uy)` with tip at `(x, y)`. */
 export const arrowHead = (
@@ -269,15 +271,17 @@ export const frameScene = (
 export const tinter = (look: Look.Look) => {
   const [palette, problems]: [Record<string, Scene.Swatch>, Array<Problem.Problem>] = [{}, []]
   const of = (css: Part, none: string, at: string): string => {
-    if (css === undefined || css.trim() === "") return none
+    if (css === undefined || String.trim(css) === "") return none
     const t = Look.tint(look, css)
     if (t.problems.length > 0) {
-      problems.push(...t.problems.map((p) => ({ ...p, at, message: `${css} is no CSS colour; ${none} stands in` })))
+      problems.push(
+        ...Array.map(t.problems, (p) => ({ ...p, at, message: `${css} is no CSS colour; ${none} stands in` }))
+      )
       return none
     }
     if (Option.exists(Color.rgba(css), (c) => c[3] === 0)) return "none"
     let h = 0
-    for (const c of css) h = (h * 31 + (c.codePointAt(0) ?? 0)) >>> 0
+    for (const c of css) h = (h * 31 + Option.getOrElse(String.codePointAt(c, 0), () => 0)) >>> 0
     const name = `tint-${h.toString(36)}`
     palette[name] = t.swatch
     return name
@@ -289,11 +293,11 @@ export const tinter = (look: Look.Look) => {
 export const unitPath = (d: string): ReadonlyArray<SubPath> => {
   const [out, tokens]: [Array<SubPath>, ReadonlyArray<string>] = [
     [],
-    d.replace(/^!/, "").match(/[MLCZ]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/gi) ?? []
+    Option.getOrElse(String.match(String.replace(d, /^!/, ""), /[MLCZ]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/gi), () => [])
   ]
   let [cur, start]: [Array<number>, At] = [[], [0, 0]]
   for (let i = 0; i < tokens.length;) {
-    const [c, n] = [tokens[i++]?.toUpperCase(), (k: number) => tokens.slice(i, i += k).map(Number)]
+    const [c, n] = [String.toUpperCase(tokens[i++] ?? ""), (k: number) => Array.map(tokens.slice(i, i += k), Number)]
     if (c === "M") {
       if (cur.length > 2) out.push({ points: cur, closed: false })
       const [sx = 0, sy = 0] = n(2)
@@ -304,7 +308,7 @@ export const unitPath = (d: string): ReadonlyArray<SubPath> => {
     } else if (c === "C") cur.push(...n(6))
     else if (c === "Z") {
       if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) Scene.lineTo(cur, ...start)
-      out.push({ points: cur, closed: !d.startsWith("!") })
+      out.push({ points: cur, closed: !String.startsWith(d, "!") })
       cur = []
     }
   }

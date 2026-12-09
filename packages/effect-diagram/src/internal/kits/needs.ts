@@ -2,6 +2,7 @@
  * A graph's needs before layout, for a form's `needs` (`Fit.Form.needs`): the kit's measured parts against the
  * layered engine's least width (`Layout.leastWidth`).
  */
+import * as Array from "effect/Array"
 import type * as Fit from "../../Fit.ts"
 import * as Layout from "../../Layout.ts"
 import type { Prepared } from "./graphPrepare.ts"
@@ -14,12 +15,14 @@ import type { Prepared } from "./graphPrepare.ts"
  */
 export const needs = (p: Prepared): Fit.Need => {
   const { graph: g, margin, title } = p
-  if (p.picked.engine !== Layout.layered || g.rules.some((r) => r._tag !== "Group")) {
+  if (p.picked.engine !== Layout.layered || Array.some(g.rules, (r) => r._tag !== "Group")) {
     return { width: 0, smallestText: 0 }
   }
   let smallest = Infinity
   for (const t of [...p.nodes, ...p.groups]) {
-    if (t.s.hidden !== true && t.text?.lines.some((l) => l !== "")) smallest = Math.min(smallest, t.font.size)
+    if (t.s.hidden !== true && t.text !== undefined && Array.some(t.text.lines, (l) => l !== "")) {
+      smallest = Math.min(smallest, t.font.size)
+    }
   }
   const width = Layout.leastWidth(Layout.layered, g, p.spacing, { engines: p.engines })
   return { width: Math.max(width, title?.width ?? 0) + 2 * margin, smallestText: smallest === Infinity ? 0 : smallest }

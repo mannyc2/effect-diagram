@@ -2,6 +2,8 @@
  * Layout rules of types that place their parts themselves: `Nudge` where moving keeps meaning, every other rule
  * `unhonored`. The draw says a look rule's (`internal/look/style.ts`).
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import type * as Diagram from "../../Diagram.ts"
 import * as Layout from "../../Layout.ts"
 import * as Problem from "../../Problem.ts"
@@ -14,13 +16,12 @@ export const honorsNone = (
   rules: ReadonlyArray<Layout.Rule> = [],
   why?: string
 ): Array<Problem.Problem> =>
-  rules.map((r, i) =>
+  Array.map(rules, (r, i) =>
     Problem.removable(
       "unhonored",
       Layout.ruleAt(i),
       `a ${type} places its parts itself and honours no ${r._tag} rule${why === undefined ? "" : `: ${why}`}`
-    )
-  )
+    ))
 
 interface Drawn {
   readonly marks: ReadonlyArray<Scene.Mark>
@@ -45,8 +46,8 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
   const problems: Array<Problem.Problem> = []
   const em = context.look.metrics.font.size
   const moves = (key: string) =>
-    drawn.marks.some((m) => shows(m, key) && options.fixed?.(m) !== true && options.ends?.(m) === undefined)
-  ;(context.settings.rules ?? []).forEach((r, i) => {
+    Array.some(drawn.marks, (m) => shows(m, key) && options.fixed?.(m) !== true && options.ends?.(m) === undefined)
+  Array.forEach(context.settings.rules ?? [], (r, i) => {
     const at = Layout.ruleAt(i)
     if (r._tag !== "Nudge") {
       return problems.push(
@@ -54,7 +55,7 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
       )
     }
     const { targets: t, dx = 0, dy = 0 } = r
-    const movable = targetsOf(t, options.parts, type).filter(moves)
+    const movable = Array.filter(targetsOf(t, options.parts, type), moves)
     if (movable.length === 0) {
       problems.push(Problem.removable("unmet", at, `a ${type} keeps where it places these`))
       return
@@ -66,14 +67,17 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
   const markOff = (m: Scene.Mark): readonly [number, number] | undefined => {
     const own = off(m.part)
     if (own !== undefined || m.parts === undefined || m.parts.length === 0) return own
-    const hits = m.parts.flatMap((k) => {
+    const hits = Array.flatMap(m.parts, (k) => {
       const d = by.get(k)
       return d === undefined ? [] : [d]
     })
     if (hits.length === 0) return undefined
-    return [hits.reduce((s, d) => s + d[0], 0) / hits.length, hits.reduce((s, d) => s + d[1], 0) / hits.length]
+    return [
+      Array.reduce(hits, 0, (s, d) => s + d[0]) / hits.length,
+      Array.reduce(hits, 0, (s, d) => s + d[1]) / hits.length
+    ]
   }
-  const marks = drawn.marks.map((m) => {
+  const marks = Array.map(drawn.marks, (m) => {
     const pair = options.ends?.(m)
     if (pair !== undefined) {
       const [a = [0, 0], b = [0, 0]] = [off(pair[0]), off(pair[1])]
@@ -85,12 +89,16 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
       if (la === undefined || lb === undefined) return Scene.move(m, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })
       const n = m.outline.points.length / 2 - 1
       const t = (j: number) => (n > 0 ? Math.floor(j / 2) / n : 0.5)
-      const points = m.outline.points.map((v, j) => v + (la[j % 2] ?? 0) * (1 - t(j)) + (lb[j % 2] ?? 0) * t(j))
+      const points = Array.map(m.outline.points, (v, j) => v + (la[j % 2] ?? 0) * (1 - t(j)) + (lb[j % 2] ?? 0) * t(j))
       return { ...m, outline: { ...m.outline, points } }
     }
     const d = options.fixed?.(m) === true ? undefined : markOff(m)
     return d === undefined ? m : Scene.move(m, { x: d[0], y: d[1] })
   })
   const shift = (k: string, p: Scene.Point) => ({ x: p.x + (by.get(k)?.[0] ?? 0), y: p.y + (by.get(k)?.[1] ?? 0) })
-  return { marks, points: Object.fromEntries(Object.entries(drawn.points).map(([k, p]) => [k, shift(k, p)])), problems }
+  return {
+    marks,
+    points: Record.fromEntries(Array.map(Record.toEntries(drawn.points), ([k, p]) => [k, shift(k, p)])),
+    problems
+  }
 }

@@ -1,6 +1,9 @@
 /**
  * Shared pattern constructors and declarative front-matter field helpers for Mermaid grammars. Schema-free.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import type * as Grammar from "../../../Grammar.ts"
 import type * as Layout from "../../../Layout.ts"
 import { defined, lossy, oneLine } from "./text.ts"
@@ -31,20 +34,23 @@ export const readMeta = <S extends Titled>(s: S, t: string): S | undefined => {
   if (!meta) return undefined
   const [, title, acc, said, block] = meta
   return title !== undefined || acc !== undefined
-    ? { ...s, title: (title ?? acc ?? "").trim() }
-    : { ...s, description: (said ?? block ?? "").trim().replace(/\n\s+/g, "\n") }
+    ? { ...s, title: String.trim(title ?? acc ?? "") }
+    : { ...s, description: String.replace(String.trim(said ?? block ?? ""), /\n\s+/g, "\n") }
 }
 
 /** A line that starts with `word`: `read` gets the rest of it. */
 export const rest = <S>(
   word: string,
   read: (s: S, rest: string, cx: Grammar.Context<S>) => S | void
-): Grammar.Pattern<S> => ({ pattern: `${word} {rest:Rest}`, read: (s, v, cx) => read(s, String(v["rest"] ?? ""), cx) })
+): Grammar.Pattern<S> => ({
+  pattern: `${word} {rest:Rest}`,
+  read: (s, v, cx) => read(s, globalThis.String(v["rest"] ?? ""), cx)
+})
 
 /** Any line: `read` gets all of it, as a grammar's catch-all. */
 export const stmt = <S>(read: (s: S, text: string, cx: Grammar.Context<S>) => S | void): Grammar.Pattern<S> => ({
   pattern: "{s:Rest}",
-  read: (s, v, cx) => read(s, String(v["s"] ?? ""), cx)
+  read: (s, v, cx) => read(s, globalThis.String(v["s"] ?? ""), cx)
 })
 
 /** The header line: any of `words` alone (a type's keyword and its aliases), read as nothing. */
@@ -66,7 +72,7 @@ export const directedHeader = <S>(
   pattern: "{kw}{rest:Rest}",
   slots: { kw: { _tag: "Word", of: words } },
   read: (s, v, cx) => {
-    const [kw, d] = [String(v["kw"]), String(v["rest"] ?? "").trim()]
+    const [kw, d] = [globalThis.String(v["kw"]), String.trim(globalThis.String(v["rest"] ?? ""))]
     onWord?.(s, kw, cx)
     if (d === "") return
     const dir = DIRECTIONS[d]
@@ -79,7 +85,7 @@ export const directedHeader = <S>(
 export const direction = <S>(set: (s: S, d: Layout.Direction, cx: Grammar.Context<S>) => void): Grammar.Pattern<S> => ({
   pattern: "direction {d:Word}",
   slots: { d: { _tag: "Word", of: ["TB", "TD", "BT", "LR", "RL"] } },
-  read: (s, v, cx) => set(s, DIRECTIONS[String(v["d"])] ?? "TB", cx)
+  read: (s, v, cx) => set(s, DIRECTIONS[globalThis.String(v["d"])] ?? "TB", cx)
 })
 
 /** Lines that start with `word`, read and dropped: each is reported `lossy`, `msg` saying what of the rest is lost. */
@@ -89,7 +95,7 @@ export const skipLine = <S>(word: string, msg?: (rest: string) => string): Gramm
 /** A `title …` line into the title, through `map`. */
 export const title = <S extends Titled>(map: (s: string) => string = (s) => s): Grammar.Pattern<S> => ({
   pattern: "title {t:Rest}",
-  read: (s, v) => ({ ...s, title: map(String(v["t"])) })
+  read: (s, v) => ({ ...s, title: map(globalThis.String(v["t"])) })
 })
 
 /** An `accTitle: …` line into the title; with `ifMissing`, only when no title is set, else reported `lossy`. */
@@ -98,7 +104,7 @@ export const accTitle = <S extends Titled>(ifMissing = false): Grammar.Pattern<S
   read: (s, v, cx) =>
     ifMissing && s.title !== undefined
       ? lossy(cx, "accTitle is kept only when there is no title")
-      : { ...s, title: String(v["t"]).trim() }
+      : { ...s, title: String.trim(globalThis.String(v["t"])) }
 })
 
 /**
@@ -111,10 +117,14 @@ export const accDescr = <S extends Titled>(
 ): Grammar.Pattern<S> => ({
   pattern: "accDescr{t:Rest}",
   read: (s, v) => {
-    const t = String(v["t"]).trim()
-    if (!stripBlank) return { ...s, description: map(t.replace(/^:|^\{([\s\S]*)\}$/, "$1").trim()) }
-    const block = /^\{([\s\S]*)\}$/.exec(t)?.[1]?.split("\n").map((l) => l.trim()).filter(Boolean)
-    return { ...s, description: map(block?.join("\n") ?? t.replace(/^:\s*/, "")) }
+    const t = String.trim(globalThis.String(v["t"]))
+    if (!stripBlank) return { ...s, description: map(String.trim(String.replace(t, /^:|^\{([\s\S]*)\}$/, "$1"))) }
+    const block = /^\{([\s\S]*)\}$/.exec(t)?.[1]
+    const lines = (b: string) => Array.filter(Array.map(String.split(b, "\n"), (l) => String.trim(l)), (l) => l !== "")
+    return {
+      ...s,
+      description: map(block === undefined ? String.replace(t, /^:\s*/, "") : Array.join(lines(block), "\n"))
+    }
   }
 })
 
@@ -130,7 +140,7 @@ export const titles = <S extends Titled>(
   slots: { kw: { _tag: "Word", of: ["title", "accTitle"] } },
   read: (s, v, cx) =>
     v["kw"] === "title" || s.title === undefined
-      ? { ...s, title: mapTitle(String(v["text"] ?? "").trim().replace(/^:\s*/, "")) }
+      ? { ...s, title: mapTitle(String.replace(String.trim(globalThis.String(v["text"] ?? "")), /^:\s*/, "")) }
       : lossy(cx, "accTitle is kept only when there is no title")
 }, accDescr<S>(true, mapDescr)]
 
@@ -165,7 +175,7 @@ export const writeChartMeta = (m: Titled, w: Grammar.Writer, fmt: (s: string) =>
 
 /** Writes a one-line description as `accDescr: …`. */
 export const writeDescr = (m: Titled, w: Grammar.Writer): void => {
-  if (m.description !== undefined && !m.description.includes("\n")) w.line(`accDescr: ${m.description}`)
+  if (m.description !== undefined && !String.includes(m.description, "\n")) w.line(`accDescr: ${m.description}`)
 }
 
 /**
@@ -211,8 +221,10 @@ export const oneOf = <
 ): Grammar.FrontField<M> => ({
   read: (m, v) => {
     if (typeof v !== "string") return undefined
-    const hit = values.find((x) => x === v)
-    return hit !== undefined ? { ...m, [key]: hit } : v === def ? m : undefined
+    return Option.match(Array.findFirst(values, (x) => x === v), {
+      onNone: () => (v === def ? m : undefined),
+      onSome: (hit) => ({ ...m, [key]: hit })
+    })
   },
   write: (m) => m[key]
 })

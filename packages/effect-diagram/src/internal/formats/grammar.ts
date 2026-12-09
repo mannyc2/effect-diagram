@@ -19,7 +19,7 @@ type Span = Problem.Span
 /** A pattern compiled: its regex, each slot's name and how its text reads, and the text every match starts with. */
 interface Compiled {
   readonly regex: RegExp
-  readonly slots: ReadonlyArray<readonly [name: string, read: (raw: string) => unknown]>
+  readonly slots: ReadonlyArray<readonly [name: string, read: (raw: string) => string | number]>
   readonly lead: string
 }
 
@@ -106,7 +106,7 @@ const spelled = (of: ReadonlyArray<string>, raw: string): string => {
 const asIs = (raw: string): string => raw
 
 /** How a slot's matched text reads: a number, a label unquoted, a word as the pattern spells it, else as written. */
-const reader = (slot: Slot, ic: boolean): (raw: string) => unknown =>
+const reader = (slot: Slot, ic: boolean): (raw: string) => string | number =>
   Match.valueTags(slot, {
     Number: () => (raw: string) => Number(raw),
     Label: () => unquote,
@@ -159,7 +159,7 @@ const match = <S>(
   const near = head === lead || (ic && (/[^\0-\x7f]/.test(head) || head.toLowerCase() === lead.toLowerCase()))
   const m = near ? regex.exec(line) : null
   if (m === null) return Option.none()
-  const values: Record<string, unknown> = {}
+  const values: Record<string, string | number> = {}
   slots.forEach(([name, read], i) => {
     const raw = m[i + 1]
     if (raw !== undefined) values[name] = read(raw.trim())
@@ -319,7 +319,7 @@ const shown = (u: unknown): string =>
 const SLOT_NAMES = /\{([A-Za-z_$][\w$]*)(?::[A-Za-z]+)?\}/
 
 /** A pattern's text with each slot's value in its place. */
-const format = <S>(p: Grammar.Pattern<S>, v: Grammar.Values): string =>
+const format = <S>(p: Grammar.Pattern<S>, v: Readonly<Record<string, unknown>>): string =>
   String.trimEnd(
     Array.join(
       Array.map(String.split(p.pattern, SLOT_NAMES), (piece, i) => (i % 2 === 0 ? piece : shown(v[piece]))),

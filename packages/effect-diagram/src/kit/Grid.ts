@@ -7,6 +7,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import type * as Layout from "../Layout.ts"
 import type { Arranged, Prepared } from "./Graph.ts"
 
@@ -63,8 +64,8 @@ export const arrange = (
   [gap, down]: readonly [number, number] = [p.spacing.node, p.spacing.node]
 ): Arranged => {
   if (p.picked.engine.name !== "manual") return {}
-  const size = new Map(p.nodes.map((n) => [n.key, [n.w, n.h] as const]))
-  const box = new Map(p.graph.groups.map((g) => [g.id, g] as const))
+  const size = new Map(Array.map(p.nodes, (n) => [n.key, [n.w, n.h] as const]))
+  const box = new Map(Array.map(p.graph.groups, (g) => [g.id, g] as const))
   const room = (key: string) => {
     const g = box.get(key)
     return [g?.padding ?? 0, g?.label === undefined ? 0 : g.label.height + 4, g?.label?.width ?? 0] as const
@@ -79,17 +80,17 @@ export const arrange = (
         ;[it.w, it.h] = [Math.max(inner.w, wide) + 2 * pad, inner.h + 2 * pad + cap]
       } else [it.w, it.h] = size.get(it.key) ?? [0, 0]
     }
-    const C = Math.max(1, columns.get(c) ?? items.reduce((n, it) => n + it.span, 0))
+    const C = Math.max(1, columns.get(c) ?? Array.reduce(items, 0, (n, it) => n + it.span))
     let [col, row] = [0, 0]
     for (const it of items) {
       it.span = Math.min(it.span, C)
       if (col + it.span > C) [col, row] = [0, row + 1]
       ;[it.col, it.row, col] = [col, row, col + it.span]
     }
-    const colW = Math.max(0, ...items.map((it) => (it.w - (it.span - 1) * gap) / it.span))
-    const rowH = items.length === 0 ? [] : Array.from({ length: row + 1 }, () => 0)
+    const colW = Math.max(0, ...Array.map(items, (it) => (it.w - (it.span - 1) * gap) / it.span))
+    const rowH = items.length === 0 ? [] : globalThis.Array.from({ length: row + 1 }, () => 0)
     for (const it of items) rowH[it.row] = Math.max(rowH[it.row] ?? 0, it.h)
-    const h = rowH.reduce((a, b) => a + b, 0) + Math.max(0, rowH.length - 1) * down
+    const h = Array.reduce(rowH, 0, (a, b) => a + b) + Math.max(0, rowH.length - 1) * down
     const grid = { C, colW, rowH, w: C * colW + (C - 1) * gap, h }
     grids.set(c, grid)
     return grid
@@ -101,7 +102,7 @@ export const arrange = (
     if (g === undefined) return
     const colW = stretch ? Math.max(g.colW, (W - (g.C - 1) * gap) / g.C) : g.colW
     const extra = !stretch || g.rowH.length === 0 ? 0 : Math.max(0, H - g.h) / g.rowH.length
-    const tops = g.rowH.map((_, r) => y0 + g.rowH.slice(0, r).reduce((a, b) => a + b + extra + down, 0))
+    const tops = Array.map(g.rowH, (_, r) => y0 + Array.reduce(g.rowH.slice(0, r), 0, (a, b) => a + b + extra + down))
     for (const it of kids.get(c) ?? []) {
       const [x, y] = [x0 + it.col * (colW + gap), tops[it.row] ?? y0]
       const [w, h] = [it.span * colW + (it.span - 1) * gap, (g.rowH[it.row] ?? 0) + extra]

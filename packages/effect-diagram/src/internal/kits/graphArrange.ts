@@ -3,6 +3,7 @@
  * layout, and the engine's places after it: from the margin and below the title, nudged, with repeated pairs bowed
  * apart and line ends clipped to outlines that are not boxes.
  */
+import * as Array from "effect/Array"
 import type * as Layout from "../../Layout.ts"
 import type { Box } from "./dodge.ts"
 import {
@@ -31,11 +32,14 @@ export interface Arranged {
 
 /** Each node grown to at least the size `a` gives it, and `a`'s rules ahead of the author's. */
 export const arranged = (p: Prep, a: Arranged): Prep => {
-  const nodes = p.nodes.map((n) => {
+  const nodes = Array.map(p.nodes, (n) => {
     const [w, h] = a.sizes?.get(n.key) ?? [0, 0]
     return w > n.w || h > n.h ? { ...n, w: Math.max(n.w, w), h: Math.max(n.h, h) } : n
   })
-  const sized = p.graph.nodes.map((g, i) => ({ ...g, width: nodes[i]?.w ?? g.width, height: nodes[i]?.h ?? g.height }))
+  const sized = Array.map(
+    p.graph.nodes,
+    (g, i) => ({ ...g, width: nodes[i]?.w ?? g.width, height: nodes[i]?.h ?? g.height })
+  )
   return { ...p, nodes, graph: { ...p.graph, nodes: sized, rules: [...(a.rules ?? []), ...p.graph.rules] } }
 }
 
@@ -49,8 +53,8 @@ export const place = (p: Prep, placed: Layout.Placed) => {
   const x = Float64Array.from(placed.x, (q) => q + ox)
   const y = Float64Array.from(placed.y, (q) => q + oy)
   const labels = Float64Array.from(placed.labels ?? [], shift)
-  const index = new Map(nodes.map((n, i) => [n.key, i] as const))
-  const gIndex = new Map(groups.map((g, i) => [g.key, i] as const))
+  const index = new Map(Array.map(nodes, (n, i) => [n.key, i] as const))
+  const gIndex = new Map(Array.map(groups, (g, i) => [g.key, i] as const))
   const moveEnd = (r: Array<number>, js: ReadonlyArray<number>, dx: number, dy: number) => {
     for (const j of js) {
       r[j] = v(r, j) + dx
@@ -70,13 +74,12 @@ export const place = (p: Prep, placed: Layout.Placed) => {
     moveEnd(r, [j, k], at - v(r, j), v(y, i) - (n?.h ?? 0) / 2 + side[1] / 2 - v(r, j + 1))
     return r
   }
-  const routes = placed.routes.map((r, k) =>
+  const routes = Array.map(placed.routes, (r, k) =>
     restyle(
-      meet(meet(Array.from(r, shift), false, edges[k]?.from ?? ""), true, edges[k]?.to ?? ""),
+      meet(meet(globalThis.Array.from(r, shift), false, edges[k]?.from ?? ""), true, edges[k]?.to ?? ""),
       p.settings.routes ?? p.m.curve,
       edges[k]?.from === edges[k]?.to || p.tb
-    )
-  )
+    ))
   // Nudge, in em, after layout (no engine applies it): nodes move with their lines' ends, labels move alone.
   for (const { dx, dy, keys } of p.nudges) {
     for (const key of keys) {
@@ -85,7 +88,7 @@ export const place = (p: Prep, placed: Layout.Placed) => {
         x[i] = v(x, i) + dx
         y[i] = v(y, i) + dy
       }
-      edges.forEach((e, k) => {
+      Array.forEach(edges, (e, k) => {
         const r = routes[k] ?? []
         if (e.key === key) {
           labels[k * 2] = v(labels, k * 2) + dx
@@ -109,19 +112,21 @@ export const place = (p: Prep, placed: Layout.Placed) => {
   // Only a line the engine laid over an earlier one of its pair (straight-line engines) moves.
   const pairs = new Map<string, Array<Pt>>()
   const lone = (k: number, e = edges[k], r = routes[k]) =>
-    r === undefined || r.length < 8 || e === undefined || e.from === e.to ? undefined : [e.from, e.to].sort().join(" ")
+    r === undefined || r.length < 8 || e === undefined || e.from === e.to
+      ? undefined
+      : Array.join([e.from, e.to].sort(), " ")
   // A pair's middles are found only when it is repeated: seen at an earlier line.
   const [seen, repeated] = [new Set<string>(), new Set<string>()]
   for (let k = 0; k < edges.length; k++) {
     const pair = lone(k)
     if (pair !== undefined) (seen.has(pair) ? repeated : seen).add(pair)
   }
-  edges.forEach((_, k) => {
+  Array.forEach(edges, (_, k) => {
     const [r, pair] = [routes[k], lone(k)]
     if (r === undefined || pair === undefined || !repeated.has(pair)) return
     const mids = pairs.get(pair) ?? []
     const [mx, my] = along(r, 0.5)
-    const n = mids.filter(([qx, qy]) => Math.hypot(qx - mx, qy - my) < 6).length
+    const n = Array.filter(mids, ([qx, qy]) => Math.hypot(qx - mx, qy - my) < 6).length
     pairs.set(pair, [...mids, [mx, my]])
     if (n === 0) return
     const [ax, ay, bx, by] = [v(r, 0), v(r, 1), v(r, r.length - 2), v(r, r.length - 1)]
@@ -143,7 +148,7 @@ export const place = (p: Prep, placed: Layout.Placed) => {
       const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
       const pts = once(FLAT, d, () => flatten(once(PARSED, d, parse)[0]?.points ?? []))
       const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
-      out = pts.map((q, j) => (j % 2 === 0 ? bx + q * n.w : by + q * n.h))
+      out = Array.map(pts, (q, j) => (j % 2 === 0 ? bx + q * n.w : by + q * n.h))
     }
     return outlines.set(i, out).get(i)
   }

@@ -3,6 +3,8 @@
  * shape holds round a text (`sizeOf`), and lines as flat chains of cubics: points along them, their tangents and
  * crossings, routes restyled, and ends drawn back.
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import { type SubPath, unitPath } from "./draw.ts"
@@ -37,7 +39,7 @@ export const CIRCLE = "M0.5 0C0.78 0 1 0.22 1 0.5C1 0.78 0.78 1 0.5 1C0.22 1 0 0
 export const v = (a: ArrayLike<number> | undefined, i: number): number => a?.[i] ?? 0
 
 /** A look's own marker or shape: `toString` names none. */
-export const own = <T>(r: Readonly<Record<string, T>>, k: string) => (Object.hasOwn(r, k) ? r[k] : undefined)
+export const own = <T>(r: Readonly<Record<string, T>>, k: string) => (Record.has(r, k) ? r[k] : undefined)
 
 export const parse = unitPath
 
@@ -79,8 +81,8 @@ export const sizeOf = (subs: ReadonlyArray<SubPath>) => {
   let [l, r, t, b] = [0, 1, 0, 1]
   for (const sub of subs.slice(1)) {
     const p = flatten(sub.points)
-    const xs = p.filter((_, i) => i % 2 === 0)
-    const ys = p.filter((_, i) => i % 2 === 1)
+    const xs = Array.filter(p, (_, i) => i % 2 === 0)
+    const ys = Array.filter(p, (_, i) => i % 2 === 1)
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
     if (y1 <= 0.4) t = Math.max(t, y1 + 0.03)
     else if (y0 >= 0.6) b = Math.min(b, y0 - 0.03)
@@ -94,8 +96,8 @@ export const sizeOf = (subs: ReadonlyArray<SubPath>) => {
   // Half the room across at a height: to the nearest crossing on each side; an open outline is open on the far side.
   const room = (at: number) => {
     const xs = across(at)
-    const left = Math.min(...xs.filter((x) => x <= cx).map((x) => cx - x), closed ? Infinity : 0.5)
-    const right = Math.min(...xs.filter((x) => x >= cx).map((x) => x - cx), closed ? Infinity : 0.5)
+    const left = Math.min(...Array.map(Array.filter(xs, (x) => x <= cx), (x) => cx - x), closed ? Infinity : 0.5)
+    const right = Math.min(...Array.map(Array.filter(xs, (x) => x >= cx), (x) => x - cx), closed ? Infinity : 0.5)
     return Number.isFinite(left) && Number.isFinite(right) ? Math.min(left, right) : 0
   }
   let [bx, by] = [(r - l) / 2, (b - t) / 2]
@@ -150,7 +152,7 @@ export const across = (hx: number, hy: number, x: number, y: number): boolean | 
  * its handles do (a side port's line leaves across), else down the flow.
  */
 export const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Array<number> => {
-  if (routes === "curved" || p.length < 8) return Array.from(p)
+  if (routes === "curved" || p.length < 8) return globalThis.Array.from(p)
   const out = [v(p, 0), v(p, 1)]
   for (let i = 2; i + 5 < p.length; i += 6) {
     const [x, y] = [v(p, i + 4), v(p, i + 5)]

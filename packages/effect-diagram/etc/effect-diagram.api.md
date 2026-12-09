@@ -6558,7 +6558,7 @@ interface Pattern<S> {
     // (undocumented)
     readonly pattern: string;
     // (undocumented)
-    readonly print?: ((model: S, report: Report_2) => ReadonlyArray<Values>) | undefined;
+    readonly print?: ((model: S, report: Report_2) => ReadonlyArray<Readonly<Record<string, unknown>>>) | undefined;
     // (undocumented)
     readonly read: (state: S, values: Values, context: Context_3<S>) => S | void;
     // (undocumented)
@@ -11064,7 +11064,7 @@ interface ValueAxis {
 type ValueField = string | readonly [string, string];
 
 // @public
-type Values = Readonly<Record<string, unknown>>;
+type Values = Readonly<Record<string, string | number>>;
 
 // @public
 const valueSpec: <M>(axes: ReadonlyArray<ValueAxis>, label: (shown: ReadonlyArray<number>) => string, options?: {

@@ -182,7 +182,13 @@
         "packages/effect-diagram/src/internal/motion/*.ts",
         // drag (phase 5e.1)
         "packages/effect-diagram/src/Drag.ts",
-        "packages/effect-diagram/src/internal/drag/**/*.ts"
+        "packages/effect-diagram/src/internal/drag/**/*.ts",
+        // core (phase 5e.2)
+        "packages/effect-diagram/src/{Diagram,Fit,Mermaid}.ts",
+        "packages/effect-diagram/src/kit/*.ts",
+        "packages/effect-diagram/src/internal/run/*.ts",
+        "packages/effect-diagram/src/internal/kits/*.ts",
+        "packages/effect-diagram/src/internal/formats/mermaid/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
@@ -215,7 +221,12 @@
         "effecttsgo/schema-sync": "error",
         "typescript/unbound-method": "error",
         "typescript/no-base-to-string": "error",
-        "typescript/no-misused-spread": "error",
+        // Layout.Settings is a plain interface; its schema shares the name, which this rule takes for a class. The path
+        // is from the package, the type checker's project.
+        "typescript/no-misused-spread": [
+          "error",
+          { "allow": [{ "from": "file", "name": "Settings", "path": "src/internal/layout/layoutTypes.ts" }] }
+        ],
         "typescript/no-meaningless-void-operator": "error",
         "typescript/restrict-template-expressions": "error",
         "typescript/no-useless-default-assignment": "error",

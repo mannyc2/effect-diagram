@@ -8,8 +8,12 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import { cuts } from "./internal/run/cuts.ts"
 import type { Context, Form } from "./internal/run/diagramTypes.ts"
 import * as Kernel from "./Kernel.ts"
@@ -39,7 +43,7 @@ export interface Options {
 const smallest = (scene: Scene.Scene): number => {
   let small: number | undefined
   for (const m of scene.marks) {
-    if (m._tag === "Text" && m.lines.some((l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
+    if (m._tag === "Text" && Array.some(m.lines, (l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
   }
   return small ?? 0
 }
@@ -64,8 +68,10 @@ const restated = <M>(model: M, patch: Patch.Patch): M => {
   const root = structuredClone(model)
   const slot = (at: object, t: string) => {
     if (!Array.isArray(at)) return t
-    const hit = at.findIndex((e) => Predicate.isObject(e) && e["id"] === t)
-    return hit >= 0 ? String(hit) : t === "-" || INDEX.test(t) ? t : "-1"
+    return Option.match(Array.findFirstIndex(at, (e) => Predicate.isObject(e) && e["id"] === t), {
+      onNone: () => (t === "-" || INDEX.test(t) ? t : "-1"),
+      onSome: (hit) => `${hit}`
+    })
   }
   for (const op of patch) {
     const path = Option.getOrUndefined(Part.tokens(op.path))
@@ -124,35 +130,40 @@ export const run = <M>(
     const ws = wants(f).spacing
     return ws !== undefined && Patch.same(ws, tighterOf(ws))
   }
-  const attempts = [false, true].flatMap((turn) =>
-    order.flatMap((form, index) =>
-      turn && !turns(form) ? [] : [false, ...(loose(form) ? [] : [true])].map((tight) => ({ form, index, tight, turn }))
-    )
+  const attempts = Array.flatMap(
+    [false, true],
+    (turn) =>
+      Array.flatMap(order, (form, index) =>
+        turn && !turns(form)
+          ? []
+          : Array.map([false, ...(loose(form) ? [] : [true])], (tight) => ({ form, index, tight, turn })))
   )
-  const [tried, blocked] = [new Array<Scene.Fit["tried"][number]>(), new Set<string>()]
+  const [tried, blocked] = [new globalThis.Array<Scene.Fit["tried"][number]>(), new Set<string>()]
   const drawnAs: Array<{ readonly as: unknown; readonly scene: Scene.Scene }> = []
   let last: (() => Kernel.Run<Scene.Scene>) | undefined
   const filterRules = (rules: ReadonlyArray<Layout.Rule>, formName: string) => {
     const [kept, origIndex]: [Array<Layout.Rule>, Array<number>] = [[], []]
-    rules.forEach((r, i) => {
+    Array.forEach(rules, (r, i) => {
       if (r._tag !== "Pin" || !r.form || r.form === formName) {
         kept.push(r)
         origIndex.push(i)
       }
     })
-    const shifted = origIndex.some((orig, j) => orig !== j)
+    const shifted = Array.some(origIndex, (orig, j) => orig !== j)
     const remapPath = (p: string): string =>
+      // pattern-exception: PAT-04 — a moved rule's index in a problem's path (no Effect form: String.replace takes no replacer function)
+      // oxlint-disable-next-line effecttsgo/prefer-effect-string
       p.replace(/^\/layout\/rules\/(\d+)(?=\/|$)/, (m, i) => {
         const orig = origIndex[Number(i)]
         return orig === undefined ? m : `/layout/rules/${orig}`
       })
     const remap = (ps: ReadonlyArray<Problem.Problem>) =>
       shifted
-        ? ps.map((p) => ({
+        ? Array.map(ps, (p) => ({
           ...p,
           at: remapPath(p.at),
-          ...(p.related && { related: p.related.map(remapPath) }),
-          ...(p.fix && { fix: p.fix.map((op) => ({ ...op, path: remapPath(op.path) })) })
+          ...(p.related && { related: Array.map(p.related, remapPath) }),
+          ...(p.fix && { fix: Array.map(p.fix, (op) => ({ ...op, path: remapPath(op.path) })) })
         }))
         : ps
     return [kept, remap] as const
@@ -160,8 +171,8 @@ export const run = <M>(
   const buildSettings = (wanted: Layout.Settings, formName: string, tight: boolean, turn: boolean) => {
     const settings: Record<string, unknown> = { ...authored }
     const changes: Array<Patch.Operation> = []
-    for (const [key, value] of Object.entries(wanted)) {
-      const mine: unknown = Reflect.get(authored, key)
+    for (const key of Struct.keys(wanted)) {
+      const [value, mine]: [unknown, unknown] = [wanted[key], authored[key]]
       if (key === "rules" || value === undefined) continue
       if (mine === undefined || (turn && key === "direction")) {
         settings[key] = value
@@ -172,8 +183,11 @@ export const run = <M>(
     settings["rules"] = kept
     if (tight) {
       const spacing = settings["spacing"] = tighterOf(wanted.spacing)
-      const i = changes.findIndex((c) => c.path === "/layout/spacing")
-      changes[i < 0 ? changes.length : i] = { op: "add", path: "/layout/spacing", value: spacing }
+      const i = Option.getOrElse(
+        Array.findFirstIndex(changes, (c) => c.path === "/layout/spacing"),
+        () => changes.length
+      )
+      changes[i] = { op: "add", path: "/layout/spacing", value: spacing }
     }
     return [settings, changes, remap] as const
   }
@@ -184,7 +198,7 @@ export const run = <M>(
     const was = options.previous
     const samePrev = () =>
       was?.fit.form === a.form.name && Patch.same(changes, was.fit.changes.slice(0, changes.length)) &&
-      !was.fit.changes[changes.length]?.path.startsWith("/layout/")
+      !Option.exists(Array.get(was.fit.changes, changes.length), (c) => String.startsWith(c.path, "/layout/"))
     const previous = samePrev() ? was : undefined
     const patch = width === undefined ? undefined : a.form.restate?.(model, width)
     if (patch) changes.push(...patch)
@@ -206,7 +220,7 @@ export const run = <M>(
     const done = (scene: Scene.Scene, scale: number, lost: ReadonlyArray<Problem.Problem>) => {
       const message = `drawn in the ${name} form to fit ${width} px`
       const changed = [...(a.index > 0 || a.turn ? [{ op: "form", path: "/layout" }] : []), ...(patch ?? [])]
-      const moved = changed.map((op): Problem.Problem => {
+      const moved = Array.map(changed, (op): Problem.Problem => {
         const code = op.op === "remove" ? "omitted" : "form-changed"
         return Problem.make(code, op.path, message, { expected: a.form.name })
       })
@@ -219,9 +233,11 @@ export const run = <M>(
       })
     }
     const as = [settings, patch, previous]
-    const known = drawnAs.find((d) => Patch.same(d.as, as))?.scene
     return Kernel.flatMap(
-      known === undefined ? draw(drawn, settings, width, previous) : Kernel.done(known),
+      Option.match(Array.findFirst(drawnAs, (d) => Patch.same(d.as, as)), {
+        onNone: () => draw(drawn, settings, width, previous),
+        onSome: (d) => Kernel.done(d.scene)
+      }),
       (scene) => {
         drawnAs.push({ as, scene })
         const small = smallest(scene)
@@ -238,7 +254,7 @@ export const run = <M>(
           done(scene, least, [
             Problem.make("scrolls", "", message, { expected }),
             ...(small > 0 ? [Problem.make("text-floor", "", `text at the ${minText} px floor`)] : []),
-            ...(asWritten ? ["forms"] : [...blocked].filter((b) => b !== "direction")).map(tooNarrow)
+            ...Array.map(asWritten ? ["forms"] : Array.filter([...blocked], (b) => b !== "direction"), tooNarrow)
           ])
         if (!a.turn) last = scrolls
         return next === undefined ? (last ?? scrolls)() : attempt(k + 1)

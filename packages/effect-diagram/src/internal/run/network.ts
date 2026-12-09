@@ -6,6 +6,8 @@
  * type's engine (the first, unless the settings name another; layered when it has none) and paints it in the look. A
  * line whose end names no part, and a parent that names none or holds the part itself, are reported `omitted`.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type * as Kernel from "../../Kernel.ts"
 import * as Kit from "../../kit/Graph.ts"
@@ -25,29 +27,36 @@ export const draw = (
   const omit = (at: string, message: string) => {
     problems.push(Problem.make("omitted", `/${at}`, message))
   }
-  const parts = catalog.collections.flatMap((c, i) => {
+  const parts = Array.flatMap(catalog.collections, (c, i) => {
     const elements = Part.elementsOf(model, c.key)
     const coll: Part.Keying = colls[i] ?? c
-    return Part.keysOf(elements, coll).map((id, j) => {
+    return Array.map(Part.keysOf(elements, coll), (id, j) => {
       const element: Readonly<Record<string, unknown>> = Predicate.isObject(elements[j]) ? elements[j] : {}
       const said = element[c.label ?? ""]
       const text = typeof said === "string" && said !== "" ? said : undefined
       return { c, id, key: `${c.key}/${id}`, element, text, line: c.role === "edge" && coll.ends !== undefined }
     })
   })
-  const boxes = new Set(parts.flatMap((p) => (p.line ? [] : [p.key])))
+  const boxes = new Set(Array.flatMap(parts, (p) => (p.line ? [] : [p.key])))
   /** The box a part's ref field names, by the catalog's site for the field `pick` finds. */
-  const named = (p: (typeof parts)[number], pick: (r: Part.RefSite) => boolean) => {
-    const s = catalog.refs.find((r) => r.from === p.c.key && r.at.length === 1 && pick(r))
-    const v = s === undefined ? undefined : p.element[s.at[0] ?? ""]
-    const to = typeof v === "string" ? s?.to.map((t) => `${t}/${v}`).find((k) => boxes.has(k)) : undefined
-    return { to, given: typeof v === "string" ? v : undefined, at: `${p.key}/${s?.at[0]}` }
-  }
+  const named = (p: (typeof parts)[number], pick: (r: Part.RefSite) => boolean) =>
+    Option.match(Array.findFirst(catalog.refs, (r) => r.from === p.c.key && r.at.length === 1 && pick(r)), {
+      onNone: () => ({ to: Option.none<string>(), given: undefined, at: p.key }),
+      onSome: (s) => {
+        const field = s.at[0] ?? ""
+        const v = p.element[field]
+        const given = typeof v === "string" ? v : undefined
+        const to = given === undefined
+          ? Option.none<string>()
+          : Option.map(Array.findFirst(s.to, (t) => boxes.has(`${t}/${given}`)), (t) => `${t}/${given}`)
+        return { to, given, at: `${p.key}/${field}` }
+      }
+    })
   const parent = new Map<string, string>()
   for (const p of parts) {
     if (p.line) continue
     const up = named(p, (r) => r.parent)
-    if (up.to !== undefined) parent.set(p.key, up.to)
+    if (Option.isSome(up.to)) parent.set(p.key, up.to.value)
     else if (up.given !== undefined) omit(up.at, `${p.key} sits in ${up.given}, which names no part: drawn outside`)
     // A parent that leads back to the part would hold it inside itself: it is drawn outside.
     for (let at = parent.get(p.key), n = 0; at !== undefined && n <= boxes.size; at = parent.get(at), n++) {
@@ -63,19 +72,31 @@ export const draw = (
     type: "network",
     title: typeof title === "string" ? title : undefined,
     description,
-    nodes: parts.flatMap((p) =>
-      p.line || holds.has(p.key) ? [] : [{ ...box(p), shape: "box", group: parent.get(p.key) }]
+    nodes: Array.flatMap(
+      parts,
+      (p) => p.line || holds.has(p.key) ? [] : [{ ...box(p), shape: "box", group: parent.get(p.key) }]
     ),
-    edges: parts.flatMap((p): Array<Kit.EdgeSpec> => {
+    edges: Array.flatMap(parts, (p): Array<Kit.EdgeSpec> => {
       if (!p.line) return []
       const [from, to] = [named(p, (r) => r.end === "from").to, named(p, (r) => r.end === "to").to]
-      if (from !== undefined && to !== undefined) {
-        return [{ ...box(p), from, to, label: p.text, line: "solid", head: "arrow", tail: "none" }]
+      if (Option.isSome(from) && Option.isSome(to)) {
+        return [{
+          ...box(p),
+          from: from.value,
+          to: to.value,
+          label: p.text,
+          line: "solid",
+          head: "arrow",
+          tail: "none"
+        }]
       }
       omit(p.key, `the line ${p.key} names no part at one end`)
       return []
     }),
-    groups: parts.flatMap((p) => (!p.line && holds.has(p.key) ? [{ ...box(p), parent: parent.get(p.key) }] : [])),
+    groups: Array.flatMap(
+      parts,
+      (p) => (!p.line && holds.has(p.key) ? [{ ...box(p), parent: parent.get(p.key) }] : [])
+    ),
     problems
   }, context)
 }

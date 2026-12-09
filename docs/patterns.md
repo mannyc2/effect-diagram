@@ -139,11 +139,25 @@ and data-last `Option` functions for a few lookups, cost moving a node 4.4%, and
 the lookups data-first. What is left, about 2%, is spread over the wrappers. Judge a press by many presses after
 warm-up (`start-windows-ab.ts`): the runner's drag rows are the first 200, where the gap reads larger.
 
+Two from the core group (2026-12-09). On reading: Mermaid's reader found a text's type by trying each codec in turn,
+`Array.some` over its keywords with a closure made per codec. Through Effect's functions that made parse 0.9% slower
+than native (a steady loop, 300 runs a process). The reader now builds a keyword index once per `read(codecs)` and
+finds the codec in two lookups. What is left, about 1% on parse, is spread over the helpers a text's lines and labels
+go through (`clean`, `styleOf`, `flushSpans`, the document's splits into lines). In a loop of its own each of those
+calls costs what the native method costs (a 30-line split, 391 ns against 387), so the cost is the sharing, with no
+one site behind it. It stays, recorded.
+
+On drawing: the group made draw 1.9% slower than native (a steady loop, 60 runs a process). 0.8 points of that were
+two regex replaces in `words`, which takes markdown emphasis out of every label a graph measures: written natively,
+those two alone took that much off. Most labels have no emphasis, so `words` now tests for a marker before it
+replaces, and draw is 1.2% slower. The rest is spread over the run and the graph kits, as parse's is over its helpers.
+It stays, recorded.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
 once plan phase 3 or 5 has cleaned it; `doc` (phase 3.1), `grammar`, `scale` and `text` (phase 3.2), `scene`
-(phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), and `drag` (phase 5e.1) have joined: every
-group in layers 0 to 2.
+(phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), `drag` (phase 5e.1) and `core` (phase 5e.2)
+have joined: every group in layers 0 to 3.
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 

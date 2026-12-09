@@ -3,7 +3,9 @@
  * look (`paints`) series colours that pass 3:1 on the canvas as lines, light fills outlined, and label colours that
  * pass 4.5:1 on their fill in both schemes.
  */
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Color from "../../Color.ts"
 import * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
@@ -90,13 +92,13 @@ export const paints = (look: Look.Look): Paints => {
       // colour is taken the sequence starts again, and lines then take a dash so they stay apart.
       const used = new Set<string>()
       let round = 0
-      return kinds.map((k) => {
+      return Array.map(kinds, (k) => {
         const free = (t: string) => !used.has(t) && (k === "bar" || strong(t))
-        if (!SERIES.some(free)) {
+        if (!Array.some(SERIES, free)) {
           used.clear()
           round++
         }
-        const colour = SERIES.find(free) ?? "accent"
+        const colour = Option.getOrElse(Array.findFirst(SERIES, free), () => "accent")
         used.add(colour)
         const dash = k === "line" ? DASHES[round % DASHES.length] : undefined
         return dash === undefined ? { colour } : { colour, dash }
@@ -107,13 +109,24 @@ export const paints = (look: Look.Look): Paints => {
     onFill: (fill) => {
       const known = inks.get(fill)
       if (known !== undefined) return known
-      const token = ["textOnAccent", "text"].find((c) => ratio(c, fill) >= 4.5)
+      const token = Array.findFirst(["textOnAccent", "text"], (c) => ratio(c, fill) >= 4.5)
       const reads = (p: Look.Palette) => (c: string) =>
         Option.exists(Color.ratio(css(c, p), css(fill, p)), (r) => r >= 4.5)
-      const [light = "#000000", dark = light] = schemes.map(([, p]) =>
-        css(["text", "textOnAccent", "#000000", "#ffffff"].find(reads(p)) ?? "#000000", p)
+      const [light = "#000000", dark = light] = Array.map(
+        schemes,
+        ([, p]) =>
+          css(
+            Option.getOrElse(
+              Array.findFirst(["text", "textOnAccent", "#000000", "#ffffff"], reads(p)),
+              () => "#000000"
+            ),
+            p
+          )
       )
-      const ink: Ink = token !== undefined ? [token] : [`ink-${(light + dark).replace(/\W/g, "")}`, { light, dark }]
+      const ink = Option.match(token, {
+        onNone: (): Ink => [`ink-${String.replace(light + dark, /\W/g, "")}`, { light, dark }],
+        onSome: (t): Ink => [t]
+      })
       inks.set(fill, ink)
       return ink
     }

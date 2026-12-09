@@ -1,6 +1,12 @@
 /**
  * Shared CSS style/class rules, graph bracket table, group helpers, front-matter splitting, and span tracking.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Grammar from "../../../Grammar.ts"
 import type * as Layout from "../../../Layout.ts"
 import type * as Look from "../../../Look.ts"
@@ -30,31 +36,32 @@ const CSS: Readonly<Record<string, string>> = {
 
 /** Adds the class `name` to a part's space-separated `class`, once. */
 export const classify = (part: { class?: string | undefined }, name: string): void => {
-  const list = part.class?.split(" ") ?? []
-  if (!list.includes(name)) part.class = [...list, name].join(" ")
+  const list: ReadonlyArray<string> = part.class === undefined ? [] : String.split(part.class, " ")
+  if (!list.includes(name)) part.class = Array.join([...list, name], " ")
 }
 
 /** Mermaid's CSS as a look style: entries missing `:` or unsupported properties are reported `lossy`. */
 export const styleOf = (css: string, cx?: { readonly report: Grammar.Report }): Style => {
   const [out, left]: [Style, Array<string>] = [{}, []]
-  for (const raw of css.split(/(?<!\\),(?![^(]*\))/)) {
-    const part = raw.replace(/\\,/g, ",").trim()
+  for (const raw of String.split(css, /(?<!\\),(?![^(]*\))/)) {
+    const part = String.trim(String.replace(raw, /\\,/g, ","))
     if (part === "") continue
-    const at = part.indexOf(":")
-    if (at === -1) {
+    const at = String.indexOf(part, ":")
+    if (Option.isNone(at)) {
       left.push(part)
       continue
     }
-    const [k, v] = [part.slice(0, at).trim(), part.slice(at + 1).trim()]
+    const [k, v] = [String.trim(String.slice(part, 0, at.value)), String.trim(String.slice(part, at.value + 1))]
     const n = Number.parseFloat(v)
     if (k === "fill" || k === "stroke" || k === "color") out[k] = v
     else if (k === "stroke-width" && Number.isFinite(n)) out.strokeWidth = n
-    else if (k === "stroke-dasharray") out.dash = v.split(/[\s,]+/).map(Number).filter(Number.isFinite)
-    else if (k === "opacity" && Number.isFinite(n)) out.opacity = n
+    else if (k === "stroke-dasharray") {
+      out.dash = Array.filter(Array.map(String.split(v, /[\s,]+/), Number), Number.isFinite)
+    } else if (k === "opacity" && Number.isFinite(n)) out.opacity = n
     else if (k === "font-weight") out.weight = v === "bold" || n >= 550 ? 700 : 400
     else left.push(part)
   }
-  if (left.length > 0 && cx) lossy(cx, `the style ${left.map((p) => `"${p}"`).join(", ")} is not kept`)
+  if (left.length > 0 && cx) lossy(cx, `the style ${Array.join(Array.map(left, (p) => `"${p}"`), ", ")} is not kept`)
   return out
 }
 
@@ -62,13 +69,17 @@ export const styleOf = (css: string, cx?: { readonly report: Grammar.Report }): 
 export const cssOf = (set: Look.Style): string | undefined => {
   if (typeof set.strokeWidth === "string") return undefined
   const out: Array<string> = []
-  for (const [k, v] of Object.entries(set)) {
+  for (const k of Struct.keys(set)) {
+    const v = set[k]
     if (v === undefined) continue
     const name = CSS[k]
     if (!name) return undefined
-    out.push(`${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`)
+    const value = typeof v === "object"
+      ? Array.join(Array.map(v, (x) => `${x}`), " ")
+      : `${v}${k === "strokeWidth" ? "px" : ""}`
+    out.push(`${name}:${value}`)
   }
-  return out.length === 0 ? undefined : out.join(",")
+  return out.length === 0 ? undefined : Array.join(out, ",")
 }
 
 /**
@@ -77,12 +88,12 @@ export const cssOf = (set: Look.Style): string | undefined => {
  */
 export const ruleLine = (r: Look.Rule, coll: string, has: (id: string) => boolean): string | undefined => {
   const [css, w] = [cssOf(r.set), r.when]
-  if (css === undefined || Object.keys(w).length !== 1) return undefined
+  if (css === undefined || Struct.keys(w).length !== 1) return undefined
   if (w.class && /^[\p{L}\p{N}_-]+$/u.test(w.class) && w.class !== "default") return `classDef ${w.class} ${css}`
   if (w.collection === coll) return `classDef default ${css}`
   const [key = "", more] = w.ids ?? []
-  const id = key.slice(coll.length + 1)
-  return more === undefined && key.startsWith(`${coll}/`) && has(id) ? `style ${id} ${css}` : undefined
+  const id = String.slice(key, coll.length + 1)
+  return more === undefined && String.startsWith(key, `${coll}/`) && has(id) ? `style ${id} ${css}` : undefined
 }
 
 /**
@@ -91,8 +102,11 @@ export const ruleLine = (r: Look.Rule, coll: string, has: (id: string) => boolea
  */
 export const multiRuleLine = (r: Look.Rule, defColl: string, keyOf: (id: string) => string | undefined) => {
   const [key = ""] = r.when.ids ?? []
-  const at = key.indexOf("/")
-  return ruleLine(r, at < 0 ? defColl : key.slice(0, at) || defColl, (id) => keyOf(id) === key)
+  const coll = Option.match(String.indexOf(key, "/"), {
+    onNone: () => defColl,
+    onSome: (at) => String.slice(key, 0, at) || defColl
+  })
+  return ruleLine(r, coll, (id) => keyOf(id) === key)
 }
 
 /** The part key (`collection/id`) of `id` in the first of `colls` that holds it, or undefined. */
@@ -100,7 +114,9 @@ export const findKey = (
   colls: ReadonlyArray<readonly [string, ReadonlyArray<{ readonly id?: string | undefined }> | undefined]>,
   id: string
 ): string | undefined => {
-  for (const [name, list] of colls) if (list?.some((x) => x.id === id)) return `${name}/${id}`
+  for (const [name, list] of colls) {
+    if (list !== undefined && Array.some(list, (x) => x.id === id)) return `${name}/${id}`
+  }
   return undefined
 }
 
@@ -114,16 +130,18 @@ export const carry = (look: Look.Override | undefined, line: (r: Look.Rule) => s
   const { rules: _, ...restLook } = look ?? {}
   const front = cut === 0 ? restLook : { ...restLook, rules: rules.slice(0, cut) }
   return {
-    lines: rules.slice(cut).flatMap((r) => line(r) ?? []),
-    look: Object.keys(front).length === 0 ? undefined : front
+    lines: Array.filter(Array.map(rules.slice(cut), (r) => line(r)), Predicate.isNotUndefined),
+    look: Struct.keys(front).length === 0 ? undefined : front
   }
 }
 
 /** A `class a,b name1,name2` line: `apply` gets each id with each class name. */
 export const classLine = <S>(apply: (s: S, id: string, name: string, cx: Grammar.Context<S>) => void) =>
   rest<S>("class", (s, t, cx) => {
-    const [ids = "", names = ""] = t.trim().split(/\s+/)
-    for (const id of ids.split(",")) for (const name of names.split(",")) apply(s, id.trim(), name, cx)
+    const [ids, names = ""] = String.split(String.trim(t), /\s+/)
+    for (const id of String.split(ids, ",")) {
+      for (const name of String.split(names, ",")) apply(s, String.trim(id), name, cx)
+    }
   })
 
 const cssEach = <S>(
@@ -131,9 +149,9 @@ const cssEach = <S>(
   each: (s: S, id: string, set: Look.Style) => void
 ) =>
   rest<S>(word, (s, t, cx) => {
-    const [ids = "", ...css] = t.trim().split(/\s+/)
-    const set = styleOf(css.join(" "), cx)
-    for (const id of ids.split(",")) each(s, id, set)
+    const [ids, ...css] = String.split(String.trim(t), /\s+/)
+    const set = styleOf(Array.join(css, " "), cx)
+    for (const id of String.split(ids, ",")) each(s, id, set)
   })
 
 /**
@@ -147,8 +165,11 @@ export const classDefLine = <S>(coll: string, rules: (s: S) => Array<Look.Rule>)
   )
 
 /** A `style <id> <css>` line as a look rule for the part `coll/<idOf(id)>`. */
-export const styleLine = <S>(coll: string, rules: (s: S) => Array<Look.Rule>, idOf: (id: string) => string = String) =>
-  cssEach<S>("style", (s, id, set) => rules(s).push({ when: { ids: [`${coll}/${idOf(id.trim())}`] }, set }))
+export const styleLine = <S>(
+  coll: string,
+  rules: (s: S) => Array<Look.Rule>,
+  idOf: (id: string) => string = globalThis.String
+) => cssEach<S>("style", (s, id, set) => rules(s).push({ when: { ids: [`${coll}/${idOf(String.trim(id))}`] }, set }))
 
 /** A `style <id> <css>` line kept as `[id, style]` until the parts are known (`applyStyles`). */
 export const deferStyle = <S>(styled: (s: S) => Array<readonly [string, Look.Style]>) =>
@@ -188,11 +209,11 @@ export const groupDirs = (
   rules: ReadonlyArray<Layout.Rule> = [],
   groups: ReadonlyArray<{ readonly id: string }> = []
 ) => {
-  const ids = new Set(groups.map((g) => g.id))
+  const ids = new Set(Array.map(groups, (g) => g.id))
   return rules.slice(
     tail(
       rules,
-      (r) => r._tag === "Group" && ids.has(r.group) && r.direction !== undefined && Object.keys(r).length === 3
+      (r) => r._tag === "Group" && ids.has(r.group) && r.direction !== undefined && Struct.keys(r).length === 3
     )
   )
 }
@@ -206,7 +227,7 @@ export const emitClasses = (
   for (const p of parts) {
     if (p.class === undefined) continue
     if (p.id === undefined) onMissing?.()
-    else say(`class ${p.id} ${p.class.split(" ").join(",")}`)
+    else say(`class ${p.id} ${Array.join(String.split(p.class, " "), ",")}`)
   }
 }
 
@@ -222,12 +243,12 @@ export const graphFront = (
   rule: (r: Look.Rule) => string | undefined = (r) => ruleLine(r, coll, has)
 ) => {
   const { direction: _, rules = [], ...layout } = m.layout ?? {}
-  const kept = rules.filter((r) => !drop(r))
+  const kept = Array.filter(rules, (r) => !drop(r))
   const restLayout = kept.length === 0 ? layout : { ...layout, rules: kept }
   return {
     ...(m.title === undefined ? {} : { title: m.title }),
-    ...(m.description?.includes("\n") ? { description: m.description } : {}),
-    layout: Object.keys(restLayout).length === 0 ? undefined : restLayout,
+    ...(m.description !== undefined && String.includes(m.description, "\n") ? { description: m.description } : {}),
+    layout: Struct.keys(restLayout).length === 0 ? undefined : restLayout,
     look: carry(m.look, rule).look
   }
 }
@@ -263,7 +284,7 @@ export const flushSpans = <S, A>(
   items: ReadonlyArray<A>,
   spanOf: (item: A, index: number) => Problem.Span | undefined
 ): void => {
-  items.forEach((item, i) => {
+  Array.forEach(items, (item, i) => {
     const at = spanOf(item, i)
     if (at) cx.track(collection, i, at)
   })

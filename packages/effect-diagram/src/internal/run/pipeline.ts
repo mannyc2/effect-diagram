@@ -6,8 +6,11 @@
  * leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans, slices and the engines that wait; nothing here
  * loads Schema.
  */
+import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as Layout from "../../Layout.ts"
@@ -35,7 +38,7 @@ const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
 /** A model's lists as `Part.collection` keys them by default, by `id`, else by `from` and `to`: for a page with no catalog. */
 export const listsOf = (model: unknown): ReadonlyArray<Part.Keying> =>
   Predicate.isObject(model)
-    ? Object.keys(model).flatMap((
+    ? Array.flatMap(Record.keys(model), (
       key
     ) => (Array.isArray(model[key]) ? [{ key, id: "id", ends: ["from", "to"] as const }] : []))
     : []
@@ -45,10 +48,11 @@ export const listsOf = (model: unknown): ReadonlyArray<Part.Keying> =>
  * `Part.collection` does by default), and the model's own rules, by where a fix removes them.
  */
 const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine: Look.Override | undefined) => {
-  const colls = (self.collections ?? listsOf(model)).map((c) => ({ ...c, id: c.id ?? "id" }))
+  const colls = Array.map(self.collections ?? listsOf(model), (c) => ({ ...c, id: c.id ?? "id" }))
   const own = [
-    ...(mine?.rules ?? []).map((r, i) => [r, `/look/rules/${i}`] as const),
-    ...(mine?.types?.[self.name]?.rules ?? []).map(
+    ...Array.map(mine?.rules ?? [], (r, i) => [r, `/look/rules/${i}`] as const),
+    ...Array.map(
+      mine?.types?.[self.name]?.rules ?? [],
       (r, i) => [r, `/look/types/${JsonPointer.escapeToken(self.name)}/rules/${i}`] as const
     )
   ]
@@ -69,10 +73,10 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const [style, ownRules] = stylesOf(self, model, look, mine)
   const asked = Layout.ReducerSettings.combine(isSettings(own) ? own : {}, options.layout ?? {})
   const offered = options.engines ?? []
-  const waits = waiting === undefined && offered.some((e) => "effect" in e && e.name === asked.engine)
+  const waits = waiting === undefined && Array.some(offered, (e) => "effect" in e && e.name === asked.engine)
   const { engine: _, ...rest } = asked
   // The type's engines come first, so a name it uses is its own engine.
-  const engines = [...self.engines, ...offered.flatMap((e) => ("run" in e ? [e] : waiting ? [waiting(e)] : []))]
+  const engines = [...self.engines, ...Array.flatMap(offered, (e) => ("run" in e ? [e] : waiting ? [waiting(e)] : []))]
   const { maxWidth, minText, readingWidth } = look.metrics
   // The last scene reaches only the attempt that drew it (`Fit.run`).
   const context = (settings: Layout.Settings, width?: number, previous?: Scene.Scene): Diagram.Context => (
@@ -97,7 +101,7 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
 /** A placement of nothing: what an engine that waits gives a graph it has not placed yet, in a pass thrown away. */
 const blank = (graph: Layout.Graph): Layout.Placed => {
   const [n, zeros] = [graph.nodes.length, (k: number) => new Float64Array(k)]
-  const routes = graph.edges.map(() => zeros(0))
+  const routes = Array.map(graph.edges, () => zeros(0))
   return { width: 0, height: 0, x: zeros(n), y: zeros(n), routes, groups: zeros(4 * graph.groups.length), unmet: [] }
 }
 
@@ -117,10 +121,13 @@ export const waiting = (known: Array<Wanted>) => (engine: Layout.EffectEngine): 
   name: engine.name,
   honors: engine.honors,
   run: (graph, spacing) => {
-    const hit = known.find((w) => w.engine === engine && Patch.same(w.graph, graph) && Patch.same(w.spacing, spacing))
-    const wanted = hit ?? { engine, graph, spacing }
-    if (!hit) known.push(wanted)
-    return Kernel.done(wanted.placed ?? blank(graph))
+    const hit = Array.findFirst(
+      known,
+      (w) => w.engine === engine && Patch.same(w.graph, graph) && Patch.same(w.spacing, spacing)
+    )
+    if (Option.isSome(hit)) return Kernel.done(hit.value.placed ?? blank(graph))
+    known.push({ engine, graph, spacing })
+    return Kernel.done(blank(graph))
   }
 })
 
@@ -169,18 +176,20 @@ const held = (q: Scene.Point) => holds(q.x) && holds(q.y)
  * the size of the marks kept (0 with none).
  */
 const drawable = (s: Scene.Scene): Scene.Scene => {
-  const marks = s.marks.filter((m) => outside(m) === "")
+  const marks = Array.filter(s.marks, (m) => outside(m) === "")
   const box = Scene.bounds(marks)
   const edge = (size: number, far: number) => (holds(size) ? size : Math.min(Math.max(far, 0), RANGE))
-  const points = Object.fromEntries(Object.entries(s.points).filter(([, q]) => held(q)))
+  const points = Record.fromEntries(Array.filter(Record.toEntries(s.points), ([, q]) => held(q)))
   return { ...s, marks, points, width: edge(s.width, box.x + box.width), height: edge(s.height, box.y + box.height) }
 }
 
 /** A mark left out: `omitted` at each part it draws or shows (the id a pointer token), naming its field. */
 const unseen = (m: Scene.Mark): Array<Problem.Problem> => {
   const message = `${m.id} is not drawn: its ${outside(m)} is out of SVG's range`
+  // pattern-exception: PAT-04 — the id after a part's slash as one pointer token (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
   const at = (part = "") => part && `/${part.replace(/(?<=\/).*/s, JsonPointer.escapeToken)}`
-  return [m.part, ...m.parts ?? []].map((part) => Problem.make("omitted", at(part), message))
+  return Array.map([m.part, ...m.parts ?? []], (part) => Problem.make("omitted", at(part), message))
 }
 
 /**
@@ -193,17 +202,24 @@ export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, f
   const draws = typeof self.draws === "function" ? self.draws(fitted) : self.draws ?? []
   // The look's rules first: a width or dash they set can be past SVG's range too.
   const styled = Look.paint(fitted, p.style, p.look, draws)
-  const lost = styled.marks.filter((m) => outside(m) !== "")
+  const lost = Array.filter(styled.marks, (m) => outside(m) !== "")
   const whole = lost.length === 0 && holds(styled.width) && holds(styled.height) &&
-    Object.values(styled.points).every(held)
+    Array.every(Record.values(styled.points), held)
   const [scene, legible] = Scene.legible(Scene.repaint(whole ? styled : drawable(styled), p.look), p.look)
   const overlaps = Scene.overlaps(scene)
-  const lint = (self.lint ?? []).flatMap((rule) => rule(model))
+  const lint = Array.flatMap(self.lint ?? [], (rule) => rule(model))
   const looks = Look.unhonored(p.style, self.name, draws, p.ownRules, p.scoped, fitted.marks)
-  const problems = [...lint, ...scene.layout, ...scene.fit.problems, ...looks, ...lost.flatMap(unseen), ...overlaps]
+  const problems = [
+    ...lint,
+    ...scene.layout,
+    ...scene.fit.problems,
+    ...looks,
+    ...Array.flatMap(lost, unseen),
+    ...overlaps
+  ]
   // A drawing that says its own contrast (venn, radar, xychart) is not said twice.
-  const said = new Set(problems.flatMap((q) => (q.code === "low-contrast" ? [q.at] : [])))
-  return { scene, problems: [...problems, ...legible.filter((q) => !said.has(q.at))] }
+  const said = new Set(Array.flatMap(problems, (q) => (q.code === "low-contrast" ? [q.at] : [])))
+  return { scene, problems: [...problems, ...Array.filter(legible, (q) => !said.has(q.at))] }
 }
 
 /** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no door throws. */

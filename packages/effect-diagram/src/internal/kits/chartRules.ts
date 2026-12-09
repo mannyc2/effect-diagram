@@ -3,6 +3,8 @@
  * part keys; numbers held to a sane range. Then the last `Size` on a target, a `Gap`'s length, and `Nudge` offsets
  * applied to the marks they name.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Layout from "../../Layout.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
@@ -32,32 +34,32 @@ export const rules = (
 ) => {
   const problems: Array<Problem.Problem> = []
   const all = settings.rules ?? []
-  const named = parts.map((p) => [p.collection, p.key, p.element, `${p.collection}/${p.key}`] as const)
+  const named = Array.map(parts, (p) => [p.collection, p.key, p.element, `${p.collection}/${p.key}`] as const)
   const targets = (t: Layout.Targets) => Targets.targetsOf(t, named, type)
   if (settings.engine !== undefined && !layouts.includes(settings.engine)) {
     problems.push(
       Problem.removable("unknown-engine", "/layout/engine", `a ${type} has its own layout, not ${settings.engine}`)
     )
   }
-  all.forEach((r, i) => {
+  Array.forEach(all, (r, i) => {
     if (honors.includes(r._tag)) return
     problems.push(
       Problem.removable(
         "unhonored",
         Layout.ruleAt(i),
-        `a ${type} does not honour ${r._tag}; it honours ${honors.join(", ")}`
+        `a ${type} does not honour ${r._tag}; it honours ${Array.join(honors, ", ")}`
       )
     )
   })
   const unmet = (r: Layout.Rule, why: string, index = all.indexOf(r)) => {
     const at = Layout.ruleAt(Math.max(0, index))
-    if (!problems.some((p) => p.code === "unmet" && p.at === at)) {
+    if (!Array.some(problems, (p) => p.code === "unmet" && p.at === at)) {
       problems.push(Problem.removable("unmet", at, `${r._tag} not met: ${why}`))
     }
   }
   // A rule it honours that names no part, nor a name the chart knows (its own, `plot`, `legend`, `title`), does nothing.
-  const known = (t: string) => [type, "plot", "legend", "title"].includes(t) || named.some((p) => t === p[3])
-  all.forEach((r, i) => {
+  const known = (t: string) => [type, "plot", "legend", "title"].includes(t) || Array.some(named, (p) => t === p[3])
+  Array.forEach(all, (r, i) => {
     const names = r._tag === "Pin"
       ? [r.part]
       : r._tag === "Gap"
@@ -67,14 +69,14 @@ export const rules = (
       : r._tag === "Port"
       ? r.lines
       : r.targets
-    if (honors.includes(r._tag) && !targets(names).some(known)) unmet(r, "it names no part", i)
+    if (honors.includes(r._tag) && !Array.some(targets(names), known)) unmet(r, "it names no part", i)
   })
   return {
     problems,
     unmet,
     targets,
     of: <T extends Layout.Tag>(tag: T) =>
-      all.filter((r): r is Extract<Layout.Rule, { readonly _tag: T }> => r._tag === tag),
+      Array.filter(all, (r): r is Extract<Layout.Rule, { readonly _tag: T }> => r._tag === tag),
     hold: (r: Layout.Rule, v: number, [lo, hi]: readonly [number, number]) => {
       const h = Math.min(hi, Math.max(lo, v))
       if (h !== v) unmet(r, `${v} is held to ${h}`)
@@ -97,14 +99,16 @@ export const sizeRule = (
   allow: (k: string) => boolean = (k) => k === target
 ) => {
   const all = r.of("Size")
-  for (const rule of all) if (!r.targets(rule.targets).some(allow)) r.unmet(rule, why)
-  return all.findLast((rule) => r.targets(rule.targets).includes(target))
+  for (const rule of all) if (!Array.some(r.targets(rule.targets), allow)) r.unmet(rule, why)
+  return Option.getOrUndefined(Array.findLast(all, (rule) => r.targets(rule.targets).includes(target)))
 }
 
 /** Reads a `Gap` rule between `from` and `to`, clamped to `[0, max]`, else `fallback`. */
 export const gapOf = (r: Rules, from: string, to: string, fallback: number, max: number): number => {
-  const rule = r.of("Gap").find((q) => q.from === from && q.to === to)
-  return rule === undefined ? fallback : r.hold(rule, rule.min, [0, max])
+  return Option.match(Array.findFirst(r.of("Gap"), (q) => q.from === from && q.to === to), {
+    onNone: () => fallback,
+    onSome: (rule) => r.hold(rule, rule.min, [0, max])
+  })
 }
 
 /** Resolves `Nudge` rules into a `key -> [dx, dy]` px offset map (clamped to ±50 em). */
@@ -123,9 +127,11 @@ export const applyNudges = (
   moved: ReadonlyMap<string, readonly [number, number]>,
   includeId = false
 ): Array<Scene.Mark> =>
-  moved.size === 0 ? [...marks] : marks.map((k) => {
+  moved.size === 0 ? [...marks] : Array.map(marks, (k) => {
     const key = includeId ? k.part ?? k.id : k.part
-    const by = (key === undefined ? undefined : moved.get(key)) ??
-      k.parts?.map((q) => moved.get(q)).find((b) => b !== undefined)
-    return by === undefined ? k : Scene.move(k, { x: by[0], y: by[1] })
+    const by = Option.orElse(
+      Option.fromNullishOr(key === undefined ? undefined : moved.get(key)),
+      () => Array.findFirst(k.parts ?? [], (q) => Option.fromNullishOr(moved.get(q)))
+    )
+    return Option.match(by, { onNone: () => k, onSome: ([x, y]) => Scene.move(k, { x, y }) })
   })

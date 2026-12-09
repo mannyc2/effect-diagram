@@ -2,7 +2,9 @@
  * `Diagram.draw`, in a module of its own so that the streaming forms (`./streams.ts`), which `Diagram` re-exports, draw
  * without importing `Diagram`.
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
 import * as Kernel from "../../Kernel.ts"
 import * as Layout from "../../Layout.ts"
 import * as Look from "../../Look.ts"
@@ -32,7 +34,7 @@ export const draw =
   <M>(self: Drawable<M>) => (model: M, options?: DrawOptions): Effect.Effect<Drawn, never, Text.TextMetrics> =>
     Effect.gen(function*() {
       const measure = yield* Effect.withSpan(measureFor(options?.look ?? Look.standard), "effect-diagram/measure", SPAN)
-      const engines = Object.values((yield* Layout.Engines).engines)
+      const engines = Record.values((yield* Layout.Engines).engines)
       const budget = yield* Kernel.Budget
       const known: Array<Pipeline.Wanted> = []
       for (let round = 0;; round++) {
@@ -43,7 +45,7 @@ export const draw =
           "effect-diagram/layout",
           SPAN
         )
-        const unplaced = known.filter((w) => w.placed === undefined)
+        const unplaced = Array.filter(known, (w) => w.placed === undefined)
         if (unplaced.length === 0 || round === 31) {
           // Painting is a slice of its own after a layout that ran past half a slice.
           const finish = Effect.sync(() => Pipeline.finish(self, model, p, fitted))

@@ -13,6 +13,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import type * as Fit from "../Fit.ts"
 import type { Box } from "../internal/kits/dodge.ts"
 import { fontOf, lines, quarter, text as markText } from "../internal/kits/draw.ts"
@@ -125,7 +126,7 @@ export const pieces = (
     if (at >= b) break
   }
   if (at < b) out.push([at, b])
-  return out.filter(([u, v]) => v - u > 0.5)
+  return Array.filter(out, ([u, v]) => v - u > 0.5)
 }
 
 /**
@@ -152,8 +153,11 @@ export const solve = (
   return {
     solved,
     problems: [
-      ...solved.unhonored.map(say("unhonored", `honoured: a ${options.type} honours Order, Size, Gap and Nudge`)),
-      ...solved.unmet.map(say("unmet", "met: it names no part it can use"))
+      ...Array.map(
+        solved.unhonored,
+        say("unhonored", `honoured: a ${options.type} honours Order, Size, Gap and Nudge`)
+      ),
+      ...Array.map(solved.unmet, say("unmet", "met: it names no part it can use"))
     ]
   }
 }
@@ -176,7 +180,7 @@ export const runs = (
 ): Array<{ section: string; line: string; at: Array<number> }> => {
   const out: Array<{ section: string; line: string; at: Array<number> }> = []
   for (const [i, section] of of.entries()) {
-    const [last, again] = [out.at(-1), out.some((r) => r.section === section)]
+    const [last, again] = [out.at(-1), Array.some(out, (r) => r.section === section)]
     if (section === undefined) continue
     if (last?.section === section && last.at.at(-1) === i - 1) last.at.push(i)
     else out.push({ section, line: `sections/${section}${again ? `/${i}` : ""}`, at: [i] })
@@ -189,11 +193,10 @@ export const unused = (
   sections: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined,
   items: ReadonlyArray<{ readonly section?: string | undefined }>
 ): Array<Problem.Problem> =>
-  (sections ?? []).flatMap((s) =>
-    items.some((i) => i.section === s.id)
+  Array.flatMap(sections ?? [], (s) =>
+    Array.some(items, (i) => i.section === s.id)
       ? []
-      : [Problem.make("omitted", `/sections/${s.id}`, `section ${s.name} holds nothing, so it is not drawn`)]
-  )
+      : [Problem.make("omitted", `/sections/${s.id}`, `section ${s.name} holds nothing, so it is not drawn`)])
 
 /** The scene a drawing returns: the pipeline fits, repaints and lints it. */
 export const scene = (
@@ -212,7 +215,7 @@ export const scene = (
 ): Scene.Scene => {
   let small = 0
   for (const m of marks) {
-    if (m._tag === "Text" && m.lines.some((l) => l !== "")) {
+    if (m._tag === "Text" && Array.some(m.lines, (l) => l !== "")) {
       small = small === 0
         ? m.font.size
         : Math.min(small, m.font.size)

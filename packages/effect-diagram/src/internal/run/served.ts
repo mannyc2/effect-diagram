@@ -1,4 +1,5 @@
 /** `Diagram.Types` and `Diagram.register`: the types a host serves. */
+import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -29,8 +30,8 @@ export const register = (types: ReadonlyArray<Served>): Layer.Layer<never> =>
   Layer.effect(
     Types,
     Effect.map(Types, (outer) => {
-      const names = new Set(types.map((t) => typeOf(t).name))
-      return [...outer.filter((t) => !names.has(typeOf(t).name)), ...types]
+      const names = new Set(Array.map(types, (t) => typeOf(t).name))
+      return [...Array.filter(outer, (t) => !names.has(typeOf(t).name)), ...types]
     })
   )
 

@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 /** Words a type's `describe` says with, as the catalog's own do. */
 
 /**
@@ -17,6 +18,6 @@ export const describeList = (
   counts: string,
   items: ReadonlyArray<{ readonly id: string; readonly label?: string | undefined }>
 ): string => {
-  const first = items.slice(0, 4).map((x) => x.label ?? x.id).join("; ")
+  const first = Array.join(Array.map(items.slice(0, 4), (x) => x.label ?? x.id), "; ")
   return `${title === undefined ? "A" : `${title}: a`} ${kind} of ${counts}${first ? `: ${first}` : ""}.`
 }

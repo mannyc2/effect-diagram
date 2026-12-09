@@ -1,6 +1,7 @@
 /**
  * Shared indent-stack Mermaid helpers for tree grammars (`treemap`, `treeview`, `ishikawa`, `mindmap`).
  */
+import * as Array from "effect/Array"
 import type * as Grammar from "../../../Grammar.ts"
 import { kidsOf } from "../../../kit/Tree.ts"
 import type * as Problem from "../../../Problem.ts"
@@ -69,7 +70,7 @@ export const writeTree = <T extends { readonly id: string; readonly parent?: str
   const next = (raw: string) => uniqueId(given, raw)
   const walk = (n: T): void => {
     const children = kids.get(n.id) ?? []
-    each(n, () => children.forEach(walk), children.length > 0, next)
+    each(n, () => Array.forEach(children, walk), children.length > 0, next)
   }
   for (const root of kids.get(undefined) ?? []) walk(root)
 }

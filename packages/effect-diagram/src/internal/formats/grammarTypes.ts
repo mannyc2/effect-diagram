@@ -11,8 +11,8 @@ export type Slot =
   | { readonly _tag: "Date"; readonly format?: string | undefined }
   | { readonly _tag: "Word"; readonly of: ReadonlyArray<string> } | { readonly _tag: "Rest" }
 
-/** A matched line's slot values, by slot name. */
-export type Values = Readonly<Record<string, unknown>>
+/** A matched line's slot values, by slot name: a `Number` slot's a number, every other slot's its text. */
+export type Values = Readonly<Record<string, string | number>>
 
 /** Options accepted by `Context.fail`. */
 export interface FailOptions {
@@ -45,7 +45,7 @@ export interface Pattern<S> {
   readonly pattern: string
   readonly slots?: Readonly<Record<string, Slot>> | undefined
   readonly read: (state: S, values: Values, context: Context<S>) => S | void
-  readonly print?: ((model: S, report: Report) => ReadonlyArray<Values>) | undefined
+  readonly print?: ((model: S, report: Report) => ReadonlyArray<Readonly<Record<string, unknown>>>) | undefined
 }
 
 /** Lines that open and close a block (`subgraph ... end`, `alt ... else ... end`, `note ... end note`). */

@@ -1,6 +1,10 @@
 /**
  * Shared order-family Mermaid helpers extracted from `kit/Order.ts` (no `Track`/`Look`/`Scene` imports).
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as Struct from "effect/Struct"
 import type * as Grammar from "../../../Grammar.ts"
 import type * as Layout from "../../../Layout.ts"
 import { plainFront, type Titled } from "./meta.ts"
@@ -20,7 +24,7 @@ export const orderFront = (
 ): Record<string, unknown> => {
   const { direction, ...rest } = m.layout ?? {}
   const layout = direction !== undefined && header.includes(direction) ? rest : (m.layout ?? {})
-  return plainFront(m, { ...(config ? { config } : {}), layout: Object.keys(layout).length === 0 ? undefined : layout })
+  return plainFront(m, { ...(config ? { config } : {}), layout: Struct.keys(layout).length === 0 ? undefined : layout })
 }
 
 /**
@@ -33,7 +37,7 @@ export const section = <S extends { readonly sections?: ReadonlyArray<Named> | u
     const name = brs(String(v["name"] ?? ""))
     const base = dashSlug(name, "section")
     let id = base
-    for (let n = 2; (s.sections ?? []).some((x) => x.id === id); n++) id = `${base}-${n}`
+    for (let n = 2; Array.some(s.sections ?? [], (x) => x.id === id); n++) id = `${base}-${n}`
     cx.state["section"] = id
     return { ...s, sections: [...(s.sections ?? []), { id, name }] }
   }
@@ -55,7 +59,13 @@ export const writeSectioned = <I extends { readonly section?: string | undefined
   report: Grammar.Report
 ): void => {
   const [said, clean] = [new Set<string>(), cleaner(report)]
-  const head = (id: string) => w.line(`section ${clean(sections.find((s) => s.id === id)?.name ?? id, /:/g, "colon")}`)
+  const head = (id: string) => {
+    const name = Option.match(Array.findFirst(sections, (s) => s.id === id), {
+      onNone: () => id,
+      onSome: (s) => s.name
+    })
+    w.line(`section ${clean(name, /:/g, "colon")}`)
+  }
   let at: string | undefined
   for (const it of items) {
     if (it.section !== at && it.section !== undefined) head(it.section)

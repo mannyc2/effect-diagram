@@ -3,6 +3,9 @@
  * nodes with their outlines, details, labels and compartments, line labels clear of nodes and of each other, and the
  * frame (the title, numbered notes, points and problems).
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import type * as Layout from "../../Layout.ts"
 import * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
@@ -105,7 +108,9 @@ const placePicture = (
 export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
   const { m, look, spec, groups, edges } = p
   const depth = (g: GroupSpec): number =>
-    g.parent === undefined ? 0 : 1 + depth(spec.groups.find((q) => q.key === g.parent) ?? { ...g, parent: undefined })
+    g.parent === undefined
+      ? 0
+      : 1 + Option.match(Array.findFirst(spec.groups, (q) => q.key === g.parent), { onNone: () => 0, onSome: depth })
   for (const g of [...groups].sort((a, b) => depth(a) - depth(b))) {
     const b = at.boxOf(g.key)
     if (g.s.hidden === true) continue
@@ -119,7 +124,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     c.marks.push(g.text === undefined ? { ...box, label: g.id } : box)
     if (g.text === undefined) continue
     const [ink, h, wide] = [g.s.color ?? "text2", g.text.height, g.text.width + icon(g)]
-    const passing = at.routes.flatMap((r) => {
+    const passing = Array.flatMap(at.routes, (r) => {
       const xs: Array<number> = []
       for (let i = 0; i + 7 < r.length; i += 6) {
         for (let t = 0; t <= 1; t += 0.125) {
@@ -138,7 +143,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const cap: Box = [start + icon(g), b[1] + 4, g.text.width, h]
     c.blocked.push([start, cap[1], wide, h])
     for (const [j, sub] of (g.icon === undefined ? [] : p.unit(g.icon)).entries()) {
-      const points = sub.points.map((q, k) => (k % 2 === 0 ? start + q * h : cap[1] + q * h))
+      const points = Array.map(sub.points, (q, k) => (k % 2 === 0 ? start + q * h : cap[1] + q * h))
       c.late.push(
         path(`${g.key}#icon${j}`, g.key, "decoration", { points, closed: false }, { stroke: ink, fill: "none" })
       )
@@ -147,7 +152,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     c.late.push(rect(`${g.key}#back`, g.key, "label", [cap[0] - 2, cap[1], cap[2] + 4, cap[3]], { fill: tint }))
     c.late.push({ ...caption, anchor: "start" })
   }
-  edges.forEach((e, k) => {
+  Array.forEach(edges, (e, k) => {
     const r = at.routes[k] ?? []
     if (e.line === "invisible" || e.s.hidden === true) return
     if (r.length < 4) {
@@ -169,7 +174,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       const [tx, ty] = tangent(r, end)
       const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
       for (const [j, sub] of once(PARSED, def.path, parse).entries()) {
-        const pts = sub.points.map((q, i) => {
+        const pts = Array.map(sub.points, (q, i) => {
           const [u, s] = i % 2 === 0 ? [q, v(sub.points, i + 1)] : [v(sub.points, i - 1), q]
           const [a, b] = [(u - 1) * len, (s - 0.5) * len]
           return i % 2 === 0 ? ex + tx * a - ty * b : ey + ty * a + tx * b
@@ -240,7 +245,7 @@ const paintPicture = (
 export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
   const { m, look, unit, rail } = p
   const { x, y } = at
-  p.nodes.forEach((n, i) => {
+  Array.forEach(p.nodes, (n, i) => {
     const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
     c.blocked.push([bx, by, n.w, n.h])
     if (n.s.hidden === true) return
@@ -265,9 +270,9 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     })
     // The look's outline for the shape in a box; later subpaths are stroked details.
     const outline = ([ox, oy, ow, oh]: Box) => {
-      const open = (own(look.shapes, n.shape)?.path ?? "").startsWith("!")
-      unit(n.shape).forEach((sub, j) => {
-        const points = sub.points.map((q, k) => (k % 2 === 0 ? ox + q * ow : oy + q * oh))
+      const open = String.startsWith(own(look.shapes, n.shape)?.path ?? "", "!")
+      Array.forEach(unit(n.shape), (sub, j) => {
+        const points = Array.map(sub.points, (q, k) => (k % 2 === 0 ? ox + q * ow : oy + q * oh))
         const fill = j === 0 && !open && sub.closed
         marks.push({
           ...path(
@@ -322,18 +327,18 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     }
     // Compartments: a rule above each, its rows' cells in columns from the left padding.
     let y0 = by + n.head
-    n.rows?.forEach((sec, k) => {
+    Array.forEach(n.rows ?? [], (sec, k) => {
       const rule = [bx, y0]
       Scene.lineTo(rule, bx + n.w, y0)
       marks.push(path(`${n.key}#rule${k}`, n.key, "decoration", { points: rule, closed: false }, detail))
       let ry = y0 + 4
-      sec.forEach((row, j) => {
+      Array.forEach(sec, (row, j) => {
         let rx = bx + m.space.nodePadding[1]
-        row.forEach((t, q) => {
+        Array.forEach(row, (t, q) => {
           late.push({ ...textAt(`${n.key}#${k}.${j}.${q}`, n.key, t, n.rowFont, rx, ry, ink), anchor: "start" })
           rx += (n.cols[q] ?? 0) + m.font.size
         })
-        ry += Math.max(0, ...row.map((t) => t.height))
+        ry += Math.max(0, ...Array.map(row, (t) => t.height))
       })
       y0 += n.bands[k] ?? 0
     })
@@ -347,10 +352,10 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
 /** Edge labels: the engine's place first, then along the line and beside it, clear of nodes and each other. */
 export const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
   const placedLabels: Array<Box> = []
-  const free = (b: Box) => !c.blocked.some((o) => hits(b, o)) && !placedLabels.some((o) => hits(b, o))
+  const free = (b: Box) => !Array.some(c.blocked, (o) => hits(b, o)) && !Array.some(placedLabels, (o) => hits(b, o))
   // End labels first, beside the line and its end mark, on whichever side is clear; the line's label then keeps
   // clear of them.
-  p.edges.forEach((e, k) => {
+  Array.forEach(p.edges, (e, k) => {
     const r = at.routes[k] ?? []
     for (const [end, t] of [[false, e.fromText], [true, e.toText]] as const) {
       if (t === undefined || e.s.hidden === true || r.length < 4) continue
@@ -358,20 +363,19 @@ export const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
       const [tx, ty] = tangent(r, end)
       const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
       const flat = Math.abs(tx) > Math.abs(ty)
-      const boxes = [4, 16, 30].flatMap((d) =>
-        [1, -1].map((side): Box => {
+      const boxes = Array.flatMap([4, 16, 30], (d) =>
+        Array.map([1, -1], (side): Box => {
           const [along, off] = [d + (flat ? w : h) / 2, side * ((flat ? h : w) / 2 + 8)]
           return [ex - tx * along - ty * off - w / 2, ey - ty * along + tx * off - h / 2, w, h]
-        })
-      )
-      const box = boxes.find(free) ?? boxes[0] ?? [ex, ey, w, h]
+        }))
+      const box = Option.getOrElse(Array.findFirst(boxes, free), (): Box => boxes[0] ?? [ex, ey, w, h])
       placedLabels.push(box)
       const id = `${e.key}#${end ? "to" : "from"}`
       const label = textAt(id, e.part, t, e.font, box[0] + w / 2, box[1] + 1)
       c.late.push(rect(`${id}-back`, e.part, "label", box, { fill: "canvas" }, 3), label)
     }
   })
-  p.edges.forEach((e, k) => {
+  Array.forEach(p.edges, (e, k) => {
     const r = at.routes[k] ?? []
     if (e.text === undefined || e.s.hidden === true || r.length < 4) return
     const [w, h] = [e.text.width + 8, e.text.height + 4]
@@ -392,7 +396,7 @@ export const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
     // Crowded (a rail's short segment, a bundle of lines): side by side from the first place, then below it.
     const [fx, fy] = tries[0] ?? [0, 0]
     for (let s = 1; s <= 8; s++) tries.push([fx + s * (w + 4), fy], [fx, fy + s * (h + 2)])
-    const q = tries.find(clear) ?? tries[0] ?? [0, 0]
+    const q = Option.getOrElse(Array.findFirst(tries, clear), (): Pt => tries[0] ?? [0, 0])
     const box = boxAt(q)
     placedLabels.push(box)
     const label = textAt(`${e.key}#label`, e.part, e.text, e.font, q[0], box[1] + 2)
@@ -415,7 +419,7 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   let bottom = Math.max(placed.height + top, bounds.y + bounds.height) + dy
   const shift = (ms: ReadonlyArray<Scene.Mark>, x: number, y: number) => {
     const by = { x, y }
-    return x === 0 && y === 0 ? [...ms] : ms.map((m) => Scene.move(m, by))
+    return x === 0 && y === 0 ? [...ms] : Array.map(ms, (m) => Scene.move(m, by))
   }
   const out = shift(all, dx, dy)
   if (title !== undefined) {
@@ -427,7 +431,7 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
       part: undefined
     })
   }
-  p.numbered.forEach((e, n) => {
+  Array.forEach(p.numbered, (e, n) => {
     const font = p.edgeFont(e)
     const box = measure(`${n + 1}  ${e.label ?? ""}`, font, Math.max(wrap, (room ?? 800) - 2 * margin))
     out.push({
@@ -444,7 +448,7 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const marks = shift(out, -give, 0)
   width -= 2 * give
   const points: Record<string, Scene.Point> = { center: { x: width / 2, y: (bottom + margin) / 2 } }
-  p.nodes.forEach((n, i) => {
+  Array.forEach(p.nodes, (n, i) => {
     points[n.key] = { x: v(at.x, i) + dx - give, y: v(at.y, i) + dy }
   })
   // A rule at its index among the author's (the type's own, `arrange`'s, and a form's have none).
@@ -455,31 +459,41 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const form = (r: Layout.Rule | undefined) => r !== undefined && p.ruleAt.get(r) === -1
   const warn = (at: string, message: string): Problem.Problem =>
     /\/\d+$/.test(at) ? Problem.removable("unmet", at, message) : Problem.make("unmet", at, message)
-  const unmet = placed.unmet.flatMap((
+  const unmet = Array.flatMap(placed.unmet, (
     r
   ) => (form(r) ? [] : [warn(ruleAt(r), `the engine could not meet a ${r._tag} rule`)]))
   // The composer's, at the graph's rules: moved to the author's.
+  // pattern-exception: PAT-04 — a composed rule's index as the author's (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
   const authored = (at: string) => at.replace(/^\/layout\/rules\/(\d+)/, (_, i) => ruleAt(p.graph.rules[Number(i)]))
   const graphRule = (at: string) => p.graph.rules[Number(/^\/layout\/rules\/(\d+)/.exec(at)?.[1] ?? NaN)]
-  const composed = (placed.problems ?? []).filter((q) => !form(graphRule(q.at))).map((q): Problem.Problem => {
-    const { fix: raw, ...rest } = q
-    const fix = raw?.flatMap((op) => {
-      const path = authored(op.path)
-      return op.op === "remove" && path === "/layout/rules" ? [] : [{ ...op, path }]
-    })
-    return {
-      ...rest,
-      at: authored(q.at),
-      ...(q.related && { related: q.related.map(authored) }),
-      ...(fix && fix.length > 0 ? { fix } : {})
+  const composed = Array.map(
+    Array.filter(placed.problems ?? [], (q) => !form(graphRule(q.at))),
+    (q): Problem.Problem => {
+      const { fix: raw, ...rest } = q
+      const fix = raw === undefined ? undefined : Array.flatMap(raw, (op) => {
+        const path = authored(op.path)
+        return op.op === "remove" && path === "/layout/rules" ? [] : [{ ...op, path }]
+      })
+      return {
+        ...rest,
+        at: authored(q.at),
+        ...(q.related && { related: Array.map(q.related, authored) }),
+        ...(fix && fix.length > 0 ? { fix } : {})
+      }
     }
-  })
-  // A nudge moves nodes and line labels: a group it names stays where it is, said.
-  const still = p.nudges.flatMap(({ i, keys }) =>
-    keys.some((k) => p.groups.some((g) => g.key === k)) ? [warn(`/layout/rules/${i}`, "a nudge moves no group")] : []
   )
-  const layout = [...p.picked.problems, ...composed, ...unmet, ...still].filter((q, i, all) =>
-    all.findIndex((o) => o.code === q.code && o.at === q.at) === i
+  // A nudge moves nodes and line labels: a group it names stays where it is, said.
+  const still = Array.flatMap(
+    p.nudges,
+    ({ i, keys }) =>
+      Array.some(keys, (k) => Array.some(p.groups, (g) => g.key === k))
+        ? [warn(`/layout/rules/${i}`, "a nudge moves no group")]
+        : []
+  )
+  const layout = Array.dedupeWith(
+    [...p.picked.problems, ...composed, ...unmet, ...still],
+    (q, o) => q.code === o.code && q.at === o.at
   )
   const base = Scene.empty(width, bottom + margin)
   return {

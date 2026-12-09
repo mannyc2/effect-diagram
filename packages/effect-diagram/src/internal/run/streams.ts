@@ -5,6 +5,7 @@
 import * as Effect from "effect/Effect"
 import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Data from "../../Data.ts"
@@ -27,7 +28,7 @@ const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
  */
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
   Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
-    const theirs = Predicate.isObject(model) && Object.hasOwn(model, "look") ? model["look"] : undefined
+    const theirs = Predicate.isObject(model) && Record.has(model, "look") ? model["look"] : undefined
     const look = Look.merge(options?.look ?? Look.standard, isOverride(theirs) ? theirs : undefined)
     let last: Scene.Scene | undefined
     const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({

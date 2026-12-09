@@ -11,6 +11,7 @@
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
+import * as String from "effect/String"
 import * as Diagram from "../Diagram.ts"
 import * as Part from "../Part.ts"
 
@@ -142,7 +143,7 @@ export const model = <F extends Schema.Struct.Fields>(
 
 /** Parse a trimmed CSV cell with optional `,` separators as a finite number, keeping invalid text for Schema. */
 export const csvNumber = (raw: string | undefined): number | string => {
-  const cell = (raw ?? "").trim()
-  const n = Number(cell.replace(/,/g, ""))
+  const cell = String.trim(raw ?? "")
+  const n = Number(String.replace(cell, /,/g, ""))
   return cell !== "" && Number.isFinite(n) ? n : cell
 }

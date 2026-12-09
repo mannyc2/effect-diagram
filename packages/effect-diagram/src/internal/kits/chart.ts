@@ -3,6 +3,8 @@
  * them, lint warnings, marks that carry their part, key and row, legends that wrap rather than drop, and the scene a
  * chart returns. Plain: no Effect, no Schema.
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
@@ -22,12 +24,14 @@ export const room = (context: Diagram.Context, type: string, natural: number) =>
 }
 
 /** The pieces a label never breaks inside: words, split after punctuation as wrapping does. */
-export const pieces = (text: string): Array<string> =>
-  text.split(/\s+/).filter((w) => w !== "").flatMap((w) => w.split(/(?<=[-/–—_.:,;|])(?=\S)/))
+export const pieces = (text: string): Array<string> => {
+  const words = Array.filter(String.split(text, /\s+/), (w) => w !== "")
+  return Array.flatMap(words, (w) => String.split(w, /(?<=[-/–—_.:,;|])(?=\S)/))
+}
 
 /** The widest piece of a label: what a column must hold so no word breaks. */
 export const widest = (measure: Text.Measure, font: Text.Font, text: string): number =>
-  pieces(text).reduce((w, p) => Math.max(w, measure({ text: p, font }).width), 0)
+  Array.reduce(pieces(text), 0, (w, p) => Math.max(w, measure({ text: p, font }).width))
 
 /**
  * Numbers as people write them: thousands grouped, at most `digits` decimals, trailing zeros dropped (what
@@ -35,30 +39,29 @@ export const widest = (measure: Text.Measure, font: Text.Font, text: string): nu
  * draw (s4-9e), and the first `Intl.NumberFormat` of a process costs about 0.8 ms.
  */
 export const formatNumber = (v: number, digits = 2): string => {
-  const shortest = String(Math.abs(v))
-  if (!Number.isFinite(v) || shortest.includes("e")) {
-    return Number.isFinite(v) ? v.toLocaleString("en-US", { maximumFractionDigits: digits }) : String(v)
+  const shortest = globalThis.String(Math.abs(v))
+  if (!Number.isFinite(v) || String.includes(shortest, "e")) {
+    return Number.isFinite(v) ? v.toLocaleString("en-US", { maximumFractionDigits: digits }) : globalThis.String(v)
   }
   // Round the shortest decimal that reads back as `v`, half away from zero, as ICU does (1.005 is 1.01, not 1).
-  const dot = shortest.indexOf(".")
-  let [whole, part] = dot < 0 ? [shortest, ""] : [shortest.slice(0, dot), shortest.slice(dot + 1)]
+  let [whole, part = ""] = String.split(shortest, ".")
   if (part.length > digits) {
-    const up = part.charCodeAt(digits) >= 53
-    part = part.slice(0, digits)
+    const up = (part[digits] ?? "") >= "5"
+    part = String.slice(part, 0, digits)
     if (up) {
       // Add one in the last kept place: trailing nines carry into the whole number, which may grow a digit.
       let n = whole + part
       let i = n.length - 1
       while (i >= 0 && n[i] === "9") i--
       n = i < 0
-        ? `1${"0".repeat(n.length)}`
-        : `${n.slice(0, i)}${String.fromCharCode(n.charCodeAt(i) + 1)}${"0".repeat(n.length - i - 1)}`
-      ;[whole, part] = [n.slice(0, n.length - digits), n.slice(n.length - digits)]
+        ? `1${String.repeat("0", n.length)}`
+        : `${String.slice(n, 0, i)}${Number(n[i]) + 1}${String.repeat("0", n.length - i - 1)}`
+      ;[whole, part] = [String.slice(n, 0, n.length - digits), String.slice(n, n.length - digits)]
     }
   }
-  while (part.endsWith("0")) part = part.slice(0, -1)
+  while (String.endsWith(part, "0")) part = String.slice(part, 0, -1)
   const sign = v < 0 || Object.is(v, -0) ? "-" : ""
-  const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : whole
+  const grouped = whole.length > 3 ? String.replace(whole, /\B(?=(\d{3})+(?!\d))/g, ",") : whole
   return `${sign}${grouped}${part === "" ? "" : `.${part}`}`
 }
 
@@ -79,7 +82,7 @@ export const warn = (
 /** A list cut or padded to `n`. */
 export const fitted = <A>(list: ReadonlyArray<A>, n: number, fill: A): Array<A> => [
   ...list.slice(0, n),
-  ...Array<A>(Math.max(0, n - list.length)).fill(fill)
+  ...globalThis.Array<A>(Math.max(0, n - list.length)).fill(fill)
 ]
 
 /** The model part, morph key and data row a mark draws, and other parts it draws too (a bar's series). */
@@ -185,7 +188,7 @@ export const spread = (wish: ReadonlyArray<number>, size: ReadonlyArray<number>,
   let sum = 0
   for (const s of size) [offset[offset.length], sum] = [sum, sum + s + gap]
   const blocks: Array<{ total: number; n: number }> = []
-  wish.forEach((w, i) => {
+  Array.forEach(wish, (w, i) => {
     blocks.push({ total: w - (offset[i] ?? 0), n: 1 })
     for (let b = blocks.length; b > 1; b = blocks.length) {
       const [x, y] = [blocks[b - 2] ?? { total: 0, n: 1 }, blocks[b - 1] ?? { total: 0, n: 1 }]
@@ -193,7 +196,10 @@ export const spread = (wish: ReadonlyArray<number>, size: ReadonlyArray<number>,
       blocks.splice(b - 2, 2, { total: x.total + y.total, n: x.n + y.n })
     }
   })
-  return blocks.flatMap((b) => Array.from({ length: b.n }, () => b.total / b.n)).map((v, i) => v + (offset[i] ?? 0))
+  return Array.map(
+    Array.flatMap(blocks, (b) => globalThis.Array.from({ length: b.n }, () => b.total / b.n)),
+    (v, i) => v + (offset[i] ?? 0)
+  )
 }
 
 /** One series or slice in a legend: its swatch and its name, and the tags their marks carry. */
@@ -217,7 +223,7 @@ export const legendFlow = (
 ) => {
   const [font, g] = [D.fontOf(m, "caption"), m.space.grid]
   const flow = flowWrap(at.x, at.top, at.maxWidth, 5 * g, g)
-  const out = texts.map((t) => {
+  const out = Array.map(texts, (t) => {
     const box = measure({ text: t, font, maxWidth: Math.max(3 * g, at.maxWidth - 5 * g) })
     const [x, top] = flow.place(5 * g + box.width, box.height)
     return { x, top, box }
@@ -236,9 +242,9 @@ export const legend = (
   measure: Text.Measure
 ) => {
   const [font, g] = [D.fontOf(m, "caption"), m.space.grid]
-  const flow = legendFlow(items.map((i) => i.text), at, m, measure)
+  const flow = legendFlow(Array.map(items, (i) => i.text), at, m, measure)
   const marks: Array<Scene.Mark> = []
-  items.forEach((it, i) => {
+  Array.forEach(items, (it, i) => {
     const { x, top, box } = flow.at[i] ?? { x: 0, top: 0, box: measure({ text: "", font }) }
     const mid = top + m.type.caption.line / 2
     if (it.swatch === "box") {

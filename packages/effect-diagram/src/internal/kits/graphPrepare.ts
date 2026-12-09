@@ -3,6 +3,9 @@
  * label once, sizes each shape round its label from the look's outline, expands the author's rules to part keys, and
  * builds the engine's graph.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Layout from "../../Layout.ts"
 import * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
@@ -132,14 +135,27 @@ export interface Spec {
   readonly narrow?: number | undefined
 }
 
-/** Markdown emphasis as the words it marks: the drawing shows the text, not the markers. */
+/** A marker of markdown emphasis: a text without one has nothing for `words` to take out. */
+const MARKER = /[*_]/
+
+/**
+ * Markdown emphasis as the words it marks: the drawing shows the text, not the markers. Every label measured comes
+ * through here, most with no marker, so they skip the two replaces.
+ */
 const words = (s: string) =>
-  s.replace(/\*\*(.+?)\*\*/g, "$1").replace(/(^|[\s(])[*_](\S(?:.*?\S)?)[*_](?=$|[\s).,!?:;])/g, "$1$2")
+  !MARKER.test(s)
+    ? s
+    : String.replace(
+      String.replace(s, /\*\*(.+?)\*\*/g, "$1"),
+      /(^|[\s(])[*_](\S(?:.*?\S)?)[*_](?=$|[\s).,!?:;])/g,
+      "$1$2"
+    )
 
 const isList = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(t)
 
 /** A part key's collection: `nodes` in `nodes/review`. */
-const coll = (key: string): string => key.slice(0, key.indexOf("/"))
+const coll = (key: string): string =>
+  Option.match(String.indexOf(key, "/"), { onNone: () => key, onSome: (at) => String.slice(key, 0, at) })
 
 /** Words in lines as wide as `max`; narrow, as the narrow width, or the longest word where that is wider. */
 const wrapIn = (
@@ -148,7 +164,7 @@ const wrapIn = (
 ) =>
 (text: string, font: Text.Font, max: number) => {
   if (narrow === undefined) return measure(text, font, max)
-  const longest = Math.max(1, ...words(text).split(/\s+/).map((w) => measure(w, font, Infinity).width))
+  const longest = Math.max(1, ...Array.map(String.split(words(text), /\s+/), (w) => measure(w, font, Infinity).width))
   return measure(text, font, Math.max(Math.min(max, narrow), longest))
 }
 
@@ -158,8 +174,8 @@ const wrapIn = (
  */
 const stackOrder = (spec: Spec): Array<string> => {
   const parentOf = new Map([
-    ...spec.nodes.map((n) => [n.key, n.group] as const),
-    ...spec.groups.map((g) => [g.key, g.parent] as const)
+    ...Array.map(spec.nodes, (n) => [n.key, n.group] as const),
+    ...Array.map(spec.groups, (g) => [g.key, g.parent] as const)
   ])
   const memberOf = (x: string, at: string | undefined): string | undefined => {
     for (let y: string | undefined = x, n = 0; y !== undefined && n <= parentOf.size; y = parentOf.get(y), n++) {
@@ -168,13 +184,15 @@ const stackOrder = (spec: Spec): Array<string> => {
     return undefined
   }
   const along = (at: string | undefined): Array<string> => {
-    const members = [...parentOf.keys()].filter((k) => parentOf.get(k) === at)
-    const edges = spec.edges.flatMap((e) => {
+    const members = Array.filter([...parentOf.keys()], (k) => parentOf.get(k) === at)
+    const edges = Array.flatMap(spec.edges, (e) => {
       const [from, to] = [memberOf(e.from, at), memberOf(e.to, at)]
       return from === undefined || to === undefined || from === to ? [] : [{ id: e.key, from, to }]
     })
-    return Layout.flowOrder(members.map((id) => ({ id })), edges)
-      .flatMap((k) => (spec.groups.some((g) => g.key === k) ? [k, ...along(k)] : [k]))
+    return Array.flatMap(
+      Layout.flowOrder(Array.map(members, (id) => ({ id })), edges),
+      (k) => (Array.some(spec.groups, (g) => g.key === k) ? [k, ...along(k)] : [k])
+    )
   }
   return along(undefined)
 }
@@ -211,17 +229,20 @@ const expandRules = (
   em: number
 ) => {
   const { settings } = context
-  const all = [...spec.nodes, ...spec.edges, ...spec.groups].map((p) => [coll(p.key), p.id, p.element, p.key] as const)
+  const all = Array.map(
+    [...spec.nodes, ...spec.edges, ...spec.groups],
+    (p) => [coll(p.key), p.id, p.element, p.key] as const
+  )
   const keyOf = (id: string) => named(id, all)[0] ?? id
   const targets = (t: Layout.Targets): Array<string> => targetsOf(t, all, spec.type)
-  const authored = (settings.rules ?? []).filter((r) => !STACKED.includes(r))
+  const authored = Array.filter(settings.rules ?? [], (r) => !STACKED.includes(r))
   const picked = Layout.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Layout.layered)
-  const pinned = new Set(authored.flatMap((r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
+  const pinned = new Set(Array.flatMap(authored, (r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
   const ruleAt = new Map<Layout.Rule, number>()
-  const rules = (settings.rules ?? []).flatMap((r, i): Array<Layout.Rule> => {
+  const rules = Array.flatMap(settings.rules ?? [], (r, i): Array<Layout.Rule> => {
     if (STACKED.includes(r)) {
       if (picked.engine !== Layout.layered) return []
-      const free = [...spec.nodes, ...spec.groups].map((p) => p.key).filter((k) => !pinned.has(k))
+      const free = Array.filter(Array.map([...spec.nodes, ...spec.groups], (p) => p.key), (k) => !pinned.has(k))
       const out = r._tag === "Align"
         ? { ...r, targets: free }
         : r._tag === "Order"
@@ -250,8 +271,9 @@ const expandRules = (
       n.h = r.height ?? (r.aspect === undefined ? n.h : n.w / r.aspect)
     }
   }
-  const nudges = (settings.rules ?? []).flatMap((r, i) =>
-    r._tag === "Nudge" ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
+  const nudges = Array.flatMap(
+    settings.rules ?? [],
+    (r, i) => r._tag === "Nudge" ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
   )
   return [picked, rules, ruleAt, nudges] as const
 }
@@ -270,7 +292,7 @@ const sizeNode = (
 ): readonly [number, number, number, number] => {
   if (shape === "rail") return [text.width + 28, Math.max(20, text.height + 4), 0, 0]
   if (n.sections !== undefined) {
-    const h = th + bands.reduce((a, b) => a + b, 0)
+    const h = th + Array.reduce(bands, 0, (a, b) => a + b)
     return [Math.max(tw, inner + 2 * pi), h, 0.5, th / 2 / h]
   }
   if (n.figure !== undefined) {
@@ -376,18 +398,22 @@ export const prepare = (spec: Spec, context: Context) => {
       ? [Math.max(lw, picture.width) + 2 * pi, picture.height + (lh > 0 ? gap + lh : 0) + 2 * pb]
       : [picture.width + (lw > 0 ? 2 * gap + lw : 0) + 2 * pi, Math.max(lh, picture.height) + 2 * pb]
   }
-  const nodes = spec.nodes.map((n) => {
+  const nodes = Array.map(spec.nodes, (n) => {
     const s = style(n.key, "node")
     const [font, rowFont] = [fontOf(m, n.sections === undefined ? "body" : "label", s), fontOf(m, "body", s)]
     const shape = shapeOf(n, s)
-    const rows = n.sections?.map((sec) =>
-      sec.map((row) => row.map((t) => measure(t, rowFont, Math.max(wrap, 20 * em))))
+    const rows = n.sections === undefined ? undefined : Array.map(
+      n.sections,
+      (sec) => Array.map(sec, (row) => Array.map(row, (t) => measure(t, rowFont, Math.max(wrap, 20 * em))))
     )
     const cols: Array<number> = []
-    for (const row of rows?.flat() ?? []) row.forEach((t, k) => (cols[k] = Math.max(cols[k] ?? 0, t.width)))
-    const inner = cols.reduce((a, b) => a + b + em, -em)
+    for (const row of rows?.flat() ?? []) Array.forEach(row, (t, k) => (cols[k] = Math.max(cols[k] ?? 0, t.width)))
+    const inner = Array.reduce(cols, -em, (a, b) => a + b + em)
     const text = wrapped(n.label, font, Math.max(wrap, inner))
-    const bands = rows?.map((sec) => sec.reduce((h, row) => h + Math.max(0, ...row.map((t) => t.height)), 8)) ?? []
+    const bands = rows === undefined ? [] : Array.map(
+      rows,
+      (sec) => Array.reduce(sec, 8, (h, row) => h + Math.max(0, ...Array.map(row, (t) => t.height)))
+    )
     const sized = s.shape === undefined || s.shape === n.shape ? n : { ...n, figure: undefined }
     const pic = sized.image === undefined ? undefined : pictureOf(sized, sized.image, shape)
     let [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
@@ -403,24 +429,25 @@ export const prepare = (spec: Spec, context: Context) => {
   })
   const edgeFont = (e: EdgeSpec) => fontOf(m, "body", style(e.key, "label"))
   const numbered = settings.edgeLabels === "notes"
-    ? spec.edges.filter((e) => e.label !== undefined && e.line !== "invisible")
+    ? Array.filter(spec.edges, (e) => e.label !== undefined && e.line !== "invisible")
     : []
-  const edges = spec.edges.map((e) => {
+  const edges = Array.map(spec.edges, (e) => {
     const font = edgeFont(e)
     const n = numbered.indexOf(e)
     const text = e.label === undefined || e.line === "invisible"
       ? undefined
-      : measure(n >= 0 ? String(n + 1) : e.label, font, rail ? Math.max(6 * em, wrap / 2) : 10 * em)
+      : measure(n >= 0 ? globalThis.String(n + 1) : e.label, font, rail ? Math.max(6 * em, wrap / 2) : 10 * em)
     if (e.label !== undefined && e.line === "invisible") {
       say("omitted", e.key, `the invisible line ${e.id} draws no label`)
     }
-    const [fromText, toText] = [e.fromLabel, e.toLabel].map((t) =>
-      t === undefined || e.line === "invisible" ? undefined : measure(t, font, 10 * em)
+    const [fromText, toText] = Array.map(
+      [e.fromLabel, e.toLabel],
+      (t) => t === undefined || e.line === "invisible" ? undefined : measure(t, font, 10 * em)
     )
     const s = style(e.key, "edge")
     return { ...e, part: e.part ?? e.key, s, font, text, fromText, toText }
   })
-  const groups = spec.groups.map((g) => {
+  const groups = Array.map(spec.groups, (g) => {
     const s = style(g.key, "group")
     const font = fontOf(m, "label", s)
     return { ...g, s, font, text: g.label === undefined ? undefined : wrapped(g.label, font, Math.max(wrap, 12 * em)) }
@@ -431,7 +458,7 @@ export const prepare = (spec: Spec, context: Context) => {
 
   const [picked, rules, ruleAt, nudges] = expandRules(spec, context, nodes, em)
   const labelRoom = (e: (typeof edges)[number]) => {
-    const ends = [e.fromText, e.toText].flatMap((t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
+    const ends = Array.flatMap([e.fromText, e.toText], (t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
     if (e.text === undefined && ends.length === 0) return {}
     const [w, h, more] = [(e.text?.width ?? 0) + 8, (e.text?.height ?? 0) + 4, 2 * Math.max(0, ...ends)]
     return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
@@ -441,21 +468,21 @@ export const prepare = (spec: Spec, context: Context) => {
   const titleFont = fontOf(m, "title")
   const title = !spec.title ? undefined : measure(spec.title, titleFont, Math.max(wrap, width - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)
-  const previous = recalled(context.previous, [...nodes, ...groups], new Set(nudges.flatMap((r) => r.keys)), {
+  const previous = recalled(context.previous, [...nodes, ...groups], new Set(Array.flatMap(nudges, (r) => r.keys)), {
     x: margin,
     y: top
   })
   const graph: Layout.Graph = {
     direction: dir,
-    nodes: nodes.map((n) => ({ id: n.key, width: n.w, height: n.h, group: n.group })),
-    edges: edges.map((e) => ({
+    nodes: Array.map(nodes, (n) => ({ id: n.key, width: n.w, height: n.h, group: n.group })),
+    edges: Array.map(edges, (e) => ({
       id: e.key,
       from: e.from,
       to: e.to,
       ...labelRoom(e),
       ...(e.length === undefined ? {} : { minlen: e.length })
     })),
-    groups: groups.map((g) => ({
+    groups: Array.map(groups, (g) => ({
       id: g.key,
       parent: g.parent,
       padding: spec.narrow !== undefined ? 4 : m.space.groupPadding / 2 + 4,

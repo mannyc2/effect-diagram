@@ -19,13 +19,17 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as JsonSchema from "effect/JsonSchema"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import * as Data from "./Data.ts"
 import type * as Drag from "./Drag.ts"
 import * as Fit from "./Fit.ts"
@@ -149,7 +153,7 @@ export const problems = <M, E>(self: Diagram<M, E>) =>
   options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
 ): ReadonlyArray<Problem.Problem> => {
   const { model, problems: found } = Data.problems(self, input, options)
-  return model === undefined ? found : [...found, ...self.lint.flatMap((lint) => lint(model))]
+  return model === undefined ? found : [...found, ...Array.flatMap(self.lint, (lint) => lint(model))]
 }
 
 /**
@@ -166,31 +170,41 @@ export const salvage =
   } => Data.salvage(self, input, self.guide.example, options)
 
 /** `useCases` as `use cases`. */
-const spoken = (name: string): string => name.replace(/(?<=[a-z])(?=[A-Z])/g, " ").toLowerCase()
+const spoken = (name: string): string => String.toLowerCase(String.replace(name, /(?<=[a-z])(?=[A-Z])/g, " "))
 
 /** What `describe` says with no hook: the model's own `description`, else words from the catalog and the labels. */
 const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: string, model: unknown): string => {
   const doc: Readonly<Record<string, unknown>> = Predicate.isObject(model) ? model : {}
   if (typeof doc["description"] === "string") return doc["description"]
-  const counts = colls.flatMap(({ key }) => {
+  const counts = Array.flatMap(colls, ({ key }) => {
     const n = Part.elementsOf(doc, key).length
-    const one = key.replace(/ies$/, "y").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "")
+    const one = String.replace(String.replace(String.replace(key, /ies$/, "y"), /(ss|sh|ch|x)es$/, "$1"), /s$/, "")
     return n === 0 ? [] : [counted(n, spoken(one), spoken(key))]
   })
-  const lead = catalog.collections.find((c) => c.role === "node") ?? catalog.collections[0]
-  const elements = lead ? Part.elementsOf(doc, lead.key) : []
-  const keys = lead ? Part.keysOf(elements, colls.find((c) => c.key === lead.key) ?? lead) : []
-  const labels = keys.flatMap((id, i) => {
-    const label = lead?.label ? Part.valueAt(elements[i], [lead.label]) : undefined
-    return typeof label === "string" && label !== "" ? [label] : id.startsWith("#") ? [] : [id]
+  const lead = Option.orElse(
+    Array.findFirst(catalog.collections, (c) => c.role === "node"),
+    () => Array.head(catalog.collections)
+  )
+  const labels = Option.match(lead, {
+    onNone: (): ReadonlyArray<string> => [],
+    onSome: (c) => {
+      const elements = Part.elementsOf(doc, c.key)
+      const keying = Option.getOrElse(Array.findFirst(colls, (k) => k.key === c.key), () => c)
+      return Array.flatMap(Part.keysOf(elements, keying), (id, i) => {
+        const label = c.label ? Part.valueAt(elements[i], [c.label]) : undefined
+        return typeof label === "string" && label !== "" ? [label] : String.startsWith(id, "#") ? [] : [id]
+      })
+    }
   })
   const words = spoken(name)
   const a = `${/^[aeio]/.test(words) ? "an" : "a"} ${words} diagram`
   const title = doc["title"]
-  const head = typeof title === "string" && title !== "" ? `${title}: ${a}` : `A${a.slice(1)}`
-  const all = counts.length < 2 ? counts.join("") : `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}`
+  const head = typeof title === "string" && title !== "" ? `${title}: ${a}` : `A${String.slice(a, 1)}`
+  const all = counts.length < 2
+    ? Array.join(counts, "")
+    : `${Array.join(counts.slice(0, -1), ", ")} and ${counts.at(-1)}`
   const more = labels.length > 4 ? ` and ${labels.length - 4} more` : ""
-  const named = labels.length === 0 ? "" : `: ${labels.slice(0, 4).join("; ")}${more}`
+  const named = labels.length === 0 ? "" : `: ${Array.join(labels.slice(0, 4), "; ")}${more}`
   return `${head}${counts.length === 0 ? " with no parts" : ` of ${all}`}${named}.`
 }
 
@@ -258,10 +272,11 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
   Effect.gen(function*() {
     const { max, min, ...rest } = options
     const measure = yield* measureFor(rest.look ?? Look.standard)
-    const engines = Object.values((yield* Layout.Engines).engines)
+    const engines = Record.values((yield* Layout.Engines).engines)
     const p = Pipeline.prepare(self, model, { ...rest, measure, engines })
     const [units, fitted] = [Kernel.limits().maxUnits, new Map<number, Scene.Scene | undefined>()]
-    const same = p.previous === undefined && engines.every((e) => "run" in e) && Math.max(11, p.minText) === 12 &&
+    const same = p.previous === undefined && Array.every(engines, (e) => "run" in e) &&
+      Math.max(11, p.minText) === 12 &&
       Kernel.limits(yield* Kernel.Budget).maxUnits >= units
     const formAt = (w: number) =>
       fitted.set(w, Fit.run(p.draw, self.forms, model, p.authored, { width: w, context: p.context }).step(units))

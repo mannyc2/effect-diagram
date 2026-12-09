@@ -101,14 +101,6 @@
       }
     },
     {
-      // Per-type modules carry dense format/layout tables; ratchet separately while core stays <= 20. A type drops back
-      // to 20 when it joins the strict set (the last override).
-      "files": ["packages/effect-diagram/src/types/**"],
-      "rules": {
-        "complexity": ["error", { "max": 65 }]
-      }
-    },
-    {
       // The views: the same restrictions, less the effect/ui one (an override's rule replaces the one above).
       "files": ["packages/effect-diagram/src/ui/**"],
       "rules": {
@@ -193,14 +185,10 @@
         "packages/effect-diagram/src/internal/run/*.ts",
         "packages/effect-diagram/src/internal/kits/*.ts",
         "packages/effect-diagram/src/internal/formats/mermaid/*.ts",
-        // the types, a family at a time (phase 5e.3 on): info, strips, maps; grid (5e.4); trees (5e.5); charts (5e.6);
-        // order (5e.7)
+        // the types, a family at a time: info, strips, maps (phase 5e.3); grid (5e.4); trees (5e.5); charts (5e.6); order
+        // (5e.7); graphs (5e.8)
         "packages/effect-diagram/src/Types.ts",
-        "packages/effect-diagram/src/types/{info,railroad,packet,wardley,cynefin}/*.ts",
-        "packages/effect-diagram/src/types/{block,c4,architecture}/*.ts",
-        "packages/effect-diagram/src/types/{mindmap,treeview,ishikawa,treemap}/*.ts",
-        "packages/effect-diagram/src/types/{pie,xychart,radar,quadrant,sankey,venn}/*.ts",
-        "packages/effect-diagram/src/types/{sequence,gantt,gitgraph,timeline,journey,eventmodeling,kanban}/*.ts"
+        "packages/effect-diagram/src/types/**/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

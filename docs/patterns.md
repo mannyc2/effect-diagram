@@ -192,6 +192,12 @@ split out to keep a function under the complexity cap, given its arguments as tu
 gitgraph's `take` runs for every word read; with tuple arguments its parse read 1.018 with the word reader native,
 1.003 with plain arguments. A helper that runs per item takes plain arguments.
 
+From the graphs (phase 5e.8), a trap in the conversion itself. Effect's `Array.flatMap` concatenates the arrays its
+callback returns and nothing else, where the native method takes a value that is not an array as itself. So a callback
+that gives an item or `[]`, as `rules.flatMap((r) => r(keys) ?? [])` did, drops every item through Effect: flowchart
+lost its look rules (each `classDef`, `style` and `class` line) and usecase its form order. The type check says so (the
+callback must return an array): map, or lift the item with `Option.toArray`, and never cast the complaint away.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
 once plan phase 3 or 5 has cleaned it, and the types a type at a time; `doc` (phase 3.1), `grammar`, `scale` and
@@ -200,7 +206,8 @@ and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types,
 `wardley` and `cynefin` have joined, with `Types.ts` (phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4),
 then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5), then `pie`, `xychart`, `radar`, `quadrant`,
 `sankey` and `venn` (phase 5e.6), then `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and
-`kanban` (phase 5e.7).
+`kanban` (phase 5e.7), then `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow`
+(phase 5e.8): every type.
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 

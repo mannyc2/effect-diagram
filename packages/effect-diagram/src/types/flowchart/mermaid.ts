@@ -3,6 +3,11 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import type * as Layout from "../../Layout.ts"
@@ -11,6 +16,7 @@ import * as Mermaid from "../../Mermaid.ts"
 import * as Part from "../../Part.ts"
 import { Flowchart, Shape as Shapes } from "./index.ts"
 import type { Flowchart as Model } from "./model.ts"
+import { EDGES, write, writeFront } from "./write.ts"
 
 type Node = R.Mut<Model["nodes"][number]>
 type Edge = R.Mut<Model["edges"][number]>
@@ -27,13 +33,11 @@ const init = () => ({
   edges: new Map<string, Edge>(),
   spans: R.spans(),
   owner: new Map<string, string>(),
-  rules: R.arr<(keys: ReadonlyArray<string>) => Look.Rule | undefined>(),
+  rules: R.arr<(keys: ReadonlyArray<string>) => Look.Rule>(),
   dirs: R.arr<Layout.Rule>()
 })
 type State = ReturnType<typeof init>
 type Cx = Grammar.Context<State>
-
-const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 
 // dprint-ignore: shape alias table
 const TABLE = `box=rect proc process rectangle square squareRect;round=rounded event roundedRect;stadium=terminal pill;
@@ -54,16 +58,12 @@ lin-doc=lined-document;text;note;bucket;console;browser;person;bang;cloud;brace-
 let aliases: Map<string, string> | undefined
 const shapeOf = (name: string): string | undefined =>
   (aliases ??= new Map(
-    TABLE.split(/;\s*/).flatMap((entry) => {
-      const [shape = "", names = ""] = entry.split("=")
-      return [shape, ...names.split(" ").filter(Boolean)].map((n) => [n, shape] as const)
+    Array.flatMap(String.split(TABLE, /;\s*/), (entry) => {
+      const [shape, names = ""] = String.split(entry, "=")
+      return Array.map([shape, ...Array.filter(String.split(names, " "), Boolean)], (n) => [n, shape] as const)
     })
   )).get(name)
 
-// dprint-ignore: tables
-const WRITTEN: Readonly<Record<string, string>> = {
-  box: "rect", round: "rounded", subroutine: "fr-rect", cylinder: "cyl", diamond: "diam", hexagon: "hex", parallelogram: "lean-r"
-}
 const GROUPED_BRACKETS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, string]>]> =
   /*#__PURE__*/ (() => {
     const by = new Map<string, Array<readonly [string, string]>>()
@@ -74,11 +74,10 @@ const GROUPED_BRACKETS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [
     }
     return [...by]
   })()
-const OPENER: Readonly<Record<string, readonly [string, string]>> =
-  /*#__PURE__*/ (() => Object.fromEntries(R.BRACKETS.map(([o, c, sh]) => [sh, [o, c] as const])))()
 
 const idOf = (title: string, n: number): string =>
-  title.replace(/[*_`]/g, "").replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^[-.]+|-+$/g, "") || `group-${n}`
+  String.replace(String.replace(String.replace(title, /[*_`]/g, ""), /[^\p{L}\p{N}_.-]+/gu, "-"), /^[-.]+|-+$/g, "") ||
+  `group-${n}`
 const asSet = (u: unknown): Set<string> | undefined => (u instanceof Set ? u : undefined)
 
 // dprint-ignore: a table
@@ -127,7 +126,7 @@ const statement = (text: string, s: State, cx: Cx): void => {
     while (i < text.length && /\s/.test(text[i] ?? "")) i++
   }
   const fail = (what: string): undefined => {
-    if (!failed) cx.fail(`expected ${what} at column ${i + 1}, found "${text.slice(i, i + 16)}"`)
+    if (!failed) cx.fail(`expected ${what} at column ${i + 1}, found "${String.slice(text, i, i + 16)}"`)
     failed = true
     return undefined
   }
@@ -145,23 +144,33 @@ const statement = (text: string, s: State, cx: Cx): void => {
       j++
     }
     if (j >= text.length) return (fail("a closing quote"), null)
-    const out = text.slice(i, j + 1)
+    const out = String.slice(text, i, j + 1)
     i = j + 1
     return out
   }
   const readBracket = (id: string): { label?: string | undefined; shape?: string | undefined } | undefined => {
-    const bracket = GROUPED_BRACKETS.find(([open]) => text.startsWith(open, i))
-    if (bracket === undefined) return {}
-    i += bracket[0].length
+    const bracket = Array.findFirst(GROUPED_BRACKETS, ([open]) => String.startsWith(text, open, i))
+    if (Option.isNone(bracket)) return {}
+    const [open, closes] = bracket.value
+    i += open.length
     ws()
     const q = quoted()
     if (q === null) return undefined
     if (q !== undefined) ws()
-    const ends = bracket[1].map(([close, sh]) => [q === undefined ? text.indexOf(close, i) : i, close, sh] as const)
-    const hit = ends.filter(([j, c]) => j >= 0 && text.startsWith(c, j)).sort((a, b) => a[0] - b[0])[0]
-    if (hit === undefined) return fail(`the end of ${id}'s shape`)
-    const [at, close, shape] = hit
-    const label = R.clean(q ?? text.slice(i, at))
+    // Where a closing bracket ends the label: its first place after the label, or right after a quoted one.
+    const endOf = (close: string): Option.Option<number> =>
+      q === undefined
+        ? String.indexOf(text, close, i)
+        : String.startsWith(text, close, i)
+        ? Option.some(i)
+        : Option.none()
+    const ends = Array.getSomes(
+      Array.map(closes, ([close, shape]) => Option.map(endOf(close), (at) => ({ at, close, shape })))
+    )
+    const hit = Array.head(Array.sortWith(ends, (e) => e.at, Order.Number))
+    if (Option.isNone(hit)) return fail(`the end of ${id}'s shape`)
+    const { at, close, shape } = hit.value
+    const label = R.clean(q ?? String.slice(text, i, at))
     i = at + close.length
     return { label, shape }
   }
@@ -169,19 +178,19 @@ const statement = (text: string, s: State, cx: Cx): void => {
     id: string,
     cur: { label?: string | undefined; shape?: string | undefined }
   ): boolean | undefined => {
-    const end = text.indexOf("}", i)
-    if (end < 0) return fail("}")
-    const props = text.slice(i + 2, end)
-    i = end + 1
+    const end = String.indexOf(text, "}", i)
+    if (Option.isNone(end)) return fail("}")
+    const props = String.slice(text, i + 2, end.value)
+    i = end.value + 1
     const edge = s.edges.get(id)
     const isGroup = s.groups.has(id)
     const isNode = edge === undefined && !isGroup
     const at = edge !== undefined ? `line ${id}` : isGroup ? `group ${id}` : `node ${id}`
-    for (const [, k = "", v = ""] of props.matchAll(/([\w-]+)\s*:\s*("(?:[^"\\]|\\.)*"|[^,]*)/g)) {
+    for (const [, k = "", v = ""] of String.matchAll(props, /([\w-]+)\s*:\s*("(?:[^"\\]|\\.)*"|[^,]*)/g)) {
       if (isNode && k === "label") cur.label = R.clean(v)
       else if (isNode && k === "shape") {
-        cur.shape = shapeOf(v.trim())
-        if (cur.shape === undefined) R.warn(cx, `${at}'s shape ${v.trim()} is drawn as a box`)
+        cur.shape = shapeOf(String.trim(v))
+        if (cur.shape === undefined) R.warn(cx, `${at}'s shape ${String.trim(v)} is drawn as a box`)
       } else R.lossy(cx, `${at}'s ${k} is not kept`)
     }
     return isNode
@@ -191,7 +200,7 @@ const statement = (text: string, s: State, cx: Cx): void => {
     if (id === undefined) return fail("a node id")
     const cur = readBracket(id)
     if (cur === undefined) return undefined
-    if (text.startsWith("@{", i)) {
+    if (String.startsWith(text, "@{", i)) {
       const keep = readAttrs(id, cur)
       if (keep === undefined) return undefined
       if (!keep) return id
@@ -213,8 +222,8 @@ const statement = (text: string, s: State, cx: Cx): void => {
     if (cur.label !== undefined) n.label = cur.label
     if (cur.shape === "box") delete n.shape
     else if (cur.shape !== undefined) {
-      const sh = Shapes.literals.find((x) => x === cur.shape)
-      if (sh !== undefined) n.shape = sh
+      const sh = Array.findFirst(Shapes.literals, (x) => x === cur.shape)
+      if (Option.isSome(sh)) n.shape = sh.value
     }
     if (cls !== undefined) R.classify(n, cls)
     asSet(cx.blocks.at(-1)?.state["seen"])?.add(id)
@@ -242,7 +251,7 @@ const statement = (text: string, s: State, cx: Cx): void => {
     const c = close.exec(text)
     if (c === null) return fail("the end of the link's label")
     const [, marks = "", head = ""] = c
-    const label = R.clean(text.slice(i, c.index))
+    const label = R.clean(String.slice(text, i, c.index))
     i = close.lastIndex
     return {
       line: kind === "==" ? "thick" : kind === "-." ? "dotted" : "solid",
@@ -263,10 +272,10 @@ const statement = (text: string, s: State, cx: Cx): void => {
       ws()
       const q = quoted()
       if (q === null) return undefined
-      const j = text.indexOf("|", i)
-      if (j < 0) return fail("the closing |")
-      out.label = R.clean(q ?? text.slice(i, j))
-      i = j + 1
+      const j = String.indexOf(text, "|", i)
+      if (Option.isNone(j)) return fail("the closing |")
+      out.label = R.clean(q ?? String.slice(text, i, j.value))
+      i = j.value + 1
     }
     if (id !== undefined) out.id = id
     return out
@@ -304,27 +313,27 @@ const statements = (t: string): Array<string> => {
   const out: Array<string> = []
   let [depth, quoted, start] = [0, false, 0]
   for (let i = 0; i < t.length; i++) {
-    const c = t.charAt(i)
+    const c = t[i] ?? ""
     if (quoted && c === "\\") {
       i++
       continue
     }
     if (c === "\"") quoted = !quoted
-    else if (!quoted && "([{".includes(c)) depth++
-    else if (!quoted && ")]}".includes(c)) depth--
+    else if (!quoted && String.includes("([{", c)) depth++
+    else if (!quoted && String.includes(")]}", c)) depth--
     else if (!quoted && depth <= 0 && c === ";") {
-      out.push(t.slice(start, i))
+      out.push(String.slice(t, start, i))
       start = i + 1
     }
   }
-  return [...out, t.slice(start)].filter((s) => s.trim() !== "")
+  return Array.filter([...out, String.slice(t, start)], (s) => String.trim(s) !== "")
 }
 
 const header: Grammar.Pattern<State> = {
   pattern: "{kw}{rest:Rest}",
   slots: { kw: { _tag: "Word", of: ["flowchart", "graph", "flowchart-elk"] } },
   read: (s, v, cx) => {
-    const word = String(v["rest"] ?? "").trim()
+    const word = String.trim(globalThis.String(v["rest"] ?? ""))
     if (v["kw"] === "flowchart-elk") R.lossy(cx, "flowchart-elk is drawn with the layered engine")
     if (word === "") return
     const direction = R.DIRECTIONS[word]
@@ -352,16 +361,16 @@ const subgraph = /*#__PURE__*/ R.rest<State>("subgraph", (s, rest, cx) => {
 })
 
 const classDef = /*#__PURE__*/ R.rest<State>("classDef", (s, rest, cx) => {
-  const [names = "", ...css] = rest.split(/\s+/)
-  const set = R.styleOf(css.join(" "), cx)
-  for (const name of names.split(",")) {
+  const [names, ...css] = String.split(rest, /\s+/)
+  const set = R.styleOf(Array.join(css, " "), cx)
+  for (const name of String.split(names, ",")) {
     s.rules.push(() => ({ when: name === "default" ? { collection: "nodes" } : { class: name }, set }))
   }
 })
 
 const classLine = /*#__PURE__*/ R.rest<State>("class", (s, rest, cx) => {
-  const [ids = "", ...names] = rest.trim().split(/\s+/)
-  for (const id of ids.split(",")) {
+  const [ids, ...names] = String.split(String.trim(rest), /\s+/)
+  for (const id of String.split(ids, ",")) {
     const part = s.nodes.get(id) ?? s.edges.get(id) ?? s.groups.get(id)
     if (part === undefined) R.warn(cx, `class names no part ${id}`)
     else for (const name of names) R.classify(part, name)
@@ -369,21 +378,22 @@ const classLine = /*#__PURE__*/ R.rest<State>("class", (s, rest, cx) => {
 })
 
 const style = /*#__PURE__*/ R.rest<State>("style", (s, rest, cx) => {
-  const [id = "", ...css] = rest.trim().split(/\s+/)
-  const set = R.styleOf(css.join(" "), cx)
+  const [id, ...css] = String.split(String.trim(rest), /\s+/)
+  const set = R.styleOf(Array.join(css, " "), cx)
   s.rules.push(() => ({ when: { ids: [`${s.groups.has(id) && !s.nodes.has(id) ? "groups" : "nodes"}/${id}`] }, set }))
 })
 
 const linkStyle = /*#__PURE__*/ R.rest<State>("linkStyle", (s, rest, cx) => {
-  const [list = "", ...more] = rest.trim().split(/\s+/)
+  const [list, ...more] = String.split(String.trim(rest), /\s+/)
   const curve = more[0] === "interpolate" ? more.splice(0, 2)[1] : undefined
-  const set = R.styleOf(more.join(" "), cx)
+  const set = R.styleOf(Array.join(more, " "), cx)
   if (curve !== undefined) {
-    if (list === "default") s.layout = { ...s.layout, routes: CURVES[curve] ?? "curved" }
+    const layout: Layout.Settings = s.layout ?? {}
+    if (list === "default") s.layout = { ...layout, routes: CURVES[curve] ?? "curved" }
     else R.lossy(cx, `the curve ${curve} of line ${list} is not kept`)
   }
-  if (Object.keys(set).length === 0) return
-  for (const n of list.split(",")) {
+  if (Struct.keys(set).length === 0) return
+  for (const n of String.split(list, ",")) {
     const k = Number(n)
     if (n !== "default" && !(Number.isInteger(k) && k >= 0 && k < s.edgeList.length)) {
       return cx.fail(`linkStyle ${n} names no line`)
@@ -393,12 +403,12 @@ const linkStyle = /*#__PURE__*/ R.rest<State>("linkStyle", (s, rest, cx) => {
 })
 
 const click = /*#__PURE__*/ R.rest<State>("click", (s, rest, cx) => {
-  const [ids = "", ...more] = rest.trim().split(/\s+(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+  const [ids, ...more] = String.split(String.trim(rest), /\s+(?=(?:[^"]*"[^"]*")*[^"]*$)/)
   if (more[0] === "href") more.shift()
   const target = more.shift() ?? ""
-  if (!target.startsWith("\"")) return R.lossy(cx, `the click on ${ids} calls a function, which is not kept`)
+  if (!String.startsWith(target, "\"")) return R.lossy(cx, `the click on ${ids} calls a function, which is not kept`)
   const link = R.clean(target)
-  for (const id of ids.split(",")) {
+  for (const id of String.split(ids, ",")) {
     const n = s.nodes.get(id)
     if (n === undefined) return cx.fail(`click names no node ${id}`)
     n.link = link
@@ -406,19 +416,20 @@ const click = /*#__PURE__*/ R.rest<State>("click", (s, rest, cx) => {
   if (/^[a-z][\w+.-]*:/i.test(link) && !/^(https?|mailto|tel):/i.test(link)) {
     R.warn(cx, `a drawing does not open ${link}`)
   }
-  if (more.length > 0) R.lossy(cx, `the click's ${more.join(" ")} (tooltip or target) is not kept`)
+  if (more.length > 0) R.lossy(cx, `the click's ${Array.join(more, " ")} (tooltip or target) is not kept`)
 })
 
 const finish = (s: State, cx: Cx): Model => {
-  const nodes = s.nodeList.filter((n) => !s.groups.has(n.id))
+  const nodes = Array.filter(s.nodeList, (n) => !s.groups.has(n.id))
   for (const n of nodes) {
     const g = s.owner.get(n.id)
     if (g !== undefined) n.group = g
   }
   const groups = [...s.groups.values()]
   const keys = Part.keysOf(s.edgeList, EDGES)
-  const rules = s.rules.flatMap((r) => r(keys) ?? [])
-  const layout = s.dirs.length === 0 ? s.layout : { ...s.layout, rules: s.dirs }
+  const rules = Array.map(s.rules, (r) => r(keys))
+  const settings: Layout.Settings = s.layout ?? {}
+  const layout = s.dirs.length === 0 ? s.layout : { ...settings, rules: s.dirs }
   R.flushSpans(cx, "nodes", nodes, (n) => s.spans.get(`n:${n.id}`))
   R.flushSpans(cx, "groups", groups, (g) => s.spans.get(`g:${g.id}`))
   return {
@@ -431,107 +442,6 @@ const finish = (s: State, cx: Cx): Model => {
   }
 }
 
-const ruleLine = (r: Look.Rule, m: Model, keys: ReadonlyArray<string>): string | undefined => {
-  const css = R.cssOf(r.set)
-  const w = r.when
-  if (css === undefined || Object.keys(w).length !== 1) return undefined
-  if (w.collection === "edges") return `linkStyle default ${css}`
-  const basic = R.ruleLine(r, "nodes", (id) => m.nodes.some((n) => n.id === id))
-  if (basic !== undefined) return basic
-  const [key = "", more] = w.ids ?? []
-  if (more !== undefined) return undefined
-  const at = key.indexOf("/")
-  const [coll, id] = [key.slice(0, at), key.slice(at + 1)]
-  if (coll === "groups" && !m.nodes.some((n) => n.id === id) && m.groups?.some((g) => g.id === id)) {
-    return `style ${id} ${css}`
-  }
-  const k = coll === "edges" ? keys.indexOf(id) : -1
-  return k >= 0 ? `linkStyle ${k} ${css}` : undefined
-}
-
-const carried = (m: Model) => {
-  const keys = Part.keysOf(m.edges, EDGES)
-  const { lines, look } = R.carry(m.look, (r) => ruleLine(r, m, keys))
-  const dirs = R.groupDirs(m.layout?.rules, m.groups)
-  const lr = m.layout?.rules ?? []
-  const lcut = lr.length - dirs.length
-  const { direction: _, routes, rules: __, ...settings } = m.layout ?? {}
-  const front = lcut === 0 ? settings : { ...settings, rules: lr.slice(0, lcut) }
-  return {
-    lines,
-    dirs: dirs.flatMap((r) => (r._tag === "Group" ? [r] : [])),
-    layout: Object.keys(front).length === 0 ? undefined : front,
-    look,
-    routes
-  }
-}
-
-const arrowOf = (e: Model["edges"][number]): string => {
-  const n = Math.max(1, e.length ?? 1)
-  const end = (
-    x: End | undefined,
-    arrow: string
-  ) => (x === "circle" ? "o" : x === "cross" ? "x" : x === "none" ? "" : arrow)
-  const [t, h] = [end(e.tail ?? "none", "<"), end(e.head ?? "arrow", ">")]
-  if (e.line === "invisible") return "~".repeat(n + 2)
-  if (e.line === "dotted") return `${t}-${".".repeat(n)}-${h}`
-  const c = e.line === "thick" ? "=" : "-"
-  return `${t}${c.repeat(n + 1)}${h === "" ? c : h}`
-}
-
-const nodeText = (n: Model["nodes"][number]): string => {
-  const shape = n.shape ?? "box"
-  const br = OPENER[shape]
-  if (n.label !== undefined && br !== undefined) return `${n.id}${br[0]}${R.quote(n.label)}${br[1]}`
-  if (!n.shape && n.label === undefined) return n.id
-  return `${n.id}@{ shape: ${WRITTEN[shape] ?? shape}${n.label === undefined ? "" : `, label: ${R.quote(n.label)}`} }`
-}
-
-const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
-  const dir = m.layout?.direction
-  w.block(`flowchart${dir === undefined ? "" : ` ${dir}`}`, () => {
-    const c = carried(m)
-    const groups = m.groups ?? []
-    R.writeDescr(m, w)
-    for (const n of m.nodes) {
-      if (groups.some((g) => g.id === n.id)) R.unsupported(report, `node ${n.id} shares its id with a group`)
-      w.line(nodeText(n))
-    }
-    const order: Array<string> = []
-    const emitTree = (parent: string | undefined): void => {
-      for (const g of groups) {
-        if (order.includes(g.id)) continue
-        if (!(g.parent === parent || (parent === undefined && !groups.some((p) => p.id === g.parent)))) continue
-        order.push(g.id)
-        const title = g.label === undefined ? "" : ` [${R.quote(g.label)}]`
-        w.block(`subgraph ${g.id}${title}`, () => {
-          for (const r of c.dirs) if (r.group === g.id) w.line(`direction ${r.direction}`)
-          for (const n of m.nodes) if (n.group === g.id) w.line(n.id)
-          emitTree(g.id)
-        }, "end")
-      }
-    }
-    emitTree(undefined)
-    if (order.join(" ") !== groups.map((g) => g.id).join(" ")) {
-      R.lossy({ report }, "groups are written as a tree, in its order")
-    }
-    for (const e of m.edges) {
-      const label = e.label === undefined ? "" : `|${R.quote(e.label)}|`
-      if (e.line === "invisible" && label) {
-        R.unsupported(report, `the invisible line ${e.from} ~~~ ${e.to} has a label`)
-      }
-      w.line(`${e.from} ${e.id ? `${e.id}@` : ""}${arrowOf(e)}${label} ${e.to}`)
-    }
-    for (const part of [...m.nodes, ...m.edges, ...groups]) {
-      if (part.class === undefined) continue
-      if (part.id === undefined) R.unsupported(report, "a line without an id cannot carry a class in Mermaid")
-      else for (const name of part.class.split(" ")) w.line(`class ${part.id} ${name}`)
-    }
-    for (const n of m.nodes) if (n.link !== undefined) w.line(`click ${n.id} href ${R.quote(n.link)}`)
-    for (const l of c.lines) w.line(l)
-  })
-}
-
 /** The flowchart grammar: `A[Label] --> B`, subgraphs, classDef and style lines, direction, front matter. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State>({
   keyword: "flowchart",
@@ -541,8 +451,9 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
   patterns: [
     /*#__PURE__*/ R.direction((s, to, cx) => {
       const group = cx.blocks.at(-1)?.state["id"]
+      const layout: Layout.Settings = s.layout ?? {}
       if (typeof group === "string") s.dirs.push({ _tag: "Group", group, direction: to })
-      else s.layout = { ...s.layout, direction: to }
+      else s.layout = { ...layout, direction: to }
     }),
     classDef,
     classLine,
@@ -560,19 +471,10 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
   readFront: (m, path, value, report) => {
     if (path !== "config.flowchart.curve" || typeof value !== "string") return undefined
     if (!(value in CURVES)) R.lossy({ report }, `the curve ${value} is drawn curved`)
-    return { ...m, layout: { ...m.layout, routes: CURVES[value] ?? "curved" } }
+    const layout: Layout.Settings = m.layout ?? {}
+    return { ...m, layout: { ...layout, routes: CURVES[value] ?? "curved" } }
   },
-  writeFront: (m) => {
-    const c = carried(m)
-    const curve = c.routes === "straight" ? "linear" : c.routes === "orthogonal" ? "step" : c.routes && "basis"
-    return {
-      ...(m.title !== undefined && { title: m.title }),
-      ...(m.description?.includes("\n") === true && { description: m.description }),
-      ...(curve !== undefined && { config: { flowchart: { curve } } }),
-      layout: c.layout,
-      look: c.look
-    }
-  },
+  writeFront,
   write
 })
 

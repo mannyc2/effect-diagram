@@ -136,8 +136,9 @@ layers 0 to 3. Of the types, `info`, `railroad`, `packet`, `wardley` and `cynefi
 (phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4), then `mindmap`, `treeview`, `ishikawa` and
 `treemap` (phase 5e.5), then the charts: `pie`, `xychart`, `radar`, `quadrant`, `sankey` and `venn` (phase 5e.6),
 then the order types: `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and `kanban` (phase
-5e.7). Five files are over the cap today (2026-12-09): flowchart's Mermaid reader, which phase 5e splits, and four in
-layer 5, which phase 5f splits.
+5e.7), then the graphs: `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow` (phase
+5e.8). Every type is on the strict set, under the library's complexity cap of 20. Four files are over the line cap
+today (2026-12-09), all in layer 5, which phase 5f splits.
 
 ## LAY-08: Pure modules and no platform code
 

@@ -13,6 +13,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted } from "../../kit/Draw.ts"
@@ -41,7 +42,7 @@ const markers = {
 /** Alt text: the title, the counts, and the first entities. */
 export const describe = (model: ErDiagram): string => {
   const head = model.title === undefined ? "An entity-relationship diagram" : `${model.title}: an ER diagram`
-  const first = model.entities.slice(0, 4).map((e) => e.label ?? e.id).join("; ")
+  const first = Array.join(Array.map(model.entities.slice(0, 4), (e) => e.label ?? e.id), "; ")
   const [entities, relationships] = [model.entities.length, model.relationships.length]
   const counts = `${counted(entities, "entity", "entities")} and ${
     counted(relationships, "relationship", "relationships")
@@ -51,24 +52,24 @@ export const describe = (model: ErDiagram): string => {
 
 export const drawing: Diagram.Drawing<ErDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
-  const ids = new Set(model.entities.map((e) => e.id))
-  const frames = new Set((model.frames ?? []).map((f) => f.id))
+  const ids = new Set(Array.map(model.entities, (e) => e.id))
+  const frames = new Set(Array.map(model.frames ?? [], (f) => f.id))
   const group = (f: string | undefined) => (f !== undefined && frames.has(f) ? `frames/${f}` : undefined)
   const end = (id: string) => (ids.has(id) ? `entities/${id}` : group(id))
-  const nodes = model.entities.map((e): Kit.NodeSpec => ({
+  const nodes = Array.map(model.entities, (e): Kit.NodeSpec => ({
     key: `entities/${e.id}`,
     id: e.id,
     element: e,
     group: group(e.frame),
     label: e.label ?? e.id,
     shape: "box",
-    sections: e.attributes === undefined || e.attributes.length === 0 ? undefined : [e.attributes.map((a) => {
-      const k = a.keys?.join(", ") ?? ""
+    sections: e.attributes === undefined || e.attributes.length === 0 ? undefined : [Array.map(e.attributes, (a) => {
+      const k = a.keys === undefined ? "" : Array.join(a.keys, ", ")
       return [a.type, a.name, ...(a.comment === undefined ? (k === "" ? [] : [k]) : [k, a.comment])]
     })]
   }))
   const keys = Part.keysOf(model.relationships, { key: "relationships", ends: ["from", "to"] })
-  const edges = model.relationships.flatMap((r, i): Array<Kit.EdgeSpec> => {
+  const edges = Array.flatMap(model.relationships, (r, i): Array<Kit.EdgeSpec> => {
     const [id, from, to] = [keys[i] ?? "", end(r.from), end(r.to)]
     if (from === undefined || to === undefined) {
       return Kit.missingEnd(problems, "relationships", id, from === undefined, "relationship", "entity")
@@ -85,7 +86,7 @@ export const drawing: Diagram.Drawing<ErDiagram> = (model, context) => {
       label: r.label
     }]
   })
-  const groups = (model.frames ?? []).map((f) => ({
+  const groups = Array.map(model.frames ?? [], (f) => ({
     key: `frames/${f.id}`,
     id: f.id,
     element: f,

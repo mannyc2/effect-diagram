@@ -3,6 +3,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as RegExp from "effect/RegExp"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import type * as Layout from "../../Layout.ts"
@@ -37,10 +41,8 @@ const CARDS: Readonly<Record<string, Card>> = {
 }
 const NAME = `("[^"]*"|[^\\s"|{}:\\[\\]]+?)(?::::([\\w,-]+))?`
 const REL = /*#__PURE__*/ (() => {
-  const c = `(${
-    Object.keys(CARDS).sort((a, b) => b.length - a.length).map((k) => k.replace(/[|{}()+]/g, "\\$&")).join("|")
-  })`
-  return new RegExp(
+  const c = `(${Array.join(Array.map(Record.keys(CARDS).sort((a, b) => b.length - a.length), RegExp.escape), "|")})`
+  return new RegExp.RegExp(
     `^${NAME}\\s*${c}\\s*(--|\\.\\.|\\.-|-\\.|optionally to|to)\\s*${c}\\s*${NAME}\\s*(?::(.*))?$`,
     "iu"
   )
@@ -52,7 +54,7 @@ const idOf = (raw: string) => R.idOf(raw, "entity")
 
 const mention = (s: State, id: string): void => {
   const [f, was] = [s.open.at(-1), s.parents.get(id)]
-  if (f && f.id !== id && (was === undefined || s.open.some((o) => o.id === was))) s.parents.set(id, f.id)
+  if (f && f.id !== id && (was === undefined || Array.some(s.open, (o) => o.id === was))) s.parents.set(id, f.id)
 }
 
 const named = (s: State, cx: Cx, raw: string, classes?: string): En => {
@@ -66,7 +68,7 @@ const named = (s: State, cx: Cx, raw: string, classes?: string): En => {
     `e:${id}`
   )
   mention(s, id)
-  for (const c of classes?.split(",") ?? []) R.classify(e, c)
+  if (classes !== undefined) { for (const c of String.split(classes, ",")) R.classify(e, c) }
   return e
 }
 
@@ -74,7 +76,7 @@ const statement = (s: State, text: string, cx: Cx): En | undefined => {
   const r = REL.exec(text)
   if (r) {
     const [, from = "", fc, c1 = "", line = "", c2 = "", to = "", tc, label = ""] = r
-    const [card, said] = [(c: string) => CARDS[c.toLowerCase()] ?? "only-one", R.clean(label)]
+    const [card, said] = [(c: string) => CARDS[String.toLowerCase(c)] ?? "only-one", R.clean(label)]
     const link: Rel = {
       from: named(s, cx, from, fc).id,
       to: named(s, cx, to, tc).id,
@@ -83,17 +85,21 @@ const statement = (s: State, text: string, cx: Cx): En | undefined => {
       ...(said === "" ? {} : { label: said }),
       ...(/^(--|to)$/i.test(line) ? {} : { identifying: false })
     }
-    return void cx.track("relationships", s.links.push(link) - 1)
+    cx.track("relationships", s.links.push(link) - 1)
+    return undefined
   }
-  const hit = ENTITY.exec(text.trim())
-  if (!hit) return R.expected(cx, `an entity, found "${text.slice(0, 32)}"`)
+  const hit = ENTITY.exec(String.trim(text))
+  if (!hit) return R.expected(cx, `an entity, found "${String.slice(text, 0, 32)}"`)
   const e = named(s, cx, hit[1] ?? "", hit[3])
   if (hit[2] !== undefined) e.label = R.clean(hit[2])
   return e
 }
 
 const finish = (s: State, cx: Cx): Model => {
-  const [frames, rawEntities] = [[...s.frames.values()], [...s.entities.values()].filter((e) => !s.frames.has(e.id))]
+  const [frames, rawEntities] = [
+    [...s.frames.values()],
+    Array.filter([...s.entities.values()], (e) => !s.frames.has(e.id))
+  ]
   for (const f of frames) {
     const p = s.parents.get(f.id)
     if (p !== undefined) f.parent = p
@@ -103,11 +109,11 @@ const finish = (s: State, cx: Cx): Model => {
     if (p !== undefined) e.frame = p
   }
   const kids = R.groupBy(frames, (f) => f.parent ?? "")
-  const walk = (p: string): Array<Fr> => (kids.get(p) ?? []).flatMap((f) => [f, ...walk(f.id)])
+  const walk = (p: string): Array<Fr> => Array.flatMap(kids.get(p) ?? [], (f) => [f, ...walk(f.id)])
   const tree = walk("").length === frames.length ? walk("") : frames
   const held = R.groupBy(rawEntities, (e) => e.frame ?? "")
-  const entities = ["", ...tree.map((f) => f.id)].flatMap((id) => held.get(id) ?? [])
-  const dirs = tree.flatMap((f) => (f.way ? [{ _tag: "Group" as const, group: f.id, direction: f.way }] : []))
+  const entities = Array.flatMap(["", ...Array.map(tree, (f) => f.id)], (id) => held.get(id) ?? [])
+  const dirs = Array.flatMap(tree, (f) => (f.way ? [{ _tag: "Group" as const, group: f.id, direction: f.way }] : []))
   const layout = R.defined({ direction: s.way, rules: dirs.length === 0 ? undefined : dirs })
   R.flushSpans(cx, "entities", entities, (e) => s.spans.get(`e:${e.id}`))
   R.flushSpans(cx, "frames", tree, (f) => s.spans.get(`f:${f.id}`))
@@ -117,7 +123,7 @@ const finish = (s: State, cx: Cx): Model => {
     ...(s.rules.length === 0 ? {} : { look: { rules: s.rules } }),
     entities,
     relationships: s.links,
-    ...(tree.length === 0 ? {} : { frames: tree.map(({ way: _, ...f }) => f) })
+    ...(tree.length === 0 ? {} : { frames: Array.map(tree, ({ way: _, ...f }) => f) })
   }
 }
 
@@ -129,13 +135,20 @@ const KEYWORD = /^(one|many|to|u|end|subgraph|class|classdef|style|direction)$/i
 const nameOf = (id: string) => (/^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(id) && !KEYWORD.test(id) ? id : `"${id}"`)
 const word = (w: string) => (/^[^\s"`{}]+$/.test(w) ? w : `\`${w}\``)
 const attrText = (a: Attr) =>
-  [word(a.type), word(a.name), a.keys?.join(", ") ?? [], a.comment ? R.quote(a.comment) : []].flat().join(" ")
+  Array.join([
+    word(a.type),
+    word(a.name),
+    ...(a.keys === undefined ? [] : [Array.join(a.keys, ", ")]),
+    ...(a.comment ? [R.quote(a.comment)] : [])
+  ], " ")
 
 const write = (m: Model, w: Grammar.Writer): void =>
   w.block("erDiagram", () => {
     const frames = m.frames ?? []
-    const [known, ids] = [new Set(frames.map((f) => f.id)), new Set(m.entities.map((e) => e.id))]
-    const dirs = new Map((m.layout?.rules ?? []).flatMap((r) => (r._tag === "Group" ? [[r.group, r.direction]] : [])))
+    const [known, ids] = [new Set(Array.map(frames, (f) => f.id)), new Set(Array.map(m.entities, (e) => e.id))]
+    const dirs = new Map(
+      Array.flatMap(m.layout?.rules ?? [], (r) => (r._tag === "Group" ? [[r.group, r.direction]] : []))
+    )
     const inside = (f: string | undefined) => (f && known.has(f) ? f : "")
     const scope = (at: string): void => {
       const d = at === "" ? m.layout?.direction : dirs.get(at)
@@ -143,10 +156,11 @@ const write = (m: Model, w: Grammar.Writer): void =>
       for (const e of m.entities) {
         if (inside(e.frame) !== at) continue
         const head = `${nameOf(e.id)}${e.label === undefined ? "" : `[${R.quote(e.label)}]`}`
-        if (!e.attributes?.length) w.line(head)
+        const attributes = e.attributes ?? []
+        if (attributes.length === 0) w.line(head)
         else {
           if (at !== "") w.line(nameOf(e.id))
-          w.block(`${head} {`, () => e.attributes?.forEach((a) => w.line(attrText(a))), "}")
+          w.block(`${head} {`, () => Array.forEach(attributes, (a) => w.line(attrText(a))), "}")
         }
       }
       for (const f of frames) {
@@ -165,7 +179,7 @@ const write = (m: Model, w: Grammar.Writer): void =>
     }
     for (const e of m.entities) {
       if (e.class) {
-        w.line(`class ${nameOf(e.id)} ${e.class.split(" ").join(",")}`)
+        w.line(`class ${nameOf(e.id)} ${Array.join(String.split(e.class, " "), ",")}`)
       }
     }
     const rl = (r: Look.Rule) =>
@@ -174,9 +188,18 @@ const write = (m: Model, w: Grammar.Writer): void =>
     for (const l of R.carry(m.look, rl).lines) w.line(l)
   })
 
-const split = (text: string) =>
-  R.braced(text.replace(/o\{|\|\{|\}o|\}\|/g, (c) => c.replace("{", "\uE000").replace("}", "\uE001")))
-    .map((l) => ({ ...l, text: l.text.replace(/\uE000/g, "{").replace(/\uE001/g, "}") }))
+const split = (text: string) => {
+  // pattern-exception: PAT-04 — a crow's-foot mark's brace masked, so the block reader takes it for no block (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const masked = text.replace(
+    /o\{|\|\{|\}o|\}\|/g,
+    (c) => String.replace(String.replace(c, "{", "\uE000"), "}", "\uE001")
+  )
+  return Array.map(
+    R.braced(masked),
+    (l) => ({ ...l, text: String.replace(String.replace(l.text, /\uE000/g, "{"), /\uE001/g, "}") })
+  )
+}
 
 /** The entity-relationship grammar. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
@@ -201,7 +224,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
         open: {
           pattern: "{rest:Rest}{",
           read: (s, v, cx) => {
-            const e = statement(s, String(v["rest"]), cx)
+            const e = statement(s, globalThis.String(v["rest"]), cx)
             if (!e) return R.expected(cx, "an entity before `{`")
             Object.assign(cx.blocks.at(-1)?.state ?? {}, { id: e.id })
           }
@@ -210,11 +233,12 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
         body: [{
           pattern: "{a:Rest}",
           read: (s, v, cx) => {
-            const e = s.entities.get(String(cx.blocks.at(-1)?.state["id"]))
+            const e = s.entities.get(globalThis.String(cx.blocks.at(-1)?.state["id"]))
             if (!e) return
-            const read = [...String(v["a"]).matchAll(ATTR)].map(
+            const read = Array.map(
+              [...String.matchAll(globalThis.String(v["a"]), ATTR)],
               ([, type = "", name = "", keys = "", comment = ""]): Attr => {
-                const k = (["PK", "FK", "UK"] as const).filter((key) => keys.includes(key))
+                const k = Array.filter(["PK", "FK", "UK"] as const, (key) => String.includes(keys, key))
                 return {
                   type: R.clean(type),
                   name: R.clean(name),
@@ -229,7 +253,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
       },
       {
         open: R.rest("subgraph", (s, rawRest, cx) => {
-          const hit = FRAME.exec(rawRest.trim())
+          const hit = FRAME.exec(String.trim(rawRest))
           if (!hit) return R.expected(cx, "a frame's name")
           const { id, label } = idOf(hit[1] ?? "")
           mention(s, id)
@@ -251,11 +275,11 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
     lines: split,
     finish,
     writeFront: (m) => {
-      const frames = new Set((m.frames ?? []).map((f) => f.id))
+      const frames = new Set(Array.map(m.frames ?? [], (f) => f.id))
       return R.graphFront(m, "entities", (id) =>
-        m.entities.some((e) =>
-          e.id === id
-        ), (r) => r._tag === "Group" && r.direction !== undefined && frames.has(r.group))
+        Array.some(m.entities, (e) =>
+          e.id === id), (r) =>
+        r._tag === "Group" && r.direction !== undefined && frames.has(r.group))
     },
     write
   }))()

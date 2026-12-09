@@ -14,6 +14,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
@@ -32,7 +34,7 @@ const markers = {
 }
 
 /** `List~int~` as `List<int>`: a `~` before a name opens, any other closes. */
-const generic = (s: string): string => s.replace(/~(?=[\p{L}\p{N}_])/gu, "<").replace(/~/g, ">")
+const generic = (s: string): string => String.replace(String.replace(s, /~(?=[\p{L}\p{N}_])/gu, "<"), /~/g, ">")
 
 /** Alt text: the title, the counts, and the first classes. */
 export const describe = (model: ClassDiagram): string =>
@@ -47,27 +49,30 @@ export const describe = (model: ClassDiagram): string =>
 
 export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
-  const ids = new Set(model.classes.map((c) => c.id))
-  const spaces = new Set((model.namespaces ?? []).map((n) => n.id))
+  const ids = new Set(Array.map(model.classes, (c) => c.id))
+  const spaces = new Set(Array.map(model.namespaces ?? [], (n) => n.id))
   const group = (g: string | undefined) => (g !== undefined && spaces.has(g) ? `namespaces/${g}` : undefined)
-  const nodes = model.classes.map((c): Kit.NodeSpec => {
+  const nodes = Array.map(model.classes, (c): Kit.NodeSpec => {
     const part = { key: `classes/${c.id}`, id: c.id, element: c, group: group(c.namespace), link: c.link }
     const name = c.label ?? c.id
     if (c.kind === "lollipop") return { ...part, label: name, shape: "sm-circ" }
-    const members = (c.members ?? []).map((m): readonly [string] => [generic(m)])
-    const label = [
-      ...(c.annotations ?? []).map((a) => `«${a}»`),
+    const members = Array.map(c.members ?? [], (m): readonly [string] => [generic(m)])
+    const label = Array.join([
+      ...Array.map(c.annotations ?? [], (a) => `«${a}»`),
       generic(c.generic === undefined ? name : `${name}~${c.generic}~`)
-    ].join("\n")
+    ], "\n")
     return {
       ...part,
       label,
       shape: "box",
-      sections: [members.filter(([m]) => !m.includes("(")), members.filter(([m]) => m.includes("("))]
+      sections: [
+        Array.filter(members, ([m]) => !String.includes(m, "(")),
+        Array.filter(members, ([m]) => String.includes(m, "("))
+      ]
     }
   })
   const keys = Part.keysOf(model.relations, { key: "relations", ends: ["from", "to"] })
-  const edges = model.relations.flatMap((r, i): Array<Kit.EdgeSpec> => {
+  const edges = Array.flatMap(model.relations, (r, i): Array<Kit.EdgeSpec> => {
     const id = keys[i] ?? ""
     if (!ids.has(r.from) || !ids.has(r.to)) {
       return Kit.missingEnd(problems, "relations", id, !ids.has(r.from), "relation", "class")
@@ -94,7 +99,7 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
       description: model.description ?? describe(model),
       nodes,
       edges,
-      groups: (model.namespaces ?? []).map((g) => ({
+      groups: Array.map(model.namespaces ?? [], (g) => ({
         key: `namespaces/${g.id}`,
         id: g.id,
         element: g,
@@ -114,7 +119,10 @@ export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 
 /** An interface's lollipop is an open ring, under the look's rules. */
 const styles = (model: ClassDiagram) =>
-  model.classes.flatMap((c) => (c.kind === "lollipop" ? [[`classes/${c.id}`, { fill: "surface" }] as const] : []))
+  Array.flatMap(
+    model.classes,
+    (c) => (c.kind === "lollipop" ? [[`classes/${c.id}`, { fill: "surface" }] as const] : [])
+  )
 
 export const drawable: Diagram.Drawable<ClassDiagram> = {
   name: "class",

@@ -15,6 +15,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
@@ -54,9 +58,9 @@ export const describe = (model: UseCaseDiagram): string =>
 /** A JSON value as text: a string as it is at the top, quoted inside. */
 const show = (v: unknown, top = false): string =>
   Array.isArray(v)
-    ? `[${v.map((x) => show(x)).join(", ")}]`
-    : typeof v === "object" && v !== null
-    ? `{ ${Object.entries(v).map(([k, x]) => `"${k}": ${show(x)}`).join(", ")} }`
+    ? `[${Array.join(Array.map(v, (x) => show(x)), ", ")}]`
+    : Predicate.isObject(v)
+    ? `{ ${Array.join(Array.map(Record.toEntries(v), ([k, x]) => `"${k}": ${show(x)}`), ", ")} }`
     : typeof v === "string" && !top
     ? `"${v}"`
     : String(v)
@@ -65,7 +69,7 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const keys = new Map<string, string>()
   const nodes: Array<Kit.NodeSpec> = []
-  const groups = (model.boundaries ?? []).map((b) => ({
+  const groups = Array.map(model.boundaries ?? [], (b) => ({
     key: `boundaries/${b.id}`,
     id: b.id,
     element: b,
@@ -92,11 +96,11 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
     nodes.push({ ...node("useCases", u), shape, group: group(u.boundary) })
   }
   for (const d of model.data ?? []) {
-    const rows = Object.entries(d.json).map(([k, v]) => [k, show(v, true)])
+    const rows = Array.map(Record.toEntries(d.json), ([k, v]) => [k, show(v, true)])
     nodes.push({ ...node("data", d), shape: "box", sections: rows.length === 0 ? undefined : [rows] })
   }
   const relKeys = Part.keysOf(model.relationships, { key: "relationships", ends: ["from", "to"] })
-  const edges = model.relationships.flatMap((r, i): Array<Kit.EdgeSpec> => {
+  const edges = Array.flatMap(model.relationships, (r, i): Array<Kit.EdgeSpec> => {
     const id = relKeys[i] ?? ""
     const from = keys.get(r.from)
     const to = keys.get(r.to)
@@ -132,8 +136,9 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
 }
 
 /** The graph kit's forms, wide first: Mermaid draws a use case diagram left to right. */
-export const forms: ReadonlyArray<Fit.Form<UseCaseDiagram>> = /*#__PURE__*/ [1, 0, 2, 3].flatMap((i) =>
-  Kit.forms[i] ?? []
+export const forms: ReadonlyArray<Fit.Form<UseCaseDiagram>> = /*#__PURE__*/ Array.flatMap(
+  [1, 0, 2, 3],
+  (i) => Option.toArray(Array.get(Kit.forms, i))
 )
 
 export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
@@ -146,5 +151,8 @@ export const drawable: Diagram.Drawable<UseCaseDiagram> = {
   draws: Kit.DRAWS,
   // An awesome actor is a filled figure, under the look's rules.
   styles: (model) =>
-    (model.actors ?? []).flatMap((a) => (a.kind === "awesome" ? [[`actors/${a.id}`, { fill: "strong" }] as const] : []))
+    Array.flatMap(
+      model.actors ?? [],
+      (a) => (a.kind === "awesome" ? [[`actors/${a.id}`, { fill: "strong" }] as const] : [])
+    )
 }

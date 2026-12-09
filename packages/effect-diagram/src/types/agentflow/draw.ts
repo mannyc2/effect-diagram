@@ -12,6 +12,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import { counted } from "../../kit/Draw.ts"
 import * as Kit from "../../kit/Graph.ts"
@@ -28,17 +30,17 @@ const LINES = { sequence: ["solid", "arrow"], reference: ["dotted", "none"], fai
 
 /** Alt text: the title, the counts, and the flows. */
 export const describe = (model: AgentFlow): string => {
-  const flows = (model.flows ?? []).map((f) => f.label ?? f.id)
+  const flows = Array.map(model.flows ?? [], (f) => f.label ?? f.id)
   const head = model.title === undefined ? "An agent flow" : `${model.title}: an agent flow`
   const counts = `${counted(model.steps.length, "step", "steps")} and ${counted(model.lines.length, "line", "lines")}`
   return `${head} of ${counts}${
-    flows.length === 0 ? "" : ` in ${counted(flows.length, "flow", "flows")}: ${flows.join(", ")}`
+    flows.length === 0 ? "" : ` in ${counted(flows.length, "flow", "flows")}: ${Array.join(flows, ", ")}`
   }.`
 }
 
 export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
-  const flows = new Map((model.flows ?? []).map((f) => [f.id, f]))
-  const steps = new Map(model.steps.map((s) => [s.id, s]))
+  const flows = new Map(Array.map(model.flows ?? [], (f) => [f.id, f]))
+  const steps = new Map(Array.map(model.steps, (s) => [s.id, s]))
   const key = (id: string | undefined) => (id !== undefined && flows.has(id) ? `flows/${id}` : undefined)
   // The outermost collapsed flow among a flow and those round it.
   const hidden = (id: string | undefined): string | undefined => {
@@ -51,7 +53,7 @@ export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const omit = (at: string, why: string) => Kit.omit(problems, at, why)
   const held = new Map<string, number>()
-  const nodes = model.steps.flatMap((s): Array<Kit.NodeSpec> => {
+  const nodes = Array.flatMap(model.steps, (s): Array<Kit.NodeSpec> => {
     const box = hidden(s.flow)
     if (box === undefined) {
       const shape = SHAPES[s.kind ?? "task"]
@@ -75,11 +77,12 @@ export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
     return box !== undefined ? `flows/${box}` : steps.has(id) ? `steps/${id}` : key(id)
   }
   const keys = Part.keysOf(model.lines, { key: "lines", ends: ["from", "to"] })
-  const edges = model.lines.flatMap((l, i): Array<Kit.EdgeSpec> => {
+  const edges = Array.flatMap(model.lines, (l, i): Array<Kit.EdgeSpec> => {
     const [from, to, k = ""] = [end(l.from), end(l.to), keys[i]]
     if (from === undefined || to === undefined) omit(`/lines/${k}`, `the line ${k} names no part; it is not drawn`)
-    else if (from === to && from.startsWith("flows/")) omit(`/lines/${k}`, `the line ${k} is inside ${from.slice(6)}`)
-    else {
+    else if (from === to && String.startsWith(from, "flows/")) {
+      omit(`/lines/${k}`, `the line ${k} is inside ${String.slice(from, 6)}`)
+    } else {
       const [line, head] = LINES[l.kind ?? "sequence"]
       return [{ key: `lines/${k}`, id: k, element: l, from, to, label: l.label, line, head, tail: "none" }]
     }

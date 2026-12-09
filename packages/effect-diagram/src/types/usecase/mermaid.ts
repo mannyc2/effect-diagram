@@ -3,8 +3,11 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import type * as Look from "../../Look.ts"
@@ -41,7 +44,7 @@ const REL = /*#__PURE__*/ new RegExp(
 const JSON_OBJECT = /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.Record(Schema.String, Schema.Json))
 const ENDS: Readonly<Record<string, End>> = { ">": "arrow", "<": "arrow", o: "circle", x: "cross" }
 const META = { actor: ["hollow", "awesome", "business", "icon"], use: ["business"], bound: ["package"] } as const
-const idOf = (raw: string) => R.idOf(raw.trim(), "usecase")
+const idOf = (raw: string) => R.idOf(String.trim(raw), "usecase")
 
 const named = (s: State, cx: Cx, raw: string): Nd => {
   const { id, label } = idOf(raw)
@@ -66,12 +69,12 @@ const dress = (cx: Cx, p: Nd | Bound, of: keyof typeof META, meta = "", stereo?:
       )}
   }
   if (stereo) Object.assign(p, { stereotype: stereo })
-  for (const c of classes?.split(",") ?? []) R.classify(p, c)
+  if (classes !== undefined) { for (const c of String.split(classes, ",")) R.classify(p, c) }
 }
 
 const declare = (s: State, cx: Cx, text: string, actor: boolean): void => {
-  const hit = DECL.exec(text.trim())
-  if (hit === null) return void R.expected(cx, `a name, found "${text}"`)
+  const hit = DECL.exec(String.trim(text))
+  if (hit === null) return R.expected(cx, `a name, found "${text}"`)
   const [, raw = "", round, square, meta, s1, classes, s2] = hit
   const n = named(s, cx, raw)
   const said = round ?? square
@@ -98,32 +101,35 @@ const readRel = (s: State, r: RegExpExecArray, cx: Cx): Rel => {
 
 const stmt = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
   const r = REL.exec(text)
-  if (r !== null) return void cx.track("relationships", s.links.push(readRel(s, r, cx)) - 1)
+  if (r !== null) {
+    cx.track("relationships", s.links.push(readRel(s, r, cx)) - 1)
+    return
+  }
   const [, id = "", meta = ""] = /^([\w.]+)@\{([^}]*)\}$/.exec(text) ?? []
   const b = s.bounds.get(id)
   if (b !== undefined) return dress(cx, b, "bound", meta)
   const n = s.nodes.get(id)
   if (n !== undefined) return dress(cx, n, n.actor === true ? "actor" : "use", meta)
-  if (s.links.some((l) => l.id === id)) {
-    return R.lossy(cx, `${[...R.metaOf(meta).keys()].join(", ")} on ${id} is not kept`)
+  if (Array.some(s.links, (l) => l.id === id)) {
+    return R.lossy(cx, `${Array.join([...R.metaOf(meta).keys()], ", ")} on ${id} is not kept`)
   }
   declare(s, cx, text, false)
 })
 
 const json = /*#__PURE__*/ R.rest<State>("json", (s, t, cx) => {
-  const hit = /^([\w.]+)\s*@(\{[\s\S]*\})\s*(?::::\s*([\w,-]+))?$/.exec(t.trim())
+  const hit = /^([\w.]+)\s*@(\{[\s\S]*\})\s*(?::::\s*([\w,-]+))?$/.exec(String.trim(t))
   if (hit === null) return R.expected(cx, "json Id@{ ... }")
   const [, id = "", body = "", classes] = hit
-  const r = Schema.decodeUnknownResult(JSON_OBJECT)(body)
+  const r = Schema.decodeResult(JSON_OBJECT)(body)
   if (Result.isFailure(r)) return R.expected(cx, `a JSON object after ${id}@`)
   const d: Dat = { id, json: r.success }
   s.data.set(id, d)
   s.spans.set(`d:${id}`, cx.span)
-  for (const c of classes?.split(",") ?? []) R.classify(d, c)
+  if (classes !== undefined) { for (const c of String.split(classes, ",")) R.classify(d, c) }
 })
 
 const note = /*#__PURE__*/ R.rest<State>("note for", (s, t, cx) => {
-  const hit = /^("[^"]*"|[\w.]+)\s+([\s\S]+)$/.exec(t.trim())
+  const hit = /^("[^"]*"|[\w.]+)\s+([\s\S]+)$/.exec(String.trim(t))
   if (hit === null) return R.expected(cx, "note for Id \"text\"")
   const [, target = "", text = ""] = hit
   cx.track("notes", s.notes.push({ id: `note${s.notes.length}`, text: R.clean(text), for: idOf(target).id }) - 1)
@@ -131,7 +137,7 @@ const note = /*#__PURE__*/ R.rest<State>("note for", (s, t, cx) => {
 
 const boundary: Grammar.Block<State> = {
   open: /*#__PURE__*/ R.rest<State>("systemBoundary", (s, rest, cx) => {
-    const hit = DECL.exec(rest.trim())
+    const hit = DECL.exec(String.trim(rest))
     if (hit === null) return R.expected(cx, "a boundary's name")
     const [, raw = "", round, square, meta, s1, classes] = hit
     const { id, label } = idOf(raw)
@@ -145,9 +151,9 @@ const boundary: Grammar.Block<State> = {
 }
 
 const finish = (s: State, cx: Cx): Model => {
-  const all = [...s.nodes.values()].filter((n) => !s.data.has(n.id) && !s.bounds.has(n.id))
-  const actors = all.filter((n) => n.actor).map(({ actor: _, shape: __, ...a }) => a)
-  const useCases = all.filter((n) => n.actor !== true).map(({ actor: _, kind: __, icon: ___, ...u }) => u)
+  const all = Array.filter([...s.nodes.values()], (n) => !s.data.has(n.id) && !s.bounds.has(n.id))
+  const actors = Array.map(Array.filter(all, (n) => n.actor === true), ({ actor: _, shape: __, ...a }) => a)
+  const useCases = Array.map(Array.filter(all, (n) => n.actor !== true), ({ actor: _, kind: __, icon: ___, ...u }) => u)
   const boundaries = [...s.bounds.values()]
   const data = [...s.data.values()]
   const keyOf = (id: string) =>
@@ -159,7 +165,10 @@ const finish = (s: State, cx: Cx): Model => {
       ["relationships", s.links]
     ], id)
   R.applyStyles(cx, s.styled, s.rules, keyOf)
-  const notes = s.notes.map((n) => (n.for !== undefined && keyOf(n.for) === undefined ? { id: n.id, text: n.text } : n))
+  const notes = Array.map(
+    s.notes,
+    (n) => (n.for !== undefined && keyOf(n.for) === undefined ? { id: n.id, text: n.text } : n)
+  )
   R.flushSpans(cx, "actors", actors, (a) => s.spans.get(`n:${a.id}`))
   R.flushSpans(cx, "useCases", useCases, (u) => s.spans.get(`n:${u.id}`))
   R.flushSpans(cx, "boundaries", boundaries, (b) => s.spans.get(`b:${b.id}`))
@@ -191,15 +200,17 @@ const decl = (p: Decl & { readonly id: string; readonly business?: boolean | und
   const said = p.label ?? (p.shape === "rect" ? p.id : undefined)
   const label = said === undefined ? "" : box ? `[${R.quote(said)}]` : `(${R.quote(said)})`
   return `${nameOf(p.id)}${label}${R.formatMeta({}, first)}` +
-    `${p.stereotype ? ` <<${p.stereotype}>>` : ""}${p.class ? `:::${p.class.replace(/ /g, ",")}` : ""}`
+    `${p.stereotype ? ` <<${p.stereotype}>>` : ""}${p.class ? `:::${String.replace(p.class, / /g, ",")}` : ""}`
 }
 
 const lineOf = (m: Model) => (r: Look.Rule) => {
-  const ids = new Set([...(m.actors ?? []), ...m.useCases, ...(m.boundaries ?? []), ...(m.data ?? [])].map((p) => p.id))
+  const ids = new Set(
+    Array.map([...(m.actors ?? []), ...m.useCases, ...(m.boundaries ?? []), ...(m.data ?? [])], (p) => p.id)
+  )
   for (const l of m.relationships) if (l.id !== undefined) ids.add(l.id)
   const [key = ""] = r.when.ids ?? []
-  const at = key.indexOf("/")
-  return R.ruleLine(r, (at < 0 ? "" : key.slice(0, at)) || "useCases", (id) => ids.has(id))
+  const coll = Option.match(String.indexOf(key, "/"), { onNone: () => "", onSome: (at) => String.slice(key, 0, at) })
+  return R.ruleLine(r, coll || "useCases", (id) => ids.has(id))
 }
 
 const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
@@ -214,7 +225,7 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
     for (const b of m.boundaries ?? []) w.block(`systemBoundary ${decl(b, true)}`, () => emitParts(b.id), "end")
     for (const d of m.data ?? []) {
       const encoded = Schema.encodeUnknownResult(JSON_OBJECT)(d.json)
-      const cls = d.class ? `:::${d.class.replace(/ /g, ",")}` : ""
+      const cls = d.class ? `:::${String.replace(d.class, / /g, ",")}` : ""
       w.line(`json ${nameOf(d.id)}@${Result.isSuccess(encoded) ? encoded.success : "{}"}${cls}`)
     }
     for (const n of m.notes ?? []) {
@@ -229,12 +240,12 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
         }
         return w.line(`${from} ${at}..> : ${r.type} ${to}`)
       }
-      const dashes = "-".repeat(1 + (r.length ?? 1))
+      const dashes = String.repeat("-", 1 + (r.length ?? 1))
       const head = r.type === "generalization" ? "|>" : HEADS[r.head ?? "arrow"]
       const line = r.label === undefined ? dashes : `-- ${R.quote(r.label)} ${dashes}`
       w.line(`${from} ${at}${TAILS[r.tail ?? "none"]}${line}${head} ${to}`)
     }
-    m.relationships.forEach(emitRel)
+    Array.forEach(m.relationships, emitRel)
     R.emitClasses(m.relationships, w.line)
     for (const l of R.carry(m.look, lineOf(m)).lines) w.line(l)
   })
@@ -251,8 +262,10 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
     note,
     /*#__PURE__*/ R.classDefLine("useCases", (s) => s.rules),
     /*#__PURE__*/ R.classLine((s, id, name) => {
-      const p = s.nodes.get(id) ?? s.bounds.get(id) ?? s.data.get(id) ?? s.links.find((l) => l.id === id)
-      if (p !== undefined) R.classify(p, name)
+      const p = s.nodes.get(id) ?? s.bounds.get(id) ?? s.data.get(id)
+      if (p !== undefined) return R.classify(p, name)
+      const link = Array.findFirst(s.links, (l) => l.id === id)
+      if (Option.isSome(link)) R.classify(link.value, name)
     }),
     /*#__PURE__*/ R.deferStyle((s) => s.styled),
     /*#__PURE__*/ R.accTitle(),

@@ -3,6 +3,8 @@
  * Internal: the package exports `drawing` from `draw.ts`, not this module. The kit's spec carries the type's name, so
  * a look rule's `type` selector picks the type drawn.
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -20,7 +22,7 @@ const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 export const describe = (model: Flowchart): string => {
   const head = model.title === undefined ? "A flowchart" : `${model.title}: a flowchart`
   const groups = model.groups?.length ?? 0
-  const first = model.nodes.slice(0, 4).map((n) => n.label ?? n.id).join("; ")
+  const first = Array.join(Array.map(model.nodes.slice(0, 4), (n) => n.label ?? n.id), "; ")
   const counts = `${counted(model.nodes.length, "step", "steps")} and ${counted(model.edges.length, "line", "lines")}${
     groups > 0 ? ` in ${counted(groups, "group", "groups")}` : ""
   }`
@@ -66,7 +68,7 @@ export const needsOf =
 /** What the attempt's `needs` measured, when it measured this spec in a context of the same members. */
 export const known = (spec: Kit.Spec, context: Diagram.Context): Kit.Prepared | undefined => {
   const m = measures.get(context.settings)
-  const same = m?.spec === spec && Object.entries(context).every(([k, v]) => Reflect.get(m.context, k) === v)
+  const same = m?.spec === spec && Array.every(Record.toEntries(context), ([k, v]) => Reflect.get(m.context, k) === v)
   return same ? m.p : undefined
 }
 
@@ -78,11 +80,11 @@ let last: { model: Flowchart; type: string; spec: Kit.Spec; problems: Array<Prob
 const specOf = (type: string, model: Flowchart) => {
   if (last?.model === model && last.type === type) return last
   const problems: Array<Problem.Problem> = []
-  const groupIds = new Set((model.groups ?? []).map((g) => g.id))
-  const nodeIds = new Set(model.nodes.map((n) => n.id))
+  const groupIds = new Set(Array.map(model.groups ?? [], (g) => g.id))
+  const nodeIds = new Set(Array.map(model.nodes, (n) => n.id))
   const end = (id: string) => (nodeIds.has(id) ? `nodes/${id}` : groupIds.has(id) ? `groups/${id}` : undefined)
   const keys = Part.keysOf(model.edges, EDGES)
-  const edges = model.edges.flatMap((e, i): Array<Kit.EdgeSpec> => {
+  const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const [from, to] = [end(e.from), end(e.to)]
     if (from !== undefined && to !== undefined) {
       const { head = "arrow", line = "solid", tail = "none" } = e
@@ -119,7 +121,7 @@ const specOf = (type: string, model: Flowchart) => {
     type,
     title: model.title,
     description: model.description ?? describe(model),
-    nodes: model.nodes.map((n) => ({
+    nodes: Array.map(model.nodes, (n) => ({
       key: `nodes/${n.id}`,
       id: n.id,
       element: n,
@@ -129,7 +131,7 @@ const specOf = (type: string, model: Flowchart) => {
       link: n.link
     })),
     edges,
-    groups: (model.groups ?? []).map((g) => ({
+    groups: Array.map(model.groups ?? [], (g) => ({
       key: `groups/${g.id}`,
       id: g.id,
       element: g,

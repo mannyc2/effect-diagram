@@ -13,6 +13,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
@@ -35,15 +36,15 @@ export const describe = (model: StateDiagram): string =>
     `${counted(model.states.length, "state", "states")} and ${
       counted(model.transitions.length, "transition", "transitions")
     }`,
-    model.states.filter((s) => s.kind === undefined)
+    Array.filter(model.states, (s) => s.kind === undefined)
   )
 
-const heldOf = (model: StateDiagram, ids = new Set(model.states.map((s) => s.id))) =>
-  new Set(model.states.flatMap((s) => (s.parent !== undefined && ids.has(s.parent) ? [s.parent] : [])))
+const heldOf = (model: StateDiagram, ids = new Set(Array.map(model.states, (s) => s.id))) =>
+  new Set(Array.flatMap(model.states, (s) => (s.parent !== undefined && ids.has(s.parent) ? [s.parent] : [])))
 
 export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
-  const ids = new Set(model.states.map((s) => s.id))
+  const ids = new Set(Array.map(model.states, (s) => s.id))
   const held = heldOf(model, ids)
   const group = (p: string | undefined) => (p !== undefined && held.has(p) ? `states/${p}` : undefined)
   const nodes: Array<Kit.NodeSpec> = []
@@ -61,11 +62,11 @@ export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
       link: s.link,
       label: kind === undefined || kind === "region" ? s.label ?? s.id : "",
       shape: SHAPES[kind ?? ""] ?? "round",
-      ...(s.details !== undefined && kind === undefined && { sections: [s.details.map((d) => [d])] })
+      ...(s.details !== undefined && kind === undefined && { sections: [Array.map(s.details, (d) => [d])] })
     })
   }
   const keys = Part.keysOf(model.transitions, { key: "transitions", ends: ["from", "to"] })
-  const edges = model.transitions.flatMap((t, i): Array<Kit.EdgeSpec> => {
+  const edges = Array.flatMap(model.transitions, (t, i): Array<Kit.EdgeSpec> => {
     const id = keys[i] ?? ""
     if (!ids.has(t.from) || !ids.has(t.to)) {
       return Kit.missingEnd(problems, "transitions", id, !ids.has(t.from), "transition", "state")
@@ -99,8 +100,9 @@ export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 /** A fork and a join are filled bars, under the look's rules. */
 const styles = (model: StateDiagram) => {
   const held = heldOf(model)
-  return model.states.flatMap((s) =>
-    !held.has(s.id) && (s.kind === "fork" || s.kind === "join") ? [[`states/${s.id}`, BAR] as const] : []
+  return Array.flatMap(
+    model.states,
+    (s) => !held.has(s.id) && (s.kind === "fork" || s.kind === "join") ? [[`states/${s.id}`, BAR] as const] : []
   )
 }
 const BAR: Look.Style = { fill: "strong", stroke: "strong" }

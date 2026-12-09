@@ -3,6 +3,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import type * as Look from "../../Look.ts"
@@ -34,15 +38,20 @@ const CLASSED = /^("[^"]*"|\w[^:,{<>=\-"]*?)\s*:::\s*(.+)$/
 const KEYWORD =
   /^(\w+requirement|requirement(diagram)?|designconstraint|element|id|text|risk|verifymethod|type|docref|low|medium|high|analysis|demonstration|inspection|test|contains|copies|derives|satisfies|verifies|refines|traces|style|classdef|class|title)$/i
 
-const idOf = (raw: string) => R.idOf(raw.trim(), "requirement")
+const idOf = (raw: string) => R.idOf(String.trim(raw), "requirement")
 const nameOf = (id: string) => (/^\w+$/.test(id) && !KEYWORD.test(id) ? id : `"${id}"`)
-const wordOf = (k: Kind | undefined) => Object.keys(KINDS).find((w) => KINDS[w] === k) ?? "requirement"
+const wordOf = (k: Kind | undefined) =>
+  Option.getOrElse(Array.findFirst(Record.keys(KINDS), (w) => KINDS[w] === k), () => "requirement")
+/** The word of `list` that `word` is, in any case; else the line fails. */
 const oneOf = <A extends string>(list: ReadonlyArray<A>, word: string, what: string, cx: Cx): A | undefined =>
-  list.find((w) => w === word.toLowerCase()) ?? R.expected(cx, `${what}, found "${word}"`)
+  Option.getOrElse(
+    Array.findFirst(list, (w) => w === String.toLowerCase(word)),
+    () => R.expected(cx, `${what}, found "${word}"`)
+  )
 const classify = (s: State, ids: string, names: string): void => {
-  for (const id of ids.split(",").map((raw) => idOf(raw).id)) {
+  for (const id of Array.map(String.split(ids, ","), (raw) => idOf(raw).id)) {
     const p = s.reqs.get(id) ?? s.els.get(id)
-    if (p) { for (const name of names.split(",")) R.classify(p, name.trim()) }
+    if (p) { for (const name of String.split(names, ",")) R.classify(p, String.trim(name)) }
   }
 }
 const lineOf = (m: Model) => (r: Look.Rule) =>
@@ -76,16 +85,16 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
       R.direction((s, d) => void (s.way = d)),
       R.classDefLine("requirements", (s) => s.rules),
       R.rest("style", (s, t, cx) => {
-        const [ids = "", ...css] = t.trim().split(/\s+/)
-        const set = R.styleOf(css.join(" "), cx)
-        for (const { id } of ids.split(",").map((raw) => idOf(raw.trim()))) {
+        const [ids, ...css] = String.split(String.trim(t), /\s+/)
+        const set = R.styleOf(Array.join(css, " "), cx)
+        for (const { id } of Array.map(String.split(ids, ","), (raw) => idOf(String.trim(raw)))) {
           const coll = s.reqs.has(id) ? "requirements" : s.els.has(id) ? "elements" : undefined
           if (!coll) break
           s.rules.push({ when: { ids: [`${coll}/${id}`] }, set })
         }
       }),
       R.rest("class", (s, t) => {
-        const [ids = "", names = ""] = t.trim().split(/\s+/)
+        const [ids, names = ""] = String.split(String.trim(t), /\s+/)
         classify(s, ids, names)
       }),
       R.accTitle(),
@@ -96,7 +105,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
           const hit = CLASSED.exec(text)
           return hit
             ? classify(s, hit[1] ?? "", hit[2] ?? "")
-            : R.expected(cx, `a relation, found "${text.slice(0, 32)}"`)
+            : R.expected(cx, `a relation, found "${String.slice(text, 0, 32)}"`)
         }
         const [, a = "", ahead, back, b = ""] = r
         const type = oneOf(TYPES, ahead ?? back ?? "", "a relation", cx)
@@ -111,12 +120,12 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
     blocks: [{
       open: {
         pattern: "{kind:Word} {rest:Rest}{",
-        slots: { kind: { _tag: "Word", of: Object.keys(KINDS).concat("element") } },
+        slots: { kind: { _tag: "Word", of: Record.keys(KINDS).concat("element") } },
         read: (s, v, cx) => {
-          const hit = /^("[^"]*"|[^:]+?)\s*(?::::\s*(.+))?$/.exec(String(v["rest"]).trim())
+          const hit = /^("[^"]*"|[^:]+?)\s*(?::::\s*(.+))?$/.exec(String.trim(globalThis.String(v["rest"])))
           if (!hit) return R.expected(cx, "a name before `{`")
           const { id, label } = idOf(hit[1] ?? "")
-          const [kind, at] = [KINDS[String(v["kind"])], label === undefined ? { id } : { id, label }]
+          const [kind, at] = [KINDS[globalThis.String(v["kind"])], label === undefined ? { id } : { id, label }]
           if (kind === undefined) R.ensure(s.els, id, () => at, s.spans, cx.span, `e:${id}`)
           else {R.ensure(
               s.reqs,
@@ -136,7 +145,11 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
         slots: { k: { _tag: "Word", of: ["id", "text", "risk", "verifymethod", "type", "docref"] } },
         read: (s, v, cx) => {
           const at = cx.blocks.at(-1)?.state ?? {}
-          const [k, said, id] = [String(v["k"]), R.clean(String(v["v"])), String(at["id"])]
+          const [k, said, id] = [
+            globalThis.String(v["k"]),
+            R.clean(globalThis.String(v["v"])),
+            globalThis.String(at["id"])
+          ]
           const bad = (what: string) => R.expected(cx, `a field of ${what}, found "${k}"`)
           if (at["el"] === true) {
             const e = s.els.get(id)
@@ -171,7 +184,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
     write: (m, w, report) =>
       w.block("requirementDiagram", () => {
         const head = (p: { readonly id: string; readonly label?: string | undefined }) => {
-          const back = p.label !== undefined && !p.label.includes("\"") && idOf(p.label).id === p.id
+          const back = p.label !== undefined && !String.includes(p.label, "\"") && idOf(p.label).id === p.id
           if (p.label !== undefined && !back) R.lossy({ report }, `the label of ${p.id} is not kept`)
           return back ? `"${p.label}"` : nameOf(p.id)
         }
@@ -194,7 +207,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
           w.line(`${nameOf(r.from)} - ${r.type} -> ${nameOf(r.to)}`)
         }
         for (const p of [...m.requirements, ...(m.elements ?? [])]) {
-          if (p.class !== undefined) w.line(`class ${nameOf(p.id)} ${p.class.split(" ").join(",")}`)
+          if (p.class !== undefined) w.line(`class ${nameOf(p.id)} ${Array.join(String.split(p.class, " "), ",")}`)
         }
         for (const l of R.carry(m.look, lineOf(m)).lines) w.line(l)
       })

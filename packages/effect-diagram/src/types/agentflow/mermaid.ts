@@ -3,7 +3,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import type * as Layout from "../../Layout.ts"
@@ -65,7 +68,7 @@ const declare = (
       } else p.meta = { ...p.meta, [k]: v }
     }
   }
-  for (const c of classes?.split(",") ?? []) R.classify(p, c)
+  if (classes !== undefined) { for (const c of String.split(classes, ",")) R.classify(p, c) }
   return id
 }
 
@@ -73,27 +76,33 @@ const link = (from: string, arrow: string, id?: string, said?: string): Line => 
   from,
   to: "",
   ...(id === undefined ? {} : { id }),
-  ...(arrow.endsWith("x") ? { kind: "failure" as const } : /[>o]$/.test(arrow) ? {} : { kind: "reference" as const }),
+  ...(String.endsWith(arrow, "x")
+    ? { kind: "failure" as const }
+    : /[>o]$/.test(arrow)
+    ? {}
+    : { kind: "reference" as const }),
   ...(said === undefined ? {} : { label: R.clean(said) })
 })
 
 const stmt = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
   const [, id = "", meta] = /^\s*(\w+)@\{([^}]*)\}\s*$/.exec(text) ?? []
-  if (meta !== undefined && !s.flows.has(id) && !s.steps.has(id) && s.lines.some((l) => l.id === id)) {
-    return R.lossy(cx, `${[...R.metaOf(meta).keys()].join(", ")} on the line ${id} is not kept`)
+  if (meta !== undefined && !s.flows.has(id) && !s.steps.has(id) && Array.some(s.lines, (l) => l.id === id)) {
+    return R.lossy(cx, `${Array.join([...R.metaOf(meta).keys()], ", ")} on the line ${id} is not kept`)
   }
   let [cur, at]: [Line | undefined, number] = [undefined, 0]
   do {
     LINK.lastIndex = at
     const hit = LINK.exec(text)
-    if (hit === null) return R.expected(cx, `a step, found "${text.slice(at).trim()}"`)
+    if (hit === null) return R.expected(cx, `a step, found "${String.trim(String.slice(text, at))}"`)
     const [, raw = "", label, m, classes, lid, said, arrow, piped] = hit
     const name = declare(s, cx, raw, label, m, classes)
     if (cur !== undefined) cx.track("lines", s.lines.push({ ...cur, to: name }) - 1)
     cur = arrow === undefined ? undefined : link(name, arrow, lid, said ?? piped)
     at = LINK.lastIndex
   } while (cur !== undefined)
-  if (text.slice(at).trim() !== "") R.expected(cx, `a line, found "${text.slice(at).trim()}"`)
+  if (String.trim(String.slice(text, at)) !== "") {
+    R.expected(cx, `a line, found "${String.trim(String.slice(text, at))}"`)
+  }
 })
 
 const openFlow = (s: State, cx: Cx, id: string, shared?: true): string => {
@@ -125,7 +134,11 @@ const flowBlock: Grammar.Block<State> = {
 const globalBlock: Grammar.Block<State> = {
   open: {
     pattern: "global",
-    read: (s, _, cx) => void openFlow(s, cx, [...s.flows.values()].find((f) => f.shared)?.id ?? "global", true)
+    read: (s, _, cx) => {
+      // Every `global` block opens the one shared flow.
+      const shared = Array.findFirst([...s.flows.values()], (f) => f.shared === true)
+      openFlow(s, cx, Option.match(shared, { onNone: () => "global", onSome: (f) => f.id }), true)
+    }
   },
   close: "end",
   closed
@@ -136,7 +149,7 @@ const keyOf = (m: Pick<Model, "steps" | "flows" | "lines">, id: string) =>
 
 const finish = (s: State, cx: Cx): Model => {
   const flows = [...s.flows.values()]
-  const steps = [...s.steps.values()].flatMap((p): Array<Step> => {
+  const steps = Array.flatMap([...s.steps.values()], (p): Array<Step> => {
     const flow = s.owner.get(p.id)
     return s.flows.has(p.id) ? [] : flow === undefined ? [p] : [{ ...p, flow }]
   })
@@ -169,14 +182,14 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
       if (!ID.test(p.id)) R.unsupported(report, `the id ${p.id} does not read back in Mermaid`)
     }
     const emitStep = (p: Model["steps"][number]) => {
-      if (flows.some((f) => f.id === p.id)) R.unsupported(report, `the step ${p.id} shares its id with a flow`)
+      if (Array.some(flows, (f) => f.id === p.id)) R.unsupported(report, `the step ${p.id} shares its id with a flow`)
       if (p.kind !== "connector") {
         return w.line(`${p.id}${label(p)}${R.formatMeta(p.meta, p.kind ? [`shape: ${p.kind}`] : [])}`)
       }
       w.line(`connector ${p.id}${label(p)}`)
       if (p.meta !== undefined) w.line(`${p.id}${R.formatMeta(p.meta)}`)
     }
-    m.steps.forEach(emitStep)
+    Array.forEach(m.steps, emitStep)
     const order: Array<string> = []
     const emitTree = (parent?: string): void => {
       for (const f of flows) {
@@ -193,7 +206,9 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
       }
     }
     emitTree()
-    if (order.join(" ") !== flows.map((f) => f.id).join(" ")) R.lossy({ report }, "flows are written as a tree")
+    if (Array.join(order, " ") !== Array.join(Array.map(flows, (f) => f.id), " ")) {
+      R.lossy({ report }, "flows are written as a tree")
+    }
     for (const f of flows) {
       const said = R.formatMeta(f.meta, f.collapsed === true ? ["view: \"collapsed\""] : [])
       if (said !== "") w.line(`${f.id}${said}`)
@@ -236,8 +251,10 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
     }),
     /*#__PURE__*/ R.classDefLine("steps", (s) => s.rules),
     /*#__PURE__*/ R.classLine((s, id, name) => {
-      const p = s.flows.get(id) ?? s.steps.get(id) ?? s.lines.find((l) => l.id === id)
-      if (p !== undefined) R.classify(p, name)
+      const p = s.flows.get(id) ?? s.steps.get(id)
+      if (p !== undefined) return R.classify(p, name)
+      const line = Array.findFirst(s.lines, (l) => l.id === id)
+      if (Option.isSome(line)) R.classify(line.value, name)
     }),
     /*#__PURE__*/ R.deferStyle((s) => s.styled),
     /*#__PURE__*/ R.skipLine("click"),
@@ -251,7 +268,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
   readFront: (m, path, value) => {
     const at = /^config\.agentflow\.(node|rank)Spacing$/.exec(path)?.[1]
     if (at === undefined || typeof value !== "number") return undefined
-    return { ...m, layout: { ...m.layout, spacing: { ...m.layout?.spacing, [at]: value } } }
+    const layout: Layout.Settings = m.layout ?? {}
+    return { ...m, layout: { ...layout, spacing: { ...layout.spacing, [at]: value } } }
   },
   writeFront: (m) => {
     const dirs = R.groupDirs(m.layout?.rules, m.flows)

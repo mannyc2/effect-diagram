@@ -3,6 +3,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import type * as Layout from "../../Layout.ts"
@@ -43,42 +47,46 @@ const TAIL: Readonly<Record<string, End>> = { "<|": "triangle", "*": "filled-dia
 const HEAD: Readonly<Record<string, End>> = { "|>": "triangle", "*": "filled-diamond", o: "diamond", ">": "arrow" }
 
 const named = (raw: string): { readonly id: string; readonly label?: string } => {
-  if (!raw.startsWith("`")) return { id: raw }
-  const text = raw.slice(1, -1)
-  const id = text.replace(/[^\p{L}\p{N}_.-]+/gu, "_").replace(/^[_.-]+|_+$/g, "") || "class"
+  if (!String.startsWith(raw, "`")) return { id: raw }
+  const text = String.slice(raw, 1, -1)
+  const id = String.replace(String.replace(text, /[^\p{L}\p{N}_.-]+/gu, "_"), /^[_.-]+|_+$/g, "") || "class"
   return id === text ? { id } : { id, label: text }
 }
+
+/** The id of the innermost namespace open among the first `open` blocks. */
+const spaceIn = (cx: Cx, open: number): Option.Option<string> =>
+  Option.flatMap(
+    Array.findLast(cx.blocks, (b, i) => b.block === spaceBlock && i < open),
+    (b) => Option.liftPredicate(b.state["id"], Predicate.isString)
+  )
 
 const classOf = (s: State, raw: string, cx: Cx): Cls => {
   const { id, label } = named(raw)
   return R.ensure(
     s.classes,
     id,
-    () => {
-      const space = cx.blocks.findLast((b) => b.block === spaceBlock)?.state["id"]
-      return {
-        id,
-        ...(label === undefined ? {} : { label }),
-        ...(typeof space === "string" ? { namespace: space } : {})
-      }
-    },
+    () => ({
+      id,
+      ...(label === undefined ? {} : { label }),
+      ...Option.match(spaceIn(cx, cx.blocks.length), { onNone: () => ({}), onSome: (namespace) => ({ namespace }) })
+    }),
     s.spans,
     cx.span,
     `c:${id}`
   )
 }
 
-const annotate = (c: Cls, word: string) => void (c.annotations = [...(c.annotations ?? []), word.trim()])
+const annotate = (c: Cls, word: string) => void (c.annotations = [...(c.annotations ?? []), String.trim(word)])
 const member = (c: Cls, text: string) => {
-  const t = text.trim()
+  const t = String.trim(text)
   const ann = /^<<(.+)>>$/.exec(t)
   if (ann?.[1] !== undefined) annotate(c, ann[1])
   else if (t !== "") c.members = [...(c.members ?? []), t]
 }
 
 const declare = (s: State, text: string, cx: Cx): Cls | undefined => {
-  const d = DECLARE.exec(text.trim())
-  if (d === null) return R.expected(cx, `a class name, found "${text.trim().slice(0, 24)}"`)
+  const d = DECLARE.exec(String.trim(text))
+  if (d === null) return R.expected(cx, `a class name, found "${String.slice(String.trim(text), 0, 24)}"`)
   const c = classOf(s, d[1] ?? "", cx)
   if (d[2] !== undefined) c.generic = d[2]
   if (d[3] !== undefined) c.label = R.clean(d[3])
@@ -103,7 +111,7 @@ const addRelation = (s: State, r: RegExpExecArray, cx: Grammar.Context<State>): 
   if (HEAD[head] !== undefined) e.head = HEAD[head]
   if (TAIL[tail] !== undefined) e.tail = TAIL[tail]
   if (line === "..") e.line = "dashed"
-  if (label?.trim()) e.label = R.clean(label)
+  if (label !== undefined && String.trim(label) !== "") e.label = R.clean(label)
   if (fromLabel !== undefined) e.fromLabel = R.clean(fromLabel)
   if (toLabel !== undefined) e.toLabel = R.clean(toLabel)
   cx.track("relations", s.relations.push(e) - 1)
@@ -116,13 +124,13 @@ const stmt = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
   if (m !== null) return member(classOf(s, m[1] ?? "", cx), m[2] ?? "")
   const a = ANNOTATION.exec(text)
   if (a !== null) return annotate(classOf(s, a[2] ?? "", cx), a[1] ?? "")
-  R.expected(cx, `a relation, a class or a member, found "${text.slice(0, 32)}"`)
+  R.expected(cx, `a relation, a class or a member, found "${String.slice(text, 0, 32)}"`)
 })
 
-const words = (t: string): Array<string> => t.match(/"[^"]*"|\S+/g) ?? []
+const words = (t: string): Array<string> => Option.getOrElse(String.match(t, /"[^"]*"|\S+/g), () => [])
 
 const note = /*#__PURE__*/ R.rest<State>("note", (s, t, cx) => {
-  const f = /^for\s+(\S+)\s+([\s\S]+)$/.exec(t.trim())
+  const f = /^for\s+(\S+)\s+([\s\S]+)$/.exec(String.trim(t))
   const n: Note = { id: `note${s.notes.length}`, text: R.clean(f?.[2] ?? t) }
   if (f?.[1] !== undefined) n.for = classOf(s, f[1], cx).id
   cx.track("notes", s.notes.push(n) - 1)
@@ -134,14 +142,14 @@ const link = (word: string) =>
     if (word === "click" && more[0] !== "href") return R.lossy(cx, `the click on ${name} calls a function`)
     if (word === "click") more.shift()
     const url = more.shift() ?? ""
-    if (word === "callback" || !url.startsWith("\"")) return R.lossy(cx, `the callback on ${name} is not kept`)
+    if (word === "callback" || !String.startsWith(url, "\"")) return R.lossy(cx, `the callback on ${name} is not kept`)
     classOf(s, name, cx).link = R.clean(url)
-    if (more.length > 0) R.lossy(cx, `the link's ${more.join(" ")} (tooltip or target) is not kept`)
+    if (more.length > 0) R.lossy(cx, `the link's ${Array.join(more, " ")} (tooltip or target) is not kept`)
   })
 
 const cssClass = /*#__PURE__*/ R.rest<State>("cssClass", (s, t, cx) => {
   const [ids = "", name = ""] = words(t)
-  for (const id of R.clean(ids).split(",")) R.classify(classOf(s, id.trim(), cx), name)
+  for (const id of String.split(R.clean(ids), ",")) R.classify(classOf(s, String.trim(id), cx), name)
 })
 
 const memberLine: Grammar.Pattern<State> = {
@@ -149,7 +157,7 @@ const memberLine: Grammar.Pattern<State> = {
   read: (s, v, cx) => {
     const id = cx.blocks.at(-1)?.state["id"]
     const c = typeof id === "string" ? s.classes.get(id) : undefined
-    if (c !== undefined) member(c, String(v["m"]))
+    if (c !== undefined) member(c, globalThis.String(v["m"]))
   }
 }
 
@@ -157,7 +165,7 @@ const bodyBlock: Grammar.Block<State> = {
   open: {
     pattern: "class {rest:Rest}{",
     read: (s, v, cx) => {
-      const c = declare(s, String(v["rest"]), cx)
+      const c = declare(s, globalThis.String(v["rest"]), cx)
       if (c !== undefined) Object.assign(cx.blocks.at(-1)?.state ?? {}, { id: c.id })
     }
   },
@@ -169,12 +177,11 @@ const spaceBlock: Grammar.Block<State> = {
   open: {
     pattern: "namespace {rest:Rest}{",
     read: (s, v, cx) => {
-      const hit = /^([^\s[]+)\s*(?:\[\s*("[^"]*"|[^\]]*?)\s*\])?\s*$/.exec(String(v["rest"]).trim())
+      const hit = /^([^\s[]+)\s*(?:\[\s*("[^"]*"|[^\]]*?)\s*\])?\s*$/.exec(String.trim(globalThis.String(v["rest"])))
       if (hit === null) return R.expected(cx, "a namespace name")
       const [, name = "", label] = hit
-      const outer = cx.blocks.findLast((b, i) => b.block === spaceBlock && i < cx.blocks.length - 1)?.state["id"]
-      let id = typeof outer === "string" ? outer : ""
-      for (const part of name.split(".")) {
+      let id = Option.getOrElse(spaceIn(cx, cx.blocks.length - 1), () => "")
+      for (const part of String.split(name, ".")) {
         const parent = id
         id = parent === "" ? part : `${parent}.${part}`
         R.ensure(
@@ -199,14 +206,14 @@ const spaceBlock: Grammar.Block<State> = {
 const ordered = (s: State): Array<Cls> => {
   const all = [...s.classes.values()]
   const tree = (parent: string | undefined): Array<Cls> =>
-    [...s.spaces.values()].filter((n) => n.parent === parent).flatMap((n) => [
-      ...all.filter((c) => c.kind === undefined && c.namespace === n.id),
+    Array.flatMap(Array.filter([...s.spaces.values()], (n) => n.parent === parent), (n: Space) => [
+      ...Array.filter(all, (c) => c.kind === undefined && c.namespace === n.id),
       ...tree(n.id)
     ])
   return [
-    ...all.filter((c) => c.kind === undefined && c.namespace === undefined),
+    ...Array.filter(all, (c) => c.kind === undefined && c.namespace === undefined),
     ...tree(undefined),
-    ...all.filter((c) => c.kind !== undefined)
+    ...Array.filter(all, (c) => c.kind !== undefined)
   ]
 }
 
@@ -235,28 +242,32 @@ const HEADS: Readonly<Record<End, string>> = { none: "", arrow: ">", triangle: "
 const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
   w.block("classDiagram", () => {
     const said = (message: string) => R.lossy({ report }, message)
-    const styles = R.carry(m.look, (r) => R.ruleLine(r, "classes", (id) => m.classes.some((c) => c.id === id)))
-    const lollipops = new Map(m.classes.filter((c) => c.kind === "lollipop").map((c) => [c.id, c] as const))
+    const styles = R.carry(m.look, (r) => R.ruleLine(r, "classes", (id) => Array.some(m.classes, (c) => c.id === id)))
+    const lollipops = new Map(
+      Array.map(Array.filter(m.classes, (c) => c.kind === "lollipop"), (c) => [c.id, c] as const)
+    )
     const spaces = m.namespaces ?? []
     const emitClass = (c: Model["classes"][number]): void => {
       const head = `${nameOf(c.id)}${c.generic === undefined ? "" : `~${c.generic}~`}${
         c.label === undefined ? "" : `[${R.quote(c.label)}]`
       }`
-      const body = [...(c.annotations ?? []).map((a) => `<<${a}>>`), ...(c.members ?? [])]
-      if (body.some((b) => /[{}]/.test(b))) R.unsupported(report, `a member of ${c.id} holds a brace`)
+      const body = [...Array.map(c.annotations ?? [], (a) => `<<${a}>>`), ...(c.members ?? [])]
+      if (Array.some(body, (b) => /[{}]/.test(b))) R.unsupported(report, `a member of ${c.id} holds a brace`)
       if (body.length === 0) w.line(`class ${head}`)
-      else w.block(`class ${head} {`, () => body.forEach((b) => w.line(b)), "}")
+      else w.block(`class ${head} {`, () => Array.forEach(body, (b) => w.line(b)), "}")
     }
     const inside = (c: Model["classes"][number], space: string | undefined) =>
-      space === undefined ? !spaces.some((n) => n.id === c.namespace) : c.namespace === space
+      space === undefined ? !Array.some(spaces, (n) => n.id === c.namespace) : c.namespace === space
     const emitClasses = (space: string | undefined) => {
       for (const c of m.classes) if (c.kind !== "lollipop" && inside(c, space)) emitClass(c)
     }
     const emitSpaces = (parent: string | undefined): void => {
       for (const n of spaces) {
-        if (!(n.parent === parent || (parent === undefined && !spaces.some((p) => p.id === n.parent)))) continue
-        const seg = n.parent !== undefined && n.id.startsWith(`${n.parent}.`) ? n.id.slice(n.parent.length + 1) : n.id
-        if (seg.includes(".") || (n.parent !== undefined && seg === n.id)) {
+        if (!(n.parent === parent || (parent === undefined && !Array.some(spaces, (p) => p.id === n.parent)))) continue
+        const seg = n.parent !== undefined && String.startsWith(n.id, `${n.parent}.`)
+          ? String.slice(n.id, n.parent.length + 1)
+          : n.id
+        if (String.includes(seg, ".") || (n.parent !== undefined && seg === n.id)) {
           said(`the namespace ${n.id} is written as its path`)
         }
         const label = (n.label ?? n.id) === seg ? "" : `[${R.quote(n.label ?? n.id)}]`
@@ -282,17 +293,17 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
       }
       const count = (t: string | undefined) => (t === undefined ? "" : ` ${R.quote(t)}`)
       const arrow = `${TAILS[r.tail ?? "none"]}${r.line === "dashed" ? ".." : "--"}${HEADS[r.head ?? "none"]}`
-      const label = r.label === undefined ? "" : ` : ${r.label.replace(/\n/g, "<br>")}`
+      const label = r.label === undefined ? "" : ` : ${String.replace(r.label, /\n/g, "<br>")}`
       w.line(`${nameOf(r.from)}${count(r.fromLabel)} ${arrow}${count(r.toLabel)} ${nameOf(r.to)}${label}`)
     }
-    m.relations.forEach(emitRel)
-    ;(m.notes ?? []).forEach((nt, i) => {
+    Array.forEach(m.relations, emitRel)
+    Array.forEach(m.notes ?? [], (nt, i) => {
       if (nt.id !== `note${i}`) said(`the note ${nt.id} is renumbered note${i}`)
       w.line(`note ${nt.for === undefined ? "" : `for ${nameOf(nt.for)} `}${R.quote(nt.text)}`)
     })
     for (const c of m.classes) {
       if (c.link !== undefined) w.line(`click ${nameOf(c.id)} href ${R.quote(c.link)}`)
-      for (const name of c.class?.split(" ") ?? []) w.line(`cssClass "${c.id}" ${name}`)
+      if (c.class !== undefined) { for (const name of String.split(c.class, " ")) w.line(`cssClass "${c.id}" ${name}`) }
     }
     for (const l of styles.lines) w.line(l)
   })
@@ -304,7 +315,10 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
   init,
   header: /*#__PURE__*/ R.header("classDiagram-v2", "classDiagram"),
   patterns: [
-    /*#__PURE__*/ R.direction((s, d) => void (s.layout = { ...s.layout, direction: d })),
+    /*#__PURE__*/ R.direction((s, d) => {
+      const layout: Layout.Settings = s.layout ?? {}
+      s.layout = { ...layout, direction: d }
+    }),
     /*#__PURE__*/ R.classDefLine("classes", (s) => s.rules),
     /*#__PURE__*/ R.styleLine("classes", (s) => s.rules, (id) => named(id).id),
     cssClass,
@@ -320,7 +334,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
   blocks: [bodyBlock, spaceBlock],
   lines: R.braced,
   finish,
-  writeFront: (m) => R.graphFront(m, "classes", (id) => m.classes.some((c) => c.id === id)),
+  writeFront: (m) => R.graphFront(m, "classes", (id) => Array.some(m.classes, (c) => c.id === id)),
   write
 })
 

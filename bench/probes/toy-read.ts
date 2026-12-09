@@ -9,7 +9,11 @@
  *
  * A toy text is `toy`, then half its lines nodes with labels and half edges with labels between them (every ninth
  * line of that half a note); every text reads with no problem, so a failure is never timed as a read.
+ *
+ * Plain, as every probe is: it runs inside the processes the yardstick times (lib/runner.ts).
  */
+// pattern-exception: PAT-04 — the probe runs inside the timed processes (bench: measure.ts's probe rows, layout to motion; no harness code inside a measurement)
+/* oxlint-disable effecttsgo/async-function, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-record, effecttsgo/prefer-effect-string */
 import type { Context, Corpus, Hot, HotOp, Probe } from "../probe.ts"
 
 // oxlint-disable-next-line typescript/no-explicit-any -- the probe reaches the package by path, untyped

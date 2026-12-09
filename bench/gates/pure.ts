@@ -4,25 +4,28 @@
  *
  *   bun bench/gates/pure.ts
  */
-import * as fs from "node:fs"
-import * as path from "node:path"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as String from "effect/String"
+import { walk } from "../lib/files.ts"
+import * as Host from "../lib/host.ts"
 import { findings } from "../lib/pure.ts"
 import { finish, packages, ROOT } from "../lib/workspace.ts"
 
-const files: Array<string> = []
-const walk = (dir: string): void => {
-  if (!fs.existsSync(dir)) return
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) walk(full)
-    else if (/\.(ts|tsx|mts)$/.test(entry.name) && !entry.name.endsWith(".d.ts")) files.push(full)
-  }
-}
-for (const pkg of packages()) walk(path.join(pkg.dir, "src"))
-const failures: Array<string> = []
-for (const file of files.sort()) {
-  for (const f of await findings(file, fs.readFileSync(file, "utf8"))) {
-    failures.push(`${path.relative(ROOT, file)}:${f.line}:${f.column}: ${f.what}: ${f.text}`)
-  }
-}
-finish("pure", failures, `${files.length} modules checked`)
+const isModule = (name: string): boolean => /\.(ts|tsx|mts)$/.test(name) && !String.endsWith(name, ".d.ts")
+
+Host.main(Effect.gen(function*() {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const found = yield* Effect.forEach(yield* packages(), (pkg) => walk(path.join(pkg.dir, "src"), isModule), {
+    concurrency: 1
+  })
+  const files = Array.sort(Array.flatten(found), String.Order)
+  const failures = yield* Effect.forEach(files, (file) =>
+    Effect.gen(function*() {
+      const each = yield* findings(file, yield* fs.readFileString(file))
+      return Array.map(each, (f) => `${path.relative(ROOT, file)}:${f.line}:${f.column}: ${f.what}: ${f.text}`)
+    }), { concurrency: 1 })
+  yield* finish("pure", Array.flatten(failures), `${files.length} modules checked`)
+}))

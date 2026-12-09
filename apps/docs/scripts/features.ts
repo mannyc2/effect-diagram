@@ -7,6 +7,7 @@
  * Agent sessions are recorded here too: each example's scripted session run once, its answers written down, so the
  * test that replays it compares against what was recorded.
  */
+import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Effect from "effect/Effect"
 import { execSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
@@ -62,9 +63,9 @@ const write = (file: string, value: object): void => {
     readonly bytes: { readonly outside: Readonly<Record<string, string>> }
   }).bytes.outside
   const rows: Array<{ readonly entry: string; readonly gzipped: number }> = []
-  for (const entry of entries()) {
+  for (const entry of await Effect.runPromise(Effect.provide(entries(), BunServices.layer))) {
     if (entry.subpath in outside || !/^\.\/([A-Z]\w*|types\/\w+)$/.test(entry.subpath)) continue
-    const { gzipped } = await build(entry.file, { external: OUTSIDE, conditions: [SOURCE] })
+    const { gzipped } = await Effect.runPromise(build(entry.file, { external: OUTSIDE, conditions: [SOURCE] }))
     rows.push({ entry: entry.subpath, gzipped })
   }
   write("bytes-per-import.json", {

@@ -12,376 +12,170 @@
  *       [--worktree <path>] [--probe <probe.ts>]     draw with a probe's drawAt (default: this worktree, rewrite.ts)
  *       [--chrome <path>]                              Chrome (default: bench/local.json `chrome`, else macOS's)
  *       [--skip-draw] [--skip-measure]
+ *
+ * The inputs and the drawing are here, the measuring in chrome.ts, the verdicts in analyze.ts.
  */
-import * as fs from "node:fs"
-import * as os from "node:os"
-import * as path from "node:path"
+import * as Array from "effect/Array"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as Schema from "effect/Schema"
+import * as Str from "effect/String"
 import { flag, hasFlag, home, localConfig } from "../lib/cli.ts"
 import { makeContext, probeOf } from "../lib/context.ts"
 import { loadCorpus } from "../lib/corpus.ts"
+import * as Host from "../lib/host.ts"
 import { ROOT } from "../lib/workspace.ts"
+import type { Context, DrawAt } from "../probe.ts"
+import { analyze } from "./analyze.ts"
+import { measure } from "./chrome.ts"
+import { oneSpace } from "./json.ts"
 
-const local = localConfig()
-const OUT = home(flag("--out") ?? path.join(ROOT, "bench/runs/audit"))
-const CHROME = flag("--chrome") || local.chrome || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-const FONTS = path.join(ROOT, "packages/effect-diagram/fonts")
 const VARIANTS = [["default", undefined], ["room390", 390], ["room768", 768], ["room1440", 1440]] as const
 
-// --- 1. Inputs: Mermaid texts as <out>/inputs/<name>.mmd ----------------------------------------------------------
-const inputsDir = path.join(OUT, "inputs")
-fs.mkdirSync(inputsDir, { recursive: true })
-const limit = Number(flag("--limit") || Infinity)
-const corpusType = flag("--corpus")
-if (corpusType) {
-  const corpus = loadCorpus().files
-  const texts = corpus[`${corpusType}-docs.json`] ?? []
-  if (texts.length === 0) throw new Error(`no ${corpusType}-docs.json in the corpus`)
-  texts.slice(0, limit).forEach((text, at) =>
-    fs.writeFileSync(path.join(inputsDir, `${corpusType}-${String(at).padStart(3, "0")}.mmd`), text)
-  )
-} else if (flag("--inputs")) {
-  const dir = home(flag("--inputs")!)
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".mmd")).sort().slice(0, limit)) {
-    fs.copyFileSync(path.join(dir, file), path.join(inputsDir, file))
+/** The corpus has no texts of the type asked for. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+class NoTexts extends Schema.TaggedError<NoTexts>()("NoTexts", { type: Schema.String }) {
+  override get message(): string {
+    return `no ${this.type}-docs.json in the corpus`
   }
-}
-const names = fs.readdirSync(inputsDir).filter((f) => f.endsWith(".mmd")).map((f) => f.slice(0, -4)).sort()
-const put = (variant: string, name: string, svg: string): void => {
-  fs.mkdirSync(path.join(OUT, "draw", variant), { recursive: true })
-  fs.writeFileSync(path.join(OUT, "draw", variant, `${name}.svg`), svg)
 }
 
-// --- 2. Draw ----------------------------------------------------------------------------------------------------
-if (!hasFlag("--skip-draw")) {
-  const log: Array<unknown> = []
-  const worktree = home(flag("--worktree") || ROOT)
-  const probeFile = home(flag("--probe") || path.join(ROOT, "bench/probes/rewrite.ts"))
-  const config = JSON.parse(fs.readFileSync(path.join(ROOT, "bench/configs/rewrite.json"), "utf8"))
-  const ctx = makeContext({
-    worktree,
-    packageDir: path.resolve(worktree, config.packageDir ?? "."),
-    runtime: "bun",
-    from: "source",
-    conditions: config.sourceConditions ?? []
-  })
-  const probe = probeOf(await import(probeFile))
-  if (probe.drawAt === undefined) throw new Error(`${probeFile} has no drawAt`)
-  const drawAt = await probe.drawAt(ctx).catch((error: unknown) => {
-    if (error instanceof Error && error.name === "Unsupported") {
-      console.log(`audit: unsupported, nothing to draw yet (${error.message})`)
-      process.exit(0)
-    }
-    throw error
-  })
-  for (const name of names) {
-    const text = fs.readFileSync(path.join(inputsDir, `${name}.mmd`), "utf8")
-    for (const [variant, width] of VARIANTS) {
-      const drawn = drawAt(text, width === undefined ? {} : { width })
-      if (drawn === undefined) {
-        log.push({ name, variant, width, drawn: false })
-        continue
-      }
-      put(variant, name, drawn.svg)
-      if (variant === "default") {
-        for (const scheme of ["dark", "auto"] as const) {
-          const other = drawAt(text, { scheme })
-          if (other !== undefined) put(scheme, name, other.svg)
-        }
-      }
-      log.push({ name, variant, width, form: drawn.form ?? null, problems: drawn.problems ?? [] })
-    }
-  }
-  fs.writeFileSync(path.join(OUT, "draw/log.json"), `${JSON.stringify(log, null, 1)}\n`)
-  console.log(`audit: ${names.length} inputs drawn ${VARIANTS.length} ways into ${path.join(OUT, "draw")}`)
-}
-const drawnNames = fs.existsSync(path.join(OUT, "draw/default"))
-  ? fs.readdirSync(path.join(OUT, "draw/default")).filter((f) => f.endsWith(".svg")).map((f) => f.slice(0, -4)).sort()
-  : []
+/** The probe cannot draw yet: its drawAt failed with an error named Unsupported. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+class Unsupported extends Schema.TaggedError<Unsupported>()("Unsupported", { reason: Schema.String }) {}
 
-// --- 3. Measure in Chrome (s4's measure.ts) ---------------------------------------------------------------------
-const rawFile = path.join(OUT, "metrics-raw.json")
-if (!hasFlag("--skip-measure")) {
-  const puppeteer = (await import("puppeteer-core")).default
-  const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
-body{margin:0;padding:0} .c{margin:0 0 48px 0} .fit svg{width:100%;height:auto;display:block} .nat{overflow-x:auto} .nat svg{display:block}
-</style></head><body><div id="root"></div><script src="/harness.js"></script></body></html>`
-  const server = Bun.serve({
-    port: 0,
-    fetch(req) {
-      const p = new URL(req.url).pathname
-      if (p === "/h") return new Response(PAGE, { headers: { "content-type": "text/html" } })
-      if (p === "/harness.js") {
-        return new Response(Bun.file(path.join(import.meta.dirname, "harness.js")), {
-          headers: { "content-type": "text/javascript" }
-        })
-      }
-      if (p.startsWith("/draw/")) {
-        return new Response(Bun.file(path.join(OUT, decodeURIComponent(p))), {
-          headers: { "content-type": "image/svg+xml" }
-        })
-      }
-      if (p.startsWith("/fonts/")) {
-        return new Response(Bun.file(path.join(FONTS, p.slice(7))), { headers: { "content-type": "font/woff2" } })
-      }
-      return new Response("no", { status: 404 })
-    }
-  })
-  const C = (key: string, variant: string, width: number, mode: "fit" | "nat") => ({ key, variant, width, mode })
-  const ALL = [390, 768, 1440].flatMap((
-    w
-  ) => [
-    C(`d${w}f`, "default", w, "fit"),
-    C(`d${w}n`, "default", w, "nat"),
-    C(`r${w}f`, `room${w}`, w, "fit"),
-    C(`r${w}n`, `room${w}`, w, "nat")
-  ])
-  const ONE = [C("d1440n", "default", 1440, "nat")]
-  const forceFont = true
-  const light = { scheme: "light", pageBg: "#ffffff", pageBgRgb: "rgb(255, 255, 255)" }
-  const dark = { scheme: "dark", pageBg: "#18181b", pageBgRgb: "rgb(24, 24, 27)" }
-  const RUNS: Array<any> = [
-    {
-      run: "light_geist",
-      font: "geist",
-      ...light,
-      containers: ALL,
-      deep: ["d1440n", "r390n", "r768n"],
-      shots: [],
-      empty: []
-    },
-    { run: "light_system", font: "system", ...light, containers: ALL, deep: ["d1440n", "r390n"], shots: [], empty: [] },
-    ...["system-ui", "Arial", "Verdana", "Times New Roman"].map((edFont) => ({
-      run: `light_${edFont === "system-ui" ? "systemui" : edFont.split(" ")[0]!.toLowerCase()}`,
-      font: "geist",
-      edFont,
-      forceFont,
-      ...light,
-      containers: ONE,
-      deep: ["d1440n"],
-      shots: [],
-      empty: []
-    })),
-    { run: "dark_geist", font: "geist", ...dark, containers: ONE, deep: ["d1440n"], shots: [], empty: [] },
-    {
-      run: "mismatch_geist",
-      font: "geist",
-      ...dark,
-      pageBg: "#ffffff",
-      pageBgRgb: "rgb(255, 255, 255)",
-      containers: ONE,
-      deep: ["d1440n"],
-      shots: [],
-      empty: []
-    }
-  ]
-  if (fs.existsSync(path.join(OUT, "draw/dark"))) {
-    RUNS.push(
-      {
-        run: "dark_explicit",
-        font: "geist",
-        ...dark,
-        containers: [C("d1440n", "dark", 1440, "nat")],
-        deep: ["d1440n"],
-        shots: [],
-        empty: []
-      },
-      {
-        run: "dark_auto",
-        font: "geist",
-        ...dark,
-        containers: [C("d1440n", "auto", 1440, "nat")],
-        deep: ["d1440n"],
-        shots: [],
-        empty: []
-      },
-      {
-        run: "mismatch_auto",
-        font: "geist",
-        ...dark,
-        pageBg: "#ffffff",
-        pageBgRgb: "rgb(255, 255, 255)",
-        containers: [C("d1440n", "auto", 1440, "nat")],
-        deep: ["d1440n"],
-        shots: [],
-        empty: []
-      }
-    )
+/** The probe would not load, or has no drawAt, or its drawAt failed to be made. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+class ProbeFailed extends Schema.TaggedError<ProbeFailed>()("ProbeFailed", { reason: Schema.String }) {
+  override get message(): string {
+    return this.reason
   }
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "ed-audit-chrome-"))
-  const browser = await puppeteer.launch({
-    executablePath: CHROME,
-    headless: true,
-    args: ["--hide-scrollbars", "--no-first-run", `--user-data-dir=${profile}`],
-    defaultViewport: { width: 1500, height: 1000, deviceScaleFactor: 1 }
-  })
-  const out: Record<string, any> = {}
-  const t0 = performance.now()
-  const load0 = os.loadavg()
-  const one = async (name: string, spec: any) => {
-    const page = await browser.newPage()
-    await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: spec.scheme }])
-    await page.goto(`http://localhost:${server.port}/h`, { waitUntil: "load" })
-    const status = await page.evaluate((s: any) => (window as any).setup(s), { ...spec, name })
-    const measures = await page.evaluate(() => (window as any).measureAll())
-    await page.close()
-    return { status, measures }
-  }
-  const queue = drawnNames.flatMap((n) => RUNS.map((s) => [n, s] as const))
-  let next = 0
-  const worker = async () => {
-    while (next < queue.length) {
-      const [n, s] = queue[next++]!
-      try {
-        ;(out[n] ??= {})[s.run] = await one(n, s)
-      } catch (error) {
-        ;(out[n] ??= {})[s.run] = { error: String(error) }
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: 4 }, worker))
-  await browser.close()
-  server.stop()
-  fs.rmSync(profile, { recursive: true, force: true })
-  fs.writeFileSync(
-    rawFile,
-    JSON.stringify(
-      {
-        measuredAt: new Date().toISOString(),
-        chrome: CHROME,
-        load: { start: load0, end: os.loadavg() },
-        ms: Math.round(performance.now() - t0),
-        diagrams: out
-      },
-      null,
-      1
-    )
-  )
-  console.log(
-    `audit: ${drawnNames.length} drawings, ${queue.length} page runs in Chrome, ${
-      Math.round(performance.now() - t0)
-    } ms`
-  )
 }
 
-// --- 4. Analyze (analyze-s4.py) ---------------------------------------------------------------------------------
-const unescape = (s: string): string =>
-  s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&")
-const texts = (file: string): Array<Array<string>> => {
-  if (!fs.existsSync(file)) return []
-  const s = fs.readFileSync(file, "utf8")
-  return [...s.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map(([, t]) => {
-    const spans = [...t!.matchAll(/<tspan\b[^>]*>([\s\S]*?)<\/tspan>/g)].map(([, x]) =>
-      unescape(x!.replace(/<[^>]+>/g, ""))
-    )
-    return spans.length > 0 ? spans : [unescape(t!.replace(/<[^>]+>/g, ""))]
-  })
-}
-const words = (tx: Array<Array<string>>): Map<string, number> => {
-  const m = new Map<string, number>()
-  for (const parts of tx) for (const w of parts.join(" ").split(/\s+/).filter(Boolean)) m.set(w, (m.get(w) ?? 0) + 1)
-  return m
-}
-const NUM = /^[-+]?[\d.,]+[%kKMB]?$/
-const lossOf = (name: string, room: number) => {
-  const base = words(texts(path.join(OUT, "draw/default", `${name}.svg`)))
-  const got = words(texts(path.join(OUT, `draw/room${room}`, `${name}.svg`)))
-  const lost: Array<string> = []
-  for (const [w, k] of base) for (let i = 0; i < k - (got.get(w) ?? 0); i++) lost.push(w)
-  return { lost: lost.length, lostNumbers: lost.filter((w) => NUM.test(w)).length, lostSample: lost.slice(0, 12) }
-}
-const raw = JSON.parse(fs.readFileSync(rawFile, "utf8"))
-const byKey = (ms: Array<any>): Record<string, any> => Object.fromEntries(ms.map((m) => [m.key, m]))
-const contrastOf = (m: any) => ({
-  texts: m.contrast.text.n,
-  textUnder4_5: m.contrast.text.under4_5,
-  textMin: m.contrast.text.wcag.min,
-  lines: m.contrast.lines.n,
-  linesUnder3: m.contrast.lines.under3
+/** The part of a bench config the drawing reads. */
+const Config = Schema.fromJsonString(Schema.Struct({
+  packageDir: Schema.optional(Schema.String),
+  sourceConditions: Schema.optional(Schema.Array(Schema.String))
+}))
+
+/** The files of `dir` ending in `ext`, without it, in name order. */
+const stems = Effect.fn("bench/audit/stems")(function*(dir: string, ext: string) {
+  const fs = yield* FileSystem.FileSystem
+  const files = Array.filter(yield* fs.readDirectory(dir), Str.endsWith(ext))
+  return Array.sort(Array.map(files, Str.slice(0, -ext.length)), Str.Order)
 })
-const D: Record<string, any> = {}
-const errors: Array<string> = []
-for (const [name, runs] of Object.entries(raw.diagrams as Record<string, any>)) {
-  const bad = Object.entries(runs).filter(([, v]: any) => v.error !== undefined).map(([k]) => k)
-  if (bad.length > 0) {
-    errors.push(`${name}: ${bad.join(", ")}`)
-    continue
+
+/** The Mermaid texts as <out>/inputs/<name>.mmd: the corpus's of a type, or a folder's; their names in order. */
+const inputs = Effect.fn("bench/audit/inputs")(function*(out: string) {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const dir = path.join(out, "inputs")
+  yield* fs.makeDirectory(dir, { recursive: true })
+  const limit = Number(flag("--limit") || Infinity)
+  const corpusType = flag("--corpus")
+  const from = flag("--inputs")
+  if (corpusType) {
+    const texts = (yield* loadCorpus()).files[`${corpusType}-docs.json`] ?? []
+    if (texts.length === 0) return yield* new NoTexts({ type: corpusType })
+    yield* Effect.forEach(
+      Array.take(texts, limit),
+      (text, at) => fs.writeFileString(path.join(dir, `${corpusType}-${Str.padStart(String(at), 3, "0")}.mmd`), text),
+      { concurrency: 1, discard: true }
+    )
+  } else if (from) {
+    const source = yield* home(from)
+    const files = Array.take(
+      Array.sort(Array.filter(yield* fs.readDirectory(source), Str.endsWith(".mmd")), Str.Order),
+      limit
+    )
+    yield* Effect.forEach(files, (file) => fs.copyFile(path.join(source, file), path.join(dir, file)), {
+      concurrency: 1,
+      discard: true
+    })
   }
-  const g = byKey(runs.light_geist.measures)
-  const d: any = { widths: {}, contrast: {}, faces: {} }
-  for (const w of [390, 768, 1440]) {
-    const rn = g[`r${w}n`]
-    const L = lossOf(name, w)
-    const over = Math.max(0, rn.scrollWidth - w)
-    d.widths[w] = {
-      overflowPx: over,
-      natTextMin: rn.size.min,
-      lost: L.lost,
-      lostNumbers: L.lostNumbers,
-      lostSample: L.lostSample,
-      clean: over === 0 && rn.size.min >= 11 && L.lost === 0
+  return yield* stems(dir, ".mmd")
+})
+
+/** Whether a probe's drawAt failed as the probe's way to say it cannot draw yet. */
+const isUnsupported = (error: unknown): error is Error => error instanceof Error && error.name === "Unsupported"
+
+/** The probe's drawAt made for the worktree, or none when the probe cannot draw yet (it said so). */
+const drawer = Effect.fn("bench/audit/drawer")(function*(probeFile: string, ctx: Context) {
+  const failed = (error: unknown) => new ProbeFailed({ reason: `${probeFile}: ${globalThis.String(error)}` })
+  const mod = yield* Effect.tryPromise({ try: () => import(probeFile), catch: failed })
+  const make = (yield* Effect.try({ try: () => probeOf(mod), catch: failed })).drawAt
+  if (make === undefined) return yield* new ProbeFailed({ reason: `${probeFile} has no drawAt` })
+  return yield* Effect.tryPromise({
+    try: () => make(ctx),
+    catch: (error) => (isUnsupported(error) ? new Unsupported({ reason: error.message }) : failed(error))
+  }).pipe(
+    Effect.asSome,
+    Effect.catchTag(
+      "Unsupported",
+      (e) => Effect.as(Console.log(`audit: unsupported, nothing to draw yet (${e.reason})`), Option.none<DrawAt>())
+    )
+  )
+})
+
+/** Each input drawn four ways, the plain one in the dark and auto schemes too, with draw/log.json; false if none. */
+const draw = Effect.fn("bench/audit/draw")(function*(out: string, names: ReadonlyArray<string>) {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const worktree = yield* home(flag("--worktree") || ROOT)
+  const probeFile = yield* home(flag("--probe") || path.join(ROOT, "bench/probes/rewrite.ts"))
+  const config = yield* Schema.decodeEffect(Config)(
+    yield* fs.readFileString(path.join(ROOT, "bench/configs/rewrite.json"))
+  )
+  const ctx = yield* Effect.try({
+    try: () =>
+      makeContext({
+        worktree,
+        packageDir: path.resolve(worktree, config.packageDir ?? "."),
+        runtime: "bun",
+        from: "source",
+        conditions: config.sourceConditions ?? []
+      }),
+    catch: (error) => new ProbeFailed({ reason: globalThis.String(error) })
+  })
+  const made = yield* drawer(probeFile, ctx)
+  if (Option.isNone(made)) return false
+  const drawAt = made.value
+  const put = Effect.fnUntraced(function*(variant: string, name: string, svg: string) {
+    yield* fs.makeDirectory(path.join(out, "draw", variant), { recursive: true })
+    yield* fs.writeFileString(path.join(out, "draw", variant, `${name}.svg`), svg)
+  })
+  const drawOne = Effect.fnUntraced(function*(name: string, text: string, variant: string, width: number | undefined) {
+    const drawn = drawAt(text, width === undefined ? {} : { width })
+    if (drawn === undefined) return { name, variant, width, drawn: false }
+    yield* put(variant, name, drawn.svg)
+    if (variant === "default") {
+      yield* Effect.forEach(["dark", "auto"] as const, (scheme) => {
+        const other = drawAt(text, { scheme })
+        return other === undefined ? Effect.void : put(scheme, name, other.svg)
+      }, { concurrency: 1, discard: true })
     }
-  }
-  for (
-    const [label, run, key] of [
-      ["light", "light_geist", "d1440n"],
-      ["dark", "dark_geist", "d1440n"],
-      ["mismatch", "mismatch_geist", "d1440n"],
-      ["darkExplicit", "dark_explicit", "d1440n"],
-      ["darkAuto", "dark_auto", "d1440n"],
-      ["mismatchAuto", "mismatch_auto", "d1440n"]
-    ] as const
-  ) {
-    if (runs[run] !== undefined) d.contrast[label] = contrastOf(byKey(runs[run].measures)[key])
-  }
-  for (const run of ["light_systemui", "light_arial", "light_verdana", "light_times"]) {
-    const m = runs[run].measures[0]
-    d.faces[run.split("_")[1]!] = {
-      widthRatio: m.widthRatio,
-      overflow: m.overflow.count,
-      overlap: m.overlap.count,
-      clipped: m.clipped.count
-    }
-  }
-  const G = g.d1440n
-  d.geist = { overflow: G.overflow.count, overlap: G.overlap.count, clipped: G.clipped.count }
-  D[name] = d
-}
-const all = Object.values(D)
-const summary: Record<string, unknown> = { diagrams: all.length, errors: errors.length }
-for (const w of [390, 768, 1440]) {
-  summary[`clean${w}`] = all.filter((d) => d.widths[w].clean).length
-  summary[`wider${w}`] = all.filter((d) => d.widths[w].overflowPx > 0).length
-  summary[`under11_${w}`] = all.filter((d) => d.widths[w].natTextMin < 11).length
-  summary[`lostWords${w}`] = all.reduce((s, d) => s + d.widths[w].lost, 0)
-}
-for (const label of ["light", "dark", "mismatch", "darkExplicit", "darkAuto", "mismatchAuto"]) {
-  const cs = all.map((d) => d.contrast[label]).filter(Boolean)
-  if (cs.length > 0) {
-    summary[`contrast_${label}`] = {
-      textUnder4_5: cs.reduce((s, c) => s + c.textUnder4_5, 0),
-      texts: cs.reduce((s, c) => s + c.texts, 0),
-      linesUnder3: cs.reduce((s, c) => s + c.linesUnder3, 0),
-      lines: cs.reduce((s, c) => s + c.lines, 0),
-      minText: Math.min(...cs.map((c) => c.textMin))
-    }
-  }
-}
-for (const face of ["verdana", "arial", "systemui", "times"]) {
-  summary[`face_${face}`] = {
-    overflowLabels: all.reduce((s, d) => s + d.faces[face].overflow, 0),
-    overflowDrawings: all.filter((d) => d.faces[face].overflow > 0).length,
-    overlapPairs: all.reduce((s, d) => s + d.faces[face].overlap, 0)
-  }
-}
-summary.geist = {
-  overflow: all.reduce((s, d) => s + d.geist.overflow, 0),
-  overlap: all.reduce((s, d) => s + d.geist.overlap, 0),
-  clipped: all.reduce((s, d) => s + d.geist.clipped, 0)
-}
-fs.writeFileSync(
-  path.join(OUT, "audit.json"),
-  `${
-    JSON.stringify({ load: raw.load, measuredAt: raw.measuredAt, ms: raw.ms, errors, summary, diagrams: D }, null, 1)
-  }\n`
-)
-console.log(JSON.stringify(summary, null, 1))
+    return { name, variant, width, form: drawn.form ?? null, problems: drawn.problems ?? [] }
+  })
+  const log = yield* Effect.forEach(names, (name) =>
+    Effect.flatMap(
+      fs.readFileString(path.join(out, "inputs", `${name}.mmd`)),
+      (text) => Effect.forEach(VARIANTS, ([variant, width]) => drawOne(name, text, variant, width), { concurrency: 1 })
+    ), { concurrency: 1 })
+  yield* fs.writeFileString(path.join(out, "draw/log.json"), `${yield* oneSpace(Array.flatten(log))}\n`)
+  yield* Console.log(`audit: ${names.length} inputs drawn ${VARIANTS.length} ways into ${path.join(out, "draw")}`)
+  return true
+})
+
+Host.main(Effect.gen(function*() {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const local = yield* localConfig()
+  const out = yield* home(flag("--out") ?? path.join(ROOT, "bench/runs/audit"))
+  const chrome = flag("--chrome") || local.chrome || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  const names = yield* inputs(out)
+  if (!hasFlag("--skip-draw") && !(yield* draw(out, names))) return
+  const defaults = path.join(out, "draw/default")
+  const drawn = (yield* fs.exists(defaults)) ? yield* stems(defaults, ".svg") : []
+  if (!hasFlag("--skip-measure")) yield* measure(out, chrome, path.join(ROOT, "packages/effect-diagram/fonts"), drawn)
+  yield* analyze(out)
+}))

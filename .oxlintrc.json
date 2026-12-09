@@ -208,7 +208,10 @@
         "packages/effect-diagram-cli/src/*.ts",
         // testing (phase 5f.3)
         "packages/effect-diagram/src/testing/*.ts",
-        "packages/effect-diagram/src/internal/testing/*.ts"
+        "packages/effect-diagram/src/internal/testing/*.ts",
+        // bench (phase 5g.2a): every file but bench/ready.ts, which another session holds
+        "bench/{behind,build,effect-main,hydration,measure,press,probe,reel,release,report}.ts",
+        "bench/*/**/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

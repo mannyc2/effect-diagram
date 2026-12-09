@@ -7,6 +7,8 @@
  * Each file records the commit it was read at. Lines are counted as `wc -l` counts them: every line of every `.ts`
  * file.
  */
+import * as BunServices from "@effect/platform-bun/BunServices"
+import * as Effect from "effect/Effect"
 import { execFileSync, execSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -78,9 +80,9 @@ const outside = (JSON.parse(readFileSync(join(repo, "bench/configs/rewrite.json"
   readonly bytes: { readonly outside: Readonly<Record<string, string>> }
 }).bytes.outside
 const rows: Array<{ readonly entry: string; readonly measured: number }> = []
-for (const entry of entries()) {
+for (const entry of await Effect.runPromise(Effect.provide(entries(), BunServices.layer))) {
   if (entry.subpath in outside) continue
-  const { gzipped } = await build(entry.file, { external: OUTSIDE, conditions: [SOURCE] })
+  const { gzipped } = await Effect.runPromise(build(entry.file, { external: OUTSIDE, conditions: [SOURCE] }))
   rows.push({ entry: entry.subpath, measured: gzipped })
 }
 save("bytes.json", {

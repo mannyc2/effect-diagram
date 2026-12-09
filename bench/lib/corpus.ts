@@ -1,15 +1,25 @@
-/** Reads the documented Mermaid corpus directly from `packages/effect-diagram/test/corpus/*-docs.json`. */
-import * as fs from "node:fs"
-import * as path from "node:path"
+/** The documented Mermaid corpus, read from `packages/effect-diagram/test/corpus/*-docs.json`. */
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as Record from "effect/Record"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import type { Corpus } from "../probe.ts"
 import { ROOT } from "./workspace.ts"
 
-export const CORPUS_DIR = path.join(ROOT, "packages/effect-diagram/test/corpus")
+const Texts = Schema.fromJsonString(Schema.Array(Schema.String))
 
-export const loadCorpus = (dir = CORPUS_DIR): Corpus => {
-  const files: Record<string, ReadonlyArray<string>> = {}
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith("-docs.json")).sort()) {
-    files[file] = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as ReadonlyArray<string>
-  }
-  return { files }
-}
+/** Every `*-docs.json` file of the corpus folder, by name, in name order. */
+export const loadCorpus = Effect.fn("bench/corpus/loadCorpus")(function*(dir?: string) {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const from = dir ?? path.join(ROOT, "packages/effect-diagram/test/corpus")
+  const names = Array.sort(Array.filter(yield* fs.readDirectory(from), String.endsWith("-docs.json")), String.Order)
+  const files = yield* Effect.forEach(names, (file) =>
+    Effect.map(
+      Effect.flatMap(fs.readFileString(path.join(from, file)), Schema.decodeEffect(Texts)),
+      (texts) => [file, texts] as const
+    ), { concurrency: 1 })
+  return { files: Record.fromEntries(files) } satisfies Corpus
+})

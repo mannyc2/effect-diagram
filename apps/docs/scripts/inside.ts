@@ -5,6 +5,7 @@
  *
  *   bun apps/docs/scripts/inside.ts
  */
+import * as Effect from "effect/Effect"
 import { execSync } from "node:child_process"
 import { writeFileSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
@@ -15,7 +16,7 @@ const repo = join(import.meta.dir, "../../..")
 const src = join(repo, "packages/effect-diagram/src")
 const entry = join(src, "index.ts")
 const at = execSync("git rev-parse --short=8 HEAD", { cwd: repo, encoding: "utf8" }).trim()
-const weighed = await build(entry, { external: OUTSIDE, conditions: [SOURCE] })
+const weighed = await Effect.runPromise(build(entry, { external: OUTSIDE, conditions: [SOURCE] }))
 const out = await Bun.build({
   entrypoints: [entry],
   minify: true,

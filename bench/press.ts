@@ -7,12 +7,16 @@
  * The cases: ArrowDown with nothing selected (on a layered chain no node moves, so the walk passes every node to the
  * first line), ArrowDown with a line selected, ArrowUp with nothing selected, End with a line selected.
  */
+import * as Array from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import { loadavg } from "node:os"
 import { TestSession } from "../packages/effect-diagram/src/testing/index.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"
+import * as Host from "./lib/host.ts"
 import { spread, upperMedian } from "./lib/stats.ts"
 import { modelOf } from "./probes/drag-algebra.ts"
 
@@ -29,27 +33,31 @@ const press = (before: ReadonlyArray<TestSession.Key>, key: TestSession.Key) =>
   Effect.gen(function*() {
     const s = yield* TestSession.make(Flowchart)(model)
     for (const k of before) yield* s.key(k)
+    // pattern-exception: PAT-04 — the key press, from the input to the board settled, alone between the clock reads (bench: press.ts, each case's rounds; no harness code inside a measurement)
     const began = performance.now()
     yield* s.key(key)
     const ms = performance.now() - began
-    return { ms, selected: (yield* s.state).selection.join(",") }
+    return { ms, selected: Array.join((yield* s.state).selection, ",") }
   }).pipe(Effect.scoped, Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
 
-const load = () => loadavg().map((l) => l.toFixed(2)).join(" ")
-console.log(`a chain of ${nodes} nodes, ${rounds} rounds, each on a fresh board; load ${load()}`)
-for (const [name, before, key] of cases) {
-  const ms: Array<number> = []
-  let selected = ""
-  for (let r = 0; r < rounds; r++) {
-    const out = await Effect.runPromise(press(before, key))
-    ms.push(out.ms)
-    selected = out.selected
+const load = () => Array.join(Array.map(loadavg(), (l) => l.toFixed(2)), " ")
+
+Host.main(Effect.gen(function*() {
+  yield* Console.log(`a chain of ${nodes} nodes, ${rounds} rounds, each on a fresh board; load ${load()}`)
+  for (const [name, before, key] of cases) {
+    const ms: Array<number> = []
+    let selected = ""
+    for (let r = 0; r < rounds; r++) {
+      const out = yield* press(before, key)
+      ms.push(out.ms)
+      selected = out.selected
+    }
+    const { min, max } = spread(ms)
+    yield* Console.log(
+      `  ${String.padEnd(name, 28)} median ${(upperMedian(ms) || 0).toFixed(2)} ms, least ${min.toFixed(2)}, most ${
+        max.toFixed(2)
+      }; selects ${selected}`
+    )
   }
-  const { min, max } = spread(ms)
-  console.log(
-    `  ${name.padEnd(28)} median ${(upperMedian(ms) || 0).toFixed(2)} ms, least ${min.toFixed(2)}, most ${
-      max.toFixed(2)
-    }; selects ${selected}`
-  )
-}
-console.log(`load ${load()}`)
+  yield* Console.log(`load ${load()}`)
+}))

@@ -5,8 +5,18 @@
  * chunk and its static imports) gzipped at level 6 and summed. The metafile's inputs come back too, so a caller can
  * say which modules a page holds.
  */
-import { createHash } from "node:crypto"
-import * as path from "node:path"
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
+import * as BunPath from "@effect/platform-bun/BunPath"
+import * as Array from "effect/Array"
+import * as Digest from "effect/crypto/Digest"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as Record from "effect/Record"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 
 export interface Built {
   readonly minified: number
@@ -28,72 +38,110 @@ export interface BuildOptions {
 /** Effect outside, Effect UI with it (effect/ui since 4.2.0): how the yardstick and the docs weigh an entry. */
 export const OUTSIDE: ReadonlyArray<string> = ["effect", "effect/*"]
 
-const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
+/** Bun.build failed on a file: what its log said. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+export class BuildFailed extends Schema.TaggedError<BuildFailed>()("BuildFailed", {
+  file: Schema.String,
+  log: Schema.String
+}) {
+  override get message(): string {
+    return `${this.file}: ${this.log}`
+  }
+}
 
 /** Where a module sits: from node_modules/ on for a dependency, else relative to `from`. */
-const placed = (module: string, from: string): string => {
-  const at = module.lastIndexOf("node_modules/")
-  return at >= 0 ? module.slice(at) : path.relative(from, module)
+const placed = (path: Path.Path, module: string, from: string): string =>
+  Option.match(String.lastIndexOf(module, "node_modules/"), {
+    onNone: () => path.relative(from, module),
+    onSome: (at) => String.slice(module, at)
+  })
+
+interface Chunk {
+  readonly name: string | null
+  readonly text: string
+  readonly modules: ReadonlyArray<string>
 }
 
 /** bench/chunks.ts `renamed`, replicated: chunk names from the modules each holds. */
-const renamed = (
-  chunks: ReadonlyArray<{ name: string | null; text: string; modules: ReadonlyArray<string> }>,
-  from: string
-): ReadonlyArray<string> => {
-  const bun = chunks.flatMap(({ name }) => (name === null ? [] : [name]))
-  if (bun.length === 0) return chunks.map(({ text }) => text)
-  const found = new RegExp(`(?<![\\w$])(?:${bun.join("|")})(?![\\w$])`, "g")
-  const names = new Map(chunks.flatMap(({ name, modules }) => {
-    if (name === null) return []
-    const held = modules.map((m) => placed(m, from)).sort().join("\n")
-    const hash = BigInt(`0x${sha256(held)}`).toString(36)
-    return [[name, hash.padStart(name.length, "0").slice(-name.length)] as const]
-  }))
-  return chunks.map(({ text }) => text.replace(found, (name) => names.get(name) ?? name))
-}
+const renamed = Effect.fnUntraced(function*(chunks: ReadonlyArray<Chunk>, from: string) {
+  const [path, digest] = [yield* Path.Path, yield* Digest.Digest]
+  const named = Array.filter(chunks, (chunk): chunk is Chunk & { readonly name: string } => chunk.name !== null)
+  if (named.length === 0) return Array.map(chunks, ({ text }) => text)
+  const found = new RegExp(`(?<![\\w$])(?:${Array.join(Array.map(named, ({ name }) => name), "|")})(?![\\w$])`, "g")
+  const pairs = yield* Effect.forEach(named, ({ name, modules }) =>
+    Effect.gen(function*() {
+      const held = Array.join(Array.sort(Array.map(modules, (m) => placed(path, m, from)), String.Order), "\n")
+      const hex = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(held))
+      const hash = BigInt(`0x${hex}`).toString(36)
+      return [name, String.slice(String.padStart(hash, name.length, "0"), -name.length)] as const
+    }), { concurrency: 1 })
+  const names = new Map(pairs)
+  // pattern-exception: PAT-04 — each chunk name in a chunk's text, renamed (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  return Array.map(chunks, ({ text }) => text.replace(found, (name) => names.get(name) ?? name))
+})
+
+/** What a build reads from the platform: paths, and SHA-256 for the chunk names. */
+const platform = Layer.mergeAll(BunPath.layer, BunCrypto.layerDigest)
 
 /** bench/bytes.ts `bundle`, replicated, with gzip at level 6 named. */
-export const build = async (file: string, options: BuildOptions): Promise<Built> => {
-  const out = await Bun.build({
-    minify: true,
-    target: options.target ?? "browser",
-    external: [...options.external],
-    conditions: [...options.conditions],
-    entrypoints: [file],
-    metafile: true,
-    splitting: options.first === true
+export const build: (file: string, options: BuildOptions) => Effect.Effect<Built, BuildFailed> = Effect.fn(
+  "bench/bytes/build"
+)(function*(file: string, options: BuildOptions) {
+  const path = yield* Path.Path
+  const out = yield* Effect.tryPromise({
+    try: () =>
+      Bun.build({
+        minify: true,
+        target: options.target ?? "browser",
+        external: [...options.external],
+        conditions: [...options.conditions],
+        entrypoints: [file],
+        metafile: true,
+        splitting: options.first === true
+      }),
+    catch: (error) => new BuildFailed({ file, log: globalThis.String(error) })
   })
-  if (!out.success || out.metafile === undefined) throw new Error(out.logs.map(String).join("\n"))
+  if (!out.success || out.metafile === undefined) {
+    return yield* new BuildFailed({ file, log: Array.join(Array.map(out.logs, (log) => log.message), "\n") })
+  }
   const chunks = out.metafile.outputs
-  const own = Object.keys(chunks).find((chunk) => chunks[chunk]?.entryPoint !== undefined) ?? ""
+  const own = Option.getOrElse(
+    Array.findFirst(Record.keys(chunks), (chunk) => chunks[chunk]?.entryPoint !== undefined),
+    () => ""
+  )
   const loaded = new Set([own])
   for (const chunk of loaded) {
     for (const { path: next, kind } of chunks[chunk]?.imports ?? []) {
       if (kind !== "dynamic-import" && chunks[next] !== undefined) loaded.add(next)
     }
   }
-  const raw = await Promise.all(out.outputs.map(async (output) => ({
-    name: output.hash,
-    text: await output.text(),
-    modules: Object.keys(chunks[output.path]?.inputs ?? {}).map((input) => path.resolve(input))
-  })))
-  const texts = renamed(raw, path.dirname(file))
-  let minified = 0
-  let gzipped = 0
-  const inputs: Array<string> = []
-  for (const [at, output] of out.outputs.entries()) {
-    if (!loaded.has(output.path)) continue
-    const text = texts[at] ?? ""
-    minified += text.length
-    gzipped += Bun.gzipSync(text, { level: 6 }).length
-    for (const input of Object.keys(chunks[output.path]?.inputs ?? {})) {
-      inputs.push(placed(path.resolve(input), path.dirname(file)))
-    }
-  }
-  return { minified, gzipped, chunks: loaded.size, modules: inputs.length, inputs }
-}
+  const inputsOf = (output: string): ReadonlyArray<string> => Record.keys(chunks[output]?.inputs ?? {})
+  const raw = yield* Effect.forEach(
+    out.outputs,
+    (output) =>
+      Effect.map(Effect.promise(() => output.text()), (text): Chunk => ({
+        name: output.hash,
+        text,
+        modules: Array.map(inputsOf(output.path), (input) => path.resolve(input))
+      })),
+    { concurrency: "unbounded" }
+  )
+  const dir = path.dirname(file)
+  const kept = Array.filter(Array.zip(out.outputs, yield* renamed(raw, dir)), ([output]) => loaded.has(output.path))
+  const inputs = Array.flatMap(
+    kept,
+    ([output]) => Array.map(inputsOf(output.path), (input) => placed(path, path.resolve(input), dir))
+  )
+  return {
+    minified: Number.sumAll(Array.map(kept, ([, text]) => text.length)),
+    gzipped: Number.sumAll(Array.map(kept, ([, text]) => Bun.gzipSync(text, { level: 6 }).length)),
+    chunks: loaded.size,
+    modules: inputs.length,
+    inputs
+  } satisfies Built
+}, Effect.provide(platform))
 
 /** Effect's Optic modules among a build's inputs. */
 export const opticModules = (inputs: ReadonlyArray<string>): ReadonlyArray<string> =>
-  inputs.filter((input) => /node_modules\/effect\/dist\/(?:.*\/)?Optic[^/]*\.js$/.test(input))
+  Array.filter(inputs, (input) => /node_modules\/effect\/dist\/(?:.*\/)?Optic[^/]*\.js$/.test(input))

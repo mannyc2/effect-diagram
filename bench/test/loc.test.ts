@@ -1,10 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as Array from "effect/Array"
 import { countText } from "../lib/loc.ts"
 
 // Each expectation is research/tools/loc.py's own output on the same text (run once when this test was written).
 describe("loc (the bun port of loc.py)", () => {
   it("counts code, comment-only and blank lines as loc.py does", () => {
-    const text = [
+    const text = Array.join([
       "const a = 1 // trailing",
       "// only a comment",
       "",
@@ -22,7 +23,7 @@ describe("loc (the bun port of loc.py)", () => {
       " */",
       "export {}",
       ""
-    ].join("\n")
+    ], "\n")
     expect(countText(text)).toEqual({ total: 16, blank: 3, comment: 7, code: 6 })
   })
 

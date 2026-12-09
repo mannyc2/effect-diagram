@@ -1,4 +1,9 @@
-/** Summary statistics shared by the yardstick, runner and drag scripts. */
+/**
+ * Summary statistics shared by the yardstick, the runner and the drag scripts. Plain: the runner computes them between
+ * its measurements, in the process it times.
+ */
+// pattern-exception: PAT-04 — medians and spreads, computed inside the runner's and press.ts's measured processes too (bench: measure.ts layout, drag, typeDraw, hot, motion, firstDraw and firstBoard, and press.ts; no harness code inside a measurement)
+/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-number */
 const sortedCopy = (values: ReadonlyArray<number>): Array<number> => [...values].sort((a, b) => a - b)
 
 /** Nearest-rank quantile over an already-sorted ascending array. */

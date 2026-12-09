@@ -1,7 +1,16 @@
 /** The headline numbers of a measure.ts run, by key: what report.ts tabulates and measure.ts prints at the end. */
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 import { formatMs } from "./md.ts"
 
-const ok = (m: any): boolean => m !== undefined && m.status === "ok"
+// A run's measures, as measure.ts writes them: read field by field.
+// oxlint-disable-next-line typescript/no-explicit-any
+type Loose = any
+
+const ok = (m: Loose): boolean => m !== undefined && m.status === "ok"
 
 export interface Headline {
   readonly key: string
@@ -11,113 +20,151 @@ export interface Headline {
   readonly lowerIsBetter: boolean
 }
 
-export const headline = (r: any): Array<Headline> => {
-  const m = r.measures ?? {}
-  const rows: Array<Headline> = []
-  const add = (key: string, label: string, value: unknown, unit: string, lowerIsBetter = true) =>
-    rows.push({ key, label, value: typeof value === "number" ? value : undefined, unit, lowerIsBetter })
-  if (ok(m.loc)) {
-    add("loc.src.code", "src code lines, all", m.loc.allSrc?.code, "lines")
-    add("loc.hand.code", "src code lines, hand-written", m.loc.handWrittenSrc?.code, "lines")
-    add("loc.src.total", "src total lines, all", m.loc.allSrc?.total, "lines")
-    add("loc.test.code", "test code lines", m.loc.groups?.test?.code, "lines")
-    add("loc.examples.code", "examples code lines", m.loc.groups?.examples?.code, "lines")
-  }
-  if (ok(m.bytes)) {
-    for (const row of m.bytes.rows) {
-      if (row.outside === null && row.gzipped !== undefined && !String(row.name).endsWith("(whole entry)")) {
-        add(`bytes.${row.name}`, `gzipped ${row.name}${row.kind === "fixture" ? " (page)" : ""}`, row.gzipped, "B")
-      }
-    }
-    add("bytes.indexSum", "gzipped, sum of page rows (index)", m.bytes.indexSum?.gzipped, "B")
-  }
-  if (ok(m.exports)) {
-    const root = m.exports.entries.find((e: any) => e.subpath === ".")
-    add("exports.root.flat", "public names at the root (namespaces opened)", root?.flat?.names, "names")
-    add("exports.total.flat", "public names, every entry (namespaces opened)", m.exports.totals?.flat, "names")
-    add("exports.entries", "entries", m.exports.totals?.entries, "entries")
-  }
-  if (ok(m.examples)) {
-    add("examples.typesUsed", "types drawn by an example (direct)", m.examples.typesUsed, "of 33", false)
-    add("examples.files", "example files", m.examples.files, "files", false)
-  }
-  if (ok(m.layout)) {
-    for (const row of m.layout.random) add(`layout.${row.nodes}`, `layout, ${row.nodes} nodes`, row.medianMs, "ms")
-    for (const row of m.layout.random) {
-      if (row.freshMedianMs !== undefined) {
-        add(`layout.fresh.${row.nodes}`, `layout, ${row.nodes} nodes, fresh`, row.freshMedianMs, "ms")
-      }
-    }
-    for (const row of Array.isArray(m.layout.alloc) ? m.layout.alloc : []) {
-      add(`layout.allocMB.${row.nodes}`, `layout, ${row.nodes} nodes, fresh, node MB allocated`, row.mb, "MB")
-    }
-  }
-  if (ok(m.drag)) {
-    for (const row of m.drag.rows) {
-      const what = row.input.startsWith("move a node") ? "node" : "line"
-      add(`drag.${what}.start`, `drag ${what}, start (100 nodes)`, row.startMs, "ms")
-      add(`drag.${what}.step`, `drag ${what}, step`, row.stepMs, "ms")
-      if (row.p95 !== undefined) {
-        add(`drag.${what}.startP95`, `drag ${what}, start p95`, row.p95.startMs?.p95, "ms")
-        add(`drag.${what}.stepP95`, `drag ${what}, step p95`, row.p95.stepMs?.p95, "ms")
-        add(`drag.${what}.frameP95`, `drag ${what}, frame p95`, row.p95.frameMs?.p95, "ms")
-      }
-    }
-  }
-  if (ok(m.hot)) {
-    for (const row of m.hot.rows) {
-      if (row.bun?.status === "ok") add(`hot.${row.op}.bun`, `hot ${row.op}, bun`, row.bun.medianMs, "ms")
-      if (row.node?.status === "ok") add(`hot.${row.op}.node`, `hot ${row.op}, node`, row.node.medianMs, "ms")
-    }
-  }
-  if (ok(m.motion)) {
-    m.motion.rows.forEach((row: any, i: number) => {
-      add(`motion.${i}.setup`, `morph setup, ${row.case}`, row.setupMs, "ms")
-      add(`motion.${i}.at`, `morph frame at(t), ${row.case}`, row.atMs, "ms")
-      add(`motion.${i}.withWrite`, `morph frame with Svg.write, ${row.case}`, row.withWriteMs, "ms")
-    })
-  }
-  if (ok(m.heap)) { for (const row of m.heap.rows) add(`heap.${row.key}`, `heap growth, ${row.key}`, row.moreKB, "kB") }
-  if (ok(m.elements)) {
-    add("elements.bytes", "board HTML, 530 examples", m.elements.shipped?.bytes, "B")
-    add("elements.elements", "board elements, 530 examples", m.elements.shipped?.elements, "el")
-  }
-  for (const what of ["firstDraw", "firstBoard"]) {
-    if (ok(m[what])) {
-      for (const mode of m[what].modes) {
-        if (mode.status === "ok") {
-          add(
-            `${what}.${mode.runtime}.${mode.from}`,
-            `${what}, ${mode.runtime} from ${mode.from} (net)`,
-            mode.netMs,
-            "ms"
-          )
-        }
-      }
-    }
-  }
-  if (ok(m.typeDraw)) {
-    const good = m.typeDraw.rows.filter((r: any) => r.status === "ok")
-    add(
-      "typeDraw.sum",
-      `typeDraw, sum of ${good.length} type medians`,
-      good.reduce((s: number, r: any) => s + r.medianMs, 0),
-      "ms"
+const row = (key: string, label: string, value: unknown, unit: string, lowerIsBetter = true): Headline => ({
+  key,
+  label,
+  value: Predicate.isNumber(value) ? value : undefined,
+  unit,
+  lowerIsBetter
+})
+
+const loc = (m: Loose): ReadonlyArray<Headline> => [
+  row("loc.src.code", "src code lines, all", m.allSrc?.code, "lines"),
+  row("loc.hand.code", "src code lines, hand-written", m.handWrittenSrc?.code, "lines"),
+  row("loc.src.total", "src total lines, all", m.allSrc?.total, "lines"),
+  row("loc.test.code", "test code lines", m.groups?.test?.code, "lines"),
+  row("loc.examples.code", "examples code lines", m.groups?.examples?.code, "lines")
+]
+
+const bytes = (m: Loose): ReadonlyArray<Headline> => [
+  ...Array.map(
+    Array.filter(
+      m.rows as ReadonlyArray<Loose>,
+      (r) =>
+        r.outside === null && r.gzipped !== undefined && !String.endsWith(globalThis.String(r.name), "(whole entry)")
+    ),
+    (r) => row(`bytes.${r.name}`, `gzipped ${r.name}${r.kind === "fixture" ? " (page)" : ""}`, r.gzipped, "B")
+  ),
+  row("bytes.indexSum", "gzipped, sum of page rows (index)", m.indexSum?.gzipped, "B")
+]
+
+const exports = (m: Loose): ReadonlyArray<Headline> => {
+  const root = Option.getOrUndefined(Array.findFirst(m.entries as ReadonlyArray<Loose>, (e) => e.subpath === "."))
+  return [
+    row("exports.root.flat", "public names at the root (namespaces opened)", root?.flat?.names, "names"),
+    row("exports.total.flat", "public names, every entry (namespaces opened)", m.totals?.flat, "names"),
+    row("exports.entries", "entries", m.totals?.entries, "entries")
+  ]
+}
+
+const examples = (m: Loose): ReadonlyArray<Headline> => [
+  row("examples.typesUsed", "types drawn by an example (direct)", m.typesUsed, "of 33", false),
+  row("examples.files", "example files", m.files, "files", false)
+]
+
+const layout = (m: Loose): ReadonlyArray<Headline> => {
+  const random = m.random as ReadonlyArray<Loose>
+  return [
+    ...Array.map(random, (r) => row(`layout.${r.nodes}`, `layout, ${r.nodes} nodes`, r.medianMs, "ms")),
+    ...Array.map(
+      Array.filter(random, (r) => r.freshMedianMs !== undefined),
+      (r) => row(`layout.fresh.${r.nodes}`, `layout, ${r.nodes} nodes, fresh`, r.freshMedianMs, "ms")
+    ),
+    ...Array.map(
+      Array.isArray(m.alloc) ? m.alloc as ReadonlyArray<Loose> : [],
+      (r) => row(`layout.allocMB.${r.nodes}`, `layout, ${r.nodes} nodes, fresh, node MB allocated`, r.mb, "MB")
     )
-    for (const t of ["flowchart", "sequence", "gantt", "pie", "xychart"]) {
-      const row = good.find((r: any) => r.type === t)
-      add(`typeDraw.${t}`, `typeDraw ${t}`, row?.medianMs, "ms")
-      if (row?.warmMs != null) add(`typeDraw.${t}.warm`, `typeDraw ${t}, warm`, row.warmMs, "ms")
-    }
-  }
-  if (ok(m.tests)) {
-    add("tests.static", "test calls (static)", m.tests.static?.calls, "calls", false)
-    add("tests.run", "tests run (vitest count)", m.tests.run?.counts?.tests, "tests", false)
-    add("tests.failed", "tests failed", m.tests.run?.counts?.failed, "tests")
-    add("tests.seconds", "test run wall time", m.tests.run?.wallSeconds, "s")
-  }
-  if (ok(m.ready)) add("ready.seconds", "ready, sum of stages", m.ready.totalSeconds, "s")
-  return rows
+  ]
+}
+
+const drag = (m: Loose): ReadonlyArray<Headline> =>
+  Array.flatMap(m.rows as ReadonlyArray<Loose>, (r) => {
+    const what = String.startsWith(r.input, "move a node") ? "node" : "line"
+    return [
+      row(`drag.${what}.start`, `drag ${what}, start (100 nodes)`, r.startMs, "ms"),
+      row(`drag.${what}.step`, `drag ${what}, step`, r.stepMs, "ms"),
+      ...(r.p95 === undefined ? [] : [
+        row(`drag.${what}.startP95`, `drag ${what}, start p95`, r.p95.startMs?.p95, "ms"),
+        row(`drag.${what}.stepP95`, `drag ${what}, step p95`, r.p95.stepMs?.p95, "ms"),
+        row(`drag.${what}.frameP95`, `drag ${what}, frame p95`, r.p95.frameMs?.p95, "ms")
+      ])
+    ]
+  })
+
+const hot = (m: Loose): ReadonlyArray<Headline> =>
+  Array.flatMap(m.rows as ReadonlyArray<Loose>, (r) => [
+    ...(r.bun?.status === "ok" ? [row(`hot.${r.op}.bun`, `hot ${r.op}, bun`, r.bun.medianMs, "ms")] : []),
+    ...(r.node?.status === "ok" ? [row(`hot.${r.op}.node`, `hot ${r.op}, node`, r.node.medianMs, "ms")] : [])
+  ])
+
+const motion = (m: Loose): ReadonlyArray<Headline> =>
+  Array.flatMap(m.rows as ReadonlyArray<Loose>, (r, i) => [
+    row(`motion.${i}.setup`, `morph setup, ${r.case}`, r.setupMs, "ms"),
+    row(`motion.${i}.at`, `morph frame at(t), ${r.case}`, r.atMs, "ms"),
+    row(`motion.${i}.withWrite`, `morph frame with Svg.write, ${r.case}`, r.withWriteMs, "ms")
+  ])
+
+const heap = (m: Loose): ReadonlyArray<Headline> =>
+  Array.map(m.rows as ReadonlyArray<Loose>, (r) => row(`heap.${r.key}`, `heap growth, ${r.key}`, r.moreKB, "kB"))
+
+const elements = (m: Loose): ReadonlyArray<Headline> => [
+  row("elements.bytes", "board HTML, 530 examples", m.shipped?.bytes, "B"),
+  row("elements.elements", "board elements, 530 examples", m.shipped?.elements, "el")
+]
+
+const first = (what: "firstDraw" | "firstBoard") => (m: Loose): ReadonlyArray<Headline> =>
+  Array.map(
+    Array.filter(m.modes as ReadonlyArray<Loose>, (mode) => mode.status === "ok"),
+    (mode) =>
+      row(`${what}.${mode.runtime}.${mode.from}`, `${what}, ${mode.runtime} from ${mode.from} (net)`, mode.netMs, "ms")
+  )
+
+const typeDraw = (m: Loose): ReadonlyArray<Headline> => {
+  const good = Array.filter(m.rows as ReadonlyArray<Loose>, (r) => r.status === "ok")
+  const sum = Number.sumAll(Array.map(good, (r): number => r.medianMs))
+  return [
+    row("typeDraw.sum", `typeDraw, sum of ${good.length} type medians`, sum, "ms"),
+    ...Array.flatMap(["flowchart", "sequence", "gantt", "pie", "xychart"], (t) => {
+      const found = Option.getOrUndefined(Array.findFirst(good, (r) => r.type === t))
+      return [
+        row(`typeDraw.${t}`, `typeDraw ${t}`, found?.medianMs, "ms"),
+        ...(found?.warmMs != null ? [row(`typeDraw.${t}.warm`, `typeDraw ${t}, warm`, found.warmMs, "ms")] : [])
+      ]
+    })
+  ]
+}
+
+const tests = (m: Loose): ReadonlyArray<Headline> => [
+  row("tests.static", "test calls (static)", m.static?.calls, "calls", false),
+  row("tests.run", "tests run (vitest count)", m.run?.counts?.tests, "tests", false),
+  row("tests.failed", "tests failed", m.run?.counts?.failed, "tests"),
+  row("tests.seconds", "test run wall time", m.run?.wallSeconds, "s")
+]
+
+const ready = (m: Loose): ReadonlyArray<Headline> => [row("ready.seconds", "ready, sum of stages", m.totalSeconds, "s")]
+
+/** Each measure's headline rows, in the order the headline lists them. */
+const SECTIONS: ReadonlyArray<readonly [string, (m: Loose) => ReadonlyArray<Headline>]> = [
+  ["loc", loc],
+  ["bytes", bytes],
+  ["exports", exports],
+  ["examples", examples],
+  ["layout", layout],
+  ["drag", drag],
+  ["hot", hot],
+  ["motion", motion],
+  ["heap", heap],
+  ["elements", elements],
+  ["firstDraw", first("firstDraw")],
+  ["firstBoard", first("firstBoard")],
+  ["typeDraw", typeDraw],
+  ["tests", tests],
+  ["ready", ready]
+]
+
+export const headline = (r: Loose): Array<Headline> => {
+  const m = r.measures ?? {}
+  return Array.flatMap(SECTIONS, ([name, rows]) => (ok(m[name]) ? rows(m[name]) : []))
 }
 
 /** A headline value as text: milliseconds by size, other units with thousands separators. */

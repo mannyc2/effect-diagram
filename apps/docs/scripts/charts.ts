@@ -6,6 +6,7 @@
  *
  * It measures layout time with bench/measure.ts, so the figures are this machine's, which the file records.
  */
+import * as Effect from "effect/Effect"
 import { execSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -93,7 +94,7 @@ const source = (entry: string): string => {
   const rows = []
   for (const entry of entries) {
     const file = source(entry)
-    const weighed = await build(file, { external: OUTSIDE, conditions: [SOURCE] })
+    const weighed = await Effect.runPromise(build(file, { external: OUTSIDE, conditions: [SOURCE] }))
     const built = await Bun.build({
       entrypoints: [file],
       minify: true,

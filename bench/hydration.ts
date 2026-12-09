@@ -6,6 +6,7 @@
  *
  *   bun bench/hydration.ts
  */
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { Html, HtmlServer } from "effect/ui/html"
@@ -15,6 +16,8 @@ import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.
 import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import { BoardView } from "../packages/effect-diagram/src/ui/BoardView.ts"
 import { branching } from "../packages/effect-diagram/test/drag-models.ts"
+import * as Host from "./lib/host.ts"
+import * as Json from "./lib/json.ts"
 
 const CASES: ReadonlyArray<{ readonly name: string; readonly nodes: number; readonly width?: number }> = [
   { name: "12 nodes at 640 px", nodes: 12, width: 640 },
@@ -35,6 +38,11 @@ const one = (nodes: number, width: number | undefined) =>
     return { stateBytes: HtmlServer.serializeState(result.state).length, htmlChars: result.html.length }
   }).pipe(Effect.scoped, Effect.provide(Text.layerBuiltin))
 
-const rows = []
-for (const c of CASES) rows.push({ ...c, ...(await Effect.runPromise(one(c.nodes, c.width))) })
-console.log(JSON.stringify({ limitBytes: 400, rows }))
+Host.main(Effect.gen(function*() {
+  const rows = yield* Effect.forEach(
+    CASES,
+    (c) => Effect.map(one(c.nodes, c.width), (figures) => ({ ...c, ...figures })),
+    { concurrency: 1 }
+  )
+  yield* Console.log(yield* Json.line({ limitBytes: 400, rows }))
+}))

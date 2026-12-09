@@ -16,7 +16,12 @@
  * - held (`heldKB`): what one drag holds once every state is drawn, between two full collections, before the
  *   measures that keep every render.
  */
+import * as Array from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
 import * as Diagram from "../packages/effect-diagram/src/Diagram.ts"
 import * as Engine from "../packages/effect-diagram/src/internal/drag/engine.ts"
 import * as Land from "../packages/effect-diagram/src/internal/drag/land.ts"
@@ -25,9 +30,10 @@ import * as Memory from "../packages/effect-diagram/src/internal/drag/memory.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"
+import * as Json from "./lib/json.ts"
 import { modelOf } from "./probes/drag-algebra.ts"
 
-const nodes = Number(process.argv[2] ?? 100)
+const nodes = globalThis.Number(process.argv[2] ?? 100)
 const kind = process.argv[3] ?? "chain"
 const which = process.argv[4] ?? "node"
 const provide = <A, E>(e: Effect.Effect<A, E, Text.TextMetrics>) =>
@@ -40,10 +46,11 @@ const key = which === "node" ? `nodes/n${at41}` : `edges/n${at41 - 1}->n${at41}`
 const leafTarget = <M>(l: Memory.Leaf<M>) => (l.geom._tag === "Point" ? l.geom.target : undefined)
 const at = Memory.grabIn(scene, key, which === "node" ? Memory.CENTER_GRAB : { _tag: "End", end: "to" })
 if (at === undefined) throw new Error(`no mark for ${key}`)
-const pct = (xs: Array<number>, f: number) => {
-  xs.sort((a, b) => a - b)
-  return xs[Math.min(xs.length - 1, Math.floor(f * xs.length))] ?? NaN
+const pct = (xs: ReadonlyArray<number>, f: number) => {
+  const sorted = Array.sort(xs, Number.Order)
+  return sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))] ?? NaN
 }
+const distance = <M>(l: Memory.Leaf<M>) => Memory.hyp(leafTarget(l) ?? at, at)
 const draw = (next: Model_) => run(Diagram.draw(Flowchart)(next, { previous: scene, width: scene.fit.given })).scene
 const fresh = () => {
   const grab = Memory.grabOf(scene, key, at)
@@ -52,6 +59,7 @@ const fresh = () => {
 }
 
 // The real engine with a ticker: the longest wait a frame would see while every state is drawn.
+// pattern-exception: PAT-04 — the ticker and the engine run between the stretch's clock reads (bench: behind.ts stretchMs; no harness code inside a measurement)
 const gaps: Array<number> = []
 let last = performance.now()
 let ticking = true
@@ -59,9 +67,12 @@ const tick = () => {
   const now = performance.now()
   gaps.push(now - last)
   last = now
+  // The ticker is the stretch's instrument: a bare timer, so that only the engine runs between two ticks.
+  // oxlint-disable-next-line effecttsgo/global-timers
   if (ticking) setTimeout(tick, 0)
 }
-const part = { collection: key.slice(0, key.indexOf("/")), id: key.slice(key.indexOf("/") + 1) }
+const [collection, ...path] = String.split(key, "/")
+const part = { collection, id: Array.join(path, "/") }
 const engine = Effect.scoped(Effect.gen(function*() {
   const session = yield* Engine.start(Diagram.draggable(Flowchart), model, scene, part, at)
   const began = performance.now()
@@ -69,12 +80,14 @@ const engine = Effect.scoped(Effect.gen(function*() {
   return performance.now() - began
 }))
 Bun.gc(true)
+// oxlint-disable-next-line effecttsgo/global-timers
 setTimeout(tick, 0)
 const wall = await Effect.runPromise(provide(engine))
 ticking = false
 const g = gaps.slice(1)
 
 // The heap one drag holds with every state drawn.
+// pattern-exception: PAT-04 — one drag's states landed between two full collections (bench: behind.ts heldKB; no harness code inside a measurement)
 Bun.gc(true)
 const before = process.memoryUsage().heapUsed
 const held = fresh()
@@ -86,6 +99,7 @@ Bun.gc(true)
 const heldKB = (process.memoryUsage().heapUsed - before) / 1000
 
 // Every state's render once, timed; its rendered target.
+// pattern-exception: PAT-04 — each state's render alone between its clock reads (bench: behind.ts drawMs and readyMs; no harness code inside a measurement)
 const truth = fresh()
 const draws: Array<number> = []
 const cost = new Map<string, number>()
@@ -102,10 +116,12 @@ for (const leaf of truth.list) {
   scenes.set(leaf.key, s)
   Land.land(truth, leaf, s)
 }
-const ranked = truth.list.filter((l) => leafTarget(l) !== undefined && l.choice.patch.length > 0)
-  .sort((a, b) => Memory.hyp(leafTarget(a) ?? at, at) - Memory.hyp(leafTarget(b) ?? at, at))
-const near = ranked.slice(0, 8).map((l) => l.key)
-const targets = new Map(ranked.map((l) => [l.key, leafTarget(l)]))
+const ranked = Array.sort(
+  Array.filter(truth.list, (l) => leafTarget(l) !== undefined && l.choice.patch.length > 0),
+  Order.mapInput(Number.Order, (l: Memory.Leaf<Model_>) => distance(l))
+)
+const near = Array.map(Array.take(ranked, 8), (l) => l.key)
+const targets = new Map(Array.map(ranked, (l) => [l.key, leafTarget(l)] as const))
 const tie = Memory.hyp(
   (ranked[Math.min(7, ranked.length - 1)] && leafTarget(ranked[Math.min(7, ranked.length - 1)]!)) ?? at,
   at
@@ -127,7 +143,7 @@ for (let job = Land.next(m); job !== undefined && "leaf" in job; job = Land.next
   renders++
   Land.land(m, leaf, Land.nextModel(m, leaf) === undefined ? undefined : scenes.get(leaf.key) ?? scene)
   want.delete(leaf.key)
-  if (want.size === 0 && Number.isNaN(nearDone)) [nearDone, nearRenders] = [spent, renders]
+  if (want.size === 0 && globalThis.Number.isNaN(nearDone)) [nearDone, nearRenders] = [spent, renders]
   // Ties: any 8 drawn as near as the 8th nearest (within 8 px of it), which the pointer cannot tell apart.
   const tl = truth.leaves.get(leaf.key)
   const d = Memory.hyp((tl ? leafTarget(tl) : undefined) ?? targets.get(leaf.key) ?? at, at)
@@ -135,23 +151,26 @@ for (let job = Land.next(m); job !== undefined && "leaf" in job; job = Land.next
 }
 scenes.clear()
 
-console.log(JSON.stringify({
-  nodes,
-  kind,
-  part: key,
-  states: truth.list.length,
-  marks: scene.marks.length,
-  drawMs: {
-    p50: +pct(draws, 0.5).toFixed(3),
-    max: +Math.max(0, ...draws).toFixed(3),
-    sum: +draws.reduce((a, b) => a + b, 0).toFixed(1)
-  },
-  readyMs: { near8: +nearDone.toFixed(1), near8Tied: +tiedDone.toFixed(1), all: +spent.toFixed(1) },
-  // The same in renders, which the machine's load does not change.
-  readyRenders: { near8: nearRenders, near8Tied: tiedRenders, all: renders },
-  within8: ranked.filter((l) => Memory.hyp(leafTarget(l) ?? at, at) <= tie + 8).length,
-  engineWallMs: +wall.toFixed(1),
-  stretchMs: { max: +Math.max(0, ...g).toFixed(2), p99: +pct(g, 0.99).toFixed(2), ticks: g.length },
-  heldKB: +heldKB.toFixed(0),
-  heldStates: held.list.length
-}))
+await Effect.runPromise(Effect.flatMap(
+  Json.line({
+    nodes,
+    kind,
+    part: key,
+    states: truth.list.length,
+    marks: scene.marks.length,
+    drawMs: {
+      p50: +pct(draws, 0.5).toFixed(3),
+      max: +Math.max(0, ...draws).toFixed(3),
+      sum: +Number.sumAll(draws).toFixed(1)
+    },
+    readyMs: { near8: +nearDone.toFixed(1), near8Tied: +tiedDone.toFixed(1), all: +spent.toFixed(1) },
+    // The same in renders, which the machine's load does not change.
+    readyRenders: { near8: nearRenders, near8Tied: tiedRenders, all: renders },
+    within8: Array.filter(ranked, (l) => distance(l) <= tie + 8).length,
+    engineWallMs: +wall.toFixed(1),
+    stretchMs: { max: +Math.max(0, ...g).toFixed(2), p99: +pct(g, 0.99).toFixed(2), ticks: g.length },
+    heldKB: +heldKB.toFixed(0),
+    heldStates: held.list.length
+  }),
+  (line) => Console.log(line)
+))

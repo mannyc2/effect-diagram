@@ -12,12 +12,20 @@
  * ffmpeg and stay outside the timing.
  */
 import * as BunServices from "@effect/platform-bun/BunServices"
+import * as Array from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
-import * as fs from "node:fs"
-import * as path from "node:path"
+import * as String from "effect/String"
 import * as Assets from "../packages/effect-diagram/src/Assets.ts"
 import * as Frame from "../packages/effect-diagram/src/Frame.ts"
 import * as Frames from "../packages/effect-diagram/src/Frames.ts"
@@ -27,9 +35,13 @@ import * as Png from "../packages/effect-diagram/src/Png.ts"
 import * as Scene from "../packages/effect-diagram/src/Scene.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { flag, home } from "./lib/cli.ts"
+import * as Host from "./lib/host.ts"
 
-const which = process.argv.slice(2).find((a) => !a.startsWith("--") && ["wasm", "pool", "native", "all"].includes(a))
-const LIMIT = flag("--frames") === undefined ? Infinity : Number(flag("--frames"))
+const which = Array.findFirst(
+  Array.drop(process.argv, 2),
+  (arg) => Array.contains(["wasm", "pool", "native", "all"], arg)
+)
+const LIMIT = flag("--frames") === undefined ? Infinity : globalThis.Number(flag("--frames"))
 const OUT = flag("--out")
 const STILLS = flag("--stills")
 const REUSE = flag("--reuse") ?? "moving"
@@ -110,7 +122,7 @@ const polaroid = (i: number): ReadonlyArray<Scene.Mark> => {
 }
 
 const groups: ReadonlyArray<Scene.Group> = [
-  ...Array.from({ length: 6 }, (_, i): Scene.Group => ({
+  ...Array.makeBy(6, (i): Scene.Group => ({
     id: `p${i}`,
     pose: { rotate: [-4, 3, -2, 5, -3, 2][i] ?? 0 },
     effect: ["shadow-md", "grain-paper"]
@@ -120,7 +132,7 @@ const groups: ReadonlyArray<Scene.Group> = [
 ]
 
 const marks: ReadonlyArray<Scene.Mark> = [
-  ...Array.from({ length: 6 }, (_, i) => polaroid(i)).flat(),
+  ...Array.flatten(Array.makeBy(6, polaroid)),
   text("title", W / 2, 150, "Summer '26", 84, { group: "hud", font: font(84, 600) }),
   {
     _tag: "Ellipse",
@@ -150,11 +162,11 @@ export const timeline = Motion.timeline([
   { _tag: "Show", scene: world },
   { _tag: "Camera", frame: ["p0"], duration: 0, padding: 120 },
   { _tag: "Reveal", targets: ["hud"], duration: 500, preset: "pop" },
-  ...Array.from({ length: 6 }, (_, i): ReadonlyArray<Motion.Step> => [
+  ...Array.flatten(Array.makeBy(6, (i): ReadonlyArray<Motion.Step> => [
     { _tag: "Camera", frame: [`p${i}`], duration: i === 0 ? 0 : 1300, padding: 120 },
     { _tag: "Reveal", targets: [`p${i}`], duration: 480, preset: "slap" },
     { _tag: "Hold", duration: 600 }
-  ]).flat(),
+  ])),
   { _tag: "Camera", frame: "all", duration: 1300, padding: 60 },
   { _tag: "Hold", duration: 220 }
 ], { frame })
@@ -175,29 +187,30 @@ export const makePhotos = Effect.gen(function*() {
   return out
 })
 
-/** ffmpeg reading raw RGBA on its stdin, writing `args`. */
-const ffmpeg = (args: ReadonlyArray<string>) =>
-  Bun.spawn([
-    "ffmpeg",
-    "-loglevel",
-    "error",
-    "-y",
-    "-f",
-    "rawvideo",
-    "-pix_fmt",
-    "rgba",
-    "-s",
-    `${W}x${H}`,
-    "-r",
-    "30",
-    "-i",
-    "pipe:0",
-    ...args
-  ], {
-    stdin: "pipe",
+/** ffmpeg reading raw RGBA from `input` on its stdin: the arguments after the pixel format say its size and output. */
+const ffmpeg = (input: Stream.Stream<Uint8Array>, args: ReadonlyArray<string>): ChildProcess.Command =>
+  ChildProcess.make("ffmpeg", ["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", ...args], {
+    stdin: input,
     stdout: "inherit",
     stderr: "inherit"
   })
+
+/** The arguments of a still: one frame of `size`, drawn on a grey checkerboard, to the PNG `file`. */
+const stillArgs = (size: string, file: string): ReadonlyArray<string> => [
+  "-s",
+  size,
+  "-i",
+  "pipe:0",
+  "-f",
+  "lavfi",
+  "-i",
+  `color=c=0x9a9a9a:s=${size}`,
+  "-filter_complex",
+  "[1][0]overlay=format=auto",
+  "-frames:v",
+  "1",
+  file
+]
 
 const run = (
   name: string,
@@ -205,13 +218,34 @@ const run = (
   pictures: Map<string, Uint8Array>
 ) =>
   Effect.gen(function*() {
-    const sink = OUT === undefined
-      ? undefined
-      : ffmpeg(["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", home(OUT)])
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    // --out: each frame is handed to ffmpeg through a queue, and ffmpeg's stdin drains it.
+    const toFfmpeg = yield* Queue.unbounded<Uint8Array, Cause.Done>()
+    let sink: ChildProcessSpawner.ChildProcessHandle | undefined
+    if (OUT !== undefined) {
+      const out = yield* home(OUT)
+      sink = yield* spawner.spawn(ffmpeg(Stream.fromQueue(toFfmpeg), [
+        "-s",
+        `${W}x${H}`,
+        "-r",
+        "30",
+        "-i",
+        "pipe:0",
+        "-c:v",
+        "prores_ks",
+        "-profile:v",
+        "4444",
+        "-pix_fmt",
+        "yuva444p10le",
+        out
+      ]))
+    }
     const stills: Array<Frames.Still> = []
     const keep = new Set([0, 120, 240, 360])
     let [count, repeats, bytes] = [0, 0, 0]
     let last: Frames.Still | undefined
+    // pattern-exception: PAT-04 — the reel's frames, drawn and counted between the clock reads; --out hands each to a queue (bench: reel.ts seconds and ms/frame; no harness code inside a measurement)
     const t0 = performance.now()
     yield* Frames.stream(timeline, {
       format: "rgba",
@@ -223,7 +257,7 @@ const run = (
           count++
           if (f.repeat) repeats++
           bytes += f.data.length
-          if (sink !== undefined) sink.stdin.write(f.data)
+          if (sink !== undefined) Queue.offerUnsafe(toFfmpeg, f.data)
           if (STILLS !== undefined && keep.has(f.index)) stills.push(f)
           last = f
         })
@@ -231,67 +265,40 @@ const run = (
     )
     const seconds = (performance.now() - t0) / 1000
     if (sink !== undefined) {
-      yield* Effect.promise(async () => {
-        await sink.stdin.end()
-        await sink.exited
-      })
+      yield* Queue.end(toFfmpeg)
+      yield* sink.exitStatus
     }
     if (STILLS !== undefined && last !== undefined) {
-      const dir = home(STILLS)
-      fs.mkdirSync(dir, { recursive: true })
+      const dir = yield* home(STILLS)
+      yield* fs.makeDirectory(dir, { recursive: true })
       for (const s of [...stills, last]) {
-        const file = path.join(dir, `${name}-${String(s.index).padStart(3, "0")}.png`)
-        const p = Bun.spawn([
-          "ffmpeg",
-          "-loglevel",
-          "error",
-          "-y",
-          "-f",
-          "rawvideo",
-          "-pix_fmt",
-          "rgba",
-          "-s",
-          `${s.width}x${s.height}`,
-          "-i",
-          "pipe:0",
-          "-f",
-          "lavfi",
-          "-i",
-          `color=c=0x9a9a9a:s=${s.width}x${s.height}`,
-          "-filter_complex",
-          "[1][0]overlay=format=auto",
-          "-frames:v",
-          "1",
-          file
-        ], { stdin: "pipe" })
-        p.stdin.write(s.data)
-        yield* Effect.promise(async () => {
-          await p.stdin.end()
-          await p.exited
-        })
+        const file = path.join(dir, `${name}-${String.padStart(`${s.index}`, 3, "0")}.png`)
+        const still = ffmpeg(Stream.make(s.data), stillArgs(`${s.width}x${s.height}`, file))
+        yield* Effect.scoped(Effect.flatMap(spawner.spawn(still), (child) => child.exitStatus))
       }
     }
     yield* Console.log(
-      `${name.padEnd(7)} ${String(count).padStart(4)} frames (${repeats} repeats)  ${seconds.toFixed(2)} s  ` +
+      `${String.padEnd(name, 7)} ${String.padStart(`${count}`, 4)} frames (${repeats} repeats)  ${
+        seconds.toFixed(2)
+      } s  ` +
         `${((seconds * 1000) / Math.max(1, count)).toFixed(1)} ms/frame  ${(bytes / 2 ** 20).toFixed(0)} MiB`
     )
-  }).pipe(Effect.provide(host(rasterizer, pictures)))
+  }).pipe(Effect.scoped, Effect.provide(host(rasterizer, pictures)))
 
 const program = Effect.gen(function*() {
   const t0 = performance.now()
   const pictures = yield* makePhotos.pipe(Effect.provide(host(Png.layerWasm, new Map())))
-  const sizes = [...pictures.values()].map((b) => b.length)
+  const sizes = Array.map(Array.fromIterable(pictures.values()), (b) => b.length)
   yield* Console.log(
     `reel: ${timeline.duration} ms, ${Frames.times(timeline).length} frames at 30 fps, ${W}x${H}; photos ` +
-      `${(sizes.reduce((a, b) => a + b, 0) / 2 ** 20).toFixed(1)} MiB made in ${
-        ((performance.now() - t0) / 1000).toFixed(1)
-      } s`
+      `${(Number.sumAll(sizes) / 2 ** 20).toFixed(1)} MiB made in ${((performance.now() - t0) / 1000).toFixed(1)} s`
   )
-  const backends = which === undefined || which === "all" ? ["pool", "native", "wasm"] : [which]
+  const chosen = Option.getOrElse(which, () => "all")
+  const backends = chosen === "all" ? ["pool", "native", "wasm"] : [chosen]
   for (const name of backends) {
     const layer = name === "wasm" ? Png.layerWasm : name === "native" ? Png.layerNative : Png.layerWasmPool()
     yield* run(name, layer, pictures)
   }
 })
 
-if (import.meta.main) await Effect.runPromise(program)
+if (import.meta.main) Host.main(program)

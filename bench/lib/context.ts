@@ -3,7 +3,12 @@
  * bare modules through node_modules' `exports`, both with one small resolver (Node's PACKAGE_EXPORTS_RESOLVE for
  * strings, condition objects, arrays and `*` patterns), so a run under either runtime imports the same files.
  * Paths are realpaths, so a module imported by the probe is the same instance the library imports.
+ *
+ * Plain: lib/first.ts builds the Context inside the process firstDraw and firstBoard time, and lib/runner.ts inside
+ * the process it measures in.
  */
+// pattern-exception: PAT-04 — the probe's Context, built inside the timed processes (bench: measure.ts's probe rows, layout to motion; no harness code inside a measurement)
+/* oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-json, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-record, effecttsgo/prefer-effect-string */
 import * as fs from "node:fs"
 import * as path from "node:path"
 import type { Context, Probe } from "../probe.ts"

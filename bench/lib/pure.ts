@@ -13,7 +13,11 @@
  * (`Schema.String`) passes, and so does a read off a global (`Number.MAX_SAFE_INTEGER`), which keeps no package code.
  * Parsed with TypeScript 5.9's JS API (bench/lib/ts.ts).
  */
-import { typescript } from "./ts.ts"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
+import { type TypeScript, typescript } from "./ts.ts"
 
 export interface Finding {
   readonly line: number
@@ -22,109 +26,144 @@ export interface Finding {
   readonly text: string
 }
 
+// The parser's nodes are typed loosely, as its module is (bench/lib/ts.ts).
+// oxlint-disable-next-line typescript/no-explicit-any
+type Node = any
+
 /** Whether a mark stands right before the call's first token. */
 const marked = (text: string, start: number): boolean =>
-  /\/\*\s*[#@]__PURE__\s*\*\/\s*\(?\s*$/.test(text.slice(Math.max(0, start - 40), start))
+  /\/\*\s*[#@]__PURE__\s*\*\/\s*\(?\s*$/.test(String.slice(text, Math.max(0, start - 40), start))
 
-export const findings = async (file: string, text: string): Promise<ReadonlyArray<Finding>> => {
-  const ts = await typescript()
-  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-  const found = new Map<number, Finding>()
-  const at = (node: any, what: string): void => {
-    const start = node.getStart(sf)
-    if (found.has(start)) return
-    const { line, character } = sf.getLineAndCharacterOfPosition(start)
-    found.set(start, {
-      line: line + 1,
-      column: character + 1,
-      what,
-      text: text.slice(start, start + 60).split("\n")[0]!
-    })
-  }
-  // The module's own bindings (declared or imported) and its namespace imports; any other name is a global.
-  const bindings = new Set<string>()
-  const namespaces = new Set<string>()
-  const bind = (name: any): void => {
-    if (ts.isIdentifier(name)) bindings.add(name.text)
-    else for (const element of name.elements ?? []) if (!ts.isOmittedExpression(element)) bind(element.name)
-  }
-  for (const statement of sf.statements) {
+/** One module's parse, and the findings so far, one a position. */
+interface Scan {
+  readonly ts: TypeScript
+  readonly sf: Node
+  readonly text: string
+  readonly found: Map<number, Finding>
+  /** The module's own bindings (declared or imported). */
+  readonly bindings: Set<string>
+  /** The module's namespace imports; any other name is a global. */
+  readonly namespaces: Set<string>
+}
+
+const at = (s: Scan, node: Node, what: string): void => {
+  const start = node.getStart(s.sf)
+  if (s.found.has(start)) return
+  const { line, character } = s.sf.getLineAndCharacterOfPosition(start)
+  const head = Array.headNonEmpty(String.split(String.slice(s.text, start, start + 60), "\n"))
+  s.found.set(start, { line: line + 1, column: character + 1, what, text: head })
+}
+
+const bind = (s: Scan, name: Node): void => {
+  if (s.ts.isIdentifier(name)) s.bindings.add(name.text)
+  else for (const element of name.elements ?? []) if (!s.ts.isOmittedExpression(element)) bind(s, element.name)
+}
+
+const bindAll = (s: Scan): void => {
+  const ts = s.ts
+  for (const statement of s.sf.statements) {
     if (ts.isImportDeclaration(statement) && statement.importClause !== undefined) {
       const { name, namedBindings } = statement.importClause
-      if (name !== undefined) bindings.add(name.text)
-      if (namedBindings !== undefined && ts.isNamespaceImport(namedBindings)) namespaces.add(namedBindings.name.text)
-      else for (const element of namedBindings?.elements ?? []) bindings.add(element.name.text)
+      if (name !== undefined) s.bindings.add(name.text)
+      if (namedBindings !== undefined && ts.isNamespaceImport(namedBindings)) s.namespaces.add(namedBindings.name.text)
+      else for (const element of namedBindings?.elements ?? []) s.bindings.add(element.name.text)
     } else if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations) bind(declaration.name)
+      for (const declaration of statement.declarationList.declarations) bind(s, declaration.name)
     } else if (
       (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement) ||
         ts.isImportEqualsDeclaration(statement)) && statement.name !== undefined
     ) {
-      bindings.add(statement.name.text)
+      s.bindings.add(statement.name.text)
     }
   }
-  /** The expression inside parentheses, `as`, `satisfies` and `!`. */
-  const bare = (node: any): any =>
-    ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) ||
-      ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)
-      ? bare(node.expression)
-      : node
-  /** Whether a member access is what a call calls (a chain), rather than a value read. */
-  const called = (node: any): boolean => {
-    let child = node
-    while (ts.isParenthesizedExpression(child.parent) || ts.isNonNullExpression(child.parent)) child = child.parent
-    return (ts.isCallExpression(child.parent) || ts.isNewExpression(child.parent)) && child.parent.expression === child
+}
+
+/** The expression inside parentheses, `as`, `satisfies` and `!`. */
+const bare = (ts: TypeScript, node: Node): Node =>
+  ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)
+    ? bare(ts, node.expression)
+    : node
+
+/** Whether a member access is what a call calls (a chain), rather than a value read. */
+const called = (ts: TypeScript, node: Node): boolean => {
+  let child = node
+  while (ts.isParenthesizedExpression(child.parent) || ts.isNonNullExpression(child.parent)) child = child.parent
+  return (ts.isCallExpression(child.parent) || ts.isNewExpression(child.parent)) && child.parent.expression === child
+}
+
+/** A value read at module level: off a call's result, off one of the module's bindings, or two levels in. */
+const read = (s: Scan, node: Node): void => {
+  const ts = s.ts
+  const object = bare(ts, node.expression)
+  const where = ts.isPropertyAccessExpression(node) ? node.name : node.argumentExpression
+  const inner = ts.isPropertyAccessExpression(object) || ts.isElementAccessExpression(object)
+    ? bare(ts, object.expression)
+    : undefined
+  if (ts.isCallExpression(object) || ts.isNewExpression(object)) {
+    at(s, where, "module-level read of a call's result (Bun keeps it, marked or not)")
+  } else if (ts.isIdentifier(object) && s.bindings.has(object.text)) {
+    at(s, where, "module-level read off a local or imported binding (Bun keeps it)")
+  } else if (inner !== undefined && ts.isIdentifier(inner) && s.namespaces.has(inner.text)) {
+    at(s, where, "module-level read two levels into a namespace (Bun keeps it)")
   }
-  const visit = (node: any): void => {
-    if (ts.isFunctionLike(node) || ts.isClassExpression(node)) return
-    if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && !marked(text, node.getStart(sf))) {
-      at(node, "module-level call without /*#__PURE__*/")
-    }
-    if (ts.isTaggedTemplateExpression(node)) at(node, "module-level tagged template (no mark keeps it droppable)")
-    if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && !called(node)) {
-      const object = bare(node.expression)
-      const where = ts.isPropertyAccessExpression(node) ? node.name : node.argumentExpression
-      const inner = ts.isPropertyAccessExpression(object) || ts.isElementAccessExpression(object)
-        ? bare(object.expression)
-        : undefined
-      if (ts.isCallExpression(object) || ts.isNewExpression(object)) {
-        at(where, "module-level read of a call's result (Bun keeps it, marked or not)")
-      } else if (ts.isIdentifier(object) && bindings.has(object.text)) {
-        at(where, "module-level read off a local or imported binding (Bun keeps it)")
-      } else if (inner !== undefined && ts.isIdentifier(inner) && namespaces.has(inner.text)) {
-        at(where, "module-level read two levels into a namespace (Bun keeps it)")
-      }
-    }
-    if (ts.isSpreadAssignment(node)) at(node, "module-level object spread (Bun keeps it, even of a literal)")
-    if (ts.isSpreadElement(node) && !ts.isArrayLiteralExpression(bare(node.expression))) {
-      at(node, "module-level spread of a non-literal (Bun keeps it)")
-    }
-    ts.forEachChild(node, visit)
+}
+
+const visit = (s: Scan, node: Node): void => {
+  const ts = s.ts
+  if (ts.isFunctionLike(node) || ts.isClassExpression(node)) return
+  if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && !marked(s.text, node.getStart(s.sf))) {
+    at(s, node, "module-level call without /*#__PURE__*/")
   }
-  const classAt = (node: any): void => {
-    for (const clause of node.heritageClauses ?? []) for (const type of clause.types) visit(type.expression)
-    for (const member of node.members ?? []) {
-      const isStatic = (member.modifiers ?? []).some((m: any) => m.kind === ts.SyntaxKind.StaticKeyword)
-      if (ts.isPropertyDeclaration(member) && isStatic && member.initializer !== undefined) visit(member.initializer)
-      if (ts.isClassStaticBlockDeclaration(member)) at(member, "static block runs at module load")
-    }
+  if (ts.isTaggedTemplateExpression(node)) at(s, node, "module-level tagged template (no mark keeps it droppable)")
+  if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && !called(ts, node)) read(s, node)
+  if (ts.isSpreadAssignment(node)) at(s, node, "module-level object spread (Bun keeps it, even of a literal)")
+  if (ts.isSpreadElement(node) && !ts.isArrayLiteralExpression(bare(ts, node.expression))) {
+    at(s, node, "module-level spread of a non-literal (Bun keeps it)")
   }
+  ts.forEachChild(node, (child: Node) => visit(s, child))
+}
+
+const classAt = (s: Scan, node: Node): void => {
+  for (const clause of node.heritageClauses ?? []) for (const type of clause.types) visit(s, type.expression)
+  for (const member of node.members ?? []) {
+    const isStatic = Array.some(member.modifiers ?? [], (m: Node) => m.kind === s.ts.SyntaxKind.StaticKeyword)
+    if (s.ts.isPropertyDeclaration(member) && isStatic && member.initializer !== undefined) {
+      visit(s, member.initializer)
+    }
+    if (s.ts.isClassStaticBlockDeclaration(member)) at(s, member, "static block runs at module load")
+  }
+}
+
+/** A statement that runs code when the module loads, which no mark can drop. */
+const runs = (ts: TypeScript, statement: Node): boolean =>
+  ts.isExpressionStatement(statement) || ts.isIfStatement(statement) || ts.isIterationStatement(statement, false) ||
+  ts.isTryStatement(statement) || ts.isSwitchStatement(statement) || ts.isLabeledStatement(statement) ||
+  ts.isThrowStatement(statement) || ts.isBlock(statement)
+
+const byPlace: Order.Order<Finding> = Order.combine(
+  Order.mapInput(Order.Number, (f: Finding) => f.line),
+  Order.mapInput(Order.Number, (f: Finding) => f.column)
+)
+
+/** The rule's findings in one module's text, in source order. */
+export const findings = Effect.fn("bench/pure/findings")(function*(file: string, text: string) {
+  const ts = yield* typescript()
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const s: Scan = { ts, sf, text, found: new Map(), bindings: new Set(), namespaces: new Set() }
+  bindAll(s)
   for (const statement of sf.statements) {
     if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        if (declaration.initializer !== undefined) visit(declaration.initializer)
+        if (declaration.initializer !== undefined) visit(s, declaration.initializer)
       }
     } else if (ts.isClassDeclaration(statement)) {
-      classAt(statement)
+      classAt(s, statement)
     } else if (ts.isExportAssignment(statement)) {
-      visit(statement.expression)
-    } else if (
-      ts.isExpressionStatement(statement) || ts.isIfStatement(statement) || ts.isIterationStatement(statement, false) ||
-      ts.isTryStatement(statement) || ts.isSwitchStatement(statement) || ts.isLabeledStatement(statement) ||
-      ts.isThrowStatement(statement) || ts.isBlock(statement)
-    ) {
-      at(statement, "statement runs code at module load")
+      visit(s, statement.expression)
+    } else if (runs(ts, statement)) {
+      at(s, statement, "statement runs code at module load")
     }
   }
-  return [...found.values()].sort((a, b) => a.line - b.line || a.column - b.column)
-}
+  return Array.sort(s.found.values(), byPlace)
+})

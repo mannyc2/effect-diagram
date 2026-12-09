@@ -20,8 +20,13 @@
  *   motion      BUDGETS `motion`: both drawings by typeDraw's path at their widths (untimed), Motion.between (the
  *               setup), then Transition.at(t) per frame, alone and with Svg.write
  * Fixture conversion (plain JSON to the rewrite's Flowchart model) happens in the loader or the prepare step.
+ *
+ * Plain, as every probe is: it loads, prepares and runs inside the processes the yardstick times (lib/first.ts,
+ * lib/runner.ts), and its loaders are async functions there, as the contract (bench/probe.ts) asks.
  */
-import { typeFolder as folder, typeNames } from "../lib/workspace.ts"
+// pattern-exception: PAT-04 — the probe runs inside the timed processes (bench: measure.ts's probe rows, layout to motion; no harness code inside a measurement)
+/* oxlint-disable effecttsgo/async-function, effecttsgo/global-json, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-record, effecttsgo/prefer-effect-string */
+import { typeFolder as folder, typeNames } from "../lib/families.ts"
 import type { Context, Corpus, Elements, First, Graph, Hot, HotOp, Motion, Probe, Wraps } from "../probe.ts"
 
 // The rewrite's modules are reached by computed paths, so they are typed loosely here: the probe is an adapter.
@@ -335,6 +340,8 @@ const probe: Probe = {
     const p = await pipeline(ctx, TYPES.filter((type) => ctx.has(`./types/${folder(type)}/mermaid`)))
     return {
       board: (diagram) => ({ shipped: html(diagram) }),
+      // The rewrite's firstBoard answers with its HTML at once, never a promise.
+      // oxlint-disable-next-line typescript/no-base-to-string
       boardFromMermaid: (text) => ({ shipped: String(first(text)) }),
       figure: (text) => {
         const read = p.read(text)

@@ -1,26 +1,49 @@
-import { describe, expect, it } from "@effect/vitest"
+import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
+import { expect, layer } from "@effect/vitest"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as fs from "node:fs"
-import * as path from "node:path"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as String from "effect/String"
 import { pets } from "../fixtures/first-drawing.ts"
 import { ROOT } from "../lib/workspace.ts"
 
-// The READMEs' first drawing is bench/fixtures/first-drawing.ts, word for word, and it draws.
-const fixture = fs.readFileSync(path.join(ROOT, "bench/fixtures/first-drawing.ts"), "utf8").trim()
-const block = (readme: string): string | undefined =>
-  /<!-- first drawing: bench\/fixtures\/first-drawing\.ts -->\s*```ts\n([\s\S]*?)```/.exec(
-    fs.readFileSync(path.join(ROOT, readme), "utf8")
-  )?.[1]?.trim()
-
-describe("the READMEs' first drawing", () => {
-  it.each(["README.md", "packages/effect-diagram/README.md"])("%s shows bench/fixtures/first-drawing.ts", (readme) => {
-    expect(block(readme)).toBe(fixture)
+/** A file of the workspace, as text. */
+const read = (file: string) =>
+  Effect.gen(function*() {
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    return yield* fs.readFileString(path.join(ROOT, file))
   })
+
+/** The README's first drawing: the code block after its marker, trimmed. */
+const block = (readme: string) =>
+  Effect.map(read(readme), (text) =>
+    Option.map(
+      Option.flatMap(
+        String.match(text, /<!-- first drawing: bench\/fixtures\/first-drawing\.ts -->\s*```ts\n([\s\S]*?)```/),
+        (found) => Option.fromNullishOr(found[1])
+      ),
+      String.trim
+    ))
+
+// The READMEs' first drawing is bench/fixtures/first-drawing.ts, word for word, and it draws.
+layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("the READMEs' first drawing", (it) => {
+  Array.forEach(
+    ["README.md", "packages/effect-diagram/README.md"],
+    (readme) =>
+      it.effect(`${readme} shows bench/fixtures/first-drawing.ts`, () =>
+        Effect.gen(function*() {
+          const fixture = String.trim(yield* read("bench/fixtures/first-drawing.ts"))
+          expect(yield* block(readme)).toEqual(Option.some(fixture))
+        }))
+  )
   it.effect("draws a pie with no error", () =>
     Effect.gen(function*() {
       const { problems, svg } = yield* pets
-      expect(problems.filter((p) => p.severity === "error")).toEqual([])
-      expect(svg.startsWith("<svg")).toBe(true)
+      expect(Array.filter(problems, (p) => p.severity === "error")).toEqual([])
+      expect(String.startsWith(svg, "<svg")).toBe(true)
       expect(svg).toContain("Dogs")
     }))
 })

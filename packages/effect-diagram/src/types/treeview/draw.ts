@@ -6,6 +6,9 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -25,20 +28,20 @@ const [DIRECTORY, HIGHLIGHT]: readonly [Look.Style, Look.Style] = [{ weight: 600
   fill: "accentTint",
   stroke: "accentTint"
 }]
-const lit = (e: Entry) => (e.class ?? "").split(/\s+/).includes("highlight")
+const lit = (e: Entry) => String.split(e.class ?? "", /\s+/).includes("highlight")
 
 /** Alt text: the counts, then the tree as an indented list. */
 export const describe = (model: TreeView): string => {
-  const [kids, dirs] = [kidsOf(model.entries), model.entries.filter((e) => e.kind === "directory").length]
+  const [kids, dirs] = [kidsOf(model.entries), Array.filter(model.entries, (e) => e.kind === "directory").length]
   const files = D.counted(model.entries.length - dirs, "file", "files")
   const out = [`${model.title ?? "A tree view"}: ${files} and ${D.counted(dirs, "directory", "directories")}.`]
   const visit = (e: Entry, depth: number): void => {
     const note = e.note === undefined ? "" : `: ${e.note}`
-    out.push(`${"  ".repeat(depth)}- ${e.name ?? e.id}${e.kind === "directory" ? "/" : ""}${note}`)
+    out.push(`${String.repeat("  ", depth)}- ${e.name ?? e.id}${e.kind === "directory" ? "/" : ""}${note}`)
     for (const c of kids.get(e.id) ?? []) visit(c, depth + 1)
   }
   for (const e of kids.get(undefined) ?? []) visit(e, 0)
-  return out.join("\n")
+  return Array.join(out, "\n")
 }
 
 /**
@@ -48,7 +51,7 @@ export const describe = (model: TreeView): string => {
 const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, wide: number, margin: number) => {
   const rows = new Map<string | undefined, Scene.Rect>()
   for (const m of scene.marks) if (m._tag === "Rect" && m.role === "node") rows.set(m.part, m)
-  const right = Math.max(0, ...Array.from(rows.values(), (r) => r.x + r.width))
+  const right = Math.max(0, ...globalThis.Array.from(rows.values(), (r) => r.x + r.width))
   const [x, font] = [right + 16, { ...context.look.metrics.font, style: "italic" as const }]
   let width = scene.width
   const notes: Array<Scene.Mark> = []
@@ -61,8 +64,12 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, w
     )
     width = Math.max(width, x + box.width + margin)
   }
-  const icons = model.entries.flatMap((e): Array<Problem.Problem> =>
-    e.icon === undefined ? [] : [Problem.make("omitted", `/entries/${e.id}/icon`, `${e.id}'s icon is kept, not drawn`)]
+  const icons = Array.flatMap(
+    model.entries,
+    (e): Array<Problem.Problem> =>
+      e.icon === undefined
+        ? []
+        : [Problem.make("omitted", `/entries/${e.id}/icon`, `${e.id}'s icon is kept, not drawn`)]
   )
   return {
     ...scene,
@@ -74,25 +81,27 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, w
 
 export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
   const kids = kidsOf(model.entries)
-  const nodes = model.entries.map((e) => ({
+  const nodes = Array.map(model.entries, (e) => ({
     key: `entries/${e.id}`,
     id: e.id,
     element: e,
     label: e.name ?? e.id,
     shape: lit(e) ? "round" : "text"
   }))
-  const edges = Array.from(kids).flatMap(([p, list]) =>
-    p === undefined ? [] : list.map((e) => ({
-      key: `lines/${e.id}`,
-      part: `entries/${e.id}`,
-      id: e.id,
-      element: undefined,
-      from: `entries/${p}`,
-      to: `entries/${e.id}`,
-      line: "solid" as const,
-      head: "none",
-      tail: "none"
-    }))
+  const edges = Array.flatMap(
+    globalThis.Array.from(kids),
+    ([p, list]) =>
+      p === undefined ? [] : Array.map(list, (e) => ({
+        key: `lines/${e.id}`,
+        part: `entries/${e.id}`,
+        id: e.id,
+        element: undefined,
+        from: `entries/${p}`,
+        to: `entries/${e.id}`,
+        line: "solid" as const,
+        head: "none",
+        tail: "none"
+      }))
   )
   const m = context.look.metrics
   const look: Look.Look = {
@@ -106,14 +115,14 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
   let [wide, margin] = [Infinity, 0]
   const arrange = (p: Kit.Prepared): Kit.Arranged => {
     // The widest name's right edge, as the outline indents each entry a rank further than its directory.
-    const [w, rank] = [new Map(p.nodes.map((n) => [n.id, n.w])), p.spacing.rank]
+    const [w, rank] = [new Map(Array.map(p.nodes, (n) => [n.id, n.w])), p.spacing.rank]
     const font = { ...m.font, style: "italic" as const }
     const reach = (list: ReadonlyArray<Entry>, at: number): number =>
-      Math.max(0, ...list.map((e) => Math.max(at + (w.get(e.id) ?? 0), reach(kids.get(e.id) ?? [], at + rank))))
+      Math.max(0, ...Array.map(list, (e) => Math.max(at + (w.get(e.id) ?? 0), reach(kids.get(e.id) ?? [], at + rank))))
     margin = p.margin
     wide = Math.max(8 * m.font.size, (p.room ?? Infinity) - reach(kids.get(undefined) ?? [], 0) - 16 - 2 * margin)
     const h = (s?: string) => (s === undefined ? 0 : context.measure({ text: s, font, maxWidth: wide }).height + 4)
-    return { sizes: new Map(model.entries.map((e) => [`entries/${e.id}`, [24, h(e.note)]])) }
+    return { sizes: new Map(Array.map(model.entries, (e) => [`entries/${e.id}`, [24, h(e.note)]])) }
   }
   return Kernel.map(
     Kit.draw(spec, { ...context, look }, arrange),
@@ -136,8 +145,8 @@ export const drawable: Diagram.Drawable<TreeView> = {
   engines,
   draws: Kit.DRAWS,
   styles: (model) =>
-    model.entries.flatMap((e) => {
+    Array.flatMap(model.entries, (e) => {
       const own = { ...(e.kind === "directory" ? DIRECTORY : {}), ...(lit(e) ? HIGHLIGHT : {}) }
-      return Object.keys(own).length === 0 ? [] : [[`entries/${e.id}`, own] as const]
+      return Struct.keys(own).length === 0 ? [] : [[`entries/${e.id}`, own] as const]
     })
 }

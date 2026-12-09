@@ -7,6 +7,9 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -24,14 +27,23 @@ const BRANCH = /[└┗├┣]/
 
 /** Box drawing (`├── name`) as the indent it stands for, four spaces a level, as Mermaid rewrites it. */
 const lines = (text: string): Array<Grammar.Line> => {
-  const raw = text.split(/\r?\n/)
-  const boxed = raw.some((t) => BRANCH.test(t))
-  const flat = boxed ? raw.map((t) => t.replace(/\t/g, "    ")) : raw
-  const unit = flat.map((t) => BRANCH.exec(t)?.index ?? 0).find((i) => i > 0) ?? 4
-  return flat.map((t, i) => {
+  const raw = String.split(text, /\r?\n/)
+  const boxed = Array.some(raw, (t) => BRANCH.test(t))
+  // pattern-exception: PAT-04 — a boxed text's tabs as spaces, for every line read (bench: treeview parse 1.037 with this and the box-drawing replace through effect/String, 0.998 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const flat = boxed ? Array.map(raw, (t) => t.replace(/\t/g, "    ")) : raw
+  // The indent of the first branch drawn: a level's width.
+  const unit = Option.getOrElse(
+    Array.findFirst(Array.map(flat, (t) => BRANCH.exec(t)?.index ?? 0), (i) => i > 0),
+    () => 4
+  )
+  return Array.map(flat, (t, i) => {
     const b = boxed ? BRANCH.exec(t) : null
+    // pattern-exception: PAT-04 — a branch's box drawing taken off, for every boxed line read (bench: treeview parse 1.037 with this and the tab replace through effect/String, 0.998 native)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-string
+    const rest = b === null ? "" : String.slice(t, b.index + 1).replace(/^[─━]*\s*/, "")
     const line = b !== null
-      ? " ".repeat(4 * Math.round(b.index / unit) + 4) + t.slice(b.index + 1).replace(/^[─━]*\s*/, "")
+      ? String.repeat(" ", 4 * Math.round(b.index / unit) + 4) + rest
       : boxed && /^[\s─━│┃]+$/.test(t)
       ? ""
       : t
@@ -40,19 +52,19 @@ const lines = (text: string): Array<Grammar.Line> => {
 }
 
 const annotate = (e: Entry, marks: string): void => {
-  for (const [, c, icon, note = ""] of marks.matchAll(ANNOTATION)) {
+  for (const [, c, icon, note = ""] of String.matchAll(marks, ANNOTATION)) {
     if (c !== undefined) e.class = c
     else if (icon !== undefined) {
       if (icon === "" || icon === "none") delete e.icon
       else e.icon = icon
-    } else if (note.trim() !== "") e.note = note.trim()
+    } else if (String.trim(note) !== "") e.note = String.trim(note)
   }
 }
 
 const entry: Grammar.Pattern<State> = {
   pattern: "{s:Rest}",
   read: (s, v, cx) => {
-    const t = String(v["s"] ?? "")
+    const t = globalThis.String(v["s"] ?? "")
     const meta = s.items.length === 0 ? META.exec(t) : null
     if (meta !== null) {
       if (meta[1] === undefined) s.title = meta[2] ?? ""
@@ -60,13 +72,13 @@ const entry: Grammar.Pattern<State> = {
       return
     }
     const [, quoted, bare = "", marks = ""] = LINE.exec(t) ?? []
-    const written = quoted === undefined ? bare.trim() : quoted.slice(1, -1)
-    const name = written.endsWith("/") ? written.slice(0, -1) : written
+    const written = quoted === undefined ? String.trim(bare) : String.slice(quoted, 1, -1)
+    const name = String.endsWith(written, "/") ? String.slice(written, 0, -1) : written
     const [id, parent] = R.pushTree(s, cx.span.column - 1, name)
     const e: Entry = { id }
     if (name !== id) e.name = name
     if (parent !== undefined) e.parent = parent
-    if (written.endsWith("/")) e.kind = "directory"
+    if (String.endsWith(written, "/")) e.kind = "directory"
     annotate(e, marks)
     cx.track("entries", s.items.push(e) - 1)
   }
@@ -74,7 +86,7 @@ const entry: Grammar.Pattern<State> = {
 
 const textOf = (e: Entry): string => {
   const name = `${e.name ?? e.id}${e.kind === "directory" ? "/" : ""}`
-  const written = QUOTE.test(name) ? (name.includes("\"") ? `'${name}'` : `"${name}"`) : name
+  const written = QUOTE.test(name) ? (String.includes(name, "\"") ? `'${name}'` : `"${name}"`) : name
   const c = e.class === undefined ? "" : ` :::${e.class}`
   return `${written}${c}${e.icon === undefined ? "" : ` icon(${e.icon})`}${e.note === undefined ? "" : ` ## ${e.note}`}`
 }

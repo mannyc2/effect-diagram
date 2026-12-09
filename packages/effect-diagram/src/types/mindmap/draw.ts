@@ -15,6 +15,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -55,17 +57,21 @@ const depths = (nodes: ReadonlyArray<Node>, kids = kidsOf(nodes)) => {
 /** Each node with its `depth`, for look rules to test. */
 const derive = (model: Mindmap): Mindmap => {
   const depth = depths(model.nodes)
-  return { ...model, nodes: model.nodes.map((n) => ({ ...n, depth: depth.get(n.id) })) }
+  return { ...model, nodes: Array.map(model.nodes, (n) => ({ ...n, depth: depth.get(n.id) })) }
 }
 
 /** Alt text: the title, the count, the root and its first branches. */
 export const describe = (model: Mindmap): string => {
-  const ids = new Set(model.nodes.map((n) => n.id))
-  const root = model.nodes.find((n) => n.parent === n.id || !ids.has(n.parent ?? ""))
-  const branches = model.nodes.filter((n) => n !== root && n.parent === root?.id)
+  const ids = new Set(Array.map(model.nodes, (n) => n.id))
+  const root = Array.findFirst(model.nodes, (n) => n.parent === n.id || !ids.has(n.parent ?? ""))
   const head = model.title === undefined ? "A mind map" : `${model.title}: a mind map`
-  const around = root === undefined ? "" : ` around ${root.label ?? root.id}`
-  const first = branches.slice(0, 4).map((n) => n.label ?? n.id).join("; ")
+  const [around, first] = Option.match(root, {
+    onNone: () => ["", ""],
+    onSome: (r) => {
+      const branches = Array.filter(model.nodes, (n) => n !== r && n.parent === r.id)
+      return [` around ${r.label ?? r.id}`, Array.join(Array.map(branches.slice(0, 4), (n) => n.label ?? n.id), "; ")]
+    }
+  })
   return `${head} of ${counted(model.nodes.length, "idea", "ideas")}${around}${first && `, branching into ${first}`}.`
 }
 
@@ -82,23 +88,23 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
     const known = count.get(n.id)
     if (known !== undefined) return known
     count.set(n.id, 1)
-    const k = Math.max(1, (kids.get(n.id) ?? []).reduce((s, c) => s + leaves(c), 0))
+    const k = Math.max(1, Array.reduce(kids.get(n.id) ?? [], 0, (s, c) => s + leaves(c)))
     count.set(n.id, k)
     return k
   }
   const { settings } = context
-  const [rules, before] = [new Array<Layout.Rule>(), new Set<string>()]
+  const [rules, before] = [new globalThis.Array<Layout.Rule>(), new Set<string>()]
   if (settings.direction === "LR" || settings.direction === "RL") {
     for (const root of roots) {
       const list = kids.get(root.id) ?? []
-      const total = list.reduce((s, c) => s + leaves(c), 0)
+      const total = Array.reduce(list, 0, (s, c) => s + leaves(c))
       let [best, cut, sum] = [Infinity, list.length, 0]
-      list.forEach((c, k) => {
+      Array.forEach(list, (c, k) => {
         sum += leaves(c)
         if (Math.abs(2 * sum - total) <= best) [best, cut] = [Math.abs(2 * sum - total), k + 1]
       })
       for (const c of list.slice(cut)) before.add(c.id)
-      const back = list.slice(cut).map((c) => `lines/${c.id}`)
+      const back = Array.map(list.slice(cut), (c) => `lines/${c.id}`)
       if (back.length > 0) rules.push({ _tag: "Port", lines: back, end: "from", side: "before" })
       if (back.length > 0) rules.push({ _tag: "Port", lines: back, end: "to", side: "after" })
     }
@@ -107,14 +113,16 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
     type: "mindmap",
     title: model.title,
     description: model.description ?? describe(model),
-    nodes: model.nodes.map((n) => ({
+    nodes: Array.map(model.nodes, (n) => ({
       key: `nodes/${n.id}`,
       id: n.id,
       element: { ...n, depth: depth.get(n.id) },
+      // pattern-exception: PAT-04 — a node's line breaks, for every node drawn (bench: mindmap draw 1.014 with this regex replace through effect/String, 1.005 native)
+      // oxlint-disable-next-line effecttsgo/prefer-effect-string
       label: (n.label ?? n.id).replace(/<br\s*\/?>/gi, "\n"),
       shape: n.shape !== undefined ? SHAPES[n.shape] : isRoot.has(n) || kids.has(n.id) ? "stadium" : "text"
     })),
-    edges: model.nodes.flatMap((n): Array<Kit.EdgeSpec> => {
+    edges: Array.flatMap(model.nodes, (n): Array<Kit.EdgeSpec> => {
       if (isRoot.has(n) || n.parent === undefined) return []
       const [from, to, id, element] = [`nodes/${n.parent}`, `nodes/${n.id}`, n.id, n]
       return [{ key: `lines/${id}`, part: to, id, element, from, to, line: "solid", head: "none", tail: "none" }]
@@ -129,11 +137,10 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
     label: { ...m.label, wrap: model.maxNodeWidth === undefined ? m.label.wrap : model.maxNodeWidth / m.font.size }
   }
   const look = { ...context.look, metrics }
-  const icons = model.nodes.flatMap((n): Array<Problem.Problem> =>
+  const icons = Array.flatMap(model.nodes, (n): Array<Problem.Problem> =>
     n.icon === undefined
       ? []
-      : [Problem.make("omitted", `/nodes/${n.id}/icon`, `the icon ${n.icon} on ${n.id} is not drawn`)]
-  )
+      : [Problem.make("omitted", `/nodes/${n.id}/icon`, `the icon ${n.icon} on ${n.id} is not drawn`)])
   return { spec, context: { ...context, look }, rules, icons, kids, roots, before }
 }
 
@@ -155,17 +162,18 @@ export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
  */
 const twoSided = (model: Mindmap, context: Diagram.Context): Fit.Need => {
   const { rules = [], engine = "tree", direction } = context.settings
-  const unique = new Set(model.nodes.map((n) => n.id)).size === model.nodes.length
+  const unique = new Set(Array.map(model.nodes, (n) => n.id)).size === model.nodes.length
   if (rules.length > 0 || engine !== "tree" || !(direction === "LR" || direction === "RL") || !unique) return NONE
   const k = kit(model, context)
   const { nodes, margin, spacing } = Kit.prepare(k.spec, k.context)
-  const w = new Map(nodes.map((n) => [n.id, n.w / 2]))
+  const w = new Map(Array.map(nodes, (n) => [n.id, n.w / 2]))
   const reach = (n: Node, gap: number, of = k.kids.get(n.id) ?? []): number =>
-    Math.max(0, ...of.map((c) => gap + 2 * (w.get(c.id) ?? 0) + reach(c, spacing.rank)))
+    Math.max(0, ...Array.map(of, (c) => gap + 2 * (w.get(c.id) ?? 0) + reach(c, spacing.rank)))
   const side = (r: Node, back: boolean) =>
-    reach(r, spacing.rank * 1.5, k.kids.get(r.id)?.filter((c) => k.before.has(c.id) === back)) + (w.get(r.id) ?? 0)
-  const texts = nodes.flatMap((n) => (n.text.lines.some((l) => l !== "") ? [n.font.size] : []))
-  const width = Math.max(0, ...k.roots.map((r) => side(r, true) + side(r, false))) + 2 * margin
+    reach(r, spacing.rank * 1.5, Array.filter(k.kids.get(r.id) ?? [], (c) => k.before.has(c.id) === back)) +
+    (w.get(r.id) ?? 0)
+  const texts = Array.flatMap(nodes, (n) => (Array.some(n.text.lines, (l) => l !== "") ? [n.font.size] : []))
+  const width = Math.max(0, ...Array.map(k.roots, (r) => side(r, true) + side(r, false))) + 2 * margin
   return { width, smallestText: texts.length === 0 ? 0 : Math.min(...texts) }
 }
 
@@ -191,5 +199,6 @@ export const drawable: Diagram.Drawable<Mindmap> = {
   draws: Kit.DRAWS,
   derive,
   // A root in the accent's tint, a heading, under the look's rules.
-  styles: (model) => [...depths(model.nodes)].flatMap(([id, d]) => (d === 0 ? [[`nodes/${id}`, ROOT] as const] : []))
+  styles: (model) =>
+    Array.flatMap([...depths(model.nodes)], ([id, d]) => (d === 0 ? [[`nodes/${id}`, ROOT] as const] : []))
 }

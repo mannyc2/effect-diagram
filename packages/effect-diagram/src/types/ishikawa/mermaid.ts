@@ -7,6 +7,7 @@
  *
  * @since 1.0.0
  */
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -21,7 +22,7 @@ const header = /*#__PURE__*/ R.onceHeader<State>(["ishikawa-beta", "ishikawa"], 
 const cause: Grammar.Pattern<State> = {
   pattern: "{s:Rest}",
   read: (s, v, cx) => {
-    const words = String(v["s"] ?? "").trim()
+    const words = String.trim(globalThis.String(v["s"] ?? ""))
     if (s.effect === undefined) return void (s.effect = words)
     const raw = cx.span.column - 1
     s.base ??= raw

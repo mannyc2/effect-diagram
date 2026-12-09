@@ -13,11 +13,15 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as D from "../../kit/Draw.ts"
 import { kidsOf } from "../../kit/Tree.ts"
+import type * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -57,9 +61,13 @@ const formatter = (spec: string) => {
       ? Math.round(a).toFixed(0)
       : kind === "e"
       ? a.toExponential(p ?? 6)
-      : String(Number(a.toPrecision(Math.max(1, p ?? 12))))
-    if (trim !== undefined && body.includes(".") && !body.includes("e")) body = body.replace(/\.?0+$/, "")
-    if (comma !== undefined && !body.includes("e")) {
+      : globalThis.String(Number(a.toPrecision(Math.max(1, p ?? 12))))
+    if (trim !== undefined && String.includes(body, ".") && !String.includes(body, "e")) {
+      body = String.replace(body, /\.?0+$/, "")
+    }
+    if (comma !== undefined && !String.includes(body, "e")) {
+      // pattern-exception: PAT-04 — the whole part's thousands marked, for every value (no Effect form: String.replace takes no replacer function; bench: treemap draw 1.020 with the inner replace through effect/String, 0.997 native)
+      // oxlint-disable-next-line effecttsgo/prefer-effect-string
       body = body.replace(/^\d+/, (d) => d.replace(/\B(?=(\d{3})+$)/g, ","))
     }
     return `${value < 0 ? "-" : sign === "+" ? "+" : ""}${cur}${body}${kind === "%" ? "%" : ""}`
@@ -112,42 +120,42 @@ const grow = (model: Treemap) => {
   const kids = kidsOf(model.nodes)
   let leaves = 0
   const box = (n: Node, series: number, depth: number): Box => {
+    // pattern-exception: PAT-04 — each node's boxes, for every node of the drawing and of its alt text (bench: treemap draw 1.018 with Effect's map and reduce here, 1.011 native)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-array
     const list = (kids.get(n.id) ?? []).map((c) => box(c, series, depth + 1))
     const own = n.value !== undefined && n.value > 0 && Number.isFinite(n.value) ? n.value : 0
     if (list.length === 0 && own > 0) leaves++
+    // pattern-exception: PAT-04 — a section's size, its nodes' sum (bench: treemap draw 1.018 with Effect's map and reduce here, 1.011 native)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-array
     const value = list.length === 0 ? own : list.reduce((s, b) => s + b.value, 0)
     return { n, kids: list, series, depth, value, x: 0, y: 0, w: 0, h: 0, head: 0 }
   }
-  return { roots: (kids.get(undefined) ?? []).map((n, i) => box(n, i, 0)), leaves }
+  return { roots: Array.map(kids.get(undefined) ?? [], (n, i) => box(n, i, 0)), leaves }
 }
 
 /** Alt text: the leaves and the total, then the tree as an indented list, each node with its value and share. */
 export const describe = (model: Treemap): string => {
   const { roots, leaves } = grow(model)
-  const [total, fmt] = [roots.reduce((s, b) => s + b.value, 0), formatter(model.valueFormat ?? ",")]
+  const [total, fmt] = [Array.reduce(roots, 0, (s, b) => s + b.value), formatter(model.valueFormat ?? ",")]
   const out = [`${model.title ?? "A treemap"}: ${D.counted(leaves, "leaf", "leaves")}, ${fmt(total)} in all.`]
   const visit = (b: Box, depth: number): void => {
     const share = total > 0 ? ((b.value / total) * 100).toFixed(b.value / total < 0.1 ? 1 : 0) : "0"
-    out.push(`${"  ".repeat(depth)}- ${b.n.name ?? b.n.id}: ${fmt(b.value)} (${share}%)`)
+    out.push(`${String.repeat("  ", depth)}- ${b.n.name ?? b.n.id}: ${fmt(b.value)} (${share}%)`)
     for (const k of b.kids) visit(k, depth + 1)
   }
   for (const b of roots) visit(b, 0)
-  return out.join("\n")
+  return Array.join(out, "\n")
 }
 
-export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
-  const [{ look, measure, width: room }, m] = [context, context.look.metrics]
-  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "caption"), D.fontOf(m, "caption", { weight: 600 })]
-  const { roots, leaves } = grow(model)
-  const margin = D.marginOf(m, room)
-  const W = Math.min(model.width ?? 640, room === undefined ? Infinity : Math.max(200, room - 2 * margin))
-  const H = model.height ?? 400
-  const crowd = Math.min(1, Math.max(0, Math.log10((W * H) / Math.max(1, leaves) / 800)))
-  const [gap, side] = [Math.round(2 + 2 * crowd), Math.round(3 + 3 * crowd)]
+/**
+ * The boxes placed: the roots squarified into the chart, then each section's nodes into its box, under a header where
+ * the box has room for one (`head`, 0 where it has not).
+ */
+const placeAll = (roots: ReadonlyArray<Box>, W: number, H: number, gap: number, side: number): Array<Box> => {
   const placed: Array<Box> = []
   const place = (list: ReadonlyArray<Box>, x: number, y: number, w: number, h: number) => {
-    const shown = list.filter((b) => b.value > 0).sort((a, b) => b.value - a.value)
-    const total = shown.reduce((s, b) => s + b.value, 0)
+    const shown = Array.filter(list, (b) => b.value > 0).sort((a, b) => b.value - a.value)
+    const total = Array.reduce(shown, 0, (s, b) => s + b.value)
     if (w > 0 && h > 0 && Number.isFinite(total)) {
       squarify(shown, total, x - gap / 2, y - gap / 2, w + gap, h + gap, gap)
     }
@@ -166,99 +174,189 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     if (b.head > 0) place(b.kids, b.x + side, b.y + b.head, b.w - 2 * side, b.h - b.head - side)
     else place(b.kids, b.x, b.y, b.w, b.h)
   }
-  const [fmt, shows, tints] = [formatter(model.valueFormat ?? ","), model.showValues !== false, D.tinter(look)]
-  const [marks, problems, points, said]: [
-    Array<Scene.Mark>,
-    Array<Problem.Problem>,
-    Record<string, Scene.Point>,
-    Set<string>
-  ] = [[], [], {}, new Set()]
-  const say = (code: "omitted" | "overflow", n: Node, what: string) => {
-    said.add(n.id)
-    problems.push(Problem.make(code, `/nodes/${n.id}`, `${n.name ?? n.id}${what}`))
+  return placed
+}
+
+/** What the boxes are drawn into (marks, problems, the nodes spoken of) and what they are drawn with. */
+interface Out {
+  readonly marks: Array<Scene.Mark>
+  readonly problems: Array<Problem.Problem>
+  readonly said: Set<string>
+  readonly measure: Text.Measure
+  readonly fonts: { readonly body: Text.Font; readonly small: Text.Font; readonly bold: Text.Font }
+  /** A section's inset, round its nodes and before its header's words. */
+  readonly side: number
+}
+
+/**
+ * A box being labelled: its key and name, its value as written ("" when values are hidden), its two inks, the weight
+ * its own style sets, and the width its words may take.
+ */
+interface Cell {
+  readonly b: Box
+  readonly key: string
+  readonly name: string
+  readonly value: string
+  readonly ink: string
+  readonly muted: string
+  readonly weight: (f: Text.Font) => Text.Font
+  readonly across: number
+}
+
+const say = (out: Out, code: "omitted" | "overflow", n: Node, what: string): void => {
+  out.said.add(n.id)
+  out.problems.push(Problem.make(code, `/nodes/${n.id}`, `${n.name ?? n.id}${what}`))
+}
+
+const text = (out: Out, id: string, box: Text.Box, f: Text.Font, x: number, y: number, anchor: Anchor, fill: string) =>
+  void out.marks.push(D.text(id, String.split(id, "#")[0], "label", box, f, [x, y], fill, anchor))
+
+/**
+ * A box's paint: its own style's, else by its place: a leaf its branch's wash, a section with a header the subtle or
+ * muted fill by depth, one without none. And the inks its words take on it: on an author's fill, a palette name or a
+ * colour, `ink`, so the paint picks the look's text that reads, in each scheme.
+ */
+const paintOf = (b: Box, s: Look.Style, wash: (k: number) => string, border: number) => {
+  const section = b.kids.length > 0
+  const paint: Scene.Paint = {
+    fill: s.fill ?? (!section ? wash(b.series) : b.head === 0 ? "none" : b.depth % 2 === 0 ? "subtle" : "muted"),
+    stroke: s.stroke ?? (section && b.head > 0 ? "border" : "none"),
+    strokeWidth: border
   }
-  const text = (id: string, box: Text.Box, f: Text.Font, x: number, y: number, anchor: Anchor, fill = "text") =>
-    void marks.push(D.text(id, id.split("#")[0], "label", box, f, [x, y], fill, anchor))
+  const ink = s.color ?? (s.fill === undefined ? "text" : "ink")
+  return { paint, ink, muted: s.color === undefined && s.fill === undefined ? "text2" : ink }
+}
+
+/**
+ * A name too wide for its room even broken, or cut to one line: as much of it as fits before an ellipsis, as CSS's
+ * `text-overflow` cuts; none where that keeps fewer than three of its characters.
+ */
+const short = (out: Out, c: Cell, t: Text.Box, f: Text.Font, room: number): Text.Box | undefined => {
+  if (t.width <= room + 0.01 && (!t.truncated || t.lines.length > 1)) return t
+  for (let k = c.name.length - 1; k >= 3; k--) {
+    const cut = out.measure({ text: `${String.replace(String.slice(c.name, 0, k), /[\s.-]+$/, "")}…`, font: f })
+    if (cut.width <= room + 0.01) return { ...cut, truncated: true }
+  }
+  say(out, "omitted", c.b.n, `'s name is not drawn: its box is too small`)
+}
+
+/** A value with no room beside or under its name, said. */
+const unvalued = (out: Out, c: Cell): void => {
+  if (c.value !== "") say(out, "omitted", c.b.n, "'s value is not drawn: its box is too small")
+}
+
+/** A section's name at the start of its header, in bold; its value at the end, where the name keeps three captions. */
+const sectionLabel = (out: Out, c: Cell): void => {
+  const [{ b, key, name, value, weight, across }, { small, bold }] = [c, out.fonts]
+  const v = value !== "" && b.head === HEADER ? out.measure({ text: value, font: small }) : undefined
+  const room = v !== undefined && across - v.width - 12 >= 3 * small.size ? across - v.width - 12 : across
+  const label = short(
+    out,
+    c,
+    out.measure({ text: name, font: weight(bold), maxWidth: room, maxLines: 1 }),
+    weight(bold),
+    room
+  )
+  if (label === undefined) return
+  const mid = b.y + b.head / 2
+  text(out, `${key}#label`, label, weight(bold), b.x + out.side + 2, mid - label.height / 2, "start", c.ink)
+  if (v !== undefined && room < across) {
+    text(out, `${key}#value`, v, small, b.x + b.w - out.side - 2, mid - v.height / 2, "end", c.muted)
+  } else unvalued(out, c)
+  if (label.truncated) say(out, "overflow", b.n, "'s name is cut short")
+}
+
+/**
+ * A leaf's name, centred: in whole words at the body size, else the caption size, with its value under it where both
+ * fit, else alone; failing that, broken inside a word at a natural boundary (`network` over `.ts`) the same way;
+ * failing that, broken by characters the same way; failing that, cut at the caption size.
+ */
+const leafLabel = (out: Out, c: Cell): void => {
+  const [{ b, key, name, value, weight, across }, { body, small }] = [c, out.fonts]
+  const { x, y, w, h } = b
+  const v = value === "" ? undefined : out.measure({ text: value, font: small })
+  const fit = (g: Text.Font, room: number, rows = Math.floor((h - 4 - room) / (g.size * (g.lineHeight ?? 1.25)))) =>
+    out.measure({ text: name, font: weight(g), maxWidth: across, maxLines: rows })
+  // pattern-exception: PAT-04 — a leaf's name in single spaces, for every leaf (bench: treemap draw 1.011 with this and bare's regex replaces through effect/String, 0.997 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const words = String.trim(name).replace(/\s+/g, " ")
+  const under = v !== undefined && v.width <= across ? v.height : h
+  // pattern-exception: PAT-04 — a text without its spaces, for every fit tried (bench: treemap draw 1.011 with this and words' regex replaces through effect/String, 0.997 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const bare = (s: string) => s.replace(/\s/g, "")
+  const kept = (
+    t: Text.Box
+  ) => (Array.join(t.lines, " ") === words ? 2 : bare(Array.join(t.lines, "")) === bare(words) ? 1 : 0)
+  const fits = (t: Text.Box, least: number) => !t.truncated && t.width <= across + 0.01 && kept(t) >= least
+  const tries = Array.flatMap(
+    [2, 1, 0],
+    (k) => Array.flatMap([under, 0], (r) => [[body, r, k], [small, r, k]] as const)
+  )
+  const [g, room] = Option.getOrElse(
+    Array.findFirst(tries, ([g, r, k]) => fits(fit(g, r), k)),
+    () => [small, 0] as const
+  )
+  const [f, label, both] = [weight(g), short(out, c, fit(g, room), weight(g), across), room > 0]
+  if (label === undefined) return
+  const y0 = y + (h - label.height - (both && v !== undefined ? v.height : 0)) / 2
+  text(out, `${key}#label`, label, f, x + w / 2, y0, "middle", c.ink)
+  if (both && v !== undefined) text(out, `${key}#value`, v, small, x + w / 2, y0 + label.height, "middle", c.muted)
+  else unvalued(out, c)
+  if (label.truncated) say(out, "overflow", b.n, "'s name is cut short")
+}
+
+/** The nodes neither drawn nor spoken of: said to have no area. */
+const unplaced = (out: Out, nodes: ReadonlyArray<Node>, placed: ReadonlyArray<Box>): void => {
+  const drawn = new Set(Array.map(placed, (b) => b.n.id))
+  for (const n of nodes) if (!drawn.has(n.id) && !out.said.has(n.id)) say(out, "omitted", n, " has no area")
+}
+
+export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
+  const [{ look, measure, width: room }, m] = [context, context.look.metrics]
+  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "caption"), D.fontOf(m, "caption", { weight: 600 })]
+  const { roots, leaves } = grow(model)
+  const margin = D.marginOf(m, room)
+  const W = Math.min(model.width ?? 640, room === undefined ? Infinity : Math.max(200, room - 2 * margin))
+  const H = model.height ?? 400
+  const crowd = Math.min(1, Math.max(0, Math.log10((W * H) / Math.max(1, leaves) / 800)))
+  const [gap, side] = [Math.round(2 + 2 * crowd), Math.round(3 + 3 * crowd)]
+  const placed = placeAll(roots, W, H, gap, side)
+  const [fmt, shows, tints] = [formatter(model.valueFormat ?? ","), model.showValues !== false, D.tinter(look)]
+  const out: Out = { marks: [], problems: [], said: new Set(), measure, fonts: { body, small, bold }, side }
+  const points: Record<string, Scene.Point> = {}
   const wash = (k: number) =>
     tints.of(look.light.categorical[k % look.light.categorical.length] ?? look.light.accent, "subtle", "")
   for (const b of placed) {
     const { n, x, y, w, h } = b
     const [key, section, name] = [`nodes/${n.id}`, b.kids.length > 0, n.name ?? n.id]
     if (w < 1 || h < 1) {
-      say("omitted", n, " has no room to be drawn")
+      say(out, "omitted", n, " has no room to be drawn")
       continue
     }
-    const s = context.style(key, section ? "group" : "node")
-    const paint: Scene.Paint = {
-      fill: s.fill ?? (!section ? wash(b.series) : b.head === 0 ? "none" : b.depth % 2 === 0 ? "subtle" : "muted"),
-      stroke: s.stroke ?? (section && b.head > 0 ? "border" : "none"),
-      strokeWidth: m.stroke.border
-    }
-    marks.push(D.rect(key, section ? "group" : "node", key, [x, y, w, h], paint, Math.min(4, Math.min(w, h) / 4)))
+    const role = section ? "group" : "node"
+    const s = context.style(key, role)
+    const { paint, ink, muted } = paintOf(b, s, wash, m.stroke.border)
+    out.marks.push(D.rect(key, role, key, [x, y, w, h], paint, Math.min(4, Math.min(w, h) / 4)))
     points[key] = { x: x + w / 2, y: y + h / 2 }
-    // On an author's fill, a palette name or a colour, `ink`: the paint picks the look's text that reads, in each scheme.
-    const ink = s.color ?? (s.fill === undefined ? "text" : "ink")
-    const muted = s.color === undefined && s.fill === undefined ? "text2" : ink
-    const [value, weight] = [shows ? fmt(b.value) : "", (f: Text.Font) => ({ ...f, weight: s.weight ?? f.weight })]
-    const across = section ? w - 2 * side - 4 : w - 8
-    // A name too wide for its room even broken, or cut to one line: as much of it as fits before an ellipsis, as CSS's
-    // `text-overflow` cuts; none where that keeps fewer than three of its characters.
-    const short = (t: Text.Box, f: Text.Font, room: number): Text.Box | undefined => {
-      if (t.width <= room + 0.01 && (!t.truncated || t.lines.length > 1)) return t
-      for (let k = name.length - 1; k >= 3; k--) {
-        const cut = measure({ text: `${name.slice(0, k).replace(/[\s.-]+$/, "")}…`, font: f })
-        if (cut.width <= room + 0.01) return { ...cut, truncated: true }
-      }
-      say("omitted", n, `'s name is not drawn: its box is too small`)
-    }
     if (section ? b.head === 0 : h - 4 < small.size * (small.lineHeight ?? 1.25)) {
-      say("omitted", n, `'s name is not drawn: its box is too small`)
+      say(out, "omitted", n, `'s name is not drawn: its box is too small`)
       continue
     }
-    const unvalued = () => value !== "" && say("omitted", n, "'s value is not drawn: its box is too small")
-    if (section) {
-      const v = value !== "" && b.head === HEADER ? measure({ text: value, font: small }) : undefined
-      const room = v !== undefined && across - v.width - 12 >= 3 * small.size ? across - v.width - 12 : across
-      const label = short(measure({ text: name, font: weight(bold), maxWidth: room, maxLines: 1 }), weight(bold), room)
-      if (label === undefined) continue
-      const mid = y + b.head / 2
-      text(`${key}#label`, label, weight(bold), x + side + 2, mid - label.height / 2, "start", ink)
-      if (v !== undefined && room < across) {
-        text(`${key}#value`, v, small, x + w - side - 2, mid - v.height / 2, "end", muted)
-      } else unvalued()
-      if (label.truncated) say("overflow", n, "'s name is cut short")
-      continue
-    }
-    // The name in whole words at the body size, else the caption size, with its value under it where both fit, else
-    // alone; failing that, broken inside a word at a natural boundary (`network` over `.ts`) the same way; failing that,
-    // broken by characters the same way; failing that, cut at the caption size.
-    const v = value === "" ? undefined : measure({ text: value, font: small })
-    const fit = (g: Text.Font, room: number, rows = Math.floor((h - 4 - room) / (g.size * (g.lineHeight ?? 1.25)))) =>
-      measure({ text: name, font: weight(g), maxWidth: across, maxLines: rows })
-    const [words, under] = [name.trim().replace(/\s+/g, " "), v !== undefined && v.width <= across ? v.height : h]
-    const bare = (s: string) => s.replace(/\s/g, "")
-    const kept = (t: Text.Box) => (t.lines.join(" ") === words ? 2 : bare(t.lines.join("")) === bare(words) ? 1 : 0)
-    const fits = (t: Text.Box, least: number) => !t.truncated && t.width <= across + 0.01 && kept(t) >= least
-    const tries = [2, 1, 0].flatMap((k) => [under, 0].flatMap((r) => [[body, r, k], [small, r, k]] as const))
-    const [g, room] = tries.find(([g, r, k]) => fits(fit(g, r), k)) ?? [small, 0]
-    const [f, label, both] = [weight(g), short(fit(g, room), weight(g), across), room > 0]
-    if (label === undefined) continue
-    const y0 = y + (h - label.height - (both && v !== undefined ? v.height : 0)) / 2
-    text(`${key}#label`, label, f, x + w / 2, y0, "middle", ink)
-    if (both && v !== undefined) text(`${key}#value`, v, small, x + w / 2, y0 + label.height, "middle", muted)
-    else unvalued()
-    if (label.truncated) say("overflow", n, "'s name is cut short")
+    const value = shows ? fmt(b.value) : ""
+    const weight = (f: Text.Font) => ({ ...f, weight: s.weight ?? f.weight })
+    const cell: Cell = { b, key, name, value, ink, muted, weight, across: section ? w - 2 * side - 4 : w - 8 }
+    if (section) sectionLabel(out, cell)
+    else leafLabel(out, cell)
   }
-  const drawn = new Set(placed.map((b) => b.n.id))
-  for (const n of model.nodes) if (!drawn.has(n.id) && !said.has(n.id)) say("omitted", n, " has no area")
-  return Kernel.done(D.frameScene("treemap", m, measure, room, margin, { x: 0, y: 0, width: W, height: H }, marks, {
+  unplaced(out, model.nodes, placed)
+  return Kernel.done(D.frameScene("treemap", m, measure, room, margin, { x: 0, y: 0, width: W, height: H }, out.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     titleMaxWidth: W,
     points,
     palette: tints.palette,
     layout: D.honorsNone("treemap", context.settings.rules, "its cells tile the room by value"),
-    fitProblems: problems
+    fitProblems: out.problems
   }))
 }
 

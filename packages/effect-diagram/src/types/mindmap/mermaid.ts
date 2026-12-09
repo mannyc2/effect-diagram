@@ -7,6 +7,7 @@
  *
  * @since 1.0.0
  */
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -32,27 +33,40 @@ const decoration = (field: "icon" | "class"): Grammar.Pattern<State> => ({
   pattern: field === "icon" ? "::icon({v:Rest})" : ":::{v:Rest}",
   read: (s, v) => {
     const last = s.items.at(-1)
-    const value = String(v["v"] ?? "").trim()
+    const value = String.trim(globalThis.String(v["v"] ?? ""))
     if (last !== undefined && value !== "") last[field] = value
   }
 })
+
+/**
+ * A node line's parts from NODE's match (none: the line is bare words): the text its id comes from, its words, its
+ * shape.
+ */
+const partsOf = (t: string, b: RegExpExecArray | null) => {
+  const [, raw = t, start = "", md, quoted, plain, end = ""] = b ?? []
+  // pattern-exception: PAT-04 — a node's quotes decoded, for every node read (bench: mindmap parse 1.016 with this regex replace through effect/String, 0.991 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const words = (md ?? quoted ?? plain ?? String.trim(raw)).replace(/#quot;/g, "\"")
+  const shape = start === "(" ? (end === ")" ? "rounded" : "cloud") : OPENS[start]
+  return { key: b && String.trim(raw) ? raw : words, words, shape }
+}
 
 const node: Grammar.Pattern<State> = {
   pattern: "{s:Rest}",
   read: (s, v, cx) => {
     if (s.headed !== true) return cx.fail("a mind map starts with mindmap")
-    const t = String(v["s"] ?? "")
+    const t = globalThis.String(v["s"] ?? "")
     const b = NODE.exec(t)
     if (b === null && /[([){}]/.test(t)) {
-      return cx.fail(`${t.slice(0, 60)} is not a node: write id[words], id(words), id((words)), id))words((, or words`)
+      return cx.fail(
+        `${String.slice(t, 0, 60)} is not a node: write id[words], id(words), id((words)), id))words((, or words`
+      )
     }
-    const [, raw = t, start = "", md, quoted, plain, end = ""] = b ?? []
-    const words = (md ?? quoted ?? plain ?? raw.trim()).replace(/#quot;/g, "\"")
-    const shape = start === "(" ? (end === ")" ? "rounded" : "cloud") : OPENS[start]
+    const { key, words, shape } = partsOf(t, b)
     const level = cx.span.column - 1
-    const [id, parent] = R.pushTree(s, level - (s.base ??= level), b && raw.trim() ? raw : words)
+    const [id, parent] = R.pushTree(s, level - (s.base ??= level), key)
     if (parent === undefined && s.items.length > 0) {
-      return cx.fail(`there can be only one root, and no node above ${words.slice(0, 40)} is indented less`)
+      return cx.fail(`there can be only one root, and no node above ${String.slice(words, 0, 40)} is indented less`)
     }
     const n: Node = {
       id,
@@ -68,11 +82,11 @@ const textOf = (n: Node, report: Grammar.Report): string => {
   const words = n.label ?? n.id
   if (n.shape === undefined && R.slug(words) === n.id && BARE.test(words)) return words
   const [open, close] = n.shape === undefined ? ["(-", "-)"] : BRACKETS[n.shape]
-  if (words.includes("\n") && !/[`"]/.test(words)) return `${n.id}${open}"\`${words}\`"${close}`
-  if (words.includes("\n")) R.lossy({ report }, `${n.id}'s line breaks are <br/>`, `/nodes/${n.id}/label`)
+  if (String.includes(words, "\n") && !/[`"]/.test(words)) return `${n.id}${open}"\`${words}\`"${close}`
+  if (String.includes(words, "\n")) R.lossy({ report }, `${n.id}'s line breaks are <br/>`, `/nodes/${n.id}/label`)
   const inner = PLAIN.test(words) && n.shape !== undefined
     ? words
-    : `"${words.replace(/"/g, "#quot;").replace(/\n/g, "<br/>")}"`
+    : `"${String.replace(String.replace(words, /"/g, "#quot;"), /\n/g, "<br/>")}"`
   return `${n.id}${open}${inner}${close}`
 }
 

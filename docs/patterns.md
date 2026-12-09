@@ -167,12 +167,21 @@ on a path that runs per statement. block's `parentOf` finds the innermost open b
 group read; block's parse read 1.023 with it (A/A 1.000) and 1.002 with it native. c4's same lookup is level, each c4
 statement doing more regex work: what a shape costs depends on its share of a type's work, so time each type.
 
+From the trees (phase 5e.5), the first shape again and a fourth. Regex calls through effect/String per line or per
+name: treeview's tab and box-drawing replaces on each line read (parse 1.037, 0.998 native), mindmap's quote decode on
+each node read and its line breaks on each node drawn (parse 1.016, 0.991; draw 1.014, 1.005), treemap's row value's
+commas on each row read (parse 1.012, 1.006), and in treemap's drawing a leaf's spaces, taken out for each fit it
+tries, and each value's thousands. The fourth: Effect's `Array.map`
+and `Array.reduce` where a builder runs for every node, more than once a drawing, every caller's callback passing one
+shared call site: treemap's `grow` (draw 1.018, 1.011 native) and ishikawa's `withCategory` (1.020, 0.991).
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
 once plan phase 3 or 5 has cleaned it, and the types a type at a time; `doc` (phase 3.1), `grammar`, `scale` and
 `text` (phase 3.2), `scene` (phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), `drag` (phase 5e.1)
 and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types, `info`, `railroad`, `packet`,
-`wardley` and `cynefin` have joined, with `Types.ts` (phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4).
+`wardley` and `cynefin` have joined, with `Types.ts` (phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4),
+then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5).
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 

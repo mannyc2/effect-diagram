@@ -10,6 +10,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -45,9 +47,13 @@ const [EFFECT, CATEGORY]: readonly [Look.Style, Look.Style] = [
   { fill: "accentTint", stroke: "accentLine", weight: 600 },
   { weight: 600 }
 ]
+// pattern-exception: PAT-04 — the categories' ids (bench: ishikawa draw 1.020 with Effect's map here and in withCategory, 0.991 native)
+// oxlint-disable-next-line effecttsgo/prefer-effect-array
 const rootIds = (kids: Kids) => new Set((kids.get(undefined) ?? []).map((c) => c.id))
 const withCategory = (model: Ishikawa, kids: Kids = kidsOf(model.causes)): ReadonlyArray<Cause> => {
   const top = rootIds(kids)
+  // pattern-exception: PAT-04 — every cause, marked a category or not (bench: ishikawa draw 1.020 with Effect's map here and in rootIds, 0.991 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-array
   return model.causes.map((c) => (top.has(c.id) ? { ...c, category: true } : c))
 }
 const derive = (model: Ishikawa): Ishikawa => ({ ...model, causes: withCategory(model) })
@@ -56,7 +62,7 @@ const derive = (model: Ishikawa): Ishikawa => ({ ...model, causes: withCategory(
 export const describe = (model: Ishikawa): string => {
   const cats = kidsOf(model.causes).get(undefined) ?? []
   const head = `${model.title ?? "An Ishikawa diagram"}: ${model.effect ?? "an effect"}`
-  const list = cats.slice(0, 6).map((c) => c.label ?? c.id).join("; ")
+  const list = Array.join(Array.map(cats.slice(0, 6), (c) => c.label ?? c.id), "; ")
   const causes = D.counted(model.causes.length - cats.length, "cause", "causes")
   return `${head}, from ${causes} in ${D.counted(cats.length, "category", "categories")}${list ? `: ${list}` : ""}.`
 }
@@ -119,13 +125,13 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
   const arrow = (id: string, part: string | undefined, x: number, y: number, dx: number, dy: number) =>
     marks.push(D.arrowHead(id, part, "decoration", x, y, dx, dy, ARROW, "edge"))
   const text = (id: string, box: Text.Box, font: Text.Font, x: number, mid: number, anchor: Anchor, fill = "text") => {
-    const part = id.startsWith("causes/") ? id.split("#")[0] : undefined
+    const part = String.startsWith(id, "causes/") ? String.split(id, "#")[0] : undefined
     marks.push(D.text(id, part, "label", box, font, [x, mid - box.height / 2], fill, anchor))
   }
   const head = measure(model.effect ?? "", bold, 200)
   const headH = Math.max(head.height + 24, 48)
   const headW = head.width + 24 + headH / 2
-  const cats = (kids.get(undefined) ?? []).map((c, i) => arrange(c, i % 2 === 0, kids, measure, body, small))
+  const cats = Array.map(kids.get(undefined) ?? [], (c, i) => arrange(c, i % 2 === 0, kids, measure, body, small))
   for (const c of cats) c.rise = Math.max(c.rise, headH / 2 + 14)
   const xs: Array<number> = []
   let x = -HEAD
@@ -138,7 +144,7 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
   arrow("spine#head", undefined, 0, 0, 1, 0)
   const boxPaint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
   const headPaint = { fill: "accentTint", stroke: "accentLine", strokeWidth: m.stroke.border }
-  cats.forEach((cat, i) => {
+  Array.forEach(cats, (cat, i) => {
     const [sign, ax, key] = [i % 2 === 0 ? -1 : 1, xs[i] ?? 0, `causes/${cat.cat.id}`]
     const px = (at: number, rise: number) => ax + at - rise * SLANT
     const [endX, endY, trim] = [px(0, cat.rise), sign * cat.rise, ARROW - 1]
@@ -158,12 +164,14 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
   })
   marks.push(D.rect("effect", "node", undefined, [0, -headH / 2, headW, headH], headPaint, headH / 2))
   text("effect#label", head, bold, headW / 2, 0, "middle")
-  const up = new Map([...kids].flatMap(([p, cs]) => (p === undefined ? [] : cs.map((c) => [c.id, `causes/${p}`]))))
-  const keyed = withCategory(model, kids).map((c) => ["causes", c.id, c, `causes/${c.id}`] as const)
+  const up = new Map(
+    Array.flatMap([...kids], ([p, cs]) => (p === undefined ? [] : Array.map(cs, (c) => [c.id, `causes/${p}`])))
+  )
+  const keyed = Array.map(withCategory(model, kids), (c) => ["causes", c.id, c, `causes/${c.id}`] as const)
   const moved = D.nudge("ishikawa", context, { marks, points: {} }, {
     parts: keyed,
-    ends: (k) => (k.id === k.part ? [up.get(k.id.slice(7)) ?? "", k.id] : undefined),
-    fixed: (k) => k.id.endsWith("#head")
+    ends: (k) => (k.id === k.part ? [up.get(String.slice(k.id, 7)) ?? "", k.id] : undefined),
+    fixed: (k) => String.endsWith(k.id, "#head")
   })
   const margin = D.marginOf(m, context.width)
   return D.frameScene(
@@ -193,7 +201,7 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
     shape: "stadium"
   }
   const top = model.effect === undefined ? [] : [head]
-  const nodes = withCategory(model, kids).map((c) => ({
+  const nodes = Array.map(withCategory(model, kids), (c) => ({
     key: `causes/${c.id}`,
     id: c.id,
     element: c,
@@ -201,15 +209,17 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
     shape: "text"
   }))
   const line = { line: "solid" as const, head: "none", tail: "none", element: undefined }
-  const edges = Array.from(kids).flatMap(([p, cs]) =>
-    p === undefined && top.length === 0 ? [] : cs.map((c) => ({
-      ...line,
-      key: `lines/${c.id}`,
-      part: `causes/${c.id}`,
-      id: c.id,
-      from: p === undefined ? "effect" : `causes/${p}`,
-      to: `causes/${c.id}`
-    }))
+  const edges = Array.flatMap(
+    globalThis.Array.from(kids),
+    ([p, cs]) =>
+      p === undefined && top.length === 0 ? [] : Array.map(cs, (c) => ({
+        ...line,
+        key: `lines/${c.id}`,
+        part: `causes/${c.id}`,
+        id: c.id,
+        from: p === undefined ? "effect" : `causes/${p}`,
+        to: `causes/${c.id}`
+      }))
   )
   const m = context.look.metrics
   const look = {
@@ -226,7 +236,7 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
   }
   return Kernel.map(Kit.draw(spec, { ...context, look }), (scene) => ({
     ...scene,
-    marks: scene.marks.map((k) => (k.part === "effect" ? { ...k, part: undefined } : k))
+    marks: Array.map(scene.marks, (k) => (k.part === "effect" ? { ...k, part: undefined } : k))
   }))
 }
 
@@ -252,6 +262,6 @@ export const drawable: Diagram.Drawable<Ishikawa> = {
   derive,
   styles: (model) => [
     ["effect", EFFECT],
-    ...(kidsOf(model.causes).get(undefined) ?? []).map((c) => [`causes/${c.id}`, CATEGORY] as const)
+    ...Array.map(kidsOf(model.causes).get(undefined) ?? [], (c) => [`causes/${c.id}`, CATEGORY] as const)
   ]
 }

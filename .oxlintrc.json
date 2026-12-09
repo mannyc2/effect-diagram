@@ -134,9 +134,12 @@
       }
     },
     {
-      // The docs app: the public API only, as any app imports it (step 13).
+      // The docs app: the public API only, as any app imports it (step 13). Experimental Effect modules are allowed
+      // here and nowhere else (the type check has the same ruling, tsconfig.base.json): Effect UI among them since
+      // Effect 4.2.1 retagged it.
       "files": ["apps/docs/**"],
       "rules": {
+        "effecttsgo/experimental-api-usage": "off",
         "no-restricted-imports": [
           "error",
           {

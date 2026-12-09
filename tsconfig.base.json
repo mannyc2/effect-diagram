@@ -97,12 +97,15 @@
             }
           },
           {
-            // The views (step 12): Effect 4.2.0 ships Effect UI inside effect, tagged unstable, and only src/ui may
-            // import it (oxlint). This list replaces the core's, so it repeats it and adds effect/ui. The list does not
-            // quiet apiStabilityLeak (tsgo 0.74.1): an export here that exposes an effect/ui type, in a parameter too,
-            // is tagged `@stability unstable` itself, as the declared ui/BoardView.ts and ui/testing.ts are.
+            // The views (step 12): Effect ships Effect UI inside effect, and only src/ui may import it (oxlint). Effect
+            // 4.2.1 retagged all of effect/ui from unstable to experimental, so the views are the one place besides
+            // effect/TextDiff where an experimental module is allowed, the views themselves too (they use each other).
+            // These lists replace the core's, so they repeat them and add effect/ui. They do not quiet apiStabilityLeak
+            // (tsgo 0.76.0): an export here that exposes an effect/ui type, in a parameter too, is tagged
+            // `@stability experimental` itself, as the declared ui/BoardView.ts and ui/testing.ts are.
             "include": ["**/effect-diagram/src/ui/**/*.ts"],
             "options": {
+              "allowedExperimentalApis": ["effect/TextDiff", "effect/ui", "effect-diagram/ui"],
               "allowedUnstableApis": [
                 "effect/Graph",
                 "effect/Arbitrary",
@@ -160,9 +163,12 @@
             }
           },
           {
-            // Tests, the gates and the yardstick are not the library: they read files, time things and print.
+            // Tests, the gates and the yardstick are not the library: they read files, time things and print. They
+            // drive and weigh the views, so they import effect/ui, experimental since Effect 4.2.1, and the views built
+            // on it (effect-diagram/ui, tagged experimental for it).
             "include": ["**/test/**/*.ts", "**/bench/**/*.ts", "**/vitest.config.ts"],
             "options": {
+              "allowedExperimentalApis": ["effect/ui", "effect-diagram/ui"],
               "diagnosticSeverity": {
                 "nodeBuiltinImport": "off",
                 "processEnv": "off",

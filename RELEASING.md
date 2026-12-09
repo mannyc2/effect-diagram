@@ -53,8 +53,8 @@ Then, once, in npm's and GitHub's settings:
 ## Peer ranges
 
 - **`effect` is `~4.2.0`:** 4.2's patch releases from the one the package is tested on, and never 4.3. Effect 4 marks
-  some of the modules the package uses as unstable, Effect UI (`effect/ui`, behind `effect-diagram/ui`) among them,
-  and a minor release may change them. Widen it in the release
+  some of the modules the package uses as unstable, and Effect UI (`effect/ui`, behind `effect-diagram/ui`) as
+  experimental since 4.2.1, and a minor release may change them. Widen it in the release
   that is checked against the next minor.
 - **`@effect/platform-bun` is `effect-diagram-cli`'s dependency** (`~4.2.0`, with `effect`), and the library has
   none: the bin imports it first, so a bare `bunx -p effect-diagram-cli effect-diagram` needs it installed with the

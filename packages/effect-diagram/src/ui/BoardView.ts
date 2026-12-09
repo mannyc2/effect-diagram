@@ -17,7 +17,7 @@
  * a change counter, the view's zoom and how far a build has played: hydration ships no scene. One element takes one
  * mount, so one mount on the board's box takes the pointer, the wheel, a pinch and the box's size.
  *
- * @stability unstable
+ * @stability experimental
  * @since 1.0.0
  */
 import * as Cause from "effect/Cause"
@@ -508,7 +508,7 @@ const said = <Msg>(h: Html.H<Msg>, scene: Scene.Scene) =>
 
 /**
  * A scene as an `svg` element with title, description and a viewBox.
- * @stability unstable
+ * @stability experimental
  */
 export const DiagramView = <Msg>(
   h: Html.H<Msg>,
@@ -541,7 +541,7 @@ const forms = <Msg>(
 
 /**
  * Every form of a drawing, switched by container queries: responsive with no client script.
- * @stability unstable
+ * @stability experimental
  */
 export const Responsive = <Msg>(
   h: Html.H<Msg>,
@@ -586,7 +586,7 @@ const isSession = (u: unknown): u is Session => typeof u === "object" && u !== n
 /**
  * A part of the live board a page passes under its name only when it uses it (`zoom`, `build`, `cards` and `copy`
  * make them), so a board that never zooms, builds, shows cards or copies loads none of their code.
- * @stability unstable
+ * @stability experimental
  */
 export interface BoardFeature<Name extends string> {
   readonly _tag: Name
@@ -1141,7 +1141,7 @@ const Live = /*#__PURE__*/ Html.component({
  * floor and its box scrolls; nothing shrinks it under the floor. Only draggable marks take `touch-action: none`
  * unless `zoom` is enabled, so a swipe on the ground scrolls the page. Zoom, a build, cards and copy are features
  * a page passes by name, each made by this module's export of that name, so a page loads only those it uses.
- * @stability unstable
+ * @stability experimental
  */
 export const BoardView = <M, Msg>(
   h: Html.H<Msg>,
@@ -1164,7 +1164,7 @@ export const BoardView = <M, Msg>(
  * Zoom and pan for `BoardView`'s `zoom`: the view's own placement (`Scene.Placement`). Ctrl or Cmd with the wheel zooms
  * about the pointer, a pinch zooms, `+`/`=`, `-`/`_` and `0` zoom and reset, and dragging the ground pans, bounded to
  * a quarter of the room. A board without it leaves those keys, the wheel and the ground to the page and the session.
- * @stability unstable
+ * @stability experimental
  */
 export const zoom: BoardFeature<"Zoom"> = /*#__PURE__*/ featureOf("Zoom", { zoomed, gestures: Zooming })
 
@@ -1174,7 +1174,7 @@ const walks = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Motion.Timeline
 /**
  * A build for `BoardView`'s `build`: plays `Motion.build` on the board's scene, each part `step` ms (default 400) in
  * `order`, held `hold` ms (default none) between parts; a reader's press or key ends it.
- * @stability unstable
+ * @stability experimental
  */
 export const build = (options?: {
   readonly order?: ReadonlyArray<string> | undefined
@@ -1196,7 +1196,7 @@ export const build = (options?: {
 /**
  * The page's cards for `BoardView`'s `cards`: `card` for a part, drawn over its mark, the overlay letting every
  * pointer event through to the board; each is measured out of sight at its mark's width into `Board.resize`'s sizes.
- * @stability unstable
+ * @stability experimental
  */
 export const cards = (card: <A>(part: string, h: Html.H<A>) => View.Content<A> | undefined): BoardFeature<"Cards"> =>
   featureOf("Cards", {
@@ -1250,7 +1250,7 @@ const isAttributeDark = (): boolean => {
  * Copy as an image for `BoardView`'s `copy`: Ctrl or Cmd with C on the board puts its picture on the clipboard as the
  * PNG `png` makes, such as `Png.write` with the page's `Rasterizer` and `Text.Fonts` provided; the live region says
  * whether it was copied. A page that never copies loads no rasterizer.
- * @stability unstable
+ * @stability experimental
  */
 export const copy = (
   png: (
@@ -1376,7 +1376,7 @@ const figures = /*#__PURE__*/ new WeakMap<object, Map<string, Drawing>>()
 
 /**
  * A static diagram that re-forms (and animates) when its box resizes.
- * @stability unstable
+ * @stability experimental
  */
 export const Figure = <M, E, Msg>(
   h: Html.H<Msg>,

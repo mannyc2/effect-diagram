@@ -123,8 +123,8 @@ DevTools.
 effect-diagram supports TypeScript 7. Its declarations are type-checked with TypeScript 7 alone, in a project that
 installs the packed package (bundler and nodenext resolution with `skipLibCheck: false`, and the core entries
 without DOM); earlier TypeScript versions are not supported. It is built for Effect ~4.2.0: Effect UI ships inside
-`effect` 4.2 (`effect/ui`), and some of the Effect modules it uses are marked unstable, so a minor release of Effect
-is checked before the range widens.
+`effect` 4.2 (`effect/ui`, tagged experimental since 4.2.1, so `effect-diagram/ui` is too), and some of the
+other Effect modules it uses are marked unstable, so a minor release of Effect is checked before the range widens.
 
 Moving from 0.1.0-beta.0: [docs/MIGRATING.md](docs/MIGRATING.md). Releasing: [RELEASING.md](RELEASING.md).
 

@@ -5,7 +5,7 @@
  * `Board.input` through the view's own handlers and Commands. `frame` moves the TestClock and fires an animation
  * frame; `marks` and `svg` read what the view drew.
  *
- * @stability unstable
+ * @stability experimental
  * @since 1.0.0
  */
 import * as Effect from "effect/Effect"
@@ -30,7 +30,7 @@ const FOCUS = { focusVisible: true }
 /**
  * A mounted `BoardView` and the hands that drive it. Every action settles the test host and the board before it
  * returns. Points are in the drawing's box, which is the scene's units until the view zooms.
- * @stability unstable
+ * @stability experimental
  */
 export interface TestBoard<M> {
   readonly board: Board.Board<M>
@@ -82,7 +82,7 @@ const collect = (node: TestHost.TestNode, out: Map<string, Readonly<Record<strin
 /**
  * Mounts a board for a model in a `BoardView` on the test host, for the life of the scope. Provide
  * `TestHost.layer()` and `TestAnimationFrames.layer` beside the text layers; time moves on the TestClock.
- * @stability unstable
+ * @stability experimental
  */
 export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
 (

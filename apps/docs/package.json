@@ -8,7 +8,7 @@
     "build": "bun --conditions=@effect-diagram/source src/build.ts"
   },
   "dependencies": {
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "effect-diagram": "workspace:*",
     "effect-diagram-cli": "workspace:*"
   },

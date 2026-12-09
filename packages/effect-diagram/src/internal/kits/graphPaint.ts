@@ -24,11 +24,81 @@ const rect = (id: string, part: string, role: Scene.Role, box: Box, paint: Scene
 const path = (id: string, part: string, role: Scene.Role, outline: D.SubPath, paint: Scene.Paint) =>
   D.path(id, role, part, outline.points, paint, outline.closed)
 
-/** Marks painted under the labels (`marks`), labels and their backings (`late`), and boxes labels keep clear of. */
+/**
+ * Marks painted under the labels (`marks`), labels and their backings (`late`), boxes labels keep clear of, and the
+ * groups of nodes drawn as one (a node with a picture).
+ */
 export interface Canvas {
   readonly marks: Array<Scene.Mark>
   readonly late: Array<Scene.Mark>
   readonly blocked: Array<Box>
+  readonly groups: Array<Scene.Group>
+}
+
+type Node = Prep["nodes"][number]
+
+/** Where a node's picture is drawn and its corners, and where its label goes when the picture moves it. */
+interface Pictured {
+  readonly box: Box
+  readonly radius: number | undefined
+  /** The label's first line's top. */
+  readonly top?: number
+  /** The label's middle. */
+  readonly cx?: number
+  /** Whether the label takes a backing: it lies on the picture. */
+  readonly backed?: boolean
+}
+
+/** The box shapes a picture fills whole, with their corners: the node's box is the box its shape is drawn round. */
+const BOXY: ReadonlyArray<string> = ["box", "round", "stadium", "text"]
+
+/**
+ * Where a node's picture is drawn, its corners, and where its label goes when the picture moves it. Above or before
+ * the label, the two are centred together where the label would be. Filling the node, it covers the box the shape is
+ * drawn round: the whole of a box, round or stadium node inside its border, with its corners. As a badge, it is centred
+ * on the node box's top right corner.
+ */
+const placePicture = (
+  n: Node,
+  picture: NonNullable<Node["picture"]>,
+  m: Look.Metrics,
+  bx: number,
+  by: number,
+  border: number
+): Pictured => {
+  const { width, height, image } = picture
+  const [ox, oy] = [bx + n.cx * n.w, by + n.cy * n.h]
+  const [lw, lh] = n.label === "" ? [0, 0] : [n.text.width, n.text.height]
+  const gap = m.space.grid
+  switch (picture.at) {
+    case "top": {
+      const y0 = oy - (height + (lh > 0 ? gap + lh : 0)) / 2
+      return { box: [ox - width / 2, y0, width, height], radius: image.radius, top: y0 + height + gap, cx: ox }
+    }
+    case "left": {
+      const x0 = ox - (width + (lw > 0 ? 2 * gap + lw : 0)) / 2
+      const box: Box = [x0, oy - height / 2, width, height]
+      return { box, radius: image.radius, top: oy - lh / 2, cx: x0 + width + 2 * gap + lw / 2 }
+    }
+    case "fill": {
+      if (!BOXY.includes(n.shape)) {
+        const [w, h] = picture.content
+        return { box: [ox - w / 2, oy - h / 2, w, h], radius: image.radius, backed: true }
+      }
+      const inset = n.shape === "text" ? 0 : border / 2
+      const corner = n.shape === "stadium"
+        ? n.h / 2
+        : n.shape === "round"
+        ? m.radius.group
+        : n.shape === "box"
+        ? m.radius.bar
+        : 0
+      const box: Box = [bx + inset, by + inset, n.w - 2 * inset, n.h - 2 * inset]
+      return { box, radius: image.radius ?? Math.max(0, corner - inset), backed: true }
+    }
+    case "badge":
+      return { box: [bx + n.w - width / 2, by - height / 2, width, height], radius: image.radius }
+  }
 }
 
 /** Groups outermost first, with captions; then lines and their ends. */
@@ -121,6 +191,51 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
   })
 }
 
+/** A node's paint: its look rule's fill and stroke, else the look's surface and border (a diamond's stroke is strong). */
+const paintOf = (n: Node, m: Look.Metrics): Scene.Paint => ({
+  fill: n.s.fill ?? (n.shape === "f-circ" ? "strong" : "surface"),
+  stroke: n.s.stroke ?? (n.shape === "diamond" ? "strong" : "border"),
+  strokeWidth: strokeOf(m, n.s, n.shape === "diamond" ? m.stroke.edge : m.stroke.border)
+})
+
+/**
+ * A node's words' colour. `ink` on a fill the author chose: the paint picks the look's text that reads on it, in each
+ * scheme. The rail form draws no fill behind the label.
+ */
+const inkOf = (n: Node, rail: boolean): string =>
+  rail && n.s.fill !== undefined ? "text" : n.s.color ?? (n.s.fill === undefined ? "text" : "ink")
+
+/** A node's label's first line's top: where its picture puts it, else by its shape. */
+const labelTop = (n: Node, rail: boolean, by: number, pic: Pictured | undefined): number =>
+  pic?.top ??
+    (rail
+      ? by + (n.h - n.text.height) / 2
+      : by + (DOTS.includes(n.shape) ? 24 : n.figure === undefined ? n.cy * n.h - n.text.height / 2 : n.figure[1] + 4))
+
+/** A node's label's middle: where its picture puts it, else by its shape. */
+const labelMiddle = (n: Node, rail: boolean, bx: number, pic: Pictured | undefined): number =>
+  pic?.cx ?? (rail ? bx + 24 + n.text.width / 2 : bx + n.cx * n.w)
+
+/** A node's picture among its marks, where `placePicture` puts it; line labels keep clear of a badge. */
+const paintPicture = (
+  n: Node,
+  picture: NonNullable<Node["picture"]>,
+  m: Look.Metrics,
+  [bx, by, border]: readonly [number, number, number],
+  marks: Array<Scene.Mark>,
+  blocked: Array<Box>
+): Pictured => {
+  const pic = placePicture(n, picture, m, bx, by, border)
+  const { href, fit, alt } = picture.image
+  const link = n.link === undefined ? {} : { link: n.link }
+  marks.push({
+    ...D.image(`${n.key}#image`, "decoration", n.key, pic.box, { href, fit, radius: pic.radius, alt }),
+    ...link
+  })
+  if (picture.at === "badge") blocked.push(pic.box)
+  return pic
+}
+
 /** Nodes: outline, details and label. */
 export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
   const { m, look, unit, rail } = p
@@ -129,11 +244,11 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
     c.blocked.push([bx, by, n.w, n.h])
     if (n.s.hidden === true) return
-    const paint: Scene.Paint = {
-      fill: n.s.fill ?? (n.shape === "f-circ" ? "strong" : "surface"),
-      stroke: n.s.stroke ?? (n.shape === "diamond" ? "strong" : "border"),
-      strokeWidth: strokeOf(m, n.s, n.shape === "diamond" ? m.stroke.edge : m.stroke.border)
-    }
+    // A node with a picture is one group: its marks in one run, its labels among them rather than in `late`.
+    const card: Array<Scene.Mark> | undefined = n.picture === undefined ? undefined : []
+    const marks = card ?? c.marks
+    const late = card ?? c.late
+    const paint = paintOf(n, m)
     const detail = { fill: "none", stroke: paint.stroke, strokeWidth: paint.strokeWidth }
     const link = n.link === undefined ? {} : { link: n.link }
     const ring = (id: string, cx: number, cy: number, r: number, over?: Partial<Scene.Paint>): Scene.Mark => ({
@@ -154,7 +269,7 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       unit(n.shape).forEach((sub, j) => {
         const points = sub.points.map((q, k) => (k % 2 === 0 ? ox + q * ow : oy + q * oh))
         const fill = j === 0 && !open && sub.closed
-        c.marks.push({
+        marks.push({
           ...path(
             j === 0 ? n.key : `${n.key}#${j}`,
             n.key,
@@ -168,53 +283,64 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     }
     const paintShape = () => {
       if (n.shape === "rail") {
-        c.marks.push(ring(n.key, bx + 10, by + 10, 5, { fill: n.s.fill ?? "edge", stroke: "canvas" }))
+        marks.push(ring(n.key, bx + 10, by + 10, 5, { fill: n.s.fill ?? "edge", stroke: "canvas" }))
       } else if (n.figure !== undefined) outline([v(x, i) - n.figure[0] / 2, by, n.figure[0], n.figure[1]])
       else if (DOTS.includes(n.shape)) {
         if (!Look.NATIVE_SHAPES.includes(n.shape)) outline([v(x, i) - 9, by + 1, 18, 18])
-        else {c.marks.push(
+        else {marks.push(
             ring(n.key, v(x, i), by + 10, 9, n.shape === "sm-circ" ? { fill: n.s.fill ?? "strong" } : undefined)
           )}
         if (n.shape === "fr-circ") {
-          c.marks.push(ring(`${n.key}#inner`, v(x, i), by + 10, 5, { fill: n.s.stroke ?? "strong", stroke: "none" }))
+          marks.push(ring(`${n.key}#inner`, v(x, i), by + 10, 5, { fill: n.s.stroke ?? "strong", stroke: "none" }))
         }
       } else if (n.shape === "circle" || n.shape === "dbl-circ") {
         const r = Math.min(n.w, n.h) / 2
-        c.marks.push(ring(n.key, v(x, i), v(y, i), r))
-        if (n.shape === "dbl-circ") c.marks.push(ring(`${n.key}#inner`, v(x, i), v(y, i), r - 4, { fill: "none" }))
+        marks.push(ring(n.key, v(x, i), v(y, i), r))
+        if (n.shape === "dbl-circ") marks.push(ring(`${n.key}#inner`, v(x, i), v(y, i), r - 4, { fill: "none" }))
       } else if (n.shape === "text") {
-        c.marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], { fill: "canvas", stroke: "none" }), ...link })
+        marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], { fill: "canvas", stroke: "none" }), ...link })
       } else if (Look.NATIVE_SHAPES.includes(n.shape)) {
         const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
-        c.marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius), ...link })
+        marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius), ...link })
       } else outline([bx, by, n.w, n.h])
     }
     paintShape()
-    // `ink` on a fill the author chose: the paint picks the look's text that reads on it, in each scheme. The rail form
-    // draws no fill behind the label.
-    const ink = rail && n.s.fill !== undefined ? "text" : n.s.color ?? (n.s.fill === undefined ? "text" : "ink")
-    const top = rail
-      ? by + (n.h - n.text.height) / 2
-      : by + (DOTS.includes(n.shape) ? 24 : n.figure === undefined ? n.cy * n.h - n.text.height / 2 : n.figure[1] + 4)
-    const cx = rail ? bx + 24 + n.text.width / 2 : bx + n.cx * n.w
-    if (n.label !== "") c.late.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
+    const pic = n.picture === undefined
+      ? undefined
+      : paintPicture(n, n.picture, m, [bx, by, paint.strokeWidth ?? 0], marks, c.blocked)
+    const ink = inkOf(n, rail)
+    const top = labelTop(n, rail, by, pic)
+    const cx = labelMiddle(n, rail, bx, pic)
+    if (n.label !== "") {
+      if (pic?.backed === true) {
+        const [w, h] = [n.text.width + 8, n.text.height + 4]
+        late.push(
+          rect(`${n.key}#back`, n.key, "label", [cx - w / 2, top - 2, w, h], { fill: paint.fill ?? "surface" }, 3)
+        )
+      }
+      late.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
+    }
     // Compartments: a rule above each, its rows' cells in columns from the left padding.
     let y0 = by + n.head
     n.rows?.forEach((sec, k) => {
       const rule = [bx, y0]
       Scene.lineTo(rule, bx + n.w, y0)
-      c.marks.push(path(`${n.key}#rule${k}`, n.key, "decoration", { points: rule, closed: false }, detail))
+      marks.push(path(`${n.key}#rule${k}`, n.key, "decoration", { points: rule, closed: false }, detail))
       let ry = y0 + 4
       sec.forEach((row, j) => {
         let rx = bx + m.space.nodePadding[1]
         row.forEach((t, q) => {
-          c.late.push({ ...textAt(`${n.key}#${k}.${j}.${q}`, n.key, t, n.rowFont, rx, ry, ink), anchor: "start" })
+          late.push({ ...textAt(`${n.key}#${k}.${j}.${q}`, n.key, t, n.rowFont, rx, ry, ink), anchor: "start" })
           rx += (n.cols[q] ?? 0) + m.font.size
         })
         ry += Math.max(0, ...row.map((t) => t.height))
       })
       y0 += n.bands[k] ?? 0
     })
+    if (card !== undefined) {
+      c.groups.push({ id: n.key })
+      c.marks.push(...D.group(n.key, card))
+    }
   })
 }
 
@@ -362,6 +488,7 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     title: spec.title ?? "",
     description: spec.description,
     marks,
+    ...(c.groups.length === 0 ? {} : { groups: c.groups }),
     engine: p.picked.engine.name,
     layout,
     points,

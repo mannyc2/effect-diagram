@@ -2,8 +2,9 @@
  * What a type's drawing is made of, as the built-in types draw theirs (a `drawable`'s `drawing`, which returns a
  * scene):
  *
- * - Marks: `text`, `rect`, `path`, `circle`, `arrowHead`, `halo`; outlines of straight runs and quarter ellipses
- *   (`poly`, `lines`, `quarter`, `outline`) and SVG path data in a unit box (`unitPath`).
+ * - Marks: `text`, `rect`, `path`, `circle`, `image`, `arrowHead`, `halo`; outlines of straight runs and quarter
+ *   ellipses (`poly`, `lines`, `quarter`, `outline`) and SVG path data in a unit box (`unitPath`); marks that move and
+ *   fade as one (`group`).
  * - Type and room: `fontOf` (a step of the look's type scale, as a style sets it), `wrapWhole`, `textBox`, `marginOf`,
  *   `strokeWidth`, `clamp`.
  * - The scene: `heading` (the title) and `frameScene` (marks framed inside the margin, the title above), and `tinter`

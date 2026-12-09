@@ -155,6 +155,23 @@ export const path = (id: string, role: Role, part: Part, points: ReadonlyArray<n
 export const circle = (id: string, role: Role, part: Part, cx: number, cy: number, r: number, paint: Paint) =>
   ({ _tag: "Ellipse", id, role, ...tag(part), cx, cy, rx: r, ry: r, paint }) satisfies Scene.Ellipse
 
+/** A picture in a box: where it comes from, how it fills the box, where it is cropped to, its corners, and its words. */
+export const image = (
+  id: string,
+  role: Role,
+  part: Part,
+  [x, y, width, height]: Box,
+  picture: Pick<Scene.Image, "href" | "fit" | "focus" | "radius" | "alt">
+): Scene.Image => ({ _tag: "Image", id, role, ...tag(part), x, y, width, height, ...picture })
+
+/**
+ * The marks as one group's (`Scene.Group`): each takes the group's id, and they stay one run in the order given, which
+ * a writer draws as one element and which moves, turns, scales and fades as one. The scene takes the group itself in
+ * its `groups`; `Scene.group` does both for a scene.
+ */
+export const group = (id: string, marks: ReadonlyArray<Scene.Mark>): ReadonlyArray<Scene.Mark> =>
+  marks.map((m) => ({ ...m, group: id }))
+
 /** A filled triangular arrowhead pointing along unit vector `(ux, uy)` with tip at `(x, y)`. */
 export const arrowHead = (
   id: string,

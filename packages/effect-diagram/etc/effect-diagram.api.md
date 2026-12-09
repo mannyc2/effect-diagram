@@ -3667,6 +3667,9 @@ const Group_4: Schema.Struct<{
 }>;
 
 // @public
+const group_4: (id: string, marks: ReadonlyArray<Scene_4.Mark>) => ReadonlyArray<Scene_4.Mark>;
+
+// @public
 const groupBounds: (scene: Scene_3, id: string) => Box_2;
 
 // @public
@@ -3894,6 +3897,9 @@ const idOf: (raw: string, fallback: string) => {
 const idOpt: Schema.optionalKey<Schema.String>;
 
 // @public
+const image: (id: string, role: Role_3, part: Part_5, input: Box_7, picture: Pick<Scene_4.Image, "href" | "fit" | "focus" | "radius" | "alt">) => Scene_4.Image;
+
+// @public
 interface Image_2 extends Base {
     readonly alt?: string | undefined;
     readonly fit?: ImageFit | undefined;
@@ -3919,6 +3925,17 @@ interface Image_2 extends Base {
 
 // @public
 type ImageFit = "cover" | "contain" | "fill";
+
+// @public
+interface ImageSpec {
+    readonly alt?: string | undefined;
+    readonly fit?: Scene_4.ImageFit | undefined;
+    readonly height?: number | undefined;
+    readonly href: string;
+    readonly position?: "top" | "left" | "fill" | "badge" | undefined;
+    readonly radius?: number | undefined;
+    readonly width?: number | undefined;
+}
 
 declare namespace index {
     export {
@@ -4287,6 +4304,8 @@ declare namespace kit_Draw {
         rect_2 as rect,
         path_2 as path,
         circle_2 as circle,
+        image,
+        group_4 as group,
         arrowHead,
         textBox,
         halo_2 as halo,
@@ -4315,6 +4334,7 @@ declare namespace kit_Graph {
         TRIANGLE,
         EdgeSpec,
         GroupSpec,
+        ImageSpec,
         NodeSpec,
         PartSpec,
         prepare,
@@ -5827,6 +5847,7 @@ const nodeIndex: (graph: Graph) => Map<string, number>;
 interface NodeSpec extends PartSpec {
     readonly figure?: readonly [number, number] | undefined;
     readonly group?: string | undefined;
+    readonly image?: ImageSpec | undefined;
     readonly label: string;
     readonly link?: string | undefined;
     readonly sections?: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> | undefined;
@@ -6810,6 +6831,7 @@ const prepare: (spec: Spec_3, context: Context_2) => {
         link?: string | undefined;
         sections?: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> | undefined;
         figure?: readonly [number, number] | undefined;
+        image?: ImageSpec | undefined;
         s: {
             readonly fill?: string;
             readonly stroke?: string;
@@ -6840,6 +6862,13 @@ const prepare: (spec: Spec_3, context: Context_2) => {
         cols: number[];
         bands: number[];
         head: number;
+        picture: {
+            at: "badge" | "fill" | "left" | "top";
+            width: number;
+            height: number;
+            image: ImageSpec;
+            content: readonly [number, number];
+        } | undefined;
     }[];
     edges: {
         key: string;

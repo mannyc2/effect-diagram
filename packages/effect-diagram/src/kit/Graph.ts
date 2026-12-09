@@ -4,7 +4,8 @@
  * and groups, each a part by key), and `draw` measures every label once, sizes each shape round its label from the
  * look's outline, lays the graph out with the chosen engine as one resumable run, and paints it in the look's tokens.
  *
- * - The spec: `Spec`, `NodeSpec`, `EdgeSpec` and `GroupSpec`, each a `PartSpec`.
+ * - The spec: `Spec`, `NodeSpec`, `EdgeSpec` and `GroupSpec`, each a `PartSpec`; a node's picture (`ImageSpec`), above
+ *   its label, before it, filling the node or as a badge, makes the node one scene group.
  * - Drawing: `draw`; `prepare` measures a spec ahead (`Prepared`) for a form that says what it needs before layout
  *   (`needs`), and an arrangement settles sizes and rules once the parts are measured (`Arranged`; kit/Grid's cells).
  * - What a graph type offers: its forms (`forms`), its engines (`engines`), and the fields of a look rule it draws
@@ -20,6 +21,7 @@ export { addNotes, missingEnd, omit, TRIANGLE } from "../internal/kits/graphCard
 export {
   type EdgeSpec,
   type GroupSpec,
+  type ImageSpec,
   type NodeSpec,
   type PartSpec,
   prepare,

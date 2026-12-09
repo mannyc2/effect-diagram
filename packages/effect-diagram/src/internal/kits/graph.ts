@@ -37,7 +37,7 @@ export const draw = (
   const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Kernel.map(p.picked.engine.run(p.graph, p.spacing, { engines: p.engines }), (placed) => {
     const at = place(p, placed)
-    const c: Canvas = { marks: [], late: [], blocked: [] }
+    const c: Canvas = { marks: [], late: [], blocked: [], groups: [] }
     paintGroupsAndLines(p, at, c)
     paintNodes(p, at, c)
     placeLabels(p, at, c)

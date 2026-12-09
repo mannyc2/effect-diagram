@@ -25,6 +25,30 @@ export interface PartSpec {
   readonly element: unknown
 }
 
+/**
+ * A picture in a node: above its label (`top`, unless given), before it (`left`), behind it, filling the box the
+ * node's shape is drawn round (`fill`), or small on the node's top right corner (`badge`).
+ */
+export interface ImageSpec {
+  /** Where it comes from: an https or http address, a safe relative path, `asset:<id>`, or a raster data URL. */
+  readonly href: string
+  /**
+   * Its width in px; unless given, its height, else 48 above or before the label and 20 as a badge. A picture that
+   * fills its node makes the node at least this wide.
+   */
+  readonly width?: number | undefined
+  /** Its height in px, as `width`. */
+  readonly height?: number | undefined
+  /** How it fills its box: `cover` unless given. */
+  readonly fit?: Scene.ImageFit | undefined
+  /** Where it sits in the node. */
+  readonly position?: "top" | "left" | "fill" | "badge" | undefined
+  /** The round corners it is cut to; one that fills a box, round or stadium node takes the node's unless given. */
+  readonly radius?: number | undefined
+  /** What it shows, for readers who cannot see it. */
+  readonly alt?: string | undefined
+}
+
 /** A node: a shape round its label, a box of compartments, or a figure over its label. */
 export interface NodeSpec extends PartSpec {
   /** Its words; Markdown emphasis is drawn as the words it marks. */
@@ -42,6 +66,8 @@ export interface NodeSpec extends PartSpec {
   readonly sections?: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> | undefined
   /** The shape drawn this wide and high above the label, not round it: an actor's figure. */
   readonly figure?: readonly [number, number] | undefined
+  /** A picture in it. */
+  readonly image?: ImageSpec | undefined
 }
 
 /** A line from one part to another, with its label, how it is drawn, and its ends. */
@@ -308,6 +334,48 @@ export const prepare = (spec: Spec, context: Context) => {
     }
     return rail ? "rail" : n.sections !== undefined ? "box" : known ? asked : "box"
   }
+  /** Where a node's picture sits, and its size; a node that is not a plain shape takes it as a badge, said. */
+  const pictureOf = (n: NodeSpec, image: ImageSpec, shape: string) => {
+    const asked = image.position ?? "top"
+    const not = rail
+      ? "in the rail form"
+      : n.sections !== undefined
+      ? "with compartments"
+      : n.figure !== undefined
+      ? "as a figure"
+      : DOTS.includes(shape)
+      ? "as a dot"
+      : undefined
+    if (not !== undefined && asked !== "badge") {
+      const where = asked === "top" ? "above its label" : asked === "left" ? "before its label" : "behind its label"
+      say(
+        "unhonored",
+        n.key,
+        `${spec.type} draws ${n.id} ${not}, so its picture is a badge on its corner, not ${where}`
+      )
+    }
+    const at = not === undefined ? asked : "badge"
+    const side = at === "fill" ? 0 : at === "badge" ? 20 : 48
+    return { at, width: image.width ?? image.height ?? side, height: image.height ?? image.width ?? side, image }
+  }
+  /**
+   * The box a node's shape is drawn round, padded: its label's, or with a picture above or before the label, the two
+   * together a grid unit apart above and two beside; a picture that fills it grows it to the picture.
+   */
+  const around = (
+    n: NodeSpec,
+    text: Text.Box,
+    picture: ReturnType<typeof pictureOf>
+  ): readonly [number, number] => {
+    const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
+    if (picture.at === "badge") return [tw, th]
+    if (picture.at === "fill") return [Math.max(tw, picture.width), Math.max(th, picture.height)]
+    const [lw, lh] = n.label === "" ? [0, 0] : [text.width, text.height]
+    const gap = m.space.grid
+    return picture.at === "top"
+      ? [Math.max(lw, picture.width) + 2 * pi, picture.height + (lh > 0 ? gap + lh : 0) + 2 * pb]
+      : [picture.width + (lw > 0 ? 2 * gap + lw : 0) + 2 * pi, Math.max(lh, picture.height) + 2 * pb]
+  }
   const nodes = spec.nodes.map((n) => {
     const s = style(n.key, "node")
     const [font, rowFont] = [fontOf(m, n.sections === undefined ? "body" : "label", s), fontOf(m, "body", s)]
@@ -319,12 +387,19 @@ export const prepare = (spec: Spec, context: Context) => {
     for (const row of rows?.flat() ?? []) row.forEach((t, k) => (cols[k] = Math.max(cols[k] ?? 0, t.width)))
     const inner = cols.reduce((a, b) => a + b + em, -em)
     const text = wrapped(n.label, font, Math.max(wrap, inner))
-    const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
     const bands = rows?.map((sec) => sec.reduce((h, row) => h + Math.max(0, ...row.map((t) => t.height)), 8)) ?? []
     const sized = s.shape === undefined || s.shape === n.shape ? n : { ...n, figure: undefined }
+    const pic = sized.image === undefined ? undefined : pictureOf(sized, sized.image, shape)
+    let [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
+    if (pic !== undefined) [tw, th] = around(sized, text, pic)
     const [sw, sh, cx, cy] = sizeNode(sized, shape, text, tw, th, pi, inner, bands, fitOf)
+    // The picture keeps the box the shape is drawn round (`content`), which a picture that fills it covers.
+    const picture = pic === undefined ? undefined : { ...pic, content: [tw, th] as const }
     // dprint-ignore: compact record
-    return { ...sized, s, font, text, shape, w: Math.ceil(sw), h: Math.ceil(sh), cx, cy, rows, rowFont, cols, bands, head: th }
+    return {
+      ...sized, s, font, text, shape, w: Math.ceil(sw), h: Math.ceil(sh), cx, cy,
+      rows, rowFont, cols, bands, head: th, picture
+    }
   })
   const edgeFont = (e: EdgeSpec) => fontOf(m, "body", style(e.key, "label"))
   const numbered = settings.edgeLabels === "notes"

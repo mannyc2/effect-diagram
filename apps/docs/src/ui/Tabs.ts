@@ -6,6 +6,7 @@
  * it needs no script. It sits in a bar with the caption, above the panes or below them; `plate` sets the whole on a
  * raised plate, as the homepage shows a drawing with its text.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { CodeBlock } from "./CodeBlock.ts"
 import { define, type Slot } from "./Design.ts"
@@ -45,22 +46,21 @@ export const Tabs = <M>(
   const bar = h.div.attrs({ class: "tabs-bar" }).children(
     caption === undefined ? null : h.p.attrs({ class: "tabs-caption" }).children(caption),
     h.div.attrs({ class: "tabs-list", role: "radiogroup", "aria-label": label }).children(
-      ...tabs.map((t, i) =>
+      ...Array.map(tabs, (t, i) =>
         h.label.key(t.id).attrs({ class: "tabs-tab" }).children(
           h.input.attrs({ class: "tabs-input", type: "radio", name, value: t.id }).checked(i === 0),
           t.label
-        )
-      )
+        ))
     )
   )
   const panes = h.div.attrs({ class: "tabs-panes" }).children(
-    ...tabs.map((t) => h.div.key(t.id).attrs({ class: "tabs-pane", id: `${name}-${t.id}` }).children(t.pane))
+    ...Array.map(tabs, (t) => h.div.key(t.id).attrs({ class: "tabs-pane", id: `${name}-${t.id}` }).children(t.pane))
   )
   const root = h.div.attrs({ class: "tabs", "data-size": size, "data-list": list, "data-frame": frame })
   return list === "above" ? root.children(bar, panes) : root.children(panes, bar)
 }
 
-const steps = (lines: number) => Array.from({ length: lines }, (_, i) => `  step${i} --> step${i + 1}`).join("\n")
+const steps = (lines: number) => Array.join(Array.makeBy(lines, (i) => `  step${i} --> step${i + 1}`), "\n")
 
 export const spec = define<TabsProps<never>>()({
   name: "Tabs",

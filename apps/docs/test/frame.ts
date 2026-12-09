@@ -5,17 +5,30 @@
  * test/cost.test.ts holds that every frame of every tour computes; scripts/frame.ts times them, and bench/release.ts's
  * `character` stage judges its figures against `character.frame` in bench/budgets.json.
  */
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as Option from "effect/Option"
+import type * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
+import type * as Schema from "effect/Schema"
 import * as Character from "../src/character/pages.ts"
 import * as Performer from "../src/character/Performer.ts"
 import * as Shapes from "../src/character/Shapes.ts"
 import { perform, tourPages } from "./tourPages.ts"
 
 /** Every tour of every page that has a tour file, performed on its page's test layout. */
-export const performances = async (): Promise<ReadonlyArray<Performer.Performance>> =>
-  (await tourPages()).flatMap((p) => {
-    const cast = Character.castOf(p.facts)
-    return cast === undefined ? [] : cast.tours.map((t) => perform(p.facts, cast, t).perf)
-  })
+export const performances: Effect.Effect<
+  ReadonlyArray<Performer.Performance>,
+  PlatformError | Schema.SchemaError,
+  FileSystem.FileSystem | Path.Path
+> = Effect.gen(function*() {
+  const out: Array<Performer.Performance> = []
+  for (const p of yield* tourPages) {
+    const cast = yield* Character.castOf(p.facts)
+    if (Option.isSome(cast)) { for (const t of cast.value.tours) out.push(perform(p.facts, cast.value, t).perf) }
+  }
+  return out
+})
 
 /** The time of each frame of a tour, in ms: one every 1/60 s from 0 to its duration. */
 export const frameTimes = (perf: Performer.Performance): ReadonlyArray<number> => {
@@ -31,6 +44,8 @@ export const frameTimes = (perf: Performer.Performance): ReadonlyArray<number> =
 export const frame = (perf: Performer.Performance, t: number): number => {
   let sink = 0
   for (const m of Performer.marksAt(perf, t)) {
+    // pattern-exception: PAT-04 — the frame scripts/frame.ts times (bench: no harness code inside a measurement)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-number
     sink += Shapes.drawnD(m).length + String(Math.round((m.paint?.opacity ?? 1) * 100) / 100).length
   }
   return sink + Performer.touchesAt(perf, t).length

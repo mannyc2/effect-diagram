@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // RFC 9293's Figure 5, a transition per arrow: the event over the line, then the action under it ("x" is none). The
@@ -37,7 +38,7 @@ const arrows: ReadonlyArray<readonly [string, string, string, string]> = [
   ["LAST_ACK", "CLOSED", "rcv ACK of FIN", "x"],
   ["TIME_WAIT", "CLOSED", "Timeout=2MSL", "delete TCB"]
 ]
-const ids = new Set<string>(states.map(([id]) => id))
+const ids = new Set<string>(Array.map(states, ([id]) => id))
 for (const [from, to] of arrows) if (!ids.has(from) || !ids.has(to)) throw new Error(`no state ${from} or ${to}`)
 
 export default Example.make({
@@ -55,12 +56,13 @@ export default Example.make({
   story:
     "The eleven states from CLOSED to TIME-WAIT and the twenty arrows of Figure 5, each labelled with its event and, after the slash, what TCP sends or does. At 390 px the labels become numbered notes.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "stateDiagram-v2",
     // Every state in the figure's order, CLOSED first, so the drawing starts where a connection does.
-    ...states.map(([id, name]) => (id === name ? `  ${id}` : `  state "${name}" as ${id}`)),
-    ...arrows.map(([from, to, event, action]) =>
-      `  ${from} --> ${to} : ${action === "x" ? event : `${event} / ${action}`}`
+    ...Array.map(states, ([id, name]) => (id === name ? `  ${id}` : `  state "${name}" as ${id}`)),
+    ...Array.map(
+      arrows,
+      ([from, to, event, action]) => `  ${from} --> ${to} : ${action === "x" ? event : `${event} / ${action}`}`
     )
-  ].join("\n")
+  ], "\n")
 })

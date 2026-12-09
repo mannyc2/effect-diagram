@@ -4,19 +4,24 @@
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import { at, prepareExample } from "../../src/draw.ts"
 import tls from "../sequence-tls13-handshake.ts"
 
 const p = prepareExample(tls)
-export const scenes = [390, 1440].map((width) => at(p, width).scene)
+export const scenes = Array.map([390, 1440], (width) => at(p, width).scene)
 
 /** Each message's label: inside the room and apart from every other message's label. */
 export const placed = (scene: Diagram.Drawn["scene"]) => {
-  const labels = scene.marks.filter((m) => m._tag === "Text" && m.id.startsWith("steps/")).map((m) => m.id)
+  const labels = Array.map(
+    Array.filter(scene.marks, (m) => m._tag === "Text" && String.startsWith(m.id, "steps/")),
+    (m) => m.id
+  )
   const room = { x: 0, y: 0, width: scene.width, height: scene.height }
-  return labels.flatMap((id) => [
+  return Array.flatMap(labels, (id) => [
     Testing.geometry(scene, id, { inside: room }),
-    Testing.geometry(scene, id, { apart: labels.filter((other) => other !== id) })
+    Testing.geometry(scene, id, { apart: Array.filter(labels, (other) => other !== id) })
   ])
 }
 
@@ -24,7 +29,8 @@ export const placed = (scene: Diagram.Drawn["scene"]) => {
 export const pushed = (scene: Diagram.Drawn["scene"]) =>
   Scene.lint({
     ...scene,
-    marks: scene.marks.map((
-      m
-    ) => (m.id === "participants/c.label" && m._tag === "Text" ? { ...m, x: scene.width - 20 } : m))
+    marks: Array.map(
+      scene.marks,
+      (m) => (m.id === "participants/c.label" && m._tag === "Text" ? { ...m, x: scene.width - 20 } : m)
+    )
   })

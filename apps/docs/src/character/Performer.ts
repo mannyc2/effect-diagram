@@ -12,6 +12,9 @@
  */
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import type { Step } from "./Script.ts"
 import { centreOf } from "./Shapes.ts"
 import type { Stage } from "./Stage.ts"
@@ -58,8 +61,8 @@ const rest = (end: State, from: number): Motion.Step => {
 }
 
 const assemble = (steps: ReadonlyArray<Placed>, end: State, pending?: Pending): Performance => {
-  const duration = steps.reduce((m, p) => Math.max(m, p.start + lengthOf(p)), 0)
-  const overlays: Array<Motion.Step> = steps.map((p) => ({
+  const duration = Array.reduce(steps, 0, (m, p) => Math.max(m, p.start + lengthOf(p)))
+  const overlays = Array.map(steps, (p): Motion.Step => ({
     _tag: "Overlay",
     start: { _tag: "At", time: p.start },
     duration: lengthOf(p),
@@ -128,7 +131,7 @@ export const appendPlayed = (
   played: ReadonlyArray<{ readonly step: Step; readonly played: Played }>
 ): Performance => {
   let cursor = perf.duration
-  const placed = played.map((x, i) => {
+  const placed = Array.map(played, (x, i) => {
     const p = { index: perf.steps.length + i, step: x.step, start: cursor, played: x.played }
     cursor += x.played.duration
     return p
@@ -138,21 +141,23 @@ export const appendPlayed = (
 
 /** The marks drawn at a time, in the full or the reduced form. */
 export const marksAt = (perf: Performance, time: number, reduced = false): ReadonlyArray<Scene.Mark> =>
-  (reduced ? perf.reduced : perf.timeline).at(Math.max(0, Math.min(time, perf.duration + 0.5))).marks
+  (reduced ? perf.reduced : perf.timeline).at(Number.clamp(time, { minimum: 0, maximum: perf.duration + 0.5 })).marks
 
-const bodyAt = (perf: Performance, time: number, reduced: boolean): Scene.Point | undefined => {
-  const body = marksAt(perf, time, reduced).find((m) => m.id === "ch-body")
-  return body === undefined ? undefined : centreOf(body)
-}
+const bodyAt = (perf: Performance, time: number, reduced: boolean): Option.Option<Scene.Point> =>
+  Option.map(Array.findFirst(marksAt(perf, time, reduced), (m) => m.id === "ch-body"), centreOf)
 
 /** Where the character is drawn at a time, and how fast it is moving there (px/s): what an interruption keeps. */
 export const stateAt = (perf: Performance, time: number, reduced = false): State => {
   const p = bodyAt(perf, time, reduced)
   const q = bodyAt(perf, time - 16, reduced)
-  const mood = perf.steps.findLast((s) => s.start <= time)?.played.end.mood ?? perf.end.mood
-  if (p === undefined) return { ...perf.end, vx: 0, vy: 0 }
-  const [vx, vy] = q === undefined || reduced ? [0, 0] : [((p.x - q.x) / 16) * 1000, ((p.y - q.y) / 16) * 1000]
-  return { x: p.x, y: p.y, vx, vy, mood, pieces: [] }
+  const mood = Option.match(Array.findLast(perf.steps, (s) => s.start <= time), {
+    onNone: () => perf.end.mood,
+    onSome: (s) => s.played.end.mood
+  })
+  if (Option.isNone(p)) return { ...perf.end, vx: 0, vy: 0 }
+  const { x, y } = p.value
+  const [vx, vy] = Option.isNone(q) || reduced ? [0, 0] : [((x - q.value.x) / 16) * 1000, ((y - q.value.y) / 16) * 1000]
+  return { x, y, vx, vy, mood, pieces: [] }
 }
 
 /** Cuts the step on screen at `time` and plays these from the pose drawn then, keeping its velocity. */
@@ -164,8 +169,9 @@ export const interrupt = (
   reduced = false
 ): Performance => {
   const from = stateAt(perf, time, reduced)
-  const kept = perf.steps.filter((p) => p.start < time).map((p) =>
-    p.start + lengthOf(p) > time ? { ...p, cut: time - p.start } : p
+  const kept = Array.map(
+    Array.filter(perf.steps, (p) => p.start < time),
+    (p) => (p.start + lengthOf(p) > time ? { ...p, cut: time - p.start } : p)
   )
   const p = place(steps, from, stage, time, perf.steps.length)
   return assemble([...kept, ...p.placed], p.end, p.pending)
@@ -204,20 +210,25 @@ export const events = (perf: Performance, from: number, to: number): ReadonlyArr
  * shows the rest of its parts at the cut, so an interrupted build leaves nothing hidden.
  */
 export const touchesAt = (perf: Performance, time: number, reduced = false): ReadonlyArray<Touch> =>
-  perf.steps.flatMap((p) =>
-    (reduced ? p.played.reducedTouches : p.played.touches).flatMap((t) => {
+  Array.flatMap(perf.steps, (p) =>
+    Array.flatMap(reduced ? p.played.reducedTouches : p.played.touches, (t) => {
       const due = p.cut !== undefined && t.at > p.cut ? p.start + p.cut : p.start + t.at
       return due <= time ? [{ ...t, at: due }] : []
-    })
-  )
+    }))
 
 /** The boxes of the steps that start after `from`, up to and including `to`: what the page scrolls to show. */
 export const focusesBetween = (perf: Performance, from: number, to: number): ReadonlyArray<Scene.Box> =>
-  perf.steps.flatMap((p) => (p.start > from && p.start <= to && p.played.focus !== undefined ? [p.played.focus] : []))
+  Array.flatMap(
+    perf.steps,
+    (p) => (p.start > from && p.start <= to && p.played.focus !== undefined ? [p.played.focus] : [])
+  )
 
 /** The line said at a time, if any. */
 export const sayingAt = (perf: Performance, time: number): string | undefined =>
-  perf.steps.find((p) => p.played.says !== undefined && p.start <= time && time < p.start + lengthOf(p))?.played.says
+  Option.match(
+    Array.findFirst(perf.steps, (p) => p.played.says !== undefined && p.start <= time && time < p.start + lengthOf(p)),
+    { onNone: () => undefined, onSome: (p) => p.played.says }
+  )
 
 // THE STATES -------------------------------------------------------------------------------------------------------
 
@@ -266,6 +277,6 @@ export const next = (mode: Mode, s: Signal): Mode => {
 
 /** The mode a performance shows at a time. */
 export const modeAt = (perf: Performance, time: number): Mode => {
-  const p = perf.steps.find((x) => x.start <= time && time < x.start + lengthOf(x))
-  return p === undefined ? "resting" : next("resting", { _tag: "StepStarted", kind: p.step._tag })
+  const p = Array.findFirst(perf.steps, (x) => x.start <= time && time < x.start + lengthOf(x))
+  return Option.isNone(p) ? "resting" : next("resting", { _tag: "StepStarted", kind: p.value.step._tag })
 }

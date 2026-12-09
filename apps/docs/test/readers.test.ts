@@ -4,9 +4,12 @@
  * example's text, in its own format and as detected, for each type's guide example in Mermaid, and for the cases
  * detection turns on: aliases, case, front matter, comments, JSON that names its type, and texts that name none.
  */
+import { describe, expect, it } from "@effect/vitest"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Types from "effect-diagram/Types"
-import { describe, expect, it } from "vitest"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import type { Format } from "../src/Example.ts"
 import { examples } from "../src/files.ts"
 import { detect, read } from "../src/read.ts"
@@ -14,8 +17,9 @@ import { wanted } from "../src/readers.ts"
 import { reading } from "../src/reading.ts"
 import { codecs, isKey, keys, typeNames, words } from "../src/types.ts"
 import type { Key } from "../src/types.ts"
+import { load } from "./load.ts"
 
-const all = await examples()
+const all = await load(examples)
 
 const guide = (k: Key): string => Mermaid.write(codecs[k])(codecs[k].diagram.guide.example).text
 
@@ -44,7 +48,7 @@ const edges: ReadonlyArray<string> = [
   "{\"a\": 1}",
   "{not json",
   "title: Pets\nslices: []",
-  guide("flowchart").replace("flowchart", "graph")
+  String.replace(guide("flowchart"), "flowchart", "graph")
 ]
 
 interface Case {
@@ -54,18 +58,18 @@ interface Case {
 }
 
 const cases: ReadonlyArray<Case> = [
-  ...all.flatMap((e) => {
+  ...Array.flatMap(all, (e) => {
     const key = e.types[0] !== undefined && isKey(e.types[0]) ? e.types[0] : undefined
     return e.diagram !== undefined ? [] : [
       { text: e.text, format: e.format, type: e.format === "mermaid" ? undefined : key },
       { text: e.text, format: undefined, type: undefined }
     ]
   }),
-  ...keys.flatMap((k) => [
+  ...Array.flatMap(keys, (k) => [
     { text: guide(k), format: undefined, type: undefined },
     { text: guide(k), format: "mermaid" as const, type: undefined }
   ]),
-  ...edges.flatMap((text) => [
+  ...Array.flatMap(edges, (text) => [
     { text, format: undefined, type: undefined },
     { text, format: "mermaid" as const, type: undefined },
     { text, format: "json" as const, type: undefined },
@@ -86,9 +90,9 @@ describe("the playground's readers", () => {
     }
   })
 
-  it.each(cases.map((c, i) => [i, c] as const))("reads case %i as with all 33", (_, { format, text, type }) => {
+  it.each(Array.map(cases, (c, i) => [i, c] as const))("reads case %i as with all 33", (_, { format, text, type }) => {
     const want = wanted(text, format, type, words)
-    const some = reading(Object.fromEntries(want.map((k) => [k, codecs[k]])), typeNames)
+    const some = reading(Record.fromEntries(Array.map(want, (k) => [k, codecs[k]] as const)), typeNames)
     expect(some.detect(text)).toBe(detect(text))
     const f = format ?? detect(text)
     expect(some.read(f, text, type)).toEqual(read(f, text, type))

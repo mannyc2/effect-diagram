@@ -8,7 +8,11 @@
 import type * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
 import { DiagramView, Responsive } from "effect-diagram/ui"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { Head } from "effect/ui"
 import type { View } from "effect/ui"
 import { Html, HtmlHead, Markdown, MarkdownParser } from "effect/ui/html"
@@ -38,7 +42,7 @@ export const sheetColumn = 960
 
 /** An island's place: the build renders the island's own root inside it. */
 export const island = (h: H, name: string, key: string): View.Content<never> =>
-  h.div.attrs({ "data-island": name, id: key, class: `island island-${name.toLowerCase()}` })
+  h.div.attrs({ "data-island": name, id: key, class: `island island-${String.toLowerCase(name)}` })
 
 /**
  * A type page's room: the width slider is an island (islands/Room.ts), and the box it sizes holds every form of the
@@ -79,7 +83,7 @@ const shell = (h: H, site: Site, ...main: ReadonlyArray<View.Content<never>>) =>
     ...main,
     h.footer.attrs({ class: "foot" }).children(
       h.nav.attrs({ "aria-label": "Types", class: "type-links" }).children(
-        ...Object.entries(site.names).map(([k, name]) => h.a.key(k).attr("href", `/t/${k}`).children(name))
+        ...Array.map(Record.toEntries(site.names), ([k, name]) => h.a.key(k).attr("href", `/t/${k}`).children(name))
       ),
       h.p(
         `effect-diagram ${site.version} · rewrite ${site.commit} · Effect ${site.effect}. `,
@@ -129,12 +133,12 @@ export const GalleryPage = (site: Site, facts: Facts) =>
             )
           ),
           h.dl.attrs({ class: "facts", id: "facts" }).children(
-            ...[
-              [String(33), "types, each with a Mermaid reader"],
-              [String(facts.drawn), "examples drawn, each a test"],
-              [String(facts.codes), "problem codes of its own, each with a summary"],
-              [String(facts.formats), "text formats it reads"]
-            ].map(([n, what]) => h.div.key(what!).children(h.dt.attrs({ class: "num" }).children(n!), h.dd(what!)))
+            ...Array.map([
+              [globalThis.String(33), "types, each with a Mermaid reader"],
+              [globalThis.String(facts.drawn), "examples drawn, each a test"],
+              [globalThis.String(facts.codes), "problem codes of its own, each with a summary"],
+              [globalThis.String(facts.formats), "text formats it reads"]
+            ], ([n, what]) => h.div.key(what!).children(h.dt.attrs({ class: "num" }).children(n!), h.dd(what!)))
           )
         ),
         island(h, "Gallery", "gallery")
@@ -186,22 +190,21 @@ export const playHref = (format: string, text: string, type?: string): string =>
 
 const problemRows = (h: H, input: SheetInput) => {
   const all = [
-    ...input.found.map((p) => ({ when: "Reading", p })),
-    ...input.fit.flatMap((r) => r.problems.map((p) => ({ when: `At ${r.width} px`, p })))
+    ...Array.map(input.found, (p) => ({ when: "Reading", p })),
+    ...Array.flatMap(input.fit, (r) => Array.map(r.problems, (p) => ({ when: `At ${r.width} px`, p })))
   ]
   return all.length === 0
     ? h.p("Read, checked and drawn at 390 and 1440 px with no problems.")
     : h.table.attrs({ class: "problems" }).children(
       h.thead(h.tr(h.th("When"), h.th("Code"), h.th("Where"), h.th("What"))),
       h.tbody(
-        ...all.map(({ p, when }, i) =>
+        ...Array.map(all, ({ p, when }, i) =>
           h.tr.key(`${i}`).children(
             h.td(when),
             h.td(h.code(p.code)),
             h.td(h.code(p.at === "" ? "/" : p.at)),
             h.td(p.message)
-          )
-        )
+          ))
       )
     )
 }
@@ -210,7 +213,7 @@ const problemRows = (h: H, input: SheetInput) => {
 const dataSection = (h: H, files: NonNullable<Example["data"]>) =>
   h.section.attrs({ class: "data", "aria-labelledby": "data-h" }).children(
     h.h2.attr("id", "data-h").children("Its data"),
-    ...files.flatMap((data) => {
+    ...Array.flatMap(files, (data) => {
       const { head, more } = dataHead(data.text)
       return [
         h.p(h.code(`examples/data/${data.file}`), more === 0 ? "" : `, its first lines (${more} more in the file)`),
@@ -221,6 +224,10 @@ const dataSection = (h: H, files: NonNullable<Example["data"]>) =>
       ]
     })
   )
+
+/** Where an example comes from, as its sheet says it in a sentence: the kind's label, else the kind itself. */
+const fromWords = (from: string): string =>
+  Option.match(Option.fromUndefinedOr(fromLabel[from]), { onNone: () => from, onSome: String.toLowerCase })
 
 export const SheetPage = (site: Site, input: SheetInput) => {
   const { example: e, key } = input
@@ -241,18 +248,17 @@ export const SheetPage = (site: Site, input: SheetInput) => {
           h.p.attrs({ class: "story" }).children(e.story),
           h.p.attrs({ class: "sub" }).children(
             h.a.attr("href", typeHref).children(name),
-            ` · level ${e.level} · ${e.features.join(", ")}`
+            ` · level ${e.level} · ${Array.join(e.features, ", ")}`
           ),
           h.figure.attrs({ class: "drawing", id: "drawing" }).children(
             input.board ? island(h, "Board", "board") : drawing(h, input.drawing, e.title)
           ),
-          input.island === undefined ? null : island(h, input.island, input.island.toLowerCase()),
-          ...(input.also ?? []).map((a, i) =>
+          input.island === undefined ? null : island(h, input.island, String.toLowerCase(input.island)),
+          ...Array.map(input.also ?? [], (a, i) =>
             h.figure.attrs({ class: "drawing", id: `also-${i + 1}` }).children(
               drawing(h, a.drawing, a.caption, a.scheme),
               h.figcaption(a.caption)
-            )
-          ),
+            )),
           h.section.attrs({ class: "source", "aria-labelledby": "source-h" }).children(
             h.h2.attr("id", "source-h").children(formatName[e.format]),
             h.pre.attrs({ class: "code whole", id: "source" }).children(h.code(e.text)),
@@ -280,7 +286,7 @@ export const SheetPage = (site: Site, input: SheetInput) => {
             h.h2.attr("id", "cite-h").children("Where it comes from"),
             h.p(
               src.url === undefined ? src.cite : h.a.attr("href", src.url).children(src.cite),
-              ` (${fromLabel[src.from]?.toLowerCase() ?? src.from})`
+              ` (${fromWords(src.from)})`
             ),
             src.command === undefined ? null : h.pre.attrs({ class: "code" }).children(h.code(src.command)),
             src.at === undefined ? null : h.p(`Read at ${src.at}.`),
@@ -320,7 +326,7 @@ export const DocumentPage = (
       h.main.attrs({ class: "doc", id: doc.id }).children(
         h.h1(doc.title),
         h.p.attrs({ class: "story" }).children(doc.lede),
-        ...doc.blocks.flatMap((b) => [block(h, doc, drawings, b), after.get(b.id)?.(h) ?? null])
+        ...Array.flatMap(doc.blocks, (b) => [block(h, doc, drawings, b), after.get(b.id)?.(h) ?? null])
       )
     ))
 

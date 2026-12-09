@@ -11,9 +11,10 @@ export const text = `flowchart LR
   write[Write the text] --> read[Read it] --> draw[Draw it]`
 
 // The type's Mermaid codec is a Schema from text to the model: decoding reads and checks in one step.
-export const model = Schema.decodeSync(mermaid.codec)(text)
+export const model = Schema.decodeEffect(mermaid.codec)(text)
 
-export const svg = Diagram.draw(Flowchart)(model, { width: 390 }).pipe(
+export const svg = model.pipe(
+  Effect.flatMap((m) => Diagram.draw(Flowchart)(m, { width: 390 })),
   Effect.map(({ scene }) => Svg.write(scene)),
   Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
 )

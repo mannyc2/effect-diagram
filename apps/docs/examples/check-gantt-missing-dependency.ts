@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code, dataJson } from "../src/files.ts"
 
@@ -13,11 +15,11 @@ const { data, value } = dataJson("node-release-schedule.json", Schema.Record(Sch
 
 // The catalog names gantt-node-releases' data; that example is not in this branch, so this one reads the Node.js
 // release schedule itself. Each LTS line: Current until it enters LTS, Active LTS after that, then Maintenance.
-const lines = ["v20", "v22", "v24"].flatMap((v) => {
+const lines = Array.flatMap(["v20", "v22", "v24"], (v) => {
   const r = value[v]
   if (r?.lts === undefined || r.maintenance === undefined) throw new Error(`the schedule has no LTS dates for ${v}`)
   return [
-    `  section Node.js ${v.slice(1)} (${r.codename ?? ""})`,
+    `  section Node.js ${String.slice(v, 1)} (${r.codename ?? ""})`,
     `    Current :${v}c, ${r.start}, ${r.lts}`,
     `    Active LTS :${v}a, after ${v}c, ${r.maintenance}`,
     `    Maintenance :${v}m, after ${v}a, ${r.end}`
@@ -40,7 +42,7 @@ export default Example.make({
   story:
     "Three Node.js LTS lines, each phase after the last. Misspell one after (v24c as v24curent) and reading says gantt/dropped-ref at /tasks/v24a/after/0, its exact line and columns in the text. v24curent is five edits from v24c, more than a third of its length, so the problem offers no retarget; the read drops that after, as salvage would, and the rest draws.",
   format: "mermaid",
-  text: ["gantt", "  title Node.js LTS release lines", "  dateFormat YYYY-MM-DD", ...lines].join("\n"),
+  text: Array.join(["gantt", "  title Node.js LTS release lines", "  dateFormat YYYY-MM-DD", ...lines], "\n"),
   data: [data],
   code: code("check-gantt-missing-dependency.ts")
 })

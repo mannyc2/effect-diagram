@@ -4,26 +4,35 @@
  * plays 200 ms from the drawing on screen, a reader who asks for less motion gets the cut, and every frame writes as
  * SVG with no script, since the morph sets it as the layer's markup.
  */
+import { describe, expect, it } from "@effect/vitest"
 import * as Svg from "effect-diagram/Svg"
-import { describe, expect, it } from "vitest"
+import * as Array from "effect/Array"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { forms, prepareExample } from "../src/draw.ts"
 import { examplesOf } from "../src/files.ts"
 import { duration, type Form, formAt, resized, ticked, unmeasured } from "../src/islands/RoomMorph.ts"
+import { load } from "./load.ts"
 
-const [flowchart] = await examplesOf(["flowchart-format-render"])
+const [flowchart] = await load(examplesOf(["flowchart-format-render"]))
 if (flowchart === undefined) throw new Error("no flowchart-format-render example")
-// oxlint-disable-next-line typescript/consistent-type-assertions -- the file's JSON, as build.ts writes it
-const drawn = JSON.parse(JSON.stringify(
-  forms(prepareExample(flowchart)).map((f) => ({ from: f.from, scene: { ...f.scene, description: "" } }))
-)) as ReadonlyArray<Form>
+const json = Schema.fromJsonString(Schema.Unknown)
+const file = Result.getOrThrow(
+  Schema.encodeResult(json)(
+    Array.map(forms(prepareExample(flowchart)), (f) => ({ from: f.from, scene: { ...f.scene, description: "" } }))
+  )
+)
+// oxlint-disable-next-line typescript/consistent-type-assertions -- the file's JSON, as the build writes it (src/build/typePages.ts)
+const drawn = Result.getOrThrow(Schema.decodeResult(json)(file)) as ReadonlyArray<Form>
 
 describe("the room's morph", () => {
   it("has three forms, from 320, 544 and 815 px", () => {
-    expect(drawn.map((f) => f.from)).toEqual([320, 544, 815])
+    expect(Array.map(drawn, (f) => f.from)).toEqual([320, 544, 815])
   })
 
   it("shows the form the container queries show: the last starting at or under the width", () => {
-    expect([0, 302, 543.9, 544, 814, 815, 1422].map((w) => formAt(drawn, w))).toEqual([0, 0, 0, 1, 1, 2, 2])
+    expect(Array.map([0, 302, 543.9, 544, 814, 815, 1422], (w) => formAt(drawn, w))).toEqual([0, 0, 0, 1, 1, 2, 2])
   })
 
   it("shows the first measured form as it is, and plays nothing within a form", () => {
@@ -65,7 +74,7 @@ describe("the room's morph", () => {
     const playing = resized(resized(unmeasured, drawn, 622, false), drawn, 1000, false)
     for (let t = 0; t <= duration; t += duration / 8) {
       const svg = Svg.write(playing.moving!.at(t), { scheme: "auto", font: "none", idPrefix: "morph-" })
-      expect(svg.startsWith("<svg")).toBe(true)
+      expect(String.startsWith(svg, "<svg")).toBe(true)
       expect(svg).not.toMatch(/<script|\son\w+=/i)
     }
   })

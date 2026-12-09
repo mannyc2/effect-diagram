@@ -4,8 +4,11 @@
  * functions over what each type's grammar says (its keyword, the aliases `Mermaid.read` also takes, whether case
  * matters) and its diagram name, which the playground's props carry.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import type { Format } from "./Example.ts"
 import { isKey, keys } from "./keys.ts"
 import type { Key } from "./keys.ts"
@@ -26,7 +29,48 @@ const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknow
 const FRONT = /^\s*---[ \t]*\r?\n[\s\S]*?\r?\n[ \t]*---[ \t]*(?:\r?\n|$)/
 
 const takes = (w: Words, word: string): boolean =>
-  w.words.some((x) => x === word || (w.ignoreCase && x.toLowerCase() === word.toLowerCase()))
+  Array.some(w.words, (x) => x === word || (w.ignoreCase && String.toLowerCase(x) === String.toLowerCase(word)))
+
+/** The type a name names: its key, or its diagram name (`gitGraph`). */
+const keyOf = (table: Readonly<Record<Key, Words>>, name: string): Option.Option<Key> =>
+  isKey(name) ? Option.some(name) : Array.findFirst(keys, (k) => table[k].name === name)
+
+/** The types the text's first word names: each whose keyword it is, in any case, and the one it names as a header. */
+const firstWordNames = (text: string, table: Readonly<Record<Key, Words>>): ReadonlyArray<Key> => {
+  const first = /^[\w-]+/.exec(String.trimStart(text))?.[0] ?? ""
+  if (first === "") return []
+  const keyword = (k: Key): boolean => {
+    const w = table[k].words[0]
+    return w !== undefined && String.toLowerCase(w) === String.toLowerCase(first)
+  }
+  return [...Array.filter(keys, keyword), ...Option.toArray(keyOf(table, first))]
+}
+
+/** The type `Mermaid.read` picks: by the first word of the first line after front matter and `%%` comments. */
+const picked = (text: string, table: Readonly<Record<Key, Words>>): Option.Option<Key> => {
+  const body = String.slice(text, FRONT.exec(text)?.[0].length ?? 0)
+  const line = Array.findFirst(
+    String.split(body, "\n"),
+    (l) => String.trim(l) !== "" && !String.startsWith(String.trim(l), "%%")
+  )
+  const word = /^[\w-]+/.exec(String.trim(Option.getOrElse(line, () => "")))?.[0] ?? ""
+  return Array.findFirst(keys, (k) => takes(table[k], word))
+}
+
+/** The type a JSON text names in its `type`, when the text may be JSON. */
+const jsonNames = (
+  text: string,
+  format: Format | undefined,
+  table: Readonly<Record<Key, Words>>
+): Option.Option<Key> => {
+  if (format !== undefined && format !== "json") return Option.none()
+  const doc = parseJson(text)
+  if (Result.isFailure(doc)) return Option.none()
+  const v = doc.success
+  return typeof v === "object" && v !== null && "type" in v && typeof v.type === "string"
+    ? keyOf(table, v.type)
+    : Option.none()
+}
 
 /**
  * The types whose readers reading `text` may reach, in the order of `keys`: the given type; the one `Mermaid.read`
@@ -39,26 +83,11 @@ export const wanted = (
   type: Key | undefined,
   table: Readonly<Record<Key, Words>>
 ): ReadonlyArray<Key> => {
-  const out = new Set<Key>(type === undefined ? [] : [type])
-  const keyOf = (name: string): Key | undefined => isKey(name) ? name : keys.find((k) => table[k].name === name)
-  const first = /^[\w-]+/.exec(text.trimStart())?.[0] ?? ""
-  if (first !== "") {
-    for (const k of keys) if (table[k].words[0]?.toLowerCase() === first.toLowerCase()) out.add(k)
-    const named = keyOf(first)
-    if (named !== undefined) out.add(named)
-  }
-  const body = text.slice(FRONT.exec(text)?.[0].length ?? 0)
-  const line = body.split("\n").find((l) => l.trim() !== "" && !l.trim().startsWith("%%"))
-  const word = /^[\w-]+/.exec(line?.trim() ?? "")?.[0] ?? ""
-  const picked = keys.find((k) => takes(table[k], word))
-  if (picked !== undefined) out.add(picked)
-  const doc = format === undefined || format === "json" ? parseJson(text) : undefined
-  if (doc !== undefined && Result.isSuccess(doc)) {
-    const v = doc.success
-    if (typeof v === "object" && v !== null && "type" in v && typeof v.type === "string") {
-      const named = keyOf(v.type)
-      if (named !== undefined) out.add(named)
-    }
-  }
-  return keys.filter((k) => out.has(k))
+  const out = new Set<Key>([
+    ...(type === undefined ? [] : [type]),
+    ...firstWordNames(text, table),
+    ...Option.toArray(picked(text, table)),
+    ...Option.toArray(jsonNames(text, format, table))
+  ])
+  return Array.filter(keys, (k) => out.has(k))
 }

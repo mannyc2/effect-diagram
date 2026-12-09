@@ -4,18 +4,21 @@
  * removed) are checked against what the file returns. Then the catalog's examples of checks, and every code.
  */
 import * as Problem from "effect-diagram/Problem"
-import * as Schema from "effect/Schema"
+import * as Array from "effect/Array"
+import { json } from "../src/Example.ts"
 import { input } from "./check-and-fix/mistakes.ts"
 import { drawing, file, type Guide, note, page, section, shows, sub, text } from "./guide.ts"
 
 export const files = { mistakes: "guides/check-and-fix/mistakes.ts" } as const
 
-const json = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
-
 const codeLines = (severity: Problem.Severity) =>
-  Problem.codes.filter((c) => c.severity === severity).map((c) =>
-    `- \`${c.code}\`: ${c.summary}${c.fix === undefined ? "" : ` Its fix ${c.fix}.`}`
-  ).join("\n")
+  Array.join(
+    Array.map(
+      Array.filter(Problem.codes, (c) => c.severity === severity),
+      (c) => `- \`${c.code}\`: ${c.summary}${c.fix === undefined ? "" : ` Its fix ${c.fix}.`}`
+    ),
+    "\n"
+  )
 
 export const guide: Guide = {
   group: "Checking",
@@ -116,7 +119,7 @@ export const guide: Guide = {
           "codes-about",
           `These are the library's own ${Problem.codes.length} codes. A type can add codes of its own, named after ` +
             "it, such as `pie/no-slices`. Each problem names its code, where it is and what it says; " +
-            `${Problem.codes.filter((c) => c.fix !== undefined).length} of these codes also come with a fix. ` +
+            `${Array.filter(Problem.codes, (c) => c.fix !== undefined).length} of these codes also come with a fix. ` +
             "The board below raises every one of them, and every type's own, with a small model each."
         ),
         shows("every-code", "check-every-problem-code", { code: false }),

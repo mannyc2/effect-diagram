@@ -4,6 +4,9 @@
  * from these same values, so the page and the stylesheet cannot disagree. A component's CSS names only these
  * (test/design.test.ts), and the colours meant for words keep 4.5:1 on every surface in both schemes.
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 
 /**
  * A colour in the light and the dark scheme, and what it is for. `text` marks a colour words are set in (4.5:1 on
@@ -162,16 +165,19 @@ export const properties = (): ReadonlyArray<
 > => {
   const both = (name: string, value: string) => ({ name, light: value, dark: value })
   return [
-    ...Object.entries(colours).map(([k, c]) => ({ name: `--${k}`, light: c.light, dark: c.dark })),
-    ...hues.map((h, i) => both(`--hue-${i + 1}`, h)),
-    ...Object.entries(fonts).map(([k, f]) => both(`--font-${k}`, f)),
-    ...Object.entries(type).flatMap(([k, s]) => [both(`--type-${k}`, s.font), both(`--tracking-${k}`, s.tracking)]),
-    ...space.map((px, i) => both(`--space-${i + 1}`, `${px}px`)),
-    ...Object.entries(radii).map(([k, r]) => both(`--radius-${k}`, `${r.px}px`)),
-    ...Object.entries(shadows).map(([k, s]) => ({ name: `--shadow-${k}`, light: s.light, dark: s.dark })),
-    ...Object.entries(durations).map(([k, d]) => both(`--duration-${k}`, `${d.ms}ms`)),
-    ...Object.entries(easings).map(([k, e]) => both(`--ease-${k}`, e.curve)),
-    ...Object.entries(widths).map(([k, w]) => both(`--width-${k}`, `${w.px}px`))
+    ...Array.map(Record.toEntries(colours), ([k, c]) => ({ name: `--${k}`, light: c.light, dark: c.dark })),
+    ...Array.map(hues, (h, i) => both(`--hue-${i + 1}`, h)),
+    ...Array.map(Record.toEntries(fonts), ([k, f]) => both(`--font-${k}`, f)),
+    ...Array.flatMap(
+      Record.toEntries(type),
+      ([k, s]) => [both(`--type-${k}`, s.font), both(`--tracking-${k}`, s.tracking)]
+    ),
+    ...Array.map(space, (px, i) => both(`--space-${i + 1}`, `${px}px`)),
+    ...Array.map(Record.toEntries(radii), ([k, r]) => both(`--radius-${k}`, `${r.px}px`)),
+    ...Array.map(Record.toEntries(shadows), ([k, s]) => ({ name: `--shadow-${k}`, light: s.light, dark: s.dark })),
+    ...Array.map(Record.toEntries(durations), ([k, d]) => both(`--duration-${k}`, `${d.ms}ms`)),
+    ...Array.map(Record.toEntries(easings), ([k, e]) => both(`--ease-${k}`, e.curve)),
+    ...Array.map(Record.toEntries(widths), ([k, w]) => both(`--width-${k}`, `${w.px}px`))
   ]
 }
 
@@ -181,20 +187,20 @@ export const properties = (): ReadonlyArray<
  */
 export const css = (): string => {
   const all = properties()
-  const light = all.map((p) => `${p.name}:${p.light}`).join(";")
-  const dark = all.filter((p) => p.dark !== p.light).map((p) => `${p.name}:${p.dark}`).join(";")
-  const still = Object.keys(durations).map((k) => `--duration-${k}:0ms`).join(";")
-  return [
+  const light = Array.join(Array.map(all, (p) => `${p.name}:${p.light}`), ";")
+  const dark = Array.join(Array.map(Array.filter(all, (p) => p.dark !== p.light), (p) => `${p.name}:${p.dark}`), ";")
+  const still = Array.join(Array.map(Record.keys(durations), (k) => `--duration-${k}:0ms`), ";")
+  return Array.join([
     `:root{color-scheme:light dark;${light}}`,
     `@media (prefers-color-scheme:dark){:root{${dark}}}`,
     `@media (prefers-reduced-motion:reduce){:root{${still}}}`
-  ].join("\n")
+  ], "\n")
 }
 
 // CONTRAST ---------------------------------------------------------------------------------------------------------
 
 const channel = (hex: string, at: number): number => {
-  const v = Number.parseInt(hex.slice(at, at + 2), 16) / 255
+  const v = Number.parseInt(String.slice(hex, at, at + 2), 16) / 255
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
 }
 
@@ -223,12 +229,12 @@ export interface Check {
  */
 export const checks = (): ReadonlyArray<Check> => {
   const all: Readonly<Record<string, Colour>> = colours
-  return Object.entries(all).flatMap(([name, c]) => {
+  return Array.flatMap(Record.toEntries(all), ([name, c]) => {
     if (c.text !== true && c.edge !== true) return []
     const least = c.text === true ? 4.5 : 3
     const under = c.inverse === true ? ["ink"] : surfaces
-    return under.flatMap((on) =>
-      (["light", "dark"] as const).map((scheme) => {
+    return Array.flatMap(under, (on) =>
+      Array.map(["light", "dark"] as const, (scheme) => {
         const ground = all[on]
         return {
           colour: name,
@@ -237,7 +243,6 @@ export const checks = (): ReadonlyArray<Check> => {
           ratio: ground === undefined ? 0 : contrast(c[scheme], ground[scheme]),
           least
         }
-      })
-    )
+      }))
   })
 }

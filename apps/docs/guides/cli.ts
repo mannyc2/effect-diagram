@@ -1,7 +1,7 @@
 /**
  * The command line: the bin `effect-diagram-cli` installs, checking in CI, fixing a file in place, a diff for review, the
  * types, parts and words of a drawing, a PNG, a film of a build, and a config file of your own layers. Every example's
- * code runs the bin in test/code.test.ts.
+ * code runs the bin in test/code/bin.test.ts.
  */
 import { code, type Guide, page, section, shows, text } from "./guide.ts"
 

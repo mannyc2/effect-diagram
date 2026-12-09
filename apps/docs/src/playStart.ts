@@ -4,6 +4,8 @@
  * the flowchart's guide example, read and drawn here, its forms and problems riding in the props.
  */
 import * as Mermaid from "effect-diagram/Mermaid"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import { forms, prepare } from "./draw.ts"
 import { shown } from "./islands/PlayRead.ts"
 import { detect } from "./read.ts"
@@ -17,10 +19,10 @@ export const playProps = () => {
   const format = detect(text)
   const first = prepare(format, text)
   return {
-    types: Object.fromEntries(keys.map((k) => [k, { ...words[k], start: startOf(k) }])) as Record<
+    types: Record.fromEntries(Array.map(keys, (k) => [k, { ...words[k], start: startOf(k) }])) as Record<
       Key,
       (typeof words)[Key] & { readonly start: string }
     >,
-    first: { text, format, problems: first.found.map(shown), forms: forms(first) }
+    first: { text, format, problems: Array.map(first.found, shown), forms: forms(first) }
   }
 }

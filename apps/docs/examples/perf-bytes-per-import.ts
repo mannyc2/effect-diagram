@@ -1,12 +1,15 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code, data } from "../src/files.ts"
 import { at, kB, modules, types } from "./code/perf-bytes-per-import.ts"
 
-const name = (entry: string) => entry.replace(/^\.\//, "").replace(/^types\//, "")
+const name = (entry: string) => String.replace(String.replace(entry, /^\.\//, ""), /^types\//, "")
 // The six heaviest of each group by name, the rest as one leaf, so every leaf has room for its words.
 const leaves = (rows: ReadonlyArray<{ readonly entry: string; readonly gzipped: number }>, rest: string) => [
-  ...rows.slice(0, 6).map((r) => `    "${name(r.entry)}": ${kB(r.gzipped)}`),
-  `    "The other ${rows.length - 6} ${rest}": ${kB(rows.slice(6).reduce((n, r) => n + r.gzipped, 0))}`
+  ...Array.map(rows.slice(0, 6), (r) => `    "${name(r.entry)}": ${kB(r.gzipped)}`),
+  `    "The other ${rows.length - 6} ${rest}": ${kB(Number.sumAll(Array.map(rows.slice(6), (r) => r.gzipped)))}`
 ]
 export default Example.make({
   id: "perf-bytes-per-import",
@@ -25,13 +28,13 @@ export default Example.make({
   // Small cells omit values that do not fit, reported as `omitted`.
   problems: ["omitted"],
   format: "mermaid",
-  text: [
+  text: Array.join([
     "treemap-beta",
     "  \"Core modules\"",
     ...leaves(modules, "modules"),
     "  \"Types\"",
     ...leaves(types, "types")
-  ].join("\n"),
+  ], "\n"),
   data: [data("bytes-per-import.json")],
   code: code("perf-bytes-per-import.ts")
 })

@@ -7,11 +7,14 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Text from "effect-diagram/Text"
 import { XyChart } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { data } from "../../src/files.ts"
+import { dataJson } from "../../src/files.ts"
 
 const Answer = Schema.Struct({
   start: Schema.String,
@@ -29,15 +32,11 @@ export const downloads = HttpClient.get(url).pipe(
 )
 
 /** Weeks of seven days ending on the answer's last day; a first week short of seven days is left out. */
-export const weekly = (answer: typeof Answer.Type) => {
-  const days = answer.downloads
-  const weeks = Math.floor(days.length / 7)
-  return Array.from(
-    { length: weeks },
-    (_, w) => days.slice(days.length - 7 * (weeks - w), days.length - 7 * (weeks - w - 1))
-  )
-    .map((week) => ({ end: week.at(-1)?.day ?? "", total: week.reduce((n, d) => n + d.downloads, 0) }))
-}
+export const weekly = (answer: typeof Answer.Type) =>
+  Array.map(Array.chunksOf(answer.downloads.slice(answer.downloads.length % 7), 7), (week) => ({
+    end: Array.lastNonEmpty(week).day,
+    total: Number.sumAll(Array.map(week, (d) => d.downloads))
+  }))
 
 /** The chart of the weeks: a line through each week's total, in millions, the weeks numbered across. */
 export const chart = (answer: typeof Answer.Type) => {
@@ -51,9 +50,13 @@ export const chart = (answer: typeof Answer.Type) => {
     },
     y: { title: "millions a week" },
     series: [{ kind: "line" as const }],
-    rows: weeks.map((w, i) => ({ label: String(i + 1), values: [Math.round(w.total / 1e5) / 10] }))
+    rows: Array.map(weeks, (w, i) => ({ label: `${i + 1}`, values: [Math.round(w.total / 1e5) / 10] }))
   }
 }
+
+// npm's answer as it was read, without the notes the file keeps beside it (where it came from, and when).
+const { value: answer } = dataJson("npm-effect-downloads.json", Answer)
+const answered = Result.getOrThrow(Schema.encodeResult(Schema.fromJsonString(Answer))(answer))
 
 /** A client that answers every request as npm did on the day the data was read. */
 const committed = Layer.succeed(HttpClient.HttpClient)(
@@ -61,10 +64,6 @@ const committed = Layer.succeed(HttpClient.HttpClient)(
     Effect.succeed(HttpClientResponse.fromWeb(request, new Response(answered, { status: 200 })))
   )
 )
-const { source: _source, fetched: _fetched, note: _note, ...answer } = JSON.parse(
-  data("npm-effect-downloads.json").text
-)
-const answered = JSON.stringify(answer)
 
 /** The program run on the committed answer, and its chart drawn at a phone's width. */
 export const run = downloads.pipe(
@@ -74,4 +73,4 @@ export const run = downloads.pipe(
 )
 
 /** The chart's Mermaid: the example's text. */
-export const text = Schema.encodeSync(mermaid.codec)(chart(Schema.decodeUnknownSync(Answer)(answer)))
+export const text = Result.getOrThrow(Schema.encodeResult(mermaid.codec)(chart(answer)))

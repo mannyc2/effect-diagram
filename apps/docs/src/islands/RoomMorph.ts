@@ -7,13 +7,16 @@
  * scenes. A change of form while one plays starts from the frame on screen. A reader who asks for less motion keeps
  * the cut.
  *
- * It is plain DOM and bundled on its own (build.ts), so it shares no chunk with the room's island: shared, their
+ * It is plain DOM and bundled on its own (src/build/islands.ts), so it shares no chunk with the room's island: shared, their
  * common code would split into a chunk of its own, and the room's loader, which every type page loads up front,
  * would carry a preload map for it.
  */
 import * as Motion from "effect-diagram/Motion"
 import type * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 
 /** One form of a type's one-liner: the width its range starts at, and its scene. */
 export interface Form {
@@ -29,7 +32,7 @@ export const duration = 200
  * The forms are in the order of `from`, as the build writes them.
  */
 export const formAt = (forms: ReadonlyArray<Form>, width: number): number =>
-  forms.findLastIndex((f, i) => i === 0 || f.from <= width)
+  Option.getOrElse(Array.findLastIndex(forms, (f, i) => i === 0 || f.from <= width), () => -1)
 
 /** What the morph shows: the form due, and the change playing toward it, `t` ms in. */
 export interface State {
@@ -65,7 +68,7 @@ const isForms = (u: unknown): u is ReadonlyArray<Form> => Array.isArray(u)
  * between two forms carries the second's fit, which says nothing of its own width, so the one form that keeps its
  * width past the box's (requirement's narrowest, under 357 px) is drawn to the box's width while a change plays.
  */
-const sized = (s: Scene.Scene): string => `max-width:${Math.round(s.width * s.fit.scale * 100) / 100}px`
+const sized = (s: Scene.Scene): string => `max-width:${Number.round(s.width * s.fit.scale, 2)}px`
 
 /**
  * Starts the morph in the room's box: a layer after the forms, hidden from assistive technology (the forms and their

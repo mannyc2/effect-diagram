@@ -1,8 +1,8 @@
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
-
-const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const { data, value } = dataJson(
   "effect-issues.json",
@@ -26,11 +26,14 @@ const columns = [
   { id: "enhancement", name: "Enhancement", label: "enhancement" },
   { id: "proposal", name: "Needs proposal", label: "Needs Proposal" }
 ] as const
-const triage = new Set<string>(columns.flatMap((c) => (c.label === undefined ? [] : [c.label])))
+const triage = new Set<string>(Array.flatMap(columns, (c) => (c.label === undefined ? [] : [c.label])))
 const recent = [...value.issues].sort((a, b) => b.number - a.number).slice(0, 24)
 const columnOf = (labels: ReadonlyArray<string>) => {
-  const label = labels.find((l) => triage.has(l))
-  return columns.find((c) => c.label === label)?.id ?? "untriaged"
+  const label = Option.getOrUndefined(Array.findFirst(labels, (l) => triage.has(l)))
+  return Option.match(Array.findFirst(columns, (c) => c.label === label), {
+    onNone: () => "untriaged",
+    onSome: (c) => c.id
+  })
 }
 
 export default Example.make({
@@ -47,16 +50,16 @@ export default Example.make({
     at: value.fetched
   },
   story: `The ${recent.length} newest open issues, ${
-    recent.filter((i) => columnOf(i.labels) === "untriaged").length
+    Array.countBy(recent, (i) => columnOf(i.labels) === "untriaged")
   } of them without a triage label yet. Drag a card, or move it with Space and the arrows, to triage your own copy; each ticket opens its issue.`,
   format: "json",
   data: [data],
-  text: asJson(
+  text: Example.json(
     {
       title: "Effect's newest open issues",
       ticketBaseUrl: "https://github.com/Effect-TS/effect/issues/#TICKET#",
-      columns: columns.map(({ id, name }) => ({ id, name })),
-      cards: recent.map((i) => ({
+      columns: Array.map(columns, ({ id, name }) => ({ id, name })),
+      cards: Array.map(recent, (i) => ({
         id: `i${i.number}`,
         name: i.title,
         column: columnOf(i.labels),

@@ -3,7 +3,9 @@
 // edit all or nothing: it decodes under the policy (add, remove and replace, every path under /blocks, at most 20
 // operations), the patch applies, the page still decodes, and every diagram on it is one the build checked. The page
 // served is a value no edit touches: the reader's copy is a new one, and undo is the inverse patch.
+import * as Array from "effect/Array"
 import * as JsonPatch from "effect/JsonPatch"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { guide } from "../../guides/getting-started.ts"
 import * as Document from "../../src/character/Document.ts"
@@ -17,21 +19,29 @@ import tour from "../../tours/guides-getting-started.json" with { type: "json" }
 export const page = guide.page(read)
 
 /** The character's edit: a drawing after the one the guide draws from Mermaid text. */
-export const edit = Schema.decodeUnknownSync(Document.Edit)(tour.edits.e1)
+export const edit = Result.getOrThrow(Schema.decodeUnknownResult(Document.Edit)(tour.edits.e1))
 
 /** A diagram block that reads, and that salvage and the checks leave without an error. */
 const checksClean = (b: Page.Block): boolean => {
   if (b._tag !== "diagram" && b._tag !== "example") return false
   const type = b.diagram.type !== undefined && isKey(b.diagram.type) ? b.diagram.type : undefined
-  return prepare(b.diagram.format, b.diagram.text, type).found.every((p) => p.severity !== "error")
+  return Array.every(prepare(b.diagram.format, b.diagram.text, type).found, (p) => p.severity !== "error")
 }
 
 /** What the build checked: the page's own diagrams, and each diagram the edit adds that checks clean. */
-const own = page.blocks.flatMap((b) => Document.sourceKey(b) ?? [])
-const added = Schema.decodeUnknownSync(Page.Page)(
-  JsonPatch.apply(edit.ops as JsonPatch.JsonPatch, page as unknown as Schema.Json)
-).blocks.filter((b) => !own.includes(Document.sourceKey(b) ?? "") && checksClean(b))
-export const checked: ReadonlySet<string> = new Set([...own, ...added.flatMap((b) => Document.sourceKey(b) ?? [])])
+const own = Array.flatMapNullishOr(page.blocks, Document.sourceKey)
+const added = Array.filter(
+  Result.getOrThrow(
+    Schema.decodeUnknownResult(Page.Page)(
+      JsonPatch.apply(edit.ops as JsonPatch.JsonPatch, page as unknown as Schema.Json)
+    )
+  ).blocks,
+  (b) => !own.includes(Document.sourceKey(b) ?? "") && checksClean(b)
+)
+export const checked: ReadonlySet<string> = new Set([
+  ...own,
+  ...Array.flatMapNullishOr(added, Document.sourceKey)
+])
 
 /** The reader's copy after the edit, and after its undo. */
 export const yours = Document.apply(page, edit, checked)
@@ -62,7 +72,7 @@ export const refused = {
     page,
     {
       words: "Removed 21 blocks.",
-      ops: Array.from({ length: 21 }, () => ({ op: "remove" as const, path: "/blocks/0" }))
+      ops: Array.makeBy(21, () => ({ op: "remove" as const, path: "/blocks/0" }))
     },
     checked
   )

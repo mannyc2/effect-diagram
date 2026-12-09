@@ -8,15 +8,20 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { dataJson } from "../../src/files.ts"
 
 type Pattern = Grammar.Pattern<Model_>
 
+/** A slot's value, as text. */
+const slot = (v: Grammar.Values, name: string): string => globalThis.String(v[name])
+
 const node = (
   m: Model_,
   id: string
-): Model_ => (m.nodes.some((n) => n.id === id) ? m : { ...m, nodes: [...m.nodes, { id }] })
+): Model_ => (Array.some(m.nodes, (n) => n.id === id) ? m : { ...m, nodes: [...m.nodes, { id }] })
 const edge = (m: Model_, from: string, to: string, label?: string): Model_ => {
   const both = node(node(m, from), to)
   return { ...both, edges: [...both.edges, label === undefined ? { from, to } : { from, to, label }] }
@@ -27,21 +32,21 @@ const named: Pattern = {
   pattern: "{id:Id} = {label:Rest}",
   slots: {},
   read: (m, v) => {
-    const id = String(v["id"])
-    const label = String(v["label"]).trim()
+    const id = slot(v, "id")
+    const label = String.trim(slot(v, "label"))
     const known = node(m, id)
-    return { ...known, nodes: known.nodes.map((n) => (n.id === id ? { ...n, label } : n)) }
+    return { ...known, nodes: Array.map(known.nodes, (n) => (n.id === id ? { ...n, label } : n)) }
   }
 }
 const labelled: Pattern = {
   pattern: "{from:Id} -> {to:Id} : {label:Rest}",
   slots: {},
-  read: (m, v) => edge(m, String(v["from"]), String(v["to"]), String(v["label"]).trim())
+  read: (m, v) => edge(m, slot(v, "from"), slot(v, "to"), String.trim(slot(v, "label")))
 }
 const arrow: Pattern = {
   pattern: "{from:Id} -> {to:Id}",
   slots: {},
-  read: (m, v) => edge(m, String(v["from"]), String(v["to"]))
+  read: (m, v) => edge(m, slot(v, "from"), slot(v, "to"))
 }
 
 /** `a -> b`, `a -> b : label` and `a = label`, under a first line that says `arrows`. */
@@ -73,13 +78,13 @@ export const readFile = (name: string, text: string) => {
 const { value } = dataJson("ready.json", Schema.Struct({ at: Schema.String, stages: Schema.Array(Schema.String) }))
 
 /** bench/ready.ts's stages as arrows: each to the next, the last to the question, and its two answers. */
-export const file = [
+export const file = Array.join([
   "arrows",
   "passed = Every stage passed?",
   "merge = The change merges",
   "fix = Fix it and run again",
-  ...value.stages.slice(1).map((s, i) => `${value.stages[i]} -> ${s}`),
+  ...Array.map(value.stages.slice(1), (s, i) => `${value.stages[i]} -> ${s}`),
   `${value.stages[value.stages.length - 1]} -> passed`,
   "passed -> merge : yes",
   "passed -> fix : no"
-].join("\n")
+], "\n")

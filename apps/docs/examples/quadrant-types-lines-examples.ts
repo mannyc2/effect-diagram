@@ -1,3 +1,6 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -17,14 +20,21 @@ const corpus = dataJson(
 
 // Each type's lines (all its files) against how many examples Mermaid's documentation shows, both as a share of the
 // largest; the six types drawn are the three with the most lines and the three with the most examples.
-const rows = lines.value.types.map((t) => ({
+const rows = Array.map(lines.value.types, (t) => ({
   key: t.key,
   lines: t.model + t.mermaid,
-  examples: corpus.value.corpus.find((c) => c.key === t.key)?.examples ?? 0
+  examples: Option.match(Array.findFirst(corpus.value.corpus, (c) => c.key === t.key), {
+    onNone: () => 0,
+    onSome: (c) => c.examples
+  })
 }))
-const [maxLines, maxExamples] = [Math.max(...rows.map((r) => r.lines)), Math.max(...rows.map((r) => r.examples))]
+const [maxLines, maxExamples] = [
+  Number.ReducerMax.combineAll(Array.map(rows, (r) => r.lines)),
+  Number.ReducerMax.combineAll(Array.map(rows, (r) => r.examples))
+]
 const byLines = [...rows].sort((a, b) => b.lines - a.lines).slice(0, 3)
-const byExamples = [...rows].sort((a, b) => b.examples - a.examples).filter((r) => !byLines.includes(r)).slice(0, 3)
+const byExamples = Array.filter([...rows].sort((a, b) => b.examples - a.examples), (r) => !byLines.includes(r))
+  .slice(0, 3)
 const nameOf = (key: string): string => (names as Readonly<Record<string, string>>)[key] ?? key
 
 export default Example.make({
@@ -43,7 +53,7 @@ export default Example.make({
     `Lines as a share of the largest type's ${maxLines}, examples as a share of the most documented type's ${maxExamples}. At 390 px two quadrants' names move to the foot of their tiles, out of the labels' way.`,
   format: "mermaid",
   data: [lines.data, corpus.data],
-  text: [
+  text: Array.join([
     "quadrantChart",
     "title Lines of code against documented examples",
     "x-axis Fewer lines --> More lines",
@@ -52,8 +62,9 @@ export default Example.make({
     "quadrant-2 Small, often shown",
     "quadrant-3 Small, rarely shown",
     "quadrant-4 Big, rarely shown",
-    ...[...byLines, ...byExamples].map((r) =>
-      `${nameOf(r.key)}: [${(r.lines / maxLines).toFixed(2)}, ${(r.examples / maxExamples).toFixed(2)}]`
+    ...Array.map(
+      [...byLines, ...byExamples],
+      (r) => `${nameOf(r.key)}: [${(r.lines / maxLines).toFixed(2)}, ${(r.examples / maxExamples).toFixed(2)}]`
     )
-  ].join("\n")
+  ], "\n")
 })

@@ -9,8 +9,10 @@ import * as Text from "effect-diagram/Text"
 import { Sequence } from "effect-diagram/types/sequence"
 import { mermaid } from "effect-diagram/types/sequence/mermaid"
 import { BoardView } from "effect-diagram/ui"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -20,12 +22,14 @@ import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import pkce from "../sequence-oauth-pkce.ts"
 
-const model = Schema.decodeSync(mermaid.codec)(pkce.text)
+const model = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(pkce.text))
 
 /** The messages, in order: the steps the page walks, by their parts on the board, each with its words. */
-const messages = model.steps.flatMap((s) => (s.type === "message" ? [s.text ?? ""] : []))
-export const steps = Part.select(Sequence)(model, { collection: "steps", where: { type: { is: "message" } } })
-  .map((r) => `${r.collection}/${r.id}`)
+const messages = Array.flatMap(model.steps, (s) => (s.type === "message" ? [s.text ?? ""] : []))
+export const steps = Array.map(
+  Part.select(Sequence)(model, { collection: "steps", where: { type: { is: "message" } } }),
+  (r) => `${r.collection}/${r.id}`
+)
 
 const Message = UiSchema.TaggedEnum({ Pinned: { part: Schema.optional(Schema.String) }, Next: {}, Back: {} })
 
@@ -78,19 +82,21 @@ export const session = Effect.gen(function*() {
   const root = yield* TestHost.mount(Page(test.board), {})
   const settle = Effect.andThen(TestHost.settle, Effect.andThen(test.settle, TestHost.settle))
   yield* settle
-  const said: Array<readonly [action: string, page: string, board: string]> = []
   const record = (action: string) =>
-    Effect.map(test.state, (s) => {
-      said.push([action, Locator.textOf(root.get(Locator.className("pkce-step"))), s.selection.join(" ")])
-    })
+    Effect.map(test.state, (s): readonly [action: string, page: string, board: string] => [
+      action,
+      Locator.textOf(root.get(Locator.className("pkce-step"))),
+      Array.join(s.selection, " ")
+    ])
   const press = (label: string) =>
     Effect.andThen(Effect.sync(() => Locator.fire(root.get(Locator.text(label, { exact: true })), "click", {})), settle)
-  yield* record("load")
-  yield* Effect.andThen(press("Next"), record("Next"))
-  yield* Effect.andThen(press("Next"), record("Next"))
-  yield* Effect.andThen(test.key("ArrowDown"), Effect.andThen(settle, record("ArrowDown on the board")))
-  yield* Effect.andThen(press("Back"), record("Back"))
-  return said
+  return [
+    yield* record("load"),
+    yield* Effect.andThen(press("Next"), record("Next")),
+    yield* Effect.andThen(press("Next"), record("Next")),
+    yield* Effect.andThen(test.key("ArrowDown"), Effect.andThen(settle, record("ArrowDown on the board"))),
+    yield* Effect.andThen(press("Back"), record("Back"))
+  ]
 }).pipe(
   Effect.scoped,
   Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin))

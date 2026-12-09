@@ -2,6 +2,8 @@
  * Header figures as RFCs draw them, read into fields: the examples that draw a protocol's header write their text
  * from the RFC's own figure, committed under `examples/data`, so a field's width is the figure's and not a copy.
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 
 /** One field of a header, in order from bit 0. */
 export interface Field {
@@ -18,21 +20,24 @@ const rule = /^\s*\+(?:-\+)+\s*$/
  * row does not fill 32 bits.
  */
 export const fields = (text: string): ReadonlyArray<Field> => {
-  const lines = text.split("\n")
-  const rules = lines.flatMap((line, i) => (rule.test(line) ? [i] : []))
+  const lines = String.split(text, "\n")
+  const rules = Array.flatMap(lines, (line, i) => (rule.test(line) ? [i] : []))
   const out: Array<Field> = []
   for (const [k, at] of rules.slice(0, -1).entries()) {
     const rows = lines.slice(at + 1, rules[k + 1])
     const first = rows[0]
-    if (first === undefined || rows.some((r) => r.includes(":"))) break
-    const bars = [...first].flatMap((c, i) => (c === "|" ? [i] : []))
+    if (first === undefined || Array.some(rows, (r) => String.includes(r, ":"))) break
+    const bars = Array.flatMap(Array.fromIterable(first), (c, i) => (c === "|" ? [i] : []))
     const span = ((bars[bars.length - 1] ?? 0) - (bars[0] ?? 0)) / 2
-    if (span !== 32) throw new Error(`a row of the figure holds ${span} bits, not 32: ${first.trim()}`)
+    if (span !== 32) throw new Error(`a row of the figure holds ${span} bits, not 32: ${String.trim(first)}`)
     for (const [b, from] of bars.slice(0, -1).entries()) {
       const to = bars[b + 1] ?? from
-      const words = rows.map((r) => r.slice(from + 1, to).trim()).filter((w) => w !== "")
-      if (words.length === 0) throw new Error(`a field of the figure has no name: ${first.trim()}`)
-      out.push({ label: words.join(words.every((w) => w.length === 1) ? "" : " "), bits: (to - from) / 2 })
+      const words = Array.filter(Array.map(rows, (r) => String.trim(String.slice(r, from + 1, to))), (w) => w !== "")
+      if (words.length === 0) throw new Error(`a field of the figure has no name: ${String.trim(first)}`)
+      out.push({
+        label: Array.join(words, Array.every(words, (w) => w.length === 1) ? "" : " "),
+        bits: (to - from) / 2
+      })
     }
   }
   return out
@@ -41,7 +46,7 @@ export const fields = (text: string): ReadonlyArray<Field> => {
 /** Mermaid's packet lines for fields in order from bit 0: `0-3: "Version"`, a one-bit field as `106: "URG"`. */
 export const packetLines = (list: ReadonlyArray<Field>): ReadonlyArray<string> => {
   let bit = 0
-  return list.map((f) => {
+  return Array.map(list, (f) => {
     const [from, to] = [bit, bit + f.bits - 1]
     bit += f.bits
     return `  ${from === to ? from : `${from}-${to}`}: "${f.label}"`

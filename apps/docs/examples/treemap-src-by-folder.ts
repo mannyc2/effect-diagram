@@ -1,3 +1,5 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -13,7 +15,7 @@ const { data, value } = dataJson(
 )
 
 // Each folder by lines; the types folder opened into its five largest types and the rest.
-const types = [...value.types].map((t) => ({ key: t.key, lines: t.model + t.mermaid })).sort((a, b) =>
+const types = Array.map(value.types, (t) => ({ key: t.key, lines: t.model + t.mermaid })).sort((a, b) =>
   b.lines - a.lines
 )
 const nameOf = (key: string): string => (names as Readonly<Record<string, string>>)[key] ?? key
@@ -35,11 +37,11 @@ export default Example.make({
   problems: ["omitted"],
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "treemap-beta",
-    ...value.areas.filter((a) => a.area !== "types").map((a) => `  "${a.area}": ${a.lines}`),
+    ...Array.map(Array.filter(value.areas, (a) => a.area !== "types"), (a) => `  "${a.area}": ${a.lines}`),
     "  \"types\"",
-    ...types.slice(0, 5).map((t) => `    "${nameOf(t.key)}": ${t.lines}`),
-    `    "The other ${types.length - 5}": ${types.slice(5).reduce((n, t) => n + t.lines, 0)}`
-  ].join("\n")
+    ...Array.map(types.slice(0, 5), (t) => `    "${nameOf(t.key)}": ${t.lines}`),
+    `    "The other ${types.length - 5}": ${Number.sumAll(Array.map(types.slice(5), (t) => t.lines))}`
+  ], "\n")
 })

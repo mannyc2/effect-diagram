@@ -1,3 +1,5 @@
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 
 // RFC 1122 §1.1.3, a row per layer: its name, then the protocols it names there, the user protocols before the
@@ -8,7 +10,7 @@ const layers = [
   ["internet", "Internet", ["IP", "ICMP", "IGMP"]],
   ["link", "Link", ["ARP", "Ethernet and IEEE 802"]]
 ] as const
-const id = (name: string): string => name.toLowerCase().replace(/\W+/g, "-")
+const id = (name: string): string => String.replace(String.toLowerCase(name), /\W+/g, "-")
 
 export default Example.make({
   id: "block-internet-layers",
@@ -25,15 +27,15 @@ export default Example.make({
   story:
     "Application, transport, internet and link, top to bottom, each layer a group holding its name and the protocols RFC 1122 puts in it. Where a row is too wide, its grid takes half its columns, then one.",
   format: "yaml",
-  text: [
+  text: Array.join([
     "title: The Internet protocol suite",
     "columns: 1",
     "edges: []",
     "blocks:",
-    ...layers.flatMap(([key, name, protocols]) => [
+    ...Array.flatMap(layers, ([key, name, protocols]) => [
       `  - { id: ${key}, kind: group, columns: ${protocols.length + 1} }`,
       `  - { id: ${key}-layer, label: ${name}, parent: ${key}, shape: stadium }`,
-      ...protocols.map((p) => `  - { id: ${id(p)}, label: ${p}, parent: ${key} }`)
+      ...Array.map(protocols, (p) => `  - { id: ${id(p)}, label: ${p}, parent: ${key} }`)
     ])
-  ].join("\n")
+  ], "\n")
 })

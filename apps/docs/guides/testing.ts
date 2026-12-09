@@ -1,7 +1,7 @@
 /**
  * Testing: the docs' own test of every example, box widths that are arithmetic, bounds and overlaps on the picture,
  * seeded models of every type, every state a drag can reach, and agent sessions replayed. Every example's code runs
- * in test/code.test.ts.
+ * in test/code.
  */
 import { type Guide, page, section, shows, text } from "./guide.ts"
 

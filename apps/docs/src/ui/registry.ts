@@ -2,6 +2,8 @@
  * Every component's spec, which /design draws a page for. test/design.test.ts fails when a module in src/ui has a
  * spec this list leaves out, so nothing can be made that /design does not show.
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import { spec as Article } from "./Article.ts"
 import { spec as Button } from "./Button.ts"
 import { spec as CardGrid } from "./CardGrid.ts"
@@ -64,7 +66,7 @@ export const specs: ReadonlyArray<Spec> = [
   Toc,
   Token,
   TypeIcon
-].sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group) || a.name.localeCompare(b.name))
+].sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group) || String.localeCompare(a.name, b.name))
 
 /** The specs of a group, in order. */
-export const inGroup = (group: Group): ReadonlyArray<Spec> => specs.filter((s) => s.group === group)
+export const inGroup = (group: Group): ReadonlyArray<Spec> => Array.filter(specs, (s) => s.group === group)

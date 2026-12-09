@@ -1,8 +1,11 @@
 import * as Data from "effect-diagram/Data"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
 import { mermaid } from "effect-diagram/types/quadrant/mermaid"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { data, dataJson } from "../src/files.ts"
 
@@ -12,31 +15,31 @@ const { data: note, value } = dataJson("owid-life-gdp-2022.source.json", Schema.
 // Placed by rule: each axis is centred on the median of all the file's countries (GDP per head on a log scale), so
 // the quadrants split at the medians, and stretched so the farthest of the drawn countries reaches the edge. The
 // twelve most populous countries are drawn; every country counts toward the medians.
-const [head = "", ...lines] = file.text.trim().split("\n")
-const header = head.split(",")
+const [head, ...lines] = String.split(String.trim(file.text), "\n")
+const header = String.split(head, ",")
 const col = (name: string) => {
   const i = header.indexOf(name)
   if (i < 0) throw new Error(`the file has no column ${name}`)
   return i
 }
-const countries = lines.map((l) => l.split(",")).map((r) => ({
+const countries = Array.map(Array.map(lines, (l) => String.split(l, ",")), (r) => ({
   name: r[col("entity")] ?? "",
-  gdp: Math.log10(Number(r[col("gdp_per_capita")])),
-  life: Number(r[col("life_expectancy_0")]),
-  people: Number(r[col("population_historical")])
+  gdp: Math.log10(globalThis.Number(r[col("gdp_per_capita")])),
+  life: globalThis.Number(r[col("life_expectancy_0")]),
+  people: globalThis.Number(r[col("population_historical")])
 }))
 const median = (xs: ReadonlyArray<number>) => {
-  const s = [...xs].sort((a, b) => a - b)
+  const s = Array.sort(xs, Number.Order)
   return ((s[Math.floor((s.length - 1) / 2)] ?? 0) + (s[Math.ceil((s.length - 1) / 2)] ?? 0)) / 2
 }
 const drawn = [...countries].sort((a, b) => b.people - a.people).slice(0, 12)
 const axis = (pick: (c: typeof countries[number]) => number) => {
-  const mid = median(countries.map(pick))
-  const half = Math.max(...drawn.map((c) => Math.abs(pick(c) - mid)))
+  const mid = median(Array.map(countries, pick))
+  const half = Number.ReducerMax.combineAll(Array.map(drawn, (c) => Math.abs(pick(c) - mid)))
   return { mid, at: (c: typeof countries[number]) => (0.5 + (pick(c) - mid) / (2 * half)).toFixed(2) }
 }
 const [gdp, life] = [axis((c) => c.gdp), axis((c) => c.life)]
-const table = ["label,x,y", ...drawn.map((c) => `${c.name},${gdp.at(c)},${life.at(c)}`)].join("\n")
+const table = Array.join(["label,x,y", ...Array.map(drawn, (c) => `${c.name},${gdp.at(c)},${life.at(c)}`)], "\n")
 const read = Data.csv(QuadrantChart)(table)
 if (Result.isFailure(read)) throw read.failure
 const model = {
@@ -74,5 +77,5 @@ export default Example.make({
     } years. GDP is on a log scale, and each axis stretches until the farthest of the twelve reaches its edge. The rows are read into a label,x,y table, which Data.csv reads as the chart's points.`,
   format: "mermaid",
   data: [file, note],
-  text: Schema.encodeSync(mermaid.codec)(model)
+  text: Result.getOrThrow(Schema.encodeResult(mermaid.codec)(model))
 })

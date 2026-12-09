@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -18,7 +20,7 @@ const named = (title: string): string => {
   if (m === null) throw new Error(`an RFC title of no known shape: ${title}`)
   return m[1]!
 }
-const years = [...new Set(value.rfcs.map((r) => r.published.slice(-4)))]
+const years = [...new Set(Array.map(value.rfcs, (r) => String.slice(r.published, -4)))]
 
 export default Example.make({
   id: "timeline-http-versions",
@@ -36,13 +38,16 @@ export default Example.make({
     "HTTP/1.0 and 1.1 in the nineties, 1.1 written again in 2014, HTTP/2 a year later, and in June 2022 one RFC for the semantics and one for each of 1.1, 2 and 3.",
   format: "yaml",
   data: [data],
-  text: [
+  text: Array.join([
     "title: HTTP, by the RFCs that define it",
     "periods:",
-    ...years.flatMap((year) => [
+    ...Array.flatMap(years, (year) => [
       `  - name: "${year}"`,
       "    events:",
-      ...value.rfcs.filter((r) => r.published.endsWith(year)).map((r) => `      - "${named(r.title)}, RFC ${r.rfc}"`)
+      ...Array.map(
+        Array.filter(value.rfcs, (r) => String.endsWith(r.published, year)),
+        (r) => `      - "${named(r.title)}, RFC ${r.rfc}"`
+      )
     ])
-  ].join("\n")
+  ], "\n")
 })

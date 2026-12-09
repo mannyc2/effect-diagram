@@ -4,8 +4,10 @@
 import * as Diagram from "effect-diagram/Diagram"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import { prepareExample } from "../../src/draw.ts"
 import render from "../flowchart-format-render.ts"
 
@@ -22,7 +24,8 @@ export const drawn = {
 }
 
 /** A label's measured width in one drawing. */
-export const widthOf = (scene: Diagram.Drawn["scene"], label: string): number | undefined => {
-  const mark = scene.marks.find((m) => m._tag === "Text" && m.lines.join(" ") === label)
-  return mark?._tag === "Text" ? mark.widths[0] : undefined
-}
+export const widthOf = (scene: Diagram.Drawn["scene"], label: string): number | undefined =>
+  Array.findFirst(
+    scene.marks,
+    (m) => (m._tag === "Text" && Array.join(m.lines, " ") === label ? Option.some(m.widths[0]) : Option.none())
+  ).pipe(Option.getOrUndefined)

@@ -1,10 +1,26 @@
 /**
  * The files the docs read: the example modules, the data they draw (committed under `examples/data`, never fetched),
- * and the guides' code. Read by the build and the tests only: no browser bundle imports this module.
+ * the guides' code and the tours. Read by the build, the scripts and the tests only: no browser bundle imports this
+ * module.
+ *
+ * An example reads its data as its module loads, and a guide its code as its page is made, so `read`, `data`, `code`
+ * and `dataJson` read at once. What the build, the scripts and the tests ask for (the examples, the tours) goes through
+ * Effect's `FileSystem` and `Path`.
  */
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import * as String from "effect/String"
+// pattern-exception: PAT-04 — an example reads its data as its module loads and a guide its code as its page is made (no Effect form: FileSystem reads only in an Effect, and Path is a service)
+/* oxlint-disable effecttsgo/node-builtin-import */
+import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+/* oxlint-enable effecttsgo/node-builtin-import */
 import { fileURLToPath } from "node:url"
 import type { Example } from "./Example.ts"
 
@@ -28,43 +44,77 @@ export const code = (file: string): { readonly file: string; readonly text: stri
 
 /**
  * A JSON data file decoded with the Schema of the fields an example reads (others are ignored), with the file as
- * the example carries it.
+ * the example carries it. A file that does not decode throws, naming the file: the data changed shape.
  */
 export const dataJson = <S extends Schema.Decoder<unknown>>(
   file: string,
   schema: S
 ): { readonly data: { readonly file: string; readonly text: string }; readonly value: S["Type"] } => {
   const d = data(file)
-  return { data: d, value: Schema.decodeSync(Schema.fromJsonString(schema))(d.text) }
+  const value = Schema.decodeResult(Schema.fromJsonString(schema))(d.text)
+  if (Result.isFailure(value)) throw new Error(`examples/data/${file}: ${value.failure.message}`)
+  return { data: d, value: value.success }
 }
+
+/** The names of a folder's files under apps/docs that end in `ext`. */
+const named = (folder: string, ext: string): Effect.Effect<
+  ReadonlyArray<string>,
+  PlatformError,
+  FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const names = yield* fs.readDirectory(path.join(appDir, folder))
+    return Array.filter(names, String.endsWith(ext))
+  })
 
 /** The example files, by name, in order. */
-export const exampleFiles = (): ReadonlyArray<string> =>
-  readdirSync(join(appDir, "examples")).filter((f) => f.endsWith(".ts")).sort()
+export const exampleFiles: Effect.Effect<ReadonlyArray<string>, PlatformError, FileSystem.FileSystem | Path.Path> =
+  Effect.map(named("examples", ".ts"), Array.sort(String.Order))
 
-const load = async (files: ReadonlyArray<string>): Promise<ReadonlyArray<Example>> => {
-  const loaded: Array<Example> = []
-  for (const file of files) {
-    const mod: { readonly default: Example } = await import(join(appDir, "examples", file))
-    if (`${mod.default.id}.ts` !== file) throw new Error(`examples/${file} exports the example ${mod.default.id}`)
-    loaded.push(mod.default)
-  }
-  return loaded
-}
+const load = (files: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<Example>, never, Path.Path> =>
+  Effect.gen(function*() {
+    const path = yield* Path.Path
+    return yield* Effect.forEach(
+      files,
+      (file) =>
+        Effect.promise((): Promise<{ readonly default: Example }> => import(path.join(appDir, "examples", file))).pipe(
+          Effect.map((mod) => {
+            if (`${mod.default.id}.ts` !== file) {
+              throw new Error(`examples/${file} exports the example ${mod.default.id}`)
+            }
+            return mod.default
+          })
+        ),
+      { concurrency: 1 }
+    )
+  })
 
 /** Every example: each file's default export, whose id must be its file name. */
-export const examples = (): Promise<ReadonlyArray<Example>> => load(exampleFiles())
+export const examples: Effect.Effect<ReadonlyArray<Example>, PlatformError, FileSystem.FileSystem | Path.Path> = Effect
+  .flatMap(exampleFiles, load)
 
 /** These examples only, by id, each loaded as `examples` loads it (step 14's tests play a few pages). */
-export const examplesOf = (ids: ReadonlyArray<string>): Promise<ReadonlyArray<Example>> =>
-  load(ids.map((id) => `${id}.ts`))
+export const examplesOf = (ids: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<Example>, never, Path.Path> =>
+  load(Array.map(ids, (id) => `${id}.ts`))
 
 /** The pages that have tours (step 14), by cast key: every file under `tours`. */
-export const tourKeys = (): ReadonlyArray<string> =>
-  readdirSync(join(appDir, "tours")).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)).sort()
+export const tourKeys: Effect.Effect<ReadonlyArray<string>, PlatformError, FileSystem.FileSystem | Path.Path> = Effect
+  .map(named("tours", ".json"), (names) => Array.sort(Array.map(names, (f) => String.slice(f, 0, -5)), String.Order))
 
-/** A page's tour file as JSON, or undefined when the page has none. */
-export const tourFile = (key: string): unknown => {
-  const file = join(appDir, "tours", `${key}.json`)
-  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined
-}
+const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
+
+/** A page's tour file as JSON, or none when the page has none. */
+export const tourFile = (key: string): Effect.Effect<
+  Option.Option<unknown>,
+  PlatformError | Schema.SchemaError,
+  FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const file = path.join(appDir, "tours", `${key}.json`)
+    if (!(yield* fs.exists(file))) return Option.none()
+    return Option.some(yield* decodeJson(yield* fs.readFileString(file)))
+  })

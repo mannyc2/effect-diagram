@@ -1,13 +1,11 @@
 /**
  * Looks and themes: light, dark and the reader's setting; themes from public design systems' tokens, over every
  * type; rules that pick parts by their data; and the audit of every colour pair. Every example's code runs in
- * test/code.test.ts; the critical path's look is the example's own, shown as it is.
+ * test/code; the critical path's look is the example's own, shown as it is.
  */
-import * as Schema from "effect/Schema"
 import criticalPath from "../examples/look-critical-path-rule.ts"
+import { json } from "../src/Example.ts"
 import { code, type Guide, page, section, shows, text } from "./guide.ts"
-
-const json = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 export const guide: Guide = {
   group: "Drawing",

@@ -3,8 +3,14 @@
  * problems, the page edit's policy and undo, the offers replayed from recorded signals, and the performer's queue,
  * interruptions, events and states; and its catalog rows.
  */
+import * as BunServices from "@effect/platform-bun/BunServices"
+import { describe, expect, it, layer } from "@effect/vitest"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import { describe, expect, it } from "vitest"
+import * as String from "effect/String"
 import { guide as gettingStarted } from "../guides/getting-started.ts"
 import * as Doc from "../src/character/Document.ts"
 import * as Offers from "../src/character/Offers.ts"
@@ -54,7 +60,9 @@ describe("the rig", () => {
 
 describe("the shapes", () => {
   it("draws the body as a 48-point outline, keeping its area under squash", () => {
-    const body = Shapes.marks({ x: 100, y: 100, rig: REST }).find((m) => m.id === "ch-body")
+    const body = Option.getOrUndefined(
+      Array.findFirst(Shapes.marks({ x: 100, y: 100, rig: REST }), (m) => m.id === "ch-body")
+    )
     expect(body?._tag).toBe("Path")
     const area = (pts: ReadonlyArray<number>) => {
       let s = 0
@@ -65,8 +73,8 @@ describe("the shapes", () => {
       return Math.abs(s / 2)
     }
     const drawn = (squash: number) => {
-      const m = Shapes.marks({ x: 100, y: 100, rig: { ...REST, squash, keepArea: 1 } }).find((x) => x.id === "ch-body")!
-      return Shapes.drawnPoints(m)
+      const ms = Shapes.marks({ x: 100, y: 100, rig: { ...REST, squash, keepArea: 1 } })
+      return Shapes.drawnPoints(Option.getOrThrow(Array.findFirst(ms, (x) => x.id === "ch-body")))
     }
     // A closed outline's vertices end where they start.
     expect(Shapes.vertices(Shapes.bodyOutline({ x: 0, y: 0, rig: REST })).length / 2 - 1).toBe(Shapes.POINTS)
@@ -76,8 +84,8 @@ describe("the shapes", () => {
 
   it("fades the face as the body thins under 10 px, and stops at 12 pieces", () => {
     const thin = Shapes.marks({ x: 0, y: 0, rig: { ...REST, radius: 4 } })
-    expect(thin.filter((m) => m.id.startsWith("ch-eye") || m.id === "ch-mouth")).toEqual([])
-    const pieces = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, x: i, y: 0, radius: 6 }))
+    expect(Array.filter(thin, (m) => String.startsWith(m.id, "ch-eye") || m.id === "ch-mouth")).toEqual([])
+    const pieces = Array.makeBy(20, (i) => ({ id: `p${i}`, x: i, y: 0, radius: 6 }))
     expect(Shapes.pieceMarks({ x: 0, y: 0, rig: { ...REST, pieces } }).length).toBe(12)
   })
 
@@ -85,7 +93,7 @@ describe("the shapes", () => {
     const ms = Shapes.marks({ x: 60, y: 60, rig: REST })
     const [ink, pencil] = [Shapes.stillSvg(ms, "ink", 120, 120), Shapes.stillSvg(ms, "pencil", 120, 120)]
     expect(ink).not.toBe(pencil)
-    const d = (svg: string) => [...svg.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]).length
+    const d = (svg: string) => Array.map([...String.matchAll(svg, / d="([^"]+)"/g)], (m) => m[1]).length
     expect(d(ink)).toBe(d(pencil))
   })
 })
@@ -101,8 +109,8 @@ describe("the script", () => {
 
   it("names where a script does not decode", () => {
     const r = Script.check({ steps: [{ _tag: "go", to: "chart" }, { _tag: "wave" }] }, known)
-    expect(Result.isFailure(r) && r.failure.every((p) => p.code === "does-not-decode")).toBe(true)
-    expect(Result.isFailure(r) && r.failure.some((p) => p.path.startsWith("/steps/1"))).toBe(true)
+    expect(Result.isFailure(r) && Array.every(r.failure, (p) => p.code === "does-not-decode")).toBe(true)
+    expect(Result.isFailure(r) && Array.some(r.failure, (p) => String.startsWith(p.path, "/steps/1"))).toBe(true)
   })
 
   it("names an unknown anchor with the closest as its fix, all or nothing", () => {
@@ -117,11 +125,11 @@ describe("the script", () => {
   it("names an unknown edit or block, a script past 30 s, and an edit on the scroll clock", () => {
     const codes = (input: unknown, tour = false) => {
       const r = tour ? Script.checkTour(input, known) : Script.check(input, known)
-      return Result.isFailure(r) ? r.failure.map((p) => p.code) : []
+      return Result.isFailure(r) ? Array.map(r.failure, (p) => p.code) : []
     }
     expect(codes({ steps: [{ _tag: "edit", edit: "e2" }] })).toEqual(["unknown-edit"])
     expect(codes({ steps: [{ _tag: "draw", block: "intro" }] })).toEqual(["unknown-block"])
-    expect(codes({ steps: [1, 2, 3, 4].map(() => ({ _tag: "wait", ms: 9000 })) })).toEqual(["too-long"])
+    expect(codes({ steps: Array.map([1, 2, 3, 4], () => ({ _tag: "wait", ms: 9000 })) })).toEqual(["too-long"])
     expect(codes({ id: "t", title: "T", clock: "scroll", steps: [{ _tag: "edit", edit: "e1" }] }, true)).toEqual([
       "scroll-edit"
     ])
@@ -136,7 +144,7 @@ describe("the script", () => {
 
 describe("a page edit", () => {
   const doc = gettingStarted.page(read)
-  const checked = new Set(doc.blocks.flatMap((b) => Doc.sourceKey(b) ?? []))
+  const checked = new Set(Array.flatMapNullishOr(doc.blocks, Doc.sourceKey))
   const add = (value: unknown) => ({ words: "Added.", ops: [{ op: "add", path: "/blocks/1", value }] })
   const note = { _tag: "text", id: "added-note", text: "A line of your own." }
 
@@ -163,7 +171,7 @@ describe("a page edit", () => {
     expect(refused({ words: "x", ops: [{ op: "move", from: "/blocks/1", path: "/blocks/2" }] })).toBe(true)
     expect(refused({ words: "x", ops: [{ op: "replace", path: "/title", value: "Mine" }] })).toBe(true)
     expect(
-      refused({ words: "x", ops: Array.from({ length: 21 }, () => ({ op: "add", path: "/blocks/-", value: note })) })
+      refused({ words: "x", ops: Array.makeBy(21, () => ({ op: "add", path: "/blocks/-", value: note })) })
     ).toBe(true)
     expect(refused(add({ _tag: "text", id: "no text" }))).toBe(true)
     const diagram = { _tag: "diagram", id: "mine", diagram: { format: "mermaid", text: "flowchart LR\n  a --> b" } }
@@ -225,14 +233,15 @@ describe("the performer", () => {
   const perf = Performer.compile(steps, Verbs.start(stage), stage)
 
   it("places steps one after another and reports their events in order", () => {
-    expect(perf.steps.map((p) => p.start)).toEqual([
+    expect(Array.map(perf.steps, (p) => p.start)).toEqual([
       0,
       perf.steps[0]!.played.duration,
       perf.steps[0]!.played.duration + perf.steps[1]!.played.duration
     ])
     const events = Performer.events(perf, -1, perf.duration)
-    expect(events.filter((e) => e._tag === "Started").map((e) => e.step)).toEqual([0, 1, 2])
-    expect(events.map((e) => e.time)).toEqual([...events.map((e) => e.time)].sort((a, b) => a - b))
+    expect(Array.map(Array.filter(events, (e) => e._tag === "Started"), (e) => e.step)).toEqual([0, 1, 2])
+    const times = Array.map(events, (e) => e.time)
+    expect(times).toEqual(Array.sort(times, Number.Order))
     expect(Performer.sayingAt(perf, perf.steps[1]!.start + 10)).toBe("Hello.")
   })
 
@@ -244,17 +253,20 @@ describe("the performer", () => {
     expect(Math.hypot(moving.vx, moving.vy)).toBeGreaterThan(0)
     const cut = Performer.interrupt(perf, mid, [{ _tag: "go", to: "intro" }], stage)
     expect(cut.steps[0]?.cut).toBeCloseTo(mid)
-    expect(Performer.events(cut, mid - 1, cut.duration).some((e) => e._tag === "Finished" && e.interrupted === true))
+    expect(
+      Array.some(Performer.events(cut, mid - 1, cut.duration), (e) => e._tag === "Finished" && e.interrupted === true)
+    )
       .toBe(true)
     const first = cut.steps.at(-1)!
     const [a, b] = [Performer.marksAt(cut, first.start + 1), Performer.marksAt(perf, mid)]
-    const at = (ms: ReadonlyArray<Shapes.Mark>) => Shapes.centreOf(ms.find((m) => m.id === "ch-body")!)
+    const at = (ms: ReadonlyArray<Shapes.Mark>) =>
+      Shapes.centreOf(Option.getOrThrow(Array.findFirst(ms, (m) => m.id === "ch-body")))
     expect(Math.hypot(at(a).x - at(b).x, at(a).y - at(b).y)).toBeLessThan(4)
   })
 
   it("moves through r10's states", () => {
     const run = (signals: ReadonlyArray<Performer.Signal>) =>
-      signals.reduce(Performer.next, "resting" as Performer.Mode)
+      Array.reduce(signals, "resting" as Performer.Mode, Performer.next)
     expect(run([{ _tag: "Offered" }])).toBe("offering")
     expect(run([{ _tag: "Offered" }, { _tag: "Dismissed" }])).toBe("resting")
     expect(run([{ _tag: "Typed" }])).toBe("listening")
@@ -270,14 +282,17 @@ describe("the performer", () => {
 })
 
 describe("the catalog rows", () => {
-  it("are the six step 14 draws: character-live-edit stays planned and character-recast is out", () => {
-    expect(exampleFiles().filter((f) => f.startsWith("character-"))).toEqual([
-      "character-draws-diagram.ts",
-      "character-morph-split-merge.ts",
-      "character-on-the-page.ts",
-      "character-points-at-part.ts",
-      "character-reduced-motion.ts",
-      "character-tour.ts"
-    ])
+  layer(BunServices.layer)((it) => {
+    it.effect("are the six step 14 draws: character-live-edit stays planned and character-recast is out", () =>
+      Effect.gen(function*() {
+        expect(Array.filter(yield* exampleFiles, String.startsWith("character-"))).toEqual([
+          "character-draws-diagram.ts",
+          "character-morph-split-merge.ts",
+          "character-on-the-page.ts",
+          "character-points-at-part.ts",
+          "character-reduced-motion.ts",
+          "character-tour.ts"
+        ])
+      }))
   })
 })

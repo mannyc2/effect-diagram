@@ -1,4 +1,7 @@
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 import { keys, names } from "../src/types.ts"
@@ -24,26 +27,32 @@ const renamed: Readonly<Record<string, string>> = {
   quadrantchart: "quadrant"
 }
 const keyOf = (name: string) => {
-  const plain = name.toLowerCase().replace(/diagram$/, "")
+  const plain = String.replace(String.toLowerCase(name), /diagram$/, "")
   return renamed[plain] ?? plain
 }
 const ours: ReadonlySet<string> = new Set(keys)
-const mermaid = new Set(value.mermaid.pages.map((p) => keyOf(p.slug)))
-const pele = new Set(value.pele.entries.map(keyOf))
+const mermaid = new Set(Array.map(value.mermaid.pages, (p) => keyOf(p.slug)))
+const pele = new Set(Array.map(value.pele.entries, keyOf))
 const all = [...new Set([...mermaid, ...pele, ...ours])]
 const region = (m: boolean, p: boolean, o: boolean) =>
-  all.filter((k) => mermaid.has(k) === m && pele.has(k) === p && ours.has(k) === o)
+  Array.filter(all, (k) => mermaid.has(k) === m && pele.has(k) === p && ours.has(k) === o)
 const nameOf = (k: string) =>
-  (names as Readonly<Record<string, string>>)[k] ?? value.mermaid.pages.find((p) => keyOf(p.slug) === k)?.title ?? k
+  (names as Readonly<Record<string, string>>)[k] ??
+    Option.match(Array.findFirst(value.mermaid.pages, (p) => keyOf(p.slug) === k), {
+      onNone: () => k,
+      onSome: (p) => p.title
+    })
 const [shared, notMermaid, onlyMermaid] = [
   region(true, true, true),
   region(false, true, true),
   region(true, false, false)
 ]
 const said = new Set([...shared, ...notMermaid, ...onlyMermaid])
-const unsaid = all.filter((k) => !said.has(k))
-if (unsaid.length > 0) throw new Error(`a type falls in a region the drawing leaves empty: ${unsaid.join(", ")}`)
-const list = (ks: ReadonlyArray<string>) => ks.map(nameOf).join(", ")
+const unsaid = Array.filter(all, (k) => !said.has(k))
+if (unsaid.length > 0) {
+  throw new Error(`a type falls in a region the drawing leaves empty: ${Array.join(unsaid, ", ")}`)
+}
+const list = (ks: ReadonlyArray<string>) => Array.join(Array.map(ks, nameOf), ", ")
 
 export default Example.make({
   id: "venn-types-three-tools",
@@ -62,11 +71,11 @@ export default Example.make({
     `Mermaid's documentation lists ${mermaid.size} types, Pele ships ${pele.size} and effect-diagram draws ${ours.size}: ${shared.length} are in all three. Pele and this library draw the same ${pele.size}, Mermaid's list less ${
       list(onlyMermaid)
     } and with ${
-      list(notMermaid).replace(/, ([^,]+)$/, " and $1")
+      String.replace(list(notMermaid), /, ([^,]+)$/, " and $1")
     } besides (Mermaid has an info diagram, but its list does not show it).`,
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "venn-beta",
     "  title Diagram types by tool",
     `  set mermaid["Mermaid ${value.mermaid.version} docs"]`,
@@ -75,5 +84,5 @@ export default Example.make({
     `  union mermaid,pele,ours["${shared.length} types"]`,
     `  union pele,ours["${list(notMermaid)}"]`,
     `  text mermaid zenuml["${list(onlyMermaid)}"]`
-  ].join("\n")
+  ], "\n")
 })

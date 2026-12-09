@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { code, dataJson } from "../src/files.ts"
@@ -30,10 +31,10 @@ export default Example.make({
   },
   story:
     `A client's mcpServers entry starts effect-diagram mcp (bunx -p effect-diagram-cli effect-diagram mcp); the server answers initialize as ${server.name} ${server.version} and lists ${tools.length} tools: ${
-      tools.map((t) => t.name).join(", ")
+      Array.join(Array.map(tools, (t) => t.name), ", ")
     }. diff and moves join them with --verbs.`,
   format: "mermaid",
-  text: [
+  text: Array.join([
     "sequenceDiagram",
     "  participant client as MCP client",
     "  participant server as effect-diagram mcp",
@@ -41,8 +42,8 @@ export default Example.make({
     `  server-->>client: serverInfo ${server.name} ${server.version}, tools, logging`,
     "  client->>server: notifications/initialized",
     "  client->>server: tools/list",
-    `  server-->>client: ${tools.map((t) => t.name).join(", ")}`
-  ].join("\n"),
+    `  server-->>client: ${Array.join(Array.map(tools, (t) => t.name), ", ")}`
+  ], "\n"),
   data: [data],
   code: code("mcp-client-config.ts")
 })

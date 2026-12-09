@@ -2,15 +2,16 @@
  * Hydrates every place a page left for an island of one name: the island's root markup is inside the place, and the
  * state the server rendered it with is in `<script type="application/json" id="<place>-state">`.
  */
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type { Renderer } from "effect/ui"
 
-const parse = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))
+const parse = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))
 
 /** The JSON in the script with this id, or undefined. */
 export const json = (id: string): unknown => {
   const text = document.getElementById(id)?.textContent
-  return text === undefined || text === null || text === "" ? undefined : parse(text)
+  return text === undefined || text === null || text === "" ? undefined : Result.getOrThrow(parse(text))
 }
 
 export const each = (name: string, hydrate: (place: HTMLElement, state: Renderer.State) => void): void => {

@@ -10,9 +10,12 @@ import * as Data from "effect-diagram/Data"
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Problem from "effect-diagram/Problem"
+import * as Array from "effect/Array"
 import * as Yaml from "effect/encoding/Yaml"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import type { Format } from "./Example.ts"
 import { isKey, keys } from "./keys.ts"
 import type { Key } from "./keys.ts"
@@ -52,7 +55,7 @@ const failsAlike = (text: string, message: string): boolean => {
   return Result.isFailure(r) && r.failure.message === message
 }
 
-const indentOf = (line: string): number => line.search(/[^ ]|$/)
+const indentOf = (line: string): number => Option.getOrElse(String.search(line, /[^ ]|$/), () => line.length)
 
 /** A line from its first character past the indentation to its end, as the Mermaid path spans a line. */
 const lineSpan = (lines: ReadonlyArray<string>, at: number): Problem.Span | undefined => {
@@ -68,15 +71,18 @@ const lineSpan = (lines: ReadonlyArray<string>, at: number): Problem.Span | unde
  * nearest bracket at or above the error's line whose text, read alone, fails alike.
  */
 const flowSpan = (lines: ReadonlyArray<string>, at: number, message: string, offset: number) => {
-  const bare = (t: string): string => t.replace(/(^|[ \t]+)#.*$/, "")
+  const bare = (t: string): string => String.replace(t, /(^|[ \t]+)#.*$/, "")
   const end = (lines[at] ?? "").length + 1
   for (let s = at; s >= 0; s--) {
     const line = lines[s] ?? ""
     for (let c = 0; c < line.length; c++) {
       if (line[c] !== "[" && line[c] !== "{") continue
-      const flow = [line.slice(c), ...lines.slice(s + 1, at + 1).map((l) => l.slice(indentOf(l)))]
-      if (!failsAlike(flow.join("\n"), message)) continue
-      const before = flow.slice(0, -1).reduce((n, l, i) => n + bare(l).length + (i === 0 ? 0 : 1), 0)
+      const flow = [
+        String.slice(line, c),
+        ...Array.map(lines.slice(s + 1, at + 1), (l) => String.slice(l, indentOf(l)))
+      ]
+      if (!failsAlike(Array.join(flow, "\n"), message)) continue
+      const before = Array.reduce(flow.slice(0, -1), 0, (n, l, i) => n + bare(l).length + (i === 0 ? 0 : 1))
       const column = s === at ? c + offset + 1 : indentOf(lines[at] ?? "") + Math.max(1, offset - before)
       return column > end ? undefined : { line: at + 1, column, endLine: at + 1, endColumn: Math.min(column + 1, end) }
     }
@@ -91,14 +97,14 @@ const flowSpan = (lines: ReadonlyArray<string>, at: number, message: string, off
  */
 const yamlAt = (text: string, message: string) => {
   if (!failsAlike(text, message)) return undefined
-  const lines = text.split("\n")
+  const lines = String.split(text, "\n")
   const named = /^([\s\S]*) at (line|flow offset) (\d+)$/.exec(message)
   const said = named?.[1] ?? message
   if (named?.[2] === "line") return { said, span: lineSpan(lines, Number(named[3]) - 1) }
   let [lo, hi] = [1, lines.length]
   while (lo < hi) {
     const mid = (lo + hi) >>> 1
-    if (failsAlike(lines.slice(0, mid).join("\n"), message)) hi = mid
+    if (failsAlike(Array.join(lines.slice(0, mid), "\n"), message)) hi = mid
     else lo = mid + 1
   }
   const span = named === null ? undefined : flowSpan(lines, lo - 1, message, Number(named[3]))
@@ -111,7 +117,10 @@ const yamlAt = (text: string, message: string) => {
  */
 export const reading = (codecs: Codecs, names: Readonly<Record<Key, string>>) => {
   // oxlint-disable-next-line typescript/no-explicit-any -- as `Codecs`
-  const all: ReadonlyArray<Mermaid.Codec<any>> = keys.flatMap((k) => codecs[k] ?? [])
+  const all: ReadonlyArray<Mermaid.Codec<any>> = Array.flatMap(
+    keys,
+    (k) => Option.toArray(Option.fromUndefinedOr(codecs[k]))
+  )
   const codec = (key: Key) => {
     const c = codecs[key]
     if (c === undefined) throw new Error(`the ${key} reader is not at hand`)
@@ -119,7 +128,8 @@ export const reading = (codecs: Codecs, names: Readonly<Record<Key, string>>) =>
   }
 
   /** The key of a type by its diagram name (`gitGraph`, `quadrantChart`, `treeView`) or its folder name. */
-  const keyOf = (name: string): Key | undefined => isKey(name) ? name : keys.find((k) => names[k] === name)
+  const keyOf = (name: string): Key | undefined =>
+    isKey(name) ? name : Option.getOrUndefined(Array.findFirst(keys, (k) => names[k] === name))
 
   const decoded = (key: Key, format: Exclude<Format, "mermaid">, text: string): Outcome => {
     const diagram = codec(key).diagram
@@ -129,9 +139,10 @@ export const reading = (codecs: Codecs, names: Readonly<Record<Key, string>>) =>
       : Schema.decodeResult(Data.codec(diagram, format))(text)
     if (Result.isSuccess(parsed)) return Result.succeed({ key, diagram, model: parsed.success, problems: [], format })
     const at = format === "yaml" ? yamlAt(text, parsed.failure.message) : undefined
+    const why = at?.said ?? globalThis.String(parsed.failure)
     const problem = said(
       "syntax",
-      `the ${format === "lines" ? "line form" : format.toUpperCase()} does not read: ${at?.said ?? parsed.failure}`
+      `the ${format === "lines" ? "line form" : String.toUpperCase(format)} does not read: ${why}`
     )
     return Result.fail([at?.span === undefined ? problem : { ...problem, span: at.span }])
   }
@@ -153,7 +164,9 @@ export const reading = (codecs: Codecs, names: Readonly<Record<Key, string>>) =>
     }
     if (format === "json") {
       const doc = parseJson(text)
-      if (Result.isFailure(doc)) return Result.fail([said("syntax", `the JSON does not read: ${String(doc.failure)}`)])
+      if (Result.isFailure(doc)) {
+        return Result.fail([said("syntax", `the JSON does not read: ${globalThis.String(doc.failure)}`)])
+      }
       const v = doc.success
       if (typeof v === "object" && v !== null && "type" in v && "model" in v && typeof v.type === "string") {
         const named = keyOf(v.type)
@@ -162,7 +175,7 @@ export const reading = (codecs: Codecs, names: Readonly<Record<Key, string>>) =>
           : Result.succeed({ key: named, diagram: codec(named).diagram, model: v.model, problems: [], format })
       }
     }
-    const header = /^([\w-]+)/.exec(text.trimStart())?.[1]
+    const header = /^([\w-]+)/.exec(String.trimStart(text))?.[1]
     const given = format === "lines" ? keyOf(header ?? "") ?? key : key
     if (given === undefined) return Result.fail([said("syntax", `say which type this ${format} is`)])
     return decoded(given, format, text)
@@ -175,9 +188,12 @@ export const reading = (codecs: Codecs, names: Readonly<Record<Key, string>>) =>
    * Mermaid's.
    */
   const detect = (text: string): Format => {
-    const first = text.trimStart().split("\n", 1)[0] ?? ""
+    const [first] = String.split(String.trimStart(text), "\n")
     const word = /^[\w-]+/.exec(first)?.[0] ?? ""
-    if (word !== "" && all.some((c) => c.keyword === word || c.keyword.toLowerCase() === word.toLowerCase())) {
+    if (
+      word !== "" &&
+      Array.some(all, (c) => c.keyword === word || String.toLowerCase(c.keyword) === String.toLowerCase(word))
+    ) {
       const key = keyOf(word)
       if (key === undefined || Result.isSuccess(Mermaid.read(all)(text))) return "mermaid"
       return Result.isSuccess(decoded(key, "lines", text)) ? "lines" : "mermaid"

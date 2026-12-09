@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -38,7 +39,7 @@ export default Example.make({
     `The signature and the IHDR chunk of a real file: ${v.width} by ${v.height} pixels, ${v.depth} bits a channel, colour type ${v.colour} (RGBA).`,
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "---",
     "title: A PNG's signature and IHDR chunk",
     "---",
@@ -54,5 +55,5 @@ export default Example.make({
     `  216-223: "Filter ${v.filter}"`,
     `  224-231: "Interlace ${v.interlace}"`,
     `  232-263: "CRC ${v.crc}"`
-  ].join("\n")
+  ], "\n")
 })

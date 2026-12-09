@@ -7,13 +7,25 @@
  *
  *   bun --conditions=@effect-diagram/source apps/docs/scripts/frame.ts
  */
+import * as BunRuntime from "@effect/platform-bun/BunRuntime"
+import * as BunServices from "@effect/platform-bun/BunServices"
+import * as Array from "effect/Array"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Schema from "effect/Schema"
+import type * as Performer from "../src/character/Performer.ts"
 import { frame, frameTimes, performances } from "../test/frame.ts"
 
-const perfs = await performances()
-const tours = perfs.map((perf) => ({ perf, times: frameTimes(perf) }))
+interface Tour {
+  readonly perf: Performer.Performance
+  readonly times: ReadonlyArray<number>
+}
+
 let sink = 0
 
-const pass = (): Array<number> => {
+// pattern-exception: PAT-04 — the timed region: each frame of each tour computed three times between two clock reads, its least kept (bench: no harness code inside a measurement)
+const pass = (tours: ReadonlyArray<Tour>): Array<number> => {
   const out: Array<number> = []
   for (const { perf, times } of tours) {
     for (const t of times) {
@@ -26,16 +38,26 @@ const pass = (): Array<number> => {
       out.push(best)
     }
   }
-  return out.sort((a, b) => a - b)
+  return out
 }
+
+/** A pass's frame times, least first. */
+const sorted = (tours: ReadonlyArray<Tour>): ReadonlyArray<number> => Array.sort(pass(tours), Number.Order)
+
 const at = (xs: ReadonlyArray<number>, q: number): number => xs[Math.min(xs.length - 1, Math.floor(xs.length * q))]!
 
-pass()
-const passes = Array.from({ length: 5 }, pass)
-if (sink <= 0) throw new Error("frame.ts: the frames computed nothing")
-console.log(JSON.stringify({
-  medianMs: Math.min(...passes.map((xs) => at(xs, 0.5))),
-  p95Ms: Math.min(...passes.map((xs) => at(xs, 0.95))),
-  frames: passes[0]!.length,
-  tours: perfs.length
-}))
+const line = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+
+const program = Effect.gen(function*() {
+  const perfs = yield* performances
+  const tours = Array.map(perfs, (perf) => ({ perf, times: frameTimes(perf) }))
+  sorted(tours)
+  const passes = Array.makeBy(5, () => sorted(tours))
+  if (sink <= 0) throw new Error("frame.ts: the frames computed nothing")
+  const least = (q: number): number => Number.ReducerMin.combineAll(Array.map(passes, (xs) => at(xs, q)))
+  yield* Console.log(
+    yield* line({ medianMs: least(0.5), p95Ms: least(0.95), frames: passes[0].length, tours: perfs.length })
+  )
+})
+
+program.pipe(Effect.provide(BunServices.layer), BunRuntime.runMain)

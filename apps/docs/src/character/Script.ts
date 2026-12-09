@@ -7,6 +7,8 @@
  * Part keys hold `/` and `>` (`nodes/read`, `edges/read->draw`), so an anchor's part is any run of non-space
  * characters after the `#`, wider than r10's pattern.
  */
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -106,7 +108,7 @@ export const sayLength = (text: string): number => Math.min(7000, 900 + 45 * tex
 export const LIMIT = 30_000
 
 const distance = (a: string, b: string): number => {
-  const row = Array.from({ length: b.length + 1 }, (_, j) => j)
+  const row = Array.range(0, b.length)
   for (let i = 1; i <= a.length; i++) {
     let prev = row[0]!
     row[0] = i
@@ -136,6 +138,14 @@ const fixFor = (name: string, among: ReadonlyArray<string>): string => {
 
 const format = SchemaIssue.makeFormatterStandardSchemaV1()
 
+/** Why an input does not decode: a problem at each issue's JSON pointer. */
+const undecoded = (issue: SchemaIssue.Issue): ReadonlyArray<Problem> =>
+  Array.map(format(issue).issues, (x) => ({
+    code: "does-not-decode" as const,
+    path: `/${Array.join(Array.map(x.path ?? [], (k) => String(typeof k === "object" ? k.key : k)), "/")}`,
+    fix: x.message
+  }))
+
 /** The anchors a step names, with their paths. */
 const named = (s: Step, i: number): ReadonlyArray<readonly [string, string]> => {
   const p = `/steps/${i}`
@@ -152,7 +162,7 @@ const named = (s: Step, i: number): ReadonlyArray<readonly [string, string]> => 
     case "become":
       return [[`${p}/mark`, s.mark]]
     case "split":
-      return s.to.map((a, j) => [`${p}/to/${j}`, a] as const)
+      return Array.map(s.to, (a, j) => [`${p}/to/${j}`, a] as const)
     case "merge":
       return s.at === undefined ? [] : [[`${p}/at`, s.at]]
     default:
@@ -164,7 +174,7 @@ const named = (s: Step, i: number): ReadonlyArray<readonly [string, string]> => 
 export const checkSteps = (steps: ReadonlyArray<Step>, known: Known, scroll = false): ReadonlyArray<Problem> => {
   const anchors = new Set(known.anchors)
   const out: Array<Problem> = []
-  steps.forEach((s, i) => {
+  Array.forEach(steps, (s, i) => {
     for (const [path, a] of named(s, i)) {
       if (!anchors.has(a)) out.push({ code: "unknown-anchor", path, fix: fixFor(a, known.anchors) })
     }
@@ -180,7 +190,7 @@ export const checkSteps = (steps: ReadonlyArray<Step>, known: Known, scroll = fa
   })
   // Split, the character is its pieces: they can wait and speak, and nothing else plays until they merge.
   let split = false
-  steps.forEach((s, i) => {
+  Array.forEach(steps, (s, i) => {
     if (split && s._tag !== "wait" && s._tag !== "say" && s._tag !== "merge") {
       out.push({ code: "split-open", path: `/steps/${i}`, fix: "merge first: put a merge step before it" })
     }
@@ -189,7 +199,7 @@ export const checkSteps = (steps: ReadonlyArray<Step>, known: Known, scroll = fa
   if (split) {
     out.push({ code: "split-open", path: `/steps/${steps.length - 1}`, fix: "end whole: put a merge step last" })
   }
-  const total = steps.reduce((sum, s) => sum + longest(s), 0)
+  const total = Number.sumAll(Array.map(steps, longest))
   if (total > LIMIT) {
     out.push({
       code: "too-long",
@@ -205,15 +215,7 @@ export const checkSteps = (steps: ReadonlyArray<Step>, known: Known, scroll = fa
 /** Decodes and checks a script, all or nothing: the script, or every problem found. */
 export const check = (input: unknown, known: Known): Result.Result<Script, ReadonlyArray<Problem>> => {
   const decoded = Schema.decodeUnknownResult(Script, { errors: "all" })(input)
-  if (Result.isFailure(decoded)) {
-    return Result.fail(
-      format(decoded.failure.issue).issues.map((x) => ({
-        code: "does-not-decode" as const,
-        path: `/${(x.path ?? []).map((k) => String(typeof k === "object" ? k.key : k)).join("/")}`,
-        fix: x.message
-      }))
-    )
-  }
+  if (Result.isFailure(decoded)) return Result.fail(undecoded(decoded.failure.issue))
   const problems = checkSteps(decoded.success.steps, known)
   return problems.length === 0 ? Result.succeed(decoded.success) : Result.fail(problems)
 }
@@ -221,15 +223,7 @@ export const check = (input: unknown, known: Known): Result.Result<Script, Reado
 /** Decodes and checks a tour: its steps as a script, and its clock (an edit only plays when pressed). */
 export const checkTour = (input: unknown, known: Known): Result.Result<Tour, ReadonlyArray<Problem>> => {
   const decoded = Schema.decodeUnknownResult(Tour, { errors: "all" })(input)
-  if (Result.isFailure(decoded)) {
-    return Result.fail(
-      format(decoded.failure.issue).issues.map((x) => ({
-        code: "does-not-decode" as const,
-        path: `/${(x.path ?? []).map((k) => String(typeof k === "object" ? k.key : k)).join("/")}`,
-        fix: x.message
-      }))
-    )
-  }
+  if (Result.isFailure(decoded)) return Result.fail(undecoded(decoded.failure.issue))
   const t = decoded.success
   const section = t.section !== undefined && !known.anchors.includes(t.section)
     ? [{ code: "unknown-anchor" as const, path: "/section", fix: fixFor(t.section, known.anchors) }]

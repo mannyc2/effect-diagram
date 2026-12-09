@@ -8,9 +8,12 @@ import * as Motion from "effect-diagram/Motion"
 import * as Text from "effect-diagram/Text"
 import { XyChart } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import { dataJson } from "../../src/files.ts"
 
 const Quake = Schema.Struct({ id: Schema.String, mag: Schema.Finite, place: Schema.String, time: Schema.String })
@@ -18,14 +21,19 @@ const { value } = dataJson(
   "usgs-quakes-day.json",
   Schema.Struct({ generated: Schema.String, quakes: Schema.Array(Quake) })
 )
-export const quakes = value.quakes.filter((q) => q.mag >= 4.5).sort((a, b) => a.time.localeCompare(b.time))
+// The feed's times are ISO 8601, one length each, so their text sorts as time does.
+export const quakes = Array.sortWith(
+  Array.filter(value.quakes, (q) => q.mag >= 4.5),
+  (q: typeof Quake.Type) => q.time,
+  String.Order
+)
 
 /** The chart of the quakes seen so far: one bar each, labelled by its UTC time. */
 const chart = (seen: ReadonlyArray<typeof Quake.Type>) => ({
   title: "Earthquakes of M4.5 and more, in one day (UTC)",
   y: { title: "magnitude", min: 4, max: 6 },
   series: [{ kind: "bar" as const }],
-  rows: seen.map((q) => ({ label: q.time.slice(11, 16), values: [q.mag] }))
+  rows: Array.map(seen, (q) => ({ label: String.slice(q.time, 11, 16), values: [q.mag] }))
 })
 
 export const models = Stream.fromIterable(quakes).pipe(
@@ -39,10 +47,10 @@ export const run = Stream.runCollect(Stream.mapEffect(models, (model) => Diagram
   .pipe(
     Effect.map((drawings) => ({
       drawings,
-      plays: drawings.slice(1).map((d, i) => Motion.between(drawings[i]!.scene, d.scene))
+      plays: Array.map(drawings.slice(1), (d, i) => Motion.between(drawings[i]!.scene, d.scene))
     })),
     Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
   )
 
 /** The last model, as Mermaid: the example's text. */
-export const text = Schema.encodeSync(mermaid.codec)(chart(quakes))
+export const text = Result.getOrThrow(Schema.encodeResult(mermaid.codec)(chart(quakes)))

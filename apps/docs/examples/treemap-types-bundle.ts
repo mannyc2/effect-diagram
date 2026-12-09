@@ -1,4 +1,7 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -17,12 +20,14 @@ const { data, value } = dataJson(
 // bench/lib/bytes.ts builds it. A section is a folder of the package's src (the top-level modules are one); a leaf is a
 // module's bytes in the minified output, as Bun's metafile counts them. Bytes are minified; the title gives the
 // gzipped whole.
-const folderOf = (file: string) => file.includes("/") ? file.slice(0, file.indexOf("/")) : "modules"
-const folders = [...new Set(value.modules.map((m) => folderOf(m.file)))]
+const folderOf = (file: string) => String.includes(file, "/") ? String.split(file, "/")[0] : "modules"
+const folders = [...new Set(Array.map(value.modules, (m) => folderOf(m.file)))]
+const inFolder = (folder: string) => Array.filter(value.modules, (m) => folderOf(m.file) === folder)
+const name = (file: string) => Array.lastNonEmpty(String.split(file, "/"))
 const kb = (n: number) => `${(n / 1000).toFixed(1)} kB`
-const total = value.modules.reduce((n, m) => n + m.bytes, 0)
-const share = (folder: string) =>
-  Math.round(100 * value.modules.filter((m) => folderOf(m.file) === folder).reduce((n, m) => n + m.bytes, 0) / total)
+const bytes = (ms: ReadonlyArray<{ readonly bytes: number }>) => Number.sumAll(Array.map(ms, (m) => m.bytes))
+const total = bytes(value.modules)
+const share = (folder: string) => Math.round(100 * bytes(inFolder(folder)) / total)
 
 export default Example.make({
   id: "treemap-types-bundle",
@@ -45,7 +50,7 @@ export default Example.make({
   problems: ["omitted", "overflow"],
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "---",
     "config:",
     "  treemap:",
@@ -53,11 +58,9 @@ export default Example.make({
     "    nodeHeight: 60",
     "---",
     "treemap-beta",
-    ...folders.flatMap((folder) => [
+    ...Array.flatMap(folders, (folder) => [
       `  "${folder === "modules" ? "src (the public modules)" : `src/${folder}`}"`,
-      ...value.modules.filter((m) => folderOf(m.file) === folder).map((m) =>
-        `    "${m.file.slice(m.file.lastIndexOf("/") + 1)}": ${m.bytes}`
-      )
+      ...Array.map(inFolder(folder), (m) => `    "${name(m.file)}": ${m.bytes}`)
     ])
-  ].join("\n")
+  ], "\n")
 })

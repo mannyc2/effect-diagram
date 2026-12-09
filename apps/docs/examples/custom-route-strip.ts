@@ -1,4 +1,7 @@
+import * as Array from "effect/Array"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code, data, dataJson } from "../src/files.ts"
 import { Model, Route, RouteNetwork } from "./code/custom-route-strip.ts"
@@ -14,18 +17,19 @@ const { data: about, value: feed } = dataJson(
 )
 
 // seq,station,name,lines: the stations in order, and the other lines at each.
-const rows = csv.text.trim().split("\n").slice(1).map((line) => {
+const rows = Array.map(String.split(String.trim(csv.text), "\n").slice(1), (line) => {
   const m = /^(\d+),([A-Z0-9]+),"([^"]+)",(.*)$/.exec(line)
   if (m === null) throw new Error(`bart-yellow-line.csv: a row the example does not read: ${line}`)
-  return { id: m[2]!, name: m[3]!, lines: m[4]!.split(" ").filter((l) => l !== "") }
+  return { id: m[2]!, name: m[3]!, lines: Array.filter(String.split(m[4]!, " "), (l) => l !== "") }
 })
 
 const model = {
-  title: `Yellow line: ${feed.route.long.replace(/ Int'l /, " International ")}`,
-  stops: rows.map((
-    r
-  ) => (r.lines.length === 0 ? { id: r.id, name: r.name } : { id: r.id, name: r.name, transfers: r.lines })),
-  hops: rows.slice(1).map((r, i) => ({ from: rows[i]!.id, to: r.id }))
+  title: `Yellow line: ${String.replace(feed.route.long, / Int'l /, " International ")}`,
+  stops: Array.map(
+    rows,
+    (r) => r.lines.length === 0 ? { id: r.id, name: r.name } : { id: r.id, name: r.name, transfers: r.lines }
+  ),
+  hops: Array.map(rows.slice(1), (r, i) => ({ from: rows[i]!.id, to: r.id }))
 }
 
 export default Example.make({
@@ -43,7 +47,7 @@ export default Example.make({
   story:
     `A type the library doesn't have: ${rows.length} stations from Antioch to Millbrae, each with the lines you can change to, across a wide screen and down a phone.`,
   format: "json",
-  text: Schema.encodeSync(Schema.fromJsonString(Model, { space: 2 }))(model),
+  text: Result.getOrThrow(Schema.encodeResult(Schema.fromJsonString(Model, { space: 2 }))(model)),
   data: [csv, about],
   code: code("custom-route-strip.ts"),
   diagram: Route,

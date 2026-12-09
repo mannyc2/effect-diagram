@@ -1,4 +1,8 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -25,8 +29,8 @@ const { docs, library, character, tours } = facts.value
 // reader, less 0.15 for each step of the longest chain of needs down to the part. Evolution: the reader 0.5; no
 // release (the docs app is private and unversioned: its pages, the character, the tours) 0.1; a 0.x release, or
 // modules Effect tags unstable, 0.3; a 1.0 or later release 0.6; a W3C standard 0.85.
-const ui = inventory.value.modules.filter((m) => m.module.startsWith("ui/"))
-const imports = (prefix: string) => character.imports.some((i) => i.startsWith(prefix))
+const ui = Array.filter(inventory.value.modules, (m) => String.startsWith(m.module, "ui/"))
+const imports = (prefix: string) => Array.some(character.imports, (i) => String.startsWith(i, prefix))
 const needs: ReadonlyArray<readonly [string, string]> = [
   ["Reader", "Docs page"],
   ["Docs page", "Character"],
@@ -43,18 +47,20 @@ const shown = imports("effect-diagram/") && imports("effect/ui") && (tours.steps
   (tours.steps["edit"] ?? 0) > 0
 if (!shown) throw new Error("the character's facts no longer show the needs this map draws")
 const unreleased = docs.private && docs.version === null ? 0.1 : 0.3
-const evolution: Readonly<Record<string, number>> = {
+const evolution: Record.ReadonlyRecord<string, number> = {
   "Docs page": unreleased,
   Character: unreleased,
   Score: unreleased,
-  "effect-diagram": library.version.startsWith("0.") ? 0.3 : 0.6,
-  "Effect UI": ui.every((m) => m.stability === "stable") ? 0.6 : 0.3,
+  "effect-diagram": String.startsWith(library.version, "0.") ? 0.3 : 0.6,
+  "Effect UI": Array.every(ui, (m) => m.stability === "stable") ? 0.6 : 0.3,
   Browser: 0.85
 }
 const steps = (part: string): number =>
-  part === "Reader" ? 0 : Math.max(...needs.filter(([, to]) => to === part).map(([from]) => steps(from) + 1))
-const visibility = (part: string) => Math.round((0.95 - 0.15 * steps(part)) * 100) / 100
-const kinds = Object.keys(tours.steps).length
+  part === "Reader"
+    ? 0
+    : Number.ReducerMax.combineAll(Array.map(Array.filter(needs, ([, to]) => to === part), ([from]) => steps(from) + 1))
+const visibility = (part: string) => Number.round(0.95 - 0.15 * steps(part), 2)
+const kinds = Record.keys(tours.steps).length
 
 export default Example.make({
   id: "wardley-docs-character",
@@ -76,11 +82,11 @@ export default Example.make({
   // spot: the overlap the library reports.
   problems: ["overlap"],
   data: [facts.data, inventory.data],
-  text: [
+  text: Array.join([
     "wardley-beta",
     "  title The docs character's value chain",
     "  anchor Reader [0.95, 0.5]",
-    ...Object.entries(evolution).map(([part, e]) => `  component ${part} [${visibility(part)}, ${e}]`),
-    ...needs.map(([from, to]) => `  ${from} -> ${to}`)
-  ].join("\n")
+    ...Array.map(Record.toEntries(evolution), ([part, e]) => `  component ${part} [${visibility(part)}, ${e}]`),
+    ...Array.map(needs, ([from, to]) => `  ${from} -> ${to}`)
+  ], "\n")
 })

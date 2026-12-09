@@ -3,6 +3,7 @@
  * box when its columns outgrow the page; the page never does.
  */
 import * as Problem from "effect-diagram/Problem"
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { define, type Slot } from "./Design.ts"
 
@@ -18,9 +19,12 @@ export const Table = <M>(h: Html.H<M>, { caption, head, rows }: TableProps<M>) =
   h.div.attrs({ class: "table", role: "region", "aria-label": caption, tabindex: "0" }).children(
     h.table.attrs({ class: "table-grid" }).children(
       h.caption.attrs({ class: "table-caption" }).children(caption),
-      h.thead(h.tr(...head.map((name) => h.th.key(name).attrs({ scope: "col" }).children(name)))),
+      h.thead(h.tr(...Array.map(head, (name) => h.th.key(name).attrs({ scope: "col" }).children(name)))),
       h.tbody(
-        ...rows.map((r) => h.tr.key(r.key).children(...r.cells.map((cell, i) => h.td.key(`${i}`).children(cell))))
+        ...Array.map(
+          rows,
+          (r) => h.tr.key(r.key).children(...Array.map(r.cells, (cell, i) => h.td.key(`${i}`).children(cell)))
+        )
       )
     )
   )
@@ -40,7 +44,7 @@ export const spec = define<TableProps<never>>()({
     Table(h, {
       caption: "The problem codes a drawing raises to fit its width",
       head: ["Code", "Severity", "What it means"],
-      rows: Problem.codes.filter((c) => fitting.has(c.code)).map((c) => ({
+      rows: Array.map(Array.filter(Problem.codes, (c) => fitting.has(c.code)), (c) => ({
         key: c.code,
         cells: [h.code(c.code), c.severity, c.summary]
       }))

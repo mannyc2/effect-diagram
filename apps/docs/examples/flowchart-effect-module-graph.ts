@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -12,7 +13,7 @@ const { data, value } = dataJson(
 )
 
 // The modules Effect's own `Effect` module reaches through its imports, and every import among them.
-const byName = new Map(value.graph.map((m) => [m.module, m.imports]))
+const byName = new Map(Array.map(value.graph, (m) => [m.module, m.imports]))
 const reached = new Set<string>()
 const visit = (m: string): void => {
   if (reached.has(m)) return
@@ -21,7 +22,10 @@ const visit = (m: string): void => {
 }
 visit("Effect")
 const modules = [...reached].sort()
-const edges = modules.flatMap((m) => (byName.get(m) ?? []).filter((i) => reached.has(i)).map((i) => `  ${m} --> ${i}`))
+const edges = Array.flatMap(
+  modules,
+  (m) => Array.map(Array.filter(byName.get(m) ?? [], (i) => reached.has(i)), (i) => `  ${m} --> ${i}`)
+)
 
 export default Example.make({
   id: "flowchart-effect-module-graph",
@@ -41,5 +45,5 @@ export default Example.make({
     `The ${modules.length} modules effect ${value.version}'s Effect module reaches, and the ${edges.length} imports among them: a graph too dense to lay out by hand. At 390 px it takes the rail form: one column of modules, each import that cannot run straight down on a lane to the left, clear of the names.`,
   format: "mermaid",
   data: [data],
-  text: ["flowchart TB", ...modules.map((m) => `  ${m}["${m}"]`), ...edges].join("\n")
+  text: Array.join(["flowchart TB", ...Array.map(modules, (m) => `  ${m}["${m}"]`), ...edges], "\n")
 })

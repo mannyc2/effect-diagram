@@ -3,6 +3,7 @@
  * `Part.collection` and `Part.ref`): the type pages and the plain guide both list parts this way.
  */
 import type * as Diagram from "effect-diagram/Diagram"
+import * as Array from "effect/Array"
 
 const roleWords: Readonly<Record<string, string>> = {
   node: "what it draws as boxes or points",
@@ -14,11 +15,12 @@ const roleWords: Readonly<Record<string, string>> = {
 
 /** One Markdown list line per collection: its key, its role, its id field and the fields that name other parts. */
 export const partLines = (diagram: Diagram.Any): ReadonlyArray<string> =>
-  diagram.catalog.collections.map((c) => {
-    const naming = diagram.catalog.refs.filter((r) => r.from === c.key).map((r) =>
-      `its \`${r.at.join(".")}\` names one of \`${r.to.join("` or `")}\`${r.optional ? ", when set" : ""}`
-    )
+  Array.map(diagram.catalog.collections, (c) => {
+    const naming = Array.map(Array.filter(diagram.catalog.refs, (r) => r.from === c.key), (r) => {
+      const when = r.optional ? ", when set" : ""
+      return `its \`${Array.join(r.at, ".")}\` names one of \`${Array.join(r.to, "` or `")}\`${when}`
+    })
     return `- \`${c.key}\`: ${roleWords[c.role] ?? c.role}, each known by its \`${c.id}\`${
-      naming.length === 0 ? "" : `; ${naming.join("; ")}`
+      naming.length === 0 ? "" : `; ${Array.join(naming, "; ")}`
     }.`
   })

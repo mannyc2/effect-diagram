@@ -8,18 +8,21 @@ import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
 import cache from "../flowchart-http-cache-reuse.ts"
 
-export const model = Schema.decodeSync(mermaid.codec)(cache.text)
+export const model = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(cache.text))
 type Model = typeof model
 
 /** The page's check: every decision's answers lead to different steps. */
 export const branches = (m: Model): boolean =>
-  m.nodes.filter((n) => n.shape === "diamond").every((d) => {
-    const to = m.edges.filter((e) => e.from === d.id).map((e) => e.to)
+  Array.every(Array.filter(m.nodes, (n) => n.shape === "diamond"), (d) => {
+    const to = Array.map(Array.filter(m.edges, (e) => e.from === d.id), (e) => e.to)
     return new Set(to).size === to.length
   })
 
@@ -32,9 +35,9 @@ export const reconnect = (edge: string, choice: string) =>
       accept: (change) => Effect.succeed(change.target === "model" ? branches(change.next) : true)
     })
     const { scene } = yield* s.state
-    const line = scene.marks.find((m) => m.id === edge)
-    if (line === undefined) return yield* Effect.die(new Error(`no line ${edge}`))
-    const outline = Scene.outline(line)
+    const line = Array.findFirst(scene.marks, (m) => m.id === edge)
+    if (Option.isNone(line)) return yield* Effect.die(new Error(`no line ${edge}`))
+    const outline = Scene.outline(line.value)
     const end = Scene.pointAt(outline, { distance: Scene.length(outline) - 12 }).point
     // Held, the end is offered each state where its end lands in that state's drawing: find the choice's place.
     yield* s.drag(end, end, { release: false, steps: 1 })
@@ -49,10 +52,14 @@ export const reconnect = (edge: string, choice: string) =>
     if (place === undefined) return yield* Effect.die(new Error(`the drag offers no ${choice}`))
     yield* s.release(place)
     const after = yield* s.state
-    const told = (yield* s.events).filter((e): e is Extract<Board.Event, { _tag: "Edited" | "Refused" }> =>
-      e._tag === "Edited" || e._tag === "Refused"
-    )
-    return { version: after.version, told, from: after.model.edges.filter((e) => e.from === "stale") }
+    const told = Array.filter(yield* s.events, (e): e is Extract<Board.Event, { _tag: "Edited" | "Refused" }> =>
+      e._tag === "Edited" || e._tag === "Refused")
+    return {
+      version: after.version,
+      told,
+      from: Array.filter(after.model.edges, (e) =>
+        e.from === "stale")
+    }
   }).pipe(
     Effect.scoped,
     Effect.provideService(Text.TextMetrics, Text.metricsBuiltin),

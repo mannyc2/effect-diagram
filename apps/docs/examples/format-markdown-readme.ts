@@ -1,12 +1,14 @@
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import { fences, pages } from "./code/format-markdown-readme.ts"
 
 const block = (page: string) => {
-  const md = pages.find(([path]) => path === page)?.[1]
-  const first = md === undefined ? undefined : fences(md)[0]
-  if (first === undefined) throw new Error(`no fenced block in ${page}`)
-  return first.text.trimEnd()
+  const first = Option.flatMap(Array.findFirst(pages, ([path]) => path === page), ([, md]) => Array.head(fences(md)))
+  if (Option.isNone(first)) throw new Error(`no fenced block in ${page}`)
+  return String.trimEnd(first.value.text)
 }
 
 export default Example.make({

@@ -1,14 +1,16 @@
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code, data } from "../src/files.ts"
 import reuse from "./flowchart-http-cache-reuse.ts"
 
 const rfc = data("rfc9111-section4.txt")
-const words = (s: string) => s.replace(/\s+/g, " ")
+const words = (s: string) => String.replace(s, /\s+/g, " ")
 
 /** The text with its one `from` replaced; throws when `from` is not there, so an edit never misses its place. */
 const swap = (text: string, from: string, to: string): string => {
-  if (text.split(from).length !== 2) throw new Error(`the text holds "${from}" other than once`)
-  return text.replace(from, to)
+  if (String.split(text, from).length !== 2) throw new Error(`the text holds "${from}" other than once`)
+  return String.replace(text, from, to)
 }
 
 /**
@@ -75,12 +77,14 @@ const steps: ReadonlyArray<{ readonly what: string; readonly says: string; reado
   ]
 
 /** The five edits in order, each text the one before it edited. */
-export const edits: ReadonlyArray<{ readonly what: string; readonly text: string }> = steps.reduce<
-  Array<{ readonly what: string; readonly text: string }>
->((done, step) => {
-  if (!words(rfc.text).includes(step.says)) throw new Error(`RFC 9111's text does not say: ${step.says}`)
-  return [...done, { what: step.what, text: step.edit(done.at(-1)?.text ?? reuse.text) }]
-}, [])
+export const edits: ReadonlyArray<{ readonly what: string; readonly text: string }> = Array.reduce(
+  steps,
+  Array.empty<{ readonly what: string; readonly text: string }>(),
+  (done, step) => {
+    if (!String.includes(words(rfc.text), step.says)) throw new Error(`RFC 9111's text does not say: ${step.says}`)
+    return [...done, { what: step.what, text: step.edit(done.at(-1)?.text ?? reuse.text) }]
+  }
+)
 
 export default Example.make({
   id: "layout-near-edits",
@@ -99,7 +103,7 @@ export default Example.make({
   format: "mermaid",
   text: reuse.text,
   data: [rfc],
-  also: edits.flatMap((e, i) => [
+  also: Array.flatMap(edits, (e, i) => [
     { caption: `Edit ${i + 1}, ${e.what}, drawn from the drawing before it`, text: e.text, width: 1440, near: true },
     { caption: `Edit ${i + 1}, drawn fresh`, text: e.text, width: 1440 }
   ]),

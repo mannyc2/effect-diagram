@@ -1,5 +1,8 @@
 import { mermaid } from "effect-diagram/types/state/mermaid"
+import * as Array from "effect/Array"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code, data } from "../src/files.ts"
 
@@ -20,9 +23,9 @@ const states = [
   ["LAST_ACK", "LAST-ACK"],
   ["TIME_WAIT", "TIME-WAIT"]
 ] as const
-const flat = figure.text.replace(/\s+/g, " ")
+const flat = String.replace(figure.text, /\s+/g, " ")
 for (const [, name] of states) {
-  const shown = name.split(" ").every((word) => flat.includes(word))
+  const shown = Array.every(String.split(name, " "), (word) => String.includes(flat, word))
   if (!shown) throw new Error(`rfc9293-figure5.txt does not print the state ${name}`)
 }
 const transitions: ReadonlyArray<readonly [string, string, string]> = [
@@ -48,17 +51,21 @@ const transitions: ReadonlyArray<readonly [string, string, string]> = [
   ["TIME_WAIT", "CLOSED", "Timeout=2MSL / delete TCB"]
 ]
 for (const [, , label] of transitions) {
-  for (const word of label.replace(/ \/ /g, " ").split(" ")) {
-    if (!flat.includes(word.replace(/,$/, ""))) throw new Error(`rfc9293-figure5.txt does not print ${word}`)
+  for (const word of String.split(String.replace(label, / \/ /g, " "), " ")) {
+    if (!String.includes(flat, String.replace(word, /,$/, ""))) {
+      throw new Error(`rfc9293-figure5.txt does not print ${word}`)
+    }
   }
 }
 
 /** The text as the state codec writes it: what reading and writing back give unchanged. */
-export const text = Schema.encodeSync(mermaid.codec)({
-  title: "TCP connection states (RFC 9293, Figure 5)",
-  states: states.map(([id, name]) => (id === name ? { id } : { id, label: name })),
-  transitions: transitions.map(([from, to, label]) => ({ from, to, label }))
-})
+export const text = Result.getOrThrow(
+  Schema.encodeResult(mermaid.codec)({
+    title: "TCP connection states (RFC 9293, Figure 5)",
+    states: Array.map(states, ([id, name]) => (id === name ? { id } : { id, label: name })),
+    transitions: Array.map(transitions, ([from, to, label]) => ({ from, to, label }))
+  })
+)
 
 export default Example.make({
   id: "format-mermaid-roundtrip",

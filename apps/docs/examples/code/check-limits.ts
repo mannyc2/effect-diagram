@@ -8,13 +8,14 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import * as Text from "effect-diagram/Text"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import graph from "../flowchart-effect-module-graph.ts"
 
 /** The read under a budget: the model, or the limit it passed. */
 export const read = (budget: Partial<Kernel.Limits>) => Mermaid.read([mermaid])(graph.text, { budget })
 
-export const model = Schema.decodeSync(mermaid.codec)(graph.text)
+export const model = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(graph.text))
 
 /** The drawing with the default budget, or with a cap on its units of layout work. */
 export const drawn = (maxUnits?: number) =>

@@ -4,6 +4,9 @@
 // point of its own and the language moves to the survey's figures, a change the board plays from the guess.
 import * as Drag from "effect-diagram/Drag"
 import type { Model_ as Quadrant } from "effect-diagram/types/quadrant"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 
 /** The language the reader places, and what the guess is called once it lands. */
 export const language = "Rust"
@@ -14,22 +17,22 @@ const path = (field: "x" | "y") => `/points/${language}/${field}`
 /** The survey's chart with the language at the middle, where the reader picks it up. */
 export const unplaced = (survey: Quadrant): Quadrant => ({
   ...survey,
-  points: survey.points.map((p) => (p.label === language ? { ...p, x: 0.5, y: 0.5 } : p))
+  points: Array.map(survey.points, (p) => (p.label === language ? { ...p, x: 0.5, y: 0.5 } : p))
 })
 
 /** The page's drag: the quadrant's own for the language, until the survey's figure is shown; no other part moves. */
 export const guess = (survey: Quadrant): Drag.Override<Quadrant> => (generated, model, part) => {
-  const truth = survey.points.find((p) => p.label === language)
-  const shown = model.points.some((p) => p.label === yours)
+  const truth = Option.getOrUndefined(Array.findFirst(survey.points, (p) => p.label === language))
+  const shown = Array.some(model.points, (p) => p.label === yours)
   if (part.collection !== "points" || part.id !== language || truth === undefined || shown) return generated.stay
   return generated.all.pipe(
     // The drop: the guess where it landed, and the language where the survey puts it. The page's map sees the
     // quadrant's numbers as solved (its own map, inside this one, rounds them after), so the guess is rounded here.
     Drag.onDrop((choice) => {
       const of = (field: "x" | "y") => {
-        const op = choice.patch.find((o) => o.path === path(field))
+        const op = Option.getOrUndefined(Array.findFirst(choice.patch, (o) => o.path === path(field)))
         return op !== undefined && "value" in op && typeof op.value === "number"
-          ? Math.round(op.value * 1000) / 1000
+          ? Number.round(op.value, 3)
           : 0.5
       }
       return {

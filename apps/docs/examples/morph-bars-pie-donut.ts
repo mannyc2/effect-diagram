@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { code, dataJson } from "../src/files.ts"
@@ -13,13 +14,13 @@ const { data, value } = dataJson(
 /** The folders of packages/effect-diagram/src by lines, largest first: one dataset for all three drawings. */
 export const areas = [...value.areas].sort((a, b) => b.lines - a.lines)
 
-export const bars = [
+export const bars = Array.join([
   "xychart",
   "title \"Lines of source, by folder\"",
-  `x-axis [${areas.map((a) => `"${a.area}"`).join(", ")}]`,
+  `x-axis [${Array.join(Array.map(areas, (a) => `"${a.area}"`), ", ")}]`,
   "y-axis \"lines\"",
-  `bar [${areas.map((a) => a.lines).join(", ")}]`
-].join("\n")
+  `bar [${Array.join(Array.map(areas, (a) => String(a.lines)), ", ")}]`
+], "\n")
 
 export default Example.make({
   id: "morph-bars-pie-donut",

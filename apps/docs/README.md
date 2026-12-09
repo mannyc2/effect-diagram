@@ -43,7 +43,8 @@ Five optional fields serve the feature examples (catalog §B):
 
 - `look`: a look over the standard one, as `Look.override` reads it (the CLI's `--look`); every drawing uses it.
 - `code`: `code("<id>.ts")`, a file under `examples/code` that uses what the example is about (a morph, the CLI, an
-  agent's session). The sheet shows it whole, and `test/code.test.ts` runs it: add the example's check there.
+  agent's session). The sheet shows it whole, and its concern's file in `test/code` runs it (`test/code/concerns.ts`
+  says which file holds which ids): add the example's check there.
 - `diagram`: a type of the example's own, when its first type is `custom` (`Diagram.make` in its code file); the
   text is that type's JSON, and the sheet links the guide to making one (`/guides/own-type`).
 - `also`: more drawings under the first, each with a caption: the same text drawn by another type (`diagram`, a
@@ -52,8 +53,9 @@ Five optional fields serve the feature examples (catalog §B):
   starts from the last scene at that width (`DrawOptions.previous`): the one drawn near before it, else the
   example's own drawing.
 - `island`: an island under the drawing, by its module's name under `src/islands` (`Timing`, which times layout in
-  the reader's browser): it renders from the example and starts on first use, and `build.ts` lists the names. With
-  `drag`, it names a board with the page's own drags, in the board's place (`Guess`, drag-quadrant-guess's).
+  the reader's browser): it renders from the example and starts on first use, and `src/build/sheets.ts` lists the
+  names. With `drag`, it names a board with the page's own drags, in the board's place (`Guess`,
+  drag-quadrant-guess's).
 
 Data files are JSON, CSV or text (`data("bart-yellow-line.csv")`); a dataset fetched from the web is committed with
 where and when it was read, and nothing is fetched again.

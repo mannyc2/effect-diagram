@@ -3,6 +3,8 @@
  * threshold. At most one offer per page view; a dismissed offer stays away for the session; "stop offering" holds
  * across visits. An offer only offers: nothing plays until the reader presses it. Tested by replaying signals.
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type { Step } from "./Script.ts"
 
 export type Signal =
@@ -100,6 +102,6 @@ export const keys = { dismissed: "ch-dismissed", stopped: "ch-stop-offering", se
 
 export const remembered = (session: Storage | undefined, local: Storage | undefined): Memory => ({
   offered: false,
-  dismissed: (session?.getItem(keys.dismissed) ?? "").split(" ").filter((x) => x !== ""),
+  dismissed: Array.filter(String.split(session?.getItem(keys.dismissed) ?? "", " "), (x) => x !== ""),
   stopped: local?.getItem(keys.stopped) === "1"
 })

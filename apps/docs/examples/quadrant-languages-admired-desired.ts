@@ -1,8 +1,9 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
-
-const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const { data, value } = dataJson(
   "so-2025-languages.json",
@@ -17,17 +18,17 @@ const { data, value } = dataJson(
 type Language = typeof value.languages[number]
 const shown = [...value.languages].sort((a, b) => b.desired - a.desired).slice(0, 16)
 const median = (xs: ReadonlyArray<number>) => {
-  const s = [...xs].sort((a, b) => a - b)
+  const s = Array.sort(xs, Number.Order)
   return ((s[Math.floor((s.length - 1) / 2)] ?? 0) + (s[Math.ceil((s.length - 1) / 2)] ?? 0)) / 2
 }
 const axis = (pick: (l: Language) => number) => {
-  const mid = median(shown.map(pick))
-  const half = Math.max(...shown.map((l) => Math.abs(pick(l) - mid)))
-  return { mid, at: (l: Language) => Math.round((0.5 + (pick(l) - mid) / (2 * half)) * 100) / 100 }
+  const mid = median(Array.map(shown, pick))
+  const half = Number.ReducerMax.combineAll(Array.map(shown, (l) => Math.abs(pick(l) - mid)))
+  return { mid, at: (l: Language) => Number.round(0.5 + (pick(l) - mid) / (2 * half), 2) }
 }
 const [desired, admired] = [axis((l) => l.desired), axis((l) => l.admired)]
 const top = (l: Language) => desired.at(l) >= 0.5 && admired.at(l) >= 0.5
-const both = shown.filter(top).map((l) => l.language)
+const both = Array.map(Array.filter(shown, top), (l) => l.language)
 
 export default Example.make({
   id: "quadrant-languages-admired-desired",
@@ -47,12 +48,12 @@ export default Example.make({
     `The survey's sixteen most desired languages: across, the share of all respondents who want to use one next year; up, the share of its users who want to keep it. The splits are those sixteen's medians, ${
       desired.mid.toFixed(1)
     }% desired and ${admired.mid.toFixed(1)}% admired, and ${
-      both.join(", ").replace(/, ([^,]+)$/, " and $1")
+      String.replace(Array.join(both, ", "), /, ([^,]+)$/, " and $1")
     } are past both.`,
   problems: ["overlap"],
   format: "json",
   data: [data],
-  text: asJson({
+  text: Example.json({
     title: "Admired and desired, 2025",
     xAxis: { low: "Less desired", high: "More desired" },
     yAxis: { low: "Less admired", high: "More admired" },
@@ -62,6 +63,6 @@ export default Example.make({
       bottomLeft: "Less of both",
       bottomRight: "Wanted, less kept"
     },
-    points: shown.map((l) => ({ label: l.language, x: desired.at(l), y: admired.at(l) }))
+    points: Array.map(shown, (l) => ({ label: l.language, x: desired.at(l), y: admired.at(l) }))
   })
 })

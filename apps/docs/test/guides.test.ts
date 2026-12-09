@@ -6,11 +6,15 @@
  * `Part` anywhere. Check and fix asks four questions of a text with a mistake (the problem's path and fix, what
  * salvage removed) and lists and counts every code. A type of your own gets its checks from its two marks.
  */
+import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Problem from "effect-diagram/Problem"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
-import { describe, expect, it } from "vitest"
+import * as String from "effect/String"
 import * as mistakes from "../guides/check-and-fix/mistakes.ts"
 import { files as start, installOf, pets, readme } from "../guides/getting-started.ts"
 import * as draw from "../guides/getting-started/draw.ts"
@@ -24,24 +28,23 @@ import { examples, read } from "../src/files.ts"
 import { groups } from "../src/guidesPage.ts"
 import type * as Page from "../src/Page.ts"
 import { names } from "../src/types.ts"
+import { load } from "./load.ts"
 
-const all = await examples()
-const docs = guides.map((guide) => ({ guide, doc: guide.page(read) }))
-const docOf = (id: string): Page.Page => {
-  const found = docs.find((d) => d.doc.id === id)
-  if (found === undefined) throw new Error(`no guide ${id}`)
-  return found.doc
-}
+const all = await load(examples)
+const docs = Array.map(guides, (guide) => ({ guide, doc: guide.page(read) }))
+const docOf = (id: string): Page.Page =>
+  Option.getOrThrowWith(Array.findFirst(docs, (d) => d.doc.id === id), () => new Error(`no guide ${id}`)).doc
 const proseOf = (doc: Page.Page): string =>
-  doc.blocks.flatMap((b) => (b._tag === "text" || b._tag === "note" ? [b.text] : [])).join("\n")
+  Array.join(Array.flatMap(doc.blocks, (b) => (b._tag === "text" || b._tag === "note" ? [b.text] : [])), "\n")
 const shownBy = (doc: Page.Page): ReadonlyArray<string> =>
-  doc.blocks.flatMap((b) => (b._tag === "shows" ? [b.example] : []))
+  Array.flatMap(doc.blocks, (b) => (b._tag === "shows" ? [b.example] : []))
 
 describe("the guides", () => {
-  it.each(docs.map((d) => [d.doc.id, d] as const))("%s shows each of its files whole", (_, { doc, guide }) => {
-    const shown = doc.blocks.flatMap((b) => (b._tag === "code" && b.runs !== undefined ? [b] : []))
-    expect(shown.map((b) => b.runs).sort()).toEqual(Object.values(guide.files ?? {}).sort())
-    for (const b of shown) expect(b.code).toBe(read(b.runs ?? "").trimEnd())
+  it.each(Array.map(docs, (d) => [d.doc.id, d] as const))("%s shows each of its files whole", (_, { doc, guide }) => {
+    const shown = Array.flatMap(doc.blocks, (b) => (b._tag === "code" && b.runs !== undefined ? [b] : []))
+    expect(Array.sort(Array.map(shown, (b) => b.runs ?? ""), String.Order))
+      .toEqual(Array.sort(Record.values(guide.files ?? {}), String.Order))
+    for (const b of shown) expect(b.code).toBe(String.trimEnd(read(b.runs ?? "")))
   })
 
   it("each sit in a group of the list, with a lede in plain words: its page, its card and its description show it", () => {
@@ -49,22 +52,22 @@ describe("the guides", () => {
       expect(groups).toContain(guide.group)
       expect(doc.lede, doc.id).not.toMatch(/[`*[\]]/)
     }
-    expect(new Set(docs.map((d) => d.doc.id)).size).toBe(docs.length)
+    expect(new Set(Array.map(docs, (d) => d.doc.id)).size).toBe(docs.length)
   })
 
   it("link only to guides, sections, sheets and pages that are there", () => {
-    const blocks = new Map(docs.map(({ doc }) => [doc.id, new Set(doc.blocks.map((b) => b.id))]))
+    const blocks = new Map(Array.map(docs, ({ doc }) => [doc.id, new Set(Array.map(doc.blocks, (b) => b.id))] as const))
     for (const { doc } of docs) {
-      for (const [, path = "", section] of proseOf(doc).matchAll(/\]\((\/[^)#\s]*)(?:#([^)\s]+))?\)/g)) {
+      for (const [, path = "", section] of String.matchAll(proseOf(doc), /\]\((\/[^)#\s]*)(?:#([^)\s]+))?\)/g)) {
         const link = `${doc.id}: ${path}${section === undefined ? "" : `#${section}`}`
         const [, kind, id = ""] = /^\/(guides|e|examples)\/([a-z0-9-]+)$/.exec(path) ?? []
         if (kind === "guides") {
           expect(blocks.has(id), link).toBe(true)
           if (section !== undefined) expect(blocks.get(id)?.has(section), link).toBe(true)
         } else if (kind === "e") {
-          expect(all.some((e) => e.id === id), link).toBe(true)
+          expect(Array.some(all, (e) => e.id === id), link).toBe(true)
         } else if (kind === "examples") {
-          expect(areas.some((a) => a.slug === id), link).toBe(true)
+          expect(Array.some(areas, (a) => a.slug === id), link).toBe(true)
         } else {
           expect(["/play", "/examples"], link).toContain(path)
         }
@@ -73,21 +76,22 @@ describe("the guides", () => {
   })
 
   it("show every example of a feature once, but those that show what only their sheet has", () => {
-    const shown = docs.flatMap(({ doc }) => shownBy(doc))
-    expect(shown.filter((id, i) => shown.indexOf(id) !== i)).toEqual([])
-    expect(shown.filter((id) => !all.some((e) => e.id === id))).toEqual([])
+    const shown = Array.flatMap(docs, ({ doc }) => shownBy(doc))
+    expect(Array.filter(shown, (id, i) => shown.indexOf(id) !== i)).toEqual([])
+    expect(Array.filter(shown, (id) => !Array.some(all, (e) => e.id === id))).toEqual([])
     // The examples of a type are those the catalog groups under a type (or as custom types); the rest show a feature.
-    const ofTypes = new Set([...Object.values(names), "Custom types"])
-    const group = new Map(catalog.map((r) => [r.id, r.group]))
-    const features = all.filter((e) => !ofTypes.has(group.get(e.id) ?? "")).map((e) => e.id)
-    expect(features.filter((id) => !shown.includes(id)).sort()).toEqual([...sheetsOnly].sort())
+    const ofTypes = new Set([...Record.values(names), "Custom types"])
+    const group = new Map(Array.map(catalog, (r) => [r.id, r.group] as const))
+    const features = Array.map(Array.filter(all, (e) => !ofTypes.has(group.get(e.id) ?? "")), (e) => e.id)
+    expect(Array.sort(Array.filter(features, (id) => !shown.includes(id)), String.Order))
+      .toEqual(Array.sort(sheetsOnly, String.Order))
   })
 })
 
 describe("Getting started", () => {
   const doc = docOf("getting-started")
   const code = (id: string): string => {
-    const b = doc.blocks.find((x) => x.id === id)
+    const b = Option.getOrUndefined(Array.findFirst(doc.blocks, (x) => x.id === id))
     if (b?._tag !== "code") throw new Error(`no code block ${id}`)
     return b.code
   }
@@ -108,40 +112,44 @@ describe("Getting started", () => {
     expect(schema.forAgents).toHaveProperty("schema")
   })
 
-  it("draws a type the library has with no Part anywhere", async () => {
-    expect(read(start.draw)).not.toMatch(/effect-diagram\/Part"/)
-    expect(await Effect.runPromise(draw.svg)).toMatch(/^<svg /)
-  })
+  it.effect("draws a type the library has with no Part anywhere", () =>
+    Effect.gen(function*() {
+      expect(read(start.draw)).not.toMatch(/effect-diagram\/Part"/)
+      expect(yield* draw.svg).toMatch(/^<svg /)
+    }))
 })
 
 describe("Check and fix", () => {
   const prose = proseOf(docOf("check-and-fix"))
 
-  it("asks four questions of a text with a mistake, and the prose gives their answers", async () => {
-    expect(Result.isFailure(mistakes.checked)).toBe(true)
+  it.effect("asks four questions of a text with a mistake, and the prose gives their answers", () =>
+    Effect.gen(function*() {
+      expect(Result.isFailure(mistakes.checked)).toBe(true)
 
-    expect(mistakes.problems).toHaveLength(1)
-    const [problem] = mistakes.problems
-    expect(problem?.code).toBe("dangling-ref")
-    expect(problem?.at).toBe("/edges/write->chek/to")
-    expect(prose).toContain("`dangling-ref` at `/edges/write->chek/to`")
-    const fix = problem?.fix?.[0]?.description ?? ""
-    expect(fix).toBe("retargets chek to check, the nearest id")
-    expect(prose).toContain(`"${fix}"`)
+      expect(mistakes.problems).toHaveLength(1)
+      const [problem] = mistakes.problems
+      expect(problem?.code).toBe("dangling-ref")
+      expect(problem?.at).toBe("/edges/write->chek/to")
+      expect(prose).toContain("`dangling-ref` at `/edges/write->chek/to`")
+      const fix = problem?.fix?.[0]?.description ?? ""
+      expect(fix).toBe("retargets chek to check, the nearest id")
+      expect(prose).toContain(`"${fix}"`)
 
-    const drawn = await Effect.runPromise(mistakes.drawn)
-    expect(drawn.problems.map((p) => p.code)).toEqual(["dangling-ref"])
-    expect(partsOf(drawn.scene)).toEqual(["nodes/write", "nodes/check"])
+      const drawn = yield* mistakes.drawn
+      expect(Array.map(drawn.problems, (p) => p.code)).toEqual(["dangling-ref"])
+      expect(partsOf(drawn.scene)).toEqual(["nodes/write", "nodes/check"])
 
-    // Salvage removed the edge; it did not retarget it, which is the problem's fix, for a person or an agent.
-    expect(mistakes.repaired.applied).toEqual([{ op: "remove", path: "/edges/write->chek" }])
-    expect(mistakes.repaired.model).toMatchObject({ edges: [] })
-    expect(prose).toContain("it removed the edge to `chek`")
-  })
+      // Salvage removed the edge; it did not retarget it, which is the problem's fix, for a person or an agent.
+      expect(mistakes.repaired.applied).toEqual([{ op: "remove", path: "/edges/write->chek" }])
+      expect(mistakes.repaired.model).toMatchObject({ edges: [] })
+      expect(prose).toContain("it removed the edge to `chek`")
+    }))
 
   it("counts the codes it lists, and lists every one", () => {
     expect(prose).toContain(`the library's own ${Problem.codes.length} codes`)
-    expect(prose).toContain(`${Problem.codes.filter((c) => c.fix !== undefined).length} of these codes also come`)
+    expect(prose).toContain(
+      `${Array.filter(Problem.codes, (c) => c.fix !== undefined).length} of these codes also come`
+    )
     for (const c of Problem.codes) expect(prose).toContain(`- \`${c.code}\`: ${c.summary}`)
   })
 })

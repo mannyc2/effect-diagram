@@ -9,8 +9,11 @@ import type * as Drag from "effect-diagram/Drag"
 import * as Text from "effect-diagram/Text"
 import { BoardView } from "effect-diagram/ui"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import type { Renderer } from "effect/ui"
 import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 import { each } from "./each.ts"
@@ -18,7 +21,7 @@ import { each } from "./each.ts"
 /** What the server and the browser both build the board from: it rides in `<script id="<place>-props">`. */
 export const Props = Schema.Struct({ model: Schema.Unknown, width: Schema.Finite, label: Schema.String })
 export type Props = typeof Props.Type
-const decodeProps = Schema.decodeUnknownSync(Schema.fromJsonString(Props))
+const decodeProps = Schema.decodeResult(Schema.fromJsonString(Props))
 
 /** A page's own board (an example's board island): the model it starts from and the page's drags, from the props. */
 export type Own = (props: Props) => { readonly props: Props; readonly drag: Drag.Override<any> }
@@ -41,18 +44,23 @@ export const render = (key: string, diagram: Diagram.Any, props: Props, drag?: D
     return yield* HtmlServer.renderToHtml(pageFor(board, props.label), {}, { budget: 0, key, static: true })
   }).pipe(Effect.scoped)
 
-const encodePropsJson = Schema.encodeSync(Schema.fromJsonString(Props))
+const encodePropsJson = Schema.encodeResult(Schema.fromJsonString(Props))
 
 /** Encodes the props for their script, escaping `<` and JS line separators so `</script>` cannot break out. */
 export const encodeProps = (props: Props): string =>
-  encodePropsJson(props).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")
+  pipe(
+    Result.getOrThrow(encodePropsJson(props)),
+    String.replace(/</g, "\\u003c"),
+    String.replace(/\u2028/g, "\\u2028"),
+    String.replace(/\u2029/g, "\\u2029")
+  )
 
 /** Hydrates every board on the page from its own props script; a page's own board through `own`. */
 export const hydrateAll = (diagram: Diagram.Any, own?: Own): void =>
   each("Board", (place, state) => {
     const text = document.getElementById(`${place.id}-props`)?.textContent
     if (text === null || text === undefined) return
-    const props = decodeProps(text)
+    const props = Result.getOrThrow(decodeProps(text))
     const mine = own?.(props)
     hydrate(diagram, mine?.props ?? props, mine?.drag)(place, state)
   })

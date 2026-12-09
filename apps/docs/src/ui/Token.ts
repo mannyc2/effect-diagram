@@ -3,6 +3,7 @@
  * type, a length, a corner, a shadow, a motion), its name, its value and what it is for. The specimen reads the
  * property, so it shows what the stylesheet holds, not a copy.
  */
+import * as String from "effect/String"
 import type { Html } from "effect/ui/html"
 import { define } from "./Design.ts"
 
@@ -28,9 +29,9 @@ const paint = ({ dark, kind, light, name }: TokenProps): string => {
     case "colour":
       return `--token-light:${light ?? `var(${name})`};--token-dark:${dark ?? light ?? `var(${name})`}`
     case "type":
-      return `--token-var:var(${name});--token-tracking:var(${name.replace("--type-", "--tracking-")})`
+      return `--token-var:var(${name});--token-tracking:var(${String.replace(name, "--type-", "--tracking-")})`
     case "motion":
-      return name.startsWith("--ease-")
+      return String.startsWith(name, "--ease-")
         ? `--token-duration:var(--duration-3);--token-ease:var(${name})`
         : `--token-duration:var(${name});--token-ease:var(--ease-out)`
     default:

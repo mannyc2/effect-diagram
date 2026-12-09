@@ -1,4 +1,7 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -15,7 +18,7 @@ const { data, value } = dataJson(
 type Dir = { readonly name: string; readonly dirs: Map<string, Dir>; files: number }
 const top: Dir = { name: "src", dirs: new Map(), files: 0 }
 for (const m of value.modules) {
-  const parts = m.module.split("/")
+  const parts = String.split(m.module, "/")
   let at = top
   for (const p of parts.slice(0, -1)) {
     const next = at.dirs.get(p) ?? { name: p, dirs: new Map(), files: 0 }
@@ -26,12 +29,14 @@ for (const m of value.modules) {
 }
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
 const lines = (d: Dir, depth: number): ReadonlyArray<string> =>
-  [...d.dirs.values()].sort((a, b) => a.name.localeCompare(b.name)).flatMap((sub) => [
-    `${"  ".repeat(depth)}${sub.name}/${sub.files > 0 ? ` ## ${plural(sub.files, "module")}` : ""}`,
+  Array.flatMap([...d.dirs.values()].sort((a, b) => String.localeCompare(a.name, b.name)), (sub) => [
+    `${String.repeat("  ", depth)}${sub.name}/${sub.files > 0 ? ` ## ${plural(sub.files, "module")}` : ""}`,
     ...lines(sub, depth + 1)
   ])
-const files = value.modules.filter((m) => !m.module.includes("/")).sort((a, b) => a.module.localeCompare(b.module))
-const count = (d: Dir): number => 1 + [...d.dirs.values()].reduce((n, s) => n + count(s), 0)
+const files = Array.filter(value.modules, (m) => !String.includes(m.module, "/")).sort((a, b) =>
+  String.localeCompare(a.module, b.module)
+)
+const count = (d: Dir): number => 1 + Number.sumAll(Array.map([...d.dirs.values()], count))
 
 export default Example.make({
   id: "treeview-effect-package",
@@ -52,10 +57,10 @@ export default Example.make({
   } rows: a long tree that stays one column wide on any screen.`,
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "treeView-beta",
     "  src/",
     ...lines(top, 2),
-    ...files.map((m) => `    ${m.module}.ts ## ${plural(m.exports, "export")}`)
-  ].join("\n")
+    ...Array.map(files, (m) => `    ${m.module}.ts ## ${plural(m.exports, "export")}`)
+  ], "\n")
 })

@@ -1,6 +1,6 @@
 /**
  * Drawings that fit: forms instead of shrinking, words in any script, drawings longer than the screen, zoom on a
- * board, and edits drawn near the drawing before them. Every example's code runs in test/code.test.ts.
+ * board, and edits drawn near the drawing before them. Every example's code runs in test/code.
  */
 import { type Guide, page, section, shows, text } from "./guide.ts"
 

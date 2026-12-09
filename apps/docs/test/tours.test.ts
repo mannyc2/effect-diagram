@@ -5,8 +5,13 @@
  * runs; and full and reduced playback leave each step with the character in the same place and end in the same
  * page state.
  */
-import { createHash } from "node:crypto"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it, layer } from "@effect/vitest"
+import * as Array from "effect/Array"
+import * as Digest from "effect/crypto/Digest"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { castKey } from "../src/character/castKey.ts"
 import * as Character from "../src/character/pages.ts"
 import * as Performer from "../src/character/Performer.ts"
@@ -15,13 +20,16 @@ import type { Tour } from "../src/character/Script.ts"
 import * as Shapes from "../src/character/Shapes.ts"
 import { gap, type Stage } from "../src/character/Stage.ts"
 import type { Check, State } from "../src/character/Verbs.ts"
+import { load } from "./load.ts"
 import { perform, type TourPage, tourPages } from "./tourPages.ts"
 
-const pages = await tourPages()
+const pages = await load(tourPages)
+const found = await load(Effect.forEach(pages, (p) => Character.castOf(p.facts), { concurrency: 1 }))
+const keys = await load(Character.tourKeys)
 const casts = new Map<string, Character.Cast>()
 beforeAll(() => {
   for (const p of pages) {
-    const cast = Character.castOf(p.facts)
+    const cast = Option.getOrUndefined(found[pages.indexOf(p)]!)
     if (cast !== undefined) casts.set(p.facts.key, cast)
   }
 })
@@ -33,7 +41,7 @@ const castFor = (p: TourPage): Character.Cast => {
 
 /** How far a check's mark is from where it must be, in px, on the drawn marks. */
 const miss = (c: Check, marks: ReadonlyArray<Shapes.Mark>, stage: Stage): number => {
-  const m = marks.find((x) => x.id === c.mark)
+  const m = Option.getOrUndefined(Array.findFirst(marks, (x) => x.id === c.mark))
   if (m === undefined) return Infinity
   const pts = Shapes.drawnPoints(m)
   const target = c.anchor === "" ? undefined : stage.target(c.anchor)
@@ -69,8 +77,8 @@ const offAnchor = (c: Check, stage: Stage): number => {
 /** How far drawn marks put the character from a state: its body, or each piece while it is split. */
 const stray = (marks: ReadonlyArray<Shapes.Mark>, end: State): number => {
   const spots = end.pieces.length > 0 ? end.pieces : [{ id: "ch-body", x: end.x, y: end.y }]
-  return Math.max(...spots.map((s) => {
-    const m = marks.find((x) => x.id === s.id)
+  return Number.ReducerMax.combineAll(Array.map(spots, (s) => {
+    const m = Option.getOrUndefined(Array.findFirst(marks, (x) => x.id === s.id))
     if (m === undefined) return Infinity
     const c = Shapes.centreOf(m)
     return Math.hypot(c.x - s.x, c.y - s.y)
@@ -79,26 +87,31 @@ const stray = (marks: ReadonlyArray<Shapes.Mark>, end: State): number => {
 
 /** The page as a tour leaves it: the parts still hidden (a block building with parts not yet shown). */
 const hidden = (touches: ReadonlyArray<{ readonly anchor: string; readonly cls: string }>): ReadonlyArray<string> => {
-  const building = new Set(touches.filter((t) => t.cls === "ch-building").map((t) => t.anchor))
-  const shown = new Set(touches.filter((t) => t.cls === "ch-shown").map((t) => t.anchor))
-  return [...shown, ...building].filter((a) => !shown.has(a) && building.has(a.split("#")[0]!) && a.includes("#"))
+  const building = new Set(Array.map(Array.filter(touches, (t) => t.cls === "ch-building"), (t) => t.anchor))
+  const shown = new Set(Array.map(Array.filter(touches, (t) => t.cls === "ch-shown"), (t) => t.anchor))
+  return Array.filter(
+    [...shown, ...building],
+    (a) => !shown.has(a) && building.has(String.split(a, "#")[0]) && String.includes(a, "#")
+  )
 }
 
 const stills = (p: TourPage, tour: Tour): string => {
   const { perf, stages } = perform(p.facts, castFor(p), tour)
   const out: Array<string> = []
   for (let t = 0; t <= perf.duration; t += 250) {
-    const stage = stages[perf.steps.findLastIndex((s) => s.start <= t)] ?? stages[0]!
+    const stage = stages[Option.getOrElse(Array.findLastIndex(perf.steps, (s) => s.start <= t), () => -1)] ?? stages[0]!
     out.push(Shapes.stillSvg(Performer.marksAt(perf, t), "ink", stage.width, stage.height))
   }
-  return out.join("\n")
+  return Array.join(out, "\n")
 }
 
+const utf8 = new TextEncoder()
+
 it("each tour file is named for its page's path, the name the character's chunk fetches the cast by", () => {
-  expect(pages.map((p) => castKey(p.facts.path))).toEqual(Character.tourKeys())
+  expect(Array.map(pages, (p) => castKey(p.facts.path))).toEqual(keys)
 })
 
-describe.each(pages.map((p) => [p.facts.key, p] as const))("the tours of %s", (_, p) => {
+describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of %s", (_, p) => {
   it("decode, and name only anchors its markup has", () => {
     const cast = castFor(p)
     expect(cast.tours.length).toBeGreaterThanOrEqual(1)
@@ -108,7 +121,7 @@ describe.each(pages.map((p) => [p.facts.key, p] as const))("the tours of %s", (_
   it("arrive within 2 px of each anchor at each step's arrival, on the drawn marks", () => {
     for (const tour of castFor(p).tours) {
       const { perf, stages } = perform(p.facts, castFor(p), tour)
-      perf.steps.forEach((s, i) => {
+      Array.forEach(perf.steps, (s, i) => {
         const stage = stages[i]!
         for (const c of s.played.checks) {
           const at = s.start + s.played.arrive
@@ -123,9 +136,17 @@ describe.each(pages.map((p) => [p.facts.key, p] as const))("the tours of %s", (_
     }
   })
 
-  it("draw byte-identical stills at fixed times on two runs", () => {
-    const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16)
-    for (const tour of castFor(p).tours) expect(hash(stills(p, tour)), tour.id).toBe(hash(stills(p, tour)))
+  layer(Digest.layerWebCrypto)((it) => {
+    it.effect("draw byte-identical stills at fixed times on two runs", () =>
+      Effect.gen(function*() {
+        const digest = yield* Digest.Digest
+        const hash = (text: string) =>
+          Effect.map(digest.digestHex(Digest.sha256, utf8.encode(text)), (hex) => String.slice(hex, 0, 16))
+        for (const tour of castFor(p).tours) {
+          const first = yield* hash(stills(p, tour))
+          expect(yield* hash(stills(p, tour)), tour.id).toBe(first)
+        }
+      }))
   })
 
   it("end in the same page state and place in full and reduced motion", () => {
@@ -135,7 +156,7 @@ describe.each(pages.map((p) => [p.facts.key, p] as const))("the tours of %s", (_
       // form: the reduced form's marks at the step's last moment within 2 px of it (the full form's arrival is the
       // test above). The rest after the last step draws the end state in both forms, so the tour's end alone
       // would not show a reduced form that lands elsewhere.
-      perf.steps.forEach((s, i) => {
+      Array.forEach(perf.steps, (s, i) => {
         const last = s.start + (s.cut ?? s.played.duration) - 0.5
         expect(stray(Performer.marksAt(perf, last, true), s.played.end), `${tour.id} step ${i} (${s.step._tag})`)
           .toBeLessThanOrEqual(2)
@@ -145,7 +166,14 @@ describe.each(pages.map((p) => [p.facts.key, p] as const))("the tours of %s", (_
       expect(hidden(a), tour.id).toEqual([])
       expect(hidden(b), tour.id).toEqual([])
       const pressed = (ts: typeof a) =>
-        [...new Set(ts.filter((t) => t.cls !== "ch-shown" && t.cls !== "ch-building").map((t) => t.anchor))].sort()
+        Array.sort(
+          [
+            ...new Set(
+              Array.map(Array.filter(ts, (t) => t.cls !== "ch-shown" && t.cls !== "ch-building"), (t) => t.anchor)
+            )
+          ],
+          String.Order
+        )
       expect(pressed(b), tour.id).toEqual(pressed(a))
     }
   })

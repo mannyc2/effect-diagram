@@ -6,23 +6,34 @@
 // Here the step runs over this site's own flowcharts, each written to a file the CLI reads: Mermaid as it is, YAML
 // as JSON (`{type, model}`), since the CLI reads JSON, Mermaid and the line form. In this repository the bin runs
 // from its source, which is what `bun --conditions=@effect-diagram/source` asks for.
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Schema from "effect/Schema"
-import { spawnSync } from "node:child_process"
-import { writeFileSync } from "node:fs"
-import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { prepareExample } from "../../src/draw.ts"
 import type { Example } from "../../src/Example.ts"
 
 const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
-const json = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
+const json = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 
 /** Each example written as a file in `dir` and checked there, with the exit status the CI step would see. */
-export const checkAll = (dir: string, examples: ReadonlyArray<Example>) =>
-  examples.map((e) => {
-    const file = e.format === "mermaid" ? `${e.id}.mmd` : `${e.id}.json`
-    const text = e.format === "mermaid" ? e.text : json({ type: e.types[0], model: prepareExample(e).model })
-    writeFileSync(join(dir, file), text)
-    const run = spawnSync("bun", ["--conditions=@effect-diagram/source", bin, "check", file], { cwd: dir })
-    return { id: e.id, file, status: run.status }
-  })
+export const checkAll = Effect.fn("docs/cli-check-in-ci/checkAll")(
+  function*(dir: string, examples: ReadonlyArray<Example>) {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    return yield* Effect.forEach(examples, (e) =>
+      Effect.gen(function*() {
+        const file = e.format === "mermaid" ? `${e.id}.mmd` : `${e.id}.json`
+        const text = e.format === "mermaid" ? e.text : yield* json({ type: e.types[0], model: prepareExample(e).model })
+        yield* fs.writeFileString(path.join(dir, file), text)
+        const status = yield* spawner.exitCode(
+          ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${bin} check ${file}`
+        )
+        return { id: e.id, file, status }
+      }), { concurrency: 1 })
+  }
+)

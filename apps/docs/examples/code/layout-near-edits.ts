@@ -5,16 +5,21 @@
 import * as Motion from "effect-diagram/Motion"
 import type * as Scene from "effect-diagram/Scene"
 import type { Model_ } from "effect-diagram/types/flowchart"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import { at, prepare } from "../../src/draw.ts"
 import reuse from "../flowchart-http-cache-reuse.ts"
 import { edits } from "../layout-near-edits.ts"
 
-const texts = [reuse.text, ...edits.map((e) => e.text)].map((text) => prepare("mermaid", text, "flowchart"))
+const texts = Array.map(
+  [reuse.text, ...Array.map(edits, (e) => e.text)],
+  (text) => prepare("mermaid", text, "flowchart")
+)
 
 /** The six texts at a width: each drawn fresh, and each drawn from the drawing before it. */
 const drawn = (width: number) => {
-  const fresh = texts.map((p) => at(p, width).scene)
-  const near = texts.slice(1).reduce((done, p) => [...done, at(p, width, done.at(-1)).scene], fresh.slice(0, 1))
+  const fresh = Array.map(texts, (p) => at(p, width).scene)
+  const near = Array.reduce(texts.slice(1), fresh.slice(0, 1), (done, p) => [...done, at(p, width, done.at(-1)).scene])
   return { width, fresh, near }
 }
 export const wide = drawn(1440)
@@ -23,12 +28,12 @@ export const narrow = drawn(390)
 /** The nodes edit `k` (1 to 5) leaves alone: in the text before it and after, with the same label and shape. */
 export const untouched = (k: number): ReadonlyArray<string> => {
   const nodes = (i: number) => (texts[i]?.checked as Model_ | undefined)?.nodes ?? []
-  const before = new Map(nodes(k - 1).map((n) => [n.id, n]))
+  const before = new Map(Array.map(nodes(k - 1), (n) => [n.id, n]))
   const same = (n: Model_["nodes"][number]) => {
     const was = before.get(n.id)
     return was !== undefined && was.label === n.label && was.shape === n.shape
   }
-  return nodes(k).filter(same).map((n) => `nodes/${n.id}`)
+  return Array.map(Array.filter(nodes(k), same), (n) => `nodes/${n.id}`)
 }
 
 /** How far a node moved on screen from one scene to the next. */
@@ -39,7 +44,7 @@ const moved = (a: Scene.Scene | undefined, b: Scene.Scene | undefined, part: str
 }
 
 const median = (xs: ReadonlyArray<number>): number => {
-  const s = [...xs].sort((x, y) => x - y)
+  const s = Array.sort(xs, Number.Order)
   const h = s.length >> 1
   return s.length % 2 === 1 ? s[h] ?? NaN : ((s[h - 1] ?? NaN) + (s[h] ?? NaN)) / 2
 }
@@ -47,8 +52,11 @@ const median = (xs: ReadonlyArray<number>): number => {
 /** The moves of the nodes each edit leaves alone, over the five edits: drawn fresh, and drawn near. */
 export const moves = (d: typeof wide) => {
   const way = (scenes: ReadonlyArray<Scene.Scene>) => {
-    const ds = edits.flatMap((_, i) => untouched(i + 1).map((part) => moved(scenes[i], scenes[i + 1], part)))
-    return { median: median(ds), largest: Math.max(...ds), count: ds.length }
+    const ds = Array.flatMap(
+      edits,
+      (_, i) => Array.map(untouched(i + 1), (part) => moved(scenes[i], scenes[i + 1], part))
+    )
+    return { median: median(ds), largest: Number.ReducerMax.combineAll(ds), count: ds.length }
   }
   return { fresh: way(d.fresh), near: way(d.near) }
 }

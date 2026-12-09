@@ -4,7 +4,10 @@
  * loads, so a bad entry fails the import and the type check, and the text it draws. The gallery, the search index,
  * the `.md` twins and the test runner all read this one value. README.md is the authoring guide.
  */
+import * as Array from "effect/Array"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { formats } from "./formats.ts"
 import { isKey, keys } from "./keys.ts"
 
@@ -81,7 +84,9 @@ export const custom = "custom"
 export const ownTypeName = "A type of its own"
 export const ownTypeHref = "/guides/own-type"
 const TypeKey = Schema.String.check(
-  Schema.makeFilter((s: string) => isKey(s) || s === custom || `not one of the 33 types (${keys.join(", ")}) or custom`)
+  Schema.makeFilter((s: string) =>
+    isKey(s) || s === custom || `not one of the 33 types (${Array.join(keys, ", ")}) or custom`
+  )
 )
 
 /** The metadata every example carries: the catalog's fields. */
@@ -116,7 +121,7 @@ export const Body = Schema.Struct({
   look: Schema.optionalKey(Schema.Unknown),
   /**
    * The code that uses what the example is about (a morph, the CLI, an agent's session): a file under
-   * `examples/code`, shown whole on the sheet and run by `test/code.test.ts`.
+   * `examples/code`, shown whole on the sheet and run by its concern's file in `test/code`.
    */
   code: Schema.optionalKey(Schema.Struct({ file: Schema.String, text: Schema.String })),
   /** The example's own type, when its first type is `custom`: a `Diagram.make` value that draws its JSON text. */
@@ -153,19 +158,24 @@ export const dataLines = 40
 
 /** The first `dataLines` lines of a data file, and how many lines follow them. */
 export const dataHead = (text: string): { readonly head: string; readonly more: number } => {
-  const lines = text.replace(/\n$/, "").split("\n")
-  return { head: lines.slice(0, dataLines).join("\n"), more: Math.max(0, lines.length - dataLines) }
+  const lines = String.split(String.replace(text, /\n$/, ""), "\n")
+  return { head: Array.join(lines.slice(0, dataLines), "\n"), more: Math.max(0, lines.length - dataLines) }
 }
+
+const encodeJson = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown, { space: 2 }))
+
+/** A JSON example's text: the value written as JSON, two spaces deep (`text: Example.json({ ... })`). */
+export const json = (value: unknown): string => Result.getOrThrow(encodeJson(value))
 
 /** Decodes an example when its file loads: a field that fails throws here, naming the example. */
 export const make = (input: Example): Example => {
   const decoded = Schema.decodeExit(Example)(input)
   if (decoded._tag === "Success") return decoded.value
-  throw new Error(`example ${String(input.id)}: ${String(decoded.cause)}`)
+  throw new Error(`example ${globalThis.String(input.id)}: ${globalThis.String(decoded.cause)}`)
 }
 
 /** The type key of a catalog row's type name (`git` is gitgraph's), or undefined for `all`, `any` and the like. */
 export const typeKey = (name: string): string | undefined => {
-  const k = name === "git" ? "gitgraph" : name === "quadrantChart" ? "quadrant" : name.toLowerCase()
+  const k = name === "git" ? "gitgraph" : name === "quadrantChart" ? "quadrant" : String.toLowerCase(name)
   return isKey(k) ? k : undefined
 }

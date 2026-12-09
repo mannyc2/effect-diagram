@@ -14,6 +14,7 @@
 import type * as Mermaid from "effect-diagram/Mermaid"
 import type * as Scene from "effect-diagram/Scene"
 import { Responsive } from "effect-diagram/ui"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { Command, Route, Router, UiSchema } from "effect/ui"
@@ -85,12 +86,16 @@ const have: Partial<Record<Key, Mermaid.Codec<any>>> = {}
 const load = (want: ReadonlyArray<Key>): Promise<void> => {
   const l = loaders
   if (l === undefined) return Promise.reject(new Error("the playground has no loaders"))
-  const types = want.map((k) => (have[k] === undefined ? l.types[k]().then((m) => (have[k] = m.codec)) : undefined))
+  const types = Array.map(
+    want,
+    (k) => (have[k] === undefined ? l.types[k]().then((m) => (have[k] = m.codec)) : undefined)
+  )
   return Promise.all([(reader === undefined ? l.read() : Promise.resolve(reader)).then((m) => (reader = m)), ...types])
     .then(() => undefined)
 }
 
-const ready = (want: ReadonlyArray<Key>): boolean => reader !== undefined && want.every((k) => have[k] !== undefined)
+const ready = (want: ReadonlyArray<Key>): boolean =>
+  reader !== undefined && Array.every(want, (k) => have[k] !== undefined)
 
 const Load = Command.make(
   "PlayLoad",
@@ -126,7 +131,8 @@ const wantOf = (props: Props, route: PlayRoute): ReadonlyArray<Key> => {
 }
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- the build wrote each from a drawn Scene
-const scenesOf = (first: Props["first"]) => first.forms.map((f) => ({ from: f.from, scene: f.scene as Scene.Scene }))
+const scenesOf = (first: Props["first"]) =>
+  Array.map(first.forms, (f) => ({ from: f.from, scene: f.scene as Scene.Scene }))
 
 let last: Out | undefined
 
@@ -183,7 +189,7 @@ export const Play = Html.component({
       : model.failed
       ? { format: a.format ?? "mermaid", problems: [], nothing: "Nothing drawn: its reader did not load." }
       : last ?? firstOut
-    const errors = out.problems.filter((p) => p.severity === "error").length
+    const errors = Array.filter(out.problems, (p) => p.severity === "error").length
     return h.div.attrs({ class: "play" }).children(
       h.div.attrs({ class: "editor" }).children(
         h.div.attrs({ class: "controls" }).children(
@@ -191,19 +197,19 @@ export const Play = Html.component({
             .on("change", ({ value }) => PlayMessage.PickedFormat({ format: value }))
             .children(
               h.option.attr("value", "").children(`${formatNames[out.format]}, by its first line`),
-              ...formats.map((f) => h.option.key(f).attr("value", f).children(formatNames[f]))
+              ...Array.map(formats, (f) => h.option.key(f).attr("value", f).children(formatNames[f]))
             ),
           h.select.attrs({ "aria-label": "Type of a JSON or YAML text" }).value(s.type ?? "")
             .on("change", ({ value }) => PlayMessage.PickedType({ type: value }))
             .children(
               h.option.attr("value", "").children("Type from the text"),
-              ...keys.map((k) => h.option.key(k).attr("value", k).children(types[k].name))
+              ...Array.map(keys, (k) => h.option.key(k).attr("value", k).children(types[k].name))
             ),
           h.select.attrs({ "aria-label": "Start from a type's example" }).value("")
             .on("change", ({ value }) => PlayMessage.PickedStart({ type: value }))
             .children(
               h.option.attr("value", "").children("Start from a type's example"),
-              ...keys.map((k) => h.option.key(k).attr("value", k).children(types[k].name))
+              ...Array.map(keys, (k) => h.option.key(k).attr("value", k).children(types[k].name))
             )
         ),
         h.textarea.attrs({
@@ -230,13 +236,15 @@ export const Play = Html.component({
               }`
           ),
           h.ul(
-            ...out.problems.slice(0, 40).map((p, i) =>
-              h.li.key(`${i}`).attrs({ class: `sev-${p.severity}` }).children(
-                h.code(p.code),
-                ` ${p.at === "" ? "" : `${p.at}: `}${p.message}`,
-                p.line === undefined ? "" : ` (line ${p.line})`,
-                p.fix === undefined ? "" : ` Fix: ${p.fix}.`
-              )
+            ...Array.map(
+              out.problems.slice(0, 40),
+              (p, i) =>
+                h.li.key(`${i}`).attrs({ class: `sev-${p.severity}` }).children(
+                  h.code(p.code),
+                  ` ${p.at === "" ? "" : `${p.at}: `}${p.message}`,
+                  p.line === undefined ? "" : ` (line ${p.line})`,
+                  p.fix === undefined ? "" : ` Fix: ${p.fix}.`
+                )
             )
           )
         )

@@ -159,6 +159,8 @@
       // whole once it is clean, and the types join a type at a time (the layers test checks); phase 5 puts the whole
       // library on these rules and drops the list.
       "files": [
+        // docs (phase 5g.2b)
+        "apps/docs/{src,scripts,test,examples,guides}/**/*.ts",
         // doc (phase 3.1)
         "packages/effect-diagram/src/{Part,Problem,Patch,Data,GraphView,Kernel,Digest}.ts",
         "packages/effect-diagram/src/internal/model/{check,keys,partTypes,patch,problem}.ts",

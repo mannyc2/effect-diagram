@@ -2,6 +2,7 @@
  * The top of a page: its title, a sentence or two under it, and what to do next. `home` is the homepage's, set in
  * the display size; `page` heads any other page. Nothing sits beside it.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { Button, type ButtonProps, Buttons } from "./Button.ts"
 import { define } from "./Design.ts"
@@ -20,7 +21,7 @@ export const Hero = <M>(h: Html.H<M>, { actions = [], lede, size = "page", title
     h.h1.attrs({ class: "hero-title" }).children(title),
     h.p.attrs({ class: "hero-lede" }).children(lede),
     actions.length === 0 ? null : h.div.attrs({ class: "hero-actions" }).children(
-      Buttons(h).children(...actions.map((a) => Button(h, a)))
+      Buttons(h).children(...Array.map(actions, (a) => Button(h, a)))
     )
   )
 

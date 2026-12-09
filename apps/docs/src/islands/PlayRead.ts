@@ -5,6 +5,8 @@
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Problem from "effect-diagram/Problem"
 import { Figure } from "effect-diagram/ui"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import type { Format } from "../Example.ts"
 import { keys } from "../keys.ts"
@@ -21,7 +23,7 @@ export const shown = (p: Problem.Problem): Shown => ({
   ...(p.span === undefined ? {} : { line: p.span.line }),
   ...(p.fix === undefined || p.fix.length === 0
     ? {}
-    : { fix: p.fix.map((op) => op.description ?? `${op.op} ${op.path}`).join("; ") })
+    : { fix: Array.join(Array.map(p.fix, (op) => op.description ?? `${op.op} ${op.path}`), "; ") })
 })
 
 let last: { readonly key: string; readonly out: Out } | undefined
@@ -31,7 +33,7 @@ const named = new WeakMap<object, Readonly<Record<Key, string>>>()
 const namesOf = (types: Readonly<Record<Key, { readonly name: string }>>): Readonly<Record<Key, string>> => {
   const known = named.get(types)
   if (known !== undefined) return known
-  const names = Object.fromEntries(keys.map((k) => [k, types[k].name])) as Record<Key, string>
+  const names = Record.fromEntries(Array.map(keys, (k) => [k, types[k].name])) as Record<Key, string>
   named.set(types, names)
   return names
 }
@@ -53,13 +55,13 @@ export const outcome = (
   const f = format ?? r.detect(text)
   const read = r.read(f, text, type)
   const out: Out = Result.isFailure(read)
-    ? { format: f, problems: read.failure.map(shown) }
+    ? { format: f, problems: Array.map(read.failure, shown) }
     : (() => {
       const { diagram, model, problems } = read.success
       const salvaged = Diagram.salvage(diagram)(model)
       return {
         format: f,
-        problems: [...problems, ...salvaged.problems].map(shown),
+        problems: Array.map([...problems, ...salvaged.problems], shown),
         draw: (h) => Figure(h, diagram, salvaged.model, { scheme: "auto" })
       }
     })()

@@ -6,16 +6,22 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Patch from "effect-diagram/Patch"
 import { ErDiagram } from "effect-diagram/types/er"
 import { mermaid } from "effect-diagram/types/er/mermaid"
+import * as Array from "effect/Array"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import osm from "../er-osm-elements.ts"
 
-const json = Schema.encodeSync(Data.codec(ErDiagram, "json"))(Schema.decodeSync(mermaid.codec)(osm.text))
+const json = Schema.decodeResult(mermaid.codec)(osm.text).pipe(
+  Result.flatMap(Schema.encodeResult(Data.codec(ErDiagram, "json"))),
+  Result.getOrThrow
+)
 const field = `"name": "lat"`
-if (!json.includes(field)) throw new Error(`er-osm-elements no longer has ${field}`)
+if (!String.includes(json, field)) throw new Error(`er-osm-elements no longer has ${field}`)
 
 /** The model as JSON, lat's name misspelt: the example's text. */
-export const text = json.replace(field, `"nmae": "lat"`)
-const input: unknown = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(text)
+export const text = String.replace(json, field, `"nmae": "lat"`)
+const input: unknown = Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(text))
 
 /** What the Schema alone says: one error, its path in the message. */
 export const decoded = Schema.decodeUnknownResult(ErDiagram)(input)
@@ -24,4 +30,4 @@ export const decoded = Schema.decodeUnknownResult(ErDiagram)(input)
 export const problems = Diagram.problems(ErDiagram)(input)
 
 /** The input with every fix applied, checked again. */
-export const fixed = Patch.applyUnknown(ErDiagram)(input, problems.flatMap((p) => p.fix ?? []))
+export const fixed = Patch.applyUnknown(ErDiagram)(input, Array.flatMap(problems, (p) => p.fix ?? []))

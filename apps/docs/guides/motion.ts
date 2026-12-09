@@ -1,7 +1,7 @@
 /**
  * Motion: an edit played, the same change with less motion, one diagram becoming another, a model drawn as it
  * streams in, and a score played by a scroll or written as a video's frames. Every example's code runs in
- * test/code.test.ts.
+ * test/code.
  */
 import { type Guide, page, section, shows, text } from "./guide.ts"
 

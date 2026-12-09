@@ -10,6 +10,9 @@
  * can look a way /design does not show. A finite prop that is content rather than a look, such as the type of a
  * card's drawing, is named in `data` instead, and /design draws it once.
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 
@@ -104,10 +107,12 @@ export interface Spec {
 }
 
 /** `ExampleCard` as `example-card`. */
-export const kebab = (name: string): string => name.replace(/(?<=[a-z0-9])(?=[A-Z])/g, "-").toLowerCase()
+export const kebab = (name: string): string => String.toLowerCase(String.replace(name, /(?<=[a-z0-9])(?=[A-Z])/g, "-"))
 
 const typeOf = (values: ReadonlyArray<string | boolean>): string =>
-  values.every((v) => typeof v === "boolean") ? "boolean" : values.map((v) => `"${String(v)}"`).join(" | ")
+  Array.every(values, (v) => typeof v === "boolean")
+    ? "boolean"
+    : Array.join(Array.map(values, (v) => `"${globalThis.String(v)}"`), " | ")
 
 /**
  * A spec for a component with props `P`: `define<ButtonProps>()({ ... })`. The second call infers the variants'
@@ -120,7 +125,7 @@ export const define = <P>() =>
   // The registry holds every spec alike: the lists are string literals and booleans, the props their docs.
   // oxlint-disable-next-line typescript/consistent-type-assertions -- Lists<P, D> holds only finite props' values
   const lists = input.variants as unknown as Readonly<Record<string, ReadonlyArray<string | boolean>>>
-  const variants = Object.entries(lists).map(([prop, values]) => ({ prop, values }))
+  const variants = Array.map(Record.toEntries(lists), ([prop, values]) => ({ prop, values }))
   const docs: Readonly<Record<string, Prop>> = input.props
   return {
     name: input.name,
@@ -128,7 +133,7 @@ export const define = <P>() =>
     group: input.group,
     summary: input.summary,
     variants,
-    props: Object.entries(docs).map(([name, doc]) => ({
+    props: Array.map(Record.toEntries(docs), ([name, doc]) => ({
       ...doc,
       name,
       type: doc.type ?? typeOf(lists[name] ?? [])
@@ -143,4 +148,4 @@ export const define = <P>() =>
 
 /** The choice /design draws a component in when it shows something other than a variant: each variant's first. */
 export const firsts = (spec: Spec): Readonly<Record<string, string | boolean>> =>
-  Object.fromEntries(spec.variants.map((v) => [v.prop, v.values[0] ?? ""]))
+  Record.fromEntries(Array.map(spec.variants, (v) => [v.prop, v.values[0] ?? ""]))

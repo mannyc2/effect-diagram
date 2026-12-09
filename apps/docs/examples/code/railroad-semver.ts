@@ -5,10 +5,11 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import * as Patch from "effect-diagram/Patch"
 import { Railroad } from "effect-diagram/types/railroad"
 import { mermaid } from "effect-diagram/types/railroad/mermaid"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import semver from "../railroad-semver.ts"
 
-export const clean = Schema.decodeSync(mermaid.codec)(semver.text)
+export const clean = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(semver.text))
 export const cleanProblems = Diagram.problems(Railroad)(clean)
 
 /** Repeating `version-core` raises `duplicate-id` and offers a JSON Patch that renames the later rule. */

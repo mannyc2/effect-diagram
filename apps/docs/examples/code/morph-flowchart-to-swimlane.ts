@@ -2,6 +2,7 @@
 // `edges/<from>-><to>` in both drawings: `Motion.between` pairs them by part, and only the lanes are new.
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import { at, prepare } from "../../src/draw.ts"
 import { flow } from "../morph-flowchart-to-swimlane.ts"
 import lanes from "../swimlane-release.ts"
@@ -14,11 +15,7 @@ export const transition = Motion.between(from, to, { match: ["part"], duration: 
 
 /** The parts both drawings have, which the morph moves, and those only one has, which fade. */
 export const pairs = (a: Scene.Scene, b: Scene.Scene) => {
-  const was = Scene.parts(a).map((p) => p.part)
-  const now = Scene.parts(b).map((p) => p.part)
-  return {
-    kept: now.filter((p) => was.includes(p)),
-    came: now.filter((p) => !was.includes(p)),
-    went: was.filter((p) => !now.includes(p))
-  }
+  const was = Array.map(Scene.parts(a), (p) => p.part)
+  const now = Array.map(Scene.parts(b), (p) => p.part)
+  return { kept: Array.intersection(now, was), came: Array.difference(now, was), went: Array.difference(was, now) }
 }

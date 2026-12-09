@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -21,12 +23,13 @@ const { data, value } = dataJson(
 // "| Ordered List of [ Object | Link ]", which OrderedCollection's name says), under the types it extends. Object and
 // Link are disjoint: the vocabulary says so on both, and one note on Link says it here.
 const member = (p: { readonly name: string; readonly range: string }): string =>
-  `${p.name}: ${p.range.replace(/ \| Ordered List of .*$/, "")}`
-const notes = value.types.flatMap((t) =>
-  t.name === "Link" ? (t.disjointWith ?? []).map((d) => ({ for: t.name, text: `disjoint with ${d}` })) : []
+  `${p.name}: ${String.replace(p.range, / \| Ordered List of .*$/, "")}`
+const notes = Array.flatMap(
+  value.types,
+  (t) => t.name === "Link" ? Array.map(t.disjointWith ?? [], (d) => ({ for: t.name, text: `disjoint with ${d}` })) : []
 )
-// A YAML double-quoted scalar: a member holds `|` and `:`.
-const quote = (s: string): string => `"${s.replace(/[\\"]/g, (c) => `\\${c}`)}"`
+// A YAML double-quoted scalar: a member holds `|` and `:`. A `\` or `"` gets a `\` before it (`$&` is the match).
+const quote = (s: string): string => `"${String.replace(s, /[\\"]/g, "\\$&")}"`
 
 export default Example.make({
   id: "class-activitystreams",
@@ -45,16 +48,21 @@ export default Example.make({
     "The types every ActivityStreams document is built from: Object and Link, which nothing is both of; Activity and Collection on Object, IntransitiveActivity on Activity, the ordered and paged collections on Collection, each with the properties the vocabulary gives it and their ranges.",
   format: "yaml",
   data: [data],
-  text: [
+  text: Array.join([
     "title: ActivityStreams 2.0 core types",
     "classes:",
-    ...value.types.flatMap((t) => [
+    ...Array.flatMap(value.types, (t) => [
       `  - id: ${t.name}`,
-      ...(t.properties.length === 0 ? [] : ["    members:", ...t.properties.map((p) => `      - ${quote(member(p))}`)])
+      ...(t.properties.length === 0
+        ? []
+        : ["    members:", ...Array.map(t.properties, (p) => `      - ${quote(member(p))}`)])
     ]),
     "relations:",
-    ...value.types.flatMap((t) => (t.extends ?? []).map((e) => `  - { from: ${e}, to: ${t.name}, tail: triangle }`)),
+    ...Array.flatMap(
+      value.types,
+      (t) => Array.map(t.extends ?? [], (e) => `  - { from: ${e}, to: ${t.name}, tail: triangle }`)
+    ),
     "notes:",
-    ...notes.map((n, i) => `  - { id: n${i + 1}, for: ${n.for}, text: ${quote(n.text)} }`)
-  ].join("\n")
+    ...Array.map(notes, (n, i) => `  - { id: n${i + 1}, for: ${n.for}, text: ${quote(n.text)} }`)
+  ], "\n")
 })

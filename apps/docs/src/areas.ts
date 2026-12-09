@@ -3,6 +3,8 @@
  * every area's examples, and each area has a page of its own, `/examples/<slug>` (examplesPage.ts), under the tabs
  * that lead to the others. Every type is in exactly one area (test/examplesPage.test.ts).
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import type { Key } from "./keys.ts"
 
 /** A type of the 33, or `custom`: an example's type of its own. */
@@ -76,7 +78,7 @@ export const tabsId = "examples"
 
 /** The area a type is in. */
 export const areaOf = (type: TypeKey): Area => {
-  const area = areas.find((a) => a.types.includes(type))
-  if (area === undefined) throw new Error(`the ${type} type is in no area`)
-  return area
+  const area = Array.findFirst(areas, (a) => a.types.includes(type))
+  if (Option.isNone(area)) throw new Error(`the ${type} type is in no area`)
+  return area.value
 }

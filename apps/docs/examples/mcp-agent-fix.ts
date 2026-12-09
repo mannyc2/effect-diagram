@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code, dataJson } from "../src/files.ts"
 
@@ -20,7 +22,7 @@ const { data, value } = dataJson(
 const [checked, proposed, again, looked] = value.turns
 const first = checked.answer.problems[0]
 if (first === undefined || checked.answer.ok) throw new Error("the recorded session no longer finds a problem first")
-const quote = (s: string) => s.replace(/"/g, "'")
+const quote = (s: string) => String.replace(s, /"/g, "'")
 
 export default Example.make({
   id: "mcp-agent-fix",
@@ -37,7 +39,7 @@ export default Example.make({
   story:
     "check finds the edge to lasw and hands back its fix; the agent proposes that patch to the page, checks again and looks at the picture. No model is called: the session is recorded, and replaying it must answer the same.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "sequenceDiagram",
     "  participant agent as Agent",
     "  participant verbs as effect-diagram's verbs",
@@ -47,10 +49,10 @@ export default Example.make({
     "  agent->>page: propose the fix's patch",
     `  page-->>agent: ${proposed.answer.ok ? "kept" : "refused"}, now version ${proposed.answer.version}`,
     "  agent->>verbs: check again",
-    `  verbs-->>agent: ${again.answer.summary.replace(/^flowchart, /, "")}`,
+    `  verbs-->>agent: ${String.replace(again.answer.summary, /^flowchart, /, "")}`,
     "  agent->>verbs: draw it at 390 px",
     `  verbs-->>agent: ${looked.answer.png ? "a PNG, and the drawing in words" : "the drawing in words"}`
-  ].join("\n"),
+  ], "\n"),
   data: [data],
   code: code("mcp-agent-fix.ts")
 })

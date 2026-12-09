@@ -3,6 +3,7 @@
  * icon takes the colour and weight of the words beside it. Decorative: a button or link that holds one names itself
  * in words. The type icons are TypeIcon's.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { define } from "./Design.ts"
 
@@ -68,7 +69,7 @@ export const Icon = <M>(h: Html.H<M>, { name, size = "md" }: IconProps) =>
     "aria-hidden": "true",
     "data-size": size,
     "data-icon": name
-  }).children(...shapes[name].map((s) => shape(h, s)))
+  }).children(...Array.map(shapes[name], (s) => shape(h, s)))
 
 export const spec = define<IconProps>()({
   name: "Icon",

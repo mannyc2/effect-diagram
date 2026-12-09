@@ -4,10 +4,12 @@
 // answers are a recording: no model is called.
 import * as Diagram from "effect-diagram/Diagram"
 import { StateDiagram } from "effect-diagram/types/state"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { recordings } from "./genui-answers.ts"
 
-const parse = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown))
+const parse = (answer: string): unknown =>
+  Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(answer))
 export const [first = "", second = ""] = recordings.paste.answers
 
 /** What checking the first answer says: the reply that goes back to the model. */

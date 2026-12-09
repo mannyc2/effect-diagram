@@ -1,3 +1,6 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -24,16 +27,19 @@ const slices: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ["Biomass", ["Wood", "Landfill gas", "Municipal solid waste (biogenic)", "Other biomass waste"]],
   ["Other", ["Petroleum liquids", "Petroleum coke", "Other gases", "Geothermal", "Other sources"]]
 ]
-const left = value.rows.filter((r) => r.billionKWh < 0).map((r) => r.source)
-const placed = new Set(slices.flatMap(([, rows]) => rows))
-const unplaced = value.rows.filter((r) => r.billionKWh >= 0 && !placed.has(r.source)).map((r) => r.source)
-if (unplaced.length > 0) throw new Error(`EIA's table has rows no slice holds: ${unplaced.join(", ")}`)
-const kwh = (rows: ReadonlyArray<string>) =>
-  rows.reduce((n, s) => {
-    const row = value.rows.find((r) => r.source === s)
-    if (row === undefined) throw new Error(`EIA's table has no row ${s}`)
-    return n + row.billionKWh
-  }, 0)
+const left = Array.map(Array.filter(value.rows, (r) => r.billionKWh < 0), (r) => r.source)
+const placed = new Set(Array.flatMap(slices, ([, rows]) => rows))
+const unplaced = Array.map(
+  Array.filter(value.rows, (r) => r.billionKWh >= 0 && !placed.has(r.source)),
+  (r) => r.source
+)
+if (unplaced.length > 0) throw new Error(`EIA's table has rows no slice holds: ${Array.join(unplaced, ", ")}`)
+const row = (source: string) =>
+  Option.getOrThrowWith(
+    Array.findFirst(value.rows, (r) => r.source === source),
+    () => new Error(`EIA's table has no row ${source}`)
+  )
+const kwh = (rows: ReadonlyArray<string>) => Number.sumAll(Array.map(rows, (s) => row(s).billionKWh))
 
 // The colours of LLNL's energy flow chart (sankey-us-energy-flow), read from its pixels: one palette for both.
 const colours: Readonly<Record<string, string>> = {
@@ -64,21 +70,21 @@ export default Example.make({
   story: `Utility-scale generation for the latest year EIA's page lists, in billion kWh (${
     value.total.toLocaleString("en-US")
   } in all): gas makes more than nuclear and coal together. The look paints each source in the colours of LLNL's energy chart, and the library picks each share's ink against its slice in both schemes: dark on gas's pale blue, light on nuclear's red and coal's grey; the shares too thin for their slices stay in the legend. ${
-    left.join(" and ")
+    Array.join(left, " and ")
   } is left out: it uses more than it makes.`,
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "---",
     "look:",
     "  rules:",
-    ...slices.flatMap(([name]) => [
+    ...Array.flatMap(slices, ([name]) => [
       `    - when: { collection: slices, ids: ["${name}"] }`,
       `      set: { fill: "${colours[name]}" }`
     ]),
     "---",
     "pie showData",
     `  title Utility-scale generation, ${value.year} (billion kWh)`,
-    ...slices.map(([name, rows]) => `  "${name}" : ${kwh(rows)}`)
-  ].join("\n")
+    ...Array.map(slices, ([name, rows]) => `  "${name}" : ${kwh(rows)}`)
+  ], "\n")
 })

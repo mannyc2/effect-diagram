@@ -3,6 +3,7 @@
  * long page holds and goes to a part of it. It sits beside the page where there is room, held in view as the page
  * scrolls; where there is not, it is left out, and the headings are there to read.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { define } from "./Design.ts"
 import type { Link } from "./Navbar.ts"
@@ -16,7 +17,10 @@ export const Toc = <M>(h: Html.H<M>, { links }: TocProps) =>
   h.nav.attrs({ class: "toc", "aria-label": "On this page" }).children(
     h.p.attrs({ class: "toc-title" }).children("On this page"),
     h.ol.attrs({ class: "toc-list" }).children(
-      ...links.map((l) => h.li.key(l.href).children(h.a.attrs({ class: "toc-link", href: l.href }).children(l.label)))
+      ...Array.map(
+        links,
+        (l) => h.li.key(l.href).children(h.a.attrs({ class: "toc-link", href: l.href }).children(l.label))
+      )
     )
   )
 

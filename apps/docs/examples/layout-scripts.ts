@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // The six official languages of the United Nations, each named in itself as Unicode CLDR names it (a locale's name
@@ -27,9 +28,9 @@ export default Example.make({
   story:
     "The United Nations' six official languages, each named in itself: Arabic, written right to left, Chinese in Han characters, Russian in Cyrillic, and English, French and Spanish in Latin letters. Every label is measured in the look's font before layout, so each box is sized for its own script; Geist has no Arabic or Han letters, so those two are measured with the built-in tables' widths for them.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "mindmap",
     "  root((The UN's official languages))",
-    ...languages.flatMap(([code, own, english]) => [`    ${code}[${own}]`, `      ${code}_en(${english})`])
-  ].join("\n")
+    ...Array.flatMap(languages, ([code, own, english]) => [`    ${code}[${own}]`, `      ${code}_en(${english})`])
+  ], "\n")
 })

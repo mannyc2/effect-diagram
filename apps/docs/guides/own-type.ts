@@ -4,7 +4,8 @@
  * against what the prose says. Then a larger type from the catalog.
  */
 import { Flowchart } from "effect-diagram/types/flowchart"
-import * as Schema from "effect/Schema"
+import * as Array from "effect/Array"
+import { json } from "../src/Example.ts"
 import { partLines } from "../src/parts.ts"
 import { drawing, file, type Guide, page, section, shows, text } from "./guide.ts"
 import { Line } from "./own-type/line.ts"
@@ -13,8 +14,6 @@ export const files = { line: "guides/own-type/line.ts" } as const
 
 /** The guide's own type: a diagram block whose source names `line` is drawn with it. */
 export const types = { line: Line } as const
-
-const json = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 export const guide: Guide = {
   group: "Going further",
@@ -33,7 +32,7 @@ export const guide: Guide = {
           "In a type's Schema, once, by whoever wrote the type. Drawing a flowchart never names a part: the type " +
             "already marks them.\n\n" +
             "`Flowchart`'s Schema marks each list of parts with `Part.collection`, and each field that names a part " +
-            `with \`Part.ref\`:\n\n${partLines(Flowchart).join("\n")}`
+            `with \`Part.ref\`:\n\n${Array.join(partLines(Flowchart), "\n")}`
         ),
         text(
           "parts-use",

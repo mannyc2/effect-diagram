@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import edit from "./motion-edit-plays.ts"
@@ -14,6 +15,6 @@ export default Example.make({
   format: edit.format,
   text: edit.text,
   ...(edit.data === undefined ? {} : { data: edit.data }),
-  also: (edit.also ?? []).map((a) => ({ ...a, caption: "After the edit" })),
+  also: Array.map(edit.also ?? [], (a) => ({ ...a, caption: "After the edit" })),
   code: code("motion-reduced.ts")
 })

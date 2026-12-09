@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -14,7 +16,7 @@ const { data, value } = dataJson(
 // one that day falls in active.
 const today = "2026-12-04"
 const vs = value.versions
-const short = (v: string) => v.replace(/\.0$/, "")
+const short = (v: string) => String.replace(v, /\.0$/, "")
 const status = (start: string, end: string) => (end <= today ? " done," : start <= today ? " active," : "")
 const ride = (name: string, id: string, start: string, end: string) =>
   `    ${name} :${status(start, end)} ${id}, ${start}, ${end}`
@@ -36,16 +38,16 @@ export default Example.make({
     "Three trains at once: while one version is stable, the next rides beta and the one after is nightly. Every six weeks each moves up a track, on the dates releases.rs lists.",
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "gantt",
     "  title Rust 1.98 to 1.102",
     "  dateFormat YYYY-MM-DD",
     "  axisFormat %b",
     "  section Nightly",
-    ...vs.slice(1).map((v, i) => ride(short(v.version), `n${i}`, vs[i]!.beta, v.beta)),
+    ...Array.map(vs.slice(1), (v, i) => ride(short(v.version), `n${i}`, vs[i]!.beta, v.beta)),
     "  section Beta",
-    ...vs.slice(1).map((v, i) => ride(short(v.version), `b${i}`, v.beta, v.stable)),
+    ...Array.map(vs.slice(1), (v, i) => ride(short(v.version), `b${i}`, v.beta, v.stable)),
     "  section Stable",
-    ...vs.slice(1, -1).map((v, i) => ride(short(v.version), `s${i}`, v.stable, vs[i + 2]!.stable))
-  ].join("\n")
+    ...Array.map(vs.slice(1, -1), (v, i) => ride(short(v.version), `s${i}`, v.stable, vs[i + 2]!.stable))
+  ], "\n")
 })

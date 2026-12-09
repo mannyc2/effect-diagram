@@ -6,6 +6,7 @@
 import * as Diagram from "effect-diagram/Diagram"
 import * as Look from "effect-diagram/Look"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { prepare } from "../../src/draw.ts"
@@ -71,7 +72,7 @@ export const look = Look.merge(Look.standard, govuk)
 export const audit = Look.audit(look)
 
 /** The same look over the two models: what each draw found at 390 px. */
-export const two = [c4, swimlane].map((e) => {
+export const two = Array.map([c4, swimlane], (e) => {
   const p = prepare(e.format, e.text, e.types[0] as Parameters<typeof prepare>[2])
   const drawn = Effect.runSync(
     Diagram.draw(p.diagram)(p.checked, { width: 390, look }).pipe(

@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { data, dataJson } from "../src/files.ts"
 
@@ -10,9 +12,9 @@ const { data: note, value } = dataJson(
 
 // Mermaid's sankey text is CSV already: the file's rows are the diagram's lines, under the look. Each box takes the
 // colour LLNL's chart gives it (read from the chart's pixels), and each band its source's, as the chart draws them.
-const rows = flows.text.trim().split("\n")
+const rows = String.split(String.trim(flows.text), "\n")
 if (rows[0] !== "source,target,value") throw new Error("the flows file no longer starts source,target,value")
-const names = new Set(rows.slice(1).flatMap((r) => r.split(",").slice(0, 2)))
+const names = new Set(Array.flatMap(rows.slice(1), (r) => String.split(r, ",").slice(0, 2)))
 const colours: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ["#ffd700", ["Solar"]],
   ["#cc0000", ["Nuclear"]],
@@ -28,9 +30,9 @@ const colours: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ["#b9b9b9", ["Rejected Energy"]],
   ["#616161", ["Energy Services"]]
 ]
-const coloured = new Set(colours.flatMap(([, ids]) => ids))
-const missing = [...names].filter((n) => !coloured.has(n))
-if (missing.length > 0) throw new Error(`no colour for ${missing.join(", ")}`)
+const coloured = new Set(Array.flatMap(colours, ([, ids]) => ids))
+const missing = Array.filter(names, (n) => !coloured.has(n))
+if (missing.length > 0) throw new Error(`no colour for ${Array.join(missing, ", ")}`)
 const [rejected, services] = [value.boxes["Rejected Energy"] ?? 0, value.boxes["Energy Services"] ?? 0]
 
 export default Example.make({
@@ -56,17 +58,17 @@ export default Example.make({
   // any width: the overlap the library reports.
   problems: ["overlap"],
   data: [flows, note],
-  text: [
+  text: Array.join([
     "---",
     "look:",
     "  rules:",
-    ...colours.flatMap(([fill, ids]) => [
-      `    - when: { collection: nodes, ids: [${ids.map((id) => `"${id}"`).join(", ")}] }`,
+    ...Array.flatMap(colours, ([fill, ids]) => [
+      `    - when: { collection: nodes, ids: [${Array.join(Array.map(ids, (id) => `"${id}"`), ", ")}] }`,
       `      set: { fill: "${fill}" }`
     ]),
     "---",
     "sankey-beta",
     "",
     ...rows.slice(1)
-  ].join("\n")
+  ], "\n")
 })

@@ -4,39 +4,91 @@
  *
  *   bun scripts/catalog.ts <path to catalog.md>
  */
-import * as fs from "node:fs"
-import * as path from "node:path"
+import * as BunRuntime from "@effect/platform-bun/BunRuntime"
+import * as BunServices from "@effect/platform-bun/BunServices"
+import * as Array from "effect/Array"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 
-const file = process.argv[2]
-if (file === undefined) throw new Error("usage: bun scripts/catalog.ts <path to catalog.md>")
-const rows: Array<Record<string, unknown>> = []
-let section = ""
-let group = ""
-for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-  if (line.startsWith("## §")) section = line.slice(3, 5).trim()
-  if (line.startsWith("### ")) group = line.slice(4).replace(/\s*\(\d+\)\s*$/, "")
-  if (!line.startsWith("| `") || (section !== "§A" && section !== "§B")) continue
-  const cells = line.split(" | ").map((c) => c.replace(/^\|\s*|\s*\|$/g, "").trim())
+/** Where a line of the catalog stands: in its section (`## §A`) and its group (`### Flowcharts (12)`, counted). */
+interface Place {
+  readonly section: string
+  readonly group: string
+}
+
+/** The place after a line: the section or the group it opens, if it opens one. */
+const after = (place: Place, line: string): Place => ({
+  section: String.startsWith(line, "## §") ? String.trim(String.slice(line, 3, 5)) : place.section,
+  group: String.startsWith(line, "### ") ? String.replace(String.slice(line, 4), /\s*\(\d+\)\s*$/, "") : place.group
+})
+
+const unquoted = String.replace(/`/g, "")
+
+/** What a row marked **NEW** needs: what its mark says, or a capability not built. */
+const needs = (line: string): string | undefined =>
+  /\*\*NEW\*\*/.test(line)
+    ? pipe(
+      String.match(line, /\(\*\*NEW\*\*:?\s*([^)]*)\)/),
+      Option.flatMap((m) => Option.fromNullishOr(m[1])),
+      Option.map(String.trim),
+      Option.filter(String.isNonEmpty),
+      Option.getOrElse(() => "a capability not built")
+    )
+    : undefined
+
+/** A row of the §A or §B tables, at its place; none for any other line. */
+const row = (line: string, place: Place) => {
+  if (!String.startsWith(line, "| `") || (place.section !== "§A" && place.section !== "§B")) return Option.none()
+  const cells = Array.map(String.split(line, " | "), (c) => String.trim(String.replace(c, /^\|\s*|\s*\|$/g, "")))
   const [id, title, types, features, level, source, story] = cells
-  if (id === undefined || story === undefined) continue
-  const urls = [...(source ?? "").matchAll(/<(https?:\/\/[^>]+)>/g)].map((m) => m[1])
-  const cite = (source ?? "").replace(/\s*<https?:\/\/[^>]+>/g, "").replace(/`/g, "").trim()
-  rows.push({
-    id: id.replace(/`/g, ""),
-    title: title!.replace(/`/g, ""),
-    types: types!.split(",").map((t) => t.trim()),
-    features: features!.split(",").map((f) => f.trim()).filter((f) => f !== "" && f !== "—"),
+  if (id === undefined || story === undefined) return Option.none()
+  const urls = Array.map(Array.fromIterable(String.matchAll(source ?? "", /<(https?:\/\/[^>]+)>/g)), (m) => m[1])
+  const cite = pipe(source ?? "", String.replace(/\s*<https?:\/\/[^>]+>/g, ""), unquoted, String.trim)
+  return Option.some({
+    id: unquoted(id),
+    title: unquoted(title!),
+    types: Array.map(String.split(types!, ","), String.trim),
+    features: Array.filter(Array.map(String.split(features!, ","), String.trim), (f) => f !== "" && f !== "—"),
     level: Number(level),
     source: { cite, ...(urls.length > 0 ? { url: urls[0] } : {}) },
-    story: story.replace(/\s*\*\*W\d+\*\*/g, "").replace(/\s*\(\*\*NEW\*\*[^)]*\)/g, "").replace(/\*\*/g, "").trim(),
-    group,
-    needs: /\*\*NEW\*\*/.test(line)
-      ? (/\(\*\*NEW\*\*:?\s*([^)]*)\)/.exec(line)?.[1]?.trim() || "a capability not built")
-      : undefined
+    story: pipe(
+      story,
+      String.replace(/\s*\*\*W\d+\*\*/g, ""),
+      String.replace(/\s*\(\*\*NEW\*\*[^)]*\)/g, ""),
+      String.replace(/\*\*/g, ""),
+      String.trim
+    ),
+    group: place.group,
+    needs: needs(line)
   })
 }
-const out = path.join(import.meta.dirname, "../src/catalog.json")
-fs.writeFileSync(out, `${JSON.stringify(rows, null, 1)}\n`)
-console.log(
-  `${rows.length} catalog rows (${rows.filter((r) => r["needs"] !== undefined).length} need a capability) -> ${out}`
-)
+
+const json = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown, { space: 1 }))
+
+const program = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const file = process.argv[2]
+  if (file === undefined) throw new Error("usage: bun scripts/catalog.ts <path to catalog.md>")
+  const lines = String.split(yield* fs.readFileString(file), "\n")
+  const [, read] = Array.mapAccum(lines, { section: "", group: "" }, (place, line) => {
+    const here = after(place, line)
+    return [here, row(line, here)] as const
+  })
+  const rows = Array.getSomes(read)
+  const out = path.join(import.meta.dirname, "../src/catalog.json")
+  yield* fs.writeFileString(out, `${yield* json(rows)}\n`)
+  yield* Console.log(
+    `${rows.length} catalog rows (${
+      Array.filter(rows, (r) => r.needs !== undefined).length
+    } need a capability) -> ${out}`
+  )
+})
+
+program.pipe(Effect.provide(BunServices.layer), BunRuntime.runMain)

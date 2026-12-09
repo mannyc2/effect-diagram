@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -18,20 +20,20 @@ const { data, value } = dataJson(
 // Every runtime name the package's modules export, and which of the three consumers name it. Circles have the
 // areas of their counts and each pair overlaps by the names both use; each region is written with the names in it
 // and nowhere else.
-const all = value.modules.flatMap((m) => m.names.map((n) => `${m.entry.slice(2)}.${n}`))
+const all = Array.flatMap(value.modules, (m) => Array.map(m.names, (n) => `${String.slice(m.entry, 2)}.${n}`))
 const [docs, tests, examples] = [new Set(value.used.docs), new Set(value.used.tests), new Set(value.used.examples)]
 const region = (d: boolean, t: boolean, e: boolean) =>
-  all.filter((n) => docs.has(n) === d && tests.has(n) === t && examples.has(n) === e)
-const both = (a: ReadonlySet<string>, b: ReadonlySet<string>) => all.filter((n) => a.has(n) && b.has(n)).length
+  Array.filter(all, (n) => docs.has(n) === d && tests.has(n) === t && examples.has(n) === e)
+const both = (a: ReadonlySet<string>, b: ReadonlySet<string>) => Array.filter(all, (n) => a.has(n) && b.has(n)).length
 const none = region(false, false, false)
 const grouped = new Map<string, Array<string>>()
 for (const n of none) {
-  const m = n.split(".")[0] ?? ""
+  const m = String.split(n, ".")[0]
   grouped.set(m, [...(grouped.get(m) ?? []), n])
 }
 const byModule = [...grouped].sort((a, b) => b[1].length - a[1].length)
 const [top] = byModule
-const names = (ns: ReadonlyArray<string>) => ns.join(", ").replace(/, ([^,]+)$/, " and $1")
+const names = (ns: ReadonlyArray<string>) => String.replace(Array.join(ns, ", "), /, ([^,]+)$/, " and $1")
 
 export default Example.make({
   id: "venn-exports-used",
@@ -53,13 +55,13 @@ export default Example.make({
         : `${top[1].length} in ${
           top[0]
         } (its tools, their result schemas and its transports, which the package's own CLI and agent test kit call, so tests reach them without naming them)`
-    }, and ${names(byModule.slice(1).map(([m, ns]) => `${ns.length} in ${m}`))}. Only ${
+    }, and ${names(Array.map(byModule.slice(1), ([m, ns]) => `${ns.length} in ${m}`))}. Only ${
       names(region(true, false, false))
     } is the docs app's alone, and ${names(region(false, false, true))} the examples'.`,
   problems: ["overlap"],
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "venn-beta",
     `  title Who uses the ${all.length} public names (${none.length}: no one)`,
     `  set tests["Tests"]:${tests.size}`,
@@ -70,5 +72,5 @@ export default Example.make({
     `  union docs,examples:${both(docs, examples)}`,
     `  union tests,docs,examples["${region(true, true, true).length}"]:${region(true, true, true).length}`,
     `  text tests onlyTests["${region(false, true, false).length}"]`
-  ].join("\n")
+  ], "\n")
 })

@@ -3,7 +3,10 @@
  * `type:` `from:` `feature:` `level:` `is:`, facets whose counts are the query without that facet, and the order
  * results come in. Plain functions over plain entries.
  */
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 
 /** A gallery entry: a drawn example, or a catalog row not drawn yet. */
 export const Entry = Schema.Struct({
@@ -44,10 +47,10 @@ export interface Query {
 export const parse = (q: string): Query => {
   const words: Array<string> = []
   const picked: Partial<Record<Facet, string>> = {}
-  for (const token of q.toLowerCase().split(/\s+/).filter((t) => t !== "")) {
+  for (const token of Array.filter(String.split(String.toLowerCase(q), /\s+/), (t) => t !== "")) {
     const m = /^(type|from|feature|level|is):(.+)$/.exec(token)
     if (m !== null) picked[m[1] as Facet] = m[2]!
-    else words.push(token.replace(/["'“”]/g, ""))
+    else words.push(String.replace(token, /["'“”]/g, ""))
   }
   return { words, picked }
 }
@@ -63,7 +66,8 @@ export const merge = (q: string, buttons: Readonly<Partial<Record<Facet, string 
   return { words: parsed.words, picked }
 }
 
-const hay = (e: Entry) => `${e.title} ${e.types.join(" ")} ${e.features.join(" ")} ${e.story} ${e.cite}`.toLowerCase()
+const hay = (e: Entry) =>
+  String.toLowerCase(`${e.title} ${Array.join(e.types, " ")} ${Array.join(e.features, " ")} ${e.story} ${e.cite}`)
 
 const facetOf = (e: Entry, f: Facet): ReadonlyArray<string> =>
   f === "type"
@@ -73,17 +77,17 @@ const facetOf = (e: Entry, f: Facet): ReadonlyArray<string> =>
     : f === "feature"
     ? e.features
     : f === "level"
-    ? [String(e.level)]
+    ? [globalThis.String(e.level)]
     : [e.drawn ? "drawn" : "planned"]
 
 /** How well an entry answers the words (higher is better), or -1 when a word is missing. */
 const score = (e: Entry, words: ReadonlyArray<string>): number => {
   let s = 0
   const all = hay(e)
-  const title = e.title.toLowerCase()
+  const title = String.toLowerCase(e.title)
   for (const w of words) {
-    if (!all.includes(w)) return -1
-    s += (title.includes(w) ? 6 : 0) + (e.types.includes(w) ? 5 : 0) + 1
+    if (!String.includes(all, w)) return -1
+    s += (String.includes(title, w) ? 6 : 0) + (e.types.includes(w) ? 5 : 0) + 1
   }
   return s + (e.drawn ? 2 : 0)
 }
@@ -91,7 +95,7 @@ const score = (e: Entry, words: ReadonlyArray<string>): number => {
 /** The entries a query keeps, best first; `skip` leaves one facet out, for that facet's counts. */
 export const results = (entries: ReadonlyArray<Entry>, query: Query, skip?: Facet): ReadonlyArray<Entry> => {
   const kept: Array<{ e: Entry; s: number; i: number }> = []
-  entries.forEach((e, i) => {
+  Array.forEach(entries, (e, i) => {
     for (const f of facets) {
       const v = query.picked[f]
       if (f !== skip && v !== undefined && !facetOf(e, f).includes(v)) return
@@ -100,7 +104,7 @@ export const results = (entries: ReadonlyArray<Entry>, query: Query, skip?: Face
     if (s >= 0) kept.push({ e, s, i })
   })
   kept.sort((a, b) => b.s - a.s || Number(b.e.drawn) - Number(a.e.drawn) || a.i - b.i)
-  return kept.map((k) => k.e)
+  return Array.map(kept, (k) => k.e)
 }
 
 /** Each value of a facet with how many entries the query would keep with it picked. */
@@ -110,4 +114,4 @@ export const counts = (entries: ReadonlyArray<Entry>, query: Query, f: Facet): R
   return out
 }
 
-export const isFiltered = (query: Query): boolean => query.words.length > 0 || Object.keys(query.picked).length > 0
+export const isFiltered = (query: Query): boolean => query.words.length > 0 || Struct.keys(query.picked).length > 0

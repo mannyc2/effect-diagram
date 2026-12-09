@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code, dataJson } from "../src/files.ts"
 import { uswds } from "./code/look-uswds-tokens.ts"
@@ -23,8 +25,8 @@ const jobs: ReadonlyArray<readonly [job: string, token: string, does: string]> =
   ["success", "success-dark", "passes"]
 ]
 const light = uswds.light as Readonly<Record<string, unknown>>
-const id = (s: string) => s.replace(/-/g, "_")
-const lines = jobs.flatMap(([job, token, does]) => {
+const id = (s: string) => String.replace(s, /-/g, "_")
+const lines = Array.flatMap(jobs, ([job, token, does]) => {
   const t = value.tokens[token]
   if (t === undefined || light[job] !== t.value) throw new Error(`the look no longer gives ${job} the token ${token}`)
   return [`  ${id(token)}["${token}, ${t.system}"] --> ${job}["${job}: ${does}"]`]
@@ -46,7 +48,7 @@ export default Example.make({
   story:
     "The U.S. government's design tokens as a look: each colour job (text, accent, edge) given a USWDS theme token, in light and in dark. The drawing shows eight of the pairs in that look; its code draws six types with it, and the audit finds every text at 4.5:1 and every line at 3:1.",
   format: "mermaid",
-  text: ["flowchart LR", ...lines].join("\n"),
+  text: Array.join(["flowchart LR", ...lines], "\n"),
   data: [data],
   look: uswds,
   code: code("look-uswds-tokens.ts")

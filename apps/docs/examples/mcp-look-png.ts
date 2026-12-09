@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { code, dataJson } from "../src/files.ts"
@@ -13,7 +14,7 @@ const { data, value } = dataJson(
     }))
   })
 )
-const sizes = value.turns.map((t) => `${t.answer.png[0]}×${t.answer.png[1]}`).join(" and ")
+const sizes = Array.join(Array.map(value.turns, (t) => `${t.answer.png[0]}×${t.answer.png[1]}`), " and ")
 
 export default Example.make({
   id: "mcp-look-png",

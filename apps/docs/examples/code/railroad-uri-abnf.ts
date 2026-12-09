@@ -20,7 +20,7 @@ export interface Step {
 }
 
 export const session = Effect.gen(function*() {
-  const model = Schema.decodeSync(mermaid.codec)(uri.text)
+  const model = yield* Schema.decodeEffect(mermaid.codec)(uri.text)
   const view = yield* TestBoard.make(Railroad)(model, { animate: false, zoom, width: 390 })
   const steps: Array<Step> = []
   const note = (did: string) => steps.push({ did, zoom: view.svg()["data-zoom"] ?? "", draws: view.cost().draws })

@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // The report's six findings as bones, in its order and its words cut to a line, each with the fault its Findings
@@ -28,15 +29,15 @@ export default Example.make({
   story:
     "The six findings of the published analysis as bones, each with the fault it names: 20 inputs where 21 were expected, read past by content no test or check had tried, sent to every host at once on 19 July 2024.",
   format: "yaml",
-  text: [
+  text: Array.join([
     "effect: \"Windows hosts crash, 19 July 2024\"",
     "causes:",
-    ...findings.flatMap(([finding, fault], i) => [
+    ...Array.flatMap(findings, ([finding, fault], i) => [
       `  - id: f${i + 1}`,
       `    label: "${finding}"`,
       `  - id: c${i + 1}`,
       `    label: "${fault}"`,
       `    parent: f${i + 1}`
     ])
-  ].join("\n")
+  ], "\n")
 })

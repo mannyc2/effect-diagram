@@ -5,7 +5,11 @@
  * first use (islands/load.ts): the page carries none of its code, nor the graphs, until a reader presses the button,
  * and a press made while it loads is pressed again once it is live.
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { Command, UiSchema } from "effect/ui"
 import type { Renderer } from "effect/ui"
@@ -40,7 +44,7 @@ const TimeOne = Command.make(
 )
 
 /** Milliseconds to three significant figures: 0.5, 0.097, 1.26. */
-const ms = (x: number): string => String(Number(x.toPrecision(3)))
+const ms = (x: number): string => String(globalThis.Number(x.toPrecision(3)))
 
 export const Timing = Html.component({
   name: "Timing",
@@ -52,19 +56,19 @@ export const Timing = Html.component({
   }),
   message: TimingMessage
 }).make({
-  init: ($) => ({ times: $.props.rows.map(() => null), step: null, running: false }),
+  init: ($) => ({ times: Array.map($.props.rows, () => null), step: null, running: false }),
   update: ($, message) =>
     TimingMessage.match(message, {
       Pressed: () => {
         const first = $.props.rows[0]
         if ($.model.running || first === undefined) return $.model
-        return $.evolve({ times: () => $.props.rows.map(() => null), running: () => true })
+        return $.evolve({ times: () => Array.map($.props.rows, () => null), running: () => true })
           .run(TimeOne.make({ index: 0, runs: first.runs, graph: first.graph }))
       },
       Timed: ({ index, ms, step }) => {
         const next = $.props.rows[index + 1]
         const done = $.evolve({
-          times: (times) => times.map((t, i) => (i === index ? ms : t)),
+          times: (times) => Array.map(times, (t, i) => (i === index ? ms : t)),
           step: () => step,
           running: () => next !== undefined
         })
@@ -75,8 +79,8 @@ export const Timing = Html.component({
     }),
   view: (h, model) => {
     const { bench, rows } = h.props
-    const over = rows.filter((r, i) => (model.times[i] ?? 0) > r.limitMs).map((r) => `${r.nodes} nodes`)
-    const finished = !model.running && model.times.every((t) => t !== null)
+    const over = Array.map(Array.filter(rows, (r, i) => (model.times[i] ?? 0) > r.limitMs), (r) => `${r.nodes} nodes`)
+    const finished = !model.running && Array.every(model.times, (t) => t !== null)
     return h.div.attrs({ class: "timing" }).children(
       h.button.attrs({ type: "button", class: "btn" }).on("click", () => TimingMessage.Pressed()).children(
         model.running ? "Timing" : "Time it in this browser"
@@ -84,7 +88,7 @@ export const Timing = Html.component({
       h.table.attrs({ class: "problems" }).children(
         h.thead(h.tr(h.th("Nodes"), h.th("Edges"), h.th("Runs"), h.th("Limit"), h.th(bench), h.th("This browser"))),
         h.tbody(
-          ...rows.map((r, i) => {
+          ...Array.map(rows, (r, i) => {
             const t = model.times[i]
             return h.tr.key(`${r.nodes}`).children(
               h.td(`${r.nodes}`),
@@ -100,7 +104,7 @@ export const Timing = Html.component({
       h.p.attrs({ "aria-live": "polite" }).children(
         !finished
           ? ""
-          : `${over.length === 0 ? "Every size within its limit." : `Over its limit at ${over.join(" and ")}.`}${
+          : `${over.length === 0 ? "Every size within its limit." : `Over its limit at ${Array.join(over, " and ")}.`}${
             model.step !== null && model.step >= 0.05
               ? ` This browser's clock steps by ${ms(model.step)} ms, so a figure near a step is rough.`
               : ""
@@ -110,40 +114,44 @@ export const Timing = Html.component({
   }
 })
 
-const parse = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))
+const parse = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))
 
 /** The table's rows from the example's data: the gate's graphs and limits, and the bench's medians. */
 export const propsOf = (e: Example): Props => {
   const file = (name: string) => {
-    const d = e.data?.find((x) => x.file === name)
-    if (d === undefined) throw new Error(`example ${e.id}: no ${name} for its timing`)
-    return parse(d.text)
+    const d = Array.findFirst(e.data ?? [], (x) => x.file === name)
+    if (Option.isNone(d)) throw new Error(`example ${e.id}: no ${name} for its timing`)
+    return Result.getOrThrow(parse(d.value.text))
   }
-  const gate = Schema.decodeUnknownSync(Schema.Struct({
-    ratio: Schema.Finite,
-    rows: Schema.Array(Schema.Struct({
-      nodes: Schema.Finite,
-      runs: Schema.Finite,
-      quietMs: Schema.Finite,
-      graph: Schema.Unknown
-    }))
-  }))(file("layout-budgets.json"))
-  const edgesOf = Schema.decodeUnknownSync(Schema.Struct({ edges: Schema.Array(Schema.Unknown) }))
-  const measured = Schema.decodeUnknownSync(Schema.Struct({
-    machine: Schema.Struct({ cpu: Schema.String, bun: Schema.String }),
-    rows: Schema.Array(Schema.Struct({ nodes: Schema.Finite, medianMs: Schema.Finite }))
-  }))(file("layout-ms.json"))
+  const gate = Result.getOrThrow(
+    Schema.decodeUnknownResult(Schema.Struct({
+      ratio: Schema.Finite,
+      rows: Schema.Array(Schema.Struct({
+        nodes: Schema.Finite,
+        runs: Schema.Finite,
+        quietMs: Schema.Finite,
+        graph: Schema.Unknown
+      }))
+    }))(file("layout-budgets.json"))
+  )
+  const edgesOf = Schema.decodeUnknownResult(Schema.Struct({ edges: Schema.Array(Schema.Unknown) }))
+  const measured = Result.getOrThrow(
+    Schema.decodeUnknownResult(Schema.Struct({
+      machine: Schema.Struct({ cpu: Schema.String, bun: Schema.String }),
+      rows: Schema.Array(Schema.Struct({ nodes: Schema.Finite, medianMs: Schema.Finite }))
+    }))(file("layout-ms.json"))
+  )
   return {
     bench: `Bun, ${measured.machine.cpu}`,
-    rows: gate.rows.map((r) => {
-      const benchMs = measured.rows.find((m) => m.nodes === r.nodes)?.medianMs
-      if (benchMs === undefined) throw new Error(`example ${e.id}: the bench has no figure at ${r.nodes} nodes`)
+    rows: Array.map(gate.rows, (r) => {
+      const bench = Array.findFirst(measured.rows, (m) => m.nodes === r.nodes)
+      if (Option.isNone(bench)) throw new Error(`example ${e.id}: the bench has no figure at ${r.nodes} nodes`)
       return {
         nodes: r.nodes,
-        edges: edgesOf(r.graph).edges.length,
+        edges: Result.getOrThrow(edgesOf(r.graph)).edges.length,
         runs: r.runs,
-        limitMs: Math.round(r.quietMs * gate.ratio * 1000) / 1000,
-        benchMs,
+        limitMs: Number.round(r.quietMs * gate.ratio, 3),
+        benchMs: bench.value.medianMs,
         graph: r.graph
       }
     })

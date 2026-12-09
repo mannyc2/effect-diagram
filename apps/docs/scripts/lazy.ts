@@ -4,102 +4,126 @@
  *
  *   bun run docs:build && bun --conditions=@effect-diagram/source apps/docs/scripts/lazy.ts
  *
- * The playground's entry is bundled alone, as build.ts bundles it (a browser target, minified, split, the production
+ * The playground's entry is bundled alone, as the build bundles it (src/build/bundles.ts) (a browser target, minified, split, the production
  * condition), each chunk named for its module so a type's reader can be found. Each file is weighed gzipped at
  * level 6, as the build weighs a page for dist/pages.json, and a load counts the files it adds to those already
  * loaded: a chunk two readers share is counted with the first that needs it.
  */
-import { execSync } from "node:child_process"
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import * as BunRuntime from "@effect/platform-bun/BunRuntime"
+import * as BunServices from "@effect/platform-bun/BunServices"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { keys } from "../src/keys.ts"
+import * as Repo from "./repo.ts"
 
-const repo = join(import.meta.dirname, "../../..")
-const app = join(import.meta.dirname, "..")
-const at = execSync("git rev-parse --short=8 HEAD", { cwd: repo, encoding: "utf8" }).trim()
-const pages = JSON.parse(readFileSync(join(app, "dist/pages.json"), "utf8")) as {
-  readonly commit: string
-  readonly pages: Readonly<Record<string, { readonly bytes: number }>>
+/** What the docs build wrote of each page: the bytes it loads first. */
+const Pages = Schema.Struct({
+  commit: Schema.String,
+  pages: Schema.Record(Schema.String, Schema.Struct({ bytes: Schema.Finite }))
+})
+
+/** A file of the bundle: the files it imports statically, and its bytes gzipped at level 6. */
+interface Chunk {
+  readonly imports: ReadonlyArray<string>
+  readonly gzipped: number
 }
-const first = pages.pages["/play"]?.bytes
-if (first === undefined) throw new Error("dist/pages.json has no /play: run bun run docs:build first")
 
-const dir = mkdtempSync(join(tmpdir(), "docs-lazy-"))
-try {
-  const built = await Bun.build({
-    entrypoints: [join(app, ".build/play.ts")],
-    outdir: dir,
-    target: "browser",
-    format: "esm",
-    minify: true,
-    splitting: true,
-    conditions: ["@effect-diagram/source", "production"],
-    naming: { entry: "[name].js", chunk: "[name]-[hash].js" }
-  })
-  if (!built.success) throw new AggregateError(built.logs, "the playground's bundle failed")
-  const files = readdirSync(dir)
-  const named = (name: string): string => {
-    const f = files.find((x) => x.startsWith(`${name}-`) && x.endsWith(".js"))
-    if (f === undefined) throw new Error(`no chunk for ${name}`)
-    return f
+/** A file of the bundle, read. An `import("./x.js")` loads later: it is not a static import. */
+const chunkOf = Effect.fnUntraced(function*(dir: string, file: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const text = yield* fs.readFileString(path.join(dir, file))
+  const found = Array.fromIterable(String.matchAll(text, /(?:from|import)\s*(\(\s*)?"\.\/([^"]+\.js)"/g))
+  const chunk: Chunk = {
+    imports: Array.map(Array.filter(found, (m) => m[1] === undefined), (m) => m[2]!),
+    gzipped: Bun.gzipSync(new Uint8Array(yield* fs.readFile(path.join(dir, file))), { level: 6 }).length
   }
-  const imports = (file: string): ReadonlyArray<string> =>
-    [...readFileSync(join(dir, file), "utf8").matchAll(/(?:from|import)\s*(\(\s*)?"\.\/([^"]+\.js)"/g)]
-      .filter((m) => m[1] === undefined).map((m) => m[2]!)
+  return [file, chunk] as const
+})
+
+/** What is loaded after a load, and what that load added to it, gzipped. */
+interface Load {
+  readonly loaded: ReadonlySet<string>
+  readonly gzipped: number
+}
+
+/** Loads among the bundle's files: what loading some of them adds to what is loaded already. */
+const loads = (chunks: ReadonlyMap<string, Chunk>) => {
+  const chunk = (file: string): Chunk => {
+    const c = chunks.get(file)
+    if (c === undefined) throw new Error(`the bundle has no ${file}`)
+    return c
+  }
   // A file and every file it imports statically: what loading it fetches.
-  const closure = (file: string): ReadonlySet<string> => {
+  const closure = (file: string): ReadonlyArray<string> => {
     const seen = new Set<string>()
     const visit = (f: string): void => {
       if (seen.has(f)) return
       seen.add(f)
-      for (const next of imports(f)) visit(next)
+      for (const next of chunk(f).imports) visit(next)
     }
     visit(file)
-    return seen
+    return Array.fromIterable(seen)
   }
-  const gzip = (file: string): number => Bun.gzipSync(readFileSync(join(dir, file)), { level: 6 }).length
-  const loaded = new Set<string>()
-  // What loading these files adds to what is loaded: its gzipped bytes and its files, now loaded too.
-  const load = (...entries: ReadonlyArray<string>): number => {
-    const adds = [...new Set(entries.flatMap((e) => [...closure(e)]))].filter((f) => !loaded.has(f))
-    for (const f of adds) loaded.add(f)
-    return adds.reduce((sum, f) => sum + gzip(f), 0)
+  return (loaded: ReadonlySet<string>, entries: ReadonlyArray<string>): Load => {
+    const adds = Array.filter(Array.dedupe(Array.flatMap(entries, (e) => closure(e))), (f) => !loaded.has(f))
+    return { loaded: new Set([...loaded, ...adds]), gzipped: Number.sumAll(Array.map(adds, (f) => chunk(f).gzipped)) }
   }
-  load("play.js")
-  const playground = load(named("Play"))
-  const reading = load(named("PlayRead"))
-  const before = new Set(loaded)
-  // Each type's reader alone, after the reading: what a text of that type loads first.
-  const types = keys.map((type) => {
-    loaded.clear()
-    for (const f of before) loaded.add(f)
-    return { type, gzipped: load(named(`play-${type}`)) }
-  })
-  loaded.clear()
-  for (const f of before) loaded.add(f)
-  const all = load(...keys.map((k) => named(`play-${k}`)))
-  writeFileSync(
-    join(app, "examples/data/playground-readers.json"),
-    `${
-      JSON.stringify(
-        {
-          at,
-          site: pages.commit,
-          command:
-            "bun run docs:build && bun --conditions=@effect-diagram/source apps/docs/scripts/lazy.ts (gzip level 6)",
-          first,
-          playground,
-          reading,
-          all,
-          types
-        },
-        null,
-        2
-      )
-    }\n`
-  )
-  console.log("examples/data/playground-readers.json")
-} finally {
-  rmSync(dir, { recursive: true, force: true })
 }
+
+const program = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const app = path.join(Repo.root, "apps/docs")
+  const at = yield* Repo.commit
+  const pages = yield* Repo.readJson(path.join(app, "dist/pages.json"), Pages)
+  const first = pages.pages["/play"]?.bytes
+  if (first === undefined) throw new Error("dist/pages.json has no /play: run bun run docs:build first")
+  const dir = yield* fs.makeTempDirectoryScoped({ prefix: "docs-lazy-" })
+  const built = yield* Effect.promise(() =>
+    Bun.build({
+      entrypoints: [path.join(app, ".build/play.ts")],
+      outdir: dir,
+      target: "browser",
+      format: "esm",
+      minify: true,
+      splitting: true,
+      conditions: ["@effect-diagram/source", "production"],
+      naming: { entry: "[name].js", chunk: "[name]-[hash].js" }
+    })
+  )
+  if (!built.success) throw new AggregateError(built.logs, "the playground's bundle failed")
+  const files = yield* fs.readDirectory(dir)
+  const named = (name: string): string => {
+    const f = Array.findFirst(files, (x) => String.startsWith(x, `${name}-`) && String.endsWith(x, ".js"))
+    if (Option.isNone(f)) throw new Error(`no chunk for ${name}`)
+    return f.value
+  }
+  const chunks = yield* Effect.forEach(Array.filter(files, String.endsWith(".js")), (f) => chunkOf(dir, f), {
+    concurrency: 1
+  })
+  const load = loads(new Map(chunks))
+  const shell = load(new Set(), ["play.js"])
+  const playground = load(shell.loaded, [named("Play")])
+  const reading = load(playground.loaded, [named("PlayRead")])
+  // Each type's reader alone, after the reading: what a text of that type loads first.
+  const types = Array.map(keys, (type) => ({ type, gzipped: load(reading.loaded, [named(`play-${type}`)]).gzipped }))
+  const all = load(reading.loaded, Array.map(keys, (k) => named(`play-${k}`))).gzipped
+  yield* Repo.write(at, "playground-readers.json", {
+    site: pages.commit,
+    command: "bun run docs:build && bun --conditions=@effect-diagram/source apps/docs/scripts/lazy.ts (gzip level 6)",
+    first,
+    playground: playground.gzipped,
+    reading: reading.gzipped,
+    all,
+    types
+  })
+})
+
+program.pipe(Effect.scoped, Effect.provide(BunServices.layer), BunRuntime.runMain)

@@ -4,7 +4,10 @@
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { prepareExample } from "../../src/draw.ts"
 import render from "../flowchart-format-render.ts"
 
@@ -14,15 +17,18 @@ export const { scene } = Effect.runSync(
 )
 
 /** Each node: its label, the label's measured width, and the node's box. */
-export const nodes = Scene.parts(scene)
-  .filter((part) => part.part.startsWith("nodes/"))
-  .map((part) => {
-    const label = scene.marks.find((m) => m.id === `${part.part}#label`)
+export const nodes = Array.map(
+  Array.filter(Scene.parts(scene), (part) => String.startsWith(part.part, "nodes/")),
+  (part) => {
+    const label = Array.findFirst(scene.marks, (m) => m.id === `${part.part}#label`).pipe(
+      Option.filter((m) => m._tag === "Text")
+    )
     return {
       part: part.part,
       label: part.label,
-      measured: label?._tag === "Text" ? label.widths[0] : undefined,
-      size: label?._tag === "Text" ? label.font.size : undefined,
+      measured: Option.getOrUndefined(Option.map(label, (l) => l.widths[0])),
+      size: Option.getOrUndefined(Option.map(label, (l) => l.font.size)),
       width: part.box.width
     }
-  })
+  }
+)

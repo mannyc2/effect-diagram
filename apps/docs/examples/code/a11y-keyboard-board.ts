@@ -18,7 +18,7 @@ export const keys = ["ArrowDown", "ArrowDown", "Enter", "Escape", "End", "Home",
 
 /** Each key, what the live region said after it, and the view's zoom (its scale, then its pan). */
 export const session = Effect.gen(function*() {
-  const model = Schema.decodeSync(Data.codec(Flowchart, "yaml"))(uscis.text)
+  const model = yield* Schema.decodeEffect(Data.codec(Flowchart, "yaml"))(uscis.text)
   const view = yield* TestBoard.make(Flowchart)(model, { animate: false, pin: true, zoom, width: 390 })
   const said: Array<readonly [key: string, said: string, zoom: string]> = []
   for (const key of keys) {

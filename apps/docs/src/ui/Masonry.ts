@@ -4,6 +4,7 @@
  * small script (islands/masonry.ts) spans each card over as many one-pixel rows as it is tall, and the grid packs
  * each into the shortest column. Without either, it is a grid of rows.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { define, type Slot } from "./Design.ts"
 import { ExampleCard } from "./ExampleCard.ts"
@@ -19,7 +20,7 @@ export interface MasonryProps<M> {
 
 export const Masonry = <M>(h: Html.H<M>, { items, label }: MasonryProps<M>) =>
   h.ul.attrs({ class: "masonry", "aria-label": label }).children(
-    ...items.map((i) => h.li.key(i.key).attrs({ class: "masonry-item" }).children(i.item))
+    ...Array.map(items, (i) => h.li.key(i.key).attrs({ class: "masonry-item" }).children(i.item))
   )
 
 const card = (h: Html.H<never>, s: Sample) => ({

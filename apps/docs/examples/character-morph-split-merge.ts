@@ -1,7 +1,9 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import { faces, LINE, moods, REST } from "../src/character/Rig.ts"
 import * as Example from "../src/Example.ts"
 
-const n = (v: number): string => String(Math.round(v * 100) / 100)
+const n = (v: number): string => String(Number.round(v, 2))
 
 // The character's own rig, drawn: the three layers its poses blend, and the moods its face takes.
 export default Example.make({
@@ -14,7 +16,7 @@ export default Example.make({
   story:
     "The rig the character is drawn from. Its tour zips into a line, splits into the three layers, merges back and becomes a part.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "mindmap",
     "  rig((\"the rig\"))",
     "    body[\"body\"]",
@@ -29,5 +31,5 @@ export default Example.make({
     "    mouth[\"mouth\"]",
     `      open["open ${n(REST.mouth.open)}"]`,
     `      curve["curve ${n(faces.neutral.mouth.curve)}"]`
-  ].join("\n")
+  ], "\n")
 })

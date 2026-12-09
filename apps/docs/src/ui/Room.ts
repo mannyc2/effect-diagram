@@ -8,6 +8,8 @@
  * slider has moved (islands/RoomMorph.ts).
  */
 import type * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import type { Html } from "effect/ui/html"
 import { define, type Slot } from "./Design.ts"
 import { formsDrawing, samples } from "./samples.ts"
@@ -19,10 +21,12 @@ export const narrowest = 320
 type Forms = ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
 
 /** The widest of a drawing's forms, as `Responsive` sizes it: the widest a room's box goes. */
-export const widestOf = (forms: Forms): number => Math.max(...forms.map((f) => f.scene.width * f.scene.fit.scale))
+export const widestOf = (forms: Forms): number =>
+  Number.ReducerMax.combineAll(Array.map(forms, (f) => f.scene.width * f.scene.fit.scale))
 
 /** The widths at which a drawing takes another form, narrowest first: the edges a room's box can cross. */
-export const edgesOf = (forms: Forms): ReadonlyArray<number> => forms.map((f) => f.from).sort((a, b) => a - b).slice(1)
+export const edgesOf = (forms: Forms): ReadonlyArray<number> =>
+  Array.sort(Array.map(forms, (f) => f.from), Number.Order).slice(1)
 
 export interface RoomProps<M> {
   /** The box's id: the slider and the morph find the box by it. */
@@ -43,7 +47,7 @@ export const Room = <M>(h: Html.H<M>, { caption, children, edges, forms, id, wid
   const width = Math.ceil(widest)
   return h.figure.attrs({
     class: "room",
-    "data-edges": edges.join(" "),
+    "data-edges": Array.join(Array.map(edges, (e) => `${e}`), " "),
     ...(forms === undefined ? {} : { "data-forms": forms })
   }).children(
     h.div.attrs({ class: "room-stage" }).children(

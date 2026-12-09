@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // The rule that lets a bundler drop what a page does not use, as a requirement: bench/lib/pure.ts states it, the
@@ -15,7 +16,7 @@ export default Example.make({
   story:
     "Every call that runs when a module loads carries a PURE mark, so a bundler can drop what a page does not use: the package's src satisfies the rule, and the pure gate verifies it on every run of bun run ready.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "requirementDiagram",
     "  requirement pure {",
     "    id: \"PURE\"",
@@ -30,5 +31,5 @@ export default Example.make({
     "  }",
     "  src - satisfies -> pure",
     "  gate - verifies -> pure"
-  ].join("\n")
+  ], "\n")
 })

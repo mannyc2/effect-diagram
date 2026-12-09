@@ -5,6 +5,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 
 const Stop = Schema.Struct({ id: Part.Id, name: Schema.String })
@@ -23,7 +24,7 @@ type Model = typeof Model.Type
 
 const drawing: Diagram.Drawing<Model> = (model, cx) => {
   const [gap, y, r] = [110, 24, 7]
-  const x = new Map(model.stops.map((s, i) => [s.id, 50 + i * gap]))
+  const x = new Map(Array.map(model.stops, (s, i) => [s.id, 50 + i * gap]))
   const marks: Array<Scene.Mark> = []
   for (const hop of model.hops) {
     const [a, b] = [x.get(hop.from), x.get(hop.to)]

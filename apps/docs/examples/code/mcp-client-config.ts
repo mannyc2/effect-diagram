@@ -1,8 +1,14 @@
 // The server in an MCP client. A client starts `effect-diagram mcp` and speaks JSON-RPC over its stdin and stdout;
 // most clients take the command in an `mcpServers` entry like the one below. `exchange` is the start of any
 // session, sent as a client sends it: initialize, then tools/list.
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Schema from "effect/Schema"
-import { spawnSync } from "node:child_process"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import { fileURLToPath } from "node:url"
 
 /** The entry for a client's MCP settings: `bunx -p effect-diagram-cli effect-diagram mcp`, with nothing installed. */
@@ -11,7 +17,7 @@ export const config = {
 }
 
 const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
-const line = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
+const Line = Schema.fromJsonString(Schema.Unknown)
 const Reply = Schema.fromJsonString(Schema.Struct({
   id: Schema.Finite,
   result: Schema.Struct({
@@ -32,13 +38,17 @@ const messages = [
   { jsonrpc: "2.0", id: 2, method: "tools/list" }
 ]
 
-/** Starts the server, sends the messages, and reads its replies: who it is, then its tools. */
-export const exchange = () => {
-  const input = messages.map((m) => line(m)).join("\n") + "\n"
-  const run = spawnSync("bun", ["--conditions=@effect-diagram/source", bin, "mcp"], { input, encoding: "utf8" })
-  const replies = run.stdout.split("\n").filter((l) => l !== "").map((l) => Schema.decodeSync(Reply)(l))
+/** Starts the server, writes the messages to its stdin a line each, and reads its replies: who it is, then its tools. */
+export const exchange = Effect.gen(function*() {
+  const sent = yield* Schema.encodeEffect(Schema.Array(Line))(messages)
+  const stdin = Stream.encodeText(Stream.make(`${Array.join(sent, "\n")}\n`))
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const lines = yield* spawner.lines(ChildProcess.make({ stdin })`bun --conditions=@effect-diagram/source ${bin} mcp`)
+  const replies = yield* Schema.decodeEffect(Schema.Array(Reply))(Array.filter(lines, String.isNonEmpty))
+  const result = (id: number) => Option.getOrUndefined(Array.findFirst(replies, (r) => r.id === id))?.result
+  const tools = result(2)?.tools
   return {
-    server: replies.find((r) => r.id === 1)?.result.serverInfo,
-    tools: replies.find((r) => r.id === 2)?.result.tools?.map((t) => ({ name: t.name, description: t.description }))
+    server: result(1)?.serverInfo,
+    tools: tools === undefined ? undefined : Array.map(tools, (t) => ({ name: t.name, description: t.description }))
   }
-}
+})

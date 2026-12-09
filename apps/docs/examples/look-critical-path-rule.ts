@@ -1,5 +1,8 @@
+import * as Array from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 import train from "./gantt-rust-release-train.ts"
@@ -12,9 +15,11 @@ const { data, value } = dataJson(
 // The release that comes next on 4 December 2026 (the day gantt-rust-release-train draws), by releases.rs's dates:
 // its nightly, its beta and its release are the path that sets that date.
 const today = "2026-12-04"
-const next = value.versions.find((v) => v.stable > today)
-if (next === undefined) throw new Error("look-critical-path-rule: rust-release-trains.json has no release after today")
-const name = next.version.replace(/\.0$/, "")
+const next = Option.getOrThrowWith(
+  Array.findFirst(value.versions, (v) => v.stable > today),
+  () => new Error("look-critical-path-rule: rust-release-trains.json has no release after today")
+)
+const name = String.replace(next.version, /\.0$/, "")
 const day = DateTime.formatUtc(DateTime.makeUnsafe(`${next.stable}T00:00:00Z`), {
   day: "numeric",
   month: "long",

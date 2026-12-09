@@ -4,6 +4,7 @@
  * leaves the tabs where they were and changes only what is under them. On a narrow screen they wrap rather than
  * scroll, so every tab shows, and they drop their icons.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { allPath, areaPath, areas, tabsId } from "../areas.ts"
 import { define, type Slot } from "./Design.ts"
@@ -29,7 +30,7 @@ export interface TabNavProps<M> {
 export const TabNav = <M>(h: Html.H<M>, { current, id, label, tabs }: TabNavProps<M>) =>
   h.nav.attrs({ class: "tab-nav", id, "aria-label": label }).children(
     h.ul.attrs({ class: "tab-nav-list" }).children(
-      ...tabs.map((t) =>
+      ...Array.map(tabs, (t) =>
         h.li.key(t.href).children(
           h.a.attrs({
             class: "tab-nav-link",
@@ -39,8 +40,7 @@ export const TabNav = <M>(h: Html.H<M>, { current, id, label, tabs }: TabNavProp
             t.icon === undefined ? null : h.span.attrs({ class: "tab-nav-icon" }).children(t.icon),
             t.label
           )
-        )
-      )
+        ))
     )
   )
 
@@ -50,7 +50,7 @@ export const TabNav = <M>(h: Html.H<M>, { current, id, label, tabs }: TabNavProp
  */
 export const areaTabs = <M>(h: Html.H<M>): ReadonlyArray<Tab<M>> => [
   { href: `${allPath}#${tabsId}`, label: "All" },
-  ...areas.map((a) => ({
+  ...Array.map(areas, (a) => ({
     href: `${areaPath(a)}#${tabsId}`,
     label: a.title,
     icon: TypeIcon(h, { type: a.types[0]!, size: "sm" })
@@ -74,7 +74,7 @@ export const spec = define<TabNavProps<never>>()({
     title: "Without icons",
     about: "Words alone, for pages that have no icon of their own.",
     view: (h, id) => {
-      const tabs = areas.slice(0, 5).map((a) => ({ href: `${areaPath(a)}#${tabsId}`, label: a.title }))
+      const tabs = Array.map(areas.slice(0, 5), (a) => ({ href: `${areaPath(a)}#${tabsId}`, label: a.title }))
       return TabNav(h, { id, label: "Examples by area", tabs, current: tabs[0]!.href })
     }
   }]

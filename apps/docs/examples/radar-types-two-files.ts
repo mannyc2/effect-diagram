@@ -1,3 +1,5 @@
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -13,11 +15,10 @@ const { data, value } = dataJson(
 
 // Five of the types the plan names first, each by the lines of its Mermaid reader and of everything else.
 const keys = ["flowchart", "sequence", "class", "state", "gantt"]
-const rows = keys.map((k) => {
-  const t = value.types.find((x) => x.key === k)
-  if (t === undefined) throw new Error(`no lines for ${k}`)
-  return t
-})
+const rows = Array.map(
+  keys,
+  (k) => Option.getOrThrowWith(Array.findFirst(value.types, (x) => x.key === k), () => new Error(`no lines for ${k}`))
+)
 const nameOf = (key: string): string => (names as Readonly<Record<string, string>>)[key] ?? key
 
 export default Example.make({
@@ -36,11 +37,11 @@ export default Example.make({
     "Each type's lines in its Mermaid reader against its model and drawing: the flowchart's grammar outweighs its model, gantt's scheduling outweighs its grammar.",
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "radar-beta",
     "title Lines per type",
-    `axis ${rows.map((t) => `${t.key}["${nameOf(t.key)}"]`).join(", ")}`,
-    `curve model["Model and drawing"]{${rows.map((t) => t.model).join(", ")}}`,
-    `curve reader["Mermaid reader"]{${rows.map((t) => t.mermaid).join(", ")}}`
-  ].join("\n")
+    `axis ${Array.join(Array.map(rows, (t) => `${t.key}["${nameOf(t.key)}"]`), ", ")}`,
+    `curve model["Model and drawing"]{${Array.join(Array.map(rows, (t) => `${t.model}`), ", ")}}`,
+    `curve reader["Mermaid reader"]{${Array.join(Array.map(rows, (t) => `${t.mermaid}`), ", ")}}`
+  ], "\n")
 })

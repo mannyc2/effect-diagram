@@ -1,8 +1,9 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
-
-const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const Budget = Schema.Struct({ name: Schema.String, budget: Schema.Finite })
 const { data, value } = dataJson(
@@ -20,7 +21,9 @@ const { data, value } = dataJson(
 // with a token's fill alone, a treemap inks the cell in the light scheme's dark text, which the dark scheme's fill
 // hides (1.02:1).
 const billions = (dollars: number) => Math.round(dollars / 1e8) / 10
-const short = (name: string) => name.replace(/^Department of (the )?/, "")
+const short = (name: string) => String.replace(name, /^Department of (the )?/, "")
+/** The budgets of some agencies or sub-components, summed. */
+const sum = (xs: ReadonlyArray<{ readonly budget: number }>) => Number.sumAll(Array.map(xs, (x) => x.budget))
 const opened = value.agencies.slice(0, 6)
 const leaves = value.agencies.slice(6, 15)
 const rest = value.agencies.slice(15)
@@ -32,22 +35,22 @@ const node = (id: string, name: string, budget: number, parent?: string, rest?: 
   ...(rest === true ? { class: "rest" } : {})
 })
 const nodes = [
-  ...opened.flatMap((a) => {
+  ...Array.flatMap(opened, (a) => {
     const subs = value.subComponents[a.code]
     if (subs === undefined) throw new Error(`no sub-components read for ${a.name}`)
-    if (subs.length <= 1) return [node(a.abbreviation.toLowerCase(), short(a.name), a.budget)]
+    if (subs.length <= 1) return [node(String.toLowerCase(a.abbreviation), short(a.name), a.budget)]
     const top = subs.slice(0, 3)
-    const id = a.abbreviation.toLowerCase()
+    const id = String.toLowerCase(a.abbreviation)
     return [
       { id, name: short(a.name) },
-      ...top.map((s, i) => node(`${id}-${i + 1}`, s.name, s.budget, id)),
-      node(`${id}-rest`, `Rest of ${short(a.name)}`, a.budget - top.reduce((n, s) => n + s.budget, 0), id, true)
+      ...Array.map(top, (s, i) => node(`${id}-${i + 1}`, s.name, s.budget, id)),
+      node(`${id}-rest`, `Rest of ${short(a.name)}`, a.budget - sum(top), id, true)
     ]
   }),
-  ...leaves.map((a) => node(a.abbreviation.toLowerCase(), short(a.name), a.budget)),
-  node("others", `The other ${rest.length} agencies`, rest.reduce((n, a) => n + a.budget, 0), undefined, true)
+  ...Array.map(leaves, (a) => node(String.toLowerCase(a.abbreviation), short(a.name), a.budget)),
+  node("others", `The other ${rest.length} agencies`, sum(rest), undefined, true)
 ]
-const total = billions(value.agencies.reduce((n, a) => n + a.budget, 0))
+const total = billions(sum(value.agencies))
 
 export default Example.make({
   id: "treemap-federal-agencies",
@@ -70,7 +73,7 @@ export default Example.make({
   problems: ["omitted", "overflow"],
   format: "json",
   data: [data],
-  text: asJson(
+  text: Example.json(
     {
       title: `Budgetary resources, fiscal year ${value.fiscalYear} ($ billions)`,
       valueFormat: "$,.0f",

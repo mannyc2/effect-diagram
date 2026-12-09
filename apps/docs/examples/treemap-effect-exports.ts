@@ -1,4 +1,8 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -12,18 +16,17 @@ const { data, value } = dataJson(
 
 // An area is a module's folder under effect/ (ui/kit is ui's), the modules at the top the core. The four largest
 // areas open into their largest modules and the rest; the others stand as one cell each. A cell is a count of exports.
-const areaOf = (module: string) => module.includes("/") ? module.slice(0, module.indexOf("/")) : "core"
-const sum = (ms: ReadonlyArray<{ readonly exports: number }>) => ms.reduce((n, m) => n + m.exports, 0)
-const areas = [...new Set(value.modules.map((m) => areaOf(m.module)))].map((area) => {
-  const modules = value.modules.filter((m) => areaOf(m.module) === area).sort((a, b) => b.exports - a.exports)
+const areaOf = (module: string) => String.includes(module, "/") ? String.split(module, "/")[0] : "core"
+const sum = (ms: ReadonlyArray<{ readonly exports: number }>) => Number.sumAll(Array.map(ms, (m) => m.exports))
+const areas = Array.map([...new Set(Array.map(value.modules, (m) => areaOf(m.module)))], (area) => {
+  const modules = Array.filter(value.modules, (m) => areaOf(m.module) === area).sort((a, b) => b.exports - a.exports)
   return { area, modules, exports: sum(modules) }
 }).sort((a, b) => b.exports - a.exports)
 const opened = areas.slice(0, 4)
 const shown = (area: string) => area === "core" ? 8 : 3
-const name = (module: string) => module.slice(module.lastIndexOf("/") + 1)
+const name = (module: string) => Array.lastNonEmpty(String.split(module, "/"))
 const total = sum(value.modules)
-const core = areas.find((a) => a.area === "core")
-if (core === undefined) throw new Error("no core modules")
+const core = Option.getOrThrowWith(Array.findFirst(areas, (a) => a.area === "core"), () => new Error("no core modules"))
 
 export default Example.make({
   id: "treemap-effect-exports",
@@ -46,7 +49,7 @@ export default Example.make({
   problems: ["omitted", "overflow"],
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "---",
     "config:",
     "  treemap:",
@@ -54,11 +57,11 @@ export default Example.make({
     "    nodeHeight: 60",
     "---",
     "treemap-beta",
-    ...opened.flatMap((a) => [
+    ...Array.flatMap(opened, (a) => [
       `  "${a.area === "core" ? "core (effect/*)" : a.area}"`,
-      ...a.modules.slice(0, shown(a.area)).map((m) => `    "${name(m.module)}": ${m.exports}`),
+      ...Array.map(a.modules.slice(0, shown(a.area)), (m) => `    "${name(m.module)}": ${m.exports}`),
       `    "${a.modules.length - shown(a.area)} more modules": ${sum(a.modules.slice(shown(a.area)))}`
     ]),
-    ...areas.slice(4).map((a) => `  "${a.area}": ${a.exports}`)
-  ].join("\n")
+    ...Array.map(areas.slice(4), (a) => `  "${a.area}": ${a.exports}`)
+  ], "\n")
 })

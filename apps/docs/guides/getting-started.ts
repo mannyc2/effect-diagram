@@ -3,7 +3,8 @@
  * is. The install and the first drawing are the package README's own, word for word (the README's tests run the
  * first drawing); every other code block is a file under `getting-started/`, which test/guides.test.ts runs.
  */
-import * as Schema from "effect/Schema"
+import * as String from "effect/String"
+import { json } from "../src/Example.ts"
 import { text as drawText } from "./getting-started/draw.ts"
 import { code, drawing, file, type Guide, page, section, shows, text } from "./guide.ts"
 
@@ -20,7 +21,7 @@ export const readme = "../../packages/effect-diagram/README.md"
 export const installOf = (md: string): { readonly commands: string; readonly after: string } => {
   const m = /## Install\s+```sh\n([\s\S]*?)```\s+([\s\S]*?)\n\n## /.exec(md)
   if (m === null) throw new Error("the package's README has no sh block under its ## Install")
-  return { commands: m[1]!.trim(), after: m[2]!.trim().replace(/\s*\n\s*/g, " ") }
+  return { commands: String.trim(m[1]!), after: String.replace(String.trim(m[2]!), /\s*\n\s*/g, " ") }
 }
 
 /** The pie the first drawing draws, as JSON: the model in the code, drawn on the page. */
@@ -28,8 +29,6 @@ export const pets = {
   title: "Pets adopted",
   slices: [{ label: "Dogs", value: 386 }, { label: "Cats", value: 85 }, { label: "Rats", value: 15 }]
 }
-
-const json = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 export const guide: Guide = {
   group: "Start",

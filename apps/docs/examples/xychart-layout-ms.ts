@@ -1,4 +1,7 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -14,9 +17,9 @@ const { data, value } = dataJson(
 
 // The time gate's rule (bench/budgets.json `time`): a size passes when its median is at most `ratio` times its quiet
 // figure, so the line is that limit; the bars are the medians bench/measure.ts took on fresh graphs.
-const limit = (quiet: number) => Math.round(quiet * value.ratio * 1000) / 1000
+const limit = (quiet: number) => Number.round(quiet * value.ratio, 3)
 const share = (r: (typeof value.rows)[number]) => Math.round((100 * r.medianMs) / limit(r.quietMs))
-const bun = value.machine.bun.split(" ")[0]
+const bun = String.split(value.machine.bun, " ")[0]
 
 export default Example.make({
   id: "xychart-layout-ms",
@@ -33,13 +36,13 @@ export default Example.make({
   },
   story:
     `The layered engine's median time to lay out a fresh graph, against the most the time gate allows (${value.ratio} times each size's quiet figure): ${
-      value.rows.map((r) => `${r.medianMs} ms of ${limit(r.quietMs)} at ${r.nodes} nodes`).join(", ")
+      Array.join(Array.map(value.rows, (r) => `${r.medianMs} ms of ${limit(r.quietMs)} at ${r.nodes} nodes`), ", ")
     }, so each size uses ${
-      value.rows.map(share).join(", ").replace(/, ([^,]+)$/, " and $1")
+      String.replace(Array.join(Array.map(value.rows, (r) => `${share(r)}`), ", "), /, ([^,]+)$/, " and $1")
     }% of its limit. Measured on the ${value.machine.cpu} that ran the script; a slower machine moves the bars, not the line.`,
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "---",
     "config:",
     "  xyChart:",
@@ -47,9 +50,9 @@ export default Example.make({
     "---",
     "xychart",
     "  title \"Layout time, ms (median of fresh graphs)\"",
-    `  x-axis [${value.rows.map((r) => `"${r.nodes} nodes"`).join(", ")}]`,
+    `  x-axis [${Array.join(Array.map(value.rows, (r) => `"${r.nodes} nodes"`), ", ")}]`,
     "  y-axis \"ms\"",
-    `  bar "measured" [${value.rows.map((r) => r.medianMs).join(", ")}]`,
-    `  line "limit" [${value.rows.map((r) => limit(r.quietMs)).join(", ")}]`
-  ].join("\n")
+    `  bar "measured" [${Array.join(Array.map(value.rows, (r) => `${r.medianMs}`), ", ")}]`,
+    `  line "limit" [${Array.join(Array.map(value.rows, (r) => `${limit(r.quietMs)}`), ", ")}]`
+  ], "\n")
 })

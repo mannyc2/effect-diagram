@@ -7,10 +7,12 @@
 //
 // In this repository the bin runs from its source, which is what `bun --conditions=@effect-diagram/source` asks for;
 // installed, the command is `effect-diagram`.
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as ChildProcess from "effect/process/ChildProcess"
 import * as Schema from "effect/Schema"
-import { spawnSync } from "node:child_process"
-import { writeFileSync } from "node:fs"
-import { join } from "node:path"
+import * as Stream from "effect/Stream"
 import { fileURLToPath } from "node:url"
 import pkce from "../sequence-oauth-pkce.ts"
 
@@ -20,10 +22,20 @@ const Answer = Schema.fromJsonString(Schema.Struct({
   problems: Schema.Array(Schema.Struct({ code: Schema.String, severity: Schema.String }))
 }))
 
+/** The bin run in `dir` as a shell runs it: its exit status, and what it printed. */
+const effectDiagram = Effect.fnUntraced(function*(dir: string, args: ReadonlyArray<string | number>) {
+  const bun = yield* ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${bin} ${args}`
+  const [stdout, status] = yield* Effect.all([Stream.mkString(Stream.decodeText(bun.stdout)), bun.exitCode], {
+    concurrency: "unbounded"
+  })
+  return { status, stdout }
+}, Effect.scoped)
+
 /** Runs `draw --as words` in `dir` on the PKCE sequence, at a phone's width: its exit status and its answer. */
-export const describe = (dir: string) => {
-  writeFileSync(join(dir, "pkce.mmd"), pkce.text)
-  const args = ["draw", "pkce.mmd", "--as", "words", "--width", "390"]
-  const run = spawnSync("bun", ["--conditions=@effect-diagram/source", bin, ...args], { cwd: dir, encoding: "utf8" })
-  return { status: run.status, answer: Schema.decodeSync(Answer)(run.stdout) }
-}
+export const describe = Effect.fn("docs/cli-describe/describe")(function*(dir: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  yield* fs.writeFileString(path.join(dir, "pkce.mmd"), pkce.text)
+  const run = yield* effectDiagram(dir, ["draw", "pkce.mmd", "--as", "words", "--width", 390])
+  return { status: run.status, answer: yield* Schema.decodeEffect(Answer)(run.stdout) }
+})

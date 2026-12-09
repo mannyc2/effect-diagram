@@ -1,7 +1,7 @@
 /**
  * With Effect: measurement as a service each runner provides, drawing's spans in Effect's devtools, a repository's
  * diagrams rendered by a program, a stream of models drawn, and a board inside an Effect UI component. Every
- * example's code runs in test/code.test.ts.
+ * example's code runs in test/code.
  */
 import { type Guide, page, section, shows, text } from "./guide.ts"
 

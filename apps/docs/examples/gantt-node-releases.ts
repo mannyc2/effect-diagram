@@ -1,8 +1,9 @@
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
-
-const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const Release = Schema.Struct({
   alpha: Schema.optionalKey(Schema.String),
@@ -18,31 +19,30 @@ const { data, value } = dataJson("node-release-schedule.json", Schema.Record(Sch
 // file gives to the date the next phase starts. A phase over by the day the file was read is done, the one that day
 // falls in active; the today line is that day.
 const today = "2026-12-04"
-const majors = Object.keys(value).filter((v) => Number(v.slice(1)) >= 20)
+const majors = Array.filter(Record.keys(value), (v) => Number(String.slice(v, 1)) >= 20)
 const phases = (r: typeof Release.Type): ReadonlyArray<readonly [string, string, string]> => {
-  const marks = [
+  const marks = Array.filter([
     ["Alpha", r.alpha],
     ["Current", r.start],
     ["Active LTS", r.lts],
     ["Maintenance", r.maintenance]
-  ].filter((p): p is [string, string] => p[1] !== undefined)
+  ], (p): p is [string, string] => p[1] !== undefined)
   if (r.start === undefined || r.end === undefined) throw new Error("a release line with no start or end")
-  return marks.map(([name, from], i) => [name, from, marks[i + 1]?.[1] ?? r.end] as const)
+  return Array.map(marks, ([name, from], i) => [name, from, marks[i + 1]?.[1] ?? r.end] as const)
 }
-const sections = majors.map((v) => {
+const sections = Array.map(majors, (v) => {
   const r = value[v]!
-  return { id: v, name: `Node.js ${v.slice(1)}${r.codename ? ` ${r.codename}` : ""}` }
+  return { id: v, name: `Node.js ${String.slice(v, 1)}${r.codename ? ` ${r.codename}` : ""}` }
 })
-const tasks = majors.flatMap((v) =>
-  phases(value[v]!).map(([name, start, end]) => ({
-    id: `${v}-${name.toLowerCase().replace(/ /g, "-")}`,
+const tasks = Array.flatMap(majors, (v) =>
+  Array.map(phases(value[v]!), ([name, start, end]) => ({
+    id: `${v}-${String.replace(String.toLowerCase(name), / /g, "-")}`,
     name,
     section: v,
     start,
     end,
     ...(end <= today ? { done: true } : start <= today ? { active: true } : {})
-  }))
-)
+  })))
 
 export default Example.make({
   id: "gantt-node-releases",
@@ -61,7 +61,7 @@ export default Example.make({
     "Each line's Current, Active LTS and Maintenance phases from the file the release team keeps, with v27's alpha first; odd lines never reach LTS. Phases over by 4 December 2026 are done, the ones that day falls in are active.",
   format: "json",
   data: [data],
-  text: asJson(
+  text: Example.json(
     { title: "Node.js release lines", dateFormat: "YYYY-MM-DD", axisFormat: "%Y", today, sections, tasks }
   )
 })

@@ -1,3 +1,5 @@
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import { describeAll } from "./code/a11y-describe-all.ts"
@@ -11,7 +13,7 @@ import state from "./state-promise.ts"
 // Six of the 33 types' one-liners, each description as the page says it to a screen reader: its first line, with
 // the semicolons between labels written as commas (Mermaid ends a statement at a semicolon).
 const said = describeAll([flowchart, sequence, state, gantt, pie, kanban])
-const first = (s: string) => (s.split("\n")[0] ?? "").replace(/;/g, ",")
+const first = (s: string) => String.replace(Array.headNonEmpty(String.split(s, "\n")), /;/g, ",")
 
 export default Example.make({
   id: "a11y-describe-all",
@@ -23,11 +25,11 @@ export default Example.make({
   story:
     "Diagram.describe gives every drawing its accessible description: the type's own words where it has them (counts, ranges, names), else the catalog's. Six types' one-liners are here; the code describes all 33.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "sequenceDiagram",
     "  participant page as The page",
     "  participant reader as A screen reader",
-    ...said.map((d) => `  page->>reader: ${d.type}: ${first(d.said)}`)
-  ].join("\n"),
+    ...Array.map(said, (d) => `  page->>reader: ${d.type}: ${first(d.said)}`)
+  ], "\n"),
   code: code("a11y-describe-all.ts")
 })

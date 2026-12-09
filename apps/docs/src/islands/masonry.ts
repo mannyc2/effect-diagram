@@ -13,6 +13,8 @@ const gapOf = (grid: HTMLElement): number => Number.parseFloat(getComputedStyle(
 
 const place = (grid: HTMLElement): void => {
   const gap = gapOf(grid)
+  // pattern-exception: PAT-04 — the cards, in a script of its own (bench: masonry.js 607 B minified, 1233 B with Effect's)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-array
   const items = [...grid.children].filter((c): c is HTMLElement => c instanceof HTMLElement)
   for (const item of items) span(item, gap)
   grid.dataset["placed"] = ""

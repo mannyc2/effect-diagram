@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // The kernel's own account of a cycle, its 5.4 table (all dates in 2019): 5.3 out on September 15, the merge window
@@ -30,7 +31,7 @@ export default Example.make({
   story:
     "Two weeks after 5.3 the merge window takes in what the subsystem trees staged, -rc1 closes it, and only fixes follow, an -rc a week, until 5.4 ships ten weeks later.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "---",
     "config:",
     "  gitGraph:",
@@ -43,7 +44,7 @@ export default Example.make({
     "  checkout mainline",
     "  commit id: \"Sep 15\" tag: \"5.3\"",
     "  merge subsystem-trees id: \"merge window\"",
-    ...rcs.map(([date, rc]) => `  commit id: "${date}" tag: "${rc}"`),
+    ...Array.map(rcs, ([date, rc]) => `  commit id: "${date}" tag: "${rc}"`),
     "  commit id: \"Nov 24\" tag: \"5.4\""
-  ].join("\n")
+  ], "\n")
 })

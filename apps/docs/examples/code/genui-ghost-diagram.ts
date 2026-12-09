@@ -4,8 +4,10 @@
 // No model is called: the ghost is the type's example, not an answer, and it changes only when the ranking does.
 import * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import { read } from "../../src/read.ts"
 import { codecs, keys } from "../../src/types.ts"
 
@@ -14,6 +16,7 @@ import { codecs, keys } from "../../src/types.ts"
  * text has a mistake"): the docs keep no record of the questions readers ask.
  */
 export const question = "Where a text goes: a pipeline with a decision before it is drawn"
+const words = String.split(question, " ")
 
 export interface Ghost {
   /** How many words of the question were typed. */
@@ -25,12 +28,12 @@ export interface Ghost {
   readonly problems?: number
 }
 
-const types = Diagram.register(keys.map((k) => codecs[k].diagram))
+const types = Diagram.register(Array.map(keys, (k) => codecs[k].diagram))
 
 /** The ghost after each word of the question. */
-export const ghosts = Effect.forEach(question.split(" ").map((_, i) => i + 1), (n) =>
+export const ghosts = Effect.forEach(Array.map(words, (_, i) => i + 1), (n) =>
   Effect.gen(function*() {
-    const need = question.split(" ").slice(0, n).join(" ")
+    const need = Array.join(words.slice(0, n), " ")
     // A ranking names at most three types; when none fits, guide lists them all and says no diagram is an answer.
     const ranked = yield* Agent.guide({ need })
     const best = ranked._tag === "Types" && ranked.types.length <= 3 ? ranked.types[0]?.type : undefined
@@ -46,6 +49,7 @@ export const ghosts = Effect.forEach(question.split(" ").map((_, i) => i + 1), (
 
 /** The ghosts as a reader sees them change: each the first time it is drawn, with the word that brought it. */
 export const changes = (all: ReadonlyArray<Ghost>): ReadonlyArray<Ghost & { readonly word: string }> =>
-  all.flatMap((g, i) =>
-    g.type !== undefined && g.type !== all[i - 1]?.type ? [{ ...g, word: question.split(" ")[i] ?? "" }] : []
+  Array.flatMap(
+    all,
+    (g, i) => g.type !== undefined && g.type !== all[i - 1]?.type ? [{ ...g, word: words[i] ?? "" }] : []
   )

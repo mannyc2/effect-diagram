@@ -1,8 +1,11 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
-
-const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const { data, value } = dataJson(
   "mts-fy2026.json",
@@ -25,34 +28,45 @@ const { data, value } = dataJson(
 // lines) and outlays by function (under "Net Outlays"). The seven largest functions are their own nodes; the rest,
 // two of them negative (offsetting receipts), are netted into one, since a flow cannot be negative. The deficit is
 // what the year borrowed: outlays less receipts.
-const billions = (s: string | null) => Math.round(Number(s) / 1e8) / 10
-const row = (desc: string) => {
-  const r = value.rows.find((x) => x.classification_desc.startsWith(desc))
-  if (r === undefined) throw new Error(`Table 9 has no row ${desc}`)
-  return r
-}
+const billions = (s: string | null) => Math.round(globalThis.Number(s) / 1e8) / 10
+const row = (desc: string) =>
+  Option.getOrThrowWith(
+    Array.findFirst(value.rows, (x) => String.startsWith(x.classification_desc, desc)),
+    () => new Error(`Table 9 has no row ${desc}`)
+  )
 const under = (parent: string, type: string) =>
-  value.rows.filter((r) => r.parent_id === row(parent).classification_id && r.record_type_cd === type)
+  Array.filter(value.rows, (r) => r.parent_id === row(parent).classification_id && r.record_type_cd === type)
 // The API writes a line without an amount of its own (a heading over its parts) as the string "null".
 const amount = (r: typeof value.rows[number]): number =>
   r.current_fytd_rcpt_outly_amt === null || r.current_fytd_rcpt_outly_amt === "null"
-    ? value.rows.filter((c) => c.parent_id === r.classification_id).reduce((n, c) => n + amount(c), 0)
+    ? Number.sumAll(Array.map(Array.filter(value.rows, (c) => c.parent_id === r.classification_id), amount))
     : billions(r.current_fytd_rcpt_outly_amt)
-const plain = (desc: string) => desc.replace(/:$/, "").replace(/ Receipts$/, "")
-const receipts = under("Receipts", "RSG").map((r) => ({ name: plain(r.classification_desc), value: amount(r) }))
-  .sort((a, b) => b.value - a.value)
-const functions = under("Net Outlays", "F").map((r) => ({ name: r.classification_desc, value: amount(r) }))
-  .sort((a, b) => b.value - a.value)
+const plain = (desc: string) => String.replace(String.replace(desc, /:$/, ""), / Receipts$/, "")
+/** The larger value first. */
+const largestFirst = Order.mapInput(Order.flip(Number.Order), (x: { readonly value: number }) => x.value)
+const receipts = Array.sort(
+  Array.map(under("Receipts", "RSG"), (r) => ({ name: plain(r.classification_desc), value: amount(r) })),
+  largestFirst
+)
+const functions = Array.sort(
+  Array.map(under("Net Outlays", "F"), (r) => ({ name: r.classification_desc, value: amount(r) })),
+  largestFirst
+)
 const [named, others] = [functions.slice(0, 7), functions.slice(7)]
-const rest = Math.round(others.reduce((n, f) => n + f.value, 0) * 10) / 10
+const sum = (xs: ReadonlyArray<{ readonly value: number }>) => Number.sumAll(Array.map(xs, (x) => x.value))
+const rest = Number.round(sum(others), 1)
 const total = (parent: string) => {
-  const t = value.rows.find((r) => r.classification_desc === "Total" && r.parent_id === row(parent).classification_id)
-  if (t === undefined) throw new Error(`Table 9 has no total under ${parent}`)
+  const t = Option.getOrThrowWith(
+    Array.findFirst(
+      value.rows,
+      (r) => r.classification_desc === "Total" && r.parent_id === row(parent).classification_id
+    ),
+    () => new Error(`Table 9 has no total under ${parent}`)
+  )
   return billions(t.current_fytd_rcpt_outly_amt)
 }
 const [totalIn, totalOut] = [total("Receipts"), total("Net Outlays")]
-const deficit = Math.round((totalOut - totalIn) * 10) / 10
-const sum = (xs: ReadonlyArray<{ readonly value: number }>) => xs.reduce((n, x) => n + x.value, 0)
+const deficit = Number.round(totalOut - totalIn, 1)
 if (Math.abs(sum(receipts) - totalIn) > 0.5 || Math.abs(sum(named) + rest - totalOut) > 0.5) {
   throw new Error("Table 9's lines no longer add up to its totals")
 }
@@ -82,20 +96,20 @@ export default Example.make({
   // between its neighbours' labels: the overlap the library reports.
   problems: ["overlap"],
   data: [data],
-  text: asJson({
+  text: Example.json({
     title: `Federal receipts into outlays, FY${value.fiscalYear} ($ billions)`,
     prefix: "$",
     nodes: [
-      ...receipts.map((r) => ({ name: r.name })),
+      ...Array.map(receipts, (r) => ({ name: r.name })),
       { name: "Borrowing (the deficit)" },
       { name: budget },
-      ...named.map((f) => ({ name: f.name })),
+      ...Array.map(named, (f) => ({ name: f.name })),
       { name: restName }
     ],
     links: [
-      ...receipts.map((r) => ({ source: r.name, target: budget, value: r.value })),
+      ...Array.map(receipts, (r) => ({ source: r.name, target: budget, value: r.value })),
       { source: "Borrowing (the deficit)", target: budget, value: deficit },
-      ...named.map((f) => ({ source: budget, target: f.name, value: f.value })),
+      ...Array.map(named, (f) => ({ source: budget, target: f.name, value: f.value })),
       { source: budget, target: restName, value: rest }
     ]
   })

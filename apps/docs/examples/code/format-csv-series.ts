@@ -5,24 +5,30 @@
 import * as Data from "effect-diagram/Data"
 import { XyChart } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { data } from "../../src/files.ts"
 
-const rows = data("co2-annmean-mlo.csv").text.split("\n").filter((line) => line !== "" && !line.startsWith("#"))
-const table = rows.map((line) => line.split(",").slice(0, 2).join(",")).join("\n")
+const rows = Array.filter(
+  String.split(data("co2-annmean-mlo.csv").text, "\n"),
+  (line) => line !== "" && !String.startsWith(line, "#")
+)
+const table = Array.join(Array.map(rows, (line) => Array.join(String.split(line, ",").slice(0, 2), ",")), "\n")
 
 const read = Data.csv(XyChart, { columns: { mean: "CO₂ (ppm), annual mean" } })(table)
 if (Result.isFailure(read)) throw read.failure
 
-const years = read.success.rows.map((r) => Number(r.label))
+const years = Array.map(read.success.rows, (r) => globalThis.Number(r.label))
 export const model = {
   ...read.success,
   title: "CO₂ at Mauna Loa",
-  x: { ...read.success.x, min: Math.min(...years), max: Math.max(...years) },
-  series: read.success.series.map((s) => ({ ...s, kind: "line" as const }))
+  x: { ...read.success.x, min: Number.ReducerMin.combineAll(years), max: Number.ReducerMax.combineAll(years) },
+  series: Array.map(read.success.series, (s) => ({ ...s, kind: "line" as const }))
 }
 
 /** The Mermaid the codec writes for it: the example's text, which reads back to the same model. */
-export const text = Schema.encodeSync(mermaid.codec)(model)
-export const readBack = Schema.decodeSync(mermaid.codec)(text)
+export const text = Result.getOrThrow(Schema.encodeResult(mermaid.codec)(model))
+export const readBack = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(text))

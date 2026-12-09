@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -10,7 +11,7 @@ const { data, value } = dataJson(
     peers: Schema.Array(Schema.Struct({ name: Schema.String, optional: Schema.Boolean }))
   })
 )
-const has = (name: string) => [...value.peers, ...value.dependencies].some((p) => p.name === name)
+const has = (name: string) => Array.some([...value.peers, ...value.dependencies], (p) => p.name === name)
 for (const name of ["effect", "@resvg/resvg-wasm", "@effect/platform-bun"]) {
   if (!has(name)) throw new Error(`package.json no longer names ${name}`)
 }

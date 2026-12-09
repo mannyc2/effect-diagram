@@ -1,3 +1,7 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -30,15 +34,17 @@ const axes = [
   ["parts", "Kinds of part"],
   ["refs", "References"]
 ] as const
-const rows = keys.map((k) => {
-  const t = value.types.find((x) => x.key === k)
-  if (t === undefined) throw new Error(`types-capabilities.json has no ${k}`)
-  return t
-})
-const most = value.types.reduce((a, b) => (b.lint > a.lint ? b : a))
+const rows = Array.map(keys, (k) =>
+  Option.getOrThrowWith(
+    Array.findFirst(value.types, (x) => x.key === k),
+    () => new Error(`types-capabilities.json has no ${k}`)
+  ))
+if (!Array.isReadonlyArrayNonEmpty(value.types)) throw new Error("types-capabilities.json has no types")
+/** The first of the types with the most lint checks. */
+const most = Array.max(value.types, Order.mapInput(Number.Order, (t) => t.lint))
 if (most.key !== "xychart") throw new Error(`the type with the most lint checks is now ${most.key}`)
 const nameOf = (key: string): string => (names as Readonly<Record<string, string>>)[key] ?? key
-const of = (key: string) => rows.find((r) => r.key === key) ?? rows[0]
+const of = (key: string) => Option.getOrElse(Array.findFirst(rows, (r) => r.key === key), () => rows[0])
 
 export default Example.make({
   id: "radar-types-capabilities",
@@ -63,7 +69,7 @@ export default Example.make({
   format: "mermaid",
   problems: ["low-contrast"],
   data: [data],
-  text: [
+  text: Array.join([
     "---",
     "look:",
     "  rules:",
@@ -72,8 +78,11 @@ export default Example.make({
     "---",
     "radar-beta",
     "  title What six types declare",
-    `  axis ${axes.map(([id, label]) => `${id}["${label}"]`).join(", ")}`,
-    ...rows.map((r) => `  curve ${r.key}["${nameOf(r.key)}"]{${axes.map(([id]) => r[id]).join(", ")}}`),
+    `  axis ${Array.join(Array.map(axes, ([id, label]) => `${id}["${label}"]`), ", ")}`,
+    ...Array.map(
+      rows,
+      (r) => `  curve ${r.key}["${nameOf(r.key)}"]{${Array.join(Array.map(axes, ([id]) => `${r[id]}`), ", ")}}`
+    ),
     "  ticks 5"
-  ].join("\n")
+  ], "\n")
 })

@@ -3,6 +3,7 @@
  * elements; Prose sets them in the type scale at a readable measure. Headings inside it are the page's own: a
  * guide's sections.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { Markdown, MarkdownParser } from "effect/ui/html"
 import { define } from "./Design.ts"
@@ -23,7 +24,7 @@ export const spec = define<ProseProps>()({
   stage: "stretch",
   demo: (h) =>
     Prose(h, {
-      markdown: [
+      markdown: Array.join([
         "## Check before you draw",
         "",
         "`check` reads a text and lists its problems, each with the line it is on and, when there is one, the edit",
@@ -37,6 +38,6 @@ export const spec = define<ProseProps>()({
         "```",
         "",
         "> A note in a quote, when a guide quotes the spec it follows."
-      ].join("\n")
+      ], "\n")
     })
 })

@@ -1,8 +1,12 @@
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import graph from "./flowchart-effect-module-graph.ts"
 
-const modules = new Set(graph.text.split("\n").slice(1).flatMap((l) => l.trim().split(" --> ")))
+const modules = new Set(
+  Array.flatMap(String.split(graph.text, "\n").slice(1), (l) => String.split(String.trim(l), " --> "))
+)
 
 export default Example.make({
   id: "layout-zoom-large",

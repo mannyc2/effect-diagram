@@ -10,7 +10,11 @@ import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import type * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 
 const Category = Schema.Struct({ id: Part.Id, label: Schema.String })
 const Element = Schema.Struct({
@@ -46,10 +50,10 @@ export const placeOf = (
   fBlockFirst: number,
   cores: ReadonlyArray<string>
 ) => {
-  const orbitals = [...configuration.matchAll(/(\d)([spdf])(\d+)/g)].map((m) => ({
-    n: Number(m[1]),
+  const orbitals = Array.map(Array.fromIterable(String.matchAll(configuration, /(\d)([spdf])(\d+)/g)), (m) => ({
+    n: globalThis.Number(m[1]),
     kind: m[2],
-    count: Number(m[3])
+    count: globalThis.Number(m[3])
   }))
   const core = /^\[(\w+)\]/.exec(configuration)?.[1]
   const period = core === undefined ? 1 : cores.indexOf(core) + 2
@@ -57,7 +61,11 @@ export const placeOf = (
     return { row: category === "Lanthanide" ? 8 : 9, column: 3 + number - fBlockFirst }
   }
   if (category === "Noble gas") return { row: period, column: 18 }
-  const count = (n: number, kind: string) => orbitals.find((o) => o.n === n && o.kind === kind)?.count ?? 0
+  const count = (n: number, kind: string) =>
+    Array.findFirst(orbitals, (o) => o.n === n && o.kind === kind).pipe(
+      Option.map((o) => o.count),
+      Option.getOrElse(() => 0)
+    )
   const [s, p, d] = [count(period, "s"), count(period, "p"), count(period - 1, "d")]
   return { row: period, column: p > 0 ? 10 + s + p : s + d }
 }
@@ -91,7 +99,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   // A category's colour, as the look's rules set it, washed so the look's words read on it in both schemes.
   const wash = (fill: string | undefined): string => {
     if (fill === undefined) return "subtle"
-    const token = `tint-${fill.replace(/\W/g, "")}`
+    const token = `tint-${String.replace(fill, /\W/g, "")}`
     palette[token] ??= Look.tint(cx.look, fill).swatch
     return token
   }
@@ -104,7 +112,8 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   }
   // The table, 18 columns, while a cell holds a three-digit number; else turned: periods across, groups down.
   const room = W - 2 * margin
-  const label = Math.max(...["18", "9"].map((t) => cx.measure({ text: t, font: small }).width)) + 6
+  const label =
+    Number.ReducerMax.combineAll(Array.map(["18", "9"], (t) => cx.measure({ text: t, font: small }).width)) + 6
   const wide = Math.floor((room - label) / 18)
   const fits = wide >= cx.measure({ text: "118", font: number }).width + 8
   const turned = !fits
@@ -199,11 +208,12 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
 
 /** The table in words: the drawing's description, and what `Diagram.describe` says of a model (a card's alt). */
 const describe = (model: Model): string => {
-  const counts = model.categories.map((c) =>
-    `${c.label.toLowerCase()} ${model.elements.filter((e) => e.category === c.id).length}`
+  const counts = Array.map(
+    model.categories,
+    (c) => `${String.toLowerCase(c.label)} ${Array.filter(model.elements, (e) => e.category === c.id).length}`
   )
   return `The periodic table, ${model.elements.length} elements in 7 periods and two f-block rows, by category: ${
-    counts.join(", ")
+    Array.join(counts, ", ")
   }.`
 }
 

@@ -11,6 +11,8 @@
  */
 import type * as Scene from "effect-diagram/Scene"
 import { Responsive } from "effect-diagram/ui"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import { allPath, type Area, areaPath, tabsId, type TypeKey } from "./areas.ts"
 import { type Built, builtSentence, page } from "./shell.ts"
 import { Button } from "./ui/Button.ts"
@@ -81,7 +83,7 @@ const plural = (n: number): string => (n === 1 ? "1 example" : `${n.toLocaleStri
 
 /** Names in a list: `a, b and c`. */
 const listed = (names: ReadonlyArray<string>): string =>
-  names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+  names.length <= 1 ? Array.join(names, "") : `${Array.join(names.slice(0, -1), ", ")} and ${names.at(-1)}`
 
 const lede = "Diagrams of protocols, releases, codebases and public data, each drawn by the library from its text."
 
@@ -112,10 +114,10 @@ const typeSection = (h: H, head: TypeHead, cards: ReadonlyArray<Card>) =>
     icon: TypeIcon(h, { type: head.key, size: "lg" }),
     lede: head.use,
     href: head.href,
-    children: [Masonry(h, { label: `${head.name} examples`, items: cards.map((c) => cardItem(h, c)) })]
+    children: [Masonry(h, { label: `${head.name} examples`, items: Array.map(cards, (c) => cardItem(h, c)) })]
   })
 
-const countOf = (c: AreaContent): number => c.types.reduce((n, t) => n + t.cards.length, 0)
+const countOf = (c: AreaContent): number => Number.sumAll(Array.map(c.types, (t) => t.cards.length))
 
 /** An examples' page: the title, the tabs with its own pressed, and what it shows under them. */
 const examplesPage = (
@@ -137,29 +139,30 @@ const examplesPage = (
 
 /** /examples: every area's examples, by type in the areas' order, the featured ones on cards like the rest. */
 export const AllPage = (built: Built, all: ReadonlyArray<AreaContent>) => {
-  const types = all.flatMap((c) => c.types)
-  const named = types.filter((t) => t.head.key !== "custom").length
+  const types = Array.flatMap(all, (c) => c.types)
+  const named = Array.filter(types, (t) => t.head.key !== "custom").length
   return examplesPage(
     built,
     {
       title: "Examples · effect-diagram",
-      description: `${plural(all.reduce((n, c) => n + countOf(c), 0))} of the ${named} types and of types of their ` +
+      description: `${plural(Number.sumAll(Array.map(all, countOf)))} of the ${named} types and of types of their ` +
         "own, each drawn by effect-diagram from its text.",
       path: allPath
     },
-    (h) => types.filter((t) => t.cards.length > 0).map(({ cards, head }) => typeSection(h, head, cards))
+    (h) => Array.map(Array.filter(types, (t) => t.cards.length > 0), ({ cards, head }) => typeSection(h, head, cards))
   )
 }
 
 /** An area's page: its featured example drawn large, then its types' examples, the featured one's card left out. */
 export const AreaPage = (built: Built, content: AreaContent) => {
   const { area, featured, types } = content
-  const others = (cards: ReadonlyArray<Card>) => cards.filter((c) => c.id !== featured.card.id)
+  const others = (cards: ReadonlyArray<Card>) => Array.filter(cards, (c) => c.id !== featured.card.id)
   return examplesPage(
     built,
     {
       title: `Examples: ${area.title} · effect-diagram`,
-      description: `${plural(countOf(content))} of the ${listed(types.map((t) => t.head.name))} types, each drawn ` +
+      description:
+        `${plural(countOf(content))} of the ${listed(Array.map(types, (t) => t.head.name))} types, each drawn ` +
         "by effect-diagram from its text.",
       path: areaPath(area)
     },
@@ -171,7 +174,10 @@ export const AreaPage = (built: Built, content: AreaContent) => {
           : Button(h, { label: "Open in the playground", href: featured.card.href, size: "sm", variant: "ghost" }),
         children: Responsive(h, featured.forms, { label: featured.card.alt, scheme: "auto" })
       }),
-      ...types.filter((t) => others(t.cards).length > 0).map(({ cards, head }) => typeSection(h, head, others(cards)))
+      ...Array.map(
+        Array.filter(types, (t) => others(t.cards).length > 0),
+        ({ cards, head }) => typeSection(h, head, others(cards))
+      )
     ]
   )
 }
@@ -180,27 +186,32 @@ const where = "Each opens in the playground (`/play?example=<id>`), which reads 
   "`.yaml`, `.json`, `.txt`); its drawing at a phone's width is `/e/<id>.svg`."
 
 const typesMd = (c: AreaContent, level: string): string =>
-  c.types.map(({ cards, head }) =>
-    `${level} ${head.name}\n\n${head.use}\n\n${
-      cards.map((card) => `- [${card.title}](/e/${card.id}.md): ${card.story}`).join("\n")
-    }`
-  ).join("\n\n")
+  Array.join(
+    Array.map(c.types, ({ cards, head }) =>
+      `${level} ${head.name}\n\n${head.use}\n\n${
+        Array.join(
+          Array.map(cards, (card) => `- [${card.title}](/e/${card.id}.md): ${card.story}`),
+          "\n"
+        )
+      }`),
+    "\n\n"
+  )
 
 /** An area's `.md` twin: its examples by type, each linking to its own twin. */
 export const areaMd = (c: AreaContent): string =>
-  [
+  Array.join([
     `# Examples: ${c.area.title}`,
     `> ${lede}`,
-    `${plural(countOf(c))} of the ${listed(c.types.map((t) => t.head.name))} types. ${where} Every area's ` +
+    `${plural(countOf(c))} of the ${listed(Array.map(c.types, (t) => t.head.name))} types. ${where} Every area's ` +
     "examples: [/examples.md](/examples.md).",
     typesMd(c, "##")
-  ].join("\n\n") + "\n"
+  ], "\n\n") + "\n"
 
 /** /examples' twin, the index of them all: every area's examples by type, each linking to its own twin. */
 export const examplesMd = (all: ReadonlyArray<AreaContent>): string =>
-  [
+  Array.join([
     "# Examples",
     `> ${lede}`,
-    `${plural(all.reduce((n, c) => n + countOf(c), 0))} in ${all.length} areas. ${where}`,
-    ...all.map((c) => `## ${c.area.title}\n\n${typesMd(c, "###")}`)
-  ].join("\n\n") + "\n"
+    `${plural(Number.sumAll(Array.map(all, countOf)))} in ${all.length} areas. ${where}`,
+    ...Array.map(all, (c) => `## ${c.area.title}\n\n${typesMd(c, "###")}`)
+  ], "\n\n") + "\n"

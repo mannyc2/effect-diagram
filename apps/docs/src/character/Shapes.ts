@@ -15,6 +15,10 @@
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import { LINE, type Rig } from "./Rig.ts"
 
 export type Mark = Scene.Mark
@@ -44,7 +48,7 @@ export const ids = [
   "ch-brow-r",
   "ch-mouth",
   "ch-arrow",
-  ...Array.from({ length: 12 }, (_, i) => `ch-piece-${i}`)
+  ...Array.makeBy(12, (i) => `ch-piece-${i}`)
 ] as const
 
 export const POINTS = 48
@@ -70,7 +74,11 @@ export const vertices = (o: Outline): Array<number> => {
   return out
 }
 
-const f1 = (v: number): string => (Math.round(v * 10) / 10 || 0).toString()
+const f1 = (v: number): string => (Number.round(v, 1) || 0).toString()
+
+/** A curve's six numbers from `i`, written out one by one: each frame writes every curve of the body. */
+const curve = (p: ReadonlyArray<number>, i: number): string =>
+  `C${f1(p[i]!)} ${f1(p[i + 1]!)} ${f1(p[i + 2]!)} ${f1(p[i + 3]!)} ${f1(p[i + 4]!)} ${f1(p[i + 5]!)}`
 
 /** SVG path data with one decimal: what the overlay sets on an element each frame, and stills write. */
 export const pathD = (o: Outline): string => {
@@ -81,7 +89,7 @@ export const pathD = (o: Outline): string => {
     const [x0, y0, x1, y1] = [p[i - 2] ?? 0, p[i - 1] ?? 0, p[i + 4] ?? 0, p[i + 5] ?? 0]
     const straight = (p[i] === x0 && p[i + 1] === y0 && p[i + 2] === x1 && p[i + 3] === y1) ||
       (p[i] === x1 && p[i + 1] === y1 && p[i + 2] === x1 && p[i + 3] === y1)
-    d += straight ? `L${f1(x1)} ${f1(y1)}` : `C${p.slice(i, i + 6).map(f1).join(" ")}`
+    d += straight ? `L${f1(x1)} ${f1(y1)}` : curve(p, i)
   }
   return o.closed ? `${d}Z` : d
 }
@@ -89,7 +97,7 @@ export const pathD = (o: Outline): string => {
 /** The spine sampled tail to head: points and unit tangents. */
 const spineOf = (b: Body): { readonly at: Array<number>; readonly dir: Array<number>; readonly length: number } => {
   const n = SIDE
-  const [at, dir] = [new Array<number>(2 * n), new Array<number>(2 * n)]
+  const [at, dir] = [new globalThis.Array<number>(2 * n), new globalThis.Array<number>(2 * n)]
   if (b.spine !== undefined && b.spine.points.length >= 8) {
     const length = Scene.length(b.spine)
     for (let k = 0; k < n; k++) {
@@ -173,7 +181,7 @@ export const dot = (id: string, x: number, y: number, radius: number): Scene.Pat
 
 /** The face's marks, turned by `spin` about the head; none where the body is too thin to carry it. */
 export const faceMarks = (b: Body): Array<Mark> => {
-  const fade = Math.max(0, Math.min(1, (thickness(b) - 10) / 6))
+  const fade = Number.clamp((thickness(b) - 10) / 6, { minimum: 0, maximum: 1 })
   if (fade === 0) return []
   const { brows, lid, look, mouth, radius: r } = b.rig
   const h = headOf(b)
@@ -210,12 +218,12 @@ export const faceMarks = (b: Body): Array<Mark> => {
     brow("ch-brow-r", 1),
     line("ch-mouth", lips, open > 0.4)
   ]
-  return fade === 1 ? marks : marks.map((m) => ({ ...m, paint: { opacity: fade } }))
+  return fade === 1 ? marks : Array.map(marks, (m) => ({ ...m, paint: { opacity: fade } }))
 }
 
 /** The pieces the rig holds, each a dot. */
 export const pieceMarks = (b: Body): Array<Mark> =>
-  b.rig.pieces.slice(0, 12).map((p, i) => dot(`ch-piece-${i}`, p.x, p.y, p.radius))
+  Array.map(b.rig.pieces.slice(0, 12), (p, i) => dot(`ch-piece-${i}`, p.x, p.y, p.radius))
 
 /**
  * The body, its face and pieces, then `extra` (a trail, a ghost, an arrow), squashed along the rig's axis about
@@ -228,10 +236,10 @@ export const marks = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<M
     ...faceMarks(b)
   ]
   const all = [
-    ...extra.filter((m) => m.id === "ch-trail" || m.id === "ch-ghost"),
+    ...Array.filter(extra, (m) => m.id === "ch-trail" || m.id === "ch-ghost"),
     ...own,
     ...pieceMarks(b),
-    ...extra.filter((m) => m.id !== "ch-trail" && m.id !== "ch-ghost")
+    ...Array.filter(extra, (m) => m.id !== "ch-trail" && m.id !== "ch-ghost")
   ]
   const squash = b.rig.squash
   if (Math.abs(squash) < 1e-4) return all
@@ -255,7 +263,7 @@ export const drawnD = (m: Mark): string => {
   const t = m.transform
   if (t === undefined) return pathD(o)
   const p = o.points
-  const out = new Array<number>(p.length)
+  const out = new globalThis.Array<number>(p.length)
   for (let i = 0; i + 1 < p.length; i += 2) {
     out[i] = t[0] * p[i]! + t[2] * p[i + 1]! + t[4]
     out[i + 1] = t[1] * p[i]! + t[3] * p[i + 1]! + t[5]
@@ -269,7 +277,7 @@ export const drawnPoints = (m: Mark): Array<number> => {
   const v = vertices(o)
   const t = m.transform
   if (t === undefined) return v
-  const out = new Array<number>(v.length)
+  const out = new globalThis.Array<number>(v.length)
   for (let i = 0; i + 1 < v.length; i += 2) {
     const [x, y] = [v[i] ?? 0, v[i + 1] ?? 0]
     out[i] = t[0] * x + t[2] * y + t[4]
@@ -322,7 +330,7 @@ const PAINT: Readonly<Record<LookName, Readonly<Record<string, Scene.Paint>>>> =
 export const role = (id: string): string =>
   id === "ch-body"
     ? "body"
-    : id.startsWith("ch-piece")
+    : String.startsWith(id, "ch-piece")
     ? "piece"
     : id === "ch-trail"
     ? "trail"
@@ -334,7 +342,7 @@ export const role = (id: string): string =>
 
 /** Marks painted in a look: positions untouched, so a script plays the same in both. */
 export const paint = (ms: ReadonlyArray<Mark>, look: LookName): Array<Mark> =>
-  ms.map((m) => {
+  Array.map(ms, (m) => {
     const p = PAINT[look][role(m.id)] ?? {}
     const open = m._tag === "Path" && !m.outline.closed
     const fill = open ? "none" : p.fill
@@ -349,17 +357,22 @@ export const still = (ms: ReadonlyArray<Mark>, look: LookName, width: number, he
 export const stillSvg = (ms: ReadonlyArray<Mark>, look: LookName, width: number, height: number): string =>
   Svg.write(still(ms, look, width, height), { idPrefix: "ch-" })
 
+/** A dash pattern as CSS writes it: its lengths, space-separated. */
+const dashes = (dash: ReadonlyArray<number>): string => Array.join(Array.map(dash, (n) => globalThis.String(n)), " ")
+
 /**
  * The overlay's stylesheet for a look: the look's palette as custom properties (`Svg.toCss`, both schemes by the
  * OS), and each element's paint by its role.
  */
 export const overlayCss = (look: LookName): string => {
-  const sample = still(ids.map((id) => dot(id, 0, 0, 1)), look, 1, 1)
+  const sample = still(Array.map(ids, (id) => dot(id, 0, 0, 1)), look, 1, 1)
   const vars = Svg.toCss(sample.palette, "auto", `.ch-${look}`)
-  const rules = Object.entries(PAINT[look]).map(([name, p]) =>
-    `.ch-${look} .ch-${name}{fill:${p.fill === undefined ? "none" : `var(--ed-${p.fill})`};stroke:${
-      p.stroke === undefined ? "none" : `var(--ed-${p.stroke})`
-    };stroke-width:${p.strokeWidth ?? 0}${p.dash === undefined ? "" : `;stroke-dasharray:${p.dash.join(" ")}`}}`
+  const rules = Array.map(
+    Record.toEntries(PAINT[look]),
+    ([name, p]) =>
+      `.ch-${look} .ch-${name}{fill:${p.fill === undefined ? "none" : `var(--ed-${p.fill})`};stroke:${
+        p.stroke === undefined ? "none" : `var(--ed-${p.stroke})`
+      };stroke-width:${p.strokeWidth ?? 0}${p.dash === undefined ? "" : `;stroke-dasharray:${dashes(p.dash)}`}}`
   )
-  return vars + rules.join("") + `.ch-${look} .ch-face.ch-open{fill:none}`
+  return vars + Array.join(rules, "") + `.ch-${look} .ch-face.ch-open{fill:none}`
 }

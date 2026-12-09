@@ -1,4 +1,5 @@
 /** The foot of every page: the name, the site's sections again, and what the pages were built from, in a sentence. */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { define } from "./Design.ts"
 import { Logo } from "./Logo.ts"
@@ -15,7 +16,7 @@ export const Footer = <M>(h: Html.H<M>, { built, links }: FooterProps) =>
     h.div.attrs({ class: "footer-inner" }).children(
       h.a.attrs({ class: "footer-brand", href: "/" }).children(Logo(h), "effect-diagram"),
       h.nav.attrs({ class: "footer-links", "aria-label": "Sections, again" }).children(
-        ...links.map((l) => h.a.key(l.href).attrs({ class: "footer-link", href: l.href }).children(l.label))
+        ...Array.map(links, (l) => h.a.key(l.href).attrs({ class: "footer-link", href: l.href }).children(l.label))
       ),
       h.p.attrs({ class: "footer-built" }).children(built)
     )

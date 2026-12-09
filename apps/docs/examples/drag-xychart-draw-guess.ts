@@ -1,18 +1,19 @@
 import type { Model_ as XyChart } from "effect-diagram/types/xychart"
-import * as Schema from "effect/Schema"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code, data } from "../src/files.ts"
 import keeling from "./xychart-keeling-curve.ts"
-
-const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const file = data("co2-mm-mlo.csv")
 
 // Annual means (12 monthly averages) every two years from 1995 to 2025, from NOAA's Mauna Loa file: 1995–2015 give
 // twenty years of trend, and 2017–2025 are the decade the reader draws before dropping 2025 reveals the real line.
-const lines = file.text.split("\n").filter((l) => l !== "" && !l.startsWith("#"))
+const lines = Array.filter(String.split(file.text, "\n"), (l) => l !== "" && !String.startsWith(l, "#"))
 const [head = "", ...raw] = lines
-const cols = head.split(",")
+const cols = String.split(head, ",")
 const col = (name: string) => {
   const i = cols.indexOf(name)
   if (i < 0) throw new Error(`NOAA's file has no column ${name}`)
@@ -21,25 +22,25 @@ const col = (name: string) => {
 const [yearCol, avgCol] = [col("year"), col("average")]
 const byYear = new Map<number, Array<number>>()
 for (const line of raw) {
-  const parts = line.split(",")
-  const year = Number(parts[yearCol])
-  const avg = Number(parts[avgCol])
-  if (!Number.isFinite(year) || !Number.isFinite(avg)) continue
+  const parts = String.split(line, ",")
+  const year = globalThis.Number(parts[yearCol])
+  const avg = globalThis.Number(parts[avgCol])
+  if (!globalThis.Number.isFinite(year) || !globalThis.Number.isFinite(avg)) continue
   const list = byYear.get(year) ?? []
   list.push(avg)
   byYear.set(year, list)
 }
-const years = Array.from({ length: 16 }, (_, i) => 1995 + i * 2)
-const rows = years.map((year) => {
+const years = Array.makeBy(16, (i) => 1995 + i * 2)
+const rows = Array.map(years, (year) => {
   const values = byYear.get(year)
   if (values === undefined || values.length !== 12) {
     throw new Error(`NOAA's file does not have 12 monthly means for ${year}`)
   }
-  const mean = Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 100) / 100
-  return { label: String(year), values: [mean] }
+  const mean = Number.round(Number.sumAll(values) / values.length, 2)
+  return { label: globalThis.String(year), values: [mean] }
 })
 const start = rows[0]!
-const split = rows.find((r) => r.label === "2015")!
+const split = Option.getOrThrow(Array.findFirst(rows, (r) => r.label === "2015"))
 const end = rows.at(-1)!
 
 const model: XyChart = {
@@ -64,7 +65,7 @@ export default Example.make({
     end.values[0]
   } ppm in 2025) over a 900 ms transition.`,
   format: "json",
-  text: asJson(model),
+  text: Example.json(model),
   data: [file],
   code: code("drag-xychart-draw-guess.ts"),
   island: "CurveGuess"

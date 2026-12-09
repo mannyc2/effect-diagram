@@ -7,10 +7,18 @@
  */
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as JsonPatch from "effect/JsonPatch"
+import * as Option from "effect/Option"
+import type * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { HtmlServer } from "effect/ui/html"
 import { drawBlocks, type Drawing, marksOf, prepare, scenesOf } from "../draw.ts"
 import { tourFile, tourKeys } from "../files.ts"
@@ -152,24 +160,26 @@ export const renderBlocks =
   (own: Readonly<Record<string, Diagram.Any>>, view: BlockRender = BlockView) =>
   (doc: Page.Page, ids: ReadonlyArray<string>): Readonly<Record<string, string>> => {
     const drawings = drawBlocks(doc, own)
-    return Object.fromEntries(
-      doc.blocks.filter((x) => ids.includes(x.id)).map((b) => [
-        b.id,
-        Effect.runSync(HtmlServer.renderToHtml(view(doc, drawings, b), {}, once)).html
-      ])
+    return Record.fromEntries(
+      Array.map(Array.filter(doc.blocks, (x) => ids.includes(x.id)), (b) =>
+        [
+          b.id,
+          Effect.runSync(HtmlServer.renderToHtml(view(doc, drawings, b), {}, once)).html
+        ] as const)
     )
   }
 
 /** A page's cast, when it has tours: checked against what the page has (a tour naming what it lacks throws). */
-export const castOf = (facts: Facts): Cast | undefined => {
-  const file = tourFile(facts.key)
-  return file === undefined ? undefined : cast(facts, file, renderBlocks(facts.own ?? {}, facts.view))
-}
+export const castOf = (facts: Facts): Effect.Effect<
+  Option.Option<Cast>,
+  PlatformError | Schema.SchemaError,
+  FileSystem.FileSystem | Path.Path
+> => Effect.map(tourFile(facts.key), Option.map((file) => cast(facts, file, renderBlocks(facts.own ?? {}, facts.view))))
 
 /** A drawing's parts in reading order (`Scene.parts`, R-CHAR-07), from its widest form. */
 const orderOf = (d: Drawing): ReadonlyArray<string> => {
   const scenes = scenesOf(d)
-  return Scene.parts(scenes[scenes.length - 1]!).map((p) => p.part)
+  return Array.map(Scene.parts(scenes[scenes.length - 1]!), (p) => p.part)
 }
 
 /** Every anchor a page offers, the marks of each part (in every form), and each drawing's reading order. */
@@ -182,12 +192,12 @@ export const anchorsOf = (blocks: ReadonlyArray<Block>, ui: ReadonlyArray<string
     if (!drawn(b)) continue
     order[b.id] = orderOf(b.drawing)
     const scenes = scenesOf(b.drawing)
-    for (const part of new Set(scenes.flatMap((s) => Scene.parts(s).map((p) => p.part)))) {
+    for (const part of new Set(Array.flatMap(scenes, (s) => Array.map(Scene.parts(s), (p) => p.part)))) {
       anchors.push(`${b.id}#${part}`)
-      marks[`${b.id}#${part}`] = [...new Set(scenes.flatMap((s) => marksOf(s, part)))]
+      marks[`${b.id}#${part}`] = [...new Set(Array.flatMap(scenes, (s) => marksOf(s, part)))]
     }
   }
-  return { anchors: [...anchors, ...ui.map((u) => `ui:${u}`)], marks, order }
+  return { anchors: [...anchors, ...Array.map(ui, (u) => `ui:${u}`)], marks, order }
 }
 
 /** A page document's blocks for the character. */
@@ -197,7 +207,7 @@ export const documentBlocks = (
   shown?: (example: string) => Drawing | undefined
 ): ReadonlyArray<Block> => {
   const drawings = drawBlocks(doc, own, shown)
-  return doc.blocks.map((b) => ({ id: b.id, kind: b._tag, drawing: drawings.get(b.id) }))
+  return Array.map(doc.blocks, (b) => ({ id: b.id, kind: b._tag, drawing: drawings.get(b.id) }))
 }
 
 /** A diagram source the build checked: it reads, and salvage and the checks leave no error. */
@@ -206,11 +216,81 @@ const checkSource = (b: Page.Block, own: Readonly<Record<string, Diagram.Any>>):
   if (b.diagram.type !== undefined && own[b.diagram.type] !== undefined) return undefined
   try {
     const p = prepare(b.diagram.format, b.diagram.text, b.diagram.type as never)
-    const errors = p.found.filter((x) => x.severity === "error")
-    return errors.length === 0 ? undefined : `block ${b.id}: ${errors.map((e) => e.code).join(", ")}`
+    const errors = Array.filter(p.found, (x) => x.severity === "error")
+    return errors.length === 0 ? undefined : `block ${b.id}: ${Array.join(Array.map(errors, (e) => e.code), ", ")}`
   } catch (e) {
-    return `block ${b.id}: ${e instanceof Error ? e.message : String(e)}`
+    return `block ${b.id}: ${e instanceof Error ? e.message : globalThis.String(e)}`
   }
+}
+
+/** A tour file being cast: where it is, its page, the anchors the page has, and how its blocks render. */
+interface Casting {
+  readonly where: string
+  readonly facts: Facts
+  readonly base: ReturnType<typeof anchorsOf>
+  /** The diagram sources checked so far: the page's own, then each edit's as it passes. */
+  readonly checked: Set<string>
+  readonly render: (doc: Page.Page, ids: ReadonlyArray<string>) => Readonly<Record<string, string>>
+}
+
+/**
+ * One edit of a tour file, checked: under the policy, its patched page decoding, each diagram it adds read and
+ * checked by the library (and added to `checked`), then applied as the browser applies it. Throws, naming why not.
+ */
+const castEdit = (c: Casting, handle: string, input: unknown): CastEdit => {
+  const { checked, facts, where } = c
+  const doc = facts.doc
+  if (doc === undefined) throw new Error(`${where}: edit ${handle} on a page with no document`)
+  const edit = Schema.decodeUnknownResult(Doc.Edit)(input)
+  if (Result.isFailure(edit)) {
+    throw new Error(`${where}: edit ${handle} breaks the policy: ${globalThis.String(edit.failure)}`)
+  }
+  const raw = Result.try(() => JsonPatch.apply(edit.success.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json))
+  const patched = Result.isSuccess(raw) ? Schema.decodeUnknownResult(Page.Page)(raw.success) : undefined
+  if (patched === undefined || Result.isFailure(patched)) throw new Error(`${where}: edit ${handle} leaves no page`)
+  const own = facts.own ?? {}
+  for (const b of patched.success.blocks) {
+    const k = Doc.sourceKey(b)
+    if (k === undefined || checked.has(k)) continue
+    const problem = checkSource(b, own)
+    if (problem !== undefined) throw new Error(`${where}: edit ${handle}: ${problem}`)
+    checked.add(k)
+  }
+  const after = Doc.apply(doc, edit.success, checked)
+  if (Result.isFailure(after)) throw new Error(`${where}: edit ${handle}: ${after.failure}`)
+  const next = anchorsOf(documentBlocks(after.success, own), [])
+  const added = Doc.added(doc, after.success)
+  return {
+    ...edit.success,
+    html: c.render(after.success, Doc.changed(doc, after.success)),
+    added,
+    anchors: Array.filter(next.anchors, (a) => !c.base.anchors.includes(a)),
+    marks: Record.filter(next.marks, (_, a) => Array.some(added, (b) => String.startsWith(a, `${b}#`))),
+    order: Record.fromEntries(Array.map(added, (b) => [b, next.order[b] ?? []] as const))
+  }
+}
+
+/** A tour file's tours, each checked against what the page and its edits have. Throws, naming every problem. */
+const checkTours = (where: string, tours: ReadonlyArray<unknown>, known: Script.Known): ReadonlyArray<Script.Tour> => {
+  const problems: Array<string> = []
+  const passed = Array.flatMap(tours, (t, i) => {
+    const r = Script.checkTour(t, known)
+    if (Result.isSuccess(r)) return [r.success]
+    problems.push(...Array.map(r.failure, (p) => `${where} /tours/${i}${p.path}: ${p.code} (${p.fix})`))
+    return []
+  })
+  if (problems.length > 0) throw new Error(Array.join(problems, "\n"))
+  return passed
+}
+
+/** Each code block with the drawn block after it, the one that shows what the code makes. */
+const codesOf = (blocks: ReadonlyArray<Block>): Readonly<Record<string, string>> => {
+  const codes: Record<string, string> = {}
+  Array.forEach(blocks, (b, i) => {
+    const next = Array.findFirst(blocks.slice(i + 1), drawn)
+    if (b.kind === "code" && Option.isSome(next)) codes[b.id] = next.value.id
+  })
+  return codes
 }
 
 /**
@@ -218,80 +298,34 @@ const checkSource = (b: Page.Block, own: Readonly<Record<string, Diagram.Any>>):
  * library's checks; then each tour against the anchors the page has before and after its edits. Throws, naming
  * every problem, so the build fails.
  */
-export const cast = (
-  facts: Facts,
-  file: unknown,
-  render: (doc: Page.Page, ids: ReadonlyArray<string>) => Readonly<Record<string, string>>
-): Cast => {
+export const cast = (facts: Facts, file: unknown, render: Casting["render"]): Cast => {
   const where = `tours/${facts.key}.json`
   const decoded = Schema.decodeUnknownResult(TourFile)(file)
-  if (Result.isFailure(decoded)) throw new Error(`${where}: ${String(decoded.failure)}`)
-  const own = facts.own ?? {}
+  if (Result.isFailure(decoded)) throw new Error(`${where}: ${globalThis.String(decoded.failure)}`)
   const base = anchorsOf(facts.blocks, facts.ui)
   const checked = new Set<string>()
   for (const b of facts.doc?.blocks ?? []) {
     const k = Doc.sourceKey(b)
     if (k !== undefined) checked.add(k)
   }
+  const casting: Casting = { where, facts, base, checked, render }
   const edits: Record<string, CastEdit> = {}
-  const later: Array<string> = []
-  for (const [handle, input] of Object.entries(decoded.success.edits ?? {})) {
-    const doc = facts.doc
-    if (doc === undefined) throw new Error(`${where}: edit ${handle} on a page with no document`)
-    const edit = Schema.decodeUnknownResult(Doc.Edit)(input)
-    if (Result.isFailure(edit)) throw new Error(`${where}: edit ${handle} breaks the policy: ${String(edit.failure)}`)
-    const raw = Result.try(() =>
-      JsonPatch.apply(edit.success.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json)
-    )
-    const patched = Result.isSuccess(raw) ? Schema.decodeUnknownResult(Page.Page)(raw.success) : undefined
-    if (patched === undefined || Result.isFailure(patched)) throw new Error(`${where}: edit ${handle} leaves no page`)
-    for (const b of patched.success.blocks) {
-      const k = Doc.sourceKey(b)
-      if (k === undefined || checked.has(k)) continue
-      const problem = checkSource(b, own)
-      if (problem !== undefined) throw new Error(`${where}: edit ${handle}: ${problem}`)
-      checked.add(k)
-    }
-    const after = Doc.apply(doc, edit.success, checked)
-    if (Result.isFailure(after)) throw new Error(`${where}: edit ${handle}: ${after.failure}`)
-    const next = anchorsOf(documentBlocks(after.success, own), [])
-    const added = Doc.added(doc, after.success)
-    edits[handle] = {
-      ...edit.success,
-      html: render(after.success, Doc.changed(doc, after.success)),
-      added,
-      anchors: next.anchors.filter((a) => !base.anchors.includes(a)),
-      marks: Object.fromEntries(Object.entries(next.marks).filter(([a]) => added.some((b) => a.startsWith(`${b}#`)))),
-      order: Object.fromEntries(added.map((b) => [b, next.order[b] ?? []]))
-    }
-    later.push(...edits[handle].anchors)
+  for (const [handle, input] of Record.toEntries(decoded.success.edits ?? {})) {
+    edits[handle] = castEdit(casting, handle, input)
   }
+  const diagrams = Array.map(Array.filter(facts.blocks, drawn), (b) => b.id)
   const known: Script.Known = {
-    anchors: [...base.anchors, ...later],
-    blocks: [...facts.blocks.filter(drawn).map((b) => b.id), ...Object.values(edits).flatMap((e) => e.added)],
-    edits: Object.keys(edits)
+    anchors: [...base.anchors, ...Array.flatMap(Record.values(edits), (e) => e.anchors)],
+    blocks: [...diagrams, ...Array.flatMap(Record.values(edits), (e) => e.added)],
+    edits: Record.keys(edits)
   }
-  const problems: Array<string> = []
-  const tours = decoded.success.tours.flatMap((t, i) => {
-    const r = Script.checkTour(t, known)
-    if (Result.isSuccess(r)) return [r.success]
-    problems.push(...r.failure.map((p) => `${where} /tours/${i}${p.path}: ${p.code} (${p.fix})`))
-    return []
-  })
-  if (problems.length > 0) throw new Error(problems.join("\n"))
-  const codes: Record<string, string> = {}
-  const blocks = facts.blocks
-  blocks.forEach((b, i) => {
-    const next = blocks.slice(i + 1).find(drawn)
-    if (b.kind === "code" && next !== undefined) codes[b.id] = next.id
-  })
   return {
     path: facts.path,
-    tours,
+    tours: checkTours(where, decoded.success.tours, known),
     anchors: base.anchors,
     marks: base.marks,
     order: base.order,
-    offers: { diagrams: blocks.filter(drawn).map((b) => b.id), codes },
+    offers: { diagrams, codes: codesOf(facts.blocks) },
     edits,
     ...(facts.doc === undefined ? {} : { doc: facts.doc }),
     checked: [...checked]
@@ -300,10 +334,10 @@ export const cast = (
 
 /** The anchors the page's tours and offers name, as published (an edit's new blocks come with the edit). */
 export const used = (c: Cast): ReadonlyArray<string> => {
-  const later = new Set(Object.values(c.edits).flatMap((e) => e.anchors))
-  const named = c.tours.flatMap((t) => [
+  const later = new Set(Array.flatMap(Record.values(c.edits), (e) => e.anchors))
+  const named = Array.flatMap(c.tours, (t) => [
     ...(t.section === undefined ? [] : [t.section]),
-    ...t.steps.flatMap((s) => {
+    ...Array.flatMap(t.steps, (s) => {
       switch (s._tag) {
         case "go":
           return [s.to]
@@ -327,11 +361,17 @@ export const used = (c: Cast): ReadonlyArray<string> => {
       }
     })
   ])
-  return [...new Set([...named, ...c.offers.diagrams])].filter((a) => !later.has(a))
+  return Array.filter([...new Set([...named, ...c.offers.diagrams])], (a) => !later.has(a))
 }
 
 const attr = (s: string): string =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+  pipe(
+    s,
+    String.replace(/&/g, "&amp;"),
+    String.replace(/</g, "&lt;"),
+    String.replace(/>/g, "&gt;"),
+    String.replace(/"/g, "&quot;")
+  )
 
 /** What a `ui:` anchor finds in a page's markup, as `Dom.controls` finds it in the browser. */
 const UI: Readonly<Record<string, RegExp>> = {
@@ -342,12 +382,12 @@ const UI: Readonly<Record<string, RegExp>> = {
 
 /** The anchors the tours name that the built page lacks: a block id not on it, a part none of whose marks are. */
 export const missing = (html: string, c: Cast): ReadonlyArray<string> =>
-  used(c).filter((a) => {
-    if (a.startsWith("ui:")) return !(UI[a.slice(3)] ?? /id="ch-/).test(html) && a !== "ui:dock"
-    const i = a.indexOf("#")
-    const block = i < 0 ? a : a.slice(0, i)
-    if (!html.includes(`id="${attr(block)}"`)) return true
-    return i >= 0 && !(c.marks[a] ?? []).some((m) => html.includes(`data-mark="${attr(m)}"`))
+  Array.filter(used(c), (a) => {
+    if (String.startsWith(a, "ui:")) return !(UI[String.slice(a, 3)] ?? /id="ch-/).test(html) && a !== "ui:dock"
+    const hash = String.indexOf(a, "#")
+    const block = Option.match(hash, { onNone: () => a, onSome: (i) => String.slice(a, 0, i) })
+    if (!String.includes(html, `id="${attr(block)}"`)) return true
+    return Option.isSome(hash) && !Array.some(c.marks[a] ?? [], (m) => String.includes(html, `data-mark="${attr(m)}"`))
   })
 
 // THE TEST LAYOUT --------------------------------------------------------------------------------------------------
@@ -367,7 +407,7 @@ const HEIGHTS: Readonly<Record<Block["kind"], number>> = {
 
 /** The scene a drawing shows in the column: the widest form that fits it, or its one width. */
 const sceneIn = (d: Drawing): Scene.Scene =>
-  d._tag === "at" ? d.scene : (d.forms.filter((f) => f.from <= COLUMN.width).at(-1) ?? d.forms[0]!).scene
+  d._tag === "at" ? d.scene : (Array.filter(d.forms, (f) => f.from <= COLUMN.width).at(-1) ?? d.forms[0]!).scene
 
 const placed = (o: Scene.Outline, x: number, y: number): Scene.Outline =>
   Scene.toSpace({ x, y, scale: 1, rotate: 0 }, o)
@@ -389,9 +429,13 @@ export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Stage =>
     if (scene !== undefined && b.drawing !== undefined) {
       order[b.id] = orderOf(b.drawing)
       for (const p of Scene.parts(scene)) {
-        const ms = scene.marks.filter((m) => m.part === p.part || (m.parts ?? []).includes(p.part))
-        const outlines = ms.flatMap((m) => (m._tag === "Text" || m._tag === "Icon" ? [] : [Scene.outline(m)]))
-        const shape = outlines.find((o) => o.closed) ?? outlines.sort((a, c) => Scene.length(c) - Scene.length(a))[0]
+        const ms = Array.filter(scene.marks, (m) => m.part === p.part || (m.parts ?? []).includes(p.part))
+        const outlines = Array.flatMap(ms, (m) => (m._tag === "Text" || m._tag === "Icon" ? [] : [Scene.outline(m)]))
+        // A closed shape for a node, else the longest line for an edge.
+        const shape = Option.getOrElse(
+          Array.findFirst(outlines, (o) => o.closed),
+          () => outlines.sort((a, c) => Scene.length(c) - Scene.length(a))[0]
+        )
         const bounds = Scene.bounds(ms)
         const pbox = { x: bounds.x + COLUMN.x, y: bounds.y + top, width: bounds.width, height: bounds.height }
         targets.push({
@@ -404,7 +448,8 @@ export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Stage =>
     }
     y += height + 24
   }
-  const at = (id: string) => targets.find((t) => t.anchor === id)?.box
+  const at = (id: string) =>
+    Option.match(Array.findFirst(targets, (t) => t.anchor === id), { onNone: () => undefined, onSome: (t) => t.box })
   const ui = (name: string, box: Scene.Box | undefined): ReadonlyArray<Target> =>
     box === undefined ? [] : [{ anchor: `ui:${name}`, box, outline: boxOutline(box), line: false }]
   const view = { x: 0, y: 0, width: 1280, height: 800 }

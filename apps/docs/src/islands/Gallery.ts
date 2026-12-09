@@ -3,8 +3,11 @@
  * facets with counts, three views, and shelves when nothing is asked. The whole query lives in the URL, written
  * with `Router.patchSearch`; no Model holds a copy, so a link or a reload shows the same results.
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { Command, Route, Router, UiSchema } from "effect/ui"
 import type { Renderer } from "effect/ui"
 import { BrowserRouter, Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
@@ -84,7 +87,7 @@ export const Gallery = Html.component({
     const query: Query = merge(s.q ?? "", s)
     const found = results(entries, query)
     const view = s.view ?? "cards"
-    const typeKeys = Object.keys(names)
+    const typeKeys = Record.keys(names)
 
     const card = (e: Entry) => {
       const type = typeName(names, e.types[0] ?? "")
@@ -115,26 +118,25 @@ export const Gallery = Html.component({
       h.table.attrs({ class: "list" }).children(
         h.thead(h.tr(h.th("Example"), h.th("Type"), h.th("From"), h.th("Level"), h.th("Drawn"))),
         h.tbody(
-          ...items.map((e) =>
+          ...Array.map(items, (e) =>
             h.tr.key(e.id).children(
               h.td(e.drawn ? h.a.attr("href", `/e/${e.id}`).children(e.title) : e.title),
               h.td(typeName(names, e.types[0] ?? "")),
               h.td(fromLabel[e.from] ?? e.from),
-              h.td(String(e.level)),
+              h.td(globalThis.String(e.level)),
               h.td(e.drawn ? "Drawn" : "Not drawn yet")
-            )
-          )
+            ))
         )
       )
 
     const grid = (items: ReadonlyArray<Entry>) =>
-      view === "list" ? list(items) : h.div.attrs({ class: "grid" }).children(...items.map(card))
+      view === "list" ? list(items) : h.div.attrs({ class: "grid" }).children(...Array.map(items, card))
 
     const shelves = () => {
-      const drawn = entries.filter((e) => e.drawn)
-      const own = drawn.filter((e) => e.from === "own")
-      const outside = drawn.filter((e) => e.from !== "own")
-      const planned = entries.filter((e) => !e.drawn)
+      const drawn = Array.filter(entries, (e) => e.drawn)
+      const own = Array.filter(drawn, (e) => e.from === "own")
+      const outside = Array.filter(drawn, (e) => e.from !== "own")
+      const planned = Array.filter(entries, (e) => !e.drawn)
       return [
         h.section.attrs({ class: "shelf", "aria-labelledby": "shelf-own" }).children(
           h.h2.attr("id", "shelf-own").children("The library, drawn from its own repository"),
@@ -153,15 +155,17 @@ export const Gallery = Html.component({
 
     const near = () => {
       const words = query.words
-      const hints = typeKeys.filter((k) =>
-        words.some((w) => k.startsWith(w) || (names[k] ?? "").toLowerCase().includes(w))
+      const hints = Array.filter(
+        typeKeys,
+        (k) =>
+          Array.some(words, (w) => String.startsWith(k, w) || String.includes(String.toLowerCase(names[k] ?? ""), w))
       )
       return h.section.attrs({ class: "empty" }).children(
         h.h2(`Nothing matches “${s.q ?? ""}”.`),
         hints.length === 0
           ? null
           : h.p(
-            ...hints.slice(0, 5).flatMap((k, i) => [
+            ...Array.flatMap(hints.slice(0, 5), (k, i) => [
               i === 0 ? "" : ", ",
               h.a.attr("href", `/gallery?type=${k}`).children(names[k] ?? k)
             ])
@@ -179,12 +183,12 @@ export const Gallery = Html.component({
         .on("change", ({ value }) => GalleryMessage.PickedFacet({ facet, value }))
         .children(
           h.option.attr("value", "").children(label),
-          ...values.map(([v, name]) => h.option.attr("value", v).children(`${name} (${n.get(v) ?? 0})`))
+          ...Array.map(values, ([v, name]) => h.option.attr("value", v).children(`${name} (${n.get(v) ?? 0})`))
         )
     }
 
     const typeCounts = counts(entries, query, "type")
-    const features = [...new Set(entries.flatMap((e) => e.features))].sort()
+    const features = [...new Set(Array.flatMap(entries, (e) => e.features))].sort()
     const views: ReadonlyArray<readonly [string, string]> = [["cards", "Drawings"], ["source", "Text"], [
       "list",
       "List"
@@ -192,16 +196,15 @@ export const Gallery = Html.component({
 
     return h.div.attrs({ class: "gallery" }).children(
       h.nav.attrs({ class: "types", "aria-label": "Types" }).children(
-        ...typeKeys.map((k) =>
+        ...Array.map(typeKeys, (k) =>
           h.button.key(k).attrs({
             type: "button",
             class: (typeCounts.get(k) ?? 0) === 0 ? "chip zero" : "chip",
             "aria-pressed": `${query.picked.type === k}`
           }).on("click", GalleryMessage.PickedFacet({ facet: "type", value: k })).children(
             names[k] ?? k,
-            h.span.attrs({ class: "n" }).children(String(typeCounts.get(k) ?? 0))
-          )
-        )
+            h.span.attrs({ class: "n" }).children(globalThis.String(typeCounts.get(k) ?? 0))
+          ))
       ),
       h.div.attrs({ class: "bar" }).children(
         h.input.attrs({
@@ -212,16 +215,15 @@ export const Gallery = Html.component({
           autocomplete: "off",
           spellcheck: "false"
         }).value(s.q ?? "").on("input", ({ value }) => GalleryMessage.UpdatedSearch({ text: value })),
-        facetSelect("from", "Any source", Object.entries(fromLabel)),
-        facetSelect("feature", "Any feature", features.map((f) => [f, f] as const)),
+        facetSelect("from", "Any source", Record.toEntries(fromLabel)),
+        facetSelect("feature", "Any feature", Array.map(features, (f) => [f, f] as const)),
         facetSelect("level", "Any level", [["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"]]),
         facetSelect("is", "Drawn or not", [["drawn", "Drawn"], ["planned", "Not drawn yet"]]),
         h.span.attrs({ class: "total", role: "status" }).children(`${found.length} of ${entries.length}`),
         h.div.attrs({ class: "views", role: "group", "aria-label": "View" }).children(
-          ...views.map(([v, name]) =>
+          ...Array.map(views, ([v, name]) =>
             h.button.key(v).attrs({ type: "button", "aria-pressed": `${view === v}` })
-              .on("click", GalleryMessage.PickedView({ view: v })).children(name)
-          )
+              .on("click", GalleryMessage.PickedView({ view: v })).children(name))
         )
       ),
       h.main.attrs({ class: "results", id: "results" }).children(

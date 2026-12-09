@@ -2,6 +2,7 @@
  * The list of a section's pages beside them: the guides, the types, /design's components. Grouped under plain
  * names, the page being read marked as current. On a phone it sits above the page's content.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { define } from "./Design.ts"
 import type { Link } from "./Navbar.ts"
@@ -16,22 +17,20 @@ export interface SideNavProps {
 
 export const SideNav = <M>(h: Html.H<M>, { current, groups, label }: SideNavProps) =>
   h.nav.attrs({ class: "side-nav", "aria-label": label }).children(
-    ...groups.map((g) =>
+    ...Array.map(groups, (g) =>
       h.div.key(g.title).attrs({ class: "side-nav-group" }).children(
         h.p.attrs({ class: "side-nav-title" }).children(g.title),
         h.ul.attrs({ class: "side-nav-list" }).children(
-          ...g.links.map((l) =>
+          ...Array.map(g.links, (l) =>
             h.li.key(l.href).children(
               h.a.attrs({
                 class: "side-nav-link",
                 href: l.href,
                 ...(l.href === current ? { "aria-current": "page" } : {})
               }).children(l.label)
-            )
-          )
+            ))
         )
-      )
-    )
+      ))
   )
 
 export const spec = define<SideNavProps>()({

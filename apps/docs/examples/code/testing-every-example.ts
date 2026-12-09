@@ -4,25 +4,29 @@
 // scheme's SVG paints with that scheme's canvas and carries no script.
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import { at, prepareExample, widths } from "../../src/draw.ts"
 import type { Example } from "../../src/Example.ts"
 
 /** One example, as the test sees it: the problems it raised, each width's snapshot, and whether each SVG is safe. */
 export const asTest = (e: Example) => {
   const prepared = prepareExample(e)
-  const drawn = widths.map((width) => ({ width, drawn: at(prepared, width) }))
-  const raised = [...prepared.found, ...drawn.flatMap((d) => d.drawn.problems)].filter((p) => p.severity !== "info")
+  const drawn = Array.map(widths, (width) => ({ width, drawn: at(prepared, width) }))
+  const raised = Array.filter(
+    [...prepared.found, ...Array.flatMap(drawn, (d) => d.drawn.problems)],
+    (p) => p.severity !== "info"
+  )
   return {
-    raised: [...new Set(raised.map((p) => p.code))].sort(),
+    raised: [...new Set(Array.map(raised, (p) => p.code))].sort(),
     declared: [...new Set(e.problems ?? [])].sort(),
-    snapshots: drawn.map(({ drawn: d, width }) => ({ width, text: Testing.snapshot(d.scene) })),
-    svgs: drawn.flatMap(({ drawn: d }) =>
-      (["light", "dark"] as const).map((scheme) => {
+    snapshots: Array.map(drawn, ({ drawn: d, width }) => ({ width, text: Testing.snapshot(d.scene) })),
+    svgs: Array.flatMap(drawn, ({ drawn: d }) =>
+      Array.map(["light", "dark"] as const, (scheme) => {
         const svg = Svg.write(d.scene, { scheme })
         const canvas = d.scene.palette["canvas"]
         const ground = scheme === "light" ? canvas?.light : canvas?.dark ?? canvas?.light
-        return !/<script/i.test(svg) && (ground === undefined || svg.includes(ground))
-      })
-    )
+        return !/<script/i.test(svg) && (ground === undefined || String.includes(svg, ground))
+      }))
   }
 }

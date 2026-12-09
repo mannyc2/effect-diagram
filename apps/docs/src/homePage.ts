@@ -6,6 +6,8 @@
  * time; the room's slider is plain DOM (islands/roomWidth.ts). Its `.md` twin says the same in Markdown.
  */
 import { Responsive } from "effect-diagram/ui"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import { type Card, cardItem, type Forms } from "./examplesPage.ts"
 import { type Built, builtSentence, page } from "./shell.ts"
 import { CodeBlock } from "./ui/CodeBlock.ts"
@@ -38,8 +40,10 @@ export interface HomeContent {
 }
 
 /** The commands under a README's `## Install`, its first `sh` block: the homepage's install, word for word. */
-export const installOf = (readme: string): string | undefined =>
-  /## Install\s+```sh\n([\s\S]*?)```/.exec(readme)?.[1]?.trim()
+export const installOf = (readme: string): string | undefined => {
+  const commands = /## Install\s+```sh\n([\s\S]*?)```/.exec(readme)?.[1]
+  return commands === undefined ? undefined : String.trim(commands)
+}
 
 export const title = "Diagrams from text, drawn to fit"
 
@@ -64,7 +68,7 @@ const sections = {
 } as const
 
 export const HomePage = (built: Built, c: HomeContent) =>
-  page("HomePage", `effect-diagram: ${title.toLowerCase()}`, lede, (h: H) =>
+  page("HomePage", `effect-diagram: ${String.toLowerCase(title)}`, lede, (h: H) =>
     Page(h, {
       built: builtSentence(built),
       width: "page",
@@ -117,17 +121,17 @@ export const HomePage = (built: Built, c: HomeContent) =>
           id: "examples",
           ...sections.examples,
           href: "/examples",
-          children: [Masonry(h, { label: "Examples", items: c.examples.map((x) => cardItem(h, x)) })]
+          children: [Masonry(h, { label: "Examples", items: Array.map(c.examples, (x) => cardItem(h, x)) })]
         })
       ]
     }))
 
 const listed = (cards: ReadonlyArray<Card>): string =>
-  cards.map((card) => `- [${card.title}](/e/${card.id}.md): ${card.story}`).join("\n")
+  Array.join(Array.map(cards, (card) => `- [${card.title}](/e/${card.id}.md): ${card.story}`), "\n")
 
 /** The homepage's `.md` twin: the same parts, the drawings as the texts they are drawn from. */
 export const homeMd = (c: HomeContent): string =>
-  [
+  Array.join([
     "# effect-diagram",
     `> ${lede}`,
     `## ${c.plate.card.title}`,
@@ -144,4 +148,4 @@ export const homeMd = (c: HomeContent): string =>
     sections.examples.lede,
     listed(c.examples),
     "Every example, by area and type: [/examples.md](/examples.md)."
-  ].join("\n\n") + "\n"
+  ], "\n\n") + "\n"

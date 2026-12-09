@@ -5,15 +5,22 @@
  * against `character.frame` in bench/budgets.json: a time is judged in the release run, as every time row is, not in
  * `bun run ready`, whose tests share the machine with whatever else runs.
  */
-import { expect, it } from "vitest"
+import * as BunServices from "@effect/platform-bun/BunServices"
+import { expect, layer } from "@effect/vitest"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import { frame, frameTimes, performances } from "./frame.ts"
 
-it("performs every tour, and every frame of each computes", async () => {
-  const perfs = await performances()
-  expect(perfs.length).toBeGreaterThan(0)
-  for (const perf of perfs) {
-    const times = frameTimes(perf)
-    expect(times.length).toBeGreaterThan(0)
-    expect(times.reduce((sink, t) => sink + frame(perf, t), 0)).toBeGreaterThan(0)
-  }
+layer(BunServices.layer)((it) => {
+  it.effect("performs every tour, and every frame of each computes", () =>
+    Effect.gen(function*() {
+      const perfs = yield* performances
+      expect(perfs.length).toBeGreaterThan(0)
+      for (const perf of perfs) {
+        const times = frameTimes(perf)
+        expect(times.length).toBeGreaterThan(0)
+        expect(Number.sumAll(Array.map(times, (t) => frame(perf, t)))).toBeGreaterThan(0)
+      }
+    }))
 })

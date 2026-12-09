@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -31,12 +32,12 @@ export default Example.make({
   story: "Each step scored from how long it took: 5 under half a second, down to 1 past five seconds.",
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "journey",
     "  title A first PNG, timed",
     "  section Learn",
     `  ${learn!.step}: ${score(learn!.ms)}: You`,
     "  section Draw",
-    ...draw.map((s) => `  ${s.step}: ${score(s.ms)}: You, effect-diagram`)
-  ].join("\n")
+    ...Array.map(draw, (s) => `  ${s.step}: ${score(s.ms)}: You, effect-diagram`)
+  ], "\n")
 })

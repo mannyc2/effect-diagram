@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 import { code, data } from "../src/files.ts"
 import { recordings } from "./code/genui-answers.ts"
@@ -18,7 +19,7 @@ export default Example.make({
   story:
     `The answer to "${question}" arrives in ${chunks.length} chunks, and Diagram.prefixes draws each complete part as it lands: nodes first, then the edges between them. Replayed from the recording, the tour costs nothing, and the same drawings each time make it a test.`,
   format: "json",
-  text: chunks.join(""),
+  text: Array.join(chunks, ""),
   data: [data("genui-answers.json")],
   code: code("genui-answers.ts")
 })

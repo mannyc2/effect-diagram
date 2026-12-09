@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -17,10 +19,10 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ["Live", ["./Board", "./Drag", "./Motion", "./ui"]],
   ["For agents and tests", ["./Agent", "./Cli", "./testing", "./testing/agent", "./ui/testing"]]
 ]
-const grouped = new Set(groups.flatMap(([, entries]) => entries))
-const loose = value.exports.filter((e) => e !== "." && !grouped.has(e))
-if (loose.length > 0) throw new Error(`entries the mindmap does not place: ${loose.join(", ")}`)
-const id = (entry: string): string => entry.slice(2).replace(/\W/g, "_")
+const grouped = new Set(Array.flatMap(groups, ([, entries]) => entries))
+const loose = Array.filter(value.exports, (e) => e !== "." && !grouped.has(e))
+if (loose.length > 0) throw new Error(`entries the mindmap does not place: ${Array.join(loose, ", ")}`)
+const id = (entry: string): string => String.replace(String.slice(entry, 2), /\W/g, "_")
 
 export default Example.make({
   id: "mindmap-library-entrypoints",
@@ -39,13 +41,13 @@ export default Example.make({
   } entries beside the root, grouped by the first line of each module's own documentation, and the types' ${value.typeEntries}.`,
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "mindmap",
     "  root((\"effect-diagram\"))",
-    ...groups.flatMap(([group, entries], i) => [
+    ...Array.flatMap(groups, ([group, entries], i) => [
       `    g${i}["${group}"]`,
-      ...entries.map((e) => `      ${id(e)}["${e.slice(2)}"]`)
+      ...Array.map(entries, (e) => `      ${id(e)}["${String.slice(e, 2)}"]`)
     ]),
     `    types["33 types, ${value.typeEntries} entries"]`
-  ].join("\n")
+  ], "\n")
 })

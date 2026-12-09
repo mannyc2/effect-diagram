@@ -1,8 +1,8 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
-
-const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const { data, value } = dataJson(
   "ci-run.json",
@@ -29,8 +29,8 @@ const score = (s: number) => (s < 5 ? 5 : s < 30 ? 4 : s < 60 ? 3 : s < 180 ? 2 
 const job = value.jobs[0]
 if (job === undefined || value.jobs.length !== 1) throw new Error("a run of other than one job")
 const sectionOf = (name: string) =>
-  name.startsWith("Post ") || name === "Complete job" ? "clean" : /^Run bun run /.test(name) ? "check" : "setup"
-const named = (name: string) => name.replace(/^(Post )?Run /, "$1").replace(/@[0-9a-f]{40}$/, "")
+  String.startsWith(name, "Post ") || name === "Complete job" ? "clean" : /^Run bun run /.test(name) ? "check" : "setup"
+const named = (name: string) => String.replace(String.replace(name, /^(Post )?Run /, "$1"), /@[0-9a-f]{40}$/, "")
 const actor = (name: string) => (/^Run bun /.test(name) ? "bun" : "GitHub Actions")
 const longest = [...job.steps].sort((a, b) => seconds(b) - seconds(a))[0]!
 
@@ -43,7 +43,7 @@ export default Example.make({
   source: {
     from: "own",
     cite: `GitHub Actions run ${value.run.id} of this repository, the ${value.run.title} release (main at ${
-      value.run.sha.slice(0, 8)
+      String.slice(value.run.sha, 0, 8)
     }): its job's steps and their times`,
     command: "gh run view 46761167567 --json jobs,headSha,displayTitle,createdAt,event,headBranch,conclusion",
     at: "2026-12-04"
@@ -54,11 +54,11 @@ export default Example.make({
     }, which takes ${Math.round(seconds(longest))} s.`,
   format: "json",
   data: [data],
-  text: asJson(
+  text: Example.json(
     {
       title: `The ${job.name} job, timed`,
       sections: [{ id: "setup", name: "Set up" }, { id: "check", name: "Check" }, { id: "clean", name: "Clean up" }],
-      tasks: job.steps.map((s) => ({
+      tasks: Array.map(job.steps, (s) => ({
         name: named(s.name),
         section: sectionOf(s.name),
         score: score(seconds(s)),

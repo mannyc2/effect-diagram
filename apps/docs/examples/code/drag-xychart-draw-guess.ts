@@ -5,6 +5,9 @@
 // NOAA's measured series beside it.
 import * as Drag from "effect-diagram/Drag"
 import type { Model_ as XyChart } from "effect-diagram/types/xychart"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 
 export const anchor = "2015"
 export const decade: ReadonlyArray<string> = ["2017", "2019", "2021", "2023", "2025"]
@@ -12,15 +15,15 @@ export const revealAt = "2025"
 export const yours = "Your guess"
 export const measured = "Measured at Mauna Loa"
 
-const round2 = (v: number) => Math.round(v * 100) / 100
+const round2 = (v: number) => Number.round(v, 2)
 
 /** The chart starting flat after 2015, so the reader drags 2017–2025 into place. */
 export const unplaced = (truth: XyChart): XyChart => {
-  const base = truth.rows.find((r) => r.label === anchor)?.values[0]
+  const base = Option.getOrUndefined(Array.findFirst(truth.rows, (r) => r.label === anchor))?.values[0]
   if (base === undefined || base === null) return truth
   return {
     ...truth,
-    rows: truth.rows.map((r) => (decade.includes(r.label) ? { ...r, values: [base] } : r))
+    rows: Array.map(truth.rows, (r) => (decade.includes(r.label) ? { ...r, values: [base] } : r))
   }
 }
 
@@ -29,12 +32,12 @@ export const guess = (truth: XyChart): Drag.Override<XyChart> => (generated, mod
   const revealed = model.series.length > 1
   if (part.collection !== "rows" || !decade.includes(part.id) || revealed) return generated.stay
   if (part.id !== revealAt) return generated.all
-  const byYear = new Map(truth.rows.map((r) => [r.label, r.values[0] ?? 0]))
+  const byYear = new Map(Array.map(truth.rows, (r) => [r.label, r.values[0] ?? 0]))
   return generated.all.pipe(
     // The page's map sees the solved value before xychart's inner rounding, so round the 2025 guess here.
     Drag.onDrop((choice) => {
-      const op = choice.patch.find((o) => o.path === `/rows/${revealAt}/values/0`)
-      const fallback = model.rows.find((r) => r.label === revealAt)?.values[0] ?? 0
+      const op = Option.getOrUndefined(Array.findFirst(choice.patch, (o) => o.path === `/rows/${revealAt}/values/0`))
+      const fallback = Option.getOrUndefined(Array.findFirst(model.rows, (r) => r.label === revealAt))?.values[0] ?? 0
       const placed = op !== undefined && "value" in op && typeof op.value === "number" ? round2(op.value) : fallback
       const actualEnd = byYear.get(revealAt) ?? placed
       return {
@@ -44,7 +47,7 @@ export const guess = (truth: XyChart): Drag.Override<XyChart> => (generated, mod
         patch: [
           { op: "replace", path: "/series/0/title", value: yours },
           { op: "add", path: "/series/-", value: { id: "measured", kind: "line", title: measured } },
-          ...model.rows.map((r) => {
+          ...Array.map(model.rows, (r) => {
             const g = r.label === revealAt ? placed : (r.values[0] ?? 0)
             const actual = byYear.get(r.label) ?? g
             return { op: "replace" as const, path: `/rows/${r.label}/values`, value: [g, actual] }

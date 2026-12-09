@@ -7,6 +7,7 @@ import * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { codecs, keys } from "../../src/types.ts"
 
@@ -27,7 +28,7 @@ export const every = Effect.forEach(keys, (key) =>
     return {
       key,
       models: models.length,
-      marks: drawn.map((d) => d.scene.marks.length),
-      errors: drawn.flatMap((d) => d.problems.filter(Problem.isError).map((p) => p.code))
+      marks: Array.map(drawn, (d) => d.scene.marks.length),
+      errors: Array.flatMap(drawn, (d) => Array.map(Array.filter(d.problems, Problem.isError), (p) => p.code))
     }
   }), { concurrency: 1 }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))

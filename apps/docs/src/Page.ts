@@ -9,6 +9,7 @@
  * a page has, and `marksOf` (draw.ts) the marks of a part: most mark ids start with their part (`nodes/read`,
  * `edges/read->check#head0`), but five types name some apart (a Cynefin's `region.complex` draws `domains/complex`).
  */
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import { formats } from "./formats.ts"
 
@@ -100,11 +101,12 @@ export const make = (input: Page): Page => {
 
 /** Every anchor a page offers the character: each block, and each part its drawings draw (`<block>#<part>`). */
 export const anchors = (page: Page, parts: (block: string) => ReadonlyArray<string>): ReadonlyArray<string> =>
-  page.blocks.flatMap((
+  Array.flatMap(page.blocks, (
     b
   ) => [
     b.id,
-    ...(b._tag === "diagram" || b._tag === "example" || b._tag === "shows" ? parts(b.id) : []).map((p) =>
-      `${b.id}#${p}`
+    ...Array.map(
+      b._tag === "diagram" || b._tag === "example" || b._tag === "shows" ? parts(b.id) : [],
+      (p) => `${b.id}#${p}`
     )
   ])

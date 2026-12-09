@@ -3,6 +3,7 @@
 // transition is plain data: `at(t)` is the scene at any time, so a test can stop it halfway and look.
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import { at, prepare } from "../../src/draw.ts"
 import reuse from "../flowchart-http-cache-reuse.ts"
 import { before } from "../motion-edit-plays.ts"
@@ -15,15 +16,15 @@ export const transition = Motion.between(from, to, { duration: 600 })
 
 /** What the edit did to each part: came, went, moved, or nothing. */
 export const changes = (a: Scene.Scene, b: Scene.Scene) => {
-  const boxes = (s: Scene.Scene) => new Map(Scene.parts(s).map((p) => [p.part, p.box]))
+  const boxes = (s: Scene.Scene) => new Map(Array.map(Scene.parts(s), (p) => [p.part, p.box] as const))
   const [was, now] = [boxes(a), boxes(b)]
-  const moved = [...now].filter(([part, box]) => {
+  const moved = Array.filter([...now], ([part, box]) => {
     const old = was.get(part)
     return old !== undefined && (Math.abs(old.x - box.x) > 0.5 || Math.abs(old.y - box.y) > 0.5)
   })
   return {
-    came: [...now.keys()].filter((part) => !was.has(part)),
-    went: [...was.keys()].filter((part) => !now.has(part)),
-    moved: moved.map(([part]) => part)
+    came: Array.filter([...now.keys()], (part) => !was.has(part)),
+    went: Array.filter([...was.keys()], (part) => !now.has(part)),
+    moved: Array.map(moved, ([part]) => part)
   }
 }

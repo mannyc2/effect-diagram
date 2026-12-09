@@ -2,6 +2,7 @@
  * The bar at the top of every page: the name, which goes home, and the site's sections, the one the page belongs to
  * marked as current. Nothing else: no version, no switches. On a phone the links scroll sideways under the name.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { define, type Slot } from "./Design.ts"
 import { Logo } from "./Logo.ts"
@@ -34,13 +35,12 @@ export const Navbar = <M>(
     h.div.attrs({ class: "navbar-inner" }).children(
       h.a.attrs({ class: "navbar-brand", href: "/" }).children(Logo(h), "effect-diagram"),
       h.nav.attrs({ class: "navbar-links", "aria-label": "Sections" }).children(
-        ...links.map((l) =>
+        ...Array.map(links, (l) =>
           h.a.key(l.href).attrs({
             class: "navbar-link",
             href: l.href,
             ...(l.href === current ? { "aria-current": "page" } : {})
-          }).children(l.label)
-        )
+          }).children(l.label))
       ),
       end === undefined ? null : h.div.attrs({ class: "navbar-end" }).children(end)
     )

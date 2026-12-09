@@ -20,12 +20,15 @@ export const fromExample = (): Promise<void> => {
     .then((file) => {
       if (file === undefined) return
       // The playground's own links write the text with encodeURIComponent (views.ts `playHref`): so does this.
+      // pattern-exception: PAT-04 — the address, before the playground loads (bench: play.js's first load 7078 B minified, 34054 B with Effect's)
+      /* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string */
       const rest = [...asked].filter(([k]) => k !== "example" && k !== "text")
       const query = [
         ...rest.map(([k, v]) => `${k}=${encodeURIComponent(v)}`),
         `text=${encodeURIComponent(file.replace(/\n$/, ""))}`
       ]
       history.replaceState(history.state, "", `${location.pathname}?${query.join("&")}${location.hash}`)
+      /* oxlint-enable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string */
     })
     .catch(() => undefined)
 }

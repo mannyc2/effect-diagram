@@ -4,6 +4,8 @@
 import * as Data from "effect-diagram/Data"
 import { ErDiagram } from "effect-diagram/types/er"
 import { mermaid } from "effect-diagram/types/er/mermaid"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import osm from "../er-osm-elements.ts"
 
@@ -15,14 +17,13 @@ export const codecs = {
   toml: Data.codec(ErDiagram, "toml")
 }
 
-export const model = Schema.decodeSync(codecs.mermaid)(osm.text)
+export const model = Result.getOrThrow(Schema.decodeResult(codecs.mermaid)(osm.text))
 
 /** The model written in each language. */
-export const texts = Object.fromEntries(
-  Object.entries(codecs).map(([language, codec]) => [language, Schema.encodeSync(codec)(model)])
-)
+export const texts = Record.map(codecs, (codec) => Result.getOrThrow(Schema.encodeResult(codec)(model)))
 
 /** Each text read back by its own codec. */
-export const readBack = Object.fromEntries(
-  Object.entries(codecs).map(([language, codec]) => [language, Schema.decodeSync(codec)(texts[language] ?? "")])
+export const readBack = Record.map(
+  codecs,
+  (codec, language) => Result.getOrThrow(Schema.decodeResult(codec)(texts[language]))
 )

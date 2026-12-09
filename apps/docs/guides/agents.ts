@@ -1,7 +1,7 @@
 /**
  * Agents and MCP: the server and its tools, a type's Schema for a prompt, the check, fix and look loop, a model's
  * answers checked, a drag's state picked by number, and a type chosen as a question is typed. No model is called
- * anywhere: every session is recorded, and test/code.test.ts replays each.
+ * anywhere: every session is recorded, and test/code replays each.
  */
 import { type Guide, page, section, shows, text } from "./guide.ts"
 

@@ -5,6 +5,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 
 const Stop = Schema.Struct({
@@ -50,17 +51,17 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   // Across: a slot per stop, its name wrapped to two slots and set above or below the line in turn. Down: a row each.
   const slot = across ? Math.max(48, ((cx.width ?? 1440) - 2 * margin) / Math.max(1, n)) : 30
   const wrap = across ? slot * 2 - 8 : undefined
-  const labels = model.stops.map((stop) => {
+  const labels = Array.map(model.stops, (stop) => {
     const hub = (stop.transfers?.length ?? 0) > 0
     const name = cx.measure({ text: stop.name, font, maxWidth: wrap })
     const also = hub
-      ? cx.measure({ text: `also ${stop.transfers!.join(", ")}`, font: small, maxWidth: wrap })
+      ? cx.measure({ text: `also ${Array.join(stop.transfers!, ", ")}`, font: small, maxWidth: wrap })
       : undefined
     return { stop, hub, name, also, height: name.height + (also?.height ?? 0) }
   })
-  const top = Math.max(0, ...labels.filter((_, i) => i % 2 === 0).map((l) => l.height))
+  const top = Math.max(0, ...Array.map(Array.filter(labels, (_, i) => i % 2 === 0), (l) => l.height))
   const axis = across ? margin + top + gap : margin + r + 2
-  const at = new Map(model.stops.map((s, i) => [s.id, margin + slot / 2 + i * slot]))
+  const at = new Map(Array.map(model.stops, (s, i) => [s.id, margin + slot / 2 + i * slot]))
   const marks: Array<Scene.Mark> = []
   for (const hop of model.hops) {
     const [a, b] = [at.get(hop.from), at.get(hop.to)]
@@ -77,7 +78,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     })
   }
   let extent = 0
-  labels.forEach(({ also, height, hub, name, stop }, i) => {
+  Array.forEach(labels, ({ also, height, hub, name, stop }, i) => {
     const [c, part] = [at.get(stop.id) ?? 0, `stops/${stop.id}`]
     marks.push({
       _tag: "Ellipse",

@@ -8,9 +8,12 @@ import * as Look from "effect-diagram/Look"
 import type * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import type { Example, Format } from "./Example.ts"
 import type * as Page from "./Page.ts"
 import { read } from "./read.ts"
@@ -41,7 +44,7 @@ const run = <A>(effect: Effect.Effect<A, never, Text.TextMetrics>): A =>
 export const prepare = (format: Format, text: string, key?: Key): Prepared => {
   const r = read(format, text, key)
   if (Result.isFailure(r)) {
-    throw new Error(`does not read: ${r.failure.map((p) => `${p.code} ${p.at} ${p.message}`).join("; ")}`)
+    throw new Error(`does not read: ${Array.join(Array.map(r.failure, (p) => `${p.code} ${p.at} ${p.message}`), "; ")}`)
   }
   const salvaged = Diagram.salvage(r.success.diagram)(r.success.model)
   return {
@@ -52,16 +55,16 @@ export const prepare = (format: Format, text: string, key?: Key): Prepared => {
   }
 }
 
-const parseJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))
+const parseJson = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))
 
 /** A JSON model of a type beyond the 33 (a guide's own type), salvaged. */
 export const prepareWith = (diagram: Diagram.Any, text: string): Prepared => {
-  const model = parseJson(text)
+  const model = Result.getOrThrow(parseJson(text))
   const salvaged = Diagram.salvage(diagram)(model)
   return { diagram, model, checked: salvaged.model, found: salvaged.problems }
 }
 
-const decodeLook = Schema.decodeUnknownSync(Look.override)
+const decodeLook = Schema.decodeUnknownResult(Look.override)
 
 /**
  * An example read and salvaged as its sheet draws it: its own type's JSON (`custom`), else its text as `prepare`
@@ -72,7 +75,7 @@ export const prepareExample = (e: Example): Prepared => {
   const p = e.diagram === undefined
     ? prepare(e.format, e.text, key !== undefined && isKey(key) ? key : undefined)
     : prepareWith(e.diagram, e.text)
-  return e.look === undefined ? p : { ...p, look: Look.merge(Look.standard, decodeLook(e.look)) }
+  return e.look === undefined ? p : { ...p, look: Look.merge(Look.standard, Result.getOrThrow(decodeLook(e.look))) }
 }
 
 /** The same model drawn by another type (an example's `also`), in the example's look. */
@@ -99,10 +102,11 @@ export const altMost = 125
  * number or an abbreviation (`1. Determine`, `U.S. Citizen`).
  */
 export const firstSentence = (line: string): string => {
-  for (const m of line.matchAll(/[.!?](?=\s+\p{Lu})/gu)) {
-    const word = /\S*$/.exec(line.slice(0, m.index))?.[0] ?? ""
-    if (m[0] !== "." || !(/^\d+$/.test(word) || word.length === 1 || word.includes("."))) {
-      return line.slice(0, m.index + 1)
+  for (const m of String.matchAll(line, /[.!?](?=\s+\p{Lu})/gu)) {
+    const at = m.index ?? 0
+    const word = /\S*$/.exec(String.slice(line, 0, at))?.[0] ?? ""
+    if (m[0] !== "." || !(/^\d+$/.test(word) || word.length === 1 || String.includes(word, "."))) {
+      return String.slice(line, 0, at + 1)
     }
   }
   return line
@@ -124,13 +128,13 @@ const boundaries = (s: string): ReadonlyArray<Boundary> => {
     if (c === "(" || c === "[") depth++
     else if (c === ")" || c === "]") depth = Math.max(0, depth - 1)
     else if (depth === 0 && /[,;:]/.test(c) && s[i + 1] === " ") {
-      out.push({ at: i, mark: c, title: c === ":" && /^ an? /.test(s.slice(i + 1)) })
+      out.push({ at: i, mark: c, title: c === ":" && /^ an? /.test(String.slice(s, i + 1)) })
     }
   }
   return out
 }
 
-const words = (s: string): number => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
+const words = (s: string): number => Array.filter(String.split(s, /\s+/), (w) => /[\p{L}\p{N}]/u.test(w)).length
 
 /**
  * A description's first sentence, as it is when it holds at most `altMost` characters, else cut at a clause boundary
@@ -140,24 +144,26 @@ const words = (s: string): number => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/
  * word before a colon (`starting:`). With no clause boundary that fits, it ends at a word, with an ellipsis.
  */
 export const shortAlt = (text: string): string => {
-  const s = firstSentence(text.trim()).trim()
+  const s = String.trim(firstSentence(String.trim(text)))
   if (s.length <= altMost) return s
   const all = boundaries(s)
-  const fits = all.filter((b) => b.at + 1 <= altMost)
+  const fits = Array.filter(all, (b) => b.at + 1 <= altMost)
   const valid = (b: Boundary): boolean => {
-    const before = all.filter((x) => x.at < b.at && x.mark !== "(")
+    const before = Array.filter(all, (x) => x.at < b.at && x.mark !== "(")
     const prev = before.at(-1)
-    const listed = before.some((x) => x.mark === ":" && !x.title)
+    const listed = Array.some(before, (x) => x.mark === ":" && !x.title)
     if (b.mark === ":") {
-      return !(prev?.mark === ":" && !prev.title) && words(s.slice((prev?.at ?? -1) + 1, b.at)) >= 2
+      return !(prev?.mark === ":" && !prev.title) && words(String.slice(s, (prev?.at ?? -1) + 1, b.at)) >= 2
     }
-    if (b.mark === ",") return !(listed && all.some((x) => x.at > b.at && x.mark === ";"))
+    if (b.mark === ",") return !(listed && Array.some(all, (x) => x.at > b.at && x.mark === ";"))
     return !listed
   }
-  const at = fits.filter((b) => b.mark === ";").at(-1)?.at ?? fits.filter(valid).at(-1)?.at
-  const space = s.lastIndexOf(" ", altMost - 1)
-  if (at === undefined) return `${s.slice(0, space > 0 ? space : altMost - 1).replace(/[\s,;:]+$/, "")}…`
-  const head = s.slice(0, at).replace(/[\s,;:]+$/, "")
+  const at = Array.filter(fits, (b) => b.mark === ";").at(-1)?.at ?? Array.filter(fits, valid).at(-1)?.at
+  const space = Option.filter(String.lastIndexOf(s, " ", altMost - 1), (i) => i > 0)
+  if (at === undefined) {
+    return `${String.replace(String.slice(s, 0, Option.getOrElse(space, () => altMost - 1)), /[\s,;:]+$/, "")}…`
+  }
+  const head = String.replace(String.slice(s, 0, at), /[\s,;:]+$/, "")
   return /[.!?]$/.test(head) ? head : `${head}.`
 }
 
@@ -166,11 +172,11 @@ export const shortAlt = (text: string): string => {
  * can split it (a use case's `Trip\nupdates`), so a line that ends inside its sentence runs on into the next.
  */
 const summary = (text: string): string => {
-  const [first = "", ...rest] = text.split("\n").filter((l) => l.trim() !== "")
-  let s = first.trim().replace(/^#+\s*/, "")
+  const [first = "", ...rest] = Array.filter(String.split(text, "\n"), (l) => String.trim(l) !== "")
+  let s = String.replace(String.trim(first), /^#+\s*/, "")
   for (const l of rest) {
     if (/[.!?]$/.test(s) || /^\s*- /.test(l)) break
-    s = `${s} ${l.trim()}`
+    s = `${s} ${String.trim(l)}`
   }
   return s
 }
@@ -190,8 +196,10 @@ export const at = (p: Prepared, width: number, previous?: Scene.Scene): Diagram.
 
 /** Every form between 320 and 1440 px, each from the width it starts at, for `Responsive` and `Svg.responsive`. */
 export const forms = (p: Prepared): ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }> =>
-  run(Diagram.responsive(p.diagram)(p.checked, { ...range, ...(p.look === undefined ? {} : { look: p.look }) }))
-    .map((f) => ({ from: f.from, scene: described(p, f.drawn.scene) }))
+  Array.map(
+    run(Diagram.responsive(p.diagram)(p.checked, { ...range, ...(p.look === undefined ? {} : { look: p.look }) })),
+    (f) => ({ from: f.from, scene: described(p, f.drawn.scene) })
+  )
 
 /** A drawing on a page: every form (re-forming with its box), or one scene at a fixed width. */
 export type Drawing =
@@ -237,7 +245,7 @@ export const drawBlocks = (
  */
 export const drawAlso = (e: Example, p: Prepared) => {
   const last = new Map<number, Scene.Scene>()
-  return (e.also ?? []).map((a) => {
+  return Array.map(e.also ?? [], (a) => {
     const q = alsoOf(e, p, a)
     const previous = a.width !== undefined && a.near === true ? last.get(a.width) ?? at(p, a.width).scene : undefined
     const drawing: Drawing = a.width === undefined
@@ -250,14 +258,14 @@ export const drawAlso = (e: Example, p: Prepared) => {
 
 /** The scenes of a drawing: its forms, or its one scene. */
 export const scenesOf = (d: Drawing): ReadonlyArray<Scene.Scene> =>
-  d._tag === "forms" ? d.forms.map((f) => f.scene) : [d.scene]
+  d._tag === "forms" ? Array.map(d.forms, (f) => f.scene) : [d.scene]
 
 /**
  * The ids of the marks that draw a part: the `data-mark`s an anchor `<block>#<part>` finds. Most start with the part
  * (`nodes/read`, `edges/read->check#head0`), but not all: a Cynefin's `region.complex` draws `domains/complex`.
  */
 export const marksOf = (scene: Scene.Scene, part: string): ReadonlyArray<string> =>
-  scene.marks.filter((m) => m.part === part || (m.parts ?? []).includes(part)).map((m) => m.id)
+  Array.map(Array.filter(scene.marks, (m) => m.part === part || (m.parts ?? []).includes(part)), (m) => m.id)
 
 /** The parts a scene draws, in drawing order: the anchors a page offers for the drawing. */
 export const partsOf = (scene: Scene.Scene): ReadonlyArray<string> => {

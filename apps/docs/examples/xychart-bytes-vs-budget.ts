@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -11,9 +13,11 @@ const { data, value } = dataJson(
 )
 
 // The eight heaviest entries other than the types and the test kits, in kB (1,000 B) to one decimal.
-const rows = value.rows.filter((r) => !r.entry.startsWith("./types/") && !r.entry.startsWith("./testing"))
-  .sort((a, b) => b.measured - a.measured).slice(0, 8)
-const name = (entry: string): string => (entry === "." ? "root" : entry.slice(2))
+const rows = Array.filter(
+  value.rows,
+  (r) => !String.startsWith(r.entry, "./types/") && !String.startsWith(r.entry, "./testing")
+).sort((a, b) => b.measured - a.measured).slice(0, 8)
+const name = (entry: string): string => (entry === "." ? "root" : String.slice(entry, 2))
 const kb = (bytes: number): string => (bytes / 1000).toFixed(1)
 
 export default Example.make({
@@ -32,10 +36,10 @@ export default Example.make({
     "A bar for each of the eight heaviest entries, the types and the test kits left out: each entry bundled on its own, minified for a browser with Effect outside, and gzipped.",
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "xychart",
     "title \"kB gzipped\"",
-    `x-axis [${rows.map((r) => name(r.entry)).join(", ")}]`,
-    `bar "measured" [${rows.map((r) => kb(r.measured)).join(", ")}]`
-  ].join("\n")
+    `x-axis [${Array.join(Array.map(rows, (r) => name(r.entry)), ", ")}]`,
+    `bar "measured" [${Array.join(Array.map(rows, (r) => kb(r.measured)), ", ")}]`
+  ], "\n")
 })

@@ -1,24 +1,24 @@
 // Mermaid in, an edit to the model, Mermaid out. A type's Mermaid codec is a Schema from text to model: reading is a
 // decode (which checks the model too), writing an encode. The edit names a state by its id, as code would.
 import { mermaid } from "effect-diagram/types/state/mermaid"
+import * as Array from "effect/Array"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { text } from "../format-mermaid-roundtrip.ts"
 
-const read = Schema.decodeSync(mermaid.codec)
-const write = Schema.encodeSync(mermaid.codec)
-
-export const model = read(text)
+export const model = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(text))
 
 // Figure 5 prints FINWAIT-2; the RFC's text calls the state FIN-WAIT-2.
 export const edited = {
   ...model,
-  states: model.states.map((s) => (s.id === "FINWAIT_2" ? { ...s, label: "FIN-WAIT-2" } : s))
+  states: Array.map(model.states, (s) => (s.id === "FINWAIT_2" ? { ...s, label: "FIN-WAIT-2" } : s))
 }
 
-export const after = write(edited)
+export const after = Result.getOrThrow(Schema.encodeResult(mermaid.codec)(edited))
 
 /** The lines that differ, before and after. */
 export const changed = (before: string, later: string) => {
-  const [a, b] = [before.split("\n"), later.split("\n")]
-  return a.flatMap((line, i) => (line === b[i] ? [] : [{ before: line, after: b[i] }]))
+  const [a, b] = [String.split(before, "\n"), String.split(later, "\n")]
+  return Array.flatMap(a, (line, i) => (line === b[i] ? [] : [{ before: line, after: b[i] }]))
 }

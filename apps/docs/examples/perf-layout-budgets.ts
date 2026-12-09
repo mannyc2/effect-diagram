@@ -1,4 +1,7 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code, dataJson } from "../src/files.ts"
 
@@ -30,16 +33,21 @@ const [small] = gate.value.rows
 if (small === undefined) throw new Error("layout-budgets.json has no graphs")
 
 // The smallest graph the gate lays out, as a flowchart: its groups with their members, its nodes, its edges.
-const members = (group: string) => small.graph.nodes.filter((n) => n.group === group).map((n) => `    ${n.id}`)
-const text = [
-  "flowchart TB",
-  ...(small.graph.groups ?? []).flatMap((g) => [`  subgraph ${g.id} ["${g.label}"]`, ...members(g.id), "  end"]),
-  ...small.graph.nodes.map((n) => `  ${n.id}["${n.label}"]`),
-  ...small.graph.edges.map((e) => `  ${e.from} -->${e.label === undefined ? "" : `|${e.label}|`} ${e.to}`)
-].join("\n")
+const members = (group: string) =>
+  Array.map(Array.filter(small.graph.nodes, (n) => n.group === group), (n) => `    ${n.id}`)
+const text = Array.join(
+  [
+    "flowchart TB",
+    ...Array.flatMap(small.graph.groups ?? [], (g) => [`  subgraph ${g.id} ["${g.label}"]`, ...members(g.id), "  end"]),
+    ...Array.map(small.graph.nodes, (n) => `  ${n.id}["${n.label}"]`),
+    ...Array.map(small.graph.edges, (e) => `  ${e.from} -->${e.label === undefined ? "" : `|${e.label}|`} ${e.to}`)
+  ],
+  "\n"
+)
 
-const sizes = gate.value.rows.map((r) => r.nodes)
-const limits = gate.value.rows.map((r) => `${Math.round(r.quietMs * gate.value.ratio * 1000) / 1000} ms`)
+const sizes = Array.map(gate.value.rows, (r) => `${r.nodes}`)
+const runs = Array.map(gate.value.rows, (r) => `${r.runs}`)
+const limits = Array.map(gate.value.rows, (r) => `${Number.round(r.quietMs * gate.value.ratio, 3)} ms`)
 
 export default Example.make({
   id: "perf-layout-budgets",
@@ -55,11 +63,11 @@ export default Example.make({
     at: gate.value.at
   },
   story: `The smallest of the three graphs the time gate lays out (${
-    sizes.join(", ").replace(/, (\d+)$/, " and $1")
+    String.replace(Array.join(sizes, ", "), /, (\d+)$/, " and $1")
   } nodes, made once with seed 7). Time it in this browser: each size is laid out on fresh copies, ${
-    gate.value.rows.map((r) => r.runs).join(", ").replace(/, (\d+)$/, " and $1")
+    String.replace(Array.join(runs, ", "), /, (\d+)$/, " and $1")
   } times, with the code below, and each median is set beside the most the gate allows (${
-    limits.join(", ").replace(/, ([^,]+)$/, " and $1")
+    String.replace(Array.join(limits, ", "), /, ([^,]+)$/, " and $1")
   }, twice each size's quiet figure) and the bench's own figure. At 390 px it takes the rail form, its lines on lanes left of the stops, clear of their words.`,
   format: "mermaid",
   text,

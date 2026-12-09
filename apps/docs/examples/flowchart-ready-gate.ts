@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -41,12 +42,12 @@ export default Example.make({
     `bun run ready's ${stages.length} stages in the order it runs them; a change merges only when every one passes.`,
   format: "yaml",
   data: [data],
-  text: [
+  text: Array.join([
     "title: bun run ready",
     "layout:",
     "  direction: TB",
     "nodes:",
-    ...stages.map((s) => `  - id: ${s}\n    label: "${label(s)}"`),
+    ...Array.map(stages, (s) => `  - id: ${s}\n    label: "${label(s)}"`),
     "  - id: passed",
     "    label: Every stage passed?",
     "    shape: diamond",
@@ -56,9 +57,9 @@ export default Example.make({
     "  - id: fix",
     "    label: Fix it and run again",
     "edges:",
-    ...stages.slice(1).map((s, i) => `  - { from: ${stages[i]}, to: ${s} }`),
+    ...Array.map(stages.slice(1), (s, i) => `  - { from: ${stages[i]}, to: ${s} }`),
     `  - { from: ${stages[stages.length - 1]}, to: passed }`,
     "  - { from: passed, to: merge, label: yes }",
     "  - { from: passed, to: fix, label: no }"
-  ].join("\n")
+  ], "\n")
 })

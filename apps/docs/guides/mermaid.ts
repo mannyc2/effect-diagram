@@ -1,6 +1,6 @@
 /**
  * Coming from Mermaid: the Mermaid a reader has, read and written back, and the other texts the same models read
- * from and write to. Every example's code runs in test/code.test.ts.
+ * from and write to. Every example's code runs in test/code.
  */
 import { type Guide, page, section, shows, text } from "./guide.ts"
 

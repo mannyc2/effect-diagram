@@ -1,3 +1,5 @@
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 
 // The list as the release's index page gives it, A01 to A10, under the release's name.
@@ -29,15 +31,15 @@ export default Example.make({
   },
   story: "The ten risk categories of the 2025 release, A01 to A10, as OWASP publishes them.",
   format: "yaml",
-  text: [
+  text: Array.join([
     "title: OWASP Top 10:2025",
     "nodes:",
     "  - id: top10",
     "    label: OWASP Top 10:2025",
     "    shape: circle",
-    ...top10.flatMap((name, i) => {
-      const a = `A${String(i + 1).padStart(2, "0")}`
-      return [`  - id: ${a.toLowerCase()}`, `    label: "${a} ${name}"`, "    parent: top10"]
+    ...Array.flatMap(top10, (name, i) => {
+      const a = `A${String.padStart(globalThis.String(i + 1), 2, "0")}`
+      return [`  - id: ${String.toLowerCase(a)}`, `    label: "${a} ${name}"`, "    parent: top10"]
     })
-  ].join("\n")
+  ], "\n")
 })

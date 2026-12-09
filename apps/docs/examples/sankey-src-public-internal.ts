@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -29,11 +30,11 @@ export default Example.make({
     "Each folder of src flows into the code an app can import and the code behind it: internal and the engines are reached only through the public modules.",
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "---",
     "title: Lines of packages/effect-diagram/src",
     "---",
     "sankey",
-    ...value.areas.map((a) => `${a.area},${hidden.has(a.area) ? "Not exported" : "Exported"},${a.lines}`)
-  ].join("\n")
+    ...Array.map(value.areas, (a) => `${a.area},${hidden.has(a.area) ? "Not exported" : "Exported"},${a.lines}`)
+  ], "\n")
 })

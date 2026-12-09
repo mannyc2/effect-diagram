@@ -1,8 +1,8 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
-
-const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const Cycle = Schema.Struct({
   cycle: Schema.String,
@@ -16,9 +16,9 @@ const { data, value } = dataJson("python-release-cycles.json", Schema.Array(Cycl
 // the end of bugfix releases, then security releases to its end of life, the two phases on one row. A phase over by
 // the day the data was read is done, the one that day falls in active.
 const today = "2026-12-04"
-const cycles = value.filter((c) => c.cycle.startsWith("3.") && typeof c.support === "string").reverse()
+const cycles = Array.filter(value, (c) => String.startsWith(c.cycle, "3.") && typeof c.support === "string").reverse()
 const status = (start: string, end: string) => (end <= today ? { done: true } : start <= today ? { active: true } : {})
-const id = (cycle: string) => `py${cycle.replace(".", "")}`
+const id = (cycle: string) => `py${String.replace(cycle, ".", "")}`
 
 export default Example.make({
   id: "gantt-python-versions",
@@ -38,16 +38,16 @@ export default Example.make({
     "Every 3.x from 3.6: about eighteen months of bugfix releases (two years from 3.13 on), then security fixes until five years after release. On 4 December 2026, 3.14 and 3.15 take bug fixes and 3.10 has just reached its end.",
   format: "json",
   data: [data],
-  text: asJson(
+  text: Example.json(
     {
       title: "Python 3.x support",
       dateFormat: "YYYY-MM-DD",
       axisFormat: "%Y",
       today,
       compact: true,
-      sections: cycles.map((c) => ({ id: id(c.cycle), name: c.cycle })),
-      tasks: cycles.flatMap((c) => {
-        const support = String(c.support)
+      sections: Array.map(cycles, (c) => ({ id: id(c.cycle), name: c.cycle })),
+      tasks: Array.flatMap(cycles, (c) => {
+        const support = globalThis.String(c.support)
         return [
           {
             id: `${id(c.cycle)}-bugfix`,

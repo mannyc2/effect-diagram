@@ -1,10 +1,12 @@
+import * as Array from "effect/Array"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { Tour } from "../src/character/Script.ts"
 import * as Example from "../src/Example.ts"
 import tours from "../tours/gallery.json" with { type: "json" }
 
 // The same tour as character-tour, each step as it plays with reduced motion: staged or instant, never skipped.
-const tour = Schema.decodeUnknownSync(Tour)(tours.tours[0])
+const tour = Result.getOrThrow(Schema.decodeUnknownResult(Tour)(tours.tours[0]))
 const reduced: Readonly<Record<string, string>> = {
   go: "fades out, fades in there",
   say: "the same words",
@@ -22,14 +24,14 @@ export default Example.make({
   level: 1,
   source: {
     from: "own",
-    cite: "apps/docs/tours/gallery.json and the reduced form of each verb (apps/docs/src/character/Verbs.ts)"
+    cite: "apps/docs/tours/gallery.json and the reduced form of each verb (apps/docs/src/character/Verbs.ts, Build.ts)"
   },
   story:
     "Every step of the gallery's tour still happens, to the same end: with less motion, travel becomes a fade and a hop becomes a pulse.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "timeline",
     `  title ${tour.title}, reduced`,
-    ...tour.steps.map((s, i) => `  Step ${i + 1} : ${s._tag} : ${reduced[s._tag] ?? s._tag}`)
-  ].join("\n")
+    ...Array.map(tour.steps, (s, i) => `  Step ${i + 1} : ${s._tag} : ${reduced[s._tag] ?? s._tag}`)
+  ], "\n")
 })

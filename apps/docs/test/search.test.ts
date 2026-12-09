@@ -2,12 +2,15 @@
  * The gallery's search, over every example's own metadata: free words, `type:` `from:` `feature:` `level:` `is:`,
  * the field over the facet buttons, and facet counts that leave their own facet out.
  */
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "@effect/vitest"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import { examples } from "../src/files.ts"
 import { counts, merge, parse, results } from "../src/search.ts"
 import type { Entry } from "../src/search.ts"
+import { load } from "./load.ts"
 
-const entries: ReadonlyArray<Entry> = (await examples()).map((e) => ({
+const entries: ReadonlyArray<Entry> = Array.map(await load(examples), (e) => ({
   id: e.id,
   title: e.title,
   types: e.types,
@@ -19,7 +22,7 @@ const entries: ReadonlyArray<Entry> = (await examples()).map((e) => ({
   drawn: true
 }))
 const planned: Entry = { ...entries[0]!, id: "planned-row", title: "A row not drawn yet", drawn: false }
-const ids = (q: string, list: ReadonlyArray<Entry> = entries) => results(list, parse(q)).map((e) => e.id)
+const ids = (q: string, list: ReadonlyArray<Entry> = entries) => Array.map(results(list, parse(q)), (e) => e.id)
 
 describe("the gallery's search", () => {
   it("reads facets and words, the last of a facet winning", () => {
@@ -31,7 +34,9 @@ describe("the gallery's search", () => {
 
   // The gallery grows, so each query keeps exactly the entries its facets pick, these among them.
   const only = (q: string, keep: (e: Entry) => boolean) =>
-    expect(ids(q).sort()).toEqual(entries.filter(keep).map((e) => e.id).sort())
+    expect(Array.sort(ids(q), String.Order)).toEqual(
+      Array.sort(Array.map(Array.filter(entries, keep), (e) => e.id), String.Order)
+    )
 
   it("keeps what every facet and word matches", () => {
     only("type:sequence", (e) => e.types.includes("sequence"))
@@ -56,10 +61,10 @@ describe("the gallery's search", () => {
   it("counts a facet's values as if that facet were not picked", () => {
     const q = merge("level:3", { type: "flowchart" })
     expect(q.picked).toEqual({ level: "3", type: "flowchart" })
-    const flowchart = entries.filter((e) => e.types.includes("flowchart"))
-    expect(counts(entries, q, "level").get("1")).toBe(flowchart.filter((e) => e.level === 1).length)
+    const flowchart = Array.filter(entries, (e) => e.types.includes("flowchart"))
+    expect(counts(entries, q, "level").get("1")).toBe(Array.filter(flowchart, (e) => e.level === 1).length)
     expect(counts(entries, q, "type").get("sequence")).toBe(
-      entries.filter((e) => e.level === 3 && e.types.includes("sequence")).length
+      Array.filter(entries, (e) => e.level === 3 && e.types.includes("sequence")).length
     )
   })
 

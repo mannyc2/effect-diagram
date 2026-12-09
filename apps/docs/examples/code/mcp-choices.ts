@@ -6,24 +6,34 @@ import * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import issues from "../kanban-effect-issues.ts"
 
-export const model = Schema.decodeSync(Schema.fromJsonString(Kanban))(issues.text)
+export const model = Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Kanban))(issues.text))
 const host = Layer.mergeAll(Agent.refs(), Text.layerBuiltin, Text.layerFontsBuiltin, Diagram.register([Kanban]))
 
 /** The session: the numbered states, the one the agent picks, and what the edit answers. */
 export const session = Effect.gen(function*() {
-  const card = model.cards.find((c) => c.column === "untriaged")
-  if (card === undefined) return yield* Effect.die(new Error("no untriaged issue"))
-  const diagram = { type: "kanban", model: Schema.encodeSync(Kanban)(model) }
-  const moves = yield* Agent.moves({ diagram, part: `/cards/${card.id}` })
-  const numbered = moves.choices.map((c, i) => `${i + 1}. ${c.label}`)
-  const picked = moves.choices.findIndex((c) => c.key === "into:column:columns/bug")
-  const choice = moves.choices[picked]
-  if (choice === undefined) return yield* Effect.die(new Error("no move into Bug"))
+  const card = Array.findFirst(model.cards, (c) => c.column === "untriaged")
+  if (Option.isNone(card)) return yield* Effect.die(new Error("no untriaged issue"))
+  const diagram = { type: "kanban", model: yield* Schema.encodeEffect(Kanban)(model) }
+  const moves = yield* Agent.moves({ diagram, part: `/cards/${card.value.id}` })
+  const numbered = Array.map(moves.choices, (c, i) => `${i + 1}. ${c.label}`)
+  const found = Array.findFirstWithIndex(moves.choices, (c) => c.key === "into:column:columns/bug")
+  if (Option.isNone(found)) return yield* Effect.die(new Error("no move into Bug"))
+  const [choice, picked] = found.value
   const edited = yield* Agent.edit({ diagram, ops: choice.patch, reply: "none" })
-  return { card: card.id, numbered, picked: picked + 1, patch: choice.patch, ok: edited.ok, changes: edited.changes }
+  return {
+    card: card.value.id,
+    numbered,
+    picked: picked + 1,
+    patch: choice.patch,
+    ok: edited.ok,
+    changes: edited.changes
+  }
 }).pipe(Effect.provide(host))

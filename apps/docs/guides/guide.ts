@@ -5,6 +5,8 @@
  * source names them.
  */
 import type * as Diagram from "effect-diagram/Diagram"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type { Group } from "../src/guidesPage.ts"
 import * as Page from "../src/Page.ts"
 
@@ -31,7 +33,7 @@ export const sub = (id: string, text: string): Page.Block => ({ _tag: "heading",
 export const text = (id: string, ...lines: ReadonlyArray<string>): Page.Block => ({
   _tag: "text",
   id,
-  text: lines.join("\n\n")
+  text: Array.join(lines, "\n\n")
 })
 
 /** A note the reader should not miss. */
@@ -41,8 +43,8 @@ export const note = (id: string, text: string): Page.Block => ({ _tag: "note", i
 export const file = (id: string, path: string, read: (file: string) => string): Page.Block => ({
   _tag: "code",
   id,
-  lang: path.endsWith(".ts") ? "ts" : "text",
-  code: read(path).trimEnd(),
+  lang: String.endsWith(path, ".ts") ? "ts" : "text",
+  code: String.trimEnd(read(path)),
   runs: path
 })
 

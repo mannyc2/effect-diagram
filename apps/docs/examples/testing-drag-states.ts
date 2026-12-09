@@ -1,11 +1,13 @@
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import { model, walked } from "./code/testing-drag-states.ts"
 import issues from "./kanban-effect-issues.ts"
 
 const states = Effect.runSync(walked)
-const into = states.filter((s) => s.state.startsWith("into:")).length
+const into = Array.filter(states, (s) => String.startsWith(s.state, "into:")).length
 
 export default Example.make({
   id: "testing-drag-states",

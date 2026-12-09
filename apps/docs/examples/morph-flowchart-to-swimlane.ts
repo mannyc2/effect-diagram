@@ -1,12 +1,17 @@
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import lanes from "./swimlane-release.ts"
 
 /** swimlane-release's steps and arrows as a flowchart: the same lines, without the lanes. */
-export const flow = [
+export const flow = Array.join([
   "flowchart LR",
-  ...lanes.text.split("\n").filter((l) => (l.includes("[\"") && !l.trim().startsWith("subgraph")) || l.includes("-->"))
-].join("\n")
+  ...Array.filter(
+    String.split(lanes.text, "\n"),
+    (l) => (String.includes(l, "[\"") && !String.startsWith(String.trim(l), "subgraph")) || String.includes(l, "-->")
+  )
+], "\n")
 
 export default Example.make({
   id: "morph-flowchart-to-swimlane",

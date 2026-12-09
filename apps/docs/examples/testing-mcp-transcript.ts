@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import fix from "./mcp-agent-fix.ts"
@@ -12,7 +13,7 @@ export default Example.make({
   story:
     "mcp-agent-fix's recording replayed: the test makes the agent's calls again against the verbs and compares each answer with what was written down. Nothing has drifted; had the server begun to summarise its check differently, the test would fail at /2/answer/summary.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "sequenceDiagram",
     "  participant test as The test",
     "  participant rec as The recording",
@@ -23,7 +24,7 @@ export default Example.make({
     "  verbs-->>test: 4 answers",
     "  test->>test: compare answer by answer, field by field",
     "  Note over test: no field drifted, and a change fails at its JSON pointer"
-  ].join("\n"),
+  ], "\n"),
   ...(fix.data === undefined ? {} : { data: fix.data }),
   code: code("testing-mcp-transcript.ts")
 })

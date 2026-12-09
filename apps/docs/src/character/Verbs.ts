@@ -7,192 +7,48 @@
  *
  * A step also lists what it does to the page: `touches`, each one CSS class on the elements of an anchor at one
  * time (a press squashes the part it strikes, a trace lights the edge it ran along, a draw shows each part as it
- * lands), and an action (`ui:` anchors) or an edit.
+ * lands), and an action (`ui:` anchors) or an edit. What a step plays and the moves the verbs share are in
+ * `Moves.ts`; the `draw` verb, which builds a whole drawing, in `Build.ts`.
  */
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import { build } from "./Build.ts"
 import {
-  blend,
-  blinkLayer,
-  type Layer,
-  type Mood,
-  moodLayer,
-  type Piece,
-  type Pose,
-  REST,
-  type Rig,
-  talkLayer
-} from "./Rig.ts"
+  at,
+  bodyMark,
+  breathe,
+  type Check,
+  clamp,
+  dist,
+  draw,
+  ease,
+  FADE,
+  fadeMove,
+  hop,
+  outlineCentre,
+  type Played,
+  R,
+  rig,
+  roll,
+  scene,
+  shape,
+  springAt,
+  type State,
+  still,
+  touch,
+  zip
+} from "./Moves.ts"
+import { type Mood, type Piece, type Pose, talkLayer } from "./Rig.ts"
 import { sayLength, type Step } from "./Script.ts"
-import { type Body, dot, marks as shapeMarks, polygon } from "./Shapes.ts"
+import { dot, polygon } from "./Shapes.ts"
 import { centre, nearest, seat, type Stage, type Target } from "./Stage.ts"
+
+export type { Check, Cls, Played, State, Touch } from "./Moves.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
-
-/** Where a step leaves the character, and where the next one starts. Velocity in px/s. */
-export interface State {
-  readonly x: number
-  readonly y: number
-  readonly vx: number
-  readonly vy: number
-  readonly mood: Mood
-  /** While split: the pieces, each where it went. */
-  readonly pieces: ReadonlyArray<Piece>
-}
-
-export type Cls = "ch-building" | "ch-shown" | "ch-pressed" | "ch-pulse"
-
-/** One class on an anchor's elements, `at` ms into the step; and, on a `ui:` anchor, its action. */
-export interface Touch {
-  readonly at: number
-  readonly anchor: string
-  readonly cls: Cls
-  readonly action?: string | undefined
-}
-
-/** What the geometry test measures at a step's arrival, on the drawn marks. */
-export interface Check {
-  readonly mark: string
-  /** centre: the mark's centre within 2 px of `point`; touch: its outline within 2 px of the anchor's box. */
-  readonly mode: "centre" | "touch" | "tip"
-  readonly anchor: string
-  readonly point: Point
-}
-
-export interface Played {
-  readonly duration: number
-  /** When it reaches its target, ms from its start. */
-  readonly arrive: number
-  readonly checks: ReadonlyArray<Check>
-  readonly at: (t: number) => ReadonlyArray<Mark>
-  readonly reduced: (t: number) => ReadonlyArray<Mark>
-  readonly end: State
-  readonly touches: ReadonlyArray<Touch>
-  readonly reducedTouches: ReadonlyArray<Touch>
-  /** What a reader is told in words (a line said). */
-  readonly says?: string | undefined
-  /** The part of the page it plays on, which the page scrolls to show when the step starts off screen. */
-  readonly focus?: Scene.Box | undefined
-}
-
-const R = REST.radius
-const FADE = 150
-const ease = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u))
-const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v)
-const dist = (a: Point, b: Point): number => Math.hypot(b.x - a.x, b.y - a.y)
-const lerp = Motion.lerp
-const at = (s: State): Point => ({ x: s.x, y: s.y })
-const still = (s: State, p: Point, mood = s.mood): State => ({ ...s, x: p.x, y: p.y, vx: 0, vy: 0, mood })
-
-/** The rig of a moment: a body pose, then the face (a mood, blinks) and the mouth. */
-const rig = (pose: Pose, mood: Mood, t: number, extra: ReadonlyArray<Layer> = []): Rig =>
-  blend(REST, [{ pose, weight: 1 }, moodLayer(mood), blinkLayer(t, 3100, Math.round(t / 7919)), ...extra])
-
-const draw = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<Mark> => shapeMarks(b, extra)
-
-/** Resting where it is: a slow breath, blinks, the mood on the face. */
-const breathe = (p: Point, mood: Mood, t: number, extra: ReadonlyArray<Layer> = [], opacity?: number) =>
-  draw({
-    x: p.x,
-    y: p.y,
-    rig: rig({ squash: -0.03 * (1 - Math.cos((t / 2600) * 2 * Math.PI)), axis: Math.PI / 2 }, mood, t, extra),
-    opacity
-  })
-
-/** The reduced form of a move: fade out where it was, nothing in between, fade in where it lands. */
-const fadeMove = (from: Point, to: Point, mood: Mood, duration: number, arrive = duration) => (t: number) =>
-  t < FADE
-    ? breathe(from, mood, t, [], 1 - t / FADE)
-    : t >= arrive - FADE
-    ? breathe(to, mood, t, [], clamp((t - (arrive - FADE)) / FADE, 0, 1))
-    : []
-
-/** A damped spring from a value and velocity to a target: its value at `t` ms (R-CHAR-10). */
-const springAt = (value: number, velocity: number, target: number, frequency: number, damping: number) => (t: number) =>
-  Motion.spring({ value, velocity, target, frequency, damping }, t, 0.2)
-
-/** A roll to a point on two critically damped springs that start with the velocity the last step left. */
-const roll = (from: State, to: Point, cap: number) => {
-  const d = dist(from, to)
-  const f = d > 400 ? 1.9 : 1.6
-  const [sx, sy] = [springAt(from.x, from.vx, to.x, f, 1), springAt(from.y, from.vy, to.y, f, 1)]
-  let arrive = 0
-  while (arrive < cap && Math.hypot(sx(arrive).value - to.x, sy(arrive).value - to.y) > 0.8) arrive += 8
-  const duration = Math.min(cap, arrive + 60)
-  const pos = (t: number) => {
-    if (t >= arrive) return { x: to.x, y: to.y, vx: 0, vy: 0 }
-    const [a, b] = [sx(t), sy(t)]
-    return { x: a.value, y: b.value, vx: a.velocity, vy: b.velocity }
-  }
-  const frame = (t: number, mood: Mood, extra: ReadonlyArray<Mark> = []) => {
-    const p = pos(t)
-    const speed = Math.hypot(p.vx, p.vy)
-    const look = speed < 1 ? { x: 0, y: 0 } : { x: p.vx / speed, y: p.vy / speed }
-    return draw({
-      x: p.x,
-      y: p.y,
-      rig: rig({ squash: Math.min(0.16, speed / 5000), axis: Math.atan2(p.vy, p.vx), look }, mood, t),
-      spin: (p.x - from.x) / R
-    }, extra)
-  }
-  return { arrive: Math.min(arrive, duration), duration, frame, pos }
-}
-
-/** A hop to a point: crouch, a parabola stretched in the air, a landing squash that springs back. */
-const hop = (from: Point, to: Point, slam = false) => {
-  const d = dist(from, to)
-  const [crouch, settle] = [100, slam ? 300 : 220]
-  const air = clamp(300 + d * 0.45, 320, slam ? 700 : 1000)
-  const lift = clamp(30 + d * 0.2, 30, slam ? 160 : 120)
-  const land = crouch + air
-  const squashIn = springAt(slam ? -0.5 : -0.32, 0, 0, 4, 0.45)
-  const frame = (t: number, mood: Mood) => {
-    if (t < crouch) {
-      return draw({
-        x: from.x,
-        y: from.y,
-        rig: rig({ squash: -0.25 * Math.sin((t / crouch) * Math.PI * 0.5), axis: Math.PI / 2 }, mood, t)
-      })
-    }
-    if (t < land) {
-      const u = (t - crouch) / air
-      const k = slam ? u * u * (3 - 2 * u) : u
-      const [x, y] = [lerp(from.x, to.x, k), lerp(from.y, to.y, k) - lift * 4 * u * (1 - u)]
-      const [vx, vy] = [to.x - from.x, to.y - from.y - lift * 4 * (1 - 2 * u)]
-      return draw({ x, y, rig: rig({ squash: 0.18 * Math.sin(u * Math.PI), axis: Math.atan2(vy, vx) }, mood, t) })
-    }
-    return draw({ x: to.x, y: to.y, rig: rig({ squash: squashIn(t - land).value, axis: Math.PI / 2 }, mood, t) })
-  }
-  return { arrive: land, duration: land + settle, frame }
-}
-
-/** A zip: stretches into a line toward the point, then the tail snaps after the head. */
-const zip = (from: Point, to: Point) => {
-  const d = dist(from, to)
-  const [reach, snap] = [clamp(120 + d * 0.3, 150, 600), 260]
-  const axis = Math.atan2(to.y - from.y, to.x - from.x)
-  const tail = springAt(1, 0, 0, 3.2, 0.7)
-  const frame = (t: number, mood: Mood) => {
-    if (t < reach) {
-      const k = ease(t / reach)
-      return draw({ x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k), rig: rig({ length: d * k, axis }, mood, t) })
-    }
-    const k = clamp(tail(t - reach).value, -0.08, 1)
-    return draw({ x: to.x, y: to.y, rig: rig({ length: Math.max(0, d * k), squash: k < 0 ? k : 0, axis }, mood, t) })
-  }
-  return { arrive: reach + snap, duration: reach + snap, frame }
-}
-
-/** A part's outline as a mark of the overlay. */
-const shape = (id: string, outline: Scene.Outline): Mark => ({ _tag: "Path", id, role: "decoration", outline })
-const scene = (marks: ReadonlyArray<Mark>): Scene.Scene => ({ ...Scene.empty(0, 0), marks })
-const bodyMark = (p: Point): Mark => ({
-  _tag: "Path",
-  id: "ch-body",
-  role: "decoration",
-  outline: Scene.outline(dot("ch-body", p.x, p.y, R), 12)
-})
 
 /** The arrow a reduced `point` shows beside its target: a small triangle whose tip touches it. */
 const arrowMark = (tip: Point, from: Point, opacity: number): Mark => {
@@ -205,17 +61,6 @@ const arrowMark = (tip: Point, from: Point, opacity: number): Mark => {
   )
   return opacity >= 1 ? m : { ...m, paint: { opacity } }
 }
-
-const touch = (at: number, anchor: string, cls: Cls): Touch => ({
-  at,
-  anchor,
-  cls,
-  ...(anchor.startsWith("ui:") && (cls === "ch-pressed" || cls === "ch-pulse") ? { action: anchor.slice(3) } : {})
-})
-
-const isLine = (t: Target) => t.line && Scene.length(t.outline) > 1
-
-const outlineCentre = (o: Scene.Outline): Point => centre(Scene.bounds([shape("o", o)]))
 
 // THE VERBS --------------------------------------------------------------------------------------------------------
 
@@ -419,20 +264,21 @@ const become = (tg: Target, from: State, hold: number): Played => {
 const PIECE = 7
 
 const split = (targets: ReadonlyArray<Target>, from: State): Played => {
-  const spots = targets.map((tg) => outlineCentre(tg.outline))
-  const ids = spots.map((_, i) => `ch-piece-${i}`)
-  const pieces = spots.map((p, i): Piece => ({ id: ids[i]!, x: p.x, y: p.y, radius: PIECE }))
-  const duration = clamp(400 + Math.max(...spots.map((p) => dist(from, p))) * 0.5, 500, 1200)
-  const apart = Motion.between(scene([bodyMark(at(from))]), scene(pieces.map((p) => dot(p.id, p.x, p.y, p.radius))), {
+  const spots = Array.map(targets, (tg) => outlineCentre(tg.outline))
+  const ids = Array.map(spots, (_, i) => `ch-piece-${i}`)
+  const pieces = Array.map(spots, (p, i): Piece => ({ id: ids[i]!, x: p.x, y: p.y, radius: PIECE }))
+  const duration = clamp(400 + Number.ReducerMax.combineAll(Array.map(spots, (p) => dist(from, p))) * 0.5, 500, 1200)
+  const whole = scene([bodyMark(at(from))])
+  const apart = Motion.between(whole, scene(Array.map(pieces, (p) => dot(p.id, p.x, p.y, p.radius))), {
     duration,
     easing: "ease-in-out",
     splits: [{ whole: "ch-body", pieces: ids }]
   })
-  const dots = (opacity: number) => pieces.map((p) => ({ ...dot(p.id, p.x, p.y, p.radius), paint: { opacity } }))
+  const dots = (opacity: number) => Array.map(pieces, (p) => ({ ...dot(p.id, p.x, p.y, p.radius), paint: { opacity } }))
   return {
     duration,
     arrive: duration,
-    checks: pieces.map((p, i) => ({
+    checks: Array.map(pieces, (p, i) => ({
       mark: p.id,
       mode: "centre" as const,
       anchor: targets[i]!.anchor,
@@ -443,18 +289,20 @@ const split = (targets: ReadonlyArray<Target>, from: State): Played => {
     end: { ...still(from, at(from)), pieces },
     touches: [],
     reducedTouches: [],
-    focus: Scene.bounds(targets.map((tg) => ({ _tag: "Rect", id: tg.anchor, role: "decoration", ...tg.box })))
+    focus: Scene.bounds(Array.map(targets, (tg) => ({ _tag: "Rect", id: tg.anchor, role: "decoration", ...tg.box })))
   }
 }
 
 const merge = (to: Point, from: State): Played => {
   const pieces = from.pieces
-  const travel = pieces.length === 0 ? 0 : clamp(400 + Math.max(...pieces.map((p) => dist(p, to))) * 0.5, 500, 900)
+  const travel = pieces.length === 0
+    ? 0
+    : clamp(400 + Number.ReducerMax.combineAll(Array.map(pieces, (p) => dist(p, to))) * 0.5, 500, 900)
   const grow = 260
   const duration = travel + grow
   const together = Motion.between(
-    scene(pieces.map((p) => dot(p.id, p.x, p.y, p.radius))),
-    scene(pieces.map((p) => dot(p.id, to.x, to.y, PIECE))),
+    scene(Array.map(pieces, (p) => dot(p.id, p.x, p.y, p.radius))),
+    scene(Array.map(pieces, (p) => dot(p.id, to.x, to.y, PIECE))),
     { duration: Math.max(1, travel), easing: "ease-in-out" }
   )
   const swell = springAt(0.35, 0, 1, 3.4, 0.55)
@@ -465,10 +313,10 @@ const merge = (to: Point, from: State): Played => {
   }
   const reduced = (t: number): ReadonlyArray<Mark> => {
     const k = clamp(t / FADE, 0, 1)
-    return [
-      ...pieces.map((p) => ({ ...dot(p.id, p.x, p.y, p.radius), paint: { opacity: 1 - k } })),
+    return Array.filter([
+      ...Array.map(pieces, (p) => ({ ...dot(p.id, p.x, p.y, p.radius), paint: { opacity: 1 - k } })),
       ...breathe(to, from.mood, t, [], k)
-    ].filter((m) => m.paint?.opacity !== 0)
+    ], (m) => m.paint?.opacity !== 0)
   }
   return {
     duration,
@@ -484,7 +332,7 @@ const merge = (to: Point, from: State): Played => {
 
 /** Split, the character is its pieces: each a dot where it went, bobbing a little. */
 const scattered = (from: State) => (t: number): ReadonlyArray<Mark> =>
-  from.pieces.map((p, i) => dot(p.id, p.x, p.y - 1.5 * Math.sin((t / 900 + i / 3) * 2 * Math.PI), p.radius))
+  Array.map(from.pieces, (p, i) => dot(p.id, p.x, p.y - 1.5 * Math.sin((t / 900 + i / 3) * 2 * Math.PI), p.radius))
 
 const say = (text: string, mood: Mood | undefined, from: State): Played => {
   const duration = sayLength(text)
@@ -549,101 +397,6 @@ const react = (kind: "cheer" | "shrug" | "nod" | "bonk", from: State): Played =>
   }
 }
 
-/**
- * Builds a drawn block on its layout, which holds still (R-CHAR-30, 31): the block's marks hide, then each part in
- * reading order lands: a node pops off the body as a piece that morphs into its outline, an edge is rolled out
- * along its line; as each lands, its own marks show. Long drawings go faster, to fit `budget` ms.
- */
-const build = (block: string, stage: Stage, from: State, budget = 8000): Played => {
-  const targets = stage.order(block).flatMap((p) => {
-    const tg = stage.target(`${block}#${p}`)
-    return tg === undefined ? [] : [tg]
-  })
-  const first = targets[0]
-  const lead = first === undefined ? undefined : roll(from, seat(first, R), 600)
-  const t0 = lead?.duration ?? 0
-  const lengths = targets.map((tg) => (isLine(tg) ? 120 + Math.min(900, Scene.length(tg.outline) / 0.6) : 460))
-  const sum = lengths.reduce((a, b) => a + b, 0)
-  const k = sum > budget ? budget / sum : 1
-  const starts: Array<number> = []
-  let cursor = t0
-  for (const l of lengths) {
-    starts.push(cursor)
-    cursor += l * k
-  }
-  const duration = cursor + 200
-  const last = targets.at(-1)
-  const endAt = last === undefined
-    ? at(from)
-    : isLine(last)
-    ? Scene.pointAt(last.outline, { share: 1 }).point
-    : seat(last, R)
-  const morphs = targets.map((tg, i) => {
-    if (isLine(tg)) return undefined
-    const p = seat(tg, R)
-    return Motion.between(scene([dot("ch-piece-0", p.x, p.y - R * 0.2, 6)]), scene([shape("ch-piece-0", tg.outline)]), {
-      duration: (lengths[i]! - 140) * k,
-      easing: "ease"
-    })
-  })
-  const full = (t: number): ReadonlyArray<Mark> => {
-    if (lead !== undefined && t < t0) return lead.frame(t, from.mood)
-    const i = starts.findLastIndex((s) => s <= t)
-    const tg = targets[i]
-    if (tg === undefined || t >= cursor) return breathe(endAt, "happy", t)
-    const local = t - starts[i]!
-    if (isLine(tg)) {
-      const s = ease(clamp((local - 120 * k) / ((lengths[i]! - 120) * k), 0, 1))
-      const p = Scene.pointAt(tg.outline, { share: s }).point
-      const trail = shape("ch-trail", Scene.trim(tg.outline, 0, Math.max(0.002, s)))
-      return draw({
-        x: p.x,
-        y: p.y - R * 0.6,
-        rig: rig({ squash: -0.1, axis: Math.PI / 2 }, "curious", t),
-        spin: s * 6
-      }, [trail])
-    }
-    const p = seat(tg, R)
-    const morph = morphs[i]!
-    const into = local < 140 * k ? [] : morph.at(local - 140 * k).marks
-    const prev = i === 0
-      ? seat(first!, R)
-      : isLine(targets[i - 1]!)
-      ? Scene.pointAt(targets[i - 1]!.outline, { share: 1 }).point
-      : seat(targets[i - 1]!, R)
-    const q = clamp(local / (140 * k), 0, 1)
-    return draw({
-      x: lerp(prev.x, p.x, ease(q)),
-      y: lerp(prev.y, p.y, ease(q)),
-      rig: rig({ squash: -0.12 * Math.sin(q * Math.PI), axis: Math.PI / 2 }, "curious", t)
-    }, into)
-  }
-  const shownAt = targets.map((_, i) => starts[i]! + lengths[i]! * k)
-  const reducedAt = targets.map((_, i) => t0 + ((cursor - t0) * (i + 1)) / Math.max(1, targets.length))
-  const reduced = (t: number): ReadonlyArray<Mark> =>
-    t < FADE
-      ? breathe(at(from), from.mood, t, [], 1 - t / FADE)
-      : t >= duration - FADE
-      ? breathe(endAt, "happy", t, [], clamp((t - duration + FADE) / FADE, 0, 1))
-      : []
-  return {
-    duration,
-    arrive: t0,
-    checks: first === undefined
-      ? []
-      : [{ mark: "ch-body", mode: "centre", anchor: first.anchor, point: seat(first, R) }],
-    at: full,
-    reduced,
-    end: still(from, endAt),
-    touches: [touch(0, block, "ch-building"), ...targets.map((tg, i) => touch(shownAt[i]!, tg.anchor, "ch-shown"))],
-    reducedTouches: [
-      touch(0, block, "ch-building"),
-      ...targets.map((tg, i) => touch(reducedAt[i]!, tg.anchor, "ch-shown"))
-    ],
-    focus: stage.target(block)?.box
-  }
-}
-
 /** The moment an edit lands: a nod where the character stands; the page changes at its lowest point. */
 export const APPLY = 260
 const edit = (from: State): Played => {
@@ -672,7 +425,7 @@ export const play = (step: Step, from: State, stage: Stage): Played => {
     case "become":
       return become(t(step.mark), from, step.hold ?? 900)
     case "split":
-      return split(step.to.map(t), from)
+      return split(Array.map(step.to, t), from)
     case "merge":
       return merge(step.at === undefined ? at(from) : seat(t(step.at), R), from)
     case "say":

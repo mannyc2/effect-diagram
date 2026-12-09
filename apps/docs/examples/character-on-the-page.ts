@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // What a sheet holds that no drawing draws: the page's own boxes, which the character anchors on by id.
@@ -20,9 +21,9 @@ export default Example.make({
   story:
     "The boxes a sheet is made of. Its tour reads them from the page as it is laid out, and hops between headings no drawing drew.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "treeView-beta",
     `  ${sheet[0][0]} ## ${sheet[0][1]}`,
-    ...sheet.slice(1).map(([el, what]) => `    ${el} ## ${what}`)
-  ].join("\n")
+    ...Array.map(sheet.slice(1), ([el, what]) => `    ${el} ## ${what}`)
+  ], "\n")
 })

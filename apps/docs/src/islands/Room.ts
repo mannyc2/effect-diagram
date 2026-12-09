@@ -18,7 +18,7 @@ import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 const RoomMessage = UiSchema.TaggedEnum({ SlidWidth: { width: Schema.Finite } })
 
 /**
- * `forms`: the URL of the page's forms, which the morph plays between (build.ts writes the file); none when the
+ * `forms`: the URL of the page's forms, which the morph plays between (the build writes the file: src/build/typePages.ts); none when the
  * one-liner has one form, which never changes, so nothing plays.
  */
 const Props = Schema.Struct({ width: Schema.Finite, label: Schema.String, forms: Schema.optionalKey(Schema.String) })
@@ -27,7 +27,7 @@ type Props = typeof Props.Type
 /** The id of the box the room sizes: views.ts's `room` gives it. */
 export const box = "room-box"
 
-/** The morph's entry, which build.ts bundles on its own from islands/RoomMorph.ts into assets/room-morph.js. */
+/** The morph's entry, which the build bundles on its own (src/build/islands.ts) from islands/RoomMorph.ts into assets/room-morph.js. */
 export const morphEntry = "room-morph"
 
 export const Room = Html.component({

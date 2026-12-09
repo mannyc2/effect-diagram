@@ -1,4 +1,9 @@
 import * as Problem from "effect-diagram/Problem"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import { codecs, keys } from "../src/types.ts"
@@ -8,38 +13,54 @@ import { raise, raiseTypeCodes } from "./code/check-every-problem-code.ts"
 // that raised it and the fix its problem carries. Every built-in code (`Problem.codes`) and every type's own code
 // (`Diagram.codes`) runs as the page is built: a code no model raises stops the build.
 const severities = [["error", "Errors"], ["warning", "Warnings"], ["info", "Notes"]] as const
+/**
+ * A fix's value as code writes it: a record's fields in braces, a list in brackets, the strings inside them in single
+ * quotes (a double quote would end the card's label).
+ */
+const shown = (value: unknown, inner = false): string =>
+  Array.isArray(value)
+    ? `[${Array.join(Array.map(value, (v) => shown(v, true)), ", ")}]`
+    : Predicate.isObject(value)
+    ? `{ ${Array.join(Array.map(Record.toEntries(value), ([k, v]) => `${k}: ${shown(v, true)}`), ", ")} }`
+    : inner && Predicate.isString(value)
+    ? `'${value}'`
+    : globalThis.String(value)
 /** A fix in words: its operations' own descriptions, else what each does. */
 const words = (fix: NonNullable<Problem.Problem["fix"]>) => {
-  const said = fix.flatMap((op) => (op.description === undefined ? [] : [op.description]))
-  const done = fix.map((op) => (op.op === "remove" ? `removes ${op.path}` : `sets ${op.path} to ${String(op.value)}`))
-  return (said.length > 0 ? said : done).join(", ")
+  const said = Array.flatMap(fix, (op) => (op.description === undefined ? [] : [op.description]))
+  const done = Array.map(
+    fix,
+    (op) => op.op === "remove" ? `removes ${op.path}` : `sets ${op.path} to ${shown(op.value)}`
+  )
+  return Array.join(said.length > 0 ? said : done, ", ")
 }
 const cardsOf = (
   listed: ReadonlyArray<Problem.CodeInfo | Problem.TypeCodeInfo>,
   found: ReadonlyArray<{ readonly code: string; readonly model: string; readonly problem?: Problem.Problem }>
 ) =>
-  listed.map((c) => {
-    const f = found.find((x) => x.code === c.code)
+  Array.map(listed, (c) => {
+    const f = Option.getOrUndefined(Array.findFirst(found, (x) => x.code === c.code))
     if (f?.problem === undefined) throw new Error(`check-every-problem-code: no model raises ${c.code}`)
     return { ...c, model: f.model, fix: f.problem.fix === undefined ? undefined : words(f.problem.fix) }
   })
 const board = (cards: ReturnType<typeof cardsOf>) =>
-  [
+  Array.join([
     "kanban",
-    ...severities.flatMap(([severity, name]) => [
+    ...Array.flatMap(severities, ([severity, name]) => [
       `  ${severity}[${name}]`,
-      ...cards.filter((c) => c.severity === severity).map((c) =>
-        `    ${c.code.replace("/", "-")}["${c.code}: ${c.model}${c.fix === undefined ? "" : `. Fix: ${c.fix}`}"]`
-      )
+      ...Array.map(Array.filter(cards, (c) => c.severity === severity), (c) =>
+        `    ${String.replace(c.code, "/", "-")}["${c.code}: ${c.model}${
+          c.fix === undefined ? "" : `. Fix: ${c.fix}`
+        }"]`)
     ])
-  ].join("\n")
+  ], "\n")
 
 const builtIn = cardsOf(Problem.codes, raise())
-const typeDeclared = keys.flatMap((k) => codecs[k].diagram.codes)
-const typeCount = keys.filter((k) => codecs[k].diagram.codes.length > 0).length
+const typeDeclared = Array.flatMap(keys, (k) => codecs[k].diagram.codes)
+const typeCount = Array.countBy(keys, (k) => codecs[k].diagram.codes.length > 0)
 const typeCards = cardsOf(typeDeclared, raiseTypeCodes())
-const fixed = builtIn.filter((c) => c.fix !== undefined).length
-const typeFixed = typeCards.filter((c) => c.fix !== undefined).length
+const fixed = Array.countBy(builtIn, (c) => c.fix !== undefined)
+const typeFixed = Array.countBy(typeCards, (c) => c.fix !== undefined)
 
 export default Example.make({
   id: "check-every-problem-code",

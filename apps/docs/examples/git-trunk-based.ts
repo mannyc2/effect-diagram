@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // The site's first figure on branching for release, commit by commit: trunk, the end of 1.0.x, 1.1.x and the start of
@@ -34,7 +35,7 @@ export default Example.make({
   story:
     "Everyone commits to trunk; a release branch is cut just before each planned release, and a bug is fixed on trunk first, then cherry-picked to the release branch for an unplanned release, never the other way.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "---",
     "config:",
     "  gitGraph:",
@@ -52,5 +53,5 @@ export default Example.make({
     ...release("1.2", "1.2"),
     ...fix("1.2", "1.2.1"),
     "  commit"
-  ].join("\n")
+  ], "\n")
 })

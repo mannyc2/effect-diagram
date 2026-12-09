@@ -9,7 +9,10 @@ import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import type * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 
 const Row = Schema.Struct({ id: Part.Id, label: Schema.String })
 const Column = Schema.Struct({ id: Part.Id, label: Schema.optionalKey(Schema.String) })
@@ -58,23 +61,27 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     })
 
   // Columns as wide as their labels' longest word needs (at most 96 px), narrower when the room runs out.
-  const names = model.rows.map((r) => ({ r, m: cx.measure({ text: r.label, font: label }) }))
-  const side = Math.max(0, ...names.map((n) => n.m.width)) + 8
-  const labelled = model.columns.flatMap((c, i) => (c.label === undefined ? [] : [{ c, i, label: c.label }]))
-  const words = labelled.flatMap((l) => l.label.split(/\s+/)).map((w) => cx.measure({ text: w, font: small }).width)
+  const names = Array.map(model.rows, (r) => ({ r, m: cx.measure({ text: r.label, font: label }) }))
+  const side = Math.max(0, ...Array.map(names, (n) => n.m.width)) + 8
+  const labelled = Array.flatMap(model.columns, (c, i) => (c.label === undefined ? [] : [{ c, i, label: c.label }]))
+  const words = Array.map(
+    Array.flatMap(labelled, (l) => String.split(l.label, /\s+/)),
+    (w) => cx.measure({ text: w, font: small }).width
+  )
   const n = Math.max(1, model.columns.length)
-  const widest = Math.min(96, Math.max(32, ...words.map((w) => w + 6)))
-  const col = Math.max(14, Math.min(widest, Math.floor((room - side) / n)))
-  const row = Math.max(type.label.line, Math.min(col, 32))
+  const widest = Math.min(96, Math.max(32, ...Array.map(words, (w) => w + 6)))
+  const col = Number.clamp(Math.floor((room - side) / n), { minimum: 14, maximum: widest })
+  // A row as tall as a column is wide, up to 32 px, and never less than a line of its labels.
+  const row = Number.clamp(col, { minimum: type.label.line, maximum: Math.max(32, type.label.line) })
   const left = margin + side
 
   // Each label takes the room up to the next labelled column, in at most three lines; else the columns are keyed.
-  const heads = labelled.map((l, k) => {
+  const heads = Array.map(labelled, (l, k) => {
     const span = ((labelled[k + 1]?.i ?? model.columns.length) - l.i) * col - 4
     return { ...l, k, m: cx.measure({ text: l.label, font: small, maxWidth: span }), span }
   })
-  const keyed = heads.some((h) => h.m.width > h.span || h.m.lines.length > 3)
-  const head = keyed ? type.caption.line : Math.max(0, ...heads.map((h) => h.m.lines.length)) * type.caption.line
+  const keyed = Array.some(heads, (h) => h.m.width > h.span || h.m.lines.length > 3)
+  const head = keyed ? type.caption.line : Math.max(0, ...Array.map(heads, (h) => h.m.lines.length)) * type.caption.line
   for (const h of heads) {
     const part = `columns/${h.c.id}`
     if (!keyed) text(part, `${part}:label`, left + h.i * col + 2, margin, h.m, small, { paint: { fill: "text2" } })
@@ -87,8 +94,8 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     }
   }
   const top = margin + head + 6
-  const rowAt = new Map(model.rows.map((r, i) => [r.id, i]))
-  const colAt = new Map(model.columns.map((c, i) => [c.id, i]))
+  const rowAt = new Map(Array.map(model.rows, (r, i) => [r.id, i]))
+  const colAt = new Map(Array.map(model.columns, (c, i) => [c.id, i]))
   for (const [i, { m, r }] of names.entries()) {
     text(`rows/${r.id}`, `rows/${r.id}:label`, left - 8, top + i * row + (row - m.height) / 2, m, label, {
       anchor: "end"
@@ -96,7 +103,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   }
 
   // The cells: a cell naming a row or column that isn't there is skipped, never thrown (drawing is total).
-  const max = Math.max(0, ...model.cells.map((c) => c.value))
+  const max = Math.max(0, ...Array.map(model.cells, (c) => c.value))
   const seen = new Map<number, { min: number; max: number }>()
   for (const c of model.cells) {
     const [ri, ci] = [rowAt.get(c.row), colAt.get(c.column)]

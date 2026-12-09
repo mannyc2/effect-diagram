@@ -1,13 +1,18 @@
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import energy from "./sankey-us-energy-flow.ts"
 
-const file = energy.data?.find((d) => d.file.endsWith(".csv"))
-if (file === undefined) throw new Error("sankey-us-energy-flow carries no CSV file")
+const file = Option.getOrThrowWith(
+  Array.findFirst(energy.data ?? [], (d) => String.endsWith(d.file, ".csv")),
+  () => new Error("sankey-us-energy-flow carries no CSV file")
+)
 /** LLNL's flows as the file has them: `source,target,value`, then a row per flow. */
 export const flows = file.text
 /** Mermaid's sankey text: the same rows under its keyword, without the header row. */
-export const text = ["sankey-beta", ...flows.trim().split("\n").slice(1)].join("\n")
+export const text = Array.join(["sankey-beta", ...String.split(String.trim(flows), "\n").slice(1)], "\n")
 
 export default Example.make({
   id: "format-csv-flows",

@@ -6,9 +6,13 @@
  * checks each tour's edits (reading, salvaging and checking every diagram they add) and ships the diagram sources it
  * checked; a page in the browser accepts a patched diagram only if it is one of those. Undo plays the inverse patch.
  */
+import * as Array from "effect/Array"
 import * as JsonPatch from "effect/JsonPatch"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Page from "../Page.ts"
 
 const Path = Schema.String.check(Schema.isPattern(/^\/blocks\/(-|\d+)(\/[A-Za-z0-9_-]+)*$/))
@@ -43,15 +47,15 @@ export const apply = (
   checked: ReadonlySet<string>
 ): Result.Result<Page.Page, string> => {
   const edit = decodeEdit(input)
-  if (Result.isFailure(edit)) return Result.fail(`the edit breaks the policy: ${String(edit.failure)}`)
+  if (Result.isFailure(edit)) return Result.fail(`the edit breaks the policy: ${globalThis.String(edit.failure)}`)
   const patched = Result.try({
     try: () => JsonPatch.apply(edit.success.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json),
-    catch: (e) => `the patch does not apply: ${e instanceof Error ? e.message : String(e)}`
+    catch: (e) => `the patch does not apply: ${e instanceof Error ? e.message : globalThis.String(e)}`
   })
   if (Result.isFailure(patched)) return Result.fail(patched.failure)
   const page = decodePage(patched.success)
-  if (Result.isFailure(page)) return Result.fail(`the page no longer decodes: ${String(page.failure)}`)
-  const shown = new Map(doc.blocks.flatMap((b) => (b._tag === "shows" ? [[b.id, b.example] as const] : [])))
+  if (Result.isFailure(page)) return Result.fail(`the page no longer decodes: ${globalThis.String(page.failure)}`)
+  const shown = new Map(Array.flatMap(doc.blocks, (b) => (b._tag === "shows" ? [[b.id, b.example] as const] : [])))
   for (const b of page.success.blocks) {
     if (b._tag === "shows" && shown.get(b.id) !== b.example) {
       return Result.fail(`block ${b.id}: an example the page did not show, which only the build draws`)
@@ -64,11 +68,15 @@ export const apply = (
   return Result.succeed(page.success)
 }
 
+/** The path of what an op's path is in: up to its last `/`, the policy's paths all having one (none: the root). */
+const parentOf = (path: string): string =>
+  Option.match(String.lastIndexOf(path, "/"), { onNone: () => "", onSome: (i) => String.slice(path, 0, i) })
+
 const valueAt = (doc: unknown, path: string): unknown =>
-  path.split("/").slice(1).reduce<unknown>((v, k) => {
+  Array.reduce(String.split(path, "/").slice(1), doc, (v: unknown, k) => {
     if (Array.isArray(v)) return v[Number(k)]
     return typeof v === "object" && v !== null ? (v as Record<string, unknown>)[k] : undefined
-  }, doc)
+  })
 
 /**
  * The patch that takes the edited page back to `before`: each op's inverse, read from the page as it stood when the
@@ -78,9 +86,9 @@ export const inverse = (before: Page.Page, edit: Edit): Edit => {
   let doc = before as unknown as Schema.Json
   const back: Array<typeof Op.Type> = []
   for (const op of edit.ops) {
-    const parent = op.path.slice(0, op.path.lastIndexOf("/"))
+    const parent = parentOf(op.path)
     const list = valueAt(doc, parent)
-    const path = op.path.endsWith("/-") && Array.isArray(list) ? `${parent}/${list.length}` : op.path
+    const path = String.endsWith(op.path, "/-") && Array.isArray(list) ? `${parent}/${list.length}` : op.path
     const was = valueAt(doc, path) as Schema.Json | undefined
     if (op.op === "add") {
       back.unshift(
@@ -95,20 +103,23 @@ export const inverse = (before: Page.Page, edit: Edit): Edit => {
 
 /** The diagram blocks an edit added: what `show: "draw"` builds. */
 export const added = (before: Page.Page, after: Page.Page): ReadonlyArray<string> => {
-  const had = new Set(before.blocks.map((b) => b.id))
-  return after.blocks.filter((b) => !had.has(b.id) && (b._tag === "diagram" || b._tag === "example")).map((b) => b.id)
+  const had = new Set(Array.map(before.blocks, (b) => b.id))
+  return Array.map(
+    Array.filter(after.blocks, (b) => !had.has(b.id) && (b._tag === "diagram" || b._tag === "example")),
+    (b) => b.id
+  )
 }
 
 const same = (a: unknown, b: unknown): boolean => {
   if (a === b) return true
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
-  const [ka, kb] = [Object.keys(a), Object.keys(b)]
   const [ra, rb] = [a as Record<string, unknown>, b as Record<string, unknown>]
-  return ka.length === kb.length && ka.every((k) => same(ra[k], rb[k]))
+  const [ka, kb] = [Record.keys(ra), Record.keys(rb)]
+  return ka.length === kb.length && Array.every(ka, (k) => same(ra[k], rb[k]))
 }
 
 /** The blocks of `after` that are new or changed against `before`: the ones whose markup must be put in. */
 export const changed = (before: Page.Page, after: Page.Page): ReadonlyArray<string> => {
-  const was = new Map(before.blocks.map((b) => [b.id, b]))
-  return after.blocks.filter((b) => !same(was.get(b.id), b)).map((b) => b.id)
+  const was = new Map(Array.map(before.blocks, (b) => [b.id, b] as const))
+  return Array.map(Array.filter(after.blocks, (b) => !same(was.get(b.id), b)), (b) => b.id)
 }

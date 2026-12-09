@@ -1,4 +1,7 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 import { names } from "../src/types.ts"
@@ -12,7 +15,7 @@ const { data, value } = dataJson(
 )
 
 // The six types Mermaid's documentation shows most, and the rest as one slice.
-const sorted = [...value.corpus].sort((a, b) => b.examples - a.examples || a.key.localeCompare(b.key))
+const sorted = [...value.corpus].sort((a, b) => b.examples - a.examples || String.localeCompare(a.key, b.key))
 const top = sorted.slice(0, 6)
 const rest = sorted.slice(6)
 const nameOf = (key: string): string => (names as Readonly<Record<string, string>>)[key] ?? key
@@ -30,14 +33,14 @@ export default Example.make({
     at: value.at
   },
   story: `${
-    sorted.reduce((n, c) => n + c.examples, 0)
+    Number.sumAll(Array.map(sorted, (c) => c.examples))
   } examples from Mermaid's documentation, which the corpus test reads: flowcharts lead, and the other ${rest.length} types share one slice.`,
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "pie",
     "title Mermaid's documented examples, by type",
-    ...top.map((c) => `"${nameOf(c.key)}" : ${c.examples}`),
-    `"The other ${rest.length} types" : ${rest.reduce((n, c) => n + c.examples, 0)}`
-  ].join("\n")
+    ...Array.map(top, (c) => `"${nameOf(c.key)}" : ${c.examples}`),
+    `"The other ${rest.length} types" : ${Number.sumAll(Array.map(rest, (c) => c.examples))}`
+  ], "\n")
 })

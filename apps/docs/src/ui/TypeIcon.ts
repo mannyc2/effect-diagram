@@ -3,6 +3,7 @@
  * type looks the same wherever it is named: on a card, in a picker, beside its page's title. Decorative; the type's
  * name is always written beside it. An example of a type of its own (`custom`) has a glyph of its own.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { type Key, keys } from "../keys.ts"
 import { define } from "./Design.ts"
@@ -59,7 +60,7 @@ export const TypeIcon = <M>(h: Html.H<M>, { size = "md", tone = "ink", type }: T
     "data-tone": tone,
     "data-hue": `${hue}`,
     "data-type": type
-  }).children(...shapes.map((s) => shape(h, s)))
+  }).children(...Array.map(shapes, (s) => shape(h, s)))
 }
 
 export const spec = define<TypeIconProps>()({

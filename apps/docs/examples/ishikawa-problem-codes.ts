@@ -1,4 +1,5 @@
 import * as Problem from "effect-diagram/Problem"
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // The library's own codes in the groups Problem.ts declares them in (its CodeSchema, one line a group).
@@ -43,9 +44,11 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ]],
   ["The timeline", ["unknown-preset"]]
 ]
-const grouped = groups.flatMap(([, codes]) => codes)
-const missing = Problem.codes.filter((c) => !grouped.includes(c.code))
-if (missing.length > 0) throw new Error(`codes the fishbone does not place: ${missing.map((c) => c.code).join(", ")}`)
+const grouped = Array.flatMap(groups, ([, codes]) => codes)
+const missing = Array.filter(Problem.codes, (c) => !grouped.includes(c.code))
+if (missing.length > 0) {
+  throw new Error(`codes the fishbone does not place: ${Array.join(Array.map(missing, (c) => c.code), ", ")}`)
+}
 
 export default Example.make({
   id: "ishikawa-problem-codes",
@@ -61,10 +64,9 @@ export default Example.make({
   story:
     `The library's ${Problem.codes.length} problem codes as causes of one effect, in the six groups its source declares.`,
   format: "mermaid",
-  text: [
+  text: Array.join([
     "ishikawa-beta",
     "  A problem",
-    ...groups.flatMap(([group, codes]) => [`  ${group}`, ...codes.map((c) => `    ${c}`)])
-  ]
-    .join("\n")
+    ...Array.flatMap(groups, ([group, codes]) => [`  ${group}`, ...Array.map(codes, (c) => `    ${c}`)])
+  ], "\n")
 })

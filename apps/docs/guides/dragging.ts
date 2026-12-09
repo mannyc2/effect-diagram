@@ -1,7 +1,7 @@
 /**
  * Dragging: boards whose parts move where the type's Schema allows, the page's say over each drop, every state a
  * drag can reach as data, the keyboard, the page's own drags, and how fast a drag answers. Every example's code runs
- * in test/code.test.ts.
+ * in test/code.
  */
 import { type Guide, page, section, shows, text } from "./guide.ts"
 

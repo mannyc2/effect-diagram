@@ -1,4 +1,5 @@
 import * as Problem from "effect-diagram/Problem"
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // Placed by rule, not judgement: a code whose fix salvage applies is clear; a code with a fix to choose is
@@ -14,7 +15,7 @@ const domain = (c: Problem.CodeInfo): "clear" | "complicated" | "complex" | "cha
     : ["overlap", "low-contrast", "series-too-close"].includes(c.code)
     ? "complex"
     : undefined
-const placed = (d: string) => Problem.codes.filter((c) => domain(c) === d).map((c) => `    "${c.code}"`)
+const placed = (d: string) => Array.map(Array.filter(Problem.codes, (c) => domain(c) === d), (c) => `    "${c.code}"`)
 
 export default Example.make({
   id: "cynefin-library-problems",
@@ -30,7 +31,7 @@ export default Example.make({
   story:
     "Codes placed by a stated rule: salvage fixes the clear ones, a fix to choose makes one complicated, a picture check needs looking, a text that does not read is chaos.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "cynefin-beta",
     "  clear",
     ...placed("clear"),
@@ -40,5 +41,5 @@ export default Example.make({
     ...placed("complex"),
     "  chaotic",
     ...placed("chaotic")
-  ].join("\n")
+  ], "\n")
 })

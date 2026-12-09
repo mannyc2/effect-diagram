@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { code, dataJson } from "../src/files.ts"
@@ -10,11 +11,11 @@ const { data, value } = dataJson(
 
 // The ready gate's stages in order, the tests stage labelled with what it ran at each commit.
 const flow = (tests: string) =>
-  [
+  Array.join([
     "flowchart LR",
-    ...value.stages.map((s) => `  ${s}["${s === "tests" ? `tests: ${tests}` : s}"]`),
-    ...value.stages.slice(1).map((s, i) => `  ${value.stages[i]} --> ${s}`)
-  ].join("\n")
+    ...Array.map(value.stages, (s) => `  ${s}["${s === "tests" ? `tests: ${tests}` : s}"]`),
+    ...Array.map(value.stages.slice(1), (s, i) => `  ${value.stages[i]} --> ${s}`)
+  ], "\n")
 
 export const before = flow(value.before.tests)
 export const after = flow(value.after.tests)

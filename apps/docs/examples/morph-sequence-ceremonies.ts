@@ -1,13 +1,16 @@
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { code } from "../src/files.ts"
 import ceremonies from "./sequence-webauthn-ceremonies.ts"
 
 // sequence-webauthn-ceremonies's two boxes, each after the same four parties.
-const lines = ceremonies.text.split("\n")
-const parties = lines.findIndex((l) => l.trim().startsWith("rect"))
-const close = lines.findIndex((l) => l.trim() === "end")
-export const registration = [...lines.slice(0, close + 1)].join("\n")
-export const authentication = [...lines.slice(0, parties), ...lines.slice(close + 1)].join("\n")
+const lines = String.split(ceremonies.text, "\n")
+const parties = Option.getOrThrow(Array.findFirstIndex(lines, (l) => String.startsWith(String.trim(l), "rect")))
+const close = Option.getOrThrow(Array.findFirstIndex(lines, (l) => String.trim(l) === "end"))
+export const registration = Array.join(lines.slice(0, close + 1), "\n")
+export const authentication = Array.join([...lines.slice(0, parties), ...lines.slice(close + 1)], "\n")
 
 export default Example.make({
   id: "morph-sequence-ceremonies",

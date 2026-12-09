@@ -1,8 +1,8 @@
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
-
-const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const { data, value } = dataJson(
   "ci-failures.json",
@@ -52,15 +52,17 @@ const findings: ReadonlyArray<readonly [RegExp, string]> = [
 ]
 const check = (f: Failure): string => {
   if (f.found === "audit") {
-    return `r11's audit: ${findings.filter(([re]) => re.test(f.sentence)).map(([, what]) => what).join(", ")}`
+    const named = Array.map(Array.filter(findings, ([re]) => re.test(f.sentence)), ([, what]) => what)
+    return `r11's audit: ${Array.join(named, ", ")}`
   }
-  const hit = checks.find(([re]) => re.test(f.sentence))
-  if (hit === undefined) throw new Error(`${f.commit}'s sentence names no check this example knows`)
-  return hit[1](f.sentence)
+  const hit = Array.findFirst(checks, ([re]) => re.test(f.sentence))
+  if (Option.isNone(hit)) throw new Error(`${f.commit}'s sentence names no check this example knows`)
+  return hit.value[1](f.sentence)
 }
 const order: ReadonlyArray<Name> = ["complex", "complicated", "clear", "chaotic"]
-const placed = order.map((name) => [name, value.failures.filter((f) => domain(f) === name)] as const)
-const count = (name: Name) => placed.find(([n]) => n === name)?.[1].length ?? 0
+const placed = Array.map(order, (name) => [name, Array.filter(value.failures, (f) => domain(f) === name)] as const)
+const count = (name: Name) =>
+  Option.match(Array.findFirst(placed, ([n]) => n === name), { onNone: () => 0, onSome: ([, fs]) => fs.length })
 
 export default Example.make({
   id: "cynefin-ci-failures",
@@ -85,11 +87,12 @@ export default Example.make({
     } chaotic (nothing ran to be checked). Each item is the check and the commit that fixed it.`,
   format: "json",
   data: [data],
-  text: asJson({
+  text: Example.json({
     title: "Failed checks in the rewrite's history",
-    domains: order.map((name) => ({ id: name, name })),
-    items: placed.flatMap(([name, fs]) =>
-      fs.map((f) => ({ id: `c${f.commit}`, domain: name, text: `${check(f)} (${f.commit})` }))
+    domains: Array.map(order, (name) => ({ id: name, name })),
+    items: Array.flatMap(
+      placed,
+      ([name, fs]) => Array.map(fs, (f) => ({ id: `c${f.commit}`, domain: name, text: `${check(f)} (${f.commit})` }))
     ),
     moves: []
   })

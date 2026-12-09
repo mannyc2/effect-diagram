@@ -1,4 +1,6 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -11,18 +13,18 @@ const { data, value } = dataJson(
 )
 
 // Each step's first merge into rewrite, by the day it landed.
-const steps = value.merges.flatMap((m) => {
+const steps = Array.flatMap(value.merges, (m) => {
   const step = /^step (\d+[a-f]?), (.+)$/.exec(m.subject)
   return step === null
     ? []
     : [{
       step: step[1]!,
-      what: step[2]!.split(/[ (]/).slice(0, 3).join(" ").replace(/,$/, ""),
-      day: m.merged.slice(0, 10)
+      what: String.replace(Array.join(String.split(step[2]!, /[ (]/).slice(0, 3), " "), /,$/, ""),
+      day: String.slice(m.merged, 0, 10)
     }]
 })
-const days = [...new Set(steps.map((s) => s.day))]
-const dayName = (day: string): string => `${Number(day.slice(8, 10))} December`
+const days = [...new Set(Array.map(steps, (s) => s.day))]
+const dayName = (day: string): string => `${Number(String.slice(day, 8, 10))} December`
 
 export default Example.make({
   id: "timeline-library-weeks",
@@ -39,12 +41,12 @@ export default Example.make({
   story: "Each step of the plan on the day it merged; it runs across on a desktop and down on a phone.",
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "timeline",
     "  title The rewrite's steps, by the day each merged",
-    ...days.flatMap((day) => [
+    ...Array.flatMap(days, (day) => [
       `  section ${dayName(day)}`,
-      ...steps.filter((s) => s.day === day).map((s) => `  Step ${s.step} : ${s.what}`)
+      ...Array.map(Array.filter(steps, (s) => s.day === day), (s) => `  Step ${s.step} : ${s.what}`)
     ])
-  ].join("\n")
+  ], "\n")
 })

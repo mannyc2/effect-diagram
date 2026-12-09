@@ -2,6 +2,8 @@
 // agent's side is the calls a model makes, written down, and the page's board takes its edit through `accept` like
 // any other. `TestAgent` serves the verbs in memory against that board; the recording beside this file is what the
 // session answered, and replaying it must answer the same.
+import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
+import * as BunPath from "@effect/platform-bun/BunPath"
 import * as Agent from "effect-diagram/Agent"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
@@ -11,24 +13,23 @@ import * as TestAgent from "effect-diagram/testing/agent"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import * as Path from "effect/Path"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
-import * as fs from "node:fs"
 import misspelt from "../check-misspelt-node.ts"
 
 /** The page's diagram: the ready gate's flow with laws misspelt lasw. */
-export const model = Schema.decodeSync(Data.codec(Flowchart, "yaml"))(misspelt.text)
+export const model = Result.getOrThrow(Schema.decodeResult(Data.codec(Flowchart, "yaml"))(misspelt.text))
 
-// What the host serves: refs, measuring and fonts, PNGs through resvg, and the flowchart type.
-const files = FileSystem.layerNoop({ readFile: (file) => Effect.sync(() => new Uint8Array(fs.readFileSync(file))) })
+// What the host serves: refs, measuring and fonts, PNGs through resvg (which reads its WASM and the default face
+// through Bun's FileSystem and Path), and the flowchart type.
 const host = Layer.mergeAll(
   Agent.refs(),
   Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
-  Png.layerWasm.pipe(Layer.provide(Layer.merge(files, Path.layer))),
+  Png.layerWasm.pipe(Layer.provide(Layer.merge(BunFileSystem.layer, BunPath.layer))),
   Diagram.register([flowchart])
 )
 
@@ -52,7 +53,7 @@ export const session = Effect.gen(function*() {
   })
 
   // The problem carries its fix as a JSON Patch; the agent proposes exactly that to the page.
-  const fix = checked.problems.flatMap((p) => p.fix ?? [])
+  const fix = Array.flatMap(checked.problems, (p) => p.fix ?? [])
   const proposed = yield* agent.propose(fix)
   turns.push({ agent: "propose the problem's fix", answer: proposed })
 

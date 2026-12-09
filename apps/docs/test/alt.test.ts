@@ -2,8 +2,11 @@
  * A gallery card's alt text (draw.ts `altOf`): `Diagram.describe`'s first sentence, cut to 125 characters at a clause
  * boundary. The cases are describe's own sentences, from examples in the gallery.
  */
+import * as BunServices from "@effect/platform-bun/BunServices"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import { describe, expect, it } from "vitest"
+import * as Effect from "effect/Effect"
+import * as String from "effect/String"
 import { altMost, altOf, firstSentence, prepareExample, shortAlt } from "../src/draw.ts"
 import { examples, examplesOf } from "../src/files.ts"
 
@@ -60,22 +63,27 @@ describe("a gallery card's alt text", () => {
     )).toBe("A successful Git branching model: a git graph of 11 commits on 5 branches.")
   })
 
-  it("reads a label's line break as a space, and leaves the parts listed after the summary out", async () => {
-    const [usecase, packet] = await examplesOf(["usecase-gtfs-realtime", "packet-ipv4-header"])
-    expect(altOf(prepareExample(usecase!))).toBe(
-      "Who uses GTFS Realtime: a use case diagram of 2 actors, 4 use cases and 7 relationships: Trip updates; Service alerts."
-    )
-    expect(altOf(prepareExample(packet!))).toBe("The IPv4 header, RFC 791: 14 fields over 192 bits, in rows of 32.")
-  })
+  layer(BunServices.layer)((it) => {
+    it.effect("reads a label's line break as a space, and leaves the parts listed after the summary out", () =>
+      Effect.gen(function*() {
+        const [usecase, packet] = yield* examplesOf(["usecase-gtfs-realtime", "packet-ipv4-header"])
+        expect(altOf(prepareExample(usecase!))).toBe(
+          "Who uses GTFS Realtime: a use case diagram of 2 actors, 4 use cases and 7 relationships: Trip updates; " +
+            "Service alerts."
+        )
+        expect(altOf(prepareExample(packet!))).toBe("The IPv4 header, RFC 791: 14 fields over 192 bits, in rows of 32.")
+      }))
 
-  it("holds at most 125 characters on every card, and a cut one closes", async () => {
-    for (const e of await examples()) {
-      const p = prepareExample(e)
-      const alt = altOf(p)
-      expect(alt.length, e.id).toBeGreaterThan(0)
-      expect(alt.length, e.id).toBeLessThanOrEqual(altMost)
-      // An alt the description holds word for word is its first sentence as describe writes it; any other was cut.
-      if (!Diagram.describe(p.diagram)(p.checked).includes(alt)) expect(alt, e.id).toMatch(/[.…]$/)
-    }
+    it.effect("holds at most 125 characters on every card, and a cut one closes", () =>
+      Effect.gen(function*() {
+        for (const e of yield* examples) {
+          const p = prepareExample(e)
+          const alt = altOf(p)
+          expect(alt.length, e.id).toBeGreaterThan(0)
+          expect(alt.length, e.id).toBeLessThanOrEqual(altMost)
+          // An alt the description holds word for word is its first sentence as describe writes it; any other was cut.
+          if (!String.includes(Diagram.describe(p.diagram)(p.checked), alt)) expect(alt, e.id).toMatch(/[.…]$/)
+        }
+      }))
   })
 })

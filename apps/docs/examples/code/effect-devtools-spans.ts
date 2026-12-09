@@ -14,7 +14,7 @@ import pkce from "../sequence-oauth-pkce.ts"
 
 /** Read, check and draw at 390 px. */
 export const program = Effect.gen(function*() {
-  const model = yield* Effect.sync(() => Schema.decodeSync(mermaid.codec)(pkce.text)).pipe(Effect.withSpan("read"))
+  const model = yield* Schema.decodeEffect(mermaid.codec)(pkce.text).pipe(Effect.withSpan("read"))
   const problems = yield* Effect.sync(() => Diagram.problems(mermaid.diagram)(model)).pipe(Effect.withSpan("check"))
   const { scene } = yield* Diagram.draw(mermaid.diagram)(model, { width: 390 })
   return { problems: problems.length, marks: scene.marks.length }

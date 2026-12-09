@@ -3,12 +3,13 @@
 // the catalog: the title, each collection's count and the first labels. The views write it as the drawing's
 // accessible description, and an agent's check answers it as the summary.
 import * as Diagram from "effect-diagram/Diagram"
+import * as Array from "effect/Array"
 import { prepareExample } from "../../src/draw.ts"
 import type { Example } from "../../src/Example.ts"
 
 /** Each example's description, by its first type. */
 export const describeAll = (examples: ReadonlyArray<Example>) =>
-  examples.map((e) => {
+  Array.map(examples, (e) => {
     const p = prepareExample(e)
     return { type: e.types[0] ?? "", id: e.id, said: Diagram.describe(p.diagram)(p.checked) }
   })

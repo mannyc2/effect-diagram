@@ -7,7 +7,9 @@ import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
 import render from "../flowchart-format-render.ts"
@@ -17,14 +19,13 @@ export const card = { part: "nodes/scene", width: 240, height: 160 }
 
 /** The scene before and after the page reports its card. */
 export const session = Effect.gen(function*() {
-  const board = yield* Testing.TestSession.make(Flowchart)(Schema.decodeSync(mermaid.codec)(render.text), {
-    animate: false,
-    width: 1440
-  })
+  const model = yield* Schema.decodeEffect(mermaid.codec)(render.text)
+  const board = yield* Testing.TestSession.make(Flowchart)(model, { animate: false, width: 1440 })
   const before = (yield* board.state).scene
   yield* board.resize(1440, { [card.part]: { width: card.width, height: card.height } })
   return { before, after: (yield* board.state).scene }
 }).pipe(Effect.scoped, Effect.provideService(Text.TextMetrics, Text.metricsBuiltin), Effect.provide(TestClock.layer()))
 
 /** A part's box in a scene. */
-export const boxOf = (scene: Scene.Scene, part: string) => Scene.parts(scene).find((p) => p.part === part)?.box
+export const boxOf = (scene: Scene.Scene, part: string) =>
+  Array.findFirst(Scene.parts(scene), (p) => p.part === part).pipe(Option.map((p) => p.box), Option.getOrUndefined)

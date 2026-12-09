@@ -1,4 +1,8 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -22,13 +26,15 @@ const peers = dataJson("peers.json", Schema.Struct({ at: Schema.String, version:
 // step of the longest chain of needs down to the part. Evolution: the developer 0.5; a 0.x release, or a module whose
 // @stability is not stable, 0.3; a release 1.0 or later 0.6.
 const latest = (name: string) => {
-  const p = registry.value.packages.find((x) => x.name === name)
-  if (p === undefined) throw new Error(`the registry data has no ${name}`)
+  const p = Option.getOrThrowWith(
+    Array.findFirst(registry.value.packages, (x) => x.name === name),
+    () => new Error(`the registry data has no ${name}`)
+  )
   return p.latest
 }
-const ui = inventory.value.modules.filter((m) => m.module.startsWith("ui/"))
-const unstable = ui.filter((m) => m.stability !== "stable").length
-const evolution = (version: string, stable = true) => (!stable || version.startsWith("0.") ? 0.3 : 0.6)
+const ui = Array.filter(inventory.value.modules, (m) => String.startsWith(m.module, "ui/"))
+const unstable = Array.filter(ui, (m) => m.stability !== "stable").length
+const evolution = (version: string, stable = true) => (!stable || String.startsWith(version, "0.") ? 0.3 : 0.6)
 const needs: ReadonlyArray<readonly [string, string]> = [
   ["Developer", "effect-diagram"],
   ["effect-diagram", "Effect UI"],
@@ -38,8 +44,10 @@ const needs: ReadonlyArray<readonly [string, string]> = [
   ["platform-bun", "effect"]
 ]
 const steps = (part: string): number =>
-  part === "Developer" ? 0 : Math.max(...needs.filter(([, to]) => to === part).map(([from]) => steps(from) + 1))
-const visibility = (part: string) => Math.round((0.95 - 0.15 * steps(part)) * 100) / 100
+  part === "Developer"
+    ? 0
+    : Number.ReducerMax.combineAll(Array.map(Array.filter(needs, ([, to]) => to === part), ([from]) => steps(from) + 1))
+const visibility = (part: string) => Number.round(0.95 - 0.15 * steps(part), 2)
 const placed = [
   ["effect-diagram", evolution(peers.value.version)],
   ["Effect UI", evolution(inventory.value.version, unstable === 0)],
@@ -70,11 +78,11 @@ export default Example.make({
   // the library reports.
   problems: ["overlap"],
   data: [registry.data, inventory.data, peers.data],
-  text: [
+  text: Array.join([
     "wardley-beta",
     "  title What effect-diagram stands on",
     "  anchor Developer [0.95, 0.5]",
-    ...placed.map(([part, e]) => `  component ${part} [${visibility(part)}, ${e}]`),
-    ...needs.map(([from, to]) => `  ${from} -> ${to}`)
-  ].join("\n")
+    ...Array.map(placed, ([part, e]) => `  component ${part} [${visibility(part)}, ${e}]`),
+    ...Array.map(needs, ([from, to]) => `  ${from} -> ${to}`)
+  ], "\n")
 })

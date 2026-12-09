@@ -2,6 +2,7 @@
  * Cards in rows, in reading order: as many columns as the room allows, each row as tall as its tallest card. For
  * cards alike in height, such as the guides', which the masonry's columns would only stagger and reorder.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import { define, type Slot } from "./Design.ts"
 import { GuideCard } from "./GuideCard.ts"
@@ -15,7 +16,7 @@ export interface CardGridProps<M> {
 
 export const CardGrid = <M>(h: Html.H<M>, { items, label }: CardGridProps<M>) =>
   h.ul.attrs({ class: "card-grid", "aria-label": label }).children(
-    ...items.map((i) => h.li.key(i.key).attrs({ class: "card-grid-item" }).children(i.item))
+    ...Array.map(items, (i) => h.li.key(i.key).attrs({ class: "card-grid-item" }).children(i.item))
   )
 
 export const spec = define<CardGridProps<never>>()({

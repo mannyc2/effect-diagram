@@ -25,7 +25,7 @@ export interface Step {
 
 /** Each action on the board: the view's zoom after it, what the live region said, and the draws it ran. */
 export const session = Effect.gen(function*() {
-  const model = Schema.decodeSync(mermaid.codec)(graph.text)
+  const model = yield* Schema.decodeEffect(mermaid.codec)(graph.text)
   const view = yield* TestBoard.make(Flowchart)(model, { animate: false, pin: true, zoom, width: 390 })
   const steps: Array<Step> = []
   const note = (did: string) =>

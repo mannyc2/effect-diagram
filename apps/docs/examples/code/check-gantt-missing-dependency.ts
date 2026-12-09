@@ -5,14 +5,20 @@
 // after that names no task is dropped, as salvage drops it, and the rest draws.
 import * as Mermaid from "effect-diagram/Mermaid"
 import { mermaid } from "effect-diagram/types/gantt/mermaid"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import releases from "../check-gantt-missing-dependency.ts"
 
-export const misspelt = releases.text.replace("after v24c,", "after v24curent,")
+export const misspelt = String.replace(releases.text, "after v24c,", "after v24curent,")
 
 export const read = Mermaid.read([mermaid])(misspelt)
 export const problems = Result.isSuccess(read) ? read.success.problems : []
 
 /** The text a problem's span covers: what an editor underlines. */
 export const underlined = (span: (typeof problems)[number]["span"]): string | undefined =>
-  span === undefined ? undefined : misspelt.split("\n")[span.line - 1]?.slice(span.column - 1, span.endColumn - 1)
+  span === undefined ? undefined : Array.get(String.split(misspelt, "\n"), span.line - 1).pipe(
+    Option.map(String.slice(span.column - 1, span.endColumn - 1)),
+    Option.getOrUndefined
+  )

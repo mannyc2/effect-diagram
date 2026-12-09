@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -11,9 +12,10 @@ const { data, value } = dataJson(
 
 // The table lists newest first; a timeline reads oldest first, a decade to a period and each version with its year.
 // 2.1.0 has no year in the table, so it has no place.
-const dated = value.versions.flatMap((v) => v.year === null ? [] : [{ version: v.version, year: v.year }]).reverse()
+const dated = Array.flatMap(value.versions, (v) => v.year === null ? [] : [{ version: v.version, year: v.year }])
+  .reverse()
 const decade = (year: number) => `${Math.floor(year / 10) * 10}s`
-const decades = [...new Set(dated.map((v) => decade(v.year)))]
+const decades = [...new Set(Array.map(dated, (v) => decade(v.year)))]
 
 export default Example.make({
   id: "timeline-unicode-versions",
@@ -32,11 +34,12 @@ export default Example.make({
   }: point releases crowd the nineties, and every year since 2014 has had a version. Four decades across on a desktop, one long column on a phone.`,
   format: "mermaid",
   data: [data],
-  text: [
+  text: Array.join([
     "timeline",
     "  title The Unicode Standard, version by version",
-    ...decades.map((d) =>
-      `  ${d} : ${dated.filter((v) => decade(v.year) === d).map((v) => `${v.version}, ${v.year}`).join(" : ")}`
-    )
-  ].join("\n")
+    ...Array.map(decades, (d) => {
+      const versions = Array.filter(dated, (v) => decade(v.year) === d)
+      return `  ${d} : ${Array.join(Array.map(versions, (v) => `${v.version}, ${v.year}`), " : ")}`
+    })
+  ], "\n")
 })

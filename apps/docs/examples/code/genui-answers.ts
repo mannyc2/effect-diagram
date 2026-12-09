@@ -5,7 +5,9 @@
 // taken after each, so the tour costs nothing and the same recording is a test.
 import * as Diagram from "effect-diagram/Diagram"
 import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { dataJson } from "../../src/files.ts"
@@ -22,10 +24,10 @@ export const { value: recordings } = dataJson(
 /** The drawing after each chunk of a recorded answer: what a reader saw as it streamed in. */
 export const replay = <M, E>(diagram: Diagram.Diagram<M, E>, chunks: ReadonlyArray<string>, width = 390) =>
   Effect.forEach(
-    chunks.map((_, i) => chunks.slice(0, i + 1)),
+    Array.map(chunks, (_, i) => chunks.slice(0, i + 1)),
     (sofar) =>
       Stream.runLast(Diagram.prefixes(diagram)(Stream.fromIterable(sofar), { width })).pipe(
-        Effect.map((last) => (last._tag === "Some" ? last.value : undefined))
+        Effect.map(Option.getOrUndefined)
       ),
     { concurrency: 1 }
   ).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))

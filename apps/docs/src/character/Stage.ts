@@ -8,6 +8,8 @@
  * (`Layout.ts`). Verbs read only this.
  */
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 
 export interface Target {
   readonly anchor: string
@@ -50,7 +52,10 @@ export const seat = (t: Target, radius: number): Scene.Point => {
 /** The point of a target nearest to a point: where an arrow's tip touches it. */
 export const nearest = (t: Target, p: Scene.Point): Scene.Point => {
   const b = t.box
-  return { x: Math.min(b.x + b.width, Math.max(b.x, p.x)), y: Math.min(b.y + b.height, Math.max(b.y, p.y)) }
+  return {
+    x: Number.clamp(p.x, { minimum: b.x, maximum: b.x + b.width }),
+    y: Number.clamp(p.y, { minimum: b.y, maximum: b.y + b.height })
+  }
 }
 
 /** How far a point is from a target's box: 0 inside. */
@@ -65,6 +70,6 @@ export const fixed = (
   order: Readonly<Record<string, ReadonlyArray<string>>>,
   size: { readonly width: number; readonly height: number; readonly view: Scene.Box; readonly home: Scene.Point }
 ): Stage => {
-  const byAnchor = new Map(targets.map((t) => [t.anchor, t]))
+  const byAnchor = new Map(Array.map(targets, (t) => [t.anchor, t] as const))
   return { ...size, target: (a) => byAnchor.get(a), order: (b) => order[b] ?? [] }
 }

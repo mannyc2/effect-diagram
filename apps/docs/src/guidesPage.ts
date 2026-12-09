@@ -10,6 +10,9 @@
  * and shows the code it runs, which the docs' tests run as well.
  */
 import { DiagramView, Responsive } from "effect-diagram/ui"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as String from "effect/String"
 import { Markdown, MarkdownParser } from "effect/ui/html"
 import type { Drawing } from "./draw.ts"
 import type { Example } from "./Example.ts"
@@ -88,15 +91,21 @@ export const drawingMost = 900
 
 /** A drawing's height in its tallest form. */
 const heightOf = (d: Drawing): number =>
-  d._tag === "forms" ? Math.max(...d.forms.map((f) => f.scene.height)) : d.scene.height
+  d._tag === "forms" ? Number.ReducerMax.combineAll(Array.map(d.forms, (f) => f.scene.height)) : d.scene.height
 const mostOf = (d: Drawing): { readonly most?: number } => heightOf(d) > drawingTallest ? { most: drawingMost } : {}
 
 /** Every guide, by group, as the list beside a guide's page names them. */
 const navGroups = (listed: ReadonlyArray<Listed>) =>
-  groups.map((g) => ({
-    title: g,
-    links: listed.filter((l) => l.group === g).map((l) => ({ href: guidePath(l.doc.id), label: l.doc.title }))
-  })).filter((g) => g.links.length > 0)
+  Array.filter(
+    Array.map(groups, (g) => ({
+      title: g,
+      links: Array.map(
+        Array.filter(listed, (l) => l.group === g),
+        (l) => ({ href: guidePath(l.doc.id), label: l.doc.title })
+      )
+    })),
+    (g) => g.links.length > 0
+  )
 
 const nav = (h: H, listed: ReadonlyArray<Listed>, current?: string) =>
   SideNav(h, { label: "Guides", groups: navGroups(listed), ...(current === undefined ? {} : { current }) })
@@ -109,11 +118,11 @@ const drawingView = (h: H, d: Drawing, label: string, scheme: "light" | "dark" |
 
 /** The headings a guide's list of sections names: its sections', not those inside them. */
 export const sections = (doc: Page.Page): ReadonlyArray<{ readonly href: string; readonly label: string }> =>
-  doc.blocks.flatMap((b) => (b._tag === "heading" && b.level === 2 ? [{ href: `#${b.id}`, label: b.text }] : []))
+  Array.flatMap(doc.blocks, (b) => (b._tag === "heading" && b.level === 2 ? [{ href: `#${b.id}`, label: b.text }] : []))
 
 /** The drawings an example adds (all, or the first `kept`): one or two each on a plate, more in columns. */
 const alsoView = (h: H, s: Shown, id: string, kept: true | number): ReadonlyArray<Content> => {
-  const figures = (typeof kept === "number" ? s.also.slice(0, kept) : s.also).map((a, i) => ({
+  const figures = Array.map(typeof kept === "number" ? s.also.slice(0, kept) : s.also, (a, i) => ({
     key: `${id}-also-${i + 1}`,
     item: Figure(h, {
       caption: a.caption,
@@ -121,7 +130,7 @@ const alsoView = (h: H, s: Shown, id: string, kept: true | number): ReadonlyArra
       children: drawingView(h, a.drawing, a.caption, a.scheme)
     })
   }))
-  if (figures.length <= 2) return figures.map((f) => f.item)
+  if (figures.length <= 2) return Array.map(figures, (f) => f.item)
   return [Masonry(h, { label: `${s.example.title}: the drawings it adds`, items: figures })]
 }
 
@@ -143,9 +152,9 @@ const shows = (h: H, b: typeof Page.Shows.Type, s: Shown): ReadonlyArray<Content
     ...(b.also === false ? [] : alsoView(h, s, b.id, b.also ?? true)),
     b.text === true ? CodeBlock(h, { code: e.text, title: s.file }) : null,
     code === undefined || b.code === false ? null : CodeBlock(h, {
-      code: code.text.trimEnd(),
+      code: String.trimEnd(code.text),
       title: code.file,
-      ...(code.text.trimEnd().split("\n").length > codeLines + 4 ? { lines: codeLines } : {})
+      ...(String.split(String.trimEnd(code.text), "\n").length > codeLines + 4 ? { lines: codeLines } : {})
     })
   ]
 }
@@ -153,7 +162,7 @@ const shows = (h: H, b: typeof Page.Shows.Type, s: Shown): ReadonlyArray<Content
 /** One block of a guide as its page sets it, under its id. */
 export const guideBlock = (h: H, doc: Page.Page, drawn: Drawn, b: Page.Block): Content => {
   const block = (drawing: boolean, ...children: ReadonlyArray<Content | null>) =>
-    ArticleBlock(h, { id: b.id, drawing, children: children.filter((c): c is Content => c !== null) })
+    ArticleBlock(h, { id: b.id, drawing, children: Array.filter(children, (c): c is Content => c !== null) })
   switch (b._tag) {
     case "heading":
       return ArticleHeading(h, { id: b.id, level: b.level, text: b.text })
@@ -164,7 +173,10 @@ export const guideBlock = (h: H, doc: Page.Page, drawn: Drawn, b: Page.Block): C
     case "code":
       return block(
         false,
-        CodeBlock(h, { code: b.code, ...(b.runs === undefined ? {} : { title: b.runs.split("/").at(-1)! }) })
+        CodeBlock(h, {
+          code: b.code,
+          ...(b.runs === undefined ? {} : { title: Array.lastNonEmpty(String.split(b.runs, "/")) })
+        })
       )
     case "diagram": {
       const d = drawn.drawings.get(b.id)
@@ -214,7 +226,7 @@ export const GuidePage = (built: Built, listed: ReadonlyArray<Listed>, doc: Page
           aside: Toc(h, { links: sections(doc) }),
           children: h.div.children(
             Hero(h, { title: doc.title, lede: doc.lede }),
-            Article(h, { children: doc.blocks.map((b) => guideBlock(h, doc, drawn, b)) })
+            Article(h, { children: Array.map(doc.blocks, (b) => guideBlock(h, doc, drawn, b)) })
           )
         })
       ]
@@ -231,15 +243,15 @@ export const GuidesPage = (built: Built, listed: ReadonlyArray<Listed>) =>
           nav: nav(h, listed),
           children: h.div.children(
             Hero(h, { title, lede }),
-            ...groups.map((g) => {
-              const of = listed.filter((l) => l.group === g)
+            ...Array.map(groups, (g) => {
+              const of = Array.filter(listed, (l) => l.group === g)
               return of.length === 0 ? null : Section(h, {
-                id: g.toLowerCase().replace(/\s+/g, "-"),
+                id: String.replace(String.toLowerCase(g), /\s+/g, "-"),
                 title: g,
                 children: [
                   CardGrid(h, {
                     label: `${g}: guides`,
-                    items: of.map((l) => ({
+                    items: Array.map(of, (l) => ({
                       key: l.doc.id,
                       item: GuideCard(h, {
                         href: guidePath(l.doc.id),
@@ -259,13 +271,15 @@ export const GuidesPage = (built: Built, listed: ReadonlyArray<Listed>) =>
 
 /** /guides' `.md` twin: every guide by group, each linking to its own twin. */
 export const guidesMd = (listed: ReadonlyArray<Listed>): string =>
-  [
+  Array.join([
     `# ${title}`,
     `> ${lede}`,
-    ...groups.map((g) =>
+    ...Array.map(groups, (g) =>
       `## ${g}\n\n${
-        listed.filter((l) => l.group === g).map((l) => `- [${l.doc.title}](${guidePath(l.doc.id)}.md): ${l.doc.lede}`)
-          .join("\n")
-      }`
-    )
-  ].join("\n\n") + "\n"
+        Array.join(
+          Array.map(Array.filter(listed, (l) => l.group === g), (l) =>
+            `- [${l.doc.title}](${guidePath(l.doc.id)}.md): ${l.doc.lede}`),
+          "\n"
+        )
+      }`)
+  ], "\n\n") + "\n"

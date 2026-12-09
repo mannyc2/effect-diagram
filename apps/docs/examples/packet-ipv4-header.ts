@@ -1,3 +1,5 @@
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Example from "../src/Example.ts"
 import { fields, packetLines } from "../src/figure.ts"
 import { data } from "../src/files.ts"
@@ -5,7 +7,7 @@ import { data } from "../src/files.ts"
 // RFC 791's own figure, read field by field: each field as wide as the figure draws it, two characters a bit.
 const figure = data("rfc791-figure4.txt")
 const header = fields(figure.text)
-const bits = header.reduce((n, f) => n + f.bits, 0)
+const bits = Number.sumAll(Array.map(header, (f) => f.bits))
 
 export default Example.make({
   id: "packet-ipv4-header",
@@ -24,5 +26,5 @@ export default Example.make({
   } rows of 32 bits: version and header length share the first byte, and the options end padded to a whole row.`,
   format: "mermaid",
   data: [figure],
-  text: ["packet", "  title The IPv4 header, RFC 791", ...packetLines(header)].join("\n")
+  text: Array.join(["packet", "  title The IPv4 header, RFC 791", ...packetLines(header)], "\n")
 })

@@ -9,7 +9,7 @@
  */
 
 /**
- * The morph's bundle: build.ts bundles islands/RoomMorph.ts on its own under the name `Room.morphEntry` names. Named
+ * The morph's bundle: the build (src/build/islands.ts) bundles islands/RoomMorph.ts on its own under the name `Room.morphEntry` names. Named
  * here rather than imported, so this script carries none of the room island's code.
  */
 const morphFile = "/assets/room-morph.js"
@@ -37,6 +37,8 @@ const start = (room: HTMLElement): void => {
   if (box === null || slider === null || said === null || control === null) return
   if (stage === null || stage === undefined) return
   const widest = Number(slider.max)
+  // pattern-exception: PAT-04 — the forms' edges (bench: room-width.js 1259 B minified, 2550 B with Effect's)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array
   const edges = (room.dataset["edges"] ?? "").split(" ").filter((e) => e !== "").map(Number)
   const forms = room.dataset["forms"]
   let [moved, playing] = [false, false]
@@ -49,8 +51,11 @@ const start = (room: HTMLElement): void => {
     const pad = getComputedStyle(stage)
     const space = stage.clientWidth - Number.parseFloat(pad.paddingLeft) - Number.parseFloat(pad.paddingRight)
     const bottom = Number(slider.min)
+    // pattern-exception: PAT-04 — the slider's top and its control (bench: room-width.js 1259 B minified, 2550 B with Effect's)
+    /* oxlint-disable effecttsgo/prefer-effect-number, effecttsgo/prefer-effect-array */
     const top = Math.max(bottom, Math.min(widest, Math.floor(space)))
     control.hidden = !edges.some((e) => e > bottom && e <= top)
+    /* oxlint-enable effecttsgo/prefer-effect-number, effecttsgo/prefer-effect-array */
     slider.max = `${top}`
     if (!moved || Number(slider.value) > top) slider.value = `${top}`
     if (moved) box.style.width = `${slider.value}px`

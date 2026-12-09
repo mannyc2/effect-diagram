@@ -4,6 +4,12 @@
  * examples, and its props. The registry (ui/registry.ts) says what there is, so a component cannot be left off.
  * Internal: no link leads here, and the pages ask not to be indexed.
  */
+import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import type { View } from "effect/ui"
 import { type Built, builtSentence, page as shellPage } from "./shell.ts"
 import { type Content, firsts, type Group, groups, type H, type Spec } from "./ui/Design.ts"
@@ -22,7 +28,10 @@ export type { Built } from "./shell.ts"
 
 /** A drawing's choice of every variant, as code: `variant="primary" size="md"`. */
 const said = (choice: Readonly<Record<string, string | boolean>>): string =>
-  Object.entries(choice).map(([k, v]) => (typeof v === "boolean" ? `${k}={${v}}` : `${k}="${v}"`)).join(" ")
+  Array.join(
+    Array.map(Record.toEntries(choice), ([k, v]) => (typeof v === "boolean" ? `${k}={${v}}` : `${k}="${v}"`)),
+    " "
+  )
 
 // FRAMES -----------------------------------------------------------------------------------------------------------
 
@@ -35,14 +44,17 @@ export interface Frame {
 }
 
 const frameFile = (spec: Spec, choice: Readonly<Record<string, string | boolean>>): string => {
-  const values = spec.variants.map((v) => String(choice[v.prop] ?? ""))
-  return `design/frames/${spec.slug}${values.length === 0 ? "" : `--${values.join("-")}`}.html`
+  const values = Array.map(spec.variants, (v) => globalThis.String(choice[v.prop] ?? ""))
+  return `design/frames/${spec.slug}${values.length === 0 ? "" : `--${Array.join(values, "-")}`}.html`
 }
 
 /** The choices /design draws a spec in: each variant's first, then every value of each variant in turn. */
 const choices = (spec: Spec): ReadonlyArray<Readonly<Record<string, string | boolean>>> => {
   const first = firsts(spec)
-  return [first, ...spec.variants.flatMap((v) => v.values.map((value) => ({ ...first, [v.prop]: value })))]
+  return [
+    first,
+    ...Array.flatMap(spec.variants, (v) => Array.map(v.values, (value) => ({ ...first, [v.prop]: value })))
+  ]
 }
 
 /** Every frame the design pages show, once each. */
@@ -79,9 +91,9 @@ const nav = (h: H, current: string) =>
     current,
     groups: [
       { title: "Foundations", links: [{ href: "/design", label: "Overview" }] },
-      ...groups.map((g: Group) => ({
+      ...Array.map(groups, (g: Group) => ({
         title: g,
-        links: inGroup(g).map((s) => ({ href: `/design/${s.slug}`, label: s.name }))
+        links: Array.map(inGroup(g), (s) => ({ href: `/design/${s.slug}`, label: s.name }))
       }))
     ]
   })
@@ -123,13 +135,15 @@ const code = (h: H, text: string) => h.code(text)
 
 /** A prop's words as its spec writes them, each name in backticks set as code. */
 const words = (h: H, text: string) =>
-  text.includes("`") ? h.span.children(...text.split("`").map((part, i) => (i % 2 === 1 ? code(h, part) : part))) : text
+  String.includes(text, "`")
+    ? h.span.children(...Array.map(String.split(text, "`"), (part, i) => (i % 2 === 1 ? code(h, part) : part)))
+    : text
 
 const propsTable = (h: H, spec: Spec) =>
   Table(h, {
     caption: `${spec.name}'s props`,
     head: ["Prop", "Type", "Default", "What it does"],
-    rows: spec.props.map((p) => ({
+    rows: Array.map(spec.props, (p) => ({
       key: p.name,
       cells: [code(h, p.name), code(h, p.type), p.default === undefined ? "" : code(h, p.default), words(h, p.about)]
     }))
@@ -142,28 +156,26 @@ export const ComponentPage = (built: Built, spec: Spec) =>
     return shell(h, built, `/design/${spec.slug}`, [
       Hero(h, { title: spec.name, lede: spec.summary }),
       drawn(h, spec, first, `${spec.slug}-demo`, spec.variants.length === 0 ? undefined : said(first)),
-      ...spec.variants.map((v) =>
+      ...Array.map(spec.variants, (v) =>
         Section(h, {
           id: `variant-${v.prop}`,
           title: v.prop,
           lede: `Every value of ${v.prop}, the other variants at their first.`,
           children: [
             Previews(h, spec.stage).children(
-              ...v.values.map((value) =>
+              ...Array.map(v.values, (value) =>
                 drawn(
                   h,
                   spec,
                   { ...first, [v.prop]: value },
-                  `${spec.slug}-${v.prop}-${String(value)}`,
+                  `${spec.slug}-${v.prop}-${globalThis.String(value)}`,
                   said({
                     [v.prop]: value
                   })
-                )
-              )
+                ))
             )
           ]
-        })
-      ),
+        })),
       ...(spec.frame === undefined ? [] : [
         Section(h, {
           id: "phone",
@@ -172,14 +184,13 @@ export const ComponentPage = (built: Built, spec: Spec) =>
           children: [drawn(h, spec, first, `${spec.slug}-phone`, undefined, true)]
         })
       ]),
-      ...spec.examples.map((e, i) =>
+      ...Array.map(spec.examples, (e, i) =>
         Section(h, {
           id: `example-${i + 1}`,
           title: e.title,
           ...(e.about === undefined ? {} : { lede: e.about }),
           children: [Preview(h, { stage: spec.stage, children: e.view(h, `${spec.slug}-example-${i + 1}`) })]
-        })
-      ),
+        })),
       Section(h, { id: "props", title: "Props", children: [propsTable(h, spec)] })
     ])
   })
@@ -187,17 +198,28 @@ export const ComponentPage = (built: Built, spec: Spec) =>
 // THE OVERVIEW -----------------------------------------------------------------------------------------------------
 
 const fontName = (font: string): string =>
-  font.replace("var(--font-display)", "Fraunces").replace("var(--font-ui)", "Geist").replace(
-    "var(--font-mono)",
-    "Geist Mono"
+  pipe(
+    font,
+    String.replace("var(--font-display)", "Fraunces"),
+    String.replace("var(--font-ui)", "Geist"),
+    String.replace("var(--font-mono)", "Geist Mono")
   )
 
 const worst = (colour: string, scheme: "light" | "dark"): number =>
-  Math.min(...tokens.checks().filter((c) => c.colour === colour && c.scheme === scheme).map((c) => c.ratio))
+  Number.ReducerMin.combineAll(
+    Array.map(Array.filter(tokens.checks(), (c) => c.colour === colour && c.scheme === scheme), (c) => c.ratio)
+  )
+
+/** The least contrast a colour must reach (`tokens.checks`), or 0 for a colour with no check. */
+const leastOf = (colour: string): number =>
+  Option.match(Array.findFirst(tokens.checks(), (c) => c.colour === colour), {
+    onNone: () => 0,
+    onSome: (c) => c.least
+  })
 
 const foundations = (h: H) => {
   const colours: Readonly<Record<string, tokens.Colour>> = tokens.colours
-  const checked = [...new Set(tokens.checks().map((c) => c.colour))]
+  const checked = [...new Set(Array.map(tokens.checks(), (c) => c.colour))]
   return [
     Section(h, {
       id: "colours",
@@ -205,7 +227,7 @@ const foundations = (h: H) => {
       lede: "Each colour in the light scheme on the left of its swatch and the dark on the right.",
       children: [
         Tokens(h, "colour").children(
-          ...Object.entries(colours).map(([name, c]) =>
+          ...Array.map(Record.toEntries(colours), ([name, c]) =>
             Token(h, {
               kind: "colour",
               name: `--${name}`,
@@ -213,8 +235,7 @@ const foundations = (h: H) => {
               use: c.use,
               light: c.light,
               dark: c.dark
-            })
-          )
+            }))
         )
       ]
     }),
@@ -227,13 +248,13 @@ const foundations = (h: H) => {
         Table(h, {
           caption: "The least contrast of each text and edge colour, by scheme",
           head: ["Colour", "Light", "Dark", "At least"],
-          rows: checked.map((name) => ({
+          rows: Array.map(checked, (name) => ({
             key: name,
             cells: [
               code(h, `--${name}`),
               `${worst(name, "light").toFixed(2)}:1`,
               `${worst(name, "dark").toFixed(2)}:1`,
-              `${tokens.checks().find((c) => c.colour === name)?.least ?? 0}:1`
+              `${leastOf(name)}:1`
             ]
           }))
         })
@@ -245,8 +266,10 @@ const foundations = (h: H) => {
       lede: "Twelve hues, one for each type's icon. Lines and words over them stay in ink.",
       children: [
         Tokens(h, "colour").children(
-          ...tokens.hues.map((hue, i) =>
-            Token(h, { kind: "colour", name: `--hue-${i + 1}`, value: hue, use: "A type icon's part.", light: hue })
+          ...Array.map(
+            tokens.hues,
+            (hue, i) =>
+              Token(h, { kind: "colour", name: `--hue-${i + 1}`, value: hue, use: "A type icon's part.", light: hue })
           )
         )
       ]
@@ -257,8 +280,10 @@ const foundations = (h: H) => {
       lede: "Fraunces for titles and headings, Geist for everything else, and Geist Mono for code.",
       children: [
         Tokens(h, "type").children(
-          ...Object.entries(tokens.type).map(([name, step]) =>
-            Token(h, { kind: "type", name: `--type-${name}`, value: fontName(step.font), use: step.use })
+          ...Array.map(
+            Record.toEntries(tokens.type),
+            ([name, step]) =>
+              Token(h, { kind: "type", name: `--type-${name}`, value: fontName(step.font), use: step.use })
           )
         )
       ]
@@ -268,8 +293,9 @@ const foundations = (h: H) => {
       title: "Space",
       children: [
         Tokens(h, "space").children(
-          ...tokens.space.map((px, i) =>
-            Token(h, { kind: "space", name: `--space-${i + 1}`, value: `${px}px`, use: `Step ${i + 1}.` })
+          ...Array.map(
+            tokens.space,
+            (px, i) => Token(h, { kind: "space", name: `--space-${i + 1}`, value: `${px}px`, use: `Step ${i + 1}.` })
           )
         )
       ]
@@ -279,8 +305,9 @@ const foundations = (h: H) => {
       title: "Corners",
       children: [
         Tokens(h, "radius").children(
-          ...Object.entries(tokens.radii).map(([name, r]) =>
-            Token(h, { kind: "radius", name: `--radius-${name}`, value: `${r.px}px`, use: r.use })
+          ...Array.map(
+            Record.toEntries(tokens.radii),
+            ([name, r]) => Token(h, { kind: "radius", name: `--radius-${name}`, value: `${r.px}px`, use: r.use })
           )
         )
       ]
@@ -290,8 +317,9 @@ const foundations = (h: H) => {
       title: "Shadows",
       children: [
         Tokens(h, "shadow").children(
-          ...Object.entries(tokens.shadows).map(([name, s]) =>
-            Token(h, { kind: "shadow", name: `--shadow-${name}`, value: s.light, use: s.use })
+          ...Array.map(
+            Record.toEntries(tokens.shadows),
+            ([name, s]) => Token(h, { kind: "shadow", name: `--shadow-${name}`, value: s.light, use: s.use })
           )
         )
       ]
@@ -302,11 +330,13 @@ const foundations = (h: H) => {
       lede: "Durations and curves. A reader who asks for less motion gets none: every duration becomes 0.",
       children: [
         Tokens(h, "motion").children(
-          ...Object.entries(tokens.durations).map(([name, d]) =>
-            Token(h, { kind: "motion", name: `--duration-${name}`, value: `${d.ms}ms`, use: d.use })
+          ...Array.map(
+            Record.toEntries(tokens.durations),
+            ([name, d]) => Token(h, { kind: "motion", name: `--duration-${name}`, value: `${d.ms}ms`, use: d.use })
           ),
-          ...Object.entries(tokens.easings).map(([name, e]) =>
-            Token(h, { kind: "motion", name: `--ease-${name}`, value: e.curve, use: e.use })
+          ...Array.map(
+            Record.toEntries(tokens.easings),
+            ([name, e]) => Token(h, { kind: "motion", name: `--ease-${name}`, value: e.curve, use: e.use })
           )
         )
       ]
@@ -335,7 +365,7 @@ export const OverviewPage = (built: Built) =>
             Table(h, {
               caption: "Every component, by group",
               head: ["Component", "Group", "What it is for"],
-              rows: specs.map((s) => ({
+              rows: Array.map(specs, (s) => ({
                 key: s.slug,
                 cells: [h.a.attrs({ href: `/design/${s.slug}` }).children(s.name), s.group, s.summary]
               }))
@@ -348,5 +378,8 @@ export const OverviewPage = (built: Built) =>
 /** Every design page: its path and file, and the page. */
 export const designPages = (built: Built) => [
   { path: "/design", file: "design.html", page: OverviewPage(built) },
-  ...specs.map((s) => ({ path: `/design/${s.slug}`, file: `design/${s.slug}.html`, page: ComponentPage(built, s) }))
+  ...Array.map(
+    specs,
+    (s) => ({ path: `/design/${s.slug}`, file: `design/${s.slug}.html`, page: ComponentPage(built, s) })
+  )
 ]

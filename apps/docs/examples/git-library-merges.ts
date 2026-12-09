@@ -1,4 +1,7 @@
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
@@ -19,16 +22,16 @@ const { data, value } = dataJson(
 )
 
 // Steps 2, 3, 4 and 6: four lanes, branched in the order their first commits were made, merged in the order they landed.
-const picked = ["2-model", "3-paint", "4-layout", "6-read"].map((lane) => {
-  const m = value.merges.find((x) => x.lane === lane)
-  if (m === undefined) throw new Error(`no merge of lane/${lane}`)
-  return { ...m, name: lane.replace(/^\d+-/, "") }
+const picked = Array.map(["2-model", "3-paint", "4-layout", "6-read"], (lane) => {
+  const m = Array.findFirst(value.merges, (x) => x.lane === lane)
+  if (Option.isNone(m)) throw new Error(`no merge of lane/${lane}`)
+  return { ...m.value, name: String.replace(lane, /^\d+-/, "") }
 })
 type Lane = (typeof picked)[number]
 const events = [
-  ...picked.map((m) => ({ at: m.first, m, kind: "branch" as const })),
-  ...picked.map((m) => ({ at: m.merged, m, kind: "merge" as const }))
-].sort((a, b) => a.at.localeCompare(b.at))
+  ...Array.map(picked, (m) => ({ at: m.first, m, kind: "branch" as const })),
+  ...Array.map(picked, (m) => ({ at: m.merged, m, kind: "merge" as const }))
+].sort((a, b) => String.localeCompare(a.at, b.at))
 const lines = (e: { readonly m: Lane; readonly kind: "branch" | "merge" }): ReadonlyArray<string> =>
   e.kind === "branch"
     ? [`  branch ${e.m.name}`, `  commit id: "${e.m.name}, ${e.m.commits} commits"`, "  checkout main"]
@@ -50,5 +53,5 @@ export default Example.make({
     "Model first, then paint, read and layout at once, each merge named by its commit; main here is the rewrite branch.",
   format: "mermaid",
   data: [data],
-  text: ["gitGraph", "  commit id: \"step 1, Ground\"", ...events.flatMap(lines)].join("\n")
+  text: Array.join(["gitGraph", "  commit id: \"step 1, Ground\"", ...Array.flatMap(events, lines)], "\n")
 })

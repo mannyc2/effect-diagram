@@ -1,10 +1,13 @@
+import * as Array from "effect/Array"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { Tour } from "../src/character/Script.ts"
 import * as Example from "../src/Example.ts"
 import tours from "../tours/gallery.json" with { type: "json" }
 
 // The gallery's tour as the score it is: each step and what it names. No model wrote it, and none plays it.
-const tour = Schema.decodeUnknownSync(Tour)(tours.tours[0])
+const tour = Result.getOrThrow(Schema.decodeUnknownResult(Tour)(tours.tours[0]))
 const what = (s: (typeof tour.steps)[number]): string => {
   switch (s._tag) {
     case "go":
@@ -31,9 +34,9 @@ export default Example.make({
   story:
     `The gallery's tour, step by step: ${tour.steps.length} steps written by hand, checked when the site builds, played on press.`,
   format: "mermaid",
-  text: [
+  text: Array.join([
     "timeline",
     `  title ${tour.title}`,
-    ...tour.steps.map((s, i) => `  Step ${i + 1} : ${s._tag} : ${what(s).replace(/:/g, " ")}`)
-  ].join("\n")
+    ...Array.map(tour.steps, (s, i) => `  Step ${i + 1} : ${s._tag} : ${String.replace(what(s), /:/g, " ")}`)
+  ], "\n")
 })

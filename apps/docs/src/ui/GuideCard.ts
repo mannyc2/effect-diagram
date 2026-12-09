@@ -3,6 +3,7 @@
  * a sentence about it, and a strip of the types it draws, joined as a path through them. It stands apart from the
  * examples beside it without words saying so.
  */
+import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
 import type { Key } from "../keys.ts"
 import { define } from "./Design.ts"
@@ -28,7 +29,7 @@ export const GuideCard = <M>(h: Html.H<M>, { about, href, title, types }: GuideC
     h.h3.attrs({ class: "guide-card-title" }).children(h.a.attrs({ class: "guide-card-link", href }).children(title)),
     h.p.attrs({ class: "guide-card-about" }).children(about),
     types.length === 0 ? null : h.div.attrs({ class: "guide-card-strip" }).children(
-      ...types.flatMap((t, i) => [
+      ...Array.flatMap(types, (t, i) => [
         i === 0 ? null : h.span.key(`join-${i}`).attrs({ class: "guide-card-join" }),
         h.span.key(`${t}-${i}`).attrs({ class: "guide-card-type" }).children(TypeIcon(h, { type: t, tone: "inverse" }))
       ])

@@ -9,18 +9,20 @@ import * as Patch from "effect-diagram/Patch"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
 import { mermaid } from "effect-diagram/types/kanban/mermaid"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { spawnSync } from "node:child_process"
-import { writeFileSync } from "node:fs"
-import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import kanban from "../drag-kanban-cards.ts"
 
 export const part = "lane_14_character"
-const model = Schema.decodeSync(mermaid.codec)(kanban.text)
+const model = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(kanban.text))
 
 /** The choices, from the verbs in this process. */
 export const choices = Effect.runSync(
@@ -30,19 +32,26 @@ export const choices = Effect.runSync(
 ).choices
 
 /** Each choice's board, as Mermaid: the drawings under the first. */
-export const boards = choices.map((choice, i) => {
+export const boards = Array.map(choices, (choice, i) => {
   const next = Patch.apply(Kanban)(model, choice.patch)
   if (Result.isFailure(next)) throw next.failure
-  return { caption: `${i + 1}. ${choice.label}`, text: Schema.encodeSync(mermaid.codec)(next.success) }
+  return {
+    caption: `${i + 1}. ${choice.label}`,
+    text: Result.getOrThrow(Schema.encodeResult(mermaid.codec)(next.success))
+  }
 })
 
 const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
 const Answer = Schema.fromJsonString(Schema.Struct({ choices: Schema.Array(Schema.Unknown) }))
 
 /** The same question asked of the bin, in `dir`. */
-export const fromBin = (dir: string) => {
-  writeFileSync(join(dir, "board.mmd"), kanban.text)
-  const args = ["moves", "board.mmd", "--part", part]
-  const run = spawnSync("bun", ["--conditions=@effect-diagram/source", bin, ...args], { cwd: dir, encoding: "utf8" })
-  return Schema.decodeSync(Answer)(run.stdout).choices
-}
+export const fromBin = Effect.fn("docs/drag-choices-sheet/fromBin")(function*(dir: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  yield* fs.writeFileString(path.join(dir, "board.mmd"), kanban.text)
+  const answer = yield* spawner.string(
+    ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${bin} moves board.mmd --part ${part}`
+  )
+  return (yield* Schema.decodeEffect(Answer)(answer)).choices
+})

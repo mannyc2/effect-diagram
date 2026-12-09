@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 
 // The postmortem's own root cause analysis, its "5 Whys" over two problems: each problem a bone, each answer a cause
@@ -35,9 +36,9 @@ export default Example.make({
   story:
     "Two bones, the two problems the postmortem breaks the outage into: why GitLab.com went down, and why restoring it took so long, each with the answers its five whys give.",
   format: "mermaid",
-  text: [
+  text: Array.join([
     "ishikawa-beta",
     "  GitLab.com's outage, 31 January 2017",
-    ...problems.flatMap(([problem, causes]) => [`  ${problem}`, ...causes.map((c) => `    ${c}`)])
-  ].join("\n")
+    ...Array.flatMap(problems, ([problem, causes]) => [`  ${problem}`, ...Array.map(causes, (c) => `    ${c}`)])
+  ], "\n")
 })

@@ -1,3 +1,4 @@
+import * as Array from "effect/Array"
 import * as Example from "../src/Example.ts"
 import { code, data } from "../src/files.ts"
 import { recordings } from "./code/genui-answers.ts"
@@ -18,7 +19,7 @@ export default Example.make({
   story:
     "An answer with three mistakes in it: two nodes named read, a field typed lable, an edge to a node it never wrote. Streamed chunk by chunk, every prefix still draws; at the end salvage has renamed the second read, dropped the edge to paint, and kept the problems, each with its pointer, for the next turn.",
   format: "json",
-  text: chunks.join(""),
+  text: Array.join(chunks, ""),
   data: [data("genui-answers.json")],
   problems: ["unknown-field", "duplicate-id", "dangling-ref"],
   code: code("genui-answers.ts")

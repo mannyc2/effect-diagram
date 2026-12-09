@@ -3,8 +3,9 @@
  * the line Effect's YAML names, or inside a flow collection the character its flow offset counts to, and its message
  * leaves the place to the span. A text that parses but whose model does not decode keeps the decoder's message.
  */
+import { describe, expect, it } from "@effect/vitest"
 import * as Result from "effect/Result"
-import { describe, expect, it } from "vitest"
+import * as String from "effect/String"
 import { read } from "../src/read.ts"
 
 const problemOf = (text: string) => {
@@ -19,7 +20,7 @@ const spanned = (text: string): string => {
   const p = problemOf(text)
   if (p?.span === undefined) throw new Error(`no span: ${text}`)
   expect(p.span.endLine).toBe(p.span.line)
-  return (text.split("\n")[p.span.line - 1] ?? "").slice(p.span.column - 1, p.span.endColumn - 1)
+  return String.slice(String.split(text, "\n")[p.span.line - 1] ?? "", p.span.column - 1, p.span.endColumn - 1)
 }
 
 describe("a YAML text that does not read", () => {

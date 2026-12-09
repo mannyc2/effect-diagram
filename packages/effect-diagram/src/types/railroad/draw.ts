@@ -12,6 +12,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -42,9 +44,9 @@ const said = (n: Node): string => {
     case "special":
       return `? ${n.text} ?`
     case "sequence":
-      return n.elements.map(said).join(" ")
+      return Array.join(Array.map(n.elements, said), " ")
     case "choice":
-      return `(${n.alternatives.map(said).join(" | ")})`
+      return `(${Array.join(Array.map(n.alternatives, said), " | ")})`
     case "optional":
       return `[${said(n.element)}]`
     case "repetition":
@@ -56,10 +58,10 @@ const said = (n: Node): string => {
 
 /** Alt text: the title, the count, then each rule as text. */
 export const describe = (model: Railroad): string =>
-  [
+  Array.join([
     `${model.title ?? "A railroad diagram"}: ${D.counted(model.rules.length, "rule", "rules")}.`,
-    ...model.rules.map((r) => `- ${r.name} = ${said(r.definition)}`)
-  ].join("\n")
+    ...Array.map(model.rules, (r) => `- ${r.name} = ${said(r.definition)}`)
+  ], "\n")
 
 /** A path's points: a start, straight lines and quarter turns (horizontal first, or vertical first). */
 const pen = (x: number, y: number) => {
@@ -90,14 +92,14 @@ const tracker = (marks: Array<Scene.Mark>, mark: (points: Array<number>) => Scen
 
 /** Nested non-empty sequences flattened into one list of steps. */
 const flat = (ns: ReadonlyArray<Node>): Array<Node> =>
-  ns.flatMap((n) => (n.type === "sequence" && n.elements.length > 0 ? flat(n.elements) : [n]))
+  Array.flatMap(ns, (n) => (n.type === "sequence" && n.elements.length > 0 ? flat(n.elements) : [n]))
 
 /** Rows: as many pieces as fit `avail` when `stack`, at least one a row. */
 const pack = (kids: ReadonlyArray<Box>, avail: number, stack: boolean): Array<Array<Box>> => {
   const rows: Array<Array<Box>> = [[]]
   for (const k of kids) {
     const last = rows.at(-1) ?? []
-    const width = last.reduce((s, b) => s + b.w + GAP, 0) + k.w
+    const width = Array.reduce(last, 0, (s, b) => s + b.w + GAP) + k.w
     if (stack && last.length > 0 && width > avail) rows.push([k])
     else last.push(k)
   }
@@ -109,12 +111,12 @@ type Track = (p: ReturnType<typeof pen>) => void
 
 /** Pieces side by side, joined by horizontal gaps. */
 const rowOf = (kids: ReadonlyArray<Box>, line: Line): Box => ({
-  w: Math.max(GAP, kids.reduce((s, k) => s + k.w, 0) + GAP * (kids.length - 1)),
-  up: Math.max(0, ...kids.map((k) => k.up)),
-  down: Math.max(0, ...kids.map((k) => k.down)),
+  w: Math.max(GAP, Array.reduce(kids, 0, (s, k) => s + k.w) + GAP * (kids.length - 1)),
+  up: Math.max(0, ...Array.map(kids, (k) => k.up)),
+  down: Math.max(0, ...Array.map(kids, (k) => k.down)),
   draw: (x, y) => {
     if (kids.length === 0) line(x, y, x + GAP, y)
-    kids.forEach((k, i) => {
+    Array.forEach(kids, (k, i) => {
       k.draw(x, y)
       if (i < kids.length - 1) line(x + k.w, y, x + k.w + GAP, y)
       x += k.w + GAP
@@ -124,7 +126,7 @@ const rowOf = (kids: ReadonlyArray<Box>, line: Line): Box => ({
 
 /** Alternatives stacked under the first, branching out on the left and collecting back into the entry line. */
 const choiceOf = (alts: ReadonlyArray<Box>, line: Line, track: Track): Box => {
-  const W = Math.max(0, ...alts.map((a) => a.w))
+  const W = Math.max(0, ...Array.map(alts, (a) => a.w))
   const at = [0]
   for (let i = 1; i < alts.length; i++) {
     const [a, b] = [alts[i - 1], alts[i]]
@@ -135,7 +137,7 @@ const choiceOf = (alts: ReadonlyArray<Box>, line: Line, track: Track): Box => {
     up: alts[0]?.up ?? 0,
     down: (at.at(-1) ?? 0) + (alts.at(-1)?.down ?? 0),
     draw: (x, y) => {
-      alts.forEach((a, i) => {
+      Array.forEach(alts, (a, i) => {
         const ay = y + (at[i] ?? 0)
         const ey = ay + (a.out ?? 0)
         if (i > 0) track(pen(x, y).turn(x + R, y + R, true).to(x + R, ay - R).turn(x + 2 * R, ay, false))
@@ -158,7 +160,7 @@ const choiceOf = (alts: ReadonlyArray<Box>, line: Line, track: Track): Box => {
 
 /** Two or more rows of a sequence stacked into one box, joined by return tracks from each row to the next. */
 const stacked = (boxes: ReadonlyArray<Box>, line: Line, track: Track): Box => {
-  const [ys, mids] = [[0], new Array<number>()]
+  const [ys, mids] = [[0], new globalThis.Array<number>()]
   for (let i = 0; i < boxes.length - 1; i++) {
     const [b, next] = [boxes[i], boxes[i + 1]]
     const mid = (ys[i] ?? 0) + Math.max(2 * R, (b?.down ?? 0) + SEP)
@@ -166,7 +168,7 @@ const stacked = (boxes: ReadonlyArray<Box>, line: Line, track: Track): Box => {
     ys.push(mid + Math.max(2 * R, (next?.up ?? 0) + SEP))
   }
   const out = ys.at(-1) ?? 0
-  const w = Math.max(...boxes.map((b, i) => R + b.w + (i < boxes.length - 1 ? R : 0)))
+  const w = Math.max(...Array.map(boxes, (b, i) => R + b.w + (i < boxes.length - 1 ? R : 0)))
   return {
     w,
     up: boxes[0]?.up ?? 0,
@@ -175,11 +177,14 @@ const stacked = (boxes: ReadonlyArray<Box>, line: Line, track: Track): Box => {
     draw: (x, y) => {
       const rx = x + R
       line(x, y, rx, y)
-      boxes.forEach((b, i) => {
+      Array.forEach(boxes, (b, i) => {
         const ry = y + (ys[i] ?? 0)
         b.draw(rx, ry)
         const end = rx + b.w
-        if (i === boxes.length - 1) return void line(end, ry, x + w, ry)
+        if (i === boxes.length - 1) {
+          line(end, ry, x + w, ry)
+          return
+        }
         const [mid, ny] = [y + (mids[i] ?? 0), y + (ys[i + 1] ?? 0)]
         track(
           pen(end, ry).turn(end + R, ry + R, true).to(end + R, mid - R).turn(end, mid, false).to(rx, mid)
@@ -299,20 +304,25 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
   const row = (kids: ReadonlyArray<Box>): Box => rowOf(kids, line)
   const seq = (elements: ReadonlyArray<Node>, avail: number): Box => {
     const nodes = flat(elements)
-    const first = nodes.map((el) => layout(el, avail))
+    const first = Array.map(nodes, (el) => layout(el, avail))
     const one = row(first)
     if (!stack || first.length <= 1 || one.w <= avail) return one
     const inner = avail - 2 * R
-    const kids = nodes.map((el, i) => ((b) => (b === undefined || b.w > inner ? layout(el, inner) : b))(first[i]))
+    const kids = Array.map(
+      nodes,
+      (el, i) => ((b) => (b === undefined || b.w > inner ? layout(el, inner) : b))(first[i])
+    )
     const rows = pack(kids, inner, stack)
-    return rows.length === 1 ? row(kids) : stacked(rows.map(row), line, track)
+    return rows.length === 1 ? row(kids) : stacked(Array.map(rows, row), line, track)
   }
   const layout = (node: Node, avail: number): Box => {
     switch (node.type) {
       case "terminal":
         return leafOf(
           e,
-          /^ +$/.test(node.value) ? "·".repeat(node.value.length) : node.value.replace(/\n/g, "\\n"),
+          // pattern-exception: PAT-04 — a terminal's newlines written out, for every terminal (bench: railroad draw 1.034 with this regex replace through effect/String, 1.017 native)
+          // oxlint-disable-next-line effecttsgo/prefer-effect-string
+          /^ +$/.test(node.value) ? String.repeat("·", node.value.length) : node.value.replace(/\n/g, "\\n"),
           "terminal",
           avail
         )
@@ -323,7 +333,7 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
       case "sequence":
         return seq(node.elements, avail)
       case "choice":
-        return choiceOf(node.alternatives.map((a) => layout(a, avail - 4 * R)), line, track)
+        return choiceOf(Array.map(node.alternatives, (a) => layout(a, avail - 4 * R)), line, track)
       case "optional":
         return aroundOf(e, layout(node.element, avail - 4 * R), true, false)
       case "repetition": {
@@ -351,13 +361,13 @@ const drawRule = (rule: Rule, context: Diagram.Context, top: number, stack: bool
   marks.push(D.text(`${r.part}#name`, r.part, "label", name, head, [0, top]))
   const d = rule.definition
   const avail = room - LEAD - 3 * R - 8
-  const kids = d.type === "sequence" ? flat(d.elements).map((e) => r.layout(e, avail)) : [r.layout(d, avail)]
-  const boxes = pack(kids, avail, stack).map(r.row)
+  const kids = d.type === "sequence" ? Array.map(flat(d.elements), (e) => r.layout(e, avail)) : [r.layout(d, avail)]
+  const boxes = Array.map(pack(kids, avail, stack), r.row)
   let [y, right] = [top + name.height + 6 + (boxes[0]?.up ?? 0), 0]
   const dot = (x: number, at: number) => marks.push(D.circle(r.id(), "edge", r.part, x, at, 4, { fill: "edge" }))
   dot(4, y)
   r.line(4, y, LEAD, y)
-  boxes.forEach((b, i) => {
+  Array.forEach(boxes, (b, i) => {
     const x = LEAD
     b.draw(x, y)
     const [end, next] = [x + b.w, boxes[i + 1]]
@@ -387,7 +397,7 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
   const [stack, inner, marks] = [
     room !== undefined,
     room === undefined ? Infinity : room - 2 * margin,
-    new Array<Scene.Mark>()
+    new globalThis.Array<Scene.Mark>()
   ]
   let [y, width] = [0, 0]
   for (const rule of model.rules) {

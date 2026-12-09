@@ -6,7 +6,9 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import type * as Layer from "effect/Layer"
+import * as Record from "effect/Record"
 import * as Diagram from "./Diagram.ts"
 import type * as Grammar from "./Grammar.ts"
 import type * as Mermaid from "./Mermaid.ts"
@@ -66,13 +68,16 @@ export const byFolder = {
 export type Folder = keyof typeof byFolder
 
 /** Whether a name is a built-in type's folder. */
-export const isFolder = (name: string): name is Folder => Object.hasOwn(byFolder, name)
+export const isFolder = (name: string): name is Folder => Record.has<string, Entry>(byFolder, name)
 
 /** The folders, in order. */
-export const folders: ReadonlyArray<Folder> = /*#__PURE__*/ Object.keys(byFolder).filter(isFolder)
+export const folders: ReadonlyArray<Folder> = /*#__PURE__*/ Record.keys(byFolder)
 
 /** Every type's codec, in folder order: what `layer` serves and `Mermaid.read` reads with. */
-export const all: ReadonlyArray<Entry["mermaid"]> = /*#__PURE__*/ folders.map((folder) => byFolder[folder].mermaid)
+export const all: ReadonlyArray<Entry["mermaid"]> = /*#__PURE__*/ Array.map(
+  folders,
+  (folder) => byFolder[folder].mermaid
+)
 
 /**
  * Serves every built-in type to everything inside (`Diagram.register(all)`), merged over the outer types: for a host

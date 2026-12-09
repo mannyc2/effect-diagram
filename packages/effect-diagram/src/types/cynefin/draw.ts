@@ -14,6 +14,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -24,6 +26,13 @@ import type * as Text from "../../Text.ts"
 import type { Cynefin } from "./model.ts"
 
 type Name = Cynefin["domains"][number]["name"]
+
+/** A domain's name by its id: confusion, the middle, when no domain has the id. */
+const nameOf = (model: Cynefin, id: string): Name =>
+  Option.match(Array.findFirst(model.domains, (d) => d.id === id), {
+    onNone: (): Name => "confusion",
+    onSome: (d) => d.name
+  })
 type Pt = readonly [number, number]
 
 const META: Readonly<Record<Name, readonly [string, ...Array<string>]>> = {
@@ -41,12 +50,14 @@ const [MOST, PADX, PADY, GAP, MARGIN, CLEAR, ARROW, AMP] = [3, 10, 4, 6, 20, 10,
 
 /** Alt text: each domain named with its items, then the moves. */
 export const describe = (model: Cynefin): string => {
-  const said = (id: string) => META[model.domains.find((d) => d.id === id)?.name ?? "confusion"][0]
-  const items = (id: string) => model.items.flatMap((i) => (i.domain === id ? [i.text] : [])).join("; ")
-  return ["A Cynefin framework: five domains, each with its own way of deciding."]
-    .concat(model.domains.map((d) => `${META[d.name][0]}: ${items(d.id) || "nothing listed"}.`))
-    .concat(model.moves.map((v) => `${said(v.from)} moves to ${said(v.to)}${v.label ? `: ${v.label}` : ""}.`))
-    .join(" ")
+  const said = (id: string) => META[nameOf(model, id)][0]
+  const items = (id: string) => Array.join(Array.flatMap(model.items, (i) => (i.domain === id ? [i.text] : [])), "; ")
+  return Array.join(
+    ["A Cynefin framework: five domains, each with its own way of deciding."]
+      .concat(Array.map(model.domains, (d) => `${META[d.name][0]}: ${items(d.id) || "nothing listed"}.`))
+      .concat(Array.map(model.moves, (v) => `${said(v.from)} moves to ${said(v.to)}${v.label ? `: ${v.label}` : ""}.`)),
+    " "
+  )
 }
 
 const rnd = (seed: number): number => {
@@ -59,7 +70,7 @@ const rnd = (seed: number): number => {
 /** A wavy line from `a` to `b` along one axis, about `c` across it, in four cubic pieces; point `pin` stays on `c`. */
 const wave = (seed: number, [a, b, c, pin]: D.Box, vertical: boolean, [ps, cs, sh]: D.Box): Array<number> => {
   const step = (b - a) / 4
-  const across = [0, 1, 2, 3, 4].map((i) => (i === pin ? c : c + rnd(seed + i * ps) * AMP * 2 - AMP))
+  const across = Array.map([0, 1, 2, 3, 4], (i) => (i === pin ? c : c + rnd(seed + i * ps) * AMP * 2 - AMP))
   const at = (u: number, v: number) => (vertical ? [v, u] : [u, v])
   const out = at(a, across[0] ?? c)
   for (let i = 0; i < 4; i++) {
@@ -72,11 +83,11 @@ const wave = (seed: number, [a, b, c, pin]: D.Box, vertical: boolean, [ps, cs, s
 
 /** The cliff: a steep S from `top` down to `bottom` at `cx`, `a` its swing. */
 const cliff = (cx: number, top: number, bottom: number, a: number): Array<number> =>
-  CLIFF.flatMap(([d, k]) => [cx + d * a, top + (bottom - top) * k])
+  Array.flatMap(CLIFF, ([d, k]) => [cx + d * a, top + (bottom - top) * k])
 
 /** A curve run backwards: its points in the other order. */
 const back = (c: ReadonlyArray<number>): Array<number> =>
-  c.flatMap((_, i) => (i % 2 === 0 ? [c[c.length - 2 - i] ?? 0, c[c.length - 1 - i] ?? 0] : []))
+  Array.flatMap(c, (_, i) => (i % 2 === 0 ? [c[c.length - 2 - i] ?? 0, c[c.length - 1 - i] ?? 0] : []))
 
 /** Pieces joined into one outline, a straight line from each one's end to the next one's start. */
 const shape = (closed: boolean, ...pieces: ReadonlyArray<ReadonlyArray<number>>): Scene.Outline => {
@@ -107,20 +118,20 @@ const kit = (model: Cynefin, context: Diagram.Context, wrap: number) => {
     return { id, part, box: b, w: b.width + 2 * PADX, h: Math.max(b.height, f.item.size * 1.5) + 2 * PADY, more }
   }
   const block = (name: Name) => {
-    const of = model.domains.filter((d) => d.name === name)
-    const items = model.items.filter((i) => of.some((d) => d.id === i.domain))
+    const of = Array.filter(model.domains, (d) => d.name === name)
+    const items = Array.filter(model.items, (i) => Array.some(of, (d) => d.id === i.domain))
     const shown = items.slice(0, name === "confusion" ? MOST : undefined)
-    const list = shown.map((i) => words(`items/${i.id}`, `items/${i.id}`, i.text))
+    const list = Array.map(shown, (i) => words(`items/${i.id}`, `items/${i.id}`, i.text))
     for (const i of items.slice(list.length)) {
       const message = `Confusion shows ${MOST} of its ${items.length} items: ${i.id} is counted, not written`
       problems.push(Problem.make("omitted", `/items/${i.id}`, message))
     }
     if (list.length < items.length) list.push(words(`more.${name}`, undefined, `+${items.length - MOST} more`, true))
     const title = context.measure({ text: META[name][0], font: f.head })
-    const notes = model.showDescriptions === false ? [] : META[name].slice(1).map((t) => box(t, f.note, wrap))
-    const w = Math.max(title.width, ...notes.map((n) => n.width), ...list.map((i) => i.w))
-    const h = [title, ...notes].reduce((s, n) => s + n.height, list.reduce((s, i) => s + GAP + i.h, 0))
-    const parts = of.map((d) => `domains/${d.id}`)
+    const notes = model.showDescriptions === false ? [] : Array.map(META[name].slice(1), (t) => box(t, f.note, wrap))
+    const w = Math.max(title.width, ...Array.map(notes, (n) => n.width), ...Array.map(list, (i) => i.w))
+    const h = Array.reduce([title, ...notes], Array.reduce(list, 0, (s, i) => s + GAP + i.h), (s, n) => s + n.height)
+    const parts = Array.map(of, (d) => `domains/${d.id}`)
     const head = list.length > 0 ? 10 - GAP : 0
     return { name, part: parts[0], parts: parts.slice(1), title, notes, items: list, w, h: h + head, cx: 0, cy: 0 }
   }
@@ -132,7 +143,7 @@ type Block = ReturnType<Kit["block"]>
 /** Each domain's words and place, and the quarters' and the oval's size. */
 const layout = (model: Cynefin, context: Diagram.Context, most: number) => {
   const k = kit(model, context, Math.max(120, most - 2 * MARGIN))
-  const blocks = new Map(NAMES.map((n) => [n, k.block(n)] as const))
+  const blocks = new Map(Array.map(NAMES, (n) => [n, k.block(n)] as const))
   const at = (n: Name): Block => blocks.get(n) ?? k.block(n)
   const conf = at("confusion")
   const [rx, ry] = [Math.max(88, conf.w * 0.71 + 8), Math.max(64, conf.h * 0.71 + 6)]
@@ -186,7 +197,7 @@ const ground = (g: Layout, seed: number): Array<Scene.Mark> => {
     paint
   })
   return [
-    ...QUARTERS.map(([n]): Scene.Mark => ({ _tag: "Path", ...tag(n), outline: shape(true, ...regions[n]) })),
+    ...Array.map(QUARTERS, ([n]): Scene.Mark => ({ _tag: "Path", ...tag(n), outline: shape(true, ...regions[n]) })),
     open("fold", fold),
     open("west", west),
     open("east", east),
@@ -205,7 +216,7 @@ const place = (k: Kit, b: Block): Array<Scene.Mark> => {
     y += n.height
   }
   put(`label.${b.name}`, b.title, k.f.head, "text")
-  b.notes.forEach((n, i) => put(`note.${b.name}.${i}`, n, k.f.note, "text2"))
+  Array.forEach(b.notes, (n, i) => put(`note.${b.name}.${i}`, n, k.f.note, "text2"))
   y += 10 - GAP
   for (const it of b.items) {
     const [x, role, dash] = [b.cx - it.w / 2, it.more ? "note" : "node", it.more ? [4, 3] : undefined] as const
@@ -227,10 +238,10 @@ const moves = (g: Layout): Array<Scene.Mark> => {
     b === conf
       ? ((x - cx) / (rx + 4)) ** 2 + ((y - cy) / (ry + 4)) ** 2 <= 1
       : Math.abs(x - b.cx) <= b.w / 2 + 8 && Math.abs(y - b.cy) <= b.h / 2 + 8
-  const of = (id: string) => g.at(model.domains.find((d) => d.id === id)?.name ?? "confusion")
+  const of = (id: string) => g.at(nameOf(model, id))
   for (const v of model.moves) {
     const [from, to, part] = [of(v.from), of(v.to), `moves/${v.id}`]
-    const key = [from.name, to.name].sort().join(" ")
+    const key = Array.join([from.name, to.name].sort(), " ")
     const repeat = seen.get(key) ?? 0
     seen.set(key, repeat + 1)
     const [dx, dy, mx, my] = [to.cx - from.cx, to.cy - from.cy, (from.cx + to.cx) / 2, (from.cy + to.cy) / 2]
@@ -281,15 +292,14 @@ const moves = (g: Layout): Array<Scene.Mark> => {
     if (!v.label) continue
     const b = k.box(v.label, k.f.cap, 200)
     const [bw, bh] = [b.width + 16, b.height + 8]
-    const spots = [0, 16, 32, 48, 64].flatMap((push) =>
-      [0.5, 0.4, 0.6, 0.3, 0.7].map((t): Pt => {
+    const spots = Array.flatMap([0, 16, 32, 48, 64], (push) =>
+      Array.map([0.5, 0.4, 0.6, 0.3, 0.7], (t): Pt => {
         const [lx, ly] = point(t0 + (t1 - t0) * t)
         const off = (Math.abs(nx) * bw) / 2 + (Math.abs(ny) * bh) / 2 + 2 + push
         return [D.clamp(lx + nx * off, bw / 2, w - bw / 2), D.clamp(ly + ny * off, bh / 2, h - bh / 2)]
-      })
-    )
+      }))
     const over = ([x, y]: Pt) =>
-      k.taken.reduce((sum, box) => sum + D.overlapArea([x - bw / 2, y - bh / 2, bw, bh], box), 0)
+      Array.reduce(k.taken, 0, (sum, box) => sum + D.overlapArea([x - bw / 2, y - bh / 2, bw, bh], box))
     const [[x, y], least] = D.cheapest(spots, over, [0, 0] as const)
     if (least > 0) {
       const message = `The words of the move ${v.id} lie over other words`
@@ -310,9 +320,14 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
   const [m, room] = [context.look.metrics, context.width]
   const margin = D.marginOf(m, room)
   const g = layout(model, context, room === undefined ? Infinity : Math.max(100, room - 2 * margin) / 2)
-  const marks = [...ground(g, model.seed || 7919), ...[...g.blocks.values()].flatMap((b) => place(g.k, b)), ...moves(g)]
-  const keyed = (["domains", "items", "moves"] as const).flatMap((c) =>
-    model[c].map((e) => [c, e.id, e, `${c}/${e.id}`] as const)
+  const marks = [
+    ...ground(g, model.seed || 7919),
+    ...Array.flatMap([...g.blocks.values()], (b) => place(g.k, b)),
+    ...moves(g)
+  ]
+  const keyed = Array.flatMap(
+    ["domains", "items", "moves"] as const,
+    (c) => Array.map(model[c], (e) => [c, e.id, e, `${c}/${e.id}`] as const)
   )
   const moved = D.nudge("cynefin", context, { marks, points: {} }, {
     parts: keyed,

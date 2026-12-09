@@ -6,6 +6,7 @@
  *
  * @since 1.0.0
  */
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -15,8 +16,8 @@ import type { Info as Model } from "./model.ts"
 const line: Grammar.Pattern<Model> = {
   pattern: "{s:Rest}",
   read: (m, v, cx) => {
-    const t = String(v["s"] ?? "").trim()
-    if (/^(?:info|(?:info\s+)?showInfo)$/.test(t)) return t.endsWith("showInfo") ? { ...m, showInfo: true } : m
+    const t = String.trim(globalThis.String(v["s"] ?? ""))
+    if (/^(?:info|(?:info\s+)?showInfo)$/.test(t)) return String.endsWith(t, "showInfo") ? { ...m, showInfo: true } : m
     return R.readMeta(m, t) ?? cx.fail("expected showInfo, a title or a description")
   }
 }

@@ -7,6 +7,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -16,19 +18,21 @@ import type { Packet as Model } from "./model.ts"
 const FIELD = /^(?:(\d+)(?:\s*-\s*(\d+))?|\+(\d+))\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')$/
 
 const line = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
-  const t = raw.trim()
+  const t = String.trim(raw)
   const meta = R.readMeta(m, t)
   if (meta !== undefined) return meta
   const [, from, to, plus, quoted] = FIELD.exec(t) ?? []
   if (quoted === undefined) return cx.fail("expected a field, such as 0-15: \"Source Port\", or a title")
-  const next = m.fields.reduce((s, f) => s + f.bits, 0)
+  const next = Array.reduce(m.fields, 0, (s, f) => s + f.bits)
   const start = plus === undefined ? Number(from) : next
   const end = plus === undefined ? Number(to ?? from) : next + Number(plus) - 1
   const span = start === end ? `${start}` : `${start}-${end}`
   if (end < start) return cx.fail(`the field ${span} ends before it starts`)
   if (start !== next) return cx.fail(`the field ${span} does not start where the one before it ends, at bit ${next}`)
-  const label = quoted.slice(1, -1).replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c))
-  const id = R.uniqueId(new Set(m.fields.map((f) => f.id)), label)
+  // pattern-exception: PAT-04 — a label's escapes decoded (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const label = String.slice(quoted, 1, -1).replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c))
+  const id = R.uniqueId(new Set(Array.map(m.fields, (f) => f.id)), label)
   return { ...m, fields: [...m.fields, { id, label, bits: end - start + 1 }] }
 })
 

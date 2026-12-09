@@ -18,7 +18,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -32,6 +35,8 @@ import type { Wardley } from "./model.ts"
 type Node = Wardley["nodes"][number]
 type Pt = { x: number; y: number }
 type Spot = { readonly x: number; readonly top: number; readonly anchor: Scene.Text["anchor"] }
+const BY_EVOLUTION: Order.Order<Node> = /*#__PURE__*/ Order.mapInput(Order.Number, (n) => n.evolution)
+const BY_NUMBER: Order.Order<{ readonly number: number }> = /*#__PURE__*/ Order.mapInput(Order.Number, (a) => a.number)
 
 const LINKS: Part.Keying = { key: "links", ends: ["from", "to"] }
 const [R, SQUARE, PRESS, PAD, FORCE, HEAD, ARROW] = [6, 10, 24, 15, 60, 20, 7]
@@ -44,19 +49,19 @@ const bare = (b: D.Box): D.Box => [b[0] + 3, b[1] + 1, b[2] - 6, b[3] - 2]
 
 /** Alt text: the title, the count, the anchors, then each component with where it sits. */
 export const describe = (model: Wardley): string => {
-  const anchors = model.nodes.filter((n) => n.kind === "anchor").map(nameOf)
-  const rest = model.nodes.filter((n) => n.kind !== "anchor")
+  const anchors = Array.map(Array.filter(model.nodes, (n) => n.kind === "anchor"), nameOf)
+  const rest = Array.filter(model.nodes, (n) => n.kind !== "anchor")
   const to = (n: Node) => (n.evolve === undefined ? "" : `, heading to ${Math.round(n.evolve)}`)
   const at = (n: Node) =>
     `${nameOf(n)} (visibility ${Math.round(n.visibility)}, evolution ${Math.round(n.evolution)}${to(n)})`
   const counts = `${D.counted(rest.length, "component", "components")} and ${
     D.counted(model.links.length, "link", "links")
   }`
-  return [
+  return Array.join([
     `${model.title ?? "A Wardley map"}: ${counts}.`,
-    ...(anchors.length === 0 ? [] : [`Anchors: ${anchors.join(", ")}.`]),
-    ...rest.map((n) => `- ${at(n)}`)
-  ].join("\n")
+    ...(anchors.length === 0 ? [] : [`Anchors: ${Array.join(anchors, ", ")}.`]),
+    ...Array.map(rest, (n) => `- ${at(n)}`)
+  ], "\n")
 }
 
 /** What one plot draws with: its marks so far, measuring, its fonts and its scale. */
@@ -93,9 +98,9 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     solid,
     back: D.textBox,
     clash: (b: D.Box, own?: string) =>
-      (b[0] < 0 || b[1] + b[3] > plotH ? 1 : 0) + lines.filter((l) => D.crosses(l, b)).length +
-      solid.filter((o) => o.owner !== own && D.meets(o.box, b)).length +
-      blocked.filter((o) => D.meets(bare(o), bare(b))).length,
+      (b[0] < 0 || b[1] + b[3] > plotH ? 1 : 0) + Array.filter(lines, (l) => D.crosses(l, b)).length +
+      Array.filter(solid, (o) => o.owner !== own && D.meets(o.box, b)).length +
+      Array.filter(blocked, (o) => D.meets(bare(o), bare(b))).length,
     points,
     problems,
     add,
@@ -141,10 +146,10 @@ type Canvas = ReturnType<typeof canvas>
 const frame = (c: Canvas): number => {
   const { box, fonts, model, path, plotH, plotW, put } = c
   const named = model.stages !== undefined && model.stages.length > 0
-  const stages = named ? model.stages ?? [] : STAGES.map((name) => ({ name, boundary: undefined }))
-  const custom = stages.every((s) => s.boundary !== undefined)
+  const stages: NonNullable<Wardley["stages"]> = named ? model.stages ?? [] : Array.map(STAGES, (name) => ({ name }))
+  const custom = Array.every(stages, (s) => s.boundary !== undefined)
   let [from, bottom] = [0, plotH]
-  stages.forEach((s, i) => {
+  Array.forEach(stages, (s, i) => {
     const to = custom ? Math.min(1, Math.max(from, s.boundary ?? 0)) : (i + 1) / stages.length
     const start = custom ? from : i / stages.length
     from = to
@@ -171,7 +176,7 @@ const frame = (c: Canvas): number => {
 /** Where each node is (a pipeline's component on the top edge of the box round its parts), and how lines meet it. */
 const places = (c: Canvas) => {
   const { X, Y, model } = c
-  const pos = new Map<string, Pt>(model.nodes.map((n) => [n.id, { x: X(n.evolution), y: Y(n.visibility) }]))
+  const pos = new Map<string, Pt>(Array.map(model.nodes, (n) => [n.id, { x: X(n.evolution), y: Y(n.visibility) }]))
   const parts = new Map<string, Array<Node>>()
   for (const n of model.nodes) {
     if (n.pipeline !== undefined && n.pipeline !== n.id && pos.has(n.pipeline)) {
@@ -179,9 +184,9 @@ const places = (c: Canvas) => {
     }
   }
   for (const [id, list] of parts) {
-    const xs = list.map((n) => X(n.evolution)).sort((a, b) => a - b)
+    const xs = Array.map(list, (n) => X(n.evolution)).sort((a, b) => a - b)
     const [left, right] = [xs[0] ?? 0, xs.at(-1) ?? 0]
-    const y = Y(list.toSorted((a, b) => a.evolution - b.evolution)[0]?.visibility ?? 0)
+    const y = Y(Array.sort(list, BY_EVOLUTION)[0]?.visibility ?? 0)
     const [top, part] = [y - 2 * R, `nodes/${id}`]
     pos.set(id, { x: (left + right) / 2, y: top - SQUARE / 6 })
     const [bx, bw] = [left - PAD, right - left + 2 * PAD]
@@ -200,7 +205,7 @@ const places = (c: Canvas) => {
     if (list.length > 1) c.path(`${part}#through`, part, "decoration", [left, y, right, y], { ...c.edge, dash: DASH })
     if (list.length > 1) c.lines.push([left, y, right, y])
   }
-  const byId = new Map(model.nodes.map((n) => [n.id, n]))
+  const byId = new Map(Array.map(model.nodes, (n) => [n.id, n]))
   const anchors = new Map<string, Text.Box>()
   for (const n of model.nodes) if (n.kind === "anchor") anchors.set(n.id, c.box(nameOf(n), c.fonts.strong))
   /** How far from a node's centre a line to it stops. */
@@ -240,7 +245,7 @@ const links = (c: Canvas, p: Places): Array<() => void> => {
   const keys = Part.keysOf(model.links, LINKS)
   const named: Array<() => void> = []
   const omitted = (part: string, message: string) => c.problems.push(Problem.make("omitted", `/${part}`, message))
-  model.links.forEach((l, k) => {
+  Array.forEach(model.links, (l, k) => {
     const [a, b, part] = [p.pos.get(l.from), p.pos.get(l.to), `links/${keys[k]}`]
     if (a === undefined || b === undefined) return
     // A part's link to its own pipeline is the box.
@@ -268,7 +273,7 @@ const links = (c: Canvas, p: Places): Array<() => void> => {
       // Beside the middle of the line, on its upper side, then its lower, then a third of the way along.
       const side = ux >= 0 ? 1 : -1
       const along = [[0.5, 1], [0.5, -1], [1 / 3, 1], [2 / 3, 1], [1 / 3, -1], [2 / 3, -1]] as const
-      const spots = along.map(([f, o]): Spot => {
+      const spots = Array.map(along, ([f, o]): Spot => {
         const [px, py] = [uy * side * o, -ux * side * o]
         const away = 5 + (Math.abs(px) * t.width) / 2 + (Math.abs(py) * t.height) / 2
         const [cx, cy] = [a.x + (b.x - a.x) * f + px * away, a.y + (b.y - a.y) * f + py * away]
@@ -408,7 +413,7 @@ const nodes = (c: Canvas, p: Places): Array<() => void> => {
 const notes = (c: Canvas, p: Places) => {
   const { X, Y, box, fonts, model, plotW } = c
   const notes = model.notes ?? []
-  Part.keysOf(notes, { key: "notes", id: "id" }).forEach((key, i) => {
+  Array.forEach(Part.keysOf(notes, { key: "notes", id: "id" }), (key, i) => {
     const n = notes[i]
     if (n === undefined) return
     const part = `notes/${key}`
@@ -430,35 +435,36 @@ const notes = (c: Canvas, p: Places) => {
 const extras = (c: Canvas, legend: number) => {
   const { X, Y, box, edge, fonts, model, plotH, plotW } = c
   const annotations = model.annotations ?? []
-  Part.keysOf(annotations, { key: "annotations", id: "id" }).forEach((key, i) => {
+  Array.forEach(Part.keysOf(annotations, { key: "annotations", id: "id" }), (key, i) => {
     const a = annotations[i]
     if (a === undefined) return
     const part = `annotations/${key}`
-    const t = box(String(a.number), fonts.bold, undefined)
+    const t = box(globalThis.String(a.number), fonts.bold, undefined)
     const [x, y, r] = [X(a.evolution), Y(a.visibility), Math.max(PRESS / 2, t.width / 2 + 4)]
     c.ring(part, part, "note", x, y, r, { fill: "canvas", ...edge })
     c.put(`${part}#number`, part, "label", t, fonts.bold, x, y - t.height / 2, "middle")
     c.points[part] = { x, y }
   })
-  const listed = annotations.filter((a) => a.text !== undefined && a.text !== "").toSorted((a, b) =>
-    a.number - b.number
-  )
+  const listed = Array.sort(Array.filter(annotations, (a) => a.text !== undefined && a.text !== ""), BY_NUMBER)
   if (listed.length > 0) {
     const most = c.wrap === undefined ? 320 : Math.max(80, plotW - 20)
-    const lines = listed.map((a) => box(`${a.number}. ${a.text}`, fonts.cap, most))
-    const [w, h] = [Math.max(...lines.map((l) => l.width)) + 20, lines.reduce((s, l) => s + l.height, 0) + 14]
+    const lines = Array.map(listed, (a) => box(`${a.number}. ${a.text}`, fonts.cap, most))
+    const [w, h] = [
+      Math.max(...Array.map(lines, (l) => l.width)) + 20,
+      Array.reduce(lines, 0, (s, l) => s + l.height) + 14
+    ]
     const at = model.annotationsAt
     const bx = at === undefined ? 0 : Math.min(Math.max(0, X(at.evolution)), Math.max(0, plotW - w))
     const by = at === undefined ? legend : Math.min(Math.max(0, Y(at.visibility)), Math.max(0, plotH - h))
     c.rect("annotations", undefined, "legend", [bx, by, w, h], { fill: "canvas", stroke: "border" }, 6)
     let top = by + 7
-    lines.forEach((l, i) => {
+    Array.forEach(lines, (l, i) => {
       c.put(`annotations#${i}`, undefined, "legend", l, fonts.cap, bx + 10, top, "start")
       top += l.height
     })
   }
   const forces = model.forces ?? []
-  Part.keysOf(forces, { key: "forces", id: "id" }).forEach((key, i) => {
+  Array.forEach(Part.keysOf(forces, { key: "forces", id: "id" }), (key, i) => {
     const f = forces[i]
     if (f === undefined) return
     const part = `forces/${key}`
@@ -485,17 +491,23 @@ const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW:
   c.marks.push(...c.late)
   // The author's nudges: a part and its words move; a link's line, heads and words follow its ends; a pipeline's box
   // stays round its parts.
-  const parts = (["nodes", "links", "notes", "annotations", "forces"] as const).flatMap((collection) => {
+  const parts = Array.flatMap(["nodes", "links", "notes", "annotations", "forces"] as const, (collection) => {
     const list: ReadonlyArray<unknown> = model[collection] ?? []
     const keys = Part.keysOf(list, collection === "links" ? LINKS : { key: collection, id: "id" })
-    return list.map((element, i) => [collection, keys[i] ?? "", element, `${collection}/${keys[i]}`] as const)
+    return Array.map(list, (element, i) => [collection, keys[i] ?? "", element, `${collection}/${keys[i]}`] as const)
   })
   const lk = Part.keysOf(model.links, LINKS)
-  const joins = new Map(model.links.map((l, i) => [`links/${lk[i]}`, [`nodes/${l.from}`, `nodes/${l.to}`] as const]))
+  const joins = new Map(
+    Array.map(model.links, (l, i) => [`links/${lk[i]}`, [`nodes/${l.from}`, `nodes/${l.to}`] as const])
+  )
   const ends = (k: Scene.Mark) => {
     const j = k.part === undefined ? undefined : joins.get(k.part)
     if (j === undefined) return undefined
-    return k.id.endsWith("#head") ? [j[1], j[1]] as const : k.id.endsWith("#tail") ? [j[0], j[0]] as const : j
+    return String.endsWith(k.id, "#head")
+      ? [j[1], j[1]] as const
+      : String.endsWith(k.id, "#tail")
+      ? [j[0], j[0]] as const
+      : j
   }
   const fixed = (k: Scene.Mark) => /#(pipeline|through)$/.test(k.id)
   const moved = D.nudge("wardley", context, c, { parts, ends, fixed })

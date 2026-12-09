@@ -7,6 +7,9 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -45,7 +48,7 @@ const SPECS: Record<Notation, ReadonlyArray<readonly [string, RegExp]>> = {
 const scan = (src: string, specs: ReadonlyArray<readonly [string, RegExp]>): Array<Tok> => {
   const out: Array<Tok> = []
   for (let at = 0; at < src.length;) {
-    let hit: Tok = { k: "bad", v: src.charAt(at), at }
+    let hit: Tok = { k: "bad", v: src[at] ?? "", at }
     for (const [k, re] of specs) {
       re.lastIndex = at
       const m = re.exec(src)
@@ -60,7 +63,12 @@ const scan = (src: string, specs: ReadonlyArray<readonly [string, RegExp]>): Arr
 }
 
 const unescape = (q: string) =>
-  q.slice(1, -1).replace(/\\(.)/gs, (_, c: string) => (c === "n" ? "\n" : c === "r" ? "\r" : c === "t" ? "\t" : c))
+  // pattern-exception: PAT-04 — a quoted terminal's escapes decoded (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  String.slice(q, 1, -1).replace(
+    /\\(.)/gs,
+    (_, c: string) => (c === "n" ? "\n" : c === "r" ? "\r" : c === "t" ? "\t" : c)
+  )
 
 const seq = (elements: ReadonlyArray<Node>): Node =>
   elements.length === 1 && elements[0] !== undefined ? elements[0] : { type: "sequence", elements }
@@ -82,7 +90,7 @@ const cursor = (toks: ReadonlyArray<Tok>, cx: Grammar.Context<Model>) => {
   const is = (...ks: Array<string>) => !bad && ks.includes(toks[i]?.k ?? "")
   const take = (...ks: Array<string>): string | undefined => {
     if (bad) return undefined
-    if (ks.length > 0 && !is(...ks)) return fail(`expected ${ks.join(" or ")}, found ${toks[i]?.v ?? "the end"}`)
+    if (ks.length > 0 && !is(...ks)) return fail(`expected ${Array.join(ks, " or ")}, found ${toks[i]?.v ?? "the end"}`)
     return toks[i++]?.v ?? ""
   }
   return { is, take, fail, failed: () => bad, done: () => i >= toks.length }
@@ -108,9 +116,9 @@ const ebnf = (c: Cursor): Node | undefined => {
   const primary = (): Node | undefined => {
     const k = c.take(...starts)
     if (k === undefined) return undefined
-    if (k.startsWith("\"") || k.startsWith("'")) return { type: "terminal", value: unescape(k) }
-    if (k.startsWith("?")) return { type: "special", text: k.slice(1, -1).trim() }
-    if (!"([{".includes(k)) return { type: "nonterminal", name: k }
+    if (String.startsWith(k, "\"") || String.startsWith(k, "'")) return { type: "terminal", value: unescape(k) }
+    if (String.startsWith(k, "?")) return { type: "special", text: String.trim(String.slice(k, 1, -1)) }
+    if (!String.includes("([{", k)) return { type: "nonterminal", name: k }
     const inner = def()
     if (inner === undefined || c.take(k === "(" ? ")" : k === "[" ? "]" : "}") === undefined) return undefined
     return k === "[" ? optional(inner) : k === "{" ? times(inner, 0) : inner
@@ -131,11 +139,16 @@ const ebnf = (c: Cursor): Node | undefined => {
   return def()
 }
 
+/** A node repeated as `rep` counts: `n` exactly n times, `a*b` from a to b times (no a: 0; no b: no limit). */
 const counted = (n: Node, rep: string | undefined): Node => {
   if (rep === undefined) return n
-  const star = rep.indexOf("*")
-  const min = star === 0 ? 0 : Number.parseInt(rep, 10)
-  const max = star === -1 ? min : star < rep.length - 1 ? Number.parseInt(rep.slice(star + 1), 10) : undefined
+  const [min, max] = Option.match(String.indexOf(rep, "*"), {
+    onNone: (): readonly [number, number | undefined] => [Number.parseInt(rep, 10), Number.parseInt(rep, 10)],
+    onSome: (star): readonly [number, number | undefined] => [
+      star === 0 ? 0 : Number.parseInt(rep, 10),
+      star < rep.length - 1 ? Number.parseInt(String.slice(rep, star + 1), 10) : undefined
+    ]
+  })
   return min === 0 && max === 1 ? optional(n) : times(n, min, max)
 }
 
@@ -147,8 +160,8 @@ const abnf = (c: Cursor): Node | undefined => {
     if (k === undefined) return undefined
     if (k !== "(" && k !== "[") {
       return counted(
-        k.startsWith("\"") || k.startsWith("%")
-          ? { type: "terminal", value: k.startsWith("\"") ? k.slice(1, -1) : k }
+        String.startsWith(k, "\"") || String.startsWith(k, "%")
+          ? { type: "terminal", value: String.startsWith(k, "\"") ? String.slice(k, 1, -1) : k }
           : { type: "nonterminal", name: k },
         rep
       )
@@ -173,7 +186,7 @@ const peg = (c: Cursor): Node | undefined => {
       ? { type: "special", text: "." }
       : k === "("
       ? def()
-      : k.startsWith("\"") || k.startsWith("'")
+      : String.startsWith(k, "\"") || String.startsWith(k, "'")
       ? { type: "terminal", value: unescape(k) }
       : { type: "nonterminal", name: k }
     if (n === undefined || (k === "(" && c.take(")") === undefined)) return undefined
@@ -217,23 +230,26 @@ const constructors = (c: Cursor): Node | undefined => {
 
 const PARSE: Record<Notation, (c: Cursor) => Node | undefined> = { railroad: constructors, ebnf, abnf, peg }
 const NOTATIONS: ReadonlyArray<Notation> = ["railroad", "ebnf", "abnf", "peg"]
-const notationOf = (keyword: string): Notation => NOTATIONS.find((n) => KEYWORDS[n] === keyword.toLowerCase()) ?? "ebnf"
+const notationOf = (keyword: string): Notation => {
+  const word = String.toLowerCase(keyword)
+  return Option.getOrElse(Array.findFirst(NOTATIONS, (n) => KEYWORDS[n] === word), (): Notation => "ebnf")
+}
 
 const header: Grammar.Pattern<Model> = {
   pattern: "{kw}",
-  slots: { kw: { _tag: "Word", of: /*#__PURE__*/ NOTATIONS.map((n) => KEYWORDS[n]) } },
-  read: (m, v) => ({ ...m, notation: notationOf(String(v["kw"])) })
+  slots: { kw: { _tag: "Word", of: /*#__PURE__*/ Array.map(NOTATIONS, (n) => KEYWORDS[n]) } },
+  read: (m, v) => ({ ...m, notation: notationOf(globalThis.String(v["kw"])) })
 }
 
 const statement = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
-  const t = raw.trim()
+  const t = String.trim(raw)
   const meta = META.exec(t)
   if (meta !== null && m.rules.length === 0) {
     const [, title, acc, said, block] = meta
-    if (said !== undefined || block !== undefined) return { ...m, description: (said ?? block ?? "").trim() }
-    const q = (title ?? acc ?? "").trim()
+    if (said !== undefined || block !== undefined) return { ...m, description: String.trim(said ?? block ?? "") }
+    const q = String.trim(title ?? acc ?? "")
     const quoted = /^(["']).*\1$/s.test(q) && q.length > 1
-    return { ...m, title: quoted ? (m.notation === "abnf" ? q.slice(1, -1) : unescape(q)) : q }
+    return { ...m, title: quoted ? (m.notation === "abnf" ? String.slice(q, 1, -1) : unescape(q)) : q }
   }
   const notation = m.notation ?? "ebnf"
   const c = cursor(scan(t, SPECS[notation]), cx)
@@ -243,32 +259,36 @@ const statement = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
   const definition = PARSE[notation](c)
   if (definition === undefined || c.take(";") === undefined) return
   if (!c.done()) return cx.fail(`expected the end of the rule ${name}`)
-  const id = R.uniqueId(new Set(m.rules.map((r) => r.id)), name)
+  const id = R.uniqueId(new Set(Array.map(m.rules, (r) => r.id)), name)
   return { ...m, rules: [...m.rules, { id, name, definition }] }
 })
 
 const lines = (text: string): Array<Grammar.Line> => {
+  // pattern-exception: PAT-04 — a text's lines (bench: parse of 5e.3's types 1.027 with this and three more regex calls through effect/String, 1.013 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
   const raw = text.split(/\r?\n/)
   const out: Array<Grammar.Line> = []
   let i = 0
   for (; i < raw.length; i++) {
-    const [start, t] = [i, (raw[i] ?? "").trim()]
-    if (t === "" || t.startsWith("%%")) continue
+    const [start, t] = [i, String.trim(raw[i] ?? "")]
+    if (t === "" || String.startsWith(t, "%%")) continue
     if (out.length > 0 && !/^(?:title(?:\s|$)|accTitle\s*:|accDescr\s*[:{])/.test(t)) break
     let s = raw[i] ?? ""
-    if (/^\s*accDescr\s*\{/.test(s)) { while (!s.includes("}") && i + 1 < raw.length) s += "\n" + raw[++i] }
+    if (/^\s*accDescr\s*\{/.test(s)) { while (!String.includes(s, "}") && i + 1 < raw.length) s += "\n" + raw[++i] }
     out.push({ line: start + 1, endLine: i + 1, text: s })
   }
-  const rest = raw.slice(i).join("\n")
-  const lineAt = (at: number) => i + 1 + (rest.slice(0, at).match(/\n/g)?.length ?? 0)
+  const rest = Array.join(raw.slice(i), "\n")
+  // pattern-exception: PAT-04 — a statement's line, counted twice a statement (bench: parse of 5e.3's types 1.027 with this and three more regex calls through effect/String, 1.013 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const lineAt = (at: number) => i + 1 + (String.slice(rest, 0, at).match(/\n/g)?.length ?? 0)
   let from: number | undefined
-  for (const tok of scan(rest, SPECS[notationOf(out[0]?.text.trim() ?? "")])) {
+  for (const tok of scan(rest, SPECS[notationOf(String.trim(out[0]?.text ?? ""))])) {
     from ??= tok.at
     if (tok.k !== ";") continue
-    out.push({ line: lineAt(from), endLine: lineAt(tok.at), text: rest.slice(from, tok.at + 1) })
+    out.push({ line: lineAt(from), endLine: lineAt(tok.at), text: String.slice(rest, from, tok.at + 1) })
     from = undefined
   }
-  if (from !== undefined) out.push({ line: lineAt(from), endLine: lineAt(rest.length), text: rest.slice(from) })
+  if (from !== undefined) out.push({ line: lineAt(from), endLine: lineAt(rest.length), text: String.slice(rest, from) })
   return out
 }
 
@@ -286,22 +306,22 @@ const formatDef = (notation: Notation, lossy: (what: string) => void) => {
         ? `terminal(${R.escapeQuote(value)})`
         : R.escapeQuote(value)
     }
-    if (value.includes("\"") || value.includes("\n")) lossy(`the terminal ${value} has no ABNF string`)
-    return NUMVAL.test(value) ? value : `"${value.replace(/["\n]/g, "")}"`
+    if (String.includes(value, "\"") || String.includes(value, "\n")) lossy(`the terminal ${value} has no ABNF string`)
+    return NUMVAL.test(value) ? value : `"${String.replace(value, /["\n]/g, "")}"`
   }
   const writeSpecial = (text: string, level: number) => {
     if (notation === "railroad") return `special(${R.escapeQuote(text)})`
     if (notation === "ebnf") return `? ${text} ?`
     if (notation === "peg" && (text === "." || PREDICATE.test(text))) return level === 3 ? `(${text})` : text
     lossy(`the special ${text} is written as a terminal`)
-    return notation === "abnf" ? `"<${text.replace(/["\n]/g, "")}>"` : R.escapeQuote(text)
+    return notation === "abnf" ? `"<${String.replace(text, /["\n]/g, "")}>"` : R.escapeQuote(text)
   }
   const writeList = (items: ReadonlyArray<Node>, level: number, at: number, name: string, sep: string) =>
     notation === "railroad"
-      ? `${name}(${items.map((e) => write(e, 0)).join(", ")})`
+      ? `${name}(${Array.join(Array.map(items, (e) => write(e, 0)), ", ")})`
       : items.length === 1 && items[0] !== undefined
       ? write(items[0], level)
-      : group(items.map((e) => write(e, at)).join(sep), level, at)
+      : group(Array.join(Array.map(items, (e) => write(e, at)), sep), level, at)
   const writeRep = (element: Node, min: number, max: number | undefined, level: number) => {
     if (notation === "abnf") return `${count(min, max)}${write(element, 3)}`
     if (min === 1 && max === 1) return write(element, level)
@@ -340,8 +360,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     const given = new Set<string>()
     const arrow = notation === "peg" ? "<-" : "="
     w.block(KEYWORDS[notation], () => {
-      if (m.title !== undefined && !m.title.includes("\n")) w.line(`title ${m.title}`)
-      if (m.description !== undefined) w.line(`accDescr {\n${m.description.replace(/\}/g, ")")}\n}`)
+      if (m.title !== undefined && !String.includes(m.title, "\n")) w.line(`title ${m.title}`)
+      if (m.description !== undefined) w.line(`accDescr {\n${String.replace(m.description, /\}/g, ")")}\n}`)
       for (const r of m.rules) {
         const lossy = (what: string) => R.lossy({ report }, `${r.name}: ${what}`, `/rules/${r.id}`)
         const id = R.uniqueId(given, r.name)

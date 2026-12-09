@@ -121,6 +121,15 @@ const walk = (dir: string): ReadonlyArray<string> =>
 const files = walk(SRC).map((f) => path.relative(SRC, f).split(path.sep).join("/")).sort()
 const groupOf = (file: string): Group | undefined => PLACES.find(([, re]) => re.test(file))?.[0]
 
+/**
+ * What joins the strict lint set whole (LAY-07): a group, but for the types, which join a type at a time. A type is
+ * its folder under `types/`, and `Types.ts` stands alone as `types`.
+ */
+const unitOf = (file: string): string | undefined => {
+  const group = groupOf(file)
+  return group === "types" && file.startsWith("types/") ? file.split("/").slice(0, 2).join("/") : group
+}
+
 /** Code without its comments, so an import written in a doc comment is not one. */
 const code = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => !l.trimStart().startsWith("//")).join("\n")
@@ -208,13 +217,13 @@ describe("the layers (docs/layout.md)", () => {
     expect(bad).toEqual([])
   })
 
-  it("puts a group on the strict lint set whole or not at all (LAY-07, PAT-04)", () => {
+  it("puts a group, or a type, on the strict lint set whole or not at all (LAY-07, PAT-04)", () => {
     const library = strictGlobs().filter((g) => g.startsWith("packages/effect-diagram/src/")).map(globRe)
     const strict = (file: string) => library.some((re) => re.test(`packages/effect-diagram/src/${file}`))
-    const groups = [...new Set(files.flatMap((f) => groupOf(f) ?? []))]
-    const partial = groups.flatMap((g) => {
-      const own = files.filter((f) => groupOf(f) === g)
-      return own.some(strict) ? own.filter((f) => !strict(f)).map((f) => `${g}: ${f}`) : []
+    const units = [...new Set(files.flatMap((f) => unitOf(f) ?? []))]
+    const partial = units.flatMap((u) => {
+      const own = files.filter((f) => unitOf(f) === u)
+      return own.some(strict) ? own.filter((f) => !strict(f)).map((f) => `${u}: ${f}`) : []
     })
     expect(partial).toEqual([])
     // A glob that names no file is a typo, or a file since moved.

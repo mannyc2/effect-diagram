@@ -153,11 +153,21 @@ those two alone took that much off. Most labels have no emphasis, so `words` now
 replaces, and draw is 1.2% slower. The rest is spread over the run and the graph kits, as parse's is over its helpers.
 It stays, recorded.
 
+Two from the first types (2026-12-09), on shapes met before, each timed on the types' own texts: over the whole
+corpus, five small types' cost is lost in the noise. A regex call through effect/String on a path that runs per item:
+wardley's `strip` takes the quotes off every name it reads, and its replace made wardley's parse 3.6% slower; with
+that replace native, level (Effect's `trim` beside it costs nothing). The same held for railroad's drawn terminals
+(draw 1.034 against 1.017) and, four together, for the regex calls on each line railroad and cynefin read (the five
+types' parse 1.027 against 1.013). And an `Option.match` on `String.indexOf` for every text mark cost packet's
+drawing 2.7 points, as drag's `partAfter` did. Look at these two shapes first when a type reads slower. What is left,
+under 1.5% on the five types' parse and draw (1.008 and 1.012, their A/As 1.005 and 0.988), stays, recorded.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
-once plan phase 3 or 5 has cleaned it; `doc` (phase 3.1), `grammar`, `scale` and `text` (phase 3.2), `scene`
-(phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), `drag` (phase 5e.1) and `core` (phase 5e.2)
-have joined: every group in layers 0 to 3.
+once plan phase 3 or 5 has cleaned it, and the types a type at a time; `doc` (phase 3.1), `grammar`, `scale` and
+`text` (phase 3.2), `scene` (phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), `drag` (phase 5e.1)
+and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types, `info`, `railroad`, `packet`,
+`wardley` and `cynefin` have joined, with `Types.ts` (phase 5e.3).
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 

@@ -13,6 +13,9 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -24,6 +27,7 @@ import type { Packet } from "./model.ts"
 
 /** A field's piece in one row: its bits there, and which of the field's pieces it is, 0 for the first. */
 type Anchor = Scene.Text["anchor"]
+const BY_X: Order.Order<{ readonly x: number }> = /*#__PURE__*/ Order.mapInput(Order.Number, (c) => c.x)
 
 interface Piece {
   readonly field: number
@@ -40,7 +44,7 @@ export const rows = (model: Packet): ReadonlyArray<ReadonlyArray<Piece>> => {
   const wide = model.bitsPerRow ?? 32
   const out: Array<Array<Piece>> = []
   let next = 0
-  model.fields.forEach((f, field) => {
+  Array.forEach(model.fields, (f, field) => {
     const [start, end] = [next, next + f.bits - 1]
     next = end + 1
     for (let at = start, part = 0; at <= end; part++) {
@@ -59,7 +63,7 @@ const span = (p: { start: number; end: number }) => (p.start === p.end ? `${p.st
 /** Alt text: the title, the count and each field with its bits. */
 export const describe = (model: Packet): string => {
   let at = 0
-  const fields = model.fields.map((f) => {
+  const fields = Array.map(model.fields, (f) => {
     const [start, end] = [at, at + f.bits - 1]
     at = end + 1
     return `- ${f.label}: bits ${span({ start, end })}`
@@ -67,7 +71,7 @@ export const describe = (model: Packet): string => {
   const head = `${model.title ?? "A packet"}: ${D.counted(model.fields.length, "field", "fields")} over ${
     D.counted(at, "bit", "bits")
   }`
-  return [`${head}, in rows of ${model.bitsPerRow ?? 32}.`, ...fields].join("\n")
+  return Array.join([`${head}, in rows of ${model.bitsPerRow ?? 32}.`, ...fields], "\n")
 }
 
 /** What both forms draw with: fonts, the margin, marks and their words. */
@@ -81,7 +85,9 @@ const canvas = (context: Diagram.Context) => {
     "its fields sit at their bits"
   )
   const points: Record<string, Scene.Point> = {}
-  const partOf = (id: string) => (id.includes("#") ? id.slice(0, id.indexOf("#")) : id)
+  // pattern-exception: PAT-04 — the part a text mark belongs to, for every mark (bench: packet draw 1.045 with String.indexOf's Option, 1.018 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const partOf = (id: string) => (String.includes(id, "#") ? String.slice(id, 0, id.indexOf("#")) : id)
   const text = (id: string, role: Scene.Role, b: Text.Box, font: Text.Font, x: number, t: number, anchor: Anchor) =>
     void marks.push(D.text(id, partOf(id), role, b, font, [x, t], role === "axis" ? "text2" : "text", anchor))
   const rect = (id: string, role: Scene.Role, x: number, y: number, w: number, h: number, paint: Scene.Paint) =>
@@ -94,7 +100,8 @@ const canvas = (context: Diagram.Context) => {
     for (const f of [fonts.body, fonts.cap]) {
       const b = measure({ text: s, font: f, maxWidth: w })
       if (
-        b.lines.length <= 2 && b.width <= w && s.split(/\s+/).every((x) => measure({ text: x, font: f }).width <= w)
+        b.lines.length <= 2 && b.width <= w &&
+        Array.every(String.split(s, /\s+/), (x) => measure({ text: x, font: f }).width <= w)
       ) {
         return { f, b }
       }
@@ -126,12 +133,15 @@ const grid = (model: Packet, c: Canvas) => {
   const moved: Array<string> = []
   let y = 0
   for (const row of rows(model)) {
-    const cells = row.map((p) => {
+    const cells = Array.map(row, (p) => {
       const w = (p.end - p.start + 1) * bit - GAP
       return { p, x: xOf(p), w, inside: fit(label(model, p), w - 8) }
     })
-    const [rights, bits] = [new Array<number>(), new Array<readonly [string, Text.Box, number, Anchor, number]>()]
-    for (const { p, w, x } of shows ? cells.toSorted((a, b) => a.x - b.x) : []) {
+    const [rights, bits] = [
+      new globalThis.Array<number>(),
+      new globalThis.Array<readonly [string, Text.Box, number, Anchor, number]>()
+    ]
+    for (const { p, w, x } of shows ? Array.sort(cells, BY_X) : []) {
       const [lo, hi] = down ? [p.end, p.start] : [p.start, p.end]
       const one: Array<[number, number, Anchor]> = [[lo, x + w / 2, "middle"]]
       for (const [n, at, anchor] of p.start === p.end ? one : [[lo, x, "start"], [hi, x + w, "end"]] as const) {
@@ -144,7 +154,7 @@ const grid = (model: Packet, c: Canvas) => {
       text(id, "axis", b, fonts.cap, at, y + (rights.length - 1 - line) * 18, anchor)
     }
     y += 18 * rights.length
-    const h = Math.max(ROW, ...cells.map((k) => (k.inside?.b.height ?? 0) + 12))
+    const h = Math.max(ROW, ...Array.map(cells, (k) => (k.inside?.b.height ?? 0) + 12))
     const under: Array<number> = []
     for (const { p, x, w, inside } of cells) {
       const [part, id] = [`fields/${p.id}`, p.part === 0 ? `fields/${p.id}` : `fields/${p.id}#${p.part + 1}`]
@@ -162,7 +172,7 @@ const grid = (model: Packet, c: Canvas) => {
     }
     y += h + (under.length === 0 ? 0 : 4 + under.length * 18) + GAP
   }
-  if (moved.length > 0) c.say("moved-label", `${moved.join(", ")}: labels under their rows`)
+  if (moved.length > 0) c.say("moved-label", `${Array.join(moved, ", ")}: labels under their rows`)
   return finish(model, c)
 }
 
@@ -175,8 +185,8 @@ const list = (model: Packet, c: Canvas) => {
   const [unit, all] = [inner / wide, rows(model).flat()]
   const tint = { fill: "accentTint", stroke: "accentLine", strokeWidth: c.m.stroke.border }
   let y = 0
-  model.fields.forEach((f, i) => {
-    const [mine, part, start] = [all.filter((p) => p.field === i), `fields/${f.id}`, y]
+  Array.forEach(model.fields, (f, i) => {
+    const [mine, part, start] = [Array.filter(all, (p) => p.field === i), `fields/${f.id}`, y]
     const words = measure({ text: f.label, font: fonts.body, maxWidth: inner })
     const bits = measure({ text: span({ start: mine[0]?.start ?? 0, end: mine.at(-1)?.end ?? 0 }), font: fonts.cap })
     const together = words.width + 8 + bits.width <= inner

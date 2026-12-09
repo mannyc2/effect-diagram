@@ -1,0 +1,151 @@
+/**
+ * A press from outside the drag group, through `effect-diagram/Drag` alone: what a board and an agent call (each
+ * part's main mark, the spec a press drags, every state a part reaches, the transitions a spec asks for) and the
+ * session's keys and rest.
+ */
+import { expect, layer } from "@effect/vitest"
+import * as Draw from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import type { Model_ as Model } from "effect-diagram/types/flowchart"
+import { Kanban } from "effect-diagram/types/kanban"
+import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import * as Effect from "effect/Effect"
+import { branching } from "./drag-models.ts"
+
+const centre = (scene: Scene.Scene, part: string): Scene.Point => {
+  const mark = Drag.mainMarks(scene).get(part)
+  expect(mark).toBeDefined()
+  const b = Scene.bounds(mark === undefined ? [] : [mark])
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+const keys = <M>(spec: Drag.Spec<M>) => Drag.reach(spec).map((c) => c.key)
+const moveDone: Drag.Choice = {
+  key: "to:done",
+  gesture: "into",
+  label: "Done",
+  patch: [{ op: "replace", path: "/cards/docs/column", value: "done" }],
+  layout: []
+}
+const stay: Drag.Choice = { key: "stay", gesture: "custom", label: "Stay", patch: [], layout: [] }
+const docs = { collection: "cards", id: "docs" }
+
+layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
+  it.effect("mainMarks: every part once, in the scene's order, kept per scene", () =>
+    Effect.gen(function*() {
+      const model = branching(6) as Model
+      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const marks = Drag.mainMarks(scene)
+      const parts = [...new Set(scene.marks.flatMap((m) => (m.part === undefined ? [] : [m.part])))]
+      expect([...marks.keys()]).toEqual(parts)
+      expect([...marks.keys()]).toEqual([
+        ...model.edges.map((e) => `edges/${e.from}->${e.to}`),
+        ...model.nodes.map((n) => `nodes/${n.id}`)
+      ])
+      // A node's main mark is the mark named as the part.
+      expect(marks.get("nodes/n2")?.id).toBe("nodes/n2")
+      expect(marks.get("nodes/n2")?.role).toBe("node")
+      expect(Drag.mainMarks(scene)).toBe(marks)
+    }))
+
+  it.effect("specAt: a part pressed at its centre drags what generate offers there", () =>
+    Effect.gen(function*() {
+      const model = branching(6) as Model
+      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const node = { collection: "nodes", id: "n2" }
+      const spec = Drag.specAt(Flowchart)(model, scene, node, centre(scene, "nodes/n2"))
+      expect(keys(spec).length).toBeGreaterThan(0)
+      expect(keys(spec)).toEqual(keys(Drag.generate(Flowchart)(model, scene, node).all))
+    }))
+
+  it.effect("specAt grabs a line by its nearer end; moves offers both ends, each state once", () =>
+    Effect.gen(function*() {
+      const model = branching(6) as Model
+      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const edge = { collection: "edges", id: "n0->n1" }
+      // n0 is the line's `from` end, n1 its `to` end.
+      const fromEnd = keys(Drag.specAt(Flowchart)(model, scene, edge, centre(scene, "nodes/n0")))
+      const toEnd = keys(Drag.specAt(Flowchart)(model, scene, edge, centre(scene, "nodes/n1")))
+      expect(fromEnd.length).toBeGreaterThan(0)
+      expect(toEnd.length).toBeGreaterThan(0)
+      expect(fromEnd.every((k) => k.startsWith("end:from:"))).toBe(true)
+      expect(toEnd.every((k) => k.startsWith("end:to:"))).toBe(true)
+      expect(Drag.moves(Flowchart)(model, scene, edge).map((c) => c.key)).toEqual([...new Set([...fromEnd, ...toEnd])])
+      // A part that is not a line: the states of a press at its centre.
+      const node = { collection: "nodes", id: "n2" }
+      expect(Drag.moves(Flowchart)(model, scene, node).map((c) => c.key)).toEqual(
+        keys(Drag.specAt(Flowchart)(model, scene, node, centre(scene, "nodes/n2")))
+      )
+    }))
+
+  it.effect("specAt and moves put a page's drags over the type's", () =>
+    Effect.gen(function*() {
+      const kb = Kanban.guide.example as KanbanModel
+      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const at = centre(scene, "cards/docs")
+      expect(keys(Drag.specAt(Kanban)(kb, scene, docs, at))).toEqual(["into:column:columns/done"])
+      const page: Drag.Override<KanbanModel> = (generated) => Drag.closest([generated.all, Drag.fixed(moveDone)])
+      expect(keys(Drag.specAt(Kanban)(kb, scene, docs, at, { drag: page }))).toEqual([
+        "into:column:columns/done",
+        "to:done"
+      ])
+      expect(Drag.moves(Kanban)(kb, scene, docs, { drag: page }).map((c) => c.key)).toEqual([
+        "into:column:columns/done",
+        "to:done"
+      ])
+    }))
+
+  it("transitions: the first of each a spec names, outermost first", () => {
+    expect(Drag.transitions(Drag.fixed(stay))).toEqual({})
+    const both = Drag.fixed(stay).pipe(
+      Drag.withDropTransition({ duration: 80 }),
+      Drag.withBranchTransition({ duration: 120, easing: "linear" })
+    )
+    expect(Drag.transitions(both)).toEqual({ drop: { duration: 80 }, branch: { duration: 120, easing: "linear" } })
+    const outer = Drag.fixed(stay).pipe(
+      Drag.withDropTransition({ duration: 50 }),
+      Drag.withDropTransition({ duration: 200 })
+    )
+    expect(Drag.transitions(outer)).toEqual({ drop: { duration: 200 } })
+    // Inside a combinator, too.
+    expect(Drag.transitions(Drag.closest([Drag.fixed(stay).pipe(Drag.withBranchTransition({ duration: 90 }))])))
+      .toEqual({ branch: { duration: 90 } })
+  })
+
+  it.effect("start runs specAt's spec for the press, or the spec it is given", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const kb = Kanban.guide.example as KanbanModel
+      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const at = centre(scene, "cards/docs")
+      const target = Draw.draggable(Kanban)
+      const own = yield* Drag.start(target)(kb, scene, docs, at)
+      expect(keys(own.spec)).toEqual(keys(Drag.specAt(Kanban)(kb, scene, docs, at)))
+      const spec = Drag.fixed<KanbanModel>(moveDone, { guess: centre(scene, "columns/done") })
+      const given = yield* Drag.start(target)(kb, scene, docs, at, { spec })
+      expect(keys(given.spec)).toEqual(["to:done"])
+      yield* given.move(centre(scene, "columns/done"))
+      expect((yield* given.drop)?.key).toBe("to:done")
+    })))
+
+  it.effect("Session.towards picks the target that way; Session.idle once the renders rest", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const kb = Kanban.guide.example as KanbanModel
+      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const at = centre(scene, "cards/docs")
+      const session = yield* Drag.start(Draw.draggable(Kanban))(kb, scene, docs, at)
+      // The renders wait behind the press.
+      expect(session.idle()).toBe(false)
+      for (let i = 0; i < 4000 && !session.idle(); i++) yield* Effect.yieldNow
+      expect(session.idle()).toBe(true)
+      // The done column lies to the right; nothing lies to the left.
+      expect(session.towards(at, { x: -1, y: 0 })).toBeUndefined()
+      const right = session.towards(at, { x: 1, y: 0 })
+      expect(right).toBeDefined()
+      if (right === undefined) return
+      expect(right.x).toBeGreaterThan(at.x)
+      expect((yield* session.move(right)).choice?.key).toBe("into:column:columns/done")
+      expect((yield* session.drop)?.key).toBe("into:column:columns/done")
+    })))
+})

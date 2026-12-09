@@ -75,6 +75,11 @@
       "types": "./dist/Drag.d.ts",
       "default": "./dist/Drag.js"
     },
+    "./DragTesting": {
+      "@effect-diagram/source": "./src/DragTesting.ts",
+      "types": "./dist/DragTesting.d.ts",
+      "default": "./dist/DragTesting.js"
+    },
     "./Fit": {
       "@effect-diagram/source": "./src/Fit.ts",
       "types": "./dist/Fit.d.ts",

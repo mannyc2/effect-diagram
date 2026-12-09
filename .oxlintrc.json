@@ -181,8 +181,8 @@
         "packages/effect-diagram/src/internal/scene/{svg,svgDefs}.ts",
         "packages/effect-diagram/src/internal/render/*.ts",
         "packages/effect-diagram/src/internal/motion/*.ts",
-        // drag (phase 5e.1)
-        "packages/effect-diagram/src/Drag.ts",
+        // drag (phase 5e.1; DragTesting, phase 5g.1d)
+        "packages/effect-diagram/src/{Drag,DragTesting}.ts",
         "packages/effect-diagram/src/internal/drag/**/*.ts",
         // core (phase 5e.2)
         "packages/effect-diagram/src/{Diagram,Fit,Mermaid}.ts",

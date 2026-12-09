@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Assets from "../../Assets.ts"
 import * as Diagram from "../../Diagram.ts"
+import * as Drag from "../../Drag.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -19,10 +20,6 @@ import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import * as Svg from "../../Svg.ts"
 import type * as Text from "../../Text.ts"
-import * as Catalog from "../drag/catalog/generate.ts"
-import * as Engine from "../drag/engine.ts"
-import * as Memory from "../drag/memory.ts"
-import * as Nodes from "../drag/nodes.ts"
 import * as Served from "../run/served.ts"
 import type {
   CheckParams,
@@ -334,10 +331,6 @@ export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requ
     : { ...result, problems }
 })
 
-/** A press at a part's centre, as the board tests whether a part moves. */
-const CENTRE: Memory.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
-const ENDS: ReadonlyArray<Memory.Grab> = [{ _tag: "End", end: "from" }, { _tag: "End", end: "to" }]
-
 export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text.TextMetrics> =
   /*#__PURE__*/ Effect.fn("effect-diagram/Agent/moves")(function*(params) {
     const r = yield* read(params.diagram)
@@ -357,15 +350,13 @@ export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, R
       return { problems: [...found, said("dangling-ref", `no part here is ${params.part}`)], choices: [] }
     }
     const key = drawn.value
-    // A line is pressed at each end, as the board grabs it there (each end's states name it: `end:from:nodes/b`);
-    // any other part at its centre. The engine's spec for each press (the type's drags over the generated ones).
+    // Every state the part's drags reach (`Drag.moves`): a line pressed at each end, as the board grabs it there
+    // (each end's states name it: `end:from:nodes/b`), any other part at its centre; the type's drags over the
+    // generated ones.
     const partRef = Option.getOrElse(Part.fromKey(key), () => ({ collection: "", id: key }))
-    const choices = new Map<string, MovesResult["choices"][number]>()
-    for (const press of Catalog.hasEnds(r.diagram.catalog, partRef.collection) ? ENDS : [CENTRE]) {
-      const grab = Engine.grabAt(r.diagram, scene, partRef, Memory.grabIn(scene, key, press) ?? { x: 0, y: 0 })
-      for (const c of Nodes.reach(Engine.specFor(r.diagram, undefined, grab)(model, scene, key))) {
-        if (!choices.has(c.key)) choices.set(c.key, { key: c.key, label: c.label, patch: c.patch })
-      }
-    }
-    return { problems: found, choices: [...choices.values()] }
+    const choices = Array.map(
+      Drag.moves(r.diagram)(model, scene, partRef),
+      (c): MovesResult["choices"][number] => ({ key: c.key, label: c.label, patch: c.patch })
+    )
+    return { problems: found, choices }
   })

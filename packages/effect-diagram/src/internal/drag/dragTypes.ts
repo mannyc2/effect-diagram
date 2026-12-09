@@ -65,12 +65,17 @@ export interface Target<M> extends Draggable<M> {
   readonly render: (model: M, from: Scene.Scene) => Effect.Effect<Scene.Scene, never, Text.TextMetrics>
 }
 
-/** How a drag runs beside its target: a page's own drags, and how many scenes it keeps. */
+/** How a drag runs beside its target: a page's own drags, how many scenes it keeps, and its spec if built already. */
 export interface StartOptions<M> {
   /** A page's drags over the type's (`Board.Options.drag`). */
   readonly drag?: Override<M> | undefined
   /** Scenes kept beside the targets, the nearest the pointer; default 8. Targets are kept for every state. */
   readonly keep?: number | undefined
+  /**
+   * The spec this press drags, when the caller built it already (`Drag.specAt`, on the same scene, part and point):
+   * a board builds it on the press to learn whether the part moves, and starts the drag on it past the slop.
+   */
+  readonly spec?: Spec<M> | undefined
 }
 
 /** A part's drags from the catalog, one spec per gesture it has; each `fixed` carries a guess from the scene. */
@@ -108,6 +113,13 @@ export interface Session<M> {
   readonly frames: Stream.Stream<Frame>
   /** A pointer move, matched at once and plainly; it never waits for a render. */
   readonly move: (at: Scene.Point) => Effect.Effect<Frame>
+  /**
+   * The keyboard: from `from`, the nearest target in `direction` (within 45° of it), or undefined where none lies that
+   * way; a `vary` is nudged instead, by its step per axis (five steps when `big`). `move` there to take it. Plain.
+   */
+  readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Scene.Point | undefined
+  /** No render running and none waiting within the prefetch budget, till the pointer moves: a test settles on it. */
+  readonly idle: () => boolean
   /** Ends the drag on the frame's state, checked, and interrupts the renders; undefined is the start. */
   readonly drop: Effect.Effect<Choice | undefined>
   /** Ends the drag on the start state, exactly as it was. */

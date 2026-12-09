@@ -13,16 +13,13 @@ import type * as Scope from "effect/Scope"
 import type * as Semaphore from "effect/Semaphore"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Diagram from "../../Diagram.ts"
-import type * as Drag from "../../Drag.ts"
+import * as Drag from "../../Drag.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Patch from "../../Patch.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import type * as Engine from "../drag/engine.ts"
-import * as Memory from "../drag/memory.ts"
-import type * as Nodes from "../drag/nodes.ts"
 import type * as Plain from "../model/patch.ts"
 import { problem } from "../model/problem.ts"
 import type { Event, Interaction, Options, Size, State } from "./boardTypes.ts"
@@ -44,7 +41,7 @@ const sized = (scene: Scene.Scene, sizes: Readonly<Record<string, Size>>): Layou
   const scale = scene.fit.scale > 0 && Number.isFinite(scene.fit.scale) ? scene.fit.scale : 1
   const rules: Array<Layout.Rule> = []
   for (const [key, size] of Record.toEntries(sizes)) {
-    const m = Memory.mainMark(scene, key)
+    const m = Drag.mainMarks(scene).get(key)
     const b = m && Scene.bounds([m])
     if (b === undefined) continue
     const rawW = size.width === undefined ? undefined : size.width / scale
@@ -84,7 +81,7 @@ type DragPhase<M> =
   | { readonly _tag: "Pressed" }
   | {
     readonly _tag: "Dragging"
-    readonly session: Engine.Started<M>
+    readonly session: Drag.Session<M>
     readonly scope: Scope.Closeable
     frame: Drag.Frame
   }
@@ -96,7 +93,7 @@ export interface Held<M> {
   readonly start: Scene.Scene
   readonly baseVersion: number
   /** The part's drag for this press on `start`, built to test the press and handed to the session. */
-  readonly spec: Nodes.Node<M>
+  readonly spec: Drag.Spec<M>
   /** The part was the selection before this press: with `pin`, a press that drags nothing lets it go. */
   readonly was: boolean
   phase: DragPhase<M>

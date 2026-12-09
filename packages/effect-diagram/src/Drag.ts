@@ -40,7 +40,13 @@
  *
  * Effect where it adds value (U-effect-value): the engine's fiber, its interruption, the frame's SubscriptionRef and
  * Stream. The specs, the matching, the glide, the blend and the `vary` solve are plain (L-plain). The feel laws are
- * checked with no browser by `dragFeel` in `effect-diagram/testing`.
+ * checked with no browser by `DragTesting.feel` (`effect-diagram/DragTesting`), which `dragFeel` in
+ * `effect-diagram/testing` runs on a type's models.
+ *
+ * A board drives it through this module alone: each part's main mark (`mainMarks`), the spec a press drags and
+ * whether it reaches a state (`specAt`, `reach`), the session started on that spec (`start`) with its keys and its
+ * rest (`Session.towards`, `Session.idle`), and the transitions the spec asks for (`transitions`). An agent lists a
+ * part's states (`moves`).
  *
  * Sources: Dragology (the algebra, distance from rendered states), today's `src/drag` (stickiness, guesses kept in
  * plain memory, the fuzzer), d1 (drags from the catalog), d3 (drops write layout rules per engine), d4 (`moves` for
@@ -59,6 +65,7 @@ import type {
   Draggable,
   Frame,
   Generated,
+  Override,
   Session,
   Spec,
   StartOptions,
@@ -209,6 +216,54 @@ export const generate = <M>(diagram: Draggable<M>) => (model: M, scene: Scene.Sc
 export const reach = <M>(spec: Spec<M>): ReadonlyArray<Choice> => Nodes.reach(node(spec))
 
 /**
+ * The transitions a spec asks for (`withDropTransition`, `withBranchTransition`), the first of each its tree names,
+ * outermost first: how a page plays the drop, and each change of state while the drag lasts. Plain.
+ * @stability unstable
+ */
+export const transitions = <M>(
+  spec: Spec<M>
+): { readonly drop?: Motion.TransitionOptions; readonly branch?: Motion.TransitionOptions } =>
+  Nodes.transitions(node(spec))
+
+/**
+ * Every part's main mark on a scene, in the scene's order: the mark named as the part, else its first node or series
+ * mark (a commit's dot, a bar). What a drag grabs, and where it reads each state's target; a board walks the parts in
+ * this order. Kept per scene. Plain.
+ * @stability unstable
+ */
+export const mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark> = Memory.mainMarks
+
+/**
+ * The spec a press at `at` on `part` drags: the part grabbed there (a line by its nearer end, where its collection
+ * has ends; any other part at that point of its main mark), the type's drags generated for that grab, the type's own
+ * over them, and `drag`'s (a page's) over the type's. What `start` runs from the same press: give it to `start`
+ * (`StartOptions.spec`) to start on it, as a board does once a press passes the slop. Plain; one pass over the scene
+ * and the model.
+ * @stability unstable
+ */
+export const specAt = <M>(diagram: Draggable<M>) =>
+(
+  model: M,
+  scene: Scene.Scene,
+  part: Part.Ref,
+  at: Scene.Point,
+  options?: { readonly drag?: Override<M> | undefined }
+): Spec<M> => Nodes.make(Engine.specAt(diagram, model, scene, part, at, options))
+
+/**
+ * Every state a part's drags reach wherever a board grabs it: a line at each end, any other part at its centre; each
+ * once, in the keyboard's order. What an agent is offered (the agent's `moves`). Plain.
+ * @stability unstable
+ */
+export const moves = <M>(diagram: Draggable<M>) =>
+(
+  model: M,
+  scene: Scene.Scene,
+  part: Part.Ref,
+  options?: { readonly drag?: Override<M> | undefined }
+): ReadonlyArray<Choice> => Engine.moves(diagram, model, scene, part, options)
+
+/**
  * A value along a scale that the drag solves for, one number per axis, each at its pointer `path` from `value`, kept
  * within `min` and `max` and nudged by `step`. Its states are drawn exact (or rounded to `fine`) so the slope read off
  * them is true, and a drop rounds to `precision` (100: hundredths). How a chart writes its own value drags.
@@ -220,9 +275,9 @@ export const valueSpec: <M>(
 ) => Spec<M> = valueSpecOf
 
 /**
- * Starts a drag of `part`, grabbed at `at` on `scene`. The first frame is matched against the guesses; the renders
- * run behind the pointer, nearest first, until every state is drawn or the drag ends. A diagram is a target through
- * `Diagram.draggable`.
+ * Starts a drag of `part`, grabbed at `at` on `scene`, on `specAt`'s spec for that press (or `options.spec`, built
+ * already). The first frame is matched against the guesses; the renders run behind the pointer, nearest first, until
+ * every state is drawn or the drag ends. A diagram is a target through `Diagram.draggable`.
  */
 export const start = <M>(target: Target<M>) =>
 (

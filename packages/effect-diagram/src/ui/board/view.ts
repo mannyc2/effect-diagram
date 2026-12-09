@@ -9,8 +9,8 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { Mount } from "effect/ui"
 import * as Diagram from "../../Diagram.ts"
+import * as Drag from "../../Drag.ts"
 import { pressedAt, type Viewed, viewOf } from "../../internal/board/board.ts"
-import { mainMarks } from "../../internal/drag/memory.ts"
 import { num } from "../../internal/scene/svg.ts"
 import * as Scene from "../../Scene.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
@@ -123,7 +123,7 @@ export const view = /*#__PURE__*/ DiagramBoardDef.view((h, model) => {
     zooms ? ";touch-action:none" : ""
   }`
   // Focus from the keyboard announces key navigation only when at least one part of the scene drawn moves.
-  const moves = () => Array.some([...mainMarks(s.scene).keys()], v.moves)
+  const moves = () => Array.some([...Drag.mainMarks(s.scene).keys()], v.moves)
   return h.div.attrs({
     class: "ed-board",
     style: boardStyle,

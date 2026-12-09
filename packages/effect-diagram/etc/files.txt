@@ -18,6 +18,8 @@ dist/Digest.d.ts
 dist/Digest.js
 dist/Drag.d.ts
 dist/Drag.js
+dist/DragTesting.d.ts
+dist/DragTesting.js
 dist/Fit.d.ts
 dist/Fit.js
 dist/FontFiles.d.ts
@@ -126,6 +128,8 @@ dist/internal/drag/dragTypes.d.ts
 dist/internal/drag/dragTypes.js
 dist/internal/drag/engine.d.ts
 dist/internal/drag/engine.js
+dist/internal/drag/feel.d.ts
+dist/internal/drag/feel.js
 dist/internal/drag/land.d.ts
 dist/internal/drag/land.js
 dist/internal/drag/match.d.ts

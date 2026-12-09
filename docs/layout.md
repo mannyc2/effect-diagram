@@ -46,7 +46,7 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | 1     | `layout`  | Layout, Track                                         | `internal/layout/**`                                                                                                                | doc                                            |
 | 2     | `render`  | Svg, Png, Frames, Assets                              | `internal/scene/svg.ts`, `svgDefs.ts`, `internal/render/*`                                                                          | doc, text, scene                               |
 | 2     | `motion`  | Motion                                                | `internal/motion/*`                                                                                                                 | doc, scene                                     |
-| 2     | `drag`    | Drag                                                  | `internal/drag/**`                                                                                                                  | doc, text, scene, layout, motion               |
+| 2     | `drag`    | Drag, DragTesting                                     | `internal/drag/**`                                                                                                                  | doc, text, scene, layout, motion               |
 | 3     | `core`    | Diagram, Fit, Mermaid, `kit/*`                        | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*`                                           | doc, grammar, scale, text, scene, layout, drag |
 | 4     | `types`   | `types/*`, Types                                      | (none: a type's own modules are in its folder)                                                                                      | layers 0 to 3                                  |
 | 5     | `board`   | Board, `ui/*`                                         | `internal/board/*`                                                                                                                  | layers 0 to 3                                  |
@@ -61,7 +61,9 @@ type is written with, built in or not. The built-in types reach core only throug
 modules.
 
 `drag` sits below `core` because the engine knows nothing of a diagram: a session is handed a `Drag.Target`, which
-checks and draws a state (`apply`, `render`), and `Diagram.draggable` makes one of a diagram.
+checks and draws a state (`apply`, `render`), and `Diagram.draggable` makes one of a diagram. A board and an agent
+drive it through `Drag` alone (`mainMarks`, `specAt`, `moves`, `start`, `transitions`). Its feel laws read the
+engine's memory, so they stay beside it, in `DragTesting`, which `testing`'s `dragFeel` runs on a type's models.
 
 The layers test lists today's violations (its `KNOWN` table), each with the plan phase that removes it. Most are
 reaches into another group's internal modules (LAY-05). One is an import the table doesn't allow: `ui/testing.ts`

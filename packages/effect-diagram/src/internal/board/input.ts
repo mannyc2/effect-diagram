@@ -9,13 +9,9 @@ import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Diagram from "../../Diagram.ts"
-import type * as Drag from "../../Drag.ts"
+import * as Drag from "../../Drag.ts"
 import * as Part from "../../Part.ts"
 import * as Scene from "../../Scene.ts"
-import * as Engine from "../drag/engine.ts"
-import * as Memory from "../drag/memory.ts"
-import * as Nodes from "../drag/nodes.ts"
-import * as View from "../drag/view.ts"
 import type { Input, State } from "./boardTypes.ts"
 import { land } from "./land.ts"
 import { emit, type Held, IDLE, type Live, set, tell } from "./live.ts"
@@ -33,12 +29,24 @@ const DIRS: Partial<Record<string, Scene.Point>> = {
 
 /** The parts in walking order: non-edge parts (nodes, groups, etc.) before edges, by mark `role` (#16). */
 const partsOf = (scene: Scene.Scene): Array<string> => {
-  const all = Array.filter([...Memory.mainMarks(scene)], ([, m]) => m.role !== "decoration")
+  const all = Array.filter([...Drag.mainMarks(scene)], ([, m]) => m.role !== "decoration")
   return [
     ...Array.map(Array.filter(all, ([, m]) => m.role !== "edge"), ([p]) => p),
     ...Array.map(Array.filter(all, ([, m]) => m.role === "edge"), ([p]) => p)
   ]
 }
+
+/** The middle of a part's main mark: where the keys pick the part up, and a press tests whether it moves. */
+const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
+  const m = Drag.mainMarks(scene).get(part)
+  if (m === undefined) return undefined
+  const b = Scene.bounds([m])
+  return { x: b.x + 0.5 * b.width, y: b.y + 0.5 * b.height }
+}
+
+/** Whether the pointer has left the press point by more than the slop. */
+const past = (at: Scene.Point, from: Scene.Point): boolean =>
+  Math.sqrt((at.x - from.x) ** 2 + (at.y - from.y) ** 2) > SLOP
 
 /** The part's drag for a press at `at` and how many states it reaches; undefined when it reaches no state. */
 const pressed = <M, E>(
@@ -46,12 +54,11 @@ const pressed = <M, E>(
   s: State<M>,
   part: string,
   at: Scene.Point
-): { readonly spec: Nodes.Node<M>; readonly reached: number } | undefined => {
+): { readonly spec: Drag.Spec<M>; readonly reached: number } | undefined => {
   const ref = Part.fromKey(part)
   if (ref._tag === "None") return undefined
-  const grab = Engine.grabAt(live.diagram, s.scene, ref.value, at)
-  const spec = Engine.specFor(live.diagram, { drag: live.options.drag }, grab)(s.model, s.scene, part)
-  const reached = Nodes.reach(spec).length
+  const spec = Drag.specAt(live.diagram)(s.model, s.scene, ref.value, at, { drag: live.options.drag })
+  const reached = Drag.reach(spec).length
   return reached > 0 ? { spec, reached } : undefined
 }
 
@@ -61,10 +68,16 @@ export const movable = <M, E>(live: Live<M, E>, s: State<M>, part: string): bool
   live.moves.set(s.scene, known)
   const was = known.get(part)
   if (was !== undefined) return was
-  const moves = pressed(live, s, part, Memory.grabIn(s.scene, part, Memory.CENTER_GRAB) ?? { x: 0, y: 0 }) !== undefined
+  const moves = pressed(live, s, part, middle(s.scene, part) ?? { x: 0, y: 0 }) !== undefined
   known.set(part, moves)
   return moves
 }
+
+/** A drag's target whose renders count among the board's draws (what presses cost, `TestBoard`). */
+const counted = <M, E>(live: Live<M, E>, target: Drag.Target<M>): Drag.Target<M> => ({
+  ...target,
+  render: (model, from) => Effect.map(target.render(model, from), (scene) => (live.cost.draws++, scene))
+})
 
 /** A drag frame: a change of state plays from the scene on screen, the part held at the pointer throughout. */
 const show = <M, E>(live: Live<M, E>, h: Held<M>, frame: Drag.Frame, initial = false) =>
@@ -74,7 +87,7 @@ const show = <M, E>(live: Live<M, E>, h: Held<M>, frame: Drag.Frame, initial = f
     const branched = !initial && frame.choice?.key !== prev.choice?.key
     h.phase.frame = frame
     yield* set(live, { interaction: { _tag: "Dragging", part: h.part, frame } })
-    const motion = Nodes.transitions(Nodes.nodeOf(h.phase.session.spec)).branch
+    const motion = Drag.transitions(h.phase.session.spec).branch
     // While a change plays, its next frame shows the part at the pointer.
     if (branched) {
       yield* play(
@@ -96,18 +109,13 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
     const scope = yield* Scope.fork(live.scope)
     let attached = false
     yield* Effect.gen(function*() {
-      const session = yield* Engine.launch({
-        target: Diagram.draggable(live.diagram, { look: s.look, width: s.width }),
-        model: s.model,
-        scene: s.scene,
-        part: part.value,
-        at: h.from,
-        options: { drag: live.options.drag },
-        built: h.start === s.scene ? h.spec : undefined,
-        drew: () => {
-          live.cost.draws++
-        }
-      }).pipe(Scope.provide(scope), Effect.provideContext(live.services))
+      const target = counted(live, Diagram.draggable(live.diagram, { look: s.look, width: s.width }))
+      // The press's spec, built to test it, when the scene is still the one pressed.
+      const options = { drag: live.options.drag, spec: h.start === s.scene ? h.spec : undefined }
+      const session = yield* Drag.start(target)(s.model, s.scene, part.value, h.from, options).pipe(
+        Scope.provide(scope),
+        Effect.provideContext(live.services)
+      )
       const first = yield* SubscriptionRef.get(session.frame)
       h.phase = { _tag: "Dragging", session, scope, frame: first }
       attached = true
@@ -134,7 +142,7 @@ const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel") =>
       Effect.ensuring(Scope.close(scope, Exit.void))
     )
     yield* set(live, { interaction: IDLE })
-    const motion = Nodes.transitions(Nodes.nodeOf(session.spec)).drop
+    const motion = Drag.transitions(session.spec).drop
     const landed = choice === undefined
       ? undefined
       : yield* Effect.exit(land(live, "model", choice.patch, "user", "do", motion, h.baseVersion))
@@ -170,7 +178,7 @@ const key = <M, E>(live: Live<M, E>, input: Extract<Input, { readonly _tag: "Key
     if (input.key === "Space" || input.key === "Enter") {
       if (h !== undefined) return yield* end(live, h, "drop")
       const part = s.selection[0]
-      const at = part === undefined ? undefined : Memory.grabIn(s.scene, part, Memory.CENTER_GRAB)
+      const at = part === undefined ? undefined : middle(s.scene, part)
       const found = part === undefined || at === undefined ? undefined : pressed(live, s, part, at)
       if (part === undefined || at === undefined || found === undefined) return
       const held: Held<M> = {
@@ -189,7 +197,7 @@ const key = <M, E>(live: Live<M, E>, input: Extract<Input, { readonly _tag: "Key
     if (h !== undefined) {
       const dir = DIRS[input.key]
       if (h.phase._tag === "Dragging" && dir !== undefined) {
-        const to = View.towards(h.phase.session.memory(), h.phase.frame.pointer, dir, input.shift === true)
+        const to = h.phase.session.towards(h.phase.frame.pointer, dir, input.shift === true)
         if (to !== undefined) yield* show(live, h, yield* h.phase.session.move(to))
       }
       // Ignore Home, End, and Tab while a part is held.
@@ -247,7 +255,7 @@ export const handle = <M, E>(live: Live<M, E>, input: Input) =>
       case "Move":
         if (h === undefined) return yield* hover(live, s, input.at)
         if (!ownsPointer(h, input.pointer)) return
-        if (h.phase._tag === "Pressed" && Memory.hyp(input.at, h.from) > SLOP) yield* begin(live, h, s)
+        if (h.phase._tag === "Pressed" && past(input.at, h.from)) yield* begin(live, h, s)
         if (h.phase._tag === "Dragging") yield* show(live, h, yield* h.phase.session.move(input.at))
         return
       case "Up":

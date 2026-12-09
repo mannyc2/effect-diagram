@@ -46,7 +46,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["motion", /^(Motion\.ts|internal\/motion\/[^/]+)$/],
   ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|kit\/[^/]+\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
   ["types", /^(Types\.ts|types\/.+)$/],
-  ["drag", /^(Drag\.ts|internal\/drag\/.+)$/],
+  ["drag", /^(Drag(Testing)?\.ts|internal\/drag\/.+)$/],
   ["board", /^(Board\.ts|ui\/.+|internal\/board\/[^/]+)$/],
   ["agent", /^(Agent\.ts|internal\/agent\/[^/]+)$/],
   ["cli", /^(Cli\.ts|internal\/cli\/[^/]+)$/],
@@ -92,21 +92,17 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
 const KNOWN: Readonly<Record<string, string>> = {
   "LAY-02 board -> testing": "phase 5: ui/testing.ts drives testing/session.ts; the board split takes the session in",
   "LAY-05 board -> doc": "phase 5",
-  "LAY-05 board -> drag": "phase 5",
   "LAY-05 board -> motion":
     "phase 5 seam: a transition's reduced form without the timeline's builder, which Motion.reduced brings for its Timeline overload",
   "LAY-05 board -> render": "phase 5",
   "LAY-05 agent -> core": "phase 5",
   "LAY-05 agent -> doc": "phase 5",
-  "LAY-05 agent -> drag": "phase 5",
   "LAY-05 cli -> doc":
     "phase 5 seam: the line form printed from a model that need not decode, and a fix applied with no check; Data and Patch have only checked forms",
   "LAY-05 testing -> board":
     "phase 5: TestSession makes the headless board (internal/board/board.ts) for its idle latch and its event and frame log; seam: a public Board.make that hands them back",
   "LAY-05 testing -> doc":
-    "phase 5: the laws' models connect their references by each checker fix applied to a document that does not check yet (internal/model/patch.ts); seam: a public plain patch apply",
-  "LAY-05 testing -> drag":
-    "phase 5: the drag fuzzer plays the plain drag core (match, land, view, memory, nodes, engine, catalog) and TestSession finds a part's main mark; seam: a public plain drag core"
+    "phase 5: the laws' models connect their references by each checker fix applied to a document that does not check yet (internal/model/patch.ts); seam: a public plain patch apply"
 }
 
 /** Every TypeScript file under a folder, but dependencies and build output. */

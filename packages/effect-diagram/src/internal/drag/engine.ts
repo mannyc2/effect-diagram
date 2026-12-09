@@ -45,11 +45,41 @@ export const specFor =
 export const grabAt = <M>(diagram: Draggable<M>, scene: Scene.Scene, part: Part.Ref, at: Scene.Point): Memory.Grab =>
   Memory.grabOf(scene, Part.key(part), at, Catalog.hasEnds(diagram.catalog, part.collection))
 
+/** The spec a press at `at` drags (`Drag.specAt`): the grab there, then the drags `specFor` gives that grab. */
+export const specAt = <M>(
+  diagram: Draggable<M>,
+  model: M,
+  scene: Scene.Scene,
+  part: Part.Ref,
+  at: Scene.Point,
+  options?: StartOptions<M>
+): Nodes.Node<M> => specFor(diagram, options, grabAt(diagram, scene, part, at))(model, scene, Part.key(part))
+
+const ENDS: ReadonlyArray<Memory.Grab> = [{ _tag: "End", end: "from" }, { _tag: "End", end: "to" }]
+
+/**
+ * Every state a part's drags reach (`Drag.moves`): a line pressed at each end, as a board grabs it there, any other
+ * part at its centre; each key once, in the keyboard's order.
+ */
+export const moves = <M>(
+  diagram: Draggable<M>,
+  model: M,
+  scene: Scene.Scene,
+  part: Part.Ref,
+  options?: StartOptions<M>
+): ReadonlyArray<Choice> => {
+  const key = Part.key(part)
+  const out = new Map<string, Choice>()
+  for (const press of Catalog.hasEnds(diagram.catalog, part.collection) ? ENDS : [Memory.CENTER_GRAB]) {
+    const spec = specAt(diagram, model, scene, part, Memory.grabIn(scene, key, press) ?? { x: 0, y: 0 }, options)
+    for (const c of Nodes.reach(spec)) if (!out.has(c.key)) out.set(c.key, c)
+  }
+  return [...out.values()]
+}
+
 export interface Started<M> extends Session<M> {
   /** The plain memory, for the feel laws and the engine's tests. */
   readonly memory: () => Memory.Memory<M>
-  /** No render running and none waiting within the current prefetch budget (for `TestSession`). */
-  readonly idle: () => boolean
 }
 
 export interface StartInput<M> {
@@ -59,7 +89,6 @@ export interface StartInput<M> {
   readonly part: Part.Ref
   readonly at: Scene.Point
   readonly options?: StartOptions<M> | undefined
-  readonly built?: Nodes.Node<M> | undefined
   readonly drew?: (() => void) | undefined
 }
 
@@ -72,13 +101,13 @@ const isPriority = <M>(mem: Memory.Memory<M>, job: Land.Job<M>): boolean => {
 
 export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
-    const { at, built, drew, model, options, part, scene, target } = input
+    const { at, drew, model, options, part, scene, target } = input
     const key = Part.key(part)
     const grab = grabAt(target, scene, part, at)
     const respec = specFor(target, options, grab)
     const check = checkOf(target)
-    // `built`: the spec for this press and scene, when the caller made it already (the board, testing the press).
-    const root = built ?? respec(model, scene, key)
+    // The spec for this press and scene, when the caller built it already (a board, testing the press).
+    const root = options?.spec === undefined ? respec(model, scene, key) : Nodes.nodeOf(options.spec)
     let memory = Match.press({ model, scene, part: key, at, root, check, keep: options?.keep, grab })
     const startFrame = View.frame(memory)
     const ref = yield* SubscriptionRef.make(startFrame)
@@ -203,6 +232,7 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
       frame: ref,
       frames: SubscriptionRef.changes(ref),
       move,
+      towards: (from, direction, big) => View.towards(memory, from, direction, big === true),
       drop,
       cancel,
       memory: () => memory,

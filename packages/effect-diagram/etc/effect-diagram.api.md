@@ -130,7 +130,7 @@ declare namespace Agent {
         edit,
         guide,
         instructions,
-        moves
+        moves_2 as moves
     }
 }
 
@@ -750,6 +750,12 @@ const carry: (look: Look_2.Override | undefined, line: (r: Look_2.Rule) => strin
         defs?: Defs;
     } | undefined;
 };
+
+// @public
+interface Case<M> {
+    readonly model: M;
+    readonly scene: Scene_4.Scene;
+}
 
 // @public
 interface Catalog {
@@ -1823,6 +1829,10 @@ declare namespace Drag {
         withBranchTransition,
         generate,
         reach,
+        transitions,
+        mainMarks,
+        specAt,
+        moves,
         valueSpec,
         start
     }
@@ -1858,6 +1868,10 @@ declare namespace Drag_3 {
         withBranchTransition,
         generate,
         reach,
+        transitions,
+        mainMarks,
+        specAt,
+        moves,
         valueSpec,
         start
     }
@@ -1880,6 +1894,15 @@ const draggable: {
     (options?: DrawOptions): <M, E>(self: Diagram_3<M, E>) => Drag_2.Target<M>;
     <M, E>(self: Diagram_3<M, E>, options?: DrawOptions): Drag_2.Target<M>;
 };
+
+declare namespace DragTesting {
+    export {
+        Case,
+        Law,
+        Result_2 as Result,
+        feel
+    }
+}
 
 // @public
 const draw: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions) => Effect.Effect<Drawn, never, Text_3.TextMetrics>;
@@ -2843,6 +2866,11 @@ interface FailOptions {
     // (undocumented)
     readonly span?: Problem_2.Span | undefined;
 }
+
+// @public
+const feel: <M>(target: Drag_2.Target<M>, cases: ReadonlyArray<Case<M>>, options?: {
+    readonly drag?: Drag_2.Override<M> | undefined;
+}) => Effect.Effect<ReadonlyArray<Result_2>, never, Text_3.TextMetrics>;
 
 // @public (undocumented)
 const Field: Schema.Struct<{
@@ -4669,6 +4697,9 @@ declare namespace kit_Tree {
 }
 
 // @public
+type Law = "reach" | "still" | "small" | "follow" | "blend" | "order" | "escape";
+
+// @public
 interface LawOptions {
     readonly drawn?: ((part: Part_2.Ref, model: unknown) => boolean) | undefined;
     readonly look?: Look_2.Look | undefined;
@@ -5136,6 +5167,9 @@ declare namespace Look_5 {
 const lossy: (cx: {
     readonly report: Grammar_2.Report;
 }, message: string, at?: string, span?: Problem_2.Span) => void;
+
+// @public
+const mainMarks: (scene: Scene_4.Scene) => ReadonlyMap<string, Scene_4.Mark>;
 
 // @public
 const make: (code: Problem_3["code"], at: string, message: string, more?: Omit<Partial<Problem_3>, "code" | "at" | "message">) => Problem_3;
@@ -5783,8 +5817,13 @@ const move: {
     (mark: Mark, by: Point): Mark;
 };
 
+// @public
+const moves: <M>(diagram: Draggable<M>) => (model: M, scene: Scene_4.Scene, part: Part_2.Ref, options?: {
+    readonly drag?: Override_2<M> | undefined;
+}) => ReadonlyArray<Choice>;
+
 // @public (undocumented)
-const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text_3.TextMetrics>;
+const moves_2: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text_3.TextMetrics>;
 
 // @public (undocumented)
 const MovesParams: Schema.Struct<{
@@ -7832,6 +7871,15 @@ const responsive_2: (drawings: ReadonlyArray<{
 const rest: <S>(word: string, read: (s: S, rest: string, cx: Grammar_2.Context<S>) => S | void) => Grammar_2.Pattern<S>;
 
 // @public
+interface Result_2 {
+    readonly checked: number;
+    readonly counterexample?: unknown;
+    readonly law: Law;
+    readonly message?: string | undefined;
+    readonly ok: boolean;
+}
+
+// @public
 type Rgba = readonly [r: number, g: number, b: number, a: number];
 
 // @public
@@ -8490,9 +8538,11 @@ interface Session<M> {
     // (undocumented)
     readonly frame: SubscriptionRef.SubscriptionRef<Frame_2>;
     readonly frames: Stream.Stream<Frame_2>;
+    readonly idle: () => boolean;
     readonly move: (at: Scene_4.Point) => Effect.Effect<Frame_2>;
     // (undocumented)
     readonly spec: Spec<M>;
+    readonly towards: (from: Scene_4.Point, direction: Scene_4.Point, big?: boolean) => Scene_4.Point | undefined;
 }
 
 // @public
@@ -8799,6 +8849,11 @@ interface Spec_3 {
     readonly type: string;
 }
 
+// @public
+const specAt: <M>(diagram: Draggable<M>) => (model: M, scene: Scene_4.Scene, part: Part_2.Ref, at: Scene_4.Point, options?: {
+    readonly drag?: Override_2<M> | undefined;
+}) => Spec<M>;
+
 // @public (undocumented)
 const Specification: Schema.Struct<{
     frame: Schema.String;
@@ -8892,6 +8947,7 @@ const start: <M>(target: Target<M>) => (model: M, scene: Scene_4.Scene, part: Pa
 interface StartOptions<M> {
     readonly drag?: Override_2<M> | undefined;
     readonly keep?: number | undefined;
+    readonly spec?: Spec<M> | undefined;
 }
 
 // @public (undocumented)
@@ -9922,6 +9978,12 @@ interface TransitionOptions {
     }> | undefined;
     readonly stagger?: number | undefined;
 }
+
+// @public
+const transitions: <M>(spec: Spec<M>) => {
+    readonly drop?: Motion_3.TransitionOptions;
+    readonly branch?: Motion_3.TransitionOptions;
+};
 
 // @public
 const translate: {

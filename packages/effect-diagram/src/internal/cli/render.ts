@@ -5,6 +5,9 @@
  * - `--to png`, the default: numbered PNG files in a folder, written whole or not at all;
  * - `--to rgba`: raw RGBA on stdout for the user's own pipe, never to a terminal; the answer then goes to stderr;
  * - `--to mp4|webm|mov`: through ffmpeg, found on PATH and never a dependency, with the codec arguments probing chose.
+ *
+ * Every frame goes through a rasterizer, which render finds with `Effect.serviceOption` (PAT-03) and hands to the
+ * frames: without one, it fails at once (`NoRasterizer`), so the command asks its host for none.
  */
 import * as Array from "effect/Array"
 import * as Argument from "effect/cli/Argument"
@@ -29,7 +32,7 @@ import * as String from "effect/String"
 import * as Agent from "../../Agent.ts"
 import * as Frames from "../../Frames.ts"
 import * as Motion from "../../Motion.ts"
-import type * as Png from "../../Png.ts"
+import * as Png from "../../Png.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Text from "../../Text.ts"
 import {
@@ -38,6 +41,7 @@ import {
   messageOf,
   NoEncoder,
   NoFrames,
+  NoRasterizer,
   NotAnimation,
   OutTaken,
   RenderError,
@@ -70,8 +74,8 @@ const CODECS: Readonly<Record<Video, ReadonlyArray<string>>> = {
   mov: ["-f", "mov", "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le"]
 }
 
-/** The frames of an animation, as `Frames.stream` films them. */
-type Film = Stream.Stream<Frames.Still, Png.PngError | Text.FontError, Png.Rasterizer | Text.Fonts>
+/** The frames of an animation, as `Frames.stream` films them through the rasterizer render found. */
+type Film = Stream.Stream<Frames.Still, Png.PngError | Text.FontError, Text.Fonts>
 
 /** What the frames came to: how many, and their size in device pixels. */
 interface Shape {
@@ -168,7 +172,7 @@ const toStdout = /*#__PURE__*/ Effect.fnUntraced(function*(frames: Film) {
  * frame that failed is the failure, and ffmpeg ends with the scope.
  */
 const encode = /*#__PURE__*/ Effect.fnUntraced(function*(
-  bytes: Stream.Stream<Uint8Array, Png.PngError | Text.FontError, Png.Rasterizer | Text.Fonts>,
+  bytes: Stream.Stream<Uint8Array, Png.PngError | Text.FontError, Text.Fonts>,
   staged: string,
   o: { readonly width: number; readonly height: number; readonly fps: number; readonly to: Video }
 ) {
@@ -245,13 +249,19 @@ export const command = () =>
     Effect.fn("effect-diagram/Cli/render")(function*({ input, to, out, fps, scale, background, type }) {
       if (!positive(fps)) return yield* invalid([wrongValue("--fps must be a positive number")])
       if (!positive(scale)) return yield* invalid([wrongValue("--scale must be a positive number")])
+      const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
+      if (Option.isNone(rasterizer)) return yield* new RenderError({ reason: new NoRasterizer() })
       const path = yield* Path.Path
       const { timeline, problems } = MODULE.test(input)
         ? yield* sayAt(input)(fromModule(input))
         : yield* sayAt(input)(fromDiagram(input, Option.getOrUndefined(type)))
       // mp4 holds no alpha: a transparent canvas would come out black.
       const behind = Option.getOrElse(background, () => (to === "mp4" ? "canvas" : "transparent"))
-      const frames = Frames.stream(timeline, { fps, scale, format: to === "png" ? "png" : "rgba", background: behind })
+      const frames = Stream.provideService(
+        Frames.stream(timeline, { fps, scale, format: to === "png" ? "png" : "rgba", background: behind }),
+        Png.Rasterizer,
+        rasterizer.value
+      )
       const answer = (shape: Shape, wrote: string | undefined) => pretty({ problems, to, ...shape, fps, wrote })
       if (to === "rgba") return yield* Console.error(yield* answer(yield* toStdout(frames), undefined))
       const { dir, name } = path.parse(input)

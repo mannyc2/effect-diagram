@@ -12,12 +12,17 @@ bunx effect-diagram draw flow.mmd --png flow.png           # also --svg, --as sc
 bunx effect-diagram render flow.mmd                        # its build, part by part, as PNG frames in flow-frames/
 bunx effect-diagram render flow.mmd --to mp4               # or webm, mov through ffmpeg on PATH; rgba to a pipe
 bunx effect-diagram mcp                                    # the verbs over MCP on stdio
+bunx effect-diagram doctor                                 # what it can do here: PNG, pictures, faces, ffmpeg
 ```
 
 The command is `effect-diagram/Cli`'s, run on `@effect/platform-bun` with every built-in type served, the default
 face measured and embedded, and PNGs through resvg in WASM. It writes a file, or a folder of frames, whole or not at
 all, and logs only on stderr. `render` also films a `.ts` module whose default export is a `Frames.Seekable`; ffmpeg
 is never a dependency. `--devtools[=url]` sends traces to Effect DevTools.
+
+`doctor` says what the command can do where it runs, and exits 0: the types it serves, the config file it read, and
+each optional capability, found or not: PNGs (it draws one, so a missing `@resvg/resvg-wasm` shows), pictures by
+address, faces beyond the default face, and ffmpeg on PATH. `types` says the same four after its list, on stderr.
 
 `--config <file>` (by default `./effect-diagram.config.ts`, when there is one) serves more: its default export is a
 record of layers, a slot each, checked once built. A type or an engine of a name the command serves already is refused

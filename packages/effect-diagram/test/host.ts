@@ -29,6 +29,13 @@ export const host = Layer.mergeAll(
   Diagram.register([flowchart, pie])
 )
 
+/** The same host without a rasterizer, which is optional (PAT-03). */
+export const noPng = Layer.mergeAll(
+  Agent.refs(),
+  Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
+  Diagram.register([flowchart, pie])
+)
+
 /** The host serving a type with drags: flowchart and kanban. */
 export const boards = Layer.merge(host, Diagram.register([flowchart, kanban]))
 

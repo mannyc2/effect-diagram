@@ -5,7 +5,7 @@
 ```ts
 
 import * as Arbitrary from 'effect/Arbitrary';
-import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner';
+import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner';
 import * as CliError from 'effect/cli/CliError';
 import { Codec as Codec_2 } from 'effect/Schema';
 import type * as Combiner from 'effect/Combiner';
@@ -700,11 +700,20 @@ interface Capabilities {
 const capabilities: Effect.Effect<Capabilities>;
 
 // @public
+const capabilities_2: Effect.Effect<ReadonlyArray<Capability_2>, never, ChildProcessSpawner.ChildProcessSpawner>;
+
+// @public
 interface Capability {
     // (undocumented)
     readonly active: boolean;
     // (undocumented)
     readonly id: "png" | "assets";
+}
+
+// @public
+interface Capability_2 {
+    readonly active: boolean;
+    readonly id: "png" | "assets" | "fonts" | "ffmpeg";
 }
 
 // @public (undocumented)
@@ -997,6 +1006,7 @@ const cleanXml: (raw: string) => string;
 
 declare namespace Cli {
     export {
+        capabilities_2 as capabilities,
         BuildFailed,
         Clash,
         ConfigFileError,
@@ -1005,12 +1015,14 @@ declare namespace Cli {
         Missing,
         NoEncoder,
         NoFrames,
+        NoRasterizer,
         NotAConfig,
         NotAnimation,
         NotLoaded,
         OutTaken,
         RenderError,
         ToTerminal,
+        Capability_2 as Capability,
         CliRequirements,
         Config,
         Slot_2 as Slot,
@@ -1039,7 +1051,7 @@ type ClipShape = {
 };
 
 // @public
-type CliRequirements = Agent_2.Requirements | Png_2.Rasterizer | Text_3.Fonts | Text_3.TextMetrics | FileSystem_2.FileSystem | Path_3.Path | Stdio.Stdio | ChildProcessSpawner.ChildProcessSpawner | ConfigImport;
+type CliRequirements = Agent_2.Requirements | Text_3.Fonts | Text_3.TextMetrics | FileSystem_2.FileSystem | Path_3.Path | Stdio.Stdio | ChildProcessSpawner.ChildProcessSpawner | ConfigImport;
 
 // @public
 const closeOwner: <S>(ownerOf: (s: S) => Map<string, string>) => (s: S, cx: Grammar_2.Context<S>) => void;
@@ -6040,6 +6052,10 @@ class NoFrames extends /*#__PURE__*/ NoFrames_base {
 
 // @public
 const nonEmpty: (d?: string) => Schema.String;
+
+// @public
+class NoRasterizer extends /*#__PURE__*/ NoRasterizer_base {
+}
 
 // @public
 class NotAConfig extends /*#__PURE__*/ NotAConfig_base {

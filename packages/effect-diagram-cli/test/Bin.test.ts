@@ -1,6 +1,7 @@
 /**
  * The bin on Bun with its own files: it serves every built-in type (the library's registry, `effect-diagram/Types`),
- * and what it prints on stdout and stderr, and its exit code. Its host logs on stderr.
+ * and what it prints on stdout and stderr, and its exit code. Its host logs on stderr, and keeps the capability it
+ * promises, a rasterizer (PAT-03), which `doctor` tries.
  */
 import { afterAll, describe, expect, it } from "@effect/vitest"
 import * as Cli from "effect-diagram/Cli"
@@ -10,6 +11,8 @@ import * as Command from "effect/cli/Command"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as PlatformError from "effect/PlatformError"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestConsole from "effect/testing/TestConsole"
 import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
@@ -32,11 +35,37 @@ const at = (name: string, text?: string) => {
 describe("bin", () => {
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-  it("serves every built-in type, each once", () => {
-    const served = bin("types").stdout.trim().split("\n").map((line) => line.slice(0, line.indexOf(":")))
+  it("serves every built-in type, each once, and says on stderr what it can do here", () => {
+    const listed = bin("types")
+    const served = listed.stdout.trim().split("\n").map((line) => line.slice(0, line.indexOf(":")))
     expect(served).toEqual(Types.all.map((codec) => codec.diagram.name))
     expect(new Set(served).size).toBe(33)
+    // ffmpeg is wherever PATH has it, or nowhere.
+    expect(listed.stderr).toMatch(
+      /^\npng {5}yes: [^\n]+\nassets {2}no: [^\n]+\nfonts {3}no: [^\n]+\nffmpeg {2}(yes|no): [^\n]+\n$/
+    )
   })
+
+  it("doctor says the types, the config and each capability, a PNG drawn, and exits 0", () => {
+    const told = spawnSync("bun", ["--conditions=@effect-diagram/source", BIN, "doctor"], {
+      cwd: dir,
+      encoding: "utf8"
+    })
+    const lines = told.stdout.trimEnd().split("\n")
+    expect([told.status, told.stderr, lines.map((line) => line.slice(0, 8).trim())]).toEqual([0, "", [
+      "types",
+      "config",
+      "png",
+      "assets",
+      "fonts",
+      "ffmpeg"
+    ]])
+    expect(lines.slice(0, 3)).toEqual([
+      `types   33 served: ${Types.all.map((codec) => codec.diagram.name).join(", ")}`,
+      "config  none: no --config, and no ./effect-diagram.config.ts",
+      "png     yes: draw and diff write PNGs, and render films frames"
+    ])
+  }, 30_000)
 
   it("an answer longer than a pipe holds (64 KiB) reaches stdout whole", () => {
     const answer = bin("guide", "--type", "gantt")
@@ -105,6 +134,22 @@ describe("host", () => {
       const [, logged] = yield* lines(Host.logUnreported(Cause.die(new Error("a bug"))))
       expect(logged.join(" ")).toContain("a bug")
       expect(yield* lines(Host.logUnreported(Cause.interrupt()))).toEqual([[], []])
+    }).pipe(Effect.provide(Host.layer)))
+
+  it.effect("keeps the capability it promises, a rasterizer; it holds no assets and no faces beyond the default", () =>
+    Effect.gen(function*() {
+      const noPrograms = ChildProcessSpawner.make(() =>
+        Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" }))
+      )
+      const listed = yield* Cli.capabilities.pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noPrograms)
+      )
+      expect(listed).toEqual([
+        { id: "png", active: true },
+        { id: "assets", active: false },
+        { id: "fonts", active: false },
+        { id: "ffmpeg", active: false }
+      ])
     }).pipe(Effect.provide(Host.layer)))
 
   it("takes --devtools[=url] out of the arguments, before any --", () => {

@@ -1,7 +1,7 @@
 /**
  * What `Cli` shares with its implementation: what the command needs from its host, the import the host hands in, the
- * config file's slots and their error, render's error, and the shapes the subcommands pass between them. `Cli`
- * re-exports the public ones.
+ * config file's slots and their error, render's error, the capabilities it lists, and the shapes the subcommands pass
+ * between them. `Cli` re-exports the public ones.
  */
 import * as Array from "effect/Array"
 import * as CliError from "effect/cli/CliError"
@@ -9,6 +9,7 @@ import * as Context from "effect/Context"
 import type * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import type * as Layer from "effect/Layer"
+import type * as Option from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Predicate from "effect/Predicate"
@@ -17,7 +18,6 @@ import * as Schema from "effect/Schema"
 import type * as Stdio from "effect/Stdio"
 import * as String from "effect/String"
 import type * as Agent from "../../Agent.ts"
-import type * as Png from "../../Png.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Text from "../../Text.ts"
 
@@ -29,10 +29,12 @@ export class ConfigImport extends /*#__PURE__*/ Context.Service<ConfigImport, (u
   "effect-diagram/Cli/ConfigImport"
 ) {}
 
-/** What the subcommands need: the verbs', files, paths, stdio, a process spawner for ffmpeg, and the import. */
+/**
+ * What the subcommands need: the verbs', files, paths, stdio, a process spawner for ffmpeg, and the import. A
+ * rasterizer is optional (PAT-03): draw and diff find one, and render fails without one (`NoRasterizer`).
+ */
 export type CliRequirements =
   | Agent.Requirements
-  | Png.Rasterizer
   | Text.Fonts
   | Text.TextMetrics
   | FileSystem.FileSystem
@@ -41,10 +43,28 @@ export type CliRequirements =
   | ChildProcessSpawner.ChildProcessSpawner
   | ConfigImport
 
+/**
+ * One of the command's optional capabilities, and whether it is active here: `png`, a rasterizer (`Png.Rasterizer`);
+ * `assets`, pictures by address (`Assets.Assets`); `fonts`, faces beyond the bundled default face (a `Text.Fonts` other
+ * than `Text.fontsBuiltin`); `ffmpeg`, the program on PATH, which only `render --to mp4|webm|mov` runs.
+ */
+export interface Capability {
+  /** Which capability: `png`, `assets`, `fonts` or `ffmpeg`. */
+  readonly id: "png" | "assets" | "fonts" | "ffmpeg"
+  /** Whether the host has it here: the service provided, or the program found on PATH. */
+  readonly active: boolean
+}
+
 /** A config's slots, in the order they are built: each slot is built with the ones before it provided. */
 export const slots = ["fonts", "assets", "rasterizer", "engines", "types"] as const
 /** One of a config's slots: `fonts`, `assets`, `rasterizer`, `engines` or `types`. */
 export type Slot = (typeof slots)[number]
+
+/** The config file the command loaded, and the slots it fills in the order they are built: what `doctor` says. */
+export class Loaded extends /*#__PURE__*/ Context.Service<Loaded, {
+  readonly file: Option.Option<string>
+  readonly slots: ReadonlyArray<Slot>
+}>()("effect-diagram/Cli/Loaded") {}
 
 /** The registries among the slots: a name the host already serves in one is replaced only when the config says so. */
 export type Registry = "types" | "engines"
@@ -197,7 +217,13 @@ export class OutTaken extends /*#__PURE__*/ Schema.TaggedClass<OutTaken>()("OutT
   why: Schema.String
 }) {}
 
-const renderSaid = (r: NoEncoder | EncoderFailed | NoFrames | NotAnimation | ToTerminal | OutTaken): string => {
+/** No rasterizer is provided, and render rasterizes every frame: the message names the layers that provide one. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+export class NoRasterizer extends /*#__PURE__*/ Schema.TaggedClass<NoRasterizer>()("NoRasterizer", {}) {}
+
+const renderSaid = (
+  r: NoEncoder | EncoderFailed | NoFrames | NotAnimation | ToTerminal | OutTaken | NoRasterizer
+): string => {
   switch (r._tag) {
     case "NoEncoder":
       return `${r.program} is not on PATH: install ${r.program}, or write PNG frames with --to png`
@@ -213,13 +239,27 @@ const renderSaid = (r: NoEncoder | EncoderFailed | NoFrames | NotAnimation | ToT
       return "--to rgba writes raw frames for a pipe, and stdout is a terminal: pipe it into a program, or use --to png"
     case "OutTaken":
       return `${r.path} ${r.why}`
+    case "NoRasterizer":
+      return "no rasterizer to film frames with: provide Png.layerWasm, Png.layerWasmPool or Png.layerNative " +
+        "(a config's rasterizer slot holds one)"
   }
 }
 
-/** Rendering failed: no encoder, the encoder failed, no frames, no animation in a module, or nowhere to write. */
+/**
+ * Rendering failed: no rasterizer, no encoder, the encoder failed, no frames, no animation in a module, or nowhere to
+ * write.
+ */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class RenderError extends /*#__PURE__*/ Schema.TaggedError<RenderError>()("RenderError", {
-  reason: /*#__PURE__*/ Schema.Union([NoEncoder, EncoderFailed, NoFrames, NotAnimation, ToTerminal, OutTaken])
+  reason: /*#__PURE__*/ Schema.Union([
+    NoEncoder,
+    EncoderFailed,
+    NoFrames,
+    NotAnimation,
+    ToTerminal,
+    OutTaken,
+    NoRasterizer
+  ])
 }) {
   override get message(): string {
     return oneLine(renderSaid(this.reason))

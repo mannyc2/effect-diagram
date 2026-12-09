@@ -47,13 +47,16 @@ export const guide: Guide = {
         section("inspect", "Types, parts and pictures"),
         text(
           "inspect-what",
-          "`effect-diagram types` lists the types it draws, with what each is for. `draw --as parts` gives each " +
-            "part's pointer, role, label and box, and `draw --png` writes the picture to look at."
+          "`effect-diagram types` lists the types it draws, with what each is for, then says on stderr what the " +
+            "command can do here: PNGs, pictures by address, faces beyond the default and ffmpeg, each found or not. " +
+            "`effect-diagram doctor` says the same with the config file it read, and tries the rasterizer on one " +
+            "pixel. `draw --as parts` gives each part's pointer, role, label and box, and `draw --png` writes the " +
+            "picture to look at."
         ),
         code(
           "inspect-commands",
           "sh",
-          "effect-diagram types\neffect-diagram draw box.mmd --as parts\neffect-diagram draw box.mmd --png box.png --width 390"
+          "effect-diagram types\neffect-diagram doctor\neffect-diagram draw box.mmd --as parts\neffect-diagram draw box.mmd --png box.png --width 390"
         ),
         shows("box-model", "cli-types-marks-look"),
         section("words", "What a screen reader hears"),

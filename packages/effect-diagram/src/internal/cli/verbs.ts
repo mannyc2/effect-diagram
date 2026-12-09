@@ -1,7 +1,7 @@
 /**
  * The verbs as subcommands: a verb's Schema as arguments and flags, its answer as JSON on stdout, and what the CLI
- * adds (`check --fix`, `draw --png`, `edit --write`, `diff --png`); then `mcp` and `types`. A subcommand's failure is
- * said in one line at its edge (`sayAt`).
+ * adds (`check --fix`, `draw --png`, `edit --write`, `diff --png`); then `mcp` and `types`, which says on stderr what
+ * the command can do here. A subcommand's failure is said in one line at its edge (`sayAt`).
  */
 import * as Array from "effect/Array"
 import * as Argument from "effect/cli/Argument"
@@ -23,6 +23,7 @@ import type * as Problem from "../../Problem.ts"
 // LAY-05 cli -> doc: applying a fix without checking the model it lands in has no public form yet.
 import * as PlainPatch from "../model/patch.ts"
 import { collect, type FieldEntry, flagOf, formatAnswer, some } from "./args.ts"
+import { capabilities, rows } from "./capabilities.ts"
 import type { After, CliRequirements, Errors, Given, Read } from "./cliTypes.ts"
 import { beside, typeOf, writeBack, writePicture, writeSkill } from "./files.ts"
 import { invalid, refuse, sayAt, wrongValue } from "./said.ts"
@@ -219,7 +220,10 @@ export const mcp = () =>
     }, sayAt(undefined))
   ).pipe(Command.withDescription("Serves the verbs over MCP on stdio, for an agent to add as a server."))
 
-/** `types`: the types served, and the Agent Skill for them. */
+/**
+ * `types`: the types served on stdout, a line each, and the Agent Skill for them; then, on stderr, what the command can
+ * do here, so the list stays the answer a script reads.
+ */
 export const types = () =>
   Command.make(
     "types",
@@ -228,5 +232,10 @@ export const types = () =>
       const served = Array.map(yield* Diagram.Types, typeOf)
       yield* Console.log(Array.join(Array.map(served, (d) => `${d.name}: ${d.guide.use}`), "\n"))
       if (Option.isSome(skill)) yield* writeSkill(skill.value, served)
+      yield* Console.error(`\n${Array.join(rows(yield* capabilities), "\n")}`)
     }, sayAt(undefined))
-  ).pipe(Command.withDescription("Lists the types served, and writes the Agent Skill for them."))
+  ).pipe(
+    Command.withDescription(
+      "Lists the types served, and writes the Agent Skill for them; then says on stderr what the command can do here."
+    )
+  )

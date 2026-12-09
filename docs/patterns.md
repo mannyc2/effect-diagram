@@ -11,7 +11,7 @@ phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule sti
 | ------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics (today); review                                      |
 | PAT-02 | The command's configuration is a file of layers, checked after it is built    | the config tests (`CliConfig.test.ts`)                                       |
-| PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | the agent's tests (`Agent.capabilities`); the command's (plan phase 5)       |
+| PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | the agent's tests (`Agent.capabilities`); the command's (`Cli.capabilities`) |
 | PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset, per cleaned group (plan phases 3 to 5) |
 | PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                          |
 | PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal` (today); review                                    |
@@ -81,6 +81,12 @@ MUST look the service up with `Effect.serviceOption` and fall back or report, no
 a missing-service defect. Because `serviceOption` hides the requirement from the type, each host that offers optional
 services (the agent, the command) MUST list which ones it found, and a test MUST fail if a capability it promises is
 missing.
+
+The agent's list is `Agent.capabilities`, which its MCP instructions put in words. The command's is `Cli.capabilities`:
+the agent's two, faces beyond the default face, and ffmpeg, a program looked for on PATH and never required.
+`effect-diagram types` says it on stderr after its list, and `doctor` with the types served and the config read, after
+trying a rasterizer on one pixel. Render needs a rasterizer for every frame: it looks one up the same way and fails
+with `NoRasterizer` without one, so the command asks its host for none. The bin's host test holds it to its rasterizer.
 
 ```ts
 const rasterizer = yield * Effect.serviceOption(Png.Rasterizer)

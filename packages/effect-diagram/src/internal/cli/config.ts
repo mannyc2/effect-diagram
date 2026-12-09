@@ -4,7 +4,7 @@
  * slots before it, then checked against what it promises: a service slot must hold its service, and a registry slot
  * its registry (a `Context.Reference` reads as its default when nothing stored it, so only `getOrUndefined` tells). A
  * registry slot may not take a name the host already serves unless `override` names it. What the slots built shadows
- * the host's services, a registry merged over the host's own (PAT-14).
+ * the host's services, a registry merged over the host's own (PAT-14), beside `Loaded`: the file read and its slots.
  */
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -30,6 +30,7 @@ import {
   type Config,
   ConfigFileError,
   ConfigImport,
+  Loaded,
   Missing,
   NotAConfig,
   NotLoaded,
@@ -177,27 +178,31 @@ const buildSlot = /*#__PURE__*/ Effect.fnUntraced(
   }
 )
 
-/** A config file's slots as one layer, built in order and checked. */
+/** A config file's slots as one layer, built in order and checked, with `Loaded` saying which it fills. */
 const load = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
   const [path, importer] = [yield* Path.Path, yield* ConfigImport]
   const notLoaded = (cause: unknown) => new ConfigFileError({ file, reason: new NotLoaded({ cause }) })
   const url = yield* Effect.mapError(path.toFileUrl(path.resolve(file)), notLoaded)
   const mod = yield* Effect.tryPromise({ try: () => importer(url.href), catch: notLoaded })
   const config = yield* configOf(file, mod)
-  return Layer.effectContext(
-    Effect.reduce(
-      slots,
-      () => Context.empty(),
-      (ctx: Context.Context<never>, slot) => buildSlot(file, config, ctx, slot)
-    )
+  const filled = Array.filter(slots, (slot) => config[slot] !== undefined)
+  return Layer.merge(
+    Layer.effectContext(
+      Effect.reduce(
+        slots,
+        () => Context.empty(),
+        (ctx: Context.Context<never>, slot) => buildSlot(file, config, ctx, slot)
+      )
+    ),
+    Layer.succeed(Loaded, Loaded.of({ file: Option.some(file), slots: filled }))
   )
 })
 
 /**
  * The config's layer: the file `--config` names, else `./effect-diagram.config.ts` when it exists, else nothing. What
- * it builds is provided over the host's services, to every subcommand.
+ * it builds is provided over the host's services, to every subcommand, with `Loaded`.
  */
-export const layer = (given: Option.Option<string>): Layer.Layer<never, ConfigFileError, CliRequirements> =>
+export const layer = (given: Option.Option<string>): Layer.Layer<Loaded, ConfigFileError, CliRequirements> =>
   Layer.unwrap(Effect.gen(function*() {
     if (Option.isSome(given)) return yield* load(given.value)
     const fs = yield* FileSystem.FileSystem
@@ -205,5 +210,5 @@ export const layer = (given: Option.Option<string>): Layer.Layer<never, ConfigFi
       fs.exists(DEFAULT),
       (cause) => new ConfigFileError({ file: DEFAULT, reason: new NotLoaded({ cause }) })
     )
-    return there ? yield* load(DEFAULT) : Layer.empty
+    return there ? yield* load(DEFAULT) : Layer.succeed(Loaded, Loaded.of({ file: Option.none(), slots: [] }))
   }))

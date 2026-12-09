@@ -1,5 +1,5 @@
 /**
- * What the command's tests run it on: real files, a terminal 100 columns wide, no processes to spawn, the modules the
+ * What the command's tests run it on: real files, a terminal 100 columns wide, no program to spawn, the modules the
  * test hands in by URL, and the command's own output layer; and `run`, which catches what it prints.
  */
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
@@ -11,6 +11,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import * as PlatformError from "effect/PlatformError"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Stdio from "effect/Stdio"
 import * as Terminal from "effect/Terminal"
@@ -41,6 +42,11 @@ export const modules = () => {
   }
 }
 
+/** A spawner on a PATH with no programs: every spawn fails as a missing program does. */
+export const nothingOnPath = ChildProcessSpawner.make(() =>
+  Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" }))
+)
+
 /** The command's environment, less the agent's services (the tests' `host`). */
 export const environment = (importer: (url: string) => Promise<unknown>) =>
   Layer.mergeAll(
@@ -48,7 +54,7 @@ export const environment = (importer: (url: string) => Promise<unknown>) =>
     Path.layer,
     Stdio.layerTest({}),
     Layer.succeed(Terminal.Terminal, terminal),
-    Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, ChildProcessSpawner.make(() => Effect.die("unused"))),
+    Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, nothingOnPath),
     Layer.succeed(Cli.ConfigImport, importer),
     Cli.layerOutput
   )

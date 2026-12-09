@@ -1,11 +1,14 @@
 /**
  * Cli's render: an animation's frames as PNG files in a folder, raw RGBA on stdout, or a video through ffmpeg. ffmpeg
- * is a fake spawner here: what it is asked to run, and the bytes piped into it, a W × H × 4 block a frame.
+ * is a fake spawner here: what it is asked to run, and the bytes piped into it, a W × H × 4 block a frame. Without a
+ * rasterizer, which is optional, render fails before it reads anything.
  */
 import { expect, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
 import type * as Frames from "effect-diagram/Frames"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as PlatformError from "effect/PlatformError"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -16,7 +19,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { environment, modules, run } from "./cliHost.ts"
-import { host, isPng, sizeOf } from "./host.ts"
+import { host, isPng, noPng, sizeOf } from "./host.ts"
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cli-render-"))
 const at = (name: string, text?: string) => {
@@ -228,5 +231,28 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       ]])
       expect((yield* run("render", flow, "--scale", "-1")).exit._tag).toBe("Failure")
       expect(fs.existsSync(at("bad-frames"))).toBe(false)
+    }))
+})
+
+layer(Layer.merge(noPng, environment(imports.importer)))("Cli render without a rasterizer", (it) => {
+  it.effect("fails with NoRasterizer, one line naming the layers to provide, before it reads or writes anything", () =>
+    Effect.gen(function*() {
+      const flow = at("unrasterized.mmd", FLOW)
+      for (const to of ["png", "rgba", "mp4"]) {
+        const failed = yield* run("render", flow, "--to", to, ...SMALL)
+        expect([failed.exit._tag, failed.printed, failed.said]).toEqual(["Failure", "", [
+          "effect-diagram: no rasterizer to film frames with: provide Png.layerWasm, Png.layerWasmPool or Png.layerNative (a config's rasterizer slot holds one)"
+        ]])
+        const error = Exit.isFailure(failed.exit) ? Cause.squash(failed.exit.cause) : undefined
+        expect(error).toMatchObject({ cause: { _tag: "RenderError", reason: { _tag: "NoRasterizer" } } })
+      }
+      // Not even a missing input is read first.
+      const missing = yield* run("render", at("nowhere.mmd"), ...SMALL)
+      expect(missing.said).toEqual([expect.stringContaining("no rasterizer to film frames with")])
+      expect([fs.existsSync(at("unrasterized-frames")), fs.existsSync(at("unrasterized.mp4")), staged()]).toEqual([
+        false,
+        false,
+        []
+      ])
     }))
 })

@@ -48,10 +48,11 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli config", (it) => {
       const file = config("quadrant.ts", exporting({ types: Diagram.register([quadrant]) } satisfies Cli.Config))
       expect(names((yield* run("types")).printed)).toEqual(["flowchart", "pie"])
       const served = yield* run("--config", file, "types")
+      // On stderr, only what the command can do here.
       expect([served.exit._tag, names(served.printed), served.said]).toEqual([
         "Success",
         ["flowchart", "pie", "quadrantChart"],
-        []
+        [expect.stringMatching(/^\npng {5}yes: /)]
       ])
       // The shared flag goes after the subcommand too.
       expect(names((yield* run("types", "--config", file)).printed)).toEqual(["flowchart", "pie", "quadrantChart"])

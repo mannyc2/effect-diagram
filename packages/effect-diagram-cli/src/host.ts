@@ -2,6 +2,10 @@
  * The bin's host: the command (`effect-diagram/Cli`) on Bun, serving every type (`effect-diagram/Types`), with the
  * default face measured and embedded in its SVG files and PNGs, PNGs through resvg in WASM, modules imported by Bun,
  * and every log line on stderr, so a warning never lands in an answer on stdout or in the MCP stream.
+ *
+ * Of the command's optional capabilities (`Cli.capabilities`, which `effect-diagram doctor` says), it promises `png`:
+ * the rasterizer, which reads `@resvg/resvg-wasm`, an optional peer dependency, on the first PNG. It holds no assets and
+ * no faces beyond the default face, which a config file adds, and finds ffmpeg where PATH has it.
  */
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Agent from "effect-diagram/Agent"
@@ -18,8 +22,14 @@ import * as Option from "effect/Option"
 import * as Runtime from "effect/Runtime"
 import * as String from "effect/String"
 
-/** What the command runs on: the verbs' services, the platform's, the import, the output, and logs on stderr. */
-export const layer: Layer.Layer<Cli.CliRequirements | BunServices.BunServices, Png.PngError> = /*#__PURE__*/ Layer
+/**
+ * What the command runs on: the verbs' services, a rasterizer, the platform's, the import, the output, and logs on
+ * stderr.
+ */
+export const layer: Layer.Layer<
+  Cli.CliRequirements | Png.Rasterizer | BunServices.BunServices,
+  Png.PngError
+> = /*#__PURE__*/ Layer
   .mergeAll(
     /*#__PURE__*/ Agent.refs(),
     /*#__PURE__*/ Text.layerTables.pipe(/*#__PURE__*/ Layer.provideMerge(Text.layerFontsBuiltin)),

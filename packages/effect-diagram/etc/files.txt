@@ -98,6 +98,8 @@ dist/internal/board/rebase.d.ts
 dist/internal/board/rebase.js
 dist/internal/cli/args.d.ts
 dist/internal/cli/args.js
+dist/internal/cli/capabilities.d.ts
+dist/internal/cli/capabilities.js
 dist/internal/cli/cliTypes.d.ts
 dist/internal/cli/cliTypes.js
 dist/internal/cli/config.d.ts

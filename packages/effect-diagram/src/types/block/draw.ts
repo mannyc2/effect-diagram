@@ -16,6 +16,7 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted, describeList } from "../../kit/Draw.ts"
@@ -89,7 +90,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     const group = inside(b, key)
     const list = kids.get(group ?? "") ?? kids.set(group ?? "", []).get(group ?? "")
     const fill = b.points === undefined && !KEEP.includes(b.shape)
-    list?.push(Cells.item(key, b.kind === "group", fill, Math.max(1, Math.min(b.span ?? 1, 1000))))
+    list?.push(Cells.item(key, b.kind === "group", fill, Number.clamp(b.span ?? 1, { minimum: 1, maximum: 1000 })))
     if (b.kind === "space") return
     if (b.id === undefined) return Kit.omit(problems, `/${key}`, `a ${b.kind ?? "block"} without an id is not drawn`)
     const part = { key, id: b.id, element: b }

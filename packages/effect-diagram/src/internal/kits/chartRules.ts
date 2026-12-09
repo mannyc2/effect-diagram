@@ -4,6 +4,7 @@
  * applied to the marks they name.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Layout from "../../Layout.ts"
 import * as Problem from "../../Problem.ts"
@@ -78,7 +79,7 @@ export const rules = (
     of: <T extends Layout.Tag>(tag: T) =>
       Array.filter(all, (r): r is Extract<Layout.Rule, { readonly _tag: T }> => r._tag === tag),
     hold: (r: Layout.Rule, v: number, [lo, hi]: readonly [number, number]) => {
-      const h = Math.min(hi, Math.max(lo, v))
+      const h = Number.clamp(v, { minimum: lo, maximum: hi })
       if (h !== v) unmet(r, `${v} is held to ${h}`)
       return h
     }

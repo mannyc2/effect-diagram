@@ -3,6 +3,7 @@
  * indented outlines along TB/BT. Honours Order, Port and Size; the composer adds Group, the drawing Nudge.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import { K } from "../geom.ts"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
@@ -33,7 +34,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
       const port = ports.get(`${graph.edges[P.v(via, i)]?.id}\u0000from`)
       const [px, py] = port === undefined ? [0, 0] : P.sideVector(port, graph.direction)
       const along = px * fx + py * fy
-      side[i] = along !== 0 ? Math.sign(along) : p < 0 ? 1 : P.v(side, p)
+      side[i] = along !== 0 ? Number.sign(along) : p < 0 ? 1 : P.v(side, p)
       depth[i] = p < 0 ? 0 : P.v(depth, p) + 1
       stack.push(...[...(kids[i] ?? [])].reverse())
     }

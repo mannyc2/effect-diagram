@@ -217,6 +217,7 @@
         "effecttsgo/new-promise": "error",
         "effecttsgo/node-builtin-import": "error",
         "effecttsgo/prefer-effect-array": "error",
+        "effecttsgo/prefer-effect-number": "error",
         "effecttsgo/prefer-effect-record": "error",
         "effecttsgo/prefer-effect-string": "error",
         "effecttsgo/process-env": "error",

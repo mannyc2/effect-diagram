@@ -9,6 +9,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
 import * as M from "../../kit/Model.ts"
 import * as Part from "../../Part.ts"
@@ -26,7 +27,7 @@ export const Field = /*#__PURE__*/ (() =>
 const rowLimit = /*#__PURE__*/ Schema.makeFilter((
   m: { readonly fields: ReadonlyArray<{ readonly bits: number }>; readonly bitsPerRow?: number }
 ) =>
-  Array.reduce(m.fields, 0, (s, f) => s + f.bits) <= MAX_ROWS * (m.bitsPerRow ?? 32) ||
+  Number.sumAll(Array.map(m.fields, (f) => f.bits)) <= MAX_ROWS * (m.bitsPerRow ?? 32) ||
   `the packet takes more than ${MAX_ROWS} rows: make rows wider, or split it in two`
 )
 

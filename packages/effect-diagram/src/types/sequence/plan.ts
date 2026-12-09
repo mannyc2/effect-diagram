@@ -3,6 +3,7 @@
  * px), the sizes and type scale both use, and how steps are keyed and walked. Plain; type-only model imports.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import { fontOf } from "../../kit/Draw.ts"
@@ -168,7 +169,7 @@ export const numbering = (model: Sequence, keys: ReadonlyArray<string>) => {
       if (num.visible || model.options?.numbered === true) {
         of.set(i, { number: globalThis.String(num.current), by: num.visible ? num.by : undefined })
       }
-      num = { ...num, current: Math.round((num.current + num.step) * 100) / 100, used: num.used || num.visible }
+      num = { ...num, current: Number.round(num.current + num.step, 2), used: num.used || num.visible }
     }
   })
   done()

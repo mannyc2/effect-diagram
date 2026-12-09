@@ -13,6 +13,7 @@
  */
 import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Number from "effect/Number"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -71,7 +72,7 @@ export const Id: Schema.String = /*#__PURE__*/ Schema.String.check(
 /** A branded part key (`collection/id`). */
 export const PartKey = /*#__PURE__*/ Schema.String.check(
   /*#__PURE__*/ Schema.makeFilter((s) =>
-    Option.exists(String.indexOf(s, "/"), (slash) => slash > 0) ? undefined : "expected collection/id"
+    Option.exists(String.indexOf(s, "/"), Number.isGreaterThan(0)) ? undefined : "expected collection/id"
   )
 ).pipe(/*#__PURE__*/ Schema.brand("PartKey")).annotate({ identifier: "PartKey" })
 
@@ -239,7 +240,7 @@ export const key = (ref: Ref): string => `${ref.collection}/${ref.id}`
 export const fromKey = (key: string): Option.Option<Ref> =>
   pipe(
     String.indexOf(key, "/"),
-    Option.filter((slash) => slash > 0),
+    Option.filter(Number.isGreaterThan(0)),
     Option.map((slash) => ({
       collection: String.slice(key, 0, slash),
       // Strip only trailing mark suffixes (`#label`, `#head0`, `#bit-1`, `#0.1.2`), never bare `#` (`C#`), edge
@@ -309,7 +310,7 @@ export const toIdPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointe
     onNone: (): Array<string> => [],
     onSome: (coll) => Keys.keysOf(Keys.elementsOf(model, head), coll)
   })
-  const tok = Keys.isIndex(token) && !keys.includes(token) ? Keys.tokensOf(keys)[Number(token)] : undefined
+  const tok = Keys.isIndex(token) && !keys.includes(token) ? Keys.tokensOf(keys)[globalThis.Number(token)] : undefined
   return tok === undefined ? pointer : Keys.pointer([head, tok, ...rest])
 }
 
@@ -325,7 +326,7 @@ export const fromPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointe
   const coll = Array.findFirst(colls, (c) => c.key === collection)
   if (slot === undefined || Option.isNone(coll) || !Keys.isIndex(slot)) return Option.none()
   const keys = Keys.keysOf(Keys.elementsOf(model, collection), coll.value)
-  return Option.map(Array.get(keys, Number(slot)), (id) => ({ collection, id }))
+  return Option.map(Array.get(keys, globalThis.Number(slot)), (id) => ({ collection, id }))
 }
 
 /** The roles a scene's marks play (`Scene.Role`), which a selector's `role` names. */

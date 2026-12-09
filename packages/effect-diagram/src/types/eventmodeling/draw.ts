@@ -22,6 +22,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -72,7 +73,7 @@ const resolve = (model: EventModeling) => {
     }
     return key
   })
-  lanes.sort((a, b) => a.group - b.group || Number(b.own) - Number(a.own))
+  lanes.sort((a, b) => a.group - b.group || globalThis.Number(b.own) - globalThis.Number(a.own))
   const laneOf = Array.map(keyOf, (k) => Option.getOrElse(Array.findFirstIndex(lanes, (l) => l.key === k), () => -1))
   const [arrows, later]: [Array<readonly [number, number]>, Array<readonly [number, number]>] = [[], []]
   const join = (j: number, i: number) => Array.some(arrows, ([a, b]) => a === j && b === i) || arrows.push([j, i])
@@ -157,7 +158,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const most = Math.min(3 * grid, rest / 3 / Math.max(1, lanes.length - 1))
   const step = most < grid ? 0 : most
   const fits = room === undefined ? 16 * em : rest - (lanes.length - 1) * step
-  const W = Math.max(6 * em, Math.min(2 * m.label.wrap * em, fits))
+  const W = Number.clamp(fits, { minimum: 6 * em, maximum: Math.max(6 * em, 2 * m.label.wrap * em) })
   // Wide: each card as wide as its words, from 6 to 12 em; narrow: all the room's.
   const shown = Array.map(frames, (f) => {
     const { name, block, said, caption, c, n, d, across } = texts(model, f, measure, fonts)
@@ -184,8 +185,8 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const items: Array<Track.Item> = []
   const labels = Array.map(lanes, (l) => measure(l.name, fonts.lane, stacked ? W : undefined))
   const [lw, heads] = [
-    Math.max(0, ...Array.map(labels, (l) => l.box.width)) + 2 * px,
-    Array.reduce(labels, 0, (a, l) => a + l.box.height)
+    Math.max(0, Number.ReducerMax.combineAll(Array.map(labels, (l) => l.box.width))) + 2 * px,
+    Number.sumAll(Array.map(labels, (l) => l.box.height))
   ]
   const after = (on: string) => ({ on, side: "after" as const })
   // Wide: each lane named at its left; narrow: the names over the cards, as wide, stepped in as the cards are.
@@ -231,7 +232,10 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
       return
     }
     const [x, y] = at(`lanes/${k}`)
-    const h = Math.max(l.box.height + 2 * py, ...Array.map(shown, (s, i) => (laneOf[i] === k ? s.height : 0)))
+    const h = Math.max(
+      l.box.height + 2 * py,
+      Number.ReducerMax.combineAll(Array.map(shown, (s, i) => (laneOf[i] === k ? s.height : 0)))
+    )
     const lane: D.Box = [x - grid, y - grid, width + 2 * grid, h + 2 * grid]
     behind.push(D.rect(`lanes/${k}`, "lane", undefined, lane, { fill: "subtle" }, m.radius.group))
     marks.push(K.text(`lanes/${k}/name`, undefined, "label", l, [x + px, y + py], "text2"))
@@ -328,7 +332,8 @@ const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
   ]
   const [title] = K.heading(measure, m, model.title, [margin, room], [])
   const [{ lanes, laneOf }, keys] = [resolve(model), Part.keysOf(model.frames, { key: "frames", id: "id" })]
-  const lw = Math.max(0, ...Array.map(lanes, (l) => measure(l.name, fonts.lane).box.width)) + 6 * grid
+  const lw = Math.max(0, Number.ReducerMax.combineAll(Array.map(lanes, (l) => measure(l.name, fonts.lane).box.width))) +
+    6 * grid
   const items = [
     ...Array.map(lanes, (_, k): Track.Item => ({
       id: `lanes/${k}`,
@@ -355,7 +360,7 @@ const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
   ]
   // As the scene rounds it.
   const width = Math.ceil(Math.max(solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin)
-  return { width, smallestText: sizes.length === 0 ? 0 : Math.min(...sizes) }
+  return { width, smallestText: sizes.length === 0 ? 0 : Number.ReducerMin.combineAll(sizes) }
 }
 
 /** Across, then down; neither has anything to tighten. */

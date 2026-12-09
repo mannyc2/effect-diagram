@@ -4,6 +4,7 @@
  * crossings, routes restyled, and ends drawn back.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -83,22 +84,34 @@ export const sizeOf = (subs: ReadonlyArray<SubPath>) => {
     const p = flatten(sub.points)
     const xs = Array.filter(p, (_, i) => i % 2 === 0)
     const ys = Array.filter(p, (_, i) => i % 2 === 1)
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    const [x0, x1, y0, y1] = [
+      Number.ReducerMin.combineAll(xs),
+      Number.ReducerMax.combineAll(xs),
+      Number.ReducerMin.combineAll(ys),
+      Number.ReducerMax.combineAll(ys)
+    ]
     if (y1 <= 0.4) t = Math.max(t, y1 + 0.03)
     else if (y0 >= 0.6) b = Math.min(b, y0 - 0.03)
     else if (x1 <= 0.4) l = Math.max(l, x1 + 0.03)
     else if (x0 >= 0.6) r = Math.min(r, x0 - 0.03)
   }
   const across = (at: number) => crossings(outline, at)
-  const span = (at: number) => Math.max(0, ...across(at)) - Math.min(1, ...across(at))
+  const span = (at: number) =>
+    Math.max(0, Number.ReducerMax.combineAll(across(at))) - Math.min(1, Number.ReducerMin.combineAll(across(at)))
   const apex = subs.length === 1 && closed && Math.min(span(0.02), span(0.98)) < 0.2
   const [cx, cy] = [(l + r) / 2, apex ? centroid(outline)[1] : (t + b) / 2]
   // Half the room across at a height: to the nearest crossing on each side; an open outline is open on the far side.
   const room = (at: number) => {
     const xs = across(at)
-    const left = Math.min(...Array.map(Array.filter(xs, (x) => x <= cx), (x) => cx - x), closed ? Infinity : 0.5)
-    const right = Math.min(...Array.map(Array.filter(xs, (x) => x >= cx), (x) => x - cx), closed ? Infinity : 0.5)
-    return Number.isFinite(left) && Number.isFinite(right) ? Math.min(left, right) : 0
+    const left = Math.min(
+      Number.ReducerMin.combineAll(Array.map(Array.filter(xs, Number.isLessThanOrEqualTo(cx)), (x) => cx - x)),
+      closed ? Infinity : 0.5
+    )
+    const right = Math.min(
+      Number.ReducerMin.combineAll(Array.map(Array.filter(xs, Number.isGreaterThanOrEqualTo(cx)), (x) => x - cx)),
+      closed ? Infinity : 0.5
+    )
+    return globalThis.Number.isFinite(left) && globalThis.Number.isFinite(right) ? Math.min(left, right) : 0
   }
   let [bx, by] = [(r - l) / 2, (b - t) / 2]
   let best = 0

@@ -7,9 +7,9 @@
  */
 import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
-import * as String from "effect/String"
 import * as Problem from "./Problem.ts"
 import * as Time from "./Time.ts"
 
@@ -26,7 +26,9 @@ export interface Scale {
 
 const [LABEL_GAP, TICKS] = [8, 10]
 
-const toNum = (v: number | string): number => (typeof v === "number" ? v : String.trim(v) === "" ? NaN : Number(v))
+const toNum = (
+  v: number | string
+): number => (typeof v === "number" ? v : Option.getOrElse(Number.parse(v), () => NaN))
 const logStart = (lo: number, hi: number): number => (lo > 0 ? lo : hi > 1 ? 1 : hi > 0 ? hi / 10 : 1)
 
 /** The integers from `a` to `b`; none when `b` is less (where `Array.range` gives `[a]`). */
@@ -34,7 +36,7 @@ const upTo = (a: number, b: number): ReadonlyArray<number> => (b < a ? [] : Arra
 
 /** The domain's finite numbers as `[lo, hi]`, turned round when the first comes after the last; `[0, 1]` without any. */
 const numbers = (domain: ReadonlyArray<number | string>): readonly [number, number] => {
-  const finite = Array.filter(Array.map(domain, toNum), Number.isFinite)
+  const finite = Array.filter(Array.map(domain, toNum), globalThis.Number.isFinite)
   if (!Array.isReadonlyArrayNonEmpty(finite)) return [0, 1]
   const [lo, hi] = [Array.min(finite, Order.Number), Array.max(finite, Order.Number)]
   return Array.headNonEmpty(finite) > Array.lastNonEmpty(finite) ? [hi, lo] : [lo, hi]
@@ -72,7 +74,7 @@ export const make = (options: {
   const { domain, kind, padding = 0, range } = options
   const [r0, r1] = range
   if (kind === "band" || kind === "point") {
-    const pad = Number.isFinite(padding) ? Math.min(Math.max(padding, 0), 1 - 1e-9) : 0
+    const pad = globalThis.Number.isFinite(padding) ? Number.clamp(padding, { minimum: 0, maximum: 1 - 1e-9 }) : 0
     const firsts = distinct(domain)
     const uniq = Array.fromIterable(firsts.values())
     const index = new Map(Array.map(Array.fromIterable(firsts.keys()), (k, i) => [k, i] as const))
@@ -93,7 +95,7 @@ export const make = (options: {
   const [minD, maxD] = d0 <= d1 ? [d0, d1] : [d1, d0]
   const lmin = logStart(minD, maxD)
   const xform = kind === "log"
-    ? (x: number) => (Number.isNaN(x) ? NaN : Math.log10(minD <= 0 ? Math.max(x, lmin) : x > 0 ? x : lmin))
+    ? (x: number) => (globalThis.Number.isNaN(x) ? NaN : Math.log10(minD <= 0 ? Math.max(x, lmin) : x > 0 ? x : lmin))
     : (x: number) => x
   const [a, b, mid] = [xform(d0), xform(d1), (r0 + r1) / 2]
   return {
@@ -103,7 +105,7 @@ export const make = (options: {
     bandwidth: 0,
     map: (v) => {
       const x = toNum(v)
-      return b === a ? (Number.isNaN(x) ? NaN : mid) : r0 + ((xform(x) - a) / (b - a)) * (r1 - r0)
+      return b === a ? (globalThis.Number.isNaN(x) ? NaN : mid) : r0 + ((xform(x) - a) / (b - a)) * (r1 - r0)
     }
   }
 }
@@ -122,7 +124,17 @@ const clear = (scale: Scale, ticks: ReadonlyArray<Tick>, width: (label: string) 
 
 const ordinal = (k: number): string => {
   const m = k % 100
-  return `${k}${m >= 11 && m <= 13 ? "th" : k % 10 === 1 ? "st" : k % 10 === 2 ? "nd" : k % 10 === 3 ? "rd" : "th"}`
+  return `${k}${
+    Number.between(m, { minimum: 11, maximum: 13 })
+      ? "th"
+      : k % 10 === 1
+      ? "st"
+      : k % 10 === 2
+      ? "nd"
+      : k % 10 === 3
+      ? "rd"
+      : "th"
+  }`
 }
 
 const thinned = (all: number, kept: ReadonlyArray<Tick>, how: string): Problem.Problem =>
@@ -157,20 +169,26 @@ const logValues = (lo: number, hi: number): ReadonlyArray<number> => {
   if (hi <= 0) return []
   const start = logStart(lo, hi)
   const powers = upTo(Math.floor(Math.log10(start)), Math.ceil(Math.log10(hi)))
-  const decades = Array.filter(Array.map(powers, (p) => 10 ** p), (v) => v >= start && v <= hi)
+  const decades = Array.filter(
+    Array.map(powers, (p) => 10 ** p),
+    (v) => Number.between(v, { minimum: start, maximum: hi })
+  )
   if (decades.length >= 2) return decades
   const all = Array.flatMap(powers, (p) => Array.map(upTo(1, 9), (m) => m * 10 ** p))
-  return Array.filter(all, (v) => v >= start * (1 - 1e-12) && v <= hi * (1 + 1e-12))
+  return Array.filter(all, (v) => Number.between(v, { minimum: start * (1 - 1e-12), maximum: hi * (1 + 1e-12) }))
 }
 
 /** Round steps from `lo` to `hi`, a thousand and one at most, each larger than the last; `-0` is `0`. */
 const linearValues = (lo: number, hi: number, count: number): ReadonlyArray<number> => {
   const step = Time.niceStep(hi - lo, count)
-  if (!(step > 0) || !Number.isFinite(step)) return [lo]
+  if (!(step > 0) || !globalThis.Number.isFinite(step)) return [lo]
   const eps = step * 1e-9
   const [i0, i1] = [Math.ceil(lo / step), Math.floor((hi + eps) / step)]
   const all = Array.map(upTo(0, Math.min(i1 - i0, 1000)), (i) => (i0 + i) * step)
-  const kept = Array.filter(all, (v, i) => v >= lo - eps && v <= hi + eps && (i === 0 || (all[i - 1] ?? -Infinity) < v))
+  const kept = Array.filter(
+    all,
+    (v, i) => Number.between(v, { minimum: lo - eps, maximum: hi + eps }) && (i === 0 || (all[i - 1] ?? -Infinity) < v)
+  )
   return Array.map(kept, (v) => (v === 0 ? 0 : v))
 }
 
@@ -181,7 +199,7 @@ const timeValues = (lo: number, hi: number, count: number): ReadonlyArray<number
 
 const values = (scale: Scale, d0: number, d1: number, count: number): ReadonlyArray<number> => {
   const [lo, hi] = d0 <= d1 ? [d0, d1] : [d1, d0]
-  if (lo === hi) return Number.isFinite(lo) && (scale.kind !== "log" || lo > 0) ? [lo] : []
+  if (lo === hi) return globalThis.Number.isFinite(lo) && (scale.kind !== "log" || lo > 0) ? [lo] : []
   const all = scale.kind === "time"
     ? timeValues(lo, hi, count)
     : scale.kind === "log"
@@ -209,10 +227,10 @@ export const ticks = (
     return thin(scale, Array.map(scale.domain, (v) => ({ value: v, label: label(v) })), width)
   }
   const [d0, d1] = numbers(scale.domain)
-  const fmt = format ?? (scale.kind === "time" ? Time.multiFormat : (v: number) => `${Math.round(v * 1e6) / 1e6}`)
+  const fmt = format ?? (scale.kind === "time" ? Time.multiFormat : (v: number) => `${Number.round(v, 6)}`)
   const full = values(scale, d0, d1, TICKS).length
   const sample = Math.max(width(fmt(d0)), width(fmt(d1)), 1)
-  const safeRoom = Number.isFinite(room) ? Math.max(0, room) : 0
+  const safeRoom = globalThis.Number.isFinite(room) ? Math.max(0, room) : 0
   /** Ticks at about `count` steps; while their labels collide, seven tenths as many, eight tries in all, then thinned. */
   const fit = (count: number, tries: number): ReturnType<typeof thin> => {
     const last = Array.map(values(scale, d0, d1, count), (value) => ({ value, label: fmt(value) }))
@@ -225,5 +243,5 @@ export const ticks = (
       ? { ticks: out.ticks, problems: [thinned(full, out.ticks, COARSER)] }
       : out
   }
-  return fit(Math.max(1, Math.min(TICKS, Math.floor(safeRoom / (sample + LABEL_GAP)))), 0)
+  return fit(Number.clamp(Math.floor(safeRoom / (sample + LABEL_GAP)), { minimum: 1, maximum: TICKS }), 0)
 }

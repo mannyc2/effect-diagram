@@ -16,6 +16,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -109,7 +110,7 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
     }
     const said = r.type === "include" || r.type === "extend" ? `«${r.type}»` : undefined
     const label = said && r.label ? `${said} ${r.label}` : said ?? r.label
-    const length = r.length === undefined ? undefined : Math.min(16, Math.max(1, r.length))
+    const length = r.length === undefined ? undefined : Number.clamp(r.length, { minimum: 1, maximum: 16 })
     if (length !== r.length) {
       const message = `the relationship ${id} spans ${length} ranks, not ${r.length}`
       problems.push(Problem.make("unhonored", `/relationships/${id}/length`, message))

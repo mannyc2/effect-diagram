@@ -4,6 +4,7 @@
  * shows from and to; and the steps that name a preset, a target or a word nothing has. Pure.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import * as Frame from "../../Frame.ts"
@@ -34,10 +35,15 @@ const keyOf = (p: Problem.Problem) => `${p.code}\u0000${p.at}\u0000${String.spli
 
 /** The times to look at: every frame at `fps`, and each step's start and end, in order, each once. */
 const timesOf = (duration: number, fps: number, spots: ReadonlyArray<Spot>): ReadonlyArray<number> => {
-  const end = Number.isFinite(duration) && duration > 0 ? duration : 0
+  const end = globalThis.Number.isFinite(duration) && duration > 0 ? duration : 0
   const frames = Array.makeBy(Math.floor((end * fps) / 1000) + 1, (i) => (i * 1000) / fps)
   const edges = Array.flatMap(spots, (s) => [s.start, s.end])
-  return Array.dedupe(Array.sort(Array.filter([...frames, ...edges, end], (t) => t >= 0 && t <= end), Order.Number))
+  return Array.dedupe(
+    Array.sort(
+      Array.filter([...frames, ...edges, end], (t) => Number.between(t, { minimum: 0, maximum: end })),
+      Order.Number
+    )
+  )
 }
 
 /** Problems the frames show, each over the times it shows: from the first frame it shows in to the last. */
@@ -121,7 +127,7 @@ const named = (
  */
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
   const inside = insideOf(timeline)
-  const fps = options.fps !== undefined && Number.isFinite(options.fps) && options.fps > 0 ? options.fps : 10
+  const fps = options.fps !== undefined && globalThis.Number.isFinite(options.fps) && options.fps > 0 ? options.fps : 10
   const frame = timeline.frame ?? inside.options.frame
   const safeArea = options.safeArea ?? (frame === undefined ? undefined : Frame.safeBox(frame))
   const lint: Scene.LintOptions = { minText: options.minText, safeArea }

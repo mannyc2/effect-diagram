@@ -21,6 +21,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -46,7 +47,7 @@ const link = ([px, py]: readonly [number, number], [cx, cy]: readonly [number, n
   const out = [px, py]
   const r = Math.min(R, Math.abs(cx - px), Math.abs(cy - py))
   if (r <= 0) return D.lines(out, cx, cy)
-  const [sx, sy] = [Math.sign(cx - px), Math.sign(cy - py)]
+  const [sx, sy] = [Number.sign(cx - px), Number.sign(cy - py)]
   if (alongX) D.quarter(D.lines(out, cx - sx * r, py), cx, py + sy * r, true)
   else D.quarter(D.lines(out, px, cy - sy * r), px + sx * r, cy, false)
   return D.lines(out, cx, cy)
@@ -63,9 +64,13 @@ const timesOf = (
 ): readonly [ReadonlyArray<number>, Array<string>] => {
   const time: Array<number> = []
   for (let i = 0; i < n; i++) {
-    time[i] = parallel ? Math.max(-1, ...Array.map(parents[i] ?? [], (q) => time[q] ?? -1)) + 1 : i
+    time[i] = parallel
+      ? Math.max(-1, Number.ReducerMax.combineAll(Array.map(parents[i] ?? [], (q) => time[q] ?? -1))) + 1
+      : i
   }
-  const times = globalThis.Array.from({ length: Math.max(1, ...Array.map(time, (t) => t + 1)) }, (_, t) => `t${t}`)
+  const times = globalThis.Array.from({
+    length: Math.max(1, Number.ReducerMax.combineAll(Array.map(time, Number.increment)))
+  }, (_, t) => `t${t}`)
   if (up) times.reverse()
   return [time, times]
 }
@@ -114,7 +119,7 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
     if (c !== undefined) items.push({ id: key, ...on(lane(c.branch), t), width: 2 * R, height: 2 * R })
     if (stacked && (cw.length > 0 || lab !== undefined)) {
       const width = before + (lab?.box.width ?? 0)
-      const height = Math.max(lab?.box.height ?? 0, ...ch)
+      const height = Math.max(lab?.box.height ?? 0, Number.ReducerMax.combineAll(ch))
       items.push({ id: `text/${i}`, x: { on: "text", side: "after", gap: 0 }, y: { on: t }, width, height })
     }
     if (stacked || c === undefined) return
@@ -124,7 +129,13 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
     }
     if (cw.length === 0) return
     const height = Array.reduce(ch, 0, (a, h) => a + h + 2)
-    items.push({ id: `${key}/tags`, x: { on: t }, y: { ...y, side: "before", gap }, width: Math.max(...cw), height })
+    items.push({
+      id: `${key}/tags`,
+      x: { on: t },
+      y: { ...y, side: "before", gap },
+      width: Number.ReducerMax.combineAll(cw),
+      height
+    })
   }
   for (let i = 0; i < Math.max(1, n); i++) rowItems(i, rowOf(i))
   const named = new Map(Array.map(p.lanes, (id) => [id, measure(nameOf(id), fonts.name)]))

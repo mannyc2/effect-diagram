@@ -5,6 +5,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
@@ -32,7 +33,7 @@ const slice: Grammar.Pattern<Pie> = {
   read: (m, v, cx) => {
     const label = globalThis.String(v["label"])
     if (!Array.some(m.slices, (s) => s.label === label)) {
-      return { ...m, slices: [...m.slices, { label, value: Number(v["value"]) }] }
+      return { ...m, slices: [...m.slices, { label, value: globalThis.Number(v["value"]) }] }
     }
     R.lossy(cx, `the slice ${label} is named twice; its first value is kept`)
   }
@@ -65,7 +66,7 @@ export const grammar: Grammar.Grammar<Pie> = /*#__PURE__*/ Grammar.make<Pie>({
       textPosition: {
         read: (m, value, report) => {
           if (typeof value !== "number") return undefined
-          const clamped = Math.min(Math.max(value, 0), 1)
+          const clamped = Number.clamp(value, { minimum: 0, maximum: 1 })
           if (clamped !== value) R.warn({ report }, `textPosition ${value} is off the pie; drawn at ${clamped}`)
           return { ...m, labelAt: clamped }
         },

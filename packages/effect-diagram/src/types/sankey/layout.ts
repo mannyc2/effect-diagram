@@ -7,6 +7,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 
 export interface Options {
   readonly width: number
@@ -118,7 +119,7 @@ const layerOf = (
     : o.alignment === "right"
     ? layers - 1 - reach
     : o.alignment === "center"
-    ? ins.length === 0 && outs.length > 0 ? Math.min(layers, ...sources) : d
+    ? ins.length === 0 && outs.length > 0 ? Math.min(layers, Number.ReducerMin.combineAll(sources)) : d
     : outs.length > 0
     ? d
     : layers - 1
@@ -137,8 +138,8 @@ const scaleOf = (
     const s = Array.reduce(c, 0, (t, i) => t + (flow[i] ?? 0))
     return s > 0 ? [(o.height - (c.length - 1) * gap) / s] : []
   })
-  let scale = Math.max(0, Math.min(...sums))
-  if (!Number.isFinite(scale)) scale = 0
+  let scale = Math.max(0, Number.ReducerMin.combineAll(sums))
+  if (!globalThis.Number.isFinite(scale)) scale = 0
   let claim = Math.max(0, o.labelHeight - gap)
   // pattern-exception: PAT-04 — whether the flows fit at a scale, for each of the bisection's 40 steps (bench: sankey draw 1.016 with Effect's every and reduce here, 1.009 native, 41 pairs)
   /* oxlint-disable effecttsgo/prefer-effect-array */
@@ -281,8 +282,8 @@ export const layout = (
   const [out, into] = edgesOf(n, links)
   const [depth, order] = depthsOf(n, links, out, into)
   const reach = reachOf(n, links, out, order)
-  const layers = Math.max(1, ...Array.map(depth, (d) => d + 1))
-  const largest = Math.max(0, ...Array.map(links, (l) => l.value))
+  const layers = Math.max(1, Number.ReducerMax.combineAll(Array.map(depth, Number.increment)))
+  const largest = Math.max(0, Number.ReducerMax.combineAll(Array.map(links, (l) => l.value)))
   const unit = largest > 0 ? largest : 1
   const columns: Array<Array<number>> = globalThis.Array.from({ length: layers }, () => [])
   const step = layers > 1 ? (o.width - o.nodeWidth) / (layers - 1) : 0
@@ -298,7 +299,7 @@ export const layout = (
     columns[layer]?.push(i)
     return { layer, value: Math.max(sum(ins, 1), sum(outs, 1)), x: layer * step, y: 0, height: 0 }
   })
-  const tallest = Math.max(1, ...Array.map(columns, (c) => c.length))
+  const tallest = Math.max(1, Number.ReducerMax.combineAll(Array.map(columns, (c) => c.length)))
   const gap = tallest > 1 ? Math.min(o.nodePadding, o.height / (tallest - 1)) : o.nodePadding
   const [scale, claim] = scaleOf(columns, flow, gap, o)
   for (const l of links) l.thickness = (l.value / unit) * scale

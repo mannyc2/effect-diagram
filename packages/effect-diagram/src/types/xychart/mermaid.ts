@@ -6,6 +6,7 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
@@ -66,7 +67,7 @@ const axis = (name: "x" | "y"): Grammar.Pattern<State> => ({
     else s.yTitle = t
     const [range, list] = [RANGE.exec(r), /^\[([\s\S]*)\]$/.exec(r)]
     if (range !== null) {
-      const at = [Number(range[1]), Number(range[2])] as const
+      const at = [globalThis.Number(range[1]), globalThis.Number(range[2])] as const
       if (name === "x") [s.xRange, s.categories, s.xSpan] = [at, undefined, cx.span]
       else s.yRange = at
     } else if (list !== null && name === "x") {
@@ -93,16 +94,17 @@ const series: Grammar.Pattern<State> = {
     for (const it of R.splitComma(list[1] ?? "")) {
       const p = POINT.exec(it)
       if (p === null) return cx.fail(`not a value: ${String.slice(it, 0, 40)}`)
-      points.push({ value: Number(p[1]), note: p[2] === undefined ? "" : R.unquote(p[2]) })
+      points.push({ value: globalThis.Number(p[1]), note: p[2] === undefined ? "" : R.unquote(p[2]) })
     }
     s.plots.push({ kind, title: t, points, span: cx.span })
   }
 }
 
 const finish = (s: State, cx: Grammar.Context<State>): XyChart => {
-  const n = s.categories?.length ?? Math.max(0, ...Array.map(s.plots, (p) => p.points.length))
+  const n = s.categories?.length ??
+    Math.max(0, Number.ReducerMax.combineAll(Array.map(s.plots, (p) => p.points.length)))
   const [lo, hi] = s.xRange ?? [0, 0]
-  const at = (i: number) => globalThis.String(n <= 1 ? lo : Math.round((lo + ((hi - lo) * i) / (n - 1)) * 1e6) / 1e6)
+  const at = (i: number) => globalThis.String(n <= 1 ? lo : Number.round(lo + ((hi - lo) * i) / (n - 1), 6))
   const labels = s.categories ??
     globalThis.Array.from({ length: n }, (_, i) => (s.xRange === undefined ? globalThis.String(i + 1) : at(i)))
   Array.forEach(s.plots, (p, i) => {

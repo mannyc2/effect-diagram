@@ -5,6 +5,7 @@
  * marks as authored. No Schema and no Effect.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import { boxed, distance, finite, flatDistance } from "./outline.ts"
@@ -19,7 +20,7 @@ const add = <K, V>(map: Map<K, Array<V>>, key: K, value: V): unknown =>
   map.get(key)?.push(value) ?? map.set(key, [value])
 
 const CELL = 64
-const WIDE = Number.MAX_SAFE_INTEGER
+const WIDE = globalThis.Number.MAX_SAFE_INTEGER
 const grids = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<number, Array<number>>>()
 
 const cellsOf = (b: Box, pad: number): Array<number> => {
@@ -33,7 +34,7 @@ const cellsOf = (b: Box, pad: number): Array<number> => {
 }
 
 export const candidates = (scene: Scene.Scene, b: Box, pad: number): ReadonlyArray<number> => {
-  if (Number.isNaN(pad) || pad < 0) return []
+  if (globalThis.Number.isNaN(pad) || pad < 0) return []
   const query = cellsOf(b, pad)
   if (query.length === 1 && query[0] === WIDE) return Array.map(scene.marks, (_, i) => i)
   let grid = grids.get(scene)
@@ -44,7 +45,7 @@ export const candidates = (scene: Scene.Scene, b: Box, pad: number): ReadonlyArr
   }
   const out = new Set(grid.get(WIDE))
   for (const k of query) for (const i of grid.get(k) ?? []) out.add(i)
-  return [...out].sort((x, y) => x - y)
+  return [...out].sort(Number.Order)
 }
 
 export const around = (at: Point): Box => ({ ...at, width: 0, height: 0 })

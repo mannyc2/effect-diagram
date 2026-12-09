@@ -6,12 +6,12 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Drag from "../../Drag.ts"
 import type { Row, XyChart } from "./model.ts"
 
 const LARGEST = 1e300
-const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 /** `v` rounded to `1 / prec`, where that is exact enough to matter. */
 const roundAt = (v: number, prec: number): number => Math.abs(v) < 1e15 / prec ? Math.round(v * prec) / prec : v
 
@@ -19,7 +19,7 @@ const roundAt = (v: number, prec: number): number => Math.abs(v) < 1e15 / prec ?
 const valued = (model: XyChart, id: string): Option.Option<readonly [Row, number]> =>
   Option.flatMap(Array.findFirst(model.rows, (r) => r.label === id), (row) => {
     const v0 = row.values[0]
-    return typeof v0 === "number" && Number.isFinite(v0) ? Option.some([row, v0] as const) : Option.none()
+    return typeof v0 === "number" && globalThis.Number.isFinite(v0) ? Option.some([row, v0] as const) : Option.none()
   })
 
 /**
@@ -30,15 +30,25 @@ const stepOf = (model: XyChart, v0: number, room: number | undefined): number =>
   const [yMin, yMax] = [model.y?.min, model.y?.max]
   const vals = Array.flatMap(model.rows, (r) => {
     const v = r.values[0]
-    return typeof v === "number" && Number.isFinite(v) ? [clamp(v, -LARGEST, LARGEST)] : []
+    return typeof v === "number" && globalThis.Number.isFinite(v)
+      ? [Number.clamp(v, { minimum: -LARGEST, maximum: LARGEST })]
+      : []
   })
   const bar = model.series[0]?.kind === "bar"
-  const spanLo = Math.min(...vals, bar && yMin === undefined ? 0 : Infinity, yMin ?? Infinity)
-  const spanHi = Math.max(...vals, bar && yMax === undefined ? 0 : -Infinity, yMax ?? -Infinity)
-  const raw = Number.isFinite(spanHi - spanLo) && spanHi > spanLo
+  const spanLo = Math.min(
+    Number.ReducerMin.combineAll(vals),
+    bar && yMin === undefined ? 0 : Infinity,
+    yMin ?? Infinity
+  )
+  const spanHi = Math.max(
+    Number.ReducerMax.combineAll(vals),
+    bar && yMax === undefined ? 0 : -Infinity,
+    yMax ?? -Infinity
+  )
+  const raw = globalThis.Number.isFinite(spanHi - spanLo) && spanHi > spanLo
     ? (spanHi - spanLo) / 20
-    : Math.abs(clamp(v0, -LARGEST, LARGEST)) / 10
-  return Math.min(room ?? 1e299, Math.max(1e-6, raw >= 0.05 ? roundAt(raw, 100) : raw || 1))
+    : Math.abs(Number.clamp(v0, { minimum: -LARGEST, maximum: LARGEST })) / 10
+  return Number.clamp(raw >= 0.05 ? roundAt(raw, 100) : raw || 1, { minimum: 0.000001, maximum: room ?? 1e+299 })
 }
 
 export const drag: Drag.Override<XyChart> = (generated, model, part) =>

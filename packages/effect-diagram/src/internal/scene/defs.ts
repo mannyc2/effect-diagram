@@ -3,6 +3,7 @@
  * scene keeps as it is. Numbers keep the ranges a real look keeps: shares 0 to 1, offsets to 256 px, blurs to 128 px.
  * Each Schema is one marked call, so a page that reads only some of them ships only those.
  */
+import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type * as Scene from "./sceneTypes.ts"
@@ -12,7 +13,7 @@ const PATH = /^[MmLlHhVvCcSsQqTtAaZz\d\s,.eE+-]*$/
 
 /** A finite number from `min` to `max`. */
 const within = (min: number, max: number) =>
-  Schema.Finite.check(Schema.makeFilter((n: number) => n >= min && n <= max, {
+  Schema.Finite.check(Schema.makeFilter((n: number) => Number.between(n, { minimum: min, maximum: max }), {
     expected: `from ${min} to ${max}`,
     toJsonSchema: () => ({ minimum: min, maximum: max }),
     arbitraryConstraint: { minimum: min, maximum: max, order: Order.Number }

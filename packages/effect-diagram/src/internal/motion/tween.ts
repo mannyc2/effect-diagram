@@ -7,6 +7,7 @@
  * conflicting palette tokens namespaced (`~from`); from `duration` on, the scene is `to` itself (s4).
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Patch from "../../Patch.ts"
@@ -35,7 +36,7 @@ const avg = <A>(list: ReadonlyArray<readonly [A, number]>, get: (x: A) => number
     const v = get(o)
     if (v !== undefined) [sum, ws] = [sum + v * w, ws + w]
   }
-  return ws === 0 ? fb : sum / ws
+  return Option.getOrElse(Number.divide(sum, ws), () => fb)
 }
 
 /** An image's box, corners and focus across its peers that are images, `t` (its transform) on top: the focus pans. */
@@ -256,7 +257,7 @@ const floored = (m: Mark): Mark => {
 const tweenOf = (a: Mark, b: Mark): Tween => {
   const two = (base: Mark, p: number) => {
     const m = mixMarks(base, [[a, 1 - p], [b, p]], false)
-    return p >= 0 && p <= 1 ? m : floored(m)
+    return Number.between(p, { minimum: 0, maximum: 1 }) ? m : floored(m)
   }
   const t = (a._tag === "Rect" && b._tag === "Rect") || (a._tag === "Ellipse" && b._tag === "Ellipse")
     ? painted(a, b, (p) => two(b, p))

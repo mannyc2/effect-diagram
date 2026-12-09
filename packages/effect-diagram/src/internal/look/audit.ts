@@ -4,6 +4,7 @@
  * use. No Schema and no Effect.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -39,14 +40,18 @@ const SEPARATION = 0.05
 
 /** The lightness steps `nudge` tries, 0.02 apart: away from the backgrounds first, then toward them. */
 const steps = (from: number, away: number): ReadonlyArray<number> =>
-  Array.flatMap([away, -away], (dir) => Array.makeBy(51, (k) => Math.min(1, Math.max(0, from + dir * k * 0.02))))
+  Array.flatMap(
+    [away, -away],
+    (dir) => Array.makeBy(51, (k) => Number.clamp(from + dir * k * 0.02, { minimum: 0, maximum: 1 }))
+  )
 
 /** `fg` moved in OKLCH lightness away from its backgrounds (trying both directions) until it keeps `min` on them. */
 export const nudge = (fg: string, bgs: ReadonlyArray<string>, min: number): Option.Option<string> =>
   Option.flatMap(Option.all([Color.rgba(fg), Option.all(Array.map(bgs, (bg) => Color.rgba(bg)))]), ([c, under]) => {
     const [L, C, H] = Color.oklch(c)
-    const mean = Array.reduce(under, 0, (sum, bg) => sum + Color.oklch(bg)[0]) / Math.max(1, under.length)
-    const keeps = (next: string) => Array.every(bgs, (bg) => Option.exists(Color.ratio(next, bg), (r) => r >= min))
+    const mean = Number.sumAll(Array.map(under, (bg) => Color.oklch(bg)[0])) / Math.max(1, under.length)
+    const keeps = (next: string) =>
+      Array.every(bgs, (bg) => Option.exists(Color.ratio(next, bg), Number.isGreaterThanOrEqualTo(min)))
     return Array.findFirst(steps(L, L <= mean ? -1 : 1), (l) => {
       const next = Color.fromOklch(l, C, H)
       return keeps(next) ? Option.some(next) : Option.none()
@@ -74,7 +79,10 @@ const auditPalette = (scheme: "light" | "dark", p: Palette, out: Array<Problem.P
     for (const [fg, bgs] of pairs) {
       const validBgs = Array.filter(bgs, (bg) => checkCss(bg))
       if (!checkCss(fg)) continue
-      const low = Array.filter(validBgs, (bg) => !Option.exists(Color.ratio(p[fg], p[bg]), (r) => r >= min))
+      const low = Array.filter(
+        validBgs,
+        (bg) => !Option.exists(Color.ratio(p[fg], p[bg]), Number.isGreaterThanOrEqualTo(min))
+      )
       if (low.length === 0) continue
       const on = Array.join(Array.map(low, (bg) => `${bg} ${p[bg]}`), ", ")
       const more = { expected: min, related: Array.map(low, (bg) => `/${scheme}/${bg}`) }
@@ -180,7 +188,7 @@ export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
     const rebase = (path: string): string => {
       const m = /^\/rules\/(\d+)(.*)$/.exec(path)
       if (m === null) return `/types/${typeName}${path}`
-      const idx = Number(m[1]) - baseLen
+      const idx = globalThis.Number(m[1]) - baseLen
       return idx >= 0 ? `/types/${typeName}/rules/${idx}${m[2] ?? ""}` : path
     }
     for (const p of audit(forType(look, typeName))) {

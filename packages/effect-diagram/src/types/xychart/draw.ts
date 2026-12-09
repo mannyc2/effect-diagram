@@ -11,6 +11,7 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -189,7 +190,7 @@ const paintLabels = ({ placed, m, keyOf, idOf, rowOf, marks }: Ctx) => {
     if (first === undefined) continue
     const [id, tags] = [`${idOf(v.row)}.${keyOf(first.series)}.value`, rowOf(v.row)]
     const total = Array.reduce(v.pieces, 0, (w, q, k) => w + q.box.width + (k === 0 ? 0 : g))
-    const h = Math.max(...Array.map(v.pieces, (q) => q.box.height))
+    const h = Number.ReducerMax.combineAll(Array.map(v.pieces, (q) => q.box.height))
     let x = v.anchor === "start" ? v.x : v.anchor === "end" ? v.x - total : v.x - total / 2
     if (v.halo) marks.push(Chart.halo(`${id}.halo`, { x, y: v.top, width: total, height: h }, g / 2, tags))
     Array.forEach(v.pieces, (q, k) => {

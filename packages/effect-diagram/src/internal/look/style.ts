@@ -8,6 +8,7 @@
  */
 import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
@@ -93,7 +94,8 @@ export const widthOf = (m: Look.Metrics, w: Look.Style["strokeWidth"]): number |
 const reads = (look: Look.Look, c: string) =>
   Array.every(
     schemesOf(look),
-    ([, p]) => Option.exists(Color.ratio(colorOf(p, c) ?? c, colorOf(p, "canvas") ?? ""), (r) => r >= 3)
+    ([, p]) =>
+      Option.exists(Color.ratio(colorOf(p, c) ?? c, colorOf(p, "canvas") ?? ""), Number.isGreaterThanOrEqualTo(3))
   )
 
 /** Marks a rule leaves unpainted when it is not text: halos, ornaments and grips. */

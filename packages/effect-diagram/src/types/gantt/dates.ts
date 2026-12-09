@@ -4,6 +4,7 @@
  * added as dayjs adds them, and excluded days. UTC, epoch ms, nothing read from the clock. Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as RegExp from "effect/RegExp"
@@ -20,7 +21,7 @@ const SUFFIX = ["th", "st", "nd", "rd"]
 type Fields = ReturnType<typeof fields>
 const p2 = (n: number) => String.padStart(globalThis.String(n), 2, "0")
 /** Within the range a JavaScript date holds (100,000,000 days either side of 1970). */
-const valid = (t: number) => Number.isFinite(t) && Math.abs(t) <= 8.64e15
+const valid = (t: number) => globalThis.Number.isFinite(t) && Math.abs(t) <= 8.64e15
 
 /** dayjs tokens as d3 directives, each formatter made once: a date is written and read back token by token. */
 const D3: Record.ReadonlyRecord<string, (t: number) => string> = /*#__PURE__*/ Record.map(
@@ -63,39 +64,43 @@ const zone = (v: string): number | undefined => {
   if (v === "" || v === "Z") return 0
   const z = /^([+-])(\d\d):?(\d\d)?$/.exec(v)
   if (z === null) return undefined
-  const [zh, zm] = [Number(z[2]), Number(z[3] ?? 0)]
+  const [zh, zm] = [globalThis.Number(z[2]), globalThis.Number(z[3] ?? 0)]
   return zh <= 23 && zm <= 59 ? (z[1] === "-" ? -1 : 1) * (zh * 60 + zm) : undefined
 }
 /** Which of `names` the text `v` abbreviates to its first `cut` letters, -1 for none. */
 const abbr = (names: ReadonlyArray<string>, cut: number, v: string) =>
   Option.getOrElse(Array.findFirstIndex(names, (n) => String.slice(n, 0, cut) === v), () => -1)
-const hour = (r: Read, v: string) => (r.h = Number(v))
-const kHour = (r: Read, v: string, h = Number(v)) => (h < 1 || h > 24 ? (r.bad = true) : (r.h = h === 24 ? 0 : h))
+const hour = (r: Read, v: string) => (r.h = globalThis.Number(v))
+const kHour = (
+  r: Read,
+  v: string,
+  h = globalThis.Number(v)
+) => (!Number.between(h, { minimum: 1, maximum: 24 }) ? (r.bad = true) : (r.h = h === 24 ? 0 : h))
 const zoned = (r: Read, v: string, z = zone(v)) => (z === undefined ? (r.bad = true) : ([r.zoned, r.zone] = [true, z]))
 const VAR: ReadonlySet<string> = /*#__PURE__*/ new Set(["M", "D", "H", "h", "k", "m", "s", "W", "X", "x", "Z", "ZZ"])
 // dprint-ignore: each token's text, and what it sets (exact prefix-free alternations avoid backtracking ReDoS)
 const READ: Readonly<Record<string, readonly [string, (r: Read, v: string) => unknown]>> = {
-  YYYY: ["\\d{4}", (r, v) => (r.y = Number(v))], YY: [N2, (r, v) => (r.y = Number(v) + (Number(v) > 68 ? 1900 : 2000))],
+  YYYY: ["\\d{4}", (r, v) => (r.y = globalThis.Number(v))], YY: [N2, (r, v) => (r.y = globalThis.Number(v) + (globalThis.Number(v) > 68 ? 1900 : 2000))],
   MMMM: [/*#__PURE__*/ join(MONTHS), (r, v) => (r.mo = MONTHS.indexOf(v) + 1)],
   MMM: [/*#__PURE__*/ join(MONTHS, 3), (r, v) => (r.mo = abbr(MONTHS, 3, v) + 1)],
-  MM: [N2, (r, v) => (r.mo = Number(v))], M: [N, (r, v) => (r.mo = Number(v))],
-  Do: ["\\d\\d?(?:st|nd|rd|th)", (r, v) => (r.d = Number(/\d+/.exec(v)?.[0] ?? 0))],
-  DD: [N2, (r, v) => (r.d = Number(v))], D: [N, (r, v) => (r.d = Number(v))],
+  MM: [N2, (r, v) => (r.mo = globalThis.Number(v))], M: [N, (r, v) => (r.mo = globalThis.Number(v))],
+  Do: ["\\d\\d?(?:st|nd|rd|th)", (r, v) => (r.d = globalThis.Number(/\d+/.exec(v)?.[0] ?? 0))],
+  DD: [N2, (r, v) => (r.d = globalThis.Number(v))], D: [N, (r, v) => (r.d = globalThis.Number(v))],
   dddd: [/*#__PURE__*/ join(WEEKDAYS), (r, v) => (r.wd = WEEKDAYS.indexOf(v))],
   ddd: [/*#__PURE__*/ join(WEEKDAYS, 3), (r, v) => (r.wd = abbr(WEEKDAYS, 3, v))],
   dd: [/*#__PURE__*/ join(WEEKDAYS, 2), (r, v) => (r.wd = abbr(WEEKDAYS, 2, v))],
-  d: ["[0-6]", (r, v) => (r.wd = Number(v))],
+  d: ["[0-6]", (r, v) => (r.wd = globalThis.Number(v))],
   HH: [N2, hour], H: [N, hour], hh: [N2, hour], h: [N, hour], kk: [N2, kHour], k: [N, kHour],
-  mm: [N2, (r, v) => (r.mi = Number(v))], m: [N, (r, v) => (r.mi = Number(v))],
-  ss: [N2, (r, v) => (r.s = Number(v))], s: [N, (r, v) => (r.s = Number(v))],
-  SSS: ["\\d{3}", (r, v) => (r.ms = Number(v))], SS: [N2, (r, v) => (r.ms = Number(v) * 10)], S: ["\\d", (r, v) => (r.ms = Number(v) * 100)],
+  mm: [N2, (r, v) => (r.mi = globalThis.Number(v))], m: [N, (r, v) => (r.mi = globalThis.Number(v))],
+  ss: [N2, (r, v) => (r.s = globalThis.Number(v))], s: [N, (r, v) => (r.s = globalThis.Number(v))],
+  SSS: ["\\d{3}", (r, v) => (r.ms = globalThis.Number(v))], SS: [N2, (r, v) => (r.ms = globalThis.Number(v) * 10)], S: ["\\d", (r, v) => (r.ms = globalThis.Number(v) * 100)],
   A: ["AM|PM", (r, v) => (r.pm = v === "PM")], a: ["am|pm", (r, v) => (r.pm = v === "pm")],
-  Q: ["[1-4]", (r, v) => (r.q = Number(v))],
-  WW: [N2, (r, v) => (r.isoWeek = Number(v))], W: [N, (r, v) => (r.isoWeek = Number(v))],
-  GGGG: ["\\d{4}", (r, v) => (r.isoYear = Number(v))],
+  Q: ["[1-4]", (r, v) => (r.q = globalThis.Number(v))],
+  WW: [N2, (r, v) => (r.isoWeek = globalThis.Number(v))], W: [N, (r, v) => (r.isoWeek = globalThis.Number(v))],
+  GGGG: ["\\d{4}", (r, v) => (r.isoYear = globalThis.Number(v))],
   ZZ: [ZONE, zoned], Z: [ZONE, zoned],
-  X: ["[+-]?\\d+(?:\\.\\d{1,3})?", (r, v) => (r.stamp = Math.round(Number.parseFloat(v) * 1000))],
-  x: ["[+-]?\\d+", (r, v) => (r.stamp = Number(v))]
+  X: ["[+-]?\\d+(?:\\.\\d{1,3})?", (r, v) => (r.stamp = Math.round(globalThis.Number.parseFloat(v) * 1000))],
+  x: ["[+-]?\\d+", (r, v) => (r.stamp = globalThis.Number(v))]
 }
 
 const isoDate = (year: number, week: number, wd?: number) => {
@@ -128,7 +133,7 @@ const localOf = (r: Read, ref: number): number => {
   if (r.stamp !== undefined) return r.stamp + r.zone * MINUTE
   const noCal = r.y === undefined && r.mo === undefined && r.d === undefined
   if (noCal && (r.isoYear !== undefined || r.isoWeek !== undefined)) {
-    const day = isoDate(r.isoYear ?? Number(isoYear(ref)), r.isoWeek ?? 1, r.wd)
+    const day = isoDate(r.isoYear ?? globalThis.Number(isoYear(ref)), r.isoWeek ?? 1, r.wd)
     return day + r.h * HOUR + r.mi * MINUTE + r.s * SECOND + r.ms
   }
   const now = fields(ref)
@@ -168,8 +173,8 @@ export const parse = (text: string, template: string, ref: number): number | und
     if (literal !== undefined) return literal
     const raw = found[++gi] ?? ""
     if (token === "Z" || token === "ZZ") return raw
-    if (token === "X" && Math.round(Number.parseFloat(raw) * 1000) === t) return raw
-    if (token === "x" && Number(raw) === t) return raw
+    if (token === "X" && Math.round(globalThis.Number.parseFloat(raw) * 1000) === t) return raw
+    if (token === "x" && globalThis.Number(raw) === t) return raw
     const write = D3[token]
     return write === undefined ? OWN[token]?.(f) ?? token : write(local)
   })
@@ -186,10 +191,21 @@ export const loose = (text: string): number | undefined => {
   if (m === null) return undefined
   const z = zone(m[9] ?? "")
   if (z === undefined) return undefined
-  const n = (i: number) => Number(m[i] ?? 0)
-  const [y, mo, d, h, mi, s, ms] = [n(1), n(3), n(4), n(5), n(6), n(7), Number(String.padEnd(m[8] ?? "0", 3, "0"))]
+  const n = (i: number) => globalThis.Number(m[i] ?? 0)
+  const [y, mo, d, h, mi, s, ms] = [
+    n(1),
+    n(3),
+    n(4),
+    n(5),
+    n(6),
+    n(7),
+    globalThis.Number(String.padEnd(m[8] ?? "0", 3, "0"))
+  ]
   const badH = h > 24 || (h === 24 && (mi !== 0 || s !== 0 || ms !== 0))
-  if (mo < 1 || mo > 12 || d < 1 || d > fields(utc(y, mo, 0)).d || badH || mi > 59 || s > 59) return undefined
+  if (
+    !Number.between(mo, { minimum: 1, maximum: 12 }) || d < 1 || d > fields(utc(y, mo, 0)).d || badH || mi > 59 ||
+    s > 59
+  ) return undefined
   const t = utc(y, mo - 1, d, h, mi, s, ms) - z * MINUTE
   return valid(t) ? t : undefined
 }

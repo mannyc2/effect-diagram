@@ -18,6 +18,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
@@ -59,7 +60,7 @@ const shapes = (): Record<string, Look.ShapeDef> =>
       // oxlint-disable-next-line effecttsgo/prefer-effect-string
       const unit = d.replace(
         /[\d.]+/g,
-        (n) => globalThis.String(Math.round(1000 / 7 + (Number(n) * 5000) / 168) / 1000)
+        (n) => globalThis.String(Math.round(1000 / 7 + (globalThis.Number(n) * 5000) / 168) / 1000)
       )
       return [`icon-${name}`, { path: `M0 0L1 0L1 1L0 1Z${unit}` }] as const
     }),
@@ -196,7 +197,12 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.grid, Layout.layere
 /** A box's corners, x0 y0 x1 y1, round a run of x y numbers. */
 const corners = (q: ReadonlyArray<number>) => {
   const [xs, ys] = [Array.filter(q, (_, i) => i % 2 === 0), Array.filter(q, (_, i) => i % 2 === 1)]
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const
+  return [
+    Number.ReducerMin.combineAll(xs),
+    Number.ReducerMin.combineAll(ys),
+    Number.ReducerMax.combineAll(xs),
+    Number.ReducerMax.combineAll(ys)
+  ] as const
 }
 
 /**

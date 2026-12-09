@@ -8,6 +8,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
@@ -23,9 +24,9 @@ const line = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
   if (meta !== undefined) return meta
   const [, from, to, plus, quoted] = FIELD.exec(t) ?? []
   if (quoted === undefined) return cx.fail("expected a field, such as 0-15: \"Source Port\", or a title")
-  const next = Array.reduce(m.fields, 0, (s, f) => s + f.bits)
-  const start = plus === undefined ? Number(from) : next
-  const end = plus === undefined ? Number(to ?? from) : next + Number(plus) - 1
+  const next = Number.sumAll(Array.map(m.fields, (f) => f.bits))
+  const start = plus === undefined ? globalThis.Number(from) : next
+  const end = plus === undefined ? globalThis.Number(to ?? from) : next + globalThis.Number(plus) - 1
   const span = start === end ? `${start}` : `${start}-${end}`
   if (end < start) return cx.fail(`the field ${span} ends before it starts`)
   if (start !== next) return cx.fail(`the field ${span} does not start where the one before it ends, at bit ${next}`)

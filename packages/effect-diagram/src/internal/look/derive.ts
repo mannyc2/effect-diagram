@@ -3,6 +3,7 @@
  * settled. No Schema and no Effect.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Color from "../../Color.ts"
 import type { Key } from "./audit.ts"
@@ -33,7 +34,7 @@ const settle = (p: Palette): Palette => {
 const paletteFor = (canvas: string, accent: string, H: number, C: number): Palette => {
   const L = Color.oklch(Option.getOrElse(Color.rgba(canvas), () => WHITE))[0]
   const s = L > 0.6 ? -1 : 1
-  const at = (dl: number, c: number, h = H) => Color.fromOklch(Math.min(1, Math.max(0, L + s * dl)), c, h)
+  const at = (dl: number, c: number, h = H) => Color.fromOklch(Number.clamp(L + s * dl, { minimum: 0, maximum: 1 }), c, h)
   const toward = (h: number) => h + (((H - h + 540) % 360) - 180) * 0.15
   const ink = (bg: string) => (ratioOf("#ffffff", bg) >= ratioOf("#000000", bg) ? "#ffffff" : "#000000")
   const p = settle({

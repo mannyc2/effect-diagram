@@ -8,6 +8,7 @@ import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -418,7 +419,7 @@ const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests, reach?: num
 
 /** How many parts the input holds: every element of every collection. */
 const parts = (cat: Part.Catalog, doc: unknown): number =>
-  Array.reduce(cat.collections, 0, (n, c) => n + Keys.elementsOf(doc, c.key).length)
+  Number.sumAll(Array.map(cat.collections, (c) => Keys.elementsOf(doc, c.key).length))
 
 /** The `too-large` error when `doc` holds more parts than `budget.maxParts`. */
 export const overParts = (cat: Part.Catalog, doc: unknown, budget?: Budget): Option.Option<Problem.DiagramError> => {
@@ -523,13 +524,13 @@ const dropLeaf = (w: Writer, doc: unknown, issue: SchemaIssue.Issue, empty: Keys
   const tokens = Keys.tokens(Option.match(leaf, { onNone: () => "", onSome: (p) => p.at }))
   const path: Path = Array.map(
     tokens,
-    (t, i) => (Array.isArray(Keys.valueAt(doc, Array.take(tokens, i))) ? Number(t) : t)
+    (t, i) => (Array.isArray(Keys.valueAt(doc, Array.take(tokens, i))) ? globalThis.Number(t) : t)
   )
   const end = Option.exists(leaf, (p) => p.code === "cycle")
     ? Option.some(path.length - 1)
     : Array.findLastIndex(path, Predicate.isNumber)
   return pipe(
-    Option.filter(end, (i) => i > 0),
+    Option.filter(end, Number.isGreaterThan(0)),
     Option.match({
       onSome: (i) => w.push({ op: "remove", path: Array.take(path, i + 1) }),
       onNone: () =>

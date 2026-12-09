@@ -16,6 +16,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -88,7 +89,7 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
     const known = count.get(n.id)
     if (known !== undefined) return known
     count.set(n.id, 1)
-    const k = Math.max(1, Array.reduce(kids.get(n.id) ?? [], 0, (s, c) => s + leaves(c)))
+    const k = Math.max(1, Number.sumAll(Array.map(kids.get(n.id) ?? [], (c) => leaves(c))))
     count.set(n.id, k)
     return k
   }
@@ -97,7 +98,7 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
   if (settings.direction === "LR" || settings.direction === "RL") {
     for (const root of roots) {
       const list = kids.get(root.id) ?? []
-      const total = Array.reduce(list, 0, (s, c) => s + leaves(c))
+      const total = Number.sumAll(Array.map(list, (c) => leaves(c)))
       let [best, cut, sum] = [Infinity, list.length, 0]
       Array.forEach(list, (c, k) => {
         sum += leaves(c)
@@ -168,13 +169,17 @@ const twoSided = (model: Mindmap, context: Diagram.Context): Fit.Need => {
   const { nodes, margin, spacing } = Kit.prepare(k.spec, k.context)
   const w = new Map(Array.map(nodes, (n) => [n.id, n.w / 2]))
   const reach = (n: Node, gap: number, of = k.kids.get(n.id) ?? []): number =>
-    Math.max(0, ...Array.map(of, (c) => gap + 2 * (w.get(c.id) ?? 0) + reach(c, spacing.rank)))
+    Math.max(
+      0,
+      Number.ReducerMax.combineAll(Array.map(of, (c) => gap + 2 * (w.get(c.id) ?? 0) + reach(c, spacing.rank)))
+    )
   const side = (r: Node, back: boolean) =>
     reach(r, spacing.rank * 1.5, Array.filter(k.kids.get(r.id) ?? [], (c) => k.before.has(c.id) === back)) +
     (w.get(r.id) ?? 0)
   const texts = Array.flatMap(nodes, (n) => (Array.some(n.text.lines, (l) => l !== "") ? [n.font.size] : []))
-  const width = Math.max(0, ...Array.map(k.roots, (r) => side(r, true) + side(r, false))) + 2 * margin
-  return { width, smallestText: texts.length === 0 ? 0 : Math.min(...texts) }
+  const width = Math.max(0, Number.ReducerMax.combineAll(Array.map(k.roots, (r) => side(r, true) + side(r, false)))) +
+    2 * margin
+  return { width, smallestText: texts.length === 0 ? 0 : Number.ReducerMin.combineAll(texts) }
 }
 
 export const forms: ReadonlyArray<Fit.Form<Mindmap>> = [

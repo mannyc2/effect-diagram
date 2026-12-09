@@ -21,6 +21,7 @@ import * as Base64 from "effect/encoding/Base64"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
@@ -94,7 +95,9 @@ const jpegSize = (b: Uint8Array): Size | undefined => {
       at += 1
       continue
     }
-    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+    if (
+      Number.between(marker, { minimum: 0xc0, maximum: 0xcf }) && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc
+    ) {
       return { width: u16be(b, at + 7), height: u16be(b, at + 5) }
     }
     at += 2 + u16be(b, at + 2)

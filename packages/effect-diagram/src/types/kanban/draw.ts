@@ -18,6 +18,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -79,7 +80,10 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const keys = Part.keysOf(cards, { key: "cards", id: "id" })
   const W = stacked && room !== undefined
-    ? Math.max(6 * em, Math.min(2 * m.label.wrap * em, room - 2 * (margin + grid + px)))
+    ? Number.clamp(room - 2 * (margin + grid + px), {
+      minimum: 6 * em,
+      maximum: Math.max(6 * em, 2 * m.label.wrap * em)
+    })
     : 12 * em
   const [colW, lineOf, problems] = [
     W + 2 * px,
@@ -87,7 +91,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     new globalThis.Array<ReturnType<typeof Problem.make>>()
   ]
   const heads = Array.map(cols, (c) => measure(c.name, fonts.head, W))
-  const hh = Math.max(0, ...Array.map(heads, (h) => h.box.height)) + 2 * py
+  const hh = Math.max(0, Number.ReducerMax.combineAll(Array.map(heads, (h) => h.box.height))) + 2 * py
   const shown = Array.map(cards, (c, i): Shown => {
     const [words, parts] = [measure(c.name, fonts.card, W), metaOf(c)]
     // The ticket, the assignee and the priority on one line, or each on its own: a name is not broken at a dot.
@@ -186,7 +190,7 @@ const wide = (model: Kanban, context: Diagram.Context): Fit.Need => {
   ]
   // As the scene rounds it.
   const width = Math.ceil(Math.max(solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin)
-  return { width, smallestText: sizes.length === 0 ? 0 : Math.min(...sizes) }
+  return { width, smallestText: sizes.length === 0 ? 0 : Number.ReducerMin.combineAll(sizes) }
 }
 
 /** Across, then down; neither has anything to tighten. */

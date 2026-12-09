@@ -3,6 +3,7 @@
  * by, with their Schemas. They sit with the look because a look names its own (`Look.motion`); `Motion` reads them.
  * Each Schema is one marked call, so a page that reads only some of them ships only those.
  */
+import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type * as Scene from "../scene/sceneTypes.ts"
@@ -88,7 +89,7 @@ export type Preset = PresetName | (string & {}) | PosePreset
 
 /** A finite number from `min` to `max`. */
 const within = (min: number, max: number) =>
-  Schema.Finite.check(Schema.makeFilter((n: number) => n >= min && n <= max, {
+  Schema.Finite.check(Schema.makeFilter((n: number) => Number.between(n, { minimum: min, maximum: max }), {
     expected: `from ${min} to ${max}`,
     toJsonSchema: () => ({ minimum: min, maximum: max }),
     arbitraryConstraint: { minimum: min, maximum: max, order: Order.Number }

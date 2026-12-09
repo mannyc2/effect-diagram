@@ -3,6 +3,7 @@
  * `unhonored`. The draw says a look rule's (`internal/look/style.ts`).
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import type * as Diagram from "../../Diagram.ts"
 import * as Layout from "../../Layout.ts"
@@ -73,8 +74,8 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
     })
     if (hits.length === 0) return undefined
     return [
-      Array.reduce(hits, 0, (s, d) => s + d[0]) / hits.length,
-      Array.reduce(hits, 0, (s, d) => s + d[1]) / hits.length
+      Number.sumAll(Array.map(hits, (d) => d[0])) / hits.length,
+      Number.sumAll(Array.map(hits, (d) => d[1])) / hits.length
     ]
   }
   const marks = Array.map(drawn.marks, (m) => {

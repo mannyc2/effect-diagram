@@ -15,6 +15,7 @@
  * (`Scene.nested`): a group drawn in one run is one node there. Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Scene from "../../Scene.ts"
 import { drawnBy, effectsOf, reach, strokeOf } from "../scene/svgDefs.ts"
@@ -146,7 +147,10 @@ const grow = (b: Box, by: number): Box => ({
 const union = (boxes: ReadonlyArray<Box>): Box => {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
   for (const b of boxes) {
-    if (!(Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.width) && Number.isFinite(b.height))) {
+    if (
+      !(globalThis.Number.isFinite(b.x) && globalThis.Number.isFinite(b.y) && globalThis.Number.isFinite(b.width) &&
+        globalThis.Number.isFinite(b.height))
+    ) {
       continue
     }
     x0 = Math.min(x0, b.x)
@@ -220,7 +224,7 @@ interface Run {
 
 /** How many marks nodes hold. */
 const marksIn = (nodes: ReadonlyArray<Node>): number =>
-  Array.reduce(nodes, 0, (sum, n) => sum + ("children" in n ? marksIn(n.children) : 1))
+  Number.sumAll(Array.map(nodes, (n) => ("children" in n ? marksIn(n.children) : 1)))
 
 /** Each top-level group drawn in one run; a group drawn in more than one run (its marks apart) is none. */
 const runsOf = (nodes: ReadonlyArray<Node>): ReadonlyArray<Run> => {

@@ -15,6 +15,7 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -31,8 +32,11 @@ const side = (u: number) => (u > 0.01 ? 1 : u < -0.01 ? -1 : 0)
 
 /** The scale: `min` at the middle and `max` at the rim, the largest value when left out, kept above `min`. */
 const scaleOf = (model: Radar) => {
-  const [min, top] = [model.min ?? 0, model.max ?? Math.max(-Infinity, ...Array.flatMap(model.curves, (c) => c.values))]
-  return { min, top, max: Number.isFinite(top) && top > min ? top : min + 1 }
+  const [min, top] = [
+    model.min ?? 0,
+    model.max ?? Math.max(-Infinity, Number.ReducerMax.combineAll(Array.flatMap(model.curves, (c) => c.values)))
+  ]
+  return { min, top, max: globalThis.Number.isFinite(top) && top > min ? top : min + 1 }
 }
 
 /** A closed outline through the points: straight sides, or a Catmull-Rom curve through them (today's tension). */
@@ -58,7 +62,10 @@ export const describe = (model: Radar): string => {
     Chart.formatNumber(max)
   } at the rim`
   const values = (c: Radar["curves"][number]) =>
-    Array.join(Array.map(model.axes, (a, i) => `${name(a)} ${Chart.formatNumber(c.values[i] ?? Number.NaN)}`), ", ")
+    Array.join(
+      Array.map(model.axes, (a, i) => `${name(a)} ${Chart.formatNumber(c.values[i] ?? globalThis.Number.NaN)}`),
+      ", "
+    )
   return `${head}${n === 0 ? "" : `: ${Array.join(Array.map(model.curves, (c) => `${name(c)}, ${values(c)}`), "; ")}`}.`
 }
 
@@ -72,7 +79,7 @@ export const lint: ReadonlyArray<Diagram.Lint<Radar>> = [
   (model) => {
     const { min, top } = scaleOf(model)
     const at = model.max === undefined ? "/min" : "/max"
-    return Number.isFinite(top) && top <= min && model.curves.length > 0
+    return globalThis.Number.isFinite(top) && top <= min && model.curves.length > 0
       ? Chart.warn("radar/range", at, `the scale runs from ${min} to ${top}; it is drawn to ${min + 1}`)
       : []
   }
@@ -164,8 +171,10 @@ const curveMarks = (
       problems.push(Problem.make("low-contrast", at, `${message}; a line needs 3:1`))
     }
     const xy = Array.map(k.c.values, (v, i) => {
-      if (v < min || v > max) past.push(`${name(k.c)} ${name(model.axes[i] ?? { id: "" })} ${Chart.formatNumber(v)}`)
-      return o.corner(i, (o.r * (Math.min(max, Math.max(min, v)) - min)) / (max - min))
+      if (!Number.between(v, { minimum: min, maximum: max })) {
+        past.push(`${name(k.c)} ${name(model.axes[i] ?? { id: "" })} ${Chart.formatNumber(v)}`)
+      }
+      return o.corner(i, (o.r * (Number.clamp(v, { minimum: min, maximum: max }) - min)) / (max - min))
     })
     const outline = closed(xy, model.graticule !== "polygon" && n > 2)
     const label = `${name(k.c)}: ${
@@ -204,9 +213,15 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
       return { id: k.part, text: name(k.c), swatch: "box" as const, paint, ...k.tags }
     })
   const beside = items.length > 0 && settings.direction !== "TB" && settings.direction !== "BT"
-  const legendW = Math.max(0, ...Array.map(items, (it) => measure({ text: it.text, font: nameFont }).width)) + 5 * g
+  const legendW = Math.max(
+    0,
+    Number.ReducerMax.combineAll(Array.map(items, (it) => measure({ text: it.text, font: nameFont }).width))
+  ) + 5 * g
   const [lift, pad, legendGap] = [2 * g, 4 * g, gap("legend", 6 * g)]
-  const wide = Math.max(0, ...Array.map(model.axes, (a) => measure({ text: name(a), font: nameFont }).width))
+  const wide = Math.max(
+    0,
+    Number.ReducerMax.combineAll(Array.map(model.axes, (a) => measure({ text: name(a), font: nameFont }).width))
+  )
   const naturalW = natural * REACH + 2 * (lift + wide) + 64 + (beside ? legendGap + legendW : 0)
   const { width: room, margin } = Chart.room(context, "radar", naturalW)
   const inner = room - 2 * margin
@@ -238,17 +253,18 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
     (a) =>
       Array.flatMap(lefts, (b) => (a.grows + b.grows > 0 ? [(avail - a.fixed - b.fixed) / (a.grows + b.grows)] : []))
   )
-  const r = (natural / 2) * Math.max(beside ? 2 / 3 : 3 / 8, Math.min(1, ...shares))
+  const r = (natural / 2) *
+    Number.clamp(Number.ReducerMin.combineAll(shares), { minimum: beside ? 2 / 3 : 3 / 8, maximum: 1 })
   const at = r * REACH + lift
   const placed = Array.map(names, (k) => ({
     ...k,
     x: k.ux * at + (side(k.ux) * k.box.width) / 2,
     y: k.uy * at + (side(k.uy) * k.box.height) / 2
   }))
-  const x0 = Math.min(-r - pad, ...Array.map(placed, (k) => k.x - k.box.width / 2))
-  const x1 = Math.max(r + pad, ...Array.map(placed, (k) => k.x + k.box.width / 2))
-  const y0 = Math.min(-r - pad, ...Array.map(placed, (k) => k.y - k.box.height / 2))
-  const y1 = Math.max(r + pad, ...Array.map(placed, (k) => k.y + k.box.height / 2))
+  const x0 = Math.min(-r - pad, Number.ReducerMin.combineAll(Array.map(placed, (k) => k.x - k.box.width / 2)))
+  const x1 = Math.max(r + pad, Number.ReducerMax.combineAll(Array.map(placed, (k) => k.x + k.box.width / 2)))
+  const y0 = Math.min(-r - pad, Number.ReducerMin.combineAll(Array.map(placed, (k) => k.y - k.box.height / 2)))
+  const y1 = Math.max(r + pad, Number.ReducerMax.combineAll(Array.map(placed, (k) => k.y + k.box.height / 2)))
   const [cx, cy] = [margin - x0, top - y0]
   const corner = (
     i: number,

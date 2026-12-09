@@ -5,6 +5,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
@@ -84,7 +85,7 @@ const curve = /*#__PURE__*/ R.rest<State>("curve", (s, raw, cx) => {
     for (const e of Array.filter(Array.map(String.split(inside, ","), (x) => String.trim(x)), (x) => x !== "")) {
       const x = ENTRY.exec(e)
       if (x === null) return cx.fail(`not a value: ${String.slice(e, 0, 40)}`)
-      entries.push([x[1], Number(x[2])])
+      entries.push([x[1], globalThis.Number(x[2])])
     }
     if (Array.some(entries, ([a]) => a === undefined) && Array.some(entries, ([a]) => a !== undefined)) {
       return cx.fail(`the curve ${c.id} gives some values by axis and some in order`)
@@ -108,11 +109,11 @@ const option: Grammar.Pattern<State> = {
       if (k === "showLegend" && (x === "true" || x === "false")) s.legend = x === "true"
       else if (k === "graticule" && (x === "circle" || x === "polygon")) s.graticule = x
       else if (!OPTIONS.includes(k) || !NUMBER.test(x)) return cx.fail(`not an option: ${String.trim(o)}`)
-      else if (k === "min") s.min = Number(x)
-      else if (k === "max") s.max = Number(x)
+      else if (k === "min") s.min = globalThis.Number(x)
+      else if (k === "max") s.max = globalThis.Number(x)
       else {
-        const ticks = Math.min(32, Math.max(0, Math.ceil(Number(x))))
-        if (ticks !== Number(x)) R.lossy(cx, `ticks ${x} is ${ticks}`, "/ticks")
+        const ticks = Number.clamp(Math.ceil(globalThis.Number(x)), { minimum: 0, maximum: 32 })
+        if (ticks !== globalThis.Number(x)) R.lossy(cx, `ticks ${x} is ${ticks}`, "/ticks")
         s.ticks = ticks
       }
     }

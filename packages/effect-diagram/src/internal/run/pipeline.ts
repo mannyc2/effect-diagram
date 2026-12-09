@@ -8,6 +8,7 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -141,6 +142,8 @@ export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Ker
  */
 const RANGE = 3.4028235e38
 /** Whether SVG draws a number (an absent one is none). */
+// pattern-exception: PAT-04 — every number of every mark of every scene drawn (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+// oxlint-disable-next-line effecttsgo/prefer-effect-number
 const holds = (n: number | undefined) => n === undefined || (n >= -RANGE && n <= RANGE)
 /** `name` when SVG can't draw a number, else "". */
 const out = (name: string, n: number | undefined) => (holds(n) ? "" : name)
@@ -178,7 +181,7 @@ const held = (q: Scene.Point) => holds(q.x) && holds(q.y)
 const drawable = (s: Scene.Scene): Scene.Scene => {
   const marks = Array.filter(s.marks, (m) => outside(m) === "")
   const box = Scene.bounds(marks)
-  const edge = (size: number, far: number) => (holds(size) ? size : Math.min(Math.max(far, 0), RANGE))
+  const edge = (size: number, far: number) => (holds(size) ? size : Number.clamp(far, { minimum: 0, maximum: RANGE }))
   const points = Record.fromEntries(Array.filter(Record.toEntries(s.points), ([, q]) => held(q)))
   return { ...s, marks, points, width: edge(s.width, box.x + box.width), height: edge(s.height, box.y + box.height) }
 }

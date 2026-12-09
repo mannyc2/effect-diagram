@@ -5,6 +5,7 @@
  * as a transition is.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Look from "../../Look.ts"
 import * as Scene from "../../Scene.ts"
@@ -86,7 +87,7 @@ const acting = (step: Leaf): step is Acting =>
 /** How long a leaf lasts from its start: a staggered one until its last target is done. */
 const lengthOf = (step: Exclude<Leaf, { readonly _tag: "Show" }>): number => {
   const own = nonNeg(step.duration, 0)
-  return acting(step) ? own + Math.max(0, ...delays(step.targets.length, step.stagger)) : own
+  return acting(step) ? own + Math.max(0, Number.ReducerMax.combineAll(delays(step.targets.length, step.stagger))) : own
 }
 
 const isBox = (f: CameraStep["frame"]): f is Box => typeof f === "object" && "width" in f
@@ -118,7 +119,7 @@ const viewOf = (step: CameraStep, scene: Scene.Scene, home: Box): View => {
   const max = step.maxZoom !== undefined && step.maxZoom > 0 ? step.maxZoom : Infinity
   return {
     box: box.width > 0 && box.height > 0 ? box : home,
-    rotate: step.rotate !== undefined && Number.isFinite(step.rotate) ? step.rotate : 0,
+    rotate: step.rotate !== undefined && globalThis.Number.isFinite(step.rotate) ? step.rotate : 0,
     minZoom: Math.min(max, nonNeg(step.minZoom, 0)),
     maxZoom: max
   }
@@ -210,7 +211,7 @@ const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
   // After the last reveal nothing is left to do, unless something hides: what is hidden stays hidden.
   const until = Array.some(lists, (l) => Array.some(l, (v) => v.kind === "hide"))
     ? Infinity
-    : Math.max(-Infinity, ...Array.flatMap(lists, (l) => Array.map(l, (v) => v.end)))
+    : Math.max(-Infinity, Number.ReducerMax.combineAll(Array.flatMap(lists, (l) => Array.map(l, (v) => v.end))))
   // A scene is named once while it shows: its marks' events and the groups they name stay what they are.
   const kept = new WeakMap<Scene.Scene, Named>()
   const namedOf = (scene: Scene.Scene): Named => {
@@ -254,7 +255,7 @@ export const timeline = (
   const starts: Array<number> = []
   const placed = place(steps, options.narration ?? [], (step, start) => {
     if (step._tag !== "Show") return lengthOf(step)
-    const later = Array.some(starts, (s) => s <= start)
+    const later = Array.some(starts, Number.isLessThanOrEqualTo(start))
     starts.push(start)
     return later ? nonNeg(step.transition?.duration, DURATION) : 0
   })
@@ -289,7 +290,7 @@ export const timeline = (
     shows.push(tr === undefined ? { ...w, ...held } : { ...w, ...held, transition: tr })
   })
   const windows = windowsOf(steps, placed.windows, spots)
-  const end = Array.reduce(windows, 0, (max, w) => Math.max(max, w.end))
+  const end = Math.max(0, Number.ReducerMax.combineAll(Array.map(windows, (w) => w.end)))
   const empty = Scene.empty(frame?.width ?? 0, frame?.height ?? 0)
   const settled = (time: number): { readonly scene: Scene.Scene; readonly home: Box } =>
     Option.getOrUndefined(Array.findLast(shows, (s) => s.start <= time)) ?? shows[0] ??
@@ -331,7 +332,9 @@ export const timeline = (
       scene = show.transition !== undefined && time < show.end ? show.transition.at(time - show.start) : show.scene
     }
     if (act !== undefined) scene = act(scene, time)
-    const over = withOverlays ? Array.filter(overlays, (o) => o.start <= time && time <= o.end) : []
+    const over = withOverlays
+      ? Array.filter(overlays, (o) => Number.between(time, { minimum: o.start, maximum: o.end }))
+      : []
     if (over.length > 0) scene = Scene.overlay(scene, Array.flatMap(over, (o) => o.at(time - o.start)))
     for (const a of paths) if (a.start <= time) scene = along(scene, a, time)
     const view = Option.getOrUndefined(Array.findLast(views, (c) => c.start <= time))

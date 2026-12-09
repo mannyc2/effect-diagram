@@ -4,6 +4,7 @@
  * chart returns. Plain: no Effect, no Schema.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Look from "../../Look.ts"
@@ -31,7 +32,7 @@ export const pieces = (text: string): Array<string> => {
 
 /** The widest piece of a label: what a column must hold so no word breaks. */
 export const widest = (measure: Text.Measure, font: Text.Font, text: string): number =>
-  Array.reduce(pieces(text), 0, (w, p) => Math.max(w, measure({ text: p, font }).width))
+  Math.max(0, Number.ReducerMax.combineAll(Array.map(pieces(text), (p) => measure({ text: p, font }).width)))
 
 /**
  * Numbers as people write them: thousands grouped, at most `digits` decimals, trailing zeros dropped (what
@@ -40,8 +41,10 @@ export const widest = (measure: Text.Measure, font: Text.Font, text: string): nu
  */
 export const formatNumber = (v: number, digits = 2): string => {
   const shortest = globalThis.String(Math.abs(v))
-  if (!Number.isFinite(v) || String.includes(shortest, "e")) {
-    return Number.isFinite(v) ? v.toLocaleString("en-US", { maximumFractionDigits: digits }) : globalThis.String(v)
+  if (!globalThis.Number.isFinite(v) || String.includes(shortest, "e")) {
+    return globalThis.Number.isFinite(v)
+      ? v.toLocaleString("en-US", { maximumFractionDigits: digits })
+      : globalThis.String(v)
   }
   // Round the shortest decimal that reads back as `v`, half away from zero, as ICU does (1.005 is 1.01, not 1).
   let [whole, part = ""] = String.split(shortest, ".")
@@ -55,7 +58,7 @@ export const formatNumber = (v: number, digits = 2): string => {
       while (i >= 0 && n[i] === "9") i--
       n = i < 0
         ? `1${String.repeat("0", n.length)}`
-        : `${String.slice(n, 0, i)}${Number(n[i]) + 1}${String.repeat("0", n.length - i - 1)}`
+        : `${String.slice(n, 0, i)}${globalThis.Number(n[i]) + 1}${String.repeat("0", n.length - i - 1)}`
       ;[whole, part] = [String.slice(n, 0, n.length - digits), String.slice(n, n.length - digits)]
     }
   }

@@ -14,6 +14,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -61,7 +62,9 @@ const isStill = (graph: Layout.Graph, p: Layout.Placed, prev: Prev): boolean => 
     const q = prev.get(id)
     return q === undefined ? [] : [[x - q.x, y - q.y] as const]
   })
-  const flat = (i: 0 | 1) => Math.max(...Array.map(ds, (d) => d[i])) - Math.min(...Array.map(ds, (d) => d[i])) <= 1e-6
+  const flat = (i: 0 | 1) =>
+    Number.ReducerMax.combineAll(Array.map(ds, (d) => d[i])) -
+        Number.ReducerMin.combineAll(Array.map(ds, (d) => d[i])) <= 1e-6
   return ds.length === 0 || (flat(0) && flat(1))
 }
 
@@ -87,7 +90,8 @@ const packLanes = (
       reach = next ? u[5] : Math.max(reach, u[5])
     }
     const widths = Array.map(rows, (r) => Array.reduce(r, (r.length - 1) * gap, (s, u) => s + u[3] - u[2]))
-    const size = Math.max(0, ...widths, (tb ? g?.label?.width : g?.label?.height) ?? 0) + 2 * pad
+    const size = Math.max(0, Number.ReducerMax.combineAll(widths), (tb ? g?.label?.width : g?.label?.height) ?? 0) +
+      2 * pad
     Array.forEach(rows, (row, k) => {
       let at0 = end + (size - (widths[k] ?? 0)) / 2
       for (const u of orderRow(row, prev, tb)) {
@@ -124,7 +128,9 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
     ]
     const [tb, pad] = [graph.direction === "TB" || graph.direction === "BT", lanes[0]?.padding ?? 14]
     const apart = Math.min(8, pad)
-    const head = Math.max(0, ...Array.map(lanes, (g) => (tb ? g.label?.height : g.label?.width) ?? 0)) + 2 * pad
+    const head =
+      Math.max(0, Number.ReducerMax.combineAll(Array.map(lanes, (g) => (tb ? g.label?.height : g.label?.width) ?? 0))) +
+      2 * pad
     const unitOf = (g: string | undefined, own: string): string => {
       let found = own
       for (let c = g; c !== undefined && !isLane(c); c = up.get(c)) found = c

@@ -3,6 +3,7 @@
  * (`graph`, `order`, `chart`) and standalone diagram types. Schema-free, Track-free, and side-effect-free.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Color from "../../Color.ts"
@@ -37,6 +38,8 @@ type HaloOpt = {
 const tag = (part: Part) => (part === undefined ? {} : { part })
 
 /** Clamps `v` into `[lo, max(lo, hi)]`. */
+// pattern-exception: PAT-04 — the kits' clamp, per element in the drawers that call it (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+// oxlint-disable-next-line effecttsgo/prefer-effect-number
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), Math.max(lo, hi))
 
 /** Responsive margin: compact (`<480` -> narrow, else `wide / 2`) or full (`<600` -> narrow, else `wide`). */
@@ -72,10 +75,12 @@ export const strokeWidth = (m: Look.Metrics, w: Look.Style["strokeWidth"], fallb
 
 /** Measures `text` wrapped at `maxWidth` without breaking any individual whitespace-delimited word. */
 export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, maxWidth?: number): Text.Box => {
-  const max = maxWidth !== undefined && Number.isFinite(maxWidth) ? maxWidth : undefined
+  const max = maxWidth !== undefined && globalThis.Number.isFinite(maxWidth) ? maxWidth : undefined
   const t = measure({ text, font, maxWidth: max })
   if (max === undefined || t.lines.length < 2) return t
-  const widest = Math.max(...Array.map(String.split(text, /\s+/), (w) => measure({ text: w, font }).width))
+  const widest = Number.ReducerMax.combineAll(
+    Array.map(String.split(text, /\s+/), (w) => measure({ text: w, font }).width)
+  )
   return widest <= max ? t : measure({ text, font, maxWidth: widest })
 }
 
@@ -297,7 +302,10 @@ export const unitPath = (d: string): ReadonlyArray<SubPath> => {
   ]
   let [cur, start]: [Array<number>, At] = [[], [0, 0]]
   for (let i = 0; i < tokens.length;) {
-    const [c, n] = [String.toUpperCase(tokens[i++] ?? ""), (k: number) => Array.map(tokens.slice(i, i += k), Number)]
+    const [c, n] = [
+      String.toUpperCase(tokens[i++] ?? ""),
+      (k: number) => Array.map(tokens.slice(i, i += k), globalThis.Number)
+    ]
     if (c === "M") {
       if (cur.length > 2) out.push({ points: cur, closed: false })
       const [sx = 0, sy = 0] = n(2)

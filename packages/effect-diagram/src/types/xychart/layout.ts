@@ -12,6 +12,7 @@
  * thinned or dropped. Sizes come from the look and from `Size` and `Gap` rules; `Order` reorders rows. Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import type * as Diagram from "../../Diagram.ts"
 import * as Chart from "../../kit/Chart.ts"
 import * as D from "../../kit/Draw.ts"
@@ -106,10 +107,14 @@ const labelColumn = (p: Prep, label: (r: number) => string, piecesW: number) => 
   const { g, measure, name, fonts, margin, inner, order, plotSize } = p
   if (name === "rows") return { labelW: 0, x0: margin, x1: margin + inner, width: p.W }
   const columnOf = (r: number, one: number) =>
-    name === "compact" ? one : Math.min(one, Math.max(inner / 3, columnFor(measure, fonts.label, label(r), 2)))
+    name === "compact"
+      ? one
+      : Number.clamp(columnFor(measure, fonts.label, label(r), 2), { minimum: inner / 3, maximum: one })
   const labelW = Math.max(
     0,
-    ...Array.map(order, (r) => columnOf(r, measure({ text: label(r), font: fonts.label }).width))
+    Number.ReducerMax.combineAll(
+      Array.map(order, (r) => columnOf(r, measure({ text: label(r), font: fonts.label }).width))
+    )
   )
   const [x0, x1] = [margin + labelW + 3 * g, margin + inner - (piecesW > 0 ? piecesW + 2 * g : 0)]
   const least = Math.max(plotSize?.minWidth ?? 0, name === "compact" ? 30 * g : Math.max(40 * g, labelW))
@@ -134,7 +139,7 @@ const across = (p: Prep, out: Lists): Frame => {
   const { model, m, g, measure, name, fonts, margin, inner, order, barSeries, lineSeries, valueOf } = p
   let top = p.top
   const pieces = Array.map(order, (r) => p.direct(r))
-  const piecesW = Math.max(0, ...Array.map(pieces, p.widthOf))
+  const piecesW = Math.max(0, Number.ReducerMax.combineAll(Array.map(pieces, p.widthOf)))
   const vt = p.valueTitle
   const valueTitle = vt && lab(vt, margin + inner, top + Math.max(0, p.legendH - vt.height), "end", fonts.axis)
   const headH = Math.max(p.legendH, p.valueTitle?.height ?? 0)
@@ -192,8 +197,8 @@ const across = (p: Prep, out: Lists): Frame => {
       ...Array.map(barSeries, (s, j) => bar(s, j, y + (bandH - blockH) / 2)),
       ...Array.map(lineSeries, (s) => tick(s, y + g, bandH - 2 * g))
     ]
-    const end = Math.max(zero, ...ends)
-    const h = Math.max(0, ...Array.map(pc, (q) => q.box.height))
+    const end = Math.max(zero, Number.ReducerMax.combineAll(ends))
+    const h = Math.max(0, Number.ReducerMax.combineAll(Array.map(pc, (q) => q.box.height)))
     if (pc.length > 0) {
       out.values.push({ row: r, pieces: pc, x: end + 2 * g, top: y + (bandH - h) / 2, anchor: "start", halo: true })
     }
@@ -205,7 +210,7 @@ const across = (p: Prep, out: Lists): Frame => {
     const tx = x(t.value)
     const box = measure({ text: t.label, font: fonts.tick })
     // Labels centre on their line; the first and last stay inside the drawing.
-    const cx = Math.min(Math.max(tx, margin / 2 + box.width / 2), width - margin / 2 - box.width / 2)
+    const cx = Number.clamp(tx, { minimum: margin / 2 + box.width / 2, maximum: width - margin / 2 - box.width / 2 })
     out.ticks.push({ ...lab(box, cx, tickTop, "middle", fonts.tick), line: [tx, plotTop - g, tx, plotBottom] })
   }
   const ct = p.categoryTitle
@@ -311,7 +316,7 @@ const upright = (p: Prep, out: Lists): Frame => {
   const probe = Scale.make({ kind: "linear", domain: [p.lo, p.hi], range: [natH, 0], nice: p.nice })
   const tk = Scale.ticks(probe, { room: natH, width: () => m.type.caption.line + g, format: p.tick })
   p.problems.push(...Array.map(tk.problems, (q) => ({ ...q, at: "/y" })))
-  const x0 = margin + Math.max(0, ...Array.map(tk.ticks, (t) => p.tickW(t.label))) + 2 * g
+  const x0 = margin + Math.max(0, Number.ReducerMax.combineAll(Array.map(tk.ticks, (t) => p.tickW(t.label)))) + 2 * g
   const x1 = plotEnd(p, x0, margin + inner)
   const plotH = aspectHeight(p, natH, x1 - x0)
   const plotTop = top
@@ -320,7 +325,7 @@ const upright = (p: Prep, out: Lists): Frame => {
   const zero = y(base)
   // Bands (points for lines only), with the extra room gap rules ask for.
   const padding = barSeries.length > 0 ? 0.3 : 0.5
-  const step = (x1 - x0 - Array.reduce(p.extra, 0, (s, v) => s + v)) / Math.max(1, n + padding)
+  const step = (x1 - x0 - Number.sumAll(p.extra)) / Math.max(1, n + padding)
   const band = step * (1 - padding)
   const startOf = startsOf(p.extra, n, x0 + step * padding, step)
   const [xmin, xmax] = span(model.x?.min ?? 0, model.x?.max ?? 1)
@@ -399,7 +404,10 @@ const points = (
       const [note, v] = [row?.notes?.[s] ?? "", p.valueOf(r, s)]
       if (row === undefined || note === "" || v === null) return
       const box = measure({ text: note, font: fonts.tick })
-      const px = Math.min(Math.max(o.at(k), margin / 2 + box.width / 2), o.width - margin / 2 - box.width / 2)
+      const px = Number.clamp(o.at(k), {
+        minimum: margin / 2 + box.width / 2,
+        maximum: o.width - margin / 2 - box.width / 2
+      })
       for (const ny of [o.y(v) - o.dotR - g - box.height, o.y(v) + o.dotR + g]) {
         const b: D.Box = [px - box.width / 2, ny, box.width, box.height]
         if (!free(b)) continue

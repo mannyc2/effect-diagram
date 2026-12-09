@@ -17,6 +17,7 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
@@ -105,9 +106,12 @@ const labelsAgainst = (
       Array.reduce(texts, 0, (n, t) => n + (D.hits(s, t) ? 100 : 0)) +
       Array.reduce(discs, 0, (n, t) => n + (D.hits(s, t) ? 1 : 0))
     const cands = Array.flatMap([a, a + h + g], (t) =>
+      // pattern-exception: PAT-04 — eight spots for every point's label (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+      /* oxlint-disable effecttsgo/prefer-effect-number */
       Array.map(WAYS, ([ux = 0, uy = 0]): D.Rect => ({
         x: Math.min(Math.max(d.x + ux * t - (ux < 0 ? w : ux === 0 ? w / 2 : 0), plot.x), plot.x + plot.width - w),
         y: Math.min(Math.max(d.y + uy * t - (uy < 0 ? h : uy === 0 ? h / 2 : 0), plot.y), plot.y + plot.height - h),
+        /* oxlint-enable effecttsgo/prefer-effect-number */
         width: w,
         height: h
       })))
@@ -138,7 +142,7 @@ const chooseNames = (
       [[]],
       (all, n) => Array.flatMap(all, (c) => Array.map(n.places, (_, k) => [...c, k]))
     ),
-    (c) => Array.reduce(c, 0, (x, y) => x + y),
+    (c) => Number.sumAll(c),
     Order.Number
   )
   const pick = (c: ReadonlyArray<number>) =>
@@ -189,7 +193,7 @@ const naturalOf = (
   rules: Chart.Rules,
   size: ReturnType<typeof Chart.sizeRule>
 ): readonly [number, number] => {
-  const held = (v: number | undefined) => Math.min(4000, Math.max(100, v ?? 500))
+  const held = (v: number | undefined) => Number.clamp(v ?? 500, { minimum: 100, maximum: 4000 })
   return size === undefined
     ? [held(model.width), held(model.height)]
     : [
@@ -234,14 +238,17 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
       ? undefined
       : measure({ text, font: fonts.small, maxWidth: Math.max(maxWidth, Chart.widest(measure, fonts.small, text)) })
   const ys = [model.yAxis?.high, model.yAxis?.low]
-  const col = Math.max(0, ...Array.map(ys, (t) => words(t, (room - 2 * margin) / 4)?.width ?? 0))
+  const col = Math.max(
+    0,
+    Number.ReducerMax.combineAll(Array.map(ys, (t) => words(t, (room - 2 * margin) / 4)?.width ?? 0))
+  )
   const aside = col > 0 ? col + 2 * g : 0
   const width = Math.min(natW + aside, room)
   const title = D.heading(measure, m, model.title, margin, width - 2 * margin, 0)
   const [head, left] = [margin + (title === undefined ? 0 : title.box.height + 3 * g), margin + aside]
   const plotW = Math.max(8 * g, width - margin - left)
   const xs = [words(model.xAxis?.low, plotW / 2 - 2 * g), words(model.xAxis?.high, plotW / 2 - 2 * g)]
-  const row = Math.max(0, ...Array.map(xs, (b) => b?.height ?? 0))
+  const row = Math.max(0, Number.ReducerMax.combineAll(Array.map(xs, (b) => b?.height ?? 0)))
   const across = row > 0 ? row + 2 * g : 0
   const plotH = (plotW * Math.max(8 * g, natH - 2 * margin - (head - margin) - across)) / Math.max(1, natW - 2 * margin)
   const [shrink, base] = [

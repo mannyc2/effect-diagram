@@ -2,6 +2,7 @@
  * The look vocabulary `Look` shares with its plain code (`./look.ts`, `../scene/scene.ts`): a look's types, and the
  * Schemas that read a look, an override and their parts. `Look` re-exports them.
  */
+import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
@@ -101,7 +102,7 @@ export type ShapeDef = typeof ShapeDef.Type
 const opt = Schema.optionalKey
 /** A number a real look keeps, `min` to `max`; `Testing.arbitrary` draws only from `lo` to `hi` within it. */
 const within = (min: number, max: number, lo = min, hi = max) =>
-  Schema.Finite.check(Schema.makeFilter((n: number) => n >= min && n <= max, {
+  Schema.Finite.check(Schema.makeFilter((n: number) => Number.between(n, { minimum: min, maximum: max }), {
     expected: `from ${min} to ${max}`,
     toJsonSchema: () => ({ minimum: min, maximum: max }),
     arbitraryConstraint: { minimum: lo, maximum: hi, order: Order.Number }

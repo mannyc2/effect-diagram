@@ -4,6 +4,7 @@
  * frame (the title, numbered notes, points and problems).
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Layout from "../../Layout.ts"
@@ -133,7 +134,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
         }
       }
       return xs
-    }).sort((p, q) => p - q)
+    }).sort(Number.Order)
     let start = b[0] + 8
     for (const q of [...passing, b[0] + b[2] - 4]) {
       if (q - 6 - start >= wide) break
@@ -170,6 +171,8 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       if (own(look.markers, name) === undefined) {
         p.say("unknown-marker", e.key, `the line end ${name} is not in the look; drawn as an arrow`)
       }
+      // pattern-exception: PAT-04 — for every line end drawn (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+      // oxlint-disable-next-line effecttsgo/prefer-effect-number
       const len = Math.min(24, Math.max(0, def.size ?? 6)) * Math.max(1, w * 0.8)
       const [tx, ty] = tangent(r, end)
       const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
@@ -338,7 +341,7 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
           late.push({ ...textAt(`${n.key}#${k}.${j}.${q}`, n.key, t, n.rowFont, rx, ry, ink), anchor: "start" })
           rx += (n.cols[q] ?? 0) + m.font.size
         })
-        ry += Math.max(0, ...Array.map(row, (t) => t.height))
+        ry += Math.max(0, Number.ReducerMax.combineAll(Array.map(row, (t) => t.height)))
       })
       y0 += n.bands[k] ?? 0
     })
@@ -379,7 +382,7 @@ export const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
     const r = at.routes[k] ?? []
     if (e.text === undefined || e.s.hidden === true || r.length < 4) return
     const [w, h] = [e.text.width + 8, e.text.height + 4]
-    const tries: Array<Pt> = Number.isNaN(v(at.labels, k * 2)) || at.labels.length <= k * 2
+    const tries: Array<Pt> = globalThis.Number.isNaN(v(at.labels, k * 2)) || at.labels.length <= k * 2
       ? []
       : [[v(at.labels, k * 2), v(at.labels, k * 2 + 1)]]
     const loop = e.from === e.to
@@ -464,9 +467,10 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   ) => (form(r) ? [] : [warn(ruleAt(r), `the engine could not meet a ${r._tag} rule`)]))
   // The composer's, at the graph's rules: moved to the author's.
   // pattern-exception: PAT-04 — a composed rule's index as the author's (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const authored = (at: string) => at.replace(/^\/layout\/rules\/(\d+)/, (_, i) => ruleAt(p.graph.rules[Number(i)]))
-  const graphRule = (at: string) => p.graph.rules[Number(/^\/layout\/rules\/(\d+)/.exec(at)?.[1] ?? NaN)]
+  const authored = (at: string) =>
+    // oxlint-disable-next-line effecttsgo/prefer-effect-string
+    at.replace(/^\/layout\/rules\/(\d+)/, (_, i) => ruleAt(p.graph.rules[globalThis.Number(i)]))
+  const graphRule = (at: string) => p.graph.rules[globalThis.Number(/^\/layout\/rules\/(\d+)/.exec(at)?.[1] ?? NaN)]
   const composed = Array.map(
     Array.filter(placed.problems ?? [], (q) => !form(graphRule(q.at))),
     (q): Problem.Problem => {

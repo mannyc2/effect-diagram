@@ -4,6 +4,7 @@
  * builds the engine's graph.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Layout from "../../Layout.ts"
@@ -164,7 +165,13 @@ const wrapIn = (
 ) =>
 (text: string, font: Text.Font, max: number) => {
   if (narrow === undefined) return measure(text, font, max)
-  const longest = Math.max(1, ...Array.map(String.split(words(text), /\s+/), (w) => measure(w, font, Infinity).width))
+  const longest = Math.max(
+    1,
+    Number.ReducerMax.combineAll(Array.map(String.split(words(text), /\s+/), (w) => measure(w, font, Infinity).width))
+  )
+  // The longest word wins over `max`, so no word is cut.
+  // pattern-exception: PAT-04 — every label measured narrow (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-number
   return measure(text, font, Math.max(Math.min(max, narrow), longest))
 }
 
@@ -292,7 +299,7 @@ const sizeNode = (
 ): readonly [number, number, number, number] => {
   if (shape === "rail") return [text.width + 28, Math.max(20, text.height + 4), 0, 0]
   if (n.sections !== undefined) {
-    const h = th + Array.reduce(bands, 0, (a, b) => a + b)
+    const h = th + Number.sumAll(bands)
     return [Math.max(tw, inner + 2 * pi), h, 0.5, th / 2 / h]
   }
   if (n.figure !== undefined) {
@@ -412,7 +419,8 @@ export const prepare = (spec: Spec, context: Context) => {
     const text = wrapped(n.label, font, Math.max(wrap, inner))
     const bands = rows === undefined ? [] : Array.map(
       rows,
-      (sec) => Array.reduce(sec, 8, (h, row) => h + Math.max(0, ...Array.map(row, (t) => t.height)))
+      (sec) =>
+        Array.reduce(sec, 8, (h, row) => h + Math.max(0, Number.ReducerMax.combineAll(Array.map(row, (t) => t.height))))
     )
     const sized = s.shape === undefined || s.shape === n.shape ? n : { ...n, figure: undefined }
     const pic = sized.image === undefined ? undefined : pictureOf(sized, sized.image, shape)
@@ -460,7 +468,11 @@ export const prepare = (spec: Spec, context: Context) => {
   const labelRoom = (e: (typeof edges)[number]) => {
     const ends = Array.flatMap([e.fromText, e.toText], (t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
     if (e.text === undefined && ends.length === 0) return {}
-    const [w, h, more] = [(e.text?.width ?? 0) + 8, (e.text?.height ?? 0) + 4, 2 * Math.max(0, ...ends)]
+    const [w, h, more] = [
+      (e.text?.width ?? 0) + 8,
+      (e.text?.height ?? 0) + 4,
+      2 * Math.max(0, Number.ReducerMax.combineAll(ends))
+    ]
     return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
   }
   const width = room ?? 800
@@ -492,7 +504,7 @@ export const prepare = (spec: Spec, context: Context) => {
     form: undefined,
     ...(previous !== undefined && { previous })
   }
-  const gap = (v: number | undefined, or: number) => Math.min(Math.max(v ?? or, 0), 1000)
+  const gap = (v: number | undefined, or: number) => Number.clamp(v ?? or, { minimum: 0, maximum: 1000 })
   const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
   // dprint-ignore
   return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, engines: context.engines, spacing, margin, titleFont, title, top, pathOf, ruleAt }

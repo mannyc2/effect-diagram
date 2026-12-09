@@ -198,8 +198,38 @@ that gives an item or `[]`, as `rules.flatMap((r) => r(keys) ?? [])` did, drops 
 lost its look rules (each `classDef`, `style` and `class` line) and usecase its form order. The type check says so (the
 callback must return an array): map, or lift the item with `Option.toArray`, and never cast the complaint away.
 
-**Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
-`prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
+`effect/Number` (2026-12-09), which this rule always named and no file imported until then. It is imported as
+`Number`, as `Array` and `String` are, so a file that imports it reaches the global as `globalThis.Number` (its
+`isFinite`, `isNaN` and the constructor, which the module does not have). Four conversions keep the native answers:
+
+- A spread `Math.max(...xs)` is `Number.ReducerMax.combineAll(xs)`, and `Math.min` likewise, not the
+  `Array.max(xs, Number.Order)` the rule suggests. The reducer answers as the spread does (an empty list is
+  `-Infinity`, a NaN propagates) without its argument limit; `Number.Order` counts NaN least.
+- `Number.clamp(v, { minimum, maximum })` is `Math.min(maximum, Math.max(minimum, v))` but for a NaN `v`, which it
+  clamps to the minimum. Written the other way round, `Math.max(lo, Math.min(v, hi))` lets the lower bound win on an
+  empty range, where `Number.clamp` lets the upper one win: those read `{ minimum: lo, maximum: Math.max(lo, hi) }`.
+- A sum of mapped values is `Number.sumAll(Array.map(xs, f))` only where the reduce adds one operand a step
+  (`s + f(x)`). `s + a + b` adds `a` and `b` to the total in turn, and the sum of `a + b` can differ in its last bit.
+- A comparison passed as a callback is `Number.isGreaterThan(k)`, `isLessThanOrEqualTo(k)` and the rest.
+
+`Number.clamp` and `Number.between` build the comparisons they run on every call (`Order.clamp` makes `Order.min` and
+`Order.max` afresh, each a `dual`; `Order.isBetween` its two tests), about 165 and 74 ns a call against 10 and 8 native
+(on a loaded machine). Once per drawing that is nothing. Per number or per element it cost corpus draw 1.110 (13 pairs,
+the A/A 1.009), 811 of its 1,269 ms in SVG's range check alone (`holds` in `internal/run/pipeline.ts`, every number of
+every mark). On those paths they stay native, each with an exception: that range check, sankey's band middles, the
+line ends clipped to shapes, flattened curves, node sizes, crossing segments, colours laid over colours, the chroma
+search, narrow labels, quadrant's label spots, the kits' `clamp`, each slice's budget, line ends' sizes and points
+along an outline. With those native, draw is 0.977 (15 pairs, the A/A 1.004): the reducers are quicker than the
+spread they replace (about 10 ns a call to 39 on lists of 2 to 18).
+
+Not adopted: `Number.remainder`, which computes through BigInt to be exact in decimal; `Number.parse` for
+`parseFloat`, since it refuses `12px` and `1.2.3`, which CSS lengths and the Mermaid readers take as their leading
+number; and the two-argument `Number.min` and `Number.max` for `Math.min` and `Math.max`, the same operation behind a
+`dual`, with other answers for NaN, in the engines' inner loops (809 calls).
+
+**Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-number`,
+`prefer-effect-record`, `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`,
+which a group joins whole
 once plan phase 3 or 5 has cleaned it, and the types a type at a time; `doc` (phase 3.1), `grammar`, `scale` and
 `text` (phase 3.2), `scene` (phase 3.3), `layout` (phase 3.4), `render` and `motion` (phase 3.5), `drag` (phase 5e.1)
 and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types, `info`, `railroad`, `packet`,

@@ -1,5 +1,6 @@
 /** Cross-group rerouting, obstacle-avoiding bracket detours, lane labels, group boxing, and end snapping. Plain. */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as G from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
@@ -199,7 +200,7 @@ const clearDetour = (d: Detour): boolean =>
 
 const spreadLegs = (legs: ReadonlyArray<Leg>): void => {
   const pos = (l: Leg) => (l.atStart ? l.d.v0 : l.d.v1)
-  const runs = (l: Leg) => Math.sign((l.atStart ? l.d.v1 : l.d.v0) - pos(l)) || 1
+  const runs = (l: Leg) => Number.sign((l.atStart ? l.d.v1 : l.d.v0) - pos(l)) || 1
   const depth = (l: Leg) => Math.abs(l.d.u - (l.atStart ? l.d.start : l.d.end))
   const order = [...legs].sort((p, q) => runs(p) - runs(q) || (runs(p) < 0 ? depth(p) - depth(q) : depth(q) - depth(p)))
   const [n, length] = [order.length, legs[0]?.length ?? 0]
@@ -223,7 +224,7 @@ const lay = (
   for (const { d, i } of detours) {
     const pt = (u: number, pos: number): G.Pt => (d.tb ? [u, pos] : [pos, u])
     out.routes[i] = G.rounded([pt(d.start, d.v0), pt(d.u, d.v0), pt(d.u, d.v1), pt(d.end, d.v1)], 12)
-    if (Number.isNaN(out.labels[i * 2] ?? NaN)) continue
+    if (globalThis.Number.isNaN(out.labels[i * 2] ?? NaN)) continue
     const mid = (d.v0 + d.v1) / 2
     ;[out.labels[i * 2], out.labels[i * 2 + 1]] = d.tb ? [d.u, mid] : [mid, d.u]
   }
@@ -276,7 +277,7 @@ export const reroute = (k: DetourCtx, out: DetourOut): void => {
       : undefined
     if (d === undefined) {
       out.routes[i] = r
-      if (!Number.isNaN(out.labels[i * 2] ?? NaN)) {
+      if (!globalThis.Number.isNaN(out.labels[i * 2] ?? NaN)) {
         out.labels[i * 2] = G.cubicMid(r, 0)
         out.labels[i * 2 + 1] = G.cubicMid(r, 1)
       }
@@ -301,7 +302,7 @@ const placeDetourLabels = (
   Array.forEach(k.graph.edges, (e, i) => {
     const r = out.routes[i] ?? P.NONE
     if (moved.has(i) || e.label === undefined) return
-    if (!Number.isNaN(out.labels[i * 2] ?? NaN)) {
+    if (!globalThis.Number.isNaN(out.labels[i * 2] ?? NaN)) {
       blocked.push(boxAt(e.label.width, e.label.height, P.v(out.labels, i * 2), P.v(out.labels, i * 2 + 1)))
     } else if (r.length === 8) blocked.push(boxAt(e.label.width, e.label.height, G.cubicMid(r, 0), G.cubicMid(r, 1)))
   })

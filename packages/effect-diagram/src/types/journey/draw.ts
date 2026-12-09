@@ -20,6 +20,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -90,13 +91,16 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   const keys = Part.keysOf(ts, { key: "tasks", id: "id" })
   const lineOf = (i: number) => `tasks/${keys[i]}`
   const chips = Array.map(ts, (t) => measure(String(t.score), fonts.small))
-  const [cw, chh] = [Math.max(em, ...Array.map(chips, (c) => c.box.width)) + 2 * grid, K.lineHeight(fonts.small) + grid]
+  const [cw, chh] = [
+    Math.max(em, Number.ReducerMax.combineAll(Array.map(chips, (c) => c.box.width))) + 2 * grid,
+    K.lineHeight(fonts.small) + grid
+  ]
   const band = 4 * step + (stacked ? cw : chh)
   // Names and actors at their own width first; every card takes the widest, from 8 em to the look's wrap.
   const texts = Array.map(ts, (t) => [t.name, Array.join(t.actors ?? [], ", ")])
   const natural = Array.map(texts, ([n = "", a = ""]) => [measure(n, fonts.name), measure(a, fonts.small)])
   const room1 = room === undefined || !stacked ? Infinity : room - 2 * margin - gap.x - band - 2 * px
-  const widest = Math.max(8 * em, ...Array.map(natural.flat(), (t) => t.box.width))
+  const widest = Math.max(8 * em, Number.ReducerMax.combineAll(Array.map(natural.flat(), (t) => t.box.width)))
   const W = Math.max(6 * em, Math.min(m.label.wrap * em, room1, widest))
   const words = Array.map(
     natural,
@@ -104,14 +108,14 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   )
   const tall = (i: number, [n, a] = words[i] ?? []) =>
     (n?.box.height ?? 0) + (texts[i]?.[1] ? grid + (a?.box.height ?? 0) : 0)
-  const [colW, ch] = [W + 2 * px, Math.max(0, ...Array.map(ts, (_, i) => tall(i))) + 2 * py]
+  const [colW, ch] = [W + 2 * px, Math.max(0, Number.ReducerMax.combineAll(Array.map(ts, (_, i) => tall(i)))) + 2 * py]
   const runs = Array.map(K.runs(Array.map(ts, (t) => t.section)), (r) => {
     const span = stacked ? colW + gap.x + band : r.at.length * (colW + gap.x) - gap.x
     const own = Array.findFirst(sections, (s) => s.id === r.section)
     const name = Option.match(own, { onNone: () => r.section, onSome: (s) => s.name })
     return { ...r, own, name: measure(name, fonts.name, span - 2 * px) }
   })
-  const sh = Math.max(0, ...Array.map(runs, (r) => r.name.box.height + 2 * py))
+  const sh = Math.max(0, Number.ReducerMax.combineAll(Array.map(runs, (r) => r.name.box.height + 2 * py)))
   const [tracks, items] = tracksOf({ stacked, lineOf, gap }, [ts, runs], [colW, ch, sh, band])
   // A section drawn in runs is named by each.
   const names = K.namer("journey", [
@@ -133,7 +137,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
     const xs = Array.map(r.at, (i) => X(lineOf(i)))
     const [u, v] = stacked
       ? [X("tasks") - colW / 2, X("mood") + band / 2]
-      : [Math.min(...xs) - colW / 2, Math.max(...xs) + colW / 2]
+      : [Number.ReducerMin.combineAll(xs) - colW / 2, Number.ReducerMax.combineAll(xs) + colW / 2]
     const [, y] = at(r.line)
     const paint = { fill: "subtle", stroke: ink(-1, r.section), strokeWidth: m.stroke.emphasis }
     marks.push(D.rect(`${r.line}/box`, "group", `sections/${r.section}`, [u, y, v - u, sh], paint, m.radius.node))
@@ -151,7 +155,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
         K.text(`${part}/actors`, part, "label", who, [x + colW / 2, y + ch - py - who.box.height], "text2", "middle")
       )
     }
-    const s = Math.min(5, Math.max(1, ts[i]?.score ?? 3))
+    const s = Number.clamp(ts[i]?.score ?? 3, { minimum: 1, maximum: 5 })
     const [cx, cy] = stacked
       ? [bx + cw / 2 + (s - 1) * step, y + ch / 2]
       : [x + colW / 2, by + chh / 2 + (5 - s) * step]
@@ -180,7 +184,7 @@ const lint = (model: Journey): ReadonlyArray<Problem.Problem> => {
   return [
     ...K.unused(model.sections, model.tasks),
     ...Array.flatMap(model.tasks, (t, i) => {
-      if (t.score >= 1 && t.score <= 5) return []
+      if (Number.between(t.score, { minimum: 1, maximum: 5 })) return []
       const at = Part.pointer(["tasks", keys[i] ?? String(i), "score"])
       const fix = [{ op: "replace" as const, path: at, value: t.score < 1 ? 1 : 5 }]
       return [Problem.make("journey/score", at, `${t.name} scores ${t.score}, outside 1 to 5`, { fix })]
@@ -193,7 +197,9 @@ export const describe = (model: Journey): string => {
   const head = model.title === undefined ? "A user journey" : `${model.title}: a user journey`
   const [n, k, scores] = [model.tasks.length, model.sections?.length ?? 0, Array.map(model.tasks, (t) => t.score)]
   const actors = Array.join([...new Set(Array.flatMap(model.tasks, (t) => t.actors ?? []))].slice(0, 6), ", ")
-  const range = n === 0 ? "" : `, scored ${Math.min(...scores)} to ${Math.max(...scores)} of 5`
+  const range = n === 0
+    ? ""
+    : `, scored ${Number.ReducerMin.combineAll(scores)} to ${Number.ReducerMax.combineAll(scores)} of 5`
   const within = k > 0 ? ` in ${D.counted(k, "section", "sections")}` : ""
   return `${head} of ${D.counted(n, "task", "tasks")}${within}${range}${actors === "" ? "" : ` (${actors})`}.`
 }

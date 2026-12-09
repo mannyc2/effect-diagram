@@ -6,6 +6,7 @@
  * imports.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -85,12 +86,13 @@ const headWraps = (L: Lay, texts: ReadonlyArray<string>, room: number): Array<nu
   const width = (t: string) => L.context.measure({ text: t, font: L.fonts.head }).width
   const word = Array.map(
     texts,
-    (t) => Math.max(0, ...Array.map(Array.filter(String.split(t, /\s+/), (w) => w !== ""), width))
+    (t) =>
+      Math.max(0, Number.ReducerMax.combineAll(Array.map(Array.filter(String.split(t, /\s+/), (w) => w !== ""), width)))
   )
   const one = Array.map(texts, width)
   const extra = (i: number) => (one[i] ?? 0) - (word[i] ?? 0)
   const out = [...word]
-  let spare = room - Array.reduce(word, 0, (a, b) => a + b)
+  let spare = room - Number.sumAll(word)
   for (const i of Array.map(texts, (_, i) => i).sort((a, b) => extra(a) - extra(b))) {
     if (extra(i) > spare) continue
     out[i] = one[i] ?? 0
@@ -134,16 +136,16 @@ export const begin = (
   const m = context.look.metrics
   const fonts = fontsOf(m)
   const room = context.width ?? Infinity
-  const narrow = mode === "narrow" && Number.isFinite(room)
+  const narrow = mode === "narrow" && globalThis.Number.isFinite(room)
   // The tight rung: 12 px secondary text leaves no scale rung, so the lifelines close up to the words' need.
   const tight = !narrow && context.settings.spacing !== undefined
   const margin = marginOf(m, room, true)
   const [em, keys, node] = [fonts.request.size, Part.keysOf(model.steps, STEPS), context.settings.spacing?.node]
   const raw = measurer(context.measure)
   const measure = (text: string, font: Text.Font, maxWidth = Infinity) =>
-    raw(text, font, Number.isFinite(maxWidth) ? maxWidth : undefined)
-  const full = Number.isFinite(room) ? Math.max(120, room - 2 * margin - 2 * START) : Infinity
-  const gapX = Math.min(240, Math.max(0, narrow || tight ? Math.min(8, node ?? 8) : node ?? 24))
+    raw(text, font, globalThis.Number.isFinite(maxWidth) ? maxWidth : undefined)
+  const full = globalThis.Number.isFinite(room) ? Math.max(120, room - 2 * margin - 2 * START) : Infinity
+  const gapX = Number.clamp(narrow || tight ? Math.min(8, node ?? 8) : node ?? 24, { minimum: 0, maximum: 240 })
   const base = { model, context, mode, narrow, room, margin, fonts, em, full, keys, wraps, measure, gapX }
   const lists = {
     problems: [],

@@ -3,6 +3,7 @@
  * render's target, admitted at the pointer's pace; a `vary`'s probes and solutions; a switch's new start. Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Scene from "../../Scene.ts"
 import { activeLeaf, adopt, checked, press } from "./match.ts"
@@ -155,7 +156,7 @@ export const landVary = <M>(m: Memory<M>, v: VaryMemory, params: Params, scene: 
     const d = dq[probe.value] ?? 1
     return markProbe(v, probe.value, d, { x: (g.x - a.grab.x) / d, y: (g.y - a.grab.y) / d })
   }
-  const [p, dd] = [predict(v, params), Array.reduce(dq, 0, (n, d) => n + d * d)]
+  const [p, dd] = [predict(v, params), Number.sumAll(Array.map(dq, (d) => d * d))]
   if (p !== undefined && dd > 0) {
     v.slope = Array.map(v.slope, (s, i) => ({
       x: (s?.x ?? 0) + ((g.x - p.x) * (dq[i] ?? 0)) / dd,

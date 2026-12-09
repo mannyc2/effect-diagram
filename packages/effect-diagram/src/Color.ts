@@ -10,6 +10,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 
@@ -46,9 +47,7 @@ const FUNCTION = /^(rgba?|hsla?)\(([^)]*)\)$/
 /** A separator first, last or twice over: `rgb(,1,2)`, `rgb(1 2 3/)`, `rgb(1,,2)`. */
 const STRAY = /^[,/]|[,/]$|[,/]\s*[,/]/
 const SEPARATOR = /[\s,/]+/
-
-const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
-const strict = (s: string): number => (NUMBER.test(s) ? Number(s) : NaN)
+const strict = (s: string): number => (NUMBER.test(s) ? globalThis.Number(s) : NaN)
 
 /** A channel: a number, or a percentage of `full`; NaN when it does not read. */
 const channel = (s: string | undefined, full: number): number =>
@@ -62,15 +61,17 @@ const fraction = (s: string | undefined): number =>
 const hue = (s: string | undefined): number => {
   const m = s === undefined ? null : ANGLE.exec(s)
   if (m === null) return NaN
-  const [v, unit] = [Number(m[1]), m[2]]
+  const [v, unit] = [globalThis.Number(m[1]), m[2]]
   const deg = unit === "turn" ? v * 360 : unit === "rad" ? (v * 180) / Math.PI : unit === "grad" ? v * 0.9 : v
   return ((deg % 360) + 360) % 360
 }
 
 /** HSL (hue in degrees, saturation and lightness 0 to 1) as red, green and blue; NaN when one does not read. */
 const fromHsl = (h: number, s: number, l: number): readonly [number, number, number] => {
-  if (!Number.isFinite(h) || !Number.isFinite(s) || !Number.isFinite(l)) return [NaN, NaN, NaN]
-  const [sat, light] = [clamp(s, 0, 1), clamp(l, 0, 1)]
+  if (!globalThis.Number.isFinite(h) || !globalThis.Number.isFinite(s) || !globalThis.Number.isFinite(l)) {
+    return [NaN, NaN, NaN]
+  }
+  const [sat, light] = [Number.clamp(s, { minimum: 0, maximum: 1 }), Number.clamp(l, { minimum: 0, maximum: 1 })]
   const f = (n: number) => {
     const k = (n + h / 30) % 12
     return 255 * (light - sat * Math.min(light, 1 - light) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))
@@ -105,13 +106,19 @@ const fromHex = (digits: string): Option.Option<Rgba> => {
 const fromFunction = (name: string, body: string): Option.Option<Rgba> => {
   if (String.isEmpty(body) || STRAY.test(body)) return Option.none()
   const p = String.split(body, SEPARATOR)
-  if (p.length < 3 || p.length > 4) return Option.none()
+  if (!Number.between(p.length, { minimum: 3, maximum: 4 })) return Option.none()
   const alpha = p[3] === undefined ? 1 : channel(p[3], 1)
   const [r, g, b]: readonly [number, number, number] = String.startsWith(name, "rgb")
     ? [channel(p[0], 255), channel(p[1], 255), channel(p[2], 255)]
     : fromHsl(hue(p[0]), fraction(p[1]), fraction(p[2]))
-  return Number.isFinite(alpha) && Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)
-    ? Option.some([clamp(r, 0, 255), clamp(g, 0, 255), clamp(b, 0, 255), clamp(alpha, 0, 1)])
+  return globalThis.Number.isFinite(alpha) && globalThis.Number.isFinite(r) && globalThis.Number.isFinite(g) &&
+      globalThis.Number.isFinite(b)
+    ? Option.some([
+      Number.clamp(r, { minimum: 0, maximum: 255 }),
+      Number.clamp(g, { minimum: 0, maximum: 255 }),
+      Number.clamp(b, { minimum: 0, maximum: 255 }),
+      Number.clamp(alpha, { minimum: 0, maximum: 1 })
+    ])
     : Option.none()
 }
 
@@ -126,7 +133,11 @@ export const rgba = (css: string): Option.Option<Rgba> => {
 }
 
 const byte = (v: number): string =>
-  String.padStart(Math.round(Number.isNaN(v) ? 0 : clamp(v, 0, 255)).toString(16), 2, "0")
+  String.padStart(
+    Math.round(globalThis.Number.isNaN(v) ? 0 : Number.clamp(v, { minimum: 0, maximum: 255 })).toString(16),
+    2,
+    "0"
+  )
 
 /** An opaque colour as #rrggbb, each channel rounded into 0 to 255 (NaN as 0). */
 export const hex = (r: number, g: number, b: number): string => `#${byte(r)}${byte(g)}${byte(b)}`
@@ -145,7 +156,9 @@ const gamma = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1
 export const over = (fg: string, bg: string, alpha = 1): string => {
   const f = rgba(fg)
   if (Option.isNone(f)) return fg
-  const a = clamp(Number.isFinite(alpha) ? alpha : 1, 0, 1) * f.value[3]
+  // pattern-exception: PAT-04 — every colour a scene lays over another (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-number
+  const a = Math.min(1, Math.max(0, globalThis.Number.isFinite(alpha) ? alpha : 1)) * f.value[3]
   const b = a < 1 ? rgba(bg) : Option.none()
   return Option.isSome(b) ? mix(f.value, b.value, a) : fg
 }
@@ -179,15 +192,19 @@ export const oklch = (c: Rgba): readonly [lightness: number, chroma: number, hue
   return [L, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360]
 }
 
+// pattern-exception: PAT-04 — three a step of the chroma search, up to 200 steps a colour (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+// oxlint-disable-next-line effecttsgo/prefer-effect-number
 const inGamut = (v: number): boolean => v >= -0.0005 && v <= 1.0005
 
 /** An OKLCH colour as #rrggbb, its chroma reduced until it is inside sRGB; #000000 when an input is not finite. */
 export const fromOklch = (L: number, C: number, H: number): string => {
-  if (!Number.isFinite(L) || !Number.isFinite(C) || !Number.isFinite(H)) return "#000000"
-  const [lc, rad] = [clamp(L, 0, 1), (H * Math.PI) / 180]
+  if (!globalThis.Number.isFinite(L) || !globalThis.Number.isFinite(C) || !globalThis.Number.isFinite(H)) {
+    return "#000000"
+  }
+  const [lc, rad] = [Number.clamp(L, { minimum: 0, maximum: 1 }), (H * Math.PI) / 180]
   const [ch, sh] = [Math.cos(rad), Math.sin(rad)]
   // Each step takes 5% and 0.001 off the chroma; the 200th returns what it has.
-  for (let c = clamp(C, 0, 0.5), step = 0;; c = c * 0.95 - 0.001, step++) {
+  for (let c = Number.clamp(C, { minimum: 0, maximum: 0.5 }), step = 0;; c = c * 0.95 - 0.001, step++) {
     const [k, a, b] = [Math.max(c, 0), Math.max(c, 0) * ch, Math.max(c, 0) * sh]
     const l = (lc + 0.3963377774 * a + 0.2158037573 * b) ** 3
     const m = (lc - 0.1055613458 * a - 0.0638541728 * b) ** 3
@@ -221,9 +238,9 @@ export const wash = (
   most: number
 ): string => {
   const under = Option.getOrElse(rgba(canvas), () => WHITE)
-  const cap = Number.isFinite(most) ? clamp(most, 0, 1) : 0
+  const cap = globalThis.Number.isFinite(most) ? Number.clamp(most, { minimum: 0, maximum: 1 }) : 0
   const keeps = (list: ReadonlyArray<string>, bg: string, min: number) =>
-    Array.every(list, (fg) => Option.exists(ratio(fg, bg), (r) => r >= min))
+    Array.every(list, (fg) => Option.exists(ratio(fg, bg), Number.isGreaterThanOrEqualTo(min)))
   for (let k = Math.round(cap * 100); k > 0; k--) {
     const bg = mix(color, under, k / 100)
     if (keeps(lines, bg, 3) && keeps(words, bg, 4.5)) return bg

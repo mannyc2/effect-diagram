@@ -6,6 +6,7 @@
  * on. No Schema and no Effect.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
@@ -27,6 +28,8 @@ type Group = Scene.Group
 const overlaps = (a: Box, b: Box, s = 0.5) =>
   a.x < b.x + b.width - s && b.x < a.x + a.width - s && a.y < b.y + b.height - s && b.y < a.y + a.height - s
 
+// pattern-exception: PAT-04 — whether two segments cross, for every pair of segments that may (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+/* oxlint-disable effecttsgo/prefer-effect-number */
 const meets = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) => {
   const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx)
   const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den
@@ -34,6 +37,7 @@ const meets = (ax: number, ay: number, bx: number, by: number, cx: number, cy: n
   const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den
   return u >= 0 && u <= 1
 }
+/* oxlint-enable effecttsgo/prefer-effect-number */
 
 const SPAN = 32
 const spans = /*#__PURE__*/ new WeakMap<ReadonlyArray<number>, ReadonlyArray<number>>()
@@ -44,7 +48,12 @@ const spansOf = (p: ReadonlyArray<number>): ReadonlyArray<number> => {
   for (let i = 0; i < p.length; i += SPAN) {
     const q = p.slice(i, i + SPAN + 2)
     const [x, y] = [Array.filter(q, (_, j) => j % 2 === 0), Array.filter(q, (_, j) => j % 2 === 1)]
-    out.push(Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y))
+    out.push(
+      Number.ReducerMin.combineAll(x),
+      Number.ReducerMin.combineAll(y),
+      Number.ReducerMax.combineAll(x),
+      Number.ReducerMax.combineAll(y)
+    )
   }
   spans.set(p, out)
   return out
@@ -221,7 +230,9 @@ export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem
     const b = box(i, m)
     if (!finite(b)) continue
     const centre = center(b)
-    const behind = scene.marks.length > 128 ? Array.filter(candidates(scene, b, 0), (j) => j < i) : order.slice(0, i)
+    const behind = scene.marks.length > 128
+      ? Array.filter(candidates(scene, b, 0), (j) => j < i)
+      : order.slice(0, i)
     let top: number | undefined
     const over = () => (top ??= Option.getOrElse(
       Array.findLast(behind, (k) => covers(scene.marks[k], centre)),
@@ -470,7 +481,7 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
       for (const g of grounds) {
         const on = g[s] ?? ""
         const v = Option.getOrElse(Color.ratio(Color.over(colour(k, schemes[s]), on, mp.opacity), on), () => NaN)
-        if (Number.isNaN(v) || v < min) [min, bg] = [v, on]
+        if (globalThis.Number.isNaN(v) || v < min) [min, bg] = [v, on]
       }
       return [min, bg]
     }

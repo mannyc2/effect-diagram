@@ -3,6 +3,7 @@
  * slots, cycle-free `groupTree`, `dirTransform`, `recallAxes`, and plain routes that honour `Port` sides.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Kernel from "../../Kernel.ts"
 import { rounded, straight } from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
@@ -78,7 +79,7 @@ export const members = (t: Layout.Targets, index: ReadonlyMap<string, number>): 
 /** Puts `t`'s members in the slots they hold in `seq`, in `t`'s order (an `Order` rule over a sequence). */
 export const reorder = (seq: Array<number>, t: ReadonlyArray<number>): void => {
   const present = Array.filter(t, (x) => seq.includes(x))
-  const slots = Array.map(present, (x) => seq.indexOf(x)).sort((a, b) => a - b)
+  const slots = Array.map(present, (x) => seq.indexOf(x)).sort(Number.Order)
   Array.forEach(slots, (slot, i) => (seq[slot] = present[i] ?? 0))
 }
 
@@ -141,7 +142,7 @@ export const recallAxes = (
 ): void => {
   const [sums, count] = [Array.map(axes, () => new Float64Array(n)), new Int32Array(n)]
   const add = (u: number, o: number) => {
-    if (Number.isNaN(axes[0]?.[o] ?? NaN)) return
+    if (globalThis.Number.isNaN(axes[0]?.[o] ?? NaN)) return
     for (let a = 0; a < axes.length; a++) {
       const sa = sums[a]
       if (sa !== undefined) sa[u] = v(sa, u) + v(axes[a] ?? NONE, o)
@@ -169,7 +170,9 @@ export const recallAxes = (
 const MOST = 2 ** 16
 
 /** Clamps a size into SVG-safe `0..65,536` px. */
-export const clampSize = (n: number): number => (Number.isFinite(n) ? Math.min(MOST, Math.max(0, n)) : 0)
+// pattern-exception: PAT-04 — every node's width and height, in every layout (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+// oxlint-disable-next-line effecttsgo/prefer-effect-number
+export const clampSize = (n: number): number => (globalThis.Number.isFinite(n) ? Math.min(MOST, Math.max(0, n)) : 0)
 
 /** Each node's size with `Size` rules applied, each kept within 0..65,536 px. */
 export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Float64Array; h: Float64Array } => {
@@ -367,7 +370,7 @@ export const adjOf = (
 export const shiftToOrigin = (p: Float64Array, ext: Float64Array): number => {
   let [lo, hi] = [Infinity, 0]
   for (let i = 0; i < p.length; i++) lo = Math.min(lo, v(p, i) - v(ext, i) / 2)
-  if (!Number.isFinite(lo)) return 0
+  if (!globalThis.Number.isFinite(lo)) return 0
   for (let i = 0; i < p.length; i++) {
     p[i] = v(p, i) - lo
     hi = Math.max(hi, v(p, i) + v(ext, i) / 2)

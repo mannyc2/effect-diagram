@@ -3,7 +3,9 @@
  * edge labels above the stop they lead to, and non-straight edges bundled onto left lanes. Honours Order and Nudge.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import { acyclic, csr, topoSort } from "../graphOps.ts"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
@@ -180,7 +182,8 @@ const routes = ({ graph, index, order, size: { h, w } }: Ctx, c: ReturnType<type
     labels[k * 2 + 1] = P.v(c.labelTop, b) + slot + (e.label.height + 4) / 2
     right[b] = Math.max(P.v(right, b), ax(b) + ANCHOR + 4 + e.label.width)
   })
-  const spans = (u: number, at: number) => at >= P.v(x, u) - P.v(w, u) / 2 - 1 && at <= P.v(right, u) + 1
+  const spans = (u: number, at: number) =>
+    Number.between(at, { minimum: P.v(x, u) - P.v(w, u) / 2 - 1, maximum: P.v(right, u) + 1 })
   type Leg = readonly [k: number, x0: number, y0: number, under: number, x1: number, y1: number]
   const bundles = new Map<number, { reach: number; lo: number; hi: number; lines: Array<Leg> }>()
   const out = Array.map(graph.edges, (e, k) => {
@@ -212,10 +215,9 @@ const routes = ({ graph, index, order, size: { h, w } }: Ctx, c: ReturnType<type
   })
   const held: Array<readonly [number, number, number]> = []
   for (const lane of [...bundles.values()].sort((p, q) => p.hi - p.lo - (q.hi - q.lo) || p.lo - q.lo)) {
-    const beside = Array.map(Array.filter(held, ([, lo, hi]) => lo <= lane.hi && lane.lo <= hi), ([qx]) => qx).sort((
-      p,
-      q
-    ) => q - p)
+    const beside = Array.map(Array.filter(held, ([, lo, hi]) => lo <= lane.hi && lane.lo <= hi), ([qx]) => qx).sort(
+      Order.flip(Number.Order)
+    )
     let lx = lane.reach
     for (const qx of beside) {
       if (qx <= lx - 3) break
@@ -244,7 +246,7 @@ const place = (graph: Graph, spacing: Layout.Spacing): Layout.Placed => {
   for (let i = 0; i < graph.groups.length; i++) width = Math.max(width, P.v(groups, i * 4) + P.v(groups, i * 4 + 2))
   Array.forEach(graph.edges, (e, k) => {
     const lx = labels[k * 2] ?? NaN
-    if (!Number.isNaN(lx)) width = Math.max(width, lx + (e.label?.width ?? 0) / 2)
+    if (!globalThis.Number.isNaN(lx)) width = Math.max(width, lx + (e.label?.width ?? 0) / 2)
   })
   let [minX, height] = [0, c.height]
   for (const r of lines) {

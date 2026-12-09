@@ -5,6 +5,7 @@
  * `engine.ts` schedules the renders.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Pipeable from "effect/Pipeable"
 import type * as Motion from "../../Motion.ts"
 import type * as Scene from "../../Scene.ts"
@@ -64,7 +65,7 @@ export const nudged = (node: VaryNode, i: number, sign: number, shift = 1): Para
   Array.map(node.params, (x, j) => (j === i ? x + sign * shift * (node.step?.[j] ?? 8) : x))
 
 export const fitsConstraint = (node: VaryNode, q: Params): boolean =>
-  node.constraint === undefined || Array.every(node.constraint(q), (c) => c <= 1e-9)
+  node.constraint === undefined || Array.every(node.constraint(q), Number.isLessThanOrEqualTo(1e-9))
 
 export type StateNode<M> = Extract<Node<M>, { readonly state: Choice }>
 
@@ -90,7 +91,9 @@ export const reach = <M>(root: Node<M>, shift = 1): ReadonlyArray<Choice> => {
         return Array.forEach(s.params, (_, i) => {
           for (const sign of [-1, 1]) {
             const q = nudged(s, i, sign, shift)
-            if (s.constraint === undefined || Array.every(s.constraint(q), (c) => c <= 0)) add(s.state(q))
+            if (s.constraint === undefined || Array.every(s.constraint(q), Number.isLessThanOrEqualTo(0))) {
+              add(s.state(q))
+            }
           }
         })
       case "Closest":

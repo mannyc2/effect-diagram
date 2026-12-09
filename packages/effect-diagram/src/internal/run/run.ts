@@ -4,6 +4,7 @@
  */
 import * as Array from "effect/Array"
 import { dual } from "effect/Function"
+import * as Number from "effect/Number"
 
 /** A resumable computation: does at most `budget` units of plain work; returns its output when finished. */
 export interface Run<Out> {
@@ -28,9 +29,9 @@ export interface Limits {
 /** `Kernel.Budget`'s default. */
 export const defaults: Limits = { sliceMs: 4, maxParts: 2_000, maxSource: 200_000 }
 
-const safeUnits = (u: number): number => (Number.isFinite(u) && u > 0 ? u : 0)
+const safeUnits = (u: number): number => (globalThis.Number.isFinite(u) && u > 0 ? u : 0)
 const bound = (v: number | undefined, fallback: number, min: number): number =>
-  v !== undefined && Number.isFinite(v) ? Math.max(min, v) : fallback
+  v !== undefined && globalThis.Number.isFinite(v) ? Math.max(min, v) : fallback
 
 /**
  * The limits with `maxUnits` filled in and sanitized to finite non-negative numbers (`maxUnits` rounded to an int).
@@ -64,7 +65,7 @@ export const make = <S, Out>(options: {
     step(budget) {
       if (out !== undefined) return out
       state ??= options.init()
-      let left = Number.isFinite(budget) ? budget : budget === Infinity ? Infinity : 0
+      let left = globalThis.Number.isFinite(budget) ? budget : budget === Infinity ? Infinity : 0
       do {
         const r = options.step(state, left)
         const u = safeUnits(r.units)
@@ -147,7 +148,7 @@ export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => nu
   let winner: Out | undefined
   return {
     get units() {
-      return Array.reduce(runs, 0, (n, r) => n + r.units)
+      return Number.sumAll(Array.map(runs, (r) => r.units))
     },
     step(budget) {
       while (i < runs.length) {
@@ -157,7 +158,7 @@ export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => nu
         const out = run.step(budget)
         if (out === undefined) return undefined
         const raw = score(out)
-        const s = Number.isNaN(raw) ? Infinity : raw
+        const s = globalThis.Number.isNaN(raw) ? Infinity : raw
         if (!has || s < low) [winner, low, has] = [out, s, true]
         i++
         budget -= Math.max(1, safeUnits(run.units - before))
@@ -186,6 +187,8 @@ export const slices = <Out>(run: Run<Out>, budget: Limits) => {
   let [per, spent] = [2_000, 0]
   return (): { readonly value: Out } | Over | undefined => {
     const [t0, before] = [performance.now(), run.units]
+    // pattern-exception: PAT-04 — once a slice, for every run a draw makes (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-number
     const out = run.step(Math.min(per, Math.max(1, maxUnits - spent)))
     const delta = safeUnits(run.units - before)
     if (out !== undefined) {
@@ -195,7 +198,10 @@ export const slices = <Out>(run: Run<Out>, budget: Limits) => {
     // At least 1 a step, so a run that reports no units still reaches the cap.
     spent += Math.max(1, delta)
     if (spent >= maxUnits) return { over: Math.round(spent), max: maxUnits }
-    per = Math.max(100, Math.min(1e6, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05)))))
+    per = Number.clamp(Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05))), {
+      minimum: 100,
+      maximum: 1000000
+    })
     return undefined
   }
 }

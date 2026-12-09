@@ -14,6 +14,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -54,7 +55,8 @@ const inside = (x: number, y: number, w: number, h: number, hole: number, r: num
   Array.every([[-1, -1], [1, -1], [-1, 1], [1, 1]], ([sx = 0, sy = 0]) => {
     const [px, py] = [x + (sx * w) / 2, y + (sy * h) / 2]
     const turn = (Math.atan2(px, -py) - from + 2 * TAU) % TAU
-    return Math.hypot(px, py) <= r && Math.hypot(px, py) >= hole && (to - from >= TAU - 1e-9 || turn <= to - from)
+    return Number.between(Math.hypot(px, py), { minimum: hole, maximum: r }) &&
+      (to - from >= TAU - 1e-9 || turn <= to - from)
   })
 
 /** Alt text: the title, the kind, the total and each slice with its share; once per model, which redraws share. */
@@ -67,7 +69,7 @@ export const describe = (model: Pie): string => {
 }
 const DESCRIBED = /*#__PURE__*/ new WeakMap<Pie, string>()
 const described = (model: Pie): string => {
-  const total = Array.reduce(model.slices, 0, (s, x) => s + x.value)
+  const total = Number.sumAll(Array.map(model.slices, (x) => x.value))
   const share = (v: number) => (total > 0 ? ` (${Chart.percent(v / total)})` : "")
   const each = Array.join(
     Array.map(model.slices, (s) => `${s.label} ${Chart.formatNumber(s.value)}${share(s.value)}`),
@@ -156,7 +158,7 @@ const prepare = (model: Pie, context: Diagram.Context) => {
     Array.map(list, (s) => ({ ...s, st: context.style(`slices/${s.slice.label}`, "series") })),
     (s) => s.st.hidden !== true
   )
-  const total = Array.reduce(shown, 0, (t, s) => t + Math.max(0, s.slice.value))
+  const total = Number.sumAll(Array.map(shown, (s) => Math.max(0, s.slice.value)))
   let angle = 0
   const slots = Array.map(shown, ({ index, slice, st }): Slot => {
     const [part, share, from] = [`slices/${slice.label}`, total > 0 ? Math.max(0, slice.value) / total : 0, angle]
@@ -175,8 +177,8 @@ const prepare = (model: Pie, context: Diagram.Context) => {
     return { slice, index, part, tags, share, from, to: angle, fill, style: st, value, percent, scale, pull: pulls.get(part) ?? 0 }
   })
   const [kMax, pMax] = [
-    Math.max(1, ...Array.map(slots, (s) => s.scale)),
-    Math.max(0, ...Array.map(slots, (s) => s.pull))
+    Math.max(1, Number.ReducerMax.combineAll(Array.map(slots, (s) => s.scale))),
+    Math.max(0, Number.ReducerMax.combineAll(Array.map(slots, (s) => s.pull)))
   ]
   const { width: room, margin } = Chart.room(context, "pie", Infinity)
   const fonts = { name: D.fontOf(m, "body"), figure: D.fontOf(m, "caption") }
@@ -184,7 +186,7 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   const top = margin + (head === undefined ? 0 : head.box.height + gap("title", 6 * g))
   /** The pie's base diameter for the room its frame may take, and that frame with sizes and pulls. */
   const fit = (free: number) => {
-    const d = Math.min(natural, Math.max((natural * 2) / 3, (free - 2 * pMax) / kMax))
+    const d = Number.clamp((free - 2 * pMax) / kMax, { minimum: (natural * 2) / 3, maximum: natural })
     return { d, frame: d * kMax + 2 * pMax }
   }
   const ink = Chart.paints(look)
@@ -200,10 +202,13 @@ const direct = (p: Prep): Placed => {
   const figure = (s: Slot) => `${p.model.showData === true ? `${s.value}  ` : ""}${s.percent}`
   const figures = Array.map(slots, (s) => measure({ text: figure(s), font: fonts.figure }))
   const need = (w: (s: Slot) => number) =>
-    Math.max(...Array.map(slots, (s, i) => Math.max(w(s), figures[i]?.width ?? 0)))
+    Number.ReducerMax.combineAll(Array.map(slots, (s, i) => Math.max(w(s), figures[i]?.width ?? 0)))
   const colMax = need((s) => measure({ text: s.slice.label, font: fonts.name }).width)
   const colMin = need((s) => Chart.widest(measure, fonts.name, s.slice.label))
-  const col = Math.min(colMax, Math.max(colMin, (inner - 2 * space - (p.natural * p.kMax + 2 * p.pMax)) / 2))
+  const col = Number.clamp((inner - 2 * space - (p.natural * p.kMax + 2 * p.pMax)) / 2, {
+    minimum: colMin,
+    maximum: colMax
+  })
   const { d, frame } = p.fit(inner - 2 * (col + space))
   const [cx, cy0] = [margin + col + space + frame / 2, top + frame / 2]
   const labels = Array.map(slots, (s, i) => {
@@ -217,7 +222,7 @@ const direct = (p: Prep): Placed => {
     const tops = Chart.spread(Array.map(side, (l) => l.top), Array.map(side, (l) => l.h), g)
     Array.forEach(side, (l, i) => void (l.top = tops[i] ?? l.top))
   }
-  const shift = Math.max(0, top - Math.min(top, ...Array.map(labels, (l) => l.top)))
+  const shift = Math.max(0, top - Math.min(top, Number.ReducerMin.combineAll(Array.map(labels, (l) => l.top))))
   const cy = cy0 + shift
   const marks = Array.flatMap(labels, (l) => {
     const [t, sign] = [l.top + shift, l.right ? 1 : -1]
@@ -240,7 +245,7 @@ const direct = (p: Prep): Placed => {
       )
     ]
   })
-  const bottom = Math.max(cy + frame / 2, ...Array.map(labels, (l) => l.top + shift + l.h))
+  const bottom = Math.max(cy + frame / 2, Number.ReducerMax.combineAll(Array.map(labels, (l) => l.top + shift + l.h)))
   return { cx, cy, d, width: 2 * margin + frame + 2 * (col + space), bottom, marks }
 }
 
@@ -285,8 +290,8 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
   const pieGap = p.gap("legend", 8 * g)
   const shares = Array.map(slots, (s) => measure({ text: s.percent, font: fonts.name }))
   const values = model.showData === true ? Array.map(slots, (s) => measure({ text: s.value, font: fonts.name })) : []
-  const shareW = Math.max(0, ...Array.map(shares, (b) => b.width))
-  const valueW = values.length > 0 ? Math.max(...Array.map(values, (b) => b.width)) + 4 * g : 0
+  const shareW = Math.max(0, Number.ReducerMax.combineAll(Array.map(shares, (b) => b.width)))
+  const valueW = values.length > 0 ? Number.ReducerMax.combineAll(Array.map(values, (b) => b.width)) + 4 * g : 0
   const columns = 9 * g + valueW + shareW
   const nameRoom = (beside ? inner - ((p.natural * 2) / 3) * p.kMax - 2 * p.pMax - pieGap : inner) - columns
   // Names as written when they fit the room; else wrapped to it, never inside a word.
@@ -298,7 +303,7 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
     )
     names = Array.map(slots, (s) => measure({ text: s.slice.label, font: fonts.name, maxWidth: nameMax }))
   }
-  const legendW = Math.max(0, ...Array.map(names, (b) => b.width)) + columns
+  const legendW = Math.max(0, Number.ReducerMax.combineAll(Array.map(names, (b) => b.width))) + columns
   const { d, frame } = p.fit(beside ? inner - pieGap - legendW : inner)
   const width = 2 * margin + (beside ? frame + pieGap + legendW : Math.max(frame, legendW))
   if (width > p.room + 0.5 && model.legend !== undefined && beside) {

@@ -4,6 +4,7 @@
  * apart and line ends clipped to outlines that are not boxes.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import type * as Layout from "../../Layout.ts"
 import type { Box } from "./dodge.ts"
 import {
@@ -70,7 +71,7 @@ export const place = (p: Prep, placed: Layout.Placed) => {
     const [j, k] = end ? [r.length - 2, r.length - 4] : [0, 2]
     const side = !square || n?.figure === undefined || n.label === "" || r.length < 8 ? undefined : n.figure
     if (side === undefined || !across(v(r, k), v(r, k + 1), v(r, j), v(r, j + 1))) return r
-    const at = v(x, i) + (Math.sign(v(r, j) - v(x, i)) * side[0]) / 2
+    const at = v(x, i) + (Number.sign(v(r, j) - v(x, i)) * side[0]) / 2
     moveEnd(r, [j, k], at - v(r, j), v(y, i) - (n?.h ?? 0) / 2 + side[1] / 2 - v(r, j + 1))
     return r
   }
@@ -165,6 +166,8 @@ export const place = (p: Prep, placed: Layout.Placed) => {
       if (den === 0) continue
       const t = ((ax - cx) * (by - ay) - (ay - cy) * (bx - ax)) / den
       const u = ((ax - cx) * (ey - cy) - (ay - cy) * (ex - cx)) / den
+      // pattern-exception: PAT-04 — for every side of the shape a line ends at, for every line (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+      // oxlint-disable-next-line effecttsgo/prefer-effect-number
       if (u >= 0 && u <= 1 && t > 0 && t < best) best = t
     }
     if (best === Infinity || best >= 1) return

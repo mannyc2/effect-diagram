@@ -2,6 +2,7 @@
  * Shared text, safe entity decoding (S4), quoting, decimal formatting, slugging, grouping and diagnostic helpers.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import type * as Grammar from "../../../Grammar.ts"
@@ -20,7 +21,8 @@ const entity = (all: string, e: string) => (Record.has(ENTITIES, e) ? (ENTITIES[
 
 /** Decodes a Unicode scalar code point, returning `fallback` for out-of-range or surrogate values (S4). */
 export const safeCodePoint = (cp: number, fallback: string): string =>
-  Number.isInteger(cp) && cp >= 0 && cp <= 0x10FFFF && !(cp >= 0xD800 && cp <= 0xDFFF)
+  globalThis.Number.isInteger(cp) && cp >= 0 && cp <= 0x10FFFF &&
+    !(Number.between(cp, { minimum: 55296, maximum: 57343 }))
     ? globalThis.String.fromCodePoint(cp)
     : fallback
 
@@ -34,7 +36,7 @@ export const clean = (raw: string): string => {
   // oxlint-disable-next-line effecttsgo/prefer-effect-string
   return String.replace(t, /<br\s*\/?>/gi, "\n").replace(
     /#(\w+);/g,
-    (all, e: string) => /^\d+$/.test(e) ? safeCodePoint(Number(e), all) : entity(all, e)
+    (all, e: string) => /^\d+$/.test(e) ? safeCodePoint(globalThis.Number(e), all) : entity(all, e)
   )
 }
 
@@ -44,7 +46,8 @@ export const cleanXml = (raw: string): string =>
   // oxlint-disable-next-line effecttsgo/prefer-effect-string
   clean(raw).replace(
     /&(#\d+|nbsp|amp|lt|gt|quot|apos);/g,
-    (all, e: string) => String.startsWith(e, "#") ? safeCodePoint(Number(String.slice(e, 1)), all) : entity(all, e)
+    (all, e: string) =>
+      String.startsWith(e, "#") ? safeCodePoint(globalThis.Number(String.slice(e, 1)), all) : entity(all, e)
   )
 
 /** Quotes a label for Mermaid: markdown backticks on emphasis, quotes and `#` as entities. */

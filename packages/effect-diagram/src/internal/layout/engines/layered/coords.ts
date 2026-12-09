@@ -4,6 +4,7 @@
  * along the flow, rank by rank, a pinned node where its pin asks when the rank before allows.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
@@ -76,12 +77,12 @@ export const position = (st: State, mode: number): number => {
       }
       work += wsum + 1
       const near = anchor[u] ?? NaN
-      if (!Number.isNaN(near)) {
+      if (!globalThis.Number.isNaN(near)) {
         sum += NEAR * near
         wsum += NEAR
       }
       const pin = pinU[u] ?? NaN
-      const hasPin = !Number.isNaN(pin)
+      const hasPin = !globalThis.Number.isNaN(pin)
       want[u] = hasPin ? pin : wsum > 0 ? sum / wsum : vf(x, u)
       weight[u] = hasPin ? 1e9 : wsum > 0 ? wsum : 0.01
     }
@@ -110,9 +111,9 @@ export const still = (st: State): boolean => {
   let [lo, hi, sum, count] = [Infinity, -Infinity, 0, 0]
   for (let u = 0; u < st.n; u++) {
     const d = v(st.x, u) - (st.prevU[u] ?? NaN)
-    if (Number.isNaN(d)) continue
+    if (globalThis.Number.isNaN(d)) continue
     ;[lo, hi] = [Math.min(lo, d), Math.max(hi, d)]
-    if (Number.isNaN(pins[u] ?? NaN)) [sum, count] = [sum + d, count + 1]
+    if (globalThis.Number.isNaN(pins[u] ?? NaN)) [sum, count] = [sum + d, count + 1]
   }
   if (hi - lo <= 1e-6) return true
   st.pinU.set(pins)
@@ -128,7 +129,11 @@ const sharedCoord = (st: State, t: ReadonlyArray<number>, s: number, owner: Int3
   for (const u of t) if ((owner[u] ?? -1) > (held < 0 ? -1 : owner[held] ?? -1)) held = u
   if (held >= 0) return v(st.pinU, held) + s * v(st.W, held)
   const vals = Array.map(t, (u) => v(st.x, u) + s * v(st.W, u))
-  return s < 0 ? Math.min(...vals) : s > 0 ? Math.max(...vals) : Array.reduce(vals, 0, (a, b) => a + b) / vals.length
+  return s < 0
+    ? Number.ReducerMin.combineAll(vals)
+    : s > 0
+    ? Number.ReducerMax.combineAll(vals)
+    : Number.sumAll(vals) / vals.length
 }
 
 const verifyAcross = (
@@ -163,7 +168,7 @@ export const alignAcross = (st: State): void => {
   Array.forEach(st.g.rules, (r, i) => {
     if (r._tag === "Pin") {
       const u = st.index.get(r.part)
-      if (u !== undefined && !Number.isNaN(pinU[u] ?? NaN)) owner[u] = i
+      if (u !== undefined && !globalThis.Number.isNaN(pinU[u] ?? NaN)) owner[u] = i
     } else if (r._tag === "Align" && (r.axis === "x") === tb) aligns.push({ r, i, t: P.members(r.targets, st.index) })
   })
   for (const { i, r, t } of aligns) {
@@ -175,7 +180,7 @@ export const alignAcross = (st: State): void => {
       if (!Array.some(layer, (u) => t.includes(u))) continue
       for (const u of layer) {
         const p = pinU[u] ?? NaN
-        ;[want[u], weight[u]] = Number.isNaN(p) ? [v(x, u), 1] : [p, 1e9]
+        ;[want[u], weight[u]] = globalThis.Number.isNaN(p) ? [v(x, u), 1] : [p, 1e9]
       }
       place(st, layer, want, weight)
     }
@@ -186,7 +191,7 @@ export const alignAcross = (st: State): void => {
 const shiftUnpinnedLeft = (st: State): void => {
   let left = Infinity
   for (let u = 0; u < st.N; u++) {
-    if (!Number.isNaN(st.pinU[u] ?? NaN)) return
+    if (!globalThis.Number.isNaN(st.pinU[u] ?? NaN)) return
     left = Math.min(left, v(st.x, u) - v(st.W, u) / 2)
   }
   if (left !== Infinity) { for (let u = 0; u < st.N; u++) st.x[u] = v(st.x, u) - left }
@@ -205,18 +210,18 @@ export const along = (st: State) => {
     layerH[l] = h
     if (layer.length === 0) continue
     if (first) {
-      for (const u of layer) if (!Number.isNaN(pinV[u] ?? NaN)) top = Math.min(top, v(pinV, u) - v(H, u) / 2)
+      for (const u of layer) if (!globalThis.Number.isNaN(pinV[u] ?? NaN)) top = Math.min(top, v(pinV, u) - v(H, u) / 2)
       first = false
     }
     let bottom = top + h
     for (const u of layer) {
       const p = pinV[u] ?? NaN, hu = v(H, u)
-      if (!Number.isNaN(p) && p - hu / 2 >= top - 0.5) {
+      if (!globalThis.Number.isNaN(p) && p - hu / 2 >= top - 0.5) {
         y[u] = p
         bottom = Math.max(bottom, p + hu / 2)
         continue
       }
-      if (!Number.isNaN(p)) {
+      if (!globalThis.Number.isNaN(p)) {
         const pin = Option.getOrUndefined(
           Array.findFirst(st.g.rules, (r) => r._tag === "Pin" && r.part === st.g.nodes[u]?.id)
         )

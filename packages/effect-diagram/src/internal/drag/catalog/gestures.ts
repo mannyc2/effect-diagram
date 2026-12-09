@@ -4,6 +4,7 @@
  * guess. Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Part from "../../../Part.ts"
@@ -84,7 +85,7 @@ export const orderNodes = <M>(cx: Context): Array<Node<M>> => {
   if (!cx.own.info.order || siblings.length < 2 || cx.grab._tag === "End") return []
   const spread = (axis: "x" | "y") => {
     const v = Array.map(siblings, (s) => boxMid(s.box, axis))
-    return Math.max(...v) - Math.min(...v)
+    return Number.ReducerMax.combineAll(v) - Number.ReducerMin.combineAll(v)
   }
   const along: "x" | "y" = spread("x") >= spread("y") ? "x" : "y"
   const others = Array.filter(siblings, (s) => s.j !== cx.i).sort((a, b) => a.box[along] - b.box[along])

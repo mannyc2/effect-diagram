@@ -5,6 +5,7 @@
  * never touching a bystander's. Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type * as Layout from "../../../Layout.ts"
@@ -214,8 +215,8 @@ const pinNode = (cx: Context, home: Box): VaryNode => {
       const rule: Layout.Rule = {
         _tag: "Pin",
         part: cx.part.id,
-        x: Math.round(x * 10) / 10,
-        y: Math.round(y * 10) / 10
+        x: Number.round(x, 1),
+        y: Number.round(y, 1)
       }
       return moveChoice(cx, `move:pin:${rule.x}:${rule.y}`, `Move ${cx.label} to ${rule.x}, ${rule.y}`, [rule])
     },

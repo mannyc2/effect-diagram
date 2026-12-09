@@ -4,6 +4,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
@@ -33,8 +34,8 @@ const inner = (raw: string) => {
   const ls = String.split(String.slice(raw, 1, -1), "\n")
   while (String.trim(ls[0] ?? "x") === "") ls.shift()
   while (String.trim(ls.at(-1) ?? "x") === "") ls.pop()
-  const indent = Math.min(
-    ...Array.map(Array.filter(ls, (l) => String.trim(l) !== ""), (l) => l.length - String.trimStart(l).length)
+  const indent = Number.ReducerMin.combineAll(
+    Array.map(Array.filter(ls, (l) => String.trim(l) !== ""), (l) => l.length - String.trimStart(l).length)
   )
   return Array.join(Array.map(ls, (l) => String.trimEnd(String.slice(l, Math.min(indent, l.length)))), "\n")
 }

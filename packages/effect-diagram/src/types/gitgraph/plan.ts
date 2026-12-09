@@ -7,6 +7,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
 import type { Commit, GitGraph } from "./model.ts"
@@ -46,7 +47,7 @@ export const plan = (m: GitGraph): Plan => {
   for (const b of m.branches) {
     if (b.from === undefined) continue
     const [own, from] = [history.get(b.id)?.[0] ?? Infinity, history.get(b.from) ?? []]
-    const n = b.at ?? Array.filter(from, (i) => i < own).length
+    const n = b.at ?? Array.filter(from, Number.isLessThan(own)).length
     at.set(b.id, n)
     if (n !== 0 && !((from[n - 1] ?? Infinity) < own)) {
       drop(

@@ -3,6 +3,7 @@
  * can measure in its inner loop and a page that only draws loads nothing else.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as G from "./geist.ts"
@@ -16,8 +17,8 @@ const weights = [G.w400, G.w500, G.w600] as const
 const tables = /*#__PURE__*/ Array.map(weights, (w) => new Map(Array.map(codes, (cp, i) => [cp, w[i] ?? 0] as const)))
 const slot = (weight: number) => (weight <= 450 ? 0 : weight <= 550 ? 1 : 2)
 
-// pattern-exception: PAT-04 — the measuring loop, per character of every label (bench: textWraps 3.1× on effect/String)
-/* oxlint-disable effecttsgo/prefer-effect-string */
+// pattern-exception: PAT-04 — the measuring loop, per character of every label (bench: textWraps 3.1× on effect/String; Number.clamp and between 9 to 50× in per-element loops, PAT-04)
+/* oxlint-disable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-number */
 
 const inRanges = (cp: number, rs: ReadonlyArray<number>): boolean => {
   for (let i = 0; i < rs.length; i += 2) if (cp >= (rs[i] ?? 0) && cp <= (rs[i + 1] ?? -1)) return true
@@ -35,7 +36,7 @@ const advanceAt = (table: ReadonlyMap<number, number> | undefined, cp: number): 
   if (hit !== undefined) return hit
   if (inRanges(cp, WIDE)) return G.unitsPerEm
   const n = table?.get(110) ?? 0
-  return cp >= 0x0600 && cp <= 0x06ff ? n * 0.68 : n
+  return Number.between(cp, { minimum: 1536, maximum: 1791 }) ? n * 0.68 : n
 }
 
 /** ASCII advances per weight, read by index: labels are mostly ASCII, and a Map lookup per character dominates. */
@@ -154,7 +155,7 @@ const balanced = (
   width: (s: string) => number
 ): Array<string> => {
   let best = greedy(segs, max, spaceW, width)
-  let lo = Math.min(max, Math.max(...segs.map((s) => s.w))), hi = max
+  let lo = Math.min(max, Number.ReducerMax.combineAll(segs.map((s) => s.w))), hi = max
   for (let i = 0; i < 8 && best.length > 1 && hi - lo > 1; i++) {
     const mid = (lo + hi) / 2
     const lines = greedy(segs, mid, spaceW, width)
@@ -221,7 +222,7 @@ const measureWith = (
   const widths = Array.map(lines, width)
   const content = ((t.ascent - t.descent) * font.size) / t.unitsPerEm
   return {
-    width: Math.max(0, ...widths),
+    width: Math.max(0, Number.ReducerMax.combineAll(widths)),
     height: lines.length * lh,
     ascent: (lh - content) / 2 + (t.ascent * font.size) / t.unitsPerEm,
     lines,

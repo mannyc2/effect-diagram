@@ -4,6 +4,7 @@
  * The built-in presets are data, as a user's are. Pure.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import type * as Look from "../../Look.ts"
@@ -327,9 +328,9 @@ export const delays = (n: number, stagger: Motion.Stagger | undefined): Readonly
       : order !== undefined
       ? order[i] ?? i
       : i)
-  const least = Math.min(...raw)
+  const least = Number.ReducerMin.combineAll(raw)
   const ranks = Array.map(raw, (r) => r - least)
-  const most = Math.max(...ranks)
+  const most = Number.ReducerMax.combineAll(ranks)
   const spread = s.easing === undefined || most === 0 ? undefined : curveOf(s.easing, most * each)
   return Array.map(ranks, (r) => (spread === undefined ? r : most * spread(r / most)) * each)
 }

@@ -3,6 +3,7 @@
  * into a frame's safe box (the whole scene, without one), its zoom kept within limits, turned about the frame's
  * middle. One map for the scene (`scene.camera`), never one per mark: a group pinned to the viewport stays put. Pure.
  */
+import * as Number from "effect/Number"
 import * as Frame from "../../Frame.ts"
 import type * as Scene from "../../Scene.ts"
 import { lerp } from "./curve.ts"
@@ -39,7 +40,7 @@ const after = (c: Matrix, t: Matrix): Matrix => [
 export const framed = (scene: Scene.Scene, frame: Frame.Frame): { readonly scene: Scene.Scene; readonly home: Box } => {
   const [sx, sy] = [frame.width / scene.width, frame.height / scene.height]
   const raw = frame.fit === "none" ? 1 : frame.fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy)
-  const k = Number.isFinite(raw) && raw > 0 ? raw : 1
+  const k = globalThis.Number.isFinite(raw) && raw > 0 ? raw : 1
   const [e, f] = [(frame.width - k * scene.width) / 2, (frame.height - k * scene.height) / 2]
   const home = { x: e, y: f, width: k * scene.width, height: k * scene.height }
   const sized = { ...scene, width: frame.width, height: frame.height }
@@ -79,8 +80,8 @@ export const shoot = (scene: Scene.Scene, a: View, b: View, p: number, into: Box
   const iw = into === undefined ? scene.width : into.width
   const ih = into === undefined ? scene.height : into.height
   const fits = fitOf(w, h, c, s, iw, ih)
-  const k = Math.min(b.maxZoom, Math.max(b.minZoom, fits))
-  if (!Number.isFinite(k) || k <= 0) return scene
+  const k = Number.clamp(fits, { minimum: b.minZoom, maximum: b.maxZoom })
+  if (!globalThis.Number.isFinite(k) || k <= 0) return scene
   const t = scene.camera ?? ID
   const ox = (into === undefined ? 0 : into.x) + iw / 2
   const oy = (into === undefined ? 0 : into.y) + ih / 2
@@ -109,6 +110,6 @@ export const mapped = (b: Box, m: Matrix | undefined): Box => {
       py.push(m[1] * cx + m[3] * cy + m[5])
     }
   }
-  const [x0, y0] = [Math.min(...px), Math.min(...py)]
-  return { x: x0, y: y0, width: Math.max(...px) - x0, height: Math.max(...py) - y0 }
+  const [x0, y0] = [Number.ReducerMin.combineAll(px), Number.ReducerMin.combineAll(py)]
+  return { x: x0, y: y0, width: Number.ReducerMax.combineAll(px) - x0, height: Number.ReducerMax.combineAll(py) - y0 }
 }

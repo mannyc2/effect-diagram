@@ -16,6 +16,7 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -42,6 +43,8 @@ type Band = {
 }
 /** Where a band's middle runs at `x`: its cubic's x is eased 1.5t - 1.5t² + t³ and its y 3t² - 2t³ (Newton on t). */
 const middle = (b: Band, x: number) => {
+  // pattern-exception: PAT-04 — for every x a band is sampled at, in every label spot tried (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-number
   const u = Math.min(1, Math.max(0, (x - b.x0) / (b.x1 - b.x0)))
   let t = u
   for (let k = 0; k < 6; k++) t -= (t * t * t - 1.5 * t * t + 1.5 * t - u) / (3 * t * t - 3 * t + 1.5)
@@ -161,8 +164,8 @@ const buildPlot = (
     return x1 > x0 ? [{ x0, x1, sy: l.sourceY, ty: l.targetY, half: Math.max(l.thickness, 1) / 2 }] : []
   })
   const [left, right] = [
-    Math.min(...Array.map(placed.nodes, (p) => p.x)),
-    Math.max(...Array.map(placed.nodes, (p) => p.x))
+    Number.ReducerMin.combineAll(Array.map(placed.nodes, (p) => p.x)),
+    Number.ReducerMax.combineAll(Array.map(placed.nodes, (p) => p.x))
   ]
   const taken: Array<D.Rect> = []
   const labels = Array.map(placed.nodes, (p, i) => {
@@ -173,7 +176,7 @@ const buildPlot = (
     const box = boxOf(chartW / 2)
     const edge = p.x <= left ? false : p.x >= right ? true : undefined
     const room = edge === true ? hi - p.x - nodeWidth - gap : p.x - gap - lo
-    const outer = edge === undefined ? box : boxOf(Number.isFinite(room) ? room : chartW / 2)
+    const outer = edge === undefined ? box : boxOf(globalThis.Number.isFinite(room) ? room : chartW / 2)
     const out = edge ?? p.x >= chartW / 2
     const beside = (after: boolean, dy: number, t: Text.Box): Spot => ({
       x: after ? p.x + nodeWidth + gap : p.x - gap - t.width,
@@ -215,10 +218,10 @@ const buildPlot = (
     nodeWidth,
     placed,
     labels,
-    minX: Math.min(0, ...Array.map(extent, (b) => b.x)),
-    minY: Math.min(0, ...Array.map(extent, (b) => b.y)),
-    maxX: Math.max(chartW, ...Array.map(extent, (b) => b.x + b.width)),
-    maxY: Math.max(chartH, ...Array.map(extent, (b) => b.y + b.height))
+    minX: Math.min(0, Number.ReducerMin.combineAll(Array.map(extent, (b) => b.x))),
+    minY: Math.min(0, Number.ReducerMin.combineAll(Array.map(extent, (b) => b.y))),
+    maxX: Math.max(chartW, Number.ReducerMax.combineAll(Array.map(extent, (b) => b.x + b.width))),
+    maxY: Math.max(chartH, Number.ReducerMax.combineAll(Array.map(extent, (b) => b.y + b.height)))
   }
 }
 
@@ -286,7 +289,7 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
   ]
   const rules = Chart.rules(settings, parts, "sankey", ["Size", "Nudge"])
   const size = Chart.sizeRule(rules, "sankey", "a sankey sizes the chart (targets: [\"sankey\"])")
-  const held = (v: number | undefined, d: number) => Math.min(10000, Math.max(1, v ?? d))
+  const held = (v: number | undefined, d: number) => Number.clamp(v ?? d, { minimum: 1, maximum: 10000 })
   const [natW, natH] = size === undefined
     ? [held(model.width, 600), held(model.height, 400)]
     : [rules.hold(size, size.width ?? 600, [1, 10000]), rules.hold(size, size.height ?? 400, [1, 10000])]
@@ -302,7 +305,12 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
   }))
   const [line, avail] = [measure({ text: "Ag", font }).height, room - 2 * margin]
   const ctx: Ctx = { model, flows, keys, measure, font, line, g, style, ink }
-  const first = buildPlot(ctx, [Math.max(16 * g, Math.min(natW, avail)), natH, -Infinity, Infinity])
+  const first = buildPlot(ctx, [
+    Number.clamp(avail, { minimum: 16 * g, maximum: Math.max(16 * g, natW) }),
+    natH,
+    -Infinity,
+    Infinity
+  ])
   const [left, right] = [-first.minX, first.maxX - first.chartW]
   const w = Math.max(avail / 2, avail - left - right)
   const [spare, span] = [Math.max(0, avail - w), Math.max(1, left + right)]

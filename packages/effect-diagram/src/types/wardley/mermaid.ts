@@ -7,6 +7,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
@@ -48,9 +49,9 @@ const PORT = { forward: "+>", backward: "+<", bidirectional: "+<>" } as const
 // oxlint-disable-next-line effecttsgo/prefer-effect-string
 const strip = (s: string): string => String.trim(s).replace(/^"([\s\S]*)"$/, "$1")
 const percent = (raw: string | undefined, what: string, cx: Cx): number | undefined => {
-  const v = Number(raw)
-  const p = Math.round((v <= 1 ? v * 100 : v) * 1e4) / 1e4
-  if (!(p >= 0 && p <= 100)) {
+  const v = globalThis.Number(raw)
+  const p = Number.round(v <= 1 ? v * 100 : v, 4)
+  if (!(Number.between(p, { minimum: 0, maximum: 100 }))) {
     cx.fail(`${what} must be from 0 to 1, or a percentage to 100, and is ${raw}`)
     return undefined
   }
@@ -125,7 +126,7 @@ const component = (anchor: boolean) =>
     if (name !== id) n.label = name
     if (anchor) n.kind = "anchor"
     if (parent !== undefined) n.pipeline = parent
-    if (lx !== undefined && ly !== undefined) n.labelOffset = { x: Number(lx), y: Number(ly) }
+    if (lx !== undefined && ly !== undefined) n.labelOffset = { x: globalThis.Number(lx), y: globalThis.Number(ly) }
     const named = /build|buy|outsource|market/.exec(tags)?.[0]
     const sourcing = Array.findFirst(Sourcing.literals, (k) => k === named)
     if (Option.isSome(sourcing)) n.sourcing = sourcing.value
@@ -133,11 +134,11 @@ const component = (anchor: boolean) =>
     upsert(s, n, cx)
   })
 
-const clamp = (v: number) => Math.min(10000, Math.max(200, v))
+const clamp = (v: number) => Number.clamp(v, { minimum: 200, maximum: 10000 })
 const size = /*#__PURE__*/ R.rest<State>("size", (s, rest, cx) => {
   const p = PAIR.exec(rest)
   if (p === null) return cx.fail("size needs [width, height]")
-  const [w, h] = [Number(p[1]), Number(p[2])]
+  const [w, h] = [globalThis.Number(p[1]), globalThis.Number(p[2])]
   const [width, height] = [clamp(w), clamp(h)]
   if (width !== w || height !== h) R.lossy(cx, `size [${w}, ${h}] is kept within 200 to 10000`, "/size")
   s.size = { width, height }
@@ -147,7 +148,7 @@ const evolution = /*#__PURE__*/ R.rest<State>("evolution", (s, rest) => {
     const [, name = "", at, second] = /^\s*("[^"]*"|[^@/]+?)\s*(?:@\s*([\d.]+))?\s*(?:\/\s*([^@]+?))?\s*$/.exec(seg) ??
       []
     const full = second === undefined ? strip(name) : `${strip(name)} / ${String.trim(second)}`
-    return at === undefined ? { name: full } : { name: full, boundary: Math.min(1, Number(at)) }
+    return at === undefined ? { name: full } : { name: full, boundary: Math.min(1, globalThis.Number(at)) }
   })
 })
 const pipeline: Grammar.Block<State> = {
@@ -181,7 +182,12 @@ const annotation = /*#__PURE__*/ R.rest<State>("annotation", (s, rest, cx) => {
   const p = placed(after, `annotation ${n}`, cx)
   if (p === undefined) return
   const text = strip(p.after)
-  const a = { number: Number(n), visibility: p.visibility, evolution: p.evolution, ...(text === "" ? {} : { text }) }
+  const a = {
+    number: globalThis.Number(n),
+    visibility: p.visibility,
+    evolution: p.evolution,
+    ...(text === "" ? {} : { text })
+  }
   cx.track("annotations", s.annotations.push(a) - 1)
 })
 const force = (slows: boolean) =>
@@ -255,7 +261,7 @@ const lines = (text: string): Array<Grammar.Line> =>
   )
 
 const dec = (v: number): string => {
-  const t = globalThis.String(Number(v.toFixed(8)))
+  const t = globalThis.String(globalThis.Number(v.toFixed(8)))
   return String.includes(t, ".") ? t : `${t}.0`
 }
 const pct = (v: number): string => dec(v / 100)

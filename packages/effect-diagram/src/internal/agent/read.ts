@@ -5,6 +5,7 @@
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -256,5 +257,11 @@ export const sheet = (scenes: ReadonlyArray<Scene.Scene>): Scene.Scene => {
     }
     x += s.width + 24
   })
-  return { ...first, width: x - 24, height: Math.max(...Array.map(scenes, (s) => s.height)), marks, palette }
+  return {
+    ...first,
+    width: x - 24,
+    height: Number.ReducerMax.combineAll(Array.map(scenes, (s) => s.height)),
+    marks,
+    palette
+  }
 }

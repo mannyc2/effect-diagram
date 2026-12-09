@@ -8,6 +8,7 @@
  */
 import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
@@ -35,7 +36,7 @@ const own = (o: Keys.Rec, k: string): unknown => (Record.has(o, k) ? o[k] : unde
 const escaped = (c: string): string => {
   if (c.length === 2) return c
   const k = Option.getOrElse(String.charCodeAt(c, 0), () => 0)
-  if (k >= 0xd800 && k <= 0xdfff) return ""
+  if (Number.between(k, { minimum: 55296, maximum: 57343 })) return ""
   return Option.getOrElse(Record.get(ESCAPES, c), () => `\\u${String.padStart(k.toString(16), 4, "0")}`)
 }
 
@@ -86,7 +87,7 @@ const bare = (v: unknown): v is string =>
 /** JSON with no spaces outside its strings; a number JSON cannot hold is null there. */
 const json = (v: unknown): string => {
   if (typeof v === "string") return quote(v)
-  if (typeof v === "boolean" || Number.isFinite(v)) return globalThis.String(v)
+  if (typeof v === "boolean" || globalThis.Number.isFinite(v)) return globalThis.String(v)
   if (Array.isArray(v)) return `[${Array.join(Array.map(v, json), ",")}]`
   if (!Keys.isRec(v)) return "null"
   const fields = Array.flatMap(Record.toEntries(v), ([k, x]) => (x === undefined ? [] : [`${quote(k)}:${json(x)}`]))
@@ -102,7 +103,9 @@ const value = (t: string): Result.Result<unknown, { readonly message: string }> 
       try: () => JSON.parse(t),
       catch: (e) => ({ message: Keys.errorMessage(e) })
     })
-    : Result.succeed(NUMBER.test(t) ? Number(t) : t === "true" ? true : t === "false" ? false : t === "null" ? null : t)
+    : Result.succeed(
+      NUMBER.test(t) ? globalThis.Number(t) : t === "true" ? true : t === "false" ? false : t === "null" ? null : t
+    )
 
 const shape = (catalog: Part.Catalog) => {
   const colls = Keys.collsOf(catalog)
@@ -159,7 +162,7 @@ export const read =
   (catalog: Part.Catalog, name: string, options?: { readonly maxSource?: number | undefined }) =>
   (text: string): Result.Result<Record<string, unknown>, { readonly message: string }> => {
     const cap = options?.maxSource
-    if (cap !== undefined && Number.isFinite(cap)) {
+    if (cap !== undefined && globalThis.Number.isFinite(cap)) {
       const max = Math.round(Math.max(0, cap))
       if (text.length > max) return Result.fail({ message: `${text.length} source, past the budget of ${max}` })
     }

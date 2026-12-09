@@ -8,6 +8,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import type * as Layout from "../Layout.ts"
 import type { Arranged, Prepared } from "./Graph.ts"
 
@@ -80,17 +81,20 @@ export const arrange = (
         ;[it.w, it.h] = [Math.max(inner.w, wide) + 2 * pad, inner.h + 2 * pad + cap]
       } else [it.w, it.h] = size.get(it.key) ?? [0, 0]
     }
-    const C = Math.max(1, columns.get(c) ?? Array.reduce(items, 0, (n, it) => n + it.span))
+    const C = Math.max(1, columns.get(c) ?? Number.sumAll(Array.map(items, (it) => it.span)))
     let [col, row] = [0, 0]
     for (const it of items) {
       it.span = Math.min(it.span, C)
       if (col + it.span > C) [col, row] = [0, row + 1]
       ;[it.col, it.row, col] = [col, row, col + it.span]
     }
-    const colW = Math.max(0, ...Array.map(items, (it) => (it.w - (it.span - 1) * gap) / it.span))
+    const colW = Math.max(
+      0,
+      Number.ReducerMax.combineAll(Array.map(items, (it) => (it.w - (it.span - 1) * gap) / it.span))
+    )
     const rowH = items.length === 0 ? [] : globalThis.Array.from({ length: row + 1 }, () => 0)
     for (const it of items) rowH[it.row] = Math.max(rowH[it.row] ?? 0, it.h)
-    const h = Array.reduce(rowH, 0, (a, b) => a + b) + Math.max(0, rowH.length - 1) * down
+    const h = Number.sumAll(rowH) + Math.max(0, rowH.length - 1) * down
     const grid = { C, colW, rowH, w: C * colW + (C - 1) * gap, h }
     grids.set(c, grid)
     return grid

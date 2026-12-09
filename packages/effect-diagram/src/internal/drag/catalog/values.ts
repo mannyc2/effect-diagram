@@ -4,6 +4,7 @@
  * Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as String from "effect/String"
 import * as Part from "../../../Part.ts"
 import type * as Patch from "../../../Patch.ts"
@@ -13,8 +14,6 @@ import type { Context } from "./context.ts"
 
 /** A strict RFC 6901 array index: `0`, or digits with no leading zero. */
 const isIndex = (t: string): boolean => /^(?:0|[1-9]\d*)$/.test(t)
-
-const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 const roundAt = (v: number, prec: number): number => Math.abs(v) < 1e15 / prec ? Math.round(v * prec) / prec : v
 
 /** One number a value drag solves for. */
@@ -42,11 +41,10 @@ const valueVary = (
   state: (params) => {
     const values = Array.map(axes, (a, k) => {
       const raw = params[k]
-      const bounded = clamp(
-        raw !== undefined && Number.isFinite(raw) ? raw : a.value,
-        a.min ?? -Infinity,
-        a.max ?? Infinity
-      )
+      const bounded = Number.clamp(raw !== undefined && globalThis.Number.isFinite(raw) ? raw : a.value, {
+        minimum: a.min ?? -Infinity,
+        maximum: a.max ?? Infinity
+      })
       return renderPrec !== undefined ? roundAt(bounded, renderPrec) : bounded
     })
     const shown = Array.map(values, (v) => roundAt(v, prec))
@@ -97,9 +95,12 @@ export const valueNode = (cx: Context): VaryNode | undefined => {
   if (spec === undefined || cx.grab._tag === "End") return undefined
   const axes: Array<ValueAxis> = []
   for (const s of typeof spec === "string" ? [spec] : spec) {
-    const segs: ReadonlyArray<string | number> = Array.map(String.split(s, "/"), (t) => (isIndex(t) ? Number(t) : t))
+    const segs: ReadonlyArray<string | number> = Array.map(
+      String.split(s, "/"),
+      (t) => (isIndex(t) ? globalThis.Number(t) : t)
+    )
     const v0 = Part.valueAt(cx.element, segs)
-    if (typeof v0 !== "number" || !Number.isFinite(v0)) return undefined
+    if (typeof v0 !== "number" || !globalThis.Number.isFinite(v0)) return undefined
     axes.push({
       path: Part.pointer([cx.part.collection, cx.part.id, ...segs]),
       value: v0,

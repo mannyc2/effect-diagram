@@ -15,6 +15,7 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
@@ -37,8 +38,8 @@ const area = (o: Overlap) => o.size ?? 10 / new Set(o.sets).size ** 2
 const named = (s: VennSet) => (s.label === undefined || s.label === "" ? s.id : `${s.label} (${s.id})`)
 /** A number from a style, in range, or undefined. */
 const num = (v: string | undefined, hi: number) => {
-  const n = Number.parseFloat(v ?? "")
-  return Number.isFinite(n) && n >= 0 ? Math.min(n, hi) : undefined
+  const n = globalThis.Number.parseFloat(v ?? "")
+  return globalThis.Number.isFinite(n) && n >= 0 ? Math.min(n, hi) : undefined
 }
 const css = Chart.cssColor
 /** Each text's mark key: its id, `#2` for a repeat (the core says a repeat is an error; the drawing still draws it). */
@@ -83,7 +84,7 @@ export const lint: ReadonlyArray<Diagram.Lint<Venn>> = [
           )),
       ...Array.flatMap(model.overlaps ?? [], (o, i) => {
         const at = `/overlaps/#${i}/size`
-        const least = Math.min(...Array.map(o.sets, (id) => sizes.get(id) ?? Infinity))
+        const least = Number.ReducerMin.combineAll(Array.map(o.sets, (id) => sizes.get(id) ?? Infinity))
         return !(area(o) > 0)
           ? Chart.warn(
             "venn/size",
@@ -244,8 +245,8 @@ const place = (
 
 /** A region's words as one block: the widest line across, the lines' heights added. */
 const block = (r: Region) => ({
-  width: Math.max(0, ...Array.map(r.lines, (l) => l.box.width)),
-  height: Array.reduce(r.lines, 0, (s, l) => s + l.box.height)
+  width: Math.max(0, Number.ReducerMax.combineAll(Array.map(r.lines, (l) => l.box.width))),
+  height: Number.sumAll(Array.map(r.lines, (l) => l.box.height))
 })
 
 /**
@@ -257,18 +258,24 @@ const scaleOf = (
   regions: ReadonlyMap<string, Region>,
   [room, margin]: readonly [room: number, margin: number]
 ): number => {
-  const largest = Math.max(0, ...Array.map(circles, (c) => c.r))
+  const largest = Math.max(0, Number.ReducerMax.combineAll(Array.map(circles, (c) => c.r)))
   const base = largest > 0 ? RADIUS / largest : 1
   const growth = Array.reduce([...regions.values()], 1, (most, r) => {
     const b = block(r)
     return r.spot.margin <= 0
       ? most
-      : Math.max(most, Math.min((Math.hypot(b.width, b.height) / 2 + 4) / (r.spot.margin * base), GROWTH))
+      : Number.clamp((Math.hypot(b.width, b.height) / 2 + 4) / (r.spot.margin * base), {
+        minimum: most,
+        maximum: Math.max(most, GROWTH)
+      })
   })
   const span = circles.length === 0
     ? 1
-    : Math.max(...Array.map(circles, (c) => c.x + c.r)) - Math.min(...Array.map(circles, (c) => c.x - c.r))
-  return Number.isFinite(room) ? Math.min(base * growth, Math.max(LEAST, room - 2 * margin) / span) : base * growth
+    : Number.ReducerMax.combineAll(Array.map(circles, (c) => c.x + c.r)) -
+      Number.ReducerMin.combineAll(Array.map(circles, (c) => c.x - c.r))
+  return globalThis.Number.isFinite(room)
+    ? Math.min(base * growth, Math.max(LEAST, room - 2 * margin) / span)
+    : base * growth
 }
 
 /** What is still too wide for its region wraps to it, between words. */
@@ -415,7 +422,14 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
   const scale = scaleOf(placed.circles, placed.regions, [room, margin])
   wrapWords(placed.regions, scale, measure)
   const [minX, minY, maxX, maxY] = boundsOf(placed.circles, placed.regions, scale)
-  const title = D.heading(measure, m, model.title, margin, (Number.isFinite(room) ? room : 2000) - 2 * margin, 0)
+  const title = D.heading(
+    measure,
+    m,
+    model.title,
+    margin,
+    (globalThis.Number.isFinite(room) ? room : 2000) - 2 * margin,
+    0
+  )
   const head = title === undefined ? 0 : title.box.height + 3 * g
   const inner = Math.max(maxX - minX, title?.box.width ?? 0)
   const [ox, oy] = [margin + (inner - (maxX - minX)) / 2 - minX, margin + head - minY]

@@ -40,6 +40,7 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
+import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
@@ -192,7 +193,12 @@ const facesOf = (fonts: ReadonlyArray<Text.Font>): Array<Text.FontFace> => {
     const style = f.style ?? "normal"
     const key = `${f.family}\n${style}\n${f.src}`
     const w = [f.weight ?? 400, by.get(key)?.weight ?? []].flat()
-    by.set(key, { family: f.family, weight: [Math.min(...w), Math.max(...w)], style, src: f.src })
+    by.set(key, {
+      family: f.family,
+      weight: [Number.ReducerMin.combineAll(w), Number.ReducerMax.combineAll(w)],
+      style,
+      src: f.src
+    })
   }
   return [...by.values()]
 }
@@ -360,8 +366,8 @@ const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
 
 /** A map's turn and scale to a millionth: at a hundredth, a zoom of 0.8439 drew at 0.84, 4 px off at 1000 px. */
 const part = (v: number): string => {
-  const r = Math.round(v * 1_000_000) / 1_000_000
-  return Number.isFinite(r) ? `${r || 0}` : "0"
+  const r = Number.round(v, 6)
+  return globalThis.Number.isFinite(r) ? `${r || 0}` : "0"
 }
 
 /** A map: its turn and scale to a millionth, its move to a hundredth of a px. */

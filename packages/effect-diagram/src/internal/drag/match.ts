@@ -5,6 +5,7 @@
  * still. Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import type * as Patch from "../../Patch.ts"
 import type * as Scene from "../../Scene.ts"
@@ -371,7 +372,7 @@ const toward = (from: Point, to: Point, d: number): Point => {
 export const glide = <M>(m: Memory<M>, p: Point): boolean => {
   if (!isFinitePoint(p)) return false
   const d = hyp(p, m.pointer)
-  if (!Number.isFinite(d) || d === 0) return false
+  if (!globalThis.Number.isFinite(d) || d === 0) return false
   m.pointer = p
   for (const leaf of m.list) {
     if (leaf.penalty > 0) leaf.penalty = Math.max(0, leaf.penalty - d)
@@ -442,7 +443,7 @@ export const adopt = <M>(m: Memory<M>, leaf: Leaf<M>): void => {
 }
 
 const glideBox = (a: Box, b: Box, d: number): Box => {
-  const t = (from: number, to: number) => (Math.abs(to - from) <= d ? to : from + Math.sign(to - from) * d)
+  const t = (from: number, to: number) => (Math.abs(to - from) <= d ? to : from + Number.sign(to - from) * d)
   const x0 = t(a.x, b.x)
   const y0 = t(a.y, b.y)
   const x1 = t(a.x + a.width, b.x + b.width)

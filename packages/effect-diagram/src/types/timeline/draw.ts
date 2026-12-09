@@ -19,6 +19,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -97,7 +98,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const texts = Array.map(ps, (p) => [p.name, ...(p.events ?? [])])
   const natural = Array.map(texts, (row) => Array.map(row, (t, j) => measure(t, j === 0 ? fonts.period : fonts.event)))
   const half = room === undefined || !stacked ? Infinity : (room - 2 * margin - gap.x) / 2 - 2 * px
-  const widest = Math.max(10 * em, ...Array.map(natural.flat(), (t) => t.box.width))
+  const widest = Math.max(10 * em, Number.ReducerMax.combineAll(Array.map(natural.flat(), (t) => t.box.width)))
   const W = Math.max(6 * em, Math.min(m.label.wrap * em, half, widest))
   const fit = (t: K.Measured, text = "") => (t.box.width <= W ? t : measure(text, t.font, W))
   const words = Array.map(natural, (row, i) => Array.map(row, (t, j) => fit(t, texts[i]?.[j])))
@@ -108,8 +109,8 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     const name = Option.match(own, { onNone: () => r.section, onSome: (s) => s.name })
     return { ...r, own, name: measure(name, fonts.period, span - 2 * px) }
   })
-  const ph = Math.max(0, ...Array.map(words, ([w]) => (w === undefined ? 0 : boxH(w))))
-  const sh = Math.max(0, ...Array.map(runs, (r) => boxH(r.name)))
+  const ph = Math.max(0, Number.ReducerMax.combineAll(Array.map(words, ([w]) => (w === undefined ? 0 : boxH(w)))))
+  const sh = Math.max(0, Number.ReducerMax.combineAll(Array.map(runs, (r) => boxH(r.name))))
   const [tracks, items] = tracksOf({ stacked, lineOf, gap }, [words, runs], [colW, ph, sh, grid], boxH)
   // A section drawn in runs is named by each.
   const names = K.namer("timeline", [
@@ -147,7 +148,9 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   }
   for (const r of runs) {
     const xs = Array.map(r.at, (i) => X(lineOf(i)))
-    const [u, v] = stacked ? [X("periods"), X("events")] : [Math.min(...xs), Math.max(...xs)]
+    const [u, v] = stacked
+      ? [X("periods"), X("events")]
+      : [Number.ReducerMin.combineAll(xs), Number.ReducerMax.combineAll(xs)]
     const paint = { fill: "subtle", stroke: ink(-1, r.section), strokeWidth: m.stroke.emphasis }
     chip(r.line, `sections/${r.section}`, [u - colW / 2, at(r.line)[1], v - u + colW, sh], paint, r.name)
   }

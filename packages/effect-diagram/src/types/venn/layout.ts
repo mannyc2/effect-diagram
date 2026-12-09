@@ -8,6 +8,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
 import { arc } from "../../kit/Chart.ts"
 import * as Scene from "../../Scene.ts"
@@ -121,8 +122,8 @@ export const spot = (circles: ReadonlyArray<Circle>, inside: ReadonlyArray<numbe
   )
   if (smallest === undefined) return { x: 0, y: 0, margin: -Infinity }
   const [cx, cy, r] = [
-    Array.reduce(own, 0, (s, c) => s + c.x) / own.length,
-    Array.reduce(own, 0, (s, c) => s + c.y) / own.length,
+    Number.sumAll(Array.map(own, (c) => c.x)) / own.length,
+    Number.sumAll(Array.map(own, (c) => c.y)) / own.length,
     smallest.r
   ]
   let [x, y, best, off] = [cx, cy, margin(circles, inside, outside, cx, cy, -Infinity), 0]
@@ -162,13 +163,16 @@ const sized = (subsets: ReadonlyArray<Subset>): readonly [Array<Circle>, number]
   const sizes = new Map<string, number>()
   for (const s of subsets) for (const id of s.sets) if (!sizes.has(id)) sizes.set(id, 10)
   for (const s of subsets) if (s.sets.length === 1) sizes.set(s.sets[0] ?? "", s.size)
-  const largest = Math.max(0, ...Array.filter([...sizes.values()], (v) => Number.isFinite(v))) || 10
+  const largest = Math.max(
+    0,
+    Number.ReducerMax.combineAll(Array.filter([...sizes.values()], (v) => globalThis.Number.isFinite(v)))
+  ) || 10
   const widest = Math.sqrt(largest / Math.PI)
   const out = Array.map([...sizes], ([id, v]): Circle => ({
     id,
     x: 0,
     y: 0,
-    r: Math.max(Number.isFinite(v) && v > 0 ? Math.sqrt(v / Math.PI) : 0, widest * 0.3)
+    r: Math.max(globalThis.Number.isFinite(v) && v > 0 ? Math.sqrt(v / Math.PI) : 0, widest * 0.3)
   }))
   return [out, widest]
 }
@@ -201,7 +205,7 @@ const triangle = (
   for (let attempt = 0; attempt < 40; attempt++) {
     const x = ab > 0 ? (ab * ab + ac * ac - bc * bc) / (2 * ab) : 0
     nth(out, 1).x = ab
-    nth(out, 2).x = Math.max(-ac, Math.min(ac, x))
+    nth(out, 2).x = Number.clamp(x, { minimum: -ac, maximum: ac })
     nth(out, 2).y = Math.sqrt(Math.max(ac * ac - x * x, 0))
     if (!triple || spot(out, [0, 1, 2], []).margin > widest * 0.12) break
     ;[ab, ac, bc] = [ab * 0.94, ac * 0.94, bc * 0.94]
@@ -308,8 +312,8 @@ export const region = (list: ReadonlyArray<Circle>): Scene.Outline | undefined =
     return inside ? whole(small) : undefined
   }
   const [cx, cy] = [
-    Array.reduce(corners, 0, (s, p) => s + p.x) / corners.length,
-    Array.reduce(corners, 0, (s, p) => s + p.y) / corners.length
+    Number.sumAll(Array.map(corners, (p) => p.x)) / corners.length,
+    Number.sumAll(Array.map(corners, (p) => p.y)) / corners.length
   ]
   corners.sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx))
   const points = [corners[0]?.x ?? 0, corners[0]?.y ?? 0]

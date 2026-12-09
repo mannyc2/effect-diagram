@@ -20,6 +20,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -165,8 +166,8 @@ const rowsOf = (G: G, A: Axis, labels: ReadonlyMap<number, K.Measured>, h: numbe
 const domainOf = (p: Plan): readonly [number, number, boolean] => {
   const times = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.start, t.end]))
   const dated = times.length > 0
-  const d0 = dated ? Array.reduce(times, Infinity, (a, b) => Math.min(a, b)) : p.today
-  const hi = dated ? Array.reduce(times, -Infinity, (a, b) => Math.max(a, b)) : d0
+  const d0 = dated ? Number.ReducerMin.combineAll(times) : p.today
+  const hi = dated ? Number.ReducerMax.combineAll(times) : d0
   return [d0, hi <= d0 ? d0 + Time.DAY : hi, dated]
 }
 
@@ -180,7 +181,7 @@ const intervalOf = (G: G, d0: number, end: number): ReadonlyArray<number> | unde
   const shift = unit === "week" ? Math.max(0, WEEK_STARTS.indexOf(model.weekday ?? "sunday")) * Time.DAY : 0
   const every = Option.getOrUndefined(
     Option.map(
-      Time.every(d0 - shift, end - shift, unit, Number(interval?.[1])),
+      Time.every(d0 - shift, end - shift, unit, globalThis.Number(interval?.[1])),
       (ts) => Array.map(ts, (t) => t + shift)
     )
   )
@@ -234,7 +235,7 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
   })
   const names = K.namer("gantt", keyedOf(G))
   const rules = G.context.settings.rules ?? []
-  const gap = { x: 0, y: Math.min(240, Math.max(0, G.context.settings.spacing?.node ?? 4 * grid)) }
+  const gap = { x: 0, y: Number.clamp(G.context.settings.spacing?.node ?? 4 * grid, { minimum: 0, maximum: 240 }) }
   const { solved, problems } = K.solve({ x: ["plot"], y: Array.map(rows, (r) => r.line), gap }, items, rules, {
     type: "gantt",
     names,
@@ -380,7 +381,7 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
     }
     if (t.vert !== true || s === undefined) return
     const [key, vx, lab] = [`tasks/${p.keys[i]}`, A.x(s), label(G, t.name, fonts.axis)]
-    const lx = Math.min(Math.max(vx - lab.box.width / 2, margin), W - margin - lab.box.width)
+    const lx = Number.clamp(vx - lab.box.width / 2, { minimum: margin, maximum: W - margin - lab.box.width })
     const n = D.placeLane(ends, lx, lx + lab.box.width, 2 * grid)
     const paint = { stroke: "edge", strokeWidth: G.m.stroke.emphasis, dash: [4, 3] }
     G.behind.push(D.path(`${key}/bar`, "series", key, D.poly([vx, y0, vx, R.bottom]), paint))
@@ -397,11 +398,14 @@ const axis = (G: G, A: Axis, R: Rows, [top, y0, bottom]: readonly [number, numbe
   const at = (y: number, where: string) =>
     Array.map(A.ticks, (tk, n) => {
       const lab = labs[n] ?? label(G, tk.label, fonts.axis)
-      const cx = Math.min(Math.max(A.x(Number(tk.value)), margin + lab.box.width / 2), W - margin - lab.box.width / 2)
+      const cx = Number.clamp(A.x(globalThis.Number(tk.value)), {
+        minimum: margin + lab.box.width / 2,
+        maximum: W - margin - lab.box.width / 2
+      })
       return K.text(`axis/${where}/${n}`, undefined, "axis", lab, [cx, y], "text2", "middle")
     })
   Array.forEach(A.ticks, (tk, n) => {
-    const gx = Math.round(A.x(Number(tk.value))) + 0.5
+    const gx = Math.round(A.x(globalThis.Number(tk.value))) + 0.5
     G.behind.push(
       D.path(`grid/${n}`, "grid", undefined, D.poly([gx, y0, gx, R.bottom]), {
         stroke: "grid",
@@ -492,7 +496,9 @@ export const describe = (model: Gantt): string => {
   const day = Time.format("%Y-%m-%d")
   const starts = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.start]))
   const ends = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.end]))
-  const span = starts.length === 0 ? "" : ` from ${day(Math.min(...starts))} to ${day(Math.max(...ends))}`
+  const span = starts.length === 0
+    ? ""
+    : ` from ${day(Number.ReducerMin.combineAll(starts))} to ${day(Number.ReducerMax.combineAll(ends))}`
   const sections = model.sections?.length ?? 0
   const first = Array.join(
     Array.map(model.tasks.slice(0, 4), (t, i) => {

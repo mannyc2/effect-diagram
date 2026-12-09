@@ -20,6 +20,7 @@
  */
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -67,7 +68,7 @@ export const describe = (model: Wardley): string => {
 /** What one plot draws with: its marks so far, measuring, its fonts and its scale. */
 const canvas = (model: Wardley, context: Diagram.Context, plotW: number, naturalW: number) => {
   const m = context.look.metrics
-  const wrap = plotW < naturalW ? Math.max(64, Math.min(120, plotW / 2)) : undefined
+  const wrap = plotW < naturalW ? Number.clamp(plotW / 2, { minimum: 64, maximum: 120 }) : undefined
   const plotH = ((model.size?.height ?? 600) - 96) * Math.max(0.75, plotW / naturalW)
   const [marks, late, problems]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<Problem.Problem>] = [[], [], []]
   const [blocked, lines, solid]: [
@@ -150,7 +151,7 @@ const frame = (c: Canvas): number => {
   const custom = Array.every(stages, (s) => s.boundary !== undefined)
   let [from, bottom] = [0, plotH]
   Array.forEach(stages, (s, i) => {
-    const to = custom ? Math.min(1, Math.max(from, s.boundary ?? 0)) : (i + 1) / stages.length
+    const to = custom ? Number.clamp(s.boundary ?? 0, { minimum: from, maximum: 1 }) : (i + 1) / stages.length
     const start = custom ? from : i / stages.length
     from = to
     if (i > 0) {
@@ -184,7 +185,7 @@ const places = (c: Canvas) => {
     }
   }
   for (const [id, list] of parts) {
-    const xs = Array.map(list, (n) => X(n.evolution)).sort((a, b) => a - b)
+    const xs = Array.map(list, (n) => X(n.evolution)).sort(Number.Order)
     const [left, right] = [xs[0] ?? 0, xs.at(-1) ?? 0]
     const y = Y(Array.sort(list, BY_EVOLUTION)[0]?.visibility ?? 0)
     const [top, part] = [y - 2 * R, `nodes/${id}`]
@@ -450,8 +451,8 @@ const extras = (c: Canvas, legend: number) => {
     const most = c.wrap === undefined ? 320 : Math.max(80, plotW - 20)
     const lines = Array.map(listed, (a) => box(`${a.number}. ${a.text}`, fonts.cap, most))
     const [w, h] = [
-      Math.max(...Array.map(lines, (l) => l.width)) + 20,
-      Array.reduce(lines, 0, (s, l) => s + l.height) + 14
+      Number.ReducerMax.combineAll(Array.map(lines, (l) => l.width)) + 20,
+      Number.sumAll(Array.map(lines, (l) => l.height)) + 14
     ]
     const at = model.annotationsAt
     const bx = at === undefined ? 0 : Math.min(Math.max(0, X(at.evolution)), Math.max(0, plotW - w))
@@ -526,7 +527,7 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
     const next = Math.max(160, Math.floor(plotW - over / slope))
     const [nc, nb] = [plot(model, context, next, natural), b]
     b = Scene.bounds(nc.marks)
-    slope = Math.min(1, Math.max(0.25, (nb.width - b.width) / (plotW - next)))
+    slope = Number.clamp((nb.width - b.width) / (plotW - next), { minimum: 0.25, maximum: 1 })
     ;[plotW, c] = [next, nc]
   }
   return Kernel.done(D.frameScene("wardley", m, context.measure, room, margin, b, c.marks, {

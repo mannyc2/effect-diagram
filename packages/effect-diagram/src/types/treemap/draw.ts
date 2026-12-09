@@ -14,6 +14,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -50,7 +51,7 @@ const SPEC = /^(?:.?[<>=^])?([-+( ])?(\$)?0?\d*(,)?(?:\.(\d+))?(~)?([a-zA-Z%])?$
 const formatter = (spec: string) => {
   const [, sign, cur = "", comma, digits, trim, kind = ""] = SPEC.exec(spec === "$0,0" ? "$," : spec) ??
     SPEC.exec(",") ?? []
-  const p = digits === undefined ? undefined : Math.min(Number(digits), 20)
+  const p = digits === undefined ? undefined : Math.min(globalThis.Number(digits), 20)
   return (value: number): string => {
     const a = Math.abs(value)
     let body = kind === "f"
@@ -61,7 +62,7 @@ const formatter = (spec: string) => {
       ? Math.round(a).toFixed(0)
       : kind === "e"
       ? a.toExponential(p ?? 6)
-      : globalThis.String(Number(a.toPrecision(Math.max(1, p ?? 12))))
+      : globalThis.String(globalThis.Number(a.toPrecision(Math.max(1, p ?? 12))))
     if (trim !== undefined && String.includes(body, ".") && !String.includes(body, "e")) {
       body = String.replace(body, /\.?0+$/, "")
     }
@@ -123,11 +124,11 @@ const grow = (model: Treemap) => {
     // pattern-exception: PAT-04 — each node's boxes, for every node of the drawing and of its alt text (bench: treemap draw 1.018 with Effect's map and reduce here, 1.011 native)
     // oxlint-disable-next-line effecttsgo/prefer-effect-array
     const list = (kids.get(n.id) ?? []).map((c) => box(c, series, depth + 1))
-    const own = n.value !== undefined && n.value > 0 && Number.isFinite(n.value) ? n.value : 0
+    const own = n.value !== undefined && n.value > 0 && globalThis.Number.isFinite(n.value) ? n.value : 0
     if (list.length === 0 && own > 0) leaves++
     // pattern-exception: PAT-04 — a section's size, its nodes' sum (bench: treemap draw 1.018 with Effect's map and reduce here, 1.011 native)
     // oxlint-disable-next-line effecttsgo/prefer-effect-array
-    const value = list.length === 0 ? own : list.reduce((s, b) => s + b.value, 0)
+    const value = list.length === 0 ? own : Number.sumAll(Array.map(list, (b) => b.value))
     return { n, kids: list, series, depth, value, x: 0, y: 0, w: 0, h: 0, head: 0 }
   }
   return { roots: Array.map(kids.get(undefined) ?? [], (n, i) => box(n, i, 0)), leaves }
@@ -136,7 +137,7 @@ const grow = (model: Treemap) => {
 /** Alt text: the leaves and the total, then the tree as an indented list, each node with its value and share. */
 export const describe = (model: Treemap): string => {
   const { roots, leaves } = grow(model)
-  const [total, fmt] = [Array.reduce(roots, 0, (s, b) => s + b.value), formatter(model.valueFormat ?? ",")]
+  const [total, fmt] = [Number.sumAll(Array.map(roots, (b) => b.value)), formatter(model.valueFormat ?? ",")]
   const out = [`${model.title ?? "A treemap"}: ${D.counted(leaves, "leaf", "leaves")}, ${fmt(total)} in all.`]
   const visit = (b: Box, depth: number): void => {
     const share = total > 0 ? ((b.value / total) * 100).toFixed(b.value / total < 0.1 ? 1 : 0) : "0"
@@ -155,8 +156,8 @@ const placeAll = (roots: ReadonlyArray<Box>, W: number, H: number, gap: number, 
   const placed: Array<Box> = []
   const place = (list: ReadonlyArray<Box>, x: number, y: number, w: number, h: number) => {
     const shown = Array.filter(list, (b) => b.value > 0).sort((a, b) => b.value - a.value)
-    const total = Array.reduce(shown, 0, (s, b) => s + b.value)
-    if (w > 0 && h > 0 && Number.isFinite(total)) {
+    const total = Number.sumAll(Array.map(shown, (b) => b.value))
+    if (w > 0 && h > 0 && globalThis.Number.isFinite(total)) {
       squarify(shown, total, x - gap / 2, y - gap / 2, w + gap, h + gap, gap)
     }
     for (const b of shown) {
@@ -318,7 +319,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   const margin = D.marginOf(m, room)
   const W = Math.min(model.width ?? 640, room === undefined ? Infinity : Math.max(200, room - 2 * margin))
   const H = model.height ?? 400
-  const crowd = Math.min(1, Math.max(0, Math.log10((W * H) / Math.max(1, leaves) / 800)))
+  const crowd = Number.clamp(Math.log10((W * H) / Math.max(1, leaves) / 800), { minimum: 0, maximum: 1 })
   const [gap, side] = [Math.round(2 + 2 * crowd), Math.round(3 + 3 * crowd)]
   const placed = placeAll(roots, W, H, gap, side)
   const [fmt, shows, tints] = [formatter(model.valueFormat ?? ","), model.showValues !== false, D.tinter(look)]

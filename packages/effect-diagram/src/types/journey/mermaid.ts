@@ -4,6 +4,8 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
@@ -15,11 +17,15 @@ const task: Grammar.Pattern<Journey> = {
   pattern: "{name:Rest}:{data:Rest}",
   read: (m, v, cx) => {
     const [score, actors = ""] = String.split(globalThis.String(v["data"] ?? ""), ":")
-    if (String.trim(score) === "" || !Number.isFinite(Number(score))) {
+    if (!Option.exists(Number.parse(score), globalThis.Number.isFinite)) {
       return cx.fail(`a task's score is a number: ${score}`)
     }
     const who = Array.filter(Array.map(String.split(actors, ","), (a) => String.trim(a)), (a) => a !== "")
-    const t: Task = { name: R.brs(globalThis.String(v["name"] ?? "")), ...R.inSection(cx), score: Number(score) }
+    const t: Task = {
+      name: R.brs(globalThis.String(v["name"] ?? "")),
+      ...R.inSection(cx),
+      score: globalThis.Number(score)
+    }
     return { ...m, tasks: [...m.tasks, who.length > 0 ? { ...t, actors: who } : t] }
   }
 }

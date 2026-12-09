@@ -4,6 +4,7 @@
  * a look rule's `type` selector picks the type drawn.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -89,7 +90,7 @@ const specOf = (type: string, model: Flowchart) => {
     if (from !== undefined && to !== undefined) {
       const { head = "arrow", line = "solid", tail = "none" } = e
       // A line spans 1 to 16 ranks; more (or fewer) is drawn at the nearest and reported.
-      const length = e.length === undefined ? undefined : Math.min(16, Math.max(1, e.length))
+      const length = e.length === undefined ? undefined : Number.clamp(e.length, { minimum: 1, maximum: 16 })
       if (length !== e.length) {
         problems.push(
           Problem.make(

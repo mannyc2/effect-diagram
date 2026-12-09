@@ -8,6 +8,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
@@ -34,7 +35,7 @@ const lines = (text: string): Array<Grammar.Line> => {
   const flat = boxed ? Array.map(raw, (t) => t.replace(/\t/g, "    ")) : raw
   // The indent of the first branch drawn: a level's width.
   const unit = Option.getOrElse(
-    Array.findFirst(Array.map(flat, (t) => BRANCH.exec(t)?.index ?? 0), (i) => i > 0),
+    Array.findFirst(Array.map(flat, (t) => BRANCH.exec(t)?.index ?? 0), Number.isGreaterThan(0)),
     () => 4
   )
   return Array.map(flat, (t, i) => {

@@ -13,6 +13,7 @@
  * sender where the room allows: the lifelines no longer have to make room for words.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -183,9 +184,15 @@ const place = (L: Lay): Plan => {
       Problem.make("omitted", `/${key}`, `${String.slice(key, 6)} frames no participant; it is not drawn`)
     )
   }
-  const bottom = feet ? Math.max(endY, ...Array.map(cols, (c) => (c.destroyed === undefined ? endY + c.h : 0))) : endY
+  const bottom = feet
+    ? Math.max(endY, Number.ReducerMax.combineAll(Array.map(cols, (c) => (c.destroyed === undefined ? endY + c.h : 0))))
+    : endY
   placeBoxes(L, lineY("boxes"), bottom)
-  const H = Math.max(bottom, ...Array.map(L.frames, (f) => f.y + f.h), ...Array.map(L.notes, (p) => p.y + p.h)) + margin
+  const H = Math.max(
+    bottom,
+    Number.ReducerMax.combineAll(Array.map(L.frames, (f) => f.y + f.h)),
+    Number.ReducerMax.combineAll(Array.map(L.notes, (p) => p.y + p.h))
+  ) + margin
   const title = L.title === undefined ? undefined : { label: L.title, x: margin, y: margin }
   const width = Math.ceil(Math.max(W, L.title === undefined ? 0 : L.title.box.width + 2 * margin))
   return { ...L, feet, footTop: endY, title, width, height: Math.ceil(H) }
@@ -208,7 +215,7 @@ const placeWords = (L: Lay, W: number, boxAt: BoxAt, nudges: ReadonlyMap<string,
     const lw = p.label?.box.width ?? 0
     const [lo, hi] = self ? [xa, xa + SELF_W + 2 * L.start + lw] : [Math.min(xa, xb), Math.max(xa, xb)]
     let lx = self || align === "left" ? lo + L.start : align === "center" ? (lo + hi - lw) / 2 : hi - L.start - lw
-    if (narrow) lx = Math.max(margin, Math.min(lx, W - margin - lw))
+    if (narrow) lx = Number.clamp(lx, { minimum: margin, maximum: Math.max(margin, W - margin - lw) })
     const nudge = nudges.get(p.key)
     p.labelX = lx + (nudge?.dx ?? 0)
     p.labelY = p.y - LABEL_GAP - (p.label?.box.height ?? 0) + (nudge?.dy ?? 0)
@@ -225,7 +232,7 @@ const placeNotes = (L: Lay, W: number, boxAt: BoxAt, nudges: ReadonlyMap<string,
     p.width = p.and === undefined ? p.w : Math.max(p.w, r - l)
     const beside = { left: p.at.x - NOTE_GAP - p.w, right: p.at.x + NOTE_GAP, over: p.at.x - p.w / 2 }[p.step.side]
     p.x = p.and === undefined ? beside : (l + r - p.width) / 2
-    if (narrow) p.x = Math.max(margin, Math.min(p.x, W - margin - p.width))
+    if (narrow) p.x = Number.clamp(p.x, { minimum: margin, maximum: Math.max(margin, W - margin - p.width) })
     const nudge = nudges.get(p.key)
     p.x += nudge?.dx ?? 0
     p.y += nudge?.dy ?? 0

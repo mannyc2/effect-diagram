@@ -5,6 +5,7 @@
  * and captions.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
 
@@ -13,7 +14,7 @@ type Link = readonly [a: number, b: number, sa: Vec, sb: Vec, ia: number, ib: nu
 
 const key = (x: number, y: number): number => (x + 2 ** 20) * 2 ** 21 + y + 2 ** 20
 const rank = (values: Iterable<number>): Map<number, number> =>
-  new Map(Array.map([...new Set(values)].sort((p, q) => p - q), (c, j) => [c, j] as const))
+  new Map(Array.map([...new Set(values)].sort(Number.Order), (c, j) => [c, j] as const))
 
 /** Parts (0..N-1) and groups (N..N+G-1) as items in containers (the groups, then the top, G), and their links. */
 export const treeOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>) => {
@@ -122,7 +123,7 @@ export const cellsOf = (t: Tree) => {
       const [[oax, oay], [tax, tay]] = [anchor(op, other), anchor(tp, to)]
       wanted.push(horiz ? P.v(y, other) + oay - tay : P.v(x, other) + oax - tax)
     }
-    return wanted.length > 1 ? wanted.sort((m, n) => m - n)[(wanted.length - 1) >> 1] : undefined
+    return wanted.length > 1 ? wanted.sort(Number.Order)[(wanted.length - 1) >> 1] : undefined
   }
   const follow = (from: number, l: Link | undefined) => {
     if (l === undefined) return
@@ -171,20 +172,20 @@ export const cellsOf = (t: Tree) => {
     const box = Array.map(starts.slice(0, -1), (s, j) => {
       const mine = order.slice(s, starts[j + 1])
       const [a0, c0] = [
-        Math.min(...Array.map(mine, (i) => P.v(along, i))),
-        Math.min(...Array.map(mine, (i) => P.v(across, i)))
+        Number.ReducerMin.combineAll(Array.map(mine, (i) => P.v(along, i))),
+        Number.ReducerMin.combineAll(Array.map(mine, (i) => P.v(across, i)))
       ]
-      const a1 = Math.max(...Array.map(mine, (i) => P.v(along, i) + P.v(long, i)))
+      const a1 = Number.ReducerMax.combineAll(Array.map(mine, (i) => P.v(along, i) + P.v(long, i)))
       return {
         mine,
         a0,
         c0,
         long: a1 - a0,
-        deep: Math.max(...Array.map(mine, (i) => P.v(across, i) + P.v(deep, i))) - c0
+        deep: Number.ReducerMax.combineAll(Array.map(mine, (i) => P.v(across, i) + P.v(deep, i))) - c0
       }
     })
     const limit = Math.max(
-      ...Array.map(box, (b) => b.long),
+      Number.ReducerMax.combineAll(Array.map(box, (b) => b.long)),
       Math.ceil(Math.sqrt(Array.reduce(box, 0, (s, b) => s + b.long * b.deep)))
     )
     let [a, cc, shelf, most] = [0, 0, 0, 0]
@@ -219,8 +220,8 @@ export const layoutTracks = (
   const col = Int32Array.from(graph.nodes, (_, i) => P.v(x, i) + (P.v(up, i) === G ? 0 : P.v(gc, P.v(up, i))))
   const row = Int32Array.from(graph.nodes, (_, i) => P.v(y, i) + (P.v(up, i) === G ? 0 : P.v(gr, P.v(up, i))))
   const [cw, ch, unmet] = [
-    Math.max(...size.w) + spacing.node || 1,
-    Math.max(...size.h) + spacing.rank || 1,
+    Number.ReducerMax.combineAll(size.w) + spacing.node || 1,
+    Number.ReducerMax.combineAll(size.h) + spacing.rank || 1,
     Array.empty<Layout.Rule>()
   ]
   const applyPins = () => {

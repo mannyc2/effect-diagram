@@ -3,6 +3,7 @@
  * escaping, container-query rules, and a sink-agnostic mark descriptor.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -259,8 +260,8 @@ export const describeMark = (m: Scene.Mark, load: (href: string) => string | und
 
 /** One plain number format: two decimals at most, no negative zero, finite only. */
 export const num = (v: number): string => {
-  const r = Math.round(v * 100) / 100
-  return Number.isFinite(r) ? `${r || 0}` : "0"
+  const r = Number.round(v, 2)
+  return globalThis.Number.isFinite(r) ? `${r || 0}` : "0"
 }
 
 /** A link's address if it is http, https, mailto, tel or relative; otherwise none. Controls are stripped, spaces kept. */

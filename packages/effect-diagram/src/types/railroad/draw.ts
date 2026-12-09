@@ -13,6 +13,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
@@ -111,9 +112,9 @@ type Track = (p: ReturnType<typeof pen>) => void
 
 /** Pieces side by side, joined by horizontal gaps. */
 const rowOf = (kids: ReadonlyArray<Box>, line: Line): Box => ({
-  w: Math.max(GAP, Array.reduce(kids, 0, (s, k) => s + k.w) + GAP * (kids.length - 1)),
-  up: Math.max(0, ...Array.map(kids, (k) => k.up)),
-  down: Math.max(0, ...Array.map(kids, (k) => k.down)),
+  w: Math.max(GAP, Number.sumAll(Array.map(kids, (k) => k.w)) + GAP * (kids.length - 1)),
+  up: Math.max(0, Number.ReducerMax.combineAll(Array.map(kids, (k) => k.up))),
+  down: Math.max(0, Number.ReducerMax.combineAll(Array.map(kids, (k) => k.down))),
   draw: (x, y) => {
     if (kids.length === 0) line(x, y, x + GAP, y)
     Array.forEach(kids, (k, i) => {
@@ -126,7 +127,7 @@ const rowOf = (kids: ReadonlyArray<Box>, line: Line): Box => ({
 
 /** Alternatives stacked under the first, branching out on the left and collecting back into the entry line. */
 const choiceOf = (alts: ReadonlyArray<Box>, line: Line, track: Track): Box => {
-  const W = Math.max(0, ...Array.map(alts, (a) => a.w))
+  const W = Math.max(0, Number.ReducerMax.combineAll(Array.map(alts, (a) => a.w)))
   const at = [0]
   for (let i = 1; i < alts.length; i++) {
     const [a, b] = [alts[i - 1], alts[i]]
@@ -168,7 +169,7 @@ const stacked = (boxes: ReadonlyArray<Box>, line: Line, track: Track): Box => {
     ys.push(mid + Math.max(2 * R, (next?.up ?? 0) + SEP))
   }
   const out = ys.at(-1) ?? 0
-  const w = Math.max(...Array.map(boxes, (b, i) => R + b.w + (i < boxes.length - 1 ? R : 0)))
+  const w = Number.ReducerMax.combineAll(Array.map(boxes, (b, i) => R + b.w + (i < boxes.length - 1 ? R : 0)))
   return {
     w,
     up: boxes[0]?.up ?? 0,

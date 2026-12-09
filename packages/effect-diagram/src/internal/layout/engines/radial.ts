@@ -3,6 +3,7 @@
  * past the ring inside and wide enough for neighbours. Honours Order, Rank and Size; the composer adds groups.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
@@ -30,13 +31,13 @@ const ringsOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>, seq: R
       if (ring[j] === -1) [ring[j], parent[j], queue[queue.length]] = [P.v(ring, i) + 1, i, j]
     }
   }
-  const deepest = Math.max(0, ...ring)
+  const deepest = Math.max(0, Number.ReducerMax.combineAll(ring))
   for (let i = 0; i < n; i++) if (ring[i] === -1) ring[i] = deepest + 1
-  const last = Math.max(...ring)
+  const last = Number.ReducerMax.combineAll(ring)
   for (const r of ranks) {
     if (r.rank === "last") { for (const i of r.of) ring[i] = last }
     else if (r.rank === "same") {
-      const to = Math.max(0, ...Array.map(r.of, (i) => P.v(ring, i)))
+      const to = Math.max(0, Number.ReducerMax.combineAll(Array.map(r.of, (i) => P.v(ring, i))))
       for (const i of r.of) ring[i] = to
     }
   }
@@ -77,19 +78,19 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     return angle
   }
   const angle = wedgeAngles()
-  const rings = P.lists<number>(Math.max(...ring) + 1)
+  const rings = P.lists<number>(Number.ReducerMax.combineAll(ring) + 1)
   for (const i of seq) rings[P.v(ring, i)]?.push(i)
   const radius = new Float64Array(n)
   let [outer, before, inner, lead] = [0, 0, true, -1]
   for (const list of rings) {
     if (list.length === 0) continue
     list.sort((a, b) => P.v(angle, a) - P.v(angle, b))
-    const chord = list.length < 2 ? 0 : Math.max(...Array.map(list, (i, k) => {
+    const chord = list.length < 2 ? 0 : Number.ReducerMax.combineAll(Array.map(list, (i, k) => {
       const j = list[(k + 1) % list.length] ?? i
       const gap = (P.v(angle, j) - P.v(angle, i) + TAU) % TAU || TAU
       return ((extent(i) + extent(j)) / 2 + spacing.node) / (2 * Math.sin(Math.min(Math.PI, gap) / 2))
     }))
-    const widest = Math.max(...Array.map(list, extent))
+    const widest = Number.ReducerMax.combineAll(Array.map(list, extent))
     const r = inner ? chord : Math.max(chord, outer + (before + widest) / 2 + spacing.rank)
     for (const i of list) radius[i] = r
     if (lead === -1 && r > 0) lead = list[0] ?? -1

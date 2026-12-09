@@ -4,6 +4,8 @@
  * No Schema and no Effect.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import type * as Scene from "./sceneTypes.ts"
 
 type Mark = Scene.Mark
@@ -17,6 +19,8 @@ const K = 0.5523
 
 export const ID: Matrix = [1, 0, 0, 1, 0, 0]
 export const rad = (deg: number) => (deg * Math.PI) / 180
+// pattern-exception: PAT-04 — a share along an outline, for every point a mark is sent to (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+// oxlint-disable-next-line effecttsgo/prefer-effect-number
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
 // dprint-ignore: the six products
@@ -40,7 +44,8 @@ export const boxOf = (p: ReadonlyArray<number>): Box => {
   return p.length < 2 ? { x: NaN, y: NaN, width: NaN, height: NaN } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
 export const finite = (b: Box): boolean =>
-  Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.width) && Number.isFinite(b.height)
+  globalThis.Number.isFinite(b.x) && globalThis.Number.isFinite(b.y) && globalThis.Number.isFinite(b.width) &&
+  globalThis.Number.isFinite(b.height)
 export const cornersOf = (boxes: ReadonlyArray<Box>): Array<number> =>
   Array.flatMap(boxes, (b) => [b.x, b.y, b.x + b.width, b.y + b.height])
 
@@ -81,7 +86,7 @@ const rectOutline = (x: number, y: number, w: number, h: number, radius: number)
 const textBox = (m: Scene.Text): Box => {
   // pattern-exception: PAT-04 — every text mark's box, in every bounds and lint (bench: widest line of 200k marks, 1.4 ms native reduce, 2.9 ms Array.reduce)
   // oxlint-disable-next-line effecttsgo/prefer-effect-array
-  const w = m.widths.reduce((a, b) => Math.max(a, b), 0)
+  const w = Math.max(0, Number.ReducerMax.combineAll(m.widths))
   const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
   const lh = (m.font.lineHeight ?? 1.25) * m.font.size
   const h = m.lines.length === 0 ? 0 : lh * (m.lines.length - 1) + m.font.size * 1.2
@@ -151,7 +156,8 @@ export const outline = (mark: Mark, segments?: number): Outline => {
     )
   }
   while (
-    segments !== undefined && Number.isFinite(segments) && points.length >= 8 && (points.length - 2) / 6 < segments
+    segments !== undefined && globalThis.Number.isFinite(segments) && points.length >= 8 &&
+    (points.length - 2) / 6 < segments
   ) {
     let [longest, at] = [-1, 0]
     for (let i = 0; i + 7 < points.length; i += 6) {
@@ -180,10 +186,12 @@ export const flatten = (o: Outline, t?: Matrix, fine?: (cubic: ReadonlyArray<num
         Math.hypot(v(i) - 2 * v(i + 2) + v(i + 4), v(i + 1) - 2 * v(i + 3) + v(i + 5)),
         Math.hypot(v(i + 2) - 2 * v(i + 4) + v(i + 6), v(i + 3) - 2 * v(i + 5) + v(i + 7))
       ) * scale
-    if (!Number.isFinite(m)) {
+    if (!globalThis.Number.isFinite(m)) {
       push(NaN, NaN)
       continue
     }
+    // pattern-exception: PAT-04 — once a cubic, for every curve flattened (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-number
     const n = Math.min(256, Math.max(1, Math.ceil(Math.sqrt(1.5 * m))))
     const at = (j: number, s: number, u = 1 - s) =>
       u * u * u * v(i + j) + 3 * u * u * s * v(i + j + 2) + 3 * u * s * s * v(i + j + 4) + s * s * s * v(i + j + 6)
@@ -361,8 +369,11 @@ export const pointAt = (o: Outline, where: { readonly distance: number } | { rea
   const { pts } = table(o)
   const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
   const total = length(o)
+  // pattern-exception: PAT-04 — for every point a mark is sent to, each frame it moves (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+  /* oxlint-disable effecttsgo/prefer-effect-number */
   const u = locate(o, "share" in where ? clamp01(where.share) * total : Math.min(total, Math.max(0, where.distance)))
   const seg = Math.max(0, Math.min(segs - 1, Math.floor(u)))
+  /* oxlint-enable effecttsgo/prefer-effect-number */
   const q = segs === 0 ? { x: pts[0] ?? 0, y: pts[1] ?? 0, dx: 1, dy: 0 } : cubic(pts, seg, Math.min(1, u - seg))
   const n = Math.hypot(q.dx, q.dy)
   const tangent = n === 0 ? { x: 1, y: 0 } : { x: q.dx / n, y: q.dy / n }
@@ -380,7 +391,7 @@ export const trim = (o: Outline, from: number, to: number): Outline => {
   for (let seg = Math.floor(a); seg < Math.min(Math.ceil(b), segs); seg++) {
     const [t0, t1] = [seg === Math.floor(a) ? a - seg : 0, seg === Math.floor(b) ? b - seg : 1]
     const [head] = split(pts.slice(seg * 6, seg * 6 + 8), t1)
-    const [, part] = split(head, t1 === 0 ? 0 : t0 / t1)
+    const [, part] = split(head, Option.getOrElse(Number.divide(t0, t1), () => 0))
     out.push(...(out.length === 0 ? part : part.slice(2)))
   }
   if (out.length > 0) return { points: out, closed: o.closed && lo <= 0 && hi >= 1 }
@@ -412,7 +423,7 @@ export function toSpace(placement: Scene.Placement, value: Point | Outline): Poi
 }
 
 export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
-  if (placement.scale === 0 || !Number.isFinite(placement.scale)) return { x: 0, y: 0 }
+  if (placement.scale === 0 || !globalThis.Number.isFinite(placement.scale)) return { x: 0, y: 0 }
   const [c, s] = [Math.cos(rad(placement.rotate)), Math.sin(rad(placement.rotate))]
   const [dx, dy] = [(point.x - placement.x) / placement.scale, (point.y - placement.y) / placement.scale]
   return { x: c * dx + s * dy, y: -s * dx + c * dy }

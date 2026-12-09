@@ -4,6 +4,7 @@
  * pass 4.5:1 on their fill in both schemes.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Color from "../../Color.ts"
@@ -111,7 +112,7 @@ export const paints = (look: Look.Look): Paints => {
       if (known !== undefined) return known
       const token = Array.findFirst(["textOnAccent", "text"], (c) => ratio(c, fill) >= 4.5)
       const reads = (p: Look.Palette) => (c: string) =>
-        Option.exists(Color.ratio(css(c, p), css(fill, p)), (r) => r >= 4.5)
+        Option.exists(Color.ratio(css(c, p), css(fill, p)), Number.isGreaterThanOrEqualTo(4.5))
       const [light = "#000000", dark = light] = Array.map(
         schemes,
         ([, p]) =>

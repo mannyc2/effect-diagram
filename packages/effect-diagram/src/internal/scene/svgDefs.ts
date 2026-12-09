@@ -12,6 +12,7 @@
  *   (and the outline's shadow under that), a glow under it or inside its edge, a blur, grain over it.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as Scene from "../../Scene.ts"
 import { num, pathData, xml } from "./svg.ts"
@@ -44,7 +45,7 @@ const unless = (
 ): string | undefined => (v === undefined || v === def ? undefined : num(v))
 
 /** A number to four places: a frequency or a share too small for `num`'s two. */
-const fine = (v: number): string => `${Math.round(v * 10_000) / 10_000 || 0}`
+const fine = (v: number): string => `${Number.round(v, 4) || 0}`
 
 /** The effects `names` names that `defs` defines, in order; lint reports the rest (`unknown-effect`). */
 export const effectsOf = (
@@ -149,16 +150,15 @@ const shadowReach = (s: Omit<Scene.Shadow, "_tag">): number =>
 
 /** How far past what is drawn a run of effects draws, each reading what the one before drew. */
 export const reach = (effects: ReadonlyArray<Scene.EffectDef>): number =>
-  Array.reduce(effects, 0, (sum, e) =>
-    sum + (e._tag === "Shadow"
-      ? shadowReach(e)
-      : e._tag === "Sticker"
-      ? e.width + (e.shadow === undefined ? 0 : shadowReach(e.shadow))
-      : e._tag === "Glow"
-      ? 3 * e.blur
-      : e._tag === "Blur"
-      ? 3 * e.radius
-      : 0))
+  Number.sumAll(Array.map(effects, (e) => (e._tag === "Shadow"
+    ? shadowReach(e)
+    : e._tag === "Sticker"
+    ? e.width + (e.shadow === undefined ? 0 : shadowReach(e.shadow))
+    : e._tag === "Glow"
+    ? 3 * e.blur
+    : e._tag === "Blur"
+    ? 3 * e.radius
+    : 0)))
 
 const flood = (color: string, opacity: number | undefined, result: string): DefNode => ({
   tag: "feFlood",
@@ -468,5 +468,5 @@ export const drawnBy = (
 ): { readonly box: Scene.Box; readonly stroke: number } => {
   const marks: Array<Scene.Mark> = []
   marksOf(all, t, marks)
-  return { box: Scene.bounds(marks), stroke: Array.reduce(marks, 0, (w, m) => Math.max(w, strokeOf(m))) }
+  return { box: Scene.bounds(marks), stroke: Math.max(0, Number.ReducerMax.combineAll(Array.map(marks, strokeOf))) }
 }

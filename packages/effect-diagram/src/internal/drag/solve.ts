@@ -3,6 +3,7 @@
  * renders, and the numbers that put it under the pointer (Gauss-Newton, then the constraint, then the check). Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import type * as Scene from "../../Scene.ts"
 import type { Memory, VaryMemory } from "./memory.ts"
 import type { Params } from "./nodes.ts"
@@ -69,9 +70,9 @@ export const solve = (v: VaryMemory, p: Point): Params => {
     if (Math.hypot(...dq) < 1e-6) break
   }
   // A slope read off renders that saturate (a slice near the whole pie) can send a step past any number: kept.
-  if (!Array.every(q, Number.isFinite)) return v.params
+  if (!Array.every(q, globalThis.Number.isFinite)) return v.params
   const constraint = v.node.constraint
-  const ok = (x: Params) => constraint === undefined || Array.every(constraint(x), (c) => c <= 1e-9)
+  const ok = (x: Params) => constraint === undefined || Array.every(constraint(x), Number.isLessThanOrEqualTo(1e-9))
   if (ok(q)) return q
   const line = (from: Params, to: Params, t: number) => Array.map(from, (x, i) => x + t * ((to[i] ?? x) - x))
   const farthest = (from: Params, to: Params): Params => {

@@ -2,6 +2,7 @@
  * Pictures: which addresses an image may load, and where its picture sits in its box. `Scene` makes the first public;
  * the writers draw by the second, so the SVG, the board and a PNG crop alike.
  */
+import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type { Box, Image } from "./sceneTypes.ts"
 
@@ -34,7 +35,9 @@ export interface Placed {
   readonly clip: { readonly box: Box; readonly radius: number } | undefined
 }
 
-const share = (t: number | undefined) => (t === undefined || !Number.isFinite(t) ? 0.5 : Math.min(1, Math.max(0, t)))
+const share = (
+  t: number | undefined
+) => (t === undefined || !globalThis.Number.isFinite(t) ? 0.5 : Number.clamp(t, { minimum: 0, maximum: 1 }))
 const third = (t: number) => (t < 1 / 3 ? "Min" : t > 2 / 3 ? "Max" : "Mid")
 
 /**

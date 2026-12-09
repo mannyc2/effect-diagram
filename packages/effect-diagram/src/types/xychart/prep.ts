@@ -3,6 +3,7 @@
  * and the legend. Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -54,7 +55,10 @@ const chartWidth = (
 ): readonly [W: number, margin: number] => {
   const m = context.look.metrics
   const room = Chart.room(context, "xychart", model.width ?? m.readingWidth)
-  const [W, margin] = [Math.min(room.width, Math.max(model.width ?? Infinity, 80 * m.space.grid)), room.margin]
+  const [W, margin] = [
+    Number.clamp(model.width ?? Infinity, { minimum: 80 * m.space.grid, maximum: room.width }),
+    room.margin
+  ]
   if (model.width !== undefined && Math.abs(model.width - W) > 0.5) {
     const why = model.width > W ? "to fit its room" : "the narrowest an XY chart is drawn"
     const message = `the chart asks for ${model.width} px; drawn ${Math.round(W)} px wide, ${why}`
@@ -124,7 +128,7 @@ const extraOf = (
   for (const r of rules.of("Gap")) {
     const between = Option.all([indexIn(r.from), indexIn(r.to)])
     if (Option.isSome(between) && r.axis === (vertical ? "x" : "y")) {
-      const later = Math.max(...between.value)
+      const later = Number.ReducerMax.combineAll(between.value)
       extra[later] = Math.max(extra[later] ?? 0, rules.hold(r, r.min, [0, 100 * g]))
     } else if (!(blocks.includes(r.from) && blocks.includes(r.to))) {
       const along = vertical ? "x" : "y"
@@ -142,24 +146,24 @@ const rangeOf = (model: XyChart, bars: boolean, problems: Array<Problem.Problem>
   const all = Array.flatMap(model.rows, (row) => Array.filter(row.values, (v): v is number => v !== null))
   if (Array.some(all, (v) => Math.abs(v) > LARGEST)) {
     problems.push(Problem.make("xychart/range", "/rows", "values past ±10³⁰⁰ are drawn at ±10³⁰⁰"))
-    for (const [i, v] of all.entries()) all[i] = Math.min(LARGEST, Math.max(-LARGEST, v))
+    for (const [i, v] of all.entries()) all[i] = Number.clamp(v, { minimum: -LARGEST, maximum: LARGEST })
   }
-  let lo = model.y?.min ?? (all.length === 0 ? 0 : Math.min(...all))
-  let hi = model.y?.max ?? (all.length === 0 ? 1 : Math.max(...all))
+  let lo = model.y?.min ?? (all.length === 0 ? 0 : Number.ReducerMin.combineAll(all))
+  let hi = model.y?.max ?? (all.length === 0 ? 1 : Number.ReducerMax.combineAll(all))
   if (bars && model.y?.min === undefined) lo = Math.min(lo, 0)
   if (bars && model.y?.max === undefined) hi = Math.max(hi, 0)
   const outside = Array.flatMap(
     model.rows,
     (row) =>
       Array.map(
-        Array.filter(row.values, (v): v is number => v !== null && (v < lo || v > hi)),
+        Array.filter(row.values, (v): v is number => v !== null && (!Number.between(v, { minimum: lo, maximum: hi }))),
         (v) => `${row.label} ${v}`
       )
   )
   if (outside.length > 0) {
     const message = `the value axis (${lo} to ${hi}) is widened to hold ${Array.join(outside, ", ")}`
     problems.push(Problem.make("xychart/range", "/y", message, { related: outside }))
-    ;[lo, hi] = [Math.min(lo, ...all), Math.max(hi, ...all)]
+    ;[lo, hi] = [Math.min(lo, Number.ReducerMin.combineAll(all)), Math.max(hi, Number.ReducerMax.combineAll(all))]
   }
   ;[lo, hi] = span(lo, hi)
   return { lo, hi, outside }
@@ -214,7 +218,7 @@ export const prepare = (model: XyChart, context: Diagram.Context) => {
   // Values past ±10³⁰⁰ are drawn at ±10³⁰⁰ (said in the range), so every scale stays finite.
   const valueOf = (row: number, s: number) => {
     const v = model.rows[row]?.values[s] ?? null
-    return v === null ? null : Math.min(LARGEST, Math.max(-LARGEST, v))
+    return v === null ? null : Number.clamp(v, { minimum: -LARGEST, maximum: LARGEST })
   }
   const gapRule = (from: string, to: string) =>
     Option.match(Array.findFirst(rules.of("Gap"), (r) => r.from === from && r.to === to), {
@@ -228,7 +232,9 @@ export const prepare = (model: XyChart, context: Diagram.Context) => {
   const { top, title, titled, legend } = headOf(model, measure, fonts.title, [margin, inner, g], gapRule)
   const fmt = (v: number) => Chart.formatNumber(v)
   // A tick that is a whole number under 10,000 has no separator: a year reads 1960, not 1,960.
-  const tick = (v: number) => (Number.isInteger(v) && Math.abs(v) < 10_000 ? globalThis.String(v + 0) : fmt(v))
+  const tick = (
+    v: number
+  ) => (globalThis.Number.isInteger(v) && Math.abs(v) < 10_000 ? globalThis.String(v + 0) : fmt(v))
   /** A row's values as written beside it: the first series' set heavier, the others after a slash. */
   const direct = (row: number): ReadonlyArray<Piece> =>
     Array.map(Array.filter([...barSeries, ...lineSeries], (s) => valueOf(row, s) !== null), (s, k) => {
@@ -241,7 +247,7 @@ export const prepare = (model: XyChart, context: Diagram.Context) => {
     model, m, g, measure, rules, name, vertical, fonts, W, margin, inner, problems, order, n, barSeries, lineSeries,
     valueOf, gapRule, plotSize, thickness, extra, lo, hi, fmt, tick, direct, top, title,
     // Bars start at 0, which a bar chart's axis holds; a line chart's axis line lies at 0 or the plot's low edge.
-    base: ([lo, hi]: ReadonlyArray<number | string>) => (Number(lo) <= 0 && 0 <= Number(hi) ? 0 : Number(lo)),
+    base: ([lo, hi]: ReadonlyArray<number | string>) => (Number.between(0, { minimum: globalThis.Number(lo), maximum: globalThis.Number(hi) }) ? 0 : globalThis.Number(lo)),
     // Round ends, unless the author's range holds every value, or rounding would pass the largest number.
     nice: !(model.y?.min !== undefined && model.y.max !== undefined && outside.length === 0) &&
       Math.max(Math.abs(lo), Math.abs(hi)) < LARGEST / 10,

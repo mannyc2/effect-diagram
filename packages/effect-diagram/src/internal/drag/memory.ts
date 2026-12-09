@@ -4,6 +4,7 @@
  * part's main mark, and where a grab sits in it. Every number in px. Plain.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import type * as Patch from "../../Patch.ts"
 import * as Scene from "../../Scene.ts"
 import type { Choice, Frame, Spec } from "./dragTypes.ts"
@@ -144,13 +145,15 @@ export const emptyShown = <M>(): Shown<M> => ({
   far: ""
 })
 
-export const isFinitePoint = (p: Point): boolean => Number.isFinite(p.x) && Number.isFinite(p.y)
+export const isFinitePoint = (p: Point): boolean => globalThis.Number.isFinite(p.x) && globalThis.Number.isFinite(p.y)
 
 // A step measures every state's gap: the square root is several times faster than Math.hypot, and pixels never
 // overflow it.
 export const hyp = (a: Point, b: Point): number => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2)
 
-export const inBox = (b: Box, p: Point) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height
+export const inBox = (b: Box, p: Point) =>
+  Number.between(p.x, { minimum: b.x, maximum: b.x + b.width }) &&
+  Number.between(p.y, { minimum: b.y, maximum: b.y + b.height })
 
 export const boxOf = (m: Mark | undefined): Box | undefined => (m === undefined ? undefined : Scene.bounds([m]))
 
@@ -197,7 +200,7 @@ export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | un
  * endpoints; else its box (a closed outline, such as a Sankey band, holds the shape for a value drag).
  */
 export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true): Grab => {
-  const finite = Number.isFinite(at.x) && Number.isFinite(at.y)
+  const finite = globalThis.Number.isFinite(at.x) && globalThis.Number.isFinite(at.y)
   const m = mainMark(scene, part)
   if (m?._tag === "Path" && !m.outline.closed && ends && m.outline.points.length >= 2) {
     if (!finite) return { _tag: "End", end: "from" }
@@ -207,7 +210,10 @@ export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true)
     return { _tag: "End", end: hyp(at, from) <= hyp(at, to) ? "from" : "to" }
   }
   const b = boxOf(m) ?? { x: finite ? at.x : 0, y: finite ? at.y : 0, width: 0, height: 0 }
-  const rel = (d: number, size: number) => (size <= 0 || !Number.isFinite(d) ? 0.5 : Math.min(1, Math.max(0, d / size)))
+  const rel = (
+    d: number,
+    size: number
+  ) => (size <= 0 || !globalThis.Number.isFinite(d) ? 0.5 : Number.clamp(d / size, { minimum: 0, maximum: 1 }))
   return { _tag: "Body", u: rel(at.x - b.x, b.width), v: rel(at.y - b.y, b.height) }
 }
 

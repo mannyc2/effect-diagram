@@ -183,6 +183,15 @@ one with an Effect form: quadrant sorted its naming choices (up to 81) with a co
 and a closure, which four items never earn back. `Array.sortWith` pairs each item with its key once, before it sorts
 (0.992). A sort whose key costs anything takes `sortWith`, not a comparator that works the key out again.
 
+From the order types (phase 5e.7), the first and third shapes again, and one from a complexity split. Regex calls
+through effect/String on every line or label read: sequence's line splitter and label reader, kanban's quote stripper
+(parse 1.032, 0.963 native), gitgraph's word reader. And lookups lifted into an Option for every step read: sequence's
+innermost block, box and arrow (with its line splitter and label reader, parse 1.049; 1.006 all native). Effect has no
+lookup that returns `undefined` instead of an Option, so a lookup on such a path stays native. The new one: a helper
+split out to keep a function under the complexity cap, given its arguments as tuples, builds an array on every call.
+gitgraph's `take` runs for every word read; with tuple arguments its parse read 1.018 with the word reader native,
+1.003 with plain arguments. A helper that runs per item takes plain arguments.
+
 **Held by:** effect-tsgo's `effect-native` oxlint preset (`prefer-effect-array`, `prefer-effect-record`,
 `prefer-effect-string` and the platform globals), in the last override of `.oxlintrc.json`, which a group joins whole
 once plan phase 3 or 5 has cleaned it, and the types a type at a time; `doc` (phase 3.1), `grammar`, `scale` and
@@ -190,7 +199,8 @@ once plan phase 3 or 5 has cleaned it, and the types a type at a time; `doc` (ph
 and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types, `info`, `railroad`, `packet`,
 `wardley` and `cynefin` have joined, with `Types.ts` (phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4),
 then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5), then `pie`, `xychart`, `radar`, `quadrant`,
-`sankey` and `venn` (phase 5e.6).
+`sankey` and `venn` (phase 5e.6), then `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and
+`kanban` (phase 5e.7).
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 

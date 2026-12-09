@@ -3,7 +3,11 @@
  * plugins Mermaid loads), strict reading (a text is a date only when writing it back gives the text), durations
  * added as dayjs adds them, and excluded days. UTC, epoch ms, nothing read from the clock. Plain.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Record from "effect/Record"
+import * as RegExp from "effect/RegExp"
+import * as String from "effect/String"
 import { DAY, fields, format as d3, HOUR, MINUTE, MONTHS, SECOND, utc, WEEKDAYS } from "../../Time.ts"
 import type { Gantt } from "./model.ts"
 
@@ -14,7 +18,7 @@ const TOKENS =
 const DEFAULT = "YYYY-MM-DDTHH:mm:ssZ"
 const SUFFIX = ["th", "st", "nd", "rd"]
 type Fields = ReturnType<typeof fields>
-const p2 = (n: number) => String(n).padStart(2, "0")
+const p2 = (n: number) => String.padStart(globalThis.String(n), 2, "0")
 /** Within the range a JavaScript date holds (100,000,000 days either side of 1970). */
 const valid = (t: number) => Number.isFinite(t) && Math.abs(t) <= 8.64e15
 
@@ -32,14 +36,16 @@ const isoYear = /*#__PURE__*/ d3("%G")
 // dprint-ignore: the tokens d3 has no directive for
 const OWN: Readonly<Record<string, (f: Fields) => string>> = {
   Do: (f) => `${f.d}${SUFFIX[((f.d % 100) - 20) % 10] ?? SUFFIX[f.d % 100] ?? "th"}`,
-  dd: (f) => (WEEKDAYS[f.wd] ?? "").slice(0, 2), kk: (f) => p2(f.h || 24), k: (f) => String(f.h || 24),
-  a: (f) => (f.h < 12 ? "am" : "pm"), SS: (f) => p2(Math.floor(f.ms / 10)), S: (f) => String(Math.floor(f.ms / 100))
+  dd: (f) => String.slice(WEEKDAYS[f.wd] ?? "", 0, 2), kk: (f) => p2(f.h || 24), k: (f) => globalThis.String(f.h || 24),
+  a: (f) => (f.h < 12 ? "am" : "pm"), SS: (f) => p2(Math.floor(f.ms / 10)), S: (f) => globalThis.String(Math.floor(f.ms / 100))
 }
 
 /** Writes `t` in a dayjs format; an empty format is dayjs's default. */
 export const format = (t: number, template: string): string => {
   if (!valid(t)) return "Invalid Date"
   const f = fields(t)
+  // pattern-exception: PAT-04 — each format token written from the date (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
   return (template || DEFAULT).replace(TOKENS, (token: string, literal: string | undefined) => {
     const write = D3[token]
     return literal ?? (write === undefined ? OWN[token]?.(f) ?? token : write(t))
@@ -51,7 +57,7 @@ type Read =
   & { pm?: boolean; stamp?: number; zoned?: boolean; bad?: boolean; wd?: number; q?: number }
   & { isoWeek?: number; isoYear?: number }
 const join = (list: ReadonlyArray<string>, cut?: number) =>
-  list.map((s) => (cut === undefined ? s : s.slice(0, cut))).join("|")
+  Array.join(Array.map(list, (s) => (cut === undefined ? s : String.slice(s, 0, cut))), "|")
 const [N, N2, ZONE] = ["\\d\\d?", "\\d{2}", "[+-]\\d\\d:?(?:\\d\\d)?|Z"]
 const zone = (v: string): number | undefined => {
   if (v === "" || v === "Z") return 0
@@ -60,6 +66,9 @@ const zone = (v: string): number | undefined => {
   const [zh, zm] = [Number(z[2]), Number(z[3] ?? 0)]
   return zh <= 23 && zm <= 59 ? (z[1] === "-" ? -1 : 1) * (zh * 60 + zm) : undefined
 }
+/** Which of `names` the text `v` abbreviates to its first `cut` letters, -1 for none. */
+const abbr = (names: ReadonlyArray<string>, cut: number, v: string) =>
+  Option.getOrElse(Array.findFirstIndex(names, (n) => String.slice(n, 0, cut) === v), () => -1)
 const hour = (r: Read, v: string) => (r.h = Number(v))
 const kHour = (r: Read, v: string, h = Number(v)) => (h < 1 || h > 24 ? (r.bad = true) : (r.h = h === 24 ? 0 : h))
 const zoned = (r: Read, v: string, z = zone(v)) => (z === undefined ? (r.bad = true) : ([r.zoned, r.zone] = [true, z]))
@@ -68,13 +77,13 @@ const VAR: ReadonlySet<string> = /*#__PURE__*/ new Set(["M", "D", "H", "h", "k",
 const READ: Readonly<Record<string, readonly [string, (r: Read, v: string) => unknown]>> = {
   YYYY: ["\\d{4}", (r, v) => (r.y = Number(v))], YY: [N2, (r, v) => (r.y = Number(v) + (Number(v) > 68 ? 1900 : 2000))],
   MMMM: [/*#__PURE__*/ join(MONTHS), (r, v) => (r.mo = MONTHS.indexOf(v) + 1)],
-  MMM: [/*#__PURE__*/ join(MONTHS, 3), (r, v) => (r.mo = MONTHS.findIndex((n) => n.slice(0, 3) === v) + 1)],
+  MMM: [/*#__PURE__*/ join(MONTHS, 3), (r, v) => (r.mo = abbr(MONTHS, 3, v) + 1)],
   MM: [N2, (r, v) => (r.mo = Number(v))], M: [N, (r, v) => (r.mo = Number(v))],
   Do: ["\\d\\d?(?:st|nd|rd|th)", (r, v) => (r.d = Number(/\d+/.exec(v)?.[0] ?? 0))],
   DD: [N2, (r, v) => (r.d = Number(v))], D: [N, (r, v) => (r.d = Number(v))],
   dddd: [/*#__PURE__*/ join(WEEKDAYS), (r, v) => (r.wd = WEEKDAYS.indexOf(v))],
-  ddd: [/*#__PURE__*/ join(WEEKDAYS, 3), (r, v) => (r.wd = WEEKDAYS.findIndex((n) => n.slice(0, 3) === v))],
-  dd: [/*#__PURE__*/ join(WEEKDAYS, 2), (r, v) => (r.wd = WEEKDAYS.findIndex((n) => n.slice(0, 2) === v))],
+  ddd: [/*#__PURE__*/ join(WEEKDAYS, 3), (r, v) => (r.wd = abbr(WEEKDAYS, 3, v))],
+  dd: [/*#__PURE__*/ join(WEEKDAYS, 2), (r, v) => (r.wd = abbr(WEEKDAYS, 2, v))],
   d: ["[0-6]", (r, v) => (r.wd = Number(v))],
   HH: [N2, hour], H: [N, hour], hh: [N2, hour], h: [N, hour], kk: [N2, kHour], k: [N, kHour],
   mm: [N2, (r, v) => (r.mi = Number(v))], m: [N, (r, v) => (r.mi = Number(v))],
@@ -88,10 +97,48 @@ const READ: Readonly<Record<string, readonly [string, (r: Read, v: string) => un
   X: ["[+-]?\\d+(?:\\.\\d{1,3})?", (r, v) => (r.stamp = Math.round(Number.parseFloat(v) * 1000))],
   x: ["[+-]?\\d+", (r, v) => (r.stamp = Number(v))]
 }
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
 const isoDate = (year: number, week: number, wd?: number) => {
   const jan4 = utc(year, 0, 4)
   return jan4 - ((fields(jan4).wd + 6) % 7) * DAY + ((week - 1) * 7 + (wd === undefined ? 0 : (wd + 6) % 7)) * DAY
+}
+
+/**
+ * A format as a pattern: its source, and what each of its groups sets. Undefined for a token dayjs does not read,
+ * or more than six number tokens in a row with nothing between them.
+ */
+const compile = (tpl: string): readonly [string, ReadonlyArray<(r: Read, v: string) => unknown>] | undefined => {
+  const sets: Array<(r: Read, v: string) => unknown> = []
+  let [source, last, varRun] = ["", 0, 0]
+  for (const m of String.matchAll(tpl, TOKENS)) {
+    const read = READ[m[0]]
+    if (m[1] === undefined && read === undefined) return undefined
+    const gap = String.slice(tpl, last, m.index)
+    varRun = m[1] === undefined && VAR.has(m[0]) ? (gap === "" ? varRun + 1 : 1) : 0
+    if (varRun > 6) return undefined
+    source += RegExp.escape(gap) + (m[1] === undefined ? `(${read?.[0]})` : RegExp.escape(m[1]))
+    if (m[1] === undefined && read !== undefined) sets.push(read[1])
+    last = (m.index ?? 0) + m[0].length
+  }
+  return [source + RegExp.escape(String.slice(tpl, last)), sets]
+}
+
+/** The local time read, what the format leaves out taken from `ref` as dayjs takes it from now. */
+const localOf = (r: Read, ref: number): number => {
+  if (r.stamp !== undefined) return r.stamp + r.zone * MINUTE
+  const noCal = r.y === undefined && r.mo === undefined && r.d === undefined
+  if (noCal && (r.isoYear !== undefined || r.isoWeek !== undefined)) {
+    const day = isoDate(r.isoYear ?? Number(isoYear(ref)), r.isoWeek ?? 1, r.wd)
+    return day + r.h * HOUR + r.mi * MINUTE + r.s * SECOND + r.ms
+  }
+  const now = fields(ref)
+  const mo = r.mo !== undefined ? r.mo - 1 : r.q !== undefined ? (r.q - 1) * 3 : r.y !== undefined ? 0 : now.mo
+  const d = r.d !== undefined
+    ? r.d
+    : noCal && r.q === undefined
+    ? now.d + (r.wd === undefined ? 0 : r.wd - now.wd)
+    : 1
+  return utc(r.y ?? now.y, mo, d, r.h, r.mi, r.s, r.ms)
 }
 
 /**
@@ -100,43 +147,23 @@ const isoDate = (year: number, week: number, wd?: number) => {
  */
 export const parse = (text: string, template: string, ref: number): number | undefined => {
   const tpl = template || DEFAULT
-  const sets: Array<(r: Read, v: string) => unknown> = []
-  let [source, last, varRun] = ["", 0, 0]
-  for (const m of tpl.matchAll(TOKENS)) {
-    const read = READ[m[0]]
-    if (m[1] === undefined && read === undefined) return undefined
-    const gap = tpl.slice(last, m.index)
-    varRun = m[1] === undefined && VAR.has(m[0]) ? (gap === "" ? varRun + 1 : 1) : 0
-    if (varRun > 6) return undefined
-    source += escape(gap) + (m[1] === undefined ? `(${read?.[0]})` : escape(m[1]))
-    if (m[1] === undefined && read !== undefined) sets.push(read[1])
-    last = m.index + m[0].length
-  }
-  const found = new RegExp(`^${source}${escape(tpl.slice(last))}$`).exec(text)
+  const compiled = compile(tpl)
+  if (compiled === undefined) return undefined
+  const [source, sets] = compiled
+  const found = new RegExp.RegExp(`^${source}$`).exec(text)
   if (found === null) return undefined
   const r: Read = { h: 0, mi: 0, s: 0, ms: 0, zone: 0 }
-  sets.forEach((set, i) => set(r, found[i + 1] ?? ""))
+  Array.forEach(sets, (set, i) => set(r, found[i + 1] ?? ""))
   if (r.bad === true) return undefined
-  const now = fields(ref)
   if (r.pm === true && r.h < 12) r.h += 12
   else if (r.pm === false && r.h === 12) r.h = 0
-  const noCal = r.y === undefined && r.mo === undefined && r.d === undefined
-  const mo = r.mo !== undefined ? r.mo - 1 : r.q !== undefined ? (r.q - 1) * 3 : r.y !== undefined ? 0 : now.mo
-  const d = r.d !== undefined
-    ? r.d
-    : noCal && r.q === undefined
-    ? now.d + (r.wd === undefined ? 0 : r.wd - now.wd)
-    : 1
-  const local = r.stamp !== undefined
-    ? r.stamp + r.zone * MINUTE
-    : noCal && (r.isoYear !== undefined || r.isoWeek !== undefined)
-    ? isoDate(r.isoYear ?? Number(isoYear(ref)), r.isoWeek ?? 1, r.wd) + r.h * HOUR + r.mi * MINUTE + r.s * SECOND +
-      r.ms
-    : utc(r.y ?? now.y, mo, d, r.h, r.mi, r.s, r.ms)
+  const local = localOf(r, ref)
   const t = r.stamp ?? local - r.zone * MINUTE
   if (!valid(t) || !valid(local)) return undefined
   const f = fields(local)
   let gi = 0
+  // pattern-exception: PAT-04 — each token read back as written, to check the text was a date (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
   const check = tpl.replace(TOKENS, (token: string, literal: string | undefined) => {
     if (literal !== undefined) return literal
     const raw = found[++gi] ?? ""
@@ -155,12 +182,12 @@ export const parse = (text: string, template: string, ref: number): number | und
  */
 export const loose = (text: string): number | undefined => {
   const m = /^(\d{4})([-/])(\d\d?)\2(\d\d?)(?:[T ](\d\d?):(\d\d)(?::(\d\d)(?:\.(\d{1,3}))?)?)?\s*(Z|[+-]\d\d:?\d\d)?$/
-    .exec(text.trim())
+    .exec(String.trim(text))
   if (m === null) return undefined
   const z = zone(m[9] ?? "")
   if (z === undefined) return undefined
   const n = (i: number) => Number(m[i] ?? 0)
-  const [y, mo, d, h, mi, s, ms] = [n(1), n(3), n(4), n(5), n(6), n(7), Number((m[8] ?? "0").padEnd(3, "0"))]
+  const [y, mo, d, h, mi, s, ms] = [n(1), n(3), n(4), n(5), n(6), n(7), Number(String.padEnd(m[8] ?? "0", 3, "0"))]
   const badH = h > 24 || (h === 24 && (mi !== 0 || s !== 0 || ms !== 0))
   if (mo < 1 || mo > 12 || d < 1 || d > fields(utc(y, mo, 0)).d || badH || mi > 59 || s > 59) return undefined
   const t = utc(y, mo - 1, d, h, mi, s, ms) - z * MINUTE
@@ -189,15 +216,16 @@ export const add = (t: number, value: number, unit: string): number | undefined 
 /** Whether a day is left out of the work, as Mermaid's `isInvalidDate` decides: includes first, then excludes. */
 export const excluder = (model: Gantt, template: string): ((t: number) => boolean) | undefined => {
   if ((model.excludes ?? []).length === 0) return undefined
-  const lower = (list: ReadonlyArray<string> | undefined) => new Set((list ?? []).map((e) => e.trim().toLowerCase()))
+  const lower = (list: ReadonlyArray<string> | undefined): ReadonlySet<string> =>
+    new Set(Array.map(list ?? [], (e) => String.toLowerCase(String.trim(e))))
   const [excludes, includes, weekend] = [
     lower(model.excludes),
     lower(model.includes),
     model.weekend === "friday" ? 5 : 6
   ]
   return (t) => {
-    const [own, iso, wd] = [format(t, template).toLowerCase(), format(t, "YYYY-MM-DD"), fields(t).wd]
-    const day = (WEEKDAYS[wd] ?? "").toLowerCase()
+    const [own, iso, wd] = [String.toLowerCase(format(t, template)), format(t, "YYYY-MM-DD"), fields(t).wd]
+    const day = String.toLowerCase(WEEKDAYS[wd] ?? "")
     if (includes.has(own) || includes.has(iso) || includes.has(day)) return false
     const off = excludes.has("weekends") && ((wd || 7) === weekend || (wd || 7) === weekend + 1)
     return off || excludes.has(day) || excludes.has(own) || excludes.has(iso)

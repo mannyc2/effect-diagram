@@ -190,12 +190,14 @@
         "packages/effect-diagram/src/internal/run/*.ts",
         "packages/effect-diagram/src/internal/kits/*.ts",
         "packages/effect-diagram/src/internal/formats/mermaid/*.ts",
-        // the types, a family at a time (phase 5e.3 on): info, strips, maps; grid (5e.4); trees (5e.5); charts (5e.6)
+        // the types, a family at a time (phase 5e.3 on): info, strips, maps; grid (5e.4); trees (5e.5); charts (5e.6);
+        // order (5e.7)
         "packages/effect-diagram/src/Types.ts",
         "packages/effect-diagram/src/types/{info,railroad,packet,wardley,cynefin}/*.ts",
         "packages/effect-diagram/src/types/{block,c4,architecture}/*.ts",
         "packages/effect-diagram/src/types/{mindmap,treeview,ishikawa,treemap}/*.ts",
-        "packages/effect-diagram/src/types/{pie,xychart,radar,quadrant,sankey,venn}/*.ts"
+        "packages/effect-diagram/src/types/{pie,xychart,radar,quadrant,sankey,venn}/*.ts",
+        "packages/effect-diagram/src/types/{sequence,gantt,gitgraph,timeline,journey,eventmodeling,kanban}/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],

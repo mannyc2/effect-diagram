@@ -3,23 +3,24 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Yaml from "effect/encoding/Yaml"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
+import * as String from "effect/String"
 import * as Color from "../../Color.ts"
-import * as Data from "../../Data.ts"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
+import type * as Layout from "../../Layout.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import * as Problem from "../../Problem.ts"
 import { Sequence } from "./index.ts"
-import { isBlock } from "./layout.ts"
 import { blockKinds, kinds, type Sequence as Model, type Step } from "./model.ts"
+import { ARROWS, write, writeFront } from "./write.ts"
 
 type Participant = Model["participants"][number]
-type Message = Extract<Step, { readonly type: "message" }>
-type Arrow = Pick<Message, "line" | "head" | "side" | "ends">
-type Say = (message: string) => void
 
 const init = () => ({
   ...R.titled(),
@@ -44,26 +45,28 @@ const NAMED: Readonly<Record<string, string>> = {
 }
 
 const entities = (s: string): string =>
+  // pattern-exception: PAT-04 — each entity in a text decoded (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
   s.replace(/#(x[0-9a-f]+|\d+|[a-z]+);/gi, (all, code: string) =>
     /^\d+$/.test(code)
       ? R.safeCodePoint(Number(code), all)
       : /^x/i.test(code)
-      ? R.safeCodePoint(Number.parseInt(code.slice(1), 16), all)
-      : Object.hasOwn(NAMED, code)
+      ? R.safeCodePoint(Number.parseInt(String.slice(code, 1), 16), all)
+      : Record.has(NAMED, code)
       ? (NAMED[code] ?? all)
       : all)
 
+// pattern-exception: PAT-04 — a label's line breaks and lines, for every label read (bench: sequence parse 1.049 with this, the line splitter and the step lookups through Effect, 1.006 all three native)
+/* oxlint-disable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
 const words = (raw: string): { readonly text: string; readonly wrap: boolean | undefined } => {
   const m = /^\s*(no)?wrap:/i.exec(raw)
   const body = entities((m === null ? raw : raw.slice(m[0].length)).replace(/<br\s*\/?>/gi, "\n"))
   return { text: body.split("\n").map((l) => l.trim()).join("\n").trim(), wrap: m === null ? undefined : !m[1] }
 }
+/* oxlint-enable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
 
-const escape = (s: string): string =>
-  s.replace(/[#;]/g, (c) => (c === "#" ? "#35;" : "#59;")).replace(/<(?=br\s*\/?>)/gi, "#lt;").replace(/\n/g, "<br/>")
-const prefixed = (wrap: boolean | undefined, s: string) =>
-  (wrap === true ? "wrap:" : wrap === false ? "nowrap:" : "") + escape(s)
-
+// pattern-exception: PAT-04 — every line split at its `;` and `#` (bench: sequence parse 1.049 with this, the label reader and the step lookups through Effect, 1.006 all three native)
+/* oxlint-disable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
 const lines = (text: string): Array<Grammar.Line> => {
   const out: Array<Grammar.Line> = []
   const raw = text.split(/\r?\n/)
@@ -88,24 +91,29 @@ const lines = (text: string): Array<Grammar.Line> => {
   }
   return out
 }
+/* oxlint-enable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
 
 /** An object as YAML reads one. */
 type Rec = { readonly [key: string]: unknown }
 
 const object = (text: string, cx: Cx): Rec | undefined => {
   const r = Yaml.parse(text)
-  if (Result.isFailure(r) || !Predicate.isObject(r.success)) return void cx.fail(`${text.slice(0, 40)} is no object`)
+  if (Result.isFailure(r) || !Predicate.isObject(r.success)) {
+    cx.fail(`${String.slice(text, 0, 40)} is no object`)
+    return undefined
+  }
   return r.success
 }
-const json = (r: Readonly<Record<string, string>>) =>
-  `{${Object.entries(r).map(([k, v]) => `${Data.quote(k)}: ${Data.quote(v)}`).join(", ")}}`
 
 const ID = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u
 const participant = (s: State, name: string, cx: Cx): R.Mut<Participant> | undefined => {
-  if (name === "") return void cx.fail("a participant has no name")
+  if (name === "") {
+    cx.fail("a participant has no name")
+    return undefined
+  }
   const known = s.participants[s.index.get(name) ?? -1]
   if (known !== undefined) return known
-  const id = ID.test(name) ? name : name.replace(/[^\p{L}\p{N}_.-]+/gu, "_").replace(/^-+/, "") || "_"
+  const id = ID.test(name) ? name : String.replace(String.replace(name, /[^\p{L}\p{N}_.-]+/gu, "_"), /^-+/, "") || "_"
   const p: R.Mut<Participant> = id === name ? { id } : { id, label: name }
   const idx = s.participants.push(p) - 1
   s.index.set(name, idx)
@@ -113,24 +121,35 @@ const participant = (s: State, name: string, cx: Cx): R.Mut<Participant> | undef
   return p
 }
 
+/** A participant declared in a box stands in it; one in a box already is refused another. */
+const intoBox = (p: R.Mut<Participant>, cx: Cx) => {
+  // pattern-exception: PAT-04 — the box a participant is declared in, for every participant read (bench: sequence parse 1.049 with this lookup, the step's and the arrow's through Effect with the label reader and line splitter, 1.006 native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-array
+  const box = cx.blocks.map((b) => b.state["box"]).find(Predicate.isString)
+  if (box === undefined) return
+  if (p.box !== undefined && p.box !== box) {
+    const message = `${p.id} is in a box already and can't be in another; declare each participant inside one box only`
+    cx.report(Problem.make("sequence/participant-in-two-boxes", "", message, { severity: "error" }))
+  } else p.box = box
+}
+
 const declare = (s: State, v: Grammar.Values, cx: Cx): R.Mut<Participant> | undefined => {
-  const parts = /^(.+?)\s*(@\{[\s\S]*\})?(?:\s+as\s+([\s\S]+))?$/i.exec(String(v["rest"]))
-  const p = participant(s, parts?.[1]?.trim() ?? "", cx)
+  const parts = /^(.+?)\s*(@\{[\s\S]*\})?(?:\s+as\s+([\s\S]+))?$/i.exec(globalThis.String(v["rest"]))
+  const p = participant(s, String.trim(parts?.[1] ?? ""), cx)
   if (p === undefined) return undefined
-  const config = parts?.[2] === undefined ? {} : object(parts[2].slice(1), cx)
+  const config = parts?.[2] === undefined ? {} : object(String.slice(parts[2], 1), cx)
   if (config === undefined) return undefined
-  const kind = kinds.find((k) => k === config["type"]) ?? (v["kw"] === "actor" ? "actor" : "participant")
+  const kind = Option.getOrElse(
+    Array.findFirst(kinds, (k) => k === config["type"]),
+    () => (v["kw"] === "actor" ? "actor" : "participant")
+  )
   if (kind !== "participant") p.kind = kind
-  for (const k of Object.keys(config)) if (k !== "type" && k !== "alias") R.lossy(cx, `${k} on ${p.id} is not kept`)
+  for (const k of Record.keys(config)) if (k !== "type" && k !== "alias") R.lossy(cx, `${k} on ${p.id} is not kept`)
   const named = parts?.[3] ?? config["alias"]
   const alias = typeof named === "string" ? words(named) : undefined
   if (alias !== undefined && alias.text !== p.id) p.label = alias.text
   if (alias?.wrap !== undefined) p.wrap = alias.wrap
-  const box = cx.blocks.map((b) => b.state["box"]).find((b) => typeof b === "string")
-  if (typeof box === "string" && p.box !== undefined && p.box !== box) {
-    const message = `${p.id} is in a box already and can't be in another; declare each participant inside one box only`
-    cx.report(Problem.make("sequence/participant-in-two-boxes", "", message, { severity: "error" }))
-  } else if (typeof box === "string") p.box = box
+  intoBox(p, cx)
   return p
 }
 
@@ -147,7 +166,7 @@ const createLine: P = {
 const destroyLine: P = {
   pattern: "destroy {who:Rest}",
   read: (s, v, cx) => {
-    const p = participant(s, String(v["who"]), cx)
+    const p = participant(s, globalThis.String(v["who"]), cx)
     if (p) s.destroy.push(p.id)
   }
 }
@@ -156,11 +175,11 @@ const boxLine: P = {
   pattern: "{kw}{rest:Rest}",
   slots: { kw: { _tag: "Word", of: ["box"] } },
   read: (s, v, cx) => {
-    const rest = String(v["rest"] ?? "").trim()
+    const rest = String.trim(globalThis.String(v["rest"] ?? ""))
     const first = /^(?:(?:rgba?|hsla?)\([^)]*\)|#[0-9a-f]{3,8}\b|[a-z]+)/i.exec(rest)?.[0] ?? ""
-    const lower = first.toLowerCase()
+    const lower = String.toLowerCase(first)
     const color = /[(#]/.test(first) || lower === "transparent" || Color.names().includes(lower) ? first : undefined
-    const label = words(rest.slice(color?.length ?? 0))
+    const label = words(String.slice(rest, color?.length ?? 0))
     const id = `box${s.boxes.length + 1}`
     const idx = s.boxes.push({
       id,
@@ -174,76 +193,81 @@ const boxLine: P = {
   }
 }
 
+/** A link, written label @ url: the label is all before the last @. */
+const linkOf = (text: string, cx: Cx): Readonly<Record<string, string>> | undefined =>
+  Option.match(String.lastIndexOf(text, "@"), {
+    onNone: () => {
+      cx.fail("a link is written label @ url")
+      return undefined
+    },
+    onSome: (at) => ({ [String.trim(String.slice(text, 0, at))]: String.trim(String.slice(text, at + 1)) })
+  })
+/** Links or properties written as an object: each value as text. */
+const propertiesOf = (text: string, cx: Cx): Readonly<Record<string, string>> | undefined => {
+  const obj = object(text, cx)
+  return obj === undefined
+    ? undefined
+    : Record.fromEntries(Array.map(Record.toEntries(obj), ([k, x]) => [k, globalThis.String(x)]))
+}
+
 const menuLine: P = {
   pattern: "{kw} {who:Rest}: {text:Rest}",
   slots: { kw: { _tag: "Word", of: ["links", "link", "properties", "details"] } },
   read: (s, v, cx) => {
-    const p = participant(s, String(v["who"]), cx)
+    const p = participant(s, globalThis.String(v["who"]), cx)
     if (p === undefined) return
-    const text = entities(String(v["text"]))
-    const at = text.lastIndexOf("@")
+    const text = entities(globalThis.String(v["text"]))
     if (v["kw"] === "details") return R.lossy(cx, `the details of ${p.id} are Mermaid's own and are not kept`)
-    if (v["kw"] === "link" && at < 0) return cx.fail("a link is written label @ url")
-    const obj = v["kw"] === "link" ? undefined : object(text, cx)
-    if (v["kw"] !== "link" && obj === undefined) return
-    const add = v["kw"] === "link"
-      ? { [text.slice(0, at).trim()]: text.slice(at + 1).trim() }
-      : Object.fromEntries(Object.entries(obj ?? {}).map(([k, x]) => [k, String(x)]))
+    const add = v["kw"] === "link" ? linkOf(text, cx) : propertiesOf(text, cx)
+    if (add === undefined) return
     if (v["kw"] === "properties") p.properties = { ...p.properties, ...add }
     else p.links = { ...p.links, ...add }
   }
 }
 
-const within = (cx: Cx, own = false): string | undefined => {
-  const id = (own ? cx.blocks.slice(0, -1) : cx.blocks).map((b) => b.state["step"]).findLast((x) =>
-    typeof x === "string"
-  )
-  return typeof id === "string" ? id : undefined
-}
+// pattern-exception: PAT-04 — the innermost block a step is in, for every step read (bench: sequence parse 1.049 with this lookup, the box's and the arrow's through Effect with the label reader and line splitter, 1.006 native)
+/* oxlint-disable effecttsgo/prefer-effect-array */
+const within = (cx: Cx, own = false): string | undefined =>
+  (own ? cx.blocks.slice(0, -1) : cx.blocks).map((b) => b.state["step"]).findLast(Predicate.isString)
+/* oxlint-enable effecttsgo/prefer-effect-array */
 const push = (s: State, cx: Cx, step: Exclude<Step, { readonly type: "else" | "and" | "option" }>, own = false) => {
   const parent = within(cx, own)
   cx.track("steps", s.steps.push(parent === undefined ? step : { ...step, in: parent }) - 1)
 }
 
-// dprint-ignore: Mermaid's 26 arrows
-const ARROWS: ReadonlyArray<readonly [string, Arrow]> = [
-  ["->", { head: "none" }], ["-->", { line: "dotted", head: "none" }], ["->>", {}], ["-->>", { line: "dotted" }],
-  ["<<->>", { ends: "both" }], ["<<-->>", { line: "dotted", ends: "both" }],
-  ["-x", { head: "cross" }], ["--x", { line: "dotted", head: "cross" }],
-  ["-)", { head: "async" }], ["--)", { line: "dotted", head: "async" }],
-  ["-|\\", { head: "half" }], ["--|\\", { line: "dotted", head: "half" }],
-  ["-|/", { head: "half", side: "bottom" }], ["--|/", { line: "dotted", head: "half", side: "bottom" }],
-  ["-\\\\", { head: "stick" }], ["--\\\\", { line: "dotted", head: "stick" }],
-  ["-//", { head: "stick", side: "bottom" }], ["--//", { line: "dotted", head: "stick", side: "bottom" }],
-  ["/|-", { head: "half", ends: "sender" }], ["/|--", { line: "dotted", head: "half", ends: "sender" }],
-  ["\\|-", { head: "half", side: "bottom", ends: "sender" }],
-  ["\\|--", { line: "dotted", head: "half", side: "bottom", ends: "sender" }],
-  ["//-", { head: "stick", ends: "sender" }], ["//--", { line: "dotted", head: "stick", ends: "sender" }],
-  ["\\\\-", { head: "stick", side: "bottom", ends: "sender" }],
-  ["\\\\--", { line: "dotted", head: "stick", side: "bottom", ends: "sender" }]
-]
+/** Which ends of a message meet a central ring: `()` before the arrow at the sender, after it at the receiver. */
+const connectOf = (central: boolean, mark: unknown) =>
+  central && mark === "()" ? "both" : central ? "sender" : mark === "()" ? "receiver" : undefined
+
+/** Which of a message's ends the destroy steps before it name: the sender, the receiver, or both. */
+const destroyOf = (s: State, from: string, to: string) => {
+  const [ds, dr] = [s.destroy.includes(from), s.destroy.includes(to)]
+  return ds && dr ? "both" : ds ? "sender" : dr ? "receiver" : undefined
+}
 
 const message: P = {
   pattern: "{from:Rest}{central}{arrow}{mark}{to:Rest}: {text:Rest}",
   slots: {
     central: { _tag: "Word", of: ["()", ""] },
-    arrow: { _tag: "Word", of: /*#__PURE__*/ ARROWS.map(([t]) => t) },
+    arrow: { _tag: "Word", of: /*#__PURE__*/ Array.map(ARROWS, ([t]) => t) },
     mark: { _tag: "Word", of: ["()", "+", "-", ""] }
   },
   read: (s, v, cx) => {
-    const a = participant(s, String(v["from"]), cx)
-    const b = a === undefined ? undefined : participant(s, String(v["to"]), cx)
+    const a = participant(s, globalThis.String(v["from"]), cx)
+    const b = a === undefined ? undefined : participant(s, globalThis.String(v["to"]), cx)
     if (a === undefined || b === undefined) return
     const [from, to] = [a.id, b.id]
-    const { text, wrap } = words(String(v["text"]))
-    const [central, mark, created] = [v["central"] === "()", v["mark"], s.create]
-    const connect = central && mark === "()" ? "both" : central ? "sender" : mark === "()" ? "receiver" : undefined
+    const { text, wrap } = words(globalThis.String(v["text"]))
+    const [mark, created] = [v["mark"], s.create]
+    const connect = connectOf(v["central"] === "()", mark)
     if (created !== undefined && created !== to) return cx.fail(`${created} is created, so a message must go to it`)
-    if (s.destroy.some((x) => x !== from && x !== to)) {
-      return cx.fail(`${s.destroy.join(", ")} is destroyed, so a message must come from or go to it`)
+    if (Array.some(s.destroy, (x) => x !== from && x !== to)) {
+      return cx.fail(`${Array.join(s.destroy, ", ")} is destroyed, so a message must come from or go to it`)
     }
-    const [ds, dr] = [s.destroy.includes(from), s.destroy.includes(to)]
-    const destroy = ds && dr ? "both" : ds ? "sender" : dr ? "receiver" : undefined
+    const destroy = destroyOf(s, from, to)
+    // pattern-exception: PAT-04 — a message's arrow, for every message read (bench: sequence parse 1.049 with this lookup, the box's and the step's through Effect with the label reader and line splitter, 1.006 native)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-array
+    const arrow = ARROWS.find(([t]) => t === v["arrow"])?.[1]
     s.create = undefined
     s.destroy.length = 0
     push(s, cx, {
@@ -251,7 +275,7 @@ const message: P = {
       from,
       to,
       ...(text === "" ? {} : { text }),
-      ...ARROWS.find(([t]) => t === v["arrow"])?.[1],
+      ...arrow,
       ...(mark === "+" ? { activate: true } : mark === "-" ? { deactivate: true } : {}),
       ...(connect && { connect }),
       ...(created === undefined ? {} : { create: true }),
@@ -265,7 +289,7 @@ const noteLine: P = {
   pattern: "Note {side} {who:Rest}: {text:Rest}",
   slots: { side: { _tag: "Word", of: ["left of", "right of", "over"] } },
   read: (s, v, cx) => {
-    const who = String(v["who"]).split(",").map((w) => w.trim())
+    const who = Array.map(String.split(globalThis.String(v["who"]), ","), (w) => String.trim(w))
     if (who.length > 2) return cx.fail("a note is over one or two participants")
     const ids: Array<string> = []
     for (const w of who) {
@@ -273,7 +297,7 @@ const noteLine: P = {
       if (p === undefined) return
       ids.push(p.id)
     }
-    const { text, wrap } = words(String(v["text"]))
+    const { text, wrap } = words(globalThis.String(v["text"]))
     const side = v["side"] === "over" ? "over" : v["side"] === "left of" ? "left" : "right"
     push(s, cx, {
       type: "note",
@@ -290,7 +314,7 @@ const activation: P = {
   pattern: "{kw} {who:Rest}",
   slots: { kw: { _tag: "Word", of: ["activate", "deactivate"] } },
   read: (s, v, cx) => {
-    const p = participant(s, String(v["who"]), cx)
+    const p = participant(s, globalThis.String(v["who"]), cx)
     if (p !== undefined) push(s, cx, { type: v["kw"] === "activate" ? "activate" : "deactivate", participant: p.id })
   }
 }
@@ -299,10 +323,10 @@ const autonumber: P = {
   pattern: "{kw}{rest:Rest}",
   slots: { kw: { _tag: "Word", of: ["autonumber"] } },
   read: (s, v, cx) => {
-    const rest = String(v["rest"] ?? "").trim()
+    const rest = String.trim(globalThis.String(v["rest"] ?? ""))
     if (/^off$/i.test(rest)) return push(s, cx, { type: "autonumber", off: true })
-    const [start, step, ...more] = rest === "" ? [] : rest.split(/\s+/).map(Number)
-    if (more.length > 0 || ![start ?? 0, step ?? 0].every(Number.isFinite)) {
+    const [start, step, ...more] = rest === "" ? [] : Array.map(String.split(rest, /\s+/), Number)
+    if (more.length > 0 || !Array.every([start ?? 0, step ?? 0], Number.isFinite)) {
       return cx.fail(`autonumber takes a start and a step: ${rest}`)
     }
     push(s, cx, {
@@ -317,13 +341,14 @@ const blockLine: P = {
   pattern: "{kind}{label:Rest}",
   slots: { kind: { _tag: "Word", of: ["loop", "alt", "opt", "par", "par_over", "critical", "break", "rect"] } },
   read: (s, v, cx) => {
-    const type = blockKinds.find((k) => k === (v["kind"] === "par_over" ? "par" : v["kind"])) ?? "rect"
+    const kind = v["kind"] === "par_over" ? "par" : v["kind"]
+    const type = Option.getOrElse(Array.findFirst(blockKinds, (k) => k === kind), () => "rect" as const)
     const n = (s.count.get(type) ?? 0) + 1
     const id = `${type}${n}`
     s.count.set(type, n)
     const own = cx.blocks.at(-1)
     if (own !== undefined) own.state["step"] = id
-    const label = String(v["label"] ?? "").trim()
+    const label = String.trim(globalThis.String(v["label"] ?? ""))
     const text = label === "" ? {} : type === "rect" ? { color: label } : { label: words(label).text }
     push(s, cx, { type, id, ...text, ...(v["kind"] === "par_over" ? { over: true } : {}) }, true)
   }
@@ -333,7 +358,7 @@ const branchLine: P = {
   pattern: "{kind}{label:Rest}",
   slots: { kind: { _tag: "Word", of: ["else", "and", "option"] } },
   read: (s, v, cx) => {
-    const label = words(String(v["label"] ?? "")).text
+    const label = words(globalThis.String(v["label"] ?? "")).text
     const type = v["kind"] === "else" ? "else" : v["kind"] === "and" ? "and" : "option"
     cx.track("steps", s.steps.push({ type, in: within(cx) ?? "", ...(label === "" ? {} : { label }) }) - 1)
   }
@@ -343,7 +368,7 @@ const finish = (s: State, cx: Cx): Model => {
   const syntax = (message: string) => cx.report(Problem.make("syntax", "", message))
   if (s.create !== undefined) syntax(`${s.create} is created, and no message goes to it after`)
   if (s.destroy.length > 0) {
-    syntax(`${s.destroy.join(", ")} is destroyed, and no message comes from or goes to it after`)
+    syntax(`${Array.join(s.destroy, ", ")} is destroyed, and no message comes from or goes to it after`)
   }
   return {
     ...R.plainFront(s),
@@ -353,134 +378,6 @@ const finish = (s: State, cx: Cx): Model => {
   }
 }
 
-const arrowOf = (s: Message, say: Say): string => {
-  const [line, head, ends] = [s.line === "solid" ? undefined : s.line, s.head === "arrow" ? undefined : s.head, s.ends]
-  const side = (head === "half" || head === "stick") && s.side !== "top" ? s.side : undefined
-  const fits = (a: Arrow, at: string | undefined) =>
-    a.line === line && a.head === head && a.side === side && a.ends === at
-  const exact = ARROWS.find(([, a]) => fits(a, ends === "receiver" ? undefined : ends))
-  if (exact !== undefined) return exact[0]
-  say(`Mermaid has no arrow for a ${head ?? "arrow"} head at ${ends ?? "receiver"}; written at the receiver`)
-  return ARROWS.find(([, a]) => fits(a, undefined))?.[0] ?? "->>"
-}
-
-const declLine = (p: Participant, create = false): string => {
-  const kind = p.kind === undefined || p.kind === "actor" || p.kind === "participant" ? "" : `@{ "type": "${p.kind}" }`
-  const alias = p.label === undefined && p.wrap === undefined ? "" : ` as ${prefixed(p.wrap, p.label ?? p.id)}`
-  return `${create ? "create " : ""}${p.kind === "actor" ? "actor" : "participant"} ${p.id}${kind}${alias}`
-}
-const extraLines = (p: Participant): Array<string> =>
-  (["links", "properties"] as const).flatMap((
-    kw
-  ) => (p[kw] === undefined ? [] : [`${kw} ${p.id}: ${escape(json(p[kw]))}`]))
-
-const writeHeads = (m: Model, created: ReadonlySet<string>, w: Grammar.Writer, say: Say): void => {
-  const order = new Map((m.boxes ?? []).map((b, i) => [b.id, { b, n: i + 1 }]))
-  const used = new Set<string>()
-  let box:
-    | { readonly id: string; readonly head: string; readonly inner: Array<string>; readonly after: Array<string> }
-    | undefined
-  const flushBox = () => {
-    if (box === undefined) return
-    const cur = box
-    w.block(cur.head, () => cur.inner.forEach((l) => w.line(l)), "end")
-    cur.after.forEach((l) => w.line(l))
-    box = undefined
-  }
-  for (const p of m.participants) {
-    if (created.has(p.id)) continue
-    if (box !== undefined && box.id !== p.box) flushBox()
-    const at = p.box === undefined ? undefined : order.get(p.box)
-    if (at !== undefined && box === undefined) {
-      const { b, n } = at
-      if (used.has(b.id)) say(`box ${b.id} stands in two places; written as two boxes`)
-      if (b.id !== `box${n}`) say(`box ids are made from their order; ${b.id} is read back as box${n}`)
-      used.add(b.id)
-      const rest = [b.color, b.label === undefined ? undefined : prefixed(b.wrap, b.label)].map((
-        x
-      ) => (x ? ` ${x}` : "")).join("")
-      box = { id: b.id, head: `box${rest}`, inner: [], after: [] }
-    }
-    if (box !== undefined) {
-      box.inner.push(declLine(p))
-      box.after.push(...extraLines(p))
-    } else {
-      w.line(declLine(p))
-      extraLines(p).forEach((l) => w.line(l))
-    }
-  }
-  flushBox()
-}
-
-const messageLines = (s: Message, to: Participant | undefined, created: Set<string>, say: Say): Array<string> => {
-  const out: Array<string> = []
-  if (s.create === true && to !== undefined && created.delete(to.id)) out.push(declLine(to, true), ...extraLines(to))
-  if (s.destroy === "sender" || s.destroy === "both") out.push(`destroy ${s.from}`)
-  if (s.destroy === "receiver" || s.destroy === "both") out.push(`destroy ${s.to}`)
-  const receiver = s.connect === "receiver" || s.connect === "both"
-  const mark = receiver ? "()" : s.activate === true ? "+" : s.deactivate === true ? "-" : ""
-  const central = s.connect === "sender" || s.connect === "both" ? "()" : ""
-  const text = s.text === undefined ? "" : prefixed(s.wrap, s.text)
-  out.push(`${s.from}${central}${arrowOf(s, say)}${mark}${s.to}: ${text}`.replace(/\s+$/, ""))
-  if (s.activate === true && mark !== "+") {
-    say(`the activation ${s.from} starts in its message to ${s.to} is written as an activate line`)
-    out.push(`activate ${s.to}`)
-  }
-  if (s.deactivate === true && mark !== "-") {
-    say(`the activation ${s.from} ends in its message to ${s.to} is written as a deactivate line`)
-    out.push(`deactivate ${s.from}`)
-  }
-  return out
-}
-
-type Node =
-  | { readonly k: "line"; readonly text: string }
-  | { readonly k: "div"; readonly text: string }
-  | { readonly k: "block"; readonly open: string; readonly items: Array<Node> }
-
-const flushNodes = (nodes: ReadonlyArray<Node>, w: Grammar.Writer): void => {
-  for (const n of nodes) {
-    if (n.k === "line") w.line(n.text)
-    else if (n.k === "div") w.divider(n.text)
-    else w.block(n.open, () => flushNodes(n.items, w), "end")
-  }
-}
-
-const writeBody = (m: Model, created: Set<string>, w: Grammar.Writer, say: Say): void => {
-  const top: Array<Node> = []
-  const [blocks, count] = [new Map<string, Array<Node>>(), new Map<string, number>()]
-  const byId = new Map(m.participants.map((p) => [p.id, p]))
-  const add = (at: Array<Node>, text: string) => at.push({ k: "line", text })
-  for (const s of m.steps) {
-    const at = (s.in === undefined ? undefined : blocks.get(s.in)) ?? top
-    if (s.type === "message") messageLines(s, byId.get(s.to), created, say).forEach((l) => add(at, l))
-    else if (s.type === "note") {
-      const who = s.and === undefined ? s.at : `${s.at},${s.and}`
-      add(
-        at,
-        `Note ${s.side === "over" ? "over" : `${s.side} of`} ${who}: ${prefixed(s.wrap, s.text)}`.replace(/\s+$/, "")
-      )
-    } else if ("participant" in s) add(at, `${s.type} ${s.participant}`)
-    else if (s.type === "autonumber") {
-      const from = s.start === undefined && s.step === undefined ? "" : ` ${s.start ?? 1}`
-      add(at, `autonumber${s.off === true ? " off" : `${from}${s.step === undefined ? "" : ` ${s.step}`}`}`)
-    } else if (!isBlock(s)) {
-      at.push({ k: "div", text: `${s.type}${s.label === undefined ? "" : ` ${escape(s.label)}`}` })
-    } else {
-      const n = (count.get(s.type) ?? 0) + 1
-      count.set(s.type, n)
-      if (s.id !== `${s.type}${n}`) say(`block ids are made from their kind; ${s.id} is read back as ${s.type}${n}`)
-      if (s.type === "rect" && s.label !== undefined) say(`a rect has a colour and no label; ${s.id}'s is not written`)
-      const label = s.type === "rect" ? s.color : s.label === undefined ? undefined : escape(s.label)
-      const items: Array<Node> = []
-      const kind = s.type === "par" && s.over === true ? "par_over" : s.type
-      at.push({ k: "block", open: `${kind}${label === undefined ? "" : ` ${label}`}`, items })
-      blocks.set(s.id, items)
-    }
-  }
-  flushNodes(top, w)
-}
-
 const FLAGS: Readonly<Record<string, "mirror" | "numbered" | "hideUnused">> = {
   mirrorActors: "mirror",
   showSequenceNumbers: "numbered",
@@ -488,7 +385,11 @@ const FLAGS: Readonly<Record<string, "mirror" | "numbered" | "hideUnused">> = {
 }
 
 const readFront = (m: Model, path: string, value: unknown): Model | undefined => {
-  const key = path === "config.wrap" ? "wrap" : path.startsWith("config.sequence.") ? path.slice(16) : ""
+  const key = path === "config.wrap"
+    ? "wrap"
+    : String.startsWith(path, "config.sequence.")
+    ? String.slice(path, 16)
+    : ""
   const flag = FLAGS[key]
   if (typeof value === "boolean" && !value && (flag !== undefined || key === "rightAngles" || key === "wrap")) return m
   if (value === true && flag !== undefined) {
@@ -496,7 +397,8 @@ const readFront = (m: Model, path: string, value: unknown): Model | undefined =>
     options[flag] = true
     return { ...m, options }
   }
-  if (key === "rightAngles" && value === true) return { ...m, layout: { ...m.layout, routes: "orthogonal" } }
+  const layout: Layout.Settings = m.layout ?? {}
+  if (key === "rightAngles" && value === true) return { ...m, layout: { ...layout, routes: "orthogonal" } }
   if (key === "messageAlign" && (value === "left" || value === "center" || value === "right")) {
     return { ...m, options: { ...m.options, align: value } }
   }
@@ -504,25 +406,7 @@ const readFront = (m: Model, path: string, value: unknown): Model | undefined =>
   const wrap = (
     s: Step
   ): Step => ((s.type === "message" || s.type === "note") && s.wrap === undefined ? { ...s, wrap: true } : s)
-  return { ...m, steps: m.steps.map(wrap) }
-}
-
-const writeFront = (m: Model): Readonly<Record<string, unknown>> => {
-  const o = m.options
-  const sequence = R.defined({
-    mirrorActors: o?.mirror === true ? true : undefined,
-    rightAngles: m.layout?.routes === "orthogonal" ? true : undefined,
-    messageAlign: o?.align,
-    showSequenceNumbers: o?.numbered === true ? true : undefined,
-    hideUnusedParticipants: o?.hideUnused === true ? true : undefined
-  })
-  const { routes, ...layout } = m.layout ?? {}
-  return {
-    ...(m.title === undefined ? {} : { title: m.title }),
-    ...(m.description?.includes("\n") === true ? { description: m.description } : {}),
-    ...(sequence === undefined ? {} : { config: { sequence } }),
-    ...(routes === "orthogonal" ? { layout: Object.keys(layout).length === 0 ? undefined : layout } : {})
-  }
+  return { ...m, steps: Array.map(m.steps, wrap) }
 }
 
 /** The sequence grammar. Writing reports what Mermaid cannot hold (`lossy`). */
@@ -548,15 +432,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
     finish,
     readFront,
     writeFront,
-    write: (m, w, report) => {
-      const say: Say = (msg) => R.lossy({ report }, msg)
-      const created = new Set(m.steps.flatMap((s) => (s.type === "message" && s.create === true ? [s.to] : [])))
-      w.block("sequenceDiagram", () => {
-        writeHeads(m, created, w, say)
-        writeBody(m, created, w, say)
-        if (m.description !== undefined && !m.description.includes("\n")) w.line(`accDescr: ${escape(m.description)}`)
-      })
-    }
+    write
   }))()
 
 /** `sequenceDiagram` text in and out. */

@@ -3,6 +3,8 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -12,10 +14,12 @@ import type { Journey, Task } from "./model.ts"
 const task: Grammar.Pattern<Journey> = {
   pattern: "{name:Rest}:{data:Rest}",
   read: (m, v, cx) => {
-    const [score = "", actors = ""] = String(v["data"] ?? "").split(":")
-    if (score.trim() === "" || !Number.isFinite(Number(score))) return cx.fail(`a task's score is a number: ${score}`)
-    const who = actors.split(",").map((a) => a.trim()).filter((a) => a !== "")
-    const t: Task = { name: R.brs(String(v["name"] ?? "")), ...R.inSection(cx), score: Number(score) }
+    const [score, actors = ""] = String.split(globalThis.String(v["data"] ?? ""), ":")
+    if (String.trim(score) === "" || !Number.isFinite(Number(score))) {
+      return cx.fail(`a task's score is a number: ${score}`)
+    }
+    const who = Array.filter(Array.map(String.split(actors, ","), (a) => String.trim(a)), (a) => a !== "")
+    const t: Task = { name: R.brs(globalThis.String(v["name"] ?? "")), ...R.inSection(cx), score: Number(score) }
     return { ...m, tasks: [...m.tasks, who.length > 0 ? { ...t, actors: who } : t] }
   }
 }
@@ -35,7 +39,7 @@ export const grammar: Grammar.Grammar<Journey> = /*#__PURE__*/ (() =>
           m.sections ?? [],
           w,
           (t) => {
-            const who = (t.actors ?? []).map((a) => clean(a, /[:,]/g, "colon or comma")).join(", ")
+            const who = Array.join(Array.map(t.actors ?? [], (a) => clean(a, /[:,]/g, "colon or comma")), ", ")
             return `${clean(t.name, /:/g, "colon")}: ${t.score}${who === "" ? "" : `: ${who}`}`
           },
           report

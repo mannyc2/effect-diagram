@@ -17,22 +17,57 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as D from "../../kit/Draw.ts"
 import * as K from "../../kit/Order.ts"
 import type * as Layout from "../../Layout.ts"
+import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
 import type { Card, Kanban } from "./model.ts"
 
-const metaOf = (c: Card) => [c.ticket, c.assigned, c.priority].filter((t) => t !== undefined && t !== "")
+const metaOf = (c: Card) =>
+  Array.filter([c.ticket, c.assigned, c.priority], (t): t is string => t !== undefined && t !== "")
 /** Whether the measured lines hold more than the text: a hyphen where a word was broken. */
 const broken = (text: string, m: K.Measured) =>
-  m.box.lines.join("").replace(/\s/g, "").length > text.replace(/\s/g, "").length
+  String.replace(Array.join(m.box.lines, ""), /\s/g, "").length > String.replace(text, /\s/g, "").length
+
+interface Shown {
+  readonly words: K.Measured
+  readonly meta: K.Measured | undefined
+  readonly height: number
+}
+
+/**
+ * A card at `[x, y]`, `w` wide: its box, a stripe at its left for its priority (danger for a high one, the accent for
+ * a low one), its words, then its ticket, assignee and priority under them.
+ */
+const cardMarks = (
+  m: Look.Metrics,
+  [part, d, s]: readonly [string, Card, Shown],
+  [x, y, w]: readonly [number, number, number],
+  [grid, px, py]: readonly [number, number, number]
+): Array<Scene.Mark> => {
+  const paint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
+  const stripe = /high/i.test(d.priority ?? "") ? "danger" : /low/i.test(d.priority ?? "") ? "accentLine" : undefined
+  const meta = s.meta === undefined
+    ? []
+    : [K.text(`${part}/meta`, part, "label", s.meta, [x + px, y + py + s.words.box.height + grid], "text2")]
+  return [
+    D.rect(`${part}/box`, "node", part, [x, y, w, s.height], paint, m.radius.bar),
+    ...(stripe === undefined
+      ? []
+      : [D.rect(`${part}/priority`, "decoration", part, [x, y, grid, s.height], { fill: stripe })]),
+    K.text(part, part, "label", s.words, [x + px, y + py]),
+    ...meta
+  ]
+}
 
 export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
@@ -49,17 +84,17 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const [colW, lineOf, problems] = [
     W + 2 * px,
     (id: string) => `columns/${id}`,
-    new Array<ReturnType<typeof Problem.make>>()
+    new globalThis.Array<ReturnType<typeof Problem.make>>()
   ]
-  const heads = cols.map((c) => measure(c.name, fonts.head, W))
-  const hh = Math.max(0, ...heads.map((h) => h.box.height)) + 2 * py
-  const shown = cards.map((c, i) => {
+  const heads = Array.map(cols, (c) => measure(c.name, fonts.head, W))
+  const hh = Math.max(0, ...Array.map(heads, (h) => h.box.height)) + 2 * py
+  const shown = Array.map(cards, (c, i): Shown => {
     const [words, parts] = [measure(c.name, fonts.card, W), metaOf(c)]
     // The ticket, the assignee and the priority on one line, or each on its own: a name is not broken at a dot.
-    const one = parts.length === 0 ? undefined : measure(parts.join(" · "), fonts.meta)
-    const meta = one === undefined || one.box.width <= W ? one : measure(parts.join(" ·\n"), fonts.meta, W)
+    const one = parts.length === 0 ? undefined : measure(Array.join(parts, " · "), fonts.meta)
+    const meta = one === undefined || one.box.width <= W ? one : measure(Array.join(parts, " ·\n"), fonts.meta, W)
     if (broken(c.name, words)) {
-      const at = Part.pointer(["cards", keys[i] ?? String(i), "name"])
+      const at = Part.pointer(["cards", keys[i] ?? globalThis.String(i), "name"])
       problems.push(
         Problem.make("wrapped", at, `a word of ${c.name} is broken with a hyphen to fit ${Math.round(W)} px`)
       )
@@ -68,17 +103,17 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   })
   const items: Array<Track.Item> = []
   for (const c of cols) {
-    const height = cards.reduce((a, d, i) => (d.column === c.id ? a + (shown[i]?.height ?? 0) + 2 * grid : a), 0)
+    const height = Array.reduce(cards, 0, (a, d, i) => (d.column === c.id ? a + (shown[i]?.height ?? 0) + 2 * grid : a))
     const [x, y] = stacked
       ? [{ on: "board" }, { on: lineOf(c.id), side: "after" as const }]
       : [{ on: lineOf(c.id) }, { on: "heads", side: "after" as const }]
     items.push({ id: lineOf(c.id), x, y, width: colW, height: hh + (stacked ? height : 0) })
     if (!stacked) items.push({ id: `${lineOf(c.id)}/cards`, x, y: { on: "cards", side: "after" }, width: colW, height })
   }
-  const names = K.namer("kanban", cols.map((c) => ["columns", c.id, c, lineOf(c.id)] as const))
+  const names = K.namer("kanban", Array.map(cols, (c) => ["columns", c.id, c, lineOf(c.id)] as const))
   const tracks: Track.Tracks = stacked
-    ? { x: ["board"], y: cols.map((c) => lineOf(c.id)), gap }
-    : { x: cols.map((c) => lineOf(c.id)), y: ["heads", "cards"], gap: { x: gap.x, y: 0 } }
+    ? { x: ["board"], y: Array.map(cols, (c) => lineOf(c.id)), gap }
+    : { x: Array.map(cols, (c) => lineOf(c.id)), y: ["heads", "cards"], gap: { x: gap.x, y: 0 } }
   const solve = K.solve(tracks, items, context.settings.rules ?? [], { type: "kanban", names, em })
   const at = K.boxOf(solve.solved, margin, top)
   const bottom = top + solve.solved.height
@@ -92,23 +127,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     for (const [i, d] of cards.entries()) {
       const s = shown[i]
       if (d.column !== c.id || s === undefined) continue
-      const part = `cards/${keys[i]}`
-      const paint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
-      marks.push(D.rect(`${part}/box`, "node", part, [x, cy, colW, s.height], paint, m.radius.bar))
-      const stripe = /high/i.test(d.priority ?? "")
-        ? "danger"
-        : /low/i.test(d.priority ?? "")
-        ? "accentLine"
-        : undefined
-      if (stripe !== undefined) {
-        marks.push(D.rect(`${part}/priority`, "decoration", part, [x, cy, grid, s.height], { fill: stripe }))
-      }
-      marks.push(K.text(part, part, "label", s.words, [x + px, cy + py]))
-      if (s.meta !== undefined) {
-        marks.push(
-          K.text(`${part}/meta`, part, "label", s.meta, [x + px, cy + py + s.words.box.height + grid], "text2")
-        )
-      }
+      marks.push(...cardMarks(m, [`cards/${keys[i]}`, d, s], [x, cy, colW], [grid, px, py]))
       cy += s.height + 2 * grid
     }
   }
@@ -121,10 +140,13 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
 /** Alt text: the title, the counts, the columns with how many cards each. */
 export const describe = (model: Kanban): string => {
   const head = model.title === undefined ? "A kanban board" : `${model.title}: a kanban board`
-  const each = model.columns.slice(0, 8).map((c) => `${c.name} ${model.cards.filter((d) => d.column === c.id).length}`)
+  const each = Array.map(
+    model.columns.slice(0, 8),
+    (c) => `${c.name} ${Array.filter(model.cards, (d) => d.column === c.id).length}`
+  )
   return `${head} of ${D.counted(model.cards.length, "card", "cards")} in ${
     D.counted(model.columns.length, "column", "columns")
-  }${each.length > 0 ? ` (${each.join(", ")})` : ""}.`
+  }${each.length > 0 ? ` (${Array.join(each, ", ")})` : ""}.`
 }
 
 /**
@@ -137,23 +159,30 @@ const wide = (model: Kanban, context: Diagram.Context): Fit.Need => {
   const [margin, grid, cols] = [D.marginOf(m, room, true), m.space.grid, model.columns]
   const [title] = K.heading(K.measurer(context.measure), m, model.title, [margin, room], [])
   const [lineOf, colW] = [(id: string) => `columns/${id}`, 12 * D.fontOf(m, "body", { weight: 600 }).size + 6 * grid]
-  const items = cols.flatMap((c): Array<Track.Item> =>
-    [lineOf(c.id), `${lineOf(c.id)}/cards`].map((id, k) => ({
-      id,
-      x: { on: lineOf(c.id) },
-      y: { on: k === 0 ? "heads" : "cards", side: "after" },
-      width: colW,
-      height: 0
-    }))
+  const items = Array.flatMap(
+    cols,
+    (c): Array<Track.Item> =>
+      Array.map([lineOf(c.id), `${lineOf(c.id)}/cards`], (id, k) => ({
+        id,
+        x: { on: lineOf(c.id) },
+        y: { on: k === 0 ? "heads" : "cards", side: "after" },
+        width: colW,
+        height: 0
+      }))
   )
-  const tracks = { x: cols.map((c) => lineOf(c.id)), y: ["heads", "cards"], gap: { x: 3 * grid, y: 0 } }
+  const tracks = { x: Array.map(cols, (c) => lineOf(c.id)), y: ["heads", "cards"], gap: { x: 3 * grid, y: 0 } }
   const { solved } = K.solve(tracks, items, [], { type: "kanban" })
   // The sizes of the texts it draws with a character on a line: the title, the names, and the cards' details.
-  const [has, drawn] = [(t: string) => /[^\n]/.test(t), model.cards.filter((d) => cols.some((c) => c.id === d.column))]
+  const [has, drawn] = [
+    (t: string) => /[^\n]/.test(t),
+    Array.filter(model.cards, (d) => Array.some(cols, (c) => c.id === d.column))
+  ]
   const sizes = [
-    ...(title?.box.lines.some((l) => l !== "") === true ? [title.font.size] : []),
-    ...(cols.some((c) => has(c.name)) || drawn.some((d) => has(d.name)) ? [D.fontOf(m, "body").size] : []),
-    ...(drawn.some((d) => has(metaOf(d).join(" · "))) ? [D.fontOf(m, "caption").size] : [])
+    ...(title !== undefined && Array.some(title.box.lines, (l) => l !== "") ? [title.font.size] : []),
+    ...(Array.some(cols, (c) => has(c.name)) || Array.some(drawn, (d) => has(d.name))
+      ? [D.fontOf(m, "body").size]
+      : []),
+    ...(Array.some(drawn, (d) => has(Array.join(metaOf(d), " · "))) ? [D.fontOf(m, "caption").size] : [])
   ]
   // As the scene rounds it.
   const width = Math.ceil(Math.max(solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin)

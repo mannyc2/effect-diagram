@@ -8,6 +8,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -37,7 +38,9 @@ export const steps = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
   const raw = Predicate.isObject(input) ? input["steps"] : undefined
   const list: ReadonlyArray<unknown> = Array.isArray(raw) ? raw : []
   const tokens = Part.tokensOf(Part.keysOf(list, STEPS))
-  const stepIds = new Set(list.flatMap((s) => (Predicate.isObject(s) && typeof s["id"] === "string" ? [s["id"]] : [])))
+  const stepIds = new Set(
+    Array.flatMap(list, (s) => (Predicate.isObject(s) && typeof s["id"] === "string" ? [s["id"]] : []))
+  )
   const issues: Array<Schema.FilterIssue> = []
   const at = (i: number, field: string) => Part.pointer(["steps", tokens[i] ?? i, field])
   const fail = (i: number, field: string, code: string, message: string, fix?: Array<unknown>) =>
@@ -62,90 +65,100 @@ export const steps = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
       active = merged
     }
   }
-  list.forEach((s, i) => {
+  // A step in the block it names closes the blocks inside that one; one in no block closes them all. A step in a
+  // block ended before it, or in none, is refused, with the block open there as its fix: true then.
+  const enter = (i: number, [type, isBranch]: readonly [unknown, boolean], within: string | undefined): boolean => {
+    if (within === undefined) {
+      closeTo(0)
+      return false
+    }
+    if (open.includes(within)) {
+      closeTo(open.indexOf(within) + 1)
+      return false
+    }
+    const inner = open.at(-1)
+    const ok = inner !== undefined && (!isBranch || BRANCH[str(recAt(list, blockAt.get(inner))?.["type"])] === type)
+    const fix = ok
+      ? [{
+        op: "replace",
+        path: at(i, "in"),
+        value: inner,
+        description: `puts the step in ${inner}, the block open here`
+      }]
+      : isBranch
+      ? undefined
+      : remove(i, "in", "takes the step out of any block")
+    if (blockAt.has(within)) {
+      const msg = `the step is in ${within}, which ended before it; a block holds the steps right after it`
+      fail(i, "in", "sequence/split-block", msg, fix)
+    } else {
+      // Leave the fix to `dangling-ref` when `within` names no step, avoiding duplicate conflicting fixes.
+      const msg = `in names ${within}, which is no block before this step`
+      fail(i, "in", "sequence/not-a-block", msg, stepIds.has(within) ? fix : undefined)
+    }
+    return true
+  }
+  // A branch in the block that takes it (an alt's else, a par's and, a critical's option) starts its activations
+  // again from the block's entry, each part's kept for the block's end.
+  const branch = (i: number, type: unknown, within: string | undefined) => {
+    const bt = str(recAt(list, blockAt.get(within ?? ""))?.["type"])
+    const takes = bt === "" ? undefined : BRANCH[bt]
+    if (bt !== "" && takes !== type) {
+      const kind = type === "else" ? "an alt" : type === "and" ? "a par" : "a critical"
+      const msg = `${str(type)} belongs in ${kind} block; this one is in ${/^[aeiou]/.test(bt) ? "an" : "a"} ${bt}`
+      const fix = takes && [{ op: "replace", path: at(i, "type"), value: takes, description: `makes it ${takes}` }]
+      fail(i, "type", "sequence/wrong-branch", msg, fix || undefined)
+    } else if (bt !== "" && frames.at(-1) !== undefined) {
+      frames.at(-1)?.exits.push(active)
+      active = new Map(frames.at(-1)?.entry)
+    }
+  }
+  // A message creates only who has not taken part, ends only a begun activation, and begins its receiver's.
+  const message = (s: Rec, i: number) => {
+    const [from, to] = [str(s["from"]), str(s["to"])]
+    if (s["create"] === true && (seen.has(to) || from === to)) {
+      const msg = from === to ? `${to} cannot create itself` : `${to} took part before the message that creates it`
+      fail(i, "create", "sequence/created-twice", msg, remove(i, "create", "no longer creates"))
+    }
+    if (s["deactivate"] === true && (active.get(from) ?? 0) < 1) {
+      const msg = `the message ends an activation of ${from}, which has none`
+      fail(i, "deactivate", "sequence/inactive", msg, remove(i, "deactivate", "ends no activation"))
+    } else if (s["deactivate"] === true) activate(from, -1)
+    if (s["activate"] === true) activate(to, 1)
+    seen.add(from).add(to)
+  }
+  // An activation step begins one, a deactivation ends a begun one.
+  const activation = (s: Rec, i: number, type: unknown) => {
+    const who = str(s["participant"])
+    if (type === "activate") activate(who, 1)
+    else if ((active.get(who) ?? 0) < 1) {
+      fail(i, "participant", "sequence/inactive", `${who} is deactivated with no activation to end`)
+    } else activate(who, -1)
+    seen.add(who)
+  }
+  // A note left or right of a participant takes one; over, one or two.
+  const note = (s: Rec, i: number) => {
+    if (s["side"] !== "over" && s["and"] !== undefined) {
+      const msg = `a note ${str(s["side"])} of a participant takes one; only a note over takes two`
+      fail(i, "and", "sequence/note-participants", msg, remove(i, "and", "keeps the first participant"))
+    }
+    if (typeof s["at"] === "string") seen.add(s["at"])
+    if (typeof s["and"] === "string") seen.add(s["and"])
+  }
+  Array.forEach(list, (s, i) => {
     if (!Predicate.isObject(s)) return
     const [type, id] = [s["type"], s["id"]]
     const isBranch = BRANCHES.has(type)
     const within = typeof s["in"] === "string" ? s["in"] : undefined
-    let outOfBlock = false
-    if (within === undefined) closeTo(0)
-    else if (open.includes(within)) closeTo(open.indexOf(within) + 1)
-    else {
-      outOfBlock = true
-      const inner = open.at(-1)
-      const ok = inner !== undefined && (!isBranch || BRANCH[str(recAt(list, blockAt.get(inner))?.["type"])] === type)
-      const fix = ok
-        ? [{
-          op: "replace",
-          path: at(i, "in"),
-          value: inner,
-          description: `puts the step in ${inner}, the block open here`
-        }]
-        : isBranch
-        ? undefined
-        : remove(i, "in", "takes the step out of any block")
-      if (blockAt.has(within)) {
-        const msg = `the step is in ${within}, which ended before it; a block holds the steps right after it`
-        fail(i, "in", "sequence/split-block", msg, fix)
-      } else {
-        // Leave the fix to `dangling-ref` when `within` names no step, avoiding duplicate conflicting fixes.
-        fail(
-          i,
-          "in",
-          "sequence/not-a-block",
-          `in names ${within}, which is no block before this step`,
-          stepIds.has(within) ? fix : undefined
-        )
-      }
-    }
+    const outOfBlock = enter(i, [type, isBranch], within)
     if (BLOCKS.has(type) && typeof id === "string") {
       blockAt.set(id, i)
       open.push(id)
       frames.push({ entry: new Map(active), exits: [] })
-    } else if (isBranch && !outOfBlock) {
-      const bt = str(recAt(list, blockAt.get(within ?? ""))?.["type"])
-      const takes = bt === "" ? undefined : BRANCH[bt]
-      if (bt !== "" && takes !== type) {
-        const kind = type === "else" ? "an alt" : type === "and" ? "a par" : "a critical"
-        const msg = `${str(type)} belongs in ${kind} block; this one is in ${/^[aeiou]/.test(bt) ? "an" : "a"} ${bt}`
-        const fix = takes && [{ op: "replace", path: at(i, "type"), value: takes, description: `makes it ${takes}` }]
-        fail(i, "type", "sequence/wrong-branch", msg, fix || undefined)
-      } else if (bt !== "" && frames.at(-1) !== undefined) {
-        frames.at(-1)?.exits.push(active)
-        active = new Map(frames.at(-1)?.entry)
-      }
-    } else if (type === "message") {
-      const [from, to] = [str(s["from"]), str(s["to"])]
-      if (s["create"] === true && (seen.has(to) || from === to)) {
-        const msg = from === to ? `${to} cannot create itself` : `${to} took part before the message that creates it`
-        fail(i, "create", "sequence/created-twice", msg, remove(i, "create", "no longer creates"))
-      }
-      if (s["deactivate"] === true && (active.get(from) ?? 0) < 1) {
-        fail(
-          i,
-          "deactivate",
-          "sequence/inactive",
-          `the message ends an activation of ${from}, which has none`,
-          remove(i, "deactivate", "ends no activation")
-        )
-      } else if (s["deactivate"] === true) activate(from, -1)
-      if (s["activate"] === true) activate(to, 1)
-      seen.add(from).add(to)
-    } else if (type === "activate" || type === "deactivate") {
-      const who = str(s["participant"])
-      if (type === "activate") activate(who, 1)
-      else if ((active.get(who) ?? 0) < 1) {
-        fail(i, "participant", "sequence/inactive", `${who} is deactivated with no activation to end`)
-      } else activate(who, -1)
-      seen.add(who)
-    } else if (type === "note") {
-      if (s["side"] !== "over" && s["and"] !== undefined) {
-        const msg = `a note ${str(s["side"])} of a participant takes one; only a note over takes two`
-        fail(i, "and", "sequence/note-participants", msg, remove(i, "and", "keeps the first participant"))
-      }
-      if (typeof s["at"] === "string") seen.add(s["at"])
-      if (typeof s["and"] === "string") seen.add(s["and"])
-    }
+    } else if (isBranch && !outOfBlock) branch(i, type, within)
+    else if (type === "message") message(s, i)
+    else if (type === "activate" || type === "deactivate") activation(s, i, type)
+    else if (type === "note") note(s, i)
   })
   return issues.length === 0 ? undefined : issues
 })
@@ -159,7 +172,7 @@ export const lint = (
     out.push(Problem.make("sequence/no-participants", "/participants", "the diagram has no participants"))
   }
   const tokens = Part.tokensOf(Part.keysOf(model.steps, STEPS))
-  model.steps.forEach((s, i) => {
+  Array.forEach(model.steps, (s, i) => {
     if (!Predicate.isObject(s)) return
     const at = (field: string) => Part.pointer(["steps", tokens[i] ?? i, field])
     if (s["over"] === true && s["type"] !== "par") {

@@ -21,6 +21,9 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -44,13 +47,15 @@ const NAMES: Record<Kind, string> = {
 }
 const TINT: Record<Kind, number> = { ui: 7, processor: 6, command: 4, readmodel: 2, event: 0 }
 const split = (entity: string) => {
-  const p = entity.split(".")
+  const p = String.split(entity, ".")
   return p.length === 2 ? { ns: p[0] ?? "", name: p[1] ?? "" } : { name: entity }
 }
 const spec = (s: Specification) =>
-  ([["Given", s.given], ["When", s.when ?? []], ["Then", s.then]] as const).flatMap(([w, l]) =>
-    l.length === 0 ? [] : [`${w} ${l.map((x) => x.name).join(", ")}`]
-  ).join("\n")
+  Array.join(
+    Array.flatMap([["Given", s.given], ["When", s.when ?? []], ["Then", s.then]] as const, ([w, l]) =>
+      l.length === 0 ? [] : [`${w} ${Array.join(Array.map(l, (x) => x.name), ", ")}`]),
+    "\n"
+  )
 
 /**
  * The lanes top down, each frame's lane, the arrows as [source, frame] indexes, and each source not before its frame
@@ -59,29 +64,56 @@ const spec = (s: Specification) =>
 const resolve = (model: EventModeling) => {
   const lanes: Array<{ readonly key: string; readonly group: number; readonly name: string; readonly own: boolean }> =
     []
-  const keyOf = model.frames.map((f) => {
+  const keyOf = Array.map(model.frames, (f) => {
     const [{ ns }, group] = [split(f.entity), GROUP[f.kind]]
     const [key, [own = "", prefix = ""] = []] = [`${group}:${ns ?? ""}`, LANES[group]]
-    if (!lanes.some((l) => l.key === key)) {
+    if (!Array.some(lanes, (l) => l.key === key)) {
       lanes.push({ key, group, name: ns === undefined ? own : prefix + ns, own: ns === undefined })
     }
     return key
   })
   lanes.sort((a, b) => a.group - b.group || Number(b.own) - Number(a.own))
-  const laneOf = keyOf.map((k) => lanes.findIndex((l) => l.key === k))
+  const laneOf = Array.map(keyOf, (k) => Option.getOrElse(Array.findFirstIndex(lanes, (l) => l.key === k), () => -1))
   const [arrows, later]: [Array<readonly [number, number]>, Array<readonly [number, number]>] = [[], []]
-  const join = (j: number, i: number) => arrows.some(([a, b]) => a === j && b === i) || arrows.push([j, i])
+  const join = (j: number, i: number) => Array.some(arrows, ([a, b]) => a === j && b === i) || arrows.push([j, i])
   for (const [i, f] of model.frames.entries()) {
     for (const [k, s] of (f.sources ?? []).entries()) {
-      const j = model.frames.findIndex((g) => g.id === s)
-      if (j >= 0 && j < i) join(j, i)
-      else if (j >= i) later.push([i, k])
+      const j = Array.findFirstIndex(model.frames, (g) => g.id === s)
+      if (Option.isNone(j)) continue
+      if (j.value < i) join(j.value, i)
+      else later.push([i, k])
     }
     let j = i - 1
     while (j >= 0 && laneOf[j] === laneOf[i]) j--
     if ((f.sources ?? []).length === 0 && f.reset !== true && j >= 0) join(j, i)
   }
   return { lanes, laneOf, arrows, later }
+}
+
+/** What is not drawn: an arrow from a frame not before its own, data no frame shows, a note on no frame. */
+const omitted = (
+  model: EventModeling,
+  keys: ReadonlyArray<string>,
+  later: ReadonlyArray<readonly [number, number]>,
+  [shown, notes]: readonly [
+    ReadonlyArray<{ readonly block: number }>,
+    ReadonlyArray<{ readonly at: number; readonly part: string; readonly frame: string }>
+  ]
+): Array<Problem.Problem> => {
+  const problems: Array<Problem.Problem> = []
+  for (const [i, k] of later) {
+    const at = Part.pointer(["frames", keys[i] ?? "", "sources", k])
+    problems.push(Problem.make("omitted", at, `frame ${model.frames[i]?.id} is fed by one not before it: no arrow`))
+  }
+  for (const [k, d] of (model.data ?? []).entries()) {
+    if (!Array.some(shown, (s) => s.block === k)) {
+      problems.push(Problem.make("omitted", Part.pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
+    }
+  }
+  for (const n of notes) {
+    if (n.at < 0) problems.push(Problem.make("omitted", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
+  }
+  return problems
 }
 
 const fontsOf = (m: Diagram.Context["look"]["metrics"]) =>
@@ -99,7 +131,7 @@ const texts = (
   fonts: ReturnType<typeof fontsOf>
 ) => {
   const [{ ns, name }, data, em] = [split(f.entity), model.data ?? [], fonts.name.size]
-  const block = data.findIndex((d) => d.id === f.ref)
+  const block = Option.getOrElse(Array.findFirstIndex(data, (d) => d.id === f.ref), () => -1)
   const said = data[block]?.value ?? f.data
   const caption = `${f.id} · ${NAMES[f.kind]}${ns === undefined ? "" : ` · ${ns}`}`
   const [c, n, d] = [measure(caption, fonts.small), measure(name, fonts.name), measure(said ?? "", fonts.small)]
@@ -110,15 +142,14 @@ const texts = (
 export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
   const margin = D.marginOf(m, room, true)
-  const [grid, marks, behind] = [m.space.grid, new Array<Scene.Mark>(), new Array<Scene.Mark>()]
-  const problems: Array<Problem.Problem> = []
+  const [grid, marks, behind] = [m.space.grid, new globalThis.Array<Scene.Mark>(), new globalThis.Array<Scene.Mark>()]
   const [px, py, gap] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }]
   const fonts = fontsOf(m)
   const [em, frames, data, measure] = [fonts.name.size, model.frames, model.data ?? [], K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const { lanes, laneOf, arrows, later } = resolve(model)
   const [keys, lineOf] = [Part.keysOf(frames, { key: "frames", id: "id" }), (i: number) => `frames/${keys[i]}`]
-  const far = arrows.filter(([a, b]) => b - a > 1)
+  const far = Array.filter(arrows, ([a, b]) => b - a > 1)
   const rail = D.packLanes1D(far, 1)
   const left = stacked && rail.count > 0 ? (rail.count + 1) * 2 * grid : 0
   const rest = room === undefined ? Infinity : room - 2 * (margin + px + grid) - left
@@ -128,7 +159,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const fits = room === undefined ? 16 * em : rest - (lanes.length - 1) * step
   const W = Math.max(6 * em, Math.min(2 * m.label.wrap * em, fits))
   // Wide: each card as wide as its words, from 6 to 12 em; narrow: all the room's.
-  const shown = frames.map((f) => {
+  const shown = Array.map(frames, (f) => {
     const { name, block, said, caption, c, n, d, across } = texts(model, f, measure, fonts)
     const w = stacked ? W : across
     const again = (t: K.Measured, text: string) => (t.box.width <= w ? t : measure(text, t.font, w))
@@ -136,24 +167,25 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     const height = 2 * py + cap.box.height + grid + words.box.height + (more === undefined ? 0 : grid + more.box.height)
     return { cap, words, more, block, w: w + 2 * px, height }
   })
-  const notes = [
-    ...(model.notes ?? []).map((n, i) => ({ frame: n.frame, part: `notes/#${i}`, text: n.text, fill: "muted" })),
-    ...(model.specifications ?? []).map((s, i) => ({
+  const notes = Array.map([
+    ...Array.map(model.notes ?? [], (n, i) => ({ frame: n.frame, part: `notes/#${i}`, text: n.text, fill: "muted" })),
+    ...Array.map(model.specifications ?? [], (s, i) => ({
       frame: s.frame,
       part: `specifications/#${i}`,
       text: spec(s),
       fill: "subtle"
     }))
-  ].map((n) => {
-    const at = frames.findIndex((f) => f.id === n.frame)
+  ], (n) => {
+    const at = Option.getOrElse(Array.findFirstIndex(frames, (f) => f.id === n.frame), () => -1)
     return { ...n, at, words: measure(n.text, fonts.small, (shown[at]?.w ?? 0) - 2 * px) }
   })
-  const under = (i: number) => notes.reduce((a, n) => (n.at === i ? a + n.words.box.height + 2 * py + grid : a), 0)
+  const under = (i: number) =>
+    Array.reduce(notes, 0, (a, n) => (n.at === i ? a + n.words.box.height + 2 * py + grid : a))
   const items: Array<Track.Item> = []
-  const labels = lanes.map((l) => measure(l.name, fonts.lane, stacked ? W : undefined))
+  const labels = Array.map(lanes, (l) => measure(l.name, fonts.lane, stacked ? W : undefined))
   const [lw, heads] = [
-    Math.max(0, ...labels.map((l) => l.box.width)) + 2 * px,
-    labels.reduce((a, l) => a + l.box.height, 0)
+    Math.max(0, ...Array.map(labels, (l) => l.box.width)) + 2 * px,
+    Array.reduce(labels, 0, (a, l) => a + l.box.height)
   ]
   const after = (on: string) => ({ on, side: "after" as const })
   // Wide: each lane named at its left; narrow: the names over the cards, as wide, stepped in as the cards are.
@@ -167,17 +199,22 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
       height: l.box.height + 2 * py
     })
   }
-  for (const [i, s] of shown.entries()) {
+  // Each frame's card at its place along, in its lane; narrow, its notes under it, else on the notes' track.
+  Array.forEach(shown, (s, i) => {
     const [x, y] = stacked ? [after("list"), after(lineOf(i))] : [{ on: lineOf(i) }, after(`lanes/${laneOf[i] ?? 0}`)]
     items.push({ id: lineOf(i), x, y, width: s.w, height: s.height + (stacked ? under(i) : 0) })
     if (!stacked && under(i) > 0) {
       items.push({ id: `${lineOf(i)}/notes`, x, y: after("notes"), width: s.w, height: under(i) })
     }
-  }
-  const names = K.namer("eventmodeling", frames.map((f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const))
+  })
+  const names = K.namer("eventmodeling", Array.map(frames, (f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const))
   const tracks: Track.Tracks = stacked
-    ? { x: ["list"], y: ["lanes", ...frames.map((_, i) => lineOf(i))], gap: { x: 0, y: gap.y } }
-    : { x: ["lanes", ...frames.map((_, i) => lineOf(i))], y: [...lanes.map((_, k) => `lanes/${k}`), "notes"], gap }
+    ? { x: ["list"], y: ["lanes", ...Array.map(frames, (_, i) => lineOf(i))], gap: { x: 0, y: gap.y } }
+    : {
+      x: ["lanes", ...Array.map(frames, (_, i) => lineOf(i))],
+      y: [...Array.map(lanes, (_, k) => `lanes/${k}`), "notes"],
+      gap
+    }
   const solve = K.solve(tracks, items, context.settings.rules ?? [], { type: "eventmodeling", names, em })
   const at = K.boxOf(solve.solved, margin, top)
   const card = (i: number): D.Box => {
@@ -186,22 +223,24 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   }
   const [width, height] = [solve.solved.width + (stacked ? left + (lanes.length - 1) * step : 0), solve.solved.height]
   let ly = at("lanes")[1]
-  for (const [k, l] of labels.entries()) {
+  // Each lane's name: narrow, over the cards, stepped in as they are; wide, at its left, on the lane's band.
+  Array.forEach(labels, (l, k) => {
     if (stacked) {
       marks.push(K.text(`lanes/${k}/name`, undefined, "label", l, [margin + left + k * step + px, ly], "text2"))
       ly += l.box.height
-      continue
+      return
     }
     const [x, y] = at(`lanes/${k}`)
-    const h = Math.max(l.box.height + 2 * py, ...shown.map((s, i) => (laneOf[i] === k ? s.height : 0)))
+    const h = Math.max(l.box.height + 2 * py, ...Array.map(shown, (s, i) => (laneOf[i] === k ? s.height : 0)))
     const lane: D.Box = [x - grid, y - grid, width + 2 * grid, h + 2 * grid]
     behind.push(D.rect(`lanes/${k}`, "lane", undefined, lane, { fill: "subtle" }, m.radius.group))
     marks.push(K.text(`lanes/${k}/name`, undefined, "label", l, [x + px, y + py], "text2"))
-  }
+  })
   const paint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
-  for (const [i, f] of frames.entries()) {
+  // Each card: its box and its kind's stripe, its caption, name and data, then its notes under it.
+  Array.forEach(frames, (f, i) => {
     const [s, part, [x, y, w, h]] = [shown[i], lineOf(i), card(i)]
-    if (s === undefined) continue
+    if (s === undefined) return
     marks.push(D.rect(`${part}/box`, "node", part, [x, y, w, h], paint, m.radius.bar))
     marks.push(D.rect(`${part}/kind`, "decoration", part, [x, y, grid, h], { fill: `categorical.${TINT[f.kind]}` }))
     marks.push(K.text(`${part}/caption`, part, "label", s.cap, [x + px, y + py], "text2"))
@@ -212,22 +251,25 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
       marks.push(K.text(`${part}/data`, of, "label", s.more, [x + px, ny + s.words.box.height + grid], "text2"))
     }
     let cy = stacked ? y + h + grid : at(`${part}/notes`)[1]
-    for (const n of notes.filter((n) => n.at === i)) {
+    for (const n of Array.filter(notes, (n) => n.at === i)) {
       const nh = n.words.box.height + 2 * py
       marks.push(D.rect(`${n.part}/box`, "note", n.part, [x, cy, w, nh], { ...paint, fill: n.fill }, m.radius.bar))
       marks.push(K.text(n.part, n.part, "label", n.words, [x + px, cy + py]))
       cy += nh + grid
     }
-  }
+  })
   // Wide: along the lane it leaves, then into the card, unless a card stands in that lane between them.
   const cx = (b: D.Box) => b[0] + b[2] / 2
   const cy = (b: D.Box) => b[1] + b[3] / 2
-  for (const [a, b] of arrows) {
+  const arrow = (a: number, b: number) => {
     const [A, B, part, edge] = [card(a), card(b), lineOf(b), (u: number, v: number) => (u < v ? 1 : -1)]
     const [dx, dy] = [edge(cx(A), cx(B)), edge(cy(A), cy(B))]
     const inLane = (lane: number | undefined) =>
-      frames.some((_, k) => laneOf[k] === lane && (cx(card(k)) - cx(A)) * (cx(card(k)) - cx(B)) < 0)
-    const k = rail.of[far.findIndex(([p, q]) => p === a && q === b)] ?? -1
+      Array.some(frames, (_, k) => laneOf[k] === lane && (cx(card(k)) - cx(A)) * (cx(card(k)) - cx(B)) < 0)
+    const k = Option.match(Array.findFirstIndex(far, ([p, q]) => p === a && q === b), {
+      onNone: () => -1,
+      onSome: (i) => rail.of[i] ?? -1
+    })
     const rx = margin + left - (k + 1) * 2 * grid
     // Each card's side and edge toward the other; a straight run between neighbours down, or in one lane across.
     const [ax, bx, ay, by] = [
@@ -249,33 +291,25 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     behind.push(D.path(id, "edge", part, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
     behind.push(D.path(`${id}/head`, "edge", part, D.poly(head), { fill: "edge" }, true))
   }
-  for (const [i, k] of later) {
-    const at = Part.pointer(["frames", keys[i] ?? "", "sources", k])
-    problems.push(Problem.make("omitted", at, `frame ${frames[i]?.id} is fed by one not before it: no arrow`))
-  }
-  for (const [k, d] of data.entries()) {
-    if (!shown.some((s) => s.block === k)) {
-      problems.push(Problem.make("omitted", Part.pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
-    }
-  }
-  for (const n of notes) {
-    if (n.at < 0) problems.push(Problem.make("omitted", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
-  }
+  for (const [a, b] of arrows) arrow(a, b)
   const size = [
     Math.max(width + 2 * grid, title?.box.width ?? 0) + 2 * margin,
     top + height + 2 * grid + margin
   ] as const
-  const [all, desc] = [[...solve.problems, ...problems], model.description ?? describe(model)]
+  const [all, desc] = [
+    [...solve.problems, ...omitted(model, keys, later, [shown, notes])],
+    model.description ?? describe(model)
+  ]
   return Kernel.done(K.finish("eventmodeling", context, size, [...behind, ...marks], model, desc, all))
 }
 
 /** Alt text: the title, the counts, the lanes. */
 export const describe = (model: EventModeling): string => {
   const head = model.title === undefined ? "An event model" : `${model.title}: an event model`
-  const lanes = resolve(model).lanes.map((l) => l.name)
+  const lanes = Array.map(resolve(model).lanes, (l) => l.name)
   return `${head} of ${D.counted(model.frames.length, "frame", "frames")} in ${
     D.counted(lanes.length, "lane", "lanes")
-  }${lanes.length > 0 ? ` (${lanes.slice(0, 8).join(", ")})` : ""}.`
+  }${lanes.length > 0 ? ` (${Array.join(lanes.slice(0, 8), ", ")})` : ""}.`
 }
 
 /**
@@ -294,16 +328,16 @@ const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
   ]
   const [title] = K.heading(measure, m, model.title, [margin, room], [])
   const [{ lanes, laneOf }, keys] = [resolve(model), Part.keysOf(model.frames, { key: "frames", id: "id" })]
-  const lw = Math.max(0, ...lanes.map((l) => measure(l.name, fonts.lane).box.width)) + 6 * grid
+  const lw = Math.max(0, ...Array.map(lanes, (l) => measure(l.name, fonts.lane).box.width)) + 6 * grid
   const items = [
-    ...lanes.map((_, k): Track.Item => ({
+    ...Array.map(lanes, (_, k): Track.Item => ({
       id: `lanes/${k}`,
       x: { on: "lanes" },
       y: { on: `lanes/${k}` },
       width: lw,
       height: 0
     })),
-    ...model.frames.map((f, i): Track.Item => ({
+    ...Array.map(model.frames, (f, i): Track.Item => ({
       id: `frames/${keys[i]}`,
       x: { on: `frames/${keys[i]}` },
       y: { on: `lanes/${laneOf[i] ?? 0}` },
@@ -311,13 +345,13 @@ const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
       height: 0
     }))
   ]
-  const x = ["lanes", ...model.frames.map((_, i) => `frames/${keys[i]}`)]
-  const tracks = { x, y: [...lanes.map((_, k) => `lanes/${k}`), "notes"], gap: { x: 4 * grid, y: 6 * grid } }
+  const x = ["lanes", ...Array.map(model.frames, (_, i) => `frames/${keys[i]}`)]
+  const tracks = { x, y: [...Array.map(lanes, (_, k) => `lanes/${k}`), "notes"], gap: { x: 4 * grid, y: 6 * grid } }
   const { solved } = K.solve(tracks, items, [], { type: "eventmodeling" })
   const sizes = [
-    ...(title?.box.lines.some((l) => l !== "") === true ? [title.font.size] : []),
+    ...(title !== undefined && Array.some(title.box.lines, (l) => l !== "") ? [title.font.size] : []),
     ...(model.frames.length > 0 ? [fonts.small.size] : []),
-    ...(model.frames.some((f) => /[^\n]/.test(split(f.entity).name)) ? [fonts.name.size] : [])
+    ...(Array.some(model.frames, (f) => /[^\n]/.test(split(f.entity).name)) ? [fonts.name.size] : [])
   ]
   // As the scene rounds it.
   const width = Math.ceil(Math.max(solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin)

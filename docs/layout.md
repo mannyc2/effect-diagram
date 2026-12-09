@@ -134,9 +134,10 @@ layers test fails on a group, or a type, that is in part); the whole package by 
 `motion` (phase 3.5), `drag` (phase 5e.1, once it moved below core) and `core` (phase 5e.2) have joined: every group in
 layers 0 to 3. Of the types, `info`, `railroad`, `packet`, `wardley` and `cynefin` have joined, with `Types.ts`
 (phase 5e.3), then `block`, `c4` and `architecture` (phase 5e.4), then `mindmap`, `treeview`, `ishikawa` and
-`treemap` (phase 5e.5), then the charts: `pie`, `xychart`, `radar`, `quadrant`, `sankey` and `venn` (phase 5e.6).
-Eight files are over the cap today (2026-12-09): four in the types (sequence's layout, drawing and Mermaid reader, and
-flowchart's Mermaid reader), which phase 5e splits, and four in layer 5, which phase 5f splits.
+`treemap` (phase 5e.5), then the charts: `pie`, `xychart`, `radar`, `quadrant`, `sankey` and `venn` (phase 5e.6),
+then the order types: `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and `kanban` (phase
+5e.7). Five files are over the cap today (2026-12-09): flowchart's Mermaid reader, which phase 5e splits, and four in
+layer 5, which phase 5f splits.
 
 ## LAY-08: Pure modules and no platform code
 

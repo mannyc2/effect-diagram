@@ -19,7 +19,9 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
@@ -95,7 +97,7 @@ const haloed = (G: G, part: string, lab: K.Measured, at: readonly [number, numbe
 
 /** Whether a run across meets one taken, within `pad`. */
 const meets = (taken: ReadonlyArray<Span>, [a, b]: Span, pad: number) =>
-  taken.some(([u, v]) => a < v + pad && u < b + pad)
+  Array.some(taken, ([u, v]) => a < v + pad && u < b + pad)
 
 /** A task's bar across, none while it is unscheduled; a milestone is a diamond `h` wide. */
 const spanOf = (G: G, A: Axis, i: number, h: number, dx = 0): Span | undefined => {
@@ -123,7 +125,7 @@ const rowsOf = (G: G, A: Axis, labels: ReadonlyMap<number, K.Measured>, h: numbe
   const { model, p, stacked } = G
   const fits = (spans: ReadonlyArray<Span>, tasks: ReadonlyArray<number>) => {
     const taken = [...spans]
-    return tasks.every((i, k) => {
+    return Array.every(tasks, (i, k) => {
       const [span, w] = [spans[k] ?? ([0, 0] as const), labels.get(i)?.box.width ?? 0]
       const lx = beside(G, taken, span, w, model.tasks[i])
       if (lx !== undefined && lx !== span[0] + G.m.space.nodePadding[0]) taken.push([lx, lx + w])
@@ -132,59 +134,77 @@ const rowsOf = (G: G, A: Axis, labels: ReadonlyMap<number, K.Measured>, h: numbe
   }
   const groups: Array<{ readonly id?: string; readonly name: string; readonly tasks: Array<number> }> = [
     { name: "", tasks: [] },
-    ...(model.sections ?? []).map((s) => ({ id: s.id, name: s.name, tasks: [] }))
+    ...Array.map(model.sections ?? [], (s) => ({ id: s.id, name: s.name, tasks: [] }))
   ]
-  model.tasks.forEach((t, i) => {
-    if (t.vert !== true) (groups.find((g) => g.id !== undefined && g.id === t.section) ?? groups[0])?.tasks.push(i)
+  Array.forEach(model.tasks, (t, i) => {
+    if (t.vert === true) return
+    const own = Array.findFirst(groups, (g) => g.id !== undefined && g.id === t.section)
+    Option.getOrElse(own, () => groups[0])?.tasks.push(i)
   })
-  return groups.flatMap((g) => {
+  return Array.flatMap(groups, (g) => {
     const head: Array<Row> = g.id === undefined ? [] : [{ line: `sections/${g.id}`, head: g.name, tasks: [] }]
     if (model.compact !== true || stacked) {
-      return [...head, ...g.tasks.map((i) => ({ line: `tasks/${p.keys[i]}`, tasks: [i] }))]
+      return [...head, ...Array.map(g.tasks, (i) => ({ line: `tasks/${p.keys[i]}`, tasks: [i] }))]
     }
     const packed: Array<{ spans: Array<Span>; tasks: Array<number> }> = []
     for (const i of g.tasks) {
       const span = spanOf(G, A, i, h)
       const row = span === undefined
-        ? undefined
-        : packed.find((r) => !meets(r.spans, span, 0) && fits([...r.spans, span], [...r.tasks, i]))
-      if (span !== undefined && row !== undefined) {
-        row.spans.push(span)
-        row.tasks.push(i)
+        ? Option.none()
+        : Array.findFirst(packed, (r) => !meets(r.spans, span, 0) && fits([...r.spans, span], [...r.tasks, i]))
+      if (span !== undefined && Option.isSome(row)) {
+        row.value.spans.push(span)
+        row.value.tasks.push(i)
       } else packed.push({ spans: [span ?? ([-Infinity, Infinity] as const)], tasks: [i] }) // unscheduled: shares nothing
     }
-    return [...head, ...packed.map((r, n) => ({ line: `rows/${g.id ?? ""}/${n}`, tasks: r.tasks }))]
+    return [...head, ...Array.map(packed, (r, n) => ({ line: `rows/${g.id ?? ""}/${n}`, tasks: r.tasks }))]
   })
+}
+
+/** The times the scheduled tasks span, a day at least, and whether any is scheduled (else today, for a day). */
+const domainOf = (p: Plan): readonly [number, number, boolean] => {
+  const times = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.start, t.end]))
+  const dated = times.length > 0
+  const d0 = dated ? Array.reduce(times, Infinity, (a, b) => Math.min(a, b)) : p.today
+  const hi = dated ? Array.reduce(times, -Infinity, (a, b) => Math.max(a, b)) : d0
+  return [d0, hi <= d0 ? d0 + Time.DAY : hi, dated]
+}
+
+/** `tickInterval`'s ticks over the times, weeks starting on `weekday`; undefined for none, or too many (reported). */
+const intervalOf = (G: G, d0: number, end: number): ReadonlyArray<number> | undefined => {
+  const { model, problems } = G
+  const interval = TICK_INTERVAL.exec(String.trim(model.tickInterval ?? ""))
+  const unit = Option.getOrUndefined(Array.findFirst(UNITS, (u) => u === interval?.[2]))
+  if (unit === undefined) return undefined
+  // Weeks start on `weekday`: Sunday weeks of the times as many days earlier, moved back.
+  const shift = unit === "week" ? Math.max(0, WEEK_STARTS.indexOf(model.weekday ?? "sunday")) * Time.DAY : 0
+  const every = Option.getOrUndefined(
+    Option.map(
+      Time.every(d0 - shift, end - shift, unit, Number(interval?.[1])),
+      (ts) => Array.map(ts, (t) => t + shift)
+    )
+  )
+  if (every === undefined) {
+    const message = `tickInterval ${model.tickInterval} gives too many ticks for this chart; round steps are drawn`
+    problems.push(Problem.make("thinned-ticks", "/tickInterval", message))
+  }
+  return every
 }
 
 /** The time axis: the scale over every scheduled task, and its ticks (`tickInterval`'s, thinned, else round steps). */
 const axisOf = (G: G): Axis => {
   const { model, p, margin, W, problems } = G
-  const times = p.tasks.flatMap((t) => (t.start === undefined || t.end === undefined ? [] : [t.start, t.end]))
-  const dated = times.length > 0
-  const d0 = dated ? times.reduce((a, b) => Math.min(a, b)) : p.today
-  const hi = dated ? times.reduce((a, b) => Math.max(a, b)) : d0
-  const end = hi <= d0 ? d0 + Time.DAY : hi
-  const fmt = (model.axisFormat ?? "").trim() === "" ? Time.multiFormat : Time.format(model.axisFormat ?? "")
+  const [d0, end, dated] = domainOf(p)
+  const fmt = String.trim(model.axisFormat ?? "") === "" ? Time.multiFormat : Time.format(model.axisFormat ?? "")
   const wide = (text: string) => G.context.measure({ text, font: G.fonts.axis }).width
   const inset = Math.ceil(Math.max(wide(fmt(d0)), wide(fmt(end))) / 2)
   const [px0, px1] = [margin + inset, Math.max(margin + inset + 1, W - margin - inset)]
   const scale = Scale.make({ kind: "time", domain: [d0, end], range: [px0, px1] })
-  const interval = TICK_INTERVAL.exec((model.tickInterval ?? "").trim())
-  const unit = UNITS.find((u) => u === interval?.[2])
-  // Weeks start on `weekday`: Sunday weeks of the times as many days earlier, moved back.
-  const shift = unit === "week" ? Math.max(0, WEEK_STARTS.indexOf(model.weekday ?? "sunday")) * Time.DAY : 0
-  const every = unit === undefined
-    ? undefined
-    : Option.getOrUndefined(Time.every(d0 - shift, end - shift, unit, Number(interval?.[1])))?.map((t) => t + shift)
-  if (unit !== undefined && every === undefined) {
-    const message = `tickInterval ${model.tickInterval} gives too many ticks for this chart; round steps are drawn`
-    problems.push(Problem.make("thinned-ticks", "/tickInterval", message))
-  }
+  const every = intervalOf(G, d0, end)
   const given = every === undefined
     ? undefined
-    : Scale.thin(scale, every.map((v) => ({ value: v, label: fmt(v) })), wide)
-  problems.push(...(given?.problems ?? []).map((q) => ({ ...q, at: "/tickInterval" })))
+    : Scale.thin(scale, Array.map(every, (v) => ({ value: v, label: fmt(v) })), wide)
+  problems.push(...Array.map(given?.problems ?? [], (q) => ({ ...q, at: "/tickInterval" })))
   const auto = given !== undefined && given.ticks.length > 0 || !dated
     ? undefined
     : Scale.ticks(scale, { room: px1 - px0, width: wide, format: fmt })
@@ -196,13 +216,15 @@ const axisOf = (G: G): Axis => {
 const tracksOf = (G: G, A: Axis, top: number): Rows => {
   const { model, p, fonts, grid, stacked } = G
   const [barH, headH] = [stacked ? 3 * grid : K.lineHeight(fonts.label), K.lineHeight(fonts.section)]
-  const labels = new Map(model.tasks.map((t, i) => [i, label(G, t.name, fonts.label, stacked ? G.inner : undefined)]))
+  const labels = new Map(
+    Array.map(model.tasks, (t, i) => [i, label(G, t.name, fonts.label, stacked ? G.inner : undefined)])
+  )
   const rows = rowsOf(G, A, labels, barH)
-  const items = rows.flatMap((row): Array<Track.Item> => {
+  const items = Array.flatMap(rows, (row): Array<Track.Item> => {
     if (row.head !== undefined) {
       return [{ id: row.line, x: { on: "plot" }, y: { on: row.line }, width: 0, height: headH + 2 * grid }]
     }
-    return row.tasks.flatMap((i): Array<Track.Item> => {
+    return Array.flatMap(row.tasks, (i): Array<Track.Item> => {
       const [lab = label(G, "", fonts.label), id] = [labels.get(i), `tasks/${p.keys[i]}`]
       const bar: Track.Item = { id, x: { on: "plot" }, y: { on: row.line }, width: 0, height: barH }
       if (!stacked) return [bar]
@@ -213,17 +235,17 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
   const names = K.namer("gantt", keyedOf(G))
   const rules = G.context.settings.rules ?? []
   const gap = { x: 0, y: Math.min(240, Math.max(0, G.context.settings.spacing?.node ?? 4 * grid)) }
-  const { solved, problems } = K.solve({ x: ["plot"], y: rows.map((r) => r.line), gap }, items, rules, {
+  const { solved, problems } = K.solve({ x: ["plot"], y: Array.map(rows, (r) => r.line), gap }, items, rules, {
     type: "gantt",
     names,
     em: fonts.label.size
   })
   G.problems.push(...problems)
-  rules.forEach((r, i) => {
+  Array.forEach(rules, (r, i) => {
     const at = `/layout/rules/${i}`
     if (
       r._tag !== "Size" || (r.width === undefined && r.minWidth === undefined && r.aspect === undefined) ||
-      problems.some((q) => q.code === "unmet" && q.at === at)
+      Array.some(problems, (q) => q.code === "unmet" && q.at === at)
     ) return
     G.problems.push(Problem.removable("unmet", at, "a bar's width is its time; only a Size rule's height is drawn"))
   })
@@ -238,8 +260,8 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
 
 /** Each task and section as rules and the look name it. */
 const keyedOf = ({ model, p }: G): ReadonlyArray<D.Named> => [
-  ...model.tasks.map((t, i) => ["tasks", p.keys[i] ?? "", t, `tasks/${p.keys[i]}`] as const),
-  ...(model.sections ?? []).map((s) => ["sections", s.id, s, `sections/${s.id}`] as const)
+  ...Array.map(model.tasks, (t, i) => ["tasks", p.keys[i] ?? "", t, `tasks/${p.keys[i]}`] as const),
+  ...Array.map(model.sections ?? [], (s) => ["sections", s.id, s, `sections/${s.id}`] as const)
 ]
 
 const paintOf = (t: Task, m: Look.Metrics): Scene.Paint => {
@@ -252,9 +274,48 @@ const paintOf = (t: Task, m: Look.Metrics): Scene.Paint => {
     : { fill: "accent" }
 }
 
+/** A task's bar, in its paint, or a diamond for a milestone; nothing for a task with no dates. */
+const barMarks = (
+  G: G,
+  [key, t, span]: readonly [string, Task, Span | undefined],
+  [y, h]: readonly [number, number],
+  link: { readonly key?: string }
+): Array<Scene.Mark> => {
+  if (span === undefined) return []
+  const [x0, x1] = span
+  if (t.milestone === true) {
+    const [c, r, cy] = [(x0 + x1) / 2, h / 2, y + h / 2]
+    const diamond = D.poly([c, cy - r, x1, cy, c, cy + r, x0, cy, c, cy - r])
+    return [{ ...D.path(`${key}/bar`, "series", key, diamond, { fill: "strong" }, true), ...link }]
+  }
+  return [{ ...D.rect(`${key}/bar`, "series", key, [x0, y, x1 - x0, h], paintOf(t, G.m), G.m.radius.bar), ...link }]
+}
+
+/**
+ * Where a label goes across the wide form, its ink, and whether it is haloed: beside its bar where nothing is, in
+ * it when it fits there (on the bar's own ink, no halo), else after it, reported when it meets another there.
+ */
+const besideBar = (
+  G: G,
+  A: Axis,
+  [key, t, span]: readonly [string, Task, Span | undefined],
+  mine: ReadonlyArray<Span>,
+  w: number
+): readonly [number, string, boolean] => {
+  if (span === undefined) return [A.px0, "text2", true]
+  const pad = G.m.space.nodePadding[0]
+  const lx = beside(G, mine, span, w, t) ?? span[1] + pad
+  if (lx === span[0] + pad) return [lx, t.active === true ? "text" : "textOnAccent", false]
+  if (meets(mine, [lx, lx + w], 0)) {
+    const message = `${key}'s label meets another bar or label on its row, with no room beside its bar`
+    G.problems.push(Problem.make("overlap", `/${key}/label`, message))
+  }
+  return [lx, "text", true]
+}
+
 /** Bars and milestones, each label beside its bar (narrow: above it) where nothing else is, and a press target. */
 const bars = (G: G, A: Axis, R: Rows) => {
-  const { model, p, m, grid, margin, stacked, fonts } = G
+  const { model, p, grid, margin, stacked, fonts } = G
   const taken = new Map<string, Array<Span>>()
   const take = (line: string, a: number, b: number) => taken.set(line, [...(taken.get(line) ?? []), [a, b]])
   const spans = new Map<number, Span>()
@@ -279,26 +340,11 @@ const bars = (G: G, A: Axis, R: Rows) => {
       if (t === undefined || lab === undefined) continue
       const [x0, x1] = span ?? [A.px0, A.px0]
       const [cy, link, w] = [y + h / 2, t.link === undefined ? {} : { key: t.link }, lab.box.width]
-      if (span !== undefined && t.milestone === true) {
-        const [c, r] = [(x0 + x1) / 2, h / 2]
-        const diamond = D.poly([c, cy - r, x1, cy, c, cy + r, x0, cy, c, cy - r])
-        G.marks.push({ ...D.path(`${key}/bar`, "series", key, diamond, { fill: "strong" }, true), ...link })
-      } else if (span !== undefined) {
-        G.marks.push({
-          ...D.rect(`${key}/bar`, "series", key, [x0, y, x1 - x0, h], paintOf(t, m), m.radius.bar),
-          ...link
-        })
-      }
+      G.marks.push(...barMarks(G, [key, t, span], [y, h], link))
       let [lx, ly, ink, halo] = [margin, y - grid - lab.box.height, span === undefined ? "text2" : "text", true]
       if (!stacked) {
-        const [pad, mine] = [m.space.nodePadding[0], taken.get(row.line) ?? []]
         ly = cy - lab.box.height / 2
-        lx = span === undefined ? A.px0 : beside(G, mine, span, w, t) ?? x1 + pad
-        if (span !== undefined && lx === x0 + pad) [halo, ink] = [false, t.active === true ? "text" : "textOnAccent"]
-        else if (span !== undefined && meets(mine, [lx, lx + w], 0)) {
-          const message = `${key}'s label meets another bar or label on its row, with no room beside its bar`
-          G.problems.push(Problem.make("overlap", `/${key}/label`, message))
-        }
+        ;[lx, ink, halo] = besideBar(G, A, [key, t, span], taken.get(row.line) ?? [], w)
       }
       if (halo) take(row.line, lx, lx + w)
       G.needed = Math.max(G.needed, Math.ceil(lx + w + margin))
@@ -321,7 +367,7 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
   const { model, p, fonts, grid, margin, W } = G
   const ends: Array<number> = []
   const lineH = K.lineHeight(fonts.axis)
-  model.tasks.forEach((t, i) => {
+  Array.forEach(model.tasks, (t, i) => {
     const s = p.tasks[i]?.start
     if (t.vert === true && s === undefined) {
       G.problems.push(
@@ -347,14 +393,14 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
 /** Gridlines, the axis labels on top and (narrow, or `topAxis`) at the foot; returns the new foot. */
 const axis = (G: G, A: Axis, R: Rows, [top, y0, bottom]: readonly [number, number, number]): number => {
   const { fonts, margin, W, grid } = G
-  const labs = A.ticks.map((tk) => label(G, tk.label, fonts.axis))
+  const labs = Array.map(A.ticks, (tk) => label(G, tk.label, fonts.axis))
   const at = (y: number, where: string) =>
-    A.ticks.map((tk, n) => {
+    Array.map(A.ticks, (tk, n) => {
       const lab = labs[n] ?? label(G, tk.label, fonts.axis)
       const cx = Math.min(Math.max(A.x(Number(tk.value)), margin + lab.box.width / 2), W - margin - lab.box.width / 2)
       return K.text(`axis/${where}/${n}`, undefined, "axis", lab, [cx, y], "text2", "middle")
     })
-  A.ticks.forEach((tk, n) => {
+  Array.forEach(A.ticks, (tk, n) => {
     const gx = Math.round(A.x(Number(tk.value))) + 0.5
     G.behind.push(
       D.path(`grid/${n}`, "grid", undefined, D.poly([gx, y0, gx, R.bottom]), {
@@ -392,10 +438,10 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
       run = undefined
     }
   }
-  const marker = model.todayMarker?.trim()
+  const marker = model.todayMarker === undefined ? undefined : String.trim(model.todayMarker)
   if (marker !== undefined && marker !== "off") {
     const message = `the today line takes the look's colour; the style "${
-      marker.slice(0, 60)
+      String.slice(marker, 0, 60)
     }" is Mermaid's, kept and not drawn`
     G.problems.push(Problem.make("unhonored", "/todayMarker", message))
   }
@@ -444,14 +490,17 @@ export const describe = (model: Gantt): string => {
   const p = plan(model)
   const head = model.title === undefined ? "A Gantt chart" : `${model.title}: a Gantt chart`
   const day = Time.format("%Y-%m-%d")
-  const starts = p.tasks.flatMap((t) => (t.start === undefined || t.end === undefined ? [] : [t.start]))
-  const ends = p.tasks.flatMap((t) => (t.start === undefined || t.end === undefined ? [] : [t.end]))
+  const starts = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.start]))
+  const ends = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.end]))
   const span = starts.length === 0 ? "" : ` from ${day(Math.min(...starts))} to ${day(Math.max(...ends))}`
   const sections = model.sections?.length ?? 0
-  const first = model.tasks.slice(0, 4).map((t, i) => {
-    const s = p.tasks[i]?.start
-    return s === undefined ? `${t.name} (no date)` : `${t.name} ${day(s)}`
-  }).join("; ")
+  const first = Array.join(
+    Array.map(model.tasks.slice(0, 4), (t, i) => {
+      const s = p.tasks[i]?.start
+      return s === undefined ? `${t.name} (no date)` : `${t.name} ${day(s)}`
+    }),
+    "; "
+  )
   const within = sections > 0 ? ` in ${D.counted(sections, "section", "sections")}` : ""
   return `${head} of ${D.counted(model.tasks.length, "task", "tasks")}${within}${span}${
     first === "" ? "" : `: ${first}`

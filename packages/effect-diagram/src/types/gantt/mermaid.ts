@@ -4,7 +4,10 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../kit/Mermaid.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -25,8 +28,8 @@ type State = R.Mut<Settings> & {
   readonly named: Set<string>
 }
 
-const one = (text: string) => text.replace(/[\n\r]+/g, " ")
-const text = (v: Grammar.Values, key = "text") => String(v[key] ?? "").trim()
+const one = (text: string) => String.replace(text, /[\n\r]+/g, " ")
+const text = (v: Grammar.Values, key = "text") => String.trim(globalThis.String(v[key] ?? ""))
 
 const SETTINGS = ["dateFormat", "axisFormat", "tickInterval", "todayMarker", "weekday", "weekend"] as const
 const LISTS = ["includes", "excludes"] as const
@@ -34,21 +37,32 @@ const SETTINGS_AND_LISTS = /*#__PURE__*/ (() => [...SETTINGS, ...LISTS])()
 const FLAGS = ["inclusiveEndDates", "topAxis"] as const
 const TAGS = ["active", "done", "crit", "milestone", "vert"] as const
 const AFTER = /^after\s+([\d\w\- ]+)$/, UNTIL = /^until\s+([\d\w\- ]+)$/, SCRIPT = /^\s*(javascript|vbscript|data):/i
-const idsIn = (t: string) => t.split(" ").filter((s) => s !== "")
-const tagOf = (f: string | undefined) => TAGS.find((k) => k === f?.trim())
+const idsIn = (t: string) => Array.filter(String.split(t, " "), (s) => s !== "")
+const tagOf = (f: string | undefined) => {
+  if (f === undefined) return undefined
+  const t = String.trim(f)
+  return Option.getOrUndefined(Array.findFirst(TAGS, (k) => k === t))
+}
 
 const setting: Grammar.Pattern<State> = {
   pattern: "{kw}{text:Rest}",
   slots: { kw: { _tag: "Word", of: SETTINGS_AND_LISTS } },
   read: (s, v, cx) => {
-    const [kw, t] = [String(v["kw"]), text(v)]
-    const list = LISTS.find((k) => k === kw)
-    if (list !== undefined) {
-      s[list] = [...new Set([...(s[list] ?? []), ...t.toLowerCase().split(/[\s,]+/).filter((w) => w !== "")])]
+    const [kw, t] = [globalThis.String(v["kw"]), text(v)]
+    const own = Array.findFirst(LISTS, (k) => k === kw)
+    if (Option.isSome(own)) {
+      const list = own.value
+      s[list] = [
+        ...new Set([
+          ...(s[list] ?? []),
+          ...Array.filter(String.split(String.toLowerCase(t), /[\s,]+/), (w) => w !== "")
+        ])
+      ]
       return
     }
     if (kw === "weekday" || kw === "weekend") {
-      const day = weekdays.find((d) => d === t.toLowerCase())
+      const lower = String.toLowerCase(t)
+      const day = Option.getOrUndefined(Array.findFirst(weekdays, (d) => d === lower))
       if (day === undefined || (kw === "weekend" && day !== "friday" && day !== "saturday")) {
         return cx.fail(`${kw} ${t} is no day`)
       }
@@ -74,38 +88,53 @@ const flag: Grammar.Pattern<State> = {
 }
 
 const section = /*#__PURE__*/ R.rest<State>("section", (s, raw, cx) => {
-  const name = raw.trim()
+  const name = String.trim(raw)
   const base = R.dashSlug(name, "section")
   let id = base
-  for (let n = 2; s.sections.some((x) => x.id === id); n++) id = `${base}-${n}`
+  for (let n = 2; Array.some(s.sections, (x) => x.id === id); n++) id = `${base}-${n}`
   cx.track("sections", s.sections.push({ id, name }) - 1)
   s.section = id
 })
 
 const click = /*#__PURE__*/ R.rest<State>("click", (s, raw, cx) => {
-  const [, ids = "", how = ""] = /^(\S+)\s*(.*)$/.exec(raw.trim()) ?? []
+  const [, ids = "", how = ""] = /^(\S+)\s*(.*)$/.exec(String.trim(raw)) ?? []
   const [href, call] = [/^href\s+"([^"]*)"/.exec(how)?.[1], /^call\s+(.+)$/.exec(how)?.[1]]
-  for (const id of ids.split(",").map((i) => i.trim())) {
+  for (const id of Array.map(String.split(ids, ","), (i) => String.trim(i))) {
     const t = s.tasks[s.ids.indexOf(id)]
     if (t === undefined) R.warn(cx, `click names no task ${id}`)
     else if (href !== undefined) t.link = SCRIPT.test(href) ? "about:blank" : href
-    else if (call !== undefined) t.call = call.trim()
+    else if (call !== undefined) t.call = String.trim(call)
     else R.lossy(cx, `the click on ${id} is neither href nor call, and is not kept`)
     if (t !== undefined) s.named.add(id)
   }
 })
 
+/** A task's start (a date, or after other tasks) and its end (a date, a duration, or until other tasks). */
+const datesOf = (t: R.Mut<Task>, data: ReadonlyArray<string>) => {
+  const start = data.length >= 2 ? data[data.length - 2] ?? "" : undefined
+  const [after, end] = [start === undefined ? undefined : AFTER.exec(start)?.[1], data[data.length - 1] ?? ""]
+  const until = UNTIL.exec(end)?.[1]
+  if (after !== undefined) t.after = idsIn(after)
+  else if (start !== undefined) t.start = start
+  if (until !== undefined) t.until = idsIn(until)
+  else t.end = end
+}
+
 const taskLine = /*#__PURE__*/ R.stmt<State>((s, raw, cx) => {
-  const line = raw.trim()
-  const colon = line.indexOf(":")
-  if (colon < 0) {
-    return cx.fail(`"${line.slice(0, 60)}" is no setting and no task: a task is a name, a colon and its dates`)
+  const line = String.trim(raw)
+  const at = String.indexOf(line, ":")
+  if (Option.isNone(at)) {
+    return cx.fail(`"${String.slice(line, 0, 60)}" is no setting and no task: a task is a name, a colon and its dates`)
   }
-  const [name, fields] = [line.slice(0, colon).trim(), line.slice(colon + 1).split(/[#;]/)[0]?.split(",") ?? []]
+  const colon = at.value
+  const [name, fields] = [
+    String.trim(String.slice(line, 0, colon)),
+    String.split(String.split(String.slice(line, colon + 1), /[#;]/)[0], ",")
+  ]
   const t: R.Mut<Task> = { name }
   let n = 0
   for (let k = tagOf(fields[0]); k !== undefined; k = tagOf(fields[++n])) t[k] = true
-  const data = fields.slice(n).map((f) => f.trim())
+  const data = Array.map(fields.slice(n), (f) => String.trim(f))
   if (data.length === 0 || (data.length === 1 && data[0] === "")) {
     return cx.fail(`task "${name}" needs an end or a duration after the colon, such as 3d or 2014-01-09`)
   }
@@ -114,13 +143,7 @@ const taskLine = /*#__PURE__*/ R.stmt<State>((s, raw, cx) => {
   }
   if (data.length === 3) t.id = data[0] ?? ""
   s.ids.push(t.id ?? `task${++s.counted}`)
-  const start = data.length >= 2 ? data[data.length - 2] ?? "" : undefined
-  const [after, end] = [start === undefined ? undefined : AFTER.exec(start)?.[1], data[data.length - 1] ?? ""]
-  const until = UNTIL.exec(end)?.[1]
-  if (after !== undefined) t.after = idsIn(after)
-  else if (start !== undefined) t.start = start
-  if (until !== undefined) t.until = idsIn(until)
-  else t.end = end
+  datesOf(t, data)
   for (const id of [...(t.after ?? []), ...(t.until ?? [])]) s.named.add(id)
   if (s.section !== undefined) t.section = s.section
   s.tasks.push(t)
@@ -135,54 +158,58 @@ const known = (
 ) => {
   const near = (
     id: string
-  ) => (ids.has(id) ? id : Option.getOrUndefined(Problem.suggest(id, [...ids].filter((o) => o !== t.id))))
+  ) => (ids.has(id) ? id : Option.getOrUndefined(Problem.suggest(id, Array.filter([...ids], (o) => o !== t.id))))
   let out = t
   for (const f of ["after", "until"] as const) {
     const [list = [], path, { [f]: _, ...rest }] = [t[f], `${at}/${f}`, out]
-    const value = [...new Set(list.flatMap((id) => near(id) ?? []))]
+    const value = [...new Set(Array.filter(Array.map(list, (id) => near(id)), Predicate.isNotUndefined))]
     for (const [k, id] of list.entries()) {
       const fix = [{ op: "add" as const, path, value, description: `retargets ${id} to ${near(id)}, the nearest task` }]
       const message = `${f} names ${id}, which is no task, so it is dropped`
       const p = Problem.make("gantt/dropped-ref", `${path}/${k}`, message, { span })
       if (!ids.has(id)) say(near(id) === undefined ? p : { ...p, fix })
     }
-    const kept = list.filter((id) => ids.has(id))
+    const kept = Array.filter(list, (id) => ids.has(id))
     if (kept.length < list.length) out = kept.length > 0 ? { ...rest, [f]: kept } : rest
   }
   return out
 }
 
 const finish = (s: State, cx: Grammar.Context<State>): Gantt => {
-  const template = (s.dateFormat ?? "YYYY-MM-DD").trim()
-  const raw = s.tasks.map((t, i) => {
+  const template = String.trim(s.dateFormat ?? "YYYY-MM-DD")
+  const raw = Array.map(s.tasks, (t, i) => {
     const id = s.ids[i] ?? ""
-    const numbered = t.id === undefined && s.named.has(id) && !s.tasks.some((o) => o.id === id) ? { id } : {}
+    const numbered = t.id === undefined && s.named.has(id) && !Array.some(s.tasks, (o) => o.id === id) ? { id } : {}
     if (t.end === undefined || Dates.parse(t.end, template, 0) !== undefined || !Dates.DURATION.test(t.end)) {
       return { ...numbered, ...t }
     }
     const { end: _, ...rest } = t
     return { ...numbered, ...rest, duration: t.end }
   })
-  const [ids, keys] = [new Set(raw.flatMap((t) => t.id ?? [])), Part.keysOf(raw, { key: "tasks", id: "id" })]
-  const tasks = raw.map((t, i) =>
-    known(t, [Part.pointer(["tasks", keys[i] ?? ""]), s.spans[i] ?? cx.span], ids, cx.report)
+  const [ids, keys] = [
+    new Set(Array.filter(Array.map(raw, (t) => t.id), Predicate.isNotUndefined)),
+    Part.keysOf(raw, { key: "tasks", id: "id" })
+  ]
+  const tasks = Array.map(
+    raw,
+    (t, i) => known(t, [Part.pointer(["tasks", keys[i] ?? ""]), s.spans[i] ?? cx.span], ids, cx.report)
   )
   R.flushSpans(cx, "tasks", tasks, (_, i) => s.spans[i])
   const { tasks: _t, sections, section: _sec, ids: _ids, spans: _sp, counted: _c, named: _n, ...head } = s
   return { ...head, tasks, ...(sections.length > 0 ? { sections } : {}) }
 }
 
-const field = (t: string) => one(t).replace(/[,#;]/g, " ").trim()
+const field = (t: string) => String.trim(String.replace(one(t), /[,#;]/g, " "))
 
 const write = (m: Gantt, w: Grammar.Writer): void =>
   w.block("gantt", () => {
     for (const kw of SETTINGS) if (m[kw] !== undefined) w.line(`${kw} ${one(m[kw] ?? "")}`)
-    for (const kw of LISTS) if ((m[kw] ?? []).length > 0) w.line(`${kw} ${(m[kw] ?? []).join(" ")}`)
+    for (const kw of LISTS) if ((m[kw] ?? []).length > 0) w.line(`${kw} ${Array.join(m[kw] ?? [], " ")}`)
     for (const kw of FLAGS) if (m[kw] === true) w.line(kw)
     const keys = Part.keysOf(m.tasks, { key: "tasks", id: "id" })
-    const names = new Map((m.sections ?? []).map((s) => [s.id, s.name]))
+    const names = new Map(Array.map(m.sections ?? [], (s) => [s.id, s.name]))
     const written = new Set<string>()
-    m.tasks.forEach((t, i) => {
+    Array.forEach(m.tasks, (t, i) => {
       const name = t.section === undefined ? undefined : names.get(t.section)
       if (t.section !== m.tasks[i - 1]?.section && t.section !== undefined && name !== undefined) {
         w.line(`section ${one(name)}`)
@@ -190,13 +217,16 @@ const write = (m: Gantt, w: Grammar.Writer): void =>
       }
       const before = m.tasks[i - 1]?.id
       const from = t.after !== undefined
-        ? `after ${t.after.join(" ")}`
+        ? `after ${Array.join(t.after, " ")}`
         : t.start ?? (t.id !== undefined && before !== undefined ? `after ${before}` : undefined)
-      const parts = [...TAGS.filter((k) => t[k] === true), ...(t.id !== undefined && from !== undefined ? [t.id] : [])]
+      const parts = [
+        ...Array.filter(TAGS, (k) => t[k] === true),
+        ...(t.id !== undefined && from !== undefined ? [t.id] : [])
+      ]
       if (from !== undefined) parts.push(field(from))
-      parts.push(t.until !== undefined ? `until ${t.until.join(" ")}` : field(t.end ?? t.duration ?? "0d"))
-      w.line(`${one(t.name).replace(/:/g, " ")} :${parts.join(", ")}`)
-      if (t.link !== undefined) w.line(`click ${keys[i]} href "${t.link.replace(/"/g, "%22")}"`)
+      parts.push(t.until !== undefined ? `until ${Array.join(t.until, " ")}` : field(t.end ?? t.duration ?? "0d"))
+      w.line(`${String.replace(one(t.name), /:/g, " ")} :${Array.join(parts, ", ")}`)
+      if (t.link !== undefined) w.line(`click ${keys[i]} href "${String.replace(t.link, /"/g, "%22")}"`)
       if (t.call !== undefined) w.line(`click ${keys[i]} call ${one(t.call)}`)
     })
     for (const s of m.sections ?? []) if (!written.has(s.id)) w.line(`section ${one(s.name)}`)
@@ -204,10 +234,10 @@ const write = (m: Gantt, w: Grammar.Writer): void =>
 
 const readFront = (m: Gantt, path: string, value: unknown): Gantt | undefined => {
   if (path === "displayMode") return value === "compact" ? { ...m, compact: true } : m
-  if (!path.startsWith("config.gantt.")) return undefined
-  const key = path.slice(13)
+  if (!String.startsWith(path, "config.gantt.")) return undefined
+  const key = String.slice(path, 13)
   if ((key === "axisFormat" || key === "tickInterval") && typeof value === "string") return { [key]: value, ...m }
-  const weekday = weekdays.find((d) => d === value)
+  const weekday = Option.getOrUndefined(Array.findFirst(weekdays, (d) => d === value))
   if (key === "weekday" && weekday !== undefined) return { weekday, ...m }
   if (key === "topAxis" && value === true) return { ...m, topAxis: true }
   if (typeof value !== "number" || (key !== "barHeight" && key !== "barGap")) return undefined

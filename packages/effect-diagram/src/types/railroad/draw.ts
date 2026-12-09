@@ -14,11 +14,11 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { honorsNone } from "../../internal/kits/unhonored.ts"
-import { counted } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Node, Railroad } from "./model.ts"
@@ -399,7 +399,7 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
     ;[y, width] = [r.bottom + 20, Math.max(width, r.right)]
   }
   const box = { x: 0, y: 0, width, height: Math.max(0, y - 20) }
-  return Run.done(D.frameScene("railroad", m, context.measure, room, margin, box, marks, {
+  return Kernel.done(D.frameScene("railroad", m, context.measure, room, margin, box, marks, {
     title: model.title,
     description: model.description ?? describe(model),
     titleGap: 16,

@@ -9,11 +9,12 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
-import { counted, escape } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
+import { counted } from "../../internal/kits/describe.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -27,7 +28,10 @@ export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
   (model) => (model.rows.length === 0 ? Chart.warn("xychart/no-rows", "/rows", "the chart has no rows to draw") : []),
   (model) =>
     model.rows.flatMap((row) => {
-      const [n, at, [v, notes]] = [model.series.length, `/rows/${escape(row.label)}`, [row.values, row.notes]]
+      const [n, at, [v, notes]] = [model.series.length, `/rows/${JsonPointer.escapeToken(row.label)}`, [
+        row.values,
+        row.notes
+      ]]
       const past = v.length > n ? `${v.slice(n).join(", ")} are not drawn` : "the rest are drawn as gaps"
       return [
         ...(v.length === n
@@ -254,7 +258,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
       problems.push(
         Chart.problem(
           "omitted",
-          `/series/${escape(key)}`,
+          `/series/${JsonPointer.escapeToken(key)}`,
           `the ${s.kind} series ${s.title ?? key} has no value to draw`
         )
       )
@@ -262,10 +266,12 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
   })
   for (const row of model.rows) {
     if (!drawn.has(`rows/${row.label}`)) {
-      problems.push(Chart.problem("omitted", `/rows/${escape(row.label)}`, `${row.label} has no value to draw`))
+      problems.push(
+        Chart.problem("omitted", `/rows/${JsonPointer.escapeToken(row.label)}`, `${row.label} has no value to draw`)
+      )
     }
   }
-  return Run.done(Chart.finish({
+  return Kernel.done(Chart.finish({
     type: "xychart",
     width: placed.width,
     height: placed.height,

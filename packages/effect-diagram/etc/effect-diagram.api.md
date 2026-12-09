@@ -94,7 +94,7 @@ declare namespace Agent {
         refs,
         Requirements,
         guide,
-        check_2 as check,
+        check_3 as check,
         draw_2 as draw,
         edit,
         diff_2 as diff,
@@ -651,12 +651,20 @@ type Change<M> = {
 };
 
 // @public
-const check: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
+const check: <M, E>(schema: Schema.Codec<M, E>, input: unknown, options?: Checking) => Result.Result<M, Problem_2.DiagramError>;
+
+// @public
+const check_2: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => Result.Result<M, Problem_2.DiagramError>;
 
 // @public (undocumented)
-const check_2: (params: CheckParams) => Effect.Effect<CheckResult, never, Refs>;
+const check_3: (params: CheckParams) => Effect.Effect<CheckResult, never, Refs>;
+
+// @public
+interface Checking {
+    readonly budget?: Partial<Kernel_2.Limits> | undefined;
+}
 
 // @public (undocumented)
 const CheckParams: Schema.Struct<{
@@ -1072,7 +1080,14 @@ declare namespace Data {
         codec,
         detect,
         parse,
-        csv
+        csv,
+        Checking,
+        check,
+        Inspected,
+        problems,
+        inspect,
+        salvage,
+        quote
     }
 }
 
@@ -1083,7 +1098,14 @@ declare namespace Data_3 {
         codec,
         detect,
         parse,
-        csv
+        csv,
+        Checking,
+        check,
+        Inspected,
+        problems,
+        inspect,
+        salvage,
+        quote
     }
 }
 
@@ -1259,9 +1281,9 @@ declare namespace Diagram {
         Options,
         make_6 as make,
         isDiagram,
-        check,
-        problems,
-        salvage,
+        check_2 as check,
+        problems_2 as problems,
+        salvage_2 as salvage,
         describe,
         drawUnknown,
         atWidths,
@@ -1297,9 +1319,9 @@ declare namespace Diagram_5 {
         Options,
         make_6 as make,
         isDiagram,
-        check,
-        problems,
-        salvage,
+        check_2 as check,
+        problems_2 as problems,
+        salvage_2 as salvage,
         describe,
         drawUnknown,
         atWidths,
@@ -2232,6 +2254,9 @@ const Element_3: Schema.Struct<{
 
 // @public
 type ElementOf<M, K extends keyof M> = NonNullable<M[K]> extends ReadonlyArray<infer A> ? A : never;
+
+// @public
+const elementsOf: (model: unknown, collection: string) => ReadonlyArray<unknown>;
 
 // @public (undocumented)
 interface Ellipse extends Base {
@@ -3368,6 +3393,9 @@ declare namespace index {
     }
 }
 
+// @public
+const indexOf: (keyings: ReadonlyArray<Keying>, model: unknown, collection: string, id: string) => number;
+
 // @public (undocumented)
 interface Info extends M.Of<typeof _Model_12> {
 }
@@ -3396,6 +3424,17 @@ const Input_2: Schema.Union<readonly [Schema.Struct<{
 
 // @public (undocumented)
 type Input_2 = typeof Input_2.Type;
+
+// @public
+const inspect: <M, E>(schema: Schema.Codec<M, E>, input: unknown, options?: Checking & {
+    readonly reach?: number | undefined;
+}) => Result.Result<Inspected<M>, Problem_2.DiagramError>;
+
+// @public
+interface Inspected<M> {
+    readonly model: M | undefined;
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+}
 
 // @public
 const instructions = "Draw diagrams with effect-diagram:\n1. guide with a need picks a type (no diagram is an answer); guide with a type gives its JSON Schema, an example\nin the line form and the problem codes.\n2. Write the diagram as line-form text (like the example), Mermaid, or {type, model} JSON.\n3. check it. Mistakes come back as problems, never errors: each has `at` (an id-pointer such as\n/edges/a->b/to) and often a `fix` patch to send through edit.\n4. draw it as a png and look at it; `widths` shows how it re-forms in narrow rooms.\n5. edit with JSON Patch or line-form lines (one part per line, -key removes); send {ref} rather than the\nwhole diagram again, and keep `undo` to step back.";
@@ -3485,6 +3524,7 @@ const Kanban_2: Codec_2<Kanban, unknown, never, never> & Diagram_2.Members<Kanba
 declare namespace Kernel {
     export {
         Limits,
+        Over,
         Run_2 as Run,
         Budget,
         limits_2 as limits,
@@ -3494,6 +3534,7 @@ declare namespace Kernel {
         flatMap_2 as flatMap,
         map_2 as map,
         best_2 as best,
+        sliced,
         run,
         progress
     }
@@ -3502,6 +3543,7 @@ declare namespace Kernel {
 declare namespace Kernel_3 {
     export {
         Limits,
+        Over,
         Run_2 as Run,
         Budget,
         limits_2 as limits,
@@ -3511,6 +3553,7 @@ declare namespace Kernel_3 {
         flatMap_2 as flatMap,
         map_2 as map,
         best_2 as best,
+        sliced,
         run,
         progress
     }
@@ -3552,6 +3595,14 @@ interface Keying {
     // (undocumented)
     readonly key: string;
 }
+
+// @public
+const keyings: (catalog: Catalog) => ReadonlyArray<Keying & {
+    readonly id: string;
+}>;
+
+// @public
+const keysOf: (elements: ReadonlyArray<unknown>, keying: Keying) => Array<string>;
 
 // @public (undocumented)
 type Kind = "linear" | "log" | "time" | "band" | "point";
@@ -3653,6 +3704,7 @@ declare namespace Layout {
         Placed_2 as Placed,
         Spacing,
         Tag,
+        ruleAt,
         ReducerSettings,
         combiner,
         layered,
@@ -3687,6 +3739,7 @@ declare namespace Layout_3 {
         Placed_2 as Placed,
         Spacing,
         Tag,
+        ruleAt,
         ReducerSettings,
         combiner,
         layered,
@@ -4953,6 +5006,12 @@ interface Outline {
 const outline: (mark: Mark, segments?: number) => Outline;
 
 // @public
+interface Over {
+    readonly max: number;
+    readonly over: number;
+}
+
+// @public
 const over: (fg: string, bg: string, alpha?: number) => string;
 
 // @public (undocumented)
@@ -5105,6 +5164,7 @@ declare namespace Part {
     export {
         Catalog,
         Collection,
+        Keying,
         RefSite,
         Role_2 as Role,
         ValueField,
@@ -5116,7 +5176,6 @@ declare namespace Part {
         collection,
         ref,
         acyclic,
-        Keying,
         catalog,
         Ref,
         key,
@@ -5133,7 +5192,15 @@ declare namespace Part {
         Select,
         select,
         picks,
-        keyed
+        keyed,
+        keysOf,
+        tokensOf,
+        elementsOf,
+        indexOf,
+        keyings,
+        pointer,
+        tokens,
+        valueAt
     }
 }
 
@@ -5141,6 +5208,7 @@ declare namespace Part_4 {
     export {
         Catalog,
         Collection,
+        Keying,
         RefSite,
         Role_2 as Role,
         ValueField,
@@ -5152,7 +5220,6 @@ declare namespace Part_4 {
         collection,
         ref,
         acyclic,
-        Keying,
         catalog,
         Ref,
         key,
@@ -5169,7 +5236,15 @@ declare namespace Part_4 {
         Select,
         select,
         picks,
-        keyed
+        keyed,
+        keysOf,
+        tokensOf,
+        elementsOf,
+        indexOf,
+        keyings,
+        pointer,
+        tokens,
+        valueAt
     }
 }
 
@@ -5203,6 +5278,7 @@ declare namespace Patch {
         Operation,
         Patch_3 as Patch,
         same,
+        toJson,
         empty,
         combine,
         ReducerConcat,
@@ -5241,6 +5317,7 @@ declare namespace Patch_5 {
         Operation,
         Patch_3 as Patch,
         same,
+        toJson,
         empty,
         combine,
         ReducerConcat,
@@ -5415,6 +5492,9 @@ const pointAt: (outline: Outline, at: {
 };
 
 // @public
+const pointer: (tokens: ReadonlyArray<string | number>) => string;
+
+// @public
 const polyline: (points: ReadonlyArray<Point>) => Outline;
 
 // @public
@@ -5577,7 +5657,12 @@ declare namespace Problem_4 {
 }
 
 // @public
-const problems: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
+const problems: <M, E>(schema: Schema.Codec<M, E>, input: unknown, options?: Checking & {
+    readonly reach?: number | undefined;
+}) => Inspected<M>;
+
+// @public
+const problems_2: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => ReadonlyArray<Problem_2.Problem>;
 
@@ -5619,6 +5704,9 @@ const quality: (graph: Graph, placed: Placed_2) => {
     readonly area: number;
     readonly aspect: number;
 };
+
+// @public
+const quote: (s: string) => string;
 
 // @public (undocumented)
 interface Radar extends M.Of<typeof _Model_20> {
@@ -5998,6 +6086,9 @@ const Rule_4: Schema.Struct<{
 type Rule_4 = typeof Rule_4.Type;
 
 // @public
+const ruleAt: (index: number) => string;
+
+// @public
 interface Run {
     // (undocumented)
     readonly font: Font;
@@ -6031,7 +6122,14 @@ const safeBox: (frame: Frame_4) => Scene_4.Box;
 const safeImageHref: (href: string) => string | undefined;
 
 // @public
-const salvage: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
+const salvage: <M, E>(schema: Schema.Codec<M, E>, input: unknown, example: M, options?: Checking) => {
+    readonly model: M;
+    readonly applied: Patch_2.Patch;
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+};
+
+// @public
+const salvage_2: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => {
     readonly model: M;
@@ -6512,6 +6610,9 @@ const Slice: Schema.Struct<{
 
 // @public (undocumented)
 type Slice = typeof Slice.Type;
+
+// @public
+const sliced: <Out>(run: Plain_2.Run<Out>, limits: Plain_2.Limits) => Effect.Effect<Out, Plain_2.Over>;
 
 // @public
 type Slot = {
@@ -7466,7 +7567,16 @@ const toCss: (palette: Scene_4.Scene["palette"], scheme: Look_2.Scheme, prefix?:
 const toIdPointer: <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string) => string;
 
 // @public
+const toJson: (value: unknown) => Schema.Json;
+
+// @public
 const toJsonSchema: <M, E>(self: Diagram_3<M, E>) => JsonSchema.Document<"draft-2020-12">;
+
+// @public
+const tokens: (pointer: string) => Option_2.Option<Array<string>>;
+
+// @public
+const tokensOf: (keys: ReadonlyArray<string>) => Array<string | number>;
 
 // @public
 class TooLarge extends /*#__PURE__*/ TooLarge_base {
@@ -8953,6 +9063,9 @@ const UseCaseDiagram_2: Codec_2<UseCaseDiagram, unknown, never, never> & Diagram
 
 // @public
 const utc: (y: number, mo: number, d?: number, h?: number, mi?: number, s?: number, ms?: number) => number;
+
+// @public
+const valueAt: (model: unknown, path: ReadonlyArray<PropertyKey>) => unknown;
 
 // @public
 type ValueField = string | readonly [string, string];

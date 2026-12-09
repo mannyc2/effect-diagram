@@ -15,10 +15,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as Compose from "../../internal/layout/compose.ts"
 import { indexOf, sizes, targetIds } from "../../internal/layout/place.ts"
-import { counted } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Scene from "../../Scene.ts"
 import { drawingOf, DRAWS } from "../flowchart/drawing.ts"
@@ -131,7 +131,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       groups: nested.map((g) => (isLane(g.parent) ? { ...g, parent: undefined } : g)),
       previous: undefined
     }
-    const layout = (prev?: Prev): Run.Run<Layout.Placed> => {
+    const layout = (prev?: Prev): Kernel.Run<Layout.Placed> => {
       const nestedPrev = new Map<string, Scene.Point>()
       const keep = (id: string, p: string | undefined) => {
         const q = p !== undefined && !isLane(p) ? prev?.get(id) : undefined
@@ -140,7 +140,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       graph.nodes.forEach((n) => keep(n.id, n.group))
       nested.forEach((g) => keep(g.id, g.parent))
       const flat = nestedPrev.size > 0 ? { ...baseFlat, previous: nestedPrev } : baseFlat
-      return Run.flatMap(inner.run(flat, spacing), (placed) => {
+      return Kernel.flatMap(inner.run(flat, spacing), (placed) => {
         const [{ h, w }, G, units] = [sizes(flat, indexOf(flat)), placed.groups, new Array<Unit>()]
         graph.nodes.forEach((n, i) => {
           if (unitOf(n.group, n.id) !== n.id) return
@@ -184,7 +184,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
           groups: [],
           rules: [...graph.rules, ...ours]
         }
-        return Run.map(inner.run(pinned, spacing), (routed): Layout.Placed => {
+        return Kernel.map(inner.run(pinned, spacing), (routed): Layout.Placed => {
           let [lo, hi] = [Infinity, -Infinity]
           for (const r of routed.routes) {
             for (let i = tb ? 0 : 1; i < r.length; i += 2) [lo, hi] = [Math.min(lo, at(r, i)), Math.max(hi, at(r, i))]
@@ -224,7 +224,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
     const prev = graph.previous
     return prev === undefined
       ? layout()
-      : Run.flatMap(layout(), (fresh) => (isStill(graph, fresh, prev) ? Run.done(fresh) : layout(prev)))
+      : Kernel.flatMap(layout(), (fresh) => (isStill(graph, fresh, prev) ? Kernel.done(fresh) : layout(prev)))
   }
 })
 

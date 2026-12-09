@@ -4,19 +4,22 @@
  *
  * @since 1.0.0
  */
+import * as Predicate from "effect/Predicate"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../internal/formats/mermaid/index.ts"
-import { isRec } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Mermaid from "../../Mermaid.ts"
+import * as Problem from "../../Problem.ts"
 import { GitGraph as Type } from "./index.ts"
 import type { Branch, Commit, GitGraph } from "./model.ts"
 import { plan } from "./plan.ts"
 
 type Tok = readonly [string, string, boolean]
 const init = ({ front }: { readonly front: Readonly<Record<string, unknown>> }) => {
-  const name = ["config", "gitGraph", "mainBranchName"].reduce<unknown>((o, k) => (isRec(o) ? o[k] : undefined), front)
+  const name = ["config", "gitGraph", "mainBranchName"].reduce<unknown>(
+    (o, k) => (Predicate.isObject(o) ? o[k] : undefined),
+    front
+  )
   const main = typeof name === "string" && name.trim() !== "" ? name : "main"
   return {
     ...R.titled(),
@@ -234,7 +237,7 @@ export const grammar: Grammar.Grammar<GitGraph> = /*#__PURE__*/ (() =>
           s.current = s.branches.get(name) ?? fresh(name, s.branchesList)
           if (!s.branches.has(name)) {
             const message = `${kw} ${name} names no branch made before it, nor the main branch: Mermaid refuses it`
-            cx.report(problem("gitGraph/refused", "", message))
+            cx.report(Problem.make("gitGraph/refused", "", message))
           }
         }
       }

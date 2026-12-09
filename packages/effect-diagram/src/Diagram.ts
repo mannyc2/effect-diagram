@@ -22,14 +22,14 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as JsonSchema from "effect/JsonSchema"
+import * as Predicate from "effect/Predicate"
 import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import type * as Data from "./Data.ts"
+import * as Data from "./Data.ts"
 import * as Fit from "./Fit.ts"
 import type * as Drag from "./internal/board/dragTypes.ts"
-import * as Check from "./internal/model/check.ts"
-import * as Keys from "./internal/model/keys.ts"
+import { counted } from "./internal/kits/describe.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {
   type Any,
@@ -45,7 +45,6 @@ import {
 import { draw, measureFor } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Pipeline from "./internal/run/pipeline.ts"
-import * as Run from "./internal/run/run.ts"
 import * as Kernel from "./Kernel.ts"
 import * as Layout from "./Layout.ts"
 import * as Look from "./Look.ts"
@@ -125,7 +124,7 @@ export const make: {
   const catalog = Part.catalog(model)
   return Object.assign(self, base, {
     catalog,
-    collections: Keys.collsOf(catalog),
+    collections: Part.keyings(catalog),
     forms: options.forms ?? [],
     engines: options.engines ?? [],
     lint: options.lint ?? [],
@@ -141,7 +140,7 @@ export const check = <M, E>(self: Diagram<M, E>) =>
 (
   input: unknown,
   options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-): Result.Result<M, Problem.DiagramError> => Check.check(self, input, options?.budget)
+): Result.Result<M, Problem.DiagramError> => Data.check(self, input, options)
 
 /** Every problem in unknown input, warnings included; past `maxParts` it reports `too-large` and checks no further. */
 export const problems = <M, E>(self: Diagram<M, E>) =>
@@ -149,7 +148,7 @@ export const problems = <M, E>(self: Diagram<M, E>) =>
   input: unknown,
   options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
 ): ReadonlyArray<Problem.Problem> => {
-  const { model, problems: found } = Check.problems(self, input, options?.budget)
+  const { model, problems: found } = Data.problems(self, input, options)
   return model === undefined ? found : [...found, ...self.lint.flatMap((lint) => lint(model))]
 }
 
@@ -164,25 +163,25 @@ export const salvage =
     readonly model: M
     readonly applied: Patch.Patch
     readonly problems: ReadonlyArray<Problem.Problem>
-  } => Check.salvage(self, input, options?.budget, self.guide.example)
+  } => Data.salvage(self, input, self.guide.example, options)
 
 /** `useCases` as `use cases`. */
 const spoken = (name: string): string => name.replace(/(?<=[a-z])(?=[A-Z])/g, " ").toLowerCase()
 
 /** What `describe` says with no hook: the model's own `description`, else words from the catalog and the labels. */
-const said = (catalog: Part.Catalog, colls: ReadonlyArray<Keys.Coll>, name: string, model: unknown): string => {
-  const doc: Keys.Rec = Keys.isRec(model) ? model : {}
+const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: string, model: unknown): string => {
+  const doc: Readonly<Record<string, unknown>> = Predicate.isObject(model) ? model : {}
   if (typeof doc["description"] === "string") return doc["description"]
   const counts = colls.flatMap(({ key }) => {
-    const n = Keys.elementsOf(doc, key).length
+    const n = Part.elementsOf(doc, key).length
     const one = key.replace(/ies$/, "y").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "")
-    return n === 0 ? [] : [Keys.counted(n, spoken(one), spoken(key))]
+    return n === 0 ? [] : [counted(n, spoken(one), spoken(key))]
   })
   const lead = catalog.collections.find((c) => c.role === "node") ?? catalog.collections[0]
-  const elements = lead ? Keys.elementsOf(doc, lead.key) : []
-  const keys = lead ? Keys.keysOf(elements, colls.find((c) => c.key === lead.key) ?? lead) : []
+  const elements = lead ? Part.elementsOf(doc, lead.key) : []
+  const keys = lead ? Part.keysOf(elements, colls.find((c) => c.key === lead.key) ?? lead) : []
   const labels = keys.flatMap((id, i) => {
-    const label = lead?.label ? Keys.valueAt(elements[i], [lead.label]) : undefined
+    const label = lead?.label ? Part.valueAt(elements[i], [lead.label]) : undefined
     return typeof label === "string" && label !== "" ? [label] : id.startsWith("#") ? [] : [id]
   })
   const words = spoken(name)
@@ -201,7 +200,7 @@ const said = (catalog: Part.Catalog, colls: ReadonlyArray<Keys.Coll>, name: stri
  * the labels of the first four parts of its first node collection.
  */
 export const describe = <M, E>(self: Diagram<M, E>) => (model: M): string =>
-  self.describe === undefined || typeof Keys.valueAt(model, ["description"]) === "string"
+  self.describe === undefined || typeof Part.valueAt(model, ["description"]) === "string"
     ? said(self.catalog, self.collections, self.name, model)
     : self.describe(model)
 
@@ -244,9 +243,9 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
     const measure = yield* measureFor(rest.look ?? Look.standard)
     const engines = Object.values((yield* Layout.Engines).engines)
     const p = Pipeline.prepare(self, model, { ...rest, measure, engines })
-    const [units, fitted] = [Run.limits().maxUnits, new Map<number, Scene.Scene | undefined>()]
+    const [units, fitted] = [Kernel.limits().maxUnits, new Map<number, Scene.Scene | undefined>()]
     const same = p.previous === undefined && engines.every((e) => "run" in e) && Math.max(11, p.minText) === 12 &&
-      Run.limits(yield* Kernel.Budget).maxUnits >= units
+      Kernel.limits(yield* Kernel.Budget).maxUnits >= units
     const formAt = (w: number) =>
       fitted.set(w, Fit.run(p.draw, self.forms, model, p.authored, { width: w, context: p.context }).step(units))
         .get(w)?.fit.form ?? ""
@@ -274,6 +273,6 @@ export const toJsonSchema = <M, E>(self: Diagram<M, E>): JsonSchema.Document<"dr
  * says of a type named `network`.
  */
 export const network = (catalog: Part.Catalog): Drawing<unknown> => {
-  const colls = Keys.collsOf(catalog)
+  const colls = Part.keyings(catalog)
   return (model, context) => Network.draw(catalog, model, context, said(catalog, colls, "network", model))
 }

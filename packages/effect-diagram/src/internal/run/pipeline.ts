@@ -6,23 +6,25 @@
  * leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans, slices and the engines that wait; nothing here
  * loads Schema.
  */
+import * as JsonPointer from "effect/JsonPointer"
+import * as Predicate from "effect/Predicate"
 import * as Fit from "../../Fit.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import type * as Part from "../../Part.ts"
+import * as Patch from "../../Patch.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import { combine, withEngines } from "../layout/combine.ts"
 import * as Looks from "../look/look.ts"
 import * as Presets from "../look/presets.ts"
 import * as Style from "../look/style.ts"
-import * as Keys from "../model/keys.ts"
-import { problem } from "../model/problem.ts"
 import * as Lints from "../scene/lint.ts"
 import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
 import type * as Diagram from "./diagramTypes.ts"
-import * as Run from "./run.ts"
 
 /** What a draw takes, with its measure and the engines offered by name (`Layout.Engines`). */
 type Options = Diagram.DrawOptions & {
@@ -33,20 +35,28 @@ type Waiting = (engine: Layout.EffectEngine) => Layout.Engine
 type Prepared<M> = ReturnType<typeof prepare<M>>
 
 /** A model's `layout` field: its type's Schema has checked it, so an object there is settings. */
-const isSettings = (u: unknown): u is Layout.Settings => Keys.isRec(u)
+const isSettings = (u: unknown): u is Layout.Settings => Predicate.isObject(u)
 /** A model's `look` field, checked by its type's Schema as an override. */
-const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
+const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
+
+/** A model's lists as `Part.collection` keys them by default, by `id`, else by `from` and `to`: for a page with no catalog. */
+export const listsOf = (model: unknown): ReadonlyArray<Part.Keying> =>
+  Predicate.isObject(model)
+    ? Object.keys(model).flatMap((
+      key
+    ) => (Array.isArray(model[key]) ? [{ key, id: "id", ends: ["from", "to"] as const }] : []))
+    : []
 
 /**
  * The look's rules for one model: its styles, by the type's collections (a page with no catalog keys each list as
  * `Part.collection` does by default), and the model's own rules, by where a fix removes them.
  */
 const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine: Look.Override | undefined) => {
-  const colls = (self.collections ?? Keys.listsOf(model)).map((c) => ({ ...c, id: c.id ?? "id" }))
+  const colls = (self.collections ?? listsOf(model)).map((c) => ({ ...c, id: c.id ?? "id" }))
   const own = [
     ...(mine?.rules ?? []).map((r, i) => [r, `/look/rules/${i}`] as const),
     ...(mine?.types?.[self.name]?.rules ?? []).map(
-      (r, i) => [r, `/look/types/${Keys.escape(self.name)}/rules/${i}`] as const
+      (r, i) => [r, `/look/types/${JsonPointer.escapeToken(self.name)}/rules/${i}`] as const
     )
   ]
   return [Style.make(look, self.name, colls, self.derive?.(model) ?? model, self.styles?.(model)), own] as const
@@ -59,7 +69,7 @@ const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine:
  * places.
  */
 export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options, waiting?: Waiting) => {
-  const [own, theirs] = Keys.isRec(model) ? [model["layout"], model["look"]] : []
+  const [own, theirs] = Predicate.isObject(model) ? [model["layout"], model["look"]] : []
   const mine = isOverride(theirs) ? theirs : undefined
   const scoped = options.look?.types?.[self.name]?.rules
   const look = Looks.typeLook(Looks.merge(options.look ?? Presets.standard, mine), self.name)
@@ -114,15 +124,15 @@ export const waiting = (known: Array<Wanted>) => (engine: Layout.EffectEngine): 
   name: engine.name,
   honors: engine.honors,
   run: (graph, spacing) => {
-    const hit = known.find((w) => w.engine === engine && Keys.same(w.graph, graph) && Keys.same(w.spacing, spacing))
+    const hit = known.find((w) => w.engine === engine && Patch.same(w.graph, graph) && Patch.same(w.spacing, spacing))
     const wanted = hit ?? { engine, graph, spacing }
     if (!hit) known.push(wanted)
-    return Run.done(wanted.placed ?? blank(graph))
+    return Kernel.done(wanted.placed ?? blank(graph))
   }
 })
 
 /** The fitting run of a prepared draw. */
-export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Run.Run<Scene.Scene> =>
+export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Kernel.Run<Scene.Scene> =>
   withEngines(p.engines, () => Fit.run(p.draw, self.forms, model, p.authored, p))
 
 /**
@@ -176,8 +186,8 @@ const drawable = (s: Scene.Scene): Scene.Scene => {
 /** A mark left out: `omitted` at each part it draws or shows (the id a pointer token), naming its field. */
 const unseen = (m: Scene.Mark): Array<Problem.Problem> => {
   const message = `${m.id} is not drawn: its ${outside(m)} is out of SVG's range`
-  const at = (part = "") => part && `/${part.replace(/(?<=\/).*/s, Keys.escape)}`
-  return [m.part, ...m.parts ?? []].map((part) => problem("omitted", at(part), message))
+  const at = (part = "") => part && `/${part.replace(/(?<=\/).*/s, JsonPointer.escapeToken)}`
+  return [m.part, ...m.parts ?? []].map((part) => Problem.make("omitted", at(part), message))
 }
 
 /**
@@ -208,5 +218,5 @@ export const failed = (name: string, width: number | undefined, code: Problem.Co
   const said = why instanceof Error ? why.message : String(why)
   const message = `the ${name} drawing ${code === "omitted" ? "threw" : "ran past its units of work"}: ${said}`
   const scene = { ...Scenes.empty(width ?? 0, 0), type: name }
-  return { scene, problems: [problem(code, "", message, { severity: "error" })] }
+  return { scene, problems: [Problem.make(code, "", message, { severity: "error" })] }
 }

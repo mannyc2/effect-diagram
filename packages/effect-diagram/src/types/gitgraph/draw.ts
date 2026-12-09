@@ -22,10 +22,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import * as K from "../../internal/kits/order.ts"
-import { counted } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
@@ -189,7 +189,7 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   })
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
-  return Run.done(K.finish("gitGraph", context, size, [...behind, ...marks], model, desc, problems))
+  return Kernel.done(K.finish("gitGraph", context, size, [...behind, ...marks], model, desc, problems))
 }
 
 /** Alt text: the title, the counts, the branches, the merges. */

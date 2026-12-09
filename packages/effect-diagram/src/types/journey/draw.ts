@@ -21,10 +21,11 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as K from "../../internal/kits/order.ts"
-import { counted, keysOf, pointer } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
+import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
@@ -38,7 +39,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   const fonts = { name: K.fontOf(m, "body", { weight: 600 }), small: K.fontOf(m, "caption") }
   const [em, ts, sections, measure] = [fonts.name.size, model.tasks, model.sections ?? [], K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
-  const keys = keysOf(ts, { key: "tasks", id: "id" })
+  const keys = Part.keysOf(ts, { key: "tasks", id: "id" })
   const lineOf = (i: number) => `tasks/${keys[i]}`
   const chips = ts.map((t) => measure(String(t.score), fonts.small))
   const [cw, chh] = [Math.max(em, ...chips.map((c) => c.box.width)) + 2 * grid, K.lineHeight(fonts.small) + grid]
@@ -138,17 +139,17 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   }
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
-  return Run.done(K.finish("journey", context, size, [...behind, ...marks], model, desc, problems))
+  return Kernel.done(K.finish("journey", context, size, [...behind, ...marks], model, desc, problems))
 }
 
 /** A section with no tasks, and a score outside 1 to 5 (drawn at the nearer end). */
 const lint = (model: Journey): ReadonlyArray<Problem.Problem> => {
-  const keys = keysOf(model.tasks, { key: "tasks", id: "id" })
+  const keys = Part.keysOf(model.tasks, { key: "tasks", id: "id" })
   return [
     ...K.unused(model.sections, model.tasks),
     ...model.tasks.flatMap((t, i) => {
       if (t.score >= 1 && t.score <= 5) return []
-      const at = pointer(["tasks", keys[i] ?? String(i), "score"])
+      const at = Part.pointer(["tasks", keys[i] ?? String(i), "score"])
       const fix = [{ op: "replace" as const, path: at, value: t.score < 1 ? 1 : 5 }]
       return [K.problem("journey/score", at, `${t.name} scores ${t.score}, outside 1 to 5`, { fix })]
     })

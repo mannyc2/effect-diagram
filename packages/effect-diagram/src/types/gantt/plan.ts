@@ -7,9 +7,8 @@
  * - Excluded days push an end reached by a duration out day by day; the bar is drawn to where it was to end.
  * - Today is the model's `today`, else the earliest start written, else the epoch. No clock is read.
  */
-import { keysOf, pointer } from "../../internal/model/keys.ts"
-import { problem, removable } from "../../internal/model/problem.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import { DAY } from "../../Time.ts"
 import * as Dates from "./dates.ts"
 import type { Gantt, Task } from "./model.ts"
@@ -39,8 +38,8 @@ const hasRefs = (refs: ReadonlyArray<string> | undefined): refs is ReadonlyArray
 
 const compute = (model: Gantt): Plan => {
   const [tasks, template] = [model.tasks, (model.dateFormat ?? "YYYY-MM-DD").trim()]
-  const keys = keysOf(tasks, { key: "tasks", id: "id" })
-  const at = (i: number, ...rest: ReadonlyArray<string>) => pointer(["tasks", keys[i] ?? String(i), ...rest])
+  const keys = Part.keysOf(tasks, { key: "tasks", id: "id" })
+  const at = (i: number, ...rest: ReadonlyArray<string>) => Part.pointer(["tasks", keys[i] ?? String(i), ...rest])
   const problems: Array<Problem.Problem> = []
   let work = 0
   const read = (
@@ -49,7 +48,7 @@ const compute = (model: Gantt): Plan => {
   ) => ((work += text.length + template.length), Dates.parse(text.trim(), template, ref))
   const dated = (text: string, ref: number) => read(text, ref) ?? Dates.loose(text)
   const bad = (path: string, what: string, tail = "") =>
-    problem("gantt/date", path, `${what} is no date in the "${template}" format${tail}`, {
+    Problem.make("gantt/date", path, `${what} is no date in the "${template}" format${tail}`, {
       expected: template
     })
   const given = model.today === undefined ? undefined : read(model.today, 0)
@@ -99,7 +98,7 @@ const compute = (model: Gantt): Plan => {
     if (t.duration === undefined) {
       const fix = [{ op: "add" as const, path: at(i, "duration"), value: "1d", description: "gives it one day" }]
       note(
-        problem("gantt/no-end", at(i), `task ${keys[i]} has no end, duration or until; it ends where it starts`, {
+        Problem.make("gantt/no-end", at(i), `task ${keys[i]} has no end, duration or until; it ends where it starts`, {
           fix
         })
       )
@@ -120,7 +119,7 @@ const compute = (model: Gantt): Plan => {
       if (invalid && ++pushed > PUSH_LIMIT) {
         const fix = [{ op: "remove" as const, path: "/excludes" }]
         return void note(
-          problem(
+          Problem.make(
             "gantt/excluded-always",
             at(i),
             `every day after task ${keys[i]} starts is excluded, so it never ends`,
@@ -148,7 +147,7 @@ const compute = (model: Gantt): Plan => {
   if (work > WORK_LIMIT) {
     const message =
       `the chart takes more than ${WORK_LIMIT} units of work to schedule; the tasks left are drawn unscheduled`
-    problems.push(problem("gantt/too-much-work", "/tasks", message))
+    problems.push(Problem.make("gantt/too-much-work", "/tasks", message))
   }
   tasks.forEach((t, i) => {
     if (start[i] !== undefined && end[i] !== undefined) return
@@ -157,7 +156,7 @@ const compute = (model: Gantt): Plan => {
       : hasRefs(t.until)
       ? "ends at a task that never starts"
       : "has no start"
-    problems.push(problem("gantt/never-starts", at(i), `task ${keys[i]} ${why}; it is drawn unscheduled`))
+    problems.push(Problem.make("gantt/never-starts", at(i), `task ${keys[i]} ${why}; it is drawn unscheduled`))
   })
   const planned = tasks.map((_, i) => ({ start: start[i], end: end[i], shownEnd: shown[i] }))
   return { keys, template, today, problems, tasks: planned }
@@ -169,18 +168,19 @@ export const TICK_INTERVAL = /^([1-9]\d*)(millisecond|second|minute|hour|day|wee
 export const lint = (model: Gantt): ReadonlyArray<Problem.Problem> => {
   const p = plan(model)
   const out = [...p.problems]
-  const drop = (code: Problem.Problem["code"], at: string, message: string) => out.push(removable(code, at, message))
-  if (model.tasks.length === 0) out.push(problem("gantt/no-tasks", "/tasks", "the chart has no tasks"))
+  const drop = (code: Problem.Problem["code"], at: string, message: string) =>
+    out.push(Problem.removable(code, at, message))
+  if (model.tasks.length === 0) out.push(Problem.make("gantt/no-tasks", "/tasks", "the chart has no tasks"))
   model.tasks.forEach((t, i) => {
-    const [at, q] = [pointer(["tasks", p.keys[i] ?? String(i)]), p.tasks[i]]
+    const [at, q] = [Part.pointer(["tasks", p.keys[i] ?? String(i)]), p.tasks[i]]
     const task = `task ${p.keys[i]}`
-    if (t.name.trim() === "") out.push(problem("gantt/no-name", `${at}/name`, `${task} has no name`))
+    if (t.name.trim() === "") out.push(Problem.make("gantt/no-name", `${at}/name`, `${task} has no name`))
     if (q?.start !== undefined && q.end !== undefined && q.end < q.start) {
-      out.push(problem("gantt/backwards", at, `${task} ends before it starts`))
+      out.push(Problem.make("gantt/backwards", at, `${task} ends before it starts`))
     }
     if (t.vert === true && t.milestone === true) {
       out.push(
-        problem("gantt/vert-milestone", at, `${task} is a line down the chart and a milestone; drawn as the line`)
+        Problem.make("gantt/vert-milestone", at, `${task} is a line down the chart and a milestone; drawn as the line`)
       )
     }
     if (t.start !== undefined && hasRefs(t.after)) {

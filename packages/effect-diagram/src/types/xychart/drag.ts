@@ -4,9 +4,9 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
 import type * as Drag from "../../Drag.ts"
 import { clamp, roundAt, valueSpec } from "../../internal/board/dragGen.ts"
-import { escape } from "../../internal/model/keys.ts"
 import type { XyChart } from "./model.ts"
 
 const LARGEST = 1e300
@@ -32,7 +32,7 @@ export const drag: Drag.Override<XyChart> = (generated, model, part) => {
     : Math.abs(clamp(v0, -LARGEST, LARGEST)) / 10
   const step = Math.min(fixed ? (max - min) / 2 : 1e299, Math.max(1e-6, raw >= 0.05 ? roundAt(raw, 100) : raw || 1))
   return valueSpec(
-    [{ path: `/rows/${escape(row.label)}/values/0`, value: v0, min, max, step }],
+    [{ path: `/rows/${JsonPointer.escapeToken(row.label)}/values/0`, value: v0, min, max, step }],
     ([shown = v0]) => `Set ${row.label} to ${shown}`,
     { precision: step < 0.05 ? 1e6 : 100 }
   )

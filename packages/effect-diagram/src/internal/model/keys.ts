@@ -16,10 +16,8 @@ import type * as Part from "./partTypes.ts"
 export const errorMessage = (u: unknown): string => (u instanceof Error ? u.message : globalThis.String(u))
 
 /** A collection as plain code needs it: its key, its id field, and an edge's two end fields when it has both. */
-export interface Coll {
-  readonly key: string
+export interface Coll extends Part.Keying {
   readonly id: string
-  readonly ends?: readonly [from: string, to: string] | undefined
 }
 
 export type Rec = { readonly [key: string]: unknown }
@@ -106,19 +104,13 @@ export const collsOf = (catalog: Part.Catalog): Colls => {
   return out
 }
 
-/** A list as `Part.collection` keys it by default: by `id`, else by its `from` and `to`. */
-export const list = (key: string): Coll => ({ key, id: "id", ends: ["from", "to"] })
-
-/** A model's lists as `Part.collection` keys them by default, for a page with no catalog. */
-export const listsOf = (model: unknown): Colls =>
-  isRec(model) ? Array.flatMap(Record.keys(model), (key) => (Array.isArray(model[key]) ? [list(key)] : [])) : []
-
 /** Each element's key: its id; else `from->to` when both ends are set (`#2` for a repeat); else `#index`. */
-export const keysOf = (elements: ReadonlyArray<unknown>, coll: Coll): Array<string> => {
+export const keysOf = (elements: ReadonlyArray<unknown>, coll: Part.Keying): Array<string> => {
   const seen = new Map<string, number>()
+  const field = coll.id ?? "id"
   return Array.map(elements, (e, i) => {
     const r = isRec(e) ? e : undefined
-    const id = r?.[coll.id]
+    const id = r?.[field]
     if (typeof id === "string") return id
     const from = coll.ends && r?.[coll.ends[0]]
     const to = coll.ends && r?.[coll.ends[1]]
@@ -258,16 +250,8 @@ const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Arra
 export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> =>
   isRec(doc) && Array.isArray(doc[key]) ? doc[key] : []
 
-/**
- * A count and the word for what it counts, the one for 1 and the other for any other number, both given as ICU plural
- * messages give them, so no plural is made from its singular: `counted(1, "section", "sections")` is "1 section",
- * `counted(0, "category", "categories")` "0 categories". Each type's `describe` counts with it, as the catalog's
- * words do.
- */
-export const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
-
 /** The index of part `id` in collection `key`, -1 when there is none. */
-export const indexOf = (colls: ReadonlyArray<Coll>, doc: unknown, key: string, id: string): number =>
+export const indexOf = (colls: ReadonlyArray<Part.Keying>, doc: unknown, key: string, id: string): number =>
   Option.match(Array.findFirst(colls, (c) => c.key === key), {
     onNone: () => -1,
     onSome: (coll) => keysOf(elementsOf(doc, key), coll).indexOf(id)
@@ -370,36 +354,6 @@ export const picks = (selector: Selector, type: string, collection: string, key:
   return Array.every(Record.toEntries(selector.where ?? {}), ([field, test]) => passes(child(element, field), test))
 }
 
-/** A part as a layout rule names it: its collection, its key, its element, and its name in the drawing (`tasks/a`). */
-export type Named = readonly [collection: string, key: string, element: unknown, name: string]
-
-const names = (id: string, [c, k, , n]: Named) => id === n || id === k || id === `${c}/${k}`
-
-/**
- * What an id names: the parts it names in the first collection where it names one, by key, `collection/key` or name
- * (a section drawn in runs is each run), else itself, a name the drawing may have of its own (`plot`).
- */
-export const named = (id: string, parts: ReadonlyArray<Named>): Array<string> =>
-  Option.match(Array.findFirst(parts, (p) => names(id, p)), {
-    onNone: () => [id],
-    onSome: (first) => Array.flatMap(parts, (p) => (p[0] === first[0] && names(id, p) ? [p[3]] : []))
-  })
-
-const isIds = (u: ReadonlyArray<string> | Selector): u is ReadonlyArray<string> => Array.isArray(u)
-
-/** A layout rule's targets as names in the drawing, once each: what each id names, or each part a selector picks. */
-export const targetsOf = (
-  targets: ReadonlyArray<string> | Selector,
-  parts: ReadonlyArray<Named>,
-  type: string
-): Array<string> => [
-  ...new Set(
-    isIds(targets)
-      ? Array.flatMap(targets, (id) => named(id, parts))
-      : Array.flatMap(parts, ([c, k, e, n]) => (picks(targets, type, c, k, e) ? [n] : []))
-  )
-]
-
 /** The parts a selector picks in a model, in model order. */
 export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: Selector, type: string) =>
   Array.flatMap(colls, (coll) => {
@@ -436,13 +390,6 @@ export const distance = (a: string, b: string, cap = Infinity): number => {
 
 /** How far a suggestion for `name` may be: a third of its length, at least one edit (the reach of rustc's). */
 const reachOf = (name: string): number => Math.max(1, Math.floor(name.length / 3))
-
-/**
- * `near` when it is within `most` edits of `name`, by default its reach, else undefined: a far name is a guess, not a
- * fix.
- */
-export const inReach = (name: string, near: string | undefined, most = reachOf(name)) =>
-  near !== undefined && distance(name, near, most) <= most ? near : undefined
 
 /** The nearest candidate by edit distance, ties to the first; `avoid` loses ties; undefined when none within `cap`. */
 export const nearest = (

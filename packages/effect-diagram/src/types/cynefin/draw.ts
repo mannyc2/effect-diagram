@@ -19,10 +19,9 @@ import type * as Fit from "../../Fit.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { nudge } from "../../internal/kits/unhonored.ts"
 import * as Dodge from "../../internal/layout/dodge.ts"
-import { problem } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Kernel from "../../Kernel.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Cynefin } from "./model.ts"
@@ -117,7 +116,7 @@ const kit = (model: Cynefin, context: Diagram.Context, wrap: number) => {
     const list = shown.map((i) => words(`items/${i.id}`, `items/${i.id}`, i.text))
     for (const i of items.slice(list.length)) {
       const message = `Confusion shows ${MOST} of its ${items.length} items: ${i.id} is counted, not written`
-      problems.push(problem("omitted", `/items/${i.id}`, message))
+      problems.push(Problem.make("omitted", `/items/${i.id}`, message))
     }
     if (list.length < items.length) list.push(words(`more.${name}`, undefined, `+${items.length - MOST} more`, true))
     const title = context.measure({ text: META[name][0], font: f.head })
@@ -263,7 +262,7 @@ const moves = (g: Layout): Array<Scene.Mark> => {
     while (i <= 48 && inside(from, point(i / 48))) i++
     if (from === to || i > 48) {
       const message = `The move ${v.id} has no line: it starts and ends in one domain`
-      k.problems.push(problem("omitted", `/${part}`, message))
+      k.problems.push(Problem.make("omitted", `/${part}`, message))
       continue
     }
     const t0 = cross(from, i, true)
@@ -297,7 +296,7 @@ const moves = (g: Layout): Array<Scene.Mark> => {
     const [[x, y], least] = Dodge.cheapest(spots, over, [0, 0] as const)
     if (least > 0) {
       const message = `The words of the move ${v.id} lie over other words`
-      k.problems.push(problem("overlap", `/${part}/label`, message))
+      k.problems.push(Problem.make("overlap", `/${part}/label`, message))
     }
     const pill: D.Box = [x - bw / 2, y - bh / 2, bw, bh]
     const edge = { fill: "canvas", stroke: "edge", strokeWidth: k.m.stroke.border }
@@ -325,7 +324,7 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
   const b = moved.marks === marks ? { x: 0, y: 0, width: g.w, height: g.h } : Outlines.bounds(moved.marks)
   const [x0, y0] = [Math.min(0, b.x), Math.min(0, b.y)]
   const box = { x: x0, y: y0, width: Math.max(g.w, b.x + b.width) - x0, height: Math.max(g.h, b.y + b.height) - y0 }
-  return Run.done(D.frameScene("cynefin", m, context.measure, room, margin, box, moved.marks, {
+  return Kernel.done(D.frameScene("cynefin", m, context.measure, room, margin, box, moved.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     titleGap: 16,

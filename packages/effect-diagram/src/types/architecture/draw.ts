@@ -19,18 +19,19 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
+import { targetsOf } from "../../internal/kits/targets.ts"
 import * as Compose from "../../internal/layout/compose.ts"
-import { counted, keysOf, list, targetsOf } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type { ArchitectureDiagram } from "./model.ts"
 
-const EDGES = /*#__PURE__*/ list("edges")
+const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 const ICON = 48
 // dprint-ignore: a table, the glyphs on a 24 px grid; `shapes` sets each in a square, inset by a seventh
 const GLYPHS: Readonly<Record<string, string>> = {
@@ -77,7 +78,7 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
   const icon = (name: string | undefined, at: string): string | undefined => {
     if (name !== undefined && Object.hasOwn(own, `icon-${name}`)) return `icon-${name}`
     if (name === undefined || Object.hasOwn(context.look.shapes, name)) return name
-    problems.push(problem("unknown-shape", at, `the icon ${name} is not in the look; a card`))
+    problems.push(Problem.make("unknown-shape", at, `the icon ${name} is not in the look; a card`))
     return "icon-card"
   }
   const parts = new Map<string, { readonly key: string; readonly group?: string | undefined }>()
@@ -96,13 +97,15 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
     parts.set(j.id, part)
     nodes.push({ ...part, label: "", shape: "icon-dot", figure: [ICON, ICON] })
   }
-  const keys = keysOf(model.edges, EDGES)
+  const keys = Part.keysOf(model.edges, EDGES)
   const ports: Array<Layout.Rule> = []
   const edges = model.edges.flatMap((e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${keys[i] ?? ""}`
     const [a, b] = [parts.get(e.from), parts.get(e.to)]
     if (a === undefined || b === undefined) {
-      problems.push(problem("omitted", `/${key}`, `the edge's end ${a === undefined ? e.from : e.to} is no service`))
+      problems.push(
+        Problem.make("omitted", `/${key}`, `the edge's end ${a === undefined ? e.from : e.to} is no service`)
+      )
       return []
     }
     ports.push({ _tag: "Port", lines: [key], end: "from", side: e.fromSide })
@@ -191,7 +194,7 @@ const corners = (q: ReadonlyArray<number>) => {
  * dense diagram's cells can cross a part in their way, and the reader would take the part for a stop on the line.
  */
 const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene => {
-  const keys = keysOf(model.edges, EDGES)
+  const keys = Part.keysOf(model.edges, EDGES)
   const ends = new Map<string, readonly [string, string]>(
     model.edges.map((e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]])
   )
@@ -228,7 +231,7 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
         continue
       }
       const message = `the line ${line.part} runs through ${part}, which it does not join`
-      said.push(problem("overlap", `/${line.part}`, message, { related: [part] }))
+      said.push(Problem.make("overlap", `/${line.part}`, message, { related: [part] }))
     }
   }
   return said.length === 0 ? scene : { ...scene, fit: { ...scene.fit, problems: [...scene.fit.problems, ...said] } }
@@ -238,7 +241,7 @@ const v = (q: ReadonlyArray<number>, i: number): number => q[i] ?? 0
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<ArchitectureDiagram> = {
   name: "architecture",
-  drawing: (model, context) => Run.map(drawing(model, context), (scene) => through(model, scene)),
+  drawing: (model, context) => Kernel.map(drawing(model, context), (scene) => through(model, scene)),
   forms,
   engines,
   draws: /*#__PURE__*/ Kit.DRAWS.concat("icon"),

@@ -8,14 +8,14 @@
  *
  * @since 1.0.0
  */
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
-import { isRec, keysOf, list, pointer, type Rec, tokensOf } from "../../internal/model/keys.ts"
-import { problem, removable } from "../../internal/model/problem.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 
 /** The steps as plain code keys them: an id, else `from->to`, else the index. */
-const STEPS = /*#__PURE__*/ list("steps")
+const STEPS: Part.Keying = { key: "steps", ends: ["from", "to"] }
 
 /** The kinds of block, and the branch each block that has parts takes. */
 export const BLOCKS = /*#__PURE__*/ new Set<unknown>(["loop", "alt", "opt", "par", "critical", "break", "rect"])
@@ -26,18 +26,20 @@ interface Frame {
   readonly entry: Map<string, number>
   readonly exits: Array<Map<string, number>>
 }
+/** An object as the raw model holds one. */
+type Rec = { readonly [key: string]: unknown }
 const str = (u: unknown): string => (typeof u === "string" ? u : "")
 const recAt = (list: ReadonlyArray<unknown>, i: number | undefined): Rec | undefined =>
-  i !== undefined && isRec(list[i]) ? list[i] : undefined
+  i !== undefined && Predicate.isObject(list[i]) ? list[i] : undefined
 
 /** Blocks hold the steps right after them, branches sit in the block that takes them, bars end only once begun. */
 export const steps = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
-  const raw = isRec(input) ? input["steps"] : undefined
+  const raw = Predicate.isObject(input) ? input["steps"] : undefined
   const list: ReadonlyArray<unknown> = Array.isArray(raw) ? raw : []
-  const tokens = tokensOf(keysOf(list, STEPS))
-  const stepIds = new Set(list.flatMap((s) => (isRec(s) && typeof s["id"] === "string" ? [s["id"]] : [])))
+  const tokens = Part.tokensOf(Part.keysOf(list, STEPS))
+  const stepIds = new Set(list.flatMap((s) => (Predicate.isObject(s) && typeof s["id"] === "string" ? [s["id"]] : [])))
   const issues: Array<Schema.FilterIssue> = []
-  const at = (i: number, field: string) => pointer(["steps", tokens[i] ?? i, field])
+  const at = (i: number, field: string) => Part.pointer(["steps", tokens[i] ?? i, field])
   const fail = (i: number, field: string, code: string, message: string, fix?: Array<unknown>) =>
     issues.push({
       path: ["steps", i, field],
@@ -61,7 +63,7 @@ export const steps = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
     }
   }
   list.forEach((s, i) => {
-    if (!isRec(s)) return
+    if (!Predicate.isObject(s)) return
     const [type, id] = [s["type"], s["id"]]
     const isBranch = BRANCHES.has(type)
     const within = typeof s["in"] === "string" ? s["in"] : undefined
@@ -154,19 +156,19 @@ export const lint = (
 ): ReadonlyArray<Problem.Problem> => {
   const out: Array<Problem.Problem> = []
   if (model.participants.length === 0) {
-    out.push(problem("sequence/no-participants", "/participants", "the diagram has no participants"))
+    out.push(Problem.make("sequence/no-participants", "/participants", "the diagram has no participants"))
   }
-  const tokens = tokensOf(keysOf(model.steps, STEPS))
+  const tokens = Part.tokensOf(Part.keysOf(model.steps, STEPS))
   model.steps.forEach((s, i) => {
-    if (!isRec(s)) return
-    const at = (field: string) => pointer(["steps", tokens[i] ?? i, field])
+    if (!Predicate.isObject(s)) return
+    const at = (field: string) => Part.pointer(["steps", tokens[i] ?? i, field])
     if (s["over"] === true && s["type"] !== "par") {
       const message = `only a par runs its parts over each other; over on a ${str(s["type"])} is ignored`
-      out.push(removable("sequence/over-without-par", at("over"), message))
+      out.push(Problem.removable("sequence/over-without-par", at("over"), message))
     }
     if (s["type"] === "message" && s["destroy"] !== undefined && s["from"] === s["to"]) {
       const message = `${str(s["from"])} ends its own life in a message to itself`
-      out.push(problem("sequence/destroyed-by-itself", at("destroy"), message))
+      out.push(Problem.make("sequence/destroyed-by-itself", at("destroy"), message))
     }
   })
   return out

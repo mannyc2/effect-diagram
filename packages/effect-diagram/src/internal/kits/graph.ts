@@ -8,9 +8,10 @@
  * tinted boxes with captions. Edge labels go inline, or as numbered notes under the drawing. Layout problems are
  * deduplicated by code and `at`. Schema-free.
  */
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import * as Compose from "../layout/compose.ts"
@@ -18,13 +19,11 @@ import { meets as hits } from "../layout/dodge.ts"
 import { flowOrder } from "../layout/graphOps.ts"
 import * as Pick from "../layout/pick.ts"
 import { NATIVE_SHAPES } from "../look/presets.ts"
-import * as Keys from "../model/keys.ts"
-import { problem, removable } from "../model/problem.ts"
 import type * as Diagram from "../run/diagramTypes.ts"
-import * as Run from "../run/run.ts"
 import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
 import * as D from "./draw.ts"
+import * as Targets from "./targets.ts"
 
 /** A part to draw: its key (`nodes/review`), its id, and the model element, for selectors and look rules. */
 interface Part {
@@ -340,8 +339,8 @@ const expandRules = (
 ) => {
   const { settings } = context
   const all = [...spec.nodes, ...spec.edges, ...spec.groups].map((p) => [coll(p.key), p.id, p.element, p.key] as const)
-  const keyOf = (id: string) => Keys.named(id, all)[0] ?? id
-  const targets = (t: Layout.Targets): Array<string> => Keys.targetsOf(t, all, spec.type)
+  const keyOf = (id: string) => Targets.named(id, all)[0] ?? id
+  const targets = (t: Layout.Targets): Array<string> => Targets.targetsOf(t, all, spec.type)
   const authored = (settings.rules ?? []).filter((r) => !STACKED.includes(r))
   const picked = Pick.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Compose.layered)
   const pinned = new Set(authored.flatMap((r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
@@ -447,7 +446,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const pathOf = (shape: string) => ownPath(shape) ?? "M0 0L1 0L1 1L0 1Z"
   const unit = (shape: string) => once(PARSED, pathOf(shape), parse)
   const problems: Array<Problem.Problem> = [...(spec.problems ?? [])]
-  const say = (code: Problem.Code, at: string, message: string) => problems.push(problem(code, `/${at}`, message))
+  const say = (code: Problem.Code, at: string, message: string) => problems.push(Problem.make(code, `/${at}`, message))
 
   const fitOf = (shape: string) => once(FITS, pathOf(shape), () => sizeOf(unit(shape)))
   // A look rule's shape over the type's.
@@ -998,7 +997,7 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   }
   const form = (r: Layout.Rule | undefined) => r !== undefined && p.ruleAt.get(r) === -1
   const warn = (at: string, message: string): Problem.Problem =>
-    /\/\d+$/.test(at) ? removable("unmet", at, message) : problem("unmet", at, message)
+    /\/\d+$/.test(at) ? Problem.removable("unmet", at, message) : Problem.make("unmet", at, message)
   const unmet = placed.unmet.flatMap((
     r
   ) => (form(r) ? [] : [warn(ruleAt(r), `the engine could not meet a ${r._tag} rule`)]))
@@ -1049,10 +1048,10 @@ export const draw = (
   context: Diagram.Context,
   arrange?: (p: Prepared) => Arranged,
   prepared?: Prepared
-): Run.Run<Scene.Scene> => {
+): Kernel.Run<Scene.Scene> => {
   const first = prepared ?? prepare(spec, context)
   const p = arrange === undefined ? first : arranged(first, arrange(first))
-  return Run.map(p.picked.engine.run(p.graph, p.spacing), (placed) => {
+  return Kernel.map(p.picked.engine.run(p.graph, p.spacing), (placed) => {
     const at = place(p, placed)
     const c: Canvas = { marks: [], late: [], blocked: [] }
     paintGroupsAndLines(p, at, c)

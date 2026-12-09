@@ -19,10 +19,11 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as K from "../../internal/kits/order.ts"
-import { counted, keysOf, pointer } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
+import * as Part from "../../Part.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
 import type { Card, Kanban } from "./model.ts"
@@ -40,7 +41,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const fonts = { head: K.fontOf(m, "body", { weight: 600 }), card: K.fontOf(m, "body"), meta: K.fontOf(m, "caption") }
   const [em, cols, cards, measure] = [fonts.head.size, model.columns, model.cards, K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
-  const keys = keysOf(cards, { key: "cards", id: "id" })
+  const keys = Part.keysOf(cards, { key: "cards", id: "id" })
   const W = stacked && room !== undefined
     ? Math.max(6 * em, Math.min(2 * m.label.wrap * em, room - 2 * (margin + grid + px)))
     : 12 * em
@@ -57,7 +58,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     const one = parts.length === 0 ? undefined : measure(parts.join(" · "), fonts.meta)
     const meta = one === undefined || one.box.width <= W ? one : measure(parts.join(" ·\n"), fonts.meta, W)
     if (broken(c.name, words)) {
-      const at = pointer(["cards", keys[i] ?? String(i), "name"])
+      const at = Part.pointer(["cards", keys[i] ?? String(i), "name"])
       problems.push(
         K.problem("wrapped", at, `a word of ${c.name} is broken with a hyphen to fit ${Math.round(W)} px`)
       )
@@ -113,7 +114,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const width = Math.max(solve.solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin
   const [desc, all] = [model.description ?? describe(model), [...solve.problems, ...problems]]
   const size = [width, bottom + 2 * grid + margin] as const
-  return Run.done(K.finish("kanban", context, size, [...behind, ...marks], model, desc, all))
+  return Kernel.done(K.finish("kanban", context, size, [...behind, ...marks], model, desc, all))
 }
 
 /** Alt text: the title, the counts, the columns with how many cards each. */

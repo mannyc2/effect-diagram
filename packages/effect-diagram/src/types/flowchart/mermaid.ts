@@ -5,10 +5,10 @@
  */
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../internal/formats/mermaid/index.ts"
-import { keysOf, list } from "../../internal/model/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"
+import * as Part from "../../Part.ts"
 import { Flowchart, Shape as Shapes } from "./index.ts"
 import type { Flowchart as Model } from "./model.ts"
 
@@ -33,7 +33,7 @@ const init = () => ({
 type State = ReturnType<typeof init>
 type Cx = Grammar.Context<State>
 
-const EDGES = /*#__PURE__*/ list("edges")
+const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 
 // dprint-ignore: shape alias table
 const TABLE = `box=rect proc process rectangle square squareRect;round=rounded event roundedRect;stadium=terminal pill;
@@ -416,7 +416,7 @@ const finish = (s: State, cx: Cx): Model => {
     if (g !== undefined) n.group = g
   }
   const groups = [...s.groups.values()]
-  const keys = keysOf(s.edgeList, EDGES)
+  const keys = Part.keysOf(s.edgeList, EDGES)
   const rules = s.rules.flatMap((r) => r(keys) ?? [])
   const layout = s.dirs.length === 0 ? s.layout : { ...s.layout, rules: s.dirs }
   R.flushSpans(cx, "nodes", nodes, (n) => s.spans.get(`n:${n.id}`))
@@ -450,7 +450,7 @@ const ruleLine = (r: Look.Rule, m: Model, keys: ReadonlyArray<string>): string |
 }
 
 const carried = (m: Model) => {
-  const keys = keysOf(m.edges, EDGES)
+  const keys = Part.keysOf(m.edges, EDGES)
   const { lines, look } = R.carry(m.look, (r) => ruleLine(r, m, keys))
   const dirs = R.groupDirs(m.layout?.rules, m.groups)
   const lr = m.layout?.rules ?? []

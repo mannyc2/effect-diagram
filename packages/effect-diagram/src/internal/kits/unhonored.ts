@@ -3,13 +3,12 @@
  * `unhonored`. The draw says a look rule's (`internal/look/style.ts`).
  */
 import type * as Diagram from "../../Diagram.ts"
-import type * as Layout from "../../Layout.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Layout from "../../Layout.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
-import { targetsOf } from "../model/keys.ts"
-import * as P from "../model/problem.ts"
 import { move } from "../scene/outline.ts"
 import type { Keyed } from "./order.ts"
+import { targetsOf } from "./targets.ts"
 
 /** Every rule `unhonored`, for a type whose placement is its meaning (`why`): none is dropped silently. */
 export const honorsNone = (
@@ -18,9 +17,9 @@ export const honorsNone = (
   why?: string
 ): Array<Problem.Problem> =>
   rules.map((r, i) =>
-    P.removable(
+    Problem.removable(
       "unhonored",
-      P.ruleAt(i),
+      Layout.ruleAt(i),
       `a ${type} places its parts itself and honours no ${r._tag} rule${why === undefined ? "" : `: ${why}`}`
     )
   )
@@ -50,14 +49,16 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
   const moves = (key: string) =>
     drawn.marks.some((m) => shows(m, key) && options.fixed?.(m) !== true && options.ends?.(m) === undefined)
   ;(context.settings.rules ?? []).forEach((r, i) => {
-    const at = P.ruleAt(i)
+    const at = Layout.ruleAt(i)
     if (r._tag !== "Nudge") {
-      return problems.push(P.removable("unhonored", at, `a ${type} places its parts itself and honours only Nudge`))
+      return problems.push(
+        Problem.removable("unhonored", at, `a ${type} places its parts itself and honours only Nudge`)
+      )
     }
     const { targets: t, dx = 0, dy = 0 } = r
     const movable = targetsOf(t, options.parts, type).filter(moves)
     if (movable.length === 0) {
-      problems.push(P.removable("unmet", at, `a ${type} keeps where it places these`))
+      problems.push(Problem.removable("unmet", at, `a ${type} keeps where it places these`))
       return
     }
     for (const key of movable) by.set(key, [(by.get(key)?.[0] ?? 0) + dx * em, (by.get(key)?.[1] ?? 0) + dy * em])

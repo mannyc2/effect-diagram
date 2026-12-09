@@ -82,8 +82,6 @@ dist/internal/formats/grammar.d.ts
 dist/internal/formats/grammar.js
 dist/internal/formats/grammarTypes.d.ts
 dist/internal/formats/grammarTypes.js
-dist/internal/formats/json.d.ts
-dist/internal/formats/json.js
 dist/internal/formats/lines.d.ts
 dist/internal/formats/lines.js
 dist/internal/formats/mermaid/index.d.ts
@@ -104,6 +102,8 @@ dist/internal/kits/cells.d.ts
 dist/internal/kits/cells.js
 dist/internal/kits/chart.d.ts
 dist/internal/kits/chart.js
+dist/internal/kits/describe.d.ts
+dist/internal/kits/describe.js
 dist/internal/kits/draw.d.ts
 dist/internal/kits/draw.js
 dist/internal/kits/graph.d.ts
@@ -114,6 +114,8 @@ dist/internal/kits/needs.d.ts
 dist/internal/kits/needs.js
 dist/internal/kits/order.d.ts
 dist/internal/kits/order.js
+dist/internal/kits/targets.d.ts
+dist/internal/kits/targets.js
 dist/internal/kits/tree.d.ts
 dist/internal/kits/tree.js
 dist/internal/kits/unhonored.d.ts
@@ -242,6 +244,8 @@ dist/internal/run/network.d.ts
 dist/internal/run/network.js
 dist/internal/run/pipeline.d.ts
 dist/internal/run/pipeline.js
+dist/internal/run/prefix.d.ts
+dist/internal/run/prefix.js
 dist/internal/run/run.d.ts
 dist/internal/run/run.js
 dist/internal/run/served.d.ts

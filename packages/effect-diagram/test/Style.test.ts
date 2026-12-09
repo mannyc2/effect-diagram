@@ -38,7 +38,7 @@ import { XyChart } from "effect-diagram/types/xychart"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import * as Chart from "../src/internal/kits/chart.ts"
-import * as Keys from "../src/internal/model/keys.ts"
+import { listsOf } from "../src/internal/run/pipeline.ts"
 
 const root = new URL("../src/types/", import.meta.url)
 const load = (dir: string) =>
@@ -58,16 +58,16 @@ describe("Style", () => {
       for (const dir of Types.folders) {
         const { drawable, type } = yield* load(dir)
         const model = type.guide.example
-        const free = drawable.collections ?? Keys.listsOf(model)
+        const free = drawable.collections ?? listsOf(model)
         const keys = new Set<string>()
         for (const c of type.collections) {
-          const [mine, elements] = [free.find((k) => k.key === c.key), Keys.elementsOf(model, c.key)]
+          const [mine, elements] = [free.find((k) => k.key === c.key), Part.elementsOf(model, c.key)]
           if (elements.length === 0) continue
           expect(mine, `${type.name} keys ${c.key}`).toBeDefined()
-          expect(Keys.keysOf(elements, { ...c, ...mine, id: mine?.id ?? "id" }), `${type.name} ${c.key}`).toEqual(
-            Keys.keysOf(elements, c)
+          expect(Part.keysOf(elements, { ...c, ...mine, id: mine?.id ?? "id" }), `${type.name} ${c.key}`).toEqual(
+            Part.keysOf(elements, c)
           )
-          for (const k of Keys.keysOf(elements, c)) keys.add(`${c.key}/${k}`)
+          for (const k of Part.keysOf(elements, c)) keys.add(`${c.key}/${k}`)
         }
         const { scene } = yield* Diagram.draw(drawable)(model, { width: 1440 })
         const strays = scene.marks.flatMap((m) => (m.part === undefined || keys.has(m.part) ? [] : [m.part]))

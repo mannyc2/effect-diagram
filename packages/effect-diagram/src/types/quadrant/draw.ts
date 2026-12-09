@@ -15,13 +15,15 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
+import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
 import { cheapest, hits, type Rect as Box } from "../../internal/layout/dodge.ts"
-import { escape, nearest } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"
+import * as Kernel from "../../Kernel.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Point, QuadrantChart } from "./model.ts"
@@ -58,13 +60,13 @@ export const lint: ReadonlyArray<Diagram.Lint<QuadrantChart>> = [
     model.points.flatMap((p) => {
       if (p.class === undefined || model.classes?.[p.class] !== undefined) return []
       const message = `${p.label} takes the class ${p.class}, which is not defined; it is drawn plain`
-      const near = nearest(p.class, Object.keys(model.classes ?? {}))
-      return Chart.warn("quadrantChart/class", `/points/${escape(p.label)}/class`, message, near)
+      const near = Option.getOrUndefined(Problem.suggest(p.class, Object.keys(model.classes ?? {}), { most: Infinity }))
+      return Chart.warn("quadrantChart/class", `/points/${JsonPointer.escapeToken(p.label)}/class`, message, near)
     }),
   (model) =>
     [
-      ...model.points.map((p) => [`/points/${escape(p.label)}`, p] as const),
-      ...Object.entries(model.classes ?? {}).map(([k, s]) => [`/classes/${escape(k)}`, s] as const)
+      ...model.points.map((p) => [`/points/${JsonPointer.escapeToken(p.label)}`, p] as const),
+      ...Object.entries(model.classes ?? {}).map(([k, s]) => [`/classes/${JsonPointer.escapeToken(k)}`, s] as const)
     ].flatMap(([at, s]) =>
       (["color", "strokeColor"] as const).flatMap((f) => {
         const c = s[f]
@@ -292,7 +294,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const [dx, dy] = [Math.max(0, -baseBox.x, -box.x), Math.max(0, -baseBox.y, -box.y)]
   const all = dx === 0 && dy === 0 ? nudged : nudged.map((k) => Chart.move(k, dx, dy))
   const height = top + plotH + (dots.length === 0 ? 0 : across) + margin
-  return Run.done(Chart.finish({
+  return Kernel.done(Chart.finish({
     type: "quadrantChart",
     width: Math.max(width, title === undefined ? 0 : title.box.width + 2 * margin, box.x + box.width) + dx,
     height: Math.max(height, box.y + box.height) + dy,

@@ -14,14 +14,15 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
 import { cheapest, hits, type Rect as Box } from "../../internal/layout/dodge.ts"
-import { escape, keysOf as partKeys } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Look from "../../Look.ts"
+import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -53,7 +54,7 @@ const covers = (b: Band, r: Box) => {
   const [ya, yc] = [middle(b, a), middle(b, c)]
   return Math.min(ya, yc) - b.half < r.y + r.height && Math.max(ya, yc) + b.half > r.y
 }
-const keysOf = (links: ReadonlyArray<Link>) => partKeys(links, LINK_COLL)
+const keysOf = (links: ReadonlyArray<Link>) => Part.keysOf(links, LINK_COLL)
 
 /** A node on a loop of flows (a node into itself is said apart), or undefined. */
 const loopOf = (model: Sankey): string | undefined => {
@@ -101,7 +102,7 @@ export const lint: ReadonlyArray<Diagram.Lint<Sankey>> = [
       l.source === l.target
         ? Chart.warn(
           "sankey/self",
-          `/links/${escape(keys[i] ?? "")}`,
+          `/links/${JsonPointer.escapeToken(keys[i] ?? "")}`,
           `${l.source} flows into itself; it has no column`
         )
         : []
@@ -117,7 +118,7 @@ export const lint: ReadonlyArray<Diagram.Lint<Sankey>> = [
         ? []
         : Chart.warn(
           "sankey/color",
-          `/nodes/${escape(n.name)}/color`,
+          `/nodes/${JsonPointer.escapeToken(n.name)}/color`,
           `${n.color} is not a CSS colour; the look's is drawn`
         )
     ),
@@ -256,7 +257,7 @@ const paintSankey = (
     const at = { x: ox + label.spot.x, y: oy + label.spot.y, width: label.box.width, height: label.box.height }
     if (label.covered) {
       const msg = `${n.name}'s label has no spot clear of the bands and bars`
-      problems.push(Chart.problem("overlap", `/nodes/${escape(n.name)}`, msg))
+      problems.push(Chart.problem("overlap", `/nodes/${JsonPointer.escapeToken(n.name)}`, msg))
     }
     if (model.outlined === true) words.push(Chart.halo(`${tags.part}.halo`, at, g / 2, tags))
     words.push(Chart.text(`${tags.part}.label`, label.box, font, { x: at.x, top: at.y }, tags))
@@ -304,7 +305,7 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
     ])
   const head = title === undefined ? 0 : title.box.height + 3 * g
   const painted = paintSankey(ctx, built, [margin - built.minX, margin + head - built.minY], title?.mark)
-  return Run.done(Chart.finish({
+  return Kernel.done(Chart.finish({
     type: "sankey",
     width: Math.max(built.maxX - built.minX + 2 * margin, title === undefined ? 0 : title.box.width + 2 * margin),
     height: built.maxY - built.minY + head + 2 * margin,

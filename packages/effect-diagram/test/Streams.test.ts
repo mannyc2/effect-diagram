@@ -1,7 +1,7 @@
 /**
  * Step 5: Diagram's streaming forms. `scenes` draws each model of a stream, cancels a stale layout within one slice
  * and shows provisional scenes in between; `prefixes` draws the complete parts of JSON text as it streams in, read
- * by internal/formats/json.ts.
+ * by internal/run/prefix.ts.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -15,7 +15,7 @@ import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import * as Json from "../src/internal/formats/json.ts"
+import * as Json from "../src/internal/run/prefix.ts"
 import { example, type Model, Model as ToyModel, options, Toy } from "./toy.ts"
 
 /** Units a slow drawing counts before its scene: several slices. */

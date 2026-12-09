@@ -22,15 +22,14 @@
 import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import * as K from "../../internal/kits/order.ts"
 import * as Dodge from "../../internal/layout/dodge.ts"
-import { counted } from "../../internal/model/keys.ts"
-import { removable } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import * as Scale from "../../Scale.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -228,7 +227,7 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
       r._tag !== "Size" || (r.width === undefined && r.minWidth === undefined && r.aspect === undefined) ||
       problems.some((q) => q.code === "unmet" && q.at === at)
     ) return
-    G.problems.push(removable("unmet", at, "a bar's width is its time; only a Size rule's height is drawn"))
+    G.problems.push(Problem.removable("unmet", at, "a bar's width is its time; only a Size rule's height is drawn"))
   })
   const rowsTop = top + K.lineHeight(fonts.axis) + 4 * grid
   const plotX = solved.lines.x.get("plot") ?? 0
@@ -437,7 +436,7 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
     [stacked ? Math.max(W, G.needed) : G.needed, bottom + margin] as const,
     model.description ?? describe(model)
   ]
-  return Run.done(
+  return Kernel.done(
     K.finish("gantt", context, size, [...G.behind, ...G.marks], model, desc, G.problems)
   )
 }

@@ -15,14 +15,13 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { honorsNone } from "../../internal/kits/unhonored.ts"
 import { placeLane } from "../../internal/layout/dodge.ts"
-import { counted } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Kernel from "../../Kernel.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Packet } from "./model.ts"
@@ -87,7 +86,8 @@ const canvas = (context: Diagram.Context) => {
     void marks.push(D.text(id, partOf(id), role, b, font, [x, t], role === "axis" ? "text2" : "text", anchor))
   const rect = (id: string, role: Scene.Role, x: number, y: number, w: number, h: number, paint: Scene.Paint) =>
     void marks.push(D.rect(id, role, partOf(id), [x, y, w, h], paint, 4))
-  const say = (code: Problem.Problem["code"], message: string) => void problems.push(problem(code, "/fields", message))
+  const say = (code: Problem.Problem["code"], message: string) =>
+    void problems.push(Problem.make(code, "/fields", message))
   const fonts = { body: D.fontOf(m, "body"), cap: D.fontOf(m, "caption") }
   /** Words in `w`, at the body size or the caption size, on two lines at most and never cut in a word. */
   const fit = (s: string, w: number) => {
@@ -108,7 +108,7 @@ type Canvas = ReturnType<typeof canvas>
 const finish = (model: Packet, c: Canvas) => {
   const b = Outlines.bounds(c.marks)
   const box = { x: 0, y: 0, width: Math.max(0, b.x + b.width), height: Math.max(0, b.y + b.height) }
-  return Run.done(D.frameScene("packet", c.m, c.measure, c.room, c.margin, box, c.marks, {
+  return Kernel.done(D.frameScene("packet", c.m, c.measure, c.room, c.margin, box, c.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     points: c.points,

@@ -8,15 +8,15 @@
  *
  * @since 1.0.0
  */
-import * as Keys from "./internal/model/keys.ts"
-import { problem, removable } from "./internal/model/problem.ts"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import { cuts } from "./internal/run/cuts.ts"
 import type { Context, Form } from "./internal/run/diagramTypes.ts"
-import * as Run from "./internal/run/run.ts"
-import type * as Kernel from "./Kernel.ts"
+import * as Kernel from "./Kernel.ts"
 import type * as Layout from "./Layout.ts"
-import type * as Patch from "./Patch.ts"
-import type * as Problem from "./Problem.ts"
+import * as Part from "./Part.ts"
+import * as Patch from "./Patch.ts"
+import * as Problem from "./Problem.ts"
 import type * as Scene from "./Scene.ts"
 
 export type { Form, Need } from "./internal/run/diagramTypes.ts"
@@ -54,18 +54,21 @@ const tighterOf = (ws: Layout.Settings["spacing"]) =>
 
 /** An authored key that keeps the drawing from fitting, with the fix that removes it. */
 const tooNarrow = (key: string): Problem.Problem =>
-  removable("too-narrow", `/layout/${key}`, `${key} keeps the drawing from fitting`)
+  Problem.removable("too-narrow", `/layout/${key}`, `${key} keeps the drawing from fitting`)
+
+/** A strict RFC 6901 array index token: `0`, or digits with no leading zero. */
+const INDEX = /^(?:0|[1-9]\d*)$/
 
 /** A form's restatement, applied to a copy without pulling `effect/JsonPatch` into draw-only pages. */
 const restated = <M>(model: M, patch: Patch.Patch): M => {
   const root = structuredClone(model)
   const slot = (at: object, t: string) => {
     if (!Array.isArray(at)) return t
-    const hit = at.findIndex((e) => Keys.isRec(e) && e["id"] === t)
-    return hit >= 0 ? String(hit) : t === "-" || Keys.isIndex(t) ? t : "-1"
+    const hit = at.findIndex((e) => Predicate.isObject(e) && e["id"] === t)
+    return hit >= 0 ? String(hit) : t === "-" || INDEX.test(t) ? t : "-1"
   }
   for (const op of patch) {
-    const path = Keys.parsePointer(op.path)
+    const path = Option.getOrUndefined(Part.tokens(op.path))
     if (path === undefined || path.length === 0) continue
     const last = path.pop() ?? ""
     let at: unknown = root
@@ -119,7 +122,7 @@ export const run = <M>(
   const loose = (f: Form<M>) => {
     if (f.tight === false || authored.spacing !== undefined) return true
     const ws = wants(f).spacing
-    return ws !== undefined && Keys.same(ws, tighterOf(ws))
+    return ws !== undefined && Patch.same(ws, tighterOf(ws))
   }
   const attempts = [false, true].flatMap((turn) =>
     order.flatMap((form, index) =>
@@ -162,8 +165,8 @@ export const run = <M>(
       if (key === "rules" || value === undefined) continue
       if (mine === undefined || (turn && key === "direction")) {
         settings[key] = value
-        changes.push({ op: mine === undefined ? "add" : "replace", path: `/layout/${key}`, value: Keys.toJson(value) })
-      } else if (!Keys.same(mine, value)) blocked.add(key)
+        changes.push({ op: mine === undefined ? "add" : "replace", path: `/layout/${key}`, value: Patch.toJson(value) })
+      } else if (!Patch.same(mine, value)) blocked.add(key)
     }
     const [kept, remap] = filterRules([...(authored.rules ?? []), ...(wanted.rules ?? [])], formName)
     settings["rules"] = kept
@@ -180,7 +183,7 @@ export const run = <M>(
     const [settings, changes, remap] = buildSettings(wants(a.form), a.form.name, a.tight, a.turn)
     const was = options.previous
     const samePrev = () =>
-      was?.fit.form === a.form.name && Keys.same(changes, was.fit.changes.slice(0, changes.length)) &&
+      was?.fit.form === a.form.name && Patch.same(changes, was.fit.changes.slice(0, changes.length)) &&
       !was.fit.changes[changes.length]?.path.startsWith("/layout/")
     const previous = samePrev() ? was : undefined
     const patch = width === undefined ? undefined : a.form.restate?.(model, width)
@@ -205,39 +208,42 @@ export const run = <M>(
       const changed = [...(a.index > 0 || a.turn ? [{ op: "form", path: "/layout" }] : []), ...(patch ?? [])]
       const moved = changed.map((op): Problem.Problem => {
         const code = op.op === "remove" ? "omitted" : "form-changed"
-        return problem(code, op.path, message, { expected: a.form.name })
+        return Problem.make(code, op.path, message, { expected: a.form.name })
       })
       const record = { form: a.form.name, tried, given: width, needed: scene.width, scale }
       const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }
-      return Run.done({
+      return Kernel.done({
         ...scene,
         layout: remap(scene.layout),
         fit: { ...fit, problems: [...moved, ...lost, ...remap(scene.fit.problems)] }
       })
     }
     const as = [settings, patch, previous]
-    const known = drawnAs.find((d) => Keys.same(d.as, as))?.scene
-    return Run.flatMap(known === undefined ? draw(drawn, settings, width, previous) : Run.done(known), (scene) => {
-      drawnAs.push({ as, scene })
-      const small = smallest(scene)
-      tried.push({ form: name, needed: scene.width, smallestText: small })
-      const floor = small > 0 ? minText / small : 0
-      const fits = width === undefined || (width > 0 ? scene.width <= width + 0.5 : scene.width <= 0)
-      const scale = fits ? 1 : scene.width > 0 ? width / scene.width : 1
-      if (fits || (lastRung && scale > 0 && scale >= floor)) return done(scene, scale, [])
-      const least = small > 0 ? Math.min(1, floor) : 1
-      const needs = Math.ceil(scene.width * least)
-      const expected = { room: width, needs, overflow: needs - width }
-      const message = `needs ${expected.overflow} px more than its ${width}; it scrolls`
-      const scrolls = () =>
-        done(scene, least, [
-          problem("scrolls", "", message, { expected }),
-          ...(small > 0 ? [problem("text-floor", "", `text at the ${minText} px floor`)] : []),
-          ...(asWritten ? ["forms"] : [...blocked].filter((b) => b !== "direction")).map(tooNarrow)
-        ])
-      if (!a.turn) last = scrolls
-      return next === undefined ? (last ?? scrolls)() : attempt(k + 1)
-    })
+    const known = drawnAs.find((d) => Patch.same(d.as, as))?.scene
+    return Kernel.flatMap(
+      known === undefined ? draw(drawn, settings, width, previous) : Kernel.done(known),
+      (scene) => {
+        drawnAs.push({ as, scene })
+        const small = smallest(scene)
+        tried.push({ form: name, needed: scene.width, smallestText: small })
+        const floor = small > 0 ? minText / small : 0
+        const fits = width === undefined || (width > 0 ? scene.width <= width + 0.5 : scene.width <= 0)
+        const scale = fits ? 1 : scene.width > 0 ? width / scene.width : 1
+        if (fits || (lastRung && scale > 0 && scale >= floor)) return done(scene, scale, [])
+        const least = small > 0 ? Math.min(1, floor) : 1
+        const needs = Math.ceil(scene.width * least)
+        const expected = { room: width, needs, overflow: needs - width }
+        const message = `needs ${expected.overflow} px more than its ${width}; it scrolls`
+        const scrolls = () =>
+          done(scene, least, [
+            Problem.make("scrolls", "", message, { expected }),
+            ...(small > 0 ? [Problem.make("text-floor", "", `text at the ${minText} px floor`)] : []),
+            ...(asWritten ? ["forms"] : [...blocked].filter((b) => b !== "direction")).map(tooNarrow)
+          ])
+        if (!a.turn) last = scrolls
+        return next === undefined ? (last ?? scrolls)() : attempt(k + 1)
+      }
+    )
   }
   return attempt(0)
 }
@@ -253,7 +259,7 @@ export const boundaries = <M>(
   authored: Layout.Settings,
   range: { readonly min: number; readonly max: number; readonly step?: number | undefined }
 ): ReadonlyArray<{ readonly from: number; readonly form: string }> => {
-  const max = Run.limits().maxUnits
+  const max = Kernel.limits().maxUnits
   const formAt = (w: number): string => {
     const r = run(draw, forms, model, authored, { width: w })
     let left = max

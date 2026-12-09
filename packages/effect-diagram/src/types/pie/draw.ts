@@ -16,8 +16,8 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
-import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -349,7 +349,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     p.moved,
     true
   )
-  return Run.done(Chart.finish({
+  return Kernel.done(Chart.finish({
     type: "pie",
     width: Math.max(placed.width, head === undefined ? 0 : head.box.width + 2 * margin),
     height: placed.bottom + margin,

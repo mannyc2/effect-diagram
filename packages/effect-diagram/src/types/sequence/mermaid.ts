@@ -4,14 +4,14 @@
  * @since 1.0.0
  */
 import * as Yaml from "effect/encoding/Yaml"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Color from "../../Color.ts"
+import * as Data from "../../Data.ts"
 import * as Grammar from "../../Grammar.ts"
-import { quote } from "../../internal/formats/lines.ts"
 import * as R from "../../internal/formats/mermaid/index.ts"
-import { isRec, type Rec } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
 import * as Mermaid from "../../Mermaid.ts"
+import * as Problem from "../../Problem.ts"
 import { Sequence } from "./index.ts"
 import { isBlock } from "./layout.ts"
 import { blockKinds, kinds, type Sequence as Model, type Step } from "./model.ts"
@@ -89,13 +89,16 @@ const lines = (text: string): Array<Grammar.Line> => {
   return out
 }
 
+/** An object as YAML reads one. */
+type Rec = { readonly [key: string]: unknown }
+
 const object = (text: string, cx: Cx): Rec | undefined => {
   const r = Yaml.parse(text)
-  if (Result.isFailure(r) || !isRec(r.success)) return void cx.fail(`${text.slice(0, 40)} is no object`)
+  if (Result.isFailure(r) || !Predicate.isObject(r.success)) return void cx.fail(`${text.slice(0, 40)} is no object`)
   return r.success
 }
 const json = (r: Readonly<Record<string, string>>) =>
-  `{${Object.entries(r).map(([k, v]) => `${quote(k)}: ${quote(v)}`).join(", ")}}`
+  `{${Object.entries(r).map(([k, v]) => `${Data.quote(k)}: ${Data.quote(v)}`).join(", ")}}`
 
 const ID = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u
 const participant = (s: State, name: string, cx: Cx): R.Mut<Participant> | undefined => {
@@ -126,7 +129,7 @@ const declare = (s: State, v: Grammar.Values, cx: Cx): R.Mut<Participant> | unde
   const box = cx.blocks.map((b) => b.state["box"]).find((b) => typeof b === "string")
   if (typeof box === "string" && p.box !== undefined && p.box !== box) {
     const message = `${p.id} is in a box already and can't be in another; declare each participant inside one box only`
-    cx.report(problem("sequence/participant-in-two-boxes", "", message, { severity: "error" }))
+    cx.report(Problem.make("sequence/participant-in-two-boxes", "", message, { severity: "error" }))
   } else if (typeof box === "string") p.box = box
   return p
 }
@@ -337,7 +340,7 @@ const branchLine: P = {
 }
 
 const finish = (s: State, cx: Cx): Model => {
-  const syntax = (message: string) => cx.report(problem("syntax", "", message))
+  const syntax = (message: string) => cx.report(Problem.make("syntax", "", message))
   if (s.create !== undefined) syntax(`${s.create} is created, and no message goes to it after`)
   if (s.destroy.length > 0) {
     syntax(`${s.destroy.join(", ")} is destroyed, and no message comes from or goes to it after`)

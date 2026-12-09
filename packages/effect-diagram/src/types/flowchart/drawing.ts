@@ -5,16 +5,16 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
-import { counted, keysOf, list } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Kernel from "../../Kernel.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import type { Flowchart } from "./model.ts"
 
 export { DRAWS } from "../../internal/kits/graph.ts"
 
-const EDGES = /*#__PURE__*/ list("edges")
+const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 
 /** Alt text: the title, the counts, and the first steps. */
 export const describe = (model: Flowchart): string => {
@@ -39,7 +39,7 @@ export const drawingOf = (
 (model, context) => {
   const made = specOf(type, model)
   const [spec, problems] = [adjust?.(made.spec, context) ?? made.spec, made.problems]
-  return Run.map(
+  return Kernel.map(
     Kit.draw(spec, context, undefined, measured?.(spec, context)),
     (scene) =>
       problems.length === 0
@@ -81,7 +81,7 @@ const specOf = (type: string, model: Flowchart) => {
   const groupIds = new Set((model.groups ?? []).map((g) => g.id))
   const nodeIds = new Set(model.nodes.map((n) => n.id))
   const end = (id: string) => (nodeIds.has(id) ? `nodes/${id}` : groupIds.has(id) ? `groups/${id}` : undefined)
-  const keys = keysOf(model.edges, EDGES)
+  const keys = Part.keysOf(model.edges, EDGES)
   const edges = model.edges.flatMap((e, i): Array<Kit.EdgeSpec> => {
     const [from, to] = [end(e.from), end(e.to)]
     if (from !== undefined && to !== undefined) {
@@ -90,7 +90,11 @@ const specOf = (type: string, model: Flowchart) => {
       const length = e.length === undefined ? undefined : Math.min(16, Math.max(1, e.length))
       if (length !== e.length) {
         problems.push(
-          problem("unhonored", `/edges/${keys[i]}/length`, `the line ${keys[i]} spans ${length} ranks, not ${e.length}`)
+          Problem.make(
+            "unhonored",
+            `/edges/${keys[i]}/length`,
+            `the line ${keys[i]} spans ${length} ranks, not ${e.length}`
+          )
         )
       }
       return [{
@@ -107,7 +111,7 @@ const specOf = (type: string, model: Flowchart) => {
       }]
     }
     const at = `/edges/${keys[i]}/${from === undefined ? "from" : "to"}`
-    problems.push(problem("omitted", at, `the line ${keys[i]} names no part; it is not drawn`))
+    problems.push(Problem.make("omitted", at, `the line ${keys[i]} names no part; it is not drawn`))
     return []
   })
   const group = (g: string | undefined) => (g !== undefined && groupIds.has(g) ? `groups/${g}` : undefined)

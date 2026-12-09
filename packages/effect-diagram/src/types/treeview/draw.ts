@@ -8,16 +8,15 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import { kidsOf } from "../../internal/kits/tree.ts"
 import * as Compose from "../../internal/layout/compose.ts"
-import { counted } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type { TreeView } from "./model.ts"
 
@@ -65,7 +64,7 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, w
     width = Math.max(width, x + box.width + margin)
   }
   const icons = model.entries.flatMap((e): Array<Problem.Problem> =>
-    e.icon === undefined ? [] : [problem("omitted", `/entries/${e.id}/icon`, `${e.id}'s icon is kept, not drawn`)]
+    e.icon === undefined ? [] : [Problem.make("omitted", `/entries/${e.id}/icon`, `${e.id}'s icon is kept, not drawn`)]
   )
   return {
     ...scene,
@@ -118,7 +117,10 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
     const h = (s?: string) => (s === undefined ? 0 : context.measure({ text: s, font, maxWidth: wide }).height + 4)
     return { sizes: new Map(model.entries.map((e) => [`entries/${e.id}`, [24, h(e.note)]])) }
   }
-  return Run.map(Kit.draw(spec, { ...context, look }, arrange), (scene) => finish(scene, model, context, wide, margin))
+  return Kernel.map(
+    Kit.draw(spec, { ...context, look }, arrange),
+    (scene) => finish(scene, model, context, wide, margin)
+  )
 }
 
 /** One form: rows, already tight, laid out once. */

@@ -2,8 +2,7 @@
  * Shared text, safe entity decoding (S4), quoting, decimal formatting, slugging, grouping and diagnostic helpers.
  */
 import type * as Grammar from "../../../Grammar.ts"
-import type * as Problem from "../../../Problem.ts"
-import { problem } from "../../model/problem.ts"
+import * as Problem from "../../../Problem.ts"
 
 export type Mut<T> = { -readonly [K in keyof T]: T[K] }
 export const opt = <T>(): T | undefined => undefined
@@ -95,10 +94,10 @@ export const tail = <A>(list: ReadonlyArray<A>, held: (a: A) => boolean): number
 }
 
 export const lossy = (cx: { readonly report: Grammar.Report }, message: string, at = "", span?: Problem.Span): void =>
-  cx.report(problem("lossy", at, message, span ? { span } : {}))
+  cx.report(Problem.make("lossy", at, message, span ? { span } : {}))
 export const unsupported = (report: Grammar.Report, message: string, at = ""): void =>
-  report(problem("unsupported", at, message, { severity: "error" }))
+  report(Problem.make("unsupported", at, message, { severity: "error" }))
 export const warn = (cx: { readonly report: Grammar.Report }, message: string, at = ""): void =>
-  cx.report(problem("unsupported", at, message))
+  cx.report(Problem.make("unsupported", at, message))
 export const expected = <S>(cx: Pick<Grammar.Context<S>, "fail">, what: string): undefined =>
   void cx.fail(`expected ${what}`)

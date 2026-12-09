@@ -25,15 +25,15 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import * as K from "../../internal/kits/order.ts"
 import * as Dodge from "../../internal/layout/dodge.ts"
-import { counted, keysOf } from "../../internal/model/keys.ts"
-import { removable, ruleAt } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
-import type * as Layout from "../../Layout.ts"
+import * as Kernel from "../../Kernel.ts"
+import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import * as L from "./layout.ts"
@@ -572,7 +572,7 @@ const list = (model: Sequence, context: Diagram.Context, extra: ReadonlyArray<Pr
     R.marks.push(K.text("title", undefined, "title", t, [margin, R.v.put(t.box.height, 16)]))
   }
   chips(R, model, [...people.values()])
-  const keys = keysOf(model.steps, L.STEPS)
+  const keys = Part.keysOf(model.steps, L.STEPS)
   const nums = L.numbering(model, keys)
   R.problems.push(...nums.problems)
   L.walkSteps(model.steps, keys, R.open, (b) => closeBand(R, b), (s, i, key) => {
@@ -586,7 +586,7 @@ const list = (model: Sequence, context: Diagram.Context, extra: ReadonlyArray<Pr
     say(R, "omitted", "/steps", "the list form does not draw where a message meets the outside (central connections)")
   }
   ;(context.settings.rules ?? []).forEach((r, i) => {
-    R.problems.push(removable("unhonored", ruleAt(i), `the list form does not honour ${r._tag}`))
+    R.problems.push(Problem.removable("unhonored", Layout.ruleAt(i), `the list form does not honour ${r._tag}`))
   })
   if (model.options?.mirror === true) {
     say(R, "omitted", "/options/mirror", "the list form does not repeat the heads at the foot")
@@ -629,13 +629,13 @@ export const drawing: Diagram.Drawing<Sequence> = (model, context) => {
     const fix = [{ op: "remove" as const, path: "/layout/engine" }]
     problems.push(K.problem("unknown-engine", "/layout/engine", message, { expected: ["lanes", "list"], fix }))
   }
-  if (engine === "list") return Run.done(list(model, context, problems))
+  if (engine === "list") return Kernel.done(list(model, context, problems))
   if (context.settings.edgeLabels === "notes") {
     const message = "sequence sets each message's words over its arrow, never as notes"
-    problems.push(removable("unhonored", "/layout/edgeLabels", message))
+    problems.push(Problem.removable("unhonored", "/layout/edgeLabels", message))
   }
   const plan = L.layout(model, context, context.settings.edgeLabels === "beside" ? "narrow" : "wide")
-  return Run.done(paint(model, context, plan, problems))
+  return Kernel.done(paint(model, context, plan, problems))
 }
 
 /** Wide, then narrow, then the list; the narrow form and the list have nothing to tighten. */

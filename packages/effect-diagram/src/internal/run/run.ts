@@ -171,7 +171,9 @@ export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => nu
 
 /** Units spent past the cap. */
 export interface Over {
+  /** The units spent when the run stopped. */
   readonly over: number
+  /** The cap, `maxUnits`. */
   readonly max: number
 }
 

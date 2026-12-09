@@ -14,11 +14,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import { fontOf, marginOf, type Measured, measurer, namer, problem, solve } from "../../internal/kits/order.ts"
-import { keysOf, list, pointer } from "../../internal/model/keys.ts"
-import { removable, ruleAt } from "../../internal/model/problem.ts"
-import type * as Layout from "../../Layout.ts"
+import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Text from "../../Text.ts"
 import type * as Track from "../../Track.ts"
 import type { Sequence, Step } from "./model.ts"
@@ -36,7 +35,7 @@ type At = { x: number; y: number; w: number; h: number }
 type BoxAt = (id: string) => Track.Solved["boxes"] extends ReadonlyMap<string, infer B> ? B | undefined : never
 
 /** How steps are keyed, as the catalog keys them: an id, else `from->to`, else `#index`. */
-export const STEPS = /*#__PURE__*/ list("steps")
+export const STEPS: Part.Keying = { key: "steps", ends: ["from", "to"] }
 export const BLOCKS = /*#__PURE__*/ new Set<string>(["loop", "alt", "opt", "par", "critical", "break", "rect"])
 /** Whether a step is a block: narrowing on `type` cannot tell, as a branch's and an activation's are unions too. */
 export const isBlock = (s: Step): s is Block => BLOCKS.has(s.type)
@@ -211,7 +210,7 @@ const participants = (model: Sequence, problems: Array<Problem.Problem>): Array<
   const boxIds = new Set((model.boxes ?? []).map((b) => b.id))
   const seen = new Set<string>()
   return model.participants.filter((p) => {
-    const at = pointer(["participants", p.id])
+    const at = Part.pointer(["participants", p.id])
     if (seen.has(p.id)) {
       problems.push(problem("duplicate-id", at, `a second participant ${p.id} is not drawn`))
       return false
@@ -237,7 +236,7 @@ const begin = (model: Sequence, context: Diagram.Context, mode: Mode, wraps: Rea
   // The tight rung: 12 px secondary text leaves no scale rung, so the lifelines close up to the words' need.
   const tight = !narrow && context.settings.spacing !== undefined
   const margin = marginOf(m, room)
-  const [em, keys, node] = [fonts.request.size, keysOf(model.steps, STEPS), context.settings.spacing?.node]
+  const [em, keys, node] = [fonts.request.size, Part.keysOf(model.steps, STEPS), context.settings.spacing?.node]
   const raw = measurer(context.measure)
   const measure = (text: string, font: Text.Font, maxWidth = Infinity) =>
     raw(text, font, Number.isFinite(maxWidth) ? maxWidth : undefined)
@@ -324,7 +323,7 @@ export const emptyBoxes = (model: Sequence, drawn: ReadonlyArray<Participant>) =
     drawn.some((p) => p.box === b.id)
       ? []
       : [
-        problem("omitted", pointer(["boxes", b.id]), `the box ${b.id} holds no participant drawn; it is not drawn`)
+        problem("omitted", Part.pointer(["boxes", b.id]), `the box ${b.id} holds no participant drawn; it is not drawn`)
       ]
   )
 
@@ -410,7 +409,7 @@ const close = (L: Lay, f: FramePlan) => {
 
 const dangling = (L: Lay, i: number, field: string, what: string, name: string) => {
   const message = `the ${what} ${L.keys[i]} names no participant ${name}; it is not drawn`
-  L.problems.push(problem("dangling-ref", pointer(["steps", L.keys[i] ?? "", field]), message))
+  L.problems.push(problem("dangling-ref", Part.pointer(["steps", L.keys[i] ?? "", field]), message))
 }
 
 const message = (L: Lay, s: Message, i: number, key: string) => {
@@ -491,7 +490,7 @@ const activation = (L: Lay, s: Kinded<"activate" | "deactivate">, i: number, key
     return
   }
   const message = `the deactivate step ${L.keys[i]} ends no activation of ${s.participant}; it draws nothing`
-  L.problems.push(problem("omitted", pointer(["steps", L.keys[i] ?? ""]), message))
+  L.problems.push(problem("omitted", Part.pointer(["steps", L.keys[i] ?? ""]), message))
 }
 
 /** A block's or branch's first row: a tag with the kind and the label after it. */
@@ -507,7 +506,7 @@ const branch = (L: Lay, s: Branch, i: number, key: string) => {
   const f = L.open.at(-1)
   if (f === undefined) {
     const message = `the ${s.type} ${L.keys[i]} is in no block; it is not drawn`
-    return void L.problems.push(problem("omitted", pointer(["steps", L.keys[i] ?? ""]), message))
+    return void L.problems.push(problem("omitted", Part.pointer(["steps", L.keys[i] ?? ""]), message))
   }
   const o = opening(L, s.type, s.label)
   f.dividers.push({ key, tag: o.tag, label: o.label, y: 0 })
@@ -555,7 +554,11 @@ const rules = (L: Lay) => {
     const hit = names(r.targets).filter((n) => movable.has(n))
     if (hit.length === 0) {
       L.problems.push(
-        removable("unmet", ruleAt(i), "the Nudge rule is not met: it names no participant, message or note")
+        Problem.removable(
+          "unmet",
+          Layout.ruleAt(i),
+          "the Nudge rule is not met: it names no participant, message or note"
+        )
       )
     }
     for (const n of hit) {

@@ -9,9 +9,9 @@
  */
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../internal/formats/mermaid/index.ts"
-import * as Keys from "../../internal/model/keys.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"
+import * as Patch from "../../Patch.ts"
 import { Treemap } from "./index.ts"
 import type { Treemap as Model } from "./model.ts"
 
@@ -29,7 +29,7 @@ const lineOf = (r: Look.Rule): string | undefined => {
     (m, i: number, s: string) => (s.slice(0, i).split("(").length > s.slice(0, i).split(")").length ? "\\," : m)
   )
   const ok = Object.keys(r.when).length === 1 && /^[A-Za-z_]\w+$/.test(c) && css !== undefined
-  return ok && Keys.same(R.styleOf(css), r.set) ? `classDef ${c} ${css};` : undefined
+  return ok && Patch.same(R.styleOf(css), r.set) ? `classDef ${c} ${css};` : undefined
 }
 
 const line: Grammar.Pattern<State> = {

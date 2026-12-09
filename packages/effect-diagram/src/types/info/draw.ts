@@ -7,7 +7,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as D from "../../internal/kits/draw.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type { Info } from "./model.ts"
 
 /** The version of this library, written here so a drawing reads no file; a test holds it to package.json. */
@@ -25,7 +25,7 @@ export const drawing: Diagram.Drawing<Info> = (model, context) => {
     maxWidth: room === undefined ? undefined : room - 2 * margin
   })
   const mark = D.text("version", undefined, "label", b, font, [0, 0], "text2")
-  return Run.done(
+  return Kernel.done(
     D.frameScene("info", m, context.measure, room, margin, { x: 0, y: 0, width: b.width, height: b.height }, [mark], {
       title: model.title,
       description: model.description ?? describe(model),

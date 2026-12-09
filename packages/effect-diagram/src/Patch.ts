@@ -30,6 +30,9 @@ export { Operation, Patch } from "./internal/model/patch.ts"
  */
 export const same: Equivalence.Equivalence<unknown> = Keys.same
 
+/** A value as an operation carries it: itself when it is JSON, null for nothing, else its text (a bigint). */
+export const toJson: (value: unknown) => Schema.Json = Keys.toJson
+
 type Patch = Plain.Patch
 type Operation = Plain.Operation
 

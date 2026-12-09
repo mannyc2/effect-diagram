@@ -36,3 +36,13 @@ export interface Catalog {
   readonly collections: ReadonlyArray<Collection>
   readonly refs: ReadonlyArray<RefSite>
 }
+
+/**
+ * A collection as plain code keys its parts, with no Schema: its field, its id field (default `"id"`, as `collection`
+ * has it) and an edge's two end fields. A part's key is its id; else `from->to` (`#2` for a repeat); else `#index`.
+ */
+export interface Keying {
+  readonly key: string
+  readonly id?: string | undefined
+  readonly ends?: readonly [from: string, to: string] | undefined
+}

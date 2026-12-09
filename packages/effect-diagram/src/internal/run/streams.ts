@@ -3,25 +3,25 @@
  * Diagram re-exports, as it does `Types`: an external import Diagram itself made would stay in every page that draws.
  */
 import * as Effect from "effect/Effect"
+import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as Data from "../../Data.ts"
 import * as Kernel from "../../Kernel.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import * as Json from "../formats/json.ts"
 import * as Looks from "../look/look.ts"
 import * as Presets from "../look/presets.ts"
-import * as Check from "../model/check.ts"
-import * as Keys from "../model/keys.ts"
 import * as Scenes from "../scene/scene.ts"
 import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import { draw } from "./draw.ts"
+import * as Json from "./prefix.ts"
 
 const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
-const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
+const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
 
 /**
  * One model's drawing as a stream: after each slice that leaves an attempt's run a better scene than the last
@@ -30,7 +30,7 @@ const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
  */
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
   Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
-    const theirs = Keys.isRec(model) && Object.hasOwn(model, "look") ? model["look"] : undefined
+    const theirs = Predicate.isObject(model) && Object.hasOwn(model, "look") ? model["look"] : undefined
     const look = Looks.merge(options?.look ?? Presets.standard, isOverride(theirs) ? theirs : undefined)
     let last: Scene.Scene | undefined
     const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
@@ -80,7 +80,7 @@ export const prefixes = <M, E>(self: Diagram<M, E>) =>
     Stream.mapAccum(() => Json.reader(readJson), (read, chunk: string) => [read, read(chunk)] as const),
     Stream.switchMap(({ problems, value }) =>
       Stream.unwrap(Effect.map(Kernel.Budget, (budget) => {
-        const salvaged = Check.salvage(self, value, budget, self.guide.example)
+        const salvaged = Data.salvage(self, value, self.guide.example, { budget })
         return drawings(self, salvaged.model, [...problems, ...salvaged.problems], options)
       }))
     )

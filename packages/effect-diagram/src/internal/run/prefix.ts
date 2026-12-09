@@ -8,8 +8,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import type * as Problem from "../../Problem.ts"
-import { problem } from "../model/problem.ts"
+import * as Problem from "../../Problem.ts"
 
 /**
  * A reader: fed each chunk, it answers the value the text so far reads as when that changed (nothing before the first
@@ -73,12 +72,12 @@ export const reader = (parse: (json: string) => Result.Result<unknown, unknown>)
       last = { said: "", value: last?.value ?? {}, to }
       return [{
         value: last.value,
-        problems: [problem("syntax", "", message)]
+        problems: [Problem.make("syntax", "", message)]
       }]
     }
     last = { said, value: read.success, to }
     const message = `characters ${from} to ${to} of ${text.length} read as JSON so far: drawn from their complete parts`
-    const problems: ReadonlyArray<Problem.Problem> = outside ? [problem("omitted", "", message)] : []
+    const problems: ReadonlyArray<Problem.Problem> = outside ? [Problem.make("omitted", "", message)] : []
     return [{ value: last.value, problems }]
   }
 }

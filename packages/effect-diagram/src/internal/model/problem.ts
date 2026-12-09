@@ -90,6 +90,3 @@ export const problem = (
 /** A problem whose fix removes what it is at (a rule not honoured or not met); at the whole, none. */
 export const removable = (code: Problem["code"], at: string, message: string): Problem =>
   problem(code, at, message, at === "" ? {} : { fix: [{ op: "remove", path: at }] })
-
-/** Where a fix removes the layout rule at `index`. */
-export const ruleAt = (index: number): string => `/layout/rules/${index}`

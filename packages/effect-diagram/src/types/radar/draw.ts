@@ -13,12 +13,12 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
-import { escape } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type { Radar } from "./model.ts"
@@ -186,7 +186,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   }
   const past: Array<string> = []
   for (const k of curves) {
-    const at = `/curves/${escape(k.c.id)}`
+    const at = `/curves/${JsonPointer.escapeToken(k.c.id)}`
     if (k.c.values.length !== n || n === 0) {
       const fix = [{ op: "replace" as const, path: `${at}/values`, value: Chart.fitted(k.c.values, n, min) }]
       const message = `${name(k.c)} has ${k.c.values.length} values for ${n} axes; it is not drawn`
@@ -227,7 +227,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
     return op === undefined ? k : { ...k, paint: { ...k.paint, opacity: (k.paint?.opacity ?? 1) * op } }
   })
   const width = 2 * margin + x1 - x0 + (beside ? legendGap + legendCol : 0)
-  return Run.done(Chart.finish({
+  return Kernel.done(Chart.finish({
     type: "radar",
     width: Math.max(width, head === undefined ? 0 : head.box.width + 2 * margin),
     height: Math.max(cy + y1, items.length > 0 ? ly + legend.height : 0) + margin,

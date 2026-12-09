@@ -3,8 +3,7 @@
  * architecture, block): omitted-part warnings, note nodes with dotted `#for` links, group-spec mapping, and alt-text
  * formatting. Kept separate from `graph.ts` so flowchart and board pages load zero extra bytes. Schema-free.
  */
-import type * as Problem from "../../Problem.ts"
-import { problem } from "../model/problem.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Kit from "./graph.ts"
 
 /** A hollow triangle marker shared by class inheritance and use-case generalization. */
@@ -12,7 +11,7 @@ export const TRIANGLE = { path: "M0 0L1 0.5L0 1Z", size: 10, filled: false } as 
 
 /** Pushes an `omitted` warning onto `problems`. */
 export const omit = (problems: Array<Problem.Problem>, at: string, message: string): [] => (
-  problems.push(problem("omitted", at, message)), []
+  problems.push(Problem.make("omitted", at, message)), []
 )
 
 /** Pushes an `omitted` warning for an edge whose `from` or `to` names no part. */
@@ -25,7 +24,11 @@ export const missingEnd = (
   target: string
 ): [] => (
   problems.push(
-    problem("omitted", `/${coll}/${key}/${fromMissing ? "from" : "to"}`, `the ${singular} ${key} names no ${target}`)
+    Problem.make(
+      "omitted",
+      `/${coll}/${key}/${fromMissing ? "from" : "to"}`,
+      `the ${singular} ${key} names no ${target}`
+    )
   ), []
 )
 

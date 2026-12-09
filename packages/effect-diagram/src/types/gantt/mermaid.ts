@@ -4,12 +4,12 @@
  *
  * @since 1.0.0
  */
+import * as Option from "effect/Option"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../internal/formats/mermaid/index.ts"
-import { inReach, keysOf, nearest, pointer } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
 import * as Mermaid from "../../Mermaid.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import * as Dates from "./dates.ts"
 import { Gantt as Type } from "./index.ts"
 import { type Gantt, type Task, weekdays } from "./model.ts"
@@ -133,7 +133,9 @@ const known = (
   ids: ReadonlySet<string>,
   say: Grammar.Report
 ) => {
-  const near = (id: string) => (ids.has(id) ? id : inReach(id, nearest(id, [...ids].filter((o) => o !== t.id))))
+  const near = (
+    id: string
+  ) => (ids.has(id) ? id : Option.getOrUndefined(Problem.suggest(id, [...ids].filter((o) => o !== t.id))))
   let out = t
   for (const f of ["after", "until"] as const) {
     const [list = [], path, { [f]: _, ...rest }] = [t[f], `${at}/${f}`, out]
@@ -141,7 +143,7 @@ const known = (
     for (const [k, id] of list.entries()) {
       const fix = [{ op: "add" as const, path, value, description: `retargets ${id} to ${near(id)}, the nearest task` }]
       const message = `${f} names ${id}, which is no task, so it is dropped`
-      const p = problem("gantt/dropped-ref", `${path}/${k}`, message, { span })
+      const p = Problem.make("gantt/dropped-ref", `${path}/${k}`, message, { span })
       if (!ids.has(id)) say(near(id) === undefined ? p : { ...p, fix })
     }
     const kept = list.filter((id) => ids.has(id))
@@ -161,8 +163,10 @@ const finish = (s: State, cx: Grammar.Context<State>): Gantt => {
     const { end: _, ...rest } = t
     return { ...numbered, ...rest, duration: t.end }
   })
-  const [ids, keys] = [new Set(raw.flatMap((t) => t.id ?? [])), keysOf(raw, { key: "tasks", id: "id" })]
-  const tasks = raw.map((t, i) => known(t, [pointer(["tasks", keys[i] ?? ""]), s.spans[i] ?? cx.span], ids, cx.report))
+  const [ids, keys] = [new Set(raw.flatMap((t) => t.id ?? [])), Part.keysOf(raw, { key: "tasks", id: "id" })]
+  const tasks = raw.map((t, i) =>
+    known(t, [Part.pointer(["tasks", keys[i] ?? ""]), s.spans[i] ?? cx.span], ids, cx.report)
+  )
   R.flushSpans(cx, "tasks", tasks, (_, i) => s.spans[i])
   const { tasks: _t, sections, section: _sec, ids: _ids, spans: _sp, counted: _c, named: _n, ...head } = s
   return { ...head, tasks, ...(sections.length > 0 ? { sections } : {}) }
@@ -175,7 +179,7 @@ const write = (m: Gantt, w: Grammar.Writer): void =>
     for (const kw of SETTINGS) if (m[kw] !== undefined) w.line(`${kw} ${one(m[kw] ?? "")}`)
     for (const kw of LISTS) if ((m[kw] ?? []).length > 0) w.line(`${kw} ${(m[kw] ?? []).join(" ")}`)
     for (const kw of FLAGS) if (m[kw] === true) w.line(kw)
-    const keys = keysOf(m.tasks, { key: "tasks", id: "id" })
+    const keys = Part.keysOf(m.tasks, { key: "tasks", id: "id" })
     const names = new Map((m.sections ?? []).map((s) => [s.id, s.name]))
     const written = new Set<string>()
     m.tasks.forEach((t, i) => {

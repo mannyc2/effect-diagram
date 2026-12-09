@@ -15,13 +15,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { kidsOf } from "../../internal/kits/tree.ts"
 import { honorsNone } from "../../internal/kits/unhonored.ts"
-import { counted } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Kernel from "../../Kernel.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Treemap } from "./model.ts"
@@ -178,7 +177,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   ] = [[], [], {}, new Set()]
   const say = (code: "omitted" | "overflow", n: Node, what: string) => {
     said.add(n.id)
-    problems.push(problem(code, `/nodes/${n.id}`, `${n.name ?? n.id}${what}`))
+    problems.push(Problem.make(code, `/nodes/${n.id}`, `${n.name ?? n.id}${what}`))
   }
   const text = (id: string, box: Text.Box, f: Text.Font, x: number, y: number, anchor: Anchor, fill = "text") =>
     void marks.push(D.text(id, id.split("#")[0], "label", box, f, [x, y], fill, anchor))
@@ -254,7 +253,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   }
   const drawn = new Set(placed.map((b) => b.n.id))
   for (const n of model.nodes) if (!drawn.has(n.id) && !said.has(n.id)) say("omitted", n, " has no area")
-  return Run.done(D.frameScene("treemap", m, measure, room, margin, { x: 0, y: 0, width: W, height: H }, marks, {
+  return Kernel.done(D.frameScene("treemap", m, measure, room, margin, { x: 0, y: 0, width: W, height: H }, marks, {
     title: model.title,
     description: model.description ?? describe(model),
     titleMaxWidth: W,

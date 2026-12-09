@@ -10,10 +10,10 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import * as Plain from "./internal/run/run.ts"
-import { sliced } from "./internal/run/sliced.ts"
+import * as Sliced from "./internal/run/sliced.ts"
 import * as Problem from "./Problem.ts"
 
-export type { Limits, Run } from "./internal/run/run.ts"
+export type { Limits, Over, Run } from "./internal/run/run.ts"
 
 export class Budget extends /*#__PURE__*/ Context.Reference<Plain.Limits>("effect-diagram/Kernel/Budget", {
   defaultValue: () => Plain.defaults
@@ -54,13 +54,19 @@ export const map: {
 export const best: <Out>(runs: ReadonlyArray<Plain.Run<Out>>, score: (out: Out) => number) => Plain.Run<Out> =
   Plain.best
 
+/**
+ * Runs in slices of about `sliceMs`, yielding between them, and fails with the units it went over as plain data: no
+ * Schema class, so a page that only draws loads none. `run` is this with a `TooLarge` error and a span.
+ */
+export const sliced: <Out>(run: Plain.Run<Out>, limits: Plain.Limits) => Effect.Effect<Out, Plain.Over> = Sliced.sliced
+
 /** The error past the units cap. */
 const tooLarge = (o: Plain.Over): Problem.DiagramError =>
   new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "units", max: o.max, actual: o.over }) })
 
 /** Runs in slices of about `sliceMs`, yielding between them: an interrupt lands within one slice. */
 export const run = <Out>(run: Plain.Run<Out>, name: string): Effect.Effect<Out, Problem.DiagramError> =>
-  Effect.flatMap(Budget, (budget) => sliced(run, budget)).pipe(Effect.mapError(tooLarge), Effect.withSpan(name))
+  Effect.flatMap(Budget, (budget) => Sliced.sliced(run, budget)).pipe(Effect.mapError(tooLarge), Effect.withSpan(name))
 
 /** Like `run`, and emits the best output after each slice that changed it, then the final one. */
 export const progress = <Out>(run: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError> =>

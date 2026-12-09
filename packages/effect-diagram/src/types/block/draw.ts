@@ -14,22 +14,24 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Cells from "../../internal/kits/cells.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
 import * as Compose from "../../internal/layout/compose.ts"
-import { counted, escape, keysOf, list } from "../../internal/model/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
+import * as Part from "../../Part.ts"
 import type * as Patch from "../../Patch.ts"
 import type * as Problem from "../../Problem.ts"
 import type { BlockDiagram } from "./model.ts"
 
 type Block = BlockDiagram["blocks"][number]
 const BLOCKS = { key: "blocks", id: "id" }
-const EDGES = /*#__PURE__*/ list("edges")
+const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 /** Shapes that keep their own size in the middle of their cells. */
 const KEEP: ReadonlyArray<string | undefined> = ["circle", "dbl-circ", "diamond"]
 
@@ -67,7 +69,7 @@ export const describe = (model: BlockDiagram): string => {
 
 export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
-  const keys = keysOf(model.blocks, BLOCKS)
+  const keys = Part.keysOf(model.blocks, BLOCKS)
   const keyOf = new Map<string, string>()
   model.blocks.forEach((b, i) => b.id !== undefined && b.kind !== "space" && keyOf.set(b.id, `blocks/${keys[i] ?? ""}`))
   const groups = new Set(model.blocks.flatMap((b, i) => (b.kind === "group" ? [`blocks/${keys[i] ?? ""}`] : [])))
@@ -100,7 +102,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     }
     nodes.push({ ...part, label: b.label ?? b.id, shape, group })
   })
-  const edgeKeys = keysOf(model.edges, EDGES)
+  const edgeKeys = Part.keysOf(model.edges, EDGES)
   const edges = model.edges.flatMap((e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${edgeKeys[i] ?? ""}`
     const [from, to] = [keyOf.get(e.from), keyOf.get(e.to)]
@@ -137,7 +139,9 @@ const fewer = (to: (columns: number) => number) => (model: BlockDiagram): Patch.
   return [
     ...cut("/columns", model.columns, ""),
     ...model.blocks.flatMap((b) =>
-      b.kind === "group" && b.id !== undefined ? cut(`/blocks/${escape(b.id)}/columns`, b.columns, b.id) : []
+      b.kind === "group" && b.id !== undefined
+        ? cut(`/blocks/${JsonPointer.escapeToken(b.id)}/columns`, b.columns, b.id)
+        : []
     )
   ]
 }

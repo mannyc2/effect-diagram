@@ -10,7 +10,6 @@ import * as Text from "../../Text.ts"
 import * as Texts from "../scene/text.ts"
 import type { Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import * as Pipeline from "./pipeline.ts"
-import { sliced } from "./sliced.ts"
 
 /** Spans without a captured stack: each would cost an Error a draw, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const
@@ -38,7 +37,7 @@ export const draw =
         const began = performance.now()
         const p = Pipeline.prepare(self, model, { ...options, engines, measure }, Pipeline.waiting(known))
         const fitted = yield* Effect.withSpan(
-          sliced(Pipeline.fit(self, model, p), budget),
+          Kernel.sliced(Pipeline.fit(self, model, p), budget),
           "effect-diagram/layout",
           SPAN
         )

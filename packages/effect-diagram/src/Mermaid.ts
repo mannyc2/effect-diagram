@@ -7,18 +7,17 @@
 import * as Effect from "effect/Effect"
 import * as Yaml from "effect/encoding/Yaml"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as Data from "./Data.ts"
 import type * as Grammar from "./Grammar.ts"
 import * as Plain from "./internal/formats/grammar.ts"
-import * as Check from "./internal/model/check.ts"
-import * as Keys from "./internal/model/keys.ts"
-import { problem } from "./internal/model/problem.ts"
 import type * as Diagram from "./internal/run/diagramTypes.ts"
-import * as Run from "./internal/run/run.ts"
-import type * as Kernel from "./Kernel.ts"
+import * as Kernel from "./Kernel.ts"
+import * as Part from "./Part.ts"
 import * as Problem from "./Problem.ts"
 
 /** A type's Mermaid reader and writer, and the type itself, so a test can draw what it read. */
@@ -33,16 +32,18 @@ type Span = Problem.Span
 type Prob = Problem.Problem
 type Read<M> = { readonly type: string; readonly model: M; readonly problems: ReadonlyArray<Prob> }
 type Written = { readonly text: string; readonly problems: ReadonlyArray<Prob> }
-type Budget = Partial<Run.Limits> | undefined
+type Budget = Partial<Kernel.Limits> | undefined
+/** An object as YAML, JSON and the model hold one. */
+type Rec = { readonly [key: string]: unknown }
 type Origin = { readonly type: string; readonly span: Span }
 type Front = {
-  readonly front: Keys.Rec
+  readonly front: Rec
   readonly body: string
   readonly span: Span | undefined
   readonly problems: ReadonlyArray<Prob>
 }
 type Dirs = {
-  readonly config: Keys.Rec
+  readonly config: Rec
   readonly body: string
   readonly origins: Map<string, Origin>
   readonly problems: ReadonlyArray<Prob>
@@ -62,11 +63,11 @@ const BLOCK_SCALAR = /(?:^[^#]*?:\s*|\s*-\s+)[|>][+-]?\d*[+-]?\s*(?:#.*)?$/
 const YAML_ESC = /\\(?:["\\/bfnrt0aveN_LP ]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})|[\\"]/g
 
 const prob = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Prob =>
-  problem(code, "", message, { severity: code === "lossy" ? "info" : "error", ...(span ? { span } : {}) })
+  Problem.make(code, "", message, { severity: code === "lossy" ? "info" : "error", ...(span ? { span } : {}) })
 const failWith = (reason: Problem.Invalid | Problem.Unreadable | Problem.TooLarge) =>
   Result.fail(new Problem.DiagramError({ reason }))
 const tooLong = (text: string, budget: Budget) => {
-  const { maxSource: max } = Run.limits(budget)
+  const { maxSource: max } = Kernel.limits(budget)
   return text.length > max ? failWith(new Problem.TooLarge({ limit: "source", max, actual: text.length })) : undefined
 }
 const spanOf = (line: number, endLine: number, endColumn: number): Span => ({ line, column: 1, endLine, endColumn })
@@ -120,7 +121,7 @@ const frontOf = (text: string): Front => {
     }
   }
   if (parsed.success == null) return { front: {}, body, span, problems: [] }
-  return Keys.isRec(parsed.success)
+  return Predicate.isObject(parsed.success)
     ? { front: parsed.success, body, span, problems: [] }
     : { front: {}, body, span, problems: [prob("syntax", "the front matter must be a YAML mapping", span)] }
 }
@@ -129,24 +130,24 @@ const setOwn = (o: Record<string, unknown>, k: string, value: unknown) =>
   Object.defineProperty(o, k, { value, writable: true, enumerable: true, configurable: true })
 
 /** Leaf by leaf, `b` over `a`, immune to `__proto__` prototype mutation (S3). */
-const deep = (a: Keys.Rec, b: Keys.Rec): Keys.Rec => {
+const deep = (a: Rec, b: Rec): Rec => {
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(a)) setOwn(out, k, v)
   for (const [k, v] of Object.entries(b)) {
     const was = Object.hasOwn(a, k) ? a[k] : undefined
-    setOwn(out, k, Keys.isRec(was) && Keys.isRec(v) ? deep(was, v) : v)
+    setOwn(out, k, Predicate.isObject(was) && Predicate.isObject(v) ? deep(was, v) : v)
   }
   return out
 }
 
 const markOrigins = (origins: Map<string, Origin>, v: unknown, path: string, origin: Origin): void => {
-  if (!Keys.isRec(v) || Object.keys(v).length === 0) return void origins.set(path, origin)
+  if (!Predicate.isObject(v) || Object.keys(v).length === 0) return void origins.set(path, origin)
   for (const [k, child] of Object.entries(v)) markOrigins(origins, child, `${path}.${k}`, origin)
 }
 
 /** Single- and multi-line `%%{init}%%`, `%%{initialize}%%`, `%%{wrap}%%` merged into one config record. */
 const directives = (body: string): Dirs => {
-  let config: Keys.Rec = {}
+  let config: Rec = {}
   const origins = new Map<string, Origin>()
   const problems: Array<Prob> = []
   const raw = body.split(/\r?\n/)
@@ -178,7 +179,7 @@ const directives = (body: string): Dirs => {
     const parsed = type === "wrap" ? Result.succeed<unknown>({ wrap: true }) : Yaml.parse(m[2] ?? "")
     if (Result.isFailure(parsed)) {
       problems.push(prob("syntax", `the ${type} directive does not read: ${parsed.failure.message}`, at))
-    } else if (!Keys.isRec(parsed.success)) {
+    } else if (!Predicate.isObject(parsed.success)) {
       problems.push(prob("syntax", `the ${type} directive must be a YAML mapping`, at))
     } else {
       markOrigins(origins, parsed.success, "config", { type, span: at })
@@ -189,12 +190,12 @@ const directives = (body: string): Dirs => {
 }
 
 const joined = (front: unknown, own: unknown): unknown => {
-  if (!Keys.isRec(front) || !Keys.isRec(own)) return own ?? front
+  if (!Predicate.isObject(front) || !Predicate.isObject(own)) return own ?? front
   const rules = [front["rules"], own["rules"]].flatMap((r) => (Array.isArray(r) ? r : []))
   return { ...front, ...own, ...(rules.length === 0 ? {} : { rules }) }
 }
-const hasPath = (root: Keys.Rec, path: string): boolean =>
-  path.split(".").reduce<unknown>((c, k) => (Keys.isRec(c) && Object.hasOwn(c, k) ? c[k] : undefined), root) !==
+const hasPath = (root: Rec, path: string): boolean =>
+  path.split(".").reduce<unknown>((c, k) => (Predicate.isObject(c) && Object.hasOwn(c, k) ? c[k] : undefined), root) !==
     undefined
 const scalar = (
   v: unknown
@@ -202,10 +203,10 @@ const scalar = (
 
 /** Pairs a diagram type with its grammar (the type's `mermaid.ts` module does this). */
 export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Grammar<M>): Codec<M> => {
-  const [catalog, colls] = [diagram.catalog, diagram.collections]
+  const colls = diagram.collections
   const core = (k: string) =>
     CORE.includes(k) && (diagram.ast._tag !== "Objects" || diagram.ast.propertySignatures.some((p) => p.name === k))
-  const applyFront = (f: Front, d: Dirs, front: Keys.Rec, model: M, problems: Array<Prob>) => {
+  const applyFront = (f: Front, d: Dirs, front: Rec, model: M, problems: Array<Prob>) => {
     const under = (p: string) => [...d.origins].filter(([k]) => k === p || k.startsWith(`${p}.`)).map(([, o]) => o)
     const lossy = (p: string) => {
       const o = d.origins.get(p) ?? (hasPath(f.front, p) ? undefined : under(p)[0])
@@ -218,7 +219,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     const walk = (v: unknown, path: string): boolean => {
       const at = d.origins.get(path)?.span ?? f.span ?? START
       const report: Grammar.Report = (p) => void problems.push(p.span ? p : { ...p, span: at })
-      if (!Keys.isRec(v) || Object.keys(v).length === 0) {
+      if (!Predicate.isObject(v) || Object.keys(v).length === 0) {
         const next = grammar.readFront?.(model, path, v, report)
         return next !== undefined && ((model = next), true)
       }
@@ -231,7 +232,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
       return split
     }
     for (const [k, v] of Object.entries(front)) if (!core(k) && (CORE.includes(k) || !walk(v, k))) lossy(k)
-    const own: Keys.Rec = Keys.isRec(model) ? model : {}
+    const own: Rec = Predicate.isObject(model) ? model : {}
     const doc: Record<string, unknown> = { ...own }
     for (const k of ["title", "description"] as const) {
       if (core(k) && Object.hasOwn(front, k) && front[k] !== undefined && own[k] === undefined) {
@@ -247,17 +248,17 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     const cfg = Object.hasOwn(f.front, "config") ? f.front["config"] : undefined
     const front = Object.keys(d.config).length === 0
       ? f.front
-      : { ...f.front, config: deep(Keys.isRec(cfg) ? cfg : {}, d.config) }
+      : { ...f.front, config: deep(Predicate.isObject(cfg) ? cfg : {}, d.config) }
     const r = Plain.read(grammar)(d.body, { "mermaid/front": front })
     const problems = [...f.problems, ...d.problems, ...r.problems]
     const doc = applyFront(f, d, front, r.model, problems)
-    const over = Check.overParts(catalog, doc, budget)
-    if (Option.isSome(over)) return Result.fail(over.value)
+    const inspected = Data.inspect(diagram, doc, { budget })
+    if (Result.isFailure(inspected)) return Result.fail(inspected.failure)
     const unreadable = problems.some(Problem.isError)
-    const checked = Check.inspect(diagram, doc)
+    const checked = inspected.success
     for (const p of checked.problems) {
-      const [key = "", id = ""] = Keys.tokens(p.at)
-      const i = Keys.indexOf(colls, doc, key, id)
+      const [key = "", id = ""] = Option.getOrElse(Part.tokens(p.at), () => [])
+      const i = Part.indexOf(colls, doc, key, id)
       const at = p.span ?? r.spans.get(key)?.[i >= 0 ? i : /^\d+$/.test(id) ? Number(id) : -1] ??
         (CORE.includes(key) ? f.span : undefined)
       problems.push(at ? { ...p, span: at } : p)
@@ -266,12 +267,12 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     if (errors.length === 0 && checked.model !== undefined) {
       return Result.succeed({ type: diagram.name, model: checked.model, problems })
     }
-    const [first = Check.error("wrong-value", "", "the model did not decode"), ...rest] = errors
+    const [first = Problem.make("wrong-value", "", "the model did not decode", { severity: "error" }), ...rest] = errors
     return failWith(new (unreadable ? Problem.Unreadable : Problem.Invalid)({ problems: [first, ...rest] }))
   }
   const write = (model: M): Written => {
     const body = Plain.print(grammar)(model)
-    const own: Keys.Rec = Keys.isRec(model) ? model : {}
+    const own: Rec = Predicate.isObject(model) ? model : {}
     const front: Record<string, unknown> = { ...grammar.writeFront?.(model) }
     for (const k of ["layout", "look"]) if (own[k] !== undefined && !(k in front)) front[k] = own[k]
     for (const k in front) if (front[k] === undefined) delete front[k]

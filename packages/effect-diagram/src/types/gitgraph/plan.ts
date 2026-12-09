@@ -6,9 +6,8 @@
  *
  * @since 1.0.0
  */
-import { keysOf, pointer } from "../../internal/model/keys.ts"
-import { problem, removable } from "../../internal/model/problem.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import type { GitGraph } from "./model.ts"
 
 export type Plan = {
@@ -30,7 +29,7 @@ const cache = /*#__PURE__*/ new WeakMap<GitGraph, Plan>()
 export const plan = (m: GitGraph): Plan => {
   const known = cache.get(m)
   if (known !== undefined) return known
-  const keys = keysOf(m.commits, { key: "commits", id: "id" })
+  const keys = Part.keysOf(m.commits, { key: "commits", id: "id" })
   const byId = new Map(m.branches.map((b) => [b.id, b]))
   const ids = [...new Set([...m.branches.map((b) => b.id), ...m.commits.map((c) => c.branch)])]
   const rank = (id: string, i: number) => byId.get(id)?.order ?? i / (ids.length + 1)
@@ -38,7 +37,7 @@ export const plan = (m: GitGraph): Plan => {
   const history = new Map<string, Array<number>>(ids.map((id) => [id, []]))
   m.commits.forEach((c, i) => history.get(c.branch)?.push(i))
   const problems: Array<Problem.Problem> = []
-  const drop = (at: string, message: string) => problems.push(removable("gitGraph/refused", at, message))
+  const drop = (at: string, message: string) => problems.push(Problem.removable("gitGraph/refused", at, message))
   const at = new Map<string, number>()
   for (const b of m.branches) {
     if (b.from === undefined) continue
@@ -47,7 +46,7 @@ export const plan = (m: GitGraph): Plan => {
     at.set(b.id, n)
     if (n !== 0 && !((from[n - 1] ?? Infinity) < own)) {
       drop(
-        pointer(["branches", b.id, "at"]),
+        Part.pointer(["branches", b.id, "at"]),
         `branch ${b.id} starts after commit ${n} of ${b.from}, made after its own`
       )
     }
@@ -63,7 +62,7 @@ export const plan = (m: GitGraph): Plan => {
   const parents: Array<ReadonlyArray<number>> = []
   const named = new Map<string, string>()
   m.commits.forEach((c, i) => {
-    const [own, path] = [head(c.branch), pointer(["commits", keys[i] ?? String(i)])]
+    const [own, path] = [head(c.branch), Part.pointer(["commits", keys[i] ?? String(i)])]
     const ps = own >= 0 ? [own] : []
     const other = c.merge === undefined ? -1 : head(c.merge)
     if (c.merge !== undefined && (c.merge === c.branch || own < 0 || other < 0 || other === own)) {
@@ -75,7 +74,7 @@ export const plan = (m: GitGraph): Plan => {
       drop(`${path}/pick`, `commit ${keys[i]} picks ${c.pick}, which is no earlier commit on another branch`)
     } else if (picks && (m.commits[j]?.merge !== undefined) !== (c.parent !== undefined)) {
       const message = `commit ${keys[i]} picks ${c.pick}: a parent is named for a merge, and only for one`
-      if (c.parent === undefined) problems.push(problem(`gitGraph/refused`, path, message))
+      if (c.parent === undefined) problems.push(Problem.make(`gitGraph/refused`, path, message))
       else drop(`${path}/parent`, message)
     } else if (c.parent !== undefined && !(picks && parents[j]?.includes(keys.indexOf(c.parent)))) {
       drop(`${path}/parent`, `commit ${keys[i]} takes ${c.parent}, no parent of a commit it picks`)
@@ -90,7 +89,7 @@ export const plan = (m: GitGraph): Plan => {
     else if (first !== undefined) {
       const message = `commit ${keys[i]} has the id ${said}, as commit ${first} does: Mermaid keeps only the later`
       const fix = c.label === undefined ? {} : { fix: [{ op: "remove" as const, path: `${path}/label` }] }
-      problems.push(problem("gitGraph/same-id", path, message, fix))
+      problems.push(Problem.make("gitGraph/same-id", path, message, fix))
     }
   })
   const tips = new Map(lanes.map((id) => [id, head(id)]))

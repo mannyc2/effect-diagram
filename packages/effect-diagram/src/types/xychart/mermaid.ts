@@ -4,9 +4,9 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
 import * as Grammar from "../../Grammar.ts"
 import * as R from "../../internal/formats/mermaid/index.ts"
-import { escape } from "../../internal/model/keys.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import type * as Problem from "../../Problem.ts"
 import { XyChart as XyChartType } from "./index.ts"
@@ -194,16 +194,20 @@ export const grammar: Grammar.Grammar<XyChart> = /*#__PURE__*/ Grammar.make<XyCh
       const gap = m.rows.findIndex((r) => (r.values[i] ?? null) === null)
       const left = gap < 0 ? 0 : m.rows.slice(gap).filter((r) => (r.values[i] ?? null) !== null).length
       if (gap === 0) {
-        return R.lossy({ report }, `${name} starts with a gap; it is not written`, `/series/${escape(key)}`)
+        return R.lossy(
+          { report },
+          `${name} starts with a gap; it is not written`,
+          `/series/${JsonPointer.escapeToken(key)}`
+        )
       }
       if (s.id !== undefined) {
-        R.lossy({ report }, `Mermaid holds no series id: ${s.id} is lost`, `/series/${escape(key)}/id`)
+        R.lossy({ report }, `Mermaid holds no series id: ${s.id} is lost`, `/series/${JsonPointer.escapeToken(key)}/id`)
       }
       if (left > 0) {
         R.lossy(
           { report },
           `${name} has a gap at ${m.rows[gap]?.label}: the ${left} values after it are not written`,
-          `/series/${escape(key)}`
+          `/series/${JsonPointer.escapeToken(key)}`
         )
       }
       const values = m.rows.slice(0, gap < 0 ? m.rows.length : gap).map((r) => {
@@ -212,7 +216,7 @@ export const grammar: Grammar.Grammar<XyChart> = /*#__PURE__*/ Grammar.make<XyCh
           R.lossy(
             { report },
             `Mermaid keeps point labels on lines only: ${note}`,
-            `/rows/${escape(r.label)}/notes/${i}`
+            `/rows/${JsonPointer.escapeToken(r.label)}/notes/${i}`
           )
         }
         return `${R.written(r.values[i] ?? 0)}${note === "" || s.kind !== "line" ? "" : ` ${R.chartQuote(note)}`}`

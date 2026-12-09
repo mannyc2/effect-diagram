@@ -12,14 +12,14 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import { kidsOf } from "../../internal/kits/tree.ts"
 import { nudge } from "../../internal/kits/unhonored.ts"
 import * as Compose from "../../internal/layout/compose.ts"
-import { counted } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
@@ -228,7 +228,7 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
     edges,
     groups: []
   }
-  return Run.map(Kit.draw(spec, { ...context, look }), (scene) => ({
+  return Kernel.map(Kit.draw(spec, { ...context, look }), (scene) => ({
     ...scene,
     marks: scene.marks.map((k) => (k.part === "effect" ? { ...k, part: undefined } : k))
   }))
@@ -236,7 +236,7 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
 
 export const drawing: Diagram.Drawing<Ishikawa> = (model, context) => {
   const kids = kidsOf(model.causes)
-  return context.settings.engine === undefined ? Run.done(fish(model, context, kids)) : list(model, context, kids)
+  return context.settings.engine === undefined ? Kernel.done(fish(model, context, kids)) : list(model, context, kids)
 }
 
 export const forms: ReadonlyArray<Fit.Form<Ishikawa>> = [

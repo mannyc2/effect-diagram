@@ -13,11 +13,11 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
-import { escape } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -69,7 +69,11 @@ export const lint: ReadonlyArray<Diagram.Lint<Venn>> = [
       ...model.sets.flatMap((s) =>
         size(s) > 0
           ? []
-          : Chart.warn("venn/size", `/sets/${escape(s.id)}/size`, `${s.id}'s size ${s.size} is not above 0`)
+          : Chart.warn(
+            "venn/size",
+            `/sets/${JsonPointer.escapeToken(s.id)}/size`,
+            `${s.id}'s size ${s.size} is not above 0`
+          )
       ),
       ...(model.overlaps ?? []).flatMap((o, i) => {
         const at = `/overlaps/#${i}/size`
@@ -199,10 +203,15 @@ const place = (
   }
   ;(model.texts ?? []).forEach((t, i) => {
     const part = `texts/${keys[i] ?? ""}`
-    if (t.in.length === 0) return omit(`/texts/${escape(keys[i] ?? "")}`, `${t.id} is written in no set`)
+    if (t.in.length === 0) {
+      return omit(`/texts/${JsonPointer.escapeToken(keys[i] ?? "")}`, `${t.id} is written in no set`)
+    }
     const region = regions.get(Layout.keyOf(t.in))
     if (region === undefined) {
-      return omit(`/texts/${escape(keys[i] ?? "")}`, `${t.id} is written where the diagram states no region`)
+      return omit(
+        `/texts/${JsonPointer.escapeToken(keys[i] ?? "")}`,
+        `${t.id} is written where the diagram states no region`
+      )
     }
     const line = { text: t.label ?? t.id, font: fontOf("caption", styleOf([t.id])), id: part, part }
     region.lines.push({ ...line, box: measure(line) })
@@ -336,7 +345,7 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     const by = k.part === undefined ? undefined : moved.get(k.part)
     return by === undefined ? [k] : [Chart.move(k, ...by)]
   })
-  return Run.done(Chart.finish({
+  return Kernel.done(Chart.finish({
     type: "venn",
     width: inner + 2 * margin,
     height: maxY - minY + head + 2 * margin,

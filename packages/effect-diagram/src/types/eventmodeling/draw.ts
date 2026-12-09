@@ -23,11 +23,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as K from "../../internal/kits/order.ts"
 import * as Dodge from "../../internal/layout/dodge.ts"
-import { counted, keysOf, pointer } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
+import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
@@ -117,7 +118,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const [em, frames, data, measure] = [fonts.name.size, model.frames, model.data ?? [], K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const { lanes, laneOf, arrows, later } = resolve(model)
-  const [keys, lineOf] = [keysOf(frames, { key: "frames", id: "id" }), (i: number) => `frames/${keys[i]}`]
+  const [keys, lineOf] = [Part.keysOf(frames, { key: "frames", id: "id" }), (i: number) => `frames/${keys[i]}`]
   const far = arrows.filter(([a, b]) => b - a > 1)
   const rail = Dodge.packLanes1D(far, 1)
   const left = stacked && rail.count > 0 ? (rail.count + 1) * 2 * grid : 0
@@ -250,12 +251,12 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     behind.push(K.path(`${id}/head`, "edge", part, K.poly(head), { fill: "edge" }, true))
   }
   for (const [i, k] of later) {
-    const at = pointer(["frames", keys[i] ?? "", "sources", k])
+    const at = Part.pointer(["frames", keys[i] ?? "", "sources", k])
     problems.push(K.problem("omitted", at, `frame ${frames[i]?.id} is fed by one not before it: no arrow`))
   }
   for (const [k, d] of data.entries()) {
     if (!shown.some((s) => s.block === k)) {
-      problems.push(K.problem("omitted", pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
+      problems.push(K.problem("omitted", Part.pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
     }
   }
   for (const n of notes) {
@@ -266,7 +267,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     top + height + 2 * grid + margin
   ] as const
   const [all, desc] = [[...solve.problems, ...problems], model.description ?? describe(model)]
-  return Run.done(K.finish("eventmodeling", context, size, [...behind, ...marks], model, desc, all))
+  return Kernel.done(K.finish("eventmodeling", context, size, [...behind, ...marks], model, desc, all))
 }
 
 /** Alt text: the title, the counts, the lanes. */
@@ -288,7 +289,7 @@ const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
   if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
   const [margin, grid, measure, fonts] = [K.marginOf(m, room), m.space.grid, K.measurer(context.measure), fontsOf(m)]
   const [title] = K.heading(measure, m, model.title, [margin, room], [])
-  const [{ lanes, laneOf }, keys] = [resolve(model), keysOf(model.frames, { key: "frames", id: "id" })]
+  const [{ lanes, laneOf }, keys] = [resolve(model), Part.keysOf(model.frames, { key: "frames", id: "id" })]
   const lw = Math.max(0, ...lanes.map((l) => measure(l.name, fonts.lane).box.width)) + 6 * grid
   const items = [
     ...lanes.map((_, k): Track.Item => ({

@@ -15,11 +15,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
-import { counted, keysOf, list } from "../../internal/model/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
+import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
 import type { StateDiagram } from "./model.ts"
 
@@ -64,7 +65,7 @@ export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
       ...(s.details !== undefined && kind === undefined && { sections: [s.details.map((d) => [d])] })
     })
   }
-  const keys = keysOf(model.transitions, list("transitions"))
+  const keys = Part.keysOf(model.transitions, { key: "transitions", ends: ["from", "to"] })
   const edges = model.transitions.flatMap((t, i): Array<Kit.EdgeSpec> => {
     const id = keys[i] ?? ""
     if (!ids.has(t.from) || !ids.has(t.to)) {

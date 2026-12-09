@@ -20,10 +20,11 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as K from "../../internal/kits/order.ts"
-import { counted, keysOf } from "../../internal/model/keys.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
+import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
@@ -38,7 +39,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const [em, ps, sections] = [fonts.period.size, model.periods, model.sections ?? []]
   const measure = K.measurer(context.measure)
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
-  const keys = keysOf(ps, { key: "periods", id: "id" })
+  const keys = Part.keysOf(ps, { key: "periods", id: "id" })
   const lineOf = (i: number) => `periods/${keys[i]}`
   // Words at their own width first; every box takes the widest, from 10 em to the look's wrap (half the room, down).
   const texts = ps.map((p) => [p.name, ...(p.events ?? [])])
@@ -133,7 +134,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     top + (stacked ? h : solved.height) + margin
   ] as const
   const desc = model.description ?? describe(model)
-  return Run.done(K.finish("timeline", context, size, [...behind, ...marks], model, desc, problems))
+  return Kernel.done(K.finish("timeline", context, size, [...behind, ...marks], model, desc, problems))
 }
 
 /** A section with no periods: nothing of it is drawn. */

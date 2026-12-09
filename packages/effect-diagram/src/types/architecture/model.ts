@@ -7,11 +7,13 @@
  *
  * @since 1.0.0
  */
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
-import * as Keys from "../../internal/model/keys.ts"
 import * as M from "../../internal/model/model.ts"
 import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 
 const NODES = ["services", "junctions"]
 /** The side of a part an edge leaves or enters by. */
@@ -57,22 +59,24 @@ export const Edge = /*#__PURE__*/ (() =>
   }, ["Edge", "A line from a side of one part to a side of another"]))()
 
 const PLACED = ["services", "junctions", "groups"]
+const isStrings = (u: unknown): u is ReadonlyArray<string> => Array.isArray(u) && u.every(Predicate.isString)
+
 /**
  * An `Align` rule (Mermaid's `align`) names the parts it lines up, by id or key: a name that is no service, junction
  * or group is a dangling reference, retargeted to the nearest id within reach or, with none, dropped with its rule.
  */
 const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
   const ids: Array<readonly [string, string]> = PLACED.flatMap((c) =>
-    Keys.elementsOf(input, c).flatMap((e) =>
-      Keys.isRec(e) && typeof e["id"] === "string" ? [[c, e["id"]] as const] : []
+    Part.elementsOf(input, c).flatMap((e) =>
+      Predicate.isObject(e) && typeof e["id"] === "string" ? [[c, e["id"]] as const] : []
     )
   )
   const names = new Set(ids.flatMap(([c, id]) => [id, `${c}/${id}`]))
-  const layout = Keys.isRec(input) ? input["layout"] : undefined
-  const rules = Keys.isRec(layout) && Array.isArray(layout["rules"]) ? layout["rules"] : []
+  const layout = Predicate.isObject(input) ? input["layout"] : undefined
+  const rules = Predicate.isObject(layout) && Array.isArray(layout["rules"]) ? layout["rules"] : []
   const issues: Array<Schema.FilterIssue> = []
   rules.forEach((r: unknown, i) => {
-    if (!Keys.isRec(r) || r["_tag"] !== "Align" || !Keys.isStrings(r["targets"])) return
+    if (!Predicate.isObject(r) || r["_tag"] !== "Align" || !isStrings(r["targets"])) return
     const targets = r["targets"]
     const taken = new Set(targets)
     targets.forEach((v, j) => {
@@ -83,14 +87,14 @@ const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
       if (slash >= 0) {
         const [col, bare] = [v.slice(0, slash), v.slice(slash + 1)]
         if (PLACED.includes(col)) {
-          const hit = Keys.inReach(bare, Keys.nearest(bare, avail.filter(([c]) => c === col).map(([, id]) => id)))
+          const hit = Option.getOrUndefined(Problem.suggest(bare, avail.filter(([c]) => c === col).map(([, id]) => id)))
           near = hit === undefined ? undefined : `${col}/${hit}`
-        } else near = Keys.inReach(v, Keys.nearest(v, avail.map(([c, id]) => `${c}/${id}`)))
-      } else near = Keys.inReach(v, Keys.nearest(v, avail.map(([, id]) => id)))
-      const at = Keys.pointer(["layout", "rules", i, "targets", j])
+        } else near = Option.getOrUndefined(Problem.suggest(v, avail.map(([c, id]) => `${c}/${id}`)))
+      } else near = Option.getOrUndefined(Problem.suggest(v, avail.map(([, id]) => id)))
+      const at = Part.pointer(["layout", "rules", i, "targets", j])
       const fix = near !== undefined
         ? { op: "replace", path: at, value: near, description: `retargets ${v} to ${near}, the nearest id` }
-        : { op: "remove", path: Keys.pointer(["layout", "rules", i]), description: `removes the align of ${v}` }
+        : { op: "remove", path: Part.pointer(["layout", "rules", i]), description: `removes the align of ${v}` }
       const message = `the align names ${v}, which is no part of ${PLACED.join(" or ")}`
       issues.push({
         path: ["layout", "rules", i, "targets", j],

@@ -29,7 +29,9 @@ import * as String from "effect/String"
 import * as Lines from "./internal/formats/lines.ts"
 import * as Check from "./internal/model/check.ts"
 import * as Keys from "./internal/model/keys.ts"
-import type * as Part from "./Part.ts"
+import type * as Kernel from "./Kernel.ts"
+import * as Part from "./Part.ts"
+import type * as Patch from "./Patch.ts"
 import * as Problem from "./Problem.ts"
 
 export type Format = "json" | "json5" | "jsonc" | "yaml" | "toml" | "lines"
@@ -263,3 +265,69 @@ export const csv = <M, E>(
     )
   })
 }
+
+/** What a check reads besides the document. */
+export interface Checking {
+  /** The limits; `maxParts` caps the parts a document may hold. */
+  readonly budget?: Partial<Kernel.Limits> | undefined
+}
+
+/**
+ * Checks a document against a model Schema: the model, or every error at once (`Invalid`), each problem at its
+ * id-pointer with a fix where one is safe; past the budget's `maxParts`, `TooLarge`. `Diagram.check` is this.
+ */
+export const check = <M, E>(
+  schema: Schema.Codec<M, E>,
+  input: unknown,
+  options?: Checking
+): Result.Result<M, Problem.DiagramError> => Check.check(schema, input, options?.budget)
+
+/** What `problems` and `inspect` find: every problem, and the model when none is an error. */
+export interface Inspected<M> {
+  /** The model, when no problem is an error. */
+  readonly model: M | undefined
+  /** Every problem found, warnings included. */
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
+
+/**
+ * Every problem in a document, warnings included, and the model when none is an error; past `maxParts`, only
+ * `too-large`. `reach` is how many edits from a misspelt id a fix looks for the part it meant: by default a third of
+ * the id's length.
+ */
+export const problems = <M, E>(
+  schema: Schema.Codec<M, E>,
+  input: unknown,
+  options?: Checking & { readonly reach?: number | undefined }
+): Inspected<M> => Check.problems(schema, input, options?.budget, options?.reach)
+
+/** `problems` for a reader that stops at the part cap: past `maxParts` it fails `TooLarge` and checks no further. */
+export const inspect = <M, E>(
+  schema: Schema.Codec<M, E>,
+  input: unknown,
+  options?: Checking & { readonly reach?: number | undefined }
+): Result.Result<Inspected<M>, Problem.DiagramError> =>
+  Option.match(Check.overParts(Part.catalog(schema), input, options?.budget), {
+    onSome: (e) => Result.fail(e),
+    onNone: () => Result.succeed(Check.inspect(schema, input, options?.reach))
+  })
+
+/**
+ * The largest model in a document that decodes: past `maxParts` its first parts in document order, duplicate ids
+ * renamed, references that name nothing unset or their holders removed, then whatever still fails dropped, the
+ * smallest holder first; `example` when nothing is left. Every problem found is kept, and `applied` is the patch
+ * that made the model. `Diagram.salvage` is this with the type's guide example.
+ */
+export const salvage = <M, E>(
+  schema: Schema.Codec<M, E>,
+  input: unknown,
+  example: M,
+  options?: Checking
+): {
+  readonly model: M
+  readonly applied: Patch.Patch
+  readonly problems: ReadonlyArray<Problem.Problem>
+} => Check.salvage(schema, input, options?.budget, example)
+
+/** A string as a JSON string, which is also a TOML basic string: control characters escaped, lone surrogates dropped. */
+export const quote: (s: string) => string = Lines.quote

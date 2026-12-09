@@ -7,15 +7,14 @@
  * @since 1.0.0
  */
 import type * as Fit from "../../Fit.ts"
-import type * as Layout from "../../Layout.ts"
+import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import * as Track from "../../Track.ts"
-import * as Keys from "../model/keys.ts"
-import * as P from "../model/problem.ts"
 import * as D from "./draw.ts"
+import * as Targets from "./targets.ts"
 
 /** Standard LR/TB responsive pair (`wide` then `narrow`, neither tightening). */
 export const wideNarrow = <M>(needs?: Fit.Form<M>["needs"]): ReadonlyArray<Fit.Form<M>> => [
@@ -124,8 +123,8 @@ export const arrow = (m: Look.Metrics, pts: ReadonlyArray<number>, r: number): r
   return [lines(out, bx, by), [x, y, bx + dy * H, by + dx * H, bx - dy * H, by - dx * H, x, y]]
 }
 
-/** A problem at its code's severity (`internal/model/problem.ts`). */
-export const problem = P.problem
+/** A problem at its code's severity (`Problem.make`). */
+export const problem = Problem.make
 
 /** Pieces of the run `a` to `b` left after cutting out `cuts` (each `[from, to]`), the tiny ones dropped. */
 export const pieces = (
@@ -146,11 +145,11 @@ export const pieces = (
 }
 
 /** Each part a drawing names: its collection, its key, its element, and its name in the scene (`tasks/a`). */
-export type Keyed = ReadonlyArray<Keys.Named>
+export type Keyed = ReadonlyArray<Targets.Named>
 
-/** A rule's targets as track names, by the parts as `keyed` names them (`Keys.targetsOf`). */
+/** A rule's targets as track names, by the parts as `keyed` names them (`Targets.targetsOf`). */
 export const namer = (type: string, keyed: Keyed) => (t: Layout.Targets): ReadonlyArray<string> =>
-  Keys.targetsOf(t, keyed, type)
+  Targets.targetsOf(t, keyed, type)
 
 /**
  * `Track.solve` with the author's rules: targets named by `names`, `Nudge` in em; each rule tracks cannot honour
@@ -165,7 +164,7 @@ export const solve = (
   const solved = Track.solve(tracks, items, rules, options)
   const at = options.at ?? ((i: number) => i)
   const say = (code: "unhonored" | "unmet", why: string) => ({ rule, index }: { rule: Layout.Rule; index: number }) =>
-    P.removable(code, P.ruleAt(at(index)), `the ${rule._tag} rule is not ${why}`)
+    Problem.removable(code, Layout.ruleAt(at(index)), `the ${rule._tag} rule is not ${why}`)
   return {
     solved,
     problems: [

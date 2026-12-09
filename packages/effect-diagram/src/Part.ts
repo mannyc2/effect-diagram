@@ -22,9 +22,9 @@ import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
 import * as Keys from "./internal/model/keys.ts"
-import type { Catalog, Collection, RefSite, Role, ValueField } from "./internal/model/partTypes.ts"
+import type { Catalog, Collection, Keying, RefSite, Role, ValueField } from "./internal/model/partTypes.ts"
 
-export type { Catalog, Collection, RefSite, Role, ValueField } from "./internal/model/partTypes.ts"
+export type { Catalog, Collection, Keying, RefSite, Role, ValueField } from "./internal/model/partTypes.ts"
 
 declare module "effect/Schema" {
   namespace Annotations {
@@ -162,16 +162,6 @@ export const acyclic = (collection: string, field: string): SchemaAST.Filter<unk
     }
     return issues.length === 0 ? undefined : issues
   })
-
-/**
- * A collection as plain code keys its parts, with no Schema: its field, its id field (default `"id"`, as `collection`
- * has it) and an edge's two end fields. A part's key is its id; else `from->to` (`#2` for a repeat); else `#index`.
- */
-export interface Keying {
-  readonly key: string
-  readonly id?: string | undefined
-  readonly ends?: readonly [from: string, to: string] | undefined
-}
 
 const catalogs = /*#__PURE__*/ new WeakMap<SchemaAST.AST, Catalog>()
 
@@ -413,5 +403,37 @@ export const picks = (selector: Select, type: string, collection: string, key: s
 /** A collection's elements in a model, in order, each with its key as `Keying` gives it; none when the model has none. */
 export const keyed = (model: unknown, keying: Keying): ReadonlyArray<readonly [key: string, element: unknown]> => {
   const elements = Keys.elementsOf(model, keying.key)
-  return Array.zip(Keys.keysOf(elements, { ...keying, id: keying.id ?? "id" }), elements)
+  return Array.zip(Keys.keysOf(elements, keying), elements)
 }
+
+/**
+ * Each element's key as `keying` gives it: its id; else `from->to` when both ends are set (`from->to#2` for a repeat);
+ * else `#index`. A drawing keys its parts with it, as the catalog does.
+ */
+export const keysOf: (elements: ReadonlyArray<unknown>, keying: Keying) => Array<string> = Keys.keysOf
+
+/**
+ * Each element's token in an id-pointer, from the keys `keysOf` gives: its key where that names it (the first of
+ * equal keys), else its index, `#`-prefixed while another part's id is that number.
+ */
+export const tokensOf: (keys: ReadonlyArray<string>) => Array<string | number> = Keys.tokensOf
+
+/** A collection's elements in a model, in order; none when the model holds no such list. */
+export const elementsOf: (model: unknown, collection: string) => ReadonlyArray<unknown> = Keys.elementsOf
+
+/** The index of part `id` in `collection`, keyed as `keyings` key it; -1 when there is none. */
+export const indexOf: (keyings: ReadonlyArray<Keying>, model: unknown, collection: string, id: string) => number =
+  Keys.indexOf
+
+/** A catalog's collections as plain code keys them: each one's id field and, for an edge, its two end fields. */
+export const keyings: (catalog: Catalog) => ReadonlyArray<Keying & { readonly id: string }> = Keys.collsOf
+
+/** A JSON Pointer from its tokens, each escaped: `pointer(["nodes", "a/b", "label"])` is `/nodes/a~1b/label`. */
+export const pointer: (tokens: ReadonlyArray<string | number>) => string = Keys.pointer
+
+/** A JSON Pointer's tokens, unescaped; none when it is no strict RFC 6901 pointer. */
+export const tokens = (pointer: string): Option.Option<Array<string>> =>
+  Option.fromUndefinedOr(Keys.parsePointer(pointer))
+
+/** The value at a path of keys and indexes; undefined where the path leaves the model. */
+export const valueAt: (model: unknown, path: ReadonlyArray<PropertyKey>) => unknown = Keys.valueAt

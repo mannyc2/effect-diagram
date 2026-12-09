@@ -17,17 +17,18 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Cells from "../../internal/kits/cells.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
 import * as Compose from "../../internal/layout/compose.ts"
-import { counted, keysOf, list } from "../../internal/model/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
+import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
 import type { C4Diagram } from "./model.ts"
 
 type Element = C4Diagram["elements"][number]
-const RELATIONS = /*#__PURE__*/ list("relations")
+const RELATIONS: Part.Keying = { key: "relations", ends: ["from", "to"] }
 const NAMES: Readonly<Record<string, string>> = { system: "software system" }
 // dprint-ignore: a table of tones by kind, an external element grey
 const TONE: Readonly<Record<string, Look.Style>> = {
@@ -71,7 +72,7 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
     const label = `${b.label ?? b.id}${b.technology ? `\n[${b.technology}]` : ""}`
     return { key, id: b.id, element: b, label, parent: parent || undefined }
   })
-  const keys = keysOf(model.elements, { key: "elements", id: "id" })
+  const keys = Part.keysOf(model.elements, { key: "elements", id: "id" })
   const nodes = model.elements.map((e, i): Kit.NodeSpec => {
     const [key, group] = [`elements/${keys[i] ?? ""}`, frame(e.boundary)]
     add(`${group}#e`, Cells.item(key, false, true))
@@ -87,7 +88,7 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
     columns.set(`${f}#e`, Math.min(model.elementsInRow ?? 4, kids.get(`${f}#e`)?.length ?? 1))
     columns.set(`${f}#b`, Math.min(model.boundariesInRow ?? 2, kids.get(`${f}#b`)?.length ?? 1))
   }
-  const relKeys = keysOf(model.relations, RELATIONS)
+  const relKeys = Part.keysOf(model.relations, RELATIONS)
   const edges = model.relations.flatMap((r, i): Array<Kit.EdgeSpec> => {
     const key = `relations/${relKeys[i] ?? ""}`
     const [a, b] = r.way === "back" ? [r.to, r.from] : [r.from, r.to]
@@ -139,7 +140,7 @@ export const drawable: Diagram.Drawable<C4Diagram> = {
   draws: Kit.DRAWS,
   // Each element in its kind's tone, under the look's rules.
   styles: (model) => {
-    const keys = keysOf(model.elements, { key: "elements", id: "id" })
+    const keys = Part.keysOf(model.elements, { key: "elements", id: "id" })
     return model.elements.flatMap((e, i) => {
       const tone = TONE[e.external === true ? "external" : e.kind]
       return tone === undefined ? [] : [[`elements/${keys[i]}`, tone] as const]

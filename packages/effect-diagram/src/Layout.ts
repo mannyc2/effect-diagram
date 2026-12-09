@@ -37,6 +37,9 @@ import type * as Problem from "./Problem.ts"
 export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layout/layoutTypes.ts"
 export type { EffectEngine, Engine, Graph, Placed, Spacing, Tag } from "./internal/layout/layoutTypes.ts"
 
+/** Where the layout rule at `index` sits in a model, for a problem about it or a fix that removes it. */
+export const ruleAt = (index: number): string => `/layout/rules/${index}`
+
 /** Later settings win per key; rules concatenate, and a later rule wins for the dimensions it places. */
 export const ReducerSettings: Reducer.Reducer<Settings> = /*#__PURE__*/ Reducer.make<Settings>(combineSettings, {})
 

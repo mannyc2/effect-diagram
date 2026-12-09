@@ -7,18 +7,17 @@
 import * as Option from "effect/Option"
 import * as Color from "../../Color.ts"
 import type * as Diagram from "../../Diagram.ts"
-import type * as Layout from "../../Layout.ts"
+import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import { flowWrap } from "../layout/dodge.ts"
 import * as Palettes from "../look/palettes.ts"
-import * as Keys from "../model/keys.ts"
-import * as P from "../model/problem.ts"
 import * as Outlines from "../scene/outline.ts"
 import * as Scenes from "../scene/scene.ts"
 import * as D from "./draw.ts"
+import * as Targets from "./targets.ts"
 
 export type Step = D.Step
 type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
@@ -200,8 +199,8 @@ export interface Named {
   readonly element: unknown
 }
 
-/** A problem at its code's severity (`internal/model/problem.ts`). */
-export const problem = P.problem
+/** A problem at its code's severity (`Problem.make`). */
+export const problem = Problem.make
 
 /** A lint's warning at `at`, with the fix that puts `value` there when there is one. */
 export const warn = (
@@ -234,22 +233,26 @@ export const rules = (
   const problems: Array<Problem.Problem> = []
   const all = settings.rules ?? []
   const named = parts.map((p) => [p.collection, p.key, p.element, `${p.collection}/${p.key}`] as const)
-  const targets = (t: Layout.Targets) => Keys.targetsOf(t, named, type)
+  const targets = (t: Layout.Targets) => Targets.targetsOf(t, named, type)
   if (settings.engine !== undefined && !layouts.includes(settings.engine)) {
     problems.push(
-      P.removable("unknown-engine", "/layout/engine", `a ${type} has its own layout, not ${settings.engine}`)
+      Problem.removable("unknown-engine", "/layout/engine", `a ${type} has its own layout, not ${settings.engine}`)
     )
   }
   all.forEach((r, i) => {
     if (honors.includes(r._tag)) return
     problems.push(
-      P.removable("unhonored", P.ruleAt(i), `a ${type} does not honour ${r._tag}; it honours ${honors.join(", ")}`)
+      Problem.removable(
+        "unhonored",
+        Layout.ruleAt(i),
+        `a ${type} does not honour ${r._tag}; it honours ${honors.join(", ")}`
+      )
     )
   })
   const unmet = (r: Layout.Rule, why: string, index = all.indexOf(r)) => {
-    const at = P.ruleAt(Math.max(0, index))
+    const at = Layout.ruleAt(Math.max(0, index))
     if (!problems.some((p) => p.code === "unmet" && p.at === at)) {
-      problems.push(P.removable("unmet", at, `${r._tag} not met: ${why}`))
+      problems.push(Problem.removable("unmet", at, `${r._tag} not met: ${why}`))
     }
   }
   // A rule it honours that names no part, nor a name the chart knows (its own, `plot`, `legend`, `title`), does nothing.

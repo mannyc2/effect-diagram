@@ -4,15 +4,15 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
 import type * as Drag from "../../Drag.ts"
 import { valueSpec } from "../../internal/board/dragGen.ts"
-import { escape } from "../../internal/model/keys.ts"
 import type { QuadrantChart } from "./model.ts"
 
 export const drag: Drag.Override<QuadrantChart> = (generated, model, part) => {
   const p = part.collection === "points" ? model.points.find((q) => q.label === part.id) : undefined
   if (p === undefined) return generated.all
-  const at = (field: "x" | "y") => `/points/${escape(p.label)}/${field}`
+  const at = (field: "x" | "y") => `/points/${JsonPointer.escapeToken(p.label)}/${field}`
   return valueSpec(
     [
       { path: at("x"), value: p.x, min: 0, max: 1, step: 0.05 },

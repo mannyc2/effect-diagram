@@ -17,15 +17,14 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import { kidsOf } from "../../internal/kits/tree.ts"
 import * as Compose from "../../internal/layout/compose.ts"
-import { counted } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
+import * as Kernel from "../../Kernel.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import type { Mindmap } from "./model.ts"
 
 type Node = Mindmap["nodes"][number]
@@ -134,7 +133,7 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
   const icons = model.nodes.flatMap((n): Array<Problem.Problem> =>
     n.icon === undefined
       ? []
-      : [problem("omitted", `/nodes/${n.id}/icon`, `the icon ${n.icon} on ${n.id} is not drawn`)]
+      : [Problem.make("omitted", `/nodes/${n.id}/icon`, `the icon ${n.icon} on ${n.id} is not drawn`)]
   )
   return { spec, context: { ...context, look }, rules, icons, kids, roots, before }
 }
@@ -142,7 +141,7 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
 export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
   // The type's ports go ahead of the author's rules, which win, and whose problems keep their pointers.
   const { spec, context: ruled, rules, icons } = kit(model, context)
-  return Run.map(
+  return Kernel.map(
     Kit.draw(spec, ruled, () => ({ rules })),
     (scene) =>
       icons.length === 0 ? scene : { ...scene, fit: { ...scene.fit, problems: [...icons, ...scene.fit.problems] } }

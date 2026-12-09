@@ -13,9 +13,10 @@
  * @since 1.0.0
  */
 import type * as Diagram from "../../Diagram.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
-import { counted, keysOf, list } from "../../internal/model/keys.ts"
+import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
 import type { AgentFlow } from "./model.ts"
 
@@ -74,7 +75,7 @@ export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
     const box = hidden(steps.has(id) ? steps.get(id)?.flow : id)
     return box !== undefined ? `flows/${box}` : steps.has(id) ? `steps/${id}` : key(id)
   }
-  const keys = keysOf(model.lines, list("lines"))
+  const keys = Part.keysOf(model.lines, { key: "lines", ends: ["from", "to"] })
   const edges = model.lines.flatMap((l, i): Array<Kit.EdgeSpec> => {
     const [from, to, k = ""] = [end(l.from), end(l.to), keys[i]]
     if (from === undefined || to === undefined) omit(`/lines/${k}`, `the line ${k} names no part; it is not drawn`)

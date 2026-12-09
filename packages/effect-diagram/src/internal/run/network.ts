@@ -6,31 +6,30 @@
  * type's engine (the first, unless the settings name another; layered when it has none) and paints it in the look. A
  * line whose end names no part, and a parent that names none or holds the part itself, are reported `omitted`.
  */
-import type * as Part from "../../Part.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Predicate from "effect/Predicate"
+import type * as Kernel from "../../Kernel.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import * as Kit from "../kits/graph.ts"
-import * as Keys from "../model/keys.ts"
-import { problem } from "../model/problem.ts"
 import type * as Diagram from "./diagramTypes.ts"
-import type * as Run from "./run.ts"
 
 export const draw = (
   catalog: Part.Catalog,
   model: unknown,
   context: Diagram.Context,
   description: string
-): Run.Run<Scene.Scene> => {
-  const colls = Keys.collsOf(catalog)
+): Kernel.Run<Scene.Scene> => {
+  const colls = Part.keyings(catalog)
   const problems: Array<Problem.Problem> = []
   const omit = (at: string, message: string) => {
-    problems.push(problem("omitted", `/${at}`, message))
+    problems.push(Problem.make("omitted", `/${at}`, message))
   }
   const parts = catalog.collections.flatMap((c, i) => {
-    const elements = Keys.elementsOf(model, c.key)
-    const coll: Keys.Coll = colls[i] ?? c
-    return Keys.keysOf(elements, coll).map((id, j) => {
-      const element: Keys.Rec = Keys.isRec(elements[j]) ? elements[j] : {}
+    const elements = Part.elementsOf(model, c.key)
+    const coll: Part.Keying = colls[i] ?? c
+    return Part.keysOf(elements, coll).map((id, j) => {
+      const element: Readonly<Record<string, unknown>> = Predicate.isObject(elements[j]) ? elements[j] : {}
       const said = element[c.label ?? ""]
       const text = typeof said === "string" && said !== "" ? said : undefined
       return { c, id, key: `${c.key}/${id}`, element, text, line: c.role === "edge" && coll.ends !== undefined }
@@ -59,7 +58,7 @@ export const draw = (
   }
   const holds = new Set(parent.values())
   const box = (p: (typeof parts)[number]) => ({ key: p.key, id: p.id, element: p.element, label: p.text ?? p.id })
-  const title = Keys.valueAt(model, ["title"])
+  const title = Part.valueAt(model, ["title"])
   return Kit.draw({
     type: "network",
     title: typeof title === "string" ? title : undefined,

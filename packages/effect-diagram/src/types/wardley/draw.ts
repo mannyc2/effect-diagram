@@ -18,16 +18,17 @@
  *
  * @since 1.0.0
  */
+import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { nudge } from "../../internal/kits/unhonored.ts"
 import * as Dodge from "../../internal/layout/dodge.ts"
-import { counted, escape, keysOf, list } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
-import * as Run from "../../internal/run/run.ts"
 import * as Outlines from "../../internal/scene/outline.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Kernel from "../../Kernel.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Wardley } from "./model.ts"
@@ -36,7 +37,7 @@ type Node = Wardley["nodes"][number]
 type Pt = { x: number; y: number }
 type Spot = { readonly x: number; readonly top: number; readonly anchor: Scene.Text["anchor"] }
 
-const LINKS = /*#__PURE__*/ list("links")
+const LINKS: Part.Keying = { key: "links", ends: ["from", "to"] }
 const [R, SQUARE, PRESS, PAD, FORCE, HEAD, ARROW] = [6, 10, 24, 15, 60, 20, 7]
 const STAGES = ["Genesis", "Custom Built", "Product", "Commodity"]
 const RING = { build: "subtle", buy: "accentTint", outsource: "muted", market: "canvas" } as const
@@ -229,7 +230,7 @@ const settle = (c: Canvas, t: Text.Box, spots: ReadonlyArray<Spot>, own?: string
 
 /** Words that cover something, said: where they had no clear spot, or where they were put (`where`). */
 const said = (c: Canvas, at: string, part: string, where?: string) =>
-  c.problems.push(problem(
+  c.problems.push(Problem.make(
     "overlap",
     at,
     where === undefined
@@ -240,9 +241,9 @@ const said = (c: Canvas, at: string, part: string, where?: string) =>
 /** The links' lines and arrowheads, and their words to place once every line and mark is down. */
 const links = (c: Canvas, p: Places): Array<() => void> => {
   const { box, fonts, model } = c
-  const keys = keysOf(model.links, LINKS)
+  const keys = Part.keysOf(model.links, LINKS)
   const named: Array<() => void> = []
-  const omitted = (part: string, message: string) => c.problems.push(problem("omitted", `/${part}`, message))
+  const omitted = (part: string, message: string) => c.problems.push(Problem.make("omitted", `/${part}`, message))
   model.links.forEach((l, k) => {
     const [a, b, part] = [p.pos.get(l.from), p.pos.get(l.to), `links/${keys[k]}`]
     if (a === undefined || b === undefined) return
@@ -279,7 +280,7 @@ const links = (c: Canvas, p: Places): Array<() => void> => {
       })
       const [at, covered] = settle(c, t, spots)
       c.halo(`${part}#label`, part, "label", t, fonts.cap, at.x, at.top, "middle", "text2")
-      if (covered) said(c, `/links/${escape(keys[k] ?? "")}`, part)
+      if (covered) said(c, `/links/${JsonPointer.escapeToken(keys[k] ?? "")}`, part)
     })
   })
   return named
@@ -401,7 +402,7 @@ const nodes = (c: Canvas, p: Places): Array<() => void> => {
     words.push(() => {
       const [at, covered] = settle(c, b, spots, n.id)
       c.halo(`${part}#label`, part, "label", b, fonts.body, at.x, at.top, at.anchor)
-      if (covered) said(c, `/nodes/${escape(n.id)}`, part, where)
+      if (covered) said(c, `/nodes/${JsonPointer.escapeToken(n.id)}`, part, where)
     })
   }
   return words
@@ -411,7 +412,7 @@ const nodes = (c: Canvas, p: Places): Array<() => void> => {
 const notes = (c: Canvas, p: Places) => {
   const { X, Y, box, fonts, model, plotW } = c
   const notes = model.notes ?? []
-  keysOf(notes, { key: "notes", id: "id" }).forEach((key, i) => {
+  Part.keysOf(notes, { key: "notes", id: "id" }).forEach((key, i) => {
     const n = notes[i]
     if (n === undefined) return
     const part = `notes/${key}`
@@ -423,7 +424,7 @@ const notes = (c: Canvas, p: Places) => {
     for (const [id, q] of p.pos) {
       if (q.x + R > x - 3 && q.x - R < x + t.width + 3 && q.y + R > top - 1 && q.y - R < top + t.height + 1) {
         const message = `${part} lies over nodes/${id}, where its author put it`
-        c.problems.push(problem("overlap", `/${part}`, message))
+        c.problems.push(Problem.make("overlap", `/${part}`, message))
       }
     }
   })
@@ -433,7 +434,7 @@ const notes = (c: Canvas, p: Places) => {
 const extras = (c: Canvas, legend: number) => {
   const { X, Y, box, edge, fonts, model, plotH, plotW } = c
   const annotations = model.annotations ?? []
-  keysOf(annotations, { key: "annotations", id: "id" }).forEach((key, i) => {
+  Part.keysOf(annotations, { key: "annotations", id: "id" }).forEach((key, i) => {
     const a = annotations[i]
     if (a === undefined) return
     const part = `annotations/${key}`
@@ -461,7 +462,7 @@ const extras = (c: Canvas, legend: number) => {
     })
   }
   const forces = model.forces ?? []
-  keysOf(forces, { key: "forces", id: "id" }).forEach((key, i) => {
+  Part.keysOf(forces, { key: "forces", id: "id" }).forEach((key, i) => {
     const f = forces[i]
     if (f === undefined) return
     const part = `forces/${key}`
@@ -490,10 +491,10 @@ const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW:
   // stays round its parts.
   const parts = (["nodes", "links", "notes", "annotations", "forces"] as const).flatMap((collection) => {
     const list: ReadonlyArray<unknown> = model[collection] ?? []
-    const keys = keysOf(list, collection === "links" ? LINKS : { key: collection, id: "id" })
+    const keys = Part.keysOf(list, collection === "links" ? LINKS : { key: collection, id: "id" })
     return list.map((element, i) => [collection, keys[i] ?? "", element, `${collection}/${keys[i]}`] as const)
   })
-  const lk = keysOf(model.links, LINKS)
+  const lk = Part.keysOf(model.links, LINKS)
   const joins = new Map(model.links.map((l, i) => [`links/${lk[i]}`, [`nodes/${l.from}`, `nodes/${l.to}`] as const]))
   const ends = (k: Scene.Mark) => {
     const j = k.part === undefined ? undefined : joins.get(k.part)
@@ -520,7 +521,7 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
     slope = Math.min(1, Math.max(0.25, (nb.width - b.width) / (plotW - next)))
     ;[plotW, c] = [next, nc]
   }
-  return Run.done(D.frameScene("wardley", m, context.measure, room, margin, b, c.marks, {
+  return Kernel.done(D.frameScene("wardley", m, context.measure, room, margin, b, c.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     points: c.points,

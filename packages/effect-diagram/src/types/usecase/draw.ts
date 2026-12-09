@@ -17,12 +17,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
-import { counted, keysOf, list } from "../../internal/model/keys.ts"
-import { problem } from "../../internal/model/problem.ts"
 import type * as Layout from "../../Layout.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Part from "../../Part.ts"
+import * as Problem from "../../Problem.ts"
 import type { UseCaseDiagram } from "./model.ts"
 
 // Figures in a 28 by 44 px box. The stick figure is its head, then one stroke for the legs, the body and the arms.
@@ -96,7 +96,7 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
     const rows = Object.entries(d.json).map(([k, v]) => [k, show(v, true)])
     nodes.push({ ...node("data", d), shape: "box", sections: rows.length === 0 ? undefined : [rows] })
   }
-  const relKeys = keysOf(model.relationships, list("relationships"))
+  const relKeys = Part.keysOf(model.relationships, { key: "relationships", ends: ["from", "to"] })
   const edges = model.relationships.flatMap((r, i): Array<Kit.EdgeSpec> => {
     const id = relKeys[i] ?? ""
     const from = keys.get(r.from)
@@ -109,7 +109,7 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
     const length = r.length === undefined ? undefined : Math.min(16, Math.max(1, r.length))
     if (length !== r.length) {
       const message = `the relationship ${id} spans ${length} ranks, not ${r.length}`
-      problems.push(problem("unhonored", `/relationships/${id}/length`, message))
+      problems.push(Problem.make("unhonored", `/relationships/${id}/length`, message))
     }
     return [{
       key: `relationships/${id}`,

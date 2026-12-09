@@ -23,12 +23,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as D from "../../kit/Draw.ts"
+import * as K from "../../kit/Order.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
 import type { EventModeling, Kind, Specification } from "./model.ts"
@@ -86,9 +86,9 @@ const resolve = (model: EventModeling) => {
 
 const fontsOf = (m: Diagram.Context["look"]["metrics"]) =>
   ({
-    name: K.fontOf(m, "label", { weight: 600 }),
-    small: K.fontOf(m, "caption"),
-    lane: K.fontOf(m, "caption", { weight: 600 })
+    name: D.fontOf(m, "label", { weight: 600 }),
+    small: D.fontOf(m, "caption"),
+    lane: D.fontOf(m, "caption", { weight: 600 })
   }) as const
 
 /** A frame's caption, name and data, each measured on one line, and its card's width across: its words', 6 to 12 em. */
@@ -109,7 +109,7 @@ const texts = (
 
 export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
-  const margin = K.marginOf(m, room)
+  const margin = D.marginOf(m, room, true)
   const [grid, marks, behind] = [m.space.grid, new Array<Scene.Mark>(), new Array<Scene.Mark>()]
   const problems: Array<Problem.Problem> = []
   const [px, py, gap] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }]
@@ -180,7 +180,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     : { x: ["lanes", ...frames.map((_, i) => lineOf(i))], y: [...lanes.map((_, k) => `lanes/${k}`), "notes"], gap }
   const solve = K.solve(tracks, items, context.settings.rules ?? [], { type: "eventmodeling", names, em })
   const at = K.boxOf(solve.solved, margin, top)
-  const card = (i: number): K.Box => {
+  const card = (i: number): D.Box => {
     const [x, y, w] = at(lineOf(i))
     return [x + (stacked ? left + (laneOf[i] ?? 0) * step : 0), y, w, shown[i]?.height ?? 0]
   }
@@ -194,16 +194,16 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     }
     const [x, y] = at(`lanes/${k}`)
     const h = Math.max(l.box.height + 2 * py, ...shown.map((s, i) => (laneOf[i] === k ? s.height : 0)))
-    const lane: K.Box = [x - grid, y - grid, width + 2 * grid, h + 2 * grid]
-    behind.push(K.rect(`lanes/${k}`, "lane", undefined, lane, { fill: "subtle" }, m.radius.group))
+    const lane: D.Box = [x - grid, y - grid, width + 2 * grid, h + 2 * grid]
+    behind.push(D.rect(`lanes/${k}`, "lane", undefined, lane, { fill: "subtle" }, m.radius.group))
     marks.push(K.text(`lanes/${k}/name`, undefined, "label", l, [x + px, y + py], "text2"))
   }
   const paint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
   for (const [i, f] of frames.entries()) {
     const [s, part, [x, y, w, h]] = [shown[i], lineOf(i), card(i)]
     if (s === undefined) continue
-    marks.push(K.rect(`${part}/box`, "node", part, [x, y, w, h], paint, m.radius.bar))
-    marks.push(K.rect(`${part}/kind`, "decoration", part, [x, y, grid, h], { fill: `categorical.${TINT[f.kind]}` }))
+    marks.push(D.rect(`${part}/box`, "node", part, [x, y, w, h], paint, m.radius.bar))
+    marks.push(D.rect(`${part}/kind`, "decoration", part, [x, y, grid, h], { fill: `categorical.${TINT[f.kind]}` }))
     marks.push(K.text(`${part}/caption`, part, "label", s.cap, [x + px, y + py], "text2"))
     const ny = y + py + s.cap.box.height + grid
     marks.push(K.text(part, part, "label", s.words, [x + px, ny]))
@@ -214,14 +214,14 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     let cy = stacked ? y + h + grid : at(`${part}/notes`)[1]
     for (const n of notes.filter((n) => n.at === i)) {
       const nh = n.words.box.height + 2 * py
-      marks.push(K.rect(`${n.part}/box`, "note", n.part, [x, cy, w, nh], { ...paint, fill: n.fill }, m.radius.bar))
+      marks.push(D.rect(`${n.part}/box`, "note", n.part, [x, cy, w, nh], { ...paint, fill: n.fill }, m.radius.bar))
       marks.push(K.text(n.part, n.part, "label", n.words, [x + px, cy + py]))
       cy += nh + grid
     }
   }
   // Wide: along the lane it leaves, then into the card, unless a card stands in that lane between them.
-  const cx = (b: K.Box) => b[0] + b[2] / 2
-  const cy = (b: K.Box) => b[1] + b[3] / 2
+  const cx = (b: D.Box) => b[0] + b[2] / 2
+  const cy = (b: D.Box) => b[1] + b[3] / 2
   for (const [a, b] of arrows) {
     const [A, B, part, edge] = [card(a), card(b), lineOf(b), (u: number, v: number) => (u < v ? 1 : -1)]
     const [dx, dy] = [edge(cx(A), cx(B)), edge(cy(A), cy(B))]
@@ -246,20 +246,20 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
       : [ax, cy(A), cx(B), cy(A), cx(B), by]
     const [run, head] = K.arrow(m, pts, 2 * grid)
     const id = `${part}/from/${keys[a]}`
-    behind.push(K.path(id, "edge", part, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
-    behind.push(K.path(`${id}/head`, "edge", part, K.poly(head), { fill: "edge" }, true))
+    behind.push(D.path(id, "edge", part, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
+    behind.push(D.path(`${id}/head`, "edge", part, D.poly(head), { fill: "edge" }, true))
   }
   for (const [i, k] of later) {
     const at = Part.pointer(["frames", keys[i] ?? "", "sources", k])
-    problems.push(K.problem("omitted", at, `frame ${frames[i]?.id} is fed by one not before it: no arrow`))
+    problems.push(Problem.make("omitted", at, `frame ${frames[i]?.id} is fed by one not before it: no arrow`))
   }
   for (const [k, d] of data.entries()) {
     if (!shown.some((s) => s.block === k)) {
-      problems.push(K.problem("omitted", Part.pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
+      problems.push(Problem.make("omitted", Part.pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
     }
   }
   for (const n of notes) {
-    if (n.at < 0) problems.push(K.problem("omitted", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
+    if (n.at < 0) problems.push(Problem.make("omitted", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
   }
   const size = [
     Math.max(width + 2 * grid, title?.box.width ?? 0) + 2 * margin,
@@ -286,7 +286,12 @@ export const describe = (model: EventModeling): string => {
 const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
   const [m, room, { rules = [], direction }] = [context.look.metrics, context.width, context.settings]
   if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
-  const [margin, grid, measure, fonts] = [K.marginOf(m, room), m.space.grid, K.measurer(context.measure), fontsOf(m)]
+  const [margin, grid, measure, fonts] = [
+    D.marginOf(m, room, true),
+    m.space.grid,
+    K.measurer(context.measure),
+    fontsOf(m)
+  ]
   const [title] = K.heading(measure, m, model.title, [margin, room], [])
   const [{ lanes, laneOf }, keys] = [resolve(model), Part.keysOf(model.frames, { key: "frames", id: "id" })]
   const lw = Math.max(0, ...lanes.map((l) => measure(l.name, fonts.lane).box.width)) + 6 * grid

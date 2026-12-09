@@ -13,7 +13,8 @@
  * sender where the room allows: the lifelines no longer have to make room for words.
  */
 import type * as Diagram from "../../Diagram.ts"
-import { fontOf, marginOf, type Measured, measurer, namer, problem, solve } from "../../internal/kits/order.ts"
+import { fontOf, marginOf } from "../../kit/Draw.ts"
+import { type Measured, measurer, namer, solve } from "../../kit/Order.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -162,7 +163,7 @@ export const numbering = (model: Sequence, keys: ReadonlyArray<string>) => {
   const done = () => {
     if (num.used || num.by === undefined) return
     const message = `the autonumber step ${num.by.slice(6)} numbers no message; it has no mark of its own`
-    problems.push(problem("omitted", `/${num.by}`, message))
+    problems.push(Problem.make("omitted", `/${num.by}`, message))
   }
   model.steps.forEach((s, i) => {
     if (s.type === "autonumber") {
@@ -212,17 +213,17 @@ const participants = (model: Sequence, problems: Array<Problem.Problem>): Array<
   return model.participants.filter((p) => {
     const at = Part.pointer(["participants", p.id])
     if (seen.has(p.id)) {
-      problems.push(problem("duplicate-id", at, `a second participant ${p.id} is not drawn`))
+      problems.push(Problem.make("duplicate-id", at, `a second participant ${p.id} is not drawn`))
       return false
     }
     seen.add(p.id)
     if (model.options?.hideUnused === true && !used.has(p.id)) {
-      problems.push(problem("omitted", at, `${p.id} takes part in no step and is left out (hideUnused)`))
+      problems.push(Problem.make("omitted", at, `${p.id} takes part in no step and is left out (hideUnused)`))
       return false
     }
     if (p.box !== undefined && !boxIds.has(p.box)) {
       const message = `${p.id} names no box ${p.box}; drawn outside any box`
-      problems.push(problem("dangling-ref", `${at}/box`, message))
+      problems.push(Problem.make("dangling-ref", `${at}/box`, message))
     }
     return true
   })
@@ -235,7 +236,7 @@ const begin = (model: Sequence, context: Diagram.Context, mode: Mode, wraps: Rea
   const narrow = mode === "narrow" && Number.isFinite(room)
   // The tight rung: 12 px secondary text leaves no scale rung, so the lifelines close up to the words' need.
   const tight = !narrow && context.settings.spacing !== undefined
-  const margin = marginOf(m, room)
+  const margin = marginOf(m, room, true)
   const [em, keys, node] = [fonts.request.size, Part.keysOf(model.steps, STEPS), context.settings.spacing?.node]
   const raw = measurer(context.measure)
   const measure = (text: string, font: Text.Font, maxWidth = Infinity) =>
@@ -323,7 +324,11 @@ export const emptyBoxes = (model: Sequence, drawn: ReadonlyArray<Participant>) =
     drawn.some((p) => p.box === b.id)
       ? []
       : [
-        problem("omitted", Part.pointer(["boxes", b.id]), `the box ${b.id} holds no participant drawn; it is not drawn`)
+        Problem.make(
+          "omitted",
+          Part.pointer(["boxes", b.id]),
+          `the box ${b.id} holds no participant drawn; it is not drawn`
+        )
       ]
   )
 
@@ -409,7 +414,7 @@ const close = (L: Lay, f: FramePlan) => {
 
 const dangling = (L: Lay, i: number, field: string, what: string, name: string) => {
   const message = `the ${what} ${L.keys[i]} names no participant ${name}; it is not drawn`
-  L.problems.push(problem("dangling-ref", Part.pointer(["steps", L.keys[i] ?? "", field]), message))
+  L.problems.push(Problem.make("dangling-ref", Part.pointer(["steps", L.keys[i] ?? "", field]), message))
 }
 
 const message = (L: Lay, s: Message, i: number, key: string) => {
@@ -490,7 +495,7 @@ const activation = (L: Lay, s: Kinded<"activate" | "deactivate">, i: number, key
     return
   }
   const message = `the deactivate step ${L.keys[i]} ends no activation of ${s.participant}; it draws nothing`
-  L.problems.push(problem("omitted", Part.pointer(["steps", L.keys[i] ?? ""]), message))
+  L.problems.push(Problem.make("omitted", Part.pointer(["steps", L.keys[i] ?? ""]), message))
 }
 
 /** A block's or branch's first row: a tag with the kind and the label after it. */
@@ -506,7 +511,7 @@ const branch = (L: Lay, s: Branch, i: number, key: string) => {
   const f = L.open.at(-1)
   if (f === undefined) {
     const message = `the ${s.type} ${L.keys[i]} is in no block; it is not drawn`
-    return void L.problems.push(problem("omitted", Part.pointer(["steps", L.keys[i] ?? ""]), message))
+    return void L.problems.push(Problem.make("omitted", Part.pointer(["steps", L.keys[i] ?? ""]), message))
   }
   const o = opening(L, s.type, s.label)
   f.dividers.push({ key, tag: o.tag, label: o.label, y: 0 })
@@ -621,7 +626,7 @@ const place = (L: Lay): Plan => {
   placeWords(L, W, boxAt, r.nudges)
   placeFrames(L, W, lineY, (c) => shiftOf(c.key), boxAt)
   for (const key of L.frames.flatMap((f) => (f.w > 0 ? [] : [f.key, ...f.dividers.map((d) => d.key)]))) {
-    L.problems.push(problem("omitted", `/${key}`, `${key.slice(6)} frames no participant; it is not drawn`))
+    L.problems.push(Problem.make("omitted", `/${key}`, `${key.slice(6)} frames no participant; it is not drawn`))
   }
   const bottom = feet ? Math.max(endY, ...cols.map((c) => (c.destroyed === undefined ? endY + c.h : 0))) : endY
   for (const b of L.boxes) {

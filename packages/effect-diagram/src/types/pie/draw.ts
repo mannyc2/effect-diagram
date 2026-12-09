@@ -15,10 +15,11 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/kits/chart.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as Chart from "../../kit/Chart.ts"
+import * as D from "../../kit/Draw.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Pie } from "./model.ts"
@@ -76,9 +77,9 @@ const described = (model: Pie): string => {
 export const lint: ReadonlyArray<Diagram.Lint<Pie>> = [
   (model) =>
     model.slices.length === 0
-      ? [Chart.problem("pie/no-slices", "/slices", "the pie has no slices to draw")]
+      ? [Problem.make("pie/no-slices", "/slices", "the pie has no slices to draw")]
       : model.slices.every((s) => s.value === 0)
-      ? [Chart.problem("pie/empty", "/slices", "every slice is 0: the pie is drawn empty")]
+      ? [Problem.make("pie/empty", "/slices", "every slice is 0: the pie is drawn empty")]
       : []
 ]
 
@@ -165,8 +166,8 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   })
   const [kMax, pMax] = [Math.max(1, ...slots.map((s) => s.scale)), Math.max(0, ...slots.map((s) => s.pull))]
   const { width: room, margin } = Chart.room(context, "pie", Infinity)
-  const fonts = { name: Chart.fontOf(m, "body"), figure: Chart.fontOf(m, "caption") }
-  const head = Chart.heading(measure, m, model.title, margin, room - 2 * margin)
+  const fonts = { name: D.fontOf(m, "body"), figure: D.fontOf(m, "caption") }
+  const head = D.heading(measure, m, model.title, margin, room - 2 * margin, 0)
   const top = margin + (head === undefined ? 0 : head.box.height + gap("title", 6 * g))
   /** The pie's base diameter for the room its frame may take, and that frame with sizes and pulls. */
   const fit = (free: number) => {
@@ -254,7 +255,7 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
   const width = 2 * margin + (beside ? frame + pieGap + legendW : Math.max(frame, legendW))
   if (width > p.room + 0.5 && model.legend !== undefined && beside) {
     const [fix, why] = [[{ op: "remove" as const, path: "/legend" }], `keeps the pie from fitting ${p.room} px`]
-    problems.push(Chart.problem("too-narrow", "/legend", `the legend at the ${side} ${why}`, { fix }))
+    problems.push(Problem.make("too-narrow", "/legend", `the legend at the ${side} ${why}`, { fix }))
   }
   const rowH = (i: number) => Math.max(names[i]?.height ?? 0, m.type.body.line) + 2 * g
   const legendH = slots.reduce((h, _, i) => h + rowH(i), 0) - (slots.length > 0 ? 2 * g : 0)
@@ -271,7 +272,7 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
   if (side === "center") {
     // In the ring's hole when the table fits there; else below, said.
     const hole = (model.ring ?? 0) * d * Math.SQRT1_2
-    const below = Chart.problem("moved-label", "/legend", "the legend does not fit in the ring's hole; it is below")
+    const below = Problem.make("moved-label", "/legend", "the legend does not fit in the ring's hole; it is below")
     if (legendW <= hole && legendH <= hole) [lx, ly] = [cx - legendW / 2, cy - legendH / 2]
     else problems.push(below)
   }
@@ -300,14 +301,14 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const isDirect = slots.length > 8
   if (isDirect && model.legend !== undefined) {
-    problems.push(Chart.problem("moved-label", "/legend", "past eight slices each is labelled at its slice; no legend"))
+    problems.push(Problem.make("moved-label", "/legend", "past eight slices each is labelled at its slice; no legend"))
   }
   const placed = isDirect ? direct(p) : table(p, problems)
   const { cx, cy } = placed
   // The wedges, a rim outline on light ones, and each share on its slice where it fits (with a legend).
   const [r, ring] = [placed.d / 2, model.ring ?? 0]
   const labelAt = model.labelAt ?? (ring > 0 ? (1 + ring) / 2 : 0.7)
-  const font = Chart.fontOf(m, "caption", { weight: 600 })
+  const font = D.fontOf(m, "caption", { weight: 600 })
   const [marks, shares, off]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<string>] = [[], [], []]
   const palette: Record<string, Scene.Swatch> = {}
   if (p.total <= 0) {
@@ -339,7 +340,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
   }
   if (off.length > 0) {
     const where = `${off.length === 1 ? "its slice" : "their slices"}; it is in the legend`
-    problems.push(Chart.problem("moved-label", "/slices", `the share of ${off.join(", ")} does not fit on ${where}`, {
+    problems.push(Problem.make("moved-label", "/slices", `the share of ${off.join(", ")} does not fit on ${where}`, {
       related: off
     }))
   }

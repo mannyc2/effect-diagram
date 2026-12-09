@@ -1,20 +1,28 @@
 /**
- * The order family's kit (sequence, gantt, gitGraph, timeline, journey, event modeling, kanban): fonts from the
- * look's type scale, mark builders, outlines of straight runs and quarter ellipses, problems, author colours as
- * tints, rules handed to `Track.solve` with their unhonoured and unmet ones reported, and the scene a drawing
- * returns. Plain.
+ * What a drawing on tracks is written with, as sequence, gantt, gitGraph, timeline, journey, event modeling and kanban
+ * are (`Track.solve` places their items), on top of kit/Draw's marks:
+ *
+ * - Forms: `wideNarrow`, the left-to-right and top-to-bottom pair.
+ * - Labels measured once (`measurer`, `Measured`, `lineHeight`), set as text marks (`text`) and as the title
+ *   (`heading`).
+ * - Placing: the author's rules handed to `Track.solve` with the unhonoured and unmet ones reported (`solve`,
+ *   `namer`), solved boxes as tuples (`boxOf`), arrows along runs with rounded corners (`arrow`), and a run cut
+ *   around what crosses it (`pieces`).
+ * - Sections: runs of neighbouring items in one section (`runs`), and sections nothing is in (`unused`).
+ * - The scene a drawing returns (`scene`, and `finish` for the `tracks` engine).
  *
  * @since 1.0.0
  */
-import type * as Fit from "../../Fit.ts"
-import * as Layout from "../../Layout.ts"
-import type * as Look from "../../Look.ts"
-import * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
-import type * as Text from "../../Text.ts"
-import * as Track from "../../Track.ts"
-import * as D from "./draw.ts"
-import * as Targets from "./targets.ts"
+import type * as Fit from "../Fit.ts"
+import type { Box } from "../internal/kits/dodge.ts"
+import { fontOf, lines, quarter, text as markText } from "../internal/kits/draw.ts"
+import { type Named, targetsOf } from "../internal/kits/targets.ts"
+import * as Layout from "../Layout.ts"
+import type * as Look from "../Look.ts"
+import * as Problem from "../Problem.ts"
+import type * as Scene from "../Scene.ts"
+import type * as Text from "../Text.ts"
+import * as Track from "../Track.ts"
 
 /** Standard LR/TB responsive pair (`wide` then `narrow`, neither tightening). */
 export const wideNarrow = <M>(needs?: Fit.Form<M>["needs"]): ReadonlyArray<Fit.Form<M>> => [
@@ -22,17 +30,13 @@ export const wideNarrow = <M>(needs?: Fit.Form<M>["needs"]): ReadonlyArray<Fit.F
   { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
 ]
 
-/** A box as x, y, width and height. */
-export type Box = D.Box
-
 /** A label measured once: its box and the font it was measured in. */
 export interface Measured {
+  /** Its box, as the measure gave it. */
   readonly box: Text.Box
+  /** The font it was measured in. */
   readonly font: Text.Font
 }
-
-/** A font at a step of the look's type scale, as a style sets it (`D.fontOf`). */
-export const fontOf = D.fontOf
 
 /** The height of `lines` lines of `font`. */
 export const lineHeight = (font: Text.Font, lines = 1): number => font.size * (font.lineHeight ?? 1.4) * lines
@@ -66,24 +70,7 @@ export const text = (
   at: readonly [number, number],
   fill = "text",
   anchor: Scene.Text["anchor"] = "start"
-): Scene.Text => D.text(id, part, role, m.box, m.font, at, fill, anchor)
-
-/** A rectangle; `radius` 0 is square. */
-export const rect = D.rect
-/** A path through flat outline points (cubics; `poly` makes them from straight runs). */
-export const path = D.path
-/** A circle. */
-export const circle = D.circle
-/** Straight runs through flat points, as flat cubics. */
-export const poly = D.poly
-/** Appends straight runs to flat points. */
-export const lines = D.lines
-/** Appends a quarter ellipse from the end of `out` to (x, y), leaving along x first or along y first. */
-export const quarter = D.quarter
-/** Author colours as the look's tints (`D.tinter`). */
-export const tinter = D.tinter
-/** Responsive full-wide margin (`<600` narrow, else wide). */
-export const marginOf = (m: Look.Metrics, room: number | undefined): number => D.marginOf(m, room, true)
+): Scene.Text => markText(id, part, role, m.box, m.font, at, fill, anchor)
 
 /** Lookup returning a solved Track box shifted by `(ox, oy)` as a `Box` tuple. */
 export const boxOf = (solved: Track.Solved, ox: number, oy: number) => (id: string): Box => {
@@ -123,9 +110,6 @@ export const arrow = (m: Look.Metrics, pts: ReadonlyArray<number>, r: number): r
   return [lines(out, bx, by), [x, y, bx + dy * H, by + dx * H, bx - dy * H, by - dx * H, x, y]]
 }
 
-/** A problem at its code's severity (`Problem.make`). */
-export const problem = Problem.make
-
 /** Pieces of the run `a` to `b` left after cutting out `cuts` (each `[from, to]`), the tiny ones dropped. */
 export const pieces = (
   a: number,
@@ -144,12 +128,12 @@ export const pieces = (
   return out.filter(([u, v]) => v - u > 0.5)
 }
 
-/** Each part a drawing names: its collection, its key, its element, and its name in the scene (`tasks/a`). */
-export type Keyed = ReadonlyArray<Targets.Named>
-
-/** A rule's targets as track names, by the parts as `keyed` names them (`Targets.targetsOf`). */
-export const namer = (type: string, keyed: Keyed) => (t: Layout.Targets): ReadonlyArray<string> =>
-  Targets.targetsOf(t, keyed, type)
+/**
+ * A rule's targets as track names (kit/Draw's `targetsOf`), by each part the drawing names: its collection, its key,
+ * its element, and its name in the scene (`tasks/a`).
+ */
+export const namer = (type: string, parts: ReadonlyArray<Named>) => (t: Layout.Targets): ReadonlyArray<string> =>
+  targetsOf(t, parts, type)
 
 /**
  * `Track.solve` with the author's rules: targets named by `names`, `Nudge` in em; each rule tracks cannot honour
@@ -174,21 +158,17 @@ export const solve = (
   }
 }
 
-type TrackMeta = { readonly title?: string | undefined; readonly description?: string | undefined }
-
 /** A `tracks`-engine scene record; the draw paints it in the look's rules. */
 export const finish = (
   type: string,
   ctx: { readonly width?: number | undefined },
   size: readonly [number, number],
   marks: ReadonlyArray<Scene.Mark>,
-  model: TrackMeta,
+  model: { readonly title?: string | undefined },
   description: string,
   problems: ReadonlyArray<Problem.Problem>
 ): Scene.Scene =>
   scene(type, size, marks, { title: model.title, description, given: ctx.width, engine: "tracks", problems })
-
-type Named = { readonly id: string; readonly name: string }
 
 /** Runs of neighbouring items in one section, each with its line (`sections/<id>`, numbered after the first run). */
 export const runs = (
@@ -206,13 +186,13 @@ export const runs = (
 
 /** Each section no item is in: `omitted`, since nothing of it is drawn. */
 export const unused = (
-  sections: ReadonlyArray<Named> | undefined,
+  sections: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined,
   items: ReadonlyArray<{ readonly section?: string | undefined }>
 ): Array<Problem.Problem> =>
   (sections ?? []).flatMap((s) =>
     items.some((i) => i.section === s.id)
       ? []
-      : [problem("omitted", `/sections/${s.id}`, `section ${s.name} holds nothing, so it is not drawn`)]
+      : [Problem.make("omitted", `/sections/${s.id}`, `section ${s.name} holds nothing, so it is not drawn`)]
   )
 
 /** The scene a drawing returns: the pipeline fits, repaints and lints it. */

@@ -25,9 +25,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as D from "../../kit/Draw.ts"
+import * as K from "../../kit/Order.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -44,7 +44,7 @@ type Tag = { readonly tag: K.Measured; readonly label: K.Measured | undefined }
 /** Where marks go: `marks` in order, `words` over everything; the look's sizes, the fonts, the tints. */
 type Pen =
   & { readonly marks: Marks; readonly words: Marks; readonly context: Diagram.Context; readonly m: Look.Metrics }
-  & { readonly fonts: L.Fonts; readonly tints: ReturnType<typeof K.tinter> }
+  & { readonly fonts: L.Fonts; readonly tints: ReturnType<typeof D.tinter> }
 
 const OPEN = "M0 0L1 0.5L0 1"
 const HALF = { top: "M0 0L1 0.5L0 0.5Z", bottom: "M0 1L1 0.5L0 0.5Z" }
@@ -53,7 +53,7 @@ const STICK = { top: "M0 0L1 0.5", bottom: "M0 1L1 0.5" }
 const pen = (context: Diagram.Context, words?: Marks): Pen => {
   const marks: Marks = []
   const m = context.look.metrics
-  return { marks, words: words ?? marks, context, m, fonts: L.fontsOf(m), tints: K.tinter(context.look) }
+  return { marks, words: words ?? marks, context, m, fonts: L.fontsOf(m), tints: D.tinter(context.look) }
 }
 
 /** A line end: the unit path laid along (ux, 0) with its tip at `tip`. */
@@ -65,7 +65,7 @@ const end = (P: Pen, id: string, part: string, h: Head, [tx, ty]: Xy, ux: number
       pts.push(tx - ux * h.size * (1 - a), ty + ux * h.size * (c - 0.5))
     }
     const paint = h.filled ? { fill: "edge" } : { fill: "none", stroke: "edge", strokeWidth: P.m.stroke.edge }
-    P.marks.push(K.path(j === 0 ? id : `${id}${j}`, "edge", part, pts, paint, sub.closed))
+    P.marks.push(D.path(j === 0 ? id : `${id}${j}`, "edge", part, pts, paint, sub.closed))
   })
 
 /** A message's head: its path data, whether it is filled, and its length along the line. */
@@ -96,15 +96,15 @@ const lineOf = (P: Pen, s: L.Message) => {
 /** A drum's outline and its lid: a database standing up, or a queue on its side. */
 const drum = (x: number, y: number, w: number, h: number, c: number, side: boolean) => {
   if (!side) {
-    const o = K.lines([x, y + c], x, y + h - c)
-    K.quarter(K.quarter(o, x + w / 2, y + h, false), x + w, y + h - c, true)
-    K.quarter(K.quarter(K.lines(o, x + w, y + c), x + w / 2, y, false), x, y + c, true)
-    return [o, K.quarter(K.quarter([x, y + c], x + w / 2, y + 2 * c, false), x + w, y + c, true)] as const
+    const o = D.lines([x, y + c], x, y + h - c)
+    D.quarter(D.quarter(o, x + w / 2, y + h, false), x + w, y + h - c, true)
+    D.quarter(D.quarter(D.lines(o, x + w, y + c), x + w / 2, y, false), x, y + c, true)
+    return [o, D.quarter(D.quarter([x, y + c], x + w / 2, y + 2 * c, false), x + w, y + c, true)] as const
   }
-  const o = K.lines([x + c, y], x + w - c, y)
-  K.quarter(K.quarter(o, x + w, y + h / 2, true), x + w - c, y + h, false)
-  K.quarter(K.quarter(K.lines(o, x + c, y + h), x, y + h / 2, true), x + c, y, false)
-  return [o, K.quarter(K.quarter([x + w - c, y], x + w - 2 * c, y + h / 2, true), x + w - c, y + h, false)] as const
+  const o = D.lines([x + c, y], x + w - c, y)
+  D.quarter(D.quarter(o, x + w, y + h / 2, true), x + w - c, y + h, false)
+  D.quarter(D.quarter(D.lines(o, x + c, y + h), x, y + h / 2, true), x + c, y, false)
+  return [o, D.quarter(D.quarter([x + w - c, y], x + w - 2 * c, y + h / 2, true), x + w - c, y + h, false)] as const
 }
 
 /** A head: its card, figure or drum, and its label, with `top` its top edge. Feet are heads drawn again below. */
@@ -117,11 +117,11 @@ const head = (P: Pen, c: L.Col, top: number, suffix: string) => {
   const label = (at: Xy) => marks.push(K.text(`${id}.label`, c.key, "label", c.label, at, "text", "middle"))
   const middle = (lx: number, dy = 0) => label([lx, top + (h + dy - c.label.box.height) / 2])
   const stroke = (k: string, ...pts: Array<number>) =>
-    marks.push(K.path(`${id}.${k}`, "node", c.key, K.poly(pts), line))
+    marks.push(D.path(`${id}.${k}`, "node", c.key, D.poly(pts), line))
   const figure = (ry: number, r: number, gx = cx) => {
-    marks.push(K.rect(id, "node", c.key, [x, top, w, h], { fill: "canvas", opacity: 0 }))
+    marks.push(D.rect(id, "node", c.key, [x, top, w, h], { fill: "canvas", opacity: 0 }))
     label([cx, top + L.GLYPH + L.GLYPH_GAP])
-    marks.push(K.circle(`${id}.face`, "node", c.key, gx, top + ry, r, { ...line, fill: "surface" }))
+    marks.push(D.circle(`${id}.face`, "node", c.key, gx, top + ry, r, { ...line, fill: "surface" }))
   }
   if (c.kind === "actor") {
     figure(7, 6)
@@ -140,16 +140,16 @@ const head = (P: Pen, c: L.Col, top: number, suffix: string) => {
     stroke("base", cx - 12, top + 30, cx + 12, top + 30)
   } else if (c.kind === "database" || c.kind === "queue") {
     const [o, lid] = drum(x, top, w, h, L.CAP, c.kind === "queue")
-    marks.push(K.path(id, "node", c.key, o, card, true), K.path(`${id}.lid`, "node", c.key, lid, card))
+    marks.push(D.path(id, "node", c.key, o, card, true), D.path(`${id}.lid`, "node", c.key, lid, card))
     if (c.kind === "queue") middle(cx - L.CAP / 2)
     else middle(cx, L.CAP)
   } else if (c.kind === "collections") {
     const [s, r] = [L.STACK, m.radius.node]
-    marks.push(K.rect(`${id}.back`, "node", c.key, [x + s, top, w - s, h - s], card, r))
-    marks.push(K.rect(id, "node", c.key, [x, top + s, w - s, h - s], card, r))
+    marks.push(D.rect(`${id}.back`, "node", c.key, [x + s, top, w - s, h - s], card, r))
+    marks.push(D.rect(id, "node", c.key, [x, top + s, w - s, h - s], card, r))
     label([x + (w - s) / 2, top + s + (h - s - c.label.box.height) / 2])
   } else {
-    marks.push(K.rect(id, "node", c.key, [x, top, w, h], card, m.radius.node))
+    marks.push(D.rect(id, "node", c.key, [x, top, w, h], card, m.radius.node))
     middle(cx)
   }
 }
@@ -166,7 +166,7 @@ const tagged = (P: Pen, key: string, o: Tag, at: Xy, filled: boolean) => {
   const [x, top] = at
   const tw = o.tag.box.width + 2 * L.TAG_PAD
   const paint = filled ? { fill: "accent" } : { fill: "surface", stroke: "accentLine", strokeWidth: P.m.stroke.border }
-  P.marks.push(K.rect(`${key}.tag`, "label", key, [x, top, tw, L.TAG_H], paint, L.TAG_H / 2))
+  P.marks.push(D.rect(`${key}.tag`, "label", key, [x, top, tw, L.TAG_H], paint, L.TAG_H / 2))
   const tagAt: Xy = [x + tw / 2, top + (L.TAG_H - o.tag.box.height) / 2]
   P.marks.push(K.text(`${key}.tag.label`, key, "label", o.tag, tagAt, filled ? "textOnAccent" : "accentText", "middle"))
   if (o.label !== undefined) {
@@ -177,7 +177,7 @@ const tagged = (P: Pen, key: string, o: Tag, at: Xy, filled: boolean) => {
 /** A number in a pill, `w` wide, centred on `at`: the pill is the message's, the digits the autonumber step's. */
 const badge = (P: Pen, key: string, number: string, w: number, [cx, cy]: Xy, by = key) => {
   const box = [cx - w / 2, cy - L.BADGE_H / 2, w, L.BADGE_H] as const
-  P.marks.push(K.rect(`${key}.number`, "label", key, box, { fill: "strong" }, L.BADGE_H / 2))
+  P.marks.push(D.rect(`${key}.number`, "label", key, box, { fill: "strong" }, L.BADGE_H / 2))
   const digits = { box: P.context.measure({ text: number, font: P.fonts.number }), font: P.fonts.number }
   P.marks.push(K.text(`${key}.number.label`, by, "label", digits, [cx, cy - digits.box.height / 2], "canvas", "middle"))
 }
@@ -191,7 +191,7 @@ const backdrop = (P: Pen, plan: L.Plan) => {
   const border = { stroke: "border", strokeWidth: m.stroke.border }
   for (const b of plan.boxes) {
     const fill = P.tints.of(b.color, "subtle", `/boxes/${b.id}/color`)
-    marks.push(K.rect(b.key, "group", `boxes/${b.id}`, [b.x, b.y, b.w, b.h], { fill, ...border }, m.radius.group))
+    marks.push(D.rect(b.key, "group", `boxes/${b.id}`, [b.x, b.y, b.w, b.h], { fill, ...border }, m.radius.group))
   }
   for (const b of plan.boxes) {
     if (b.label === undefined) continue
@@ -201,11 +201,11 @@ const backdrop = (P: Pen, plan: L.Plan) => {
     if (f.w <= 0) continue
     const outline = f.step.type === "rect" ? {} : { ...border, stroke: "accentLine" }
     marks.push(
-      K.rect(f.key, "group", f.key, [f.x, f.y, f.w, f.h], { fill: fillOf(P, f.key, f.step, f.depth), ...outline }, 10)
+      D.rect(f.key, "group", f.key, [f.x, f.y, f.w, f.h], { fill: fillOf(P, f.key, f.step, f.depth), ...outline }, 10)
     )
     for (const d of f.dividers) {
       const line = { fill: "none", stroke: "accentLine", strokeWidth: m.stroke.border, dash: [4, 3] }
-      marks.push(K.path(d.key, "group", d.key, K.poly([f.x, d.y, f.x + f.w, d.y]), line))
+      marks.push(D.path(d.key, "group", d.key, D.poly([f.x, d.y, f.x + f.w, d.y]), line))
     }
   }
 }
@@ -221,7 +221,7 @@ const tagsOf = (plan: L.Plan) =>
 /** Lifelines and bars, in pieces where words cross them, and the crosses that end lifelines. */
 const lanes = (P: Pen, plan: L.Plan) => {
   const { marks, m } = P
-  const words: Array<K.Box> = []
+  const words: Array<D.Box> = []
   for (const p of plan.messages) {
     if (p.label && p.crosses) words.push([p.labelX, p.labelY, p.label.box.width, p.label.box.height])
   }
@@ -233,7 +233,7 @@ const lanes = (P: Pen, plan: L.Plan) => {
   const line = { fill: "none", stroke: "border", strokeWidth: m.stroke.edge }
   for (const c of plan.cols) {
     for (const [k, [a, b]] of K.pieces(c.lifeStart, c.lifeEnd, cuts(c.x, c.x)).entries()) {
-      marks.push(K.path(`${c.key}.line${k === 0 ? "" : k + 1}`, "lane", c.key, K.poly([c.x, a, c.x, b]), line))
+      marks.push(D.path(`${c.key}.line${k === 0 ? "" : k + 1}`, "lane", c.key, D.poly([c.x, a, c.x, b]), line))
     }
   }
   const count = new Map<string, number>()
@@ -246,7 +246,7 @@ const lanes = (P: Pen, plan: L.Plan) => {
     const parts = b.endedBy === undefined ? {} : { parts: [b.endedBy] }
     for (const [j, [y0, y1]] of K.pieces(b.y0, b.y1, cuts(b.x, b.x + L.BAR)).entries()) {
       marks.push({
-        ...K.rect(j === 0 ? id : `${id}.${j + 1}`, "lane", b.by, [b.x, y0, L.BAR, y1 - y0], paint, 2),
+        ...D.rect(j === 0 ? id : `${id}.${j + 1}`, "lane", b.by, [b.x, y0, L.BAR, y1 - y0], paint, 2),
         ...parts
       })
     }
@@ -255,8 +255,8 @@ const lanes = (P: Pen, plan: L.Plan) => {
   for (const c of plan.cols) {
     if (c.destroyed === undefined) continue
     const [x, y] = [c.x, c.lifeEnd]
-    marks.push(K.path(`${c.key}.end`, "lane", c.key, K.poly([x - 6, y - 6, x + 6, y + 6]), cross))
-    marks.push(K.path(`${c.key}.end2`, "lane", c.key, K.poly([x + 6, y - 6, x - 6, y + 6]), cross))
+    marks.push(D.path(`${c.key}.end`, "lane", c.key, D.poly([x - 6, y - 6, x + 6, y + 6]), cross))
+    marks.push(D.path(`${c.key}.end2`, "lane", c.key, D.poly([x + 6, y - 6, x - 6, y + 6]), cross))
   }
 }
 
@@ -278,7 +278,7 @@ const messages = (P: Pen, plan: L.Plan) => {
     ]
     const ring = (cx: number, cy: number, k: string) => {
       const paint = { fill: "canvas", stroke: "edge", strokeWidth: P.m.stroke.edge }
-      P.marks.push(K.circle(`${key}.${k}`, "edge", key, cx, cy, L.CENTRAL_R, paint))
+      P.marks.push(D.circle(`${key}.${k}`, "edge", key, cx, cy, L.CENTRAL_R, paint))
     }
     const self = a === b
     const dir = self || b.x >= a.x ? 1 : -1
@@ -293,13 +293,13 @@ const messages = (P: Pen, plan: L.Plan) => {
     if (msg.number !== undefined) badge(P, key, msg.number, bw, [x0 + (dir * bw) / 2, y0], msg.numberedBy)
     x0 += dir * bw
     const o = [x0 + dir * cut(atFrom), y0]
-    if (!self) K.lines(o, x1 - dir * cut(atTo), y1)
-    else if (square) K.lines(o, out, y0, out, y1, x1 + cut(atTo), y1)
+    if (!self) D.lines(o, x1 - dir * cut(atTo), y1)
+    else if (square) D.lines(o, out, y0, out, y1, x1 + cut(atTo), y1)
     else {
-      K.quarter(K.lines(o, out - 6, y0), out, y0 + 6, true)
-      K.lines(K.quarter(K.lines(o, out, y1 - 6), out - 6, y1, false), x1 + cut(atTo), y1)
+      D.quarter(D.lines(o, out - 6, y0), out, y0 + 6, true)
+      D.lines(D.quarter(D.lines(o, out, y1 - 6), out - 6, y1, false), x1 + cut(atTo), y1)
     }
-    P.marks.push(K.path(key, "edge", key, o, lineOf(P, s)))
+    P.marks.push(D.path(key, "edge", key, o, lineOf(P, s)))
     if (h !== undefined && atTo) end(P, `${key}.head`, key, h, [x1, y1], self ? -1 : dir)
     if (h !== undefined && atFrom) end(P, `${key}.tail`, key, h, [x0, y0], self ? -1 : -dir)
     if (msg.label !== undefined) P.words.push(K.text(`${key}.label`, key, "label", msg.label, [msg.labelX, msg.labelY]))
@@ -335,7 +335,7 @@ const wrapped = (plan: L.Plan): Array<Problem.Problem> => {
   return said.flatMap(({ at, what, label, asked, text = "" }) =>
     label === undefined || asked === true || label.box.lines.length <= text.split("\n").length
       ? []
-      : [K.problem("wrapped", at, `${what} wraps to ${label.box.lines.length} lines to fit ${plan.width} px`)]
+      : [Problem.make("wrapped", at, `${what} wraps to ${label.box.lines.length} lines to fit ${plan.width} px`)]
   )
 }
 
@@ -350,7 +350,7 @@ const paint = (model: Sequence, context: Diagram.Context, plan: L.Plan, extra: R
   // Notes over the lines; heads over the lines they start; then the words and the title.
   for (const n of plan.notes) {
     const card = { fill: "subtle", stroke: "border", strokeWidth: m.stroke.border }
-    marks.push(K.rect(n.key, "note", n.key, [n.x, n.y, n.width, n.h], card, 4))
+    marks.push(D.rect(n.key, "note", n.key, [n.x, n.y, n.width, n.h], card, 4))
     marks.push(
       K.text(`${n.key}.label`, n.key, "label", n.label, [n.x + n.width / 2, n.y + L.NOTE_PAD], "text", "middle")
     )
@@ -400,12 +400,12 @@ const measure = (R: Rail, text: string, font: Text.Font, maxWidth: number): K.Me
   font
 })
 const say = (R: Rail, code: Problem.Problem["code"], at: string, message: string) =>
-  void R.problems.push(K.problem(code, at, message))
+  void R.problems.push(Problem.make(code, at, message))
 
 const closeBand = (R: Rail, b: Band) => {
   const outline = b.step.type === "rect" ? {} : { stroke: "accentLine", strokeWidth: R.m.stroke.border }
   const box = [R.margin + b.depth * 12, b.top, R.room - 2 * R.margin - 2 * b.depth * 12, R.v.at() - 8 - b.top] as const
-  R.under.push(K.rect(b.key, "group", b.key, box, { fill: fillOf(R, b.key, b.step, b.depth), ...outline }, 10))
+  R.under.push(D.rect(b.key, "group", b.key, box, { fill: fillOf(R, b.key, b.step, b.depth), ...outline }, 10))
   R.v.gap(12)
 }
 
@@ -437,7 +437,7 @@ const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) =
     const card = { fill: "surface", stroke: "border", strokeWidth: R.m.stroke.border }
     // A box with no label of its own is drawn as its members' chips.
     const boxed = model.boxes?.some((v) => v.id === q.box) === true ? { parts: [`boxes/${q.box}`] } : {}
-    R.marks.push({ ...K.rect(key, "node", key, [cx, cy, w, h], card, R.m.radius.node), ...boxed })
+    R.marks.push({ ...D.rect(key, "node", key, [cx, cy, w, h], card, R.m.radius.node), ...boxed })
     R.marks.push(K.text(`${key}.label`, key, "label", t, [cx + w / 2, cy + 4], "text", "middle"))
   }
   R.v.to(flow.bottom() + 20)
@@ -478,9 +478,9 @@ const railMessage = (
   const [aw, ay] = [self ? 20 : 28, y + 10]
   const h = headOf(R.context.look, s)
   const ends = s.ends ?? "receiver"
-  const o = self ? K.lines([cx, ay - 4], cx + aw - 4, ay - 4) : K.lines([cx, ay], cx + aw, ay)
-  if (self) K.lines(K.quarter(K.quarter(o, cx + aw, ay, true), cx + aw - 4, ay + 4, false), cx, ay + 4)
-  R.marks.push(K.path(key, "edge", key, o, lineOf(R, s)))
+  const o = self ? D.lines([cx, ay - 4], cx + aw - 4, ay - 4) : D.lines([cx, ay], cx + aw, ay)
+  if (self) D.lines(D.quarter(D.quarter(o, cx + aw, ay, true), cx + aw - 4, ay + 4, false), cx, ay + 4)
+  R.marks.push(D.path(key, "edge", key, o, lineOf(R, s)))
   if (h !== undefined && ends !== "sender") {
     end(R, `${key}.head`, key, h, self ? [cx, ay + 4] : [cx + aw, ay], self ? -1 : 1)
   }
@@ -509,7 +509,7 @@ const railNote = (R: Rail, s: L.Note, key: string) => {
   const h = cap.box.height + t.box.height + 2 * L.NOTE_PAD + 2
   const top = R.v.put(h, 14)
   const card = { fill: "subtle", stroke: "border", strokeWidth: R.m.stroke.border }
-  R.marks.push(K.rect(key, "note", key, [indent(R), top, inner(R), h], card, 4))
+  R.marks.push(D.rect(key, "note", key, [indent(R), top, inner(R), h], card, 4))
   R.marks.push(K.text(`${key}.caption`, key, "label", cap, [indent(R) + pad, top + L.NOTE_PAD], "text2"))
   R.marks.push(K.text(`${key}.label`, key, "label", t, [indent(R) + pad, top + L.NOTE_PAD + cap.box.height + 2]))
 }
@@ -523,7 +523,7 @@ const railTag = (R: Rail, key: string, kind: string, text: string | undefined, d
   const [left, filled] = [R.margin + depth * 12, L.BLOCKS.has(kind)]
   R.over.push(() => {
     const line = { fill: "none", stroke: "accentLine", strokeWidth: R.m.stroke.border, dash: [4, 3] }
-    if (!filled) R.marks.push(K.path(key, "group", key, K.poly([left, top, left + w, top]), line))
+    if (!filled) R.marks.push(D.path(key, "group", key, D.poly([left, top, left + w, top]), line))
     tagged(R, key, { tag, label }, [left + 12, top + 10], filled)
   })
   R.v.to(top + 10 + Math.max(L.TAG_H, label?.box.height ?? 0) + 14)
@@ -552,7 +552,7 @@ const list = (model: Sequence, context: Diagram.Context, extra: ReadonlyArray<Pr
   const room = context.width ?? 560
   const people = new Map<string, L.Participant>()
   for (const q of model.participants) if (!people.has(q.id)) people.set(q.id, q)
-  const margin = K.marginOf(m, room)
+  const margin = D.marginOf(m, room, true)
   const name = (id: string) => people.get(id)?.label ?? id
   const R: Rail = {
     ...pen(context),
@@ -625,7 +625,7 @@ export const drawing: Diagram.Drawing<Sequence> = (model, context) => {
   if (engine !== "lanes" && engine !== "list") {
     const message = `sequence has no arrangement ${engine}; drawn as lanes`
     const fix = [{ op: "remove" as const, path: "/layout/engine" }]
-    problems.push(K.problem("unknown-engine", "/layout/engine", message, { expected: ["lanes", "list"], fix }))
+    problems.push(Problem.make("unknown-engine", "/layout/engine", message, { expected: ["lanes", "list"], fix }))
   }
   if (engine === "list") return Kernel.done(list(model, context, problems))
   if (context.settings.edgeLabels === "notes") {

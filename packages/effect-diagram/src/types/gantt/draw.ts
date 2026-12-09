@@ -22,9 +22,9 @@
 import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as D from "../../kit/Draw.ts"
+import * as K from "../../kit/Order.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
@@ -65,7 +65,7 @@ type Axis = { readonly x: (t: number) => number; readonly px0: number; readonly 
 type Row = { readonly line: string; readonly head?: string; readonly tasks: ReadonlyArray<number> }
 type Span = readonly [number, number]
 type Rows = { readonly rows: ReadonlyArray<Row>; readonly labels: ReadonlyMap<number, K.Measured> } & {
-  readonly box: (id: string) => K.Box
+  readonly box: (id: string) => D.Box
   readonly top: number
   readonly bottom: number
   readonly barH: number
@@ -179,7 +179,7 @@ const axisOf = (G: G): Axis => {
     : Option.getOrUndefined(Time.every(d0 - shift, end - shift, unit, Number(interval?.[1])))?.map((t) => t + shift)
   if (unit !== undefined && every === undefined) {
     const message = `tickInterval ${model.tickInterval} gives too many ticks for this chart; round steps are drawn`
-    problems.push(K.problem("thinned-ticks", "/tickInterval", message))
+    problems.push(Problem.make("thinned-ticks", "/tickInterval", message))
   }
   const given = every === undefined
     ? undefined
@@ -229,7 +229,7 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
   })
   const rowsTop = top + K.lineHeight(fonts.axis) + 4 * grid
   const plotX = solved.lines.x.get("plot") ?? 0
-  const box = (id: string): K.Box => {
+  const box = (id: string): D.Box => {
     const b = solved.boxes.get(id) ?? { x: plotX, y: 0, width: 0, height: 0 }
     return [b.x + b.width / 2 - plotX, b.y + rowsTop, b.width, b.height]
   }
@@ -237,7 +237,7 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
 }
 
 /** Each task and section as rules and the look name it. */
-const keyedOf = ({ model, p }: G): K.Keyed => [
+const keyedOf = ({ model, p }: G): ReadonlyArray<D.Named> => [
   ...model.tasks.map((t, i) => ["tasks", p.keys[i] ?? "", t, `tasks/${p.keys[i]}`] as const),
   ...(model.sections ?? []).map((s) => ["sections", s.id, s, `sections/${s.id}`] as const)
 ]
@@ -281,11 +281,11 @@ const bars = (G: G, A: Axis, R: Rows) => {
       const [cy, link, w] = [y + h / 2, t.link === undefined ? {} : { key: t.link }, lab.box.width]
       if (span !== undefined && t.milestone === true) {
         const [c, r] = [(x0 + x1) / 2, h / 2]
-        const diamond = K.poly([c, cy - r, x1, cy, c, cy + r, x0, cy, c, cy - r])
-        G.marks.push({ ...K.path(`${key}/bar`, "series", key, diamond, { fill: "strong" }, true), ...link })
+        const diamond = D.poly([c, cy - r, x1, cy, c, cy + r, x0, cy, c, cy - r])
+        G.marks.push({ ...D.path(`${key}/bar`, "series", key, diamond, { fill: "strong" }, true), ...link })
       } else if (span !== undefined) {
         G.marks.push({
-          ...K.rect(`${key}/bar`, "series", key, [x0, y, x1 - x0, h], paintOf(t, m), m.radius.bar),
+          ...D.rect(`${key}/bar`, "series", key, [x0, y, x1 - x0, h], paintOf(t, m), m.radius.bar),
           ...link
         })
       }
@@ -297,7 +297,7 @@ const bars = (G: G, A: Axis, R: Rows) => {
         if (span !== undefined && lx === x0 + pad) [halo, ink] = [false, t.active === true ? "text" : "textOnAccent"]
         else if (span !== undefined && meets(mine, [lx, lx + w], 0)) {
           const message = `${key}'s label meets another bar or label on its row, with no room beside its bar`
-          G.problems.push(K.problem("overlap", `/${key}/label`, message))
+          G.problems.push(Problem.make("overlap", `/${key}/label`, message))
         }
       }
       if (halo) take(row.line, lx, lx + w)
@@ -311,7 +311,7 @@ const bars = (G: G, A: Axis, R: Rows) => {
         Math.max(y + h, ly + lab.box.height)
       ]
       const [tw, th] = [Math.max(24, tx1 - tx0), Math.max(24, ty1 - ty0)]
-      G.behind.push({ ...K.rect(key, "node", key, [(tx0 + tx1 - tw) / 2, (ty0 + ty1 - th) / 2, tw, th]), ...link })
+      G.behind.push({ ...D.rect(key, "node", key, [(tx0 + tx1 - tw) / 2, (ty0 + ty1 - th) / 2, tw, th]), ...link })
     }
   }
 }
@@ -325,7 +325,7 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
     const s = p.tasks[i]?.start
     if (t.vert === true && s === undefined) {
       G.problems.push(
-        K.problem(
+        Problem.make(
           "omitted",
           `/tasks/${p.keys[i]}`,
           `task ${p.keys[i]} is a line down the chart with no start; not drawn`
@@ -337,9 +337,9 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
     const lx = Math.min(Math.max(vx - lab.box.width / 2, margin), W - margin - lab.box.width)
     const n = D.placeLane(ends, lx, lx + lab.box.width, 2 * grid)
     const paint = { stroke: "edge", strokeWidth: G.m.stroke.emphasis, dash: [4, 3] }
-    G.behind.push(K.path(`${key}/bar`, "series", key, K.poly([vx, y0, vx, R.bottom]), paint))
+    G.behind.push(D.path(`${key}/bar`, "series", key, D.poly([vx, y0, vx, R.bottom]), paint))
     G.marks.push(K.text(`${key}/label`, key, "label", lab, [lx, R.bottom + grid + n * lineH]))
-    G.behind.push(K.rect(key, "node", key, [vx - 12, y0, 24, R.bottom - y0]))
+    G.behind.push(D.rect(key, "node", key, [vx - 12, y0, 24, R.bottom - y0]))
   })
   return ends.length > 0 ? R.bottom + grid + ends.length * lineH : R.bottom
 }
@@ -357,7 +357,7 @@ const axis = (G: G, A: Axis, R: Rows, [top, y0, bottom]: readonly [number, numbe
   A.ticks.forEach((tk, n) => {
     const gx = Math.round(A.x(Number(tk.value))) + 0.5
     G.behind.push(
-      K.path(`grid/${n}`, "grid", undefined, K.poly([gx, y0, gx, R.bottom]), {
+      D.path(`grid/${n}`, "grid", undefined, D.poly([gx, y0, gx, R.bottom]), {
         stroke: "grid",
         strokeWidth: G.m.stroke.grid
       })
@@ -375,7 +375,7 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
   const excluded = A.dated ? Dates.excluder(model, p.template) : undefined
   if (excluded !== undefined && (A.d1 - A.d0) / Time.DAY > 366 * 6) {
     G.problems.push(
-      K.problem("omitted", "/excludes", "excluded days are not shaded on a chart of six years or more")
+      Problem.make("omitted", "/excludes", "excluded days are not shaded on a chart of six years or more")
     )
   } else if (excluded !== undefined) {
     let run: number | undefined
@@ -386,7 +386,7 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
       const [a, b] = [Math.max(A.px0, A.x(run)), Math.min(A.px1, A.x(day))]
       if (b > a) {
         G.behind.unshift(
-          K.rect(`excluded/${run}`, "grid", undefined, [a, y0, b - a, R.bottom - y0], { fill: "subtle" })
+          D.rect(`excluded/${run}`, "grid", undefined, [a, y0, b - a, R.bottom - y0], { fill: "subtle" })
         )
       }
       run = undefined
@@ -397,12 +397,12 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
     const message = `the today line takes the look's colour; the style "${
       marker.slice(0, 60)
     }" is Mermaid's, kept and not drawn`
-    G.problems.push(K.problem("unhonored", "/todayMarker", message))
+    G.problems.push(Problem.make("unhonored", "/todayMarker", message))
   }
   const tx = A.x(p.today)
   if (model.today === undefined || marker === "off" || !A.dated || tx < A.px0 || tx > A.px1) return
   G.marks.unshift(
-    K.path("today", "decoration", undefined, K.poly([tx, y0, tx, R.bottom]), {
+    D.path("today", "decoration", undefined, D.poly([tx, y0, tx, R.bottom]), {
       stroke: "danger",
       strokeWidth: G.m.stroke.emphasis
     })
@@ -412,12 +412,12 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
 export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   const m = context.look.metrics
   const room = context.width
-  const margin = K.marginOf(m, room)
+  const margin = D.marginOf(m, room, true)
   const W = Math.min(room ?? Infinity, m.maxWidth["gantt"] ?? 1200)
   const fonts = {
-    label: K.fontOf(m, "body"),
-    section: K.fontOf(m, "caption", { weight: 600 }),
-    axis: K.fontOf(m, "caption")
+    label: D.fontOf(m, "body"),
+    section: D.fontOf(m, "caption", { weight: 600 }),
+    axis: D.fontOf(m, "caption")
   }
   const stacked = context.settings.direction === "TB" || context.settings.direction === "BT"
   const base = { model, context, p: plan(model), m, fonts, stacked, margin, W, inner: Math.max(1, W - 2 * margin) }

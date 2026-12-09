@@ -118,6 +118,10 @@ dist/internal/kits/cells.d.ts
 dist/internal/kits/cells.js
 dist/internal/kits/chart.d.ts
 dist/internal/kits/chart.js
+dist/internal/kits/chartPaints.d.ts
+dist/internal/kits/chartPaints.js
+dist/internal/kits/chartRules.d.ts
+dist/internal/kits/chartRules.js
 dist/internal/kits/describe.d.ts
 dist/internal/kits/describe.js
 dist/internal/kits/dodge.d.ts
@@ -130,8 +134,6 @@ dist/internal/kits/graphCards.d.ts
 dist/internal/kits/graphCards.js
 dist/internal/kits/needs.d.ts
 dist/internal/kits/needs.js
-dist/internal/kits/order.d.ts
-dist/internal/kits/order.js
 dist/internal/kits/targets.d.ts
 dist/internal/kits/targets.js
 dist/internal/kits/unhonored.d.ts
@@ -292,12 +294,16 @@ dist/internal/scene/text.d.ts
 dist/internal/scene/text.js
 dist/internal/scene/textTypes.d.ts
 dist/internal/scene/textTypes.js
+dist/kit/Chart.d.ts
+dist/kit/Chart.js
 dist/kit/Draw.d.ts
 dist/kit/Draw.js
 dist/kit/Mermaid.d.ts
 dist/kit/Mermaid.js
 dist/kit/Model.d.ts
 dist/kit/Model.js
+dist/kit/Order.d.ts
+dist/kit/Order.js
 dist/kit/Tree.d.ts
 dist/kit/Tree.js
 dist/testing/agent.d.ts

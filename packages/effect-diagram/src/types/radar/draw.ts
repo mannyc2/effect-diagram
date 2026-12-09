@@ -16,9 +16,10 @@
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/kits/chart.ts"
 import * as Kernel from "../../Kernel.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Chart from "../../kit/Chart.ts"
+import * as D from "../../kit/Draw.ts"
+import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import type { Radar } from "./model.ts"
 
@@ -106,7 +107,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
       ? []
       : [{ c, part, tags: { part, key: c.id, row: i }, colour, dash: st.dash ?? base[i]?.dash }]
   })
-  const nameFont = Chart.fontOf(m, "caption")
+  const nameFont = D.fontOf(m, "caption")
   const items: Array<Chart.LegendItem> = model.legend === false
     ? []
     : curves.map((k) => {
@@ -120,7 +121,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const naturalW = natural * REACH + 2 * (lift + wide) + 64 + (beside ? legendGap + legendW : 0)
   const { width: room, margin } = Chart.room(context, "radar", naturalW)
   const inner = room - 2 * margin
-  const head = Chart.heading(measure, m, model.title, margin, inner)
+  const head = D.heading(measure, m, model.title, margin, inner, 0)
   const top = margin + (head === undefined ? 0 : head.box.height + gap("title", 6 * g))
   const legendCol = beside ? Math.min(legendW, inner / 3) : 0
   const avail = inner - (beside ? legendCol + legendGap : 0)
@@ -189,13 +190,13 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
     if (k.c.values.length !== n || n === 0) {
       const fix = [{ op: "replace" as const, path: `${at}/values`, value: Chart.fitted(k.c.values, n, min) }]
       const message = `${name(k.c)} has ${k.c.values.length} values for ${n} axes; it is not drawn`
-      problems.push(Chart.problem("omitted", at, message, n === 0 ? {} : { fix }))
+      problems.push(Problem.make("omitted", at, message, n === 0 ? {} : { fix }))
       continue
     }
     const low = ink.worst(k.colour, "canvas")
     if (low.ratio < 3) {
       const message = `${name(k.c)} in ${k.colour} is ${low.ratio.toFixed(2)}:1 on the ${low.scheme} canvas`
-      problems.push(Chart.problem("low-contrast", at, `${message}; a line needs 3:1`))
+      problems.push(Problem.make("low-contrast", at, `${message}; a line needs 3:1`))
     }
     const xy = k.c.values.map((v, i) => {
       if (v < min || v > max) past.push(`${name(k.c)} ${name(model.axes[i] ?? { id: "" })} ${Chart.formatNumber(v)}`)
@@ -210,7 +211,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
     marks.push({ ...Chart.path(`${k.part}.outline`, "series", outline, line, k.tags), label })
   }
   if (past.length > 0) {
-    problems.push(Chart.problem("radar/range", "/curves", `past the scale, drawn at its end: ${past.join(", ")}`))
+    problems.push(Problem.make("radar/range", "/curves", `past the scale, drawn at its end: ${past.join(", ")}`))
   }
   const legend = Chart.legend(
     items,
@@ -221,10 +222,11 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const [lx, ly] = beside
     ? [0, Math.max(top, cy - legend.height / 2)]
     : [margin - cx - x1 - legendGap, cy + y1 + legendGap]
-  const all = Chart.applyNudges([...marks, ...legend.marks.map((k) => Chart.move(k, lx, ly))], moved, true).map((k) => {
-    const op = context.style(k.part, k.role).opacity
-    return op === undefined ? k : { ...k, paint: { ...k.paint, opacity: (k.paint?.opacity ?? 1) * op } }
-  })
+  const all = Chart.applyNudges([...marks, ...legend.marks.map((k) => Scene.move(k, { x: lx, y: ly }))], moved, true)
+    .map((k) => {
+      const op = context.style(k.part, k.role).opacity
+      return op === undefined ? k : { ...k, paint: { ...k.paint, opacity: (k.paint?.opacity ?? 1) * op } }
+    })
   const width = 2 * margin + x1 - x0 + (beside ? legendGap + legendCol : 0)
   return Kernel.done(Chart.finish({
     type: "radar",

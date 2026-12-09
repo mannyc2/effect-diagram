@@ -37,8 +37,8 @@ import { drawable as wardleyDrawable } from "effect-diagram/types/wardley/draw"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
-import * as Chart from "../src/internal/kits/chart.ts"
 import { listsOf } from "../src/internal/run/pipeline.ts"
+import * as Chart from "../src/kit/Chart.ts"
 
 const root = new URL("../src/types/", import.meta.url)
 const load = (dir: string) =>

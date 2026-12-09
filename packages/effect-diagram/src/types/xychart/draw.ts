@@ -12,11 +12,11 @@
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/kits/chart.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as Chart from "../../kit/Chart.ts"
 import { counted } from "../../kit/Draw.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import { type Label, layout, type Placed } from "./layout.ts"
 import type { XyChart } from "./model.ts"
@@ -106,7 +106,7 @@ const seriesColours = ({ model, keyOf, ink, style, problems }: Ctx): Array<Serie
     const low = ink.worst(colour, "canvas")
     if (s.kind === "line" && low.ratio < 3) {
       const msg = `line ${s.title ?? keyOf(i)} in ${colour} is ${low.ratio.toFixed(2)}:1 on the ${low.scheme} canvas`
-      problems.push(Chart.problem("low-contrast", `/series/${i}`, `${msg}; a line needs 3:1`))
+      problems.push(Problem.make("low-contrast", `/series/${i}`, `${msg}; a line needs 3:1`))
     }
     return { colour, dash: st.dash ?? base[i]?.dash, opacity: st.opacity }
   })
@@ -256,7 +256,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
     const key = keyOf(i)
     if (!drawn.has(`series/${key}`)) {
       problems.push(
-        Chart.problem(
+        Problem.make(
           "omitted",
           `/series/${JsonPointer.escapeToken(key)}`,
           `the ${s.kind} series ${s.title ?? key} has no value to draw`
@@ -267,7 +267,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
   for (const row of model.rows) {
     if (!drawn.has(`rows/${row.label}`)) {
       problems.push(
-        Chart.problem("omitted", `/rows/${JsonPointer.escapeToken(row.label)}`, `${row.label} has no value to draw`)
+        Problem.make("omitted", `/rows/${JsonPointer.escapeToken(row.label)}`, `${row.label} has no value to draw`)
       )
     }
   }

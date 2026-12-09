@@ -73,6 +73,8 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/kit/Model`     | what a type's model is written with: field shorthands, sections, groups, notes, a line's ends, `model`                            |
 | `effect-diagram/kit/Mermaid`   | what a type's Mermaid grammar is written with: patterns, front matter, styles and classes, sections, trees                        |
 | `effect-diagram/kit/Draw`      | what a drawing is made of: marks, fonts, outlines, framing, tints, placing by hand, the author's rules, `describe`'s words        |
+| `effect-diagram/kit/Order`     | what a drawing on tracks is written with: measured labels, the author's rules through `Track.solve`, arrows, sections, the scene  |
+| `effect-diagram/kit/Chart`     | what a chart is written with: room and numbers, colours by contrast job, marks that carry their row, legends, a chart's rules     |
 | `effect-diagram/kit/Tree`      | items that name their parent, as a tree's children by parent (`kidsOf`)                                                           |
 | `effect-diagram/Data`          | JSON, JSON5, JSONC, YAML and TOML models, CSV rows, the line form, and checks of any model                                        |
 | `effect-diagram/GraphView`     | any model as an `effect/Graph`, for graph algorithms over its parts                                                               |

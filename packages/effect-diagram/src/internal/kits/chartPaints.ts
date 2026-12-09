@@ -1,0 +1,121 @@
+/**
+ * A chart's colours by contrast job: a series' colour (`colourOf`), the order of slices' colours (`SLICES`), and per
+ * look (`paints`) series colours that pass 3:1 on the canvas as lines, light fills outlined, and label colours that
+ * pass 4.5:1 on their fill in both schemes.
+ */
+import * as Option from "effect/Option"
+import * as Color from "../../Color.ts"
+import * as Look from "../../Look.ts"
+import type * as Scene from "../../Scene.ts"
+
+/** A CSS colour the drawing can paint, or undefined. */
+export const cssColor = (c: string | undefined): string | undefined =>
+  c !== undefined && Option.isSome(Color.rgba(c)) ? c : undefined
+
+/**
+ * A series' colour, which every mark of it takes (a line, its wash and dots, its legend swatch, a sankey's bands): a
+ * look rule's (a bar's fill, a line's stroke, else the other), else the model's own, else the look's (`fallback`).
+ */
+export const colourOf = (kind: "bar" | "line", st: Look.Style, own?: string, fallback = "accent"): string =>
+  (kind === "bar" ? st.fill ?? st.stroke : st.stroke ?? st.fill) ?? cssColor(own) ?? fallback
+
+/** Series colours in order: the accent, the strong neutral, then Okabe-Ito hues apart from the accent's blue. */
+// dprint-ignore: a list of tokens
+const SERIES = ["accent", "strong", "categorical.5", "categorical.2", "categorical.6", "categorical.0", "categorical.1", "categorical.3"]
+
+/** Slice colours: the Okabe-Ito order, blue first. */
+// dprint-ignore: a list of tokens
+export const SLICES = ["categorical.4", "categorical.0", "categorical.2", "categorical.5", "categorical.6", "categorical.1", "categorical.3", "categorical.7"]
+
+const DASHES: ReadonlyArray<ReadonlyArray<number> | undefined> = [undefined, [6, 3], [2, 3], [8, 3, 2, 3]]
+
+/** Contrast per look, by colour pair: a look is a value, and its colours' ratios never change. */
+type Worst = { readonly ratio: number; readonly scheme: string }
+
+const RATIOS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Map<string, Worst>>>()
+
+/** A label's colour per look, by fill, as `onFill` gives it. */
+type Ink = readonly [token: string, swatch?: Scene.Swatch]
+
+const INKS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Ink>>()
+
+/** What a chart paints with in one look: contrast between colours, series colours, outlines and label colours. */
+export interface Paints {
+  /** The scheme where two colours (tokens or CSS) are closest in contrast: the lowest ratio, Infinity when unknown. */
+  readonly worst: (a: string, b: string) => { readonly ratio: number; readonly scheme: string }
+  /** The lowest contrast ratio of two colours across the look's schemes (`worst`'s ratio). */
+  readonly ratio: (a: string, b: string) => number
+  /** Colours for series; lines take only colours that pass 3:1 on the canvas in every scheme. */
+  readonly series: (kinds: ReadonlyArray<"bar" | "line">) => ReadonlyArray<{
+    readonly colour: string
+    readonly dash?: ReadonlyArray<number> | undefined
+  }>
+  /** A fill under 3:1 on the canvas takes a 1 px edge outline (r11). */
+  readonly outline: (fill: string) => Scene.Paint
+  /**
+   * A label's colour on `fill`: the first of the look's text colours that passes 4.5:1 on it in every scheme, else a
+   * swatch of the first that does in each scheme, black and white after the look's, named as the lint's `legible` names
+   * its own. A token either way, never a literal colour, which the paint would take for an author's.
+   */
+  readonly onFill: (fill: string) => readonly [token: string, swatch?: Scene.Swatch]
+}
+
+/** A look's paints. Ratios and label colours are worked out once per look, which is a value, and kept. */
+export const paints = (look: Look.Look): Paints => {
+  const cache = RATIOS.get(look) ?? new Map<string, Map<string, Worst>>()
+  RATIOS.set(look, cache)
+  const inks = INKS.get(look) ?? new Map<string, Ink>()
+  INKS.set(look, inks)
+  const schemes = Look.schemesOf(look)
+  const css = (c: string, p: Look.Palette) => Look.colorOf(p, c) ?? Look.colorOf(look.light, c) ?? c
+  const worst = (a: string, b: string) => {
+    const row = cache.get(a) ?? new Map<string, Worst>()
+    let low = row.get(b)
+    if (low !== undefined) return low
+    low = { ratio: Infinity, scheme: "light" }
+    for (const [scheme, p] of schemes) {
+      const r = Option.getOrUndefined(Color.ratio(css(a, p), css(b, p)))
+      if (r !== undefined && r < low.ratio) low = { ratio: r, scheme }
+    }
+    cache.set(a, row.set(b, low))
+    return low
+  }
+  const ratio = (a: string, b: string) => worst(a, b).ratio
+  const strong = (t: string) => ratio(t, "canvas") >= 3
+  return {
+    worst,
+    ratio,
+    series: (kinds) => {
+      // One sequence for bars and lines, so no two series share a colour; a line skips colours under 3:1. Once every
+      // colour is taken the sequence starts again, and lines then take a dash so they stay apart.
+      const used = new Set<string>()
+      let round = 0
+      return kinds.map((k) => {
+        const free = (t: string) => !used.has(t) && (k === "bar" || strong(t))
+        if (!SERIES.some(free)) {
+          used.clear()
+          round++
+        }
+        const colour = SERIES.find(free) ?? "accent"
+        used.add(colour)
+        const dash = k === "line" ? DASHES[round % DASHES.length] : undefined
+        return dash === undefined ? { colour } : { colour, dash }
+      })
+    },
+    outline: (fill) =>
+      ratio(fill, "canvas") < 3 ? { fill, stroke: "edge", strokeWidth: look.metrics.stroke.border } : { fill },
+    onFill: (fill) => {
+      const known = inks.get(fill)
+      if (known !== undefined) return known
+      const token = ["textOnAccent", "text"].find((c) => ratio(c, fill) >= 4.5)
+      const reads = (p: Look.Palette) => (c: string) =>
+        Option.exists(Color.ratio(css(c, p), css(fill, p)), (r) => r >= 4.5)
+      const [light = "#000000", dark = light] = schemes.map(([, p]) =>
+        css(["text", "textOnAccent", "#000000", "#ffffff"].find(reads(p)) ?? "#000000", p)
+      )
+      const ink: Ink = token !== undefined ? [token] : [`ink-${(light + dark).replace(/\W/g, "")}`, { light, dark }]
+      inks.set(fill, ink)
+      return ink
+    }
+  }
+}

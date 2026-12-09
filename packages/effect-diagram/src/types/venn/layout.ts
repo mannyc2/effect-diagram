@@ -7,7 +7,7 @@
  *
  * @since 1.0.0
  */
-import { arc } from "../../internal/kits/chart.ts"
+import { arc } from "../../kit/Chart.ts"
 import * as Scene from "../../Scene.ts"
 
 export interface Subset {

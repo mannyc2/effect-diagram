@@ -1,5 +1,5 @@
 /**
- * Shared order-family Mermaid helpers extracted from `kits/order.ts` (no `Track`/`Look`/`Scene` imports).
+ * Shared order-family Mermaid helpers extracted from `kit/Order.ts` (no `Track`/`Look`/`Scene` imports).
  */
 import type * as Grammar from "../../../Grammar.ts"
 import type * as Layout from "../../../Layout.ts"

@@ -17,12 +17,12 @@
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/kits/chart.ts"
 import * as Kernel from "../../Kernel.ts"
-import { cheapest, hits, type Rect as Box } from "../../kit/Draw.ts"
+import * as Chart from "../../kit/Chart.ts"
+import * as D from "../../kit/Draw.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import { layout } from "./layout.ts"
@@ -30,7 +30,7 @@ import type { Link, Sankey } from "./model.ts"
 
 const LINKS = ["source", "target", "gradient"]
 const LINK_COLL = { key: "links", id: "id", ends: ["source", "target"] as const }
-type Spot = Box & { readonly box: Text.Box }
+type Spot = D.Rect & { readonly box: Text.Box }
 /** A band from `x0` to `x1`, its middle from `sy` to `ty`, `half` its thickness's half. */
 type Band = {
   readonly x0: number
@@ -47,7 +47,7 @@ const middle = (b: Band, x: number) => {
   return b.sy + (b.ty - b.sy) * t * t * (3 - 2 * t)
 }
 /** Whether a band covers any of a box: its middle is monotonic, so its ends over the box's span bound it. */
-const covers = (b: Band, r: Box) => {
+const covers = (b: Band, r: D.Rect) => {
   const [a, c] = [Math.max(r.x, b.x0), Math.min(r.x + r.width, b.x1)]
   if (a >= c || Math.max(b.sy, b.ty) + b.half <= r.y || Math.min(b.sy, b.ty) - b.half >= r.y + r.height) return false
   const [ya, yc] = [middle(b, a), middle(b, c)]
@@ -162,7 +162,7 @@ const buildPlot = (
     return x1 > x0 ? [{ x0, x1, sy: l.sourceY, ty: l.targetY, half: Math.max(l.thickness, 1) / 2 }] : []
   })
   const [left, right] = [Math.min(...placed.nodes.map((p) => p.x)), Math.max(...placed.nodes.map((p) => p.x))]
-  const taken: Array<Box> = []
+  const taken: Array<D.Rect> = []
   const labels = placed.nodes.map((p, i) => {
     const name = model.nodes[i]?.name ?? ""
     const text = model.showValues === false ? name : `${name} ${valueOf(model, p.value)}`
@@ -189,12 +189,12 @@ const buildPlot = (
       ...dys.map((dy) => beside(!out, dy, box)),
       ...[top, foot].flatMap((y) => xs.map((x): Spot => ({ x, y, width: box.width, height: box.height, box })))
     ]
-    const cost = (b: Box) =>
+    const cost = (b: D.Rect) =>
       (b.y >= -line && b.y + b.height <= chartH + line && b.x >= lo && b.x + b.width <= hi ? 0 : 1e6) +
-      1e4 * taken.filter((t) => hits(b, t, gap)).length +
-      100 * bars.filter((t, j) => j !== i && hits(b, t, gap)).length +
+      1e4 * taken.filter((t) => D.hits(b, t, gap)).length +
+      100 * bars.filter((t, j) => j !== i && D.hits(b, t, gap)).length +
       bands.filter((d) => covers(d, { x: b.x - g / 2, y: b.y, width: b.width + g, height: b.height })).length
-    const [spot, low] = cheapest(spots, cost, beside(out, 0, outer))
+    const [spot, low] = D.cheapest(spots, cost, beside(out, 0, outer))
     taken.push(spot)
     return { box: spot.box, spot, covered: low % 1e4 > 0 }
   })
@@ -256,7 +256,7 @@ const paintSankey = (
     const at = { x: ox + label.spot.x, y: oy + label.spot.y, width: label.box.width, height: label.box.height }
     if (label.covered) {
       const msg = `${n.name}'s label has no spot clear of the bands and bars`
-      problems.push(Chart.problem("overlap", `/nodes/${JsonPointer.escapeToken(n.name)}`, msg))
+      problems.push(Problem.make("overlap", `/nodes/${JsonPointer.escapeToken(n.name)}`, msg))
     }
     if (model.outlined === true) words.push(Chart.halo(`${tags.part}.halo`, at, g / 2, tags))
     words.push(Chart.text(`${tags.part}.label`, label.box, font, { x: at.x, top: at.y }, tags))
@@ -279,9 +279,9 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
     ? [held(model.width, 600), held(model.height, 400)]
     : [rules.hold(size, size.width ?? 600, [1, 10000]), rules.hold(size, size.height ?? 400, [1, 10000])]
   const moved = Chart.nudges(rules, m.type.body.size)
-  const font = Chart.fontOf(m, "caption")
+  const font = D.fontOf(m, "caption")
   const { width: room, margin } = Chart.room(context, "sankey", natW + 2 * m.space.margin.wide)
-  const title = Chart.heading(measure, m, model.title, margin, room - 2 * margin)
+  const title = D.heading(measure, m, model.title, margin, room - 2 * margin, 0)
   const index = new Map(model.nodes.map((n, i) => [n.name, i]))
   const flows = model.links.map((l) => ({
     source: index.get(l.source) ?? 0,

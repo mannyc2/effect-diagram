@@ -12,10 +12,10 @@
  * thinned or dropped. Sizes come from the look and from `Size` and `Gap` rules; `Order` reorders rows. Plain.
  */
 import type * as Diagram from "../../Diagram.ts"
-import * as Chart from "../../internal/kits/chart.ts"
-import { type Box as TupleBox, meets } from "../../kit/Draw.ts"
+import * as Chart from "../../kit/Chart.ts"
+import * as D from "../../kit/Draw.ts"
 import type * as Layout from "../../Layout.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import * as Scale from "../../Scale.ts"
 import type * as Text from "../../Text.ts"
 import type { XyChart } from "./model.ts"
@@ -120,13 +120,13 @@ const prepare = (model: XyChart, context: Diagram.Context) => {
   const vertical = name === "columns" && model.orientation !== "horizontal"
   const heading = { weight: 600 } as const
   const fonts = {
-    title: Chart.fontOf(m, "title"),
+    title: D.fontOf(m, "title"),
     // Vertical categories are dense: the secondary step. Rows and labels down the side: the text step (r11).
-    label: Chart.fontOf(m, vertical ? "caption" : "body"),
-    tick: Chart.fontOf(m, "caption"),
-    axis: Chart.fontOf(m, "caption", heading),
-    value: Chart.fontOf(m, vertical ? "caption" : "body", heading),
-    other: Chart.fontOf(m, vertical ? "caption" : "body", { weight: 400 })
+    label: D.fontOf(m, vertical ? "caption" : "body"),
+    tick: D.fontOf(m, "caption"),
+    axis: D.fontOf(m, "caption", heading),
+    value: D.fontOf(m, vertical ? "caption" : "body", heading),
+    other: D.fontOf(m, vertical ? "caption" : "body", { weight: 400 })
   }
   const room = Chart.room(context, "xychart", model.width ?? m.readingWidth)
   // The author's width, held to the room and to 320 px at least; a width not kept is said.
@@ -135,7 +135,7 @@ const prepare = (model: XyChart, context: Diagram.Context) => {
   if (model.width !== undefined && Math.abs(model.width - W) > 0.5) {
     const why = model.width > W ? "to fit its room" : "the narrowest an XY chart is drawn"
     const message = `the chart asks for ${model.width} px; drawn ${Math.round(W)} px wide, ${why}`
-    problems.push(Chart.problem("xychart/resized", "/width", message, { severity: "info" }))
+    problems.push(Problem.make("xychart/resized", "/width", message, { severity: "info" }))
   }
   const label = (i: number) => model.rows[i]?.label ?? ""
   let order = model.rows.map((_, i) => i)
@@ -191,7 +191,7 @@ const prepare = (model: XyChart, context: Diagram.Context) => {
   // The value axis holds every value; an author's range that does not is widened and said.
   const all = model.rows.flatMap((row) => row.values.filter((v): v is number => v !== null))
   if (all.some((v) => Math.abs(v) > LARGEST)) {
-    problems.push(Chart.problem("xychart/range", "/rows", "values past ±10³⁰⁰ are drawn at ±10³⁰⁰"))
+    problems.push(Problem.make("xychart/range", "/rows", "values past ±10³⁰⁰ are drawn at ±10³⁰⁰"))
     for (const [i, v] of all.entries()) all[i] = Math.min(LARGEST, Math.max(-LARGEST, v))
   }
   let lo = model.y?.min ?? (all.length === 0 ? 0 : Math.min(...all))
@@ -203,7 +203,7 @@ const prepare = (model: XyChart, context: Diagram.Context) => {
   )
   if (outside.length > 0) {
     const message = `the value axis (${lo} to ${hi}) is widened to hold ${outside.join(", ")}`
-    problems.push(Chart.problem("xychart/range", "/y", message, { related: outside }))
+    problems.push(Problem.make("xychart/range", "/y", message, { related: outside }))
     ;[lo, hi] = [Math.min(lo, ...all), Math.max(hi, ...all)]
   }
   ;[lo, hi] = span(lo, hi)
@@ -491,13 +491,13 @@ const points = (
   }
 ) => {
   const { g, margin, measure, fonts } = p
-  const taken: Array<TupleBox> = out.values.map((v) => {
+  const taken: Array<D.Box> = out.values.map((v) => {
     const b = v.pieces[0]?.box
     return [v.x - (b?.width ?? 0) / 2, v.top, b?.width ?? 0, b?.height ?? 0]
   })
-  const free = (b: TupleBox) =>
+  const free = (b: D.Box) =>
     b[0] >= margin / 2 && b[0] + b[2] <= o.width - margin / 2 && b[1] >= o.plotTop - 2 * g &&
-    b[1] + b[3] <= o.plotTop + o.plotH && !taken.some((t) => meets(b, t))
+    b[1] + b[3] <= o.plotTop + o.plotH && !taken.some((t) => D.meets(b, t))
   for (const s of p.lineSeries) {
     p.order.forEach((r, k) => {
       const row = p.model.rows[r]
@@ -506,7 +506,7 @@ const points = (
       const box = measure({ text: note, font: fonts.tick })
       const px = Math.min(Math.max(o.at(k), margin / 2 + box.width / 2), o.width - margin / 2 - box.width / 2)
       for (const ny of [o.y(v) - o.dotR - g - box.height, o.y(v) + o.dotR + g]) {
-        const b: TupleBox = [px - box.width / 2, ny, box.width, box.height]
+        const b: D.Box = [px - box.width / 2, ny, box.width, box.height]
         if (!free(b)) continue
         taken.push(b)
         out.notes.push({ ...lab(box, px, ny, "middle", fonts.tick), row: r, series: s })
@@ -533,7 +533,7 @@ export const layout = (model: XyChart, context: Diagram.Context) => {
     const message = `${k} point label${k === 1 ? " is" : "s are"} listed under the chart, with ${
       k === 1 ? "its" : "their"
     } value`
-    p.problems.push(Chart.problem("moved-label", "/rows", message, { related }))
+    p.problems.push(Problem.make("moved-label", "/rows", message, { related }))
   }
   // dprint-ignore
   return { ...out, ...frame, height: height + p.margin, layout: p.name, vertical: p.vertical, title: p.title, legend: p.legend, problems: p.problems, rules: p.rules }

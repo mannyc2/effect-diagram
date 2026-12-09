@@ -21,22 +21,22 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
-import { counted } from "../../kit/Draw.ts"
+import * as D from "../../kit/Draw.ts"
+import * as K from "../../kit/Order.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
-import type * as Problem from "../../Problem.ts"
+import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
 import type { Journey } from "./model.ts"
 
 export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
-  const margin = K.marginOf(m, room)
+  const margin = D.marginOf(m, room, true)
   const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
   const [px, py, step, gap] = [3 * grid, 2 * grid, 5 * grid, { x: (stacked ? 6 : 3) * grid, y: 4 * grid }]
-  const fonts = { name: K.fontOf(m, "body", { weight: 600 }), small: K.fontOf(m, "caption") }
+  const fonts = { name: D.fontOf(m, "body", { weight: 600 }), small: D.fontOf(m, "caption") }
   const [em, ts, sections, measure] = [fonts.name.size, model.tasks, model.sections ?? [], K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const keys = Part.keysOf(ts, { key: "tasks", id: "id" })
@@ -105,14 +105,14 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
       : [Math.min(...xs) - colW / 2, Math.max(...xs) + colW / 2]
     const [, y] = at(r.line)
     const paint = { fill: "subtle", stroke: ink(-1, r.section), strokeWidth: m.stroke.emphasis }
-    marks.push(K.rect(`${r.line}/box`, "group", `sections/${r.section}`, [u, y, v - u, sh], paint, m.radius.node))
+    marks.push(D.rect(`${r.line}/box`, "group", `sections/${r.section}`, [u, y, v - u, sh], paint, m.radius.node))
     marks.push(K.text(r.line, `sections/${r.section}`, "label", r.name, [(u + v) / 2, y + py], "text", "middle"))
   }
   const path: Array<number> = []
   for (const [i, [name, who]] of words.entries()) {
     const [part, [x, y], [bx, by], c = chips[0]] = [lineOf(i), at(lineOf(i)), at(`${lineOf(i)}/score`), chips[i]]
     const paint = { fill: "surface", stroke: ink(i), strokeWidth: m.stroke.emphasis }
-    marks.push(K.rect(`${part}/box`, "node", part, [x, y, colW, ch], paint, m.radius.node))
+    marks.push(D.rect(`${part}/box`, "node", part, [x, y, colW, ch], paint, m.radius.node))
     if (name !== undefined) marks.push(K.text(part, part, "label", name, [x + colW / 2, y + py], "text", "middle"))
     if (who !== undefined && texts[i]?.[1]) {
       marks.push(
@@ -129,13 +129,13 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
       stroke: s >= 4 ? "accentLine" : s <= 2 ? "danger" : "border",
       strokeWidth: m.stroke.emphasis
     }
-    marks.push(K.rect(`${part}/score/box`, "decoration", part, [cx - cw / 2, cy - chh / 2, cw, chh], ring, chh / 2))
+    marks.push(D.rect(`${part}/score/box`, "decoration", part, [cx - cw / 2, cy - chh / 2, cw, chh], ring, chh / 2))
     if (c !== undefined) {
       marks.push(K.text(`${part}/score`, part, "label", c, [cx, cy - c.box.height / 2], "text", "middle"))
     }
   }
   if (ts.length > 1) {
-    behind.push(K.path("line", "edge", undefined, K.poly(path), { stroke: "edge", strokeWidth: m.stroke.edge }))
+    behind.push(D.path("line", "edge", undefined, D.poly(path), { stroke: "edge", strokeWidth: m.stroke.edge }))
   }
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
@@ -151,7 +151,7 @@ const lint = (model: Journey): ReadonlyArray<Problem.Problem> => {
       if (t.score >= 1 && t.score <= 5) return []
       const at = Part.pointer(["tasks", keys[i] ?? String(i), "score"])
       const fix = [{ op: "replace" as const, path: at, value: t.score < 1 ? 1 : 5 }]
-      return [K.problem("journey/score", at, `${t.name} scores ${t.score}, outside 1 to 5`, { fix })]
+      return [Problem.make("journey/score", at, `${t.name} scores ${t.score}, outside 1 to 5`, { fix })]
     })
   ]
 }
@@ -162,8 +162,8 @@ export const describe = (model: Journey): string => {
   const [n, k, scores] = [model.tasks.length, model.sections?.length ?? 0, model.tasks.map((t) => t.score)]
   const actors = [...new Set(model.tasks.flatMap((t) => t.actors ?? []))].slice(0, 6).join(", ")
   const range = n === 0 ? "" : `, scored ${Math.min(...scores)} to ${Math.max(...scores)} of 5`
-  const within = k > 0 ? ` in ${counted(k, "section", "sections")}` : ""
-  return `${head} of ${counted(n, "task", "tasks")}${within}${range}${actors === "" ? "" : ` (${actors})`}.`
+  const within = k > 0 ? ` in ${D.counted(k, "section", "sections")}` : ""
+  return `${head} of ${D.counted(n, "task", "tasks")}${within}${range}${actors === "" ? "" : ` (${actors})`}.`
 }
 
 /** Across, then down; neither has anything to tighten. */

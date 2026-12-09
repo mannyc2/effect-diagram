@@ -16,11 +16,12 @@
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/kits/chart.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as Chart from "../../kit/Chart.ts"
+import * as D from "../../kit/Draw.ts"
 import type * as Look from "../../Look.ts"
-import type * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Problem from "../../Problem.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import * as Layout from "./layout.ts"
 import type { Overlap, Venn, VennSet } from "./model.ts"
@@ -139,8 +140,8 @@ const place = (
     declared.set(Layout.keyOf(r.on), { ...declared.get(Layout.keyOf(r.on)), ...r.style })
   }
   const styleOf = (ids: ReadonlyArray<string>) => declared.get(Layout.keyOf(ids)) ?? {}
-  const fontOf = (step: Chart.Step, st: Readonly<Record<string, string>>) =>
-    Chart.fontOf(m, step, ["bold", "600", "700"].includes(st["font-weight"] ?? "") ? { weight: 600 } : {})
+  const fontOf = (step: D.Step, st: Readonly<Record<string, string>>) =>
+    D.fontOf(m, step, ["bold", "600", "700"].includes(st["font-weight"] ?? "") ? { weight: 600 } : {})
   // The regions the diagram states: each set, then each overlap of two or more sets that are there.
   const unique = new Map(model.sets.map((s, i) => [s.id, { s, i }]))
   const stated = new Map<
@@ -233,7 +234,7 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
   const moved = Chart.nudges(rules, em)
   // The styles are the drawing's own paint; the draw paints the look's rules over them.
   const problems: Array<Problem.Problem> = []
-  const omit = (at: string, why: string) => void problems.push(Chart.problem("omitted", at, why))
+  const omit = (at: string, why: string) => void problems.push(Problem.make("omitted", at, why))
   const { unique, circles, regions, styleOf } = place(model, measure, m, keys, omit)
   // Lengths so far are in the layout's units. The largest circle gets the set radius, grown (within limits) until
   // every region holds its words; in a room, the circles are drawn across it and no wider, down to the least.
@@ -274,7 +275,7 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     ;[minX, maxX] = [Math.min(minX, r.spot.x * scale - b.width / 2), Math.max(maxX, r.spot.x * scale + b.width / 2)]
     ;[minY, maxY] = [Math.min(minY, r.spot.y * scale - b.height / 2), Math.max(maxY, r.spot.y * scale + b.height / 2)]
   }
-  const title = Chart.heading(measure, m, model.title, margin, (Number.isFinite(room) ? room : 2000) - 2 * margin)
+  const title = D.heading(measure, m, model.title, margin, (Number.isFinite(room) ? room : 2000) - 2 * margin, 0)
   const head = title === undefined ? 0 : title.box.height + 3 * g
   const inner = Math.max(maxX - minX, title?.box.width ?? 0)
   const [ox, oy] = [margin + (inner - (maxX - minX)) / 2 - minX, margin + head - minY]
@@ -336,14 +337,14 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
       }, tags)
       marks.push(op === undefined ? tm : { ...tm, paint: { ...tm.paint, opacity: op } })
       if (css(own["color"]) !== undefined && ink.ratio(css(own["color"]) ?? "", "canvas") < 4.5) {
-        problems.push(Chart.problem("low-contrast", `/${l.part}`, `${l.text} in ${fill} is under 4.5:1 on the canvas`))
+        problems.push(Problem.make("low-contrast", `/${l.part}`, `${l.text} in ${fill} is under 4.5:1 on the canvas`))
       }
       top += l.box.height
     }
   }
   const all = marks.flatMap((k) => {
     const by = k.part === undefined ? undefined : moved.get(k.part)
-    return by === undefined ? [k] : [Chart.move(k, ...by)]
+    return by === undefined ? [k] : [Scene.move(k, { x: by[0], y: by[1] })]
   })
   return Kernel.done(Chart.finish({
     type: "venn",

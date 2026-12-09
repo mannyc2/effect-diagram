@@ -19,9 +19,9 @@ import * as JsonPointer from "effect/JsonPointer"
 import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Chart from "../../internal/kits/chart.ts"
 import * as Kernel from "../../Kernel.ts"
-import { cheapest, hits, type Rect as Box } from "../../kit/Draw.ts"
+import * as Chart from "../../kit/Chart.ts"
+import * as D from "../../kit/Draw.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -84,44 +84,44 @@ type Dot = { readonly x: number; readonly y: number; readonly r: number; readonl
  * a dot sits on once, since words on words are worse than a dot on a word.
  */
 const labelsAgainst = (
-  names: ReadonlyArray<Box>,
+  names: ReadonlyArray<D.Rect>,
   dots: ReadonlyArray<Dot>,
-  discs: ReadonlyArray<Box>,
-  plot: Box,
+  discs: ReadonlyArray<D.Rect>,
+  plot: D.Rect,
   g: number
 ) => {
   const texts = [...names]
   let covered = 0
   const spots = dots.map((d) => {
     const [w, h, a] = [d.b.width, d.b.height, d.r + g]
-    const score = (s: Box) =>
-      texts.reduce((n, t) => n + (hits(s, t) ? 100 : 0), 0) + discs.reduce((n, t) => n + (hits(s, t) ? 1 : 0), 0)
+    const score = (s: D.Rect) =>
+      texts.reduce((n, t) => n + (D.hits(s, t) ? 100 : 0), 0) + discs.reduce((n, t) => n + (D.hits(s, t) ? 1 : 0), 0)
     const cands = [a, a + h + g].flatMap((t) =>
-      WAYS.map(([ux = 0, uy = 0]): Box => ({
+      WAYS.map(([ux = 0, uy = 0]): D.Rect => ({
         x: Math.min(Math.max(d.x + ux * t - (ux < 0 ? w : ux === 0 ? w / 2 : 0), plot.x), plot.x + plot.width - w),
         y: Math.min(Math.max(d.y + uy * t - (uy < 0 ? h : uy === 0 ? h / 2 : 0), plot.y), plot.y + plot.height - h),
         width: w,
         height: h
       }))
     )
-    const [spot] = cheapest(cands, score, { x: plot.x, y: plot.y, width: w, height: h })
-    if (texts.some((t) => hits(spot, t))) covered += 2
+    const [spot] = D.cheapest(cands, score, { x: plot.x, y: plot.y, width: w, height: h })
+    if (texts.some((t) => D.hits(spot, t))) covered += 2
     texts.push(spot)
     return spot
   })
-  for (const n of names) if (discs.some((d) => hits(n, d))) covered++
+  for (const n of names) if (discs.some((d) => D.hits(n, d))) covered++
   return { names, spots, covered }
 }
 
-type NamedTile = { q: (typeof QUADRANTS)[number]; b: Text.Box; places: readonly [Box, ...Array<Box>] }
+type NamedTile = { q: (typeof QUADRANTS)[number]; b: Text.Box; places: readonly [D.Rect, ...Array<D.Rect>] }
 type Axes = { xs: ReadonlyArray<Text.Box | undefined>; ys: ReadonlyArray<Text.Box | undefined>; font: Text.Font }
 
 /** Picks the tile-name placement with fewest covered labels/names, breaking ties by least movement from tile tops. */
 const chooseNames = (
   named: ReadonlyArray<NamedTile>,
   dots: ReadonlyArray<Dot>,
-  discs: ReadonlyArray<Box>,
-  plot: Box,
+  discs: ReadonlyArray<D.Rect>,
+  plot: D.Rect,
   g: number
 ) => {
   const choices = named.reduce<Array<Array<number>>>(
@@ -139,7 +139,7 @@ const chooseNames = (
   return chosen
 }
 
-const paintAxes = (marks: Array<Scene.Mark>, { xs, ys, font }: Axes, p: Box, xTop: number, g: number) => {
+const paintAxes = (marks: Array<Scene.Mark>, { xs, ys, font }: Axes, p: D.Rect, xTop: number, g: number) => {
   const ends = { role: "axis" as const, fill: "text2" }
   xs.forEach((b, i) => {
     if (b) {
@@ -182,7 +182,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
       rules.hold(size, size.height ?? size.width ?? 500, [100, 4000])
     ]
   const moved = Chart.nudges(rules, m.type.body.size)
-  const fonts = { name: Chart.fontOf(m, "body"), small: Chart.fontOf(m, "caption") }
+  const fonts = { name: D.fontOf(m, "body"), small: D.fontOf(m, "caption") }
   const { width: room, margin } = Chart.room(context, "quadrantChart", natW)
   const words = (text: string | undefined, maxWidth: number) =>
     !text
@@ -192,7 +192,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const col = Math.max(0, ...ys.map((t) => words(t, (room - 2 * margin) / 4)?.width ?? 0))
   const aside = col > 0 ? col + 2 * g : 0
   const width = Math.min(natW + aside, room)
-  const title = Chart.heading(measure, m, model.title, margin, width - 2 * margin)
+  const title = D.heading(measure, m, model.title, margin, width - 2 * margin, 0)
   const [head, left] = [margin + (title === undefined ? 0 : title.box.height + 3 * g), margin + aside]
   const plotW = Math.max(8 * g, width - margin - left)
   const xs = [words(model.xAxis?.low, plotW / 2 - 2 * g), words(model.xAxis?.high, plotW / 2 - 2 * g)]
@@ -237,7 +237,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
       font: fonts.name,
       maxWidth: Math.max(tw - 4 * g, Chart.widest(measure, fonts.name, name))
     })
-    const at = (y: number): Box => ({ x: box.x + (tw - b.width) / 2, y, width: b.width, height: b.height })
+    const at = (y: number): D.Rect => ({ x: box.x + (tw - b.width) / 2, y, width: b.width, height: b.height })
     const middle = at(box.y + (th - b.height) / 2)
     return [{
       q,
@@ -283,7 +283,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     marks.push(Chart.circle(d.part, "series", [d.x, d.y, d.r], d.paint, d.tags, aria))
     const spot = chosen.spots[i]
     if (spot === undefined) return
-    if (discs.some((t) => hits(spot, t))) labels.push(Chart.halo(`${d.part}.halo`, spot, g / 2, d.tags))
+    if (discs.some((t) => D.hits(spot, t))) labels.push(Chart.halo(`${d.part}.halo`, spot, g / 2, d.tags))
     labels.push(Chart.text(`${d.part}.label`, b, fonts.small, { x: spot.x, top: spot.y }, d.tags))
   })
   const baseMarks = [...marks, ...labels]
@@ -291,7 +291,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const nudged = Chart.applyNudges(baseMarks, moved)
   const box = Scene.bounds(nudged)
   const [dx, dy] = [Math.max(0, -baseBox.x, -box.x), Math.max(0, -baseBox.y, -box.y)]
-  const all = dx === 0 && dy === 0 ? nudged : nudged.map((k) => Chart.move(k, dx, dy))
+  const all = dx === 0 && dy === 0 ? nudged : nudged.map((k) => Scene.move(k, { x: dx, y: dy }))
   const height = top + plotH + (dots.length === 0 ? 0 : across) + margin
   return Kernel.done(Chart.finish({
     type: "quadrantChart",

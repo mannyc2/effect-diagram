@@ -20,9 +20,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
-import { counted } from "../../kit/Draw.ts"
+import * as D from "../../kit/Draw.ts"
+import * as K from "../../kit/Order.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
@@ -32,10 +32,10 @@ import type { Timeline } from "./model.ts"
 
 export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
-  const margin = K.marginOf(m, room)
+  const margin = D.marginOf(m, room, true)
   const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
   const [px, py, gap] = [3 * grid, 2 * grid, { x: (stacked ? 8 : 3) * grid, y: (stacked ? 3 : 8) * grid }]
-  const fonts = { period: K.fontOf(m, "body", { weight: 600 }), event: K.fontOf(m, "caption") }
+  const fonts = { period: D.fontOf(m, "body", { weight: 600 }), event: D.fontOf(m, "caption") }
   const [em, ps, sections] = [fonts.period.size, model.periods, model.sections ?? []]
   const measure = K.measurer(context.measure)
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
@@ -94,8 +94,8 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     const k = s === undefined ? (sections.length === 0 ? i : -1) : sections.findIndex((x) => x.id === s)
     return k < 0 ? "border" : `categorical.${k % 8}`
   }
-  const chip = (id: string, part: string, [x, y, w, h]: K.Box, paint: Scene.Paint, t?: K.Measured, fill = "text") => {
-    marks.push(K.rect(`${id}/box`, part.startsWith("s") ? "group" : "node", part, [x, y, w, h], paint, m.radius.node))
+  const chip = (id: string, part: string, [x, y, w, h]: D.Box, paint: Scene.Paint, t?: K.Measured, fill = "text") => {
+    marks.push(D.rect(`${id}/box`, part.startsWith("s") ? "group" : "node", part, [x, y, w, h], paint, m.radius.node))
     if (t !== undefined) {
       marks.push(K.text(id, part, "label", t, [x + w / 2, y + (h - t.box.height) / 2], fill, "middle"))
     }
@@ -106,8 +106,8 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const [w, h] = [solved.width + tail, solved.height + tail]
   const [run, head] = K.arrow(m, stacked ? [ax, top, ax, top + h] : [margin, ay, margin + w, ay], 0)
   if (ps.length > 0) {
-    behind.push(K.path("axis", "edge", undefined, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
-    behind.push(K.path("axis/head", "edge", undefined, K.poly(head), { fill: "edge" }, true))
+    behind.push(D.path("axis", "edge", undefined, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
+    behind.push(D.path("axis/head", "edge", undefined, D.poly(head), { fill: "edge" }, true))
   }
   for (const r of runs) {
     const xs = r.at.map((i) => X(lineOf(i)))
@@ -122,7 +122,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     chip(part, part, [x, y, colW, ph], { fill: "surface", stroke: ink(i), strokeWidth: m.stroke.emphasis }, own)
     const cy = y + Math.min(ph, evs[0] === undefined ? 0 : boxH(evs[0])) / 2
     const pts = stacked ? [x + colW, cy, ex, cy] : [x + colW / 2, y + ph, x + colW / 2, ey + eh]
-    if (evs.length > 0) behind.push(K.path(`${part}/spine`, "edge", part, K.poly(pts), thin))
+    if (evs.length > 0) behind.push(D.path(`${part}/spine`, "edge", part, D.poly(pts), thin))
     let ty = ey
     for (const [j, t] of evs.entries()) {
       chip(`${part}/events/${j}`, part, [ex, ty, colW, boxH(t)], event, t, "text2")
@@ -154,8 +154,8 @@ export const describe = (model: Timeline): string => {
     : first === last
     ? `, ${first.name}`
     : ` from ${first.name} to ${last.name}`
-  return `${head} of ${counted(n, "period", "periods")}${
-    k > 0 ? ` in ${counted(k, "section", "sections")}` : ""
+  return `${head} of ${D.counted(n, "period", "periods")}${
+    k > 0 ? ` in ${D.counted(k, "section", "sections")}` : ""
   }${span}.`
 }
 

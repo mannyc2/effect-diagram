@@ -11006,14 +11006,14 @@ interface TypeStep {
 
 declare namespace ui {
     export {
+        BoardFeature,
         DiagramView,
         Responsive,
-        BoardFeature,
         BoardView,
-        zoom,
+        copy,
         build_2 as build,
         cards,
-        copy,
+        zoom,
         Figure
     }
 }

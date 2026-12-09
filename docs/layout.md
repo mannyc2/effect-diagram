@@ -49,7 +49,7 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | 2     | `drag`    | Drag                                                  | `internal/drag/**`                                                                                                                  | doc, text, scene, layout, motion               |
 | 3     | `core`    | Diagram, Fit, Mermaid, `kit/*`                        | `internal/run/*` (but run.ts, sliced.ts), `internal/formats/mermaid/*`, `internal/kits/*`                                           | doc, grammar, scale, text, scene, layout, drag |
 | 4     | `types`   | `types/*`, Types                                      | (none: a type's own modules are in its folder)                                                                                      | layers 0 to 3                                  |
-| 5     | `board`   | Board, `ui/*`                                         | `internal/board/board.ts`, `boardTypes.ts`                                                                                          | layers 0 to 3                                  |
+| 5     | `board`   | Board, `ui/*`                                         | `internal/board/*`                                                                                                                  | layers 0 to 3                                  |
 | 5     | `agent`   | Agent                                                 | `internal/agent/*`                                                                                                                  | layers 0 to 3                                  |
 | 5     | `cli`     | Cli, and `packages/effect-diagram-cli`                | (none yet)                                                                                                                          | layers 0 to 4, agent                           |
 | 5     | `testing` | `testing/*`                                           | (none yet)                                                                                                                          | layers 0 to 3, board, agent                    |
@@ -88,6 +88,9 @@ entries resolve), `bench/gates/pure.ts` (LAY-08).
 - Public modules are `PascalCase.ts` at the top of `src/`. Internal modules are `camelCase.ts` under
   `src/internal/<domain>/`, where `<domain>` names a group's concern (`model`, `layout`, `scene`, `look`, `motion`,
   `drag`, `formats`, `board`, `agent`, `run`, `kits`).
+- Under `src/ui/`, past its two entries (`BoardView.ts` for `effect-diagram/ui`, `testing.ts` for
+  `effect-diagram/ui/testing`), files are `camelCase.ts`, in folders named for what they draw (`ui/drawing/`,
+  `ui/board/`). They import `effect/ui`, so they live there, not under `internal/` (LAY-08).
 - A folder or file is named for what it does. `utils`, `helpers`, `common`, `misc`, `shared` and `types` (for a file of
   type declarations) are forbidden names.
 - The types a public module shares with its implementation, with the Schemas and type ids they are built from, live in

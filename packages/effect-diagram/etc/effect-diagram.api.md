@@ -3441,9 +3441,7 @@ const fromTables: (tables: ReadonlyMap<string, Table>) => Measure;
 
 // @public
 interface FrontField<M> {
-    // (undocumented)
-    readonly read: (model: M, value: unknown, report: Report_2) => M | undefined;
-    // (undocumented)
+    readonly read: (model: M, value: unknown, report: Report_2, path: string) => M | undefined;
     readonly write?: ((model: M) => unknown) | undefined;
 }
 

@@ -69,10 +69,14 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
     const { model, problems } = read(
       "---\nconfig:\n  sankey:\n    linkColor: gradient\n    height: 0\n---\nsankey\nA,B,1"
     )
-    expect([model.linkColor, model.height, problems.map((p) => [p.code, p.severity])]).toEqual([
+    // A height under its minimum is a warning, and the model keeps its default.
+    expect([model.linkColor, model.height, problems.map((p) => [p.code, p.severity, p.message])]).toEqual([
       undefined,
       undefined,
-      [["lossy", "info"], ["lossy", "info"]]
+      [
+        ["lossy", "info", "linkColor gradient is drawn as source"],
+        ["unsupported", "warning", "config.sankey.height takes a number of at least 1, not 0: the default is kept"]
+      ]
     ])
   })
 

@@ -1,12 +1,16 @@
 /**
- * Shared pattern constructors and declarative front-matter field helpers for Mermaid grammars. Schema-free.
+ * Shared pattern constructors and declarative front-matter field helpers for Mermaid grammars. A field checks its
+ * value through a Schema codec built once, when the field is made.
  */
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Schema from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as String from "effect/String"
 import type * as Grammar from "../../../Grammar.ts"
 import type * as Layout from "../../../Layout.ts"
-import { defined, lossy, oneLine } from "./text.ts"
+import { defined, lossy, oneLine, warn } from "./text.ts"
 
 /** A model's title and accessible description, which most grammars read and write. */
 export type Titled = { readonly title?: string | undefined; readonly description?: string | undefined }
@@ -178,37 +182,83 @@ export const writeDescr = (m: Titled, w: Grammar.Writer): void => {
   if (m.description !== undefined && !String.includes(m.description, "\n")) w.line(`accDescr: ${m.description}`)
 }
 
+/** A value as a problem shows it: a string quoted (cut at 40 characters), a list or a mapping named, else as written. */
+const shown = (v: unknown): string =>
+  Predicate.isString(v)
+    ? `"${v.length > 40 ? `${String.slice(v, 0, 39)}…` : v}"`
+    : Array.isArray(v)
+    ? "a list"
+    : Predicate.isObject(v)
+    ? "a mapping"
+    : globalThis.String(v)
+
+/**
+ * Says that the value at `path` is not what its field `takes` (a warning, `unsupported` as `warn` reports what the
+ * reader drops), and gives the model as it is, so the model keeps its default and the value is not also `lossy`.
+ */
+const mistyped = <M>(m: M, report: Grammar.Report, path: string, takes: string, v: unknown): M => {
+  warn({ report }, `${path} takes ${takes}, not ${shown(v)}: the default is kept`)
+  return m
+}
+
+/** A field's read: what `decode` gives, set at `key`, else `mistyped`. */
+const decoded = <M>(
+  key: string,
+  decode: (v: unknown) => Option.Option<unknown>,
+  takes: string
+): Grammar.FrontField<M>["read"] =>
+(m, v, report, path) =>
+  Option.match(decode(v), { onNone: () => mistyped(m, report, path, takes, v), onSome: (x) => ({ ...m, [key]: x }) })
+
 /**
  * A numeric front-matter field for `key`: read when finite and at least `min`, capped at `max`, times `scale`, rounded
- * as `round` says; written divided by `scale`.
+ * as `round` says; written divided by `scale`. Any other value is a warning that says what the field takes, and the
+ * model keeps its default.
  */
-export const num = <M, K extends KeysOf<M, number>>(key: K, o?: NumOpts): Grammar.FrontField<M> => ({
-  read: (m, v) => {
-    if (typeof v !== "number" || !Number.isFinite(v) || (o?.min !== undefined && v < o.min)) return undefined
+export const num = <M, K extends KeysOf<M, number>>(key: K, o?: NumOpts): Grammar.FrontField<M> => {
+  const unscaled = (s: number) => (o?.scale === undefined ? s : s / o.scale)
+  const scaled = (v: number) => {
     const s = (o?.max === undefined ? v : Math.min(v, o.max)) * (o?.scale ?? 1)
-    return { ...m, [key]: o?.round === "floor" ? Math.floor(s) : o?.round === "round" ? Math.round(s) : s }
-  },
-  write: (m) => {
-    const v = m[key]
-    return typeof v !== "number" ? undefined : o?.scale === undefined ? v : v / o.scale
+    return o?.round === "floor" ? Math.floor(s) : o?.round === "round" ? Math.round(s) : s
   }
-})
+  const from = o?.min === undefined ? Schema.Finite : Schema.Finite.check(Schema.isGreaterThanOrEqualTo(o.min))
+  const codec = from.pipe(
+    Schema.decodeTo(Schema.Finite, { decode: SchemaGetter.transform(scaled), encode: SchemaGetter.transform(unscaled) })
+  )
+  return {
+    read: decoded(
+      key,
+      Schema.decodeUnknownOption(codec),
+      o?.min === undefined ? "a number" : `a number of at least ${o.min}`
+    ),
+    write: (m) => {
+      const v = m[key]
+      return typeof v !== "number" ? undefined : unscaled(v)
+    }
+  }
+}
 
-/** A boolean front-matter field for `key`; read as `omitWhen`, it leaves the model as it is. */
-export const bool = <M, K extends KeysOf<M, boolean>>(key: K, omitWhen?: boolean): Grammar.FrontField<M> => ({
-  read: (m, v) => (typeof v === "boolean" ? (v === omitWhen ? m : { ...m, [key]: v }) : undefined),
-  write: (m) => m[key]
-})
+/**
+ * A boolean front-matter field for `key`; read as `omitWhen`, it leaves the model as it is. Any other value than true
+ * or false is a warning, and the model keeps its default.
+ */
+export const bool = <M, K extends KeysOf<M, boolean>>(key: K, omitWhen?: boolean): Grammar.FrontField<M> => {
+  const read = decoded<M>(key, Schema.decodeUnknownOption(Schema.Boolean), "true or false")
+  return {
+    read: (m, v, report, path) => (omitWhen !== undefined && v === omitWhen ? m : read(m, v, report, path)),
+    write: (m) => m[key]
+  }
+}
 
-/** A string front-matter field for `key`. */
+/** A string front-matter field for `key`. Any other value is a warning, and the model keeps its default. */
 export const str = <M, K extends KeysOf<M, string>>(key: K): Grammar.FrontField<M> => ({
-  read: (m, v) => (typeof v === "string" ? { ...m, [key]: v } : undefined),
+  read: decoded(key, Schema.decodeUnknownOption(Schema.String), "a string"),
   write: (m) => m[key]
 })
 
 /**
- * A front-matter field for `key` that takes one of `values`; `def`, the default, leaves the model as it is, and
- * anything else is not read.
+ * A front-matter field for `key` that takes one of `values`; `def`, the default, leaves the model as it is, and any
+ * other value is a warning that names the values, the model keeping its default.
  */
 export const oneOf = <
   M,
@@ -218,13 +268,15 @@ export const oneOf = <
   key: K,
   values: ReadonlyArray<A>,
   def?: string
-): Grammar.FrontField<M> => ({
-  read: (m, v) => {
-    if (typeof v !== "string") return undefined
-    return Option.match(Array.findFirst(values, (x) => x === v), {
-      onNone: () => (v === def ? m : undefined),
-      onSome: (hit) => ({ ...m, [key]: hit })
-    })
-  },
-  write: (m) => m[key]
-})
+): Grammar.FrontField<M> => {
+  const decode = Schema.decodeUnknownOption(Schema.Literals(values))
+  const takes = `one of ${Array.join(Array.dedupe(def === undefined ? values : [...values, def]), ", ")}`
+  return {
+    read: (m, v, report, path) =>
+      Option.match(decode(v), {
+        onNone: () => (def !== undefined && v === def ? m : mistyped(m, report, path, takes, v)),
+        onSome: (hit) => ({ ...m, [key]: hit })
+      }),
+    write: (m) => m[key]
+  }
+}

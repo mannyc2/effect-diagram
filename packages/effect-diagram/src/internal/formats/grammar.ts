@@ -357,7 +357,7 @@ const compileFront = <M>(f: Grammar.FrontSpec<M>) => {
           Array.findFirst(sections, (s) => String.startsWith(path, `config.${s}.`)),
           (s) => Record.get(f.fields, String.slice(path, s.length + 8))
         ),
-        { onNone: () => f.read?.(m, path, v, report), onSome: (field) => field.read(m, v, report) }
+        { onNone: () => f.read?.(m, path, v, report), onSome: (field) => field.read(m, v, report, path) }
       ),
     writeFront: (m: M): Readonly<Record<string, unknown>> => {
       const config = Record.getSomes(Record.map(f.fields, (field) => Option.fromUndefinedOr(field.write?.(m))))

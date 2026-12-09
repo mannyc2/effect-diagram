@@ -67,7 +67,12 @@ export interface Writer {
 
 /** One bidirectional `config.<section>.<key>` entry in `FrontSpec`. */
 export interface FrontField<M> {
-  readonly read: (model: M, value: unknown, report: Report) => M | undefined
+  /**
+   * The model with `value`, read at `path` (`config.<section>.<key>`, for a problem to name), or undefined when the
+   * model keeps none of it: the reader then reports the value `lossy`.
+   */
+  readonly read: (model: M, value: unknown, report: Report, path: string) => M | undefined
+  /** The value to write back at the field's key, or undefined for none. */
   readonly write?: ((model: M) => unknown) | undefined
 }
 

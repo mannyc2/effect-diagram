@@ -459,6 +459,29 @@ describe("a board, driven by TestSession", () => {
       expect((yield* s.state).selection[0]).toBe(first)
     })))
 
+  it.effect("repaints a defs edit in the look the model is drawn in, and redraws a palette edit", () =>
+    scoped(Effect.gen(function*() {
+      const own: KanbanModel = { ...board, look: { light: { text: "#7a1fa2" } } }
+      const s = yield* TestSession.make(Kanban)(own, { animate: false })
+      const text = (scene: Scene.Scene) => scene.palette["text"]?.light
+      expect(text((yield* s.state).scene)).toBe("#7a1fa2")
+      // Only paint: the scene is repainted, and keeps the model's own colours.
+      const before = (yield* s.state).scene
+      yield* s.board.restyle([{
+        op: "add",
+        path: "/defs/effects/glow",
+        value: { _tag: "Glow", blur: 2, color: "danger" }
+      }])
+      const painted = (yield* s.state).scene
+      expect(painted.marks).toBe(before.marks)
+      expect(text(painted)).toBe("#7a1fa2")
+      // A new canvas is drawn again: a type reads it as it draws.
+      yield* s.board.restyle([{ op: "replace", path: "/light/canvas", value: "#000000" }])
+      const redrawn = (yield* s.state).scene
+      expect(redrawn.marks).not.toBe(painted.marks)
+      expect(redrawn.palette["canvas"]?.light).toBe("#000000")
+    })))
+
   it.effect("closing the board scope closes active drag child scopes cleanly", () =>
     Effect.gen(function*() {
       const childScope = yield* Scope.make()

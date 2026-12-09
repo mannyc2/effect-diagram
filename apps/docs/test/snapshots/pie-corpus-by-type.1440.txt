@@ -13,11 +13,15 @@ text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 textOnAccent #ffffff #03060d
 slices/Flowchart Path 152 204 152 164 152 124 152 84 209.1 84 258.4 124.3 269.6 180.3 230.4 188.2 191.2 196.1 152 204 z fill=categorical.4 stroke=canvas strokeWidth=1.5
+slices/Flowchart.rim Path 152 84 209.1 84 258.4 124.3 269.6 180.3 fill=none
 slices/Class Path 152 204 191.2 196.1 230.4 188.2 269.6 180.3 273.3 198.3 272.7 216.9 268 234.7 229.3 224.5 190.7 214.2 152 204 z fill=categorical.0 stroke=canvas strokeWidth=1.5
 slices/Class.rim Path 269.6 180.3 273.3 198.3 272.7 216.9 268 234.7 fill=none stroke=edge strokeWidth=1
 slices/Sequence Path 152 204 190.7 214.2 229.3 224.5 268 234.7 263.3 252.5 254.6 268.9 242.5 282.8 212.3 256.5 182.2 230.3 152 204 z fill=categorical.2 stroke=canvas strokeWidth=1.5
+slices/Sequence.rim Path 268 234.7 263.3 252.5 254.6 268.9 242.5 282.8 fill=none
 slices/Git graph Path 152 204 182.2 230.3 212.3 256.5 242.5 282.8 231.4 295.5 217.7 305.8 202.4 312.9 185.6 276.6 168.8 240.3 152 204 z fill=categorical.5 stroke=canvas strokeWidth=1.5
+slices/Git graph.rim Path 242.5 282.8 231.4 295.5 217.7 305.8 202.4 312.9 fill=none
 slices/Block Path 152 204 168.8 240.3 185.6 276.6 202.4 312.9 189.2 319 175.1 322.6 160.7 323.7 157.8 283.8 154.9 243.9 152 204 z fill=categorical.6 stroke=canvas strokeWidth=1.5
+slices/Block.rim Path 202.4 312.9 189.2 319 175.1 322.6 160.7 323.7 fill=none
 slices/Entity relationship Path 152 204 154.9 243.9 157.8 283.8 160.7 323.7 148.6 324.6 136.5 323.6 124.8 320.9 133.9 281.9 142.9 243 152 204 z fill=categorical.1 stroke=canvas strokeWidth=1.5
 slices/Entity relationship.rim Path 160.7 323.7 148.6 324.6 136.5 323.6 124.8 320.9 fill=none stroke=edge strokeWidth=1
 slices/The other 27 types Path 152 204 142.9 243 133.9 281.9 124.8 320.9 65.4 307.1 25.8 250.9 32.8 190.3 39.7 129.7 91 84 152 84 152 124 152 164 152 204 z fill=categorical.3 stroke=canvas strokeWidth=1.5

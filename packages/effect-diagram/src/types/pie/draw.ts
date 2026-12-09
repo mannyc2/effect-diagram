@@ -359,11 +359,14 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     const label = `${s.slice.label}: ${s.value} (${s.percent})`
     const outline = wedge(sx, sy, rs, ring * r, s.from, to)
     marks.push({ _tag: "Path", id: s.part, role: "series", ...s.tags, outline, paint, label })
-    if (ink.ratio(s.fill, "canvas") < 3) {
-      const rim = { points: Chart.arc(at(sx, sy, rs, s.from), sx, sy, rs, s.from, to), closed: false }
-      const edge = { fill: "none", stroke: "edge", strokeWidth: m.stroke.border }
-      marks.push(Chart.path(`${s.part}.rim`, "decoration", rim, edge, s.tags))
+    // Every slice has its rim, drawn where the slice is under 3:1 on the canvas: a palette changes paint, not marks.
+    const rim = { points: Chart.arc(at(sx, sy, rs, s.from), sx, sy, rs, s.from, to), closed: false }
+    const edge = {
+      fill: "none",
+      stroke: ink.ratio(s.fill, "canvas") < 3 ? "edge" : "none",
+      strokeWidth: m.stroke.border
     }
+    marks.push(Chart.path(`${s.part}.rim`, "decoration", rim, edge, s.tags))
     if (isDirect) continue
     const box = context.measure({ text: s.percent, font })
     const [lx, ly] = [Math.sin(mid) * rs * labelAt, -Math.cos(mid) * rs * labelAt]

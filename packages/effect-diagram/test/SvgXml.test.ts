@@ -273,14 +273,11 @@ const none = (found: ReadonlyArray<string>) => found.length === 0 ? Effect.succe
 const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
 
 /**
- * A string as XML reads it back from the writer's text: what XML cannot hold dropped, CR and CRLF read as LF, and in
- * an attribute each tab and LF read as a space. The last two are the writer's: it keeps tab, LF and CR as they are,
- * where `&#9;`, `&#10;` and `&#13;` would read back unchanged.
+ * A string as XML reads it back from the writer's text: what XML cannot hold dropped, and the rest as it was. The
+ * writer escapes a CR (`&#13;`), which XML would read as LF, and in an attribute a tab and an LF too (`&#9;`, `&#10;`),
+ * which it would read as spaces.
  */
-const readBack = (s: string, attribute: boolean): string => {
-  const text = s.replace(NOT_XML, "").replace(/\r\n?/g, "\n")
-  return attribute ? text.replace(/[\t\n]/g, " ") : text
-}
+const readBack = (s: string): string => s.replace(NOT_XML, "")
 
 /** What a decoded text says: its title, its description, each line of text, and each mark's `data-mark`. */
 const said = (events: Events) => {
@@ -308,10 +305,10 @@ const misread = (w: Words) =>
     if (Result.isFailure(events)) return []
     const ids = [w.id, ...["label", "image", "data", "icon", "line", "dot"].map((s) => `${w.id}#${s}`)]
     const want = {
-      title: readBack(w.title || w.token, false),
-      description: readBack(w.description, false),
-      lines: [w.text, w.label].map((line) => readBack(line, false)).filter((line) => line !== ""),
-      marks: ids.map((id) => readBack(id, true)).sort()
+      title: readBack(w.title || w.token),
+      description: readBack(w.description),
+      lines: [w.text, w.label].map((line) => readBack(line)).filter((line) => line !== ""),
+      marks: ids.map((id) => readBack(id)).sort()
     }
     const got = said(events.success)
     return (["title", "description", "lines", "marks"] as const).flatMap((k) => {
@@ -372,6 +369,41 @@ describe("Svg as XML", () => {
       )
       // The shrunk input, why, and the replay token, when it fails.
       expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
+    }).pipe(Effect.provide(services)))
+
+  it.effect("keeps the writer's own ids apart from a mark's, whatever the mark is called", () =>
+    Effect.gen(function*() {
+      const grain = { _tag: "Grain", amount: 0.3, size: 2, seed: 7 } as const
+      const sky = {
+        _tag: "LinearGradient",
+        angle: 90,
+        stops: [{ offset: 0, color: "accent" }, { offset: 1, color: "surface" }]
+      } as const
+      const rect = (id: string, paint: Scene.Paint): Scene.Mark => ({
+        _tag: "Rect",
+        id,
+        role: "node",
+        x: 10,
+        y: 10,
+        width: 50,
+        height: 50,
+        paint
+      })
+      const scene = (ids: ReadonlyArray<string>): Scene.Scene => ({
+        ...Scene.overlay(Scene.empty(100, 100), [
+          rect("grainy", { fill: "sky", effect: "grain" }),
+          ...ids.map((id) => rect(id, { fill: "#888" }))
+        ]),
+        defs: { fills: { sky }, effects: { grain } }
+      })
+      // The ids the writer makes for its gradient and grain, and marks called by each of them.
+      const made = [...Svg.write(scene([]), { idPrefix: "", noise: () => TILE }).matchAll(/ id="([^"]+)"/g)]
+        .map((m) => m[1] ?? "")
+      const named = made.filter((id) => !id.startsWith("grainy")).map((id) => id.replace(/^:/, ""))
+      expect(named.length).toBeGreaterThan(2)
+      expect(named).toEqual(expect.arrayContaining(["title", "noise-0"]))
+      expect(yield* faults(scene(named), "")).toEqual([])
+      expect(yield* faults(scene(named), "p-")).toEqual([])
     }).pipe(Effect.provide(services)))
 
   it.effect("so do random flowcharts: random ids, labels, links, titles, descriptions and looks", () =>

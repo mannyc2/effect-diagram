@@ -134,14 +134,22 @@ const pickRedraw = (o: Look.Look | Look.Override) => ({
   fontSrc: o.metrics?.font?.src,
   monoSrc: o.metrics?.mono?.src
 })
+/**
+ * What a drawing reads but does not measure: shapes, markers, rules, font sources, and the palettes, since a type
+ * chooses by contrast as it draws (a rim where a slice meets a canvas of its colour, an edge on a pale bar, the
+ * colours a line may take, text that reads on its fill).
+ */
 const redrawOf = (look: Look.Look) => ({
   ...pickRedraw(look),
-  dashLight: look.light.dash,
-  dashDark: look.dark?.dash,
+  light: look.light,
+  dark: look.dark,
   types: look.types && Record.map(look.types, (o) => ({ ...pickRedraw(o), light: o.light, dark: o.dark }))
 })
 
-/** What work a look change needs: `layout`, `redraw`, `paint` (`Scene.repaint`: the palette and the defs), or `none`. */
+/**
+ * What work a look change needs: `layout`, `redraw`, `paint` (`Scene.repaint`: the defs, which no drawing reads), or
+ * `none`.
+ */
 export const affects = (before: Look.Look, after: Look.Look): "layout" | "redraw" | "paint" | "none" =>
   Patch.same(before, after)
     ? "none"

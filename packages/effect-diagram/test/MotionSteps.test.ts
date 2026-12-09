@@ -419,6 +419,54 @@ describe("Motion with character", () => {
     ])
   })
 
+  it("an audit keeps apart marks whose ids share a first word", () => {
+    const legend = Scene.overlay(base, [label("legend a", 20, 40), label("legend b", 20, 60)])
+    const tl = Motion.timeline([
+      { _tag: "Show", scene: legend },
+      { _tag: "Camera", frame: "all", duration: 0, maxZoom: 0.5 },
+      { _tag: "Hold", duration: 400 }
+    ])
+    const small = Motion.audit(tl).flatMap((f) => (f.problem.code === "small-text" ? [f.problem.message] : []))
+    expect(small.map((m) => m.slice(0, m.indexOf(" is "))).sort()).toEqual(["legend a", "legend b"])
+  })
+
+  it("draws a mark that leaves through the earlier scene's groups, a group in a renamed group renamed too", () => {
+    const at = (x: number): Scene.Scene => ({
+      ...Scene.empty(400, 200),
+      groups: [{ id: "g", transform: [1, 0, 0, 1, x, 0] }, { id: "inner", parent: "g" }]
+    })
+    const from = Scene.overlay(at(0), [{ ...rect("gone", 40), group: "inner" }, { ...rect("kept", 180), group: "g" }])
+    const to = Scene.overlay(at(100), [{ ...rect("kept", 180), group: "g" }])
+    const mid = Motion.between(from, to, { duration: 200 }).at(100)
+    expect(markOf(mid, "gone")?.group).toBe("inner~from")
+    expect(groupOf(mid, "inner~from")?.parent).toBe("g~from")
+    expect(groupOf(mid, "g~from")?.transform).toEqual([1, 0, 0, 1, 0, 0])
+    expect(Scene.frame(mid, ["gone"], 0)).toEqual(Scene.frame(from, ["gone"], 0))
+    // The later scene's groups are as they were, and a scene with no groups adds none.
+    expect(groupOf(mid, "g")).toEqual(groupOf(to, "g"))
+    expect(Motion.between(base, base, { duration: 200 }).at(100).groups).toBeUndefined()
+  })
+
+  it("a reduced transition keeps what stands alike and cross-fades what moves, in time in proportion to the marks", () => {
+    // Every mark is one part's, so each is looked up among all the others: once in time squared, 4.8 s for 5,663.
+    const row = (prefix: string, n: number) =>
+      Scene.overlay(
+        Scene.empty(400, 200),
+        Array.from({ length: n }, (_, i) =>
+          rect(`${prefix}${i}`, i % 2 === 0 ? i : i + (prefix === "b" ? 5 : 0), { part: "p" }))
+      )
+    const mid = Motion.reduced(Motion.between(row("a", 4), row("b", 4), { duration: 400 })).at(75)
+    expect(mid.marks.map((m) => m.id).sort()).toEqual(["a1", "a3", "b0", "b1", "b2", "b3"])
+    expect(markOf(mid, "b0")?.paint?.opacity).toBeUndefined()
+    expect(markOf(mid, "b1")?.paint?.opacity).toBeCloseTo(0.5)
+    const n = 6000
+    const [from, to] = [row("a", n), row("b", n)]
+    const start = performance.now()
+    const many = Motion.reduced(Motion.between(from, to, { duration: 400 })).at(75)
+    expect(performance.now() - start).toBeLessThan(1500)
+    expect(many.marks.length).toBe(n + n / 2)
+  })
+
   it.effect("a registry adds presets over the outer ones, and a live timeline plays them", () =>
     Effect.gen(function*() {
       const zoom: Motion.PosePreset = { _tag: "Pose", from: { scale: 3 }, easing: "linear" }

@@ -9,9 +9,11 @@ text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 textOnAccent #ffffff #03060d
 slices/Dogs Path 152 204 152 164 152 124 152 84 203.6 84 249.4 117 265.8 165.9 282.2 214.8 265.5 268.7 224.3 299.8 183.1 330.9 126.7 332.1 84.1 303 41.6 273.8 22.5 220.7 36.6 171.1 75.1 182 113.5 193 152 204 z fill=categorical.4 stroke=canvas strokeWidth=1.5
+slices/Dogs.rim Path 152 84 203.6 84 249.4 117 265.8 165.9 282.2 214.8 265.5 268.7 224.3 299.8 183.1 330.9 126.7 332.1 84.1 303 41.6 273.8 22.5 220.7 36.6 171.1 fill=none
 slices/Cats Path 152 204 113.5 193 75.1 182 36.6 171.1 49 127.7 84.6 94.9 128.9 86.2 136.6 125.5 144.3 164.7 152 204 z fill=categorical.0 stroke=canvas strokeWidth=1.5
 slices/Cats.rim Path 36.6 171.1 49 127.7 84.6 94.9 128.9 86.2 fill=none stroke=edge strokeWidth=1
 slices/Rats Path 152 204 144.3 164.7 136.6 125.5 128.9 86.2 136.5 84.8 144.2 84 152 84 152 124 152 164 152 204 z fill=categorical.2 stroke=canvas strokeWidth=1.5
+slices/Rats.rim Path 128.9 86.2 136.5 84.8 144.2 84 152 84 fill=none
 title Text 32 53.1 start "Pets adopted by volunteers" widths=269 font=20/600 "Geist ED" fill=text
 slices/Dogs.share Text 202.6 275.3 middle "79%" widths=23.7 font=12/600 "Geist ED" fill=textOnAccent
 slices/Cats.share Text 95.2 146.4 middle "17%" widths=21.4 font=12/600 "Geist ED" fill=ink-1a202803060d

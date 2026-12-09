@@ -117,7 +117,7 @@ describe("Scene.safeImageHref", () => {
     ) expect(Scene.safeImageHref(href)).toBe(href)
   })
 
-  it("refuses SVG data, other schemes, protocol-relative addresses and unsafe characters", () => {
+  it("refuses SVG data, other schemes, protocol-relative addresses, bare fragments and unsafe characters", () => {
     for (
       const href of [
         "",
@@ -137,7 +137,10 @@ describe("Scene.safeImageHref", () => {
         "a\n.png",
         "https://example.test/\"onload=x",
         "a\\b.png",
-        "https://example.test/a .png"
+        "https://example.test/a .png",
+        "#",
+        "#!",
+        "#photo"
       ]
     ) expect(Scene.safeImageHref(href)).toBeUndefined()
   })

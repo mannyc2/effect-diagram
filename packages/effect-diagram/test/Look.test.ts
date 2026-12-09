@@ -114,7 +114,11 @@ describe("merging", () => {
     expect(Look.affects(Look.standard, shaped)).toBe("redraw")
     expect(Look.affects(Look.standard, Look.contrast)).toBe("layout")
     expect(Look.affects(Look.standard, { ...Look.standard })).toBe("none")
-    expect(Look.affects(Look.standard, Look.merge(Look.standard, { light: { accent: "#000000" } }))).toBe("paint")
+    // A type reads the palette as it draws (pie's rims by contrast with the canvas), so new colours redraw.
+    expect(Look.affects(Look.standard, Look.merge(Look.standard, { light: { accent: "#000000" } }))).toBe("redraw")
+    expect(Look.affects(Look.standard, Look.merge(Look.standard, { dark: { canvas: "#000000" } }))).toBe("redraw")
+    const glow = { _tag: "Glow", blur: 2, color: "danger" } as const
+    expect(Look.affects(Look.standard, Look.merge(Look.standard, { defs: { effects: { glow } } }))).toBe("paint")
     const reorderedA: Look.Look = { ...Look.standard, types: { a: { name: "x" }, b: { name: "y" } } }
     const reorderedB: Look.Look = { ...Look.standard, types: { b: { name: "y" }, a: { name: "x" } } }
     expect(Look.affects(reorderedA, reorderedB)).toBe("none")

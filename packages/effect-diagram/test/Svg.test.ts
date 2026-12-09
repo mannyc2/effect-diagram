@@ -286,6 +286,8 @@ describe("Svg.toCss and Svg.responsive", () => {
       { family: "C", weight: 400, style: "normal", src: "data:image/svg+xml;base64,AAAA" },
       { family: "D", weight: 400, style: "normal", src: "//evil.example/f.woff2" },
       { family: "E", weight: 400, style: "normal", src: "/fonts/\u0001x.woff2" },
+      { family: "F", weight: 400, style: "normal", src: "#" },
+      { family: "G", weight: 400, style: "normal", src: "#!" },
       { family: "Good", weight: 400, style: "italic", src: "https://cdn.example/g.woff2" }
     ]
     const withFonts = Svg.write(Scene.empty(10, 10), { font: badFaces })
@@ -293,6 +295,7 @@ describe("Svg.toCss and Svg.responsive", () => {
     expect(withFonts).not.toContain("file:")
     expect(withFonts).not.toContain("image/svg+xml")
     expect(withFonts).not.toContain("evil.example")
+    expect(withFonts).not.toContain(`url("#`)
     expect(withFonts).toContain(`@font-face{font-family:"Good";src:url("https://cdn.example/g.woff2")`)
 
     // S9: strips U+FFFE, U+FFFF, and lone UTF-16 surrogates while preserving valid emoji pairs.
@@ -417,8 +420,8 @@ describe("Svg.write for renderers (Frames)", () => {
     const tiled = Svg.write(grainy, { noise: (size, seed) => (asked.push([size, seed]), tile), idPrefix: "p-" })
     expect(asked).toEqual([[2, 7]])
     expect(tiled).not.toContain("<feTurbulence")
-    expect(tiled).toContain(`<image id="p-noise-0" href="${tile}" width="256" height="256"/>`)
-    expect(tiled).toMatch(/<feImage [^>]*href="#p-noise-0"/)
+    expect(tiled).toContain(`<image id="p-:noise-0" href="${tile}" width="256" height="256"/>`)
+    expect(tiled).toMatch(/<feImage [^>]*href="#p-:noise-0"/)
     expect(tiled).toContain("<feTile")
     // A tile that is not a picture's address is refused: the noise is computed.
     expect(Svg.write(grainy, { noise: () => "javascript:alert(1)" })).toContain("<feTurbulence")

@@ -7,6 +7,7 @@ text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 textOnAccent #ffffff #03060d
 slices/types Path 136 188 136 148 136 108 136 68 202.2 68 255.9 121.7 256 187.9 256.1 254.1 202.4 307.9 136.2 308 136.1 268 136.1 228 136 188 z fill=accent stroke=canvas strokeWidth=1.5
+slices/types.rim Path 136 68 202.2 68 255.9 121.7 256 187.9 256.1 254.1 202.4 307.9 136.2 308 fill=none
 slices/internal Path 136 188 136.1 228 136.1 268 136.2 308 70.5 308.1 17 255.4 16 189.7 56 189.2 96 188.6 136 188 z fill=muted stroke=canvas strokeWidth=1.5
 slices/internal.rim Path 136.2 308 70.5 308.1 17 255.4 16 189.7 fill=none stroke=edge strokeWidth=1
 slices/public modules Path 136 188 96 188.6 56 189.2 16 189.7 15.5 155.2 29.9 122.1 55.5 99 82.4 128.6 109.2 158.3 136 188 z fill=muted stroke=canvas strokeWidth=1.5

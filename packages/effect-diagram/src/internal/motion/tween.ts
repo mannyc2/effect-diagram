@@ -14,7 +14,7 @@ import * as Patch from "../../Patch.ts"
 import * as Scene from "../../Scene.ts"
 import { clamp01, curveOf, lerp, nonNeg } from "./curve.ts"
 import type * as Motion from "./motionTypes.ts"
-import { isShape, pair, type Shape } from "./pair.ts"
+import { isShape, type Kind, pair, type Shape } from "./pair.ts"
 
 type Mark = Scene.Mark
 type Tween = (p: number, out: Array<Mark>) => void
@@ -300,12 +300,28 @@ const alike = (a: Mark, b: Mark): boolean => {
   }
 }
 
-/** Whether a pair's mark stays where it is: same kind, transform and box, and drawn alike within it. */
-const still = (a: Mark, b: Mark): boolean => {
-  if (a._tag !== b._tag || !sameList(a.transform, b.transform)) return false
-  const [p, q] = [Scene.bounds([a]), Scene.bounds([b])]
-  if (p.x !== q.x || p.y !== q.y || p.width !== q.width || p.height !== q.height) return false
-  return alike(a, b)
+/** A list of numbers as a key holds it: exactly, but none when it holds a NaN, which equals nothing. */
+const nums = (list: ReadonlyArray<number> | undefined): string | undefined => {
+  if (list === undefined) return "u"
+  let out = ""
+  for (const n of list) {
+    if (globalThis.Number.isNaN(n)) return undefined
+    out += `${n},`
+  }
+  return out
+}
+
+/**
+ * Where a mark stands, the reduced form's pairing: its kind, transform and box as a key (none with a NaN), and
+ * whether two marks there draw alike within it. A mark that stands where another did and draws alike stays put.
+ */
+const standing: Kind = {
+  of: (m) => {
+    const b = Scene.bounds([m])
+    const [transform, box] = [nums(m.transform), nums([b.x, b.y, b.width, b.height])]
+    return transform === undefined || box === undefined ? undefined : `${m._tag}|${transform}|${box}`
+  },
+  alike
 }
 
 // Transitions -------------------------------------------------------------------------------------------------------
@@ -366,23 +382,62 @@ const mergePalettes = (from: Scene.Scene, to: Scene.Scene) => {
   }
 }
 
+/**
+ * Both scenes' groups as one, for the marks that leave: the later's, then each of the earlier's that the later has
+ * not, or has otherwise, as `id~from` (a group whose parent is renamed is renamed with it). `rename` gives the name a
+ * leaving mark's group goes by; none when the earlier scene has no groups.
+ */
+const mergeGroups = (from: Scene.Scene, to: Scene.Scene) => {
+  const earlier = from.groups ?? []
+  if (earlier.length === 0) return undefined
+  const mine = new Map(Array.map(earlier, (g) => [g.id, g]))
+  const theirs = new Map(Array.map(to.groups ?? [], (g) => [g.id, g]))
+  const known = new Map<string, boolean>()
+  // Whether the earlier scene's group needs its own name: the later has it otherwise, or its parent is renamed.
+  const renamed = (id: string): boolean => {
+    const done = known.get(id)
+    if (done !== undefined) return done
+    known.set(id, false) // A loop is cut where it closes.
+    const [g, t] = [mine.get(id), theirs.get(id)]
+    const out = g !== undefined && t !== undefined &&
+      (!Patch.same(g, t) || (g.parent !== undefined && renamed(g.parent)))
+    known.set(id, out)
+    return out
+  }
+  const rename = (id: string) => (renamed(id) ? `${id}~from` : id)
+  const extra = Array.flatMap(earlier, (g) =>
+    theirs.has(g.id) && !renamed(g.id) ? [] : [{
+      ...g,
+      id: rename(g.id),
+      ...(g.parent !== undefined && { parent: rename(g.parent) })
+    }])
+  return { groups: extra.length === 0 ? to.groups : [...(to.groups ?? []), ...extra], rename }
+}
+
 /** A transition this module built, with the options it was built from (for its reduced form). */
 export interface BuiltTransition extends Motion.Transition {
   readonly [OPTS]?: Motion.TransitionOptions | undefined
 }
 
+/** A transition; with `kind`, a mark pairs only with one of its kind (`Kind`). */
 export const between = (
   from: Scene.Scene,
   to: Scene.Scene,
   options: Motion.TransitionOptions = {},
-  accept: (a: Mark, b: Mark) => boolean = () => true
+  kind?: Kind
 ): Motion.Transition => {
   const duration = nonNeg(options.duration, DURATION)
   const ease = curveOf(options.easing, duration)
   const { defs, fromMarks, palette } = mergePalettes(from, to)
-  const { entering, leaving, pairs } = pair(fromMarks, to.marks, options, accept)
+  const { entering, leaving, pairs } = pair(fromMarks, to.marks, options, kind)
   const ids = new Set(Array.map(to.marks, (m) => m.id))
-  const left = Array.map(leaving, (m) => (ids.has(m.id) ? { ...m, id: `${m.id}~from` } : m))
+  // A leaving mark is drawn through the earlier scene's groups, never the later's of the same name.
+  const merged = mergeGroups(from, to)
+  const regroup = (m: Mark): Mark =>
+    merged === undefined || m.group === undefined || merged.rename(m.group) === m.group
+      ? m
+      : { ...m, group: merged.rename(m.group) }
+  const left = Array.map(leaving, (m) => regroup(ids.has(m.id) ? { ...m, id: `${m.id}~from` } : m))
   const tweens = new Map<number, Array<Tween>>()
   for (const [a, b, j] of pairs) {
     const list = tweens.get(j) ?? []
@@ -399,8 +454,9 @@ export const between = (
   const camera = from.camera === undefined && to.camera === undefined
     ? undefined
     : (p: number) => Scene.mixMatrix(from.camera ?? ID, to.camera ?? ID, p)
-  // What every frame shares: the later scene with both scenes' palettes and defs, made once.
-  const shared: Scene.Scene = defs === undefined ? { ...to, palette } : { ...to, palette, defs }
+  // What every frame shares: the later scene with both scenes' palettes, defs and groups, made once.
+  const own: Scene.Scene = merged === undefined || merged.groups === to.groups ? to : { ...to, groups: merged.groups }
+  const shared: Scene.Scene = defs === undefined ? { ...own, palette } : { ...own, palette, defs }
   const at = (t: number): Scene.Scene => {
     if (!(t < duration)) return to
     if (t <= 0) return from
@@ -436,7 +492,8 @@ export const softly = (
     from,
     to,
     duration,
-    at: between(from, to, { ...options, duration: Math.min(fade, duration), easing: "linear", stagger: 0 }, still).at,
+    at: between(from, to, { ...options, duration: Math.min(fade, duration), easing: "linear", stagger: 0 }, standing)
+      .at,
     [OPTS]: options
   }
 }

@@ -18,6 +18,11 @@
     "no-throw-literal": "error",
     // LAY-06: no import cycles, type-only imports included.
     "import/no-cycle": ["error", { "ignoreTypes": false }],
+    // The type check holds what these hold (a namespace's members, a default export) against the source. Lint resolves
+    // the package's own `effect-diagram/<Module>` through dist's declarations, so a dist older than the source failed
+    // it on every export added since the last build.
+    "import/namespace": "off",
+    "import/default": "off",
     // The user's ruling, which the type check keeps too (tsconfig.base.json): unstable modules may be used.
     "effecttsgo/unstable-api-usage": "off",
     // The ratchet: rules with findings today (2026-12-08), off until the cleanup fixes them. The last override turns

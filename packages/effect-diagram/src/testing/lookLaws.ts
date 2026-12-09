@@ -1,6 +1,7 @@
 /**
- * The laws of a look: it reads (`contrast`), on its own and on authors' colours; and a look that changes only paint
- * moves nothing a type draws (`paintOnly`).
+ * The laws of a look: it reads (`contrast`), on its own and on authors' colours; and a look that changes only colours
+ * moves nothing a type draws, while one that changes only defs is painted by `Scene.repaint` as a draw would
+ * (`paintOnly`).
  *
  * @stability unstable
  * @since 1.0.0
@@ -12,7 +13,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Color from "../Color.ts"
 import * as Diagram from "../Diagram.ts"
-import { rec } from "../internal/testing/doc.ts"
+import { isRec, rec } from "../internal/testing/doc.ts"
 import { broken, failed, overModelsWith } from "../internal/testing/run.ts"
 import * as Look from "../Look.ts"
 import * as Patch from "../Patch.ts"
@@ -47,11 +48,11 @@ export const contrast = (look: Look.Look): LawResult => {
   return { law: "contrast", ok: true }
 }
 
-/** What of an override only paints (`Look.affects`): its palettes but their dashes, and its defs. */
-const paintOf = (o: Look.Override): Look.Override => {
+/** What of an override is colour: its palettes but their dashes. A type reads them as it draws, so they redraw. */
+const coloursOf = (o: Look.Override): Look.Override => {
   const { dash: _light, ...light } = o.light ?? {}
   const { dash: _dark, ...dark } = o.dark ?? {}
-  return o.defs === undefined ? { light, dark } : { light, dark, defs: o.defs }
+  return { light, dark }
 }
 
 /** A mark but its paint: where it is and what shape, its text, its part and its groups. */
@@ -86,12 +87,34 @@ const unpainted = (a: Scene.Scene, b: Scene.Scene): Option.Option<string> => {
   return Patch.same(Scene.parts(a), Scene.parts(b)) ? Option.none() : Option.some("the parts change")
 }
 
+/** Where a scene repainted in a look differs from one drawn in it: its marks, paint and all, its defs, its frame, its swatches. */
+const unrepainted = (a: Scene.Scene, b: Scene.Scene): Option.Option<string> => {
+  if (a.marks.length !== b.marks.length) return Option.some(`${a.marks.length} marks, not ${b.marks.length}`)
+  const off = Array.findFirst(Array.zip(a.marks, b.marks), ([m, n]) => !Patch.same(rec(m), rec(n)))
+  if (Option.isSome(off)) {
+    const [x, y] = [rec(off.value[0]), rec(off.value[1])]
+    const fields = Array.filter(Array.dedupe([...Record.keys(x), ...Record.keys(y)]), (k) => !Patch.same(x[k], y[k]))
+    return Option.some(`${off.value[0].id} keeps its ${Array.join(fields, ", ")} from before`)
+  }
+  if (!Patch.same(a.defs, b.defs)) return Option.some("the defs are not the draw's")
+  const [p, q] = [frameOf(a), frameOf(b)]
+  const changed = Array.filter(Record.keys(p), (k) => !Patch.same(p[k], q[k]))
+  if (changed.length > 0) return Option.some(`the scene's ${Array.join(changed, ", ")} differ`)
+  // A repaint keeps every swatch it had (`Scene.repaint`), so it may hold more than a draw names, but not other ones.
+  const stale = Array.findFirst(Record.toEntries(b.palette), ([k, s]) => !Patch.same(a.palette[k], s))
+  return Option.map(stale, ([k]) => `the swatch ${k} is not the draw's`)
+}
+
 /**
- * A look that changes only paint moves nothing: the type's guide example and the models `arbitrary` draws, each drawn
- * in the look (`LawOptions.look`, else `standard`) and in it with a paint-only override (the palettes but their
- * dashes, and the defs, of an override `Look.override`'s Schema draws), are drawn the same but for paint: the same
- * marks in the same places and shapes, the same size, fit, points, groups and camera, and the same parts. Only marks'
- * paint, the palette and the defs differ, so `Scene.repaint` is all such a change needs.
+ * Colours move nothing, and defs only paint. The type's guide example and the models `arbitrary` draws are each drawn
+ * in the look (`LawOptions.look`, else `standard`), and in it with an override `Look.override`'s Schema draws:
+ *
+ * - its palettes but their dashes are drawn the same but for paint: the same marks in the same places and shapes, the
+ *   same size, fit, points, groups and camera, and the same parts. A type reads the palette as it draws (a rim where a
+ *   slice meets a canvas of its colour, text that reads on its fill), so `Look.affects` calls such a change "redraw";
+ * - its defs alone are a change `Look.affects` calls "paint", and `Scene.repaint` of the first scene, in the new look
+ *   as the model and the type refine it, is the scene a draw in it gives: the same marks, paint and all, the same defs and frame, and every swatch the draw
+ *   has.
  */
 export const paintOnly = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -102,17 +125,32 @@ export const paintOnly = <M, E>(
   return overModelsWith(
     "paintOnly",
     diagram,
-    Arbitrary.map(Arbitrary.schema(Look.override), paintOf),
-    { light: { accent: "#b4232c", text: "#141414" }, dark: { accent: "#ff8a5b", canvas: "#0b0b0b" } },
-    ([model, paint]) =>
+    Arbitrary.map(Arbitrary.schema(Look.override), (o) => ({ colours: coloursOf(o), defs: o.defs })),
+    {
+      colours: { light: { accent: "#b4232c", text: "#141414" }, dark: { accent: "#ff8a5b", canvas: "#0b0b0b" } },
+      defs: {
+        effects: { "shadow-md": { _tag: "Blur", radius: 1 }, "glow-accent": { _tag: "Glow", blur: 2, color: "danger" } }
+      }
+    },
+    ([model, { colours, defs }]) =>
       Effect.gen(function*() {
-        const look = Look.merge(base, paint)
-        const work = Look.affects(base, look)
-        if (work !== "paint" && work !== "none") {
-          return yield* broken({ paint }, `a change of palettes and defs takes ${work}, not paint`)
+        const drawn = yield* draw(model, base)
+        const recoloured = Look.merge(base, colours)
+        const work = Look.affects(base, recoloured)
+        if (work === "layout") return yield* broken({ colours }, "a change of palettes takes layout")
+        const moved = unpainted(drawn, yield* draw(model, recoloured))
+        if (Option.isSome(moved)) return yield* broken({ model, colours }, moved.value)
+        if (defs === undefined) return
+        const restyled = Look.merge(base, { defs })
+        const paint = Look.affects(base, restyled)
+        if (paint !== "paint" && paint !== "none") {
+          return yield* broken({ defs }, `a change of defs takes ${paint}, not paint`)
         }
-        const why = unpainted(yield* draw(model, base), yield* draw(model, look))
-        if (Option.isSome(why)) return yield* broken({ model, paint }, why.value)
+        // Repainted in the look the model is drawn in: its own `look` field over the new look, and its type's.
+        const own = isRec(model) && isRec(model["look"]) ? model["look"] : undefined
+        const painted = Scene.repaint(drawn, Look.forType(Look.merge(restyled, own), diagram.name))
+        const stale = unrepainted(painted, yield* draw(model, restyled))
+        if (Option.isSome(stale)) return yield* broken({ model, defs }, stale.value)
       }),
     options
   )

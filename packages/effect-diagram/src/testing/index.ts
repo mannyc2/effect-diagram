@@ -21,7 +21,8 @@
  * - `dragFeel`: the feel laws of the type's drags (U-drag-algebra), by a drag fuzzer with no browser.
  * - `groupsCompose`: a drawing put in one more group is moved, scaled and faded by it, and every mark's opacity stays
  *   within [0, 1].
- * - `paintOnly`: a look that changes only paint (palettes and defs) moves nothing the type draws.
+ * - `paintOnly`: a look that changes only colours moves nothing the type draws, and one that changes only defs is
+ *   painted by `Scene.repaint` as a draw would.
  * - `cameraText`: a camera that shrinks the type's text under the look's floor is reported by `Motion.audit`.
  * - `reducedCuts`: with reduced motion, an edit's transition cuts or cross-fades, and slides nothing.
  *

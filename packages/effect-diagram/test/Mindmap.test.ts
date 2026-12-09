@@ -34,6 +34,8 @@ layer(Testing.TestTextMetrics.layer())("Mindmap", (it) => {
         "layoutHonest",
         "nearStill",
         "groupsCompose",
+        "paintOnly",
+        "cameraText",
         "reducedCuts"
       ])
       expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])

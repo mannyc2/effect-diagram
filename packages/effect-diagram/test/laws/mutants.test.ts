@@ -94,18 +94,28 @@ const AccentShy = Diagram.make(Model, {
     )
 })
 
-/**
- * reducedCuts' mutant: the drawing sits in a group its node count moves, so a mark that fades out is drawn where the
- * next drawing's group is, not where it was.
- */
-const Shifts = Diagram.make(Model, {
+/** paintOnly's other mutant: with defs of its own, the drawing leaves its first mark out, which no repaint can do. */
+const DefsShy = Diagram.make(Model, {
   ...options,
-  name: "toy-shifts",
+  name: "toy-defs-shy",
+  drawing: (model, context) =>
+    Kernel.map(
+      drawing(model, context),
+      (scene) => (context.look.defs === Look.standard.defs ? scene : { ...scene, marks: scene.marks.slice(1) })
+    )
+})
+
+/**
+ * reducedCuts' mutant: the drawing's camera moves with its node count, so a reduced transition, whose frames each
+ * have one camera, mixes the two and every mark slides with it.
+ */
+const Pans = Diagram.make(Model, {
+  ...options,
+  name: "toy-pans",
   drawing: (model, context) =>
     Kernel.map(drawing(model, context), (scene) => ({
       ...scene,
-      groups: [...(scene.groups ?? []), { id: "all", transform: [1, 0, 0, 1, 40 * model.nodes.length, 0] as const }],
-      marks: scene.marks.map((m) => (m.group === undefined ? { ...m, group: "all" } : m))
+      camera: [1, 0, 0, 1, 40 * model.nodes.length, 0] as const
     }))
 })
 
@@ -182,8 +192,11 @@ describe("each law fails on a planted mutation", () => {
   it.effect("paintOnly: a drawing that leaves a mark out in another accent", () =>
     Testing.paintOnly(AccentShy).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
-  it.effect("reducedCuts: a drawing whose group moves with its model, so what fades out jumps", () =>
-    Testing.reducedCuts(Shifts).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+  it.effect("paintOnly: a drawing that leaves a mark out with other defs", () =>
+    Testing.paintOnly(DefsShy).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+
+  it.effect("reducedCuts: a drawing whose camera moves with its model, so a reduced transition pans", () =>
+    Testing.reducedCuts(Pans).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("roundTrip: a writer that drops the last edge", () =>
     Testing.roundTrip(DropsLastEdge, Testing.arbitrary(Diagram.make(Model, options))).pipe(Effect.flatMap(fails)))

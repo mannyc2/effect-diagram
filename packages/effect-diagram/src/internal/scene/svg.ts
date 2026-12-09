@@ -25,25 +25,53 @@ const BAD_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFF
 const BAD_XMLS =
   // oxlint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+/** What text escapes or drops: what XML forbids, `&<>"`, and a return (which XML reads back as a line feed). */
 // oxlint-disable-next-line no-control-regex
-const MARKUP = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF&<>"]/
+const MARKUP = /[\u0000-\u0008\u000b-\u001f\uD800-\uDFFF\uFFFE\uFFFF&<>"]/
+/** What an attribute escapes or drops: as text, and tab and line feed too, which XML reads back as spaces there. */
+// oxlint-disable-next-line no-control-regex
+const ATTR_MARKUP = /[\u0000-\u001f\uD800-\uDFFF\uFFFE\uFFFF&<>"]/
 // oxlint-disable-next-line no-control-regex
 const BAD_QUOTE = /&#\d+;|['\\;{}\r\n\f\u007f]/g
 const ESCAPES = /*#__PURE__*/ Array.makeBy(128, (c) => `_${c.toString(16)}_`)
-/** Each of `&<>"` and the character reference it is written as, `&` first. */
-const ENTITIES: ReadonlyArray<readonly [string, string]> = [["&", "&#38;"], ["<", "&#60;"], [">", "&#62;"], [
-  "\"",
-  "&#34;"
-]]
+/** Each of `&<>"` and a return, and the character reference it is written as, `&` first. */
+const ENTITIES: ReadonlyArray<readonly [string, string]> = [
+  ["&", "&#38;"],
+  ["<", "&#60;"],
+  [">", "&#62;"],
+  ["\"", "&#34;"],
+  ["\r", "&#13;"]
+]
+/** In an attribute, tab and line feed as well. */
+const ATTR_ENTITIES: ReadonlyArray<readonly [string, string]> = [
+  ["&", "&#38;"],
+  ["<", "&#60;"],
+  [">", "&#62;"],
+  ["\"", "&#34;"],
+  ["\r", "&#13;"],
+  ["\t", "&#9;"],
+  ["\n", "&#10;"]
+]
 
 /** Strips XML 1.0 forbidden C0 controls, U+FFFE/U+FFFF, and lone UTF-16 surrogates (keeps `&<>"` for DOM escaping). */
 export const safeText = (s: string): string => (BAD_XML.test(s) ? String.replace(s, BAD_XMLS, "") : s)
 
-/** Text for XML 1.0: escapes `&<>"` and drops forbidden C0 controls, U+FFFE/U+FFFF, and lone UTF-16 surrogates. */
+/**
+ * Text for XML 1.0 that reads back as it was: escapes `&<>"` and a return, and drops forbidden C0 controls,
+ * U+FFFE/U+FFFF, and lone UTF-16 surrogates.
+ */
 export const xml = (s: string): string => {
   if (!MARKUP.test(s)) return s
   let out = safeText(s)
   for (const [c, ref] of ENTITIES) out = String.replaceAll(out, c, ref)
+  return out
+}
+
+/** An attribute's value, as `xml` writes text, with tab and line feed escaped too: XML reads them back as spaces. */
+export const xmlAttr = (s: string): string => {
+  if (!ATTR_MARKUP.test(s)) return s
+  let out = safeText(s)
+  for (const [c, ref] of ATTR_ENTITIES) out = String.replaceAll(out, c, ref)
   return out
 }
 
@@ -59,9 +87,12 @@ export const safeCssValue = (value: string): boolean => {
   return depth === 0
 }
 
-/** A font source URL safe inside `@font-face { src: url("...") }`: http(s), relative path, or base64 font data. */
+/**
+ * A font source URL safe inside `@font-face { src: url("...") }`: http(s), relative path, or base64 font data; never a
+ * bare fragment (`#…`), which names no font file.
+ */
 export const safeFontSrc = (src: string): boolean =>
-  src !== "" && !BAD_SRC_WS.test(src) && xml(src) === src &&
+  src !== "" && !String.startsWith(src, "#") && !BAD_SRC_WS.test(src) && xml(src) === src &&
   (FONT_URL.test(src) || (!String.startsWith(src, "//") && !SCHEME.test(src)))
 
 // pattern-exception: PAT-04 — a loop per UTF-16 unit of every id and class name (bench: 2,000 ids, 38 ns an id native, 211 ns with String.charCodeAt's Option)

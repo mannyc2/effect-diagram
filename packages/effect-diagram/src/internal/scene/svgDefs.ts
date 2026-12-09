@@ -15,7 +15,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as Scene from "../../Scene.ts"
-import { num, pathData, xml } from "./svg.ts"
+import { num, pathData, xmlAttr } from "./svg.ts"
 
 /** A colour a definition paints: the property it sets, and a token or a CSS colour. */
 export interface Colour {
@@ -408,7 +408,7 @@ export const writeNode = (n: DefNode, paint: (c: Colour) => string, id?: string)
   let out = id === undefined ? `<${n.tag}` : `<${n.tag} id="${id}"`
   for (const k in n.attrs) {
     const v = n.attrs[k]
-    if (v !== undefined) out += ` ${k}="${xml(v)}"`
+    if (v !== undefined) out += ` ${k}="${xmlAttr(v)}"`
   }
   // A reference is written as it is: escaping would drop the prefix's placeholder from the id it names.
   for (const k in n.refs) out += ` ${k}="${n.refs[k]}"`

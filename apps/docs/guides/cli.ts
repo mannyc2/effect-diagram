@@ -1,6 +1,7 @@
 /**
  * The command line: the bin `effect-diagram-cli` installs, checking in CI, fixing a file in place, a diff for review, the
- * types, parts and words of a drawing, and a PNG. Every example's code runs the bin in test/code.test.ts.
+ * types, parts and words of a drawing, a PNG, a film of a build, and a config file of your own layers. Every example's
+ * code runs the bin in test/code.test.ts.
  */
 import { code, type Guide, page, section, shows, text } from "./guide.ts"
 
@@ -10,8 +11,8 @@ export const guide: Guide = {
     page({
       id: "cli",
       title: "The command line",
-      lede: "Check every diagram in CI, fix a file in place, review what an edit changed and write PNGs, all with " +
-        "effect-diagram, the command the package effect-diagram-cli installs.",
+      lede: "Check every diagram in CI, fix a file in place, review what an edit changed, write PNGs and film a " +
+        "build, all with effect-diagram, the command the package effect-diagram-cli installs.",
       blocks: [
         section("ci", "Check every diagram in CI"),
         text(
@@ -71,7 +72,53 @@ export const guide: Guide = {
             "`@resvg/resvg-wasm`, the package's optional peer, draws the pixels. To write many from a program of " +
             "your own, see [With Effect](/guides/effect#repo)."
         ),
-        shows("tcp-png", "png-cli-draw")
+        shows("tcp-png", "png-cli-draw"),
+        section("render", "Film a build"),
+        text(
+          "render-what",
+          "`effect-diagram render <file>` films a diagram's build, its parts revealed one by one (`Motion.build`), " +
+            "with `Frames.stream`. By default it writes numbered PNG frames into a folder beside the file (`tcp.mmd` " +
+            "to `tcp-frames`). `--to mp4`, `webm` or `mov` writes a video through ffmpeg, which it looks for on PATH " +
+            "only then and never installs. `--to rgba` writes raw frames to stdout for a pipe of your own (never to " +
+            "a terminal) and puts its answer on stderr. `--fps` (30), `--scale` (device pixels per CSS pixel, 1), " +
+            "`--background` (transparent, but the canvas for mp4, which holds no alpha) and `--out` set the rest."
+        ),
+        code(
+          "render-commands",
+          "sh",
+          "effect-diagram render tcp.mmd\neffect-diagram render tcp.mmd --to mp4 --fps 60 --scale 2\n" +
+            "effect-diagram render reel.ts --to webm --out reel.webm"
+        ),
+        text(
+          "render-module",
+          "A `.ts` or `.js` file is a module whose default export is a `Frames.Seekable`, an animation of your own " +
+            "such as a `Motion` timeline, filmed the same way. A folder of frames or a video is written whole or not at all."
+        ),
+        section("config", "Your own fonts, types and engines"),
+        text(
+          "config-what",
+          "`--config <file>`, on any subcommand, loads a file of layers; with no flag, `./effect-diagram.config.ts` " +
+            "is loaded when there is one. Its default export is a record of slots, each one layer: `fonts` " +
+            "(`Text.Fonts`), `assets` (`Assets.Assets`), `rasterizer` (`Png.Rasterizer`), `engines` " +
+            "(`Layout.register`) and `types` (`Diagram.register`). They are built in that order, each with the " +
+            "command's services and the slots before it, and each is checked against what it promises: a slot that " +
+            "builds but holds nothing of its service fails, with one line saying which."
+        ),
+        code(
+          "config-file",
+          "ts",
+          "// effect-diagram.config.ts\n" +
+            "import type * as Cli from \"effect-diagram/Cli\"\n" +
+            "import * as Diagram from \"effect-diagram/Diagram\"\n" +
+            "import { Roadmap } from \"./roadmap.ts\"\n\n" +
+            "export default { types: Diagram.register([Roadmap]) } satisfies Cli.Config"
+        ),
+        text(
+          "config-override",
+          "A `types` or `engines` slot may not take a name the command already serves, so a config never replaces " +
+            "a built-in type by accident; `override: { types: [\"flowchart\"] }` says it means to. To write the " +
+            "type itself, see [A type of your own](/guides/own-type)."
+        )
       ]
     })
 }

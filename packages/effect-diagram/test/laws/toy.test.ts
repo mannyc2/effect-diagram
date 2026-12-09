@@ -16,6 +16,8 @@ describe("the toy type", () => {
         "layoutHonest",
         "nearStill",
         "groupsCompose",
+        "paintOnly",
+        "cameraText",
         "reducedCuts"
       ])
       for (const r of results) expect(r, `${r.law}: ${r.message}`).toMatchObject({ ok: true })

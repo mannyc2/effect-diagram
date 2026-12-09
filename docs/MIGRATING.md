@@ -131,31 +131,31 @@ and its `/model`, `/draw` and `/mermaid`). Import modules by path (`effect-diagr
 
 The 0.1.0-beta.0 barrel's namespaces:
 
-| `effect-diagram` namespace | now                                                                                                                                                 |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Algorithm`                | `effect-diagram/Layout` (`Layout.Engines`; the engines `layered`, `tree`, `grid`, `radial`, `stress`, `rail`, `manual`)                             |
-| `Channel`                  | `effect-diagram/Look` (what a rule sets: `Look.Rule`) and `Look.affects` (layout, paint or none)                                                    |
-| `Diff`                     | `effect-diagram/Agent` `diff` (by key: words, a patch, a picture) and `effect-diagram/Patch`                                                        |
-| `Drawer`                   | `effect-diagram/Diagram` (`Diagram.draw`, `Diagram.responsive`, `Diagram.atWidths`)                                                                 |
-| `Figure`                   | `effect-diagram/Diagram` (a type is its Schema with members) and `effect-diagram/ui` `Figure`                                                       |
-| `Font`                     | `effect-diagram/Text` (`TextMetrics`, `Fonts`, `layerBuiltin`, `layerTables`, `layerCanvas`) and `effect-diagram/FontFiles`                         |
-| `Form`                     | `effect-diagram/Fit` (each type's forms, widest first, ending in a rail)                                                                            |
-| `Format`                   | `effect-diagram/Data` and `effect-diagram/Mermaid`                                                                                                  |
-| `Guide`                    | each type's `guide` and `Agent.guide`                                                                                                               |
-| `Limits`                   | the `too-large` problem, from `Kernel.Budget` and the readers' `maxSource` and `maxParts`                                                           |
-| `Look`                     | `effect-diagram/Look` (palette, metrics and rules; `standard`, `print`, `contrast`, `mermaid`) and `effect-diagram/Layout` (rules beside the model) |
-| `Mark`                     | `effect-diagram/Scene` (marks with ids, roles and part keys)                                                                                        |
-| `Motion`                   | `effect-diagram/Motion`                                                                                                                             |
-| `Paint`                    | `effect-diagram/Svg` (`Svg.write`, `Svg.toCss`) and the look's palette                                                                              |
-| `Panel`                    | none: a look's settings are its Schema (`Look.override`)                                                                                            |
-| `Part`                     | `effect-diagram/Part` (collections and references on the Schema)                                                                                    |
-| `Picture`                  | `effect-diagram/Scene`                                                                                                                              |
-| `Problem`                  | `effect-diagram/Problem` (one flat record: code, severity, pointer, message, a fix as a patch)                                                      |
-| `Rule`                     | `effect-diagram/Layout` (layout rules) and `Look.Rule` (paint rules)                                                                                |
-| `Selector`                 | a rule's selection (`type`, `collection`, `role`, `ids`, `class`, `where`), in `Look`                                                               |
-| `Svg`                      | `effect-diagram/Svg`                                                                                                                                |
-| `Type`                     | `effect-diagram/Diagram` (`Diagram.make(Model, options)`)                                                                                           |
-| `View`                     | `effect-diagram/ui` (`DiagramView`, `Responsive`) and `Svg.responsive`                                                                              |
+| `effect-diagram` namespace | now                                                                                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Algorithm`                | `effect-diagram/Layout` (`Layout.Engines`; the engines `layered`, `tree`, `grid`, `radial`, `stress`, `rail`, `manual`)                                           |
+| `Channel`                  | `effect-diagram/Look` (what a rule sets: `Look.Rule`) and `Look.affects` (layout, redraw, paint or none; colours redraw, as types read them, and only defs paint) |
+| `Diff`                     | `effect-diagram/Agent` `diff` (by key: words, a patch, a picture) and `effect-diagram/Patch`                                                                      |
+| `Drawer`                   | `effect-diagram/Diagram` (`Diagram.draw`, `Diagram.responsive`, `Diagram.atWidths`)                                                                               |
+| `Figure`                   | `effect-diagram/Diagram` (a type is its Schema with members) and `effect-diagram/ui` `Figure`                                                                     |
+| `Font`                     | `effect-diagram/Text` (`TextMetrics`, `Fonts`, `layerBuiltin`, `layerTables`, `layerCanvas`) and `effect-diagram/FontFiles`                                       |
+| `Form`                     | `effect-diagram/Fit` (each type's forms, widest first, ending in a rail)                                                                                          |
+| `Format`                   | `effect-diagram/Data` and `effect-diagram/Mermaid`                                                                                                                |
+| `Guide`                    | each type's `guide` and `Agent.guide`                                                                                                                             |
+| `Limits`                   | the `too-large` problem, from `Kernel.Budget` and the readers' `maxSource` and `maxParts`                                                                         |
+| `Look`                     | `effect-diagram/Look` (palette, metrics and rules; `standard`, `print`, `contrast`, `mermaid`) and `effect-diagram/Layout` (rules beside the model)               |
+| `Mark`                     | `effect-diagram/Scene` (marks with ids, roles and part keys)                                                                                                      |
+| `Motion`                   | `effect-diagram/Motion`                                                                                                                                           |
+| `Paint`                    | `effect-diagram/Svg` (`Svg.write`, `Svg.toCss`) and the look's palette                                                                                            |
+| `Panel`                    | none: a look's settings are its Schema (`Look.override`)                                                                                                          |
+| `Part`                     | `effect-diagram/Part` (collections and references on the Schema)                                                                                                  |
+| `Picture`                  | `effect-diagram/Scene`                                                                                                                                            |
+| `Problem`                  | `effect-diagram/Problem` (one flat record: code, severity, pointer, message, a fix as a patch)                                                                    |
+| `Rule`                     | `effect-diagram/Layout` (layout rules) and `Look.Rule` (paint rules)                                                                                              |
+| `Selector`                 | a rule's selection (`type`, `collection`, `role`, `ids`, `class`, `where`), in `Look`                                                                             |
+| `Svg`                      | `effect-diagram/Svg`                                                                                                                                              |
+| `Type`                     | `effect-diagram/Diagram` (`Diagram.make(Model, options)`)                                                                                                         |
+| `View`                     | `effect-diagram/ui` (`DiagramView`, `Responsive`) and `Svg.responsive`                                                                                            |
 
 The 33 types moved from `effect-diagram/types`' namespaces (`Flowchart.Model`, `Flowchart.make`, `Flowchart.check`,
 `Flowchart.type`) to an entry each: `import { Flowchart } from "effect-diagram/types/flowchart"` is the Schema,

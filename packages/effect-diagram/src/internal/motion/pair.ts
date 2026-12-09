@@ -1,10 +1,12 @@
 /**
  * Pairing two scenes' marks for a transition: first the pieces a split names with their whole, then by id, part, key
  * (text by its words) and data row in the order `match` gives, and by nearness within a role when it asks. A mark
- * pairs only with one it can turn into: a shape with any shape, any other mark with one of its own kind.
+ * pairs only with one it can turn into: a shape with any shape, any other mark with one of its own kind; and, when a
+ * transition asks, only with one of its `Kind` (the reduced form's: where a mark stands, and what it draws there).
+ * Every match but nearness looks pairs up by key, the kind's key in it, so pairing takes time in proportion to the
+ * marks.
  */
 import * as Array from "effect/Array"
-import * as Option from "effect/Option"
 import * as Scene from "../../Scene.ts"
 import type * as Motion from "./motionTypes.ts"
 
@@ -22,12 +24,21 @@ const keyOf = (kind: Exclude<Motion.Match, "near">) => (m: Mark): string | undef
 }
 const sameWords = (m: Mark) => (m._tag === "Text" && m.key ? `${m.key}\u0000${Array.join(m.lines, "\n")}` : undefined)
 
+/**
+ * Which marks may pair, beyond what they can turn into: those whose key `of` gives is the same (none pairs with
+ * nothing) and that are `alike`. The key is worked out once a mark; `alike` runs only on marks whose keys are equal.
+ */
+export interface Kind {
+  readonly of: (m: Mark) => string | undefined
+  readonly alike: (a: Mark, b: Mark) => boolean
+}
+
 /** The pairs (with each target's index), the targets left unpaired (entering) and the sources (leaving). */
 export const pair = (
   from: ReadonlyArray<Mark>,
   to: ReadonlyArray<Mark>,
   options: Motion.TransitionOptions,
-  accept: (a: Mark, b: Mark) => boolean
+  kind?: Kind
 ) => {
   const pairs: Array<readonly [Mark, Mark, number]> = []
   const [usedFrom, usedTo] = [new Uint8Array(from.length), new Uint8Array(to.length)]
@@ -36,10 +47,15 @@ export const pair = (
     if (a !== undefined && b !== undefined) pairs.push([a, b, j])
     usedFrom[i] = usedTo[j] = 1
   }
+  // Each mark's kind, worked out once: a kind is the part of every key a mark is looked up by.
+  const [kf, kt] = kind === undefined ? [undefined, undefined] : [Array.map(from, kind.of), Array.map(to, kind.of)]
   const allows = (i: number, j: number) => {
     const [a, b] = [from[i], to[j]]
-    return a !== undefined && b !== undefined && compatible(a, b) && accept(a, b)
+    return a !== undefined && b !== undefined && compatible(a, b) &&
+      (kind === undefined || (kf?.[i] !== undefined && kf[i] === kt?.[j] && kind.alike(a, b)))
   }
+  const kinded = (k: string | undefined, kinds: ReadonlyArray<string | undefined> | undefined, i: number) =>
+    k === undefined || kinds === undefined ? k : kinds[i] === undefined ? undefined : `${k}\u0001${kinds[i]}`
   const fits = (i: number, j: number) => !usedTo[j] && allows(i, j)
   const named = (marks: ReadonlyArray<Mark>, names: ReadonlyArray<string>) =>
     Array.flatMap(
@@ -52,17 +68,24 @@ export const pair = (
     if (wt !== undefined) { for (const i of named(from, pieces)) if (!usedFrom[i] && allows(i, wt)) link(i, wt) }
   }
   const byKey = (key: (m: Mark) => string | undefined) => {
-    const waiting = new Map<string, Array<number>>()
+    // The targets waiting under each key, in order, with how many at the front are taken.
+    const waiting = new Map<string, { readonly js: Array<number>; taken: number }>()
     Array.forEach(to, (m, j) => {
-      const k = usedTo[j] ? undefined : key(m)
-      if (k !== undefined) waiting.set(k, (waiting.get(k) ?? []).concat(j))
+      const k = usedTo[j] ? undefined : kinded(key(m), kt, j)
+      if (k === undefined) return
+      const w = waiting.get(k)
+      if (w === undefined) waiting.set(k, { js: [j], taken: 0 })
+      else w.js.push(j)
     })
     Array.forEach(from, (m, i) => {
-      const k = usedFrom[i] ? undefined : key(m)
-      const j = k === undefined
-        ? Option.none()
-        : Option.flatMap(Option.fromUndefinedOr(waiting.get(k)), (js) => Array.findFirst(js, (c) => fits(i, c)))
-      if (Option.isSome(j)) link(i, j.value)
+      const k = usedFrom[i] ? undefined : kinded(key(m), kf, i)
+      const w = k === undefined ? undefined : waiting.get(k)
+      if (w === undefined) return
+      while (w.taken < w.js.length && usedTo[w.js[w.taken] ?? 0]) w.taken++
+      for (let c = w.taken; c < w.js.length; c++) {
+        const j = w.js[c] ?? 0
+        if (fits(i, j)) return link(i, j)
+      }
     })
   }
   const nearest = () =>

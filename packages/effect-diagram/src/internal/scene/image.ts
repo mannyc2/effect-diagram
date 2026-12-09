@@ -15,11 +15,12 @@ const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/
 
 /**
  * An image's address if a writer may load it: http(s), a relative path (not `//`), an `asset:` id for an `Assets`
- * service, or base64 PNG, JPEG, WebP, GIF or AVIF data. Never SVG data (it can carry script), another scheme, or an
- * address with whitespace, controls, quotes, angle brackets or backslashes.
+ * service, or base64 PNG, JPEG, WebP, GIF or AVIF data. Never SVG data (it can carry script), another scheme, a bare
+ * fragment (`#…` names a part of the page, not a picture), or an address with whitespace, controls, quotes, angle
+ * brackets or backslashes.
  */
 export const safeImageHref = (href: string): string | undefined =>
-  href === "" || UNSAFE.test(href)
+  href === "" || String.startsWith(href, "#") || UNSAFE.test(href)
     ? undefined
     : RASTER.test(href) || NAMED.test(href) || !(SCHEME.test(href) || String.startsWith(href, "//"))
     ? href

@@ -15,7 +15,8 @@
  *   carries `textLength`, so a substituted font still fits. `writeWithFonts` embeds through the `Fonts` service.
  * - Accessible: `<title>` and `<desc>` (from the scene's description) with ids `<prefix>:title` and
  *   `<prefix>:desc`, `role="img"`. Each element carries `data-mark` with its mark id; its `id` is the prefix and the
- *   mark id in `[A-Za-z0-9_.-]`, so it never meets the drawing's own.
+ *   mark id in `[A-Za-z0-9_.-]`, so it never meets the drawing's own, which all hold a `:` (`<prefix>:fx-…`,
+ *   `<prefix>:noise-…`, a mark's `<prefix><id>:clip`).
  * - Links and halos: a mark with a `link` is wrapped in `<a href rel="noopener">` for http, https, mailto, tel and
  *   relative addresses (the reader and the drawing refuse others with a warning); a text halo is a `paint-order`
  *   stroke.
@@ -60,7 +61,8 @@ import {
   safeCssValue,
   safeFontSrc,
   stack,
-  xml
+  xml,
+  xmlAttr
 } from "./internal/scene/svg.ts"
 import type { DescribedMark } from "./internal/scene/svg.ts"
 import {
@@ -278,12 +280,12 @@ const define = (w: Writer, n: DefNode): string => {
   while (fx.taken.has(h)) h = Digest.of(body, ++seed)
   fx.taken.add(h)
   fx.ids.set(body, h)
-  fx.out.push(`<${n.tag} id="${PREFIX}fx-${h}"${String.slice(body, n.tag.length + 1)}`)
+  fx.out.push(`<${n.tag} id="${PREFIX}:fx-${h}"${String.slice(body, n.tag.length + 1)}`)
   return h
 }
 
 /** What `define` wrote, as `filter`, `clip-path` or `fill` names it: written as it is, as `attr` would drop the prefix. */
-const url = (h: string): string => `url(#${PREFIX}fx-${h})`
+const url = (h: string): string => `url(#${PREFIX}:fx-${h})`
 
 /**
  * Each gradient and pattern as the class a fill naming it takes (with literal colours, the `url()` itself), so a
@@ -316,9 +318,9 @@ const tilesOf = (tile: (size: number, seed: number) => string | undefined, add: 
     if (ref === undefined) {
       const [given, n] = [tile(size, seed), made.size]
       const href = given === undefined ? undefined : loadAsIs(given)
-      ref = href === undefined ? "" : `#${PREFIX}noise-${n}`
+      ref = href === undefined ? "" : `#${PREFIX}:noise-${n}`
       if (href !== undefined) {
-        add(`<image id="${PREFIX}noise-${n}" href="${xml(href)}" width="${TILE}" height="${TILE}"/>`)
+        add(`<image id="${PREFIX}:noise-${n}" href="${xmlAttr(href)}" width="${TILE}" height="${TILE}"/>`)
       }
       made.set(key, ref)
     }
@@ -328,7 +330,7 @@ const tilesOf = (tile: (size: number, seed: number) => string | undefined, add: 
 
 /** An attribute, none when unset: a number in the one format, a string escaped. */
 const attr = (k: string, v: string | number | undefined): string =>
-  v === undefined ? "" : ` ${k}="${typeof v === "number" ? num(v) : xml(v)}"`
+  v === undefined ? "" : ` ${k}="${typeof v === "number" ? num(v) : xmlAttr(v)}"`
 
 const attrMap = (map: Readonly<Record<string, string | undefined>>): string => {
   let out = ""
@@ -451,7 +453,7 @@ const wrapped = (w: Writer, inner: string, filter: DefNode | undefined, blend: S
 const linked = (w: Writer, m: Scene.Mark, fam: string): string => {
   const href = m.link === undefined ? undefined : safeHref(m.link)
   const drawn = styledMark(m) ? styledElement(w, m, fam) : element(w, m, fam)
-  return href === undefined ? drawn : `<a href="${xml(href)}" rel="noopener">${drawn}</a>`
+  return href === undefined ? drawn : `<a href="${xmlAttr(href)}" rel="noopener">${drawn}</a>`
 }
 
 /** The scene's nodes as SVG: the camera, each group's run and each layer's a `<g>`; a posed mark with its own map. */
@@ -463,7 +465,7 @@ const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string
           return `<g data-camera=""${attr("transform", matrix(n.transform))}>${nodes(w, n.children, fam)}</g>`
         case "Group": {
           const clip = n.clip === undefined ? "" : ` clip-path="${url(define(w, clipNode(n.clip)))}"`
-          const inner = `<g data-group="${xml(n.id)}"${attr("transform", n.transform && matrix(n.transform))}${
+          const inner = `<g data-group="${xmlAttr(n.id)}"${attr("transform", n.transform && matrix(n.transform))}${
             attr("opacity", n.opacity)
           }${clip}>${nodes(w, n.children, fam)}</g>`
           if (n.effect === undefined && n.blend === undefined) return inner
@@ -471,7 +473,7 @@ const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string
           return wrapped(w, inner, filterNode(effects, drawn.box, drawn.stroke, w.noise), n.blend)
         }
         case "Layer":
-          return `<g data-layer="${xml(n.id)}">${nodes(w, n.children, fam)}</g>`
+          return `<g data-layer="${xmlAttr(n.id)}">${nodes(w, n.children, fam)}</g>`
         case "Posed":
           return linked(w, { ...n.mark, transform: n.transform }, fam)
         default:

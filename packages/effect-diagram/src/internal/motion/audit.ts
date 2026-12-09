@@ -30,8 +30,11 @@ const SAMPLED: ReadonlyArray<string> = ["small-text", "outside-safe-area"]
 /** Earliest first. */
 const byStart: Order.Order<Motion.Finding> = /*#__PURE__*/ Order.mapInput(Order.Number, (f) => f.start)
 
-/** One problem as it shows over the frames: the same check of the same mark. */
-const keyOf = (p: Problem.Problem) => `${p.code}\u0000${p.at}\u0000${String.split(p.message, " ")[0]}`
+/** What follows a mark's id in `small-text`'s message: its size, which changes as a camera moves. */
+const SIZE = / is \S+ px, under \S+$/
+
+/** One problem as it shows over the frames: the same check of the same mark, by its whole id (spaces and all). */
+const keyOf = (p: Problem.Problem) => `${p.code}\u0000${p.at}\u0000${String.replace(p.message, SIZE, "")}`
 
 /** The times to look at: every frame at `fps`, and each step's start and end, in order, each once. */
 const timesOf = (duration: number, fps: number, spots: ReadonlyArray<Spot>): ReadonlyArray<number> => {

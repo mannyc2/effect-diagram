@@ -14,11 +14,15 @@ text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 textOnAccent #ffffff #03060d
 slices/effect 4.0 Path 100.8 105.2 131.8 105.2 160.3 122.2 175.2 149.4 190 176.6 188.8 209.8 172 235.9 155.2 262 125.5 276.8 94.6 274.5 95.5 261.9 96.4 249.2 97.4 236.5 114.4 237.7 130.7 229.6 140 215.2 149.2 200.9 149.9 182.7 141.7 167.7 133.5 152.7 117.8 143.4 100.8 143.4 100.8 130.7 100.8 118 100.8 105.2 z fill=categorical.4 stroke=canvas strokeWidth=1.5
+slices/effect 4.0.rim Path 100.8 105.2 131.8 105.2 160.3 122.2 175.2 149.4 190 176.6 188.8 209.8 172 235.9 155.2 262 125.5 276.8 94.6 274.5 fill=none
 slices/effect 3.22 Path 94.6 274.5 73.5 273 53.7 263.6 39.1 248.2 48.4 239.4 57.6 230.7 66.9 222 74.9 230.5 85.7 235.6 97.4 236.5 96.4 249.2 95.5 261.9 94.6 274.5 z fill=categorical.0 stroke=canvas strokeWidth=1.5
 slices/effect 3.22.rim Path 94.6 274.5 73.5 273 53.7 263.6 39.1 248.2 fill=none stroke=edge strokeWidth=1
 slices/effect 3.20 Path 39.1 248.2 24.9 233.1 16.7 213.4 16 192.8 28.8 192.3 41.5 191.9 54.2 191.5 54.5 202.9 59 213.7 66.9 222 57.6 230.7 48.4 239.4 39.1 248.2 z fill=categorical.2 stroke=canvas strokeWidth=1.5
+slices/effect 3.20.rim Path 39.1 248.2 24.9 233.1 16.7 213.4 16 192.8 fill=none
 slices/effect 3.21 Path 16 192.8 15.4 173.5 21.3 154.7 32.9 139.3 43 146.9 53.2 154.5 63.4 162.1 57.1 170.6 53.8 180.9 54.2 191.5 41.5 191.9 28.8 192.3 16 192.8 z fill=categorical.5 stroke=canvas strokeWidth=1.5
+slices/effect 3.21.rim Path 16 192.8 15.4 173.5 21.3 154.7 32.9 139.3 fill=none
 slices/effect 4.1 Path 32.9 139.3 42.6 126.2 55.9 116.3 71.2 110.6 75.6 122.5 80.1 134.4 84.5 146.3 76.1 149.4 68.8 154.9 63.4 162.1 53.2 154.5 43 146.9 32.9 139.3 z fill=categorical.6 stroke=canvas strokeWidth=1.5
+slices/effect 4.1.rim Path 32.9 139.3 42.6 126.2 55.9 116.3 71.2 110.6 fill=none
 slices/effect 3.18 Path 71.2 110.6 76.8 108.5 82.7 107 88.6 106.1 90.4 118.7 92.3 131.3 94.1 143.9 90.8 144.3 87.6 145.2 84.5 146.3 80.1 134.4 75.6 122.5 71.2 110.6 z fill=categorical.1 stroke=canvas strokeWidth=1.5
 slices/effect 3.18.rim Path 71.2 110.6 76.8 108.5 82.7 107 88.6 106.1 fill=none stroke=edge strokeWidth=1
 slices/26 other lines Path 88.6 106.1 92.6 105.5 96.7 105.2 100.8 105.2 100.8 118 100.8 130.7 100.8 143.4 98.5 143.4 96.3 143.5 94.1 143.9 92.3 131.3 90.4 118.7 88.6 106.1 z fill=categorical.3 stroke=canvas strokeWidth=1.5

@@ -5,6 +5,7 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Look from "../../Look.ts"
@@ -29,6 +30,11 @@ import {
 import { play } from "./play.ts"
 import { apply, docOf, positions, since } from "./rebase.ts"
 
+/** The look a model is drawn in, as the pipeline paints it: the model's own `look` field over the look, and its type's. */
+const drawnIn = (look: Look.Look, model: unknown, type: string): Look.Look => {
+  const own: unknown = Predicate.isObject(model) ? model["look"] : undefined
+  return Look.forType(Predicate.isObject(own) ? Look.merge(look, own) : look, type)
+}
 /** Cancels and cleans up any active drag without playing a transition (caller emits the new scene). */
 export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
   Effect.suspend(() => {
@@ -74,7 +80,10 @@ export const landLocked = <M, E>(
     const drawn = target === "look" && impact === "none"
       ? { scene: s.scene, problems: live.sceneProblems }
       : target === "look" && impact === "paint"
-      ? { scene: Scene.repaint(s.scene, next.look), problems: live.sceneProblems }
+      ? {
+        scene: Scene.repaint(s.scene, drawnIn(next.look, next.model, live.diagram.name)),
+        problems: live.sceneProblems
+      }
       : yield* draw(live, next.model, next.look, s.width, s.scene, true)
     const cap = historyCap(live.options)
     const { colls, doc } = docOf(live, s, target)

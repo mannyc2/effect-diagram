@@ -175,18 +175,18 @@ describe("Svg.write with defs", () => {
     expect(svg.match(/<linearGradient /g)).toHaveLength(1)
     // The two cards are one size: they share a filter, its region in shares of the box.
     expect(svg.match(/<filter /g)).toHaveLength(2)
-    expect(svg).toMatch(/<\/style><defs><linearGradient id="p-fx-[0-9a-z]{7}"/)
-    const [, hash] = /<linearGradient id="p-fx-([0-9a-z]{7})"/.exec(svg) ?? []
-    expect(svg).toContain(`.ed-fx-p-${hash}{fill:url(#p-fx-${hash})}`)
-    expect(svg).toMatch(/<g filter="url\(#p-fx-[0-9a-z]{7}\)"><rect [^>]*class="ed-fx-p-/)
+    expect(svg).toMatch(/<\/style><defs><linearGradient id="p-:fx-[0-9a-z]{7}"/)
+    const [, hash] = /<linearGradient id="p-:fx-([0-9a-z]{7})"/.exec(svg) ?? []
+    expect(svg).toContain(`.ed-fx-p-${hash}{fill:url(#p-:fx-${hash})}`)
+    expect(svg).toMatch(/<g filter="url\(#p-:fx-[0-9a-z]{7}\)"><rect [^>]*class="ed-fx-p-/)
     // A cut mark: the clip inside its map, which moves to the clip's group; the blend outside it.
     expect(svg).toMatch(
-      /<g style="mix-blend-mode:multiply"><g transform="matrix\(1 0 0 1 5 5\)" clip-path="url\(#p-fx-[0-9a-z]{7}\)"><rect [^>]*data-mark="c"/
+      /<g style="mix-blend-mode:multiply"><g transform="matrix\(1 0 0 1 5 5\)" clip-path="url\(#p-:fx-[0-9a-z]{7}\)"><rect [^>]*data-mark="c"/
     )
     // A straight line has no height: its filter's region is in px.
-    expect(svg).toMatch(/<filter id="p-fx-[0-9a-z]{7}" filterUnits="userSpaceOnUse" x="/)
+    expect(svg).toMatch(/<filter id="p-:fx-[0-9a-z]{7}" filterUnits="userSpaceOnUse" x="/)
     // A class name takes the prefix with no dot.
-    expect(Svg.write(styled, { idPrefix: "fig.1-" })).toContain(`.ed-fx-fig_2e_1-${hash}{fill:url(#fig.1-fx-${hash})}`)
+    expect(Svg.write(styled, { idPrefix: "fig.1-" })).toContain(`.ed-fx-fig_2e_1-${hash}{fill:url(#fig.1-:fx-${hash})}`)
   })
 
   it("writes a group's clip on its run and its effects around it", () => {
@@ -199,7 +199,7 @@ describe("Svg.write with defs", () => {
       }]
     })
     expect(Svg.write(scene, { idPrefix: "p-" })).toMatch(
-      /<g filter="url\(#p-fx-[0-9a-z]{7}\)"><g data-group="g" transform="matrix\(1 0 0 1 10 0\)" clip-path="url\(#p-fx-[0-9a-z]{7}\)">/
+      /<g filter="url\(#p-:fx-[0-9a-z]{7}\)"><g data-group="g" transform="matrix\(1 0 0 1 10 0\)" clip-path="url\(#p-:fx-[0-9a-z]{7}\)">/
     )
   })
 

@@ -3,10 +3,11 @@
  * writer is asked for "auto". A draw given no look uses `standard`, and every scene records the look's name and
  * the colours its marks use, so one scene writes light or dark with no new layout.
  *
- * A look has two halves that do different work. `metrics` (fonts, type scale, spacing, padding, corner radius,
- * line widths, wrap width) change layout. `light` and `dark` palettes and shadows only paint.
- * `affects` says which half a change touched, so a restyle that only paints calls `Scene.repaint` and never lays
- * out again. Rules restyle parts by the shared `Part.Select` language; their text fields apply before measuring,
+ * A look's parts do different work. `metrics` (fonts, type scale, spacing, padding, corner radius, line widths, wrap
+ * width) change layout. The `light` and `dark` palettes, shapes, markers and rules change the drawing but not its
+ * layout: a type reads the palette as it draws (a rim where a slice meets a canvas of its colour, text that reads on
+ * its fill). The defs (gradients, patterns, and effects such as shadows) only paint. `affects` says which a change
+ * touched, so a restyle of the defs calls `Scene.repaint` and never draws again. Rules restyle parts by the shared `Part.Select` language; their text fields apply before measuring,
  * so a styled label is measured as drawn.
  *
  * Every visual decision is a token, no type hard-codes a colour or a size, `derive` builds a checked look from one
@@ -91,7 +92,10 @@ export const tint: {
   (look: Look, css: string): { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> }
 } = /*#__PURE__*/ dual(2, Palettes.tint)
 
-/** What work a look change needs: `layout`, `redraw` (shapes/markers/dash/rules), `paint` (`Scene.repaint`), or `none`. Plain. */
+/**
+ * What work a look change needs: `layout`, `redraw` (palettes, shapes, markers, rules), `paint` (the defs:
+ * `Scene.repaint`), or `none`. Plain.
+ */
 export const affects: (before: Look, after: Look) => "layout" | "redraw" | "paint" | "none" = Plain.affects
 
 /**

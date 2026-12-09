@@ -13,14 +13,14 @@ import { drawTotal, fitSound, nearStill } from "./drawLaws.ts"
 import { patchInverse, roundTrip } from "./formLaws.ts"
 import type { LawResult } from "./law.ts"
 import { layoutHonest } from "./layoutLaws.ts"
-import { contrast } from "./lookLaws.ts"
+import { contrast, paintOnly } from "./lookLaws.ts"
 import { arbitrary, type LawOptions } from "./models.ts"
-import { reducedCuts } from "./motionLaws.ts"
+import { cameraText, reducedCuts } from "./motionLaws.ts"
 import { groupsCompose } from "./sceneLaws.ts"
 
 /**
  * Every law for a type, with the line form as its round trip and `contrast` on its look; `corpus` runs apart, on
- * the type's Mermaid examples. `paintOnly` and `cameraText` run apart too, until every built-in type passes them.
+ * the type's Mermaid examples.
  */
 export const laws = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -38,5 +38,7 @@ export const laws = <M, E>(
     layoutHonest(diagram, options),
     nearStill(diagram, options),
     groupsCompose(diagram, options),
+    paintOnly(diagram, options),
+    cameraText(diagram, options),
     reducedCuts(diagram, options)
   ], { concurrency: 1 })

@@ -301,8 +301,11 @@ export const deform: {
 } = /*#__PURE__*/ dual(3, Plain.deform)
 
 /**
- * The same scene in a look whose change only paints (`Look.affects` is "paint"). No layout runs. Swatches the look
- * does not name (a type's tints of authors' colours) are kept as they were. The scene's `defs` become the
+ * The same scene in a look whose change only paints (`Look.affects` is "paint": the defs). No layout or drawing runs,
+ * so what a type chose by the palette as it drew (a tint of an author's colour, a rim by contrast) is kept as it
+ * was: a new palette is a redraw. The look is the one the scene was drawn in, the model's own `look` field and the
+ * type's refinements on it (`Look.forType(Look.merge(look, model.look), type)`). Swatches the look does not name are
+ * kept as they were. The scene's `defs` become the
  * gradients, patterns and effects its marks and groups name, the look's over the scene's own, and their colours
  * join the palette.
  */
@@ -406,8 +409,8 @@ export const mixMatrix: (from: Matrix, to: Matrix, t: number) => Matrix = Space.
 
 /**
  * An image's address if a writer may load it: http(s), a relative path (not `//`), an `asset:` id for an `Assets`
- * service, or base64 PNG, JPEG, WebP, GIF or AVIF data. Never SVG data (it can carry script), another scheme, or an
- * address with whitespace, controls, quotes, angle brackets or backslashes. Plain.
+ * service, or base64 PNG, JPEG, WebP, GIF or AVIF data. Never SVG data (it can carry script), another scheme, a bare
+ * fragment (`#…`), or an address with whitespace, controls, quotes, angle brackets or backslashes. Plain.
  */
 export const safeImageHref: (href: string) => string | undefined = Images.safeImageHref
 

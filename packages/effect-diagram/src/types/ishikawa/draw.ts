@@ -12,12 +12,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import * as D from "../../internal/kits/draw.ts"
 import * as Kit from "../../internal/kits/graph.ts"
-import { kidsOf } from "../../internal/kits/tree.ts"
-import { nudge } from "../../internal/kits/unhonored.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
+import { kidsOf } from "../../kit/Tree.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Scene from "../../Scene.ts"
@@ -59,8 +57,8 @@ export const describe = (model: Ishikawa): string => {
   const cats = kidsOf(model.causes).get(undefined) ?? []
   const head = `${model.title ?? "An Ishikawa diagram"}: ${model.effect ?? "an effect"}`
   const list = cats.slice(0, 6).map((c) => c.label ?? c.id).join("; ")
-  const causes = counted(model.causes.length - cats.length, "cause", "causes")
-  return `${head}, from ${causes} in ${counted(cats.length, "category", "categories")}${list ? `: ${list}` : ""}.`
+  const causes = D.counted(model.causes.length - cats.length, "cause", "causes")
+  return `${head}, from ${causes} in ${D.counted(cats.length, "category", "categories")}${list ? `: ${list}` : ""}.`
 }
 
 type Measure = (text: string, f: Text.Font, maxWidth: number) => Text.Box
@@ -162,7 +160,7 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
   text("effect#label", head, bold, headW / 2, 0, "middle")
   const up = new Map([...kids].flatMap(([p, cs]) => (p === undefined ? [] : cs.map((c) => [c.id, `causes/${p}`]))))
   const keyed = withCategory(model, kids).map((c) => ["causes", c.id, c, `causes/${c.id}`] as const)
-  const moved = nudge("ishikawa", context, { marks, points: {} }, {
+  const moved = D.nudge("ishikawa", context, { marks, points: {} }, {
     parts: keyed,
     ends: (k) => (k.id === k.part ? [up.get(k.id.slice(7)) ?? "", k.id] : undefined),
     fixed: (k) => k.id.endsWith("#head")

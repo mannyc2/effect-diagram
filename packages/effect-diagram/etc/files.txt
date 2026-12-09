@@ -134,8 +134,6 @@ dist/internal/kits/order.d.ts
 dist/internal/kits/order.js
 dist/internal/kits/targets.d.ts
 dist/internal/kits/targets.js
-dist/internal/kits/tree.d.ts
-dist/internal/kits/tree.js
 dist/internal/kits/unhonored.d.ts
 dist/internal/kits/unhonored.js
 dist/internal/layout/assemble.d.ts
@@ -294,10 +292,14 @@ dist/internal/scene/text.d.ts
 dist/internal/scene/text.js
 dist/internal/scene/textTypes.d.ts
 dist/internal/scene/textTypes.js
+dist/kit/Draw.d.ts
+dist/kit/Draw.js
 dist/kit/Mermaid.d.ts
 dist/kit/Mermaid.js
 dist/kit/Model.d.ts
 dist/kit/Model.js
+dist/kit/Tree.d.ts
+dist/kit/Tree.js
 dist/testing/agent.d.ts
 dist/testing/agent.js
 dist/testing/drag.d.ts

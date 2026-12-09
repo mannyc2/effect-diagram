@@ -15,11 +15,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import * as D from "../../internal/kits/draw.ts"
-import { kidsOf } from "../../internal/kits/tree.ts"
-import { honorsNone } from "../../internal/kits/unhonored.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
+import { kidsOf } from "../../kit/Tree.ts"
 import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -127,7 +125,7 @@ const grow = (model: Treemap) => {
 export const describe = (model: Treemap): string => {
   const { roots, leaves } = grow(model)
   const [total, fmt] = [roots.reduce((s, b) => s + b.value, 0), formatter(model.valueFormat ?? ",")]
-  const out = [`${model.title ?? "A treemap"}: ${counted(leaves, "leaf", "leaves")}, ${fmt(total)} in all.`]
+  const out = [`${model.title ?? "A treemap"}: ${D.counted(leaves, "leaf", "leaves")}, ${fmt(total)} in all.`]
   const visit = (b: Box, depth: number): void => {
     const share = total > 0 ? ((b.value / total) * 100).toFixed(b.value / total < 0.1 ? 1 : 0) : "0"
     out.push(`${"  ".repeat(depth)}- ${b.n.name ?? b.n.id}: ${fmt(b.value)} (${share}%)`)
@@ -259,7 +257,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     titleMaxWidth: W,
     points,
     palette: tints.palette,
-    layout: honorsNone("treemap", context.settings.rules, "its cells tile the room by value"),
+    layout: D.honorsNone("treemap", context.settings.rules, "its cells tile the room by value"),
     fitProblems: problems
   }))
 }

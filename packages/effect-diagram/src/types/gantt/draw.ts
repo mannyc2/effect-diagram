@@ -22,11 +22,9 @@
 import * as Option from "effect/Option"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import * as Dodge from "../../internal/kits/dodge.ts"
-import * as D from "../../internal/kits/draw.ts"
 import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
@@ -337,7 +335,7 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
     if (t.vert !== true || s === undefined) return
     const [key, vx, lab] = [`tasks/${p.keys[i]}`, A.x(s), label(G, t.name, fonts.axis)]
     const lx = Math.min(Math.max(vx - lab.box.width / 2, margin), W - margin - lab.box.width)
-    const n = Dodge.placeLane(ends, lx, lx + lab.box.width, 2 * grid)
+    const n = D.placeLane(ends, lx, lx + lab.box.width, 2 * grid)
     const paint = { stroke: "edge", strokeWidth: G.m.stroke.emphasis, dash: [4, 3] }
     G.behind.push(K.path(`${key}/bar`, "series", key, K.poly([vx, y0, vx, R.bottom]), paint))
     G.marks.push(K.text(`${key}/label`, key, "label", lab, [lx, R.bottom + grid + n * lineH]))
@@ -454,8 +452,8 @@ export const describe = (model: Gantt): string => {
     const s = p.tasks[i]?.start
     return s === undefined ? `${t.name} (no date)` : `${t.name} ${day(s)}`
   }).join("; ")
-  const within = sections > 0 ? ` in ${counted(sections, "section", "sections")}` : ""
-  return `${head} of ${counted(model.tasks.length, "task", "tasks")}${within}${span}${
+  const within = sections > 0 ? ` in ${D.counted(sections, "section", "sections")}` : ""
+  return `${head} of ${D.counted(model.tasks.length, "task", "tasks")}${within}${span}${
     first === "" ? "" : `: ${first}`
   }.`
 }

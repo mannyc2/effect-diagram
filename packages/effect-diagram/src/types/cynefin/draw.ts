@@ -16,10 +16,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Dodge from "../../internal/kits/dodge.ts"
-import * as D from "../../internal/kits/draw.ts"
-import { nudge } from "../../internal/kits/unhonored.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -291,8 +289,8 @@ const moves = (g: Layout): Array<Scene.Mark> => {
       })
     )
     const over = ([x, y]: Pt) =>
-      k.taken.reduce((sum, box) => sum + Dodge.overlapArea([x - bw / 2, y - bh / 2, bw, bh], box), 0)
-    const [[x, y], least] = Dodge.cheapest(spots, over, [0, 0] as const)
+      k.taken.reduce((sum, box) => sum + D.overlapArea([x - bw / 2, y - bh / 2, bw, bh], box), 0)
+    const [[x, y], least] = D.cheapest(spots, over, [0, 0] as const)
     if (least > 0) {
       const message = `The words of the move ${v.id} lie over other words`
       k.problems.push(Problem.make("overlap", `/${part}/label`, message))
@@ -316,7 +314,7 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
   const keyed = (["domains", "items", "moves"] as const).flatMap((c) =>
     model[c].map((e) => [c, e.id, e, `${c}/${e.id}`] as const)
   )
-  const moved = nudge("cynefin", context, { marks, points: {} }, {
+  const moved = D.nudge("cynefin", context, { marks, points: {} }, {
     parts: keyed,
     fixed: (k) => k.role === "group" || k.role === "edge"
   })

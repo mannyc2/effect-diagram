@@ -17,9 +17,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted, describeList } from "../../kit/Draw.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
@@ -44,7 +44,7 @@ const markers = { triangle: Cards.TRIANGLE }
 
 /** Alt text: the title, the counts, and the first use cases. */
 export const describe = (model: UseCaseDiagram): string =>
-  Cards.describeList(
+  describeList(
     model.title,
     "use case diagram",
     `${counted(model.actors?.length ?? 0, "actor", "actors")}, ${

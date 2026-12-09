@@ -15,11 +15,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import { placeLane } from "../../internal/kits/dodge.ts"
-import * as D from "../../internal/kits/draw.ts"
-import { honorsNone } from "../../internal/kits/unhonored.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -67,8 +64,8 @@ export const describe = (model: Packet): string => {
     at = end + 1
     return `- ${f.label}: bits ${span({ start, end })}`
   })
-  const head = `${model.title ?? "A packet"}: ${counted(model.fields.length, "field", "fields")} over ${
-    counted(at, "bit", "bits")
+  const head = `${model.title ?? "A packet"}: ${D.counted(model.fields.length, "field", "fields")} over ${
+    D.counted(at, "bit", "bits")
   }`
   return [`${head}, in rows of ${model.bitsPerRow ?? 32}.`, ...fields].join("\n")
 }
@@ -78,7 +75,11 @@ const canvas = (context: Diagram.Context) => {
   const [m, room, measure] = [context.look.metrics, context.width, context.measure]
   const margin = D.marginOf(m, room)
   const marks: Array<Scene.Mark> = []
-  const problems: Array<Problem.Problem> = honorsNone("packet", context.settings.rules, "its fields sit at their bits")
+  const problems: Array<Problem.Problem> = D.honorsNone(
+    "packet",
+    context.settings.rules,
+    "its fields sit at their bits"
+  )
   const points: Record<string, Scene.Point> = {}
   const partOf = (id: string) => (id.includes("#") ? id.slice(0, id.indexOf("#")) : id)
   const text = (id: string, role: Scene.Role, b: Text.Box, font: Text.Font, x: number, t: number, anchor: Anchor) =>
@@ -136,7 +137,7 @@ const grid = (model: Packet, c: Canvas) => {
       for (const [n, at, anchor] of p.start === p.end ? one : [[lo, x, "start"], [hi, x + w, "end"]] as const) {
         const b = measure({ text: `${n}`, font: fonts.cap })
         const left = at - (anchor === "start" ? 0 : anchor === "end" ? b.width : b.width / 2)
-        bits.push([`fields/${p.id}#bit-${n}`, b, at, anchor, placeLane(rights, left, left + b.width, 4)])
+        bits.push([`fields/${p.id}#bit-${n}`, b, at, anchor, D.placeLane(rights, left, left + b.width, 4)])
       }
     }
     for (const [id, b, at, anchor, line] of bits) {
@@ -154,7 +155,7 @@ const grid = (model: Packet, c: Canvas) => {
       } else if (label(model, p) !== "") {
         const b = measure({ text: label(model, p), font: fonts.cap })
         const left = Math.max(0, x + w / 2 - b.width / 2)
-        const line = placeLane(under, left, left + b.width, 8)
+        const line = D.placeLane(under, left, left + b.width, 8)
         text(`${id}#label`, "label", b, fonts.cap, left, y + h + 4 + line * (b.height + 2), "start")
         moved.push(p.id)
       }

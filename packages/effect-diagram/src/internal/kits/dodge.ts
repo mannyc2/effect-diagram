@@ -4,8 +4,11 @@
  */
 import * as Array from "effect/Array"
 
+/** A box as a tuple: x, y, width and height. */
 export type Box = readonly [x: number, y: number, w: number, h: number]
+/** A box as an object: x, y, width and height, as a scene's rectangles hold them. */
 export type Rect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+/** A line segment from (x0, y0) to (x1, y1). */
 export type Seg = readonly [x0: number, y0: number, x1: number, y1: number]
 
 /** Axis-aligned tuple-box overlap test (open intervals, optional horizontal `gap`). */

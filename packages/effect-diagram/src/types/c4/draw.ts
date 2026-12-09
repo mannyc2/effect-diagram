@@ -17,9 +17,9 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Cells from "../../internal/kits/cells.ts"
-import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted, describeList } from "../../kit/Draw.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -47,7 +47,7 @@ const said = (e: Element): string => {
 
 /** Alt text: the level, the counts, and the first elements. */
 export const describe = (model: C4Diagram): string =>
-  Cards.describeList(
+  describeList(
     model.title,
     `C4 ${model.level ?? "context"} diagram`,
     `${counted(model.elements.length, "element", "elements")}, ${

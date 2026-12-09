@@ -6,8 +6,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as D from "../../internal/kits/draw.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
 import type { Info } from "./model.ts"
 
 /** The version of this library, written here so a drawing reads no file; a test holds it to package.json. */

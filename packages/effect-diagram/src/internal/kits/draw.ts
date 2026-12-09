@@ -11,7 +11,12 @@ import type * as Text from "../../Text.ts"
 import type { Box } from "./dodge.ts"
 
 export type { Box }
+/**
+ * A step of the look's type scale (`caption`, `body`, `label`, `heading`, `title`): the size, line and weight a font is
+ * set at.
+ */
 export type Step = keyof Look.Metrics["type"]
+/** One subpath of `unitPath`: its flat cubic points, and whether it closes. */
 export type SubPath = { readonly points: ReadonlyArray<number>; readonly closed: boolean }
 type Part = string | undefined
 type At = readonly [number, number]
@@ -42,9 +47,13 @@ export const marginOf = (m: Look.Metrics, room: number | undefined, full = false
 
 /** What a font takes from a style: a look rule's size step, weight and face, or a drawing's own (italic). */
 export interface FontStyle {
+  /** The step to set the text at instead of the drawing's own. */
   readonly size?: Step | undefined
+  /** The weight, over the step's. */
   readonly weight?: number | undefined
+  /** The face: the look's body font, or its monospace one. */
   readonly font?: "body" | "mono" | undefined
+  /** Italic, which only a drawing asks for (a look rule sets no slant). */
   readonly italic?: boolean | undefined
 }
 

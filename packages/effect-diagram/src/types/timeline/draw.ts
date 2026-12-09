@@ -20,9 +20,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
 import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
+import { counted } from "../../kit/Draw.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"

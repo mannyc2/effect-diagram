@@ -2,8 +2,8 @@
  * Shared indent-stack Mermaid helpers for tree grammars (`treemap`, `treeview`, `ishikawa`, `mindmap`).
  */
 import type * as Grammar from "../../../Grammar.ts"
+import { kidsOf } from "../../../kit/Tree.ts"
 import type * as Problem from "../../../Problem.ts"
-import { kidsOf } from "../../kits/tree.ts"
 import { lossy, uniqueId } from "./text.ts"
 
 /** A tree grammar's state while it reads an indented outline: its items so far and the ones still open. */

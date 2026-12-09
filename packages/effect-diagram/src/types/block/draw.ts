@@ -18,9 +18,9 @@ import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Cells from "../../internal/kits/cells.ts"
-import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted, describeList } from "../../kit/Draw.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -58,7 +58,7 @@ const arrow = (points: ReadonlyArray<string>): string => {
 /** Alt text: the title, the counts, and the first blocks. */
 export const describe = (model: BlockDiagram): string => {
   const shown = model.blocks.filter((b) => b.kind !== "space")
-  return Cards.describeList(
+  return describeList(
     model.title,
     "block diagram",
     `${counted(shown.length, "block", "blocks")} and ${counted(model.edges.length, "edge", "edges")}`,

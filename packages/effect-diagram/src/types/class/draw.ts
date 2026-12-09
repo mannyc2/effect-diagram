@@ -16,9 +16,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted, describeList } from "../../kit/Draw.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
@@ -37,7 +37,7 @@ const generic = (s: string): string => s.replace(/~(?=[\p{L}\p{N}_])/gu, "<").re
 
 /** Alt text: the title, the counts, and the first classes. */
 export const describe = (model: ClassDiagram): string =>
-  Cards.describeList(
+  describeList(
     model.title,
     "class diagram",
     `${counted(model.classes.length, "class", "classes")} and ${

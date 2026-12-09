@@ -22,10 +22,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import * as D from "../../internal/kits/draw.ts"
 import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
@@ -197,8 +196,8 @@ export const describe = (model: GitGraph): string => {
   const head = model.title === undefined ? "A git graph" : `${model.title}: a git graph`
   const merges = model.commits.filter((c) => c.merge !== undefined).length
   const names = model.branches.slice(0, 6).map((b) => b.name ?? b.id).join(", ")
-  const of = `${counted(model.commits.length, "commit", "commits")} on ${
-    counted(model.branches.length, "branch", "branches")
+  const of = `${D.counted(model.commits.length, "commit", "commits")} on ${
+    D.counted(model.branches.length, "branch", "branches")
   }`
   const merged = merges === 0 ? "" : `, ${merges} of them ${merges === 1 ? "a merge" : "merges"}`
   return `${head} of ${of}${names === "" ? "" : ` (${names})`}${merged}.`

@@ -1,0 +1,25 @@
+/**
+ * What a type's drawing is made of, as the built-in types draw theirs (a `drawable`'s `drawing`, which returns a
+ * scene):
+ *
+ * - Marks: `text`, `rect`, `path`, `circle`, `arrowHead`, `halo`; outlines of straight runs and quarter ellipses
+ *   (`poly`, `lines`, `quarter`, `outline`) and SVG path data in a unit box (`unitPath`).
+ * - Type and room: `fontOf` (a step of the look's type scale, as a style sets it), `wrapWhole`, `textBox`, `marginOf`,
+ *   `strokeWidth`, `clamp`.
+ * - The scene: `heading` (the title) and `frameScene` (marks framed inside the margin, the title above), and `tinter`
+ *   (an author's CSS colours as the look's tints).
+ * - Placing by hand: overlap tests (`meets`, `hits`, `overlapArea`, `crosses`), the cheapest of candidate spots for a
+ *   label (`cheapest`), lanes (`placeLane`, `packLanes1D`) and wrapping rows (`flowWrap`).
+ * - The author's layout rules, for a type that places its parts itself: what a rule's targets name (`targetsOf`,
+ *   `named`), `Nudge` after placement (`nudge`), or every rule reported unhonoured (`honorsNone`).
+ * - The words a `describe` says: `counted` and `describeList`.
+ *
+ * The family kits build on it: node-and-edge drawings through a layout engine, drawings on tracks, and charts.
+ *
+ * @since 1.0.0
+ */
+export * from "../internal/kits/describe.ts"
+export * from "../internal/kits/dodge.ts"
+export * from "../internal/kits/draw.ts"
+export * from "../internal/kits/targets.ts"
+export * from "../internal/kits/unhonored.ts"

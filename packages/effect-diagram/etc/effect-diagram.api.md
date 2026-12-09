@@ -16,6 +16,7 @@ import * as FileSystem_2 from 'effect/FileSystem';
 import * as Graph_2 from 'effect/Graph';
 import { Html } from 'effect/ui/html';
 import type * as HttpRouter from 'effect/http/HttpRouter';
+import { Json } from 'effect/Schema';
 import type * as JsonSchema from 'effect/JsonSchema';
 import * as Layer from 'effect/Layer';
 import * as McpProtocol from 'effect/ai/McpProtocol';
@@ -172,6 +173,9 @@ const ArchitectureDiagram_2: Codec_2<ArchitectureDiagram, unknown, never, never>
 
 // @public
 const arr: <T>(...xs: Array<T>) => Array<T>;
+
+// @public
+const arrowHead: (id: string, part: Part_5, role: Role_3, x: number, y: number, ux: number, uy: number, size: number, fill: string, half?: number) => Scene_4.Path;
 
 // @public (undocumented)
 class AssetError extends /*#__PURE__*/ AssetError_base {
@@ -505,6 +509,9 @@ const Box_6: Schema.Struct<{
 }>;
 
 // @public
+type Box_7 = readonly [x: number, y: number, w: number, h: number];
+
+// @public
 const braced: (text: string, stripComments?: boolean) => Array<Grammar_2.Line>;
 
 // @public
@@ -708,6 +715,9 @@ const chartFront: (m: Titled, section?: string, config?: Readonly<Record<string,
 const chartQuote: (s: string) => string;
 
 // @public
+const cheapest: <T>(spots: ReadonlyArray<T>, score: (s: T) => number, fallback: T) => readonly [T, number];
+
+// @public
 const check: <M, E>(schema: Schema.Codec<M, E>, input: unknown, options?: Checking) => Result.Result<M, Problem_2.DiagramError>;
 
 // @public
@@ -828,6 +838,32 @@ interface Choice {
     // (undocumented)
     readonly patch: Patch_2.Patch;
 }
+
+// @public
+const circle: (id: string, role: Role_3, part: Part_5, cx: number, cy: number, r: number, paint: Paint_2) => {
+    part?: never;
+    _tag: "Ellipse";
+    id: string;
+    role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
+    cx: number;
+    cy: number;
+    rx: number;
+    ry: number;
+    paint: Scene_4.Paint;
+} | {
+    part: string;
+    _tag: "Ellipse";
+    id: string;
+    role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
+    cx: number;
+    cy: number;
+    rx: number;
+    ry: number;
+    paint: Scene_4.Paint;
+};
+
+// @public
+const clamp: (v: number, lo: number, hi: number) => number;
 
 // @public (undocumented)
 const Class: Schema.Struct<{
@@ -1108,6 +1144,12 @@ const corpus: <M>(codec: Mermaid_2.Codec<M>, examples: ReadonlyArray<{
 }>;
 
 // @public
+const counted: (n: number, one: string, many: string) => string;
+
+// @public
+const crosses: (input: Seg, input2: Box_7) => boolean;
+
+// @public
 const cssOf: (set: Look_2.Style) => string | undefined;
 
 // @public
@@ -1356,6 +1398,12 @@ const describe_8: (model: ErDiagram) => string;
 
 // @public
 const describe_9: (model: EventModeling) => string;
+
+// @public
+const describeList: (title: string | undefined, kind: string, counts: string, items: ReadonlyArray<{
+    readonly id: string;
+    readonly label?: string | undefined;
+}>) => string;
 
 // @public
 const descriptions: Readonly<Record<Verb, string>>;
@@ -2767,6 +2815,12 @@ const flowOrder: (nodes: ReadonlyArray<{
 }>) => Array<string>;
 
 // @public
+const flowWrap: (x0: number, y0: number, maxWidth: number, gapX: number, gapY: number) => {
+    place: (w: number, h: number) => readonly [number, number];
+    bottom: () => number;
+};
+
+// @public
 const flushSpans: <S, A>(cx: Pick<Grammar_2.Context<S>, "track">, collection: string, items: ReadonlyArray<A>, spanOf: (item: A, index: number) => Problem_2.Span | undefined) => void;
 
 // @public
@@ -2809,6 +2863,9 @@ declare namespace FontFiles {
 }
 
 // @public
+const fontOf: (m: Look_2.Metrics, step: Step_5, s?: FontStyle) => Text_3.Font;
+
+// @public
 class Fonts extends /*#__PURE__*/ Fonts_base {
 }
 
@@ -2820,6 +2877,14 @@ declare namespace fonts_geist {
 
 // @public
 const fontsBuiltin: typeof Fonts.Service;
+
+// @public
+interface FontStyle {
+    readonly font?: "body" | "mono" | undefined;
+    readonly italic?: boolean | undefined;
+    readonly size?: Step_5 | undefined;
+    readonly weight?: number | undefined;
+}
 
 // @public
 interface Form<in M> {
@@ -3038,6 +3103,14 @@ const frames_2: (timeline: Timeline, options?: {
     readonly fps?: number | undefined;
     readonly paced?: boolean | undefined;
 }) => Stream.Stream<Scene_4.Scene>;
+
+// @public
+const frameScene: (type: string, m: Look_2.Metrics, measure: Text_3.Measure, room: number | undefined, margin: number, bounds: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+}, marks: ReadonlyArray<Scene_4.Mark>, meta: FrameMeta) => Scene_4.Scene;
 
 // @public (undocumented)
 const fromIdPointer: <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string) => Option_2.Option<string>;
@@ -3621,16 +3694,55 @@ const GuideResult: Schema.Union<readonly [Schema.Struct<{
 type GuideResult = typeof GuideResult.Type;
 
 // @public
+const halo: (id: string, part: Part_5, box: Text_3.Box, font: Text_3.Font, at: At, opt?: HaloOpt) => readonly [{
+    part?: never;
+    _tag: "Rect";
+    id: string;
+    role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    paint?: Scene_4.Paint;
+    radius?: number;
+} | {
+    part: string;
+    _tag: "Rect";
+    id: string;
+    role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    paint?: Scene_4.Paint;
+    radius?: number;
+}, Scene_4.Text];
+
+// @public
 const handlers: Layer.Layer<Rpc.ToHandler<Verbs>, never, Requirements>;
 
 // @public
 const header: <S>(...words: ReadonlyArray<string>) => Grammar_2.Pattern<S>;
 
 // @public
+const heading: (measure: Text_3.Measure, m: Look_2.Metrics, title: Part_5, margin: number, maxWidth: number | undefined, gap?: number) => {
+    box: Text_3.Box;
+    font: Font;
+    mark: Scene_4.Text;
+    top: number;
+} | undefined;
+
+// @public
 const hex: (r: number, g: number, b: number) => string;
 
 // @public
 const hit: (scene: Scene_3, at: Point, slop?: number) => Mark | undefined;
+
+// @public
+const hits: (a: Rect_2, b: Rect_2, gap?: number) => boolean;
+
+// @public
+const honorsNone: (type: string, rules?: ReadonlyArray<Layout_2.Rule>, why?: string) => Array<Problem_2.Problem>;
 
 // @public
 const HOUR: number;
@@ -3944,6 +4056,12 @@ const keyings: (catalog: Catalog) => ReadonlyArray<Keying & {
 // @public
 const keysOf: (elements: ReadonlyArray<unknown>, keying: Keying) => Array<string>;
 
+// @public
+const kidsOf: <T extends {
+    readonly id: string;
+    readonly parent?: string | undefined;
+}>(items: ReadonlyArray<T>) => Map<string | undefined, Array<T>>;
+
 // @public (undocumented)
 type Kind = "linear" | "log" | "time" | "band" | "point";
 
@@ -3968,6 +4086,52 @@ const Kind_6: Schema.Literals<readonly ["start", "end", "choice", "fork", "join"
 // @public (undocumented)
 const kinds: readonly ["participant", "actor", "boundary", "control", "entity", "database", "collections", "queue"];
 
+declare namespace kit_Draw {
+    export {
+        counted,
+        describeList,
+        Box_7 as Box,
+        Rect_2 as Rect,
+        Seg,
+        meets,
+        hits,
+        overlapArea,
+        crosses,
+        cheapest,
+        placeLane,
+        packLanes1D,
+        flowWrap,
+        Step_5 as Step,
+        SubPath,
+        clamp,
+        marginOf,
+        FontStyle,
+        fontOf,
+        strokeWidth,
+        wrapWhole,
+        poly,
+        lines,
+        quarter,
+        outline_2 as outline,
+        text_2 as text,
+        rect,
+        path,
+        circle,
+        arrowHead,
+        textBox,
+        halo,
+        heading,
+        frameScene,
+        tinter,
+        unitPath,
+        Named,
+        named,
+        targetsOf,
+        honorsNone,
+        nudge
+    }
+}
+
 declare namespace kit_Mermaid {
     export {
         Titled,
@@ -3991,7 +4155,7 @@ declare namespace kit_Mermaid {
         bool_2 as bool,
         str_2 as str,
         oneOf,
-        Named,
+        Named_2 as Named,
         orderFront,
         section_2 as section,
         inSection,
@@ -4093,6 +4257,12 @@ declare namespace kit_Model {
         note,
         model,
         csvNumber
+    }
+}
+
+declare namespace kit_Tree {
+    export {
+        kidsOf
     }
 }
 
@@ -4295,6 +4465,9 @@ const Line_2: Schema.Struct<{
     label: Schema.optionalKey<Schema.String>;
     class: Schema.optionalKey<Schema.String>;
 }>;
+
+// @public
+const lines: (out: Array<number>, ...pts: ReadonlyArray<number>) => Array<number>;
 
 // @public
 const lineTo: (points: Array<number>, x: number, y: number) => void;
@@ -4578,6 +4751,9 @@ const map_2: {
 };
 
 // @public
+const marginOf: (m: Look_2.Metrics, room: number | undefined, full?: boolean) => number;
+
+// @public
 interface Margins {
     // (undocumented)
     readonly bottom?: number | undefined;
@@ -4654,6 +4830,9 @@ interface Measure {
 
 // @public
 const measureBuiltin: Measure;
+
+// @public
+const meets: (a: Box_7, b: Box_7, gap?: number) => boolean;
 
 // @public
 interface Members<M> extends Drawable<M> {
@@ -5216,7 +5395,13 @@ type Mut<T> = {
 const Name: Schema.Literals<readonly ["complex", "complicated", "clear", "chaotic", "confusion"]>;
 
 // @public
-type Named = {
+type Named = readonly [collection: string, key: string, element: unknown, name: string];
+
+// @public
+const named: (id: string, parts: ReadonlyArray<Named>) => Array<string>;
+
+// @public
+type Named_2 = {
     readonly id: string;
     readonly name: string;
 };
@@ -5411,6 +5596,15 @@ const noteFields: (target: string | ReadonlyArray<string>) => {
     id: Schema.String;
     text: Schema.String;
     for: Schema.optionalKey<Schema.String>;
+};
+
+// @public
+const nudge: (type: string, context: Diagram_2.Context, drawn: Drawn_2, options: {
+    readonly parts: ReadonlyArray<Named>;
+    readonly ends?: ((mark: Scene_4.Mark) => readonly [string, string] | undefined) | undefined;
+    readonly fixed?: ((mark: Scene_4.Mark) => boolean) | undefined;
+}) => Drawn_2 & {
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
 };
 
 // @public
@@ -5631,6 +5825,9 @@ interface Outline {
 const outline: (mark: Mark, segments?: number) => Outline;
 
 // @public
+const outline_2: (pts: ReadonlyArray<number>, closed?: boolean) => Scene_4.Outline;
+
+// @public
 interface Over {
     readonly max: number;
     readonly over: number;
@@ -5648,6 +5845,9 @@ const Overlap: Schema.Struct<{
 
 // @public (undocumented)
 type Overlap = typeof Overlap.Type;
+
+// @public
+const overlapArea: (a: Box_7, b: Box_7) => number;
 
 // @public
 const overlaps: (scene: Scene_3) => ReadonlyArray<Problem_2.Problem>;
@@ -5695,6 +5895,12 @@ interface Packet extends M.Of<typeof _Model_17> {
 
 // @public (undocumented)
 const Packet_2: Codec_2<Packet, unknown, never, never> & Diagram_2.Members<Packet>;
+
+// @public
+const packLanes1D: (runs: ReadonlyArray<readonly [number, number]>, gap?: number) => {
+    readonly of: Array<number>;
+    readonly count: number;
+};
 
 // @public
 interface PageBox {
@@ -5974,6 +6180,29 @@ interface Path extends Base {
 }
 
 // @public
+const path: (id: string, role: Role_3, part: Part_5, points: ReadonlyArray<number>, paint: Paint_2, closed?: boolean) => {
+    part?: never;
+    _tag: "Path";
+    id: string;
+    role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
+    outline: {
+        points: readonly number[];
+        closed: boolean;
+    };
+    paint: Scene_4.Paint;
+} | {
+    part: string;
+    _tag: "Path";
+    id: string;
+    role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
+    outline: {
+        points: readonly number[];
+        closed: boolean;
+    };
+    paint: Scene_4.Paint;
+};
+
+// @public
 interface Pattern<S> {
     // (undocumented)
     readonly pattern: string;
@@ -6047,6 +6276,9 @@ interface Placed_2 {
 
 // @public
 const placeImage: (image: Image_2) => Images.Placed;
+
+// @public
+const placeLane: (ends: Array<number>, start: number, end: number, gap?: number) => number;
 
 // @public
 interface Placement {
@@ -6127,6 +6359,9 @@ const pointAt: (outline: Outline, at: {
 
 // @public
 const pointer: (tokens: ReadonlyArray<string | number>) => string;
+
+// @public
+const poly: (pts: ReadonlyArray<number>) => Array<number>;
 
 // @public
 const polyline: (points: ReadonlyArray<Point>) => Outline;
@@ -6352,6 +6587,9 @@ const quality: (graph: Graph, placed: Placed_2) => {
 };
 
 // @public
+const quarter: (out: Array<number>, x: number, y: number, alongX: boolean) => Array<number>;
+
+// @public
 const quote: (s: string) => string;
 
 // @public
@@ -6438,6 +6676,39 @@ interface Rect extends Base {
     // (undocumented)
     readonly y: number;
 }
+
+// @public
+const rect: (id: string, role: Role_3, part: Part_5, input: Box_7, paint?: Paint_2, radius?: number) => {
+    part?: never;
+    _tag: "Rect";
+    id: string;
+    role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    paint?: Scene_4.Paint;
+    radius?: number;
+} | {
+    part: string;
+    _tag: "Rect";
+    id: string;
+    role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    paint?: Scene_4.Paint;
+    radius?: number;
+};
+
+// @public
+type Rect_2 = {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+};
 
 // @public
 const reduced: {
@@ -7115,7 +7386,7 @@ type Section_2 = typeof Section_2.Type;
 
 // @public
 const section_2: <S extends {
-    readonly sections?: ReadonlyArray<Named> | undefined;
+    readonly sections?: ReadonlyArray<Named_2> | undefined;
 }>() => Grammar_2.Pattern<S>;
 
 // @public (undocumented)
@@ -7136,6 +7407,9 @@ interface Seekable {
     // (undocumented)
     readonly frame?: Frame_3.Frame | undefined;
 }
+
+// @public
+type Seg = readonly [x0: number, y0: number, x1: number, y1: number];
 
 // @public
 interface Select {
@@ -7762,6 +8036,9 @@ const Step_4: Schema.Union<readonly [Schema.Struct<{
 type Step_4 = Sequence["steps"][number];
 
 // @public
+type Step_5 = keyof Look_2.Metrics["type"];
+
+// @public
 interface Sticker {
     // (undocumented)
     readonly color: string;
@@ -7815,6 +8092,9 @@ const stress: Engine;
 
 // @public
 const StringMap: Schema.$Record<Schema.String, Schema.String>;
+
+// @public
+const strokeWidth: (m: Look_2.Metrics, w: Look_2.Style["strokeWidth"], fallback: number) => number;
 
 // @public
 const strs: Schema.optionalKey<Schema.$Array<Schema.String>>;
@@ -7876,6 +8156,12 @@ interface Styles {
 
 // @public
 const stylesOf: (look: Look_3, type: string, keyings: ReadonlyArray<Part_2.Keying>, model: unknown, own?: Iterable<readonly [part: string, style: Style]>) => Rules.Resolved;
+
+// @public
+type SubPath = {
+    readonly points: ReadonlyArray<number>;
+    readonly closed: boolean;
+};
 
 // @public
 const suggest_2: (name: string, candidates: Iterable<string>, options?: {
@@ -7969,6 +8255,9 @@ type Targets = ReadonlyArray<string> | Part_2.Select;
 
 // @public (undocumented)
 const Targets: Schema.Codec<Targets, Targets>;
+
+// @public
+const targetsOf: (targets: ReadonlyArray<string> | Part_2.Select, parts: ReadonlyArray<Named>, type: string) => Array<string>;
 
 // @public (undocumented)
 const Task: Schema.Struct<{
@@ -8174,6 +8463,9 @@ declare namespace Text_2 {
 }
 
 // @public
+const text_2: (id: string, part: Part_5, role: Role_3, b: Text_3.Box, font: Text_3.Font, input: At, fill?: string, anchor?: Scene_4.Text["anchor"]) => Scene_4.Text;
+
+// @public
 interface Text_4 extends Base {
     // (undocumented)
     readonly anchor: "start" | "middle" | "end";
@@ -8224,6 +8516,9 @@ const Text_6: Schema.Struct<{
 
 // @public (undocumented)
 type Text_6 = typeof Text_6.Type;
+
+// @public
+const textBox: (b: Text_3.Box, x: number, top: number, anchor: Scene_4.Text["anchor"], px?: number, py?: number) => Box_7;
 
 // @public
 class TextMetrics_2 extends /*#__PURE__*/ TextMetrics_base {
@@ -8339,6 +8634,41 @@ const times: (timeline: Seekable, fps?: number) => ReadonlyArray<number>;
 const tint: (look: Look_3, css: string) => {
     readonly swatch: Scene_2.Swatch;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
+};
+
+// @public
+const tinter: (look: Look_2.Look) => {
+    palette: Record<string, Scene_4.Swatch>;
+    problems: {
+        readonly code: "clash" | "cycle" | "dangling-ref" | "duplicate-id" | "form-changed" | "lossy" | "low-contrast" | "missing-field" | "missing-image" | "moved-label" | "omitted" | "outside-safe-area" | "overflow" | "overlap" | "pin-against-flow" | "scrolls" | "series-too-close" | "small-target" | "small-text" | "split-group" | "syntax" | "text-floor" | "thinned-ticks" | "too-large" | "too-narrow" | "unhonored" | "unknown-effect" | "unknown-engine" | "unknown-field" | "unknown-marker" | "unknown-preset" | "unknown-shape" | "unmet" | "unsupported" | "wrapped" | "wrong-value" | `${string}/${string}`;
+        readonly severity: "error" | "info" | "warning";
+        readonly at: string;
+        readonly message: string;
+        readonly expected?: Json;
+        readonly fix?: readonly ({
+            readonly op: "add";
+            readonly path: string;
+            readonly value: Json;
+            readonly description?: string;
+        } | {
+            readonly op: "remove";
+            readonly path: string;
+            readonly description?: string;
+        } | {
+            readonly op: "replace";
+            readonly path: string;
+            readonly value: Json;
+            readonly description?: string;
+        })[];
+        readonly span?: {
+            readonly line: number;
+            readonly column: number;
+            readonly endLine: number;
+            readonly endColumn: number;
+        };
+        readonly related?: readonly string[];
+    }[];
+    of: (css: Part_5, none: string, at: string) => string;
 };
 
 // @public
@@ -9863,6 +10193,9 @@ const uniqueStrings: SchemaAST.Filter<readonly string[]>;
 type Unit = "millisecond" | "second" | "minute" | "hour" | "day" | "week" | "month" | "year";
 
 // @public
+const unitPath: (d: string) => ReadonlyArray<SubPath>;
+
+// @public
 const unquote: (s: string) => string;
 
 // @public
@@ -10600,6 +10933,9 @@ const worldTransform: (scene: Scene_3, mark: Mark) => Matrix;
 const wrap: (run: Run, width: (text: string) => number) => ReadonlyArray<string>;
 
 // @public
+const wrapWhole: (measure: Text_3.Measure, text: string, font: Text_3.Font, maxWidth?: number) => Text_3.Box;
+
+// @public
 const write: <M>(codec: Codec<M>) => (model: M) => Written;
 
 // @public
@@ -10635,7 +10971,7 @@ interface Writer {
 const writeSectioned: <I extends {
     readonly section?: string | undefined;
     readonly name: string;
-}>(items: ReadonlyArray<I>, sections: ReadonlyArray<Named>, w: Grammar_2.Writer, writeItem: (item: I) => string, report: Grammar_2.Report) => void;
+}>(items: ReadonlyArray<I>, sections: ReadonlyArray<Named_2>, w: Grammar_2.Writer, writeItem: (item: I) => string, report: Grammar_2.Report) => void;
 
 // @public
 const writeSelfContained: (scene: Scene_4.Scene, options?: Omit<Options_4, "font" | "images">) => Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;

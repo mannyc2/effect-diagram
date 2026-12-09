@@ -21,11 +21,8 @@
 import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import * as Dodge from "../../internal/kits/dodge.ts"
-import * as D from "../../internal/kits/draw.ts"
-import { nudge } from "../../internal/kits/unhonored.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
@@ -52,8 +49,8 @@ export const describe = (model: Wardley): string => {
   const to = (n: Node) => (n.evolve === undefined ? "" : `, heading to ${Math.round(n.evolve)}`)
   const at = (n: Node) =>
     `${nameOf(n)} (visibility ${Math.round(n.visibility)}, evolution ${Math.round(n.evolution)}${to(n)})`
-  const counts = `${counted(rest.length, "component", "components")} and ${
-    counted(model.links.length, "link", "links")
+  const counts = `${D.counted(rest.length, "component", "components")} and ${
+    D.counted(model.links.length, "link", "links")
   }`
   return [
     `${model.title ?? "A Wardley map"}: ${counts}.`,
@@ -70,7 +67,7 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
   const [marks, late, problems]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<Problem.Problem>] = [[], [], []]
   const [blocked, lines, solid]: [
     Array<D.Box>,
-    Array<Dodge.Seg>,
+    Array<D.Seg>,
     Array<{ readonly owner?: string; readonly box: D.Box }>
   ] = [[], [], []]
   const points: Record<string, Scene.Point> = {}
@@ -96,9 +93,9 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     solid,
     back: D.textBox,
     clash: (b: D.Box, own?: string) =>
-      (b[0] < 0 || b[1] + b[3] > plotH ? 1 : 0) + lines.filter((l) => Dodge.crosses(l, b)).length +
-      solid.filter((o) => o.owner !== own && Dodge.meets(o.box, b)).length +
-      blocked.filter((o) => Dodge.meets(bare(o), bare(b))).length,
+      (b[0] < 0 || b[1] + b[3] > plotH ? 1 : 0) + lines.filter((l) => D.crosses(l, b)).length +
+      solid.filter((o) => o.owner !== own && D.meets(o.box, b)).length +
+      blocked.filter((o) => D.meets(bare(o), bare(b))).length,
     points,
     problems,
     add,
@@ -219,7 +216,7 @@ type Places = ReturnType<typeof places>
 
 /** The first spot where words `t` cover nothing, else the one that covers least, and whether that one covers aught. */
 const settle = (c: Canvas, t: Text.Box, spots: ReadonlyArray<Spot>, own?: string): readonly [Spot, boolean] => {
-  const [best, least] = Dodge.cheapest(
+  const [best, least] = D.cheapest(
     spots,
     (spot) => c.clash(c.back(t, spot.x, spot.top, spot.anchor), own),
     { x: 0, top: 0, anchor: "start" as const }
@@ -501,7 +498,7 @@ const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW:
     return k.id.endsWith("#head") ? [j[1], j[1]] as const : k.id.endsWith("#tail") ? [j[0], j[0]] as const : j
   }
   const fixed = (k: Scene.Mark) => /#(pipeline|through)$/.test(k.id)
-  const moved = nudge("wardley", context, c, { parts, ends, fixed })
+  const moved = D.nudge("wardley", context, c, { parts, ends, fixed })
   return { ...c, parts, marks: moved.marks, points: moved.points, layout: moved.problems }
 }
 

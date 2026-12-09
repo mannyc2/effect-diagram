@@ -6,3 +6,17 @@
  * `counted(0, "category", "categories")` "0 categories".
  */
 export const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
+/**
+ * A drawing's description as most types say it: `<title>: a <kind> of <counts>`, then up to four of its items by
+ * label (else id): `describeList("Plan", "flowchart", "3 nodes", nodes)` is "Plan: a flowchart of 3 nodes: A; B; C."
+ */
+export const describeList = (
+  title: string | undefined,
+  kind: string,
+  counts: string,
+  items: ReadonlyArray<{ readonly id: string; readonly label?: string | undefined }>
+): string => {
+  const first = items.slice(0, 4).map((x) => x.label ?? x.id).join("; ")
+  return `${title === undefined ? "A" : `${title}: a`} ${kind} of ${counts}${first ? `: ${first}` : ""}.`
+}

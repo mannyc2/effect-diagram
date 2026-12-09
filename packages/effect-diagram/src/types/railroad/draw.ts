@@ -14,10 +14,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import * as D from "../../internal/kits/draw.ts"
-import { honorsNone } from "../../internal/kits/unhonored.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
 import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Node, Railroad } from "./model.ts"
@@ -59,7 +57,7 @@ const said = (n: Node): string => {
 /** Alt text: the title, the count, then each rule as text. */
 export const describe = (model: Railroad): string =>
   [
-    `${model.title ?? "A railroad diagram"}: ${counted(model.rules.length, "rule", "rules")}.`,
+    `${model.title ?? "A railroad diagram"}: ${D.counted(model.rules.length, "rule", "rules")}.`,
     ...model.rules.map((r) => `- ${r.name} = ${said(r.definition)}`)
   ].join("\n")
 
@@ -402,7 +400,7 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
     title: model.title,
     description: model.description ?? describe(model),
     titleGap: 16,
-    layout: honorsNone("railroad", context.settings.rules, "its track is the grammar")
+    layout: D.honorsNone("railroad", context.settings.rules, "its track is the grammar")
   }))
 }
 

@@ -8,11 +8,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import * as D from "../../internal/kits/draw.ts"
 import * as Kit from "../../internal/kits/graph.ts"
-import { kidsOf } from "../../internal/kits/tree.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
+import { kidsOf } from "../../kit/Tree.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
@@ -31,8 +30,8 @@ const lit = (e: Entry) => (e.class ?? "").split(/\s+/).includes("highlight")
 /** Alt text: the counts, then the tree as an indented list. */
 export const describe = (model: TreeView): string => {
   const [kids, dirs] = [kidsOf(model.entries), model.entries.filter((e) => e.kind === "directory").length]
-  const files = counted(model.entries.length - dirs, "file", "files")
-  const out = [`${model.title ?? "A tree view"}: ${files} and ${counted(dirs, "directory", "directories")}.`]
+  const files = D.counted(model.entries.length - dirs, "file", "files")
+  const out = [`${model.title ?? "A tree view"}: ${files} and ${D.counted(dirs, "directory", "directories")}.`]
   const visit = (e: Entry, depth: number): void => {
     const note = e.note === undefined ? "" : `: ${e.note}`
     out.push(`${"  ".repeat(depth)}- ${e.name ?? e.id}${e.kind === "directory" ? "/" : ""}${note}`)

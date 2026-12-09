@@ -1,7 +1,7 @@
 /**
  * Shared drawing helpers for card/compartment graph types (class, ER, state, use case, requirement, agent flow, C4,
- * architecture, block): omitted-part warnings, note nodes with dotted `#for` links, group-spec mapping, and alt-text
- * formatting. Kept separate from `graph.ts` so flowchart and board pages load zero extra bytes. Schema-free.
+ * architecture, block): omitted-part warnings, note nodes with dotted `#for` links, and group-spec mapping. Kept
+ * separate from `graph.ts` so flowchart and board pages load zero extra bytes. Schema-free.
  */
 import * as Problem from "../../Problem.ts"
 import type * as Kit from "./graph.ts"
@@ -58,15 +58,4 @@ export const addNotes = <N extends { readonly id: string; readonly text: string;
       })
     }
   }
-}
-
-/** Formats standard alt text: `<head> of <counts>` followed by up to four item names when non-empty. */
-export const describeList = (
-  title: string | undefined,
-  kind: string,
-  counts: string,
-  items: ReadonlyArray<{ readonly id: string; readonly label?: string | undefined }>
-): string => {
-  const first = items.slice(0, 4).map((x) => x.label ?? x.id).join("; ")
-  return `${title === undefined ? "A" : `${title}: a`} ${kind} of ${counts}${first ? `: ${first}` : ""}.`
 }

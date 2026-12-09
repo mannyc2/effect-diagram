@@ -25,11 +25,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import * as Dodge from "../../internal/kits/dodge.ts"
-import * as D from "../../internal/kits/draw.ts"
 import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
 import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -413,7 +411,7 @@ const closeBand = (R: Rail, b: Band) => {
 
 /** Who takes part: chips that wrap like words, a box's label before its chips. */
 const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) => {
-  const flow = Dodge.flowWrap(R.margin, R.v.at(), R.room - 2 * R.margin, 8, 8)
+  const flow = D.flowWrap(R.margin, R.v.at(), R.room - 2 * R.margin, 8, 8)
   const used = L.usedOf(model)
   const hidden = (q: L.Participant) => model.options?.hideUnused === true && !used.has(q.id)
   for (const q of people.filter(hidden)) {
@@ -615,9 +613,9 @@ export const describe = (model: Sequence): string => {
     .map((s) => `${name(s.from)} to ${name(s.to)}${s.text === undefined ? "" : `: ${s.text}`}`)
     .join("; ")
   const head = model.title === undefined ? "A sequence" : `${model.title}: a sequence`
-  const between = `${counted(names.length, "participant", "participants")} (${names.join(", ")})`
-  const among = `${counted(messages.length, "message", "messages")} between ${between}`
-  const within = blocks > 0 ? ` in ${counted(blocks, "block", "blocks")}` : ""
+  const between = `${D.counted(names.length, "participant", "participants")} (${names.join(", ")})`
+  const among = `${D.counted(messages.length, "message", "messages")} between ${between}`
+  const within = blocks > 0 ? ` in ${D.counted(blocks, "block", "blocks")}` : ""
   return `${head} of ${among}${within}${first === "" ? "" : `, starting: ${first}`}.`
 }
 

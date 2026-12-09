@@ -6,8 +6,7 @@ import type * as Diagram from "../../Diagram.ts"
 import * as Layout from "../../Layout.ts"
 import * as Problem from "../../Problem.ts"
 import * as Scene from "../../Scene.ts"
-import type { Keyed } from "./order.ts"
-import { targetsOf } from "./targets.ts"
+import { type Named, targetsOf } from "./targets.ts"
 
 /** Every rule `unhonored`, for a type whose placement is its meaning (`why`): none is dropped silently. */
 export const honorsNone = (
@@ -38,7 +37,7 @@ const toLocal = (tr: Scene.Matrix | undefined, d: readonly [number, number]): re
 
 /** `Nudge` after placement for self-placed types; every other rule `unhonored`, unmoved nudges `unmet`. */
 export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, options: {
-  readonly parts: Keyed
+  readonly parts: ReadonlyArray<Named>
   readonly ends?: ((mark: Scene.Mark) => readonly [string, string] | undefined) | undefined
   readonly fixed?: ((mark: Scene.Mark) => boolean) | undefined
 }): Drawn & { readonly problems: ReadonlyArray<Problem.Problem> } => {

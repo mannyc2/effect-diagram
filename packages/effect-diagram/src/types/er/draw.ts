@@ -15,9 +15,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted } from "../../kit/Draw.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"

@@ -23,10 +23,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
-import * as Dodge from "../../internal/kits/dodge.ts"
 import * as K from "../../internal/kits/order.ts"
 import * as Kernel from "../../Kernel.ts"
+import * as D from "../../kit/Draw.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
@@ -120,7 +119,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const { lanes, laneOf, arrows, later } = resolve(model)
   const [keys, lineOf] = [Part.keysOf(frames, { key: "frames", id: "id" }), (i: number) => `frames/${keys[i]}`]
   const far = arrows.filter(([a, b]) => b - a > 1)
-  const rail = Dodge.packLanes1D(far, 1)
+  const rail = D.packLanes1D(far, 1)
   const left = stacked && rail.count > 0 ? (rail.count + 1) * 2 * grid : 0
   const rest = room === undefined ? Infinity : room - 2 * (margin + px + grid) - left
   // Narrow, a lane steps its cards in three grid steps, the steps a third of the room at most, none if under a grid step.
@@ -274,9 +273,9 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
 export const describe = (model: EventModeling): string => {
   const head = model.title === undefined ? "An event model" : `${model.title}: an event model`
   const lanes = resolve(model).lanes.map((l) => l.name)
-  return `${head} of ${counted(model.frames.length, "frame", "frames")} in ${counted(lanes.length, "lane", "lanes")}${
-    lanes.length > 0 ? ` (${lanes.slice(0, 8).join(", ")})` : ""
-  }.`
+  return `${head} of ${D.counted(model.frames.length, "frame", "frames")} in ${
+    D.counted(lanes.length, "lane", "lanes")
+  }${lanes.length > 0 ? ` (${lanes.slice(0, 8).join(", ")})` : ""}.`
 }
 
 /**

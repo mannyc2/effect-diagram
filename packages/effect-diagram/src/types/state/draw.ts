@@ -15,9 +15,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
+import { counted, describeList } from "../../kit/Draw.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
@@ -30,7 +30,7 @@ const SHAPES: Readonly<Record<string, string>> = { start: "sm-circ", end: "fr-ci
 
 /** Alt text: the title, the counts, and the first states. */
 export const describe = (model: StateDiagram): string =>
-  Cards.describeList(
+  describeList(
     model.title,
     "state diagram",
     `${counted(model.states.length, "state", "states")} and ${

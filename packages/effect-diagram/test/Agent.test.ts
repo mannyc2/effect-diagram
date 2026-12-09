@@ -42,7 +42,9 @@ layer(live)("Agent", (it) => {
       expect(all._tag).toBe("Types")
       if (all._tag === "Types") {
         expect(all.types.map((t) => t.type)).toEqual(["flowchart", "pie"])
-        expect(all.advice).toBe(Agent.instructions)
+        // The loop to follow, then what this host can do: it draws PNGs, and has no Assets service.
+        expect(all.advice).toBe(`${Agent.instructions}\n\n${Agent.describeCapabilities(yield* Agent.capabilities)}`)
+        expect(all.advice).toMatch(/PNG drawing available\. Pictures by address unavailable: no Assets service/)
       }
       const need = yield* verbs.guide({ need: "the shares of our budget split by team" })
       expect(need._tag === "Types" && need.types[0]?.type).toBe("pie")

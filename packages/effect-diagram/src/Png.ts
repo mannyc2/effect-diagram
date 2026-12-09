@@ -99,7 +99,8 @@ const badScale = (scale: number): PngError | undefined =>
 /**
  * The scene as a PNG, its fonts embedded and its pictures read through `Assets` when the program has one, at `scale`
  * (2), on its `background`: the look's canvas (the scene's own without a look, white without either), nothing
- * (`"transparent"`), or a token or a CSS colour.
+ * (`"transparent"`), or a token or a CSS colour. A rasterizer is optional (PAT-03): a program without one fails with a
+ * `PngError` that names the layers to provide.
  */
 export const write: (
   scene: Scene.Scene,
@@ -109,12 +110,16 @@ export const write: (
     readonly look?: Look.Look | undefined
     readonly background?: "canvas" | "transparent" | (string & {}) | undefined
   }
-) => Effect.Effect<Uint8Array, PngError | Text.FontError, Rasterizer | Text.Fonts> = /*#__PURE__*/ Effect.fn(
+) => Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts> = /*#__PURE__*/ Effect.fn(
   "effect-diagram/Png/write"
 )(function*(scene, options) {
   const scale = options?.scale ?? 2
   const invalid = badScale(scale)
   if (invalid !== undefined) return yield* invalid
+  const rasterizer = yield* Effect.serviceOption(Rasterizer).pipe(
+    Effect.flatMap(Effect.fromOption),
+    Effect.mapError(() => new PngError({ reason: "no rasterizer: provide Png.layerWasm or Png.layerNative for PNGs" }))
+  )
   const scheme = options?.scheme === "dark" ? "dark" : "light"
   const background = options?.background ?? "canvas"
   const pictures = yield* Assets.pictures(scene)
@@ -124,7 +129,6 @@ export const write: (
     named.set(href, at)
     images.set(at, r.bytes)
   }
-  const rasterizer = yield* Rasterizer
   const rasterize = (svg: string) => rasterizer.rasterize(svg, images.size === 0 ? { scale } : { scale, images })
   const load = (href: string) => named.get(href)
   // Any other background is the SVG's own: a colour behind the marks, or none.

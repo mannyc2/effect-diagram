@@ -280,3 +280,29 @@ export const resolveAll = (hrefs: ReadonlyArray<string>): Effect.Effect<Readonly
     )
     return new Map(Array.flatten(found))
   })
+
+/** What `findAll` reads: each picture that resolves, and each address nothing resolves with why. */
+export interface Found {
+  readonly pictures: ReadonlyMap<string, Resolved>
+  readonly missing: ReadonlyMap<string, AssetError>
+}
+
+/**
+ * The pictures at `hrefs`, read as `resolveAll` reads them, and each address nothing resolves with why, both keyed by
+ * the address. Nothing is logged: the caller reports the misses (an agent's answer has a `missing-image` problem each).
+ * @stability unstable
+ */
+export const findAll: (hrefs: ReadonlyArray<string>) => Effect.Effect<Found> = /*#__PURE__*/ Effect.fn(
+  "effect-diagram/Assets/findAll"
+)(function*(hrefs) {
+  const resolve = Option.match(yield* Effect.serviceOption(Assets), { onNone: () => alone, onSome: (a) => a.resolve })
+  const tried = yield* Effect.forEach(
+    hrefs,
+    (href) => Effect.map(Effect.result(resolve(href)), (r) => [href, r] as const),
+    { concurrency: 8 }
+  )
+  return {
+    pictures: new Map(Array.flatMap(tried, ([href, r]) => (Result.isSuccess(r) ? [[href, r.success] as const] : []))),
+    missing: new Map(Array.flatMap(tried, ([href, r]) => (Result.isFailure(r) ? [[href, r.failure] as const] : [])))
+  }
+})

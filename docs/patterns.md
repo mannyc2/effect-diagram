@@ -11,7 +11,7 @@ phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule sti
 | ------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics (today); review                                      |
 | PAT-02 | The command's configuration is a file of layers, checked after it is built    | a CLI test (plan phase 5)                                                    |
-| PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | a manifest test (plan phase 5)                                               |
+| PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | the agent's tests (`Agent.capabilities`); the command's (plan phase 5)       |
 | PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset, per cleaned group (plan phases 3 to 5) |
 | PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                          |
 | PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal` (today); review                                    |
@@ -207,7 +207,7 @@ and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types,
 then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5), then `pie`, `xychart`, `radar`, `quadrant`,
 `sankey` and `venn` (phase 5e.6), then `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and
 `kanban` (phase 5e.7), then `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow`
-(phase 5e.8): every type.
+(phase 5e.8): every type. Of layer 5, `agent` has joined (phase 5f.1).
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 
@@ -219,7 +219,10 @@ traces and errors name it. A small internal helper MAY use `Effect.fnUntraced`. 
 
 ```ts
 export const write = /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(function*(scene, options) {
-  const rasterizer = yield* Rasterizer
+  const rasterizer = yield* Effect.serviceOption(Rasterizer).pipe(
+    Effect.flatMap(Effect.fromOption),
+    Effect.mapError(() => new PngError({ reason: "no rasterizer: provide Png.layerWasm or Png.layerNative for PNGs" }))
+  )
   // ...
 })
 ```

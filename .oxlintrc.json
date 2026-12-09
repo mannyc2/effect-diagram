@@ -188,11 +188,14 @@
         // the types, a family at a time: info, strips, maps (phase 5e.3); grid (5e.4); trees (5e.5); charts (5e.6); order
         // (5e.7); graphs (5e.8)
         "packages/effect-diagram/src/Types.ts",
-        "packages/effect-diagram/src/types/**/*.ts"
+        "packages/effect-diagram/src/types/**/*.ts",
+        // agent (phase 5f.1)
+        "packages/effect-diagram/src/Agent.ts",
+        "packages/effect-diagram/src/internal/agent/*.ts"
       ],
       "rules": {
         "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
-        // The library's cap, over the types' 65 above.
+        // The library's cap, repeated so no override between can raise it for the strict set.
         "complexity": ["error", { "max": 20 }],
         "effecttsgo/async-function": "error",
         "effecttsgo/crypto-random-uuid": "error",

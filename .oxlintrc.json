@@ -175,9 +175,10 @@
         // layout, track (phase 3.4)
         "packages/effect-diagram/src/{Layout,Track}.ts",
         "packages/effect-diagram/src/internal/layout/**/*.ts",
-        // render, motion (phase 3.5)
-        "packages/effect-diagram/src/{Svg,Png,Assets,Motion}.ts",
+        // render, motion (phase 3.5; Frames and internal/render, phase 4e)
+        "packages/effect-diagram/src/{Svg,Png,Frames,Assets,Motion}.ts",
         "packages/effect-diagram/src/internal/scene/{svg,svgDefs}.ts",
+        "packages/effect-diagram/src/internal/render/*.ts",
         "packages/effect-diagram/src/internal/motion/*.ts"
       ],
       "rules": {

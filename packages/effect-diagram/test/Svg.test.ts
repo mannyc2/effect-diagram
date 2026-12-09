@@ -340,3 +340,87 @@ describe("Svg.toCss and Svg.responsive", () => {
     expect(duplicateIds(resp)).toEqual([])
   })
 })
+
+describe("Svg.write for renderers (Frames)", () => {
+  const tinted = Scene.repaint({
+    ...Scene.overlay(Scene.empty(200, 100), [{
+      _tag: "Rect",
+      id: "a",
+      role: "node",
+      x: 10,
+      y: 10,
+      width: 50,
+      height: 30,
+      paint: { fill: "surface", stroke: "border" }
+    }]),
+    type: "t",
+    title: "t"
+  }, Look.standard)
+  const surface = tinted.palette["surface"]
+  const backing = (svg: string) => /<rect width="100%" height="100%"([^>]*)\/>/.exec(svg)?.[1]
+
+  it("lays the canvas behind the marks, nothing, a token or a CSS colour", () => {
+    expect(backing(Svg.write(tinted))).toMatch(/^ class="ed-/)
+    expect(backing(Svg.write(tinted, { background: "transparent" }))).toBeUndefined()
+    expect(backing(Svg.write(tinted, { background: "#123456", colorMode: "literal" }))).toBe(` fill="#123456"`)
+    expect(backing(Svg.write(tinted, { background: "surface", colorMode: "literal" }))).toBe(
+      ` fill="${surface?.light}"`
+    )
+    expect(backing(Svg.write(tinted, { background: "red\" onload=\"x", colorMode: "literal" }))).toBeUndefined()
+    expect(backing(Svg.write(tinted, { background: "url(//evil.example/x.svg)", colorMode: "literal" })))
+      .toBeUndefined()
+  })
+
+  it("writes colours as the scheme's values with colorMode literal, and reads no custom property", () => {
+    const light = Svg.write(tinted, { colorMode: "literal" })
+    expect(light).not.toContain("--ed-")
+    expect(light).toContain(`fill="${surface?.light}"`)
+    expect(light).toContain(`stroke="${tinted.palette["border"]?.light}"`)
+    const dark = Svg.write(tinted, { colorMode: "literal", scheme: "dark" })
+    expect(dark).toContain(`fill="${surface?.dark ?? surface?.light}"`)
+    // Each mark's look is the same as with variables: the same elements, the colours moved into attributes.
+    expect(Svg.write(tinted).match(/<rect/g)).toHaveLength(light.match(/<rect/g)?.length ?? 0)
+  })
+
+  it("writes a map's turn and scale to a millionth and its move to a hundredth of a px", () => {
+    const zoomed = Scene.overlay(Scene.empty(100, 100), [{
+      _tag: "Rect",
+      id: "z",
+      role: "node",
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      transform: [0.84389123, 0.000_000_4, -0.25, 0.84389123, 10.123456, 5.5]
+    }])
+    expect(Svg.write(zoomed)).toContain(`transform="matrix(0.843891 0 -0.25 0.843891 10.12 5.5)"`)
+  })
+
+  it("repeats a grain tile where it is given one, and computes the noise where it is not", () => {
+    const grainy: Scene.Scene = {
+      ...Scene.overlay(Scene.empty(100, 100), [{
+        _tag: "Rect",
+        id: "g",
+        role: "node",
+        x: 10,
+        y: 10,
+        width: 50,
+        height: 50,
+        paint: { fill: "#888", effect: "grain" }
+      }]),
+      defs: { effects: { grain: { _tag: "Grain", amount: 0.3, size: 2, seed: 7 } } }
+    }
+    const tile = "data:image/png;base64,iVBORw0KGgo="
+    expect(Svg.write(grainy)).toContain("<feTurbulence")
+    expect(Svg.write(grainy, { noise: () => undefined })).toContain("<feTurbulence")
+    const asked: Array<readonly [number, number]> = []
+    const tiled = Svg.write(grainy, { noise: (size, seed) => (asked.push([size, seed]), tile), idPrefix: "p-" })
+    expect(asked).toEqual([[2, 7]])
+    expect(tiled).not.toContain("<feTurbulence")
+    expect(tiled).toContain(`<image id="p-noise-0" href="${tile}" width="256" height="256"/>`)
+    expect(tiled).toMatch(/<feImage [^>]*href="#p-noise-0"/)
+    expect(tiled).toContain("<feTile")
+    // A tile that is not a picture's address is refused: the noise is computed.
+    expect(Svg.write(grainy, { noise: () => "javascript:alert(1)" })).toContain("<feTurbulence")
+  })
+})

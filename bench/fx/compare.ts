@@ -2,8 +2,12 @@
  * Every gradient, pattern, effect, clip and blend `Svg.write` draws (plan phase 4c), drawn by headless Chrome from
  * `Svg.write` and by resvg through `Png.write`, light and dark, and the live view (`DiagramView`) in Chrome: how far
  * resvg and the view are from Chrome's `Svg.write` per case, as the mean difference of a colour channel (0 to 255)
- * and the share of pixels apart by more than 24 in some channel. Each case's two pictures go to the out folder with an
+ * and the share of pixels apart by more than 24 in some channel. Each case's pictures go to the out folder with an
  * index.html showing them side by side, and the numbers to fx.json.
+ *
+ * And what a video draws (plan phase 4e): the case as `Frames` draws it (literal colours, grain repeated from a tile,
+ * a layer pasted from its sprite), apart from Chrome and from `Png.write`; and Chrome's `Svg.write` with literal
+ * colours, apart from its own with custom properties.
  *
  *   bun bench/fx/compare.ts [--out <dir>] [--chrome <path>] [--max <mean>]
  *
@@ -14,10 +18,12 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as EffectPath from "effect/Path"
 import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import { Html, HtmlServer } from "effect/ui/html"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
+import * as Frames from "../../packages/effect-diagram/src/Frames.ts"
 import * as Look from "../../packages/effect-diagram/src/Look.ts"
 import * as Png from "../../packages/effect-diagram/src/Png.ts"
 import * as Scene from "../../packages/effect-diagram/src/Scene.ts"
@@ -165,6 +171,14 @@ const host = Layer.merge(
 )
 const pngOf = (scene: Scene.Scene, scheme: "light" | "dark") =>
   Effect.runPromise(Png.write(scene, { scale: 1, scheme }).pipe(Effect.provide(host)))
+/** The case as a video's first frame: held for two frames, so that a layer rests and is pasted from its sprite. */
+const frameOf = (scene: Scene.Scene, scheme: "light" | "dark") =>
+  Effect.runPromise(
+    Effect.map(
+      Stream.runHead(Frames.stream({ duration: 40, at: () => scene }, { scheme, format: "png" })),
+      (first) => (first._tag === "Some" ? first.value.data : new Uint8Array())
+    ).pipe(Effect.provide(host))
+  )
 const wasm = await import("@resvg/resvg-wasm")
 await wasm.initWasm(fs.readFileSync(path.join(ROOT, "node_modules/@resvg/resvg-wasm/index_bg.wasm"))).catch(
   (e: unknown) => {
@@ -219,10 +233,12 @@ const browser = await puppeteer.launch({
 })
 fs.mkdirSync(OUT, { recursive: true })
 type Apart = ReturnType<typeof apart>
-const rows: Array<{ name: string; scheme: string; resvg: Apart; view: Apart }> = []
+const rows: Array<
+  { name: string; scheme: string; resvg: Apart; view: Apart; frames: Apart; same: Apart; literal: Apart }
+> = []
 try {
   // The view is HTML, written into a page of its own: an SVG document takes no HTML.
-  const [page, viewPage] = [await browser.newPage(), await browser.newPage()]
+  const [page, viewPage, literalPage] = [await browser.newPage(), await browser.newPage(), await browser.newPage()]
   const shoot = (p: typeof page) => p.screenshot({ type: "png", clip: { x: 0, y: 0, width: W, height: H } })
   for (const c of cases) {
     const scene = sceneOf(c)
@@ -233,13 +249,28 @@ try {
       await viewPage.setContent(`<!doctype html><body style="margin:0">${await viewOf(scene, scheme)}</body>`)
       const viewed = await shoot(viewPage)
       const theirs = await pngOf(scene, scheme)
+      const framed = await frameOf(scene, scheme)
+      const literal = Svg.write(scene, { scheme, colorMode: "literal" })
+      await literalPage.goto(`data:image/svg+xml;base64,${Buffer.from(literal).toString("base64")}`, {
+        waitUntil: "load"
+      })
+      const literalShot = await shoot(literalPage)
       const stem = path.join(OUT, `${c.name}.${scheme}`)
       fs.writeFileSync(`${stem}.svg`, svg)
       fs.writeFileSync(`${stem}.chrome.png`, shot)
       fs.writeFileSync(`${stem}.view.png`, viewed)
       fs.writeFileSync(`${stem}.resvg.png`, theirs)
+      fs.writeFileSync(`${stem}.frames.png`, framed)
       const ours = rgbaOf(shot)
-      rows.push({ name: c.name, scheme, resvg: apart(ours, rgbaOf(theirs)), view: apart(ours, rgbaOf(viewed)) })
+      rows.push({
+        name: c.name,
+        scheme,
+        resvg: apart(ours, rgbaOf(theirs)),
+        view: apart(ours, rgbaOf(viewed)),
+        frames: apart(ours, rgbaOf(framed)),
+        same: apart(rgbaOf(theirs), rgbaOf(framed)),
+        literal: apart(ours, rgbaOf(literalShot))
+      })
     }
   }
 } finally {
@@ -252,21 +283,32 @@ const pct = (v: number) => `${(v * 100).toFixed(1)}%`
 const worst = (r: (typeof rows)[number]) => Math.max(r.resvg.mean, r.view.mean)
 const sorted = rows.toSorted((a, b) => worst(b) - worst(a))
 const both = (a: Apart) => `${a.mean.toFixed(2).padStart(6)} ${pct(a.far).padStart(7)}`
-console.log(`${"".padEnd(29)} ${"resvg".padEnd(14)} view (DiagramView)`)
+const head = (k: string) => k.padEnd(14)
 console.log(
-  `${"case".padEnd(22)} ${"scheme".padEnd(6)} ${"mean".padStart(6)} ${"> 24".padStart(7)} ${"mean".padStart(6)} ${
-    "> 24".padStart(7)
-  }`
+  `${"".padEnd(29)} ${head("resvg")} ${head("view")} ${head("frames")} ${head("frames/resvg")} literal (Chrome)`
 )
-for (const r of sorted) console.log(`${r.name.padEnd(22)} ${r.scheme.padEnd(6)} ${both(r.resvg)} ${both(r.view)}`)
-const mean = (k: "resvg" | "view") => (rows.reduce((s, r) => s + r[k].mean, 0) / rows.length).toFixed(2)
-console.log(`\n${rows.length} drawings, mean ${mean("resvg")} to resvg, ${mean("view")} to the view; written to ${OUT}`)
+const cols = `${"mean".padStart(6)} ${"> 24".padStart(7)}`
+console.log(`${"case".padEnd(22)} ${"scheme".padEnd(6)} ${cols} ${cols} ${cols} ${cols} ${cols}`)
+for (const r of sorted) {
+  console.log(
+    `${r.name.padEnd(22)} ${r.scheme.padEnd(6)} ${both(r.resvg)} ${both(r.view)} ${both(r.frames)} ${both(r.same)} ${
+      both(r.literal)
+    }`
+  )
+}
+const mean = (k: "resvg" | "view" | "frames" | "same" | "literal") =>
+  (rows.reduce((s, r) => s + r[k].mean, 0) / rows.length).toFixed(2)
+console.log(
+  `\n${rows.length} drawings, mean ${mean("resvg")} to resvg, ${mean("view")} to the view, ${
+    mean("frames")
+  } to Frames (${mean("same")} from resvg), ${mean("literal")} to literal colours; written to ${OUT}`
+)
 fs.writeFileSync(path.join(OUT, "fx.json"), JSON.stringify({ chrome: CHROME, rows: sorted }, null, 2))
 const cell = (r: (typeof rows)[number]) => {
   const stem = `${r.name}.${r.scheme}`
   return `<figure><figcaption>${stem}: ${r.resvg.mean.toFixed(2)} resvg, ${r.view.mean.toFixed(2)} view</figcaption>`
     + `<img src="${stem}.chrome.png" title="Chrome"><img src="${stem}.resvg.png" title="resvg">`
-    + `<img src="${stem}.view.png" title="DiagramView in Chrome"></figure>`
+    + `<img src="${stem}.view.png" title="DiagramView in Chrome"><img src="${stem}.frames.png" title="Frames"></figure>`
 }
 fs.writeFileSync(
   path.join(OUT, "index.html"),

@@ -24,6 +24,8 @@ dist/FontFiles.d.ts
 dist/FontFiles.js
 dist/Frame.d.ts
 dist/Frame.js
+dist/Frames.d.ts
+dist/Frames.js
 dist/Grammar.d.ts
 dist/Grammar.js
 dist/GraphView.d.ts
@@ -220,6 +222,16 @@ dist/internal/motion/timeline.d.ts
 dist/internal/motion/timeline.js
 dist/internal/motion/tween.d.ts
 dist/internal/motion/tween.js
+dist/internal/render/layers.d.ts
+dist/internal/render/layers.js
+dist/internal/render/png.d.ts
+dist/internal/render/png.js
+dist/internal/render/pool.d.ts
+dist/internal/render/pool.js
+dist/internal/render/resvg.d.ts
+dist/internal/render/resvg.js
+dist/internal/render/worker.d.ts
+dist/internal/render/worker.js
 dist/internal/run/cuts.d.ts
 dist/internal/run/cuts.js
 dist/internal/run/diagramTypes.d.ts

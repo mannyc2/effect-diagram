@@ -44,7 +44,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
     /^(Scene\.ts|Look\.ts|Color\.ts|Frame\.ts|internal\/scene\/(scene|sceneTypes|outline|hit|lint|space|image|defs)\.ts|internal\/look\/[^/]+)$/
   ],
   ["layout", /^(Layout\.ts|Track\.ts|internal\/layout\/.+)$/],
-  ["render", /^(Svg\.ts|Png\.ts|Assets\.ts|internal\/scene\/(svg|svgDefs)\.ts)$/],
+  ["render", /^(Svg\.ts|Png\.ts|Frames\.ts|Assets\.ts|internal\/scene\/(svg|svgDefs)\.ts|internal\/render\/[^/]+)$/],
   ["motion", /^(Motion\.ts|internal\/motion\/[^/]+)$/],
   ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
   ["types", /^(Types\.ts|types\/.+)$/],

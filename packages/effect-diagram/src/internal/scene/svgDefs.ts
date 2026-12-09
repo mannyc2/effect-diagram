@@ -26,6 +26,8 @@ export interface Colour {
 export interface DefNode {
   readonly tag: string
   readonly attrs: Readonly<Record<string, string | undefined>>
+  /** Attributes that name another definition, written as they are: the id named holds the drawing's prefix. */
+  readonly refs?: Readonly<Record<string, string>> | undefined
   readonly colour?: Colour | undefined
   readonly children?: ReadonlyArray<DefNode> | undefined
 }
@@ -231,20 +233,72 @@ const glow = (out: Array<DefNode>, e: Scene.Glow, cur: string, at: string): stri
 }
 
 /**
+ * A tile of the noise grain of `size` and `seed` draws, `TILE` px square and seamless, as the address of the image a
+ * filter repeats (`#id`); none to compute the noise in the filter (`feTurbulence`). A renderer that draws many frames
+ * makes each tile once (`Frames`).
+ */
+export type Noise = (size: number, seed: number) => string | undefined
+
+/** A noise tile's side, in the space of what grain falls on. */
+export const TILE = 256
+
+/**
+ * The tile `Noise` names for grain of `size` and `seed`, as SVG to draw once: the noise the filter would compute,
+ * stitched so that its edges meet when it repeats.
+ */
+export const noiseTile = (size: number, seed: number): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}"><filter id="t" x="0" y="0" width="1" ` +
+  `height="1" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="${
+    fine(0.65 / size)
+  }" numOctaves="2" seed="${num(seed)}" stitchTiles="stitch"/></filter><rect width="${TILE}" height="${TILE}" ` +
+  `filter="url(#t)"/></svg>`
+
+/** Where a filter's region starts, in the space of what it draws: a noise tile is laid on the grid at or before it. */
+interface Corner {
+  readonly x: number
+  readonly y: number
+}
+
+/** The noise grain reads: computed, or a tile repeated from the `TILE` grid at or before the filter's corner. */
+const noiseOf = (out: Array<DefNode>, e: Scene.Grain, at: string, corner: Corner, noise: Noise | undefined): void => {
+  const tile = noise?.(e.size ?? 1, e.seed ?? 0)
+  if (tile === undefined) {
+    out.push(node("feTurbulence", {
+      type: "fractalNoise",
+      baseFrequency: fine(0.65 / (e.size ?? 1)),
+      numOctaves: "2",
+      seed: e.seed === undefined ? undefined : `${e.seed}`,
+      result: `${at}n`
+    }))
+    return
+  }
+  const [x, y] = [Math.floor(corner.x / TILE) * TILE, Math.floor(corner.y / TILE) * TILE]
+  out.push(
+    {
+      tag: "feImage",
+      attrs: { x: num(x), y: num(y), width: `${TILE}`, height: `${TILE}`, result: `${at}t` },
+      refs: { href: tile }
+    },
+    node("feTile", { in: `${at}t`, result: `${at}n` })
+  )
+}
+
+/**
  * Noise as fine as `size`, kept where `cur` is drawn: specks where its alpha runs high, in `color` up to `amount` and
  * over `cur` (soft light and overlay leave white as it is, so paper takes specks); or, with no colour, all of it at
  * `amount`, mixed over `cur` as soft light.
  */
-const grain = (out: Array<DefNode>, e: Scene.Grain, cur: string, at: string): string => {
+const grain = (
+  out: Array<DefNode>,
+  e: Scene.Grain,
+  cur: string,
+  at: string,
+  corner: Corner,
+  tiles: Noise | undefined
+): string => {
   if (e.amount <= 0) return cur
   const noise = e.monochrome === true && e.color === undefined ? `${at}m` : `${at}n`
-  out.push(node("feTurbulence", {
-    type: "fractalNoise",
-    baseFrequency: fine(0.65 / (e.size ?? 1)),
-    numOctaves: "2",
-    seed: e.seed === undefined ? undefined : `${e.seed}`,
-    result: `${at}n`
-  }))
+  noiseOf(out, e, at, corner, tiles)
   if (e.color !== undefined) {
     out.push(
       node("feComponentTransfer", { in: noise, result: `${at}a` }, [
@@ -271,7 +325,14 @@ const grain = (out: Array<DefNode>, e: Scene.Grain, cur: string, at: string): st
 }
 
 /** One effect's primitives, reading `cur`; the name of what it draws, `cur` itself when it draws nothing. */
-const lower = (out: Array<DefNode>, e: Scene.EffectDef, cur: string, at: string): string => {
+const lower = (
+  out: Array<DefNode>,
+  e: Scene.EffectDef,
+  cur: string,
+  at: string,
+  corner: Corner,
+  noise: Noise | undefined
+): string => {
   switch (e._tag) {
     case "Shadow":
       out.push(merged([shadowOf(out, e, cur, at), cur], at))
@@ -285,7 +346,7 @@ const lower = (out: Array<DefNode>, e: Scene.EffectDef, cur: string, at: string)
       out.push(node("feGaussianBlur", { in: cur, stdDeviation: num(e.radius), result: at }))
       return at
     case "Grain":
-      return grain(out, e, cur, at)
+      return grain(out, e, cur, at, corner, noise)
     default:
       return e satisfies never
   }
@@ -296,18 +357,20 @@ const up = (v: number): number => Math.ceil(v * 100) / 100
 
 /**
  * The filter for effects on what an element draws in `box` (in the element's space), its lines `stroke` wide; none
- * when the effects draw nothing.
+ * when the effects draw nothing. Grain repeats `noise`'s tile when it gives one.
  */
 export const filterNode = (
   effects: ReadonlyArray<Scene.EffectDef>,
   box: Scene.Box,
-  stroke: number
+  stroke: number,
+  noise?: Noise
 ): DefNode | undefined => {
   const out: Array<DefNode> = []
-  let cur = "SourceGraphic"
-  for (const [i, e] of effects.entries()) cur = lower(out, e, cur, `e${i}`)
-  if (out.length === 0) return undefined
   const pad = reach(effects) + stroke / 2 + 1
+  const corner = { x: box.x - pad, y: box.y - pad }
+  let cur = "SourceGraphic"
+  for (const [i, e] of effects.entries()) cur = lower(out, e, cur, `e${i}`, corner, noise)
+  if (out.length === 0) return undefined
   const [w, h] = [box.width, box.height]
   const region = w >= 1 && h >= 1
     ? { x: num(-up(pad / w)), y: num(-up(pad / h)), width: num(1 + 2 * up(pad / w)), height: num(1 + 2 * up(pad / h)) }
@@ -347,6 +410,8 @@ export const writeNode = (n: DefNode, paint: (c: Colour) => string, id?: string)
     const v = n.attrs[k]
     if (v !== undefined) out += ` ${k}="${xml(v)}"`
   }
+  // A reference is written as it is: escaping would drop the prefix's placeholder from the id it names.
+  for (const k in n.refs) out += ` ${k}="${n.refs[k]}"`
   if (n.colour !== undefined) out += paint(n.colour)
   if (n.children === undefined || n.children.length === 0) return `${out}/>`
   out += ">"

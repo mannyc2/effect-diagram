@@ -1,5 +1,5 @@
 /** Png: a scene through resvg in WASM, on the look's canvas, its text in the default face, within 8,000 px. */
-import { expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
 import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
@@ -10,7 +10,8 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as fs from "node:fs"
-import { isPng, rasterizer, sizeOf } from "./host.ts"
+import { stored } from "../src/internal/render/png.ts"
+import { files, isPng, rasterizer, sizeOf } from "./host.ts"
 
 const label: Scene.Mark = {
   _tag: "Text",
@@ -39,7 +40,111 @@ const handed = (scheme: "light" | "dark", look?: Look.Look) =>
     return seen[0] ?? ""
   })
 
+/** A frame through a session of the program's rasterizer, with pictures only it draws. */
+const framed = (svg: string, options: Png.SessionOptions, images?: ReadonlyMap<string, Uint8Array>) =>
+  Effect.scoped(Effect.gen(function*() {
+    const open = (yield* Png.Rasterizer).session
+    if (open === undefined) return yield* Effect.die("the rasterizer opens no sessions")
+    return yield* (yield* open(options)).render(svg, images)
+  }))
+
+/** An address the frames name a picture by, which they cannot load themselves. */
+const AT = "https://effect-diagram.invalid/0"
+
+/** A picture's pixels, drawn through a session at its own size: straight-alpha RGBA. */
+const pixels = (png: Uint8Array) => {
+  const [w, h] = sizeOf(png)
+  return framed(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image href="${AT}" width="${w}" height="${h}"/></svg>`,
+    { scale: 1, format: "rgba" },
+    new Map([[AT, png]])
+  )
+}
+
+/** The largest difference between two pictures' channels. */
+const apart = (a: Uint8Array, b: Uint8Array): number => {
+  expect(a.length).toBe(b.length)
+  let most = 0
+  for (const [i, v] of a.entries()) most = Math.max(most, Math.abs(v - (b[i] ?? 0)))
+  return most
+}
+
+/** A drawing of what resvg draws differently with care: lines at fractional places, a blur, text and an alpha edge. */
+const busy = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><defs><filter id="s"><feGaussianBlur ` +
+  `stdDeviation="3"/></filter></defs><rect x="10.3" y="8.6" width="50" height="40" rx="6" fill="#3a7" ` +
+  `filter="url(#s)"/><circle cx="80.5" cy="40.25" r="22" fill="#e63" fill-opacity="0.6"/><path d="M5 70 C40 ` +
+  `50 80 90 115 60" stroke="#123" stroke-width="2.5" fill="none"/><text x="12" y="74" font-size="11">Frames</text></svg>`
+
 layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
+  it.effect("lays the drawing on the canvas, on nothing, or on a colour (`background`)", () =>
+    Effect.gen(function*() {
+      const back = (svg: string) => /<rect width="100%" height="100%"[^>]*\/>/.exec(svg)?.[0]
+      const seen: Array<string> = []
+      const fake = Layer.succeed(Png.Rasterizer, {
+        rasterize: (svg) => Effect.sync(() => (seen.push(svg), new Uint8Array()))
+      })
+      for (const background of ["transparent", "#123456", "canvas"]) {
+        yield* Png.write(scene(200, 100), { background }).pipe(Effect.provide(fake))
+      }
+      expect(back(seen[0] ?? "")).toBeUndefined()
+      expect(back(seen[1] ?? "")).toBeDefined()
+      expect(seen[1]).toContain("#123456")
+      expect(back(seen[2] ?? "")).toContain(`fill="${Look.standard.light.canvas}"`)
+      // Drawn: nothing behind the marks is clear, a colour is that colour.
+      const clear = yield* pixels(yield* Png.write(scene(20, 10), { scale: 1, background: "transparent" }))
+      expect(clear.data[3]).toBe(0)
+      const tinted = yield* pixels(yield* Png.write(scene(20, 10), { scale: 1, background: "#123456" }))
+      expect([...tinted.data.subarray(0, 4)]).toEqual([0x12, 0x34, 0x56, 255])
+    }))
+
+  it.effect("opens sessions that draw frames as straight-alpha RGBA or as PNG", () =>
+    Effect.gen(function*() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"><rect width="2" height="2" ` +
+        `fill="#ff0000" fill-opacity="0.5"/></svg>`
+      const rgba = yield* framed(svg, { scale: 1, format: "rgba" })
+      expect([rgba.width, rgba.height, rgba.data.length]).toEqual([4, 2, 32])
+      // Straight alpha: half-covered red is still full red, at half alpha; the right half is clear.
+      expect(rgba.data[0]).toBe(255)
+      expect(Math.abs((rgba.data[3] ?? 0) - 128)).toBeLessThanOrEqual(1)
+      expect([...rgba.data.subarray(8, 12)]).toEqual([0, 0, 0, 0])
+      const png = yield* framed(svg, { scale: 2, format: "png" })
+      expect(isPng(png.data)).toBe(true)
+      expect([png.width, png.height]).toEqual([8, 4])
+      expect(sizeOf(png.data)).toEqual([8, 4])
+      const err = yield* Effect.flip(framed(svg, { scale: 0, format: "rgba" }))
+      expect(err.reason).toContain("scale")
+    }))
+
+  it.effect("hands every frame the session's pictures, and a frame's own pictures to that frame alone", () =>
+    Effect.gen(function*() {
+      const red = yield* Png.Rasterizer.use((r) =>
+        r.rasterize(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="#f00"/></svg>`,
+          { scale: 1 }
+        )
+      )
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><image href="${AT}" width="2" ` +
+        `height="2"/></svg>`
+      const given = yield* framed(svg, { scale: 1, format: "rgba", images: new Map([[AT, red]]) })
+      expect([...given.data.subarray(0, 4)]).toEqual([255, 0, 0, 255])
+      const own = yield* framed(svg, { scale: 1, format: "rgba" }, new Map([[AT, red]]))
+      expect(own.data).toEqual(given.data)
+      const none = yield* framed(svg, { scale: 1, format: "rgba" })
+      expect(none.data[3]).toBe(0)
+    }))
+
+  it.effect("reads a stored PNG back as the pixels it was made from, across deflate's blocks", () =>
+    Effect.gen(function*() {
+      for (const [w, h] of [[1, 1], [3, 2], [200, 100]] as const) {
+        const rgba = new Uint8Array(w * h * 4)
+        // Opaque pixels only: a clear one keeps no colour once drawn.
+        for (let i = 0; i < rgba.length; i++) rgba[i] = i % 4 === 3 ? 255 : (i * 37 + (i >> 9)) % 256
+        const png = stored(w, h, rgba)
+        expect(isPng(png)).toBe(true)
+        expect(sizeOf(png)).toEqual([w, h])
+        expect((yield* pixels(png)).data).toEqual(rgba)
+      }
+    }))
   it.effect("draws at twice the scene's size by default, at `scale` otherwise", () =>
     Effect.gen(function*() {
       const two = yield* Png.write(scene(200, 100))
@@ -134,4 +239,45 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
         expect(isPng(second)).toBe(true)
       }).pipe(Effect.provide(flakyLayer))
     }))
+})
+
+const local = Layer.merge(files, Path.layer)
+
+describe("Png sessions on other engines", () => {
+  /** Frames of `busy` through a session of `engine`, `n` at once, each at a different scale. */
+  const drawn = (engine: Layer.Layer<Png.Rasterizer, Png.PngError>, n: number) =>
+    Effect.scoped(Effect.gen(function*() {
+      const open = (yield* Png.Rasterizer).session
+      if (open === undefined) return yield* Effect.die("the rasterizer opens no sessions")
+      const session = yield* open({ scale: 2, format: "rgba" })
+      return yield* Effect.forEach(Array.from({ length: n }, (_, i) => i), (i) =>
+        session.render(busy.replace(`x="10.3"`, `x="${10.3 + i}"`)), { concurrency: "unbounded" })
+    })).pipe(Effect.provide(engine))
+
+  it.effect(
+    "draws on worker threads (layerWasmPool) the frames layerWasm draws in place, where there are Web Workers",
+    () =>
+      Effect.gen(function*() {
+        const pooled = Png.layerWasmPool({ size: 2 }).pipe(Layer.provide(local))
+        // Node has no Web Workers (the tests run there by default): its sessions say so.
+        if (typeof Worker === "undefined") {
+          const err = yield* Effect.flip(drawn(pooled, 1))
+          expect(err.reason).toContain("layerWasmPool needs Web Workers")
+          return
+        }
+        const [pool, wasm] = [yield* drawn(pooled, 6), yield* drawn(rasterizer, 6)]
+        expect(pool.map((f) => [f.width, f.height])).toEqual(Array.from({ length: 6 }, () => [240, 160]))
+        for (const [i, frame] of pool.entries()) expect(frame.data).toEqual(wasm[i]?.data)
+      }),
+    30_000
+  )
+
+  it.effect("draws natively (layerNative) what WASM draws, within a level", () =>
+    Effect.gen(function*() {
+      const [native, wasm] = [yield* drawn(Png.layerNative.pipe(Layer.provide(local)), 2), yield* drawn(rasterizer, 2)]
+      for (const [i, frame] of native.entries()) {
+        expect([frame.width, frame.height]).toEqual([240, 160])
+        expect(apart(frame.data, wasm[i]?.data ?? new Uint8Array())).toBeLessThanOrEqual(1)
+      }
+    }), 30_000)
 })

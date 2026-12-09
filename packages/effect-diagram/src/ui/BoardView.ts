@@ -184,7 +184,7 @@ const paintsOf = (scene: Scene.Scene, scheme: Look.Scheme): Paints => {
 
 /** A definition as an element, its colours inline. */
 const defElement = <Msg>(h: Html.H<Msg>, p: Paints, n: DefNode, id?: string): View.ContainerBuilder<Msg> =>
-  h.el(n.tag).attrs({ ...n.attrs, id, style: n.colour === undefined ? undefined : colourStyle(p, n.colour) })
+  h.el(n.tag).attrs({ ...n.attrs, ...n.refs, id, style: n.colour === undefined ? undefined : colourStyle(p, n.colour) })
     .children((n.children ?? []).map((c) => defElement(h, p, c)))
 
 /** What is drawn, inside its filter and its blend when it takes either. */

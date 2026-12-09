@@ -256,8 +256,14 @@ const NONE: ReadonlyMap<string, Resolved> = /*#__PURE__*/ new Map()
  * those nothing resolves left out with a warning (they draw as placeholders). Raster data URLs need no service.
  */
 export const pictures = (scene: Scene.Scene): Effect.Effect<ReadonlyMap<string, Resolved>> =>
+  resolveAll(Array.dedupe(Array.flatMap(scene.marks, (m) => (m._tag === "Image" ? [m.href] : []))))
+
+/**
+ * The pictures at `hrefs`, as `pictures` reads a scene's: through the program's `Assets` when it has one, those
+ * nothing resolves left out with a warning. `Frames` reads every picture of a video's frames this way, once.
+ */
+export const resolveAll = (hrefs: ReadonlyArray<string>): Effect.Effect<ReadonlyMap<string, Resolved>> =>
   Effect.gen(function*() {
-    const hrefs = Array.dedupe(Array.flatMap(scene.marks, (m) => (m._tag === "Image" ? [m.href] : [])))
     if (hrefs.length === 0) return NONE
     const assets = yield* Effect.serviceOption(Assets)
     const resolve = Option.isSome(assets) ? assets.value.resolve : alone

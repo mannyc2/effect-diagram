@@ -51,7 +51,8 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Scene`         | what every type draws to: a flat list of marks with ids, roles and part keys, groups that move as one, a camera                   |
 | `effect-diagram/Frame`         | fixed frames for video and posts: reel, video, square and og sizes, and the safe box text stays in                                |
 | `effect-diagram/Svg`           | SVG from a scene, the look's palette as CSS custom properties                                                                     |
-| `effect-diagram/Png`           | PNG from a scene through a `Rasterizer` service; `layerWasm` with `@resvg/resvg-wasm`                                             |
+| `effect-diagram/Png`           | PNG from a scene through a `Rasterizer`: `layerWasm`, `layerWasmPool` (on workers), `layerNative`; sessions for video             |
+| `effect-diagram/Frames`        | a timeline's frames as raw RGBA or PNG: pictures, faces and grain set up once, layers drawn once and pasted                       |
 | `effect-diagram/Assets`        | pictures for the writers that carry them: an `Assets` service from files (`layerFiles`) or memory (`layerMemory`)                 |
 | `effect-diagram/Text`          | fonts, measuring and wrapping: `layerBuiltin`, `layerTables`, `layerCanvas`                                                       |
 | `effect-diagram/FontFiles`     | a host's font files read with `FileSystem`, for measuring and for embedding                                                       |

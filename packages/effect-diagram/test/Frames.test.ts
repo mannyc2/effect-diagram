@@ -1,0 +1,350 @@
+/**
+ * Frames: a timeline drawn frame by frame through one session, what every frame needs set up once, a frame that
+ * repeats the one before not drawn again, and layers (top-level groups with effects or pictures) drawn once and pasted.
+ */
+import { describe, expect, it, layer } from "@effect/vitest"
+import * as Frames from "effect-diagram/Frames"
+import * as Png from "effect-diagram/Png"
+import * as Scene from "effect-diagram/Scene"
+import * as Svg from "effect-diagram/Svg"
+import * as Text from "effect-diagram/Text"
+import * as Effect from "effect/Effect"
+import * as Base64 from "effect/encoding/Base64"
+import * as Layer from "effect/Layer"
+import * as Stream from "effect/Stream"
+import * as Layers from "../src/internal/render/layers.ts"
+import { isPng, rasterizer, sizeOf } from "./host.ts"
+
+const SHADOW: Scene.EffectDef = { _tag: "Shadow", dx: 0, dy: 4, blur: 6, color: "#000", opacity: 0.5 }
+const PASTES = "effect-diagram:pastes"
+
+interface Card {
+  /** How far the camera has moved left, in px. */
+  readonly pan?: number
+  /** The card group's own settings, over a shadow on the group. */
+  readonly card?: Partial<Scene.Group>
+  /** The shadow on the paper instead of the group: the group then leaves its map and fade to the paste. */
+  readonly loose?: boolean
+  /** A mark in no group drawn between the card's two. */
+  readonly split?: boolean
+  /** The photo's blend. */
+  readonly blend?: Scene.BlendMode
+}
+
+/** A 200 by 120 canvas: a backdrop, and a card (paper and a photo) that casts a shadow. */
+const card = (o: Card = {}): Scene.Scene => {
+  const paper: Scene.Mark = {
+    _tag: "Rect",
+    id: "paper",
+    role: "node",
+    group: "card",
+    x: 40,
+    y: 30,
+    width: 80,
+    height: 60,
+    radius: 6,
+    paint: { fill: "#fff", stroke: "#333", strokeWidth: 2, ...(o.loose === true && { effect: "shadow" }) }
+  }
+  const photo: Scene.Mark = {
+    _tag: "Rect",
+    id: "photo",
+    role: "node",
+    group: "card",
+    x: 48,
+    y: 38,
+    width: 64,
+    height: 36,
+    paint: { fill: "#4a7", ...(o.blend !== undefined && { blend: o.blend }) }
+  }
+  const back: Scene.Mark = {
+    _tag: "Rect",
+    id: "back",
+    role: "node",
+    x: -400,
+    y: 0,
+    width: 1000,
+    height: 120,
+    paint: { fill: "#f4f1ea" }
+  }
+  return {
+    ...Scene.empty(200, 120),
+    type: "test",
+    title: "t",
+    marks: o.split === true ? [paper, back, photo] : [back, paper, photo],
+    groups: [{ id: "card", ...(o.loose !== true && { effect: "shadow" }), ...o.card }],
+    defs: { effects: { shadow: SHADOW } },
+    ...(o.pan !== undefined && { camera: [1, 0, 0, 1, -o.pan, 0] })
+  }
+}
+
+const write = (s: Scene.Scene) =>
+  Svg.write(s, { colorMode: "literal", font: "none", background: "transparent", idPrefix: "f-" })
+
+/** Each frame's plan, as `Frames` plans them: each read in order, then planned with the frames beside it. */
+const planned = (frames: ReadonlyArray<Scene.Scene>, reuse: Layers.Reuse = "moving") => {
+  const p = Layers.planner({ scale: 1, reuse, write })
+  const read = frames.map((s) => p.read(s))
+  return frames.map((s, i) => p.plan(s, read[i] ?? [], read[i - 1], read[i + 1]))
+}
+
+const pastesIn = (s: Scene.Scene) => s.marks.filter((m) => m.group === PASTES)
+const hrefOf = (m: Scene.Mark | undefined) => (m?._tag === "Image" ? m.href : undefined)
+
+describe("Frames' layers", () => {
+  it("reads a top-level group drawn in one run that holds effects or pictures as a layer", () => {
+    const p = Layers.planner({ scale: 1, reuse: "moving", write })
+    const [one, ...more] = p.read(card())
+    expect(more).toEqual([])
+    expect([one?.id, one?.first, one?.count, one?.opacity]).toEqual(["card", 1, 2, 1])
+    // Neither effects nor pictures: nothing that costs to draw again.
+    expect(p.read({ ...card(), groups: [{ id: "card" }] })).toEqual([])
+    // A picture pays for itself, where it covers most of the group.
+    const pictured = card({ loose: true })
+    const marks = pictured.marks.map((m): Scene.Mark =>
+      m.id === "photo" && m._tag === "Rect"
+        ? { ...m, _tag: "Image", x: 40, y: 30, width: 80, height: 60, href: "https://example.invalid/p.png" }
+        : { ...m, paint: { ...m.paint, effect: undefined } }
+    )
+    expect(p.read({ ...pictured, marks }).map((l) => l.id)).toEqual(["card"])
+  })
+
+  it("leaves out a group drawn in two runs, and one whose blends fall outside its effects", () => {
+    const p = Layers.planner({ scale: 1, reuse: "moving", write })
+    expect(p.read(card({ split: true }))).toEqual([])
+    // The group's shadow takes what it holds first: a blend inside it mixes there.
+    expect(p.read(card({ blend: "multiply" }))).toHaveLength(1)
+    // Without it, the photo mixes with the backdrop, which a sprite doesn't hold.
+    expect(p.read(card({ loose: true, blend: "multiply" }))).toEqual([])
+  })
+
+  it("leaves out a group whose effects cover little of it", () => {
+    const p = Layers.planner({ scale: 1, reuse: "moving", write })
+    const sparse = card({ loose: true })
+    const sheet: Scene.Mark = {
+      _tag: "Rect",
+      id: "sheet",
+      role: "node",
+      group: "card",
+      x: -500,
+      y: -500,
+      width: 1200,
+      height: 1200,
+      paint: { fill: "#eee" }
+    }
+    expect(p.read({ ...sparse, marks: [...sparse.marks, sheet] })).toEqual([])
+  })
+
+  it("pastes a layer the camera pans over by whole pixels in place, from one sprite drawn once", () => {
+    const plans = planned([0, 1, 2, 3].map((pan) => card({ pan })))
+    const fresh = plans.flatMap((p) => p.fresh)
+    expect(fresh).toHaveLength(1)
+    const pastes = plans.map((p) => pastesIn(p.scene))
+    expect(pastes.map((m) => m.length)).toEqual([1, 1, 1, 1])
+    expect(pastes.map((m) => hrefOf(m[0]))).toEqual(Array.from({ length: 4 }, () => fresh[0]?.address))
+    expect(pastes.map((m) => m[0]?.transform)).toEqual([undefined, undefined, undefined, undefined])
+    const xs = pastes.map((m) => (m[0]?._tag === "Image" ? m[0].x : NaN))
+    expect(xs.map((x) => x - (xs[0] ?? 0))).toEqual([0, -1, -2, -3])
+    // The card's marks are gone from each frame: its paste draws them.
+    expect(plans.map((p) => p.scene.marks.map((m) => m.id))).toEqual(
+      Array.from({ length: 4 }, () => ["back", `${PASTES}:card`])
+    )
+  })
+
+  it("leaves a layer off the canvas, or faded out, undrawn", () => {
+    const [off] = planned([card({ pan: 500 })])
+    expect(off?.scene.marks.map((m) => m.id)).toEqual(["back"])
+    expect(off?.fresh).toEqual([])
+    const [faded] = planned([card({ loose: true, card: { opacity: 0 } })])
+    expect(faded?.scene.marks.map((m) => m.id)).toEqual(["back"])
+    expect(faded?.fresh).toEqual([])
+  })
+
+  it("pastes a moving layer scaled from its nearest sprite, and draws it exactly where it rests", () => {
+    const frames = [1, 1, 0.95, 0.9, 0.85].map((scale) => card({ loose: true, card: { pose: { scale } } }))
+    const moving = planned(frames)
+    expect(moving.flatMap((p) => p.fresh)).toHaveLength(1)
+    expect(moving.map((p) => pastesIn(p.scene)[0]?.transform === undefined)).toEqual([true, true, false, false, false])
+    // Only where the pixels are the same: the moving frames draw the card themselves.
+    const exact = planned(frames, "exact")
+    expect(exact.map((p) => pastesIn(p.scene).length)).toEqual([1, 1, 0, 0, 0])
+    expect(exact[3]?.scene.marks.map((m) => m.id)).toEqual(["back", "paper", "photo"])
+  })
+
+  it("drops a sprite three frames after its last paste", () => {
+    const gone: Scene.Scene = { ...card(), marks: card().marks.filter((m) => m.group === undefined) }
+    const plans = planned([card(), card({ pan: 1 }), gone, gone, gone, gone, gone])
+    const address = plans[0]?.fresh[0]?.address
+    expect(plans.map((p) => p.dropped)).toEqual([[], [], [], [], [], [address], []])
+  })
+})
+
+/** The rasterizer's sessions, each drawing it does noted: its SVG. */
+const noted = (seen: Array<string>, rasterized: Array<string>) =>
+  Layer.effect(
+    Png.Rasterizer,
+    Effect.gen(function*() {
+      const r = yield* Png.Rasterizer
+      const open = r.session
+      return Png.Rasterizer.of({
+        rasterize: (svg, options) => Effect.suspend(() => (rasterized.push(svg), r.rasterize(svg, options))),
+        ...(open !== undefined && {
+          session: (options) =>
+            Effect.map(open(options), (s) => ({
+              ...s,
+              render: (svg, images) => Effect.suspend(() => (seen.push(svg), s.render(svg, images)))
+            }))
+        })
+      })
+    })
+  )
+
+/** The rasterizer without sessions. */
+const sessionless = Layer.effect(
+  Png.Rasterizer,
+  Effect.gen(function*() {
+    const r = yield* Png.Rasterizer
+    return Png.Rasterizer.of({ rasterize: r.rasterize })
+  })
+)
+
+/** A picture drawn by the program's rasterizer. */
+const drawnPng = (svg: string) =>
+  Effect.gen(function*() {
+    const r = yield* Png.Rasterizer
+    return yield* r.rasterize(svg, { scale: 1 })
+  })
+
+/** A timeline over `scene` at each time, `duration` ms long. */
+const over = (duration: number, scene: (time: number) => Scene.Scene): Frames.Seekable => ({ duration, at: scene })
+
+/** How alike two frames are: their peak signal over their mean squared difference, in dB (Infinity when equal). */
+const psnr = (a: Uint8Array, b: Uint8Array): number => {
+  let se = 0
+  for (const [i, v] of a.entries()) se += (v - (b[i] ?? 0)) ** 2
+  return se === 0 ? Infinity : 10 * Math.log10((255 * 255 * a.length) / se)
+}
+
+const apart = (a: Uint8Array, b: Uint8Array): number => {
+  let most = 0
+  for (const [i, v] of a.entries()) most = Math.max(most, Math.abs(v - (b[i] ?? 0)))
+  return most
+}
+
+const collect = (timeline: Frames.Seekable, options?: Frames.Options) =>
+  Stream.runCollect(Frames.stream(timeline, options))
+
+layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
+  it("times each frame at i / fps, and the end last", () => {
+    const still = () => card()
+    expect(Frames.times(over(100, still), 30)).toEqual([0, 1000 / 30, 2000 / 30, 100])
+    expect(Frames.times(over(0, still))).toEqual([0])
+    expect(Frames.times(over(Number.NaN, still))).toEqual([0])
+    expect(Frames.times(over(1000, still), -5)).toHaveLength(31)
+  })
+
+  it.effect("draws a frame per time, and repeats one whose scene or SVG is the frame before's", () =>
+    Effect.gen(function*() {
+      const still = card()
+      const frames = yield* collect(over(100, (t) => (t < 50 ? still : { ...still })))
+      expect(frames.map((f) => [f.index, f.time, f.repeat])).toEqual([
+        [0, 0, false],
+        [1, 1000 / 30, true],
+        [2, 2000 / 30, true],
+        [3, 100, true]
+      ])
+      expect(new Set(frames.map((f) => f.data)).size).toBe(1)
+      expect(frames.map((f) => [f.width, f.height, f.data.length])).toEqual(
+        Array.from({ length: 4 }, () => [200, 120, 200 * 120 * 4])
+      )
+    }))
+
+  it.effect("needs a session for raw frames, and draws PNG frames one by one without one", () =>
+    Effect.gen(function*() {
+      const timeline = over(50, (t) => card({ pan: t / 10 }))
+      const err = yield* Effect.flip(collect(timeline).pipe(Effect.provide(sessionless)))
+      expect(err._tag).toBe("PngError")
+      expect(err._tag === "PngError" && err.reason).toContain("opens no sessions")
+      const pngs = yield* collect(timeline, { format: "png" }).pipe(Effect.provide(sessionless))
+      expect(pngs.map((f) => [isPng(f.data), f.width, f.height])).toEqual(
+        Array.from({ length: 3 }, () => [true, 200, 120])
+      )
+      expect(sizeOf(pngs[1]?.data)).toEqual([200, 120])
+      const bad = yield* Effect.flip(collect(timeline, { scale: 0 }))
+      expect(bad._tag === "PngError" && bad.reason).toContain("scale")
+    }))
+
+  it.effect("pastes layers the camera pans over pixel for pixel, each sprite drawn once", () =>
+    Effect.gen(function*() {
+      // The camera moves by fractions of a px; `"none"` is handed the camera `Frames` moves to whole ones.
+      const pan = (t: number) => card({ pan: t * 0.037 })
+      const [seen, rasterized]: [Array<string>, Array<string>] = [[], []]
+      const exact = yield* collect(over(400, pan), { reuse: "exact" }).pipe(Effect.provide(noted(seen, rasterized)))
+      const whole = yield* collect(over(400, (t) => Layers.snapped(pan(t), 1)), { reuse: "none" })
+      expect(exact).toHaveLength(13)
+      for (const [i, f] of exact.entries()) {
+        expect(apart(f.data, whole[i]?.data ?? new Uint8Array())).toBeLessThanOrEqual(1)
+      }
+      // Each frame drawn, and the card's one sprite.
+      const drawnFrames = exact.filter((f) => !f.repeat).length
+      expect(seen).toHaveLength(drawnFrames + 1)
+      expect(seen.filter((svg) => svg.includes("https://effect-diagram.invalid/layer-"))).toHaveLength(drawnFrames)
+    }))
+
+  it.effect("pastes a moving layer close to drawing it, and draws it exactly where it rests", () =>
+    Effect.gen(function*() {
+      // The card shrinks to 80% over 300 ms, then rests.
+      const shrink = (t: number) => card({ loose: true, card: { pose: { scale: 1 - Math.min(t, 300) / 1500 } } })
+      const moving = yield* collect(over(500, shrink))
+      const plain = yield* collect(over(500, shrink), { reuse: "none" })
+      const db = moving.map((f, i) => psnr(f.data, plain[i]?.data ?? new Uint8Array()))
+      expect(Math.min(...db)).toBeGreaterThan(30)
+      // At rest it is drawn as it is.
+      for (const [i, f] of moving.entries()) {
+        if (i >= moving.length - 4) expect(apart(f.data, plain[i]?.data ?? new Uint8Array())).toBeLessThanOrEqual(1)
+      }
+    }))
+
+  it.effect("draws each picture once, scaled to the most a frame draws it at, and names it by address", () =>
+    Effect.gen(function*() {
+      const big = yield* drawnPng(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" ` +
+          `fill="#2a6"/><circle cx="400" cy="300" r="250" fill="#fc3"/></svg>`
+      )
+      const href = `data:image/png;base64,${Base64.encode(big)}`
+      const photo: Scene.Mark = { _tag: "Image", id: "p", role: "node", x: 60, y: 30, width: 80, height: 60, href }
+      const [seen, rasterized]: [Array<string>, Array<string>] = [[], []]
+      const timeline = over(100, (t) => Scene.overlay(card({ pan: Math.round(t / 50) }), [photo]))
+      const frames = yield* collect(timeline).pipe(Effect.provide(noted(seen, rasterized)))
+      // Halved twice (to 400 by 300, then 200 by 150), then drawn at 100 by 75: 80 by 60 with a quarter to spare.
+      const shrinks = seen.filter((svg) => !svg.includes("ed-root"))
+      expect(shrinks.map((svg) => /width="([\d.]+)" height="([\d.]+)"/.exec(svg)?.slice(1))).toEqual([
+        ["400", "300"],
+        ["200", "150"],
+        ["100", "75"]
+      ])
+      // No frame carries the picture as text.
+      expect(seen.some((svg) => svg.includes("data:image/png"))).toBe(false)
+      expect(seen.filter((svg) => svg.includes(`href="https://effect-diagram.invalid/0"`)).length).toBeGreaterThan(3)
+      // And it is drawn: the circle's yellow at the picture's middle.
+      const f = frames[0]
+      const at = (60 * 200 + 100) * 4
+      expect([...(f?.data.subarray(at, at + 4) ?? [])]).toEqual([0xff, 0xcc, 0x33, 255])
+    }))
+
+  it.effect("draws each grain's tile once, which every frame repeats instead of computing noise", () =>
+    Effect.gen(function*() {
+      const grainy = (t: number): Scene.Scene => ({
+        ...card({ pan: Math.round(t / 50) }),
+        defs: {
+          effects: { shadow: SHADOW, grain: { _tag: "Grain", amount: 0.4, size: 2, seed: 3, monochrome: true } }
+        },
+        groups: [{ id: "card", effect: ["shadow", "grain"] }]
+      })
+      const [seen, rasterized]: [Array<string>, Array<string>] = [[], []]
+      const frames = yield* collect(over(100, grainy), { reuse: "none" }).pipe(Effect.provide(noted(seen, rasterized)))
+      expect(frames).toHaveLength(4)
+      expect(rasterized).toHaveLength(1)
+      expect(rasterized[0]).toContain(`stitchTiles="stitch"`)
+      expect(seen.every((svg) => svg.includes("<feTile") && !svg.includes("<feTurbulence"))).toBe(true)
+    }))
+})

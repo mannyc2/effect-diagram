@@ -69,9 +69,10 @@ import {
   filterNode,
   strokeOf,
   styledMark,
+  TILE,
   writeNode
 } from "./internal/scene/svgDefs.ts"
-import type { Colour, DefNode } from "./internal/scene/svgDefs.ts"
+import type { Colour, DefNode, Noise } from "./internal/scene/svgDefs.ts"
 import type * as Look from "./Look.ts"
 import * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
@@ -97,12 +98,30 @@ export interface Options {
    * to its own URLs here.
    */
   readonly images?: ((href: string) => string | undefined) | undefined
+  /**
+   * What shows behind the marks: the palette's `"canvas"` (the default; none when the palette has no canvas),
+   * nothing (`"transparent"`, for a picture with an alpha channel), or a token or a CSS colour.
+   */
+  readonly background?: "canvas" | "transparent" | (string & {}) | undefined
+  /**
+   * How colours are written: as classes that read the palette's custom properties (`"variables"`, the default, so a
+   * page can rebrand without redrawing), or as the scheme's values in each element's attributes (`"literal"`), for
+   * renderers that read no custom properties (resvg). Literal colours take one scheme: `"dark"`'s or the light one.
+   */
+  readonly colorMode?: "variables" | "literal" | undefined
+  /**
+   * A seamless tile of the noise grain of `size` and `seed` draws, as an image address (a data URL): grain then
+   * repeats the tile instead of computing its noise in the filter, which is cheaper for a renderer that draws many
+   * frames. `Frames` makes each tile once per video.
+   */
+  readonly noise?: ((size: number, seed: number) => string | undefined) | undefined
 }
 
 type Palette = Scene.Scene["palette"]
 /**
  * A drawing's palette and rules, and each colour's class by property (`fill`, `stroke`), each found once; a fill
- * that names a gradient or a pattern finds its definition's class there.
+ * that names a gradient or a pattern finds its definition's class there. With literal colours, the maps hold each
+ * colour's value instead (a fill naming a gradient or a pattern, its `url()`), and there are no rules.
  */
 interface Writer extends Readonly<Record<"fill" | "stroke", Map<string, string>>> {
   readonly palette: Palette
@@ -111,6 +130,11 @@ interface Writer extends Readonly<Record<"fill" | "stroke", Map<string, string>>
   readonly load: (href: string) => string | undefined
   /** The scene's gradients, patterns and effects. */
   readonly defs: Scene.Defs | undefined
+  /** Colours as their values (`colorMode: "literal"`), in the dark scheme's when `dark`. */
+  readonly literal: boolean
+  readonly dark: boolean
+  /** The tile grain repeats, when the writer was given tiles. */
+  readonly noise: Noise | undefined
   /** What the drawing defines, made when it first defines something. */
   fx: Fx | undefined
 }
@@ -192,9 +216,36 @@ const paintClass = (w: Writer, property: "fill" | "stroke", value: string | unde
   return name
 }
 
+/** A colour's value: a token's in the drawing's scheme, a CSS colour as it is; `""` when it is not a safe value. */
+const literalOf = (w: Writer, value: string): string => {
+  const token = Record.has(w.palette, value) ? w.palette[value] : undefined
+  const c = token === undefined ? value : w.dark && token.dark !== undefined ? token.dark : token.light
+  return safeCssValue(c) ? c : ""
+}
+
+/** A colour as its value, each found once (a fill naming a gradient or a pattern, its `url()`); `""` for none. */
+const paintValue = (w: Writer, property: "fill" | "stroke", value: string | undefined): string => {
+  if (value === undefined || value === "none") return ""
+  const known = w[property].get(value)
+  if (known !== undefined) return known
+  const v = literalOf(w, value)
+  w[property].set(value, v)
+  return v
+}
+
 /** A definition's colour as an attribute: a tile's fill or line as a mark's, a stop's or a flood's its own class. */
 const colourAttr = (w: Writer, fx: Fx, c: Colour): string => {
   if (c.value === "none") return ` ${c.property}="none"`
+  if (w.literal) {
+    const fills = c.property === "fill" || c.property === "stroke"
+    // A tile painted with a gradient or a pattern could name its own: it takes no paint.
+    const v = !fills
+      ? literalOf(w, c.value)
+      : fillOf(w.defs, c.value) === undefined
+      ? paintValue(w, c.property, c.value)
+      : ""
+    return v === "" ? "" : ` ${c.property}="${v}"`
+  }
   let name = ""
   if (c.property === "fill" || c.property === "stroke") {
     // A tile painted with a gradient or a pattern could name its own: it takes no paint.
@@ -226,14 +277,44 @@ const define = (w: Writer, n: DefNode): string => {
 /** What `define` wrote, as `filter`, `clip-path` or `fill` names it: written as it is, as `attr` would drop the prefix. */
 const url = (h: string): string => `url(#${PREFIX}fx-${h})`
 
-/** Each gradient and pattern as the class a fill naming it takes, so a mark's paint finds it as it finds a colour. */
+/**
+ * Each gradient and pattern as the class a fill naming it takes (with literal colours, the `url()` itself), so a
+ * mark's paint finds it as it finds a colour.
+ */
 const defineFills = (w: Writer): void => {
   const fills = w.defs?.fills
   if (fills === undefined) return
   for (const [name, def] of Record.toEntries(fills)) {
-    const h = define(w, fillNode(def)), cls = `ed-fx-${CLASS}${h}`
+    const h = define(w, fillNode(def))
+    if (w.literal) {
+      w.fill.set(name, url(h))
+      continue
+    }
+    const cls = `ed-fx-${CLASS}${h}`
     w.rules.set(cls, `{fill:${url(h)}}`)
     w.fill.set(name, cls)
+  }
+}
+
+/**
+ * Grain's tiles, each defined once in the drawing's `<defs>` as the image a filter repeats (`#id`), from the
+ * addresses `tile` gives; none, and the noise computed, where it gives none or a refused one.
+ */
+const tilesOf = (tile: (size: number, seed: number) => string | undefined, add: (def: string) => void): Noise => {
+  const made = new Map<string, string>()
+  return (size, seed) => {
+    const key = `${size} ${seed}`
+    let ref = made.get(key)
+    if (ref === undefined) {
+      const [given, n] = [tile(size, seed), made.size]
+      const href = given === undefined ? undefined : loadAsIs(given)
+      ref = href === undefined ? "" : `#${PREFIX}noise-${n}`
+      if (href !== undefined) {
+        add(`<image id="${PREFIX}noise-${n}" href="${xml(href)}" width="${TILE}" height="${TILE}"/>`)
+      }
+      made.set(key, ref)
+    }
+    return ref === "" ? undefined : ref
   }
 }
 
@@ -247,25 +328,45 @@ const attrMap = (map: Readonly<Record<string, string | undefined>>): string => {
   return out
 }
 
+/** A mark's colours and its line's width: classes, or with literal colours the values themselves. */
+const paintAttrs = (w: Writer, width: number | undefined, f: string | undefined, s: string | undefined): string => {
+  if (w.literal) {
+    // A safe value and a `url()` hold nothing to escape, and escaping would drop a `url()`'s prefix placeholder.
+    const fill = f === "none" ? f : paintValue(w, "fill", f)
+    const stroke = paintValue(w, "stroke", s)
+    return (fill === "" ? "" : ` fill="${fill}"`) +
+      (stroke === "" ? "" : ` stroke="${stroke}"${attr("stroke-width", width ?? 1)}`)
+  }
+  const strokeCls = paintClass(w, "stroke", s)
+  const classes = String.trim(`${paintClass(w, "fill", f)} ${strokeCls}`)
+  // Class names are made of letters, digits, `-` and `_`: nothing to escape.
+  return `${classes && ` class="${classes}"`}${attr("fill", f === "none" ? f : undefined)}${
+    attr("stroke-width", strokeCls === "" ? undefined : width ?? 1)
+  }`
+}
+
 /** A mark's id, paint and transform; `def` is its colour when its paint names none. */
 const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
   const p = m.paint ?? {}
   const f = p.fill ?? (def === "none" || Record.has(w.palette, def) ? def : undefined)
   const s = p.stroke === "none" ? undefined : p.stroke
-  const strokeCls = paintClass(w, "stroke", s)
-  const classes = String.trim(`${paintClass(w, "fill", f)} ${strokeCls}`)
   const family = m._tag === "Text" && m.font.family !== fam && m.font.family !== "" ? m.font.family : undefined
-  // Class names are made of letters, digits, `-` and `_`: nothing to escape.
-  return ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${classes && ` class="${classes}"`}` +
-    attr("fill", f === "none" ? f : undefined) +
-    attr("stroke-width", strokeCls === "" ? undefined : p.strokeWidth ?? 1) +
+  return ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${paintAttrs(w, p.strokeWidth, f, s)}` +
     attr("stroke-dasharray", p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined) +
     attr("opacity", p.opacity) +
     attr("transform", m.transform && matrix(m.transform)) +
     attr("style", family === undefined ? undefined : `font-family:${String.replace(stack(family), /"/g, "'")}`)
 }
 
-const matrix = (t: Scene.Matrix): string => `matrix(${Array.join(Array.map(t, num), " ")})`
+/** A map's turn and scale to a millionth: at a hundredth, a zoom of 0.8439 drew at 0.84, 4 px off at 1000 px. */
+const part = (v: number): string => {
+  const r = Math.round(v * 1_000_000) / 1_000_000
+  return Number.isFinite(r) ? `${r || 0}` : "0"
+}
+
+/** A map: its turn and scale to a millionth, its move to a hundredth of a px. */
+const matrix = (t: Scene.Matrix): string =>
+  `matrix(${part(t[0])} ${part(t[1])} ${part(t[2])} ${part(t[3])} ${num(t[4])} ${num(t[5])})`
 
 /** A picture, cut by a `<clipPath>` named for its mark when it is cropped or round-cornered; or its placeholder. */
 const picture = (w: Writer, m: Scene.Mark, d: Pictured, fam: string): string => {
@@ -326,7 +427,7 @@ const styledElement = (w: Writer, m: Scene.Mark, fam: string): string => {
   return wrapped(
     w,
     inner,
-    effects.length === 0 ? undefined : filterNode(effects, Scene.bounds([m]), strokeOf(m)),
+    effects.length === 0 ? undefined : filterNode(effects, Scene.bounds([m]), strokeOf(m), w.noise),
     p?.blend
   )
 }
@@ -359,7 +460,7 @@ const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string
           }${clip}>${nodes(w, n.children, fam)}</g>`
           if (n.effect === undefined && n.blend === undefined) return inner
           const [effects, drawn] = [effectsOf(w.defs, n.effect), drawnBy(n.children, n.transform)]
-          return wrapped(w, inner, filterNode(effects, drawn.box, drawn.stroke), n.blend)
+          return wrapped(w, inner, filterNode(effects, drawn.box, drawn.stroke, w.noise), n.blend)
         }
         case "Layer":
           return `<g data-layer="${xml(n.id)}">${nodes(w, n.children, fam)}</g>`
@@ -372,36 +473,70 @@ const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string
     ""
   )
 
-const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string => {
-  const images = options.images
-  const load = images === undefined ? loadAsIs : (href: string) => {
+/** What shows behind the marks: a rect in its colour's class, or its colour; none when transparent or unsafe. */
+const backingOf = (w: Writer, background: Options["background"]): string => {
+  const back = background ?? "canvas"
+  if (back === "transparent" || (back === "canvas" && !Record.has(w.palette, "canvas"))) return ""
+  if (w.literal) {
+    const v = paintValue(w, "fill", back)
+    return v === "" ? "" : `<rect width="100%" height="100%" fill="${v}"/>`
+  }
+  const cls = paintClass(w, "fill", back)
+  return cls === "" ? "" : `<rect width="100%" height="100%" class="${cls}"/>`
+}
+
+/** An image's address as written: as `images` maps it, then as `loadAsIs` takes it. */
+const loaderOf = (images: Options["images"]): (href: string) => string | undefined =>
+  images === undefined ? loadAsIs : (href) => {
     const to = images(href)
     return to === undefined ? undefined : loadAsIs(to)
   }
-  const w: Writer = {
-    palette: scene.palette,
-    rules: new Map(),
-    fill: new Map(),
-    stroke: new Map(),
-    load,
-    defs: scene.defs,
-    fx: undefined
-  }
-  defineFills(w)
-  const fonts = fontsOf(scene), faceOf = fonts[0]?.family ?? ""
-  const body = nodes(w, Scene.nested(scene), faceOf)
-  const canvas = Record.has(scene.palette, "canvas") ? paintClass(w, "fill", "canvas") : ""
+
+/**
+ * The drawing's `<style>` and its palette class: faces, the text and line rules, the palette's custom properties and
+ * each colour's class. Literal colours need no palette: the face is written as it is, and no rule reads a property.
+ */
+const styleOf = (
+  w: Writer,
+  options: Options,
+  fonts: ReadonlyArray<Text.Font>,
+  faceOf: string
+): { readonly style: string; readonly palette: string } => {
   const font = options.font ??
     (Array.some(fonts, (f) => f.src !== undefined && safeFontSrc(f.src) && !String.startsWith(f.src, "data:"))
       ? "link"
       : "none")
   const faces = font === "none" ? [] : font === "link" ? facesOf(fonts) : "src" in font ? [font] : font
-  const own = css(scene.palette, options.scheme ?? "light", "&", `--ed-face:${stack(faceOf)}`)
-  const palette = `ed-p${Digest.of(own)}`
+  const own = w.literal ? "" : css(w.palette, options.scheme ?? "light", "&", `--ed-face:${stack(faceOf)}`)
+  const palette = w.literal ? "" : `ed-p${Digest.of(own)}`
   const style = Array.join(Array.map(faces, face), "") +
-    ".ed-root text{font-family:var(--ed-face);paint-order:stroke}.ed-root *{stroke-linejoin:round}" +
+    `.ed-root text{font-family:${w.literal ? stack(faceOf) : "var(--ed-face)"};paint-order:stroke}` +
+    ".ed-root *{stroke-linejoin:round}" +
     String.replaceAll(own, "&", `.${palette}`) +
     Array.join(Array.sort(Array.map([...w.rules], ([k, v]) => `.${k}${v}`), Order.String), "")
+  return { style, palette }
+}
+
+const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string => {
+  const w: Writer = {
+    palette: scene.palette,
+    rules: new Map(),
+    fill: new Map(),
+    stroke: new Map(),
+    load: loaderOf(options.images),
+    defs: scene.defs,
+    literal: options.colorMode === "literal",
+    dark: options.scheme === "dark",
+    noise: options.noise === undefined ? undefined : tilesOf(options.noise, (def) => {
+      ;(w.fx ??= newFx()).out.push(def)
+    }),
+    fx: undefined
+  }
+  defineFills(w)
+  const fonts = fontsOf(scene), faceOf = fonts[0]?.family ?? ""
+  const body = nodes(w, Scene.nested(scene), faceOf)
+  const backing = backingOf(w, options.background)
+  const { palette, style } = styleOf(w, options, fonts, faceOf)
   const desc = scene.description === "" ? "" : `<desc id="${PREFIX}:desc">${xml(scene.description)}</desc>`
   const size = options.size === "none" ? "" : options.size === "fill" ?
     ` width="100%"`
@@ -409,13 +544,13 @@ const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string 
   const defs = w.fx === undefined ? "" : `<defs>${Array.join(w.fx.out, "")}</defs>`
   const inner = `<title id="${PREFIX}:title">${
     xml(scene.title || scene.type)
-  }</title>${desc}<style>${style}</style>${defs}${
-    canvas === "" ? "" : `<rect width="100%" height="100%" class="${canvas}"/>`
-  }${body}`
+  }</title>${desc}<style>${style}</style>${defs}${backing}${body}`
   const labels = `${PREFIX}:title${desc === "" ? "" : ` ${PREFIX}:desc`}`
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="ed-root ${palette}"${size} viewBox="0 0 ${
-    num(scene.width)
-  } ${num(scene.height)}" role="img" aria-labelledby="${labels}">${inner}</svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="ed-root${
+    palette === "" ? "" : ` ${palette}`
+  }"${size} viewBox="0 0 ${num(scene.width)} ${
+    num(scene.height)
+  }" role="img" aria-labelledby="${labels}">${inner}</svg>`
   const prefix = options.idPrefix ?? `ed${Digest.ofLong(inner)}${suffix}-`
   const out = String.replaceAll(svg, PREFIX, idOf(prefix))
   return w.fx === undefined ? out : String.replaceAll(out, CLASS, ident(prefix))

@@ -174,7 +174,8 @@ declare namespace Assets {
         sizeOf,
         layerMemory,
         layerFiles,
-        pictures
+        pictures,
+        resolveAll
     }
 }
 
@@ -2650,6 +2651,9 @@ type Format = "json" | "json5" | "jsonc" | "yaml" | "toml" | "lines";
 // @public
 const format: (spec: string) => (t: number) => string;
 
+// @public
+type Format_2 = "rgba" | "png";
+
 // @public (undocumented)
 const forms: readonly Form<unknown>[];
 
@@ -2829,6 +2833,16 @@ const Frame_7: Schema.Struct<{
 
 // @public (undocumented)
 type Frame_7 = typeof Frame_7.Type;
+
+declare namespace Frames {
+    export {
+        Seekable,
+        Options_6 as Options,
+        Still,
+        times,
+        stream
+    }
+}
 
 // @public
 const frames_2: (timeline: Timeline, options?: {
@@ -3612,10 +3626,18 @@ const layerFontsBuiltin: Layer.Layer<Fonts>;
 const layerMemory: (pictures: ReadonlyMap<string, Uint8Array> | Readonly<Record<string, Uint8Array>>) => Layer.Layer<Assets_2>;
 
 // @public
+const layerNative: Layer.Layer<Rasterizer, PngError, FileSystem_2.FileSystem | Path_3.Path>;
+
+// @public
 const layerTables: Layer.Layer<TextMetrics_2, never, Fonts>;
 
 // @public
 const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem_2.FileSystem | Path_3.Path>;
+
+// @public
+const layerWasmPool: (options?: {
+    readonly size?: number | undefined;
+}) => Layer.Layer<Rasterizer, PngError, FileSystem_2.FileSystem | Path_3.Path>;
 
 declare namespace Layout {
     export {
@@ -4880,9 +4902,12 @@ interface Options_3<M> {
 
 // @public (undocumented)
 interface Options_4 {
+    readonly background?: "canvas" | "transparent" | (string & {}) | undefined;
+    readonly colorMode?: "variables" | "literal" | undefined;
     readonly font?: "link" | "none" | Text_3.FontFace | ReadonlyArray<Text_3.FontFace> | undefined;
     readonly idPrefix?: string | undefined;
     readonly images?: ((href: string) => string | undefined) | undefined;
+    readonly noise?: ((size: number, seed: number) => string | undefined) | undefined;
     // (undocumented)
     readonly scheme?: Look_2.Scheme | undefined;
     readonly size?: "natural" | "fill" | "none" | undefined;
@@ -4896,7 +4921,17 @@ interface Options_5 {
 }
 
 // @public (undocumented)
-const Options_6: Schema.Struct<{
+interface Options_6 {
+    readonly background?: "canvas" | "transparent" | (string & {}) | undefined;
+    readonly format?: Png_2.Format | undefined;
+    readonly fps?: number | undefined;
+    readonly reuse?: "moving" | "exact" | "none" | undefined;
+    readonly scale?: number | undefined;
+    readonly scheme?: "light" | "dark" | undefined;
+}
+
+// @public (undocumented)
+const Options_7: Schema.Struct<{
     mirror: Schema.optionalKey<Schema.Boolean>;
     align: Schema.optionalKey<Schema.Literals<readonly ["left", "center", "right"]>>;
     numbered: Schema.optionalKey<Schema.Boolean>;
@@ -5329,9 +5364,15 @@ const play: <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>) => St
 declare namespace Png {
     export {
         PngError,
+        Format_2 as Format,
+        SessionOptions,
+        Raster,
+        Session_2 as Session,
         Rasterizer,
         write_3 as write,
-        layerWasm
+        layerWasm,
+        layerWasmPool,
+        layerNative
     }
 }
 
@@ -5600,6 +5641,16 @@ interface Railroad extends M.Of<typeof _Model_21> {
 const Railroad_2: Codec_2<Railroad, unknown, never, never> & Diagram_2.Members<Railroad>;
 
 // @public
+interface Raster {
+    // (undocumented)
+    readonly data: Uint8Array;
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly width: number;
+}
+
+// @public
 class Rasterizer extends /*#__PURE__*/ Rasterizer_base {
 }
 
@@ -5834,6 +5885,9 @@ type Requirements = Refs | Text_3.TextMetrics | Text_3.Fonts | Png_2.Rasterizer;
 
 // @public
 const resolve: <M, E>(diagram: Part_2.Cataloged<M, E>) => (model: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
+
+// @public
+const resolveAll: (hrefs: ReadonlyArray<string>) => Effect.Effect<ReadonlyMap<string, Resolved>>;
 
 // @public
 interface Resolved {
@@ -6263,6 +6317,16 @@ const Section_3: Schema.Struct<{
 type Section_3 = typeof Section_3.Type;
 
 // @public
+interface Seekable {
+    // (undocumented)
+    readonly at: (time: number) => Scene_4.Scene;
+    // (undocumented)
+    readonly duration: number;
+    // (undocumented)
+    readonly frame?: Frame_3.Frame | undefined;
+}
+
+// @public
 interface Select {
     readonly class?: string | undefined;
     // (undocumented)
@@ -6319,6 +6383,23 @@ interface Session<M> {
     readonly move: (at: Scene_4.Point) => Effect.Effect<Frame_2>;
     // (undocumented)
     readonly spec: Spec<M>;
+}
+
+// @public
+interface Session_2 {
+    // (undocumented)
+    readonly concurrency: number;
+    // (undocumented)
+    readonly render: (svg: string, images?: ReadonlyMap<string, Uint8Array>) => Effect.Effect<Raster, PngError>;
+}
+
+// @public
+interface SessionOptions {
+    readonly fonts?: ReadonlyArray<Uint8Array> | undefined;
+    // (undocumented)
+    readonly format: Format_2;
+    readonly images?: ReadonlyMap<string, Uint8Array> | undefined;
+    readonly scale: number;
 }
 
 // @public
@@ -6856,6 +6937,22 @@ interface Sticker {
 }
 
 // @public
+interface Still {
+    // (undocumented)
+    readonly data: Uint8Array;
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly index: number;
+    // (undocumented)
+    readonly repeat: boolean;
+    // (undocumented)
+    readonly time: number;
+    // (undocumented)
+    readonly width: number;
+}
+
+// @public
 interface Stop {
     // (undocumented)
     readonly color: string;
@@ -6864,6 +6961,9 @@ interface Stop {
     // (undocumented)
     readonly opacity?: number | undefined;
 }
+
+// @public
+const stream: (timeline: Seekable, options?: Options_6) => Stream.Stream<Still, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
 
 // @public
 const stress: Engine;
@@ -7349,6 +7449,9 @@ interface TimelineOptions {
     readonly presets?: Readonly<Record<string, Look_2.PosePreset>> | undefined;
     readonly reveal?: Preset_2 | undefined;
 }
+
+// @public
+const times: (timeline: Seekable, fps?: number) => ReadonlyArray<number>;
 
 // @public
 const tint: (look: Look_3, css: string) => {
@@ -8407,7 +8510,7 @@ declare namespace types_sequence {
         Activation,
         Numbering,
         Step_4 as Step,
-        Options_6 as Options,
+        Options_7 as Options,
         Model_24 as Model
     }
 }
@@ -8442,7 +8545,7 @@ declare namespace types_sequence_model {
         Activation,
         Numbering,
         Step_4 as Step,
-        Options_6 as Options,
+        Options_7 as Options,
         Sequence,
         Model_24 as Model
     }
@@ -9539,6 +9642,7 @@ const write_3: (scene: Scene_4.Scene, options?: {
     readonly scale?: number | undefined;
     readonly scheme?: "light" | "dark" | undefined;
     readonly look?: Look_2.Look | undefined;
+    readonly background?: "canvas" | "transparent" | (string & {}) | undefined;
 }) => Effect.Effect<Uint8Array, PngError | Text_3.FontError, Rasterizer | Text_3.Fonts>;
 
 // @public

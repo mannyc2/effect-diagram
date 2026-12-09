@@ -9,6 +9,8 @@
  *
  * @since 1.0.0
  */
+import { dual } from "effect/Function"
+import * as Predicate from "effect/Predicate"
 import * as Plain from "./internal/formats/grammar.ts"
 import type {
   Grammar,
@@ -62,5 +64,7 @@ export const print: <M>(grammar: Grammar<M>) => (model: M) => PrintOut = Plain.p
  * The grammar under another header keyword (and its aliases): it reads text that opens with one of them and prints
  * the new keyword, as swimlane reads flowchart's lines under `swimlane-beta`. Plain.
  */
-export const withKeyword: <M>(grammar: Grammar<M>, keyword: string, aliases?: ReadonlyArray<string>) => Grammar<M> =
-  Plain.withKeyword
+export const withKeyword: {
+  (keyword: string, aliases?: ReadonlyArray<string>): <M>(grammar: Grammar<M>) => Grammar<M>
+  <M>(grammar: Grammar<M>, keyword: string, aliases?: ReadonlyArray<string>): Grammar<M>
+} = /*#__PURE__*/ dual((args) => Predicate.isObject(args[0]), Plain.withKeyword)

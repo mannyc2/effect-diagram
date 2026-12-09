@@ -8,6 +8,7 @@
  */
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Stream from "effect/Stream"
 import * as Plain from "./internal/run/run.ts"
 import * as Sliced from "./internal/run/sliced.ts"
@@ -58,34 +59,54 @@ export const best: <Out>(runs: ReadonlyArray<Plain.Run<Out>>, score: (out: Out) 
  * Runs in slices of about `sliceMs`, yielding between them, and fails with the units it went over as plain data: no
  * Schema class, so a page that only draws loads none. `run` is this with a `TooLarge` error and a span.
  */
-export const sliced: <Out>(run: Plain.Run<Out>, limits: Plain.Limits) => Effect.Effect<Out, Plain.Over> = Sliced.sliced
+export const sliced: {
+  (limits: Plain.Limits): <Out>(run: Plain.Run<Out>) => Effect.Effect<Out, Plain.Over>
+  <Out>(run: Plain.Run<Out>, limits: Plain.Limits): Effect.Effect<Out, Plain.Over>
+} = /*#__PURE__*/ dual(2, Sliced.sliced)
 
 /** The error past the units cap. */
 const tooLarge = (o: Plain.Over): Problem.DiagramError =>
   new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "units", max: o.max, actual: o.over }) })
 
 /** Runs in slices of about `sliceMs`, yielding between them: an interrupt lands within one slice. */
-export const run = <Out>(run: Plain.Run<Out>, name: string): Effect.Effect<Out, Problem.DiagramError> =>
-  Effect.flatMap(Budget, (budget) => Sliced.sliced(run, budget)).pipe(Effect.mapError(tooLarge), Effect.withSpan(name))
+export const run: {
+  (name: string): <Out>(run: Plain.Run<Out>) => Effect.Effect<Out, Problem.DiagramError>
+  <Out>(run: Plain.Run<Out>, name: string): Effect.Effect<Out, Problem.DiagramError>
+} = /*#__PURE__*/ dual(
+  2,
+  <Out>(run: Plain.Run<Out>, name: string): Effect.Effect<Out, Problem.DiagramError> =>
+    Effect.flatMap(Budget, (budget) => Sliced.sliced(run, budget)).pipe(
+      Effect.mapError(tooLarge),
+      Effect.withSpan(name)
+    )
+)
 
 /** Like `run`, and emits the best output after each slice that changed it, then the final one. */
-export const progress = <Out>(run: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError> =>
-  Stream.unwrap(Effect.map(Budget, (budget) => {
-    const next = Plain.slices(run, budget)
-    let last: Out | undefined
-    let finished = false
-    const pull: Effect.Effect<readonly [Progress<Out>, void] | undefined, Problem.DiagramError> = Effect.suspend(() => {
-      if (finished) return Effect.undefined
-      const r = next()
-      if (r !== undefined) {
-        if ("over" in r) return Effect.fail(tooLarge(r))
-        finished = true
-        return Effect.succeed([{ _tag: "Done", value: r.value, units: run.units }, undefined] as const)
-      }
-      const peeked = run.peek?.()
-      if (peeked === undefined || peeked === last) return Effect.andThen(Effect.yieldNow, pull)
-      last = peeked
-      return Effect.as(Effect.yieldNow, [{ _tag: "Partial", value: peeked, units: run.units }, undefined] as const)
-    })
-    return Stream.unfold(undefined, () => pull)
-  })).pipe(Stream.withSpan(name))
+export const progress: {
+  (name: string): <Out>(run: Plain.Run<Out>) => Stream.Stream<Progress<Out>, Problem.DiagramError>
+  <Out>(run: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError>
+} = /*#__PURE__*/ dual(
+  2,
+  <Out>(run: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError> =>
+    Stream.unwrap(Effect.map(Budget, (budget) => {
+      const next = Plain.slices(run, budget)
+      let last: Out | undefined
+      let finished = false
+      const pull: Effect.Effect<readonly [Progress<Out>, void] | undefined, Problem.DiagramError> = Effect.suspend(
+        () => {
+          if (finished) return Effect.undefined
+          const r = next()
+          if (r !== undefined) {
+            if ("over" in r) return Effect.fail(tooLarge(r))
+            finished = true
+            return Effect.succeed([{ _tag: "Done", value: r.value, units: run.units }, undefined] as const)
+          }
+          const peeked = run.peek?.()
+          if (peeked === undefined || peeked === last) return Effect.andThen(Effect.yieldNow, pull)
+          last = peeked
+          return Effect.as(Effect.yieldNow, [{ _tag: "Partial", value: peeked, units: run.units }, undefined] as const)
+        }
+      )
+      return Stream.unfold(undefined, () => pull)
+    })).pipe(Stream.withSpan(name))
+)

@@ -26,6 +26,8 @@
  */
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
+import { dual } from "effect/Function"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
@@ -87,13 +89,19 @@ const rateOf = (fps: number | undefined): number =>
   fps !== undefined && Number.isFinite(fps) && fps > 0 ? fps : DEFAULT_FPS
 
 /** The time of every frame: `i / fps` up to the end, and the end itself last, as `Motion.frames` plays them. */
-export const times = (timeline: Seekable, fps?: number): ReadonlyArray<number> => {
-  const rate = rateOf(fps)
-  const duration = Number.isFinite(timeline.duration) && timeline.duration > 0 ? timeline.duration : 0
-  const out: Array<number> = []
-  for (let i = 0; i <= Math.ceil((duration * rate) / 1000); i++) out.push(Math.min((i * 1000) / rate, duration))
-  return out
-}
+export const times: {
+  (fps?: number): (timeline: Seekable) => ReadonlyArray<number>
+  (timeline: Seekable, fps?: number): ReadonlyArray<number>
+} = /*#__PURE__*/ dual(
+  (args) => Predicate.isObject(args[0]),
+  (timeline: Seekable, fps?: number): ReadonlyArray<number> => {
+    const rate = rateOf(fps)
+    const duration = Number.isFinite(timeline.duration) && timeline.duration > 0 ? timeline.duration : 0
+    const out: Array<number> = []
+    for (let i = 0; i <= Math.ceil((duration * rate) / 1000); i++) out.push(Math.min((i * 1000) / rate, duration))
+    return out
+  }
+)
 
 /** How far past its own size a picture is kept: a quarter, so a frame that draws it a little larger stays sharp. */
 const SPARE = 1.25
@@ -309,7 +317,15 @@ interface Read {
  * when the session draws several), its pictures, faces and grain set up once before the first, and its layers drawn
  * once and pasted (`reuse`).
  */
-export const stream = (
+export const stream: {
+  (
+    options?: Options
+  ): (timeline: Seekable) => Stream.Stream<Still, Png.PngError | Text.FontError, Png.Rasterizer | Text.Fonts>
+  (
+    timeline: Seekable,
+    options?: Options
+  ): Stream.Stream<Still, Png.PngError | Text.FontError, Png.Rasterizer | Text.Fonts>
+} = /*#__PURE__*/ dual((args) => Predicate.hasProperty(args[0], "at"), (
   timeline: Seekable,
   options?: Options
 ): Stream.Stream<Still, Png.PngError | Text.FontError, Png.Rasterizer | Text.Fonts> =>
@@ -410,4 +426,4 @@ export const stream = (
       Stream.mapEffect(draw, { concurrency: session.concurrency }),
       Stream.mapAccum(() => none, still)
     )
-  }))
+  })))

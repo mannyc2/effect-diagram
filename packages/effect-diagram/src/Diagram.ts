@@ -237,17 +237,23 @@ export const drawUnknown =
  * (`Patch.apply`) and drawn as the scene the drag starts from was, at that scene's width and from it. `options` go
  * over those: a page's look (a scene records only its look's name) and the width it draws at.
  */
-export const draggable = <M, E>(self: Diagram<M, E>, options?: DrawOptions): Drag.Target<M> => {
-  const apply = Patch.apply(self)
-  return {
-    catalog: self.catalog,
-    engines: self.engines,
-    drag: self.drag,
-    apply: (model, patch) => Result.getSuccess(apply(model, patch)),
-    render: (model, from) =>
-      Effect.map(draw(self)(model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene)
+export const draggable: {
+  (options?: DrawOptions): <M, E>(self: Diagram<M, E>) => Drag.Target<M>
+  <M, E>(self: Diagram<M, E>, options?: DrawOptions): Drag.Target<M>
+} = /*#__PURE__*/ dual(
+  (args) => isDiagram(args[0]),
+  <M, E>(self: Diagram<M, E>, options?: DrawOptions): Drag.Target<M> => {
+    const apply = Patch.apply(self)
+    return {
+      catalog: self.catalog,
+      engines: self.engines,
+      drag: self.drag,
+      apply: (model, patch) => Result.getSuccess(apply(model, patch)),
+      render: (model, from) =>
+        Effect.map(draw(self)(model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene)
+    }
   }
-}
+)
 
 /** One drawing per width of a resizing box, re-formed rather than shrunk. */
 export const atWidths = <M, E>(self: Diagram<M, E>) =>

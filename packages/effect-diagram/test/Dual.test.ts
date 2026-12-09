@@ -1,0 +1,156 @@
+/**
+ * Every public function whose first argument is the value it works on (a scene, a mark, an outline, a placement, a
+ * look, a run, a timeline, a scale, a grammar, a diagram) is dual: the same call data-first, or data-last in a pipe.
+ * The two forms give the same result, with and without the optional arguments.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Frames from "effect-diagram/Frames"
+import * as Grammar from "effect-diagram/Grammar"
+import * as Kernel from "effect-diagram/Kernel"
+import * as Look from "effect-diagram/Look"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Motion from "effect-diagram/Motion"
+import * as Scale from "effect-diagram/Scale"
+import * as Scene from "effect-diagram/Scene"
+import * as Svg from "effect-diagram/Svg"
+import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
+import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
+import { grammar, mermaid } from "effect-diagram/types/flowchart/mermaid"
+import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
+
+const isModel = Schema.is(FlowchartModel)
+const model = (() => {
+  const r = Mermaid.read([mermaid])("flowchart LR\n  a[Start] --> b{Check}\n  b -->|yes| c[Ship it]\n  b -->|no| a")
+  if (Result.isFailure(r) || !isModel(r.success.model)) throw new Error("does not read")
+  return r.success.model
+})()
+const scene = Effect.runSync(
+  Diagram.draw(Flowchart)(model, { width: 640 }).pipe(Effect.provide(Testing.fixedText()))
+).scene
+const mark = scene.marks.find((m) => m.part === "b") ?? scene.marks[0]!
+const box = Scene.bounds([mark])
+const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+const edge = Scene.outline(scene.marks.find((m) => m._tag === "Path") ?? mark)
+const placement: Scene.Placement = { x: 10, y: 20, scale: 2, rotate: 30 }
+const timeline = Motion.build(scene, { step: 100 })
+const transition = Motion.between(scene, Scene.translate(scene, { x: 40, y: 0 }))
+/** A run that counts to `n`, one unit per count; its best output so far is the count. */
+const count = (n: number): Kernel.Run<number> =>
+  Kernel.make({
+    init: () => ({ i: 0 }),
+    step: (state, budget) => {
+      const k = Math.min(budget, n - state.i)
+      state.i += k
+      return { units: k, done: state.i >= n ? state.i : undefined }
+    },
+    peek: (state) => state.i
+  })
+
+describe("dual", () => {
+  it("Scene: data-first and data-last agree", () => {
+    expect(pipe(scene, Scene.hit(at))).toBe(Scene.hit(scene, at))
+    expect(pipe(scene, Scene.hit(at, 0))).toBe(Scene.hit(scene, at, 0))
+    expect(pipe(scene, Scene.near(at, 80))).toStrictEqual(Scene.near(scene, at, 80))
+    expect(pipe(mark, Scene.distance({ x: 0, y: 0 }))).toBe(Scene.distance(mark, { x: 0, y: 0 }))
+    expect(pipe(scene, Scene.find(mark.id))).toBe(Scene.find(scene, mark.id))
+    expect(pipe(scene, Scene.ofPart("b"))).toStrictEqual(Scene.ofPart(scene, "b"))
+    expect(pipe(mark, Scene.anchor("top"))).toStrictEqual(Scene.anchor(mark, "top"))
+    expect(pipe(mark, Scene.anchor({ x: 0, y: 0 }))).toStrictEqual(Scene.anchor(mark, { x: 0, y: 0 }))
+    expect(pipe(mark, Scene.outline())).toStrictEqual(Scene.outline(mark))
+    expect(pipe(mark, Scene.outline(8))).toStrictEqual(Scene.outline(mark, 8))
+    expect(pipe(edge, Scene.pointAt({ share: 0.3 }))).toStrictEqual(Scene.pointAt(edge, { share: 0.3 }))
+    expect(pipe(edge, Scene.trim(0.2, 0.6))).toStrictEqual(Scene.trim(edge, 0.2, 0.6))
+    expect(pipe(placement, Scene.toSpace(at))).toStrictEqual(Scene.toSpace(placement, at))
+    expect(pipe(placement, Scene.toSpace(edge))).toStrictEqual(Scene.toSpace(placement, edge))
+    expect(pipe(placement, Scene.fromSpace(at))).toStrictEqual(Scene.fromSpace(placement, at))
+    expect(pipe(scene, Scene.frame(["a", "b"]))).toStrictEqual(Scene.frame(scene, ["a", "b"]))
+    expect(pipe(scene, Scene.frame(["a"], 12))).toStrictEqual(Scene.frame(scene, ["a"], 12))
+    const by: Scene.Deform = { origin: at, angle: 10, scale: 1.2, keep: 0 }
+    expect(pipe(scene, Scene.deform(["b"], by))).toStrictEqual(Scene.deform(scene, ["b"], by))
+    expect(pipe(scene, Scene.repaint(Look.standard))).toStrictEqual(Scene.repaint(scene, Look.standard))
+    expect(pipe(scene, Scene.lint())).toStrictEqual(Scene.lint(scene))
+    expect(pipe(scene, Scene.lint({ minText: 40 }))).toStrictEqual(Scene.lint(scene, { minText: 40 }))
+    expect(pipe(scene, Scene.legible(Look.standard))).toStrictEqual(Scene.legible(scene, Look.standard))
+    expect(pipe(scene, Scene.overlay([mark]))).toStrictEqual(Scene.overlay(scene, [mark]))
+    expect(pipe(scene, Scene.translate({ x: 3, y: 4 }))).toStrictEqual(Scene.translate(scene, { x: 3, y: 4 }))
+    expect(pipe(scene, Scene.worldTransform(mark))).toStrictEqual(Scene.worldTransform(scene, mark))
+    expect(pipe(scene, Scene.effectiveOpacity(mark))).toBe(Scene.effectiveOpacity(scene, mark))
+    expect(pipe(scene, Scene.project(at))).toStrictEqual(Scene.project(scene, at))
+    const grouped = Scene.group(scene, { id: "g", opacity: 0.5 }, [mark])
+    expect(pipe(scene, Scene.group({ id: "g", opacity: 0.5 }, [mark]))).toStrictEqual(grouped)
+    expect(pipe(grouped, Scene.groupBounds("g"))).toStrictEqual(Scene.groupBounds(grouped, "g"))
+    expect(pipe(mark, Scene.move({ x: 5, y: -5 }))).toStrictEqual(Scene.move(mark, { x: 5, y: -5 }))
+    const keep = (m: Scene.Mark) => m.part === "a"
+    expect(pipe(scene, Scene.filter(keep))).toStrictEqual(Scene.filter(scene, keep))
+  })
+
+  it("Motion: data-first and data-last agree", () => {
+    const spring: Motion.Spring = { value: 0, velocity: 0, target: 1, frequency: 2, damping: 0.6 }
+    expect(pipe(spring, Motion.spring(100))).toStrictEqual(Motion.spring(spring, 100))
+    expect(pipe(spring, Motion.spring(100, 0.5))).toStrictEqual(Motion.spring(spring, 100, 0.5))
+    expect(pipe(timeline, Motion.audit())).toStrictEqual(Motion.audit(timeline))
+    expect(pipe(scene, Motion.build()).duration).toBe(Motion.build(scene).duration)
+    expect(pipe(scene, Motion.build({ step: 100 })).at(150)).toStrictEqual(timeline.at(150))
+    expect(pipe(timeline, Motion.reduced()).at(150)).toStrictEqual(Motion.reduced(timeline).at(150))
+    expect(pipe(transition, Motion.reduced({ fade: 50 })).at(20)).toStrictEqual(
+      Motion.reduced(transition, { fade: 50 }).at(20)
+    )
+    const times = Stream.make(0, 150, 300)
+    const run = <A>(s: Stream.Stream<A>) => Effect.runSync(Stream.runCollect(s))
+    expect(run(pipe(timeline, Motion.play(times)))).toStrictEqual(run(Motion.play(timeline, times)))
+    const paced = { fps: 10, paced: false }
+    expect(run(pipe(timeline, Motion.frames(paced)))).toStrictEqual(run(Motion.frames(timeline, paced)))
+  })
+
+  it("Look, Kernel, Text, Scale, Frames: data-first and data-last agree", () => {
+    const look = Look.standard
+    expect(pipe(look, Look.tint("rebeccapurple"))).toStrictEqual(Look.tint(look, "rebeccapurple"))
+    expect(pipe(look, Look.forType("flowchart"))).toStrictEqual(Look.forType(look, "flowchart"))
+    expect(pipe(look.light, Look.colorOf("accent"))).toBe(Look.colorOf(look.light, "accent"))
+    expect(pipe(look, Look.styler("flowchart"))("nodes", "a", {}, "node")).toStrictEqual(
+      Look.styler(look, "flowchart")("nodes", "a", {}, "node")
+    )
+    expect(pipe(look.metrics, Look.widthOf("border"))).toBe(Look.widthOf(look.metrics, "border"))
+    const limits = Kernel.limits({ sliceMs: 50 })
+    expect(Effect.runSync(pipe(count(5), Kernel.sliced(limits)))).toBe(Effect.runSync(Kernel.sliced(count(5), limits)))
+    expect(Effect.runSync(pipe(count(5), Kernel.run("five")))).toBe(5)
+    const last = <A>(s: Stream.Stream<A, unknown>) => Effect.runSync(Stream.runLast(Stream.orDie(s)))
+    expect(last(pipe(count(5), Kernel.progress("five")))).toStrictEqual(last(Kernel.progress(count(5), "five")))
+    const font = { family: "sans-serif", size: 10 }
+    const width = (s: string) => s.length
+    const label = { text: "aa bb cc", font, maxWidth: 4 }
+    expect(pipe(label, Text.wrap(width))).toStrictEqual(Text.wrap(label, width))
+    const scale = Scale.make({ kind: "linear", domain: [0, 97], range: [0, 300] })
+    const options = { room: 300, width: (s: string) => s.length * 7 }
+    const ticked = Scale.ticks(scale, options)
+    expect(pipe(scale, Scale.ticks(options))).toStrictEqual(ticked)
+    expect(pipe(scale, Scale.thin(ticked.ticks, () => 90))).toStrictEqual(Scale.thin(scale, ticked.ticks, () => 90))
+    expect(pipe(timeline, Frames.times())).toStrictEqual(Frames.times(timeline))
+    expect(pipe(timeline, Frames.times(12))).toStrictEqual(Frames.times(timeline, 12))
+    expect(Frames.stream({ fps: 12 })).toBeTypeOf("function")
+  })
+
+  it.effect("Svg, Grammar, Diagram: data-first and data-last agree", () =>
+    Effect.gen(function*() {
+      expect(pipe(scene, Svg.write())).toBe(Svg.write(scene))
+      expect(pipe(scene, Svg.write({ idPrefix: "x-" }))).toBe(Svg.write(scene, { idPrefix: "x-" }))
+      expect(yield* pipe(scene, Svg.writeWithFonts())).toBe(yield* Svg.writeWithFonts(scene))
+      expect(yield* pipe(scene, Svg.writeSelfContained({ idPrefix: "y-" }))).toBe(
+        yield* Svg.writeSelfContained(scene, { idPrefix: "y-" })
+      )
+      const renamed = pipe(grammar, Grammar.withKeyword("flow", ["flows"]))
+      const text = "flows TD\n  a --> b"
+      expect(Grammar.read(renamed)(text)).toStrictEqual(
+        Grammar.read(Grammar.withKeyword(grammar, "flow", ["flows"]))(text)
+      )
+      const target = pipe(Flowchart, Diagram.draggable({ width: 640 }))
+      expect(target.catalog).toBe(Diagram.draggable(Flowchart, { width: 640 }).catalog)
+      expect(pipe(Flowchart, Diagram.draggable()).engines).toBe(Diagram.draggable(Flowchart).engines)
+    }).pipe(Effect.provide(Text.layerFontsBuiltin)))
+})

@@ -16,6 +16,7 @@
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -72,7 +73,10 @@ export const fromTables: (tables: ReadonlyMap<string, Table>) => Measure = Plain
 export const measureBuiltin: Measure = Plain.measure
 
 /** Wraps a label at `maxWidth` with any width function; shared by every layer. */
-export const wrap: (run: Run, width: (text: string) => number) => ReadonlyArray<string> = Plain.wrap
+export const wrap: {
+  (width: (text: string) => number): (run: Run) => ReadonlyArray<string>
+  (run: Run, width: (text: string) => number): ReadonlyArray<string>
+} = /*#__PURE__*/ dual(2, Plain.wrap)
 
 const DATA_FONT = /^data:font\/(?:woff2|woff|ttf|otf|sfnt);base64,[A-Za-z0-9+/]+={0,2}$/i
 

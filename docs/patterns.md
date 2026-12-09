@@ -1,4 +1,4 @@
-# Effect patterns (PAT-01 to PAT-07, PAT-14)
+# Effect patterns (PAT-01 to PAT-08, PAT-14)
 
 How code inside a module is written. The companion, [layout.md](layout.md), says where a module goes and what it may
 import. Both are adapted from the shopify-dvr standard (its `docs/patterns`), which the user pointed to as the
@@ -16,6 +16,7 @@ phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule sti
 | PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                          |
 | PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal` (today); review                                    |
 | PAT-07 | Import Effect by module path, as a namespace                                  | oxlint `no-restricted-imports` (today)                                       |
+| PAT-08 | A public function whose first argument is its subject is `dual`               | `Dual.test.ts`; the API report; review                                       |
 | PAT-14 | A registry is a `Context.Reference`; its layers merge over the outer one      | tests of each registry                                                       |
 
 ## PAT-01: Services
@@ -290,6 +291,37 @@ Effect MUST be imported by module path, as a namespace: `import * as Effect from
 imports carry the `.ts` extension.
 
 **Held by:** oxlint `no-restricted-imports` (today).
+
+## PAT-08: Dual where the first argument is the subject
+
+A public function whose first parameter is the value it works on, with more parameters after it, MUST be `dual`: the
+same call data-first, `Scene.translate(scene, by)`, or data-last in a pipe, `pipe(scene, Scene.translate(by))`. The
+subject is a value of a type the library defines: a scene, mark, outline or placement; a look, palette or metrics; a
+run; a timeline, transition or spring; a scale; a grammar; a diagram. Where the parameters after it are optional,
+`dual` takes a predicate that tells the subject by its shape (a scene has `marks`, a timeline `at`), since the count
+cannot.
+
+```ts
+export const hit: {
+  (at: Point, slop?: number): (scene: Scene) => Mark | undefined
+  (scene: Scene, at: Point, slop?: number): Mark | undefined
+} = /*#__PURE__*/ dual((args) => isScene(args[0]), Hits.hit)
+```
+
+These stay data-first only:
+
+- constructors, and functions of several inputs none of which is the subject (`Scene.empty`, `Motion.between`,
+  `Drag.closest`, `Data.codec`);
+- comparisons of two values of one type (`Look.affects`, `Patch.same`);
+- maths on numbers, matrices and colours (`Motion.lerp`, `Scene.mixMatrix`, `Color.over`, `Time.floor`);
+- the hooks a drawing calls with several of its own values (`Look.paint`, `Look.stylesOf`, `Layout.quality`,
+  `Track.solve`).
+
+A function of one parameter needs nothing: `pipe(scene, Scene.parts)` already reads. Inside the library, a helper
+called once per element calls the data-first form (PAT-04's first trap).
+
+**Held by:** `Dual.test.ts` (each dual's two forms agree, with and without its optional arguments) and the API report
+(`etc/effect-diagram.api.md`); review.
 
 ## PAT-14: Registries
 

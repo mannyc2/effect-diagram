@@ -145,7 +145,10 @@ const AgentFlow_2: Codec_2<AgentFlow, unknown, never, never> & Diagram_2.Members
 const all: ReadonlyArray<Entry["mermaid"]>;
 
 // @public
-const anchor: (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left") => Point;
+const anchor: {
+    (toward: Point | "top" | "right" | "bottom" | "left"): (mark: Mark) => Point;
+    (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point;
+};
 
 // @public
 interface Answer {
@@ -260,7 +263,10 @@ const atWidths: <M, E>(self: Diagram_3<M, E>) => <R, Err>(model: M, widths: Stre
 const audit: (look: Look_3) => ReadonlyArray<Problem_2.Problem>;
 
 // @public
-const audit_2: (timeline: Timeline, options?: Audits.AuditOptions) => ReadonlyArray<Finding>;
+const audit_2: {
+    (options?: Audits.AuditOptions): (timeline: Timeline) => ReadonlyArray<Finding>;
+    (timeline: Timeline, options?: Audits.AuditOptions): ReadonlyArray<Finding>;
+};
 
 // @public
 interface AuditOptions {
@@ -606,11 +612,10 @@ class Budget extends /*#__PURE__*/ Budget_base {
 }
 
 // @public
-const build: (scene: Scene_4.Scene, options?: {
-    readonly order?: ReadonlyArray<string> | undefined;
-    readonly step?: number | undefined;
-    readonly preset?: Preset_2 | undefined;
-}) => Timeline;
+const build: {
+    (options?: BuildOptions): (scene: Scene_4.Scene) => Timeline;
+    (scene: Scene_4.Scene, options?: BuildOptions): Timeline;
+};
 
 // @public
 const build_2: (options?: {
@@ -621,6 +626,13 @@ const build_2: (options?: {
 
 // @public
 class BuildFailed extends /*#__PURE__*/ BuildFailed_base {
+}
+
+// @public
+interface BuildOptions {
+    readonly order?: ReadonlyArray<string> | undefined;
+    readonly preset?: Preset_2 | undefined;
+    readonly step?: number | undefined;
 }
 
 // @public
@@ -1141,7 +1153,10 @@ declare namespace Color_2 {
 }
 
 // @public
-const colorOf: (palette: Palette | undefined, token: string) => string | undefined;
+const colorOf: {
+    (token: string): (palette: Palette | undefined) => string | undefined;
+    (palette: Palette | undefined, token: string): string | undefined;
+};
 
 // @public
 const colourOf: (kind: "bar" | "line", st: Look_2.Style, own?: string, fallback?: string) => string;
@@ -1417,7 +1432,10 @@ interface Deform {
 }
 
 // @public
-const deform: (scene: Scene_3, ids: ReadonlyArray<string>, by: Deform) => Scene_3;
+const deform: {
+    (ids: ReadonlyArray<string>, by: Deform): (scene: Scene_3) => Scene_3;
+    (scene: Scene_3, ids: ReadonlyArray<string>, by: Deform): Scene_3;
+};
 
 // @public
 interface Defs {
@@ -1746,7 +1764,10 @@ type Direction_2 = typeof Direction_2.Type;
 const DIRECTIONS: Readonly<Record<string, Layout_2.Direction>>;
 
 // @public
-const distance_2: (mark: Mark, at: Point) => number;
+const distance_2: {
+    (at: Point): (mark: Mark) => number;
+    (mark: Mark, at: Point): number;
+};
 
 // @public
 const distance_3: (a: string, b: string) => Option_2.Option<number>;
@@ -1843,7 +1864,10 @@ interface Draggable<M> {
 }
 
 // @public
-const draggable: <M, E>(self: Diagram_3<M, E>, options?: DrawOptions) => Drag_2.Target<M>;
+const draggable: {
+    (options?: DrawOptions): <M, E>(self: Diagram_3<M, E>) => Drag_2.Target<M>;
+    <M, E>(self: Diagram_3<M, E>, options?: DrawOptions): Drag_2.Target<M>;
+};
 
 // @public
 const draw: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions) => Effect.Effect<Drawn, never, Text_3.TextMetrics>;
@@ -2549,7 +2573,10 @@ interface EffectEngine {
 }
 
 // @public
-const effectiveOpacity: (scene: Scene_3, mark: Mark) => number;
+const effectiveOpacity: {
+    (mark: Mark): (scene: Scene_3) => number;
+    (scene: Scene_3, mark: Mark): number;
+};
 
 // @public (undocumented)
 const Element_2: Schema.Struct<{
@@ -2865,11 +2892,17 @@ type FillDef = {
     readonly path?: string | undefined;
 };
 
-// @public (undocumented)
-const filter: (scene: Scene_3, keep: (mark: Mark) => boolean) => Scene_3;
+// @public
+const filter: {
+    (keep: (mark: Mark) => boolean): (scene: Scene_3) => Scene_3;
+    (scene: Scene_3, keep: (mark: Mark) => boolean): Scene_3;
+};
 
-// @public (undocumented)
-const find: (scene: Scene_3, id: string) => Mark | undefined;
+// @public
+const find: {
+    (id: string): (scene: Scene_3) => Mark | undefined;
+    (scene: Scene_3, id: string): Mark | undefined;
+};
 
 // @public
 const findAll: (hrefs: ReadonlyArray<string>) => Effect.Effect<Found>;
@@ -3199,7 +3232,10 @@ const forms_8: ReadonlyArray<Fit_3.Form<EventModeling>>;
 const forms_9: ReadonlyArray<Fit_3.Form<Flowchart>>;
 
 // @public
-const forType: (look: Look_3, type: string) => Look_3;
+const forType: {
+    (type: string): (look: Look_3) => Look_3;
+    (look: Look_3, type: string): Look_3;
+};
 
 // @public
 interface Found {
@@ -3222,11 +3258,9 @@ declare namespace Frame {
 }
 
 // @public
-const frame: (scene: Scene_3, ids: ReadonlyArray<string>, padding?: number) => {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
+const frame: {
+    (ids: ReadonlyArray<string>, padding?: number): (scene: Scene_3) => Box_2;
+    (scene: Scene_3, ids: ReadonlyArray<string>, padding?: number): Box_2;
 };
 
 // @public
@@ -3298,10 +3332,10 @@ declare namespace Frames {
 }
 
 // @public
-const frames_2: (timeline: Timeline, options?: {
-    readonly fps?: number | undefined;
-    readonly paced?: boolean | undefined;
-}) => Stream.Stream<Scene_4.Scene>;
+const frames_2: {
+    (options?: FramesOptions): (timeline: Timeline) => Stream.Stream<Scene_4.Scene>;
+    (timeline: Timeline, options?: FramesOptions): Stream.Stream<Scene_4.Scene>;
+};
 
 // @public
 const frameScene: (type: string, m: Look_2.Metrics, measure: Text_3.Measure, room: number | undefined, margin: number, bounds: {
@@ -3310,6 +3344,12 @@ const frameScene: (type: string, m: Look_2.Metrics, measure: Text_3.Measure, roo
     readonly width: number;
     readonly height: number;
 }, marks: ReadonlyArray<Scene_4.Mark>, meta: FrameMeta) => Scene_4.Scene;
+
+// @public
+interface FramesOptions {
+    readonly fps?: number | undefined;
+    readonly paced?: boolean | undefined;
+}
 
 // @public (undocumented)
 const fromIdPointer: <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string) => Option_2.Option<string>;
@@ -3327,7 +3367,10 @@ const fromPage: (boxes: ReadonlyArray<PageBox>, space: "viewport" | "document") 
 const fromPointer: <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string) => Option_2.Option<Ref>;
 
 // @public
-const fromSpace: (placement: Placement, point: Point) => Point;
+const fromSpace: {
+    (point: Point): (placement: Placement) => Point;
+    (placement: Placement, point: Point): Point;
+};
 
 // @public
 const fromTables: (tables: ReadonlyMap<string, Table>) => Measure;
@@ -3739,7 +3782,10 @@ interface Group {
 }
 
 // @public
-const group: (scene: Scene_3, group: Group, marks: ReadonlyArray<Mark>) => Scene_3;
+const group: {
+    (group: Group, marks: ReadonlyArray<Mark>): (scene: Scene_3) => Scene_3;
+    (scene: Scene_3, group: Group, marks: ReadonlyArray<Mark>): Scene_3;
+};
 
 // @public (undocumented)
 const Group_3: Schema.Struct<{
@@ -3768,7 +3814,10 @@ const Group_4: Schema.Struct<{
 const group_4: (id: string, marks: ReadonlyArray<Scene_4.Mark>) => ReadonlyArray<Scene_4.Mark>;
 
 // @public
-const groupBounds: (scene: Scene_3, id: string) => Box_2;
+const groupBounds: {
+    (id: string): (scene: Scene_3) => Box_2;
+    (scene: Scene_3, id: string): Box_2;
+};
 
 // @public
 const groupBy: <A>(list: ReadonlyArray<A>, key: (a: A) => string) => Map<string, Array<A>>;
@@ -3954,7 +4003,10 @@ const heading_2: (measure: ReturnType<typeof measurer>, m: Look_2.Metrics, title
 const hex: (r: number, g: number, b: number) => string;
 
 // @public
-const hit: (scene: Scene_3, at: Point, slop?: number) => Mark | undefined;
+const hit: {
+    (at: Point, slop?: number): (scene: Scene_3) => Mark | undefined;
+    (scene: Scene_3, at: Point, slop?: number): Mark | undefined;
+};
 
 // @public
 const hits: (a: Rect_2, b: Rect_2, gap?: number) => boolean;
@@ -4793,7 +4845,10 @@ interface LegendItem extends Tags {
 }
 
 // @public
-const legible_2: (scene: Scene_3, look: Look_4.Look) => readonly [Scene_3, ReadonlyArray<Problem_2.Problem>];
+const legible_2: {
+    (look: Look_4.Look): (scene: Scene_3) => readonly [Scene_3, ReadonlyArray<Problem_2.Problem>];
+    (scene: Scene_3, look: Look_4.Look): readonly [Scene_3, ReadonlyArray<Problem_2.Problem>];
+};
 
 // @public
 const length_2: (outline: Outline) => number;
@@ -4881,7 +4936,10 @@ interface Lint<in M> {
 }
 
 // @public
-const lint: (scene: Scene_3, options?: Lints.LintOptions) => ReadonlyArray<Problem_2.Problem>;
+const lint: {
+    (options?: Lints.LintOptions): (scene: Scene_3) => ReadonlyArray<Problem_2.Problem>;
+    (scene: Scene_3, options?: Lints.LintOptions): ReadonlyArray<Problem_2.Problem>;
+};
 
 // @public (undocumented)
 const lint_3: ReadonlyArray<Diagram_2.Lint<Pie>>;
@@ -5637,8 +5695,10 @@ declare namespace Motion {
         audit_2 as audit,
         live,
         build,
+        BuildOptions,
         play,
         frames_2 as frames,
+        FramesOptions,
         reduced
     }
 }
@@ -5689,8 +5749,10 @@ declare namespace Motion_5 {
         audit_2 as audit,
         live,
         build,
+        BuildOptions,
         play,
         frames_2 as frames,
+        FramesOptions,
         reduced
     }
 }
@@ -5704,7 +5766,10 @@ const Move: Schema.Struct<{
 }>;
 
 // @public
-const move: (mark: Mark, by: Point) => Mark;
+const move: {
+    (by: Point): (mark: Mark) => Mark;
+    (mark: Mark, by: Point): Mark;
+};
 
 // @public (undocumented)
 const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text_3.TextMetrics>;
@@ -5828,10 +5893,16 @@ const Namespace: Schema.Struct<{
 const NATIVE_SHAPES: ReadonlyArray<string>;
 
 // @public
-const near: (scene: Scene_3, at: Point, radius: number) => ReadonlyArray<{
-    readonly mark: Mark;
-    readonly distance: number;
-}>;
+const near: {
+    (at: Point, radius: number): (scene: Scene_3) => ReadonlyArray<{
+        readonly mark: Mark;
+        readonly distance: number;
+    }>;
+    (scene: Scene_3, at: Point, radius: number): ReadonlyArray<{
+        readonly mark: Mark;
+        readonly distance: number;
+    }>;
+};
 
 // @public
 const nearStill: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
@@ -6083,7 +6154,10 @@ const offset: (t: number, unit: Unit, n: number) => number;
 const ofLong: (s: string) => string;
 
 // @public
-const ofPart: (scene: Scene_3, part: string) => ReadonlyArray<Mark>;
+const ofPart: {
+    (part: string): (scene: Scene_3) => ReadonlyArray<Mark>;
+    (scene: Scene_3, part: string): ReadonlyArray<Mark>;
+};
 
 // @public
 const og: Frame_4;
@@ -6270,7 +6344,10 @@ interface Outline {
 }
 
 // @public
-const outline: (mark: Mark, segments?: number) => Outline;
+const outline: {
+    (segments?: number): (mark: Mark) => Outline;
+    (mark: Mark, segments?: number): Outline;
+};
 
 // @public
 const outline_2: (pts: ReadonlyArray<number>, closed?: boolean) => Scene_4.Outline;
@@ -6304,8 +6381,11 @@ const overlapArea: (a: Box_7, b: Box_7) => number;
 // @public
 const overlaps: (scene: Scene_3) => ReadonlyArray<Problem_2.Problem>;
 
-// @public (undocumented)
-const overlay: (scene: Scene_3, marks: ReadonlyArray<Mark>) => Scene_3;
+// @public
+const overlay: {
+    (marks: ReadonlyArray<Mark>): (scene: Scene_3) => Scene_3;
+    (scene: Scene_3, marks: ReadonlyArray<Mark>): Scene_3;
+};
 
 // @public
 interface Override {
@@ -6794,7 +6874,10 @@ const plan: (model: Gantt) => Plan;
 const plan_2: (m: GitGraph) => Plan_2;
 
 // @public
-const play: <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>) => Stream.Stream<Scene_4.Scene, E, R>;
+const play: {
+    <E, R>(times: Stream.Stream<number, E, R>): (timeline: Timeline) => Stream.Stream<Scene_4.Scene, E, R>;
+    <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene_4.Scene, E, R>;
+};
 
 declare namespace Png {
     export {
@@ -6839,14 +6922,25 @@ const Point_3: Schema.Struct<{
 type Point_3 = typeof Point_3.Type;
 
 // @public
-const pointAt: (outline: Outline, at: {
-    readonly distance: number;
-} | {
-    readonly share: number;
-}) => {
-    readonly point: Point;
-    readonly tangent: Point;
-    readonly angle: number;
+const pointAt: {
+    (at: {
+        readonly distance: number;
+    } | {
+        readonly share: number;
+    }): (outline: Outline) => {
+        readonly point: Point;
+        readonly tangent: Point;
+        readonly angle: number;
+    };
+    (outline: Outline, at: {
+        readonly distance: number;
+    } | {
+        readonly share: number;
+    }): {
+        readonly point: Point;
+        readonly tangent: Point;
+        readonly angle: number;
+    };
 };
 
 // @public
@@ -7288,10 +7382,16 @@ type Progress<Out> = {
 };
 
 // @public
-const progress: <Out>(run: Plain_2.Run<Out>, name: string) => Stream.Stream<Progress<Out>, Problem_2.DiagramError>;
+const progress: {
+    (name: string): <Out>(run: Plain_2.Run<Out>) => Stream.Stream<Progress<Out>, Problem_2.DiagramError>;
+    <Out>(run: Plain_2.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem_2.DiagramError>;
+};
 
 // @public
-const project: (scene: Scene_3, point: Point) => Point;
+const project: {
+    (point: Point): (scene: Scene_3) => Point;
+    (scene: Scene_3, point: Point): Point;
+};
 
 // @public
 const provide: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>;
@@ -7450,6 +7550,9 @@ const rect_2: (id: string, role: Role_3, part: Part_5, input: Box_7, paint?: Pai
 
 // @public
 const reduced: {
+    (options?: {
+        readonly fade?: number | undefined;
+    }): <A extends Transition | Timeline>(self: A) => A extends Timeline ? Timeline : Transition;
     (transition: Transition, options?: {
         readonly fade?: number | undefined;
     }): Transition;
@@ -7628,7 +7731,10 @@ class RenderError extends /*#__PURE__*/ RenderError_base {
 }
 
 // @public
-const repaint: (scene: Scene_3, look: Look_4.Look) => Scene_3;
+const repaint: {
+    (look: Look_4.Look): (scene: Scene_3) => Scene_3;
+    (scene: Scene_3, look: Look_4.Look): Scene_3;
+};
 
 // @public
 const Reply: Schema.Literals<readonly ["lines", "json", "none"]>;
@@ -7930,7 +8036,10 @@ interface Run {
 }
 
 // @public
-const run: <Out>(run: Plain_2.Run<Out>, name: string) => Effect.Effect<Out, Problem_2.DiagramError>;
+const run: {
+    (name: string): <Out>(run: Plain_2.Run<Out>) => Effect.Effect<Out, Problem_2.DiagramError>;
+    <Out>(run: Plain_2.Run<Out>, name: string): Effect.Effect<Out, Problem_2.DiagramError>;
+};
 
 // @public
 interface Run_2<Out> {
@@ -8003,7 +8112,9 @@ declare namespace Scale {
         make_9 as make,
         Tick,
         thin,
-        ticks
+        Ticked,
+        ticks,
+        TicksOptions
     }
 }
 
@@ -8014,7 +8125,9 @@ declare namespace Scale_2 {
         make_9 as make,
         Tick,
         thin,
-        ticks
+        Ticked,
+        ticks,
+        TicksOptions
     }
 }
 
@@ -8514,7 +8627,10 @@ const Slice: Schema.Struct<{
 type Slice = typeof Slice.Type;
 
 // @public
-const sliced: <Out>(run: Plain_2.Run<Out>, limits: Plain_2.Limits) => Effect.Effect<Out, Plain_2.Over>;
+const sliced: {
+    (limits: Plain_2.Limits): <Out>(run: Plain_2.Run<Out>) => Effect.Effect<Out, Plain_2.Over>;
+    <Out>(run: Plain_2.Run<Out>, limits: Plain_2.Limits): Effect.Effect<Out, Plain_2.Over>;
+};
 
 // @public
 const SLICES: string[];
@@ -8714,8 +8830,13 @@ interface Spring {
 }
 
 // @public
-const spring: (state: Spring, dt: number, rest?: number) => Spring & {
-    readonly settled: boolean;
+const spring: {
+    (dt: number, rest?: number): (state: Spring) => Spring & {
+        readonly settled: boolean;
+    };
+    (state: Spring, dt: number, rest?: number): Spring & {
+        readonly settled: boolean;
+    };
 };
 
 // @public
@@ -9023,7 +9144,10 @@ const str: Schema.optionalKey<Schema.String>;
 const str_2: <M, K extends KeysOf<M, string>>(key: K) => Grammar_2.FrontField<M>;
 
 // @public
-const stream: (timeline: Seekable, options?: Options_6) => Stream.Stream<Still, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
+const stream: {
+    (options?: Options_6): (timeline: Seekable) => Stream.Stream<Still, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
+    (timeline: Seekable, options?: Options_6): Stream.Stream<Still, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
+};
 
 // @public
 const stress: Engine;
@@ -9083,7 +9207,10 @@ const styleOf: (css: string, cx?: {
 }) => Style_3;
 
 // @public
-const styler: (look: Look_3, type: string) => (collection: string, key: string, element: unknown, role: string) => Style;
+const styler: {
+    (type: string): (look: Look_3) => (collection: string, key: string, element: unknown, role: string) => Style;
+    (look: Look_3, type: string): (collection: string, key: string, element: unknown, role: string) => Style;
+};
 
 // @public
 interface Styles {
@@ -9481,9 +9608,9 @@ class TextMetrics_2 extends /*#__PURE__*/ TextMetrics_base {
 }
 
 // @public
-const thin: (scale: Scale_3, ticks: ReadonlyArray<Tick>, width: (label: string) => number) => {
-    readonly ticks: ReadonlyArray<Tick>;
-    readonly problems: ReadonlyArray<Problem_2.Problem>;
+const thin: {
+    (ticks: ReadonlyArray<Tick>, width: (label: string) => number): (scale: Scale_3) => Ticked;
+    (scale: Scale_3, ticks: ReadonlyArray<Tick>, width: (label: string) => number): Ticked;
 };
 
 // @public (undocumented)
@@ -9495,14 +9622,24 @@ interface Tick {
 }
 
 // @public
-const ticks: (scale: Scale_3, options: {
+interface Ticked {
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+    // (undocumented)
+    readonly ticks: ReadonlyArray<Tick>;
+}
+
+// @public
+const ticks: {
+    (options: TicksOptions): (scale: Scale_3) => Ticked;
+    (scale: Scale_3, options: TicksOptions): Ticked;
+};
+
+// @public
+interface TicksOptions {
+    readonly format?: (value: number) => string;
     readonly room: number;
     readonly width: (label: string) => number;
-    readonly format?: (value: number) => string;
-}) => {
-    readonly ticks: ReadonlyArray<Tick>;
-    readonly problems: ReadonlyArray<Problem_2.Problem>;
-};
+}
 
 declare namespace Time {
     export {
@@ -9584,12 +9721,21 @@ interface TimelineOptions {
 }
 
 // @public
-const times: (timeline: Seekable, fps?: number) => ReadonlyArray<number>;
+const times: {
+    (fps?: number): (timeline: Seekable) => ReadonlyArray<number>;
+    (timeline: Seekable, fps?: number): ReadonlyArray<number>;
+};
 
 // @public
-const tint: (look: Look_3, css: string) => {
-    readonly swatch: Scene_2.Swatch;
-    readonly problems: ReadonlyArray<Problem_2.Problem>;
+const tint: {
+    (css: string): (look: Look_3) => {
+        readonly swatch: Scene_2.Swatch;
+        readonly problems: ReadonlyArray<Problem_2.Problem>;
+    };
+    (look: Look_3, css: string): {
+        readonly swatch: Scene_2.Swatch;
+        readonly problems: ReadonlyArray<Problem_2.Problem>;
+    };
 };
 
 // @public
@@ -9685,6 +9831,8 @@ type Tools = {
 
 // @public
 const toSpace: {
+    (point: Point): (placement: Placement) => Point;
+    (outline: Outline): (placement: Placement) => Outline;
     (placement: Placement, point: Point): Point;
     (placement: Placement, outline: Outline): Outline;
 };
@@ -9760,7 +9908,10 @@ interface TransitionOptions {
 }
 
 // @public
-const translate: (scene: Scene_3, by: Point) => Scene_3;
+const translate: {
+    (by: Point): (scene: Scene_3) => Scene_3;
+    (scene: Scene_3, by: Point): Scene_3;
+};
 
 // @public
 const tree: Engine;
@@ -9802,7 +9953,10 @@ const TRIANGLE: {
 };
 
 // @public
-const trim: (outline: Outline, from: number, to: number) => Outline;
+const trim: {
+    (from: number, to: number): (outline: Outline) => Outline;
+    (outline: Outline, from: number, to: number): Outline;
+};
 
 // @public
 interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
@@ -11902,7 +12056,10 @@ const wideNarrow: <M>(needs?: Fit_3.Form<M>["needs"]) => ReadonlyArray<Fit_3.For
 const widest: (measure: Text_3.Measure, font: Text_3.Font, text: string) => number;
 
 // @public
-const widthOf_2: (metrics: Metrics, width: Style["strokeWidth"]) => number | undefined;
+const widthOf_2: {
+    (width: Style["strokeWidth"]): (metrics: Metrics) => number | undefined;
+    (metrics: Metrics, width: Style["strokeWidth"]): number | undefined;
+};
 
 // @public (undocumented)
 const withBranchTransition: {
@@ -11923,7 +12080,10 @@ const withDropTransition: {
 const withFloating: <M>(self: Spec<M>) => Spec<M>;
 
 // @public
-const withKeyword: <M>(grammar: Grammar_3<M>, keyword: string, aliases?: ReadonlyArray<string>) => Grammar_3<M>;
+const withKeyword: {
+    (keyword: string, aliases?: ReadonlyArray<string>): <M>(grammar: Grammar_3<M>) => Grammar_3<M>;
+    <M>(grammar: Grammar_3<M>, keyword: string, aliases?: ReadonlyArray<string>): Grammar_3<M>;
+};
 
 // @public
 const withSnapRadius: {
@@ -11932,10 +12092,16 @@ const withSnapRadius: {
 };
 
 // @public
-const worldTransform: (scene: Scene_3, mark: Mark) => Matrix;
+const worldTransform: {
+    (mark: Mark): (scene: Scene_3) => Matrix;
+    (scene: Scene_3, mark: Mark): Matrix;
+};
 
 // @public
-const wrap: (run: Run, width: (text: string) => number) => ReadonlyArray<string>;
+const wrap: {
+    (width: (text: string) => number): (run: Run) => ReadonlyArray<string>;
+    (run: Run, width: (text: string) => number): ReadonlyArray<string>;
+};
 
 // @public
 const wrapWhole: (measure: Text_3.Measure, text: string, font: Text_3.Font, maxWidth?: number) => Text_3.Box;
@@ -11944,7 +12110,10 @@ const wrapWhole: (measure: Text_3.Measure, text: string, font: Text_3.Font, maxW
 const write: <M>(codec: Codec<M>) => (model: M) => Written;
 
 // @public
-const write_2: (scene: Scene_4.Scene, options?: Options_4) => string;
+const write_2: {
+    (options?: Options_4): (scene: Scene_4.Scene) => string;
+    (scene: Scene_4.Scene, options?: Options_4): string;
+};
 
 // @public
 const write_3: (scene: Scene_4.Scene, options?: {
@@ -11979,7 +12148,10 @@ const writeSectioned: <I extends {
 }>(items: ReadonlyArray<I>, sections: ReadonlyArray<Named_3>, w: Grammar_2.Writer, writeItem: (item: I) => string, report: Grammar_2.Report) => void;
 
 // @public
-const writeSelfContained: (scene: Scene_4.Scene, options?: Omit<Options_4, "font" | "images">) => Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;
+const writeSelfContained: {
+    (options?: Omit<Options_4, "font" | "images">): (scene: Scene_4.Scene) => Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;
+    (scene: Scene_4.Scene, options?: Omit<Options_4, "font" | "images">): Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;
+};
 
 // @public
 const writeTree: <T extends {
@@ -11988,7 +12160,10 @@ const writeTree: <T extends {
 }>(items: ReadonlyArray<T>, each: (item: T, walkKids: () => void, hasKids: boolean, next: (raw: string) => string) => void) => void;
 
 // @public
-const writeWithFonts: (scene: Scene_4.Scene, options?: Omit<Options_4, "font">) => Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;
+const writeWithFonts: {
+    (options?: Omit<Options_4, "font">): (scene: Scene_4.Scene) => Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;
+    (scene: Scene_4.Scene, options?: Omit<Options_4, "font">): Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;
+};
 
 // @public
 const written: (v: number) => string;

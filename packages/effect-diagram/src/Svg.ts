@@ -40,8 +40,10 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
+import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Assets from "./Assets.ts"
@@ -562,23 +564,32 @@ const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string 
   return w.fx === undefined ? out : String.replaceAll(out, CLASS, ident(prefix))
 }
 
+/** Whether a dual's first argument is the scene: options hold no marks. */
+const isScene = (args: IArguments): boolean => Predicate.hasProperty(args[0], "marks")
+
 /** The SVG text. Plain. */
-export const write = (scene: Scene.Scene, options: Options = {}): string => writeSvg(scene, options, "")
+export const write: {
+  (options?: Options): (scene: Scene.Scene) => string
+  (scene: Scene.Scene, options?: Options): string
+} = /*#__PURE__*/ dual(isScene, (scene: Scene.Scene, options: Options = {}): string => writeSvg(scene, options, ""))
 
 /** The SVG text with every font embedded as `@font-face`, read through the `Fonts` service. */
-export const writeWithFonts: (
-  scene: Scene.Scene,
-  options?: Omit<Options, "font">
-) => Effect.Effect<string, Text.FontError, Text.Fonts> = /*#__PURE__*/ Effect.fn("effect-diagram/Svg/writeWithFonts")(
-  function*(scene, options = {}) {
-    const fonts = yield* Text.Fonts, used = fontsOf(scene), src = new Map<string, string | undefined>()
-    const keyOf = (f: Text.Font) => `${f.family}\n${f.weight ?? 400}\n${f.style ?? "normal"}`
-    for (const f of used) {
-      const k = keyOf(f)
-      if (!src.has(k)) src.set(k, (yield* fonts.inline(f)).src)
+export const writeWithFonts: {
+  (options?: Omit<Options, "font">): (scene: Scene.Scene) => Effect.Effect<string, Text.FontError, Text.Fonts>
+  (scene: Scene.Scene, options?: Omit<Options, "font">): Effect.Effect<string, Text.FontError, Text.Fonts>
+} = /*#__PURE__*/ dual(
+  isScene,
+  /*#__PURE__*/ Effect.fn("effect-diagram/Svg/writeWithFonts")(
+    function*(scene: Scene.Scene, options: Omit<Options, "font"> = {}) {
+      const fonts = yield* Text.Fonts, used = fontsOf(scene), src = new Map<string, string | undefined>()
+      const keyOf = (f: Text.Font) => `${f.family}\n${f.weight ?? 400}\n${f.style ?? "normal"}`
+      for (const f of used) {
+        const k = keyOf(f)
+        if (!src.has(k)) src.set(k, (yield* fonts.inline(f)).src)
+      }
+      return write(scene, { ...options, font: facesOf(Array.map(used, (f) => ({ ...f, src: src.get(keyOf(f)) }))) })
     }
-    return write(scene, { ...options, font: facesOf(Array.map(used, (f) => ({ ...f, src: src.get(keyOf(f)) }))) })
-  }
+  )
 )
 
 /**
@@ -586,25 +597,30 @@ export const writeWithFonts: (
  * read through `Assets` when the program has one (raster data URLs need none). A picture nothing resolves is a
  * dashed placeholder, and a warning says which and why.
  */
-export const writeSelfContained: (
-  scene: Scene.Scene,
-  options?: Omit<Options, "font" | "images">
-) => Effect.Effect<string, Text.FontError, Text.Fonts> = /*#__PURE__*/ Effect.fn(
-  "effect-diagram/Svg/writeSelfContained"
-)(function*(scene, options = {}) {
-  const pictures = yield* Assets.pictures(scene)
-  const inlined = new Map<string, string>()
-  const images = (href: string) => {
-    const known = inlined.get(href)
-    if (known !== undefined) return known
-    const r = pictures.get(href)
-    if (r === undefined) return undefined
-    const data = `data:${r.mime};base64,${Base64.encode(r.bytes)}`
-    inlined.set(href, data)
-    return data
-  }
-  return yield* writeWithFonts(scene, { ...options, images })
-})
+export const writeSelfContained: {
+  (
+    options?: Omit<Options, "font" | "images">
+  ): (scene: Scene.Scene) => Effect.Effect<string, Text.FontError, Text.Fonts>
+  (scene: Scene.Scene, options?: Omit<Options, "font" | "images">): Effect.Effect<string, Text.FontError, Text.Fonts>
+} = /*#__PURE__*/ dual(
+  isScene,
+  /*#__PURE__*/ Effect.fn(
+    "effect-diagram/Svg/writeSelfContained"
+  )(function*(scene: Scene.Scene, options: Omit<Options, "font" | "images"> = {}) {
+    const pictures = yield* Assets.pictures(scene)
+    const inlined = new Map<string, string>()
+    const images = (href: string) => {
+      const known = inlined.get(href)
+      if (known !== undefined) return known
+      const r = pictures.get(href)
+      if (r === undefined) return undefined
+      const data = `data:${r.mime};base64,${Base64.encode(r.bytes)}`
+      inlined.set(href, data)
+      return data
+    }
+    return yield* writeWithFonts(scene, { ...options, images })
+  })
+)
 
 /** One element holding a drawing per form range, switched by container queries on its own width. Plain. */
 export const responsive = (

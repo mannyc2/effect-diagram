@@ -18,6 +18,7 @@
  * @since 1.0.0
  */
 import type * as Combiner from "effect/Combiner"
+import { dual } from "effect/Function"
 import * as Reducer from "effect/Reducer"
 import * as Audit from "./internal/look/audit.ts"
 import * as Derive from "./internal/look/derive.ts"
@@ -85,10 +86,10 @@ export const audit: (look: Look) => ReadonlyArray<Problem.Problem> = Audit.audit
  * token named by a short hash of the colour (`tint-1x2y3z`), so it travels as a custom property like any token. A
  * shape's own `fill` is not tinted: it keeps the author's colour, and `audit` reports the contrast of its text. Plain.
  */
-export const tint: (
-  look: Look,
-  css: string
-) => { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> } = Palettes.tint
+export const tint: {
+  (css: string): (look: Look) => { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> }
+  (look: Look, css: string): { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> }
+} = /*#__PURE__*/ dual(2, Palettes.tint)
 
 /** What work a look change needs: `layout`, `redraw` (shapes/markers/dash/rules), `paint` (`Scene.repaint`), or `none`. Plain. */
 export const affects: (before: Look, after: Look) => "layout" | "redraw" | "paint" | "none" = Plain.affects
@@ -97,10 +98,16 @@ export const affects: (before: Look, after: Look) => "layout" | "redraw" | "pain
  * The look one type draws in: the base, then that type's refinements, holding no type's refinements itself, so its
  * rules are all the type sees and taking it again changes nothing. Plain.
  */
-export const forType: (look: Look, type: string) => Look = Plain.forType
+export const forType: {
+  (type: string): (look: Look) => Look
+  (look: Look, type: string): Look
+} = /*#__PURE__*/ dual(2, Plain.forType)
 
 /** A token's colour in a palette (`accent`, `categorical.3`), or undefined when the palette names none. Plain. */
-export const colorOf: (palette: Palette | undefined, token: string) => string | undefined = Palettes.colorOf
+export const colorOf: {
+  (token: string): (palette: Palette | undefined) => string | undefined
+  (palette: Palette | undefined, token: string): string | undefined
+} = /*#__PURE__*/ dual(2, Palettes.colorOf)
 
 /** The look's palettes by scheme: light, then dark when the look has one. Plain. */
 export const schemesOf: (look: Look) => ReadonlyArray<readonly ["light" | "dark", Palette]> = Palettes.schemesOf
@@ -112,10 +119,10 @@ export const NATIVE_SHAPES: ReadonlyArray<string> = Presets.NATIVE_SHAPES
  * The style a part's marks of one role get from the look's rules: every rule that picks them, least specific first,
  * ties in order. Plain.
  */
-export const styler: (
-  look: Look,
-  type: string
-) => (collection: string, key: string, element: unknown, role: string) => Style = Plain.styler
+export const styler: {
+  (type: string): (look: Look) => (collection: string, key: string, element: unknown, role: string) => Style
+  (look: Look, type: string): (collection: string, key: string, element: unknown, role: string) => Style
+} = /*#__PURE__*/ dual(2, Plain.styler)
 
 /**
  * The styles of one type's model (`Diagram.Context.style`): each part's element found by its key in the collections
@@ -157,4 +164,7 @@ export const unhonored: (
 ) => Array<Problem.Problem> = Rules.unhonored
 
 /** A rule's stroke width, a token or px, in the look's strokes; undefined when the rule sets none. Plain. */
-export const widthOf: (metrics: Metrics, width: Style["strokeWidth"]) => number | undefined = Rules.widthOf
+export const widthOf: {
+  (width: Style["strokeWidth"]): (metrics: Metrics) => number | undefined
+  (metrics: Metrics, width: Style["strokeWidth"]): number | undefined
+} = /*#__PURE__*/ dual(2, Rules.widthOf)

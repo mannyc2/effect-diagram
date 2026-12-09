@@ -1,7 +1,8 @@
 import * as Example from "../src/Example.ts"
 
-// The rewrite has no --fonts flag (the catalog's old source named one): the bin embeds the builtin face, and every
-// verb needs Agent.Requirements (refs, text metrics, fonts, a rasterizer), which the bin provides with these layers.
+// The rewrite has no --fonts flag (the catalog's old source named one): the bin embeds the builtin face. Every verb
+// needs Agent.Requirements (refs, text metrics, fonts); a rasterizer is optional, and the bin provides resvg, so
+// its PNGs are PNGs (a host without one gets SVG with a note). The story describes the source at `at`.
 export default Example.make({
   id: "c4-mcp-containers",
   title: "Inside effect-diagram mcp",

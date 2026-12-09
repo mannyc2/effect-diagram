@@ -32,7 +32,9 @@ import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import * as Audits from "./internal/motion/audit.ts"
@@ -111,8 +113,10 @@ export const mixMarks: (
  * The spring `dt` ms later, in closed form, so frame rate never changes its path; `settled` once it is within
  * `rest` of the target and moving slower than `rest` per second (default 0.01). Plain.
  */
-export const spring: (state: Spring, dt: number, rest?: number) => Spring & { readonly settled: boolean } =
-  Springs.spring
+export const spring: {
+  (dt: number, rest?: number): (state: Spring) => Spring & { readonly settled: boolean }
+  (state: Spring, dt: number, rest?: number): Spring & { readonly settled: boolean }
+} = /*#__PURE__*/ dual((args) => Predicate.isObject(args[0]), Springs.spring)
 
 /** The presets every timeline knows, as data: a start for one's own (`{ ...Motion.builtinPresets.pop, fade: 1 }`). */
 export const builtinPresets: Readonly<Record<PresetName, PosePreset>> = Built.BUILTIN
@@ -156,7 +160,10 @@ export const sequence = (...steps: ReadonlyArray<Step>): Step => ({ _tag: "Seque
  * given) or pushes outside the safe area (the timeline's frame's safe box unless given), from frames taken at `fps`
  * (10 unless given) and at every step's start and end; and presets, targets and cue words that name nothing. Plain.
  */
-export const audit: (timeline: Timeline, options?: Audits.AuditOptions) => ReadonlyArray<Finding> = Audits.audit
+export const audit: {
+  (options?: Audits.AuditOptions): (timeline: Timeline) => ReadonlyArray<Finding>
+  (timeline: Timeline, options?: Audits.AuditOptions): ReadonlyArray<Finding>
+} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), Audits.audit)
 
 const sanitizeFps = (fps: number | undefined): number =>
   fps !== undefined && Number.isFinite(fps) && fps > 0 ? Math.max(1, fps) : 60
@@ -235,21 +242,30 @@ export const live: (
  * Reveals a drawn scene part by part in reading order (or `order`): the scene is one layout of the whole, so nothing
  * jumps. Each part takes `step` ms (default 400), lines growing from their start, or enters by `preset`. Plain.
  */
-export const build = (
-  scene: Scene.Scene,
-  options?: {
-    readonly order?: ReadonlyArray<string> | undefined
-    readonly step?: number | undefined
-    readonly preset?: Preset | undefined
+export const build: {
+  (options?: BuildOptions): (scene: Scene.Scene) => Timeline
+  (scene: Scene.Scene, options?: BuildOptions): Timeline
+} = /*#__PURE__*/ dual(
+  (args) => Predicate.hasProperty(args[0], "marks"),
+  (scene: Scene.Scene, options?: BuildOptions) => {
+    const [duration, preset] = [options?.step ?? 400, options?.preset]
+    const reveal = (part: string): Step =>
+      preset === undefined
+        ? { _tag: "Reveal", targets: [part], duration }
+        : { _tag: "Reveal", targets: [part], duration, preset }
+    const parts = options?.order ?? Array.map(Scene.parts(scene), (p) => p.part)
+    return Timelines.timeline([{ _tag: "Show", scene }, ...Array.map(parts, reveal)])
   }
-): Timeline => {
-  const [duration, preset] = [options?.step ?? 400, options?.preset]
-  const reveal = (part: string): Step =>
-    preset === undefined
-      ? { _tag: "Reveal", targets: [part], duration }
-      : { _tag: "Reveal", targets: [part], duration, preset }
-  const parts = options?.order ?? Array.map(Scene.parts(scene), (p) => p.part)
-  return Timelines.timeline([{ _tag: "Show", scene }, ...Array.map(parts, reveal)])
+)
+
+/** How `build` reveals a scene. */
+export interface BuildOptions {
+  /** The parts in the order they appear; reading order unless given. */
+  readonly order?: ReadonlyArray<string> | undefined
+  /** Each part's ms (400). */
+  readonly step?: number | undefined
+  /** How each part enters; a plain reveal, lines growing from their start, unless given. */
+  readonly preset?: Preset | undefined
 }
 
 /**
@@ -257,18 +273,24 @@ export const build = (
  * drives it: `frames` below for real time and video, the presenter's scroll driver (progress times `duration`),
  * or the times a test chooses. Each time is a seek.
  */
-export const play = <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene.Scene, E, R> =>
-  Stream.map(times, (time) => timeline.at(time))
+export const play: {
+  <E, R>(times: Stream.Stream<number, E, R>): (timeline: Timeline) => Stream.Stream<Scene.Scene, E, R>
+  <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene.Scene, E, R>
+} = /*#__PURE__*/ dual(
+  2,
+  <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene.Scene, E, R> =>
+    Stream.map(times, (time) => timeline.at(time))
+)
 
 /**
  * Frames of a timeline at `fps` (R-CHAR-22): paced by Effect's `Clock`, which is real time on a page and a
  * `TestClock` in a test, or with `paced: false` every frame as fast as it is pulled: a video's frames at a fixed
  * rate.
  */
-export const frames = (
-  timeline: Timeline,
-  options?: { readonly fps?: number | undefined; readonly paced?: boolean | undefined }
-): Stream.Stream<Scene.Scene> => {
+export const frames: {
+  (options?: FramesOptions): (timeline: Timeline) => Stream.Stream<Scene.Scene>
+  (timeline: Timeline, options?: FramesOptions): Stream.Stream<Scene.Scene>
+} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), (timeline: Timeline, options?: FramesOptions) => {
   // Frame i shows time i / fps (exactly, where that is a whole ms: 18 times 1000 / 60 is a hair past 300); the
   // last shows the end itself, the settled scene. Paced, it is due at that time to the whole ms, a clock's grain:
   // a fractional sleep rounds to whole ns (Duration), so a TestClock moved to 300 ms would miss a frame due then.
@@ -284,6 +306,14 @@ export const frames = (
       (now) => Effect.as(Effect.sleep(Math.max(0, start + Math.round(time(i)) - now)), at(i))
     )
   return Stream.unwrap(Effect.map(Clock.currentTimeMillis, (start) => Stream.mapEffect(indexes, pace(start))))
+})
+
+/** How `frames` plays a timeline. */
+export interface FramesOptions {
+  /** Frames a second (60). */
+  readonly fps?: number | undefined
+  /** Whether each frame waits for its time on the `Clock` (the default), or comes as fast as it is pulled. */
+  readonly paced?: boolean | undefined
 }
 
 /**
@@ -293,6 +323,12 @@ export const frames = (
  * either way.
  */
 export const reduced: {
+  (options?: { readonly fade?: number | undefined }): <A extends Transition | Timeline>(
+    self: A
+  ) => A extends Timeline ? Timeline : Transition
   (transition: Transition, options?: { readonly fade?: number | undefined }): Transition
   (timeline: Timeline, options?: { readonly fade?: number | undefined }): Timeline
-} = Timelines.reduced
+} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), Timelines.reduced)
+
+/** Whether a dual's first argument is the timeline (or transition): options never seek. */
+const isSeekable = (u: unknown): u is Timeline | Transition => Predicate.hasProperty(u, "at")

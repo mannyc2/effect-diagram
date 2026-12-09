@@ -6,7 +6,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
@@ -144,11 +144,10 @@ const thinned = (all: number, kept: ReadonlyArray<Tick>, how: string): Problem.P
   })
 
 /** Every kth tick, the smallest k whose labels clear each other; `thinned-ticks` (severity info) when k > 1. Plain. */
-export const thin = (
-  scale: Scale,
-  ticks: ReadonlyArray<Tick>,
-  width: (label: string) => number
-): { readonly ticks: ReadonlyArray<Tick>; readonly problems: ReadonlyArray<Problem.Problem> } =>
+export const thin: {
+  (ticks: ReadonlyArray<Tick>, width: (label: string) => number): (scale: Scale) => Ticked
+  (scale: Scale, ticks: ReadonlyArray<Tick>, width: (label: string) => number): Ticked
+} = /*#__PURE__*/ dual(3, (scale: Scale, ticks: ReadonlyArray<Tick>, width: (label: string) => number): Ticked =>
   pipe(
     upTo(1, Math.max(1, ticks.length)),
     Array.findFirst((k) => {
@@ -162,7 +161,14 @@ export const thin = (
         problems: k > 1 ? [thinned(ticks.length, kept, `every ${ordinal(k)} is kept`)] : []
       })
     })
-  )
+  ))
+
+/** Ticks with the problems of fitting them. */
+export interface Ticked {
+  readonly ticks: ReadonlyArray<Tick>
+  /** `thinned-ticks` when some were left out. */
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
 
 /** The powers of ten in range; with fewer than two, each one to nine times each power, within a hair of the ends. */
 const logValues = (lo: number, hi: number): ReadonlyArray<number> => {
@@ -213,14 +219,10 @@ const values = (scale: Scale, d0: number, d1: number, count: number): ReadonlyAr
 const COARSER = "a coarser step is taken"
 
 /** Tick values and labels that fit `room` px with labels measured by `width`; thinning is reported. Plain. */
-export const ticks = (
-  scale: Scale,
-  options: {
-    readonly room: number
-    readonly width: (label: string) => number
-    readonly format?: (value: number) => string
-  }
-): { readonly ticks: ReadonlyArray<Tick>; readonly problems: ReadonlyArray<Problem.Problem> } => {
+export const ticks: {
+  (options: TicksOptions): (scale: Scale) => Ticked
+  (scale: Scale, options: TicksOptions): Ticked
+} = /*#__PURE__*/ dual(2, (scale: Scale, options: TicksOptions): Ticked => {
   const { format, room, width } = options
   if (scale.kind === "band" || scale.kind === "point") {
     const label = (v: number | string) => (format === undefined || typeof v !== "number" ? `${v}` : format(v))
@@ -232,7 +234,7 @@ export const ticks = (
   const sample = Math.max(width(fmt(d0)), width(fmt(d1)), 1)
   const safeRoom = globalThis.Number.isFinite(room) ? Math.max(0, room) : 0
   /** Ticks at about `count` steps; while their labels collide, seven tenths as many, eight tries in all, then thinned. */
-  const fit = (count: number, tries: number): ReturnType<typeof thin> => {
+  const fit = (count: number, tries: number): Ticked => {
     const last = Array.map(values(scale, d0, d1, count), (value) => ({ value, label: fmt(value) }))
     if (clear(scale, last, width)) {
       return { ticks: last, problems: last.length < full ? [thinned(full, last, COARSER)] : [] }
@@ -244,4 +246,14 @@ export const ticks = (
       : out
   }
   return fit(Number.clamp(Math.floor(safeRoom / (sample + LABEL_GAP)), { minimum: 1, maximum: TICKS }), 0)
+})
+
+/** What `ticks` fits labels into. */
+export interface TicksOptions {
+  /** The axis's length in px. */
+  readonly room: number
+  /** A label's width in px. */
+  readonly width: (label: string) => number
+  /** A value as its label; the scale's own format unless given. */
+  readonly format?: (value: number) => string
 }

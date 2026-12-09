@@ -3,6 +3,8 @@
  * camera, each group's run and each layer a keyed `<g>`, a linked mark inside its `<a>`, and the whole as an `svg`
  * with its title and viewBox. The live board's marking (faded, draggable, held), its rings and its zoom draw here too.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import {
@@ -91,7 +93,7 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
         ...a,
         ...d.attrs,
         "font-family": d.family === face || d.family === "" ? undefined : stack(d.family)
-      }).children(d.spans.map((s) => h.tspan.attrs(s.attrs).children(safeText(s.text))))
+      }).children(Array.map(d.spans, (s) => h.tspan.attrs(s.attrs).children(safeText(s.text))))
     default:
       return d satisfies never
   }
@@ -136,7 +138,7 @@ const nodesOf = <Msg>(
   o: Options,
   seen: Map<string, number>
 ): Array<View.Content<Msg>> =>
-  all.map((n): View.Content<Msg> => {
+  Array.map(all, (n): View.Content<Msg> => {
     const run = (key: string) => {
       const k = seen.get(key) ?? 0
       seen.set(key, k + 1)
@@ -173,7 +175,7 @@ const nodesOf = <Msg>(
 const defsOf = <Msg>(h: Html.H<Msg>, p: Paints) =>
   p.defined === undefined || p.defined.size === 0
     ? undefined
-    : h.el("defs").key("ed-defs").children([...p.defined].map(([id, n]) => defElement(h, p, n, id).key(id)))
+    : h.el("defs").key("ed-defs").children(Array.map([...p.defined], ([id, n]) => defElement(h, p, n, id).key(id)))
 
 /** The canvas, in its colour or in the gradient or pattern the defs name `canvas`. */
 const canvasOf = <Msg>(h: Html.H<Msg>, p: Paints, canvas: Scene.Swatch) => {
@@ -191,7 +193,10 @@ const canvasOf = <Msg>(h: Html.H<Msg>, p: Paints, canvas: Scene.Swatch) => {
  */
 export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const p = paintsOf(scene, o.scheme ?? "light")
-  const face = scene.marks.find((m): m is Scene.Text => m._tag === "Text")?.font.family ?? ""
+  const face = Option.match(Array.findFirst(scene.marks, (m): m is Scene.Text => m._tag === "Text"), {
+    onNone: () => "",
+    onSome: (t) => t.font.family
+  })
   const live = o.live
   const marks = nodesOf(h, p, Scene.nested(scene), face, o, new Map())
   const [width, height] = [scene.width * scene.fit.scale, scene.height * scene.fit.scale]
@@ -207,7 +212,7 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
     ? `translate(${num(z.x)} ${num(z.y)}) scale(${num(z.scale)})`
     : undefined
   const accent = paletteOf(p, "accent")
-  const rings = live?.ring.flatMap((part) => {
+  const rings = live === undefined ? undefined : Array.flatMap(live.ring, (part) => {
     const b = boxesOf(scene).get(part)?.box
     if (b === undefined) return []
     const style = `stroke:${accent ? colour(p, "accent", accent) : "#3764cd"};stroke-width:2;stroke-dasharray:5 3`

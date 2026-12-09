@@ -2,6 +2,7 @@
  * The live board's input, one at a time: a press holds a part, a move past the slop starts its drag, a release drops
  * it; with nothing held, the keys walk the parts that move, and Space or Enter picks one up.
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Scope from "effect/Scope"
@@ -32,10 +33,10 @@ const DIRS: Partial<Record<string, Scene.Point>> = {
 
 /** The parts in walking order: non-edge parts (nodes, groups, etc.) before edges, by mark `role` (#16). */
 const partsOf = (scene: Scene.Scene): Array<string> => {
-  const all = [...Memory.mainMarks(scene)].filter(([, m]) => m.role !== "decoration")
+  const all = Array.filter([...Memory.mainMarks(scene)], ([, m]) => m.role !== "decoration")
   return [
-    ...all.filter(([, m]) => m.role !== "edge").map(([p]) => p),
-    ...all.filter(([, m]) => m.role === "edge").map(([p]) => p)
+    ...Array.map(Array.filter(all, ([, m]) => m.role !== "edge"), ([p]) => p),
+    ...Array.map(Array.filter(all, ([, m]) => m.role === "edge"), ([p]) => p)
   ]
 }
 
@@ -103,7 +104,9 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
         at: h.from,
         options: { drag: live.options.drag },
         built: h.start === s.scene ? h.spec : undefined,
-        drew: () => void live.cost.draws++
+        drew: () => {
+          live.cost.draws++
+        }
       }).pipe(Scope.provide(scope), Effect.provideContext(live.services))
       const first = yield* SubscriptionRef.get(session.frame)
       h.phase = { _tag: "Dragging", session, scope, frame: first }

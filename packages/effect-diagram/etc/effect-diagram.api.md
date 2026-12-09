@@ -467,6 +467,7 @@ const BoardView: <M, Msg>(h: Html.H<Msg>, board: Board_4.Board<M>, options?: {
     readonly build?: BoardFeature<"Build"> | undefined;
     readonly cards?: BoardFeature<"Cards"> | undefined;
     readonly copy?: BoardFeature<"Copy"> | undefined;
+    readonly key?: string | undefined;
 }) => View.Content<Msg>;
 
 // @public
@@ -2776,6 +2777,7 @@ const fields_2: (t: number) => Fields;
 const Figure: <M, E, Msg>(h: Html.H<Msg>, diagram: Diagram_2.Diagram<M, E>, model: M, options?: Diagram_2.DrawOptions & {
     readonly scheme?: Look_2.Scheme | undefined;
     readonly reduced?: boolean | undefined;
+    readonly key?: string | undefined;
 }) => View.Content<Msg>;
 
 // @public

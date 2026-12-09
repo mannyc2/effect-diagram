@@ -3,6 +3,7 @@
  * board holds. `make` also gives what `TestSession` needs and no page does: whether the board is idle (every input
  * handled, the drag's renders landed, no transition between frames), and a log of every event and frame.
  */
+import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -155,7 +156,7 @@ export const make = <M, E>(
           const s = yield* SubscriptionRef.get(live.ref)
           const drawn = yield* draw(live, s.model, s.look, width, s.scene)
           const present = presentParts(drawn.scene)
-          const selection = s.selection.filter((id) => present.has(id))
+          const selection = Array.filter(s.selection, (id) => present.has(id))
           const hoverGone = s.interaction._tag === "Hover" && !present.has(s.interaction.part)
           const interaction: Interaction = s.interaction._tag === "Hover" && !hoverGone ? s.interaction : IDLE
           live.sceneProblems = drawn.problems

@@ -1,14 +1,17 @@
 /**
  * `effect-diagram/ui/testing`: `TestBoard` drives a `BoardView` on Effect UI's test host, with no browser: a
- * `TestSession` plus the DOM. It answers for the view's gesture mount with what the mount sends once it has turned
- * the browser's events into points in the drawing's box, and fires keys at the board's box, so every input reaches
- * `Board.input` through the view's own handlers and Commands. `frame` moves the TestClock and fires an animation
- * frame; `marks` and `svg` read what the view drew.
+ * `TestSession` plus the DOM. It answers for the view's gesture mount with what the mount reports once it has turned
+ * the browser's events into points in the drawing's box, which the view maps to its messages, and fires keys at the
+ * board's box, so every input reaches `Board.input` through the view's own handlers and Commands. `frame` moves the
+ * TestClock and fires an animation frame; `marks` and `svg` read what the view drew.
  *
  * @stability experimental
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
@@ -22,6 +25,7 @@ import { viewOf } from "../internal/board/board.ts"
 import type * as Scene from "../Scene.ts"
 import * as TestSession from "../testing/session.ts"
 import type * as Text from "../Text.ts"
+import { Gesture, TrackGestures, TrackZoomGestures } from "./board/gestures.ts"
 import { BoardView } from "./BoardView.ts"
 
 const KEY = { code: "", shift: false, ctrl: false, alt: false, meta: false, composing: false, repeat: false }
@@ -70,7 +74,7 @@ export interface TestBoard<M> {
 const attrsOf = (node: TestHost.TestNode | undefined): Readonly<Record<string, string>> =>
   node?._tag !== "Element"
     ? {}
-    : Object.fromEntries(Object.entries(node.attrs).filter((e): e is [string, string] => e[1] !== undefined))
+    : Record.fromEntries(Array.filter(Record.toEntries(node.attrs), (e): e is [string, string] => e[1] !== undefined))
 
 const collect = (node: TestHost.TestNode, out: Map<string, Readonly<Record<string, string>>>) => {
   if (node._tag !== "Element") return
@@ -122,21 +126,23 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
         return Effect.andThen(send, settle)
       })
     const box = () => root.get(Locator.attr("role", "application"))
-    // The messages the gesture mount sends, in order; answers queue, so they need no settle between them.
-    const answer = (...messages: ReadonlyArray<object>) =>
+    // What the gesture mount reports, in order, which the view maps to its messages; answers queue, so they need no
+    // settle between them.
+    const answer = (...gestures: ReadonlyArray<Gesture>) =>
       Effect.suspend(() => {
         const node = box()
-        const mount = host.host.mounts().find((m) =>
-          (m.mount.name === "BoardGestures" || m.mount.name === "BoardZoomGestures") && m.node === node
+        const mount = Array.findFirst(
+          host.host.mounts(),
+          (m) => (m.mount.name === TrackGestures.name || m.mount.name === TrackZoomGestures.name) && m.node === node
         )
-        if (mount === undefined) return Effect.die(new Error("the board's gesture mount is not mounted"))
-        for (const message of messages) mount.answer(message)
+        if (Option.isNone(mount)) return Effect.die(new Error("the board's gesture mount is not mounted"))
+        for (const gesture of gestures) mount.value.answer(gesture)
         return Effect.void
       })
-    const pointer = (phase: "Down" | "Move" | "Up", at: Scene.Point) => ({ _tag: "Pointed", phase, ...at, pointer: 1 })
+    const pointer = (phase: "Down" | "Move" | "Up", at: Scene.Point) => Gesture[phase]({ ...at, pointer: 1 })
     const fire = (key: string, ctrl = false, shift = false) =>
       Effect.sync(() => Locator.fire(box(), "keydown", { ...KEY, key, ctrl, shift }))
-    const zoomBy = (at: Scene.Point, by: number) => act(answer({ _tag: "Zoomed", by, ...at }))
+    const zoomBy = (at: Scene.Point, by: number) => act(answer(Gesture.Zoom({ by, ...at })))
     return {
       board,
       press: (at) => act(answer(pointer("Down", at), pointer("Up", at))),
@@ -154,7 +160,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
           base = start
         }),
       key: (key, shift = false) => act(fire(key === "Space" ? " " : key, false, shift)),
-      resize: (width, sizes) => act(answer({ _tag: "Resized", width, sizes: sizes ?? {} })),
+      resize: (width, sizes) => act(answer(Gesture.Measured({ width, sizes: sizes ?? {} }))),
       frame: (delta = 16) =>
         act(TestClock.adjust(delta).pipe(Effect.andThen(Effect.provide(TestAnimationFrames.fire(delta), context)))),
       marks: () => {

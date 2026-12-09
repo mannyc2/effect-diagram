@@ -56,8 +56,16 @@ export const BoardView = <M, Msg>(
     readonly cards?: BoardFeature<"Cards"> | undefined
     /** Copy as an image: `copy(...)`. */
     readonly copy?: BoardFeature<"Copy"> | undefined
+    /**
+     * The board's key among its parent's boards: two boards in one view each need one, and a new key starts the board
+     * over (its zoom, the part held, the live region's words). None by default.
+     */
+    readonly key?: string | undefined
   }
-): View.Content<Msg> => DiagramBoard(h, { props: { board, ...options } })
+): View.Content<Msg> => {
+  const { key, ...view } = options ?? {}
+  return DiagramBoard(h, { key, props: { board, ...view } })
+}
 
 export { copy } from "./board/copy.ts"
 export { build, cards, zoom } from "./board/features.ts"

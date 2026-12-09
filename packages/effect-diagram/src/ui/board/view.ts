@@ -1,21 +1,27 @@
 /**
  * The live board's view: the scene on screen (or every form, switched by container queries, until the box is
  * measured), marked by the selection, the drag and the zoom; the keys and focus on the board's box, and the one
- * mount that takes the pointer, the wheel, a pinch and the box's size.
+ * mount that takes the pointer, the wheel, a pinch and the box's size, its gestures mapped to the board's messages.
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
+import { Mount } from "effect/ui"
 import * as Diagram from "../../Diagram.ts"
-import { type Viewed, viewOf } from "../../internal/board/board.ts"
+import { pressedAt, type Viewed, viewOf } from "../../internal/board/board.ts"
+import { mainMarks } from "../../internal/drag/memory.ts"
 import { num } from "../../internal/scene/svg.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
 import { type Marking, type Options, svgOf, titleOf } from "../drawing/marks.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
 import { memo } from "../memo.ts"
 import { DiagramBoardDef } from "./definition.ts"
-import { Gestures } from "./gestures.ts"
-import { Keys, LiveMessage } from "./messages.ts"
+import { Gesture, TrackGestures } from "./gestures.ts"
+import { DiagramBoardMessage, Keys } from "./messages.ts"
 import { tied } from "./words.ts"
+import type { Zoom } from "./zoom.ts"
 
 const FADED = 0.2
 
@@ -25,27 +31,50 @@ const drawings = /*#__PURE__*/ new WeakMap<object, WeakMap<object, WeakMap<objec
 const formsOf = (v: Viewed): Forms =>
   v.drawing((diagram, model, look, services) => {
     const compute = (): Forms =>
-      Effect.runSync(
-        Effect.provideContext(Diagram.responsive(diagram)(model, { look, min: 320, max: 1440 }), services)
-      ).map((d) => ({ from: d.from, scene: d.drawn.scene }))
+      Array.map(
+        Effect.runSync(
+          Effect.provideContext(Diagram.responsive(diagram)(model, { look, min: 320, max: 1440 }), services)
+        ),
+        (d) => ({ from: d.from, scene: d.drawn.scene })
+      )
     if (typeof model !== "object" || model === null) return compute()
     const byLook = memo(drawings, diagram, () => new WeakMap())
     const byModel = memo(byLook, look, () => new WeakMap())
     return memo(byModel, model, compute)
   })
 
-const keyOf = (key: string, shift: boolean, zoom: boolean, scene: Scene.Scene): LiveMessage | undefined => {
+const keyOf = (key: string, shift: boolean, zoom: boolean, scene: Scene.Scene): DiagramBoardMessage | undefined => {
   const k = key === " " ? "Space" : key
-  if (zoom && (k === "+" || k === "=")) return LiveMessage.Zoomed({ by: 1.25, x: scene.width / 2, y: scene.height / 2 })
-  if (zoom && (k === "-" || k === "_")) return LiveMessage.Zoomed({ by: 0.8, x: scene.width / 2, y: scene.height / 2 })
-  if (zoom && k === "0") return LiveMessage.Unzoomed()
+  const mid = { x: scene.width / 2, y: scene.height / 2 }
+  if (zoom && (k === "+" || k === "=")) return DiagramBoardMessage.RequestedZoom({ by: 1.25, ...mid })
+  if (zoom && (k === "-" || k === "_")) return DiagramBoardMessage.RequestedZoom({ by: 0.8, ...mid })
+  if (zoom && k === "0") return DiagramBoardMessage.RequestedZoomReset()
   // Tab stays the browser's: focus moves on, and the arrow keys walk the parts instead.
-  const board = Keys.find((x) => x === k)
-  return board === undefined ? undefined : LiveMessage.Pressed({ key: board, shift })
+  return Option.match(Array.findFirst(Keys, (x) => x === k), {
+    onNone: () => undefined,
+    onSome: (board) => DiagramBoardMessage.PressedKey({ key: board, shift })
+  })
 }
 
 const onFocusedLink = (): boolean =>
   typeof document !== "undefined" && document.activeElement?.closest?.("a[href]") != null
+
+/** The message of a gesture on the board: a press names the part it hit on the scene on screen, through the zoom. */
+const messageOf = (scene: Scene.Scene, z: Zoom) =>
+  Gesture.$match({
+    Down: ({ x, y, pointer }) =>
+      DiagramBoardMessage.PressedPointer({
+        x,
+        y,
+        pointer,
+        part: pressedAt(scene, Scene.fromSpace({ ...z, rotate: 0 }, { x, y }))
+      }),
+    Move: ({ x, y, pointer }) => DiagramBoardMessage.MovedPointer({ x, y, pointer }),
+    Up: ({ x, y, pointer }) => DiagramBoardMessage.ReleasedPointer({ x, y, pointer }),
+    Cancel: ({ x, y, pointer }) => DiagramBoardMessage.CancelledPointer({ x, y, pointer }),
+    Zoom: ({ by, x, y }) => DiagramBoardMessage.RequestedZoom({ by, x, y }),
+    Measured: ({ width, sizes }) => DiagramBoardMessage.MeasuredBoard({ width, sizes })
+  })
 
 /**
  * The board: its drawing, the live region and the description, on a box that takes the keys and the gestures.
@@ -56,14 +85,15 @@ export const view = /*#__PURE__*/ DiagramBoardDef.view((h, model) => {
   const v = viewOf(board)
   if (v === undefined) return h.div
   const s = v.state()
+  const onScreen = v.onScreen()
   const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
   const walk = model.walk === undefined ? undefined : h.props.build?.walk?.(s.scene)
-  const scene = walk ? walk.at(model.walk ?? 0) : v.onScreen()
+  const scene = walk ? walk.at(model.walk ?? 0) : onScreen
   const z = model.zoom
   const makeOptions = (): Options => {
     const pinned = drag ? [] : s.selection
-    const lit = pinned.length ? new Set(pinned.flatMap((p) => [...tied(s.scene, p)])) : undefined
-    const parts = new Map(s.selection.map((part) => [part, "selected"]))
+    const lit = pinned.length ? new Set(Array.flatMap(pinned, (p) => [...tied(s.scene, p)])) : undefined
+    const parts = new Map(Array.map(s.selection, (part) => [part, "selected"]))
     if (drag) parts.set(drag.part, "dragging")
     const marking: Marking = {
       fade: (part) => (!lit || !part || lit.has(part) ? 1 : FADED),
@@ -92,6 +122,8 @@ export const view = /*#__PURE__*/ DiagramBoardDef.view((h, model) => {
   const boardStyle = `position:relative;overflow-x:auto;container-type:inline-size${drag ? ";user-select:none" : ""}${
     zooms ? ";touch-action:none" : ""
   }`
+  // Focus from the keyboard announces key navigation only when at least one part of the scene drawn moves.
+  const moves = () => Array.some([...mainMarks(s.scene).keys()], v.moves)
   return h.div.attrs({
     class: "ed-board",
     style: boardStyle,
@@ -101,15 +133,15 @@ export const view = /*#__PURE__*/ DiagramBoardDef.view((h, model) => {
     "aria-label": titleOf(scene, label)
   }).on("keydown", ({ key, shift, ctrl, alt, meta }) => {
     if (ctrl || meta) {
-      return !shift && !alt && h.props.copy !== undefined && key.toLowerCase() === "c"
-        ? LiveMessage.Copy()
+      return !shift && !alt && h.props.copy !== undefined && String.toLowerCase(key) === "c"
+        ? DiagramBoardMessage.PressedCopyShortcut()
         : undefined
     }
     if (key === "Enter" && onFocusedLink()) return undefined
     return keyOf(key, shift, zooms !== undefined, scene)
   }, { preventDefault: true })
-    .on("focus", ({ focusVisible }) => (focusVisible ? LiveMessage.Focused() : undefined))
-    .onMount((zooms?.gestures ?? Gestures)())
+    .on("focus", ({ focusVisible }) => (focusVisible && moves() ? DiagramBoardMessage.FocusedBoard() : undefined))
+    .onMount((zooms?.gestures ?? TrackGestures)().pipe(Mount.map(messageOf(onScreen, z))))
     .children(
       drawing,
       attrThemeStyle(h, scheme),

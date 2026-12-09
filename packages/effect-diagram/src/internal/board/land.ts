@@ -2,6 +2,7 @@
  * Landing a change on the live board: rebased onto the version on screen, vetoed by the page, drawn, kept for undo,
  * then played from the scene on screen. A drag the change overtakes is cancelled.
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Scope from "effect/Scope"
@@ -79,7 +80,7 @@ export const landLocked = <M, E>(
     const { colls, doc } = docOf(live, s, target)
     const ops = positions(colls, doc, patch)
     const present = presentParts(drawn.scene)
-    const selection = s.selection.filter((id) => present.has(id))
+    const selection = Array.filter(s.selection, (id) => present.has(id))
     const hoverGone = s.interaction._tag === "Hover" && !present.has(s.interaction.part)
     const interaction: Interaction = s.interaction._tag === "Hover" && !hoverGone ? s.interaction : IDLE
     const version = s.version + 1

@@ -1,127 +1,156 @@
 /**
  * The live board's update, a slice per message, and the Commands it runs: each input goes to the session
- * (`Board.input`, `Board.resize`) in order, and a copy runs the page's `copy`.
+ * (`Board.input`, `Board.resize`) in order, and a copy runs the page's `copy`. It reads only the Model, the props and
+ * the message: what the session says arrives in `ChangedBoard`, and a press names the part it hit.
  */
 import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
 import { Command, Component } from "effect/ui"
-import { pressedAt, type Viewed, viewOf } from "../../internal/board/board.ts"
-import { mainMarks } from "../../internal/drag/memory.ts"
+import { viewOf } from "../../internal/board/board.ts"
 import * as Scene from "../../Scene.ts"
 import { memo } from "../memo.ts"
-import { type CopyFn, DiagramBoardDef, type Session } from "./definition.ts"
-import { COPY_ARGS, KEY_ARGS, type LiveMessage, POINTER, RESIZE_ARGS } from "./messages.ts"
-import { labelOf, SAID, sayOf } from "./words.ts"
+import { type BoardFeature, type Code, type CopyFn, DiagramBoardDef, type Session } from "./definition.ts"
+import { COPY_ARGS, type DiagramBoardMessage, KEY_ARGS, POINTER, RESIZE_ARGS } from "./messages.ts"
+import { SAID } from "./words.ts"
 import { UNZOOMED, zoomSaid } from "./zoom.ts"
 
 /** The session's Commands, made once per session, since a Command's body reaches only what it closes over. */
 const commands = /*#__PURE__*/ new WeakMap<Session, ReturnType<typeof commandsFor>>()
 const commandsFor = (board: Session) => ({
-  pointer: Command.make(
-    "BoardPointer",
+  SendPointer: Command.make(
+    "effect-diagram/board/SendPointer",
     { args: POINTER },
     ({ phase, x, y, pointer }) => board.input({ _tag: phase, at: { x, y }, pointer }).pipe(Effect.as(Component.noop))
   ),
-  key: Command.make(
-    "BoardKey",
+  SendKey: Command.make(
+    "effect-diagram/board/SendKey",
     { args: KEY_ARGS },
     ({ key, shift }) => board.input({ _tag: "Key", key, shift }).pipe(Effect.as(Component.noop))
   ),
-  resize: Command.make(
-    "BoardResize",
+  ResizeBoard: Command.make(
+    "effect-diagram/board/ResizeBoard",
     { args: RESIZE_ARGS },
     ({ width, sizes }) =>
-      board.resize(width, Object.keys(sizes).length === 0 ? undefined : sizes).pipe(Effect.as(Component.noop))
+      board.resize(width, Record.keys(sizes).length === 0 ? undefined : sizes).pipe(Effect.as(Component.noop))
   )
 })
-const commandsOf = (board: Session) => memo(commands, board, () => commandsFor(board))
+/**
+ * The session's Commands, the same for every call with one session: what a Story resolves the board's input with.
+ * @stability experimental
+ */
+export const commandsOf = (board: Session) => memo(commands, board, () => commandsFor(board))
 
-const makeCopyCommand = (v: Viewed, write: CopyFn) =>
-  Command.make("BoardCopy", { args: COPY_ARGS, mode: "switch" }, ({ scheme }) => write(v, scheme))
-const copyCommands = /*#__PURE__*/ new WeakMap<Session, WeakMap<object, ReturnType<typeof makeCopyCommand>>>()
-const copyCommandOf = (board: Session, v: Viewed, write: CopyFn) =>
-  memo(memo(copyCommands, board, () => new WeakMap()), write, () => makeCopyCommand(v, write))
+const makeCopyPicture = (board: Session, write: CopyFn) =>
+  Command.make(
+    "effect-diagram/board/CopyPicture",
+    { args: COPY_ARGS, mode: "switch" },
+    ({ scheme }): Effect.Effect<DiagramBoardMessage | Component.Noop> => {
+      const v = viewOf(board)
+      return v === undefined ? Effect.succeed(Component.noop) : write(v, scheme)
+    }
+  )
+const copyCommands = /*#__PURE__*/ new WeakMap<Session, WeakMap<object, ReturnType<typeof makeCopyPicture>>>()
+/**
+ * The copy Command for a session and the page's `copy`, the same for every call with the pair (none for a feature with
+ * no code): what a Story resolves a copy with.
+ * @stability experimental
+ */
+export const copyPictureOf = (board: Session, feature: BoardFeature<"Copy"> & Code) => {
+  const write = feature.copy
+  return write === undefined
+    ? undefined
+    : memo(memo(copyCommands, board, () => new WeakMap()), write, () => makeCopyPicture(board, write))
+}
 
 type Props = (typeof DiagramBoardDef)["props"]["Type"]
 type Model = (typeof DiagramBoardDef)["model"]["Type"]
+type Update = Component.Update<Model, DiagramBoardMessage, never, Props>
+type Next = Model | Component.Step<Model, DiagramBoardMessage, never>
+interface Point {
+  readonly x: number
+  readonly y: number
+  readonly pointer: number
+}
+
+/**
+ * A pointer's message: the point goes to the session through the view's zoom. A press on the ground of a board that
+ * zooms pans it, and a move of that pointer moves the view; a reader's press ends a build (feature 58).
+ */
+const pointed = (
+  $: Update,
+  phase: "Down" | "Move" | "Up" | "Cancel",
+  { x, y, pointer }: Point,
+  part?: string
+): Next => {
+  const by = $.props.zoom?.zoomed
+  const size = $.model.size
+  const at = Scene.fromSpace({ ...$.model.zoom, rotate: 0 }, { x, y })
+  const run = $.run(commandsOf($.props.board).SendPointer.make({ phase, x: at.x, y: at.y, pointer }))
+  const pan = $.model.pan
+  if (phase === "Down" && pan === undefined && by !== undefined && size !== undefined && part === undefined) {
+    return run.evolve({ pan: { x, y, pointer }, walk: undefined })
+  }
+  if (pan !== undefined && pan.pointer === pointer && size !== undefined && by !== undefined) {
+    const next = by($.model.zoom, size, 1, { x: 0, y: 0 }, { x: x - pan.x, y: y - pan.y })
+    return phase === "Move" ? $.evolve({ zoom: next, pan: { x, y, pointer } }) : run.evolve({ pan: undefined })
+  }
+  // A pointer cancelled puts a held part back, as Escape does.
+  if (phase === "Cancel") return run.evolve({ lands: undefined })
+  return phase === "Down" ? run.evolve({ walk: undefined }) : run
+}
 
 /**
  * What each message does to the Model, and the Commands it runs.
  * @stability experimental
  */
-export const update: (
-  $: Component.Update<Model, LiveMessage, never, Props>,
-  message: LiveMessage
-) => Model | Component.Step<Model, LiveMessage, never> = /*#__PURE__*/ DiagramBoardDef.update({
-  Pointed: ($, { phase, x, y, pointer }) => {
-    const scene = viewOf($.props.board)?.onScreen()
-    const by = $.props.zoom?.zoomed
-    const at = Scene.fromSpace({ ...$.model.zoom, rotate: 0 }, { x, y })
-    const run = $.run(commandsOf($.props.board).pointer.make({ phase, x: at.x, y: at.y, pointer }))
-    const pan = $.model.pan
-    // A press on the ground of a board that zooms pans it; a reader's press ends a build (feature 58).
-    if (
-      phase === "Down" && pan === undefined && by !== undefined && scene !== undefined &&
-      pressedAt(scene, at) === undefined
-    ) {
-      return run.evolve({ pan: { x, y, pointer }, walk: undefined })
-    }
-    if (pan !== undefined && pan.pointer === pointer && scene !== undefined && by !== undefined) {
-      const next = by($.model.zoom, scene, 1, { x: 0, y: 0 }, { x: x - pan.x, y: y - pan.y })
-      return phase === "Move" ? $.evolve({ zoom: next, pan: { x, y, pointer } }) : run.evolve({ pan: undefined })
-    }
-    // A pointer cancelled puts a held part back, as Escape does.
-    if (phase === "Cancel") return run.evolve({ lands: undefined })
-    return phase === "Down" ? run.evolve({ walk: undefined }) : run
-  },
-  Pressed: ($, { key, shift }) =>
-    $.run(commandsOf($.props.board).key.make({ key, shift }))
+export const update: ($: Update, message: DiagramBoardMessage) => Next = /*#__PURE__*/ DiagramBoardDef.update({
+  PressedPointer: ($, { x, y, pointer, part }) => pointed($, "Down", { x, y, pointer }, part),
+  MovedPointer: ($, point) => pointed($, "Move", point),
+  ReleasedPointer: ($, point) => pointed($, "Up", point),
+  CancelledPointer: ($, point) => pointed($, "Cancel", point),
+  PressedKey: ($, { key, shift }) =>
+    $.run(commandsOf($.props.board).SendKey.make({ key, shift }))
       .evolve({ walk: undefined, lands: (l) => (key === "Escape" ? undefined : l) }),
-  Zoomed: ($, { by, x, y }) => {
-    const scene = viewOf($.props.board)?.onScreen()
+  RequestedZoom: ($, { by, x, y }) => {
+    const size = $.model.size
     const zoomBy = $.props.zoom?.zoomed
-    const zoom = scene === undefined || zoomBy === undefined ? undefined : zoomBy($.model.zoom, scene, by, { x, y })
+    const zoom = size === undefined || zoomBy === undefined ? undefined : zoomBy($.model.zoom, size, by, { x, y })
     if (zoom === undefined) return $.model
     const changedPct = Math.round(zoom.scale * 100) !== Math.round($.model.zoom.scale * 100)
     return changedPct ? $.evolve({ zoom, said: zoomSaid(zoom) }) : $.evolve({ zoom })
   },
-  Unzoomed: ($) => $.evolve({ zoom: UNZOOMED, said: zoomSaid(UNZOOMED) }),
-  // Focus from the keyboard (Tab) announces key navigation only when at least one part moves.
-  Focused: ($) => {
-    const v = viewOf($.props.board)
-    const hasMovable = v !== undefined && [...mainMarks(v.state().scene).keys()].some(v.moves)
-    return hasMovable ? $.evolve({ said: `Arrow keys choose a part. ${SAID.picked}` }) : $.model
+  RequestedZoomReset: ($) => $.evolve({ zoom: UNZOOMED, said: zoomSaid(UNZOOMED) }),
+  // Focus from the keyboard (Tab) announces key navigation; the view sends it only when at least one part moves.
+  FocusedBoard: ($) => $.evolve({ said: `Arrow keys choose a part. ${SAID.picked}` }),
+  PressedCopyShortcut: ($) => {
+    const feature = $.props.copy
+    const command = feature === undefined ? undefined : copyPictureOf($.props.board, feature)
+    return command === undefined ? $.model : $.run(command.make({ scheme: $.props.scheme }))
   },
-  Copy: ($) => {
-    const v = viewOf($.props.board)
-    const write = $.props.copy?.copy
-    return v === undefined || write === undefined
-      ? $.model
-      : $.run(copyCommandOf($.props.board, v, write).make({ scheme: $.props.scheme }))
-  },
-  Copied: ($, { said }) => $.evolve({ said }),
-  Resized: ($, { width, sizes }) => $.run(commandsOf($.props.board).resize.make({ width, sizes })),
-  Changed: ($) => {
-    const seen = $.model.seen + 1
-    const v = viewOf($.props.board)
-    const s = v?.state()
-    if (v === undefined || s === undefined) return $.evolve({ seen })
-    const { held, last } = $.model
-    const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
-    const part = drag === undefined ? s.selection[0] : undefined
-    const choice = drag?.frame.choice
+  SucceededCopyPicture: ($) => $.evolve({ said: "Picture copied." }),
+  FailedCopyPicture: ($, { reason }) => $.evolve({ said: `Couldn't copy the picture: ${reason}` }),
+  MeasuredBoard: ($, { width, sizes }) => $.run(commandsOf($.props.board).ResizeBoard.make({ width, sizes })),
+  ChangedBoard: ($, { selected, lands, said, dropped, width, height, length }) => {
     // A drag just ended says where its part went, which stands while that part stays selected.
-    const said = drag === undefined && held !== undefined
-      ? `${labelOf(s.scene, held)} ${$.model.lands === undefined ? "put back" : "dropped"}.`
-      : part !== undefined && part === last
+    const words = dropped !== undefined
+      ? `${dropped} ${$.model.lands === undefined ? "put back" : "dropped"}.`
+      : selected !== undefined && selected === $.model.last
       ? $.model.said
-      : sayOf(s, v, part === undefined ? last : undefined)
-    const lands = choice === undefined || choice.key === "stay" ? undefined : choice.label
-    return $.evolve({ seen, last: part, said, held: drag?.part, lands })
+      : said
+    return $.evolve({
+      seen: $.model.seen + 1,
+      last: selected,
+      said: words,
+      lands,
+      size: { width, height },
+      length,
+      // A board whose build is gone stops walking.
+      walk: (walk) => (length === undefined ? undefined : walk)
+    })
   },
-  Ticked: ($, { delta }) => {
-    const s = viewOf($.props.board)?.state()
+  TickedFrame: ($, { delta }) => {
     const walk = ($.model.walk ?? 0) + Math.min(delta, 100)
-    const t = s === undefined ? undefined : $.props.build?.walk?.(s.scene)
-    return $.evolve({ walk: t === undefined || walk >= t.duration ? undefined : walk })
+    const length = $.model.length
+    return $.evolve({ walk: length !== undefined && walk >= length ? undefined : walk })
   }
 })

@@ -237,7 +237,7 @@ and `core` (phase 5e.2) have joined: every group in layers 0 to 3. Of the types,
 then `mindmap`, `treeview`, `ishikawa` and `treemap` (phase 5e.5), then `pie`, `xychart`, `radar`, `quadrant`,
 `sankey` and `venn` (phase 5e.6), then `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and
 `kanban` (phase 5e.7), then `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow`
-(phase 5e.8): every type. Of layer 5, `agent` has joined (phase 5f.1).
+(phase 5e.8): every type. Of layer 5, `agent` (phase 5f.1) and `board` (phase 5f.4) have joined.
 Effect's `strict` preset already holds for the whole repo, but for the rules the root config turns off until the
 cleanup fixes them.
 
@@ -280,8 +280,10 @@ imports carry the `.ts` extension.
 
 Where a host offers a set of named things (layout engines, the types it serves, motion presets), the set MUST be a
 `Context.Reference` with an empty default, and the layer that offers more MUST merge over the outer value, inner names
-winning. Nothing registers on import, and no module keeps a mutable map. `Layout.register` is the model
-(`Layout.provide` is its first name, kept as an alias):
+winning. Nothing registers on import, and no module keeps a mutable map. A pure memo keyed by an object, such as a
+`WeakMap` from a scene to the boxes read off it, is not such a map: what it holds follows from its key alone, and
+forgetting it costs only the time to work it out again. `Layout.register` is the model (`Layout.provide` is its first
+name, kept as an alias):
 
 ```ts
 export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-diagram/Layout/Engines", {

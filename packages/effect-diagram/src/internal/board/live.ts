@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import type * as FiberHandle from "effect/FiberHandle"
 import type * as Latch from "effect/Latch"
 import * as PubSub from "effect/PubSub"
+import * as Record from "effect/Record"
 import type * as Scope from "effect/Scope"
 import type * as Semaphore from "effect/Semaphore"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -42,7 +43,7 @@ export const presentParts = (scene: Scene.Scene): Set<string> => {
 const sized = (scene: Scene.Scene, sizes: Readonly<Record<string, Size>>): Layout.Settings | undefined => {
   const scale = scene.fit.scale > 0 && Number.isFinite(scene.fit.scale) ? scene.fit.scale : 1
   const rules: Array<Layout.Rule> = []
-  for (const [key, size] of Object.entries(sizes)) {
+  for (const [key, size] of Record.toEntries(sizes)) {
     const m = Memory.mainMark(scene, key)
     const b = m && Scene.bounds([m])
     if (b === undefined) continue

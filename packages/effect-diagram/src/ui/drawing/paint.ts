@@ -3,6 +3,8 @@
  * `light-dark()` for `auto` and `attribute`), and the gradients, patterns, filters and clips the view defines once in
  * its `<defs>`, each id a hash of what it draws with its colours resolved.
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import * as Digest from "../../Digest.ts"
@@ -39,7 +41,7 @@ export const colour = (p: Paints, token: string, s: Scene.Swatch): string => {
 }
 
 export const paletteOf = (p: Paints, k: string | undefined) =>
-  k !== undefined && Object.hasOwn(p.palette, k) ? p.palette[k] : undefined
+  k !== undefined && Record.has(p.palette, k) ? p.palette[k] : undefined
 
 const safePaint = (v: string | undefined, allowNone = false): string | undefined =>
   v !== undefined && ((allowNone && v === "none") || safeCssValue(v)) ? v : undefined
@@ -60,20 +62,23 @@ export const paintOf = (p: Paints, m: Scene.Mark, fill: string | undefined, fade
   const { dash, fill: mf, opacity: mo = 1, stroke: ms, strokeWidth = 1 } = m.paint ?? {}
   const [f, s] = [mf ?? fill, ms === "none" ? undefined : ms]
   const [{ swatch: fs, attr: fillAttr }, ss, safeStroke] = [fillPaint(p, f), paletteOf(p, s), safePaint(s)]
-  const css = [fs && f && `fill:${colour(p, f, fs)}`, ss && s && `stroke:${colour(p, s, ss)}`].filter(Boolean).join(";")
+  const css = Array.join(
+    [...(fs && f ? [`fill:${colour(p, f, fs)}`] : []), ...(ss && s ? [`stroke:${colour(p, s, ss)}`] : [])],
+    ";"
+  )
   const opacity = mo * fade
   return {
     style: css || undefined,
     fill: fillAttr,
     stroke: ss ? undefined : safeStroke,
     "stroke-width": (ss ?? safeStroke) !== undefined ? num(strokeWidth) : undefined,
-    "stroke-dasharray": dash?.map(num).join(" ") || undefined,
+    "stroke-dasharray": dash === undefined || dash.length === 0 ? undefined : Array.join(Array.map(dash, num), " "),
     opacity: opacity === 1 ? undefined : num(opacity),
     transform: m.transform && matrix(m.transform)
   }
 }
 
-export const matrix = (t: Scene.Matrix) => `matrix(${t.map(num).join(" ")})`
+export const matrix = (t: Scene.Matrix) => `matrix(${Array.join(Array.map(t, num), " ")})`
 
 /** A definition's colour inline, as a mark's: a token through its variable, a safe literal as it is. */
 const colourStyle = (p: Paints, c: Colour): string | undefined => {
@@ -107,7 +112,7 @@ export const paintsOf = (scene: Scene.Scene, scheme: Look.Scheme): Paints => {
   if (fills === undefined) return p
   return {
     ...p,
-    fills: new Map(Object.entries(fills).map(([name, def]) => [name, `url(#${defineIn(p, fillNode(def))})`]))
+    fills: new Map(Array.map(Record.toEntries(fills), ([name, def]) => [name, `url(#${defineIn(p, fillNode(def))})`]))
   }
 }
 
@@ -117,7 +122,7 @@ export const paintsOf = (scene: Scene.Scene, scheme: Look.Scheme): Paints => {
  */
 export const defElement = <Msg>(h: Html.H<Msg>, p: Paints, n: DefNode, id?: string): View.ContainerBuilder<Msg> =>
   h.el(n.tag).attrs({ ...n.attrs, ...n.refs, id, style: n.colour === undefined ? undefined : colourStyle(p, n.colour) })
-    .children((n.children ?? []).map((c) => defElement(h, p, c)))
+    .children(Array.map(n.children ?? [], (c) => defElement(h, p, c)))
 
 /**
  * What is drawn, inside its filter and its blend when it takes either.

@@ -1,4 +1,5 @@
 /** A scene's parts as the views place by them: the selection's rings, the live region's names and the page's cards. */
+import * as Array from "effect/Array"
 import * as Scene from "../../Scene.ts"
 import { memo } from "../memo.ts"
 
@@ -8,4 +9,4 @@ const boxes = /*#__PURE__*/ new WeakMap<
   Map<string, { readonly role: Scene.Role; readonly label: string; readonly box: Scene.Box }>
 >()
 export const boxesOf = (scene: Scene.Scene) =>
-  memo(boxes, scene, () => new Map(Scene.parts(scene).map((p) => [p.part, p])))
+  memo(boxes, scene, () => new Map(Array.map(Scene.parts(scene), (p) => [p.part, p])))

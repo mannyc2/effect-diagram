@@ -1,4 +1,5 @@
 /** Motion between two scenes on the live board: a change plays from the scene on screen, frame by frame. */
+import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as FiberHandle from "effect/FiberHandle"
@@ -13,13 +14,17 @@ const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | undefined)
     ? scene
     : {
       ...scene,
-      marks: [...scene.marks.filter((m) => m.part !== part), ...target.marks.filter((m) => m.part === part)]
+      marks: [
+        ...Array.filter(scene.marks, (m) => m.part !== part),
+        ...Array.filter(target.marks, (m) => m.part === part)
+      ]
     }
 
 /**
- * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form
- * (`Motion.reduced`, a cut or a cross-fade) for a reader who asks for less motion, or synchronously after
- * clearing any running transition when `animate: false`.
+ * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form (a cut or
+ * a cross-fade) for a reader who asks for less motion, or synchronously after clearing any running transition
+ * when `animate: false`. The reduced form is tween.ts's, what `Motion.reduced` gives a transition: the public
+ * one also takes a Timeline, so it would bring the timeline's builder into every bundle with a board.
  */
 export const play = <M, E>(
   live: Live<M, E>,

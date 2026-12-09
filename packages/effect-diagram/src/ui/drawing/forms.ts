@@ -2,6 +2,8 @@
  * The static views: a scene as an `svg` element (`DiagramView`), and every form of a drawing switched by container
  * queries (`Responsive`), so a page that only shows diagrams ships no script, responsive ones included.
  */
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { containerRules, num } from "../../internal/scene/svg.ts"
@@ -43,13 +45,15 @@ export const forms = <Msg>(
 ) => {
   const { css, entries } = containerRules(drawings, (_q, i, sorted) => {
     // Named for the drawing's breakpoints: a drawing beside it on the page with others takes none of its rules.
-    const scope = sorted.map((d) => num(d.from).replace(".", "_")).join("-")
+    const scope = Array.join(Array.map(sorted, (d) => String.replace(num(d.from), ".", "_")), "-")
     return `ed-r${i}-${scope}`
   })
   return [
     h.el("style").children(css),
-    ...entries.map(({ item, name }) =>
-      h.div.key(name).attrs({ class: name }).children(svgOf(h, item.scene, { ...o, fill: true, desc: false }))
+    ...Array.map(
+      entries,
+      ({ item, name }) =>
+        h.div.key(name).attrs({ class: name }).children(svgOf(h, item.scene, { ...o, fill: true, desc: false }))
     )
   ]
 }

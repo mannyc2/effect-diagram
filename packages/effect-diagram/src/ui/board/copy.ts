@@ -10,7 +10,7 @@ import type * as Png from "../../Png.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import { type BoardFeature, featureOf } from "./definition.ts"
-import { LiveMessage } from "./messages.ts"
+import { DiagramBoardMessage } from "./messages.ts"
 
 const reasonOf = (e: unknown): string =>
   typeof e === "object" && e !== null && "reason" in e ? String(e.reason) : e instanceof Error ? e.message : String(e)
@@ -19,11 +19,13 @@ const reasonOf = (e: unknown): string =>
  * Feature 65: the picture on the clipboard as a PNG. The clipboard's write starts first, inside the key's listener and
  * its user activation, with the image as a promise the PNG settles; then the page's `copy` makes the PNG.
  */
-const copied = (png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>): Effect.Effect<LiveMessage> =>
+const copied = (
+  png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>
+): Effect.Effect<DiagramBoardMessage> =>
   Effect.suspend(() => {
     const clipboard = globalThis.navigator?.clipboard
     if (clipboard === undefined || typeof ClipboardItem !== "function") {
-      return Effect.succeed(LiveMessage.Copied({ said: "Couldn't copy the picture: this page has no clipboard." }))
+      return Effect.succeed(DiagramBoardMessage.FailedCopyPicture({ reason: "this page has no clipboard." }))
     }
     let [made, failed] = [(_: Blob) => {}, (_: unknown) => {}]
     let settled = false
@@ -36,7 +38,7 @@ const copied = (png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontErr
     } catch (e) {
       settled = true
       failed(e)
-      return Effect.succeed(LiveMessage.Copied({ said: `Couldn't copy the picture: ${reasonOf(e)}` }))
+      return Effect.succeed(DiagramBoardMessage.FailedCopyPicture({ reason: reasonOf(e) }))
     }
     // A PNG that fails rejects the write too; the PNG's failure is the one told.
     written.catch(() => undefined)
@@ -55,8 +57,8 @@ const copied = (png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontErr
           })
       ),
       Effect.match({
-        onSuccess: () => LiveMessage.Copied({ said: "Picture copied." }),
-        onFailure: (e) => LiveMessage.Copied({ said: `Couldn't copy the picture: ${reasonOf(e)}` })
+        onSuccess: () => DiagramBoardMessage.SucceededCopyPicture(),
+        onFailure: (e) => DiagramBoardMessage.FailedCopyPicture({ reason: reasonOf(e) })
       })
     )
   })

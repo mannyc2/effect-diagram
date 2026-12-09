@@ -253,11 +253,7 @@ describe("DiagramView, Responsive and Figure", () => {
       yield* TestHost.settle
       expect(root.all(Locator.tag("svg")).length).toBeGreaterThan(1)
       const measure = (width: number) => {
-        host.host.mounts().find((m) => m.mount.name === "FigureMeasure")?.answer({
-          _tag: "Resized",
-          width,
-          reduced: false
-        })
+        host.host.mounts().find((m) => m.mount.name === "MeasureFigure")?.answer({ width, reduced: false })
         return TestHost.settle
       }
       const viewBox = () => {

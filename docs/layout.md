@@ -140,9 +140,9 @@ layers 0 to 3. Of the types, `info`, `railroad`, `packet`, `wardley` and `cynefi
 `treemap` (phase 5e.5), then the charts: `pie`, `xychart`, `radar`, `quadrant`, `sankey` and `venn` (phase 5e.6),
 then the order types: `sequence`, `gantt`, `gitgraph`, `timeline`, `journey`, `eventmodeling` and `kanban` (phase
 5e.7), then the graphs: `flowchart`, `swimlane`, `state`, `class`, `er`, `requirement`, `usecase` and `agentflow` (phase
-5e.8). Every type is on the strict set, under the library's complexity cap of 20. Of layer 5, `agent` has joined (phase
-5f.1), its module split into `internal/agent/*`. Three files are over the line cap today (2026-12-09), all in layer 5,
-which phase 5f splits.
+5e.8). Every type is on the strict set, under the library's complexity cap of 20. Of layer 5, `agent` (phase 5f.1) and
+`board` (phase 5f.4) have joined, split into `internal/agent/*`, and `internal/board/*` with `ui/board/*` and
+`ui/drawing/*`. One file is over the line cap today (2026-12-09): `testing/index.ts`, which phase 5f.3 splits.
 
 ## LAY-08: Pure modules and no platform code
 

@@ -93,7 +93,8 @@ const KNOWN: Readonly<Record<string, string>> = {
   "LAY-02 board -> testing": "phase 5: ui/testing.ts drives testing/session.ts; the board split takes the session in",
   "LAY-05 board -> doc": "phase 5",
   "LAY-05 board -> drag": "phase 5",
-  "LAY-05 board -> motion": "phase 5",
+  "LAY-05 board -> motion":
+    "phase 5 seam: a transition's reduced form without the timeline's builder, which Motion.reduced brings for its Timeline overload",
   "LAY-05 board -> render": "phase 5",
   "LAY-05 agent -> core": "phase 5",
   "LAY-05 agent -> doc": "phase 5",

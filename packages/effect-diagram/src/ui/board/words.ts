@@ -2,14 +2,18 @@
  * The live region's words for the board: a part's name (its label, else a line's ends), what a change says, and the
  * parts a pin keeps lit.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import type * as Board from "../../Board.ts"
 import type { Viewed } from "../../internal/board/board.ts"
 import type * as Scene from "../../Scene.ts"
 import { boxesOf } from "../drawing/parts.ts"
 import { memo } from "../memo.ts"
 
-const idOf = (key: string) => key.slice(key.indexOf("/") + 1)
-const baseId = (key: string) => idOf(key).replace(/#\d+$/, "")
+const idOf = (key: string) =>
+  Option.match(String.indexOf(key, "/"), { onNone: () => key, onSome: (i) => String.slice(key, i + 1) })
+const baseId = (key: string) => String.replace(idOf(key), /#\d+$/, "")
 
 export const SAID = { held: "Arrow keys choose a place, Space drops, Escape cancels.", picked: "Space picks it up." }
 
@@ -20,8 +24,9 @@ export const labelOf = (scene: Scene.Scene, part: string): string => {
     const l = all.get(key)?.label ?? key
     return l === key ? idOf(key) : l
   }
-  const end = (id: string) => name([...all.keys()].find((k) => idOf(k) === id && !k.includes("->")) ?? id)
-  const [from = "", to] = baseId(part).split("->")
+  const end = (id: string) =>
+    name(Option.getOrElse(Array.findFirst(all.keys(), (k) => idOf(k) === id && !String.includes(k, "->")), () => id))
+  const [from, to] = String.split(baseId(part), "->")
   return name(part) !== idOf(part) || to === undefined ? name(part) : `the line from ${end(from)} to ${end(to)}`
 }
 
@@ -31,7 +36,7 @@ export const sayOf = (s: Board.State<unknown>, v: Viewed, gone: string | undefin
     return s.interaction.frame.choice?.label ?? `Holding ${labelOf(s.scene, s.interaction.part)}. ${SAID.held}`
   }
   const part = s.selection[0]
-  const cap = (t: string) => t.replace(/^the line /, "The line ")
+  const cap = (t: string) => String.replace(t, /^the line /, "The line ")
   if (part !== undefined) {
     const suffix = v.pin ? ", pinned." : v.moves(part) ? ` selected. ${SAID.picked}` : " selected."
     return cap(`${labelOf(s.scene, part)}${suffix}`)
@@ -48,16 +53,16 @@ const tiesOf = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
   const keep = new Set([part])
   const all = boxesOf(scene)
   const partBase = baseId(part)
-  const partEnds = partBase.split("->")
+  const partEnds = String.split(partBase, "->")
   const box = all.get(part)?.box
   for (const [key, { role, box: b }] of all) {
     const id = baseId(key)
-    const [from, to] = id.split("->")
+    const [from, to] = String.split(id, "->")
     const touches = to !== undefined ? from === partBase || to === partBase : partEnds.includes(id)
     if (touches || ((role === "group" || role === "lane") && box !== undefined && contains(b, box))) keep.add(key)
   }
   for (const key of [...keep]) {
-    const [from, to] = baseId(key).split("->")
+    const [from, to] = String.split(baseId(key), "->")
     if (to !== undefined && key !== part) {
       for (const k of all.keys()) if (baseId(k) === from || baseId(k) === to) keep.add(k)
     }

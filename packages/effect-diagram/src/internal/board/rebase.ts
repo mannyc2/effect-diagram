@@ -2,6 +2,8 @@
  * A change's next model or look, and a patch made against an older version moved past the changes landed since: a
  * position shifts past the adds and removes before it, a path that names a part by its id stays as written.
  */
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Look from "../../Look.ts"
@@ -14,7 +16,7 @@ import { invalid, issue, type Live, type Moved } from "./live.ts"
 
 /** The patch that puts a look back: each top-level field as it was. */
 const lookBack = (before: Keys.Rec, after: Keys.Rec): Patch.Patch =>
-  [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap((k): Patch.Patch => {
+  Array.flatMap([...new Set([...Record.keys(before), ...Record.keys(after)])], (k): Patch.Patch => {
     const path = `/${Keys.escape(k)}`
     if (Keys.same(before[k], after[k])) return []
     if (before[k] === undefined) return [{ op: "remove", path }]
@@ -69,7 +71,7 @@ const past = (a: Moved, b: Moved, after: boolean): Moved | undefined => {
   const d = b.path.length - 1
   const k = b.path[d]
   const t = a.path[d]
-  if (k === undefined || t === undefined || b.path.some((x, i) => i < d && x !== a.path[i])) {
+  if (k === undefined || t === undefined || Array.some(b.path, (x, i) => i < d && x !== a.path[i])) {
     return a
   }
   if (b.op === "replace") return b.path.length < a.path.length && t === k ? undefined : a
@@ -77,7 +79,7 @@ const past = (a: Moved, b: Moved, after: boolean): Moved | undefined => {
   if (!isIndex(k) || !isIndex(t)) return b.op === "remove" && t === k && !insert ? undefined : a
   const j = Number(t)
   const to = shiftIndex(b.op === "add", j, Number(k), insert, after)
-  return to < 0 ? undefined : to === j ? a : { op: a.op, path: a.path.map((x, i) => (i === d ? String(to) : x)) }
+  return to < 0 ? undefined : to === j ? a : { op: a.op, path: Array.map(a.path, (x, i) => (i === d ? String(to) : x)) }
 }
 
 /** What a patch on the target is written against: the encoded model and its collections, or the look. */
@@ -101,15 +103,16 @@ export const since = <M, E>(
   if (!Number.isInteger(base) || base < 0) return { at: "", message: `invalid base version ${base}` }
   if (base === s.version) return patch
   if (base > s.version) return { at: "", message: `made against version ${base}, past the board's ${s.version}` }
-  const later = live.landed.filter((l) => l.version > base)
+  const later = Array.filter(live.landed, (l) => l.version > base)
   if (later.length < s.version - base) return { at: "", message: `made against version ${base}, older than kept` }
   const { colls, doc } = docOf(live, s, target)
   const byId = ([head = "", token]: ReadonlyArray<string>) =>
-    token !== undefined && colls.some((c) => c.key === head) &&
+    token !== undefined && Array.some(colls, (c) => c.key === head) &&
     (!isIndex(token) || Keys.indexOf(colls, doc, head, token) >= 0)
-  const made = patch.map((op): Moved => ({ op: op.op, path: Keys.tokens(op.path) }))
+  const made = Array.map(patch, (op): Moved => ({ op: op.op, path: Keys.tokens(op.path) }))
   const ops = [...made]
-  for (const landed of later.filter((l) => l.target === target).flatMap((l) => l.ops)) {
+  const theirs = Array.filter(later, (l) => l.target === target)
+  for (const landed of Array.flatMap(theirs, (l) => l.ops)) {
     let b: Moved | undefined = landed
     for (let i = 0; i < ops.length && b !== undefined; i++) {
       const a = ops[i]
@@ -120,7 +123,7 @@ export const since = <M, E>(
       ops[i] = moved
     }
   }
-  return patch.map((op, i) => {
+  return Array.map(patch, (op, i) => {
     const moved = ops[i]
     return moved === undefined || moved === made[i] ? op : { ...op, path: Keys.pointer(moved.path) }
   })
@@ -129,7 +132,7 @@ export const since = <M, E>(
 /** A patch's paths as positions, each against the document as its operation finds it (resolving trailing `/-`). */
 export const positions = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: Patch.Patch): Array<Moved> => {
   let at = doc
-  return patch.map((op) => {
+  return Array.map(patch, (op) => {
     const path = Keys.resolvePath(colls, at, op.path) ?? op.path
     const toks = Keys.tokens(path)
     if (op.op === "add" && toks[toks.length - 1] === "-") {

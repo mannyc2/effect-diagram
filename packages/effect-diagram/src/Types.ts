@@ -6,6 +6,8 @@
  *
  * @since 1.0.0
  */
+import type * as Layer from "effect/Layer"
+import * as Diagram from "./Diagram.ts"
 import type * as Grammar from "./Grammar.ts"
 import type * as Mermaid from "./Mermaid.ts"
 import * as agentflow from "./types/agentflow/mermaid.ts"
@@ -69,5 +71,11 @@ export const isFolder = (name: string): name is Folder => Object.hasOwn(byFolder
 /** The folders, in order. */
 export const folders: ReadonlyArray<Folder> = /*#__PURE__*/ Object.keys(byFolder).filter(isFolder)
 
-/** Every type's codec, in folder order: what `Diagram.types` serves and `Mermaid.read` reads with. */
+/** Every type's codec, in folder order: what `layer` serves and `Mermaid.read` reads with. */
 export const all: ReadonlyArray<Entry["mermaid"]> = /*#__PURE__*/ folders.map((folder) => byFolder[folder].mermaid)
+
+/**
+ * Serves every built-in type to everything inside (`Diagram.register(all)`), merged over the outer types: for a host
+ * that serves them all, as the command and an agent's server do.
+ */
+export const layer: Layer.Layer<never> = /*#__PURE__*/ Diagram.register(all)

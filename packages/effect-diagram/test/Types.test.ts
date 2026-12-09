@@ -1,6 +1,8 @@
 /** The registry: every folder under src/types, once and in order, each by that folder's own Mermaid module. */
 import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Types from "effect-diagram/Types"
+import * as Effect from "effect/Effect"
 import * as fs from "node:fs"
 
 const folders = fs.readdirSync(new URL("../src/types", import.meta.url)).filter((name) => !name.includes(".")).sort()
@@ -20,4 +22,11 @@ describe("Types", () => {
     }
     expect(new Set(Types.all.map((codec) => codec.diagram.name)).size).toBe(folders.length)
   })
+
+  it.effect("layer serves every codec, in folder order", () =>
+    Effect.gen(function*() {
+      const served = yield* Diagram.Types
+      expect(served).toHaveLength(Types.all.length)
+      expect(served.every((codec, i) => codec === Types.all[i])).toBe(true)
+    }).pipe(Effect.provide(Types.layer)))
 })

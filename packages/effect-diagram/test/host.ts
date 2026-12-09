@@ -26,11 +26,11 @@ export const host = Layer.mergeAll(
   Agent.refs(),
   Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
   rasterizer,
-  Diagram.types([flowchart, pie])
+  Diagram.register([flowchart, pie])
 )
 
 /** The host serving a type with drags: flowchart and kanban. */
-export const boards = Layer.merge(host, Diagram.types([flowchart, kanban]))
+export const boards = Layer.merge(host, Diagram.register([flowchart, kanban]))
 
 /** A PNG's size, from its IHDR chunk. */
 export const sizeOf = (png: Uint8Array | undefined): readonly [number, number] => {

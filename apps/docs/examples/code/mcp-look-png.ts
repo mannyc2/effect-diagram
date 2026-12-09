@@ -18,7 +18,7 @@ const host = Layer.mergeAll(
   Agent.refs(),
   Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
   Png.layerWasm.pipe(Layer.provide(Layer.merge(files, Path.layer))),
-  Diagram.types([mermaid])
+  Diagram.register([mermaid])
 )
 
 /** A PNG's width and height in pixels, from its IHDR chunk. */

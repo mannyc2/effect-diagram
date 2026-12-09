@@ -25,7 +25,7 @@ export interface Ghost {
   readonly problems?: number
 }
 
-const types = Diagram.types(keys.map((k) => codecs[k].diagram))
+const types = Diagram.register(keys.map((k) => codecs[k].diagram))
 
 /** The ghost after each word of the question. */
 export const ghosts = Effect.forEach(question.split(" ").map((_, i) => i + 1), (n) =>

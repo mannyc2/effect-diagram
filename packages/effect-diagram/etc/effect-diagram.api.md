@@ -1471,6 +1471,7 @@ declare namespace Diagram {
         Lint,
         Members,
         draw,
+        register_3 as register,
         Types_2 as Types,
         types,
         prefixes,
@@ -1510,6 +1511,7 @@ declare namespace Diagram_5 {
         Lint,
         Members,
         draw,
+        register_3 as register,
         Types_2 as Types,
         types,
         prefixes,
@@ -4515,6 +4517,9 @@ const laws: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Ef
 const layer: (files: Readonly<Record<string, string>>) => Layer.Layer<Text_3.Fonts, Text_3.FontError, FileSystem_2.FileSystem>;
 
 // @public
+const layer_2: Layer.Layer<never>;
+
+// @public
 const layerBuiltin: Layer.Layer<TextMetrics_2>;
 
 // @public
@@ -7371,6 +7376,9 @@ const register: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<n
 const register_2: (presets: Readonly<Record<string, PosePreset_2>>) => Layer.Layer<never>;
 
 // @public
+const register_3: (types: ReadonlyArray<Served>) => Layer.Layer<never>;
+
+// @public
 interface Registry {
     // (undocumented)
     readonly engines: Readonly<Record<string, Engine | EffectEngine>>;
@@ -9632,7 +9640,8 @@ declare namespace Types {
         Folder,
         isFolder,
         folders,
-        all
+        all,
+        layer_2 as layer
     }
 }
 

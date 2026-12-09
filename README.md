@@ -69,7 +69,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 36 built-in codes                                                  |
 | `effect-diagram/Mermaid`       | Mermaid text in and out: `read`, `write`, `make`                                                                                  |
 | `effect-diagram/Grammar`       | line grammars that read and write, as Mermaid's readers and the line form use                                                     |
-| `effect-diagram/Types`         | every built-in type by its folder, its Mermaid codec and grammar; `all` to serve or read them all                                 |
+| `effect-diagram/Types`         | every built-in type by its folder, its Mermaid codec and grammar; `all` to read them all, `layer` to serve them all               |
 | `effect-diagram/kit/Model`     | what a type's model is written with: field shorthands, sections, groups, notes, a line's ends, `model`                            |
 | `effect-diagram/kit/Mermaid`   | what a type's Mermaid grammar is written with: patterns, front matter, styles and classes, sections, trees                        |
 | `effect-diagram/kit/Draw`      | what a drawing is made of: marks, fonts, outlines, framing, tints, placing by hand, the author's rules, `describe`'s words        |

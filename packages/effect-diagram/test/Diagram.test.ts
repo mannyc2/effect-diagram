@@ -28,7 +28,7 @@ describe("Diagram.make", () => {
   })
 })
 
-describe("Diagram.types", () => {
+describe("Diagram.register", () => {
   it.effect("merges over the outer types: an outer type of the same name gives way to the inner one", () => {
     const again = Diagram.make(Model, options)
     return Effect.gen(function*() {
@@ -37,7 +37,11 @@ describe("Diagram.types", () => {
       expect(served[0]).toBe(Flowchart)
       expect(served[1]).toBe(again)
       expect(served[2]).toBe(Pie)
-    }).pipe(Effect.provide(Diagram.types([again, Pie]).pipe(Layer.provide(Diagram.types([Flowchart, Toy, Pie])))))
+    }).pipe(Effect.provide(Diagram.register([again, Pie]).pipe(Layer.provide(Diagram.register([Flowchart, Toy, Pie])))))
+  })
+
+  it("is `types` by its first name", () => {
+    expect(Diagram.types).toBe(Diagram.register)
   })
 })
 

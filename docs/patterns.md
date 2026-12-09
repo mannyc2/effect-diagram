@@ -191,7 +191,8 @@ export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.L
   )
 ```
 
-`Diagram.types` follows it: an outer type of the same name gives way to the inner one.
+`Diagram.register` follows it (`Diagram.types` is its first name, kept as an alias): an outer type of the same name
+gives way to the inner one.
 
 Layout's composer doesn't hold to it yet, and says so in two exceptions. The built-in engines a group may name
 register as they load (`held`, in `internal/layout/groups.ts`), so that a page bundles only the engines it uses; and

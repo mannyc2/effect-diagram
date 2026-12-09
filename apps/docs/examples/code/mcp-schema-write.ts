@@ -28,7 +28,7 @@ const host = Layer.mergeAll(
   Text.layerBuiltin,
   Text.layerFontsBuiltin,
   Png.layerWasm.pipe(Layer.provide(Layer.merge(files, Path.layer))),
-  Diagram.types([Gantt])
+  Diagram.register([Gantt])
 )
 
 /** The session: the Schema asked for, the YAML read and sent, checked, and drawn in words at 390 px. */

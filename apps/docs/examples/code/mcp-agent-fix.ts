@@ -29,7 +29,7 @@ const host = Layer.mergeAll(
   Agent.refs(),
   Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
   Png.layerWasm.pipe(Layer.provide(Layer.merge(files, Path.layer))),
-  Diagram.types([flowchart])
+  Diagram.register([flowchart])
 )
 
 /** One turn of the session: what the agent did, and what came back. */

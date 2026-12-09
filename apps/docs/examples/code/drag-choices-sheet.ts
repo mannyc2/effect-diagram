@@ -25,7 +25,7 @@ const model = Schema.decodeSync(mermaid.codec)(kanban.text)
 /** The choices, from the verbs in this process. */
 export const choices = Effect.runSync(
   Agent.moves({ diagram: kanban.text, part }).pipe(
-    Effect.provide(Layer.mergeAll(Agent.refs(), Text.layerBuiltin, Diagram.types([mermaid])))
+    Effect.provide(Layer.mergeAll(Agent.refs(), Text.layerBuiltin, Diagram.register([mermaid])))
   )
 ).choices
 

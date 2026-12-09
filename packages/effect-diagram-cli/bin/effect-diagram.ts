@@ -9,7 +9,6 @@ import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Agent from "effect-diagram/Agent"
 import * as Cli from "effect-diagram/Cli"
-import * as Diagram from "effect-diagram/Diagram"
 import * as Png from "effect-diagram/Png"
 import * as Text from "effect-diagram/Text"
 import * as Types from "effect-diagram/Types"
@@ -33,7 +32,7 @@ const host = Layer.mergeAll(
   Agent.refs(),
   Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
   Png.layerWasm,
-  Diagram.types(Types.all)
+  Types.layer
 ).pipe(Layer.provideMerge(BunServices.layer))
 const traced = devtools === undefined ? host : Layer.merge(host, DevTools.layer(dtUrl))
 const presenter = CliOutput.layerPresenter({

@@ -23,7 +23,7 @@ const laws = td.laws()
 const mark = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id)
 const { box, codes, lines } = TestDiagram.Asserts
 const corpus: ReadonlyArray<string> = docs
-const served = Layer.merge(Agent.refs(), Diagram.types([mermaid]))
+const served = Layer.merge(Agent.refs(), Diagram.register([mermaid]))
 
 layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   it.effect("passes every law", () => laws.verifyEffect())

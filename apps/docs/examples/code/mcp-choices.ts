@@ -12,7 +12,7 @@ import * as Schema from "effect/Schema"
 import issues from "../kanban-effect-issues.ts"
 
 export const model = Schema.decodeSync(Schema.fromJsonString(Kanban))(issues.text)
-const host = Layer.mergeAll(Agent.refs(), Text.layerBuiltin, Text.layerFontsBuiltin, Diagram.types([Kanban]))
+const host = Layer.mergeAll(Agent.refs(), Text.layerBuiltin, Text.layerFontsBuiltin, Diagram.register([Kanban]))
 
 /** The session: the numbered states, the one the agent picks, and what the edit answers. */
 export const session = Effect.gen(function*() {

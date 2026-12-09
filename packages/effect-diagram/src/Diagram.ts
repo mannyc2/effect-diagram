@@ -69,9 +69,9 @@ export type {
 } from "./internal/run/diagramTypes.ts"
 export { draw } from "./internal/run/draw.ts"
 
-// Types and types live in their own module: a page that never serves types loads no import of Context or Layer for
-// them, as an external import Diagram itself made would stay in every bundle that draws.
-export { Types, types } from "./internal/run/served.ts"
+// Types and register live in their own module: a page that never serves types loads no import of Context or Layer
+// for them, as an external import Diagram itself made would stay in every bundle that draws.
+export { register, Types, types } from "./internal/run/served.ts"
 // The streaming forms too: a page that never streams loads no import of Queue for them.
 export { prefixes, scenes } from "./internal/run/streams.ts"
 

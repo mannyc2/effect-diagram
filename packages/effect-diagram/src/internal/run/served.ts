@@ -1,4 +1,4 @@
-/** `Diagram.Types` and `Diagram.types`: the types a host serves. */
+/** `Diagram.Types` and `Diagram.register`: the types a host serves. */
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -25,7 +25,7 @@ export class Types extends /*#__PURE__*/ Context.Reference<ReadonlyArray<Served>
  * Serves `types` to everything inside, merged over the outer `Types`: an outer type of the same name gives way to the
  * one given here. Serving never chooses.
  */
-export const types = (types: ReadonlyArray<Served>): Layer.Layer<never> =>
+export const register = (types: ReadonlyArray<Served>): Layer.Layer<never> =>
   Layer.effect(
     Types,
     Effect.map(Types, (outer) => {
@@ -33,3 +33,6 @@ export const types = (types: ReadonlyArray<Served>): Layer.Layer<never> =>
       return [...outer.filter((t) => !names.has(typeOf(t).name)), ...types]
     })
   )
+
+/** `register` by its first name. */
+export const types: (types: ReadonlyArray<Served>) => Layer.Layer<never> = register

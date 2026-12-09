@@ -8,7 +8,7 @@ import * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
 import * as TestAgent from "effect-diagram/testing/agent"
 import * as Text from "effect-diagram/Text"
-import { all as allTypes } from "effect-diagram/Types"
+import * as Types from "effect-diagram/Types"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import { mermaid as gitgraph } from "effect-diagram/types/gitgraph/mermaid"
@@ -74,7 +74,7 @@ layer(live)("Agent", (it) => {
       expect(c4._tag === "Types" && c4.types[0]?.type).toBe("c4")
       const glue = yield* Agent.guide({ need: "the and with that from to be or" })
       expect(glue.advice).toMatch(/^No type fits/)
-    }).pipe(Effect.provide(Diagram.types(allTypes))))
+    }).pipe(Effect.provide(Types.layer)))
 
   it.effect("check reads the line form, Mermaid, JSON and refs; mistakes are problems with fixes", () =>
     Effect.gen(function*() {
@@ -120,7 +120,7 @@ layer(live)("Agent", (it) => {
       // No Mermaid reader takes the word: the line form's message alone.
       const lines = yield* Agent.check({ diagram: "flowchart\na \"unclosed\n" })
       expect(lines.problems.map((p) => p.message)).toEqual([expect.stringMatching(/^the line form does not read/)])
-    }).pipe(Effect.provide(Diagram.types([quadrant, gitgraph, pie, timeline, Flowchart]))))
+    }).pipe(Effect.provide(Diagram.register([quadrant, gitgraph, pie, timeline, Flowchart]))))
 
   it.effect("draw gives a PNG, SVG with its fonts, the scene, the parts with boxes, words, and a contact sheet", () =>
     Effect.gen(function*() {
@@ -290,7 +290,7 @@ const bare = Layer.mergeAll(
   Agent.refs(),
   Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
   Png.layerWasm.pipe(Layer.provide(Layer.merge(FileSystem.layerNoop({}), Path.layer))),
-  Diagram.types([flowchart])
+  Diagram.register([flowchart])
 )
 
 layer(Agent.handlers.pipe(Layer.provideMerge(bare)))("Agent without resvg", (it) => {
@@ -313,7 +313,7 @@ const Mute = Diagram.make(Toy.Model, {
   drawing: (model, context) => Kernel.map(Toy.drawing(model, context), (scene) => ({ ...scene, description: "" }))
 })
 
-layer(Agent.handlers.pipe(Layer.provideMerge(Layer.merge(bare, Diagram.types([Mute])))))(
+layer(Agent.handlers.pipe(Layer.provideMerge(Layer.merge(bare, Diagram.register([Mute])))))(
   "Agent, a type unsaid",
   (it) => {
     it.effect("words a drawing that says nothing from the type's catalog, as Diagram.describe", () =>

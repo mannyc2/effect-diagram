@@ -184,7 +184,7 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       // name holding a quote, which its reader takes bare. The answer still carries the fixed diagram.
       const quoted = "quadrantChart\n  Say \"no\":::hihglight: [0.3, 0.6]\n  classDef highlight color: #ff0000\n"
       const mmd = at("quoted.mmd", quoted)
-      const kept = yield* run("check", mmd, "--fix").pipe(Effect.provide(Diagram.types([quadrant])))
+      const kept = yield* run("check", mmd, "--fix").pipe(Effect.provide(Diagram.register([quadrant])))
       expect([kept.exit._tag, kept.said]).toEqual(["Failure", [
         `effect-diagram: ${mmd}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the fixed diagram: Mermaid's quadrant chart reads no "Say \\"no\\""`
       ]])
@@ -218,7 +218,9 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       const qSrc = "quadrantChart\n  Alpha: [0.3, 0.6]\n"
       const qFile = at("quad-edit.mmd", qSrc)
       const qOps = JSON.stringify([{ op: "replace", path: "/points/Alpha/label", value: "Say \"no\"" }])
-      const held = yield* run("edit", qFile, "--ops", qOps, "--write").pipe(Effect.provide(Diagram.types([quadrant])))
+      const held = yield* run("edit", qFile, "--ops", qOps, "--write").pipe(
+        Effect.provide(Diagram.register([quadrant]))
+      )
       expect([held.exit._tag, held.said]).toEqual(["Failure", [
         `effect-diagram: ${qFile}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the edited diagram: Mermaid's quadrant chart reads no "Say \\"no\\""`
       ]])
@@ -288,7 +290,7 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       expect(emptySkill.exit._tag).toBe("Failure")
       expect(emptySkill.said[0]).toContain("--skill")
       const evil = Diagram.make(Toy.Model, { ...Toy.options, name: "../escape" })
-      const evilSkill = yield* run("types", "--skill", at("skill-out")).pipe(Effect.provide(Diagram.types([evil])))
+      const evilSkill = yield* run("types", "--skill", at("skill-out")).pipe(Effect.provide(Diagram.register([evil])))
       expect(evilSkill.exit._tag).toBe("Failure")
       expect(evilSkill.said[0]).toContain("unsafe diagram name")
     }))

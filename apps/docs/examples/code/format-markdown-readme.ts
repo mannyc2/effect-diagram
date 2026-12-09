@@ -30,7 +30,7 @@ const host = Layer.mergeAll(
   Text.layerBuiltin,
   Text.layerFontsBuiltin,
   Png.layerWasm.pipe(Layer.provide(Layer.merge(files, Path.layer))),
-  Diagram.types([Flowchart, Pie])
+  Diagram.register([Flowchart, Pie])
 )
 
 /** Each block of each page: its type (none when it reads as no diagram), its check, and its drawing in words. */

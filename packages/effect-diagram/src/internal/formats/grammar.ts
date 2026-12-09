@@ -431,7 +431,9 @@ export const withKeyword = <M>(
   _print: (m, kw) => g._print(m, kw ?? keyword)
 })
 
-export const read = <M>(g: Grammar.Grammar<M>) => (t: string, s: Record<string, unknown> = {}) =>
-  g._read(t, s, { ignoreCase: g.ignoreCase })
+/** Reads text, from its front matter when given; the front travels to `init` and patterns as `mermaid/front`. */
+export const read = <M>(g: Grammar.Grammar<M>) => (t: string, options?: Grammar.ReadOptions): Grammar.ReadOut<M> =>
+  g._read(t, options?.front === undefined ? {} : { "mermaid/front": options.front }, { ignoreCase: g.ignoreCase })
 
-export const print = <M>(g: Grammar.Grammar<M>) => (m: M) => g._print(m)
+/** Prints a model via `write` (or each pattern's `print` in table order). */
+export const print = <M>(g: Grammar.Grammar<M>) => (m: M): Grammar.PrintOut => g._print(m)

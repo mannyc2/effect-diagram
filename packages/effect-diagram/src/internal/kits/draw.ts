@@ -4,16 +4,11 @@
  */
 import * as Option from "effect/Option"
 import * as Color from "../../Color.ts"
-import type * as Look from "../../Look.ts"
+import * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import type { Box } from "../layout/dodge.ts"
-import { K } from "../layout/geom.ts"
-import * as Palettes from "../look/palettes.ts"
-import { widthOf } from "../look/style.ts"
-import * as Outlines from "../scene/outline.ts"
-import * as Scenes from "../scene/scene.ts"
+import type { Box } from "./dodge.ts"
 
 export type { Box }
 export type Step = keyof Look.Metrics["type"]
@@ -62,7 +57,7 @@ export const fontOf = (m: Look.Metrics, step: Step, s: FontStyle = {}): Text.Fon
 
 /** Resolves a look rule's `strokeWidth` token or literal number against `m.stroke`, falling back to `fallback`. */
 export const strokeWidth = (m: Look.Metrics, w: Look.Style["strokeWidth"], fallback: number): number =>
-  widthOf(m, w) ?? fallback
+  Look.widthOf(m, w) ?? fallback
 
 /** Measures `text` wrapped at `maxWidth` without breaking any individual whitespace-delimited word. */
 export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, maxWidth?: number): Text.Box => {
@@ -76,15 +71,18 @@ export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, 
 /** Straight runs through flat points, as flat cubics. */
 export const poly = (pts: ReadonlyArray<number>): Array<number> => {
   const out = pts.slice(0, 2)
-  for (let i = 2; i + 1 < pts.length; i += 2) Outlines.line(out, pts[i] ?? 0, pts[i + 1] ?? 0)
+  for (let i = 2; i + 1 < pts.length; i += 2) Scene.lineTo(out, pts[i] ?? 0, pts[i + 1] ?? 0)
   return out
 }
 
 /** Appends straight runs to flat cubic points. */
 export const lines = (out: Array<number>, ...pts: ReadonlyArray<number>): Array<number> => {
-  for (let i = 0; i + 1 < pts.length; i += 2) Outlines.line(out, pts[i] ?? 0, pts[i + 1] ?? 0)
+  for (let i = 0; i + 1 < pts.length; i += 2) Scene.lineTo(out, pts[i] ?? 0, pts[i + 1] ?? 0)
   return out
 }
+
+/** How far a quarter circle's cubic reaches toward its corner, as a share of the radius: 4(√2 − 1)/3, rounded. */
+const K = 0.5523
 
 /** Appends a quarter ellipse from the end of `out` to `(x, y)`, leaving along x first or along y first. */
 export const quarter = (out: Array<number>, x: number, y: number, alongX: boolean): Array<number> => {
@@ -97,7 +95,7 @@ export const quarter = (out: Array<number>, x: number, y: number, alongX: boolea
 /** Polyline as straight cubic segments; closes back to the start point when `closed` is true. */
 export const outline = (pts: ReadonlyArray<number>, closed = false): Scene.Outline => {
   const out = poly(pts)
-  if (closed && pts.length >= 2) Outlines.line(out, pts[0] ?? 0, pts[1] ?? 0)
+  if (closed && pts.length >= 2) Scene.lineTo(out, pts[0] ?? 0, pts[1] ?? 0)
   return { points: out, closed }
 }
 
@@ -226,9 +224,9 @@ export const frameScene = (
   const max = meta.titleMaxWidth ?? (room === undefined ? undefined : room - 2 * margin)
   const head = heading(measure, m, meta.title, margin, max, meta.titleGap ?? 12)
   const top = head?.top ?? margin
-  const empty = Scenes.empty(Math.max(bounds.width, head?.box.width ?? 0) + 2 * margin, top + bounds.height + margin)
+  const empty = Scene.empty(Math.max(bounds.width, head?.box.width ?? 0) + 2 * margin, top + bounds.height + margin)
   const pts = meta.points === undefined ? {} : { points: meta.points }
-  const base = Scenes.translate({ ...empty, marks, ...pts }, { x: margin - bounds.x, y: top - bounds.y })
+  const base = Scene.translate({ ...empty, marks, ...pts }, { x: margin - bounds.x, y: top - bounds.y })
   return {
     ...base,
     type,
@@ -246,7 +244,7 @@ export const tinter = (look: Look.Look) => {
   const [palette, problems]: [Record<string, Scene.Swatch>, Array<Problem.Problem>] = [{}, []]
   const of = (css: Part, none: string, at: string): string => {
     if (css === undefined || css.trim() === "") return none
-    const t = Palettes.tint(look, css)
+    const t = Look.tint(look, css)
     if (t.problems.length > 0) {
       problems.push(...t.problems.map((p) => ({ ...p, at, message: `${css} is no CSS colour; ${none} stands in` })))
       return none
@@ -276,10 +274,10 @@ export const unitPath = (d: string): ReadonlyArray<SubPath> => {
       ;[start, cur] = [[sx, sy], [sx, sy]]
     } else if (c === "L") {
       const [x = 0, y = 0] = n(2)
-      Outlines.line(cur, x, y)
+      Scene.lineTo(cur, x, y)
     } else if (c === "C") cur.push(...n(6))
     else if (c === "Z") {
-      if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) Outlines.line(cur, ...start)
+      if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) Scene.lineTo(cur, ...start)
       out.push({ points: cur, closed: !d.startsWith("!") })
       cur = []
     }

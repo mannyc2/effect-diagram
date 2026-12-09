@@ -153,6 +153,20 @@ export const Rule =
 export type Rule = typeof Rule.Type
 
 /**
+ * A type's look rules resolved for one model (`Diagram.Context.style`): the style a part's marks of one role get, the
+ * chrome's (no part) from the rules that name its role. A drawing reads what it measures or places (`Shaping`) and
+ * `hidden`; the draw paints the rest on every mark.
+ */
+export interface Styles {
+  (part: string | undefined, role: string): Style
+  /** The rules, least specific first. */
+  readonly rules: ReadonlyArray<Rule>
+}
+
+/** What a rule sets that only a drawing can honour, since it changes what is measured or placed. */
+export type Shaping = "size" | "weight" | "font" | "shape" | "icon" | "head" | "tail"
+
+/**
  * Motion defaults: a transition's length (ms) and curve, and the preset a timeline's reveals and hides take when they
  * name none (`Motion.timeline`'s `reveal`).
  */

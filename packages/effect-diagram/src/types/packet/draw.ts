@@ -16,13 +16,12 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted } from "../../internal/kits/describe.ts"
+import { placeLane } from "../../internal/kits/dodge.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { honorsNone } from "../../internal/kits/unhonored.ts"
-import { placeLane } from "../../internal/layout/dodge.ts"
-import * as Outlines from "../../internal/scene/outline.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Packet } from "./model.ts"
 
@@ -106,7 +105,7 @@ const canvas = (context: Diagram.Context) => {
 type Canvas = ReturnType<typeof canvas>
 
 const finish = (model: Packet, c: Canvas) => {
-  const b = Outlines.bounds(c.marks)
+  const b = Scene.bounds(c.marks)
   const box = { x: 0, y: 0, width: Math.max(0, b.x + b.width), height: Math.max(0, b.y + b.height) }
   return Kernel.done(D.frameScene("packet", c.m, c.measure, c.room, c.margin, box, c.marks, {
     title: model.title,

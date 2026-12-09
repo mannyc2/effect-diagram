@@ -104,6 +104,8 @@ dist/internal/kits/chart.d.ts
 dist/internal/kits/chart.js
 dist/internal/kits/describe.d.ts
 dist/internal/kits/describe.js
+dist/internal/kits/dodge.d.ts
+dist/internal/kits/dodge.js
 dist/internal/kits/draw.d.ts
 dist/internal/kits/draw.js
 dist/internal/kits/graph.d.ts
@@ -128,8 +130,6 @@ dist/internal/layout/compose.d.ts
 dist/internal/layout/compose.js
 dist/internal/layout/detour.d.ts
 dist/internal/layout/detour.js
-dist/internal/layout/dodge.d.ts
-dist/internal/layout/dodge.js
 dist/internal/layout/engines/grid.d.ts
 dist/internal/layout/engines/grid.js
 dist/internal/layout/engines/grid/cells.d.ts

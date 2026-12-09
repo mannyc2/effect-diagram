@@ -16,11 +16,10 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
-import * as Outlines from "../../internal/scene/outline.ts"
 import * as Kernel from "../../Kernel.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Pie } from "./model.ts"
 
@@ -35,7 +34,7 @@ const at = (cx: number, cy: number, r: number, a: number): [number, number] => [
 /** A wedge (or a ring's segment) as a closed outline. */
 export const wedge = (cx: number, cy: number, r: number, hole: number, from: number, to: number): Scene.Outline => {
   const out: Array<number> = hole > 0 ? at(cx, cy, r, from) : [cx, cy]
-  const lineTo = ([x, y]: [number, number]) => Outlines.line(out, x, y)
+  const lineTo = ([x, y]: [number, number]) => Scene.lineTo(out, x, y)
   if (hole <= 0) lineTo(at(cx, cy, r, from))
   Chart.arc(out, cx, cy, r, from, to)
   if (hole > 0) {

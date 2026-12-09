@@ -12,12 +12,12 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Color from "../../Color.ts"
-import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
 import { lies } from "../scene/lint.ts"
+import type * as Scene from "../scene/sceneTypes.ts"
 import { ordered, styler } from "./look.ts"
+import type * as Look from "./lookTypes.ts"
 import { colorOf, schemesOf } from "./palettes.ts"
 
 /** What a rule sets that changes what is measured or placed (`Look.Shaping`): only a drawing can honour it. */
@@ -31,7 +31,9 @@ const partless = (w: Part.Select) =>
 
 /** One type's styles, with what `unhonored` asks of its model: whether a rule picks a part, and whether it has any. */
 export interface Resolved extends Styles {
+  /** Whether a rule picks any part of the model. */
   readonly picks: (rule: Look.Rule) => boolean
+  /** Whether the type keys any collection, so its parts can be picked at all. */
   readonly parted: boolean
   /** Whether the type styles any part itself. */
   readonly owned: boolean

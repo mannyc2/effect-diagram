@@ -22,14 +22,13 @@ import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted } from "../../internal/kits/describe.ts"
+import * as Dodge from "../../internal/kits/dodge.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { nudge } from "../../internal/kits/unhonored.ts"
-import * as Dodge from "../../internal/layout/dodge.ts"
-import * as Outlines from "../../internal/scene/outline.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Wardley } from "./model.ts"
 
@@ -511,13 +510,13 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
   const margin = D.marginOf(m, room)
   const natural = (model.size?.width ?? 900) - 96
   let [plotW, c, slope] = [natural, plot(model, context, natural, natural), 1]
-  let b = Outlines.bounds(c.marks)
+  let b = Scene.bounds(c.marks)
   for (let pass = 0; pass < 5 && room !== undefined; pass++) {
     const over = b.width + 2 * margin - room
     if (over <= 0 || plotW <= 160) break
     const next = Math.max(160, Math.floor(plotW - over / slope))
     const [nc, nb] = [plot(model, context, next, natural), b]
-    b = Outlines.bounds(nc.marks)
+    b = Scene.bounds(nc.marks)
     slope = Math.min(1, Math.max(0.25, (nb.width - b.width) / (plotW - next)))
     ;[plotW, c] = [next, nc]
   }

@@ -91,8 +91,23 @@ export type FrontReader<M> = (model: M, path: string, value: unknown, report: Re
 
 export type FrontWriter<M> = (model: M) => Readonly<Record<string, unknown>>
 
-export type ReadOut<M> = { readonly model: M; readonly problems: ReadonlyArray<Problem.Problem> }
+/** What a read gives: the model, every problem with its span, and where each tracked element was read. */
+export interface ReadOut<M> {
+  /** The model read, as far as the text went. */
+  readonly model: M
+  /** Every problem met, each with its span. */
+  readonly problems: ReadonlyArray<Problem.Problem>
+  /** Each collection's elements' spans by index, as `Context.track` recorded them. */
+  readonly spans: ReadonlyMap<string, ReadonlyArray<Problem.Span>>
+}
 
+/** What a read starts from besides the text. */
+export interface ReadOptions {
+  /** The front matter the text came with (Mermaid's YAML header): what `init` gets and patterns see as `front`. */
+  readonly front?: Readonly<Record<string, unknown>> | undefined
+}
+
+/** What a print gives: the text, and each problem met writing it (a part the grammar cannot write). */
 export type PrintOut = { readonly text: string; readonly problems: ReadonlyArray<Problem.Problem> }
 
 export type ReadOpts = {
@@ -138,9 +153,7 @@ export interface Grammar<M> {
   readonly readFront?: FrontReader<M> | undefined
   readonly writeFront?: FrontWriter<M> | undefined
   /** @internal */
-  readonly _read: (t: string, s?: Record<string, unknown>, o?: ReadOpts) => ReadOut<M> & {
-    readonly spans: Map<string, Array<Problem.Span>>
-  }
+  readonly _read: (t: string, s?: Record<string, unknown>, o?: ReadOpts) => ReadOut<M>
   /** @internal */
   readonly _print: (model: M, keyword?: string) => PrintOut
 }

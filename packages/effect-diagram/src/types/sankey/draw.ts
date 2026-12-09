@@ -18,13 +18,12 @@ import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
-import { cheapest, hits, type Rect as Box } from "../../internal/layout/dodge.ts"
-import * as Outlines from "../../internal/scene/outline.ts"
+import { cheapest, hits, type Rect as Box } from "../../internal/kits/dodge.ts"
 import * as Kernel from "../../Kernel.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
 import type * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import { layout } from "./layout.ts"
 import type { Link, Sankey } from "./model.ts"
@@ -242,7 +241,7 @@ const paintSankey = (
     ]
     const [sy, ty, mid] = [oy + p.sourceY, oy + p.targetY, (x0 + x1) / 2]
     const points = [x0, sy - half, mid, sy - half, mid, ty - half, x1, ty - half]
-    Outlines.line(points, x1, ty + half)
+    Scene.lineTo(points, x1, ty + half)
     points.push(mid, ty + half, mid, sy + half, x0, sy + half)
     const mk = Chart.path(part, "edge", { points, closed: true }, { fill: colour, opacity: 0.4 }, { part, key, row: k })
     marks.push({ ...mk, label: `${l.source} to ${l.target}: ${valueOf(model, l.value)}` })

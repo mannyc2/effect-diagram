@@ -207,6 +207,12 @@ export const trim: (outline: Outline, from: number, to: number) => Outline = Out
 /** An open outline through points, straight between each two: a path to send a mark along. */
 export const polyline: (points: ReadonlyArray<Point>) => Outline = Outlines.polyline
 
+/**
+ * Adds to an outline's points, as they are built after the first point, a straight segment from the last point to
+ * `(x, y)`, written as the cubic it is, its handles at the thirds. Plain.
+ */
+export const lineTo: (points: Array<number>, x: number, y: number) => void = Outlines.line
+
 /** The placement of a drawing that sits at `inner` inside a drawing that sits at `outer` (R-CHAR-03). */
 export const compose: (outer: Placement, inner: Placement) => Placement = Outlines.compose
 
@@ -272,6 +278,19 @@ export const repaint: (scene: Scene, look: Look.Look) => Scene = Plain.repaint
  * against what it sits on.
  */
 export const lint: (scene: Scene, options?: Lints.LintOptions) => ReadonlyArray<Problem.Problem> = Lints.lint
+
+/**
+ * Words (4.5:1) and lines and borders (3:1) made to read on authors' colours (WCAG 1.4.3, 1.4.11), measured where the
+ * marks are drawn: the scene with the colours chosen put back on its marks as authored, and a problem for each mark
+ * that reads on none. Every draw runs it last. Plain.
+ */
+export const legible: (
+  scene: Scene,
+  look: Look.Look
+) => readonly [Scene, ReadonlyArray<Problem.Problem>] = Lints.legible
+
+/** Text over text, lines or another part's shape: the one check of `lint` that every draw reports. Plain. */
+export const overlaps: (scene: Scene) => ReadonlyArray<Problem.Problem> = Lints.overlapsOf
 
 /** The box of what marks draw, each mark's cut by its clip; none (all zero) for no marks. */
 export const bounds: (

@@ -33,7 +33,11 @@ export interface Context {
   readonly measure: Text.Measure
   /** Settings for this attempt: type defaults, then a form's (unset keys only), the model's, the draw's layer. */
   readonly settings: Layout.Settings
-  /** Plain engines only: `draw` has already run any engine that waits and hands its placement on. */
+  /**
+   * The engines this draw offers, the type's own first; plain engines only: `draw` has already run any engine that
+   * waits and hands its placement on. A drawing that runs an engine hands them on (`{ engines }`), so a group in its
+   * graph may name any of them.
+   */
   readonly engines: ReadonlyArray<Layout.Engine>
   /**
    * The last scene of this diagram, so an edit moves only what it must: given only to the attempt that drew it (its

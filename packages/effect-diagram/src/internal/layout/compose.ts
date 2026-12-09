@@ -7,7 +7,7 @@ import * as Array from "effect/Array"
 import * as Kernel from "../../Kernel.ts"
 import { finish, verify } from "./assemble.ts"
 import { grid as gridFlat } from "./engines/grid.ts"
-import { layered as layeredFlat } from "./engines/layered.ts"
+import { layered as layeredFlat, leastExtent } from "./engines/layered.ts"
 import { manual as manualFlat } from "./engines/manual.ts"
 import { radial as radialFlat } from "./engines/radial.ts"
 import { rail as railFlat } from "./engines/rail.ts"
@@ -35,17 +35,18 @@ const compose = (
   graph: Graph,
   spacing: Layout.Spacing,
   pointer?: (rule: Rule) => string,
-  flatOnly = false
+  flatOnly = false,
+  options?: Layout.RunOptions
 ): Kernel.Run<Composed> =>
   Kernel.make({
-    init: (): RunState => ({ k: structure(engine, graph, spacing, pointer, flatOnly), li: 0 }),
+    init: (): RunState => ({ k: structure(engine, graph, spacing, pointer, flatOnly, options?.engines), li: 0 }),
     step: (s, budget) => {
       const id = s.k.order[s.li]
       if (id === undefined) return { units: 0, done: finish(s.k) }
       if (s.cur === undefined) {
         const level = build(s.k, id)
         const sp = level.gap === undefined ? spacing : { ...spacing, node: level.gap }
-        s.cur = { level, run: flat(level.engine).run(level.graph, sp) }
+        s.cur = { level, run: flat(level.engine).run(level.graph, sp, options) }
       }
       const { level, run } = s.cur
       const before = run.units
@@ -63,14 +64,30 @@ const compose = (
     }
   })
 
+/**
+ * A level's least width: laid out by the layered engine with no rules, its ranks' extent left to right, its widest
+ * rank's row top to bottom; by any other engine, its widest part, which any placement spans.
+ */
+const least = (g: Graph, s: Layout.Spacing, engine: Engine): number => {
+  if (engine === layered && g.rules.length === 0) return leastExtent(g, s)
+  let widest = 0
+  for (const n of g.nodes) widest = Math.max(widest, n.width)
+  return widest
+}
+
+/**
+ * The least width a graph's placement by `engine` spans, before it is placed: a level's least, with each group's own
+ * inside its parent's as the composer lays them out; 0 when the engine does not lay its groups out one by one.
+ */
 export const leastWidth = (
   engine: Engine,
   graph: Graph,
   spacing: Layout.Spacing,
-  least: (level: Graph, spacing: Layout.Spacing, engine: Engine) => number
-): number | undefined => {
-  const k = structure(engine, graph, spacing)
-  if (!k.recursive) return undefined
+  options?: Layout.RunOptions
+): number => {
+  if (graph.groups.length === 0) return least(graph, spacing, engine)
+  const k = structure(engine, graph, spacing, undefined, false, options?.engines)
+  if (!k.recursive) return 0
   const wide = new Map<string, number>()
   for (const id of k.order) {
     const l = build(k, id)
@@ -82,7 +99,7 @@ export const leastWidth = (
       b === undefined ? own : b.padding * 2 + Math.max(own, nodes.length === 0 ? 48 : 0, b.label?.width ?? 0)
     )
   }
-  return wide.get("")
+  return wide.get("") ?? 0
 }
 
 const at = (graph: Graph) => (r: Rule): string => {
@@ -101,7 +118,7 @@ export const withGroups = (engine: Engine, own = false, as?: Kind): Engine => {
   const wrapped: Engine = {
     name: engine.name,
     honors: engine.honors,
-    run: (graph, spacing) => Kernel.map(compose(wrapped, graph, spacing, at(graph)), said)
+    run: (graph, spacing, options) => Kernel.map(compose(wrapped, graph, spacing, at(graph), false, options), said)
   }
   note(wrapped, engine, own, as)
   return wrapped

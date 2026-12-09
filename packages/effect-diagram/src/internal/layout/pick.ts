@@ -40,8 +40,11 @@ export const pick = (
 export const best = (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number): Engine => ({
   name: `best(${Array.join(Array.map(engines, (e) => e.name), ",")})`,
   honors: Array.filter(engines[0]?.honors ?? [], (t) => Array.every(engines, (e) => e.honors.includes(t))),
-  run: (graph, spacing) =>
+  run: (graph, spacing, options) =>
     engines.length === 0
       ? Kernel.done(P.empty(graph))
-      : Kernel.best(Array.map(engines, (e) => e.run(graph, spacing)), score ?? ((p) => quality(graph, p).crossings))
+      : Kernel.best(
+        Array.map(engines, (e) => e.run(graph, spacing, options)),
+        score ?? ((p) => quality(graph, p).crossings)
+      )
 })

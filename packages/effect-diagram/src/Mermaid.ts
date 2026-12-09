@@ -13,8 +13,7 @@ import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Data from "./Data.ts"
-import type * as Grammar from "./Grammar.ts"
-import * as Plain from "./internal/formats/grammar.ts"
+import * as Grammar from "./Grammar.ts"
 import type * as Diagram from "./internal/run/diagramTypes.ts"
 import * as Kernel from "./Kernel.ts"
 import * as Part from "./Part.ts"
@@ -249,7 +248,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     const front = Object.keys(d.config).length === 0
       ? f.front
       : { ...f.front, config: deep(Predicate.isObject(cfg) ? cfg : {}, d.config) }
-    const r = Plain.read(grammar)(d.body, { "mermaid/front": front })
+    const r = Grammar.read(grammar)(d.body, { front })
     const problems = [...f.problems, ...d.problems, ...r.problems]
     const doc = applyFront(f, d, front, r.model, problems)
     const inspected = Data.inspect(diagram, doc, { budget })
@@ -271,7 +270,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     return failWith(new (unreadable ? Problem.Unreadable : Problem.Invalid)({ problems: [first, ...rest] }))
   }
   const write = (model: M): Written => {
-    const body = Plain.print(grammar)(model)
+    const body = Grammar.print(grammar)(model)
     const own: Rec = Predicate.isObject(model) ? model : {}
     const front: Record<string, unknown> = { ...grammar.writeFront?.(model) }
     for (const k of ["layout", "look"]) if (own[k] !== undefined && !(k in front)) front[k] = own[k]
@@ -283,7 +282,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     }
     const head = Result.isSuccess(yaml) && yaml.success !== "" ? `---\n${yaml.success}---\n` : ""
     const pad = "\n".repeat(head.split("\n").length - 1)
-    for (const p of Plain.read(grammar)(pad + body.text, { "mermaid/front": front }).problems) {
+    for (const p of Grammar.read(grammar)(pad + body.text, { front }).problems) {
       if (Problem.isError(p)) problems.push(prob("unsupported", `Mermaid would not read this back: ${p.message}`))
     }
     return { text: `${head}${body.text}\n`, problems }

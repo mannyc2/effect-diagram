@@ -17,10 +17,9 @@ import * as JsonPointer from "effect/JsonPointer"
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/kits/chart.ts"
-import * as Outlines from "../../internal/scene/outline.ts"
 import * as Kernel from "../../Kernel.ts"
 import type * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type { Radar } from "./model.ts"
 
 const [TAU, TENSION, REACH] = [Math.PI * 2, 0.17, 1.05]
@@ -40,7 +39,7 @@ const closed = (xy: ReadonlyArray<readonly [number, number]>, curved: boolean): 
   const points = [...p(0)]
   xy.forEach((_, i) => {
     const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = [p(i - 1), p(i), p(i + 1), p(i + 2)]
-    if (!curved) return Outlines.line(points, x2, y2)
+    if (!curved) return Scene.lineTo(points, x2, y2)
     points.push(x1 + (x2 - x0) * TENSION, y1 + (y2 - y0) * TENSION, x2 - (x3 - x1) * TENSION, y2 - (y3 - y1) * TENSION)
     points.push(x2, y2)
   })

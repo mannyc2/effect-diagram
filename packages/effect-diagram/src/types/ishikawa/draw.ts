@@ -17,12 +17,10 @@ import * as D from "../../internal/kits/draw.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import { kidsOf } from "../../internal/kits/tree.ts"
 import { nudge } from "../../internal/kits/unhonored.ts"
-import * as Compose from "../../internal/layout/compose.ts"
-import * as Outlines from "../../internal/scene/outline.ts"
 import * as Kernel from "../../Kernel.ts"
-import type * as Layout from "../../Layout.ts"
+import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Ishikawa } from "./model.ts"
 
@@ -176,7 +174,7 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     context.measure,
     context.width,
     margin,
-    Outlines.bounds(moved.marks),
+    Scene.bounds(moved.marks),
     moved.marks,
     {
       title: model.title,
@@ -245,7 +243,7 @@ export const forms: ReadonlyArray<Fit.Form<Ishikawa>> = [
 ]
 
 /** The tree engine for the list (the default), then layered and manual, for a model that names one. */
-export const engines: ReadonlyArray<Layout.Engine> = [Compose.tree, Compose.layered, Compose.manual]
+export const engines: ReadonlyArray<Layout.Engine> = [Layout.tree, Layout.layered, Layout.manual]
 
 export const drawable: Diagram.Drawable<Ishikawa> = {
   name: "ishikawa",

@@ -7,7 +7,6 @@ import * as Kernel from "../../Kernel.ts"
 import * as Layout from "../../Layout.ts"
 import * as Look from "../../Look.ts"
 import * as Text from "../../Text.ts"
-import * as Texts from "../scene/text.ts"
 import type { Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import * as Pipeline from "./pipeline.ts"
 
@@ -16,7 +15,10 @@ const SPAN = { captureStackTrace: false } as const
 
 /** The text measure for a look: the host's `TextMetrics` prepared for its font, else the built-in widths. */
 export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
-  Effect.flatMap(Text.TextMetrics, (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Texts.measure))
+  Effect.flatMap(
+    Text.TextMetrics,
+    (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Text.measureBuiltin)
+  )
 
 /**
  * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with

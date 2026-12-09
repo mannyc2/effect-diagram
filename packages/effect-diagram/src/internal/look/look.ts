@@ -87,13 +87,15 @@ export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Look.Override
     }
   })
 
-/** The look one type sees: the base, then its per-type refinements. */
-export const forType = (look: Look.Look, type: string): Look.Look =>
-  look.types?.[type] === undefined ? look : merge(look, look.types[type])
-
-/** The look a type draws in: `forType`'s, holding no type's refinements, so its rules are all the type sees. */
-export const typeLook = (look: Look.Look, type: string): Look.Look =>
-  look.types === undefined ? look : { ...forType(look, type), types: undefined }
+/**
+ * The look one type draws in: the base, then that type's refinements, holding no type's refinements itself, so its
+ * rules are all the type sees.
+ */
+export const forType = (look: Look.Look, type: string): Look.Look => {
+  if (look.types === undefined) return look
+  const own = look.types[type]
+  return { ...(own === undefined ? look : merge(look, own)), types: undefined }
+}
 
 /**
  * The rules one type sees, as `forType(look, type).rules` holds them, with nothing else of the look merged: a drawing

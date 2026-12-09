@@ -10,20 +10,13 @@ import * as JsonPointer from "effect/JsonPointer"
 import * as Predicate from "effect/Predicate"
 import * as Fit from "../../Fit.ts"
 import * as Kernel from "../../Kernel.ts"
-import type * as Layout from "../../Layout.ts"
-import type * as Look from "../../Look.ts"
+import * as Layout from "../../Layout.ts"
+import * as Look from "../../Look.ts"
 import type * as Part from "../../Part.ts"
 import * as Patch from "../../Patch.ts"
 import * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import { combine, withEngines } from "../layout/combine.ts"
-import * as Looks from "../look/look.ts"
-import * as Presets from "../look/presets.ts"
-import * as Style from "../look/style.ts"
-import * as Lints from "../scene/lint.ts"
-import * as Outlines from "../scene/outline.ts"
-import * as Scenes from "../scene/scene.ts"
 import type * as Diagram from "./diagramTypes.ts"
 
 /** What a draw takes, with its measure and the engines offered by name (`Layout.Engines`). */
@@ -59,7 +52,7 @@ const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine:
       (r, i) => [r, `/look/types/${JsonPointer.escapeToken(self.name)}/rules/${i}`] as const
     )
   ]
-  return [Style.make(look, self.name, colls, self.derive?.(model) ?? model, self.styles?.(model)), own] as const
+  return [Look.stylesOf(look, self.name, colls, self.derive?.(model) ?? model, self.styles?.(model)), own] as const
 }
 
 /**
@@ -72,9 +65,9 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const [own, theirs] = Predicate.isObject(model) ? [model["layout"], model["look"]] : []
   const mine = isOverride(theirs) ? theirs : undefined
   const scoped = options.look?.types?.[self.name]?.rules
-  const look = Looks.typeLook(Looks.merge(options.look ?? Presets.standard, mine), self.name)
+  const look = Look.forType(Look.merge(options.look ?? Look.standard, mine), self.name)
   const [style, ownRules] = stylesOf(self, model, look, mine)
-  const asked = combine(isSettings(own) ? own : {}, options.layout ?? {})
+  const asked = Layout.ReducerSettings.combine(isSettings(own) ? own : {}, options.layout ?? {})
   const offered = options.engines ?? []
   const waits = waiting === undefined && offered.some((e) => "effect" in e && e.name === asked.engine)
   const { engine: _, ...rest } = asked
@@ -133,7 +126,7 @@ export const waiting = (known: Array<Wanted>) => (engine: Layout.EffectEngine): 
 
 /** The fitting run of a prepared draw. */
 export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Kernel.Run<Scene.Scene> =>
-  withEngines(p.engines, () => Fit.run(p.draw, self.forms, model, p.authored, p))
+  Fit.run(p.draw, self.forms, model, p.authored, p)
 
 /**
  * SVG promises single precision only (SVG 1.1, basic data types): a number past ±3.4028235e38 draws in no viewer one
@@ -177,7 +170,7 @@ const held = (q: Scene.Point) => holds(q.x) && holds(q.y)
  */
 const drawable = (s: Scene.Scene): Scene.Scene => {
   const marks = s.marks.filter((m) => outside(m) === "")
-  const box = Outlines.bounds(marks)
+  const box = Scene.bounds(marks)
   const edge = (size: number, far: number) => (holds(size) ? size : Math.min(Math.max(far, 0), RANGE))
   const points = Object.fromEntries(Object.entries(s.points).filter(([, q]) => held(q)))
   return { ...s, marks, points, width: edge(s.width, box.x + box.width), height: edge(s.height, box.y + box.height) }
@@ -199,14 +192,14 @@ const unseen = (m: Scene.Mark): Array<Problem.Problem> => {
 export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Scene.Scene): Diagram.Drawn => {
   const draws = typeof self.draws === "function" ? self.draws(fitted) : self.draws ?? []
   // The look's rules first: a width or dash they set can be past SVG's range too.
-  const styled = Style.paint(fitted, p.style, p.look, draws)
+  const styled = Look.paint(fitted, p.style, p.look, draws)
   const lost = styled.marks.filter((m) => outside(m) !== "")
   const whole = lost.length === 0 && holds(styled.width) && holds(styled.height) &&
     Object.values(styled.points).every(held)
-  const [scene, legible] = Lints.legible(Scenes.repaint(whole ? styled : drawable(styled), p.look), p.look)
-  const overlaps = Lints.overlapsOf(scene)
+  const [scene, legible] = Scene.legible(Scene.repaint(whole ? styled : drawable(styled), p.look), p.look)
+  const overlaps = Scene.overlaps(scene)
   const lint = (self.lint ?? []).flatMap((rule) => rule(model))
-  const looks = Style.unhonored(p.style, self.name, draws, p.ownRules, p.scoped, fitted.marks)
+  const looks = Look.unhonored(p.style, self.name, draws, p.ownRules, p.scoped, fitted.marks)
   const problems = [...lint, ...scene.layout, ...scene.fit.problems, ...looks, ...lost.flatMap(unseen), ...overlaps]
   // A drawing that says its own contrast (venn, radar, xychart) is not said twice.
   const said = new Set(problems.flatMap((q) => (q.code === "low-contrast" ? [q.at] : [])))
@@ -217,6 +210,6 @@ export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, f
 export const failed = (name: string, width: number | undefined, code: Problem.Code, why: unknown): Diagram.Drawn => {
   const said = why instanceof Error ? why.message : String(why)
   const message = `the ${name} drawing ${code === "omitted" ? "threw" : "ran past its units of work"}: ${said}`
-  const scene = { ...Scenes.empty(width ?? 0, 0), type: name }
+  const scene = { ...Scene.empty(width ?? 0, 0), type: name }
   return { scene, problems: [Problem.make(code, "", message, { severity: "error" })] }
 }

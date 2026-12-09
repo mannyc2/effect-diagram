@@ -183,7 +183,7 @@ export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
       const idx = Number(m[1]) - baseLen
       return idx >= 0 ? `/types/${typeName}/rules/${idx}${m[2] ?? ""}` : path
     }
-    for (const p of audit({ ...forType(look, typeName), types: undefined })) {
+    for (const p of audit(forType(look, typeName))) {
       if (baseSeen.has(`${p.at}\u0000${p.message}`)) continue
       const fix = p.fix === undefined ? undefined : Array.map(p.fix, (op) => ({ ...op, path: rebase(op.path) }))
       out.push({ ...p, at: rebase(p.at), ...(fix && { fix }) })

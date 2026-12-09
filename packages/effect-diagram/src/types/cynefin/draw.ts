@@ -16,13 +16,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as Dodge from "../../internal/kits/dodge.ts"
 import * as D from "../../internal/kits/draw.ts"
 import { nudge } from "../../internal/kits/unhonored.ts"
-import * as Dodge from "../../internal/layout/dodge.ts"
-import * as Outlines from "../../internal/scene/outline.ts"
 import * as Kernel from "../../Kernel.ts"
 import * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Cynefin } from "./model.ts"
 
@@ -85,7 +84,7 @@ const back = (c: ReadonlyArray<number>): Array<number> =>
 const shape = (closed: boolean, ...pieces: ReadonlyArray<ReadonlyArray<number>>): Scene.Outline => {
   const out: Array<number> = []
   for (const p of pieces) {
-    if (out.length > 0) Outlines.line(out, p[0] ?? 0, p[1] ?? 0)
+    if (out.length > 0) Scene.lineTo(out, p[0] ?? 0, p[1] ?? 0)
     out.push(...p.slice(out.length > 0 ? 2 : 0))
   }
   return { points: out, closed }
@@ -321,7 +320,7 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
     parts: keyed,
     fixed: (k) => k.role === "group" || k.role === "edge"
   })
-  const b = moved.marks === marks ? { x: 0, y: 0, width: g.w, height: g.h } : Outlines.bounds(moved.marks)
+  const b = moved.marks === marks ? { x: 0, y: 0, width: g.w, height: g.h } : Scene.bounds(moved.marks)
   const [x0, y0] = [Math.min(0, b.x), Math.min(0, b.y)]
   const box = { x: x0, y: y0, width: Math.max(g.w, b.x + b.width) - x0, height: Math.max(g.h, b.y + b.height) - y0 }
   return Kernel.done(D.frameScene("cynefin", m, context.measure, room, margin, box, moved.marks, {

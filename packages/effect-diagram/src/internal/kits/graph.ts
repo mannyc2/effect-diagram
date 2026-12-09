@@ -9,19 +9,13 @@
  * deduplicated by code and `at`. Schema-free.
  */
 import * as Kernel from "../../Kernel.ts"
-import type * as Layout from "../../Layout.ts"
-import type * as Look from "../../Look.ts"
+import * as Layout from "../../Layout.ts"
+import * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import * as Compose from "../layout/compose.ts"
-import { meets as hits } from "../layout/dodge.ts"
-import { flowOrder } from "../layout/graphOps.ts"
-import * as Pick from "../layout/pick.ts"
-import { NATIVE_SHAPES } from "../look/presets.ts"
 import type * as Diagram from "../run/diagramTypes.ts"
-import * as Outlines from "../scene/outline.ts"
-import * as Scenes from "../scene/scene.ts"
+import { meets as hits } from "./dodge.ts"
 import * as D from "./draw.ts"
 import * as Targets from "./targets.ts"
 
@@ -239,9 +233,9 @@ const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Array<numbe
         : leaves || enters
         ? [leaves ? [x, y0] : [x0, y]]
         : [[x0, (y0 + y) / 2], [x, (y0 + y) / 2]]
-      for (const [mx, my] of mid) Outlines.line(out, mx, my)
+      for (const [mx, my] of mid) Scene.lineTo(out, mx, my)
     }
-    Outlines.line(out, x, y)
+    Scene.lineTo(out, x, y)
   }
   return out
 }
@@ -300,7 +294,7 @@ const stackOrder = (spec: Spec): Array<string> => {
       const [from, to] = [memberOf(e.from, at), memberOf(e.to, at)]
       return from === undefined || to === undefined || from === to ? [] : [{ id: e.key, from, to }]
     })
-    return flowOrder(members.map((id) => ({ id })), edges)
+    return Layout.flowOrder(members.map((id) => ({ id })), edges)
       .flatMap((k) => (spec.groups.some((g) => g.key === k) ? [k, ...along(k)] : [k]))
   }
   return along(undefined)
@@ -342,12 +336,12 @@ const expandRules = (
   const keyOf = (id: string) => Targets.named(id, all)[0] ?? id
   const targets = (t: Layout.Targets): Array<string> => Targets.targetsOf(t, all, spec.type)
   const authored = (settings.rules ?? []).filter((r) => !STACKED.includes(r))
-  const picked = Pick.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Compose.layered)
+  const picked = Layout.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Layout.layered)
   const pinned = new Set(authored.flatMap((r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
   const ruleAt = new Map<Layout.Rule, number>()
   const rules = (settings.rules ?? []).flatMap((r, i): Array<Layout.Rule> => {
     if (STACKED.includes(r)) {
-      if (picked.engine !== Compose.layered) return []
+      if (picked.engine !== Layout.layered) return []
       const free = [...spec.nodes, ...spec.groups].map((p) => p.key).filter((k) => !pinned.has(k))
       const out = r._tag === "Align"
         ? { ...r, targets: free }
@@ -408,7 +402,7 @@ const sizeNode = (
     const d = Math.hypot(tw, th) + (shape === "dbl-circ" ? 8 : 0)
     return [d, d, 0.5, 0.5]
   }
-  if (NATIVE_SHAPES.includes(shape)) return [tw + (shape === "stadium" ? th / 2 : 0), th, 0.5, 0.5]
+  if (Look.NATIVE_SHAPES.includes(shape)) return [tw + (shape === "stadium" ? th / 2 : 0), th, 0.5, 0.5]
   const f = fitOf(shape)
   return [tw / 2 / f.bx, th / 2 / f.by, f.cx, f.cy]
 }
@@ -452,7 +446,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   // A look rule's shape over the type's.
   const shapeOf = (n: NodeSpec, s: Look.Style) => {
     const asked = s.shape ?? n.shape
-    const known = NATIVE_SHAPES.includes(asked) || ownPath(asked) !== undefined
+    const known = Look.NATIVE_SHAPES.includes(asked) || ownPath(asked) !== undefined
     if (!known) {
       const why = own(look.shapes, asked) ? "draws nothing" : "is not in the look"
       say("unknown-shape", n.key, `the shape ${asked} ${why}; ${n.id} is drawn as a box`)
@@ -546,7 +540,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const gap = (v: number | undefined, or: number) => Math.min(Math.max(v ?? or, 0), 1000)
   const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
   // dprint-ignore
-  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf, ruleAt }
+  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, engines: context.engines, spacing, margin, titleFont, title, top, pathOf, ruleAt }
 }
 type Prep = ReturnType<typeof prepare>
 export type Prepared = Prep
@@ -842,7 +836,7 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
         c.marks.push(ring(n.key, bx + 10, by + 10, 5, { fill: n.s.fill ?? "edge", stroke: "canvas" }))
       } else if (n.figure !== undefined) outline([v(x, i) - n.figure[0] / 2, by, n.figure[0], n.figure[1]])
       else if (DOTS.includes(n.shape)) {
-        if (!NATIVE_SHAPES.includes(n.shape)) outline([v(x, i) - 9, by + 1, 18, 18])
+        if (!Look.NATIVE_SHAPES.includes(n.shape)) outline([v(x, i) - 9, by + 1, 18, 18])
         else {c.marks.push(
             ring(n.key, v(x, i), by + 10, 9, n.shape === "sm-circ" ? { fill: n.s.fill ?? "strong" } : undefined)
           )}
@@ -855,7 +849,7 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
         if (n.shape === "dbl-circ") c.marks.push(ring(`${n.key}#inner`, v(x, i), v(y, i), r - 4, { fill: "none" }))
       } else if (n.shape === "text") {
         c.marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], { fill: "canvas", stroke: "none" }), ...link })
-      } else if (NATIVE_SHAPES.includes(n.shape)) {
+      } else if (Look.NATIVE_SHAPES.includes(n.shape)) {
         const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
         c.marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius), ...link })
       } else outline([bx, by, n.w, n.h])
@@ -873,7 +867,7 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     let y0 = by + n.head
     n.rows?.forEach((sec, k) => {
       const rule = [bx, y0]
-      Outlines.line(rule, bx + n.w, y0)
+      Scene.lineTo(rule, bx + n.w, y0)
       c.marks.push(path(`${n.key}#rule${k}`, n.key, "decoration", { points: rule, closed: false }, detail))
       let ry = y0 + 4
       sec.forEach((row, j) => {
@@ -954,12 +948,14 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const placed = at.placed
   const all = [...c.marks, ...c.late]
   // Painted from the margin: only a mark the engine's box does not hold (a loop, a head, a label) moves the rest.
-  const bounds = all.length === 0 ? { x: margin, y: top, width: 0, height: 0 } : Outlines.bounds(all)
+  const bounds = all.length === 0 ? { x: margin, y: top, width: 0, height: 0 } : Scene.bounds(all)
   const [dx, dy] = [Math.max(0, margin - bounds.x), Math.max(0, top - bounds.y)]
   let width = Math.max(placed.width + margin, bounds.x + bounds.width) + dx + margin
   let bottom = Math.max(placed.height + top, bounds.y + bounds.height) + dy
-  const shift = (ms: ReadonlyArray<Scene.Mark>, x: number, y: number) =>
-    x === 0 && y === 0 ? [...ms] : ms.map((m) => Outlines.move(m, x, y))
+  const shift = (ms: ReadonlyArray<Scene.Mark>, x: number, y: number) => {
+    const by = { x, y }
+    return x === 0 && y === 0 ? [...ms] : ms.map((m) => Scene.move(m, by))
+  }
   const out = shift(all, dx, dy)
   if (title !== undefined) {
     width = Math.max(width, title.width + 2 * margin)
@@ -1024,7 +1020,7 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const layout = [...p.picked.problems, ...composed, ...unmet, ...still].filter((q, i, all) =>
     all.findIndex((o) => o.code === q.code && o.at === q.at) === i
   )
-  const base = Scenes.empty(width, bottom + margin)
+  const base = Scene.empty(width, bottom + margin)
   return {
     ...base,
     type: spec.type,
@@ -1051,7 +1047,7 @@ export const draw = (
 ): Kernel.Run<Scene.Scene> => {
   const first = prepared ?? prepare(spec, context)
   const p = arrange === undefined ? first : arranged(first, arrange(first))
-  return Kernel.map(p.picked.engine.run(p.graph, p.spacing), (placed) => {
+  return Kernel.map(p.picked.engine.run(p.graph, p.spacing, { engines: p.engines }), (placed) => {
     const at = place(p, placed)
     const c: Canvas = { marks: [], late: [], blocked: [] }
     paintGroupsAndLines(p, at, c)
@@ -1089,4 +1085,4 @@ export const forms: ReadonlyArray<Diagram.Form<unknown>> = [
  * (`Layout.register([Layout.grid])`) for a model that names it, so a class diagram never loads it; the types that run
  * it (architecture, block, c4, swimlane, flowchart) list it themselves.
  */
-export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.manual]
+export const engines: ReadonlyArray<Layout.Engine> = [Layout.layered, Layout.manual]

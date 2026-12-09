@@ -8,14 +8,11 @@ import * as Option from "effect/Option"
 import * as Color from "../../Color.ts"
 import type * as Diagram from "../../Diagram.ts"
 import * as Layout from "../../Layout.ts"
-import type * as Look from "../../Look.ts"
+import * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import { flowWrap } from "../layout/dodge.ts"
-import * as Palettes from "../look/palettes.ts"
-import * as Outlines from "../scene/outline.ts"
-import * as Scenes from "../scene/scene.ts"
+import { flowWrap } from "./dodge.ts"
 import * as D from "./draw.ts"
 import * as Targets from "./targets.ts"
 
@@ -134,8 +131,8 @@ export const paints = (look: Look.Look): Paints => {
   RATIOS.set(look, cache)
   const inks = INKS.get(look) ?? new Map<string, Ink>()
   INKS.set(look, inks)
-  const schemes = Palettes.schemesOf(look)
-  const css = (c: string, p: Look.Palette) => Palettes.colorOf(p, c) ?? Palettes.colorOf(look.light, c) ?? c
+  const schemes = Look.schemesOf(look)
+  const css = (c: string, p: Look.Palette) => Look.colorOf(p, c) ?? Look.colorOf(look.light, c) ?? c
   const worst = (a: string, b: string) => {
     const row = cache.get(a) ?? new Map<string, Worst>()
     let low = row.get(b)
@@ -323,11 +320,11 @@ export const applyNudges = (
     const key = includeId ? k.part ?? k.id : k.part
     const by = (key === undefined ? undefined : moved.get(key)) ??
       k.parts?.map((q) => moved.get(q)).find((b) => b !== undefined)
-    return by === undefined ? k : Outlines.move(k, by[0], by[1])
+    return by === undefined ? k : Scene.move(k, { x: by[0], y: by[1] })
   })
 
 /** A mark moved by `dx`, `dy`. */
-export const move = Outlines.move
+export const move = (mark: Scene.Mark, dx: number, dy: number): Scene.Mark => Scene.move(mark, { x: dx, y: dy })
 
 // ---------------------------------------------------------------------------------------------------------------
 // Marks
@@ -521,7 +518,7 @@ export const finish = (o: {
   readonly points?: Readonly<Record<string, Scene.Point>> | undefined
   readonly palette?: Readonly<Record<string, Scene.Swatch>> | undefined
 }): Scene.Scene => {
-  const base = Scenes.empty(Math.ceil(o.width), Math.ceil(o.height))
+  const base = Scene.empty(Math.ceil(o.width), Math.ceil(o.height))
   return {
     ...base,
     type: o.type,

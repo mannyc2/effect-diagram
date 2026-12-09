@@ -22,9 +22,8 @@ import type * as Fit from "../../Fit.ts"
 import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import { targetsOf } from "../../internal/kits/targets.ts"
-import * as Compose from "../../internal/layout/compose.ts"
 import * as Kernel from "../../Kernel.ts"
-import type * as Layout from "../../Layout.ts"
+import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
@@ -150,8 +149,8 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
   // back through its own service and title. Services joined to nothing, and named by no rule of the author's, follow
   // one another down its flow, a rank each, rather than all sharing its first. They go ahead of the author's rules,
   // which win, and whose problems keep their pointers.
-  const engine = engines.find((e) => e.name === context.settings.engine) ?? Compose.grid
-  if (engine !== Compose.layered) {
+  const engine = engines.find((e) => e.name === context.settings.engine) ?? Layout.grid
+  if (engine !== Layout.layered) {
     return Kit.draw(spec, context, () => ({ rules: engine.honors.includes("Port") ? ports : [] }))
   }
   const dir = context.settings.direction
@@ -181,7 +180,7 @@ export const forms: ReadonlyArray<Fit.Form<ArchitectureDiagram>> = [
 ]
 
 /** The grid first (the default), then layered, stress and manual. */
-export const engines: ReadonlyArray<Layout.Engine> = [Compose.grid, Compose.layered, Compose.stress, Compose.manual]
+export const engines: ReadonlyArray<Layout.Engine> = [Layout.grid, Layout.layered, Layout.stress, Layout.manual]
 
 /** A box's corners, x0 y0 x1 y1, round a run of x y numbers. */
 const corners = (q: ReadonlyArray<number>) => {

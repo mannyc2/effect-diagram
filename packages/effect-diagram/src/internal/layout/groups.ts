@@ -6,7 +6,6 @@
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Problem from "../../Problem.ts"
-import { activeEngines } from "./combine.ts"
 import { growGraph } from "./detour.ts"
 import type { Extent } from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
@@ -48,7 +47,7 @@ export const flowEngine = /*#__PURE__*/ new WeakSet<Engine>()
 /** Flat engines whose straight lines are routed round the parts they cross (manual). */
 export const detourEngine = /*#__PURE__*/ new WeakSet<Engine>()
 /** The built-in engines a group may name: those a page loads, each kept as it is composed. */
-// pattern-exception: PAT-14 — the built-ins register as they load, so a page bundles only the engines it uses; phase 5 hands the composer the drawing's engines instead
+// pattern-exception: PAT-14 — the built-ins register as they load, so a page bundles only the engines it uses and a group may name one its type does not offer; the engines a run is handed come first
 const held: Array<Engine> = []
 /** The rules every engine honours, as the composer applies them after placement. */
 export const ALWAYS: ReadonlyArray<Tag> = ["Size", "Nudge"]
@@ -129,17 +128,17 @@ const narrow = (r: Rule, has: (id: string) => boolean, edges: ReadonlySet<string
   }
 }
 
-const poolOf = (): ReadonlyArray<Engine> => {
-  const cur = activeEngines()
-  return cur.length === 0 ? held : [...cur, ...Array.filter(held, (e) => !Array.some(cur, (a) => a.name === e.name))]
-}
+/** The engines a group may name: those a run was handed, then each built-in one loaded whose name none of them has. */
+const poolOf = (cur: ReadonlyArray<Engine>): ReadonlyArray<Engine> =>
+  cur.length === 0 ? held : [...cur, ...Array.filter(held, (e) => !Array.some(cur, (a) => a.name === e.name))]
 
 export const structure = (
   engine: Engine,
   given: Graph,
   spacing: Layout.Spacing,
   pointer = (_r: Rule) => "/layout/rules",
-  flatOnly = false
+  flatOnly = false,
+  engines: ReadonlyArray<Engine> = []
 ) => {
   const otherPin = (r: Rule) => r._tag === "Pin" && r.form !== undefined && r.form !== given.form
   const graph = Array.some(given.rules, otherPin)
@@ -147,7 +146,7 @@ export const structure = (
     : given
   const nodeIx = P.indexOf(graph)
   const gt = P.groupTree(graph, nodeIx)
-  const [fe, pool] = [flat(engine), poolOf()]
+  const [fe, pool] = [flat(engine), poolOf(engines)]
   const mixed = Array.some(
     [...gt.groupRules.values()],
     (r) => r.gap !== undefined || (r.engine ?? engine.name) !== engine.name

@@ -178,11 +178,20 @@ export interface Placed {
   readonly problems?: ReadonlyArray<Problem.Problem> | undefined
 }
 
+/** What a run is handed besides the graph and its spacing. */
+export interface RunOptions {
+  /**
+   * The engines a group in the graph may name: a draw's (`Diagram.Context.engines`), the type's own first. A name
+   * none of them has goes to the built-in engines loaded. An engine that runs another hands these on.
+   */
+  readonly engines?: ReadonlyArray<Engine> | undefined
+}
+
 /** A layout engine: plain resumable code over a sized graph, which `Diagram.draw` runs in slices. */
 export interface Engine {
   readonly name: string
   readonly honors: ReadonlyArray<Tag>
-  readonly run: (graph: Graph, spacing: Spacing) => Kernel.Run<Placed>
+  readonly run: (graph: Graph, spacing: Spacing, options?: RunOptions) => Kernel.Run<Placed>
 }
 
 /**

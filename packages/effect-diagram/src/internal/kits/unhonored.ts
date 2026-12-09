@@ -5,8 +5,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import * as Layout from "../../Layout.ts"
 import * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
-import { move } from "../scene/outline.ts"
+import * as Scene from "../../Scene.ts"
 import type { Keyed } from "./order.ts"
 import { targetsOf } from "./targets.ts"
 
@@ -80,16 +79,18 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
     if (pair !== undefined) {
       const [a = [0, 0], b = [0, 0]] = [off(pair[0]), off(pair[1])]
       if (a[0] === 0 && a[1] === 0 && b[0] === 0 && b[1] === 0) return m
-      if (m._tag !== "Path" || (a[0] === b[0] && a[1] === b[1])) return move(m, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+      if (m._tag !== "Path" || (a[0] === b[0] && a[1] === b[1])) {
+        return Scene.move(m, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })
+      }
       const [la, lb] = [toLocal(m.transform, a), toLocal(m.transform, b)]
-      if (la === undefined || lb === undefined) return move(m, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+      if (la === undefined || lb === undefined) return Scene.move(m, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })
       const n = m.outline.points.length / 2 - 1
       const t = (j: number) => (n > 0 ? Math.floor(j / 2) / n : 0.5)
       const points = m.outline.points.map((v, j) => v + (la[j % 2] ?? 0) * (1 - t(j)) + (lb[j % 2] ?? 0) * t(j))
       return { ...m, outline: { ...m.outline, points } }
     }
     const d = options.fixed?.(m) === true ? undefined : markOff(m)
-    return d === undefined ? m : move(m, d[0], d[1])
+    return d === undefined ? m : Scene.move(m, { x: d[0], y: d[1] })
   })
   const shift = (k: string, p: Scene.Point) => ({ x: p.x + (by.get(k)?.[0] ?? 0), y: p.y + (by.get(k)?.[1] ?? 0) })
   return { marks, points: Object.fromEntries(Object.entries(drawn.points).map(([k, p]) => [k, shift(k, p)])), problems }

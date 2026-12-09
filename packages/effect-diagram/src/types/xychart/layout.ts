@@ -13,7 +13,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import * as Chart from "../../internal/kits/chart.ts"
-import { type Box as TupleBox, meets } from "../../internal/layout/dodge.ts"
+import { type Box as TupleBox, meets } from "../../internal/kits/dodge.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import * as Scale from "../../Scale.ts"

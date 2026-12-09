@@ -8,8 +8,7 @@
  * @since 1.0.0
  */
 import { arc } from "../../internal/kits/chart.ts"
-import * as Outlines from "../../internal/scene/outline.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 
 export interface Subset {
   readonly sets: ReadonlyArray<string>
@@ -285,7 +284,7 @@ export const region = (list: ReadonlyArray<Circle>): Scene.Outline | undefined =
       )
       if (width < narrowest) [narrowest, best] = [width, { c, start, sweep }]
     }
-    if (best === undefined) Outlines.line(points, to.x, to.y)
+    if (best === undefined) Scene.lineTo(points, to.x, to.y)
     else arc(points, best.c.x, best.c.y, best.c.r, best.start + Math.PI / 2, best.start + best.sweep + Math.PI / 2)
   })
   return { points, closed: true }

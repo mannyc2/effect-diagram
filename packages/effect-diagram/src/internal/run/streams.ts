@@ -9,13 +9,10 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Data from "../../Data.ts"
 import * as Kernel from "../../Kernel.ts"
-import type * as Look from "../../Look.ts"
+import * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
-import type * as Scene from "../../Scene.ts"
+import * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
-import * as Looks from "../look/look.ts"
-import * as Presets from "../look/presets.ts"
-import * as Scenes from "../scene/scene.ts"
 import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import { draw } from "./draw.ts"
 import * as Json from "./prefix.ts"
@@ -31,7 +28,7 @@ const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
   Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
     const theirs = Predicate.isObject(model) && Object.hasOwn(model, "look") ? model["look"] : undefined
-    const look = Looks.merge(options?.look ?? Presets.standard, isOverride(theirs) ? theirs : undefined)
+    const look = Look.merge(options?.look ?? Look.standard, isOverride(theirs) ? theirs : undefined)
     let last: Scene.Scene | undefined
     const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
       get units() {
@@ -41,7 +38,7 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
         const out = run.step(budget)
         const seen = out === undefined ? run.peek?.() : undefined
         if (seen !== undefined && seen !== last) {
-          const scene = { ...Scenes.repaint(last = seen, look), provisional: true }
+          const scene = { ...Scene.repaint(last = seen, look), provisional: true }
           Queue.offerUnsafe(queue, { scene, problems: found })
         }
         return out

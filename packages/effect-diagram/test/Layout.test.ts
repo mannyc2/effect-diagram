@@ -556,7 +556,7 @@ describe("Layout helpers", () => {
         drawing: (_, ctx) => {
           const picked = Layout.pick(ctx.engines, ctx.settings, Layout.layered)
           return Kernel.map(
-            picked.engine.run({ ...grouped, rules: ctx.settings.rules ?? [] }, SPACING),
+            picked.engine.run({ ...grouped, rules: ctx.settings.rules ?? [] }, SPACING, { engines: ctx.engines }),
             (p) => ({ ...Scene.empty(p.width, p.height), layout: [...picked.problems, ...(p.problems ?? [])] })
           )
         }

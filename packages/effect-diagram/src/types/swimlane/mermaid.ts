@@ -4,14 +4,13 @@
  *
  * @since 1.0.0
  */
-import type * as Grammar from "../../Grammar.ts"
-import { withKeyword } from "../../internal/formats/grammar.ts"
+import * as Grammar from "../../Grammar.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { grammar as flowchart } from "../flowchart/mermaid.ts"
 import { Swimlane } from "./index.ts"
 import type { Swimlane as Model } from "./model.ts"
 
 /** Flowchart's grammar under the header keyword `swimlane-beta`. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ withKeyword(flowchart, "swimlane-beta")
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.withKeyword(flowchart, "swimlane-beta")
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(Swimlane, grammar)

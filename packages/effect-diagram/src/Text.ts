@@ -65,6 +65,12 @@ export const builtin: Table = Plain.builtin
 /** A `Measure` from tables by family; unknown families fall back to the default face's widths. */
 export const fromTables: (tables: ReadonlyMap<string, Table>) => Measure = Plain.fromTables
 
+/**
+ * The bundled default face's widths as a `Measure`: what `metricsBuiltin` prepares, and what a draw measures with when
+ * the host's fonts fail. Plain.
+ */
+export const measureBuiltin: Measure = Plain.measure
+
 /** Wraps a label at `maxWidth` with any width function; shared by every layer. */
 export const wrap: (run: Run, width: (text: string) => number) => ReadonlyArray<string> = Plain.wrap
 

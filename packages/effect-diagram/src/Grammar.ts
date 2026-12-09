@@ -10,7 +10,15 @@
  * @since 1.0.0
  */
 import * as Plain from "./internal/formats/grammar.ts"
-import type { Grammar, ModelSpec, PrintOut, ReadOut, Spec, StateSpec } from "./internal/formats/grammarTypes.ts"
+import type {
+  Grammar,
+  ModelSpec,
+  PrintOut,
+  ReadOptions,
+  ReadOut,
+  Spec,
+  StateSpec
+} from "./internal/formats/grammarTypes.ts"
 
 export type {
   BaseSpec,
@@ -24,6 +32,9 @@ export type {
   ModelSpec,
   Open,
   Pattern,
+  PrintOut,
+  ReadOptions,
+  ReadOut,
   Report,
   Slot,
   Spec,
@@ -38,11 +49,18 @@ export function make<M, S>(spec: Spec<M, S>): Grammar<M> {
   return Plain.make(spec)
 }
 
-/** Reads text; each problem has a span. Plain. */
-export const read = <M>(grammar: Grammar<M>) => (text: string): ReadOut<M> => {
-  const { model, problems } = Plain.read(grammar)(text)
-  return { model, problems }
-}
+/**
+ * Reads text, from the front matter it came with when given one (`options.front`, which `init` gets and patterns see
+ * as `front`). Each problem has a span, and `spans` keeps where each element a pattern tracked was read. Plain.
+ */
+export const read: <M>(grammar: Grammar<M>) => (text: string, options?: ReadOptions) => ReadOut<M> = Plain.read
 
 /** Prints a model via `write` (or each pattern's `print` in table order). Plain. */
 export const print: <M>(grammar: Grammar<M>) => (model: M) => PrintOut = Plain.print
+
+/**
+ * The grammar under another header keyword (and its aliases): it reads text that opens with one of them and prints
+ * the new keyword, as swimlane reads flowchart's lines under `swimlane-beta`. Plain.
+ */
+export const withKeyword: <M>(grammar: Grammar<M>, keyword: string, aliases?: ReadonlyArray<string>) => Grammar<M> =
+  Plain.withKeyword

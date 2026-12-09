@@ -16,10 +16,8 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted } from "../../internal/kits/describe.ts"
-import * as Compose from "../../internal/layout/compose.ts"
-import { indexOf, sizes, targetIds } from "../../internal/layout/place.ts"
 import * as Kernel from "../../Kernel.ts"
-import type * as Layout from "../../Layout.ts"
+import * as Layout from "../../Layout.ts"
 import type * as Scene from "../../Scene.ts"
 import { drawingOf, DRAWS } from "../flowchart/drawing.ts"
 import type { Swimlane } from "./model.ts"
@@ -100,7 +98,7 @@ const packLanes = (
 const laned = (inner: Layout.Engine): Layout.Engine => ({
   name: inner.name,
   honors: inner.honors.filter((t) => t !== "Group"),
-  run: (graph, spacing) => {
+  run: (graph, spacing, options) => {
     const up = new Map(graph.groups.map((g) => [g.id, g.parent] as const))
     const laneOf = (id?: string): string | undefined => (up.get(id ?? "") === undefined ? id : laneOf(up.get(id ?? "")))
     const isLane = (id: string | undefined) => id !== undefined && up.has(id) && up.get(id) === undefined
@@ -118,7 +116,13 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
     }
     const laneOfPart = (id: string) => (up.has(id) ? laneOf(id) : laneOf(graph.nodes.find((n) => n.id === id)?.group))
     const idsOf = (r: Layout.Rule) =>
-      r._tag === "Pin" ? [r.part] : r._tag === "Gap" ? [r.from, r.to] : "targets" in r ? targetIds(r.targets) : []
+      r._tag === "Pin"
+        ? [r.part]
+        : r._tag === "Gap"
+        ? [r.from, r.to]
+        : "targets" in r
+        ? Layout.targetIds(r.targets)
+        : []
     const banded = graph.rules.filter((r) => {
       const parts = idsOf(r).filter((id) => up.has(id) || graph.nodes.some((n) => n.id === id))
       const across = "axis" in r && (r.axis === "across" || r.axis === (tb ? "x" : "y"))
@@ -140,8 +144,8 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       graph.nodes.forEach((n) => keep(n.id, n.group))
       nested.forEach((g) => keep(g.id, g.parent))
       const flat = nestedPrev.size > 0 ? { ...baseFlat, previous: nestedPrev } : baseFlat
-      return Kernel.flatMap(inner.run(flat, spacing), (placed) => {
-        const [{ h, w }, G, units] = [sizes(flat, indexOf(flat)), placed.groups, new Array<Unit>()]
+      return Kernel.flatMap(inner.run(flat, spacing, options), (placed) => {
+        const [{ h, w }, G, units] = [Layout.sizes(flat, Layout.nodeIndex(flat)), placed.groups, new Array<Unit>()]
         graph.nodes.forEach((n, i) => {
           if (unitOf(n.group, n.id) !== n.id) return
           const [c, s, a, l] = tb
@@ -184,7 +188,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
           groups: [],
           rules: [...graph.rules, ...ours]
         }
-        return Kernel.map(inner.run(pinned, spacing), (routed): Layout.Placed => {
+        return Kernel.map(inner.run(pinned, spacing, options), (routed): Layout.Placed => {
           let [lo, hi] = [Infinity, -Infinity]
           for (const r of routed.routes) {
             for (let i = tb ? 0 : 1; i < r.length; i += 2) [lo, hi] = [Math.min(lo, at(r, i)), Math.max(hi, at(r, i))]
@@ -257,7 +261,7 @@ export const forms: ReadonlyArray<Fit.Form<Swimlane>> = [
   { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
 ]
 
-const ALL = [Compose.layered, Compose.grid, Compose.manual]
+const ALL = [Layout.layered, Layout.grid, Layout.manual]
 /** Flowchart's layered (the default), grid and manual, each with lanes. */
 export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ ALL.map(laned)
 

@@ -21,8 +21,7 @@ import * as Cells from "../../internal/kits/cells.ts"
 import { counted } from "../../internal/kits/describe.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import * as Cards from "../../internal/kits/graphCards.ts"
-import * as Compose from "../../internal/layout/compose.ts"
-import type * as Layout from "../../Layout.ts"
+import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Part from "../../Part.ts"
 import type * as Patch from "../../Patch.ts"
@@ -163,7 +162,7 @@ export const forms: ReadonlyArray<Fit.Form<BlockDiagram>> = [
 ]
 
 /** The manual engine first (each block at its cell), then layered and grid. */
-export const engines: ReadonlyArray<Layout.Engine> = [Compose.manual, Compose.layered, Compose.grid]
+export const engines: ReadonlyArray<Layout.Engine> = [Layout.manual, Layout.layered, Layout.grid]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<BlockDiagram> = { name: "block", drawing, forms, engines, draws: Kit.DRAWS }

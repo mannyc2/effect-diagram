@@ -28,14 +28,25 @@ import * as Record from "effect/Record"
 import * as Reducer from "effect/Reducer"
 import { combine as combineSettings } from "./internal/layout/combine.ts"
 import * as Compose from "./internal/layout/compose.ts"
-import type { EffectEngine, Engine, Graph, Placed, Settings } from "./internal/layout/layoutTypes.ts"
+import * as GraphOps from "./internal/layout/graphOps.ts"
+import type {
+  EffectEngine,
+  Engine,
+  Graph,
+  Placed,
+  RunOptions,
+  Settings,
+  Spacing,
+  Targets
+} from "./internal/layout/layoutTypes.ts"
 import * as Pick from "./internal/layout/pick.ts"
+import * as Place from "./internal/layout/place.ts"
 import * as Quality from "./internal/layout/quality.ts"
 import * as Kernel from "./Kernel.ts"
 import type * as Problem from "./Problem.ts"
 
 export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layout/layoutTypes.ts"
-export type { EffectEngine, Engine, Graph, Placed, Spacing, Tag } from "./internal/layout/layoutTypes.ts"
+export type { EffectEngine, Engine, Graph, Placed, RunOptions, Spacing, Tag } from "./internal/layout/layoutTypes.ts"
 
 /** Where the layout rule at `index` sits in a model, for a problem about it or a fix that removes it. */
 export const ruleAt = (index: number): string => `/layout/rules/${index}`
@@ -127,6 +138,32 @@ export const pick: (
 
 /** An engine that runs several and keeps the placement with the lowest score (fewest crossings by default). */
 export const best: (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number) => Engine = Pick.best
+
+/**
+ * The least width a graph's placement by `engine` spans, known before it is placed: by the layered engine with no
+ * rules, its ranks' extent; by any other, its widest part; with groups, each group's own inside its parent's, as the
+ * composer lays them out (0 when the engine does not lay its groups out one by one). A form's `needs` reads it. Plain.
+ */
+export const leastWidth: (engine: Engine, graph: Graph, spacing: Spacing, options?: RunOptions) => number =
+  Compose.leastWidth
+
+/** Node ids in topological order along the flow: back edges reversed, ties in input order. Plain. */
+export const flowOrder: (
+  nodes: ReadonlyArray<{ readonly id: string }>,
+  edges: ReadonlyArray<{ readonly from: string; readonly to: string }>
+) => Array<string> = GraphOps.flowOrder
+
+/** A rule's target ids, once its selectors are expanded to ids (a selector here names only its `ids`). Plain. */
+export const targetIds: (targets: Targets) => ReadonlyArray<string> = Place.targetIds
+
+/** Each node's index in the graph, by id. Plain. */
+export const nodeIndex: (graph: Graph) => Map<string, number> = Place.indexOf
+
+/** Each node's size with the graph's `Size` rules applied, each kept within 0 to 65,536 px. Plain. */
+export const sizes: (
+  graph: Graph,
+  index: ReadonlyMap<string, number>
+) => { readonly w: Float64Array; readonly h: Float64Array } = Place.sizes
 
 /** Crossings, total edge length, bends, area and aspect ratio of a placement. Plain. */
 export const quality: (graph: Graph, placed: Placed) => {

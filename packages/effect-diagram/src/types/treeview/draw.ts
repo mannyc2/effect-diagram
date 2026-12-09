@@ -12,9 +12,8 @@ import { counted } from "../../internal/kits/describe.ts"
 import * as D from "../../internal/kits/draw.ts"
 import * as Kit from "../../internal/kits/graph.ts"
 import { kidsOf } from "../../internal/kits/tree.ts"
-import * as Compose from "../../internal/layout/compose.ts"
 import * as Kernel from "../../Kernel.ts"
-import type * as Layout from "../../Layout.ts"
+import * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -129,7 +128,7 @@ export const forms: ReadonlyArray<Fit.Form<TreeView>> = [
 ]
 
 /** The tree engine first (the default), then layered and manual, for a model that names one. */
-export const engines: ReadonlyArray<Layout.Engine> = [Compose.tree, Compose.layered, Compose.manual]
+export const engines: ReadonlyArray<Layout.Engine> = [Layout.tree, Layout.layered, Layout.manual]
 
 export const drawable: Diagram.Drawable<TreeView> = {
   name: "treeView",

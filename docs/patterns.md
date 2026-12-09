@@ -193,11 +193,11 @@ export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.L
 
 `Diagram.types` follows it: an outer type of the same name gives way to the inner one.
 
-Layout's composer doesn't hold to it yet, and says so in three exceptions. The built-in engines a group may name
-register as they load (`held`, in `internal/layout/groups.ts`), so that a page bundles only the engines it uses; what
-the composer knows of each engine it wraps sits in a `WeakMap` and four `WeakSet`s keyed by the engine; and the engines
-a draw offers reach the composer through a scope set round each slice (`active`, in `combine.ts`), engines being plain
-code out of Context's reach. Phase 5 hands the composer the drawing's engines and puts what it knows on the wrapper.
+Layout's composer doesn't hold to it yet, and says so in two exceptions. The built-in engines a group may name
+register as they load (`held`, in `internal/layout/groups.ts`), so that a page bundles only the engines it uses; and
+what the composer knows of each engine it wraps sits in a `WeakMap` and four `WeakSet`s keyed by the engine. Phase 5
+puts what it knows on the wrapper. The engines a draw offers reach the composer as an argument: a drawing hands
+`Diagram.Context.engines` to the engine it runs (`Layout.RunOptions`), and every engine that runs another hands them on.
 
 ## Exceptions
 

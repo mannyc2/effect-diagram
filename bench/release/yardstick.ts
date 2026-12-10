@@ -191,9 +191,9 @@ export const yardstickRows = (B: any, quick: boolean, M: any): Array<Row> => [
   )
 ]
 
-/** The note on the yardstick's stage: a full or --quick run, and the load it ran under. */
+/** The note on the yardstick's stage: a full or --quick run, and the load it started under (measure.ts's loadAverageStart). */
 export const yardstickNote = (run: any): string =>
-  `${run.args?.quick ? "--quick" : "full"} run; load ${fmt(run.machine?.loadAverage?.[0] ?? os.loadavg()[0])}`
+  `${run.args?.quick ? "--quick" : "full"} run; load ${fmt(run.machine?.loadAverageStart?.[0] ?? os.loadavg()[0])}`
 
 /** The yardstick's rows that `ready` does not hold, each against its row in budgets.json. */
 export const yardstick = Effect.fn("bench/release/yardstick")(function*(options: Options) {

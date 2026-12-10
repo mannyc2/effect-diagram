@@ -29,6 +29,11 @@ const lawModels = (count: number) =>
     Effect.map((models) => [example, ...models])
   )
 
+const encodeToy = Schema.encodeEffect(Toy)
+const decodeErMermaid = Schema.decodeEffect(erMermaid.codec)
+const decodeErDiagramYaml = Schema.decodeResult(Data.codec(ErDiagram, "yaml"))
+const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
+
 describe("Data", () => {
   it.effect("the line form round-trips every law model, exactly", () =>
     Effect.gen(function*() {
@@ -72,7 +77,7 @@ describe("Data", () => {
       expect(text).toBe("toy \"Odd\"\na\na label=3\na -> nowhere\n")
       expect(Data.parse(Toy, "lines")(text)).toEqual(Result.succeed(broken))
       expect(Result.isFailure(read("lines", text))).toBe(true)
-      expect(Data.printLines(Toy)(yield* Schema.encodeEffect(Toy)(example))).toBe(
+      expect(Data.printLines(Toy)(yield* encodeToy(example))).toBe(
         Result.getOrThrow(write("lines", example))
       )
     }))
@@ -149,7 +154,7 @@ describe("Data", () => {
         "  WAY ||--o{ TAG : carries",
         "  RELATION ||--o{ TAG : carries"
       ], "\n")
-      const model = yield* Schema.decodeEffect(erMermaid.codec)(osm)
+      const model = yield* decodeErMermaid(osm)
       const misspelt = (format: "json" | "yaml", field: string) =>
         Effect.map(Schema.encodeEffect(Data.codec(ErDiagram, format))(model), (text) => {
           expect(String.split(text, field)).toHaveLength(2)
@@ -165,7 +170,7 @@ describe("Data", () => {
       ]))
       expect(problems("yaml", yaml)).toEqual(json)
       // The codec checks as it reads: the Schema's first issue fails the whole text.
-      expect(Result.isFailure(Schema.decodeResult(Data.codec(ErDiagram, "yaml"))(yaml))).toBe(true)
+      expect(Result.isFailure(decodeErDiagramYaml(yaml))).toBe(true)
       const unread = Data.parse(ErDiagram, "yaml")("entities: [")
       const reason = Result.isFailure(unread) ? unread.failure.reason : undefined
       expect(reason?._tag === "Unreadable" && Array.map(reason.problems, (p) => [p.code, p.at])).toEqual([[
@@ -346,7 +351,6 @@ describe("Data", () => {
     expect(Data.detect(undefined, "# comment\nnodes:\n  - id: a")).toBe("yaml")
     expect(Data.detect(undefined, "# comment\n[[nodes]]\nid = \"a\"")).toBe("toml")
     // Streaming JSON reader emits syntax error on mismatched `}` inside nested `[`.
-    const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
     for (const bad of ["{\"nodes\": [[}]}", "{\"nodes\": [{\"a\": [}]}]}"]) {
       const feed = Json.reader(parseJson)
       const events = feed(bad)

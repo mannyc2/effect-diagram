@@ -32,11 +32,13 @@ const host = Layer.mergeAll(
   Diagram.register([Gantt])
 )
 
+const decodeGanttYaml = Schema.decodeEffect(Data.codec(Gantt, "yaml"))
+
 /** The session: the Schema asked for, the YAML read and sent, checked, and drawn in words at 390 px. */
 export const session = Effect.gen(function*() {
   const guide = yield* Agent.guide({ type: "gantt" })
   const asText = yield* Agent.check({ diagram: yaml, reply: "none" })
-  const model = yield* Schema.decodeEffect(Data.codec(Gantt, "yaml"))(yaml)
+  const model = yield* decodeGanttYaml(yaml)
   const checked = yield* Agent.check({ diagram: { type: "gantt", model }, reply: "none" })
   const drawn = checked.ok
     ? yield* Agent.draw({ diagram: { ref: checked.ref }, as: "words", width: 390 })

@@ -22,27 +22,35 @@ interface Tour {
   readonly times: ReadonlyArray<number>
 }
 
-let sink = 0
+/** A pass: each frame's least time, and the sum of what the frames computed, so that none is computed for nothing. */
+interface Pass {
+  readonly times: ReadonlyArray<number>
+  readonly sum: number
+}
 
 // pattern-exception: PAT-04 — the timed region: each frame of each tour computed three times between two clock reads, its least kept (bench: no harness code inside a measurement)
-const pass = (tours: ReadonlyArray<Tour>): Array<number> => {
+const pass = (tours: ReadonlyArray<Tour>): Pass => {
   const out: Array<number> = []
+  let sum = 0
   for (const { perf, times } of tours) {
     for (const t of times) {
       let best = Infinity
       for (let k = 0; k < 3; k++) {
         const t0 = performance.now()
-        sink += frame(perf, t)
+        sum += frame(perf, t)
         best = Math.min(best, performance.now() - t0)
       }
       out.push(best)
     }
   }
-  return out
+  return { times: out, sum }
 }
 
-/** A pass's frame times, least first. */
-const sorted = (tours: ReadonlyArray<Tour>): ReadonlyArray<number> => Array.sort(pass(tours), Number.Order)
+/** A pass, its frame times least first. */
+const sorted = (tours: ReadonlyArray<Tour>): Pass => {
+  const { sum, times } = pass(tours)
+  return { times: Array.sort(times, Number.Order), sum }
+}
 
 const at = (xs: ReadonlyArray<number>, q: number): number => xs[Math.min(xs.length - 1, Math.floor(xs.length * q))]!
 
@@ -51,12 +59,14 @@ const line = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 const program = Effect.gen(function*() {
   const perfs = yield* performances
   const tours = Array.map(perfs, (perf) => ({ perf, times: frameTimes(perf) }))
-  sorted(tours)
+  const warm = sorted(tours)
   const passes = Array.makeBy(5, () => sorted(tours))
-  if (sink <= 0) throw new Error("frame.ts: the frames computed nothing")
-  const least = (q: number): number => Number.ReducerMin.combineAll(Array.map(passes, (xs) => at(xs, q)))
+  if (warm.sum + Number.sumAll(Array.map(passes, (p) => p.sum)) <= 0) {
+    throw new Error("frame.ts: the frames computed nothing")
+  }
+  const least = (q: number): number => Number.ReducerMin.combineAll(Array.map(passes, (p) => at(p.times, q)))
   yield* Console.log(
-    yield* line({ medianMs: least(0.5), p95Ms: least(0.95), frames: passes[0].length, tours: perfs.length })
+    yield* line({ medianMs: least(0.5), p95Ms: least(0.95), frames: passes[0].times.length, tours: perfs.length })
   )
 })
 

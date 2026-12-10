@@ -97,6 +97,9 @@ const playCurve = (truth: typeof XyModel.Type) =>
 const keptTo = (places: number) => (v: number | undefined) =>
   v !== undefined && Math.abs(v * 10 ** places - Math.round(v * 10 ** places)) < 1e-9
 
+const decodeQuadrantModelJson = Schema.decodeEffect(Schema.fromJsonString(QuadrantModel))
+const decodeXyModelJson = Schema.decodeEffect(Schema.fromJsonString(XyModel))
+
 register("drag", {
   "a11y-keyboard-board": Effect.map(keyboardBoard.session, (said) => {
     // Every key is said: the arrows pin the parts they reach, Enter holds, Escape puts back, + and 0 zoom.
@@ -149,7 +152,7 @@ register("drag", {
   "drag-quadrant-guess": Effect.gen(function*() {
     // Rust carried from the middle: held, its dot sits under the pointer; dropped, the guess stays where it landed and
     // Rust takes the survey's figures; a second drag of Rust is offered nothing.
-    const survey = yield* Schema.decodeEffect(Schema.fromJsonString(QuadrantModel))(
+    const survey = yield* decodeQuadrantModelJson(
       (yield* exampleOf("drag-quadrant-guess")).text
     )
     const truth = pointOf(survey, quadrantGuess.language)
@@ -194,7 +197,7 @@ register("drag", {
   "drag-xychart-draw-guess": Effect.gen(function*() {
     // Drag 2021 up to place a mid-decade guess, then drag 2025 up and drop to reveal NOAA's measured curve; a third
     // drag after reveal is offered nothing, and historical points (1995) stay fixed.
-    const truth = yield* Schema.decodeEffect(Schema.fromJsonString(XyModel))(
+    const truth = yield* decodeXyModelJson(
       (yield* exampleOf("drag-xychart-draw-guess")).text
     )
     const { afterHist, afterMid, afterReveal, final } = yield* playCurve(truth)

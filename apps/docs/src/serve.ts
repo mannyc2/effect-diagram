@@ -46,7 +46,10 @@ const fileFor = Effect.fnUntraced(function*(pathname: string) {
 const respond = Effect.gen(function*() {
   const request = yield* HttpServerRequest.HttpServerRequest
   const url = HttpServerRequest.toURL(request)
-  const file = Option.isNone(url) ? Option.none<string>() : yield* fileFor(url.value.pathname)
+  const file = yield* Option.match(url, {
+    onNone: () => Effect.succeed(Option.none<string>()),
+    onSome: (u) => fileFor(u.pathname)
+  })
   if (Option.isNone(file)) return HttpServerResponse.text("Not found", { status: 404 })
   const plain = Array.some(plainText, (extension) => String.endsWith(file.value, extension))
   return yield* HttpServerResponse.file(file.value, plain ? { contentType: "text/plain; charset=utf-8" } : {})

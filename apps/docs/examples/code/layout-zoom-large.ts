@@ -23,9 +23,11 @@ export interface Step {
   readonly draws: number
 }
 
+const decodeMermaid = Schema.decodeEffect(mermaid.codec)
+
 /** Each action on the board: the view's zoom after it, what the live region said, and the draws it ran. */
 export const session = Effect.gen(function*() {
-  const model = yield* Schema.decodeEffect(mermaid.codec)(graph.text)
+  const model = yield* decodeMermaid(graph.text)
   const view = yield* TestBoard.make(Flowchart)(model, { animate: false, pin: true, zoom, width: 390 })
   const steps: Array<Step> = []
   const note = (did: string) =>

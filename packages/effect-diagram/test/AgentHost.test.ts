@@ -64,13 +64,16 @@ const noPng = Layer.mergeAll(
 
 /** A rasterizer that keeps the pictures it is handed and answers with a PNG's signature. */
 const handed: Array<ReadonlyMap<string, Uint8Array> | undefined> = []
-const fakeRasterizer = Layer.succeed(Png.Rasterizer, {
-  rasterize: (_svg, options) =>
-    Effect.sync(() => {
-      handed.push(options.images)
-      return new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-    })
-})
+const fakeRasterizer = Layer.succeed(
+  Png.Rasterizer,
+  Png.Rasterizer.of({
+    rasterize: (_svg, options) =>
+      Effect.sync(() => {
+        handed.push(options.images)
+        return new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      })
+  })
+)
 
 const missing = (problems: ReadonlyArray<{ readonly code: string }>) =>
   Array.filter(problems, (p) => p.code === "missing-image")
@@ -206,6 +209,9 @@ const Reply = Schema.fromJsonString(Schema.Struct({
   }))
 }))
 
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+const decodeReply = Schema.decodeEffect(Reply)
+
 describe("Agent.mcpHttp", () => {
   it.effect("keeps each MCP session's refs to itself, and its instructions say what the host can do", () =>
     Effect.gen(function*() {
@@ -217,7 +223,7 @@ describe("Agent.mcpHttp", () => {
       let id = 0
       const post = (session: string | undefined, method: string, params?: unknown) =>
         Effect.gen(function*() {
-          const json = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+          const json = yield* encodeJson(
             String.startsWith(method, "notifications/")
               ? { jsonrpc: "2.0", method, params }
               : { jsonrpc: "2.0", id: ++id, method, params }
@@ -238,7 +244,7 @@ describe("Agent.mcpHttp", () => {
           const text = yield* Effect.promise(() => response.text())
           return {
             session: response.headers.get("mcp-session-id") ?? session,
-            body: text === "" ? undefined : yield* Schema.decodeEffect(Reply)(text)
+            body: text === "" ? undefined : yield* decodeReply(text)
           }
         })
       const open = Effect.gen(function*() {

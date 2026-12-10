@@ -233,6 +233,9 @@ interface Casting {
   readonly render: (doc: Page.Page, ids: ReadonlyArray<string>) => Readonly<Record<string, string>>
 }
 
+const decodeEdit = /*#__PURE__*/ Schema.decodeUnknownResult(Doc.Edit)
+const decodePage = /*#__PURE__*/ Schema.decodeUnknownResult(Page.Page)
+
 /**
  * One edit of a tour file, checked: under the policy, its patched page decoding, each diagram it adds read and
  * checked by the library (and added to `checked`), then applied as the browser applies it. Throws, naming why not.
@@ -241,12 +244,12 @@ const castEdit = (c: Casting, handle: string, input: unknown): CastEdit => {
   const { checked, facts, where } = c
   const doc = facts.doc
   if (doc === undefined) throw new Error(`${where}: edit ${handle} on a page with no document`)
-  const edit = Schema.decodeUnknownResult(Doc.Edit)(input)
+  const edit = decodeEdit(input)
   if (Result.isFailure(edit)) {
     throw new Error(`${where}: edit ${handle} breaks the policy: ${globalThis.String(edit.failure)}`)
   }
   const raw = Result.try(() => JsonPatch.apply(edit.success.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json))
-  const patched = Result.isSuccess(raw) ? Schema.decodeUnknownResult(Page.Page)(raw.success) : undefined
+  const patched = Result.isSuccess(raw) ? decodePage(raw.success) : undefined
   if (patched === undefined || Result.isFailure(patched)) throw new Error(`${where}: edit ${handle} leaves no page`)
   const own = facts.own ?? {}
   for (const b of patched.success.blocks) {
@@ -293,6 +296,8 @@ const codesOf = (blocks: ReadonlyArray<Block>): Readonly<Record<string, string>>
   return codes
 }
 
+const decodeTourFile = /*#__PURE__*/ Schema.decodeUnknownResult(TourFile)
+
 /**
  * Checks a page's tour file: each edit under the policy, its patched page decoding and its new diagrams passing the
  * library's checks; then each tour against the anchors the page has before and after its edits. Throws, naming
@@ -300,7 +305,7 @@ const codesOf = (blocks: ReadonlyArray<Block>): Readonly<Record<string, string>>
  */
 export const cast = (facts: Facts, file: unknown, render: Casting["render"]): Cast => {
   const where = `tours/${facts.key}.json`
-  const decoded = Schema.decodeUnknownResult(TourFile)(file)
+  const decoded = decodeTourFile(file)
   if (Result.isFailure(decoded)) throw new Error(`${where}: ${globalThis.String(decoded.failure)}`)
   const base = anchorsOf(facts.blocks, facts.ui)
   const checked = new Set<string>()

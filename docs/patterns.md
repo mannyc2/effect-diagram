@@ -8,8 +8,7 @@ meaning.
 MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Each rule names what holds it: a check that runs today, or the
 phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule still applies to new code. The repo's own
 oxlint rules (`effect-diagram/*`, ported from that standard's `@dvr/lint` into `bench/lint`, which is not published)
-are named under the rule each holds. They hold in every file, the docs app and the tests once plan phases 5g.2b and
-5g.2c have landed.
+are named under the rule each holds. They hold in every file, the docs app and the tests included.
 
 | Rule   | In short                                                                      | Held by                                                                      |
 | ------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -305,7 +304,9 @@ export const write = /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(functio
 - Text that may not parse is read through Effect's forms, which return the failure as a value, never through
   `decodeURIComponent`, `decodeURI`, `new URL` or `new URLSearchParams`, which throw on it: `%` escapes through
   `Schema.StringFromUriComponent`, a URL through `Url.fromString` (a `Result`), a query through `UrlParams` (both from
-  `effect/http`). `effect-diagram/no-throwing-url-globals` holds it.
+  `effect/http`). A file beside a module is joined to `import.meta.dirname` through `Path`, with no URL to parse.
+  `effect-diagram/no-throwing-url-globals` holds it; the docs' scripts that run before Effect loads keep the
+  browser's own, each with an exception.
 
 ## PAT-07: Imports
 
@@ -351,10 +352,13 @@ called once per element calls the data-first form (PAT-04's first trap).
 A test MUST run its Effects with `it.effect` (`it.live` where it needs the real clock) and take its services from
 `layer(…)`, which report a failure with its cause and give each test its own test services; it never calls
 `Effect.runPromise`, `runPromiseExit`, `runSync`, `runSyncExit`, `runFork` or `runCallback`, and never builds a
-`ManagedRuntime`. The testing modules (`src/testing`, `DragTesting`, `ui/testing`) hand back Effects and layers for
-the tests to run, and run none.
+`ManagedRuntime`. The testing modules (`src/testing`, `DragTesting`, `ui/testing`) and the kits beside the tests
+hand back Effects and layers for the tests to run, and run none. One kit runs an Effect, with an exception: the docs'
+`test/load.ts` reads what a file makes its tests of (its examples, pages and tours) as the file loads, before vitest
+collects them.
 
-**Held by:** oxlint `no-restricted-properties` on the test files and the testing modules, as in shopify-dvr.
+**Held by:** oxlint `no-restricted-properties` on every test file, the kits beside them and the testing modules, as
+in shopify-dvr.
 
 ## PAT-14: Registries
 
@@ -393,9 +397,12 @@ puts what it knows on the wrapper. The engines a draw offers reach the composer 
 
 `effect-diagram/no-module-let` holds the rest: a module-level `let` is state that every diagram, board and session
 loading the module shares. A table built on first use is a constant built lazily, `Function.memoize` over what it is
-built from (architecture's icon shapes, from its glyphs). A count the whole process keeps by design (the agent's
-stores, the views' object numbers, resvg's one WASM start) carries an exception, and so does a table read on a hot
-path (CSS colour names, flowchart's shape aliases, flowchart's last spec), until a measurement clears its memo.
+built from (architecture's icon shapes, from its glyphs; the timing example's Measure, from its font). A count the
+whole process keeps by design (the agent's stores, the views' object numbers, resvg's one WASM start) carries an
+exception, and so does a table read on a hot path (CSS colour names, flowchart's shape aliases, flowchart's last spec,
+the playground's last outcome), until a measurement clears its memo. So does what one island keeps for its page (the
+playground's loaders, its reading and the outcome it shows while they load), and what a test's stubs share when they
+patch the window for the whole file (the docs' frames test).
 
 ## PAT-18: Bounded concurrency
 

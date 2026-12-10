@@ -79,10 +79,12 @@ describe("Part pointers", () => {
   })
 })
 
+const isId = Schema.is(Part.Id)
+
 describe("Part.Id", () => {
   it("takes letters, digits, _ . and -, so # and >, which keys use, never occur", () => {
-    expect(Array.every(["a", "a-b", "2", "review_step", "1.2", "Überblick"], Schema.is(Part.Id))).toBe(true)
-    expect(Array.some(["", "#1", "a->b", "a>b", "review step", "-a"], Schema.is(Part.Id))).toBe(false)
+    expect(Array.every(["a", "a-b", "2", "review_step", "1.2", "Überblick"], isId)).toBe(true)
+    expect(Array.some(["", "#1", "a->b", "a>b", "review step", "-a"], isId)).toBe(false)
   })
 })
 
@@ -111,6 +113,9 @@ describe("Part.acyclic", () => {
   })
 })
 
+const isTest = Schema.is(Part.Test)
+const isSelect = Schema.is(Part.Select)
+
 describe("Part.select", () => {
   it("selects parts by type, collection, id and field tests, in model order", () => {
     const select = Part.select(Toy)
@@ -129,15 +134,15 @@ describe("Part.select", () => {
   })
 
   it("enforces Part.Test constraints, Object.hasOwn and empty class token filtering", () => {
-    expect(Schema.is(Part.Test)({})).toBe(false)
-    expect(Schema.is(Part.Test)({ eq: "blocked" })).toBe(false)
-    expect(Schema.is(Part.Test)({ from: 5, to: 1 })).toBe(false)
-    expect(Schema.is(Part.Test)({ from: Number.NaN })).toBe(false)
-    expect(Schema.is(Part.Test)({ from: 1 })).toBe(true)
-    expect(Schema.is(Part.Test)({ to: 5 })).toBe(true)
-    expect(Schema.is(Part.Test)({ from: 1, to: 5 })).toBe(true)
-    expect(Schema.is(Part.Select)({ role: "node" })).toBe(true)
-    expect(Schema.is(Part.Select)({ role: "not-a-role" })).toBe(false)
+    expect(isTest({})).toBe(false)
+    expect(isTest({ eq: "blocked" })).toBe(false)
+    expect(isTest({ from: 5, to: 1 })).toBe(false)
+    expect(isTest({ from: Number.NaN })).toBe(false)
+    expect(isTest({ from: 1 })).toBe(true)
+    expect(isTest({ to: 5 })).toBe(true)
+    expect(isTest({ from: 1, to: 5 })).toBe(true)
+    expect(isSelect({ role: "node" })).toBe(true)
+    expect(isSelect({ role: "not-a-role" })).toBe(false)
     expect(Keys.picks({ class: "" }, "t", "c", "a", { class: "  x  " })).toBe(false)
     expect(Keys.picks({ class: "x" }, "t", "c", "a", { class: "  x  y " })).toBe(true)
     // pattern-exception: PAT-04 — the value under test is the inherited native method itself, never called (no Effect form: binding or wrapping it makes another value)
@@ -148,6 +153,9 @@ describe("Part.select", () => {
     expect(Keys.picks({ where: { n: {} } }, "t", "c", "a", { n: 1 })).toBe(false)
   })
 })
+
+const isPartKey = Schema.is(Part.PartKey)
+const isJsonPointer = Schema.is(Part.JsonPointer)
 
 describe("Part & Keys regressions", () => {
   it("handles Map/Set/Date/RegExp and cycles in isRec, isJson and same", () => {
@@ -214,11 +222,11 @@ describe("Part & Keys regressions", () => {
     expect(Part.fromKey("")).toEqual(Option.none())
     expect(Part.fromKey("/draft")).toEqual(Option.none())
     expect(Part.fromKey("nodes")).toEqual(Option.none())
-    expect(Schema.is(Part.PartKey)("nodes/a")).toBe(true)
-    expect(Schema.is(Part.PartKey)("nodes")).toBe(false)
-    expect(Schema.is(Part.JsonPointer)("/a~0/b~1")).toBe(true)
-    expect(Schema.is(Part.JsonPointer)("a/b")).toBe(false)
-    expect(Schema.is(Part.JsonPointer)("/a~2")).toBe(false)
+    expect(isPartKey("nodes/a")).toBe(true)
+    expect(isPartKey("nodes")).toBe(false)
+    expect(isJsonPointer("/a~0/b~1")).toBe(true)
+    expect(isJsonPointer("a/b")).toBe(false)
+    expect(isJsonPointer("/a~2")).toBe(false)
   })
 
   it("reads Schema.optional collections, Schema.Record refs, inherited optional, and ref JSON Schema descriptions", () => {

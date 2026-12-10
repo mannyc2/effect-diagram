@@ -13,7 +13,7 @@ import { files } from "./host.ts"
 /** The folders under src/types, sorted: a file there has a dot in its name, a folder none. */
 const listed = Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-  const names = yield* fs.readDirectory(yield* path.fromFileUrl(new URL("../src/types", import.meta.url)))
+  const names = yield* fs.readDirectory(path.join(import.meta.dirname, "../src/types"))
   return Array.filter(names, (name) => !String.includes(name, ".")).sort()
 }).pipe(Effect.provide(Layer.merge(files, Path.layer)))
 

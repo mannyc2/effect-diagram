@@ -10,6 +10,8 @@
  * morph. A reader who asks for less motion keeps the cut, and the morph does not load for them.
  */
 import * as Effect from "effect/Effect"
+import * as Url from "effect/http/Url"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { UiSchema } from "effect/ui"
 import type { Renderer } from "effect/ui"
@@ -60,9 +62,10 @@ export const render = (key: string, props: Props) =>
 const morphOnFirstMove = (place: HTMLElement, forms: string): void => {
   const moved = (): void => {
     if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true) return
+    const url = Url.fromString(`/assets/${morphEntry}.js`, location.href)
+    if (Result.isFailure(url)) return
     place.removeEventListener("input", moved)
-    const url = new URL(`/assets/${morphEntry}.js`, location.href).href
-    const morph: Promise<typeof import("./RoomMorph.ts")> = import(url)
+    const morph: Promise<typeof import("./RoomMorph.ts")> = import(url.success.href)
     // @effect-diagnostics-next-line globalFetch:off -- a static file, fetched as islands/load.ts fetches a state
     const drawn = fetch(forms).then((r): Promise<unknown> => {
       if (!r.ok) throw new Error(`${r.status}`)

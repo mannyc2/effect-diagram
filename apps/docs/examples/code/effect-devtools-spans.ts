@@ -12,9 +12,11 @@ import * as Schema from "effect/Schema"
 import * as Tracer from "effect/Tracer"
 import pkce from "../sequence-oauth-pkce.ts"
 
+const decodeMermaid = Schema.decodeEffect(mermaid.codec)
+
 /** Read, check and draw at 390 px. */
 export const program = Effect.gen(function*() {
-  const model = yield* Schema.decodeEffect(mermaid.codec)(pkce.text).pipe(Effect.withSpan("read"))
+  const model = yield* decodeMermaid(pkce.text).pipe(Effect.withSpan("read"))
   const problems = yield* Effect.sync(() => Diagram.problems(mermaid.diagram)(model)).pipe(Effect.withSpan("check"))
   const { scene } = yield* Diagram.draw(mermaid.diagram)(model, { width: 390 })
   return { problems: problems.length, marks: scene.marks.length }

@@ -87,12 +87,15 @@ const docs: ReadonlyArray<Rendered> = [
 
 const json = Schema.fromJsonString(Page.Page)
 
+const decodeJson = Schema.decodeEffect(json)
+const encodeJson = Schema.encodeEffect(json)
+
 describe.each(Array.map(docs, (d) => [d.doc.id, d] as const))(
   "the page document %s",
   (_, { doc, drawings, render }) => {
     it.effect("decodes, also from its JSON", () =>
       Effect.gen(function*() {
-        expect(yield* Schema.decodeEffect(json)(yield* Schema.encodeEffect(json)(doc))).toEqual(doc)
+        expect(yield* decodeJson(yield* encodeJson(doc))).toEqual(doc)
       }))
 
     it.effect("has every anchor it offers on its rendered page, no id twice, and no script", () =>

@@ -3,6 +3,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as FileSystem from "effect/FileSystem"
+import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Schema from "effect/Schema"
@@ -18,9 +19,8 @@ class WasmStart extends Schema.TaggedError<WasmStart, { readonly brand: unique s
 export const resvg = Effect.gen(function*() {
   const wasm = yield* Effect.promise(() => import("@resvg/resvg-wasm"))
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-  const file = yield* fs.readFile(
-    yield* path.fromFileUrl(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")))
-  )
+  const wasmFile = yield* Effect.fromResult(Url.fromString(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")))
+  const file = yield* fs.readFile(yield* path.fromFileUrl(wasmFile))
   yield* Effect.tryPromise({
     try: () => wasm.initWasm(file),
     catch: (e) => new WasmStart({ message: globalThis.String(e) })

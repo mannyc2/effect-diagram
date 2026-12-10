@@ -8,8 +8,9 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { recordings } from "./genui-answers.ts"
 
-const parse = (answer: string): unknown =>
-  Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(answer))
+const decodeJson = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))
+
+const parse = (answer: string): unknown => Result.getOrThrow(decodeJson(answer))
 export const [first = "", second = ""] = recordings.paste.answers
 
 /** What checking the first answer says: the reply that goes back to the model. */

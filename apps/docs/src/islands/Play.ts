@@ -77,8 +77,11 @@ export interface Loaders {
   readonly types: Readonly<Record<Key, () => Promise<{ readonly codec: Mermaid.Codec<any> }>>>
 }
 
+// pattern-exception: PAT-14 — a page has one playground, whose commands Effect UI builds once, at module level: `start` hands in the build's loaders, and the reading loads once, on first use
+/* oxlint-disable effect-diagram/no-module-let */
 let loaders: Loaders | undefined
 let reader: typeof PlayRead | undefined
+/* oxlint-enable effect-diagram/no-module-let */
 // oxlint-disable-next-line typescript/no-explicit-any -- as `Loaders`
 const have: Partial<Record<Key, Mermaid.Codec<any>>> = {}
 
@@ -134,6 +137,8 @@ const wantOf = (props: Props, route: PlayRoute): ReadonlyArray<Key> => {
 const scenesOf = (first: Props["first"]) =>
   Array.map(first.forms, (f) => ({ from: f.from, scene: f.scene as Scene.Scene }))
 
+// pattern-exception: PAT-14 — the last outcome shown, kept while a text's readers load: the view is a function of a Schema model, and an outcome holds a drawing, which no model can
+// oxlint-disable-next-line effect-diagram/no-module-let
 let last: Out | undefined
 
 export const Play = Html.component({

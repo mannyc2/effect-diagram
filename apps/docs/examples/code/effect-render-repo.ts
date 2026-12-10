@@ -33,6 +33,8 @@ const one = Effect.fnUntraced(function*(text: string, file: string) {
   return file
 })
 
+const decodeTexts = Schema.decodeEffect(Texts)
+
 /** Every text of every corpus file named (all of them when none are), each a PNG in `out` or a failure. */
 export const render = Effect.fn("docs/effect-render-repo/render")(
   function*(corpus: string, out: string, only?: ReadonlyArray<string>) {
@@ -42,7 +44,7 @@ export const render = Effect.fn("docs/effect-render-repo/render")(
       Array.sort(Array.filter(yield* fs.readDirectory(corpus), String.endsWith("-docs.json")), String.Order)
     const done: Array<{ readonly file: string; readonly failed: string | undefined }> = []
     for (const name of names) {
-      const texts = yield* Schema.decodeEffect(Texts)(yield* fs.readFileString(path.join(corpus, name)))
+      const texts = yield* decodeTexts(yield* fs.readFileString(path.join(corpus, name)))
       for (const [i, text] of texts.entries()) {
         const file = path.join(out, `${String.replace(name, /-docs\.json$/, "")}-${i + 1}.png`)
         const result = yield* Effect.result(one(text, file))

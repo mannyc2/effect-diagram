@@ -18,9 +18,11 @@ import { example, type Model, Toy } from "./toy.ts"
 
 const blankDraw = () => Kernel.done(Scene.empty(0, 0))
 
+const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
+
 /** An agent's operations arrive as JSON text, so nothing has checked their form yet: read as JSON, not decoded. */
 const agent = (text: string): Effect.Effect<Patch.Patch, Schema.SchemaError> =>
-  Effect.map(Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(text), (ops) => ops as Patch.Patch)
+  Effect.map(decodeJson(text), (ops) => ops as Patch.Patch)
 
 /** The example as a model arrives: encoded. */
 const encoded = Schema.encodeEffect(Toy)(example)

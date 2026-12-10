@@ -12,11 +12,14 @@ import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Schema from "effect/Schema"
-import { fileURLToPath } from "node:url"
 import { prepareExample } from "../../src/draw.ts"
 import type { Example } from "../../src/Example.ts"
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
+/** The bin, from its source in this repository. */
+const bin = Effect.map(
+  Path.Path,
+  (path) => path.join(import.meta.dirname, "../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts")
+)
 const json = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 
 /** Each example written as a file in `dir` and checked there, with the exit status the CI step would see. */
@@ -31,7 +34,7 @@ export const checkAll = Effect.fn("docs/cli-check-in-ci/checkAll")(
         const text = e.format === "mermaid" ? e.text : yield* json({ type: e.types[0], model: prepareExample(e).model })
         yield* fs.writeFileString(path.join(dir, file), text)
         const status = yield* spawner.exitCode(
-          ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${bin} check ${file}`
+          ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${yield* bin} check ${file}`
         )
         return { id: e.id, file, status }
       }), { concurrency: 1 })

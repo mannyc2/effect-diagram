@@ -8,6 +8,7 @@ import * as Layout from "effect-diagram/Layout"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 
 /** A graph of bench/fixtures/graphs.json, as the time gate lays it out. */
@@ -20,16 +21,16 @@ export interface Graph {
 const label = { family: "Geist", size: 14, weight: 500 }
 const spacing = { node: 24, rank: 48, edge: 12 }
 
-let measure: Text.Measure | undefined
-/** The Measure a page with no font file draws with, prepared once. */
-const measured = (): Text.Measure =>
-  measure ??= Effect.runSync(
-    Effect.provide(Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([label])), Text.layerBuiltin)
+/** The Measure a page with no font file draws a font with, prepared once for each font. */
+const measured = memoize((font: Text.Font): Text.Measure =>
+  Effect.runSync(
+    Effect.provide(Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([font])), Text.layerBuiltin)
   )
+)
 
 /** One layout: every label measured, the graph sized, the layered engine run. */
 export const layOut = (graph: Graph): Layout.Placed => {
-  const m = measured()
+  const m = measured(label)
   const box = (text: string) => m({ text, font: label, maxWidth: 200 })
   // pattern-exception: PAT-04 — the graph sized from its labels, inside the layout the time gate times (bench: no harness code inside a measurement)
   /* oxlint-disable effecttsgo/prefer-effect-array */

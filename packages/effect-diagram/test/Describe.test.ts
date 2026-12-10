@@ -92,6 +92,8 @@ const Mute = Diagram.make(Model, {
   drawing: (model, context) => Kernel.map(drawing(model, context), (scene) => ({ ...scene, description: "" }))
 })
 
+const decodeSequence = Schema.decodeEffect(Sequence)
+
 describe("Diagram.describe", () => {
   it("says a type with no hook from its catalog: the title, each collection's count, the first labels", () => {
     expect(Toy.describe).toBeUndefined()
@@ -125,7 +127,7 @@ describe("Diagram.describe", () => {
           { type: "message", from: "C", to: "S", text: "Authorize" }
         ]
       }
-      expect(Diagram.describe(Sequence)(yield* Schema.decodeEffect(Sequence)(model))).toBe(
+      expect(Diagram.describe(Sequence)(yield* decodeSequence(model))).toBe(
         "A sequence of 2 messages between 3 participants (User, Client app, S), starting: User to Client app: Sign in; Client app to S: Authorize."
       )
     }))

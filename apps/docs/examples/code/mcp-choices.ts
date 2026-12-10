@@ -17,11 +17,13 @@ import issues from "../kanban-effect-issues.ts"
 export const model = Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Kanban))(issues.text))
 const host = Layer.mergeAll(Agent.refs(), Text.layerBuiltin, Text.layerFontsBuiltin, Diagram.register([Kanban]))
 
+const encodeKanban = Schema.encodeEffect(Kanban)
+
 /** The session: the numbered states, the one the agent picks, and what the edit answers. */
 export const session = Effect.gen(function*() {
   const card = Array.findFirst(model.cards, (c) => c.column === "untriaged")
   if (Option.isNone(card)) return yield* Effect.die(new Error("no untriaged issue"))
-  const diagram = { type: "kanban", model: yield* Schema.encodeEffect(Kanban)(model) }
+  const diagram = { type: "kanban", model: yield* encodeKanban(model) }
   const moves = yield* Agent.moves({ diagram, part: `/cards/${card.value.id}` })
   const numbered = Array.map(moves.choices, (c, i) => `${i + 1}. ${c.label}`)
   const found = Array.findFirstWithIndex(moves.choices, (c) => c.key === "into:column:columns/bug")

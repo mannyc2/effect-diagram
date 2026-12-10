@@ -130,10 +130,10 @@ describe("Text layers", () => {
   it.effect("layerTables preserves src on duplicate family entries", () =>
     Effect.gen(function*() {
       const seen: Array<Text.Font> = []
-      const fakeFonts = Layer.succeed(Text.Fonts, {
-        table: (f) => Effect.sync(() => (seen.push(f), Text.builtin)),
-        inline: Effect.succeed
-      })
+      const fakeFonts = Layer.succeed(
+        Text.Fonts,
+        Text.Fonts.of({ table: (f) => Effect.sync(() => (seen.push(f), Text.builtin)), inline: Effect.succeed })
+      )
       yield* Effect.gen(function*() {
         const metrics = yield* Text.TextMetrics
         yield* metrics.prepare([

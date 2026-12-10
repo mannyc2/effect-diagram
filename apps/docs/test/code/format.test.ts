@@ -30,6 +30,10 @@ const Readers = Schema.Struct({
   types: Schema.Array(Schema.Struct({ type: Schema.String, gzipped: Schema.Finite }))
 })
 
+const decodeArrows = Schema.decodeEffect(ownArrows.arrows.codec)
+const decodeFlowchartYaml = Schema.decodeEffect(Data.codec(Flowchart, "yaml"))
+const encodeArrows = Schema.encodeEffect(ownArrows.arrows.codec)
+
 register("format", {
   "format-markdown-readme": Effect.map(fenced.every, (all) => {
     // Two blocks a page: the example in the line form, typed, checked and drawn in words; the JSON Schema, no diagram.
@@ -57,13 +61,13 @@ register("format", {
     const read = ownArrows.readFile("ready.arrows", ownArrows.file)
     if (Result.isFailure(read)) throw new Error("the arrows do not read")
     expect(read.success.type).toBe("flowchart")
-    const model = yield* Schema.decodeEffect(ownArrows.arrows.codec)(ownArrows.file)
-    const gate = yield* Schema.decodeEffect(Data.codec(Flowchart, "yaml"))(
+    const model = yield* decodeArrows(ownArrows.file)
+    const gate = yield* decodeFlowchartYaml(
       (yield* exampleOf("flowchart-ready-gate")).text
     )
     const ends = (m: typeof model) => Array.map(m.edges, (e) => [e.from, e.to, e.label])
     expect(ends(model)).toEqual(ends(gate))
-    expect(String.trim(yield* Schema.encodeEffect(ownArrows.arrows.codec)(model))).toBe(ownArrows.file)
+    expect(String.trim(yield* encodeArrows(model))).toBe(ownArrows.file)
     // Mermaid's text still reads by its first word; the .arrows table names arrows alone; dot reads as neither.
     const reason = (r: ReturnType<typeof ownArrows.readFile>) => (Result.isFailure(r) ? r.failure.reason._tag : "read")
     expect(Result.isSuccess(ownArrows.readFile("gate.txt", "flowchart TD\n  a --> b"))).toBe(true)

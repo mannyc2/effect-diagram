@@ -17,9 +17,11 @@ import render from "../flowchart-format-render.ts"
 /** The card the page puts in the Scene node, as the page measured it. */
 export const card = { part: "nodes/scene", width: 240, height: 160 }
 
+const decodeMermaid = Schema.decodeEffect(mermaid.codec)
+
 /** The scene before and after the page reports its card. */
 export const session = Effect.gen(function*() {
-  const model = yield* Schema.decodeEffect(mermaid.codec)(render.text)
+  const model = yield* decodeMermaid(render.text)
   const board = yield* Testing.TestSession.make(Flowchart)(model, { animate: false, width: 1440 })
   const before = (yield* board.state).scene
   yield* board.resize(1440, { [card.part]: { width: card.width, height: card.height } })

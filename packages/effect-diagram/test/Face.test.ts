@@ -20,7 +20,6 @@ import * as String from "effect/String"
 import { chars } from "../src/internal/scene/geist.ts"
 import { files as platformFiles } from "./host.ts"
 
-const CORPUS = new URL("./corpus/", import.meta.url)
 /** The files the tests read, on the platform's file system. */
 const disk = Layer.merge(platformFiles, Path.layer)
 /** A corpus file: JSON, a list of Mermaid texts. */
@@ -35,10 +34,12 @@ const ignored = (c: string) =>
 const scene = (drawn: Effect.Effect<Diagram.Drawn, never, Text.TextMetrics>): Effect.Effect<Scene.Scene> =>
   Effect.map(Effect.provideService(drawn, Text.TextMetrics, Text.metricsBuiltin), (d) => d.scene)
 
+const decodeJson = Schema.decodeEffect(Json)
+
 it.effect("the face has every character the guide examples and the corpus draw, but the ones Geist has no glyph for", () =>
   Effect.gen(function*() {
     const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-    const corpus = yield* path.fromFileUrl(CORPUS)
+    const corpus = path.join(import.meta.dirname, "corpus")
     const [have, lacking] = [new Set(chars), new Map<string, string>()]
     const look = (where: string, drawn: Scene.Scene) => {
       for (const mark of drawn.marks) {
@@ -54,7 +55,7 @@ it.effect("the face has every character the guide examples and the corpus draw, 
     }
     let inputs = 0
     for (const file of Array.filter(yield* fs.readDirectory(corpus), (f) => String.endsWith(f, ".json")).sort()) {
-      const texts = yield* Schema.decodeEffect(Json)(yield* fs.readFileString(path.join(corpus, file)))
+      const texts = yield* decodeJson(yield* fs.readFileString(path.join(corpus, file)))
       for (const [i, text] of (Array.isArray(texts) ? texts : []).entries()) {
         const read = typeof text === "string" ? Mermaid.read(types)(text) : undefined
         const diagram = read && Result.isSuccess(read)
@@ -84,9 +85,9 @@ it.effect("the face has every character the guide examples and the corpus draw, 
 /** The value of every string, template and regular expression literal in a module: its words, its comments left out. */
 const literals = Effect.fnUntraced(function*(file: string) {
   // TypeScript 5.9's parser (the workspace's `typescript-5.9`, as bench/lib/ts.ts loads it): TypeScript 7 has no JS API.
-  const path = new URL("../../../node_modules/typescript-5.9/lib/typescript.js", import.meta.url).pathname
+  const parser = (yield* Path.Path).join(import.meta.dirname, "../../../node_modules/typescript-5.9/lib/typescript.js")
   // oxlint-disable-next-line typescript/no-explicit-any -- the parser's types are not worth carrying for one walk
-  const ts: any = (yield* Effect.promise(() => import(path))).default
+  const ts: any = (yield* Effect.promise(() => import(parser))).default
   const out: Array<string> = []
   // oxlint-disable-next-line typescript/no-explicit-any -- as above
   const visit = (node: any): void => {
@@ -106,7 +107,7 @@ it.effect("the face has every character a type writes of its own: its catalog wo
     // railroad's visible space or quadrant's arrow on a one-ended axis, an axis caption. Only what the code reads or
     // says may lie outside the face, each named here with the modules that hold it.
     const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-    const SRC = yield* path.fromFileUrl(new URL("../src/", import.meta.url))
+    const SRC = path.join(import.meta.dirname, "../src")
     const files = Array.filter(
       yield* fs.readDirectory(SRC, { recursive: true }),
       (f) => String.endsWith(f, ".ts")

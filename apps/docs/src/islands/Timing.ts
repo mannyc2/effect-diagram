@@ -115,6 +115,23 @@ export const Timing = Html.component({
 })
 
 const parse = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))
+/** The time gate (layout-budgets.json): its ratio, and each size's graph, runs and quiet figure. */
+const decodeGate = /*#__PURE__*/ Schema.decodeUnknownResult(Schema.Struct({
+  ratio: Schema.Finite,
+  rows: Schema.Array(Schema.Struct({
+    nodes: Schema.Finite,
+    runs: Schema.Finite,
+    quietMs: Schema.Finite,
+    graph: Schema.Unknown
+  }))
+}))
+/** The bench (layout-ms.json): its machine, and each size's median. */
+const decodeMeasured = /*#__PURE__*/ Schema.decodeUnknownResult(Schema.Struct({
+  machine: Schema.Struct({ cpu: Schema.String, bun: Schema.String }),
+  rows: Schema.Array(Schema.Struct({ nodes: Schema.Finite, medianMs: Schema.Finite }))
+}))
+/** A graph's edges, counted for the table. */
+const decodeEdges = /*#__PURE__*/ Schema.decodeUnknownResult(Schema.Struct({ edges: Schema.Array(Schema.Unknown) }))
 
 /** The table's rows from the example's data: the gate's graphs and limits, and the bench's medians. */
 export const propsOf = (e: Example): Props => {
@@ -123,24 +140,8 @@ export const propsOf = (e: Example): Props => {
     if (Option.isNone(d)) throw new Error(`example ${e.id}: no ${name} for its timing`)
     return Result.getOrThrow(parse(d.value.text))
   }
-  const gate = Result.getOrThrow(
-    Schema.decodeUnknownResult(Schema.Struct({
-      ratio: Schema.Finite,
-      rows: Schema.Array(Schema.Struct({
-        nodes: Schema.Finite,
-        runs: Schema.Finite,
-        quietMs: Schema.Finite,
-        graph: Schema.Unknown
-      }))
-    }))(file("layout-budgets.json"))
-  )
-  const edgesOf = Schema.decodeUnknownResult(Schema.Struct({ edges: Schema.Array(Schema.Unknown) }))
-  const measured = Result.getOrThrow(
-    Schema.decodeUnknownResult(Schema.Struct({
-      machine: Schema.Struct({ cpu: Schema.String, bun: Schema.String }),
-      rows: Schema.Array(Schema.Struct({ nodes: Schema.Finite, medianMs: Schema.Finite }))
-    }))(file("layout-ms.json"))
-  )
+  const gate = Result.getOrThrow(decodeGate(file("layout-budgets.json")))
+  const measured = Result.getOrThrow(decodeMeasured(file("layout-ms.json")))
   return {
     bench: `Bun, ${measured.machine.cpu}`,
     rows: Array.map(gate.rows, (r) => {
@@ -148,7 +149,7 @@ export const propsOf = (e: Example): Props => {
       if (Option.isNone(bench)) throw new Error(`example ${e.id}: the bench has no figure at ${r.nodes} nodes`)
       return {
         nodes: r.nodes,
-        edges: Result.getOrThrow(edgesOf(r.graph)).edges.length,
+        edges: Result.getOrThrow(decodeEdges(r.graph)).edges.length,
         runs: r.runs,
         limitMs: Number.round(r.quietMs * gate.ratio, 3),
         benchMs: bench.value.medianMs,

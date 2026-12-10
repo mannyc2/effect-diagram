@@ -12,6 +12,8 @@ import * as Palettes from "../src/internal/look/palettes.ts"
 
 const looks = [Look.standard, Look.print, Look.contrast, Look.mermaid]
 
+const decodeLook = Schema.decodeEffect(Look.schema)
+
 describe("the four looks", () => {
   it("audit to nothing, and pass the contrast law with every CSS colour name tinted", () => {
     for (const look of looks) {
@@ -22,7 +24,7 @@ describe("the four looks", () => {
 
   it.effect("decode with the codec", () =>
     Effect.gen(function*() {
-      for (const look of looks) expect((yield* Schema.decodeEffect(Look.schema)(look)).name).toBe(look.name)
+      for (const look of looks) expect((yield* decodeLook(look)).name).toBe(look.name)
     }))
 
   it("the contrast law fails a look whose text does not read", () => {

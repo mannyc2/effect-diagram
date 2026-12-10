@@ -167,9 +167,11 @@ const encodeJson = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.fromJs
 /** A JSON example's text: the value written as JSON, two spaces deep (`text: Example.json({ ... })`). */
 export const json = (value: unknown): string => Result.getOrThrow(encodeJson(value))
 
+const decodeExample = /*#__PURE__*/ Schema.decodeExit(Example)
+
 /** Decodes an example when its file loads: a field that fails throws here, naming the example. */
 export const make = (input: Example): Example => {
-  const decoded = Schema.decodeExit(Example)(input)
+  const decoded = decodeExample(input)
   if (decoded._tag === "Success") return decoded.value
   throw new Error(`example ${globalThis.String(input.id)}: ${globalThis.String(decoded.cause)}`)
 }

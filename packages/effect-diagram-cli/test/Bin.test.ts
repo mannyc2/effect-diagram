@@ -27,8 +27,6 @@ import * as String from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as Host from "../src/host.ts"
 
-const BIN = new URL("../bin/effect-diagram.ts", import.meta.url).pathname
-
 /** Bun's processes, and the files and paths they need. */
 const platform = BunChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(BunFileSystem.layer, BunPath.layer)))
 
@@ -39,12 +37,13 @@ const text = (bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>) =>
 /** The bin on Bun, run to its end (in `cwd`, when given): its exit code, and what it printed on stdout and stderr. */
 const binIn = (cwd: string | undefined, ...argv: ReadonlyArray<string>) =>
   Effect.gen(function*() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const [spawner, path] = [yield* ChildProcessSpawner.ChildProcessSpawner, yield* Path.Path]
+    const bin = path.join(import.meta.dirname, "../bin/effect-diagram.ts")
     const child = yield* spawner.spawn(
-      ChildProcess.make("bun", ["--conditions=@effect-diagram/source", BIN, ...argv], { cwd, stdin: "ignore" })
+      ChildProcess.make("bun", ["--conditions=@effect-diagram/source", bin, ...argv], { cwd, stdin: "ignore" })
     )
     const [status, stdout, stderr] = yield* Effect.all([child.exitCode, text(child.stdout), text(child.stderr)], {
-      concurrency: "unbounded"
+      concurrency: 3
     })
     return { status, stdout, stderr }
   }).pipe(Effect.scoped)

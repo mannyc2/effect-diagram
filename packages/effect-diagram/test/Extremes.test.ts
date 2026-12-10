@@ -147,11 +147,13 @@ const given = (marks: ReadonlyArray<unknown>, more: Partial<Scene.Scene> = {}): 
   engines: []
 })
 
+const decodeOverride = Schema.decodeEffect(Look.override)
+
 describe("extreme looks", () => {
   it.effect("decode, alone and in each type's model", () =>
     Effect.gen(function*() {
       for (const look of Record.values(LOOKS)) {
-        expect(yield* Schema.decodeEffect(Look.override)(look)).toEqual(look)
+        expect(yield* decodeOverride(look)).toEqual(look)
         for (const type of TYPES) expect(Schema.is(type)(styled(type, look)), type.name).toBe(true)
       }
     }))

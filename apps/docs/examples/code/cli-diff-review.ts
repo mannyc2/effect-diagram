@@ -8,20 +8,25 @@ import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import { fileURLToPath } from "node:url"
 import { after, before } from "../cli-diff-review.ts"
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
+/** The bin, from its source in this repository. */
+const bin = Effect.map(
+  Path.Path,
+  (path) => path.join(import.meta.dirname, "../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts")
+)
 const Answer = Schema.fromJsonString(Schema.Struct({ words: Schema.String, patch: Schema.Array(Schema.Unknown) }))
 
 /** The bin run in `dir` as a shell runs it: its exit status, and what it printed. */
 const effectDiagram = Effect.fnUntraced(function*(dir: string, args: ReadonlyArray<string | number>) {
-  const bun = yield* ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${bin} ${args}`
+  const bun = yield* ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${yield* bin} ${args}`
   const [stdout, status] = yield* Effect.all([Stream.mkString(Stream.decodeText(bun.stdout)), bun.exitCode], {
-    concurrency: "unbounded"
+    concurrency: 2
   })
   return { status, stdout }
 }, Effect.scoped)
+
+const decodeAnswer = Schema.decodeEffect(Answer)
 
 /** Runs the diff in `dir`: its answer, and whether the side-by-side PNG was written. */
 export const diff = Effect.fn("docs/cli-diff-review/diff")(function*(dir: string) {
@@ -32,7 +37,7 @@ export const diff = Effect.fn("docs/cli-diff-review/diff")(function*(dir: string
   const run = yield* effectDiagram(dir, ["diff", "before.mmd", "after.mmd", "--png", "diff.png"])
   return {
     status: run.status,
-    answer: yield* Schema.decodeEffect(Answer)(run.stdout),
+    answer: yield* decodeAnswer(run.stdout),
     png: yield* fs.exists(path.join(dir, "diff.png"))
   }
 })

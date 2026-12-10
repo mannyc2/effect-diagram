@@ -33,16 +33,18 @@ import { files } from "./host.ts"
 /** A corpus file: a list of Mermaid texts. */
 const CorpusFile = Schema.fromJsonString(Schema.Array(Schema.String))
 
+const decodeCorpusFile = Schema.decodeEffect(CorpusFile)
+
 /** Each Mermaid text of the corpus, named by its file and index. */
 const corpus: Effect.Effect<ReadonlyArray<readonly [string, string]>> = Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-  const dir = yield* path.fromFileUrl(new URL("./corpus/", import.meta.url))
+  const dir = path.join(import.meta.dirname, "corpus")
   const names = Array.filter(yield* fs.readDirectory(dir), (name) => /-(docs|real)\.json$/.test(name)).sort()
   const each = yield* Effect.forEach(
     names,
     (name) =>
       Effect.map(
-        Effect.flatMap(fs.readFileString(path.join(dir, name)), Schema.decodeEffect(CorpusFile)),
+        Effect.flatMap(fs.readFileString(path.join(dir, name)), decodeCorpusFile),
         (texts) => Array.map(texts, (text, i) => [`${String.replace(name, /\.json$/, "")}[${i}]`, text] as const)
       ),
     { concurrency: 1 }

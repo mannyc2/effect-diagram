@@ -60,7 +60,7 @@ export const bundles = Effect.fn("docs/build/bundles/bundles")(function*() {
         splitting: true,
         naming: { entry: "[name].js", chunk: "chunk-[hash].js" }
       })
-    ), { concurrency: "unbounded" })
+    ), { concurrency: groups.size })
   yield* Effect.forEach(grouped, (b) => succeeded(b, "the browser bundle failed"), { concurrency: 1, discard: true })
   // The character's chunk: one file of its own, which the inline loader imports after idle and no page loads
   // statically. It is bundled apart from the pages' scripts so that it leaves their chunks as they were: built with
@@ -79,7 +79,7 @@ export const bundles = Effect.fn("docs/build/bundles/bundles")(function*() {
     "the character's bundle failed"
   )
   const scripts = Array.appendAll(Array.flatMap(grouped, (b) => b.outputs), character.outputs)
-  const held = Array.flatten(yield* Effect.forEach(scripts, heldBy, { concurrency: "unbounded" }))
+  const held = Array.flatten(yield* Effect.forEach(scripts, heldBy, { concurrency: 8 }))
   if (held.length > 0) {
     return yield* new BuildError({ message: `the docs' scripts hold development code:\n${Array.join(held, "\n")}` })
   }

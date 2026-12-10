@@ -72,6 +72,10 @@ const fade = (target: string, start?: Motion.Start, duration = 100): Motion.Step
   start
 })
 
+const isCurve = Schema.is(Look.Curve)
+const isPreset = Schema.is(Look.Preset)
+const decodeLook = Schema.decodeEffect(Look.schema)
+
 describe("Motion with character", () => {
   it.effect("curves: names, Beziers, steps, and springs that ring past the target and land on it", () =>
     Effect.gen(function*() {
@@ -92,13 +96,13 @@ describe("Motion with character", () => {
       expect(Number.ReducerMax.combineAll(samples(Motion.curve("bouncy")))).toBeGreaterThan(1)
       expect(Number.ReducerMax.combineAll(samples(Motion.curve("gentle")))).toBeLessThan(1)
       // The codecs a look's motion takes, with their ranges.
-      expect(Schema.is(Look.Curve)({ _tag: "Spring", frequency: 2, damping: 0.5 })).toBe(true)
-      expect(Schema.is(Look.Curve)({ _tag: "Spring", frequency: 0, damping: 0.5 })).toBe(false)
-      expect(Schema.is(Look.Curve)("wobbly")).toBe(false)
-      expect(Schema.is(Look.Preset)({ _tag: "Pose", from: { y: 30 }, blur: 6 })).toBe(true)
-      expect(Schema.is(Look.Preset)({ _tag: "Pose", blur: -1 })).toBe(false)
+      expect(isCurve({ _tag: "Spring", frequency: 2, damping: 0.5 })).toBe(true)
+      expect(isCurve({ _tag: "Spring", frequency: 0, damping: 0.5 })).toBe(false)
+      expect(isCurve("wobbly")).toBe(false)
+      expect(isPreset({ _tag: "Pose", from: { y: 30 }, blur: 6 })).toBe(true)
+      expect(isPreset({ _tag: "Pose", blur: -1 })).toBe(false)
       const motion = { duration: 300, easing: { _tag: "Spring", frequency: 2, damping: 0.5 }, reveal: "pop" }
-      expect((yield* Schema.decodeEffect(Look.schema)({ ...Look.standard, motion })).motion).toEqual(motion)
+      expect((yield* decodeLook({ ...Look.standard, motion })).motion).toEqual(motion)
     }))
 
   it("steps start after the step before, with it, or on a cue, offset; parallels end with their last", () => {

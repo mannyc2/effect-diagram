@@ -92,9 +92,11 @@ export const Page = Schema.Struct({
 })
 export type Page = typeof Page.Type
 
+const decodePage = /*#__PURE__*/ Schema.decodeExit(Page)
+
 /** Decodes a page document, throwing with its id when a block fails. */
 export const make = (input: Page): Page => {
-  const decoded = Schema.decodeExit(Page)(input)
+  const decoded = decodePage(input)
   if (decoded._tag === "Success") return decoded.value
   throw new Error(`page ${String(input.id)}: ${String(decoded.cause)}`)
 }

@@ -18,7 +18,6 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { fileURLToPath } from "node:url"
 import kanban from "../drag-kanban-cards.ts"
 
 export const part = "lane_14_character"
@@ -31,18 +30,26 @@ export const choices = Effect.runSync(
   )
 ).choices
 
+const encodeMermaid = Schema.encodeResult(mermaid.codec)
+
 /** Each choice's board, as Mermaid: the drawings under the first. */
 export const boards = Array.map(choices, (choice, i) => {
   const next = Patch.apply(Kanban)(model, choice.patch)
   if (Result.isFailure(next)) throw next.failure
   return {
     caption: `${i + 1}. ${choice.label}`,
-    text: Result.getOrThrow(Schema.encodeResult(mermaid.codec)(next.success))
+    text: Result.getOrThrow(encodeMermaid(next.success))
   }
 })
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
+/** The bin, from its source in this repository. */
+const bin = Effect.map(
+  Path.Path,
+  (path) => path.join(import.meta.dirname, "../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts")
+)
 const Answer = Schema.fromJsonString(Schema.Struct({ choices: Schema.Array(Schema.Unknown) }))
+
+const decodeAnswer = Schema.decodeEffect(Answer)
 
 /** The same question asked of the bin, in `dir`. */
 export const fromBin = Effect.fn("docs/drag-choices-sheet/fromBin")(function*(dir: string) {
@@ -51,7 +58,9 @@ export const fromBin = Effect.fn("docs/drag-choices-sheet/fromBin")(function*(di
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   yield* fs.writeFileString(path.join(dir, "board.mmd"), kanban.text)
   const answer = yield* spawner.string(
-    ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${bin} moves board.mmd --part ${part}`
+    ChildProcess.make({
+      cwd: dir
+    })`bun --conditions=@effect-diagram/source ${yield* bin} moves board.mmd --part ${part}`
   )
-  return (yield* Schema.decodeEffect(Answer)(answer)).choices
+  return (yield* decodeAnswer(answer)).choices
 })

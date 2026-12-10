@@ -26,6 +26,8 @@ export const shown = (p: Problem.Problem): Shown => ({
     : { fix: Array.join(Array.map(p.fix, (op) => op.description ?? `${op.op} ${op.path}`), "; ") })
 })
 
+// pattern-exception: PAT-14 — a one-entry memo of the outcome by text, format and type, which the view reads on every render: the same text gives the same outcome, whose figure keeps its forms by its model, and a Map would keep every text typed; it stays until a measurement clears one
+// oxlint-disable-next-line effect-diagram/no-module-let
 let last: { readonly key: string; readonly out: Out } | undefined
 const named = new WeakMap<object, Readonly<Record<Key, string>>>()
 

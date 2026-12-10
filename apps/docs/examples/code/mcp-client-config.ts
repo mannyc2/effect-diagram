@@ -4,19 +4,23 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { fileURLToPath } from "node:url"
 
 /** The entry for a client's MCP settings: `bunx -p effect-diagram-cli effect-diagram mcp`, with nothing installed. */
 export const config = {
   mcpServers: { "effect-diagram": { command: "bunx", args: ["-p", "effect-diagram-cli", "effect-diagram", "mcp"] } }
 }
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
+/** The bin, from its source in this repository. */
+const bin = Effect.map(
+  Path.Path,
+  (path) => path.join(import.meta.dirname, "../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts")
+)
 const Line = Schema.fromJsonString(Schema.Unknown)
 const Reply = Schema.fromJsonString(Schema.Struct({
   id: Schema.Finite,
@@ -38,13 +42,18 @@ const messages = [
   { jsonrpc: "2.0", id: 2, method: "tools/list" }
 ]
 
+const encodeLines = Schema.encodeEffect(Schema.Array(Line))
+const decodeReplies = Schema.decodeEffect(Schema.Array(Reply))
+
 /** Starts the server, writes the messages to its stdin a line each, and reads its replies: who it is, then its tools. */
 export const exchange = Effect.gen(function*() {
-  const sent = yield* Schema.encodeEffect(Schema.Array(Line))(messages)
+  const sent = yield* encodeLines(messages)
   const stdin = Stream.encodeText(Stream.make(`${Array.join(sent, "\n")}\n`))
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const lines = yield* spawner.lines(ChildProcess.make({ stdin })`bun --conditions=@effect-diagram/source ${bin} mcp`)
-  const replies = yield* Schema.decodeEffect(Schema.Array(Reply))(Array.filter(lines, String.isNonEmpty))
+  const lines = yield* spawner.lines(
+    ChildProcess.make({ stdin })`bun --conditions=@effect-diagram/source ${yield* bin} mcp`
+  )
+  const replies = yield* decodeReplies(Array.filter(lines, String.isNonEmpty))
   const result = (id: number) => Option.getOrUndefined(Array.findFirst(replies, (r) => r.id === id))?.result
   const tools = result(2)?.tools
   return {

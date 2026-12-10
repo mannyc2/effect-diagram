@@ -278,5 +278,8 @@ export const next = (mode: Mode, s: Signal): Mode => {
 /** The mode a performance shows at a time. */
 export const modeAt = (perf: Performance, time: number): Mode => {
   const p = Array.findFirst(perf.steps, (x) => x.start <= time && time < x.start + lengthOf(x))
-  return Option.isNone(p) ? "resting" : next("resting", { _tag: "StepStarted", kind: p.value.step._tag })
+  return Option.match(p, {
+    onNone: () => "resting",
+    onSome: (at) => next("resting", { _tag: "StepStarted", kind: at.step._tag })
+  })
 }

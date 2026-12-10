@@ -37,6 +37,7 @@ import { drawable as wardleyDrawable } from "effect-diagram/types/wardley/draw"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Url from "effect/http/Url"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
@@ -44,13 +45,15 @@ import * as String from "effect/String"
 import { listsOf } from "../src/internal/run/pipeline.ts"
 import * as Chart from "../src/kit/Chart.ts"
 
-const root = new URL("../src/types/", import.meta.url)
+/** A module under src/types, by its folder and file. */
+const typeModule = (file: string) =>
+  Effect.flatMap(
+    Effect.fromResult(Url.fromString(`../src/types/${file}`, import.meta.url)),
+    (url) => Effect.promise(() => import(url.href))
+  )
 const load = (dir: string) =>
   Effect.map(
-    Effect.all([
-      Effect.promise(() => import(new URL(`${dir}/draw.ts`, root).href)),
-      Effect.promise(() => import(new URL(`${dir}/index.ts`, root).href))
-    ], { concurrency: "unbounded" }),
+    Effect.all([typeModule(`${dir}/draw.ts`), typeModule(`${dir}/index.ts`)], { concurrency: 2 }),
     ([free, full]) => ({
       drawable: free.drawable as Diagram.Drawable<unknown>,
       type: Option.getOrUndefined(Array.findFirst(Record.values(full), Diagram.isDiagram))!

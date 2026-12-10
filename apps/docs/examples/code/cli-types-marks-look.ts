@@ -15,10 +15,13 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { fileURLToPath } from "node:url"
 import box from "../block-css-box-model.ts"
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
+/** The bin, from its source in this repository. */
+const bin = Effect.map(
+  Path.Path,
+  (path) => path.join(import.meta.dirname, "../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts")
+)
 const Parts = Schema.fromJsonString(Schema.Struct({
   parts: Schema.Array(Schema.Struct({
     at: Schema.String,
@@ -30,12 +33,14 @@ const Parts = Schema.fromJsonString(Schema.Struct({
 
 /** The bin run in `dir` as a shell runs it: its exit status, and what it printed. */
 const effectDiagram = Effect.fnUntraced(function*(dir: string, args: ReadonlyArray<string | number>) {
-  const bun = yield* ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${bin} ${args}`
+  const bun = yield* ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${yield* bin} ${args}`
   const [stdout, status] = yield* Effect.all([Stream.mkString(Stream.decodeText(bun.stdout)), bun.exitCode], {
-    concurrency: "unbounded"
+    concurrency: 2
   })
   return { status, stdout }
 }, Effect.scoped)
+
+const decodeParts = Schema.decodeEffect(Parts)
 
 /** The three commands run in `dir` on the CSS box model: the types' lines, the parts, and the PNG's bytes. */
 export const run = Effect.fn("docs/cli-types-marks-look/run")(function*(dir: string) {
@@ -47,7 +52,7 @@ export const run = Effect.fn("docs/cli-types-marks-look/run")(function*(dir: str
   const png = yield* effectDiagram(dir, ["draw", "box.mmd", "--png", "box.png", "--width", 390])
   return {
     types: String.split(String.trimEnd(types.stdout), "\n"),
-    parts: (yield* Schema.decodeEffect(Parts)(parts.stdout)).parts,
+    parts: (yield* decodeParts(parts.stdout)).parts,
     status: [types.status, parts.status, png.status],
     png: yield* fs.readFile(path.join(dir, "box.png"))
   }

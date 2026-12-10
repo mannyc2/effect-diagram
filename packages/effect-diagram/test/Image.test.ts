@@ -339,9 +339,10 @@ describe("Png.write", () => {
   it.effect("hands the rasterizer each picture's bytes beside the SVG, named by a reserved address", () =>
     Effect.gen(function*() {
       const seen: Array<[string, ReadonlyMap<string, Uint8Array> | undefined]> = []
-      const fake = Layer.succeed(Png.Rasterizer, {
-        rasterize: (svg, o) => Effect.sync(() => (seen.push([svg, o.images]), new Uint8Array()))
-      })
+      const fake = Layer.succeed(
+        Png.Rasterizer,
+        Png.Rasterizer.of({ rasterize: (svg, o) => Effect.sync(() => (seen.push([svg, o.images]), new Uint8Array())) })
+      )
       const data = `data:image/png;base64,${Base64.encode(header("png", 3, 2))}`
       yield* Png.write(sceneOf(image({ href: data }), image({ id: "b", href: data }))).pipe(Effect.provide(fake))
       const [svg, images] = seen[0] ?? ["", undefined]

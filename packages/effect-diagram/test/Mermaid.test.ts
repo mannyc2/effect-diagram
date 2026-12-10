@@ -41,6 +41,9 @@ const reasonOf = (text: string, options?: Parameters<typeof read>[1]) => {
 }
 const messages = (problems: ReadonlyArray<Problem.Problem>) => Array.map(problems, (p) => p.message)
 
+const decodeMermaid = Schema.decodeResult(mermaid.codec)
+const encodeMermaid = Schema.encodeUnknownResult(mermaid.codec)
+
 describe("Mermaid", () => {
   it.effect("the corpus law holds on every toy example, through Mermaid.read dispatch", () =>
     Effect.gen(function*() {
@@ -304,11 +307,11 @@ describe("Mermaid", () => {
 
   it("is a Schema codec: decoding reads and checks, encoding writes, and a failure carries the problems' messages", () => {
     const text = Mermaid.write(mermaid)(example).text
-    expect(Schema.decodeResult(mermaid.codec)(text)).toEqual(Result.succeed(example))
-    expect(Schema.encodeUnknownResult(mermaid.codec)(example)).toEqual(Result.succeed(text))
-    const bad = Schema.decodeResult(mermaid.codec)("toy\n  a --> b")
+    expect(decodeMermaid(text)).toEqual(Result.succeed(example))
+    expect(encodeMermaid(example)).toEqual(Result.succeed(text))
+    const bad = decodeMermaid("toy\n  a --> b")
     expect(Result.isFailure(bad) && bad.failure.message).toMatch(/b names no part|names nothing|a/)
-    const refused = Schema.encodeUnknownResult(mermaid.codec)({
+    const refused = encodeMermaid({
       nodes: [{ id: "title" }],
       edges: [{ from: "title", to: "title" }]
     })

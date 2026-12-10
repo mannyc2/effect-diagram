@@ -174,6 +174,8 @@ const Config = Schema.fromJsonString(
   })
 )
 
+const decodeConfig = Schema.decodeEffect(Config)
+
 /** The lint config, .oxlintrc.json. */
 const lintConfig = Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
@@ -184,7 +186,7 @@ const lintConfig = Effect.gen(function*() {
     /,(\s*[}\]])/g,
     "$1"
   )
-  return yield* Schema.decodeEffect(Config)(json)
+  return yield* decodeConfig(json)
 })
 
 /**

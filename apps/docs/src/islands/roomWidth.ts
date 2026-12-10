@@ -18,6 +18,8 @@ const reduced = (): boolean => globalThis.matchMedia?.("(prefers-reduced-motion:
 
 /** Loads the morph and the forms, and starts the morph in the box once both are in. */
 const playChanges = (box: HTMLElement, forms: string, onFail: () => void): void => {
+  // pattern-exception: PAT-06 — a plain DOM script, which a page with a room loads at first and which carries no Effect; the address is the page's own origin and a fixed path, so it parses
+  // oxlint-disable-next-line effect-diagram/no-throwing-url-globals
   const url = new URL(morphFile, location.href).href
   const morph: Promise<typeof import("./RoomMorph.ts")> = import(url)
   // @effect-diagnostics-next-line globalFetch:off -- a static file the build wrote

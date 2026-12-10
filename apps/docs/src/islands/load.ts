@@ -17,6 +17,8 @@ const CONTROLS = "input,select,textarea,button"
 
 /** Whether the page's URL gives any of these search parameters a value. */
 export const asked = (keys: ReadonlyArray<string>): boolean => {
+  // pattern-exception: PAT-06 — the loader runs before Effect loads, so a page's first load carries none of it; a query string never makes URLSearchParams throw
+  // oxlint-disable-next-line effect-diagram/no-throwing-url-globals
   const s = new URLSearchParams(location.search)
   // pattern-exception: PAT-04 — the gallery's and the playground's loaders ask it (bench: gallery.js 1451 B minified, 2453 B with Effect's; play.js's first load 7078 B, 31950 B)
   // oxlint-disable-next-line effecttsgo/prefer-effect-array

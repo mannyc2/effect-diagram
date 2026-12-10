@@ -42,6 +42,11 @@ const sky: Scene.FillDef = {
   stops: [{ offset: 0, color: "#ff0000" }, { offset: 1, color: "#0000ff" }]
 }
 
+const encodeSceneJson = Schema.encodeEffect(Schema.fromJsonString(Scene.schema))
+const decodeSceneJson = Schema.decodeEffect(Schema.fromJsonString(Scene.schema))
+const decodeJsonRecord = Schema.decodeEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))
+const decodeSceneExit = Schema.decodeExit(Scene.schema)
+
 describe("defs in a scene and a look", () => {
   it.effect("reads and writes defs, clips, effects and blends, and refuses what a look would not keep", () =>
     Effect.gen(function*() {
@@ -70,12 +75,12 @@ describe("defs in a scene and a look", () => {
         groups: [{ id: "g", clip: { _tag: "Rect", x: 0, y: 0, width: 50, height: 50, radius: 4 }, effect: "cut" }]
       }
       // The scene as JSON text, read back; and that JSON as an object, to take each patch the codec must refuse.
-      const json = yield* Schema.encodeEffect(Schema.fromJsonString(Scene.schema))(scene)
-      expect(yield* Schema.decodeEffect(Schema.fromJsonString(Scene.schema))(json)).toEqual(scene)
-      const encoded = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))(
+      const json = yield* encodeSceneJson(scene)
+      expect(yield* decodeSceneJson(json)).toEqual(scene)
+      const encoded = yield* decodeJsonRecord(
         json
       )
-      const refused = (patch: object) => Schema.decodeExit(Scene.schema)({ ...encoded, ...patch })._tag
+      const refused = (patch: object) => decodeSceneExit({ ...encoded, ...patch })._tag
       expect(refused({ defs: { effects: { x: { _tag: "Shadow", dx: 0, dy: 0, blur: 200, color: "#000" } } } }))
         .toBe("Failure")
       expect(refused({ defs: { fills: { x: { _tag: "LinearGradient", angle: 0, stops: [] } } } })).toBe("Failure")

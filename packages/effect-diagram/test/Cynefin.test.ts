@@ -18,6 +18,7 @@ const model = (text: string): Model => read(text).model
 const write = td.writing().succeed
 const draw = (m: Model, width?: number) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 
 layer(Testing.TestTextMetrics.layer())("Cynefin", (it) => {
   it.effect("passes every law", () => laws.verifyEffect())
@@ -109,8 +110,7 @@ cynefin-beta
       const region = (s: typeof scene) =>
         Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === "region.complex"))
       expect(region(scene)?._tag === "Path" && region(plain)?._tag === "Path").toBe(true)
-      const json = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
-      expect(yield* json(region(scene))).toBe(yield* json(region(plain)))
+      expect(yield* encodeJson(region(scene))).toBe(yield* encodeJson(region(plain)))
       expect(
         Array.map(
           Array.filter(problems, (p) => String.startsWith(p.at, "/layout/") || String.startsWith(p.at, "/look/")),

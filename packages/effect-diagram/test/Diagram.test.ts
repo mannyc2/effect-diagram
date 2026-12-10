@@ -24,6 +24,10 @@ import { example, Model, options, Toy } from "./toy.ts"
 /** The example as a model arrives: encoded. */
 const encoded = Schema.encodeEffect(Toy)(example)
 
+const decodeToy = Schema.decodeEffect(Toy)
+const encodeToyJson = Schema.encodeEffect(Schema.fromJsonString(Toy))
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+
 describe("Diagram.make", () => {
   it.effect("makes the model Schema a diagram: it decodes as before and carries its members", () =>
     Effect.gen(function*() {
@@ -33,9 +37,9 @@ describe("Diagram.make", () => {
       expect(Toy.name).toBe("toy")
       expect(Toy.guide).toBe(options.guide)
       expect(Toy.lint).toHaveLength(1)
-      expect(yield* Schema.decodeEffect(Toy)(input)).toEqual(example)
-      expect(yield* Schema.encodeEffect(Schema.fromJsonString(Toy))(example)).toBe(
-        yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(input)
+      expect(yield* decodeToy(input)).toEqual(example)
+      expect(yield* encodeToyJson(example)).toBe(
+        yield* encodeJson(input)
       )
     }))
 })
@@ -230,6 +234,8 @@ describe("Diagram.draw and the budget", () => {
     }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 
+const isScene = Schema.is(Scene.schema)
+
 describe("Diagram.salvage", () => {
   it.effect("keeps the largest drawable model: a dangling edge removed, a duplicate id renamed, every problem kept", () =>
     Effect.gen(function*() {
@@ -324,7 +330,7 @@ describe("Diagram.salvage", () => {
       font: { family: "sans-serif", size: 12 },
       anchor: "start"
     }
-    expect(Schema.is(Scene.schema)({ ...base, marks: [badText] })).toBe(false)
-    expect(Schema.is(Scene.schema)({ ...base, marks: [{ ...badText, widths: [10, 10] }] })).toBe(true)
+    expect(isScene({ ...base, marks: [badText] })).toBe(false)
+    expect(isScene({ ...base, marks: [{ ...badText, widths: [10, 10] }] })).toBe(true)
   })
 })

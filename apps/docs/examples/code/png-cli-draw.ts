@@ -11,19 +11,22 @@ import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as Stream from "effect/Stream"
-import { fileURLToPath } from "node:url"
 import { text } from "../format-mermaid-roundtrip.ts"
 
-const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts", import.meta.url))
+/** The bin, from its source in this repository. */
+const bin = Effect.map(
+  Path.Path,
+  (path) => path.join(import.meta.dirname, "../../../../node_modules/effect-diagram-cli/bin/effect-diagram.ts")
+)
 
 /** The bin run in `dir` as a shell runs it: its exit status, and what it printed on stdout and stderr. */
 const effectDiagram = Effect.fnUntraced(function*(dir: string, args: ReadonlyArray<string | number>) {
-  const bun = yield* ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${bin} ${args}`
+  const bun = yield* ChildProcess.make({ cwd: dir })`bun --conditions=@effect-diagram/source ${yield* bin} ${args}`
   const [stdout, stderr, status] = yield* Effect.all([
     Stream.mkString(Stream.decodeText(bun.stdout)),
     Stream.mkString(Stream.decodeText(bun.stderr)),
     bun.exitCode
-  ], { concurrency: "unbounded" })
+  ], { concurrency: 3 })
   return { status, stdout, stderr }
 }, Effect.scoped)
 

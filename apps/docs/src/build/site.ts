@@ -86,10 +86,12 @@ export const toJson = /*#__PURE__*/ Schema.encodeEffect(Json)
 
 const Package = /*#__PURE__*/ Schema.fromJsonString(Schema.Struct({ version: Schema.String }))
 
+const decodePackage = /*#__PURE__*/ Schema.decodeEffect(Package)
+
 /** A package's version, from its package.json. */
 const versionOf = Effect.fnUntraced(function*(file: string) {
   const fs = yield* FileSystem.FileSystem
-  const { version } = yield* Schema.decodeEffect(Package)(yield* fs.readFileString(file))
+  const { version } = yield* decodePackage(yield* fs.readFileString(file))
   return version
 })
 

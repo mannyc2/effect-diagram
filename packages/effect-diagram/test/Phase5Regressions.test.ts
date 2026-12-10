@@ -235,13 +235,16 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
     }))
 })
 
+const isQuadrantChart = Schema.is(QuadrantChart)
+const isWardley = Schema.is(Wardley)
+
 describe("Phase 5 FontFiles, bounds, writer & static types", () => {
   it.effect("FontFiles parses overlapping cmap format-4 segments in O(segs log segs) and rejects truncated TTFs", () =>
     Effect.gen(function*() {
       const evil = makeFormat4OverlapTtf(64)
       const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
       const real = new Uint8Array(
-        yield* fs.readFile(yield* path.fromFileUrl(new URL("../fonts/geist-400.ttf", import.meta.url)))
+        yield* fs.readFile(path.join(import.meta.dirname, "../fonts/geist-400.ttf"))
       )
       const truncated = real.subarray(0, 2000)
       const mem = FileSystem.layerNoop({
@@ -261,9 +264,9 @@ describe("Phase 5 FontFiles, bounds, writer & static types", () => {
     }).pipe(Effect.provide(Layer.merge(files, Path.layer))))
 
   it("quadrant radius and wardley labelOffset reject astronomical float64 values", () => {
-    expect(Schema.is(QuadrantChart)({ points: [{ label: "p", x: 0.5, y: 0.5, radius: 1e200 }] })).toBe(false)
+    expect(isQuadrantChart({ points: [{ label: "p", x: 0.5, y: 0.5, radius: 1e200 }] })).toBe(false)
     expect(
-      Schema.is(Wardley)({
+      isWardley({
         nodes: [{ id: "a", label: "A", visibility: 0.5, evolution: 0.5, labelOffset: { x: 0, y: -1e200 } }]
       })
     ).toBe(false)

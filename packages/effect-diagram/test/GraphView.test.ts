@@ -24,11 +24,13 @@ it.effect("makes the referenced parts vertices and the two-ended parts edges", (
     expect(Graph.isAcyclic(graph)).toBe(false)
   }))
 
+const decodeFlowchart = Schema.decodeEffect(Flowchart)
+
 it.effect("leaves out an edge whose end names no vertex, and keeps one graph per model", () =>
   Effect.gen(function*() {
     const model = yield* cycle
     const view = GraphView.of(Flowchart)
-    const loose = yield* Schema.decodeEffect(Flowchart)({ nodes: [{ id: "a" }], edges: [] })
+    const loose = yield* decodeFlowchart({ nodes: [{ id: "a" }], edges: [] })
     expect(Graph.edgeCount(view({ ...loose, edges: [{ ...model.edges[0], to: "zz" }] } as typeof model))).toBe(0)
     expect(view(model)).toBe(view(model))
     expect(GraphView.of(Flowchart)(model)).toBe(GraphView.of(Flowchart)(model))

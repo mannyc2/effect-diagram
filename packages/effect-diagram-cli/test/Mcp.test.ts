@@ -6,14 +6,13 @@ import { expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-
-const BIN = new URL("../bin/effect-diagram.ts", import.meta.url).pathname
 
 /** Bun's processes, and the files and paths they need. */
 const platform = BunChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(BunFileSystem.layer, BunPath.layer)))
@@ -30,10 +29,15 @@ const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 /** A newline-delimited JSON-RPC session with the server, which the scope ends. */
 const session = (...args: ReadonlyArray<string>) =>
   Effect.gen(function*() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const [spawner, path] = [yield* ChildProcessSpawner.ChildProcessSpawner, yield* Path.Path]
     const input = yield* Queue.unbounded<string>()
     const child = yield* spawner.spawn(
-      ChildProcess.make("bun", ["--conditions=@effect-diagram/source", BIN, "mcp", ...args], {
+      ChildProcess.make("bun", [
+        "--conditions=@effect-diagram/source",
+        path.join(import.meta.dirname, "../bin/effect-diagram.ts"),
+        "mcp",
+        ...args
+      ], {
         stdin: Stream.encodeText(Stream.fromQueue(input)),
         stderr: "inherit"
       })

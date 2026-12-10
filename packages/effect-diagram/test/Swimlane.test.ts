@@ -21,6 +21,8 @@ const write = td.writing().succeed
 const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 
+const decodeSwimlane = Schema.decodeEffect(Swimlane)
+
 layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
   it.effect("passes every law", () => {
     // An invisible line (`~~~`) only spaces its ends, as flowchart's does: fitSound expects no mark for it.
@@ -253,7 +255,7 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
         const drawNear = (model: Model, width?: number, previous?: Scene.Scene) =>
           td.drawing().succeedEffect(model, { width, previous })
         // nearStill on Swimlane's guide example at natural, narrow and wide widths.
-        const guide = yield* Schema.decodeEffect(Swimlane)(Swimlane.guide.example)
+        const guide = yield* decodeSwimlane(Swimlane.guide.example)
         for (const width of [undefined, 390, 1440]) {
           const first = (yield* drawNear(guide, width)).scene
           const again = (yield* drawNear(guide, width, first)).scene

@@ -212,17 +212,21 @@ export const checkSteps = (steps: ReadonlyArray<Step>, known: Known, scroll = fa
   return out
 }
 
+const decodeScript = /*#__PURE__*/ Schema.decodeUnknownResult(Script, { errors: "all" })
+
 /** Decodes and checks a script, all or nothing: the script, or every problem found. */
 export const check = (input: unknown, known: Known): Result.Result<Script, ReadonlyArray<Problem>> => {
-  const decoded = Schema.decodeUnknownResult(Script, { errors: "all" })(input)
+  const decoded = decodeScript(input)
   if (Result.isFailure(decoded)) return Result.fail(undecoded(decoded.failure.issue))
   const problems = checkSteps(decoded.success.steps, known)
   return problems.length === 0 ? Result.succeed(decoded.success) : Result.fail(problems)
 }
 
+const decodeTour = /*#__PURE__*/ Schema.decodeUnknownResult(Tour, { errors: "all" })
+
 /** Decodes and checks a tour: its steps as a script, and its clock (an edit only plays when pressed). */
 export const checkTour = (input: unknown, known: Known): Result.Result<Tour, ReadonlyArray<Problem>> => {
-  const decoded = Schema.decodeUnknownResult(Tour, { errors: "all" })(input)
+  const decoded = decodeTour(input)
   if (Result.isFailure(decoded)) return Result.fail(undecoded(decoded.failure.issue))
   const t = decoded.success
   const section = t.section !== undefined && !known.anchors.includes(t.section)

@@ -10,6 +10,8 @@
 const extension: Readonly<Record<string, string>> = { mermaid: "mmd", yaml: "yaml", json: "json", lines: "txt" }
 
 export const fromExample = (): Promise<void> => {
+  // pattern-exception: PAT-06 — it runs before the playground's Effect loads, so the first load carries none of it; a query string never makes URLSearchParams throw
+  // oxlint-disable-next-line effect-diagram/no-throwing-url-globals
   const asked = new URLSearchParams(location.search)
   const id = asked.get("example") ?? ""
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) return Promise.resolve()

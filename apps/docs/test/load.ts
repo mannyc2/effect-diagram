@@ -9,4 +9,6 @@ import type * as Path from "effect/Path"
 
 /** Runs an effect on the platform's files as the test file loads: `const all = await load(examples)`. */
 export const load = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>): Promise<A> =>
+  // pattern-exception: PAT-09 — vitest makes a file's tests as the file loads, and the docs make a test of each example, page and tour read from disk: that read runs here, once, before any test, where no it.effect can run it
+  // oxlint-disable-next-line no-restricted-properties
   Effect.runPromise(Effect.provide(effect, BunServices.layer))

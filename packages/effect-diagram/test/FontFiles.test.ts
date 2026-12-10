@@ -10,7 +10,8 @@ import * as Number from "effect/Number"
 import * as Path from "effect/Path"
 import { files } from "./host.ts"
 
-const regular = new URL("../fonts/geist-400.ttf", import.meta.url).pathname
+/** The default face's regular weight, which the package ships beside its source. */
+const regular = Effect.map(Path.Path, (path) => path.join(import.meta.dirname, "../fonts/geist-400.ttf"))
 const font = (family: string): Text.Font => ({ family, size: 14 })
 const fonts = (paths: Record<string, string>) =>
   Effect.provide(Effect.service(Text.Fonts), Layer.provide(FontFiles.layer(paths), files))
@@ -66,21 +67,21 @@ const makeSfnt = (opts: {
 
 it.effect("measures a family from its file's tables and inlines the file", () =>
   Effect.gen(function*() {
-    const f = yield* fonts({ Brand: regular })
+    const f = yield* fonts({ Brand: yield* regular })
     const table = yield* f.table(font("Brand"))
     expect(table.unitsPerEm).toBe(1000)
     expect(table.ascent).toBeGreaterThan(0)
     expect(table.advance(0x57)).toBeGreaterThan(table.advance(0x69))
     expect((yield* f.inline(font("Brand"))).src).toMatch(/^data:font\/ttf;base64,AAEAAA/)
-  }))
+  }).pipe(Effect.provide(Path.layer)))
 
 it.effect("measures unknown families as builtin and attaches Geist data only for Geist ED", () =>
   Effect.gen(function*() {
-    const f = yield* fonts({ Brand: regular })
+    const f = yield* fonts({ Brand: yield* regular })
     expect(yield* f.table(font("Other"))).toBe(Text.builtin)
     expect((yield* f.inline(font("Other"))).src).toBeUndefined()
     expect((yield* f.inline(font("Geist ED"))).src).toMatch(/^data:font\/woff2;base64,/)
-  }))
+  }).pipe(Effect.provide(Path.layer)))
 
 it.effect("refuses a WOFF file and a file that is no font", () =>
   Effect.gen(function*() {
@@ -135,7 +136,7 @@ it.effect("S6/S4: validates unitsPerEm/hmtx, caps cmap format-12 ranges without 
     expect(t.advance(0x200000)).toBe(500) // above 0x10FFFF -> notdef
     expect((yield* loaded.inline(font("Otf"))).src).toMatch(/^data:font\/otf;base64,/)
     // TTF with .constructor extension derives font/ttf from magic bytes (never Object.prototype.constructor).
-    const ttfCtor = yield* write("evil.constructor", yield* fs.readFile(regular))
+    const ttfCtor = yield* write("evil.constructor", yield* fs.readFile(yield* regular))
     expect((yield* (yield* fonts({ C: ttfCtor })).inline(font("C"))).src).toMatch(/^data:font\/ttf;base64,/)
     // Prefer Unicode cmap (3,1) over Symbol cmap (3,0) even when Symbol appears first.
     const fmt4 = (cp: number, glyph: number) => {

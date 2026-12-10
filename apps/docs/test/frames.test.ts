@@ -30,6 +30,8 @@ const pages = await load(tourPages)
 const casts = await load(Effect.forEach(pages, (p) => Character.castOf(p.facts), { concurrency: 1 }))
 
 // THE LAYOUT STUB: boxes from the test layout, in client px; every read noted, with whether a frame was running.
+// pattern-exception: PAT-14 — the stubs patch the window and the elements' prototypes for the whole file (beforeAll), so what they share, the page mounted, the reads noted and the frame clock, is the file's
+/* oxlint-disable effect-diagram/no-module-let */
 let inFrame = false
 let reads = { inFrame: 0, outside: 0 }
 let current: { readonly page: TourPage; readonly cast: Character.Cast; readonly rt: Runtime } | undefined
@@ -46,6 +48,7 @@ const proto = {
 // THE FRAMES: the window's requestAnimationFrame on a clock the test moves.
 let clock = 0
 let ids = 0
+/* oxlint-enable effect-diagram/no-module-let */
 const due = new Map<number, FrameRequestCallback>()
 const fire = (delta: number) => {
   clock += delta

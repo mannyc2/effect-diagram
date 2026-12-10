@@ -5,6 +5,8 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
+const isCode = Schema.is(Problem.CodeSchema)
+
 describe("Problem.codes", () => {
   it("lists every built-in code once, each one the code Schema takes", () => {
     const codes = Array.map(Problem.codes, (c) => c.code)
@@ -32,8 +34,8 @@ describe("Problem.codes", () => {
   })
 
   it("takes a type's own codes only namespaced", () => {
-    expect(Schema.is(Problem.CodeSchema)("sequence/unbalanced-activation")).toBe(true)
-    expect(Schema.is(Problem.CodeSchema)("unbalanced-activation")).toBe(false)
+    expect(isCode("sequence/unbalanced-activation")).toBe(true)
+    expect(isCode("unbalanced-activation")).toBe(false)
   })
 })
 

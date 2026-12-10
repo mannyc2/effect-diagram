@@ -46,12 +46,14 @@ const filesUnder = (
     return Array.flatten(found)
   })
 
+const decodeExports = Schema.decodeEffect(Exports)
+
 const { exportsOf, pkgDir, root, sources } = await load(Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = path.join(appDir, "../..")
   const pkgDir = path.join(root, "packages/effect-diagram")
-  const pkg = yield* Schema.decodeEffect(Exports)(yield* fs.readFileString(path.join(pkgDir, "package.json")))
+  const pkg = yield* decodeExports(yield* fs.readFileString(path.join(pkgDir, "package.json")))
   return { exportsOf: pkg.exports, pkgDir, root, sources: yield* filesUnder(appDir, /\.tsx?$/) }
 }))
 const exactEntries = new Set<string>()
@@ -98,6 +100,8 @@ const MODEL_SDK =
 /** Model providers' API hosts. */
 const PROVIDER =
   /api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com|aiplatform\.googleapis\.com|api\.mistral\.ai|api\.cohere\.(ai|com)|api\.groq\.com|openrouter\.ai|bedrock-runtime/
+
+const decodeDependencies = Schema.decodeEffect(Dependencies)
 
 describe("the docs app's imports", () => {
   layer(BunServices.layer)((it) => {
@@ -156,7 +160,7 @@ describe("the docs app's imports", () => {
             bad.push(`${path.relative(root, file)} names a model provider's API`)
           }
         }
-        const deps = yield* Schema.decodeEffect(Dependencies)(
+        const deps = yield* decodeDependencies(
           yield* fs.readFileString(path.join(appDir, "package.json"))
         )
         for (const name of Record.keys({ ...deps.dependencies, ...deps.devDependencies })) {

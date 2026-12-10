@@ -30,9 +30,12 @@ const Fixed = Schema.fromJsonString(
     model: Schema.Struct({ edges: Schema.Array(Schema.Struct({ from: Schema.String, to: Schema.String })) })
   })
 )
+
+const decodeFixed = Schema.decodeEffect(Fixed)
+
 const fromTests = (text: string) =>
   Effect.map(
-    Schema.decodeEffect(Fixed)(text),
+    decodeFixed(text),
     (fixed) => Array.map(Array.filter(fixed.model.edges, (e) => e.from === "tests"), (e) => e.to)
   )
 

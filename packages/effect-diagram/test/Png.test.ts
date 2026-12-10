@@ -34,9 +34,10 @@ const scene = (width: number, height: number, marks: ReadonlyArray<Scene.Mark> =
 const handed = (scheme: "light" | "dark", look?: Look.Look) =>
   Effect.gen(function*() {
     const seen: Array<string> = []
-    const fake = Layer.succeed(Png.Rasterizer, {
-      rasterize: (svg) => Effect.sync(() => (seen.push(svg), new Uint8Array()))
-    })
+    const fake = Layer.succeed(
+      Png.Rasterizer,
+      Png.Rasterizer.of({ rasterize: (svg) => Effect.sync(() => (seen.push(svg), new Uint8Array())) })
+    )
     yield* Png.write(scene(200, 100), { scheme, look }).pipe(Effect.provide(fake))
     return seen[0] ?? ""
   })
@@ -81,9 +82,10 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
     Effect.gen(function*() {
       const back = (svg: string) => /<rect width="100%" height="100%"[^>]*\/>/.exec(svg)?.[0]
       const seen: Array<string> = []
-      const fake = Layer.succeed(Png.Rasterizer, {
-        rasterize: (svg) => Effect.sync(() => (seen.push(svg), new Uint8Array()))
-      })
+      const fake = Layer.succeed(
+        Png.Rasterizer,
+        Png.Rasterizer.of({ rasterize: (svg) => Effect.sync(() => (seen.push(svg), new Uint8Array())) })
+      )
       for (const background of ["transparent", "#123456", "canvas"]) {
         yield* Png.write(scene(200, 100), { background }).pipe(Effect.provide(fake))
       }
@@ -253,7 +255,7 @@ describe("Png sessions on other engines", () => {
       if (open === undefined) return yield* Effect.die("the rasterizer opens no sessions")
       const session = yield* open({ scale: 2, format: "rgba" })
       return yield* Effect.forEach(globalThis.Array.from({ length: n }, (_, i) => i), (i) =>
-        session.render(String.replace(busy, `x="10.3"`, `x="${10.3 + i}"`)), { concurrency: "unbounded" })
+        session.render(String.replace(busy, `x="10.3"`, `x="${10.3 + i}"`)), { concurrency: n })
     })).pipe(Effect.provide(engine))
 
   it.effect(

@@ -1,8 +1,9 @@
 /**
  * Tree view, part 2 of 4: the drawing, Schema-free. An entry a row, indented under its directory by the tree
  * engine's outline, with a guide from each directory down to its entries; directories bold, an entry of class
- * `highlight` tinted, notes muted in a column after the names, wrapped in the room. Icons are kept, not drawn (an
- * `omitted` note says so). One form, `rows`; a model's `layout` may turn it (LR draws a tidy tree).
+ * `highlight` on the accent's tint with its outline and guide in the accent, notes muted in a column after the names,
+ * wrapped in the room. Icons are kept, not drawn (an `omitted` note says so). One form, `rows`; a model's `layout`
+ * may turn it (LR draws a tidy tree).
  *
  * @since 1.0.0
  */
@@ -23,10 +24,13 @@ import type { TreeView } from "./model.ts"
 
 type Entry = TreeView["entries"][number]
 
-/** Directories bold, a highlighted entry tinted, under the author's rules. */
+/**
+ * Directories bold; a highlighted entry on the accent's tint, its outline and its guide in `accentLine`, the accent's
+ * colour for lines (3:1 on the tint and the canvas, light and dark). Under the author's rules.
+ */
 const [DIRECTORY, HIGHLIGHT]: readonly [Look.Style, Look.Style] = [{ weight: 600 }, {
   fill: "accentTint",
-  stroke: "accentTint"
+  stroke: "accentLine"
 }]
 const lit = (e: Entry) => String.split(e.class ?? "", /\s+/).includes("highlight")
 

@@ -19,7 +19,7 @@ export const Entry = /*#__PURE__*/ (() =>
     kind: M.optLit(["file", "directory"]),
     /** An icon name (`logos:react`); kept and written back, not drawn. */
     icon: M.str,
-    /** Class names for look rules; `highlight` tints the entry. */
+    /** Class names for look rules; `highlight` tints the entry and draws its lines in the accent. */
     class: M.str,
     /** Words drawn after the names, muted. */
     note: M.str

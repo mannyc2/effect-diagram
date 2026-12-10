@@ -13,7 +13,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import * as Engine from "../src/internal/drag/engine.ts"
+import * as Engine from "../../drag/src/internal/drag/engine.ts"
 import docs from "./corpus/xychart-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 

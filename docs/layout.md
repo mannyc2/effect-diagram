@@ -9,12 +9,14 @@ add a violation, and fix one when you touch it.
 
 ## Where does this code go?
 
-1. **A public module**, something a user imports: `src/<PascalCase>.ts`, reached as `effect-diagram/<Name>`.
-2. **Its implementation**, which no one outside the package imports: `src/internal/<domain>/<camelCase>.ts`, in the
-   folder of the group that owns it (the table under LAY-02).
-3. **A built-in diagram type**: `src/types/<folder>/` (its model, layout, draw and Mermaid modules).
-4. **Effect UI views**: `src/ui/`, the only folder that imports `effect/ui`.
-5. **Test helpers that users run against their own types**: `src/testing/`.
+1. **A public module**, something a user imports: `packages/<group>/src/<PascalCase>.ts`, in the package of the group
+   that owns it (the table under LAY-02), reached as `@effect-diagram/<group>/<Name>` and, through the umbrella, as
+   `effect-diagram/<Name>`.
+2. **Its implementation**, which no one outside the package imports:
+   `packages/<group>/src/internal/<domain>/<camelCase>.ts`.
+3. **A built-in diagram type**: `packages/types/src/types/<folder>/` (its model, layout, draw and Mermaid modules).
+4. **Effect UI views**: `packages/board/src/ui/`, the only folder that imports `effect/ui`.
+5. **Test helpers that users run against their own types**: `packages/testing/src/testing/`.
 6. **Platform code** (files, processes, the network, Bun): `packages/effect-diagram-cli`, never the library.
 7. **A new package**: only if it passes LAY-01.
 
@@ -25,11 +27,12 @@ patches and pointers, a line-grammar reader and writer, D3-style scales, text me
 layout, rendering, animation, a drag engine. A package that exists only to hold code that another package needs is not
 one: generic `utils`, `helpers`, `shared`, `common` or `misc` packages and folders are forbidden.
 
-Today there is one library package (`packages/effect-diagram`) and the command (`packages/effect-diagram-cli`). The
-groups below become packages (`@effect-diagram/*`, with `effect-diagram` kept as a thin package that re-exports them)
-only once LAY-02 holds inside the one package, so the split moves files and changes no imports (plan phase 6).
+Each group below is a package, `packages/<group>`, published as `@effect-diagram/<group>` (plan phase 6, once LAY-02
+held inside the one package, so the split moved files and changed no behaviour). `effect-diagram`
+(`packages/effect-diagram`) is a thin package that re-exports them at the paths they had when the library was one
+package, and the command is `packages/effect-diagram-cli`.
 
-**Held by:** review, until the split.
+**Held by:** review; the layers test holds each package's package.json to the packages its code imports.
 
 ## LAY-02: The layers
 
@@ -69,16 +72,17 @@ The layers test lists today's violations (its `KNOWN` table), each with the plan
 into another group's internal modules (LAY-05): `ui/testing.ts` (board) makes its board with `Board.makeRecorded`, as
 `TestSession` does, so no import goes to a group the table doesn't allow.
 
-**Held by:** `packages/effect-diagram/test/architecture/layers.test.ts`, which assigns every file under `src/` to one
-group, fails on a file it can't place, and fails on an import its group's row doesn't allow but for the ones it
-lists. It also fails on a listed violation that no longer occurs, so the list only shrinks.
+**Held by:** `packages/effect-diagram/test/architecture/layers.test.ts`, which fails on a file under a group's `src/`
+that its table places in another group, or in none, and on an import its group's row doesn't allow but for the ones
+it lists. It also fails on a listed violation that no longer occurs, so the list only shrinks.
 
 ## LAY-03: Exports and barrels
 
-- The package's `exports` map gives one entry per public module (`./Diagram`, `./types/flowchart`, ...) and MUST block
-  `./internal/*` with `null`.
-- `src/index.ts` MUST hold only `export * as Name from "./Name.ts"` lines and comments: no flat `export *`, no code. It
-  is for documentation and quick scripts; library code and pages import by path.
+- Each package's `exports` map gives one entry per public module (`./Diagram`, `./types/flowchart`, ...), at the
+  subpath it had in the one package, and MUST block `./internal/*` with `null`. The umbrella's map keeps every path,
+  each a module that only re-exports the group's entry.
+- The umbrella's `src/index.ts` MUST hold only `export * as Name from "./Name.ts"` lines and comments: no flat
+  `export *`, no code. It is for documentation and quick scripts; library code and pages import by path.
 - No other `index.ts` barrels, except `src/testing/index.ts` and the per-type entry points the exports map names.
 - `sideEffects: false` stays set. A module MUST have no effect when imported: nothing registers, nothing runs.
 
@@ -156,7 +160,7 @@ a time in 5e.3 to 5e.8, layer 5 in 5f, then the bench, the docs app and the test
 - Only `src/ui/` imports `effect/ui`.
 
 **Held by:** `bench/gates/pure.ts`; oxlint's `no-restricted-imports` and `no-restricted-globals` overrides for
-`packages/effect-diagram/src/**` (today).
+every library package's `src/**`.
 
 ## Exceptions
 

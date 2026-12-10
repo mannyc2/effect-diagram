@@ -3,7 +3,11 @@
  * `./x.ts` imports the declarations keep rewritten to `./x.js`, as tsc does in the JavaScript (today's
  * scripts/rewrite-dts.ts).
  *
- *   bun bench/build.ts [effect-diagram]     (default: every package with a build config)
+ *   bun bench/build.ts [name...]     (default: every package with a build config)
+ *
+ * A name is a package's, or its folder's. Packages build in dependency order, since each compiles against the
+ * declarations of those it imports, and a named package's dependencies in the workspace that have no dist/ yet build
+ * first.
  */
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
@@ -17,7 +21,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Host from "./lib/host.ts"
 import { codeOf } from "./lib/proc.ts"
-import { type Package, packages, ROOT } from "./lib/workspace.ts"
+import { dependenciesOf, type Package, packages, ROOT } from "./lib/workspace.ts"
 
 /** Packages named on the command line that have no build config. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
@@ -64,20 +68,31 @@ const buildOne = Effect.fnUntraced(function*(pkg: Package) {
   yield* Console.log(`${pkg.name}: dist built (${count} files, ${Number.sumAll(rewritten)} declarations rewritten)`)
 })
 
+/** Whether a package is the one a command-line name means: its own name, or its folder's. */
+const isNamed = (pkg: Package, name: string): boolean =>
+  pkg.name === name || String.endsWith(pkg.dir, `/packages/${name}`)
+
 Host.main(Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const asked = Array.drop(process.argv, 2)
-  const chosen = yield* Effect.filter(
-    yield* packages(),
-    (pkg) =>
-      asked.length === 0 || Array.contains(asked, pkg.name)
-        ? fs.exists(path.join(pkg.dir, "tsconfig.build.json"))
-        : Effect.succeed(false),
-    { concurrency: 1 }
-  )
+  // In dependency order: a package compiles against the declarations of the packages it imports.
+  const all = yield* packages()
+  const buildable = yield* Effect.filter(all, (pkg) => fs.exists(path.join(pkg.dir, "tsconfig.build.json")), {
+    concurrency: 1
+  })
+  const chosen = Array.filter(buildable, (pkg) => asked.length === 0 || Array.some(asked, (name) => isNamed(pkg, name)))
   if (asked.length > 0 && chosen.length !== asked.length) {
-    const missing = Array.filter(asked, (name) => !Array.some(chosen, (pkg) => pkg.name === name))
+    const missing = Array.filter(asked, (name) => !Array.some(chosen, (pkg) => isNamed(pkg, name)))
     return yield* new NoBuildConfig({ names: Array.join(missing, ", ") })
   }
-  yield* Effect.forEach(chosen, buildOne, { concurrency: 1, discard: true })
+  // A named package's dependencies in the workspace, all the way down, that have no dist/ yet build before it.
+  const below = (pkg: Package): ReadonlyArray<Package> =>
+    Array.flatMap(dependenciesOf(pkg, buildable), (dep) => Array.append(below(dep), dep))
+  const unbuilt = yield* Effect.filter(
+    Array.flatMap(chosen, below),
+    (pkg) => Effect.map(fs.exists(path.join(pkg.dir, "dist")), (built) => !built),
+    { concurrency: 1 }
+  )
+  const wanted = Array.filter(buildable, (pkg) => Array.some([...unbuilt, ...chosen], (p) => p.name === pkg.name))
+  yield* Effect.forEach(wanted, buildOne, { concurrency: 1, discard: true })
 }))

@@ -20,7 +20,7 @@ export const FAMILIES = {
   info: ["info"]
 } as const satisfies Record<string, ReadonlyArray<string>>
 
-/** Canonical diagram type folder name under `packages/effect-diagram/src/types/`. */
+/** Canonical diagram type folder name under `packages/types/src/types/`. */
 export const typeFolder = (type: string): string => (type === "quadrantChart" ? "quadrant" : type.toLowerCase())
 
 /** The built-in type names, sorted. */

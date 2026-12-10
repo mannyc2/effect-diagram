@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { placed } from "../src/internal/scene/space.ts"
+import { placed } from "../../scene/src/internal/scene/space.ts"
 
 const rect = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
   _tag: "Rect",

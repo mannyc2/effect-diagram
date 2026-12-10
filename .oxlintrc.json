@@ -63,12 +63,28 @@
     "effecttsgo/schema-sync": "error",
     "typescript/unbound-method": "error",
     "typescript/no-base-to-string": "error",
-    // Layout.Settings is a plain interface; its schema shares the name, which this rule takes for a class. The path
-    // is from the package, the type checker's project. A `Settings | undefined` is not allowed: spread a `Settings`
-    // (`m.layout ?? {}`).
+    // Layout.Settings and Text.Font are plain interfaces; each one's schema shares its name, which this rule takes for
+    // a class. A path is from the type checker's project, the linted file's (a package, the tests, or the docs app),
+    // so a file is listed once for each project that may spread its type. A `Settings | undefined` is not allowed:
+    // spread a `Settings` (`m.layout ?? {}`).
     "typescript/no-misused-spread": [
       "error",
-      { "allow": [{ "from": "file", "name": "Settings", "path": "src/internal/layout/layoutTypes.ts" }] }
+      {
+        "allow": [
+          { "from": "file", "name": "Settings", "path": "packages/layout/src/internal/layout/layoutTypes.ts" },
+          { "from": "file", "name": "Settings", "path": "../../packages/layout/src/internal/layout/layoutTypes.ts" },
+          { "from": "file", "name": "Settings", "path": "../packages/layout/src/internal/layout/layoutTypes.ts" },
+          { "from": "file", "name": "Settings", "path": "../layout/src/internal/layout/layoutTypes.ts" },
+          { "from": "file", "name": "Settings", "path": "../../layout/src/internal/layout/layoutTypes.ts" },
+          { "from": "file", "name": "Settings", "path": "src/internal/layout/layoutTypes.ts" },
+          { "from": "file", "name": "Font", "path": "packages/text/src/Text.ts" },
+          { "from": "file", "name": "Font", "path": "../../packages/text/src/Text.ts" },
+          { "from": "file", "name": "Font", "path": "../packages/text/src/Text.ts" },
+          { "from": "file", "name": "Font", "path": "../text/src/Text.ts" },
+          { "from": "file", "name": "Font", "path": "../../text/src/Text.ts" },
+          { "from": "file", "name": "Font", "path": "src/Text.ts" }
+        ]
+      }
     ],
     "typescript/no-meaningless-void-operator": "error",
     "typescript/restrict-template-expressions": "error",
@@ -118,7 +134,9 @@
     {
       // The library: no platform code (the bins hold it), and Effect UI only in src/ui (the next override), the
       // boundary the second package gave before Effect 4.2.0 shipped Effect UI inside effect.
-      "files": ["packages/effect-diagram/src/**"],
+      "files": [
+        "packages/{doc,grammar,scale,text,scene,layout,render,motion,core,types,drag,board,agent,cli,testing,effect-diagram}/src/**"
+      ],
       "rules": {
         "max-lines-per-function": ["error", { "max": 200 }],
         "complexity": ["error", { "max": 20 }],
@@ -145,7 +163,7 @@
               },
               {
                 "group": ["effect/ui", "effect/ui/*"],
-                "message": "Only packages/effect-diagram/src/ui imports Effect UI (the effect-diagram/ui entries)."
+                "message": "Only packages/board/src/ui imports Effect UI (the effect-diagram/ui entries)."
               },
               {
                 "group": ["@effect/ui", "@effect/ui/*"],
@@ -158,7 +176,7 @@
     },
     {
       // The views: the same restrictions, less the effect/ui one (an override's rule replaces the one above).
-      "files": ["packages/effect-diagram/src/ui/**"],
+      "files": ["packages/{board,effect-diagram}/src/ui/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -196,7 +214,26 @@
             ],
             "patterns": [
               {
-                "group": ["effect-diagram/internal", "effect-diagram/internal/*", "**/packages/effect-diagram/**"],
+                "group": [
+                  "effect-diagram/internal",
+                  "effect-diagram/internal/*",
+                  "**/packages/effect-diagram/**",
+                  "**/packages/doc/**",
+                  "**/packages/grammar/**",
+                  "**/packages/scale/**",
+                  "**/packages/text/**",
+                  "**/packages/scene/**",
+                  "**/packages/layout/**",
+                  "**/packages/render/**",
+                  "**/packages/motion/**",
+                  "**/packages/drag/**",
+                  "**/packages/core/**",
+                  "**/packages/types/**",
+                  "**/packages/board/**",
+                  "**/packages/agent/**",
+                  "**/packages/cli/**",
+                  "**/packages/testing/**"
+                ],
                 "message": "The docs use the public API only: effect-diagram/<entry>, never its internals or files."
               }
             ]
@@ -213,10 +250,10 @@
         "bench/test/**/*.ts",
         "packages/*/test/**/*.ts",
         "apps/docs/test/**/*.ts",
-        "packages/effect-diagram/src/testing/**",
-        "packages/effect-diagram/src/internal/testing/**",
-        "packages/effect-diagram/src/DragTesting.ts",
-        "packages/effect-diagram/src/ui/testing.ts"
+        "packages/{testing,effect-diagram}/src/testing/**",
+        "packages/testing/src/internal/testing/**",
+        "packages/{drag,effect-diagram}/src/DragTesting.ts",
+        "packages/{board,effect-diagram}/src/ui/testing.ts"
       ],
       "rules": {
         "no-restricted-properties": [

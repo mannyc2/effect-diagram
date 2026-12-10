@@ -1,44 +1,4 @@
 /**
- * Packet, part 1 of 4: the model Schema. A header's fields in order from bit 0, each a label and a width in bits, so
- * a field's place is wherever the fields before it end and no field can leave a gap or overlap another. Fields are
- * drawn in rows of `bitsPerRow` bits; one wider than the rest of its row goes on into the next, as RFCs draw them.
- *
- * Portions ported from Pele 1.13.0 (src/diagrams/packet/model.ts), Copyright (c) 2026 kepano, MIT License; the
- * licence's text is in test/corpus/LICENSE-pele.
- *
- * @since 1.0.0
+ * `effect-diagram/types/packet/model` is `@effect-diagram/types/types/packet/model`, re-exported at its old path.
  */
-import * as Array from "effect/Array"
-import * as Number from "effect/Number"
-import * as Schema from "effect/Schema"
-import * as M from "../../kit/Model.ts"
-import * as Part from "../../Part.ts"
-
-/** The most rows a packet takes: a drawing longer than that can't be shown. */
-export const MAX_ROWS = 10_000
-
-export const Field = /*#__PURE__*/ (() =>
-  M.struct({
-    id: Part.Id,
-    label: M.text("What the field holds, such as Source Port"),
-    bits: M.intRange(1, 1_000_000, "How many bits it takes, from where the field before it ends")
-  }, ["PacketField", "One field of the header, in order from bit 0"]))()
-
-const rowLimit = /*#__PURE__*/ Schema.makeFilter((
-  m: { readonly fields: ReadonlyArray<{ readonly bits: number }>; readonly bitsPerRow?: number }
-) =>
-  Number.sumAll(Array.map(m.fields, (f) => f.bits)) <= MAX_ROWS * (m.bitsPerRow ?? 32) ||
-  `the packet takes more than ${MAX_ROWS} rows: make rows wider, or split it in two`
-)
-
-const _Model = /*#__PURE__*/ (() =>
-  M.model({
-    fields: Part.collection(Field, { role: "node", label: "label", order: true }),
-    bitsPerRow: M.optInt(1, 4096, "How many bits a row holds; 32 when absent"),
-    bitWidth: M.px(1, 1024, "The most a bit is drawn wide, in px; 32 when absent. A narrower room draws it narrower"),
-    showBits: M.optBool("Whether bit numbers are written; they are when absent"),
-    bitOrder: M.optLit(["ascending", "descending"], "Whether a row's first bit is at its left or right")
-  }, { identifier: "Packet", title: "Packet" }).check(rowLimit))()
-
-export interface Packet extends M.Of<typeof _Model> {}
-export const Model: Schema.Codec<Packet, unknown> = _Model
+export * from "@effect-diagram/types/types/packet/model"

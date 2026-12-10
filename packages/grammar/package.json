@@ -1,0 +1,49 @@
+{
+  "name": "@effect-diagram/grammar",
+  "version": "0.1.0-beta.0",
+  "description": "Line grammars in Effect: one table gives the reader and the indented writer, with blocks, front matter and problems that point at the text.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/grammar"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "grammar",
+    "parser",
+    "dsl"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Grammar": {
+      "@effect-diagram/source": "./src/Grammar.ts",
+      "types": "./dist/Grammar.d.ts",
+      "default": "./dist/Grammar.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/grammar"
+  },
+  "dependencies": {
+    "@effect-diagram/doc": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

@@ -42,7 +42,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { listsOf } from "../src/internal/run/pipeline.ts"
+import { listsOf } from "../../core/src/internal/run/pipeline.ts"
 import * as Chart from "../src/kit/Chart.ts"
 
 /** A module under src/types, by its folder and file. */

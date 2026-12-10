@@ -11,7 +11,7 @@ import * as Path from "effect/Path"
 import { files } from "./host.ts"
 
 /** The default face's regular weight, which the package ships beside its source. */
-const regular = Effect.map(Path.Path, (path) => path.join(import.meta.dirname, "../fonts/geist-400.ttf"))
+const regular = Effect.map(Path.Path, (path) => path.join(import.meta.dirname, "../../render/fonts/geist-400.ttf"))
 const font = (family: string): Text.Font => ({ family, size: 14 })
 const fonts = (paths: Record<string, string>) =>
   Effect.provide(Effect.service(Text.Fonts), Layer.provide(FontFiles.layer(paths), files))

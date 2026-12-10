@@ -15,8 +15,8 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import * as Lines from "../src/internal/formats/lines.ts"
-import * as Json from "../src/internal/run/prefix.ts"
+import * as Json from "../../core/src/internal/run/prefix.ts"
+import * as Lines from "../../doc/src/internal/formats/lines.ts"
 import { example, fields, type Model, options, Toy } from "./toy.ts"
 
 const FORMATS: ReadonlyArray<Data.Format> = ["json", "json5", "jsonc", "yaml", "toml", "lines"]

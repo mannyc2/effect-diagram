@@ -17,7 +17,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import * as Json from "../src/internal/run/prefix.ts"
+import * as Json from "../../core/src/internal/run/prefix.ts"
 import { example, type Model, Model as ToyModel, options, Toy } from "./toy.ts"
 
 /** Units a slow drawing counts before its scene: several slices. */

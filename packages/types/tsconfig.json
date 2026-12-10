@@ -1,0 +1,5 @@
+{
+  // @effect-diagram/types's source: no platform types (the command's package holds the platform code).
+  "extends": "../../tsconfig.base.json",
+  "include": ["src"]
+}

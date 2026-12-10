@@ -12,12 +12,14 @@
  *   yardstick  bun bench/measure.ts with probes/rewrite.ts: layout (time, allocMB, worst), typeDraw, firstDraw and
  *              firstBoard (bun and node), hot and parse, the motion frame; `types` (tsc's time) is unheld
  *   drag       bun bench/measure.ts with probes/drag-algebra.ts on a chain of 100 nodes (drag, heap) and 500 (drag)
- *   behind     bun bench/behind.ts on a line's end at 100 and 500 nodes: drag.behind
+ *   behind     bun --conditions=@effect-diagram/source bench/behind.ts on a line's end at 100 and 500 nodes:
+ *              drag.behind
  *   character  apps/docs/scripts/frame.ts: what a frame of the docs character costs to compute, its median and 95th
  *              percentile over every frame of every tour: character.frame
  *   audit      bun bench/audit/audit.ts over all 33 types' corpus at 390, 768 and 1440 px, in Chrome: the width and
  *              looks rows (skipped when Chrome is not found)
- *   hydration  bun bench/hydration.ts: the board's hydration state (server.test.ts holds it in ready's tests)
+ *   hydration  bun --conditions=@effect-diagram/source bench/hydration.ts: the board's hydration state
+ *              (server.test.ts holds it in ready's tests)
  *
  * How a row is judged (PLAN.md "Targets" and bench/budgets.json's note): a time budget is a quiet measurement, so a
  * run on the shared Mac passes at the row's `ratio` times it (2 where the row names none); a frame's limit (the worst

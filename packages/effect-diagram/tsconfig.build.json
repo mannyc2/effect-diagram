@@ -1,12 +1,14 @@
 {
-  // dist/: JavaScript and declarations, `./x.ts` imports rewritten to `./x.js` (bench/build.ts fixes the .d.ts).
+  // dist/: JavaScript and declarations, `./x.ts` imports rewritten to `./x.js` (bench/build.ts fixes the .d.ts). The
+  // packages it imports resolve to their built declarations, not their source: bench/build.ts builds them first.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
     "rootDir": "src",
     "outDir": "dist",
     "declaration": true,
-    "rewriteRelativeImportExtensions": true
+    "rewriteRelativeImportExtensions": true,
+    "customConditions": []
   },
   "include": ["src"]
 }

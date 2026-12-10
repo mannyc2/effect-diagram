@@ -10,7 +10,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import * as Keys from "../src/internal/model/keys.ts"
+import * as Keys from "../../doc/src/internal/model/keys.ts"
 import { example, Toy } from "./toy.ts"
 
 /** A native `Date` at `ms`, as a model may hold one. */

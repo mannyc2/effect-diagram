@@ -3,16 +3,21 @@
  *
  *   bun bench/gates/packed.ts [--local] [--keep] [--tarball <file.tgz>]...
  *
- * 1. `bun pm pack` (its prepack builds dist/), or the `--tarball` given for it (`<name>-<version>.tgz`), and the
- *    tarball's file list against packages/<name>/etc/files.txt (`--local` rewrites the list after an intended change).
+ * 1. Every package built once, in dependency order (bench/build.ts), and packed by `bun pm pack`, each into a folder
+ *    of its own, since two names can give one file name (`@effect-diagram/cli` and `effect-diagram-cli` both pack to
+ *    `effect-diagram-cli-<version>.tgz`); or the `--tarball`s given, each known by the package.json inside it. Each
+ *    tarball's file list is held to packages/<folder>/etc/files.txt (`--local` rewrites the list after an intended
+ *    change).
  * 2. A scratch consumer installs the tarball with Effect at the dev version, and the tarballs of the workspace's
- *    packages it depends on (as a release publishes them together), and bun imports every entry; the bin runs there
- *    with nothing else installed (a bare `bunx`), and a PNG names the optional peer it needs.
+ *    packages it depends on, all the way down (as a release publishes them together), and bun imports every entry;
+ *    the bin runs there with nothing else installed (a bare `bunx`), and a PNG names the optional peer it needs.
  * 3. TypeScript 7, the TypeScript effect-diagram supports for its consumers (the user's ruling), type-checks the
  *    installed package three ways, with skipLibCheck false: bundler resolution and nodenext, each over every entry
  *    with DOM (the views, `./ui` and `./ui/testing`, as soon as step 12 makes them); and the core entries without
  *    DOM (lib ES2023 only; only errors in the package's own declarations count, since Effect's declarations are not
  *    ours to hold to that).
+ * 4. Then the optional peers of the package and of those it depends on, at the dev versions, join the consumer: bun
+ *    imports every entry again, and the bin draws a PNG.
  */
 import * as Array from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
@@ -28,7 +33,7 @@ import { hasFlag } from "../lib/cli.ts"
 import * as Host from "../lib/host.ts"
 import * as Json from "../lib/json.ts"
 import * as Proc from "../lib/proc.ts"
-import { entries, type Entry, finish, type Package, packages, ROOT } from "../lib/workspace.ts"
+import { dependenciesOf, entries, type Entry, finish, type Package, packages, ROOT } from "../lib/workspace.ts"
 
 /** What one package's checks found: its failures, and the notes the summary prints. */
 interface Found {
@@ -46,9 +51,29 @@ const run = (cmd: Array.NonEmptyReadonlyArray<string>, cwd: string) =>
 /** The views' entries: DOM code on Effect UI, left out of the no-DOM check. */
 const isView = (subpath: string): boolean => subpath === "./ui" || String.startsWith(subpath, "./ui/")
 
-/** The Effect version the workspace develops against (the root package.json's devDependencies). */
-const Root = Schema.fromJsonString(Schema.Struct({ devDependencies: Schema.Struct({ effect: Schema.String }) }))
+/** The versions the workspace develops against: the root package.json's devDependencies (Effect, the peers). */
+const Root = Schema.fromJsonString(Schema.Struct({ devDependencies: Schema.Record(Schema.String, Schema.String) }))
 const decodeRoot = Schema.decodeEffect(Root)
+
+/** The name a tarball's package.json gives it. */
+const Manifest = Schema.fromJsonString(Schema.Struct({ name: Schema.String }))
+const decodeManifest = Schema.decodeEffect(Manifest)
+
+/** The packages of the workspace a package depends on, all the way down, in dependency order. */
+const closureOf = (pkg: Package, all: ReadonlyArray<Package>): ReadonlyArray<Package> => {
+  const below = (p: Package): ReadonlyArray<Package> =>
+    Array.flatMap(dependenciesOf(p, all), (dep) => Array.append(below(dep), dep))
+  const names = Array.map(below(pkg), (p) => p.name)
+  return Array.filter(all, (p) => Array.contains(names, p.name))
+}
+
+/** The optional peers of some packages, each `name@version` at the version the workspace develops against. */
+const optionalPeers = (of: ReadonlyArray<Package>, versions: Readonly<Record<string, string>>) =>
+  Array.dedupe(Array.flatMap(of, (pkg) =>
+    Array.flatMap(
+      Record.keys((pkg.json.peerDependenciesMeta ?? {}) as Record<string, unknown>),
+      (name) => Option.match(Record.get(versions, name), { onNone: () => [], onSome: (v) => [`${name}@${v}`] })
+    )))
 
 /** A scratch folder, deleted with the scope unless --keep asks to keep it (it says where it is). */
 const scratch = (prefix: string, keep: boolean) =>
@@ -60,7 +85,7 @@ const scratch = (prefix: string, keep: boolean) =>
     )
   })
 
-/** 1. The tarball's file list, against packages/<name>/etc/files.txt (rewritten with --local). */
+/** 1. The tarball's file list, against packages/<folder>/etc/files.txt (rewritten with --local). */
 const fileList = Effect.fnUntraced(function*(pkg: Package, tgz: string, work: string, local: boolean, found: Found) {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const listed = Array.sort(
@@ -77,8 +102,10 @@ const fileList = Effect.fnUntraced(function*(pkg: Package, tgz: string, work: st
   const want = (yield* fs.exists(listFile))
     ? Array.filter(String.split(yield* fs.readFileString(listFile), "\n"), String.isNonEmpty)
     : []
-  if (local) yield* fs.writeFileString(listFile, `${Array.join(listed, "\n")}\n`)
-  else if (Array.join(listed, "\n") !== Array.join(want, "\n")) {
+  if (local) {
+    yield* fs.makeDirectory(path.dirname(listFile), { recursive: true })
+    yield* fs.writeFileString(listFile, `${Array.join(listed, "\n")}\n`)
+  } else if (Array.join(listed, "\n") !== Array.join(want, "\n")) {
     const added = Array.filter(listed, (f) => !Array.contains(want, f))
     const gone = Array.filter(want, (f) => !Array.contains(listed, f))
     found.failures.push(
@@ -92,8 +119,8 @@ const fileList = Effect.fnUntraced(function*(pkg: Package, tgz: string, work: st
 })
 
 /**
- * 2b. The bin with nothing but the package and its peer `effect` (a bare `bunx effect-diagram`): it runs and serves
- * every type, and a PNG, whose rasterizer is the optional peer this consumer lacks, fails naming it.
+ * 2b. The bin with nothing but the package, those it depends on and their peer `effect` (a bare `bunx effect-diagram`):
+ * it runs and serves every type, and a PNG, whose rasterizer is the optional peer this consumer lacks, fails naming it.
  */
 const bins = Effect.fnUntraced(function*(pkg: Package, consumer: string, found: Found) {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
@@ -116,6 +143,21 @@ const bins = Effect.fnUntraced(function*(pkg: Package, consumer: string, found: 
     } else {found.notes.push(
         `${pkg.name}: \`${name}\` runs with only effect installed (${count} types; no PNG names resvg)`
       )}
+  }
+})
+
+/** 4b. The bin once the optional peers are installed: a PNG is drawn, with the faces its package ships. */
+const binsWithPeers = Effect.fnUntraced(function*(pkg: Package, consumer: string, found: Found) {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  for (const name of Record.keys((pkg.json.bin ?? {}) as Record<string, string>)) {
+    const bin = path.join(consumer, "node_modules/.bin", name)
+    const out = path.join(consumer, "b.png")
+    const drawn = yield* run([bin, "draw", "a.mmd", "--png", out], consumer)
+    const bytes = (yield* fs.exists(out)) ? yield* fs.readFile(out) : new Uint8Array()
+    // A PNG's signature: 0x89, then "PNG".
+    if (drawn.code !== 0 || bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) {
+      found.failures.push(`${pkg.name}: \`${name} draw --png\` with the optional peers drew no PNG\n${drawn.text}`)
+    } else found.notes.push(`${pkg.name}: \`${name} draw --png\` with the optional peers draws ${bytes.length} B`)
   }
 })
 
@@ -204,29 +246,51 @@ const typeChecks = Effect.fnUntraced(
   }
 )
 
+/** 2a. bun imports every entry of the installed package, and says how many names each has. */
+const imports = Effect.fnUntraced(
+  function*(pkg: Package, consumer: string, quoted: ReadonlyArray<string>, found: Found, how: string) {
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    yield* fs.writeFileString(
+      path.join(consumer, "imports.ts"),
+      `const names: Record<string, number> = {}\n${
+        Array.join(Array.map(quoted, (s) => `names[${s}] = Object.keys(await import(${s})).length`), "\n")
+      }\nconsole.log(JSON.stringify(names))\n`
+    )
+    const imported = yield* run([process.execPath, "imports.ts"], consumer)
+    if (imported.code !== 0) {
+      found.failures.push(`${pkg.name}: bun could not import every entry ${how}\n${imported.text}`)
+    } else {
+      const last = Option.getOrElse(Array.last(String.split(imported.text, "\n")), () => "")
+      found.notes.push(`${pkg.name}: bun imports ${quoted.length} entries ${how} (names per entry ${last})`)
+    }
+  }
+)
+
 /** 2. A consumer installs the package, with the workspace's packages it depends on from their tarballs. */
 const consume = Effect.fnUntraced(function*(
   pkg: Package,
   tgz: string,
   work: string,
   tarballs: ReadonlyMap<string, string>,
-  effectVersion: string,
+  closure: ReadonlyArray<Package>,
+  versions: Readonly<Record<string, string>>,
   found: Found
 ) {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const consumer = path.join(work, "consumer")
   yield* fs.makeDirectory(consumer)
-  const siblings = Array.flatMap(Record.keys((pkg.json.dependencies ?? {}) as Record<string, string>), (name) => {
-    const file = tarballs.get(name)
-    return file === undefined ? [] : [[name, file] as const]
+  const siblings = Array.flatMap(closure, (dep) => {
+    const file = tarballs.get(dep.name)
+    return file === undefined ? [] : [[dep.name, file] as const]
   })
   const overrides = Record.fromEntries(Array.map(siblings, ([name, file]) => [name, `file:${file}`] as const))
   yield* fs.writeFileString(
     path.join(consumer, "package.json"),
     `${yield* Json.line({ name: "consumer", private: true, type: "module", overrides })}\n`
   )
+  const effect = Option.getOrElse(Record.get(versions, "effect"), () => "latest")
   const added = yield* run(
-    [process.execPath, "add", "--silent", tgz, ...Array.map(siblings, ([, file]) => file), `effect@${effectVersion}`],
+    [process.execPath, "add", "--silent", tgz, ...Array.map(siblings, ([, file]) => file), `effect@${effect}`],
     consumer
   )
   if (added.code !== 0) {
@@ -239,21 +303,66 @@ const consume = Effect.fnUntraced(function*(
     (entry) => entry.subpath === "." ? pkg.name : `${pkg.name}/${String.slice(entry.subpath, 2)}`
   )
   const quoted = yield* Effect.forEach(specifiers, (s) => Json.line(s), { concurrency: 1 })
-  yield* fs.writeFileString(
-    path.join(consumer, "imports.ts"),
-    `const names: Record<string, number> = {}\n${
-      Array.join(Array.map(quoted, (s) => `names[${s}] = Object.keys(await import(${s})).length`), "\n")
-    }\nconsole.log(JSON.stringify(names))\n`
-  )
-  const imported = yield* run([process.execPath, "imports.ts"], consumer)
-  if (imported.code !== 0) found.failures.push(`${pkg.name}: bun could not import every entry\n${imported.text}`)
-  else if (specifiers.length > 0) {
-    const last = Option.getOrElse(Array.last(String.split(imported.text, "\n")), () => "")
-    found.notes.push(`${pkg.name}: bun imports ${specifiers.length} entries (names per entry ${last})`)
-  }
+  if (specifiers.length > 0) yield* imports(pkg, consumer, quoted, found, "")
   yield* bins(pkg, consumer, found)
   // A package with no entries (the command's) has none to type-check.
   if (specifiers.length > 0) yield* typeChecks(pkg, consumer, own, quoted, found)
+  // 4. The optional peers of the package and of those it depends on.
+  const peers = optionalPeers([...closure, pkg], versions)
+  if (peers.length === 0) return
+  const peered = yield* run([process.execPath, "add", "--silent", ...peers], consumer)
+  if (peered.code !== 0) {
+    found.failures.push(`${pkg.name}: the consumer could not add ${Array.join(peers, ", ")}\n${peered.text}`)
+    return
+  }
+  if (specifiers.length > 0) yield* imports(pkg, consumer, quoted, found, `with ${Array.join(peers, ", ")}`)
+  yield* binsWithPeers(pkg, consumer, found)
+})
+
+/** The tarball of each package: packed here, or among those given, known by the package.json inside each. */
+const tarballsOf = Effect.fnUntraced(function*(
+  published: ReadonlyArray<Package>,
+  given: ReadonlyArray<string>,
+  packs: string,
+  found: Found
+) {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const tarballs = new Map<string, string>()
+  if (given.length > 0) {
+    for (const file of given) {
+      const inside = yield* run(["tar", "-xOzf", file, "package/package.json"], packs)
+      const manifest = yield* Effect.option(decodeManifest(inside.text))
+      if (inside.code !== 0 || Option.isNone(manifest)) found.failures.push(`${file}: no package.json inside`)
+      else tarballs.set(manifest.value.name, file)
+    }
+    for (const pkg of published) if (!tarballs.has(pkg.name)) found.failures.push(`${pkg.name}: no --tarball for it`)
+    return tarballs
+  }
+  // Built once, in dependency order, then packed with the build left out of each pack.
+  const built = yield* run([process.execPath, path.join(ROOT, "bench/build.ts")], ROOT)
+  if (built.code !== 0) {
+    found.failures.push(`the build failed\n${built.text}`)
+    return tarballs
+  }
+  for (const pkg of published) {
+    const destination = path.join(packs, path.basename(pkg.dir))
+    yield* fs.makeDirectory(destination, { recursive: true })
+    const packed = yield* run(
+      [process.execPath, "pm", "pack", "--ignore-scripts", "--destination", destination, "--quiet"],
+      pkg.dir
+    )
+    const tarball = Array.last(
+      Array.filter(Array.map(String.split(packed.text, "\n"), String.trim), String.endsWith(".tgz"))
+    )
+    if (packed.code !== 0 || Option.isNone(tarball)) found.failures.push(`${pkg.name}: no tarball\n${packed.text}`)
+    else {
+      tarballs.set(
+        pkg.name,
+        path.isAbsolute(tarball.value) ? tarball.value : path.join(destination, path.basename(tarball.value))
+      )
+    }
+  }
+  return tarballs
 })
 
 Host.main(Effect.gen(function*() {
@@ -264,35 +373,20 @@ Host.main(Effect.gen(function*() {
   const argv = Array.drop(process.argv, 2)
   const given = Array.flatMap(argv, (arg, at) => (argv[at - 1] === "--tarball" ? [path.resolve(arg)] : []))
   const root = yield* decodeRoot(yield* fs.readFileString(path.join(ROOT, "package.json")))
-  const published = Array.filter(yield* packages(), (p) => p.json.private !== true)
+  const all = yield* packages()
+  const published = Array.filter(all, (p) => p.json.private !== true)
   const found: Found = { failures: [], notes: [] }
   yield* Effect.scoped(Effect.gen(function*() {
     const packs = yield* scratch("ed-packs-", keep)
     // 1. Every tarball first, since a package's consumer installs those of the packages it depends on.
-    const tarballs = new Map<string, string>()
-    for (const pkg of published) {
-      const named = `${pkg.name}-${pkg.json.version}.tgz`
-      const packed = given.length > 0
-        ? { code: Array.some(given, (file) => path.basename(file) === named) ? 0 : 1, text: Array.join(given, "\n") }
-        : yield* run([process.execPath, "pm", "pack", "--destination", packs, "--quiet"], pkg.dir)
-      const tarball = Array.last(
-        Array.filter(Array.map(String.split(packed.text, "\n"), String.trim), String.endsWith(named))
-      )
-      if (packed.code !== 0 || Option.isNone(tarball)) found.failures.push(`${pkg.name}: no ${named}\n${packed.text}`)
-      else {
-        tarballs.set(
-          pkg.name,
-          path.isAbsolute(tarball.value) ? tarball.value : path.join(packs, path.basename(tarball.value))
-        )
-      }
-    }
+    const tarballs = yield* tarballsOf(published, given, packs, found)
     for (const pkg of published) {
       const tgz = tarballs.get(pkg.name)
       if (tgz === undefined) continue
       yield* Effect.scoped(Effect.gen(function*() {
         const work = yield* scratch("ed-packed-", keep)
         yield* fileList(pkg, tgz, work, local, found)
-        yield* consume(pkg, tgz, work, tarballs, root.devDependencies.effect, found)
+        yield* consume(pkg, tgz, work, tarballs, closureOf(pkg, published), root.devDependencies, found)
       }))
     }
   }))

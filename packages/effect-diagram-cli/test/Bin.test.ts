@@ -3,12 +3,12 @@
  * and what it prints on stdout and stderr, and its exit code. Its host logs on stderr, and keeps the capability it
  * promises, a rasterizer (PAT-03), which `doctor` tries.
  */
+import * as Cli from "@effect-diagram/cli/Cli"
+import * as Types from "@effect-diagram/types/Types"
 import * as BunChildProcessSpawner from "@effect/platform-bun/BunChildProcessSpawner"
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import * as BunPath from "@effect/platform-bun/BunPath"
 import { describe, expect, it } from "@effect/vitest"
-import * as Cli from "effect-diagram/Cli"
-import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Command from "effect/cli/Command"

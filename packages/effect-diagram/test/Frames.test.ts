@@ -15,7 +15,7 @@ import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import * as Layers from "../src/internal/render/layers.ts"
+import * as Layers from "../../render/src/internal/render/layers.ts"
 import { isPng, rasterizer, sizeOf } from "./host.ts"
 
 const SHADOW: Scene.EffectDef = { _tag: "Shadow", dx: 0, dy: 4, blur: 6, color: "#000", opacity: 0.5 }

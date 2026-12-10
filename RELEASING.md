@@ -1,31 +1,38 @@
 # Releasing
 
-`effect-diagram` and `effect-diagram-cli` (the workspace's `packages/effect-diagram`, the library, and
-`packages/effect-diagram-cli`, the command on Bun) are released together, at one version, by
-`.github/workflows/publish.yml`: the command pins the library at its own version. The workflow runs on a
-`v<version>` tag that is on `main`. It runs `bun run ready`, packs each package with `bun pm pack`, checks the archives
-in a clean project (`bun bench/gates/packed.ts --tarball <library> --tarball <command>`), and publishes the archives
-it checked, the library first, through npm trusted publishing. There's no npm token,
+Every package under `packages/` is released together, at one version, by `.github/workflows/publish.yml`: the
+library's groups (`packages/<group>`, published as `@effect-diagram/<group>`, one per group of docs/layout.md),
+`effect-diagram` (`packages/effect-diagram`, the umbrella that re-exports them at the paths it always had) and
+`effect-diagram-cli` (`packages/effect-diagram-cli`, the command on Bun). Each pins the packages of the workspace it
+depends on at its own version. The workflow runs on a `v<version>` tag that is on `main`. It runs `bun run ready`,
+builds every package, packs each with `bun pm pack`, checks the archives in a clean project
+(`bun bench/gates/packed.ts --tarball <archive>`, once per package), and publishes the archives it checked in
+dependency order (`bun bench/release/packages.ts` lists it), through npm trusted publishing. There's no npm token,
 and npm signs the release's provenance. CI never publishes, and preparing or testing a release doesn't authorize
 publishing, tagging or changing account settings.
 
 ## The first release
 
 npm trusts a workflow only for a name that exists, so each name's first version is published by hand, from the npm
-account that will own the packages. They're the archives `bun run check-packed` checked:
+account that will own the packages: the `@effect-diagram` scope first (an npm organization of that name), then the
+archives `bun run check-packed` checks, in dependency order. `@effect-diagram/cli` and `effect-diagram-cli` pack to
+the same file name, so each package packs into a folder of its own:
 
 ```sh
 bun install --frozen-lockfile
 bun run ready
-(cd packages/effect-diagram && bun pm pack --destination ../..)
-(cd packages/effect-diagram-cli && bun pm pack --destination ../..)
-bun bench/gates/packed.ts --tarball effect-diagram-0.1.0-beta.0.tgz --tarball effect-diagram-cli-0.1.0-beta.0.tgz
-npm publish effect-diagram-0.1.0-beta.0.tgz --tag beta
-npm publish effect-diagram-cli-0.1.0-beta.0.tgz --tag beta
+bun bench/build.ts
+bun bench/release/packages.ts > order.txt
+while read -r dir name version; do
+  mkdir -p "packs/$dir" && (cd "packages/$dir" && bun pm pack --ignore-scripts --destination "../../packs/$dir")
+done < order.txt
+bun bench/gates/packed.ts $(for t in packs/*/*.tgz; do printf -- '--tarball %s ' "$t"; done)
+while read -r dir name version; do npm publish packs/"$dir"/*.tgz --access public --tag beta; done < order.txt
 ```
 
-`effect-diagram-cli` is new in the release after 0.1.0-beta.0 (the bin was `effect-diagram`'s until then), so its
-first version, whichever it is, goes up this way too.
+`effect-diagram-cli` is new in the release after 0.1.0-beta.0 (the bin was `effect-diagram`'s until then), and so are
+the `@effect-diagram/*` packages (the library was one package until then), so their first versions, whichever they
+are, go up this way too; `effect-diagram` itself is on npm already.
 
 npm points `latest` at a name's first version, so `latest` stays on `0.1.0-beta.0` until a plain `x.y.z` release, and
 `beta` moves with each prerelease.
@@ -60,24 +67,25 @@ Then, once, in npm's and GitHub's settings:
   none: the bin imports it first, so a bare `bunx -p effect-diagram-cli effect-diagram` needs it installed with the
   command, as `@effect/docgen` lists its runtime, `@effect/platform-node` (the user's ruling U-aligned, 2026-12-03).
   The library's users never install it (docs/archive/NOTES.md DECISIONS 1, the split).
-- **`@resvg/resvg-wasm` is an optional peer** (`^2.6.2`, 2.5 MB of WASM): only PNGs need it, and without it a PNG
-  fails with an error that names the package to install. check-packed runs the bin with nothing but `effect` (and
-  the library it pins) installed and checks both.
+- **`@resvg/resvg-wasm` is an optional peer of `@effect-diagram/render`** (`^2.6.2`, 2.5 MB of WASM), and of no
+  other package: only PNGs need it, and without it a PNG fails with an error that names the package to install.
+  check-packed runs the bin with nothing but `effect` (and the packages it pins) installed and checks both, then adds
+  the optional peers and draws a PNG.
 
 ## Cut a release
 
 Steps 1 and 2 prepare a release and publish nothing. Steps 3 and 4 tag and publish: the package's owner runs
 them, when they decide to.
 
-1. Set the new version in `packages/effect-diagram/package.json`, in `packages/effect-diagram-cli/package.json`
-   (the bin's `--version` reads it) and in `VERSION`
-   in `packages/effect-diagram/src/types/info/draw.ts`: the info diagram draws it under its title, as
-   `effect-diagram v<version>`, and says it in words (`An info diagram, drawn by effect-diagram <version>.`).
-   `packages/effect-diagram/test/Info.test.ts` holds the two the same. The API report carries `VERSION`, so write it
-   again and commit it with the version:
+1. Set the new version in every `packages/*/package.json` (the bin's `--version` reads
+   `packages/effect-diagram-cli/package.json`'s) and in `VERSION` in `packages/types/src/types/info/draw.ts`: the info
+   diagram draws it under its title, as `effect-diagram v<version>`, and says it in words
+   (`An info diagram, drawn by effect-diagram <version>.`).
+   `packages/effect-diagram/test/Info.test.ts` holds the two the same. The API reports carry `VERSION`, so write them
+   again and commit them with the version:
 
    ```sh
-   bun run api --local    # packages/effect-diagram/etc/effect-diagram.api.md
+   bun run api --local    # packages/*/etc/<name>.api.md, the umbrella's and each group's
    ```
 
 2. Run every gate in one run, on the commit you mean to tag:
@@ -110,9 +118,9 @@ them, when they decide to.
    gh workflow run publish.yml --ref v0.1.0-beta.1 -f dry-run=false
    ```
 
-   The dry run checks the tag against both manifests, runs `bun run ready`, packs both, checks the archives in a
-   clean project, and runs `npm publish --dry-run` on each. With `dry-run=false` the publish job then waits for
-   approval in the `npm` environment and publishes the archives the build job checked.
+   The dry run checks the tag against every manifest, runs `bun run ready`, packs every package, checks the archives
+   in a clean project, and runs `npm publish --dry-run` on each, in dependency order. With `dry-run=false` the publish
+   job then waits for approval in the `npm` environment and publishes the archives the build job checked.
 
 A prerelease `x.y.z-alpha.N`, `-beta.N` or `-rc.N` goes to the dist-tag of that name, and only a plain `x.y.z` goes
 to `latest`. A version already on npm is skipped, so dispatching the same tag again finishes an interrupted release.

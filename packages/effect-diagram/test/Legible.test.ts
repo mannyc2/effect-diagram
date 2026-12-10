@@ -12,10 +12,10 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import * as Palettes from "../src/internal/look/palettes.ts"
-import * as Presets from "../src/internal/look/presets.ts"
-import * as Lints from "../src/internal/scene/lint.ts"
-import * as Scenes from "../src/internal/scene/scene.ts"
+import * as Palettes from "../../scene/src/internal/look/palettes.ts"
+import * as Presets from "../../scene/src/internal/look/presets.ts"
+import * as Lints from "../../scene/src/internal/scene/lint.ts"
+import * as Scenes from "../../scene/src/internal/scene/scene.ts"
 import venn from "./corpus/venn-docs.json" with { type: "json" }
 
 const all: ReadonlyArray<Diagram.Any> = Array.map(types, (codec) => codec.diagram)

@@ -4,8 +4,10 @@
  * of the serialized state the page ships for hydration. server.test.ts holds the 12-node board under 400 B in `ready`'s
  * tests; this prints the figures, the 100-node board's too, for bench/release.ts.
  *
- *   bun bench/hydration.ts
+ *   bun --conditions=@effect-diagram/source bench/hydration.ts
  */
+// First: it stops the script, before any module of the library runs, without the source condition.
+import "./lib/source.ts"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"

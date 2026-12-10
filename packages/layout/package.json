@@ -1,0 +1,55 @@
+{
+  "name": "@effect-diagram/layout",
+  "version": "0.1.0-beta.0",
+  "description": "Graph and track layout: layered, tree, grid, radial, stress and manual engines, edge routing, and layouts that keep their places.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/layout"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "layout",
+    "graph",
+    "sugiyama",
+    "routing"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Layout": {
+      "@effect-diagram/source": "./src/Layout.ts",
+      "types": "./dist/Layout.d.ts",
+      "default": "./dist/Layout.js"
+    },
+    "./Track": {
+      "@effect-diagram/source": "./src/Track.ts",
+      "types": "./dist/Track.d.ts",
+      "default": "./dist/Track.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/layout"
+  },
+  "dependencies": {
+    "@effect-diagram/doc": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

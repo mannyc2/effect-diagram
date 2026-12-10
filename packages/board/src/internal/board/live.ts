@@ -1,0 +1,200 @@
+/**
+ * The live board's context, which every step of the session shares (`Live`): its type and options, its state, its
+ * streams, the drag it holds, its history and what it costs. With it, the small steps every other part takes: draw,
+ * set the state, show a frame, tell an event, take the lock.
+ */
+import * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Patch from "@effect-diagram/doc/Patch"
+import * as Problem from "@effect-diagram/doc/Problem"
+import * as Drag from "@effect-diagram/drag/Drag"
+import type * as Layout from "@effect-diagram/layout/Layout"
+import type * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Text from "@effect-diagram/text/Text"
+import type * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import type * as FiberHandle from "effect/FiberHandle"
+import type * as Latch from "effect/Latch"
+import * as PubSub from "effect/PubSub"
+import * as Record from "effect/Record"
+import type * as Scope from "effect/Scope"
+import type * as Semaphore from "effect/Semaphore"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import type { Event, Interaction, Options, Size, State } from "./boardTypes.ts"
+
+export const IDLE: Interaction = { _tag: "Idle" }
+
+export const issue = (message: string, at = ""): Problem.Problem => Problem.make("wrong-value", at, message)
+export const invalid = (message: string, at = "") =>
+  new Problem.DiagramError({ reason: new Problem.Invalid({ problems: [issue(message, at)] }) })
+
+export const presentParts = (scene: Scene.Scene): Set<string> => {
+  const out = new Set<string>()
+  for (const m of scene.marks) if (m.part !== undefined) out.add(m.part)
+  return out
+}
+
+/** Measured sizes (in CSS px, converted to scene units by `fit.scale`) as `Size` rules with qualified part keys. */
+const sized = (scene: Scene.Scene, sizes: Readonly<Record<string, Size>>): Layout.Settings | undefined => {
+  const scale = scene.fit.scale > 0 && Number.isFinite(scene.fit.scale) ? scene.fit.scale : 1
+  const rules: Array<Layout.Rule> = []
+  for (const [key, size] of Record.toEntries(sizes)) {
+    const m = Drag.mainMarks(scene).get(key)
+    const b = m && Scene.bounds([m])
+    if (b === undefined) continue
+    const rawW = size.width === undefined ? undefined : size.width / scale
+    const rawH = size.height === undefined ? undefined : size.height / scale
+    const width = rawW !== undefined && Number.isFinite(rawW) && rawW > b.width ? rawW : undefined
+    const height = rawH !== undefined && Number.isFinite(rawH) && rawH > b.height ? rawH : undefined
+    if (width !== undefined || height !== undefined) {
+      rules.push({
+        _tag: "Size",
+        targets: [key],
+        ...(width !== undefined && { width }),
+        ...(height !== undefined && { height })
+      })
+    }
+  }
+  return rules.length === 0 ? undefined : { rules }
+}
+
+export interface Step {
+  readonly undo: Patch.Patch
+  readonly target: "model" | "look"
+}
+
+/** An operation as a rebase reads it: its kind and its path's tokens. */
+export type Moved = { readonly op: Patch.Operation["op"]; readonly path: ReadonlyArray<string> }
+
+/** A landed change, each path a position in the document as its operation found it: what a rebase moves past. */
+type Landed = { readonly version: number; readonly target: "model" | "look"; readonly ops: ReadonlyArray<Moved> }
+
+/** Who started the held drag: a pointer by its id, or the keyboard (eliminates sentinel `pointer: -1`). */
+type Source =
+  | { readonly _tag: "Pointer"; readonly id: number }
+  | { readonly _tag: "Keyboard" }
+
+/** Lifecycle of a held interaction: pressed within slop, or actively dragging with session + child scope + frame. */
+type DragPhase<M> =
+  | { readonly _tag: "Pressed" }
+  | {
+    readonly _tag: "Dragging"
+    readonly session: Drag.Session<M>
+    readonly scope: Scope.Closeable
+    frame: Drag.Frame
+  }
+
+export interface Held<M> {
+  readonly part: string
+  readonly source: Source
+  readonly from: Scene.Point
+  readonly start: Scene.Scene
+  readonly baseVersion: number
+  /** The part's drag for this press on `start`, built to test the press and handed to the session. */
+  readonly spec: Drag.Spec<M>
+  /** The part was the selection before this press: with `pin`, a press that drags nothing lets it go. */
+  readonly was: boolean
+  phase: DragPhase<M>
+}
+
+/** A live board's parts, shared by the steps below. */
+export interface Live<M, E> {
+  readonly diagram: Diagram.Diagram<M, E>
+  readonly options: Options<M>
+  readonly scope: Scope.Scope
+  readonly services: Context.Context<Text.TextMetrics>
+  readonly ref: SubscriptionRef.SubscriptionRef<State<M>>
+  readonly events: PubSub.PubSub<Event>
+  readonly frames: PubSub.PubSub<Scene.Scene>
+  readonly playing: FiberHandle.FiberHandle<void, never>
+  readonly lock: Semaphore.Semaphore
+  /** Fiber currently holding `lock`, used to fail fast instead of deadlocking on re-entrant edits inside `accept`. */
+  lockOwner: object | undefined
+  readonly done: Array<Step>
+  readonly undone: Array<Step>
+  readonly log: Log | undefined
+  onScreen: Scene.Scene
+  sceneProblems: ReadonlyArray<Problem.Problem>
+  held?: Held<M> | undefined
+  sizes: Readonly<Record<string, Size>>
+  /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
+  readonly landed: Array<Landed>
+  /** Which parts move, by scene, as far as the keys have walked. */
+  readonly moves: WeakMap<Scene.Scene, Map<string, boolean>>
+  /** Inputs offered and not yet handled. */
+  pending: number
+  /** The transition playing, if any, and whether it is computing a frame (not waiting for the next). */
+  play?: object | undefined
+  busy: boolean
+  /** Open when `pending === 0 && !busy`; awaited by `TestSession.settle` instead of busy-spinning. */
+  readonly settled: Latch.Latch
+  /** What presses cost (`TestBoard`): the draws run, a drag's renders among them, and the states the last press reached. */
+  readonly cost: { draws: number; reached: number }
+}
+
+export const syncLatch = <M, E>(live: Live<M, E>) => {
+  if (live.pending === 0 && !live.busy) live.settled.openUnsafe()
+  else live.settled.closeUnsafe()
+}
+
+export const historyCap = <M>(options: Options<M>): number => {
+  const raw = options.history ?? 100
+  return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 100
+}
+
+/** Acquires `live.lock`, rejecting same-fiber re-entrancy (e.g. calling `edit`/`restyle` inside `accept`). */
+export const withLock = <M, E, A, Err>(
+  live: Live<M, E>,
+  body: Effect.Effect<A, Err>
+): Effect.Effect<A, Err | Problem.DiagramError> =>
+  Effect.withFiber<A, Err | Problem.DiagramError>((fiber) => {
+    if (live.lockOwner === fiber) {
+      return Effect.fail(invalid("cannot edit or restyle re-entrantly inside accept"))
+    }
+    return live.lock.withPermit(
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          live.lockOwner = fiber
+        }),
+        () => body,
+        () =>
+          Effect.sync(() => {
+            if (live.lockOwner === fiber) live.lockOwner = undefined
+          })
+      )
+    )
+  })
+
+/** Every event and frame, oldest first, as they happen (for `TestSession`). */
+export interface Log {
+  readonly events: Array<Event>
+  readonly frames: Array<Scene.Scene>
+}
+
+/**
+ * A drawing, each card at least as big as the page measured it on the scene before (`last`). An edit (`near`)
+ * starts from that scene, so it moves only what it must; a re-form draws as a fresh board does.
+ */
+export const draw = <M, E>(
+  live: Live<M, E>,
+  model: M,
+  look: Look.Look,
+  width?: number,
+  last?: Scene.Scene,
+  near = false
+) =>
+  Diagram.draw(live.diagram)(model, {
+    look,
+    width,
+    previous: near ? last : undefined,
+    layout: last && sized(last, live.sizes)
+  }).pipe(Effect.provideContext(live.services), Effect.map((drawn) => (live.cost.draws++, drawn)))
+
+export const set = <M, E>(live: Live<M, E>, next: Partial<State<M>>) =>
+  SubscriptionRef.update(live.ref, (s) => ({ ...s, ...next }))
+
+export const emit = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
+  Effect.suspend(() => (live.onScreen = scene, live.log?.frames.push(scene), PubSub.publish(live.frames, scene)))
+
+export const tell = <M, E>(live: Live<M, E>, event: Event) =>
+  Effect.suspend(() => (live.log?.events.push(event), PubSub.publish(live.events, event)))

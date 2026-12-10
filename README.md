@@ -12,9 +12,12 @@ bun add effect-diagram@beta effect
 bun add @resvg/resvg-wasm          # only to write PNGs
 ```
 
-`effect` (~4.2.0) is a peer dependency and the package has no other: the command line is its own package,
-`effect-diagram-cli`, which brings `@effect/platform-bun`. `@resvg/resvg-wasm` is an optional peer: without it a PNG
-fails with an error that names it.
+`effect` (~4.2.0) is a peer dependency. `effect-diagram` re-exports the `@effect-diagram/*` packages, one per part
+of the library (`@effect-diagram/scene`, `@effect-diagram/layout`, `@effect-diagram/types`, ...), so
+`effect-diagram/Scene` and `@effect-diagram/scene/Scene` are one module, and a project may install only the parts it
+uses. The command line is its own package, `effect-diagram-cli`, which brings `@effect/platform-bun`.
+`@resvg/resvg-wasm` is an optional peer of `@effect-diagram/render`: without it a PNG fails with an error that names
+it.
 
 ## A first drawing
 
@@ -132,7 +135,8 @@ Moving from 0.1.0-beta.0: [docs/MIGRATING.md](docs/MIGRATING.md). Releasing: [RE
 
 | Folder                        | What                                                                                          |
 | ----------------------------- | --------------------------------------------------------------------------------------------- |
-| `packages/effect-diagram`     | the library (published)                                                                       |
+| `packages/<group>`            | the library, a package per group of docs/layout.md, published as `@effect-diagram/<group>`    |
+| `packages/effect-diagram`     | the umbrella, which re-exports the groups at the paths they always had (published)            |
 | `packages/effect-diagram-cli` | the `effect-diagram` command on Bun (published)                                               |
 | `bench`                       | the gates (`bun run ready`), the yardstick (`measure.ts`), the A/B runner and the release run |
 

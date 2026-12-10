@@ -38,9 +38,172 @@
         "@resvg/resvg-wasm": "2.6.2",
       },
     },
+    "packages/agent": {
+      "name": "@effect-diagram/agent",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/core": "workspace:*",
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/drag": "workspace:*",
+        "@effect-diagram/render": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/board": {
+      "name": "@effect-diagram/board",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/core": "workspace:*",
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/drag": "workspace:*",
+        "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/motion": "workspace:*",
+        "@effect-diagram/render": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/cli": {
+      "name": "@effect-diagram/cli",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/agent": "workspace:*",
+        "@effect-diagram/core": "workspace:*",
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/motion": "workspace:*",
+        "@effect-diagram/render": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/core": {
+      "name": "@effect-diagram/core",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/drag": "workspace:*",
+        "@effect-diagram/grammar": "workspace:*",
+        "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/doc": {
+      "name": "@effect-diagram/doc",
+      "version": "0.1.0-beta.0",
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/drag": {
+      "name": "@effect-diagram/drag",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/motion": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
     "packages/effect-diagram": {
       "name": "effect-diagram",
       "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/agent": "workspace:*",
+        "@effect-diagram/board": "workspace:*",
+        "@effect-diagram/cli": "workspace:*",
+        "@effect-diagram/core": "workspace:*",
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/drag": "workspace:*",
+        "@effect-diagram/grammar": "workspace:*",
+        "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/motion": "workspace:*",
+        "@effect-diagram/render": "workspace:*",
+        "@effect-diagram/scale": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/testing": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+        "@effect-diagram/types": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/effect-diagram-cli": {
+      "name": "effect-diagram-cli",
+      "version": "0.1.0-beta.0",
+      "bin": {
+        "effect-diagram": "./bin/effect-diagram.ts",
+      },
+      "dependencies": {
+        "@effect-diagram/agent": "workspace:*",
+        "@effect-diagram/cli": "workspace:*",
+        "@effect-diagram/render": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+        "@effect-diagram/types": "workspace:*",
+        "@effect/platform-bun": "~4.2.0",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/grammar": {
+      "name": "@effect-diagram/grammar",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/doc": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/layout": {
+      "name": "@effect-diagram/layout",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/doc": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/motion": {
+      "name": "@effect-diagram/motion",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/render": {
+      "name": "@effect-diagram/render",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+      },
       "peerDependencies": {
         "@resvg/resvg-js": "^2.6.2",
         "@resvg/resvg-wasm": "^2.6.2",
@@ -51,23 +214,68 @@
         "@resvg/resvg-wasm",
       ],
     },
-    "packages/effect-diagram-cli": {
-      "name": "effect-diagram-cli",
+    "packages/scale": {
+      "name": "@effect-diagram/scale",
       "version": "0.1.0-beta.0",
-      "bin": {
-        "effect-diagram": "./bin/effect-diagram.ts",
-      },
       "dependencies": {
-        "@effect/platform-bun": "~4.2.0",
-        "effect-diagram": "workspace:*",
+        "@effect-diagram/doc": "workspace:*",
       },
       "peerDependencies": {
-        "@resvg/resvg-wasm": "^2.6.2",
         "effect": "~4.2.0",
       },
-      "optionalPeers": [
-        "@resvg/resvg-wasm",
-      ],
+    },
+    "packages/scene": {
+      "name": "@effect-diagram/scene",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/testing": {
+      "name": "@effect-diagram/testing",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/agent": "workspace:*",
+        "@effect-diagram/board": "workspace:*",
+        "@effect-diagram/core": "workspace:*",
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/drag": "workspace:*",
+        "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/motion": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/text": {
+      "name": "@effect-diagram/text",
+      "version": "0.1.0-beta.0",
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/types": {
+      "name": "@effect-diagram/types",
+      "version": "0.1.0-beta.0",
+      "dependencies": {
+        "@effect-diagram/core": "workspace:*",
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/drag": "workspace:*",
+        "@effect-diagram/grammar": "workspace:*",
+        "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/scale": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
     },
   },
   "packages": {
@@ -108,6 +316,36 @@
     "@dprint/win32-arm64": ["@dprint/win32-arm64@0.66.3", "", { "os": "win32", "cpu": "arm64" }, "sha512-56bSheV+aOBkKBxCW4bxHcIq+njIEkCaDdVSIL2SeY1dFyItOHGLZ8RKB6Wo2X0q8zgpQv0ekIkjaEFdsf1fbg=="],
 
     "@dprint/win32-x64": ["@dprint/win32-x64@0.66.3", "", { "os": "win32", "cpu": "x64" }, "sha512-aqysXFDdCMszvQRdlI4L1CMzT382b3tEC++8FbOj8WxaUzHxtdDQNInJx9O8F3eyJZO5KJeLFHa4+FpGhrwxuA=="],
+
+    "@effect-diagram/agent": ["@effect-diagram/agent@workspace:packages/agent"],
+
+    "@effect-diagram/board": ["@effect-diagram/board@workspace:packages/board"],
+
+    "@effect-diagram/cli": ["@effect-diagram/cli@workspace:packages/cli"],
+
+    "@effect-diagram/core": ["@effect-diagram/core@workspace:packages/core"],
+
+    "@effect-diagram/doc": ["@effect-diagram/doc@workspace:packages/doc"],
+
+    "@effect-diagram/drag": ["@effect-diagram/drag@workspace:packages/drag"],
+
+    "@effect-diagram/grammar": ["@effect-diagram/grammar@workspace:packages/grammar"],
+
+    "@effect-diagram/layout": ["@effect-diagram/layout@workspace:packages/layout"],
+
+    "@effect-diagram/motion": ["@effect-diagram/motion@workspace:packages/motion"],
+
+    "@effect-diagram/render": ["@effect-diagram/render@workspace:packages/render"],
+
+    "@effect-diagram/scale": ["@effect-diagram/scale@workspace:packages/scale"],
+
+    "@effect-diagram/scene": ["@effect-diagram/scene@workspace:packages/scene"],
+
+    "@effect-diagram/testing": ["@effect-diagram/testing@workspace:packages/testing"],
+
+    "@effect-diagram/text": ["@effect-diagram/text@workspace:packages/text"],
+
+    "@effect-diagram/types": ["@effect-diagram/types@workspace:packages/types"],
 
     "@effect/platform-bun": ["@effect/platform-bun@4.2.1", "", { "dependencies": { "@effect/platform-node-shared": "4.2.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-Qlb5gRX487De7gpTTcBkpBhkLqbX2LLF9PXkXDXu1Ayz6FQ7pmWc6396aa/6tGbf1rcOl5ETlprzsGQXMOflMw=="],
 

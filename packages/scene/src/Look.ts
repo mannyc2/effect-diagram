@@ -1,0 +1,174 @@
+/**
+ * Looks. A look is data handed to every draw: never ambient, never a layer, never the OS colour scheme unless a
+ * writer is asked for "auto". A draw given no look uses `standard`, and every scene records the look's name and
+ * the colours its marks use, so one scene writes light or dark with no new layout.
+ *
+ * A look's parts do different work. `metrics` (fonts, type scale, spacing, padding, corner radius, line widths, wrap
+ * width) change layout. The `light` and `dark` palettes, shapes, markers and rules change the drawing but not its
+ * layout: a type reads the palette as it draws (a rim where a slice meets a canvas of its colour, text that reads on
+ * its fill). The defs (gradients, patterns, and effects such as shadows) only paint. `affects` says which a change
+ * touched, so a restyle of the defs calls `Scene.repaint` and never draws again. Rules restyle parts by the shared `Part.Select` language; their text fields apply before measuring,
+ * so a styled label is measured as drawn.
+ *
+ * Every visual decision is a token, no type hard-codes a colour or a size, `derive` builds a checked look from one
+ * brand colour, and `audit` reports contrast, separation and legibility problems with fixes. The default's values
+ * are r11's `look-tokens.json`: OKLCH palettes in light and dark named by contrast job, Okabe-Ito categories, five
+ * type steps on two text levels, a 4 px grid, four stroke weights, one accent, a 12 px floor, and Geist subset to
+ * 11.6 KB, embedded when a page imports its data.
+ *
+ * @since 1.0.0
+ */
+import type * as Part from "@effect-diagram/doc/Part"
+import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Combiner from "effect/Combiner"
+import { dual } from "effect/Function"
+import * as Reducer from "effect/Reducer"
+import * as Audit from "./internal/look/audit.ts"
+import * as Derive from "./internal/look/derive.ts"
+import * as Plain from "./internal/look/look.ts"
+import type { Brand, Look, Metrics, Override, Palette, Rule, Style } from "./internal/look/lookTypes.ts"
+import * as Palettes from "./internal/look/palettes.ts"
+import * as Presets from "./internal/look/presets.ts"
+import * as Rules from "./internal/look/style.ts"
+import type * as Scene from "./internal/scene/sceneTypes.ts"
+
+export { MarkerDef, override, Rule, schema, ShapeDef, Style } from "./internal/look/lookTypes.ts"
+export type {
+  Brand,
+  Look,
+  Metrics,
+  Motion,
+  Override,
+  Palette,
+  Scheme,
+  Shaping,
+  Styles,
+  TypeStep
+} from "./internal/look/lookTypes.ts"
+export { Curve, Preset } from "./internal/look/motion.ts"
+export type { CurveName, Direction, PosePreset, PresetName } from "./internal/look/motion.ts"
+export type { Resolved } from "./internal/look/style.ts"
+
+/** The designed default (r11's tokens), light and dark. */
+export const standard: Look = Presets.standard
+
+/** Print and e-ink: greyscale, series told apart by dash and hatch as well as tone. */
+export const print: Look = Presets.print
+
+/** High contrast: 7:1 text, strong lines, no tints. */
+export const contrast: Look = Presets.contrast
+
+/** Mermaid's default palette and shapes, for migrating pages that should look as they did. */
+export const mermaid: Look = Presets.mermaid
+
+/** Overrides merged left to right: objects one level deep, rules concatenated, types merged per type. Plain. */
+export const merge: (look: Look, ...overrides: ReadonlyArray<Override | undefined>) => Look = Plain.merge
+
+export const ReducerOverride: Reducer.Reducer<Override> = /*#__PURE__*/ Reducer.make<Override>(Plain.combine, {})
+
+export const CombinerOverride: Combiner.Combiner<Override> = ReducerOverride
+
+/**
+ * A full look from one brand colour (and optionally a background, a font and a density): surface tints, a series
+ * palette at fixed OKLCH lightness and chroma rotated from the accent, semantic colours pulled toward it, a dark
+ * palette, all checked by `audit` and nudged until they pass. Plain.
+ */
+export const derive: (from: Brand) => Look = Derive.derive
+
+/** Text contrast (4.5:1), mark contrast (3:1), series separation, text under the floor, unknown names. Plain. */
+export const audit: (look: Look) => ReadonlyArray<Problem.Problem> = Audit.audit
+
+/**
+ * An author's colour (`box Purple`, `rect rgb(...)`, a group's fill) as a wash the look stays legible on; every
+ * region an author colours goes through it. It reads any CSS colour: 148 names, `transparent`, hex of 3, 4, 6 or 8
+ * digits, `rgb[a]()`, `hsl[a]()`. Per scheme it returns the strongest wash on which the look's line tokens keep 3:1
+ * and its text tokens 4.5:1 (alpha from 0.3, or the colour's own, down by 0.01). A colour that does not read is
+ * `wrong-value` (a warning) and gets the look's `subtle`. A type puts the swatch in the scene's palette under a
+ * token named by a short hash of the colour (`tint-1x2y3z`), so it travels as a custom property like any token. A
+ * shape's own `fill` is not tinted: it keeps the author's colour, and `audit` reports the contrast of its text. Plain.
+ */
+export const tint: {
+  (css: string): (look: Look) => { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> }
+  (look: Look, css: string): { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> }
+} = /*#__PURE__*/ dual(2, Palettes.tint)
+
+/**
+ * What work a look change needs: `layout`, `redraw` (palettes, shapes, markers, rules), `paint` (the defs:
+ * `Scene.repaint`), or `none`. Plain.
+ */
+export const affects: (before: Look, after: Look) => "layout" | "redraw" | "paint" | "none" = Plain.affects
+
+/**
+ * The look one type draws in: the base, then that type's refinements, holding no type's refinements itself, so its
+ * rules are all the type sees and taking it again changes nothing. Plain.
+ */
+export const forType: {
+  (type: string): (look: Look) => Look
+  (look: Look, type: string): Look
+} = /*#__PURE__*/ dual(2, Plain.forType)
+
+/** A token's colour in a palette (`accent`, `categorical.3`), or undefined when the palette names none. Plain. */
+export const colorOf: {
+  (token: string): (palette: Palette | undefined) => string | undefined
+  (palette: Palette | undefined, token: string): string | undefined
+} = /*#__PURE__*/ dual(2, Palettes.colorOf)
+
+/** The look's palettes by scheme: light, then dark when the look has one. Plain. */
+export const schemesOf: (look: Look) => ReadonlyArray<readonly ["light" | "dark", Palette]> = Palettes.schemesOf
+
+/** The shapes and line ends every drawing knows without path data (`ShapeDef` adds others). */
+export const NATIVE_SHAPES: ReadonlyArray<string> = Presets.NATIVE_SHAPES
+
+/**
+ * The style a part's marks of one role get from the look's rules: every rule that picks them, least specific first,
+ * ties in order. Plain.
+ */
+export const styler: {
+  (type: string): (look: Look) => (collection: string, key: string, element: unknown, role: string) => Style
+  (look: Look, type: string): (collection: string, key: string, element: unknown, role: string) => Style
+} = /*#__PURE__*/ dual(2, Plain.styler)
+
+/**
+ * The styles of one type's model (`Diagram.Context.style`): each part's element found by its key in the collections
+ * the type keys, so `class` and `where` test the part's own fields; under the rules, the type's own style for a part
+ * (`own`, as `Drawable.styles` gives it). Plain.
+ */
+export const stylesOf: (
+  look: Look,
+  type: string,
+  keyings: ReadonlyArray<Part.Keying>,
+  model: unknown,
+  own?: Iterable<readonly [part: string, style: Style]>
+) => Rules.Resolved = Rules.make
+
+/**
+ * Every mark painted from its style, but for the fields the type `draws` itself: text takes `color`, a shape or line
+ * its `fill` and `stroke` as drawn, every mark `opacity`. A mark whose style hides it is left out, an unseen one kept
+ * as it is, and words on a part whose shape a rule fills read on it (`ink`) unless a rule sets their colour. Plain.
+ */
+export const paint: (
+  scene: Scene.Scene,
+  styles: Rules.Resolved,
+  look: Look,
+  draws: ReadonlyArray<keyof Style>
+) => Scene.Scene = Rules.paint
+
+/**
+ * Each field a rule sets that the type does not draw, as `unhonored` with a fix where the model's own look holds the
+ * rule (`own`, by path): a shaping field the drawing does not read (`draws`), and for a type with no parts, any rule
+ * for it. A rule that picks no part says nothing. Plain.
+ */
+export const unhonored: (
+  styles: Rules.Resolved,
+  type: string,
+  draws: ReadonlyArray<keyof Style>,
+  own: ReadonlyArray<readonly [rule: Rule, at: string]>,
+  scoped?: ReadonlyArray<Rule>,
+  marks?: ReadonlyArray<Scene.Mark>
+) => Array<Problem.Problem> = Rules.unhonored
+
+/** A rule's stroke width, a token or px, in the look's strokes; undefined when the rule sets none. Plain. */
+export const widthOf: {
+  (width: Style["strokeWidth"]): (metrics: Metrics) => number | undefined
+  (metrics: Metrics, width: Style["strokeWidth"]): number | undefined
+} = /*#__PURE__*/ dual(2, Rules.widthOf)

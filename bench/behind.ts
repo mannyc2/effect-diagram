@@ -2,7 +2,7 @@
  * What runs behind the pointer (BUDGETS `drag.behind`), which bench/measure.ts's drag rows do not see: s5's
  * spike/background.ts, on the step's engine.
  *
- *   bun bench/behind.ts <nodes> [chain|nested] [node|line]
+ *   bun --conditions=@effect-diagram/source bench/behind.ts <nodes> [chain|nested] [node|line]
  *
  * - draw: one state's render (Diagram.draw with the scene on screen as `previous`), p50 and max over every state;
  * - ready (`nearReadyMs`, `allReadyMs`): with the pointer still where it pressed, the render work spent until the 8
@@ -16,17 +16,19 @@
  * - held (`heldKB`): what one drag holds once every state is drawn, between two full collections, before the
  *   measures that keep every render.
  */
+// First: it stops the script, before any module of the library runs, without the source condition.
+import "./lib/source.ts"
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
+import * as Engine from "../packages/drag/src/internal/drag/engine.ts"
+import * as Land from "../packages/drag/src/internal/drag/land.ts"
+import * as Match from "../packages/drag/src/internal/drag/match.ts"
+import * as Memory from "../packages/drag/src/internal/drag/memory.ts"
 import * as Diagram from "../packages/effect-diagram/src/Diagram.ts"
-import * as Engine from "../packages/effect-diagram/src/internal/drag/engine.ts"
-import * as Land from "../packages/effect-diagram/src/internal/drag/land.ts"
-import * as Match from "../packages/effect-diagram/src/internal/drag/match.ts"
-import * as Memory from "../packages/effect-diagram/src/internal/drag/memory.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"

@@ -4,8 +4,8 @@
  * traces to Effect DevTools (ws://localhost:34437 by default). A failure is one line on stderr, as is an invalid
  * invocation, which prints no help on stdout, where the answer goes; a defect is logged on stderr too.
  */
+import * as Cli from "@effect-diagram/cli/Cli"
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
-import * as Cli from "effect-diagram/Cli"
 import * as Command from "effect/cli/Command"
 import * as DevTools from "effect/devtools/DevTools"
 import * as Effect from "effect/Effect"

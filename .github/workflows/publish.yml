@@ -1,6 +1,8 @@
-# Publishes effect-diagram and effect-diagram-cli (packages/effect-diagram, packages/effect-diagram-cli) to npm with
-# provenance, through npm trusted publishing, at one version: the command pins the library it runs. Dispatch it on a
-# v<version> tag that is on main; RELEASING.md has the steps. A dry run, the default, never reaches the npm environment.
+# Publishes every package under packages/ (the @effect-diagram/* groups, the effect-diagram umbrella that re-exports
+# them, and effect-diagram-cli, the command on Bun) to npm with provenance, through npm trusted publishing, at one
+# version: each pins the packages of the workspace it depends on. They go in dependency order (bench/release/packages.ts),
+# so a package is on npm before any package that needs it. Dispatch it on a v<version> tag that is on main;
+# RELEASING.md has the steps. A dry run, the default, never reaches the npm environment.
 name: Publish
 
 on:
@@ -21,7 +23,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     outputs:
       dist-tag: ${{ steps.tag.outputs.dist-tag }}
     steps:
@@ -29,20 +31,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check the tag and the manifest
+      - name: Check the tag
         id: tag
         run: |
           set -euo pipefail
           test "$GITHUB_REF_TYPE" = tag || { echo "Dispatch this on a version tag, not a branch." >&2; exit 1; }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_REF_NAME is not on main." >&2; exit 1; }
           version="${GITHUB_REF_NAME#v}"
-          for dir in packages/effect-diagram packages/effect-diagram-cli; do
-            at="$(jq -r .version "$dir/package.json")"
-            test "$at" = "$version" || { echo "$dir/package.json is at $at, not $GITHUB_REF_NAME." >&2; exit 1; }
-            # npm refuses provenance for a package whose repository is not the one publishing it.
-            repository="$(jq -r .repository.url "$dir/package.json")"
-            test "$repository" = "git+https://github.com/$GITHUB_REPOSITORY.git" || { echo "$dir/package.json names $repository as its repository." >&2; exit 1; }
-          done
           # A prerelease goes to its own dist-tag, never to latest.
           if [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)\.[0-9]+$ ]]; then dist_tag="${BASH_REMATCH[1]}"
           elif [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then dist_tag=latest
@@ -57,36 +52,52 @@ jobs:
         with:
           bun-version: "1.4.2"
       - run: bun install --frozen-lockfile
+      - name: Check the manifests
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir "$RUNNER_TEMP/packages"
+          bun bench/release/packages.ts > "$RUNNER_TEMP/packages/order.txt"
+          while read -r dir name at; do
+            test "$at" = "$version" || { echo "packages/$dir/package.json ($name) is at $at, not $GITHUB_REF_NAME." >&2; exit 1; }
+            # npm refuses provenance for a package whose repository is not the one publishing it.
+            repository="$(jq -r .repository.url "packages/$dir/package.json")"
+            test "$repository" = "git+https://github.com/$GITHUB_REPOSITORY.git" || { echo "packages/$dir/package.json names $repository as its repository." >&2; exit 1; }
+          done < "$RUNNER_TEMP/packages/order.txt"
       - run: bun run ready
+      # Built once, in dependency order, then each package packed into a folder of its own: @effect-diagram/cli and
+      # effect-diagram-cli both pack to effect-diagram-cli-<version>.tgz.
       - name: Pack
         run: |
           set -euo pipefail
-          mkdir "$RUNNER_TEMP/packages"
-          for dir in packages/effect-diagram packages/effect-diagram-cli; do
-            (cd "$dir" && bun pm pack --destination "$RUNNER_TEMP/packages")
-          done
+          bun bench/build.ts
+          while read -r dir name at; do
+            mkdir "$RUNNER_TEMP/packages/$dir"
+            (cd "packages/$dir" && bun pm pack --ignore-scripts --destination "$RUNNER_TEMP/packages/$dir")
+          done < "$RUNNER_TEMP/packages/order.txt"
       - name: Check the archives in a clean consumer
         env:
           TMPDIR: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          bun bench/gates/packed.ts --tarball "$RUNNER_TEMP/packages/effect-diagram-$version.tgz" \
-            --tarball "$RUNNER_TEMP/packages/effect-diagram-cli-$version.tgz"
+          args=()
+          while read -r dir name at; do
+            args+=(--tarball "$(ls "$RUNNER_TEMP/packages/$dir"/*.tgz)")
+          done < "$RUNNER_TEMP/packages/order.txt"
+          bun bench/gates/packed.ts "${args[@]}"
       - name: npm publish --dry-run
         env:
           DIST_TAG: ${{ steps.tag.outputs.dist-tag }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          for name in effect-diagram effect-diagram-cli; do
+          while read -r dir name at; do
             # npm 11 refuses even a dry run over a published version, so a re-dispatch skips it, as the publish job does.
-            if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
-              echo "$name@$version is already on npm."
+            if [ -n "$(npm view "$name@$at" version 2>/dev/null)" ]; then
+              echo "$name@$at is already on npm."
               continue
             fi
-            npm publish "$RUNNER_TEMP/packages/$name-$version.tgz" --dry-run --tag "$DIST_TAG"
-          done
+            npm publish "$(ls "$RUNNER_TEMP/packages/$dir"/*.tgz)" --dry-run --tag "$DIST_TAG"
+          done < "$RUNNER_TEMP/packages/order.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
@@ -97,7 +108,7 @@ jobs:
     needs: build
     if: ${{ !inputs.dry-run }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment: npm
     permissions:
       contents: read
@@ -115,19 +126,18 @@ jobs:
         with:
           name: packages
           path: ${{ runner.temp }}/packages
-      # The archives the build job checked, the library first, since the command pins it. A version already on npm
-      # is skipped, so dispatching the same tag again finishes an interrupted release. npm trusts this workflow only
-      # for a name that exists (RELEASING.md).
+      # The archives the build job checked, in dependency order, since each pins those it depends on. A version
+      # already on npm is skipped, so dispatching the same tag again finishes an interrupted release. npm trusts this
+      # workflow only for a name that exists (RELEASING.md).
       - name: npm publish
         env:
           DIST_TAG: ${{ needs.build.outputs.dist-tag }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          for name in effect-diagram effect-diagram-cli; do
-            if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
-              echo "$name@$version is already on npm."
+          while read -r dir name at; do
+            if [ -n "$(npm view "$name@$at" version 2>/dev/null)" ]; then
+              echo "$name@$at is already on npm."
               continue
             fi
-            npm publish "$RUNNER_TEMP/packages/$name-$version.tgz" --provenance --tag "$DIST_TAG"
-          done
+            npm publish "$(ls "$RUNNER_TEMP/packages/$dir"/*.tgz)" --provenance --tag "$DIST_TAG"
+          done < "$RUNNER_TEMP/packages/order.txt"

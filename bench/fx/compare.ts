@@ -9,12 +9,14 @@
  * a layer pasted from its sprite), apart from Chrome and from `Png.write`; and Chrome's `Svg.write` with literal
  * colours, apart from its own with custom properties.
  *
- *   bun bench/fx/compare.ts [--out <dir>] [--chrome <path>] [--max <mean>]
+ *   bun --conditions=@effect-diagram/source bench/fx/compare.ts [--out <dir>] [--chrome <path>] [--max <mean>]
  *
  * With --max, it exits 1 when a case's mean is over it; without, it only reports.
  *
  * The cases are in cases.ts, the pictures drawn without a browser in pictures.ts.
  */
+// First: it stops the script, before any module of the library runs, without the source condition.
+import "../lib/source.ts"
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"

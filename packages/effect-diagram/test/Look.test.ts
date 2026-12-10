@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import * as Palettes from "../src/internal/look/palettes.ts"
+import * as Palettes from "../../scene/src/internal/look/palettes.ts"
 
 const looks = [Look.standard, Look.print, Look.contrast, Look.mermaid]
 

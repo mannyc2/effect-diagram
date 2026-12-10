@@ -11,7 +11,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
-import { add, excluder, loose, parse } from "../src/types/gantt/dates.ts"
+import { add, excluder, loose, parse } from "../../types/src/types/gantt/dates.ts"
 import docs from "./corpus/gantt-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 

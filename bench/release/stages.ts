@@ -110,7 +110,11 @@ export const hydrationRows = (r: any): Array<Row> =>
 
 /** The board's hydration state, which server.test.ts holds under 400 B. */
 const hydration = Effect.fn("bench/release/hydration")(function*(options: Options) {
-  const ran = yield* spawn(options, "hydration", [options.bun, "bench/hydration.ts"])
+  const ran = yield* spawn(options, "hydration", [
+    options.bun,
+    "--conditions=@effect-diagram/source",
+    "bench/hydration.ts"
+  ])
   const r = yield* jsonLine(ran.text)
   return {
     rows: hydrationRows(r),
@@ -147,7 +151,10 @@ export const plans = Effect.fn("bench/release/plans")(function*(options: Options
     },
     {
       stage: "behind",
-      commands: ["bun bench/behind.ts 100 chain line", "bun bench/behind.ts 500 chain line"],
+      commands: [
+        "bun --conditions=@effect-diagram/source bench/behind.ts 100 chain line",
+        "bun --conditions=@effect-diagram/source bench/behind.ts 500 chain line"
+      ],
       run: behind(options)
     },
     {
@@ -161,7 +168,11 @@ export const plans = Effect.fn("bench/release/plans")(function*(options: Options
       missing: chrome ? undefined : `no Chrome at ${options.chrome} (--chrome, or bench/local.json)`,
       run: audit(options)
     },
-    { stage: "hydration", commands: ["bun bench/hydration.ts"], run: hydration(options) }
+    {
+      stage: "hydration",
+      commands: ["bun --conditions=@effect-diagram/source bench/hydration.ts"],
+      run: hydration(options)
+    }
   ]
   return list
 })

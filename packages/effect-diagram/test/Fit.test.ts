@@ -18,7 +18,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { cuts } from "../src/internal/run/cuts.ts"
+import { cuts } from "../../core/src/internal/run/cuts.ts"
 import { drawable } from "./toy-draw.ts"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
 

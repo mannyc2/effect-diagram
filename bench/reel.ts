@@ -5,12 +5,15 @@
  * and a sticker stay pinned to the screen; the camera moves from polaroid to polaroid as each one slaps down, then
  * pulls back to all six. The target is under 10 s with `layerWasmPool`.
  *
- *   bun bench/reel.ts [wasm|pool|native|all] [--reuse moving|exact|none] [--frames <n>] [--out <file.mov>] [--stills <dir>]
+ *   bun --conditions=@effect-diagram/source bench/reel.ts [wasm|pool|native|all] [--reuse moving|exact|none]
+ *     [--frames <n>] [--out <file.mov>] [--stills <dir>]
  *
  * `--frames` draws only the first n frames. `--out` pipes the frames to ffmpeg (ProRes 4444, alpha kept) to look at;
  * `--stills` writes frames 0, 120, 240, 360 and the last as PNG, drawn on a grey checkerboard by ffmpeg. Both need
  * ffmpeg and stay outside the timing.
  */
+// First: it stops the script, before any module of the library runs, without the source condition.
+import "./lib/source.ts"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Array from "effect/Array"
 import type * as Cause from "effect/Cause"

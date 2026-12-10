@@ -11,13 +11,14 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 // The subset's character map, as bench/fonts.py writes it from fonts/geist-sub.woff2: the face every PNG draws in.
-import { chars } from "../src/internal/scene/geist.ts"
+import { chars } from "../../text/src/internal/scene/geist.ts"
 import { files as platformFiles } from "./host.ts"
 
 /** The files the tests read, on the platform's file system. */
@@ -35,6 +36,11 @@ const scene = (drawn: Effect.Effect<Diagram.Drawn, never, Text.TextMetrics>): Ef
   Effect.map(Effect.provideService(drawn, Text.TextMetrics, Text.metricsBuiltin), (d) => d.scene)
 
 const decodeJson = Schema.decodeEffect(Json)
+/** What the face test reads of the package's package.json: the packages it depends on. */
+const Manifest = Schema.fromJsonString(
+  Schema.Struct({ dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)) })
+)
+const decodeManifest = Schema.decodeEffect(Manifest)
 
 it.effect("the face has every character the guide examples and the corpus draw, but the ones Geist has no glyph for", () =>
   Effect.gen(function*() {
@@ -106,15 +112,34 @@ it.effect("the face has every character a type writes of its own: its catalog wo
     // Every word a type writes, not its author, is a literal in the package's code: describe's nouns, a marker such as
     // railroad's visible space or quadrant's arrow on a one-ended axis, an axis caption. Only what the code reads or
     // says may lie outside the face, each named here with the modules that hold it.
+    // The library's code: this package's src/, and the src/ of each package of the workspace it depends on (a group of
+    // docs/layout.md each, once the library is split into them), a file by its path under its src/.
     const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-    const SRC = path.join(import.meta.dirname, "../src")
-    const files = Array.filter(
-      yield* fs.readDirectory(SRC, { recursive: true }),
-      (f) => String.endsWith(f, ".ts")
-    ).sort()
+    const here = path.join(import.meta.dirname, "..")
+    const { dependencies = {} } = yield* decodeManifest(yield* fs.readFileString(path.join(here, "package.json")))
+    const roots = Array.prepend(
+      Array.map(
+        Array.filter(Record.keys(dependencies), (name) => String.startsWith(name, "@effect-diagram/")),
+        (name) => path.join(here, "..", String.replace(name, "@effect-diagram/", ""), "src")
+      ),
+      path.join(here, "src")
+    )
+    const listed = yield* Effect.forEach(
+      roots,
+      (root) =>
+        Effect.map(
+          fs.readDirectory(root, { recursive: true }),
+          (found) => Array.map(Array.filter(found, (f) => String.endsWith(f, ".ts")), (f) => [root, f] as const)
+        ),
+      { concurrency: 1 }
+    )
+    const files = Array.sort(
+      Array.flatten(listed),
+      Order.mapInput(Order.String, ([, f]: readonly [string, string]) => f)
+    )
     const [have, outside] = [new Set(chars), new Map<string, Set<string>>()]
-    for (const file of files) {
-      for (const c of yield* literals(path.join(SRC, file))) {
+    for (const [root, file] of files) {
+      for (const c of yield* literals(path.join(root, file))) {
         if (code(c) > 0x7e && !have.has(c) && !ignored(c)) {
           outside.set(c, (outside.get(c) ?? new Set()).add(file))
         }

@@ -140,7 +140,14 @@ export const behindRows = (B: any, nodes: number, r: any): Array<Row> =>
 export const behind = Effect.fn("bench/release/behind")(function*(options: Options) {
   const each = yield* Effect.forEach(SIZES, (nodes) =>
     Effect.gen(function*() {
-      const ran = yield* spawn(options, "behind", [options.bun, "bench/behind.ts", `${nodes}`, "chain", "line"])
+      const ran = yield* spawn(options, "behind", [
+        options.bun,
+        "--conditions=@effect-diagram/source",
+        "bench/behind.ts",
+        `${nodes}`,
+        "chain",
+        "line"
+      ])
       return { ran, rows: behindRows(options.budgets, nodes, yield* jsonLine(ran.text)) }
     }), { concurrency: 1 })
   const runs = Array.map(each, (e) => e.ran)

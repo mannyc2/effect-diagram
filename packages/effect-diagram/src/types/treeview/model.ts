@@ -1,34 +1,4 @@
 /**
- * Tree view, part 1 of 4: the model Schema. Files and directories as a flat list of entries, each naming the
- * directory it sits in, so every entry is a part with an id, selectors, patches and drags. An entry with no parent
- * is at the top; entries keep their order in the list.
- *
- * @since 1.0.0
+ * `effect-diagram/types/treeview/model` is `@effect-diagram/types/types/treeview/model`, re-exported at its old path.
  */
-import type * as Schema from "effect/Schema"
-import * as M from "../../kit/Model.ts"
-import * as Part from "../../Part.ts"
-
-export const Entry = /*#__PURE__*/ (() =>
-  M.struct({
-    id: Part.Id,
-    /** The name as written, without a closing slash; absent, the id. */
-    name: M.str,
-    parent: M.optRef("entries", true),
-    /** Absent, a file. A directory is written with a closing slash and drawn bold. */
-    kind: M.optLit(["file", "directory"]),
-    /** An icon name (`logos:react`); kept and written back, not drawn. */
-    icon: M.str,
-    /** Class names for look rules; `highlight` tints the entry and draws its lines in the accent. */
-    class: M.str,
-    /** Words drawn after the names, muted. */
-    note: M.str
-  }, ["TreeViewEntry", "A file or a directory, in the directory it names"]))()
-
-const _Model = /*#__PURE__*/ (() =>
-  M.model({
-    entries: Part.collection(Entry, { role: "node", label: "name", order: true })
-  }, { identifier: "TreeView", title: "Tree view" }).check(Part.acyclic("entries", "parent")))()
-
-export interface TreeView extends M.Of<typeof _Model> {}
-export const Model: Schema.Codec<TreeView, unknown> = _Model
+export * from "@effect-diagram/types/types/treeview/model"

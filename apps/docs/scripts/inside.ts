@@ -12,19 +12,21 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
-import * as String from "effect/String"
 import { build, OUTSIDE } from "../../../bench/lib/bytes.ts"
+import * as Library from "../../../bench/lib/library.ts"
 import { SOURCE } from "../../../bench/lib/workspace.ts"
 import * as Repo from "./repo.ts"
 
 const program = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const src = path.join(Repo.root, "packages/effect-diagram/src")
-  const entry = path.join(src, "index.ts")
+  // Each module by its path from its package's src/ (bench/lib/library.ts): the library's source as one tree.
+  const pathOf = yield* Library.pathOf()
+  const entry = path.join(Repo.root, "packages/effect-diagram/src/index.ts")
   const at = yield* Repo.commit
   const weighed = yield* build(entry, { external: OUTSIDE, conditions: [SOURCE] })
   const out = yield* Effect.promise(() =>
@@ -44,9 +46,9 @@ const program = Effect.gen(function*() {
     Record.values(out.metafile.outputs),
     (output) =>
       Array.map(Record.toEntries(output.inputs), ([input, { bytesInOutput }]) => {
-        const file = path.relative(src, path.resolve(Repo.root, input))
-        if (String.startsWith(file, "..")) throw new Error(`a module outside the package's src: ${input}`)
-        return { file, bytes: bytesInOutput }
+        const file = pathOf(path.resolve(Repo.root, input))
+        if (Option.isNone(file)) throw new Error(`a module outside the library's src: ${input}`)
+        return { file: file.value, bytes: bytesInOutput }
       })
   )
   const bytes = Record.map(

@@ -1,0 +1,16 @@
+LICENSE
+README.md
+dist/FontFiles.d.ts
+dist/FontFiles.js
+dist/Text.d.ts
+dist/Text.js
+dist/fonts/geist.d.ts
+dist/fonts/geist.js
+dist/internal/scene/geist.d.ts
+dist/internal/scene/geist.js
+dist/internal/scene/text.d.ts
+dist/internal/scene/text.js
+dist/internal/scene/textTypes.d.ts
+dist/internal/scene/textTypes.js
+fonts/OFL.txt
+package.json

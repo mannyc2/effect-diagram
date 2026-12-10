@@ -14,6 +14,8 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import * as Record from "effect/Record"
@@ -23,11 +25,9 @@ import * as String from "effect/String"
 // oxlint-disable-next-line effecttsgo/node-builtin-import
 import { execFileSync } from "node:child_process"
 import { build, OUTSIDE } from "../../../bench/lib/bytes.ts"
+import * as Library from "../../../bench/lib/library.ts"
 import { entries, SOURCE } from "../../../bench/lib/workspace.ts"
 import * as Repo from "./repo.ts"
-
-/** packages/effect-diagram/src, where most of these facts are read. */
-const sourceDir = Effect.map(Effect.service(Path.Path), (path) => path.join(Repo.root, "packages/effect-diagram/src"))
 
 /** A file's lines, as `wc -l` counts them. */
 const linesOf = Effect.fnUntraced(function*(file: string) {
@@ -40,19 +40,22 @@ const sum = Effect.fnUntraced(function*(files: ReadonlyArray<string>) {
   return Number.sumAll(yield* Effect.forEach(files, linesOf, { concurrency: 1 }))
 })
 
-/** Every `.ts` file under a folder, at any depth. */
-const tsFiles = Effect.fnUntraced(function*(dir: string) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const names = yield* fs.readDirectory(dir, { recursive: true })
-  return Array.map(Array.filter(names, String.endsWith(".ts")), (f) => path.join(dir, f))
-})
+/** The library's `.ts` files under a folder of its source (`types/pie`), at any depth: absolute. */
+const tsFiles = (files: ReadonlyArray<Library.SourceFile>, dir: string): ReadonlyArray<string> =>
+  Array.flatMap(files, (f) => String.startsWith(f.path, `${dir}/`) && String.endsWith(f.path, ".ts") ? [f.file] : [])
 
-/** Whether a path is a folder. */
-const isFolder = Effect.fnUntraced(function*(file: string) {
-  const fs = yield* FileSystem.FileSystem
-  return (yield* fs.stat(file)).type === "Directory"
-})
+/** The names a folder of the library's source holds, a step down ("" is its root): files and folders, each once. */
+const namesIn = (files: ReadonlyArray<Library.SourceFile>, dir: string): ReadonlyArray<string> => {
+  const under = dir === "" ? "" : `${dir}/`
+  return Array.dedupe(Array.flatMap(files, (f) =>
+    String.startsWith(f.path, under)
+      ? [Array.headNonEmpty(String.split(String.slice(f.path, under.length), "/"))]
+      : []))
+}
+
+/** Whether a name of the library's source is a folder. */
+const isFolder = (files: ReadonlyArray<Library.SourceFile>, name: string): boolean =>
+  Array.some(files, (f) => String.startsWith(f.path, `${name}/`))
 
 /** A merge into `rewrite` (`<hash>\t<date>\t<subject>`): its lane, from the lane's first commit to the merge. */
 const merge = Effect.fnUntraced(function*(row: string) {
@@ -80,8 +83,8 @@ const merges = Effect.gen(function*() {
 })
 
 /** A type's files, and the lines of its Mermaid reader against the rest (its model and drawing). */
-const typeLines = Effect.fnUntraced(function*(dir: string, key: string) {
-  const files = yield* tsFiles(dir)
+const typeLines = Effect.fnUntraced(function*(source: ReadonlyArray<Library.SourceFile>, key: string) {
+  const files = tsFiles(source, `types/${key}`)
   const reader = Array.filter(files, String.endsWith("/mermaid.ts"))
   const mermaid = yield* sum(reader)
   return {
@@ -92,30 +95,28 @@ const typeLines = Effect.fnUntraced(function*(dir: string, key: string) {
   }
 })
 
-// Lines by folder of packages/effect-diagram/src, and each type's model and drawing against its Mermaid reader.
+// Lines by folder of the library's source (bench/lib/library.ts: the packages' src/ folders as one tree), and each
+// type's model and drawing against its Mermaid reader.
 const srcLines = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const src = yield* sourceDir
-  const names = yield* fs.readDirectory(src)
-  const top = Array.map(Array.filter(names, String.endsWith(".ts")), (f) => path.join(src, f))
-  const folders = yield* Effect.filter(names, (d) => isFolder(path.join(src, d)), { concurrency: 1 })
+  const source = yield* Library.sourceFiles()
+  const names = namesIn(source, "")
+  const top = Array.flatMap(
+    source,
+    (f) => !String.includes(f.path, "/") && String.endsWith(f.path, ".ts") ? [f.file] : []
+  )
+  const folders = Array.filter(names, (d) => isFolder(source, d))
   const groups = [
     { area: "public modules", files: top },
-    ...yield* Effect.forEach(
-      Array.sort(folders, String.Order),
-      (d) => Effect.map(tsFiles(path.join(src, d)), (files) => ({ area: d, files })),
-      { concurrency: 1 }
-    )
+    ...Array.map(Array.sort(folders, String.Order), (d) => ({ area: d, files: tsFiles(source, d) }))
   ]
   const areas = yield* Effect.forEach(
     groups,
     ({ area, files }) => Effect.map(sum(files), (lines) => ({ area, files: files.length, lines })),
     { concurrency: 1 }
   )
-  const keys = Array.sort(yield* fs.readDirectory(path.join(src, "types")), String.Order)
-  const types = yield* Effect.forEach(keys, (key) => typeLines(path.join(src, "types", key), key), { concurrency: 1 })
-  return { command: "wc -l over packages/effect-diagram/src/**/*.ts", areas, types }
+  const keys = Array.sort(namesIn(source, "types"), String.Order)
+  const types = yield* Effect.forEach(keys, (key) => typeLines(source, key), { concurrency: 1 })
+  return { command: "wc -l over the library's src/**/*.ts (bench/lib/library.ts)", areas, types }
 })
 
 // The Mermaid documentation's examples of each type, as the corpus test keeps them.
@@ -139,11 +140,12 @@ const corpus = Effect.gen(function*() {
 /** What bench/configs/rewrite.json says of bytes: the entries no page loads. */
 const Config = Schema.Struct({ bytes: Schema.Struct({ outside: Schema.Record(Schema.String, Schema.String) }) })
 
-// Each entry's gzipped bytes, built alone by bench/lib/bytes.ts (minified for a browser, Effect outside, gzip level 6),
-// but the entries no page loads: those the yardstick's config calls outside (the bins' and the test kits').
+// Each entry of effect-diagram (the paths a page imports; its packages' own entries are the same modules) gzipped,
+// built alone by bench/lib/bytes.ts (minified for a browser, Effect outside, gzip level 6), but the entries no page
+// loads: those the yardstick's config calls outside (the bins' and the test kits').
 const bytes = Effect.gen(function*() {
   const { outside } = (yield* Repo.readJson("bench/configs/rewrite.json", Config)).bytes
-  const listed = yield* entries()
+  const listed = Array.filter(yield* entries(), (entry) => entry.pkg.name === Library.UMBRELLA)
   const rows = yield* Effect.forEach(
     Array.filter(listed, (entry) => !Record.has(outside, entry.subpath)),
     (entry) =>
@@ -181,25 +183,41 @@ const exportsOf = (pkg: typeof Package.Type) => {
   }
 }
 
-// The command's own package adds what only it needs (the library it runs is left out).
+/** What the peers read of each of the library's package.json files. */
+const Peers = Schema.Struct({
+  peerDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+  peerDependenciesMeta: Package.fields.peerDependenciesMeta
+})
+const decodePeers = Schema.decodeUnknownEffect(Peers)
+
+// The library's peers, each once (effect-diagram's, and those of the packages it re-exports), and what the command's
+// own package adds: what only it needs (the library's packages it runs are left out).
 const peersOf = Effect.fnUntraced(function*(pkg: typeof Package.Type) {
+  const library = yield* Library.libraryPackages()
+  const names = Array.map(library, (p) => p.name)
+  const read = yield* Effect.forEach(library, (p) => decodePeers(p.json), { concurrency: 1 })
+  const peers = Array.flatMap(read, (p) =>
+    Array.map(Record.toEntries(p.peerDependencies ?? {}), ([name, range]) => ({
+      name,
+      range,
+      optional: p.peerDependenciesMeta?.[name]?.optional === true
+    })))
   const cli = yield* Repo.readJson(
     "packages/effect-diagram-cli/package.json",
     Schema.Struct({ dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)) })
   )
   return {
     command:
-      "packages/effect-diagram/package.json peerDependencies, packages/effect-diagram-cli/package.json dependencies",
+      "the library's peerDependencies (bench/lib/library.ts), packages/effect-diagram-cli/package.json dependencies",
     version: pkg.version,
     dependencies: Array.flatMap(
       Record.toEntries(cli.dependencies ?? {}),
-      ([name, range]) => name === pkg.name ? [] : [{ name, range }]
+      ([name, range]) => Array.contains(names, name) ? [] : [{ name, range }]
     ),
-    peers: Array.map(Record.toEntries(pkg.peerDependencies), ([name, range]) => ({
-      name,
-      range,
-      optional: pkg.peerDependenciesMeta?.[name]?.optional === true
-    }))
+    peers: Array.sort(
+      Array.dedupeWith(peers, (a, b) => a.name === b.name),
+      Order.mapInput(String.Order, (p: { readonly name: string }) => p.name)
+    )
   }
 })
 
@@ -215,42 +233,51 @@ const ready = Effect.gen(function*() {
 })
 
 /** A name in the source tree, a folder deep: a folder with its count of children, or a file with its lines. */
-const treeEntry = Effect.fnUntraced(function*(src: string, name: string) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const full = path.join(src, name)
-  return (yield* isFolder(full))
-    ? { name: `${name}/`, children: (yield* fs.readDirectory(full)).length }
-    : { name, lines: yield* linesOf(full) }
+const treeEntry = Effect.fnUntraced(function*(source: ReadonlyArray<Library.SourceFile>, name: string) {
+  if (isFolder(source, name)) return { name: `${name}/`, children: namesIn(source, name).length }
+  const file = Array.findFirst(source, (f) => f.path === name)
+  return { name, lines: yield* Option.match(file, { onNone: () => Effect.succeed(0), onSome: (f) => linesOf(f.file) }) }
 })
 
-// The source tree, a folder deep.
+// The library's source tree, a folder deep.
 const srcTree = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  const src = yield* sourceDir
-  const names = Array.sort(yield* fs.readDirectory(src), String.Order)
+  const source = yield* Library.sourceFiles()
+  const names = Array.sort(namesIn(source, ""), String.Order)
   return {
-    command: "ls packages/effect-diagram/src",
-    tree: yield* Effect.forEach(names, (name) => treeEntry(src, name), { concurrency: 1 })
+    command: "ls of the library's src/ (bench/lib/library.ts)",
+    tree: yield* Effect.forEach(names, (name) => treeEntry(source, name), { concurrency: 1 })
   }
 })
 
-/** A module's value imports of modules beside it, each as a path from src. */
-const importsOf = Effect.fnUntraced(function*(src: string, file: string) {
+/**
+ * A module's value imports of the library's modules, each as a path from src: beside it by a relative path, or in
+ * another of the library's packages by its entry's name (`@effect-diagram/core/Diagram` is `Diagram.ts`).
+ */
+const importsOf = Effect.fnUntraced(function*(
+  named: Readonly<Record<string, string>>,
+  file: Library.SourceFile
+) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const found = String.matchAll(yield* fs.readFileString(file), /^import (?!type)[^"]*"(\.\.?\/[^"]+)"/gm)
-  return Array.map(Array.fromIterable(found), (m) => path.relative(src, path.join(file, "..", m[1]!)))
+  const found = String.matchAll(yield* fs.readFileString(file.file), /^import (?!type)[^"]*"([^"]+)"/gm)
+  return Array.flatMap(Array.fromIterable(found), ([, spec = ""]) => {
+    if (String.startsWith(spec, ".")) return [path.join(path.dirname(file.path), spec)]
+    const entry = named[spec]
+    return entry === undefined ? [] : [entry]
+  })
 })
 
 /** Each module from `start` down `depth` steps of value imports, with its imports, in the order they are met. */
-const chain = Effect.fnUntraced(function*(src: string, start: string, depth: number) {
-  const path = yield* Path.Path
+const chain = Effect.fnUntraced(function*(start: string, depth: number) {
+  const source = Record.fromEntries(Array.map(yield* Library.sourceFiles(), (f) => [f.path, f] as const))
+  const named = yield* Library.specifiers()
   const seen = new Map<string, ReadonlyArray<string>>()
   const visit: (rel: string, d: number) => Effect.Effect<void, PlatformError, FileSystem.FileSystem | Path.Path> =
     Effect.fnUntraced(function*(rel: string, d: number) {
       if (seen.has(rel) || d > depth) return
-      const next = yield* importsOf(src, path.join(src, rel))
+      const file = source[rel]
+      if (file === undefined) return yield* Effect.die(new Error(`the library's source has no ${rel}`))
+      const next = yield* importsOf(named, file)
       seen.set(rel, next)
       for (const n of next) yield* visit(n, d + 1)
     })
@@ -260,10 +287,9 @@ const chain = Effect.fnUntraced(function*(src: string, start: string, depth: num
 
 // What the board's view imports from the library, two steps down.
 const boardImports = Effect.gen(function*() {
-  const src = yield* sourceDir
   return {
-    command: "the value imports of packages/effect-diagram/src/ui/BoardView.ts, two steps down",
-    modules: yield* chain(src, "ui/BoardView.ts", 1)
+    command: "the value imports of the library's ui/BoardView.ts (bench/lib/library.ts), two steps down",
+    modules: yield* chain("ui/BoardView.ts", 1)
   }
 })
 

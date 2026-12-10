@@ -1,8 +1,11 @@
 /**
- * The layers of docs/layout.md, checked. Every file under `src/` belongs to one group (LAY-02, LAY-04). A group imports
- * only the groups its row lists (LAY-02). A module under `internal/` is imported only by its own group (LAY-05).
- * `src/index.ts` only re-exports (LAY-03). Every `pattern-exception` comment names a rule and gives a reason. Lint
- * holds every file to one config, whose root turns a rule off only by a ruling, and to 500 code lines (LAY-07).
+ * The layers of docs/layout.md, checked. Each group is a package, `packages/<group>`, published as
+ * `@effect-diagram/<group>`, and every file under its `src/` belongs to that group (LAY-02, LAY-04). A group imports
+ * only the groups its row lists, by package name and never their `internal/` modules (LAY-02, LAY-05). Each package's
+ * package.json declares the workspace packages its code imports, and the code imports nothing the package.json doesn't
+ * declare. The umbrella, `effect-diagram`, only re-exports (LAY-03). Every `pattern-exception` comment names a rule and
+ * gives a reason. Lint holds every file to one config, whose root turns a rule off only by a ruling, and to 500 code
+ * lines (LAY-07).
  *
  * The violations there are today are listed in `KNOWN`, each with the plan phase that removes it. The list only
  * shrinks: a violation not on it fails the test, and so does an entry that no longer occurs, until it is deleted.
@@ -20,12 +23,17 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 
-/** The repository's root, and the library's sources under it. */
+/** The repository's root, and the packages under it. */
 const places = Effect.gen(function*() {
   const path = yield* Path.Path
   const root = path.resolve(import.meta.dirname, "../../../..")
-  return { root, src: path.join(root, "packages/effect-diagram/src") }
+  return { root, packages: path.join(root, "packages") }
 })
+
+/** The umbrella's folder and name: it re-exports every group's entries at the paths of the one-package layout. */
+const UMBRELLA = "effect-diagram"
+/** The scope of the group packages: `@effect-diagram/<group>`. */
+const SCOPE = "@effect-diagram/"
 
 type Group =
   | "doc"
@@ -105,12 +113,16 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
  */
 const KNOWN: Readonly<Record<string, string>> = {}
 
-/** Every TypeScript file under a folder, but dependencies and build output. */
+const GROUPS = Record.keys(MAY) as ReadonlyArray<Group>
+const isGroup = (name: string): name is Group => (GROUPS as ReadonlyArray<string>).includes(name)
+
+/** Every TypeScript file under a folder, but dependencies and build output; none when the folder is missing. */
 const walk = (
   dir: string
 ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
     const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    if (!(yield* fs.exists(dir))) return Array.empty<string>()
     const found = yield* Effect.forEach(
       yield* fs.readDirectoryEntries(dir),
       (e) =>
@@ -124,11 +136,22 @@ const walk = (
     return Array.flatten(found)
   })
 
-/** The files under `src/`, as paths from it with `/` between folders, sorted. */
+/** A file's path from a folder, with `/` between folders. */
+const under = (path: Path.Path, dir: string, file: string): string =>
+  Array.join(String.split(path.relative(dir, file), path.sep), "/")
+
+/** Every source file of every group's package: its group, and its path from the package's src/, sorted. */
 const listed = Effect.gen(function*() {
   const path = yield* Path.Path
-  const { src } = yield* places
-  return Array.map(yield* walk(src), (f) => Array.join(String.split(path.relative(src, f), path.sep), "/")).sort()
+  const { packages } = yield* places
+  const each = yield* Effect.forEach(GROUPS, (group) => {
+    const src = path.join(packages, group, "src")
+    return Effect.map(
+      walk(src),
+      (files) => Array.map(Array.map(files, (f) => under(path, src, f)).sort(), (f) => [group, f] as const)
+    )
+  }, { concurrency: 1 })
+  return Array.flatten(each)
 })
 
 const groupOf = (file: string): Group | undefined =>
@@ -143,26 +166,50 @@ const code = (text: string): string =>
   )
 
 /**
- * The files under `src/`, and for each the files under `src/` it imports: static, type-only, re-exported and dynamic
- * imports alike.
+ * The specifiers a file imports: static, type-only, re-exported and dynamic imports alike. A `${...}` makes the text
+ * a template's, not an import (Png.ts writes its worker's `import { run } from "${worker.href}"`).
  */
+const specifiersOf = (file: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const text = code(yield* fs.readFileString(file))
+    return Array.filter(
+      Array.map([...String.matchAll(text, /(?:\bfrom\s+|\bimport\s*\(\s*|^import\s+)"([^"]+)"/gm)], (m) => m[1]!),
+      (s) => !String.includes(s, "${")
+    )
+  })
+
+/** The source files of every group's package, each with what it imports. */
 const graph = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-  const { src } = yield* places
+  const path = yield* Path.Path
+  const { packages } = yield* places
   const files = yield* listed
   const imports = yield* Effect.forEach(
     files,
-    (file) =>
-      Effect.map(fs.readFileString(path.join(src, file)), (text) =>
-        Array.map(
-          [...String.matchAll(code(text), /(?:\bfrom\s+|\bimport\s*\(\s*|^import\s+)"(\.{1,2}\/[^"]+)"/gm)],
-          (m) => path.normalize(path.join(path.dirname(file), m[1]!))
-        )),
+    ([group, file]) => specifiersOf(path.join(packages, group, "src", file)),
     { concurrency: 16 }
   )
-  const byFile = new Map(Array.zip(files, imports))
-  return { files, importsOf: (file: string): ReadonlyArray<string> => byFile.get(file) ?? [] }
+  return Array.zip(files, imports)
 })
+
+/** A bare specifier's package: `@effect-diagram/scene/Scene` is `@effect-diagram/scene`, `effect/Schema` is `effect`. */
+const packageName = (specifier: string): string =>
+  Array.join(Array.take(String.split(specifier, "/"), String.startsWith(specifier, "@") ? 2 : 1), "/")
+
+/** A platform's own modules, which no package.json declares. */
+const isBuiltin = (specifier: string): boolean =>
+  String.startsWith(specifier, "node:") || specifier === "bun" || String.startsWith(specifier, "bun:")
+
+/** What the dependency check reads of a package.json. */
+const Manifest = Schema.fromJsonString(
+  Schema.Struct({
+    name: Schema.String,
+    dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+    peerDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String))
+  })
+)
+
+const decodeManifest = Schema.decodeEffect(Manifest)
 
 /** The rules of .oxlintrc.json, the root's and each override's, read once its comment lines and trailing commas go. */
 const Config = Schema.fromJsonString(
@@ -197,19 +244,20 @@ const lintConfig = Effect.gen(function*() {
 const RULINGS = ["effecttsgo/unstable-api-usage", "import/default", "import/namespace"]
 
 /** Each violation, with the imports behind it. */
-const violations = (
-  { files, importsOf }: Effect.Success<typeof graph>
-): ReadonlyMap<string, ReadonlyArray<string>> => {
+const violations = (edges: Effect.Success<typeof graph>): ReadonlyMap<string, ReadonlyArray<string>> => {
   const found = new Map<string, Array<string>>()
   const add = (key: string, where: string) => found.set(key, [...(found.get(key) ?? []), where])
-  for (const file of files) {
-    const from = groupOf(file)
-    if (from === undefined) continue
-    for (const target of importsOf(file)) {
-      const to = groupOf(target)
-      if (to === undefined || to === from) continue
-      if (!MAY[from].includes(to)) add(`LAY-02 ${from} -> ${to}`, `${file} -> ${target}`)
-      if (String.startsWith(target, "internal/")) add(`LAY-05 ${from} -> ${to}`, `${file} -> ${target}`)
+  for (const [[from, file], specifiers] of edges) {
+    for (const specifier of specifiers) {
+      const where = `packages/${from}/src/${file} -> ${specifier}`
+      if (specifier === UMBRELLA || String.startsWith(specifier, `${UMBRELLA}/`)) {
+        add(`LAY-02 ${from} -> ${UMBRELLA}`, where)
+      }
+      if (!String.startsWith(specifier, SCOPE)) continue
+      const [to, ...entry] = String.split(String.replace(specifier, SCOPE, ""), "/")
+      if (!isGroup(to)) add(`LAY-02 ${from} -> ${to}`, where)
+      else if (to !== from && !MAY[from].includes(to)) add(`LAY-02 ${from} -> ${to}`, where)
+      if (entry[0] === "internal") add(`LAY-05 ${from} -> ${to}`, where)
     }
   }
   return found
@@ -217,19 +265,26 @@ const violations = (
 
 describe("the layers (docs/layout.md)", () => {
   layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
-    it.effect("places every file under src/ in a group (LAY-02, LAY-04)", () =>
+    it.effect("places every file under a group's src/ in that group (LAY-02, LAY-04)", () =>
       Effect.gen(function*() {
-        const files = yield* listed
-        expect(Array.filter(files, (f) => f !== "index.ts" && groupOf(f) === undefined)).toEqual([])
+        const misplaced = Array.flatMap(yield* listed, ([group, file]) =>
+          groupOf(file) === group ? [] : [`packages/${group}/src/${file} belongs to ${groupOf(file) ?? "no group"}`])
+        expect(misplaced).toEqual([])
       }))
 
-    it.effect("resolves every relative import to a file under src/", () =>
+    it.effect("resolves every relative import to a file of its own package", () =>
       Effect.gen(function*() {
-        const { files, importsOf } = yield* graph
-        const missing = Array.flatMap(
-          files,
-          (f) => Array.map(Array.filter(importsOf(f), (t) => !files.includes(t)), (t) => `${f} -> ${t}`)
-        )
+        const path = yield* Path.Path
+        const edges = yield* graph
+        const own = new Set(Array.map(edges, ([[group, file]]) => `${group}/${file}`))
+        const missing = Array.flatMap(edges, ([[group, file], specifiers]) =>
+          Array.flatMap(
+            Array.filter(specifiers, (s) => String.startsWith(s, ".")),
+            (s: string) => {
+              const target = path.normalize(path.join(path.dirname(file), s))
+              return own.has(`${group}/${target}`) ? [] : [`packages/${group}/src/${file} -> ${target}`]
+            }
+          ))
         expect(missing).toEqual([])
       }))
 
@@ -243,15 +298,65 @@ describe("the layers (docs/layout.md)", () => {
         expect([...found.keys()].sort(), Array.join(where, "\n")).toEqual(Record.keys(KNOWN).sort())
       }))
 
-    it.effect("keeps src/index.ts to namespace re-exports (LAY-03)", () =>
+    it.effect("keeps the umbrella to re-exports: src/index.ts by namespace, every other module an entry (LAY-03)", () =>
       Effect.gen(function*() {
         const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-        const { src } = yield* places
-        const lines = Array.filter(
-          String.split(code(yield* fs.readFileString(path.join(src, "index.ts"))), "\n"),
-          (l) => String.trim(l) !== ""
+        const { packages } = yield* places
+        const src = path.join(packages, UMBRELLA, "src")
+        const lines = (file: string) =>
+          Effect.map(
+            fs.readFileString(file),
+            (text) => Array.filter(String.split(code(text), "\n"), (l) => String.trim(l) !== "")
+          )
+        const index = yield* lines(path.join(src, "index.ts"))
+        expect(Array.filter(index, (l) => !/^export \* as \w+ from "\.\/\w+\.ts"$/.test(l))).toEqual([])
+        // Every other module re-exports one group's entry, at the path that entry had in the one package.
+        const entry = new RegExp(`^export \\* from "${SCOPE}(${Array.join(GROUPS, "|")})/[\\w./-]+"$`)
+        const others = Array.filter(yield* walk(src), (f) => under(path, src, f) !== "index.ts")
+        const bad = yield* Effect.forEach(
+          others,
+          (f) =>
+            Effect.map(
+              lines(f),
+              (ls) => Array.map(Array.filter(ls, (l) => !entry.test(l)), (l) => `${under(path, src, f)}: ${l}`)
+            ),
+          { concurrency: 16 }
         )
-        expect(Array.filter(lines, (l) => !/^export \* as \w+ from "\.\/\w+\.ts"$/.test(l))).toEqual([])
+        expect(Array.flatten(bad)).toEqual([])
+      }))
+
+    it.effect("declares in each package.json the packages its code imports, and depends on none it doesn't", () =>
+      Effect.gen(function*() {
+        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const { packages } = yield* places
+        const dirs = Array.sort(yield* fs.readDirectory(packages), String.Order)
+        const bad = yield* Effect.forEach(dirs, (dir) =>
+          Effect.gen(function*() {
+            const file = path.join(packages, dir, "package.json")
+            if (!(yield* fs.exists(file))) return Array.empty<string>()
+            const manifest = yield* decodeManifest(yield* fs.readFileString(file))
+            // The code a package ships: its src/, and the bin of the command's package.
+            const shipped = Array.flatten(
+              yield* Effect.forEach(["src", "bin"], (sub) => walk(path.join(packages, dir, sub)), { concurrency: 1 })
+            )
+            const specifiers = Array.flatten(yield* Effect.forEach(shipped, specifiersOf, { concurrency: 16 }))
+            const imported = new Set(
+              Array.map(Array.filter(specifiers, (s) => !String.startsWith(s, ".") && !isBuiltin(s)), packageName)
+            )
+            imported.delete(manifest.name)
+            const dependencies = Record.keys(manifest.dependencies ?? {})
+            const declared = new Set([...dependencies, ...Record.keys(manifest.peerDependencies ?? {})])
+            return [
+              ...Array.map(Array.filter([...imported], (name) => !declared.has(name)), (name) =>
+                `${manifest.name} imports ${name}`),
+              ...Array.map(
+                Array.filter(dependencies, (name) =>
+                  !imported.has(name)),
+                (name) => `${manifest.name} never imports ${name}`
+              )
+            ]
+          }), { concurrency: 1 })
+        expect(Array.flatten(bad)).toEqual([])
       }))
 
     it.effect("gives every pattern-exception comment a rule and a reason (docs/layout.md, docs/patterns.md)", () =>

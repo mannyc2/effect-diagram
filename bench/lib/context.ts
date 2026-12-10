@@ -106,6 +106,19 @@ export const makeContext = (spec: RunSpec): Context => {
     }
     return real(path.join(spec.packageDir, found))
   }
+  // Since the library's split (plan phase 6), a module under src/ is in its group's package, at the same path from that
+  // package's root: the one workspace dependency of this package that holds it, when this package does not.
+  const file = (relative: string): string => {
+    const at = path.join(spec.packageDir, relative)
+    if (fs.existsSync(at) || !relative.startsWith("src/")) return real(at)
+    const dependencies = (own.dependencies ?? {}) as { readonly [name: string]: string }
+    const held = Object.keys(dependencies)
+      .filter((name) => dependencies[name]!.startsWith("workspace:"))
+      .map((name) => path.join(packageOf(name, spec.packageDir).dir, relative))
+      .filter((candidate) => fs.existsSync(candidate))
+    if (held.length > 1) throw new Error(`${relative} is in more than one package: ${held.join(", ")}`)
+    return real(held[0] ?? at)
+  }
   const resolve = (specifier: string): string => {
     const { dir, subpath } = packageOf(specifier, spec.packageDir)
     const pkg = readJson(path.join(dir, "package.json"))
@@ -125,7 +138,7 @@ export const makeContext = (spec: RunSpec): Context => {
     packageDir: spec.packageDir,
     entry,
     has,
-    file: (relative) => real(path.join(spec.packageDir, relative)),
+    file,
     resolve,
     runtime: spec.runtime,
     from: spec.from

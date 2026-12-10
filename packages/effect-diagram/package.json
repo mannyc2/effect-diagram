@@ -244,10 +244,7 @@
   },
   "files": [
     "dist",
-    "fonts/OFL.txt",
-    "fonts/geist-400.ttf",
-    "fonts/geist-500.ttf",
-    "fonts/geist-600.ttf"
+    "fonts/OFL.txt"
   ],
   "publishConfig": {
     "access": "public",
@@ -257,17 +254,24 @@
   "scripts": {
     "prepack": "bun ../../bench/build.ts effect-diagram"
   },
-  "peerDependencies": {
-    "@resvg/resvg-js": "^2.6.2",
-    "@resvg/resvg-wasm": "^2.6.2",
-    "effect": "~4.2.0"
+  "dependencies": {
+    "@effect-diagram/agent": "workspace:*",
+    "@effect-diagram/board": "workspace:*",
+    "@effect-diagram/cli": "workspace:*",
+    "@effect-diagram/core": "workspace:*",
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/drag": "workspace:*",
+    "@effect-diagram/grammar": "workspace:*",
+    "@effect-diagram/layout": "workspace:*",
+    "@effect-diagram/motion": "workspace:*",
+    "@effect-diagram/render": "workspace:*",
+    "@effect-diagram/scale": "workspace:*",
+    "@effect-diagram/scene": "workspace:*",
+    "@effect-diagram/testing": "workspace:*",
+    "@effect-diagram/text": "workspace:*",
+    "@effect-diagram/types": "workspace:*"
   },
-  "peerDependenciesMeta": {
-    "@resvg/resvg-js": {
-      "optional": true
-    },
-    "@resvg/resvg-wasm": {
-      "optional": true
-    }
+  "peerDependencies": {
+    "effect": "~4.2.0"
   }
 }

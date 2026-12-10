@@ -8,12 +8,15 @@
  *   against the plain drawing; contrast per page and OS scheme (light, dark, a light page on a dark OS); faces:
  *   labels overflowing their shape with Verdana, Arial, system-ui and Times forced.
  *
- *   bun bench/audit/audit.ts --out <dir> (--corpus <type> | --inputs <dir of .mmd>) [--limit N]
+ *   bun --conditions=@effect-diagram/source bench/audit/audit.ts --out <dir>
+ *       (--corpus <type> | --inputs <dir of .mmd>) [--limit N]
  *       [--worktree <path>] [--probe <probe.ts>]     draw with a probe's drawAt (default: this worktree, rewrite.ts)
  *       [--chrome <path>]                              Chrome (default: bench/local.json `chrome`, else macOS's)
  *       [--skip-draw] [--skip-measure]
  *
- * The inputs and the drawing are here, the measuring in chrome.ts, the verdicts in analyze.ts.
+ * The inputs and the drawing are here, the measuring in chrome.ts, the verdicts in analyze.ts. The drawing runs the
+ * library's source in this process, which reaches its packages through the source condition: without it, the audit
+ * stops before it loads the probe (bench/lib/source.ts).
  */
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
@@ -128,6 +131,10 @@ const draw = Effect.fn("bench/audit/draw")(function*(out: string, names: Readonl
   const config = yield* decodeConfig(
     yield* fs.readFileString(path.join(ROOT, "bench/configs/rewrite.json"))
   )
+  yield* Effect.tryPromise({
+    try: () => import("../lib/source.ts"),
+    catch: (error) => new ProbeFailed({ reason: error instanceof Error ? error.message : globalThis.String(error) })
+  })
   const ctx = yield* Effect.try({
     try: () =>
       makeContext({

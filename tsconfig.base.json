@@ -73,14 +73,48 @@
         "overrides": [
           {
             // Public modules: an export that exposes a less stable type carries the tag itself.
-            "include": ["**/effect-diagram/src/**/*.ts"],
+            "include": [
+              "**/packages/doc/src/**/*.ts",
+              "**/packages/grammar/src/**/*.ts",
+              "**/packages/scale/src/**/*.ts",
+              "**/packages/text/src/**/*.ts",
+              "**/packages/scene/src/**/*.ts",
+              "**/packages/layout/src/**/*.ts",
+              "**/packages/render/src/**/*.ts",
+              "**/packages/motion/src/**/*.ts",
+              "**/packages/core/src/**/*.ts",
+              "**/packages/types/src/**/*.ts",
+              "**/packages/drag/src/**/*.ts",
+              "**/packages/board/src/**/*.ts",
+              "**/packages/agent/src/**/*.ts",
+              "**/packages/cli/src/**/*.ts",
+              "**/packages/testing/src/**/*.ts",
+              "**/packages/effect-diagram/src/**/*.ts"
+            ],
             "exclude": ["**/src/internal/**/*", "**/src/index.ts"],
             "options": { "diagnosticSeverity": { "apiStabilityLeak": "error" } }
           },
           {
             // The core: effect/TextDiff behind Patch.diff matches list elements by id (14.4 operations against 92.0
             // by position on 60-node lists, measured in research). The unstable modules the declared API imports.
-            "include": ["**/effect-diagram/src/**/*.ts"],
+            "include": [
+              "**/packages/doc/src/**/*.ts",
+              "**/packages/grammar/src/**/*.ts",
+              "**/packages/scale/src/**/*.ts",
+              "**/packages/text/src/**/*.ts",
+              "**/packages/scene/src/**/*.ts",
+              "**/packages/layout/src/**/*.ts",
+              "**/packages/render/src/**/*.ts",
+              "**/packages/motion/src/**/*.ts",
+              "**/packages/core/src/**/*.ts",
+              "**/packages/types/src/**/*.ts",
+              "**/packages/drag/src/**/*.ts",
+              "**/packages/board/src/**/*.ts",
+              "**/packages/agent/src/**/*.ts",
+              "**/packages/cli/src/**/*.ts",
+              "**/packages/testing/src/**/*.ts",
+              "**/packages/effect-diagram/src/**/*.ts"
+            ],
             "options": {
               "allowedExperimentalApis": ["effect/TextDiff"],
               "allowedUnstableApis": [
@@ -103,9 +137,14 @@
             // These lists replace the core's, so they repeat them and add effect/ui. They do not quiet apiStabilityLeak
             // (tsgo 0.76.0): an export here that exposes an effect/ui type, in a parameter too, is tagged
             // `@stability experimental` itself, as the declared ui/BoardView.ts and ui/testing.ts are.
-            "include": ["**/effect-diagram/src/ui/**/*.ts"],
+            "include": ["**/packages/board/src/ui/**/*.ts", "**/packages/effect-diagram/src/ui/**/*.ts"],
             "options": {
-              "allowedExperimentalApis": ["effect/TextDiff", "effect/ui", "effect-diagram/ui"],
+              "allowedExperimentalApis": [
+                "effect/TextDiff",
+                "effect/ui",
+                "effect-diagram/ui",
+                "@effect-diagram/board/ui"
+              ],
               "allowedUnstableApis": [
                 "effect/Graph",
                 "effect/Arbitrary",
@@ -170,7 +209,12 @@
             // never imports it, since it writes SVG with its own writer.
             "include": ["**/test/**/*.ts", "**/bench/**/*.ts", "**/vitest.config.ts"],
             "options": {
-              "allowedExperimentalApis": ["effect/ui", "effect-diagram/ui", "effect/encoding/Xml"],
+              "allowedExperimentalApis": [
+                "effect/ui",
+                "effect-diagram/ui",
+                "@effect-diagram/board/ui",
+                "effect/encoding/Xml"
+              ],
               "diagnosticSeverity": {
                 "nodeBuiltinImport": "off",
                 "processEnv": "off",

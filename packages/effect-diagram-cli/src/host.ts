@@ -7,12 +7,12 @@
  * the rasterizer, which reads `@resvg/resvg-wasm`, an optional peer dependency, on the first PNG. It holds no assets and
  * no faces beyond the default face, which a config file adds, and finds ffmpeg where PATH has it.
  */
+import * as Agent from "@effect-diagram/agent/Agent"
+import * as Cli from "@effect-diagram/cli/Cli"
+import * as Png from "@effect-diagram/render/Png"
+import * as Text from "@effect-diagram/text/Text"
+import * as Types from "@effect-diagram/types/Types"
 import * as BunServices from "@effect/platform-bun/BunServices"
-import * as Agent from "effect-diagram/Agent"
-import * as Cli from "effect-diagram/Cli"
-import * as Png from "effect-diagram/Png"
-import * as Text from "effect-diagram/Text"
-import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"

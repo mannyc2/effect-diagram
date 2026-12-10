@@ -1,0 +1,62 @@
+{
+  "name": "@effect-diagram/testing",
+  "version": "0.1.0-beta.0",
+  "description": "Laws and test sessions that check a diagram type, look, engine or drag of your own.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/testing"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "testing",
+    "laws",
+    "property-based"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./testing": {
+      "@effect-diagram/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./testing/agent": {
+      "@effect-diagram/source": "./src/testing/agent.ts",
+      "types": "./dist/testing/agent.d.ts",
+      "default": "./dist/testing/agent.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/testing"
+  },
+  "dependencies": {
+    "@effect-diagram/agent": "workspace:*",
+    "@effect-diagram/board": "workspace:*",
+    "@effect-diagram/core": "workspace:*",
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/drag": "workspace:*",
+    "@effect-diagram/layout": "workspace:*",
+    "@effect-diagram/motion": "workspace:*",
+    "@effect-diagram/scene": "workspace:*",
+    "@effect-diagram/text": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

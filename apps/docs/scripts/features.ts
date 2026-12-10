@@ -16,6 +16,7 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { build, OUTSIDE } from "../../../bench/lib/bytes.ts"
+import * as Library from "../../../bench/lib/library.ts"
 import { entries, SOURCE } from "../../../bench/lib/workspace.ts"
 import * as Repo from "./repo.ts"
 
@@ -59,11 +60,12 @@ const readyHistory = Effect.gen(function*() {
 /** What bench/configs/rewrite.json says of bytes: the entries no page loads. */
 const Config = Schema.Struct({ bytes: Schema.Struct({ outside: Schema.Record(Schema.String, Schema.String) }) })
 
-// Each public module's entry and each type's, gzipped: built alone by bench/lib/bytes.ts (minified for a browser,
-// Effect outside, gzip level 6), but the entries no page loads (bench/configs/rewrite.json's bytes.outside).
+// Each public module's entry and each type's, of effect-diagram (the paths a page imports), gzipped: built alone by
+// bench/lib/bytes.ts (minified for a browser, Effect outside, gzip level 6), but the entries no page loads
+// (bench/configs/rewrite.json's bytes.outside).
 const bytesPerImport = Effect.gen(function*() {
   const { outside } = (yield* Repo.readJson("bench/configs/rewrite.json", Config)).bytes
-  const listed = yield* entries()
+  const listed = Array.filter(yield* entries(), (entry) => entry.pkg.name === Library.UMBRELLA)
   const weighed = Array.filter(
     listed,
     (entry) => !Record.has(outside, entry.subpath) && /^\.\/([A-Z]\w*|types\/\w+)$/.test(entry.subpath)

@@ -1,0 +1,205 @@
+/**
+ * The layout contract `Layout` shares with its engines and composer (`./compose.ts`, `./place.ts`, `./engines/*`):
+ * the rule and settings Schemas, and the graph an engine places, its spacing, its placement and the engine itself.
+ * `Layout` re-exports them. The engines import only its types, so a page that only draws loads no Schema.
+ */
+import type * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Part from "@effect-diagram/doc/Part"
+import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Effect from "effect/Effect"
+import * as Schema from "effect/Schema"
+
+export const Direction = /*#__PURE__*/ Schema.Literals(["TB", "BT", "LR", "RL"])
+export type Direction = typeof Direction.Type
+
+export const Axis = /*#__PURE__*/ Schema.Literals(["x", "y"])
+export type Axis = typeof Axis.Type
+
+/** A port side: flow-relative sides turn with the drawing; fixed sides do not. */
+export const Side = /*#__PURE__*/ Schema.Literals(["before", "after", "start", "end", "top", "right", "bottom", "left"])
+export type Side = typeof Side.Type
+
+/** Parts by id (`review`, or `nodes/review` when ids repeat across collections) or by selector. */
+export type Targets = ReadonlyArray<string> | Part.Select
+export const Targets: Schema.Codec<Targets, Targets> = /*#__PURE__*/ Schema.Union([
+  /*#__PURE__*/ Schema.Array(Schema.String),
+  Part.Select
+])
+
+/** A layout rule. Every rule is JSON: in a model's `layout`, a file, Mermaid front matter, props, or an agent's edit. */
+const RuleSchema = /*#__PURE__*/ Schema.TaggedUnion({
+  /** Fix a part on one axis or both, in px from the drawing's origin; with `form`, only in that form. */
+  Pin: {
+    part: Schema.String,
+    x: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    y: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    form: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  },
+  /**
+   * Move parts after placement, in em, labels included; a line follows the parts it joins. Every type honours it
+   * but packet, railroad and treemap, whose places are their meaning (a bit grid, a track, cells that tile): they
+   * say it is `unhonored`, and why.
+   */
+  Nudge: {
+    targets: Targets,
+    dx: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    dy: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
+  },
+  Align: {
+    targets: Targets,
+    axis: Axis,
+    at: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(["start", "center", "end"]))
+  },
+  Distribute: { targets: Targets, axis: Axis },
+  /** Keep parts in order along the flow or across it; with `by`, in the order of a model field (`priority`). */
+  Order: {
+    targets: Targets,
+    axis: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(["flow", "across"])),
+    by: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  },
+  Rank: { targets: Targets, rank: /*#__PURE__*/ Schema.Literals(["same", "first", "last"]) },
+  /** `to` sits at least `min` px past `from` along an axis. */
+  Gap: { from: Schema.String, to: Schema.String, axis: Axis, min: Schema.Finite },
+  /** Keep parts close: a soft pull. */
+  Near: { targets: Targets, gap: /*#__PURE__*/ Schema.optionalKey(Schema.Finite) },
+  /** Where lines meet their parts: the side, and the order among lines on that side. */
+  Port: {
+    lines: Targets,
+    end: /*#__PURE__*/ Schema.Literals(["from", "to", "both"]),
+    side: Side,
+    order: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
+  },
+  /** A group laid out on its own, then placed in the outer layout as one sized part. */
+  Group: {
+    group: Schema.String,
+    direction: /*#__PURE__*/ Schema.optionalKey(Direction),
+    engine: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+    gap: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
+  },
+  Size: {
+    targets: Targets,
+    width: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    height: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    minWidth: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    aspect: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
+  }
+})
+export type Rule = typeof RuleSchema.Type
+export const Rule: Schema.Codec<Rule, Rule> = RuleSchema
+export type Tag = Rule["_tag"]
+
+/** What a model, a file or a draw may ask of layout. Absent keys are the library's to decide, per width. */
+export interface Settings {
+  readonly engine?: string | undefined
+  readonly direction?: Direction | undefined
+  readonly spacing?: { readonly node?: number | undefined; readonly rank?: number | undefined } | undefined
+  readonly routes?: "curved" | "orthogonal" | "straight" | undefined
+  readonly edgeLabels?: "inline" | "beside" | "notes" | undefined
+  readonly forms?: ReadonlyArray<string> | undefined
+  readonly rules?: ReadonlyArray<Rule> | undefined
+}
+export const Settings: Schema.Codec<Settings, Settings> = /*#__PURE__*/ Schema.Struct({
+  engine: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  /**
+   * Honoured wherever the drawing fits. At a width where it would scroll, the fitting ladder turns it and reports
+   * `form-changed`; `forms: ["as-written"]` keeps it at every width.
+   */
+  direction: /*#__PURE__*/ Schema.optionalKey(Direction),
+  spacing: /*#__PURE__*/ Schema.optionalKey(
+    /*#__PURE__*/ Schema.Struct({
+      node: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+      rank: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
+    })
+  ),
+  routes: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(["curved", "orthogonal", "straight"])),
+  /** On the line, beside it, or as numbered notes under the drawing (narrow forms choose notes). */
+  edgeLabels: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(["inline", "beside", "notes"])),
+  /** The author's order of forms, before the type's; `["as-written"]` keeps these settings at every width. */
+  forms: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String)),
+  rules: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Rule))
+}).annotate({ identifier: "LayoutSettings" })
+
+/** A graph to place: sized nodes, edges with ports and label sizes, nested groups, rules, previous positions. */
+export interface Graph {
+  readonly direction: Direction
+  readonly nodes: ReadonlyArray<{
+    readonly id: string
+    readonly width: number
+    readonly height: number
+    readonly group?: string | undefined
+  }>
+  readonly edges: ReadonlyArray<{
+    readonly id: string
+    readonly from: string
+    readonly to: string
+    readonly label?: { readonly width: number; readonly height: number } | undefined
+    /** The fewest ranks the edge spans (Mermaid's extra dashes); default 1. */
+    readonly minlen?: number | undefined
+  }>
+  readonly groups: ReadonlyArray<{
+    readonly id: string
+    readonly parent?: string | undefined
+    readonly padding: number
+    readonly label?: { readonly width: number; readonly height: number } | undefined
+  }>
+  /** Rules with selectors already expanded to ids. */
+  readonly rules: ReadonlyArray<Rule>
+  /** Where parts sat before this edit: engines start from it, so an edit moves only what it must. */
+  readonly previous?: ReadonlyMap<string, { readonly x: number; readonly y: number }> | undefined
+  /** The form being drawn (`Fit`): a `Pin` with another `form` is left out. */
+  readonly form?: string | undefined
+}
+
+export interface Spacing {
+  readonly node: number
+  readonly rank: number
+  readonly edge: number
+}
+
+/** Positions and routes in node, edge and group order; typed arrays inside. */
+export interface Placed {
+  readonly width: number
+  readonly height: number
+  readonly x: Float64Array
+  readonly y: Float64Array
+  /** Per edge: flat cubic Bezier points. */
+  readonly routes: ReadonlyArray<Float64Array>
+  /** Per group: x, y, width, height. */
+  readonly groups: Float64Array
+  /** Per edge: the label centre (x, y) the engine chose, when it places labels (layered puts them on a half rank). */
+  readonly labels?: Float64Array | undefined
+  /** Rules the engine honours but could not meet (a pin inside another node, a cycle of orders). */
+  readonly unmet: ReadonlyArray<Rule>
+  /**
+   * What the composer found on the way, each `at` a rule's place in the graph's `rules` (`/layout/rules/2`), which
+   * a drawing maps to the model's: a rule a group's engine does not honour, a clash, a pin against the flow, a rule
+   * that names no part.
+   */
+  readonly problems?: ReadonlyArray<Problem.Problem> | undefined
+}
+
+/** What a run is handed besides the graph and its spacing. */
+export interface RunOptions {
+  /**
+   * The engines a group in the graph may name: a draw's (`Diagram.Context.engines`), the type's own first. A name
+   * none of them has goes to the built-in engines loaded. An engine that runs another hands these on.
+   */
+  readonly engines?: ReadonlyArray<Engine> | undefined
+}
+
+/** A layout engine: plain resumable code over a sized graph, which `Diagram.draw` runs in slices. */
+export interface Engine {
+  readonly name: string
+  readonly honors: ReadonlyArray<Tag>
+  readonly run: (graph: Graph, spacing: Spacing, options?: RunOptions) => Kernel.Run<Placed>
+}
+
+/**
+ * An engine that waits: elkjs's `layout()` returns a Promise, so ELK is `effect: (g, s) => Effect.promise(...)`.
+ * `Diagram.draw` and its streams run `effect` on the graph the drawing builds and hand the drawing the placement.
+ */
+export interface EffectEngine {
+  readonly name: string
+  readonly honors: ReadonlyArray<Tag>
+  readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed>
+}

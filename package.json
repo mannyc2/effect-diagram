@@ -21,7 +21,7 @@
     "api": "bun bench/gates/api.ts",
     "check-packed": "bun bench/gates/packed.ts",
     "measure": "bun bench/measure.ts",
-    "audit": "bun bench/audit/audit.ts",
+    "audit": "bun --conditions=@effect-diagram/source bench/audit/audit.ts",
     "effect-main": "bun bench/effect-main.ts",
     "docs:build": "bun run --cwd apps/docs build"
   },

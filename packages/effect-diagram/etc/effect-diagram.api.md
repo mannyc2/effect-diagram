@@ -3200,7 +3200,8 @@ const Font_2: Schema.Struct<{
 }>;
 
 // @public
-type Font_2 = T.Font;
+interface Font_2 extends T.Font {
+}
 
 // @public (undocumented)
 class FontError extends /*#__PURE__*/ FontError_base {
@@ -4144,7 +4145,7 @@ const header: <S>(...words: ReadonlyArray<string>) => Grammar_2.Pattern<S>;
 // @public
 const heading: (measure: Text_3.Measure, m: Look_2.Metrics, title: Part_5, margin: number, maxWidth: number | undefined, gap?: number) => {
     box: Text_3.Box;
-    font: Font;
+    font: Text_3.Font;
     mark: Scene_4.Text;
     top: number;
 } | undefined;
@@ -7269,7 +7270,7 @@ const prepare: (spec: Spec_3, context: Context_2) => {
             readonly weight?: 400 | 500 | 600 | 700;
             readonly font?: "body" | "mono";
         };
-        font: Font;
+        font: Text_3.Font;
         text: Text_3.Box;
         shape: string;
         w: number;
@@ -7277,7 +7278,7 @@ const prepare: (spec: Spec_3, context: Context_2) => {
         cx: number;
         cy: number;
         rows: Text_3.Box[][][] | undefined;
-        rowFont: Font;
+        rowFont: Text_3.Font;
         cols: number[];
         bands: number[];
         head: number;
@@ -7321,7 +7322,7 @@ const prepare: (spec: Spec_3, context: Context_2) => {
             readonly weight?: 400 | 500 | 600 | 700;
             readonly font?: "body" | "mono";
         };
-        font: Font;
+        font: Text_3.Font;
         text: Text_3.Box | undefined;
         fromText: Text_3.Box | undefined;
         toText: Text_3.Box | undefined;
@@ -7351,11 +7352,11 @@ const prepare: (spec: Spec_3, context: Context_2) => {
             readonly weight?: 400 | 500 | 600 | 700;
             readonly font?: "body" | "mono";
         };
-        font: Font;
+        font: Text_3.Font;
         text: Text_3.Box | undefined;
     }[];
     numbered: EdgeSpec[];
-    edgeFont: (e: EdgeSpec) => Font;
+    edgeFont: (e: EdgeSpec) => Text_3.Font;
     nudges: {
         i: number;
         dx: number;
@@ -7374,7 +7375,7 @@ const prepare: (spec: Spec_3, context: Context_2) => {
         edge: number;
     };
     margin: number;
-    titleFont: Font;
+    titleFont: Text_3.Font;
     title: Text_3.Box | undefined;
     top: number;
     pathOf: (shape: string) => string;

@@ -1,0 +1,78 @@
+{
+  "name": "@effect-diagram/types",
+  "version": "0.1.0-beta.0",
+  "description": "The 33 built-in diagram types (flowchart, sequence, gantt, pie and 29 more), each with its Mermaid reader and writer.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/types"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "diagram",
+    "flowchart",
+    "mermaid",
+    "sequence",
+    "gantt"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Types": {
+      "@effect-diagram/source": "./src/Types.ts",
+      "types": "./dist/Types.d.ts",
+      "default": "./dist/Types.js"
+    },
+    "./types/*/draw": {
+      "@effect-diagram/source": "./src/types/*/draw.ts",
+      "types": "./dist/types/*/draw.d.ts",
+      "default": "./dist/types/*/draw.js"
+    },
+    "./types/*/mermaid": {
+      "@effect-diagram/source": "./src/types/*/mermaid.ts",
+      "types": "./dist/types/*/mermaid.d.ts",
+      "default": "./dist/types/*/mermaid.js"
+    },
+    "./types/*/model": {
+      "@effect-diagram/source": "./src/types/*/model.ts",
+      "types": "./dist/types/*/model.d.ts",
+      "default": "./dist/types/*/model.js"
+    },
+    "./types/*": {
+      "@effect-diagram/source": "./src/types/*/index.ts",
+      "types": "./dist/types/*/index.d.ts",
+      "default": "./dist/types/*/index.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/types"
+  },
+  "dependencies": {
+    "@effect-diagram/core": "workspace:*",
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/drag": "workspace:*",
+    "@effect-diagram/grammar": "workspace:*",
+    "@effect-diagram/layout": "workspace:*",
+    "@effect-diagram/scale": "workspace:*",
+    "@effect-diagram/scene": "workspace:*",
+    "@effect-diagram/text": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

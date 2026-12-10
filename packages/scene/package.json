@@ -1,0 +1,67 @@
+{
+  "name": "@effect-diagram/scene",
+  "version": "0.1.0-beta.0",
+  "description": "A 2D vector scene with looks: marks, groups and frames, colours and effects by token, hit testing and a legibility check.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/scene"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "scene",
+    "vector",
+    "svg",
+    "color",
+    "theme"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Color": {
+      "@effect-diagram/source": "./src/Color.ts",
+      "types": "./dist/Color.d.ts",
+      "default": "./dist/Color.js"
+    },
+    "./Frame": {
+      "@effect-diagram/source": "./src/Frame.ts",
+      "types": "./dist/Frame.d.ts",
+      "default": "./dist/Frame.js"
+    },
+    "./Look": {
+      "@effect-diagram/source": "./src/Look.ts",
+      "types": "./dist/Look.d.ts",
+      "default": "./dist/Look.js"
+    },
+    "./Scene": {
+      "@effect-diagram/source": "./src/Scene.ts",
+      "types": "./dist/Scene.d.ts",
+      "default": "./dist/Scene.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/scene"
+  },
+  "dependencies": {
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/text": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

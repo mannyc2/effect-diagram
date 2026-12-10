@@ -21,7 +21,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import * as Keys from "../src/internal/model/keys.ts"
+import * as Keys from "../../doc/src/internal/model/keys.ts"
 import { example, Model, type Model as ToyModel, options, Toy } from "./toy.ts"
 
 /** The toy drawn by `network` alone. */

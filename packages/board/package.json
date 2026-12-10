@@ -1,0 +1,66 @@
+{
+  "name": "@effect-diagram/board",
+  "version": "0.1.0-beta.0",
+  "description": "A live board that edits a diagram (undo, redo, drag, keyboard), and its Effect UI views.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/board"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "editor",
+    "board",
+    "effect-ui"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Board": {
+      "@effect-diagram/source": "./src/Board.ts",
+      "types": "./dist/Board.d.ts",
+      "default": "./dist/Board.js"
+    },
+    "./ui": {
+      "@effect-diagram/source": "./src/ui/BoardView.ts",
+      "types": "./dist/ui/BoardView.d.ts",
+      "default": "./dist/ui/BoardView.js"
+    },
+    "./ui/testing": {
+      "@effect-diagram/source": "./src/ui/testing.ts",
+      "types": "./dist/ui/testing.d.ts",
+      "default": "./dist/ui/testing.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/board"
+  },
+  "dependencies": {
+    "@effect-diagram/core": "workspace:*",
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/drag": "workspace:*",
+    "@effect-diagram/layout": "workspace:*",
+    "@effect-diagram/motion": "workspace:*",
+    "@effect-diagram/render": "workspace:*",
+    "@effect-diagram/scene": "workspace:*",
+    "@effect-diagram/text": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

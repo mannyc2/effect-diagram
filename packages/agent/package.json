@@ -1,0 +1,55 @@
+{
+  "name": "@effect-diagram/agent",
+  "version": "0.1.0-beta.0",
+  "description": "The agent verbs (guide, check, draw, edit, diff, moves) as an effect/ai toolkit and an MCP server, over the types a host gives.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/agent"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "agent",
+    "mcp",
+    "ai",
+    "tools"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Agent": {
+      "@effect-diagram/source": "./src/Agent.ts",
+      "types": "./dist/Agent.d.ts",
+      "default": "./dist/Agent.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/agent"
+  },
+  "dependencies": {
+    "@effect-diagram/core": "workspace:*",
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/drag": "workspace:*",
+    "@effect-diagram/render": "workspace:*",
+    "@effect-diagram/scene": "workspace:*",
+    "@effect-diagram/text": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

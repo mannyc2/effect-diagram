@@ -21,6 +21,7 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { build, OUTSIDE } from "../../../bench/lib/bytes.ts"
+import * as Library from "../../../bench/lib/library.ts"
 import { SOURCE } from "../../../bench/lib/workspace.ts"
 import * as Repo from "./repo.ts"
 
@@ -136,12 +137,15 @@ const weigh = Effect.fnUntraced(function*(pkg: Package, entry: string) {
   if (!built.success || built.metafile === undefined) {
     throw new Error(Array.join(Array.map(built.logs, globalThis.String), "\n"))
   }
+  // Each module by its path from its package's src/ (bench/lib/library.ts): the library's source as one tree.
+  const pathOf = yield* Library.pathOf()
   const src = path.join(Repo.root, "packages/effect-diagram/src")
   const inputs = Array.flatMap(
     Record.values(built.metafile.outputs),
     (output) =>
       Array.map(Record.toEntries(output.inputs), ([input, { bytesInOutput }]) => ({
-        module: path.relative(src, path.join(Repo.root, input)),
+        module: Option.getOrElse(pathOf(path.join(Repo.root, input)), () =>
+          path.relative(src, path.join(Repo.root, input))),
         bytes: bytesInOutput
       }))
   )

@@ -1,0 +1,77 @@
+{
+  "name": "@effect-diagram/doc",
+  "version": "0.1.0-beta.0",
+  "description": "Agent-editable Effect Schema documents: parts found by id and pointer, problems that carry their fixes, JSON Patches, the line format, and time-sliced runs.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/doc"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "schema",
+    "json-patch",
+    "json-pointer",
+    "document"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Data": {
+      "@effect-diagram/source": "./src/Data.ts",
+      "types": "./dist/Data.d.ts",
+      "default": "./dist/Data.js"
+    },
+    "./Digest": {
+      "@effect-diagram/source": "./src/Digest.ts",
+      "types": "./dist/Digest.d.ts",
+      "default": "./dist/Digest.js"
+    },
+    "./GraphView": {
+      "@effect-diagram/source": "./src/GraphView.ts",
+      "types": "./dist/GraphView.d.ts",
+      "default": "./dist/GraphView.js"
+    },
+    "./Kernel": {
+      "@effect-diagram/source": "./src/Kernel.ts",
+      "types": "./dist/Kernel.d.ts",
+      "default": "./dist/Kernel.js"
+    },
+    "./Part": {
+      "@effect-diagram/source": "./src/Part.ts",
+      "types": "./dist/Part.d.ts",
+      "default": "./dist/Part.js"
+    },
+    "./Patch": {
+      "@effect-diagram/source": "./src/Patch.ts",
+      "types": "./dist/Patch.d.ts",
+      "default": "./dist/Patch.js"
+    },
+    "./Problem": {
+      "@effect-diagram/source": "./src/Problem.ts",
+      "types": "./dist/Problem.d.ts",
+      "default": "./dist/Problem.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/doc"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

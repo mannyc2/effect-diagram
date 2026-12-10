@@ -1,0 +1,69 @@
+{
+  "name": "@effect-diagram/core",
+  "version": "0.1.0-beta.0",
+  "description": "The diagram kit: Diagram, Fit, Mermaid and the type kit (kit/*) a diagram type of your own is written with.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "diagram",
+    "mermaid",
+    "kit"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Diagram": {
+      "@effect-diagram/source": "./src/Diagram.ts",
+      "types": "./dist/Diagram.d.ts",
+      "default": "./dist/Diagram.js"
+    },
+    "./Fit": {
+      "@effect-diagram/source": "./src/Fit.ts",
+      "types": "./dist/Fit.d.ts",
+      "default": "./dist/Fit.js"
+    },
+    "./Mermaid": {
+      "@effect-diagram/source": "./src/Mermaid.ts",
+      "types": "./dist/Mermaid.d.ts",
+      "default": "./dist/Mermaid.js"
+    },
+    "./kit/*": {
+      "@effect-diagram/source": "./src/kit/*.ts",
+      "types": "./dist/kit/*.d.ts",
+      "default": "./dist/kit/*.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/core"
+  },
+  "dependencies": {
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/drag": "workspace:*",
+    "@effect-diagram/grammar": "workspace:*",
+    "@effect-diagram/layout": "workspace:*",
+    "@effect-diagram/scene": "workspace:*",
+    "@effect-diagram/text": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

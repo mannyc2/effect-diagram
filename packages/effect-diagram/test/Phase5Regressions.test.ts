@@ -32,7 +32,7 @@ import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { Html, HtmlServer } from "effect/ui/html"
-import * as PlainPatch from "../src/internal/model/patch.ts"
+import * as PlainPatch from "../../doc/src/internal/model/patch.ts"
 import { files } from "./host.ts"
 
 const baseScene = (
@@ -244,7 +244,7 @@ describe("Phase 5 FontFiles, bounds, writer & static types", () => {
       const evil = makeFormat4OverlapTtf(64)
       const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
       const real = new Uint8Array(
-        yield* fs.readFile(path.join(import.meta.dirname, "../fonts/geist-400.ttf"))
+        yield* fs.readFile(path.join(import.meta.dirname, "../../render/fonts/geist-400.ttf"))
       )
       const truncated = real.subarray(0, 2000)
       const mem = FileSystem.layerNoop({

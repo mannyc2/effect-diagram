@@ -6,7 +6,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
-import { num, safeHref } from "../src/internal/scene/svg.ts"
+import { num, safeHref } from "../../render/src/internal/scene/svg.ts"
 
 const rect = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
   _tag: "Rect",

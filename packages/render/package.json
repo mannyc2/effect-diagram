@@ -1,0 +1,81 @@
+{
+  "name": "@effect-diagram/render",
+  "version": "0.1.0-beta.0",
+  "description": "A scene written as SVG, drawn as PNG by resvg (an optional peer) or as frames, with an asset service for its images.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/render"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "svg",
+    "png",
+    "render",
+    "resvg"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Assets": {
+      "@effect-diagram/source": "./src/Assets.ts",
+      "types": "./dist/Assets.d.ts",
+      "default": "./dist/Assets.js"
+    },
+    "./Frames": {
+      "@effect-diagram/source": "./src/Frames.ts",
+      "types": "./dist/Frames.d.ts",
+      "default": "./dist/Frames.js"
+    },
+    "./Png": {
+      "@effect-diagram/source": "./src/Png.ts",
+      "types": "./dist/Png.d.ts",
+      "default": "./dist/Png.js"
+    },
+    "./Svg": {
+      "@effect-diagram/source": "./src/Svg.ts",
+      "types": "./dist/Svg.d.ts",
+      "default": "./dist/Svg.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist",
+    "fonts/OFL.txt",
+    "fonts/geist-400.ttf",
+    "fonts/geist-500.ttf",
+    "fonts/geist-600.ttf"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/render"
+  },
+  "dependencies": {
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/scene": "workspace:*",
+    "@effect-diagram/text": "workspace:*"
+  },
+  "peerDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "effect": "~4.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@resvg/resvg-js": {
+      "optional": true
+    },
+    "@resvg/resvg-wasm": {
+      "optional": true
+    }
+  }
+}

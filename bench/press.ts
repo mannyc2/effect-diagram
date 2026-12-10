@@ -2,11 +2,13 @@
  * One key press with nothing held, on a board of the yardstick's chain (bench/behind.ts's model), through
  * `TestSession`: from the input to the board settled, each round on a fresh board.
  *
- *   bun bench/press.ts <nodes> [rounds]
+ *   bun --conditions=@effect-diagram/source bench/press.ts <nodes> [rounds]
  *
  * The cases: ArrowDown with nothing selected (on a layered chain no node moves, so the walk passes every node to the
  * first line), ArrowDown with a line selected, ArrowUp with nothing selected, End with a line selected.
  */
+// First: it stops the script, before any module of the library runs, without the source condition.
+import "./lib/source.ts"
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"

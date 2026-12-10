@@ -1,0 +1,55 @@
+{
+  "name": "@effect-diagram/cli",
+  "version": "0.1.0-beta.0",
+  "description": "The effect-diagram command, with no platform code: effect-diagram-cli runs it on Bun.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "cli",
+    "command"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Cli": {
+      "@effect-diagram/source": "./src/Cli.ts",
+      "types": "./dist/Cli.d.ts",
+      "default": "./dist/Cli.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/cli"
+  },
+  "dependencies": {
+    "@effect-diagram/agent": "workspace:*",
+    "@effect-diagram/core": "workspace:*",
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/layout": "workspace:*",
+    "@effect-diagram/motion": "workspace:*",
+    "@effect-diagram/render": "workspace:*",
+    "@effect-diagram/scene": "workspace:*",
+    "@effect-diagram/text": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

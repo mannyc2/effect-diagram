@@ -18,11 +18,11 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { Component } from "effect/ui"
 import { HtmlLocator, HtmlScene, TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, Story, TestHost } from "effect/ui/testing"
-import { pressedAt } from "../../src/internal/board/board.ts"
-import { DiagramBoard } from "../../src/ui/board/component.ts"
-import { Gesture, TrackGestures, TrackZoomGestures } from "../../src/ui/board/gestures.ts"
-import { DiagramBoardMessage } from "../../src/ui/board/messages.ts"
-import { commandsOf, copyPictureOf } from "../../src/ui/board/update.ts"
+import { pressedAt } from "../../../board/src/internal/board/board.ts"
+import { DiagramBoard } from "../../../board/src/ui/board/component.ts"
+import { Gesture, TrackGestures, TrackZoomGestures } from "../../../board/src/ui/board/gestures.ts"
+import { DiagramBoardMessage } from "../../../board/src/ui/board/messages.ts"
+import { commandsOf, copyPictureOf } from "../../../board/src/ui/board/update.ts"
 
 const kanban = Kanban.guide.example as KanbanModel
 const run = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>

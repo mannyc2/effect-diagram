@@ -71,7 +71,8 @@ export interface Config {
   readonly scriptsDir?: string
   readonly sourceConditions?: ReadonlyArray<string>
   readonly loc?: {
-    readonly src?: string
+    /** The source: one of the groups, or the folders and files that hold it together (a package split in several). */
+    readonly src?: string | ReadonlyArray<string>
     readonly groups?: ReadonlyArray<string>
     readonly autoGroups?: ReadonlyArray<string>
     readonly generated?: ReadonlyArray<Generated>

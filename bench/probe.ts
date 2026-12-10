@@ -111,7 +111,10 @@ export interface Context {
    * (the built files) when it is "dist". Throws for a subpath the package does not export.
    */
   readonly entry: (subpath: string) => string
-  /** The absolute path of a file, from the package's root. */
+  /**
+   * The absolute path of a file, from the package's root. A module under src/ the package does not hold is the one
+   * its group's package holds at that path (the library split into a package per group, plan phase 6).
+   */
   readonly file: (relative: string) => string
   /** A bare module (such as "effect" or "effect/ui/html") resolved from the package's root, as its code resolves it. */
   readonly resolve: (specifier: string) => string

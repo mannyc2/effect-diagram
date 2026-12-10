@@ -11,7 +11,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as String from "effect/String"
-import { stored } from "../src/internal/render/png.ts"
+import { stored } from "../../render/src/internal/render/png.ts"
 import { files, isPng, rasterizer, sizeOf } from "./host.ts"
 
 const label: Scene.Mark = {

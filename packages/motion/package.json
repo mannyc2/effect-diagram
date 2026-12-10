@@ -1,0 +1,51 @@
+{
+  "name": "@effect-diagram/motion",
+  "version": "0.1.0-beta.0",
+  "description": "Seekable animation of a scene: tweens, morphs, springs, presets, a camera, timelines and a reduced form of each transition.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/motion"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "animation",
+    "motion",
+    "tween",
+    "spring"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Motion": {
+      "@effect-diagram/source": "./src/Motion.ts",
+      "types": "./dist/Motion.d.ts",
+      "default": "./dist/Motion.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/motion"
+  },
+  "dependencies": {
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/scene": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

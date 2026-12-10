@@ -1,0 +1,98 @@
+/**
+ * Motion's numbers: a value moves as `a·(1 − t) + b·t`, which lands on `b` exactly, and a curve turns a share of a
+ * motion's time into a share of its way. Pure, as every part of motion is but `Motion.ts`'s clock.
+ */
+import type * as Look from "@effect-diagram/scene/Look"
+
+/** Exact at both ends: `lerp(a, b, 1) === b` for every finite pair (today's `a + (b − a)·t` misses on 16.43%). */
+export const lerp = (a: number, b: number, t: number): number => a * (1 - t) + b * t
+export const clamp01 = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x)
+/** A time or rate an option gave: at least 0 when finite, else `fallback`. */
+export const nonNeg = (x: number | undefined, fallback: number): number =>
+  x !== undefined && Number.isFinite(x) ? Math.max(0, x) : fallback
+
+/** The offset from the target and the velocity `t` s later, for natural frequency `w` (rad/s) and damping ratio `z`. */
+export const springStep = (x0: number, v0: number, w: number, z: number, t: number): readonly [number, number] => {
+  if (w <= 0) return [x0 + v0 * t, v0]
+  if (z < 1) {
+    const [wd, e] = [w * Math.sqrt(1 - z * z), Math.exp(-z * w * t)]
+    const [c, sn, b] = [Math.cos(wd * t), Math.sin(wd * t), (v0 + z * w * x0) / wd]
+    return [e * (x0 * c + b * sn), e * ((b * wd - z * w * x0) * c - (x0 * wd + z * w * b) * sn)]
+  }
+  if (z === 1) {
+    const [e, b] = [Math.exp(-w * t), v0 + w * x0]
+    return [(x0 + b * t) * e, (v0 - w * b * t) * e]
+  }
+  const r2 = -w * (z + (z > 1e150 ? z : Math.sqrt(z * z - 1)))
+  const finite = Number.isFinite(r2)
+  const r1 = finite ? (w * w) / r2 : 0
+  const c1 = !finite || r1 === r2 ? x0 : (v0 - r2 * x0) / (r1 - r2)
+  const [e1, e2] = [Math.exp(r1 * t), finite ? Math.exp(r2 * t) : 0]
+  return [c1 * e1 + (x0 - c1) * e2, r1 * c1 * e1 + (e2 === 0 ? 0 : r2 * (x0 - c1) * e2)]
+}
+
+/** CSS cubic-bezier timing: x(s) solved by bisection, monotone for control points in [0, 1]. */
+const bezier = ([x1, y1, x2, y2]: readonly [number, number, number, number]) => (x: number): number => {
+  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3
+  const [u, v] = [clamp01(x1), clamp01(x2)]
+  let [lo, hi] = [0, 1]
+  for (let i = 0; i < 30; i++) [lo, hi] = at(u, v, (lo + hi) / 2) < x ? [(lo + hi) / 2, hi] : [lo, (lo + hi) / 2]
+  return x <= 0 ? 0 : x >= 1 ? 1 : at(y1, y2, (lo + hi) / 2)
+}
+const settle = (x: number) => (1 - (1 + 9 * clamp01(x)) * Math.exp(-9 * clamp01(x))) / (1 - 10 * Math.exp(-9))
+
+/**
+ * A spring from 0 to 1 over `span` (its time in its own unit), starting at `v0` per unit: what is left of it at the
+ * end is taken out along the way, so it lands on 1 exactly.
+ */
+const sprung = (z: number, w: number, v0: number, span: number) => {
+  const end = springStep(-1, v0, w, z, span)[0]
+  const rest = Number.isFinite(end) ? end : 0
+  return (x: number): number => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    const y = 1 + springStep(-1, v0, w, z, x * span)[0] - x * rest
+    return Number.isFinite(y) ? y : x
+  }
+}
+
+/** CSS's `steps(count, jump)`: a jump at the start is taken at 0 itself. */
+const stepped = (count: number, jump: "start" | "end" | "none" | "both" = "end") => {
+  const n = Math.max(1, Math.floor(Number.isFinite(count) ? count : 1))
+  const intervals = jump === "none" ? n - 1 : jump === "both" ? n + 1 : n
+  const [lift, over] = intervals > 0 ? [jump === "start" || jump === "both" ? 1 : 0, intervals] : [0, n]
+  return (x: number): number => (x < 0 ? 0 : x >= 1 ? 1 : Math.min(1, (Math.floor(x * n) + lift) / over))
+}
+
+const BEZIERS = {
+  ease: [0.25, 0.1, 0.25, 1],
+  "ease-in": [0.42, 0, 1, 1],
+  "ease-out": [0, 0, 0.58, 1],
+  "ease-in-out": [0.42, 0, 0.58, 1],
+  overshoot: [0.34, 1.56, 0.64, 1],
+  anticipate: [0.6, -0.5, 0.25, 1]
+} as const
+/** The named springs, in their own time (the whole motion is 1): damping ratio and natural frequency. */
+const SPRINGS = { snappy: [0.82, 16], bouncy: [0.35, 18], gentle: [1, 6.5] } as const
+
+/** Whether a curve is a spring (a live timeline carries a spring's velocity through an interruption). */
+export const isSpring = (c: Look.Curve | undefined): boolean =>
+  c === "spring" || c === "snappy" || c === "bouncy" || c === "gentle" || (typeof c === "object" && c._tag === "Spring")
+
+/**
+ * The function a curve names, from a share of the time to a share of the way (`ease-in-out` unless given); a spring
+ * given in Hz runs over `duration` ms.
+ */
+export const curveOf = (c: Look.Curve | undefined, duration: number): (x: number) => number => {
+  if (c === undefined) return bezier(BEZIERS["ease-in-out"])
+  if (typeof c === "object") {
+    if (c._tag === "Bezier") return bezier(c.points)
+    if (c._tag === "Steps") return stepped(c.count, c.jump)
+    const [f, z, v] = [nonNeg(c.frequency, 0), nonNeg(c.damping, 0), c.velocity ?? 0]
+    return sprung(z, 2 * Math.PI * f, Number.isFinite(v) ? v : 0, nonNeg(duration, 0) / 1000)
+  }
+  if (c === "linear") return clamp01
+  if (c === "spring") return settle
+  if (c === "snappy" || c === "bouncy" || c === "gentle") return sprung(SPRINGS[c][0], SPRINGS[c][1], 0, 1)
+  return bezier(BEZIERS[c] ?? BEZIERS["ease-in-out"])
+}

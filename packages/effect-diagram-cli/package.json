@@ -33,16 +33,14 @@
     "tag": "beta"
   },
   "dependencies": {
-    "@effect/platform-bun": "~4.2.0",
-    "effect-diagram": "workspace:*"
+    "@effect-diagram/agent": "workspace:*",
+    "@effect-diagram/cli": "workspace:*",
+    "@effect-diagram/render": "workspace:*",
+    "@effect-diagram/text": "workspace:*",
+    "@effect-diagram/types": "workspace:*",
+    "@effect/platform-bun": "~4.2.0"
   },
   "peerDependencies": {
-    "@resvg/resvg-wasm": "^2.6.2",
     "effect": "~4.2.0"
-  },
-  "peerDependenciesMeta": {
-    "@resvg/resvg-wasm": {
-      "optional": true
-    }
   }
 }

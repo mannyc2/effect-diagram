@@ -1,0 +1,33 @@
+# @effect-diagram/scene
+
+A 2D vector scene with looks: marks, groups and frames, colours and effects by token, hit testing and a legibility
+check.
+
+It is the `scene` group of [effect-diagram](https://github.com/mannyc2/effect-diagram) (docs/layout.md, LAY-02),
+published on its own. `effect-diagram` re-exports it at the paths it always had, so `effect-diagram/Color` and
+`@effect-diagram/scene/Color` are the same module.
+
+## Install
+
+```sh
+bun add @effect-diagram/scene@beta effect
+```
+
+`effect` (~4.2.0) is a peer dependency.
+
+## Entries
+
+- `@effect-diagram/scene/Color`
+- `@effect-diagram/scene/Frame`
+- `@effect-diagram/scene/Look`
+- `@effect-diagram/scene/Scene`
+
+Every module is free of side effects (`sideEffects: false`); `internal/` is not exported.
+
+## Depends on
+
+`@effect-diagram/doc`, `@effect-diagram/text`, and `effect`.
+
+## License
+
+MIT.

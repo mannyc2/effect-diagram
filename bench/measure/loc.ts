@@ -9,6 +9,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -123,6 +124,22 @@ const groupRows = Effect.fn("bench/measure/loc/groupRows")(function*(s: Setup, g
   return { byGroup, srcFiles }
 })
 
+/**
+ * The source's counts and files: a group's, or, for a source listed as several folders and files (each package's
+ * src/ once the library is split, and the umbrella's own module), theirs counted together.
+ */
+const srcOf = Effect.fn("bench/measure/loc/src")(
+  function*(s: Setup, byGroup: Readonly<Record<string, Loose>>, groupFiles: Readonly<Record<string, Loose>>) {
+    const src = s.config.loc?.src ?? "src"
+    if (Predicate.isString(src)) return { src: byGroup[src], srcFiles: groupFiles }
+    const found = yield* countTree(s.worktree, src, 1)
+    return {
+      src: Record.isEmptyRecord(found.files) ? { missing: true } : { ...pickCounts(found.total) },
+      srcFiles: found.files
+    }
+  }
+)
+
 type Field = "files" | "total" | "code" | "comment" | "blank"
 
 /** A field summed over rows, a missing one as 0. */
@@ -151,14 +168,14 @@ const largestOf = (srcFiles: Readonly<Record<string, Loose>>) =>
   )
 
 export const measureLoc = Effect.fn("bench/measure/loc")(function*(s: Setup) {
-  const { byGroup, srcFiles } = yield* groupRows(s, yield* groupsOf(s))
+  const { byGroup, srcFiles: groupFiles } = yield* groupRows(s, yield* groupsOf(s))
+  const { src, srcFiles } = yield* srcOf(s, byGroup, groupFiles)
   // Generated files: each must exist, and its generator must exist and name it (by path or file name).
   const generated = yield* Effect.forEach(
     s.config.loc?.generated ?? [],
     (entry) => generatedRow(s, entry, srcFiles),
     { concurrency: 1 }
   )
-  const src = byGroup[s.config.loc?.src ?? "src"]
   const counted = Array.filter(generated, (g) => g.counts !== null)
   const genWhole = Array.map(counted, (g) => ({ files: 1, ...g.counts }))
   const genOnly = Array.map(
@@ -168,7 +185,7 @@ export const measureLoc = Effect.fn("bench/measure/loc")(function*(s: Setup) {
   return {
     status: "ok",
     method:
-      "bench/lib/loc.ts, the bun port of research/tools/loc.py: code = total - blank - comment-only lines (strings tracked); .ts .tsx .mts .cts .js .mjs .cjs .css, not .d.ts, node_modules or dist. Per folder at depth 1; files directly in a folder count under the folder.",
+      "bench/lib/loc.ts, the bun port of research/tools/loc.py: code = total - blank - comment-only lines (strings tracked); .ts .tsx .mts .cts .js .mjs .cjs .css, not .d.ts, node_modules or dist. Per folder at depth 1; files directly in a folder count under the folder. The source (loc.src) is a group, or a list of folders and files counted together.",
     groups: byGroup,
     allSrc: src?.missing ? null : pickCounts(src),
     handWrittenSrc: minus(src, genOnly),

@@ -77,7 +77,7 @@ export const Line = Diagram.make(Model, {
   guide: {
     use: "Stops in order along one line.",
     avoid: "Networks with branches: a flowchart draws those.",
-    // The spans `Diagram.drawUnknown` runs, in order (packages/effect-diagram/src/Diagram.ts).
+    // The spans `Diagram.drawUnknown` runs, in order (packages/core/src/Diagram.ts).
     example: {
       title: "The spans of one drawUnknown",
       stops: [{ id: "check", name: "check" }, { id: "measure", name: "measure" }, { id: "layout", name: "layout" }, {

@@ -1,0 +1,12 @@
+/** A scene's parts as the views place by them: the selection's rings, the live region's names and the page's cards. */
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+import { memo } from "../memo.ts"
+
+/** Each part's role and box (all its marks), in reading order, once per scene. */
+const boxes = /*#__PURE__*/ new WeakMap<
+  Scene.Scene,
+  Map<string, { readonly role: Scene.Role; readonly label: string; readonly box: Scene.Box }>
+>()
+export const boxesOf = (scene: Scene.Scene) =>
+  memo(boxes, scene, () => new Map(Array.map(Scene.parts(scene), (p) => [p.part, p])))

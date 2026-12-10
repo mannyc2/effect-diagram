@@ -39,21 +39,45 @@ export interface Package {
   readonly json: any
 }
 
+/** A package's name without its scope: `@effect-diagram/scene` is `scene`; the name of its API report. */
+export const unscoped = (name: string): string => String.replace(name, /^@[^/]+\//, "")
+
+/** The packages of the workspace a package's manifest depends on, its peers included. */
+export const dependenciesOf = (pkg: Package, all: ReadonlyArray<Package>): ReadonlyArray<Package> => {
+  const named: ReadonlyArray<string> = Record.keys({ ...pkg.json.dependencies, ...pkg.json.peerDependencies })
+  return Array.filter(all, (other) => other.name !== pkg.name && Array.contains(named, other.name))
+}
+
+/** Packages in dependency order: each after the packages of the workspace it depends on, ties in the order given. */
+const ordered = (all: ReadonlyArray<Package>): ReadonlyArray<Package> => {
+  const done = (list: ReadonlyArray<Package>, pkg: Package) => Array.some(list, (d) => d.name === pkg.name)
+  const go = (out: ReadonlyArray<Package>, left: ReadonlyArray<Package>): ReadonlyArray<Package> =>
+    Option.match(Array.findFirst(left, (pkg) => Array.every(dependenciesOf(pkg, all), (d) => done(out, d))), {
+      // A cycle: the rest keep their order, and the type check names it.
+      onNone: () => Array.appendAll(out, left),
+      onSome: (next) => go(Array.append(out, next), Array.filter(left, (pkg) => pkg.name !== next.name))
+    })
+  return go([], all)
+}
+
 /**
- * The published packages: the library, its Effect UI views in src/ui (DECISIONS 1), and the command on Bun, which
- * alone depends on a platform.
+ * The published packages, each folder under packages/ with a package.json, in dependency order (a package after those
+ * it depends on, ties by folder): the groups of docs/layout.md, the umbrella that re-exports them, and the command on
+ * Bun, which alone depends on a platform.
  */
 export const packages = Effect.fn("bench/workspace/packages")(function*(root: string = ROOT) {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-  const found = yield* Effect.forEach(["effect-diagram", "effect-diagram-cli"], (name) =>
+  const folders = Array.sort(yield* fs.readDirectory(path.join(root, "packages")), String.Order)
+  const found = yield* Effect.forEach(folders, (folder) =>
     Effect.gen(function*() {
-      const dir = path.join(root, "packages", name)
+      const dir = path.join(root, "packages", folder)
       const file = path.join(dir, "package.json")
-      return (yield* fs.exists(file))
-        ? Option.some<Package>({ name, dir, json: yield* Json.read(file) })
-        : Option.none()
+      if (!(yield* fs.exists(file))) return Option.none<Package>()
+      const json = yield* Json.read(file)
+      const name = Predicate.hasProperty(json, "name") && Predicate.isString(json.name) ? json.name : folder
+      return Option.some<Package>({ name, dir, json })
     }), { concurrency: 1 })
-  return Array.getSomes(found)
+  return ordered(Array.getSomes(found))
 })
 
 /** The source file an export resolves to under the source condition, or none for a null or pattern export. */

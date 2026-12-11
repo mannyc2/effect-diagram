@@ -180,7 +180,8 @@ export type Contact = typeof Contact.Type
 
 /**
  * A fact's move on the body's track: when the actor leaves and when it lands, and the part its fact names (the part
- * it arrives on, presses, drops into or scrolls to). What a camera frames as the action, and a contact sheet's spans.
+ * it arrives over, beside or on, presses, drops into or scrolls to). What a camera frames as the action, and a contact
+ * sheet's spans.
  */
 export const Span = /*#__PURE__*/ Schema.Struct({
   fact: Schema.Int,

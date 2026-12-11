@@ -60,12 +60,12 @@ describe("hero-v3's film", () => {
         const forceful = Array.filter(parcel.contacts, (c) => c.force >= Hero.camera.shake.threshold)
         expect(Array.map(forceful, (c) => c.frame)).toEqual([216, 408, 561])
         // A shake moves the view between two frames that the plan alone holds still: the frame after each forceful
-        // press moves, and a frame long after it is still.
+        // press moves, and a frame long after it (the ride, under the whole page's shot) is still.
         const still = (f: number) => {
           const [a, b] = [views[f], views[f + 1]]
           return a !== undefined && b !== undefined && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6
         }
-        expect(still(100)).toBe(true)
+        expect(still(300)).toBe(true)
         expect(Array.map(forceful, (c) => still(c.frame))).toEqual([false, false, false])
       }).pipe(Effect.provide(onPage)),
     { timeout: 60_000 }

@@ -151,8 +151,11 @@ const centreOf = (snapshot: Snapshot, part: string): Option.Option<Point> =>
 /** The part a contact fact touches. */
 const partOf = (fact: ContactFact): string => (fact._tag === "Scrolled" ? fact.to : fact.part)
 
-/** The fields a fact names its part by, in the order they are read: where a drop goes before what it drops. */
-const PART_FIELDS = ["into", "on", "to", "part", "toward"] as const
+/**
+ * The fields a fact names its part by, in the order they are read: where a drop goes before what it drops, and the
+ * part an arrival is over or beside before the surface it stands on (a word of a long line, not the whole line).
+ */
+const PART_FIELDS = ["into", "over", "near", "on", "to", "part", "toward"] as const
 
 /** The part any fact names, by its fields: the shared facts', and an actor's own that name theirs alike. */
 const namedPart = (fact: unknown): string | undefined => {

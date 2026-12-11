@@ -53,6 +53,18 @@ layer(Stage.layerOf(stage))("Script.plan", (it) => {
       expect(drawn.presses).toBe(1)
     }).pipe(at30))
 
+  it.effect("a move names the part it arrives over or beside before the surface it stands on: what a camera frames", () =>
+    Effect.gen(function*() {
+      const script = Script.make([
+        Script.at(700, Script.Arrived.make({ on: "headline" })),
+        Script.at(3000, Script.Arrived.make({ on: "deep", near: "copy" })),
+        Script.at(6000, Script.Arrived.make({ on: "headline", over: "copy" }))
+      ])
+      const line = yield* Script.plan(script, dot, rest)
+      expect(codes(line)).toEqual([])
+      expect(Array.map(line.spans, (s) => s.part)).toEqual(["headline", "copy", "copy"])
+    }).pipe(at30))
+
   it.effect("slack goes to a hold before the move: the actor waits, then goes", () =>
     Effect.gen(function*() {
       const line = yield* Script.plan(Script.make([Script.at(3000, Script.Arrived.make({ on: "copy" }))]), dot, rest)

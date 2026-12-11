@@ -20,13 +20,19 @@ const starting = (): State => offstage(0.85, { mittens: true })
 /** Parcel as the reference film has it: at 0.85, its mittens on, above the frame. */
 export const first = /*#__PURE__*/ starting()
 
-/** The film's three lines: the page's scroll, Parcel riding it, and the camera watching Parcel on the page. */
-export const lines = /*#__PURE__*/ Effect.gen(function*() {
-  const scroll = yield* Script.plan(HeroV3.scrolls, View.scroller(HeroV3.scroller), View.top)
-  const parcel = yield* Script.plan(HeroV3.lead, Script.riding(Diagram.actor(Moving), scroll), first)
-  const camera = yield* View.plan(HeroV3.shots, { ...HeroV3.camera, watching: [Film.cast(parcel, "parcel")], scroll })
-  return { scroll, parcel, camera }
-})
+const planning = () =>
+  Effect.gen(function*() {
+    const scroll = yield* Script.plan(HeroV3.scrolls, View.scroller(HeroV3.scroller), View.top)
+    const parcel = yield* Script.plan(HeroV3.lead, Script.riding(Diagram.actor(Moving), scroll), first)
+    const camera = yield* View.plan(HeroV3.shots, { ...HeroV3.camera, watching: [Film.cast(parcel, "parcel")], scroll })
+    return { scroll, parcel, camera }
+  }).pipe(Effect.provideService(Script.FrameRate, Rational.makeUnsafe(BigInt(HeroV3.frame.rate), 1n)))
+
+/**
+ * The film's three lines, at its frame rate: the page's scroll, Parcel riding it, and the camera watching Parcel on
+ * the page.
+ */
+export const lines = /*#__PURE__*/ planning()
 
 const filming = () =>
   Effect.map(lines, ({ scroll, parcel, camera }) =>
@@ -36,7 +42,7 @@ const filming = () =>
       height: HeroV3.frame.height,
       scroll,
       camera
-    })).pipe(Effect.provideService(Script.FrameRate, Rational.makeUnsafe(BigInt(HeroV3.frame.rate), 1n)))
+    }))
 
 /** hero-v3: Parcel on effect.website, riding its scroll, under the camera, at the film's rate. */
 export const film = /*#__PURE__*/ filming()

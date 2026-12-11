@@ -2,8 +2,9 @@
  * The reach, solved (DESIGN-3 §8): for a mitten's poke, the numbers that put the mitten's tip where it must be, as
  * a drag's `vary` puts a point under the pointer. Parcel leans out over the edge it stands on at its poke's tip, turns
  * to the part, and the hand's place beside the box is solved so the tip lands on the point: a few Gauss-Newton steps
- * on the drawing's own named point, so whatever the drawing does, the tip is where the solve says. A point it can't
- * reach fails with `Unreachable`.
+ * on the drawing's own named point, so whatever the drawing does, the tip is where the solve says. With no mittens on,
+ * the box itself reaches: how far it tips over the edge of its foot until a top corner is on the part, solved on the
+ * drawing's corners. A point it can't reach fails with `Unreachable`.
  *
  * @since 0.1.0
  */
@@ -138,3 +139,72 @@ export const over = (state: State, box: Stage.Box): Effect.Effect<State, Script.
   const short = { x: part.x - (side === "right" ? 1 : -1) * 14 * state.place.scale, y: part.y - 12 * state.place.scale }
   return leaning(state, short, Constants.PARCEL.poke.lean.tip, 1, Math.min(box.width, box.height) / 2)
 }
+
+/** Its box's top corners: what comes down on a part as it tips over an edge. */
+const CORNERS = ["corners.top.frontLeft", "corners.top.frontRight", "corners.top.backLeft", "corners.top.backRight"]
+
+/** Parcel tipped `degrees` over the edge of its foot on `side`; under 0, rocked back over the other edge. */
+export const tipped = (state: State, side: Side, degrees: number): State => ({
+  ...state,
+  numbers: { ...state.numbers, body: { ...state.numbers.body, tip: side === "right" ? -degrees : degrees } }
+})
+
+/** How far it is tipped over its edge on `side`, in degrees. */
+export const tippedToward = (state: State, side: Side): number =>
+  side === "right" ? -state.numbers.body.tip : state.numbers.body.tip
+
+const inside = (box: Stage.Box, p: Point): boolean =>
+  Number.between(p.x, { minimum: box.x, maximum: box.x + box.width }) &&
+  Number.between(p.y, { minimum: box.y, maximum: box.y + box.height })
+
+/** The first of its top corners on a box, if any is. */
+const cornerIn = (state: State, box: Stage.Box): Option.Option<string> =>
+  Array.findFirst(CORNERS, (name) => Option.exists(pointOf(state, name), (p) => inside(box, p)))
+
+/** Where a nudge's corner lands: the side it tips to, how far, and the corner that is then on the part. */
+export interface Corner {
+  readonly side: Side
+  readonly tip: number
+  readonly corner: string
+}
+
+/**
+ * How far it tips over its edge toward a part until a top corner is on the part's box, and which corner: a number
+ * solved on the drawing's own named points, as a drag's `vary` is, two degrees at a time up to the most it tips over,
+ * then halved to where the corner first touches. A part no corner reaches is `Unreachable`.
+ */
+export const cornerOn = (state: State, box: Stage.Box): Effect.Effect<Corner, Script.Unreachable> => {
+  const side = sideOf(state, { x: box.x + box.width / 2, y: box.y + box.height / 2 })
+  const at = (degrees: number) => cornerIn(tipped(state, side, degrees), box)
+  const steps = Array.map(Array.range(0, Math.floor(Constants.PARCEL.nudge.most / 2)), (i) => 2 * i)
+  return Option.match(Array.findFirst(steps, (degrees) => Option.isSome(at(degrees))), {
+    onNone: () => Effect.fail(new Script.Unreachable({ reason: "no corner of its box reaches the part" })),
+    onSome: (found) => {
+      // Off the part two degrees back and on it here: halved down to where the corner first touches it.
+      const { hi } = Array.reduce(Array.range(1, 8), { lo: Math.max(0, found - 2), hi: found }, ({ hi, lo }) => {
+        const mid = (lo + hi) / 2
+        return Option.isSome(at(mid)) ? { lo, hi: mid } : { lo: mid, hi }
+      })
+      return Effect.fromOption(at(hi)).pipe(
+        Effect.map((corner): Corner => ({ side, tip: hi, corner })),
+        Effect.mapError(() => new Script.Unreachable({ reason: "no corner of its box reaches the part" }))
+      )
+    }
+  })
+}
+
+/** Its face intent on a part, its eyes on it and its mouth set: what it wears leaning out or tipping to it. */
+export const intent = (state: State): State => ({
+  ...state,
+  numbers: Poses.wearing(state.numbers, { eyes: "eyes-rest", mouth: "hmm" })
+})
+
+/**
+ * Tipped toward a part until a top corner is over it, a little short of on it, its face intent: a hover with no
+ * mittens on.
+ */
+export const cornerOver = (state: State, box: Stage.Box): Effect.Effect<State, Script.Unreachable> =>
+  Effect.map(
+    cornerOn(state, box),
+    (on) => tipped(intent(state), on.side, Math.max(0, on.tip - Constants.PARCEL.nudge.over.short))
+  )

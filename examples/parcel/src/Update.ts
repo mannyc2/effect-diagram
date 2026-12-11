@@ -2,9 +2,10 @@
  * What each fact makes true of Parcel (DESIGN-3 §5): read off the stage, never timed. An arrival stands its feet on
  * the part's surface (over a word, or at arm's length beside a part it means to touch), at ease and facing the way it
  * went. A pose holds an attitude, or one layer's pose, aimed at a part or the camera. A hover leans it over a part
- * beside it, its mitten or corner over the part. A press is made with whatever is nearest: the feet on a part under
- * them (facing the camera), a mitten on a part beside them, or a hop onto a part farther off. Each says the part it
- * touched, so the manner can tell from two states what happened between them.
+ * beside it, its mitten or, with no mittens on, a corner of its box over the part. A press is made with whatever is
+ * nearest: the feet on a part under them (facing the camera), a mitten or a corner on a part beside them, or a hop
+ * onto a part farther off. Each says the part it touched and what touched it, so the manner can tell from two states
+ * what happened between them.
  *
  * @since 0.1.0
  */
@@ -138,7 +139,7 @@ const touched = (
   part: string,
   kind: "hover" | "press",
   clicks: number,
-  by: "feet" | "hand"
+  by: State["touch"]["by"]
 ): State["touch"] => ({
   count: state.touch.count + 1,
   part,
@@ -152,6 +153,9 @@ const hovered = (state: State, fact: typeof Script.Hovered.Type) =>
     const snapshot = yield* (yield* Stage.Stage).now
     const box = (yield* shapeOf(snapshot, fact.part)).box
     if (!beside(state, box)) return yield* new Script.Unreachable({ reason: `${fact.part} is out of reach` })
+    if (!state.mittens) {
+      return { ...yield* Reach.cornerOver(state, box), touch: touched(state, fact.part, "hover", 0, "corner") }
+    }
     const over = yield* Reach.over(state, box)
     return { ...over, touch: touched(state, fact.part, "hover", 0, "hand") }
   })
@@ -169,15 +173,19 @@ const pressed = (state: State, fact: typeof Script.Pressed.Type) =>
         touch: touched(state, fact.part, "press", clicks, "feet")
       }
     }
-    if (fact.by === undefined && state.mittens && beside(state, shape.box)) {
-      // Pressed with a mitten, it stands upright again where it was, the mitten home and its face as it leant.
+    if (fact.by === undefined && beside(state, shape.box)) {
+      // Pressed with a mitten, it stands upright again where it was, the mitten home and its face as it leant; with
+      // none on, nudged with a corner, it stands upright again on its foot.
       const side = Reach.sideOf(state, middle(shape.box))
-      const home = Poses.numbersOf(state.held).hands[side]
+      const home = Poses.numbersOf(state.held)
+      const numbers = state.mittens
+        ? { ...state.numbers, hands: { ...state.numbers.hands, [side]: home.hands[side] } }
+        : { ...state.numbers, body: { ...state.numbers.body, tip: home.body.tip } }
       return {
         ...state,
         place: { ...state.place, rotate: 0 },
-        numbers: { ...state.numbers, hands: { ...state.numbers.hands, [side]: home } },
-        touch: touched(state, fact.part, "press", clicks, "hand")
+        numbers,
+        touch: touched(state, fact.part, "press", clicks, state.mittens ? "hand" : "corner")
       }
     }
     const landed = standing(state, fact.part, standOn(snapshot, fact.part, shape, middle(shape.box).x))

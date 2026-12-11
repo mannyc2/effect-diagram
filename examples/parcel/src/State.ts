@@ -35,8 +35,8 @@ export const Touch = /*#__PURE__*/ Schema.Struct({
   part: Stage.Part,
   kind: /*#__PURE__*/ Schema.Literals(["none", "hover", "press"]),
   clicks: Schema.Int,
-  /** What touched: its feet, or a mitten. */
-  by: /*#__PURE__*/ Schema.Literals(["feet", "hand"])
+  /** What touched: its feet, a mitten, or, with no mittens on, a corner of its box. */
+  by: /*#__PURE__*/ Schema.Literals(["feet", "hand", "corner"])
 })
 export type Touch = typeof Touch.Type
 

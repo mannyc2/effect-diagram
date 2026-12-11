@@ -9,6 +9,7 @@ import * as Mix from "effect-diagram/Mix"
 import type * as Motion from "effect-diagram/Motion"
 import * as Move from "effect-diagram/Move"
 import * as Array from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Optic from "effect/Optic"
 import * as Schema from "effect/Schema"
 import { PARCEL } from "./Constants.ts"
@@ -112,3 +113,13 @@ export const hopping = (state: State, hop: number): State =>
   wearing(state, { ...state.numbers, body: { ...state.numbers.body, hop } })
 
 export const give = (natural: number, min: number): Move.Length => Move.length(natural, { min })
+
+/** A moment's natural length, in ms. */
+export const naturalOf = (length: Move.Length | number): number =>
+  typeof length === "number" ? length : Duration.toMillis(length.natural)
+
+/**
+ * The hit-stop for a contact its point lands or strikes at `speed` px/s, at `scale`: `PARCEL.freeze` frames when that
+ * is force, and none when it isn't.
+ */
+export const freezeAt = (speed: number, scale: number): number => speed >= PARCEL.force * scale ? PARCEL.freeze : 0

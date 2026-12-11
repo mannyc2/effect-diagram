@@ -1,8 +1,9 @@
 /**
  * Films: lines drawn together at a time, each in the page's space and riding its scroll, under the camera. A frame is
  * a seek of every line; `perform` plays a film on a host in real time on the `Clock`, and `record` holds the host's
- * page time and, for each frame, steps it, shows the frame, performs the contacts due on it and captures the result.
- * The order is the library's, so a contact lands on its own frame on every host.
+ * page time and, for each frame, shows it, performs the contacts due on it, steps the page's time to the frame's and
+ * captures the result. The order is the library's, so a contact lands on its own frame on every host, and so does what
+ * the page does with it.
  *
  * @since 1.0.0
  * @stability unstable

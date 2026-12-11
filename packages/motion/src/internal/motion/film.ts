@@ -1,8 +1,9 @@
 /**
  * The film loop, written once over a host's services (DESIGN-3 §15): a frame is every line drawn at its time, placed
  * in the page's space and scrolled with it, under the camera. `perform` plays a film on a host in real time on the
- * `Clock`; `record` holds the page's time and, for each frame, steps it, shows the frame, performs the contacts due on
- * it and captures the result. Because the order is the library's, a contact lands on its own frame on every host.
+ * `Clock`; `record` holds the page's time and, for each frame, shows it, performs the contacts due on it, steps the
+ * page's time to the frame's and captures the result. Because the order is the library's, a contact lands on its own
+ * frame on every host, and so does what the page does with it.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -201,8 +202,11 @@ export const perform = /*#__PURE__*/ Effect.fn("effect-diagram/Film/perform")(fu
 })
 
 /**
- * Records a film from a host: holds the page's own time, and for each frame steps it, shows the frame, performs the
- * contacts due on it and captures the page as shown. The page's time is let go when the stream ends.
+ * Records a film from a host: holds the page's own time, and for each frame shows it, performs the contacts due on
+ * it, steps the page's time to the frame's and captures the page as shown. A contact is sent before the step, as a
+ * frame shows what happened since the one before it: the page answers it over the step, so what it does with a
+ * press (a tab lit, a result shown) is on the press's own frame as far as the page's own time allows, not the next.
+ * The page's time is let go when the stream ends.
  */
 export const record = <R>(film: Film<R>) =>
   Stream.unwrap(Effect.gen(function*() {
@@ -213,9 +217,9 @@ export const record = <R>(film: Film<R>) =>
     const one = (i: number) =>
       Effect.gen(function*() {
         const shown = yield* frameOf(film, i)
-        yield* clock.step(shown.time)
         yield* screen.show(shown)
         yield* sendInput(film, shown, input, held)
+        yield* clock.step(shown.time)
         const image = yield* capture.capture(shown)
         return { frame: shown, image }
       }).pipe(Effect.withSpan("effect-diagram/Film/record/frame", { attributes: { frame: i } }))

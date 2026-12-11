@@ -1,6 +1,6 @@
 /**
  * Fake hosts for tests: layers over the host services that record what they were asked, and in what order, with no
- * browser. A film's order (step, show, perform, capture) is the library's, so checking it here checks it for every
+ * browser. A film's order (show, perform, step, capture) is the library's, so checking it here checks it for every
  * host.
  */
 import * as Array from "effect/Array"

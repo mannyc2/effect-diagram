@@ -1,6 +1,6 @@
 /**
  * Fake hosts, for tests of films with no browser: layers over `Host`'s services that record what they were asked,
- * and in what order. `Film.record`'s order (hold; then for each frame step, show, perform the contacts due, capture;
+ * and in what order. `Film.record`'s order (hold; then for each frame show, perform the contacts due, step, capture;
  * then release) is the library's, so a test of it here holds for every host.
  *
  * @since 1.0.0

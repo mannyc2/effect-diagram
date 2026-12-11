@@ -239,8 +239,9 @@ export const transitions = <M>(
 
 /**
  * Every part's main mark on a scene, in the scene's order: the mark named as the part, else its first node or series
- * mark (a commit's dot, a bar). What a drag grabs, and where it reads each state's target; a board walks the parts in
- * this order. Kept per scene. Plain.
+ * mark (a commit's dot, a bar), where it is drawn, as `Scene.hit` sees it: one inside a group with a map, posed, or
+ * under a camera carries its whole map as its transform, and any other is the scene's own mark. What a drag grabs,
+ * and where it reads each state's target; a board walks the parts in this order. Kept per scene. Plain.
  * @stability unstable
  */
 export const mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark> = Memory.mainMarks

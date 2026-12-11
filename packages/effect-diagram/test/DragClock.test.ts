@@ -250,6 +250,29 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       expect((yield* dragged(PlainHand, nearer)).turn).toEqual(Option.some(0))
     }))
 
+  it.effect("between on a character: a key is one state, and a drop where the pointer pressed changes nothing", () =>
+    Effect.gen(function*() {
+      const start: Hand = { turn: 0 }
+      const { scene } = yield* Draw.draw(MovingHand)(start)
+      const tip = { collection: "hands", id: "tip" }
+      /** What a drop lands on at the end of a path from the press. */
+      const dropOn = (path: ReadonlyArray<Scene.Point>) =>
+        Effect.map(
+          Stream.runCollect(Drag.play(Draw.draggable(MovingHand))(start, scene, tip, path)),
+          (frames) => Option.getOrThrow(Array.last(Array.fromIterable(frames))).choice
+        )
+      // Two drops a hair apart, whose weights are the same to four places: one key, so one state.
+      const near = tipAt(30)
+      const one = yield* dropOn(walk(tipAt(0), near, 4))
+      const other = yield* dropOn(walk(tipAt(0), { x: near.x + 1e-7, y: near.y }, 4))
+      expect(one?.key).toMatch(/^between:/)
+      expect(other?.key).toBe(one?.key)
+      expect(other?.patch).toEqual(one?.patch)
+      // Out and back to the press: the start at full weight, mixed by that weight, is the start; a drop changes nothing.
+      const back = yield* dropOn([...walk(tipAt(0), tipAt(45), 4), ...walk(tipAt(45), tipAt(0), 4)])
+      expect(back?.patch ?? []).toEqual([])
+    }))
+
   it.effect("the feel laws hold on a between on a character, whichever order its states' renders land in", () =>
     Effect.gen(function*() {
       const cases = yield* Effect.forEach(

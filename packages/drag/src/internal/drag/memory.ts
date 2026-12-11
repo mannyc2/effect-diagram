@@ -182,7 +182,26 @@ const applyMatrix = (p: Point, t: Scene.Matrix | undefined): Point =>
 
 const mainMarkCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Mark>>()
 
-/** Every part's main mark, cached per scene in the scene's order. */
+const IDENTITY: Scene.Matrix = [1, 0, 0, 1, 0, 0]
+
+/**
+ * A mark where it is drawn, in the scene's space, as `Scene.hit` sees it: one inside a group with a map, posed, or
+ * under a camera carries its whole map (`Scene.worldTransform`) as its transform, with no pose or group left to apply.
+ * Any other mark is itself, so it reads as it always did.
+ */
+const placedMark = (scene: Scene.Scene, m: Mark): Mark => {
+  if (m.group === undefined && m.pose === undefined && scene.camera === undefined) return m
+  const world = Scene.worldTransform(scene, m)
+  const own = m.transform ?? IDENTITY
+  if (Array.every(world, (n, i) => n === own[i])) return m
+  const { group: _group, pose: _pose, ...rest } = m
+  return { ...rest, transform: world }
+}
+
+/**
+ * Every part's main mark, cached per scene in the scene's order: each where it is drawn (`placedMark`), so a grab, a
+ * state's target and a zone are in the pointer's space even inside a group with a map.
+ */
 export const mainMarks = (scene: Scene.Scene): Map<string, Mark> => {
   const cached = mainMarkCache.get(scene)
   if (cached !== undefined) return cached
@@ -191,6 +210,7 @@ export const mainMarks = (scene: Scene.Scene): Map<string, Mark> => {
     if (m.part === undefined) continue
     if (m.id === m.part || ((m.role === "node" || m.role === "series") && !out.has(m.part))) out.set(m.part, m)
   }
+  for (const [part, m] of out) out.set(part, placedMark(scene, m))
   mainMarkCache.set(scene, out)
   return out
 }
@@ -288,23 +308,25 @@ export const varyOf = (node: VaryNode, key: string, start: Point | undefined): V
 
 /**
  * The state a `between`'s weights blend to by the target's join: the patch from the start to the weighted models
- * mixed, keyed by its leaves and their weights to four places. Undefined with no join, or while a model is let go.
+ * mixed, keyed by its leaves and their weights to four places. It mixes by those weights, so a key names one state,
+ * and a drop where the pointer pressed, on the start at full weight, is the start. Undefined with no join, or while a
+ * model is let go.
  */
 export const joinedChoice = <M>(
   m: Memory<M>,
   weights: ReadonlyArray<readonly [Leaf<M>, number]>
 ): Choice | undefined => {
-  const models = Array.flatMap(weights, ([leaf, w]) => {
+  const shares = Array.map(weights, ([leaf, w]) => [leaf, Number.round(w, 4)] as const)
+  const models = Array.flatMap(shares, ([leaf, w]) => {
     const next = leafModel(leaf)
     return next === undefined ? [] : [[next, w] as const]
   })
   if (m.blend === undefined || models.length !== weights.length) return undefined
-  const shares = Array.map(weights, ([leaf, w]) => [leaf, Number.round(w, 4)] as const)
   return {
     key: `between:${Array.join(Array.map(shares, ([leaf, w]) => `${leaf.key}@${w}`), "+")}`,
     gesture: "custom",
     label: Array.join(Array.map(shares, ([leaf, w]) => `${leaf.choice.label} ${Number.round(w * 100, 0)}%`), ", "),
-    patch: m.blend(m.model, models),
+    patch: m.blend(m.model, Array.filter(models, ([, w]) => w > 0)),
     layout: []
   }
 }

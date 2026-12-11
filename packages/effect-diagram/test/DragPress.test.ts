@@ -50,6 +50,32 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       expect(marks.get("nodes/n2")?.id).toBe("nodes/n2")
       expect(marks.get("nodes/n2")?.role).toBe("node")
       expect(Drag.mainMarks(scene)).toBe(marks)
+      // A mark nothing places reads as it is: the scene's own.
+      expect(Array.some(scene.marks, (m) => m === marks.get("nodes/n2"))).toBe(true)
+    }))
+
+  it.effect("a part drawn in a group with a map is grabbed under the pointer, in the scene's space, as hit sees it", () =>
+    Effect.gen(function*() {
+      const model = branching(6) as Model
+      const { scene: plain } = yield* Draw.draw(Flowchart)(model)
+      // The same marks in a group that halves them and moves them over: drawn where the group puts them.
+      const scene = Scene.group(
+        { ...plain, marks: [] },
+        { id: "moved", transform: [0.5, 0, 0, 0.5, 120, 60] },
+        plain.marks
+      )
+      const own = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(plain).get("nodes/n2")))
+      const drawn = { x: 0.5 * own.x + 120, y: 0.5 * own.y + 60, width: 0.5 * own.width, height: 0.5 * own.height }
+      const at = { x: drawn.x + 0.25 * drawn.width, y: drawn.y + 0.75 * drawn.height }
+      expect(Scene.hit(scene, at)?.part).toBe("nodes/n2")
+      // Its main mark is where it is drawn, and a press there grabs the point under the pointer: the start, drawn,
+      // has it there.
+      const main = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(scene).get("nodes/n2")))
+      Array.forEach(["x", "y", "width", "height"] as const, (k) => expect(main[k]).toBeCloseTo(drawn[k], 9))
+      const n2 = { collection: "nodes", id: "n2" }
+      const grabbed = yield* Drag.targetOf(Draw.draggable(Flowchart))(model, scene, n2, at, stay)
+      expect(grabbed.x).toBeCloseTo(at.x, 9)
+      expect(grabbed.y).toBeCloseTo(at.y, 9)
     }))
 
   it.effect("specAt: a part pressed at its centre drags what generate offers there", () =>

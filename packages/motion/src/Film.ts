@@ -19,7 +19,7 @@ export type { Captured, Cast, Cue, ElementPose, Film, Frame } from "./internal/m
 export const make = Films.make
 
 /**
- * A line as one of a film's cast, its state type hidden behind its drawing and its points.
+ * A line as one of a film's cast under another name. A line is one of a cast as it is, under its actor's name.
  * @stability unstable
  */
 export const cast = Films.castOf

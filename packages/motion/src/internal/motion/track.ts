@@ -31,17 +31,21 @@ export interface Joined<S, R> {
 
 export type Segment<S, R> = Hold<S> | Joined<S, R>
 
-/** The segment `t` falls in: the last that starts at or before it (the first before any). */
-export const find = <S, R>(segments: ReadonlyArray<Segment<S, R>>, t: number): Segment<S, R> | undefined => {
+/** The index of the segment `t` falls in: the last that starts at or before it (the first before any); -1 if none. */
+export const findIndex = <S, R>(segments: ReadonlyArray<Segment<S, R>>, t: number): number => {
   let [lo, hi] = [0, segments.length - 1]
-  if (hi < 0) return undefined
+  if (hi < 0) return -1
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1
     if ((segments[mid]?.start ?? Infinity) <= t) lo = mid
     else hi = mid - 1
   }
-  return segments[lo]
+  return lo
 }
+
+/** The segment `t` falls in: the last that starts at or before it (the first before any). */
+export const find = <S, R>(segments: ReadonlyArray<Segment<S, R>>, t: number): Segment<S, R> | undefined =>
+  segments[findIndex(segments, t)]
 
 /** The seed a segment draws its randomness from: the line's, with the segment's start. */
 export const seedOf = (line: number, start: number): number => Hash.combine(line, Hash.number(Math.round(start * 1000)))

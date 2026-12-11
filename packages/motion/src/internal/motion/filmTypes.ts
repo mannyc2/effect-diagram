@@ -11,9 +11,14 @@ import type * as Rational from "effect/Rational"
 import type { Contact, Moment } from "./scriptTypes.ts"
 import type { Point } from "./stageTypes.ts"
 
-/** One line of a film, its state type hidden: drawn at a time, and the point it names at a time. */
+/**
+ * One line of a film, its state type hidden: drawn at a time, and the point it names at a time. A line is one.
+ * @stability unstable
+ */
 export interface Cast<R = never> {
   readonly name: string
+  /** Its frame rate, when it was planned at one. */
+  readonly rate?: Rational.Rational | undefined
   readonly duration: Duration.Duration
   readonly moments: ReadonlyArray<Moment>
   readonly contacts: ReadonlyArray<Contact>

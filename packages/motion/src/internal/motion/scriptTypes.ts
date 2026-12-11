@@ -186,8 +186,14 @@ export class Unreachable extends /*#__PURE__*/ Schema.TaggedError<Unreachable>()
   reason: Schema.String
 }) {}
 
+/** A state the fact would make that the actor's Schema rejects: a patch that doesn't hold. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+export class InvalidState extends /*#__PURE__*/ Schema.TaggedError<InvalidState>()("InvalidState", {
+  reason: Schema.String
+}) {}
+
 /** What a seam an author writes fails with: the planner reports each as a Problem at its fact and goes on. */
-export type ScriptError = UnknownPart | UnknownPose | UnknownWay | UnknownFact | Unreachable
+export type ScriptError = UnknownPart | UnknownPose | UnknownWay | UnknownFact | Unreachable | InvalidState
 
 /** How long a key's join takes: its natural length, and how far it may shrink or grow. */
 export interface Length {
@@ -264,6 +270,24 @@ export interface Actor<S, F = Fact, R = never> {
   readonly points?: ((state: S) => Effect.Effect<HashMap.HashMap<string, Point>, never, R>) | undefined
   /** How long a state holds at least before a fact with no time follows it; none unless given. */
   readonly hold?: Duration.Duration | undefined
+  /** How it is drawn when its drawings blend rather than its states mix: a diagram's. Absent: each state is drawn. */
+  readonly drawn?: Drawn<S, R> | undefined
+}
+
+/**
+ * How an actor is drawn when its drawings blend rather than its states mix, as a plain diagram's do (the thesis's
+ * blend): each key drawn after the one before it, so a layout keeps what it can, and a change between two drawings
+ * blended mark by mark.
+ */
+export interface Drawn<S, R = never> {
+  /** A key's drawing, after the drawing of the key before it (none for the first). */
+  readonly after: (state: S, previous: Option.Option<Scene.Scene>) => Effect.Effect<Scene.Scene, never, R>
+  /** The drawing `elapsed` into a change of `length` from one drawing to the next. */
+  readonly between: (
+    from: Scene.Scene,
+    to: Scene.Scene,
+    length: Duration.Duration
+  ) => (elapsed: Duration.Duration) => Scene.Scene
 }
 
 /** A key placed on a line: its time and frame, and the fact whose move it is in. */
@@ -287,6 +311,8 @@ export interface Line<S, R = never> extends Pipeable.Pipeable {
   readonly at: (time: Duration.Input) => Effect.Effect<S, never, R>
   /** The actor's drawing of a state. */
   readonly draw: (state: S) => Effect.Effect<Scene.Scene, never, R>
+  /** What is drawn at any time: the state there drawn, or a drawn actor's keys and the blend between them. */
+  readonly scene: (time: Duration.Input) => Effect.Effect<Scene.Scene, never, R>
   /** The actor's named point at a time, in the stage's space; none when it names no such point. */
   readonly point: (time: Duration.Input, name: string) => Effect.Effect<Option.Option<Point>, never, R>
   readonly moments: ReadonlyArray<Moment>

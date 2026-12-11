@@ -26,6 +26,7 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Drag from "@effect-diagram/drag/Drag"
 import * as Layout from "@effect-diagram/layout/Layout"
+import type * as Script from "@effect-diagram/motion/Script"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Text from "@effect-diagram/text/Text"
@@ -42,6 +43,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Fit from "./Fit.ts"
 import { counted } from "./internal/kits/describe.ts"
+import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {
   type Any,
@@ -58,6 +60,8 @@ import { draw, measureFor } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Pipeline from "./internal/run/pipeline.ts"
 
+export { thesis } from "./internal/run/actor.ts"
+export type { Motion, Moving } from "./internal/run/actor.ts"
 export { TypeId } from "./internal/run/diagramTypes.ts"
 export type {
   Any,
@@ -138,6 +142,22 @@ export const make: {
 })
 
 export const isDiagram = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
+
+/**
+ * The type moving on a clock by `motion`, as its `drag` says how it moves under a pointer: a copy of it with the
+ * motion attached, which `Diagram.actor` makes an actor of, its facts and services typed from the motion. The type
+ * itself is left as it was.
+ * @stability unstable
+ */
+export const moving: {
+  <M, F, R>(motion: Motion<M, F, R>): <T extends Diagram<M, unknown>>(self: T) => T & Moving<M, F, R>
+  <T extends Any, F, R>(self: T, motion: Motion<T["Type"], F, R>): T & Moving<T["Type"], F, R>
+} = /*#__PURE__*/ dual(2, <T extends Any, F, R>(self: T, motion: Motion<T["Type"], F, R>) => {
+  const copy = self.annotate({})
+  Object.defineProperty(copy, "name", { value: self.name, enumerable: true, configurable: true, writable: true })
+  const { name: _, ...members } = { ...self }
+  return Object.assign(copy, members, { motion })
+})
 
 /** Field and reference problems in one round, each with its pointer and fix; past `maxParts` it fails `too-large`. */
 export const check = <M, E>(self: Diagram<M, E>) =>
@@ -254,6 +274,22 @@ export const draggable: {
     }
   }
 )
+
+/**
+ * Any diagram type as a script's actor (`Script.plan`): its Schema, its drawing and its `motion`. A type with no
+ * `motion` moves by the thesis's blend: its facts are patches to its model (`Patched`), and each change draws both
+ * models once and blends their marks, as `Motion.between` does. `options` are its drawings': a page's look, the
+ * width it draws at.
+ * @stability unstable
+ */
+export function actor<M, E, F, R>(
+  self: Diagram<M, E> & Moving<M, F, R>,
+  options?: DrawOptions
+): Script.Actor<M, F, R | Text.TextMetrics>
+export function actor<M, E>(self: Diagram<M, E>, options?: DrawOptions): Script.Actor<M, Script.Fact, Text.TextMetrics>
+export function actor<M, E, F, R>(self: Diagram<M, E> & Partial<Moving<M, F, R>>, options?: DrawOptions) {
+  return self.motion === undefined ? fromMotion(self, thesis(self), options) : fromMotion(self, self.motion, options)
+}
 
 /** One drawing per width of a resizing box, re-formed rather than shrunk. */
 export const atWidths = <M, E>(self: Diagram<M, E>) =>

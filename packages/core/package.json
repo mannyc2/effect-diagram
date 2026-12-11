@@ -60,6 +60,7 @@
     "@effect-diagram/drag": "workspace:*",
     "@effect-diagram/grammar": "workspace:*",
     "@effect-diagram/layout": "workspace:*",
+    "@effect-diagram/motion": "workspace:*",
     "@effect-diagram/scene": "workspace:*",
     "@effect-diagram/text": "workspace:*"
   },

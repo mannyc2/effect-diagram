@@ -42,6 +42,8 @@ const problemOf = (error: ScriptError, at: string): Problem.Problem => {
       return Problem.make("script/unknown-fact", at, `The actor doesn't understand "${error.fact}".`)
     case "Unreachable":
       return Problem.make("script/unreachable", at, `The state can't be reached: ${error.reason}.`)
+    case "InvalidState":
+      return Problem.make("script/invalid-state", at, `The fact makes a state that doesn't hold: ${error.reason}.`)
   }
 }
 

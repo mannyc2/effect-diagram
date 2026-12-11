@@ -101,7 +101,7 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
   layout: ["doc"],
   render: ["doc", "text", "scene"],
   motion: ["doc", "scene"],
-  core: ["doc", "grammar", "scale", "text", "scene", "layout", "drag"],
+  core: ["doc", "grammar", "scale", "text", "scene", "layout", "motion", "drag"],
   types: TO_CORE,
   drag: ["doc", "text", "scene", "layout", "motion"],
   board: TO_CORE,

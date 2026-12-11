@@ -38,6 +38,7 @@ interface Actor<S, F = Fact, R = never> {
     readonly align?: ((fact: F) => Option_2.Option<string>) | undefined;
     // (undocumented)
     readonly draw: (state: S) => Effect.Effect<Scene.Scene, never, R>;
+    readonly drawn?: Drawn<S, R> | undefined;
     // (undocumented)
     readonly facts: Schema.Codec<F, unknown>;
     readonly hold?: Duration.Duration | undefined;
@@ -204,6 +205,7 @@ interface Cast<R = never> {
     // (undocumented)
     readonly name: string;
     readonly point: (time: number, name: string) => Effect.Effect<Option_2.Option<Point>, never, R>;
+    readonly rate?: Rational.Rational | undefined;
     readonly scene: (time: number) => Effect.Effect<Scene.Scene, never, R>;
 }
 
@@ -297,6 +299,12 @@ const curve: (c?: Curve, duration?: number) => (x: number) => number;
 
 // @public
 const decode_2: typeof Scripts.decode;
+
+// @public
+interface Drawn<S, R = never> {
+    readonly after: (state: S, previous: Option_2.Option<Scene.Scene>) => Effect.Effect<Scene.Scene, never, R>;
+    readonly between: (from: Scene.Scene, to: Scene.Scene, length: Duration.Duration) => (elapsed: Duration.Duration) => Scene.Scene;
+}
 
 // @public
 const Dropped: Schema.TaggedStruct<"Dropped", {
@@ -438,8 +446,7 @@ interface Film_2<R = never> extends Pipeable.Pipeable {
 // @public
 interface FilmOptions<R> {
     readonly camera?: ((time: number) => Effect.Effect<Scene.Matrix, never, R>) | undefined;
-    // (undocumented)
-    readonly cast: ReadonlyArray<Line<any, R> | Cast<R>>;
+    readonly cast: ReadonlyArray<Cast<R>>;
     // (undocumented)
     readonly height: number;
     readonly rate?: Rational.Rational | undefined;
@@ -563,6 +570,10 @@ class Input_2 extends /*#__PURE__*/ Input_base {
 }
 
 // @public
+class InvalidState extends /*#__PURE__*/ InvalidState_base {
+}
+
+// @public
 const isStill_2: typeof Moves.isStill;
 
 // @public
@@ -681,6 +692,7 @@ interface Line<S, R = never> extends Pipeable.Pipeable {
     readonly problems: ReadonlyArray<Problem.Problem>;
     // (undocumented)
     readonly rate: Rational.Rational;
+    readonly scene: (time: Duration.Input) => Effect.Effect<Scene.Scene, never, R>;
     readonly states: ReadonlyArray<S>;
 }
 
@@ -1153,6 +1165,7 @@ declare namespace Script {
         FrameRate,
         Held,
         Hovered,
+        InvalidState,
         Moment,
         Patched,
         Posed,
@@ -1166,6 +1179,7 @@ declare namespace Script {
         UnknownWay,
         Unreachable,
         Actor,
+        Drawn,
         Entry,
         Focus,
         Key,
@@ -1197,7 +1211,7 @@ interface Script_2<F = Fact> extends Pipeable.Pipeable {
 }
 
 // @public
-type ScriptError = UnknownPart | UnknownPose | UnknownWay | UnknownFact | Unreachable;
+type ScriptError = UnknownPart | UnknownPose | UnknownWay | UnknownFact | Unreachable | InvalidState;
 
 declare namespace ScriptTesting {
     export {

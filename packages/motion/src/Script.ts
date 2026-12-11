@@ -22,6 +22,7 @@ export {
   FrameRate,
   Held,
   Hovered,
+  InvalidState,
   Moment,
   Patched,
   Posed,
@@ -37,6 +38,7 @@ export {
 } from "./internal/motion/scriptTypes.ts"
 export type {
   Actor,
+  Drawn,
   Entry,
   Focus,
   Key,

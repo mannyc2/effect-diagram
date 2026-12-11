@@ -44,15 +44,15 @@ class FilmImpl<R> extends Pipeable.Class implements Film<R> {
   }
 }
 
-/** A line as one of a film's cast: its state type hidden behind its drawing and its points. */
-// oxlint-disable-next-line typescript/no-explicit-any -- a line's state type is hidden in the cast
-export const castOf = <R>(line: Line<any, R>, name?: string): Cast<R> => ({
-  name: name ?? line.name,
+/** A line as one of a film's cast under another name: a line is a cast as it is, under its actor's. */
+export const castOf = <S, R>(line: Line<S, R>, name: string): Cast<R> => ({
+  name,
+  rate: line.rate,
   duration: line.duration,
   moments: line.moments,
   contacts: line.contacts,
-  scene: (time) => Effect.flatMap(line.at(time), line.draw),
-  point: (time, point) => line.point(time, point)
+  scene: line.scene,
+  point: line.point
 })
 
 /**
@@ -60,8 +60,8 @@ export const castOf = <R>(line: Line<any, R>, name?: string): Cast<R> => ({
  * @stability unstable
  */
 export interface FilmOptions<R> {
-  // oxlint-disable-next-line typescript/no-explicit-any -- each line has its own state type
-  readonly cast: ReadonlyArray<Line<any, R> | Cast<R>>
+  /** Lines, or anything drawn at a time: a line is drawn by its actor. */
+  readonly cast: ReadonlyArray<Cast<R>>
   readonly width: number
   readonly height: number
   /** The page's scroll, as a line of numbers: document px from its top. */
@@ -72,13 +72,10 @@ export interface FilmOptions<R> {
   readonly rate?: Rational.Rational | undefined
 }
 
-// oxlint-disable-next-line typescript/no-explicit-any -- as above
-const isLine = <R>(u: Line<any, R> | Cast<R>): u is Line<any, R> => "at" in u
-
 /** A film: lines drawn together, the first underneath, each in the page's space, riding its scroll. */
 export const make = <R>(options: FilmOptions<R>): Film<R> => {
-  const cast = Array.map(options.cast, (c) => (isLine(c) ? castOf(c) : c))
-  const rate = options.rate ?? Option.getOrUndefined(Array.head(Array.filter(options.cast, isLine)))?.rate
+  const cast = options.cast
+  const rate = options.rate ?? Option.getOrUndefined(Array.findFirst(cast, (c) => c.rate !== undefined))?.rate
   const scroll = options.scroll
   const ends = [
     ...Array.map(cast, (c) => Duration.toMillis(c.duration)),

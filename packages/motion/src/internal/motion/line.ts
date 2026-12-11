@@ -6,6 +6,7 @@
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Cache from "effect/Cache"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -20,6 +21,7 @@ import {
   type Actor,
   type Contact,
   ContactFact,
+  type Drawn,
   type Entry,
   Frame,
   type Line,
@@ -35,6 +37,7 @@ class LineImpl<S, R> extends Pipeable.Class implements Line<S, R> {
   readonly duration: Duration.Duration
   readonly at: (time: Duration.Input) => Effect.Effect<S, never, R>
   readonly draw: (state: S) => Effect.Effect<Scene.Scene, never, R>
+  readonly scene: (time: Duration.Input) => Effect.Effect<Scene.Scene, never, R>
   readonly point: (time: Duration.Input, name: string) => Effect.Effect<Option.Option<Point>, never, R>
   readonly moments: ReadonlyArray<Moment>
   readonly contacts: ReadonlyArray<Contact>
@@ -48,6 +51,7 @@ class LineImpl<S, R> extends Pipeable.Class implements Line<S, R> {
     this.duration = fields.duration
     this.at = fields.at
     this.draw = fields.draw
+    this.scene = fields.scene
     this.point = fields.point
     this.moments = fields.moments
     this.contacts = fields.contacts
@@ -86,6 +90,47 @@ const layered = <S, R>(st: State<S, R>) => {
       (s, [focus, track]) => Effect.map(Tracks.at(track, t, undefined, st.line, s), (part) => focus.take(part, s))
     )
 }
+
+/**
+ * A drawn actor's scene at a time: each segment of the body's track drawn once, after the one before it (the state a
+ * segment ends on; a hold of the same state keeps the drawing before it), and a change blended between the drawings
+ * on either side of it. Its layers and idle move its state, not its drawing.
+ */
+const drawnScene = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, R>, drawn: Drawn<S, R>) {
+  const body = st.rows.body
+  const capacity = Math.max(16, body.length)
+  const endOf = (segment: Tracks.Segment<S, R>): S => (segment._tag === "Join" ? segment.to : segment.state)
+  const keys: Cache.Cache<number, Scene.Scene, never, R> = yield* Cache.make({
+    capacity,
+    requireServicesAt: "lookup",
+    lookup: (i: number): Effect.Effect<Scene.Scene, never, R> => {
+      const [segment, before] = [body[i], body[i - 1]]
+      if (segment === undefined) return Effect.die(new Error(`no segment ${i}`))
+      if (before !== undefined && st.same(endOf(before), endOf(segment))) return Cache.get(keys, i - 1)
+      const previous = i > 0 ? Effect.asSome(Cache.get(keys, i - 1)) : Effect.succeedNone
+      return Effect.flatMap(previous, (p) => drawn.after(endOf(segment), p))
+    }
+  })
+  const blends: Cache.Cache<number, (elapsed: Duration.Duration) => Scene.Scene, never, R> = yield* Cache.make({
+    capacity,
+    requireServicesAt: "lookup",
+    lookup: (i: number) => {
+      const segment = body[i]
+      return Effect.map(
+        Effect.all([Cache.get(keys, i - 1), Cache.get(keys, i)], { concurrency: 1 }),
+        ([from, to]) =>
+          drawn.between(from, to, Duration.millis(segment === undefined ? 0 : segment.end - segment.start))
+      )
+    }
+  })
+  return (t: number): Effect.Effect<Scene.Scene, never, R> => {
+    const i = Math.max(0, Tracks.findIndex(body, t))
+    const segment = body[i]
+    return segment?._tag === "Join" && i > 0
+      ? Effect.map(Cache.get(blends, i), (at) => at(Duration.millis(Math.max(0, t - segment.start))))
+      : Cache.get(keys, i)
+  }
+})
 
 /** A part's centre, as the stage was read. */
 const centreOf = (snapshot: Snapshot, part: string): Option.Option<Point> =>
@@ -155,6 +200,10 @@ export const make = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
       force: moment.speed
     })
   }
+  const drawn = actor.drawn
+  const sceneAt = drawn === undefined
+    ? (t: number) => Effect.flatMap(at(t), actor.draw)
+    : yield* drawnScene(st, drawn)
   const finite = (track: ReadonlyArray<Tracks.Segment<S, R>>) =>
     Array.filter(Array.map(track, (s) => s.end), (end) => Number.isFinite(end))
   const ends = [...finite(rows.body), ...Array.flatMap(Array.fromIterable(rows.layers.values()), finite)]
@@ -164,6 +213,7 @@ export const make = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
     duration: Duration.millis(Math.max(0, ...ends)),
     at: (time) => at(Duration.toMillis(Duration.fromInputUnsafe(time))),
     draw: actor.draw,
+    scene: (time) => sceneAt(Duration.toMillis(Duration.fromInputUnsafe(time))),
     point: (time, name) => pointAt(Duration.toMillis(Duration.fromInputUnsafe(time)), name),
     moments,
     contacts,

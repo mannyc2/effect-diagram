@@ -9,6 +9,7 @@ import * as Context_2 from 'effect/Context';
 import * as Data from '@effect-diagram/doc/Data';
 import { Defs } from '@effect-diagram/scene/Scene';
 import type * as Drag from '@effect-diagram/drag/Drag';
+import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import * as Grammar from '@effect-diagram/grammar/Grammar';
 import { Json } from 'effect/Schema';
@@ -25,8 +26,10 @@ import * as Result from 'effect/Result';
 import * as Scene from '@effect-diagram/scene/Scene';
 import * as Schema from 'effect/Schema';
 import type * as SchemaAST from 'effect/SchemaAST';
+import * as Script from '@effect-diagram/motion/Script';
 import { Select } from '@effect-diagram/doc/Part';
 import { Settings } from '@effect-diagram/layout/Layout';
+import type * as Stage from '@effect-diagram/motion/Stage';
 import * as Stream from 'effect/Stream';
 import * as Text_2 from '@effect-diagram/text/Text';
 import * as Track from '@effect-diagram/layout/Track';
@@ -36,6 +39,12 @@ const accDescr: <S extends Titled>(stripBlank?: boolean, map?: (s: string) => st
 
 // @public
 const accTitle: <S extends Titled>(ifMissing?: boolean) => Grammar.Pattern<S>;
+
+// @public
+function actor<M, E, F, R>(self: Diagram_2<M, E> & Moving<M, F, R>, options?: DrawOptions): Script.Actor<M, F, R | Text_2.TextMetrics>;
+
+// @public (undocumented)
+function actor<M, E>(self: Diagram_2<M, E>, options?: DrawOptions): Script.Actor<M, Script.Fact, Text_2.TextMetrics>;
 
 // @public
 const addNotes: <N extends {
@@ -276,6 +285,10 @@ const describeList: (title: string | undefined, kind: string, counts: string, it
 
 declare namespace Diagram {
     export {
+        actor,
+        thesis,
+        Motion,
+        Moving,
         TypeId,
         Any,
         Context,
@@ -301,6 +314,7 @@ declare namespace Diagram {
         Options,
         make_2 as make,
         isDiagram,
+        moving,
         check,
         problems,
         salvage,
@@ -1200,6 +1214,29 @@ const model: <F extends Schema.Struct.Fields>(fields: F, meta: {
 } & F>;
 
 // @public
+interface Motion<M, F = Script.Fact, R = never> {
+    readonly align?: Script.Actor<M, F, R>["align"];
+    readonly facts: Schema.Codec<F, unknown>;
+    readonly hold?: Duration.Duration | undefined;
+    readonly idle?: Script.Actor<M, F, R>["idle"];
+    readonly manner?: Script.Manner<M, R> | undefined;
+    readonly points?: Script.Actor<M, F, R>["points"];
+    readonly update?: ((model: M, fact: F) => Effect.Effect<M, Script.ScriptError, Stage.Stage>) | undefined;
+}
+
+// @public
+interface Moving<M, F, R> {
+    // (undocumented)
+    readonly motion: Motion<M, F, R>;
+}
+
+// @public
+const moving: {
+    <M, F, R>(motion: Motion<M, F, R>): <T extends Diagram_2<M, unknown>>(self: T) => T & Moving<M, F, R>;
+    <T extends Any, F, R>(self: T, motion: Motion<T["Type"], F, R>): T & Moving<T["Type"], F, R>;
+};
+
+// @public
 const multiRuleLine: (r: Look.Rule, defColl: string, keyOf: (id: string) => string | undefined) => string | undefined;
 
 // @public
@@ -2083,6 +2120,9 @@ const text_4: (id: string, part: string | undefined, role: Scene.Role, m: Measur
 
 // @public
 const textBox: (b: Text_2.Box, x: number, top: number, anchor: Scene.Text["anchor"], px?: number, py?: number) => Box;
+
+// @public
+const thesis: <M, E>(self: Diagram_2<M, E>) => Motion<M>;
 
 // @public
 const tinter: (look: Look.Look) => {

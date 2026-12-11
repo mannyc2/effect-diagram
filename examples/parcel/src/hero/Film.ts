@@ -1,7 +1,8 @@
 /**
  * hero-v3 as a film (DESIGN-3 §5): the page's scroll planned first, Parcel on the page riding it, and the camera on
- * both, each line reading only the ones before it; then drawn together, under the camera. An Effect on the stage and
- * text metrics: offline, the stage as its host read it; filmed, a browser host's layers (§15).
+ * both, each line reading only the ones before it; then drawn together, Parcel's accents under and over it, under the
+ * camera. An Effect on the stage and text metrics: offline, the stage as its host read it; filmed, a browser host's
+ * layers (§15).
  *
  * @since 0.1.0
  */
@@ -11,6 +12,7 @@ import * as Script from "effect-diagram/Script"
 import * as View from "effect-diagram/View"
 import * as Effect from "effect/Effect"
 import * as Rational from "effect/Rational"
+import * as Accents from "../Accents.ts"
 import { Moving } from "../Motion.ts"
 import { offstage, type State } from "../State.ts"
 import * as HeroV3 from "./HeroV3.ts"
@@ -35,14 +37,21 @@ const planning = () =>
 export const lines = /*#__PURE__*/ planning()
 
 const filming = () =>
-  Effect.map(lines, ({ scroll, parcel, camera }) =>
-    Film.make({
-      cast: [Film.cast(parcel, "parcel")],
+  Effect.gen(function*() {
+    const { scroll, parcel, camera } = yield* lines
+    // Parcel's accents, read off its line: those drawn under it, Parcel, then those over it.
+    const [under, over] = [yield* Accents.under(parcel), yield* Accents.over(parcel)]
+    return Film.make({
+      cast: [under, Film.cast(parcel, "parcel"), over],
       width: HeroV3.frame.width,
       height: HeroV3.frame.height,
       scroll,
       camera
-    }))
+    })
+  })
 
-/** hero-v3: Parcel on effect.website, riding its scroll, under the camera, at the film's rate. */
+/**
+ * hero-v3: Parcel on effect.website, riding its scroll, its accents under and over it, under the camera, at the film's
+ * rate.
+ */
 export const film = /*#__PURE__*/ filming()

@@ -1,13 +1,15 @@
 /**
  * The reach, solved (DESIGN-3 §8): for a mitten's poke, the numbers that put the mitten's tip where it must be, as
  * a drag's `vary` puts a point under the pointer. Parcel leans out over the edge it stands on at its poke's tip, turns
- * to the part, and the hand's place beside the box is solved so the tip lands on the point: a few Gauss-Newton steps
- * on the drawing's own named point, so whatever the drawing does, the tip is where the solve says. With no mittens on,
+ * to the part, and the hand's place beside the box is solved so the tip lands on the point: the drag engine's own
+ * solve, `Drag.solve`, on a `vary` of the hand's two numbers whose point is the drawing's own tip, so whatever the
+ * drawing does, the tip is where the solve says. With no mittens on,
  * the box itself reaches: how far it tips over the edge of its foot until a top corner is on the part, solved on the
  * drawing's corners. A point it can't reach fails with `Unreachable`.
  *
  * @since 0.1.0
  */
+import * as Drag from "effect-diagram/Drag"
 import * as Script from "effect-diagram/Script"
 import type * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
@@ -39,32 +41,41 @@ const handAt = (state: State, side: Side, x: number, y: number): State => ({
   numbers: { ...state.numbers, hands: { ...state.numbers.hands, [side]: { ...state.numbers.hands[side], x, y } } }
 })
 
+/** How far a hand goes beside the box, across and down, in its own numbers: the kit's rows. */
+const HAND = { x: { minimum: -1.6, maximum: 1 }, y: { minimum: -0.8, maximum: 2 } } as const
+
 /**
- * The hand on `side` placed so its tip is on `target`, from where it is: Gauss-Newton on the drawing's tip over the
- * hand's two numbers, each step's slope read by nudging them, held to the hand's own reach (the kit's rows). Where it
- * ends, and how far its tip is from `target`.
+ * The hand's place as a drag's `vary`: its two numbers, held to the hand's reach, and the drawing's own tip for them.
+ * Nothing on a diagram changes, so its one state is a custom choice that names the reach.
  */
-const placeHand = (state: State, side: Side, target: Point): { readonly state: State; readonly miss: number } => {
-  const clampX = (v: number) => Number.clamp(v, { minimum: -1.6, maximum: 1 })
-  const clampY = (v: number) => Number.clamp(v, { minimum: -0.8, maximum: 2 })
-  let [x, y] = [state.numbers.hands[side].x, state.numbers.hands[side].y]
-  const h = 1e-3
-  for (let step = 0; step < 12; step++) {
-    const at = tipOf(handAt(state, side, x, y), side)
-    const [ex, ey] = [target.x - at.x, target.y - at.y]
-    if (Math.hypot(ex, ey) < 0.05) break
-    const ax = tipOf(handAt(state, side, x + h, y), side)
-    const ay = tipOf(handAt(state, side, x, y + h), side)
-    const [j11, j21, j12, j22] = [(ax.x - at.x) / h, (ax.y - at.y) / h, (ay.x - at.x) / h, (ay.y - at.y) / h]
-    const det = j11 * j22 - j12 * j21
-    if (Math.abs(det) < 1e-9) break
-    x = clampX(x + (j22 * ex - j12 * ey) / det)
-    y = clampY(y + (-j21 * ex + j11 * ey) / det)
-  }
-  const placed = handAt(state, side, x, y)
-  const tip = tipOf(placed, side)
-  return { state: placed, miss: Math.hypot(tip.x - target.x, tip.y - target.y) }
+const handVary = (state: State, side: Side): Drag.Spec<never> => {
+  const { x, y } = state.numbers.hands[side]
+  return Drag.vary({
+    params: [Number.clamp(x, HAND.x), Number.clamp(y, HAND.y)],
+    state: () => ({
+      key: `reach:${side}`,
+      gesture: "custom",
+      label: `Reach with the ${side} mitten`,
+      patch: [],
+      layout: []
+    }),
+    constraint: (
+      [hx = 0, hy = 0]
+    ) => [HAND.x.minimum - hx, hx - HAND.x.maximum, HAND.y.minimum - hy, hy - HAND.y.maximum],
+    guess: ([hx = 0, hy = 0]) => tipOf(handAt(state, side, hx, hy), side)
+  })
 }
+
+/**
+ * The hand on `side` placed so its tip is on `target`, or within `within` px of it: the drag engine's own solve
+ * (`Drag.solve`) on the hand's `vary`, as a drag puts a point under the pointer. A point it can't reach fails with
+ * `Unreachable`.
+ */
+const placeHand = (state: State, side: Side, target: Point, within: number): Effect.Effect<State, Script.Unreachable> =>
+  Effect.map(
+    Drag.solve(handVary(state, side), target, { tolerance: within }),
+    ([x = state.numbers.hands[side].x, y = state.numbers.hands[side].y]) => handAt(state, side, x, y)
+  )
 
 /**
  * The mitten on `side` turned so its fingers point along the arm, from the box's middle toward `target`, as the
@@ -88,12 +99,7 @@ export const solveHand = (
   target: Point,
   within: number
 ): Effect.Effect<State, Script.Unreachable> =>
-  Effect.suspend(() => {
-    const solved = placeHand(pointing(state, side, target), side, target)
-    return solved.miss > within
-      ? Effect.fail(new Script.Unreachable({ reason: `a mitten's tip falls ${Math.round(solved.miss)} px short` }))
-      : Effect.succeed(solved.state)
-  })
+  Effect.suspend(() => placeHand(pointing(state, side, target), side, target, within))
 
 /** Which side of Parcel a point is on. */
 export const sideOf = (state: State, point: Point): Side => (point.x >= state.place.x ? "right" : "left")

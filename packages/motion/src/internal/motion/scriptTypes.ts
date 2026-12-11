@@ -172,7 +172,7 @@ export const Contact = /*#__PURE__*/ Schema.Struct({
   time: Schema.DurationFromMillis,
   frame: Frame,
   point: /*#__PURE__*/ Schema.optionalKey(Point),
-  /** The actor's named point that makes it, when its key names one: a corner, the base, a mitten. */
+  /** The actor's named point that makes it, when its key names one: a corner, the base, a hand. */
   with: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   force: Schema.Finite
 }).annotate({ identifier: "Contact" })

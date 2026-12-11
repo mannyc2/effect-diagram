@@ -114,7 +114,7 @@ export const plan = Scripts.plan
  *
  * ```ts
  * const scroll = yield* Script.plan(scrolls, View.scroller({ align: "end" }), View.top)
- * const lead = yield* Script.plan(facts, Diagram.actor(Parcel).pipe(Script.riding(scroll)), first)
+ * const line = yield* Script.plan(facts, Diagram.actor(Mascot).pipe(Script.riding(scroll)), first)
  * ```
  * @stability unstable
  */

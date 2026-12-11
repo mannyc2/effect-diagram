@@ -1,7 +1,7 @@
 /**
  * The command line: the bin `effect-diagram-cli` installs, checking in CI, fixing a file in place, a diff for review, the
- * types, parts and words of a drawing, a PNG, a film of a build, and a config file of your own layers. Every example's
- * code runs the bin in test/code/bin.test.ts.
+ * types, parts and words of a drawing, a PNG, a film of a build or of a scene, and a config file of your own layers.
+ * Every example's code runs the bin in test/code/bin.test.ts.
  */
 import { code, type Guide, page, section, shows, text } from "./guide.ts"
 
@@ -12,7 +12,7 @@ export const guide: Guide = {
       id: "cli",
       title: "The command line",
       lede: "Check every diagram in CI, fix a file in place, review what an edit changed, write PNGs and film a " +
-        "build, all with effect-diagram, the command the package effect-diagram-cli installs.",
+        "build or a scene, all with effect-diagram, the command the package effect-diagram-cli installs.",
       blocks: [
         section("ci", "Check every diagram in CI"),
         text(
@@ -96,6 +96,29 @@ export const guide: Guide = {
           "render-module",
           "A `.ts` or `.js` file is a module whose default export is a `Frames.Seekable`, an animation of your own " +
             "such as a `Motion` timeline, filmed the same way. A folder of frames or a video is written whole or not at all."
+        ),
+        section("film", "Film a scene"),
+        text(
+          "film-what",
+          "`effect-diagram film <file>` records a film on a page of its own, with no browser. Each cast member's " +
+            "script is planned into its line, and every frame is drawn and captured. The file is a film as JSON, the " +
+            "one the agent's `film_plan` tool plans (`Agent.FilmInput`: a stage, a cast of the types served, each " +
+            "with a first state and a script, and a rate). It can also be a `.ts` or `.js` module whose default " +
+            "export is a film, as that data or made with `Film.make`. Its frames go where `render`'s go: PNG frames, " +
+            "raw RGBA or a video. `--to svg` writes each frame's SVG into a folder instead, and needs no rasterizer. " +
+            "There is no `--fps`, because the rate is the film's own."
+        ),
+        code(
+          "film-commands",
+          "sh",
+          "effect-diagram film hero.json\neffect-diagram film hero.json --to mp4 --scale 2\n" +
+            "effect-diagram film scene.ts --to svg --out frames"
+        ),
+        text(
+          "film-answer",
+          "The answer is JSON. It lists the film's problems, each at its place in the film as written " +
+            "(`/cast/1/script/entries/0`), how many frames were made at what size and rate, and where they went. " +
+            "When no line of the cast can be planned, nothing is filmed, and the command exits 1, as `check` does."
         ),
         section("config", "Your own fonts, types and engines"),
         text(

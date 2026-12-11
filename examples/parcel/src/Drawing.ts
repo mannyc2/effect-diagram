@@ -151,7 +151,7 @@ export const points = (
 }
 
 /** The shadow on its surface, as the film drew it: fainter and smaller the higher the feet are over it. */
-const shadow = (place: Scene.Placement, surface: number, tones: Paint.Tones): Scene.Mark => {
+const shadowIn = (place: Scene.Placement, surface: number, tones: Paint.Tones): Scene.Mark => {
   const height = Math.max(0, surface - place.y)
   const fade = Math.max(0.25, 1 - height / (260 * place.scale))
   const rx = 78 * place.scale * fade
@@ -167,6 +167,17 @@ const shadow = (place: Scene.Placement, surface: number, tones: Paint.Tones): Sc
     paint: { fill: tones.shadow, opacity: 0.2 * fade }
   }
 }
+
+/**
+ * Parcel's shadow on a surface, the stage's y of it, under its feet at `place`: fainter and smaller the higher the
+ * feet are over it, as the film drew it. What a drawing casts when its state names a surface, and what a film's
+ * accents cast on the surface under it (`Accents`).
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export const shadow = (place: Scene.Placement, surface: number, look: Look = "house"): Scene.Mark =>
+  shadowIn(place, surface, Paint.LOOKS[look])
 
 /** The stage up to the far corner of the placed picture, so a drawing alone shows all of it. */
 const sized = (where: Scene.Placement): Scene.Scene => {
@@ -191,7 +202,7 @@ export const draw = (options: Options): Scene.Scene => {
   const tones = Paint.LOOKS[options.look ?? "house"]
   const where = placementOf(options.place)
   const transform = Scene.matrixOf(where)
-  const under = options.shadow === undefined ? [] : [shadow(options.place, options.shadow.surface, tones)]
+  const under = options.shadow === undefined ? [] : [shadowIn(options.place, options.shadow.surface, tones)]
   const drawn = pipe(
     Scene.overlay(sized(where), under),
     Scene.group({ id: "box", transform }, Paint.box(model, tones)),

@@ -2,10 +2,11 @@
   "name": "@effect-diagram/example-parcel",
   "private": true,
   "type": "module",
-  "description": "Parcel, a cardboard box with a face, as a diagram type built on effect-diagram's public API: its numbers, its drawing and its mittens, how it moves on a script, and hero-v3's scene.",
+  "description": "Parcel, a cardboard box with a face, as a diagram type built on effect-diagram's public API: its numbers, its drawing and its mittens, how it moves on a script, the accents its moves set off, and hero-v3's scene.",
   "license": "MIT",
   "sideEffects": false,
   "exports": {
+    "./Accents": "./src/Accents.ts",
     "./Body": "./src/Body.ts",
     "./Drawing": "./src/Drawing.ts",
     "./Mitten": "./src/Mitten.ts",

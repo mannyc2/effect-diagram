@@ -44,6 +44,9 @@ const first = offstage(0.85, { mittens: true })
 /** A frame's time at 30 a second, on the nanosecond a line keeps. */
 const timeOf = (frame: number): number => Duration.toMillis(Duration.millis((frame * 1000) / 30))
 
+/** The first frame at or after a time, at 30 a second, on the nanosecond a line keeps. */
+const frameAt = (time: number): number => Math.max(0, Math.ceil(((time - 1e-6) * 30) / 1000))
+
 /**
  * hero-v3's lines as its film plans them (the page's scroll, Parcel riding it, the camera), the accents Parcel's line
  * sets off, and its film with them: the accents under Parcel, Parcel, the accents over it, on the scroll, under the
@@ -163,15 +166,19 @@ describe("Parcel's accents on hero-v3's line", () => {
       ])
     }).pipe(Effect.provide(onPage)))
 
-  it.effect("on a pinned moment, are drawn first on its frame", () =>
+  it.effect("on a pinned moment, are drawn first on the first frame of their life: its frame, or a pose's word's", () =>
     Effect.gen(function*() {
       const planned = yield* hero
       const pinned = Array.filter(planned.accents, (a) => a.on.pinned)
       const drawn = yield* Effect.forEach(pinned, (a) => firstDrawn(planned, a), { concurrency: 1 })
       expect(pinned.length).toBe(20)
       expect(Array.zip(Array.map(pinned, (a) => a.id), drawn)).toEqual(
-        Array.map(pinned, (a) => [a.id, Option.some(a.on.frame)])
+        Array.map(pinned, (a) => [a.id, Option.some(frameAt(a.start))])
       )
+      // All on their moment's frame but the words said as a pose comes in: 50 ms after it, two frames on.
+      expect(
+        Array.flatMap(pinned, (a) => frameAt(a.start) === a.on.frame ? [] : [[a.id, frameAt(a.start) - a.on.frame]])
+      ).toEqual([["emote-0", 2], ["emote-1", 2], ["emote-3", 2]])
     }).pipe(Effect.provide(onPage)))
 
   it.effect("on a derived moment, are drawn first within three frames of it", () =>
@@ -244,26 +251,28 @@ describe("Parcel's accents on hero-v3's line", () => {
       expect(Array.every(drawn, (d) => Option.exists(d, ({ under }) => under > 5))).toBe(true)
     }).pipe(Effect.provide(onPage)))
 
-  it.effect("say each word when the reference does: THUMP already out on the pound's frame, '!' at 14.10 and 18.73", () =>
+  it.effect("say each word on the frame the reference first shows it: '!' at 2.50, '?' at 11.04, '!' at 14.10", () =>
     Effect.gen(function*() {
       const { accents } = yield* hero
       const emotes = Array.filter(accents, (a) => a.kind === "emote")
-      // Each word, and the first frame from its moment's on that shows it at more than nothing.
+      // Each word, and the first frame from its moment's on that shows it at more than nothing, from its birth.
+      const scaled = (a: Accent, f: number) => timeOf(f) < a.start ? Effect.succeed(0) : scaleAt(a, timeOf(f))
       const shown = yield* Effect.forEach(emotes, (a) =>
         Effect.map(
           Effect.all([
             wordOf(a),
-            Effect.forEach(Array.range(a.on.frame, a.on.frame + 3), (f) => scaleAt(a, timeOf(f)), { concurrency: 1 })
+            Effect.forEach(Array.range(a.on.frame, a.on.frame + 3), (f) => scaled(a, f), { concurrency: 1 })
           ], { concurrency: 1 }),
           ([word, scales]) => [word, Option.map(Array.findFirstIndex(scales, (s) => s > 0), (k) => a.on.frame + k)]
         ), { concurrency: 1 })
-      // "!" as `notice` comes in, "?" as `thinking` does, THUMP on the pound (born 10 ms before its frame, so small on
-      // it), "!" as `delight` comes in at 14.07 (14.10's frame), and "!" on the stomp made while `delighted` (18.73).
+      // The reference video's first frames for each: "!" 50 ms after `notice` comes in (2.50, so f76), "?" 50 ms after
+      // `thinking` does (11.04, f332), THUMP on the pound (born 10 ms before its frame, so small on it), "!" 50 ms after
+      // `delight` comes in (14.10, f424), and "!" on the stomp made while `delighted` (18.73, f562).
       expect(shown).toEqual([
-        ["!", Option.some(75)],
-        ["?", Option.some(331)],
+        ["!", Option.some(76)],
+        ["?", Option.some(332)],
         ["THUMP", Option.some(408)],
-        ["!", Option.some(423)],
+        ["!", Option.some(424)],
         ["!", Option.some(562)]
       ])
     }).pipe(Effect.provide(onPage)))

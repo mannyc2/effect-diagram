@@ -8,9 +8,9 @@
  * - A burst on every press, from the middle of the part pressed, as big as its force.
  * - Speed lines over a long flight, trailing the way it goes.
  * - Two afterimages over a flip or a long hop: the line's own drawing a moment and two moments back, faint.
- * - An emote word as a pose comes in ("!" with `notice` and `delight`, "?" with `thinking`), on a press made while it
- *   holds a pose ("!" while `delighted`), and "THUMP" on a pound's contact: it pops out past its size, settles, holds
- *   and fades.
+ * - An emote word just after a pose comes in ("!" with `notice` and `delight`, "?" with `thinking`), on a press made
+ *   while it holds a pose ("!" while `delighted`), and "THUMP" on a pound's contact: it pops out past its size,
+ *   settles, holds and fades.
  * - A marching halo round a part while a mitten or a corner leans out over it, until just after it touches the part.
  * - A marker under the words it stands on while it holds `reading`, growing as it walks, and staying on the page after,
  *   where the reading left it.
@@ -285,11 +285,14 @@ const flown = <R>(line: Line<R>, all: ReadonlyArray<Flight>): ReadonlyArray<Draf
   ]
 }
 
-/** An emote word as it is said: its word, how long it holds, how early before its moment, its tilt, size and place. */
+/**
+ * An emote word as it is said: its word, how long it holds, how long after its moment (below 0, before it), its tilt,
+ * size and place.
+ */
 interface Word {
   readonly word: string
   readonly hold: number
-  readonly early: number
+  readonly after: number
   readonly tilt: number
   readonly scale: number
   readonly at: { readonly x: number; readonly y: number }
@@ -299,7 +302,7 @@ interface Word {
 const said = <R>(line: Line<R>, on: On, w: Word): Effect.Effect<Draft<R>, never, R> =>
   Effect.map(Looks.placeAt(line, on.time), (place): Draft<R> => {
     const s = place.scale
-    const start = on.time - w.early
+    const start = on.time + w.after
     return {
       kind: "emote",
       on,
@@ -310,14 +313,14 @@ const said = <R>(line: Line<R>, on: On, w: Word): Effect.Effect<Draft<R>, never,
   })
 
 /**
- * The emote words: one as a pose that has one comes in, over its head; one on a press made while it holds a pose that
- * has one; and "THUMP" beside it on a pound's contact.
+ * The emote words: one just after a pose that has one comes in, over its head; one on a press made while it holds a
+ * pose that has one; and "THUMP" beside it on a pound's contact.
  */
 const emotes = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> => {
-  const { at, tilt } = LOOKS.emote
-  const overHead = (p: { readonly word: string; readonly hold: number }): Word => ({
+  const { at, late, tilt } = LOOKS.emote
+  const overHead = (p: { readonly word: string; readonly hold: number }, after: number): Word => ({
     ...p,
-    early: 0,
+    after,
     tilt,
     scale: 1,
     at
@@ -328,13 +331,13 @@ const emotes = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never,
       const [pose, before] = poses(line, m.fact)
       const word = Array.findFirst(LOOKS.emote.poses, (p) => p.pose === pose)
       return m.name === "start" && pose !== before
-        ? Option.toArray(Option.map(word, (p) => [onMoment(m), overHead(p)] as const))
+        ? Option.toArray(Option.map(word, (p) => [onMoment(m), overHead(p, late)] as const))
         : []
     }),
     ...Array.flatMap(presses, (c) => {
       const [, holding] = poses(line, c.index)
       const word = Array.findFirst(LOOKS.emote.presses, (p) => p.pose === holding)
-      return Option.toArray(Option.map(word, (p) => [onContact(line, c), overHead(p)] as const))
+      return Option.toArray(Option.map(word, (p) => [onContact(line, c), overHead(p, 0)] as const))
     }),
     ...Array.flatMap(
       presses,

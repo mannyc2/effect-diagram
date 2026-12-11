@@ -94,6 +94,13 @@ export const schema = Scripts.schema
 export const decode = Scripts.decode
 
 /**
+ * Every code a plan's Problems carry, with its severity and what it means: the one table the motion skill and the docs
+ * read, as `Problem.codes` is for a diagram's.
+ * @stability unstable
+ */
+export const codes = Scripts.codes
+
+/**
  * Plans a script for an actor from its first state, against one reading of the stage, at the `FrameRate` provided.
  * @stability unstable
  */

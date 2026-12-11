@@ -6,8 +6,16 @@ dist/internal/agent/agentTypes.d.ts
 dist/internal/agent/agentTypes.js
 dist/internal/agent/capabilities.d.ts
 dist/internal/agent/capabilities.js
+dist/internal/agent/film.d.ts
+dist/internal/agent/film.js
+dist/internal/agent/filmTypes.d.ts
+dist/internal/agent/filmTypes.js
+dist/internal/agent/filmVerbs.d.ts
+dist/internal/agent/filmVerbs.js
 dist/internal/agent/mcp.d.ts
 dist/internal/agent/mcp.js
+dist/internal/agent/motionSkill.d.ts
+dist/internal/agent/motionSkill.js
 dist/internal/agent/read.d.ts
 dist/internal/agent/read.js
 dist/internal/agent/refs.d.ts

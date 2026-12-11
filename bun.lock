@@ -45,6 +45,7 @@
         "@effect-diagram/core": "workspace:*",
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/drag": "workspace:*",
+        "@effect-diagram/motion": "workspace:*",
         "@effect-diagram/render": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
         "@effect-diagram/text": "workspace:*",

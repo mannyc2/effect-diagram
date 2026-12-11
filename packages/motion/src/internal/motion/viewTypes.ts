@@ -37,11 +37,16 @@ export const Shot = /*#__PURE__*/ Schema.Union([
 export type Shot = typeof Shot.Type
 
 /** The camera looks at something from then on, arriving when its time says. A state. */
-export const LookedAt = /*#__PURE__*/ Schema.TaggedStruct("LookedAt", { at: Shot, by: way, id })
+export const LookedAt = /*#__PURE__*/ Schema.TaggedStruct("LookedAt", { at: Shot, by: way, id }).annotate({
+  description: "The camera looks at something from then on, arriving when its time says. A state."
+})
 export type LookedAt = typeof LookedAt.Type
 
 /** The camera keeps a moving part in frame: an actor it watches, by its line's name, or a part of the stage. */
-export const Followed = /*#__PURE__*/ Schema.TaggedStruct("Followed", { part: Part, by: way, id })
+export const Followed = /*#__PURE__*/ Schema.TaggedStruct("Followed", { part: Part, by: way, id }).annotate({
+  description:
+    "The camera keeps a moving part in frame: an actor it watches, by its line's name, or a part of the stage."
+})
 export type Followed = typeof Followed.Type
 
 /** The camera's facts: one tagged union of Schemas. */

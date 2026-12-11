@@ -178,7 +178,7 @@ const settled = (found: Assets.Found): Assets.Assets["Service"] => {
 }
 
 /** What a scene written as a picture gives: PNG bytes, SVG text, or neither; and the problems writing it found. */
-type Written =
+export type Written =
   | { readonly _tag: "Png"; readonly png: Uint8Array; readonly problems: ReadonlyArray<Problem.Problem> }
   | { readonly _tag: "Svg"; readonly svg: string; readonly problems: ReadonlyArray<Problem.Problem> }
   | { readonly _tag: "Neither"; readonly problems: ReadonlyArray<Problem.Problem> }
@@ -191,7 +191,7 @@ const NO_RASTERIZER = "PNG drawing unavailable: no rasterizer provided, so this 
  * optional capability). Its pictures are read once, through `Assets` where the program has one; each that nothing
  * resolves is a `missing-image` problem, and a writer's failure a warning.
  */
-const write = /*#__PURE__*/ Effect.fnUntraced(function*(
+export const write = /*#__PURE__*/ Effect.fnUntraced(function*(
   scene: Scene.Scene,
   as: "png" | "svg",
   options: { readonly scheme?: "light" | "dark" | undefined; readonly look?: Look.Look | undefined }

@@ -214,7 +214,13 @@ const parseVerbs = (raw: string): Effect.Effect<ReadonlyArray<Agent.Verb>, Probl
 export const mcp = () =>
   Command.make(
     "mcp",
-    { verbs: file("verbs", "The verbs to serve, comma-separated (default guide,check,draw,edit; diff and moves too)") },
+    {
+      verbs: file(
+        "verbs",
+        "The verbs to serve, comma-separated (default guide,check,draw,edit; diff, moves, cast, film_plan and " +
+          "film_sheet too)"
+      )
+    },
     Effect.fn("effect-diagram/Cli/mcp")(function*({ verbs }) {
       const chosen = Option.getOrUndefined(yield* Effect.transposeOption(Option.map(verbs, parseVerbs)))
       return yield* Layer.launch(Agent.mcpStdio({ verbs: chosen }))
@@ -222,21 +228,28 @@ export const mcp = () =>
   ).pipe(Command.withDescription("Serves the verbs over MCP on stdio, for an agent to add as a server."))
 
 /**
- * `types`: the types served on stdout, a line each, and the Agent Skill for them; then, on stderr, what the command can
- * do here, so the list stays the answer a script reads.
+ * `types`: the types served on stdout, a line each, and the Agent Skills for them, the one for diagrams and the one for
+ * films; then, on stderr, what the command can do here, so the list stays the answer a script reads.
  */
 export const types = () =>
   Command.make(
     "types",
-    { skill: file("skill", "Write the Agent Skill (SKILL.md and a page per type) into this directory") },
-    Effect.fn("effect-diagram/Cli/types")(function*({ skill }) {
+    {
+      skill: file("skill", "Write the Agent Skill (SKILL.md and a page per type) into this directory"),
+      motion: file(
+        "motion-skill",
+        "Write the motion skill (SKILL.md, the film's JSON Schema and a page per character) into this directory"
+      )
+    },
+    Effect.fn("effect-diagram/Cli/types")(function*({ skill, motion }) {
       const served = Array.map(yield* Diagram.Types, Diagram.typeOf)
       yield* Console.log(Array.join(Array.map(served, (d) => `${d.name}: ${d.guide.use}`), "\n"))
-      if (Option.isSome(skill)) yield* writeSkill(skill.value, served)
+      if (Option.isSome(skill)) yield* writeSkill(skill.value, served, Agent.skill, "--skill")
+      if (Option.isSome(motion)) yield* writeSkill(motion.value, served, Agent.motionSkill, "--motion-skill")
       yield* Console.error(`\n${Array.join(rows(yield* capabilities), "\n")}`)
     }, sayAt(undefined))
   ).pipe(
     Command.withDescription(
-      "Lists the types served, and writes the Agent Skill for them; then says on stderr what the command can do here."
+      "Lists the types served, and writes the Agent Skills for them; then says on stderr what the command can do here."
     )
   )

@@ -12,6 +12,10 @@ dist/internal/cli/config.d.ts
 dist/internal/cli/config.js
 dist/internal/cli/files.d.ts
 dist/internal/cli/files.js
+dist/internal/cli/film.d.ts
+dist/internal/cli/film.js
+dist/internal/cli/frames.d.ts
+dist/internal/cli/frames.js
 dist/internal/cli/render.d.ts
 dist/internal/cli/render.js
 dist/internal/cli/said.d.ts

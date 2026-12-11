@@ -16,6 +16,8 @@ import * as Lines from "./line.ts"
 import { fold, type PlanOptions } from "./plan.ts"
 import type { Actor, Entry, Line, Script } from "./scriptTypes.ts"
 
+export { codes } from "./codes.ts"
+
 class ScriptImpl<F> extends Pipeable.Class implements Script<F> {
   readonly entries: ReadonlyArray<Entry<F>>
   constructor(entries: ReadonlyArray<Entry<F>>) {

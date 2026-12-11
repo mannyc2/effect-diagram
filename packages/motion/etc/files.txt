@@ -28,6 +28,8 @@ dist/internal/motion/audit.d.ts
 dist/internal/motion/audit.js
 dist/internal/motion/camera.d.ts
 dist/internal/motion/camera.js
+dist/internal/motion/codes.d.ts
+dist/internal/motion/codes.js
 dist/internal/motion/curve.d.ts
 dist/internal/motion/curve.js
 dist/internal/motion/fakes.d.ts

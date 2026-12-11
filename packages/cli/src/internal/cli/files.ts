@@ -3,7 +3,6 @@
  * or Mermaid). Every file the command writes is written whole or not at all: staged in a folder beside it, given the
  * mode of what it replaces, then renamed over it (shopify's `upsertAtomic`), so a failed write never leaves half a file.
  */
-import * as Agent from "@effect-diagram/agent/Agent"
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Data from "@effect-diagram/doc/Data"
@@ -217,12 +216,17 @@ export const writePicture = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writePic
 
 const UNSAFE_NAME = /[/\\]|\.\.|\0/
 
-/** The Agent Skill for the served types, a file a type and SKILL.md, written into `dir`, never outside it. */
+/**
+ * An Agent Skill for the served types (`Agent.skill`'s, or `Agent.motionSkill`'s), SKILL.md and a file a type, written
+ * into `dir`, never outside it; `flag` names where `dir` came from.
+ */
 export const writeSkill = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writeSkill")(function*(
   dir: string,
-  served: ReadonlyArray<Diagram.Any>
+  served: ReadonlyArray<Diagram.Any>,
+  skillOf: (served: ReadonlyArray<Diagram.Any>) => Skill.Skill,
+  flag: string
 ) {
-  if (!String.hasNonWhitespace(dir)) return yield* invalid([wrongValue("--skill requires a non-empty directory path")])
+  if (!String.hasNonWhitespace(dir)) return yield* invalid([wrongValue(`${flag} requires a non-empty directory path`)])
   const bad = Array.findFirst(
     served,
     (d) => d.name === "" || d.name === "." || d.name === ".." || UNSAFE_NAME.test(d.name)
@@ -230,7 +234,7 @@ export const writeSkill = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writeSkill
   if (Option.isSome(bad)) return yield* invalid([wrongValue(`unsafe diagram name for skill file: ${bad.value.name}`)])
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const root = path.resolve(dir)
-  for (const [name, content] of Record.toEntries(Skill.toFiles(Agent.skill(served)))) {
+  for (const [name, content] of Record.toEntries(Skill.toFiles(skillOf(served)))) {
     const target = path.resolveWithin(root, name)
     if (Option.isNone(target)) return yield* invalid([wrongValue(`refusing to write outside skill directory: ${name}`)])
     yield* fs.makeDirectory(path.dirname(target.value), { recursive: true })

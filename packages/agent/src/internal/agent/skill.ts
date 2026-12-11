@@ -9,11 +9,12 @@ import * as String from "effect/String"
 import { linesOf } from "./read.ts"
 import { instructions } from "./verbs.ts"
 
-const prettyJson = /*#__PURE__*/ Schema.encodeUnknownResult(
+export const prettyJson = /*#__PURE__*/ Schema.encodeUnknownResult(
   /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown, { space: 2 })
 )
 
-const safeSlug = (name: string, used: Set<string>): string => {
+/** A name as one safe file name: its own when it is one, else its letters, digits, `_` and `-`, numbered once taken. */
+export const safeSlug = (name: string, used: Set<string>): string => {
   const base = /^[A-Za-z0-9_-]+$/.test(name)
     ? name
     : String.replace(String.replace(name, /[^A-Za-z0-9_-]+/g, "-"), /^-+|-+$/g, "") || "diagram"

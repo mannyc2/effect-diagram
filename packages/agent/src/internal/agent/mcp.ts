@@ -19,11 +19,12 @@ import * as String from "effect/String"
 import { DiffResult, DrawPngMeta, DrawResult, Refs } from "./agentTypes.ts"
 import type { Requirements, Verb } from "./agentTypes.ts"
 import { capabilities } from "./capabilities.ts"
+import { FilmSheetPngMeta, FilmSheetResult } from "./filmTypes.ts"
 import { refs } from "./refs.ts"
 import { toolkit, toolkitLayer } from "./toolkit.ts"
 import { instructions, instructionsFor } from "./verbs.ts"
 
-/** MCP options. Default verbs: guide, check, draw, edit. */
+/** MCP options. Default verbs: guide, check, draw, edit; diff, moves and the motion tools when asked for. */
 export interface McpOptions {
   readonly name?: string | undefined
   readonly version?: string | undefined
@@ -50,6 +51,8 @@ const pictured = <A>(
 const encodeDraw = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(DrawResult))
 const encodePngMeta = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(DrawPngMeta))
 const encodeDiff = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(DiffResult))
+const encodeSheet = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(FilmSheetResult))
+const encodeSheetMeta = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(FilmSheetPngMeta))
 
 const drawContent = /*#__PURE__*/ pictured<DrawResult>(
   (r) =>
@@ -62,6 +65,14 @@ const drawContent = /*#__PURE__*/ pictured<DrawResult>(
 const diffContent = /*#__PURE__*/ pictured<DiffResult>(
   (r) => encodeDiff(r.png === undefined ? r : { problems: r.problems, words: r.words, patch: r.patch }),
   (r) => r.png
+)
+
+const sheetContent = /*#__PURE__*/ pictured<FilmSheetResult>(
+  (r) =>
+    r._tag === "Png"
+      ? encodeSheetMeta({ _tag: r._tag, problems: r.problems, line: r.line, stills: r.stills })
+      : encodeSheet(r),
+  (r) => (r._tag === "Png" ? r.png : undefined)
 )
 
 const PROTOCOLS = [
@@ -81,7 +92,10 @@ const mcpBase = (options: McpOptions | undefined) => {
     draw: McpServer.toolkit(Toolkit.make(toolkit.tools.draw), { content: { draw: drawContent } }),
     edit: McpServer.toolkit(Toolkit.make(toolkit.tools.edit)),
     diff: McpServer.toolkit(Toolkit.make(toolkit.tools.diff), { content: { diff: diffContent } }),
-    moves: McpServer.toolkit(Toolkit.make(toolkit.tools.moves))
+    moves: McpServer.toolkit(Toolkit.make(toolkit.tools.moves)),
+    cast: McpServer.toolkit(Toolkit.make(toolkit.tools.cast)),
+    film_plan: McpServer.toolkit(Toolkit.make(toolkit.tools.film_plan)),
+    film_sheet: McpServer.toolkit(Toolkit.make(toolkit.tools.film_sheet), { content: { film_sheet: sheetContent } })
   }
   const chosen = Array.map(options?.verbs ?? VERBS, (v) => one[v])
   return {

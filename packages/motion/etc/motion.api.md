@@ -34,6 +34,7 @@ import * as Schema from 'effect/Schema';
 import { Scope } from 'effect/Scope';
 import * as Stream from 'effect/Stream';
 import * as SubscriptionRef from 'effect/SubscriptionRef';
+import { TypeCodeInfo } from '@effect-diagram/doc/Problem';
 import { YieldableError } from 'effect/Cause';
 
 // @public
@@ -98,7 +99,8 @@ const angle: {
 const arc_2: typeof Mixes.arc;
 
 // @public
-const Arrived: Schema.TaggedStruct<"Arrived", {
+const Arrived: Schema.Struct<{
+    readonly _tag: Schema.tag<"Arrived">;
     readonly on: Schema.String;
     readonly near: Schema.optionalKey<Schema.String>;
     readonly over: Schema.optionalKey<Schema.String>;
@@ -235,28 +237,37 @@ class Changes extends /*#__PURE__*/ Changes_base {
 }
 
 // @public
+const codes_2: readonly TypeCodeInfo[];
+
+// @public
 const Contact: Schema.Struct<{
-    readonly fact: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"Hovered", {
+    readonly fact: Schema.toTaggedUnion<"_tag", readonly [Schema.Struct<{
+        readonly _tag: Schema.tag<"Hovered">;
         readonly part: Schema.String;
         readonly id: Schema.optionalKey<Schema.String>;
-    }>, Schema.TaggedStruct<"Pressed", {
+    }>, Schema.Struct<{
+        readonly _tag: Schema.tag<"Pressed">;
         readonly part: Schema.String;
         readonly clicks: Schema.optionalKey<Schema.Int>;
         readonly by: Schema.optionalKey<Schema.String>;
         readonly id: Schema.optionalKey<Schema.String>;
-    }>, Schema.TaggedStruct<"Held", {
+    }>, Schema.Struct<{
+        readonly _tag: Schema.tag<"Held">;
         readonly part: Schema.String;
         readonly id: Schema.optionalKey<Schema.String>;
-    }>, Schema.TaggedStruct<"Dropped", {
+    }>, Schema.Struct<{
+        readonly _tag: Schema.tag<"Dropped">;
         readonly part: Schema.String;
         readonly into: Schema.optionalKey<Schema.String>;
         readonly at: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.optionalKey<Schema.String>;
-    }>, Schema.TaggedStruct<"Typed", {
+    }>, Schema.Struct<{
+        readonly _tag: Schema.tag<"Typed">;
         readonly part: Schema.String;
         readonly text: Schema.String;
         readonly id: Schema.optionalKey<Schema.String>;
-    }>, Schema.TaggedStruct<"Scrolled", {
+    }>, Schema.Struct<{
+        readonly _tag: Schema.tag<"Scrolled">;
         readonly to: Schema.String;
         readonly id: Schema.optionalKey<Schema.String>;
     }>]>;
@@ -275,27 +286,33 @@ const Contact: Schema.Struct<{
 type Contact = typeof Contact.Type;
 
 // @public
-const ContactFact: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"Hovered", {
+const ContactFact: Schema.toTaggedUnion<"_tag", readonly [Schema.Struct<{
+    readonly _tag: Schema.tag<"Hovered">;
     readonly part: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Pressed", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Pressed">;
     readonly part: Schema.String;
     readonly clicks: Schema.optionalKey<Schema.Int>;
     readonly by: Schema.optionalKey<Schema.String>;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Held", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Held">;
     readonly part: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Dropped", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Dropped">;
     readonly part: Schema.String;
     readonly into: Schema.optionalKey<Schema.String>;
     readonly at: Schema.optionalKey<Schema.Finite>;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Typed", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Typed">;
     readonly part: Schema.String;
     readonly text: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Scrolled", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Scrolled">;
     readonly to: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
 }>]>;
@@ -328,7 +345,8 @@ interface Drawn<S, R = never> {
 }
 
 // @public
-const Dropped: Schema.TaggedStruct<"Dropped", {
+const Dropped: Schema.Struct<{
+    readonly _tag: Schema.tag<"Dropped">;
     readonly part: Schema.String;
     readonly into: Schema.optionalKey<Schema.String>;
     readonly at: Schema.optionalKey<Schema.Finite>;
@@ -363,17 +381,20 @@ interface Entry<F> {
 }
 
 // @public
-const Fact: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"Arrived", {
+const Fact: Schema.toTaggedUnion<"_tag", readonly [Schema.Struct<{
+    readonly _tag: Schema.tag<"Arrived">;
     readonly on: Schema.String;
     readonly near: Schema.optionalKey<Schema.String>;
     readonly over: Schema.optionalKey<Schema.String>;
     readonly by: Schema.optionalKey<Schema.String>;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Posed", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Posed">;
     readonly name: Schema.String;
     readonly toward: Schema.optionalKey<Schema.String>;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Patched", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Patched">;
     readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
         readonly op: Schema.Literal<"add">;
         readonly path: Schema.String;
@@ -390,30 +411,37 @@ const Fact: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"Arrived"
         readonly description: Schema.optionalKey<Schema.String>;
     }>]>>;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Restyled", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Restyled">;
     readonly look: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Hovered", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Hovered">;
     readonly part: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Pressed", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Pressed">;
     readonly part: Schema.String;
     readonly clicks: Schema.optionalKey<Schema.Int>;
     readonly by: Schema.optionalKey<Schema.String>;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Held", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Held">;
     readonly part: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Dropped", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Dropped">;
     readonly part: Schema.String;
     readonly into: Schema.optionalKey<Schema.String>;
     readonly at: Schema.optionalKey<Schema.Finite>;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Typed", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Typed">;
     readonly part: Schema.String;
     readonly text: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Scrolled", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Scrolled">;
     readonly to: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
 }>]>;
@@ -422,7 +450,8 @@ const Fact: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"Arrived"
 type Fact = typeof Fact.Type;
 
 // @public
-const Fact_2: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"LookedAt", {
+const Fact_2: Schema.toTaggedUnion<"_tag", readonly [Schema.Struct<{
+    readonly _tag: Schema.tag<"LookedAt">;
     readonly at: Schema.Union<readonly [Schema.Literals<readonly ["action", "page"]>, Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
         readonly x: Schema.Finite;
         readonly y: Schema.Finite;
@@ -431,7 +460,8 @@ const Fact_2: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"Looked
     }>]>;
     readonly by: Schema.optionalKey<Schema.String>;
     readonly id: Schema.optionalKey<Schema.String>;
-}>, Schema.TaggedStruct<"Followed", {
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Followed">;
     readonly part: Schema.String;
     readonly by: Schema.optionalKey<Schema.String>;
     readonly id: Schema.optionalKey<Schema.String>;
@@ -521,7 +551,8 @@ const focus_5: {
 };
 
 // @public
-const Followed: Schema.TaggedStruct<"Followed", {
+const Followed: Schema.Struct<{
+    readonly _tag: Schema.tag<"Followed">;
     readonly part: Schema.String;
     readonly by: Schema.optionalKey<Schema.String>;
     readonly id: Schema.optionalKey<Schema.String>;
@@ -590,7 +621,8 @@ const freeze_2: {
 const fromSchema: typeof Mixes.fromSchema;
 
 // @public
-const Held: Schema.TaggedStruct<"Held", {
+const Held: Schema.Struct<{
+    readonly _tag: Schema.tag<"Held">;
     readonly part: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
@@ -622,7 +654,8 @@ declare namespace HostTesting {
 }
 
 // @public
-const Hovered: Schema.TaggedStruct<"Hovered", {
+const Hovered: Schema.Struct<{
+    readonly _tag: Schema.tag<"Hovered">;
     readonly part: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
@@ -813,7 +846,8 @@ interface LiveTimeline {
 }
 
 // @public
-const LookedAt: Schema.TaggedStruct<"LookedAt", {
+const LookedAt: Schema.Struct<{
+    readonly _tag: Schema.tag<"LookedAt">;
     readonly at: Schema.Union<readonly [Schema.Literals<readonly ["action", "page"]>, Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
         readonly x: Schema.Finite;
         readonly y: Schema.Finite;
@@ -1057,7 +1091,8 @@ const Part: Schema.String;
 type Part = typeof Part.Type;
 
 // @public
-const Patched: Schema.TaggedStruct<"Patched", {
+const Patched: Schema.Struct<{
+    readonly _tag: Schema.tag<"Patched">;
     readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
         readonly op: Schema.Literal<"add">;
         readonly path: Schema.String;
@@ -1171,7 +1206,8 @@ type Pose_2<S> = {
 };
 
 // @public
-const Posed: Schema.TaggedStruct<"Posed", {
+const Posed: Schema.Struct<{
+    readonly _tag: Schema.tag<"Posed">;
     readonly name: Schema.String;
     readonly toward: Schema.optionalKey<Schema.String>;
     readonly id: Schema.optionalKey<Schema.String>;
@@ -1191,7 +1227,8 @@ class Presets extends /*#__PURE__*/ Presets_base {
 }
 
 // @public
-const Pressed: Schema.TaggedStruct<"Pressed", {
+const Pressed: Schema.Struct<{
+    readonly _tag: Schema.tag<"Pressed">;
     readonly part: Schema.String;
     readonly clicks: Schema.optionalKey<Schema.Int>;
     readonly by: Schema.optionalKey<Schema.String>;
@@ -1261,7 +1298,8 @@ interface Registry {
 const resolve_2: typeof Poses.resolve;
 
 // @public
-const Restyled: Schema.TaggedStruct<"Restyled", {
+const Restyled: Schema.Struct<{
+    readonly _tag: Schema.tag<"Restyled">;
     readonly look: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
@@ -1331,6 +1369,7 @@ declare namespace Script {
         onWord_2 as onWord,
         schema_2 as schema,
         decode_2 as decode,
+        codes_2 as codes,
         plan_2 as plan,
         problemCount_2 as problemCount,
         planTime_2 as planTime,
@@ -1358,7 +1397,8 @@ declare namespace ScriptTesting {
 }
 
 // @public
-const Scrolled: Schema.TaggedStruct<"Scrolled", {
+const Scrolled: Schema.Struct<{
+    readonly _tag: Schema.tag<"Scrolled">;
     readonly to: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
@@ -1777,7 +1817,8 @@ interface TransitionOptions {
 }
 
 // @public
-const Typed: Schema.TaggedStruct<"Typed", {
+const Typed: Schema.Struct<{
+    readonly _tag: Schema.tag<"Typed">;
     readonly part: Schema.String;
     readonly text: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;

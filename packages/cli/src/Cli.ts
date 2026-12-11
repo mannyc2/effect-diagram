@@ -7,6 +7,7 @@
  *   effect-diagram check flow.json --fix
  *   effect-diagram edit flow.mmd --ops ops.json
  *   effect-diagram render flow.mmd --to mp4
+ *   effect-diagram film hero.json --to mp4
  *   effect-diagram mcp
  *   effect-diagram doctor
  *
@@ -22,12 +23,15 @@
  *
  * `render` films a diagram's build, or a module's `Frames.Seekable`: PNG frames into a folder (the default), raw RGBA
  * on stdout (`--to rgba`), or a video through ffmpeg on PATH (`--to mp4|webm|mov`), which is never a dependency.
+ * `film` records a film on a page of its own (DESIGN-3 §15's recorded page): a film written as JSON, the film the
+ * agent's `film_plan` tool plans (a cast of the types served, each with a script, on a stage), or a module's film. Its
+ * frames go where render's go, or as SVG into a folder (`--to svg`), which takes no rasterizer.
  *
  * What the command can do depends on its host (PAT-03): a rasterizer (PNG), pictures by address (assets), faces beyond
  * the default face (fonts) and ffmpeg on PATH are each optional, and none is asked of the host. `capabilities` lists
  * them, each found or not. `types` says them on stderr after its list; `doctor` says them with the types served and
  * the config file read, after trying a rasterizer on one pixel, and exits 0. Without a rasterizer, draw and diff write
- * no PNG, and render fails (`NoRasterizer`).
+ * no PNG, and render and film fail (`NoRasterizer`), unless film writes SVG.
  *
  * `--config <file>`, on any subcommand, loads a file of layers (by default `./effect-diagram.config.ts`, when there is
  * one): its default export is a record of slots, `{ fonts, assets, rasterizer, engines, types }`, each one layer
@@ -55,6 +59,7 @@ import type * as Option from "effect/Option"
 import * as Capabilities from "./internal/cli/capabilities.ts"
 import type { CliRequirements, ConfigFileError } from "./internal/cli/cliTypes.ts"
 import * as Loader from "./internal/cli/config.ts"
+import * as Film from "./internal/cli/film.ts"
 import * as Render from "./internal/cli/render.ts"
 import * as Verbs from "./internal/cli/verbs.ts"
 
@@ -110,7 +115,7 @@ export {
    */
   NoFrames,
   /**
-   * No rasterizer is provided, and render rasterizes every frame: the message names the layers that provide one.
+   * No rasterizer is provided, and the frames asked for need one: the message names the layers that provide one.
    * @stability unstable
    */
   NoRasterizer,
@@ -120,7 +125,8 @@ export {
    */
   NotAConfig,
   /**
-   * A module's default export is no `Frames.Seekable`, or the module did not import.
+   * A module's default export is not what the command films (render's `Frames.Seekable`, film's film), or the module
+   * did not import.
    * @stability unstable
    */
   NotAnimation,
@@ -135,7 +141,7 @@ export {
    */
   OutTaken,
   /**
-   * Rendering failed.
+   * Rendering or filming failed.
    * @stability unstable
    */
   RenderError,
@@ -201,8 +207,8 @@ export const layerOutput: Layer.Layer<never> = /*#__PURE__*/ Layer.mergeAll(
 )
 
 /**
- * The root command: one subcommand per verb, `render`, `mcp`, `types` and `doctor`, with `--config` shared by all of
- * them.
+ * The root command: one subcommand per verb, `render`, `film`, `mcp`, `types` and `doctor`, with `--config` shared by
+ * all of them.
  * @stability unstable
  */
 export const command: Command.Command<
@@ -214,9 +220,9 @@ export const command: Command.Command<
 > = /*#__PURE__*/ (() =>
   Command.make("effect-diagram").pipe(
     Command.withDescription(
-      "Diagrams as data: guide, check, draw, edit and diff them, list a part's moves, film them, or serve the verbs " +
-        "over MCP; doctor says what this host can do. --config loads a file of layers; the bin also takes " +
-        "--devtools[=url] to send traces to Effect DevTools."
+      "Diagrams as data: guide, check, draw, edit and diff them, list a part's moves, film their builds or a film " +
+        "they act in, or serve the verbs over MCP; doctor says what this host can do. --config loads a file of " +
+        "layers; the bin also takes --devtools[=url] to send traces to Effect DevTools."
     ),
     Command.withSharedFlags({
       config: Flag.optional(
@@ -226,6 +232,13 @@ export const command: Command.Command<
         )
       )
     }),
-    Command.withSubcommands([...Verbs.verbs(), Render.command(), Verbs.mcp(), Verbs.types(), Capabilities.doctor()]),
+    Command.withSubcommands([
+      ...Verbs.verbs(),
+      Render.command(),
+      Film.command(),
+      Verbs.mcp(),
+      Verbs.types(),
+      Capabilities.doctor()
+    ]),
     Command.provide(({ config }) => Loader.layer(config))
   ))()

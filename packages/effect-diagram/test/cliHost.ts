@@ -16,7 +16,9 @@ import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Schema from "effect/Schema"
+import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Terminal from "effect/Terminal"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -68,6 +70,46 @@ export const modules = () => {
 export const nothingOnPath = ChildProcessSpawner.make(() =>
   Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" }))
 )
+
+/** What a fake ffmpeg was asked to run, and the bytes piped into it. */
+export interface Spawned {
+  readonly command: string
+  readonly args: ReadonlyArray<string>
+  bytes: number
+}
+
+/** ffmpeg as a fake: it counts what it is piped, then exits with `code`, writing its output file only on a 0. */
+export const ffmpeg = (spawned: Array<Spawned>, code = 0, stderr = "") =>
+  Effect.map(Effect.service(FileSystem.FileSystem), (fs) =>
+    ChildProcessSpawner.make((command) =>
+      Effect.sync(() => {
+        const args = command._tag === "StandardCommand" ? Array.map(command.args, globalThis.String) : []
+        const call: Spawned = { command: command._tag === "StandardCommand" ? command.command : "", args, bytes: 0 }
+        spawned.push(call)
+        const exited = Effect.as(
+          code === 0 ? fs.writeFileString(args.at(-1) ?? "", "a video") : Effect.void,
+          ChildProcessSpawner.ExitCode(code)
+        )
+        return ChildProcessSpawner.makeHandle({
+          pid: ChildProcessSpawner.ProcessId(1),
+          exitCode: exited,
+          exitStatus: Effect.map(exited, (c) => ({ _tag: "Exited", code: c }) as const),
+          isRunning: Effect.succeed(false),
+          kill: () => Effect.void,
+          stdin: Sink.forEach((chunk: Uint8Array) => Effect.sync(() => void (call.bytes += chunk.length))),
+          stdout: Stream.empty,
+          stderr: Stream.encodeText(Stream.make(stderr)),
+          all: Stream.empty,
+          getInputFd: () => Sink.drain,
+          getOutputFd: () => Stream.empty,
+          unref: Effect.succeed(Effect.void)
+        })
+      })
+    ))
+
+/** The command run with a fake ffmpeg on PATH. */
+export const withFfmpeg = (spawned: Array<Spawned>, code?: number, stderr?: string) =>
+  Effect.provideServiceEffect(ChildProcessSpawner.ChildProcessSpawner, ffmpeg(spawned, code, stderr))
 
 /** The command's environment, less the agent's services (the tests' `host`). */
 export const environment = (importer: (url: string) => Promise<unknown>) =>

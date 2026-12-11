@@ -56,7 +56,8 @@ export type GuideParams = typeof GuideParams.Type
 const GuideTypes = /*#__PURE__*/ Schema.Array(
   /*#__PURE__*/ Schema.Struct({ type: Schema.String, use: Schema.String, avoid: Schema.String })
 )
-const GuideSchema = /*#__PURE__*/ Schema.Struct({
+/** A JSON Schema document, as `guide` and `cast` give a type's. */
+export const GuideSchema = /*#__PURE__*/ Schema.Struct({
   dialect: /*#__PURE__*/ Schema.Literal("draft-2020-12"),
   schema: /*#__PURE__*/ Schema.Record(Schema.String, Schema.Unknown),
   definitions: /*#__PURE__*/ Schema.Record(Schema.String, /*#__PURE__*/ Schema.Record(Schema.String, Schema.Unknown))
@@ -194,7 +195,7 @@ export const MovesResult = /*#__PURE__*/ Schema.Struct({
 })
 export type MovesResult = typeof MovesResult.Type
 
-export type Verb = "guide" | "check" | "draw" | "edit" | "diff" | "moves"
+export type Verb = "guide" | "check" | "draw" | "edit" | "diff" | "moves" | "cast" | "film_plan" | "film_sheet"
 
 /** Recent diagrams by salted content digest (a bounded LRU with optional TTL), so a call can send `{ ref }`. */
 export class Refs extends /*#__PURE__*/ Context.Service<Refs, {

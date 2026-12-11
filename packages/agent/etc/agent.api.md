@@ -5,21 +5,27 @@
 ```ts
 
 import * as Context from 'effect/Context';
+import { Curve } from '@effect-diagram/scene/Look';
 import * as Diagram from '@effect-diagram/core/Diagram';
+import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
+import * as Film from '@effect-diagram/motion/Film';
 import type * as HttpRouter from 'effect/http/HttpRouter';
 import type * as JsonSchema from 'effect/JsonSchema';
 import * as Layer from 'effect/Layer';
 import * as Look from '@effect-diagram/scene/Look';
 import * as McpProtocol from 'effect/ai/McpProtocol';
 import * as McpServer from 'effect/ai/McpServer';
+import * as Option_2 from 'effect/Option';
 import { Override } from '@effect-diagram/scene/Look';
+import * as Problem from '@effect-diagram/doc/Problem';
 import * as Rpc from 'effect/rpc/Rpc';
 import * as RpcGroup from 'effect/rpc/RpcGroup';
 import * as Scene from '@effect-diagram/scene/Scene';
 import { Scene as Scene_2 } from '@effect-diagram/scene/Scene';
 import * as Schema from 'effect/Schema';
 import * as Skill from 'effect/ai/Skill';
+import * as Stage from '@effect-diagram/motion/Stage';
 import type * as Stdio from 'effect/Stdio';
 import type * as Text_2 from '@effect-diagram/text/Text';
 import * as Tool from 'effect/ai/Tool';
@@ -50,10 +56,26 @@ declare namespace Agent {
         describeCapabilities,
         Capabilities,
         Capability,
+        film,
+        FilmKey,
+        FilmLine,
+        PlannedFilm,
+        CastParams,
+        CastResult,
+        FilmInput,
+        FilmPlanParams,
+        FilmPlanResult,
+        FilmSheetParams,
+        FilmSheetResult,
+        cast,
+        filmPlan,
+        filmSheet,
+        motionInstructions,
         mcp,
         mcpHttp,
         mcpStdio,
         McpOptions,
+        motionSkill,
         refs,
         skill,
         descriptions,
@@ -91,6 +113,82 @@ interface Capability {
     // (undocumented)
     readonly id: "png" | "assets";
 }
+
+// @public
+const cast: (params: CastParams) => Effect.Effect<CastResult>;
+
+// @public
+const CastParams: Schema.Struct<{
+    readonly type: Schema.optional<Schema.String>;
+}>;
+
+// @public (undocumented)
+type CastParams = typeof CastParams.Type;
+
+// @public
+const CastResult: Schema.Union<readonly [Schema.TaggedStruct<"Cast", {
+    readonly cast: Schema.$Array<Schema.Struct<{
+        type: Schema.String;
+        use: Schema.String;
+        moving: Schema.Boolean;
+        facts: Schema.$Array<Schema.String>;
+        poses: Schema.$Array<Schema.String>;
+    }>>;
+    readonly advice: Schema.String;
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Character">;
+    type: Schema.String;
+    use: Schema.String;
+    moving: Schema.Boolean;
+    facts: Schema.$Array<Schema.String>;
+    poses: Schema.$Array<Schema.String>;
+    readonly state: Schema.Struct<{
+        readonly dialect: Schema.Literal<"draft-2020-12">;
+        readonly schema: Schema.$Record<Schema.String, Schema.Unknown>;
+        readonly definitions: Schema.$Record<Schema.String, Schema.$Record<Schema.String, Schema.Unknown>>;
+    }>;
+    readonly script: Schema.Struct<{
+        readonly dialect: Schema.Literal<"draft-2020-12">;
+        readonly schema: Schema.$Record<Schema.String, Schema.Unknown>;
+        readonly definitions: Schema.$Record<Schema.String, Schema.$Record<Schema.String, Schema.Unknown>>;
+    }>;
+    readonly first: Schema.Unknown;
+    readonly advice: Schema.String;
+}>, Schema.TaggedStruct<"Refused", {
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly advice: Schema.String;
+}>]>;
+
+// @public (undocumented)
+type CastResult = typeof CastResult.Type;
 
 // @public (undocumented)
 const check: (params: CheckParams) => Effect.Effect<CheckResult, never, Refs>;
@@ -623,6 +721,754 @@ const EditResult: Schema.Union<readonly [Schema.Struct<{
 // @public (undocumented)
 type EditResult = typeof EditResult.Type;
 
+// @public
+const film: (input: FilmInput) => Effect.Effect<PlannedFilm, never, Text_2.TextMetrics>;
+
+// @public
+const FilmInput: Schema.Struct<{
+    readonly cast: Schema.$Array<Schema.Struct<{
+        readonly type: Schema.String;
+        readonly name: Schema.optional<Schema.String>;
+        readonly first: Schema.optional<Schema.Unknown>;
+        readonly script: Schema.optional<Schema.Struct<{
+            readonly entries: Schema.$Array<Schema.Struct<{
+                readonly at: Schema.optional<Schema.Finite>;
+                readonly word: Schema.optional<Schema.String>;
+                readonly fact: Schema.Unknown;
+            }>>;
+        }>>;
+        readonly at: Schema.optional<Schema.Struct<{
+            readonly x: Schema.Finite;
+            readonly y: Schema.Finite;
+        }>>;
+        readonly width: Schema.optional<Schema.Finite>;
+        readonly fixed: Schema.optional<Schema.Boolean>;
+    }>>;
+    readonly stage: Schema.optional<Schema.Struct<{
+        readonly parts: Schema.Union<readonly [Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+            readonly x: Schema.Finite;
+            readonly y: Schema.Finite;
+            readonly width: Schema.Finite;
+            readonly height: Schema.Finite;
+        }>, Schema.Struct<{
+            readonly box: Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>;
+            readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                readonly text: Schema.String;
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+            }>>>;
+            readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+            readonly closed: Schema.optionalKey<Schema.Boolean>;
+            readonly label: Schema.optionalKey<Schema.String>;
+        }>]>>, Schema.$Array<Schema.Tuple<readonly [Schema.String, Schema.Struct<{
+            readonly box: Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>;
+            readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                readonly text: Schema.String;
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+            }>>>;
+            readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+            readonly closed: Schema.optionalKey<Schema.Boolean>;
+            readonly label: Schema.optionalKey<Schema.String>;
+        }>]>>]>;
+        readonly surfaces: Schema.optional<Schema.$Array<Schema.Struct<{
+            readonly part: Schema.String;
+            readonly from: Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>;
+            readonly to: Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>;
+        }>>>;
+        readonly view: Schema.Struct<{
+            readonly x: Schema.Finite;
+            readonly y: Schema.Finite;
+            readonly width: Schema.Finite;
+            readonly height: Schema.Finite;
+        }>;
+    }>>;
+    readonly scroll: Schema.optional<Schema.Struct<{
+        readonly script: Schema.Struct<{
+            readonly entries: Schema.$Array<Schema.Struct<{
+                readonly at: Schema.optional<Schema.Finite>;
+                readonly word: Schema.optional<Schema.String>;
+                readonly fact: Schema.Unknown;
+            }>>;
+        }>;
+        readonly align: Schema.optional<Schema.Literals<readonly ["start", "center", "end", "nearest"]>>;
+        readonly margin: Schema.optional<Schema.Finite>;
+        readonly most: Schema.optional<Schema.Finite>;
+        readonly pace: Schema.optional<Schema.Struct<{
+            readonly base: Schema.optional<Schema.Finite>;
+            readonly speed: Schema.optional<Schema.Finite>;
+            readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+        }>>;
+    }>>;
+    readonly camera: Schema.optional<Schema.Struct<{
+        readonly shots: Schema.Struct<{
+            readonly entries: Schema.$Array<Schema.Struct<{
+                readonly at: Schema.optional<Schema.Finite>;
+                readonly word: Schema.optional<Schema.String>;
+                readonly fact: Schema.Unknown;
+            }>>;
+        }>;
+        readonly watching: Schema.optional<Schema.$Array<Schema.String>>;
+        readonly opening: Schema.optional<Schema.Union<readonly [Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+            readonly x: Schema.Finite;
+            readonly y: Schema.Finite;
+            readonly zoom: Schema.Finite;
+        }>]>>;
+        readonly zoom: Schema.optional<Schema.Struct<{
+            readonly min: Schema.optional<Schema.Finite>;
+            readonly max: Schema.optional<Schema.Finite>;
+        }>>;
+        readonly padding: Schema.optional<Schema.Finite>;
+        readonly focus: Schema.optional<Schema.Struct<{
+            readonly x: Schema.Finite;
+            readonly y: Schema.Finite;
+            readonly width: Schema.Finite;
+            readonly height: Schema.Finite;
+        }>>;
+        readonly pace: Schema.optional<Schema.Struct<{
+            readonly base: Schema.optional<Schema.Finite>;
+            readonly pan: Schema.optional<Schema.Finite>;
+            readonly zoom: Schema.optional<Schema.Finite>;
+            readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+        }>>;
+        readonly lag: Schema.optional<Schema.Finite>;
+        readonly smooth: Schema.optional<Schema.Finite>;
+        readonly shake: Schema.optional<Schema.Struct<{
+            readonly threshold: Schema.Finite;
+            readonly amount: Schema.Finite;
+            readonly most: Schema.optional<Schema.Finite>;
+            readonly length: Schema.Finite;
+            readonly frequency: Schema.Finite;
+        }>>;
+    }>>;
+    readonly plate: Schema.optional<Schema.Struct<{
+        readonly href: Schema.String;
+        readonly box: Schema.optional<Schema.Struct<{
+            readonly x: Schema.Finite;
+            readonly y: Schema.Finite;
+            readonly width: Schema.Finite;
+            readonly height: Schema.Finite;
+        }>>;
+        readonly fixed: Schema.optional<Schema.Boolean>;
+    }>>;
+    readonly width: Schema.optional<Schema.Finite>;
+    readonly height: Schema.optional<Schema.Finite>;
+    readonly rate: Schema.optional<Schema.Union<readonly [Schema.Finite, Schema.RationalFromString]>>;
+    readonly narration: Schema.optional<Schema.$Array<Schema.Struct<{
+        readonly word: Schema.String;
+        readonly time: Schema.Finite;
+    }>>>;
+}>;
+
+// @public (undocumented)
+type FilmInput = typeof FilmInput.Type;
+
+// @public
+interface FilmKey {
+    // (undocumented)
+    readonly fact: number;
+    // (undocumented)
+    readonly name: Option_2.Option<string>;
+    // (undocumented)
+    readonly time: Duration.Duration;
+}
+
+// @public
+interface FilmLine extends PlannedLine {
+    // (undocumented)
+    readonly keys: ReadonlyArray<FilmKey>;
+}
+
+// @public
+const filmPlan: (params: FilmPlanParams) => Effect.Effect<FilmPlanResult, never, Text_2.TextMetrics>;
+
+// @public
+const FilmPlanParams: Schema.Struct<{
+    readonly film: Schema.Struct<{
+        readonly cast: Schema.$Array<Schema.Struct<{
+            readonly type: Schema.String;
+            readonly name: Schema.optional<Schema.String>;
+            readonly first: Schema.optional<Schema.Unknown>;
+            readonly script: Schema.optional<Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>>;
+            readonly at: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>>;
+            readonly width: Schema.optional<Schema.Finite>;
+            readonly fixed: Schema.optional<Schema.Boolean>;
+        }>>;
+        readonly stage: Schema.optional<Schema.Struct<{
+            readonly parts: Schema.Union<readonly [Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>, Schema.Struct<{
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+                readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                    readonly text: Schema.String;
+                    readonly box: Schema.Struct<{
+                        readonly x: Schema.Finite;
+                        readonly y: Schema.Finite;
+                        readonly width: Schema.Finite;
+                        readonly height: Schema.Finite;
+                    }>;
+                }>>>;
+                readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+                readonly closed: Schema.optionalKey<Schema.Boolean>;
+                readonly label: Schema.optionalKey<Schema.String>;
+            }>]>>, Schema.$Array<Schema.Tuple<readonly [Schema.String, Schema.Struct<{
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+                readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                    readonly text: Schema.String;
+                    readonly box: Schema.Struct<{
+                        readonly x: Schema.Finite;
+                        readonly y: Schema.Finite;
+                        readonly width: Schema.Finite;
+                        readonly height: Schema.Finite;
+                    }>;
+                }>>>;
+                readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+                readonly closed: Schema.optionalKey<Schema.Boolean>;
+                readonly label: Schema.optionalKey<Schema.String>;
+            }>]>>]>;
+            readonly surfaces: Schema.optional<Schema.$Array<Schema.Struct<{
+                readonly part: Schema.String;
+                readonly from: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                }>;
+                readonly to: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                }>;
+            }>>>;
+            readonly view: Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>;
+        }>>;
+        readonly scroll: Schema.optional<Schema.Struct<{
+            readonly script: Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>;
+            readonly align: Schema.optional<Schema.Literals<readonly ["start", "center", "end", "nearest"]>>;
+            readonly margin: Schema.optional<Schema.Finite>;
+            readonly most: Schema.optional<Schema.Finite>;
+            readonly pace: Schema.optional<Schema.Struct<{
+                readonly base: Schema.optional<Schema.Finite>;
+                readonly speed: Schema.optional<Schema.Finite>;
+                readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+            }>>;
+        }>>;
+        readonly camera: Schema.optional<Schema.Struct<{
+            readonly shots: Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>;
+            readonly watching: Schema.optional<Schema.$Array<Schema.String>>;
+            readonly opening: Schema.optional<Schema.Union<readonly [Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly zoom: Schema.Finite;
+            }>]>>;
+            readonly zoom: Schema.optional<Schema.Struct<{
+                readonly min: Schema.optional<Schema.Finite>;
+                readonly max: Schema.optional<Schema.Finite>;
+            }>>;
+            readonly padding: Schema.optional<Schema.Finite>;
+            readonly focus: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>>;
+            readonly pace: Schema.optional<Schema.Struct<{
+                readonly base: Schema.optional<Schema.Finite>;
+                readonly pan: Schema.optional<Schema.Finite>;
+                readonly zoom: Schema.optional<Schema.Finite>;
+                readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+            }>>;
+            readonly lag: Schema.optional<Schema.Finite>;
+            readonly smooth: Schema.optional<Schema.Finite>;
+            readonly shake: Schema.optional<Schema.Struct<{
+                readonly threshold: Schema.Finite;
+                readonly amount: Schema.Finite;
+                readonly most: Schema.optional<Schema.Finite>;
+                readonly length: Schema.Finite;
+                readonly frequency: Schema.Finite;
+            }>>;
+        }>>;
+        readonly plate: Schema.optional<Schema.Struct<{
+            readonly href: Schema.String;
+            readonly box: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>>;
+            readonly fixed: Schema.optional<Schema.Boolean>;
+        }>>;
+        readonly width: Schema.optional<Schema.Finite>;
+        readonly height: Schema.optional<Schema.Finite>;
+        readonly rate: Schema.optional<Schema.Union<readonly [Schema.Finite, Schema.RationalFromString]>>;
+        readonly narration: Schema.optional<Schema.$Array<Schema.Struct<{
+            readonly word: Schema.String;
+            readonly time: Schema.Finite;
+        }>>>;
+    }>;
+}>;
+
+// @public (undocumented)
+type FilmPlanParams = typeof FilmPlanParams.Type;
+
+// @public
+const FilmPlanResult: Schema.Struct<{
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly summary: Schema.String;
+    readonly film: Schema.optional<Schema.Struct<{
+        readonly width: Schema.Finite;
+        readonly height: Schema.Finite;
+        readonly rate: Schema.String;
+        readonly duration: Schema.DurationFromMillis;
+        readonly frames: Schema.Int;
+    }>>;
+    readonly lines: Schema.$Array<Schema.Struct<{
+        readonly name: Schema.String;
+        readonly type: Schema.String;
+        readonly at: Schema.String;
+        readonly duration: Schema.DurationFromMillis;
+        readonly moments: Schema.$Array<Schema.Struct<{
+            readonly name: Schema.String;
+            readonly fact: Schema.Int;
+            readonly id: Schema.optionalKey<Schema.String>;
+            readonly time: Schema.DurationFromMillis;
+            readonly frame: Schema.brand<Schema.Int, "Frame">;
+            readonly pinned: Schema.Boolean;
+            readonly point: Schema.optionalKey<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>>;
+            readonly speed: Schema.Finite;
+        }>>;
+        readonly contacts: Schema.$Array<Schema.Struct<{
+            readonly fact: Schema.toTaggedUnion<"_tag", readonly [Schema.Struct<{
+                readonly _tag: Schema.tag<"Hovered">;
+                readonly part: Schema.String;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Pressed">;
+                readonly part: Schema.String;
+                readonly clicks: Schema.optionalKey<Schema.Int>;
+                readonly by: Schema.optionalKey<Schema.String>;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Held">;
+                readonly part: Schema.String;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Dropped">;
+                readonly part: Schema.String;
+                readonly into: Schema.optionalKey<Schema.String>;
+                readonly at: Schema.optionalKey<Schema.Finite>;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Typed">;
+                readonly part: Schema.String;
+                readonly text: Schema.String;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Scrolled">;
+                readonly to: Schema.String;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>]>;
+            readonly index: Schema.Int;
+            readonly time: Schema.DurationFromMillis;
+            readonly frame: Schema.brand<Schema.Int, "Frame">;
+            readonly point: Schema.optionalKey<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>>;
+            readonly with: Schema.optionalKey<Schema.String>;
+            readonly force: Schema.Finite;
+        }>>;
+        readonly spans: Schema.$Array<Schema.Struct<{
+            readonly fact: Schema.Int;
+            readonly id: Schema.optionalKey<Schema.String>;
+            readonly start: Schema.DurationFromMillis;
+            readonly end: Schema.DurationFromMillis;
+            readonly part: Schema.optionalKey<Schema.String>;
+        }>>;
+    }>>;
+}>;
+
+// @public (undocumented)
+type FilmPlanResult = typeof FilmPlanResult.Type;
+
+// @public
+const filmSheet: (params: FilmSheetParams) => Effect.Effect<FilmSheetResult, never, Text_2.TextMetrics | Text_2.Fonts>;
+
+// @public
+const FilmSheetParams: Schema.Struct<{
+    readonly film: Schema.Struct<{
+        readonly cast: Schema.$Array<Schema.Struct<{
+            readonly type: Schema.String;
+            readonly name: Schema.optional<Schema.String>;
+            readonly first: Schema.optional<Schema.Unknown>;
+            readonly script: Schema.optional<Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>>;
+            readonly at: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>>;
+            readonly width: Schema.optional<Schema.Finite>;
+            readonly fixed: Schema.optional<Schema.Boolean>;
+        }>>;
+        readonly stage: Schema.optional<Schema.Struct<{
+            readonly parts: Schema.Union<readonly [Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>, Schema.Struct<{
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+                readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                    readonly text: Schema.String;
+                    readonly box: Schema.Struct<{
+                        readonly x: Schema.Finite;
+                        readonly y: Schema.Finite;
+                        readonly width: Schema.Finite;
+                        readonly height: Schema.Finite;
+                    }>;
+                }>>>;
+                readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+                readonly closed: Schema.optionalKey<Schema.Boolean>;
+                readonly label: Schema.optionalKey<Schema.String>;
+            }>]>>, Schema.$Array<Schema.Tuple<readonly [Schema.String, Schema.Struct<{
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+                readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                    readonly text: Schema.String;
+                    readonly box: Schema.Struct<{
+                        readonly x: Schema.Finite;
+                        readonly y: Schema.Finite;
+                        readonly width: Schema.Finite;
+                        readonly height: Schema.Finite;
+                    }>;
+                }>>>;
+                readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+                readonly closed: Schema.optionalKey<Schema.Boolean>;
+                readonly label: Schema.optionalKey<Schema.String>;
+            }>]>>]>;
+            readonly surfaces: Schema.optional<Schema.$Array<Schema.Struct<{
+                readonly part: Schema.String;
+                readonly from: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                }>;
+                readonly to: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                }>;
+            }>>>;
+            readonly view: Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>;
+        }>>;
+        readonly scroll: Schema.optional<Schema.Struct<{
+            readonly script: Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>;
+            readonly align: Schema.optional<Schema.Literals<readonly ["start", "center", "end", "nearest"]>>;
+            readonly margin: Schema.optional<Schema.Finite>;
+            readonly most: Schema.optional<Schema.Finite>;
+            readonly pace: Schema.optional<Schema.Struct<{
+                readonly base: Schema.optional<Schema.Finite>;
+                readonly speed: Schema.optional<Schema.Finite>;
+                readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+            }>>;
+        }>>;
+        readonly camera: Schema.optional<Schema.Struct<{
+            readonly shots: Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>;
+            readonly watching: Schema.optional<Schema.$Array<Schema.String>>;
+            readonly opening: Schema.optional<Schema.Union<readonly [Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly zoom: Schema.Finite;
+            }>]>>;
+            readonly zoom: Schema.optional<Schema.Struct<{
+                readonly min: Schema.optional<Schema.Finite>;
+                readonly max: Schema.optional<Schema.Finite>;
+            }>>;
+            readonly padding: Schema.optional<Schema.Finite>;
+            readonly focus: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>>;
+            readonly pace: Schema.optional<Schema.Struct<{
+                readonly base: Schema.optional<Schema.Finite>;
+                readonly pan: Schema.optional<Schema.Finite>;
+                readonly zoom: Schema.optional<Schema.Finite>;
+                readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+            }>>;
+            readonly lag: Schema.optional<Schema.Finite>;
+            readonly smooth: Schema.optional<Schema.Finite>;
+            readonly shake: Schema.optional<Schema.Struct<{
+                readonly threshold: Schema.Finite;
+                readonly amount: Schema.Finite;
+                readonly most: Schema.optional<Schema.Finite>;
+                readonly length: Schema.Finite;
+                readonly frequency: Schema.Finite;
+            }>>;
+        }>>;
+        readonly plate: Schema.optional<Schema.Struct<{
+            readonly href: Schema.String;
+            readonly box: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>>;
+            readonly fixed: Schema.optional<Schema.Boolean>;
+        }>>;
+        readonly width: Schema.optional<Schema.Finite>;
+        readonly height: Schema.optional<Schema.Finite>;
+        readonly rate: Schema.optional<Schema.Union<readonly [Schema.Finite, Schema.RationalFromString]>>;
+        readonly narration: Schema.optional<Schema.$Array<Schema.Struct<{
+            readonly word: Schema.String;
+            readonly time: Schema.Finite;
+        }>>>;
+    }>;
+    readonly line: Schema.optional<Schema.String>;
+    readonly as: Schema.optional<Schema.Literals<readonly ["png", "svg"]>>;
+    readonly columns: Schema.optional<Schema.Int>;
+    readonly scheme: Schema.optional<Schema.Literals<readonly ["light", "dark"]>>;
+}>;
+
+// @public (undocumented)
+type FilmSheetParams = typeof FilmSheetParams.Type;
+
+// @public
+const FilmSheetResult: Schema.Union<readonly [Schema.TaggedStruct<"Png", {
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly line: Schema.String;
+    readonly stills: Schema.$Array<Schema.Struct<{
+        readonly time: Schema.DurationFromMillis;
+        readonly frame: Schema.brand<Schema.Int, "Frame">;
+        readonly name: Schema.optional<Schema.String>;
+        readonly fact: Schema.optional<Schema.Int>;
+    }>>;
+} & {
+    png: Schema.Uint8Array;
+}>, Schema.TaggedStruct<"Svg", {
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly line: Schema.String;
+    readonly stills: Schema.$Array<Schema.Struct<{
+        readonly time: Schema.DurationFromMillis;
+        readonly frame: Schema.brand<Schema.Int, "Frame">;
+        readonly name: Schema.optional<Schema.String>;
+        readonly fact: Schema.optional<Schema.Int>;
+    }>>;
+} & {
+    svg: Schema.String;
+}>, Schema.TaggedStruct<"Refused", {
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly words: Schema.String;
+}>]>;
+
+// @public (undocumented)
+type FilmSheetResult = typeof FilmSheetResult.Type;
+
 // @public (undocumented)
 const guide: (params: GuideParams) => Effect.Effect<GuideResult>;
 
@@ -711,6 +1557,12 @@ interface McpOptions {
 // @public
 const mcpStdio: (options?: McpOptions) => Layer.Layer<never, never, Stdio.Stdio | Requirements>;
 
+// @public
+const motionInstructions = "Film diagrams and characters with effect-diagram:\n1. cast lists the characters: every type served is one. cast with a type gives its state's JSON Schema, its\nscript's JSON Schema (the facts it understands), its poses and an example first state.\n2. Write the film as JSON: its cast (each line a type, its first state and its script), the stage it plays on (the\npage's parts as boxes, by id), and the page's scroll and a camera if it needs them.\n3. film_plan plans it: each line's moments, contacts and spans on their frames, and every mistake as a problem at\nits place in the film (/cast/0/script/entries/2). Problems are data, never errors: fix the entry and plan again.\n4. film_sheet draws a line's key states as stills on a contact sheet: look at it before the film is recorded.\nA fact says what is true from then on, never how to move: the actor's manner moves it. A fact's time (at, in ms)\npins one moment of its move (a press's contact, a hop's landing) to the first frame at or after it; a fact with no\ntime follows the one before, once its move is done.";
+
+// @public
+const motionSkill: (types: ReadonlyArray<Diagram.Any>) => Skill.Skill;
+
 // @public (undocumented)
 const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text_2.TextMetrics>;
 
@@ -784,6 +1636,17 @@ const MovesResult: Schema.Struct<{
 type MovesResult = typeof MovesResult.Type;
 
 // @public
+interface PlannedFilm {
+    // (undocumented)
+    readonly film: Film.Film<Text_2.TextMetrics>;
+    // (undocumented)
+    readonly lines: ReadonlyArray<FilmLine>;
+    // (undocumented)
+    readonly problems: ReadonlyArray<Problem.Problem>;
+    readonly stage: Stage.Snapshot;
+}
+
+// @public
 const RefId: Schema.brand<Schema.String, "RefId">;
 
 // @public (undocumented)
@@ -832,13 +1695,77 @@ type Tools = {
     readonly edit: VerbTool<"edit", EditResult>;
     readonly diff: VerbTool<"diff", DiffResult>;
     readonly moves: VerbTool<"moves", MovesResult>;
+    readonly cast: VerbTool<"cast", CastResult>;
+    readonly film_plan: VerbTool<"film_plan", FilmPlanResult>;
+    readonly film_sheet: VerbTool<"film_sheet", FilmSheetResult>;
 };
 
 // @public (undocumented)
-type Verb = "guide" | "check" | "draw" | "edit" | "diff" | "moves";
+type Verb = "guide" | "check" | "draw" | "edit" | "diff" | "moves" | "cast" | "film_plan" | "film_sheet";
 
 // @public
-const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
+const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"cast", Schema.Struct<{
+    readonly type: Schema.optional<Schema.String>;
+}>, Schema.Union<readonly [Schema.TaggedStruct<"Cast", {
+    readonly cast: Schema.$Array<Schema.Struct<{
+        type: Schema.String;
+        use: Schema.String;
+        moving: Schema.Boolean;
+        facts: Schema.$Array<Schema.String>;
+        poses: Schema.$Array<Schema.String>;
+    }>>;
+    readonly advice: Schema.String;
+}>, Schema.Struct<{
+    readonly _tag: Schema.tag<"Character">;
+    type: Schema.String;
+    use: Schema.String;
+    moving: Schema.Boolean;
+    facts: Schema.$Array<Schema.String>;
+    poses: Schema.$Array<Schema.String>;
+    readonly state: Schema.Struct<{
+        readonly dialect: Schema.Literal<"draft-2020-12">;
+        readonly schema: Schema.$Record<Schema.String, Schema.Unknown>;
+        readonly definitions: Schema.$Record<Schema.String, Schema.$Record<Schema.String, Schema.Unknown>>;
+    }>;
+    readonly script: Schema.Struct<{
+        readonly dialect: Schema.Literal<"draft-2020-12">;
+        readonly schema: Schema.$Record<Schema.String, Schema.Unknown>;
+        readonly definitions: Schema.$Record<Schema.String, Schema.$Record<Schema.String, Schema.Unknown>>;
+    }>;
+    readonly first: Schema.Unknown;
+    readonly advice: Schema.String;
+}>, Schema.TaggedStruct<"Refused", {
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly advice: Schema.String;
+}>]>, Schema.Never, never, never> | Rpc.Rpc<"check", Schema.Struct<{
     readonly diagram: Schema.Union<readonly [Schema.Struct<{
         readonly type: Schema.String;
         readonly model: Schema.Unknown;
@@ -1303,6 +2230,542 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
     readonly changes: Schema.String;
     readonly undo: Schema.Tuple<readonly []>;
     readonly ref: Schema.optional<Schema.brand<Schema.String, "RefId">>;
+}>]>, Schema.Never, never, never> | Rpc.Rpc<"film_plan", Schema.Struct<{
+    readonly film: Schema.Struct<{
+        readonly cast: Schema.$Array<Schema.Struct<{
+            readonly type: Schema.String;
+            readonly name: Schema.optional<Schema.String>;
+            readonly first: Schema.optional<Schema.Unknown>;
+            readonly script: Schema.optional<Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>>;
+            readonly at: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>>;
+            readonly width: Schema.optional<Schema.Finite>;
+            readonly fixed: Schema.optional<Schema.Boolean>;
+        }>>;
+        readonly stage: Schema.optional<Schema.Struct<{
+            readonly parts: Schema.Union<readonly [Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>, Schema.Struct<{
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+                readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                    readonly text: Schema.String;
+                    readonly box: Schema.Struct<{
+                        readonly x: Schema.Finite;
+                        readonly y: Schema.Finite;
+                        readonly width: Schema.Finite;
+                        readonly height: Schema.Finite;
+                    }>;
+                }>>>;
+                readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+                readonly closed: Schema.optionalKey<Schema.Boolean>;
+                readonly label: Schema.optionalKey<Schema.String>;
+            }>]>>, Schema.$Array<Schema.Tuple<readonly [Schema.String, Schema.Struct<{
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+                readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                    readonly text: Schema.String;
+                    readonly box: Schema.Struct<{
+                        readonly x: Schema.Finite;
+                        readonly y: Schema.Finite;
+                        readonly width: Schema.Finite;
+                        readonly height: Schema.Finite;
+                    }>;
+                }>>>;
+                readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+                readonly closed: Schema.optionalKey<Schema.Boolean>;
+                readonly label: Schema.optionalKey<Schema.String>;
+            }>]>>]>;
+            readonly surfaces: Schema.optional<Schema.$Array<Schema.Struct<{
+                readonly part: Schema.String;
+                readonly from: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                }>;
+                readonly to: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                }>;
+            }>>>;
+            readonly view: Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>;
+        }>>;
+        readonly scroll: Schema.optional<Schema.Struct<{
+            readonly script: Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>;
+            readonly align: Schema.optional<Schema.Literals<readonly ["start", "center", "end", "nearest"]>>;
+            readonly margin: Schema.optional<Schema.Finite>;
+            readonly most: Schema.optional<Schema.Finite>;
+            readonly pace: Schema.optional<Schema.Struct<{
+                readonly base: Schema.optional<Schema.Finite>;
+                readonly speed: Schema.optional<Schema.Finite>;
+                readonly curve: Schema.optional<Schema.Codec<Curve, Curve, never, never>>;
+            }>>;
+        }>>;
+        readonly camera: Schema.optional<Schema.Struct<{
+            readonly shots: Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>;
+            readonly watching: Schema.optional<Schema.$Array<Schema.String>>;
+            readonly opening: Schema.optional<Schema.Union<readonly [Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly zoom: Schema.Finite;
+            }>]>>;
+            readonly zoom: Schema.optional<Schema.Struct<{
+                readonly min: Schema.optional<Schema.Finite>;
+                readonly max: Schema.optional<Schema.Finite>;
+            }>>;
+            readonly padding: Schema.optional<Schema.Finite>;
+            readonly focus: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>>;
+            readonly pace: Schema.optional<Schema.Struct<{
+                readonly base: Schema.optional<Schema.Finite>;
+                readonly pan: Schema.optional<Schema.Finite>;
+                readonly zoom: Schema.optional<Schema.Finite>;
+                readonly curve: Schema.optional<Schema.Codec<Curve, Curve, never, never>>;
+            }>>;
+            readonly lag: Schema.optional<Schema.Finite>;
+            readonly smooth: Schema.optional<Schema.Finite>;
+            readonly shake: Schema.optional<Schema.Struct<{
+                readonly threshold: Schema.Finite;
+                readonly amount: Schema.Finite;
+                readonly most: Schema.optional<Schema.Finite>;
+                readonly length: Schema.Finite;
+                readonly frequency: Schema.Finite;
+            }>>;
+        }>>;
+        readonly plate: Schema.optional<Schema.Struct<{
+            readonly href: Schema.String;
+            readonly box: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>>;
+            readonly fixed: Schema.optional<Schema.Boolean>;
+        }>>;
+        readonly width: Schema.optional<Schema.Finite>;
+        readonly height: Schema.optional<Schema.Finite>;
+        readonly rate: Schema.optional<Schema.Union<readonly [Schema.Finite, Schema.RationalFromString]>>;
+        readonly narration: Schema.optional<Schema.$Array<Schema.Struct<{
+            readonly word: Schema.String;
+            readonly time: Schema.Finite;
+        }>>>;
+    }>;
+}>, Schema.Struct<{
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly summary: Schema.String;
+    readonly film: Schema.optional<Schema.Struct<{
+        readonly width: Schema.Finite;
+        readonly height: Schema.Finite;
+        readonly rate: Schema.String;
+        readonly duration: Schema.DurationFromMillis;
+        readonly frames: Schema.Int;
+    }>>;
+    readonly lines: Schema.$Array<Schema.Struct<{
+        readonly name: Schema.String;
+        readonly type: Schema.String;
+        readonly at: Schema.String;
+        readonly duration: Schema.DurationFromMillis;
+        readonly moments: Schema.$Array<Schema.Struct<{
+            readonly name: Schema.String;
+            readonly fact: Schema.Int;
+            readonly id: Schema.optionalKey<Schema.String>;
+            readonly time: Schema.DurationFromMillis;
+            readonly frame: Schema.brand<Schema.Int, "Frame">;
+            readonly pinned: Schema.Boolean;
+            readonly point: Schema.optionalKey<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>>;
+            readonly speed: Schema.Finite;
+        }>>;
+        readonly contacts: Schema.$Array<Schema.Struct<{
+            readonly fact: Schema.toTaggedUnion<"_tag", readonly [Schema.Struct<{
+                readonly _tag: Schema.tag<"Hovered">;
+                readonly part: Schema.String;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Pressed">;
+                readonly part: Schema.String;
+                readonly clicks: Schema.optionalKey<Schema.Int>;
+                readonly by: Schema.optionalKey<Schema.String>;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Held">;
+                readonly part: Schema.String;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Dropped">;
+                readonly part: Schema.String;
+                readonly into: Schema.optionalKey<Schema.String>;
+                readonly at: Schema.optionalKey<Schema.Finite>;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Typed">;
+                readonly part: Schema.String;
+                readonly text: Schema.String;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly _tag: Schema.tag<"Scrolled">;
+                readonly to: Schema.String;
+                readonly id: Schema.optionalKey<Schema.String>;
+            }>]>;
+            readonly index: Schema.Int;
+            readonly time: Schema.DurationFromMillis;
+            readonly frame: Schema.brand<Schema.Int, "Frame">;
+            readonly point: Schema.optionalKey<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>>;
+            readonly with: Schema.optionalKey<Schema.String>;
+            readonly force: Schema.Finite;
+        }>>;
+        readonly spans: Schema.$Array<Schema.Struct<{
+            readonly fact: Schema.Int;
+            readonly id: Schema.optionalKey<Schema.String>;
+            readonly start: Schema.DurationFromMillis;
+            readonly end: Schema.DurationFromMillis;
+            readonly part: Schema.optionalKey<Schema.String>;
+        }>>;
+    }>>;
+}>, Schema.Never, never, never> | Rpc.Rpc<"film_sheet", Schema.Struct<{
+    readonly film: Schema.Struct<{
+        readonly cast: Schema.$Array<Schema.Struct<{
+            readonly type: Schema.String;
+            readonly name: Schema.optional<Schema.String>;
+            readonly first: Schema.optional<Schema.Unknown>;
+            readonly script: Schema.optional<Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>>;
+            readonly at: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+            }>>;
+            readonly width: Schema.optional<Schema.Finite>;
+            readonly fixed: Schema.optional<Schema.Boolean>;
+        }>>;
+        readonly stage: Schema.optional<Schema.Struct<{
+            readonly parts: Schema.Union<readonly [Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>, Schema.Struct<{
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+                readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                    readonly text: Schema.String;
+                    readonly box: Schema.Struct<{
+                        readonly x: Schema.Finite;
+                        readonly y: Schema.Finite;
+                        readonly width: Schema.Finite;
+                        readonly height: Schema.Finite;
+                    }>;
+                }>>>;
+                readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+                readonly closed: Schema.optionalKey<Schema.Boolean>;
+                readonly label: Schema.optionalKey<Schema.String>;
+            }>]>>, Schema.$Array<Schema.Tuple<readonly [Schema.String, Schema.Struct<{
+                readonly box: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                    readonly width: Schema.Finite;
+                    readonly height: Schema.Finite;
+                }>;
+                readonly words: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+                    readonly text: Schema.String;
+                    readonly box: Schema.Struct<{
+                        readonly x: Schema.Finite;
+                        readonly y: Schema.Finite;
+                        readonly width: Schema.Finite;
+                        readonly height: Schema.Finite;
+                    }>;
+                }>>>;
+                readonly outline: Schema.optionalKey<Schema.$Array<Schema.Finite>>;
+                readonly closed: Schema.optionalKey<Schema.Boolean>;
+                readonly label: Schema.optionalKey<Schema.String>;
+            }>]>>]>;
+            readonly surfaces: Schema.optional<Schema.$Array<Schema.Struct<{
+                readonly part: Schema.String;
+                readonly from: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                }>;
+                readonly to: Schema.Struct<{
+                    readonly x: Schema.Finite;
+                    readonly y: Schema.Finite;
+                }>;
+            }>>>;
+            readonly view: Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>;
+        }>>;
+        readonly scroll: Schema.optional<Schema.Struct<{
+            readonly script: Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>;
+            readonly align: Schema.optional<Schema.Literals<readonly ["start", "center", "end", "nearest"]>>;
+            readonly margin: Schema.optional<Schema.Finite>;
+            readonly most: Schema.optional<Schema.Finite>;
+            readonly pace: Schema.optional<Schema.Struct<{
+                readonly base: Schema.optional<Schema.Finite>;
+                readonly speed: Schema.optional<Schema.Finite>;
+                readonly curve: Schema.optional<Schema.Codec<Curve, Curve, never, never>>;
+            }>>;
+        }>>;
+        readonly camera: Schema.optional<Schema.Struct<{
+            readonly shots: Schema.Struct<{
+                readonly entries: Schema.$Array<Schema.Struct<{
+                    readonly at: Schema.optional<Schema.Finite>;
+                    readonly word: Schema.optional<Schema.String>;
+                    readonly fact: Schema.Unknown;
+                }>>;
+            }>;
+            readonly watching: Schema.optional<Schema.$Array<Schema.String>>;
+            readonly opening: Schema.optional<Schema.Union<readonly [Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly zoom: Schema.Finite;
+            }>]>>;
+            readonly zoom: Schema.optional<Schema.Struct<{
+                readonly min: Schema.optional<Schema.Finite>;
+                readonly max: Schema.optional<Schema.Finite>;
+            }>>;
+            readonly padding: Schema.optional<Schema.Finite>;
+            readonly focus: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>>;
+            readonly pace: Schema.optional<Schema.Struct<{
+                readonly base: Schema.optional<Schema.Finite>;
+                readonly pan: Schema.optional<Schema.Finite>;
+                readonly zoom: Schema.optional<Schema.Finite>;
+                readonly curve: Schema.optional<Schema.Codec<Curve, Curve, never, never>>;
+            }>>;
+            readonly lag: Schema.optional<Schema.Finite>;
+            readonly smooth: Schema.optional<Schema.Finite>;
+            readonly shake: Schema.optional<Schema.Struct<{
+                readonly threshold: Schema.Finite;
+                readonly amount: Schema.Finite;
+                readonly most: Schema.optional<Schema.Finite>;
+                readonly length: Schema.Finite;
+                readonly frequency: Schema.Finite;
+            }>>;
+        }>>;
+        readonly plate: Schema.optional<Schema.Struct<{
+            readonly href: Schema.String;
+            readonly box: Schema.optional<Schema.Struct<{
+                readonly x: Schema.Finite;
+                readonly y: Schema.Finite;
+                readonly width: Schema.Finite;
+                readonly height: Schema.Finite;
+            }>>;
+            readonly fixed: Schema.optional<Schema.Boolean>;
+        }>>;
+        readonly width: Schema.optional<Schema.Finite>;
+        readonly height: Schema.optional<Schema.Finite>;
+        readonly rate: Schema.optional<Schema.Union<readonly [Schema.Finite, Schema.RationalFromString]>>;
+        readonly narration: Schema.optional<Schema.$Array<Schema.Struct<{
+            readonly word: Schema.String;
+            readonly time: Schema.Finite;
+        }>>>;
+    }>;
+    readonly line: Schema.optional<Schema.String>;
+    readonly as: Schema.optional<Schema.Literals<readonly ["png", "svg"]>>;
+    readonly columns: Schema.optional<Schema.Int>;
+    readonly scheme: Schema.optional<Schema.Literals<readonly ["light", "dark"]>>;
+}>, Schema.Union<readonly [Schema.TaggedStruct<"Png", {
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly line: Schema.String;
+    readonly stills: Schema.$Array<Schema.Struct<{
+        readonly time: Schema.DurationFromMillis;
+        readonly frame: Schema.brand<Schema.Int, "Frame">;
+        readonly name: Schema.optional<Schema.String>;
+        readonly fact: Schema.optional<Schema.Int>;
+    }>>;
+} & {
+    png: Schema.Uint8Array;
+}>, Schema.TaggedStruct<"Svg", {
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly line: Schema.String;
+    readonly stills: Schema.$Array<Schema.Struct<{
+        readonly time: Schema.DurationFromMillis;
+        readonly frame: Schema.brand<Schema.Int, "Frame">;
+        readonly name: Schema.optional<Schema.String>;
+        readonly fact: Schema.optional<Schema.Int>;
+    }>>;
+} & {
+    svg: Schema.String;
+}>, Schema.TaggedStruct<"Refused", {
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly words: Schema.String;
 }>]>, Schema.Never, never, never> | Rpc.Rpc<"guide", Schema.Struct<{
     readonly type: Schema.optional<Schema.String>;
     readonly need: Schema.optional<Schema.String>;

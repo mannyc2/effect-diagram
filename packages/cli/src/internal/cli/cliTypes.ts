@@ -1,7 +1,7 @@
 /**
  * What `Cli` shares with its implementation: what the command needs from its host, the import the host hands in, the
- * config file's slots and their error, render's error, the capabilities it lists, and the shapes the subcommands pass
- * between them. `Cli` re-exports the public ones.
+ * config file's slots and their error, the error of render and film, the capabilities it lists, and the shapes the
+ * subcommands pass between them. `Cli` re-exports the public ones.
  */
 import type * as Agent from "@effect-diagram/agent/Agent"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -31,7 +31,8 @@ export class ConfigImport extends /*#__PURE__*/ Context.Service<ConfigImport, (u
 
 /**
  * What the subcommands need: the verbs', files, paths, stdio, a process spawner for ffmpeg, and the import. A
- * rasterizer is optional (PAT-03): draw and diff find one, and render fails without one (`NoRasterizer`).
+ * rasterizer is optional (PAT-03): draw and diff find one, and render and film fail without one (`NoRasterizer`),
+ * unless film writes SVG.
  */
 export type CliRequirements =
   | Agent.Requirements
@@ -46,7 +47,8 @@ export type CliRequirements =
 /**
  * One of the command's optional capabilities, and whether it is active here: `png`, a rasterizer (`Png.Rasterizer`);
  * `assets`, pictures by address (`Assets.Assets`); `fonts`, faces beyond the bundled default face (a `Text.Fonts` other
- * than `Text.fontsBuiltin`); `ffmpeg`, the program on PATH, which only `render --to mp4|webm|mov` runs.
+ * than `Text.fontsBuiltin`); `ffmpeg`, the program on PATH, which only `render` and `film` run, for
+ * `--to mp4|webm|mov`.
  */
 export interface Capability {
   /** Which capability: `png`, `assets`, `fonts` or `ffmpeg`. */
@@ -199,7 +201,10 @@ export class EncoderFailed extends /*#__PURE__*/ Schema.TaggedClass<EncoderFaile
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class NoFrames extends /*#__PURE__*/ Schema.TaggedClass<NoFrames>()("NoFrames", {}) {}
 
-/** A module's default export is no `Frames.Seekable`, or the module did not import. */
+/**
+ * A module's default export is not what the command films (render's `Frames.Seekable`, film's film), or the module did
+ * not import.
+ */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class NotAnimation extends /*#__PURE__*/ Schema.TaggedClass<NotAnimation>()("NotAnimation", {
   file: Schema.String,
@@ -210,14 +215,14 @@ export class NotAnimation extends /*#__PURE__*/ Schema.TaggedClass<NotAnimation>
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class ToTerminal extends /*#__PURE__*/ Schema.TaggedClass<ToTerminal>()("ToTerminal", {}) {}
 
-/** Where frames were to go is a file, or a folder that holds more than render's frames: render replaces neither. */
+/** Where frames were to go is a file, or a folder holding more than the command's frames: it replaces neither. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class OutTaken extends /*#__PURE__*/ Schema.TaggedClass<OutTaken>()("OutTaken", {
   path: Schema.String,
   why: Schema.String
 }) {}
 
-/** No rasterizer is provided, and render rasterizes every frame: the message names the layers that provide one. */
+/** No rasterizer is provided, and the frames asked for need one: the message names the layers that provide one. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class NoRasterizer extends /*#__PURE__*/ Schema.TaggedClass<NoRasterizer>()("NoRasterizer", {}) {}
 
@@ -246,8 +251,8 @@ const renderSaid = (
 }
 
 /**
- * Rendering failed: no rasterizer, no encoder, the encoder failed, no frames, no animation in a module, or nowhere to
- * write.
+ * Rendering or filming failed: no rasterizer, no encoder, the encoder failed, no frames, nothing to film in a module,
+ * or nowhere to write.
  */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class RenderError extends /*#__PURE__*/ Schema.TaggedError<RenderError>()("RenderError", {

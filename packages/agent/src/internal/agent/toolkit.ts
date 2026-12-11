@@ -31,6 +31,15 @@ import {
   Refs
 } from "./agentTypes.ts"
 import type { Requirements, Verb } from "./agentTypes.ts"
+import {
+  CastParams,
+  CastResult,
+  FilmPlanParams,
+  FilmPlanResult,
+  FilmSheetParams,
+  FilmSheetResult
+} from "./filmTypes.ts"
+import { cast, filmPlan, filmSheet } from "./filmVerbs.ts"
 import { said } from "./read.ts"
 import { check, diff, draw, edit, guide, moves } from "./verbs.ts"
 
@@ -57,7 +66,10 @@ const TABLE = /*#__PURE__*/ (() => ({
   draw: spec("Draws a diagram: a PNG to look at, SVG, the scene, the parts with their boxes, or words.", DrawParams, draw, (p): DrawResult => ({ _tag: "Refused", problems: [p], words: p.message })),
   edit: spec("Edits a diagram with JSON Patch or line-form lines: the new diagram, its problems and the undo.", EditParams, edit, (p): EditResult => ({ ok: false, problems: [p], changes: p.message, undo: [] })),
   diff: spec("Compares two diagrams of one type by key: in words, as a patch, or as a picture.", DiffParams, diff, (p): DiffResult => ({ problems: [p], words: p.message, patch: [] })),
-  moves: spec("The states a drag of one part can reach, each with its patch.", MovesParams, moves, (p): MovesResult => ({ problems: [p], choices: [] }))
+  moves: spec("The states a drag of one part can reach, each with its patch.", MovesParams, moves, (p): MovesResult => ({ problems: [p], choices: [] })),
+  cast: spec("The characters: every type served is one. With a type, its state's and script's JSON Schemas, facts and poses.", CastParams, cast, (p): CastResult => ({ _tag: "Refused", problems: [p], advice: p.message })),
+  film_plan: spec("Plans a film written as JSON: each line's moments, contacts and spans on their frames, and its problems.", FilmPlanParams, filmPlan, (p): FilmPlanResult => ({ problems: [p], summary: p.message, lines: [] })),
+  film_sheet: spec("Draws a line of a film as stills of its key states on a contact sheet: a PNG to look at, or SVG.", FilmSheetParams, filmSheet, (p): FilmSheetResult => ({ _tag: "Refused", problems: [p], words: p.message }))
 }))()
 
 /** One sentence per verb: the MCP tool description, the CLI help and the docs table. */
@@ -67,7 +79,10 @@ export const descriptions: Readonly<Record<Verb, string>> = /*#__PURE__*/ (() =>
   draw: TABLE.draw.description,
   edit: TABLE.edit.description,
   diff: TABLE.diff.description,
-  moves: TABLE.moves.description
+  moves: TABLE.moves.description,
+  cast: TABLE.cast.description,
+  film_plan: TABLE.film_plan.description,
+  film_sheet: TABLE.film_sheet.description
 }))()
 
 /**
@@ -80,7 +95,10 @@ export const Verbs = /*#__PURE__*/ RpcGroup.make(
   /*#__PURE__*/ Rpc.make("draw", { payload: DrawParams, success: DrawResult }),
   /*#__PURE__*/ Rpc.make("edit", { payload: EditParams, success: EditResult }),
   /*#__PURE__*/ Rpc.make("diff", { payload: DiffParams, success: DiffResult }),
-  /*#__PURE__*/ Rpc.make("moves", { payload: MovesParams, success: MovesResult })
+  /*#__PURE__*/ Rpc.make("moves", { payload: MovesParams, success: MovesResult }),
+  /*#__PURE__*/ Rpc.make("cast", { payload: CastParams, success: CastResult }),
+  /*#__PURE__*/ Rpc.make("film_plan", { payload: FilmPlanParams, success: FilmPlanResult }),
+  /*#__PURE__*/ Rpc.make("film_sheet", { payload: FilmSheetParams, success: FilmSheetResult })
 )
 /** @stability unstable */
 export type Verbs = RpcGroup.Rpcs<typeof Verbs>
@@ -95,7 +113,10 @@ export const handlers: Layer.Layer<Rpc.ToHandler<Verbs>, never, Requirements> = 
   draw,
   edit,
   diff,
-  moves
+  moves,
+  cast,
+  film_plan: filmPlan,
+  film_sheet: filmSheet
 })
 
 /** @stability unstable */
@@ -114,6 +135,9 @@ export type Tools = {
   readonly edit: VerbTool<"edit", EditResult>
   readonly diff: VerbTool<"diff", DiffResult>
   readonly moves: VerbTool<"moves", MovesResult>
+  readonly cast: VerbTool<"cast", CastResult>
+  readonly film_plan: VerbTool<"film_plan", FilmPlanResult>
+  readonly film_sheet: VerbTool<"film_sheet", FilmSheetResult>
 }
 
 // `Tool.dynamic` keeps the input's validation in our handler, so a bad input is an answer with a `wrong-value`
@@ -142,7 +166,10 @@ export const toolkit: Toolkit.Toolkit<Tools> = /*#__PURE__*/ Toolkit.make(
   /*#__PURE__*/ tool("draw", DrawParams, DrawResult),
   /*#__PURE__*/ tool("edit", EditParams, EditResult),
   /*#__PURE__*/ tool("diff", DiffParams, DiffResult),
-  /*#__PURE__*/ tool("moves", MovesParams, MovesResult)
+  /*#__PURE__*/ tool("moves", MovesParams, MovesResult),
+  /*#__PURE__*/ tool("cast", CastParams, CastResult),
+  /*#__PURE__*/ tool("film_plan", FilmPlanParams, FilmPlanResult),
+  /*#__PURE__*/ tool("film_sheet", FilmSheetParams, FilmSheetResult)
 )
 
 /**
@@ -169,7 +196,10 @@ export const toolkitLayer: Layer.Layer<Tool.HandlersFor<Tools>, never, Requireme
       draw: run(TABLE.draw),
       edit: run(TABLE.edit),
       diff: run(TABLE.diff),
-      moves: run(TABLE.moves)
+      moves: run(TABLE.moves),
+      cast: run(TABLE.cast),
+      film_plan: run(TABLE.film_plan),
+      film_sheet: run(TABLE.film_sheet)
     }
   })
 )

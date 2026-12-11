@@ -36,6 +36,8 @@ export const Arrived = /*#__PURE__*/ Schema.TaggedStruct("Arrived", {
   over: /*#__PURE__*/ Schema.optionalKey(Part),
   by: way,
   id
+}).annotate({
+  description: "The actor is on a part of the stage, beside or over another. A state."
 })
 
 /** One of the actor's layers holds a named pose, aimed at a part if one is given (`camera` is the viewer). A state. */
@@ -43,16 +45,26 @@ export const Posed = /*#__PURE__*/ Schema.TaggedStruct("Posed", {
   name: /*#__PURE__*/ Schema.String.annotate({ description: "One of the actor's own pose names." }),
   toward: /*#__PURE__*/ Schema.optionalKey(Part),
   id
+}).annotate({
+  description:
+    "One of the actor's layers holds a named pose, aimed at a part if one is given (camera is the viewer). A state."
 })
 
 /** The actor's model has this change: a trim to a number, a node added to a flowchart. A state. */
-export const Patched = /*#__PURE__*/ Schema.TaggedStruct("Patched", { patch: Patch.Patch, id })
+export const Patched = /*#__PURE__*/ Schema.TaggedStruct("Patched", { patch: Patch.Patch, id }).annotate({
+  description:
+    "The actor's model has this change, as JSON Patch: a trim to a number, a node added to a flowchart. A state."
+})
 
 /** The actor is drawn in this look. A state. */
-export const Restyled = /*#__PURE__*/ Schema.TaggedStruct("Restyled", { look: Schema.String, id })
+export const Restyled = /*#__PURE__*/ Schema.TaggedStruct("Restyled", { look: Schema.String, id }).annotate({
+  description: "The actor is drawn in this look. A state."
+})
 
 /** The actor is over a part. A contact. */
-export const Hovered = /*#__PURE__*/ Schema.TaggedStruct("Hovered", { part: Part, id })
+export const Hovered = /*#__PURE__*/ Schema.TaggedStruct("Hovered", { part: Part, id }).annotate({
+  description: "The actor is over a part. A contact."
+})
 
 /** The actor has pressed a part, `clicks` times at once (1 unless given). A contact. */
 export const Pressed = /*#__PURE__*/ Schema.TaggedStruct("Pressed", {
@@ -62,10 +74,14 @@ export const Pressed = /*#__PURE__*/ Schema.TaggedStruct("Pressed", {
   ),
   by: way,
   id
+}).annotate({
+  description: "The actor has pressed a part, clicks times at once (1 unless given). A contact."
 })
 
 /** The actor holds a part. A contact: a grip. */
-export const Held = /*#__PURE__*/ Schema.TaggedStruct("Held", { part: Part, id })
+export const Held = /*#__PURE__*/ Schema.TaggedStruct("Held", { part: Part, id }).annotate({
+  description: "The actor holds a part. A contact: a grip."
+})
 
 /** What the actor held is in this state: in a part, or at a value. A contact: a release. */
 export const Dropped = /*#__PURE__*/ Schema.TaggedStruct("Dropped", {
@@ -73,13 +89,19 @@ export const Dropped = /*#__PURE__*/ Schema.TaggedStruct("Dropped", {
   into: /*#__PURE__*/ Schema.optionalKey(Part),
   at: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
   id
+}).annotate({
+  description: "What the actor held is in this state: in a part, or at a value. A contact: a release."
 })
 
 /** The text is in a part. A contact. */
-export const Typed = /*#__PURE__*/ Schema.TaggedStruct("Typed", { part: Part, text: Schema.String, id })
+export const Typed = /*#__PURE__*/ Schema.TaggedStruct("Typed", { part: Part, text: Schema.String, id }).annotate({
+  description: "The text is in a part. A contact."
+})
 
 /** The page shows this part. A contact. */
-export const Scrolled = /*#__PURE__*/ Schema.TaggedStruct("Scrolled", { to: Part, id })
+export const Scrolled = /*#__PURE__*/ Schema.TaggedStruct("Scrolled", { to: Part, id }).annotate({
+  description: "The page shows this part. A contact."
+})
 
 /** The facts every actor understands, one tagged union. An actor may add its own beside them. */
 export const Fact = /*#__PURE__*/ Schema.Union([

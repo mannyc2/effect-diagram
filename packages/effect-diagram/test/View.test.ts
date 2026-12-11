@@ -322,6 +322,9 @@ layer(Stage.layerOf(page))(
         expect(rideOf("dot")).toEqual([1, 0, 0, 1, 0, -1200])
         expect(rideOf("caption")).toEqual([1, 0, 0, 1, 0, 0])
         expect(shown.scene.camera).toEqual(View.matrix(yield* camera.at(3000), 1200, frame))
+        // The camera's last move ends after the cast's and the scroll's: the film runs to its end.
+        expect(Duration.toMillis(camera.duration)).toBeGreaterThan(Duration.toMillis(scroll.duration))
+        expect(Duration.toMillis(film.duration)).toBe(Duration.toMillis(camera.duration))
       }).pipe(at30))
   }
 )

@@ -14,7 +14,9 @@
     "./Poses": "./src/Poses.ts",
     "./Manner": "./src/Manner.ts",
     "./Motion": "./src/Motion.ts",
-    "./hero/HeroV3": "./src/hero/HeroV3.ts"
+    "./hero/HeroV3": "./src/hero/HeroV3.ts",
+    "./Ride": "./src/Ride.ts",
+    "./hero/Film": "./src/hero/Film.ts"
   },
   "dependencies": {
     "effect": "4.2.1",

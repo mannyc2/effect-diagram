@@ -87,9 +87,12 @@ export const make = <R>(options: FilmOptions<R>): Film<R> => {
   const cast = options.cast
   const rate = options.rate ?? Option.getOrUndefined(Array.findFirst(cast, (c) => c.rate !== undefined))?.rate
   const scroll = options.scroll
+  const camera = options.camera
+  // The film lasts until every line's last move ends: the cast's, the scroll's, and a camera line's.
   const ends = [
     ...Array.map(cast, (c) => Duration.toMillis(c.duration)),
-    scroll === undefined ? 0 : Duration.toMillis(scroll.duration)
+    scroll === undefined ? 0 : Duration.toMillis(scroll.duration),
+    camera === undefined || typeof camera === "function" ? 0 : Duration.toMillis(camera.duration)
   ]
   const cues = Array.sort(
     Array.flatMap(cast, (c) => Array.map(c.contacts, (contact): Cue => ({ ...contact, line: c.name }))),
@@ -102,10 +105,10 @@ export const make = <R>(options: FilmOptions<R>): Film<R> => {
     duration: Duration.millis(Math.max(0, ...ends)),
     cast,
     scroll: Option.fromNullishOr(scroll).pipe(Option.map((line) => (time: number) => line.at(time))),
-    camera: Option.fromNullishOr(options.camera).pipe(Option.map((camera) => {
-      if (typeof camera === "function") return (time: number) => camera(time)
+    camera: Option.fromNullishOr(camera).pipe(Option.map((lens) => {
+      if (typeof lens === "function") return (time: number) => lens(time)
       const frame = { width: options.width, height: options.height }
-      return (time: number, scroll: number) => Effect.map(camera.at(time), (view) => matrix(view, scroll, frame))
+      return (time: number, scroll: number) => Effect.map(lens.at(time), (view) => matrix(view, scroll, frame))
     })),
     cues
   })

@@ -63,5 +63,13 @@ export const frame = { width: 1920, height: 1080, rate: 30 } as const
 /** How the page scrolls: the demo's panel brought up from the bottom of the frame, a margin under it. */
 export const scroller = { align: "end", margin: 126, pace: { base: 900 } } as const
 
-/** How the camera frames: within 1.333 of the whole page, the headline in the opening shot. */
-export const camera = { zoom: { min: 1, max: 1.333 }, opening: ["headline"] } as const
+/**
+ * How the camera frames: within 1.333 of the whole page, the headline in the opening shot. It shakes on a press that
+ * lands at 1200 px/s or more, by 0.0045 px for every px/s up to 13 px, dying away over 0.4 s at 14.3 a second: the
+ * reference's `sin(age·90)`.
+ */
+export const camera = {
+  zoom: { min: 1, max: 1.333 },
+  opening: ["headline"],
+  shake: { threshold: 1200, amount: 0.0045, most: 13, length: 400, frequency: 14.3 }
+} as const

@@ -5,13 +5,15 @@
  *
  * - Dust wherever its feet come down: on a `land`, and on a contact its feet make (a hop onto a part, a stomp, a
  *   pound), as big as they came down fast.
- * - A burst on a contact with force, as big as its force.
+ * - A burst on every press, from the middle of the part pressed, as big as its force.
  * - Speed lines over a long flight, trailing the way it goes.
  * - Two afterimages over a flip or a long hop: the line's own drawing a moment and two moments back, faint.
- * - An emote word as a pose comes in ("!" with `notice`, "?" with `thinking`), and "THUMP" on a pound's contact: it
- *   pops out past its size, settles, holds and fades.
+ * - An emote word as a pose comes in ("!" with `notice` and `delight`, "?" with `thinking`), on a press made while it
+ *   holds a pose ("!" while `delighted`), and "THUMP" on a pound's contact: it pops out past its size, settles, holds
+ *   and fades.
  * - A marching halo round a part while a mitten or a corner leans out over it, until just after it touches the part.
- * - A marker under the words it stands on while it holds `reading`, growing as it walks, fading when the pose goes.
+ * - A marker under the words it stands on while it holds `reading`, growing as it walks, and staying on the page after,
+ *   where the reading left it.
  *
  * A film carries them as two casts: `under`, drawn under Parcel (the dust, its shadow on the stage's surface under its
  * feet, and the afterimages), and `over`, drawn over it (everything else). Each is a picture at a time, as long as the
@@ -72,7 +74,8 @@ export interface On {
 
 /**
  * One accent of the table: what it is and its id, whether it is drawn under Parcel, the moment it hangs on, when it
- * is born and gone (ms on the line's clock), and the scene with it drawn over at a time of its life.
+ * is born and gone (ms on the line's clock; `Infinity` for one that stays), and the scene with it drawn over at a time of
+ * its life.
  *
  * @category models
  * @since 0.1.0
@@ -193,11 +196,30 @@ const dusts = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never, 
     { concurrency: 1 }
   )
 
-/** A burst on every contact with force, at the point that makes it. */
-const bursts = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> =>
+/** The middle of the part a contact touches on the stage; none for a scroll or a part the stage lacks. */
+const middleOf = (snapshot: Stage.Snapshot, fact: Script.ContactFact): Option.Option<Scene.Point> =>
+  Option.flatMap(
+    Option.fromNullishOr(partOf(fact)),
+    (part) =>
+      Option.map(HashMap.get(snapshot.parts, part), ({ box }) => ({
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2
+      }))
+  )
+
+/**
+ * A burst on every press, from the middle of the part pressed (on a tab's words, under the feet that land on it), as
+ * the spike set them off; from the point that makes it when the press names no part the stage has.
+ */
+const bursts = <R>(line: Line<R>, snapshot: Stage.Snapshot): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> =>
   Effect.forEach(
     Array.flatMap(line.contacts, (c) =>
-      c.force >= LOOKS.burst.force && c.point !== undefined ? [{ on: onContact(line, c), at: c.point, c }] : []),
+      c.fact._tag === "Pressed"
+        ? Option.toArray(Option.map(
+          Option.orElse(middleOf(snapshot, c.fact), () => Option.fromNullishOr(c.point)),
+          (at) => ({ on: onContact(line, c), at, c })
+        ))
+        : []),
     ({ at, c, on }) =>
       Effect.map(Looks.placeAt(line, on.time), (place): Draft<R> => ({
         kind: "burst",
@@ -263,49 +285,65 @@ const flown = <R>(line: Line<R>, all: ReadonlyArray<Flight>): ReadonlyArray<Draf
   ]
 }
 
-/** An emote word as a pose that has one comes in, over its head where it stands then. */
-const posed = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> =>
-  Effect.forEach(
-    Array.flatMap(line.moments, (m) => {
+/** An emote word as it is said: its word, how long it holds, how early before its moment, its tilt, size and place. */
+interface Word {
+  readonly word: string
+  readonly hold: number
+  readonly early: number
+  readonly tilt: number
+  readonly scale: number
+  readonly at: { readonly x: number; readonly y: number }
+}
+
+/** A word said on a moment, where Parcel stands then: over its head, or beside it. */
+const said = <R>(line: Line<R>, on: On, w: Word): Effect.Effect<Draft<R>, never, R> =>
+  Effect.map(Looks.placeAt(line, on.time), (place): Draft<R> => {
+    const s = place.scale
+    const start = on.time - w.early
+    return {
+      kind: "emote",
+      on,
+      start,
+      end: start + w.hold + LOOKS.emote.fade,
+      paint: Looks.emote(w.word, { x: place.x + w.at.x * s, y: place.y + w.at.y * s }, s * w.scale, w.tilt, w.hold)
+    }
+  })
+
+/**
+ * The emote words: one as a pose that has one comes in, over its head; one on a press made while it holds a pose that
+ * has one; and "THUMP" beside it on a pound's contact.
+ */
+const emotes = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> => {
+  const { at, tilt } = LOOKS.emote
+  const overHead = (p: { readonly word: string; readonly hold: number }): Word => ({
+    ...p,
+    early: 0,
+    tilt,
+    scale: 1,
+    at
+  })
+  const presses = Array.filter(line.contacts, (c) => c.fact._tag === "Pressed")
+  const words: ReadonlyArray<readonly [On, Word]> = [
+    ...Array.flatMap(line.moments, (m) => {
       const [pose, before] = poses(line, m.fact)
       const word = Array.findFirst(LOOKS.emote.poses, (p) => p.pose === pose)
-      return m.name === "start" && pose !== before ? Option.toArray(Option.map(word, (p) => ({ m, p }))) : []
+      return m.name === "start" && pose !== before
+        ? Option.toArray(Option.map(word, (p) => [onMoment(m), overHead(p)] as const))
+        : []
     }),
-    ({ m, p }) =>
-      Effect.map(Looks.placeAt(line, ms(m.time)), (place): Draft<R> => {
-        const { at, tilt } = LOOKS.emote
-        const s = place.scale
-        return {
-          kind: "emote",
-          on: onMoment(m),
-          start: ms(m.time),
-          end: ms(m.time) + p.hold + LOOKS.emote.fade,
-          paint: Looks.emote(p.word, { x: place.x + at.x * s, y: place.y + at.y * s }, s, tilt, p.hold)
-        }
-      }),
-    { concurrency: 1 }
-  )
-
-/** "THUMP" beside it on a pound's contact. */
-const pounds = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> =>
-  Effect.forEach(
-    Array.filter(line.contacts, (c) => c.fact._tag === "Pressed" && c.fact.by === "pound"),
-    (c) => {
-      const on = onContact(line, c)
-      return Effect.map(Looks.placeAt(line, on.time), (place): Draft<R> => {
-        const { at, hold, scale, tilt, word } = LOOKS.emote.pound
-        const s = place.scale
-        return {
-          kind: "emote",
-          on,
-          start: on.time,
-          end: on.time + hold + LOOKS.emote.fade,
-          paint: Looks.emote(word, { x: place.x + at.x * s, y: place.y + at.y * s }, s * scale, tilt, hold)
-        }
-      })
-    },
-    { concurrency: 1 }
-  )
+    ...Array.flatMap(presses, (c) => {
+      const [, holding] = poses(line, c.index)
+      const word = Array.findFirst(LOOKS.emote.presses, (p) => p.pose === holding)
+      return Option.toArray(Option.map(word, (p) => [onContact(line, c), overHead(p)] as const))
+    }),
+    ...Array.flatMap(
+      presses,
+      (c) =>
+        c.fact._tag === "Pressed" && c.fact.by === "pound" ? [[onContact(line, c), LOOKS.emote.pound] as const] : []
+    )
+  ]
+  return Effect.forEach(words, ([on, w]) => said(line, on, w), { concurrency: 1 })
+}
 
 /** A halo round the part a hover leans over, from just after the lean begins to just after the part is touched. */
 const halos = <R>(line: Line<R>, snapshot: Stage.Snapshot): ReadonlyArray<Draft<R>> =>
@@ -330,32 +368,33 @@ const halos = <R>(line: Line<R>, snapshot: Stage.Snapshot): ReadonlyArray<Draft<
     })))
   })
 
-/** A marker under the words it stands on, from when it starts reading until just after the pose goes. */
+/**
+ * A marker under the words it stands on, from when it starts reading: grown with its walk until the pose goes, then
+ * left on the page where the reading left it, never gone.
+ */
 const markers = <R>(line: Line<R>, snapshot: Stage.Snapshot): ReadonlyArray<Draft<R>> =>
   Array.flatMap(line.moments, (m) => {
     const [pose, before] = poses(line, m.fact)
     if (m.name !== "start" || pose !== LOOKS.marker.pose || before === pose) return []
-    const end = poseGone(line, m.fact) + LOOKS.marker.fade
     return Option.toArray(Option.map(Looks.underline(snapshot, line.states[m.fact]?.on ?? ""), (from): Draft<R> => ({
       kind: "marker",
       on: onMoment(m),
       start: ms(m.time),
-      end,
-      paint: Looks.marker(line, from, end)
+      end: Infinity,
+      paint: Looks.marker(line, from, poseGone(line, m.fact))
     })))
   })
 
 /** The accents on a stage, in the order they are drawn (by kind, then by birth), each with its id: its kind and place. */
 const tableOn = <R>(line: Line<R>, snapshot: Stage.Snapshot): Effect.Effect<ReadonlyArray<Accent<R>>, never, R> =>
   Effect.map(
-    Effect.all([dusts(line), bursts(line), flights(line), posed(line), pounds(line)], { concurrency: 1 }),
-    ([dusted, burst, flew, words, thumps]) => {
+    Effect.all([dusts(line), bursts(line, snapshot), flights(line), emotes(line)], { concurrency: 1 }),
+    ([dusted, burst, flew, words]) => {
       const drafts = [
         ...dusted,
         ...burst,
         ...flown(line, flew),
         ...words,
-        ...thumps,
         ...halos(line, snapshot),
         ...markers(line, snapshot)
       ]

@@ -95,6 +95,17 @@ const scaleAt = (accent: Accent, time: number) =>
       })
   )
 
+/** The word an emote says, as drawn. */
+const wordOf = (accent: Accent) =>
+  Effect.map(
+    accent.draw(Scene.empty(0, 0), accent.start + 300),
+    (scene) =>
+      Option.match(Array.findFirst(scene.marks, (m) => m.id === `${accent.id}/word`), {
+        onNone: () => "",
+        onSome: (m) => (m._tag === "Text" ? Array.join(m.lines, "") : "")
+      })
+  )
+
 /** The shadow the accents under Parcel cast at a time, and where its feet are then. */
 const shadowAt = ({ line, under }: Filmed, time: number) =>
   Effect.map(
@@ -133,12 +144,17 @@ describe("Parcel's accents on hero-v3's line", () => {
         ["speed-0", "appear", 0, 2, false],
         ["speed-1", "takeoff", 7, 190, false],
         ["speed-2", "takeoff", 12, 357, false],
-        ["burst-0", "contact", 7, 216, true],
-        ["burst-1", "contact", 13, 408, true],
-        ["burst-2", "contact", 20, 561, true],
+        ["burst-0", "contact", 5, 136, true],
+        ["burst-1", "contact", 7, 216, true],
+        ["burst-2", "contact", 8, 242, true],
+        ["burst-3", "contact", 9, 266, true],
+        ["burst-4", "contact", 13, 408, true],
+        ["burst-5", "contact", 20, 561, true],
         ["emote-0", "start", 2, 74, true],
         ["emote-1", "start", 11, 330, true],
-        ["emote-2", "contact", 13, 408, true]
+        ["emote-2", "contact", 13, 408, true],
+        ["emote-3", "start", 14, 422, true],
+        ["emote-4", "contact", 20, 561, true]
       ])
       expect(Array.map(Array.filter(accents, (a) => a.under), (a) => a.kind)).toEqual([
         ...Array.replicate("dust", 9),
@@ -152,7 +168,7 @@ describe("Parcel's accents on hero-v3's line", () => {
       const planned = yield* hero
       const pinned = Array.filter(planned.accents, (a) => a.on.pinned)
       const drawn = yield* Effect.forEach(pinned, (a) => firstDrawn(planned, a), { concurrency: 1 })
-      expect(pinned.length).toBe(15)
+      expect(pinned.length).toBe(20)
       expect(Array.zip(Array.map(pinned, (a) => a.id), drawn)).toEqual(
         Array.map(pinned, (a) => [a.id, Option.some(a.on.frame)])
       )
@@ -195,8 +211,83 @@ describe("Parcel's accents on hero-v3's line", () => {
           }, { concurrency: 1 }),
           Array.flatten
         ), { concurrency: 1 })
-      expect(emotes.length).toBe(3)
+      expect(emotes.length).toBe(5)
       expect(Array.flatten(broken)).toEqual([])
+    }).pipe(Effect.provide(onPage)))
+
+  it.effect("burst from the middle of the part pressed, under the feet that press it", () =>
+    Effect.gen(function*() {
+      const { accents, line } = yield* hero
+      const bursts = Array.filter(accents, (a) => a.kind === "burst")
+      // Where each burst's ring is centred as it is born, and how far under the feet then.
+      const drawn = yield* Effect.forEach(bursts, (a) =>
+        Effect.map(
+          Effect.all([a.draw(Scene.empty(0, 0), a.start), line.at(a.start)], { concurrency: 1 }),
+          ([scene, state]) =>
+            Option.map(
+              Array.findFirst(scene.marks, (m) => m.id === `${a.id}/ring` && m._tag === "Ellipse"),
+              (m) => (m._tag === "Ellipse" ? { at: [m.cx, m.cy], under: m.cy - state.place.y } : { at: [], under: 0 })
+            )
+        ), { concurrency: 1 })
+      const middle = (part: string) =>
+        Option.map(HashMap.get(snapshot.parts, part), ({ box }) => [box.x + box.width / 2, box.y + box.height / 2])
+      // Every press, each from its part's middle, not the feet: the poke on the copy icon, the flip onto Schedule, the
+      // hops onto the next two tabs, the pound on ▶ and the stomp on the 42.
+      expect(Array.map(drawn, (d) => Option.map(d, ({ at }) => at))).toEqual([
+        middle("copy"),
+        middle("tab:Schedule"),
+        middle("tab:Error Handling"),
+        middle("tab:Constructors"),
+        middle("play"),
+        middle("42")
+      ])
+      expect(Array.every(drawn, (d) => Option.exists(d, ({ under }) => under > 5))).toBe(true)
+    }).pipe(Effect.provide(onPage)))
+
+  it.effect("say each word when the reference does: THUMP already out on the pound's frame, '!' at 14.10 and 18.73", () =>
+    Effect.gen(function*() {
+      const { accents } = yield* hero
+      const emotes = Array.filter(accents, (a) => a.kind === "emote")
+      // Each word, and the first frame from its moment's on that shows it at more than nothing.
+      const shown = yield* Effect.forEach(emotes, (a) =>
+        Effect.map(
+          Effect.all([
+            wordOf(a),
+            Effect.forEach(Array.range(a.on.frame, a.on.frame + 3), (f) => scaleAt(a, timeOf(f)), { concurrency: 1 })
+          ], { concurrency: 1 }),
+          ([word, scales]) => [word, Option.map(Array.findFirstIndex(scales, (s) => s > 0), (k) => a.on.frame + k)]
+        ), { concurrency: 1 })
+      // "!" as `notice` comes in, "?" as `thinking` does, THUMP on the pound (born 10 ms before its frame, so small on
+      // it), "!" as `delight` comes in at 14.07 (14.10's frame), and "!" on the stomp made while `delighted` (18.73).
+      expect(shown).toEqual([
+        ["!", Option.some(75)],
+        ["?", Option.some(331)],
+        ["THUMP", Option.some(408)],
+        ["!", Option.some(423)],
+        ["!", Option.some(562)]
+      ])
+    }).pipe(Effect.provide(onPage)))
+
+  it.effect("leave the reading's marker on the page to the film's end, where the reading left it", () =>
+    Effect.gen(function*() {
+      const { accents, film, line } = yield* hero
+      const marker = Option.getOrThrow(Array.findFirst(accents, (a) => a.kind === "marker"))
+      // The reading is over as `delighted` comes in, before the stomp on the 42.
+      const over = Option.getOrThrow(Array.findFirst(line.moments, (m) => m.fact === 19 && m.name === "start"))
+      const stroke = (time: number) =>
+        Effect.map(
+          marker.draw(Scene.empty(0, 0), time),
+          (scene) => Array.findFirst(scene.marks, (m) => m.id === marker.id)
+        )
+      const last = Film.length(film) - 1
+      const [read, stomped, end] = yield* Effect.all(
+        [stroke(Duration.toMillis(over.time)), stroke(timeOf(563)), stroke(timeOf(last))],
+        { concurrency: 1 }
+      )
+      expect(Option.isSome(read)).toBe(true)
+      expect([stomped, end]).toEqual([read, read])
+      const frame = yield* Film.frame(film, timeOf(last))
+      expect(draws(frame.scene, `parcel-over/${marker.id}`)).toBe(true)
     }).pipe(Effect.provide(onPage)))
 
   it.effect("cast its shadow on the stage's surface under its feet: at them standing, below them in the air", () =>
@@ -270,8 +361,8 @@ describe("Parcel's accents on another line", () => {
       const accents = yield* Accents.table(line)
       expect(line.problems).toEqual([])
       // Its fall, two long hops, a pound and a flip: dust on each, afterimages over the hops and the flip, speed lines
-      // over the fall and the hops, a burst on the pound alone (the flip's contact is softer), and the halo, "?", "!"
-      // and "THUMP" as before.
+      // over the fall and the hops, a burst on each press (the poke, the pound, the flip), and the halo, "?", "!" and
+      // "THUMP" as before.
       expect(Array.map(accents, (a) => [a.id, a.on.name, a.on.fact, a.on.frame])).toEqual([
         ["dust-0", "land", 0, 30],
         ["dust-1", "land", 2, 96],
@@ -285,7 +376,9 @@ describe("Parcel's accents on another line", () => {
         ["speed-0", "appear", 0, 1],
         ["speed-1", "takeoff", 2, 65],
         ["speed-2", "takeoff", 6, 155],
-        ["burst-0", "contact", 7, 213],
+        ["burst-0", "contact", 4, 126],
+        ["burst-1", "contact", 7, 213],
+        ["burst-2", "contact", 8, 252],
         ["emote-0", "start", 1, 60],
         ["emote-1", "start", 5, 150],
         ["emote-2", "contact", 7, 213]

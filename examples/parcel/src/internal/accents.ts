@@ -26,8 +26,11 @@ export const LOOKS = {
   white: "#ffffff",
   /** Seven cream puffs for 0.55 s, as big as the feet's speed over 1800 px/s, within 0.7 and 1.5. */
   dust: { colour: "#efe7da", puffs: 7, life: 550, per: 1800, size: { minimum: 0.7, maximum: 1.5 } },
-  /** Nine rays and a ring for 0.38 s on a contact of 1200 px/s or more, as big as its force over 1600, within 0.8 and 1.5. */
-  burst: { rays: 9, life: 380, force: 1200, per: 1600, size: { minimum: 0.8, maximum: 1.5 } },
+  /**
+   * Nine rays and a ring for 0.38 s on every press, from the middle of the part pressed, as big as its force over
+   * 1600, within 0.9 and 1.5: the spike's 0.9 for a tab hop, 1.5 for the pound.
+   */
+  burst: { rays: 9, life: 380, per: 1600, size: { minimum: 0.9, maximum: 1.5 } },
   /**
    * Three white lines over a flight whose feet travel 500 px or more, from its takeoff to its touchdown: as long as
    * five times the way the feet went in the last 1/30 s (none under 4 px), at most 220; starting 85 over the feet and
@@ -50,13 +53,19 @@ export const LOOKS = {
   /** Over a flip, or a hop whose feet travel 500 px or more: the line drawn 40 and 80 ms back, at 0.28 and half that. */
   afterimage: { travel: 500, back: [40, 80], opacity: 0.28 },
   /**
-   * A word over its head as a pose comes in, held a while, and "THUMP" beside it on a pound's contact (the spike's
-   * 190 and 60 px at its scale of 0.85, at 0.62 of the size): Arial Black, yellow, outlined in ink, tilted. It pops
-   * out to 1.15 its size and past it in 0.12 s (a back-out), settles in 0.12 s, holds, then fades in 0.25 s.
+   * A word over its head as a pose comes in, or on a press made while it holds a pose, held a while; and "THUMP"
+   * beside it on a pound's contact (the spike's 190 and 60 px at its scale of 0.85, at 0.62 of the size), already on
+   * its way out 10 ms before it, so the contact's frame shows it small: Arial Black, yellow, outlined in ink, tilted.
+   * It pops out to 1.15 its size and past it in 0.12 s (a back-out), settles in 0.12 s, holds, then fades in 0.25 s.
    */
   emote: {
-    poses: [{ pose: "notice", word: "!", hold: 550 }, { pose: "thinking", word: "?", hold: 500 }],
-    pound: { word: "THUMP", hold: 550, tilt: 6, scale: 0.62, at: { x: 190 / 0.85, y: -60 / 0.85 } },
+    poses: [
+      { pose: "notice", word: "!", hold: 550 },
+      { pose: "thinking", word: "?", hold: 500 },
+      { pose: "delight", word: "!", hold: 600 }
+    ],
+    presses: [{ pose: "delighted", word: "!", hold: 600 }],
+    pound: { word: "THUMP", hold: 550, early: 10, tilt: 6, scale: 0.62, at: { x: 190 / 0.85, y: -60 / 0.85 } },
     at: { x: 30, y: -245 },
     font: "Arial Black",
     weight: 900,
@@ -83,8 +92,9 @@ export const LOOKS = {
     out: 300
   },
   /**
-   * A wavy stroke 5 px under the words, from 2 px into them to 40 px ahead of its feet, grown over 0.4 s, gone 0.4 s
-   * after the pose; drawn once it is 2 px long.
+   * A wavy stroke 5 px under the words, from 2 px into them to 40 px ahead of its feet, grown over 0.4 s while it reads;
+   * when the pose goes it stays on the page, held where the reading left it, as the spike's did to the film's end.
+   * Drawn once it is 2 px long.
    */
   marker: {
     pose: "reading",
@@ -97,8 +107,7 @@ export const LOOKS = {
     below: 5,
     ahead: 40,
     least: 2,
-    grow: 400,
-    fade: 400
+    grow: 400
   }
 } as const
 
@@ -298,10 +307,13 @@ export const halo = (box: Stage.Box, life: number): Painter<never> => (scene, id
   return Effect.succeed(Scene.overlay(scene, [ring]))
 }
 
-/** A wavy stroke under words from `from`, grown out to just ahead of Parcel's feet, fading out by `end`. */
-export const marker = <R>(line: Line<R>, from: Point, end: number): Painter<R> => (scene, id, age, time) =>
-  Effect.map(placeAt(line, time), (place) => {
-    const { ahead, fade, grow, least, step, swing, wave } = LOOKS.marker
+/**
+ * A wavy stroke under words from `from`, grown out to just ahead of Parcel's feet while it reads, and held where it
+ * reached once the reading is over at `read`.
+ */
+export const marker = <R>(line: Line<R>, from: Point, read: number): Painter<R> => (scene, id, age, time) =>
+  Effect.map(placeAt(line, Math.min(time, read)), (place) => {
+    const { ahead, grow, least, step, swing, wave } = LOOKS.marker
     const to = from.x + smooth(age / grow) * (Math.max(from.x, place.x + ahead * place.scale) - from.x)
     if (to - from.x < least) return scene
     const across: Array<Point> = []
@@ -315,7 +327,7 @@ export const marker = <R>(line: Line<R>, from: Point, end: number): Painter<R> =
         stroke: LOOKS.yellow,
         strokeWidth: LOOKS.marker.width,
         cap: "round",
-        opacity: LOOKS.marker.opacity * Math.min(1, (end - time) / fade)
+        opacity: LOOKS.marker.opacity
       }
     }
     return Scene.overlay(scene, [stroke])

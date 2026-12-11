@@ -180,9 +180,10 @@ export interface Point {
 }
 
 /**
- * A flight under gravity (px a second squared, down the page): across at an even speed, up and down on a parabola
- * that leaves the first key and lands on the second in the join's length exactly, its top as high as that length
- * allows. A length too short to fall the drop takes the straight line down.
+ * A flight under gravity (px a second squared, down the page): across at an even speed, on the one parabola that
+ * leaves the first key and lands on the second in the join's length exactly. A long join rises to a top between them;
+ * a short one that falls further than a fall from rest could is part of a fall already under way, its top before its
+ * start, so a flight split into keys (at its top, or through a spin) follows one parabola through all of them.
  */
 export const arc = (gravity: number): Join<Point> => ({
   carries: false,
@@ -193,7 +194,8 @@ export const arc = (gravity: number): Join<Point> => ({
     const x = lerp(from.x, to.x, p.share)
     const k = seconds * Math.sqrt(gravity / 2)
     const drop = from.y - to.y
-    if (!(k > 0) || k * k < Math.abs(drop)) return Effect.succeed({ x, y: lerp(from.y, to.y, p.share) })
+    if (!(k > 0)) return Effect.succeed({ x, y: lerp(from.y, to.y, p.share) })
+    // The top is at `up` times the time a unit fall takes: below zero, behind the start, a fall already under way.
     const up = (k + drop / k) / 2
     const top = from.y - up * up
     const t = p.share * seconds - up * Math.sqrt(2 / gravity)

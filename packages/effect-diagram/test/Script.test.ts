@@ -211,6 +211,31 @@ describe("Mix", () => {
       expect(tops[9]?.x).toBeCloseTo(150, 10)
     }))
 
+  it.effect("a flight split into keys on its parabola follows that one parabola, falling segments too", () =>
+    Effect.gen(function*() {
+      const g = 3000
+      const arc = Mix.arc(g)
+      // One flight of 0.6 s from (0, 500) to (300, 600), and the same flight cut at 0.2 s and 0.45 s.
+      const whole = (t: number) =>
+        arc.at({ x: 0, y: 500 }, { x: 300, y: 600 }, {
+          share: t / 0.6,
+          length: Duration.millis(600),
+          velocity: { x: 0, y: 0 }
+        })
+      const cuts = [0, 0.2, 0.45, 0.6]
+      const points = yield* Effect.forEach(cuts, whole, { concurrency: 1 })
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const [t0, t1] = [cuts[i]!, cuts[i + 1]!]
+        const [a, b] = [points[i]!, points[i + 1]!]
+        for (const share of [0.25, 0.5, 0.75]) {
+          const part = yield* arc.at(a, b, { share, length: Duration.millis((t1 - t0) * 1000), velocity: a })
+          const once = yield* whole(t0 + share * (t1 - t0))
+          expect(part.x).toBeCloseTo(once.x, 6)
+          expect(part.y).toBeCloseTo(once.y, 6)
+        }
+      }
+    }))
+
   it.effect("a spring lands on the key exactly, ringing past it on the way", () =>
     Effect.gen(function*() {
       const spring = Mix.spring(mixer, { frequency: 3, damping: 0.3 })

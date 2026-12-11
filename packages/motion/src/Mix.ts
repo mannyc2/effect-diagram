@@ -49,7 +49,8 @@ export const still = Mixes.still
 export const spring = Mixes.spring
 
 /**
- * A flight under gravity (px a second squared): across at an even speed, up and down on a parabola, landing exactly.
+ * A flight under gravity (px a second squared): across at an even speed, on the one parabola through both keys in the
+ * join's length, landing exactly; a flight split into keys follows one parabola through them all.
  * @stability unstable
  */
 export const arc = Mixes.arc

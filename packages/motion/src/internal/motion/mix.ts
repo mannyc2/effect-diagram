@@ -72,8 +72,12 @@ const mixNode = (node: Node, a: unknown, b: unknown, t: number): unknown => {
         : b
     case "Struct": {
       if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return t < 0.5 ? a : b
-      const out: { [key: PropertyKey]: unknown } = { ...b }
-      for (const [key, inner] of node.fields) out[key] = mixNode(inner, field(a, key), field(b, key), t)
+      // The keys of the side it is nearer: an optional key that side lacks stays absent, never written `undefined`.
+      const near = t < 0.5 ? a : b
+      const out: { [key: PropertyKey]: unknown } = { ...near }
+      for (const [key, inner] of node.fields) {
+        if (key in near) out[key] = mixNode(inner, field(a, key), field(b, key), t)
+      }
       return out
     }
   }

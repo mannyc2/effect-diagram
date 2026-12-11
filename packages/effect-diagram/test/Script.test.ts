@@ -230,6 +230,17 @@ describe("Mix", () => {
     expect(mixer.mix(a, b, 0.75).face).toBe("happy")
   })
 
+  it("an optional key neither side has stays absent, so the blend is a state and every number blends", () => {
+    const Shaded = Schema.Struct({
+      x: Schema.Finite,
+      shade: Schema.optionalKey(Schema.Struct({ alpha: Schema.Finite }))
+    })
+    const shaded = Mix.fromSchema(Shaded)
+    expect(shaded.mix({ x: 0 }, { x: 10 }, 0.25)).toStrictEqual({ x: 2.5 })
+    expect(shaded.mix({ x: 0, shade: { alpha: 1 } }, { x: 10 }, 0.25)).toStrictEqual({ x: 2.5, shade: { alpha: 1 } })
+    expect(shaded.mix({ x: 0, shade: { alpha: 1 } }, { x: 10 }, 0.75)).toStrictEqual({ x: 7.5 })
+  })
+
   it.effect("an arc leaves the first key and lands on the second, rising above both", () =>
     Effect.gen(function*() {
       const arc = Mix.arc(3000)

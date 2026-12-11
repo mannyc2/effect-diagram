@@ -40,7 +40,7 @@ export const performances: Effect.Effect<
     const cast = yield* Character.castOf(p.facts)
     if (Option.isNone(cast)) continue
     for (const t of cast.value.tours) {
-      for (const c of (yield* perform(p.facts, cast.value, t)).chapters) {
+      for (const c of (yield* perform(p, cast.value, t)).chapters) {
         out.push({ tour: `${p.facts.path} ${t.id}`, line: c.line, touches: Tour.touches(c.line, c.facts, false) })
       }
     }

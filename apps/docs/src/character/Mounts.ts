@@ -148,6 +148,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
         let [told, i] = [chapters[0]?.facts ?? [], 0]
         for (;;) {
           const edit = chapters[i]?.edit
+          yield* Site.stageDrops(rt, told)
           const last = Array.last(yield* Effect.forEach(told, tell, { concurrency: 1 }))
           const rest = yield* tell(REST)
           if (edit === undefined || Option.isNone(last)) {

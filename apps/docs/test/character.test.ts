@@ -44,7 +44,9 @@ const page = Stage.snapshotOf({
   intro: { x: 40, y: 120, width: 720, height: 44 },
   chart: { x: 40, y: 200, width: 400, height: 200 },
   "chart#nodes/a": { x: 60, y: 220, width: 80, height: 40 },
-  "chart#nodes/b": { x: 300, y: 220, width: 80, height: 40 }
+  "chart#nodes/b": { x: 300, y: 220, width: 80, height: 40 },
+  // Where a, held, lands when dropped into b, as a live board would stage it: its grip at (320, 236).
+  "chart#nodes/a into chart#nodes/b": { x: 280, y: 232, width: 80, height: 40 }
 }, view)
 const known: Steps.Known = {
   anchors: ["intro", "chart", "chart#nodes/a", "chart#nodes/b", "ui:dock"],
@@ -283,6 +285,21 @@ describe("the line", () => {
         expect(line.problems).toEqual([])
       }))
 
+    it.effect("grips a part from on top of it and lets go where its drop is staged, its grip each contact's point", () =>
+      Effect.gen(function*() {
+        const line = yield* planned([
+          { _tag: "Arrived", on: "intro", id: "intro" },
+          { _tag: "Held", part: "chart#nodes/a", id: "grip" },
+          { _tag: "Dropped", part: "chart#nodes/a", into: "chart#nodes/b", id: "drop" }
+        ])
+        expect(line.problems).toEqual([])
+        const [grip, drop] = line.contacts
+        // nodes/a is (60, 220, 80 × 40): the body sits on its top edge, gripping just inside it.
+        expect([grip?.fact._tag, grip?.with, grip?.point]).toEqual(["Held", "grip", { x: 100, y: 224 }])
+        expect([drop?.fact._tag, drop?.with, drop?.point]).toEqual(["Dropped", "grip", { x: 320, y: 236 }])
+        expect(centre(yield* line.at(ms(drop!.time)))).toEqual({ x: 320, y: 236 - 22 })
+      }))
+
     it.effect("plays a fact told while others play where the film puts it, after the last of them", () =>
       Effect.scoped(Effect.gen(function*() {
         const nod: Fact = { _tag: "Reacted", kind: "nod", id: "nod" }
@@ -366,6 +383,12 @@ describe("the line", () => {
               toward: Schema.optionalKey(part)
             }),
             Schema.Struct({ _tag: Schema.tag("Pressed"), part }),
+            Schema.Struct({ _tag: Schema.tag("Held"), part }),
+            Schema.Struct({
+              _tag: Schema.tag("Dropped"),
+              part: Schema.Literal("chart#nodes/a"),
+              into: Schema.Literal("chart#nodes/b")
+            }),
             Schema.Struct({ _tag: Schema.tag("Hovered"), part }),
             Schema.Struct({ _tag: Schema.tag("Traced"), part }),
             Schema.Struct({ _tag: Schema.tag("Became"), part }),

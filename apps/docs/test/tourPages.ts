@@ -4,12 +4,15 @@
  * in its place. A type page lists no examples here, so its layout is shorter than the built one; its anchors are the
  * same.
  */
+import * as Diagram from "effect-diagram/Diagram"
+import type * as Drag from "effect-diagram/Drag"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import type * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
@@ -23,6 +26,7 @@ import * as Doc from "../src/character/Document.ts"
 import { namesOf } from "../src/character/Model.ts"
 import * as Character from "../src/character/pages.ts"
 import type { Tour } from "../src/character/Script.ts"
+import * as Geo from "../src/character/Stage.ts"
 import type { Page } from "../src/character/Stage.ts"
 import type { Fact, State } from "../src/character/State.ts"
 import * as Tours from "../src/character/Tour.ts"
@@ -30,6 +34,7 @@ import { at, drawBlocks, forms, prepare, widths } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { exampleFiles, examplesOf, read } from "../src/files.ts"
 import { GuideBlockView, GuidePage, type Listed } from "../src/guidesPage.ts"
+import * as Carry from "../src/islands/Carry.ts"
 import * as Gallery from "../src/islands/Gallery.ts"
 import * as Play from "../src/islands/Play.ts"
 import { playProps } from "../src/playStart.ts"
@@ -37,6 +42,7 @@ import { typePage } from "../src/typePage.ts"
 import { isKey, type Key, names } from "../src/types.ts"
 import { DocumentPage, GalleryPage, PlayPage, SheetPage, type Site } from "../src/views.ts"
 import { drawnOf, shownIds } from "./guideDrawn.ts"
+import { layout, layoutAfter, sceneIn } from "./layout.ts"
 
 const site: Site = { version: "0.0.0", effect: "4.2.0", commit: "00000000", day: "2026-12-03", names }
 const once = { budget: 0, static: true } as const
@@ -54,6 +60,8 @@ const guideOf = (key: string) =>
 export interface TourPage {
   readonly facts: Character.Facts
   readonly html: string
+  /** The live board its drawing is (an example with `drag`): what answers where a part the character carries drops. */
+  readonly board?: { readonly target: Drag.Target<unknown>; readonly model: unknown } | undefined
 }
 
 const splice = (html: string, islands: Readonly<Record<string, string>>): string =>
@@ -140,7 +148,9 @@ const page = Effect.fnUntraced(function*(
     drawing
   }
   const html = yield* HtmlServer.renderToHtml(SheetPage(site, input), {}, once)
-  return { facts: Character.sheetFacts(e.id, drawing), html: html.html }
+  const target = Diagram.draggable(p.diagram, p.look === undefined ? {} : { look: p.look })
+  const board = Array.contains(e.features, "drag") ? { target, model: p.checked } : undefined
+  return { facts: Character.sheetFacts(e.id, drawing), html: html.html, board }
 })
 
 /** Every page with a tour file, in the order of their cast keys. */
@@ -169,24 +179,55 @@ export interface Chapter {
   readonly page: Page
 }
 
+/** An anchor's block and its part. */
+const split = (anchor: string): readonly [string, string] => {
+  const [, block = "", part = ""] = /^([^#]*)#?(.*)$/.exec(anchor) ?? []
+  return [block, part]
+}
+
+/**
+ * A chapter's page with the places its drops land staged, as the board island answers the character's ask before
+ * the chapter is told (`Site.stageDrops`): the part's box where it lands, gripped where the body grips it, in the
+ * state that drops it into the other (`Carry.dropPlace`), on the scene the page's drawing shows.
+ */
+const staged = (p: TourPage, page: Page, told: ReadonlyArray<Fact>) =>
+  Effect.gen(function*() {
+    let parts = page.snapshot.parts
+    const box = (key: string) => Option.getOrThrow(HashMap.get(page.snapshot.parts, key)).box
+    for (const f of Array.filter(told, (f) => f._tag === "Dropped")) {
+      const [[block, part], [, into], board] = [split(f.part), split(f.into ?? ""), p.board]
+      const drawing = Array.findFirst(p.facts.blocks, (b) => b.id === block).pipe(Option.getOrThrow).drawing
+      if (board === undefined || drawing === undefined) return yield* Effect.die(`${f.part}: no live board`)
+      const [origin, held] = [box(block), box(f.part)]
+      const at = { x: Geo.grip(held).x - origin.x, y: Geo.grip(held).y - origin.y }
+      const place = yield* Carry.dropPlace(board.target, board.model, sceneIn(drawing), { part, into, at })
+      const lands = { ...held, x: held.x + place.x - at.x, y: held.y + place.y - at.y }
+      parts = HashMap.set(parts, Geo.dropKey(f.part, f.into ?? ""), { box: lands })
+    }
+    return { ...page, snapshot: { ...page.snapshot, parts } }
+  }).pipe(Effect.orDie)
+
 /**
  * A tour planned on its page's test layout as the browser plays it, chapter by chapter: each edit lands at its moment
  * and the page is laid out again, and what follows (the edit's new blocks built first when it shows them) plays on it
- * from where the chapter before left the character. In full motion or reduced.
+ * from where the chapter before left the character, the places its drops land staged first. In full motion or
+ * reduced.
  */
 export const perform = Effect.fnUntraced(function*(
-  facts: Character.Facts,
+  p: TourPage,
   cast: Character.Cast,
   tour: Tour,
   reduced = false
 ) {
+  const facts = p.facts
   const { order } = namesOf(cast)
   const chapters = Tours.chaptersOf(tour.steps, order)
   const actor = reduced ? actors.reduced : actors.full
   const out: Array<Chapter> = []
-  let [page, doc, told] = [Character.layout(facts), facts.doc, chapters[0]?.facts ?? []]
+  let [page, doc, told] = [layout(facts), facts.doc, chapters[0]?.facts ?? []]
   let first = start(page.snapshot.view)
   for (const [i, chapter] of chapters.entries()) {
+    page = yield* staged(p, page, told)
     const line = yield* Script.plan(Script.make(Array.map(told, Script.after)), actor, first).pipe(
       Effect.provide(Stage.layerOf(page.snapshot))
     )
@@ -198,7 +239,7 @@ export const perform = Effect.fnUntraced(function*(
       return yield* Effect.die(`${tour.id}: edit ${chapter.edit.edit} does not land on ${facts.path}`)
     }
     doc = after.success
-    page = Character.layoutAfter(facts, doc)
+    page = layoutAfter(facts, doc)
     first = line.states.at(-1) ?? first
     told = Tours.after(true, chapter.edit, edit.added, chapters[i + 1]?.facts ?? [], order)
   }

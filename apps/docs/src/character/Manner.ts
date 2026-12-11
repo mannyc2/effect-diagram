@@ -2,11 +2,11 @@
  * How the character goes from one state to the next (DESIGN-3 §6, §19): each fact's move as key states and joins,
  * from the state it is in to the one `update` says. It travels by the fact's `by` (`Manner.by`): a roll on a
  * critically damped spring that keeps the velocity it was handed, a hop on an arc under gravity (`Mix.arc`), a zip
- * into a line that snaps back (`Mix.spring`). A point reaches, a trace runs along its line, a morph becomes a shape,
- * a split and a merge go to and from pieces, words talk, a reaction bounces, a drawing is built part by part. What
- * it did last is let go first: an arm drawn back, a shape given up. Its face blends on a layer of its own
- * (`Manner.alongside`). Reduced motion is a second manner over the same states and moments: a fade out where it was
- * and in where it lands, and gestures held still.
+ * into a line that snaps back (`Mix.spring`). A grip hops onto a part, a carry rolls what it grips to where it drops,
+ * a point reaches, a trace runs along its line, a morph becomes a shape, a split and a merge go to and from pieces,
+ * words talk, a reaction bounces, a drawing is built part by part. What it did last is let go first: an arm drawn
+ * back, a shape given up. Its face blends on a layer of its own (`Manner.alongside`). Reduced motion is a second
+ * manner over the same states and moments: a fade out where it was and in where it lands, and gestures held still.
  */
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
@@ -40,8 +40,8 @@ const settle = (frequency: number, damping: number): Join => ({
   carries: false
 })
 
-const key = (state: State, length: number, join?: Join, name?: string): Key =>
-  Move.key(state, { length: Math.max(0, length), join, name })
+const key = (state: State, length: number, join?: Join, name?: string, point?: string): Key =>
+  Move.key(state, { length: Math.max(0, length), join, name, point })
 const clamp = (v: number, minimum: number, maximum: number): number => Number.clamp(v, { minimum, maximum })
 const deg = (y: number, x: number): number => (Math.atan2(y, x) * 180) / Math.PI
 const shaped = (s: State, body: Partial<State["body"]>): State => ({ ...s, body: { ...s.body, ...body } })
@@ -134,20 +134,22 @@ const arrival = (d: number, frequency: number, cap: number): number => {
   return t
 }
 
-const roll = (u: State, to: State, cap = 1600): Keys => {
+/** A roll, to arrive (or, carrying what it grips, to let go where the drop lands): its face turned a whole turn. */
+const roll = (u: State, to: State, cap = 1600, name = "arrive", point?: string): Keys => {
   const d = Geo.dist(u.at, to.at)
   const f = d > 400 ? 1.9 : 1.6
   const spin = 2 * Math.PI * Math.round((u.body.spin + (to.at.x - u.at.x) / R) / (2 * Math.PI))
-  return [key(to, Math.min(cap, arrival(d, f, cap) + 60), rolling(f, spin), "arrive")]
+  return [key(to, Math.min(cap, arrival(d, f, cap) + 60), rolling(f, spin), name, point)]
 }
 
-const hop = (u: State, to: State, slam: boolean, name: string): Keys => {
+const hop = (u: State, to: State, slam: boolean, name: string, point?: string): Keys => {
   const d = Geo.dist(u.at, to.at)
   const air = clamp(300 + d * 0.45, 320, slam ? 700 : 1000)
   const lift = clamp(30 + d * 0.2, 30, slam ? 160 : 120)
+  const landing = shaped(to, { squash: slam ? -0.5 : -0.32, axis: 90 })
   return [
     key(shaped(u, { squash: -0.25, axis: 90 }), 100, easeOut),
-    key(shaped(to, { squash: slam ? -0.5 : -0.32, axis: 90 }), air, flight((8 * lift) / (air / 1000) ** 2), name),
+    key(landing, air, flight((8 * lift) / (air / 1000) ** 2), name, point),
     key(to, slam ? 300 : 220, settle(4, 0.45))
   ]
 }
@@ -326,6 +328,8 @@ const acts = (
   Fact.match(act, {
     Arrived: () => Effect.map(travel(u, to, room), (m): Keys => m.keys),
     Pressed: () => Effect.succeed(hop(u, to, true, "contact")),
+    Held: () => Effect.succeed(hop(u, to, false, "grip", "grip")),
+    Dropped: () => Effect.succeed(roll(u, to, 2400, "release", "grip")),
     Posed: (p) => Effect.succeed(p.name === "look" ? look(to, p.toward !== undefined) : [key(to, 200, ease)]),
     Hovered: () => Effect.succeed(point(u, to)),
     Traced: () => Effect.succeed(trace(u, to)),
@@ -362,7 +366,7 @@ const unwind = (from: State, all: boolean): { readonly keys: Keys; readonly stat
 }
 
 /** The moments a move arrives at: where a reduced move shows the character again. */
-const ARRIVALS = new Set(["arrive", "touchdown", "contact", "become", "apart", "whole", "lit"])
+const ARRIVALS = new Set(["arrive", "touchdown", "contact", "grip", "release", "become", "apart", "whole", "lit"])
 
 /** A key's state held still where the move ends: only its words, its mouth and its eyes move. */
 const calm = (s: State, to: State): State => ({

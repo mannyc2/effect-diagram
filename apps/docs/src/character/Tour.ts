@@ -32,22 +32,23 @@ export const drew = (block: string, order: Order, id: string, budget = 8000): Fa
 /** The facts a step names. */
 const factsOf = (step: Step, i: number, order: Order): ReadonlyArray<Fact> => {
   const id = `${i}`
-  const one = (f: Fact): ReadonlyArray<Fact> => [f]
+  const these = (...f: ReadonlyArray<Fact>): ReadonlyArray<Fact> => f
   const held = (f: Fact, ms = 900): ReadonlyArray<Fact> => [f, { _tag: "Waited", ms, id }]
   return Step.match(step, {
-    go: (s) => one({ _tag: "Arrived", on: s.to, ...(s.by === undefined ? {} : { by: s.by }), id }),
-    trace: (s) => one({ _tag: "Traced", part: s.path, id }),
-    look: (s) => one({ _tag: "Posed", name: "look", ...(s.at === "reader" ? {} : { toward: s.at }), id }),
+    go: (s) => these({ _tag: "Arrived", on: s.to, ...(s.by === undefined ? {} : { by: s.by }), id }),
+    trace: (s) => these({ _tag: "Traced", part: s.path, id }),
+    look: (s) => these({ _tag: "Posed", name: "look", ...(s.at === "reader" ? {} : { toward: s.at }), id }),
     point: (s) => held({ _tag: "Hovered", part: s.at, id }, s.hold),
-    press: (s) => one({ _tag: "Pressed", part: s.at, id }),
+    press: (s) => these({ _tag: "Pressed", part: s.at, id }),
+    drag: (s) => these({ _tag: "Held", part: s.part, id }, { _tag: "Dropped", part: s.part, into: s.into, id }),
     become: (s) => held({ _tag: "Became", part: s.mark, id }, s.hold),
-    split: (s) => one({ _tag: "Split", parts: s.to, id }),
-    merge: (s) => one({ _tag: "Merged", ...(s.at === undefined ? {} : { on: s.at }), id }),
-    say: (s) => one({ _tag: "Said", text: s.text, ...(s.mood === undefined ? {} : { mood: s.mood }), id }),
+    split: (s) => these({ _tag: "Split", parts: s.to, id }),
+    merge: (s) => these({ _tag: "Merged", ...(s.at === undefined ? {} : { on: s.at }), id }),
+    say: (s) => these({ _tag: "Said", text: s.text, ...(s.mood === undefined ? {} : { mood: s.mood }), id }),
     draw: (s) => [drew(s.block, order, id)],
-    edit: (s) => one({ _tag: "Edited", edit: s.edit, id }),
-    wait: (s) => one({ _tag: "Waited", ms: s.ms, id }),
-    react: (s) => one({ _tag: "Reacted", kind: s.kind, id })
+    edit: (s) => these({ _tag: "Edited", edit: s.edit, id }),
+    wait: (s) => these({ _tag: "Waited", ms: s.ms, id }),
+    react: (s) => these({ _tag: "Reacted", kind: s.kind, id })
   })
 }
 

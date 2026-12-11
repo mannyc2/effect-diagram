@@ -25,6 +25,7 @@ export const Step = Schema.Union([
   Schema.TaggedStruct("look", { at: Schema.Union([Anchor, Schema.Literal("reader")]) }),
   Schema.TaggedStruct("point", { at: Anchor, hold: opt(Ms) }),
   Schema.TaggedStruct("press", { at: Anchor }),
+  Schema.TaggedStruct("drag", { part: Anchor, into: Anchor }),
   Schema.TaggedStruct("become", { mark: Anchor, hold: opt(Ms) }),
   Schema.TaggedStruct("split", { to: Schema.Array(Anchor).check(Schema.isMinLength(1), Schema.isMaxLength(8)) }),
   Schema.TaggedStruct("merge", { at: opt(Anchor) }),
@@ -72,35 +73,33 @@ export interface Known {
   readonly edits: ReadonlyArray<string>
 }
 
-/** The longest each step can take, in ms: every verb caps its own length, so this bound needs no layout. */
-export const longest = (s: Step): number => {
-  switch (s._tag) {
-    case "go":
-      return 1600
-    case "trace":
-      return 2800
-    case "look":
-      return 400
-    case "point":
-      return 1500 + (s.hold ?? 900)
-    case "press":
-      return 1400
-    case "become":
-      return 1300 + (s.hold ?? 900)
-    case "split":
-    case "merge":
-      return 1200
-    case "say":
-      return sayLength(s.text)
-    case "draw":
-    case "edit":
-      return 9000
-    case "wait":
-      return s.ms
-    case "react":
-      return 1100
-  }
+const LONGEST: Readonly<Record<Kind, number>> = {
+  go: 1600,
+  trace: 2800,
+  look: 400,
+  point: 1500,
+  press: 1400,
+  drag: 4200,
+  become: 1300,
+  split: 1200,
+  merge: 1200,
+  say: 0,
+  draw: 9000,
+  edit: 9000,
+  wait: 0,
+  react: 1100
 }
+
+/** The longest each step can take, in ms: every verb caps its own length, so this bound needs no layout. */
+export const longest = (s: Step): number =>
+  LONGEST[s._tag] +
+  (s._tag === "point" || s._tag === "become"
+    ? s.hold ?? 900
+    : s._tag === "say"
+    ? sayLength(s.text)
+    : s._tag === "wait"
+    ? s.ms
+    : 0)
 
 /** How long a line is said: long enough to read. */
 export const sayLength = (text: string): number => Math.min(7000, 900 + 45 * text.length)
@@ -147,7 +146,7 @@ const undecoded = (issue: SchemaIssue.Issue): ReadonlyArray<Problem> =>
   }))
 
 /** The anchors a step names, with their paths. */
-const named = (s: Step, i: number): ReadonlyArray<readonly [string, string]> => {
+export const named = (s: Step, i: number): ReadonlyArray<readonly [string, string]> => {
   const p = `/steps/${i}`
   switch (s._tag) {
     case "go":
@@ -159,6 +158,8 @@ const named = (s: Step, i: number): ReadonlyArray<readonly [string, string]> => 
     case "point":
     case "press":
       return [[`${p}/at`, s.at]]
+    case "drag":
+      return [[`${p}/part`, s.part], [`${p}/into`, s.into]]
     case "become":
       return [[`${p}/mark`, s.mark]]
     case "split":

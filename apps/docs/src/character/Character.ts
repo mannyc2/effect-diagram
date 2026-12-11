@@ -12,6 +12,7 @@ import type * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import * as Random from "effect/Random"
 import * as Schema from "effect/Schema"
@@ -64,6 +65,8 @@ export const update = (s: State, fact: Fact): Effect.Effect<State, Script.Script
     return yield* Fact.match(fact, {
       Arrived: (f) => sat(f.on),
       Pressed: (f) => sat(f.part),
+      Held: (f) => sat(f.part),
+      Dropped: (f) => sat(Geo.dropKey(f.part, f.into ?? "")),
       Posed: (f): Effect.Effect<State, Script.ScriptError> =>
         isMood(f.name)
           ? Effect.succeed(withMood(u, f.name))
@@ -113,6 +116,8 @@ export const update = (s: State, fact: Fact): Effect.Effect<State, Script.Script
 
 const MOMENTS: Partial<Record<Fact["_tag"], string>> = {
   Pressed: "contact",
+  Held: "grip",
+  Dropped: "release",
   Hovered: "contact",
   Became: "become",
   Split: "apart",
@@ -122,7 +127,8 @@ const MOMENTS: Partial<Record<Fact["_tag"], string>> = {
 
 /**
  * Which moment of its move a fact's time names, and the moment its check is made at: a press or a point's contact,
- * a hop's touchdown, a morph's, a split's, a build's start on its first part, an edit's lowest point; else its end.
+ * a grip, a release, a hop's touchdown, a morph's, a split's, a build's start on its first part, an edit's lowest
+ * point; else its end.
  */
 export const align = (f: Fact): Option.Option<string> =>
   f._tag === "Arrived"
@@ -144,7 +150,10 @@ export const Character = State.pipe(Diagram.make({
   }
 }))
 
-const motion = (reduced: boolean) => ({ facts: Fact, update, manner: manner(reduced), idle, align })
+/** Its one named point: where it grips what it holds, under its body. */
+const points = (s: State) => Effect.succeed(HashMap.make(["grip", { x: s.at.x, y: s.at.y + Geo.HOLD }]))
+
+const motion = (reduced: boolean) => ({ facts: Fact, update, manner: manner(reduced), idle, align, points })
 
 /** The actor in full motion, and reduced: the same facts, states and moments, each move a fade in reduced. */
 export const actors = {

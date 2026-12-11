@@ -14,12 +14,17 @@ import * as Array from "effect/Array"
 import type * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import { DROP, type DropAsk } from "../islands/dropAsk.ts"
 import * as Dom from "./Dom.ts"
 import type { Names, Runtime } from "./Model.ts"
 import * as Shapes from "./Shapes.ts"
+import * as Geo from "./Stage.ts"
+import type { Fact } from "./State.ts"
 import { pressed, type Touch } from "./Tour.ts"
 
 /** The reading a line plays on, from the reference the overlay stages the page in. */
@@ -55,18 +60,58 @@ export const touch = (rt: Runtime, names: Names, t: Touch): void => {
   if (t.action === "undo") el?.dispatchEvent(new Event("click", { bubbles: true }))
 }
 
-/** A press on the page: its part pressed (pulsed in reduced motion). */
-const input = (rt: Runtime, names: Names): Layer.Layer<Host.Input> =>
-  Layer.succeed(
+/**
+ * A press on the page: its part pressed (pulsed in reduced motion). A grip on a live board's part, the held point on
+ * each frame after it, and the release: the board's pointer pressed, moved and let go there (`Dom.pointer`).
+ */
+const input = (rt: Runtime, names: Names): Layer.Layer<Host.Input> => {
+  let held: Element | undefined
+  const send = (type: "pointerdown" | "pointermove" | "pointerup", at: Stage.Point | undefined) =>
+    held === undefined || at === undefined ? undefined : Dom.pointer(rt.win, held, type, at)
+  return Layer.succeed(
     Host.Input,
     Host.Input.of({
-      perform: (contact) =>
+      perform: ({ fact, point }) =>
         Effect.sync(() => {
-          if (contact.fact._tag === "Pressed") touch(rt, names, pressed(contact.fact.part, rt.reduced))
+          if (fact._tag === "Pressed") touch(rt, names, pressed(fact.part, rt.reduced))
+          if (fact._tag === "Held") held = Option.getOrUndefined(Dom.boardOf(rt.doc, fact.part))?.island
+          if (fact._tag === "Held") send("pointerdown", point)
+          if (fact._tag === "Dropped") send("pointerup", point)
+          if (fact._tag === "Dropped") held = undefined
         }),
-      move: () => Effect.void
+      move: (point) => Effect.sync(() => send("pointermove", point))
     })
   )
+}
+
+/** Where a part dropped lands, its box in document px, as the live board it is on answers: none where it can't. */
+const dropAt = (rt: Runtime, parts: Stage.Snapshot["parts"], f: Extract<Fact, { _tag: "Dropped" }>) => {
+  const found = Option.all([HashMap.get(parts, f.part), Dom.boardOf(rt.doc, f.part), Dom.boardOf(rt.doc, f.into ?? "")])
+  if (Option.isNone(found)) return Effect.succeedNone
+  const [{ box }, on, into] = found.value
+  const at = { x: Geo.grip(box).x - rt.win.scrollX, y: Geo.grip(box).y - rt.win.scrollY }
+  return Effect.callback<Option.Option<Stage.Box>>((resume) => {
+    const moved = (q: Stage.Point): Stage.Box => ({ ...box, x: box.x + q.x - at.x, y: box.y + q.y - at.y })
+    const reply = (q?: Stage.Point) => resume(Effect.succeed(Option.map(Option.fromNullishOr(q), moved)))
+    const detail: DropAsk = { part: on.part, into: into.part, at, reply }
+    on.island.dispatchEvent(new CustomEvent(DROP, { detail }))
+  }).pipe(Effect.timeoutOption(1000), Effect.map(Option.flatten))
+}
+
+/**
+ * The places the drops among `facts` land, staged before they are told: the live board each part is on asked where
+ * the part, gripped where the body grips it, goes in the state its drop names (`Drag.targetOf`, islands/Carry.ts).
+ */
+export const stageDrops = (rt: Runtime, facts: ReadonlyArray<Fact>) =>
+  Effect.gen(function*() {
+    const snapshot = yield* SubscriptionRef.get(rt.stage)
+    let parts = snapshot.parts
+    for (const f of Array.filter(facts, (f) => f._tag === "Dropped")) {
+      const box = yield* dropAt(rt, snapshot.parts, f)
+      if (Option.isSome(box)) parts = HashMap.set(parts, Geo.dropKey(f.part, f.into ?? ""), { box: box.value })
+    }
+    if (parts !== snapshot.parts) yield* SubscriptionRef.set(rt.stage, { ...snapshot, parts })
+  })
 
 const setAttribute = (el: Element, name: string, value: string): void => {
   if (el.getAttribute(name) !== value) el.setAttribute(name, value)

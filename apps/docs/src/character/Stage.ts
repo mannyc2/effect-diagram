@@ -37,6 +37,15 @@ const WIDE = 160
 /** Where the body sits on a part: on its top edge, at the left end of a wide box, else in the middle. */
 export const seat = (b: Box): Point => ({ x: b.width > WIDE ? b.x + R + 4 : b.x + b.width / 2, y: b.y - R })
 
+/** How far under the body's centre it grips what it holds: just inside the top edge of a part it sits on. */
+export const HOLD = R + 4
+
+/** Where the body grips a part it sits on. */
+export const grip = (b: Box): Point => ({ x: seat(b).x, y: seat(b).y + HOLD })
+
+/** The part the host stages for a held part dropped into another: its box where the drop puts it (`Drag.targetOf`). */
+export const dropKey = (part: string, into: string): string => `${part} into ${into}`
+
 /** The point of a box nearest to a point: where an arrow's tip touches it. */
 export const nearest = (b: Box, p: Point): Point => ({
   x: Number.clamp(p.x, { minimum: b.x, maximum: b.x + b.width }),
@@ -74,7 +83,7 @@ export const home = (view: Box): Point => ({ x: view.x + view.width - 56, y: vie
 
 /** A part of the snapshot, or the Problem of its absence. */
 export const part = (snapshot: Stage.Snapshot, name: string): Effect.Effect<Stage.Shape, Script.UnknownPart> =>
-  Effect.mapError(Effect.fromOption(HashMap.get(snapshot.parts, name)), () => new Script.UnknownPart({ part: name }))
+  Effect.fromOption(HashMap.get(snapshot.parts, name), () => new Script.UnknownPart({ part: name }))
 
 /** The snapshot the stage holds now. */
 export const now: Effect.Effect<Stage.Snapshot, never, Stage.Stage> = Effect.gen(function*() {

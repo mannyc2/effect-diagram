@@ -1,21 +1,29 @@
 /**
  * An example drawn as a live board: its parts drag where the type's Schema allows, by pointer or keyboard. The page
  * passes its column's width, so the server ships the form for that column (PLAN.md's step 13 note: without it every
- * board re-formed when it first measured), and server and browser both measure with the bundled tables.
+ * board re-formed when it first measured), and server and browser both measure with the bundled tables. It answers
+ * the docs character's ask of where a part it carries goes (`dropAsk.ts`), and takes the character's pointer as a
+ * reader's.
  */
 import * as Board from "effect-diagram/Board"
-import type * as Diagram from "effect-diagram/Diagram"
+import * as Diagram from "effect-diagram/Diagram"
 import type * as Drag from "effect-diagram/Drag"
+import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { BoardView } from "effect-diagram/ui"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Renderer } from "effect/ui"
 import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
+import * as Carry from "./Carry.ts"
+import { DROP, type DropAsk } from "./dropAsk.ts"
 import { each } from "./each.ts"
 
 /** What the server and the browser both build the board from: it rides in `<script id="<place>-props">`. */
@@ -65,11 +73,51 @@ export const hydrateAll = (diagram: Diagram.Any, own?: Own): void =>
     hydrate(diagram, mine?.props ?? props, mine?.drag)(place, state)
   })
 
+/** The drawing shown, as `BoardView` maps a pointer into it: its viewBox drawn into its box at one scale, centred. */
+const shownIn = (container: Element) =>
+  Option.map(
+    Array.findFirst(container.querySelectorAll<SVGSVGElement>("svg.ed-root"), (s) => s.clientWidth > 0),
+    (svg) => {
+      const [r, v] = [svg.getBoundingClientRect(), svg.viewBox.baseVal]
+      const k = Math.max(v.width / r.width, v.height / r.height)
+      const [dx, dy] = [r.left + (r.width - v.width / k) / 2, r.top + (r.height - v.height / k) / 2]
+      return {
+        toScene: (p: Scene.Point) => ({ x: (p.x - dx) * k, y: (p.y - dy) * k }),
+        toClient: (p: Scene.Point) => ({ x: p.x / k + dx, y: p.y / k + dy })
+      }
+    }
+  )
+
+/** The board's answer to the docs character's ask: where a part it holds goes when it drops (`Carry.ts`). */
+const answer =
+  (diagram: Diagram.Any, board: Board.Board<unknown>, container: Element, drag?: Drag.Override<any>) =>
+  (e: Event): void => {
+    if (!(e instanceof CustomEvent)) return
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- the character's ask, between two bundles
+    const ask = e.detail as DropAsk
+    const shown = Option.getOrUndefined(shownIn(container))
+    if (shown === undefined) return ask.reply(undefined)
+    Effect.gen(function*() {
+      const s = yield* SubscriptionRef.get(board.state)
+      const target = Diagram.draggable(diagram, { look: s.look, width: s.width })
+      return yield* Carry.dropPlace(target, s.model, s.scene, { ...ask, at: shown.toScene(ask.at) }, drag)
+    }).pipe(
+      Effect.match({ onFailure: () => ask.reply(undefined), onSuccess: (p) => ask.reply(shown.toClient(p)) }),
+      Effect.provideService(Text.TextMetrics, Text.metricsBuiltin),
+      Effect.runFork
+    )
+  }
+
 export const hydrate =
   (diagram: Diagram.Any, props: Props, drag?: Drag.Override<any>) =>
   (container: Element, state: Renderer.State): void => {
     Effect.gen(function*() {
       const board = yield* boardOf(diagram, props, drag)
+      const listener = answer(diagram, board, container, drag)
+      yield* Effect.acquireRelease(
+        Effect.sync(() => container.addEventListener(DROP, listener)),
+        () => Effect.sync(() => container.removeEventListener(DROP, listener))
+      )
       return yield* Layer.launch(HtmlHydrate.hydrate(pageFor(board, props.label), {}, container, state))
     }).pipe(Effect.scoped, Effect.runFork)
   }

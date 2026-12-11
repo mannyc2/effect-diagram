@@ -26,6 +26,7 @@ import * as Character from "../src/character/pages.ts"
 import type { Tour } from "../src/character/Script.ts"
 import type { Page } from "../src/character/Stage.ts"
 import { make, type Runtime } from "../src/character/View.ts"
+import { layout, layoutAfter } from "./layout.ts"
 import { load } from "./load.ts"
 import { type TourPage, tourPages } from "./tourPages.ts"
 
@@ -70,7 +71,7 @@ const note = () => {
 const stageNow = (): Page | undefined => {
   if (current === undefined) return undefined
   const { page, rt } = current
-  return rt.copy === undefined ? Character.layout(page.facts) : Character.layoutAfter(page.facts, rt.copy)
+  return rt.copy === undefined ? layout(page.facts) : layoutAfter(page.facts, rt.copy)
 }
 const anchorOf = (el: Element): string | undefined => {
   if (current === undefined) return undefined

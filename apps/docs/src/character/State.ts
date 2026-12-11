@@ -3,7 +3,8 @@
  * are, a Schema whose numbers blend (`Mix`): its body's shape, its face (the mood's, on a layer of its own), the
  * words it says, a line it runs along, a shape it becomes, the pieces it splits into, and the fact it last took,
  * which its manner reads. The facts are the library's shared ones it understands (an arrival, a pose, a hover, a
- * press) and its own (a trace, a morph, a split and a merge, words, a wait, a reaction, a drawing built, an edit).
+ * press, a grip and a drop) and its own (a trace, a morph, a split and a merge, words, a wait, a reaction, a drawing
+ * built, an edit).
  */
 import * as Mix from "effect-diagram/Mix"
 import * as Script from "effect-diagram/Script"
@@ -43,6 +44,8 @@ export const Fact = Schema.Union([
   Script.Posed,
   Script.Hovered,
   Script.Pressed,
+  Script.Held,
+  Script.Dropped,
   Traced,
   Became,
   Split,

@@ -2,12 +2,11 @@
  * The character's side of the build, also run by the tests and the frame bench (never shipped): what each page
  * with tours offers as anchors, its tours checked against them (a renamed heading or node fails the build), its
  * edits checked under the policy with every diagram they add read and checked by the library, and the cast file the
- * browser fetches after idle (`/c/<key>.json`). `layout` lays a page out from its scenes, so tests can play every
- * tour on known geometry.
+ * browser fetches after idle (`/c/<key>.json`). The tests lay a page out from its scenes (test/layout.ts), so they
+ * can play every tour on known geometry.
  */
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
@@ -29,7 +28,6 @@ import { BlockView } from "../views.ts"
 import { castKey } from "./castKey.ts"
 import * as Doc from "./Document.ts"
 import * as Script from "./Script.ts"
-import type { Page as Read } from "./Stage.ts"
 
 export interface Block {
   readonly id: string
@@ -343,29 +341,10 @@ export const used = (c: Cast): ReadonlyArray<string> => {
   const later = new Set(Array.flatMap(Record.values(c.edits), (e) => e.anchors))
   const named = Array.flatMap(c.tours, (t) => [
     ...(t.section === undefined ? [] : [t.section]),
-    ...Array.flatMap(t.steps, (s) => {
-      switch (s._tag) {
-        case "go":
-          return [s.to]
-        case "trace":
-          return [s.path]
-        case "look":
-          return s.at === "reader" ? [] : [s.at]
-        case "point":
-        case "press":
-          return [s.at]
-        case "become":
-          return [s.mark]
-        case "split":
-          return s.to
-        case "merge":
-          return s.at === undefined ? [] : [s.at]
-        case "draw":
-          return [s.block]
-        default:
-          return []
-      }
-    })
+    ...Array.flatMap(
+      t.steps,
+      (s, i) => [...Array.map(Script.named(s, i), ([, a]) => a), ...(s._tag === "draw" ? [s.block] : [])]
+    )
   ])
   return Array.filter([...new Set([...named, ...c.offers.diagrams])], (a) => !later.has(a))
 }
@@ -395,77 +374,3 @@ export const missing = (html: string, c: Cast): ReadonlyArray<string> =>
     if (!String.includes(html, `id="${attr(block)}"`)) return true
     return Option.isSome(hash) && !Array.some(c.marks[a] ?? [], (m) => String.includes(html, `data-mark="${attr(m)}"`))
   })
-
-// THE TEST LAYOUT --------------------------------------------------------------------------------------------------
-
-const COLUMN = { x: 40, width: 720 }
-const HEIGHTS: Readonly<Record<Block["kind"], number>> = {
-  heading: 44,
-  text: 96,
-  code: 150,
-  note: 80,
-  blank: 60,
-  diagram: 0,
-  example: 150,
-  shows: 300,
-  region: 300
-}
-
-/** The scene a drawing shows in the column: the widest form that fits it, or its one width. */
-const sceneIn = (d: Drawing): Scene.Scene =>
-  d._tag === "at" ? d.scene : (Array.filter(d.forms, (f) => f.from <= COLUMN.width).at(-1) ?? d.forms[0]!).scene
-
-/**
- * A page laid out from its blocks: a column of boxes from the top, each drawing at its natural size with its parts
- * where it draws them (`Scene.toSpace`). Not the browser's layout, but the same kind of data, for tests and stills.
- */
-export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Read => {
-  const parts: Record<string, Stage.Shape> = {}
-  let y = 120
-  for (const b of [...facts.blocks, ...extra]) {
-    const scene = b.drawing === undefined ? undefined : sceneIn(b.drawing)
-    const height = scene === undefined ? b.height ?? HEIGHTS[b.kind] : scene.height + (b.kind === "example" ? 160 : 30)
-    const top = b.kind === "example" ? y + 160 : y
-    parts[b.id] = {
-      box: { x: COLUMN.x, y, width: scene === undefined ? COLUMN.width : Math.max(scene.width, 1), height }
-    }
-    for (const p of scene === undefined ? [] : Scene.parts(scene)) {
-      const ms = Array.filter(scene?.marks ?? [], (m) => m.part === p.part || (m.parts ?? []).includes(p.part))
-      const outlines = Array.flatMap(ms, (m) => (m._tag === "Text" || m._tag === "Icon" ? [] : [Scene.outline(m)]))
-      // A closed shape for a node, else the longest line for an edge.
-      const shape = Option.getOrElse(
-        Array.findFirst(outlines, (o) => o.closed),
-        () => outlines.sort((a, c) => Scene.length(c) - Scene.length(a))[0]
-      )
-      const bounds = Scene.bounds(ms)
-      const placed = shape === undefined
-        ? undefined
-        : Scene.toSpace({ x: COLUMN.x, y: top, scale: 1, rotate: 0 }, shape)
-      parts[`${b.id}#${p.part}`] = {
-        box: { x: bounds.x + COLUMN.x, y: bounds.y + top, width: bounds.width, height: bounds.height },
-        ...(placed === undefined ? {} : { outline: placed.points, closed: placed.closed })
-      }
-    }
-    y += height + 24
-  }
-  const view = { x: 0, y: 0, width: 1280, height: 800 }
-  const region = (id: string, dx: number, dy: number, width: number, height: number) => {
-    const b = parts[id]?.box
-    return b === undefined ? undefined : { box: { x: b.x + dx, y: b.y + dy, width, height } }
-  }
-  for (const name of facts.ui) {
-    const shape = name === "search"
-      ? region("gallery", 16, 12, 420, 40)
-      : name === "play"
-      ? region("play", 16, 12, 420, 40)
-      : name === "play-out"
-      ? region("play", 380, 60, 340, 220)
-      : { box: { x: view.width - 76, y: view.height - 84, width: 40, height: 40 } }
-    if (shape !== undefined) parts[`ui:${name}`] = shape
-  }
-  return { snapshot: Stage.snapshotOf(parts, view), width: view.width, height: y + 200 }
-}
-
-/** The page's layout after an edit: its document's blocks as the edit leaves them. */
-export const layoutAfter = (facts: Facts, doc: Page.Page): Read =>
-  layout({ ...facts, doc, blocks: documentBlocks(doc, facts.own ?? {}) })

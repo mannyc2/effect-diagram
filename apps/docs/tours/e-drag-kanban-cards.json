@@ -1,0 +1,23 @@
+{
+  "tours": [
+    {
+      "id": "carry",
+      "title": "Merge my own lane",
+      "words": ["drag", "carry", "card", "lane", "merge", "board"],
+      "steps": [
+        { "_tag": "go", "to": "drawing", "by": "hop" },
+        {
+          "_tag": "say",
+          "text": "My lane is still open. A card can go to any column, so I'll carry mine over myself."
+        },
+        { "_tag": "drag", "part": "drawing#cards/lane_14_character", "into": "drawing#columns/merged" },
+        {
+          "_tag": "say",
+          "text": "Pressed, carried, let go, as your pointer would. The board made the drop.",
+          "mood": "happy"
+        },
+        { "_tag": "react", "kind": "cheer" }
+      ]
+    }
+  ]
+}

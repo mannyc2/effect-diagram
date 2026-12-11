@@ -6,7 +6,8 @@
  * loads, resizes, stops scrolling or changes: never in a frame. A drawn part's outline is its element's own geometry,
  * as the browser measures it, mapped through its screen matrix.
  *
- * Touches put one class on an anchor's elements; the CSS animates it.
+ * Touches put one class on an anchor's elements; the CSS animates it. A live board takes the character's grip, its
+ * moves and its release as pointer events on the drawing it shows, where a reader's pointer would come.
  */
 import * as Scene from "effect-diagram/Scene"
 import * as Stage from "effect-diagram/Stage"
@@ -15,6 +16,8 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type { Page } from "./Stage.ts"
+
+type Point = Stage.Point
 
 /** The page's own controls a `ui:` anchor names. */
 export const controls: Readonly<Record<string, string>> = {
@@ -48,6 +51,25 @@ export const elementsOf = (doc: Document, anchor: string, marks: Marks): Readonl
   const ids = new Set(marks[anchor] ?? [part])
   return Array.filter(el.querySelectorAll("[data-mark]"), (e) => ids.has(e.getAttribute("data-mark") ?? ""))
 }
+
+/** The live board an anchor's part is on: the board island in its block, and the part's key on it. */
+export const boardOf = (doc: Document, anchor: string) => {
+  const [block, part] = splitAnchor(anchor)
+  const island = doc.getElementById(block)?.querySelector("[data-island=\"Board\"]") ?? null
+  return island === null || part === undefined ? Option.none() : Option.some({ island, part })
+}
+
+const POINTER = { pointerId: 7, pointerType: "mouse", isPrimary: true, button: 0, bubbles: true, cancelable: true }
+
+/** A pointer event on the drawing a live board shows, at a point in document px, as a reader's pointer comes. */
+export const pointer = (win: Window, island: Element, type: "pointerdown" | "pointermove" | "pointerup", at: Point) =>
+  Option.map(
+    Array.findFirst(island.querySelectorAll("svg.ed-root"), (s) => s.clientWidth > 0),
+    (svg) => {
+      const [clientX, clientY, buttons] = [at.x - win.scrollX, at.y - win.scrollY, type === "pointerup" ? 0 : 1]
+      return svg.dispatchEvent(new PointerEvent(type, { ...POINTER, clientX, clientY, buttons }))
+    }
+  )
 
 /** Whether an SVG shape's outline closes: every shape's but a line's, a polyline's and an open path's. */
 const closes = (el: Element): boolean => {

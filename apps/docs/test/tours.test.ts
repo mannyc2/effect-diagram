@@ -1,9 +1,10 @@
 /**
  * Every tour, as r10 §12 tests it (step 14), planned chapter by chapter as the browser plays it (test/tourPages.ts).
  * Each tour decodes and the anchors it names are on its page's markup; at each fact's own moment (the one its time
- * names: a press's contact, a hop's touchdown, a point's reach, a morph, a split, a build's start; else its move's
- * end) the drawn body is within 2 px of where the fact puts it, or touches the part it presses (measured on the marks
- * the overlay draws, against the page's parts); stills at fixed times are byte-identical across two runs; and full and
+ * names: a press's contact, a grip, a release, a hop's touchdown, a point's reach, a morph, a split, a build's start;
+ * else its move's end) the drawn body is within 2 px of where the fact puts it, or touches the part it presses or
+ * grips, or holds the part it carries where the live board drops it (measured on the marks the overlay draws, against
+ * the page's parts); stills at fixed times are byte-identical across two runs; and full and
  * reduced motion end each move with the character drawn in the same place, and end in the same page state.
  */
 import { describe, expect, it, layer } from "@effect/vitest"
@@ -53,7 +54,12 @@ const checksOf = (fact: Fact, after: State, snapshot: Stage.Snapshot): ReadonlyA
     case "Arrived":
       return [fact.by === "hop" ? { mode: "touch", part: fact.on } : centre(fact.on, Geo.seat(shape(fact.on).box))]
     case "Pressed":
+    case "Held":
       return [{ mode: "touch", part: fact.part }]
+    case "Dropped": {
+      const lands = Geo.dropKey(fact.part, fact.into ?? "")
+      return [centre(lands, Geo.seat(shape(lands).box))]
+    }
     case "Hovered":
       return [{ mode: "tip", point: Geo.nearest(shape(fact.part).box, standOf(after)), part: fact.part }]
     case "Traced":
@@ -147,7 +153,7 @@ const pressed = (touches: ReadonlyArray<Tours.Touch>): ReadonlyArray<string> =>
 
 const stills = (p: TourPage, tour: Tour) =>
   Effect.gen(function*() {
-    const { chapters } = yield* perform(p.facts, castFor(p), tour)
+    const { chapters } = yield* perform(p, castFor(p), tour)
     const out: Array<string> = []
     for (const c of chapters) {
       for (let t = 0; t <= Duration.toMillis(c.line.duration); t += 250) {
@@ -174,7 +180,7 @@ describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of 
     it.effect("arrive within 2 px of each part at each fact's own moment, on the drawn marks, with no Problem", () =>
       Effect.gen(function*() {
         for (const tour of castFor(p).tours) {
-          const { chapters } = yield* perform(p.facts, castFor(p), tour)
+          const { chapters } = yield* perform(p, castFor(p), tour)
           for (const c of chapters) {
             expect(c.line.problems, tour.id).toEqual([])
             for (const [j, fact] of c.facts.entries()) {
@@ -206,8 +212,8 @@ describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of 
       Effect.gen(function*() {
         for (const tour of castFor(p).tours) {
           const [full, reduced] = [
-            yield* perform(p.facts, castFor(p), tour),
-            yield* perform(p.facts, castFor(p), tour, true)
+            yield* perform(p, castFor(p), tour),
+            yield* perform(p, castFor(p), tour, true)
           ]
           expect(reduced.chapters.length, tour.id).toBe(full.chapters.length)
           // Each move leaves the character where its state says, the state the next move starts from in either

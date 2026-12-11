@@ -212,6 +212,9 @@ interface Ellipse extends Base {
 const empty: (width: number, height: number) => Scene_4;
 
 // @public
+const extent: (scene: Scene_4) => Box;
+
+// @public
 type FillDef = {
     readonly _tag: "LinearGradient";
     readonly angle: number;
@@ -546,6 +549,9 @@ type MarkerDef = typeof MarkerDef.Type;
 type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
 
 // @public
+const matrixOf_2: (placement: Placement) => Matrix;
+
+// @public
 const merge: (look: Look_3, ...overrides: ReadonlyArray<Override | undefined>) => Look_3;
 
 // @public
@@ -734,8 +740,10 @@ interface PageBox {
 // @public
 interface Paint {
     readonly blend?: BlendMode | undefined;
+    readonly cap?: "butt" | "round" | "square" | undefined;
     // (undocumented)
     readonly dash?: ReadonlyArray<number> | undefined;
+    readonly dashOffset?: number | undefined;
     readonly effect?: string | ReadonlyArray<string> | undefined;
     readonly fill?: string | undefined;
     // (undocumented)
@@ -851,6 +859,20 @@ interface Placement {
     readonly x: number;
     // (undocumented)
     readonly y: number;
+}
+
+// @public
+const placementOf_2: {
+    (options: Places.PlacementOptions): (drawing: Scene_4) => Placement;
+    (drawing: Scene_4, options: Places.PlacementOptions): Placement;
+};
+
+// @public
+interface PlacementOptions {
+    // (undocumented)
+    readonly at: Placement;
+    // (undocumented)
+    readonly by?: string | undefined;
 }
 
 // @public
@@ -1045,7 +1067,9 @@ declare namespace Scene {
     export {
         Placed,
         LintOptions,
+        PlacementOptions,
         PlaceOptions,
+        Spanning,
         BlendMode,
         Blur,
         Box,
@@ -1123,6 +1147,10 @@ declare namespace Scene {
         placeImage,
         move,
         place,
+        placementOf_2 as placementOf,
+        matrixOf_2 as matrixOf,
+        surfaceUnder_2 as surfaceUnder,
+        extent,
         filter
     }
 }
@@ -1197,6 +1225,14 @@ type ShapeDef = typeof ShapeDef.Type;
 type Shaping = "size" | "weight" | "font" | "shape" | "icon" | "head" | "tail";
 
 // @public
+interface Spanning {
+    // (undocumented)
+    readonly from: Point;
+    // (undocumented)
+    readonly to: Point;
+}
+
+// @public
 const square: Frame_2;
 
 // @public
@@ -1268,6 +1304,20 @@ const surfaces: (scene: Scene_4) => ReadonlyArray<{
     readonly from: Point;
     readonly to: Point;
 }>;
+
+// @public
+const surfaceUnder_2: {
+    (point: Point, options?: {
+        readonly slop?: number | undefined;
+    }): <S extends Places.Spanning>(surfaces: ReadonlyArray<S>) => Option_2.Option<S & {
+        readonly y: number;
+    }>;
+    <S extends Places.Spanning>(surfaces: ReadonlyArray<S>, point: Point, options?: {
+        readonly slop?: number | undefined;
+    }): Option_2.Option<S & {
+        readonly y: number;
+    }>;
+};
 
 // @public
 interface Swatch {

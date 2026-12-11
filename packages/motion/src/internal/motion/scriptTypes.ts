@@ -156,6 +156,19 @@ export const Contact = /*#__PURE__*/ Schema.Struct({
 }).annotate({ identifier: "Contact" })
 export type Contact = typeof Contact.Type
 
+/**
+ * A fact's move on the body's track: when the actor leaves and when it lands, and the part its fact names (the part
+ * it arrives on, presses, drops into or scrolls to). What a camera frames as the action, and a contact sheet's spans.
+ */
+export const Span = /*#__PURE__*/ Schema.Struct({
+  fact: Schema.Int,
+  id,
+  start: Schema.DurationFromMillis,
+  end: Schema.DurationFromMillis,
+  part: /*#__PURE__*/ Schema.optionalKey(Part)
+}).annotate({ identifier: "Span" })
+export type Span = typeof Span.Type
+
 /** A part the stage doesn't have. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class UnknownPart extends /*#__PURE__*/ Schema.TaggedError<UnknownPart>()("UnknownPart", {
@@ -317,6 +330,8 @@ export interface Line<S, R = never> extends Pipeable.Pipeable {
   readonly point: (time: Duration.Input, name: string) => Effect.Effect<Option.Option<Point>, never, R>
   readonly moments: ReadonlyArray<Moment>
   readonly contacts: ReadonlyArray<Contact>
+  /** Every move of the body, in order: when it leaves and lands, and the part its fact names. */
+  readonly spans: ReadonlyArray<Span>
   readonly problems: ReadonlyArray<Problem.Problem>
   /** The state after each fact, in the script's order. */
   readonly states: ReadonlyArray<S>

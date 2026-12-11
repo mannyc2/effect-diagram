@@ -4,9 +4,11 @@
  * one root group with the guest's map, and its named points come along, mapped into the host.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import type { Defs, Group, Matrix, Point, Scene } from "./sceneTypes.ts"
+import type { Defs, Group, Matrix, Placement, Point, Scene } from "./sceneTypes.ts"
 
 /** Where a guest goes in its host: the map from its space into the host's, and how opaque it is drawn. */
 export interface PlaceOptions {
@@ -63,4 +65,57 @@ export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene
     palette: { ...guest.palette, ...host.palette },
     ...(defs === undefined ? {} : { defs })
   }
+}
+
+/** Where a guest goes: its point `by` (its origin unless named, or one it lacks) at `at`, turned and scaled about it. */
+export interface PlacementOptions {
+  readonly at: Placement
+  readonly by?: string | undefined
+}
+
+/**
+ * Where a drawing's origin goes so that its point `by` lands at `at`, turned `at.rotate` degrees and scaled `at.scale`
+ * about that point: the placement `toSpace` and `fromSpace` read, and `matrixOf` makes a map of.
+ */
+export const placementOf = (drawing: Scene, options: PlacementOptions): Placement => {
+  const { at } = options
+  const p = options.by === undefined ? undefined : drawing.points[options.by]
+  const [px, py] = p === undefined ? [0, 0] : [p.x, p.y]
+  const r = (at.rotate * Math.PI) / 180
+  const [c, s] = [Math.cos(r) * at.scale, Math.sin(r) * at.scale]
+  return { x: at.x - (c * px - s * py), y: at.y - (s * px + c * py), scale: at.scale, rotate: at.rotate }
+}
+
+/** A placement as a map: scaled, then turned about the origin, then moved to its `x`, `y`. */
+export const matrixOf = (placement: Placement): Matrix => {
+  const r = (placement.rotate * Math.PI) / 180
+  const [c, s] = [Math.cos(r) * placement.scale, Math.sin(r) * placement.scale]
+  return [c, s, -s, c, placement.x, placement.y]
+}
+
+/** What can be stood on: a span from one point to another, its height read along it. */
+export interface Spanning {
+  readonly from: Point
+  readonly to: Point
+}
+
+/**
+ * The floor under a point: of the surfaces whose span covers its `x`, the nearest whose height there is at or below
+ * `y − slop` (`slop` 1 px unless given), with that height as `y`. None when nothing is under it.
+ */
+export const surfaceUnder = <S extends Spanning>(
+  surfaces: ReadonlyArray<S>,
+  point: Point,
+  options?: { readonly slop?: number | undefined }
+): Option.Option<S & { readonly y: number }> => {
+  const floor = point.y - (options?.slop ?? 1)
+  let best: (S & { readonly y: number }) | undefined
+  for (const surface of surfaces) {
+    const [left, right] = surface.from.x <= surface.to.x ? [surface.from, surface.to] : [surface.to, surface.from]
+    if (!Number.between(point.x, { minimum: left.x, maximum: right.x })) continue
+    const share = right.x === left.x ? 0 : (point.x - left.x) / (right.x - left.x)
+    const y = left.y + (right.y - left.y) * share
+    if (y >= floor && (best === undefined || y < best.y)) best = { ...surface, y }
+  }
+  return Option.fromNullishOr(best)
 }

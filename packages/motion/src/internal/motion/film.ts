@@ -19,6 +19,8 @@ import { frameAt, frameCount, frameMillis } from "./frames.ts"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
 import type { Line } from "./scriptTypes.ts"
 import type { Point } from "./stageTypes.ts"
+import { matrix } from "./view.ts"
+import type { View } from "./viewTypes.ts"
 
 const IDENTITY: Scene.Matrix = [1, 0, 0, 1, 0, 0]
 
@@ -29,7 +31,7 @@ class FilmImpl<R> extends Pipeable.Class implements Film<R> {
   readonly duration: Duration.Duration
   readonly cast: ReadonlyArray<Cast<R>>
   readonly scroll: Option.Option<(time: number) => Effect.Effect<number, never, R>>
-  readonly camera: Option.Option<(time: number) => Effect.Effect<Scene.Matrix, never, R>>
+  readonly camera: Option.Option<(time: number, scroll: number) => Effect.Effect<Scene.Matrix, never, R>>
   readonly cues: ReadonlyArray<Cue>
   constructor(fields: Omit<Film<R>, "pipe">) {
     super()
@@ -44,13 +46,18 @@ class FilmImpl<R> extends Pipeable.Class implements Film<R> {
   }
 }
 
-/** A line as one of a film's cast under another name: a line is a cast as it is, under its actor's. */
-export const castOf = <S, R>(line: Line<S, R>, name: string): Cast<R> => ({
+/**
+ * A line as one of a film's cast under another name, and drawn in the frame's own space if `fixed`: a line is a cast
+ * as it is, under its actor's name, riding the page's scroll.
+ */
+export const castOf = <S, R>(line: Line<S, R>, name: string, options?: { readonly fixed?: boolean }): Cast<R> => ({
   name,
   rate: line.rate,
   duration: line.duration,
   moments: line.moments,
   contacts: line.contacts,
+  spans: line.spans,
+  ...(options?.fixed === true ? { fixed: true } : {}),
   scene: line.scene,
   point: line.point
 })
@@ -66,8 +73,11 @@ export interface FilmOptions<R> {
   readonly height: number
   /** The page's scroll, as a line of numbers: document px from its top. */
   readonly scroll?: Line<number, R> | undefined
-  /** The camera's map from the page's space to the screen, at a time. */
-  readonly camera?: ((time: number) => Effect.Effect<Scene.Matrix, never, R>) | undefined
+  /**
+   * The camera: its line of views (`View.plan`), drawn as the crop each view takes of the frame, kept inside the
+   * picture; or a map from the frame to the screen at a time.
+   */
+  readonly camera?: Line<View, R> | ((time: number) => Effect.Effect<Scene.Matrix, never, R>) | undefined
   /** The rate, when it is not the lines' own. */
   readonly rate?: Rational.Rational | undefined
 }
@@ -92,7 +102,11 @@ export const make = <R>(options: FilmOptions<R>): Film<R> => {
     duration: Duration.millis(Math.max(0, ...ends)),
     cast,
     scroll: Option.fromNullishOr(scroll).pipe(Option.map((line) => (time: number) => line.at(time))),
-    camera: Option.fromNullishOr(options.camera),
+    camera: Option.fromNullishOr(options.camera).pipe(Option.map((camera) => {
+      if (typeof camera === "function") return (time: number) => camera(time)
+      const frame = { width: options.width, height: options.height }
+      return (time: number, scroll: number) => Effect.map(camera.at(time), (view) => matrix(view, scroll, frame))
+    })),
     cues
   })
 }
@@ -111,10 +125,14 @@ export const frame = /*#__PURE__*/ Effect.fn("effect-diagram/Film/frame")(
 
 const frameAtTime = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, index: number, t: number) {
   const scroll = yield* Option.match(film.scroll, { onNone: () => Effect.succeed(0), onSome: (at) => at(t) })
-  const camera = yield* Option.match(film.camera, { onNone: () => Effect.succeed(IDENTITY), onSome: (at) => at(t) })
+  const camera = yield* Option.match(film.camera, {
+    onNone: () => Effect.succeed(IDENTITY),
+    onSome: (at) => at(t, scroll)
+  })
   let scene = Scene.empty(film.width, film.height)
   for (const member of film.cast) {
-    scene = Scene.place(scene, yield* member.scene(t), { id: member.name, transform: [1, 0, 0, 1, 0, -scroll] })
+    const transform: Scene.Matrix = member.fixed === true ? IDENTITY : [1, 0, 0, 1, 0, -scroll]
+    scene = Scene.place(scene, yield* member.scene(t), { id: member.name, transform })
   }
   const shown: Frame = {
     index,

@@ -8,7 +8,7 @@ import type * as Effect from "effect/Effect"
 import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Rational from "effect/Rational"
-import type { Contact, Moment } from "./scriptTypes.ts"
+import type { Contact, Moment, Span } from "./scriptTypes.ts"
 import type { Point } from "./stageTypes.ts"
 
 /**
@@ -22,6 +22,10 @@ export interface Cast<R = never> {
   readonly duration: Duration.Duration
   readonly moments: ReadonlyArray<Moment>
   readonly contacts: ReadonlyArray<Contact>
+  /** Its moves: when each leaves and lands, and the part its fact names. */
+  readonly spans: ReadonlyArray<Span>
+  /** Whether it is drawn in the frame's own space, not riding the page's scroll: a caption, a title. */
+  readonly fixed?: boolean | undefined
   /** Its drawing at a time, in the stage's space. */
   readonly scene: (time: number) => Effect.Effect<Scene.Scene, never, R>
   /** Its named point at a time, in the stage's space: what a held part is carried by. */
@@ -47,8 +51,8 @@ export interface Film<R = never> extends Pipeable.Pipeable {
   readonly cast: ReadonlyArray<Cast<R>>
   /** The page's scroll at a time (document px from its top); none when the page doesn't scroll. */
   readonly scroll: Option.Option<(time: number) => Effect.Effect<number, never, R>>
-  /** The camera's map from the stage to the screen at a time; the identity when there is no camera. */
-  readonly camera: Option.Option<(time: number) => Effect.Effect<Scene.Matrix, never, R>>
+  /** The camera's map from the frame to the screen at a time, the page scrolled; the identity with no camera. */
+  readonly camera: Option.Option<(time: number, scroll: number) => Effect.Effect<Scene.Matrix, never, R>>
   /** Every contact, in order of its frame. */
   readonly cues: ReadonlyArray<Cue>
 }
@@ -63,7 +67,10 @@ export interface ElementPose {
 export interface Frame {
   readonly index: number
   readonly time: Duration.Duration
-  /** The film's picture: every line drawn and placed, in the viewport's space, over the page. */
+  /**
+   * The film's picture: every line drawn and placed, in the viewport's space, over the page. Its camera is the view:
+   * a host that draws the lines over a live page shows them without it, and crops what it captures by it.
+   */
   readonly scene: Scene.Scene
   /** The page's scroll, document px from its top. */
   readonly scroll: number

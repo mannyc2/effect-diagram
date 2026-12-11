@@ -71,7 +71,7 @@ const fillPaint = (p: Paints, f: string | undefined) => {
  * @stability experimental
  */
 export const paintOf = (p: Paints, m: Scene.Mark, fill: string | undefined, fade: number) => {
-  const { dash, fill: mf, opacity: mo = 1, stroke: ms, strokeWidth = 1 } = m.paint ?? {}
+  const { cap, dash, dashOffset, fill: mf, opacity: mo = 1, stroke: ms, strokeWidth = 1 } = m.paint ?? {}
   const [f, s] = [mf ?? fill, ms === "none" ? undefined : ms]
   const [{ swatch: fs, attr: fillAttr }, ss, safeStroke] = [fillPaint(p, f), paletteOf(p, s), safePaint(s)]
   const css = Array.join(
@@ -85,6 +85,8 @@ export const paintOf = (p: Paints, m: Scene.Mark, fill: string | undefined, fade
     stroke: ss ? undefined : safeStroke,
     "stroke-width": (ss ?? safeStroke) !== undefined ? Svg.num(strokeWidth) : undefined,
     "stroke-dasharray": dash === undefined || dash.length === 0 ? undefined : Array.join(Array.map(dash, Svg.num), " "),
+    "stroke-dashoffset": dashOffset === undefined ? undefined : Svg.num(dashOffset),
+    "stroke-linecap": cap,
     opacity: opacity === 1 ? undefined : Svg.num(opacity),
     transform: m.transform && matrix(m.transform)
   }

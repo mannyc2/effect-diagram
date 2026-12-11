@@ -99,6 +99,8 @@ export const snapshot = (scene: Scene.Scene): string => {
         fill !== undefined && `fill=${fill}`,
         stroke !== undefined && `stroke=${stroke} strokeWidth=${at([p.strokeWidth ?? 1], 100)}`,
         p.dash?.length && `dash=${at(p.dash, 100)}`,
+        p.dashOffset !== undefined && `dashOffset=${at([p.dashOffset], 100)}`,
+        p.cap !== undefined && `cap=${p.cap}`,
         p.opacity !== undefined && p.opacity !== 1 && `opacity=${at([p.opacity], 100)}`,
         m.transform && `transform=${at(m.transform, 100)}`,
         ...styled(m.clip, p.effect, p.blend),

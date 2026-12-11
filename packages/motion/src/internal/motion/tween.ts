@@ -25,7 +25,7 @@ export const DURATION = 200
 export const FADE = 150
 const SEGMENTS = 24
 export const ID: Scene.Matrix = [1, 0, 0, 1, 0, 0]
-const PAINT_DISCRETE = ["fill", "stroke", "head", "tail", "blend"] as const
+const PAINT_DISCRETE = ["fill", "stroke", "head", "tail", "blend", "cap"] as const
 const FONT = ["family", "size", "weight", "style", "lineHeight"] as const
 const OPTS: unique symbol = /*#__PURE__*/ Symbol.for("effect-diagram/Motion/options")
 
@@ -170,16 +170,17 @@ const after = (t: Tween, f: (m: Mark, p: number) => Mark): Tween => (p, out) => 
 
 const painted = (a: Mark, b: Mark, at: (p: number) => Mark): Tween => {
   const [ap, bp] = [a.paint ?? {}, b.paint ?? {}]
-  const [op, sw] = [ap.opacity !== bp.opacity, ap.strokeWidth !== bp.strokeWidth]
+  const [op, sw, dO] = [ap.opacity !== bp.opacity, ap.strokeWidth !== bp.strokeWidth, ap.dashOffset !== bp.dashOffset]
   if (sameDiscrete(ap, bp) && sameClip(a, b)) {
-    return !op && !sw ? (p, out) => void out.push(at(p)) : (p, out) => {
+    return !op && !sw && !dO ? (p, out) => void out.push(at(p)) : (p, out) => {
       const m = at(p)
       out.push({
         ...m,
         paint: {
           ...m.paint,
           ...(op && { opacity: lerp(ap.opacity ?? 1, bp.opacity ?? 1, clamp01(p)) }),
-          ...(sw && { strokeWidth: Math.max(0, lerp(ap.strokeWidth ?? 1, bp.strokeWidth ?? 1, p)) })
+          ...(sw && { strokeWidth: Math.max(0, lerp(ap.strokeWidth ?? 1, bp.strokeWidth ?? 1, p)) }),
+          ...(dO && { dashOffset: lerp(ap.dashOffset ?? 0, bp.dashOffset ?? 0, p) })
         }
       })
     }

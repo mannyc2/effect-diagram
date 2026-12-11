@@ -280,6 +280,7 @@ const placeBody = /*#__PURE__*/ Effect.fnUntraced(
     st.at = placed.state
     st.velocity = placed.velocity
     st.free = placed.end
+    st.rows.spans.push({ fact: pin.fact, id: pin.id, start: onNanos(fitted.start), end: placed.end })
     st.rows.body.push({ _tag: "Hold", start: placed.end, end: Infinity, state: placed.state, rest: placed.end })
     return placed.end
   }
@@ -396,6 +397,7 @@ export const rows = <S, R>(first: S): Rows<S, R> => ({
   body: [{ _tag: "Hold", start: -Infinity, end: Infinity, state: first, rest: 0 }],
   layers: new Map(),
   raws: [],
+  spans: [],
   keys: [],
   problems: [],
   states: []

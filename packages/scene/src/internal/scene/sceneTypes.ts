@@ -14,6 +14,10 @@ export interface Paint {
   readonly stroke?: string | undefined
   readonly strokeWidth?: number | undefined
   readonly dash?: ReadonlyArray<number> | undefined
+  /** How far into its dash the stroke starts, in px: a marching line moves it. */
+  readonly dashOffset?: number | undefined
+  /** How a stroke's open ends are drawn. */
+  readonly cap?: "butt" | "round" | "square" | undefined
   readonly opacity?: number | undefined
   readonly head?: string | undefined
   readonly tail?: string | undefined

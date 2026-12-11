@@ -26,7 +26,8 @@ import {
   Frame,
   type Line,
   type Moment,
-  type Placed
+  type Placed,
+  type Span
 } from "./scriptTypes.ts"
 import type { Point, Snapshot } from "./stageTypes.ts"
 import * as Tracks from "./track.ts"
@@ -41,6 +42,7 @@ class LineImpl<S, R> extends Pipeable.Class implements Line<S, R> {
   readonly point: (time: Duration.Input, name: string) => Effect.Effect<Option.Option<Point>, never, R>
   readonly moments: ReadonlyArray<Moment>
   readonly contacts: ReadonlyArray<Contact>
+  readonly spans: ReadonlyArray<Span>
   readonly problems: ReadonlyArray<Problem.Problem>
   readonly states: ReadonlyArray<S>
   readonly keys: ReadonlyArray<Placed<S>>
@@ -55,11 +57,15 @@ class LineImpl<S, R> extends Pipeable.Class implements Line<S, R> {
     this.point = fields.point
     this.moments = fields.moments
     this.contacts = fields.contacts
+    this.spans = fields.spans
     this.problems = fields.problems
     this.states = fields.states
     this.keys = fields.keys
   }
 }
+
+/** A line from its fields: one made by another (a camera's, its shake laid over) as a plan's are. */
+export const of = <S, R>(fields: Omit<Line<S, R>, "pipe">): Line<S, R> => new LineImpl(fields)
 
 const isContact = /*#__PURE__*/ Schema.is(ContactFact)
 
@@ -142,6 +148,19 @@ const centreOf = (snapshot: Snapshot, part: string): Option.Option<Point> =>
 /** The part a contact fact touches. */
 const partOf = (fact: ContactFact): string => (fact._tag === "Scrolled" ? fact.to : fact.part)
 
+/** The fields a fact names its part by, in the order they are read: where a drop goes before what it drops. */
+const PART_FIELDS = ["into", "on", "to", "part", "toward"] as const
+
+/** The part any fact names, by its fields: the shared facts', and an actor's own that name theirs alike. */
+const namedPart = (fact: unknown): string | undefined => {
+  if (typeof fact !== "object" || fact === null) return undefined
+  for (const field of PART_FIELDS) {
+    const value: unknown = field in fact ? Reflect.get(fact, field) : undefined
+    if (typeof value === "string") return value
+  }
+  return undefined
+}
+
 /** Builds the line from a finished fold. */
 export const make = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   st: State<S, R>,
@@ -217,6 +236,16 @@ export const make = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
     point: (time, name) => pointAt(Duration.toMillis(Duration.fromInputUnsafe(time)), name),
     moments,
     contacts,
+    spans: Array.map(rows.spans, (s): Span => {
+      const part = namedPart(entries[s.fact]?.fact)
+      return {
+        fact: s.fact,
+        ...(s.id === undefined ? {} : { id: s.id }),
+        start: Duration.millis(s.start),
+        end: Duration.millis(s.end),
+        ...(part === undefined ? {} : { part })
+      }
+    }),
     problems: rows.problems,
     states: rows.states,
     keys

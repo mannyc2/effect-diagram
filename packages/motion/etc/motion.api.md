@@ -183,6 +183,19 @@ type Call = {
 };
 
 // @public
+const camera_2: typeof Views.camera;
+
+// @public
+interface CameraOptions<R = never> extends Framing {
+    readonly lag?: Duration.Input | undefined;
+    readonly opening?: Array_2.NonEmptyReadonlyArray<string> | View_2 | undefined;
+    readonly scroll?: Line<number, R> | undefined;
+    readonly shake?: Shake | undefined;
+    readonly smooth?: Duration.Input | undefined;
+    readonly watching?: ReadonlyArray<Cast<R>> | undefined;
+}
+
+// @public
 class Capture extends /*#__PURE__*/ Capture_base {
 }
 
@@ -200,6 +213,7 @@ interface Cast<R = never> {
     readonly contacts: ReadonlyArray<Contact>;
     // (undocumented)
     readonly duration: Duration.Duration;
+    readonly fixed?: boolean | undefined;
     // (undocumented)
     readonly moments: ReadonlyArray<Moment>;
     // (undocumented)
@@ -207,6 +221,7 @@ interface Cast<R = never> {
     readonly point: (time: number, name: string) => Effect.Effect<Option_2.Option<Point>, never, R>;
     readonly rate?: Rational.Rational | undefined;
     readonly scene: (time: number) => Effect.Effect<Scene.Scene, never, R>;
+    readonly spans: ReadonlyArray<Span>;
 }
 
 // @public
@@ -284,6 +299,9 @@ const ContactFact: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"H
 
 // @public (undocumented)
 type ContactFact = typeof ContactFact.Type;
+
+// @public
+const crop_2: typeof Views.crop;
 
 // @public
 interface Cue extends Contact {
@@ -401,6 +419,25 @@ const Fact: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"Arrived"
 type Fact = typeof Fact.Type;
 
 // @public
+const Fact_2: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"LookedAt", {
+    readonly at: Schema.Union<readonly [Schema.Literals<readonly ["action", "page"]>, Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+        readonly x: Schema.Finite;
+        readonly y: Schema.Finite;
+        readonly width: Schema.Finite;
+        readonly height: Schema.Finite;
+    }>]>;
+    readonly by: Schema.optionalKey<Schema.String>;
+    readonly id: Schema.optionalKey<Schema.String>;
+}>, Schema.TaggedStruct<"Followed", {
+    readonly part: Schema.String;
+    readonly by: Schema.optionalKey<Schema.String>;
+    readonly id: Schema.optionalKey<Schema.String>;
+}>]>;
+
+// @public (undocumented)
+type Fact_2 = typeof Fact_2.Type;
+
+// @public
 interface FakeOptions {
     // (undocumented)
     readonly capture?: boolean | undefined;
@@ -430,7 +467,7 @@ declare namespace Film {
 
 // @public
 interface Film_2<R = never> extends Pipeable.Pipeable {
-    readonly camera: Option_2.Option<(time: number) => Effect.Effect<Scene.Matrix, never, R>>;
+    readonly camera: Option_2.Option<(time: number, scroll: number) => Effect.Effect<Scene.Matrix, never, R>>;
     readonly cast: ReadonlyArray<Cast<R>>;
     readonly cues: ReadonlyArray<Cue>;
     // (undocumented)
@@ -445,7 +482,7 @@ interface Film_2<R = never> extends Pipeable.Pipeable {
 
 // @public
 interface FilmOptions<R> {
-    readonly camera?: ((time: number) => Effect.Effect<Scene.Matrix, never, R>) | undefined;
+    readonly camera?: Line<View_2, R> | ((time: number) => Effect.Effect<Scene.Matrix, never, R>) | undefined;
     readonly cast: ReadonlyArray<Cast<R>>;
     // (undocumented)
     readonly height: number;
@@ -479,6 +516,16 @@ const focus_5: {
     <S, A>(lens: Lens<S, A>, base: S): <R>(self: Move_2<A, R>) => Move_2<S, R>;
     <S, A, R>(self: Move_2<A, R>, lens: Lens<S, A>, base: S): Move_2<S, R>;
 };
+
+// @public
+const Followed: Schema.TaggedStruct<"Followed", {
+    readonly part: Schema.String;
+    readonly by: Schema.optionalKey<Schema.String>;
+    readonly id: Schema.optionalKey<Schema.String>;
+}>;
+
+// @public (undocumented)
+type Followed = typeof Followed.Type;
 
 // @public
 interface Frame {
@@ -516,6 +563,18 @@ const frames_2: {
 interface FramesOptions {
     readonly fps?: number | undefined;
     readonly paced?: boolean | undefined;
+}
+
+// @public
+interface Framing {
+    readonly focus?: Box | undefined;
+    // (undocumented)
+    readonly pace?: Pace | undefined;
+    readonly padding?: number | undefined;
+    readonly zoom?: {
+        readonly min?: number | undefined;
+        readonly max?: number | undefined;
+    } | undefined;
 }
 
 // @public
@@ -693,6 +752,7 @@ interface Line<S, R = never> extends Pipeable.Pipeable {
     // (undocumented)
     readonly rate: Rational.Rational;
     readonly scene: (time: Duration.Input) => Effect.Effect<Scene.Scene, never, R>;
+    readonly spans: ReadonlyArray<Span>;
     readonly states: ReadonlyArray<S>;
 }
 
@@ -734,6 +794,24 @@ interface LiveTimeline {
 }
 
 // @public
+const LookedAt: Schema.TaggedStruct<"LookedAt", {
+    readonly at: Schema.Union<readonly [Schema.Literals<readonly ["action", "page"]>, Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+        readonly x: Schema.Finite;
+        readonly y: Schema.Finite;
+        readonly width: Schema.Finite;
+        readonly height: Schema.Finite;
+    }>]>;
+    readonly by: Schema.optionalKey<Schema.String>;
+    readonly id: Schema.optionalKey<Schema.String>;
+}>;
+
+// @public (undocumented)
+type LookedAt = typeof LookedAt.Type;
+
+// @public
+const lookingAt_2: typeof Views.lookingAt;
+
+// @public
 const make: typeof Films.make;
 
 // @public
@@ -766,6 +844,9 @@ interface Manner_2<S, R = never> {
 
 // @public
 type Match = "id" | "part" | "key" | "row" | "near";
+
+// @public
+const matrix_2: typeof Views.matrix;
 
 declare namespace Mix {
     export {
@@ -936,6 +1017,14 @@ interface Outcome {
 }
 
 // @public
+interface Pace {
+    readonly base?: Duration.Input | undefined;
+    readonly curve?: Motion_2.Curve | undefined;
+    readonly pan?: number | undefined;
+    readonly zoom?: number | undefined;
+}
+
+// @public
 class PageClock extends /*#__PURE__*/ PageClock_base {
 }
 
@@ -985,6 +1074,28 @@ interface Placed<S> {
 
 // @public
 const plan_2: <S, F, R>(script: Script_2<NoInfer<F>>, actor: Actor<S, F, R>, first: S, options?: PlanOptions | undefined) => Effect_2<Line<S, R>, never, R | Stage_2>;
+
+// @public
+const plan_4: <R = never>(shots: Script_2<    {
+readonly _tag: "Followed";
+readonly part: string;
+readonly by?: string;
+readonly id?: string;
+} | {
+readonly _tag: "LookedAt";
+readonly at: "action" | "page" | {
+readonly x: number;
+readonly y: number;
+readonly width: number;
+readonly height: number;
+} | readonly [string, ...string[]];
+readonly by?: string;
+readonly id?: string;
+}>, options?: CameraOptions<R> | undefined) => Effect_2<Line<    {
+readonly x: number;
+readonly y: number;
+readonly zoom: number;
+}, never>, never, R | Stage_2>;
 
 // @public
 interface PlanOptions {
@@ -1172,6 +1283,7 @@ declare namespace Script {
         Pressed,
         Restyled,
         Scrolled,
+        Span,
         Typed,
         UnknownFact,
         UnknownPart,
@@ -1229,7 +1341,31 @@ const Scrolled: Schema.TaggedStruct<"Scrolled", {
 }>;
 
 // @public
+const scroller: typeof Scrolls.scroller;
+
+// @public
+interface ScrollerOptions {
+    readonly align?: "start" | "center" | "end" | "nearest" | undefined;
+    readonly margin?: number | undefined;
+    readonly most?: number | undefined;
+    readonly pace?: {
+        readonly base?: Duration.Input | undefined;
+        readonly speed?: number | undefined;
+        readonly curve?: Motion_2.Curve | undefined;
+    } | undefined;
+}
+
+// @public
 const sequence: (...steps: ReadonlyArray<Step>) => Step;
+
+// @public
+interface Shake {
+    readonly amount: number;
+    readonly frequency: number;
+    readonly length: Duration.Input;
+    readonly most?: number | undefined;
+    readonly threshold: number;
+}
 
 // @public
 const Shape: Schema.Struct<{
@@ -1255,6 +1391,28 @@ const Shape: Schema.Struct<{
 
 // @public (undocumented)
 type Shape = typeof Shape.Type;
+
+// @public
+const Shot: Schema.Union<readonly [Schema.Literals<readonly ["action", "page"]>, Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+    readonly x: Schema.Finite;
+    readonly y: Schema.Finite;
+    readonly width: Schema.Finite;
+    readonly height: Schema.Finite;
+}>]>;
+
+// @public (undocumented)
+type Shot = typeof Shot.Type;
+
+// @public
+const shows_2: typeof Views.shows;
+
+// @public
+interface Size {
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly width: number;
+}
 
 // @public
 const Snapshot: Schema.Struct<{
@@ -1302,6 +1460,21 @@ type Snapshot = typeof Snapshot.Type;
 
 // @public
 const snapshotOf: (parts: Readonly<Record<string, Box | Shape>>, view: Box) => Snapshot;
+
+// @public
+const solve: typeof Views.solve;
+
+// @public
+const Span: Schema.Struct<{
+    readonly fact: Schema.Int;
+    readonly id: Schema.optionalKey<Schema.String>;
+    readonly start: Schema.DurationFromMillis;
+    readonly end: Schema.DurationFromMillis;
+    readonly part: Schema.optionalKey<Schema.String>;
+}>;
+
+// @public (undocumented)
+type Span = typeof Span.Type;
 
 // @public
 interface Spring {
@@ -1545,6 +1718,9 @@ interface TimelineOptions {
 }
 
 // @public
+const top_3 = 0;
+
+// @public
 const tops: (parts: HashMap.HashMap<string, Shape>) => ReadonlyArray<Surface>;
 
 // @public
@@ -1600,6 +1776,41 @@ class UnknownWay extends /*#__PURE__*/ UnknownWay_base {
 // @public
 class Unreachable extends /*#__PURE__*/ Unreachable_base {
 }
+
+declare namespace View {
+    export {
+        Size,
+        Fact_2 as Fact,
+        Followed,
+        LookedAt,
+        Shot,
+        View_2 as View,
+        CameraOptions,
+        Framing,
+        Pace,
+        ScrollerOptions,
+        Shake,
+        solve,
+        crop_2 as crop,
+        matrix_2 as matrix,
+        shows_2 as shows,
+        camera_2 as camera,
+        lookingAt_2 as lookingAt,
+        plan_4 as plan,
+        scroller,
+        top_3 as top
+    }
+}
+
+// @public
+const View_2: Schema.Struct<{
+    readonly x: Schema.Finite;
+    readonly y: Schema.Finite;
+    readonly zoom: Schema.Finite;
+}>;
+
+// @public (undocumented)
+type View_2 = typeof View_2.Type;
 
 // @public
 const Word: Schema.Struct<{

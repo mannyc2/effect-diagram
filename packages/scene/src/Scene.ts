@@ -25,8 +25,10 @@ import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Text from "@effect-diagram/text/Text"
+import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import type * as Look from "./internal/look/lookTypes.ts"
@@ -55,7 +57,7 @@ import * as Space from "./internal/scene/space.ts"
 
 export type { Placed } from "./internal/scene/image.ts"
 export type { LintOptions } from "./internal/scene/lint.ts"
-export type { PlaceOptions } from "./internal/scene/place.ts"
+export type { PlacementOptions, PlaceOptions, Spanning } from "./internal/scene/place.ts"
 export type {
   BlendMode,
   Blur,
@@ -125,8 +127,9 @@ const codec = () => {
     role: Schema.Literals(Part.MARK_ROLES),
     part: opt(str), parts: opt(list(str)), row: opt(num), key: opt(str), class: opt(str),
     paint: opt(Schema.Struct({
-      fill: opt(str), stroke: opt(str), strokeWidth: opt(num), dash: opt(list(num)), opacity: opt(num), head: opt(str),
-      tail: opt(str), effect: opt(Defs.EffectNames), blend: opt(Defs.BlendMode)
+      fill: opt(str), stroke: opt(str), strokeWidth: opt(num), dash: opt(list(num)), dashOffset: opt(num),
+      cap: opt(Schema.Literals(["butt", "round", "square"])), opacity: opt(num), head: opt(str), tail: opt(str),
+      effect: opt(Defs.EffectNames), blend: opt(Defs.BlendMode)
     })),
     layer: opt(str), group: opt(str), pose: opt(pose), label: opt(str), link: opt(str), transform: opt(matrix),
     clip: opt(clip)
@@ -439,6 +442,46 @@ export const place: {
   (guest: Scene, options: Places.PlaceOptions): (host: Scene) => Scene
   (host: Scene, guest: Scene, options: Places.PlaceOptions): Scene
 } = /*#__PURE__*/ dual(3, Places.place)
+
+/**
+ * Where a drawing's origin goes so that its named point `by` (its origin unless named, or one it lacks) lands at `at`,
+ * turned and scaled about that point: a prop by its grip at its holder's hand. `matrixOf` makes it a map for `place`.
+ * @stability unstable
+ */
+export const placementOf: {
+  (options: Places.PlacementOptions): (drawing: Scene) => Placement
+  (drawing: Scene, options: Places.PlacementOptions): Placement
+} = /*#__PURE__*/ dual(2, Places.placementOf)
+
+/**
+ * A placement as a map, for `place` and a group's transform: scaled, turned about the origin, then moved.
+ * @stability unstable
+ */
+export const matrixOf: (placement: Placement) => Matrix = Places.matrixOf
+
+/**
+ * The floor under a point: of the surfaces whose span covers its `x` (a scene's `surfaces`, or a stage's), the nearest
+ * whose height there is at or below `y − slop` (1 px unless given), with that height as `y`. Where a shadow falls and a
+ * landing stands.
+ * @stability unstable
+ */
+export const surfaceUnder: {
+  (point: Point, options?: { readonly slop?: number | undefined }): <S extends Places.Spanning>(
+    surfaces: ReadonlyArray<S>
+  ) => Option.Option<S & { readonly y: number }>
+  <S extends Places.Spanning>(
+    surfaces: ReadonlyArray<S>,
+    point: Point,
+    options?: { readonly slop?: number | undefined }
+  ): Option.Option<S & { readonly y: number }>
+} = /*#__PURE__*/ dual((args) => Arr.isArray(args[0]), Places.surfaceUnder)
+
+/**
+ * The box around everything a scene draws, as drawn: each mark through its groups and its pose, and the camera.
+ * None (all zero) when it draws nothing. Where an actor is, for a camera to frame.
+ * @stability unstable
+ */
+export const extent = (scene: Scene): Box => Outlines.bounds(Space.placed(scene).marks)
 
 /** The scene with only the marks `keep` passes. */
 export const filter: {

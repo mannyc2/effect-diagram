@@ -29,6 +29,7 @@ export {
   Pressed,
   Restyled,
   Scrolled,
+  Span,
   Typed,
   UnknownFact,
   UnknownPart,

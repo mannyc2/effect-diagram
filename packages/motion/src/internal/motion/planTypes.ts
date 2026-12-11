@@ -28,6 +28,10 @@ export interface Rows<S, R> {
   readonly body: Array<Segment<S, R>>
   readonly layers: Map<Focus<S>, Array<Segment<S, R>>>
   readonly raws: Array<Raw>
+  /** Each body move as placed: its fact, when it leaves and when it lands. */
+  readonly spans: Array<
+    { readonly fact: number; readonly id: string | undefined; readonly start: number; readonly end: number }
+  >
   readonly keys: Array<Placed<S>>
   readonly problems: Array<Problem.Problem>
   readonly states: Array<S>

@@ -78,6 +78,11 @@
       "types": "./dist/Stage.d.ts",
       "default": "./dist/Stage.js"
     },
+    "./View": {
+      "@effect-diagram/source": "./src/View.ts",
+      "types": "./dist/View.d.ts",
+      "default": "./dist/View.js"
+    },
     "./internal/*": null
   },
   "files": [

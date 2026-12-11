@@ -57,7 +57,7 @@ import { TestAnimationFrames } from 'effect/ui/html/testing';
 import { TestHost } from 'effect/ui/testing';
 import * as Tool from 'effect/ai/Tool';
 import * as Toolkit from 'effect/ai/Toolkit';
-import type { View } from 'effect/ui';
+import type { View as View_3 } from 'effect/ui';
 import { YieldableError } from 'effect/Cause';
 
 // @public
@@ -582,7 +582,7 @@ const BoardView: <M, Msg>(h: Html.H<Msg>, board: Board_4.Board<M>, options?: {
     readonly cards?: BoardFeature<"Cards"> | undefined;
     readonly copy?: BoardFeature<"Copy"> | undefined;
     readonly key?: string | undefined;
-}) => View.Content<Msg>;
+}) => View_3.Content<Msg>;
 
 // @public
 const bool: Schema.optionalKey<Schema.Boolean>;
@@ -831,6 +831,19 @@ type Call = {
 };
 
 // @public
+const camera_2: typeof Views.camera;
+
+// @public
+interface CameraOptions<R = never> extends Framing {
+    readonly lag?: Duration.Input | undefined;
+    readonly opening?: Array_2.NonEmptyReadonlyArray<string> | View_2 | undefined;
+    readonly scroll?: Line<number, R> | undefined;
+    readonly shake?: Shake | undefined;
+    readonly smooth?: Duration.Input | undefined;
+    readonly watching?: ReadonlyArray<Cast<R>> | undefined;
+}
+
+// @public
 const cameraText: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
@@ -890,7 +903,7 @@ type Card = typeof Card.Type;
 const Cardinality: Schema.Literals<readonly ["only-one", "zero-or-one", "zero-or-more", "one-or-more", "parent"]>;
 
 // @public
-const cards: (card: <A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) => BoardFeature<"Cards">;
+const cards: (card: <A>(part: string, h: Html.H<A>) => View_3.Content<A> | undefined) => BoardFeature<"Cards">;
 
 // @public
 const carry: (look: Look_2.Override | undefined, line: (r: Look_2.Rule) => string | undefined) => {
@@ -920,6 +933,7 @@ interface Cast<R = never> {
     readonly contacts: ReadonlyArray<Contact>;
     // (undocumented)
     readonly duration: Duration.Duration;
+    readonly fixed?: boolean | undefined;
     // (undocumented)
     readonly moments: ReadonlyArray<Moment>;
     // (undocumented)
@@ -927,6 +941,7 @@ interface Cast<R = never> {
     readonly point: (time: number, name: string) => Effect.Effect<Option_2.Option<Point_3>, never, R>;
     readonly rate?: Rational.Rational | undefined;
     readonly scene: (time: number) => Effect.Effect<Scene_4.Scene, never, R>;
+    readonly spans: ReadonlyArray<Span_2>;
 }
 
 // @public
@@ -1570,6 +1585,9 @@ const corpus: <M>(codec: Mermaid_2.Codec<M>, examples: ReadonlyArray<{
 const counted: (n: number, one: string, many: string) => string;
 
 // @public
+const crop_2: typeof Views.crop;
+
+// @public
 const crosses: (input: Seg, input2: Box_8) => boolean;
 
 // @public
@@ -2023,7 +2041,7 @@ const DiagramView: <Msg>(h: Html.H<Msg>, scene: Scene_4.Scene, options?: {
     readonly label?: string | undefined;
     readonly scheme?: Look_2.Scheme | undefined;
     readonly state?: ReadonlyMap<string, string> | undefined;
-}) => View.Content<Msg>;
+}) => View_3.Content<Msg>;
 
 // @public
 const diff: <M, E>(diagram: Part_2.Cataloged<M, E>) => (before: M, after: M) => Patch_4;
@@ -3252,6 +3270,9 @@ const every: (from: number, to: number, unit: Unit, step: number, limit?: number
 const expected: <S>(cx: Pick<Grammar_2.Context<S>, "fail">, what: string) => undefined;
 
 // @public
+const extent: (scene: Scene_3) => Box_2;
+
+// @public
 const Fact: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"Arrived", {
     readonly on: Schema.String;
     readonly near: Schema.optionalKey<Schema.String>;
@@ -3309,6 +3330,25 @@ const Fact: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"Arrived"
 
 // @public (undocumented)
 type Fact = typeof Fact.Type;
+
+// @public
+const Fact_2: Schema.toTaggedUnion<"_tag", readonly [Schema.TaggedStruct<"LookedAt", {
+    readonly at: Schema.Union<readonly [Schema.Literals<readonly ["action", "page"]>, Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+        readonly x: Schema.Finite;
+        readonly y: Schema.Finite;
+        readonly width: Schema.Finite;
+        readonly height: Schema.Finite;
+    }>]>;
+    readonly by: Schema.optionalKey<Schema.String>;
+    readonly id: Schema.optionalKey<Schema.String>;
+}>, Schema.TaggedStruct<"Followed", {
+    readonly part: Schema.String;
+    readonly by: Schema.optionalKey<Schema.String>;
+    readonly id: Schema.optionalKey<Schema.String>;
+}>]>;
+
+// @public (undocumented)
+type Fact_2 = typeof Fact_2.Type;
 
 // @public
 interface FailOptions {
@@ -3370,7 +3410,7 @@ const Figure: <M, E, Msg>(h: Html.H<Msg>, diagram: Diagram_2.Diagram<M, E>, mode
     readonly scheme?: Look_2.Scheme | undefined;
     readonly reduced?: boolean | undefined;
     readonly key?: string | undefined;
-}) => View.Content<Msg>;
+}) => View_3.Content<Msg>;
 
 // @public
 type FillDef = {
@@ -3418,7 +3458,7 @@ declare namespace Film {
 
 // @public
 interface Film_2<R = never> extends Pipeable.Pipeable {
-    readonly camera: Option_2.Option<(time: number) => Effect.Effect<Scene_4.Matrix, never, R>>;
+    readonly camera: Option_2.Option<(time: number, scroll: number) => Effect.Effect<Scene_4.Matrix, never, R>>;
     readonly cast: ReadonlyArray<Cast<R>>;
     readonly cues: ReadonlyArray<Cue>;
     // (undocumented)
@@ -3433,7 +3473,7 @@ interface Film_2<R = never> extends Pipeable.Pipeable {
 
 // @public
 interface FilmOptions<R> {
-    readonly camera?: ((time: number) => Effect.Effect<Scene_4.Matrix, never, R>) | undefined;
+    readonly camera?: Line<View_2, R> | ((time: number) => Effect.Effect<Scene_4.Matrix, never, R>) | undefined;
     readonly cast: ReadonlyArray<Cast<R>>;
     // (undocumented)
     readonly height: number;
@@ -3612,6 +3652,16 @@ type Folder = keyof typeof byFolder;
 
 // @public
 const folders: ReadonlyArray<Folder>;
+
+// @public
+const Followed: Schema.TaggedStruct<"Followed", {
+    readonly part: Schema.String;
+    readonly by: Schema.optionalKey<Schema.String>;
+    readonly id: Schema.optionalKey<Schema.String>;
+}>;
+
+// @public (undocumented)
+type Followed = typeof Followed.Type;
 
 // @public
 const Font_2: Schema.Struct<{
@@ -3945,6 +3995,18 @@ const frameScene: (type: string, m: Look_2.Metrics, measure: Text_3.Measure, roo
 interface FramesOptions {
     readonly fps?: number | undefined;
     readonly paced?: boolean | undefined;
+}
+
+// @public
+interface Framing {
+    readonly focus?: Box_6 | undefined;
+    // (undocumented)
+    readonly pace?: Pace | undefined;
+    readonly padding?: number | undefined;
+    readonly zoom?: {
+        readonly min?: number | undefined;
+        readonly max?: number | undefined;
+    } | undefined;
 }
 
 // @public
@@ -4881,9 +4943,9 @@ interface Item {
     // (undocumented)
     readonly width: number;
     // (undocumented)
-    readonly x: Span_2;
+    readonly x: Span_3;
     // (undocumented)
-    readonly y: Span_2;
+    readonly y: Span_3;
 }
 
 // @public
@@ -5340,7 +5402,7 @@ declare namespace kit_Order {
         arrow,
         pieces_2 as pieces,
         namer,
-        solve_2 as solve,
+        solve_4 as solve,
         finish_2 as finish,
         runs,
         unused,
@@ -5641,6 +5703,7 @@ interface Line<S, R = never> extends Pipeable.Pipeable {
     // (undocumented)
     readonly rate: Rational.Rational;
     readonly scene: (time: Duration.Input) => Effect.Effect<Scene_4.Scene, never, R>;
+    readonly spans: ReadonlyArray<Span_2>;
     readonly states: ReadonlyArray<S>;
 }
 
@@ -5896,6 +5959,24 @@ declare namespace Look_5 {
 }
 
 // @public
+const LookedAt: Schema.TaggedStruct<"LookedAt", {
+    readonly at: Schema.Union<readonly [Schema.Literals<readonly ["action", "page"]>, Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+        readonly x: Schema.Finite;
+        readonly y: Schema.Finite;
+        readonly width: Schema.Finite;
+        readonly height: Schema.Finite;
+    }>]>;
+    readonly by: Schema.optionalKey<Schema.String>;
+    readonly id: Schema.optionalKey<Schema.String>;
+}>;
+
+// @public (undocumented)
+type LookedAt = typeof LookedAt.Type;
+
+// @public
+const lookingAt_2: typeof Views.lookingAt;
+
+// @public
 const lossy: (cx: {
     readonly report: Grammar_2.Report;
 }, message: string, at?: string, span?: Problem_2.Span) => void;
@@ -6044,6 +6125,12 @@ type Match = "id" | "part" | "key" | "row" | "near";
 
 // @public
 type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
+
+// @public
+const matrix_2: typeof Views.matrix;
+
+// @public
+const matrixOf_2: (placement: Placement) => Matrix;
 
 // @public (undocumented)
 const MAX_DEPTH = 64;
@@ -7396,6 +7483,14 @@ interface Override_2<M> {
     (generated: Generated<M>, model: M, part: Part_2.Ref): Spec<M>;
 }
 
+// @public
+interface Pace {
+    readonly base?: Duration.Input | undefined;
+    readonly curve?: Motion_4.Curve | undefined;
+    readonly pan?: number | undefined;
+    readonly zoom?: number | undefined;
+}
+
 // @public (undocumented)
 interface Packet extends M.Of<typeof _Model_17> {
 }
@@ -7431,8 +7526,10 @@ class PageClock extends /*#__PURE__*/ PageClock_base {
 // @public
 interface Paint {
     readonly blend?: BlendMode | undefined;
+    readonly cap?: "butt" | "round" | "square" | undefined;
     // (undocumented)
     readonly dash?: ReadonlyArray<number> | undefined;
+    readonly dashOffset?: number | undefined;
     readonly effect?: string | ReadonlyArray<string> | undefined;
     readonly fill?: string | undefined;
     // (undocumented)
@@ -7893,6 +7990,20 @@ interface Placement {
 }
 
 // @public
+const placementOf_2: {
+    (options: Places.PlacementOptions): (drawing: Scene_3) => Placement;
+    (drawing: Scene_3, options: Places.PlacementOptions): Placement;
+};
+
+// @public
+interface PlacementOptions {
+    // (undocumented)
+    readonly at: Placement;
+    // (undocumented)
+    readonly by?: string | undefined;
+}
+
+// @public
 interface PlaceOptions {
     // (undocumented)
     readonly id: string;
@@ -7908,11 +8019,33 @@ const plainFront: (m: Titled, extra?: Record<string, unknown>) => Record<string,
 // @public
 const plan_2: <S, F, R>(script: Script_3<NoInfer<F>>, actor: Actor<S, F, R>, first: S, options?: PlanOptions | undefined) => Effect_2<Line<S, R>, never, R | Stage_2>;
 
-// @public (undocumented)
-const plan_3: (model: Gantt) => Plan;
+// @public
+const plan_4: <R = never>(shots: Script_3<    {
+readonly _tag: "Followed";
+readonly part: string;
+readonly by?: string;
+readonly id?: string;
+} | {
+readonly _tag: "LookedAt";
+readonly at: "action" | "page" | {
+readonly x: number;
+readonly y: number;
+readonly width: number;
+readonly height: number;
+} | readonly [string, ...string[]];
+readonly by?: string;
+readonly id?: string;
+}>, options?: CameraOptions<R> | undefined) => Effect_2<Line<    {
+readonly x: number;
+readonly y: number;
+readonly zoom: number;
+}, never>, never, R | Stage_2>;
 
 // @public (undocumented)
-const plan_4: (m: GitGraph) => Plan_2;
+const plan_5: (model: Gantt) => Plan;
+
+// @public (undocumented)
+const plan_6: (m: GitGraph) => Plan_2;
 
 // @public
 interface PlanOptions {
@@ -8950,7 +9083,7 @@ const Responsive: <Msg>(h: Html.H<Msg>, drawings: ReadonlyArray<{
 }>, options?: {
     readonly label?: string | undefined;
     readonly scheme?: Look_2.Scheme | undefined;
-}) => View.Content<Msg>;
+}) => View_3.Content<Msg>;
 
 // @public
 const responsive: <M, E>(self: Diagram_3<M, E>) => (model: M, options: DrawOptions & {
@@ -9337,7 +9470,9 @@ declare namespace Scene {
     export {
         Placed,
         LintOptions,
+        PlacementOptions,
         PlaceOptions,
+        Spanning,
         BlendMode,
         Blur,
         Box_2 as Box,
@@ -9415,6 +9550,10 @@ declare namespace Scene {
         placeImage,
         move,
         place,
+        placementOf_2 as placementOf,
+        matrixOf_2 as matrixOf,
+        surfaceUnder_2 as surfaceUnder,
+        extent,
         filter
     }
 }
@@ -9462,7 +9601,9 @@ declare namespace Scene_5 {
     export {
         Placed,
         LintOptions,
+        PlacementOptions,
         PlaceOptions,
+        Spanning,
         BlendMode,
         Blur,
         Box_2 as Box,
@@ -9540,6 +9681,10 @@ declare namespace Scene_5 {
         placeImage,
         move,
         place,
+        placementOf_2 as placementOf,
+        matrixOf_2 as matrixOf,
+        surfaceUnder_2 as surfaceUnder,
+        extent,
         filter
     }
 }
@@ -9585,6 +9730,7 @@ declare namespace Script {
         Pressed,
         Restyled,
         Scrolled,
+        Span_2 as Span,
         Typed,
         UnknownFact,
         UnknownPart,
@@ -9640,6 +9786,21 @@ const Scrolled: Schema.TaggedStruct<"Scrolled", {
     readonly to: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
+
+// @public
+const scroller: typeof Scrolls.scroller;
+
+// @public
+interface ScrollerOptions {
+    readonly align?: "start" | "center" | "end" | "nearest" | undefined;
+    readonly margin?: number | undefined;
+    readonly most?: number | undefined;
+    readonly pace?: {
+        readonly base?: Duration.Input | undefined;
+        readonly speed?: number | undefined;
+        readonly curve?: Motion_4.Curve | undefined;
+    } | undefined;
+}
 
 // @public
 const SECOND = 1000;
@@ -9827,6 +9988,15 @@ interface Shadow {
 }
 
 // @public
+interface Shake {
+    readonly amount: number;
+    readonly frequency: number;
+    readonly length: Duration.Input;
+    readonly most?: number | undefined;
+    readonly threshold: number;
+}
+
+// @public
 const Shape: Schema.Struct<{
     readonly box: Schema.Struct<{
         readonly x: Schema.Finite;
@@ -9873,6 +10043,20 @@ type ShapeDef = typeof ShapeDef.Type;
 type Shaping = "size" | "weight" | "font" | "shape" | "icon" | "head" | "tail";
 
 // @public
+const Shot: Schema.Union<readonly [Schema.Literals<readonly ["action", "page"]>, Schema.NonEmptyArray<Schema.String>, Schema.Struct<{
+    readonly x: Schema.Finite;
+    readonly y: Schema.Finite;
+    readonly width: Schema.Finite;
+    readonly height: Schema.Finite;
+}>]>;
+
+// @public (undocumented)
+type Shot = typeof Shot.Type;
+
+// @public
+const shows_2: typeof Views.shows;
+
+// @public
 const Side: Schema.Literals<readonly ["before", "after", "start", "end", "top", "right", "bottom", "left"]>;
 
 // @public (undocumented)
@@ -9891,6 +10075,14 @@ interface Size {
 
 // @public
 interface Size_2 {
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly width: number;
+}
+
+// @public
+interface Size_3 {
     // (undocumented)
     readonly height: number;
     // (undocumented)
@@ -10031,7 +10223,10 @@ const snapshotOf: (parts: Readonly<Record<string, Box_6 | Shape>>, view: Box_6) 
 const solve: (tracks: Tracks, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options_5) => Solved;
 
 // @public
-const solve_2: (tracks: Track_3.Tracks, items: ReadonlyArray<Track_3.Item>, rules: ReadonlyArray<Layout_2.Rule>, options: Track_3.Options & {
+const solve_2: typeof Views.solve;
+
+// @public
+const solve_4: (tracks: Track_3.Tracks, items: ReadonlyArray<Track_3.Item>, rules: ReadonlyArray<Layout_2.Rule>, options: Track_3.Options & {
     readonly type: string;
     readonly at?: (index: number) => number;
 }) => {
@@ -10094,7 +10289,19 @@ const Span: Schema.Struct<{
 type Span = typeof Span.Type;
 
 // @public
-type Span_2 = {
+const Span_2: Schema.Struct<{
+    readonly fact: Schema.Int;
+    readonly id: Schema.optionalKey<Schema.String>;
+    readonly start: Schema.DurationFromMillis;
+    readonly end: Schema.DurationFromMillis;
+    readonly part: Schema.optionalKey<Schema.String>;
+}>;
+
+// @public (undocumented)
+type Span_2 = typeof Span_2.Type;
+
+// @public
+type Span_3 = {
     readonly on: string;
     readonly side?: "center" | "before" | "after" | undefined;
     readonly gap?: number | undefined;
@@ -10103,6 +10310,14 @@ type Span_2 = {
     readonly to: string;
     readonly align?: "start" | "center" | "end" | "stretch" | undefined;
 };
+
+// @public
+interface Spanning {
+    // (undocumented)
+    readonly from: Point;
+    // (undocumented)
+    readonly to: Point;
+}
 
 // @public
 const spans: () => Map<string, {
@@ -10675,6 +10890,20 @@ const surfaces: (scene: Scene_3) => ReadonlyArray<{
     readonly from: Point;
     readonly to: Point;
 }>;
+
+// @public
+const surfaceUnder_2: {
+    (point: Point, options?: {
+        readonly slop?: number | undefined;
+    }): <S extends Places.Spanning>(surfaces: ReadonlyArray<S>) => Option_2.Option<S & {
+        readonly y: number;
+    }>;
+    <S extends Places.Spanning>(surfaces: ReadonlyArray<S>, point: Point, options?: {
+        readonly slop?: number | undefined;
+    }): Option_2.Option<S & {
+        readonly y: number;
+    }>;
+};
 
 declare namespace Svg {
     export {
@@ -11302,6 +11531,9 @@ type Tools = {
 };
 
 // @public
+const top_3 = 0;
+
+// @public
 const tops: (parts: HashMap.HashMap<string, Shape>) => ReadonlyArray<Surface>;
 
 // @public
@@ -11318,7 +11550,7 @@ class ToTerminal extends /*#__PURE__*/ ToTerminal_base {
 
 declare namespace Track {
     export {
-        Span_2 as Span,
+        Span_3 as Span,
         Item,
         Tracks,
         Options_5 as Options,
@@ -11329,7 +11561,7 @@ declare namespace Track {
 
 declare namespace Track_2 {
     export {
-        Span_2 as Span,
+        Span_3 as Span,
         Item,
         Tracks,
         Options_5 as Options,
@@ -11854,7 +12086,7 @@ declare namespace types_flowchart_model {
 declare namespace types_gantt {
     export {
         Gantt as Model_,
-        plan_3 as plan,
+        plan_5 as plan,
         Gantt_2 as Gantt,
         Duration_3 as Duration,
         Section,
@@ -11895,7 +12127,7 @@ declare namespace types_gantt_model {
 declare namespace types_gitgraph {
     export {
         GitGraph as Model_,
-        plan_4 as plan,
+        plan_6 as plan,
         GitGraph_2 as GitGraph,
         Branch,
         Commit,
@@ -13491,6 +13723,41 @@ const VERSION = "0.1.0-beta.0";
 
 // @public
 const video: Frame_4;
+
+declare namespace View {
+    export {
+        Size_3 as Size,
+        Fact_2 as Fact,
+        Followed,
+        LookedAt,
+        Shot,
+        View_2 as View,
+        CameraOptions,
+        Framing,
+        Pace,
+        ScrollerOptions,
+        Shake,
+        solve_2 as solve,
+        crop_2 as crop,
+        matrix_2 as matrix,
+        shows_2 as shows,
+        camera_2 as camera,
+        lookingAt_2 as lookingAt,
+        plan_4 as plan,
+        scroller,
+        top_3 as top
+    }
+}
+
+// @public
+const View_2: Schema.Struct<{
+    readonly x: Schema.Finite;
+    readonly y: Schema.Finite;
+    readonly zoom: Schema.Finite;
+}>;
+
+// @public (undocumented)
+type View_2 = typeof View_2.Type;
 
 // @public (undocumented)
 interface Wardley extends M.Of<typeof _Model_31> {

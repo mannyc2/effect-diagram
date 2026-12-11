@@ -374,6 +374,8 @@ const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
   const family = m._tag === "Text" && m.font.family !== fam && m.font.family !== "" ? m.font.family : undefined
   return ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${paintAttrs(w, p.strokeWidth, f, s)}` +
     attr("stroke-dasharray", p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined) +
+    attr("stroke-dashoffset", p.dashOffset) +
+    attr("stroke-linecap", p.cap) +
     attr("opacity", p.opacity) +
     attr("transform", m.transform && matrix(m.transform)) +
     attr("style", family === undefined ? undefined : `font-family:${String.replace(fontStack(family), /"/g, "'")}`)

@@ -84,6 +84,8 @@ dist/Track.d.ts
 dist/Track.js
 dist/Types.d.ts
 dist/Types.js
+dist/View.d.ts
+dist/View.js
 dist/fonts/geist.d.ts
 dist/fonts/geist.js
 dist/index.d.ts

@@ -22,6 +22,8 @@ dist/ScriptTesting.d.ts
 dist/ScriptTesting.js
 dist/Stage.d.ts
 dist/Stage.js
+dist/View.d.ts
+dist/View.js
 dist/internal/motion/audit.d.ts
 dist/internal/motion/audit.js
 dist/internal/motion/camera.d.ts
@@ -72,6 +74,8 @@ dist/internal/motion/script.d.ts
 dist/internal/motion/script.js
 dist/internal/motion/scriptTypes.d.ts
 dist/internal/motion/scriptTypes.js
+dist/internal/motion/scroll.d.ts
+dist/internal/motion/scroll.js
 dist/internal/motion/spring.d.ts
 dist/internal/motion/spring.js
 dist/internal/motion/stageTypes.d.ts
@@ -84,4 +88,8 @@ dist/internal/motion/track.d.ts
 dist/internal/motion/track.js
 dist/internal/motion/tween.d.ts
 dist/internal/motion/tween.js
+dist/internal/motion/view.d.ts
+dist/internal/motion/view.js
+dist/internal/motion/viewTypes.d.ts
+dist/internal/motion/viewTypes.js
 package.json

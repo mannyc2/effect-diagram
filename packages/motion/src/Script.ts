@@ -10,8 +10,11 @@
  * @stability unstable
  */
 import * as Scripts from "./internal/motion/script.ts"
+import * as Lives from "./internal/motion/scriptLive.ts"
 
 export type { PlanOptions } from "./internal/motion/plan.ts"
+export { LiveError } from "./internal/motion/scriptLive.ts"
+export type { Live } from "./internal/motion/scriptLive.ts"
 export {
   Arrived,
   Contact,
@@ -107,3 +110,19 @@ export const problemCount = Scripts.problemCount
  * @stability unstable
  */
 export const planTime = Scripts.planTime
+
+/**
+ * A line that grows while it plays, for facts learned as they come: each told fact appended, planned with those told
+ * in the same frame, and its `tell` done when its own moment is drawn. A fact told before its move would leave plays as
+ * a film of the same facts would; one told late, taken back or met by a new reading of the stage is planned again
+ * from the next frame's state, its velocity kept. Frames are paced on the `Clock`, and each contact due on one goes
+ * to `Host.Input` when the host takes input.
+ * @stability unstable
+ */
+export const live = Lives.live
+
+/**
+ * How long a live line takes to draw a told fact's moment: a `Metric.timer`.
+ * @stability unstable
+ */
+export const tellTime = Lives.tellTime

@@ -6,6 +6,7 @@
 
 import * as Arbitrary from 'effect/Arbitrary';
 import * as Array_2 from 'effect/Array';
+import * as Cause from 'effect/Cause';
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner';
 import * as CliError from 'effect/cli/CliError';
 import { Codec as Codec_2 } from 'effect/Schema';
@@ -49,10 +50,11 @@ import * as RpcGroup from 'effect/rpc/RpcGroup';
 import * as Schema from 'effect/Schema';
 import type * as SchemaAST from 'effect/SchemaAST';
 import type * as Scope from 'effect/Scope';
+import { Scope as Scope_2 } from 'effect/Scope';
 import * as Skill from 'effect/ai/Skill';
 import type * as Stdio from 'effect/Stdio';
 import * as Stream from 'effect/Stream';
-import type * as SubscriptionRef from 'effect/SubscriptionRef';
+import * as SubscriptionRef from 'effect/SubscriptionRef';
 import { TestAnimationFrames } from 'effect/ui/html/testing';
 import { TestHost } from 'effect/ui/testing';
 import * as Tool from 'effect/ai/Tool';
@@ -971,7 +973,7 @@ interface Cataloged<M, E = M> extends Schema.Codec<M, E> {
 }
 
 // @public (undocumented)
-const Cause: Schema.Struct<{
+const Cause_2: Schema.Struct<{
     id: Schema.String;
     label: Schema.optionalKey<Schema.String>;
     parent: Schema.optionalKey<Schema.String>;
@@ -5804,11 +5806,27 @@ interface LintOptions {
 }
 
 // @public
+interface Live<S, F> {
+    readonly current: SubscriptionRef.SubscriptionRef<S>;
+    readonly frames: Stream.Stream<S>;
+    readonly moments: Stream.Stream<Moment>;
+    readonly problems: Stream.Stream<Problem_2.Problem>;
+    readonly tell: (fact: F) => Effect.Effect<Moment, LiveError>;
+}
+
+// @public
 const live: (first?: ReadonlyArray<Step>, options?: {
     readonly fps?: number | undefined;
     readonly frame?: TimelineOptions["frame"];
     readonly reveal?: Preset_2 | undefined;
 }) => Effect.Effect<LiveTimeline>;
+
+// @public
+const live_2: <S, F, R>(actor: Actor<S, F, R>, first: S) => Effect_2<Lives.Live<S, F>, never, R | Scope_2 | Stage_2>;
+
+// @public
+class LiveError extends /*#__PURE__*/ LiveError_base {
+}
 
 // @public
 type LiveEvent = {
@@ -9714,6 +9732,8 @@ class Screen_2 extends /*#__PURE__*/ Screen_base {
 declare namespace Script {
     export {
         PlanOptions,
+        LiveError,
+        Live,
         Arrived,
         Contact,
         ContactFact,
@@ -9759,7 +9779,9 @@ declare namespace Script {
         decode_2 as decode,
         plan_2 as plan,
         problemCount_2 as problemCount,
-        planTime_2 as planTime
+        planTime_2 as planTime,
+        live_2 as live,
+        tellTime_2 as tellTime
     }
 }
 
@@ -11065,6 +11087,9 @@ const Task_2: Schema.Struct<{
 type Task_2 = typeof Task_2.Type;
 
 // @public
+const tellTime_2: Histogram<Duration_2>;
+
+// @public
 type Test = {
     readonly is: Schema.Json;
 } | {
@@ -12198,7 +12223,7 @@ declare namespace types_ishikawa {
     export {
         Ishikawa as Model_,
         Ishikawa_2 as Ishikawa,
-        Cause,
+        Cause_2 as Cause,
         Model_13 as Model
     }
 }
@@ -12222,7 +12247,7 @@ declare namespace types_ishikawa_mermaid {
 
 declare namespace types_ishikawa_model {
     export {
-        Cause,
+        Cause_2 as Cause,
         Ishikawa,
         Model_13 as Model
     }

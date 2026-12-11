@@ -6,6 +6,7 @@
 
 import * as Arbitrary from 'effect/Arbitrary';
 import * as Array_2 from 'effect/Array';
+import * as Cause from 'effect/Cause';
 import * as Context from 'effect/Context';
 import * as Duration from 'effect/Duration';
 import { Duration as Duration_2 } from 'effect/Duration';
@@ -24,13 +25,15 @@ import * as Optic from 'effect/Optic';
 import * as Option_2 from 'effect/Option';
 import { ParentSpan } from 'effect/Tracer';
 import type * as Pipeable from 'effect/Pipeable';
-import type * as Problem from '@effect-diagram/doc/Problem';
+import * as Problem from '@effect-diagram/doc/Problem';
 import * as Rational from 'effect/Rational';
 import type * as Reducer from 'effect/Reducer';
 import * as Result from 'effect/Result';
 import * as Scene from '@effect-diagram/scene/Scene';
 import * as Schema from 'effect/Schema';
+import { Scope } from 'effect/Scope';
 import * as Stream from 'effect/Stream';
+import * as SubscriptionRef from 'effect/SubscriptionRef';
 import { YieldableError } from 'effect/Cause';
 
 // @public
@@ -757,11 +760,27 @@ interface Line<S, R = never> extends Pipeable.Pipeable {
 }
 
 // @public
+interface Live<S, F> {
+    readonly current: SubscriptionRef.SubscriptionRef<S>;
+    readonly frames: Stream.Stream<S>;
+    readonly moments: Stream.Stream<Moment>;
+    readonly problems: Stream.Stream<Problem.Problem>;
+    readonly tell: (fact: F) => Effect.Effect<Moment, LiveError>;
+}
+
+// @public
 const live: (first?: ReadonlyArray<Step>, options?: {
     readonly fps?: number | undefined;
     readonly frame?: TimelineOptions["frame"];
     readonly reveal?: Preset | undefined;
 }) => Effect.Effect<LiveTimeline>;
+
+// @public
+const live_2: <S, F, R>(actor: Actor<S, F, R>, first: S) => Effect_2<Lives.Live<S, F>, never, R | Scope | Stage_2>;
+
+// @public
+class LiveError extends /*#__PURE__*/ LiveError_base {
+}
 
 // @public
 type LiveEvent = {
@@ -1267,6 +1286,8 @@ class Screen_2 extends /*#__PURE__*/ Screen_base {
 declare namespace Script {
     export {
         PlanOptions,
+        LiveError,
+        Live,
         Arrived,
         Contact,
         ContactFact,
@@ -1312,7 +1333,9 @@ declare namespace Script {
         decode_2 as decode,
         plan_2 as plan,
         problemCount_2 as problemCount,
-        planTime_2 as planTime
+        planTime_2 as planTime,
+        live_2 as live,
+        tellTime_2 as tellTime
     }
 }
 
@@ -1692,6 +1715,9 @@ const Surface: Schema.Struct<{
 
 // @public (undocumented)
 type Surface = typeof Surface.Type;
+
+// @public
+const tellTime_2: Histogram<Duration_2>;
 
 // @public (undocumented)
 interface Timeline {

@@ -443,9 +443,9 @@ const holdUntil = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, R
   }
 })
 
-/** The rows a plan fills, empty. */
-export const rows = <S, R>(first: S): Rows<S, R> => ({
-  body: [{ _tag: "Hold", start: -Infinity, end: Infinity, state: first, rest: 0 }],
+/** The rows a plan fills, empty: the actor holding `first`, idle on it unless it is already moving (`moving`). */
+export const rows = <S, R>(first: S, moving = false): Rows<S, R> => ({
+  body: [{ _tag: "Hold", start: -Infinity, end: Infinity, state: first, rest: moving ? undefined : 0 }],
   layers: new Map(),
   raws: [],
   spans: [],
@@ -454,24 +454,29 @@ export const rows = <S, R>(first: S): Rows<S, R> => ({
   states: []
 })
 
-/** Folds the script into rows: every fact planned in order against one reading of the stage. */
-export const fold = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
+/** Where a plan starts when the actor is already moving: the state drawn then, and its velocity (a live replan). */
+export interface Start<S> {
+  readonly at: S
+  readonly velocity: S
+}
+
+/** A plan with no facts yet: the stage read once, the actor in `first`, standing where `start` says when it moves. */
+export const begin = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   actor: Actor<S, F, R>,
-  entries: ReadonlyArray<Entry<F>>,
   first: S,
   line: number,
-  options: PlanOptions | undefined
+  start?: Start<S>
 ) {
   const rate = yield* FrameRate
   const stage = yield* Stage
   const snapshot = yield* stage.now
   const fixed = Stage.of({ now: Effect.succeed(snapshot), changes: Stream.make(snapshot) })
   const mixer = Mixes.fromSchema(actor.state)
-  const isFact = Schema.is(actor.facts)
+  const at = start?.at ?? first
   const st: State<S, R> = {
     name: actor.name,
     idle: actor.idle,
-    rows: rows<S, R>(first),
+    rows: rows<S, R>(at, start !== undefined),
     mixer,
     same: Schema.toEquivalence(actor.state),
     join: Mixes.join(mixer),
@@ -482,14 +487,27 @@ export const fold = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
     seam: Effect.provideService(Stage, fixed),
     snapshot,
     state: first,
-    at: first,
-    velocity: Mixes.still(mixer, first),
+    at,
+    velocity: start?.velocity ?? Mixes.still(mixer, first),
     free: 0,
     lastEnd: 0,
     lastPin: -Infinity
   }
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i]
+  return st
+})
+
+/** Plans entries onto a plan, in order: each fact numbered `offset` on from the ones planned before it. */
+export const foldEntries = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
+  st: State<S, R>,
+  actor: Actor<S, F, R>,
+  entries: ReadonlyArray<Entry<F>>,
+  offset: number,
+  options: PlanOptions | undefined
+) {
+  const isFact = Schema.is(actor.facts)
+  for (let k = 0; k < entries.length; k++) {
+    const entry = entries[k]
+    const i = k + offset
     if (entry === undefined) continue
     const raw: unknown = entry.fact
     if (!isFact(raw)) {
@@ -504,3 +522,12 @@ export const fold = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   }
   return st
 })
+
+/** Folds the script into rows: every fact planned in order against one reading of the stage. */
+export const fold = <S, F, R>(
+  actor: Actor<S, F, R>,
+  entries: ReadonlyArray<Entry<F>>,
+  first: S,
+  line: number,
+  options: PlanOptions | undefined
+) => Effect.flatMap(begin(actor, first, line), (st) => foldEntries(st, actor, entries, 0, options))

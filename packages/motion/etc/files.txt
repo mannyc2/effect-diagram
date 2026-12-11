@@ -72,6 +72,8 @@ dist/internal/motion/presets.d.ts
 dist/internal/motion/presets.js
 dist/internal/motion/script.d.ts
 dist/internal/motion/script.js
+dist/internal/motion/scriptLive.d.ts
+dist/internal/motion/scriptLive.js
 dist/internal/motion/scriptTypes.d.ts
 dist/internal/motion/scriptTypes.js
 dist/internal/motion/scroll.d.ts

@@ -16,6 +16,7 @@ const ROWS: ReadonlyArray<readonly [code: `script/${string}`, summary: string]> 
   ["script/invalid-state", "The fact makes a state that doesn't hold (a patch the actor's Schema refuses): the fact doesn't happen."],
   ["script/pin-order", "A fact is pinned to a time before the fact before it: its time is dropped, and it follows that fact instead."],
   ["script/no-room", "The move can't fit before the time its fact pins: its moment lands late, by `expected.late` ms. Give it more room, or pin another of its moments (`expected.keys`)."],
+  ["script/late", "A live fact told `within` a time can't land by then: its moment lands late, by `expected.late` ms, and a host waiting on it (a presenter's lead) sends its input first. Tell it sooner, or give it longer."],
   ["script/unknown-moment", "The moment the actor pins a fact by isn't one its move has: the move's end is pinned instead."],
   ["script/input", "A live line's host failed to perform a contact or a held part's move, for the reason given: the line plays on without it."]
 ]

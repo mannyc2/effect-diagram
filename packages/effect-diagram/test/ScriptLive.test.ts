@@ -4,6 +4,7 @@
  * taken back, its `tell` interrupted mid-move, is planned again from the frame drawn next, which is the film's own.
  */
 import { expect, layer } from "@effect/vitest"
+import * as Problem from "effect-diagram/Problem"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
 import * as Arbitrary from "effect/Arbitrary"
@@ -12,6 +13,7 @@ import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
@@ -128,5 +130,88 @@ layer(Stage.layerOf(stage))("Script.live", (it) => {
       })).toBe(true)
       const end = yield* SubscriptionRef.get(live.current)
       expect([end.x, end.y]).toEqual([300, 200])
+    })))
+
+  /** The codes of the Problems a live line finds, as they come. */
+  const problemsOf = <S>(live: Script.Live<S, Script.Fact>) =>
+    Effect.gen(function*() {
+      const seen = yield* Ref.make<ReadonlyArray<Problem.Problem>>([])
+      yield* Effect.forkChild(Stream.runForEach(live.problems, (p) => Ref.update(seen, Array.append(p))))
+      yield* Effect.yieldNow
+      return seen
+    })
+
+  // The press: a windup of 160 ms (80 at least), then the contact in 90 (60 at least): 250 ms, or 140 squeezed.
+  const press = Script.Pressed.make({ part: "copy" })
+
+  it.effect("a fact told within more than its move takes lands as soon as it can, as one told without", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const [free, due] = [yield* Script.live(dot, rest), yield* Script.live(dot, rest)]
+      const [a, b] = [
+        yield* Effect.forkChild(free.tell(press)),
+        yield* Effect.forkChild(due.tell(press, { within: 1000 }))
+      ]
+      yield* TestClock.adjust(2000)
+      const [x, y] = [yield* Fiber.join(a), yield* Fiber.join(b)]
+      expect(y.frame).toBe(x.frame)
+      expect(Duration.toMillis(y.time)).toBeCloseTo(250, 6)
+    })))
+
+  it.effect("a fact told within less gives its keys and lands on the last frame by then", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const live = yield* Script.live(dot, rest)
+      const seen = yield* problemsOf(live)
+      const pressed = yield* Effect.forkChild(live.tell(press, { within: 180 }))
+      yield* TestClock.adjust(2000)
+      const moment = yield* Fiber.join(pressed)
+      expect(moment.name).toBe("contact")
+      expect(moment.frame).toBe(10)
+      expect(Duration.toMillis(moment.time)).toBeCloseTo(frameTime(10), 6)
+      expect(yield* Ref.get(seen)).toEqual([])
+    })))
+
+  it.effect("a fact that can't make its deadline is script/late at the fact, and still lands", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const live = yield* Script.live(dot, rest)
+      const seen = yield* problemsOf(live)
+      const pressed = yield* Effect.forkChild(live.tell(press, { within: 100 }))
+      yield* TestClock.adjust(2000)
+      const moment = yield* Fiber.join(pressed)
+      expect(Duration.toMillis(moment.time)).toBeCloseTo(140, 6)
+      const problems = yield* Ref.get(seen)
+      expect(Array.map(problems, (p) => [p.code, p.at, p.expected])).toEqual([
+        ["script/late", "/0", { late: 40, keys: ["windup", "contact"] }]
+      ])
+    })))
+
+  it.effect("a fact told within a time is its manner's room: what a quicker move is chosen by", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const rooms = yield* Ref.make<ReadonlyArray<number>>([])
+      const seeing: Script.Actor<State> = {
+        ...dot,
+        manner: (from, to, room) =>
+          Effect.andThen(Ref.update(rooms, Array.append(Duration.toMillis(room.length))), dot.manner(from, to, room))
+      }
+      const live = yield* Script.live(seeing, rest)
+      yield* Effect.forkChild(live.tell(press, { within: 400 }))
+      yield* TestClock.adjust(1000)
+      yield* Effect.forkChild(live.tell(press))
+      yield* TestClock.adjust(1000)
+      expect(yield* Ref.get(rooms)).toEqual([400, Infinity])
+    })))
+
+  it.effect("a fact told on a part the stage has only just gained is planned on the new reading", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const ref = yield* SubscriptionRef.make(stage)
+      // A stage whose change comes late, or not at all: what it reads now is what the told fact is planned on.
+      const growing = Stage.Stage.of({ now: SubscriptionRef.get(ref), changes: Stream.never })
+      const live = yield* Script.live(dot, rest).pipe(Effect.provideService(Stage.Stage, growing))
+      const save = { x: 700, y: 300, width: 80, height: 30 }
+      yield* SubscriptionRef.update(ref, (s) => ({ ...s, parts: HashMap.set(s.parts, "button:Save", { box: save }) }))
+      const arrived = yield* Effect.forkChild(live.tell(Script.Arrived.make({ on: "button:Save" })))
+      yield* TestClock.adjust(3000)
+      expect((yield* Fiber.join(arrived)).name).toBe("touchdown")
+      const end = yield* SubscriptionRef.get(live.current)
+      expect([end.x, end.y]).toEqual([740, 300])
     })))
 })

@@ -50,6 +50,15 @@ const shrink = (spans: ReadonlyArray<Span>, upTo: number, need: number): { lengt
   return { lengths, left: Math.max(0, left) }
 }
 
+/** How long a move takes, at its natural lengths, from its start to the moment at key `upTo` (0 for its start). */
+export const leadIn = (spans: ReadonlyArray<Span>, upTo: number): number => {
+  let before = 0
+  for (let j = 0; j <= upTo && j < spans.length; j++) {
+    before += (spans[j]?.natural ?? 0) + (j < upTo ? (spans[j]?.freeze ?? 0) : 0)
+  }
+  return before
+}
+
 /**
  * Fits a move whose free time is `free` so the moment at key `upTo` (−1 for its start) lands on `target`; with no
  * target it starts at `free`.
@@ -58,10 +67,7 @@ export const fit = (spans: ReadonlyArray<Span>, upTo: number, free: number, targ
   const naturals = Array.map(spans, (s) => s.natural)
   if (target === undefined) return { start: free, lengths: naturals, late: 0 }
   if (upTo < 0) return { start: Math.max(free, target), lengths: naturals, late: Math.max(0, free - target) }
-  let before = 0
-  for (let j = 0; j <= upTo && j < spans.length; j++) {
-    before += (spans[j]?.natural ?? 0) + (j < upTo ? (spans[j]?.freeze ?? 0) : 0)
-  }
+  const before = leadIn(spans, upTo)
   if (free + before <= target) return { start: target - before, lengths: naturals, late: 0 }
   const { lengths, left } = shrink(spans, upTo, free + before - target)
   return { start: free, lengths, late: left }

@@ -14,8 +14,8 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { fit, type Span } from "./fit.ts"
-import { frameLength, onNanos, snap } from "./frames.ts"
+import { fit, leadIn, type Span } from "./fit.ts"
+import { frameAt, frameLength, frameMillis, onNanos, snap } from "./frames.ts"
 import * as Manners from "./manner.ts"
 import * as Mixes from "./mix.ts"
 import type { Mixer } from "./mixTypes.ts"
@@ -228,32 +228,52 @@ const saidOf = <S, R, F>(st: State<S, R>, entry: Entry<F>, i: number, options: P
   return undefined
 }
 
-/** Where a fact's moment is pinned, and its time snapped to the first frame at or after it. */
+/**
+ * Where a fact's moment is pinned, and its time snapped to the first frame at or after it; or, for a fact due by a
+ * deadline its move can't make as soon as it can, the deadline, on the last frame by then (`due`).
+ */
 interface Pin {
   readonly index: number
   readonly target: number | undefined
+  readonly due: boolean
   readonly fact: number
   readonly id: string | undefined
 }
 
+/** An entry as a plan takes it: a live fact may be due by a deadline, in ms on the plan's time. */
+export interface Planned<F> extends Entry<F> {
+  readonly deadline?: number | undefined
+}
+
+/** The keys of a body move as `fit` takes them. */
+const spansOf = <S, R>(st: State<S, R>, move: Move<S, R>): Array<Span> =>
+  Array.map(move.keys, (k) => ({
+    natural: Duration.toMillis(k.length.natural),
+    min: Duration.toMillis(k.length.min),
+    freeze: k.freeze * st.frame
+  }))
+
+/**
+ * Where a fact due by `deadline` is pinned: nowhere when its body's moment lands by then as soon as it can, and else on
+ * the deadline, its keys to give. A move that leaves the body still lands as soon as it can.
+ */
+const dueBy = <S, R>(st: State<S, R>, move: Move<S, R>, index: number, free: number, deadline: number) =>
+  Moves.isStill(move) || free + leadIn(spansOf(st, move), index) <= deadline ? undefined : deadline
+
 /** Fits a body move to its pin and places it; where it ends. */
 const placeBody = /*#__PURE__*/ Effect.fnUntraced(
   function*<S, R>(st: State<S, R>, move: Move<S, R>, pin: Pin, free: number) {
-    const spans: Array<Span> = Array.map(move.keys, (k) => ({
-      natural: Duration.toMillis(k.length.natural),
-      min: Duration.toMillis(k.length.min),
-      freeze: k.freeze * st.frame
-    }))
-    const fitted = fit(spans, pin.index, free, pin.target)
+    const fitted = fit(spansOf(st, move), pin.index, free, pin.target)
     if (fitted.late > 0.5) {
-      const could = Array.getSomes(Array.map(move.keys, (k) => k.name))
+      const [late, keys] = [Math.round(fitted.late), Array.getSomes(Array.map(move.keys, (k) => k.name))]
       st.rows.problems.push(
-        Problem.make(
-          "script/no-room",
-          `/${pin.fact}`,
-          `The moment lands ${Math.round(fitted.late)} ms late: the move can't fit.`,
-          { expected: { late: Math.round(fitted.late), keys: could } }
-        )
+        pin.due
+          ? Problem.make("script/late", `/${pin.fact}`, `The moment lands ${late} ms after its deadline.`, {
+            expected: { late, keys }
+          })
+          : Problem.make("script/no-room", `/${pin.fact}`, `The moment lands ${late} ms late: the move can't fit.`, {
+            expected: { late, keys }
+          })
       )
     }
     yield* holdUntil(st, onNanos(fitted.start))
@@ -393,7 +413,7 @@ const placeLayers = /*#__PURE__*/ Effect.fnUntraced(
 const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   st: State<S, R>,
   actor: Actor<S, F, R>,
-  entry: Entry<F>,
+  entry: Planned<F>,
   i: number,
   options: PlanOptions | undefined
 ) {
@@ -404,10 +424,18 @@ const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   if (Option.isNone(updated)) return st.rows.states.push(st.state)
   const next = updated.value
   st.rows.states.push(next)
-  const target = said === undefined ? undefined : snap(st.rate, said)
+  const pinned = said === undefined ? undefined : snap(st.rate, said)
+  // A fact due by a deadline, and no time of its own: its moment on the last frame by then, at the latest. A deadline
+  // already gone stays where it was, so how late it lands is told from it.
+  const deadline = said !== undefined || entry.deadline === undefined
+    ? undefined
+    : entry.deadline > 0
+    ? frameMillis(st.rate, frameAt(st.rate, entry.deadline))
+    : entry.deadline
   const free = Math.max(st.free, said === undefined ? st.lastEnd + st.hold : -Infinity)
+  const by = pinned ?? deadline
   const room = {
-    length: target === undefined ? Duration.infinity : Duration.millis(Math.max(0, target - free)),
+    length: by === undefined ? Duration.infinity : Duration.millis(Math.max(0, by - free)),
     by: Option.fromNullishOr(stringField(entry.fact, "by"))
   }
   const { move, fell } = yield* moveFor(st, actor, next, room, at)
@@ -420,7 +448,9 @@ const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
       Problem.make("script/unknown-moment", at, `The move has no moment "${name}"; its end is pinned.`)
     )
   }
-  const pin: Pin = { index: found.index, target, fact: i, id: stringField(entry.fact, "id") }
+  const target = pinned ?? (deadline === undefined ? undefined : dueBy(st, move, found.index, free, deadline))
+  const due = pinned === undefined && target !== undefined
+  const pin: Pin = { index: found.index, target, due, fact: i, id: stringField(entry.fact, "id") }
   const end = !Moves.isStill(move)
     ? yield* placeBody(st, move, pin, free)
     : st.same(Moves.bodyEnd(move), st.at)
@@ -510,7 +540,7 @@ export const begin = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
 export const foldEntries = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   st: State<S, R>,
   actor: Actor<S, F, R>,
-  entries: ReadonlyArray<Entry<F>>,
+  entries: ReadonlyArray<Planned<F>>,
   offset: number,
   options: PlanOptions | undefined
 ) {

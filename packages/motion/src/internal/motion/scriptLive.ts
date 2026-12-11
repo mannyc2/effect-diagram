@@ -33,9 +33,9 @@ import { Input } from "./hostTypes.ts"
 import * as Lines from "./line.ts"
 import * as Mixes from "./mix.ts"
 import type { Mixer } from "./mixTypes.ts"
-import { begin, foldEntries } from "./plan.ts"
+import { begin, foldEntries, type Planned } from "./plan.ts"
 import type { State as Plan } from "./planTypes.ts"
-import { type Actor, type Contact, type Entry, FrameRate, type Line, type Moment } from "./scriptTypes.ts"
+import { type Actor, type Contact, FrameRate, type Line, type Moment } from "./scriptTypes.ts"
 import { Snapshot, Stage } from "./stageTypes.ts"
 
 /** A told fact that won't be drawn: the line closed, its stage failed, or the fact can't happen. */
@@ -51,9 +51,9 @@ export class LiveError extends /*#__PURE__*/ Schema.TaggedError<LiveError>()("Li
 export interface Live<S, F> {
   /**
    * Appends a fact, and completes with its own moment (the one its time would pin) when that moment is drawn. Taken
-   * back when it is interrupted before then.
+   * back when it is interrupted before then: to stop waiting and keep the fact, wait on a fork of it.
    */
-  readonly tell: (fact: F) => Effect.Effect<Moment, LiveError>
+  readonly tell: (fact: F, options?: TellOptions) => Effect.Effect<Moment, LiveError>
   /** The state on each frame drawn from when it is read, paced on the `Clock`. */
   readonly frames: Stream.Stream<S>
   /** The state drawn last. */
@@ -62,6 +62,19 @@ export interface Live<S, F> {
   readonly moments: Stream.Stream<Moment>
   /** Each Problem a plan finds, once, at its fact's place in that plan. */
   readonly problems: Stream.Stream<Problem.Problem>
+}
+
+/**
+ * How a fact is told to a live line.
+ * @stability unstable
+ */
+export interface TellOptions {
+  /**
+   * How long from the tell its own moment may take at most: a host's input waiting on it, as a presenter's lead does.
+   * Its manner is told the room, its keys give to fit, and a move that still can't make it lands late, `script/late`
+   * at the fact. As soon as it can when not given.
+   */
+  readonly within?: Duration.Input | undefined
 }
 
 /** How long a told fact takes to be drawn. */
@@ -73,6 +86,8 @@ interface Told<F> {
   readonly id: number
   readonly fact: F
   readonly done: Deferred.Deferred<Moment, LiveError>
+  /** When its moment is due by, in ms on the live line's time; none when it may come as soon as it can. */
+  readonly due: number | undefined
 }
 
 type Message<F> =
@@ -101,7 +116,11 @@ interface Playing<S, F, R> {
   readonly problems: number
 }
 
-const entryOf = <F>(told: Told<F>): Entry<F> => ({ fact: told.fact })
+/** A told fact as a plan whose time 0 is on live frame `base` takes it: its deadline on the plan's time. */
+const entryOf = (rate: Rational.Rational, base: number) => <F>(told: Told<F>): Planned<F> => ({
+  fact: told.fact,
+  deadline: told.due === undefined ? undefined : told.due - frameMillis(rate, base)
+})
 
 /** Each told fact's own moment: the one its actor's `align` names, else its move's last. */
 const ownsOf = <S, F, R>(actor: Actor<S, F, R>, line: Line<S, R>, told: ReadonlyArray<Told<F>>) => {
@@ -128,6 +147,7 @@ interface Live0<S, F, R> {
   readonly actor: Actor<S, F, R>
   readonly rate: Rational.Rational
   readonly input: Option.Option<Input["Service"]>
+  readonly stage: Stage["Service"]
   readonly mixer: Mixer<S>
   readonly hash: number
   /** The clock's time at the live line's frame 0. */
@@ -274,8 +294,9 @@ const again = <S, F, R>(
       onSome: (i) => (i === 0 ? p.first : p.plan.rows.states[i - 1] ?? p.first)
     })
     const plan = yield* begin(lv.actor, from, lv.hash, { at, velocity })
-    yield* foldEntries(plan, lv.actor, Array.map(told, entryOf), 0, undefined)
-    const line = yield* Lines.make(plan, lv.actor, Array.map(told, entryOf), from)
+    const entries = Array.map(told, entryOf(lv.rate, next))
+    yield* foldEntries(plan, lv.actor, entries, 0, undefined)
+    const line = yield* Lines.make(plan, lv.actor, entries, from)
     const fresh: Playing<S, F, R> = {
       plan,
       line,
@@ -302,15 +323,18 @@ const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =
       Effect.gen(function*() {
         const tells = Array.flatMap(batch, (m) => (m._tag === "Tell" ? [m.told] : []))
         const taken = new Set(Array.flatMap(batch, (m) => (m._tag === "Withdraw" ? [m.id] : [])))
-        const restaged = Array.some(batch, (m) => m._tag === "Restage" && !same(m.snapshot, p.plan.snapshot))
+        // A fact told after a new reading of the stage is planned on it, though the reading's change may come later.
+        const read = tells.length === 0 ? Option.none() : Option.some(yield* lv.stage.now)
+        const restaged = Array.some(batch, (m) => m._tag === "Restage" && !same(m.snapshot, p.plan.snapshot)) ||
+          Option.exists(read, (snapshot) => !same(snapshot, p.plan.snapshot))
         const pending = Array.filter(p.told, (k) => !p.settled.has(k.id))
         const back = Array.filter(pending, (k) => taken.has(k.id))
         if (tells.length === 0 && back.length === 0 && !restaged) return [false, p] as const
         const next = Math.max(p.drawn + 1, frameAtOrAfter(lv.rate, now))
         if (!restaged && back.length === 0 && p.plan.lastEnd + p.plan.hold >= frameMillis(lv.rate, next - p.base)) {
-          yield* foldEntries(p.plan, lv.actor, Array.map(tells, entryOf), p.told.length, undefined)
+          yield* foldEntries(p.plan, lv.actor, Array.map(tells, entryOf(lv.rate, p.base)), p.told.length, undefined)
           const told = [...p.told, ...tells]
-          const line = yield* Lines.make(p.plan, lv.actor, Array.map(told, entryOf), p.first)
+          const line = yield* Lines.make(p.plan, lv.actor, Array.map(told, entryOf(lv.rate, p.base)), p.first)
           return [true, yield* settle(lv, { ...p, line, told, owns: ownsOf(lv.actor, line, told) })] as const
         }
         const kept = [...Array.filter(pending, (k) => !taken.has(k.id)), ...tells]
@@ -321,11 +345,18 @@ const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =
   })
 
 /** Tells a live line a fact: queued for the planner, done when its moment is drawn, taken back if interrupted. */
-const tellOf = <F>(start: number, queue: Queue.Queue<Message<F>>, ids: Ref.Ref<number>) => (fact: F) =>
+const tellOf = <F>(start: number, queue: Queue.Queue<Message<F>>, ids: Ref.Ref<number>) =>
+(
+  fact: F,
+  options?: TellOptions
+) =>
   Effect.gen(function*() {
     const [done, id] = [yield* Deferred.make<Moment, LiveError>(), yield* Ref.getAndUpdate(ids, Number.increment)]
     const at = (yield* Clock.currentTimeMillis) - start
-    const offered = yield* Queue.offer(queue, { _tag: "Tell", told: { id, fact, done }, at })
+    const due = options?.within === undefined
+      ? undefined
+      : at + Duration.toMillis(Duration.fromInputUnsafe(options.within))
+    const offered = yield* Queue.offer(queue, { _tag: "Tell", told: { id, fact, done, due }, at })
     if (!offered) return yield* new LiveError({ reason: "the line closed" })
     return yield* Deferred.await(done).pipe(Effect.onInterrupt(() => Queue.offer(queue, { _tag: "Withdraw", id })))
   }).pipe(Effect.trackDuration(tellTime))
@@ -348,6 +379,7 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
     actor,
     rate,
     input,
+    stage,
     mixer: Mixes.fromSchema(actor.state),
     hash,
     start,

@@ -14,7 +14,7 @@ import * as Lives from "./internal/motion/scriptLive.ts"
 
 export type { PlanOptions } from "./internal/motion/plan.ts"
 export { LiveError } from "./internal/motion/scriptLive.ts"
-export type { Live } from "./internal/motion/scriptLive.ts"
+export type { Live, TellOptions } from "./internal/motion/scriptLive.ts"
 export {
   Arrived,
   Contact,
@@ -134,10 +134,11 @@ export const planTime = Scripts.planTime
 
 /**
  * A line that grows while it plays, for facts learned as they come: each told fact appended, planned with those told
- * in the same frame, and its `tell` done when its own moment is drawn. A fact told before its move would leave plays as
- * a film of the same facts would; one told late, taken back or met by a new reading of the stage is planned again
- * from the next frame's state, its velocity kept. Frames are paced on the `Clock`, and each contact due on one goes
- * to `Host.Input` when the host takes input.
+ * in the same frame, and its `tell` done when its own moment is drawn, on the stage as it reads then. A fact told before
+ * its move would leave plays as a film of the same facts would; one told late, taken back or met by a new reading of
+ * the stage is planned again from the next frame's state, its velocity kept. A fact told `within` a time is due by then, as a host's input
+ * waiting on it is: its manner told the room, its keys giving to fit, and what still can't make it `script/late`.
+ * Frames are paced on the `Clock`, and each contact due on one goes to `Host.Input` when the host takes input.
  * @stability unstable
  */
 export const live = Lives.live

@@ -6691,7 +6691,7 @@ interface Live<S, F> {
     readonly frames: Stream.Stream<S>;
     readonly moments: Stream.Stream<Moment>;
     readonly problems: Stream.Stream<Problem_2.Problem>;
-    readonly tell: (fact: F) => Effect.Effect<Moment, LiveError>;
+    readonly tell: (fact: F, options?: TellOptions) => Effect.Effect<Moment, LiveError>;
 }
 
 // @public
@@ -10643,6 +10643,7 @@ declare namespace Script {
         PlanOptions,
         LiveError,
         Live,
+        TellOptions,
         Arrived,
         Contact,
         ContactFact,
@@ -11998,6 +11999,11 @@ const Task_2: Schema.Struct<{
 
 // @public (undocumented)
 type Task_2 = typeof Task_2.Type;
+
+// @public
+interface TellOptions {
+    readonly within?: Duration.Input | undefined;
+}
 
 // @public
 const tellTime_2: Histogram<Duration_2>;

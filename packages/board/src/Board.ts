@@ -15,7 +15,10 @@
  * drags and the page's `drag` over them. Its frames are the board's while it lasts, a change of state playing from
  * the scene on screen; a release drops through `accept` like any edit and the drop travels to its place, and Escape
  * or a pointer cancel puts the live state back, the part travelling home. Changes play for 200 ms on the Clock (a
- * page or a test that keeps the clock steps them), in their reduced form for a reader who asks for less motion.
+ * page or a test that keeps the clock steps them), in their reduced form for a reader who asks for less motion. A
+ * type whose target plays a change as its own move (`Drag.Target.move`, a character's manner) plays a switch of
+ * state, a drop and the way home as that move instead, for as long as the move lasts; the pointer, moving a `vary`
+ * or a `between`, cuts it.
  *
  * Sources: d3 (session with SubscriptionRef, mailbox, PubSub, versioned patches, veto, restyle by patch, resize
  * re-forms), d2 (drag states drive gestures), d4 (snapshot for agents), s1 (the session), today's board (motion).

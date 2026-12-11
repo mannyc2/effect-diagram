@@ -74,6 +74,17 @@ type Source =
   | { readonly _tag: "Pointer"; readonly id: number }
   | { readonly _tag: "Keyboard" }
 
+/**
+ * A character's drag as the board plays it (`move.ts`): a change of its state as its move (`Drag.Target.move`), each
+ * state drawn as the drag draws its states, and the state a frame shows, made from the drag's start.
+ */
+export interface Mover<M> {
+  readonly move: (from: M, to: M) => Effect.Effect<Drag.Played<M>, never, Text.TextMetrics>
+  readonly render: (model: M) => Effect.Effect<Scene.Scene, never, Text.TextMetrics>
+  /** The state a frame shows (`Drag.Frame.shown`); undefined where the model refuses it. */
+  readonly shownIn: (frame: Drag.Frame) => M | undefined
+}
+
 /** Lifecycle of a held interaction: pressed within slop, or actively dragging with session + child scope + frame. */
 type DragPhase<M> =
   | { readonly _tag: "Pressed" }
@@ -81,6 +92,8 @@ type DragPhase<M> =
     readonly _tag: "Dragging"
     readonly session: Drag.Session<M>
     readonly scope: Scope.Closeable
+    /** A character's, which plays its changes as its move; none for a plain type, or for less motion. */
+    readonly mover: Mover<M> | undefined
     frame: Drag.Frame
   }
 
@@ -126,6 +139,8 @@ export interface Live<M, E> {
   /** The transition playing, if any, and whether it is computing a frame (not waiting for the next). */
   play?: object | undefined
   busy: boolean
+  /** The state a character's move drew last, with its drawing: the state on screen while that drawing is. */
+  drawnAs?: { readonly scene: Scene.Scene; readonly model: M } | undefined
   /** Open when `pending === 0 && !busy`; awaited by `TestSession.settle` instead of busy-spinning. */
   readonly settled: Latch.Latch
   /** What presses cost (`TestBoard`): the draws run, a drag's renders among them, and the states the last press reached. */

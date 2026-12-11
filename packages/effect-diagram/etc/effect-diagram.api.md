@@ -2296,6 +2296,7 @@ declare namespace Drag {
         Gesture,
         Grab,
         Override_2 as Override,
+        Played,
         Press,
         Session,
         Spec,
@@ -2340,6 +2341,7 @@ declare namespace Drag_3 {
         Gesture,
         Grab,
         Override_2 as Override,
+        Played,
         Press,
         Session,
         Spec,
@@ -4770,11 +4772,13 @@ const frame: {
 // @public
 interface Frame_2 {
     readonly choice: Choice | undefined;
+    readonly continuous: boolean;
     readonly drawn: number;
     // (undocumented)
     readonly pointer: Scene_4.Point;
     readonly scene: Scene_4.Scene;
     readonly settled: boolean;
+    readonly shown: Choice | undefined;
     // (undocumented)
     readonly states: number;
 }
@@ -9008,6 +9012,12 @@ const play: {
 // @public
 const play_2: <M>(target: Target<M>) => (model: M, scene: Scene_4.Scene, part: Part_2.Ref, path: Iterable<Scene_4.Point>, options?: StartOptions<M>) => Stream.Stream<Frame_2, never, Text_3.TextMetrics>;
 
+// @public
+interface Played<M> {
+    readonly at: (t: number) => Effect.Effect<M, never, Text_3.TextMetrics>;
+    readonly duration: number;
+}
+
 declare namespace Png {
     export {
         PngError,
@@ -11991,6 +12001,7 @@ const tail: <A>(list: ReadonlyArray<A>, held: (a: A) => boolean) => number;
 interface Target<M> extends Draggable<M> {
     readonly apply: (model: M, patch: Patch_2.Patch) => Option_2.Option<M>;
     readonly blend?: ((from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch_2.Patch) | undefined;
+    readonly move?: ((from: M, to: M) => Effect.Effect<Played<M>, never, Text_3.TextMetrics>) | undefined;
     readonly render: (model: M, from: Scene_4.Scene) => Effect.Effect<Scene_4.Scene, never, Text_3.TextMetrics>;
 }
 

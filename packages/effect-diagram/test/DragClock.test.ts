@@ -8,11 +8,7 @@ import { expect, layer } from "@effect/vitest"
 import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as DragTesting from "effect-diagram/DragTesting"
-import * as Kernel from "effect-diagram/Kernel"
-import * as Manner from "effect-diagram/Manner"
-import * as Mix from "effect-diagram/Mix"
 import * as Scene from "effect-diagram/Scene"
-import * as Script from "effect-diagram/Script"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
@@ -23,8 +19,8 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import { type Hand, MovingHand, PlainHand, tipAt } from "./dial.ts"
 import { nested } from "./drag-models.ts"
 
 const centre = (scene: Scene.Scene, part: string): Scene.Point => {
@@ -68,38 +64,6 @@ const intoDone = (kb: KanbanModel, scene: Scene.Scene): Drag.Choice => {
 const walk = (a: Scene.Point, b: Scene.Point, step = 6): ReadonlyArray<Scene.Point> => {
   const n = Math.max(1, Math.ceil(gap(a, b) / step))
   return Array.makeBy(n + 1, (i) => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }))
-}
-
-/** A dial's hand, its one number its turn in degrees, drawn as its tip 100 px out from the middle. */
-const Hand = Schema.Struct({ turn: Schema.Finite.annotate(Mix.angle) })
-type Hand = typeof Hand.Type
-const tipAt = (turn: number): Scene.Point => ({
-  x: 200 + 100 * Math.cos((turn * Math.PI) / 180),
-  y: 200 + 100 * Math.sin((turn * Math.PI) / 180)
-})
-const turned = (turn: number): Drag.Choice => ({
-  key: `turn:${turn}`,
-  gesture: "custom",
-  label: `${turn}°`,
-  patch: [{ op: "replace", path: "/turn", value: turn }],
-  layout: []
-})
-/** The hand as a plain type, whose own drag goes between a quarter turn and none. */
-const PlainHand = Hand.pipe(Draw.make({
-  name: "hand",
-  drawing: (hand: Hand) =>
-    Kernel.done({
-      ...Scene.empty(400, 400),
-      marks: [{ _tag: "Ellipse", id: "hands/tip", part: "hands/tip", role: "node", ...tipOf(hand), rx: 4, ry: 4 }]
-    }),
-  guide: { use: "A dial's hand.", avoid: "Anything else.", example: { turn: 0 } },
-  drag: () => Drag.between([Drag.fixed(turned(0)), Drag.fixed(turned(90))])
-}))
-/** The same hand as a character: it moves by a manner, so its states blend by its join. */
-const MovingHand = PlainHand.pipe(Draw.moving({ facts: Script.Fact, manner: Manner.blend<Hand>() }))
-function tipOf(hand: Hand): { readonly cx: number; readonly cy: number } {
-  const at = tipAt(hand.turn)
-  return { cx: at.x, cy: at.y }
 }
 
 layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {

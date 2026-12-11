@@ -50,18 +50,29 @@ const landsOn = <M>(a: Active<M>): Choice | undefined => {
   }
 }
 
-/** What a drop on the shown state does, with the start a switch moved folded in; undefined is the start. */
-const choiceOf = <M>(m: Memory<M>): Choice | undefined => {
-  const s = m.shown
-  const base = landsOn(s.active)
-  const own = base === undefined || base.patch.length === 0
-    ? undefined
-    : Array.reduce(s.onDrop, base, (c, f) => f(c, m.model))
+/** A state with the start a switch moved folded in; undefined is the start. */
+const fromStart = <M>(m: Memory<M>, own: Choice | undefined): Choice | undefined => {
   if (m.before.length === 0) return own
   if (own === undefined) {
     return { key: Array.join(m.beforeKeys, ">"), gesture: "custom", label: "", patch: m.before, layout: [] }
   }
   return { ...own, key: Array.join([...m.beforeKeys, own.key], ">"), patch: [...m.before, ...own.patch] }
+}
+
+/** What a drop on the shown state does, with the start a switch moved folded in; undefined is the start. */
+const choiceOf = <M>(m: Memory<M>): Choice | undefined => {
+  const s = m.shown
+  const base = landsOn(s.active)
+  return fromStart(
+    m,
+    base === undefined || base.patch.length === 0 ? undefined : Array.reduce(s.onDrop, base, (c, f) => f(c, m.model))
+  )
+}
+
+/** The state the scene stands for, before a drop's maps, with the start a switch moved folded in. */
+const shownOf = <M>(m: Memory<M>): Choice | undefined => {
+  const base = landsOn(m.shown.active)
+  return fromStart(m, base === undefined || base.patch.length === 0 ? undefined : base)
 }
 
 const progressOf = <M>(m: Memory<M>): { readonly drawn: number; readonly settled: boolean } => {
@@ -123,6 +134,8 @@ export const frame = <M>(m: Memory<M>): Frame => {
   }
   const f: Frame = {
     choice: choiceOf(m),
+    shown: shownOf(m),
+    continuous: s.active._tag === "Vary" || s.active._tag === "Blended",
     scene,
     pointer: m.pointer,
     ...progressOf(m),

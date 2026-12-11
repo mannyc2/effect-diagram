@@ -2,14 +2,16 @@
  * Every diagram is an actor (DESIGN-3 §4): `Diagram.actor` makes a script's actor of any type, as `Diagram.draggable`
  * makes a drag target of one. A type with a `motion` that has a manner moves by it, its states mixed by its joins. A
  * type with none moves by the thesis's own blend: each key drawn after the one before (so its layout keeps what it
- * can), and the marks of each two drawings blended by `Motion.between`. Its facts are patches to its model.
+ * can), and the marks of each two drawings blended by `Motion.between`. Its facts are patches to its model. A drag
+ * on a type with a manner plays each change of state as that manner's move (`moveOf`, DESIGN-3 §17).
  */
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Drag from "@effect-diagram/drag/Drag"
 import * as Manner from "@effect-diagram/motion/Manner"
 import { between as blendScenes } from "@effect-diagram/motion/Motion"
 import * as Script from "@effect-diagram/motion/Script"
-import type * as Stage from "@effect-diagram/motion/Stage"
+import * as Stage from "@effect-diagram/motion/Stage"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
@@ -19,6 +21,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import type { Diagram, DrawOptions } from "./diagramTypes.ts"
 import { draw } from "./draw.ts"
 
@@ -115,3 +118,47 @@ export const fromMotion = <M, E, F, R>(
   hold: motion.hold,
   drawn: motion.manner === undefined ? blended(self, options) : undefined
 })
+
+/** Whether a value is a function a type may move by: a manner, as far as can be told of it while running. */
+const isManner = <M>(u: unknown): u is Script.Manner<M> => Predicate.isFunction(u)
+
+/**
+ * A type's manner, where it moves by one as a character does (`Diagram.moving` with a `manner`): what a drag blends its
+ * states by (`Drag.Target.blend`) and plays its changes as (`Drag.Target.move`). It is taken to need no service but
+ * the stage: a board plays a move that can't be had as the cross-fade it plays a plain type's change as.
+ */
+export const mannerOf = <M>(self: unknown): Script.Manner<M> | undefined =>
+  Predicate.hasProperty(self, "motion") && Predicate.hasProperty(self.motion, "manner") &&
+    isManner<M>(self.motion.manner)
+    ? self.motion.manner
+    : undefined
+
+/** The stage a drag's move is planned on: nothing on it, so a manner that reads it to move finds no part. */
+const EMPTY = /*#__PURE__*/ Stage.snapshotOf({}, { x: 0, y: 0, width: 0, height: 0 })
+const NOWHERE = /*#__PURE__*/ Stage.Stage.of({
+  now: /*#__PURE__*/ Effect.succeed(EMPTY),
+  changes: /*#__PURE__*/ Stream.make(EMPTY)
+})
+
+/** The one change a drag's move is: a fact said after the start, which makes the state the move goes to. */
+const CHANGE = /*#__PURE__*/ Script.make([/*#__PURE__*/ Script.after(/*#__PURE__*/ Script.Patched.make({ patch: [] }))])
+
+/**
+ * A type's change of state as its own move (DESIGN-3 §17), where it moves by a manner: the change planned as a script
+ * plans its one fact (`Script.plan`), from one state to the other by the manner and its joins, on an empty stage and
+ * with no idle; its states on the plan's clock. A type with no manner has none, and a board cross-fades its drawings.
+ */
+export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): Drag.Target<M>["move"] => {
+  const manner = mannerOf<M>(self)
+  if (manner === undefined) return undefined
+  const drawing = (model: M) => Effect.map(draw(self)(model, options), (d) => d.scene)
+  return (from, to) =>
+    Script.plan(
+      CHANGE,
+      { name: self.name, state: self, facts: Script.Patched, update: () => Effect.succeed(to), manner, draw: drawing },
+      from
+    ).pipe(
+      Effect.map((line): Drag.Played<M> => ({ duration: Duration.toMillis(line.duration), at: (t) => line.at(t) })),
+      Effect.provideService(Stage.Stage, NOWHERE)
+    )
+}

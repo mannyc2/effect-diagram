@@ -58,6 +58,7 @@ declare namespace Drag {
         Gesture,
         Grab,
         Override,
+        Played,
         Press,
         Session,
         Spec,
@@ -131,11 +132,13 @@ const fixed: <M>(state: Choice, options?: {
 // @public
 interface Frame {
     readonly choice: Choice | undefined;
+    readonly continuous: boolean;
     readonly drawn: number;
     // (undocumented)
     readonly pointer: Scene.Point;
     readonly scene: Scene.Scene;
     readonly settled: boolean;
+    readonly shown: Choice | undefined;
     // (undocumented)
     readonly states: number;
 }
@@ -197,6 +200,12 @@ interface Override<M> {
 
 // @public
 const play: <M>(target: Target<M>) => (model: M, scene: Scene.Scene, part: Part.Ref, path: Iterable<Scene.Point>, options?: StartOptions<M>) => Stream.Stream<Frame, never, Text_2.TextMetrics>;
+
+// @public
+interface Played<M> {
+    readonly at: (t: number) => Effect.Effect<M, never, Text_2.TextMetrics>;
+    readonly duration: number;
+}
 
 // @public
 interface Press {
@@ -274,6 +283,7 @@ const switchToStateAndFollow: <M>(state: Choice, follow: (model: M) => Spec<M>) 
 interface Target<M> extends Draggable<M> {
     readonly apply: (model: M, patch: Patch.Patch) => Option_2.Option<M>;
     readonly blend?: ((from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch.Patch) | undefined;
+    readonly move?: ((from: M, to: M) => Effect.Effect<Played<M>, never, Text_2.TextMetrics>) | undefined;
     readonly render: (model: M, from: Scene.Scene) => Effect.Effect<Scene.Scene, never, Text_2.TextMetrics>;
 }
 

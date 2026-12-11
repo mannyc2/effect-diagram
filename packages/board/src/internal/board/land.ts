@@ -35,6 +35,13 @@ const drawnIn = (look: Look.Look, model: unknown, type: string): Look.Look => {
   const own: unknown = Predicate.isObject(model) ? model["look"] : undefined
   return Look.forType(Predicate.isObject(own) ? Look.merge(look, own) : look, type)
 }
+
+/**
+ * How a landed change plays from the scene on screen: a transition's options (`play`), or a play of its own, given
+ * the drawing and the model it lands on (a character's drop, `move.ts`).
+ */
+export type Landing<M> = Motion.TransitionOptions | ((scene: Scene.Scene, model: M) => Effect.Effect<void>)
+
 /** Cancels and cleans up any active drag without playing a transition (caller emits the new scene). */
 export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
   Effect.suspend(() => {
@@ -53,7 +60,7 @@ export const landLocked = <M, E>(
   made: Patch.Patch,
   by: Author,
   record: "do" | "undo" | "redo",
-  motion?: Motion.TransitionOptions,
+  motion?: Landing<M>,
   base?: number,
   popFrom?: Array<Step>
 ) =>
@@ -119,7 +126,7 @@ export const landLocked = <M, E>(
         canRedo: live.undone.length > 0
       })
     }))
-    yield* play(live, () => drawn.scene, motion)
+    yield* Predicate.isFunction(motion) ? motion(drawn.scene, next.model) : play(live, () => drawn.scene, motion)
     if (hoverGone) yield* tell(live, { _tag: "Hovered", part: undefined })
     yield* tell(live, { _tag: target === "model" ? "Edited" : "Restyled", version, patch, by })
     yield* tell(live, { _tag: "Drawn", version, provisional: false })
@@ -133,6 +140,6 @@ export const land = <M, E>(
   made: Patch.Patch,
   by: Author,
   record: "do" | "undo" | "redo",
-  motion?: Motion.TransitionOptions,
+  motion?: Landing<M>,
   base?: number
 ) => withLock(live, landLocked(live, target, made, by, record, motion, base))

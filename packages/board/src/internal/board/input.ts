@@ -15,6 +15,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Input, State } from "./boardTypes.ts"
 import { land } from "./land.ts"
 import { emit, type Held, IDLE, type Live, set, tell } from "./live.ts"
+import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
 
 const SLOP = 3
@@ -79,7 +80,10 @@ const counted = <M, E>(live: Live<M, E>, target: Drag.Target<M>): Drag.Target<M>
   render: (model, from) => Effect.map(target.render(model, from), (scene) => (live.cost.draws++, scene))
 })
 
-/** A drag frame: a change of state plays from the scene on screen, the part held at the pointer throughout. */
+/**
+ * A drag frame: a change of state plays from the scene on screen, the part held at the pointer throughout; a
+ * character's plays as its move (`move.ts`).
+ */
 const show = <M, E>(live: Live<M, E>, h: Held<M>, frame: Drag.Frame, initial = false) =>
   Effect.gen(function*() {
     if (h.phase._tag !== "Dragging") return
@@ -88,14 +92,13 @@ const show = <M, E>(live: Live<M, E>, h: Held<M>, frame: Drag.Frame, initial = f
     h.phase.frame = frame
     yield* set(live, { interaction: { _tag: "Dragging", part: h.part, frame } })
     const motion = Drag.transitions(h.phase.session.spec).branch
+    const latest = () => (h.phase._tag === "Dragging" ? h.phase.frame.scene : frame.scene)
+    const plain = play(live, latest, { duration: 120, ...motion }, h.part)
     // While a change plays, its next frame shows the part at the pointer.
-    if (branched) {
-      yield* play(
-        live,
-        () => (h.phase._tag === "Dragging" ? h.phase.frame.scene : frame.scene),
-        { duration: 120, ...motion },
-        h.part
-      )
+    if (h.phase.mover !== undefined) {
+      yield* follow(live, h.phase.mover, prev, frame, initial, latest, plain)
+    } else if (branched) {
+      yield* plain
     } else if (live.play === undefined) {
       yield* emit(live, frame.scene)
     }
@@ -117,7 +120,7 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
         Effect.provideContext(live.services)
       )
       const first = yield* SubscriptionRef.get(session.frame)
-      h.phase = { _tag: "Dragging", session, scope, frame: first }
+      h.phase = { _tag: "Dragging", session, scope, mover: moverOf(live, target, s.model, s.scene), frame: first }
       attached = true
       yield* show(live, h, first, true)
       yield* Stream.drop(session.frames, 1).pipe(
@@ -137,17 +140,20 @@ const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel") =>
     live.held = undefined
     const phase = h.phase
     if (phase._tag !== "Dragging") return
-    const { scope, session } = phase
+    const { scope, session, mover, frame } = phase
     const choice = yield* (how === "drop" ? session.drop : Effect.as(session.cancel, undefined)).pipe(
       Effect.ensuring(Scope.close(scope, Exit.void))
     )
     yield* set(live, { interaction: IDLE })
     const motion = Drag.transitions(session.spec).drop
+    const plays = mover === undefined ? motion : landing(live, mover, frame, motion)
     const landed = choice === undefined
       ? undefined
-      : yield* Effect.exit(land(live, "model", choice.patch, "user", "do", motion, h.baseVersion))
+      : yield* Effect.exit(land(live, "model", choice.patch, "user", "do", plays, h.baseVersion))
     if (landed === undefined || !Exit.isSuccess(landed)) {
-      yield* play(live, () => SubscriptionRef.getUnsafe(live.ref).scene, motion)
+      yield* mover === undefined
+        ? play(live, () => SubscriptionRef.getUnsafe(live.ref).scene, motion)
+        : home(live, mover, frame, motion)
     }
   })
 

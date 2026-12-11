@@ -1,0 +1,121 @@
+/**
+ * A character's changes on the live board (DESIGN-3 §17): a switch of its drag's state, its drop and its way home play
+ * as its own move (`Drag.Target.move`), each state of the move drawn as the drag draws its states, where a plain
+ * type cross-fades the two drawings (`play.ts`). A state that moves with the pointer shows as it comes. For a reader
+ * who asks for less motion, or with `animate: false`, a character plays as a plain type does: it has no mover.
+ */
+import type * as Drag from "@effect-diagram/drag/Drag"
+import type * as Motion from "@effect-diagram/motion/Motion"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Clock from "effect/Clock"
+import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
+import * as Exit from "effect/Exit"
+import * as Option from "effect/Option"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import { emit, type Live, type Mover } from "./live.ts"
+import { cut, nextFrame, play, running } from "./play.ts"
+
+/** A drag's mover, where its target moves by a manner and the board plays motion in full; else none. */
+export const moverOf = <M, E>(
+  live: Live<M, E>,
+  target: Drag.Target<M>,
+  start: M,
+  scene: Scene.Scene
+): Mover<M> | undefined => {
+  const move = target.move
+  if (move === undefined || live.options.reduced === true || live.options.animate === false) return undefined
+  return {
+    move,
+    render: (model) => target.render(model, scene),
+    shownIn: (frame) =>
+      frame.shown === undefined ? start : Option.getOrUndefined(target.apply(start, frame.shown.patch))
+  }
+}
+
+/** The state on screen: the one a move drew last, while its drawing is on screen; else the one `shown` says. */
+const onScreen = <M, E>(live: Live<M, E>, shown: M | undefined): M | undefined =>
+  live.drawnAs !== undefined && live.drawnAs.scene === live.onScreen ? live.drawnAs.model : shown
+
+/**
+ * Plays a change of a character's state as its move, from the state on screen to `to`, each of its states drawn on
+ * the Clock's frames, then shows `last()`. Where there is nothing to move (the same state, a move of no length) or no
+ * move to be had, `plain` plays instead.
+ */
+const playMove = <M, E>(
+  live: Live<M, E>,
+  mover: Mover<M>,
+  shown: M | undefined,
+  to: M,
+  last: () => Scene.Scene,
+  plain: Effect.Effect<void>
+) =>
+  Effect.gen(function*() {
+    const from = onScreen(live, shown)
+    if (from === undefined || Equal.equals(from, to)) return yield* plain
+    const planned = yield* Effect.exit(Effect.provideContext(mover.move(from, to), live.services))
+    if (Exit.isFailure(planned) || planned.value.duration <= 0) return yield* plain
+    const played = planned.value
+    const frames = Effect.gen(function*() {
+      const t0 = yield* Clock.currentTimeMillis
+      for (let at = 0; at < played.duration; at = (yield* Clock.currentTimeMillis) - t0) {
+        const model = yield* played.at(at)
+        const scene = yield* mover.render(model)
+        live.drawnAs = { scene, model }
+        yield* emit(live, scene)
+        yield* nextFrame(live)
+      }
+      yield* emit(live, last())
+    })
+    yield* running(live, Effect.provideContext(frames, live.services))
+  })
+
+/**
+ * A character's drag frame: a switch to another of the spec's states plays its move from the state on screen to the
+ * one shown; a state that moves with the pointer shows at once, any change that plays cut short; any other frame
+ * shows once no change plays. `latest()` is the newest frame's scene, which a switch ends on.
+ */
+export const follow = <M, E>(
+  live: Live<M, E>,
+  mover: Mover<M>,
+  prev: Drag.Frame,
+  frame: Drag.Frame,
+  initial: boolean,
+  latest: () => Scene.Scene,
+  plain: Effect.Effect<void>
+) =>
+  Effect.gen(function*() {
+    if (frame.continuous) return yield* cut(live, frame.scene)
+    if (initial || (!prev.continuous && prev.shown?.key === frame.shown?.key)) {
+      if (live.play === undefined) yield* emit(live, frame.scene)
+      return
+    }
+    const to = mover.shownIn(frame)
+    yield* to === undefined ? plain : playMove(live, mover, mover.shownIn(prev), to, latest, plain)
+  })
+
+/**
+ * How a character's drop plays where it lands (`land`'s): as its move from the state on screen to the state landed,
+ * ending on its drawing; with nothing to move, as a plain type's drop does.
+ */
+export const landing = <M, E>(
+  live: Live<M, E>,
+  mover: Mover<M>,
+  last: Drag.Frame,
+  motion: Motion.TransitionOptions | undefined
+) =>
+(scene: Scene.Scene, model: M): Effect.Effect<void> =>
+  playMove(live, mover, mover.shownIn(last), model, () => scene, play(live, () => scene, motion))
+
+/** A character's way home, after a cancel or a refused drop: its move back to the board's state. */
+export const home = <M, E>(
+  live: Live<M, E>,
+  mover: Mover<M>,
+  last: Drag.Frame,
+  motion: Motion.TransitionOptions | undefined
+): Effect.Effect<void> =>
+  Effect.suspend(() => {
+    const scene = () => SubscriptionRef.getUnsafe(live.ref).scene
+    const to = SubscriptionRef.getUnsafe(live.ref).model
+    return playMove(live, mover, mover.shownIn(last), to, scene, play(live, scene, motion))
+  })

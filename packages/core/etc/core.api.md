@@ -29,7 +29,7 @@ import type * as SchemaAST from 'effect/SchemaAST';
 import * as Script from '@effect-diagram/motion/Script';
 import { Select } from '@effect-diagram/doc/Part';
 import { Settings } from '@effect-diagram/layout/Layout';
-import type * as Stage from '@effect-diagram/motion/Stage';
+import * as Stage from '@effect-diagram/motion/Stage';
 import * as Stream from 'effect/Stream';
 import * as Text_2 from '@effect-diagram/text/Text';
 import * as Track from '@effect-diagram/layout/Track';

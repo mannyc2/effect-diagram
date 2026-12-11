@@ -45,10 +45,11 @@
  *
  * A board drives it through this module alone: each part's main mark (`mainMarks`), the spec a press drags and
  * whether it reaches a state (`specAt`, `reach`), the session started on that spec (`start`) with its keys and its
- * rest (`Session.towards`, `Session.idle`), and the transitions the spec asks for (`transitions`). An agent lists a
- * part's states (`moves`). A character runs it on a clock (DESIGN-3 §8, §11): a `vary` solved to the end so its point
- * reaches a target (`solve`), where a part it holds goes in the state it drops on (`targetOf`), and a drag replayed
- * along a path from its press, every render landed (`play`).
+ * rest (`Session.towards`, `Session.idle`), and the transitions the spec asks for (`transitions`), or a character's
+ * changes played as its move (`Target.move`, by each frame's `shown` state and whether it is `continuous`). An agent
+ * lists a part's states (`moves`). A character runs it on a clock (DESIGN-3 §8, §11): a `vary` solved to the end so
+ * its point reaches a target (`solve`), where a part it holds goes in the state it drops on (`targetOf`), and a drag
+ * replayed along a path from its press, every render landed (`play`).
  *
  * Sources: Dragology (the algebra, distance from rendered states), today's `src/drag` (stickiness, guesses kept in
  * plain memory, the fuzzer), d1 (drags from the catalog), d3 (drops write layout rules per engine), d4 (`moves` for
@@ -94,6 +95,7 @@ export type {
   Gesture,
   Grab,
   Override,
+  Played,
   Press,
   Session,
   Spec,
@@ -206,7 +208,12 @@ const transition = (which: "drop" | "branch") =>
       Nodes.make({ _tag: "Transition", node: node(self), which, options })
   )
 
-/** How the drop and a change of state play (`Motion.between`'s options); the states are unchanged. */
+/**
+ * How the drop and a change of state play (`Motion.between`'s options); the states are unchanged. A character, whose
+ * target plays a change as its move (`Target.move`), takes none of them into the move: its lengths and joins are its
+ * manner's. They still play its reduced form, a cut or a cross-fade, and a change with nothing to move, such as a drop
+ * on the state shown, its part brought home from the pointer.
+ */
 export const withDropTransition: {
   (options: Motion.TransitionOptions): <M>(self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M>
@@ -229,7 +236,8 @@ export const reach = <M>(spec: Spec<M>): ReadonlyArray<Choice> => Nodes.reach(no
 
 /**
  * The transitions a spec asks for (`withDropTransition`, `withBranchTransition`), the first of each its tree names,
- * outermost first: how a page plays the drop, and each change of state while the drag lasts. Plain.
+ * outermost first: how a page plays the drop, and each change of state while the drag lasts, where the target plays
+ * no move of its own (`Target.move`). Plain.
  * @stability unstable
  */
 export const transitions = <M>(

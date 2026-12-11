@@ -87,6 +87,21 @@ export interface Target<M> extends Draggable<M> {
    * one to a type that moves by a manner.
    */
   readonly blend?: ((from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch.Patch) | undefined
+  /**
+   * A change of state as the type's own move, where it has one (a character, DESIGN-3 §17): from one state to another
+   * by its manner, its states on a clock. A board plays it where it would cross-fade two drawings: a switch of the
+   * drag's state, a drop that lands elsewhere than the state shown, and the way home; each state drawn as `render`
+   * draws it. `Diagram.draggable` gives one to a type that moves by a manner.
+   */
+  readonly move?: ((from: M, to: M) => Effect.Effect<Played<M>, never, Text.TextMetrics>) | undefined
+}
+
+/** A change of state as a type moves through it (`Target.move`): how long it takes, and its state at each time. */
+export interface Played<M> {
+  /** In ms. */
+  readonly duration: number
+  /** The state `t` ms in: the state it leaves at 0, the state it goes to from `duration` on. */
+  readonly at: (t: number) => Effect.Effect<M, never, Text.TextMetrics>
 }
 
 /** How a drag runs beside its target: a page's own drags, how many scenes it keeps, and its spec if built already. */
@@ -119,6 +134,16 @@ export interface Generated<M> {
 export interface Frame {
   /** What a drop now lands on; undefined is the start, where a drop puts the part back. */
   readonly choice: Choice | undefined
+  /**
+   * The state the scene stands for, before a drop's maps (`onDrop`), with the start a switch moved folded in as in
+   * `choice`; undefined is the start. Where a drop snaps elsewhere, `choice` is where it lands.
+   */
+  readonly shown: Choice | undefined
+  /**
+   * The shown state moves with the pointer: a `vary` solved for it, or a `between`'s blend. Otherwise it is one of the
+   * spec's states, and a board plays a character's change of it as its move (`Target.move`).
+   */
+  readonly continuous: boolean
   /** The choice's render, or a blend; the scene on screen until that render lands. A floating part is at the pointer. */
   readonly scene: Scene.Scene
   readonly pointer: Scene.Point

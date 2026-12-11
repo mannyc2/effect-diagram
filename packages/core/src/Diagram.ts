@@ -45,7 +45,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Fit from "./Fit.ts"
 import { counted } from "./internal/kits/describe.ts"
-import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
+import { fromMotion, mannerOf, type Motion, moveOf, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {
   type Any,
@@ -267,9 +267,7 @@ const HEAVIEST_FIRST: Order.Order<readonly [unknown, number]> = /*#__PURE__*/ Or
  * type with no manner has none: its drags mix marks, as its moves on a clock blend drawings.
  */
 const joinOf = <M, E>(self: Diagram<M, E>): Drag.Target<M>["blend"] => {
-  const moves = Predicate.hasProperty(self, "motion") && Predicate.hasProperty(self.motion, "manner") &&
-    self.motion.manner !== undefined
-  if (!moves) return undefined
+  if (mannerOf<M>(self) === undefined) return undefined
   const mixer = Mix.fromSchema(self)
   const diff = Patch.diff(self)
   return (from, weighted) => {
@@ -288,8 +286,9 @@ const joinOf = <M, E>(self: Diagram<M, E>): Drag.Target<M>["blend"] => {
 /**
  * A diagram as a drag's target (`Drag.start`): its catalog, engines and own drags; a state is checked by its Schema
  * (`Patch.apply`) and drawn as the scene the drag starts from was, at that scene's width and from it. A type that
- * moves by a manner blends a `between`'s states by its join (`Drag.Target.blend`). `options` go over those: a page's
- * look (a scene records only its look's name) and the width it draws at.
+ * moves by a manner blends a `between`'s states by its join (`Drag.Target.blend`), and plays a change of state as
+ * that manner's move (`Drag.Target.move`, DESIGN-3 §17). `options` go over those: a page's look (a scene records only
+ * its look's name) and the width it draws at.
  */
 export const draggable: {
   (options?: DrawOptions): <M, E>(self: Diagram<M, E>) => Drag.Target<M>
@@ -305,7 +304,8 @@ export const draggable: {
       apply: (model, patch) => Result.getSuccess(apply(model, patch)),
       render: (model, from) =>
         Effect.map(draw(self)(model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene),
-      blend: joinOf(self)
+      blend: joinOf(self),
+      move: moveOf(self, options)
     }
   }
 )

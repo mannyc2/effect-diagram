@@ -19,6 +19,44 @@ const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | undefined)
       ]
     }
 
+/** Waits for the next frame, 16 ms on the Clock, the board settled meanwhile: a test steps a change frame by frame. */
+export const nextFrame = <M, E>(live: Live<M, E>) =>
+  Effect.gen(function*() {
+    live.busy = false
+    syncLatch(live)
+    yield* Effect.sleep(16)
+    live.busy = true
+    syncLatch(live)
+  })
+
+/** Runs a change's frames on the board's one playing fiber: a newer change interrupts it. */
+export const running = <M, E>(live: Live<M, E>, frames: Effect.Effect<void>) =>
+  Effect.suspend(() => {
+    const token = {}
+    live.play = token
+    live.busy = true
+    syncLatch(live)
+    const played = frames.pipe(Effect.ensuring(Effect.sync(() => {
+      if (live.play !== token) return
+      live.play = undefined
+      live.busy = false
+      syncLatch(live)
+    })))
+    return Effect.asVoid(FiberHandle.run(live.playing, played))
+  })
+
+/** Shows a scene at once, after clearing any change that plays. */
+export const cut = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
+  FiberHandle.clear(live.playing).pipe(
+    Effect.andThen(Effect.sync(() => {
+      live.play = undefined
+      live.busy = false
+      syncLatch(live)
+    })),
+    Effect.andThen(emit(live, scene)),
+    Effect.asVoid
+  )
+
 /**
  * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form (a cut or
  * a cross-fade) for a reader who asks for less motion, or synchronously after clearing any running transition
@@ -32,38 +70,16 @@ export const play = <M, E>(
   part?: string
 ) =>
   Effect.suspend(() => {
-    if (live.options.animate === false) {
-      return FiberHandle.clear(live.playing).pipe(
-        Effect.andThen(Effect.sync(() => {
-          live.play = undefined
-          live.busy = false
-          syncLatch(live)
-        })),
-        Effect.andThen(emit(live, to()))
-      )
-    }
-    const token = {}
-    live.play = token
-    live.busy = true
-    syncLatch(live)
+    if (live.options.animate === false) return cut(live, to())
     const frames = Effect.gen(function*() {
       const full = Motion.between(live.onScreen, to(), { duration: 200, ...motion })
       const t = live.options.reduced === true ? Motion.reducedTransition(full) : full
       const t0 = yield* Clock.currentTimeMillis
       for (let at = 0; at < t.duration; at = (yield* Clock.currentTimeMillis) - t0) {
         yield* emit(live, keep(t.at(at), to(), part))
-        live.busy = false
-        syncLatch(live)
-        yield* Effect.sleep(16)
-        live.busy = true
-        syncLatch(live)
+        yield* nextFrame(live)
       }
       yield* emit(live, to())
-    }).pipe(Effect.ensuring(Effect.sync(() => {
-      if (live.play !== token) return
-      live.play = undefined
-      live.busy = false
-      syncLatch(live)
-    })))
-    return Effect.asVoid(FiberHandle.run(live.playing, frames))
+    })
+    return running(live, frames)
   })

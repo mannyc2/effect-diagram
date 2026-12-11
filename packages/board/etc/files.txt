@@ -12,6 +12,8 @@ dist/internal/board/land.d.ts
 dist/internal/board/land.js
 dist/internal/board/live.d.ts
 dist/internal/board/live.js
+dist/internal/board/move.d.ts
+dist/internal/board/move.js
 dist/internal/board/play.d.ts
 dist/internal/board/play.js
 dist/internal/board/rebase.d.ts

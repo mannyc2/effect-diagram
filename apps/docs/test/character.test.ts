@@ -1,60 +1,86 @@
 /**
- * The character's parts, each alone (step 14): the rig and its blends, the shapes, the script's checks with their
- * problems, the page edit's policy and undo, the offers replayed from recorded signals, and the performer's queue,
- * interruptions, events and states; and its catalog rows.
+ * The character's parts, each alone (step 14, DESIGN-3 step 4): the rig, its moods poses of the face, and what its
+ * drawing clamps; the shapes; the script's checks with their problems; the page edit's policy and undo; the offers
+ * replayed from recorded signals; its line, planned and live: facts one after another, their moments in order, a fact
+ * told while others play, a cut into a moving fact, and the modes they move it through; and its catalog rows.
  */
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it, layer } from "@effect/vitest"
+import * as Mix from "effect-diagram/Mix"
+import * as Script from "effect-diagram/Script"
+import * as ScriptTesting from "effect-diagram/ScriptTesting"
+import * as Stage from "effect-diagram/Stage"
+import * as Text from "effect-diagram/Text"
+import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 import { guide as gettingStarted } from "../guides/getting-started.ts"
+import { actors, type Fact, start, State } from "../src/character/Character.ts"
 import * as Doc from "../src/character/Document.ts"
+import { type Mode, next, type Signal } from "../src/character/Model.ts"
 import * as Offers from "../src/character/Offers.ts"
-import * as Performer from "../src/character/Performer.ts"
-import { blend, blinkLayer, isRig, moodLayer, moods, REST, talkLayer } from "../src/character/Rig.ts"
-import * as Script from "../src/character/Script.ts"
+import { Face, faceOf, moods, NEUTRAL, REST } from "../src/character/Rig.ts"
+import * as Steps from "../src/character/Script.ts"
 import * as Shapes from "../src/character/Shapes.ts"
-import { boxOutline, fixed, type Target } from "../src/character/Stage.ts"
-import * as Verbs from "../src/character/Verbs.ts"
+import { BODY } from "../src/character/State.ts"
+import * as Tour from "../src/character/Tour.ts"
 import { exampleFiles, read } from "../src/files.ts"
 
-const box = (anchor: string, x: number, y: number, width: number, height: number): Target => {
-  const b = { x, y, width, height }
-  return { anchor, box: b, outline: boxOutline(b), line: false }
-}
+const isFace = Schema.is(Face)
 const view = { x: 0, y: 0, width: 1280, height: 800 }
-const stage = fixed(
-  [
-    box("intro", 40, 120, 720, 44),
-    box("chart", 40, 200, 400, 200),
-    box("chart#nodes/a", 60, 220, 80, 40),
-    box("chart#nodes/b", 300, 220, 80, 40)
-  ],
-  { chart: ["nodes/a", "nodes/b"] },
-  { width: 1280, height: 1200, view, home: { x: 1224, y: 736 } }
-)
-const known: Script.Known = {
+const page = Stage.snapshotOf({
+  intro: { x: 40, y: 120, width: 720, height: 44 },
+  chart: { x: 40, y: 200, width: 400, height: 200 },
+  "chart#nodes/a": { x: 60, y: 220, width: 80, height: 40 },
+  "chart#nodes/b": { x: 300, y: 220, width: 80, height: 40 }
+}, view)
+const known: Steps.Known = {
   anchors: ["intro", "chart", "chart#nodes/a", "chart#nodes/b", "ui:dock"],
   blocks: ["chart"],
   edits: ["e1"]
 }
 
 describe("the rig", () => {
-  it("blends layers by weight, and every blend is a rig", () => {
-    expect(isRig(REST)).toBe(true)
-    for (const mood of moods) {
-      for (const w of [0, 0.3, 1]) {
-        expect(isRig(blend(REST, [moodLayer(mood, w), blinkLayer(130), talkLayer(400, 900)]))).toBe(true)
+  it("lays each mood's pose over the neutral face, and every blend of two faces is a face between them", () => {
+    const mixer = Mix.fromSchema(Face)
+    expect(faceOf("neutral")).toEqual(NEUTRAL)
+    // A pose sets only what its mood names: a curious face keeps the neutral lids.
+    expect(faceOf("curious").lid).toBe(NEUTRAL.lid)
+    const numbers = (f: Face) => [f.lid, f.brows.lift, f.brows.tilt, f.mouth.open, f.mouth.curve, f.mouth.width]
+    for (const a of moods) {
+      expect(isFace(faceOf(a))).toBe(true)
+      for (const b of moods) {
+        for (const w of [0, 0.3, 1]) {
+          const [x, y, mixed] = [numbers(faceOf(a)), numbers(faceOf(b)), numbers(mixer.mix(faceOf(a), faceOf(b), w))]
+          const within = (v: number, i: number) =>
+            Number.between(v, { minimum: Math.min(x[i]!, y[i]!) - 1e-9, maximum: Math.max(x[i]!, y[i]!) + 1e-9 })
+          expect(Array.every(mixed, within)).toBe(true)
+        }
       }
     }
-    expect(blend(REST, [moodLayer("happy", 0)])).toEqual(blend(REST, []))
-    const half = blend(REST, [{ pose: { squash: 0.5 }, weight: 0.5 }])
-    expect(half.squash).toBeCloseTo(REST.squash + (0.5 - REST.squash) / 2)
-    expect(blend(REST, [{ pose: { squash: 9 }, weight: 1 }]).squash).toBe(1)
+    const half = mixer.mix(faceOf("neutral"), faceOf("oops"), 0.5)
+    expect(half.mouth.open).toBeCloseTo((NEUTRAL.mouth.open + faceOf("oops").mouth.open) / 2)
+  })
+
+  it("draws what it reads past its range at the range's end: a blink past shut, an opacity past whole", () => {
+    const state = start(view)
+    const drawn = (body: Partial<State["body"]>) =>
+      Array.map(Shapes.marksOf({ ...state, body: { ...BODY, ...body } }), Shapes.drawnD)
+    expect(drawn({ blink: 9 })).toEqual(drawn({ blink: 1 }))
+    expect(drawn({ opacity: 9 })).toEqual(drawn({ opacity: 1 }))
+    expect(drawn({ arrow: -3 })).toEqual(drawn({ arrow: 0 }))
   })
 })
 
@@ -104,17 +130,17 @@ describe("the script", () => {
   }
 
   it("passes a good script", () => {
-    expect(Result.isSuccess(Script.check(good, known))).toBe(true)
+    expect(Result.isSuccess(Steps.check(good, known))).toBe(true)
   })
 
   it("names where a script does not decode", () => {
-    const r = Script.check({ steps: [{ _tag: "go", to: "chart" }, { _tag: "wave" }] }, known)
+    const r = Steps.check({ steps: [{ _tag: "go", to: "chart" }, { _tag: "wave" }] }, known)
     expect(Result.isFailure(r) && Array.every(r.failure, (p) => p.code === "does-not-decode")).toBe(true)
     expect(Result.isFailure(r) && Array.some(r.failure, (p) => String.startsWith(p.path, "/steps/1"))).toBe(true)
   })
 
   it("names an unknown anchor with the closest as its fix, all or nothing", () => {
-    const r = Script.check({ steps: [...good.steps, { _tag: "point", at: "chart#nodes/c" }] }, known)
+    const r = Steps.check({ steps: [...good.steps, { _tag: "point", at: "chart#nodes/c" }] }, known)
     expect(Result.isFailure(r) ? r.failure : []).toEqual([{
       code: "unknown-anchor",
       path: "/steps/3/at",
@@ -124,7 +150,7 @@ describe("the script", () => {
 
   it("names an unknown edit or block, a script past 30 s, and an edit on the scroll clock", () => {
     const codes = (input: unknown, tour = false) => {
-      const r = tour ? Script.checkTour(input, known) : Script.check(input, known)
+      const r = tour ? Steps.checkTour(input, known) : Steps.check(input, known)
       return Result.isFailure(r) ? Array.map(r.failure, (p) => p.code) : []
     }
     expect(codes({ steps: [{ _tag: "edit", edit: "e2" }] })).toEqual(["unknown-edit"])
@@ -224,60 +250,183 @@ describe("the offers, replayed from recorded signals", () => {
   })
 })
 
-describe("the performer", () => {
-  const steps: ReadonlyArray<Script.Step> = [
-    { _tag: "go", to: "chart#nodes/a" },
-    { _tag: "say", text: "Hello." },
-    { _tag: "go", to: "chart#nodes/b", by: "hop" }
+describe("the line", () => {
+  const stage = Layer.mergeAll(Stage.layerOf(page), Text.layerBuiltin)
+  const facts: ReadonlyArray<Fact> = [
+    { _tag: "Arrived", on: "chart#nodes/a", id: "a" },
+    { _tag: "Said", text: "Hello.", id: "hello" },
+    { _tag: "Arrived", on: "chart#nodes/b", by: "hop", id: "b" }
   ]
-  const perf = Performer.compile(steps, Verbs.start(stage), stage)
+  const planned = (told: ReadonlyArray<Fact>) =>
+    Script.plan(Script.make(Array.map(told, Script.after)), actors.full, start(view))
+  const ms = (d: Duration.Duration): number => Duration.toMillis(d)
+  const leaveOf = (moments: ReadonlyArray<Script.Moment>, id: string) =>
+    Option.getOrThrow(Array.findFirst(moments, (m) => m.name === "leave" && m.id === id))
+  const centre = (s: State) =>
+    Shapes.centreOf(Option.getOrThrow(Array.findFirst(Shapes.marksOf(s), (m) => m.id === "ch-body")))
 
-  it("places steps one after another and reports their events in order", () => {
-    expect(Array.map(perf.steps, (p) => p.start)).toEqual([
-      0,
-      perf.steps[0]!.played.duration,
-      perf.steps[0]!.played.duration + perf.steps[1]!.played.duration
-    ])
-    const events = Performer.events(perf, -1, perf.duration)
-    expect(Array.map(Array.filter(events, (e) => e._tag === "Started"), (e) => e.step)).toEqual([0, 1, 2])
-    const times = Array.map(events, (e) => e.time)
-    expect(times).toEqual(Array.sort(times, Number.Order))
-    expect(Performer.sayingAt(perf, perf.steps[1]!.start + 10)).toBe("Hello.")
-  })
+  layer(stage)((it) => {
+    it.effect("places facts one after another and gives their moments in order", () =>
+      Effect.gen(function*() {
+        const line = yield* planned(facts)
+        const leaves = Array.filter(line.moments, (m) => m.name === "leave")
+        expect(Array.map(leaves, (m) => m.fact)).toEqual([0, 1, 2])
+        for (const [i, m] of leaves.entries()) {
+          const before = Array.last(Array.filter(line.keys, (k) => k.fact === i - 1))
+          expect(ms(m.time)).toBeGreaterThanOrEqual(
+            Option.match(before, { onNone: () => 0, onSome: (k) => ms(k.time) })
+          )
+        }
+        const times = Array.map(line.moments, (m) => ms(m.time))
+        expect(times).toEqual(Array.sort(times, Number.Order))
+        expect((yield* line.at(ms(leaveOf(line.moments, "hello").time) + 100)).words).toBe("Hello.")
+        expect(line.problems).toEqual([])
+      }))
 
-  it("appends after the last step and cuts into a moving step keeping its velocity", () => {
-    const grown = Performer.append(perf, [{ _tag: "react", kind: "nod" }], stage)
-    expect(grown.steps.at(-1)?.start).toBe(perf.duration)
-    const mid = perf.steps[0]!.start + perf.steps[0]!.played.arrive * 0.4
-    const moving = Performer.stateAt(perf, mid)
-    expect(Math.hypot(moving.vx, moving.vy)).toBeGreaterThan(0)
-    const cut = Performer.interrupt(perf, mid, [{ _tag: "go", to: "intro" }], stage)
-    expect(cut.steps[0]?.cut).toBeCloseTo(mid)
-    expect(
-      Array.some(Performer.events(cut, mid - 1, cut.duration), (e) => e._tag === "Finished" && e.interrupted === true)
+    it.effect("plays a fact told while others play where the film puts it, after the last of them", () =>
+      Effect.scoped(Effect.gen(function*() {
+        const nod: Fact = { _tag: "Reacted", kind: "nod", id: "nod" }
+        const film = yield* planned([...facts, nod])
+        const live = yield* Script.live(actors.full, start(view))
+        const seen = yield* Ref.make<ReadonlyArray<Script.Moment>>([])
+        yield* Effect.forkChild(Stream.runForEach(live.moments, (m) => Ref.update(seen, Array.append(m))))
+        yield* Effect.yieldNow
+        for (const f of facts) yield* Effect.forkChild(live.tell(f))
+        yield* TestClock.adjust(100)
+        const appended = yield* Effect.forkChild(live.tell(nod))
+        yield* TestClock.adjust(ms(film.duration) + 200)
+        yield* Fiber.join(appended)
+        const mine = (moments: ReadonlyArray<Script.Moment>) =>
+          Array.map(Array.filter(moments, (m) => m.id === "nod"), (m) => [m.name, m.frame])
+        expect(mine(yield* Ref.get(seen))).toEqual(mine(film.moments))
+        const last = Array.last(Array.filter(film.keys, (k) => k.fact === 2))
+        expect(ms(leaveOf(yield* Ref.get(seen), "nod").time)).toBeGreaterThanOrEqual(
+          Option.match(last, { onNone: () => Infinity, onSome: (k) => ms(k.time) })
+        )
+      })))
+
+    it.effect("cuts into a moving fact from the state drawn, keeping its velocity: no jump, the fact taken back never lands", () =>
+      Effect.scoped(Effect.gen(function*() {
+        const [there, elsewhere]: ReadonlyArray<Fact> = [
+          { _tag: "Arrived", on: "chart#nodes/b", id: "there" },
+          { _tag: "Arrived", on: "intro", id: "elsewhere" }
+        ]
+        const film = yield* planned([there!])
+        const live = yield* Script.live(actors.full, start(view))
+        const [drawn, seen] = [
+          yield* Ref.make<ReadonlyArray<State>>([]),
+          yield* Ref.make<ReadonlyArray<Script.Moment>>([])
+        ]
+        yield* Effect.forkChild(Stream.runForEach(live.frames, (s) => Ref.update(drawn, Array.append(s))))
+        yield* Effect.forkChild(Stream.runForEach(live.moments, (m) => Ref.update(seen, Array.append(m))))
+        yield* Effect.yieldNow
+        const going = yield* Effect.forkChild(live.tell(there!))
+        const arrive = Option.getOrThrow(Array.findFirst(film.moments, (m) => m.name === "arrive"))
+        const mid = 0.4 * ms(arrive.time)
+        yield* TestClock.adjust(mid)
+        const before = yield* Ref.get(drawn)
+        const [a, b] = [centre(before.at(-2)!), centre(before.at(-1)!)]
+        expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThan(0)
+        yield* Fiber.interrupt(going)
+        const landed = yield* Effect.forkChild(live.tell(elsewhere!))
+        yield* TestClock.adjust(4000)
+        expect((yield* Fiber.join(landed)).id).toBe("elsewhere")
+        // The cut is planned from the next frame: up to it, every mark is drawn within 4 px of where the line it cut
+        // would draw it (no jump), and from it the body keeps the speed it had (its step changes by under 4 px).
+        const [k, all] = [before.length, yield* Ref.get(drawn)]
+        for (const i of [k, k + 1]) {
+          const [cut, kept] = [Shapes.marksOf(all[i]!), Shapes.marksOf(yield* film.at((i * 1000) / 60))]
+          expect(Array.map(cut, (m) => m.id)).toEqual(Array.map(kept, (m) => m.id))
+          for (const [j, m] of cut.entries()) {
+            const [p, q] = [Shapes.centreOf(m), Shapes.centreOf(kept[j]!)]
+            expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeLessThan(4)
+          }
+        }
+        const [p, q, r] = [centre(all[k]!), centre(all[k + 1]!), centre(all[k + 2]!)]
+        expect(Math.hypot(r.x - q.x - (q.x - p.x), r.y - q.y - (q.y - p.y))).toBeLessThan(4)
+        const moments = yield* Ref.get(seen)
+        expect(leaveOf(moments, "elsewhere").frame).toBeLessThanOrEqual(k + 1)
+        expect(Array.some(moments, (m) => m.id === "there" && m.name === "arrive")).toBe(false)
+      })))
+
+    it.effect(
+      "keeps the library's laws, in full motion and reduced: mix, move, seek, frames and keys",
+      () =>
+        Effect.gen(function*() {
+          const part = Schema.Literals(["intro", "chart", "chart#nodes/a", "chart#nodes/b"])
+          const facts = Schema.Union([
+            Schema.Struct({
+              _tag: Schema.tag("Arrived"),
+              on: part,
+              by: Schema.optionalKey(Schema.Literals(["roll", "hop", "zip"]))
+            }),
+            Schema.Struct({
+              _tag: Schema.tag("Posed"),
+              name: Schema.Literals([...moods, "look"]),
+              toward: Schema.optionalKey(part)
+            }),
+            Schema.Struct({ _tag: Schema.tag("Pressed"), part }),
+            Schema.Struct({ _tag: Schema.tag("Hovered"), part }),
+            Schema.Struct({ _tag: Schema.tag("Traced"), part }),
+            Schema.Struct({ _tag: Schema.tag("Became"), part }),
+            Schema.Struct({
+              _tag: Schema.tag("Split"),
+              parts: Schema.Array(part).check(Schema.isMinLength(1), Schema.isMaxLength(3))
+            }),
+            Schema.Struct({ _tag: Schema.tag("Merged"), on: Schema.optionalKey(part) }),
+            Schema.Struct({ _tag: Schema.tag("Said"), text: Schema.Literals(["Hello.", "A longer line of words."]) }),
+            Schema.Struct({ _tag: Schema.tag("Waited"), ms: Schema.Literals([0, 300]) }),
+            Schema.Struct({ _tag: Schema.tag("Reacted"), kind: Schema.Literals(["cheer", "shrug", "nod", "bonk"]) }),
+            Schema.Struct({
+              _tag: Schema.tag("Drew"),
+              block: Schema.Literal("chart"),
+              parts: Schema.Tuple([Schema.Literal("chart#nodes/a"), Schema.Literal("chart#nodes/b")]),
+              budget: Schema.Literal(2000)
+            }),
+            Schema.Struct({ _tag: Schema.tag("Edited"), edit: Schema.Literal("e1") })
+          ])
+          // The states drawn from the State Schema, each number held to the page's scale (a finite number near the
+          // largest overflows any blend), as a page gives them.
+          const onPage = (v: unknown): unknown =>
+            typeof v === "number"
+              ? Number.clamp(v, { minimum: -3000, maximum: 3000 })
+              : Array.isArray(v)
+              ? Array.map(v, onPage)
+              : typeof v === "object" && v !== null
+              ? Record.map(v as Readonly<Record<string, unknown>>, onPage)
+              : v
+          const states = Arbitrary.schema(State).pipe(Arbitrary.map((s) => onPage(s) as State))
+          for (const actor of [actors.full, actors.reduced]) {
+            const results = yield* ScriptTesting.laws(actor, {
+              runs: 25,
+              seed: 7,
+              facts: Arbitrary.schema(facts),
+              states
+            })
+            expect(Array.filter(results, (r) => !r.ok)).toEqual([])
+            expect(Array.map(results, (r) => r.law)).toEqual(["mix", "move", "seek", "frames", "keys"])
+          }
+        }),
+      { timeout: 120_000 }
     )
-      .toBe(true)
-    const first = cut.steps.at(-1)!
-    const [a, b] = [Performer.marksAt(cut, first.start + 1), Performer.marksAt(perf, mid)]
-    const at = (ms: ReadonlyArray<Shapes.Mark>) =>
-      Shapes.centreOf(Option.getOrThrow(Array.findFirst(ms, (m) => m.id === "ch-body")))
-    expect(Math.hypot(at(a).x - at(b).x, at(a).y - at(b).y)).toBeLessThan(4)
-  })
 
-  it("moves through r10's states", () => {
-    const run = (signals: ReadonlyArray<Performer.Signal>) =>
-      Array.reduce(signals, "resting" as Performer.Mode, Performer.next)
-    expect(run([{ _tag: "Offered" }])).toBe("offering")
-    expect(run([{ _tag: "Offered" }, { _tag: "Dismissed" }])).toBe("resting")
-    expect(run([{ _tag: "Typed" }])).toBe("listening")
-    expect(run([{ _tag: "Typed" }, { _tag: "Sent" }])).toBe("resting")
-    expect(run([{ _tag: "RunStarted" }])).toBe("thinking")
-    expect(run([{ _tag: "StepStarted", kind: "say" }])).toBe("speaking")
-    expect(run([{ _tag: "StepStarted", kind: "react" }])).toBe("reacting")
-    expect(run([{ _tag: "StepStarted", kind: "go" }, { _tag: "Finished" }])).toBe("resting")
-    expect(run([{ _tag: "TurnedOff" }, { _tag: "Offered" }])).toBe("off")
-    expect(run([{ _tag: "TurnedOff" }, { _tag: "TurnedOn" }])).toBe("resting")
-    expect(Performer.modeAt(perf, perf.steps[1]!.start + 1)).toBe("speaking")
+    it.effect("moves through r10's states, speaking from the moment a fact of words leaves", () =>
+      Effect.gen(function*() {
+        const run = (signals: ReadonlyArray<Signal>) => Array.reduce(signals, "resting" as Mode, next)
+        expect(run([{ _tag: "Offered" }])).toBe("offering")
+        expect(run([{ _tag: "Offered" }, { _tag: "Dismissed" }])).toBe("resting")
+        expect(run([{ _tag: "Typed" }])).toBe("listening")
+        expect(run([{ _tag: "Typed" }, { _tag: "Sent" }])).toBe("resting")
+        expect(run([{ _tag: "RunStarted" }])).toBe("thinking")
+        expect(run([{ _tag: "StepStarted", kind: "say" }])).toBe("speaking")
+        expect(run([{ _tag: "StepStarted", kind: "react" }])).toBe("reacting")
+        expect(run([{ _tag: "StepStarted", kind: "go" }, { _tag: "Finished" }])).toBe("resting")
+        expect(run([{ _tag: "TurnedOff" }, { _tag: "Offered" }])).toBe("off")
+        expect(run([{ _tag: "TurnedOff" }, { _tag: "TurnedOn" }])).toBe("resting")
+        const line = yield* planned(facts)
+        const said = facts[leaveOf(line.moments, "hello").fact]!
+        expect(run([{ _tag: "RunStarted" }, { _tag: "StepStarted", kind: Tour.kindOf(said) }])).toBe("speaking")
+      }))
   })
 })
 

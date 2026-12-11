@@ -1,0 +1,153 @@
+/**
+ * The docs character as a diagram type (DESIGN-3 §4, §19): its state a Schema (`State.ts`), drawn by `Shapes`, moved
+ * on a clock by the facts it takes. `update` says what each fact makes true on the stage it reads; its manner
+ * (`Manner.ts`) how it gets there, in full motion or reduced; its idle what moves while it holds; `align` which
+ * moment of a move a fact's time names. `Diagram.actor` makes the actor a script or a live line moves.
+ */
+import * as Diagram from "effect-diagram/Diagram"
+import * as Kernel from "effect-diagram/Kernel"
+import * as Scene from "effect-diagram/Scene"
+import * as Script from "effect-diagram/Script"
+import type * as Stage from "effect-diagram/Stage"
+import * as Array from "effect/Array"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Random from "effect/Random"
+import * as Schema from "effect/Schema"
+import { alive, manner } from "./Manner.ts"
+import type { Mood } from "./Rig.ts"
+import * as Shapes from "./Shapes.ts"
+import * as Geo from "./Stage.ts"
+import { Fact, MoodName, rest, start, State, withMood } from "./State.ts"
+
+export { Fact, start, State } from "./State.ts"
+
+/** The shortest reach of a point: the arrowhead (1.7 r) and a little line, so the tip can land on the part. */
+const REACH = 1.7 * Geo.R + 12
+
+/** A point at a box: from where it stands, rolling up to 150 px off first when far, or backing off when too close. */
+const pointing = (u: State, box: Stage.Box): State => {
+  const q0 = Geo.nearest(box, u.at)
+  const d0 = Geo.dist(u.at, q0)
+  const away = (len: number): Stage.Point =>
+    d0 < 0.5
+      ? { x: q0.x, y: q0.y - len }
+      : { x: q0.x + ((u.at.x - q0.x) / d0) * len, y: q0.y + ((u.at.y - q0.y) / d0) * len }
+  const stand = d0 > 220 ? away(150) : d0 < REACH ? away(REACH) : u.at
+  const q = Geo.nearest(box, stand)
+  const d = Math.max(1, Geo.dist(stand, q))
+  const dir = { x: (q.x - stand.x) / d, y: (q.y - stand.y) / d }
+  const length = Math.max(0, d - 1.7 * Geo.R)
+  return {
+    ...u,
+    at: { x: stand.x + dir.x * length, y: stand.y + dir.y * length },
+    body: { ...u.body, length, axis: (Math.atan2(dir.y, dir.x) * 180) / Math.PI, arrow: 1, look: dir }
+  }
+}
+
+const isMood = Schema.is(MoodName)
+const MOODS: Readonly<Record<"cheer" | "shrug" | "bonk", Mood>> = { cheer: "happy", shrug: "unsure", bonk: "oops" }
+
+/** Where a part leaves the character: at a line's end, else on the part. */
+const endOf = (shape: Stage.Shape): Stage.Point =>
+  Geo.isLine(shape) ? Scene.pointAt(Geo.outlineOf(shape), { share: 1 }).point : Geo.seat(shape.box)
+
+/** What each fact makes true, on the stage as it is read. */
+export const update = (s: State, fact: Fact): Effect.Effect<State, Script.ScriptError, Stage.Stage> =>
+  Effect.gen(function*() {
+    const snapshot = yield* Geo.now
+    const part = (name: string) => Geo.part(snapshot, name)
+    const parts = (names: ReadonlyArray<string>) => Effect.forEach(names, part, { concurrency: 1 })
+    const u: State = { ...rest(s), act: fact }
+    const sat = (name: string) => Effect.map(part(name), (p): State => ({ ...u, at: Geo.seat(p.box) }))
+    return yield* Fact.match(fact, {
+      Arrived: (f) => sat(f.on),
+      Pressed: (f) => sat(f.part),
+      Posed: (f): Effect.Effect<State, Script.ScriptError> =>
+        isMood(f.name)
+          ? Effect.succeed(withMood(u, f.name))
+          : f.name !== "look"
+          ? Effect.fail(new Script.UnknownPose({ pose: f.name }))
+          : f.toward === undefined
+          ? Effect.succeed({ ...u, body: { ...u.body, look: { x: 0, y: 0.35 } } })
+          : Effect.map(part(f.toward), (p) => {
+            const c = Geo.centre(p.box)
+            const d = Math.max(1e-6, Geo.dist(u.at, c))
+            return { ...u, body: { ...u.body, look: { x: (c.x - u.at.x) / d, y: (c.y - u.at.y) / d } } }
+          }),
+      Hovered: (f) => Effect.map(part(f.part), (p) => pointing(u, p.box)),
+      Traced: (f) =>
+        Effect.map(part(f.part), (p): State => {
+          const o = Geo.outlineOf(p)
+          return { ...u, at: Scene.pointAt(o, { share: 1 }).point, path: o.points, head: 1, tail: 1, trail: 0 }
+        }),
+      Became: (f) =>
+        Effect.map(part(f.part), (p): State => ({
+          ...u,
+          at: Geo.seat(p.box),
+          shape: Shapes.resample(Geo.outlineOf(p)),
+          morph: 1
+        })),
+      Split: (f) =>
+        Effect.map(parts(f.parts), (ps): State => ({
+          ...u,
+          pieces: Array.map(ps, (p) => Geo.outlineCentre(Geo.outlineOf(p))),
+          apart: 1
+        })),
+      Merged: (f) =>
+        f.on === undefined
+          ? Effect.succeed<State>({ ...u, pieces: [], apart: 0 })
+          : Effect.map(sat(f.on), (m): State => ({ ...m, pieces: [], apart: 0 })),
+      Said: (f) => Effect.succeed<State>({ ...(f.mood === undefined ? u : withMood(u, f.mood)), words: f.text }),
+      Waited: () => Effect.succeed<State>({ ...s, words: "", act: fact }),
+      Reacted: (f) => Effect.succeed(f.kind === "nod" ? u : withMood(u, MOODS[f.kind])),
+      Drew: (f) =>
+        Effect.map(parts(f.parts), (ps): State => ({
+          ...u,
+          at: Option.match(Array.last(ps), { onNone: () => u.at, onSome: endOf })
+        })),
+      Edited: () => Effect.succeed(u)
+    })
+  })
+
+const MOMENTS: Partial<Record<Fact["_tag"], string>> = {
+  Pressed: "contact",
+  Hovered: "contact",
+  Became: "become",
+  Split: "apart",
+  Drew: "begin",
+  Edited: "apply"
+}
+
+/**
+ * Which moment of its move a fact's time names, and the moment its check is made at: a press or a point's contact,
+ * a hop's touchdown, a morph's, a split's, a build's start on its first part, an edit's lowest point; else its end.
+ */
+export const align = (f: Fact): Option.Option<string> =>
+  f._tag === "Arrived"
+    ? f.by === "hop" ? Option.some("touchdown") : Option.none()
+    : Option.fromNullishOr(MOMENTS[f._tag])
+
+/** What moves while it holds: a breath and blinks (their phase drawn from the hold's seed), pieces bobbing. */
+export const idle = (s: State, time: Duration.Duration): Effect.Effect<State> =>
+  Effect.map(Random.next, (phase) => alive(s, Duration.toMillis(time), phase))
+
+/** The character as a diagram type: its Schema, drawn in document px. */
+export const Character = State.pipe(Diagram.make({
+  name: "docs-character",
+  drawing: (s: State) => Kernel.done(Shapes.scene(Shapes.marksOf(s))),
+  guide: {
+    use: "The docs site's character: a blob that tours a page.",
+    avoid: "Anything that is not the docs site's own character.",
+    example: start({ x: 0, y: 0, width: 1280, height: 800 })
+  }
+}))
+
+const motion = (reduced: boolean) => ({ facts: Fact, update, manner: manner(reduced), idle, align })
+
+/** The actor in full motion, and reduced: the same facts, states and moments, each move a fade in reduced. */
+export const actors = {
+  full: Diagram.actor(Character.pipe(Diagram.moving(motion(false)))),
+  reduced: Diagram.actor(Character.pipe(Diagram.moving(motion(true))))
+}

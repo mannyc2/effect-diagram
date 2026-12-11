@@ -1,7 +1,8 @@
 /**
- * The character's commands: reading the page's boxes, settling after scroll, keeping a choice, and landing or undoing
- * an edit on the reader's copy. Each waits out the frame it was issued in before it reads the layout: it yields to a
- * later task (`Effect.yieldNow`), which runs after the view has rendered that frame onto the page.
+ * The character's commands: reading the page, settling after scroll, keeping a choice, and undoing an edit on the
+ * reader's copy; and landing an edit, which the overlay does at the edit's moment. Each waits out the frame it was
+ * issued in before it reads the layout: it yields to a later task (`Effect.yieldNow`), which runs after the view has
+ * rendered that frame onto the page.
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -13,28 +14,31 @@ import type * as PageDoc from "../Page.ts"
 import * as Doc from "./Document.ts"
 import * as Dom from "./Dom.ts"
 import { Msg, type Names, type Runtime } from "./Model.ts"
-import type { Stage } from "./Stage.ts"
+import type { Page } from "./Stage.ts"
 
 const insertAfter = (main: Element, prev: Element | null, el: Element): void => {
   if (prev === null) main.prepend(el)
   else prev.after(el)
 }
 
+/** How an edit lands, at its moment. */
+export type Lands = ReturnType<typeof commands>["land"]
+
 /** The commands of one character, over its runtime and what its page names. */
 export const commands = (rt: Runtime, names: Names) => {
-  /** Reads the page's boxes: a layout read, so only ever from a command that has waited out its frame. */
-  const measure = (): Stage => {
-    rt.stage = Dom.read(rt.doc, rt.win, names.anchors, names.marks, names.order)
-    return rt.stage
-  }
+  /** Reads the page, once the frame it was asked in is out: a layout read, so never in a frame. */
+  const measure: Effect.Effect<Page> = Effect.andThen(
+    Effect.yieldNow,
+    Effect.sync(() => {
+      const page = Dom.read(rt.doc, rt.win, names.anchors, names.marks)
+      rt.page = page
+      return page
+    })
+  )
   const Measure = Command.make(
     "Measure",
     { args: { start: Schema.NullOr(Schema.String) } },
-    ({ start }) =>
-      Effect.yieldNow.pipe(Effect.andThen(Effect.sync(() => {
-        const stage = measure()
-        return Msg.Measured({ width: stage.width, height: stage.height, start })
-      })))
+    ({ start }) => Effect.map(measure, (page) => Msg.Measured({ width: page.width, height: page.height, start }))
   )
   const Settle = Command.make(
     "Settle",
@@ -110,27 +114,24 @@ export const commands = (rt: Runtime, names: Names) => {
     let prev: Element | null = main.querySelector(":scope > .story")
     for (const b of doc.blocks) prev = place(main, prev, b.id, html[b.id], building, original) ?? prev
   }
-  const Land = Command.make(
-    "Land",
-    { args: { edit: Schema.String, show: Schema.Literals(["draw", "swap"]) } },
-    ({ edit, show }) =>
-      Effect.sync(() => {
-        const e = rt.cast.edits[edit]
-        const before = rt.copy ?? rt.cast.doc
-        if (e === undefined || before === undefined) return { ok: false, words: "That edit is not on this page." }
-        if (rt.last?.edit === edit) return { ok: false, words: "Your copy has this edit already: undo it first." }
-        const after = Doc.apply(before, e, new Set(rt.cast.checked))
-        if (Result.isFailure(after)) return { ok: false, words: `The edit was refused: ${after.failure}` }
-        reconcile(after.success, e.html, show === "draw" ? e.added : [])
-        rt.last = { edit, before }
-        rt.copy = after.success
-        return { ok: true, words: e.words }
-      }).pipe(
-        Effect.tap(Effect.yieldNow),
-        Effect.tap(() => Effect.sync(measure)),
-        Effect.map((r) => Msg.Landed(r))
-      )
-  )
+  /**
+   * Lands an edit on the reader's copy: the page's blocks put back in order, an added block that will be built hidden
+   * until its parts are shown; then the page read again. What it says, and the blocks it added.
+   */
+  const land = (edit: string, show: "draw" | "swap") =>
+    Effect.sync(() => {
+      const e = rt.cast.edits[edit]
+      const before = rt.copy ?? rt.cast.doc
+      const refused = (words: string) => ({ ok: false, words, added: [] })
+      if (e === undefined || before === undefined) return refused("That edit is not on this page.")
+      if (rt.last?.edit === edit) return refused("Your copy has this edit already: undo it first.")
+      const after = Doc.apply(before, e, new Set(rt.cast.checked))
+      if (Result.isFailure(after)) return refused(`The edit was refused: ${after.failure}`)
+      reconcile(after.success, e.html, show === "draw" ? e.added : [])
+      rt.last = { edit, before }
+      rt.copy = after.success
+      return { ok: true, words: e.words, added: e.added }
+    }).pipe(Effect.zipWith(measure, (landed, page) => ({ ...landed, page })))
   const UndoEdit = Command.make("UndoEdit", {}, () =>
     Effect.sync(() => {
       const last = rt.last
@@ -144,5 +145,5 @@ export const commands = (rt: Runtime, names: Names) => {
       rt.last = undefined
       return Msg.Undone({ words: `Undone: ${rt.cast.edits[last.edit]?.words ?? "the edit"}` })
     }))
-  return { Measure, Settle, Keep, Land, UndoEdit }
+  return { Measure, Settle, Keep, UndoEdit, land }
 }

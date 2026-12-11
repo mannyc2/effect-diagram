@@ -1,133 +1,263 @@
 /**
- * The character's two mounts. The overlay: its elements are rendered once, and each frame a tour plays the painter
- * sets a few attributes on them by id, puts each touch's class on the page at its frame and fires each action once
- * (the only writes to the page in a frame). The watcher: the page's signals (a drawing in view, a selection in a code
- * block, an empty search) and changes, as messages.
+ * The character's two mounts. The overlay plays what the reader starts, with the docs site as its host (`Site.ts`): a
+ * tour in real time on a live line (DESIGN-3 §15), its chapters told in turn and each edit landed at its moment, and
+ * a tour started while one plays told to the same line, from where the character is, at the speed it has; or a tour
+ * that follows scroll, planned once and sought as the page scrolls. The moments of what plays say what it does to
+ * the page, which step starts and the words it says; a step starting off screen scrolls the page to it. The watcher:
+ * the page's signals (a drawing in view, a selection in a code block, an empty search) and changes, as messages.
  */
+import * as Host from "effect-diagram/Host"
+import * as Scene from "effect-diagram/Scene"
+import * as Script from "effect-diagram/Script"
+import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import * as FiberHandle from "effect/FiberHandle"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
+import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
+import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { Component, Mount } from "effect/ui"
-import * as Dom from "./Dom.ts"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import { Mount } from "effect/ui"
+import { actors, start } from "./Character.ts"
+import type { Lands } from "./Commands.ts"
 import { Msg, type Names, type Runtime } from "./Model.ts"
-import type { Touch } from "./Moves.ts"
-import * as Performer from "./Performer.ts"
+import * as Offers from "./Offers.ts"
 import * as Shapes from "./Shapes.ts"
+import * as Site from "./Site.ts"
+import type { Page } from "./Stage.ts"
+import type { Fact, State } from "./State.ts"
+import * as Tour from "./Tour.ts"
 
-/** What a frame paints: the run and its time, in which form, whether the character is out, and if scroll drives it. */
-interface Frame {
+/** What the overlay plays: the run and what it starts, in which form, whether it shows, and the scroll it follows. */
+const Args = Schema.Struct({
+  run: Schema.Finite,
+  start: Schema.NullOr(Schema.String),
+  reduced: Schema.Boolean,
+  shown: Schema.Boolean,
+  scroll: Schema.Boolean,
+  top: Schema.Finite
+})
+type Args = typeof Args.Type
+
+type Send = (m: Msg) => Effect.Effect<unknown>
+
+/** A live line, for a tour in real time: its scope, and the facts told on it by the id their moments carry. */
+interface Live {
+  readonly _tag: "Live"
   readonly run: number
-  readonly t: number
   readonly reduced: boolean
-  readonly shown: boolean
-  readonly scroll: boolean
+  readonly scope: Scope.Closeable
+  readonly live: Script.Live<State, Fact>
+  readonly facts: Map<string, Fact>
 }
 
-const setAttribute = (el: Element, name: string, value: string): void => {
-  if (el.getAttribute(name) !== value) el.setAttribute(name, value)
+/** A planned line, for a tour that follows scroll: its facts, and its touches in order of time. */
+interface Scrolled {
+  readonly _tag: "Scroll"
+  readonly run: number
+  readonly line: Script.Line<State, Text.TextMetrics>
+  readonly facts: ReadonlyArray<Fact>
+  readonly touches: ReadonlyArray<Tour.Timed>
 }
 
-/** The mounts of one character, over its runtime and what its page names. */
-export const mounts = (rt: Runtime, names: Names) => {
-  let painted = { run: -1, t: 0 }
-  /** The overlay's elements by id, found once. */
-  const drawn = new Map<string, Element>()
-  const elementOf = (svg: Element, id: string): Element | null => {
-    const known = drawn.get(id)
-    const el = known?.isConnected === true ? known : svg.querySelector(`#${id}`)
-    if (el !== null) drawn.set(id, el)
-    return el
-  }
-  /** A step starting off screen scrolls the page to show it: one scroll per step, from the boxes read at scroll end. */
-  const follow = (perf: Performer.Performance, a: Frame, from: number): void => {
-    const view = rt.stage?.view
-    const focus = a.shown && a.t > from ? Performer.focusesBetween(perf, from, a.t).at(-1) : undefined
-    if (focus === undefined || view === undefined || a.scroll) return
+type Playing = Live | Scrolled
+
+/** The fact that ends a run's chapter: its last move done. */
+const REST: Fact = { _tag: "Waited", ms: 0, id: "rest" }
+
+const EMPTY = Scene.empty(1, 1)
+
+/** The mounts of one character, over its runtime, what its page names, and how its edits land. */
+export const mounts = (rt: Runtime, names: Names, land: Lands) => {
+  const stepsOf = (s: string) =>
+    String.startsWith(s, "draw:")
+      ? Offers.drawSteps(String.slice(s, 5))
+      : Option.match(Array.findFirst(rt.cast.tours, (t) => t.id === s), { onNone: () => [], onSome: (t) => t.steps })
+  /** A step starting off screen scrolls the page to show it, from the page as read at scroll end. */
+  const follow = (fact: Fact, page: Page, reduced: boolean): void => {
+    const [view, focus] = [page.snapshot.view, Tour.focusOf(fact, page.snapshot)]
+    if (focus === undefined) return
     const above = focus.y < view.y + 40
     const below = focus.y + Math.min(focus.height, view.height * 0.6) > view.y + view.height - 40
     if (above || below) {
-      rt.win.scrollTo({ top: Math.max(0, focus.y - view.height * 0.3), behavior: a.reduced ? "auto" : "smooth" })
+      rt.win.scrollTo({ top: Math.max(0, focus.y - view.height * 0.3), behavior: reduced ? "auto" : "smooth" })
     }
   }
-  /** Each element of the overlay as the mark of its id draws it, or hidden. */
-  const drawMarks = (svg: Element, byId: ReadonlyMap<string, Shapes.Mark>): void => {
-    for (const id of Shapes.ids) {
-      const el = elementOf(svg, id)
-      if (el === null) continue
-      const m = byId.get(id)
-      setAttribute(el, "visibility", m === undefined ? "hidden" : "visible")
-      if (m === undefined) continue
-      setAttribute(el, "d", Shapes.drawnD(m))
-      setAttribute(el, "opacity", globalThis.String(Number.round(m.paint?.opacity ?? 1, 2)))
+
+  const player = Effect.fnUntraced(function*(send: Send) {
+    const [screen, scope] = [yield* Host.Screen, yield* Scope.Scope]
+    const runner = yield* FiberHandle.make<void, never>()
+    const current = yield* Ref.make(Option.none<Playing>())
+    let [frame, words, step] = [0, "", -1]
+
+    /** A state drawn: on the screen, and its words, when they change, in the bubble. */
+    const show = (s: State) =>
+      Effect.gen(function*() {
+        const scene = { ...EMPTY, marks: Shapes.marksOf(s) }
+        yield* Effect.ignore(
+          screen.show({ index: frame++, time: Duration.zero, scene, scroll: 0, poses: [], cues: [] })
+        )
+        if (s.words === words) return
+        words = s.words
+        yield* send(Msg.Saying({ words: words === "" ? null : words }))
+      })
+
+    /** What a moment does: a fact's move beginning says its step, scrolling the page to it; a touch at its moment. */
+    const moment = (facts: ReadonlyMap<string, Fact>, reduced: boolean) => (m: Script.Moment) =>
+      Effect.gen(function*() {
+        const fact = m.id === undefined ? undefined : facts.get(m.id)
+        if (fact === undefined) return
+        const touch = Tour.touchOf(fact, m.name)
+        if (touch !== undefined) Site.touch(rt, names, touch)
+        if (m.name !== "leave") return
+        if (rt.page !== undefined) follow(fact, rt.page, reduced)
+        yield* send(Msg.Stepped({ kind: Tour.kindOf(fact), said: fact._tag === "Said" ? fact.text : null }))
+      })
+
+    /** A live line from home, drawn on the screen as it plays, its moments done as they are drawn. */
+    const openLive = (run: number, reduced: boolean, page: Page) =>
+      Effect.gen(function*() {
+        const own = yield* Scope.fork(scope, "sequential")
+        const facts = new Map<string, Fact>()
+        const live = yield* Scope.provide(
+          Script.live(reduced ? actors.reduced : actors.full, start(page.snapshot.view)),
+          own
+        )
+        yield* Effect.forkIn(Stream.runForEach(live.frames, show), own)
+        yield* Effect.forkIn(Stream.runForEach(live.moments, moment(facts, reduced)), own)
+        return { _tag: "Live", run, reduced, scope: own, live, facts } as const
+      })
+
+    /** A run's chapters told in turn: each edit landed at its moment, what follows told once its move is done. */
+    const perform = (p: Live, chapters: ReadonlyArray<Tour.Chapter>) =>
+      Effect.gen(function*() {
+        const tell = (f: Fact) => {
+          const id = `${p.run}/${f.id ?? ""}`
+          if (f !== REST && !p.facts.has(id)) p.facts.set(id, f)
+          return Effect.forkChild(p.live.tell({ ...f, id }))
+        }
+        let [told, i] = [chapters[0]?.facts ?? [], 0]
+        for (;;) {
+          const edit = chapters[i]?.edit
+          const last = Array.last(yield* Effect.forEach(told, tell, { concurrency: 1 }))
+          const rest = yield* tell(REST)
+          if (edit === undefined || Option.isNone(last)) {
+            yield* Fiber.await(rest)
+            break
+          }
+          yield* Fiber.await(last.value)
+          const landed = yield* land(edit.edit, edit.show)
+          yield* send(
+            Msg.Landed({ ok: landed.ok, words: landed.words, width: landed.page.width, height: landed.page.height })
+          )
+          yield* Fiber.await(rest)
+          yield* SubscriptionRef.set(rt.stage, landed.page.snapshot)
+          told = Tour.after(landed.ok, edit, landed.added, chapters[i + 1]?.facts ?? [], names.order)
+          i = landed.ok ? i + 1 : chapters.length
+        }
+        yield* send(Msg.Finished())
+      })
+
+    /** Where a tour that follows scroll is: its line's time, by how far the page has scrolled past its places. */
+    const progress = (p: Scrolled, top: number, page: Page): number => {
+      const ys = Array.map(p.line.states, (s) => s.at.y)
+      const view = page.snapshot.view
+      const [lo, hi] = [
+        Number.ReducerMin.combineAll(ys) - view.height * 0.6,
+        Number.ReducerMax.combineAll(ys) - view.height * 0.4
+      ]
+      const share = Number.clamp((top - lo) / Math.max(1, hi - lo), { minimum: 0, maximum: 1 })
+      return share * Duration.toMillis(p.line.duration)
     }
-  }
-  /** The page: one class per touch due, put on at its touch frame; seeking back takes it off again. */
-  const touchPage = (due: ReadonlyArray<Touch>): void => {
-    const want = new Set(Array.map(due, (x) => `${x.anchor}\u0000${x.cls}`))
-    for (const key of want) {
-      if (rt.applied.has(key)) continue
-      const [anchor, cls] = String.split(key, "\u0000") as [string, string]
-      for (const el of Dom.elementsOf(rt.doc, anchor, names.marks)) {
-        if (!el.classList.contains(cls)) el.classList.add(cls)
-      }
-    }
-    for (const key of rt.applied) {
-      if (want.has(key)) continue
-      const [anchor, cls] = String.split(key, "\u0000") as [string, string]
-      for (const el of Dom.elementsOf(rt.doc, anchor, names.marks)) el.classList.remove(cls)
-    }
-    rt.applied = want
-  }
-  /** Each action due, once a performance: its control focused, and undo pressed. */
-  const act = (due: ReadonlyArray<Touch>): void => {
-    for (const x of due) {
-      const key = `${x.anchor}@${x.at}`
-      if (x.action === undefined || rt.fired.has(key)) continue
-      rt.fired.add(key)
-      const el = Dom.elementsOf(rt.doc, x.anchor, names.marks)[0]
-      if (el instanceof HTMLElement) el.focus({ preventScroll: true })
-      if (x.action === "undo") el?.dispatchEvent(new Event("click", { bubbles: true }))
-    }
-  }
-  /** The speech bubble, beside the body. */
-  const placeBubble = (body: Shapes.Mark | undefined): void => {
-    const bubble = rt.doc.getElementById("ch-bubble")
-    if (bubble === null || body === undefined) return
-    const c = Shapes.centreOf(body)
-    const tr = `translate(${Math.round(c.x + 24)}px,${Math.round(c.y - 64)}px)`
-    if (bubble.style.transform !== tr) bubble.style.transform = tr
-  }
-  const paint = (svg: Element, a: Frame): void => {
-    const perf = rt.perfs.get(a.run)
-    if (perf === undefined) return
-    const from = painted.run === a.run ? painted.t : -1
-    painted = { run: a.run, t: a.t }
-    follow(perf, a, from)
-    const ms = a.shown ? Performer.marksAt(perf, a.t, a.reduced) : []
-    const byId = new Map(Array.map(ms, (m) => [m.id, m] as const))
-    drawMarks(svg, byId)
-    const due = Performer.touchesAt(perf, a.t, a.reduced)
-    touchPage(due)
-    act(due)
-    placeBubble(byId.get("ch-body"))
-  }
-  const Overlay = Mount.make(
+
+    /** A tour that follows scroll, at the scroll: its state shown, its touches due on the page, its step said. */
+    const seek = (p: Scrolled, top: number, page: Page) =>
+      Effect.gen(function*() {
+        const t = progress(p, top, page)
+        yield* show(yield* p.line.at(t))
+        rt.touched = Array.map(Array.filter(p.touches, (x) => x.at <= t), (x) => x.touch)
+        Site.reconcile(rt, names, rt.touched)
+        const at = Array.findLast(p.line.moments, (m) => m.name === "leave" && Duration.toMillis(m.time) <= t)
+        if (Option.isNone(at) || at.value.fact === step) return
+        step = at.value.fact
+        const fact = p.facts[step]
+        if (fact !== undefined) yield* send(Msg.Stepped({ kind: Tour.kindOf(fact), said: null }))
+      })
+
+    /** What plays stops: its run cut, its line closed, and a drawing it left half built shown whole. */
+    const stop = Effect.gen(function*() {
+      const cut = Option.isSome(yield* FiberHandle.get(runner))
+      yield* FiberHandle.clear(runner)
+      const playing = yield* Ref.getAndSet(current, Option.none())
+      if (Option.isSome(playing) && playing.value._tag === "Live") yield* Scope.close(playing.value.scope, Exit.void)
+      if (!cut) return
+      for (const el of rt.doc.querySelectorAll(".ch-building")) el.classList.remove("ch-building")
+    })
+
+    /** A new run: from home, or told to the live line that plays, from where the character is. */
+    const begin = (a: Args, s: string, page: Page, playing: Option.Option<Playing>) =>
+      Effect.gen(function*() {
+        const chapters = Tour.chaptersOf(stepsOf(s), names.order)
+        const same = Option.filter(playing, (p): p is Live => p._tag === "Live" && p.reduced === a.reduced && !a.scroll)
+        if (Option.isNone(same)) {
+          yield* stop
+          ;[rt.touched, rt.applied, rt.fired, words, step] = [[], new Map(), new Set(), "", -1]
+        }
+        rt.reduced = a.reduced
+        yield* SubscriptionRef.set(rt.stage, page.snapshot)
+        if (a.scroll) {
+          const facts = chapters[0]?.facts ?? []
+          const line = yield* Script.plan(
+            Script.make(Array.map(facts, Script.after)),
+            actors.full,
+            start(page.snapshot.view)
+          )
+          const p: Scrolled = { _tag: "Scroll", run: a.run, line, facts, touches: Tour.touches(line, facts, a.reduced) }
+          yield* Ref.set(current, Option.some(p))
+          return yield* seek(p, a.top, page)
+        }
+        const p = yield* Option.match(same, {
+          onNone: () => openLive(a.run, a.reduced, page),
+          onSome: (l) => Effect.succeed({ ...l, run: a.run })
+        })
+        yield* Ref.set(current, Option.some(p))
+        yield* FiberHandle.run(runner, perform(p, chapters))
+      })
+
+    return (a: Args) =>
+      Effect.gen(function*() {
+        const playing = yield* Ref.get(current)
+        const page = rt.page
+        if (!a.shown || a.start === null || page === undefined) return yield* stop
+        const p = Option.getOrUndefined(playing)
+        if (p?.run !== a.run) return yield* begin(a, a.start, page, playing)
+        if (p._tag === "Scroll") yield* seek(p, a.top, page)
+      })
+  })
+
+  const Overlay = Mount.makeStream(
     "Overlay",
-    {
-      args: {
-        run: Schema.Finite,
-        t: Schema.Finite,
-        reduced: Schema.Boolean,
-        shown: Schema.Boolean,
-        scroll: Schema.Boolean
-      }
-    },
-    (node: Element, _args, changes) =>
-      Stream.runForEach(changes, (a) => Effect.sync(() => paint(node, a))).pipe(Effect.as(Component.noop))
+    { args: Args.fields },
+    (svg: Element, _args, changes) =>
+      Stream.callback<Msg>((queue) =>
+        Effect.gen(function*() {
+          const play = yield* player((m) => Queue.offer(queue, m))
+          return yield* Stream.runForEach(changes, play)
+        }).pipe(
+          // @effect-diagnostics-next-line strictEffectProvide:off -- the overlay is where the docs site hosts the character
+          Effect.provide(Site.layer(rt, names, svg)),
+          Effect.provideService(Clock.Clock, Site.frames(rt.win))
+        )
+      )
   )
   const Watch = Mount.makeStream(
     "Watch",

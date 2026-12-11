@@ -33,7 +33,7 @@ export const Step = Schema.Union([
   Schema.TaggedStruct("edit", { edit: Schema.String, show: opt(Schema.Literals(["draw", "swap"])) }),
   Schema.TaggedStruct("wait", { ms: Ms }),
   Schema.TaggedStruct("react", { kind: Schema.Literals(["cheer", "shrug", "nod", "bonk"]) })
-])
+]).pipe(Schema.toTaggedUnion("_tag"))
 export type Step = typeof Step.Type
 export type Kind = Step["_tag"]
 

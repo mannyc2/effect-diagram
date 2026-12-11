@@ -24,7 +24,7 @@ export default Example.make({
   level: 1,
   source: {
     from: "own",
-    cite: "apps/docs/tours/gallery.json and the reduced form of each verb (apps/docs/src/character/Verbs.ts, Build.ts)"
+    cite: "apps/docs/tours/gallery.json and the character's reduced manner (apps/docs/src/character/Manner.ts)"
   },
   story:
     "Every step of the gallery's tour still happens, to the same end: with less motion, travel becomes a fade and a hop becomes a pulse.",

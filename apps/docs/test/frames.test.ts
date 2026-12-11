@@ -2,26 +2,29 @@
 /**
  * No page element moved frame by frame (step 14's gate, R-CHAR-50): every tour plays in the character as the
  * browser mounts it (`BrowserHost.mount`), on its page's markup in happy-dom, in full and reduced motion, the test
- * stepping the frames (a tour that follows scroll steps on scroll events instead). `BrowserHost.mount` takes its
- * frames from the document's window, never from a provided `AnimationFrames`, so `TestAnimationFrames` (which a
- * `TestHost` mount reads) cannot reach it: the test fires frames through the window's `requestAnimationFrame` on a
- * clock of its own, the same contract. Each frame's mutations outside the character's own root are
+ * stepping the frames (a tour that follows scroll steps on scroll events instead). A tour's clock is the page's
+ * frames (src/character/Site.ts), which it asks of the document's window: the test fires them through the window's
+ * `requestAnimationFrame` on a clock of its own. Each frame's mutations outside the character's own root are
  * recorded: a struck page element gets at most one class change per touch, a class and nothing else, no other
  * attribute or style changes on the page, and the page's markup changes only when an edit lands. No layout is read
  * inside a frame: the page's boxes come from a stub that answers with the test layout and notes when it is asked.
  */
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest"
+import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import { BrowserHost } from "effect/ui/html"
 import * as Dom from "../src/character/Dom.ts"
+import { namesOf } from "../src/character/Model.ts"
 import * as Character from "../src/character/pages.ts"
 import type { Tour } from "../src/character/Script.ts"
-import type { Stage } from "../src/character/Stage.ts"
+import type { Page } from "../src/character/Stage.ts"
 import { make, type Runtime } from "../src/character/View.ts"
 import { load } from "./load.ts"
 import { type TourPage, tourPages } from "./tourPages.ts"
@@ -64,7 +67,7 @@ const note = () => {
   if (inFrame || /\bat paint\b/.test(new Error().stack ?? "")) reads.inFrame++
   else reads.outside++
 }
-const stageNow = (): Stage | undefined => {
+const stageNow = (): Page | undefined => {
   if (current === undefined) return undefined
   const { page, rt } = current
   return rt.copy === undefined ? Character.layout(page.facts) : Character.layoutAfter(page.facts, rt.copy)
@@ -96,7 +99,10 @@ beforeAll(() => {
   Element.prototype.getBoundingClientRect = function(this: Element) {
     note()
     const a = anchorOf(this)
-    const b = a === undefined ? undefined : stageNow()?.target(a)?.box
+    const page = stageNow()
+    const b = a === undefined || page === undefined
+      ? undefined
+      : Option.getOrUndefined(HashMap.get(page.snapshot.parts, a))?.box
     const [x, y, w, h] = b === undefined
       ? [0, 0, 0, 0]
       : [b.x - window.scrollX, b.y - window.scrollY, b.width, b.height]
@@ -163,9 +169,11 @@ const mount = (page: TourPage, cast: Character.Cast, setting: "full" | "reduced"
       cast,
       doc: document as unknown as Document,
       win: window as unknown as Window,
-      stage: undefined,
-      perfs: new Map(),
-      applied: new Set(),
+      page: undefined,
+      stage: yield* SubscriptionRef.make(Stage.snapshotOf({}, { x: 0, y: 0, width: 0, height: 0 })),
+      reduced: false,
+      touched: [],
+      applied: new Map(),
       fired: new Set(),
       copy: undefined,
       original: undefined,
@@ -236,16 +244,11 @@ const press = (tour: Tour) =>
     return { records: records as Records, frames: frame }
   })
 
-/** How many touches of the last performance, in full motion and reduced, name each page element. */
+/** How many touches of the run name each page element. */
 const touchesOn = (rt: Runtime, cast: Character.Cast): ReadonlyMap<Element, number> => {
-  const perf = [...rt.perfs.values()].at(-1)
-  const marks = { ...cast.marks, ...Object.assign({}, ...Array.map(Record.values(cast.edits), (e) => e.marks)) }
-  const touches = perf === undefined ? [] : [
-    ...Array.flatMap(perf.steps, (p) => p.played.touches),
-    ...Array.flatMap(perf.steps, (p) => p.played.reducedTouches)
-  ]
+  const { marks } = namesOf(cast)
   const touchesOf = new Map<Element, number>()
-  for (const t of touches) {
+  for (const t of rt.touched) {
     for (const el of Dom.elementsOf(document as unknown as Document, t.anchor, marks)) {
       touchesOf.set(el, (touchesOf.get(el) ?? 0) + 1)
     }

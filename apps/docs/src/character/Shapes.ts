@@ -20,6 +20,8 @@ import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { LINE, type Rig } from "./Rig.ts"
+import { isOutline } from "./Stage.ts"
+import type { State } from "./State.ts"
 
 export type Mark = Scene.Mark
 export type Outline = Scene.Outline
@@ -35,6 +37,9 @@ export interface Body {
   /** The face's turn while rolling, in radians. */
   readonly spin?: number | undefined
   readonly opacity?: number | undefined
+  /** An outline the body has become, in place of its own, and how much of its face still shows. */
+  readonly outline?: Outline | undefined
+  readonly face?: number | undefined
 }
 
 /** The overlay's elements, created once: every mark the character ever draws has one of these ids. */
@@ -181,7 +186,7 @@ export const dot = (id: string, x: number, y: number, radius: number): Scene.Pat
 
 /** The face's marks, turned by `spin` about the head; none where the body is too thin to carry it. */
 export const faceMarks = (b: Body): Array<Mark> => {
-  const fade = Number.clamp((thickness(b) - 10) / 6, { minimum: 0, maximum: 1 })
+  const fade = Number.clamp((thickness(b) - 10) / 6, { minimum: 0, maximum: 1 }) * (b.face ?? 1)
   if (fade === 0) return []
   const { brows, lid, look, mouth, radius: r } = b.rig
   const h = headOf(b)
@@ -218,7 +223,7 @@ export const faceMarks = (b: Body): Array<Mark> => {
     brow("ch-brow-r", 1),
     line("ch-mouth", lips, open > 0.4)
   ]
-  return fade === 1 ? marks : Array.map(marks, (m) => ({ ...m, paint: { opacity: fade } }))
+  return fade >= 1 ? marks : fade < 0.01 ? [] : Array.map(marks, (m) => ({ ...m, paint: { opacity: fade } }))
 }
 
 /** The pieces the rig holds, each a dot. */
@@ -230,7 +235,7 @@ export const pieceMarks = (b: Body): Array<Mark> =>
  * the body's contact point by the library's deform, area kept by `keepArea`.
  */
 export const marks = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<Mark> => {
-  const body: Mark = { _tag: "Path", id: "ch-body", role: "decoration", outline: bodyOutline(b) }
+  const body: Mark = { _tag: "Path", id: "ch-body", role: "decoration", outline: b.outline ?? bodyOutline(b) }
   const own = [
     b.opacity === undefined || b.opacity >= 1 ? body : { ...body, paint: { opacity: b.opacity } },
     ...faceMarks(b)
@@ -255,6 +260,98 @@ export const marks = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<M
     keep: b.rig.keepArea
   })
   return squashed.marks
+}
+
+// FROM THE STATE ---------------------------------------------------------------------------------------------------
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
+const unit = (v: number): number => Number.clamp(v, { minimum: 0, maximum: 1 })
+
+/**
+ * A part's outline as the body's own points: 48, evenly along it, clockwise on the page from its rightmost, as the
+ * body's run, so a morph between them turns neither way.
+ */
+export const resample = (o: Outline): Array<number> => {
+  const pts = Array.makeBy(POINTS, (i) => Scene.pointAt(o, { share: i / POINTS }).point)
+  let area = 0
+  for (let i = 0; i < POINTS; i++) {
+    const [a, b] = [pts[i]!, pts[(i + 1) % POINTS]!]
+    area += a.x * b.y - b.x * a.y
+  }
+  const turned = area < 0 ? Array.reverse(pts) : pts
+  const start = Array.reduce(turned, 0, (best, p, i) => (p.x > turned[best]!.x ? i : best))
+  return Array.flatMap([...turned.slice(start), ...turned.slice(0, start)], (p) => [p.x, p.y])
+}
+
+/** The character's marks in a state: its body (on the line it runs along, or become a shape) or its pieces. */
+export const marksOf = (s: State): ReadonlyArray<Mark> => {
+  const talk = unit(s.body.talk)
+  const rig: Rig = {
+    radius: s.body.radius,
+    squash: s.body.squash,
+    axis: (s.body.axis * Math.PI) / 180,
+    keepArea: 1,
+    length: Math.max(0, s.body.length),
+    thinning: s.body.thinning,
+    arrow: unit(s.body.arrow),
+    look: s.body.look,
+    lid: lerp(s.face.lid, 1, unit(s.body.blink)),
+    brows: s.face.brows,
+    mouth: {
+      open: lerp(s.face.mouth.open, s.body.jaw, talk),
+      curve: lerp(s.face.mouth.curve, 0.3, talk),
+      width: lerp(s.face.mouth.width, 0.55, talk)
+    },
+    pieces: s.apart > 0
+      ? Array.map(s.pieces, (p, i) => ({
+        id: `ch-piece-${i}`,
+        x: lerp(s.at.x, p.x, s.apart),
+        y: lerp(s.at.y, p.y, s.apart),
+        radius: lerp(s.body.radius, 7, s.apart)
+      }))
+      : []
+  }
+  const opacity = unit(s.body.opacity)
+  if (s.apart > 0) {
+    const ps = pieceMarks({ x: s.at.x, y: s.at.y, rig })
+    return opacity >= 1 ? ps : Array.map(ps, (m) => ({ ...m, paint: { opacity } }))
+  }
+  const path: Outline = { points: s.path, closed: false }
+  const riding = isOutline(s.path)
+  const head = riding ? Scene.pointAt(path, { share: unit(s.head) }).point : s.at
+  const morph = s.shape.length === 2 * POINTS ? unit(s.morph) : 0
+  const b: Body = {
+    x: head.x,
+    y: head.y,
+    rig,
+    spine: riding && s.head - s.tail > 0.002 ? Scene.trim(path, unit(s.tail), unit(s.head)) : undefined,
+    spin: s.body.spin,
+    opacity,
+    face: (1 - morph) * opacity
+  }
+  const own = vertices(bodyOutline(b))
+  const trail: ReadonlyArray<Mark> = riding && s.trail > 0.01
+    ? [{
+      _tag: "Path",
+      id: "ch-trail",
+      role: "decoration",
+      outline: Scene.trim(path, 0, Math.max(0.002, unit(s.head))),
+      ...(s.trail >= 1 ? {} : { paint: { opacity: unit(s.trail) } })
+    }]
+    : []
+  return marks(
+    morph === 0 ? b : { ...b, outline: polygon(Array.makeBy(2 * POINTS, (i) => lerp(own[i]!, s.shape[i]!, morph))) },
+    trail
+  )
+}
+
+/** A scene of marks, as large as they reach. */
+export const scene = (ms: ReadonlyArray<Mark>): Scene.Scene => {
+  const b = Scene.bounds(ms)
+  return {
+    ...Scene.empty(Math.ceil(Math.max(1, b.x + b.width + 40)), Math.ceil(Math.max(1, b.y + b.height + 40))),
+    marks: ms
+  }
 }
 
 /** A mark's drawn outline as path data, its transform baked in: what the overlay sets on its element each frame. */

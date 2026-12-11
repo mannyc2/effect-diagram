@@ -4,6 +4,9 @@
  * in its place. A type page lists no examples here, so its layout is shorter than the built one; its anchors are the
  * same.
  */
+import * as Script from "effect-diagram/Script"
+import * as Stage from "effect-diagram/Stage"
+import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
@@ -15,12 +18,14 @@ import * as String from "effect/String"
 import { HtmlServer } from "effect/ui/html"
 import { guides } from "../guides/index.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
+import { actors, start } from "../src/character/Character.ts"
 import * as Doc from "../src/character/Document.ts"
+import { namesOf } from "../src/character/Model.ts"
 import * as Character from "../src/character/pages.ts"
-import * as Performer from "../src/character/Performer.ts"
 import type { Tour } from "../src/character/Script.ts"
-import type { Stage } from "../src/character/Stage.ts"
-import * as Verbs from "../src/character/Verbs.ts"
+import type { Page } from "../src/character/Stage.ts"
+import type { Fact, State } from "../src/character/State.ts"
+import * as Tours from "../src/character/Tour.ts"
 import { at, drawBlocks, forms, prepare, widths } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { exampleFiles, examplesOf, read } from "../src/files.ts"
@@ -157,31 +162,45 @@ export const tourPages: Effect.Effect<ReadonlyArray<TourPage>, PlatformError, Fi
       return yield* Effect.forEach(keys, (key) => page(key, drawn, files), { concurrency: 1 })
     })
 
-/** A tour performed on its page's test layout, as the browser plays it: each edit lands, the page is laid out again
- * and what follows is appended (with the edit's new blocks built first when it shows them). Each step's stage too. */
-export const perform = (facts: Character.Facts, cast: Character.Cast, tour: Tour) => {
-  let stage = Character.layout(facts)
-  let perf = Performer.compile(tour.steps, Verbs.start(stage), stage)
-  let doc = facts.doc
-  const stages: Array<Stage> = Array.map(perf.steps, () => stage)
-  while (perf.pending !== undefined) {
-    const pending = perf.pending
-    const edit = cast.edits[pending.edit]
-    if (edit === undefined || doc === undefined) {
-      throw new Error(`${tour.id}: edit ${pending.edit} is not on ${facts.path}`)
-    }
-    const after = Doc.apply(doc, edit, new Set(cast.checked))
-    if (Result.isFailure(after)) throw new Error(`${tour.id}: ${after.failure}`)
-    doc = after.success
-    stage = Character.layoutAfter(facts, doc)
-    const draws = pending.show === "draw"
-      ? Array.map(Verbs.drawAdded(edit.added, perf.end, stage), (played, i) => ({
-        step: { _tag: "draw" as const, block: edit.added[i]! },
-        played
-      }))
-      : []
-    perf = Performer.append(Performer.appendPlayed({ ...perf, pending: undefined }, draws), pending.rest, stage)
-    while (stages.length < perf.steps.length) stages.push(stage)
-  }
-  return { perf, stages, doc }
+/** A chapter of a tour as planned: its facts, its line, and the page it plays on. */
+export interface Chapter {
+  readonly facts: ReadonlyArray<Fact>
+  readonly line: Script.Line<State, Text.TextMetrics>
+  readonly page: Page
 }
+
+/**
+ * A tour planned on its page's test layout as the browser plays it, chapter by chapter: each edit lands at its moment
+ * and the page is laid out again, and what follows (the edit's new blocks built first when it shows them) plays on it
+ * from where the chapter before left the character. In full motion or reduced.
+ */
+export const perform = Effect.fnUntraced(function*(
+  facts: Character.Facts,
+  cast: Character.Cast,
+  tour: Tour,
+  reduced = false
+) {
+  const { order } = namesOf(cast)
+  const chapters = Tours.chaptersOf(tour.steps, order)
+  const actor = reduced ? actors.reduced : actors.full
+  const out: Array<Chapter> = []
+  let [page, doc, told] = [Character.layout(facts), facts.doc, chapters[0]?.facts ?? []]
+  let first = start(page.snapshot.view)
+  for (const [i, chapter] of chapters.entries()) {
+    const line = yield* Script.plan(Script.make(Array.map(told, Script.after)), actor, first).pipe(
+      Effect.provide(Stage.layerOf(page.snapshot))
+    )
+    out.push({ facts: told, line, page })
+    if (chapter.edit === undefined) break
+    const edit = cast.edits[chapter.edit.edit]
+    const after = edit === undefined || doc === undefined ? undefined : Doc.apply(doc, edit, new Set(cast.checked))
+    if (edit === undefined || after === undefined || Result.isFailure(after)) {
+      return yield* Effect.die(`${tour.id}: edit ${chapter.edit.edit} does not land on ${facts.path}`)
+    }
+    doc = after.success
+    page = Character.layoutAfter(facts, doc)
+    first = line.states.at(-1) ?? first
+    told = Tours.after(true, chapter.edit, edit.added, chapters[i + 1]?.facts ?? [], order)
+  }
+  return { chapters: out, doc }
+}, Effect.provide(Text.layerBuiltin))

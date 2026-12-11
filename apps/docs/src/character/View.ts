@@ -5,28 +5,26 @@
  * offers the tours answering it (never a model), the motion setting and undo; a polite live region that says in words
  * what the character says and changes. To a screen reader the character is decoration.
  *
- * Frames come from the animation-frame subscription only while a tour plays in real time, the page is visible and the
- * character is on; a tour that follows scroll seeks on scroll events instead. Boxes are read on load, resize, scroll
- * end and page changes, by a command that waits out the frame first: never in a frame. A struck page element gets one
- * class at its touch frame; nothing else on the page is written in a frame.
+ * A tour plays on the page's frames while the character is on (a tour that follows scroll seeks on scroll events
+ * instead), in the overlay's mount, which says what it plays as messages: a step started, words said, an edit landed,
+ * the run finished. The page is read on load, resize, scroll end and change, by a command that waits out the frame
+ * first: never in a frame. A struck page element gets one class at its touch's moment; nothing else on the page is
+ * written in a frame.
  *
- * The model and messages are in `Model.ts`, the commands in `Commands.ts`, the overlay's painter and the page watcher
+ * The model and messages are in `Model.ts`, the commands in `Commands.ts`, the overlay's player and the page watcher
  * in `Mounts.ts`; this module is the component: its start, its update, its subscriptions and its view.
  */
 import * as Array from "effect/Array"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { Html, HtmlSubscription } from "effect/ui/html"
 import { commands } from "./Commands.ts"
-import { effective, Model, Msg, namesOf, type Runtime, type Setting, toSignal } from "./Model.ts"
+import { effective, Model, Msg, namesOf, next, type Runtime, type Setting, toSignal } from "./Model.ts"
 import { mounts } from "./Mounts.ts"
 import * as Offers from "./Offers.ts"
-import * as Performer from "./Performer.ts"
 import { REST } from "./Rig.ts"
-import type { Step, Tour } from "./Script.ts"
+import type { Tour } from "./Script.ts"
 import * as Shapes from "./Shapes.ts"
-import * as Verbs from "./Verbs.ts"
 
 export { effective, type Runtime, type Setting } from "./Model.ts"
 
@@ -75,14 +73,6 @@ const restingPaths = (): ReadonlyArray<{ readonly id: string; readonly d: string
       }]
       : [])
 
-/** The line a step that started says, if it says one. */
-const saidBy = (perf: Performer.Performance, e: Performer.Event): ReadonlyArray<string> =>
-  e._tag === "Started"
-    ? Option.toArray(
-      Option.flatMapNullishOr(Array.findFirst(perf.steps, (p) => p.index === e.step), (p) => p.played.says)
-    )
-    : []
-
 export const make = (rt: Runtime) => {
   // Made once: the view runs every frame a tour plays, and neither changes.
   const style = CSS + Shapes.overlayCss("ink") + Shapes.overlayCss("pencil")
@@ -91,50 +81,8 @@ export const make = (rt: Runtime) => {
   const tourOf = (id: string | null) => Option.getOrUndefined(Array.findFirst(tours, (t) => t.id === id))
   const page: Offers.Page = { diagrams: rt.cast.offers.diagrams, codes: rt.cast.offers.codes, tours }
   const names = namesOf(rt.cast)
-  const { Keep, Land, Measure, Settle, UndoEdit } = commands(rt, names)
-  const { Overlay, Watch } = mounts(rt, names)
-
-  // UPDATE ------------------------------------------------------------------------------------------------------
-  const motion = (m: Model) => effective(m.setting, m.os)
-  const fresh = () => {
-    rt.applied = new Set()
-    rt.fired = new Set()
-  }
-  /** Starts steps: from home, or cutting into what plays, keeping its velocity. */
-  const begin = (m: Model, steps: ReadonlyArray<Step>, scroll: boolean): Model => {
-    const stage = rt.stage
-    if (stage === undefined) return m
-    const reduced = motion(m) !== "full"
-    const running = m.playing ? rt.perfs.get(m.run) : undefined
-    const perf = running !== undefined && !scroll
-      ? Performer.interrupt(running, m.t, steps, stage, reduced)
-      : Performer.compile(steps, Verbs.start(stage), stage)
-    if (running === undefined || scroll) fresh()
-    const run = m.run + 1
-    rt.perfs.clear()
-    rt.perfs.set(run, perf)
-    return {
-      ...m,
-      run,
-      playing: true,
-      scroll,
-      t: running !== undefined && !scroll ? m.t : 0,
-      open: false,
-      offer: null,
-      mode: "performing"
-    }
-  }
-  const progress = (m: Model, top: number): number => {
-    const perf = rt.perfs.get(m.run)
-    const stage = rt.stage
-    if (perf === undefined || stage === undefined) return m.t
-    const ys = Array.map(perf.steps, (p) => p.played.end.y)
-    const [lo, hi] = [
-      Number.ReducerMin.combineAll(ys) - stage.view.height * 0.6,
-      Number.ReducerMax.combineAll(ys) - stage.view.height * 0.4
-    ]
-    return Number.clamp((top - lo) / Math.max(1, hi - lo), { minimum: 0, maximum: 1 }) * perf.duration
-  }
+  const { Keep, Measure, Settle, UndoEdit, land } = commands(rt, names)
+  const { Overlay, Watch } = mounts(rt, names, land)
 
   return Html.component({ name: "Character", model: Model, message: Msg }).make({
     init: () => {
@@ -143,15 +91,14 @@ export const make = (rt: Runtime) => {
       return {
         setting: saved === "full" || saved === "reduced" || saved === "off" ? saved : "auto",
         os: false,
-        visible: true,
         open: false,
         measured: 0,
         width: 0,
         height: 0,
         run: 0,
+        start: null,
         playing: false,
         scroll: false,
-        t: 0,
         mode: saved === "off" ? "off" : "resting",
         saying: null,
         said: "",
@@ -171,65 +118,35 @@ export const make = (rt: Runtime) => {
     update: {
       Measured: ($, { height, start, width }) => {
         const m = { ...$.model, width, height, measured: $.model.measured + 1 }
-        if (start !== null && String.startsWith(start, "draw:")) {
-          return $.set(begin(m, Offers.drawSteps(String.slice(start, 5)), false))
-        }
         const tour = tourOf(start)
-        if (tour === undefined) return $.set(m)
-        const scroll = tour.clock === "scroll" && m.waiting === `scroll:${tour.id}`
-        const begun = begin(m, tour.steps, scroll)
-        return $.set(scroll ? { ...begun, t: progress(begun, m.top) } : begun)
-      },
-      Framed: ($, { delta }) => {
-        const m = $.model
-        const perf = rt.perfs.get(m.run)
-        if (perf === undefined || !m.playing) return $.set({ ...m, playing: false })
-        const t = m.t + Math.min(delta, 100)
-        const said = Array.flatMap(Performer.events(perf, m.t, t), (e) => saidBy(perf, e)).at(-1)
-        const saying = Performer.sayingAt(perf, t) ?? null
-        const mode = Performer.modeAt(perf, t)
-        const landing = perf.pending !== undefined && m.t < perf.pending.at && t >= perf.pending.at
-          ? perf.pending
-          : undefined
-        const done = t > perf.duration + 1 && perf.pending === undefined
-        const next = {
+        if (start === null || (tour === undefined && !String.startsWith(start, "draw:"))) return $.set(m)
+        const scroll = tour?.clock === "scroll" && m.waiting === `scroll:${tour.id}`
+        return $.set({
           ...m,
-          t: done ? perf.duration : t,
-          saying: done ? null : saying,
-          said: said ?? m.said,
-          mode: done ? "resting" as const : mode,
-          playing: !done
-        }
-        return landing === undefined
-          ? $.set(next)
-          : $.set(next).run(Land.make({ edit: landing.edit, show: landing.show }))
+          run: m.run + 1,
+          start,
+          playing: true,
+          scroll,
+          open: false,
+          offer: null,
+          mode: "performing"
+        })
       },
-      Landed: ($, { ok, words }) => {
-        const m = $.model
-        const perf = rt.perfs.get(m.run)
-        const stage = rt.stage
-        if (perf?.pending === undefined || stage === undefined) return $.set({ ...m, said: words })
-        const rest = perf.pending.rest
-        // Reduced motion plays the same steps (their reduced forms), so both end in the same state.
-        const shown = ok && perf.pending.show === "draw"
-        const added = ok ? rt.cast.edits[perf.pending.edit]?.added ?? [] : []
-        // The page changed and the command read it again out of the frame: play what follows on the new layout.
-        const stageNow = stage
-        const draws = shown
-          ? Array.map(Verbs.drawAdded(added, perf.end, stageNow), (p, i) => ({
-            step: { _tag: "draw" as const, block: added[i]! },
-            played: p
-          }))
-          : []
-        const base = { ...perf, pending: undefined }
-        const grown = Performer.append(
-          Performer.appendPlayed(base, draws),
-          ok ? rest : [{ _tag: "react", kind: "shrug" }],
-          stageNow
-        )
-        rt.perfs.set(m.run, grown)
-        return $.set({ ...m, said: words, edited: ok || m.edited, width: stage.width, height: stage.height })
-      },
+      Stepped: ($, { kind, said }) =>
+        $.model.playing
+          ? $.set({ ...$.model, mode: next($.model.mode, { _tag: "StepStarted", kind }), said: said ?? $.model.said })
+          : $.model,
+      Saying: ($, { words }) => $.set({ ...$.model, saying: words }),
+      Landed: ($, { height, ok, width, words }) =>
+        $.set({ ...$.model, said: words, edited: ok || $.model.edited, width, height }),
+      Finished: ($) =>
+        $.set({
+          ...$.model,
+          playing: false,
+          scroll: false,
+          saying: null,
+          mode: next($.model.mode, { _tag: "Finished" })
+        }),
       Pressed: ($, { tour }) => {
         const t = tourOf(tour)
         if (t === undefined) return $.model
@@ -248,36 +165,24 @@ export const make = (rt: Runtime) => {
         const rule = m.offer?.rule
         if (rule === undefined) return m
         const dismissed = [...m.dismissed, rule]
-        return $.set({ ...m, offer: null, dismissed, mode: Performer.next(m.mode, { _tag: "Dismissed" }) })
+        return $.set({ ...m, offer: null, dismissed, mode: next(m.mode, { _tag: "Dismissed" }) })
           .run(Keep.make({ key: Offers.keys.dismissed, value: Array.join(dismissed, " "), local: false }))
       },
       StoppedOffering: ($) =>
         $.set({ ...$.model, offer: null, stopped: true, mode: "resting" }).run(
           Keep.make({ key: Offers.keys.stopped, value: "1", local: true })
         ),
-      Stopped: ($) => {
-        const perf = rt.perfs.get($.model.run)
-        return $.set({
-          ...$.model,
-          playing: false,
-          scroll: false,
-          waiting: null,
-          t: perf?.duration ?? 0,
-          saying: null,
-          mode: "resting"
-        })
-      },
+      Stopped: ($) =>
+        $.set({ ...$.model, playing: false, scroll: false, waiting: null, saying: null, mode: "resting" }),
       Toggled: ($) => $.set({ ...$.model, open: !$.model.open }),
       Set: ($, { setting }) => {
         const m = { ...$.model, setting }
         const off = effective(setting, m.os) === "off"
-        const perf = rt.perfs.get(m.run)
-        const stopped = off && m.playing ? { playing: false, t: perf?.duration ?? 0, saying: null } : {}
-        return $.set({ ...m, ...stopped, mode: off ? "off" : Performer.next(m.mode, { _tag: "TurnedOn" }) })
+        const stopped = off && m.playing ? { playing: false, saying: null } : {}
+        return $.set({ ...m, ...stopped, mode: off ? "off" : next(m.mode, { _tag: "TurnedOn" }) })
           .run(Keep.make({ key: Offers.keys.setting, value: setting, local: true }))
       },
       OsReduced: ($, { on }) => $.set({ ...$.model, os: on }),
-      Visible: ($, { on }) => $.set({ ...$.model, visible: on }),
       Signalled: ($, { signal }) => {
         const m = $.model
         const signals = [...m.signals, signal].slice(-60)
@@ -293,15 +198,11 @@ export const make = (rt: Runtime) => {
           signals,
           offered: true,
           offer: { label: o.label, rule: o.rule, tour: o.tour ?? null, block: o.block ?? null },
-          mode: Performer.next(m.mode, { _tag: "Offered" })
+          mode: next(m.mode, { _tag: "Offered" })
         })
       },
       Changed: ($) => $.set($.model).run(Settle.make({ at: -1 })),
-      Scrolled: ($, { at, top }) => {
-        const m = { ...$.model, lastScroll: at, top }
-        const seek = m.scroll && m.playing ? { t: progress(m, top) } : {}
-        return $.set({ ...m, ...seek }).run(Settle.make({ at }))
-      },
+      Scrolled: ($, { at, top }) => $.set({ ...$.model, lastScroll: at, top }).run(Settle.make({ at })),
       Settled: (
         $,
         { at }
@@ -311,11 +212,11 @@ export const make = (rt: Runtime) => {
           ...$.model,
           ask: text,
           matches: answer(tours, text),
-          mode: Performer.next($.model.mode, { _tag: "Typed" })
+          mode: next($.model.mode, { _tag: "Typed" })
         }),
       Sent: ($, { text }) => {
         const matches = answer(tours, text)
-        const m = { ...$.model, ask: text, matches, mode: Performer.next($.model.mode, { _tag: "Sent" }) }
+        const m = { ...$.model, ask: text, matches, mode: next($.model.mode, { _tag: "Sent" }) }
         const words = matches.length === 0
           ? "No tour answers that yet. The tours on this page are listed above."
           : `${matches.length === 1 ? "One tour answers" : `${matches.length} tours answer`} that: ${
@@ -327,13 +228,10 @@ export const make = (rt: Runtime) => {
       Undone: ($, { words }) =>
         $.set({ ...$.model, said: words, edited: rt.copy !== undefined && rt.last !== undefined })
     },
-    subscriptions: ({ model }) => [
+    subscriptions: () => [
       HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (on) => Msg.OsReduced({ on })),
-      HtmlSubscription.onVisibility((on) => Msg.Visible({ on })),
       HtmlSubscription.onWindow("scroll", (p) => Msg.Scrolled({ top: p.top, at: p.timeStamp })),
-      HtmlSubscription.onWindow("resize", () => Msg.Changed()),
-      model.playing && !model.scroll && model.visible && effective(model.setting, model.os) !== "off" &&
-      HtmlSubscription.onAnimationFrame((delta) => Msg.Framed({ delta }))
+      HtmlSubscription.onWindow("resize", () => Msg.Changed())
     ],
     view: (h, m) => {
       const how = effective(m.setting, m.os)
@@ -380,7 +278,16 @@ export const make = (rt: Runtime) => {
           width: globalThis.String(Math.round(m.width)),
           height: globalThis.String(Math.round(m.height)),
           "aria-hidden": "true"
-        }).onMount(Overlay({ run: m.run, t: m.t, reduced: how !== "full", shown: out, scroll: m.scroll })).children(
+        }).onMount(
+          Overlay({
+            run: m.run,
+            start: m.start,
+            reduced: how !== "full",
+            shown: out,
+            scroll: m.scroll,
+            top: m.scroll ? m.top : 0
+          })
+        ).children(
           ...Array.map(
             Shapes.ids,
             (id) => h.path.key(id).attrs({ id, class: `ch-${Shapes.role(id)}`, visibility: "hidden" })

@@ -1,18 +1,20 @@
 /**
- * The page as the character reads and touches it, in the browser (R-CHAR-50). Anchors resolve to elements: a block
- * by its id, a part by the `data-mark`s of its marks inside its block (the build ships which marks draw each part,
- * from draw.ts's `marksOf`), a `ui:` action by its control. Reading (`read`) takes every target's box and outline in
- * document px, in one pass, when the page loads, resizes, stops scrolling or changes: never in a frame. A drawn part's
- * outline is its element's own geometry (path data, a rectangle, an ellipse) mapped through its screen matrix.
+ * The page as the character reads and touches it, in the browser (R-CHAR-50): the docs site's stage, read here and
+ * staged by the overlay (`Site.ts`). Anchors resolve to elements: a block by its id, a part by the `data-mark`s of its
+ * marks inside its block (the build ships which marks draw each part, from draw.ts's `marksOf`), a `ui:` action by
+ * its control. Reading (`read`) takes every anchor's box and outline in document px, in one pass, when the page
+ * loads, resizes, stops scrolling or changes: never in a frame. A drawn part's outline is its element's own geometry,
+ * as the browser measures it, mapped through its screen matrix.
  *
  * Touches put one class on an anchor's elements; the CSS animates it.
  */
 import * as Scene from "effect-diagram/Scene"
+import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
-import { polygon } from "./Shapes.ts"
-import { boxOutline, type Stage, type Target } from "./Stage.ts"
+import type { Page } from "./Stage.ts"
 
 /** The page's own controls a `ui:` anchor names. */
 export const controls: Readonly<Record<string, string>> = {
@@ -47,123 +49,10 @@ export const elementsOf = (doc: Document, anchor: string, marks: Marks): Readonl
   return Array.filter(el.querySelectorAll("[data-mark]"), (e) => ids.has(e.getAttribute("data-mark") ?? ""))
 }
 
-const num = (el: Element, name: string): number => Number(el.getAttribute(name) ?? 0) || 0
-
-/** Path data as an outline: the first subpath, absolute or relative M, L, H, V, C, Q and Z. */
-export const parsePath = (d: string): Scene.Outline | undefined => {
-  const tokens = Option.getOrElse(String.match(d, /[MLHVCQZmlhvcqz]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g), () => [])
-  const pts: Array<number> = []
-  let [i, cmd, x, y, sx, sy, closed] = [0, "", 0, 0, 0, 0, false]
-  const n = () => Number(tokens[i++])
-  const line = (bx: number, by: number) => {
-    pts.push(x, y, bx, by, bx, by)
-    ;[x, y] = [bx, by]
-  }
-  while (i < tokens.length) {
-    if (/[A-Za-z]/.test(tokens[i]!)) cmd = tokens[i++]!
-    const rel = cmd === String.toLowerCase(cmd)
-    const [ox, oy] = rel ? [x, y] : [0, 0]
-    switch (String.toUpperCase(cmd)) {
-      case "M":
-        if (pts.length > 0) return { points: pts, closed }
-        ;[x, y] = [ox + n(), oy + n()]
-        ;[sx, sy] = [x, y]
-        pts.push(x, y)
-        cmd = rel ? "l" : "L"
-        break
-      case "L":
-        line(ox + n(), oy + n())
-        break
-      case "H":
-        line((rel ? x : 0) + n(), y)
-        break
-      case "V":
-        line(x, (rel ? y : 0) + n())
-        break
-      case "C": {
-        const c = [ox + n(), oy + n(), ox + n(), oy + n(), ox + n(), oy + n()]
-        pts.push(...c)
-        ;[x, y] = [c[4]!, c[5]!]
-        break
-      }
-      case "Q": {
-        const [qx, qy, ex, ey] = [ox + n(), oy + n(), ox + n(), oy + n()]
-        pts.push(
-          x + (2 / 3) * (qx - x),
-          y + (2 / 3) * (qy - y),
-          ex + (2 / 3) * (qx - ex),
-          ey + (2 / 3) * (qy - ey),
-          ex,
-          ey
-        )
-        ;[x, y] = [ex, ey]
-        break
-      }
-      case "Z":
-        if (x !== sx || y !== sy) line(sx, sy)
-        closed = true
-        break
-      default:
-        i++
-    }
-  }
-  return pts.length >= 8 ? { points: pts, closed } : undefined
-}
-
-/** An SVG element's own outline in its user space. */
-const localOutline = (el: Element): Scene.Outline | undefined => {
-  const base = { id: "e", role: "decoration" as const }
-  switch (String.toLowerCase(el.tagName)) {
-    case "path":
-      return parsePath(el.getAttribute("d") ?? "")
-    case "rect": {
-      const rect = {
-        ...base,
-        _tag: "Rect" as const,
-        x: num(el, "x"),
-        y: num(el, "y"),
-        width: num(el, "width"),
-        height: num(el, "height"),
-        radius: num(el, "rx")
-      }
-      return Scene.outline(rect, 8)
-    }
-    case "ellipse":
-    case "circle": {
-      const r = num(el, "r")
-      return Scene.outline({
-        ...base,
-        _tag: "Ellipse",
-        cx: num(el, "cx"),
-        cy: num(el, "cy"),
-        rx: r || num(el, "rx"),
-        ry: r || num(el, "ry")
-      }, 12)
-    }
-    case "line":
-      return polygon([num(el, "x1"), num(el, "y1"), num(el, "x2"), num(el, "y2")], false)
-    default:
-      return undefined
-  }
-}
-
-interface Matrix {
-  readonly a: number
-  readonly b: number
-  readonly c: number
-  readonly d: number
-  readonly e: number
-  readonly f: number
-}
-
-const mapOutline = (o: Scene.Outline, m: Matrix, sx: number, sy: number): Scene.Outline => {
-  const p = o.points
-  const out = new globalThis.Array<number>(p.length)
-  for (let i = 0; i + 1 < p.length; i += 2) {
-    out[i] = m.a * p[i]! + m.c * p[i + 1]! + m.e + sx
-    out[i + 1] = m.b * p[i]! + m.d * p[i + 1]! + m.f + sy
-  }
-  return { points: out, closed: o.closed }
+/** Whether an SVG shape's outline closes: every shape's but a line's, a polyline's and an open path's. */
+const closes = (el: Element): boolean => {
+  const tag = String.toLowerCase(el.tagName)
+  return tag === "path" ? /z\s*$/i.test(el.getAttribute("d") ?? "") : tag !== "line" && tag !== "polyline"
 }
 
 const shown = (el: Element): boolean => {
@@ -171,29 +60,39 @@ const shown = (el: Element): boolean => {
   return r.width > 0 || r.height > 0
 }
 
-/** The element that gives a part its outline: a closed shape for a node, the longest open line for an edge. */
-const shapeOf = (els: ReadonlyArray<Element>): { readonly el: Element; readonly local: Scene.Outline } | undefined => {
+/**
+ * The element that gives a part its outline: a closed shape for a node, the longest open line for an edge. The
+ * browser measures it along its own geometry (`SVGGeometryElement`), so every shape and path command reads alike.
+ */
+const shapeOf = (els: ReadonlyArray<Element>) => {
   const all = Array.flatMap(els, (el) => {
-    const local = localOutline(el)
-    return local === undefined ? [] : [{ el, local, length: Scene.length(local) }]
+    const length = el instanceof SVGGeometryElement ? el.getTotalLength() : 0
+    return el instanceof SVGGeometryElement && length > 0 ? [{ el, length, closed: closes(el) }] : []
   })
-  const lines = Array.filter(all, (x) => !x.local.closed).sort((a, b) => b.length - a.length)
-  return Option.getOrElse(Array.findFirst(all, (x) => x.local.closed), () => lines[0])
+  const lines = Array.filter(all, (x) => !x.closed).sort((a, b) => b.length - a.length)
+  return Option.getOrElse(Array.findFirst(all, (x) => x.closed), () => lines[0])
 }
 
-/**
- * Reads every anchor's target at once, in document px: the stage verbs read until the next read. A layout read,
- * so it runs on load, resize, scroll end and mutation, never in a frame.
- */
-export const read = (
-  doc: Document,
-  win: Window,
-  anchors: ReadonlyArray<string>,
-  marks: Marks,
-  order: Readonly<Record<string, ReadonlyArray<string>>>
-): Stage => {
+/** A shape's outline in document px: a point every 6 px along it (12 to 96), through its screen matrix. */
+const outlineOf = (
+  part: { readonly el: SVGGeometryElement; readonly length: number; readonly closed: boolean },
+  sx: number,
+  sy: number
+): Scene.Outline | undefined => {
+  const m = part.el.getScreenCTM()
+  if (m === null) return undefined
+  const n = Number.clamp(Math.ceil(part.length / 6), { minimum: 12, maximum: 96 })
+  const points = Array.makeBy(n + 1, (i) => {
+    const p = part.el.getPointAtLength((part.length * i) / n)
+    return { x: m.a * p.x + m.c * p.y + m.e + sx, y: m.b * p.x + m.d * p.y + m.f + sy }
+  })
+  return { ...Scene.polyline(points), closed: part.closed }
+}
+
+/** Reads every anchor at once, in document px: a layout read, so it runs on load, resize, scroll end and change. */
+export const read = (doc: Document, win: Window, anchors: ReadonlyArray<string>, marks: Marks): Page => {
   const [sx, sy] = [win.scrollX, win.scrollY]
-  const targets = new Map<string, Target>()
+  const parts: Record<string, Stage.Shape> = {}
   for (const anchor of anchors) {
     const els = Array.filter(elementsOf(doc, anchor, marks), shown)
     if (els.length === 0) continue
@@ -209,18 +108,14 @@ export const read = (
     }
     const box = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
     const part = String.includes(anchor, "#") ? shapeOf(els) : undefined
-    const ctm = part === undefined ? null : (part.el as SVGGraphicsElement).getScreenCTM?.() ?? null
-    const outline = part !== undefined && ctm !== null ? mapOutline(part.local, ctm, sx, sy) : boxOutline(box)
-    targets.set(anchor, { anchor, box, outline, line: part !== undefined && ctm !== null && !part.local.closed })
+    const drawn = part === undefined ? undefined : outlineOf(part, sx, sy)
+    parts[anchor] = drawn === undefined ? { box } : { box, outline: drawn.points, closed: drawn.closed }
   }
   const root = doc.documentElement
   const view = { x: sx, y: sy, width: win.innerWidth, height: win.innerHeight }
   return {
+    snapshot: Stage.snapshotOf(parts, view),
     width: Math.max(root.scrollWidth, view.width),
-    height: Math.max(root.scrollHeight, view.height),
-    view,
-    home: { x: sx + view.width - 56, y: sy + view.height - 64 },
-    target: (a) => targets.get(a),
-    order: (b) => order[b] ?? []
+    height: Math.max(root.scrollHeight, view.height)
   }
 }

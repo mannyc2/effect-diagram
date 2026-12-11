@@ -1,75 +1,82 @@
 /**
- * The stage: what the character knows of the page, as data (R-CHAR-04, R-CHAR-50). Each anchor (r10 §5) names a
- * target with a box and an outline in document px, read from the page's own layout when it loads, resizes, stops
- * scrolling or changes, never per frame. A drawn part's outline is the drawing's own (an edge's line, a node's
- * shape), so `trace` follows the line drawn and `become` takes the shape drawn.
- *
- * The browser reads it from the DOM (`Dom.ts`); tests and the frame bench lay a page out from its scenes
- * (`Layout.ts`). Verbs read only this.
+ * The page as the character knows it (R-CHAR-04, R-CHAR-50): the library's `Stage.Snapshot`, each anchor (r10 §5) a
+ * part with a box in document px and, for a drawn part, its outline (an edge's line, a node's shape, as Scene's flat
+ * cubic points), read when the page loads, resizes, stops scrolling or changes, never per frame. The browser reads it
+ * from the DOM (`Dom.ts`); tests and the frame bench lay a page out from its scenes (`pages.ts`). This module is the
+ * geometry the character's facts read off it.
  */
 import * as Scene from "effect-diagram/Scene"
-import * as Array from "effect/Array"
+import * as Script from "effect-diagram/Script"
+import * as Stage from "effect-diagram/Stage"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as Number from "effect/Number"
 
-export interface Target {
-  readonly anchor: string
-  /** In document px. */
-  readonly box: Scene.Box
-  /** The part's shape or line, or the block's box, in document px. */
-  readonly outline: Scene.Outline
-  /** An open line (an edge): what `trace` rolls along. */
-  readonly line: boolean
-}
+type Box = Stage.Box
+type Point = Stage.Point
 
-export interface Stage {
+/** A page read: what the character knows of it, and the page's own size, which the overlay covers. */
+export interface Page {
+  readonly snapshot: Stage.Snapshot
   readonly width: number
   readonly height: number
-  /** The viewport in document px when it was read. */
-  readonly view: Scene.Box
-  /** Where the character comes out of the dock and goes back to. */
-  readonly home: Scene.Point
-  readonly target: (anchor: string) => Target | undefined
-  /** A drawn block's parts in reading order (R-CHAR-07): what `draw` builds. */
-  readonly order: (block: string) => ReadonlyArray<string>
 }
 
+/** The body's radius at rest, in px. */
+export const R = 18
+
 /** A box as a rectangle's outline, clockwise from its top-left corner. */
-export const boxOutline = (b: Scene.Box): Scene.Outline =>
+export const boxOutline = (b: Box): Scene.Outline =>
   Scene.outline({ _tag: "Rect", id: "box", role: "decoration", x: b.x, y: b.y, width: b.width, height: b.height }, 4)
 
-export const centre = (b: Scene.Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+export const centre = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 
 /** Past this width a box is a block, not a part: the character sits at its left end, as on a heading's edge. */
 const WIDE = 160
 
-/** Where the body sits on a target: on its top edge, at the left end of a wide box, else in the middle. */
-export const seat = (t: Target, radius: number): Scene.Point => {
-  const b = t.box
-  const x = b.width > WIDE ? b.x + radius + 4 : b.x + b.width / 2
-  return { x, y: b.y - radius }
-}
+/** Where the body sits on a part: on its top edge, at the left end of a wide box, else in the middle. */
+export const seat = (b: Box): Point => ({ x: b.width > WIDE ? b.x + R + 4 : b.x + b.width / 2, y: b.y - R })
 
-/** The point of a target nearest to a point: where an arrow's tip touches it. */
-export const nearest = (t: Target, p: Scene.Point): Scene.Point => {
-  const b = t.box
-  return {
-    x: Number.clamp(p.x, { minimum: b.x, maximum: b.x + b.width }),
-    y: Number.clamp(p.y, { minimum: b.y, maximum: b.y + b.height })
-  }
-}
+/** The point of a box nearest to a point: where an arrow's tip touches it. */
+export const nearest = (b: Box, p: Point): Point => ({
+  x: Number.clamp(p.x, { minimum: b.x, maximum: b.x + b.width }),
+  y: Number.clamp(p.y, { minimum: b.y, maximum: b.y + b.height })
+})
 
-/** How far a point is from a target's box: 0 inside. */
-export const gap = (t: Target, p: Scene.Point): number => {
-  const q = nearest(t, p)
+/** How far a point is from a box: 0 inside. */
+export const gap = (b: Box, p: Point): number => {
+  const q = nearest(b, p)
   return Math.hypot(q.x - p.x, q.y - p.y)
 }
 
-/** A stage of fixed targets (tests, stills, the bench). */
-export const fixed = (
-  targets: ReadonlyArray<Target>,
-  order: Readonly<Record<string, ReadonlyArray<string>>>,
-  size: { readonly width: number; readonly height: number; readonly view: Scene.Box; readonly home: Scene.Point }
-): Stage => {
-  const byAnchor = new Map(Array.map(targets, (t) => [t.anchor, t] as const))
-  return { ...size, target: (a) => byAnchor.get(a), order: (b) => order[b] ?? [] }
-}
+export const dist = (a: Point, b: Point): number => Math.hypot(b.x - a.x, b.y - a.y)
+
+/** Whether flat points are an outline's: a start and whole cubic segments. */
+export const isOutline = (points: ReadonlyArray<number>): boolean => points.length >= 8 && (points.length - 2) % 6 === 0
+
+/** A part's outline: its own when it has one, else its box's. */
+export const outlineOf = (shape: Stage.Shape): Scene.Outline =>
+  shape.outline !== undefined && isOutline(shape.outline)
+    ? { points: shape.outline, closed: shape.closed ?? false }
+    : boxOutline(shape.box)
+
+/** An open line (an edge): what a trace runs along and a build rolls out. */
+export const isLine = (shape: Stage.Shape): boolean =>
+  shape.closed === false && shape.outline !== undefined && isOutline(shape.outline) &&
+  Scene.length(outlineOf(shape)) > 1
+
+/** The centre of an outline's bounds. */
+export const outlineCentre = (o: Scene.Outline): Point =>
+  centre(Scene.bounds([{ _tag: "Path", id: "o", role: "decoration", outline: o }]))
+
+/** Where the character comes out of the dock and goes back to: near the view's bottom right. */
+export const home = (view: Box): Point => ({ x: view.x + view.width - 56, y: view.y + view.height - 64 })
+
+/** A part of the snapshot, or the Problem of its absence. */
+export const part = (snapshot: Stage.Snapshot, name: string): Effect.Effect<Stage.Shape, Script.UnknownPart> =>
+  Effect.mapError(Effect.fromOption(HashMap.get(snapshot.parts, name)), () => new Script.UnknownPart({ part: name }))
+
+/** The snapshot the stage holds now. */
+export const now: Effect.Effect<Stage.Snapshot, never, Stage.Stage> = Effect.gen(function*() {
+  return yield* (yield* Stage.Stage).now
+})

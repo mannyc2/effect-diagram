@@ -53,11 +53,11 @@ export const LOOKS = {
   /** Over a flip, or a hop whose feet travel 500 px or more: the line drawn 40 and 80 ms back, at 0.28 and half that. */
   afterimage: { travel: 500, back: [40, 80], opacity: 0.28 },
   /**
-   * A word over its head 50 ms after a pose comes in (the face turns first, then the word), or as a press made while
-   * it holds a pose lands, held a while; and "THUMP" beside it on a pound's contact (the spike's 190 and 60 px at its
-   * scale of 0.85, at 0.62 of the size), already on its way out 10 ms before it, so the contact's frame shows it small:
-   * Arial Black, yellow, outlined in ink, tilted. It pops out to 1.15 its size and past it in 0.12 s (a back-out),
-   * settles in 0.12 s, holds, then fades in 0.25 s.
+   * A word over its head just after a pose comes in, or a press made while it holds a pose lands, held a while; and
+   * "THUMP" beside it on a pound's contact (the spike's 190 and 60 px at its scale of 0.85, at 0.62 of the size),
+   * already on its way out 10 ms before it, so the contact's frame shows it small: Arial Black, yellow, outlined in
+   * ink, tilted. It pops out to 1.15 its size and past it in 0.12 s (a back-out), settles in 0.12 s, holds, then fades
+   * in 0.25 s.
    */
   emote: {
     poses: [
@@ -65,7 +65,8 @@ export const LOOKS = {
       { pose: "thinking", word: "?", hold: 500 },
       { pose: "delight", word: "!", hold: 600 }
     ],
-    late: 50,
+    /** A word over its head comes out this long after its moment, as the reference's do after a beat's frame. */
+    late: 40,
     presses: [{ pose: "delighted", word: "!", hold: 600 }],
     pound: { word: "THUMP", hold: 550, after: -10, tilt: 6, scale: 0.62, at: { x: 190 / 0.85, y: -60 / 0.85 } },
     at: { x: 30, y: -245 },

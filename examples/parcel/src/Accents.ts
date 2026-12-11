@@ -8,7 +8,7 @@
  * - A burst on every press, from the middle of the part pressed, as big as its force.
  * - Speed lines over a long flight, trailing the way it goes.
  * - Two afterimages over a flip or a long hop: the line's own drawing a moment and two moments back, faint.
- * - An emote word just after a pose comes in ("!" with `notice` and `delight`, "?" with `thinking`), on a press made
+ * - An emote word just after a pose comes in ("!" with `notice` and `delight`, "?" with `thinking`) or a press made
  *   while it holds a pose ("!" while `delighted`), and "THUMP" on a pound's contact: it pops out past its size,
  *   settles, holds and fades.
  * - A marching halo round a part while a mitten or a corner leans out over it, until just after it touches the part.
@@ -313,14 +313,14 @@ const said = <R>(line: Line<R>, on: On, w: Word): Effect.Effect<Draft<R>, never,
   })
 
 /**
- * The emote words: one just after a pose that has one comes in, over its head; one on a press made while it holds a
- * pose that has one; and "THUMP" beside it on a pound's contact.
+ * The emote words: one over its head just after a pose that has one comes in, or a press made while it holds a pose
+ * that has one; and "THUMP" beside it on a pound's contact.
  */
 const emotes = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> => {
   const { at, late, tilt } = LOOKS.emote
-  const overHead = (p: { readonly word: string; readonly hold: number }, after: number): Word => ({
+  const overHead = (p: { readonly word: string; readonly hold: number }): Word => ({
     ...p,
-    after,
+    after: late,
     tilt,
     scale: 1,
     at
@@ -331,13 +331,13 @@ const emotes = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never,
       const [pose, before] = poses(line, m.fact)
       const word = Array.findFirst(LOOKS.emote.poses, (p) => p.pose === pose)
       return m.name === "start" && pose !== before
-        ? Option.toArray(Option.map(word, (p) => [onMoment(m), overHead(p, late)] as const))
+        ? Option.toArray(Option.map(word, (p) => [onMoment(m), overHead(p)] as const))
         : []
     }),
     ...Array.flatMap(presses, (c) => {
       const [, holding] = poses(line, c.index)
       const word = Array.findFirst(LOOKS.emote.presses, (p) => p.pose === holding)
-      return Option.toArray(Option.map(word, (p) => [onContact(line, c), overHead(p, 0)] as const))
+      return Option.toArray(Option.map(word, (p) => [onContact(line, c), overHead(p)] as const))
     }),
     ...Array.flatMap(
       presses,

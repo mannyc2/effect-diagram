@@ -166,7 +166,7 @@ describe("Parcel's accents on hero-v3's line", () => {
       ])
     }).pipe(Effect.provide(onPage)))
 
-  it.effect("on a pinned moment, are drawn first on the first frame of their life: its frame, or a pose's word's", () =>
+  it.effect("on a pinned moment, are drawn first on the first frame of their life: its, or two on for a word", () =>
     Effect.gen(function*() {
       const planned = yield* hero
       const pinned = Array.filter(planned.accents, (a) => a.on.pinned)
@@ -175,10 +175,10 @@ describe("Parcel's accents on hero-v3's line", () => {
       expect(Array.zip(Array.map(pinned, (a) => a.id), drawn)).toEqual(
         Array.map(pinned, (a) => [a.id, Option.some(frameAt(a.start))])
       )
-      // All on their moment's frame but the words said as a pose comes in: 50 ms after it, two frames on.
+      // All on their moment's frame but the words over its head, 40 ms after it: two frames on.
       expect(
         Array.flatMap(pinned, (a) => frameAt(a.start) === a.on.frame ? [] : [[a.id, frameAt(a.start) - a.on.frame]])
-      ).toEqual([["emote-0", 2], ["emote-1", 2], ["emote-3", 2]])
+      ).toEqual([["emote-0", 2], ["emote-1", 2], ["emote-3", 2], ["emote-4", 2]])
     }).pipe(Effect.provide(onPage)))
 
   it.effect("on a derived moment, are drawn first within three frames of it", () =>
@@ -265,15 +265,16 @@ describe("Parcel's accents on hero-v3's line", () => {
           ], { concurrency: 1 }),
           ([word, scales]) => [word, Option.map(Array.findFirstIndex(scales, (s) => s > 0), (k) => a.on.frame + k)]
         ), { concurrency: 1 })
-      // The reference video's first frames for each: "!" 50 ms after `notice` comes in (2.50, so f76), "?" 50 ms after
-      // `thinking` does (11.04, f332), THUMP on the pound (born 10 ms before its frame, so small on it), "!" 50 ms after
-      // `delight` comes in (14.10, f424), and "!" on the stomp made while `delighted` (18.73, f562).
+      // The reference video's first frames, each word over its head 40 ms after its moment's frame: "!" as `notice`
+      // comes in (2.50, so f76), "?" as `thinking` does (11.04, f332), THUMP on the pound (born 10 ms before its frame,
+      // so small on it), "!" as `delight` comes in (14.10, f424), and "!" on the stomp made while `delighted` (18.73:
+      // only just starting on f562, so f563).
       expect(shown).toEqual([
         ["!", Option.some(76)],
         ["?", Option.some(332)],
         ["THUMP", Option.some(408)],
         ["!", Option.some(424)],
-        ["!", Option.some(562)]
+        ["!", Option.some(563)]
       ])
     }).pipe(Effect.provide(onPage)))
 

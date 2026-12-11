@@ -239,14 +239,14 @@ const runOne = <M>(
       )
     if (key === undefined || at === undefined) return
     const grab = Memory.grabOf(scene, key, at, isEdge)
-    const root = Engine.specFor(target, { drag }, grab)(model, scene, key)
+    const root = Engine.specFor(target, { drag }, grab, at)(model, scene, key)
     const sigma = stickinessOf(root)
     const renders = new Map<string, Scene.Scene | undefined>()
     const draw = (next: M) => target.render(next, scene)
     const fail: Fail = (law, data) => {
       t.fails[law] ??= { run: n, part: key, ...data }
     }
-    const press = () => Match.press({ model, scene, part: key, at, root, check, grab })
+    const press = () => Match.press({ model, scene, part: key, at, root, check, grab, blend: target.blend })
     const render = (m: Memory.Memory<M>, leaf: Memory.Leaf<M>) =>
       Effect.gen(function*() {
         if (!renders.has(leaf.key)) {
@@ -254,6 +254,20 @@ const runOne = <M>(
           renders.set(leaf.key, next === undefined ? undefined : yield* draw(next))
         }
         Land.land(m, leaf, renders.get(leaf.key))
+      })
+    /** Each vary's newest solution and each blend's newest state by the join, drawn and landed, as the engine does first. */
+    const landWanted = (m: Memory.Memory<M>) =>
+      Effect.gen(function*() {
+        for (const v of m.varies.values()) {
+          if (!v.wanted) continue
+          const ok = check(m.model, v.node.state(v.wanted).patch)
+          Land.landVary(m, v, v.wanted, ok ? yield* draw(ok.next) : undefined)
+        }
+        for (const b of m.blends.values()) {
+          if (!b.wanted) continue
+          const ok = check(m.model, b.wanted.patch)
+          Land.landBlend(b, b.wanted, ok ? yield* draw(ok.next) : undefined)
+        }
       })
     const drive = (
       m: Memory.Memory<M>,
@@ -275,11 +289,7 @@ const runOne = <M>(
           const gaps = Array.map(m.list, (l) => Match.gapOf(l, m.pointer))
           if (p) {
             Match.adoptPending(m)
-            for (const v of m.varies.values()) {
-              if (!v.wanted) continue
-              const ok = check(m.model, v.node.state(v.wanted).patch)
-              Land.landVary(m, v, v.wanted, ok ? yield* draw(ok.next) : undefined)
-            }
+            yield* landWanted(m)
             if (checkLaws) {
               const s = Memory.hyp(p, from)
               checkSmall(t.counts, fail, root, sigma, m, { from, p, was, farWas, gaps, eff }, s)
@@ -309,7 +319,10 @@ const runOne = <M>(
     yield* drive(m, path, regime === 1 ? "random" : "nearest", regime === 2 ? 0.1 : 1, true)
     t.counts.reach++
     const drop = View.frame(m).choice
-    const known = !drop || m.shown.active._tag === "Vary" || Array.some(Nodes.reach(root), (c) => c.key === drop.key)
+    // A vary's state and a blend by the join are reached by the pointer, not listed.
+    const known = !drop || m.shown.active._tag === "Vary" ||
+      (m.shown.active._tag === "Blended" && m.shown.active.blend !== undefined) ||
+      Array.some(Nodes.reach(root), (c) => c.key === drop.key)
     if (drop && (!known || !check(model, drop.patch))) fail("reach", { drop: drop.key, known })
     const checkOrder = () =>
       Effect.gen(function*() {

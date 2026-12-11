@@ -6,9 +6,11 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import type { Choice } from "./dragTypes.ts"
 import { activeLeaf, adopt, checked, press } from "./match.ts"
 import {
   ADMIT,
+  type BlendMemory,
   boxOf,
   grabIn,
   hyp,
@@ -28,7 +30,19 @@ import { predict } from "./solve.ts"
 type Point = Scene.Point
 type Box = Scene.Box
 
-export type Job<M> = { readonly leaf: Leaf<M> } | { readonly vary: VaryMemory; readonly params: Params }
+/** A vary's solution to draw. */
+export interface VaryJob {
+  readonly vary: VaryMemory
+  readonly params: Params
+}
+
+/** A blend by the join to draw. */
+export interface BlendJob {
+  readonly blend: BlendMemory
+  readonly choice: Choice
+}
+
+export type Job<M> = { readonly leaf: Leaf<M> } | VaryJob | BlendJob
 
 const boxGap = (b: Box, p: Point) =>
   Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.width), Math.max(b.y - p.y, 0, p.y - b.y - b.height))
@@ -40,21 +54,41 @@ export const distance = <M>(m: Memory<M>, leaf: Leaf<M>): number => {
   return g.effBox !== undefined ? boxGap(g.effBox, m.pointer) : 1e9
 }
 
-/** The next render: the shown state's if it has none; a vary's newest solution; else the nearest state undrawn. */
+/** The nearest state undrawn that `keep` keeps. */
+const nearest = <M>(m: Memory<M>, keep: (leaf: Leaf<M>) => boolean): Leaf<M> | undefined => {
+  let best: Leaf<M> | undefined
+  let bestD = Infinity
+  for (const leaf of m.list) {
+    if (isDrawn(leaf) || isBad(leaf) || !keep(leaf)) continue
+    const d = distance(m, leaf)
+    if (d < bestD) [bestD, best] = [d, leaf]
+  }
+  return best
+}
+
+/**
+ * The next render: the shown state's if it has none; a vary's newest solution; else the nearest state undrawn. With
+ * a join, a `between`'s states come first and then its newest blend, so the blend never waits behind other states.
+ */
 export const next = <M>(m: Memory<M>): Job<M> | undefined => {
   const shown = activeLeaf(m.shown.active)
   if (shown !== undefined && !isBad(shown) && shown.status._tag !== "Pending" && leafScene(shown) === undefined) {
     return { leaf: shown }
   }
   for (const v of m.varies.values()) if (v.wanted !== undefined) return { vary: v, params: v.wanted }
-  let best: Leaf<M> | undefined
-  let bestD = Infinity
-  for (const leaf of m.list) {
-    if (isDrawn(leaf) || isBad(leaf)) continue
-    const d = distance(m, leaf)
-    if (d < bestD) [bestD, best] = [d, leaf]
+  if (m.blend !== undefined) {
+    const blended = nearest(m, (leaf) => leaf.blended)
+    if (blended !== undefined) return { leaf: blended }
+    for (const b of m.blends.values()) if (b.wanted !== undefined) return { blend: b, choice: b.wanted }
   }
+  const best = nearest(m, () => true)
   return best === undefined ? undefined : { leaf: best }
+}
+
+/** A blend's render landed: it is shown from now on, till a newer one lands. */
+export const landBlend = (b: BlendMemory, choice: Choice, scene: Scene.Scene | undefined): void => {
+  if (b.wanted === choice) b.wanted = undefined
+  if (scene !== undefined) b.scene = scene
 }
 
 /** The model a leaf's render draws, checked (again, once its model was let go); undefined when it fails. */
@@ -79,6 +113,10 @@ export const nextModel = <M>(m: Memory<M>, leaf: Leaf<M>): M | undefined => {
   }
 }
 
+/** A switch, a chain and a blend by the join go on from a state's model, once it is drawn; any other lets it go. */
+const keepsModel = <M>(m: Memory<M>, leaf: Leaf<M>): boolean =>
+  leaf.follow !== undefined || m.chains || (leaf.blended && m.blend !== undefined)
+
 /**
  * A leaf's render landed: its target is read from the scene. Nothing the match uses moves until the pointer does: a
  * guessed target glides from its guess, an unguessed one enters owing `ADMIT`, and a blend's weight fades in. The
@@ -88,7 +126,7 @@ export const land = <M>(m: Memory<M>, leaf: Leaf<M>, scene: Scene.Scene | undefi
   if (scene === undefined) return void (leaf.status = { _tag: "Bad" })
   const st = leaf.status
   const prevNext = st._tag === "Checked" || st._tag === "Drawn" ? st.next : undefined
-  leaf.status = { _tag: "Drawn", scene, next: leaf.follow !== undefined || m.chains ? prevNext : undefined }
+  leaf.status = { _tag: "Drawn", scene, next: keepsModel(m, leaf) ? prevNext : undefined }
   const g = leaf.geom
   if (g._tag === "Zone") {
     if (g.zoneIn === "state") {
@@ -198,6 +236,7 @@ export const switched = <M>(
     check: m.check,
     keep: m.keep,
     grab: m.grab,
+    blend: m.blend,
     before: [...m.before, ...leaf.choice.patch],
     beforeKeys: [...m.beforeKeys, leaf.key]
   })

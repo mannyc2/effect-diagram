@@ -1,12 +1,17 @@
 /**
  * The drag engine run on a clock instead of under a pointer (DESIGN-3 §8, §11, §17), through `effect-diagram/Drag`
  * alone: a `vary` solved to the end so its point reaches a target (`solve`), where a held part's grabbed point goes in
- * the state it drops on (`targetOf`), and a drag replayed along a path from its press, every render landed (`play`).
+ * the state it drops on (`targetOf`), and a drag replayed along a path from its press, every render landed (`play`);
+ * and a `between` on a character, which blends its states by its join where a plain diagram mixes marks (§10).
  */
 import { expect, layer } from "@effect/vitest"
 import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as Kernel from "effect-diagram/Kernel"
+import * as Manner from "effect-diagram/Manner"
+import * as Mix from "effect-diagram/Mix"
 import * as Scene from "effect-diagram/Scene"
+import * as Script from "effect-diagram/Script"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
@@ -17,6 +22,7 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { nested } from "./drag-models.ts"
 
@@ -61,6 +67,38 @@ const intoDone = (kb: KanbanModel, scene: Scene.Scene): Drag.Choice => {
 const walk = (a: Scene.Point, b: Scene.Point, step = 6): ReadonlyArray<Scene.Point> => {
   const n = Math.max(1, Math.ceil(gap(a, b) / step))
   return Array.makeBy(n + 1, (i) => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }))
+}
+
+/** A dial's hand, its one number its turn in degrees, drawn as its tip 100 px out from the middle. */
+const Hand = Schema.Struct({ turn: Schema.Finite.annotate(Mix.angle) })
+type Hand = typeof Hand.Type
+const tipAt = (turn: number): Scene.Point => ({
+  x: 200 + 100 * Math.cos((turn * Math.PI) / 180),
+  y: 200 + 100 * Math.sin((turn * Math.PI) / 180)
+})
+const turned = (turn: number): Drag.Choice => ({
+  key: `turn:${turn}`,
+  gesture: "custom",
+  label: `${turn}°`,
+  patch: [{ op: "replace", path: "/turn", value: turn }],
+  layout: []
+})
+/** The hand as a plain type, whose own drag goes between a quarter turn and none. */
+const PlainHand = Hand.pipe(Draw.make({
+  name: "hand",
+  drawing: (hand: Hand) =>
+    Kernel.done({
+      ...Scene.empty(400, 400),
+      marks: [{ _tag: "Ellipse", id: "hands/tip", part: "hands/tip", role: "node", ...tipOf(hand), rx: 4, ry: 4 }]
+    }),
+  guide: { use: "A dial's hand.", avoid: "Anything else.", example: { turn: 0 } },
+  drag: () => Drag.between([Drag.fixed(turned(0)), Drag.fixed(turned(90))])
+}))
+/** The same hand as a character: it moves by a manner, so its states blend by its join. */
+const MovingHand = PlainHand.pipe(Draw.moving({ facts: Script.Fact, manner: Manner.blend<Hand>() }))
+function tipOf(hand: Hand): { readonly cx: number; readonly cy: number } {
+  const at = tipAt(hand.turn)
+  return { cx: at.x, cy: at.y }
 }
 
 layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
@@ -175,6 +213,40 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       expect(Array.every(frames, (f) => f.drawn === f.states)).toBe(true)
       // No path, no frames.
       expect(yield* Stream.runCollect(Drag.play(target)(kb, scene, docs, []))).toHaveLength(0)
+    }))
+
+  it.effect("between on a character: half way between two poses, the join's state is drawn and a drop lands on it", () =>
+    Effect.gen(function*() {
+      const start: Hand = { turn: -90 }
+      const tip = { collection: "hands", id: "tip" }
+      const halfWay = { x: (tipAt(0).x + tipAt(90).x) / 2, y: (tipAt(0).y + tipAt(90).y) / 2 }
+      const nearer = { x: halfWay.x + 5, y: halfWay.y - 5 }
+      const dragged = (type: typeof PlainHand, to: Scene.Point) =>
+        Effect.gen(function*() {
+          const { scene } = yield* Draw.draw(type)(start)
+          const target = Draw.draggable(type)
+          const frames = yield* Stream.runCollect(Drag.play(target)(start, scene, tip, walk(tipAt(-90), to, 4)))
+          const last = Option.getOrThrow(Array.last(Array.fromIterable(frames)))
+          const shown = Drag.mainMarks(last.scene).get("hands/tip")
+          const landed = Option.flatMap(Option.fromNullishOr(last.choice), (c) => target.apply(start, c.patch))
+          return {
+            at: shown?._tag === "Ellipse" ? { x: shown.cx, y: shown.cy } : undefined,
+            turn: Option.map(landed, (hand) => hand.turn)
+          }
+        })
+      // The character: the state half way, drawn, so its tip is on the dial at 45°, and a drop lands there.
+      const joined = yield* dragged(MovingHand, halfWay)
+      expect(joined.at?.x).toBeCloseTo(tipAt(45).x, 9)
+      expect(joined.at?.y).toBeCloseTo(tipAt(45).y, 9)
+      expect(Option.map(joined.turn, (t) => Number.round(t, 9))).toEqual(Option.some(45))
+      // Nearer the unturned hand's tip: a blend weighted toward it, not the heaviest state.
+      const toward = yield* dragged(MovingHand, nearer)
+      expect(Option.map(toward.turn, (t) => t > 0 && t < 45)).toEqual(Option.some(true))
+      // The plain type: the marks mixed, so the tip is half way along the chord, and a drop lands on the heaviest.
+      const mixed = yield* dragged(PlainHand, halfWay)
+      expect(mixed.at?.x).toBeCloseTo(halfWay.x, 9)
+      expect(mixed.at?.y).toBeCloseTo(halfWay.y, 9)
+      expect((yield* dragged(PlainHand, nearer)).turn).toEqual(Option.some(0))
     }))
 
   it.effect("play gives the same frames for a path however long each render takes", () =>

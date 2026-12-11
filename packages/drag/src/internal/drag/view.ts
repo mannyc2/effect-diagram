@@ -1,13 +1,14 @@
 /**
- * What a drag shows on a frame: the shown state's render or a blend, a floating part at the pointer, and what a drop
- * there does. Also where the keyboard goes next. Plain.
+ * What a drag shows on a frame: the shown state's render or a blend (by the target's join, drawn, where it has one;
+ * else the states' marks mixed), a floating part at the pointer, and what a drop there does. Also where the keyboard
+ * goes next. Plain.
  */
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import type { Choice, Frame } from "./dragTypes.ts"
 import { activeLeaf, heaviestOf, snappedOf } from "./match.ts"
-import { grabIn, hyp, isDrawn, type Leaf, leafScene, type Memory, partAfter } from "./memory.ts"
+import { type Active, grabIn, hyp, isDrawn, type Leaf, leafScene, type Memory, partAfter } from "./memory.ts"
 
 type Point = Scene.Point
 type Mark = Scene.Mark
@@ -33,14 +34,26 @@ export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): S
   return { ...heaviest[0], marks }
 }
 
+/** The state a drop on the shown match lands on: a vary's newest, a blend's by the join, else the leaf's. */
+const landsOn = <M>(a: Active<M>): Choice | undefined => {
+  switch (a._tag) {
+    case "Vary":
+      return a.vary.choice
+    case "Blended":
+      return a.blend?.choice ?? a.leaf.choice
+    case "Leaf":
+      return a.leaf.choice
+    case "Empty":
+      return undefined
+    default:
+      return a satisfies never
+  }
+}
+
 /** What a drop on the shown state does, with the start a switch moved folded in; undefined is the start. */
 const choiceOf = <M>(m: Memory<M>): Choice | undefined => {
   const s = m.shown
-  const base = s.active._tag === "Vary"
-    ? s.active.vary.choice
-    : s.active._tag === "Leaf" || s.active._tag === "Blended"
-    ? s.active.leaf.choice
-    : undefined
+  const base = landsOn(s.active)
   const own = base === undefined || base.patch.length === 0
     ? undefined
     : Array.reduce(s.onDrop, base, (c, f) => f(c, m.model))
@@ -72,7 +85,8 @@ export const frame = <M>(m: Memory<M>): Frame => {
   let part = m.part
   switch (s.active._tag) {
     case "Blended": {
-      const blended = blend(
+      // The blend by the join, drawn, once a render of it has landed; the states' marks mixed till then.
+      const blended = s.active.blend?.scene ?? blend(
         Array.flatMap(s.active.weights, ([l, w]) => {
           const sc = leafScene(l)
           return sc === undefined ? [] : [[sc, w] as const]

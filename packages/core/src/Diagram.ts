@@ -26,6 +26,7 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Drag from "@effect-diagram/drag/Drag"
 import * as Layout from "@effect-diagram/layout/Layout"
+import * as Mix from "@effect-diagram/motion/Mix"
 import type * as Script from "@effect-diagram/motion/Script"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -35,6 +36,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as JsonSchema from "effect/JsonSchema"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
@@ -252,10 +254,42 @@ export const drawUnknown =
       return { ...drawn, problems: [...problems, ...drawn.problems] }
     })
 
+/** Weighted states, heaviest first; equal weights keep their order. */
+const HEAVIEST_FIRST: Order.Order<readonly [unknown, number]> = /*#__PURE__*/ Order.mapInput(
+  /*#__PURE__*/ Order.flip(Order.Number),
+  ([, w]) => w
+)
+
+/**
+ * A type's join for a drag's `between` (DESIGN-3 §10), where it moves by a manner, as a character does: the weighted
+ * models mixed by its Schema's own mix (`Mix.fromSchema`), heaviest first and each next in by its share of the weight
+ * so far, so a number comes out the weighted mean and a field that steps the heaviest's; then the patch to them. A
+ * type with no manner has none: its drags mix marks, as its moves on a clock blend drawings.
+ */
+const joinOf = <M, E>(self: Diagram<M, E>): Drag.Target<M>["blend"] => {
+  const moves = Predicate.hasProperty(self, "motion") && Predicate.hasProperty(self.motion, "manner") &&
+    self.motion.manner !== undefined
+  if (!moves) return undefined
+  const mixer = Mix.fromSchema(self)
+  const diff = Patch.diff(self)
+  return (from, weighted) => {
+    const [first, ...rest] = Array.sort(weighted, HEAVIEST_FIRST)
+    if (first === undefined) return []
+    const [mixed] = Array.reduce(
+      rest,
+      first,
+      ([at, total], [model, w]) =>
+        total + w > 0 ? [mixer.mix(at, model, w / (total + w)), total + w] as const : [at, total] as const
+    )
+    return diff(from, mixed)
+  }
+}
+
 /**
  * A diagram as a drag's target (`Drag.start`): its catalog, engines and own drags; a state is checked by its Schema
- * (`Patch.apply`) and drawn as the scene the drag starts from was, at that scene's width and from it. `options` go
- * over those: a page's look (a scene records only its look's name) and the width it draws at.
+ * (`Patch.apply`) and drawn as the scene the drag starts from was, at that scene's width and from it. A type that
+ * moves by a manner blends a `between`'s states by its join (`Drag.Target.blend`). `options` go over those: a page's
+ * look (a scene records only its look's name) and the width it draws at.
  */
 export const draggable: {
   (options?: DrawOptions): <M, E>(self: Diagram<M, E>) => Drag.Target<M>
@@ -270,7 +304,8 @@ export const draggable: {
       drag: self.drag,
       apply: (model, patch) => Result.getSuccess(apply(model, patch)),
       render: (model, from) =>
-        Effect.map(draw(self)(model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene)
+        Effect.map(draw(self)(model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene),
+      blend: joinOf(self)
     }
   }
 )

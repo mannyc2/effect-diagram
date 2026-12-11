@@ -36,9 +36,26 @@ export interface Spec<M> extends Pipeable.Pipeable {
   readonly [SpecTypeId]: (model: M) => M
 }
 
-/** A type's or a page's own drags, from the generated ones: compose, override or replace them. */
+/** Where a press fell on a part: `(u, v)` across and down its main mark's box, 0 to 1, or a line's end. */
+export type Grab =
+  | { readonly _tag: "Body"; readonly u: number; readonly v: number }
+  | { readonly _tag: "End"; readonly end: "from" | "to" }
+
+/** Where a part was pressed: the point, in the scene's space, and where that fell on the part's main mark. */
+export interface Press {
+  /** The point pressed, in the scene's space. */
+  readonly at: Scene.Point
+  /** Where that fell on the part's main mark. */
+  readonly grab: Grab
+}
+
+/**
+ * A type's or a page's own drags, from the generated ones: compose, override or replace them. `press` is where the
+ * part was pressed, for a drag that depends on it (a box's edge resizes it where its middle moves it); a part no
+ * pointer pressed (the keyboard's, an agent's `moves`) is pressed at its main mark's centre.
+ */
 export interface Override<M> {
-  (generated: Generated<M>, model: M, part: Part.Ref): Spec<M>
+  (generated: Generated<M>, model: M, part: Part.Ref, press: Press): Spec<M>
 }
 
 /**
@@ -63,6 +80,13 @@ export interface Target<M> extends Draggable<M> {
   readonly apply: (model: M, patch: Patch.Patch) => Option.Option<M>
   /** A state drawn as the scene the drag starts from was: at its width, from it. */
   readonly render: (model: M, from: Scene.Scene) => Effect.Effect<Scene.Scene, never, Text.TextMetrics>
+  /**
+   * A blend of states by the type's own join, where it has one (a character, DESIGN-3 §10): the patch from `from` to
+   * the weighted states' models mixed. A `between` then draws that model and a drop on it lands there. Absent, a
+   * `between` mixes the states' marks (`Motion.mixMarks`) and a drop lands on the heaviest. `Diagram.draggable` gives
+   * one to a type that moves by a manner.
+   */
+  readonly blend?: ((from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch.Patch) | undefined
 }
 
 /** How a drag runs beside its target: a page's own drags, how many scenes it keeps, and its spec if built already. */

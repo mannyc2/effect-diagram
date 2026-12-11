@@ -7,8 +7,10 @@ import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import type { Choice, Frame, Spec } from "./dragTypes.ts"
+import type { Choice, Frame, Grab, Spec } from "./dragTypes.ts"
 import { fitsConstraint, type Node, nudged, type Params, type VaryNode } from "./nodes.ts"
+
+export type { Grab } from "./dragTypes.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -59,6 +61,10 @@ export const isBad = <M>(leaf: Leaf<M>): boolean => leaf.status._tag === "Bad"
 export const leafScene = <M>(leaf: Leaf<M>): Scene.Scene | undefined =>
   leaf.status._tag === "Drawn" ? leaf.status.scene : undefined
 
+/** A leaf's model, while it is kept: checked, or drawn and kept (a switch's, a chain's, a blend's by a join). */
+export const leafModel = <M>(leaf: Leaf<M>): M | undefined =>
+  leaf.status._tag === "Checked" || leaf.status._tag === "Drawn" ? leaf.status.next : undefined
+
 export interface VaryMemory {
   readonly key: string
   readonly node: VaryNode
@@ -82,12 +88,20 @@ export interface Check<M> {
   (model: M, patch: Patch.Patch): { readonly next: M } | undefined
 }
 
-/** Where a press fell: relative `(u, v)` in the part's main mark box, or a line's `from`/`to` end. */
-export type Grab =
-  | { readonly _tag: "Body"; readonly u: number; readonly v: number }
-  | { readonly _tag: "End"; readonly end: "from" | "to" }
-
 export const CENTER_GRAB: Grab = { _tag: "Body", u: 0.5, v: 0.5 }
+
+/**
+ * A `between`'s blend by the target's join (`Target.blend`): its newest state, which a drop lands on, the state whose
+ * render waits, and the newest render landed, shown till the next lands (the marks mixed till the first does).
+ */
+export interface BlendMemory {
+  choice: Choice | undefined
+  wanted: Choice | undefined
+  scene: Scene.Scene | undefined
+}
+
+/** How a target blends states by its join: the patch from `from` to the weighted models mixed. */
+export type Blend<M> = (from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch.Patch
 
 /** Mutually exclusive match output inside `Shown<M>`. */
 export type Active<M> =
@@ -96,9 +110,11 @@ export type Active<M> =
   | { readonly _tag: "Vary"; readonly vary: VaryMemory }
   | {
     readonly _tag: "Blended"
-    /** The heaviest contributing leaf (drop target). */
+    /** The heaviest contributing leaf (drop target, where the target has no join). */
     readonly leaf: Leaf<M>
     readonly weights: ReadonlyArray<readonly [Leaf<M>, number]>
+    /** The blend by the target's join, where it has one: drawn, and dropped on. */
+    readonly blend: BlendMemory | undefined
   }
 
 export const EMPTY_ACTIVE: Extract<Active<never>, { readonly _tag: "Empty" }> = { _tag: "Empty" }
@@ -117,6 +133,10 @@ export interface Memory<M> {
   readonly keep: number
   /** The spec goes on from its states (`withChaining`): every leaf keeps its model. */
   readonly chains: boolean
+  /** The target's join, which a `between` blends its states by (`Target.blend`); absent, it mixes their marks. */
+  readonly blend: Blend<M> | undefined
+  /** Each `between`'s blend by the join, by its path in the spec. */
+  readonly blends: Map<string, BlendMemory>
   /** The drop's patch so far, when a switch has moved the start. */
   readonly before: Patch.Patch
   readonly beforeKeys: ReadonlyArray<string>
@@ -265,3 +285,26 @@ export const varyOf = (node: VaryNode, key: string, start: Point | undefined): V
   probed: Array.map(node.params, () => 0),
   anchor: node.guess === undefined && start !== undefined ? { params: node.params, grab: start } : undefined
 })
+
+/**
+ * The state a `between`'s weights blend to by the target's join: the patch from the start to the weighted models
+ * mixed, keyed by its leaves and their weights to four places. Undefined with no join, or while a model is let go.
+ */
+export const joinedChoice = <M>(
+  m: Memory<M>,
+  weights: ReadonlyArray<readonly [Leaf<M>, number]>
+): Choice | undefined => {
+  const models = Array.flatMap(weights, ([leaf, w]) => {
+    const next = leafModel(leaf)
+    return next === undefined ? [] : [[next, w] as const]
+  })
+  if (m.blend === undefined || models.length !== weights.length) return undefined
+  const shares = Array.map(weights, ([leaf, w]) => [leaf, Number.round(w, 4)] as const)
+  return {
+    key: `between:${Array.join(Array.map(shares, ([leaf, w]) => `${leaf.key}@${w}`), "+")}`,
+    gesture: "custom",
+    label: Array.join(Array.map(shares, ([leaf, w]) => `${leaf.choice.label} ${Number.round(w * 100, 0)}%`), ", "),
+    patch: m.blend(m.model, models),
+    layout: []
+  }
+}

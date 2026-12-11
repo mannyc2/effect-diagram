@@ -13,6 +13,8 @@ import type { Choice, Frame, Spec } from "./dragTypes.ts"
 import {
   type Active,
   ADMIT,
+  type Blend,
+  type BlendMemory,
   boxOf,
   type Check,
   EMPTY_ACTIVE,
@@ -23,6 +25,7 @@ import {
   hyp,
   inBox,
   isFinitePoint,
+  joinedChoice,
   type Leaf,
   leafScene,
   type LeafTarget,
@@ -49,6 +52,7 @@ export const press = <M>(options: {
   readonly check: Check<M>
   readonly keep?: number | undefined
   readonly grab?: Grab | undefined
+  readonly blend?: Blend<M> | undefined
   readonly before?: Patch.Patch | undefined
   readonly beforeKeys?: ReadonlyArray<string> | undefined
 }): Memory<M> => {
@@ -146,6 +150,8 @@ export const press = <M>(options: {
     check: options.check,
     keep: options.keep ?? 8,
     chains,
+    blend: options.blend,
+    blends: new Map(),
     before: options.before ?? [],
     beforeKeys: options.beforeKeys ?? [],
     pointer: at,
@@ -302,12 +308,24 @@ export const decide = <M>(m: Memory<M>, p: Point, commit: boolean): Shown<M> => 
     }
     const heaviest = heaviestOf(weights)
     if (total === 0 || heaviest === undefined) return { ...nothing(), near }
+    const shares = Array.map(weights, ([l, w]) => [l, w / total] as const)
     return {
       gap,
       near,
       area: Infinity,
-      active: { _tag: "Blended", leaf: heaviest[0], weights: Array.map(weights, ([l, w]) => [l, w / total] as const) }
+      active: { _tag: "Blended", leaf: heaviest[0], weights: shares, blend: joined(path, shares) }
     }
+  }
+  /** The `between`'s blend by the target's join: a new state wanted where the weights have moved. */
+  const joined = (path: string, shares: ReadonlyArray<readonly [Leaf<M>, number]>): BlendMemory | undefined => {
+    if (m.blend === undefined) return undefined
+    const known = m.blends.get(path)
+    if (!commit) return known
+    const b = known ?? { choice: undefined, wanted: undefined, scene: undefined }
+    m.blends.set(path, b)
+    const choice = joinedChoice(m, shares)
+    if (choice !== undefined && choice.key !== b.choice?.key) [b.choice, b.wanted] = [choice, choice]
+    return b
   }
   const evaluate = (s: Node<M>, path: string): MatchResult<M> => {
     switch (s._tag) {

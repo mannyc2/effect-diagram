@@ -2294,7 +2294,9 @@ declare namespace Drag {
         Frame_2 as Frame,
         Generated,
         Gesture,
+        Grab,
         Override_2 as Override,
+        Press,
         Session,
         Spec,
         StartOptions,
@@ -2336,7 +2338,9 @@ declare namespace Drag_3 {
         Frame_2 as Frame,
         Generated,
         Gesture,
+        Grab,
         Override_2 as Override,
+        Press,
         Session,
         Spec,
         StartOptions,
@@ -5004,6 +5008,16 @@ interface Glow {
     // (undocumented)
     readonly _tag: "Glow";
 }
+
+// @public
+type Grab = {
+    readonly _tag: "Body";
+    readonly u: number;
+    readonly v: number;
+} | {
+    readonly _tag: "End";
+    readonly end: "from" | "to";
+};
 
 // @public
 interface Grain {
@@ -8392,7 +8406,7 @@ const override: Schema.Codec<Override, unknown>;
 // @public
 interface Override_2<M> {
     // (undocumented)
-    (generated: Generated<M>, model: M, part: Part_2.Ref): Spec<M>;
+    (generated: Generated<M>, model: M, part: Part_2.Ref, press: Press): Spec<M>;
 }
 
 // @public
@@ -9423,6 +9437,12 @@ type PresetName_2 = Look_2.PresetName;
 
 // @public
 class Presets extends /*#__PURE__*/ Presets_base {
+}
+
+// @public
+interface Press {
+    readonly at: Scene_4.Point;
+    readonly grab: Grab;
 }
 
 // @public
@@ -11970,6 +11990,7 @@ const tail: <A>(list: ReadonlyArray<A>, held: (a: A) => boolean) => number;
 // @public
 interface Target<M> extends Draggable<M> {
     readonly apply: (model: M, patch: Patch_2.Patch) => Option_2.Option<M>;
+    readonly blend?: ((from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch_2.Patch) | undefined;
     readonly render: (model: M, from: Scene_4.Scene) => Effect.Effect<Scene_4.Scene, never, Text_3.TextMetrics>;
 }
 

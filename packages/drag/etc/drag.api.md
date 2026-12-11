@@ -56,7 +56,9 @@ declare namespace Drag {
         Frame,
         Generated,
         Gesture,
+        Grab,
         Override,
+        Press,
         Session,
         Spec,
         StartOptions,
@@ -161,6 +163,16 @@ interface Generated<M> {
 type Gesture = "into" | "order" | "move" | "value" | "end" | "custom";
 
 // @public
+type Grab = {
+    readonly _tag: "Body";
+    readonly u: number;
+    readonly v: number;
+} | {
+    readonly _tag: "End";
+    readonly end: "from" | "to";
+};
+
+// @public
 type Law = "reach" | "still" | "small" | "follow" | "blend" | "order" | "escape";
 
 // @public
@@ -180,11 +192,17 @@ const onDrop: {
 // @public
 interface Override<M> {
     // (undocumented)
-    (generated: Generated<M>, model: M, part: Part.Ref): Spec<M>;
+    (generated: Generated<M>, model: M, part: Part.Ref, press: Press): Spec<M>;
 }
 
 // @public
 const play: <M>(target: Target<M>) => (model: M, scene: Scene.Scene, part: Part.Ref, path: Iterable<Scene.Point>, options?: StartOptions<M>) => Stream.Stream<Frame, never, Text_2.TextMetrics>;
+
+// @public
+interface Press {
+    readonly at: Scene.Point;
+    readonly grab: Grab;
+}
 
 // @public
 const reach: <M>(spec: Spec<M>) => ReadonlyArray<Choice>;
@@ -255,6 +273,7 @@ const switchToStateAndFollow: <M>(state: Choice, follow: (model: M) => Spec<M>) 
 // @public
 interface Target<M> extends Draggable<M> {
     readonly apply: (model: M, patch: Patch.Patch) => Option_2.Option<M>;
+    readonly blend?: ((from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch.Patch) | undefined;
     readonly render: (model: M, from: Scene.Scene) => Effect.Effect<Scene.Scene, never, Text_2.TextMetrics>;
 }
 

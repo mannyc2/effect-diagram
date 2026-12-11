@@ -17,7 +17,7 @@ import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Catalog from "./catalog/generate.ts"
-import type { Choice, Draggable, Frame, Session, StartOptions, Target } from "./dragTypes.ts"
+import type { Choice, Draggable, Frame, Press, Session, StartOptions, Target } from "./dragTypes.ts"
 import * as Land from "./land.ts"
 import * as Match from "./match.ts"
 import * as Memory from "./memory.ts"
@@ -30,15 +30,19 @@ export const checkOf = <M>(target: Target<M>): Memory.Check<M> => (model, patch)
   return Option.match(next, { onNone: () => undefined, onSome: (to) => ({ next: to }) })
 }
 
-/** The spec for a part: the type's drags over the generated ones, then the page's over the type's. */
+/**
+ * The spec for a part: the type's drags over the generated ones, then the page's over the type's, each told where the
+ * part was pressed: at `at`, or where the grab sits on the scene (a drag gone on from a switch's state, a centre).
+ */
 export const specFor =
-  <M>(diagram: Draggable<M>, options: StartOptions<M> | undefined, grab: Memory.Grab) =>
+  <M>(diagram: Draggable<M>, options: StartOptions<M> | undefined, grab: Memory.Grab, at?: Scene.Point) =>
   (model: M, scene: Scene.Scene, key: string): Nodes.Node<M> => {
     const ref = Option.getOrUndefined(Part.fromKey(key))
     if (ref === undefined) return Nodes.nodeOf(Nodes.make({ _tag: "Closest", nodes: [], stickiness: 8 }))
     const g = Catalog.generate(diagram, model, scene, ref, grab)
-    const own = diagram.drag === undefined ? g.all : diagram.drag(g, model, ref)
-    return Nodes.nodeOf(options?.drag === undefined ? own : options.drag({ ...g, all: own }, model, ref))
+    const press: Press = { at: at ?? Memory.grabIn(scene, key, grab) ?? { x: 0, y: 0 }, grab }
+    const own = diagram.drag === undefined ? g.all : diagram.drag(g, model, ref, press)
+    return Nodes.nodeOf(options?.drag === undefined ? own : options.drag({ ...g, all: own }, model, ref, press))
   }
 
 /** The grab of a press at `at`: a line's end where the part's collection has ends, else a point in its box. */
@@ -53,7 +57,7 @@ export const specAt = <M>(
   part: Part.Ref,
   at: Scene.Point,
   options?: StartOptions<M>
-): Nodes.Node<M> => specFor(diagram, options, grabAt(diagram, scene, part, at))(model, scene, Part.key(part))
+): Nodes.Node<M> => specFor(diagram, options, grabAt(diagram, scene, part, at), at)(model, scene, Part.key(part))
 
 const ENDS: ReadonlyArray<Memory.Grab> = [{ _tag: "End", end: "from" }, { _tag: "End", end: "to" }]
 
@@ -93,7 +97,7 @@ export interface StartInput<M> {
 }
 
 const isPriority = <M>(mem: Memory.Memory<M>, job: Land.Job<M>): boolean => {
-  if ("vary" in job) return true
+  if ("vary" in job || "blend" in job) return true
   const a = mem.shown.active
   return (a._tag === "Leaf" && a.leaf === job.leaf) ||
     (a._tag === "Blended" && (a.leaf === job.leaf || Array.some(a.weights, ([l]) => l === job.leaf)))
@@ -107,8 +111,20 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
     const respec = specFor(target, options, grab)
     const check = checkOf(target)
     // The spec for this press and scene, when the caller built it already (a board, testing the press).
-    const root = options?.spec === undefined ? respec(model, scene, key) : Nodes.nodeOf(options.spec)
-    let memory = Match.press({ model, scene, part: key, at, root, check, keep: options?.keep, grab })
+    const root = options?.spec === undefined
+      ? specFor(target, options, grab, at)(model, scene, key)
+      : Nodes.nodeOf(options.spec)
+    let memory = Match.press({
+      model,
+      scene,
+      part: key,
+      at,
+      root,
+      check,
+      keep: options?.keep,
+      grab,
+      blend: target.blend
+    })
     const startFrame = View.frame(memory)
     const ref = yield* SubscriptionRef.make(startFrame)
     const latch = yield* Latch.make(true)
@@ -125,25 +141,42 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
       if (job === undefined) return undefined
       return isPriority(memory, job) || prefetched < prefetchCap ? job : undefined
     }
-    const renderOne = (job: Land.Job<M>) =>
+    /** A vary's solution drawn: its slope read off it, and shown if the vary is. */
+    const renderVary = (job: Land.VaryJob) =>
       Effect.gen(function*() {
         const mem = memory
-        if ("vary" in job) {
-          const r = check(mem.model, job.vary.node.state(job.params).patch)
-          if (r === undefined) {
-            if (mem === memory) Land.landVary(memory, job.vary, job.params, undefined)
-            return
-          }
-          const exit = yield* Effect.exit(draw(r.next))
-          if (mem !== memory) return
-          if (!Exit.isSuccess(exit)) {
-            if (!Cause.hasInterruptsOnly(exit.cause)) Land.landVary(memory, job.vary, job.params, undefined)
-            return
-          }
-          Land.landVary(memory, job.vary, job.params, exit.value)
-          if (memory.shown.active._tag === "Vary" && memory.shown.active.vary === job.vary) yield* show
+        const r = check(mem.model, job.vary.node.state(job.params).patch)
+        if (r === undefined) {
+          if (mem === memory) Land.landVary(memory, job.vary, job.params, undefined)
           return
         }
+        const exit = yield* Effect.exit(draw(r.next))
+        if (mem !== memory) return
+        if (!Exit.isSuccess(exit)) {
+          if (!Cause.hasInterruptsOnly(exit.cause)) Land.landVary(memory, job.vary, job.params, undefined)
+          return
+        }
+        Land.landVary(memory, job.vary, job.params, exit.value)
+        if (memory.shown.active._tag === "Vary" && memory.shown.active.vary === job.vary) yield* show
+      })
+    /** A blend by the join drawn: shown from now on if its `between` is; a refused or failed one is let go. */
+    const renderBlend = (job: Land.BlendJob) =>
+      Effect.gen(function*() {
+        const mem = memory
+        const r = check(mem.model, job.choice.patch)
+        const exit = r === undefined ? undefined : yield* Effect.exit(draw(r.next))
+        if (mem !== memory || (exit !== undefined && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause))) {
+          return
+        }
+        Land.landBlend(job.blend, job.choice, exit !== undefined && Exit.isSuccess(exit) ? exit.value : undefined)
+        const active = memory.shown.active
+        if (active._tag === "Blended" && active.blend === job.blend) yield* show
+      })
+    const renderOne = (job: Land.Job<M>) =>
+      Effect.gen(function*() {
+        if ("blend" in job) return yield* renderBlend(job)
+        if ("vary" in job) return yield* renderVary(job)
+        const mem = memory
         const leaf = job.leaf
         const priority = isPriority(mem, job)
         const next = Land.nextModel(mem, leaf)

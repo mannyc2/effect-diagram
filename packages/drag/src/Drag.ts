@@ -92,7 +92,9 @@ export type {
   Frame,
   Generated,
   Gesture,
+  Grab,
   Override,
+  Press,
   Session,
   Spec,
   StartOptions,
@@ -137,7 +139,12 @@ export const closest = <M>(
   options?: { readonly stickiness?: number | undefined }
 ): Spec<M> => Nodes.make({ _tag: "Closest", nodes: Array.map(specs, node), stickiness: options?.stickiness ?? 8 })
 
-/** A blend of states weighted by inverse distance to the power `sharpness` (2); a drop lands on the heaviest. */
+/**
+ * A blend of states weighted by inverse distance to the power `sharpness` (2). On a target with a join of its own
+ * (`Target.blend`: a character, DESIGN-3 §10) the states' models are mixed by it and that model drawn, so a face half
+ * way between two faces is a face, and a drop lands on the blend, a state like any other. On a plain diagram the
+ * states' marks are mixed (`Motion.mixMarks`) and a drop lands on the heaviest.
+ */
 export const between = <M>(
   specs: ReadonlyArray<Spec<M>>,
   options?: { readonly sharpness?: number | undefined }
@@ -241,9 +248,9 @@ export const mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark> 
 /**
  * The spec a press at `at` on `part` drags: the part grabbed there (a line by its nearer end, where its collection
  * has ends; any other part at that point of its main mark), the type's drags generated for that grab, the type's own
- * over them, and `drag`'s (a page's) over the type's. What `start` runs from the same press: give it to `start`
- * (`StartOptions.spec`) to start on it, as a board does once a press passes the slop. Plain; one pass over the scene
- * and the model.
+ * over them, and `drag`'s (a page's) over the type's, both told the press (`Press`: `at`, and the grab). What `start`
+ * runs from the same press: give it to `start` (`StartOptions.spec`) to start on it, as a board does once a press
+ * passes the slop. Plain; one pass over the scene and the model.
  * @stability unstable
  */
 export const specAt = <M>(diagram: Draggable<M>) =>

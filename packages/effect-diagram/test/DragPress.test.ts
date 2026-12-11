@@ -101,6 +101,32 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       ])
     }))
 
+  it.effect("a type's and a page's drags are told where the part was pressed, and may pick by it", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const kb = Kanban.guide.example as KanbanModel
+      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const card = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(scene).get("cards/docs")))
+      const presses: Array<Drag.Press> = []
+      // The card's left half takes it one way, its right half the other.
+      const page: Drag.Override<KanbanModel> = (_generated, _model, _part, press) => {
+        presses.push(press)
+        return Drag.fixed({ ...moveDone, key: press.at.x < card.x + card.width / 2 ? "left" : "right" })
+      }
+      const left = { x: card.x + card.width / 4, y: card.y + card.height / 2 }
+      const right = { x: card.x + (card.width * 3) / 4, y: card.y + card.height / 2 }
+      expect(keys(Drag.specAt(Kanban)(kb, scene, docs, left, { drag: page }))).toEqual(["left"])
+      expect(keys(Drag.specAt(Kanban)(kb, scene, docs, right, { drag: page }))).toEqual(["right"])
+      expect(presses[0]?.at).toEqual(left)
+      const grab = presses[0]?.grab
+      expect(grab?._tag === "Body" ? [grab.u, grab.v] : []).toEqual([expect.closeTo(0.25), expect.closeTo(0.5)])
+      // A part no pointer pressed, as an agent's moves list it, is pressed at its main mark's centre.
+      expect(Array.map(Drag.moves(Kanban)(kb, scene, docs, { drag: page }), (c) => c.key)).toEqual(["right"])
+      expect(presses[2]?.at).toEqual(centre(scene, "cards/docs"))
+      // A drag started there runs the spec of that press.
+      const session = yield* Drag.start(Draw.draggable(Kanban))(kb, scene, docs, left, { drag: page })
+      expect(keys(session.spec)).toEqual(["left"])
+    })))
+
   it("transitions: the first of each a spec names, outermost first", () => {
     expect(Drag.transitions(Drag.fixed(stay))).toEqual({})
     const both = Drag.fixed(stay).pipe(

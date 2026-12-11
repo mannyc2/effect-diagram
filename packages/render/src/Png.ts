@@ -59,7 +59,10 @@ export interface SessionOptions {
   readonly format: Format
   /** TrueType or OpenType files the frames' text names, beside the default face. */
   readonly fonts?: ReadonlyArray<Uint8Array> | undefined
-  /** The bytes of each picture the frames name by an address they cannot load themselves, keyed by that address. */
+  /**
+   * The bytes of each picture the frames name by an http(s) address they cannot load themselves (one on a domain that
+   * never resolves, such as `.invalid`), keyed by that address.
+   */
   readonly images?: ReadonlyMap<string, Uint8Array> | undefined
 }
 
@@ -82,8 +85,10 @@ export interface Session {
 
 /**
  * SVG text to PNG bytes, `scale` device pixels per CSS pixel. `images` holds the bytes of each picture the SVG names
- * by an address it cannot load itself, keyed by that address. `session`, where a rasterizer has one, opens a session
- * for many frames; without it, `Frames` rasterizes each frame as a PNG.
+ * by an http(s) address it cannot load itself, keyed by that address: resvg asks for those alone, so a picture named
+ * by a relative path or a bare name is not drawn. An address on a domain that never resolves (`.invalid`, RFC 2606)
+ * is one nothing fetches. `session`, where a rasterizer has one, opens a session for many frames; without it, `Frames`
+ * rasterizes each frame as a PNG.
  */
 export class Rasterizer extends /*#__PURE__*/ Context.Service<Rasterizer, {
   readonly rasterize: (

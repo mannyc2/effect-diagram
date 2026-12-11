@@ -111,6 +111,15 @@ const sign = (value: number): number => (value >= 0 ? 1 : -1)
 export const shownOf = (all: ReadonlyArray<Face>, side: Side): number =>
   Option.match(Array.findFirst(all, (face) => face.side === side), { onNone: () => 0, onSome: (face) => face.shown })
 
+/** How much of a side the eye sees, from 0 to 1, as `faces` has it, with no outline drawn. */
+export const showing = (model: Model, side: Side): number => {
+  const g = geometry(model)
+  return Option.match(Array.findFirst(planes(g), (p) => p.side === side), {
+    onNone: () => 0,
+    onSome: ({ plane }) => Shapes.facing(g.view, plane)
+  })
+}
+
 /** A point of a plane, `p.x` along its first axis and `p.y` along its second. */
 const onAxes = (plane: Shapes.Plane, p: Point): Shapes.V3 => ({
   x: plane.center.x + plane.u.x * p.x + plane.v.x * p.y,

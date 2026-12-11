@@ -162,7 +162,7 @@ const fingertip = (mitten: State): Shapes.Point => {
 const marksOf = (mitten: State, place: (p: Shapes.Point) => Shapes.Point): ReadonlyArray<Scene.Mark> => {
   if (mitten.size * mitten.scale < 0.001) return []
   const tones = Paint.LOOKS[mitten.look]
-  const of = (id: string) => ({ id, role: "node" as const, part: "mitten", parts: [`hands.${mitten.side}`] })
+  const of = (id: string) => ({ id, role: "node" as const, part: `hands/${mitten.side}`, parts: ["mitten"] })
   const paint: Scene.Paint = { fill: tones.hand, stroke: tones.line, strokeWidth: tones.width * 0.85 }
   const fingers = Array.flatMap(SPREADS, (_, index) => {
     const [base, tip] = finger(mitten, index)
@@ -178,8 +178,8 @@ const marksOf = (mitten: State, place: (p: Shapes.Point) => Shapes.Point): Reado
 
 /**
  * A mitten drawn around its palm's middle, the `center` of a square drawing: three fingers, its thumb and its palm
- * over them, each tagged `mitten` and its hand (`hands.left`), with `center` and `tip` named. One shrunk to nothing,
- * or past it, draws no marks, only its points.
+ * over them, each tagged with its hand (`hands/left`), the part a drag presses, and `mitten` as well, with `center`
+ * and `tip` named. One shrunk to nothing, or past it, draws no marks, only its points.
  *
  * @category constructors
  * @since 0.1.0

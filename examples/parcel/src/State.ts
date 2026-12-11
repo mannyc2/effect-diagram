@@ -1,14 +1,16 @@
 /**
- * Parcel's state as a script moves it (DESIGN-3 §4, §5): the drawing's state, and what the motion keeps beside it. The
- * body's track moves where it stands and how it acts (its place, and the squash, lift, rack and bulge of a hop or a
- * stomp, laid over its pose's own); the pose's track moves its numbers and which pose each layer holds. It knows
- * the part it stands on and its last touch, so its manner can tell from two states what happened between them.
+ * Parcel's state as a script moves it (DESIGN-3 §4, §5, §10): the drawing's state, and what the motion keeps beside
+ * it. The body's track moves where it stands and how it acts (its place, and the squash, lift, rack and bulge of a hop
+ * or a stomp, laid over its pose's own); the pose's track moves its numbers and which pose each layer holds. It keeps
+ * the poses made by hand, knows the part it stands on and its last touch, so its manner can tell from two states what
+ * happened between them.
  *
  * @since 0.1.0
  */
 import * as Mix from "effect-diagram/Mix"
 import * as Stage from "effect-diagram/Stage"
 import * as Optic from "effect/Optic"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Body from "./Body.ts"
 import * as Parcel from "./Parcel.ts"
@@ -58,6 +60,8 @@ const state = () =>
     /** The part it stands on; the empty string offstage. */
     on: Schema.String,
     held: Poses.Held,
+    /** The poses made by hand, by name (DESIGN-3 §10): what a drop saved, which a script takes by name. */
+    poses: Poses.Saved,
     touch: Touch
   })
 export const State = /*#__PURE__*/ state()
@@ -89,6 +93,16 @@ export const drawn = (state: State): Parcel.State => ({
 /** The pose's part of the state: the numbers and which pose each layer holds. Its own track. */
 export const pose = /*#__PURE__*/ Optic.id<State>().pick(["numbers", "held"])
 
+/**
+ * Parcel in the pose a name holds, an attitude or a layer's pose (the table's or one made by hand), looking at the
+ * camera: what a script's `Posed` of the name makes, and what a drag onto the pose shows. None if unknown.
+ */
+export const posedAs = (state: State, name: string): Option.Option<State> =>
+  Option.map(
+    Poses.heldBy(state.held, name, state.poses),
+    (held) => ({ ...state, held, numbers: Poses.numbersOf(held, state.poses) })
+  )
+
 /** Parcel offstage, at a scale, at ease: where a script starts it. */
 export const offstage = (scale: number, options?: { readonly mittens?: boolean | undefined }): State => ({
   place: { x: 0, y: 0, scale, rotate: 0 },
@@ -99,5 +113,6 @@ export const offstage = (scale: number, options?: { readonly mittens?: boolean |
   act: STILL,
   on: "",
   held: Poses.AT_EASE,
+  poses: Poses.NONE,
   touch: { count: 0, part: "", kind: "none", clicks: 0, by: "feet" }
 })

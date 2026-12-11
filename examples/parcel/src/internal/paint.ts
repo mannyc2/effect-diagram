@@ -114,7 +114,7 @@ const body = (model: Model, g: Box.Geometry, all: ReadonlyArray<Box.Face>, t: To
     ...Array.flatMap(
       all,
       (face) =>
-        path({ id: `body.${face.side}`, role: "node", part: "body", parts: [`body.${face.side}`] }, face.path, {
+        path({ id: `body.${face.side}`, role: "node", part: `box/${face.side}`, parts: ["body"] }, face.path, {
           fill: t[FACE_TONE[face.side]],
           stroke: t.line,
           strokeWidth: t.width,
@@ -168,7 +168,7 @@ const postage = (model: Model, g: Box.Geometry, all: ReadonlyArray<Box.Face>, t:
 const flaps = (model: Model, g: Box.Geometry, all: ReadonlyArray<Box.Face>, t: Tones): ReadonlyArray<Scene.Mark> =>
   Array.flatMap([["left", -1], ["right", 1]] as const, ([side, s]) => {
     const flap = Box.flap(model, g, s, all)
-    return path({ id: `flap.${side}`, role: "node", part: `flaps.${side}` }, flap.path, {
+    return path({ id: `flap.${side}`, role: "node", part: `flaps/${side}` }, flap.path, {
       fill: flap.inner ? t.side : t.top,
       stroke: t.line,
       strokeWidth: t.width,
@@ -203,7 +203,7 @@ const face = (model: Model, g: Box.Geometry, all: ReadonlyArray<Box.Face>, t: To
     const of = (id: string, role: Scene.Role): Of => ({
       id: `eye.${side}.${id}`,
       role,
-      part: `eyes.${side}`,
+      part: `eyes/${side}`,
       parts: ["face"]
     })
     return [
@@ -220,13 +220,13 @@ const face = (model: Model, g: Box.Geometry, all: ReadonlyArray<Box.Face>, t: To
   const brows = Array.flatMap(
     sides,
     ([side, s]) =>
-      path({ id: `brow.${side}`, role: "node", part: `brows.${side}`, parts: ["face"] }, Face.brow(model, g, s), {
+      path({ id: `brow.${side}`, role: "node", part: `brows/${side}`, parts: ["face"] }, Face.brow(model, g, s), {
         fill: t.ink,
         ...shown(front)
       })
   )
   const mouth = Face.mouth(model, g)
-  const of = (id: string, role: Scene.Role): Of => ({ id, role, part: "mouth", parts: ["face"] })
+  const of = (id: string, role: Scene.Role): Of => ({ id, role, part: "face/mouth", parts: ["face"] })
   return [
     ...eyes,
     ...brows,

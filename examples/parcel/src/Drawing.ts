@@ -1,8 +1,9 @@
 /**
  * Parcel's drawing: the box drawn from its numbers as an effect-diagram `Scene`, the kit's drawing (Layout.ts and the
  * house style of Style.ts) line by line. The box stands in perspective, taped across its top, its label on its side,
- * its flaps and its face on it; every mark is tagged with its part (`body`, `flaps.left`, `eyes.left`, …, the face's
- * marks `face` too). The box is drawn on the kit's picture, 400 × 380 px, and placed on the stage as the film placed
+ * its flaps and its face on it; every mark is tagged with its part, by the `collection/id` key a drag presses
+ * (`box/front`, `flaps/left`, `eyes/left`, `face/mouth`, …), and with the whole it belongs to as well (the box's
+ * `body`, the `face`). The box is drawn on the kit's picture, 400 × 380 px, and placed on the stage as the film placed
  * it: the picture's feet (`ANCHOR`) at a point, scaled and turned about them. Its named points come along, placed.
  * The hands are not drawn here: a holder places its props at the side points (`hands.left`, `hands.right`), so the box
  * stands alone.

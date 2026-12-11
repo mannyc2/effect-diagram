@@ -21,7 +21,7 @@ import * as Constants from "./Constants.ts"
 import * as Look from "./Look.ts"
 import * as Poses from "./Poses.ts"
 import * as Reach from "./Reach.ts"
-import { type State, STILL } from "./State.ts"
+import { posedAs, type State, STILL } from "./State.ts"
 
 type Snapshot = Stage.Snapshot
 type Box = Stage.Box
@@ -110,14 +110,13 @@ const arrived = (state: State, fact: typeof Script.Arrived.Type) =>
 
 const posed = (state: State, fact: typeof Script.Posed.Type) =>
   Effect.gen(function*() {
-    const held = yield* Effect.fromOption(Poses.heldBy(state.held, fact.name)).pipe(
+    const taken = yield* Effect.fromOption(posedAs(state, fact.name)).pipe(
       Effect.mapError(() => new Script.UnknownPose({ pose: fact.name }))
     )
-    const numbers = Poses.numbersOf(held)
-    if (fact.toward === undefined || fact.toward === "camera") return { ...state, held, numbers }
+    if (fact.toward === undefined || fact.toward === "camera") return taken
     const snapshot = yield* (yield* Stage.Stage).now
     const at = middle((yield* shapeOf(snapshot, fact.toward)).box)
-    return { ...state, held, numbers: Look.toward(state, numbers, at) }
+    return { ...taken, numbers: Look.toward(state, taken.numbers, at) }
   })
 
 /** Whether a part is under its feet: the feet over the part's width, at its top or inside it. */
@@ -177,7 +176,7 @@ const pressed = (state: State, fact: typeof Script.Pressed.Type) =>
       // Pressed with a mitten, it stands upright again where it was, the mitten home and its face as it leant; with
       // none on, nudged with a corner, it stands upright again on its foot.
       const side = Reach.sideOf(state, middle(shape.box))
-      const home = Poses.numbersOf(state.held)
+      const home = Poses.numbersOf(state.held, state.poses)
       const numbers = state.mittens
         ? { ...state.numbers, hands: { ...state.numbers.hands, [side]: home.hands[side] } }
         : { ...state.numbers, body: { ...state.numbers.body, tip: home.body.tip } }

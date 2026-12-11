@@ -17,6 +17,7 @@ import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaParser from "effect/SchemaParser"
 import * as String from "effect/String"
@@ -44,15 +45,25 @@ const measure = (minimum: number, maximum: number, title: string, description?: 
 const measureAngle = (minimum: number, maximum: number, title: string, description?: string) =>
   measure(degrees(minimum), degrees(maximum), title, description).annotate(Mix.angle)
 
-/** A number a pose sets: any finite number, the kit's range said in its description. */
+/** The annotation that holds a pose number's range, the kit's, in the state's units: what a drag of it keeps within. */
+export const KEPT = "parcel/Body/kept"
+
+/** A range of a number, both ends in. */
+export interface Range {
+  readonly minimum: number
+  readonly maximum: number
+}
+
+/** A number a pose sets: any finite number, the kit's range said in its description and held beside it, unchecked. */
 const number = (minimum: number, maximum: number, title: string, description?: string) =>
-  Schema.Finite.annotate({ title, description: kept(description, minimum, maximum) })
+  Schema.Finite.annotate({ title, description: kept(description, minimum, maximum), [KEPT]: { minimum, maximum } })
 
 /** A pose's angle in degrees, the kit's range in radians said in degrees, to a tenth. */
 const turn = (minimum: number, maximum: number, title: string, description?: string) =>
   Schema.Finite.annotate({
     title,
-    description: kept(description, Number.round(degrees(minimum), 1), Number.round(degrees(maximum), 1), "°")
+    description: kept(description, Number.round(degrees(minimum), 1), Number.round(degrees(maximum), 1), "°"),
+    [KEPT]: { minimum: degrees(minimum), maximum: degrees(maximum) }
   })
 
 /** A pose's angle that blends the short way round. */
@@ -249,6 +260,28 @@ export const Numbers = /*#__PURE__*/ numbers()
  * @since 0.1.0
  */
 export type Numbers = typeof Numbers.Type
+
+/** Each number's range beneath a node of the numbers' Schema, by dotted key. */
+const rangesOf = (ast: SchemaAST.AST, key: string): ReadonlyArray<readonly [string, Range]> => {
+  if (SchemaAST.isObjects(ast)) {
+    return Array.flatMap(
+      ast.propertySignatures,
+      (p) => typeof p.name === "string" ? rangesOf(p.type, key === "" ? p.name : `${key}.${p.name}`) : []
+    )
+  }
+  const range = SchemaAST.resolveAt<Range>(KEPT)(ast)
+  return range === undefined ? [] : [[key, range]]
+}
+const ranges = (): Readonly<Record<string, Range>> => Record.fromEntries(rangesOf(Numbers.ast, ""))
+
+/**
+ * Each number's range, the kit's, by dotted key (`body.squash`), in the state's units: degrees where it is an angle.
+ * What its description says, and what a drag that varies it keeps it within (DESIGN-3 §10); the Schema checks none.
+ *
+ * @category constants
+ * @since 0.1.0
+ */
+export const RANGES = /*#__PURE__*/ ranges()
 
 /**
  * One hand's numbers: where it floats beside the box, how far it has come round to the face, and its mitten's shape.

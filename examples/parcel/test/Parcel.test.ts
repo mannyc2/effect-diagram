@@ -5,11 +5,13 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
@@ -64,7 +66,7 @@ describe("Parcel", () => {
   it("draws a pose's numbers past the kit's ranges as far as they have a picture", () => {
     const posed = (numbers: Body.Numbers) => Parcel.draw({ ...rest, numbers })
     const body = (squash: number) => posed({ ...rest.numbers, body: { ...rest.numbers.body, squash } })
-    const boxed = (scene: Scene.Scene) => boxOf(scene, (mark) => mark.part === "body")
+    const boxed = (scene: Scene.Scene) => boxOf(scene, (mark) => mark.part === "body" || /^box\//.test(mark.part ?? ""))
     // A pound's squash of 0.62 draws the box lower and wider than the kit's least, 0.7.
     const [kit, pound] = [boxed(body(0.7)), boxed(body(0.62))]
     expect(pound.height).toBeLessThan(kit.height)
@@ -118,18 +120,24 @@ describe("Parcel", () => {
     expect(Svg.write(Parcel.draw(placed))).toBe(Svg.write(Parcel.draw(placed)))
   })
 
-  it("tags every mark with its part: the box's, its face's and its mittens'", () => {
+  it("tags every mark with its part: the box's, its face's and its mittens', each a part a drag can press", () => {
     const scene = Parcel.draw(rest)
     expect(Array.filter(scene.marks, (mark) => mark.part === undefined || mark.part === "")).toEqual([])
+    // A mark a pointer can press is tagged with a `collection/id` key, which a drag presses (DESIGN-3 §10).
+    const pressed = Array.filter(scene.marks, (mark) => mark.role !== "decoration")
+    expect(Array.filter(pressed, (mark) => Option.isNone(Part.fromKey(mark.part ?? "")))).toEqual([])
     const parts = new Set(Array.flatMap(scene.marks, (mark) => [mark.part ?? "", ...(mark.parts ?? [])]))
-    for (const part of ["body", "flaps.left", "flaps.right", "postage", "face", "eyes.left", "eyes.right"]) {
+    for (const part of ["body", "box/front", "box/right", "box/top", "flaps/left", "flaps/right", "postage"]) {
       expect(parts.has(part), part).toBe(true)
     }
-    for (const part of ["brows.left", "brows.right", "mouth", "mitten", "hands.left", "hands.right"]) {
+    for (const part of ["face", "eyes/left", "eyes/right", "brows/left", "brows/right", "face/mouth"]) {
+      expect(parts.has(part), part).toBe(true)
+    }
+    for (const part of ["mitten", "hands/left", "hands/right"]) {
       expect(parts.has(part), part).toBe(true)
     }
     // The face's marks are the face's as well as their own.
-    const faces = Array.filter(scene.marks, (mark) => /^(eyes|brows)\.|^mouth$/.test(mark.part ?? ""))
+    const faces = Array.filter(scene.marks, (mark) => /^(eyes|brows|face)\//.test(mark.part ?? ""))
     expect(Array.every(faces, (mark) => (mark.parts ?? []).includes("face"))).toBe(true)
   })
 
@@ -168,8 +176,9 @@ describe("Parcel", () => {
     const place = { x: 640, y: 420, scale: 0.85, rotate: 12 }
     const bare = Parcel.draw(at(place, false))
     const worn = Parcel.draw(at(place, true))
-    expect(Array.filter(bare.marks, (mark) => mark.part === "mitten")).toEqual([])
-    expect(Array.filter(worn.marks, (mark) => mark.part !== "mitten")).toEqual(bare.marks)
+    const isMitten = (mark: Scene.Mark) => (mark.parts ?? []).includes("mitten")
+    expect(Array.filter(bare.marks, isMitten)).toEqual([])
+    expect(Array.filter(worn.marks, (mark) => !isMitten(mark))).toEqual(bare.marks)
     expect(bare).toEqual(Drawing.draw({ build: Body.build, numbers: Body.rest, place, look: "house" }))
   })
 

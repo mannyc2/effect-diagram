@@ -1,10 +1,12 @@
 /**
- * Parcel's poses (DESIGN-3 §4): named partial rigs on its four layers, the kit's (body, eyes, mouth, hands), and its
- * attitudes, one pose of each layer and perhaps a number of their own. A layer's pose puts that layer's numbers back
- * at rest and sets its own; an attitude sets all four. A state's numbers are the rest with each layer's pose laid over
- * it, by the library's `Pose`, over a flat view of Parcel's numbers (a field a dotted key). The names and numbers are
- * the deleted kit's table, which the spike drew hero-v3 with, its angles turned into degrees; the library has no
- * list of poses.
+ * Parcel's poses (DESIGN-3 §4, §10): named partial rigs on its layers, the kit's four (body, eyes, mouth, hands) and a
+ * layer for each top flap, and its attitudes, one pose of each of the kit's layers and perhaps a number of their own.
+ * A layer's pose puts that layer's numbers back at rest and sets its own; an attitude sets the kit's four and leaves
+ * the flaps as they are. A state's numbers are the rest with each layer's pose laid over it, by the library's `Pose`,
+ * over a flat view of Parcel's numbers (a field a dotted key). The names and numbers are the deleted kit's table, which
+ * the spike drew hero-v3 with, its angles turned into degrees, and the flaps' few; the library has no list of poses.
+ * The poses a person makes by hand are data beside them (`Saved`): each a name, its layer and its numbers, kept in
+ * the state, so a script takes one by name as it takes the kit's.
  *
  * @since 0.1.0
  */
@@ -49,14 +51,16 @@ const REST: Flat = /*#__PURE__*/ flatten(Body.rest)
 const reducing = () => Pose.reducer(Schema.Struct(Record.map(REST, () => Schema.Finite)))
 const reducer = /*#__PURE__*/ reducing()
 
-/** The kit's layers, and which numbers each holds, by the start of their keys. */
-export const LAYERS = ["body", "eyes", "mouth", "hands"] as const
+/** The layers, the kit's four and a flap's each, and which numbers each holds, by the start of their keys. */
+export const LAYERS = ["body", "eyes", "mouth", "hands", "leftFlap", "rightFlap"] as const
 export type Layer = (typeof LAYERS)[number]
 const OWNS: Readonly<Record<Layer, ReadonlyArray<string>>> = {
-  body: ["body.", "dents.", "flaps.", "tape.", "beam."],
+  body: ["body.", "dents.", "tape.", "beam."],
   eyes: ["eyes.", "brows."],
   mouth: ["mouth."],
-  hands: ["hands."]
+  hands: ["hands."],
+  leftFlap: ["flaps.left."],
+  rightFlap: ["flaps.right."]
 }
 const onLayer = (layer: Layer) => (key: string): boolean =>
   Array.some(OWNS[layer], (prefix) => String.startsWith(prefix)(key))
@@ -76,7 +80,15 @@ const hands = (sides: { readonly left?: Flat; readonly right?: Flat }): Flat =>
       Array.map(Record.toEntries(sides[side] ?? {}), ([k, v]) => ({ [`hands.${side}.${k}`]: v })))
   )
 
-/** The kit's poses of each layer, in radians where a number is an angle. */
+/** A flap's poses, which the kit never had: lying shut, ajar, stood up on its hinge, and folded back over it. */
+const flapPoses = (side: "left" | "right"): Readonly<Record<string, Flat>> => ({
+  [`${side}-flap-shut`]: {},
+  [`${side}-flap-ajar`]: { [`flaps.${side}.open`]: 0.5 },
+  [`${side}-flap-up`]: { [`flaps.${side}.open`]: Math.PI / 2 },
+  [`${side}-flap-back`]: { [`flaps.${side}.open`]: 2.6 }
+})
+
+/** The kit's poses of each layer, and the flaps', in radians where a number is an angle. */
 const kit = (): Readonly<Record<Layer, Readonly<Record<string, Flat>>>> => ({
   body: {
     neutral: {},
@@ -121,7 +133,9 @@ const kit = (): Readonly<Record<Layer, Readonly<Record<string, Flat>>>> => ({
       left: { x: 0.1, y: 1.05, turn: -0.15, curl: 0 },
       right: { x: 0.1, y: 1.05, turn: -0.15, curl: 0 }
     })
-  }
+  },
+  leftFlap: flapPoses("left"),
+  rightFlap: flapPoses("right")
 })
 const KIT = /*#__PURE__*/ kit()
 
@@ -131,13 +145,18 @@ export const Held = /*#__PURE__*/ Schema.Struct({
   body: Schema.String,
   eyes: Schema.String,
   mouth: Schema.String,
-  hands: Schema.String
+  hands: Schema.String,
+  leftFlap: Schema.String,
+  rightFlap: Schema.String
 })
 export type Held = typeof Held.Type
 
-/** An attitude: a pose of each layer, and numbers of its own over them (in radians where they are angles). */
+/** What an attitude holds: its name and a pose of each of the kit's four layers. */
+type Kit = Pick<Held, "name" | "body" | "eyes" | "mouth" | "hands">
+
+/** An attitude: a pose of each of the kit's layers, and numbers of its own over them (radians where angles). */
 interface Attitude {
-  readonly held: Held
+  readonly held: Kit
   readonly own: Flat
 }
 const attitude = (name: string, layers: readonly [string, string, string, string], own: Flat = {}): Attitude => ({
@@ -145,19 +164,10 @@ const attitude = (name: string, layers: readonly [string, string, string, string
   own
 })
 
-/** Every layer at rest. */
-export const AT_EASE: Held = {
-  name: "at-ease",
-  body: "neutral",
-  eyes: "eyes-rest",
-  mouth: "mouth-rest",
-  hands: "hands-rest"
-}
-
 const attitudes = (): Readonly<Record<string, Attitude>> =>
   Record.fromEntries(Array.map(
     [
-      { held: AT_EASE, own: {} },
+      attitude("at-ease", ["neutral", "eyes-rest", "mouth-rest", "hands-rest"]),
       attitude("hello", ["tilt", "eyes-rest", "smile", "wave"]),
       attitude("notice", ["neutral", "eyes-wide", "mouth-rest", "hands-rest"], { "body.lean": -0.06 }),
       attitude("approved", ["chest-out", "eyes-wink", "grin", "thumbs-up"]),
@@ -177,37 +187,124 @@ const attitudes = (): Readonly<Record<string, Attitude>> =>
 /** Parcel's attitudes: what a script's `Posed` names, and what each holds. */
 export const ATTITUDES = /*#__PURE__*/ attitudes()
 
+/** Every layer at rest, its flaps shut. */
+export const AT_EASE: Held = {
+  name: "at-ease",
+  body: "neutral",
+  eyes: "eyes-rest",
+  mouth: "mouth-rest",
+  hands: "hands-rest",
+  leftFlap: "left-flap-shut",
+  rightFlap: "right-flap-shut"
+}
+
 const named = (): ReadonlyArray<string> => [
   ...Record.keys(ATTITUDES),
   ...Array.flatMap(LAYERS, (layer) => Record.keys(KIT[layer]))
 ]
 
-/** Every name a `Posed` may give Parcel: its attitudes, then each layer's poses. */
+/** Every name a `Posed` may give Parcel from its table: its attitudes, then each layer's poses. */
 export const names = /*#__PURE__*/ named()
 
-/** The layer a layer's pose is on; none for an attitude or an unknown name. */
-export const layerOf = (name: string): Option.Option<Layer> => Array.findFirst(LAYERS, (l) => Record.has(KIT[l], name))
+/**
+ * A pose made by hand (DESIGN-3 §10): the layer it is on, and the numbers it sets there by dotted key, in the state's
+ * units (degrees where they are angles). A number off its layer, or not one of Parcel's, sets nothing.
+ */
+export const Made = /*#__PURE__*/ Schema.Struct({
+  layer: /*#__PURE__*/ Schema.Literals(LAYERS),
+  numbers: /*#__PURE__*/ Schema.Record(Schema.String, Schema.Finite)
+})
+export type Made = typeof Made.Type
 
-/** What a `Posed` with this name holds: an attitude's layers, or `held` with one layer's pose changed; none if unknown. */
-export const heldBy = (held: Held, name: string): Option.Option<Held> => {
+/** The poses made by hand, by name: data beside the table, kept in the state, so a script takes one by name. */
+export const Saved = /*#__PURE__*/ Schema.Record(Schema.String, Made)
+export type Saved = typeof Saved.Type
+
+/** No poses made by hand. */
+export const NONE: Saved = {}
+
+/** Whether a name is the table's own: an attitude or a layer's pose. A pose made by hand never takes one. */
+export const isKit = (name: string): boolean =>
+  Record.has(ATTITUDES, name) || Array.some(LAYERS, (layer) => Record.has(KIT[layer], name))
+
+/** A layer's poses, by name: the table's, then those made by hand on it. */
+export const posesOn = (layer: Layer, saved: Saved = NONE): ReadonlyArray<string> => [
+  ...Record.keys(KIT[layer]),
+  ...Record.keys(Record.filter(saved, (made, name) => made.layer === layer && !isKit(name)))
+]
+
+/** The attitudes' faces, each its eyes' pose and its mouth's, once each, in the attitudes' order. */
+export const faces = (): ReadonlyArray<readonly [eyes: string, mouth: string]> =>
+  Array.dedupeWith(
+    Array.map(Record.values(ATTITUDES), (a) => [a.held.eyes, a.held.mouth] as const),
+    (a, b) => a[0] === b[0] && a[1] === b[1]
+  )
+
+/** The layer a layer's pose is on, the table's or one made by hand; none for an attitude or an unknown name. */
+export const layerOf = (name: string, saved: Saved = NONE): Option.Option<Layer> =>
+  Option.orElse(
+    Array.findFirst(LAYERS, (l) => Record.has(KIT[l], name)),
+    () => Option.map(Record.get(saved, name), (made) => made.layer)
+  )
+
+/** Whether an attitude holds a layer: the kit's four do, the flaps don't. */
+const ofAttitudes = (layer: Layer): boolean => layer !== "leftFlap" && layer !== "rightFlap"
+
+/**
+ * `held` with a layer's pose changed, by its name on the layer: a pose of one of the kit's four ends the attitude (its
+ * own numbers with it); a flap's leaves it.
+ */
+export const holding = (held: Held, layer: Layer, name: string): Held => ({
+  ...held,
+  name: ofAttitudes(layer) ? "" : held.name,
+  [layer]: name
+})
+
+/**
+ * What a `Posed` with this name holds: an attitude's four layers, its flaps as they were, or `held` with one layer's
+ * pose changed, the table's or one made by hand (`holding`). An attitude's name comes first: `hmm` is an attitude
+ * before it is a mouth. None if unknown.
+ */
+export const heldBy = (held: Held, name: string, saved: Saved = NONE): Option.Option<Held> => {
   const whole = ATTITUDES[name]
-  if (whole !== undefined) return Option.some(whole.held)
-  return Option.map(layerOf(name), (layer) => ({ ...held, name: "", [layer]: name }))
+  if (whole !== undefined) return Option.some({ ...held, ...whole.held })
+  return Option.map(layerOf(name, saved), (layer) => holding(held, layer, name))
+}
+
+/** A layer pose's own numbers: the table's, in degrees, or a pose made by hand's, on its layer. */
+const ownOf = (layer: Layer, name: string, saved: Saved): Flat => {
+  const table = KIT[layer][name]
+  if (table !== undefined) return inDegrees(table)
+  const made = saved[name]
+  return made === undefined || made.layer !== layer
+    ? {}
+    : Record.filter(made.numbers, (_, key) => onLayer(layer)(key) && Record.has(REST, key))
 }
 
 /** A layer's pose as a pose of the flat numbers: its layer's rest, and its own numbers. */
-const layerPose = (layer: Layer, name: string): Pose.Pose<Flat> =>
-  Pose.make(REST, { ...Record.filter(REST, (_, key) => onLayer(layer)(key)), ...inDegrees(KIT[layer][name] ?? {}) })
+const layerPose = (layer: Layer, name: string, saved: Saved = NONE): Pose.Pose<Flat> =>
+  Pose.make(REST, { ...Record.filter(REST, (_, key) => onLayer(layer)(key)), ...ownOf(layer, name, saved) })
 
-/** Parcel's numbers in a pose: the rest with each layer's pose laid over it, then its attitude's own numbers. */
-export const numbersOf = (held: Held): Body.Numbers =>
+/**
+ * Parcel's numbers in a pose: the rest with each layer's pose laid over it, the table's or one made by hand, then its
+ * attitude's own numbers.
+ */
+export const numbersOf = (held: Held, saved: Saved = NONE): Body.Numbers =>
   unflatten(
     Body.rest,
     Pose.resolve(reducer, REST, [
-      ...Array.map(LAYERS, (layer) => layerPose(layer, held[layer])),
+      ...Array.map(LAYERS, (layer) => layerPose(layer, held[layer], saved)),
       Pose.make(REST, inDegrees(ATTITUDES[held.name]?.own ?? {}))
     ])
   )
+
+/** A layer's numbers, by dotted key. */
+export const onLayerOf = (numbers: Body.Numbers, layer: Layer): Flat =>
+  Record.filter(flatten(numbers), (_, key) => onLayer(layer)(key))
+
+/** A layer's numbers that differ from the rest: what a pose of the layer as it stands sets. */
+export const madeOn = (numbers: Body.Numbers, layer: Layer): Flat =>
+  Record.filter(onLayerOf(numbers, layer), (value, key) => value !== REST[key])
 
 /**
  * Numbers with some layers put in one of the kit's poses, each such layer's other numbers back at rest: what a move
@@ -228,3 +325,25 @@ export const wearing = (numbers: Body.Numbers, worn: Partial<Readonly<Record<Lay
 
 /** Numbers with some of them set by dotted key, in degrees where they are angles. */
 export const setting = (numbers: Body.Numbers, values: Flat): Body.Numbers => unflatten(numbers, values)
+
+/**
+ * Numbers moved from holding one set of poses to another, each as far as the poses move it: what the numbers have
+ * over their poses (a turn toward where Parcel walks, a gaze) stays, and a number the poses leave is as it was. A
+ * number with nothing over its pose, or one `exact` names, is the new poses' own, as a `Posed` lays it.
+ */
+export const moved = (
+  numbers: Body.Numbers,
+  from: Held,
+  to: Held,
+  saved: Saved = NONE,
+  exact: (key: string) => boolean = () => false
+): Body.Numbers => {
+  const [at, was, now] = [flatten(numbers), flatten(numbersOf(from, saved)), flatten(numbersOf(to, saved))]
+  return setting(
+    numbers,
+    Record.map(now, (n, key) => {
+      const [a, w] = [at[key] ?? n, was[key] ?? n]
+      return n === w ? a : exact(key) || a === w ? n : a - w + n
+    })
+  )
+}

@@ -19,6 +19,9 @@ add a violation, and fix one when you touch it.
 5. **Test helpers that users run against their own types**: `packages/testing/src/testing/`.
 6. **Platform code** (files, processes, the network, Bun): `packages/effect-diagram-cli`, never the library.
 7. **A new package**: only if it passes LAY-01.
+8. **An example**, a diagram type built on the public API alone (Parcel, DESIGN-3 step 5): `examples/<name>/`, a
+   private workspace package with its own tests. It imports only `effect-diagram/<entry>`, `effect/<module>` and its
+   own files, and is held to the library's source rules.
 
 ## LAY-01: What earns a package
 
@@ -129,7 +132,8 @@ The built-in types (layer 4) MUST NOT import `internal/*`: they are written with
 
 **Held by:** the layers test: an import of another group's internal module fails unless the test lists the pair of
 groups, with the phase that removes it (none is left: phase 3 removed those of layers 0 to 2, phase 5 the rest). The docs
-app already imports only public entries (oxlint's `apps/docs/**` override).
+app already imports only public entries (oxlint's `apps/docs/**` override), and so do the examples (oxlint's
+`examples/*/src/**` override, and the layers test over their sources and tests).
 
 ## LAY-06: No import cycles
 
@@ -163,8 +167,8 @@ a time in 5e.3 to 5e.8, layer 5 in 5f, then the bench, the docs app and the test
   globals. Those belong to `packages/effect-diagram-cli`.
 - Only `src/ui/` imports `effect/ui`.
 
-**Held by:** `bench/gates/pure.ts`; oxlint's `no-restricted-imports` and `no-restricted-globals` overrides for
-every library package's `src/**`.
+**Held by:** `bench/gates/pure.ts`, over every library package's `src/` and every example's; oxlint's
+`no-restricted-imports` and `no-restricted-globals` overrides for every library package's `src/**` and every example's.
 
 ## Exceptions
 

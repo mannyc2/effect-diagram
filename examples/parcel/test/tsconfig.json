@@ -1,0 +1,6 @@
+{
+  // Parcel's tests: they import its source beside them, and the library by name through the source condition.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"], "resolveJsonModule": true },
+  "include": ["."]
+}

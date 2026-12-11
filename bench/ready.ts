@@ -6,7 +6,8 @@
  * Stages, in order:
  *   types   the Effect-patched tsc on every project, then `effect-tsgo diagnostics --strict` (Effect warnings fail)
  *   lint    oxlint, Effect-patched and type-aware (`effect-tsgo oxlint`; warnings fail), and `dprint check`
- *   tests   vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's and the docs'
+ *   tests   vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's, the docs'
+ *           and the examples'
  *   laws    vitest: the laws every type passes
  *   gone    vitest: today's removed paths stay removed
  *   pure    bench/gates/pure.ts        api    bench/gates/api.ts
@@ -72,8 +73,8 @@ const part = (name: string, cmd: Array.NonEmptyReadonlyArray<string>) =>
   Effect.map(run(cmd), (ran): Part => ({ name, ran }))
 
 /**
- * Every TypeScript project: each package, its tests, the bench, the root, and each app (apps/docs). A project with
- * no inputs yet is skipped.
+ * Every TypeScript project: each package, its tests, the bench, the root, each app (apps/docs), and each example with
+ * its tests (examples/parcel). A project with no inputs yet is skipped.
  */
 const projects = Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
@@ -87,6 +88,13 @@ const projects = Effect.gen(function*() {
   const each = (yield* fs.exists(apps)) ? Array.sort(yield* fs.readDirectory(apps), String.Order) : []
   for (const app of each) {
     if (yield* fs.exists(path.join(apps, app, "tsconfig.json"))) found.push(`apps/${app}/tsconfig.json`)
+  }
+  const examples = path.join(ROOT, "examples")
+  const shown = (yield* fs.exists(examples)) ? Array.sort(yield* fs.readDirectory(examples), String.Order) : []
+  for (const example of shown) {
+    for (const rel of ["tsconfig.json", "test/tsconfig.json"]) {
+      if (yield* fs.exists(path.join(examples, example, rel))) found.push(`examples/${example}/${rel}`)
+    }
   }
   return found
 })
@@ -155,7 +163,12 @@ const steps = (path: Path.Path) => {
     ], { concurrency: 1 }),
     tests: Effect.flatMap(
       hasTests("packages/effect-diagram/test", (file) => !String.startsWith(file, "laws/")),
-      (has) => vitest("vitest effect-diagram, cli, bench, docs", ["effect-diagram", "cli", "bench", "docs"], !has)
+      (has) =>
+        vitest(
+          "vitest effect-diagram, cli, bench, docs, examples",
+          ["effect-diagram", "cli", "bench", "docs", "examples"],
+          !has
+        )
     ),
     laws: Effect.flatMap(hasTests("packages/effect-diagram/test/laws"), (has) => vitest("vitest laws", ["laws"], !has)),
     gone: vitest("vitest gone", ["gone"], false),

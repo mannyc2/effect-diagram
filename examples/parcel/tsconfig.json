@@ -1,0 +1,5 @@
+{
+  // Parcel's source: an example on the public API, with no platform types, held to the library's own compiler options.
+  "extends": "../../tsconfig.base.json",
+  "include": ["src"]
+}

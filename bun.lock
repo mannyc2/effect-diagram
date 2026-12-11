@@ -38,6 +38,13 @@
         "@resvg/resvg-wasm": "2.6.2",
       },
     },
+    "examples/parcel": {
+      "name": "@effect-diagram/example-parcel",
+      "dependencies": {
+        "effect": "4.2.1",
+        "effect-diagram": "workspace:*",
+      },
+    },
     "packages/agent": {
       "name": "@effect-diagram/agent",
       "version": "0.1.0-beta.0",
@@ -330,6 +337,8 @@
     "@effect-diagram/doc": ["@effect-diagram/doc@workspace:packages/doc"],
 
     "@effect-diagram/drag": ["@effect-diagram/drag@workspace:packages/drag"],
+
+    "@effect-diagram/example-parcel": ["@effect-diagram/example-parcel@workspace:examples/parcel"],
 
     "@effect-diagram/grammar": ["@effect-diagram/grammar@workspace:packages/grammar"],
 

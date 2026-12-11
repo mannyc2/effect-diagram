@@ -1,6 +1,6 @@
 /**
- * The PURE-mark gate: bench/lib/pure.ts over every module of every published package's src (the bins run code by
- * design and are not checked).
+ * The PURE-mark gate: bench/lib/pure.ts over every module of every published package's src and every example's src
+ * (the bins run code by design and are not checked).
  *
  *   bun bench/gates/pure.ts
  */
@@ -18,9 +18,14 @@ const isModule = (name: string): boolean => /\.(ts|tsx|mts)$/.test(name) && !Str
 
 Host.main(Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-  const found = yield* Effect.forEach(yield* packages(), (pkg) => walk(path.join(pkg.dir, "src"), isModule), {
-    concurrency: 1
-  })
+  // The examples are not published, but a page bundles them as it bundles the library (examples/parcel).
+  const examples = path.join(ROOT, "examples")
+  const shown = (yield* fs.exists(examples)) ? yield* fs.readDirectory(examples) : []
+  const dirs = [
+    ...Array.map(yield* packages(), (pkg) => path.join(pkg.dir, "src")),
+    ...Array.map(shown, (name) => path.join(examples, name, "src"))
+  ]
+  const found = yield* Effect.forEach(dirs, (dir) => walk(dir, isModule), { concurrency: 1 })
   const files = Array.sort(Array.flatten(found), String.Order)
   const failures = yield* Effect.forEach(files, (file) =>
     Effect.gen(function*() {

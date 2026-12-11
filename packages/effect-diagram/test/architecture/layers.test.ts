@@ -3,9 +3,10 @@
  * `@effect-diagram/<group>`, and every file under its `src/` belongs to that group (LAY-02, LAY-04). A group imports
  * only the groups its row lists, by package name and never their `internal/` modules (LAY-02, LAY-05). Each package's
  * package.json declares the workspace packages its code imports, and the code imports nothing the package.json doesn't
- * declare. The umbrella, `effect-diagram`, only re-exports (LAY-03). Every `pattern-exception` comment names a rule and
- * gives a reason. Lint holds every file to one config, whose root turns a rule off only by a ruling, and to 500 code
- * lines (LAY-07).
+ * declare; so does each example's (examples/), and an example imports only `effect-diagram/<entry>`, `effect/<module>`
+ * and its own files. The umbrella, `effect-diagram`, only re-exports (LAY-03). Every `pattern-exception` comment
+ * names a rule and gives a reason. Lint holds every file to one config, whose root turns a rule off only by a ruling,
+ * and to 500 code lines (LAY-07).
  *
  * The violations there are today are listed in `KNOWN`, each with the plan phase that removes it. The list only
  * shrinks: a violation not on it fails the test, and so does an entry that no longer occurs, until it is deleted.
@@ -23,11 +24,11 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 
-/** The repository's root, and the packages under it. */
+/** The repository's root, the packages under it, and the examples (diagram types built on the public API alone). */
 const places = Effect.gen(function*() {
   const path = yield* Path.Path
   const root = path.resolve(import.meta.dirname, "../../../..")
-  return { root, packages: path.join(root, "packages") }
+  return { root, packages: path.join(root, "packages"), examples: path.join(root, "examples") }
 })
 
 /** The umbrella's folder and name: it re-exports every group's entries at the paths of the one-package layout. */
@@ -199,6 +200,12 @@ const graph = Effect.gen(function*() {
 const packageName = (specifier: string): string =>
   Array.join(Array.take(String.split(specifier, "/"), String.startsWith(specifier, "@") ? 2 : 1), "/")
 
+/**
+ * What an example imports, besides its own files (DESIGN-3 §4): an entry of the umbrella, `effect-diagram/<entry>`, or
+ * of Effect, `effect/<module>`, and no internal module of either. Its tests may import their runner, @effect/vitest.
+ */
+const PUBLIC = /^(effect-diagram|effect)\/(?!internal(\/|$))[\w./-]+$/
+
 /** A platform's own modules, which no package.json declares. */
 const isBuiltin = (specifier: string): boolean =>
   String.startsWith(specifier, "node:") || specifier === "bun" || String.startsWith(specifier, "bun:")
@@ -331,16 +338,25 @@ describe("the layers (docs/layout.md)", () => {
     it.effect("declares in each package.json the packages its code imports, and depends on none it doesn't", () =>
       Effect.gen(function*() {
         const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-        const { packages } = yield* places
-        const dirs = Array.sort(yield* fs.readDirectory(packages), String.Order)
+        const { examples, packages } = yield* places
+        // Each package, then each example: a private package, held to the same manifest.
+        const inside = (folder: string) =>
+          Effect.flatMap(fs.exists(folder), (has) =>
+            has
+              ? Effect.map(
+                fs.readDirectory(folder),
+                (names) => Array.map(Array.sort(names, String.Order), (name) => path.join(folder, name))
+              )
+              : Effect.succeed(Array.empty<string>()))
+        const dirs = [...(yield* inside(packages)), ...(yield* inside(examples))]
         const bad = yield* Effect.forEach(dirs, (dir) =>
           Effect.gen(function*() {
-            const file = path.join(packages, dir, "package.json")
+            const file = path.join(dir, "package.json")
             if (!(yield* fs.exists(file))) return Array.empty<string>()
             const manifest = yield* decodeManifest(yield* fs.readFileString(file))
             // The code a package ships: its src/, and the bin of the command's package.
             const shipped = Array.flatten(
-              yield* Effect.forEach(["src", "bin"], (sub) => walk(path.join(packages, dir, sub)), { concurrency: 1 })
+              yield* Effect.forEach(["src", "bin"], (sub) => walk(path.join(dir, sub)), { concurrency: 1 })
             )
             const specifiers = Array.flatten(yield* Effect.forEach(shipped, specifiersOf, { concurrency: 16 }))
             const imported = new Set(
@@ -362,6 +378,27 @@ describe("the layers (docs/layout.md)", () => {
         expect(Array.flatten(bad)).toEqual([])
       }))
 
+    it.effect("keeps each example to the public API: effect-diagram/<entry>, effect/<module> and its own files", () =>
+      Effect.gen(function*() {
+        const path = yield* Path.Path
+        const { examples } = yield* places
+        const bad = yield* Effect.forEach(
+          yield* walk(examples),
+          (file) =>
+            Effect.map(specifiersOf(file), (specifiers) => {
+              const at = under(path, examples, file)
+              const [name, folder] = String.split(at, "/")
+              const own = (s: string) =>
+                !String.startsWith(path.relative(path.join(examples, name), path.resolve(path.dirname(file), s)), "..")
+              const lawful = (s: string) =>
+                String.startsWith(s, ".") ? own(s) : PUBLIC.test(s) || (folder === "test" && s === "@effect/vitest")
+              return Array.map(Array.filter(specifiers, (s) => !lawful(s)), (s) => `examples/${at} -> ${s}`)
+            }),
+          { concurrency: 16 }
+        )
+        expect(Array.flatten(bad)).toEqual([])
+      }))
+
     it.effect("gives every pattern-exception comment a rule and a reason (docs/layout.md, docs/patterns.md)", () =>
       Effect.gen(function*() {
         const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
@@ -373,7 +410,11 @@ describe("the layers (docs/layout.md)", () => {
           !/pattern-exception: LAY-0[68]\b/.test(line) &&
           (!String.includes(line, "pattern-exception: PAT-04") || /\((bench|no Effect form): [^)]+\)/.test(line))
         const sources = Array.flatten(
-          yield* Effect.forEach(["packages", "apps", "bench"], (d) => walk(path.join(root, d)), { concurrency: 1 })
+          yield* Effect.forEach(
+            ["packages", "apps", "examples", "bench"],
+            (d) => walk(path.join(root, d)),
+            { concurrency: 1 }
+          )
         )
         const bad = Array.flatten(
           yield* Effect.forEach(sources, (f) =>

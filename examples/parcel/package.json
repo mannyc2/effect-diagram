@@ -1,0 +1,18 @@
+{
+  "name": "@effect-diagram/example-parcel",
+  "private": true,
+  "type": "module",
+  "description": "Parcel, a cardboard box with a face, as a diagram type built on effect-diagram's public API: its numbers, its drawing and its mittens.",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    "./Body": "./src/Body.ts",
+    "./Drawing": "./src/Drawing.ts",
+    "./Mitten": "./src/Mitten.ts",
+    "./Parcel": "./src/Parcel.ts"
+  },
+  "dependencies": {
+    "effect": "4.2.1",
+    "effect-diagram": "workspace:*"
+  }
+}

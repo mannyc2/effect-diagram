@@ -242,6 +242,51 @@
       }
     },
     {
+      // The examples (examples/parcel): diagram types built on the public API alone, as an app builds one (DESIGN-3
+      // §4). Their sources keep the library's rules, no platform code among them, and import effect-diagram/<entry>
+      // and effect/<module> only: never a group's package, the umbrella's internals or a file of packages/.
+      "files": ["examples/*/src/**"],
+      "rules": {
+        "max-lines-per-function": ["error", { "max": 200 }],
+        "complexity": ["error", { "max": 20 }],
+        "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
+        "typescript/no-explicit-any": "error",
+        "typescript/no-non-null-assertion": "error",
+        "no-restricted-globals": [
+          "error",
+          { "name": "fetch", "message": "An example draws; platform code is its host's." },
+          { "name": "process", "message": "An example draws; platform code is its host's." },
+          { "name": "Bun", "message": "An example draws; platform code is its host's." }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "effect", "message": "Import Effect by subpath (effect/Schema), never the effect barrel." },
+              { "name": "bun", "message": "An example draws; platform code is its host's." }
+            ],
+            "patterns": [
+              {
+                "group": ["node:*", "bun:*", "@effect/platform-*"],
+                "message": "An example draws; platform code is its host's."
+              },
+              {
+                "group": [
+                  "effect-diagram/internal",
+                  "effect-diagram/internal/*",
+                  "effect-diagram/internal/**",
+                  "@effect-diagram/*",
+                  "@effect-diagram/*/**",
+                  "**/packages/**"
+                ],
+                "message": "An example uses the public API only: effect-diagram/<entry>, never a group's package or files."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Tests run Effects through @effect/vitest (`it.effect`, `layer`), and the testing helpers (the library's testing
       // modules, the kits beside the tests) hand back Effects and Layers for them to run (PAT-09): none runs an Effect
       // itself.
@@ -250,6 +295,7 @@
         "bench/test/**/*.ts",
         "packages/*/test/**/*.ts",
         "apps/docs/test/**/*.ts",
+        "examples/*/test/**/*.ts",
         "packages/{testing,effect-diagram}/src/testing/**",
         "packages/testing/src/internal/testing/**",
         "packages/{drag,effect-diagram}/src/DragTesting.ts",

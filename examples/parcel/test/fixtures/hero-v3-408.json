@@ -1,0 +1,190 @@
+{
+  "source": "hero-v3",
+  "frame": 408,
+  "beat": "pound",
+  "feet": {
+    "x": 166.5,
+    "y": 578.332
+  },
+  "turn": 0,
+  "scale": 0.85,
+  "pose": {
+    "body.lean": 0,
+    "body.turn": 0,
+    "body.nod": -0.0005,
+    "body.squash": 0.7,
+    "body.hop": 0,
+    "body.tip": 0,
+    "body.rack": 0,
+    "body.bulge": 0,
+    "body.sag": 0,
+    "body.spin": 0,
+    "dents.left": 0,
+    "dents.right": 0,
+    "flaps.left.open": 0,
+    "flaps.right.open": 0,
+    "tape.reach": 0,
+    "tape.x": 0,
+    "tape.y": 0,
+    "tape.slack": 0,
+    "beam.on": 0,
+    "beam.x": 0,
+    "beam.y": 0,
+    "beam.spread": 0.6,
+    "eyes.left.open": 0.04,
+    "eyes.right.open": 0.04,
+    "eyes.lid": 0,
+    "eyes.gazeX": 0,
+    "eyes.gazeY": 0,
+    "brows.left.raise": 0,
+    "brows.right.raise": 0,
+    "brows.angle": 0,
+    "mouth.open": 0.75,
+    "mouth.smile": 1,
+    "mouth.round": 0,
+    "mouth.wide": 0,
+    "mouth.teeth": 0,
+    "hands.left.x": 0.0004,
+    "hands.left.y": -0.254,
+    "hands.left.turn": 0.1063,
+    "hands.left.curl": 0.3,
+    "hands.left.point": 0,
+    "hands.left.thumb": 0.3,
+    "hands.left.front": 0,
+    "hands.left.scale": 1,
+    "hands.right.x": -0.0018,
+    "hands.right.y": -0.2448,
+    "hands.right.turn": 0.0937,
+    "hands.right.curl": 0.3,
+    "hands.right.point": 0,
+    "hands.right.thumb": 0.3,
+    "hands.right.front": 0,
+    "hands.right.scale": 1
+  },
+  "hands": {
+    "left": {
+      "x": 64.569,
+      "y": 528.644
+    },
+    "right": {
+      "x": 268.277,
+      "y": 528.017
+    }
+  },
+  "marks": {
+    "body.right": [
+      211.663,
+      462.107,
+      253.452,
+      585.584
+    ],
+    "body.top": [
+      75.457,
+      449.629,
+      251.582,
+      488.663
+    ],
+    "body.front": [
+      72.121,
+      473.428,
+      213.808,
+      587.128
+    ],
+    "tape.top": [
+      127.219,
+      453.576,
+      200.002,
+      481.564
+    ],
+    "tape.front": [
+      127.219,
+      478.825,
+      151.419,
+      494.639
+    ],
+    "label.paper": [
+      225.494,
+      506.034,
+      241.554,
+      552.301
+    ],
+    "flap.left": [
+      73.131,
+      449.294,
+      188.442,
+      479.867
+    ],
+    "flap.right": [
+      140.513,
+      454.758,
+      252.961,
+      488.313
+    ],
+    "eye.left.white": [
+      110.871,
+      515.028,
+      128.158,
+      517.755
+    ],
+    "eye.right.white": [
+      151.429,
+      520.76,
+      169.755,
+      523.634
+    ],
+    "brow.left": [
+      111.908,
+      491.899,
+      126.023,
+      496.282
+    ],
+    "brow.right": [
+      153.017,
+      497.019,
+      167.99,
+      501.571
+    ],
+    "mouth": [
+      131.827,
+      534.717,
+      148.116,
+      543.969
+    ],
+    "hand.left.finger.0": [
+      65.163,
+      506.669,
+      80.191,
+      524.842
+    ],
+    "hand.left.thumb": [
+      70.579,
+      526.037,
+      85.899,
+      534.268
+    ],
+    "hand.left.palm": [
+      51.444,
+      516.492,
+      77.699,
+      540.792
+    ],
+    "hand.right.finger.0": [
+      252.888,
+      505.896,
+      267.784,
+      524.161
+    ],
+    "hand.right.thumb": [
+      246.937,
+      525.191,
+      262.25,
+      533.518
+    ],
+    "hand.right.palm": [
+      255.15,
+      515.868,
+      281.408,
+      540.164
+    ]
+  }
+}

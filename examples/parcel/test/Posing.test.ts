@@ -5,6 +5,7 @@
  * render puts the part; and the drags keep the feel laws.
  */
 import { describe, expect, it } from "@effect/vitest"
+import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Part from "effect-diagram/Part"
@@ -14,8 +15,10 @@ import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
@@ -289,4 +292,47 @@ describe("each state of Parcel's drags", () => {
       expect(Array.filter(misses, (miss) =>
         miss >= 1e-6)).toEqual([])
     }).pipe(Effect.provide(Testing.fixedText())))
+})
+
+/** The state a board's drag shows, while one goes on. */
+const dragOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Dragging" ? s.interaction.frame : undefined)
+
+/** Parcel's own actor, as still as a drag's states are between moves: no breath or blink while a pose holds. */
+const actor = { ...Diagram.actor(Moving), idle: undefined }
+
+describe("Parcel on a board", () => {
+  it.effect("a flap pulled across its poses swings into each by Parcel's manner, as a script posing it so does", () =>
+    Effect.scoped(
+      Effect.gen(function*() {
+        const s = yield* Testing.TestSession.make(Moving)(standing)
+        const scene = (yield* s.state).scene
+        const [part, at] = [{ collection: "flaps", id: "left" }, middleOf(scene, "flaps/left")]
+        const spec = Drag.specAt(target)(standing, scene, part, at)
+        // The flap pressed, and the pointer taken in one move to where the press lands in each pose in turn.
+        yield* s.drag(at, at, { steps: 1, release: false })
+        expect((yield* s.state).selection).toEqual(["flaps/left"])
+        let from = standing
+        for (const name of ["left-flap-ajar", "left-flap-up", "left-flap-back"]) {
+          const choice = Option.getOrThrow(Array.findFirst(Drag.reach(spec), (c) => c.key === `pose:${name}`))
+          yield* s.move(yield* Drag.targetOf(target)(standing, scene, part, at, choice))
+          const shown = dragOf(yield* s.state)
+          expect(shown?.shown?.key).toBe(`pose:${name}`)
+          yield* s.frame(320)
+          // Each frame each 16 ms is Parcel drawn as a script that poses it by name moves it, then the drag's frame.
+          const line = yield* Script.plan(Script.make([Script.after(Script.Posed.make({ name }))]), actor, from)
+          const length = Duration.toMillis(line.duration)
+          expect(length).toBeGreaterThan(120)
+          const want = yield* Effect.forEach(
+            Array.range(0, Math.ceil(length / 16) - 1),
+            (i) => Effect.flatMap(line.at(16 * i), (state) => target.render(state, scene)),
+            { concurrency: 1 }
+          )
+          expect((yield* s.frames).slice(-want.length - 1)).toEqual([...want, shown?.scene])
+          expect(want[Math.floor(want.length / 2)]).not.toEqual(shown?.scene)
+          from = Option.getOrThrow(posedAs(standing, name))
+        }
+        yield* s.release(yield* s.at("flaps/left"))
+        expect((yield* s.state).model.held.leftFlap).toBe("left-flap-back")
+      }).pipe(Effect.provide(Layer.mergeAll(Testing.fixedText(), Stage.layerOf(Stage.snapshotOf({}, VIEW)))))
+    ))
 })

@@ -3,8 +3,8 @@
  * the part's surface (over a word, or at arm's length beside a part it means to touch), at ease and facing the way it
  * went. A pose holds an attitude, or one layer's pose, aimed at a part or the camera. A hover leans it over a part
  * beside it, its mitten or corner over the part. A press is made with whatever is nearest: the feet on a part under
- * them, a mitten on a part beside them, or a hop onto a part farther off. Each says the part it touched, so the
- * manner can tell from two states what happened between them.
+ * them (facing the camera), a mitten on a part beside them, or a hop onto a part farther off. Each says the part it
+ * touched, so the manner can tell from two states what happened between them.
  *
  * @since 0.1.0
  */
@@ -161,7 +161,14 @@ const pressed = (state: State, fact: typeof Script.Pressed.Type) =>
     const snapshot = yield* (yield* Stage.Stage).now
     const shape = yield* shapeOf(snapshot, fact.part)
     const clicks = fact.clicks ?? 1
-    if (under(state, shape.box)) return { ...state, touch: touched(state, fact.part, "press", clicks, "feet") }
+    // Pressed with the feet where it stands, it turns to face the camera: a stomp is played to the audience.
+    if (under(state, shape.box)) {
+      return {
+        ...state,
+        numbers: Look.faced(state.numbers, 0),
+        touch: touched(state, fact.part, "press", clicks, "feet")
+      }
+    }
     if (fact.by === undefined && state.mittens && beside(state, shape.box)) {
       // Pressed with a mitten, it stands upright again where it was, the mitten home and its face as it leant.
       const side = Reach.sideOf(state, middle(shape.box))

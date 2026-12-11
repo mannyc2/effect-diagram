@@ -28,7 +28,7 @@ const leading = () =>
     Script.at(7200, Script.Pressed.make({ part: "tab:Schedule", by: "flip" })), // 8. flips down onto Schedule
     Script.at(8060, Script.Pressed.make({ part: "tab:Error Handling" })), //   9. two hops, a stomp each
     Script.at(8860, Script.Pressed.make({ part: "tab:Constructors" })),
-    Script.at(9340, Script.Posed.make({ name: "alarmed" })), //               10. the floor moves: it rides it
+    Script.at(9140, Script.Posed.make({ name: "alarmed" })), //               10. the floor moves: it rides it
     Script.at(10990, Script.Posed.make({ name: "thinking", toward: "play" })), // 11. spots the ▶: "?"
     Script.at(12700, Script.Arrived.make({ on: "play" })), //                 12. leaps onto it
     Script.at(13590, Script.Pressed.make({ part: "play", by: "pound" })), //  13. ground pound: THUMP, and the 42
@@ -37,8 +37,8 @@ const leading = () =>
     Script.at(15920, Script.Posed.make({ name: "hmm", toward: "line:start" })), // 16. reads it from the start,
     Script.after(Script.Posed.make({ name: "reading", toward: "line" })), //      a marker growing under it,
     Script.at(18070, Script.Arrived.make({ on: "line", over: "42" })), //        as it walks to the 42
-    Script.at(18680, Script.Pressed.make({ part: "42", clicks: 2 })), //      17. stomps the 42 to select it
-    Script.at(18680, Script.Posed.make({ name: "delighted" })),
+    Script.at(18330, Script.Posed.make({ name: "delighted" })), //            17. delighted, arms up,
+    Script.at(18680, Script.Pressed.make({ part: "42", clicks: 2 })), //          it stomps the 42 to select it
     Script.at(19180, Script.Posed.make({ name: "thumbs-up", toward: "camera" })),
     Script.at(20220, Script.Posed.make({ name: "proud" }))
   ])

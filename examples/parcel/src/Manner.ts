@@ -168,21 +168,27 @@ const arc = (a: Place, b: Place, gravity: number, within: number) => {
 }
 
 /**
- * Landing at `to`: the instant the feet touch, squashed and sheared the way it came, the lids squeezed shut; then
- * rocking back to rest on the fitted spring as the lids open. Named `land`, or `contact` when it presses what it
- * lands on, its feet the point that touches.
+ * Landing at `to`: the instant the feet touch, squashed and sheared the way it came (and, from a fall, the lids
+ * squeezed shut); then rocking back to rest on the fitted spring as the lids open. Named `land`, or `contact` when
+ * it presses what it lands on, its feet the point that touches.
  */
 const landing = (
   to: State,
   way: number,
-  options: { readonly contact: boolean; readonly freeze?: number | undefined; readonly settle?: number | undefined }
+  options: {
+    readonly contact: boolean
+    readonly freeze?: number | undefined
+    readonly settle?: number | undefined
+    readonly squeeze?: boolean | undefined
+  }
 ): ReadonlyArray<Moment> => {
   const settle = options.settle ?? PARCEL.rock.natural
   const opening = settle * PARCEL.squeeze.share
+  const squashed = at(to, {}, { squash: PARCEL.land.squash, rack: way * PARCEL.land.shear })
   return [
     {
       name: options.contact ? "contact" : "land",
-      state: lidded(at(to, {}, { squash: PARCEL.land.squash, rack: way * PARCEL.land.shear }), PARCEL.squeeze.lid),
+      state: options.squeeze === true ? lidded(squashed, PARCEL.squeeze.lid) : squashed,
       length: 0,
       point: "feet",
       freeze: options.freeze ?? 0
@@ -310,7 +316,7 @@ const enter = (from: State, to: State) =>
         length: 1000 * Math.sqrt((2 * Math.max(0, to.place.y - top)) / gravity),
         join: flight(gravity, "linear")
       },
-      ...landing(to, 0, { contact: false, settle: PARCEL.enter.settle })
+      ...landing(to, 0, { contact: false, settle: PARCEL.enter.settle, squeeze: true })
     ])
   })
 
@@ -371,9 +377,19 @@ const middleOf = (part: string) =>
     return { at: { x: box.x + box.width / 2, y: box.y + box.height / 2 }, within: Math.min(box.width, box.height) / 2 }
   })
 
-/** Leant out over a part, its mitten over it: the hover. */
+/** Leant out over a part, its mitten over it: the hover. It turns to the part first; the mitten goes with the lean. */
 const lean = (from: State, to: State) =>
-  through(from, [{ name: "over", state: to, length: give(PARCEL.poke.lean.natural, PARCEL.poke.lean.min) }])
+  through(from, [
+    {
+      name: "aimed",
+      state: wearing(to, { ...to.numbers, hands: from.numbers.hands }),
+      length: PARCEL.poke.aim,
+      only: "pose"
+    },
+    { name: "over", state: to, length: give(PARCEL.poke.lean.natural, PARCEL.poke.lean.min), only: "body" },
+    // Named like the body's, so the pose lands with it: the turn leads the lean by its own length.
+    { name: "over", state: to, length: PARCEL.poke.lean.natural - PARCEL.poke.aim, only: "pose" }
+  ])
 
 /**
  * A mitten's poke from leaning over the part: pulled back, then jabbed in so its tip lands on the part's middle (the

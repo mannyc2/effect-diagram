@@ -76,6 +76,8 @@ export const PARCEL = {
     /** How far it turns to the part it pokes, and the most it leans out to reach it, in degrees. */
     facing: 0.55,
     most: 60,
+    /** How long it takes to turn to the part, in ms, as the body begins to lean. */
+    aim: 150,
     lean: { tip: 34, natural: 360, min: 200 },
     pull: { tip: 27, natural: 140, min: 80 },
     jab: { tip: 38, natural: 70, min: 50 },
@@ -107,7 +109,7 @@ export const PARCEL = {
   shuffle: { natural: 300, rack: 0.12 },
   /** A flip: a whole turn over the air, keyed at its thirds. */
   flip: { turns: 1 },
-  /** Landing, the lids squeezed shut and opening over the first third of the rock. */
+  /** Landing from a fall, the lids squeezed shut and opening over the first third of the rock. */
   squeeze: { lid: 0.85, share: 1 / 3 },
   /**
    * A pose blends in over `natural` ms, or its attitude's own length; an attitude with a bounce then bounces on its

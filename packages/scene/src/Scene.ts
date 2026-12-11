@@ -35,6 +35,7 @@ import * as Hits from "./internal/scene/hit.ts"
 import * as Images from "./internal/scene/image.ts"
 import * as Lints from "./internal/scene/lint.ts"
 import * as Outlines from "./internal/scene/outline.ts"
+import * as Places from "./internal/scene/place.ts"
 import * as Plain from "./internal/scene/scene.ts"
 import type {
   Box,
@@ -54,6 +55,7 @@ import * as Space from "./internal/scene/space.ts"
 
 export type { Placed } from "./internal/scene/image.ts"
 export type { LintOptions } from "./internal/scene/lint.ts"
+export type { PlaceOptions } from "./internal/scene/place.ts"
 export type {
   BlendMode,
   Blur,
@@ -427,6 +429,17 @@ export const move: {
   (by: Point): (mark: Mark) => Mark
   (mark: Mark, by: Point): Mark
 } = /*#__PURE__*/ dual(2, (mark: Mark, by: Point): Mark => Outlines.move(mark, by.x, by.y))
+/**
+ * A scene placed inside another as a group of its own: its marks and groups take the placement's id as a prefix and
+ * hang from one root group with the placement's map, and its named points come along, mapped. A scene placed before
+ * under the same id is replaced. A character drawn into a film's frame; a prop at its holder's hand.
+ * @stability unstable
+ */
+export const place: {
+  (guest: Scene, options: Places.PlaceOptions): (host: Scene) => Scene
+  (host: Scene, guest: Scene, options: Places.PlaceOptions): Scene
+} = /*#__PURE__*/ dual(3, Places.place)
+
 /** The scene with only the marks `keep` passes. */
 export const filter: {
   (keep: (mark: Mark) => boolean): (scene: Scene) => Scene

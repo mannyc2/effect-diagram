@@ -80,6 +80,11 @@
       "types": "./dist/DragTesting.d.ts",
       "default": "./dist/DragTesting.js"
     },
+    "./Film": {
+      "@effect-diagram/source": "./src/Film.ts",
+      "types": "./dist/Film.d.ts",
+      "default": "./dist/Film.js"
+    },
     "./Fit": {
       "@effect-diagram/source": "./src/Fit.ts",
       "types": "./dist/Fit.d.ts",
@@ -110,6 +115,16 @@
       "types": "./dist/GraphView.d.ts",
       "default": "./dist/GraphView.js"
     },
+    "./Host": {
+      "@effect-diagram/source": "./src/Host.ts",
+      "types": "./dist/Host.d.ts",
+      "default": "./dist/Host.js"
+    },
+    "./HostTesting": {
+      "@effect-diagram/source": "./src/HostTesting.ts",
+      "types": "./dist/HostTesting.d.ts",
+      "default": "./dist/HostTesting.js"
+    },
     "./Kernel": {
       "@effect-diagram/source": "./src/Kernel.ts",
       "types": "./dist/Kernel.d.ts",
@@ -125,15 +140,30 @@
       "types": "./dist/Look.d.ts",
       "default": "./dist/Look.js"
     },
+    "./Manner": {
+      "@effect-diagram/source": "./src/Manner.ts",
+      "types": "./dist/Manner.d.ts",
+      "default": "./dist/Manner.js"
+    },
     "./Mermaid": {
       "@effect-diagram/source": "./src/Mermaid.ts",
       "types": "./dist/Mermaid.d.ts",
       "default": "./dist/Mermaid.js"
     },
+    "./Mix": {
+      "@effect-diagram/source": "./src/Mix.ts",
+      "types": "./dist/Mix.d.ts",
+      "default": "./dist/Mix.js"
+    },
     "./Motion": {
       "@effect-diagram/source": "./src/Motion.ts",
       "types": "./dist/Motion.d.ts",
       "default": "./dist/Motion.js"
+    },
+    "./Move": {
+      "@effect-diagram/source": "./src/Move.ts",
+      "types": "./dist/Move.d.ts",
+      "default": "./dist/Move.js"
     },
     "./Part": {
       "@effect-diagram/source": "./src/Part.ts",
@@ -150,6 +180,11 @@
       "types": "./dist/Png.d.ts",
       "default": "./dist/Png.js"
     },
+    "./Pose": {
+      "@effect-diagram/source": "./src/Pose.ts",
+      "types": "./dist/Pose.d.ts",
+      "default": "./dist/Pose.js"
+    },
     "./Problem": {
       "@effect-diagram/source": "./src/Problem.ts",
       "types": "./dist/Problem.d.ts",
@@ -164,6 +199,21 @@
       "@effect-diagram/source": "./src/Scene.ts",
       "types": "./dist/Scene.d.ts",
       "default": "./dist/Scene.js"
+    },
+    "./Script": {
+      "@effect-diagram/source": "./src/Script.ts",
+      "types": "./dist/Script.d.ts",
+      "default": "./dist/Script.js"
+    },
+    "./ScriptTesting": {
+      "@effect-diagram/source": "./src/ScriptTesting.ts",
+      "types": "./dist/ScriptTesting.d.ts",
+      "default": "./dist/ScriptTesting.js"
+    },
+    "./Stage": {
+      "@effect-diagram/source": "./src/Stage.ts",
+      "types": "./dist/Stage.d.ts",
+      "default": "./dist/Stage.js"
     },
     "./Svg": {
       "@effect-diagram/source": "./src/Svg.ts",

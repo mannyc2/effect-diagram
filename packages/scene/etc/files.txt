@@ -34,6 +34,8 @@ dist/internal/scene/lint.d.ts
 dist/internal/scene/lint.js
 dist/internal/scene/outline.d.ts
 dist/internal/scene/outline.js
+dist/internal/scene/place.d.ts
+dist/internal/scene/place.js
 dist/internal/scene/scene.d.ts
 dist/internal/scene/scene.js
 dist/internal/scene/sceneTypes.d.ts

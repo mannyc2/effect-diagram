@@ -823,6 +823,12 @@ interface Path extends Base {
 type PatternKind = "dots" | "grid" | "hatch" | "cross" | "stripes" | "custom";
 
 // @public
+const place: {
+    (guest: Scene_4, options: Places.PlaceOptions): (host: Scene_4) => Scene_4;
+    (host: Scene_4, guest: Scene_4, options: Places.PlaceOptions): Scene_4;
+};
+
+// @public
 interface Placed {
     readonly aspect: string;
     readonly clip: {
@@ -845,6 +851,16 @@ interface Placement {
     readonly x: number;
     // (undocumented)
     readonly y: number;
+}
+
+// @public
+interface PlaceOptions {
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly opacity?: number | undefined;
+    // (undocumented)
+    readonly transform?: Matrix | undefined;
 }
 
 // @public (undocumented)
@@ -1029,6 +1045,7 @@ declare namespace Scene {
     export {
         Placed,
         LintOptions,
+        PlaceOptions,
         BlendMode,
         Blur,
         Box,
@@ -1105,6 +1122,7 @@ declare namespace Scene {
         safeImageHref,
         placeImage,
         move,
+        place,
         filter
     }
 }

@@ -1,0 +1,299 @@
+/**
+ * The vocabulary `Script`, `Move` and `Manner` share with their implementation: the facts every actor understands, an
+ * actor and its seams, a move's keys, and a line with what it reports. None of the facts names a body: how a body
+ * presses, lands or reaches is its manner's. The public modules re-export these.
+ */
+import * as Patch from "@effect-diagram/doc/Patch"
+import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Array from "effect/Array"
+import * as Context from "effect/Context"
+import type * as Duration from "effect/Duration"
+import type * as Effect from "effect/Effect"
+import type * as HashMap from "effect/HashMap"
+import type * as Option from "effect/Option"
+import type * as Pipeable from "effect/Pipeable"
+import * as Rational from "effect/Rational"
+import * as Schema from "effect/Schema"
+import type { Join } from "./mixTypes.ts"
+import { Part, Point, type Stage } from "./stageTypes.ts"
+
+const id = /*#__PURE__*/ Schema.optionalKey(
+  /*#__PURE__*/ Schema.String.annotate({
+    description: "Repeated by the fact's moments and contacts: a tool call's id."
+  })
+)
+const way = /*#__PURE__*/ Schema.optionalKey(
+  /*#__PURE__*/ Schema.String.annotate({
+    description: "A way of moving the actor's manner offers, by name: pound, flip, hop."
+  })
+)
+
+/** The actor is on a part of the stage, beside or over another. A state. */
+export const Arrived = /*#__PURE__*/ Schema.TaggedStruct("Arrived", {
+  on: Part,
+  near: /*#__PURE__*/ Schema.optionalKey(Part),
+  over: /*#__PURE__*/ Schema.optionalKey(Part),
+  by: way,
+  id
+})
+
+/** One of the actor's layers holds a named pose, aimed at a part if one is given (`camera` is the viewer). A state. */
+export const Posed = /*#__PURE__*/ Schema.TaggedStruct("Posed", {
+  name: /*#__PURE__*/ Schema.String.annotate({ description: "One of the actor's own pose names." }),
+  toward: /*#__PURE__*/ Schema.optionalKey(Part),
+  id
+})
+
+/** The actor's model has this change: a trim to a number, a node added to a flowchart. A state. */
+export const Patched = /*#__PURE__*/ Schema.TaggedStruct("Patched", { patch: Patch.Patch, id })
+
+/** The actor is drawn in this look. A state. */
+export const Restyled = /*#__PURE__*/ Schema.TaggedStruct("Restyled", { look: Schema.String, id })
+
+/** The actor is over a part. A contact. */
+export const Hovered = /*#__PURE__*/ Schema.TaggedStruct("Hovered", { part: Part, id })
+
+/** The actor has pressed a part, `clicks` times at once (1 unless given). A contact. */
+export const Pressed = /*#__PURE__*/ Schema.TaggedStruct("Pressed", {
+  part: Part,
+  clicks: /*#__PURE__*/ Schema.optionalKey(
+    /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 1, maximum: 3 }))
+  ),
+  by: way,
+  id
+})
+
+/** The actor holds a part. A contact: a grip. */
+export const Held = /*#__PURE__*/ Schema.TaggedStruct("Held", { part: Part, id })
+
+/** What the actor held is in this state: in a part, or at a value. A contact: a release. */
+export const Dropped = /*#__PURE__*/ Schema.TaggedStruct("Dropped", {
+  part: Part,
+  into: /*#__PURE__*/ Schema.optionalKey(Part),
+  at: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+  id
+})
+
+/** The text is in a part. A contact. */
+export const Typed = /*#__PURE__*/ Schema.TaggedStruct("Typed", { part: Part, text: Schema.String, id })
+
+/** The page shows this part. A contact. */
+export const Scrolled = /*#__PURE__*/ Schema.TaggedStruct("Scrolled", { to: Part, id })
+
+/** The facts every actor understands, one tagged union. An actor may add its own beside them. */
+export const Fact = /*#__PURE__*/ Schema.Union([
+  Arrived,
+  Posed,
+  Patched,
+  Restyled,
+  Hovered,
+  Pressed,
+  Held,
+  Dropped,
+  Typed,
+  Scrolled
+]).pipe(/*#__PURE__*/ Schema.toTaggedUnion("_tag"))
+export type Fact = typeof Fact.Type
+
+/** The facts that are inputs to a page: each is a contact, on the frame of the moment its actor's manner names. */
+export const ContactFact = /*#__PURE__*/ Schema.Union([Hovered, Pressed, Held, Dropped, Typed, Scrolled]).pipe(
+  /*#__PURE__*/ Schema.toTaggedUnion("_tag")
+)
+export type ContactFact = typeof ContactFact.Type
+
+/** A fact on a time (ms in JSON), on a narrated word, or (with neither) after the fact before it. */
+export interface Entry<F> {
+  readonly at?: Duration.Duration | undefined
+  readonly word?: string | undefined
+  readonly fact: F
+}
+
+/** A script: facts on times. Data, not a program: an agent writes it as JSON, and a recast runs nothing. */
+export interface Script<F = Fact> extends Pipeable.Pipeable {
+  readonly entries: ReadonlyArray<Entry<F>>
+}
+
+/** The film's frame rate, exact: 30000/1001 is a `Rational`. A film provides it once; it is 60 unless provided. */
+export class FrameRate extends /*#__PURE__*/ Context.Reference<Rational.Rational>("effect-diagram/Script/FrameRate", {
+  defaultValue: () => Rational.makeUnsafe(60n, 1n)
+}) {}
+
+/** A frame's number, never taken for a time. */
+export const Frame = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isGreaterThanOrEqualTo(0)).pipe(
+  /*#__PURE__*/ Schema.brand("Frame")
+)
+export type Frame = typeof Frame.Type
+
+/** A named moment of a line: a landing, a contact, a takeoff, with where its point was and how fast it came. */
+export const Moment = /*#__PURE__*/ Schema.Struct({
+  /** The key's name, or `start` for the start of a move. */
+  name: Schema.String,
+  /** The index of the fact whose move it is in. */
+  fact: Schema.Int,
+  id,
+  time: Schema.DurationFromMillis,
+  frame: Frame,
+  /** Whether its fact's time pinned it. */
+  pinned: Schema.Boolean,
+  /** The actor's point the key names, on the stage. */
+  point: /*#__PURE__*/ Schema.optionalKey(Point),
+  /** How fast that point arrived, in px a second. */
+  speed: Schema.Finite
+}).annotate({ identifier: "Moment" })
+export type Moment = typeof Moment.Type
+
+/** A contact: an input on its frame, the actor's point that makes it, and how hard (the point's speed, px a second). */
+export const Contact = /*#__PURE__*/ Schema.Struct({
+  fact: ContactFact,
+  index: Schema.Int,
+  time: Schema.DurationFromMillis,
+  frame: Frame,
+  point: /*#__PURE__*/ Schema.optionalKey(Point),
+  /** The actor's named point that makes it, when its key names one: a corner, the base, a mitten. */
+  with: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  force: Schema.Finite
+}).annotate({ identifier: "Contact" })
+export type Contact = typeof Contact.Type
+
+/** A part the stage doesn't have. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+export class UnknownPart extends /*#__PURE__*/ Schema.TaggedError<UnknownPart>()("UnknownPart", {
+  part: Schema.String
+}) {}
+
+/** A pose the actor doesn't have. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+export class UnknownPose extends /*#__PURE__*/ Schema.TaggedError<UnknownPose>()("UnknownPose", {
+  pose: Schema.String
+}) {}
+
+/** A way of moving (`by`) the actor's manner doesn't offer. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+export class UnknownWay extends /*#__PURE__*/ Schema.TaggedError<UnknownWay>()("UnknownWay", {
+  way: Schema.String
+}) {}
+
+/** A fact the actor doesn't understand. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+export class UnknownFact extends /*#__PURE__*/ Schema.TaggedError<UnknownFact>()("UnknownFact", {
+  fact: Schema.String
+}) {}
+
+/** A state the actor can't reach: a key fails its check, or a reach can't be solved. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+export class Unreachable extends /*#__PURE__*/ Schema.TaggedError<Unreachable>()("Unreachable", {
+  reason: Schema.String
+}) {}
+
+/** What a seam an author writes fails with: the planner reports each as a Problem at its fact and goes on. */
+export type ScriptError = UnknownPart | UnknownPose | UnknownWay | UnknownFact | Unreachable
+
+/** How long a key's join takes: its natural length, and how far it may shrink or grow. */
+export interface Length {
+  readonly natural: Duration.Duration
+  readonly min: Duration.Duration
+  readonly max: Duration.Duration
+}
+
+/** A key state of a move: a state like any other, checked and drawable as a still. */
+export interface Key<S, R = never> {
+  readonly state: S
+  /** A moment: what a fact pins, and what an accent or a sound hangs on. */
+  readonly name: Option.Option<string>
+  /** The join into this key. */
+  readonly length: Length
+  /** How the key before becomes this one; the line's own blend if none. */
+  readonly join: Option.Option<Join<S, R>>
+  /** The actor's named point that matters here: what touches at a contact, what lands at a landing. */
+  readonly point: Option.Option<string>
+  /** Frames the line's time stops for once the key is reached: a hit-stop, counted in the move's length. */
+  readonly freeze: number
+}
+
+/** A part of a state that moves on its own track: a face's pose, a look. Moves on one track replace each other. */
+export interface Focus<S> {
+  /** What the track is called in Problems. */
+  readonly name: string
+  /** `into` with the focused part taken from `from`. */
+  readonly take: (from: S, into: S) => S
+}
+
+/** A move of one part of the state, alongside the body's: on its own track, from its fact's time. */
+export interface Layer<S, R = never> {
+  readonly focus: Focus<S>
+  readonly keys: Array.NonEmptyReadonlyArray<Key<S, R>>
+}
+
+/** How an actor goes from one state to the next: the key states between, the last the state it goes to. */
+export interface Move<S, R = never> extends Pipeable.Pipeable {
+  readonly from: S
+  /** The last is the state it goes to. A body that doesn't move has one key, at no length. */
+  readonly keys: Array.NonEmptyReadonlyArray<Key<S, R>>
+  /** Parts of the state that move alongside, each on its own track. */
+  readonly layers: ReadonlyArray<Layer<S, R>>
+}
+
+/** What a manner is told besides the two states: the room the scene leaves before the pin, and a way asked for. */
+export interface Room {
+  /** From where the actor stands free to the time its fact pins; infinite when nothing pins it. */
+  readonly length: Duration.Duration
+  readonly by: Option.Option<string>
+}
+
+/** How an actor goes from any of its states to any other: an Effect, which may read the stage or fail. */
+export interface Manner<S, R = never> {
+  (from: S, to: S, room: Room): Effect.Effect<Move<S, R>, ScriptError, Stage | R>
+}
+
+/** Anything with states a script moves. Every seam is an Effect. */
+export interface Actor<S, F = Fact, R = never> {
+  /** Its name, for Problems, seeds and the cast. */
+  readonly name: string
+  readonly state: Schema.Codec<S, unknown>
+  readonly facts: Schema.Codec<F, unknown>
+  /** What a fact makes true. */
+  readonly update: (state: S, fact: F) => Effect.Effect<S, ScriptError, Stage>
+  readonly manner: Manner<S, R>
+  readonly draw: (state: S) => Effect.Effect<Scene.Scene, never, R>
+  /** What moves while a state holds: a function of the state and the time into the hold alone. */
+  readonly idle?: ((state: S, time: Duration.Duration) => Effect.Effect<S, never, R>) | undefined
+  /** Which moment of its move a fact's time names (`contact`, `start`); the move's end when none. */
+  readonly align?: ((fact: F) => Option.Option<string>) | undefined
+  /** Its named points in the stage's space: what a contact touches with, where a prop is held. */
+  readonly points?: ((state: S) => Effect.Effect<HashMap.HashMap<string, Point>, never, R>) | undefined
+  /** How long a state holds at least before a fact with no time follows it; none unless given. */
+  readonly hold?: Duration.Duration | undefined
+}
+
+/** A key placed on a line: its time and frame, and the fact whose move it is in. */
+export interface Placed<S> {
+  readonly time: Duration.Duration
+  readonly state: S
+  readonly name: Option.Option<string>
+  readonly fact: number
+}
+
+/**
+ * A planned line of states: any time from the facts alone, its moments and contacts on their frames, its Problems.
+ * @stability unstable
+ */
+export interface Line<S, R = never> extends Pipeable.Pipeable {
+  readonly name: string
+  readonly rate: Rational.Rational
+  /** Where the last move ends. */
+  readonly duration: Duration.Duration
+  /** The state at any time, by replay of the plan: the same however it is sought. */
+  readonly at: (time: Duration.Input) => Effect.Effect<S, never, R>
+  /** The actor's drawing of a state. */
+  readonly draw: (state: S) => Effect.Effect<Scene.Scene, never, R>
+  /** The actor's named point at a time, in the stage's space; none when it names no such point. */
+  readonly point: (time: Duration.Input, name: string) => Effect.Effect<Option.Option<Point>, never, R>
+  readonly moments: ReadonlyArray<Moment>
+  readonly contacts: ReadonlyArray<Contact>
+  readonly problems: ReadonlyArray<Problem.Problem>
+  /** The state after each fact, in the script's order. */
+  readonly states: ReadonlyArray<S>
+  /** Every key of the body's moves on its time: what a contact sheet shows. */
+  readonly keys: ReadonlyArray<Placed<S>>
+}

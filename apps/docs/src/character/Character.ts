@@ -24,7 +24,7 @@ import * as Posing from "./Posing.ts"
 import type { Mood } from "./Rig.ts"
 import * as Shapes from "./Shapes.ts"
 import * as Geo from "./Stage.ts"
-import { Fact, laid, MoodName, rest, start, State, withMood } from "./State.ts"
+import { Fact, laid, MoodName, rest, start, State, upright, withMood } from "./State.ts"
 
 export { Fact, start, State } from "./State.ts"
 
@@ -86,15 +86,15 @@ export const update = (s: State, fact: Fact): Effect.Effect<State, Script.Script
             const d = Math.max(1e-6, Geo.dist(u.at, c))
             return { ...u, body: { ...u.body, look: { x: (c.x - u.at.x) / d, y: (c.y - u.at.y) / d } } }
           }),
-      Hovered: (f) => Effect.map(part(f.part), (p) => pointing(u, p.box)),
+      Hovered: (f) => Effect.map(part(f.part), (p) => pointing(upright(u), p.box)),
       Traced: (f) =>
         Effect.map(part(f.part), (p): State => {
           const o = Geo.outlineOf(p)
-          return { ...u, at: Scene.pointAt(o, { share: 1 }).point, path: o.points, head: 1, tail: 1, trail: 0 }
+          return { ...upright(u), at: Scene.pointAt(o, { share: 1 }).point, path: o.points, head: 1, tail: 1, trail: 0 }
         }),
       Became: (f) =>
         Effect.map(part(f.part), (p): State => ({
-          ...u,
+          ...upright(u),
           at: Geo.seat(p.box),
           shape: Shapes.resample(Geo.outlineOf(p)),
           morph: 1

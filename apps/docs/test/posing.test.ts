@@ -27,36 +27,14 @@ import { model } from "../examples/character-posed-on-a-board.ts"
 import { actors, Character } from "../src/character/Character.ts"
 import * as Posing from "../src/character/Posing.ts"
 import { type BodyName, bodyOf, type BodyPose, Face, faceOf } from "../src/character/Rig.ts"
-import { type Fact, type State, withMood, YOURS } from "../src/character/State.ts"
+import { type Fact, start, type State, withMood, YOURS } from "../src/character/State.ts"
+import { boxOf, centre, drag } from "./boardDrag.ts"
 
 const view = { x: 0, y: 0, width: 400, height: 320 }
+const page = { x: 0, y: 0, width: 1280, height: 800 }
 
-/** A part's main mark's box, as a board grabs it. */
-const boxOf = (scene: Scene.Scene, part: string): Scene.Box => {
-  const m = Drag.mainMarks(scene).get(part)
-  return Scene.bounds(m === undefined ? [] : [m])
-}
-
-const centre = (b: Scene.Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 const shapeOf = (s: State): BodyPose => ({ squash: s.body.squash, axis: s.body.axis, lean: s.body.lean })
 const mouthOf = (scene: Scene.Scene) => Array.findFirst(scene.marks, (m) => m.id === "ch-mouth")
-
-/** A reader's drag: pressed at `from`, moved to `to` in 2 px steps with each frame's renders landed, let go there. */
-const drag = <M>(recorded: Board.Recorded<M>, from: Scene.Point, to: Scene.Point) =>
-  Effect.gen(function*() {
-    const board = recorded.board
-    yield* board.input({ _tag: "Down", at: from, pointer: 1 })
-    const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2)
-    for (let i = 1; i <= n; i++) {
-      const at = { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n }
-      yield* board.input({ _tag: "Move", at, pointer: 1 })
-      yield* recorded.settle
-    }
-    const shown = yield* SubscriptionRef.get(board.state)
-    yield* board.input({ _tag: "Up", at: to, pointer: 1 })
-    yield* recorded.settle
-    return shown.interaction
-  })
 
 const decodeState = Schema.decodeUnknownEffect(Character)
 
@@ -157,6 +135,30 @@ layer(Text.layerBuiltin)((it) => {
       expect({ face: end.face, body: shapeOf(end) }).toEqual(pose)
       const unknown = yield* planned([{ _tag: "Posed", name: "nobody's" }], model)
       expect(Array.map(unknown.problems, (p) => p.code)).toEqual(["script/unknown-pose"])
+    }))
+
+  it.effect("holds a pose's body through what it does next, upright only while a point reshapes it", () =>
+    Effect.gen(function*() {
+      const first: State = { ...start(page), poses: { [YOURS]: { body: bodyOf("leanRight") } } }
+      const facts: ReadonlyArray<Fact> = [
+        { _tag: "Posed", name: YOURS },
+        { _tag: "Hovered", part: "box" },
+        { _tag: "Said", text: "That one." }
+      ]
+      const line = yield* Script.plan(Script.make(Array.map(facts, Script.after)), actors.full, first).pipe(
+        Effect.provide(Stage.layerOf(Stage.snapshotOf({ box: { x: 900, y: 500, width: 120, height: 60 } }, page)))
+      )
+      expect(line.problems).toEqual([])
+      const at = (fact: number, name: string) =>
+        Effect.flatMap(
+          Effect.fromOption(Array.findFirst(line.moments, (m) => m.fact === fact && m.name === name)),
+          (m) => line.at(m.time)
+        )
+      // Posed, it leans; pointing, it is an upright arrow; told a line after, it leans again.
+      expect((yield* at(0, "end")).body.lean).toBeCloseTo(bodyOf("leanRight").lean, 9)
+      const pointing = yield* at(1, "contact")
+      expect([pointing.body.squash, pointing.body.lean, pointing.body.arrow]).toEqual([0, 0, 1])
+      expect((yield* line.at(Duration.toMillis(line.duration))).body.lean).toBe(bodyOf("leanRight").lean)
     }))
 
   it.effect(

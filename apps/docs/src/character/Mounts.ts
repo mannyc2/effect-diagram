@@ -80,6 +80,12 @@ const EMPTY = Scene.empty(1, 1)
 
 const samePoses = Schema.toEquivalence(Schema.Record(Schema.String, Saved))
 
+/** Where a run starts from home: a page's view, knowing the poses the document's boards of the character have saved. */
+export const homeOf = (view: Page["snapshot"]["view"], doc: Document): State => {
+  const s = start(view)
+  return { ...s, poses: { ...s.poses, ...Site.posesOn(doc) } }
+}
+
 /** The mounts of one character, over its runtime, what its page names, and how its edits land. */
 export const mounts = (rt: Runtime, names: Names, land: Lands) => {
   const stepsOf = (s: string) =>
@@ -97,11 +103,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     }
   }
 
-  /** Where a run starts from home: the page's view, knowing the poses its boards of the character have saved. */
-  const home = (page: Page): State => {
-    const s = start(page.snapshot.view)
-    return { ...s, poses: { ...s.poses, ...Site.posesOn(rt.doc) } }
-  }
+  const home = (page: Page): State => homeOf(page.snapshot.view, rt.doc)
 
   const player = Effect.fnUntraced(function*(send: Send) {
     const [screen, scope] = [yield* Host.Screen, yield* Scope.Scope]

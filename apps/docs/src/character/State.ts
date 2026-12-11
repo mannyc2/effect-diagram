@@ -3,15 +3,15 @@
  * are, a Schema whose numbers blend (`Mix`): its body's shape, its face (the mood's, on a layer of its own), the
  * words it says, a line it runs along, a shape it becomes, the pieces it splits into, the fact it last took, which
  * its manner reads, and the poses it knows by name beyond its moods (DESIGN-3 §10: a drop saves one, a script takes
- * it by name). The facts are the library's shared ones it understands (an arrival, a pose, a hover, a
- * press, a grip and a drop) and its own (a trace, a morph, a split and a merge, words, a wait, a reaction, a drawing
- * built, an edit).
+ * it by name). A pose's body is held as its face holds a mood: every move comes back to it. The facts are the
+ * library's shared ones it understands (an arrival, a pose, a hover, a press, a grip and a drop) and its own (a trace,
+ * a morph, a split and a merge, words, a wait, a reaction, a drawing built, an edit).
  */
 import * as Mix from "effect-diagram/Mix"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
 import * as Schema from "effect/Schema"
-import { BodyPose, Face, faceOf, type Mood, moods, NEUTRAL } from "./Rig.ts"
+import { BodyPose, Face, faceOf, type Mood, moods, NEUTRAL, UPRIGHT } from "./Rig.ts"
 import { home, R } from "./Stage.ts"
 
 const id = Schema.optionalKey(Schema.String)
@@ -111,7 +111,9 @@ export const State = Schema.Struct({
   apart: n,
   act: Schema.optionalKey(Fact),
   /** The poses it knows by name beyond its moods: data, as a drop saves them and a script takes them. */
-  poses: Schema.Record(Schema.String, Saved)
+  poses: Schema.Record(Schema.String, Saved),
+  /** The body's shape it holds, a pose's it took (absent, upright): where its body comes back to at rest. */
+  stance: Schema.optionalKey(BodyPose)
 })
 export type State = typeof State.Type
 
@@ -130,8 +132,19 @@ export const standOf = (s: State): Stage.Point => ({
   y: s.at.y - Math.sin(rad(s.body.axis)) * Math.max(0, s.body.length)
 })
 
-/** A state with what it did last let go: its body at rest where it stands, no words, line or shape. */
-export const rest = (s: State): State => ({ ...s, ...LET_GO, at: standOf(s), body: BODY })
+/**
+ * A state with what it did last let go: its body at rest where it stands, in the shape it holds; no words, line or
+ * shape.
+ */
+export const rest = (s: State): State => ({
+  ...s,
+  ...LET_GO,
+  at: standOf(s),
+  body: s.stance === undefined ? BODY : { ...BODY, ...s.stance }
+})
+
+/** A state with its body upright, for a move that reshapes it (a point, a trace, a morph): the shape it holds let be. */
+export const upright = (s: State): State => ({ ...s, body: { ...s.body, ...UPRIGHT } })
 
 /** A state with a mood's face. */
 export const withMood = (s: State, mood: Mood): State => ({ ...s, mood, face: faceOf(mood) })
@@ -148,9 +161,9 @@ export const start = (view: Stage.Box): State => ({
   poses: { [YOURS]: {} }
 })
 
-/** A state with a saved pose laid over it: its face, and its body's squash, axis and lean. */
+/** A state with a saved pose laid over it: its face, and its body's squash, axis and lean, which it then holds. */
 export const laid = (s: State, pose: Saved): State => ({
   ...s,
   face: pose.face ?? s.face,
-  body: pose.body === undefined ? s.body : { ...s.body, ...pose.body }
+  ...(pose.body === undefined ? {} : { body: { ...s.body, ...pose.body }, stance: pose.body })
 })

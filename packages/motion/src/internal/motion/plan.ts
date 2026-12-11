@@ -8,6 +8,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -148,11 +149,12 @@ const placeKeys = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(
   return { end: at, state: from, velocity }
 })
 
-/** Puts a layer's move on its track from `start`, starting from the layer as it is then. */
+/** Puts a layer's move on its track from `start`, each key `lengths` apart, starting from the layer as it is then. */
 const placeLayer = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(
   st: State<S, R>,
   focus: Focus<S>,
   keys: ReadonlyArray<Key<S, R>>,
+  lengths: ReadonlyArray<number>,
   start: number
 ) {
   const { rows, mixer, line } = st
@@ -161,8 +163,8 @@ const placeLayer = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(
   let [at, prev] = [start, from]
   const kept = Array.filter(track, (s) => s.start < start)
   const placed: Array<Tracks.Segment<S, R>> = [...kept]
-  for (const key of keys) {
-    const length = Duration.toMillis(key.length.natural)
+  for (const [j, key] of keys.entries()) {
+    const length = lengths[j] ?? Duration.toMillis(key.length.natural)
     const join = Option.getOrElse(key.join, () => st.join)
     if (length > 0) {
       placed.push({
@@ -322,17 +324,66 @@ const placeNothing = <S, R>(st: State<S, R>, pin: Pin, free: number): number => 
   return when
 }
 
-/** Puts each layer's move on its track: from the fact's time when its start is pinned, else ending there. */
+/**
+ * Where a layer's keys land when some are named like keys of the body's move: each such key on the time its namesake
+ * landed, the keys between spread over the time between as their natural lengths share it, and the keys before the
+ * first and after the last at their natural lengths. None when no key is named like one of the body's.
+ */
+export const alignLayer = <S, R>(
+  keys: ReadonlyArray<Key<S, R>>,
+  timeOf: (name: string) => number | undefined,
+  earliest: number
+): { readonly start: number; readonly lengths: ReadonlyArray<number> } | undefined => {
+  const anchors: Array<readonly [index: number, time: number]> = []
+  for (const [j, key] of keys.entries()) {
+    const time = Option.getOrUndefined(Option.map(key.name, timeOf))
+    if (time !== undefined && time >= (anchors.at(-1)?.[1] ?? -Infinity)) anchors.push([j, time])
+  }
+  const [first, last] = [anchors[0], anchors.at(-1)]
+  if (first === undefined || last === undefined) return undefined
+  // The keys up to the first named one squeezed, if need be, to start no earlier than `earliest`.
+  const natural = Array.map(keys, (k) => Duration.toMillis(k.length.natural))
+  const leadIn = Number.sumAll(natural.slice(0, first[0] + 1))
+  const squeeze = leadIn > first[1] - earliest ? Math.max(0, first[1] - earliest) / leadIn : 1
+  const lengths = Array.map(natural, (n, j) => (j <= first[0] ? n * squeeze : n))
+  const reached = Array.scan(lengths, 0, (sum, n) => sum + n).slice(1)
+  const times = Array.map(reached, (c, j) => {
+    if (j <= first[0]) return first[1] - ((reached[first[0]] ?? 0) - c)
+    if (j >= last[0]) return last[1] + (c - (reached[last[0]] ?? 0))
+    // Between two named keys: their time shared as the natural lengths share it.
+    const b = Array.findFirstIndex(anchors, ([index]) => index >= j).pipe(Option.getOrElse(() => anchors.length - 1))
+    const [[ia, ta], [ib, tb]] = [anchors[b - 1] ?? first, anchors[b] ?? last]
+    const [ca, cb] = [reached[ia] ?? 0, reached[ib] ?? 0]
+    return cb > ca ? ta + ((c - ca) * (tb - ta)) / (cb - ca) : tb
+  })
+  const start = (times[0] ?? first[1]) - (lengths[0] ?? 0)
+  return { start, lengths: Array.map(times, (t, j) => Math.max(0, t - (j === 0 ? start : times[j - 1] ?? start))) }
+}
+
+/**
+ * Puts each layer's move on its track. A layer whose keys are named like the body's moments lands them on those
+ * moments' times (`alignLayer`), however the body's lengths were fitted. Otherwise it runs from the fact's time when
+ * its start is pinned, and else ends there.
+ */
 const placeLayers = /*#__PURE__*/ Effect.fnUntraced(
   function*<S, R>(st: State<S, R>, move: Move<S, R>, pin: Pin, end: number) {
     let last = end
+    const timeOf = (name: string): number | undefined =>
+      Array.findLast(st.rows.keys, (k) => k.fact === pin.fact && Option.contains(k.name, name)).pipe(
+        Option.map((k) => Duration.toMillis(k.time)),
+        Option.getOrUndefined
+      )
     for (const layer of move.layers) {
-      const start = pin.target === undefined
+      const aligned = Moves.isStill(move) ? undefined : alignLayer(layer.keys, timeOf, 0)
+      const start = aligned !== undefined
+        ? aligned.start
+        : pin.target === undefined
         ? Math.max(st.lastEnd + st.hold, 0)
         : pin.index < 0
         ? pin.target
         : pin.target - Array.reduce(layer.keys, 0, (sum, k) => sum + Duration.toMillis(k.length.natural))
-      last = Math.max(last, yield* placeLayer(st, layer.focus, layer.keys, onNanos(Math.max(0, start))))
+      const lengths = aligned?.lengths ?? Array.map(layer.keys, (k) => Duration.toMillis(k.length.natural))
+      last = Math.max(last, yield* placeLayer(st, layer.focus, layer.keys, lengths, onNanos(Math.max(0, start))))
     }
     return last
   }

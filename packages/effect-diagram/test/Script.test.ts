@@ -6,6 +6,7 @@
  */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Mix from "effect-diagram/Mix"
+import * as Move from "effect-diagram/Move"
 import * as Pose from "effect-diagram/Pose"
 import * as Script from "effect-diagram/Script"
 import * as ScriptTesting from "effect-diagram/ScriptTesting"
@@ -14,6 +15,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Rational from "effect/Rational"
 import * as Result from "effect/Result"
@@ -153,6 +155,38 @@ layer(Stage.layerOf(stage))("Script.plan", (it) => {
       // The body's second hop starts when its own room allows, not when the face's blend ends.
       const midHop = yield* line.at(1150)
       expect(midHop.x).not.toBe(Option.getOrThrow(Array.last(line.states)).x)
+    }))
+
+  it.effect("a layer whose keys are named like the body's moments lands them there, however the body was fitted", () =>
+    Effect.gen(function*() {
+      // A hop that also moves a layer: its keys named like the body's, and one after the touchdown.
+      const blink = Move.track(Optic.id<State>().key("blink"), "blink")
+      const hopping: Script.Actor<State> = {
+        ...dot,
+        manner: (from, to, room) =>
+          Effect.map(dot.manner(from, to, room), (move) =>
+            Move.alongside(
+              move,
+              Move.layer(blink, [
+                Move.key({ ...to, blink: 0.5 }, { length: 100 }),
+                Move.key({ ...to, blink: 1 }, { name: "takeoff", length: 50 }),
+                Move.key({ ...to, blink: 0.2 }, { name: "touchdown", length: 300 }),
+                Move.key({ ...to, blink: 0 }, { length: 150 })
+              ])
+            ))
+      }
+      // Room of 300 ms for a hop of 480 to its touchdown: the body's keys are squeezed.
+      const line = yield* Script.plan(Script.make([Script.at(300, Script.Arrived.make({ on: "copy" }))]), hopping, rest)
+      expect(codes(line)).toEqual([])
+      const moment = (name: string) =>
+        Duration.toMillis(Option.getOrThrow(Array.findFirst(line.moments, (m) => m.name === name)).time)
+      const [takeoff, touchdown] = [moment("takeoff"), moment("touchdown")]
+      expect(touchdown).toBe(300)
+      expect((yield* line.at(takeoff)).blink).toBeCloseTo(1, 9)
+      expect((yield* line.at(touchdown)).blink).toBeCloseTo(0.2, 9)
+      // The key after the touchdown keeps its own length.
+      expect((yield* line.at(touchdown + 150)).blink).toBeCloseTo(0, 9)
+      expect((yield* line.at(touchdown + 75)).blink).toBeGreaterThan(0)
     }))
 
   it.effect("frames on a rational rate: 30000/1001 is exact", () =>

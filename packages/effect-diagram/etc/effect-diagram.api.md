@@ -83,12 +83,14 @@ interface Actor<S, F = Fact, R = never> {
     readonly drawn?: Drawn<S, R> | undefined;
     // (undocumented)
     readonly facts: Schema.Codec<F, unknown>;
+    readonly ground?: Ground<R> | undefined;
     readonly hold?: Duration.Duration | undefined;
     readonly idle?: ((state: S, time: Duration.Duration) => Effect.Effect<S, never, R>) | undefined;
     // (undocumented)
     readonly manner: Manner_2<S, R>;
     readonly name: string;
     readonly points?: ((state: S) => Effect.Effect<HashMap.HashMap<string, Point_3>, never, R>) | undefined;
+    readonly ride?: (<R2>(state: S, ground: Ground<R2>, time: Duration.Duration) => Effect.Effect<S, never, R | R2>) | undefined;
     // (undocumented)
     readonly state: Schema.Codec<S, unknown>;
     readonly update: (state: S, fact: F) => Effect.Effect<S, ScriptError, Stage_2>;
@@ -5298,6 +5300,12 @@ declare namespace GraphView {
 const grid: Engine;
 
 // @public
+interface Ground<R = never> {
+    // (undocumented)
+    readonly at: (time: Duration.Duration) => Effect.Effect<Point_3, never, R>;
+}
+
+// @public
 interface Group {
     // (undocumented)
     readonly blend?: BlendMode | undefined;
@@ -7566,6 +7574,7 @@ interface Motion_5<M, F = Script_2.Fact, R = never> {
     readonly idle?: Script_2.Actor<M, F, R>["idle"];
     readonly manner?: Script_2.Manner<M, R> | undefined;
     readonly points?: Script_2.Actor<M, F, R>["points"];
+    readonly ride?: Script_2.Actor<M, F, R>["ride"];
     readonly update?: ((model: M, fact: F) => Effect.Effect<M, Script_2.ScriptError, Stage_3.Stage>) | undefined;
 }
 
@@ -10037,6 +10046,12 @@ type Rgba = readonly [r: number, g: number, b: number, a: number];
 const rgba: (css: string) => Option_2.Option<Rgba>;
 
 // @public
+const riding_2: {
+    <G, R2>(ground: Line<G, R2>, ...where: [G] extends [number] ? [where?: (state: G) => Point_3] : [where: (state: G) => Point_3]): <S, F, R>(actor: Actor<S, F, R>) => Actor<S, F, R | R2>;
+    <S, F, R, G, R2>(actor: Actor<S, F, R>, ground: Line<G, R2>, ...where: [G] extends [number] ? [where?: (state: G) => Point_3] : [where: (state: G) => Point_3]): Actor<S, F, R | R2>;
+};
+
+// @public
 type Role = (typeof Part_2.MARK_ROLES)[number];
 
 // @public
@@ -10655,6 +10670,7 @@ declare namespace Script {
         Drawn,
         Entry,
         Focus,
+        Ground,
         Key,
         Layer_2 as Layer,
         Length,
@@ -10673,6 +10689,7 @@ declare namespace Script {
         decode_2 as decode,
         codes_3 as codes,
         plan_2 as plan,
+        riding_2 as riding,
         problemCount_2 as problemCount,
         planTime_2 as planTime,
         live_2 as live,

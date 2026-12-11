@@ -35,6 +35,8 @@ export interface Motion<M, F = Script.Fact, R = never> {
   readonly manner?: Script.Manner<M, R> | undefined
   /** What moves while a state holds. */
   readonly idle?: Script.Actor<M, F, R>["idle"]
+  /** How it rides a ground that moves under it while a state holds: `Script.riding` gives it the ground. */
+  readonly ride?: Script.Actor<M, F, R>["ride"]
   /** Which moment of its move a fact's time names; the move's end when none. */
   readonly align?: Script.Actor<M, F, R>["align"]
   /** Its named points in the stage's space: what a contact touches with, where a prop is held. */
@@ -107,6 +109,7 @@ export const fromMotion = <M, E, F, R>(
   manner: motion.manner ?? Manner.blend<M, R | Text.TextMetrics>(),
   draw: (model) => Effect.map(draw(self)(model, options), (d) => d.scene),
   idle: motion.idle,
+  ride: motion.ride,
   align: motion.align,
   points: motion.points,
   hold: motion.hold,

@@ -19,7 +19,8 @@ import type { Stage } from "./stageTypes.ts"
 
 /** The library's laws: `mix` (a blend is a state, exact at both ends), `move` (a manner's move ends where it goes,
  * its keys are states, its lengths sane), `seek` (a line gives the same state however it is sought), `frames` (a
- * pinned moment is on its frame's time exactly) and `keys` (with no idle, the line at a key's time is the key). */
+ * pinned moment is on its frame's time exactly) and `keys` (with no idle and no ride, the line at a key's time is the
+ * key). */
 export type Law = "mix" | "move" | "seek" | "frames" | "keys"
 
 /** One law's result: whether it held, how often it was checked, and the shrunk counterexample if it didn't. */
@@ -125,7 +126,8 @@ export const laws = <S, F, R>(actor: Actor<S, F, R>, options?: LawsOptions<S, F,
           (m) => !m.pinned || Duration.equals(m.time, Duration.millis(frameMillis(line.rate, m.frame)))
         )
       }), check)
-    const keys = actor.idle === undefined
+    // With idle or a ground that moves the actor while it holds, a key's time shows more than the key.
+    const keys = actor.idle === undefined && (actor.ride === undefined || actor.ground === undefined)
       ? yield* Arbitrary.checkEffect(scripts, ([first, told]) =>
         Effect.gen(function*() {
           const line = yield* Scripts.plan(Scripts.make(Array.map(told, Scripts.after)), actor, first)

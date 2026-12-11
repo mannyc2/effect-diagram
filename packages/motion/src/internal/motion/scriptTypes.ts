@@ -287,6 +287,14 @@ export interface Manner<S, R = never> {
   (from: S, to: S, room: Room): Effect.Effect<Move<S, R>, ScriptError, Stage | R>
 }
 
+/**
+ * What an actor stands on that moves under it: where it is at a time of the line, in the stage's space. A scroll's
+ * page is one, moved up by the scroll. `Script.riding` gives an actor its ground.
+ */
+export interface Ground<R = never> {
+  readonly at: (time: Duration.Duration) => Effect.Effect<Point, never, R>
+}
+
 /** Anything with states a script moves. Every seam is an Effect. */
 export interface Actor<S, F = Fact, R = never> {
   /** Its name, for Problems, seeds and the cast. */
@@ -299,6 +307,16 @@ export interface Actor<S, F = Fact, R = never> {
   readonly draw: (state: S) => Effect.Effect<Scene.Scene, never, R>
   /** What moves while a state holds: a function of the state and the time into the hold alone. */
   readonly idle?: ((state: S, time: Duration.Duration) => Effect.Effect<S, never, R>) | undefined
+  /**
+   * How it rides a ground that moves under it while a state holds: the state at a time of the line, its idle
+   * included, given what the ground does. It may read the ground at any time, before or after. Absent: it stands
+   * still on whatever carries it.
+   */
+  readonly ride?:
+    | (<R2>(state: S, ground: Ground<R2>, time: Duration.Duration) => Effect.Effect<S, never, R | R2>)
+    | undefined
+  /** What it stands on that moves, from `Script.riding`; absent when nothing moves under it. */
+  readonly ground?: Ground<R> | undefined
   /** Which moment of its move a fact's time names (`contact`, `start`); the move's end when none. */
   readonly align?: ((fact: F) => Option.Option<string>) | undefined
   /** Its named points in the stage's space: what a contact touches with, where a prop is held. */

@@ -131,5 +131,20 @@ export const PARCEL = {
   },
   blink: { every: 3400, length: 150, down: 0.3, up: 0.55 },
   /** How far above the frame it falls in from, at scale 1. */
-  enter: { above: 280 / FITTED_AT, settle: 450 }
+  enter: { above: 280 / FITTED_AT, settle: 450 },
+  /**
+   * Riding a floor that moves: the brace's spring, and the squash for every px/s² the floor accelerates down the page
+   * (up the page presses it down: the shot list's 13% at the reference scroll's peak of 2130 px/s²), at most `most`
+   * either way, read over `window` ms a `step` apart. Its sway while the floor goes: degrees each way, so often a
+   * second, in full from `full` px/s.
+   */
+  ride: {
+    window: 1200,
+    step: 1000 / 60,
+    frequency: 5,
+    damping: 0.4,
+    brace: 0.13 / 2130,
+    most: 0.2,
+    sway: { degrees: 3.4, hz: 2.5, full: 700 }
+  }
 } as const

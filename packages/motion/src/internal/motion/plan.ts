@@ -432,16 +432,25 @@ const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   st.state = next
 })
 
-/** Ends the hold running on the body track at `time`, the state held there until then (its idle included). */
+/** Ends the hold running on the body track at `time`, the state held there until then (its idle and ride included). */
 const holdUntil = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, R>, time: number) {
   const last = st.rows.body.at(-1)
   if (last === undefined || last._tag !== "Hold") return
   st.rows.body[st.rows.body.length - 1] = { ...last, end: time }
-  if (time > last.start && st.idle !== undefined && last.rest !== undefined) {
-    st.at = yield* Tracks.evaluate(last, time, st.idle, st.line)
+  if (time > last.start && last.rest !== undefined && (st.idle !== undefined || st.ride !== undefined)) {
+    const idled = yield* Tracks.evaluate(last, time, st.idle, st.line)
+    st.at = st.ride === undefined ? idled : yield* st.ride(idled, time)
     st.velocity = Mixes.still(st.mixer, st.at)
   }
 })
+
+/** An actor's ride on its ground at a time in ms: none unless it has both a way to ride and a ground. */
+const ridden = <S, F, R>(actor: Actor<S, F, R>): State<S, R>["ride"] => {
+  const { ride, ground } = actor
+  return ride === undefined || ground === undefined
+    ? undefined
+    : (state, time) => ride(state, ground, Duration.millis(time))
+}
 
 /** The rows a plan fills, empty: the actor holding `first`, idle on it unless it is already moving (`moving`). */
 export const rows = <S, R>(first: S, moving = false): Rows<S, R> => ({
@@ -476,6 +485,7 @@ export const begin = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   const st: State<S, R> = {
     name: actor.name,
     idle: actor.idle,
+    ride: ridden(actor),
     rows: rows<S, R>(at, start !== undefined),
     mixer,
     same: Schema.toEquivalence(actor.state),

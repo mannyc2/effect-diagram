@@ -45,6 +45,7 @@ export type {
   Drawn,
   Entry,
   Focus,
+  Ground,
   Key,
   Layer,
   Length,
@@ -105,6 +106,19 @@ export const codes = Scripts.codes
  * @stability unstable
  */
 export const plan = Scripts.plan
+
+/**
+ * An actor standing on another's line, which moves under it: a scroll's page (a number line, the page moved up by
+ * it), or any line whose state `where` places. The actor's `ride` is given that ground while a state holds, and the
+ * line reads it at any time it likes; the actor's own moves are the page's, drawn where the page is.
+ *
+ * ```ts
+ * const scroll = yield* Script.plan(scrolls, View.scroller({ align: "end" }), View.top)
+ * const lead = yield* Script.plan(facts, Diagram.actor(Parcel).pipe(Script.riding(scroll)), first)
+ * ```
+ * @stability unstable
+ */
+export const riding = Scripts.riding
 
 /**
  * How many Problems plans have found, by code: a `Metric.frequency`.

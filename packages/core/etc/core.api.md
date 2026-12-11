@@ -1221,6 +1221,7 @@ interface Motion<M, F = Script.Fact, R = never> {
     readonly idle?: Script.Actor<M, F, R>["idle"];
     readonly manner?: Script.Manner<M, R> | undefined;
     readonly points?: Script.Actor<M, F, R>["points"];
+    readonly ride?: Script.Actor<M, F, R>["ride"];
     readonly update?: ((model: M, fact: F) => Effect.Effect<M, Script.ScriptError, Stage.Stage>) | undefined;
 }
 

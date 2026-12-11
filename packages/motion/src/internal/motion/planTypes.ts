@@ -43,6 +43,8 @@ export interface State<S, R> {
   readonly name: string
   /** What moves while a state holds. */
   readonly idle: Idle<S, R>
+  /** How the actor rides its ground while a state holds, at a time of the line in ms; none when nothing moves it. */
+  readonly ride: ((state: S, time: number) => Effect.Effect<S, never, R>) | undefined
   readonly rows: Rows<S, R>
   readonly mixer: Mixer<S>
   /** Whether two states are the same, by the actor's Schema. */

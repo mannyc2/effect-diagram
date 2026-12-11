@@ -7,6 +7,7 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as Metric from "effect/Metric"
 import * as Pipeable from "effect/Pipeable"
@@ -14,7 +15,8 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Lines from "./line.ts"
 import { fold, type PlanOptions } from "./plan.ts"
-import type { Actor, Entry, Line, Script } from "./scriptTypes.ts"
+import type { Actor, Entry, Ground, Line, Script } from "./scriptTypes.ts"
+import type { Point } from "./stageTypes.ts"
 
 export { codes } from "./codes.ts"
 
@@ -94,3 +96,33 @@ export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/Script/plan")(functi
   yield* Effect.annotateCurrentSpan({ facts: script.entries.length, problems: made.problems.length })
   return made
 })
+
+/** Where a ground's state puts it: given for any line, and for a scroll's number line optional. */
+type Where<G> = [G] extends [number] ? [where?: (state: G) => Point] : [where: (state: G) => Point]
+
+/** A scroll's page at a time: moved up by the scroll. */
+const scrolled = (state: unknown): Point => ({ x: 0, y: typeof state === "number" ? -state : 0 })
+
+const isActor = (u: unknown): boolean => typeof u === "object" && u !== null && "manner" in u && "update" in u
+
+/**
+ * An actor standing on another's line, which moves under it: a scroll's page (a number line, the page moved up by
+ * it), or any line whose state `where` places. Its `ride` is given the ground while a state holds; its moves are the
+ * page's, drawn where the page is.
+ */
+export const riding: {
+  <G, R2>(ground: Line<G, R2>, ...where: Where<G>): <S, F, R>(actor: Actor<S, F, R>) => Actor<S, F, R | R2>
+  <S, F, R, G, R2>(actor: Actor<S, F, R>, ground: Line<G, R2>, ...where: Where<G>): Actor<S, F, R | R2>
+} = /*#__PURE__*/ dual(
+  (args) => isActor(args[0]),
+  <S, F, R, G, R2>(
+    actor: Actor<S, F, R>,
+    ground: Line<G, R2>,
+    where?: (state: G) => Point
+  ): Actor<S, F, R | R2> => {
+    const ridden: Ground<R | R2> = {
+      at: (time) => Effect.map(ground.at(time), (state) => (where === undefined ? scrolled(state) : where(state)))
+    }
+    return { ...actor, ground: ridden }
+  }
+)

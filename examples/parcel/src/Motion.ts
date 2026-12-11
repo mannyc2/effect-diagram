@@ -1,9 +1,9 @@
 /**
  * Parcel on a clock (DESIGN-3 §4, §8): the diagram type a script moves. Its state is the drawing's and the motion's
  * (`State`), drawn as its numbers acted, and nothing while it is offstage. Its motion is the facts it takes, what each
- * makes true (`Update`), how it goes between two states (`Manner`), what moves while it holds (`Idle`), which moment
- * of its move each fact's time names, and its named points where its drawing puts them: its feet, its eyes, its
- * mittens' tips.
+ * makes true (`Update`), how it goes between two states (`Manner`), what moves while it holds (`Idle`) and while what
+ * it stands on moves (`Ride`), which moment of its move each fact's time names, and its named points where its drawing
+ * puts them: its feet, its eyes, its mittens' tips.
  *
  * @since 0.1.0
  */
@@ -17,18 +17,20 @@ import * as Record from "effect/Record"
 import { idle } from "./Idle.ts"
 import { align, manner } from "./Manner.ts"
 import * as Parcel from "./Parcel.ts"
+import { ride } from "./Ride.ts"
 import { drawn, offstage, State } from "./State.ts"
 import { update } from "./Update.ts"
 
 /** Parcel as a script has it: nothing offstage, else the drawing of its numbers acted. */
 export const draw = (state: State): Scene.Scene => (state.on === "" ? Scene.empty(0, 0) : Parcel.draw(drawn(state)))
 
-/** How Parcel moves on a clock: the shared facts it takes, its update, manner and idle, and its points. */
+/** How Parcel moves on a clock: the shared facts it takes, its update, manner, idle and ride, and its points. */
 export const motion: Diagram.Motion<State> = {
   facts: Script.Fact,
   update,
   manner,
   idle,
+  ride,
   align,
   points: (state) => Effect.succeed(HashMap.fromIterable(Record.toEntries(draw(state).points)))
 }

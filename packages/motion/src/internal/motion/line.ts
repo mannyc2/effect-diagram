@@ -1,6 +1,6 @@
 /**
- * A planned line: the state at any time by replay of the plan (the body's track, each layer's over it, then idle on a
- * hold), and its moments and contacts, each on the first frame at or after it, with the point the key names and how
+ * A planned line: the state at any time by replay of the plan (the body's track, each layer's over it, then idle and
+ * the ride on a hold), and its moments and contacts, each on the first frame at or after it, with the point the key names and how
  * fast that point arrived.
  */
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -69,7 +69,7 @@ export const of = <S, R>(fields: Omit<Line<S, R>, "pipe">): Line<S, R> => new Li
 
 const isContact = /*#__PURE__*/ Schema.is(ContactFact)
 
-/** The state a plan's rows give at `t`: the body, each layer's part over it, then idle on a hold. */
+/** The state a plan's rows give at `t`: the body, each layer's part over it, then idle and the ride on a hold. */
 export const seek = <S, R>(st: State<S, R>, first: S) => {
   const layers = Array.fromIterable(st.rows.layers)
   return Effect.fnUntraced(function*(t: number) {
@@ -78,9 +78,12 @@ export const seek = <S, R>(st: State<S, R>, first: S) => {
     for (const [focus, track] of layers) {
       state = focus.take(yield* Tracks.at(track, t, undefined, st.line, state), state)
     }
-    if (segment?._tag === "Hold" && segment.rest !== undefined && st.idle !== undefined) {
+    if (segment?._tag === "Hold" && segment.rest !== undefined) {
       const rest = segment.rest
-      state = yield* st.idle(state, Duration.millis(t - rest)).pipe(Random.withSeed(Tracks.seedOf(st.line, rest)))
+      if (st.idle !== undefined) {
+        state = yield* st.idle(state, Duration.millis(t - rest)).pipe(Random.withSeed(Tracks.seedOf(st.line, rest)))
+      }
+      if (st.ride !== undefined) state = yield* st.ride(state, t)
     }
     return state
   })

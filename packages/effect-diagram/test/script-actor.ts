@@ -37,7 +37,8 @@ export const stage = Stage.snapshotOf(
     headline: { x: 100, y: 200, width: 400, height: 60 },
     copy: { x: 600, y: 400, width: 40, height: 40 },
     command: { x: 500, y: 440, width: 300, height: 60 },
-    play: { x: 900, y: 600, width: 50, height: 50 }
+    play: { x: 900, y: 600, width: 50, height: 50 },
+    deep: { x: 100, y: 1400, width: 200, height: 40 }
   },
   { x: 0, y: 0, width: 1280, height: 720 }
 )

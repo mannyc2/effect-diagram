@@ -11,6 +11,7 @@ import * as Pose from "effect-diagram/Pose"
 import * as Script from "effect-diagram/Script"
 import * as ScriptTesting from "effect-diagram/ScriptTesting"
 import * as Stage from "effect-diagram/Stage"
+import * as View from "effect-diagram/View"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -130,6 +131,37 @@ layer(Stage.layerOf(stage))("Script.plan", (it) => {
       // After the hop, a new hold: its draws are its own.
       expect(Math.trunc(later.blink * 1e3)).not.toBe(Math.trunc(a.blink * 1e3))
     }))
+
+  it.effect("a rider is given its ground while it holds, at the line's time, and not in its own moves", () =>
+    Effect.gen(function*() {
+      const scrolls = Script.make([Script.at(1500, Script.Scrolled.make({ to: "deep" }))])
+      const scroll = yield* Script.plan(scrolls, View.scroller(), View.top)
+      // The dot leans by how high the ground stands: the page moved up by the scroll.
+      const leaning: Script.Actor<State> = {
+        ...dot,
+        ride: (state, ground, time) => Effect.map(ground.at(time), (p) => ({ ...state, lean: p.y }))
+      }
+      const script = Script.make([Script.at(4000, Script.Arrived.make({ on: "copy" }))])
+      const line = yield* Script.plan(script, Script.riding(leaning, scroll), rest)
+      expect(codes(line)).toEqual([])
+      const page = (t: number) => Effect.map(scroll.at(t), (y) => -y)
+      expect(yield* page(1500)).toBeLessThan(-100)
+      // Held before the hop: the ground at each time, as it moves and once it has stopped.
+      for (const t of [1000, 1200, 1500, 2500]) expect((yield* line.at(t)).lean).toBeCloseTo(yield* page(t), 10)
+      // In the hop the manner's keys move it: it leaves leaning as it was and lands upright, the page long still.
+      const hop = line.spans[0]
+      const mid = hop === undefined ? 0 : (Duration.toMillis(hop.start) + Duration.toMillis(hop.end)) / 2
+      expect((yield* line.at(mid)).lean).not.toBeCloseTo(yield* page(mid), 1)
+      expect((yield* line.at(6000)).lean).toBeCloseTo(yield* page(6000), 10)
+      // Data-last the same, and without a ground the ride is never asked.
+      const piped = yield* Script.plan(script, Script.riding(scroll)(leaning), rest)
+      expect((yield* piped.at(1200)).lean).toBe((yield* line.at(1200)).lean)
+      expect((yield* (yield* Script.plan(script, leaning, rest)).at(1200)).lean).toBe(0)
+      // A key's time shows the ride too, so the keys law is not one a rider is held to: it checks none.
+      const laws = yield* ScriptTesting.laws(Script.riding(leaning, scroll), { runs: 5, seed: 7 })
+      expect(Array.filter(laws, (r) => !r.ok)).toEqual([])
+      expect(Array.findFirst(laws, (r) => r.law === "keys")).toEqual(Option.some({ law: "keys", ok: true, checked: 0 }))
+    }).pipe(at30))
 
   it.effect("a layer runs alongside: a face posed mid-hop changes without holding up the body", () =>
     Effect.gen(function*() {

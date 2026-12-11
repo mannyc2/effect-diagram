@@ -3,7 +3,9 @@
  * is used; it takes nothing from any other host. Its stage is the page as `Dom.ts` reads it, staged when a run starts
  * and when an edit's move is done. Its screen is the overlay: each frame's marks set on the overlay's paths by id and
  * the bubble put beside the body, the only writes in a frame, all inside the character's own root. Its input is a
- * press on the page: one class on the part (the CSS animates it) and a control's own action. Its clock is the page's
+ * press on the page: one class on the part (the CSS animates it) and a control's own action; and a live board's
+ * part held, carried and let go as a reader's pointer would, the drop read back from the board's model once it has
+ * landed (a part that lands elsewhere fails the drop, `script/input` at its fact). Its clock is the page's
  * frames: a run's time moves on as frames come, at most 100 ms a frame, so a run waits while its page is hidden and
  * draws no frame the page would not show.
  */
@@ -18,13 +20,14 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { DROP, type DropAsk } from "../islands/dropAsk.ts"
+import { DROP, type DropAsk, LANDED, type Landed, type LandedAsk, MODEL, type ModelAsk } from "../islands/dropAsk.ts"
 import * as Dom from "./Dom.ts"
 import type { Names, Runtime } from "./Model.ts"
 import * as Shapes from "./Shapes.ts"
 import * as Geo from "./Stage.ts"
-import type { Fact } from "./State.ts"
+import { type Fact, State } from "./State.ts"
 import { pressed, type Touch } from "./Tour.ts"
 
 /** The reading a line plays on, from the reference the overlay stages the page in. */
@@ -60,29 +63,84 @@ export const touch = (rt: Runtime, names: Names, t: Touch): void => {
   if (t.action === "undo") el?.dispatchEvent(new Event("click", { bubbles: true }))
 }
 
+/** A drop, by the keys of its part and the part it goes into on their live board. */
+interface Drop {
+  readonly part: string
+  readonly into: string
+}
+
+/** A drop's parts on their live board: none for a drop at a value, or off a board. */
+const dropOf = (doc: Document, f: { readonly part: string; readonly into?: string | undefined }) =>
+  Option.map(
+    Option.all([Dom.boardOf(doc, f.part), Dom.boardOf(doc, f.into ?? "")]),
+    ([on, into]): Drop => ({ part: on.part, into: into.part })
+  )
+
+/**
+ * A release read back: where its board's model puts the part once the drop has landed. A part in another part than
+ * the one its drop named fails the drop's contact, which the live line takes as `script/input` at the fact; where the
+ * board doesn't say, the drop stands.
+ */
+export const landing = (drop: Drop, landed: Option.Option<Landed>): Effect.Effect<void, Host.HostError> =>
+  Option.match(Option.filter(landed, (l) => !l.inside), {
+    onNone: () => Effect.void,
+    onSome: (l) =>
+      Effect.fail(
+        new Host.HostError({ operation: "perform", reason: `${drop.part} is in ${l.where}, not ${drop.into}` })
+      )
+  })
+
 /**
  * A press on the page: its part pressed (pulsed in reduced motion). A grip on a live board's part, the held point on
- * each frame after it, and the release: the board's pointer pressed, moved and let go there (`Dom.pointer`).
+ * each frame after it, and the release: the board's pointer pressed, moved and let go there (`Dom.pointer`). Before
+ * the pointer is let go, the board is asked where the part is once the drop lands, and the release waits on it.
  */
 const input = (rt: Runtime, names: Names): Layer.Layer<Host.Input> => {
   let held: Element | undefined
   const send = (type: "pointerdown" | "pointermove" | "pointerup", at: Stage.Point | undefined) =>
     held === undefined || at === undefined ? undefined : Dom.pointer(rt.win, held, type, at)
+  const release = (f: { readonly part: string; readonly into?: string | undefined }, at: Stage.Point | undefined) => {
+    const island = held
+    held = undefined
+    if (island === undefined || at === undefined) return Effect.void
+    const up = (): void => void Dom.pointer(rt.win, island, "pointerup", at)
+    return Option.match(dropOf(rt.doc, f), {
+      onNone: () => Effect.sync(up),
+      onSome: (drop) =>
+        Effect.callback<Option.Option<Landed>>((resume) => {
+          const detail: LandedAsk = { ...drop, reply: (l) => resume(Effect.succeed(Option.fromNullishOr(l))) }
+          island.dispatchEvent(new CustomEvent(LANDED, { detail }))
+          up()
+        }).pipe(
+          Effect.timeoutOption(1000),
+          Effect.flatMap((landed) => landing(drop, Option.flatten(landed)))
+        )
+    })
+  }
   return Layer.succeed(
     Host.Input,
     Host.Input.of({
       perform: ({ fact, point }) =>
-        Effect.sync(() => {
+        fact._tag === "Dropped" ? release(fact, point) : Effect.sync(() => {
           if (fact._tag === "Pressed") touch(rt, names, pressed(fact.part, rt.reduced))
           if (fact._tag === "Held") held = Option.getOrUndefined(Dom.boardOf(rt.doc, fact.part))?.island
           if (fact._tag === "Held") send("pointerdown", point)
-          if (fact._tag === "Dropped") send("pointerup", point)
-          if (fact._tag === "Dropped") held = undefined
         }),
       move: (point) => Effect.sync(() => send("pointermove", point))
     })
   )
 }
+
+const decodeState = Schema.decodeUnknownOption(State)
+
+/** The poses the page's live boards of the character have saved (a drop on one saves `yours`), by their models. */
+export const posesOn = (doc: Document): State["poses"] =>
+  Array.reduce(doc.querySelectorAll("[data-island=\"Board\"]"), {}, (poses: State["poses"], island) => {
+    let model: unknown
+    const detail: ModelAsk = { reply: (m) => (model = m) }
+    island.dispatchEvent(new CustomEvent(MODEL, { detail }))
+    return Option.match(decodeState(model), { onNone: () => poses, onSome: (s) => ({ ...poses, ...s.poses }) })
+  })
 
 /** Where a part dropped lands, its box in document px, as the live board it is on answers: none where it can't. */
 const dropAt = (rt: Runtime, parts: Stage.Snapshot["parts"], f: Extract<Fact, { _tag: "Dropped" }>) => {

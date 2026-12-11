@@ -2,8 +2,8 @@
  * An example drawn as a live board: its parts drag where the type's Schema allows, by pointer or keyboard. The page
  * passes its column's width, so the server ships the form for that column (PLAN.md's step 13 note: without it every
  * board re-formed when it first measured), and server and browser both measure with the bundled tables. It answers
- * the docs character's ask of where a part it carries goes (`dropAsk.ts`), and takes the character's pointer as a
- * reader's.
+ * the docs character's asks (`dropAsk.ts`): where a part it carries goes, where the part is once it is let go, and
+ * the board's model; and it takes the character's pointer as a reader's.
  */
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
@@ -23,7 +23,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Renderer } from "effect/ui"
 import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 import * as Carry from "./Carry.ts"
-import { DROP, type DropAsk } from "./dropAsk.ts"
+import { DROP, type DropAsk, LANDED, type LandedAsk, MODEL, type ModelAsk } from "./dropAsk.ts"
 import { each } from "./each.ts"
 
 /** What the server and the browser both build the board from: it rides in `<script id="<place>-props">`. */
@@ -108,15 +108,39 @@ const answer =
     )
   }
 
+/**
+ * The board's answer once the character lets go: where the part is when the drop has landed (`Carry.landed`), from
+ * the board's version as the ask comes, which is before the release it waits on.
+ */
+const where = (diagram: Diagram.Any, board: Board.Board<unknown>) => (e: Event): void => {
+  if (!(e instanceof CustomEvent)) return
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the character's ask, between two bundles
+  const ask = e.detail as LandedAsk
+  const since = SubscriptionRef.getUnsafe(board.state).version
+  Effect.runFork(Effect.map(Carry.landed(diagram, board, ask, since), (l) => ask.reply(Option.getOrUndefined(l))))
+}
+
+/** The board's model as it is, for the poses a drop on the character's own board saves. */
+const modelOf = (board: Board.Board<unknown>) => (e: Event): void => {
+  if (!(e instanceof CustomEvent)) return
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the character's ask, between two bundles
+  const ask = e.detail as ModelAsk
+  ask.reply(SubscriptionRef.getUnsafe(board.state).model)
+}
+
 export const hydrate =
   (diagram: Diagram.Any, props: Props, drag?: Drag.Override<any>) =>
   (container: Element, state: Renderer.State): void => {
     Effect.gen(function*() {
       const board = yield* boardOf(diagram, props, drag)
-      const listener = answer(diagram, board, container, drag)
+      const listeners = [
+        [DROP, answer(diagram, board, container, drag)],
+        [LANDED, where(diagram, board)],
+        [MODEL, modelOf(board)]
+      ] as const
       yield* Effect.acquireRelease(
-        Effect.sync(() => container.addEventListener(DROP, listener)),
-        () => Effect.sync(() => container.removeEventListener(DROP, listener))
+        Effect.sync(() => Array.forEach(listeners, ([name, l]) => container.addEventListener(name, l))),
+        () => Effect.sync(() => Array.forEach(listeners, ([name, l]) => container.removeEventListener(name, l)))
       )
       return yield* Layer.launch(HtmlHydrate.hydrate(pageFor(board, props.label), {}, container, state))
     }).pipe(Effect.scoped, Effect.runFork)

@@ -1,0 +1,192 @@
+/**
+ * The docs character posed on a board (DESIGN-3 §10). Its drawing names its body and its face as parts, and its own
+ * drags pose them on a real board: the body falls into the nearest of its poses (tall, squat, leaning left or right,
+ * at rest), sticky by 8 px, and the face, grabbed by its mouth, blends toward a frown and a smile by the character's
+ * join, which draws the state it makes, and a drop lands on it. A drop is saved as the pose `yours`, which a script
+ * takes by name, and the drag laws hold on its models (`dragFeel`).
+ */
+import { expect, layer } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
+import * as Mix from "effect-diagram/Mix"
+import * as Scene from "effect-diagram/Scene"
+import * as Script from "effect-diagram/Script"
+import * as Stage from "effect-diagram/Stage"
+import { dragFeel } from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
+import * as Array from "effect/Array"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import { model } from "../examples/character-posed-on-a-board.ts"
+import { actors, Character } from "../src/character/Character.ts"
+import * as Posing from "../src/character/Posing.ts"
+import { type BodyName, bodyOf, type BodyPose, Face, faceOf } from "../src/character/Rig.ts"
+import { type Fact, type State, withMood, YOURS } from "../src/character/State.ts"
+
+const view = { x: 0, y: 0, width: 400, height: 320 }
+
+/** A part's main mark's box, as a board grabs it. */
+const boxOf = (scene: Scene.Scene, part: string): Scene.Box => {
+  const m = Drag.mainMarks(scene).get(part)
+  return Scene.bounds(m === undefined ? [] : [m])
+}
+
+const centre = (b: Scene.Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+const shapeOf = (s: State): BodyPose => ({ squash: s.body.squash, axis: s.body.axis, lean: s.body.lean })
+const mouthOf = (scene: Scene.Scene) => Array.findFirst(scene.marks, (m) => m.id === "ch-mouth")
+
+/** A reader's drag: pressed at `from`, moved to `to` in 2 px steps with each frame's renders landed, let go there. */
+const drag = <M>(recorded: Board.Recorded<M>, from: Scene.Point, to: Scene.Point) =>
+  Effect.gen(function*() {
+    const board = recorded.board
+    yield* board.input({ _tag: "Down", at: from, pointer: 1 })
+    const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2)
+    for (let i = 1; i <= n; i++) {
+      const at = { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n }
+      yield* board.input({ _tag: "Move", at, pointer: 1 })
+      yield* recorded.settle
+    }
+    const shown = yield* SubscriptionRef.get(board.state)
+    yield* board.input({ _tag: "Up", at: to, pointer: 1 })
+    yield* recorded.settle
+    return shown.interaction
+  })
+
+const decodeState = Schema.decodeUnknownEffect(Character)
+
+/** The board's model, checked by the character's Schema, and its scene: what a drop wrote is a state. */
+const landedOn = <M>(recorded: Board.Recorded<M>) =>
+  Effect.flatMap(
+    SubscriptionRef.get(recorded.board.state),
+    (s) => Effect.map(Effect.orDie(decodeState(s.model)), (m) => ({ model: m, scene: s.scene }))
+  )
+
+/** A script of facts one after another, planned from `first` on an empty page. */
+const planned = (facts: ReadonlyArray<Fact>, first: State) =>
+  Script.plan(Script.make(Array.map(facts, Script.after)), actors.full, first).pipe(
+    Effect.provide(Stage.layerOf(Stage.snapshotOf({}, view)))
+  )
+
+/** Where each pull from the top of its head lands: up tall, down squat, over to either side. */
+const pulls: ReadonlyArray<readonly [Scene.Point, BodyName]> = [
+  [{ x: 0, y: -40 }, "tall"],
+  [{ x: 0, y: 40 }, "squat"],
+  [{ x: -40, y: 0 }, "leanLeft"],
+  [{ x: 40, y: 0 }, "leanRight"]
+]
+
+layer(Text.layerBuiltin)((it) => {
+  it.effect("draws its body and its face, by a grip on its mouth, as parts a board grabs, with nothing to fix", () =>
+    Effect.gen(function*() {
+      const drawn = yield* Diagram.draw(Character)(model)
+      expect([...Drag.mainMarks(drawn.scene).keys()]).toEqual([Posing.parts.body, Posing.parts.face])
+      expect(Array.map(drawn.problems, (p) => p.code)).toEqual([])
+      // The grip is the mouth's: 28 px about the middle of its lower lip, painted with nothing.
+      const grip = boxOf(drawn.scene, Posing.parts.face)
+      expect([grip.width, grip.height]).toEqual([28, 28])
+      expect(centre(grip).y).toBeGreaterThan(model.at.y)
+    }))
+
+  it.effect("falls into the nearest of the body's poses, sticky by 8 px, and saves the drop as the pose yours", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const rest = boxOf((yield* Diagram.draw(Character)(model)).scene, Posing.parts.body)
+      const top = { x: rest.x + rest.width / 2, y: rest.y + 4 }
+      for (const [by, name] of pulls) {
+        const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
+        const shown = yield* drag(recorded, top, { x: top.x + by.x, y: top.y + by.y })
+        expect(shown._tag === "Dragging" ? shown.frame.choice?.key : shown._tag).toBe(`pose:${name}`)
+        const { model: m, scene } = yield* landedOn(recorded)
+        expect(shapeOf(m)).toEqual(bodyOf(name))
+        expect(m.poses[YOURS]).toEqual({ face: model.face, body: bodyOf(name) })
+        if (name !== "leanRight") continue
+        // A lean goes over its feet: the base stays where it stood, the head goes over to the right.
+        const leant = boxOf(scene, Posing.parts.body)
+        expect(leant.y + leant.height).toBeCloseTo(rest.y + rest.height, 9)
+        expect(centre(leant).x - centre(rest).x).toBeGreaterThan(20)
+      }
+      // A small pull stays where it was: within 8 px of the start's own target, the start keeps winning.
+      const again = yield* Board.makeRecorded(Character)(model, { width: 400 })
+      yield* drag(again, top, { x: top.x, y: top.y - 6 })
+      expect(shapeOf((yield* landedOn(again)).model)).toEqual(bodyOf("rest"))
+    })))
+
+  it.effect("blends its face toward a frown and a smile by its join: the state that makes is drawn and dropped on", () =>
+    Effect.scoped(Effect.gen(function*() {
+      expect(Diagram.draggable(Character).blend).toBeDefined()
+      const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
+      const before = yield* SubscriptionRef.get(recorded.board.state)
+      const grip = centre(boxOf(before.scene, Posing.parts.face))
+      // Pulled down toward the smile's mouth: a blend of the face it had, the frown and the smile.
+      const shown = yield* drag(recorded, grip, { x: grip.x, y: grip.y + 8 })
+      expect(shown._tag).toBe("Dragging")
+      if (shown._tag !== "Dragging") return
+      expect(String.startsWith(shown.frame.choice?.key ?? "", "between:")).toBe(true)
+      const { model: m } = yield* landedOn(recorded)
+      // Every number of the face is one mix of the three faces by the same weights: the Schema's join. Only the
+      // smile opens its mouth and only the frown tilts its brows, so those two give the weights.
+      const [had, frown, smile] = [model.face, faceOf("unsure"), faceOf("happy")]
+      const toSmile = m.face.mouth.open / smile.mouth.open
+      const toFrown = m.face.brows.tilt / frown.brows.tilt
+      const weights = [1 - toSmile - toFrown, toFrown, toSmile]
+      for (const w of weights) expect(w).toBeGreaterThan(0.01)
+      expect(toSmile).toBeGreaterThan(toFrown)
+      const mixed = (f: (face: Face) => number) => weights[0]! * f(had) + toFrown * f(frown) + toSmile * f(smile)
+      expect(m.face.lid).toBeCloseTo(mixed((f) => f.lid), 9)
+      expect(m.face.brows.lift).toBeCloseTo(mixed((f) => f.brows.lift), 9)
+      expect(m.face.mouth.curve).toBeCloseTo(mixed((f) => f.mouth.curve), 9)
+      expect(m.face.mouth.width).toBeCloseTo(mixed((f) => f.mouth.width), 9)
+      // What the drag showed is that face drawn, not the three faces' marks mixed; the drop saved it.
+      const drawn = yield* Diagram.draw(Character)(m)
+      expect(Option.isSome(mouthOf(shown.frame.scene))).toBe(true)
+      expect(mouthOf(shown.frame.scene)).toEqual(mouthOf(drawn.scene))
+      expect(m.poses[YOURS]).toEqual({ face: m.face, body: bodyOf("rest") })
+    })))
+
+  it.effect("takes the pose a drop saved by name, as it takes a mood", () =>
+    Effect.gen(function*() {
+      const pose = { face: faceOf("unsure"), body: bodyOf("leanRight") }
+      const line = yield* planned([{ _tag: "Posed", name: YOURS }], { ...model, poses: { [YOURS]: pose } })
+      expect(line.problems).toEqual([])
+      const end = yield* line.at(Duration.toMillis(line.duration))
+      expect({ face: end.face, body: shapeOf(end) }).toEqual(pose)
+      const unknown = yield* planned([{ _tag: "Posed", name: "nobody's" }], model)
+      expect(Array.map(unknown.problems, (p) => p.code)).toEqual(["script/unknown-pose"])
+    }))
+
+  it.effect(
+    "keeps the drag laws on its models, whose parts its drags reach: at rest, in each mood, posed",
+    () =>
+      Effect.gen(function*() {
+        // The drags reach both parts, so the laws below check them: each body pose but the one it is in, each face.
+        const { scene } = yield* Diagram.draw(Character)(model)
+        const reached = (id: string) =>
+          Array.sort(
+            Array.map(
+              Drag.moves(Diagram.draggable(Character))(model, scene, { collection: "layers", id }),
+              (c) => c.key
+            ),
+            Order.String
+          )
+        expect(reached("body")).toEqual(["pose:leanLeft", "pose:leanRight", "pose:squat", "pose:tall"])
+        expect(reached("face")).toEqual(["face:happy", "face:unsure"])
+        const blended = Mix.fromSchema(Face).mix(faceOf("unsure"), faceOf("happy"), 0.7)
+        const posed = (name: BodyName): State => ({ ...model, body: { ...model.body, ...bodyOf(name) } })
+        const models = [
+          model,
+          ...Array.map(["happy", "unsure", "oops"] as const, (m) => withMood(model, m)),
+          posed("squat"),
+          posed("leanLeft"),
+          { ...posed("tall"), face: blended }
+        ]
+        const results = yield* dragFeel(Character, { models, runs: 28 })
+        expect(Array.filter(results, (r) => !r.ok)).toEqual([])
+      }),
+    { timeout: 120_000 }
+  )
+})

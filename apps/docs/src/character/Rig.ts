@@ -2,7 +2,10 @@
  * The character's rig (r10 §2, R-CHAR-44): the numbers its body is drawn from, and its face's. Its moods are poses
  * of the face (DESIGN-3 §4), named by it: each sets some of the face's fields, laid over the neutral face by the
  * Schema's own reducer (`Pose.resolve`). The state says which mood the face holds, and the face's layer blends to it.
+ * Its body's poses, which a board poses it in (DESIGN-3 §10), are poses of the body's shape the same way, laid over
+ * the body upright.
  */
+import * as Mix from "effect-diagram/Mix"
 import * as Pose from "effect-diagram/Pose"
 import * as Schema from "effect/Schema"
 
@@ -36,6 +39,39 @@ const reducer = Pose.reducer(Face)
 /** The face a mood gives: its pose laid over the neutral face. */
 export const faceOf = (mood: Mood): Face => Pose.resolve(reducer, NEUTRAL, [poses[mood]])
 
+/** The body's shape a pose sets: its squash along its axis (in degrees, blended the short way round) and its lean. */
+export const BodyPose = Schema.Struct({
+  squash: Schema.Finite,
+  axis: Schema.Finite.annotate(Mix.angle),
+  lean: Schema.Finite
+})
+export type BodyPose = typeof BodyPose.Type
+
+export const bodyNames = ["rest", "tall", "squat", "leanLeft", "leanRight"] as const
+export type BodyName = (typeof bodyNames)[number]
+
+/** Upright: its squash along the vertical, none, and no lean. */
+export const UPRIGHT: BodyPose = { squash: 0, axis: 90, lean: 0 }
+
+/** How far a lean takes it over its feet, in degrees. */
+const LEAN = 20
+
+const bodyPose = (fields: Partial<BodyPose>): Pose.Pose<BodyPose> => Pose.make(UPRIGHT, fields)
+
+/** Each of the body's poses: what it sets over the body upright. */
+export const bodyPoses: Readonly<Record<BodyName, Pose.Pose<BodyPose>>> = {
+  rest: Pose.empty(UPRIGHT),
+  tall: bodyPose({ squash: 0.35 }),
+  squat: bodyPose({ squash: -0.3 }),
+  leanLeft: bodyPose({ lean: -LEAN }),
+  leanRight: bodyPose({ lean: LEAN })
+}
+
+const bodyReducer = Pose.reducer(BodyPose)
+
+/** The body's shape a pose gives: laid over the body upright. */
+export const bodyOf = (name: BodyName): BodyPose => Pose.resolve(bodyReducer, UPRIGHT, [bodyPoses[name]])
+
 /** A piece the body has split into: a dot. */
 export interface Piece {
   readonly id: string
@@ -44,11 +80,13 @@ export interface Piece {
   readonly radius: number
 }
 
-/** What the body is drawn from: its shape's numbers (axis in radians) and its face's. */
+/** What the body is drawn from: its shape's numbers (axis and lean in radians) and its face's. */
 export interface Rig extends Face {
   readonly radius: number
   readonly squash: number
   readonly axis: number
+  /** How far it leans over its feet: + takes its head to the right. */
+  readonly lean: number
   /** 1: the cross axis scales by the inverse, so the drawn area stays the same. */
   readonly keepArea: number
   /** 0 a dot; more, a capsule from tail to head; past `LINE` radii, a line of varying width. */
@@ -65,6 +103,7 @@ export const REST: Rig = {
   radius: 18,
   squash: 0,
   axis: 0,
+  lean: 0,
   keepArea: 1,
   length: 0,
   thinning: 0.35,

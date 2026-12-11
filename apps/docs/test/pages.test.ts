@@ -15,10 +15,11 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { HtmlServer } from "effect/ui/html"
 import { guides } from "../guides/index.ts"
+import { nameOf } from "../src/build/examples.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { renderBlocks } from "../src/character/pages.ts"
-import { at, drawBlocks, type Drawing, forms, marksOf, partsOf, prepare, scenesOf, widths } from "../src/draw.ts"
-import type { Example } from "../src/Example.ts"
+import { at, drawBlocks, type Drawing, forms, marksOf, partsOf, prepareExample, scenesOf, widths } from "../src/draw.ts"
+import { custom, type Example } from "../src/Example.ts"
 import { examples, read } from "../src/files.ts"
 import { GuidePage, type Listed } from "../src/guidesPage.ts"
 import { exampleMd, pageMd } from "../src/markdown.ts"
@@ -36,10 +37,12 @@ const built = { commit: "00000000", day: "2026-12-03", effect: "4.2.0" }
 const once = { budget: 0, static: true } as const
 const all = await load(examples)
 
-const keyOf = (e: Example): Key => {
+/** The key an example's sheet is drawn with: its first type, or custom where it brings its own diagram. */
+const keyOf = (e: Example): Key | typeof custom => {
   const key = e.types[0] ?? ""
-  if (!isKey(key)) throw new Error(`${e.id}: ${key} is not a type`)
-  return key
+  if (isKey(key)) return key
+  if (key === custom && e.diagram !== undefined) return custom
+  throw new Error(`${e.id}: ${key} is not a type, or custom with its diagram`)
 }
 // A type's one-liner, as the build picks it: its first level-1 example in the catalog's order.
 const place = (e: Example): number => Option.getOrElse(Array.findFirstIndex(catalog, (r) => r.id === e.id), () => -1)
@@ -134,13 +137,13 @@ describe.each(Array.map(docs, (d) => [d.doc.id, d] as const))(
 describe("an example's sheet", () => {
   const sheet = (e: Example, board: boolean) =>
     Effect.gen(function*() {
-      const p = prepare(e.format, e.text, keyOf(e))
+      const p = prepareExample(e)
       const fit = Array.map(widths, (width) => ({ width, problems: at(p, width).problems }))
       const guide = { id: "getting-started", title: "Getting started" }
       const input = { example: e, key: keyOf(e), found: p.found, fit, prev: undefined, next: undefined, guide, board }
       const drawing = { _tag: "forms", forms: forms(p) } as const
       const page = yield* HtmlServer.renderToHtml(SheetPage(site, { ...input, drawing }), {}, once)
-      const md = exampleMd({ example: e, name: names[keyOf(e)], key: keyOf(e), guide, found: p.found, fit })
+      const md = exampleMd({ example: e, name: nameOf(keyOf(e)), key: keyOf(e), guide, found: p.found, fit })
       return { page: page.html, md }
     })
 

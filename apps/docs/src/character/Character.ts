@@ -6,6 +6,7 @@
  */
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
+import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import type * as Stage from "effect-diagram/Stage"
@@ -15,12 +16,15 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import * as Random from "effect/Random"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { alive, manner } from "./Manner.ts"
+import * as Posing from "./Posing.ts"
 import type { Mood } from "./Rig.ts"
 import * as Shapes from "./Shapes.ts"
 import * as Geo from "./Stage.ts"
-import { Fact, MoodName, rest, start, State, withMood } from "./State.ts"
+import { Fact, laid, MoodName, rest, start, State, withMood } from "./State.ts"
 
 export { Fact, start, State } from "./State.ts"
 
@@ -71,7 +75,10 @@ export const update = (s: State, fact: Fact): Effect.Effect<State, Script.Script
         isMood(f.name)
           ? Effect.succeed(withMood(u, f.name))
           : f.name !== "look"
-          ? Effect.fail(new Script.UnknownPose({ pose: f.name }))
+          ? Option.match(Record.get(u.poses, f.name), {
+            onNone: () => Effect.fail(new Script.UnknownPose({ pose: f.name })),
+            onSome: (pose) => Effect.succeed(laid(u, pose))
+          })
           : f.toward === undefined
           ? Effect.succeed({ ...u, body: { ...u.body, look: { x: 0, y: 0.35 } } })
           : Effect.map(part(f.toward), (p) => {
@@ -139,10 +146,15 @@ export const align = (f: Fact): Option.Option<string> =>
 export const idle = (s: State, time: Duration.Duration): Effect.Effect<State> =>
   Effect.map(Random.next, (phase) => alive(s, Duration.toMillis(time), phase))
 
-/** The character as a diagram type: its Schema, drawn in document px. */
-export const Character = State.pipe(Diagram.make({
+/**
+ * The character's drawing as a diagram type: its Schema, drawn in document px, in its own paint, its body and face
+ * named as parts a board poses with its own drags (`Posing.ts`, DESIGN-3 §10).
+ */
+const Drawn = State.pipe(Diagram.make({
   name: "docs-character",
-  drawing: (s: State) => Kernel.done(Shapes.scene(Shapes.marksOf(s))),
+  drawing: (s: State) => Kernel.done(Posing.drawn(s)),
+  draws: ["fill", "stroke", "strokeWidth", "dash"],
+  drag: Posing.drag((model, patch) => dropped(model, patch)),
   guide: {
     use: "The docs site's character: a blob that tours a page.",
     avoid: "Anything that is not the docs site's own character.",
@@ -150,13 +162,23 @@ export const Character = State.pipe(Diagram.make({
   }
 }))
 
+/** A drop's state: its patch on the state it was dragged from, checked by the Schema. */
+const dropped = (model: State, patch: Patch.Patch): Option.Option<State> =>
+  Result.getSuccess(Patch.apply(Drawn)(model, patch))
+
 /** Its one named point: where it grips what it holds, under its body. */
 const points = (s: State) => Effect.succeed(HashMap.make(["grip", { x: s.at.x, y: s.at.y + Geo.HOLD }]))
 
 const motion = (reduced: boolean) => ({ facts: Fact, update, manner: manner(reduced), idle, align, points })
 
+/**
+ * The character as a diagram type that moves by its manner: so a board's `between` blends its states by its join
+ * (`Diagram.draggable`), and a face half way between two faces is a face.
+ */
+export const Character = Drawn.pipe(Diagram.moving(motion(false)))
+
 /** The actor in full motion, and reduced: the same facts, states and moments, each move a fade in reduced. */
 export const actors = {
-  full: Diagram.actor(Character.pipe(Diagram.moving(motion(false)))),
-  reduced: Diagram.actor(Character.pipe(Diagram.moving(motion(true))))
+  full: Diagram.actor(Character),
+  reduced: Diagram.actor(Drawn.pipe(Diagram.moving(motion(true))))
 }

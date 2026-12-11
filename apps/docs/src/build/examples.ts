@@ -36,19 +36,22 @@ const byOrder: Order.Order<Example> = Order.combine(
   (a, b) => String.localeCompare(a.title, b.title)
 )
 
-/** The key an example is drawn with: its first type, or custom where it brings its diagram and has no drags. */
+/**
+ * The key an example is drawn with: its first type, or custom where it brings its diagram, and its own board where it
+ * has drags (no board of the 33 types draws its type).
+ */
 const keyOf = (example: Example): Key | typeof custom | undefined => {
   const first = example.types[0]
   if (isKey(first)) return first
-  return first === custom && example.diagram !== undefined && !example.features.includes("drag") ? custom : undefined
+  const board = !example.features.includes("drag") || example.island !== undefined
+  return first === custom && example.diagram !== undefined && board ? custom : undefined
 }
 
 const drawOne = Effect.fnUntraced(function*(example: Example) {
   const key = keyOf(example)
   if (key === undefined) {
-    return yield* new BuildError({
-      message: `example ${example.id}: ${example.types[0]} is not a type, or custom with its diagram`
-    })
+    const said = `${example.types[0]} is not a type, or custom with its diagram (and its board, with drags)`
+    return yield* new BuildError({ message: `example ${example.id}: ${said}` })
   }
   const prepared = prepareExample(example)
   const built: Built = {

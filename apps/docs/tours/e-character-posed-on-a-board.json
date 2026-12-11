@@ -1,0 +1,19 @@
+{
+  "tours": [
+    {
+      "id": "posed",
+      "title": "Take the pose you left me in",
+      "words": ["pose", "posed", "board", "drag", "drop", "face", "body", "yours"],
+      "steps": [
+        { "_tag": "go", "to": "drawing", "by": "hop" },
+        {
+          "_tag": "say",
+          "text": "That's me on a board. Pull my head up, down or to a side, or drag my chin, and let go: the drop is saved as a pose named yours.",
+          "mood": "curious"
+        },
+        { "_tag": "pose", "name": "yours" },
+        { "_tag": "say", "text": "And a tour takes it by its name. Pose me again, then ask me again." }
+      ]
+    }
+  ]
+}

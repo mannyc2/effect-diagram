@@ -247,12 +247,14 @@ const runOne = <M>(
       t.fails[law] ??= { run: n, part: key, ...data }
     }
     const press = () => Match.press({ model, scene, part: key, at, root, check, grab, blend: target.blend })
+    /**
+     * A leaf's render landed in one memory, drawn once for every memory of the run. Each checks its own leaf first, as
+     * the engine does before it draws one, so a leaf under a `between` on a join keeps its model there to be mixed.
+     */
     const render = (m: Memory.Memory<M>, leaf: Memory.Leaf<M>) =>
       Effect.gen(function*() {
-        if (!renders.has(leaf.key)) {
-          const next = Land.nextModel(m, leaf)
-          renders.set(leaf.key, next === undefined ? undefined : yield* draw(next))
-        }
+        const next = Land.nextModel(m, leaf)
+        if (!renders.has(leaf.key)) renders.set(leaf.key, next === undefined ? undefined : yield* draw(next))
         Land.land(m, leaf, renders.get(leaf.key))
       })
     /** Each vary's newest solution and each blend's newest state by the join, drawn and landed, as the engine does first. */

@@ -2,9 +2,11 @@
  * The character's two mounts. The overlay plays what the reader starts, with the docs site as its host (`Site.ts`): a
  * tour in real time on a live line (DESIGN-3 §15), its chapters told in turn and each edit landed at its moment, and
  * a tour started while one plays told to the same line, from where the character is, at the speed it has; or a tour
- * that follows scroll, planned once and sought as the page scrolls. The moments of what plays say what it does to
- * the page, which step starts and the words it says; a step starting off screen scrolls the page to it. The watcher:
- * the page's signals (a drawing in view, a selection in a code block, an empty search) and changes, as messages.
+ * that follows scroll, planned once and sought as the page scrolls. Either starts at home knowing the poses the
+ * page's boards of it have saved (`Site.posesOn`); a pose saved since a line began starts a new one. The moments of
+ * what plays say what it does to the page, which step starts and the words it says; a step starting off screen
+ * scrolls the page to it. The watcher: the page's signals (a drawing in view, a selection in a code block, an empty
+ * search) and changes, as messages.
  */
 import * as Host from "effect-diagram/Host"
 import * as Scene from "effect-diagram/Scene"
@@ -34,7 +36,7 @@ import * as Offers from "./Offers.ts"
 import * as Shapes from "./Shapes.ts"
 import * as Site from "./Site.ts"
 import type { Page } from "./Stage.ts"
-import type { Fact, State } from "./State.ts"
+import { type Fact, Saved, type State } from "./State.ts"
 import * as Tour from "./Tour.ts"
 
 /** What the overlay plays: the run and what it starts, in which form, whether it shows, and the scroll it follows. */
@@ -76,6 +78,8 @@ const REST: Fact = { _tag: "Waited", ms: 0, id: "rest" }
 
 const EMPTY = Scene.empty(1, 1)
 
+const samePoses = Schema.toEquivalence(Schema.Record(Schema.String, Saved))
+
 /** The mounts of one character, over its runtime, what its page names, and how its edits land. */
 export const mounts = (rt: Runtime, names: Names, land: Lands) => {
   const stepsOf = (s: string) =>
@@ -91,6 +95,12 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     if (above || below) {
       rt.win.scrollTo({ top: Math.max(0, focus.y - view.height * 0.3), behavior: reduced ? "auto" : "smooth" })
     }
+  }
+
+  /** Where a run starts from home: the page's view, knowing the poses its boards of the character have saved. */
+  const home = (page: Page): State => {
+    const s = start(page.snapshot.view)
+    return { ...s, poses: { ...s.poses, ...Site.posesOn(rt.doc) } }
   }
 
   const player = Effect.fnUntraced(function*(send: Send) {
@@ -124,14 +134,11 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
       })
 
     /** A live line from home, drawn on the screen as it plays, its moments done as they are drawn. */
-    const openLive = (run: number, reduced: boolean, page: Page) =>
+    const openLive = (run: number, reduced: boolean, first: State) =>
       Effect.gen(function*() {
         const own = yield* Scope.fork(scope, "sequential")
         const facts = new Map<string, Fact>()
-        const live = yield* Scope.provide(
-          Script.live(reduced ? actors.reduced : actors.full, start(page.snapshot.view)),
-          own
-        )
+        const live = yield* Scope.provide(Script.live(reduced ? actors.reduced : actors.full, first), own)
         yield* Effect.forkIn(Stream.runForEach(live.frames, show), own)
         yield* Effect.forkIn(Stream.runForEach(live.moments, moment(facts, reduced)), own)
         return { _tag: "Live", run, reduced, scope: own, live, facts } as const
@@ -208,7 +215,10 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     const begin = (a: Args, s: string, page: Page, playing: Option.Option<Playing>) =>
       Effect.gen(function*() {
         const chapters = Tour.chaptersOf(stepsOf(s), names.order)
-        const same = Option.filter(playing, (p): p is Live => p._tag === "Live" && p.reduced === a.reduced && !a.scroll)
+        const first = home(page)
+        const live = Option.filter(playing, (p): p is Live => p._tag === "Live" && p.reduced === a.reduced && !a.scroll)
+        const now = yield* Effect.transposeOption(Option.map(live, (p) => SubscriptionRef.get(p.live.current)))
+        const same = Option.filter(live, () => Option.exists(now, (c) => samePoses(c.poses, first.poses)))
         if (Option.isNone(same)) {
           yield* stop
           ;[rt.touched, rt.applied, rt.fired, words, step] = [[], new Map(), new Set(), "", -1]
@@ -217,17 +227,13 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
         yield* SubscriptionRef.set(rt.stage, page.snapshot)
         if (a.scroll) {
           const facts = chapters[0]?.facts ?? []
-          const line = yield* Script.plan(
-            Script.make(Array.map(facts, Script.after)),
-            actors.full,
-            start(page.snapshot.view)
-          )
+          const line = yield* Script.plan(Script.make(Array.map(facts, Script.after)), actors.full, first)
           const p: Scrolled = { _tag: "Scroll", run: a.run, line, facts, touches: Tour.touches(line, facts, a.reduced) }
           yield* Ref.set(current, Option.some(p))
           return yield* seek(p, a.top, page)
         }
         const p = yield* Option.match(same, {
-          onNone: () => openLive(a.run, a.reduced, page),
+          onNone: () => openLive(a.run, a.reduced, first),
           onSome: (l) => Effect.succeed({ ...l, run: a.run })
         })
         yield* Ref.set(current, Option.some(p))

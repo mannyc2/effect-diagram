@@ -45,6 +45,7 @@ const factsOf = (step: Step, i: number, order: Order): ReadonlyArray<Fact> => {
     split: (s) => these({ _tag: "Split", parts: s.to, id }),
     merge: (s) => these({ _tag: "Merged", ...(s.at === undefined ? {} : { on: s.at }), id }),
     say: (s) => these({ _tag: "Said", text: s.text, ...(s.mood === undefined ? {} : { mood: s.mood }), id }),
+    pose: (s) => these({ _tag: "Posed", name: s.name, id }),
     draw: (s) => [drew(s.block, order, id)],
     edit: (s) => these({ _tag: "Edited", edit: s.edit, id }),
     wait: (s) => these({ _tag: "Waited", ms: s.ms, id }),

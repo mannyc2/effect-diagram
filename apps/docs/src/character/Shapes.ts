@@ -5,7 +5,8 @@
  * - the body: a closed outline of exactly 48 points (R-CHAR-14), a stroke along a spine whose width varies from the
  *   head to a thinner tail (R-CHAR-13). A dot is that stroke with no length; past `LINE` radii the spine is the path
  *   it follows (an edge it traces, trimmed to the share travelled). `arrow` morphs the head into an arrowhead
- *   (R-CHAR-16). Squash and stretch along `axis`, area kept, is the library's `Scene.deform` (R-CHAR-12);
+ *   (R-CHAR-16). Squash and stretch along `axis`, area kept, is the library's `Scene.deform` (R-CHAR-12), and so is
+ *   a lean over its feet, the same deform's skew;
  * - the face: eyes offset by `look`, lids, brows and a mouth; it fades out where the body is under 10 px thick;
  * - up to 12 pieces (split, merge, draw: R-CHAR-18).
  *
@@ -230,9 +231,13 @@ export const faceMarks = (b: Body): Array<Mark> => {
 export const pieceMarks = (b: Body): Array<Mark> =>
   Array.map(b.rig.pieces.slice(0, 12), (p, i) => dot(`ch-piece-${i}`, p.x, p.y, p.radius))
 
+/** What a squash or a lean deforms: the body and its face. */
+const SHAPED = ["ch-body", "ch-eye-l", "ch-eye-r", "ch-brow-l", "ch-brow-r", "ch-mouth"]
+
 /**
  * The body, its face and pieces, then `extra` (a trail, a ghost, an arrow), squashed along the rig's axis about
- * the body's contact point by the library's deform, area kept by `keepArea`.
+ * the body's contact point by the library's deform, area kept by `keepArea`, then leant over its feet by the same
+ * deform's skew: its base stays where it stands and its head goes over.
  */
 export const marks = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<Mark> => {
   const body: Mark = { _tag: "Path", id: "ch-body", role: "decoration", outline: b.outline ?? bodyOutline(b) }
@@ -246,20 +251,24 @@ export const marks = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<M
     ...pieceMarks(b),
     ...Array.filter(extra, (m) => m.id !== "ch-trail" && m.id !== "ch-ghost")
   ]
-  const squash = b.rig.squash
-  if (Math.abs(squash) < 1e-4) return all
+  const [squash, lean] = [b.rig.squash, b.rig.lean]
+  if (Math.abs(squash) < 1e-4 && Math.abs(lean) < 1e-4) return all
   const h = headOf(b)
   const deg = (b.rig.axis * 180) / Math.PI
-  // Squash sits on what it lands on: the origin is the body's low point along the axis.
-  const origin = squash < 0 ? { x: h.x - Math.sin(b.rig.axis) * 0, y: h.y + b.rig.radius } : h
+  const base = { x: h.x, y: h.y + b.rig.radius }
   const scene: Scene.Scene = { ...Scene.empty(0, 0), marks: all }
-  const squashed = Scene.deform(scene, ["ch-body", "ch-eye-l", "ch-eye-r", "ch-brow-l", "ch-brow-r", "ch-mouth"], {
-    origin,
+  // Squash sits on what it lands on: the origin is the body's low point along the axis.
+  const squashed = Math.abs(squash) < 1e-4 ? scene : Scene.deform(scene, SHAPED, {
+    origin: squash < 0 ? base : h,
     angle: squash < 0 ? 90 : deg,
-    scale: squash < 0 ? 1 + squash : 1 + squash,
+    scale: 1 + squash,
     keep: b.rig.keepArea
   })
-  return squashed.marks
+  // A skew along the ground: each point goes over by its height above the base, so + leans the head right.
+  const leant = Math.abs(lean) < 1e-4
+    ? squashed
+    : Scene.deform(squashed, SHAPED, { origin: base, angle: 0, scale: 1, keep: 1, skew: (-lean * 180) / Math.PI })
+  return leant.marks
 }
 
 // FROM THE STATE ---------------------------------------------------------------------------------------------------
@@ -290,6 +299,7 @@ export const marksOf = (s: State): ReadonlyArray<Mark> => {
     radius: s.body.radius,
     squash: s.body.squash,
     axis: (s.body.axis * Math.PI) / 180,
+    lean: (s.body.lean * Math.PI) / 180,
     keepArea: 1,
     length: Math.max(0, s.body.length),
     thinning: s.body.thinning,

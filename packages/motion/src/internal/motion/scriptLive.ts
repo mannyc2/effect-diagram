@@ -60,7 +60,10 @@ export interface Live<S, F> {
   readonly current: SubscriptionRef.SubscriptionRef<S>
   /** Each named moment as it is drawn, on the live line's own frames and times: contacts, landings. */
   readonly moments: Stream.Stream<Moment>
-  /** Each Problem a plan finds, once, at its fact's place in that plan. */
+  /**
+   * Each Problem a plan finds, once, at its fact's place in that plan; and each input the host failed to perform
+   * (`script/input`), at the place of the fact it was for.
+   */
   readonly problems: Stream.Stream<Problem.Problem>
 }
 
@@ -193,11 +196,16 @@ const settle = <S, F, R>(lv: Live0<S, F, R>, p: Playing<S, F, R>) =>
     }
   })
 
-/** A host's input that failed, as a Problem: the line plays on. */
-const reported = <S, F, R>(lv: Live0<S, F, R>, effect: Effect.Effect<void, { readonly reason: string }>) =>
+/** A host's input that failed, as a Problem at the fact it was for (by its place in the plan): the line plays on. */
+const reported = <S, F, R>(
+  lv: Live0<S, F, R>,
+  fact: number,
+  effect: Effect.Effect<void, { readonly reason: string }>
+) =>
   Effect.catch(
     effect,
-    (e) => PubSub.publish(lv.problems, Problem.make("script/input", "", `The host's input failed: ${e.reason}.`))
+    (e) =>
+      PubSub.publish(lv.problems, Problem.make("script/input", `/${fact}`, `The host's input failed: ${e.reason}.`))
   )
 
 /** The input of a frame: the held part carried to the holder's point first (a drag's move), then each contact due. */
@@ -211,13 +219,13 @@ const sendInput = <S, F, R>(lv: Live0<S, F, R>, p: Playing<S, F, R>, i: number, 
       const point = grip.with === undefined
         ? grip.point
         : Option.getOrElse(yield* p.line.point(t, grip.with), () => grip.point)
-      if (point !== undefined) yield* reported(lv, input.value.move(point))
+      if (point !== undefined) yield* reported(lv, grip.index, input.value.move(point))
     }
     for (const [j, c] of p.line.contacts.entries()) {
       if (c.frame > i - p.base || performed.has(j)) continue
       performed.add(j)
       const contact = shifted(c, lv.rate, p.base)
-      yield* reported(lv, input.value.perform(contact))
+      yield* reported(lv, contact.index, input.value.perform(contact))
       if (c.fact._tag === "Held") held = Option.some(contact)
       if (c.fact._tag === "Dropped") held = Option.none()
     }

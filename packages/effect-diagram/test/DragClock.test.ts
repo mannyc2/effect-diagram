@@ -7,6 +7,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTesting from "effect-diagram/DragTesting"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
@@ -247,6 +248,22 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       expect(mixed.at?.x).toBeCloseTo(halfWay.x, 9)
       expect(mixed.at?.y).toBeCloseTo(halfWay.y, 9)
       expect((yield* dragged(PlainHand, nearer)).turn).toEqual(Option.some(0))
+    }))
+
+  it.effect("the feel laws hold on a between on a character, whichever order its states' renders land in", () =>
+    Effect.gen(function*() {
+      const cases = yield* Effect.forEach(
+        Array.map(Array.range(0, 7), (i): Hand => ({ turn: -90 + 30 * i })),
+        (hand) => Effect.map(Draw.draw(MovingHand)(hand), ({ scene }) => ({ model: hand, scene })),
+        { concurrency: 1 }
+      )
+      const results = yield* DragTesting.feel(Draw.draggable(MovingHand), cases)
+      expect(Array.filter(results, (r) => !r.ok)).toEqual([])
+      // The blends were met and their order checked: a drop on each is the same state however the renders landed.
+      const checked = (law: DragTesting.Law) =>
+        Array.findFirst(results, (r) => r.law === law).pipe(Option.map((r) => r.checked))
+      expect(Option.getOrElse(checked("order"), () => 0)).toBeGreaterThan(0)
+      expect(Option.getOrElse(checked("blend"), () => 0)).toBeGreaterThan(0)
     }))
 
   it.effect("play gives the same frames for a path however long each render takes", () =>

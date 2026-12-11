@@ -3598,6 +3598,24 @@
   "group": "The character"
  },
  {
+  "id": "character-posed-on-a-board",
+  "title": "Pose it on a board",
+  "types": [
+   "custom"
+  ],
+  "features": [
+   "character",
+   "drag",
+   "custom-type"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: REPO apps/docs/src/character/Posing.ts"
+  },
+  "story": "The character is a diagram type: its body falls into its poses, its face blends two moods, a drop is a pose.",
+  "group": "The character"
+ },
+ {
   "id": "testing-every-example",
   "title": "Every example is a test",
   "types": [

@@ -1,8 +1,9 @@
 /**
  * The character's state and the facts it takes (DESIGN-3 §4, §5). The state is where it is and how its body and face
  * are, a Schema whose numbers blend (`Mix`): its body's shape, its face (the mood's, on a layer of its own), the
- * words it says, a line it runs along, a shape it becomes, the pieces it splits into, and the fact it last took,
- * which its manner reads. The facts are the library's shared ones it understands (an arrival, a pose, a hover, a
+ * words it says, a line it runs along, a shape it becomes, the pieces it splits into, the fact it last took, which
+ * its manner reads, and the poses it knows by name beyond its moods (DESIGN-3 §10: a drop saves one, a script takes
+ * it by name). The facts are the library's shared ones it understands (an arrival, a pose, a hover, a
  * press, a grip and a drop) and its own (a trace, a morph, a split and a merge, words, a wait, a reaction, a drawing
  * built, an edit).
  */
@@ -10,7 +11,7 @@ import * as Mix from "effect-diagram/Mix"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
 import * as Schema from "effect/Schema"
-import { Face, faceOf, type Mood, moods, NEUTRAL } from "./Rig.ts"
+import { BodyPose, Face, faceOf, type Mood, moods, NEUTRAL } from "./Rig.ts"
 import { home, R } from "./Stage.ts"
 
 const id = Schema.optionalKey(Schema.String)
@@ -61,11 +62,15 @@ export type Fact = typeof Fact.Type
 const Point = Stage.Point
 const n = Schema.Finite
 
-/** The body's shape (its axis in degrees, blended the short way round) and what moves on it: eyes, lids, mouth. */
+/**
+ * The body's shape (its axis in degrees, blended the short way round; how far it leans over its feet, in degrees, +
+ * to the right) and what moves on it: eyes, lids, mouth.
+ */
 export const Body = Schema.Struct({
   radius: n,
   squash: n,
   axis: n.annotate(Mix.angle),
+  lean: n,
   length: n,
   thinning: n,
   arrow: n,
@@ -77,6 +82,13 @@ export const Body = Schema.Struct({
   jaw: n
 })
 export type Body = typeof Body.Type
+
+/** A pose saved by name (a drop on a board saves one): a face, a body pose, or both, laid over the state taking it. */
+export const Saved = Schema.Struct({ face: Schema.optionalKey(Face), body: Schema.optionalKey(BodyPose) })
+export type Saved = typeof Saved.Type
+
+/** The pose a drop on the character's board saves, which a tour takes by name: before any drop, it lays nothing. */
+export const YOURS = "yours"
 
 export const State = Schema.Struct({
   /** The head's centre, in document px. */
@@ -97,12 +109,14 @@ export const State = Schema.Struct({
   /** Where each piece goes, and how far apart the body is. */
   pieces: Schema.Array(Point),
   apart: n,
-  act: Schema.optionalKey(Fact)
+  act: Schema.optionalKey(Fact),
+  /** The poses it knows by name beyond its moods: data, as a drop saves them and a script takes them. */
+  poses: Schema.Record(Schema.String, Saved)
 })
 export type State = typeof State.Type
 
 /** The body at rest: 36 px across, round, its squash upright, still. */
-const STILL = { squash: 0, length: 0, arrow: 0, spin: 0, blink: 0, talk: 0, jaw: 0 }
+const STILL = { squash: 0, lean: 0, length: 0, arrow: 0, spin: 0, blink: 0, talk: 0, jaw: 0 }
 export const BODY: Body = { ...STILL, radius: R, axis: 90, thinning: 0.35, look: { x: 0, y: 0 }, opacity: 1 }
 
 /** What a state lets go of when it rests: its words, a line it ran along, a shape it became. */
@@ -130,5 +144,13 @@ export const start = (view: Stage.Box): State => ({
   face: NEUTRAL,
   mood: "neutral",
   pieces: [],
-  apart: 0
+  apart: 0,
+  poses: { [YOURS]: {} }
+})
+
+/** A state with a saved pose laid over it: its face, and its body's squash, axis and lean. */
+export const laid = (s: State, pose: Saved): State => ({
+  ...s,
+  face: pose.face ?? s.face,
+  body: pose.body === undefined ? s.body : { ...s.body, ...pose.body }
 })

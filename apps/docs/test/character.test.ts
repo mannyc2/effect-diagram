@@ -455,13 +455,14 @@ describe("the line", () => {
 
 describe("the catalog rows", () => {
   layer(BunServices.layer)((it) => {
-    it.effect("are the six step 14 draws: character-live-edit stays planned and character-recast is out", () =>
+    it.effect("are the six step 14 draws and its board (DESIGN-3 §10): character-live-edit stays planned", () =>
       Effect.gen(function*() {
         expect(Array.filter(yield* exampleFiles, String.startsWith("character-"))).toEqual([
           "character-draws-diagram.ts",
           "character-morph-split-merge.ts",
           "character-on-the-page.ts",
           "character-points-at-part.ts",
+          "character-posed-on-a-board.ts",
           "character-reduced-motion.ts",
           "character-tour.ts"
         ])

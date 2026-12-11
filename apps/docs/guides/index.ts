@@ -43,6 +43,7 @@ export const sheetsOnly: ReadonlyArray<string> = [
   "character-morph-split-merge",
   "character-on-the-page",
   "character-points-at-part",
+  "character-posed-on-a-board",
   "character-reduced-motion",
   "character-tour",
   "genui-page-edit",

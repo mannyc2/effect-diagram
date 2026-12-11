@@ -30,6 +30,8 @@ export const Step = Schema.Union([
   Schema.TaggedStruct("split", { to: Schema.Array(Anchor).check(Schema.isMinLength(1), Schema.isMaxLength(8)) }),
   Schema.TaggedStruct("merge", { at: opt(Anchor) }),
   Schema.TaggedStruct("say", { text: Schema.String.check(Schema.isMaxLength(140)), mood: opt(Mood) }),
+  /** A pose taken by name: a mood, or one the character knows (a drop on its board saves one, `yours`). */
+  Schema.TaggedStruct("pose", { name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(40)) }),
   Schema.TaggedStruct("draw", { block: Anchor }),
   Schema.TaggedStruct("edit", { edit: Schema.String, show: opt(Schema.Literals(["draw", "swap"])) }),
   Schema.TaggedStruct("wait", { ms: Ms }),
@@ -84,6 +86,7 @@ const LONGEST: Readonly<Record<Kind, number>> = {
   split: 1200,
   merge: 1200,
   say: 0,
+  pose: 400,
   draw: 9000,
   edit: 9000,
   wait: 0,

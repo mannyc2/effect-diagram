@@ -4,6 +4,7 @@
  * taken back, its `tell` interrupted mid-move, is planned again from the frame drawn next, which is the film's own.
  */
 import { expect, layer } from "@effect/vitest"
+import * as Host from "effect-diagram/Host"
 import * as Problem from "effect-diagram/Problem"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
@@ -14,6 +15,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
@@ -181,6 +183,26 @@ layer(Stage.layerOf(stage))("Script.live", (it) => {
       const problems = yield* Ref.get(seen)
       expect(Array.map(problems, (p) => [p.code, p.at, p.expected])).toEqual([
         ["script/late", "/0", { late: 40, keys: ["windup", "contact"] }]
+      ])
+    })))
+
+  it.effect("a contact its host fails to perform is script/input at its fact, and the line plays on", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const refusing = Layer.succeed(
+        Host.Input,
+        Host.Input.of({
+          perform: () => Effect.fail(new Host.HostError({ operation: "perform", reason: "the page refused it" })),
+          move: () => Effect.void
+        })
+      )
+      const live = yield* Effect.provide(Script.live(dot, rest), refusing)
+      const seen = yield* problemsOf(live)
+      yield* Effect.forkChild(live.tell(Script.Arrived.make({ on: "headline" })))
+      const pressed = yield* Effect.forkChild(live.tell(press))
+      yield* TestClock.adjust(4000)
+      expect((yield* Fiber.join(pressed)).name).toBe("contact")
+      expect(Array.map(yield* Ref.get(seen), (p) => [p.code, p.at, p.message])).toEqual([
+        ["script/input", "/1", "The host's input failed: the page refused it."]
       ])
     })))
 

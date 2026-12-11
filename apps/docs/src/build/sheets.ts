@@ -14,6 +14,7 @@ import type { Example } from "../Example.ts"
 import * as Board from "../islands/Board.ts"
 import * as CurveGuess from "../islands/CurveGuess.ts"
 import * as Guess from "../islands/Guess.ts"
+import * as Pose from "../islands/Pose.ts"
 import * as Timing from "../islands/Timing.ts"
 import { exampleMd } from "../markdown.ts"
 import { isKey, type Key } from "../types.ts"
@@ -32,7 +33,7 @@ const sheetIslands: Readonly<
 /** The boards with the page's own drags, by the island an example with `drag` names: each in the board's place. */
 const boardIslands: Readonly<
   Record<string, { readonly render: (key: string, props: Board.Props) => Effect.Effect<HtmlServer.Rendered<unknown>> }>
-> = { CurveGuess, Guess }
+> = { CurveGuess, Guess, Pose }
 
 /** The drawings an example adds under its own, as its sheet draws them: a guide that shows it draws the same. */
 export type Also = ReturnType<typeof drawAlso>
@@ -43,16 +44,20 @@ interface Placed {
   readonly entry: string
 }
 
-/** The board where an example has drags: its type's, or the page's own (`own`, the island the example names). */
-const board = Effect.fnUntraced(function*(b: Built, key: Key, own: string | undefined) {
+/**
+ * The board where an example has drags: its type's (`key`), or the page's own (`own`, the island the example names),
+ * the only one an example of its own type has.
+ */
+const board = Effect.fnUntraced(function*(b: Built, key: Key | undefined, own: string | undefined) {
   const props: Board.Props = { model: b.prepared.checked, width: sheetColumn, label: b.example.title }
   const ownBoard = own === undefined ? undefined : boardIslands[own]
   const rendered = yield* (ownBoard === undefined
     ? Board.render("board", b.prepared.diagram, props)
     : ownBoard.render("board", props))
   const island: Island = { key: "board", rendered, props: Board.encodeProps(props) }
-  const entry = yield* (yield* Entries).add(own === undefined ? typeBoardEntry(key) : ownBoardEntry(own))
-  return { island, entry } satisfies Placed
+  const entry = own !== undefined ? ownBoardEntry(own) : key !== undefined ? typeBoardEntry(key) : undefined
+  if (entry === undefined) return yield* new BuildError({ message: `example ${b.example.id}: drags with no board` })
+  return { island, entry: yield* (yield* Entries).add(entry) } satisfies Placed
 })
 
 /** The island an example names under its drawing, which starts on first use. */
@@ -70,14 +75,13 @@ const underDrawing = Effect.fnUntraced(function*(e: Example, name: string) {
 const sheet = Effect.fnUntraced(
   function*(site: Site, guides: Guides, built: ReadonlyArray<Built>, b: Built, i: number) {
     const e = b.example
-    const boardKey = e.features.includes("drag") && isKey(b.key) ? b.key : undefined
+    const drags = e.features.includes("drag")
+    const boardKey = drags && isKey(b.key) ? b.key : undefined
     // A board with the page's own drags takes the place of its type's, and of an island under the drawing.
-    const ownBoard = boardKey !== undefined && e.island !== undefined && boardIslands[e.island] !== undefined
-      ? e.island
-      : undefined
+    const ownBoard = drags && e.island !== undefined && boardIslands[e.island] !== undefined ? e.island : undefined
     const island = ownBoard === undefined ? e.island : undefined
     const placed: Array<Placed> = []
-    if (boardKey !== undefined) placed.push(yield* board(b, boardKey, ownBoard))
+    if (boardKey !== undefined || ownBoard !== undefined) placed.push(yield* board(b, boardKey, ownBoard))
     if (island !== undefined) placed.push(yield* underDrawing(e, island))
     yield* write(`e/${e.id}.svg`, Svg.write(b.at[0]!.drawn.scene, { scheme: "auto" }))
     yield* write(`e/${e.id}.${extension[e.format]}`, `${e.text}\n`)
@@ -109,7 +113,7 @@ const sheet = Effect.fnUntraced(
           prev: built[i - 1]?.example,
           next: built[i + 1]?.example,
           guide,
-          board: boardKey !== undefined,
+          board: boardKey !== undefined || ownBoard !== undefined,
           island
         }),
         {},

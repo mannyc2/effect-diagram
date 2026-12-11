@@ -30,8 +30,8 @@ import * as Geo from "../src/character/Stage.ts"
 import type { Page } from "../src/character/Stage.ts"
 import type { Fact, State } from "../src/character/State.ts"
 import * as Tours from "../src/character/Tour.ts"
-import { at, drawBlocks, forms, prepare, widths } from "../src/draw.ts"
-import type { Example } from "../src/Example.ts"
+import { at, drawBlocks, forms, prepareExample, widths } from "../src/draw.ts"
+import { custom, type Example } from "../src/Example.ts"
 import { exampleFiles, examplesOf, read } from "../src/files.ts"
 import { GuideBlockView, GuidePage, type Listed } from "../src/guidesPage.ts"
 import * as Carry from "../src/islands/Carry.ts"
@@ -85,10 +85,12 @@ const oneLinerOf = (type: string, files: ReadonlyArray<string>): string =>
     () => new Error(`no level-1 ${type} example`)
   ).id
 
-const keyOf = (e: Example): Key => {
+/** The key an example's sheet is drawn with: its first type, or custom where it brings its own diagram. */
+const keyOf = (e: Example): Key | typeof custom => {
   const key = e.types[0] ?? ""
-  if (!isKey(key)) throw new Error(`${e.id}: ${key} is not a type`)
-  return key
+  if (isKey(key)) return key
+  if (key === custom && e.diagram !== undefined) return custom
+  throw new Error(`${e.id}: ${key} is not a type, or custom with its diagram`)
 }
 
 const page = Effect.fnUntraced(function*(
@@ -132,7 +134,7 @@ const page = Effect.fnUntraced(function*(
     Array.findFirst(all, (x) => `e-${x.id}` === key),
     () => new Error(`tours/${key}.json: no such page`)
   )
-  const p = prepare(e.format, e.text, keyOf(e))
+  const p = prepareExample(e)
   const drawing = { _tag: "forms", forms: forms(p) } as const
   const fit = Array.map(widths, (width) => ({ width, problems: at(p, width).problems }))
   const guide = { id: guideDocs[0]!.doc.id, title: guideDocs[0]!.doc.title }

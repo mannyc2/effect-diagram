@@ -16,7 +16,8 @@
     "./Motion": "./src/Motion.ts",
     "./hero/HeroV3": "./src/hero/HeroV3.ts",
     "./Ride": "./src/Ride.ts",
-    "./hero/Film": "./src/hero/Film.ts"
+    "./hero/Film": "./src/hero/Film.ts",
+    "./hero/Take": "./src/hero/Take.ts"
   },
   "dependencies": {
     "effect": "4.2.1",

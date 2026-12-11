@@ -13,6 +13,7 @@ import type * as Patch from '@effect-diagram/doc/Patch';
 import type * as Pipeable from 'effect/Pipeable';
 import type * as Scene from '@effect-diagram/scene/Scene';
 import type * as Scope from 'effect/Scope';
+import type * as Script from '@effect-diagram/motion/Script';
 import type * as Stream from 'effect/Stream';
 import type * as SubscriptionRef from 'effect/SubscriptionRef';
 import type * as Text_2 from '@effect-diagram/text/Text';
@@ -81,7 +82,10 @@ declare namespace Drag {
         specAt,
         moves,
         valueSpec,
-        start
+        start,
+        solve,
+        targetOf,
+        play
     }
 }
 
@@ -180,6 +184,9 @@ interface Override<M> {
 }
 
 // @public
+const play: <M>(target: Target<M>) => (model: M, scene: Scene.Scene, part: Part.Ref, path: Iterable<Scene.Point>, options?: StartOptions<M>) => Stream.Stream<Frame, never, Text_2.TextMetrics>;
+
+// @public
 const reach: <M>(spec: Spec<M>) => ReadonlyArray<Choice>;
 
 // @public
@@ -204,6 +211,16 @@ interface Session<M> {
     readonly spec: Spec<M>;
     readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Scene.Point | undefined;
 }
+
+// @public
+const solve: {
+    (at: Scene.Point, options?: {
+        readonly tolerance?: number | undefined;
+    }): <M>(self: Spec<M>) => Effect.Effect<ReadonlyArray<number>, Script.Unreachable>;
+    <M>(self: Spec<M>, at: Scene.Point, options?: {
+        readonly tolerance?: number | undefined;
+    }): Effect.Effect<ReadonlyArray<number>, Script.Unreachable>;
+};
 
 // @public
 interface Spec<M> extends Pipeable.Pipeable {
@@ -240,6 +257,9 @@ interface Target<M> extends Draggable<M> {
     readonly apply: (model: M, patch: Patch.Patch) => Option_2.Option<M>;
     readonly render: (model: M, from: Scene.Scene) => Effect.Effect<Scene.Scene, never, Text_2.TextMetrics>;
 }
+
+// @public
+const targetOf: <M>(target: Target<M>) => (model: M, scene: Scene.Scene, part: Part.Ref, at: Scene.Point, state: Choice) => Effect.Effect<Scene.Point, Script.Unreachable, Text_2.TextMetrics>;
 
 // @public
 const transitions: <M>(spec: Spec<M>) => {

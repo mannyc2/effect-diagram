@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Frames from "effect-diagram/Frames"
 import * as Grammar from "effect-diagram/Grammar"
 import * as Kernel from "effect-diagram/Kernel"
@@ -181,4 +182,20 @@ describe("dual", () => {
       expect(target.catalog).toBe(Diagram.draggable(Flowchart, { width: 640 }).catalog)
       expect(pipe(Flowchart, Diagram.draggable()).engines).toBe(Diagram.draggable(Flowchart).engines)
     }).pipe(Effect.provide(Text.layerFontsBuiltin)))
+
+  it.effect("Drag: data-first and data-last agree", () =>
+    Effect.gen(function*() {
+      const choice = (key: string): Drag.Choice => ({ key, gesture: "custom", label: key, patch: [], layout: [] })
+      const slide = Drag.vary<unknown>({
+        params: [0, 0],
+        state: ([x = 0, y = 0]) => choice(`${x},${y}`),
+        guess: ([x = 0, y = 0]) => ({ x: 2 * x, y: y + 10 }),
+        constraint: ([x = 0]) => [x - 40]
+      })
+      expect(yield* pipe(slide, Drag.solve({ x: 30, y: 50 }))).toStrictEqual(yield* Drag.solve(slide, { x: 30, y: 50 }))
+      const far = { x: 120, y: 50 }
+      expect(yield* pipe(slide, Drag.solve(far, { tolerance: 41 }))).toStrictEqual(
+        yield* Drag.solve(slide, far, { tolerance: 41 })
+      )
+    }))
 })

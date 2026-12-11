@@ -46,7 +46,9 @@
  * A board drives it through this module alone: each part's main mark (`mainMarks`), the spec a press drags and
  * whether it reaches a state (`specAt`, `reach`), the session started on that spec (`start`) with its keys and its
  * rest (`Session.towards`, `Session.idle`), and the transitions the spec asks for (`transitions`). An agent lists a
- * part's states (`moves`).
+ * part's states (`moves`). A character runs it on a clock (DESIGN-3 §8, §11): a `vary` solved to the end so its point
+ * reaches a target (`solve`), where a part it holds goes in the state it drops on (`targetOf`), and a drag replayed
+ * along a path from its press, every render landed (`play`).
  *
  * Sources: Dragology (the algebra, distance from rendered states), today's `src/drag` (stickiness, guesses kept in
  * plain memory, the fuzzer), d1 (drags from the catalog), d3 (drops write layout rules per engine), d4 (`moves` for
@@ -56,14 +58,17 @@
  */
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Motion from "@effect-diagram/motion/Motion"
+import type * as Script from "@effect-diagram/motion/Script"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import type * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as Scope from "effect/Scope"
+import type * as Stream from "effect/Stream"
 import * as Catalog from "./internal/drag/catalog/generate.ts"
 import { type ValueAxis, valueSpec as valueSpecOf } from "./internal/drag/catalog/values.ts"
+import * as Clock from "./internal/drag/clock.ts"
 import type {
   Choice,
   Draggable,
@@ -288,3 +293,56 @@ export const start = <M>(target: Target<M>) =>
   options?: StartOptions<M>
 ): Effect.Effect<Session<M>, never, Scope.Scope | Text.TextMetrics> =>
   Engine.launch({ target, model, scene, part, at, options })
+
+/**
+ * A `vary`'s numbers solved so its grabbed point lands on `at`, within its constraint: the solve a drag runs under the
+ * pointer each frame (Gauss-Newton on the vary's `guess`, then the constraint), run from the vary's own numbers until
+ * they stop moving. What a character's reach is on a clock (DESIGN-3 §8). Fails with `Unreachable` when the point comes
+ * no nearer than `tolerance` px (0.5), when the spec is no vary (one under `withFloating`, `onDrop`, `during`,
+ * `withChaining` or a transition is), when its numbers start outside its constraint, or when it has no `guess`: its
+ * point is known only by drawing it.
+ * @stability unstable
+ */
+export const solve: {
+  (
+    at: Scene.Point,
+    options?: { readonly tolerance?: number | undefined }
+  ): <M>(self: Spec<M>) => Effect.Effect<ReadonlyArray<number>, Script.Unreachable>
+  <M>(
+    self: Spec<M>,
+    at: Scene.Point,
+    options?: { readonly tolerance?: number | undefined }
+  ): Effect.Effect<ReadonlyArray<number>, Script.Unreachable>
+} = /*#__PURE__*/ dual((args) => isSpec(args[0]), Clock.solve)
+
+/**
+ * Where the point of `part` grabbed at `at` sits once a drag of it lands on `state`: the state drawn from `scene`, as
+ * the engine reads every state's target. Where a character that holds the part brings it (DESIGN-3 §11). Fails with
+ * `Unreachable` where the model refuses the state, or the state draws no such part.
+ * @stability unstable
+ */
+export const targetOf = <M>(target: Target<M>) =>
+(
+  model: M,
+  scene: Scene.Scene,
+  part: Part.Ref,
+  at: Scene.Point,
+  state: Choice
+): Effect.Effect<Scene.Point, Script.Unreachable, Text.TextMetrics> =>
+  Clock.targetOf(target, model, scene, part, at, state)
+
+/**
+ * A drag of `part` along `path`, pressed at its first point: one frame per point, each read once every render behind
+ * it has landed, so a path gives the same frames whatever order its renders land in. How a frame inside a drag is
+ * found in a film: the drag replayed from its press (DESIGN-3 §9, item 7). The drag ends with the stream; the last
+ * frame's `choice` is what a drop there lands on.
+ * @stability unstable
+ */
+export const play = <M>(target: Target<M>) =>
+(
+  model: M,
+  scene: Scene.Scene,
+  part: Part.Ref,
+  path: Iterable<Scene.Point>,
+  options?: StartOptions<M>
+): Stream.Stream<Frame, never, Text.TextMetrics> => Clock.play(target, model, scene, part, path, options)

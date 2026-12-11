@@ -14,6 +14,8 @@ dist/internal/drag/catalog/moves.d.ts
 dist/internal/drag/catalog/moves.js
 dist/internal/drag/catalog/values.d.ts
 dist/internal/drag/catalog/values.js
+dist/internal/drag/clock.d.ts
+dist/internal/drag/clock.js
 dist/internal/drag/dragTypes.d.ts
 dist/internal/drag/dragTypes.js
 dist/internal/drag/engine.d.ts

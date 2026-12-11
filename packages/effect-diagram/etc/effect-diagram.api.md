@@ -536,9 +536,9 @@ declare namespace Board {
         Options,
         Recorded,
         Size,
-        Snapshot,
+        Snapshot_2 as Snapshot,
         State,
-        make_5 as make,
+        make_7 as make,
         makeRecorded
     }
 }
@@ -554,9 +554,9 @@ declare namespace Board_2 {
         Options,
         Recorded,
         Size,
-        Snapshot,
+        Snapshot_2 as Snapshot,
         State,
-        make_5 as make,
+        make_7 as make,
         makeRecorded
     }
 }
@@ -581,7 +581,7 @@ interface Board_3<M> {
     // (undocumented)
     readonly select: (ids: ReadonlyArray<string>) => Effect.Effect<void>;
     // (undocumented)
-    readonly snapshot: Effect.Effect<Snapshot>;
+    readonly snapshot: Effect.Effect<Snapshot_2>;
     // (undocumented)
     readonly state: SubscriptionRef.SubscriptionRef<State<M>>;
     // (undocumented)
@@ -2320,7 +2320,10 @@ declare namespace Drag {
         specAt,
         moves,
         valueSpec,
-        start
+        start,
+        solve,
+        targetOf,
+        play_2 as play
     }
 }
 
@@ -2359,7 +2362,10 @@ declare namespace Drag_3 {
         specAt,
         moves,
         valueSpec,
-        start
+        start,
+        solve,
+        targetOf,
+        play_2 as play
     }
 }
 
@@ -6284,7 +6290,7 @@ declare namespace kit_Order {
         arrow,
         pieces_2 as pieces,
         namer,
-        solve_4 as solve,
+        solve_5 as solve,
         finish_2 as finish,
         runs,
         unused,
@@ -6384,7 +6390,7 @@ const layerMemory: (pictures: ReadonlyMap<string, Uint8Array> | Readonly<Record<
 const layerNative: Layer.Layer<Rasterizer, PngError, FileSystem_2.FileSystem | Path_3.Path>;
 
 // @public
-const layerOf: (snapshot: Snapshot_2) => Layer.Layer<Stage_2>;
+const layerOf: (snapshot: Snapshot) => Layer.Layer<Stage_2>;
 
 // @public
 const layerOutput: Layer.Layer<never>;
@@ -6937,10 +6943,10 @@ const make_3: <S, Out>(options: {
 }) => Plain_2.Run<Out>;
 
 // @public
-const make_5: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
+const make_5: typeof Scripts.make;
 
 // @public
-const make_6: typeof Scripts.make;
+const make_7: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 // @public
 const make_8: <M, E>(diagram: Diagram_4.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
@@ -8985,6 +8991,9 @@ const play: {
     <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene_4.Scene, E, R>;
 };
 
+// @public
+const play_2: <M>(target: Target<M>) => (model: M, scene: Scene_4.Scene, part: Part_2.Ref, path: Iterable<Scene_4.Point>, options?: StartOptions<M>) => Stream.Stream<Frame_2, never, Text_3.TextMetrics>;
+
 declare namespace Png {
     export {
         PngError,
@@ -10682,7 +10691,7 @@ declare namespace Script {
         Room,
         Script_3 as Script,
         ScriptError,
-        make_6 as make,
+        make_5 as make,
         at_3 as at,
         after_2 as after,
         onWord_2 as onWord,
@@ -11092,24 +11101,7 @@ type Slot_2 = (typeof slots)[number];
 const slug: (s: string) => string;
 
 // @public
-interface Snapshot {
-    // (undocumented)
-    readonly description: string;
-    // (undocumented)
-    readonly model: unknown;
-    // (undocumented)
-    readonly problems: ReadonlyArray<Problem_2.Problem>;
-    // (undocumented)
-    readonly svg: string;
-    // (undocumented)
-    readonly version: number;
-}
-
-// @public
-const snapshot: (scene: Scene_4.Scene) => string;
-
-// @public
-const Snapshot_2: Schema.Struct<{
+const Snapshot: Schema.Struct<{
     readonly parts: Schema.HashMap<Schema.String, Schema.Struct<{
         readonly box: Schema.Struct<{
             readonly x: Schema.Finite;
@@ -11150,19 +11142,46 @@ const Snapshot_2: Schema.Struct<{
 }>;
 
 // @public (undocumented)
-type Snapshot_2 = typeof Snapshot_2.Type;
+type Snapshot = typeof Snapshot.Type;
 
 // @public
-const snapshotOf: (parts: Readonly<Record<string, Box_6 | Shape>>, view: Box_6) => Snapshot_2;
+const snapshot: (scene: Scene_4.Scene) => string;
 
 // @public
-const solve: (tracks: Tracks, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options_5) => Solved;
+interface Snapshot_2 {
+    // (undocumented)
+    readonly description: string;
+    // (undocumented)
+    readonly model: unknown;
+    // (undocumented)
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+    // (undocumented)
+    readonly svg: string;
+    // (undocumented)
+    readonly version: number;
+}
 
 // @public
-const solve_2: typeof Views.solve;
+const snapshotOf: (parts: Readonly<Record<string, Box_6 | Shape>>, view: Box_6) => Snapshot;
 
 // @public
-const solve_4: (tracks: Track_3.Tracks, items: ReadonlyArray<Track_3.Item>, rules: ReadonlyArray<Layout_2.Rule>, options: Track_3.Options & {
+const solve: {
+    (at: Scene_4.Point, options?: {
+        readonly tolerance?: number | undefined;
+    }): <M>(self: Spec<M>) => Effect.Effect<ReadonlyArray<number>, Script_2.Unreachable>;
+    <M>(self: Spec<M>, at: Scene_4.Point, options?: {
+        readonly tolerance?: number | undefined;
+    }): Effect.Effect<ReadonlyArray<number>, Script_2.Unreachable>;
+};
+
+// @public
+const solve_2: (tracks: Tracks, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options_5) => Solved;
+
+// @public
+const solve_3: typeof Views.solve;
+
+// @public
+const solve_5: (tracks: Track_3.Tracks, items: ReadonlyArray<Track_3.Item>, rules: ReadonlyArray<Layout_2.Rule>, options: Track_3.Options & {
     readonly type: string;
     readonly at?: (index: number) => number;
 }) => {
@@ -11367,7 +11386,7 @@ declare namespace Stage {
         Part_4 as Part,
         Point_3 as Point,
         Shape,
-        Snapshot_2 as Snapshot,
+        Snapshot,
         Stage_2 as Stage,
         StageError,
         Surface,
@@ -11958,6 +11977,9 @@ interface Target<M> extends Draggable<M> {
 const targetIds: (targets: Targets) => ReadonlyArray<string>;
 
 // @public
+const targetOf: <M>(target: Target<M>) => (model: M, scene: Scene_4.Scene, part: Part_2.Ref, at: Scene_4.Point, state: Choice) => Effect.Effect<Scene_4.Point, Script_2.Unreachable, Text_3.TextMetrics>;
+
+// @public
 type Targets = ReadonlyArray<string> | Part_2.Select;
 
 // @public (undocumented)
@@ -12502,7 +12524,7 @@ declare namespace Track {
         Tracks,
         Options_5 as Options,
         Solved,
-        solve
+        solve_2 as solve
     }
 }
 
@@ -12513,7 +12535,7 @@ declare namespace Track_2 {
         Tracks,
         Options_5 as Options,
         Solved,
-        solve
+        solve_2 as solve
     }
 }
 
@@ -15282,7 +15304,7 @@ declare namespace View {
         Pace,
         ScrollerOptions,
         Shake,
-        solve_2 as solve,
+        solve_3 as solve,
         crop_2 as crop,
         matrix_2 as matrix,
         shows_2 as shows,

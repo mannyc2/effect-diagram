@@ -51,44 +51,54 @@ const linear = (A: Array<Array<number>>, b: Array<number>): Array<number> => {
   return Array.map(rows, (row, i) => (row[n] ?? 0) / (row[i] ?? 1))
 }
 
+/** One Gauss-Newton step from `q` towards putting the grabbed point under `p`, on the prediction's slope there. */
+export const gaussNewton = (v: VaryMemory, q: Params, p: Point): Array<number> => {
+  const g0 = predict(v, q) ?? p
+  const rx = p.x - g0.x
+  const ry = p.y - g0.y
+  const J = Array.map(q, (x, i) => {
+    const h = 1e-3 * Math.max(1, Math.abs(x))
+    const g1 = predict(v, Array.map(q, (y, j) => (j === i ? y + h : y))) ?? g0
+    return [(g1.x - g0.x) / h, (g1.y - g0.y) / h] as const
+  })
+  const A = Array.map(J, (a, i) => Array.map(J, (b, j) => a[0] * b[0] + a[1] * b[1] + (i === j ? 1e-9 : 0)))
+  return linear(A, Array.map(J, (d) => d[0] * rx + d[1] * ry))
+}
+
+/** `q` within the vary's constraint: as far towards it from `from` as the constraint allows, then along each number. */
+export const within = (v: VaryMemory, from: Params, q: Params): Params => {
+  const constraint = v.node.constraint
+  const ok = (x: Params) => constraint === undefined || Array.every(constraint(x), Number.isLessThanOrEqualTo(1e-9))
+  if (ok(q)) return q
+  const line = (a: Params, b: Params, t: number) => Array.map(a, (x, i) => x + t * ((b[i] ?? x) - x))
+  const farthest = (a: Params, b: Params): Params => {
+    if (ok(b)) return b
+    let lo = 0
+    let hi = 1
+    for (let it = 0; it < 52; it++) {
+      const t = (lo + hi) / 2
+      if (ok(line(a, b, t))) lo = t
+      else hi = t
+    }
+    return line(a, b, lo)
+  }
+  let at = farthest(from, q)
+  for (let i = 0; i < at.length; i++) at = farthest(at, Array.map(at, (x, j) => (j === i ? (q[i] ?? x) : x)))
+  return at
+}
+
 /** The numbers that put the grabbed point under `p`: Gauss-Newton on the prediction, then the constraint. */
 export const solve = (v: VaryMemory, p: Point): Params => {
   if (predict(v, v.params) === undefined) return v.params
   let q = [...v.params]
   for (let it = 0; it < 4; it++) {
-    const g0 = predict(v, q) ?? p
-    const rx = p.x - g0.x
-    const ry = p.y - g0.y
-    const J = Array.map(q, (x, i) => {
-      const h = 1e-3 * Math.max(1, Math.abs(x))
-      const g1 = predict(v, Array.map(q, (y, j) => (j === i ? y + h : y))) ?? g0
-      return [(g1.x - g0.x) / h, (g1.y - g0.y) / h] as const
-    })
-    const A = Array.map(J, (a, i) => Array.map(J, (b, j) => a[0] * b[0] + a[1] * b[1] + (i === j ? 1e-9 : 0)))
-    const dq = linear(A, Array.map(J, (d) => d[0] * rx + d[1] * ry))
+    const dq = gaussNewton(v, q, p)
     q = Array.map(q, (x, i) => x + (dq[i] ?? 0))
     if (Math.hypot(...dq) < 1e-6) break
   }
   // A slope read off renders that saturate (a slice near the whole pie) can send a step past any number: kept.
   if (!Array.every(q, globalThis.Number.isFinite)) return v.params
-  const constraint = v.node.constraint
-  const ok = (x: Params) => constraint === undefined || Array.every(constraint(x), Number.isLessThanOrEqualTo(1e-9))
-  if (ok(q)) return q
-  const line = (from: Params, to: Params, t: number) => Array.map(from, (x, i) => x + t * ((to[i] ?? x) - x))
-  const farthest = (from: Params, to: Params): Params => {
-    if (ok(to)) return to
-    let lo = 0
-    let hi = 1
-    for (let it = 0; it < 52; it++) {
-      const t = (lo + hi) / 2
-      if (ok(line(from, to, t))) lo = t
-      else hi = t
-    }
-    return line(from, to, lo)
-  }
-  let at = farthest(v.params, q)
-  for (let i = 0; i < at.length; i++) at = farthest(at, Array.map(at, (x, j) => (j === i ? (q[i] ?? x) : x)))
-  return at
+  return within(v, v.params, q)
 }
 
 /**

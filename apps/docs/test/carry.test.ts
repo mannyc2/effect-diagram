@@ -186,17 +186,11 @@ layer(Text.layerBuiltin)((it) => {
     { timeout: 60_000 }
   )
 
-  /**
-   * The character's carry planned on the board's stage: it grips the card, lets it go into the column, and waits
-   * while the drop travels. The wait is a workaround: a film ends on the frame showing its last line's end, and a
-   * contact due after it is never sent, so a line that ended on its release would never drop. It goes once a film
-   * lasts until its last contact is due.
-   */
+  /** The character's carry planned on the board's stage: it grips the card and lets it go into the column. */
   const planned = (board: Board.Board<unknown>, lands: Stage.Box) => {
     const facts: ReadonlyArray<Fact> = [
       { _tag: "Held", part: held, id: "grip" },
-      { _tag: "Dropped", part: held, into, id: "drop" },
-      { _tag: "Waited", ms: 400, id: "rest" }
+      { _tag: "Dropped", part: held, into, id: "drop" }
     ]
     return Script.plan(Script.make(Array.map(facts, Script.after)), actors.full, start(view)).pipe(
       Effect.provide(hosted(board, lands))

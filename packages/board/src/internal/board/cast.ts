@@ -12,9 +12,9 @@
  * manner's move (`move.ts`). A frame's inputs reach the board at the time of the frame before, as `Film.record` sends
  * a page a frame's contacts before it steps the page's time to the frame's, so where a film's frames are the board's
  * own 16 ms, the film draws what recording it on the live board captures. The frames are worked out once, the first
- * time one is asked for, in the film's order, so a film gives the same frame for the same time in any order. A film's
- * frames are timed here as a film times them (to the nanosecond, frame `i` at `i / rate` seconds), as `Accents` in the
- * Parcel example times its own.
+ * time one is asked for, in the film's order, so a film gives the same frame for the same time in any order. They
+ * keep the film's own rules: each frame at its time (`Film.timeOf`), a time drawn as the frame showing it
+ * (`Film.indexAt`), and each frame's inputs as the film sends them (`Film.inputsOn`).
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
@@ -93,32 +93,9 @@ const stateAt = <M>(s: Showing<M>, t: number, shown: M | undefined): Effect.Effe
   playing(s, t) && s.change.state !== undefined ? s.change.state(t - s.change.start) : Effect.succeed(shown)
 
 /**
- * The time of a film's frame `i`, in ms, to the nanosecond, as a film times it: `i / rate` seconds, rounded once. A
- * copy of the film's own rule (`frameMillis` in motion's frames.ts), which motion keeps private.
- */
-const frameTime = (rate: Rational.Rational, i: number): number => {
-  const scaled = BigInt(i) * 1_000_000_000n * rate.denominator
-  return globalThis.Number((2n * scaled + rate.numerator) / (2n * rate.numerator)) / 1_000_000
-}
-
-/**
- * The frame a film shows at a time: the last frame at or before it. A copy of the film's own rule (`frameAt` in
- * motion's frames.ts), which motion keeps private.
- */
-const frameShowing = (rate: Rational.Rational, time: number): number => {
-  let i = Math.max(
-    0,
-    Math.floor((time * globalThis.Number(rate.numerator)) / (1000 * globalThis.Number(rate.denominator)))
-  )
-  while (i > 0 && frameTime(rate, i) > time) i--
-  while (frameTime(rate, i + 1) <= time) i++
-  return i
-}
-
-/**
- * The film's inputs that reach a board, frame by frame, as its pointer, in the order `Film.record` sends a host its
- * inputs: the part held since an earlier frame carried to its holder's point (a move), then each contact due, a grip
- * pressing it, a drop letting it go, a press doing both.
+ * The film's inputs that reach a board, frame by frame, as its pointer: what the film sends a host on each frame
+ * (`Film.inputsOn`), the part held since an earlier frame carried to its holder's point (a move), then each contact
+ * due, a grip pressing the board's part, a drop letting it go, a press doing both.
  */
 const pointersOf = <R>(film: Film.Film<R>, options: StageOptions | undefined) => {
   const own = (part: string) => boardKey(options, part)
@@ -128,27 +105,6 @@ const pointersOf = <R>(film: Film.Film<R>, options: StageOptions | undefined) =>
     at,
     key
   })
-  /**
-   * The grip holding one of the board's parts as frame `i` begins: the last grip or release before it, a grip. A copy
-   * of the film's own rule (the held part `sendInput` keeps in film.ts), which motion keeps private.
-   */
-  const holding = (i: number) =>
-    Option.filter(
-      Array.findLast(film.cues, (c) => c.frame < i && (c.fact._tag === "Held" || c.fact._tag === "Dropped")),
-      (c) => c.fact._tag === "Held" && Option.isSome(own(c.fact.part))
-    )
-  /**
-   * Where a held part is carried on frame `i`: its holder's named point then, else where it was gripped. A copy of the
-   * film's own rule (`heldPoint` in film.ts), which motion keeps private.
-   */
-  const carried = (held: Film.Cue, i: number): Effect.Effect<Scene.Point | undefined, never, R> =>
-    Option.match(Array.findFirst(film.cast, (c) => c.name === held.line), {
-      onNone: () => Effect.succeed(held.point),
-      onSome: (holder) =>
-        held.with === undefined
-          ? Effect.succeed(held.point)
-          : Effect.map(holder.point(frameTime(film.rate, i), held.with), Option.getOrElse(() => held.point))
-    })
   /** The board's pointer for a contact due on frame `i`: a grip presses it, a drop lets it go, a press does both. */
   const contact = (i: number, cue: Film.Cue): ReadonlyArray<Pointer> => {
     const { fact, point } = cue
@@ -165,20 +121,11 @@ const pointersOf = <R>(film: Film.Film<R>, options: StageOptions | undefined) =>
           )
     })
   }
-  const contacts = (i: number): ReadonlyArray<Pointer> => {
-    const due: ReadonlyArray<Film.Cue> = Array.filter(film.cues, (c) => c.frame === i)
-    return Array.flatMap(due, (cue) => contact(i, cue))
-  }
   const onFrame = (i: number) =>
-    Effect.map(
-      Option.match(holding(i), {
-        onNone: () => Effect.succeed<ReadonlyArray<Pointer>>([]),
-        onSome: (held) =>
-          Effect.map(carried(held, i), (at): ReadonlyArray<Pointer> =>
-            at === undefined ? [] : [pointer(i, "Move", at, "")])
-      }),
-      (moves) => [...moves, ...contacts(i)]
-    )
+    Effect.map(Film.inputsOn(film, i), (due): ReadonlyArray<Pointer> => [
+      ...Option.match(due.move, { onNone: () => [], onSome: (at) => [pointer(i, "Move", at, "")] }),
+      ...Array.flatMap(due.cues, (cue) => contact(i, cue))
+    ])
   return Effect.map(Effect.forEach(Array.range(0, Film.length(film) - 1), onFrame, { concurrency: 1 }), Array.flatten)
 }
 
@@ -408,7 +355,7 @@ const replay = <M, E, R>(live: Live<M, E>, first: State<M>, pointers: ReadonlyAr
     let k = 0
     for (let i = 0; i < Film.length(film); i++) {
       // A frame's inputs reach the board at the time of the frame before, as `Film.record` sends them.
-      const t = frameTime(film.rate, Math.max(0, i - 1))
+      const t = Duration.toMillis(Film.timeOf(film.rate, Math.max(0, i - 1)))
       for (let p = pointers[k]; p !== undefined && p.frame === i; p = pointers[++k]) {
         const h = r.held
         if (p._tag === "Down") r.held = h ?? pressOf(live, r.s, p)
@@ -454,7 +401,7 @@ export const cast = <M, R>(
       spans: [],
       scene: (time) =>
         Effect.flatMap(shows, (all) => {
-          const i = Number.clamp(frameShowing(film.rate, time), { minimum: 0, maximum: all.length - 1 })
+          const i = Number.clamp(Film.indexAt(film.rate, time), { minimum: 0, maximum: all.length - 1 })
           return sceneAt(all[i] ?? { scene: first.scene, change: undefined }, time)
         }),
       point: () => Effect.succeedNone

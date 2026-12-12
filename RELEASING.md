@@ -46,8 +46,10 @@ npm points `latest` at a name's first version, so `latest` stays on `0.1.0-beta.
 
 Then, once, in npm's and GitHub's settings:
 
-1. **Trust the workflow on npm.** Open each package's **Settings → Trusted publishing** on npmjs.com, choose
-   **GitHub Actions**, and enter:
+1. **Trust the workflow on npm, on the day of the first workflow release.** npm drops a trust that hasn't published
+   within 2 days of being made ("Trusted publisher configuration expiry" in npm's trusted publishing docs), so make
+   them once the release's tag is pushed (step 3 of the release, below) and before the publish is dispatched (step
+   4). Open each package's **Settings → Trusted publishing** on npmjs.com, choose **GitHub Actions**, and enter:
 
    | Field                | Value            |
    | -------------------- | ---------------- |
@@ -57,12 +59,32 @@ Then, once, in npm's and GitHub's settings:
    | Environment name     | `npm`            |
    | Allowed actions      | `npm publish`    |
 
+   Or all 17 from a terminal, from the repository's root. `npm trust` needs npm 11.15.0 or later for
+   `--allow-publish`, so this runs npm 11 through `bunx`, whatever npm is installed. Without `--allow-publish` a
+   trust made after 2026-09-03 allows only `npm stage publish`, and the workflow's `npm publish` fails. npm asks for
+   2FA only when it runs in a terminal (from a script or a pipe it fails with `EOTP`), and after the first approval
+   it offers to skip 2FA for 5 minutes, which covers the rest:
+
+   ```sh
+   # The list on fd 3, so npm's 2FA prompt reads the terminal.
+   while read -r dir name version <&3; do
+     bunx npm@11 trust github "$name" --repo mannyc2/effect-diagram --file publish.yml --env npm \
+       --allow-publish --yes || break
+   done 3< <(bun bench/release/packages.ts)
+   ```
+
+   npm doesn't check a trust when it's made, so a typo shows only when the workflow publishes;
+   `bunx npm@11 trust list <name>` shows what one holds. A name has one trust: `bunx npm@11 trust revoke --id <id>
+   <name>` removes it so it can be made again.
+
 2. **Protect the `npm` environment.** In the repository's **Settings → Environments**, make an `npm` environment
    with the owner as a required reviewer, and its deployment branches and tags limited to the tag pattern `v*`. Only
-   the publish job uses it, so a dry run is never held for approval.
+   the publish job uses it, so a dry run is never held for approval. (Done 2026-12-12.)
 
 3. **Close the token path.** Set each package's **Publishing access** to "Require two-factor authentication and
-   disallow tokens".
+   disallow tokens", or run `bunx npm@11 access set mfa=publish "$name"` in the same loop, in a terminal. Unlike the
+   trusts it doesn't expire, so it can be done any day. The workflow's publishes aren't affected: npm trusts it
+   through GitHub's OIDC token, not an npm token.
 
 ## Peer ranges
 
@@ -127,7 +149,9 @@ them, when they decide to.
 
    The dry run checks the tag against every manifest, runs `bun run ready`, packs every package, checks the archives
    in a clean project, and runs `npm publish --dry-run` on each, in dependency order. With `dry-run=false` the publish
-   job then waits for approval in the `npm` environment and publishes the archives the build job checked.
+   job then waits for approval in the `npm` environment and publishes the archives the build job checked. The first
+   release through the workflow needs npm's trusts made first, the same day ("The first release", item 1): the dry
+   run doesn't use them, so a missing or wrong one shows only in the publish job.
 
 A prerelease `x.y.z-alpha.N`, `-beta.N` or `-rc.N` goes to the dist-tag of that name, and only a plain `x.y.z` goes
 to `latest`. A version already on npm is skipped, so dispatching the same tag again finishes an interrupted release.

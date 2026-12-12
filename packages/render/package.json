@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/render",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "A scene written as SVG, drawn as PNG by resvg (an optional peer) or as frames, with an asset service for its images.",
   "license": "MIT",
   "repository": {

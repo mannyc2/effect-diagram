@@ -1,10 +1,10 @@
 # Migrating from 0.1.0-beta.0
 
-0.1.0-beta.0 is the release on npm (`main` at 9fed63dc). The rewrite keeps its 33 diagram types and their Mermaid,
-and changes nearly everything around them: one package with an entry per module and per type, Effect 4.2, models as
-Effect Schemas with parts and references, a look instead of themes, problems with 31 shared codes, and a command
-line whose verbs are the MCP server's. Each section below says what you wrote against 0.1.0-beta.0 and what you write
-now. Every claim was checked in both trees (the pinned 0.1.0-beta.0 and this branch); the commands were run.
+0.1.0-beta.0 is the release before the rewrite (`main` at 9fed63dc, not on npm). The rewrite keeps its 33 diagram types
+and their Mermaid, and changes nearly everything around them: one package with an entry per module and per type, Effect
+4.2, models as Effect Schemas with parts and references, a look instead of themes, problems with 31 shared codes, and a
+command line whose verbs are the MCP server's. Each section below says what you wrote against 0.1.0-beta.0 and what you
+write now. Every claim was checked in both trees (the pinned 0.1.0-beta.0 and this branch); the commands were run.
 
 ## Install and support
 

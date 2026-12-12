@@ -22,19 +22,25 @@ the same file name, so each package packs into a folder of its own:
 bun install --frozen-lockfile
 bun run ready
 bun bench/build.ts
-bun bench/release/packages.ts > order.txt
+mkdir packs && bun bench/release/packages.ts > packs/order.txt
+# bun publish wants a package.json where it runs, even to publish an archive: a placeholder, never published.
+printf '{ "name": "release-packs", "private": true }\n' > packs/package.json
 while read -r dir name version; do
   mkdir -p "packs/$dir" && (cd "packages/$dir" && bun pm pack --ignore-scripts --destination "../../packs/$dir")
-done < order.txt
+done < packs/order.txt
 bun bench/gates/packed.ts $(for t in packs/*/*.tgz; do printf -- '--tarball %s ' "$t"; done)
-while read -r dir name version; do npm publish packs/"$dir"/*.tgz --access public --tag beta; done < order.txt
+cd packs && while read -r dir name version; do
+  bun publish --access public --tag beta --tolerate-republish "$dir"/*.tgz
+done < order.txt
 ```
 
 `effect-diagram-cli` is new in the release after 0.1.0-beta.0 (the bin was `effect-diagram`'s until then), and so are
-the `@effect-diagram/*` packages (the library was one package until then), so their first versions, whichever they
-are, go up this way too; `effect-diagram` itself is on npm already.
+the `@effect-diagram/*` packages (the library was one package until then). `effect-diagram` isn't on npm either: on
+2026-12-12 the registry had none of the 17 names, so 0.1.0-beta.1 is every name's first version and goes up this way.
+A version published by hand carries no provenance (npm signs it only from a CI run), so the hand publish is
+`bun publish`, which asks for none; the workflow's publishes after it are signed.
 
-npm points `latest` at a name's first version, so `latest` stays on `0.1.0-beta.0` until a plain `x.y.z` release, and
+npm points `latest` at a name's first version, so `latest` stays on `0.1.0-beta.1` until a plain `x.y.z` release, and
 `beta` moves with each prerelease.
 
 Then, once, in npm's and GitHub's settings:

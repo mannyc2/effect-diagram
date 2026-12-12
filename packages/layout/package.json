@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/layout",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Graph and track layout: layered, tree, grid, radial, stress and manual engines, edge routing, and layouts that keep their places.",
   "license": "MIT",
   "repository": {

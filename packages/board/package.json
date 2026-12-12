@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/board",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "A live board that edits a diagram (undo, redo, drag, keyboard), and its Effect UI views.",
   "license": "MIT",
   "repository": {

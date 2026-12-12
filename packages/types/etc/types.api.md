@@ -3376,7 +3376,7 @@ const VennSet: Schema.Struct<{
 type VennSet = typeof VennSet.Type;
 
 // @public
-const VERSION = "0.1.0-beta.0";
+const VERSION = "0.1.0-beta.1";
 
 // @public (undocumented)
 interface Wardley extends M.Of<typeof _Model_31> {

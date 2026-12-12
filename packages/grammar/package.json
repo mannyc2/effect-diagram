@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/grammar",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Line grammars in Effect: one table gives the reader and the indented writer, with blocks, front matter and problems that point at the text.",
   "license": "MIT",
   "repository": {

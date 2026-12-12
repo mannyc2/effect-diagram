@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/scene",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "A 2D vector scene with looks: marks, groups and frames, colours and effects by token, hit testing and a legibility check.",
   "license": "MIT",
   "repository": {

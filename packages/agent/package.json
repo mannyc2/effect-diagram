@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/agent",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "The agent verbs (guide, check, draw, edit, diff, moves) as an effect/ai toolkit and an MCP server, over the types a host gives.",
   "license": "MIT",
   "repository": {

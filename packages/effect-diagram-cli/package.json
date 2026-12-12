@@ -1,6 +1,6 @@
 {
   "name": "effect-diagram-cli",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "The effect-diagram command on Bun: check, draw, fix and describe diagrams of every built-in type, and serve them to agents over MCP.",
   "license": "MIT",
   "repository": {

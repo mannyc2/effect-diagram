@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/scale",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "D3-style scales with no DOM: linear, log, time, band and point, with calendar-aware ticks thinned to the width they get.",
   "license": "MIT",
   "repository": {

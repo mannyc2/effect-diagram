@@ -15395,7 +15395,7 @@ type VerbTool<Name extends Verb, Success> = Tool.Dynamic<Name, {
 }>;
 
 // @public
-const VERSION = "0.1.0-beta.0";
+const VERSION = "0.1.0-beta.1";
 
 // @public
 const video: Frame_4;

@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/types",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "The 33 built-in diagram types (flowchart, sequence, gantt, pie and 29 more), each with its Mermaid reader and writer.",
   "license": "MIT",
   "repository": {

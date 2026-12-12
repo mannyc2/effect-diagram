@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/motion",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Seekable animation of a scene: tweens, morphs, springs, presets, a camera, timelines and a reduced form of each transition.",
   "license": "MIT",
   "repository": {

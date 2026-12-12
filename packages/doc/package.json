@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/doc",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Agent-editable Effect Schema documents: parts found by id and pointer, problems that carry their fixes, JSON Patches, the line format, and time-sliced runs.",
   "license": "MIT",
   "repository": {

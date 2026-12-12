@@ -9,6 +9,7 @@ import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import { type Hand, PlainHand, tipAt, turned } from "./dial.ts"
 import { branching, free, nested } from "./drag-models.ts"
 
 const LAWS: ReadonlyArray<DragTesting.Law> = ["reach", "still", "small", "follow", "blend", "order", "escape"]
@@ -60,5 +61,26 @@ layer(Testing.TestTextMetrics.layer())("DragTesting.feel", (it) => {
       const blended = yield* DragTesting.feel(target, runs, { drag: page })
       expect(Array.filter(blended, (r) => !r.ok)).toEqual([])
       expect(checked(blended, "blend")).toBeGreaterThan(0)
+    }))
+
+  it.effect("small: a whenFar inside the spec switches at its own gap, not the 48 px of one at the root", () =>
+    Effect.gen(function*() {
+      const target = Draw.draggable(PlainHand)
+      const runs = yield* Effect.forEach(
+        [0, 30, 60, 90, 0, 45],
+        (turn) => Effect.map(Draw.draw(PlainHand)({ turn }), ({ scene }) => ({ model: { turn }, scene })),
+        { concurrency: 1 }
+      )
+      // The nearer of no turn and a quarter turn, back to where the hand was past 12 px, every drop mapped as a page
+      // that saves its drops maps them: the whenFar under the onDrop, not at the spec's root.
+      const poses = Drag.closest<Hand>([
+        Drag.fixed(turned(0), { guess: tipAt(0) }),
+        Drag.fixed(turned(90), { guess: tipAt(90) })
+      ])
+      const page: Drag.Override<Hand> = (generated) =>
+        poses.pipe(Drag.whenFar(generated.stay, { gap: 12 }), Drag.onDrop((choice) => choice))
+      const results = yield* DragTesting.feel(target, runs, { drag: page })
+      expect(Array.filter(results, (r) => !r.ok)).toEqual([])
+      expect(checked(results, "small")).toBeGreaterThan(0)
     }))
 })

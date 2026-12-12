@@ -11,6 +11,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Catalog from "./catalog/generate.ts"
@@ -130,11 +131,63 @@ type Step = {
   readonly eff: ReadonlyArray<Point | undefined>
 }
 
-/** `small`: a state changes only across a boundary of the spec, and a blend's targets move at most as the pointer. */
+/**
+ * Each `whenFar`'s gap, by its path as the match names it (`Match.decide`'s `far`): a `closest`'s or a `between`'s
+ * spec at `.i`, a `whenFar`'s own at `.s` and its background at `.b`. Outer first.
+ */
+const whenFarGaps = <M>(root: Nodes.Node<M>): ReadonlyMap<string, number> => {
+  const gaps = new Map<string, number>()
+  const walk = (s: Nodes.Node<M>, path: string): void => {
+    switch (s._tag) {
+      case "Fixed":
+      case "Switch":
+      case "DropTarget":
+      case "Vary":
+        return
+      case "Closest":
+      case "Between":
+        return Array.forEach(s.nodes, (c, i) => walk(c, `${path}.${i}`))
+      case "WhenFar":
+        gaps.set(path, s.gap)
+        walk(s.node, `${path}.s`)
+        return walk(s.background, `${path}.b`)
+      case "Chaining":
+      case "Floating":
+      case "OnDrop":
+      case "During":
+      case "Transition":
+        return walk(s.node, path)
+      default:
+        return s satisfies never
+    }
+  }
+  walk(root, "")
+  return gaps
+}
+
+/** The paths of the `whenFar`s a match took to their background (`far`: each path, then `;`). */
+const farSides = (far: string): ReadonlySet<string> => new Set(Array.dropRight(String.split(far, ";"), 1))
+
+/**
+ * The gap of the `whenFar` a step took across: the outermost whose side changed, since taking one to its background
+ * starts or stops matching the `whenFar`s there. 48 px, the default, where none is known.
+ */
+const crossedGap = (gaps: ReadonlyMap<string, number>, far: string, was: string): number => {
+  const [now, before] = [farSides(far), farSides(was)]
+  return Option.match(Array.findFirst(gaps, ([path]) => now.has(path) !== before.has(path)), {
+    onNone: () => 48,
+    onSome: ([, gap]) => gap
+  })
+}
+
+/**
+ * `small`: a state changes only across a boundary of the spec (a `whenFar` at its own gap, wherever it sits), and a
+ * blend's targets move at most as the pointer.
+ */
 const checkSmall = <M>(
   counts: Tally["counts"],
   fail: Fail,
-  root: Nodes.Node<M>,
+  farGaps: ReadonlyMap<string, number>,
   sigma: number,
   m: Memory.Memory<M>,
   step: Step,
@@ -152,7 +205,7 @@ const checkSmall = <M>(
   if (shownKey(m) === step.was || a._tag !== "Leaf") return
   const now = a.leaf
   if (m.shown.far !== step.farWas) {
-    const [g, gap] = [Number.ReducerMin.combineAll(step.gaps), root._tag === "WhenFar" ? root.gap : 48]
+    const [g, gap] = [Number.ReducerMin.combineAll(step.gaps), crossedGap(farGaps, m.shown.far, step.farWas)]
     if (g !== Infinity && Math.abs(g - gap) > 2 * s + EPS) fail("small", { at: step.p, whenFar: g })
     return
   }
@@ -240,7 +293,7 @@ const runOne = <M>(
     if (key === undefined || at === undefined) return
     const grab = Memory.grabOf(scene, key, at, isEdge)
     const root = Engine.specFor(target, { drag }, grab, at)(model, scene, key)
-    const sigma = stickinessOf(root)
+    const [sigma, farGaps] = [stickinessOf(root), whenFarGaps(root)]
     const renders = new Map<string, Scene.Scene | undefined>()
     const draw = (next: M) => target.render(next, scene)
     const fail: Fail = (law, data) => {
@@ -294,7 +347,7 @@ const runOne = <M>(
             yield* landWanted(m)
             if (checkLaws) {
               const s = Memory.hyp(p, from)
-              checkSmall(t.counts, fail, root, sigma, m, { from, p, was, farWas, gaps, eff }, s)
+              checkSmall(t.counts, fail, farGaps, sigma, m, { from, p, was, farWas, gaps, eff }, s)
               checkSmooth(t.counts, fail, m, from, p, s)
             }
           }

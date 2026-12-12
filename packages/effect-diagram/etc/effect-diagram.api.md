@@ -9051,8 +9051,8 @@ const play_2: <M>(target: Target<M>) => (model: M, scene: Scene_4.Scene, part: P
 
 // @public
 interface Played<M> {
-    readonly at: (t: number) => Effect.Effect<M, never, Text_3.TextMetrics>;
-    readonly duration: number;
+    readonly at: (time: Duration.Input) => Effect.Effect<M, never, Text_3.TextMetrics>;
+    readonly duration: Duration.Duration;
 }
 
 declare namespace Png {

@@ -82,6 +82,18 @@ const tipsOf = <R>(line: Script.Line<Hand, R>) =>
   )
 
 layer(env)("A character's changes on a board", (it) => {
+  it.effect("a character's target plays a change as the plan's line of it: its length a Duration, then its states", () =>
+    Effect.gen(function*() {
+      expect(Draw.draggable(PlainHand).move).toBeUndefined()
+      const move = Option.getOrThrow(Option.fromUndefinedOr(Draw.draggable(SpringHand).move))
+      const [played, line] = [yield* move({ turn: 0 }, { turn: 90 }), yield* planned(0, 90)]
+      expect(Duration.equals(played.duration, line.duration)).toBe(true)
+      expect(Duration.toMillis(played.duration)).toBe(400)
+      for (const t of [0, 16, 100, 250, 399]) expect(yield* played.at(t)).toEqual(yield* line.at(t))
+      expect(yield* played.at(Duration.millis(400))).toEqual({ turn: 90 })
+      expect(yield* played.at(Duration.seconds(1))).toEqual({ turn: 90 })
+    }))
+
   it.effect("a switch between two poses plays the manner's move: the hand turns on the dial, rings past and settles", () =>
     Effect.scoped(Effect.gen(function*() {
       const s = yield* TestSession.make(SpringHand)({ turn: 0 }, { drag: poses })

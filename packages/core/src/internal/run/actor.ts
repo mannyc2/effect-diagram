@@ -158,7 +158,7 @@ export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefin
       { name: self.name, state: self, facts: Script.Patched, update: () => Effect.succeed(to), manner, draw: drawing },
       from
     ).pipe(
-      Effect.map((line): Drag.Played<M> => ({ duration: Duration.toMillis(line.duration), at: (t) => line.at(t) })),
+      Effect.map((line): Drag.Played<M> => ({ duration: line.duration, at: line.at })),
       Effect.provideService(Stage.Stage, NOWHERE)
     )
 }

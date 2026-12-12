@@ -8,6 +8,7 @@ import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
+import type * as Duration from "effect/Duration"
 import type * as Effect from "effect/Effect"
 import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
@@ -96,12 +97,15 @@ export interface Target<M> extends Draggable<M> {
   readonly move?: ((from: M, to: M) => Effect.Effect<Played<M>, never, Text.TextMetrics>) | undefined
 }
 
-/** A change of state as a type moves through it (`Target.move`): how long it takes, and its state at each time. */
+/**
+ * A change of state as a type moves through it (`Target.move`): how long it takes, and its state at each time, as a
+ * script's line has them (`Script.Line`).
+ */
 export interface Played<M> {
-  /** In ms. */
-  readonly duration: number
-  /** The state `t` ms in: the state it leaves at 0, the state it goes to from `duration` on. */
-  readonly at: (t: number) => Effect.Effect<M, never, Text.TextMetrics>
+  /** How long the move takes. */
+  readonly duration: Duration.Duration
+  /** The state `time` into the move: the state it leaves at zero, the state it goes to from `duration` on. */
+  readonly at: (time: Duration.Input) => Effect.Effect<M, never, Text.TextMetrics>
 }
 
 /** How a drag runs beside its target: a page's own drags, how many scenes it keeps, and its spec if built already. */

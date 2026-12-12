@@ -4,6 +4,7 @@
 
 ```ts
 
+import type * as Duration from 'effect/Duration';
 import type * as Effect from 'effect/Effect';
 import type * as Layout from '@effect-diagram/layout/Layout';
 import type * as Motion from '@effect-diagram/motion/Motion';
@@ -203,8 +204,8 @@ const play: <M>(target: Target<M>) => (model: M, scene: Scene.Scene, part: Part.
 
 // @public
 interface Played<M> {
-    readonly at: (t: number) => Effect.Effect<M, never, Text_2.TextMetrics>;
-    readonly duration: number;
+    readonly at: (time: Duration.Input) => Effect.Effect<M, never, Text_2.TextMetrics>;
+    readonly duration: Duration.Duration;
 }
 
 // @public

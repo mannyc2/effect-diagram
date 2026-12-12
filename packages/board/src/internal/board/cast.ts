@@ -24,6 +24,7 @@ import * as Film from "@effect-diagram/motion/Film"
 import type * as Motion from "@effect-diagram/motion/Motion"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
@@ -37,7 +38,7 @@ import type { Board, StageOptions, State } from "./boardTypes.ts"
 import { boardKey, viewedOf } from "./host.ts"
 import { middle, past, pressed, pressedAt } from "./input.ts"
 import { drawOf, type Live, type Mover } from "./live.ts"
-import { moverOf } from "./move.ts"
+import { lasts, moverOf } from "./move.ts"
 import { changeOf, keep } from "./play.ts"
 import { apply } from "./rebase.ts"
 
@@ -270,7 +271,8 @@ interface Going<M> {
 /**
  * A change of a character's state as its move, as the board plays it (`move.ts`): from the state on screen at `t` to
  * the one it goes to, each frame the character drawn in the state the move is in, then the scene it ends on. Where
- * there is nothing to move (the same state, a move of no length) or no move to be had, `plain` plays instead.
+ * there is nothing to move (the same state, a move of no length or of none that ends) or no move to be had, `plain`
+ * plays instead.
  */
 const moveTo = <M, E>(
   live: Live<M, E>,
@@ -284,11 +286,11 @@ const moveTo = <M, E>(
     const from = yield* stateAt(r.showing, t, going.shown)
     if (from === undefined || Equal.equals(from, going.to)) return yield* plain
     const planned = yield* Effect.exit(Effect.provideContext(mover.move(from, going.to), live.services))
-    if (Exit.isFailure(planned) || planned.value.duration <= 0) return yield* plain
+    if (Exit.isFailure(planned) || !lasts(planned.value.duration)) return yield* plain
     const played = planned.value
     const change: Change<M> = {
       start: t,
-      duration: played.duration,
+      duration: Duration.toMillis(played.duration),
       follows: going.follows,
       frame: (dt) => Effect.provideContext(Effect.flatMap(played.at(dt), mover.render), live.services),
       state: (dt) => Effect.provideContext(played.at(dt), live.services)

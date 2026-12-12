@@ -8,6 +8,7 @@ import type * as Drag from "@effect-diagram/drag/Drag"
 import type * as Motion from "@effect-diagram/motion/Motion"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
@@ -37,10 +38,13 @@ export const moverOf = <M, E>(
 const onScreen = <M, E>(live: Live<M, E>, shown: M | undefined): M | undefined =>
   live.drawnAs !== undefined && live.drawnAs.scene === live.onScreen ? live.drawnAs.model : shown
 
+/** A move that takes some time, and ends. */
+export const lasts = (length: Duration.Duration): boolean => Duration.isPositive(length) && Duration.isFinite(length)
+
 /**
  * Plays a change of a character's state as its move, from the state on screen to `to`, each of its states drawn on
- * the Clock's frames, then shows `last()`. Where there is nothing to move (the same state, a move of no length) or no
- * move to be had, `plain` plays instead.
+ * the Clock's frames, then shows `last()`. Where there is nothing to move (the same state, a move of no length or of
+ * none that ends) or no move to be had, `plain` plays instead.
  */
 const playMove = <M, E>(
   live: Live<M, E>,
@@ -54,11 +58,11 @@ const playMove = <M, E>(
     const from = onScreen(live, shown)
     if (from === undefined || Equal.equals(from, to)) return yield* plain
     const planned = yield* Effect.exit(Effect.provideContext(mover.move(from, to), live.services))
-    if (Exit.isFailure(planned) || planned.value.duration <= 0) return yield* plain
-    const played = planned.value
+    if (Exit.isFailure(planned) || !lasts(planned.value.duration)) return yield* plain
+    const [played, length] = [planned.value, Duration.toMillis(planned.value.duration)]
     const frames = Effect.gen(function*() {
       const t0 = yield* Clock.currentTimeMillis
-      for (let at = 0; at < played.duration; at = (yield* Clock.currentTimeMillis) - t0) {
+      for (let at = 0; at < length; at = (yield* Clock.currentTimeMillis) - t0) {
         const model = yield* played.at(at)
         const scene = yield* mover.render(model)
         live.drawnAs = { scene, model }

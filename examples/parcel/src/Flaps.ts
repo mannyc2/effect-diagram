@@ -8,9 +8,10 @@
  */
 import * as Move from "effect-diagram/Move"
 import * as Array from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Option from "effect/Option"
 import { PARCEL } from "./Constants.ts"
-import { eased, IN, type Moment, naturalOf, settle, smooth } from "./Keys.ts"
+import { eased, IN, settle, smooth, timesOf } from "./Keys.ts"
 import type { State } from "./State.ts"
 
 /** Whether its top is taped shut: its build's postage says. */
@@ -37,31 +38,37 @@ export const openFor = (fall: number, scale: number): number =>
   Math.min(PARCEL.flaps.most, (PARCEL.flaps.perSpeed * fall) / scale)
 
 /**
- * The flaps' move over a jump's moments: a layer keyed like the body's moments, so it lands on their times however
- * the planner fits them. Shut to the jump's top; opening, faster and faster, to `open` degrees past the pose's,
- * widest `lag` ms after the landing; and shut again on their own spring by the body's last moment, so the layer ends
- * with the body. None for a move with no takeoff and landing.
+ * The flaps' move over a jump: a layer keyed like the body's moments, so it lands on their times however the planner
+ * fits them. Shut to the jump's top, `top` (a moment of its body, or one its flight names inside it); opening, faster
+ * and faster, to `open` degrees past the pose's, widest `lag` ms after the landing; and shut again on their own spring
+ * by the body's last moment, so the layer ends with the body. None for a move with no takeoff and landing.
  */
 export const trailing = (
   to: State,
-  moments: ReadonlyArray<Moment>,
+  move: Move.Move<State>,
+  top: string,
   open: number
 ): Option.Option<Move.Layer<State>> => {
-  const body = Array.filter(moments, (m) => m.only !== "pose")
-  const times = Array.scan(body, 0, (t, m) => t + naturalOf(m.length)).slice(1)
-  const takeoff = Array.findFirstIndex(body, (m) => m.name === "takeoff")
-  const land = Array.findFirstIndex(body, (m) => m.point === "feet")
+  const body = move.keys
+  const times = Array.scan(body, 0, (t, k) => t + Duration.toMillis(k.length.natural)).slice(1)
+  const highest = timesOf(move.from, body).get(top)
+  const takeoff = Array.findFirstIndex(body, (k) => Option.contains(k.name, "takeoff"))
+  const land = Array.findFirstIndex(body, (k) => Option.contains(k.point, "feet"))
   return Option.flatMap(Option.all([takeoff, land]), ([up, down]) => {
-    const air = Array.map(Array.range(up, Math.max(up, down - 1)), (i) => ({ i, y: body[i]?.state.place.y ?? 0 }))
-    const top = Array.reduce(air, { i: up, y: Infinity }, (best, m) => (m.y < best.y ? m : best)).i
-    const [last, name] = [body.length - 1, (i: number) => body[i]?.name ?? ""]
-    const [lifted, highest, landed, end] = [times[up] ?? 0, times[top] ?? 0, times[down] ?? 0, times[last] ?? 0]
+    const last = body.length - 1
+    const name = (i: number) => Option.getOrElse(Option.flatMap(Array.get(body, i), (k) => k.name), () => "")
+    const [lifted, landed, end] = [times[up] ?? 0, times[down] ?? 0, times[last] ?? 0]
+    // Its top, if it comes after the takeoff: a jump whose top is where it leaves opens its flaps from there.
+    const peak = highest !== undefined && highest > lifted && highest <= landed ? Option.some(highest) : Option.none()
     const widest = Math.min(landed + PARCEL.flaps.lag, (landed + end) / 2)
     if (down <= up || last <= down) return Option.none()
     const keys: Array.NonEmptyReadonlyArray<Move.Key<State>> = [
       Move.key(past(to, 0), { name: name(up), length: lifted, join: smooth }),
-      ...(top > up ? [Move.key(past(to, 0), { name: name(top), length: highest - lifted, join: smooth })] : []),
-      Move.key(past(to, open), { length: widest - highest, join: eased(IN) }),
+      ...Option.match(peak, {
+        onNone: () => [],
+        onSome: (t) => [Move.key(past(to, 0), { name: top, length: t - lifted, join: smooth })]
+      }),
+      Move.key(past(to, open), { length: widest - Option.getOrElse(peak, () => lifted), join: eased(IN) }),
       Move.key(past(to, 0), {
         name: name(last),
         length: end - widest,
@@ -73,15 +80,18 @@ export const trailing = (
 }
 
 /**
- * A jump's move with its flaps trailing it, `open` degrees at their widest, unless they are taped or the jump has too
- * little fall to open them (it lands at the top of its flight).
+ * A jump's move with its flaps trailing it, shut to its `top` and `open` degrees at their widest, unless they are
+ * taped or the jump has too little fall to open them (it lands at the top of its flight).
  */
 export const flapping = (
   move: Move.Move<State>,
   to: State,
-  moments: ReadonlyArray<Moment>,
+  top: string,
   open: number
 ): Move.Move<State> =>
   taped(to) || open < PARCEL.flaps.least
     ? move
-    : Option.match(trailing(to, moments, open), { onNone: () => move, onSome: (flaps) => Move.alongside(move, flaps) })
+    : Option.match(trailing(to, move, top, open), {
+      onNone: () => move,
+      onSome: (flaps) => Move.alongside(move, flaps)
+    })

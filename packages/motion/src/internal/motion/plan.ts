@@ -10,6 +10,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -18,7 +19,7 @@ import { fit, leadIn, type Span } from "./fit.ts"
 import { frameAt, frameLength, frameMillis, onNanos, snap } from "./frames.ts"
 import * as Manners from "./manner.ts"
 import * as Mixes from "./mix.ts"
-import type { Mixer } from "./mixTypes.ts"
+import type { Inner, Mixer } from "./mixTypes.ts"
 import * as Moves from "./move.ts"
 import type { Rows, State } from "./planTypes.ts"
 import { type Actor, type Entry, type Focus, FrameRate, type Key, type Move, type ScriptError } from "./scriptTypes.ts"
@@ -124,6 +125,15 @@ const placeKeys = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(
     if (end > at) {
       rows.body.push(segment)
       velocity = yield* endVelocity(mixer, segment, line)
+      // The moments the join names inside itself (a flight's top), where the fitted join puts them.
+      const inner = join.moments === undefined ? [] : join.moments(from, key.state, Duration.millis(end - at))
+      for (const m of Array.sort(inner, Order.mapInput(Order.Number, (i: Inner) => i.share))) {
+        if (!(m.share > 0 && m.share < 1)) continue
+        const time = onNanos(at + m.share * (end - at))
+        const state = yield* Tracks.evaluate(segment, time, undefined, line)
+        rows.keys.push({ time: Duration.millis(time), state, name: Option.some(m.name), fact })
+        rows.raws.push({ name: m.name, fact, id, time, own: false, pinned: false, point: undefined })
+      }
     }
     at = end
     rows.keys.push({ time: Duration.millis(at), state: key.state, name: key.name, fact })

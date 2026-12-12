@@ -172,7 +172,7 @@ export const manner: Manner.Manner<State> = (from, to, room) =>
         Enter: () => enter(from, to),
         Shuffle: () => Effect.succeed(shuffle(from, to)),
         Walk: ({ steps }) => Effect.succeed(walk(from, to, steps)),
-        Hop: (options) => hop(from, to, options, room.length),
+        Hop: (options) => hop(from, to, options),
         Lean: () => Effect.succeed(lean(from, to)),
         Poke: () => poke(from, to),
         Nudge: () => nudge(from, to),

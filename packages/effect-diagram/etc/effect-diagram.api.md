@@ -298,6 +298,12 @@ interface ArchitectureDiagram extends M.Of<typeof _Model_2> {
 const ArchitectureDiagram_2: Codec_2<ArchitectureDiagram, unknown, never, never> & Diagram_2.Members<ArchitectureDiagram>;
 
 // @public
+interface ArcOptions {
+    readonly clear: number;
+    readonly gravity: number;
+}
+
+// @public
 const arr: <T>(...xs: Array<T>) => Array<T>;
 
 // @public
@@ -5792,6 +5798,12 @@ const Info_2: Codec_2<Info, unknown, never, never> & Diagram_2.Members<Info>;
 const initTree: <T>() => TreeState<T>;
 
 // @public
+interface Inner {
+    readonly name: string;
+    readonly share: number;
+}
+
+// @public
 type Input = {
     readonly _tag: "Down" | "Move" | "Up" | "Cancel";
     readonly at: Scene_4.Point;
@@ -5934,6 +5946,8 @@ interface Join<S, R = never> {
     // (undocumented)
     readonly at: (from: S, to: S, progress: Progress_2<S>) => Effect.Effect<S, never, R>;
     readonly carries: boolean;
+    readonly length?: ((from: S, to: S) => Length) | undefined;
+    readonly moments?: ((from: S, to: S, length: Duration.Duration) => ReadonlyArray<Inner>) | undefined;
 }
 
 // @public
@@ -7426,12 +7440,17 @@ const missingEnd: (problems: Array<Problem_2.Problem>, coll: string, key: string
 
 declare namespace Mix {
     export {
+        ArcOptions,
+        PaceOptions,
         Point_4 as Point,
         SpringOptions,
         Blend,
+        Inner,
         Join,
+        Length,
         Mixer,
         Progress_2 as Progress,
+        Timed,
         angle,
         stepped,
         fromSchema,
@@ -7439,6 +7458,7 @@ declare namespace Mix {
         still_2 as still,
         spring_3 as spring,
         arc_2 as arc,
+        paced_2 as paced,
         focus_3 as focus,
         struct_2 as struct
     }
@@ -8484,6 +8504,18 @@ interface Pace {
     readonly curve?: Motion_4.Curve | undefined;
     readonly pan?: number | undefined;
     readonly zoom?: number | undefined;
+}
+
+// @public
+const paced_2: typeof Mixes.paced;
+
+// @public
+interface PaceOptions<S> {
+    readonly base?: Duration.Input | undefined;
+    readonly distance: (from: S, to: S) => number;
+    readonly least?: Duration.Input | undefined;
+    readonly most?: Duration.Input | undefined;
+    readonly speed: number;
 }
 
 // @public (undocumented)
@@ -11467,10 +11499,12 @@ const spring_3: typeof Mixes.spring;
 
 // @public
 interface SpringOptions {
+    readonly carries?: boolean | undefined;
     // (undocumented)
     readonly damping?: number | undefined;
     // (undocumented)
     readonly frequency?: number | undefined;
+    readonly within?: number | undefined;
 }
 
 // @public
@@ -12460,6 +12494,11 @@ declare namespace Time_2 {
         multiFormat,
         format
     }
+}
+
+// @public
+interface Timed<S, R = never> extends Join<S, R> {
+    readonly length: (from: S, to: S) => Length;
 }
 
 // @public (undocumented)

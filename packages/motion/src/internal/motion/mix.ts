@@ -2,17 +2,20 @@
  * Joins, derived from a state's Schema: every number blends along the way (an angle the short way round), and
  * anything that isn't convex (an integer, a literal, a string, an optional field) steps at the middle, so a blended
  * state always decodes. A spring and an arc are joins that carry a velocity; `struct` and `focus` join part of a state
- * its own way. The public `Mix` re-exports these.
+ * its own way. A join may say how long it takes from one state to another (an arc its time in the air, a spring its time
+ * to settle, `paced` its distance over a speed) and name moments inside it (an arc's top). The public `Mix` re-exports
+ * these.
  */
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Optic from "effect/Optic"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Struct from "effect/Struct"
 import { curveOf, lerp, springStep } from "./curve.ts"
-import type { Blend, Join, Mixer, Progress } from "./mixTypes.ts"
+import type { Blend, Inner, Join, Length, Mixer, Progress, Timed } from "./mixTypes.ts"
 import type * as Motion from "./motionTypes.ts"
 
 /** The annotation that says how a number blends: `angle` (degrees, the short way round) or `step`. */
@@ -136,6 +139,50 @@ export const fromSchema = <S>(schema: Schema.Codec<S, unknown>): Mixer<S> => {
   }
 }
 
+/** A length that gives no further, of `ms` milliseconds: none for a time that isn't one. */
+const exactly = (ms: number): Length => {
+  const d = Duration.millis(globalThis.Number.isFinite(ms) ? Math.max(0, ms) : 0)
+  return { natural: d, min: d, max: d }
+}
+
+/**
+ * The length of a join made of parts that each say how long they take: the slowest decides, and none gives below the
+ * least the slowest to give allows.
+ */
+const longest = (lengths: Array.NonEmptyReadonlyArray<Length>): Length =>
+  Array.reduce(Array.tailNonEmpty(lengths), Array.headNonEmpty(lengths), (a, b) => ({
+    natural: Duration.max(a.natural, b.natural),
+    min: Duration.max(a.min, b.min),
+    max: Duration.max(a.max, b.max)
+  }))
+
+/** What a join says of its timing: how long it takes, and the moments inside it. */
+type Timing<S> = Pick<Join<S, unknown>, "length" | "moments">
+
+/** A join's timing, read on a part of the state its own: through `get`. */
+export const timingOf = <S, A>(join: Pick<Join<A, unknown>, "length" | "moments">, get: (s: S) => A): Timing<S> => {
+  const { length, moments } = join
+  return {
+    length: length === undefined ? undefined : (from, to) => length(get(from), get(to)),
+    moments: moments === undefined ? undefined : (from, to, fitted) => moments(get(from), get(to), fitted)
+  }
+}
+
+/** The timing of a join made of parts: the longest length any says, and every moment each names. */
+const combined = <S>(parts: ReadonlyArray<Timing<S>>): Timing<S> => {
+  const lengths = Array.flatMap(parts, (p) => (p.length === undefined ? [] : [p.length]))
+  const moments = Array.flatMap(parts, (p) => (p.moments === undefined ? [] : [p.moments]))
+  return {
+    length: Array.match(lengths, {
+      onEmpty: () => undefined,
+      onNonEmpty: (all) => (from: S, to: S) => longest(Array.map(all, (f) => f(from, to)))
+    }),
+    moments: Array.isReadonlyArrayNonEmpty(moments)
+      ? (from, to, fitted) => Array.flatMap(moments, (f) => f(from, to, fitted))
+      : undefined
+  }
+}
+
 /** A state whose every number is 0: no velocity. */
 export const still = <S>(mixer: Mixer<S>, state: S): S => mixer.write(state, Array.map(mixer.paths, () => 0))
 
@@ -149,17 +196,55 @@ export const join = <S>(mixer: Mixer<S>, curve?: Motion.Curve): Join<S> => {
 export interface SpringOptions {
   readonly frequency?: number | undefined
   readonly damping?: number | undefined
+  /**
+   * How near the key it must come for its length to be over, as a distance over the state's own numbers (px, for a
+   * point): given it, the spring says how long it takes from rest to come within it of the key and stay. None unless
+   * given.
+   */
+  readonly within?: number | undefined
+  /**
+   * Whether it takes the velocity the join before ended with. Yes unless given; no for a spring from rest, so a
+   * velocity carried in can't drive it through what it settles on.
+   */
+  readonly carries?: boolean | undefined
+}
+
+/** The most a spring is said to take to settle: one with little or no damping rings on for longer than any move. */
+const MOST_SETTLE = 10
+
+/**
+ * How long, in seconds, a spring of natural frequency `w` (rad/s) and damping ratio `z` takes from rest `d` away to come
+ * within `within` of its key and stay: under its envelope when it rings, and else where its fall from rest, which never
+ * overshoots, crosses it.
+ */
+const settles = (d: number, within: number, w: number, z: number): number => {
+  if (!(d > within) || !(w > 0)) return 0
+  if (z > 0 && z < 1) return Math.min(MOST_SETTLE, Math.log(d / (within * Math.sqrt(1 - z * z))) / (z * w))
+  if (!(z >= 1)) return MOST_SETTLE
+  const away = (t: number) => Math.abs(springStep(d, 0, w, z, t)[0])
+  if (away(MOST_SETTLE) > within) return MOST_SETTLE
+  // The fall from rest only shrinks, so halving finds where it crosses.
+  const found = Array.reduce(Array.range(1, 60), { lo: 0, hi: MOST_SETTLE }, ({ hi, lo }) => {
+    const mid = (lo + hi) / 2
+    return away(mid) > within ? { lo: mid, hi } : { lo, hi: mid }
+  })
+  return found.hi
 }
 
 /**
  * A spring into the key, in closed form, from the velocity carried in: it rings past the key and settles, and what is
- * left of it at the end of its length is taken out along the way, so it lands on the key exactly.
+ * left of it at the end of its length is taken out along the way, so it lands on the key exactly. Given `within`, it
+ * says how long it takes: until the state has come within that distance of the key, from rest. Every number of it
+ * falls by the same share, so the distance does too.
  */
-export const spring = <S>(mixer: Mixer<S>, options?: SpringOptions): Join<S> => {
+export function spring<S>(mixer: Mixer<S>, options: SpringOptions & { readonly within: number }): Timed<S>
+export function spring<S>(mixer: Mixer<S>, options?: SpringOptions): Join<S>
+export function spring<S>(mixer: Mixer<S>, options?: SpringOptions): Join<S> {
   const w = 2 * Math.PI * (options?.frequency ?? 3)
   const z = options?.damping ?? 0.5
+  const within = options?.within
   return {
-    carries: true,
+    carries: options?.carries ?? true,
     at: (from, to, p) => {
       if (p.share <= 0) return Effect.succeed(from)
       if (p.share >= 1) return Effect.succeed(to)
@@ -169,10 +254,15 @@ export const spring = <S>(mixer: Mixer<S>, options?: SpringOptions): Join<S> => 
         const [target, v0] = [b[i] ?? x0, v[i] ?? 0]
         const rest = springStep(x0 - target, v0, w, z, seconds)[0]
         const x = target + springStep(x0 - target, v0, w, z, p.share * seconds)[0] - p.share * rest
-        return Number.isFinite(x) ? x : lerp(x0, target, p.share)
+        return globalThis.Number.isFinite(x) ? x : lerp(x0, target, p.share)
       })
       const sprung = mixer.write(mixer.mix(from, to, p.share), numbers)
       return Effect.succeed(mixer.is(sprung) ? sprung : mixer.mix(from, to, p.share))
+    },
+    length: within === undefined ? undefined : (from, to) => {
+      const [a, b] = [mixer.read(from), mixer.read(to)]
+      const d = Math.hypot(...Array.map(a, (x, i) => x - (b[i] ?? x)))
+      return exactly(1000 * settles(d, within, w, z))
     }
   }
 }
@@ -183,29 +273,110 @@ export interface Point {
   readonly y: number
 }
 
+/** A flight's numbers: its gravity (px a second squared, down the page), and how far its top clears the higher end. */
+export interface ArcOptions {
+  /** In px a second squared, down the page. */
+  readonly gravity: number
+  /** In px over the higher of the two ends: 0 for a fall from rest, or a hop onto a part as high as its top. */
+  readonly clear: number
+}
+
+/** The time in the air, in seconds, of a flight under `gravity` from `a` to `b` whose top clears the higher end by `clear`. */
+const airtime = (a: Point, b: Point, gravity: number, clear: number): number => {
+  const top = Math.min(a.y, b.y) - Math.max(0, clear)
+  return (Math.sqrt(2 * (a.y - top)) + Math.sqrt(2 * (b.y - top))) / Math.sqrt(gravity)
+}
+
+/**
+ * Where the top of a flight from `a` to `b` in `seconds` under `gravity` is, as a share of its time: below 0 for a
+ * flight that is part of a fall already under way, past 1 for one that lands on its way up.
+ */
+const topShare = (a: Point, b: Point, gravity: number, seconds: number): number => {
+  const k = seconds * Math.sqrt(gravity / 2)
+  const up = (k + (a.y - b.y) / k) / 2
+  return (up * Math.sqrt(2 / gravity)) / seconds
+}
+
 /**
  * A flight under gravity (px a second squared, down the page): across at an even speed, on the one parabola that
  * leaves the first key and lands on the second in the join's length exactly. A long join rises to a top between them;
  * a short one that falls further than a fall from rest could is part of a fall already under way, its top before its
  * start, so a flight split into keys (at its top, or through a spin) follows one parabola through all of them.
+ *
+ * Given a clearance as well, it says how long it takes: its time in the air with its top that far over the higher end,
+ * giving down to its time with no clearance at all, so a flight fitted into less room flies flatter. It names its top
+ * `apex` when that falls between its two ends.
  */
-export const arc = (gravity: number): Join<Point> => ({
-  carries: false,
-  at: (from, to, p) => {
-    if (p.share <= 0) return Effect.succeed(from)
-    if (p.share >= 1) return Effect.succeed(to)
-    const seconds = Duration.toMillis(p.length) / 1000
-    const x = lerp(from.x, to.x, p.share)
-    const k = seconds * Math.sqrt(gravity / 2)
-    const drop = from.y - to.y
-    if (!(k > 0)) return Effect.succeed({ x, y: lerp(from.y, to.y, p.share) })
-    // The top is at `up` times the time a unit fall takes: below zero, behind the start, a fall already under way.
-    const up = (k + drop / k) / 2
-    const top = from.y - up * up
-    const t = p.share * seconds - up * Math.sqrt(2 / gravity)
-    return Effect.succeed({ x, y: top + (gravity / 2) * t * t })
+export function arc(options: ArcOptions): Timed<Point>
+export function arc(gravity: number): Join<Point>
+export function arc(given: number | ArcOptions): Join<Point> {
+  const gravity = typeof given === "number" ? given : given.gravity
+  const flight: Join<Point> = {
+    carries: false,
+    at: (from, to, p) => {
+      if (p.share <= 0) return Effect.succeed(from)
+      if (p.share >= 1) return Effect.succeed(to)
+      const seconds = Duration.toMillis(p.length) / 1000
+      const x = lerp(from.x, to.x, p.share)
+      const k = seconds * Math.sqrt(gravity / 2)
+      const drop = from.y - to.y
+      if (!(k > 0)) return Effect.succeed({ x, y: lerp(from.y, to.y, p.share) })
+      // The top is at `up` times the time a unit fall takes: below zero, behind the start, a fall already under way.
+      const up = (k + drop / k) / 2
+      const top = from.y - up * up
+      const t = p.share * seconds - up * Math.sqrt(2 / gravity)
+      return Effect.succeed({ x, y: top + (gravity / 2) * t * t })
+    }
   }
-})
+  if (typeof given === "number") return flight
+  return {
+    ...flight,
+    length: (from, to) => {
+      const [natural, least] = [airtime(from, to, gravity, given.clear), airtime(from, to, gravity, 0)]
+      if (!(globalThis.Number.isFinite(natural) && globalThis.Number.isFinite(least))) return exactly(0)
+      return { ...exactly(1000 * natural), min: Duration.millis(1000 * Math.min(least, natural)) }
+    },
+    moments: (from, to, length): ReadonlyArray<Inner> => {
+      const seconds = Duration.toMillis(length) / 1000
+      const share = topShare(from, to, gravity, seconds)
+      // A top within a microsecond of an end is that end, as far as a float can tell: a fall from rest has none.
+      const inside = share * seconds > 1e-6 && (1 - share) * seconds > 1e-6
+      return inside ? [{ name: "apex", share }] : []
+    }
+  }
+}
+
+/** How a paced join takes longer the farther it goes. */
+export interface PaceOptions<S> {
+  /** How far it goes from one state to another, in the unit `speed` is given in: px, for a point. */
+  readonly distance: (from: S, to: S) => number
+  /** How fast it goes: a second longer for every `speed` of distance. */
+  readonly speed: number
+  /** What it takes on top, however short the way. None unless given. */
+  readonly base?: Duration.Input | undefined
+  /** The least it takes, however short the way. None unless given. */
+  readonly least?: Duration.Input | undefined
+  /** The most it takes, however long the way. No limit unless given. */
+  readonly most?: Duration.Input | undefined
+}
+
+const millisOf = (input: Duration.Input | undefined, otherwise: number): number =>
+  input === undefined ? otherwise : Duration.toMillis(Duration.fromInputUnsafe(input))
+
+/**
+ * A join that takes longer the farther it goes: `base`, and a second more for every `speed` of distance, held between
+ * `least` and `most`, as the camera and the page's scroll pace their own moves. It moves as `join` does.
+ */
+export const paced = <S, R>(join: Join<S, R>, options: PaceOptions<S>): Timed<S, R> => {
+  const [base, least, most] = [millisOf(options.base, 0), millisOf(options.least, 0), millisOf(options.most, Infinity)]
+  return {
+    ...join,
+    length: (from, to) => {
+      const ms = base + (1000 * Math.abs(options.distance(from, to))) / options.speed
+      return exactly(Number.clamp(ms, { minimum: least, maximum: most }))
+    }
+  }
+}
 
 /** The velocity a part of a state came in with, as the part's own. */
 const part = <S, A>(p: Progress<S>, get: (s: S) => A): Progress<A> => ({
@@ -214,16 +385,17 @@ const part = <S, A>(p: Progress<S>, get: (s: S) => A): Progress<A> => ({
   velocity: get(p.velocity)
 })
 
-/** `base`, with the part of the state an Optic lens reaches joined by `inner`. */
+/** `base`, with the part of the state an Optic lens reaches joined by `inner`: as long as the longer of the two says. */
 export const focus = <S, A, R, R2>(base: Join<S, R>, lens: Optic.Lens<S, A>, inner: Join<A, R2>): Join<S, R | R2> => ({
   carries: base.carries || inner.carries,
   at: Effect.fnUntraced(function*(from, to, p) {
     const whole = yield* base.at(from, to, p)
     return lens.replace(yield* inner.at(lens.get(from), lens.get(to), part(p, lens.get)), whole)
-  })
+  }),
+  ...combined([base, timingOf(inner, lens.get)])
 })
 
-/** `base`, with each field given here joined its own way. */
+/** `base`, with each field given here joined its own way: as long as the longest of them says. */
 export const struct = <S extends object, R>(
   base: Join<S, R>,
   fields: { readonly [K in keyof S]?: Join<S[K], R> }
@@ -236,12 +408,17 @@ export const struct = <S extends object, R>(
       ? Effect.succeed(whole)
       : Effect.map(j.at(from[key], to[key], part(p, lens.get)), (value) => lens.replace(value, whole))
   }
+  const timings = Array.flatMap(keys, (key): ReadonlyArray<Timing<S>> => {
+    const j = fields[key]
+    return j === undefined ? [] : [timingOf(j, (s: S) => s[key])]
+  })
   return {
     carries: base.carries || Array.some(keys, (key) => fields[key]?.carries === true),
     at: (from, to, p) =>
       Effect.flatMap(
         base.at(from, to, p),
         (whole) => Effect.reduce(keys, () => whole, (acc, key) => one(key, acc, from, to, p))
-      )
+      ),
+    ...combined([base, ...timings])
   }
 }

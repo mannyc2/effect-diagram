@@ -19,9 +19,17 @@ import { type Manner, type Move, type Room, UnknownWay, Unreachable } from "./sc
 /** How long the thesis's blend takes unless told: Motion's own default for a change. */
 export const BLEND_LENGTH = 400
 
+/** The length a manner's key is given: the one asked for, else none when its join says its own, else `otherwise`. */
+const lengthOr = <S, R>(
+  options: { readonly length?: Duration.Input | undefined; readonly join?: Join<S, R> | undefined } | undefined,
+  otherwise: number
+): Duration.Input | undefined =>
+  options?.length !== undefined ? options.length : options?.join?.length === undefined ? otherwise : undefined
+
 /**
- * The thesis's blend: one key, the state it goes to, joined by `join` (the Schema's own unless given). Between two
- * equal states it is still: nothing to blend takes no time.
+ * The thesis's blend: one key, the state it goes to, joined by `join` (the Schema's own unless given), for `length`
+ * (the join's own when it says how long it takes, else the library's blend length). Between two equal states it is
+ * still: nothing to blend takes no time.
  */
 export const blend = <S, R = never>(options?: {
   readonly length?: Duration.Input | undefined
@@ -31,7 +39,7 @@ export const blend = <S, R = never>(options?: {
   Effect.succeed(
     Equal.equals(from, to)
       ? Moves.make<S, R>(from, [Moves.key(to)])
-      : Moves.make<S, R>(from, [Moves.key(to, { length: options?.length ?? BLEND_LENGTH, join: options?.join })])
+      : Moves.make<S, R>(from, [Moves.key(to, { length: lengthOr(options, BLEND_LENGTH), join: options?.join })])
   )
 
 /** The first manner that gives a move; the second is tried when the first fails with a `ScriptError`. */
@@ -60,7 +68,8 @@ export const LAYER_LENGTH = 200
 
 /**
  * A layer of the state that blends in alongside whatever runs: the manner moves the body with the layer's part held
- * as it was, and the part blends on its own track, from its fact's time, by `join` (the Schema's own unless given).
+ * as it was, and the part blends on its own track, from its fact's time, by `join` (the Schema's own unless given), for
+ * `length` (the join's own when it says how long it takes, else a quick blend's).
  */
 export const alongside: {
   <S, A, R2 = never>(
@@ -96,7 +105,7 @@ export const alongside: {
       const body = yield* self(from, focus.take(from, to), room)
       const [a, b] = [lens.get(from), lens.get(to)]
       if (Equal.equals(a, b)) return body
-      const key = Moves.key<S, R | R2>(to, { length: options?.length ?? LAYER_LENGTH, join: options?.join })
+      const key = Moves.key<S, R | R2>(to, { length: lengthOr(options, LAYER_LENGTH), join: options?.join })
       return Moves.alongside(body, Moves.layer(focus, [key]))
     })
   }

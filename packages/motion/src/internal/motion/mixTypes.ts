@@ -18,6 +18,21 @@ export interface Progress<S> {
   readonly velocity: S
 }
 
+/** How long a key's join takes: its natural length, and how far it may shrink or grow. */
+export interface Length {
+  readonly natural: Duration.Duration
+  readonly min: Duration.Duration
+  readonly max: Duration.Duration
+}
+
+/** A moment inside a join: its name, and where it falls as a share of the join's fitted length, between 0 and 1. */
+export interface Inner {
+  /** What a line names it: `apex`, for a flight's top. */
+  readonly name: string
+  /** Where it falls, as a share of the join's fitted length: strictly between 0 and 1 to be reported. */
+  readonly share: number
+}
+
 /**
  * How the key before becomes this one: the state a share of the way between them. An Effect, so a join may read what
  * drawing reads; anyone can write one with the power of the library's own.
@@ -26,6 +41,22 @@ export interface Join<S, R = never> {
   readonly at: (from: S, to: S, progress: Progress<S>) => Effect.Effect<S, never, R>
   /** Whether it takes the velocity the join before ended with (a spring does). */
   readonly carries: boolean
+  /**
+   * How long it takes from one state to another, and how far that may give, when its own workings say: a flight's time
+   * in the air, a spring's time to settle. A key that gives no length takes this one when its move is made.
+   */
+  readonly length?: ((from: S, to: S) => Length) | undefined
+  /**
+   * Moments inside it, each at a share of the length it is fitted to: a flight's top. A line reports them as it does a
+   * key's named moment, and a layer's keys named like them land on them.
+   */
+  readonly moments?: ((from: S, to: S, length: Duration.Duration) => ReadonlyArray<Inner>) | undefined
+}
+
+/** A join that says how long it takes. */
+export interface Timed<S, R = never> extends Join<S, R> {
+  /** How long it takes from one state to another, and how far that may give. */
+  readonly length: (from: S, to: S) => Length
 }
 
 /** How a number of a state blends: along the way, the short way round a turn, or a step at the middle. */

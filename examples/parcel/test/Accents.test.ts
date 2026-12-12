@@ -381,7 +381,7 @@ describe("Parcel's accents on another line", () => {
         ["dust-4", "contact", 8, 252],
         ["afterimage-0", "takeoff", 2, 65],
         ["afterimage-1", "takeoff", 6, 155],
-        ["afterimage-2", "takeoff", 8, 234],
+        ["afterimage-2", "takeoff", 8, 235],
         ["halo-0", "start", 3, 110],
         ["speed-0", "appear", 0, 1],
         ["speed-1", "takeoff", 2, 65],

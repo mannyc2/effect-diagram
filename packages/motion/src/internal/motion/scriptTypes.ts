@@ -15,7 +15,9 @@ import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
-import type { Join } from "./mixTypes.ts"
+import type { Join, Length } from "./mixTypes.ts"
+
+export type { Length } from "./mixTypes.ts"
 import { Part, Point, type Stage } from "./stageTypes.ts"
 
 const id = /*#__PURE__*/ Schema.optionalKey(
@@ -230,13 +232,6 @@ export class InvalidState extends /*#__PURE__*/ Schema.TaggedError<InvalidState>
 
 /** What a seam an author writes fails with: the planner reports each as a Problem at its fact and goes on. */
 export type ScriptError = UnknownPart | UnknownPose | UnknownWay | UnknownFact | Unreachable | InvalidState
-
-/** How long a key's join takes: its natural length, and how far it may shrink or grow. */
-export interface Length {
-  readonly natural: Duration.Duration
-  readonly min: Duration.Duration
-  readonly max: Duration.Duration
-}
 
 /** A key state of a move: a state like any other, checked and drawable as a still. */
 export interface Key<S, R = never> {

@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 import type * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
+import { timingOf } from "./mix.ts"
 import type { Join } from "./mixTypes.ts"
 import type { Focus, Key, Layer, Length, Move } from "./scriptTypes.ts"
 
@@ -40,7 +41,10 @@ export const length = (
 export interface KeyOptions<S, R> {
   /** A moment: what a fact pins (`contact`, `touchdown`), and what an accent or a sound hangs on. */
   readonly name?: string | undefined
-  /** The join into it: a `Length`, or a duration that gives no further. None unless given. */
+  /**
+   * The join into it: a `Length`, or a duration that gives no further. Unless given, its join's own, when the join says
+   * how long it takes (an arc, a spring that settles, a paced join), and else none.
+   */
   readonly length?: Length | Duration.Input | undefined
   /** How the key before becomes this one; the actor's own blend unless given. */
   readonly join?: Join<S, R> | undefined
@@ -53,12 +57,22 @@ export interface KeyOptions<S, R> {
 const isLength = (u: unknown): u is Length =>
   typeof u === "object" && u !== null && "natural" in u && "min" in u && "max" in u
 
+/** The lengths `key` gave keys that named none: a move made of them asks each one's join how long it takes. */
+const unsized = /*#__PURE__*/ new WeakSet<Length>()
+
+/** No length yet: none, until a move asks the key's join. */
+const pending = (): Length => {
+  const none = length(0)
+  unsized.add(none)
+  return none
+}
+
 /** A key state of a move. */
 export const key = <S, R = never>(state: S, options?: KeyOptions<S, R>): Key<S, R> => ({
   state,
   name: Option.fromNullishOr(options?.name),
   length: options?.length === undefined
-    ? length(0)
+    ? pending()
     : isLength(options.length)
     ? options.length
     : length(options.length),
@@ -67,9 +81,22 @@ export const key = <S, R = never>(state: S, options?: KeyOptions<S, R>): Key<S, 
   freeze: Math.max(0, Math.round(options?.freeze ?? 0))
 })
 
+/**
+ * Keys from a state, each that gave no length given its join's for the way from the key before it, when its join says
+ * how long it takes.
+ */
+const sized = <S, R>(from: S, keys: Array.NonEmptyReadonlyArray<Key<S, R>>): Array.NonEmptyReadonlyArray<Key<S, R>> =>
+  Array.mapAccum(keys, from, (before, k) => {
+    const timed = Option.flatMap(k.join, (j) => Option.fromNullishOr(j.length))
+    return [
+      k.state,
+      unsized.has(k.length) && Option.isSome(timed) ? { ...k, length: timed.value(before, k.state) } : k
+    ] as const
+  })[1]
+
 /** A move from a state through its keys, the last the state it goes to. */
 export const make = <S, R = never>(from: S, keys: Array.NonEmptyReadonlyArray<Key<S, R>>): Move<S, R> =>
-  new MoveImpl(from, keys, [])
+  new MoveImpl(from, sized(from, keys), [])
 
 /** A move that goes nowhere: one key, the state itself, at no length. */
 export const still = <S>(state: S): Move<S> => make(state, [key(state)])
@@ -106,7 +133,7 @@ export const alongside: {
 } = /*#__PURE__*/ dual(
   2,
   <S, R, R2>(self: Move<S, R>, layer: Layer<S, R2>): Move<S, R | R2> =>
-    new MoveImpl<S, R | R2>(self.from, self.keys, [...self.layers, layer])
+    new MoveImpl<S, R | R2>(self.from, self.keys, [...self.layers, { ...layer, keys: sized(self.from, layer.keys) }])
 )
 
 /** A move whose key named `name` holds the line's time for `frames` frames once reached: a hit-stop. */
@@ -128,6 +155,7 @@ export const freeze: {
 
 /** A join of a part lifted into the whole: the rest of the state comes from the key it joins into. */
 const lifted = <S, A, R>(inner: Join<A, R>, lens: Optic.Lens<S, A>): Join<S, R> => ({
+  ...timingOf(inner, lens.get),
   carries: inner.carries,
   at: (from, to, p) =>
     Effect.map(

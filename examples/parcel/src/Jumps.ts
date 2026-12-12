@@ -1,9 +1,10 @@
 /**
  * Parcel's jumps (DESIGN-3 §8): a hop or a flip from where it stands to another place, a fall in from over the frame,
- * and a stomp or a ground pound in place. A jump flies under gravity on one parabola (`Mix.arc`), clears what it jumps
- * by the fitted clearance, leaves stretched and lands squashed, rocking back on the fitted spring; a contact it lands
- * holds its face a while, and one that lands with force freezes on its frame, the speed worked out from the jump's
- * own arc. Untaped, its flaps trail it (`Flaps`). Every number is `Constants.PARCEL`'s.
+ * and a stomp or a ground pound in place. A jump flies under gravity on one parabola (`Mix.arc`), as long as the arc
+ * says: it clears what it jumps by the fitted clearance, or less when the planner gives it less room. It leaves
+ * stretched and lands squashed, rocking back on the fitted spring; a contact it lands holds its face a while, and one
+ * that lands with force freezes on its frame, the speed worked out from the jump's own arc. Untaped, its flaps trail
+ * it (`Flaps`). Every number is `Constants.PARCEL`'s.
  *
  * @since 0.1.0
  */
@@ -20,6 +21,7 @@ import { PARCEL } from "./Constants.ts"
 import { flapping, openFor } from "./Flaps.ts"
 import {
   at,
+  type Curve,
   eased,
   flight,
   freezeAt,
@@ -35,43 +37,83 @@ import {
   wearing
 } from "./Keys.ts"
 import * as Poses from "./Poses.ts"
-import type { Place, State } from "./State.ts"
+import type { State } from "./State.ts"
 
-/** The time in the air of a jump from `a` to `b` under `gravity` whose top clears the higher end by `clear`. */
-const airtime = (a: Place, b: Place, gravity: number, clear: number): number => {
-  const top = Math.min(a.y, b.y) - clear
-  return (Math.sqrt(2 * (a.y - top)) + Math.sqrt(2 * (b.y - top))) / Math.sqrt(gravity)
-}
+/** Where a flight's top falls, as a share of its `length`: `Mix.arc`'s `apex`, or the higher end when it names none. */
+const topOf = (feet: Mix.Timed<Mix.Point>, a: Mix.Point, b: Mix.Point, length: Duration.Duration): number =>
+  Option.getOrElse(
+    Option.map(Array.findFirst(feet.moments?.(a, b, length) ?? [], (m) => m.name === "apex"), (m) => m.share),
+    () => (a.y <= b.y ? 0 : 1)
+  )
 
 /**
- * The arc of a jump from `a` to `b` under `gravity`: the time up to its top, the whole time in the air, where it is
- * when, and how fast it comes down: across and down as it lands, px/s. Its top clears the higher end by the fitted
- * clearance for the distance, or lower, as low as it must to land within `within` seconds when the room is short: a
- * hop that comes too soon flies flatter. None without a gravity.
+ * A hop's flight, from its takeoff to its touchdown: the feet on one parabola under `gravity`, its top clearing the
+ * higher end by `clear`, one join as long as `Mix.arc` says, flatter in less room. Through it the body is keyed at the
+ * length the planner fits: at its top, stretched and tipped the way it goes, or, for a flip, at its thirds through a
+ * whole turn over, each piece on its own ease along the same parabola. It names those moments (`apex`, or `spin-1` and
+ * `spin-2`), so the pose's keys land on them.
  */
-const arc = (a: Place, b: Place, gravity: number, within: number) => {
-  const fitted = PARCEL.clear.base * a.scale + PARCEL.clear.perPx * Math.hypot(b.x - a.x, b.y - a.y)
-  const fits = (clear: number) => airtime(a, b, gravity, clear) <= within
-  // The time in the air grows with the clearance, so halving finds the highest that fits.
-  const clear = fits(fitted)
-    ? fitted
-    : !fits(0)
-    ? 0
-    : Array.reduce(Array.range(1, 40), { lo: 0, hi: fitted }, ({ hi, lo }) => {
-      const mid = (lo + hi) / 2
-      return fits(mid) ? { lo: mid, hi } : { lo, hi: mid }
-    }).lo
-  const top = Math.min(a.y, b.y) - clear
-  const up = Math.sqrt((2 * (a.y - top)) / gravity)
-  const air = airtime(a, b, gravity, clear)
-  return Number.isFinite(air) && air > 0
-    ? Effect.succeed({
-      up,
-      air,
-      at: (t: number) => ({ x: Motion.lerp(a.x, b.x, t / air), y: top + (gravity / 2) * (t - up) ** 2 }),
-      lands: { across: (b.x - a.x) / air, down: gravity * (air - up) }
+const aloft = (
+  gravity: number,
+  clear: number,
+  options: { readonly flip: boolean; readonly scale: number }
+): Mix.Join<State> => {
+  const feet = Mix.arc({ gravity, clear })
+  // Its keys at a fitted length: each where it falls, the state there, and the curve into it.
+  const keyed = (from: State, to: State, length: Duration.Duration) =>
+    Effect.gen(function*() {
+      const [a, b, seconds] = [from.place, to.place, Duration.toSeconds(length)]
+      const on = (share: number) => feet.at(a, b, { share, length, velocity: { x: 0, y: 0 } })
+      if (options.flip) {
+        const spin = Math.sign(b.x - a.x) === 0 ? 1 : Math.sign(b.x - a.x)
+        const third = Effect.fnUntraced(function*(n: 1 | 2) {
+          const p = n / 3
+          const squash = p < 0.5
+            ? Motion.lerp(PARCEL.stretch.takeoff, PARCEL.stretch.apex, 2 * p)
+            : Motion.lerp(PARCEL.stretch.apex, PARCEL.stretch.fall, 2 * p - 1)
+          const rotate = spin * 360 * (3 * p * p - 2 * p * p * p)
+          return { share: p, state: at(to, { ...(yield* on(p)), rotate }, { squash }) }
+        })
+        const [one, two] = [yield* third(1), yield* third(2)]
+        return [
+          { share: 0, state: from, curve: IN },
+          { ...one, curve: IN },
+          { ...two, curve: "linear" as const },
+          { share: 1, state: to, curve: OUT }
+        ]
+      }
+      const up = topOf(feet, a, b, length)
+      const tilt = (PARCEL.tilt * (b.x - a.x)) / seconds / options.scale
+      const top = at(to, { ...(yield* on(up)), rotate: tilt * Math.sin(Math.PI * up) }, { squash: PARCEL.stretch.apex })
+      return [
+        { share: 0, state: from, curve: OUT },
+        { share: up, state: top, curve: OUT },
+        { share: 1, state: to, curve: IN }
+      ]
     })
-    : Effect.fail(new Script.InvalidState({ reason: `no flight at scale ${a.scale}` }))
+  return {
+    carries: false,
+    length: (from, to) => feet.length(from.place, to.place),
+    moments: options.flip
+      ? () => [{ name: "spin-1", share: 1 / 3 }, { name: "spin-2", share: 2 / 3 }]
+      : (from, to, length) => feet.moments?.(from.place, to.place, length) ?? [],
+    at: (from, to, p) =>
+      Effect.gen(function*() {
+        if (p.share <= 0) return from
+        if (p.share >= 1) return to
+        const keys: ReadonlyArray<{ readonly share: number; readonly state: State; readonly curve: Curve }> =
+          yield* keyed(from, to, p.length)
+        const i = Math.max(1, Array.findFirstIndex(keys, (k) => k.share >= p.share).pipe(Option.getOrElse(() => 1)))
+        const [before, key] = [keys[i - 1] ?? keys[0], keys[i] ?? keys[1]]
+        if (before === undefined || key === undefined) return to
+        const piece = Duration.toMillis(p.length) * (key.share - before.share)
+        return yield* flight(Mix.arc(gravity), key.curve).at(before.state, key.state, {
+          share: piece > 0 ? (p.share - before.share) / (key.share - before.share) : 1,
+          length: Duration.millis(piece),
+          velocity: p.velocity
+        })
+      })
+  }
 }
 
 /**
@@ -122,21 +164,26 @@ const landing = (
 /**
  * A hop from where it stands to `to`'s place: a crouch, then off stretched, through the air on one parabola under
  * gravity, tipped the way it goes (or a whole turn over, for a flip, keyed at its thirds), its arms thrown up on a long
- * flight, and a landing. Its flight's length is the arc's and gives no further; the crouch and the rock may.
+ * flight, and a landing. Its flight takes as long as its arc says, and flies flatter when the planner gives it less
+ * room; the crouch and the rock give too.
  */
 export const hop = /*#__PURE__*/ Effect.fnUntraced(function*(
   from: State,
   to: State,
-  options: { readonly flip: boolean; readonly contact: boolean },
-  room: Duration.Duration
+  options: { readonly flip: boolean; readonly contact: boolean }
 ) {
   const [a, b, s] = [from.place, to.place, from.place.scale]
   const gravity = PARCEL.gravity * s
-  const flightOf = yield* arc(a, b, gravity, Duration.toSeconds(room) - PARCEL.crouch.min / 1000)
+  const clear = PARCEL.clear.base * a.scale + PARCEL.clear.perPx * Math.hypot(b.x - a.x, b.y - a.y)
+  // The flight as it would fly with all the room it likes: what the arms, the hit-stop and the flaps go by.
+  const feet = Mix.arc({ gravity, clear })
+  const natural = feet.length(a, b).natural
+  const air = Duration.toSeconds(natural)
+  if (!(air > 0)) return yield* new Script.InvalidState({ reason: `no flight at scale ${a.scale}` })
+  const up = topOf(feet, a, b, natural)
+  const lands = { across: (b.x - a.x) / air, down: gravity * air * (1 - up) }
   const way = Math.sign(b.x - a.x)
-  const spin = way === 0 ? 1 : way
-  const tilt = (PARCEL.tilt * (b.x - a.x)) / flightOf.air / s
-  const armsUp = options.flip || flightOf.air * 1000 >= PARCEL.flight.armsUp
+  const armsUp = options.flip || air * 1000 >= PARCEL.flight.armsUp
   const airborne = wearing(
     to,
     Poses.wearing(to.numbers, {
@@ -145,52 +192,21 @@ export const hop = /*#__PURE__*/ Effect.fnUntraced(function*(
       ...(options.flip ? { mouth: "laugh" } : {})
     })
   )
-  const ms = (seconds: number) => seconds * 1000
-  const air: ReadonlyArray<Moment> = options.flip
-    ? Array.map([1, 2, 3] as const, (third) => {
-      const t = (flightOf.air * third) / 3
-      const p = third / 3
-      return {
-        name: third === 3 ? "touchdown" : `spin-${third}`,
-        state: at(
-          airborne,
-          third === 3
-            ? { x: b.x, y: b.y, rotate: 0 }
-            : { ...flightOf.at(t), rotate: spin * 360 * (3 * p * p - 2 * p * p * p) },
-          {
-            squash: third === 3
-              ? PARCEL.stretch.fall
-              : p < 0.5
-              ? Motion.lerp(PARCEL.stretch.takeoff, PARCEL.stretch.apex, 2 * p)
-              : Motion.lerp(PARCEL.stretch.apex, PARCEL.stretch.fall, 2 * p - 1)
-          }
-        ),
-        length: ms(flightOf.air / 3),
-        join: flight(gravity, third === 1 ? IN : third === 2 ? "linear" : OUT)
-      }
-    })
-    : [
-      {
-        name: "apex",
-        state: at(airborne, {
-          ...flightOf.at(flightOf.up),
-          rotate: tilt * Math.sin((Math.PI * flightOf.up) / flightOf.air)
-        }, {
-          squash: PARCEL.stretch.apex
-        }),
-        length: ms(flightOf.up),
-        join: flight(gravity, OUT)
-      },
-      {
-        name: "touchdown",
-        state: at(airborne, { x: b.x, y: b.y, rotate: 0 }, {
-          squash: PARCEL.stretch.fall,
-          rack: (way * PARCEL.land.shear) / 2
-        }),
-        length: ms(flightOf.air - flightOf.up),
-        join: flight(gravity, IN)
-      }
-    ]
+  const inside: ReadonlyArray<string> = options.flip ? ["spin-1", "spin-2"] : ["apex"]
+  const flying: ReadonlyArray<Moment> = [
+    ...Array.map(inside, (name): Moment => ({ name, state: airborne, only: "pose" })),
+    {
+      name: "touchdown",
+      state: at(
+        airborne,
+        { x: b.x, y: b.y, rotate: 0 },
+        options.flip
+          ? { squash: PARCEL.stretch.fall }
+          : { squash: PARCEL.stretch.fall, rack: (way * PARCEL.land.shear) / 2 }
+      ),
+      join: aloft(gravity, clear, { flip: options.flip, scale: s })
+    }
+  ]
   const crouch: Moment = {
     name: "crouch",
     state: at(to, { x: a.x, y: a.y, rotate: 0 }, { squash: PARCEL.crouch.squash, bulge: PARCEL.crouch.bulge }),
@@ -202,15 +218,16 @@ export const hop = /*#__PURE__*/ Effect.fnUntraced(function*(
     length: 0
   }
   // A contact freezes when the feet come down on it with force: across and down off the arc as it lands.
-  const speed = Math.hypot(flightOf.lands.across, flightOf.lands.down)
-  const freeze = options.contact ? freezeAt(speed, s) : 0
+  const freeze = options.contact ? freezeAt(Math.hypot(lands.across, lands.down), s) : 0
   const moments: Array.NonEmptyReadonlyArray<Moment> = [
     crouch,
     takeoff,
-    ...air,
+    ...flying,
     ...landing(to, way, { contact: options.contact, freeze })
   ]
-  return flapping(through(from, moments), to, moments, openFor(flightOf.lands.down, s))
+  // The flaps stay shut to its top: a flip's higher third.
+  const top = options.flip ? (up < 0.5 ? "spin-1" : "spin-2") : "apex"
+  return flapping(through(from, moments), to, top, openFor(lands.down, s))
 })
 
 /** Falling in from over the frame onto `to`: in the air from the start, arms up and leaning back, then a landing. */
@@ -229,8 +246,7 @@ export const enter = (from: State, to: State) =>
       {
         name: "touchdown",
         state: at(falling, {}, { squash: PARCEL.stretch.fall }),
-        length: 1000 * Math.sqrt((2 * Math.max(0, to.place.y - top)) / gravity),
-        join: flight(gravity, "linear")
+        join: flight(Mix.arc({ gravity, clear: 0 }), "linear")
       },
       ...landing(to, 0, { contact: false, settle: PARCEL.enter.settle, squeeze: true })
     ])
@@ -314,7 +330,7 @@ const inPlace = (
     { name: "held", state: at(hit, {}), length: numbers.settle * 0.8, only: "pose" },
     { name: "settled", state: to, length: numbers.settle * 0.2, only: "pose" }
   ]
-  return flapping(through(from, moments), to, moments, openFor(speed, s))
+  return flapping(through(from, moments), to, Option.isSome(numbers.hang) ? "hang" : "top", openFor(speed, s))
 }
 
 /** A stomp in place: up a little, then driven down, grinning, arms up. */

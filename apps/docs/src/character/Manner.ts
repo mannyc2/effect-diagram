@@ -35,13 +35,11 @@ const ease = Mix.join(mixer)
 const linear = Mix.join(mixer, "linear")
 const easeOut = Mix.join(mixer, "ease-out")
 /** A spring into the key from rest, whatever the key before ended with: it rings past the key and settles on it. */
-const settle = (frequency: number, damping: number): Join => ({
-  ...Mix.spring(mixer, { frequency, damping }),
-  carries: false
-})
+const settle = (frequency: number, damping: number): Join => Mix.spring(mixer, { frequency, damping, carries: false })
 
-const key = (state: State, length: number, join?: Join, name?: string, point?: string): Key =>
-  Move.key(state, { length: Math.max(0, length), join, name, point })
+/** A key `length` ms after the one before; with none, as long as its join says. */
+const key = (state: State, length: number | undefined, join?: Join, name?: string, point?: string): Key =>
+  Move.key(state, { length: length === undefined ? undefined : Math.max(0, length), join, name, point })
 const clamp = (v: number, minimum: number, maximum: number): number => Number.clamp(v, { minimum, maximum })
 const deg = (y: number, x: number): number => (Math.atan2(y, x) * 180) / Math.PI
 const shaped = (s: State, body: Partial<State["body"]>): State => ({ ...s, body: { ...s.body, ...body } })
@@ -63,11 +61,15 @@ const twoAt = (join: Mix.Join<Point>, from: State, to: State, p: Mix.Progress<St
     })
   )
 
-/** A roll: a critically damped spring from the velocity handed in, squashed and looking along its way, turning to `spin`. */
-const rolling = (frequency: number, spin: number): Join => {
-  const spring = Mix.spring(pointMixer, { frequency, damping: 1 })
+/**
+ * A roll: a critically damped spring from the velocity handed in, squashed and looking along its way, turning to
+ * `spin`. It takes until it is within 0.8 px of where it goes, and 60 ms more, at most `cap`.
+ */
+const rolling = (frequency: number, spin: number, cap: number): Join => {
+  const spring = Mix.spring(pointMixer, { frequency, damping: 1, within: 0.8 })
   return {
     carries: true,
+    length: (from, to) => Move.length(Math.min(cap, Duration.toMillis(spring.length(from.at, to.at).natural) + 60)),
     at: (from, to, p) =>
       p.share >= 1 ? Effect.succeed(to) : Effect.map(twoAt(spring, from, to, p), ({ a, v }) => {
         const base = mixer.mix(from, to, p.share)
@@ -126,20 +128,12 @@ const living = (offset: number): Join => ({
 
 // THE WAYS -----------------------------------------------------------------------------------------------------------
 
-/** When a critically damped spring from `d` px away is within 0.8 px of its target, in 8 ms steps, at most `cap`. */
-const arrival = (d: number, frequency: number, cap: number): number => {
-  const w = (2 * Math.PI * frequency) / 1000
-  let t = 0
-  while (t < cap && d * (1 + w * t) * Math.exp(-w * t) > 0.8) t += 8
-  return t
-}
-
 /** A roll, to arrive (or, carrying what it grips, to let go where the drop lands): its face turned a whole turn. */
 const roll = (u: State, to: State, cap = 1600, name = "arrive", point?: string): Keys => {
   const d = Geo.dist(u.at, to.at)
   const f = d > 400 ? 1.9 : 1.6
   const spin = 2 * Math.PI * Math.round((u.body.spin + (to.at.x - u.at.x) / R) / (2 * Math.PI))
-  return [key(to, Math.min(cap, arrival(d, f, cap) + 60), rolling(f, spin), name, point)]
+  return [key(to, undefined, rolling(f, spin, cap), name, point)]
 }
 
 const hop = (u: State, to: State, slam: boolean, name: string, point?: string): Keys => {
@@ -154,11 +148,17 @@ const hop = (u: State, to: State, slam: boolean, name: string, point?: string): 
   ]
 }
 
+/** How far the head goes from one state to the next. */
+const apart = (a: State, b: State): number => Geo.dist(a.at, b.at)
+
+/** A zip's stretch into a line: 120 ms, and 0.3 ms more a px, between 150 and 600. */
+const zipping = Mix.paced(ease, { distance: apart, speed: 1000 / 0.3, base: 120, least: 150, most: 600 })
+
 const zip = (u: State, to: State): Keys => {
   const d = Geo.dist(u.at, to.at)
   const line = shaped(to, { length: d, axis: deg(to.at.y - u.at.y, to.at.x - u.at.x) })
   return [
-    key(line, clamp(120 + d * 0.3, 150, 600), ease),
+    key(line, undefined, zipping),
     key(shaped(line, { length: 0 }), 260, settle(3.2, 0.7), "arrive"),
     key(to, 0)
   ]
@@ -184,6 +184,14 @@ const point = (u: State, to: State): Keys => {
   return [...(d < 0.5 ? [] : roll(u, stand, d > 150 ? 800 : 500)), key(to, 260, ease, "contact")]
 }
 
+/** A stroke along a line: at 450 px a second, between 300 ms and 2 s. */
+const stroking = Mix.paced(ease, {
+  distance: (_, b) => Math.max(1, Scene.length({ points: b.path, closed: false })),
+  speed: 450,
+  least: 300,
+  most: 2000
+})
+
 /** A trace: to the line's start, then along it as a stroke that leaves a trail, the trail fading as it ends. */
 const trace = (u: State, to: State): Keys => {
   if (!Geo.isOutline(to.path)) return [key(to, 400, ease)]
@@ -195,36 +203,58 @@ const trace = (u: State, to: State): Keys => {
   return [
     ...(Geo.dist(u.at, p0) < 2 ? [] : zip(u, placed(u, p0))),
     key(on, 0),
-    key({ ...on, at: to.at, head: 1, tail: 1 - span }, clamp(length / 0.45, 300, 2000), ease, "lit"),
+    key({ ...on, at: to.at, head: 1, tail: 1 - span }, undefined, stroking, "lit"),
     key(to, 220, ease)
   ]
 }
 
+/** A morph into a shape: 300 ms, and 0.4 ms more a px to the shape's middle, between 350 and 900. */
+const morphing = Mix.paced(ease, {
+  distance: (a, b) => Geo.dist(a.at, Geo.outlineCentre({ points: b.shape, closed: true })),
+  speed: 1000 / 0.4,
+  base: 300,
+  least: 350,
+  most: 900
+})
+
 /** A morph: the body becomes the part's shape on the way to it. */
 const become = (u: State, to: State): Keys => [
   key({ ...u, shape: to.shape, morph: 0 }, 0),
-  key(
-    to,
-    clamp(300 + Geo.dist(u.at, Geo.outlineCentre({ points: to.shape, closed: true })) * 0.4, 350, 900),
-    ease,
-    "become"
-  )
+  key(to, undefined, morphing, "become")
 ]
 
 const farthest = (from: Point, ps: ReadonlyArray<Point>): number =>
   Array.reduce(ps, 0, (m, p) => Math.max(m, Geo.dist(from, p)))
 
+/** Pieces flying apart: 400 ms, and 0.5 ms more a px to the farthest, between 500 and 1200. */
+const splitting = Mix.paced(ease, {
+  distance: (a, b) => farthest(a.at, b.pieces),
+  speed: 2000,
+  base: 400,
+  least: 500,
+  most: 1200
+})
+
 const split = (u: State, to: State): Keys => [
   key({ ...u, pieces: to.pieces, apart: 0 }, 0),
-  key(to, clamp(400 + farthest(u.at, to.pieces) * 0.5, 500, 1200), ease, "apart")
+  key(to, undefined, splitting, "apart")
 ]
+
+/** Pieces gathering: 400 ms, and 0.5 ms more a px from the farthest, between 500 and 900. */
+const gathering = Mix.paced(ease, {
+  distance: (a, b) => farthest(b.at, a.pieces),
+  speed: 2000,
+  base: 400,
+  least: 500,
+  most: 900
+})
 
 /** A merge: the pieces gather where it ends, small, and the body swells back. */
 const merge = (u: State, to: State): Keys => [
   key(
     { ...shaped(to, { radius: 0.35 * R }), pieces: u.pieces, apart: 0 },
-    u.apart > 0 ? clamp(400 + farthest(to.at, u.pieces) * 0.5, 500, 900) : 0,
-    ease,
+    u.apart > 0 ? undefined : 0,
+    gathering,
     "gather"
   ),
   key(to, 260, settle(3.4, 0.55), "whole")
@@ -424,7 +454,8 @@ export const manner = (reduced: boolean): Manner.Manner<State> =>
         const named = Array.findLastIndex(keys, (k) => Option.exists(k.name, (n) => ARRIVALS.has(n)))
         const moved = Geo.dist(back.state.at, to.at) > 0.5 || back.state.apart !== to.apart
         const arrive = Option.getOrElse(named, () => (moved ? keys.length - 1 : back.keys.length))
-        return moveOf(from, fade(from, to, keys, arrive))
+        // Faded over the move as made, every key at the length its join says.
+        return moveOf(from, fade(from, to, moveOf(from, keys).keys, arrive))
       }),
     Optic.id<State>().key("face"),
     { name: "face" }

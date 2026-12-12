@@ -6,6 +6,10 @@ dist/internal/board/board.d.ts
 dist/internal/board/board.js
 dist/internal/board/boardTypes.d.ts
 dist/internal/board/boardTypes.js
+dist/internal/board/cast.d.ts
+dist/internal/board/cast.js
+dist/internal/board/host.d.ts
+dist/internal/board/host.js
 dist/internal/board/input.d.ts
 dist/internal/board/input.js
 dist/internal/board/land.d.ts

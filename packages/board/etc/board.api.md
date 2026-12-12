@@ -7,14 +7,20 @@
 import * as Diagram from '@effect-diagram/core/Diagram';
 import type * as Drag from '@effect-diagram/drag/Drag';
 import * as Effect from 'effect/Effect';
+import type * as Film from '@effect-diagram/motion/Film';
+import type * as Host from '@effect-diagram/motion/Host';
 import { Html } from 'effect/ui/html';
+import type * as Layer from 'effect/Layer';
 import type * as Look from '@effect-diagram/scene/Look';
+import type * as Option_2 from 'effect/Option';
 import type * as Patch from '@effect-diagram/doc/Patch';
 import type { Play } from 'effect/ui/testing';
 import type * as Png from '@effect-diagram/render/Png';
 import type * as Problem from '@effect-diagram/doc/Problem';
+import type * as Rational from 'effect/Rational';
 import type * as Scene from '@effect-diagram/scene/Scene';
 import type * as Scope from 'effect/Scope';
+import type * as Stage from '@effect-diagram/motion/Stage';
 import type * as Stream from 'effect/Stream';
 import type * as SubscriptionRef from 'effect/SubscriptionRef';
 import { TestAnimationFrames } from 'effect/ui/html/testing';
@@ -37,9 +43,16 @@ declare namespace Board {
         Recorded,
         Size,
         Snapshot,
+        StageOptions,
         State,
+        CastOptions,
+        Landed,
         make,
-        makeRecorded
+        makeRecorded,
+        stage,
+        host,
+        cast,
+        landed
     }
 }
 
@@ -96,6 +109,14 @@ const build: (options?: {
 
 // @public
 const cards: (card: <A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) => BoardFeature<"Cards">;
+
+// @public
+const cast: <M, R>(board: Board_2<M>, acting: ReadonlyArray<Film.Cast<R>>, options?: CastOptions) => Effect.Effect<Film.Cast<R>>;
+
+// @public
+interface CastOptions extends StageOptions {
+    readonly rate?: Rational.Rational | undefined;
+}
 
 // @public
 type Change<M> = {
@@ -159,6 +180,9 @@ const Figure: <M, E, Msg>(h: Html.H<Msg>, diagram: Diagram.Diagram<M, E>, model:
 }) => View.Content<Msg>;
 
 // @public
+const host: <M>(board: Board_2<M>, options?: StageOptions) => Layer.Layer<Stage.Stage | Host.Screen | Host.Input>;
+
+// @public
 type Input = {
     readonly _tag: "Down" | "Move" | "Up" | "Cancel";
     readonly at: Scene.Point;
@@ -180,6 +204,18 @@ type Interaction = {
     readonly part: string;
     readonly frame: Drag.Frame;
 };
+
+// @public
+interface Landed {
+    readonly inside: boolean;
+    readonly where: string;
+}
+
+// @public
+const landed: <M>(board: Board_2<M>, drop: {
+    readonly part: string;
+    readonly into: string;
+}) => Effect.Effect<Option_2.Option<Landed>>;
 
 // @public
 const make: <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, options?: Options<M>) => Effect.Effect<Board_2<M>, never, Scope.Scope | Text_2.TextMetrics>;
@@ -242,6 +278,14 @@ interface Snapshot {
     readonly svg: string;
     // (undocumented)
     readonly version: number;
+}
+
+// @public
+const stage: <M>(board: Board_2<M>, options?: StageOptions) => Layer.Layer<Stage.Stage>;
+
+// @public
+interface StageOptions {
+    readonly name?: string | undefined;
 }
 
 // @public (undocumented)

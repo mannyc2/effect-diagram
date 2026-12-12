@@ -81,7 +81,7 @@ const dropOf = (doc: Document, f: { readonly part: string; readonly into?: strin
  * the one its drop named fails the drop's contact, which the live line takes as `script/input` at the fact; where the
  * board doesn't say, the drop stands.
  */
-export const landing = (drop: Drop, landed: Option.Option<Landed>): Effect.Effect<void, Host.HostError> =>
+const landing = (drop: Drop, landed: Option.Option<Landed>): Effect.Effect<void, Host.HostError> =>
   Option.match(Option.filter(landed, (l) => !l.inside), {
     onNone: () => Effect.void,
     onSome: (l) =>

@@ -147,7 +147,7 @@ declare namespace Agent {
         EditResult,
         GuideParams,
         GuideResult,
-        Input_2 as Input,
+        Input_4 as Input,
         MovesParams,
         MovesResult,
         RefId,
@@ -171,7 +171,7 @@ declare namespace Agent {
         FilmPlanResult,
         FilmSheetParams,
         FilmSheetResult,
-        cast_2 as cast,
+        cast_3 as cast,
         filmPlan,
         filmSheet,
         motionInstructions,
@@ -537,9 +537,16 @@ declare namespace Board {
         Recorded,
         Size,
         Snapshot_2 as Snapshot,
+        StageOptions,
         State,
+        CastOptions,
+        Landed,
         make_7 as make,
-        makeRecorded
+        makeRecorded,
+        stage,
+        host,
+        cast,
+        landed
     }
 }
 
@@ -555,9 +562,16 @@ declare namespace Board_2 {
         Recorded,
         Size,
         Snapshot_2 as Snapshot,
+        StageOptions,
         State,
+        CastOptions,
+        Landed,
         make_7 as make,
-        makeRecorded
+        makeRecorded,
+        stage,
+        host,
+        cast,
+        landed
     }
 }
 
@@ -902,7 +916,7 @@ class Capture extends /*#__PURE__*/ Capture_base {
 // @public
 interface Captured {
     // (undocumented)
-    readonly frame: Frame_7;
+    readonly frame: Frame_6;
     // (undocumented)
     readonly image: Uint8Array;
 }
@@ -966,10 +980,18 @@ interface Cast<R = never> {
 }
 
 // @public
-const cast: typeof Films.castOf;
+const cast: <M, R>(board: Board_3<M>, acting: ReadonlyArray<Film_2.Cast<R>>, options?: CastOptions) => Effect.Effect<Film_2.Cast<R>>;
 
 // @public
-const cast_2: (params: CastParams) => Effect.Effect<CastResult>;
+const cast_2: typeof Films.castOf;
+
+// @public
+const cast_3: (params: CastParams) => Effect.Effect<CastResult>;
+
+// @public
+interface CastOptions extends StageOptions {
+    readonly rate?: Rational.Rational | undefined;
+}
 
 // @public
 const CastParams: Schema.Struct<{
@@ -3583,9 +3605,9 @@ declare namespace Film {
         Cue,
         ElementPose,
         Film_3 as Film,
-        Frame_7 as Frame,
-        make_12 as make,
-        cast,
+        Frame_6 as Frame,
+        make_11 as make,
+        cast_2 as cast,
         frame_3 as frame,
         length_4 as length,
         perform_2 as perform,
@@ -4784,7 +4806,7 @@ interface Frame_2 {
 }
 
 // @public
-const frame_3: <R>(film: Film_3<R>, time: Input_3) => Effect_2<Frame_7, never, R>;
+const frame_3: <R>(film: Film_3<R>, time: Input_3) => Effect_2<Frame_6, never, R>;
 
 // @public
 interface Frame_4 {
@@ -4804,20 +4826,8 @@ const Frame_5: Schema.brand<Schema.Int, "Frame">;
 // @public (undocumented)
 type Frame_5 = typeof Frame_5.Type;
 
-declare namespace Frame_6 {
-    export {
-        Margins,
-        Frame_4 as Frame,
-        reel,
-        video,
-        square,
-        og,
-        safeBox
-    }
-}
-
 // @public
-interface Frame_7 {
+interface Frame_6 {
     readonly cues: ReadonlyArray<Cue>;
     // (undocumented)
     readonly index: number;
@@ -4827,6 +4837,18 @@ interface Frame_7 {
     readonly scroll: number;
     // (undocumented)
     readonly time: Duration.Duration;
+}
+
+declare namespace Frame_7 {
+    export {
+        Margins,
+        Frame_4 as Frame,
+        reel,
+        video,
+        square,
+        og,
+        safeBox
+    }
 }
 
 // @public (undocumented)
@@ -5605,13 +5627,16 @@ declare namespace Host {
         Capture,
         Changes,
         HostError,
-        Input_4 as Input,
+        Input_2 as Input,
         PageClock,
         Screen_2 as Screen,
         Offers,
         offers
     }
 }
+
+// @public
+const host: <M>(board: Board_3<M>, options?: StageOptions) => Layer.Layer<Stage_3.Stage | Host_2.Screen | Host_2.Input>;
 
 // @public
 class HostError extends /*#__PURE__*/ HostError_base {
@@ -5715,7 +5740,7 @@ declare namespace index {
         Digest_2 as Digest,
         Drag_3 as Drag,
         Fit_4 as Fit,
-        Frame_6 as Frame,
+        Frame_7 as Frame,
         Grammar_4 as Grammar,
         Kernel_3 as Kernel,
         Layout_3 as Layout,
@@ -5759,7 +5784,11 @@ type Input = {
 };
 
 // @public
-const Input_2: Schema.Union<readonly [Schema.Struct<{
+class Input_2 extends /*#__PURE__*/ Input_base {
+}
+
+// @public
+const Input_4: Schema.Union<readonly [Schema.Struct<{
     readonly type: Schema.String;
     readonly model: Schema.Unknown;
 }>, Schema.String, Schema.Struct<{
@@ -5767,11 +5796,7 @@ const Input_2: Schema.Union<readonly [Schema.Struct<{
 }>]>;
 
 // @public (undocumented)
-type Input_2 = typeof Input_2.Type;
-
-// @public
-class Input_4 extends /*#__PURE__*/ Input_base {
-}
+type Input_4 = typeof Input_4.Type;
 
 // @public
 const inSection: <S>(cx: Grammar_2.Context<S>) => {
@@ -6321,6 +6346,18 @@ declare namespace kit_Tree {
         kidsOf
     }
 }
+
+// @public
+interface Landed {
+    readonly inside: boolean;
+    readonly where: string;
+}
+
+// @public
+const landed: <M>(board: Board_3<M>, drop: {
+    readonly part: string;
+    readonly into: string;
+}) => Effect.Effect<Option_2.Option<Landed>>;
 
 // @public
 type Law = "reach" | "still" | "small" | "follow" | "blend" | "order" | "escape";
@@ -6916,17 +6953,17 @@ const make_10: {
     <S extends Schema.Codec<any, any>>(model: S, options: Options_2<S["Type"]>): S & Members<S["Type"]>;
 };
 
+// @public
+const make_11: typeof Films.make;
+
 // @public (undocumented)
-const make_11: (options: {
+const make_13: (options: {
     readonly kind: Kind;
     readonly domain: ReadonlyArray<number | string>;
     readonly range: readonly [number, number];
     readonly nice?: boolean | undefined;
     readonly padding?: number | undefined;
 }) => Scale_3;
-
-// @public
-const make_12: typeof Films.make;
 
 // @public
 const make_15: typeof Moves.make;
@@ -9721,7 +9758,7 @@ interface Recorder {
     // (undocumented)
     readonly calls: Effect.Effect<ReadonlyArray<Call>>;
     // (undocumented)
-    readonly layer: Layer.Layer<Screen_2 | Input_4 | PageClock | Capture>;
+    readonly layer: Layer.Layer<Screen_2 | Input_2 | PageClock | Capture>;
 }
 
 // @public
@@ -10397,7 +10434,7 @@ declare namespace Scale {
     export {
         Kind,
         Scale_3 as Scale,
-        make_11 as make,
+        make_13 as make,
         Tick,
         thin,
         Ticked,
@@ -10410,7 +10447,7 @@ declare namespace Scale_2 {
     export {
         Kind,
         Scale_3 as Scale,
-        make_11 as make,
+        make_13 as make,
         Tick,
         thin,
         Ticked,
@@ -11428,11 +11465,19 @@ declare namespace Stage {
 }
 
 // @public
+const stage: <M>(board: Board_3<M>, options?: StageOptions) => Layer.Layer<Stage_3.Stage>;
+
+// @public
 class Stage_2 extends /*#__PURE__*/ Stage_base {
 }
 
 // @public
 class StageError extends /*#__PURE__*/ StageError_base {
+}
+
+// @public
+interface StageOptions {
+    readonly name?: string | undefined;
 }
 
 // @public

@@ -18,6 +18,7 @@ import { emit, type Held, IDLE, type Live, set, tell } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
 
+/** How far a press moves before it drags, in px. */
 const SLOP = 3
 /** A press target's least size in CSS px (WCAG 2.5.8): a press beside a small mark or a line goes to it. */
 const PLATE = 24
@@ -38,7 +39,7 @@ const partsOf = (scene: Scene.Scene): Array<string> => {
 }
 
 /** The middle of a part's main mark: where the keys pick the part up, and a press tests whether it moves. */
-const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
+export const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
   const m = Drag.mainMarks(scene).get(part)
   if (m === undefined) return undefined
   const b = Scene.bounds([m])
@@ -46,11 +47,11 @@ const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
 }
 
 /** Whether the pointer has left the press point by more than the slop. */
-const past = (at: Scene.Point, from: Scene.Point): boolean =>
+export const past = (at: Scene.Point, from: Scene.Point): boolean =>
   Math.sqrt((at.x - from.x) ** 2 + (at.y - from.y) ** 2) > SLOP
 
 /** The part's drag for a press at `at` and how many states it reaches; undefined when it reaches no state. */
-const pressed = <M, E>(
+export const pressed = <M, E>(
   live: Live<M, E>,
   s: State<M>,
   part: string,

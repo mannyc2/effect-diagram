@@ -8,7 +8,7 @@ import * as FiberHandle from "effect/FiberHandle"
 import { emit, type Live, syncLatch } from "./live.ts"
 
 /** A frame of a transition with the held part as the target draws it: the part never lags the pointer. */
-const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | undefined): Scene.Scene =>
+export const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | undefined): Scene.Scene =>
   part === undefined
     ? scene
     : {
@@ -58,6 +58,20 @@ export const cut = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
   )
 
 /**
+ * A change from one scene to another as the board plays it: `Motion.between` for 200 ms unless `motion` says
+ * otherwise, in its reduced form (a cut or a cross-fade) for a reader who asks for less motion.
+ */
+export const changeOf = (
+  reduced: boolean,
+  from: Scene.Scene,
+  to: Scene.Scene,
+  motion?: Motion.TransitionOptions
+): Motion.Transition => {
+  const full = Motion.between(from, to, { duration: 200, ...motion })
+  return reduced ? Motion.reducedTransition(full) : full
+}
+
+/**
  * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form (a cut or
  * a cross-fade) for a reader who asks for less motion, or synchronously after clearing any running transition
  * when `animate: false`. The reduced form is `Motion.reducedTransition`: `Motion.reduced` also takes a Timeline, so
@@ -72,8 +86,7 @@ export const play = <M, E>(
   Effect.suspend(() => {
     if (live.options.animate === false) return cut(live, to())
     const frames = Effect.gen(function*() {
-      const full = Motion.between(live.onScreen, to(), { duration: 200, ...motion })
-      const t = live.options.reduced === true ? Motion.reducedTransition(full) : full
+      const t = changeOf(live.options.reduced === true, live.onScreen, to(), motion)
       const t0 = yield* Clock.currentTimeMillis
       for (let at = 0; at < t.duration; at = (yield* Clock.currentTimeMillis) - t0) {
         yield* emit(live, keep(t.at(at), to(), part))

@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { Mount } from "effect/ui"
+import type { Html } from "effect/ui/html"
 import { pressedAt, type Viewed, viewOf } from "../../internal/board/board.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
 import { type Marking, type Options, svgOf, titleOf } from "../drawing/marks.ts"
@@ -76,6 +77,28 @@ const messageOf = (scene: Scene.Scene, z: Zoom) =>
     Measured: ({ width, sizes }) => DiagramBoardMessage.MeasuredBoard({ width, sizes })
   })
 
+/** What a film draws over the board, marked as nothing a pointer or a keyboard reaches. */
+const UNMARKED: Marking = { fade: () => 1, grab: () => false, held: undefined }
+
+/**
+ * The picture a film shows over the board, on its host's screen (`Board.host`): in the drawing's space and under its
+ * zoom, without the film's camera (a host draws the lines over its own page), hidden from readers and taking no
+ * pointer.
+ */
+const filmOver = <Msg>(h: Html.H<Msg>, picture: Scene.Scene | undefined, scene: Scene.Scene, o: Options, z: Zoom) =>
+  picture === undefined ? undefined : h.div.attrs({
+    class: "ed-film",
+    "aria-hidden": "true",
+    style: "position:absolute;inset:0;pointer-events:none"
+  }).children(
+    svgOf(h, { ...picture, width: scene.width, height: scene.height, fit: scene.fit, camera: undefined }, {
+      scheme: o.scheme,
+      desc: false,
+      fill: true,
+      live: { marking: UNMARKED, ring: [], zoom: z }
+    })
+  )
+
 /**
  * The board: its drawing, the live region and the description, on a box that takes the keys and the gestures.
  * @stability experimental
@@ -117,7 +140,8 @@ export const view = /*#__PURE__*/ DiagramBoardDef.view((h, model) => {
     })
       .children(
         svgOf(h, scene, o).attr("data-zoom", zooms && `${Svg.num(z.scale)} ${Svg.num(z.x)} ${Svg.num(z.y)}`),
-        over
+        over,
+        filmOver(h, v.shown(), scene, o, z)
       )
   const boardStyle = `position:relative;overflow-x:auto;container-type:inline-size${drag ? ";user-select:none" : ""}${
     zooms ? ";touch-action:none" : ""

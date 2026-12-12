@@ -197,13 +197,23 @@ export const draw = <M, E>(
   width?: number,
   last?: Scene.Scene,
   near = false
+) => Effect.map(drawOf(live, model, look, width, last, near), (drawn) => (live.cost.draws++, drawn))
+
+/** A drawing as `draw` makes it, not counted among the board's draws: what a film of the board lands a drop with. */
+export const drawOf = <M, E>(
+  live: Live<M, E>,
+  model: M,
+  look: Look.Look,
+  width?: number,
+  last?: Scene.Scene,
+  near = false
 ) =>
   Diagram.draw(live.diagram)(model, {
     look,
     width,
     previous: near ? last : undefined,
     layout: last && sized(last, live.sizes)
-  }).pipe(Effect.provideContext(live.services), Effect.map((drawn) => (live.cost.draws++, drawn)))
+  }).pipe(Effect.provideContext(live.services))
 
 export const set = <M, E>(live: Live<M, E>, next: Partial<State<M>>) =>
   SubscriptionRef.update(live.ref, (s) => ({ ...s, ...next }))

@@ -45,8 +45,16 @@ export { pressedAt } from "./input.ts"
 export interface Viewed {
   readonly state: () => State<unknown>
   readonly onScreen: () => Scene.Scene
-  /** Every change of state and every frame. */
+  /** Every change of state, every frame, and every picture a film shows over the board. */
   readonly changes: Stream.Stream<unknown>
+  /** The picture a film shows over the board, on its host's screen (`Board.host`): none until one is shown. */
+  readonly shown: () => Scene.Scene | undefined
+  /** Shows a film's picture over the board. */
+  readonly show: (picture: Scene.Scene) => Effect.Effect<void>
+  /** Waits until every input offered so far is handled. */
+  readonly handled: Effect.Effect<void>
+  /** Calls `f` with the board's live context: what a film of the board replays its drags with (`Board.cast`). */
+  readonly hosting: <A>(f: <M, E>(live: Live<M, E>) => A) => A
   /** Calls `f` with the board's type, model and look and the text metrics it measures with (every form, no width). */
   readonly drawing: <A>(
     f: <M, E>(
@@ -202,10 +210,20 @@ export const make = <M, E>(
       live.pending === 0 && !live.busy &&
       (live.held?.phase._tag === "Dragging" ? live.held.phase.session.idle() : true)
     const now = () => SubscriptionRef.getUnsafe(live.ref)
+    const shows = yield* PubSub.unbounded<Scene.Scene>()
+    let shown: Scene.Scene | undefined
+    yield* Effect.addFinalizer(() => PubSub.shutdown(shows))
     viewed.set(board, {
       state: now,
       onScreen: () => live.onScreen,
-      changes: Stream.merge(SubscriptionRef.changes(live.ref), Stream.fromPubSub(live.frames)),
+      changes: Stream.merge(
+        Stream.merge(SubscriptionRef.changes(live.ref), Stream.fromPubSub(live.frames)),
+        Stream.fromPubSub(shows)
+      ),
+      shown: () => shown,
+      show: (picture) => Effect.suspend(() => (shown = picture, PubSub.publish(shows, picture))).pipe(Effect.asVoid),
+      handled: Effect.andThen(Effect.yieldNow, live.settled.await),
+      hosting: (f) => f(live),
       drawing: (f) => f(diagram, now().model, now().look, services),
       moves: (part) => movable(live, now(), part),
       pin: options.pin === true,

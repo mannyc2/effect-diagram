@@ -112,12 +112,12 @@ const answer =
  * The board's answer once the character lets go: where the part is when the drop has landed (`Carry.landed`), from
  * the board's version as the ask comes, which is before the release it waits on.
  */
-const where = (diagram: Diagram.Any, board: Board.Board<unknown>) => (e: Event): void => {
+const where = (board: Board.Board<unknown>) => (e: Event): void => {
   if (!(e instanceof CustomEvent)) return
   // oxlint-disable-next-line typescript/consistent-type-assertions -- the character's ask, between two bundles
   const ask = e.detail as LandedAsk
   const since = SubscriptionRef.getUnsafe(board.state).version
-  Effect.runFork(Effect.map(Carry.landed(diagram, board, ask, since), (l) => ask.reply(Option.getOrUndefined(l))))
+  Effect.runFork(Effect.map(Carry.landed(board, ask, since), (l) => ask.reply(Option.getOrUndefined(l))))
 }
 
 /** The board's model as it is, for the poses a drop on the character's own board saves. */
@@ -135,7 +135,7 @@ export const hydrate =
       const board = yield* boardOf(diagram, props, drag)
       const listeners = [
         [DROP, answer(diagram, board, container, drag)],
-        [LANDED, where(diagram, board)],
+        [LANDED, where(board)],
         [MODEL, modelOf(board)]
       ] as const
       yield* Effect.acquireRelease(

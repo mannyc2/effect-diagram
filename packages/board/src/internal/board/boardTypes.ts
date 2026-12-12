@@ -133,6 +133,15 @@ export interface Recorded<M> {
   readonly frames: Effect.Effect<ReadonlyArray<Scene.Scene>>
 }
 
+/**
+ * How a board names its parts on a stage (`Board.stage`, `Board.host`, `Board.cast`).
+ * @stability unstable
+ */
+export interface StageOptions {
+  /** The board's name on the stage: its parts are `name#key` (`flow#nodes/review`). With none, a part is its key. */
+  readonly name?: string | undefined
+}
+
 export interface Options<M> {
   readonly look?: Look.Look | undefined
   /**

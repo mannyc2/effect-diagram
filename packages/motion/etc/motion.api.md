@@ -492,6 +492,7 @@ declare namespace Film {
     export {
         CastOptions,
         FilmOptions,
+        Inputs,
         Captured,
         Cast,
         Cue,
@@ -502,6 +503,10 @@ declare namespace Film {
         cast,
         frame_2 as frame,
         length_3 as length,
+        timeOf_2 as timeOf,
+        indexOf_2 as indexOf,
+        indexAt_2 as indexAt,
+        inputsOn_2 as inputsOn,
         perform_2 as perform,
         record_2 as record
     }
@@ -677,8 +682,23 @@ const Hovered: Schema.Struct<{
 }>;
 
 // @public
+const indexAt_2: typeof Films.indexAt;
+
+// @public
+const indexOf_2: typeof Films.indexOf;
+
+// @public
 class Input_2 extends /*#__PURE__*/ Input_base {
 }
+
+// @public
+interface Inputs {
+    readonly cues: ReadonlyArray<Cue>;
+    readonly move: Option_2.Option<Point>;
+}
+
+// @public
+const inputsOn_2: <R>(film: Film_2<R>, index: number) => Effect_2<Films.Inputs, never, R>;
 
 // @public
 class InvalidState extends /*#__PURE__*/ InvalidState_base {
@@ -1813,6 +1833,9 @@ interface TimelineOptions {
     readonly presets?: Readonly<Record<string, Look.PosePreset>> | undefined;
     readonly reveal?: Preset | undefined;
 }
+
+// @public
+const timeOf_2: typeof Films.timeOf;
 
 // @public
 const top_3 = 0;

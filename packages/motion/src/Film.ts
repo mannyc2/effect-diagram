@@ -11,11 +11,12 @@
  */
 import * as Films from "./internal/motion/film.ts"
 
-export type { CastOptions, FilmOptions } from "./internal/motion/film.ts"
+export type { CastOptions, FilmOptions, Inputs } from "./internal/motion/film.ts"
 export type { Captured, Cast, Cue, ElementPose, Film, Frame } from "./internal/motion/filmTypes.ts"
 
 /**
- * A film: lines drawn together, the first underneath, each in the page's space, riding its scroll.
+ * A film: lines drawn together, the first underneath, each in the page's space, riding its scroll. It lasts until
+ * every line's last move ends, and through the frame of every contact.
  * @stability unstable
  */
 export const make = Films.make
@@ -35,10 +36,39 @@ export const cast = Films.castOf
 export const frame = Films.frame
 
 /**
- * How many frames a film has.
+ * How many frames a film has: every frame up to and including the one showing its end.
  * @stability unstable
  */
 export const length = Films.length
+
+/**
+ * The time of a frame, as a `Duration` kept to the nanosecond: frame `index` at `rate` is at `index / rate` s, as a
+ * film times every frame it shows.
+ * @stability unstable
+ */
+export const timeOf = Films.timeOf
+
+/**
+ * The frame that first shows a time (a `Duration`, or a number of ms): the first at or after it, at `rate`. A moment or
+ * a contact at that time is on it, as `Script.plan` puts them, and a film sends a contact on it.
+ * @stability unstable
+ */
+export const indexOf = Films.indexOf
+
+/**
+ * The frame showing a time once it has come (a `Duration`, or a number of ms): the last at or before it, at `rate`;
+ * the frame `frame` draws for it.
+ * @stability unstable
+ */
+export const indexAt = Films.indexAt
+
+/**
+ * The input a film sends on a frame, as `perform` and `record` send it to a host that takes input: the part held since
+ * an earlier frame carried to its holder's named point (else where it was gripped), then each contact due on the
+ * frame, in order. A cast that answers the film's input itself, as a page would, reads it here.
+ * @stability unstable
+ */
+export const inputsOn = Films.inputsOn
 
 /**
  * Plays a film on a host in real time on the `Clock`, performing its contacts if the host takes input.

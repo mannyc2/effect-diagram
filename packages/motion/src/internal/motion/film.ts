@@ -3,7 +3,9 @@
  * in the page's space and scrolled with it, under the camera. `perform` plays a film on a host in real time on the
  * `Clock`; `record` holds the page's time and, for each frame, shows it, performs the contacts due on it, steps the
  * page's time to the frame's and captures the result. Because the order is the library's, a contact lands on its own
- * frame on every host, and so does what the page does with it.
+ * frame on every host, and so does what the page does with it. The rules are the film's to give: a frame's time, the
+ * frame that first shows a time and the one showing it once it has come (`timeOf`, `indexOf`, `indexAt`), and the
+ * input due on a frame (`inputsOn`), so a cast that answers the film's input itself reads them rather than copies them.
  *
  * Off a host, a film plays as a timeline does (DESIGN-3 §16): `framesOf` gives its own frames as scenes, paced on the
  * `Clock` or pulled, and `playOf` seeks it at any stream of times (`Motion.frames`, `Motion.play`). A timeline or a
@@ -18,13 +20,12 @@ import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Rational from "effect/Rational"
-import * as Ref from "effect/Ref"
 import * as Stream from "effect/Stream"
 import type { Cast, Cue, Film, Frame } from "./filmTypes.ts"
-import { frameAt, frameCount, frameMillis } from "./frames.ts"
+import { frameAt, frameAtOrAfter, frameCount, frameMillis, frameNanos } from "./frames.ts"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
 import type { Timeline, Transition } from "./motionTypes.ts"
-import type { Line } from "./scriptTypes.ts"
+import { Frame as FrameNumber, type Line } from "./scriptTypes.ts"
 import type { Point } from "./stageTypes.ts"
 import { matrix } from "./view.ts"
 import type { View } from "./viewTypes.ts"
@@ -148,24 +149,30 @@ export interface FilmOptions<R> {
   readonly rate?: Rational.Rational | undefined
 }
 
-/** A film: lines drawn together, the first underneath, each in the page's space, riding its scroll. */
+/**
+ * A film: lines drawn together, the first underneath, each in the page's space, riding its scroll. It lasts until
+ * every line's last move ends, and through the frame of every contact.
+ */
 export const make = <R>(options: FilmOptions<R>): Film<R> => {
   const cast = options.cast
-  const rate = options.rate ?? Option.getOrUndefined(Array.findFirst(cast, (c) => c.rate !== undefined))?.rate
+  const rate = options.rate ?? Option.getOrUndefined(Array.findFirst(cast, (c) => c.rate !== undefined))?.rate ??
+    Rational.makeUnsafe(60n, 1n)
   const scroll = options.scroll
   const camera = options.camera
-  // The film lasts until every line's last move ends: the cast's, the scroll's, and a camera line's.
-  const ends = [
-    ...Array.map(cast, (c) => Duration.toMillis(c.duration)),
-    scroll === undefined ? 0 : Duration.toMillis(scroll.duration),
-    camera === undefined || typeof camera === "function" ? 0 : Duration.toMillis(camera.duration)
-  ]
   const cues = Array.sort(
     Array.flatMap(cast, (c) => Array.map(c.contacts, (contact): Cue => ({ ...contact, line: c.name }))),
     (a: Cue, b: Cue) => (a.frame < b.frame ? -1 : a.frame > b.frame ? 1 : 0)
   )
+  // The film lasts until every line's last move ends (the cast's, the scroll's and a camera line's), and through the
+  // frame each contact is due on: a contact between two frames at a line's very end is due on the frame after it.
+  const ends = [
+    ...Array.map(cast, (c) => Duration.toMillis(c.duration)),
+    scroll === undefined ? 0 : Duration.toMillis(scroll.duration),
+    camera === undefined || typeof camera === "function" ? 0 : Duration.toMillis(camera.duration),
+    ...Array.map(cues, (c) => frameMillis(rate, c.frame))
+  ]
   return new FilmImpl<R>({
-    rate: rate ?? Rational.makeUnsafe(60n, 1n),
+    rate,
     width: options.width,
     height: options.height,
     duration: Duration.millis(Math.max(0, ...ends)),
@@ -263,6 +270,39 @@ export const playOf = <R, E, R2>(
 /** The frame at index `i`, at its exact time. */
 const frameOf = <R>(film: Film<R>, i: number) => frameAtTime(film, i, frameMillis(film.rate, i))
 
+/**
+ * The time of a frame, kept to the nanosecond: frame `index` at `rate` is at `index / rate` s, worked out from the
+ * rate's integers, as a film times every frame it shows.
+ */
+export const timeOf = (rate: Rational.Rational, index: number): Duration.Duration =>
+  Duration.nanos(frameNanos(rate, index))
+
+/**
+ * The frame that first shows a time (a number is ms): the first at or after it, at `rate`. A moment or a contact at
+ * that time is on it, as the planner puts them, and a film sends a contact on it.
+ */
+export const indexOf = (rate: Rational.Rational, time: Duration.Input): FrameNumber =>
+  FrameNumber.make(frameAtOrAfter(rate, Duration.toMillis(time)))
+
+/**
+ * The frame showing a time once it has come (a number is ms): the last at or before it, at `rate`; the frame a seek
+ * of it draws.
+ */
+export const indexAt = (rate: Rational.Rational, time: Duration.Input): FrameNumber =>
+  FrameNumber.make(frameAt(rate, Duration.toMillis(time)))
+
+/**
+ * What a film sends a host's input on a frame: the part held since an earlier frame carried to its point, then the
+ * contacts due on the frame.
+ * @stability unstable
+ */
+export interface Inputs {
+  /** Where the held part is carried on this frame, sent first: a drag's move. None when nothing is held. */
+  readonly move: Option.Option<Point>
+  /** The contacts due on this frame, in order, sent after the move. */
+  readonly cues: ReadonlyArray<Cue>
+}
+
 /** The point a held part is carried by on a frame: the holder's named point, else where it was gripped. */
 const heldPoint = <R>(film: Film<R>, held: Cue, t: number): Effect.Effect<Point | undefined, never, R> => {
   const member = Array.findFirst(film.cast, (c) => c.name === held.line)
@@ -270,24 +310,44 @@ const heldPoint = <R>(film: Film<R>, held: Cue, t: number): Effect.Effect<Point 
   return Effect.map(member.value.point(t, held.with), (p) => Option.getOrElse(p, () => held.point))
 }
 
-/** Sends a frame's input: the held point first (a drag's move), then each contact due, in order. */
+/** What is held as a frame begins: the last grip or release on an earlier frame, if it was a grip. */
+const holdingOn = <R>(film: Film<R>, index: number): Option.Option<Cue> =>
+  Option.filter(
+    Array.findLast(film.cues, (c) => c.frame < index && (c.fact._tag === "Held" || c.fact._tag === "Dropped")),
+    (c) => c.fact._tag === "Held"
+  )
+
+/** The input due on a frame: where the held part is carried, then the frame's contacts. */
+const dueOn = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, index: number) {
+  const move = yield* Option.match(holdingOn(film, index), {
+    onNone: () => Effect.succeedNone,
+    onSome: (held) => Effect.map(heldPoint(film, held, frameMillis(film.rate, index)), Option.fromNullishOr)
+  })
+  const due: Inputs = { move, cues: cuesOn(film, index) }
+  return due
+})
+
+/**
+ * The input a film sends on a frame, as `perform` and `record` send it to a host that takes input: the part held since
+ * an earlier frame carried to its holder's named point (else where it was gripped), then each contact due on the
+ * frame, in order. A cast that answers the film's input itself, as a page would, reads it here.
+ */
+export const inputsOn = /*#__PURE__*/ Effect.fn("effect-diagram/Film/inputsOn")(
+  function*<R>(film: Film<R>, index: number) {
+    return yield* dueOn(film, index)
+  }
+)
+
+/** Sends a frame's input to a host that takes it: the held part's move first, then each contact due, in order. */
 const sendInput = /*#__PURE__*/ Effect.fnUntraced(function*<R>(
   film: Film<R>,
-  shown: Frame,
-  input: Option.Option<Input["Service"]>,
-  held: Ref.Ref<Option.Option<Cue>>
+  index: number,
+  input: Option.Option<Input["Service"]>
 ) {
   if (Option.isNone(input)) return
-  const holding = yield* Ref.get(held)
-  if (Option.isSome(holding) && holding.value.frame < shown.index) {
-    const point = yield* heldPoint(film, holding.value, Duration.toMillis(shown.time))
-    if (point !== undefined) yield* input.value.move(point)
-  }
-  for (const cue of shown.cues) {
-    yield* input.value.perform(cue)
-    if (cue.fact._tag === "Held") yield* Ref.set(held, Option.some(cue))
-    if (cue.fact._tag === "Dropped") yield* Ref.set(held, Option.none())
-  }
+  const due = yield* dueOn(film, index)
+  if (Option.isSome(due.move)) yield* input.value.move(due.move.value)
+  yield* Effect.forEach(due.cues, (cue) => input.value.perform(cue), { concurrency: 1, discard: true })
 })
 
 /** How many frames a film has: every frame up to and including the one showing its end. */
@@ -300,7 +360,6 @@ export const length = <R>(film: Film<R>): number => frameCount(film.rate, Durati
 export const perform = /*#__PURE__*/ Effect.fn("effect-diagram/Film/perform")(function*<R>(film: Film<R>) {
   const screen = yield* Screen
   const input = yield* Effect.serviceOption(Input)
-  const held = yield* Ref.make(Option.none<Cue>())
   const start = yield* Clock.currentTimeMillis
   const n = length(film)
   for (let i = 0; i < n; i++) {
@@ -308,7 +367,7 @@ export const perform = /*#__PURE__*/ Effect.fn("effect-diagram/Film/perform")(fu
     yield* Effect.sleep(Duration.millis(Math.max(0, start + Math.round(frameMillis(film.rate, i)) - now)))
     const shown = yield* frameOf(film, i)
     yield* screen.show(shown)
-    yield* sendInput(film, shown, input, held)
+    yield* sendInput(film, i, input)
   }
 })
 
@@ -323,13 +382,12 @@ export const record = <R>(film: Film<R>) =>
   Stream.unwrap(Effect.gen(function*() {
     const [screen, clock, capture] = [yield* Screen, yield* PageClock, yield* Capture]
     const input = yield* Effect.serviceOption(Input)
-    const held = yield* Ref.make(Option.none<Cue>())
     yield* clock.hold
     const one = (i: number) =>
       Effect.gen(function*() {
         const shown = yield* frameOf(film, i)
         yield* screen.show(shown)
-        yield* sendInput(film, shown, input, held)
+        yield* sendInput(film, i, input)
         yield* clock.step(shown.time)
         const image = yield* capture.capture(shown)
         return { frame: shown, image }

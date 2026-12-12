@@ -6,11 +6,14 @@
 import * as Duration from "effect/Duration"
 import type * as Rational from "effect/Rational"
 
-/** The time of frame `i`, in ms, to the nanosecond: `i × 10⁹ × denominator / numerator` ns, rounded once. */
-export const frameMillis = (rate: Rational.Rational, i: number): number => {
+/** The time of frame `i`, in ns: `i × 10⁹ × denominator / numerator`, rounded once. */
+export const frameNanos = (rate: Rational.Rational, i: number): bigint => {
   const scaled = BigInt(Math.max(0, Math.round(i))) * 1_000_000_000n * rate.denominator
-  return Number((2n * scaled + rate.numerator) / (2n * rate.numerator)) / 1_000_000
+  return (2n * scaled + rate.numerator) / (2n * rate.numerator)
 }
+
+/** The time of frame `i`, in ms, to the nanosecond: `i × 10⁹ × denominator / numerator` ns, rounded once. */
+export const frameMillis = (rate: Rational.Rational, i: number): number => Number(frameNanos(rate, i)) / 1_000_000
 
 /** A time in ms on the nanosecond a `Duration` keeps: what the time reads as once it has been one. */
 export const onNanos = (ms: number): number => Number.isFinite(ms) ? Duration.toMillis(Duration.millis(ms)) : ms

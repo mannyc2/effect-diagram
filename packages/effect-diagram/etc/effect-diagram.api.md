@@ -3607,6 +3607,7 @@ declare namespace Film {
     export {
         CastOptions_2 as CastOptions,
         FilmOptions,
+        Inputs,
         Captured,
         Cast,
         Cue,
@@ -3617,6 +3618,10 @@ declare namespace Film {
         cast_2 as cast,
         frame_3 as frame,
         length_4 as length,
+        timeOf_2 as timeOf,
+        indexOf_4 as indexOf,
+        indexAt_2 as indexAt,
+        inputsOn_2 as inputsOn,
         perform_2 as perform,
         record_2 as record
     }
@@ -5768,7 +5773,13 @@ declare namespace index {
 }
 
 // @public
+const indexAt_2: typeof Films.indexAt;
+
+// @public
 const indexOf: (keyings: ReadonlyArray<Keying>, model: unknown, collection: string, id: string) => number;
+
+// @public
+const indexOf_4: typeof Films.indexOf;
 
 // @public (undocumented)
 interface Info extends M.Of<typeof _Model_12> {
@@ -5805,6 +5816,15 @@ const Input_4: Schema.Union<readonly [Schema.Struct<{
 
 // @public (undocumented)
 type Input_4 = typeof Input_4.Type;
+
+// @public
+interface Inputs {
+    readonly cues: ReadonlyArray<Cue>;
+    readonly move: Option_2.Option<Point_3>;
+}
+
+// @public
+const inputsOn_2: <R>(film: Film_2<R>, index: number) => Effect_2<Films.Inputs, never, R>;
 
 // @public
 const inSection: <S>(cx: Grammar_2.Context<S>) => {
@@ -12472,6 +12492,9 @@ interface TimelineOptions {
     readonly presets?: Readonly<Record<string, Look_2.PosePreset>> | undefined;
     readonly reveal?: Preset_2 | undefined;
 }
+
+// @public
+const timeOf_2: typeof Films.timeOf;
 
 // @public
 const times: {

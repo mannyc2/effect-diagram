@@ -41,10 +41,13 @@ interface Found {
   readonly notes: Array<string>
 }
 
-/** A command run to its end in `cwd`, with no colours: its exit code and its output, stdout then stderr, trimmed. */
-const run = (cmd: Array.NonEmptyReadonlyArray<string>, cwd: string) =>
+/**
+ * A command run to its end in `cwd`, with no colours and any variables given: its exit code and its output, stdout
+ * then stderr, trimmed.
+ */
+const run = (cmd: Array.NonEmptyReadonlyArray<string>, cwd: string, env?: Readonly<Record<string, string>>) =>
   Effect.map(
-    Proc.run(cmd, { cwd, env: { NO_COLOR: "1" } }),
+    Proc.run(cmd, { cwd, env: { NO_COLOR: "1", ...env } }),
     (ran) => ({ code: ran.code, text: String.trim(`${ran.stdout}${ran.stderr}`) })
   )
 
@@ -289,9 +292,14 @@ const consume = Effect.fnUntraced(function*(
     `${yield* Json.line({ name: "consumer", private: true, type: "module", overrides })}\n`
   )
   const effect = Option.getOrElse(Record.get(versions, "effect"), () => "latest")
+  // bun extracts each tarball it installs in a temp folder and leaves it there: this one, removed with the consumer.
+  const tmp = path.join(work, "tmp")
+  yield* fs.makeDirectory(tmp)
+  const installing = { TMPDIR: tmp, BUN_TMPDIR: tmp }
   const added = yield* run(
     [process.execPath, "add", "--silent", tgz, ...Array.map(siblings, ([, file]) => file), `effect@${effect}`],
-    consumer
+    consumer,
+    installing
   )
   if (added.code !== 0) {
     found.failures.push(`${pkg.name}: the consumer could not install the tarball\n${added.text}`)
@@ -310,7 +318,7 @@ const consume = Effect.fnUntraced(function*(
   // 4. The optional peers of the package and of those it depends on.
   const peers = optionalPeers([...closure, pkg], versions)
   if (peers.length === 0) return
-  const peered = yield* run([process.execPath, "add", "--silent", ...peers], consumer)
+  const peered = yield* run([process.execPath, "add", "--silent", ...peers], consumer, installing)
   if (peered.code !== 0) {
     found.failures.push(`${pkg.name}: the consumer could not add ${Array.join(peers, ", ")}\n${peered.text}`)
     return

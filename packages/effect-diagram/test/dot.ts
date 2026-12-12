@@ -62,13 +62,17 @@ export const stage = {
   view: { x: 0, y: 0, width: 400, height: 300 }
 }
 
-/** A flowchart that grows a node at 1 s, and a dot that hops to the shelf and then the button. */
+/**
+ * A flowchart that grows a node at 1 s, and a dot that hops to the shelf and then the button. The flowchart is drawn
+ * 20 px left of the page's edge, so the frame cuts none of its labels: its frames show no problem (`Motion.audit`).
+ */
 export const film: Agent.FilmInput = {
   stage,
   cast: [
     {
       type: "flowchart",
       name: "flow",
+      at: { x: -20, y: 0 },
       script: {
         entries: [{
           at: 1000,

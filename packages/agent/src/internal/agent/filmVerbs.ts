@@ -47,7 +47,9 @@ script's JSON Schema (the facts it understands), its poses and an example first 
 2. Write the film as JSON: its cast (each line a type, its first state and its script), the stage it plays on (the
 page's parts as boxes, by id), and the page's scroll and a camera if it needs them.
 3. film_plan plans it: each line's moments, contacts and spans on their frames, and every mistake as a problem at
-its place in the film (/cast/0/script/entries/2). Problems are data, never errors: fix the entry and plan again.
+its place in the film (/cast/0/script/entries/2). Its frames are checked too: text they show too small to read, or
+cut by the frame's edge, is a warning at its line, saying the frames. Problems are data, never errors: fix the entry
+and plan again.
 4. film_sheet draws a line's key states as stills on a contact sheet: look at it before the film is recorded.
 A fact says what is true from then on, never how to move: the actor's manner moves it. A fact's time (at, in ms)
 pins one moment of its move (a press's contact, a hop's landing) to the first frame at or after it; a fact with no

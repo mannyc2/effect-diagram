@@ -115,8 +115,9 @@ const at_2: typeof Scripts.at;
 
 // @public
 const audit: {
-    (options?: Audits.AuditOptions): (timeline: Timeline) => ReadonlyArray<Finding>;
+    (options?: Audits.AuditOptions): <A extends Timeline | Film_2<unknown>>(self: A) => A extends Film_2<infer R> ? Effect.Effect<ReadonlyArray<Finding>, never, R> : ReadonlyArray<Finding>;
     (timeline: Timeline, options?: Audits.AuditOptions): ReadonlyArray<Finding>;
+    <R>(film: Film_2<R>, options?: Audits.AuditOptions): Effect.Effect<ReadonlyArray<Finding>, never, R>;
 };
 
 // @public
@@ -233,6 +234,11 @@ interface Cast<R = never> {
 
 // @public
 const cast: typeof Films.castOf;
+
+// @public
+interface CastOptions {
+    readonly fixed?: boolean;
+}
 
 // @public
 class Changes extends /*#__PURE__*/ Changes_base {
@@ -484,6 +490,7 @@ interface FakeOptions {
 
 declare namespace Film {
     export {
+        CastOptions,
         FilmOptions,
         Captured,
         Cast,
@@ -591,8 +598,9 @@ class FrameRate extends /*#__PURE__*/ FrameRate_base {
 
 // @public
 const frames_2: {
-    (options?: FramesOptions): (timeline: Timeline) => Stream.Stream<Scene.Scene>;
+    (options?: FramesOptions): <A extends Timeline | Film_2<unknown>>(self: A) => Stream.Stream<Scene.Scene, never, A extends Film_2<infer R> ? R : never>;
     (timeline: Timeline, options?: FramesOptions): Stream.Stream<Scene.Scene>;
+    <R>(film: Film_2<R>, options?: FramesOptions): Stream.Stream<Scene.Scene, never, R>;
 };
 
 // @public
@@ -1175,8 +1183,9 @@ const planTime_2: Histogram<Duration_2>;
 
 // @public
 const play: {
-    <E, R>(times: Stream.Stream<number, E, R>): (timeline: Timeline) => Stream.Stream<Scene.Scene, E, R>;
+    <E, R>(times: Stream.Stream<number, E, R>): <A extends Timeline | Film_2<unknown>>(self: A) => Stream.Stream<Scene.Scene, E, R | (A extends Film_2<infer R2> ? R2 : never)>;
     <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene.Scene, E, R>;
+    <R2, E, R>(film: Film_2<R2>, times: Stream.Stream<number, E, R>): Stream.Stream<Scene.Scene, E, R | R2>;
 };
 
 // @public

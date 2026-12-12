@@ -1,25 +1,26 @@
 /**
- * `effect-diagram film`: a film recorded on the recorded page of DESIGN-3 §15, its frames written out. The film is a
- * JSON file holding a film as `film_plan` reads it (`Agent.FilmInput`: a cast of the types served, each with a first
- * state and a script, on a stage, at a rate), planned with `Agent.film`; or a `.ts`/`.js` module whose default export
- * is one, as that data or made with `Film.make`, imported through the host's `ConfigImport`.
+ * `effect-diagram film`: a film's frames written out. The film is a JSON file holding a film as `film_plan` reads it
+ * (`Agent.FilmInput`: a cast of the types served, each with a first state and a script, on a stage, at a rate),
+ * planned with `Agent.film`; or a `.ts`/`.js` module whose default export is one, as that data or made with
+ * `Film.make`, imported through the host's `ConfigImport`.
  *
- * The recorded page has no time and no input of its own. Its stage is the film's, the snapshot `Agent.film` plans the
- * lines on; its screen writes each frame as SVG (`Svg.write`), and its capture gives that SVG back. The frames go
- * where `render`'s go (`frames.ts`):
+ * The frames are the film's own, pulled as fast as they are written (`Motion.frames`, not paced): frame `i` at
+ * `i / rate`, each a seek of every line, as a recorded page would capture them, since the command has no page to
+ * answer the film's contacts. They go where `render`'s go (`frames.ts`):
  * - `--to png`, the default: numbered PNG files in a folder, each frame rasterized as `render` films (`Frames.stream`);
- * - `--to svg`: each frame's SVG as the page captured it, numbered files in a folder, with no rasterizer;
+ * - `--to svg`: each frame's SVG (`Svg.write`), numbered files in a folder, with no rasterizer;
  * - `--to rgba`: raw RGBA on stdout for the user's own pipe; the answer then goes to stderr;
  * - `--to mp4|webm|mov`: through ffmpeg, as `render` writes video.
  *
- * The answer is JSON: the film's problems, each at its place in the film, how many frames at what size and rate, and
- * where they went. When no line of the cast could be planned, nothing is filmed: the answer lists the problems, and
- * the command exits 1 with the first error.
+ * The answer is JSON: the film's problems, each at its place in the film (what its frames show among them, as
+ * `Motion.audit` finds it, a made film's too), how many frames at what size and rate, and where they went. When no
+ * line of the cast could be planned, nothing is filmed: the answer lists the problems, and the command exits 1 with
+ * the first error.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import * as Film from "@effect-diagram/motion/Film"
-import * as Host from "@effect-diagram/motion/Host"
+import type * as Film from "@effect-diagram/motion/Film"
+import * as Motion from "@effect-diagram/motion/Motion"
 import * as Frames from "@effect-diagram/render/Frames"
 import * as Png from "@effect-diagram/render/Png"
 import * as Svg from "@effect-diagram/render/Svg"
@@ -36,7 +37,6 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rational from "effect/Rational"
-import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
@@ -71,9 +71,6 @@ interface Filming {
   readonly cast: boolean
 }
 
-/** A film made in code has no problems here: nothing of it was planned by the command. */
-const NONE: ReadonlyArray<Problem.Problem> = []
-
 /** Whether a value is a film made with `Film.make`: its rate, length, size, lines and contacts. */
 const isFilm = (u: unknown): u is Film.Film<Text.TextMetrics> =>
   Predicate.hasProperty(u, "rate") && Rational.isRational(u.rate) &&
@@ -96,10 +93,14 @@ const fromFile = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
   return yield* planned(yield* fromJson(text))
 })
 
-/** A module's film: one made with `Film.make`, recorded as it is, or one as data, planned. */
+/** A module's film: one made with `Film.make`, filmed as it is and its frames audited, or one as data, planned. */
 const fromModule = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
   const value = yield* defaultExport(file)
-  if (isFilm(value)) return { film: value, problems: NONE, cast: true } satisfies Filming
+  if (isFilm(value)) {
+    // A film made in code was planned by its maker: its problems here are what its frames show.
+    const found = yield* Motion.audit(value)
+    return { film: value, problems: Array.map(found, (f) => f.problem), cast: true } satisfies Filming
+  }
   const input = yield* Effect.mapError(
     fromData(value),
     (e) => notAnimation(file, `its default export is no film, made with Film.make or as data: ${e.message}`)
@@ -109,31 +110,19 @@ const fromModule = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
 
 const UTF8 = /*#__PURE__*/ new TextEncoder()
 
-/** The recorded page's time: it has none of its own, so holding, stepping and letting go do nothing. */
-const pageClock: Host.PageClock["Service"] = { hold: Effect.void, step: () => Effect.void, release: Effect.void }
+/** The film's frames, each as fast as it is pulled. */
+const pulled = <R>(film: Film.Film<R>) => Motion.frames(film, { paced: false })
 
-/**
- * The film recorded on the recorded page, a frame at a time (`Film.record`): the page has no time and no input of its
- * own, its screen writes each frame as SVG (`Svg.write`), and its capture gives back the SVG last written.
- */
-const recorded = <R>(film: Film.Film<R>) =>
-  Stream.unwrap(Effect.map(Ref.make<Uint8Array>(new Uint8Array(0)), (page) =>
-    Film.record(film).pipe(
-      Stream.provideService(Host.Screen, { show: (frame) => Ref.set(page, UTF8.encode(Svg.write(frame.scene))) }),
-      Stream.provideService(Host.PageClock, pageClock),
-      Stream.provideService(Host.Capture, { capture: () => Ref.get(page) })
-    )))
-
-/** Each frame's SVG as the page captured it, at the film's size. */
+/** Each frame's SVG, at the film's size. */
 const svgs = <R>(film: Film.Film<R>) =>
-  Stream.map(recorded(film), (c): Picture => ({
-    index: c.frame.index,
+  Stream.map(pulled(film), (scene, index): Picture => ({
+    index,
     width: film.width,
     height: film.height,
-    data: c.image
+    data: UTF8.encode(Svg.write(scene))
   }))
 
-/** The recorded frames as a timeline to film: frame `i` at `i / fps`, the last held to the end. */
+/** The film's frames as a timeline to film: frame `i` at `i / fps`, the last held to the end. */
 const timelineOf = (scenes: ReadonlyArray<Scene.Scene>, fps: number, blank: Scene.Scene): Frames.Seekable => {
   const last = scenes.length - 1
   return {
@@ -143,8 +132,8 @@ const timelineOf = (scenes: ReadonlyArray<Scene.Scene>, fps: number, blank: Scen
 }
 
 /**
- * The recorded frames rasterized as `render` films a timeline (`Frames.stream`): every frame recorded first, since
- * each is drawn knowing the pictures, faces and layers all of them draw; then exactly the film's frames.
+ * The film's frames rasterized as `render` films a timeline (`Frames.stream`): every frame drawn first, since each is
+ * rasterized knowing the pictures, faces and layers all of them draw; then exactly the film's frames.
  */
 const rasterized = <R>(
   film: Film.Film<R>,
@@ -153,7 +142,7 @@ const rasterized = <R>(
 ) =>
   Stream.unwrap(
     Effect.map(
-      Stream.runCollect(Stream.map(recorded(film), (c) => c.frame.scene)),
+      Stream.runCollect(pulled(film)),
       (scenes) =>
         Frames.stream(timelineOf(scenes, options.fps, Scene.empty(film.width, film.height)), options).pipe(
           Stream.take(scenes.length),
@@ -215,7 +204,7 @@ export const command = () =>
       const format = to === "png" ? "png" : "rgba"
       const frames: Stream.Stream<
         Picture,
-        Host.HostError | Png.PngError | Text.FontError,
+        Png.PngError | Text.FontError,
         Text.TextMetrics | Text.Fonts
       > = Option.match(Option.filter(rasterizer, () => to !== "svg"), {
         onNone: () => svgs(film),

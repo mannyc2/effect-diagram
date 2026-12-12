@@ -17,11 +17,14 @@ import { insideOf } from "./timeline.ts"
 
 /** What `audit` checks against: how often it looks, the least text size, and the box text keeps to. */
 export interface AuditOptions {
-  /** Frames a second it looks at, besides every step's start and end; 10 unless given. */
+  /**
+   * Frames a second it looks at, besides every step's start and end (a film's: every line's moments, contacts and the
+   * ends of its moves); 10 unless given.
+   */
   readonly fps?: number | undefined
   /** The least text size in px, as drawn; `Scene.lint`'s 11 unless given. */
   readonly minText?: number | undefined
-  /** The box text stays inside; the timeline's frame's safe box unless given. */
+  /** The box text stays inside; the timeline's frame's safe box (a film's whole frame) unless given. */
   readonly safeArea?: Scene.Box | undefined
 }
 
@@ -29,6 +32,10 @@ const SAMPLED: ReadonlyArray<string> = ["small-text", "outside-safe-area"]
 
 /** Earliest first. */
 const byStart: Order.Order<Motion.Finding> = /*#__PURE__*/ Order.mapInput(Order.Number, (f) => f.start)
+
+/** How often an audit looks, in frames a second: `fps` when it is a rate, else 10. */
+export const fpsOf = (fps: number | undefined): number =>
+  fps !== undefined && globalThis.Number.isFinite(fps) && fps > 0 ? fps : 10
 
 /** What follows a mark's id in `small-text`'s message: its size, which changes as a camera moves. */
 const SIZE = / is \S+ px, under \S+$/
@@ -49,23 +56,35 @@ const timesOf = (duration: number, fps: number, spots: ReadonlyArray<Spot>): Rea
   )
 }
 
-/** Problems the frames show, each over the times it shows: from the first frame it shows in to the last. */
-const sampled = (
-  timeline: Motion.Timeline,
-  times: ReadonlyArray<number>,
-  lint: Scene.LintOptions
-): ReadonlyArray<Motion.Finding> => {
-  const open = new Map<string, { start: number; end: number; readonly problem: Problem.Problem }>()
-  const out: Array<Motion.Finding> = []
-  for (const t of times) {
+/** What a look at a timeline or a film found: where it looked (a time, a frame), and what `Scene.lint` said there. */
+export interface Sample<A> {
+  readonly at: A
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
+
+/** A problem over the looks in a row that show it: from the first to the last. */
+export interface Run<A> {
+  readonly first: A
+  readonly last: A
+  readonly problem: Problem.Problem
+}
+
+/**
+ * The problems a moving picture can show for a while (text too small, text outside the safe area), each over every
+ * run of looks in a row that show it, in the order the runs end.
+ */
+export const runsOf = <A>(samples: ReadonlyArray<Sample<A>>): ReadonlyArray<Run<A>> => {
+  const open = new Map<string, { readonly first: A; last: A; readonly problem: Problem.Problem }>()
+  const out: Array<Run<A>> = []
+  for (const sample of samples) {
     const now = new Set<string>()
-    for (const p of Scene.lint(timeline.at(t), lint)) {
+    for (const p of sample.problems) {
       if (!SAMPLED.includes(p.code)) continue
       const key = keyOf(p)
       now.add(key)
       const o = open.get(key)
-      if (o === undefined) open.set(key, { start: t, end: t, problem: p })
-      else o.end = t
+      if (o === undefined) open.set(key, { first: sample.at, last: sample.at, problem: p })
+      else o.last = sample.at
     }
     for (const [key, o] of open) {
       if (now.has(key)) continue
@@ -75,6 +94,17 @@ const sampled = (
   }
   return [...out, ...open.values()]
 }
+
+/** Problems the frames show, each over the times it shows: from the first frame it shows in to the last. */
+const sampled = (
+  timeline: Motion.Timeline,
+  times: ReadonlyArray<number>,
+  lint: Scene.LintOptions
+): ReadonlyArray<Motion.Finding> =>
+  Array.map(
+    runsOf(Array.map(times, (t) => ({ at: t, problems: Scene.lint(timeline.at(t), lint) }))),
+    (run): Motion.Finding => ({ start: run.first, end: run.last, problem: run.problem })
+  )
 
 /** Whether a name picks something in a scene: a mark by id, a part by key, or a group by id. */
 const picks = (scene: Scene.Scene, name: string) =>
@@ -130,7 +160,7 @@ const named = (
  */
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
   const inside = insideOf(timeline)
-  const fps = options.fps !== undefined && globalThis.Number.isFinite(options.fps) && options.fps > 0 ? options.fps : 10
+  const fps = fpsOf(options.fps)
   const frame = timeline.frame ?? inside.options.frame
   const safeArea = options.safeArea ?? (frame === undefined ? undefined : Frame.safeBox(frame))
   const lint: Scene.LintOptions = { minText: options.minText, safeArea }

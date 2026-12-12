@@ -382,8 +382,9 @@ const audit: (look: Look_3) => ReadonlyArray<Problem_2.Problem>;
 
 // @public
 const audit_2: {
-    (options?: Audits.AuditOptions): (timeline: Timeline) => ReadonlyArray<Finding>;
+    (options?: Audits.AuditOptions): <A extends Timeline | Film_2<unknown>>(self: A) => A extends Film_2<infer R> ? Effect.Effect<ReadonlyArray<Finding>, never, R> : ReadonlyArray<Finding>;
     (timeline: Timeline, options?: Audits.AuditOptions): ReadonlyArray<Finding>;
+    <R>(film: Film_2<R>, options?: Audits.AuditOptions): Effect.Effect<ReadonlyArray<Finding>, never, R>;
 };
 
 // @public
@@ -980,7 +981,7 @@ interface Cast<R = never> {
 }
 
 // @public
-const cast: <M, R>(board: Board_3<M>, acting: ReadonlyArray<Film_2.Cast<R>>, options?: CastOptions) => Effect.Effect<Film_2.Cast<R>>;
+const cast: <M, R>(board: Board_3<M>, acting: ReadonlyArray<Film_3.Cast<R>>, options?: CastOptions) => Effect.Effect<Film_3.Cast<R>>;
 
 // @public
 const cast_2: typeof Films.castOf;
@@ -991,6 +992,11 @@ const cast_3: (params: CastParams) => Effect.Effect<CastResult>;
 // @public
 interface CastOptions extends StageOptions {
     readonly rate?: Rational.Rational | undefined;
+}
+
+// @public
+interface CastOptions_2 {
+    readonly fixed?: boolean;
 }
 
 // @public
@@ -3599,12 +3605,13 @@ const fillNode: (def: Scene_4.FillDef) => DefNode;
 
 declare namespace Film {
     export {
+        CastOptions_2 as CastOptions,
         FilmOptions,
         Captured,
         Cast,
         Cue,
         ElementPose,
-        Film_3 as Film,
+        Film_2 as Film,
         Frame_6 as Frame,
         make_11 as make,
         cast_2 as cast,
@@ -3619,7 +3626,7 @@ declare namespace Film {
 const film: (input: FilmInput) => Effect.Effect<PlannedFilm, never, Text_3.TextMetrics>;
 
 // @public
-interface Film_3<R = never> extends Pipeable.Pipeable {
+interface Film_2<R = never> extends Pipeable.Pipeable {
     readonly camera: Option_2.Option<(time: number, scroll: number) => Effect.Effect<Scene_4.Matrix, never, R>>;
     readonly cast: ReadonlyArray<Cast<R>>;
     readonly cues: ReadonlyArray<Cue>;
@@ -4806,7 +4813,7 @@ interface Frame_2 {
 }
 
 // @public
-const frame_3: <R>(film: Film_3<R>, time: Input_3) => Effect_2<Frame_6, never, R>;
+const frame_3: <R>(film: Film_2<R>, time: Input_3) => Effect_2<Frame_6, never, R>;
 
 // @public
 interface Frame_4 {
@@ -4889,8 +4896,9 @@ declare namespace Frames {
 
 // @public
 const frames_2: {
-    (options?: FramesOptions): (timeline: Timeline) => Stream.Stream<Scene_4.Scene>;
+    (options?: FramesOptions): <A extends Timeline | Film_2<unknown>>(self: A) => Stream.Stream<Scene_4.Scene, never, A extends Film_2<infer R> ? R : never>;
     (timeline: Timeline, options?: FramesOptions): Stream.Stream<Scene_4.Scene>;
+    <R>(film: Film_2<R>, options?: FramesOptions): Stream.Stream<Scene_4.Scene, never, R>;
 };
 
 // @public
@@ -7685,7 +7693,7 @@ declare namespace Motion_6 {
 }
 
 // @public
-const motionInstructions = "Film diagrams and characters with effect-diagram:\n1. cast lists the characters: every type served is one. cast with a type gives its state's JSON Schema, its\nscript's JSON Schema (the facts it understands), its poses and an example first state.\n2. Write the film as JSON: its cast (each line a type, its first state and its script), the stage it plays on (the\npage's parts as boxes, by id), and the page's scroll and a camera if it needs them.\n3. film_plan plans it: each line's moments, contacts and spans on their frames, and every mistake as a problem at\nits place in the film (/cast/0/script/entries/2). Problems are data, never errors: fix the entry and plan again.\n4. film_sheet draws a line's key states as stills on a contact sheet: look at it before the film is recorded.\nA fact says what is true from then on, never how to move: the actor's manner moves it. A fact's time (at, in ms)\npins one moment of its move (a press's contact, a hop's landing) to the first frame at or after it; a fact with no\ntime follows the one before, once its move is done.";
+const motionInstructions = "Film diagrams and characters with effect-diagram:\n1. cast lists the characters: every type served is one. cast with a type gives its state's JSON Schema, its\nscript's JSON Schema (the facts it understands), its poses and an example first state.\n2. Write the film as JSON: its cast (each line a type, its first state and its script), the stage it plays on (the\npage's parts as boxes, by id), and the page's scroll and a camera if it needs them.\n3. film_plan plans it: each line's moments, contacts and spans on their frames, and every mistake as a problem at\nits place in the film (/cast/0/script/entries/2). Its frames are checked too: text they show too small to read, or\ncut by the frame's edge, is a warning at its line, saying the frames. Problems are data, never errors: fix the entry\nand plan again.\n4. film_sheet draws a line's key states as stills on a contact sheet: look at it before the film is recorded.\nA fact says what is true from then on, never how to move: the actor's manner moves it. A fact's time (at, in ms)\npins one moment of its move (a press's contact, a hop's landing) to the first frame at or after it; a fact with no\ntime follows the one before, once its move is done.";
 
 // @public
 const motionSkill: (types: ReadonlyArray<Diagram_2.Any>) => Skill.Skill;
@@ -8856,7 +8864,7 @@ type PatternKind = "dots" | "grid" | "hatch" | "cross" | "stripes" | "custom";
 const percent: (share: number) => string;
 
 // @public
-const perform_2: <R>(film: Film_3<R>) => Effect_2<void, HostError, R | Screen_2>;
+const perform_2: <R>(film: Film_2<R>) => Effect_2<void, HostError, R | Screen_2>;
 
 // @public (undocumented)
 const Period: Schema.Struct<{
@@ -9018,7 +9026,7 @@ const plan_6: (m: GitGraph) => Plan_2;
 // @public
 interface PlannedFilm {
     // (undocumented)
-    readonly film: Film_2.Film<Text_3.TextMetrics>;
+    readonly film: Film_3.Film<Text_3.TextMetrics>;
     // (undocumented)
     readonly lines: ReadonlyArray<FilmLine>;
     // (undocumented)
@@ -9042,8 +9050,9 @@ const planTime_2: Histogram<Duration_2>;
 
 // @public
 const play: {
-    <E, R>(times: Stream.Stream<number, E, R>): (timeline: Timeline) => Stream.Stream<Scene_4.Scene, E, R>;
+    <E, R>(times: Stream.Stream<number, E, R>): <A extends Timeline | Film_2<unknown>>(self: A) => Stream.Stream<Scene_4.Scene, E, R | (A extends Film_2<infer R2> ? R2 : never)>;
     <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene_4.Scene, E, R>;
+    <R2, E, R>(film: Film_2<R2>, times: Stream.Stream<number, E, R>): Stream.Stream<Scene_4.Scene, E, R | R2>;
 };
 
 // @public

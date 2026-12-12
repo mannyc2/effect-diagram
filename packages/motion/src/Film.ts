@@ -3,14 +3,15 @@
  * a seek of every line; `perform` plays a film on a host in real time on the `Clock`, and `record` holds the host's
  * page time and, for each frame, shows it, performs the contacts due on it, steps the page's time to the frame's and
  * captures the result. The order is the library's, so a contact lands on its own frame on every host, and so does what
- * the page does with it.
+ * the page does with it. A film plays as a timeline does, too: `Motion.frames`, `Motion.play` and `Motion.audit` take
+ * one.
  *
  * @since 1.0.0
  * @stability unstable
  */
 import * as Films from "./internal/motion/film.ts"
 
-export type { FilmOptions } from "./internal/motion/film.ts"
+export type { CastOptions, FilmOptions } from "./internal/motion/film.ts"
 export type { Captured, Cast, Cue, ElementPose, Film, Frame } from "./internal/motion/filmTypes.ts"
 
 /**
@@ -20,7 +21,9 @@ export type { Captured, Cast, Cue, ElementPose, Film, Frame } from "./internal/m
 export const make = Films.make
 
 /**
- * A line as one of a film's cast under another name. A line is one of a cast as it is, under its actor's name.
+ * A line as one of a film's cast under another name. A line is one of a cast as it is, under its actor's name. A
+ * timeline (a `Motion.build` reveal) or a transition is cast too: drawn at the film's time as it draws itself, its
+ * camera kept, with no moments and no contacts, so it plays beside the lines, sought by the same times.
  * @stability unstable
  */
 export const cast = Films.castOf

@@ -21,6 +21,9 @@
  * velocity, split and merge, any clock as a driver, a live timeline that can be interrupted and reports what it
  * did, and a reduced form of every transition and timeline, where what moves becomes a cut or a short fade.
  *
+ * A film (`Film`) plays as a timeline does (DESIGN-3 §16): `frames`, `play` and `audit` take one, each frame a seek
+ * of every line; and a timeline plays in a film beside its lines (`Film.cast`).
+ *
  * Sources: d2 (match by id then key, cross-type morph, keyframe channels with a Lerp), d3 (Transition, frames as a
  * stream, scenes as streams), d4 (Timeline as data, steps after another or on a word, live append; lay out a build
  * once), d1 (along and reveal for the character).
@@ -41,6 +44,9 @@ import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import * as Audits from "./internal/motion/audit.ts"
 import * as Curves from "./internal/motion/curve.ts"
+import * as Films from "./internal/motion/film.ts"
+import { auditFilm } from "./internal/motion/filmAudit.ts"
+import type { Film } from "./internal/motion/filmTypes.ts"
 import * as Live from "./internal/motion/live.ts"
 import type {
   Curve,
@@ -159,11 +165,24 @@ export const sequence = (...steps: ReadonlyArray<Step>): Step => ({ _tag: "Seque
  * A timeline's problems with the times they show (`Finding`): text a camera shrinks under `minText` (11 px unless
  * given) or pushes outside the safe area (the timeline's frame's safe box unless given), from frames taken at `fps`
  * (10 unless given) and at every step's start and end; and presets, targets and cue words that name nothing. Plain.
+ *
+ * A film's (an Effect, as its frames are): the same checks on its frames, taken at `fps` and on every line's moments,
+ * contacts and the ends of its moves, of the text a viewer sees (some of it in the frame), the safe area the whole
+ * frame unless given; each problem at its line (`/cast/<i>`) and saying the frames it shows on. Unstable as `Film` is,
+ * since it takes one; a timeline's audit is as it was.
+ * @stability unstable
  */
 export const audit: {
-  (options?: Audits.AuditOptions): (timeline: Timeline) => ReadonlyArray<Finding>
+  (options?: Audits.AuditOptions): <A extends Timeline | Film<unknown>>(
+    self: A
+  ) => A extends Film<infer R> ? Effect.Effect<ReadonlyArray<Finding>, never, R> : ReadonlyArray<Finding>
   (timeline: Timeline, options?: Audits.AuditOptions): ReadonlyArray<Finding>
-} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), Audits.audit)
+  <R>(film: Film<R>, options?: Audits.AuditOptions): Effect.Effect<ReadonlyArray<Finding>, never, R>
+} = /*#__PURE__*/ dual(
+  (args) => isSeekable(args[0]) || Films.isFilm(args[0]),
+  <R>(self: Timeline | Film<R>, options?: Audits.AuditOptions) =>
+    Films.isFilm(self) ? auditFilm(self, options) : Audits.audit(self, options)
+)
 
 const sanitizeFps = (fps: number | undefined): number =>
   fps !== undefined && Number.isFinite(fps) && fps > 0 ? Math.max(1, fps) : 60
@@ -272,25 +291,25 @@ export interface BuildOptions {
  * Plays a timeline from any clock (R-CHAR-22). A timeline takes a time value only, so any stream of times in ms
  * drives it: `frames` below for real time and video, the presenter's scroll driver (progress times `duration`),
  * or the times a test chooses. Each time is a seek.
+ *
+ * A film plays the same way (DESIGN-3 §16): each time a seek of every line, drawn as `Film.frame` draws it, with the
+ * film's requirements. Unstable as `Film` is, since it takes one; a timeline plays as it did.
+ * @stability unstable
  */
 export const play: {
-  <E, R>(times: Stream.Stream<number, E, R>): (timeline: Timeline) => Stream.Stream<Scene.Scene, E, R>
+  <E, R>(times: Stream.Stream<number, E, R>): <A extends Timeline | Film<unknown>>(
+    self: A
+  ) => Stream.Stream<Scene.Scene, E, R | (A extends Film<infer R2> ? R2 : never)>
   <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene.Scene, E, R>
+  <R2, E, R>(film: Film<R2>, times: Stream.Stream<number, E, R>): Stream.Stream<Scene.Scene, E, R | R2>
 } = /*#__PURE__*/ dual(
   2,
-  <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene.Scene, E, R> =>
-    Stream.map(times, (time) => timeline.at(time))
+  <E, R, R2>(self: Timeline | Film<R2>, times: Stream.Stream<number, E, R>) =>
+    Films.isFilm(self) ? Films.playOf(self, times) : Stream.map(times, (time) => self.at(time))
 )
 
-/**
- * Frames of a timeline at `fps` (R-CHAR-22): paced by Effect's `Clock`, which is real time on a page and a
- * `TestClock` in a test, or with `paced: false` every frame as fast as it is pulled: a video's frames at a fixed
- * rate.
- */
-export const frames: {
-  (options?: FramesOptions): (timeline: Timeline) => Stream.Stream<Scene.Scene>
-  (timeline: Timeline, options?: FramesOptions): Stream.Stream<Scene.Scene>
-} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), (timeline: Timeline, options?: FramesOptions) => {
+/** A timeline's frames at `fps`, paced on the `Clock` or pulled: what `frames` gives for a timeline. */
+const timelineFrames = (timeline: Timeline, options?: FramesOptions) => {
   // Frame i shows time i / fps (exactly, where that is a whole ms: 18 times 1000 / 60 is a hair past 300); the
   // last shows the end itself, the settled scene. Paced, it is due at that time to the whole ms, a clock's grain:
   // a fractional sleep rounds to whole ns (Duration), so a TestClock moved to 300 ms would miss a frame due then.
@@ -306,11 +325,33 @@ export const frames: {
       (now) => Effect.as(Effect.sleep(Math.max(0, start + Math.round(time(i)) - now)), at(i))
     )
   return Stream.unwrap(Effect.map(Clock.currentTimeMillis, (start) => Stream.mapEffect(indexes, pace(start))))
-})
+}
 
-/** How `frames` plays a timeline. */
+/**
+ * Frames of a timeline at `fps` (R-CHAR-22): paced by Effect's `Clock`, which is real time on a page and a
+ * `TestClock` in a test, or with `paced: false` every frame as fast as it is pulled: a video's frames at a fixed
+ * rate.
+ *
+ * A film's frames are its own (DESIGN-3 §16): at its rate unless `fps` is given, frame `i` at `i / rate` up to the one
+ * showing its end, as `Film.length` counts them and `Film.record` takes them; each a seek of every line, paced or
+ * pulled the same way. Unstable as `Film` is, since it takes one; a timeline's frames are as they were.
+ * @stability unstable
+ */
+export const frames: {
+  (options?: FramesOptions): <A extends Timeline | Film<unknown>>(
+    self: A
+  ) => Stream.Stream<Scene.Scene, never, A extends Film<infer R> ? R : never>
+  (timeline: Timeline, options?: FramesOptions): Stream.Stream<Scene.Scene>
+  <R>(film: Film<R>, options?: FramesOptions): Stream.Stream<Scene.Scene, never, R>
+} = /*#__PURE__*/ dual(
+  (args) => isSeekable(args[0]) || Films.isFilm(args[0]),
+  <R>(self: Timeline | Film<R>, options?: FramesOptions) =>
+    Films.isFilm(self) ? Films.framesOf(self, options) : timelineFrames(self, options)
+)
+
+/** How `frames` plays a timeline or a film. */
 export interface FramesOptions {
-  /** Frames a second (60). */
+  /** Frames a second: 60 for a timeline, a film's own rate for a film. */
   readonly fps?: number | undefined
   /** Whether each frame waits for its time on the `Clock` (the default), or comes as fast as it is pulled. */
   readonly paced?: boolean | undefined

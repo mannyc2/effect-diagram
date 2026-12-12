@@ -122,6 +122,27 @@ layer(live)("Agent's motion tools", (it) => {
       expect(Array.map(planned.lines, (l) => l.name)).toEqual(["dot", "dot-2", "camera"])
     }))
 
+  it.effect("film_plan's problems include what its frames show: a label the frame cuts, at its line and frames", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const [flow, dot] = film.cast
+      // The flowchart at the page's edge: its third label runs past the frame's 400 px; its fourth, wholly past it,
+      // shows nothing to read. The plate under the lines is the film's first line, not the cast's.
+      const cut = { ...flow, type: "flowchart", at: { x: 0, y: 0 } }
+      const planned = yield* verbs.film_plan({
+        film: { ...film, plate: { href: "page.png" }, cast: [cut, { ...dot, type: "dot" }] }
+      })
+      expect(Array.map(planned.problems, (p) => [p.code, p.severity, p.at, p.message])).toEqual([[
+        "outside-safe-area",
+        "warning",
+        "/cast/0",
+        "flow/nodes/draw#label runs outside the safe area, on frames 0 to 48 (0 to 1.6 s)"
+      ]])
+      expect(planned.summary).toMatch(
+        /\(49 frames\): 0 errors, 1 warnings \(first: outside-safe-area at \/cast\/0: flow\//
+      )
+    }))
+
   it.effect("film_sheet draws a line's key states as stills, and says what it can't", () =>
     Effect.gen(function*() {
       const verbs = yield* client

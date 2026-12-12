@@ -4,11 +4,13 @@
  * at its rate; then the page's scroll, and the camera, which watches the cast and rides the scroll. Every mistake is
  * a Problem at its place in the film, never a failure: a line whose type isn't served is left out, a first state is
  * salvaged, and an entry that doesn't read is left out of its script. The film the lines make is what `film_sheet`
- * draws stills of and the CLI's `film` command records.
+ * draws stills of and the CLI's `film` command records; its frames are audited as a timeline's are (`Motion.audit`),
+ * and what they show (text too small to read, or cut by the frame) is among its Problems, at the line that draws it.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Film from "@effect-diagram/motion/Film"
+import * as Motion from "@effect-diagram/motion/Motion"
 import * as Script from "@effect-diagram/motion/Script"
 import * as Stage from "@effect-diagram/motion/Stage"
 import * as View from "@effect-diagram/motion/View"
@@ -347,6 +349,23 @@ const EMPTY = /*#__PURE__*/ Problem.make(
   "the cast is empty: a film draws its lines, and has none"
 )
 
+const CAST = /^\/cast\/(\d+)/
+
+/**
+ * What the film's frames show (`Motion.audit`): text a viewer sees too small to read or outside the frame, each at the
+ * line written that draws it (`places[i]` for the film's line `i`), its frames in its words.
+ */
+const audited = /*#__PURE__*/ Effect.fnUntraced(
+  function*(film: Film.Film<Text.TextMetrics>, places: ReadonlyArray<string>) {
+    const findings = yield* Motion.audit(film)
+    const lineOf = (at: string): string => {
+      const found = CAST.exec(at)
+      return (found === null ? undefined : places[globalThis.Number(found[1])]) ?? at
+    }
+    return Array.map(findings, (f) => placed(lineOf)(f.problem))
+  }
+)
+
 /**
  * A film written as data, planned on its stage at its rate: the film its lines make, each line as planned, and every
  * Problem in it, at its place in the film written. Never fails: what can't be planned is a Problem, and left out.
@@ -400,13 +419,15 @@ export const film: (input: FilmInput) => Effect.Effect<PlannedFilm, never, Text.
     }]
   })
   const lines = [...castLines, ...scrollLines, ...cameraLines]
+  const places = [...Array.map(plate, () => "/plate"), ...Array.map(planned, ({ m }) => m.at)]
   return {
     film,
     lines: Array.map(lines, (l) => l.report),
     problems: [
       ...(input.cast.length === 0 ? [EMPTY] : []),
       ...Array.flatMap(read, (r) => r.problems),
-      ...Array.flatMap(lines, (l) => l.problems)
+      ...Array.flatMap(lines, (l) => l.problems),
+      ...(yield* audited(film, places))
     ],
     stage
   }

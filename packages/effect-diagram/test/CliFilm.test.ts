@@ -149,6 +149,30 @@ layer(Layer.mergeAll(host, served, environment(imports.importer)))("Cli film", (
       ])
     }))
 
+  it.effect("what a film's frames show is among its problems, a film made in code's too", () =>
+    Effect.gen(function*() {
+      const { at, put } = yield* folder("cli-film-")
+      const [flow, dot] = film.cast
+      const cut = { ...film, cast: [{ ...flow, type: "flowchart", at: { x: 0, y: 0 } }, { ...dot, type: "dot" }] }
+      const filmed = yield* run("film", yield* put("cut.json", yield* toJson(cut)), "--to", "svg")
+      expect(filmed.exit._tag).toBe("Success")
+      expect(yield* answer(filmed.printed)).toMatchObject({
+        problems: [{
+          code: "outside-safe-area",
+          severity: "warning",
+          at: "/cast/0",
+          message: "flow/nodes/draw#label runs outside the safe area, on frames 0 to 48 (0 to 1.6 s)"
+        }],
+        frames: 49
+      })
+      // Made in code, the film is audited as it is: each problem at its own line and part.
+      const planned = yield* Agent.film(cut)
+      const made = yield* imports.add(at("made.ts"), () => Promise.resolve({ default: planned.film }))
+      const fromFilm = yield* answer((yield* run("film", made, "--to", "svg")).printed)
+      const problems: ReadonlyArray<{ readonly code: string; readonly at: string }> = fromFilm.problems
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["outside-safe-area", "/cast/0/nodes/draw"]])
+    }))
+
   it.effect("types --motion-skill writes the motion skill: SKILL.md, the film's Schema and a page per character", () =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem

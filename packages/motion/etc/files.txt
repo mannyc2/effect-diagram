@@ -36,6 +36,8 @@ dist/internal/motion/fakes.d.ts
 dist/internal/motion/fakes.js
 dist/internal/motion/film.d.ts
 dist/internal/motion/film.js
+dist/internal/motion/filmAudit.d.ts
+dist/internal/motion/filmAudit.js
 dist/internal/motion/filmTypes.d.ts
 dist/internal/motion/filmTypes.js
 dist/internal/motion/fit.d.ts

@@ -4,6 +4,10 @@
  * `Clock`; `record` holds the page's time and, for each frame, shows it, performs the contacts due on it, steps the
  * page's time to the frame's and captures the result. Because the order is the library's, a contact lands on its own
  * frame on every host, and so does what the page does with it.
+ *
+ * Off a host, a film plays as a timeline does (DESIGN-3 §16): `framesOf` gives its own frames as scenes, paced on the
+ * `Clock` or pulled, and `playOf` seeks it at any stream of times (`Motion.frames`, `Motion.play`). A timeline or a
+ * transition is cast beside the lines, its camera folded into its groups so the film draws it as it draws itself.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -12,12 +16,14 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
+import * as Predicate from "effect/Predicate"
 import * as Rational from "effect/Rational"
 import * as Ref from "effect/Ref"
 import * as Stream from "effect/Stream"
 import type { Cast, Cue, Film, Frame } from "./filmTypes.ts"
 import { frameAt, frameCount, frameMillis } from "./frames.ts"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
+import type { Timeline, Transition } from "./motionTypes.ts"
 import type { Line } from "./scriptTypes.ts"
 import type { Point } from "./stageTypes.ts"
 import { matrix } from "./view.ts"
@@ -47,21 +53,80 @@ class FilmImpl<R> extends Pipeable.Class implements Film<R> {
   }
 }
 
+/** How much of a scene's camera a root group takes: none in the viewport, else its parallax (1 when it gives none). */
+const weightOf = (g: Scene.Group): number => (g.space === "viewport" ? 0 : g.parallax ?? 1)
+
+/** The group that holds a root group's share of a folded camera. */
+const lensOf = (weight: number): string => (weight === 1 ? "~camera" : `~camera-${weight}`)
+
+/**
+ * A scene with its camera folded into its groups, for a host that keeps only its own camera (`Scene.place`): each root
+ * group that takes the camera hangs from a group holding its share of it, and the marks in no group from one holding
+ * all of it, so the scene is drawn as its camera framed it.
+ */
+const unframed = (scene: Scene.Scene): Scene.Scene => {
+  const { camera, ...rest } = scene
+  if (camera === undefined) return scene
+  const groups = scene.groups ?? []
+  const taking = (g: Scene.Group) => g.parent === undefined && weightOf(g) > 0
+  const loose = Array.some(scene.marks, (m) => m.group === undefined) ? [1] : []
+  const weights = Array.dedupe([...loose, ...Array.map(Array.filter(groups, taking), weightOf)])
+  return {
+    ...rest,
+    groups: [
+      ...Array.map(weights, (w): Scene.Group => ({ id: lensOf(w), transform: Scene.mixMatrix(IDENTITY, camera, w) })),
+      ...Array.map(groups, (g) => (taking(g) ? { ...g, parent: lensOf(weightOf(g)) } : g))
+    ],
+    marks: Array.map(scene.marks, (m) => (m.group === undefined ? { ...m, group: lensOf(1) } : m))
+  }
+}
+
+/** Whether a film's cast is made of a line rather than a timeline or a transition: a line's length is a `Duration`. */
+const isLine = <S, R>(u: Line<S, R> | Timeline | Transition): u is Line<S, R> => Duration.isDuration(u.duration)
+
+/**
+ * How a line or a timeline is cast: drawn in the frame's own space if `fixed`.
+ * @stability unstable
+ */
+export interface CastOptions {
+  /** Drawn in the frame's own space, not riding the page's scroll: a caption, a title. */
+  readonly fixed?: boolean
+}
+
 /**
  * A line as one of a film's cast under another name, and drawn in the frame's own space if `fixed`: a line is a cast
- * as it is, under its actor's name, riding the page's scroll.
+ * as it is, under its actor's name, riding the page's scroll. A timeline (a `Motion.build` reveal) or a transition is
+ * cast too, drawn at the film's time as it draws itself, its camera kept, with no moments and no contacts.
  */
-export const castOf = <S, R>(line: Line<S, R>, name: string, options?: { readonly fixed?: boolean }): Cast<R> => ({
-  name,
-  rate: line.rate,
-  duration: line.duration,
-  moments: line.moments,
-  contacts: line.contacts,
-  spans: line.spans,
-  ...(options?.fixed === true ? { fixed: true } : {}),
-  scene: line.scene,
-  point: line.point
-})
+export function castOf<S, R>(line: Line<S, R>, name: string, options?: CastOptions): Cast<R>
+export function castOf(timeline: Timeline | Transition, name: string, options?: CastOptions): Cast<never>
+export function castOf<S, R>(source: Line<S, R> | Timeline | Transition, name: string, options?: CastOptions): Cast<R> {
+  const fixed = options?.fixed === true ? { fixed: true } : {}
+  if (isLine(source)) {
+    return {
+      name,
+      rate: source.rate,
+      duration: source.duration,
+      moments: source.moments,
+      contacts: source.contacts,
+      spans: source.spans,
+      ...fixed,
+      scene: source.scene,
+      point: source.point
+    }
+  }
+  const end = source.duration
+  return {
+    name,
+    duration: Duration.millis(Number.isFinite(end) && end > 0 ? end : 0),
+    moments: [],
+    contacts: [],
+    spans: [],
+    ...fixed,
+    scene: (time) => Effect.sync(() => unframed(source.at(time))),
+    point: () => Effect.succeedNone
+  }
+}
 
 /**
  * What a film is made of: its lines in drawing order, the frame's size, and the page's scroll and camera.
@@ -127,7 +192,8 @@ export const frame = /*#__PURE__*/ Effect.fn("effect-diagram/Film/frame")(
   }
 )
 
-const frameAtTime = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, index: number, t: number) {
+/** The film's picture at a time and the page's scroll then: every line at it, placed, scrolled, under the camera. */
+const drawn = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, t: number) {
   const scroll = yield* Option.match(film.scroll, { onNone: () => Effect.succeed(0), onSome: (at) => at(t) })
   const camera = yield* Option.match(film.camera, {
     onNone: () => Effect.succeed(IDENTITY),
@@ -138,16 +204,61 @@ const frameAtTime = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, 
     const transform: Scene.Matrix = member.fixed === true ? IDENTITY : [1, 0, 0, 1, 0, -scroll]
     scene = Scene.place(scene, yield* member.scene(t), { id: member.name, transform })
   }
-  const shown: Frame = {
-    index,
-    time: Duration.millis(t),
-    scene: { ...scene, camera },
-    scroll,
-    poses: [],
-    cues: cuesOn(film, index)
-  }
+  const picture: Scene.Scene = { ...scene, camera }
+  return { scene: picture, scroll }
+})
+
+const frameAtTime = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, index: number, t: number) {
+  const { scene, scroll } = yield* drawn(film, t)
+  const shown: Frame = { index, time: Duration.millis(t), scene, scroll, poses: [], cues: cuesOn(film, index) }
   return shown
 })
+
+/** The film's picture at a time, as its frame then shows it: a seek, the same whenever and in whatever order. */
+export const sceneAt = <R>(film: Film<R>, t: number): Effect.Effect<Scene.Scene, never, R> =>
+  Effect.map(drawn(film, t), (d) => d.scene)
+
+/** Whether a value is a film: its lines and their contacts, at a rate. */
+export const isFilm = (u: unknown): u is Film<unknown> =>
+  Predicate.hasProperty(u, "cast") && Predicate.hasProperty(u, "cues") && Predicate.hasProperty(u, "rate")
+
+/** How a film is played as scenes: at a rate of its own or the film's, and paced on the `Clock` or not. */
+export interface PlayOptions {
+  readonly fps?: number | undefined
+  readonly paced?: boolean | undefined
+}
+
+/** The rate a film is played at: `fps` as the nearest ratio when it is a rate, else the film's own. */
+const playRate = <R>(film: Film<R>, fps: number | undefined): Rational.Rational =>
+  fps !== undefined && Number.isFinite(fps) && fps > 0
+    ? Option.getOrElse(Rational.fromNumber(Math.max(1, fps)), () => film.rate)
+    : film.rate
+
+/**
+ * A film's frames as scenes, as `Film.record` takes them (frame `i` at `i / rate`, up to the one showing its end): each
+ * a seek, due at its time on the `Clock` to the whole ms (as `perform` shows it), or as fast as it is pulled.
+ */
+export const framesOf = <R>(film: Film<R>, options?: PlayOptions): Stream.Stream<Scene.Scene, never, R> => {
+  const rate = playRate(film, options?.fps)
+  const indexes = Stream.range(0, frameCount(rate, Duration.toMillis(film.duration)) - 1)
+  const draw = (i: number) => sceneAt(film, frameMillis(rate, i))
+  if (options?.paced === false) return Stream.mapEffect(indexes, draw, { concurrency: 1 })
+  const pace = (start: number) => (i: number) =>
+    Effect.flatMap(Clock.currentTimeMillis, (now) =>
+      Effect.andThen(
+        Effect.sleep(Duration.millis(Math.max(0, start + Math.round(frameMillis(rate, i)) - now))),
+        draw(i)
+      ))
+  return Stream.unwrap(
+    Effect.map(Clock.currentTimeMillis, (start) => Stream.mapEffect(indexes, pace(start), { concurrency: 1 }))
+  )
+}
+
+/** A film driven by any stream of times in ms: each a seek, in the order the times come. */
+export const playOf = <R, E, R2>(
+  film: Film<R>,
+  times: Stream.Stream<number, E, R2>
+): Stream.Stream<Scene.Scene, E, R | R2> => Stream.mapEffect(times, (t) => sceneAt(film, t), { concurrency: 1 })
 
 /** The frame at index `i`, at its exact time. */
 const frameOf = <R>(film: Film<R>, i: number) => frameAtTime(film, i, frameMillis(film.rate, i))

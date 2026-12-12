@@ -442,6 +442,8 @@ export const audit = Effect.fn("bench/release/audit")(function*(options: Options
   yield* writeInputs(options.quick, inputs)
   const ran = yield* spawn(options, "audit", [
     options.bun,
+    // audit.ts draws with the library's source, as `bun run audit` runs it, and refuses the built dist/.
+    "--conditions=@effect-diagram/source",
     "bench/audit/audit.ts",
     "--out",
     out,

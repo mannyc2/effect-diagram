@@ -164,7 +164,9 @@ export const plans = Effect.fn("bench/release/plans")(function*(options: Options
     },
     {
       stage: "audit",
-      commands: [`bun bench/audit/audit.ts --out <run>/audit --inputs <run>/audit/corpus --chrome "${options.chrome}"`],
+      commands: [
+        `bun --conditions=@effect-diagram/source bench/audit/audit.ts --out <run>/audit --inputs <run>/audit/corpus --chrome "${options.chrome}"`
+      ],
       missing: chrome ? undefined : `no Chrome at ${options.chrome} (--chrome, or bench/local.json)`,
       run: audit(options)
     },

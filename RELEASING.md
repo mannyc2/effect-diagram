@@ -29,9 +29,10 @@ while read -r dir name version; do
   mkdir -p "packs/$dir" && (cd "packages/$dir" && bun pm pack --ignore-scripts --destination "../../packs/$dir")
 done < packs/order.txt
 bun bench/gates/packed.ts $(for t in packs/*/*.tgz; do printf -- '--tarball %s ' "$t"; done)
-cd packs && while read -r dir name version; do
+# The list on fd 3: bun publish reads stdin when npm's 2FA asks to open the browser, and would swallow it.
+cd packs && while read -r dir name version <&3; do
   bun publish --access public --tag beta --tolerate-republish "$dir"/*.tgz
-done < order.txt
+done 3< order.txt
 ```
 
 `effect-diagram-cli` is new in the release after 0.1.0-beta.0 (the bin was `effect-diagram`'s until then), and so are

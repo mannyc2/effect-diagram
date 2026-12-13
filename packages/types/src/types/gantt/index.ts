@@ -10,9 +10,12 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
-import { Model } from "./model.ts"
+import * as Chart from "@effect-diagram/core/kit/Chart"
+import * as Array from "effect/Array"
+import { describe, drawable, timeSpan } from "./draw.ts"
+import { type Gantt as Chart_, Model } from "./model.ts"
 
+export { timeSpan } from "./draw.ts"
 export * from "./model.ts"
 export type { Gantt as Model_ } from "./model.ts"
 export { plan } from "./plan.ts"
@@ -50,3 +53,20 @@ export const Gantt = /*#__PURE__*/ (() =>
       }
     }
   }))()
+
+/**
+ * Gantt charts side by side on one time scale, as Vega-Lite's `resolve` shares a scale: each chart's `domain` set to
+ * the span of all their tasks, so drawn at one width a day is as wide in each and a date lines up across them; `scale.x: "independent"`
+ * keeps each chart's own axis.
+ */
+export const resolve = (
+  charts: ReadonlyArray<Chart_>,
+  options?: Chart.Resolve | undefined
+): ReadonlyArray<Chart_> => {
+  if (options?.scale?.x === "independent") return charts
+  const resolved = Chart.resolveDomains(Array.map(charts, (c) => ({ x: timeSpan(c) })), options)
+  return Array.map(charts, (c, i) => {
+    const x = resolved[i]?.x
+    return x === undefined ? c : { ...c, domain: [x[0], x[1]] }
+  })
+}

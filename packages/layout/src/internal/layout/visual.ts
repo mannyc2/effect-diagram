@@ -15,6 +15,8 @@ import { solverOf } from "./solver.ts"
 
 /** A label's child id, beside its edge's. */
 const labelId = (edge: string): string => `${edge}~label`
+/** A port's child: a point bound to `node.port`, so `Visual.ref("a.out")` is the port as an anchor. */
+const portId = (node: string, port: string): string => `${node}.${port}`
 
 /** Options of `visualGraph`. */
 export interface GraphOptions {
@@ -24,7 +26,11 @@ export interface GraphOptions {
   readonly version: number
   /** The flow (default `"TB"`). */
   readonly direction?: Direction | undefined
-  /** The nodes, each a visual measured before placement, with the ports it shows. */
+  /**
+   * The nodes, each a visual measured before placement, with the ports it shows. Each port is an anchor of its own
+   * once placed: a point bound to `node.port` (`Visual.ref("a.out")`, its `center`), where the port's lines meet the
+   * node, or on its side at its offset when none does.
+   */
   readonly nodes: ReadonlyArray<
     { readonly id: string; readonly visual: Visual.Visual; readonly ports?: ReadonlyArray<Solver.PortSpec> | undefined }
   >
@@ -34,6 +40,10 @@ export interface GraphOptions {
     readonly from: string
     readonly to: string
     readonly label?: string | Visual.Visual<"sync"> | undefined
+    /** The port of `from` the edge leaves by, one of its node's `ports`. */
+    readonly fromPort?: string | undefined
+    /** The port of `to` the edge arrives at. */
+    readonly toPort?: string | undefined
   }>
   /** Rules for the engine, reported back as unhonoured when it does not honour them. */
   readonly rules?: ReadonlyArray<Solver.LayoutRule> | undefined
@@ -54,12 +64,19 @@ export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
         edge: e.id,
         visual: typeof e.label === "string" ? Visual.text(e.label, { size: "label" }) : e.label
       }])
+  const ports = Array.flatMap(options.nodes, (n) =>
+    Array.map(n.ports ?? [], (q) => ({
+      node: n.id,
+      port: q.id,
+      id: portId(n.id, q.id),
+      visual: Visual.bind(Visual.empty, Visual.ref(portId(n.id, q.id)))
+    })))
   const solver = solverOf([options.engine ?? layered])
   return Visual.customLayout({
     key: `layout/visualGraph/${options.key}`,
     version: options.version,
     mode: "async",
-    children: Array.map([...options.nodes, ...labels], (c) => ({ id: c.id, visual: c.visual })),
+    children: Array.map([...options.nodes, ...labels, ...ports], (c) => ({ id: c.id, visual: c.visual })),
     solve: (measured) => {
       const size = (id: string): Solver.Size => measured.get(id) ?? { width: 0, height: 0 }
       const request: Solver.LayoutRequest = {
@@ -70,12 +87,18 @@ export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
           id: e.id,
           from: e.from,
           to: e.to,
-          ...(e.label === undefined ? {} : { labelSize: size(labelId(e.id)) })
+          ...(e.label === undefined ? {} : { labelSize: size(labelId(e.id)) }),
+          ...(e.fromPort === undefined ? {} : { fromPort: e.fromPort }),
+          ...(e.toPort === undefined ? {} : { toPort: e.toPort })
         })),
         ...(options.rules === undefined ? {} : { rules: options.rules })
       }
       return Effect.map(solver.solve(request), (placed) => {
         const positions = new Map(Array.map(Record.values(placed.nodes), (n) => [n.id, { x: n.box.x, y: n.box.y }]))
+        for (const { id, node, port } of ports) {
+          const at = placed.nodes[node]?.ports?.[port]
+          if (at !== undefined) positions.set(id, at)
+        }
         Array.forEach(labels, ({ edge: edgeId, id }) => {
           const edge = placed.edges[edgeId]
           const centre = Option.getOrUndefined(

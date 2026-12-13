@@ -24,6 +24,39 @@ describe("Layout's visual bridges", () => {
       expect(Array.some(scene.marks, (m) => m._tag === "Text" && Array.join(m.lines, " ") === "next")).toBe(true)
     }).pipe(Effect.provide(Testing.fixedText())))
 
+  it.effect("visualGraph's ports are anchors of their own, on the sides a PortConstraint fixes", () =>
+    Effect.gen(function*() {
+      const graph = Layout.visualGraph({
+        key: "ported",
+        version: 1,
+        nodes: [
+          { id: "a", visual: box("a", 100, 50), ports: [{ id: "out", side: "right" }] },
+          { id: "b", visual: box("b", 60, 30), ports: [{ id: "in", side: "left" }, { id: "spare", side: "top" }] }
+        ],
+        edges: [{ id: "ab", from: "a", to: "b", fromPort: "out", toPort: "in" }],
+        rules: [
+          { _tag: "PortConstraint", node: "a", mode: "FIXED_SIDE" },
+          { _tag: "PortConstraint", node: "b", mode: "FIXED_SIDE" }
+        ]
+      })
+      const prepared = yield* Visual.prepare(graph)
+      const box_ = (name: string) => prepared.boxOf(name)
+      const [a, b, out, into, spare] = [box_("a"), box_("b"), box_("a.out"), box_("b.in"), box_("b.spare")]
+      expect(out._tag === "Some" && a._tag === "Some" && out.value.x).toBeCloseTo(
+        a._tag === "Some" ? a.value.x + a.value.width : NaN,
+        6
+      )
+      expect(into._tag === "Some" && b._tag === "Some" && into.value.x).toBeCloseTo(
+        b._tag === "Some" ? b.value.x : NaN,
+        6
+      )
+      // A port no line uses sits in the middle of its side.
+      expect(spare._tag === "Some" && b._tag === "Some" && spare.value.y).toBeCloseTo(
+        b._tag === "Some" ? b.value.y : NaN,
+        6
+      )
+    }).pipe(Effect.provide(Testing.fixedText())))
+
   it.effect("visualTrack puts measured items on named lines", () =>
     Effect.gen(function*() {
       const track = Layout.visualTrack({

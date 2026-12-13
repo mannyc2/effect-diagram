@@ -40,7 +40,8 @@ export const waits = (engine: Engine | EffectEngine): engine is EffectEngine => 
  */
 export const capabilitiesOf = (engine: Engine | EffectEngine): Solver.Capabilities =>
   engine.capabilities ?? {
-    honours: new Set(engine.honors),
+    // An engine that honours `Port` sides keeps a port's side: the contract's `PortConstraint`.
+    honours: new Set([...engine.honors, ...(Array.contains(engine.honors, "Port") ? ["PortConstraint"] : [])]),
     interactive: false,
     incremental: false,
     deterministic: engine.meta?.deterministic ?? false
@@ -91,6 +92,120 @@ const ruleOf = (rule: Solver.LayoutRule, sizes: ReadonlyMap<string, Solver.Size>
   }
 }
 
+type PortSide = "top" | "right" | "bottom" | "left"
+
+/** A port's fixed side: the one its spec names, none when it says `"auto"` or none. */
+const sideOf = (port: Solver.PortSpec | undefined): Option.Option<PortSide> =>
+  port === undefined || port.side === undefined || port.side === "auto" ? Option.none() : Option.some(port.side)
+
+/** Each node's ports by id, and the side a line end at a port must leave by when its node's constraint fixes it. */
+const portsOf = (request: Solver.LayoutRequest) => {
+  const modes = new Map<string, string>()
+  for (const r of request.rules ?? []) if (r._tag === "PortConstraint") modes.set(r.node, r.mode)
+  const specs = new Map<string, ReadonlyMap<string, Solver.PortSpec>>(
+    Array.map(request.nodes, (n) => [n.id, new Map(Array.map(n.ports ?? [], (q) => [q.id, q] as const))] as const)
+  )
+  const fixed = (node: string, port: string | undefined): Option.Option<PortSide> =>
+    port === undefined || (modes.get(node) ?? "FREE") === "FREE" ? Option.none() : sideOf(specs.get(node)?.get(port))
+  return { specs, fixed }
+}
+
+/**
+ * The layout's `Port` rules a request's ports ask for: each line end at a port of a node whose `PortConstraint` fixes
+ * its ports (any mode but `"FREE"`) leaves by the port's side, in the order the lines are given.
+ */
+const portRules = (request: Solver.LayoutRequest, isLeaf: ReadonlySet<string>): ReadonlyArray<Rule> => {
+  const { fixed } = portsOf(request)
+  return Array.flatMap(request.edges, (e, order) => {
+    if (!isLeaf.has(e.from) || !isLeaf.has(e.to)) return []
+    const ends: ReadonlyArray<readonly ["from" | "to", Option.Option<PortSide>]> = [
+      ["from", fixed(e.from, e.fromPort)],
+      ["to", fixed(e.to, e.toPort)]
+    ]
+    return Array.flatMap(ends, ([end, side]): ReadonlyArray<Rule> =>
+      Option.match(side, {
+        onNone: () => [],
+        onSome: (side) => [{ _tag: "Port", lines: [e.id], end, side, order }]
+      }))
+  })
+}
+
+type Box = Solver.PlacedNode["box"]
+type Point = { readonly x: number; readonly y: number }
+
+/** The point on a box's side at `offset` along it (its middle without one), held to the side. */
+const sidePoint = (box: Box, side: PortSide, offset: number | undefined): Point => {
+  const along = (length: number) => Math.min(length, Math.max(0, offset ?? length / 2))
+  switch (side) {
+    case "top":
+      return { x: box.x + along(box.width), y: box.y }
+    case "bottom":
+      return { x: box.x + along(box.width), y: box.y + box.height }
+    case "left":
+      return { x: box.x, y: box.y + along(box.height) }
+    case "right":
+      return { x: box.x + box.width, y: box.y + along(box.height) }
+  }
+}
+
+/** Whether a point lies on a box's side, within a hair. */
+const onSide = (box: Box, side: PortSide, p: Point): boolean => {
+  const hair = 1e-6
+  const within = (v: number, lo: number, hi: number) => v >= lo - hair && v <= hi + hair
+  switch (side) {
+    case "top":
+      return Math.abs(p.y - box.y) <= hair && within(p.x, box.x, box.x + box.width)
+    case "bottom":
+      return Math.abs(p.y - box.y - box.height) <= hair && within(p.x, box.x, box.x + box.width)
+    case "left":
+      return Math.abs(p.x - box.x) <= hair && within(p.y, box.y, box.y + box.height)
+    case "right":
+      return Math.abs(p.x - box.x - box.width) <= hair && within(p.y, box.y, box.y + box.height)
+  }
+}
+
+/**
+ * Each node's declared ports as first-class anchors, written into `nodes`: a port a line uses sits where its route
+ * meets the node; one no routed line uses, on its side at its offset (the right side's middle for `"auto"`). Says
+ * whether every port a constraint fixes kept its side.
+ */
+const placePorts = (
+  request: Solver.LayoutRequest,
+  nodes: Record<string, Solver.PlacedNode>,
+  edges: Readonly<Record<string, Solver.PlacedEdge>>
+): boolean => {
+  const { fixed, specs } = portsOf(request)
+  const ends = new Map<string, Point>()
+  let kept = true
+  const take = (node: string, port: string | undefined, p: Point | undefined) => {
+    const key = `${node}\u0000${port}`
+    if (port === undefined || p === undefined || ends.has(key)) return
+    const box = nodes[node]?.box
+    const side = fixed(node, port)
+    if (box !== undefined && Option.isSome(side) && !onSide(box, side.value, p)) kept = false
+    ends.set(key, p)
+  }
+  for (const e of request.edges) {
+    const points = edges[e.id]?.points ?? []
+    take(e.from, e.fromPort, points[0])
+    take(e.to, e.toPort, points[points.length - 1])
+  }
+  for (const [id, ports] of specs) {
+    const node = nodes[id]
+    if (node === undefined || ports.size === 0) continue
+    const at: Record<string, Point> = {}
+    for (const [port, spec] of ports) {
+      const end = ends.get(`${id}\u0000${port}`)
+      const side = Option.getOrUndefined(sideOf(spec))
+      at[port] = end !== undefined && (side === undefined || onSide(node.box, side, end))
+        ? end
+        : sidePoint(node.box, side ?? "right", spec.offset)
+    }
+    nodes[id] = { ...node, ports: at }
+  }
+  return kept
+}
+
 /** A request as the graph an engine places, and its spacing. */
 export interface Read {
   readonly graph: Graph
@@ -129,7 +244,7 @@ export const read = (request: Solver.LayoutRequest): Read => {
       Array.filter(request.nodes, (n) => groups.has(n.id)),
       (n) => ({ id: n.id, padding: PADDING, ...(n.parent === undefined ? {} : { parent: n.parent }) })
     ),
-    rules: Array.getSomes(Array.map(request.rules ?? [], (r) => ruleOf(r, sizes))),
+    rules: [...Array.getSomes(Array.map(request.rules ?? [], (r) => ruleOf(r, sizes))), ...portRules(request, isLeaf)],
     ...(previous === undefined ? {} : { previous })
   }
   return {
@@ -185,8 +300,12 @@ export const placedOf = (
       ...(Number.isFinite(lx) && Number.isFinite(ly) ? { labelAt: { x: lx, y: ly } } : {})
     }
   })
+  const kept = placePorts(request, nodes, edges)
   const asked = Array.dedupe(Array.map(request.rules ?? [], (r) => r._tag))
-  const missed = new Set<string>(Array.map(placed.unmet, (r) => r._tag))
+  const missed = new Set<string>([
+    ...Array.map(placed.unmet, (r) => (r._tag === "Port" ? "PortConstraint" : r._tag)),
+    ...(kept ? [] : ["PortConstraint"])
+  ])
   return {
     nodes,
     edges,

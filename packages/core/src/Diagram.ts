@@ -599,7 +599,7 @@ const toVisualWith = <M>(
  * look, measure (a `Text.TextMetrics` prepared for the look's font), plain engines, width and last scene; an engine
  * that waits is left out, as `responsive` leaves it, and past the default units the visual draws nothing and says
  * `too-large`. The drawing comes taken apart by part: each run of marks drawing one model part a scene leaf bound to
- * the part's key (`Visual.ref("nodes/a")` reaches it), placed on a canvas over the drawing emptied of marks, the canvas
+ * the part's key (`Visual.ref("nodes/a")` reaches it), placed on a canvas behind the drawing emptied of marks, the canvas
  * naming the layout engine that placed them when one did; it compiles back to the drawing exactly.
  */
 export const toVisual: {

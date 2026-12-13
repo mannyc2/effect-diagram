@@ -3,8 +3,8 @@
  *
  * Each run of marks that draws one model part (`mark.part`) is a scene leaf bound to the part's key (a later run of the
  * same part to `key#2`, `key#3`, …), so `Visual.ref("nodes/a")` finds it and connectors and callouts can reach it. The
- * leaves sit on a canvas, each at its marks' whole-pixel corner, over the drawing emptied of marks
- * (`Visual.withBackdrop`), which keeps its type, fit, layout and every other field. A run of marks no part claims (a
+ * leaves sit on a canvas, each at its marks' whole-pixel corner, behind the drawing emptied of marks
+ * (`Visual.withBackdrop`), which keeps its type, fit, layout and every other field and gives the visual its size. A run of marks no part claims (a
  * title, a legend) is a scene leaf bound to nothing. The canvas names the layout solver that placed the parts when the
  * type's engine did, so `Visual.audit` counts their marks as a solver's.
  *
@@ -16,36 +16,40 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 
-/** Every coordinate a mark's move changes: its transform's offset, else its centre, its outline's points or its corner. */
-const coordinates = (m: Scene.Mark): { readonly xs: ReadonlyArray<number>; readonly ys: ReadonlyArray<number> } => {
-  if (m.transform !== undefined) return { xs: [m.transform[4]], ys: [m.transform[5]] }
+/** The least x and y a mark's move changes: its transform's offset, else its centre, its outline's points or its corner. */
+const least = (m: Scene.Mark, at: { x: number; y: number }): void => {
+  if (m.transform !== undefined) {
+    at.x = Math.min(at.x, m.transform[4])
+    at.y = Math.min(at.y, m.transform[5])
+    return
+  }
   switch (m._tag) {
     case "Ellipse":
-      return { xs: [m.cx], ys: [m.cy] }
-    case "Path": {
-      const xs: Array<number> = []
-      const ys: Array<number> = []
+      at.x = Math.min(at.x, m.cx)
+      at.y = Math.min(at.y, m.cy)
+      return
+    case "Path":
       for (const c of m.outline.contours) {
-        c.points.forEach((v, i) => (i % 2 === 0 ? xs : ys).push(v))
+        const p = c.points
+        for (let i = 0; i + 1 < p.length; i += 2) {
+          at.x = Math.min(at.x, p[i] ?? Infinity)
+          at.y = Math.min(at.y, p[i + 1] ?? Infinity)
+        }
       }
-      return { xs, ys }
-    }
+      return
     default:
-      return { xs: [m.x], ys: [m.y] }
+      at.x = Math.min(at.x, m.x)
+      at.y = Math.min(at.y, m.y)
   }
 }
 
+const whole = (v: number): number => (Number.isFinite(v) && v > 0 && v < 2 ** 52 ? Math.floor(v) : 0)
+
 /** The whole-pixel corner a run of marks moves to: the floor of its least coordinate, or 0 past the origin. */
 const cornerOf = (marks: ReadonlyArray<Scene.Mark>): Scene.Point => {
-  let x = Infinity
-  let y = Infinity
-  for (const m of marks) {
-    const c = coordinates(m)
-    for (const v of c.xs) x = Math.min(x, v)
-    for (const v of c.ys) y = Math.min(y, v)
-  }
-  const whole = (v: number) => (Number.isFinite(v) && v > 0 && v < 2 ** 52 ? Math.floor(v) : 0)
-  return { x: whole(x), y: whole(y) }
+  const at = { x: Infinity, y: Infinity }
+  for (const m of marks) least(m, at)
+  return { x: whole(at.x), y: whole(at.y) }
 }
 
 /** The marks in runs, each run the longest stretch drawing one part (or none), in drawing order. */
@@ -87,10 +91,6 @@ const leafOf = (
 export const partsOf = (scene: Scene.Scene, solver: string | undefined): Visual.Visual<"sync"> => {
   const seen = new Map<string, number>()
   const leaves = Array.map(runsOf(scene.marks), (run) => leafOf(run, scene, seen))
-  const parts = Visual.canvas(leaves, {
-    width: scene.width,
-    height: scene.height,
-    ...(solver === undefined ? {} : { solver })
-  })
-  return Visual.withBackdrop(parts, Visual.fromScene({ ...scene, marks: [] }))
+  const parts = Visual.canvas(leaves, solver === undefined ? undefined : { solver })
+  return Visual.withBackdrop(Visual.fromScene({ ...scene, marks: [] }), parts)
 }

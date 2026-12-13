@@ -201,6 +201,34 @@ const kids = (u: unknown, registry: Registry): Result.Result<ReadonlyArray<Visua
   return Result.all(Array.map(u, (k) => node(k, registry)))
 }
 
+/** A sync node as a backdrop takes it: a canvas of scene leaves, each with its names and place. */
+const syncNode = (u: unknown): Result.Result<Visual.Visual<"sync">, string> => {
+  if (!isRecord(u)) return Result.fail("a node is no object")
+  const [names, at] = [u["names"], u["at"]]
+  if (at !== undefined && !isPoint(at)) return Result.fail("a node is placed at an anchor, which does not fold")
+  const common = (v: Visual.Visual<"sync">): Visual.Visual<"sync"> => {
+    const bound = Array.isArray(names)
+      ? Array.reduce(Array.filter(names, Predicate.isString), v, (w, name) => Visual.bind(w, Visual.ref(name)))
+      : v
+    return at === undefined ? bound : Visual.place(bound, at)
+  }
+  if (u["_tag"] === "FromScene") {
+    return Result.mapBoth(readScene(u["scene"]), {
+      onFailure: (e) => `a scene leaf's scene does not read: ${e.message}`,
+      onSuccess: (scene) => common(Visual.fromScene(scene))
+    })
+  }
+  if (u["_tag"] === "Canvas") {
+    const options = isRecord(u["options"]) ? u["options"] : {}
+    const solver = options["solver"]
+    const children = u["children"]
+    if (!Array.isArray(children)) return Result.fail("a canvas has no children")
+    return Result.map(Result.all(Array.map(children, syncNode)), (kids) =>
+      common(Visual.canvas(kids, Predicate.isString(solver) ? { solver } : undefined)))
+  }
+  return Result.fail(`a ${String(u["_tag"])} backdrop does not fold yet`)
+}
+
 const kind = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> => {
   if (!isRecord(u)) return Result.fail("a node is no object")
   const tag = u["_tag"]
@@ -216,14 +244,14 @@ const kind = (u: unknown, registry: Registry): Result.Result<Visual.Visual, stri
       }))
   }
   if (tag === "Backdrop") {
-    const back = u["backdrop"]
-    if (!isRecord(back) || back["_tag"] !== "FromScene" || back["id"] !== undefined) {
-      return Result.fail("a backdrop other than a scene leaf does not fold yet")
+    const host = u["child"]
+    if (!isRecord(host) || host["_tag"] !== "FromScene" || host["id"] !== undefined) {
+      return Result.fail("a backdrop over other than a scene leaf does not fold yet")
     }
-    return Result.flatMap(node(u["child"], registry), (child) =>
-      Result.mapBoth(readScene(back["scene"]), {
-        onFailure: (e) => `a backdrop's scene does not read: ${e.message}`,
-        onSuccess: (scene) => Visual.withBackdrop(child, Visual.fromScene(scene))
+    return Result.flatMap(syncNode(u["backdrop"]), (back) =>
+      Result.mapBoth(readScene(host["scene"]), {
+        onFailure: (e) => `a backdrop's host scene does not read: ${e.message}`,
+        onSuccess: (scene) => Visual.withBackdrop(Visual.fromScene(scene), back)
       }))
   }
   if (tag === "FromScene") {

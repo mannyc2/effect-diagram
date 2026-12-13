@@ -105,7 +105,10 @@ const leafMarks = (l: Laid, leaf: Leaf, box: Scene.Box, look: Look.Look): Readon
         paint: leaf.paint
       }]
     case "Marks":
-      return Array.map(leaf.marks, (m) => move(leaf.scope === true ? { ...m, id: `${id}/${m.id}` } : m, x, y))
+      // Marks laid where they were drawn are the same marks: scenes are immutable, so they're shared, not copied.
+      return x === 0 && y === 0 && leaf.scope !== true
+        ? leaf.marks
+        : Array.map(leaf.marks, (m) => move(leaf.scope === true ? { ...m, id: `${id}/${m.id}` } : m, x, y))
     case "None":
       return []
   }
@@ -137,6 +140,11 @@ const leafOut = (
   for (const m of leafMarks(l, l.leaf, box, out.look)) {
     const painted = paint === undefined ? m.paint : { ...m.paint, ...paint }
     const drawn = withOpacity(painted, bulk ? undefined : opacity)
+    // A mark nothing here changes (no group to join, no pose, its own paint) goes out as it is, uncopied.
+    if ((group === undefined || m.group !== undefined) && (pose === undefined || bulk) && drawn === m.paint) {
+      out.marks.push(m)
+      continue
+    }
     out.marks.push(Object.assign({}, m, {
       ...(group === undefined || m.group !== undefined ? {} : { group }),
       ...(pose === undefined || bulk ? {} : { pose }),
@@ -224,21 +232,21 @@ const wholeScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined =>
 }
 
 /**
- * The scene a visual drawn over a whole scene keeps (`withBackdrop(v, fromScene(s))` at the root): `s`, where nothing
- * moves it, names it anew or draws over the drawing as a whole (as `wholeScene` asks), laid at its own size. Its fields
- * stay (type, fit, engine, layout, palette, points, groups, defs, camera) and the marks are whatever the visual draws,
- * `s`'s own first: so a diagram's drawing taken apart into a visual of its parts, over its emptied scene, compiles
- * back to that drawing.
+ * The scene a whole scene with a visual drawn behind it keeps (`withBackdrop(fromScene(s), v)` at the root): `s`,
+ * where nothing moves it, names it anew or draws over the drawing as a whole (as `wholeScene` asks), laid at its own
+ * size. Its fields stay (type, fit, engine, layout, palette, points, groups, defs, camera) and the marks are whatever
+ * the visual draws, then `s`'s own: so a diagram's drawing taken apart into a visual of its parts, under its emptied
+ * scene, compiles back to that drawing.
  */
 const underScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined => {
   const { node } = p.root
   if (node._tag !== "Backdrop" || node.id !== undefined || node.pose !== undefined || node.opacity !== undefined) {
     return undefined
   }
-  const back = node.backdrop
-  if (back._tag !== "FromScene" || back.prefix !== undefined || back.id !== undefined) return undefined
-  const { scene } = back
-  const still = back.pose === undefined && back.opacity === undefined && o.poses === undefined &&
+  const host = node.child
+  if (host._tag !== "FromScene" || host.prefix !== undefined || host.id !== undefined) return undefined
+  const { scene } = host
+  const still = host.pose === undefined && host.opacity === undefined && o.poses === undefined &&
     o.opacities === undefined && o.paints === undefined && o.camera === undefined
   const placed = p.root.x === 0 && p.root.y === 0 && p.width === scene.width && p.height === scene.height
   return still && placed ? scene : undefined

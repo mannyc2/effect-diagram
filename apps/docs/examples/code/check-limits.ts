@@ -1,7 +1,7 @@
 // Limits as a problem, not a hang. Every read and drawing runs under `Kernel.Budget`: a text longer than `maxSource`
 // or a model of more than `maxParts` parts fails `TooLarge` before any layout, and a layout that runs past `maxUnits`
-// stops with a `too-large` problem and an empty scene. The defaults (200,000 characters, 2,000 parts) hold the
-// module graph; tighter budgets show each limit on it.
+// fails with a typed `DrawError` (`BudgetExceeded`); `drawTotal` turns that into a `too-large` problem and an empty
+// scene. The defaults (200,000 characters, 2,000 parts) hold the module graph; tighter budgets show each limit on it.
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Mermaid from "effect-diagram/Mermaid"
@@ -17,11 +17,19 @@ export const read = (budget: Partial<Kernel.Limits>) => Mermaid.read([mermaid])(
 
 export const model = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(graph.text))
 
-/** The drawing with the default budget, or with a cap on its units of layout work. */
-export const drawn = (maxUnits?: number) =>
+/** Runs a drawing with the default budget, or with a cap on its units of layout work. */
+const budgeted = <A, E>(maxUnits: number | undefined, drawing: Effect.Effect<A, E, Text.TextMetrics>) =>
   Effect.runSync(
-    Diagram.draw(mermaid.diagram, model, { width: 960 }).pipe(
+    drawing.pipe(
       Effect.updateService(Kernel.Budget, (budget) => (maxUnits === undefined ? budget : { ...budget, maxUnits })),
       Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
     )
   )
+
+/** The drawing, or the typed `DrawError` that stopped it. */
+export const drawn = (maxUnits?: number) =>
+  budgeted(maxUnits, Effect.result(Diagram.draw(mermaid.diagram, model, { width: 960 })))
+
+/** The total drawing: past the cap, a `too-large` problem and an empty scene. */
+export const drawnTotal = (maxUnits?: number) =>
+  budgeted(maxUnits, Diagram.drawTotal(mermaid.diagram, model, { width: 960 }))

@@ -44,14 +44,20 @@ const raisedAsDeclared = (
 
 register("check", {
   "check-limits": Effect.sync(() => {
-    // Each limit is a typed answer: two reads fail TooLarge, a capped drawing is a too-large problem and no marks.
+    // Each limit is a typed answer: two reads fail TooLarge, a capped drawing fails BudgetExceeded, and the total
+    // drawing makes that a too-large problem and no marks.
     const parts = limits.model.nodes.length + limits.model.edges.length
     const reason = (r: ReturnType<typeof limits.read>) => (Result.isFailure(r) ? r.failure.reason : undefined)
     expect(reason(limits.read({ maxParts: 100 }))).toMatchObject({ _tag: "TooLarge", limit: "parts", actual: parts })
     expect(reason(limits.read({ maxSource: 2000 }))).toMatchObject({ _tag: "TooLarge", limit: "source", max: 2000 })
-    const capped = limits.drawn(20_000)
+    const failed = limits.drawn(20_000)
+    expect(Result.isFailure(failed) ? failed.failure : undefined).toMatchObject({
+      _tag: "DrawError",
+      reason: "BudgetExceeded"
+    })
+    const capped = limits.drawnTotal(20_000)
     expect([Array.map(capped.problems, (p) => p.code), capped.scene.marks.length]).toEqual([["too-large"], 0])
-    const whole = limits.drawn()
+    const whole = Result.getOrThrow(limits.drawn())
     expect([Array.some(whole.problems, (p) => p.code === "too-large"), whole.scene.marks.length > 0]).toEqual([
       false,
       true

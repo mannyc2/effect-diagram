@@ -184,7 +184,7 @@ describe("Diagram.check and Diagram.problems", () => {
 describe("Diagram.draw and the budget", () => {
   // Lane fixes-e: draw ignored maxParts. It is the doors' cap on unknown input, as Kernel.Limits declares; draw's doc
   // now says so, and that a model handed to draw is bounded by maxUnits, the units of its layout.
-  it.effect("draws a model past maxParts as given, within maxUnits; drawUnknown keeps the first maxParts parts", () =>
+  it.effect("draws a model past maxParts as given, fails past maxUnits; drawUnknown keeps the first maxParts parts", () =>
     Effect.gen(function*() {
       const input = yield* encoded
       const limits = { sliceMs: 4, maxParts: 3, maxSource: 200_000 }
@@ -194,7 +194,14 @@ describe("Diagram.draw and the budget", () => {
       expect([Array.map(drawn.problems, (p) => p.code), parts(drawn).size > limits.maxParts]).toEqual([[], true])
       const salvaged = yield* Effect.provideService(Diagram.drawUnknown(Toy, input), Kernel.Budget, limits)
       expect(Array.map(salvaged.problems, (p) => p.code)).toContain("too-large")
-      const capped = yield* Effect.provideService(Diagram.draw(Toy, example), Kernel.Budget, { ...limits, maxUnits: 1 })
+      // Past maxUnits draw fails with a typed DrawError; drawTotal turns it into a too-large problem.
+      const tight = { ...limits, maxUnits: 1 }
+      const failed = yield* Effect.provideService(Effect.flip(Diagram.draw(Toy, example)), Kernel.Budget, tight)
+      expect([failed._tag, Schema.is(Diagram.DrawError)(failed) ? failed.reason : undefined]).toEqual([
+        "DrawError",
+        "BudgetExceeded"
+      ])
+      const capped = yield* Effect.provideService(Diagram.drawTotal(Toy, example), Kernel.Budget, tight)
       expect(Array.map(capped.problems, (p) => p.code)).toEqual(["too-large"])
     }).pipe(Effect.provide(Text.layerBuiltin)))
 

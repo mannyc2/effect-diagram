@@ -11,6 +11,7 @@ import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
 import { bounds, finite, flat, ID, move, rad, times } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
+import { TypeId } from "./sceneTypes.ts"
 import { groupsOf, placed } from "./space.ts"
 
 type Mark = Scene.Mark
@@ -29,7 +30,7 @@ export const ofPart = (scene: Scene.Scene, part: string): ReadonlyArray<Mark> =>
 
 // dprint-ignore: the fields of a scene with nothing drawn
 export const empty = (width: number, height: number): Scene.Scene => ({
-  type: "empty", width, height, marks: [], title: "", description: "", provisional: false,
+  [TypeId]: TypeId, type: "empty", width, height, marks: [], title: "", description: "", provisional: false,
   fit: { form: "as-is", tried: [], given: undefined, needed: width, scale: 1, smallestText: 0, changes: [], problems: [] },
   look: "standard", palette: {}, engine: "none", layout: [], points: {}
 })

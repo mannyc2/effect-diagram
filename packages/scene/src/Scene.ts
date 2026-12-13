@@ -53,6 +53,7 @@ import type {
   Role,
   Scene
 } from "./internal/scene/sceneTypes.ts"
+import { TypeId } from "./internal/scene/sceneTypes.ts"
 import * as Space from "./internal/scene/space.ts"
 
 export type { Placed } from "./internal/scene/image.ts"
@@ -156,18 +157,60 @@ const codec = () => {
     changes: Patch.Patch, problems: list(Problem.Problem)
   })
   return Schema.Struct({
-    type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,
+    [TypeId]: Schema.tagDefaultOmit(TypeId), type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,
     look: str, palette: Schema.Record(str, Schema.Struct({ light: str, dark: opt(str) })), engine: str,
     layout: list(Problem.Problem), points: Schema.Record(str, Schema.Struct({ x: num, y: num })),
     groups: opt(list(group)), camera: opt(matrix), defs: opt(Defs.Defs)
   }).annotate({ identifier: "Scene" })
 }
 
-/** Scenes cross RPC, hydration and the board's props through this. */
+/**
+ * Scenes cross RPC, hydration and the board's props through this. Decoding brands the scene (`TypeId`); encoding
+ * leaves the brand out, so the JSON is as it was.
+ */
 export const schema: Schema.Codec<Scene, unknown> = /*#__PURE__*/ codec()
 
-/** Whether a dual's first argument is the scene: the options or point that follow never hold marks. */
-const isScene = (u: unknown): u is Scene => Predicate.hasProperty(u, "marks")
+export {
+  /** A scene's brand: an own string key every scene carries, so a spread keeps it. `isScene` checks it. */
+  TypeId
+}
+
+/**
+ * Whether a value is a scene: it carries the scene brand. Total: any value may be asked, and a plain object with
+ * marks but no brand is not a scene.
+ */
+export const isScene = (u: unknown): u is Scene => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
+
+/**
+ * A scene with some of its fields changed: what `f` returns replaces those fields, and the brand stays. The way to
+ * derive a scene outside this module, in place of a spread that says nothing of what it keeps.
+ */
+export const modify: {
+  (f: (scene: Scene) => Partial<Omit<Scene, TypeId>>): (self: Scene) => Scene
+  (self: Scene, f: (scene: Scene) => Partial<Omit<Scene, TypeId>>): Scene
+} = /*#__PURE__*/ dual(
+  (args) => isScene(args[0]),
+  (self: Scene, f: (scene: Scene) => Partial<Omit<Scene, TypeId>>): Scene => ({ ...self, ...f(self), [TypeId]: TypeId })
+)
+
+/**
+ * A point. Points, boxes and sizes are plain records, so `Equal.equals` and `Hash.hash` compare them by their fields: a
+ * point made here and a `{ x, y }` written out are equal, as a cache keyed by geometry needs. (A value that carried
+ * its own `Equal` would never equal a plain one, in Effect 4.)
+ */
+export const point = (x: number, y: number): Point => ({ x, y })
+
+/** A box at `(x, y)`, `width` wide and `height` high: a plain record, compared by its fields (see `point`). */
+export const box = (x: number, y: number, width: number, height: number): Box => ({ x, y, width, height })
+
+/** A width and a height. */
+export interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+/** A size `width` by `height`: a plain record, compared by its fields (see `point`). */
+export const size = (width: number, height: number): Size => ({ width, height })
 
 /**
  * The topmost mark of a part under a point (decorations are skipped): a shape within `slop` px (default 4), a line

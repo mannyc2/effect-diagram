@@ -4,6 +4,15 @@ import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as TextModule from "@effect-diagram/text/Text"
 
+/**
+ * A scene's brand: an own string key every scene carries, so a spread (`{ ...scene }`) keeps it, unlike a brand on a
+ * prototype. Its Schema fills it in when decoding and leaves it out when encoding.
+ */
+export const TypeId = "~effect-diagram/scene/Scene" as const
+
+/** A scene's brand, as a type. */
+export type TypeId = typeof TypeId
+
 /** What a mark is for, shared across types so looks, motion and drag treat marks alike. */
 export type Role = (typeof Part.MARK_ROLES)[number]
 
@@ -385,6 +394,8 @@ export interface Deform {
 
 /** A drawn diagram. */
 export interface Scene {
+  /** The brand `isScene` checks: every scene has it, whatever made it. */
+  readonly [TypeId]: TypeId
   readonly type: string
   readonly width: number
   readonly height: number

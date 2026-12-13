@@ -349,7 +349,7 @@ declare namespace Assets {
         Found,
         Mime,
         Resolved_2 as Resolved,
-        Size_2 as Size
+        Size_3 as Size
     }
 }
 
@@ -542,7 +542,7 @@ declare namespace Board {
         Interaction,
         Options,
         Recorded,
-        Size,
+        Size_2 as Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
@@ -567,7 +567,7 @@ declare namespace Board_2 {
         Interaction,
         Options,
         Recorded,
-        Size,
+        Size_2 as Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
@@ -594,7 +594,7 @@ interface Board_3<M> {
     readonly input: (event: Input) => Effect.Effect<void>;
     // (undocumented)
     readonly redo: Effect.Effect<void>;
-    readonly resize: (width: number, sizes?: Readonly<Record<string, Size>>) => Effect.Effect<void>;
+    readonly resize: (width: number, sizes?: Readonly<Record<string, Size_2>>) => Effect.Effect<void>;
     readonly restyle: (patch: Patch_2.Patch, options?: {
         readonly base?: number | undefined;
         readonly by?: Author | undefined;
@@ -684,6 +684,9 @@ interface Box {
     readonly width: number;
     readonly widths: ReadonlyArray<number>;
 }
+
+// @public
+const box: (x: number, y: number, width: number, height: number) => Box_2;
 
 // @public
 interface Box_2 {
@@ -2088,7 +2091,7 @@ declare namespace Diagram {
         thesis,
         Motion_5 as Motion,
         Moving,
-        TypeId,
+        TypeId_3 as TypeId,
         Any,
         Context_2 as Context,
         Diagram_3 as Diagram,
@@ -2137,7 +2140,7 @@ declare namespace Diagram_5 {
         thesis,
         Motion_5 as Motion,
         Moving,
-        TypeId,
+        TypeId_3 as TypeId,
         Any,
         Context_2 as Context,
         Diagram_3 as Diagram,
@@ -5903,6 +5906,12 @@ interface Ishikawa extends M.Of<typeof _Model_13> {
 const Ishikawa_2: Codec_2<Ishikawa, unknown, never, never> & Diagram_2.Members<Ishikawa>;
 
 // @public
+const isLook: (u: unknown) => u is Look_3;
+
+// @public
+const isScene: (u: unknown) => u is Scene_3;
+
+// @public
 const isStill_2: typeof Moves.isStill;
 
 // @public (undocumented)
@@ -6849,6 +6858,8 @@ declare namespace Look {
         schema,
         ShapeDef,
         Style,
+        TypeId_2 as TypeId,
+        isLook,
         Brand,
         Look_3 as Look,
         Metrics,
@@ -6891,6 +6902,7 @@ declare namespace Look {
 
 // @public
 interface Look_3 {
+    readonly [TypeId_2]: TypeId_2;
     readonly dark?: Palette | undefined;
     // (undocumented)
     readonly defs?: Scene_2.Defs | undefined;
@@ -6919,6 +6931,8 @@ declare namespace Look_5 {
         schema,
         ShapeDef,
         Style,
+        TypeId_2 as TypeId,
+        isLook,
         Brand,
         Look_3 as Look,
         Metrics,
@@ -7193,7 +7207,7 @@ const meets: (a: Box_8, b: Box_8, gap?: number) => boolean;
 // @public
 interface Members<M> extends Drawable<M> {
     // (undocumented)
-    readonly [TypeId]: TypeId;
+    readonly [TypeId_3]: TypeId_3;
     // (undocumented)
     readonly catalog: Part_2.Catalog;
     readonly codes: ReadonlyArray<Problem_2.TypeCodeInfo>;
@@ -7598,6 +7612,12 @@ interface ModelSpec<M> extends BaseSpec<M, M> {
     // (undocumented)
     readonly finish?: ((model: M, context: Context_3<M>) => M) | undefined;
 }
+
+// @public
+const modify: {
+    (f: (scene: Scene_3) => Partial<Omit<Scene_3, TypeId>>): (self: Scene_3) => Scene_3;
+    (self: Scene_3, f: (scene: Scene_3) => Partial<Omit<Scene_3, TypeId>>): Scene_3;
+};
 
 // @public
 const Moment: Schema.Struct<{
@@ -9144,6 +9164,9 @@ interface Point {
 }
 
 // @public
+const point: (x: number, y: number) => Point;
+
+// @public
 const Point_3: Schema.Struct<{
     readonly x: Schema.Finite;
     readonly y: Schema.Finite;
@@ -10575,6 +10598,13 @@ declare namespace Scene {
         Nested,
         Posed,
         schema_2 as schema,
+        TypeId,
+        isScene,
+        modify,
+        point,
+        box,
+        Size,
+        size,
         hit,
         near,
         distance_2 as distance,
@@ -10635,6 +10665,7 @@ const scene: (type: string, input: readonly [number, number], marks: ReadonlyArr
 
 // @public
 interface Scene_3 {
+    readonly [TypeId]: TypeId;
     readonly camera?: Matrix | undefined;
     readonly defs?: Defs | undefined;
     readonly description: string;
@@ -10706,6 +10737,13 @@ declare namespace Scene_5 {
         Nested,
         Posed,
         schema_2 as schema,
+        TypeId,
+        isScene,
+        modify,
+        point,
+        box,
+        Size,
+        size,
         hit,
         near,
         distance_2 as distance,
@@ -11141,17 +11179,20 @@ const Side_2: Schema.Literals<readonly ["left", "right", "top", "bottom"]>;
 // @public
 interface Size {
     // (undocumented)
-    readonly height?: number | undefined;
+    readonly height: number;
     // (undocumented)
-    readonly width?: number | undefined;
+    readonly width: number;
 }
+
+// @public
+const size: (width: number, height: number) => Size;
 
 // @public
 interface Size_2 {
     // (undocumented)
-    readonly height: number;
+    readonly height?: number | undefined;
     // (undocumented)
-    readonly width: number;
+    readonly width?: number | undefined;
 }
 
 // @public
@@ -11163,7 +11204,15 @@ interface Size_3 {
 }
 
 // @public
-const sizeOf: (b: Uint8Array) => Size_2 | undefined;
+interface Size_4 {
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly width: number;
+}
+
+// @public
+const sizeOf: (b: Uint8Array) => Size_3 | undefined;
 
 // @public
 const sizeRule: (r: Rules_2, target: string, why: string, allow?: (k: string) => boolean) => {
@@ -12805,11 +12854,23 @@ const Typed: Schema.Struct<{
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
 
-// @public (undocumented)
-const TypeId: "~effect-diagram/Diagram";
+// @public
+const TypeId: "~effect-diagram/scene/Scene";
+
+// @public
+type TypeId = typeof TypeId;
+
+// @public
+const TypeId_2: "~effect-diagram/scene/Look";
+
+// @public
+type TypeId_2 = typeof TypeId_2;
 
 // @public (undocumented)
-type TypeId = typeof TypeId;
+const TypeId_3: "~effect-diagram/Diagram";
+
+// @public (undocumented)
+type TypeId_3 = typeof TypeId_3;
 
 // @public
 const typeOf: (t: Served) => Any;
@@ -15441,7 +15502,7 @@ const video: Frame_4;
 
 declare namespace View {
     export {
-        Size_3 as Size,
+        Size_4 as Size,
         Fact_2 as Fact,
         Followed,
         LookedAt,

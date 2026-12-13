@@ -57,6 +57,9 @@ interface Box {
 }
 
 // @public
+const box: (x: number, y: number, width: number, height: number) => Box;
+
+// @public
 interface Brand {
     // (undocumented)
     readonly accent: string;
@@ -427,6 +430,12 @@ interface Image_2 extends Base {
 type ImageFit = "cover" | "contain" | "fill";
 
 // @public
+const isLook: (u: unknown) => u is Look_3;
+
+// @public
+const isScene: (u: unknown) => u is Scene_4;
+
+// @public
 const legible_2: {
     (look: Look_2.Look): (scene: Scene_4) => readonly [Scene_4, ReadonlyArray<Problem.Problem>];
     (scene: Scene_4, look: Look_2.Look): readonly [Scene_4, ReadonlyArray<Problem.Problem>];
@@ -458,6 +467,8 @@ declare namespace Look {
         schema_2 as schema,
         ShapeDef,
         Style,
+        TypeId_2 as TypeId,
+        isLook,
         Brand,
         Look_3 as Look,
         Metrics,
@@ -500,6 +511,7 @@ declare namespace Look {
 
 // @public
 interface Look_3 {
+    readonly [TypeId_2]: TypeId_2;
     readonly dark?: Palette | undefined;
     // (undocumented)
     readonly defs?: Scene_3.Defs | undefined;
@@ -610,6 +622,12 @@ interface Metrics {
 
 // @public
 const mixMatrix_2: (from: Matrix, to: Matrix, t: number) => Matrix;
+
+// @public
+const modify: {
+    (f: (scene: Scene_4) => Partial<Omit<Scene_4, TypeId>>): (self: Scene_4) => Scene_4;
+    (self: Scene_4, f: (scene: Scene_4) => Partial<Omit<Scene_4, TypeId>>): Scene_4;
+};
 
 // @public
 interface Motion {
@@ -894,6 +912,9 @@ interface Point {
 }
 
 // @public
+const point: (x: number, y: number) => Point;
+
+// @public
 const pointAt: {
     (at: {
         readonly distance: number;
@@ -1108,6 +1129,13 @@ declare namespace Scene {
         Nested,
         Posed,
         schema,
+        TypeId,
+        isScene,
+        modify,
+        point,
+        box,
+        Size,
+        size,
         hit,
         near,
         distance_2 as distance,
@@ -1157,6 +1185,7 @@ declare namespace Scene {
 
 // @public
 interface Scene_4 {
+    readonly [TypeId]: TypeId;
     readonly camera?: Matrix | undefined;
     readonly defs?: Defs | undefined;
     readonly description: string;
@@ -1223,6 +1252,17 @@ type ShapeDef = typeof ShapeDef.Type;
 
 // @public
 type Shaping = "size" | "weight" | "font" | "shape" | "icon" | "head" | "tail";
+
+// @public
+interface Size {
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly width: number;
+}
+
+// @public
+const size: (width: number, height: number) => Size;
 
 // @public
 interface Spanning {
@@ -1376,6 +1416,18 @@ const trim: {
     (from: number, to: number): (outline: Outline) => Outline;
     (outline: Outline, from: number, to: number): Outline;
 };
+
+// @public
+const TypeId: "~effect-diagram/scene/Scene";
+
+// @public
+type TypeId = typeof TypeId;
+
+// @public
+const TypeId_2: "~effect-diagram/scene/Look";
+
+// @public
+type TypeId_2 = typeof TypeId_2;
 
 // @public
 interface TypeStep {

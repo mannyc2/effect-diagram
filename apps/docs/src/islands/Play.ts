@@ -12,7 +12,7 @@
  * loaded, the output shows the last one read.
  */
 import type * as Mermaid from "effect-diagram/Mermaid"
-import type * as Scene from "effect-diagram/Scene"
+import * as Scene from "effect-diagram/Scene"
 import { Responsive } from "effect-diagram/ui"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -133,9 +133,13 @@ const wantOf = (props: Props, route: PlayRoute): ReadonlyArray<Key> => {
   return wanted(a.text, a.format, a.type, props.types)
 }
 
+// The build wrote each from a drawn Scene; as JSON it lost the brand, which a scene carries again here.
 // oxlint-disable-next-line typescript/consistent-type-assertions -- the build wrote each from a drawn Scene
 const scenesOf = (first: Props["first"]) =>
-  Array.map(first.forms, (f) => ({ from: f.from, scene: f.scene as Scene.Scene }))
+  Array.map(
+    first.forms,
+    (f) => ({ from: f.from, scene: { ...(f.scene as Scene.Scene), [Scene.TypeId]: Scene.TypeId } })
+  )
 
 // pattern-exception: PAT-14 — the last outcome shown, kept while a text's readers load: the view is a function of a Schema model, and an outcome holds a drawing, which no model can
 // oxlint-disable-next-line effect-diagram/no-module-let

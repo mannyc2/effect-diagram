@@ -22,17 +22,30 @@ import type * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Combiner from "effect/Combiner"
 import { dual } from "effect/Function"
+import * as Predicate from "effect/Predicate"
 import * as Reducer from "effect/Reducer"
 import * as Audit from "./internal/look/audit.ts"
 import * as Derive from "./internal/look/derive.ts"
 import * as Plain from "./internal/look/look.ts"
 import type { Brand, Look, Metrics, Override, Palette, Rule, Style } from "./internal/look/lookTypes.ts"
+import { TypeId } from "./internal/look/lookTypes.ts"
 import * as Palettes from "./internal/look/palettes.ts"
 import * as Presets from "./internal/look/presets.ts"
 import * as Rules from "./internal/look/style.ts"
 import type * as Scene from "./internal/scene/sceneTypes.ts"
 
 export { MarkerDef, override, Rule, schema, ShapeDef, Style } from "./internal/look/lookTypes.ts"
+
+export {
+  /** A look's brand: an own string key every look carries, so a spread keeps it. `isLook` checks it. */
+  TypeId
+} from "./internal/look/lookTypes.ts"
+
+/**
+ * Whether a value is a look: it carries the look brand. Total: any value may be asked, and an override (a partial
+ * look an author writes) is not one.
+ */
+export const isLook = (u: unknown): u is Look => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 export type {
   Brand,
   Look,

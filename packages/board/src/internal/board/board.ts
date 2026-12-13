@@ -88,7 +88,7 @@ export const make = <M, E>(
     const scope = yield* Effect.scope
     const services = yield* Effect.context<Text.TextMetrics>()
     const look = options.look ?? Look.standard
-    const first = yield* Diagram.draw(diagram)(model, { look, width: options.width })
+    const first = yield* Diagram.drawTotal(diagram, model, { look, width: options.width })
     const live: Live<M, E> = {
       diagram,
       options,

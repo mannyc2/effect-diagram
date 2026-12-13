@@ -444,7 +444,7 @@ describe("Svg as XML", () => {
         Arbitrary.all([Testing.arbitrary(Flowchart), Arbitrary.schema(Schema.String)]),
         ([model, prefix]) =>
           Effect.flatMap(
-            Diagram.draw(Flowchart)(model, {}),
+            Diagram.draw(Flowchart, model, {}),
             ({ scene }) => Effect.flatMap(faults(scene, prefix), none)
           ),
         { runs: 100, seed: 1, size: 8 }

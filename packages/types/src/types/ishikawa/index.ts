@@ -5,7 +5,7 @@
  * ```ts
  * import { Ishikawa } from "effect-diagram/types/ishikawa"
  * const model = { effect: "Late delivery", causes: [{ id: "people", label: "People" }, { id: "drivers", label: "Too few drivers", parent: "people" }] }
- * const { scene } = yield* Diagram.draw(Ishikawa)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Ishikawa, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

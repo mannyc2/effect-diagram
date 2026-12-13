@@ -5,7 +5,7 @@
  * ```ts
  * import { Kanban } from "effect-diagram/types/kanban"
  * const columns = [{ id: "todo", name: "Todo" }]
- * const drawn = yield* Diagram.draw(Kanban)({ columns, cards: [{ name: "Write it", column: "todo" }] })
+ * const drawn = yield* Diagram.draw(Kanban, { columns, cards: [{ name: "Write it", column: "todo" }] })
  * ```
  *
  * @since 1.0.0

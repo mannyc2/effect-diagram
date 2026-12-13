@@ -94,10 +94,9 @@ export class Asserts<M, E = M> {
   }
 
   drawing() {
-    const draw = Diagram.draw(this.diagram)
     return {
       succeedEffect: (model: M, options?: Diagram.DrawOptions): Effect.Effect<Diagram.Drawn, never, Text.TextMetrics> =>
-        draw(model, options)
+        Diagram.draw(this.diagram, model, options)
     }
   }
 

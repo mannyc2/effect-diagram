@@ -214,7 +214,7 @@ export const layoutHonest = <M, E>(
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> => {
   const draw = (model: M, rules?: ReadonlyArray<Layout.Rule>) =>
-    Diagram.draw(diagram)(model, { look: options?.look, ...(rules && { layout: { rules } }) })
+    Diagram.drawTotal(diagram, model, { look: options?.look, ...(rules && { layout: { rules } }) })
   return overModels("layoutHonest", diagram, (model) =>
     Effect.gen(function*() {
       const own = Part.valueAt(model, ["layout", "rules"])

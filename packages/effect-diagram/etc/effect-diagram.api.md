@@ -2103,6 +2103,8 @@ declare namespace Diagram {
         Lint,
         Members,
         draw,
+        drawTotal,
+        isDrawable,
         isCodec,
         register_3 as register,
         typeOf,
@@ -2152,6 +2154,8 @@ declare namespace Diagram_5 {
         Lint,
         Members,
         draw,
+        drawTotal,
+        isDrawable,
         isCodec,
         register_3 as register,
         typeOf,
@@ -2442,7 +2446,10 @@ declare namespace DragTesting {
 }
 
 // @public
-const draw: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+const draw: {
+    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+};
 
 // @public (undocumented)
 const draw_2: (params: DrawParams) => Effect.Effect<DrawResult, never, Requirements>;
@@ -2931,7 +2938,13 @@ type DrawResult = typeof DrawResult.Type;
 const DRAWS: ReadonlyArray<Look_2.Shaping>;
 
 // @public
-const drawTotal: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+const drawTotal: {
+    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+};
+
+// @public
+const drawTotal_2: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
 const drawUnknown: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: DrawOptions) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
@@ -5902,6 +5915,9 @@ const isCodec: (t: Served) => t is AnyCodec;
 
 // @public (undocumented)
 const isDiagram: (u: unknown) => u is Any;
+
+// @public
+const isDrawable: (u: unknown) => u is Drawable<unknown>;
 
 // @public (undocumented)
 const isError: (problem: Problem_3) => boolean;
@@ -12323,7 +12339,7 @@ declare namespace testing {
         TestTextMetrics,
         arbitrary,
         LawOptions,
-        drawTotal,
+        drawTotal_2 as drawTotal,
         fitSound,
         nearStill,
         corpus,

@@ -1,4 +1,4 @@
-// Edits drawn near the drawing before them. `at(p, width, previous)` is `Diagram.draw(diagram)(model, { width,
+// Edits drawn near the drawing before them. `at(p, width, previous)` is `Diagram.draw(diagram, model, { width,
 // previous })` measured with the bundled tables: given the scene drawn before, the graph engines start from it, so
 // the nodes an edit leaves alone stay about where they were. Each text is drawn both ways at each width, and the
 // moves of the nodes an edit leaves alone are measured on screen (each scene's points, times its fit's scale).

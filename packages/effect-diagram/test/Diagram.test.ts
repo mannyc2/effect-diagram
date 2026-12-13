@@ -190,11 +190,11 @@ describe("Diagram.draw and the budget", () => {
       const limits = { sliceMs: 4, maxParts: 3, maxSource: 200_000 }
       const parts = (d: Diagram.Drawn) =>
         new Set(Array.flatMap(d.scene.marks, (m) => (m.part === undefined ? [] : [m.part])))
-      const drawn = yield* Effect.provideService(Diagram.draw(Toy)(example), Kernel.Budget, limits)
+      const drawn = yield* Effect.provideService(Diagram.draw(Toy, example), Kernel.Budget, limits)
       expect([Array.map(drawn.problems, (p) => p.code), parts(drawn).size > limits.maxParts]).toEqual([[], true])
       const salvaged = yield* Effect.provideService(Diagram.drawUnknown(Toy)(input), Kernel.Budget, limits)
       expect(Array.map(salvaged.problems, (p) => p.code)).toContain("too-large")
-      const capped = yield* Effect.provideService(Diagram.draw(Toy)(example), Kernel.Budget, { ...limits, maxUnits: 1 })
+      const capped = yield* Effect.provideService(Diagram.draw(Toy, example), Kernel.Budget, { ...limits, maxUnits: 1 })
       expect(Array.map(capped.problems, (p) => p.code)).toEqual(["too-large"])
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
@@ -221,7 +221,7 @@ describe("Diagram.draw and the budget", () => {
       /** Whether a draw, forked to start at once, is still running when the fork returns: it yielded to paint. */
       const yielded = (d: ReturnType<typeof taking>) =>
         Effect.gen(function*() {
-          const fiber = yield* Effect.forkChild(Diagram.draw(d)(example), { startImmediately: true })
+          const fiber = yield* Effect.forkChild(Diagram.draw(d, example), { startImmediately: true })
           const running = fiber.pollUnsafe() === undefined
           yield* Fiber.join(fiber)
           return running

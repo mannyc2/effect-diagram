@@ -53,17 +53,17 @@ describe("Diagram.scenes", () => {
     Effect.gen(function*() {
       const other: Model = { ...example, title: "Other", nodes: example.nodes.slice(0, 2), edges: [] }
       expect(yield* Stream.runCollect(Diagram.scenes(Toy)(Stream.make(example)))).toEqual([
-        yield* Diagram.draw(Toy)(example)
+        yield* Diagram.draw(Toy, example)
       ])
       const both = yield* Stream.runCollect(Diagram.scenes(Toy)(Stream.make(example, other)))
-      expect(both.at(-1)).toEqual(yield* Diagram.draw(Toy)(other))
+      expect(both.at(-1)).toEqual(yield* Diagram.draw(Toy, other))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("shows the scene so far of a drawing that peeks, provisional, before its drawing", () =>
     Effect.gen(function*() {
       const drawn = yield* Stream.runCollect(Diagram.scenes(Slow)(Stream.make({ ...example, title: "one" })))
       expect(titles(drawn)).toEqual([["one so far", true], ["one", false]])
-      expect(drawn[1]).toEqual(yield* Diagram.draw(Slow)({ ...example, title: "one" }))
+      expect(drawn[1]).toEqual(yield* Diagram.draw(Slow, { ...example, title: "one" }))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("cancels a stale layout within one slice, and does not draw its model", () =>

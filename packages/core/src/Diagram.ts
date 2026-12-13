@@ -58,7 +58,7 @@ import {
   type Members,
   TypeId
 } from "./internal/run/diagramTypes.ts"
-import { draw, measureFor } from "./internal/run/draw.ts"
+import { measureFor, totalWith } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Pipeline from "./internal/run/pipeline.ts"
 
@@ -77,7 +77,7 @@ export type {
   Lint,
   Members
 } from "./internal/run/diagramTypes.ts"
-export { draw } from "./internal/run/draw.ts"
+export { draw, drawTotal, isDrawable } from "./internal/run/draw.ts"
 
 // Types and register live in their own module: a page that never serves types loads no import of Context or Layer
 // for them, as an external import Diagram itself made would stay in every bundle that draws.
@@ -250,7 +250,7 @@ export const drawUnknown =
         Effect.sync(() => salvage(self)(input, { budget })),
         "effect-diagram/check"
       )
-      const drawn = yield* draw(self)(model, options)
+      const drawn = yield* totalWith(self, model, options)
       return { ...drawn, problems: [...problems, ...drawn.problems] }
     })
 
@@ -303,7 +303,7 @@ export const draggable: {
       drag: self.drag,
       apply: (model, patch) => Result.getSuccess(apply(model, patch)),
       render: (model, from) =>
-        Effect.map(draw(self)(model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene),
+        Effect.map(totalWith(self, model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene),
       blend: joinOf(self),
       move: moveOf(self, options)
     }
@@ -333,7 +333,7 @@ export const atWidths = <M, E>(self: Diagram<M, E>) =>
   widths: Stream.Stream<number, Err, R>,
   options?: DrawOptions
 ): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
-  Stream.mapEffect(widths, (width) => draw(self)(model, { ...options, width }))
+  Stream.mapEffect(widths, (width) => totalWith(self, model, { ...options, width }))
 
 /**
  * One drawing per form range in `[min, max]`, for `Svg.responsive` (boundaries found by bisection). A range's drawing
@@ -360,7 +360,7 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
         .get(w)?.fit.form ?? ""
     return yield* Effect.forEach(cuts(formAt, { min, max }), ({ from }) => {
       const scene = same && from <= (p.look.metrics.maxWidth[self.name] ?? Infinity) ? fitted.get(from) : undefined
-      const drawn = scene === undefined ? draw(self)(model, { ...rest, width: from }) : Effect.catchDefect(
+      const drawn = scene === undefined ? totalWith(self, model, { ...rest, width: from }) : Effect.catchDefect(
         Effect.sync(() => Pipeline.finish(self, model, p, scene)),
         (e) => Effect.succeed(Pipeline.failed(self.name, from, "omitted", e))
       )

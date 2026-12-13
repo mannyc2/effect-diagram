@@ -176,16 +176,17 @@ describe("Layout helpers", () => {
           return Layout.grid.run(g, sp)
         }
       })
-      const drawn = yield* Diagram.draw({
-        ...Toy,
-        drawing: (_, ctx) => {
-          const picked = Layout.pick(ctx.engines, ctx.settings, Layout.layered)
-          return Kernel.map(
-            picked.engine.run({ ...grouped, rules: ctx.settings.rules ?? [] }, SPACING, { engines: ctx.engines }),
-            (p) => ({ ...Scene.empty(p.width, p.height), layout: [...picked.problems, ...(p.problems ?? [])] })
-          )
-        }
-      })(
+      const drawn = yield* Diagram.draw(
+        {
+          ...Toy,
+          drawing: (_, ctx) => {
+            const picked = Layout.pick(ctx.engines, ctx.settings, Layout.layered)
+            return Kernel.map(
+              picked.engine.run({ ...grouped, rules: ctx.settings.rules ?? [] }, SPACING, { engines: ctx.engines }),
+              (p) => ({ ...Scene.empty(p.width, p.height), layout: [...picked.problems, ...(p.problems ?? [])] })
+            )
+          }
+        },
         { nodes: [], edges: [] },
         { width: 900, layout: { rules: [{ _tag: "Group", group: "g", engine: "custom-group" }] } }
       ).pipe(Effect.provide(Layer.merge(Text.layerBuiltin, Layout.register([custom]))))

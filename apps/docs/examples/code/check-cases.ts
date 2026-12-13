@@ -64,7 +64,7 @@ export const checkOf = (diagram: Diagram.Any) => (model: unknown, maxParts?: num
 /** A model salvaged and drawn on `diagram`, with every check and drawing problem. */
 export const drawModel = (diagram: Diagram.Any, model: unknown, width?: number) => {
   const { model: checked, problems } = Diagram.salvage(diagram)(model)
-  return [...problems, ...measured(Diagram.draw(diagram)(checked, { width })).problems]
+  return [...problems, ...measured(Diagram.draw(diagram, checked, { width })).problems]
 }
 
 export interface Case {

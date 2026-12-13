@@ -111,7 +111,7 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
           ]
         }
       }
-      const { problems } = yield* Diagram.draw(Flowchart)(model, { width: 800 })
+      const { problems } = yield* Diagram.draw(Flowchart, model, { width: 800 })
       const hit = Option.getOrUndefined(Array.findFirst(problems, (p) => p.code === "unhonored" || p.code === "unmet"))
       expect(hit?.at).toBe("/layout/rules/1")
     }))
@@ -127,8 +127,8 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         ...plain,
         layout: { engine: "rail", rules: [{ _tag: "Pin", part: "nodes/__ghost__", x: 500, y: 500 }] }
       }
-      const d1 = yield* Diagram.draw(Flowchart)(plain, { width: 800 })
-      const d2 = yield* Diagram.draw(Flowchart)(withGhost, { width: 800 })
+      const d1 = yield* Diagram.draw(Flowchart, plain, { width: 800 })
+      const d2 = yield* Diagram.draw(Flowchart, withGhost, { width: 800 })
       expect(d2.scene.width).toBeCloseTo(d1.scene.width, 5)
       expect(d2.scene.points["nodes/a"]?.x).toBeCloseTo(d1.scene.points["nodes/a"]?.x ?? -1, 5)
     }))
@@ -139,7 +139,7 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         nodes: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }],
         edges: [{ from: "a", to: "b" }]
       }
-      const { scene } = yield* Diagram.draw(Flowchart)(model, { width: 600 })
+      const { scene } = yield* Diagram.draw(Flowchart, model, { width: 600 })
       const handle = yield* Drag.start(Diagram.draggable(Flowchart))(
         model,
         scene,
@@ -166,8 +166,8 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n3" }]
       }
       const [s1, s2] = [
-        (yield* Diagram.draw(Flowchart)(m1, { width: 800 })).scene,
-        (yield* Diagram.draw(Flowchart)(m2, { width: 800 })).scene
+        (yield* Diagram.draw(Flowchart, m1, { width: 800 })).scene,
+        (yield* Diagram.draw(Flowchart, m2, { width: 800 })).scene
       ]
       expect(s2.width).toBeCloseTo(s1.width, 2)
       expect(s2.height).toBeCloseTo(s1.height, 2)

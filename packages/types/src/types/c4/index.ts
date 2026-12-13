@@ -12,7 +12,7 @@
  *   boundaries: [{ id: "b", label: "Big Bank", kind: "enterprise" }],
  *   relations: [{ from: "customer", to: "bank", label: "Uses", technology: "HTTPS" }]
  * }
- * const { scene } = yield* Diagram.draw(C4Diagram)(model)
+ * const { scene } = yield* Diagram.draw(C4Diagram, model)
  * ```
  *
  * @since 1.0.0

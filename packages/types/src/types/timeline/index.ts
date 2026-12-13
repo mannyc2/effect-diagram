@@ -4,7 +4,7 @@
  *
  * ```ts
  * import { Timeline } from "effect-diagram/types/timeline"
- * const drawn = yield* Diagram.draw(Timeline)({ periods: [{ name: "2004", events: ["Facebook"] }] })
+ * const drawn = yield* Diagram.draw(Timeline, { periods: [{ name: "2004", events: ["Facebook"] }] })
  * ```
  *
  * @since 1.0.0

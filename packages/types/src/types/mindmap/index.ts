@@ -5,7 +5,7 @@
  * ```ts
  * import { Mindmap } from "effect-diagram/types/mindmap"
  * const model = { nodes: [{ id: "plan" }, { id: "people", parent: "plan" }, { id: "budget", parent: "plan" }] }
- * const { scene } = yield* Diagram.draw(Mindmap)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Mindmap, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

@@ -15,7 +15,7 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
-import { draw } from "./draw.ts"
+import { totalWith } from "./draw.ts"
 import * as Json from "./prefix.ts"
 
 const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
@@ -47,7 +47,7 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
       peek: () => run.peek?.()
     })
     const watched: Drawable<M> = { ...self, drawing: (m, context) => watch(self.drawing(m, context)) }
-    return Effect.map(draw(watched)(model, options), (drawn) => {
+    return Effect.map(totalWith(watched, model, options), (drawn) => {
       Queue.offerUnsafe(queue, { ...drawn, problems: [...found, ...drawn.problems] })
       Queue.endUnsafe(queue)
     })

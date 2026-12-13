@@ -43,7 +43,7 @@ export const models = Stream.fromIterable(quakes).pipe(
 )
 
 /** Every drawing, one per quake, at a phone's width; and each new quake playing in from the drawing before it. */
-export const run = Stream.runCollect(Stream.mapEffect(models, (model) => Diagram.draw(XyChart)(model, { width: 390 })))
+export const run = Stream.runCollect(Stream.mapEffect(models, (model) => Diagram.draw(XyChart, model, { width: 390 })))
   .pipe(
     Effect.map((drawings) => ({
       drawings,

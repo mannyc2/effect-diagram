@@ -83,7 +83,7 @@ const load = async (ctx: Context) => {
   const run = <A>(e: Any): A => Effect.runSync(Effect.provideContext(e, services))
   // On the event loop: a forked fiber (the drag's renderer, its draws) runs only there, never inside `runSync`.
   const runLoop = <A>(e: Any): Promise<A> => Effect.runPromise(Effect.provideContext(e, services))
-  const draw = (model: Any, options: Any = {}): Any => run<Any>(Diagram.draw(Flowchart)(model, options)).scene
+  const draw = (model: Any, options: Any = {}): Any => run<Any>(Diagram.draw(Flowchart, model, options)).scene
   const target = split ? Diagram.draggable(Flowchart) : Flowchart
   return { Effect, Result, Drag, Patch, Flowchart, target, Core, Engine, services, run, runLoop, draw }
 }

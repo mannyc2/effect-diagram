@@ -41,18 +41,18 @@ const check = <M, E>(type: Diagram.Diagram<M, E>) =>
       // The guide's example is typed loosely (`Diagram.Guide`); it is the type's own model.
       const example = type.guide.example as M
       const model = namingGrid(example)
-      const plain = yield* Diagram.draw(type)(example)
+      const plain = yield* Diagram.draw(type, example)
 
       // Not offered: said at the setting, and drawn by the default engine as the model that names none.
-      const alone = yield* Diagram.draw(type)(model)
+      const alone = yield* Diagram.draw(type, model)
       expect(unknown(alone)).toEqual([["/layout/engine", "no engine named grid is available; drawn with layered"]])
       expect(drawing(alone.scene)).toEqual(plain.scene)
       expect(alone.scene.engine).toBe("layered")
 
       // Offered: grid draws it, the drawing a type that ships grid makes.
-      const offered = yield* Diagram.draw(type)(model).pipe(Effect.provide(Layout.register([Layout.grid])))
+      const offered = yield* Diagram.draw(type, model).pipe(Effect.provide(Layout.register([Layout.grid])))
       const ships = { name: type.name, drawing: type.drawing, forms: type.forms, lint: type.lint }
-      const shipped = yield* Diagram.draw({ ...ships, engines: [...type.engines, Layout.grid] })(model)
+      const shipped = yield* Diagram.draw({ ...ships, engines: [...type.engines, Layout.grid] }, model)
       expect(unknown(offered)).toEqual([])
       expect(offered.scene.engine).toBe("grid")
       expect(offered.scene).toEqual(shipped.scene)

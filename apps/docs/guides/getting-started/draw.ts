@@ -14,7 +14,7 @@ export const text = `flowchart LR
 export const model = Schema.decodeEffect(mermaid.codec)(text)
 
 export const svg = model.pipe(
-  Effect.flatMap((m) => Diagram.draw(Flowchart)(m, { width: 390 })),
+  Effect.flatMap((m) => Diagram.draw(Flowchart, m, { width: 390 })),
   Effect.map(({ scene }) => Svg.write(scene)),
   Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
 )

@@ -104,7 +104,7 @@ export const audit = Look.audit(look)
 export const six = Array.map([flowchart, xychart, gantt, sequence, pie, er], (e) => {
   const p = prepare(e.format, e.text, e.types[0] as Parameters<typeof prepare>[2])
   const drawn = Effect.runSync(
-    Diagram.draw(p.diagram)(p.checked, { width: 390, look }).pipe(
+    Diagram.draw(p.diagram, p.checked, { width: 390, look }).pipe(
       Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
     )
   )

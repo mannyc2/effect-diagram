@@ -4,7 +4,7 @@
  *
  * ```ts
  * import { GitGraph } from "effect-diagram/types/gitgraph"
- * const drawn = yield* Diagram.draw(GitGraph)({ branches: [{ id: "main" }], commits: [{ branch: "main" }] })
+ * const drawn = yield* Diagram.draw(GitGraph, { branches: [{ id: "main" }], commits: [{ branch: "main" }] })
  * ```
  *
  * @since 1.0.0

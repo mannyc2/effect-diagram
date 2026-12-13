@@ -7,7 +7,7 @@
  * ```ts
  * import { XyChart } from "effect-diagram/types/xychart"
  * const model = { series: [{ kind: "bar" }], rows: [{ label: "jan", values: [5] }, { label: "feb", values: [7] }] }
- * const { scene } = yield* Diagram.draw(XyChart)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(XyChart, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

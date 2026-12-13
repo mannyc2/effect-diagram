@@ -56,7 +56,7 @@ const drawer = async (ctx: Context) => {
   const Text = await import(ctx.entry("./Text"))
   const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
   return (diagram: Any, model: Any, options: Any = {}): Any =>
-    Effect.runSync(Effect.provideContext(Diagram.draw(diagram)(model, options), services))
+    Effect.runSync(Effect.provideContext(Diagram.draw(diagram, model, options), services))
 }
 
 /** Mermaid.read with codecs, then Diagram.draw and Svg.write: the reader's whole path. */

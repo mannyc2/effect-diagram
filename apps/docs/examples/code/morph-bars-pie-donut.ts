@@ -15,7 +15,7 @@ import { areas, bars } from "../morph-bars-pie-donut.ts"
 const width = 640
 const draw = <M, E>(type: Diagram.Diagram<M, E>, model: M) =>
   Effect.runSync(
-    Diagram.draw(type)(model, { width }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
+    Diagram.draw(type, model, { width }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
   )
     .scene
 

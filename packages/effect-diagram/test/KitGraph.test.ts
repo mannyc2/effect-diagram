@@ -50,7 +50,7 @@ const Album: Diagram.Drawable<Album> = {
 }
 
 const href = "https://example.test/ada.png"
-const draw = (people: Album["people"]) => Diagram.draw(Album)({ people }).pipe(Effect.provide(Testing.fixedText()))
+const draw = (people: Album["people"]) => Diagram.draw(Album, { people }).pipe(Effect.provide(Testing.fixedText()))
 
 const byId = (scene: Scene.Scene, id: string) => {
   const found = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))

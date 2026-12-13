@@ -193,10 +193,10 @@ a second line\`"]`)
         const bare = { ...counted, forms: Array.map(Mindmap.forms, ({ needs: _, ...f }) => f) }
         for (const width of [390, 816, 1440]) {
           laid = 0
-          const told = yield* Diagram.draw(counted)(m, { width })
+          const told = yield* Diagram.draw(counted, m, { width })
           const once = laid
           laid = 0
-          const all = yield* Diagram.draw(bare)(m, { width })
+          const all = yield* Diagram.draw(bare, m, { width })
           expect(told).toEqual(all)
           expect(once).toBe(width === 1440 ? 1 : laid - 1)
         }

@@ -4,7 +4,7 @@
  *
  * ```ts
  * import { Journey } from "effect-diagram/types/journey"
- * const drawn = yield* Diagram.draw(Journey)({ tasks: [{ name: "Make tea", score: 5, actors: ["Me"] }] })
+ * const drawn = yield* Diagram.draw(Journey, { tasks: [{ name: "Make tea", score: 5, actors: ["Me"] }] })
  * ```
  *
  * @since 1.0.0

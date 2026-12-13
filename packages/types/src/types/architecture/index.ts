@@ -8,7 +8,7 @@
  *   services: [{ id: "db", icon: "database", label: "Database" }, { id: "api", icon: "server", label: "API" }],
  *   edges: [{ from: "db", fromSide: "left", to: "api", toSide: "right" }]
  * }
- * const { scene } = yield* Diagram.draw(ArchitectureDiagram)(model)
+ * const { scene } = yield* Diagram.draw(ArchitectureDiagram, model)
  * ```
  *
  * @since 1.0.0

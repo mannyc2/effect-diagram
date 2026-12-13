@@ -5,7 +5,7 @@
  * ```ts
  * import { EventModeling } from "effect-diagram/types/eventmodeling"
  * const frames = [{ id: "01", kind: "ui", entity: "CartUI" }, { id: "02", kind: "command", entity: "AddItem" }]
- * const drawn = yield* Diagram.draw(EventModeling)({ frames })
+ * const drawn = yield* Diagram.draw(EventModeling, { frames })
  * ```
  *
  * @since 1.0.0

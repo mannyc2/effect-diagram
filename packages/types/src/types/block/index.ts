@@ -9,7 +9,7 @@
  *   blocks: [{ id: "a", label: "Web" }, { kind: "space" }, { id: "b", label: "Database", shape: "cylinder" }],
  *   edges: [{ from: "a", to: "b" }]
  * }
- * const { scene } = yield* Diagram.draw(BlockDiagram)(model)
+ * const { scene } = yield* Diagram.draw(BlockDiagram, model)
  * ```
  *
  * @since 1.0.0

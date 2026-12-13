@@ -6,7 +6,7 @@
  * ```ts
  * import { Sequence } from "effect-diagram/types/sequence"
  * const model = { participants: [{ id: "a" }, { id: "b" }], steps: [{ type: "message", from: "a", to: "b", text: "Hi" }] }
- * const { scene } = yield* Diagram.draw(Sequence)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Sequence, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

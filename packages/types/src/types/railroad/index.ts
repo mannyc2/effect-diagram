@@ -6,7 +6,7 @@
  * import { Railroad } from "effect-diagram/types/railroad"
  * const digit = { type: "choice", alternatives: [{ type: "terminal", value: "0" }, { type: "terminal", value: "1" }] }
  * const model = { rules: [{ id: "digit", name: "digit", definition: digit }] }
- * const { scene } = yield* Diagram.draw(Railroad)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Railroad, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

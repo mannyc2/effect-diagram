@@ -34,7 +34,7 @@ const model = (() => {
   return r.success.model
 })()
 /** The model drawn: its scene, b's mark and its middle, the first line's outline, a build and a move of the scene. */
-const drawn = Effect.map(Diagram.draw(Flowchart)(model, { width: 640 }), ({ scene }) => {
+const drawn = Effect.map(Diagram.draw(Flowchart, model, { width: 640 }), ({ scene }) => {
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.part === "b")) ?? scene.marks[0]!
   const box = Scene.bounds([mark])
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }

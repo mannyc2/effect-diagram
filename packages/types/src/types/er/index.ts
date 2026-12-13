@@ -5,7 +5,7 @@
  * ```ts
  * import { ErDiagram } from "effect-diagram/types/er"
  * const model = { entities: [{ id: "Customer" }, { id: "Order" }], relationships: [{ from: "Customer", to: "Order", fromCardinality: "only-one", toCardinality: "zero-or-more" }] }
- * const { scene } = yield* Diagram.draw(ErDiagram)(model)
+ * const { scene } = yield* Diagram.draw(ErDiagram, model)
  * ```
  *
  * @since 1.0.0

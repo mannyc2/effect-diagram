@@ -320,7 +320,7 @@ export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requ
     patch
   }
   if (params.as !== "png") return result
-  const sides = yield* Effect.forEach([sx.model, sy.model], (m) => Diagram.draw(a.diagram)(m), { concurrency: 1 })
+  const sides = yield* Effect.forEach([sx.model, sy.model], (m) => Diagram.drawTotal(a.diagram, m), { concurrency: 1 })
   const written = yield* write(sheet(Array.map(sides, (s) => s.scene)), "png", {})
   const problems = [...result.problems, ...written.problems]
   return written._tag === "Png"
@@ -335,7 +335,7 @@ export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, R
     const r = yield* read(params.diagram)
     if (!isRead(r)) return { problems: r, choices: [] }
     const { model, problems } = Diagram.salvage(r.diagram)(r.model, { budget: r.budget })
-    const { scene } = yield* Diagram.draw(r.diagram)(model)
+    const { scene } = yield* Diagram.drawTotal(r.diagram, model)
     const keys = Array.map(Scene.parts(scene), (p) => p.part)
     // A part by its id-pointer, or by its key or its id alone.
     const idOf = (k: string) =>

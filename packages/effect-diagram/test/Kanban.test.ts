@@ -175,7 +175,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
   it.effect("draws the same through the Schema-free drawable and the type, problems included", () =>
     Effect.gen(function*() {
       const m = inputs[2] ?? { columns: [], cards: [] }
-      const a = yield* Diagram.draw(drawable)(m, { width: 768 })
+      const a = yield* Diagram.draw(drawable, m, { width: 768 })
       expect(a).toEqual(yield* draw(m, 768))
     }))
 })

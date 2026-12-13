@@ -540,7 +540,7 @@ own, written `<type>/<name>`. The table maps each old code by meaning; a code wi
 ## Themes to looks
 
 0.1.0-beta.0 coloured a drawing by a theme (`--theme light|dark|auto|none`, `Paint.css(scope, theme)`, the tones and
-`series-N` classes, and `board.css`). Now a look is data passed to every draw (`Diagram.draw(T)(model, { look })`):
+`series-N` classes, and `board.css`). Now a look is data passed to every draw (`Diagram.draw(T, model, { look })`):
 its palette (tokens such as `accent`, `edge`, `text2`, with a light and a dark value each), its metrics (font, sizes,
 spacing) and its rules (a selection and the style it sets). `Look.standard` is the default; `print`, `contrast`
 and `mermaid` are the others, and `Look.merge(look, override)` changes a few tokens (the `--look` flag takes

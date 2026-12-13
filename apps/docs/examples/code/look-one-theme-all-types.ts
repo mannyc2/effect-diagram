@@ -25,7 +25,7 @@ export const drawn = Array.flatMap(keys, (key) =>
   Array.map([390, 1440], (width) => {
     const d = codecs[key].diagram
     const { problems, scene } = Effect.runSync(
-      Diagram.draw(d)(d.guide.example, { width, look }).pipe(
+      Diagram.draw(d, d.guide.example, { width, look }).pipe(
         Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
       )
     )
@@ -39,7 +39,7 @@ export const ignoringRules = Array.filter(keys, (key) => {
   const paints = (l: Look.Look) =>
     Array.map(
       Effect.runSync(
-        Diagram.draw(d)(d.guide.example, { width: 1440, look: l }).pipe(
+        Diagram.draw(d, d.guide.example, { width: 1440, look: l }).pipe(
           Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
         )
       ).scene.marks,

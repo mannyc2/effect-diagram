@@ -109,7 +109,7 @@ describe("Parcel", () => {
 
   it.effect("draws at rest through the library's pipeline with no problem", () =>
     Effect.gen(function*() {
-      const drawn = yield* Diagram.draw(Parcel.Parcel)(rest)
+      const drawn = yield* Diagram.draw(Parcel.Parcel, rest)
       expect(drawn.problems).toEqual([])
       expect(drawn.scene.marks.length).toBeGreaterThan(30)
     }).pipe(Effect.provide(Testing.fixedText())))

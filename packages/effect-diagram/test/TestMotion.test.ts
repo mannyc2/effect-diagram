@@ -29,7 +29,7 @@ const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
   return r.success.model as M
 }
 const draw = <M, E>(diagram: Diagram.Diagram<M, E>, model: M) =>
-  Effect.map(Diagram.draw(diagram)(model, { width: 600 }), (drawn) => drawn.scene)
+  Effect.map(Diagram.draw(diagram, model, { width: 600 }), (drawn) => drawn.scene)
 const run = <A, E>(effect: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   effect.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 

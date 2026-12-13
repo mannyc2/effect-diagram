@@ -6,7 +6,7 @@
  * ```ts
  * import { Sankey } from "effect-diagram/types/sankey"
  * const model = { nodes: [{ name: "Coal" }, { name: "Power" }], links: [{ source: "Coal", target: "Power", value: 5 }] }
- * const { scene } = yield* Diagram.draw(Sankey)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Sankey, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

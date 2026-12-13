@@ -22,6 +22,9 @@
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Problem from "@effect-diagram/doc/Problem"
+import * as Solver from "@effect-diagram/scene/Solver"
+import type * as Visual from "@effect-diagram/scene/Visual"
+import * as Array from "effect/Array"
 import type * as Combiner from "effect/Combiner"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -44,6 +47,8 @@ import type {
 import * as Pick from "./internal/layout/pick.ts"
 import * as Place from "./internal/layout/place.ts"
 import * as Quality from "./internal/layout/quality.ts"
+import * as SolverImpl from "./internal/layout/solver.ts"
+import * as Visuals from "./internal/layout/visual.ts"
 
 export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layout/layoutTypes.ts"
 export type {
@@ -91,12 +96,15 @@ export const builtins: ReadonlyArray<Engine> = Compose.builtins
 function custom(options: Engine): Engine
 function custom(options: EffectEngine): EffectEngine
 function custom(options: Engine | EffectEngine): Engine | EffectEngine {
-  if ("run" in options) return Compose.withGroups(options)
-  const { effect, honors, meta, name } = options
+  if ("run" in options) {
+    return Compose.withGroups({ ...options, capabilities: options.capabilities ?? SolverImpl.capabilitiesOf(options) })
+  }
+  const { capabilities, effect, honors, meta, name } = options
   return {
     name,
     honors,
     ...(meta === undefined ? {} : { meta }),
+    capabilities: capabilities ?? SolverImpl.capabilitiesOf(options),
     effect: (graph, spacing) =>
       Effect.flatMap(
         effect(graph, spacing),
@@ -191,3 +199,89 @@ export const quality: (graph: Graph, placed: Placed) => {
   readonly area: number
   readonly aspect: number
 } = Quality.quality
+
+/**
+ * What an engine supports in the solver contract's terms (`Solver.Capabilities`): its own `capabilities`, else its
+ * `honors` as the tags it meets, neither interactive nor incremental, and deterministic as its `meta` says. Plain.
+ */
+export const capabilitiesOf: (engine: Engine | EffectEngine) => Solver.Capabilities = SolverImpl.capabilitiesOf
+
+/**
+ * The solver contract kept by one engine: a request read as a graph (a node another names as its `parent` is a
+ * group), the engine run in slices within the fiber's budget, and its placement read back as boxes and polylines.
+ * Rule tags the engine does not honour, or honours but missed, come back in `Placed.unhonored`.
+ */
+export const layerEngine = (engine: Engine | EffectEngine): Layer.Layer<Solver.Solver> =>
+  Layer.succeed(Solver.Solver, Solver.Solver.of(SolverImpl.solverOf([engine])))
+
+/**
+ * The solver contract kept by several engines: a request goes to the engine its `kind` names, else to the first.
+ * It supports what all of them do together.
+ */
+export const layerEngines = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<Solver.Solver> =>
+  Layer.succeed(Solver.Solver, Solver.Solver.of(SolverImpl.solverOf(engines)))
+
+/**
+ * The built-in engines as a solver, with any engine offered by name (`register`) in place of a built-in of its name
+ * or after them: a request's `kind` names its engine, else it is laid out by `layered`. Pure: no host, no worker.
+ */
+export const layerBuiltins: Layer.Layer<Solver.Solver> = /*#__PURE__*/ Layer.effect(
+  Solver.Solver,
+  Effect.map(Engines, (registry) =>
+    Solver.Solver.of(SolverImpl.solverOf([
+      ...Array.map(Compose.builtins, (e) => registry.engines[e.name] ?? e),
+      ...Array.filter(Record.values(registry.engines), (e) => !Array.some(Compose.builtins, (b) => b.name === e.name))
+    ])))
+)
+
+/** One route of `route`: requests `when` holds for go to the solver its `layer` builds. */
+export type Route<E = never, R = never> = SolverImpl.Route<E, R>
+
+/**
+ * Input routing over solvers: each route's layer built once, and every request sent to exactly one solver, the first
+ * route whose `when` holds, else `otherwise`. Together they support what all of them do.
+ *
+ * @example
+ * Layout.route([{ when: (r) => r.nodes.length > 500, layer: Elk.layerElk }], Layout.layerBuiltins)
+ */
+export const route: <E1 = never, R1 = never, E2 = never, R2 = never>(
+  routes: ReadonlyArray<Route<E1, R1>>,
+  otherwise: Layer.Layer<Solver.Solver, E2, R2>
+) => Layer.Layer<Solver.Solver, E1 | E2, R1 | R2> = SolverImpl.route
+
+/**
+ * The solver a layer builds, run at most once per distinct request: equal requests, concurrent or later, share one
+ * solve (an `effect/Cache` of up to `capacity` placements, 256 by default).
+ */
+export const singlePass: <E, R>(
+  layer: Layer.Layer<Solver.Solver, E, R>,
+  capacity?: number
+) => Layer.Layer<Solver.Solver, E, R> = SolverImpl.singlePass
+
+/** How `solveAll` runs: how many distinct requests at once, and how many a batch gathers. */
+export type SolveAllOptions = SolverImpl.SolveAllOptions
+
+/**
+ * Solves many requests (sibling subgraphs, say) with the solver in context: the distinct ones concurrently, each
+ * once, gathered into batches of at most `batch` (`RequestResolver.batchN`), every request answered in order.
+ */
+export const solveAll: (
+  requests: ReadonlyArray<Solver.LayoutRequest>,
+  options?: SolveAllOptions
+) => Effect.Effect<ReadonlyArray<Solver.Placed>, Solver.LayoutError, Solver.Solver> = SolverImpl.solveAll
+
+/** Options of `visualGraph`. */
+export type VisualGraphOptions = Visuals.GraphOptions
+
+/** Options of `visualTrack`. */
+export type VisualTrackOptions = Visuals.TrackOptions
+
+/**
+ * A graph laid out inside a visual (`Visual.customLayout`): its nodes and labels measured, an engine (`layered` by
+ * default) run on their sizes, each child put at its box and each edge drawn along its route. It waits, so the
+ * visual is `"async"`.
+ */
+export const visualGraph: (options: VisualGraphOptions) => Visual.Visual<"async"> = Visuals.visualGraph
+
+/** Items laid out on named tracks inside a visual (`Track.solve` on their measured sizes): synchronous. */
+export const visualTrack: (options: VisualTrackOptions) => Visual.Visual<"sync"> = Visuals.visualTrack

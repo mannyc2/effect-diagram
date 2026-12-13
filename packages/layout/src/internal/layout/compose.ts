@@ -120,32 +120,52 @@ const said = (
  */
 export const withGroups = (engine: Engine): Engine => {
   const meta = engine.meta ?? flat(engine).meta
+  const capabilities = engine.capabilities ?? flat(engine).capabilities
   const wrapped: Engine = {
     name: engine.name,
     honors: engine.honors,
     run: (graph, spacing, options) => Kernel.map(compose(wrapped, graph, spacing, at(graph), false, options), said),
     level: flat(engine),
-    ...(meta === undefined ? {} : { meta })
+    ...(meta === undefined ? {} : { meta }),
+    ...(capabilities === undefined ? {} : { capabilities })
   }
   return wrapped
 }
 
-/** A built-in's level engine with what it says of itself: each places its own routes and keeps them. */
-const builtin = (engine: Engine, meta: Partial<Layout.EngineMeta> = {}): Engine => ({
+/** What a built-in says of itself beyond `meta`: the rules it honours only loosely, and whether it seeds from `previous`. */
+interface Said {
+  readonly loose?: ReadonlyArray<string> | undefined
+  readonly interactive?: boolean | undefined
+}
+
+/**
+ * A built-in's level engine with what it says of itself: each places its own routes and keeps them. Its capabilities
+ * are its `honors` less the rules it meets only loosely (layered and grid read `Pin` as a rank and an order, not as
+ * an exact place), so `capabilitiesHonestLaw` holds them to every tag they list.
+ */
+const builtin = (engine: Engine, meta: Partial<Layout.EngineMeta> = {}, said: Said = {}): Engine => ({
   ...engine,
-  meta: { wholeGraph: false, flowOriented: false, obstacleDetour: false, deterministic: true, ...meta }
+  meta: { wholeGraph: false, flowOriented: false, obstacleDetour: false, deterministic: true, ...meta },
+  capabilities: {
+    honours: new Set(Array.filter(engine.honors, (tag) => !(said.loose ?? []).includes(tag))),
+    interactive: said.interactive ?? false,
+    incremental: false,
+    deterministic: meta.deterministic ?? true
+  }
 })
 
 /** The layered engine's level engine: `least` reads its own extent, before placement. */
-const layeredLevel: Engine = /*#__PURE__*/ builtin(layeredFlat, { flowOriented: true })
+const layeredLevel: Engine = /*#__PURE__*/ builtin(layeredFlat, { flowOriented: true }, { loose: ["Pin"] })
 
 export const layered: Engine = /*#__PURE__*/ withGroups(layeredLevel)
-export const grid: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(gridFlat, { wholeGraph: true }))
+export const grid: Engine = /*#__PURE__*/ withGroups(
+  /*#__PURE__*/ builtin(gridFlat, { wholeGraph: true }, { loose: ["Pin"] })
+)
 export const manual: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(manualFlat, { obstacleDetour: true }))
 export const rail: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(railFlat))
 export const tree: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(treeFlat))
 export const radial: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(radialFlat))
-export const stress: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(stressFlat))
+export const stress: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(stressFlat, {}, { interactive: true }))
 
 /**
  * The built-in engines, each a group may name whatever engines a run is handed: a fixed list, so importing layout

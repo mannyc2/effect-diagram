@@ -8,7 +8,7 @@
  */
 import * as Array from "effect/Array"
 import { clampSize } from "./internal/layout/place.ts"
-import type * as Layout from "./Layout.ts"
+import type * as Layout from "./internal/layout/layoutTypes.ts"
 
 /** Where an item sits on one axis: on a line (centred, or beside it) or between two lines. */
 export type Span =

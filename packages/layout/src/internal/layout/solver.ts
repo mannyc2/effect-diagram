@@ -1,0 +1,333 @@
+/**
+ * The solver contract (`Solver.Solver`, in the scene package) kept by this package's engines: a request read as a
+ * graph and its spacing, an engine run in slices, its placement read back as boxes and polylines, what an engine
+ * honestly supports, and the combinators that pick a solver by input or solve many requests at once.
+ *
+ * A request's node whose id another node names as its `parent` is a group, laid out round its members as the
+ * composer lays groups out; an edge to or from a group has no route here (the built-in engines route node to node).
+ */
+import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Solver from "@effect-diagram/scene/Solver"
+import * as Array from "effect/Array"
+import * as Cache from "effect/Cache"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as Request from "effect/Request"
+import * as RequestResolver from "effect/RequestResolver"
+import type { EffectEngine, Engine, Graph, Placed, Rule, Spacing } from "./layoutTypes.ts"
+
+/** Spacing a request leaves out: between nodes, between ranks, and between parallel lines. */
+const NODE = 32
+const RANK = 48
+const EDGE = 16
+/** Room a group keeps round its members. */
+const PADDING = 16
+
+/** A failure of a solver run, as the contract's typed error. */
+const failure = (node: string, detail: string, reason: Solver.LayoutError["reason"] = "SolverFailed") =>
+  new Solver.LayoutError({ reason, node, dimensions: [], owners: [], detail })
+
+/** Whether an engine waits (`EffectEngine`) rather than runs in slices (`Engine`). */
+export const waits = (engine: Engine | EffectEngine): engine is EffectEngine => "effect" in engine
+
+/**
+ * What an engine supports, in the contract's terms: its own `capabilities` when it says them, else its `honors`, no
+ * seeding, no reuse, and deterministic when its `meta` says so.
+ */
+export const capabilitiesOf = (engine: Engine | EffectEngine): Solver.Capabilities =>
+  engine.capabilities ?? {
+    honours: new Set(engine.honors),
+    interactive: false,
+    incremental: false,
+    deterministic: engine.meta?.deterministic ?? false
+  }
+
+/**
+ * What several solvers support together, honestly for whichever of them answers: the rules all honour, seeding,
+ * reuse and determinism only when all have them, and a node ceiling when any has one (the smallest).
+ */
+export const meet = (all: ReadonlyArray<Solver.Capabilities>): Solver.Capabilities => {
+  const [first, ...rest] = all
+  if (first === undefined) return { honours: new Set(), interactive: false, incremental: false, deterministic: true }
+  const ceilings = Array.getSomes(Array.map(all, (c) => Option.fromNullishOr(c.maxNodes)))
+  return {
+    honours: new Set(Array.filter([...first.honours], (tag) => Array.every(rest, (c) => c.honours.has(tag)))),
+    interactive: Array.every(all, (c) => c.interactive),
+    incremental: Array.every(all, (c) => c.incremental),
+    deterministic: Array.every(all, (c) => c.deterministic),
+    ...Option.match(Array.head(ceilings), {
+      onNone: () => ({}),
+      onSome: (head) => ({ maxNodes: Array.reduce(ceilings, head, (a, b) => Math.min(a, b)) })
+    })
+  }
+}
+
+/** The layout rule a contract rule stands for: a pin's corner made its centre, an order across the flow, a rank. */
+const ruleOf = (rule: Solver.LayoutRule, sizes: ReadonlyMap<string, Solver.Size>): Option.Option<Rule> => {
+  switch (rule._tag) {
+    case "Pin": {
+      const size = sizes.get(rule.node) ?? { width: 0, height: 0 }
+      return Option.some({
+        _tag: "Pin",
+        part: rule.node,
+        x: rule.at.x + size.width / 2,
+        y: rule.at.y + size.height / 2
+      })
+    }
+    case "Order":
+      return Option.some({ _tag: "Order", targets: rule.nodes, axis: "across" })
+    case "Rank":
+      return Option.some({
+        _tag: "Rank",
+        targets: rule.nodes,
+        rank: rule.relation === "same" ? "same" : rule.relation === "min" ? "first" : "last"
+      })
+    case "PortConstraint":
+      return Option.none()
+  }
+}
+
+/** A request as the graph an engine places, and its spacing. */
+export interface Read {
+  readonly graph: Graph
+  readonly spacing: Spacing
+  /** The ids of the request's nodes that are groups (another node names them as its parent). */
+  readonly groups: ReadonlySet<string>
+}
+
+/** Reads a request as a graph: its groups (nodes others name as their parent), nodes, edges, rules and seeds. */
+export const read = (request: Solver.LayoutRequest): Read => {
+  const groups = new Set(Array.flatMap(request.nodes, (n) => (n.parent === undefined ? [] : [n.parent])))
+  const sizes = new Map(Array.map(request.nodes, (n) => [n.id, { width: n.width, height: n.height }] as const))
+  const leaves = Array.filter(request.nodes, (n) => !groups.has(n.id))
+  const isLeaf = new Set(Array.map(leaves, (n) => n.id))
+  const previous = Option.match(request.previous ?? Option.none(), {
+    onNone: () => undefined,
+    onSome: (placed) =>
+      new Map(
+        Array.map(Record.values(placed.nodes), (p) =>
+          [p.id, { x: p.box.x + p.box.width / 2, y: p.box.y + p.box.height / 2 }] as const)
+      )
+  })
+  const graph: Graph = {
+    direction: request.direction ?? "TB",
+    nodes: Array.map(leaves, (n) => ({
+      id: n.id,
+      width: n.width,
+      height: n.height,
+      ...(n.parent === undefined ? {} : { group: n.parent })
+    })),
+    edges: Array.map(
+      Array.filter(request.edges, (e) => isLeaf.has(e.from) && isLeaf.has(e.to)),
+      (e) => ({ id: e.id, from: e.from, to: e.to, ...(e.labelSize === undefined ? {} : { label: e.labelSize }) })
+    ),
+    groups: Array.map(
+      Array.filter(request.nodes, (n) => groups.has(n.id)),
+      (n) => ({ id: n.id, padding: PADDING, ...(n.parent === undefined ? {} : { parent: n.parent }) })
+    ),
+    rules: Array.getSomes(Array.map(request.rules ?? [], (r) => ruleOf(r, sizes))),
+    ...(previous === undefined ? {} : { previous })
+  }
+  return {
+    graph,
+    spacing: { node: request.nodeSpacing ?? NODE, rank: request.rankSpacing ?? RANK, edge: EDGE },
+    groups
+  }
+}
+
+/** Value at `i` of a typed array, `NaN` past its end. */
+const at = (values: Float64Array | undefined, i: number): number => values?.[i] ?? Number.NaN
+
+/** A flat cubic Bezier's anchor points: its start, then each segment's end. */
+const anchors = (route: Float64Array | undefined): ReadonlyArray<{ readonly x: number; readonly y: number }> => {
+  const out: Array<{ readonly x: number; readonly y: number }> = []
+  for (let i = 0; i + 1 < (route?.length ?? 0); i += 6) out.push({ x: at(route, i), y: at(route, i + 1) })
+  return out
+}
+
+/**
+ * A placement read back in the contract's terms: each node's box from its centre, each group's box, each routed
+ * edge's anchor points and label centre, the content size, and the request's rule tags the engine did not honour or
+ * could not meet.
+ */
+export const placedOf = (
+  request: Solver.LayoutRequest,
+  graph: Graph,
+  placed: Placed,
+  honours: ReadonlySet<string>
+): Solver.Placed => {
+  const nodes: Record<string, Solver.PlacedNode> = {}
+  Array.forEach(graph.nodes, (n, i) => {
+    const [cx, cy] = [at(placed.x, i), at(placed.y, i)]
+    nodes[n.id] = { id: n.id, box: { x: cx - n.width / 2, y: cy - n.height / 2, width: n.width, height: n.height } }
+  })
+  Array.forEach(graph.groups, (g, i) => {
+    nodes[g.id] = {
+      id: g.id,
+      box: {
+        x: at(placed.groups, i * 4),
+        y: at(placed.groups, i * 4 + 1),
+        width: at(placed.groups, i * 4 + 2),
+        height: at(placed.groups, i * 4 + 3)
+      }
+    }
+  })
+  const edges: Record<string, Solver.PlacedEdge> = {}
+  Array.forEach(graph.edges, (e, k) => {
+    const [lx, ly] = [at(placed.labels, k * 2), at(placed.labels, k * 2 + 1)]
+    edges[e.id] = {
+      id: e.id,
+      points: anchors(placed.routes[k]),
+      ...(Number.isFinite(lx) && Number.isFinite(ly) ? { labelAt: { x: lx, y: ly } } : {})
+    }
+  })
+  const asked = Array.dedupe(Array.map(request.rules ?? [], (r) => r._tag))
+  const missed = new Set<string>(Array.map(placed.unmet, (r) => r._tag))
+  return {
+    nodes,
+    edges,
+    size: { width: placed.width, height: placed.height },
+    unhonored: Array.filter(asked, (tag) => !honours.has(tag) || missed.has(tag))
+  }
+}
+
+/** Runs an engine on a graph: in slices within the fiber's budget, or by waiting for it. */
+const place = (engine: Engine | EffectEngine, read: Read, pool: ReadonlyArray<Engine>) =>
+  waits(engine)
+    ? engine.effect(read.graph, read.spacing)
+    : Effect.flatMap(
+      Kernel.Budget,
+      (budget) =>
+        Kernel.sliced(engine.run(read.graph, read.spacing, { engines: pool }), Kernel.limits(budget)).pipe(
+          Effect.mapError((over) =>
+            failure(
+              engine.name,
+              `${engine.name} ran past its budget (${over.over} of ${over.max} units)`,
+              "NotConverged"
+            )
+          )
+        )
+    )
+
+/**
+ * A solver over engines: a request goes to the engine its `kind` names, else to the first. It says what all of them
+ * support together (`meet`); each placement says which of its own rules its engine missed.
+ */
+export const solverOf = (
+  engines: ReadonlyArray<Engine | EffectEngine>
+): Context.Service.Shape<typeof Solver.Solver> => {
+  const pool = Array.filter(engines, (e): e is Engine => !waits(e))
+  return {
+    capabilities: meet(Array.map(engines, capabilitiesOf)),
+    solve: (request) => {
+      const engine = Option.getOrUndefined(
+        Option.orElse(Array.findFirst(engines, (e) => e.name === request.kind), () => Array.head(engines))
+      )
+      if (engine === undefined) return Effect.fail(failure(request.kind, "no engine to solve with", "Unresolved"))
+      const r = read(request)
+      const honours = capabilitiesOf(engine).honours
+      return Effect.map(place(engine, r, pool), (placed) => placedOf(request, r.graph, placed, honours))
+    }
+  }
+}
+
+/** One route of `route`: requests `when` holds for go to the solver its `layer` builds. */
+export interface Route<E, R> {
+  readonly when: (request: Solver.LayoutRequest) => boolean
+  readonly layer: Layer.Layer<Solver.Solver, E, R>
+}
+
+/** The solver a layer builds, in the layer's scope. */
+const built = <E, R>(layer: Layer.Layer<Solver.Solver, E, R>) =>
+  Effect.map(Layer.build(layer), (context) => Context.get(context, Solver.Solver))
+
+/**
+ * Input routing: each route's layer built once, and every request sent to exactly one solver, the first route whose
+ * `when` holds, else `otherwise`. Together they support what all of them do (`meet`).
+ */
+export const route = <E1, R1, E2, R2>(
+  routes: ReadonlyArray<Route<E1, R1>>,
+  otherwise: Layer.Layer<Solver.Solver, E2, R2>
+): Layer.Layer<Solver.Solver, E1 | E2, R1 | R2> =>
+  Layer.effect(
+    Solver.Solver,
+    Effect.gen(function*() {
+      const solvers = yield* Effect.forEach(routes, (r) => Effect.map(built(r.layer), (s) => ({ when: r.when, s })), {
+        concurrency: 1
+      })
+      const fallback = yield* built(otherwise)
+      return Solver.Solver.of({
+        capabilities: meet([...Array.map(solvers, (r) => r.s.capabilities), fallback.capabilities]),
+        solve: (request) =>
+          Option.match(Array.findFirst(solvers, (r) => r.when(request)), {
+            onNone: () => fallback.solve(request),
+            onSome: (r) => r.s.solve(request)
+          })
+      })
+    })
+  )
+
+/**
+ * The solver a layer builds, run at most once per distinct request: equal requests (`Equal.equals`, structural on
+ * plain data), concurrent or later, share one solve (an `effect/Cache` of up to `capacity` placements).
+ */
+export const singlePass = <E, R>(
+  layer: Layer.Layer<Solver.Solver, E, R>,
+  capacity = 256
+): Layer.Layer<Solver.Solver, E, R> =>
+  Layer.effect(
+    Solver.Solver,
+    Effect.gen(function*() {
+      const inner = yield* built(layer)
+      const cache = yield* Cache.make({ capacity, lookup: (request: Solver.LayoutRequest) => inner.solve(request) })
+      return Solver.Solver.of({
+        capabilities: inner.capabilities,
+        solve: (request) => Cache.get(cache, request)
+      })
+    })
+  )
+
+/** One solve as an `effect/Request`, so a resolver can gather solves into batches. */
+class Solve extends Request.Class<
+  { readonly request: Solver.LayoutRequest },
+  Solver.Placed,
+  Solver.LayoutError
+> {}
+
+/** How `solveAll` runs: how many distinct requests at once, and how many a batch gathers. */
+export interface SolveAllOptions {
+  /** Distinct requests in flight at once (default `"unbounded"`). */
+  readonly concurrency?: number | "unbounded" | undefined
+  /** At most this many solves to a batch (`RequestResolver.batchN`); absent, one batch of all in flight. */
+  readonly batch?: number | undefined
+}
+
+/**
+ * Solves many requests with the solver in context: the distinct ones (`Equal.equals`) concurrently, each once, gathered by a request
+ * resolver into batches of at most `batch` whose solves run side by side, every request answered in order.
+ */
+export const solveAll: (
+  requests: ReadonlyArray<Solver.LayoutRequest>,
+  options?: SolveAllOptions
+) => Effect.Effect<ReadonlyArray<Solver.Placed>, Solver.LayoutError, Solver.Solver> = Effect.fn(
+  "effect-diagram/Layout/solveAll"
+)(function*(requests: ReadonlyArray<Solver.LayoutRequest>, options?: SolveAllOptions) {
+  const solver = yield* Solver.Solver
+  const each = RequestResolver.fromEffect((entry: Request.Entry<Solve>) => solver.solve(entry.request.request))
+  const resolver = options?.batch === undefined ? each : RequestResolver.batchN(each, options.batch)
+  const distinct = Array.dedupeWith(requests, Equal.equals)
+  const solved = yield* Effect.forEach(distinct, (request) => Effect.request(new Solve({ request }), resolver), {
+    concurrency: options?.concurrency ?? "unbounded"
+  })
+  return Array.getSomes(
+    Array.map(
+      requests,
+      (request) =>
+        Option.flatMap(Array.findFirstIndex(distinct, (d) => Equal.equals(d, request)), (i) => Array.get(solved, i))
+    )
+  )
+})

@@ -1,0 +1,79 @@
+/**
+ * The agent's `animate` verb: a story of a diagram's states, or a motion spec over it, compiled and audited, with
+ * keyframes when asked. Through RpcTest as the other verbs are, and through the Toolkit a model or MCP calls.
+ */
+import { expect, layer } from "@effect/vitest"
+import * as Agent from "effect-diagram/Agent"
+import * as Diagram from "effect-diagram/Diagram"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as RpcTest from "effect/rpc/RpcTest"
+import { host } from "./host.ts"
+
+const types = Diagram.register([flowchart])
+const live = Agent.handlers.pipe(Layer.provideMerge(Layer.merge(host, types)))
+const client = RpcTest.makeClient(Agent.Verbs)
+const diagram = { type: "flowchart", model: Flowchart.guide.example }
+
+layer(live)("Agent's animate verb", (it) => {
+  it.effect("is a verb with a description, so the CLI and MCP offer it", () =>
+    Effect.sync(() => {
+      expect(Agent.descriptions.animate).toContain("motion")
+      expect(Agent.toolkit.tools.animate.name).toBe("animate")
+    }))
+
+  it.effect("plays a story entry by entry: its labels, its length and its audit", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const answer = yield* verbs.animate({
+        diagram,
+        story: [
+          { _tag: "Step", id: "more", patch: [{ op: "add", path: "/nodes/-", value: { id: "more", label: "More" } }] },
+          { _tag: "Scenario", id: "else", patch: [], transition: { duration: 300 }, hold: 100 },
+          { _tag: "Layer", id: "legend", model: { nodes: [{ id: "key", label: "Key" }], edges: [] } }
+        ]
+      })
+      expect(Array.map(answer.labels, (l) => l.name)).toEqual(["base", "more", "else", "legend"])
+      expect(answer.durationMs).toBeGreaterThan(0)
+      expect(answer.ref).toBeDefined()
+      expect(answer.frames).toBeUndefined()
+      expect(answer.summary).toContain("4 labels")
+    }))
+
+  it.effect("sets a motion spec over the drawn diagram, and draws keyframes when asked", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const answer = yield* verbs.animate({
+        diagram,
+        motion: { clips: [{ clip: { _tag: "Emphasis", target: "nodes/check", preset: "pulse", duration: 400 } }] },
+        as: "frames"
+      })
+      expect(answer.durationMs).toBeGreaterThanOrEqual(400)
+      expect((answer.frames ?? []).length).toBeGreaterThan(0)
+      expect(answer.frames?.[0]?.svg).toContain("<svg")
+    }))
+
+  it.effect("with neither, builds the diagram part by part", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const answer = yield* verbs.animate({ diagram })
+      expect(answer.durationMs).toBeGreaterThan(0)
+    }))
+
+  it.effect("refuses both at once, a spec that does not read, and a story whose patch is no patch", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const both = yield* verbs.animate({ diagram, story: [], motion: { clips: [] } })
+      expect(both.ok).toBe(false)
+      expect(both.problems[0]?.code).toBe("wrong-value")
+      const bad = yield* verbs.animate({ diagram, motion: { clips: "no" } })
+      expect(bad.ok).toBe(false)
+      expect(bad.problems[0]?.at).toBe("/motion")
+      const layer = yield* verbs.animate({ diagram, story: [{ _tag: "Layer", id: "x", model: { nodes: 1 } }] })
+      expect(layer.ok).toBe(false)
+      expect(layer.problems[0]?.at).toBe("/story")
+    }))
+})

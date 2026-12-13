@@ -65,7 +65,7 @@ describe("Motion", () => {
       expect(wide.fit.form).toBe("wide")
       for (const [from, to] of [[wide, rail], [rail, wide], [wide, edited]] as const) {
         const tr = Transition.between(from, to)
-        expect(tr.duration).toBe(200)
+        expect(tr.durationMs).toBe(200)
         expect(tr.at(0)).toBe(from)
         expect(tr.at(200)).toBe(to)
         expect(tr.at(1e9)).toBe(to)
@@ -308,7 +308,7 @@ describe("Motion", () => {
     Effect.gen(function*() {
       const { rail, wide } = yield* charts
       const tr = Motion.reduced(Transition.between(wide, rail))
-      expect(tr.duration).toBe(200)
+      expect(tr.durationMs).toBe(200)
       expect(tr.at(150)).toBe(rail)
       // Mid-fade, every rectangle sits where one of the two drawings has it: nothing travels.
       const where = (m: Scene.Mark) => `${m._tag} ${globalThis.String(numbers({ ...wide, marks: [m] }))}`
@@ -319,12 +319,12 @@ describe("Motion", () => {
       expect(Motion.reduced(Transition.between(wide, rail), { fade: 50 }).at(50)).toBe(rail)
     }))
 
-  it.effect("a transition's reduced form is the same through reducedTransition, which takes no timeline", () =>
+  it.effect("a transition's reduced form is the same through Transition.reduced, which takes no timeline", () =>
     Effect.gen(function*() {
       const { rail, wide } = yield* charts
       const full = Transition.between(wide, rail)
       const [reduced, transition] = [Motion.reduced(full), Transition.reduced(full)]
-      expect(transition.duration).toBe(reduced.duration)
+      expect(transition.durationMs).toBe(reduced.durationMs)
       for (const t of [0, 40, 75, 120, 150, 200]) expect(transition.at(t)).toStrictEqual(reduced.at(t))
       const quick = Transition.reduced(full, { fade: 50 })
       expect(quick.at(25)).toStrictEqual(Motion.reduced(full, { fade: 50 }).at(25))

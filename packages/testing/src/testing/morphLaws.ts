@@ -145,10 +145,10 @@ const held = (holds: ReadonlyArray<boolean>, opacity: number): Held => ({
 /** A mark only one state holds, at no weight: it is there at no opacity, and fades in with the first nudge. */
 const unionExample: Union = {
   states: [
-    held([true, true, false, false, false, false], 1),
-    held([false, true, true, false, false, false], 0.8),
-    held([false, false, true, true, false, false], 0.6),
-    held([true, false, false, false, true, true], 0.4)
+    /*#__PURE__*/ held([true, true, false, false, false, false], 1),
+    /*#__PURE__*/ held([false, true, true, false, false, false], 0.8),
+    /*#__PURE__*/ held([false, false, true, true, false, false], 0.6),
+    /*#__PURE__*/ held([true, false, false, false, true, true], 0.4)
   ],
   count: 3,
   weights: [0.5, 0.5, 0, 0],
@@ -248,7 +248,13 @@ const plainStar = (corners: number, reversed: boolean, shift: number): Star => (
 })
 
 /** A triangle into a twelve-cornered star written the other way round from another corner. */
-const starsExample: Stars = { a: plainStar(3, false, 0), b: plainStar(12, true, 5), radius: 80, dx: 10, dy: -5 }
+const starsExample: Stars = {
+  a: /*#__PURE__*/ plainStar(3, false, 0),
+  b: /*#__PURE__*/ plainStar(12, true, 5),
+  radius: 80,
+  dx: 10,
+  dy: -5
+}
 
 /** The star's corners, in the order it is written: from its `shift`th corner, backward when `reversed`. */
 const cornersOf = (s: Star, radius: number, cx: number, cy: number): ReadonlyArray<Scene.Point> => {
@@ -421,8 +427,16 @@ export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<Law
 // stepSemigroup, retargetC1
 // ---------------------------------------------------------------------------------------------------------------
 
-const coords = /*#__PURE__*/ Schema.Tuple([within(-1000, 1000), within(-1000, 1000), within(-1000, 1000)])
-const speeds = /*#__PURE__*/ Schema.Tuple([within(-5000, 5000), within(-5000, 5000), within(-5000, 5000)])
+const coords = /*#__PURE__*/ Schema.Tuple([
+  /*#__PURE__*/ within(-1000, 1000),
+  /*#__PURE__*/ within(-1000, 1000),
+  /*#__PURE__*/ within(-1000, 1000)
+])
+const speeds = /*#__PURE__*/ Schema.Tuple([
+  /*#__PURE__*/ within(-5000, 5000),
+  /*#__PURE__*/ within(-5000, 5000),
+  /*#__PURE__*/ within(-5000, 5000)
+])
 
 /** A channel of one to three dimensions, a spring, two steps and a new target. */
 const Sprung = /*#__PURE__*/ Schema.Struct({

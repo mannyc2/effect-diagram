@@ -250,7 +250,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       )
       expect(Nodes.transitions(Nodes.nodeOf(branched)).branch).toEqual({
         duration: 120,
-        easing: "linear"
+        curve: "linear"
       })
     })))
 

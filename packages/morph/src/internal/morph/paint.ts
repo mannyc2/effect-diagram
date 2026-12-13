@@ -42,11 +42,16 @@ export const mixColors = (
 }
 
 /** The fill of the shape a text stands on: the nearest earlier shape with a written colour whose box holds its middle. */
-const background = (marks: ReadonlyArray<Mark>, i: number, tokens: (k: string) => boolean): string | undefined => {
+export const background = (
+  marks: ReadonlyArray<Mark>,
+  i: number,
+  tokens: (k: string) => boolean
+): string | undefined => {
   const t = marks[i]
   if (t === undefined) return undefined
   const b = Scene.bounds([t])
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
+  // pattern-exception: PAT-04 the nearest shape below is the first found walking back from the text.
   for (let j = i - 1; j >= 0; j--) {
     const m = marks[j]
     const fill = m?.paint?.fill
@@ -58,33 +63,68 @@ const background = (marks: ReadonlyArray<Mark>, i: number, tokens: (k: string) =
 }
 
 /** The contrast of two colours, 1 when either does not read. */
-const ratio = (a: string, b: string): number => Option.getOrElse(Color.ratio(a, b), () => 1)
+export const ratio = (a: string, b: string): number => Option.getOrElse(Color.ratio(a, b), () => 1)
+
+/** A text the guard keeps legible: the colours it blends from, by weight, and the least contrast it may fall to. */
+export interface Guarded {
+  readonly colours: ReadonlyArray<readonly [string, number]>
+  /** `min`, or the lower of the ends' own contrasts when one is under it: the guard never pops a text at an end. */
+  readonly floor: number
+}
 
 /**
- * Texts kept legible: each text with candidate colours (the colours it blends from, by weight) whose blended colour
- * falls under `min` against the fill under it either holds the candidate most legible there (`hold`) or is drawn
- * once in each candidate, faded by its weight (`crossfade`).
+ * The floor of a text whose ends stand at contrasts `ends` (none when an end has no written fill under it): `min`,
+ * or the lowest end's when that is under it.
+ */
+export const floorOf = (min: number, ends: ReadonlyArray<number>): number =>
+  Array.reduce(ends, min, (f, r) => Math.min(f, r))
+
+const BLACK = "#000000"
+const WHITE = "#ffffff"
+
+/**
+ * `colour` taken toward black or white (whichever reads better on `bg`) just far enough to stand at `floor` on it:
+ * itself when it does, and the extreme when even that falls short. Continuous in `colour` and `bg`, so a held text
+ * darkens or lightens as the fill under it changes, and never jumps.
+ */
+const legible = (colour: string, bg: string, floor: number): string => {
+  if (ratio(colour, bg) >= floor) return colour
+  const extreme = ratio(BLACK, bg) >= ratio(WHITE, bg) ? BLACK : WHITE
+  if (ratio(extreme, bg) < floor) return extreme
+  let [lo, hi, best] = [0, 1, extreme]
+  // pattern-exception: PAT-04 a bisection: each step halves the share toward the extreme that still reads.
+  for (let k = 0; k < 24; k++) {
+    const mid = (lo + hi) / 2
+    const c = Option.getOrUndefined(Color.mix(colour, extreme, mid))
+    if (c !== undefined && ratio(c, bg) >= floor) [hi, best] = [mid, c]
+    else lo = mid
+  }
+  return best
+}
+
+/**
+ * Texts kept legible: each guarded text whose blended colour falls under its floor against the fill under it is
+ * taken toward black or white just far enough to stand at the floor (`hold`), or, when it blends between colours
+ * that differ, is drawn once in each of them, faded by its weight (`crossfade`).
  */
 export const guard = (
   marks: ReadonlyArray<Mark>,
-  candidates: ReadonlyMap<string, ReadonlyArray<readonly [string, number]>>,
+  texts: ReadonlyMap<string, Guarded>,
   contrast: Contrast,
   tokens: (k: string) => boolean
 ): ReadonlyArray<Mark> => {
-  if (candidates.size === 0) return marks
+  if (texts.size === 0) return marks
   return Array.flatMap(marks, (m, i): ReadonlyArray<Mark> => {
-    const cs = m._tag === "Text" ? candidates.get(m.id) : undefined
+    const g = m._tag === "Text" ? texts.get(m.id) : undefined
     const fill = m.paint?.fill
-    if (cs === undefined || cs.length < 2 || fill === undefined) return [m]
+    if (g === undefined || fill === undefined) return [m]
     const bg = background(marks, i, tokens)
-    if (bg === undefined || ratio(fill, bg) >= contrast.min) return [m]
-    if (contrast.policy === "hold") {
-      const best = Array.reduce(cs, cs[0], (a, c) => (a === undefined || ratio(c[0], bg) > ratio(a[0], bg) ? c : a))
-      return [{ ...m, paint: { ...m.paint, fill: best?.[0] ?? fill } }]
-    }
+    if (bg === undefined || ratio(fill, bg) >= g.floor) return [m]
+    const distinct = new Set(Array.map(g.colours, ([c]) => c)).size > 1
+    if (contrast.policy === "hold" || !distinct) return [{ ...m, paint: { ...m.paint, fill: legible(fill, bg, g.floor) } }]
     const op = m.paint?.opacity ?? 1
-    const sum = Array.reduce(cs, 0, (s, c) => s + c[1])
-    return Array.map(cs, ([c, w], k) => ({
+    const sum = Array.reduce(g.colours, 0, (s, c) => s + c[1])
+    return Array.map(g.colours, ([c, w], k) => ({
       ...m,
       id: k === 0 ? m.id : `${m.id}~${k}`,
       paint: { ...m.paint, fill: c, opacity: sum > 0 ? (op * w) / sum : op }

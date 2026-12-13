@@ -11,8 +11,8 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import { floored, identity, isShape, mixMarks } from "./marks.ts"
 import { blendMatrices, ID, type TransformOptions } from "./matrix.ts"
-import { alignMany } from "./outline.ts"
-import { type Contrast, guard, isLiteral, mixColors, type Space } from "./paint.ts"
+import { alignMany, fitsAsWritten } from "./outline.ts"
+import { background, type Contrast, floorOf, guard, type Guarded, isLiteral, mixColors, ratio, type Space } from "./paint.ts"
 
 type Mark = Scene.Mark
 
@@ -138,7 +138,8 @@ const shaped = (
   if (!Array.every(marks, isShape) || marks.length < 2) return present
   const first = marks[0]
   const alike = Array.every(marks, (m) => m._tag === first?._tag) &&
-    (first?._tag !== "Path" || Array.every(marks, (m) => m._tag === "Path" && sameShape(m, first)))
+    (first?._tag !== "Path" || Array.every(marks, (m) => m._tag === "Path" && sameShape(m, first))) &&
+    inOrder(marks, anchor)
   if (alike) return present
   const outlines = alignMany(Array.map(marks, (m) => Scene.outline(m)), anchor, resample)
   if (outlines === undefined) return present
@@ -146,6 +147,21 @@ const shaped = (
     isShape(m) ? { ...identity(m), _tag: "Path", outline: outlines[i] ?? Scene.outline(m) } : m,
     w
   ])
+}
+
+/**
+ * Whether paths of one shape blend point by point as written: each closed contour winds as the anchor's does and fits
+ * it best from its own start. A square written from another corner, or the other way round, is fitted first.
+ */
+const inOrder = (marks: ReadonlyArray<Mark>, anchor: number): boolean => {
+  const a = marks[anchor]
+  if (a === undefined || a._tag !== "Path") return true
+  return Array.every(marks, (m) =>
+    m === a || m._tag !== "Path" ||
+    Array.every(m.outline.contours, (c, k) => {
+      const ca = a.outline.contours[k]
+      return ca === undefined || fitsAsWritten(ca, c)
+    }))
 }
 
 /** Whether two paths have as many contours of as many points. */
@@ -196,6 +212,26 @@ const normalized = (weights: ReadonlyArray<number>, n: number): ReadonlyArray<nu
   return sum > 0 ? Array.map(ws, (w) => w / sum) : undefined
 }
 
+/**
+ * A text's guard: the written colours it blends from, by weight, and its floor, from each state's own contrast against
+ * the fill under it there. None when none of its colours is written.
+ */
+const guardedOf = (
+  present: ReadonlyArray<readonly [Mark, number, number]>,
+  states: ReadonlyArray<Scene.Scene>,
+  min: number,
+  tokens: (k: string) => boolean
+): Guarded | undefined => {
+  const written = Array.filter(present, ([p]) => isLiteral(p.paint?.fill, tokens))
+  if (written.length === 0) return undefined
+  const ends = Array.flatMap(written, ([p, , i]) => {
+    const marks = states[i]?.marks ?? []
+    const bg = background(marks, marks.indexOf(p), tokens)
+    return bg === undefined ? [] : [ratio(p.paint?.fill ?? "", bg)]
+  })
+  return { colours: Array.map(written, ([p, w]) => [p.paint?.fill ?? "", w] as const), floor: floorOf(min, ends) }
+}
+
 /** The blended marks of the states, in the union's drawing order, written into `out`. */
 export const blendMarks = (
   out: Array<Mark>,
@@ -206,7 +242,7 @@ export const blendMarks = (
   const tokens = (k: string) => Array.some(states, (s) => Object.hasOwn(s.palette, k))
   const lists = keyed(states, keyOf(options.match))
   const ranked = rankedBy(weights, states.length)
-  const candidates = new Map<string, ReadonlyArray<readonly [string, number]>>()
+  const texts = new Map<string, Guarded>()
   for (const k of unionOrder(lists, ranked)) {
     const present: Array<readonly [Mark, number, number]> = []
     for (const [i, l] of lists.entries()) {
@@ -217,12 +253,12 @@ export const blendMarks = (
     if (m === undefined) continue
     out.push(m)
     if (options.contrast !== undefined && m._tag === "Text") {
-      const cs = Array.filter(present, ([p]) => isLiteral(p.paint?.fill, tokens))
-      if (cs.length > 1) candidates.set(m.id, Array.map(cs, ([p, w]) => [p.paint?.fill ?? "", w] as const))
+      const guarded = guardedOf(present, states, options.contrast.min, tokens)
+      if (guarded !== undefined) texts.set(m.id, guarded)
     }
   }
-  if (options.contrast !== undefined && candidates.size > 0) {
-    const kept = guard(out, candidates, options.contrast, tokens)
+  if (options.contrast !== undefined && texts.size > 0) {
+    const kept = guard(out, texts, options.contrast, tokens)
     out.length = 0
     out.push(...kept)
   }

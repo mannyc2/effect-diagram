@@ -13,6 +13,21 @@ export const clamp01 = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x)
 export const nonNeg = (x: number | undefined, fallback: number): number =>
   x !== undefined && Number.isFinite(x) ? Math.max(0, x) : fallback
 
+/**
+ * Just over critical damping (1 < z < 1.5), in hyperbolic form: `e^(−zwt) (x0 cosh γt + (v0 + zw x0) sinh(γt)/γ)`
+ * with `γ = w √(z² − 1)`. The two-exponential form cancels there (its weights grow as 1/γ, of opposite signs).
+ */
+const nearCritical = (x0: number, v0: number, w: number, z: number, t: number): readonly [number, number] => {
+  const g = w * Math.sqrt(z * z - 1)
+  const zw = z * w
+  const [slow, fast] = [Math.exp((-(w * w) / (zw + g)) * t), Math.exp(-(zw + g) * t)]
+  // e^(−zwt) cosh(γt), and e^(−zwt) sinh(γt) / γ: through Math.sinh while γt is small, so nothing cancels.
+  const ec = (slow + fast) / 2
+  const es = g * t < 1 ? Math.exp(-zw * t) * (g === 0 ? t : Math.sinh(g * t) / g) : (slow - fast) / (2 * g)
+  const b = v0 + zw * x0
+  return [x0 * ec + b * es, v0 * ec + (g * g * x0 - zw * b) * es]
+}
+
 /** The offset from the target and the velocity `t` s later, for natural frequency `w` (rad/s) and damping ratio `z`. */
 export const springStep = (x0: number, v0: number, w: number, z: number, t: number): readonly [number, number] => {
   if (w <= 0) return [x0 + v0 * t, v0]
@@ -25,6 +40,7 @@ export const springStep = (x0: number, v0: number, w: number, z: number, t: numb
     const [e, b] = [Math.exp(-w * t), v0 + w * x0]
     return [(x0 + b * t) * e, (v0 - w * b * t) * e]
   }
+  if (z < 1.5) return nearCritical(x0, v0, w, z, t)
   const r2 = -w * (z + (z > 1e150 ? z : Math.sqrt(z * z - 1)))
   const finite = Number.isFinite(r2)
   const r1 = finite ? (w * w) / r2 : 0

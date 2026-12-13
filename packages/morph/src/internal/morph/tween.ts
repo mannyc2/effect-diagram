@@ -19,7 +19,7 @@ import { clamp01, lerp } from "./curve.ts"
 import { floored, identity, isShape, mixMarks, sameCounts, type Shape } from "./marks.ts"
 import { ID, mix, type TransformOptions } from "./matrix.ts"
 import { pairOutlines } from "./outline.ts"
-import { type Contrast, guard, isLiteral, mixColors, type Space } from "./paint.ts"
+import { background, type Contrast, floorOf, guard, type Guarded, isLiteral, mixColors, ratio, type Space } from "./paint.ts"
 import { type Kind, pair } from "./pair.ts"
 
 type Mark = Scene.Mark
@@ -323,13 +323,23 @@ export interface Built {
   readonly sample: (ms: number) => Scene.Scene
 }
 
-/** The texts whose written colours change, for the contrast guard: each with the colours it moves between. */
-const textColours = (pairs: ReadonlyArray<readonly [Mark, Mark, number]>, ctx: Ctx) =>
-  Array.flatMap(pairs, ([a, b]) => {
+/**
+ * The texts the contrast guard keeps legible, each with its written colours at either end and its floor: `min`, or
+ * the lower end's own contrast against the fill under it there when that is under `min`.
+ */
+const textColours = (
+  pairs: ReadonlyArray<readonly [Mark, Mark, number]>,
+  from: ReadonlyArray<Mark>,
+  to: ReadonlyArray<Mark>,
+  min: number,
+  ctx: Ctx
+) =>
+  Array.flatMap(pairs, ([a, b, j]) => {
     const [x, y] = [a.paint?.fill, b.paint?.fill]
-    return a._tag === "Text" && b._tag === "Text" && x !== y && isLiteral(x, ctx.tokens) && isLiteral(y, ctx.tokens)
-      ? [[b.id, x, y] as const]
-      : []
+    if (a._tag !== "Text" || b._tag !== "Text" || !isLiteral(x, ctx.tokens) || !isLiteral(y, ctx.tokens)) return []
+    const ends = Array.flatMap([[x, background(from, from.indexOf(a), ctx.tokens)], [y, background(to, j, ctx.tokens)]], ([c, bg]) =>
+      c === undefined || bg === undefined ? [] : [ratio(c, bg)])
+    return [[b.id, x, y, floorOf(min, ends)] as const]
   })
 
 /** A transition; with `kind`, a mark pairs only with one of its kind (`Kind`). */
@@ -354,7 +364,7 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
     list.push(k === 0 ? tweenOf(a, b, ctx) : after(tweenOf(a, b, ctx), (m) => ({ ...m, id: `${m.id}~${k}` })))
     tweens.set(j, list)
   }
-  const texts = plan.contrast === undefined ? [] : textColours(pairs, ctx)
+  const texts = plan.contrast === undefined ? [] : textColours(pairs, fromMarks, to.marks, plan.contrast.min, ctx)
   const rank = new Map(Array.map(entering, (j, k) => [j, k]))
   const rawS = plan.staggerMs
   const n = entering.length
@@ -379,7 +389,10 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
     })
     const kept = plan.contrast === undefined || texts.length === 0 ? marks : guard(
       marks,
-      new Map(Array.map(texts, ([id, x, y]) => [id, [[x, 1 - clamp01(p)], [y, clamp01(p)]] as const])),
+      new Map(Array.map(texts, ([id, x, y, floor]): readonly [string, Guarded] => [id, {
+        colours: [[x, 1 - clamp01(p)], [y, clamp01(p)]],
+        floor
+      }])),
       plan.contrast,
       ctx.tokens
     )

@@ -152,6 +152,18 @@ const fitClosed = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): Readonly
   return back.d < fwd.d ? rotated(reversed(b), back.k) : rotated(b, fwd.k)
 }
 
+/**
+ * Whether closed contours of as many points already fit as written: `cb` winds as `ca` does and fits it best from
+ * its own start, so blending them point by point turns nothing inside out. Open contours always do.
+ */
+export const fitsAsWritten = (ca: Scene.Contour, cb: Scene.Contour): boolean => {
+  if (!ca.closed || !cb.closed) return true
+  const [pa, pb] = [closedExplicitly(ca.points), closedExplicitly(cb.points)]
+  if (pa.length !== pb.length) return true
+  const fitted = fitClosed(pa, pb)
+  return fitted === pb
+}
+
 /** The squared distance of two open chains of as many points, on-curve points only, end to end. */
 const openDistance = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): number => {
   let d = 0

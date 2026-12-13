@@ -1,0 +1,508 @@
+/**
+ * The morph laws (spec 03 §4): what `@effect-diagram/morph` promises of any blend, spring and curve, each checked over
+ * cases drawn from a Schema.
+ *
+ * Blends: a mark blended with itself turned by any angle, a half turn too, keeps its area (`noCollapseLaw`); every
+ * mark of the union fades in and out with the weights and never pops (`unionContinuityLaw`); two star-shaped
+ * polygons morph through simple polygons only, whichever way round and from whichever corner each is written
+ * (`noBowTieLaw`); and a guarded text stays at its contrast against the fill under it all the way
+ * (`contrastNeverBelowLaw`).
+ *
+ * Springs and curves: stepping twice is stepping once by the sum (`stepSemigroupLaw`); a new target keeps the value
+ * and the velocity exactly (`retargetC1Law`); and a sprung curve starts at its spring's velocity and lands on 1
+ * (`curveStartVelocityLaw`).
+ *
+ * @stability unstable
+ * @since 1.0.0
+ */
+import * as Curve from "@effect-diagram/morph/Curve"
+import * as Morph from "@effect-diagram/morph/Morph"
+import * as Spring from "@effect-diagram/morph/Spring"
+import * as Transition from "@effect-diagram/morph/Transition"
+import * as Color from "@effect-diagram/scene/Color"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
+import { broken, check } from "../internal/testing/run.ts"
+import type { LawResult } from "./law.ts"
+import type { CheckOptions } from "./sceneLaws.ts"
+
+const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
+const count = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
+
+/** Equal to a billionth of their size. */
+const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * (1 + Math.abs(a) + Math.abs(b))
+
+/** One scene of `marks`, 400 by 300. */
+const sceneOf = (marks: ReadonlyArray<Scene.Mark>): Scene.Scene => ({ ...Scene.empty(400, 300), marks })
+
+const markOf = (scene: Scene.Scene, id: string): Scene.Mark | undefined => Array.findFirst(scene.marks, (m) => m.id === id).pipe(Option.getOrUndefined)
+
+// ---------------------------------------------------------------------------------------------------------------
+// noCollapse
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A map that keeps its handedness (a turn, a scale on each axis and a shear), and up to two more turns of it. */
+const Turned = /*#__PURE__*/ Schema.Struct({
+  phi: /*#__PURE__*/ within(-Math.PI, Math.PI),
+  sx: /*#__PURE__*/ within(0.25, 4),
+  sy: /*#__PURE__*/ within(0.25, 4),
+  shear: /*#__PURE__*/ within(-1, 1),
+  turns: /*#__PURE__*/ Schema.Tuple([/*#__PURE__*/ within(-Math.PI, Math.PI), /*#__PURE__*/ within(-Math.PI, Math.PI)]),
+  count: /*#__PURE__*/ count(1, 2),
+  weights: /*#__PURE__*/ Schema.Tuple([/*#__PURE__*/ within(0.01, 1), /*#__PURE__*/ within(0.01, 1), /*#__PURE__*/ within(0.01, 1)])
+})
+type Turned = typeof Turned.Type
+
+/** A half turn, the case a blend of each entry collapses to a point at its middle. */
+const halfTurn: Turned = { phi: 0.3, sx: 2, sy: 0.5, shear: 0.4, turns: [Math.PI, 0], count: 1, weights: [0.5, 0.5, 1] }
+
+const turn = (theta: number): Scene.Matrix => [Math.cos(theta), Math.sin(theta), -Math.sin(theta), Math.cos(theta), 0, 0]
+
+/** `a` after `b`: `a · b`. */
+const times = (a: Scene.Matrix, b: Scene.Matrix): Scene.Matrix => [
+  a[0] * b[0] + a[2] * b[1],
+  a[1] * b[0] + a[3] * b[1],
+  a[0] * b[2] + a[2] * b[3],
+  a[1] * b[2] + a[3] * b[3],
+  a[0] * b[4] + a[2] * b[5] + a[4],
+  a[1] * b[4] + a[3] * b[5] + a[5]
+]
+
+const det = (m: Scene.Matrix): number => m[0] * m[3] - m[1] * m[2]
+
+/**
+ * No collapse: a mark drawn through a map, blended with itself drawn through that map turned by any angles (a half
+ * turn too) at any weights, has the map's area: the blended map's determinant is the map's, to a billionth.
+ */
+export const noCollapseLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+  check("noCollapse", Arbitrary.schema(Turned), [halfTurn], (c) => {
+    const base = times(turn(c.phi), [c.sx, 0, c.shear * c.sx, c.sy, 30, -20])
+    const maps = [base, ...Array.map(Array.take(c.turns, c.count), (t) => times(turn(t), base))]
+    const weights = Array.take(c.weights, maps.length)
+    const box: Scene.Mark = { _tag: "Rect", id: "box", role: "node", x: -20, y: -10, width: 40, height: 20 }
+    const states = Array.map(maps, (transform) => sceneOf([{ ...box, transform }]))
+    const blended = markOf(Morph.blend(states, weights), "box")?.transform
+    const direct = Morph.blendTransforms(maps, weights)
+    const want = det(base)
+    if (blended === undefined) return broken(c, "the blended box has no map")
+    return close(det(blended), want) && close(det(direct), want)
+      ? Effect.void
+      : broken(c, `the area went from ${want} to ${det(blended)} (blendTransforms: ${det(direct)})`)
+  }, options)
+
+// ---------------------------------------------------------------------------------------------------------------
+// unionContinuity
+// ---------------------------------------------------------------------------------------------------------------
+
+const IDS = ["a", "b", "c", "d", "e", "f"] as const
+
+/** One state's marks: which of six ids it holds, where, and how opaque each is. */
+const Held = /*#__PURE__*/ Schema.Struct({
+  holds: /*#__PURE__*/ Schema.Tuple(Array.map(IDS, () => Schema.Boolean)),
+  x: /*#__PURE__*/ Schema.Tuple(Array.map(IDS, () => within(0, 300))),
+  opacity: /*#__PURE__*/ Schema.Tuple(Array.map(IDS, () => within(0, 1)))
+})
+type Held = typeof Held.Type
+
+/** Two to four states, weights for them, and a nudge of each weight. */
+const Union = /*#__PURE__*/ Schema.Struct({
+  states: /*#__PURE__*/ Schema.Tuple([Held, Held, Held, Held]),
+  count: /*#__PURE__*/ count(2, 4),
+  weights: /*#__PURE__*/ Schema.Tuple(Array.map([0, 1, 2, 3], () => within(0, 1))),
+  nudge: /*#__PURE__*/ Schema.Tuple(Array.map([0, 1, 2, 3], () => within(-0.01, 0.01)))
+})
+type Union = typeof Union.Type
+
+const held = (holds: ReadonlyArray<boolean>, opacity: number): Held => ({
+  holds: [holds[0] ?? false, holds[1] ?? false, holds[2] ?? false, holds[3] ?? false, holds[4] ?? false, holds[5] ?? false],
+  x: [10, 60, 110, 160, 210, 260],
+  opacity: [opacity, opacity, opacity, opacity, opacity, opacity]
+})
+
+/** A mark only one state holds, at no weight: it is there at no opacity, and fades in with the first nudge. */
+const unionExample: Union = {
+  states: [
+    held([true, true, false, false, false, false], 1),
+    held([false, true, true, false, false, false], 0.8),
+    held([false, false, true, true, false, false], 0.6),
+    held([true, false, false, false, true, true], 0.4)
+  ],
+  count: 3,
+  weights: [0.5, 0.5, 0, 0],
+  nudge: [0, -0.01, 0.01, 0]
+}
+
+const stateOf = (h: Held): Scene.Scene =>
+  sceneOf(Array.flatMap(IDS, (id, i): ReadonlyArray<Scene.Mark> =>
+    h.holds[i] === true
+      ? [{
+        _tag: "Rect",
+        id,
+        role: "node",
+        x: h.x[i] ?? 0,
+        y: 40,
+        width: 30,
+        height: 20,
+        paint: { fill: "#3366cc", opacity: h.opacity[i] ?? 1 }
+      }]
+      : []
+  ))
+
+/** Each id's opacity in a blend: none where the blend draws no mark of it. */
+const opacities = (scene: Scene.Scene): ReadonlyMap<string, number> =>
+  new Map(Array.map(scene.marks, (m) => [m.id, m.paint?.opacity ?? 1] as const))
+
+/** Weights scaled to sum to one. */
+const shares = (ws: ReadonlyArray<number>): ReadonlyArray<number> => {
+  const sum = Number.sumAll(ws)
+  return sum > 0 ? Array.map(ws, (w) => w / sum) : ws
+}
+
+/**
+ * Union continuity: two to four states holding any of six marks, blended at weights and at the weights nudged by up to
+ * 0.01 each, give every mark of the union an opacity no further apart than the weights moved (scaled to sum to one,
+ * L1), a mark a blend leaves out counted at 0: nothing pops in or out. A mark no weighted state holds is at 0.
+ */
+export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+  check("unionContinuity", Arbitrary.schema(Union), [unionExample], (u) => {
+    const states = Array.map(Array.take(u.states, u.count), stateOf)
+    const one = Array.take(u.weights, u.count)
+    const two = Array.map(one, (w, i) => Math.max(0, w + (u.nudge[i] ?? 0)))
+    if (Number.sumAll(one) <= 0.05 || Number.sumAll(two) <= 0.05) return Effect.void
+    const moved = Number.sumAll(Array.map(Array.zip(shares(one), shares(two)), ([p, q]) => Math.abs(p - q)))
+    const [a, b] = [opacities(Morph.blend(states, one)), opacities(Morph.blend(states, two))]
+    const jump = Array.findFirst(IDS, (id) => Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) > moved + 1e-9)
+    if (Option.isSome(jump)) {
+      const id = jump.value
+      return broken(u, `${id} went from opacity ${a.get(id) ?? 0} to ${b.get(id) ?? 0} for weights ${moved} apart`)
+    }
+    const unheld = Array.findFirst(IDS, (id, i) =>
+      !Array.some(Array.take(u.states, u.count), (h, k) => h.holds[i] === true && (one[k] ?? 0) > 0) &&
+      (a.get(id) ?? 0) > 1e-9)
+    return Option.match(unheld, {
+      onNone: () => Effect.void,
+      onSome: (id) => broken(u, `${id} is drawn at opacity ${a.get(id)} though no weighted state holds it`)
+    })
+  }, options)
+
+// ---------------------------------------------------------------------------------------------------------------
+// noBowTie
+// ---------------------------------------------------------------------------------------------------------------
+
+const radii = /*#__PURE__*/ Schema.Tuple(Array.map(Array.range(1, 12), () => within(0.8, 1)))
+const jitter = /*#__PURE__*/ Schema.Tuple(Array.map(Array.range(1, 12), () => within(-0.3, 0.3)))
+
+/** A star-shaped polygon about its centre: 3 to 12 corners, each at 0.8 to 1 of the radius, in order round it. */
+const Star = /*#__PURE__*/ Schema.Struct({
+  corners: /*#__PURE__*/ count(3, 12),
+  radii,
+  jitter,
+  start: /*#__PURE__*/ within(0, 2 * Math.PI),
+  shift: /*#__PURE__*/ count(0, 11),
+  reversed: Schema.Boolean
+})
+type Star = typeof Star.Type
+
+/** Two stars of radius 40 to 120 about centres up to 40 px apart. */
+const Stars = /*#__PURE__*/ Schema.Struct({
+  a: Star,
+  b: Star,
+  radius: /*#__PURE__*/ within(40, 120),
+  dx: /*#__PURE__*/ within(-40, 40),
+  dy: /*#__PURE__*/ within(-40, 40)
+})
+type Stars = typeof Stars.Type
+
+const plainStar = (corners: number, reversed: boolean, shift: number): Star => ({
+  corners,
+  radii: [1, 0.8, 1, 0.8, 1, 0.8, 1, 0.8, 1, 0.8, 1, 0.8],
+  jitter: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  start: 0.2,
+  shift,
+  reversed
+})
+
+/** A triangle into a twelve-cornered star written the other way round from another corner. */
+const starsExample: Stars = { a: plainStar(3, false, 0), b: plainStar(12, true, 5), radius: 80, dx: 10, dy: -5 }
+
+/** The star's corners, in the order it is written: from its `shift`th corner, backward when `reversed`. */
+const cornersOf = (s: Star, radius: number, cx: number, cy: number): ReadonlyArray<Scene.Point> => {
+  const n = s.corners
+  const round = Array.map(Array.range(0, n - 1), (i) => {
+    const angle = s.start + ((i + (s.jitter[i] ?? 0)) * 2 * Math.PI) / n
+    const r = radius * (s.radii[i] ?? 1)
+    return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) }
+  })
+  const k = s.shift % n
+  const turned = [...Array.drop(round, k), ...Array.take(round, k)]
+  return s.reversed ? Array.reverse(turned) : turned
+}
+
+const starMark = (points: ReadonlyArray<Scene.Point>): Scene.Mark => ({
+  _tag: "Path",
+  id: "star",
+  role: "node",
+  outline: Scene.polyline(points, { closed: true }),
+  paint: { fill: "#cc6633" }
+})
+
+/** A contour's corners: its start and each segment's end, the closing point dropped. */
+const cornersOfContour = (c: Scene.Contour): ReadonlyArray<Scene.Point> => {
+  const p = c.points
+  const all = Array.map(Array.range(0, Math.floor((p.length - 2) / 6)), (k) => ({ x: p[6 * k] ?? 0, y: p[6 * k + 1] ?? 0 }))
+  const [first, last] = [all[0], all[all.length - 1]]
+  return all.length > 1 && first !== undefined && last !== undefined && Math.hypot(first.x - last.x, first.y - last.y) < 1e-9
+    ? Array.dropRight(all, 1)
+    : all
+}
+
+const orient = (a: Scene.Point, b: Scene.Point, c: Scene.Point): number =>
+  (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+
+/** Whether two segments cross, each strictly through the other. */
+const cross = (a: Scene.Point, b: Scene.Point, c: Scene.Point, d: Scene.Point): boolean => {
+  const eps = 1e-9 * (1 + Math.abs(a.x) + Math.abs(a.y) + Math.abs(c.x) + Math.abs(c.y)) ** 2
+  const [o1, o2, o3, o4] = [orient(a, b, c), orient(a, b, d), orient(c, d, a), orient(c, d, b)]
+  return ((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps)) && ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps))
+}
+
+/** Two edges of a closed polygon that cross, when there are any: the polygon is not simple. */
+const selfCrossing = (ps: ReadonlyArray<Scene.Point>): Option.Option<readonly [number, number]> => {
+  const n = ps.length
+  // pattern-exception: PAT-04 every pair of edges that share no corner, the first that crosses.
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue
+      const [a, b, c, d] = [ps[i], ps[(i + 1) % n], ps[j], ps[(j + 1) % n]]
+      if (a !== undefined && b !== undefined && c !== undefined && d !== undefined && cross(a, b, c, d)) {
+        return Option.some([i, j] as const)
+      }
+    }
+  }
+  return Option.none()
+}
+
+const SAMPLES = 64
+
+/**
+ * No bow tie: two star-shaped polygons (3 to 12 corners each at 0.8 to 1 of a radius, either written backward and
+ * from any corner, about centres up to 40 px apart) morph through simple polygons only: at 64 shares of the way from
+ * 0 to 1, no two edges of the morph cross.
+ */
+export const noBowTieLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+  check("noBowTie", Arbitrary.schema(Stars), [starsExample], (s) => {
+    const from = sceneOf([starMark(cornersOf(s.a, s.radius, 200, 150))])
+    const to = sceneOf([starMark(cornersOf(s.b, s.radius, 200 + s.dx, 150 + s.dy))])
+    const bad = Array.findFirst(Array.range(0, SAMPLES - 1), (k) => {
+      const m = markOf(Morph.between(from, to, k / (SAMPLES - 1)), "star")
+      if (m === undefined || m._tag !== "Path") return true
+      return Array.some(m.outline.contours, (c) => Option.isSome(selfCrossing(cornersOfContour(c))))
+    })
+    return Option.match(bad, {
+      onNone: () => Effect.void,
+      onSome: (k) => broken(s, `the morph crosses itself ${k} of ${SAMPLES - 1} of the way`)
+    })
+  }, options)
+
+// ---------------------------------------------------------------------------------------------------------------
+// contrastNeverBelow
+// ---------------------------------------------------------------------------------------------------------------
+
+const byte = /*#__PURE__*/ count(0, 255)
+const Rgb = /*#__PURE__*/ Schema.Tuple([byte, byte, byte])
+
+/** Two states of a text on a card, each its own colours. */
+const Card = /*#__PURE__*/ Schema.Struct({ card: Rgb, text: Rgb })
+const Cards = /*#__PURE__*/ Schema.Struct({ from: Card, to: Card })
+type Cards = typeof Cards.Type
+
+/** Black text on white into white text on black: the grey between is where a plain blend reads worst. */
+const cardsExample: Cards = { from: { card: [255, 255, 255], text: [0, 0, 0] }, to: { card: [0, 0, 0], text: [255, 255, 255] } }
+
+const MIN = 4.5
+
+const hex = ([r, g, b]: readonly [number, number, number]): string =>
+  `#${Array.join(Array.map([r, g, b], (n) => n.toString(16).padStart(2, "0")), "")}`
+
+const ratioOf = (a: string, b: string): number => Option.getOrElse(Color.ratio(a, b), () => 1)
+
+/** The text's colour, or black or white (whichever reads better) when it stands under `MIN` on its card. */
+const legibleOn = (card: string, text: string): string =>
+  ratioOf(text, card) >= MIN ? text : ratioOf("#000000", card) >= ratioOf("#ffffff", card) ? "#000000" : "#ffffff"
+
+const cardScene = (c: typeof Card.Type): Scene.Scene => {
+  const card = hex(c.card)
+  return sceneOf([
+    { _tag: "Rect", id: "card", role: "node", x: 100, y: 100, width: 200, height: 80, paint: { fill: card } },
+    {
+      _tag: "Text",
+      id: "label",
+      role: "label",
+      x: 200,
+      y: 145,
+      lines: ["Hello"],
+      widths: [40],
+      font: { size: 14 },
+      anchor: "middle",
+      paint: { fill: legibleOn(card, hex(c.text)) }
+    }
+  ])
+}
+
+/** The text's contrast on its card in a scene: none when either is missing or has no colour. */
+const contrastIn = (scene: Scene.Scene): Option.Option<number> => {
+  const [card, label] = [markOf(scene, "card")?.paint?.fill, markOf(scene, "label")?.paint?.fill]
+  return card === undefined || label === undefined ? Option.none() : Color.ratio(label, card)
+}
+
+/**
+ * Contrast never below: a text on a card, each state's colours its own (the text at a WCAG contrast of at least 4.5
+ * on its card in both), blended with `contrast: { min: 4.5, policy: "hold" }` by `Morph.between` and by a
+ * `Transition`, stands at a contrast of at least 4.5 on the card at 64 shares of the way from 0 to 1.
+ */
+export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+  check("contrastNeverBelow", Arbitrary.schema(Cards), [cardsExample], (c) => {
+    const [from, to] = [cardScene(c.from), cardScene(c.to)]
+    const contrast = { min: MIN, policy: "hold" } as const
+    const tr = Transition.between(from, to, { duration: 1000, contrast, curve: "linear" })
+    const low = Array.findFirst(Array.range(0, SAMPLES - 1), (k) => {
+      const t = k / (SAMPLES - 1)
+      const scenes = [Morph.between(from, to, t, { contrast }), tr.sample(t * 1000)]
+      return Array.some(scenes, (s) => Option.getOrElse(contrastIn(s), () => 0) < MIN - 1e-9)
+    })
+    return Option.match(low, {
+      onNone: () => Effect.void,
+      onSome: (k) => {
+        const t = k / (SAMPLES - 1)
+        const shown = (s: Scene.Scene) => Option.getOrElse(contrastIn(s), () => 0)
+        return broken(
+          c,
+          `${k} of ${SAMPLES - 1} of the way the text stands at ${shown(Morph.between(from, to, t, { contrast }))} (blend), ${
+            shown(tr.sample(t * 1000))
+          } (transition)`
+        )
+      }
+    })
+  }, options)
+
+// ---------------------------------------------------------------------------------------------------------------
+// stepSemigroup, retargetC1
+// ---------------------------------------------------------------------------------------------------------------
+
+const coords = /*#__PURE__*/ Schema.Tuple([within(-1000, 1000), within(-1000, 1000), within(-1000, 1000)])
+const speeds = /*#__PURE__*/ Schema.Tuple([within(-5000, 5000), within(-5000, 5000), within(-5000, 5000)])
+
+/** A channel of one to three dimensions, a spring, two steps and a new target. */
+const Sprung = /*#__PURE__*/ Schema.Struct({
+  dims: /*#__PURE__*/ count(1, 3),
+  value: coords,
+  velocity: speeds,
+  target: coords,
+  next: coords,
+  frequency: /*#__PURE__*/ within(0.2, 10),
+  damping: /*#__PURE__*/ within(0.05, 3),
+  a: /*#__PURE__*/ within(0, 2000),
+  b: /*#__PURE__*/ within(0, 2000)
+})
+type Sprung = typeof Sprung.Type
+
+const sprungExample: Sprung = {
+  dims: 2,
+  value: [0, 100, 0],
+  velocity: [800, -300, 0],
+  target: [300, 0, 0],
+  next: [-50, 40, 0],
+  frequency: 2,
+  damping: 1,
+  a: 137,
+  b: 411
+}
+
+const channelOf = (s: Sprung): Spring.Channel =>
+  Spring.channel({
+    key: "law",
+    unit: "px",
+    config: { frequency: s.frequency, damping: s.damping },
+    value: Array.take(s.value, s.dims),
+    velocity: Array.take(s.velocity, s.dims),
+    target: Array.take(s.target, s.dims)
+  })
+
+/** How far two channels' values and velocities are apart, as a share of the larger: 0 for the same. */
+const apart = (p: Spring.Channel, q: Spring.Channel, scale: number): number =>
+  Math.max(
+    ...Array.map(Array.zip(p.value, q.value), ([x, y]) => Math.abs(x - y) / scale),
+    ...Array.map(Array.zip(p.velocity, q.velocity), ([x, y]) => Math.abs(x - y) / (scale * (1 + p.config.frequency * 2 * Math.PI)))
+  )
+
+const scaleOf = (s: Sprung): number =>
+  1 + Math.max(...Array.map([...s.value, ...s.target], Math.abs), ...Array.map(s.velocity, (v) => Math.abs(v) / 10))
+
+/**
+ * Steps make a semigroup: a channel of one to three dimensions on any spring (0.2 to 10 Hz, damping 0.05 to 3),
+ * stepped `a` ms and then `b`, is where and as fast as stepped `a + b` ms at once, to a billionth of its size: a
+ * spring that never snaps can be stepped at any frame rate.
+ */
+export const stepSemigroupLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+  check("stepSemigroup", Arbitrary.schema(Sprung), [sprungExample], (s) => {
+    const c = channelOf(s)
+    const [twice, once] = [Spring.step(Spring.step(c, s.a), s.b), Spring.step(c, s.a + s.b)]
+    const off = apart(twice, once, scaleOf(s))
+    return off <= 1e-9
+      ? Effect.void
+      : broken(s, `stepped twice it is at ${twice.value} moving ${twice.velocity}, once at ${once.value} moving ${once.velocity}`)
+  }, options)
+
+/**
+ * Retarget is C¹: a channel stepped any time and given a new target keeps its value and velocity exactly, and a step
+ * of 0 ms from there keeps them to a billionth: the pull changes, the motion does not jump.
+ */
+export const retargetC1Law = (options?: CheckOptions): Effect.Effect<LawResult> =>
+  check("retargetC1", Arbitrary.schema(Sprung), [sprungExample], (s) => {
+    const moving = Spring.step(channelOf(s), s.a)
+    const turned = Spring.retarget(moving, Array.take(s.next, s.dims))
+    const exact = Array.every(Array.zip(moving.value, turned.value), ([x, y]) => x === y) &&
+      Array.every(Array.zip(moving.velocity, turned.velocity), ([x, y]) => x === y)
+    if (!exact) return broken(s, `retarget moved it from ${moving.value} (${moving.velocity}) to ${turned.value} (${turned.velocity})`)
+    const still = Spring.step(turned, 0)
+    return apart(still, turned, scaleOf(s)) <= 1e-9
+      ? Effect.void
+      : broken(s, `a step of 0 ms after retarget moved it from ${turned.value} (${turned.velocity}) to ${still.value} (${still.velocity})`)
+  }, options)
+
+// ---------------------------------------------------------------------------------------------------------------
+// curveStartVelocity
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A spring curve over a motion of 200 to 800 ms. */
+const Start = /*#__PURE__*/ Schema.Struct({
+  frequency: /*#__PURE__*/ within(0.5, 4),
+  damping: /*#__PURE__*/ within(0.2, 1.2),
+  velocity: /*#__PURE__*/ within(-10, 10),
+  durationMs: /*#__PURE__*/ within(200, 800)
+})
+type Start = typeof Start.Type
+
+const startExample: Start = { frequency: 2, damping: 0.6, velocity: 4, durationMs: 400 }
+
+/** The slope at 0 of `f`, by the five-point one-sided rule: exact for a quartic, to `h⁴` beyond. */
+const slopeAt0 = (f: (x: number) => number, h: number): number =>
+  (-25 * f(0) + 48 * f(h) - 36 * f(2 * h) + 16 * f(3 * h) - 3 * f(4 * h)) / (12 * h)
+
+/**
+ * A sprung curve starts at its spring's velocity and lands on 1: over a motion of `T` s, `y'(0)` is `T · v0` to within
+ * 1e-9, and `y(1)` is exactly 1.
+ */
+export const curveStartVelocityLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+  check("curveStartVelocity", Arbitrary.schema(Start), [startExample], (s) => {
+    const curve = Curve.spring({ frequency: s.frequency, damping: s.damping, velocity: s.velocity })
+    const y = (x: number) => curve.sample(x, s.durationMs)
+    const [slope, want] = [slopeAt0(y, 2e-5), (s.durationMs / 1000) * s.velocity]
+    if (y(1) !== 1) return broken(s, `it lands on ${y(1)}, not 1`)
+    return Math.abs(slope - want) < 1e-9 ? Effect.void : broken(s, `it starts at a slope of ${slope}, not ${want}`)
+  }, options)

@@ -4,9 +4,14 @@
  * with its name and value centred, wrapped to its box, shrunk to the caption size and then cut. Each top-level
  * branch takes a categorical colour as a wash the look's text keeps 4.5:1 on; a class's own fill is drawn as given.
  * A node with no area (a value of 0, an empty section, a box under a pixel) and a name with no room are said
- * `omitted`, a name cut short `overflow`. One form: the chart fills its width (the model's, 640 when absent, never
- * wider than its room) and its height (400 when absent). Its cells tile the room by value, so it honours no layout
- * rule, `Nudge` included, and says each is `unhonored`.
+ * `omitted`, a name cut short `overflow`. The chart fills its width (the model's, 640 when absent, never wider than
+ * its room) and its height (400 when absent). Its cells tile the room by value, so it honours no layout rule, `Nudge`
+ * included, and says each is `unhonored`.
+ *
+ * Two layouts, as forms: `squarified` (the default) and `ordered`, asked for by name (`engine: "ordered"`, or
+ * `forms: ["ordered"]`): slice and dice in the model's order, each section one strip of its nodes along its longer
+ * side, each as long as its share. Squarified boxes are squarer; ordered ones keep their places when a node comes or
+ * goes (the rest only slide along their strip), which a story stepping through edits wants.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/treemap/format.ts), Copyright (c) 2026 kepano, MIT License; the
  * licence's text is in test/corpus/LICENSE-pele.
@@ -116,6 +121,36 @@ const squarify = (
   }
 }
 
+/**
+ * Slice and dice, in the model's order: one strip of boxes along the longer side of x, y, w, h, each as long as its
+ * share of `total`; half the gap on each side of a box, unless it would erase the box.
+ */
+const slice = (
+  boxes: ReadonlyArray<Box>,
+  total: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  gap: number
+) => {
+  const across = w >= h
+  const side = across ? w : h
+  let offset = 0
+  boxes.forEach((b, i) => {
+    const length = i === boxes.length - 1 ? side - offset : (b.value / total) * side
+    const [bx, by, bw, bh] = across ? [x + offset, y, length, h] : [x, y + offset, w, length]
+    const gx = Math.round(bx + bw - gap / 2) > Math.round(bx + gap / 2) ? gap / 2 : 0
+    const gy = Math.round(by + bh - gap / 2) > Math.round(by + gap / 2) ? gap / 2 : 0
+    const [x0, y0] = [Math.round(bx + gx), Math.round(by + gy)]
+    Object.assign(b, { x: x0, y: y0, w: Math.round(bx + bw - gx) - x0, h: Math.round(by + bh - gy) - y0 })
+    offset += length
+  })
+}
+
+/** The two layouts a treemap's forms name. */
+type Mode = "squarified" | "ordered"
+
 /** Each node's box, its nodes in order, its branch, its size: a section's is its nodes', a leaf's its value. */
 const grow = (model: Treemap) => {
   const kids = kidsOf(model.nodes)
@@ -152,13 +187,21 @@ export const describe = (model: Treemap): string => {
  * The boxes placed: the roots squarified into the chart, then each section's nodes into its box, under a header where
  * the box has room for one (`head`, 0 where it has not).
  */
-const placeAll = (roots: ReadonlyArray<Box>, W: number, H: number, gap: number, side: number): Array<Box> => {
+const placeAll = (
+  roots: ReadonlyArray<Box>,
+  W: number,
+  H: number,
+  gap: number,
+  side: number,
+  mode: Mode
+): Array<Box> => {
   const placed: Array<Box> = []
   const place = (list: ReadonlyArray<Box>, x: number, y: number, w: number, h: number) => {
-    const shown = Array.filter(list, (b) => b.value > 0).sort((a, b) => b.value - a.value)
+    const kept = Array.filter(list, (b) => b.value > 0)
+    const shown = mode === "ordered" ? kept : kept.sort((a, b) => b.value - a.value)
     const total = Number.sumAll(Array.map(shown, (b) => b.value))
     if (w > 0 && h > 0 && globalThis.Number.isFinite(total)) {
-      squarify(shown, total, x - gap / 2, y - gap / 2, w + gap, h + gap, gap)
+      ;(mode === "ordered" ? slice : squarify)(shown, total, x - gap / 2, y - gap / 2, w + gap, h + gap, gap)
     }
     for (const b of shown) {
       const [x0, y0] = [D.clamp(b.x, x, x + w), D.clamp(b.y, y, y + h)]
@@ -321,7 +364,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   const H = model.height ?? 400
   const crowd = Number.clamp(Math.log10((W * H) / Math.max(1, leaves) / 800), { minimum: 0, maximum: 1 })
   const [gap, side] = [Math.round(2 + 2 * crowd), Math.round(3 + 3 * crowd)]
-  const placed = placeAll(roots, W, H, gap, side)
+  const placed = placeAll(roots, W, H, gap, side, context.settings.engine === "ordered" ? "ordered" : "squarified")
   const [fmt, shows, tints] = [formatter(model.valueFormat ?? ","), model.showValues !== false, D.tinter(look)]
   const out: Out = { marks: [], problems: [], said: new Set(), measure, fonts: { body, small, bold }, side }
   const points: Record<string, Scene.Point> = {}
@@ -361,7 +404,13 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   }))
 }
 
-/** One form: the chart fills its width and height, laid out once. */
-export const forms: ReadonlyArray<Fit.Form<Treemap>> = [{ name: "squarified", settings: () => ({}), tight: false }]
+/**
+ * Two forms, each filling the width and height, laid out once: `squarified`, which always fits and so is drawn unless
+ * the author asks for `ordered` (slice and dice in the model's order) by its name or its engine's.
+ */
+export const forms: ReadonlyArray<Fit.Form<Treemap>> = [
+  { name: "squarified", settings: () => ({}), tight: false },
+  { name: "ordered", settings: () => ({ engine: "ordered" }), tight: false }
+]
 
 export const drawable: Diagram.Drawable<Treemap> = { name: "treemap", drawing, forms, engines: [], draws: ["weight"] }

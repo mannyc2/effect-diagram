@@ -3,6 +3,7 @@
  * bench/budgets.json `kits.k`.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Testing from "effect-diagram/testing"
 import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
@@ -42,5 +43,20 @@ describe("smallEditSmallMoveLaw", () => {
         const r = yield* DiagramLaws.smallEditSmallMoveLaw(d, d.guide.example, budgets.kits.k[kitOf(d.name)] ?? 0)
         expect(r, `${d.name}: ${r.message}`).toMatchObject({ ok: true })
       }
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("a treemap drawn ordered (slice and dice) keeps the model's order and holds the tree kit's k", () =>
+    Effect.gen(function*() {
+      const treemap = Option.getOrThrow(Array.findFirst(types, (d) => d.name === "treemap"))
+      const model = { nodes: [{ id: "a", value: 100 }, { id: "b", value: 300 }, { id: "c", value: 200 }] }
+      const { scene } = yield* Diagram.drawTotal(treemap, model, { layout: { forms: ["ordered"] } })
+      const xs = Array.map(["a", "b", "c"], (id) =>
+        Option.getOrThrow(Array.findFirst(scene.marks, (m) => m.part === `nodes/${id}` && m._tag === "Rect")))
+      expect(Array.map(xs, (m) => (m._tag === "Rect" ? m.x : 0))).toStrictEqual([...Array.map(xs, (m) => (m._tag === "Rect" ? m.x : 0))].sort((p, q) => p - q))
+      expect(scene.fit.form).toBe("ordered")
+      const r = yield* DiagramLaws.smallEditSmallMoveLaw(treemap, treemap.guide.example, budgets.kits.k["tree"] ?? 0, {
+        layout: { engine: "ordered" }
+      })
+      expect(r, r.message).toMatchObject({ ok: true })
     }).pipe(Effect.provide(Testing.fixedText())))
 })

@@ -463,11 +463,13 @@ const centres = (scene: Scene.Scene): ReadonlyMap<string, Scene.Point> => {
 export const displacement = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
-  edit: Edit<M>
+  edit: Edit<M>,
+  options?: { readonly layout?: Layout.Settings | undefined }
 ): Effect.Effect<number, never, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const before = (yield* Diagram.drawTotal(diagram, model)).scene
-    const after = (yield* Diagram.drawTotal(diagram, edit.model, { previous: before })).scene
+    const layout = options?.layout
+    const before = (yield* Diagram.drawTotal(diagram, model, { layout })).scene
+    const after = (yield* Diagram.drawTotal(diagram, edit.model, { layout, previous: before })).scene
     const [was, now] = [centres(before), centres(after)]
     const moved = Array.filterMap(Array.fromIterable(was), ([part, p]) => {
       const q = now.get(part)
@@ -480,22 +482,25 @@ export const displacement = <M, E>(
 /**
  * Adding or removing one node moves the nodes left alone by a normalized mean displacement (`displacement`) of at
  * most `k`, the kit's bound; and the model drawn again from its own drawing doesn't move at all (`nearStill`'s
- * fixpoint). A model with no one-node edit (`nodeEdits` finds none) holds it trivially.
+ * fixpoint). A model with no one-node edit (`nodeEdits` finds none) holds it trivially. `layout` draws every
+ * drawing under a layout layer (a treemap's `engine: "ordered"`).
  */
 export const smallEditSmallMoveLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
-  k: number
+  k: number,
+  options?: { readonly layout?: Layout.Settings | undefined }
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const law = "smallEditSmallMove"
-    const { scene } = yield* Diagram.drawTotal(diagram, model)
-    const again = (yield* Diagram.drawTotal(diagram, model, { previous: scene })).scene
+    const layout = options?.layout
+    const { scene } = yield* Diagram.drawTotal(diagram, model, { layout })
+    const again = (yield* Diagram.drawTotal(diagram, model, { layout, previous: scene })).scene
     const checks: Array<readonly [string, boolean]> = [
       ["the model drawn again from its own drawing is the same drawing", Patch.same(again, scene)]
     ]
     for (const edit of nodeEdits(diagram, model)) {
-      const d = yield* displacement(diagram, model, edit)
+      const d = yield* displacement(diagram, model, edit, options)
       checks.push([`with ${edit.part} ${edit.name}, the other nodes moved ${d.toFixed(3)} > k = ${k}`, d <= k])
     }
     return first(law, checks)

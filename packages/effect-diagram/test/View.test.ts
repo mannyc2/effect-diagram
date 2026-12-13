@@ -8,6 +8,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Film from "effect-diagram/Film"
 import * as Motion from "effect-diagram/Motion"
+import * as Camera from "effect-diagram/Camera"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
@@ -334,7 +335,7 @@ describe("placing and standing", () => {
     const prop: Scene.Scene = { ...Scene.empty(40, 40), points: { grip: { x: 10, y: 30 } } }
     const at = { x: 500, y: 200, rotate: 90, scale: 2 }
     const placement = Scene.placementOf(prop, { at, by: "grip" })
-    const grip = Scene.toSpace(placement, { x: 10, y: 30 })
+    const grip = Camera.toSpace(placement, { x: 10, y: 30 })
     expect(grip.x).toBeCloseTo(500, 9)
     expect(grip.y).toBeCloseTo(200, 9)
     const m = Scene.matrixOf(placement)

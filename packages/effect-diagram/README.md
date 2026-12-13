@@ -52,7 +52,8 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | `effect-diagram/Diagram`       | a type as its model Schema with members: `make`, `check`, `problems`, `salvage`, `draw`, `responsive`, `atWidths`, `toJsonSchema` |
 | `effect-diagram/Scene`         | what every type draws to: a flat list of marks with ids, roles and part keys, groups that move as one, a camera                   |
-| `effect-diagram/Frame`         | fixed frames for video and posts: reel, video, square and og sizes, and the safe box text stays in                                |
+| `effect-diagram/Viewport` | the page a scene is shown on: vertical, landscape, square, slide and og sizes, how it fits, its backdrop and the safe box text stays in |
+| `effect-diagram/Camera` | how one space shows in another: a view's centre, zoom and turn, zoom about the pointer, fit a box, fly between views; where a drawing is placed |
 | `effect-diagram/Svg`           | SVG from a scene, the look's palette as CSS custom properties                                                                     |
 | `effect-diagram/Png`           | PNG from a scene through a `Rasterizer`: `layerWasm`, `layerWasmPool` (on workers), `layerNative`; sessions for video             |
 | `effect-diagram/Frames`        | a timeline's frames as raw RGBA or PNG: pictures, faces and grain set up once, layers drawn once and pasted                       |

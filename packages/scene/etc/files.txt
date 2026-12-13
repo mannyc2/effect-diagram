@@ -1,5 +1,7 @@
 LICENSE
 README.md
+dist/Camera.d.ts
+dist/Camera.js
 dist/Color.d.ts
 dist/Color.js
 dist/Look.d.ts

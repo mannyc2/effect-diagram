@@ -24,6 +24,11 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./Camera": {
+      "@effect-diagram/source": "./src/Camera.ts",
+      "types": "./dist/Camera.d.ts",
+      "default": "./dist/Camera.js"
+    },
     "./Color": {
       "@effect-diagram/source": "./src/Color.ts",
       "types": "./dist/Color.d.ts",

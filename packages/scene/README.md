@@ -17,6 +17,7 @@ bun add @effect-diagram/scene@beta effect
 
 ## Entries
 
+- `@effect-diagram/scene/Camera`
 - `@effect-diagram/scene/Color`
 - `@effect-diagram/scene/Look`
 - `@effect-diagram/scene/Scene`

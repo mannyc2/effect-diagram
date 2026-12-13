@@ -3,7 +3,7 @@
  * numbers, the ones a pose sets. The build's are held to the ranges the kit's rows give them. A pose's are any finite
  * numbers: a spring rings past where the kit's sliders stopped, and a blend that left its Schema would be stepped, so
  * each says the kit's range in its description and checks none (the drawing draws each as far as it has a picture).
- * Angles are in degrees, as the library's are (`Scene.Placement`, `Mix.angle`), where the kit's were in radians; a
+ * Angles are in degrees, as the library's are (`Camera.Placement`, `Mix.angle`), where the kit's were in radians; a
  * range is the kit's, turned into degrees. A number a pose adds to rather than replaces is annotated `Pose.additive`,
  * and an angle `Mix.angle`, so it blends the short way round. The two codecs read the kit's own form, the flat records
  * of dotted keys in radians that the hero-v3 track holds (`figure.build`, and each frame's `pose`).

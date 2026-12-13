@@ -240,6 +240,11 @@
       "types": "./dist/Types.d.ts",
       "default": "./dist/Types.js"
     },
+    "./Units": {
+      "@effect-diagram/source": "./src/Units.ts",
+      "types": "./dist/Units.d.ts",
+      "default": "./dist/Units.js"
+    },
     "./View": {
       "@effect-diagram/source": "./src/View.ts",
       "types": "./dist/View.d.ts",

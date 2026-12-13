@@ -6,6 +6,7 @@
  * to settle, `paced` its distance over a speed) and name moments inside it (an arc's top). The public `Mix` re-exports
  * these.
  */
+import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -361,7 +362,7 @@ export interface PaceOptions<S> {
 }
 
 const millisOf = (input: Duration.Input | undefined, otherwise: number): number =>
-  input === undefined ? otherwise : Duration.toMillis(Duration.fromInputUnsafe(input))
+  input === undefined ? otherwise : Units.millisUnsafe(input)
 
 /**
  * A join that takes longer the farther it goes: `base`, and a second more for every `speed` of distance, held between

@@ -32,10 +32,12 @@
  */
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -100,7 +102,8 @@ export const lerp: (a: number, b: number, t: number) => number = Curves.lerp
  * and 1 at 1, and between them past either end when the curve overshoots or pulls back. A spring given in Hz runs
  * over `duration` ms (1000 unless given). Plain.
  */
-export const curve = (c?: Curve, duration?: number): (x: number) => number => Curves.curveOf(c, duration ?? 1000)
+export const curve = (c?: Curve, duration?: Duration.Input): (x: number) => number =>
+  Curves.curveOf(c, duration === undefined ? 1000 : Units.millisUnsafe(duration))
 
 export const between: (from: Scene.Scene, to: Scene.Scene, options?: TransitionOptions) => Transition = Tweens.between
 
@@ -368,19 +371,32 @@ export interface FramesOptions {
   readonly paced?: boolean | undefined
 }
 
+/** A reduced form's fade: a `Duration.Input`, parsed once here (`Units.millisUnsafe`), milliseconds inside. */
+type Fade = { readonly fade?: Duration.Input | undefined }
+
+const fadeMs = (options: Fade | undefined): { readonly fade?: number | undefined } | undefined =>
+  options?.fade === undefined ? undefined : { fade: Units.millisUnsafe(options.fade) }
+
 /**
  * The same motion for readers who ask for less (R-CHAR-36): end states unchanged; movement, large scaling and
- * camera moves become cuts or cross-fades of `fade` ms (default 150); opacity and colour changes stay; overlays
+ * camera moves become cuts or cross-fades of `fade` (a `Duration.Input`; a number is ms; default 150 ms); opacity and colour changes stay; overlays
  * play their `reduced` form. Apply it when the platform asks (the presenter reads the preference), or force it
  * either way. A page that reduces only transitions takes `reducedTransition`, which brings no timeline's builder.
  */
 export const reduced: {
-  (options?: { readonly fade?: number | undefined }): <A extends Transition | Timeline>(
+  (options?: { readonly fade?: Duration.Input | undefined }): <A extends Transition | Timeline>(
     self: A
   ) => A extends Timeline ? Timeline : Transition
-  (transition: Transition, options?: { readonly fade?: number | undefined }): Transition
-  (timeline: Timeline, options?: { readonly fade?: number | undefined }): Timeline
-} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), Timelines.reduced)
+  (transition: Transition, options?: { readonly fade?: Duration.Input | undefined }): Transition
+  (timeline: Timeline, options?: { readonly fade?: Duration.Input | undefined }): Timeline
+} = /*#__PURE__*/ dual(
+  (args) => isSeekable(args[0]),
+  (self: Transition | Timeline, options?: Fade) => {
+    const fade = fadeMs(options)
+    // One call per overload of `Timelines.reduced`: a union matches neither.
+    return isTimeline(self) ? Timelines.reduced(self, fade) : Timelines.reduced(self, fade)
+  }
+)
 
 /**
  * A transition in its reduced form, as `reduced` gives it (R-CHAR-36): the same ends and length, the marks that stay
@@ -390,9 +406,12 @@ export const reduced: {
  * @stability unstable
  */
 export const reducedTransition: {
-  (options?: { readonly fade?: number | undefined }): (self: Transition) => Transition
-  (self: Transition, options?: { readonly fade?: number | undefined }): Transition
-} = /*#__PURE__*/ dual((args) => isTransition(args[0]), Tweens.reducedTransition)
+  (options?: { readonly fade?: Duration.Input | undefined }): (self: Transition) => Transition
+  (self: Transition, options?: { readonly fade?: Duration.Input | undefined }): Transition
+} = /*#__PURE__*/ dual(
+  (args) => isTransition(args[0]),
+  (self: Transition, options?: Fade) => Tweens.reducedTransition(self, fadeMs(options))
+)
 
 /**
  * Whether a value is a timeline: its steps, its duration in ms and the scene at a time (`at`). Total: any value may be

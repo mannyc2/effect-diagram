@@ -347,7 +347,7 @@ interface Cue extends Contact {
 type Curve = Look.Curve;
 
 // @public
-const curve: (c?: Curve, duration?: number) => (x: number) => number;
+const curve: (c?: Curve, duration?: Duration.Input) => (x: number) => number;
 
 // @public
 const decode_2: typeof Scripts.decode;
@@ -1349,23 +1349,23 @@ const recorder: typeof Fakes.recorder;
 // @public
 const reduced: {
     (options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): <A extends Transition | Timeline>(self: A) => A extends Timeline ? Timeline : Transition;
     (transition: Transition, options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): Transition;
     (timeline: Timeline, options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): Timeline;
 };
 
 // @public
 const reducedTransition: {
     (options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): (self: Transition) => Transition;
     (self: Transition, options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): Transition;
 };
 

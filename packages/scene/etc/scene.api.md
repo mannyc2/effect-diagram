@@ -6,15 +6,20 @@
 
 import type * as Combiner from 'effect/Combiner';
 import * as Context from 'effect/Context';
+import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Newtype from 'effect/Newtype';
+import type * as Optic from 'effect/Optic';
 import * as Option_2 from 'effect/Option';
 import * as Part from '@effect-diagram/doc/Part';
 import type * as Patch from '@effect-diagram/doc/Patch';
 import * as Problem from '@effect-diagram/doc/Problem';
 import * as Reducer from 'effect/Reducer';
+import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 import * as TextModule from '@effect-diagram/text/Text';
+import { YieldableError } from 'effect/Cause';
 
 // @public
 const affects: (before: Look_3, after: Look_3) => "layout" | "redraw" | "paint" | "none";
@@ -194,6 +199,9 @@ const distance_2: {
     (at: Point): (mark: Mark) => number;
     (mark: Mark, at: Point): number;
 };
+
+// @public
+type DurationKind = "clip" | "offset" | "loop";
 
 // @public
 type EffectDef = Shadow | Sticker | Glow | Blur | Grain;
@@ -387,6 +395,13 @@ const groupBounds: {
 };
 
 // @public
+interface GroupId extends Newtype.Newtype<"effect-diagram/GroupId", string> {
+}
+
+// @public
+const GroupId: Optic.Iso<GroupId, string>;
+
+// @public
 const hex: (r: number, g: number, b: number) => string;
 
 // @public
@@ -435,6 +450,12 @@ interface Image_2 extends Base {
 
 // @public
 type ImageFit = "cover" | "contain" | "fill";
+
+// @public
+class InvalidDuration extends /*#__PURE__*/ InvalidDuration_base {
+    // (undocumented)
+    get message(): string;
+}
 
 // @public
 const isLook: (u: unknown) => u is Look_3;
@@ -574,6 +595,13 @@ const MarkerDef: Schema.Struct<{
 type MarkerDef = typeof MarkerDef.Type;
 
 // @public
+interface MarkId extends Newtype.Newtype<"effect-diagram/MarkId", string> {
+}
+
+// @public
+const MarkId: Optic.Iso<MarkId, string>;
+
+// @public
 type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
 
 // @public
@@ -637,6 +665,12 @@ interface Metrics {
 }
 
 // @public
+const millis: (input: Duration.Input, kind?: DurationKind) => Result.Result<number, InvalidDuration>;
+
+// @public
+const millisUnsafe: (input: Duration.Input, kind?: DurationKind) => number;
+
+// @public
 const mixMatrix_2: (from: Matrix, to: Matrix, t: number) => Matrix;
 
 // @public
@@ -660,6 +694,13 @@ const move: {
     (by: Point): (mark: Mark) => Mark;
     (mark: Mark, by: Point): Mark;
 };
+
+// @public
+interface Ms extends Newtype.Newtype<"effect-diagram/Ms", number> {
+}
+
+// @public
+const Ms: Optic.Iso<Ms, number>;
 
 // @public
 const names: () => ReadonlyArray<string>;
@@ -1242,6 +1283,13 @@ type Scheme = "light" | "dark" | "attribute" | "auto";
 const schemesOf: (look: Look_3) => ReadonlyArray<readonly ["light" | "dark", Palette]>;
 
 // @public
+interface ScreenPx extends Newtype.Newtype<"effect-diagram/ScreenPx", number> {
+}
+
+// @public
+const ScreenPx: Optic.Iso<ScreenPx, number>;
+
+// @public
 interface Shadow {
     readonly blur: number;
     // (undocumented)
@@ -1403,6 +1451,16 @@ interface Text_2 extends Base {
 }
 
 // @public
+interface Tick extends Newtype.Newtype<"effect-diagram/Tick", number> {
+}
+
+// @public
+const Tick: Optic.Iso<Tick, number>;
+
+// @public
+const ticksToMs: (ticks: Tick, fps: number) => Ms;
+
+// @public
 const tint: {
     (css: string): (look: Look_3) => {
         readonly swatch: Scene_3.Swatch;
@@ -1415,12 +1473,18 @@ const tint: {
 };
 
 // @public
+const toScreen: (length: WorldPx, zoom: number) => ScreenPx;
+
+// @public
 const toSpace: {
     (point: Point): (placement: Placement) => Point;
     (outline: Outline): (placement: Placement) => Outline;
     (placement: Placement, point: Point): Point;
     (placement: Placement, outline: Outline): Outline;
 };
+
+// @public
+const toWorld: (length: ScreenPx, zoom: number) => WorldPx;
 
 // @public
 const translate: {
@@ -1459,6 +1523,28 @@ interface TypeStep {
 // @public
 const unhonored_2: (styles: Rules.Resolved, type: string, draws: ReadonlyArray<keyof Style>, own: ReadonlyArray<readonly [rule: Rule, at: string]>, scoped?: ReadonlyArray<Rule>, marks?: ReadonlyArray<Scene_3.Mark>) => Array<Problem.Problem>;
 
+declare namespace Units {
+    export {
+        ScreenPx,
+        WorldPx,
+        Ms,
+        Tick,
+        MarkId,
+        GroupId,
+        value,
+        toScreen,
+        toWorld,
+        ticksToMs,
+        DurationKind,
+        InvalidDuration,
+        millis,
+        millisUnsafe
+    }
+}
+
+// @public
+const value: <N extends Newtype.Newtype.Any>(newtype: N) => Newtype.Newtype.Carrier<N>;
+
 // @public
 const video: Frame_2;
 
@@ -1476,6 +1562,13 @@ const withOverride: {
     (override: Override): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
     <A, E, R>(self: Effect.Effect<A, E, R>, override: Override): Effect.Effect<A, E, R>;
 };
+
+// @public
+interface WorldPx extends Newtype.Newtype<"effect-diagram/WorldPx", number> {
+}
+
+// @public
+const WorldPx: Optic.Iso<WorldPx, number>;
 
 // @public
 const worldTransform: {

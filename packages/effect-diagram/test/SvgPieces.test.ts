@@ -93,7 +93,7 @@ describe("the SVG writer's pieces", () => {
     const scene = sceneOf([lifted, inGroup], { groups: [{ id: "g", effect: "lift", blend: "multiply" }] })
     const out = written(scene)
 
-    const filter = Svg.markFilter(lifted, scene.defs)
+    const filter = Option.getOrUndefined(Svg.markFilter(lifted, scene.defs))
     expect(filter?.tag).toBe("filter")
     expect(out).toContain(Svg.writeNode(filter!, literal))
     const group = Option.getOrUndefined(
@@ -102,16 +102,16 @@ describe("the SVG writer's pieces", () => {
         (n): n is Extract<Scene.Nested, { readonly _tag: "Group" }> => n._tag === "Group"
       )
     )
-    const shadow = Svg.groupFilter(group!, scene.defs)
+    const shadow = Option.getOrUndefined(Svg.groupFilter(group!, scene.defs))
     expect(shadow?.tag).toBe("filter")
     expect(out).toContain(Svg.writeNode(shadow!, literal))
     expect(out).toContain(Svg.writeNode(Svg.fillNode(defs.fills!["sky"]!), literal))
     expect(out).toContain(Svg.writeNode(Svg.clipNode(clip), literal))
 
-    expect(Svg.markFilter(inGroup, scene.defs)).toBeUndefined()
-    expect(Svg.markFilter(lifted, undefined)).toBeUndefined()
+    expect(Svg.markFilter(inGroup, scene.defs)).toStrictEqual(Option.none())
+    expect(Svg.markFilter(lifted, undefined)).toStrictEqual(Option.none())
     expect(Svg.groupFilter({ _tag: "Group", id: "g", blend: "multiply", children: group!.children }, scene.defs))
-      .toBeUndefined()
+      .toStrictEqual(Option.none())
     expect([Svg.styledMark(lifted), Svg.styledMark(inGroup)]).toStrictEqual([true, false])
     expect(Svg.styledMark(rect("c", { blend: "multiply" }))).toBe(true)
     expect(Svg.styledMark(rect("d", { blend: "normal" }))).toBe(false)
@@ -134,9 +134,12 @@ describe("the SVG writer's pieces", () => {
 
     expect(Svg.safeText("a\u0000b\uD800c")).toBe("abc")
     expect(Svg.safeText(`<a & "b">`)).toBe(`<a & "b">`)
-    expect(Svg.safeHref(" https://example.com/x ")).toBe("https://example.com/x")
-    expect(Svg.safeHref("mailto:a@example.com")).toBe("mailto:a@example.com")
-    expect([Svg.safeHref("javascript:alert(1)"), Svg.safeHref("//evil.example")]).toStrictEqual([undefined, undefined])
+    expect(Svg.safeHref(" https://example.com/x ")).toStrictEqual(Option.some("https://example.com/x"))
+    expect(Svg.safeHref("mailto:a@example.com")).toStrictEqual(Option.some("mailto:a@example.com"))
+    expect([Svg.safeHref("javascript:alert(1)"), Svg.safeHref("//evil.example")]).toStrictEqual([
+      Option.none(),
+      Option.none()
+    ])
     expect(Array.map(["#fff", "rgb(1, 2, 3)", "url(#x)", "red;x", "rgb(1, 2"], Svg.safeCssValue)).toStrictEqual([
       true,
       true,

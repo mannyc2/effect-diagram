@@ -12,15 +12,30 @@
  * @stability unstable
  * @since 1.0.0
  */
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Option from "effect/Option"
+import { mimeOf as mimeOfBytes, sizeOf as sizeOfBytes } from "./internal/render/assets.ts"
+import type { Mime } from "./internal/render/assets.ts"
+
 export { layerFiles } from "./internal/render/assetFiles.ts"
 export {
   AssetError,
   Assets,
   findAll,
   layerMemory,
-  mimeOf,
   pictures,
-  resolveAll,
-  sizeOf
+  resolveAll
 } from "./internal/render/assets.ts"
-export type { Found, Mime, Resolved, Size } from "./internal/render/assets.ts"
+export type { Found, Mime, Resolved } from "./internal/render/assets.ts"
+
+/**
+ * A picture's kind from its signature (PNG, JPEG, WebP, GIF, AVIF); none for anything else, SVG included.
+ * @stability unstable
+ */
+export const mimeOf = (bytes: Uint8Array): Option.Option<Mime> => Option.fromUndefinedOr(mimeOfBytes(bytes))
+
+/**
+ * A picture's own size in pixels, from its header; none when the header does not read.
+ * @stability unstable
+ */
+export const sizeOf = (bytes: Uint8Array): Option.Option<Scene.Size> => Option.fromUndefinedOr(sizeOfBytes(bytes))

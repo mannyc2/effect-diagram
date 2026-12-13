@@ -36,6 +36,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Assets from "./Assets.ts"
 import * as Layers from "./internal/render/layers.ts"
+import { sizeOf } from "./internal/render/assets.ts"
 import { stored } from "./internal/render/png.ts"
 import { pictureAt } from "./internal/render/resvg.ts"
 import { effectsOf, noiseTile } from "./internal/scene/svgDefs.ts"
@@ -201,8 +202,8 @@ const shrink = (
   draw: Draw,
   scale: number,
   bytes: Uint8Array,
-  from: Assets.Size,
-  to: Assets.Size
+  from: Scene.Size,
+  to: Scene.Size
 ): Effect.Effect<Uint8Array, Png.PngError> =>
   Effect.gen(function*() {
     let [now, size] = [bytes, from]
@@ -219,7 +220,7 @@ const drawn = (
   draw: Draw,
   scale: number,
   bytes: Uint8Array,
-  size: Assets.Size
+  size: Scene.Size
 ): Effect.Effect<Uint8Array, Png.PngError> => {
   const [w, h] = [size.width / scale, size.height / scale]
   return draw(
@@ -240,7 +241,7 @@ const picturesFor = (draw: Draw, scale: number, wanted: Needs["pictures"], concu
   Effect.gen(function*() {
     const found = yield* Assets.resolveAll([...wanted.keys()])
     const kept = yield* Effect.forEach(found, ([href, picture]) => {
-      const [own, most] = [Assets.sizeOf(picture.bytes), wanted.get(href)]
+      const [own, most] = [sizeOf(picture.bytes), wanted.get(href)]
       if (own === undefined || most === undefined || !(own.width > 0 && own.height > 0)) {
         return Effect.succeed(entry(href, picture.bytes))
       }
@@ -293,7 +294,7 @@ const oneByOne = (r: Rasterizer, scale: number): Png.Session => ({
   concurrency: 1,
   render: (svg, images) =>
     Effect.map(r.rasterize(svg, { scale, ...(images !== undefined && { images }) }), (data) => {
-      const size = Assets.sizeOf(data)
+      const size = sizeOf(data)
       return { data, width: size?.width ?? 0, height: size?.height ?? 0 }
     })
 })

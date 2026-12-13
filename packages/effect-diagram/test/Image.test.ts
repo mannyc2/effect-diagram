@@ -264,10 +264,15 @@ describe("Motion", () => {
 describe("Assets", () => {
   it("names a picture's kind and reads its size from its header", () => {
     const kinds = ["png", "gif", "jpeg", "webp", "webp-lossless", "webp-lossy", "avif"] as const
-    expect(Array.map(kinds, (k) => [Assets.mimeOf(header(k, 300, 150)), Assets.sizeOf(header(k, 300, 150))])).toEqual(
+    expect(Array.map(kinds, (k) => [
+        Option.getOrUndefined(Assets.mimeOf(header(k, 300, 150))),
+        Option.getOrUndefined(Assets.sizeOf(header(k, 300, 150)))
+      ])).toEqual(
       Array.map(kinds, (k) => [`image/${String.replace(k, /-.*/, "")}`, { width: 300, height: 150 }])
     )
-    expect(Assets.mimeOf(new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg"/>`))).toBeUndefined()
+    expect(Assets.mimeOf(new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg"/>`))).toStrictEqual(
+      Option.none()
+    )
   })
 
   it.effect("serves pictures from memory, data URLs decoded, and refuses what is not one", () =>
@@ -305,7 +310,7 @@ describe("Assets", () => {
       yield* Effect.gen(function*() {
         const assets = yield* Assets.Assets
         const size = (href: string) =>
-          Effect.match(assets.probe(href), { onFailure: (e): Assets.Size | string => e.reason, onSuccess: (s) => s })
+          Effect.match(assets.probe(href), { onFailure: (e): Scene.Size | string => e.reason, onSuccess: (s) => s })
         expect(yield* size("asset:art/a%20cat.png")).toEqual({ width: 30, height: 20 })
         expect(yield* size("art/a%20cat.png?v=2")).toEqual({ width: 30, height: 20 })
         expect(yield* size(`../${path.basename(dir)}-secret.png`)).toContain("it leaves the assets folder")

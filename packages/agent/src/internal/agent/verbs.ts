@@ -171,7 +171,7 @@ const settled = (found: Assets.Found): Assets.Assets["Service"] => {
     probe: (href) =>
       Effect.flatMap(resolve(href), (r) =>
         Effect.mapError(
-          Effect.fromOption(Option.fromUndefinedOr(Assets.sizeOf(r.bytes))),
+          Effect.fromOption(Assets.sizeOf(r.bytes)),
           () => new Assets.AssetError({ href, reason: "its size does not read" })
         ))
   })

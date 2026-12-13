@@ -36,10 +36,7 @@ export interface Resolved {
 }
 
 /** A picture's own size, in pixels. */
-export interface Size {
-  readonly width: number
-  readonly height: number
-}
+type Size = Scene.Size
 
 /** Pictures by address: their bytes, and their size from their header. */
 export class Assets extends /*#__PURE__*/ Context.Service<Assets, {

@@ -95,7 +95,8 @@ const mcpBase = (options: McpOptions | undefined) => {
     moves: McpServer.toolkit(Toolkit.make(toolkit.tools.moves)),
     cast: McpServer.toolkit(Toolkit.make(toolkit.tools.cast)),
     film_plan: McpServer.toolkit(Toolkit.make(toolkit.tools.film_plan)),
-    film_sheet: McpServer.toolkit(Toolkit.make(toolkit.tools.film_sheet), { content: { film_sheet: sheetContent } })
+    film_sheet: McpServer.toolkit(Toolkit.make(toolkit.tools.film_sheet), { content: { film_sheet: sheetContent } }),
+    animate: McpServer.toolkit(Toolkit.make(toolkit.tools.animate))
   }
   const chosen = Array.map(options?.verbs ?? VERBS, (v) => one[v])
   return {

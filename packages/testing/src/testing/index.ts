@@ -114,7 +114,8 @@ export * as RenderLaws from "./renderLaws.ts"
 
 /**
  * `EcosystemLaws`: what the opt-in integrations promise, with no network, model provider or platform: `Assets.layerHttp`
- * refusing what it must (`assetsHttpSecurityLaw`), an AG-UI run's events in order (`agUiStreamProtocolLaw`), and a
- * live theme reaching a running board (`hotReloadServiceLaw`).
+ * refusing what it must (`assetsHttpSecurityLaw`), an AG-UI run's events in order (`agUiStreamProtocolLaw`), a live
+ * theme reaching a running board (`hotReloadServiceLaw`), and a video's frames the same whichever encoder takes them
+ * (`encoderSwapLaw`).
  */
 export * as EcosystemLaws from "./ecosystemLaws.ts"

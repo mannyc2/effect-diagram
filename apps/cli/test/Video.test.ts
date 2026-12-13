@@ -12,7 +12,7 @@ import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Stream from "effect/Stream"
-import { layerFfmpeg } from "../src/video.ts"
+import { layerFfmpeg, layerFfmpegAt, layerFfmpegFirst } from "../src/video.ts"
 
 const platform = BunChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(BunFileSystem.layer, BunPath.layer)))
 /** Whether ffmpeg runs here: the tests that need it pass without a word where it does not. */
@@ -66,5 +66,26 @@ layer(Layer.provideMerge(layerFfmpeg, platform))("Video.layerFfmpeg", (it) => {
       )
       expect(err._tag).toBe("VideoError")
       expect(err._tag === "VideoError" ? err.reason : "").toContain("frame 0")
+    }).pipe(Effect.scoped))
+
+  it.effect("a missing ffmpeg says so; ffmpeg tried in turn falls back to the next (an ExecutionPlan)", () =>
+    Effect.gen(function*() {
+      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-video-" })
+      const options = { format: "mp4", fps: 30, width: 64, height: 48 } as const
+      const missing = yield* Effect.flip(
+        frames(3, 64, 48, { count: 0 }).pipe(
+          Video.encode({ ...options, out: path.join(dir, "c.mp4") }),
+          Effect.provide(layerFfmpegAt("/no/such/ffmpeg"))
+        )
+      )
+      expect(missing._tag === "VideoError" ? missing.reason : "").toContain("/no/such/ffmpeg is not there")
+      if (!(yield* hasFfmpeg)) return
+      const released = { count: 0 }
+      const report = yield* frames(6, 64, 48, released).pipe(
+        Video.encode({ ...options, out: path.join(dir, "d.mp4") }),
+        Effect.provide(layerFfmpegFirst(["/no/such/ffmpeg", "ffmpeg"]))
+      )
+      expect([report.frames, released.count]).toEqual([6, 6])
     }).pipe(Effect.scoped))
 })

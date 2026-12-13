@@ -197,6 +197,12 @@ export class EncoderFailed extends /*#__PURE__*/ Schema.TaggedClass<EncoderFaile
   stderr: Schema.String
 }) {}
 
+/** The host's `Video.Encoder` could not write the video, and said why. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+export class VideoFailed extends /*#__PURE__*/ Schema.TaggedClass<VideoFailed>()("VideoFailed", {
+  reason: Schema.String
+}) {}
+
 /** The animation gave no frame. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class NoFrames extends /*#__PURE__*/ Schema.TaggedClass<NoFrames>()("NoFrames", {}) {}
@@ -227,7 +233,7 @@ export class OutTaken extends /*#__PURE__*/ Schema.TaggedClass<OutTaken>()("OutT
 export class NoRasterizer extends /*#__PURE__*/ Schema.TaggedClass<NoRasterizer>()("NoRasterizer", {}) {}
 
 const renderSaid = (
-  r: NoEncoder | EncoderFailed | NoFrames | NotAnimation | ToTerminal | OutTaken | NoRasterizer
+  r: NoEncoder | EncoderFailed | VideoFailed | NoFrames | NotAnimation | ToTerminal | OutTaken | NoRasterizer
 ): string => {
   switch (r._tag) {
     case "NoEncoder":
@@ -236,6 +242,8 @@ const renderSaid = (
       const stderr = String.trim(r.stderr)
       return `${r.program} exited with code ${r.code}${stderr === "" ? "" : `: ${stderr}`}`
     }
+    case "VideoFailed":
+      return `the video was not written: ${r.reason}`
     case "NoFrames":
       return "the animation has no frames"
     case "NotAnimation":
@@ -259,6 +267,7 @@ export class RenderError extends /*#__PURE__*/ Schema.TaggedError<RenderError>()
   reason: /*#__PURE__*/ Schema.Union([
     NoEncoder,
     EncoderFailed,
+    VideoFailed,
     NoFrames,
     NotAnimation,
     ToTerminal,

@@ -222,15 +222,61 @@ describe("host", () => {
   it.effect("reads its knobs through Config, from whatever ConfigProvider it is given", () =>
     Effect.gen(function*() {
       const read = (env: Record<string, string>) => Host.knobs.parse(ConfigProvider.fromEnv({ env }))
-      expect(yield* read({})).toEqual({ devtools: Option.none(), logLevel: Option.none() })
+      const unset = {
+        devtools: Option.none(),
+        logLevel: Option.none(),
+        otlp: Option.none(),
+        workers: Option.none(),
+        ffmpeg: Option.none()
+      }
+      expect(yield* read({})).toEqual(unset)
       const set = yield* read({ EFFECT_DIAGRAM_DEVTOOLS: "ws://box:2", EFFECT_DIAGRAM_LOG_LEVEL: "Debug" })
-      expect(set).toEqual({ devtools: Option.some("ws://box:2"), logLevel: Option.some("Debug") })
+      expect(set).toEqual({ ...unset, devtools: Option.some("ws://box:2"), logLevel: Option.some("Debug") })
       // The flag wins over the environment; the environment stands in when there is no flag.
       expect(Host.devtoolsUrl(Option.some("ws://flag:1"), set)).toEqual(Option.some("ws://flag:1"))
       expect(Host.devtoolsUrl(Option.some(undefined), set)).toEqual(Option.some(undefined))
       expect(Host.devtoolsUrl(Option.none(), set)).toEqual(Option.some("ws://box:2"))
       expect(Host.devtoolsUrl(Option.none(), yield* read({}))).toEqual(Option.none())
       expect(Exit.isFailure(yield* Effect.exit(read({ EFFECT_DIAGRAM_LOG_LEVEL: "Loud" })))).toBe(true)
+    }))
+
+  it("takes --otlp[=url] out of the arguments, and the flag wins over EFFECT_DIAGRAM_OTLP", () => {
+    expect(Host.otlp(["--otlp", "draw", "a.mmd"])).toEqual({ args: ["draw", "a.mmd"], otlp: Option.some(undefined) })
+    expect(Host.otlp(["types", "--otlp=http://collector:4318"])).toEqual({
+      args: ["types"],
+      otlp: Option.some("http://collector:4318")
+    })
+    expect(Host.otlp(["check", "--", "--otlp"]).otlp).toEqual(Option.none())
+    expect(Host.otlp(["--otlpx"]).otlp).toEqual(Option.none())
+    const knobs = (otlp: Option.Option<string>): Host.Knobs => ({
+      devtools: Option.none(),
+      logLevel: Option.none(),
+      otlp,
+      workers: Option.none(),
+      ffmpeg: Option.none()
+    })
+    expect(Host.otlpUrl(Option.some(undefined), knobs(Option.none()))).toEqual(Option.some(Host.OTLP_URL))
+    expect(Host.otlpUrl(Option.some("http://flag:1"), knobs(Option.some("http://env:2")))).toEqual(
+      Option.some("http://flag:1")
+    )
+    expect(Host.otlpUrl(Option.none(), knobs(Option.some("http://env:2")))).toEqual(Option.some("http://env:2"))
+    expect(Host.otlpUrl(Option.none(), knobs(Option.none()))).toEqual(Option.none())
+  })
+
+  it.effect("reads EFFECT_DIAGRAM_OTLP, EFFECT_DIAGRAM_WORKERS and EFFECT_DIAGRAM_FFMPEG", () =>
+    Effect.gen(function*() {
+      const read = (env: Record<string, string>) => Host.knobs.parse(ConfigProvider.fromEnv({ env }))
+      const set = yield* read({
+        EFFECT_DIAGRAM_OTLP: "http://collector:4318",
+        EFFECT_DIAGRAM_WORKERS: "3",
+        EFFECT_DIAGRAM_FFMPEG: "/opt/ffmpeg/bin/ffmpeg"
+      })
+      expect([set.otlp, set.workers, set.ffmpeg]).toEqual([
+        Option.some("http://collector:4318"),
+        Option.some(3),
+        Option.some("/opt/ffmpeg/bin/ffmpeg")
+      ])
+      expect(Exit.isFailure(yield* Effect.exit(read({ EFFECT_DIAGRAM_WORKERS: "many" })))).toBe(true)
     }))
 
   it.effect("logs from the level EFFECT_DIAGRAM_LOG_LEVEL sets, and says a malformed knob on stderr", () =>

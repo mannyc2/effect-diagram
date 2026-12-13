@@ -6,6 +6,8 @@
  * - a video through ffmpeg, found on PATH and never a dependency, with the codec arguments probing chose, spawned
  *   through `process/ChildProcess`.
  */
+import type * as Frames from "@effect-diagram/render/Frames"
+import * as VideoModule from "@effect-diagram/render/Video"
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -32,7 +34,8 @@ import {
   NotAnimation,
   OutTaken,
   RenderError,
-  ToTerminal
+  ToTerminal,
+  VideoFailed
 } from "./cliTypes.ts"
 import { beside, writeAtomic } from "./files.ts"
 
@@ -188,7 +191,52 @@ const encode = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   if (Result.isFailure(wrote)) return yield* Effect.fail(wrote.failure)
 }, Effect.scoped)
 
-/** A video through ffmpeg: the first frame gives its size, then every frame is piped in, at `rate` (`30000/1001`). */
+/** A rate as ffmpeg reads it (`30`, `30000/1001`) as `Frames.Fps`. */
+const fpsOf = (rate: string): Frames.Fps => {
+  const [num, den] = Array.map(String.split(rate, "/"), (n) => globalThis.Number(n))
+  return den === undefined ? (num ?? 0) : [num ?? 0, den]
+}
+
+/** Why the host's encoder wrote no video: ffmpeg not there is `NoEncoder`, as the command's own run says it. */
+const videoFailed = (e: VideoModule.VideoError): RenderError =>
+  new RenderError({
+    reason: PlatformError.isPlatformError(e.cause) && e.cause.reason._tag === "NotFound"
+      ? new NoEncoder({ program: "ffmpeg" })
+      : new VideoFailed({ reason: e.reason })
+  })
+
+/**
+ * The frames through the host's `Video.Encoder`, written to `staged`: each picture a `Frames.Frame` at its time, given
+ * back once written (it holds a buffer of its own, so giving it back is nothing).
+ */
+const throughEncoder = <E, R>(
+  pictures: Stream.Stream<Picture, E, R>,
+  staged: string,
+  o: { readonly width: number; readonly height: number; readonly rate: string; readonly to: Video }
+) => {
+  const fps = fpsOf(o.rate)
+  const frames = Stream.map(pictures, (p): Frames.Frame => ({
+    index: p.index,
+    timeMs: VideoModule.durationOf(p.index, fps),
+    width: p.width,
+    height: p.height,
+    data: p.data,
+    repeat: false,
+    release: Effect.void
+  }))
+  return VideoModule.encode(frames, { format: o.to, fps, width: o.width, height: o.height, out: staged }).pipe(
+    Effect.catchIf(
+      (e): e is VideoModule.VideoError => Predicate.isTagged(e, "VideoError"),
+      (e) => Effect.fail(videoFailed(e))
+    ),
+    Effect.asVoid
+  )
+}
+
+/**
+ * A video: the first frame gives its size, then every frame goes to the host's `Video.Encoder` when it has one (the
+ * bin's is ffmpeg), else to ffmpeg on PATH run here, at `rate` (`30000/1001`).
+ */
 const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   frames: Stream.Stream<Picture, E, R>,
   target: string,
@@ -200,7 +248,13 @@ const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   const shape = yield* Ref.make<Shape>({ frames: 0, width: 0, height: 0 })
   const all = Stream.make(first.value).pipe(Stream.concat(rest), Stream.tap(counted(shape)))
   const size = { width: first.value.width, height: first.value.height, rate, to }
-  yield* writeAtomic(target, (staged) => encode(Stream.map(all, (s) => s.data), staged, size))
+  const encoder = yield* Effect.serviceOption(VideoModule.Encoder)
+  yield* writeAtomic(target, (staged) =>
+    Option.match(encoder, {
+      onNone: () => encode(Stream.map(all, (s) => s.data), staged, size),
+      onSome: (given) =>
+        Effect.provideService(throughEncoder(all, staged, size), VideoModule.Encoder, given)
+    }))
   return yield* Ref.get(shape)
 }, Effect.scoped)
 

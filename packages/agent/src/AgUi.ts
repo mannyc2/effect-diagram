@@ -109,7 +109,10 @@ interface Call {
 }
 
 /** What a run's events carry on to drawing: the event, and a call's model text to draw after it. */
-type Step = readonly [AgUiSchema.Event, Option.Option<{ readonly id: string; readonly verb: Verb; readonly type: string; readonly model: string }>]
+type Step = readonly [
+  AgUiSchema.Event,
+  Option.Option<{ readonly id: string; readonly verb: Verb; readonly type: string; readonly model: string }>
+]
 
 const isVerb = (name: string): name is Verb => DRAWING.has(name)
 

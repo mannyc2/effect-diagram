@@ -97,8 +97,7 @@ const BLOCKED_V4: ReadonlyArray<readonly [string, number]> = [
   ["240.0.0.0", 4] // reserved, broadcast among them
 ]
 
-const valueOf = (q: ReadonlyArray<number>): number =>
-  Array.reduce(q, 0, (acc, part) => acc * 256 + part)
+const valueOf = (q: ReadonlyArray<number>): number => Array.reduce(q, 0, (acc, part) => acc * 256 + part)
 
 const publicV4 = (q: ReadonlyArray<number>): boolean => {
   const ip = valueOf(q)
@@ -285,7 +284,10 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
 
       const load = (href: string): Effect.Effect<Uint8Array, AssetError> =>
         Effect.gen(function*() {
-          const first = yield* Effect.try({ try: () => new URL(href), catch: () => refuse(href, "it is not a web address") })
+          const first = yield* Effect.try({
+            try: () => new URL(href),
+            catch: () => refuse(href, "it is not a web address")
+          })
           let [url, hops] = [first, 0]
           while (true) {
             yield* vet(href, url)
@@ -314,7 +316,8 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
         }).pipe(
           Effect.timeoutOrElse({
             duration: timeout,
-            orElse: () => Effect.fail(refuse(href, `it took longer than ${Duration.format(Duration.fromInputUnsafe(timeout))}`))
+            orElse: () =>
+              Effect.fail(refuse(href, `it took longer than ${Duration.format(Duration.fromInputUnsafe(timeout))}`))
           })
         )
 

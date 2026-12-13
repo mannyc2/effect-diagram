@@ -2,7 +2,9 @@
 /**
  * The `effect-diagram` bin: the CLI (`effect-diagram/Cli`) on its host (`../src/host.ts`). `--devtools[=url]` sends
  * traces to Effect DevTools (ws://localhost:34437 by default), as `EFFECT_DIAGRAM_DEVTOOLS=<url>` does when the flag is
- * absent, and `EFFECT_DIAGRAM_LOG_LEVEL` sets the least level logged (the host's knobs, read through `effect/Config`). A
+ * absent, `--otlp[=url]` sends traces, metrics and logs as OTLP JSON (http://localhost:4318 by default), as
+ * `EFFECT_DIAGRAM_OTLP=<url>` does, and `EFFECT_DIAGRAM_LOG_LEVEL` sets the least level logged; `EFFECT_DIAGRAM_WORKERS`
+ * and `EFFECT_DIAGRAM_FFMPEG` choose PNG workers and the ffmpeg to run (the host's knobs, read through `effect/Config`). A
  * failure is one line on stderr, as is an invalid invocation, which prints no help on stdout, where the answer goes; a
  * defect is logged on stderr too.
  */
@@ -13,10 +15,11 @@ import * as Effect from "effect/Effect"
 import pkg from "../package.json" with { type: "json" }
 import * as Host from "../src/host.ts"
 
-const { args, devtools } = Host.devtools(process.argv.slice(2))
+const { args: rest, devtools } = Host.devtools(process.argv.slice(2))
+const { args, otlp } = Host.otlp(rest)
 
 Command.runWith(Cli.command, { version: pkg.version })(args).pipe(
   Effect.tapCause(Host.logUnreported),
-  Effect.provide(Host.layerWith(devtools)),
+  Effect.provide(Host.layerWith(devtools, otlp)),
   BunRuntime.runMain({ disableErrorReporting: true })
 )

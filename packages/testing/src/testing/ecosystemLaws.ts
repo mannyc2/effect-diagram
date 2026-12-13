@@ -16,18 +16,22 @@
  *
  * @stability experimental
  */
-import * as AgUi from "@effect-diagram/agent/AgUi"
 import * as Agent from "@effect-diagram/agent/Agent"
+import * as AgUi from "@effect-diagram/agent/AgUi"
 import * as Board from "@effect-diagram/board/Board"
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Assets from "@effect-diagram/render/Assets"
+import * as Frames from "@effect-diagram/render/Frames"
+import type * as Png from "@effect-diagram/render/Png"
 import * as Svg from "@effect-diagram/render/Svg"
+import * as Video from "@effect-diagram/render/Video"
 import * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
-import * as Array from "effect/Array"
 import * as AgUiSchema from "effect/ai/AgUiSchema"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import type * as AiResponse from "effect/ai/Response"
+import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
@@ -136,7 +140,13 @@ const web = (): Web => {
 
 /** The names the law's resolver knows: `cdn.test` is public, `intranet.test` is not. */
 const resolveHost = (hostname: string) =>
-  Effect.succeed(hostname === "intranet.test" ? ["10.0.0.5"] : hostname === "rebind.test" ? ["93.184.216.34", "127.0.0.1"] : ["93.184.216.34"])
+  Effect.succeed(
+    hostname === "intranet.test"
+      ? ["10.0.0.5"]
+      : hostname === "rebind.test"
+      ? ["93.184.216.34", "127.0.0.1"]
+      : ["93.184.216.34"]
+  )
 
 /**
  * `Assets.layerHttp` over a web of its own: each address that must be refused is, with an `AssetError`, and never
@@ -180,7 +190,14 @@ export const assetsHttpSecurityLaw: Effect.Effect<LawResult> = /*#__PURE__*/ gua
     })
     // @effect-diagnostics-next-line strictEffectProvide:off -- the web is the law's own
     const passed = yield* Effect.provide(run, Assets.layerHttp(options).pipe(Layer.provide(layer)))
-    const never = new Set(["127.0.0.1", "169.254.169.254", "elsewhere.test", "blocked.test", "intranet.test", "localhost"])
+    const never = new Set([
+      "127.0.0.1",
+      "169.254.169.254",
+      "elsewhere.test",
+      "blocked.test",
+      "intranet.test",
+      "localhost"
+    ])
     const asked = Array.filter(Object.keys(hits), (href) => never.has(new URL(href).hostname))
     const fetched = hits["https://cdn.test/dot.png"] ?? 0
     const broke = passed.length > 0
@@ -197,7 +214,9 @@ export const assetsHttpSecurityLaw: Effect.Effect<LawResult> = /*#__PURE__*/ gua
 // Hot reload ----------------------------------------------------------------------------------------------------------
 
 /** What the law's layer builds: the how-manyth build it is. */
-class Built extends /*#__PURE__*/ Context.Service<Built, { readonly n: number }>()("effect-diagram/EcosystemLaws/Built") {}
+class Built
+  extends /*#__PURE__*/ Context.Service<Built, { readonly n: number }>()("effect-diagram/EcosystemLaws/Built")
+{}
 
 /**
  * A board on `model`, given no look, under a live theme (`Look.ThemeService`) that starts `standard`: set to
@@ -294,7 +313,10 @@ const scripted = (diagram: Diagram.Any, errs: boolean) =>
       })
       const first: ReadonlyArray<AiResponse.StreamPartEncoded> = [
         { type: "tool-params-start", id: "call-1", name: "draw" },
-        ...Array.map(deltas, (delta): AiResponse.StreamPartEncoded => ({ type: "tool-params-delta", id: "call-1", delta })),
+        ...Array.map(
+          deltas,
+          (delta): AiResponse.StreamPartEncoded => ({ type: "tool-params-delta", id: "call-1", delta })
+        ),
         { type: "tool-params-end", id: "call-1" },
         { type: "tool-call", id: "call-1", name: "draw", params: readArgs(args) },
         finish("tool-calls")
@@ -346,7 +368,12 @@ export const agUiStreamProtocolLaw = (
       const events = yield* runOnce(diagram, false)
       const types = Array.map(events, (e) => e.type)
       const at = (type: string) => Array.findFirstIndex(types, (t) => t === type)
-      const order = Array.getSomes([at("TOOL_CALL_START"), at("TOOL_CALL_ARGS"), at("TOOL_CALL_END"), at("TOOL_CALL_RESULT")])
+      const order = Array.getSomes([
+        at("TOOL_CALL_START"),
+        at("TOOL_CALL_ARGS"),
+        at("TOOL_CALL_END"),
+        at("TOOL_CALL_RESULT")
+      ])
       const inOrder = order.length === 4 && Array.every(Array.range(1, 3), (i) => (order[i - 1] ?? 0) < (order[i] ?? 0))
       const svgOf = (e: AgUiSchema.Event): string =>
         e.type === "CUSTOM" && Predicate.hasProperty(e.value, "svg") && Predicate.isString(e.value.svg)
@@ -371,5 +398,74 @@ export const agUiStreamProtocolLaw = (
         ? `a model that erred gave ${Array.join(Array.map(failed, (e) => e.type), ", ")}`
         : undefined
       return verdict("agUiStreamProtocolLaw", broke, { types, provisional: drawn.length })
+    })
+  )
+
+// Swapping the encoder ------------------------------------------------------------------------------------------------
+
+/** An encoder that keeps a copy of each frame's bytes, giving the frame back at once (`eager`) or when the next comes. */
+const recording = (eager: boolean, kept: Array<Uint8Array>) =>
+  Video.Encoder.of({
+    encode: (frames, options) =>
+      Effect.gen(function*() {
+        let before: Frames.Frame | undefined
+        yield* Stream.runForEach(frames, (frame) =>
+          Effect.gen(function*() {
+            kept.push(frame.data.slice())
+            if (eager) return yield* frame.release
+            if (before !== undefined) yield* before.release
+            before = frame
+          }))
+        if (before !== undefined) yield* before.release
+        return { out: options.out, frames: kept.length, bytes: 0, durationMs: Video.durationOf(kept.length, options.fps) }
+      })
+  })
+
+/**
+ * The frames `Frames.stream` hands a `Video.Encoder` do not depend on the encoder: two encoders that give frames back
+ * at different times (at once, or when the next comes, as ffmpeg's does) receive the same frames, byte for byte, and
+ * report the same count and length. A swapped encoder writes the same video; a swapped rasterizer draws the same
+ * frames under `RenderLaws` with `LayerTransparencyLaws.providerSubstitutionLaw`.
+ */
+export const encoderSwapLaw = (
+  scenes: ReadonlyArray<Scene.Scene>
+): Effect.Effect<LawResult, never, Png.Rasterizer | Text.Fonts> =>
+  guarded(
+    "encoderSwapLaw",
+    Effect.gen(function*() {
+      const first = scenes[0] ?? Scene.empty(1, 1)
+      const seekable: Frames.Seekable = {
+        duration: ((scenes.length - 1) * 1000) / 30,
+        at: (time) => scenes[Math.min(scenes.length - 1, Math.round((time * 30) / 1000))] ?? first,
+        atFrame: (frame) => scenes[Math.min(scenes.length - 1, frame)] ?? first
+      }
+      const options = { format: "webm", fps: 30, width: first.width, height: first.height, out: "swap" } as const
+      const under = (eager: boolean) =>
+        Effect.gen(function*() {
+          const kept: Array<Uint8Array> = []
+          const report = yield* Frames.stream(seekable, { fps: 30 }).pipe(
+            Video.encode(options),
+            Effect.provideService(Video.Encoder, recording(eager, kept))
+          )
+          return { kept, report }
+        })
+      const [a, b] = [yield* under(true), yield* under(false)]
+      const differs = Array.findFirstIndex(
+        a.kept,
+        (bytes, i) => {
+          const other = b.kept[i]
+          return other === undefined || bytes.length !== other.length || !bytes.every((x, j) => x === other[j])
+        }
+      )
+      const broke = a.kept.length !== b.kept.length
+        ? `the encoders received ${a.kept.length} and ${b.kept.length} frames`
+        : Option.isSome(differs)
+        ? `frame ${differs.value} differs between the encoders`
+        : a.report.frames !== b.report.frames || a.report.durationMs !== b.report.durationMs
+        ? "the encoders' reports differ"
+        : a.kept.length === 0
+        ? "no frame came: the law saw nothing"
+        : undefined
+      return verdict("encoderSwapLaw", broke, { frames: a.kept.length })
     })
   )

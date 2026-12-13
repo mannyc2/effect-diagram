@@ -160,6 +160,39 @@
             }
           },
           {
+            // AG-UI (spec 07 §2.1): Effect 4.2.1 tags effect/ai's AgUi, AgUiSchema and AgUiServer experimental, and the
+            // agent's AgUi subpath is built on them, as are its law and the law's test. These lists replace the core's,
+            // so they repeat them and add the three. AgUi's exports that expose them are tagged `@stability experimental`.
+            "include": [
+              "**/packages/agent/src/AgUi.ts",
+              "**/packages/effect-diagram/src/AgUi.ts",
+              "**/packages/testing/src/testing/ecosystemLaws.ts",
+              "**/packages/effect-diagram/test/laws/ecosystem.test.ts",
+              "**/packages/effect-diagram/test/types/ecosystem.type.test.ts"
+            ],
+            "options": {
+              "allowedExperimentalApis": [
+                "effect/TextDiff",
+                "effect/ai/AgUi",
+                "effect/ai/AgUiSchema",
+                "effect/ai/AgUiServer",
+                "@effect-diagram/agent/AgUi",
+                "effect-diagram/AgUi"
+              ],
+              "allowedUnstableApis": [
+                "effect/Graph",
+                "effect/Arbitrary",
+                "effect/FileSystem",
+                "effect/Path",
+                "effect/Terminal",
+                "effect/encoding",
+                "effect/cli",
+                "effect/rpc",
+                "effect/ai"
+              ]
+            }
+          },
+          {
             // The bins are the only platform code: they provide layers and read the process.
             "include": ["**/effect-diagram/bin/**/*.ts"],
             "options": {

@@ -3,9 +3,11 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 const { EcosystemLaws } = Testing
 
@@ -15,6 +17,12 @@ describe("EcosystemLaws", () => {
       const result = yield* EcosystemLaws.assetsHttpSecurityLaw
       expect(result).toEqual({ law: "assetsHttpSecurityLaw", ok: true })
     }))
+
+  it.effect("agUiStreamProtocolLaw", () =>
+    Effect.gen(function*() {
+      const result = yield* EcosystemLaws.agUiStreamProtocolLaw(Flowchart)
+      expect(result, result.message).toEqual({ law: "agUiStreamProtocolLaw", ok: true })
+    }).pipe(Effect.provide(Layer.merge(Testing.fixedText(), Text.layerFontsBuiltin))))
 
   // Live: the law waits five seconds of the real clock for the board to take the theme.
   it.live("hotReloadServiceLaw", () =>

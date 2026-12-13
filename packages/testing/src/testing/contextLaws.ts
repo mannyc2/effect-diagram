@@ -11,13 +11,19 @@ import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import type { LawResult } from "./law.ts"
 
-const rule = (fill: string): Look.Rule => ({ when: { role: "node" }, set: { fill } })
-
 /** Two overrides that touch the same fields and some of their own. */
-const inner: Look.Override = { name: "inner", rules: [rule("b")], light: { accent: "#0000ff" } }
-const outer: Look.Override = { name: "outer", rules: [rule("a")], light: { accent: "#ff0000", danger: "#880000" } }
+const inner: Look.Override = {
+  name: "inner",
+  rules: [{ when: { role: "node" }, set: { fill: "b" } }],
+  light: { accent: "#0000ff" }
+}
+const outer: Look.Override = {
+  name: "outer",
+  rules: [{ when: { role: "node" }, set: { fill: "a" } }],
+  light: { accent: "#ff0000", danger: "#880000" }
+}
 
-const current = Effect.service(Look.Current)
+const current = /*#__PURE__*/ Effect.service(Look.Current)
 
 /**
  * `withOverride(f)` inside `withOverride(g)` is `withOverride` of the two combined (`g` then `f`, as

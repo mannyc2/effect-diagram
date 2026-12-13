@@ -13,12 +13,15 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Chart from "@effect-diagram/core/kit/Chart"
 import { csvNumber } from "@effect-diagram/core/kit/Model"
+import * as Scale from "@effect-diagram/scale/Scale"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
 import { drag } from "./drag.ts"
 import { describe, drawable } from "./draw.ts"
-import { Model } from "./model.ts"
+import { Model, type XyChart as Chart_ } from "./model.ts"
+import { valueRange } from "./prep.ts"
 
 export * from "./model.ts"
 export type { XyChart as Model_ } from "./model.ts"
@@ -68,3 +71,33 @@ export const XyChart = /*#__PURE__*/ (() =>
       }
     }
   }))()
+
+/** An axis's range as the model writes it. */
+const rangeOf = ([min, max]: Chart.Domain) => ({ min, max })
+
+/** A numeric category axis's domain: its `min` and `max`, both written; none for categories by name. */
+const numericX = (model: Chart_): Chart.Domain | undefined =>
+  model.x?.min !== undefined && model.x.max !== undefined ? [model.x.min, model.x.max] : undefined
+
+/**
+ * Sibling charts on shared scales, as Vega-Lite's `resolve` puts charts side by side: every chart's value axis set to
+ * the union of theirs, on round numbers, and every numeric category axis to the union of those, so the charts read
+ * against one another; an axis `"independent"` keeps each chart's own. Charts by category name keep their categories.
+ */
+export const resolve = (
+  charts: ReadonlyArray<Chart_>,
+  options?: Chart.Resolve | undefined
+): ReadonlyArray<Chart_> => {
+  const round = (d: Chart.Domain): Chart.Domain => {
+    const [lo, hi] = Scale.make({ kind: "linear", domain: d, range: [0, 1], nice: true }).domain
+    return [globalThis.Number(lo), globalThis.Number(hi)]
+  }
+  const resolved = Chart.resolveDomains(Array.map(charts, (c) => ({ x: numericX(c), y: valueRange(c) })), options)
+  return Array.map(charts, (c, i) => {
+    const d = resolved[i]
+    const shared = (axis: "x" | "y") => (options?.scale?.[axis] ?? "shared") === "shared"
+    const y = d?.y === undefined || !shared("y") ? c.y : { ...c.y, ...rangeOf(round(d.y)) }
+    const x = d?.x === undefined || !shared("x") ? c.x : { ...c.x, ...rangeOf(d.x) }
+    return { ...c, ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }) }
+  })
+}

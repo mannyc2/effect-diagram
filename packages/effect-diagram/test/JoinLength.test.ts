@@ -56,6 +56,14 @@ describe("A join that says how long it takes", () => {
     expect(ms(plain?.length.natural ?? Duration.infinity)).toBe(0)
   })
 
+  it("asks the join of a copied key that gave no length, as of the key itself (PAT-19: a field, not an identity)", () => {
+    const join = flight(60)
+    const asked = Move.key(to, { join })
+    const copied = { ...asked, length: { ...asked.length } }
+    const [sized] = Move.make(from, [copied]).keys
+    expect(sized?.length).toEqual(join.length?.(from, to))
+  })
+
   it.effect("an arc clears the higher end by its clearance at its natural length, and by nothing at its least", () =>
     Effect.gen(function*() {
       const arc = Mix.arc({ gravity: G, clear: 60 })

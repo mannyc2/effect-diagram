@@ -50,7 +50,7 @@ export const cameraText = <M, E>(
   const minText = (options?.look ?? Look.standard).metrics.minText
   return overModelsWith("cameraText", diagram, Arbitrary.schema(Zoom), 0.5, ([model, zoom]) =>
     Effect.gen(function*() {
-      const { scene } = yield* Diagram.draw(diagram)(model, { look: options?.look })
+      const { scene } = yield* Diagram.drawTotal(diagram, model, { look: options?.look })
       const timeline = Motion.timeline([
         { _tag: "Show", scene },
         { _tag: "Camera", frame: "all", duration: 300, minZoom: zoom, maxZoom: zoom }
@@ -150,7 +150,7 @@ export const reducedCuts = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> => {
-  const draw = (model: M) => Effect.map(Diagram.draw(diagram)(model, { look: options?.look }), (d) => d.scene)
+  const draw = (model: M) => Effect.map(Diagram.drawTotal(diagram, model, { look: options?.look }), (d) => d.scene)
   const pairs = Arbitrary.flatMap(arbitrary(diagram), (a) =>
     Arbitrary.map(
       edits(diagram, a, { count: 3 }),

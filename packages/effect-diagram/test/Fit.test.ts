@@ -14,6 +14,7 @@ import * as Text from "effect-diagram/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
@@ -314,7 +315,7 @@ const rectOf = (s: Scene.Scene, id: string) =>
 describe("Diagram.draw", () => {
   it.effect("draw at the look's reading width when no width is given", () =>
     Effect.gen(function*() {
-      const { problems, scene } = yield* Diagram.draw(drawable)(chain)
+      const { problems, scene } = yield* Diagram.draw(drawable, chain)
       expect(scene.fit).toMatchObject({ given: 816, form: "tall" })
       expect(scene.look).toBe("standard")
       expect(Array.map(problems, (p) => p.code)).toEqual(["form-changed"])
@@ -324,8 +325,8 @@ describe("Diagram.draw", () => {
     Effect.gen(function*() {
       const calls: Array<string> = []
       const options = { width: 1440, layout: { engine: "waits" } }
-      const drawn = yield* Diagram.draw(Toy)(example, options).pipe(Effect.provide(Layout.register([waits(calls)])))
-      const layered = yield* Diagram.draw(Toy)(example, { width: 1440 })
+      const drawn = yield* Diagram.draw(Toy, example, options).pipe(Effect.provide(Layout.register([waits(calls)])))
+      const layered = yield* Diagram.draw(Toy, example, { width: 1440 })
       expect(drawn.scene.engine).toBe("waits")
       expect(calls).toEqual(["draft,review,done"])
       expect(Array.filter(drawn.problems, (p) => p.code === "unhonored")).toEqual([])
@@ -370,7 +371,7 @@ describe("Diagram.draw", () => {
         Effect.gen(function*() {
           widths.length = 0
           const got = yield* Diagram.responsive(Counted)(chain, { ...extra, min: 320, max: 1440 })
-          const again = yield* Effect.forEach(got, (r) => Diagram.draw(Toy)(chain, { ...extra, width: r.from }), {
+          const again = yield* Effect.forEach(got, (r) => Diagram.draw(Toy, chain, { ...extra, width: r.from }), {
             concurrency: 1
           })
           expect(Array.map(got, (r) => [Svg.write(r.drawn.scene), r.drawn.problems])).toEqual(
@@ -386,11 +387,13 @@ describe("Diagram.draw", () => {
       expect(yield* Effect.provide(ranges(), Layout.register([waits([])]))).toEqual([2, 2])
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
-  it.effect("report a drawing that throws instead of throwing", () =>
+  it.effect("drawTotal reports a drawing that throws instead of throwing; draw lets the defect through", () =>
     Effect.gen(function*() {
       const broken: Diagram.Drawable<Model> = { ...drawable, drawing: () => Kernel.done(null as never) }
-      const { problems } = yield* Diagram.draw(broken)(example)
+      const { problems } = yield* Diagram.drawTotal(broken, example)
       expect(problems).toMatchObject([{ code: "omitted", severity: "error" }])
+      const exit = yield* Effect.exit(Diagram.draw(broken, example))
+      expect(Exit.hasDies(exit)).toBe(true)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 
@@ -404,7 +407,7 @@ const median = (xs: ReadonlyArray<number>) => Array.sort(xs, Number.Order)[Math.
 describe("the gate on the toy type", () => {
   it.effect("keeps text at least as large as today's when a width-less drawing is scaled to its container", () =>
     Effect.gen(function*() {
-      const drawn = yield* Effect.forEach(yield* samples, (m) => Diagram.draw(Toy)(m), { concurrency: 1 })
+      const drawn = yield* Effect.forEach(yield* samples, (m) => Diagram.draw(Toy, m), { concurrency: 1 })
       const scenes = Array.filter(Array.map(drawn, (d) => d.scene), (s) => s.fit.smallestText > 0)
       for (const [container, today] of [[390, 5.73], [768, 11.28]] as const) {
         const sizes = Array.map(scenes, (s) => s.fit.smallestText * Math.min(1, container / (s.width * s.fit.scale)))
@@ -425,7 +428,7 @@ describe("the gate on the toy type", () => {
       let drawings = 0
       for (const model of yield* samples) {
         for (let width = 320; width <= 1440; width += 80) {
-          const { problems, scene } = yield* Diagram.draw(Toy)(model, { width })
+          const { problems, scene } = yield* Diagram.draw(Toy, model, { width })
           drawings++
           for (const [a, b] of r11(scene)) {
             pairs++

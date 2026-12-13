@@ -178,10 +178,21 @@ export interface Motion {
 }
 
 /**
+ * A look's brand: an own string key every look carries, so a spread keeps it. Its Schema fills it in when decoding and
+ * leaves it out when encoding.
+ */
+export const TypeId = "~effect-diagram/scene/Look" as const
+
+/** A look's brand, as a type. */
+export type TypeId = typeof TypeId
+
+/**
  * A look. Its `defs` name gradients and patterns a fill may name instead of a colour, and effects a rule's `effect`
  * names; their colours are tokens or CSS colours, so the dark palette repaints them too.
  */
 export interface Look {
+  /** The brand `isLook` checks: every look has it, whatever made it. */
+  readonly [TypeId]: TypeId
   readonly name: string
   readonly metrics: Metrics
   readonly light: Palette
@@ -263,7 +274,7 @@ const codecs = () => {
     motion: part(motion), rules: may(rules), defs: may(Defs.Defs)
   }).annotate({ identifier: "LookOverride" })
   const look = Schema.Struct({
-    name: str, metrics: Schema.Struct({
+    [TypeId]: Schema.tagDefaultOmit(TypeId), name: str, metrics: Schema.Struct({
       font, mono: font, type, space, density, stroke, radius, arrowhead, curve, label, minText: floor, maxWidth,
       readingWidth: room
     }),

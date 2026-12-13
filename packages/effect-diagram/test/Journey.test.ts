@@ -158,7 +158,7 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
 
   it.effect("draws the same through the Schema-free drawable and the type, problems included", () =>
     Effect.gen(function*() {
-      const a = yield* Diagram.draw(drawable)(many, { width: 768 })
+      const a = yield* Diagram.draw(drawable, many, { width: 768 })
       expect(a).toEqual(yield* draw(many, 768))
     }))
 })

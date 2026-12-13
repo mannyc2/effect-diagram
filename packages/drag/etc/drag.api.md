@@ -65,6 +65,7 @@ declare namespace Drag {
         Spec,
         StartOptions,
         Target,
+        isSpec,
         fixed,
         vary,
         dropTarget,
@@ -175,6 +176,9 @@ type Grab = {
     readonly _tag: "End";
     readonly end: "from" | "to";
 };
+
+// @public
+const isSpec: (u: unknown) => u is Spec<unknown>;
 
 // @public
 type Law = "reach" | "still" | "small" | "follow" | "blend" | "order" | "escape";

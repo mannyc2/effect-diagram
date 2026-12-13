@@ -224,7 +224,7 @@ export const drawOf = <M, E>(
   last?: Scene.Scene,
   near = false
 ) =>
-  Diagram.draw(live.diagram)(model, {
+  Diagram.drawTotal(live.diagram, model, {
     look,
     width,
     previous: near ? last : undefined,

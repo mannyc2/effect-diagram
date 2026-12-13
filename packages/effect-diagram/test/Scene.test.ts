@@ -5,6 +5,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { num, safeHref } from "../../render/src/internal/scene/svg.ts"
 
@@ -45,13 +46,13 @@ const scene = Scene.overlay(Scene.empty(300, 200), [rect("a", 10, 10), line("e",
 
 describe("Scene.hit", () => {
   it("finds a shape within slop and a line within slop + 2, the topmost part first, decorations skipped", () => {
-    expect(Scene.hit(scene, { x: 50, y: 30 })?.id).toBe("a")
-    expect(Scene.hit(scene, { x: 50, y: 63.5 })?.id).toBe("a")
-    expect(Scene.hit(scene, { x: 50, y: 65 })).toBeUndefined()
-    expect(Scene.hit(scene, { x: 100, y: 105.5 })?.id).toBe("e")
-    expect(Scene.hit(scene, { x: 100, y: 107 })).toBeUndefined()
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 50, y: 30 }))?.id).toBe("a")
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 50, y: 63.5 }))?.id).toBe("a")
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 50, y: 65 }))).toBeUndefined()
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 100, y: 105.5 }))?.id).toBe("e")
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 100, y: 107 }))).toBeUndefined()
     const covered = Scene.overlay(scene, [rect("b", 40, 20), rect("veil", 0, 0, { role: "decoration", width: 300 })])
-    expect(Scene.hit(covered, { x: 50, y: 30 })?.id).toBe("b")
+    expect(Option.getOrUndefined(Scene.hit(covered, { x: 50, y: 30 }))?.id).toBe("b")
   })
 
   it("lists what is near, nearest first, and measures distance to the outline (0 inside)", () => {
@@ -61,7 +62,7 @@ describe("Scene.hit", () => {
     ]])
     expect(Scene.distance(rect("a", 10, 10), { x: 50, y: 30 })).toBe(0)
     expect(Scene.distance(rect("a", 10, 10), { x: 0, y: 0 })).toBeCloseTo(Math.SQRT2 * 10)
-    expect(Scene.find(scene, "e")?._tag).toBe("Path")
+    expect(Option.getOrUndefined(Scene.find(scene, "e"))?._tag).toBe("Path")
     expect(Scene.ofPart(scene, "a")).toHaveLength(1)
   })
 
@@ -288,7 +289,7 @@ describe("scene geometry & security regressions", () => {
     }
     const s = Scene.overlay(Scene.empty(250, 120), [bulge])
     expect(Scene.distance(bulge, { x: 80, y: 50 })).toBe(0)
-    expect(Scene.hit(s, { x: 80, y: 50 })?.id).toBe("bulge")
+    expect(Option.getOrUndefined(Scene.hit(s, { x: 80, y: 50 }))?.id).toBe("bulge")
     expect(Scene.distance(bulge, { x: 200, y: 50 })).toBeGreaterThan(20)
   })
 

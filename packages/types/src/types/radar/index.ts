@@ -6,7 +6,7 @@
  * ```ts
  * import { Radar } from "effect-diagram/types/radar"
  * const model = { axes: [{ id: "speed" }, { id: "power" }, { id: "range" }], curves: [{ id: "a", values: [3, 4, 2] }] }
- * const { scene } = yield* Diagram.draw(Radar)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Radar, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

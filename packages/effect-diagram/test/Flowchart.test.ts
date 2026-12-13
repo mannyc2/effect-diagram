@@ -186,10 +186,10 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       // At 320 px each lays out its tight wide form only: the plain one is wider than the room, by its least width.
       for (const m of [grouped, rows]) {
         laid = 0
-        const told = yield* Diagram.draw(counted)(m, { width: 320 })
+        const told = yield* Diagram.draw(counted, m, { width: 320 })
         const once = laid
         laid = 0
-        const all = yield* Diagram.draw(bare)(m, { width: 320 })
+        const all = yield* Diagram.draw(bare, m, { width: 320 })
         expect(told).toEqual(all)
         expect([once, laid, told.scene.fit.form]).toEqual([1, 2, "wide"])
       }
@@ -202,7 +202,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       const previous = (yield* draw(other)).scene
       const ranges = yield* Diagram.responsive(Flowchart)(model, { min: 320, max: 1440, previous })
       for (const { from, drawn } of ranges) {
-        const near = yield* Diagram.draw(Flowchart)(model, { width: from, previous })
+        const near = yield* Diagram.draw(Flowchart, model, { width: from, previous })
         expect([drawn.scene, drawn.problems], `${from}`).toEqual([near.scene, near.problems])
         expect(drawn.scene, `${from}`).not.toEqual((yield* draw(model, from)).scene)
       }

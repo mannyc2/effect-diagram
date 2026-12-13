@@ -21,6 +21,15 @@ import type {
   Spec,
   StateSpec
 } from "./internal/formats/grammarTypes.ts"
+import { TypeId } from "./internal/formats/grammarTypes.ts"
+
+export {
+  /** A grammar's brand: an own string key every grammar carries, so a spread keeps it. `isGrammar` checks it. */
+  TypeId
+}
+
+/** Whether a value is a grammar: it carries the grammar brand. Total: any value may be asked. */
+export const isGrammar = (u: unknown): u is Grammar<unknown> => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 export type {
   BaseSpec,
@@ -67,4 +76,4 @@ export const print: <M>(grammar: Grammar<M>) => (model: M) => PrintOut = Plain.p
 export const withKeyword: {
   (keyword: string, aliases?: ReadonlyArray<string>): <M>(grammar: Grammar<M>) => Grammar<M>
   <M>(grammar: Grammar<M>, keyword: string, aliases?: ReadonlyArray<string>): Grammar<M>
-} = /*#__PURE__*/ dual((args) => Predicate.isObject(args[0]), Plain.withKeyword)
+} = /*#__PURE__*/ dual((args) => isGrammar(args[0]), Plain.withKeyword)

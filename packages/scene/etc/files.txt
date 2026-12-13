@@ -8,6 +8,8 @@ dist/Look.d.ts
 dist/Look.js
 dist/Scene.d.ts
 dist/Scene.js
+dist/Units.d.ts
+dist/Units.js
 dist/internal/look/audit.d.ts
 dist/internal/look/audit.js
 dist/internal/look/derive.d.ts

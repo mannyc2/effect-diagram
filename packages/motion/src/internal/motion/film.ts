@@ -22,6 +22,7 @@ import * as Predicate from "effect/Predicate"
 import * as Rational from "effect/Rational"
 import * as Stream from "effect/Stream"
 import type { Cast, Cue, Film, Frame } from "./filmTypes.ts"
+import { TypeId } from "./filmTypes.ts"
 import { frameAt, frameAtOrAfter, frameCount, frameMillis, frameNanos } from "./frames.ts"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
 import type { Timeline, Transition } from "./motionTypes.ts"
@@ -33,6 +34,7 @@ import type { View } from "./viewTypes.ts"
 const IDENTITY: Scene.Matrix = [1, 0, 0, 1, 0, 0]
 
 class FilmImpl<R> extends Pipeable.Class implements Film<R> {
+  readonly [TypeId]: TypeId = TypeId
   readonly rate: Rational.Rational
   readonly width: number
   readonly height: number
@@ -41,7 +43,7 @@ class FilmImpl<R> extends Pipeable.Class implements Film<R> {
   readonly scroll: Option.Option<(time: number) => Effect.Effect<number, never, R>>
   readonly camera: Option.Option<(time: number, scroll: number) => Effect.Effect<Scene.Matrix, never, R>>
   readonly cues: ReadonlyArray<Cue>
-  constructor(fields: Omit<Film<R>, "pipe">) {
+  constructor(fields: Omit<Film<R>, "pipe" | TypeId>) {
     super()
     this.rate = fields.rate
     this.width = fields.width
@@ -225,9 +227,8 @@ const frameAtTime = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, 
 export const sceneAt = <R>(film: Film<R>, t: number): Effect.Effect<Scene.Scene, never, R> =>
   Effect.map(drawn(film, t), (d) => d.scene)
 
-/** Whether a value is a film: its lines and their contacts, at a rate. */
-export const isFilm = (u: unknown): u is Film<unknown> =>
-  Predicate.hasProperty(u, "cast") && Predicate.hasProperty(u, "cues") && Predicate.hasProperty(u, "rate")
+/** Whether a value is a film: it carries the film brand. Total: any value may be asked. */
+export const isFilm = (u: unknown): u is Film<unknown> => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 /** How a film is played as scenes: at a rate of its own or the film's, and paced on the `Clock` or not. */
 export interface PlayOptions {

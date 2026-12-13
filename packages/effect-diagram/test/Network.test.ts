@@ -72,7 +72,7 @@ const inside = (a: Scene.Mark | undefined, b: Scene.Mark | undefined) =>
 describe("Diagram.network", () => {
   it.effect("draws node parts as boxes, edge parts as lines, parents as nesting, each with its label", () =>
     Effect.gen(function*() {
-      const { problems, scene } = yield* Diagram.draw(Network)(example)
+      const { problems, scene } = yield* Diagram.draw(Network, example)
       const main = (tag: Scene.Mark["_tag"]) =>
         Array.map(
           Array.filter(scene.marks, (m) => m._tag === tag && !String.includes(m.id, "#")),
@@ -111,7 +111,7 @@ describe("Diagram.network", () => {
         edges: [{ from: "a", to: "b" }, { from: "a", to: "ghost" }],
         groups: [{ id: "g1", parent: "g2" }, { id: "g2", parent: "g1" }, { id: "g3", parent: "g3" }]
       }
-      const { problems, scene } = yield* Diagram.draw(Network)(model)
+      const { problems, scene } = yield* Diagram.draw(Network, model)
       expect(Array.map(Array.filter(problems, (p) => p.code === "omitted"), (p) => `${p.code} ${p.at}`))
         .toEqual([
           "omitted /nodes/a/group",
@@ -129,7 +129,7 @@ describe("Diagram.network", () => {
     Effect.gen(function*() {
       for (const type of [Flowchart, Kanban, Mindmap, Sequence, StateDiagram, Swimlane]) {
         const drawable = { name: "network", drawing: Diagram.network(type.catalog), forms: [], engines: [] }
-        const { problems, scene } = yield* Diagram.draw(drawable)(type.guide.example)
+        const { problems, scene } = yield* Diagram.draw(drawable, type.guide.example)
         const drawn = new Set([
           ...Array.map(scene.marks, (m) => m.part),
           ...Array.map(problems, (p) => String.slice(p.at, 1))
@@ -144,18 +144,22 @@ describe("Diagram.network", () => {
         expect(scene.engine, type.name).toBe("layered")
       }
       const settings = { engine: "grid" }
-      const { problems, scene } = yield* Diagram.draw({
-        name: "network",
-        drawing: Diagram.network(Toy.catalog),
-        forms: [],
-        engines: [Layout.layered, Layout.grid]
-      })(example, { layout: settings })
+      const { problems, scene } = yield* Diagram.draw(
+        {
+          name: "network",
+          drawing: Diagram.network(Toy.catalog),
+          forms: [],
+          engines: [Layout.layered, Layout.grid]
+        },
+        example,
+        { layout: settings }
+      )
       expect([scene.engine, Array.filter(problems, (p) => p.code === "unknown-engine")]).toEqual(["grid", []])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("draws a type that is a Schema alone: every word of its model drawn, and every law, drawTotal first", () =>
     Effect.gen(function*() {
-      const { problems, scene } = yield* Diagram.draw(Org)(org)
+      const { problems, scene } = yield* Diagram.draw(Org, org)
       const drawn = Array.flatMap(scene.marks, (m) => (m._tag === "Text" ? [Array.join(m.lines, " ")] : []))
       const words = ["Platform", "Ana Lima", "Bo Chen", "Cy Okafor", "Di Novak", "Core", "Web", "reports to"]
       expect(Array.filter(words, (w) => !drawn.includes(w))).toEqual([])

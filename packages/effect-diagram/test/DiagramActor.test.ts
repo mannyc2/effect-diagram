@@ -57,8 +57,8 @@ layer(env)("Diagram.actor", (it) => {
       const after = line.states[0]
       expect(after?.nodes.length).toBe(first.nodes.length + 1)
       // The blend is 400 ms, its end pinned at 1000: the change runs from 600. Each key is drawn after the one before.
-      const from = (yield* Diagram.draw(Flowchart)(first)).scene
-      const to = (yield* Diagram.draw(Flowchart)(after ?? first, { previous: from })).scene
+      const from = (yield* Diagram.draw(Flowchart, first)).scene
+      const to = (yield* Diagram.draw(Flowchart, after ?? first, { previous: from })).scene
       const change = Motion.between(from, to, { duration: 400 })
       for (const ms of [0, 599, 600, 700, 800, 950, 999]) {
         const shown = yield* line.scene(ms)

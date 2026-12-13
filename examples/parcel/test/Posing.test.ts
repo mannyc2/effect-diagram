@@ -161,7 +161,7 @@ const walk = (from: Scene.Point, to: Scene.Point): ReadonlyArray<Scene.Point> =>
 /** A part of Parcel in a state dragged along a path from where it is pressed: what a drop at the path's end does. */
 const dragged = (model: State, part: Part.Ref, path: (scene: Scene.Scene) => ReadonlyArray<Scene.Point>) =>
   Effect.gen(function*() {
-    const { scene } = yield* Diagram.draw(Moving)(model)
+    const { scene } = yield* Diagram.draw(Moving, model)
     const frames = yield* Stream.runCollect(Drag.play(target)(model, scene, part, path(scene)))
     return Option.flatMap(Array.last(Array.fromIterable(frames)), (frame) => Option.fromNullishOr(frame.choice))
   })
@@ -280,7 +280,7 @@ describe("each state of Parcel's drags", () => {
     ] as const
   )("is guessed where a render puts the part pressed: %s", ([, model, key]) =>
     Effect.gen(function*() {
-      const { scene } = yield* Diagram.draw(Moving)(model)
+      const { scene } = yield* Diagram.draw(Moving, model)
       const [part, at] = [Option.getOrThrow(Part.fromKey(key)), middleOf(scene, key)]
       const states = Drag.reach(Drag.specAt(target)(model, scene, part, at))
       expect(states.length).toBeGreaterThan(0)

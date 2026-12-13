@@ -176,8 +176,8 @@ describe("queries through groups", () => {
   const scene = make([a], { groups: [{ id: "g", transform: [1, 0, 0, 1, 100, 100] }] })
 
   it("hits and finds marks where they are drawn, answering with the marks as authored", () => {
-    expect(Scene.hit(scene, { x: 120, y: 120 })).toBe(a)
-    expect(Scene.hit(scene, { x: 20, y: 20 })).toBeUndefined()
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 120, y: 120 }))).toBe(a)
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 20, y: 20 }))).toBeUndefined()
     expect(Scene.near(scene, { x: 160, y: 125 }, 20)).toEqual([{ mark: a, distance: 10 }])
   })
 })
@@ -229,7 +229,7 @@ describe("Scene.lint of groups and frames", () => {
       groups: [{ id: "a", parent: "b", pose: { rotate: 10 } }, { id: "b", parent: "a", pose: { scale: 2 } }]
     })
     expect(Svg.write(loop)).toContain(`data-mark="b"`)
-    expect(Scene.hit(loop, { x: -1000, y: -1000 })).toBeUndefined()
+    expect(Option.getOrUndefined(Scene.hit(loop, { x: -1000, y: -1000 }))).toBeUndefined()
   })
 
   it("reports a loop once, missing parents and groups, and ids used twice", () => {

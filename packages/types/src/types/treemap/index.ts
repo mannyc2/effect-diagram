@@ -5,7 +5,7 @@
  * ```ts
  * import { Treemap } from "effect-diagram/types/treemap"
  * const model = { nodes: [{ id: "web" }, { id: "api", parent: "web", value: 30 }, { id: "ui", parent: "web", value: 70 }] }
- * const { scene } = yield* Diagram.draw(Treemap)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Treemap, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

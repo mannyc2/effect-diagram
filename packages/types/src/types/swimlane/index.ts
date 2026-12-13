@@ -8,7 +8,7 @@
  *   edges: [{ from: "pay", to: "ship" }],
  *   groups: [{ id: "buyer", label: "Buyer" }, { id: "store", label: "Store" }]
  * }
- * const { scene } = yield* Diagram.draw(Swimlane)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Swimlane, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

@@ -144,7 +144,7 @@ export const refuse = (href: string, reason: string) => new AssetError({ href: s
 
 /** An address's bytes: a raster data URL decoded here, anything else through `load`. */
 const read = (href: string, load: (href: string) => Effect.Effect<Uint8Array, AssetError>) => {
-  if (Scene.safeImageHref(href) === undefined) return Effect.fail(refuse(href, "the address is refused"))
+  if (Option.isNone(Scene.safeImageHref(href))) return Effect.fail(refuse(href, "the address is refused"))
   if (!DATA.test(href)) return load(href)
   const bytes = Base64.decode(String.replace(href, DATA, ""))
   return Result.isSuccess(bytes) ? Effect.succeed(bytes.success) : Effect.fail(refuse(href, "its data does not decode"))

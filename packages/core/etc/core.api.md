@@ -305,6 +305,8 @@ declare namespace Diagram {
         Lint,
         Members,
         draw,
+        drawTotal,
+        isDrawable,
         isCodec,
         register,
         typeOf,
@@ -352,7 +354,10 @@ const draggable: {
 };
 
 // @public
-const draw: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions) => Effect.Effect<Drawn, never, Text_2.TextMetrics>;
+const draw: {
+    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn, never, Text_2.TextMetrics>;
+    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn, never, Text_2.TextMetrics>;
+};
 
 // @public
 const draw_2: (spec: Spec, context: Context, arrange?: (p: Prepared) => Arranged, prepared?: Prepared) => Kernel.Run<Scene.Scene>;
@@ -403,6 +408,12 @@ interface DrawOptions {
 
 // @public
 const DRAWS: ReadonlyArray<Look.Shaping>;
+
+// @public
+const drawTotal: {
+    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn, never, Text_2.TextMetrics>;
+    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn, never, Text_2.TextMetrics>;
+};
 
 // @public
 const drawUnknown: <M, E>(self: Diagram_2<M, E>) => (input: unknown, options?: DrawOptions) => Effect.Effect<Drawn, never, Text_2.TextMetrics>;
@@ -793,6 +804,9 @@ const isCodec: (t: Served) => t is AnyCodec;
 
 // @public (undocumented)
 const isDiagram: (u: unknown) => u is Any;
+
+// @public
+const isDrawable: (u: unknown) => u is Drawable<unknown>;
 
 // @public
 interface Item {

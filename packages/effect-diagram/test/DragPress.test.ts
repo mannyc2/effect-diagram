@@ -14,6 +14,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { branching } from "./drag-models.ts"
 
@@ -38,7 +39,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
   it.effect("mainMarks: every part once, in the scene's order, kept per scene", () =>
     Effect.gen(function*() {
       const model = branching(6) as Model
-      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const { scene } = yield* Draw.draw(Flowchart, model)
       const marks = Drag.mainMarks(scene)
       const parts = [...new Set(Array.flatMap(scene.marks, (m) => (m.part === undefined ? [] : [m.part])))]
       expect([...marks.keys()]).toEqual(parts)
@@ -57,7 +58,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
   it.effect("a part drawn in a group with a map is grabbed under the pointer, in the scene's space, as hit sees it", () =>
     Effect.gen(function*() {
       const model = branching(6) as Model
-      const { scene: plain } = yield* Draw.draw(Flowchart)(model)
+      const { scene: plain } = yield* Draw.draw(Flowchart, model)
       // The same marks in a group that halves them and moves them over: drawn where the group puts them.
       const scene = Scene.group(
         { ...plain, marks: [] },
@@ -67,7 +68,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const own = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(plain).get("nodes/n2")))
       const drawn = { x: 0.5 * own.x + 120, y: 0.5 * own.y + 60, width: 0.5 * own.width, height: 0.5 * own.height }
       const at = { x: drawn.x + 0.25 * drawn.width, y: drawn.y + 0.75 * drawn.height }
-      expect(Scene.hit(scene, at)?.part).toBe("nodes/n2")
+      expect(Option.getOrUndefined(Scene.hit(scene, at))?.part).toBe("nodes/n2")
       // Its main mark is where it is drawn, and a press there grabs the point under the pointer: the start, drawn,
       // has it there.
       const main = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(scene).get("nodes/n2")))
@@ -81,7 +82,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
   it.effect("specAt: a part pressed at its centre drags what generate offers there", () =>
     Effect.gen(function*() {
       const model = branching(6) as Model
-      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const { scene } = yield* Draw.draw(Flowchart, model)
       const node = { collection: "nodes", id: "n2" }
       const spec = Drag.specAt(Flowchart)(model, scene, node, centre(scene, "nodes/n2"))
       expect(keys(spec).length).toBeGreaterThan(0)
@@ -91,7 +92,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
   it.effect("specAt grabs a line by its nearer end; moves offers both ends, each state once", () =>
     Effect.gen(function*() {
       const model = branching(6) as Model
-      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const { scene } = yield* Draw.draw(Flowchart, model)
       const edge = { collection: "edges", id: "n0->n1" }
       // n0 is the line's `from` end, n1 its `to` end.
       const fromEnd = keys(Drag.specAt(Flowchart)(model, scene, edge, centre(scene, "nodes/n0")))
@@ -113,7 +114,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
   it.effect("specAt and moves put a page's drags over the type's", () =>
     Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const at = centre(scene, "cards/docs")
       expect(keys(Drag.specAt(Kanban)(kb, scene, docs, at))).toEqual(["into:column:columns/done"])
       const page: Drag.Override<KanbanModel> = (generated) => Drag.closest([generated.all, Drag.fixed(moveDone)])
@@ -130,7 +131,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
   it.effect("a type's and a page's drags are told where the part was pressed, and may pick by it", () =>
     Effect.scoped(Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const card = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(scene).get("cards/docs")))
       const presses: Array<Drag.Press> = []
       // The card's left half takes it one way, its right half the other.
@@ -173,7 +174,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
   it.effect("start runs specAt's spec for the press, or the spec it is given", () =>
     Effect.scoped(Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const at = centre(scene, "cards/docs")
       const target = Draw.draggable(Kanban)
       const own = yield* Drag.start(target)(kb, scene, docs, at)
@@ -188,7 +189,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
   it.effect("Session.towards picks the target that way; Session.idle once the renders rest", () =>
     Effect.scoped(Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const at = centre(scene, "cards/docs")
       const session = yield* Drag.start(Draw.draggable(Kanban))(kb, scene, docs, at)
       // The renders wait behind the press.

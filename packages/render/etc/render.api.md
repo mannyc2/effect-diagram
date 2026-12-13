@@ -142,6 +142,7 @@ interface Found {
 declare namespace Frames {
     export {
         Seekable,
+        isSeekable,
         Options,
         Still,
         times,
@@ -158,6 +159,9 @@ const groupFilter: {
         readonly _tag: "Group";
     }>, defs: Scene.Defs | undefined): DefNode | undefined;
 };
+
+// @public
+const isSeekable: (u: unknown) => u is Seekable;
 
 // @public
 const layerFiles: (root: string) => Layer.Layer<Assets_2, never, FileSystem_2.FileSystem | Path.Path>;

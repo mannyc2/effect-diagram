@@ -8,7 +8,7 @@
  *   flows: [{ id: "writer", label: "Writer" }],
  *   lines: [{ from: "brief", to: "draft" }, { from: "draft", to: "search" }]
  * }
- * const { scene } = yield* Diagram.draw(AgentFlow)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(AgentFlow, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

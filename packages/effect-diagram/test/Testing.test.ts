@@ -29,7 +29,7 @@ const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
   return r.success.model as M
 }
 const draw = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, width = 600): Effect.Effect<Scene.Scene> =>
-  Effect.map(Diagram.draw(diagram)(model, { width }), (d) => d.scene).pipe(Effect.provide(Testing.fixedText()))
+  Effect.map(Diagram.draw(diagram, model, { width }), (d) => d.scene).pipe(Effect.provide(Testing.fixedText()))
 
 const flow = read(
   flowchart as Mermaid.Codec<FlowchartModel>,

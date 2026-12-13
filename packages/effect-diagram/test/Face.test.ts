@@ -57,7 +57,7 @@ it.effect("the face has every character the guide examples and the corpus draw, 
     }
     const all: ReadonlyArray<Diagram.Any> = Array.map(types, (codec) => codec.diagram)
     for (const diagram of all) {
-      look(`${diagram.name}'s guide example`, yield* scene(Diagram.draw(diagram)(diagram.guide.example)))
+      look(`${diagram.name}'s guide example`, yield* scene(Diagram.draw(diagram, diagram.guide.example)))
     }
     let inputs = 0
     for (const file of Array.filter(yield* fs.readDirectory(corpus), (f) => String.endsWith(f, ".json")).sort()) {

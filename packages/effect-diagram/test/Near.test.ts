@@ -56,7 +56,11 @@ describe("the graph kit's Graph.previous", () => {
         })
     }
     const { drawing, forms, lint, name } = Flowchart
-    return { seen, draw: Diagram.draw({ name, drawing, forms, lint, engines: [spy, ...Flowchart.engines] }) }
+    return {
+      seen,
+      draw: (model: typeof Flowchart.Type, options?: Diagram.DrawOptions) =>
+        Diagram.draw({ name, drawing, forms, lint, engines: [spy, ...Flowchart.engines] }, model, options)
+    }
   }
   const model = {
     nodes: Array.map(["a", "b", "c", "d"], (id) => ({ id, label: `Step ${id}`, ...(id < "c" ? { group: "g" } : {}) })),
@@ -88,7 +92,7 @@ describe("the graph kit's Graph.previous", () => {
 
   it.effect("holds none when the last scene was drawn in another form", () =>
     Effect.gen(function*() {
-      const narrow = (yield* Diagram.draw(Flowchart)(model, { width: 1440, layout: { forms: ["narrow"] } })).scene
+      const narrow = (yield* Diagram.draw(Flowchart, model, { width: 1440, layout: { forms: ["narrow"] } })).scene
       expect(narrow.fit.form).toBe("narrow")
       const again = watched()
       const wide = yield* again.draw(model, { width: 1440, previous: narrow })
@@ -214,7 +218,7 @@ describe("a board's edit", () => {
       const was = at((yield* s.state).scene)
       yield* s.board.edit(Patch.diff(Flowchart)(before, after))
       const near = at((yield* s.state).scene)
-      const fresh = at((yield* Diagram.draw(Flowchart)(after, { width: 1440 })).scene)
+      const fresh = at((yield* Diagram.draw(Flowchart, after, { width: 1440 })).scene)
       const ids = Array.map(nodes, (n) => n.id)
       expect(most(was, fresh, ids)).toBeGreaterThan(10)
       expect(most(was, near, ids)).toBeLessThan(1)

@@ -9,7 +9,7 @@
  *   items: [{ id: "probe", domain: "complex", text: "Run a chaos experiment" }],
  *   moves: [{ id: "codified", from: "complex", to: "clear", label: "Fix codified" }]
  * }
- * const { scene } = yield* Diagram.draw(Cynefin)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Cynefin, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

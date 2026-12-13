@@ -20,4 +20,4 @@ export const forms = Array.map(run(Diagram.responsive(p.diagram)(p.checked, { mi
 }))
 
 /** The form one width gets. */
-export const formAt = (width: number) => run(Diagram.draw(p.diagram)(p.checked, { width })).scene.fit.form
+export const formAt = (width: number) => run(Diagram.draw(p.diagram, p.checked, { width })).scene.fit.form

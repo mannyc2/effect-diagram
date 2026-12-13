@@ -4,7 +4,7 @@
  *
  * ```ts
  * import { Gantt } from "effect-diagram/types/gantt"
- * const drawn = yield* Diagram.draw(Gantt)({ tasks: [{ id: "a", name: "Build", start: "2026-01-05", duration: "5d" }] })
+ * const drawn = yield* Diagram.draw(Gantt, { tasks: [{ id: "a", name: "Build", start: "2026-01-05", duration: "5d" }] })
  * ```
  *
  * @since 1.0.0

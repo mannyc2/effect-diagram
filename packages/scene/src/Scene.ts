@@ -28,7 +28,7 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import type * as Option from "effect/Option"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import type * as Look from "./internal/look/lookTypes.ts"
@@ -53,6 +53,7 @@ import type {
   Role,
   Scene
 } from "./internal/scene/sceneTypes.ts"
+import { TypeId } from "./internal/scene/sceneTypes.ts"
 import * as Space from "./internal/scene/space.ts"
 
 export type { Placed } from "./internal/scene/image.ts"
@@ -156,29 +157,74 @@ const codec = () => {
     changes: Patch.Patch, problems: list(Problem.Problem)
   })
   return Schema.Struct({
-    type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,
+    [TypeId]: Schema.tagDefaultOmit(TypeId), type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,
     look: str, palette: Schema.Record(str, Schema.Struct({ light: str, dark: opt(str) })), engine: str,
     layout: list(Problem.Problem), points: Schema.Record(str, Schema.Struct({ x: num, y: num })),
     groups: opt(list(group)), camera: opt(matrix), defs: opt(Defs.Defs)
   }).annotate({ identifier: "Scene" })
 }
 
-/** Scenes cross RPC, hydration and the board's props through this. */
+/**
+ * Scenes cross RPC, hydration and the board's props through this. Decoding brands the scene (`TypeId`); encoding
+ * leaves the brand out, so the JSON is as it was.
+ */
 export const schema: Schema.Codec<Scene, unknown> = /*#__PURE__*/ codec()
 
-/** Whether a dual's first argument is the scene: the options or point that follow never hold marks. */
-const isScene = (u: unknown): u is Scene => Predicate.hasProperty(u, "marks")
+export {
+  /** A scene's brand: an own string key every scene carries, so a spread keeps it. `isScene` checks it. */
+  TypeId
+}
+
+/**
+ * Whether a value is a scene: it carries the scene brand. Total: any value may be asked, and a plain object with
+ * marks but no brand is not a scene.
+ */
+export const isScene = (u: unknown): u is Scene => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
+
+/**
+ * A scene with some of its fields changed: what `f` returns replaces those fields, and the brand stays. The way to
+ * derive a scene outside this module, in place of a spread that says nothing of what it keeps.
+ */
+export const modify: {
+  (f: (scene: Scene) => Partial<Omit<Scene, TypeId>>): (self: Scene) => Scene
+  (self: Scene, f: (scene: Scene) => Partial<Omit<Scene, TypeId>>): Scene
+} = /*#__PURE__*/ dual(
+  (args) => isScene(args[0]),
+  (self: Scene, f: (scene: Scene) => Partial<Omit<Scene, TypeId>>): Scene => ({ ...self, ...f(self), [TypeId]: TypeId })
+)
+
+/**
+ * A point. Points, boxes and sizes are plain records, so `Equal.equals` and `Hash.hash` compare them by their fields: a
+ * point made here and a `{ x, y }` written out are equal, as a cache keyed by geometry needs. (A value that carried
+ * its own `Equal` would never equal a plain one, in Effect 4.)
+ */
+export const point = (x: number, y: number): Point => ({ x, y })
+
+/** A box at `(x, y)`, `width` wide and `height` high: a plain record, compared by its fields (see `point`). */
+export const box = (x: number, y: number, width: number, height: number): Box => ({ x, y, width, height })
+
+/** A width and a height. */
+export interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+/** A size `width` by `height`: a plain record, compared by its fields (see `point`). */
+export const size = (width: number, height: number): Size => ({ width, height })
 
 /**
  * The topmost mark of a part under a point (decorations are skipped): a shape within `slop` px (default 4), a line
  * within `slop + 2` px of its drawn curve, never its control polygon (cubics cut into chords within half a pixel,
  * by Wang's bound). A point a clip hides, the mark's own or a group's it sits in, is as far as the clip's edge.
- * A grid index is built once per scene.
+ * A grid index is built once per scene. None when no part is under the point.
  */
 export const hit: {
-  (at: Point, slop?: number): (scene: Scene) => Mark | undefined
-  (scene: Scene, at: Point, slop?: number): Mark | undefined
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Hits.hit)
+  (at: Point, slop?: number): (scene: Scene) => Option.Option<Mark>
+  (scene: Scene, at: Point, slop?: number): Option.Option<Mark>
+} = /*#__PURE__*/ dual(
+  (args) => isScene(args[0]),
+  (scene: Scene, at: Point, slop?: number): Option.Option<Mark> => Option.fromUndefinedOr(Hits.hit(scene, at, slop))
+)
 
 /** The marks within `radius` of a point, nearest first, each with its `distance` from the point (R-CHAR-05). */
 export const near: {
@@ -192,11 +238,14 @@ export const distance: {
   (mark: Mark, at: Point): number
 } = /*#__PURE__*/ dual(2, Outlines.distance)
 
-/** The mark with an id, or undefined. */
+/** The mark with an id; none when the scene has no mark of that id. */
 export const find: {
-  (id: string): (scene: Scene) => Mark | undefined
-  (scene: Scene, id: string): Mark | undefined
-} = /*#__PURE__*/ dual(2, Plain.find)
+  (id: string): (scene: Scene) => Option.Option<Mark>
+  (scene: Scene, id: string): Option.Option<Mark>
+} = /*#__PURE__*/ dual(
+  (args) => isScene(args[0]),
+  (scene: Scene, id: string): Option.Option<Mark> => Option.fromUndefinedOr(Plain.find(scene, id))
+)
 
 /** The marks that draw one part (`part`) or show it (`parts`). */
 export const ofPart: {
@@ -210,11 +259,22 @@ export const anchor: {
   (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point
 } = /*#__PURE__*/ dual(2, Outlines.anchor)
 
+/** The tags a mark may have, one per kind of mark. */
+const MARK_TAGS: ReadonlySet<string> = /*#__PURE__*/ new Set(["Rect", "Ellipse", "Path", "Text", "Icon", "Image"])
+
+/**
+ * Whether a value is a mark: an object with a mark's tag (`Rect`, `Ellipse`, `Path`, `Text`, `Icon`, `Image`) and a
+ * string id. Total: any value may be asked.
+ */
+export const isMark = (u: unknown): u is Mark =>
+  Predicate.hasProperty(u, "_tag") && Predicate.isString(u._tag) && MARK_TAGS.has(u._tag) &&
+  Predicate.hasProperty(u, "id") && Predicate.isString(u.id)
+
 /** Any mark as an outline with `segments` cubic segments, for morphing; rectangles keep their round corners. */
 export const outline: {
   (segments?: number): (mark: Mark) => Outline
   (mark: Mark, segments?: number): Outline
-} = /*#__PURE__*/ dual((args) => Predicate.isObject(args[0]), Outlines.outline)
+} = /*#__PURE__*/ dual((args) => isMark(args[0]), Outlines.outline)
 
 /**
  * A point along an outline by arc length (R-CHAR-08): at a distance in px or a share of the length, with the unit
@@ -415,9 +475,10 @@ export const mixMatrix: (from: Matrix, to: Matrix, t: number) => Matrix = Space.
 /**
  * An image's address if a writer may load it: http(s), a relative path (not `//`), an `asset:` id for an `Assets`
  * service, or base64 PNG, JPEG, WebP, GIF or AVIF data. Never SVG data (it can carry script), another scheme, a bare
- * fragment (`#…`), or an address with whitespace, controls, quotes, angle brackets or backslashes. Plain.
+ * fragment (`#…`), or an address with whitespace, controls, quotes, angle brackets or backslashes: for those, none.
+ * Plain.
  */
-export const safeImageHref: (href: string) => string | undefined = Images.safeImageHref
+export const safeImageHref = (href: string): Option.Option<string> => Option.fromUndefinedOr(Images.safeImageHref(href))
 
 /**
  * Where an image's picture sits in its box, as CSS's `object-fit` and `object-position` put it: the rectangle it is

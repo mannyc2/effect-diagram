@@ -5,7 +5,7 @@
  * ```ts
  * import { Pie } from "effect-diagram/types/pie"
  * const model = { slices: [{ label: "Dogs", value: 386 }, { label: "Cats", value: 85 }] }
- * const { scene } = yield* Diagram.draw(Pie)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Pie, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

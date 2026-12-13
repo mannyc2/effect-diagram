@@ -166,7 +166,7 @@ export const Figure = <M, E, Msg>(
     // Measured with the bundled tables, as the server measures, so the browser's first scenes are the server's.
     const all = draw.width === undefined
       ? Diagram.responsive(diagram)(model, { ...draw, min: 320, max: 1440 })
-      : Effect.map(Diagram.draw(diagram)(model, draw), (d) => [{ from: 0, drawn: d }])
+      : Effect.map(Diagram.drawTotal(diagram, model, draw), (d) => [{ from: 0, drawn: d }])
     return {
       drawings: Array.map(Effect.runSync(Effect.provideService(all, Text.TextMetrics, Text.metricsBuiltin)), (d) => ({
         from: d.from,

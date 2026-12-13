@@ -44,6 +44,11 @@
       "types": "./dist/Scene.d.ts",
       "default": "./dist/Scene.js"
     },
+    "./Units": {
+      "@effect-diagram/source": "./src/Units.ts",
+      "types": "./dist/Units.d.ts",
+      "default": "./dist/Units.js"
+    },
     "./internal/*": null
   },
   "files": [

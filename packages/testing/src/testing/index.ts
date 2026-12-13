@@ -74,6 +74,7 @@ export { snapshot } from "./snapshot.ts"
 
 export { laws } from "./laws.ts"
 
+export * as ContextLaws from "./contextLaws.ts"
 export { dragFeel } from "./drag.ts"
 
 /**
@@ -81,3 +82,4 @@ export { dragFeel } from "./drag.ts"
  * no global state (`layoutZeroGlobalStateLaw`), and a suite holds under each provider (`providerSubstitutionLaw`).
  */
 export * as LayerTransparencyLaws from "./layerTransparency.ts"
+export * as EffectLaws from "./effectLaws.ts"

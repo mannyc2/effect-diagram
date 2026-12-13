@@ -35,6 +35,7 @@ import { Lens } from 'effect/Optic';
 import * as McpProtocol from 'effect/ai/McpProtocol';
 import * as McpServer from 'effect/ai/McpServer';
 import * as Metric from 'effect/Metric';
+import * as Newtype from 'effect/Newtype';
 import * as Optic from 'effect/Optic';
 import * as Option_2 from 'effect/Option';
 import * as Order from 'effect/Order';
@@ -350,7 +351,7 @@ declare namespace Assets {
         Found,
         Mime,
         Resolved_2 as Resolved,
-        Size_2 as Size
+        Size_3 as Size
     }
 }
 
@@ -544,7 +545,7 @@ declare namespace Board {
         Interaction,
         Options_3 as Options,
         Recorded,
-        Size,
+        Size_2 as Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
@@ -571,7 +572,7 @@ declare namespace Board_2 {
         Interaction,
         Options_3 as Options,
         Recorded,
-        Size,
+        Size_2 as Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
@@ -599,7 +600,7 @@ interface Board_3<M> {
     readonly input: (event: Input) => Effect.Effect<void>;
     // (undocumented)
     readonly redo: Effect.Effect<void>;
-    readonly resize: (width: number, sizes?: Readonly<Record<string, Size>>) => Effect.Effect<void>;
+    readonly resize: (width: number, sizes?: Readonly<Record<string, Size_2>>) => Effect.Effect<void>;
     readonly restyle: (patch: Patch_2.Patch, options?: {
         readonly base?: number | undefined;
         readonly by?: Author | undefined;
@@ -696,6 +697,9 @@ interface Box {
     readonly width: number;
     readonly widths: ReadonlyArray<number>;
 }
+
+// @public
+const box: (x: number, y: number, width: number, height: number) => Box_2;
 
 // @public
 interface Box_2 {
@@ -1525,8 +1529,8 @@ declare namespace Color_2 {
 
 // @public
 const colorOf: {
-    (token: string): (palette: Palette | undefined) => string | undefined;
-    (palette: Palette | undefined, token: string): string | undefined;
+    (token: string): (palette: Palette | undefined) => Option_2.Option<string>;
+    (palette: Palette | undefined, token: string): Option_2.Option<string>;
 };
 
 // @public
@@ -1727,6 +1731,12 @@ interface Context_3<S> {
     readonly track: (collection: string, index: number, span?: Problem_2.Span) => void;
 }
 
+declare namespace ContextLaws {
+    export {
+        lookOverrideCompositionLaw
+    }
+}
+
 // @public
 const contrast: Look_3;
 
@@ -1791,6 +1801,10 @@ interface Cue extends Contact {
 }
 
 // @public
+class Current extends /*#__PURE__*/ Current_base {
+}
+
+// @public
 type Curve = CurveName | {
     readonly _tag: "Bezier";
     readonly points: readonly [x1: number, y1: number, x2: number, y2: number];
@@ -1809,7 +1823,7 @@ type Curve = CurveName | {
 const Curve: Schema.Codec<Curve>;
 
 // @public
-const curve: (c?: Curve_2, duration?: number) => (x: number) => number;
+const curve: (c?: Curve_2, duration?: Duration.Input) => (x: number) => number;
 
 // @public
 type Curve_2 = Look_2.Curve;
@@ -2113,7 +2127,7 @@ declare namespace Diagram {
         thesis,
         Motion_5 as Motion,
         Moving,
-        TypeId,
+        TypeId_4 as TypeId,
         Any,
         Context_2 as Context,
         Diagram_3 as Diagram,
@@ -2125,6 +2139,8 @@ declare namespace Diagram {
         Lint,
         Members,
         draw,
+        drawTotal,
+        isDrawable,
         isCodec,
         register_3 as register,
         typeOf,
@@ -2162,7 +2178,7 @@ declare namespace Diagram_5 {
         thesis,
         Motion_5 as Motion,
         Moving,
-        TypeId,
+        TypeId_4 as TypeId,
         Any,
         Context_2 as Context,
         Diagram_3 as Diagram,
@@ -2174,6 +2190,8 @@ declare namespace Diagram_5 {
         Lint,
         Members,
         draw,
+        drawTotal,
+        isDrawable,
         isCodec,
         register_3 as register,
         typeOf,
@@ -2367,6 +2385,7 @@ declare namespace Drag {
         Spec,
         StartOptions,
         Target,
+        isSpec,
         fixed,
         vary,
         dropTarget,
@@ -2412,6 +2431,7 @@ declare namespace Drag_3 {
         Spec,
         StartOptions,
         Target,
+        isSpec,
         fixed,
         vary,
         dropTarget,
@@ -2468,7 +2488,10 @@ declare namespace DragTesting {
 }
 
 // @public
-const draw: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+const draw: {
+    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+};
 
 // @public (undocumented)
 const draw_2: (params: DrawParams) => Effect.Effect<DrawResult, never, Requirements>;
@@ -2957,7 +2980,13 @@ type DrawResult = typeof DrawResult.Type;
 const DRAWS: ReadonlyArray<Look_2.Shaping>;
 
 // @public
-const drawTotal: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+const drawTotal: {
+    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+};
+
+// @public
+const drawTotal_2: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
 const drawUnknown: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: DrawOptions) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
@@ -2978,6 +3007,12 @@ const dropTarget: <M>(zone: string, state: Choice, options?: {
 
 // @public (undocumented)
 const Duration_3: Schema.String;
+
+// @public
+type DurationKind = "clip" | "offset" | "loop";
+
+// @public
+const durationValidationLaw: () => LawResult;
 
 // @public
 const during: {
@@ -3191,6 +3226,14 @@ const effectiveOpacity: {
     (mark: Mark): (scene: Scene_3) => number;
     (scene: Scene_3, mark: Mark): number;
 };
+
+declare namespace EffectLaws {
+    export {
+        typeIdGuardLaw,
+        pipeableAndDualParityLaw,
+        durationValidationLaw
+    }
+}
 
 // @public (undocumented)
 const Element_2: Schema.Struct<{
@@ -3665,7 +3708,9 @@ declare namespace Film {
         ElementPose,
         Film_2 as Film,
         Frame_6 as Frame,
-        make_11 as make,
+        TypeId_3 as TypeId,
+        isFilm,
+        make_12 as make,
         cast_2 as cast,
         frame_3 as frame,
         length_4 as length,
@@ -3683,6 +3728,7 @@ const film: (input: FilmInput) => Effect.Effect<PlannedFilm, never, Text_3.TextM
 
 // @public
 interface Film_2<R = never> extends Pipeable.Pipeable {
+    readonly [TypeId_3]: TypeId_3;
     readonly camera: Option_2.Option<(time: number, scroll: number) => Effect.Effect<Scene_4.Matrix, never, R>>;
     readonly cast: ReadonlyArray<Cast<R>>;
     readonly cues: ReadonlyArray<Cue>;
@@ -4461,8 +4507,8 @@ const filter: {
 
 // @public
 const find: {
-    (id: string): (scene: Scene_3) => Mark | undefined;
-    (scene: Scene_3, id: string): Mark | undefined;
+    (id: string): (scene: Scene_3) => Option_2.Option<Mark>;
+    (scene: Scene_3, id: string): Option_2.Option<Mark>;
 };
 
 // @public
@@ -4664,7 +4710,7 @@ interface FontFace_2 {
 
 declare namespace FontFiles {
     export {
-        layer
+        layer_2 as layer
     }
 }
 
@@ -4946,6 +4992,7 @@ class FrameRate extends /*#__PURE__*/ FrameRate_base {
 declare namespace Frames {
     export {
         Seekable,
+        isSeekable,
         Options_6 as Options,
         Still,
         times,
@@ -5130,6 +5177,8 @@ interface Grain {
 declare namespace Grammar {
     export {
         make_8 as make,
+        TypeId_5 as TypeId,
+        isGrammar,
         BaseSpec,
         Block,
         Context_3 as Context,
@@ -5224,6 +5273,7 @@ const grammar_29: Grammar_2.Grammar<TreeView>;
 
 // @public
 interface Grammar_3<M> {
+    readonly [TypeId_5]: TypeId_5;
     // (undocumented)
     readonly aliases?: ReadonlyArray<string> | undefined;
     // (undocumented)
@@ -5258,6 +5308,8 @@ const grammar_33: Grammar_2.Grammar<XyChart>;
 declare namespace Grammar_4 {
     export {
         make_8 as make,
+        TypeId_5 as TypeId,
+        isGrammar,
         BaseSpec,
         Block,
         Context_3 as Context,
@@ -5561,6 +5613,13 @@ const groupFilter: {
 };
 
 // @public
+interface GroupId extends Newtype.Newtype<"effect-diagram/GroupId", string> {
+}
+
+// @public
+const GroupId: Optic.Iso<GroupId, string>;
+
+// @public
 const groupsCompose: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
@@ -5679,8 +5738,8 @@ const hex: (r: number, g: number, b: number) => string;
 
 // @public
 const hit: {
-    (at: Point, slop?: number): (scene: Scene_3) => Mark | undefined;
-    (scene: Scene_3, at: Point, slop?: number): Mark | undefined;
+    (at: Point, slop?: number): (scene: Scene_3) => Option_2.Option<Mark>;
+    (scene: Scene_3, at: Point, slop?: number): Option_2.Option<Mark>;
 };
 
 // @public
@@ -5931,6 +5990,12 @@ class Invalid extends /*#__PURE__*/ Invalid_base {
 }
 
 // @public
+class InvalidDuration extends /*#__PURE__*/ InvalidDuration_base {
+    // (undocumented)
+    get message(): string;
+}
+
+// @public
 class InvalidState extends /*#__PURE__*/ InvalidState_base {
 }
 
@@ -5943,11 +6008,20 @@ const isCodec: (t: Served) => t is AnyCodec;
 // @public (undocumented)
 const isDiagram: (u: unknown) => u is Any;
 
+// @public
+const isDrawable: (u: unknown) => u is Drawable<unknown>;
+
 // @public (undocumented)
 const isError: (problem: Problem_3) => boolean;
 
 // @public
+const isFilm: typeof Films.isFilm;
+
+// @public
 const isFolder: (name: string) => name is Folder;
+
+// @public
+const isGrammar: (u: unknown) => u is Grammar_3<unknown>;
 
 // @public (undocumented)
 interface Ishikawa extends M.Of<typeof _Model_13> {
@@ -5957,7 +6031,31 @@ interface Ishikawa extends M.Of<typeof _Model_13> {
 const Ishikawa_2: Codec_2<Ishikawa, unknown, never, never> & Diagram_2.Members<Ishikawa>;
 
 // @public
+const isLook: (u: unknown) => u is Look_3;
+
+// @public
+const isMark: (u: unknown) => u is Mark;
+
+// @public
+const isScene: (u: unknown) => u is Scene_3;
+
+// @public
+const isSeekable: (u: unknown) => u is Seekable;
+
+// @public
+const isSpec: (u: unknown) => u is Spec<unknown>;
+
+// @public
+const isSpring: (u: unknown) => u is Spring;
+
+// @public
 const isStill_2: typeof Moves.isStill;
+
+// @public
+const isTimeline: (u: unknown) => u is Timeline;
+
+// @public
+const isTransition: (u: unknown) => u is Transition;
 
 // @public (undocumented)
 interface Item {
@@ -6503,7 +6601,7 @@ interface LawsOptions<S, F, R> {
 }
 
 // @public
-const layer: (files: Readonly<Record<string, string>>) => Layer.Layer<Text_3.Fonts, Text_3.FontError, FileSystem_2.FileSystem>;
+const layer: (look: Look_3) => Layer.Layer<never>;
 
 // @public
 interface Layer_2<S, R = never> {
@@ -6514,10 +6612,13 @@ interface Layer_2<S, R = never> {
 }
 
 // @public
-const layer_3: typeof Moves.layer;
+const layer_2: (files: Readonly<Record<string, string>>) => Layer.Layer<Text_3.Fonts, Text_3.FontError, FileSystem_2.FileSystem>;
 
 // @public
-const layer_4: Layer.Layer<never>;
+const layer_4: typeof Moves.layer;
+
+// @public
+const layer_5: Layer.Layer<never>;
 
 // @public
 const layerBuiltin: Layer.Layer<TextMetrics_2>;
@@ -6928,6 +7029,8 @@ declare namespace Look {
         schema,
         ShapeDef,
         Style,
+        TypeId_2 as TypeId,
+        isLook,
         Brand,
         Look_3 as Look,
         Metrics,
@@ -6950,6 +7053,9 @@ declare namespace Look {
         contrast,
         mermaid,
         merge,
+        Current,
+        layer,
+        withOverride,
         ReducerOverride,
         CombinerOverride,
         derive,
@@ -6970,6 +7076,7 @@ declare namespace Look {
 
 // @public
 interface Look_3 {
+    readonly [TypeId_2]: TypeId_2;
     readonly dark?: Palette | undefined;
     // (undocumented)
     readonly defs?: Scene_2.Defs | undefined;
@@ -6998,6 +7105,8 @@ declare namespace Look_5 {
         schema,
         ShapeDef,
         Style,
+        TypeId_2 as TypeId,
+        isLook,
         Brand,
         Look_3 as Look,
         Metrics,
@@ -7020,6 +7129,9 @@ declare namespace Look_5 {
         contrast,
         mermaid,
         merge,
+        Current,
+        layer,
+        withOverride,
         ReducerOverride,
         CombinerOverride,
         derive,
@@ -7058,6 +7170,9 @@ type LookedAt = typeof LookedAt.Type;
 const lookingAt_2: typeof Views.lookingAt;
 
 // @public
+const lookOverrideCompositionLaw: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 const lossy: (cx: {
     readonly report: Grammar_2.Report;
 }, message: string, at?: string, span?: Problem_2.Span) => void;
@@ -7072,7 +7187,7 @@ const make: (code: Problem_3["code"], at: string, message: string, more?: Omit<P
 const make_10: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options_3<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 // @public
-const make_11: typeof Films.make;
+const make_12: typeof Films.make;
 
 // @public (undocumented)
 const make_13: (options: {
@@ -7202,6 +7317,13 @@ const markFilter: {
 };
 
 // @public
+interface MarkId extends Newtype.Newtype<"effect-diagram/MarkId", string> {
+}
+
+// @public
+const MarkId: Optic.Iso<MarkId, string>;
+
+// @public
 type Match = "id" | "part" | "key" | "row" | "near";
 
 // @public
@@ -7272,7 +7394,7 @@ const meets: (a: Box_8, b: Box_8, gap?: number) => boolean;
 // @public
 interface Members<M> extends Drawable<M> {
     // (undocumented)
-    readonly [TypeId]: TypeId;
+    readonly [TypeId_4]: TypeId_4;
     // (undocumented)
     readonly catalog: Part_2.Catalog;
     readonly codes: ReadonlyArray<Problem_2.TypeCodeInfo>;
@@ -7492,6 +7614,12 @@ interface Metrics {
 const metricsBuiltin: typeof TextMetrics_2.Service;
 
 // @public
+const millis: (input: Duration.Input, kind?: DurationKind) => Result.Result<number, InvalidDuration>;
+
+// @public
+const millisUnsafe: (input: Duration.Input, kind?: DurationKind) => number;
+
+// @public
 type Mime = "image/png" | "image/jpeg" | "image/webp" | "image/gif" | "image/avif";
 
 // @public
@@ -7679,6 +7807,12 @@ interface ModelSpec<M> extends BaseSpec<M, M> {
 }
 
 // @public
+const modify: {
+    (f: (scene: Scene_3) => Partial<Omit<Scene_3, TypeId>>): (self: Scene_3) => Scene_3;
+    (self: Scene_3, f: (scene: Scene_3) => Partial<Omit<Scene_3, TypeId>>): Scene_3;
+};
+
+// @public
 const Moment: Schema.Struct<{
     readonly name: Schema.String;
     readonly fact: Schema.Int;
@@ -7725,6 +7859,7 @@ declare namespace Motion {
         between_2 as between,
         mixMarks,
         spring,
+        isSpring,
         builtinPresets,
         Registry_2 as Registry,
         Presets,
@@ -7740,7 +7875,9 @@ declare namespace Motion {
         frames_2 as frames,
         FramesOptions,
         reduced,
-        reducedTransition
+        reducedTransition,
+        isTimeline,
+        isTransition
     }
 }
 
@@ -7792,6 +7929,7 @@ declare namespace Motion_6 {
         between_2 as between,
         mixMarks,
         spring,
+        isSpring,
         builtinPresets,
         Registry_2 as Registry,
         Presets,
@@ -7807,7 +7945,9 @@ declare namespace Motion_6 {
         frames_2 as frames,
         FramesOptions,
         reduced,
-        reducedTransition
+        reducedTransition,
+        isTimeline,
+        isTransition
     }
 }
 
@@ -7836,7 +7976,7 @@ declare namespace Move {
         freeze_2 as freeze,
         focus_5 as focus,
         track_2 as track,
-        layer_3 as layer
+        layer_4 as layer
     }
 }
 
@@ -7950,6 +8090,13 @@ const moving: {
     <M, F, R>(motion: Motion_5<M, F, R>): <T extends Diagram_3<M, unknown>>(self: T) => T & Moving<M, F, R>;
     <T extends Any, F, R>(self: T, motion: Motion_5<T["Type"], F, R>): T & Moving<T["Type"], F, R>;
 };
+
+// @public
+interface Ms extends Newtype.Newtype<"effect-diagram/Ms", number> {
+}
+
+// @public
+const Ms: Optic.Iso<Ms, number>;
 
 // @public
 const multiFormat: (t: number) => string;
@@ -9040,6 +9187,9 @@ const pieces: (text: string) => Array<string>;
 const pieces_2: (a: number, b: number, cuts: ReadonlyArray<readonly [number, number]>) => Array<readonly [number, number]>;
 
 // @public
+const pipeableAndDualParityLaw: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 const place: {
     (guest: Scene_3, options: Places.PlaceOptions): (host: Scene_3) => Scene_3;
     (host: Scene_3, guest: Scene_3, options: Places.PlaceOptions): Scene_3;
@@ -9227,6 +9377,9 @@ interface Point {
     // (undocumented)
     readonly y: number;
 }
+
+// @public
+const point: (x: number, y: number) => Point;
 
 // @public
 const Point_3: Schema.Struct<{
@@ -9987,13 +10140,13 @@ const rect_2: (id: string, role: Role_3, part: Part_6, input: Box_8, paint?: Pai
 // @public
 const reduced: {
     (options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): <A extends Transition | Timeline>(self: A) => A extends Timeline ? Timeline : Transition;
     (transition: Transition, options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): Transition;
     (timeline: Timeline, options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): Timeline;
 };
 
@@ -10003,10 +10156,10 @@ const reducedCuts: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions
 // @public
 const reducedTransition: {
     (options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): (self: Transition) => Transition;
     (self: Transition, options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): Transition;
 };
 
@@ -10562,7 +10715,7 @@ const safeCssValue: (value: string) => boolean;
 const safeHref: (href: string) => string | undefined;
 
 // @public
-const safeImageHref: (href: string) => string | undefined;
+const safeImageHref: (href: string) => Option_2.Option<string>;
 
 // @public
 const safeText: (s: string) => string;
@@ -10682,12 +10835,20 @@ declare namespace Scene {
         Nested,
         Posed,
         schema_2 as schema,
+        TypeId,
+        isScene,
+        modify,
+        point,
+        box,
+        Size,
+        size,
         hit,
         near,
         distance_2 as distance,
         find,
         ofPart,
         anchor,
+        isMark,
         outline,
         pointAt,
         length_2 as length,
@@ -10742,6 +10903,7 @@ const scene: (type: string, input: readonly [number, number], marks: ReadonlyArr
 
 // @public
 interface Scene_3 {
+    readonly [TypeId]: TypeId;
     readonly camera?: Matrix | undefined;
     readonly defs?: Defs | undefined;
     readonly description: string;
@@ -10813,12 +10975,20 @@ declare namespace Scene_5 {
         Nested,
         Posed,
         schema_2 as schema,
+        TypeId,
+        isScene,
+        modify,
+        point,
+        box,
+        Size,
+        size,
         hit,
         near,
         distance_2 as distance,
         find,
         ofPart,
         anchor,
+        isMark,
         outline,
         pointAt,
         length_2 as length,
@@ -10881,6 +11051,13 @@ const schemesOf: (look: Look_3) => ReadonlyArray<readonly ["light" | "dark", Pal
 // @public
 class Screen_2 extends /*#__PURE__*/ Screen_base {
 }
+
+// @public
+interface ScreenPx extends Newtype.Newtype<"effect-diagram/ScreenPx", number> {
+}
+
+// @public
+const ScreenPx: Optic.Iso<ScreenPx, number>;
 
 declare namespace Script {
     export {
@@ -11248,17 +11425,20 @@ const Side_2: Schema.Literals<readonly ["left", "right", "top", "bottom"]>;
 // @public
 interface Size {
     // (undocumented)
-    readonly height?: number | undefined;
+    readonly height: number;
     // (undocumented)
-    readonly width?: number | undefined;
+    readonly width: number;
 }
+
+// @public
+const size: (width: number, height: number) => Size;
 
 // @public
 interface Size_2 {
     // (undocumented)
-    readonly height: number;
+    readonly height?: number | undefined;
     // (undocumented)
-    readonly width: number;
+    readonly width?: number | undefined;
 }
 
 // @public
@@ -11270,7 +11450,15 @@ interface Size_3 {
 }
 
 // @public
-const sizeOf: (b: Uint8Array) => Size_2 | undefined;
+interface Size_4 {
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly width: number;
+}
+
+// @public
+const sizeOf: (b: Uint8Array) => Size_3 | undefined;
 
 // @public
 const sizeRule: (r: Rules_2, target: string, why: string, allow?: (k: string) => boolean) => {
@@ -12338,7 +12526,7 @@ declare namespace testing {
         TestTextMetrics,
         arbitrary,
         LawOptions,
-        drawTotal,
+        drawTotal_2 as drawTotal,
         fitSound,
         nearStill,
         corpus,
@@ -12356,8 +12544,10 @@ declare namespace testing {
         edits,
         snapshot,
         laws_3 as laws,
+        ContextLaws,
         dragFeel,
-        LayerTransparencyLaws
+        LayerTransparencyLaws,
+        EffectLaws
     }
 }
 
@@ -12537,6 +12727,13 @@ interface Tick {
 }
 
 // @public
+interface Tick_2 extends Newtype.Newtype<"effect-diagram/Tick", number> {
+}
+
+// @public
+const Tick_2: Optic.Iso<Tick_2, number>;
+
+// @public
 interface Ticked {
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     // (undocumented)
@@ -12555,6 +12752,9 @@ interface TicksOptions {
     readonly room: number;
     readonly width: (label: string) => number;
 }
+
+// @public
+const ticksToMs: (ticks: Tick_2, fps: number) => Ms;
 
 declare namespace Time {
     export {
@@ -12762,6 +12962,9 @@ const top_3 = 0;
 const tops: (parts: HashMap.HashMap<string, Shape>) => ReadonlyArray<Surface>;
 
 // @public
+const toScreen: (length: WorldPx, zoom: number) => ScreenPx;
+
+// @public
 const toSpace: {
     (point: Point): (placement: Placement) => Point;
     (outline: Outline): (placement: Placement) => Outline;
@@ -12772,6 +12975,9 @@ const toSpace: {
 // @public
 class ToTerminal extends /*#__PURE__*/ ToTerminal_base {
 }
+
+// @public
+const toWorld: (length: ScreenPx, zoom: number) => WorldPx;
 
 declare namespace Track {
     export {
@@ -12913,11 +13119,38 @@ const Typed: Schema.Struct<{
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
 
-// @public (undocumented)
-const TypeId: "~effect-diagram/Diagram";
+// @public
+const TypeId: "~effect-diagram/scene/Scene";
+
+// @public
+type TypeId = typeof TypeId;
+
+// @public
+const TypeId_2: "~effect-diagram/scene/Look";
+
+// @public
+type TypeId_2 = typeof TypeId_2;
+
+// @public
+const TypeId_3: "~effect-diagram/motion/Film";
+
+// @public
+type TypeId_3 = typeof TypeId_3;
 
 // @public (undocumented)
-type TypeId = typeof TypeId;
+const TypeId_4: "~effect-diagram/Diagram";
+
+// @public (undocumented)
+type TypeId_4 = typeof TypeId_4;
+
+// @public
+const TypeId_5: "~effect-diagram/grammar/Grammar";
+
+// @public
+type TypeId_5 = typeof TypeId_5;
+
+// @public
+const typeIdGuardLaw: () => LawResult;
 
 // @public
 const typeOf: (t: Served) => Any;
@@ -12930,7 +13163,7 @@ declare namespace Types {
         isFolder,
         folders,
         all,
-        layer_4 as layer
+        layer_5 as layer
     }
 }
 
@@ -14269,6 +14502,25 @@ type Unit = "millisecond" | "second" | "minute" | "hour" | "day" | "week" | "mon
 // @public
 const unitPath: (d: string) => ReadonlyArray<SubPath>;
 
+declare namespace Units {
+    export {
+        ScreenPx,
+        WorldPx,
+        Ms,
+        Tick_2 as Tick,
+        MarkId,
+        GroupId,
+        value,
+        toScreen,
+        toWorld,
+        ticksToMs,
+        DurationKind,
+        InvalidDuration,
+        millis,
+        millisUnsafe
+    }
+}
+
 // @public
 class UnknownFact extends /*#__PURE__*/ UnknownFact_base {
 }
@@ -14327,6 +14579,9 @@ const UseCaseDiagram_2: Codec_2<UseCaseDiagram, unknown, never, never> & Diagram
 
 // @public
 const utc: (y: number, mo: number, d?: number, h?: number, mi?: number, s?: number, ms?: number) => number;
+
+// @public
+const value: <N extends Newtype.Newtype.Any>(newtype: N) => Newtype.Newtype.Carrier<N>;
 
 // @public
 const valueAt: (model: unknown, path: ReadonlyArray<PropertyKey>) => unknown;
@@ -15549,7 +15804,7 @@ const video: Frame_4;
 
 declare namespace View {
     export {
-        Size_3 as Size,
+        Size_4 as Size,
         Fact_2 as Fact,
         Followed,
         LookedAt,
@@ -15679,8 +15934,8 @@ const widest: (measure: Text_3.Measure, font: Text_3.Font, text: string) => numb
 
 // @public
 const widthOf_2: {
-    (width: Style["strokeWidth"]): (metrics: Metrics) => number | undefined;
-    (metrics: Metrics, width: Style["strokeWidth"]): number | undefined;
+    (width: Style["strokeWidth"]): (metrics: Metrics) => Option_2.Option<number>;
+    (metrics: Metrics, width: Style["strokeWidth"]): Option_2.Option<number>;
 };
 
 // @public (undocumented)
@@ -15708,6 +15963,12 @@ const withKeyword: {
 };
 
 // @public
+const withOverride: {
+    (override: Override): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+    <A, E, R>(self: Effect.Effect<A, E, R>, override: Override): Effect.Effect<A, E, R>;
+};
+
+// @public
 const withSnapRadius: {
     (radius: number): <M>(self: Spec<M>) => Spec<M>;
     <M>(self: Spec<M>, radius: number): Spec<M>;
@@ -15726,6 +15987,13 @@ const Word: Schema.Struct<{
 
 // @public (undocumented)
 type Word = typeof Word.Type;
+
+// @public
+interface WorldPx extends Newtype.Newtype<"effect-diagram/WorldPx", number> {
+}
+
+// @public
+const WorldPx: Optic.Iso<WorldPx, number>;
 
 // @public
 const worldTransform: {

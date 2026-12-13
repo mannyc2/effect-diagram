@@ -18,7 +18,7 @@ export const model = Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString
 
 /** Every card's reachable states, each applied and checked: the state's key and the errors it leaves. */
 export const walked = Effect.gen(function*() {
-  const { scene } = yield* Diagram.draw(Kanban)(model, { width: 960 })
+  const { scene } = yield* Diagram.draw(Kanban, model, { width: 960 })
   return Array.flatMap(
     model.cards,
     (card) =>

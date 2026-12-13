@@ -6,6 +6,7 @@
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -214,7 +215,7 @@ const ASSET = /^asset:/i
 
 /** The address of an image as a writer with no `Assets` loads it: as it is, when that is safe and names no asset. */
 export const loadAsIs = (href: string): string | undefined =>
-  Scene.safeImageHref(href) === undefined || ASSET.test(href) ? undefined : href
+  Option.isNone(Scene.safeImageHref(href)) || ASSET.test(href) ? undefined : href
 
 /** A missing picture's paint: a thin dashed line, half seen, in the first quiet ink the palette has. */
 const placeholderPaint = (palette: Scene.Scene["palette"], m: Scene.Mark): Scene.Paint => ({

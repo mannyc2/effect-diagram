@@ -5,13 +5,21 @@
 ```ts
 
 import type * as Combiner from 'effect/Combiner';
+import * as Context from 'effect/Context';
+import * as Duration from 'effect/Duration';
+import * as Effect from 'effect/Effect';
+import * as Layer from 'effect/Layer';
+import * as Newtype from 'effect/Newtype';
+import type * as Optic from 'effect/Optic';
 import * as Option_2 from 'effect/Option';
 import * as Part from '@effect-diagram/doc/Part';
 import type * as Patch from '@effect-diagram/doc/Patch';
 import * as Problem from '@effect-diagram/doc/Problem';
 import * as Reducer from 'effect/Reducer';
+import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 import * as TextModule from '@effect-diagram/text/Text';
+import { YieldableError } from 'effect/Cause';
 
 // @public
 const affects: (before: Look_3, after: Look_3) => "layout" | "redraw" | "paint" | "none";
@@ -55,6 +63,9 @@ interface Box {
     // (undocumented)
     readonly y: number;
 }
+
+// @public
+const box: (x: number, y: number, width: number, height: number) => Box;
 
 // @public
 interface Brand {
@@ -108,8 +119,8 @@ declare namespace Color {
 
 // @public
 const colorOf: {
-    (token: string): (palette: Palette | undefined) => string | undefined;
-    (palette: Palette | undefined, token: string): string | undefined;
+    (token: string): (palette: Palette | undefined) => Option_2.Option<string>;
+    (palette: Palette | undefined, token: string): Option_2.Option<string>;
 };
 
 // @public (undocumented)
@@ -120,6 +131,10 @@ const compose: (outer: Placement, inner: Placement) => Placement;
 
 // @public
 const contrast: Look_3;
+
+// @public
+class Current extends /*#__PURE__*/ Current_base {
+}
 
 // @public
 type Curve = CurveName | {
@@ -186,6 +201,9 @@ const distance_2: {
 };
 
 // @public
+type DurationKind = "clip" | "offset" | "loop";
+
+// @public
 type EffectDef = Shadow | Sticker | Glow | Blur | Grain;
 
 // @public
@@ -245,8 +263,8 @@ const filter: {
 
 // @public
 const find: {
-    (id: string): (scene: Scene_4) => Mark | undefined;
-    (scene: Scene_4, id: string): Mark | undefined;
+    (id: string): (scene: Scene_4) => Option_2.Option<Mark>;
+    (scene: Scene_4, id: string): Option_2.Option<Mark>;
 };
 
 // @public
@@ -377,12 +395,19 @@ const groupBounds: {
 };
 
 // @public
+interface GroupId extends Newtype.Newtype<"effect-diagram/GroupId", string> {
+}
+
+// @public
+const GroupId: Optic.Iso<GroupId, string>;
+
+// @public
 const hex: (r: number, g: number, b: number) => string;
 
 // @public
 const hit: {
-    (at: Point, slop?: number): (scene: Scene_4) => Mark | undefined;
-    (scene: Scene_4, at: Point, slop?: number): Mark | undefined;
+    (at: Point, slop?: number): (scene: Scene_4) => Option_2.Option<Mark>;
+    (scene: Scene_4, at: Point, slop?: number): Option_2.Option<Mark>;
 };
 
 // @public (undocumented)
@@ -427,6 +452,24 @@ interface Image_2 extends Base {
 type ImageFit = "cover" | "contain" | "fill";
 
 // @public
+class InvalidDuration extends /*#__PURE__*/ InvalidDuration_base {
+    // (undocumented)
+    get message(): string;
+}
+
+// @public
+const isLook: (u: unknown) => u is Look_3;
+
+// @public
+const isMark: (u: unknown) => u is Mark;
+
+// @public
+const isScene: (u: unknown) => u is Scene_4;
+
+// @public
+const layer: (look: Look_3) => Layer.Layer<never>;
+
+// @public
 const legible_2: {
     (look: Look_2.Look): (scene: Scene_4) => readonly [Scene_4, ReadonlyArray<Problem.Problem>];
     (scene: Scene_4, look: Look_2.Look): readonly [Scene_4, ReadonlyArray<Problem.Problem>];
@@ -458,6 +501,8 @@ declare namespace Look {
         schema_2 as schema,
         ShapeDef,
         Style,
+        TypeId_2 as TypeId,
+        isLook,
         Brand,
         Look_3 as Look,
         Metrics,
@@ -480,6 +525,9 @@ declare namespace Look {
         contrast,
         mermaid,
         merge,
+        Current,
+        layer,
+        withOverride,
         ReducerOverride,
         CombinerOverride,
         derive,
@@ -500,6 +548,7 @@ declare namespace Look {
 
 // @public
 interface Look_3 {
+    readonly [TypeId_2]: TypeId_2;
     readonly dark?: Palette | undefined;
     // (undocumented)
     readonly defs?: Scene_3.Defs | undefined;
@@ -544,6 +593,13 @@ const MarkerDef: Schema.Struct<{
 
 // @public (undocumented)
 type MarkerDef = typeof MarkerDef.Type;
+
+// @public
+interface MarkId extends Newtype.Newtype<"effect-diagram/MarkId", string> {
+}
+
+// @public
+const MarkId: Optic.Iso<MarkId, string>;
 
 // @public
 type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
@@ -609,7 +665,19 @@ interface Metrics {
 }
 
 // @public
+const millis: (input: Duration.Input, kind?: DurationKind) => Result.Result<number, InvalidDuration>;
+
+// @public
+const millisUnsafe: (input: Duration.Input, kind?: DurationKind) => number;
+
+// @public
 const mixMatrix_2: (from: Matrix, to: Matrix, t: number) => Matrix;
+
+// @public
+const modify: {
+    (f: (scene: Scene_4) => Partial<Omit<Scene_4, TypeId>>): (self: Scene_4) => Scene_4;
+    (self: Scene_4, f: (scene: Scene_4) => Partial<Omit<Scene_4, TypeId>>): Scene_4;
+};
 
 // @public
 interface Motion {
@@ -626,6 +694,13 @@ const move: {
     (by: Point): (mark: Mark) => Mark;
     (mark: Mark, by: Point): Mark;
 };
+
+// @public
+interface Ms extends Newtype.Newtype<"effect-diagram/Ms", number> {
+}
+
+// @public
+const Ms: Optic.Iso<Ms, number>;
 
 // @public
 const names: () => ReadonlyArray<string>;
@@ -894,6 +969,9 @@ interface Point {
 }
 
 // @public
+const point: (x: number, y: number) => Point;
+
+// @public
 const pointAt: {
     (at: {
         readonly distance: number;
@@ -1061,7 +1139,7 @@ type Rule = typeof Rule.Type;
 const safeBox: (frame: Frame_2) => Scene_2.Box;
 
 // @public
-const safeImageHref: (href: string) => string | undefined;
+const safeImageHref: (href: string) => Option_2.Option<string>;
 
 declare namespace Scene {
     export {
@@ -1108,12 +1186,20 @@ declare namespace Scene {
         Nested,
         Posed,
         schema,
+        TypeId,
+        isScene,
+        modify,
+        point,
+        box,
+        Size,
+        size,
         hit,
         near,
         distance_2 as distance,
         find,
         ofPart,
         anchor,
+        isMark,
         outline,
         pointAt,
         length_2 as length,
@@ -1157,6 +1243,7 @@ declare namespace Scene {
 
 // @public
 interface Scene_4 {
+    readonly [TypeId]: TypeId;
     readonly camera?: Matrix | undefined;
     readonly defs?: Defs | undefined;
     readonly description: string;
@@ -1196,6 +1283,13 @@ type Scheme = "light" | "dark" | "attribute" | "auto";
 const schemesOf: (look: Look_3) => ReadonlyArray<readonly ["light" | "dark", Palette]>;
 
 // @public
+interface ScreenPx extends Newtype.Newtype<"effect-diagram/ScreenPx", number> {
+}
+
+// @public
+const ScreenPx: Optic.Iso<ScreenPx, number>;
+
+// @public
 interface Shadow {
     readonly blur: number;
     // (undocumented)
@@ -1223,6 +1317,17 @@ type ShapeDef = typeof ShapeDef.Type;
 
 // @public
 type Shaping = "size" | "weight" | "font" | "shape" | "icon" | "head" | "tail";
+
+// @public
+interface Size {
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly width: number;
+}
+
+// @public
+const size: (width: number, height: number) => Size;
 
 // @public
 interface Spanning {
@@ -1346,6 +1451,16 @@ interface Text_2 extends Base {
 }
 
 // @public
+interface Tick extends Newtype.Newtype<"effect-diagram/Tick", number> {
+}
+
+// @public
+const Tick: Optic.Iso<Tick, number>;
+
+// @public
+const ticksToMs: (ticks: Tick, fps: number) => Ms;
+
+// @public
 const tint: {
     (css: string): (look: Look_3) => {
         readonly swatch: Scene_3.Swatch;
@@ -1358,12 +1473,18 @@ const tint: {
 };
 
 // @public
+const toScreen: (length: WorldPx, zoom: number) => ScreenPx;
+
+// @public
 const toSpace: {
     (point: Point): (placement: Placement) => Point;
     (outline: Outline): (placement: Placement) => Outline;
     (placement: Placement, point: Point): Point;
     (placement: Placement, outline: Outline): Outline;
 };
+
+// @public
+const toWorld: (length: ScreenPx, zoom: number) => WorldPx;
 
 // @public
 const translate: {
@@ -1378,6 +1499,18 @@ const trim: {
 };
 
 // @public
+const TypeId: "~effect-diagram/scene/Scene";
+
+// @public
+type TypeId = typeof TypeId;
+
+// @public
+const TypeId_2: "~effect-diagram/scene/Look";
+
+// @public
+type TypeId_2 = typeof TypeId_2;
+
+// @public
 interface TypeStep {
     // (undocumented)
     readonly line: number;
@@ -1390,6 +1523,28 @@ interface TypeStep {
 // @public
 const unhonored_2: (styles: Rules.Resolved, type: string, draws: ReadonlyArray<keyof Style>, own: ReadonlyArray<readonly [rule: Rule, at: string]>, scoped?: ReadonlyArray<Rule>, marks?: ReadonlyArray<Scene_3.Mark>) => Array<Problem.Problem>;
 
+declare namespace Units {
+    export {
+        ScreenPx,
+        WorldPx,
+        Ms,
+        Tick,
+        MarkId,
+        GroupId,
+        value,
+        toScreen,
+        toWorld,
+        ticksToMs,
+        DurationKind,
+        InvalidDuration,
+        millis,
+        millisUnsafe
+    }
+}
+
+// @public
+const value: <N extends Newtype.Newtype.Any>(newtype: N) => Newtype.Newtype.Carrier<N>;
+
 // @public
 const video: Frame_2;
 
@@ -1398,9 +1553,22 @@ const wash: (color: Rgba, canvas: string, lines: ReadonlyArray<string>, words: R
 
 // @public
 const widthOf_2: {
-    (width: Style["strokeWidth"]): (metrics: Metrics) => number | undefined;
-    (metrics: Metrics, width: Style["strokeWidth"]): number | undefined;
+    (width: Style["strokeWidth"]): (metrics: Metrics) => Option_2.Option<number>;
+    (metrics: Metrics, width: Style["strokeWidth"]): Option_2.Option<number>;
 };
+
+// @public
+const withOverride: {
+    (override: Override): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+    <A, E, R>(self: Effect.Effect<A, E, R>, override: Override): Effect.Effect<A, E, R>;
+};
+
+// @public
+interface WorldPx extends Newtype.Newtype<"effect-diagram/WorldPx", number> {
+}
+
+// @public
+const WorldPx: Optic.Iso<WorldPx, number>;
 
 // @public
 const worldTransform: {

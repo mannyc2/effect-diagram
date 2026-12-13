@@ -17,7 +17,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Track from "@effect-diagram/layout/Track"
 import type * as Look from "@effect-diagram/scene/Look"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import type * as Fit from "../Fit.ts"
@@ -223,6 +223,7 @@ export const scene = (
   }
   const needed = Math.ceil(width)
   return {
+    [Scene.TypeId]: Scene.TypeId,
     type,
     width: needed,
     height: Math.ceil(height),

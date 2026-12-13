@@ -45,7 +45,7 @@ const server = (view: (h: Html.H<never>) => View.Content<never>) =>
   Effect.map(HtmlServer.renderToHtml(page(view), {}, { budget: 0 }), (r) => r.html)
 const parse = (html: string) => new DOMParser().parseFromString(`<body>${html}</body>`, "text/html")
 const drawn = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, width?: number) =>
-  Effect.map(Diagram.draw(diagram)(model, { width }), (d) => d.scene)
+  Effect.map(Diagram.draw(diagram, model, { width }), (d) => d.scene)
 
 describe("BoardView on the server and in hydration", () => {
   // Feature 64 (today's Presenters:257, s1 board-ssr.test.ts:34).

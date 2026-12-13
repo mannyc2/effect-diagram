@@ -13,7 +13,7 @@ import render from "../flowchart-format-render.ts"
 
 const p = prepareExample(render)
 export const { scene } = Effect.runSync(
-  Diagram.draw(p.diagram)(p.checked, { width: 1440 }).pipe(Effect.provide(Testing.fixedText()))
+  Diagram.draw(p.diagram, p.checked, { width: 1440 }).pipe(Effect.provide(Testing.fixedText()))
 )
 
 /** Each node: its label, the label's measured width, and the node's box. */

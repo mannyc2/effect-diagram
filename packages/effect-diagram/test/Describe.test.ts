@@ -146,7 +146,7 @@ describe("Diagram.describe", () => {
       Effect.gen(function*() {
         expect(TYPES.length).toBe(33)
         for (const type of TYPES) {
-          const drawn = yield* Diagram.draw(type)(type.guide.example)
+          const drawn = yield* Diagram.draw(type, type.guide.example)
           expect(drawn.scene.description, type.name).not.toBe("")
           expect(Diagram.describe(type)(type.guide.example), type.name).toBe(drawn.scene.description)
           // Every model takes a description, which the scene says as given.
@@ -155,7 +155,7 @@ describe("Diagram.describe", () => {
           expect([said.description, Diagram.describe(type)(said)], type.name).toEqual(
             globalThis.Array(2).fill("Said by its author.")
           )
-          expect((yield* Diagram.draw(type)(said)).scene.description, type.name).toBe("Said by its author.")
+          expect((yield* Diagram.draw(type, said)).scene.description, type.name).toBe("Said by its author.")
         }
       }).pipe(Effect.provide(Testing.fixedText())),
     120_000

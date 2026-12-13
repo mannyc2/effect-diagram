@@ -65,8 +65,8 @@ export const make = <M, E>(
   Effect.gen(function*() {
     const scope = yield* Effect.scope
     const services = yield* Effect.context<Text.TextMetrics>()
-    const look = options.look ?? Look.standard
-    const first = yield* Diagram.draw(diagram)(model, { look, width: options.width })
+    const look = options.look ?? (yield* Look.Current)
+    const first = yield* Diagram.drawTotal(diagram, model, { look, width: options.width })
     const live: Live<M, E> = {
       _tag: "BoardHosted",
       diagram,

@@ -1,7 +1,8 @@
 /**
- * Looks. A look is data handed to every draw: never ambient, never a layer, never the OS colour scheme unless a
- * writer is asked for "auto". A draw given no look uses `standard`, and every scene records the look's name and
- * the colours its marks use, so one scene writes light or dark with no new layout.
+ * Looks. A look is data handed to every draw, never the OS colour scheme unless a writer is asked for "auto". A draw
+ * given no look takes the look around it, `Current`: `standard` unless `layer` provides another or `withOverride`
+ * merges an override over it. Every scene records the look's name and the colours its marks use, so one scene
+ * writes light or dark with no new layout.
  *
  * A look's parts do different work. `metrics` (fonts, type scale, spacing, padding, corner radius, line widths, wrap
  * width) change layout. The `light` and `dark` palettes, shapes, markers and rules change the drawing but not its
@@ -21,18 +22,35 @@
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Combiner from "effect/Combiner"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Reducer from "effect/Reducer"
 import * as Audit from "./internal/look/audit.ts"
 import * as Derive from "./internal/look/derive.ts"
 import * as Plain from "./internal/look/look.ts"
 import type { Brand, Look, Metrics, Override, Palette, Rule, Style } from "./internal/look/lookTypes.ts"
+import { TypeId } from "./internal/look/lookTypes.ts"
 import * as Palettes from "./internal/look/palettes.ts"
 import * as Presets from "./internal/look/presets.ts"
 import * as Rules from "./internal/look/style.ts"
 import type * as Scene from "./internal/scene/sceneTypes.ts"
 
 export { MarkerDef, override, Rule, schema, ShapeDef, Style } from "./internal/look/lookTypes.ts"
+
+export {
+  /** A look's brand: an own string key every look carries, so a spread keeps it. `isLook` checks it. */
+  TypeId
+} from "./internal/look/lookTypes.ts"
+
+/**
+ * Whether a value is a look: it carries the look brand. Total: any value may be asked, and an override (a partial
+ * look an author writes) is not one.
+ */
+export const isLook = (u: unknown): u is Look => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 export type {
   Brand,
   Look,
@@ -63,6 +81,31 @@ export const mermaid: Look = Presets.mermaid
 
 /** Overrides merged left to right: objects one level deep, rules concatenated, types merged per type. Plain. */
 export const merge: (look: Look, ...overrides: ReadonlyArray<Override | undefined>) => Look = Plain.merge
+
+/**
+ * The look a draw takes when it is given none (`options.look` wins over it): `standard` unless provided. A pure default,
+ * so a `Context.Reference`; a long-lived host that switches looks live keeps its look as state, not here.
+ */
+export class Current extends /*#__PURE__*/ Context.Reference<Look>("~effect-diagram/scene/Look/Current", {
+  defaultValue: () => Presets.standard
+}) {}
+
+/** A layer that makes `look` the look draws take when they are given none (`Current`). */
+export const layer = (look: Look): Layer.Layer<never> => Layer.succeed(Current, look)
+
+/**
+ * An effect run with an override merged over the look around it (`Current`), as `merge` merges: nested overrides
+ * compose, the inner over the outer, so `withOverride(withOverride(e, f), g)` is `withOverride(e, merge of g then f)`
+ * and none is dropped (two `Layer`s side by side would each see only the outer look).
+ */
+export const withOverride: {
+  (override: Override): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  <A, E, R>(self: Effect.Effect<A, E, R>, override: Override): Effect.Effect<A, E, R>
+} = /*#__PURE__*/ dual(
+  2,
+  <A, E, R>(self: Effect.Effect<A, E, R>, override: Override): Effect.Effect<A, E, R> =>
+    Effect.updateService(self, Current, (outer) => Plain.merge(outer, override))
+)
 
 export const ReducerOverride: Reducer.Reducer<Override> = /*#__PURE__*/ Reducer.make<Override>(Plain.combine, {})
 
@@ -107,11 +150,15 @@ export const forType: {
   (look: Look, type: string): Look
 } = /*#__PURE__*/ dual(2, Plain.forType)
 
-/** A token's colour in a palette (`accent`, `categorical.3`), or undefined when the palette names none. Plain. */
+/** A token's colour in a palette (`accent`, `categorical.3`); none when the palette names none. Plain. */
 export const colorOf: {
-  (token: string): (palette: Palette | undefined) => string | undefined
-  (palette: Palette | undefined, token: string): string | undefined
-} = /*#__PURE__*/ dual(2, Palettes.colorOf)
+  (token: string): (palette: Palette | undefined) => Option.Option<string>
+  (palette: Palette | undefined, token: string): Option.Option<string>
+} = /*#__PURE__*/ dual(
+  2,
+  (palette: Palette | undefined, token: string): Option.Option<string> =>
+    Option.fromUndefinedOr(Palettes.colorOf(palette, token))
+)
 
 /** The look's palettes by scheme: light, then dark when the look has one. Plain. */
 export const schemesOf: (look: Look) => ReadonlyArray<readonly ["light" | "dark", Palette]> = Palettes.schemesOf
@@ -167,8 +214,12 @@ export const unhonored: (
   marks?: ReadonlyArray<Scene.Mark>
 ) => Array<Problem.Problem> = Rules.unhonored
 
-/** A rule's stroke width, a token or px, in the look's strokes; undefined when the rule sets none. Plain. */
+/** A rule's stroke width, a token or px, in the look's strokes; none when the rule sets none. Plain. */
 export const widthOf: {
-  (width: Style["strokeWidth"]): (metrics: Metrics) => number | undefined
-  (metrics: Metrics, width: Style["strokeWidth"]): number | undefined
-} = /*#__PURE__*/ dual(2, Rules.widthOf)
+  (width: Style["strokeWidth"]): (metrics: Metrics) => Option.Option<number>
+  (metrics: Metrics, width: Style["strokeWidth"]): Option.Option<number>
+} = /*#__PURE__*/ dual(
+  2,
+  (metrics: Metrics, width: Style["strokeWidth"]): Option.Option<number> =>
+    Option.fromUndefinedOr(Rules.widthOf(metrics, width))
+)

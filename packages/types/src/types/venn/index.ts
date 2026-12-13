@@ -5,7 +5,7 @@
  * ```ts
  * import { Venn } from "effect-diagram/types/venn"
  * const model = { sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "B"], label: "Both" }] }
- * const { scene } = yield* Diagram.draw(Venn)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Venn, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

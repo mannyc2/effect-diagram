@@ -14,7 +14,7 @@ import render from "../flowchart-format-render.ts"
 const p = prepareExample(render)
 
 /** The drawing, as a program that needs TextMetrics. */
-export const program = Diagram.draw(p.diagram)(p.checked, { width: 1440 })
+export const program = Diagram.draw(p.diagram, p.checked, { width: 1440 })
 
 const geist = Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin))
 

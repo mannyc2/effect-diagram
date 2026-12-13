@@ -71,7 +71,7 @@ export const fontOf = (m: Look.Metrics, step: Step, s: FontStyle = {}): Text.Fon
 
 /** Resolves a look rule's `strokeWidth` token or literal number against `m.stroke`, falling back to `fallback`. */
 export const strokeWidth = (m: Look.Metrics, w: Look.Style["strokeWidth"], fallback: number): number =>
-  Look.widthOf(m, w) ?? fallback
+  Option.getOrElse(Look.widthOf(m, w), () => fallback)
 
 /** Measures `text` wrapped at `maxWidth` without breaking any individual whitespace-delimited word. */
 export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, maxWidth?: number): Text.Box => {

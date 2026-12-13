@@ -34,7 +34,7 @@ const model = (() => {
   return r.success.model
 })()
 /** The model drawn: its scene, b's mark and its middle, the first line's outline, a build and a move of the scene. */
-const drawn = Effect.map(Diagram.draw(Flowchart)(model, { width: 640 }), ({ scene }) => {
+const drawn = Effect.map(Diagram.draw(Flowchart, model, { width: 640 }), ({ scene }) => {
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.part === "b")) ?? scene.marks[0]!
   const box = Scene.bounds([mark])
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
@@ -60,11 +60,11 @@ describe("dual", () => {
   it.effect("Scene: data-first and data-last agree", () =>
     Effect.gen(function*() {
       const { at, edge, mark, scene } = yield* drawn
-      expect(pipe(scene, Scene.hit(at))).toBe(Scene.hit(scene, at))
-      expect(pipe(scene, Scene.hit(at, 0))).toBe(Scene.hit(scene, at, 0))
+      expect(pipe(scene, Scene.hit(at))).toStrictEqual(Scene.hit(scene, at))
+      expect(pipe(scene, Scene.hit(at, 0))).toStrictEqual(Scene.hit(scene, at, 0))
       expect(pipe(scene, Scene.near(at, 80))).toStrictEqual(Scene.near(scene, at, 80))
       expect(pipe(mark, Scene.distance({ x: 0, y: 0 }))).toBe(Scene.distance(mark, { x: 0, y: 0 }))
-      expect(pipe(scene, Scene.find(mark.id))).toBe(Scene.find(scene, mark.id))
+      expect(pipe(scene, Scene.find(mark.id))).toStrictEqual(Scene.find(scene, mark.id))
       expect(pipe(scene, Scene.ofPart("b"))).toStrictEqual(Scene.ofPart(scene, "b"))
       expect(pipe(mark, Scene.anchor("top"))).toStrictEqual(Scene.anchor(mark, "top"))
       expect(pipe(mark, Scene.anchor({ x: 0, y: 0 }))).toStrictEqual(Scene.anchor(mark, { x: 0, y: 0 }))
@@ -128,11 +128,11 @@ describe("dual", () => {
       const look = Look.standard
       expect(pipe(look, Look.tint("rebeccapurple"))).toStrictEqual(Look.tint(look, "rebeccapurple"))
       expect(pipe(look, Look.forType("flowchart"))).toStrictEqual(Look.forType(look, "flowchart"))
-      expect(pipe(look.light, Look.colorOf("accent"))).toBe(Look.colorOf(look.light, "accent"))
+      expect(pipe(look.light, Look.colorOf("accent"))).toStrictEqual(Look.colorOf(look.light, "accent"))
       expect(pipe(look, Look.styler("flowchart"))("nodes", "a", {}, "node")).toStrictEqual(
         Look.styler(look, "flowchart")("nodes", "a", {}, "node")
       )
-      expect(pipe(look.metrics, Look.widthOf("border"))).toBe(Look.widthOf(look.metrics, "border"))
+      expect(pipe(look.metrics, Look.widthOf("border"))).toStrictEqual(Look.widthOf(look.metrics, "border"))
       const limits = Kernel.limits({ sliceMs: 50 })
       expect(yield* pipe(count(5), Kernel.sliced(limits))).toBe(yield* Kernel.sliced(count(5), limits))
       expect(yield* pipe(count(5), Kernel.run("five"))).toBe(5)

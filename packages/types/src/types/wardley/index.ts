@@ -8,7 +8,7 @@
  *   nodes: [{ id: "tea", label: "Cup of tea", visibility: 80, evolution: 70 }, { id: "water", visibility: 50, evolution: 85 }],
  *   links: [{ from: "tea", to: "water" }]
  * }
- * const { scene } = yield* Diagram.draw(Wardley)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Wardley, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

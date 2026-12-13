@@ -3,7 +3,7 @@
  *
  * ```ts
  * import { Info } from "effect-diagram/types/info"
- * const { scene } = yield* Diagram.draw(Info)({ showInfo: true }) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Info, { showInfo: true }) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

@@ -117,7 +117,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
   it.effect("targetOf: where the grabbed point sits once the state is drawn, as a drag reads it", () =>
     Effect.scoped(Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const target = Draw.draggable(Kanban)
       // Grabbed a little up and left of its middle: the same point of the card, in the done column.
       const card = Scene.bounds([Drag.mainMarks(scene).get("cards/docs")!])
@@ -144,7 +144,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
   it.effect("targetOf fails with Unreachable where the model refuses the state", () =>
     Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const nowhere: Drag.Choice = {
         key: "into:nowhere",
         gesture: "into",
@@ -164,7 +164,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
   it.effect("play: a frame for each point of the path, from its press, landing where a drop would", () =>
     Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const target = Draw.draggable(Kanban)
       const at = centre(scene, "cards/docs")
       const there = yield* Drag.targetOf(target)(kb, scene, docs, at, intoDone(kb, scene))
@@ -188,7 +188,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       const nearer = { x: halfWay.x + 5, y: halfWay.y - 5 }
       const dragged = (type: typeof PlainHand, to: Scene.Point) =>
         Effect.gen(function*() {
-          const { scene } = yield* Draw.draw(type)(start)
+          const { scene } = yield* Draw.draw(type, start)
           const target = Draw.draggable(type)
           const frames = yield* Stream.runCollect(Drag.play(target)(start, scene, tip, walk(tipAt(-90), to, 4)))
           const last = Option.getOrThrow(Array.last(Array.fromIterable(frames)))
@@ -217,7 +217,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
   it.effect("between on a character: a key is one state, and a drop where the pointer pressed changes nothing", () =>
     Effect.gen(function*() {
       const start: Hand = { turn: 0 }
-      const { scene } = yield* Draw.draw(MovingHand)(start)
+      const { scene } = yield* Draw.draw(MovingHand, start)
       const tip = { collection: "hands", id: "tip" }
       /** What a drop lands on at the end of a path from the press. */
       const dropOn = (path: ReadonlyArray<Scene.Point>) =>
@@ -241,7 +241,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
     Effect.gen(function*() {
       const cases = yield* Effect.forEach(
         Array.map(Array.range(0, 7), (i): Hand => ({ turn: -90 + 30 * i })),
-        (hand) => Effect.map(Draw.draw(MovingHand)(hand), ({ scene }) => ({ model: hand, scene })),
+        (hand) => Effect.map(Draw.draw(MovingHand, hand), ({ scene }) => ({ model: hand, scene })),
         { concurrency: 1 }
       )
       const results = yield* DragTesting.feel(Draw.draggable(MovingHand), cases)
@@ -256,7 +256,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
   it.effect("play gives the same frames for a path however long each render takes", () =>
     Effect.gen(function*() {
       const model = nested(10) as Model
-      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const { scene } = yield* Draw.draw(Flowchart, model)
       const base = Draw.draggable(Flowchart)
       /** The target with each render held for a number of the kernel's slices, from a seed. */
       const slowed = (seed: number): Drag.Target<Model> => {

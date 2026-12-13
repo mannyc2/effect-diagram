@@ -118,7 +118,7 @@ export const groupsCompose = <M, E>(
     { sx: 2, sy: 0.5, tx: 40, ty: -30, opacity: 0.5 },
     ([model, w]) =>
       Effect.gen(function*() {
-        const { camera: _camera, ...scene } = (yield* Diagram.draw(diagram)(model, { look: options?.look })).scene
+        const { camera: _camera, ...scene } = (yield* Diagram.drawTotal(diagram, model, { look: options?.look })).scene
         const off = Array.findFirst(scene.marks, (m) => {
           const o = Scene.effectiveOpacity(scene, m)
           return !Number.between(o, { minimum: 0, maximum: 1 })

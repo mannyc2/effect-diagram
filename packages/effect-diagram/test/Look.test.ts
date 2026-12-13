@@ -1,14 +1,17 @@
 /** Look: the four looks audit clean, derive and tint keep contrast, merge and combine, affects, the styler, the codec. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Look from "effect-diagram/Look"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Palettes from "../../scene/src/internal/look/palettes.ts"
+import { example, Toy } from "./toy.ts"
 
 const looks = [Look.standard, Look.print, Look.contrast, Look.mermaid]
 
@@ -214,4 +217,36 @@ describe("Look.styler", () => {
     expect(style("nodes", "b", {}, "node")).toEqual({ fill: "accent", stroke: "edge" })
     expect(style("nodes", "b", {}, "edge")).toEqual({})
   })
+})
+
+describe("Look.Current", () => {
+  const draw = (options?: Diagram.DrawOptions) => Effect.map(Diagram.draw(Toy, example, options), (d) => d.scene.look)
+  const current = Effect.service(Look.Current)
+
+  it.effect("a draw given no look takes the look around it, standard unless provided; an explicit look wins", () =>
+    Effect.gen(function*() {
+      expect(yield* draw()).toBe(Look.standard.name)
+      expect(yield* draw().pipe(Effect.provide(Look.layer(Look.print)))).toBe(Look.print.name)
+      expect(yield* draw({ look: Look.contrast }).pipe(Effect.provide(Look.layer(Look.print)))).toBe(Look.contrast.name)
+      expect(yield* draw().pipe(Look.withOverride({ name: "mine" }))).toBe("mine")
+    }).pipe(Effect.provide(Text.layerBuiltin)))
+
+  it.effect("withOverride merges over the look around it, the inner over the outer, and drops none", () =>
+    Effect.gen(function*() {
+      const rule = (fill: string): Look.Rule => ({ when: { role: "node" }, set: { fill } })
+      const [inner, outer] = [{ name: "inner", rules: [rule("b")] }, {
+        name: "outer",
+        light: { accent: "#ff0000" },
+        rules: [rule("a")]
+      }]
+      const seen = yield* current.pipe(
+        Look.withOverride(inner),
+        Look.withOverride(outer),
+        Effect.provide(Look.layer(Look.print))
+      )
+      expect(seen).toStrictEqual(Look.merge(Look.print, outer, inner))
+      expect(seen.name).toBe("inner")
+      expect(seen.rules.slice(-2)).toStrictEqual([rule("a"), rule("b")])
+      expect(Look.isLook(seen)).toBe(true)
+    }))
 })

@@ -23,7 +23,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { Diagram, DrawOptions } from "./diagramTypes.ts"
-import { draw } from "./draw.ts"
+import { totalWith } from "./draw.ts"
 
 /**
  * How a type moves on a clock, as its `drag` says how it moves under a pointer: what `Diagram.actor` makes of it.
@@ -92,7 +92,7 @@ export const thesis = <M, E>(self: Diagram<M, E>): Motion<M> => ({ facts: Script
 /** The thesis's drawn blend: a key drawn after the one before it, a change's marks blended by `Motion.between`. */
 const blended = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): Script.Drawn<M, Text.TextMetrics> => ({
   after: (model, previous) =>
-    Effect.map(draw(self)(model, { ...options, previous: Option.getOrUndefined(previous) }), (d) => d.scene),
+    Effect.map(totalWith(self, model, { ...options, previous: Option.getOrUndefined(previous) }), (d) => d.scene),
   between: (from: Scene.Scene, to: Scene.Scene, length: Duration.Duration) => {
     const transition = blendScenes(from, to, { duration: Duration.toMillis(length) })
     return (elapsed) => transition.at(Duration.toMillis(elapsed))
@@ -110,7 +110,7 @@ export const fromMotion = <M, E, F, R>(
   facts: motion.facts,
   update: motion.update ?? patched<M, E, F>(self),
   manner: motion.manner ?? Manner.blend<M, R | Text.TextMetrics>(),
-  draw: (model) => Effect.map(draw(self)(model, options), (d) => d.scene),
+  draw: (model) => Effect.map(totalWith(self, model, options), (d) => d.scene),
   idle: motion.idle,
   ride: motion.ride,
   align: motion.align,
@@ -151,7 +151,7 @@ const CHANGE = /*#__PURE__*/ Script.make([/*#__PURE__*/ Script.after(/*#__PURE__
 export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): Drag.Target<M>["move"] => {
   const manner = mannerOf<M>(self)
   if (manner === undefined) return undefined
-  const drawing = (model: M) => Effect.map(draw(self)(model, options), (d) => d.scene)
+  const drawing = (model: M) => Effect.map(totalWith(self, model, options), (d) => d.scene)
   return (from, to) =>
     Script.plan(
       CHANGE,

@@ -22,7 +22,7 @@ export const every = Effect.forEach(keys, (key) =>
   Effect.gen(function*() {
     const diagram = codecs[key].diagram
     const models = yield* sample(diagram)
-    const drawn = yield* Effect.forEach(models, (model) => Diagram.draw(diagram)(model, { width: 390 }), {
+    const drawn = yield* Effect.forEach(models, (model) => Diagram.draw(diagram, model, { width: 390 }), {
       concurrency: 1
     })
     return {

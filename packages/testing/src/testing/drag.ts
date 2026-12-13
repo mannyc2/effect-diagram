@@ -30,7 +30,7 @@ export const feel = <M, E>(
     }
     const cases = yield* Effect.forEach(
       turns,
-      (model) => Effect.map(Diagram.draw(diagram)(model), ({ scene }) => ({ model, scene })),
+      (model) => Effect.map(Diagram.drawTotal(diagram, model), ({ scene }) => ({ model, scene })),
       { concurrency: 1 }
     )
     return yield* DragTesting.feel(Diagram.draggable(diagram), cases, { drag: options?.drag })

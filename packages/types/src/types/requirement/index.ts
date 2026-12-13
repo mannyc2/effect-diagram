@@ -5,7 +5,7 @@
  * ```ts
  * import { RequirementDiagram } from "effect-diagram/types/requirement"
  * const model = { requirements: [{ id: "pay", text: "Orders are paid online" }], elements: [{ id: "shop" }], relations: [{ from: "shop", to: "pay", type: "satisfies" }] }
- * const { scene } = yield* Diagram.draw(RequirementDiagram)(model)
+ * const { scene } = yield* Diagram.draw(RequirementDiagram, model)
  * ```
  *
  * @since 1.0.0

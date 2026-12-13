@@ -138,7 +138,7 @@ const setAt = (u: unknown, [k, ...rest]: ReadonlyArray<string>, n: number): unkn
 /** A type's guide example in a look of its own. */
 const styled = (type: Diagram.Any, look: Look.Override) => ({ ...(type.guide.example as object), look })
 const draw = (type: Diagram.Any | Diagram.Drawable<unknown>, model: unknown, width = 390) =>
-  Diagram.draw(type)(model, { width }).pipe(Effect.provide(Testing.fixedText()))
+  Diagram.draw(type, model, { width }).pipe(Effect.provide(Testing.fixedText()))
 /** A drawing of a 20 by 20 px scene with given marks and named points, or another size. */
 const given = (marks: ReadonlyArray<unknown>, more: Partial<Scene.Scene> = {}): Diagram.Drawable<unknown> => ({
   name: "given",
@@ -166,7 +166,7 @@ describe("extreme looks", () => {
           const law = yield* Testing.fitSound(type, { models: [model], widths: [390, 768, 1440] })
           expect(law, `${type.name} in ${name}`).toEqual({ law: "fitSound", ok: true })
           for (const width of [390, 1440]) {
-            const { scene } = yield* Diagram.draw(type)(model, { width })
+            const { scene } = yield* Diagram.draw(type, model, { width })
             const at = `${type.name} in ${name} at ${width} px`
             expect(Array.map(Array.filter(scene.marks, (m) => !holds(m)), (m) => m.id), at).toEqual([])
             expect(holds([scene.width, scene.height, scene.points]), at).toBe(true)

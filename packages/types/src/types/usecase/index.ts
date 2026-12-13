@@ -5,7 +5,7 @@
  * ```ts
  * import { UseCaseDiagram } from "effect-diagram/types/usecase"
  * const model = { actors: [{ id: "Customer" }], useCases: [{ id: "pay", label: "Pay" }], relationships: [{ from: "Customer", to: "pay" }] }
- * const { scene } = yield* Diagram.draw(UseCaseDiagram)(model)
+ * const { scene } = yield* Diagram.draw(UseCaseDiagram, model)
  * ```
  *
  * @since 1.0.0

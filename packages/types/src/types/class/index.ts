@@ -5,7 +5,7 @@
  * ```ts
  * import { ClassDiagram } from "effect-diagram/types/class"
  * const model = { classes: [{ id: "Animal" }, { id: "Duck" }], relations: [{ from: "Animal", to: "Duck", tail: "triangle" }] }
- * const { scene } = yield* Diagram.draw(ClassDiagram)(model)
+ * const { scene } = yield* Diagram.draw(ClassDiagram, model)
  * ```
  *
  * @since 1.0.0

@@ -15,7 +15,7 @@ export const handshake: Sequence = Result.getOrThrow(Schema.decodeResult(mermaid
 
 /** The drawing's width and what it reports, at a width, with the author's forms when given. */
 export const check = (width: number, forms?: ReadonlyArray<string>) =>
-  Diagram.draw(mermaid.diagram)(forms === undefined ? handshake : { ...handshake, layout: { forms } }, { width }).pipe(
+  Diagram.draw(mermaid.diagram, forms === undefined ? handshake : { ...handshake, layout: { forms } }, { width }).pipe(
     Effect.map(({ problems, scene }) => ({
       width: scene.width,
       problems: Array.map(problems, (p) => ({ code: p.code, at: p.at, message: p.message }))

@@ -121,7 +121,7 @@ export const paintOnly = <M, E>(
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> => {
   const base = options?.look ?? Look.standard
-  const draw = (model: M, look: Look.Look) => Effect.map(Diagram.draw(diagram)(model, { look }), (d) => d.scene)
+  const draw = (model: M, look: Look.Look) => Effect.map(Diagram.drawTotal(diagram, model, { look }), (d) => d.scene)
   return overModelsWith(
     "paintOnly",
     diagram,

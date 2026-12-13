@@ -55,7 +55,6 @@ import * as Base64 from "effect/encoding/Base64"
 import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
-import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Assets from "./internal/render/assets.ts"
@@ -572,8 +571,8 @@ const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string 
   return w.fx === undefined ? out : String.replaceAll(out, CLASS, ident(prefix))
 }
 
-/** Whether a dual's first argument is the scene: options hold no marks. */
-const isScene = (args: IArguments): boolean => Predicate.hasProperty(args[0], "marks")
+/** Whether a dual's first argument is the scene: it carries the scene brand (`Scene.isScene`). */
+const isScene = (args: IArguments): boolean => Scene.isScene(args[0])
 
 /** The SVG text. Plain. */
 export const write: {

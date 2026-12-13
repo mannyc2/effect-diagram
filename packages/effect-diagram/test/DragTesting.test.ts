@@ -14,7 +14,7 @@ import { branching, free, nested } from "./drag-models.ts"
 
 const LAWS: ReadonlyArray<DragTesting.Law> = ["reach", "still", "small", "follow", "blend", "order", "escape"]
 const cases = (models: ReadonlyArray<Model>) =>
-  Effect.forEach(models, (model) => Effect.map(Draw.draw(Flowchart)(model), ({ scene }) => ({ model, scene })), {
+  Effect.forEach(models, (model) => Effect.map(Draw.draw(Flowchart, model), ({ scene }) => ({ model, scene })), {
     concurrency: 1
   })
 const checked = (results: ReadonlyArray<DragTesting.Result>, law: DragTesting.Law) =>
@@ -68,7 +68,7 @@ layer(Testing.TestTextMetrics.layer())("DragTesting.feel", (it) => {
       const target = Draw.draggable(PlainHand)
       const runs = yield* Effect.forEach(
         [0, 30, 60, 90, 0, 45],
-        (turn) => Effect.map(Draw.draw(PlainHand)({ turn }), ({ scene }) => ({ model: { turn }, scene })),
+        (turn) => Effect.map(Draw.draw(PlainHand, { turn }), ({ scene }) => ({ model: { turn }, scene })),
         { concurrency: 1 }
       )
       // The nearer of no turn and a quarter turn, back to where the hand was past 12 px, every drop mapped as a page

@@ -5,7 +5,7 @@
  * ```ts
  * import { TreeView } from "effect-diagram/types/treeview"
  * const model = { entries: [{ id: "src", kind: "directory" }, { id: "main.ts", parent: "src" }, { id: "README.md" }] }
- * const { scene } = yield* Diagram.draw(TreeView)(model) // with Text.layerBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(TreeView, model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

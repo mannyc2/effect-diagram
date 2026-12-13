@@ -27,7 +27,7 @@ const drawn = (text: string, width: number, override?: Look.Override) => {
   if (Option.isNone(codec)) throw new Error(`no codec draws ${r.success.type}`)
   const diagram = codec.value.diagram
   const { model, problems } = Diagram.salvage(diagram)(r.success.model)
-  const out = measured(Diagram.draw(diagram)(model, { width, look: Look.merge(Look.standard, override) }))
+  const out = measured(Diagram.draw(diagram, model, { width, look: Look.merge(Look.standard, override) }))
   return { problems: [...r.success.problems, ...problems, ...out.problems], scene: out.scene }
 }
 const draw = (text: string, width: number, override?: Look.Override) => drawn(text, width, override).problems

@@ -387,7 +387,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
   it.effect("draws the same through the Schema-free drawable and the type, problems included", () =>
     Effect.gen(function*() {
       const m = inputs[1] ?? { tasks: [] }
-      const free = yield* Diagram.draw(drawable)(m, { width: 390 })
+      const free = yield* Diagram.draw(drawable, m, { width: 390 })
       expect(free).toEqual(yield* draw(m, 390))
       expect(codes((yield* draw(read("gantt\n  a :a1, 2024-13-45, 1d"))).problems)).toContain("gantt/date")
     }))

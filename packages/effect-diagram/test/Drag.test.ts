@@ -38,7 +38,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
   it.effect("draws nothing on the pointer's path, and the nearest states first behind it", () =>
     Effect.scoped(Effect.gen(function*() {
       const model = branching(12) as Model
-      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const { scene } = yield* Draw.draw(Flowchart, model)
       // A line's end reaches every other node: eleven states.
       const at = Memory.grabIn(scene, "edges/n2->n5", { _tag: "End", end: "to" })!
       const session = yield* Engine.start(Draw.draggable(Flowchart), model, scene, {
@@ -81,7 +81,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
   it.effect("escape gives back exactly the start", () =>
     Effect.scoped(Effect.gen(function*() {
       const model = nested(14) as Model
-      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const { scene } = yield* Draw.draw(Flowchart, model)
       const at = centre(scene, "nodes/n4")
       const session = yield* Engine.start(
         Draw.draggable(Flowchart),
@@ -106,7 +106,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
   it.effect("a drop lands on the state under the pointer, checked, and stops the renders", () =>
     Effect.scoped(Effect.gen(function*() {
       const model = nested(14) as Model
-      const { scene } = yield* Draw.draw(Flowchart)(model)
+      const { scene } = yield* Draw.draw(Flowchart, model)
       const at = centre(scene, "nodes/n4")
       const session = yield* Engine.start(
         Draw.draggable(Flowchart),
@@ -144,7 +144,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
   it.effect("public combinators: dropTarget, whenFar, withSnapRadius, switchToStateAndFollow, withChaining", () =>
     Effect.scoped(Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const cardAt = centre(scene, "cards/docs")
       const doneAt = centre(scene, "columns/done")
       const moveDone: Drag.Choice = {
@@ -257,7 +257,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
   it.effect("during and onDrop compose inner-before-outer (bug #13)", () =>
     Effect.scoped(Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const cardAt = centre(scene, "cards/docs")
       const moveDone: Drag.Choice = {
         key: "to:done",
@@ -384,7 +384,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
   it.effect("non-interrupt draw defect marks leaf Bad instead of spinning forever", () =>
     Effect.scoped(Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban)(kb)
+      const { scene } = yield* Draw.draw(Kanban, kb)
       const cardAt = centre(scene, "cards/docs")
       const doneAt = centre(scene, "columns/done")
       let calls = 0

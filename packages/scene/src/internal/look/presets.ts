@@ -8,6 +8,7 @@ import * as Record from "effect/Record"
 import * as String from "effect/String"
 import type * as Scene from "../scene/sceneTypes.ts"
 import type * as Look from "./lookTypes.ts"
+import { TypeId } from "./lookTypes.ts"
 
 type Metrics = Look.Metrics
 
@@ -109,6 +110,7 @@ export const effects: Readonly<Record<string, Scene.EffectDef>> = {
 /** The designed default (r11's tokens), light and dark. */
 // dprint-ignore: palettes are tables, a few tokens per line
 export const standard: Look.Look = {
+  [TypeId]: TypeId,
   name: "standard",
   metrics,
   light: {

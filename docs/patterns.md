@@ -1,4 +1,4 @@
-# Effect patterns (PAT-01 to PAT-09, PAT-14, PAT-18)
+# Effect patterns (PAT-01 to PAT-09, PAT-14, PAT-18 to PAT-20)
 
 How code inside a module is written. The companion, [layout.md](layout.md), says where a module goes and what it may
 import. Both are adapted from the shopify-dvr standard (its `docs/patterns`), which the user pointed to as the
@@ -23,6 +23,8 @@ are named under the rule each holds. They hold in every file, the docs app and t
 | PAT-09 | Tests run their Effects through `@effect/vitest`, never `Effect.run*`         | oxlint `no-restricted-properties` on the tests and the testing modules       |
 | PAT-14 | A registry is a `Context.Reference`; its layers merge over the outer one      | tests of each registry; `no-module-let`                                      |
 | PAT-18 | A batch of Effects names its bound, a number sized to the work                | `bounded-concurrency`; effect-tsgo `missing-concurrency-option`              |
+| PAT-19 | A layer builds on the public API below it; no value is told by its identity   | `layers.test.ts`; the laws (`EffectLaws.typeIdGuardLaw`); review             |
+| PAT-20 | A capability is declared once, apart from the layers that provide it          | the laws (`ContextLaws`); review                                             |
 
 ## PAT-01: Services
 
@@ -281,6 +283,11 @@ An exported function that returns an Effect MUST be written with `Effect.fn("eff
 traces and errors name it. A small internal helper MAY use `Effect.fnUntraced`. Don't wrap a plain function in
 `Effect.sync` to make it look effectful: if it can't fail and needs no service, it stays plain.
 
+A dual that returns an Effect (`Diagram.draw`, `Diagram.drawTotal`, `Look.withOverride`) is built by `dual` over a
+plain function, so its span is inside that function rather than an `Effect.fn` around it: `Diagram.draw` keeps the
+span name traces have always had (`effect-diagram/draw`, with its stages `measure`, `layout`, `engine` and `paint`
+under it), which the docs' tests read.
+
 ```ts
 export const write = /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(function*(scene, options) {
   const rasterizer = yield* Effect.serviceOption(Rasterizer).pipe(
@@ -299,6 +306,14 @@ export const write = /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(functio
   `Problem`, with a fix where one exists) and draw what they can. A type MUST NOT fail or throw on a bad model.
 - `throw` is for defects only (a broken invariant, a bug), never for input. A thrown error carries a message that
   names the invariant.
+- A defect is not caught in a blanket `Effect.catchDefect` to look total. `Diagram.draw` lets a drawing that throws
+  die, so the bug is seen; `Diagram.drawTotal` is the one door that turns it into a scene that says `omitted`, for a
+  host that must always show something (a board, the agent, the laws, the docs' islands) and draws input it does not
+  trust. A new host picks one of the two by name.
+- A time is parsed once where it comes in (`Units.millis`, which gives `InvalidDuration` as a value), and carried as
+  a number of milliseconds inside. A plain function that used to take only a number takes a `Duration.Input` too and
+  parses it with `Units.millisUnsafe`, which throws `InvalidDuration` as `Duration.fromInputUnsafe` throws on what
+  does not parse, and lets a number through as the kernels always took it.
 - Errors cross a group boundary as that group's own error type, mapped at the boundary (`Effect.mapError`), not as
   `unknown` or a string.
 - Text that may not parse is read through Effect's forms, which return the failure as a value, never through
@@ -322,15 +337,28 @@ A public function whose first parameter is the value it works on, with more para
 same call data-first, `Scene.translate(scene, by)`, or data-last in a pipe, `pipe(scene, Scene.translate(by))`. The
 subject is a value of a type the library defines: a scene, mark, outline or placement; a look, palette or metrics; a
 run; a timeline, transition or spring; a scale; a grammar; a diagram. Where the parameters after it are optional,
-`dual` takes a predicate that tells the subject by its shape (a scene has `marks`, a timeline `at`), since the count
-cannot.
+`dual` takes a predicate, since the count cannot tell the forms apart, and the predicate MUST call the subject's
+named, total guard, `is<Name>(args[0])`, exported beside it. A value the library makes and hands back carries a brand,
+an own string key a spread keeps (`"~effect-diagram/scene/Scene"`), and its guard checks it: `Scene.isScene`,
+`Look.isLook`, `Film.isFilm`, `Grammar.isGrammar`, `Drag.isSpec`. A value an author writes by hand has no brand, and
+its guard checks every field it must have: `Motion.isTimeline`, `Motion.isTransition`, `Motion.isSpring`,
+`Scene.isMark`, `Diagram.isDrawable`. A guard MUST NOT be `instanceof` (a copy or a second copy of the package fails
+it), one stray key (`hasProperty(u, "at")`, which an options object can have) or `isObject` (which every options object
+passes). The Schema of a branded value fills the brand in when it decodes and leaves it out when it encodes
+(`Schema.tagDefaultOmit`), so JSON never carries it, and a value read back from JSON is branded again by its decoder.
 
 ```ts
 export const hit: {
-  (at: Point, slop?: number): (scene: Scene) => Mark | undefined
-  (scene: Scene, at: Point, slop?: number): Mark | undefined
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Hits.hit)
+  (at: Point, slop?: number): (scene: Scene) => Option.Option<Mark>
+  (scene: Scene, at: Point, slop?: number): Option.Option<Mark>
+} = /*#__PURE__*/ dual(
+  (args) => isScene(args[0]),
+  (scene: Scene, at: Point, slop?: number): Option.Option<Mark> => Option.fromUndefinedOr(Hits.hit(scene, at, slop))
+)
 ```
+
+A lookup that may find nothing returns an `Option` (`Scene.hit`, `Scene.find`, `Scene.safeImageHref`,
+`Look.colorOf`, `Look.widthOf`), never `undefined`.
 
 These stay data-first only:
 
@@ -344,8 +372,10 @@ These stay data-first only:
 A function of one parameter needs nothing: `pipe(scene, Scene.parts)` already reads. Inside the library, a helper
 called once per element calls the data-first form (PAT-04's first trap).
 
-**Held by:** `Dual.test.ts` (each dual's two forms agree, with and without its optional arguments) and the API report
-(`etc/effect-diagram.api.md`); review.
+**Held by:** `Dual.test.ts` (each dual's two forms agree, with and without its optional arguments), the laws
+`EffectLaws.pipeableAndDualParityLaw` (subject first, piped and `pipe` agree) and `EffectLaws.typeIdGuardLaw` (brands
+survive a spread, `Scene.modify`, a repaint and the Schema's round trip; no guard takes `{ marks: [] }`, `{ at }` or
+`{ _tag: "Fixed" }`), and the API report (`etc/effect-diagram.api.md`); review.
 
 ## PAT-09: Tests run their Effects through `@effect/vitest`
 
@@ -413,6 +443,51 @@ draws at once (`Frames`' sprites, `session.concurrency`), builds on the machine'
 
 **Held by:** `effect-diagram/bounded-concurrency`, and effect-tsgo's `missing-concurrency-option`, which asks every
 batch to say its concurrency (`1` where it runs one at a time).
+
+## PAT-19: A layer builds on the public API below it
+
+Each package MUST build on the public API of the packages below it, as anyone outside could: no import of another
+package's `internal/`, no cycle between packages, and no second, hidden way in. What a value is and does MUST be on the
+value, where a copy or a wrapper keeps it, never in a table kept beside it by the value's identity.
+
+- Allowed: a cache that only saves work, where a hit and a miss give the same answer (the CSS colour names in `Color`,
+  flowchart's shape aliases, a shape's flattened outline). Remove it and nothing changes but the time.
+- Not allowed: a module-level `WeakMap`, `WeakSet`, array or private symbol that changes what a function does by which
+  object it was handed. A codec's internals, an engine's traits, a board's view and a store's counter belong on the
+  value (a branded field, `engine.meta`) or in the state of the service that owns them. The ones still in the code
+  (Mermaid's codec table, layout's engine sets, the board's `viewed` and `moves`, the agent's `storeSeq`) are listed
+  in spec 01 and go one by one.
+
+The test is a wrapper: for a public value and a copy or forwarding proxy of it, every public function gives the same
+answer for both. A brand passes it, being an own field; `instanceof` and a `WeakMap` fail it.
+
+**Held by:** `layers.test.ts` (no `internal/` import across packages, no cycle); `EffectLaws.typeIdGuardLaw`; review.
+
+## PAT-20: Declare a capability once, apart from what provides it
+
+A capability that can be swapped (text metrics, fonts, a rasterizer, a layout engine, an encoder) MUST be declared
+once, as a small contract in the package that uses it, apart from the layers that provide it, so a new provider is a
+layer of a few lines and the code that uses the capability does not change.
+
+- `Context.Service` where a silent default would be wrong (`Text.TextMetrics`: a wrong font draws text that does not
+  fit), or where the provider does IO, needs a heavy optional package or keeps state.
+- `Context.Reference` only for a pure, light default that is safe to share across the process, and for the
+  registries of PAT-14: `Look.Current` (the look a draw takes when given none, `Look.standard` unless
+  `Look.layer` provides another or `Look.withOverride` merges an override over it), `Kernel.Budget`,
+  `Layout.Engines`. A Reference keeps its default on the Reference object itself, once per process.
+- A value that changes while a long-lived board or player runs (a reader's reduced-motion setting, a theme switched
+  live) is state, a `SubscriptionRef` inside a service, not a Reference pinned when the board starts. A board takes
+  its first look from `Look.Current` and keeps it as state.
+- An explicit argument wins over what is around it: a draw given `options.look` draws in it, whatever `Look.Current`
+  holds.
+
+Choosing between providers uses the primitive made for the case: by the input (a graph's size picks a solver), a
+router service of its own; when a layer builds (native, else WASM), `Layer.catchCause`, chosen once; from
+configuration, `Layer.unwrap`; and only for retrying a call that failed for a passing reason, `ExecutionPlan`
+(`Effect.withExecutionPlan`, `Stream.withExecutionPlan`). `ExecutionPlan` is never a router.
+
+**Held by:** `ContextLaws.lookOverrideCompositionLaw` (nested overrides are the two combined; `options.look` wins);
+review.
 
 ## Exceptions
 

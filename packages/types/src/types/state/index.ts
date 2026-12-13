@@ -5,7 +5,7 @@
  * ```ts
  * import { StateDiagram } from "effect-diagram/types/state"
  * const model = { states: [{ id: "start", kind: "start" }, { id: "Idle" }], transitions: [{ from: "start", to: "Idle" }] }
- * const { scene } = yield* Diagram.draw(StateDiagram)(model)
+ * const { scene } = yield* Diagram.draw(StateDiagram, model)
  * ```
  *
  * @since 1.0.0

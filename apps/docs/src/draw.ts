@@ -190,7 +190,9 @@ export const altOf = (p: Prepared): string => shortAlt(summary(Diagram.describe(
 /** One drawing at a width; given the last scene of the diagram (`DrawOptions.previous`), drawn near it. */
 export const at = (p: Prepared, width: number, previous?: Scene.Scene): Diagram.Drawn => {
   const look = p.look === undefined ? {} : { look: p.look }
-  const d = run(Diagram.draw(p.diagram)(p.checked, { width, ...look, ...(previous === undefined ? {} : { previous }) }))
+  const d = run(
+    Diagram.drawTotal(p.diagram, p.checked, { width, ...look, ...(previous === undefined ? {} : { previous }) })
+  )
   return { ...d, scene: described(p, d.scene) }
 }
 

@@ -32,10 +32,12 @@
  */
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -100,7 +102,8 @@ export const lerp: (a: number, b: number, t: number) => number = Curves.lerp
  * and 1 at 1, and between them past either end when the curve overshoots or pulls back. A spring given in Hz runs
  * over `duration` ms (1000 unless given). Plain.
  */
-export const curve = (c?: Curve, duration?: number): (x: number) => number => Curves.curveOf(c, duration ?? 1000)
+export const curve = (c?: Curve, duration?: Duration.Input): (x: number) => number =>
+  Curves.curveOf(c, duration === undefined ? 1000 : Units.millisUnsafe(duration))
 
 export const between: (from: Scene.Scene, to: Scene.Scene, options?: TransitionOptions) => Transition = Tweens.between
 
@@ -122,7 +125,18 @@ export const mixMarks: (
 export const spring: {
   (dt: number, rest?: number): (state: Spring) => Spring & { readonly settled: boolean }
   (state: Spring, dt: number, rest?: number): Spring & { readonly settled: boolean }
-} = /*#__PURE__*/ dual((args) => Predicate.isObject(args[0]), Springs.spring)
+} = /*#__PURE__*/ dual((args) => isSpring(args[0]), Springs.spring)
+
+/**
+ * Whether a value is a spring's state: its value, velocity, target, frequency and damping, each a number. Total: any
+ * value may be asked. A spring is plain data an author writes, so it carries no brand.
+ */
+export const isSpring = (u: unknown): u is Spring =>
+  Predicate.hasProperty(u, "value") && Predicate.isNumber(u.value) &&
+  Predicate.hasProperty(u, "velocity") && Predicate.isNumber(u.velocity) &&
+  Predicate.hasProperty(u, "target") && Predicate.isNumber(u.target) &&
+  Predicate.hasProperty(u, "frequency") && Predicate.isNumber(u.frequency) &&
+  Predicate.hasProperty(u, "damping") && Predicate.isNumber(u.damping)
 
 /** The presets every timeline knows, as data: a start for one's own (`{ ...Motion.builtinPresets.pop, fade: 1 }`). */
 export const builtinPresets: Readonly<Record<PresetName, PosePreset>> = Built.BUILTIN
@@ -265,7 +279,7 @@ export const build: {
   (options?: BuildOptions): (scene: Scene.Scene) => Timeline
   (scene: Scene.Scene, options?: BuildOptions): Timeline
 } = /*#__PURE__*/ dual(
-  (args) => Predicate.hasProperty(args[0], "marks"),
+  (args) => Scene.isScene(args[0]),
   (scene: Scene.Scene, options?: BuildOptions) => {
     const [duration, preset] = [options?.step ?? 400, options?.preset]
     const reveal = (part: string): Step =>
@@ -357,19 +371,32 @@ export interface FramesOptions {
   readonly paced?: boolean | undefined
 }
 
+/** A reduced form's fade: a `Duration.Input`, parsed once here (`Units.millisUnsafe`), milliseconds inside. */
+type Fade = { readonly fade?: Duration.Input | undefined }
+
+const fadeMs = (options: Fade | undefined): { readonly fade?: number | undefined } | undefined =>
+  options?.fade === undefined ? undefined : { fade: Units.millisUnsafe(options.fade) }
+
 /**
  * The same motion for readers who ask for less (R-CHAR-36): end states unchanged; movement, large scaling and
- * camera moves become cuts or cross-fades of `fade` ms (default 150); opacity and colour changes stay; overlays
+ * camera moves become cuts or cross-fades of `fade` (a `Duration.Input`; a number is ms; default 150 ms); opacity and colour changes stay; overlays
  * play their `reduced` form. Apply it when the platform asks (the presenter reads the preference), or force it
  * either way. A page that reduces only transitions takes `reducedTransition`, which brings no timeline's builder.
  */
 export const reduced: {
-  (options?: { readonly fade?: number | undefined }): <A extends Transition | Timeline>(
+  (options?: { readonly fade?: Duration.Input | undefined }): <A extends Transition | Timeline>(
     self: A
   ) => A extends Timeline ? Timeline : Transition
-  (transition: Transition, options?: { readonly fade?: number | undefined }): Transition
-  (timeline: Timeline, options?: { readonly fade?: number | undefined }): Timeline
-} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), Timelines.reduced)
+  (transition: Transition, options?: { readonly fade?: Duration.Input | undefined }): Transition
+  (timeline: Timeline, options?: { readonly fade?: Duration.Input | undefined }): Timeline
+} = /*#__PURE__*/ dual(
+  (args) => isSeekable(args[0]),
+  (self: Transition | Timeline, options?: Fade) => {
+    const fade = fadeMs(options)
+    // One call per overload of `Timelines.reduced`: a union matches neither.
+    return isTimeline(self) ? Timelines.reduced(self, fade) : Timelines.reduced(self, fade)
+  }
+)
 
 /**
  * A transition in its reduced form, as `reduced` gives it (R-CHAR-36): the same ends and length, the marks that stay
@@ -379,9 +406,29 @@ export const reduced: {
  * @stability unstable
  */
 export const reducedTransition: {
-  (options?: { readonly fade?: number | undefined }): (self: Transition) => Transition
-  (self: Transition, options?: { readonly fade?: number | undefined }): Transition
-} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), Tweens.reducedTransition)
+  (options?: { readonly fade?: Duration.Input | undefined }): (self: Transition) => Transition
+  (self: Transition, options?: { readonly fade?: Duration.Input | undefined }): Transition
+} = /*#__PURE__*/ dual(
+  (args) => isTransition(args[0]),
+  (self: Transition, options?: Fade) => Tweens.reducedTransition(self, fadeMs(options))
+)
 
-/** Whether a dual's first argument is the timeline (or transition): options never seek. */
-const isSeekable = (u: unknown): u is Timeline | Transition => Predicate.hasProperty(u, "at")
+/**
+ * Whether a value is a timeline: its steps, its duration in ms and the scene at a time (`at`). Total: any value may be
+ * asked; options never hold steps and a seek.
+ */
+export const isTimeline = (u: unknown): u is Timeline =>
+  Predicate.hasProperty(u, "at") && Predicate.isFunction(u.at) && Predicate.hasProperty(u, "duration") &&
+  Predicate.isNumber(u.duration) && Predicate.hasProperty(u, "steps") && Array.isArray(u.steps)
+
+/**
+ * Whether a value is a transition: the scenes it goes from and to, its duration in ms and the scene at a time (`at`).
+ * Total: any value may be asked.
+ */
+export const isTransition = (u: unknown): u is Transition =>
+  Predicate.hasProperty(u, "at") && Predicate.isFunction(u.at) && Predicate.hasProperty(u, "duration") &&
+  Predicate.isNumber(u.duration) && Predicate.hasProperty(u, "from") && Scene.isScene(u.from) &&
+  Predicate.hasProperty(u, "to") && Scene.isScene(u.to)
+
+/** Whether a dual's first argument is the timeline or transition: options never hold a seek. */
+const isSeekable = (u: unknown): u is Timeline | Transition => isTimeline(u) || isTransition(u)

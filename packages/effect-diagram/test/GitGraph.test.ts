@@ -349,7 +349,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   it.effect("draws the same through the Schema-free drawable and the type, problems included", () =>
     Effect.gen(function*() {
       const m = inputs[9] ?? { branches: [], commits: [] }
-      const free = yield* Diagram.draw(drawable)(m, { width: 390 })
+      const free = yield* Diagram.draw(drawable, m, { width: 390 })
       expect(free).toEqual(yield* draw(m, 390))
     }))
 

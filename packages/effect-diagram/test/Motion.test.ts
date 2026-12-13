@@ -23,7 +23,7 @@ const isModel = Schema.is(FlowchartModel)
 const draw = (text: string, width: number): Effect.Effect<Scene.Scene> => {
   const r = Mermaid.read([mermaid])(text)
   if (Result.isFailure(r) || !isModel(r.success.model)) throw new Error("does not read")
-  return Effect.map(Diagram.draw(Flowchart)(r.success.model, { width }), (d) => d.scene).pipe(
+  return Effect.map(Diagram.draw(Flowchart, r.success.model, { width }), (d) => d.scene).pipe(
     Effect.provide(Testing.fixedText())
   )
 }
@@ -197,7 +197,7 @@ describe("Motion", () => {
 
   it.effect("a build reveals a drawn scene part by part in reading order, lines growing, on its one layout", () =>
     Effect.gen(function*() {
-      const { scene } = yield* Diagram.draw(Toy)(example)
+      const { scene } = yield* Diagram.draw(Toy, example)
       const tl = Motion.build(scene, { step: 100 })
       expect(tl.steps[0]).toEqual({ _tag: "Show", scene })
       const parts = Array.map(Scene.parts(scene), (p) => p.part)

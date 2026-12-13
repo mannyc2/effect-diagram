@@ -18,6 +18,7 @@ import { XyChart } from "effect-diagram/types/xychart"
 import type { Model_ as XyChartModel } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -28,13 +29,13 @@ const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
   return r.success.model as M
 }
 const draw = <M, E>(diagram: Diagram.Diagram<M, E>, model: M) =>
-  Effect.map(Diagram.draw(diagram)(model, { width: 600 }), (drawn) => drawn.scene)
+  Effect.map(Diagram.draw(diagram, model, { width: 600 }), (drawn) => drawn.scene)
 const run = <A, E>(effect: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   effect.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 
 /** A mark's box as drawn. */
 const box = (scene: Scene.Scene, id: string): Scene.Box => {
-  const mark = Scene.find(scene, id)
+  const mark = Option.getOrUndefined(Scene.find(scene, id))
   if (mark === undefined) throw new Error(`no mark ${id}`)
   return Scene.bounds([mark])
 }

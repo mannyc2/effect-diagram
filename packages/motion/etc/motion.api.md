@@ -347,7 +347,7 @@ interface Cue extends Contact {
 type Curve = Look.Curve;
 
 // @public
-const curve: (c?: Curve, duration?: number) => (x: number) => number;
+const curve: (c?: Curve, duration?: Duration.Input) => (x: number) => number;
 
 // @public
 const decode_2: typeof Scripts.decode;
@@ -505,7 +505,9 @@ declare namespace Film {
         ElementPose,
         Film_2 as Film,
         Frame,
-        make,
+        TypeId,
+        isFilm,
+        make_2 as make,
         cast,
         frame_2 as frame,
         length_3 as length,
@@ -520,6 +522,7 @@ declare namespace Film {
 
 // @public
 interface Film_2<R = never> extends Pipeable.Pipeable {
+    readonly [TypeId]: TypeId;
     readonly camera: Option_2.Option<(time: number, scroll: number) => Effect.Effect<Scene.Matrix, never, R>>;
     readonly cast: ReadonlyArray<Cast<R>>;
     readonly cues: ReadonlyArray<Cue>;
@@ -717,7 +720,19 @@ class InvalidState extends /*#__PURE__*/ InvalidState_base {
 }
 
 // @public
+const isFilm: typeof Films.isFilm;
+
+// @public
+const isSpring: (u: unknown) => u is Spring;
+
+// @public
 const isStill_2: typeof Moves.isStill;
+
+// @public
+const isTimeline: (u: unknown) => u is Timeline;
+
+// @public
+const isTransition: (u: unknown) => u is Transition;
 
 // @public
 interface Join<S, R = never> {
@@ -915,7 +930,7 @@ type LookedAt = typeof LookedAt.Type;
 const lookingAt_2: typeof Views.lookingAt;
 
 // @public
-const make: typeof Films.make;
+const make_2: typeof Films.make;
 
 // @public
 const make_4: typeof Moves.make;
@@ -1034,6 +1049,7 @@ declare namespace Motion {
         between,
         mixMarks,
         spring_3 as spring,
+        isSpring,
         builtinPresets,
         Registry,
         Presets,
@@ -1049,7 +1065,9 @@ declare namespace Motion {
         frames_2 as frames,
         FramesOptions,
         reduced,
-        reducedTransition
+        reducedTransition,
+        isTimeline,
+        isTransition
     }
 }
 
@@ -1331,23 +1349,23 @@ const recorder: typeof Fakes.recorder;
 // @public
 const reduced: {
     (options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): <A extends Transition | Timeline>(self: A) => A extends Timeline ? Timeline : Transition;
     (transition: Transition, options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): Transition;
     (timeline: Timeline, options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): Timeline;
 };
 
 // @public
 const reducedTransition: {
     (options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): (self: Transition) => Transition;
     (self: Transition, options?: {
-        readonly fade?: number | undefined;
+        readonly fade?: Duration.Input | undefined;
     }): Transition;
 };
 
@@ -1916,6 +1934,12 @@ const Typed: Schema.Struct<{
     readonly text: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
+
+// @public
+const TypeId: "~effect-diagram/motion/Film";
+
+// @public
+type TypeId = typeof TypeId;
 
 // @public
 class UnknownFact extends /*#__PURE__*/ UnknownFact_base {

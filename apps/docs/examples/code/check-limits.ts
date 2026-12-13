@@ -20,7 +20,7 @@ export const model = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(graph.
 /** The drawing with the default budget, or with a cap on its units of layout work. */
 export const drawn = (maxUnits?: number) =>
   Effect.runSync(
-    Diagram.draw(mermaid.diagram)(model, { width: 960 }).pipe(
+    Diagram.draw(mermaid.diagram, model, { width: 960 }).pipe(
       Effect.updateService(Kernel.Budget, (budget) => (maxUnits === undefined ? budget : { ...budget, maxUnits })),
       Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
     )

@@ -13,6 +13,13 @@ import * as Films from "./internal/motion/film.ts"
 
 export type { CastOptions, FilmOptions, Inputs } from "./internal/motion/film.ts"
 export type { Captured, Cast, Cue, ElementPose, Film, Frame } from "./internal/motion/filmTypes.ts"
+export { TypeId } from "./internal/motion/filmTypes.ts"
+
+/**
+ * Whether a value is a film: it carries the film brand. Total: any value may be asked.
+ * @stability unstable
+ */
+export const isFilm = Films.isFilm
 
 /**
  * A film: lines drawn together, the first underneath, each in the page's space, riding its scroll. It lasts until

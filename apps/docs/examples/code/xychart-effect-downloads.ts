@@ -67,7 +67,7 @@ const committed = Layer.succeed(HttpClient.HttpClient)(
 
 /** The program run on the committed answer, and its chart drawn at a phone's width. */
 export const run = downloads.pipe(
-  Effect.flatMap((a) => Diagram.draw(XyChart)(chart(a), { width: 390 }).pipe(Effect.map((drawn) => ({ a, drawn })))),
+  Effect.flatMap((a) => Diagram.draw(XyChart, chart(a), { width: 390 }).pipe(Effect.map((drawn) => ({ a, drawn })))),
   Effect.provide(committed),
   Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
 )

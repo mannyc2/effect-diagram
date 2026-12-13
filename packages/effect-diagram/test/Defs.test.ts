@@ -235,17 +235,17 @@ describe("clips in hit-testing and bounds", () => {
     })
     expect(Scene.bounds([cut])).toEqual({ x: 30, y: 30, width: 40, height: 40 })
     const scene = sceneOf([cut])
-    expect(Scene.hit(scene, { x: 50, y: 50 })?.id).toBe("a")
-    expect(Scene.hit(scene, { x: 50, y: 28 })?.id).toBe("a")
-    expect(Scene.hit(scene, { x: 10, y: 10 })).toBeUndefined()
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 50, y: 50 }))?.id).toBe("a")
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 50, y: 28 }))?.id).toBe("a")
+    expect(Option.getOrUndefined(Scene.hit(scene, { x: 10, y: 10 }))).toBeUndefined()
     expect(Scene.distance(cut, { x: 50, y: 10 })).toBeCloseTo(20, 0)
 
     const grouped = sceneOf([rect("b", { fill: "surface" }, { x: 0, y: 0, width: 100, height: 100, group: "g" })], {
       width: 300,
       groups: [{ id: "g", transform: [1, 0, 0, 1, 100, 0], clip: { _tag: "Rect", x: 0, y: 0, width: 50, height: 50 } }]
     })
-    expect(Scene.hit(grouped, { x: 125, y: 25 })?.id).toBe("b")
-    expect(Scene.hit(grouped, { x: 175, y: 25 })).toBeUndefined()
+    expect(Option.getOrUndefined(Scene.hit(grouped, { x: 125, y: 25 }))?.id).toBe("b")
+    expect(Option.getOrUndefined(Scene.hit(grouped, { x: 175, y: 25 }))).toBeUndefined()
     expect(Array.map(Scene.near(grouped, { x: 175, y: 25 }, 30), (n) => [n.mark.id, Math.round(n.distance)])).toEqual([[
       "b",
       25

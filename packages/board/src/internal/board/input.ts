@@ -9,6 +9,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Option from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -214,7 +215,7 @@ const key = <M, E>(live: Live<M, E>, input: Extract<Input, { readonly _tag: "Key
   })
 
 const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
-  const part = at === undefined ? undefined : Scene.hit(s.scene, at)?.part
+  const part = at === undefined ? undefined : Option.getOrUndefined(Scene.hit(s.scene, at))?.part
   const current = s.interaction._tag === "Hover" ? s.interaction.part : undefined
   return part === current
     ? Effect.void
@@ -282,7 +283,7 @@ export const handle = <M, E>(live: Live<M, E>, input: Input) =>
 
 /** A press's part: the mark under it, else the nearest whose 24 px press plate holds the point. */
 export const pressedAt = (scene: Scene.Scene, at: Scene.Point): string | undefined => {
-  const under = Scene.hit(scene, at)?.part
+  const under = Option.getOrUndefined(Scene.hit(scene, at))?.part
   if (under !== undefined) return under
   const r = PLATE / 2 / (scene.fit.scale || 1)
   for (const { mark } of Scene.near(scene, at, r)) {

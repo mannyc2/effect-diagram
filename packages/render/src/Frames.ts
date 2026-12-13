@@ -49,6 +49,14 @@ export interface Seekable {
   readonly at: (time: number) => Scene.Scene
 }
 
+/**
+ * Whether a value is something to film: a length in ms (`duration`) and the scene at a time (`at`). Total: any value
+ * may be asked; options never hold a seek.
+ */
+export const isSeekable = (u: unknown): u is Seekable =>
+  Predicate.hasProperty(u, "at") && Predicate.isFunction(u.at) && Predicate.hasProperty(u, "duration") &&
+  Predicate.isNumber(u.duration)
+
 export interface Options {
   /** Frames a second (30). */
   readonly fps?: number | undefined
@@ -93,7 +101,7 @@ export const times: {
   (fps?: number): (timeline: Seekable) => ReadonlyArray<number>
   (timeline: Seekable, fps?: number): ReadonlyArray<number>
 } = /*#__PURE__*/ dual(
-  (args) => Predicate.isObject(args[0]),
+  (args) => isSeekable(args[0]),
   (timeline: Seekable, fps?: number): ReadonlyArray<number> => {
     const rate = rateOf(fps)
     const duration = Number.isFinite(timeline.duration) && timeline.duration > 0 ? timeline.duration : 0
@@ -325,7 +333,7 @@ export const stream: {
     timeline: Seekable,
     options?: Options
   ): Stream.Stream<Still, Png.PngError | Text.FontError, Png.Rasterizer | Text.Fonts>
-} = /*#__PURE__*/ dual((args) => Predicate.hasProperty(args[0], "at"), (
+} = /*#__PURE__*/ dual((args) => isSeekable(args[0]), (
   timeline: Seekable,
   options?: Options
 ): Stream.Stream<Still, Png.PngError | Text.FontError, Png.Rasterizer | Text.Fonts> =>

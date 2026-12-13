@@ -5,7 +5,7 @@ import { Pie } from "effect-diagram/types/pie"
 import * as Effect from "effect/Effect"
 
 // A pie, drawn at the room's width and written as SVG, with the built-in text metrics.
-export const pets = Diagram.draw(Pie)({
+export const pets = Diagram.draw(Pie, {
   title: "Pets adopted",
   slices: [{ label: "Dogs", value: 386 }, { label: "Cats", value: 85 }, { label: "Rats", value: 15 }]
 }).pipe(

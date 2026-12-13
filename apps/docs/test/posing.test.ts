@@ -62,7 +62,7 @@ const pulls: ReadonlyArray<readonly [Scene.Point, BodyName]> = [
 layer(Text.layerBuiltin)((it) => {
   it.effect("draws its body and its face, by a grip on its mouth, as parts a board grabs, with nothing to fix", () =>
     Effect.gen(function*() {
-      const drawn = yield* Diagram.draw(Character)(model)
+      const drawn = yield* Diagram.draw(Character, model)
       expect([...Drag.mainMarks(drawn.scene).keys()]).toEqual([Posing.parts.body, Posing.parts.face])
       expect(Array.map(drawn.problems, (p) => p.code)).toEqual([])
       // The grip is the mouth's: 28 px about the middle of its lower lip, painted with nothing.
@@ -73,7 +73,7 @@ layer(Text.layerBuiltin)((it) => {
 
   it.effect("falls into the nearest of the body's poses, sticky by 8 px, and saves the drop as the pose yours", () =>
     Effect.scoped(Effect.gen(function*() {
-      const rest = boxOf((yield* Diagram.draw(Character)(model)).scene, Posing.parts.body)
+      const rest = boxOf((yield* Diagram.draw(Character, model)).scene, Posing.parts.body)
       const top = { x: rest.x + rest.width / 2, y: rest.y + 4 }
       for (const [by, name] of pulls) {
         const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
@@ -120,7 +120,7 @@ layer(Text.layerBuiltin)((it) => {
       expect(m.face.mouth.curve).toBeCloseTo(mixed((f) => f.mouth.curve), 9)
       expect(m.face.mouth.width).toBeCloseTo(mixed((f) => f.mouth.width), 9)
       // What the drag showed is that face drawn, not the three faces' marks mixed; the drop saved it.
-      const drawn = yield* Diagram.draw(Character)(m)
+      const drawn = yield* Diagram.draw(Character, m)
       expect(Option.isSome(mouthOf(shown.frame.scene))).toBe(true)
       expect(mouthOf(shown.frame.scene)).toEqual(mouthOf(drawn.scene))
       expect(m.poses[YOURS]).toEqual({ face: m.face, body: bodyOf("rest") })
@@ -166,7 +166,7 @@ layer(Text.layerBuiltin)((it) => {
     () =>
       Effect.gen(function*() {
         // The drags reach both parts, so the laws below check them: each body pose but the one it is in, each face.
-        const { scene } = yield* Diagram.draw(Character)(model)
+        const { scene } = yield* Diagram.draw(Character, model)
         const reached = (id: string) =>
           Array.sort(
             Array.map(

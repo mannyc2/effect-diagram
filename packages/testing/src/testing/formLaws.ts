@@ -157,7 +157,7 @@ export const corpus = <M>(
       const r = round(example.text)
       const why = typeof r === "string"
         ? Option.some(r)
-        : yield* Effect.map(Diagram.draw(codec.diagram)(r.model), drawn)
+        : yield* Effect.map(Diagram.drawTotal(codec.diagram, r.model), drawn)
       if (Option.isSome(why)) failure ??= failed("corpus", example, why.value)
       else held++
     }

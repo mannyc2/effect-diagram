@@ -70,7 +70,7 @@ export const drawTotal = <M, E>(
   const unlisted = undeclared(diagram)
   const said = (drawn: Diagram.Drawn) => Option.orElse(verdict(drawn), () => unlisted(drawn.problems))
   const draw = (model: M, width?: number) =>
-    Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), said)
+    Effect.map(Diagram.drawTotal(diagram, model, { look: options?.look, width }), said)
   const streamed = (s: string) =>
     Effect.mapError(
       Stream.runCollect(Diagram.prefixes(diagram)(Stream.make(s), { look: options?.look, width: 390 })),
@@ -154,7 +154,7 @@ export const fitSound = <M, E>(
       const hidden = new Set(Array.flatMap(hides, (r) => Array.map(Part.select(diagram)(model, r.when), Part.key)))
       const parts = Part.select(diagram)(model, {})
       for (const width of widths) {
-        const { problems, scene } = yield* Diagram.draw(diagram)(model, { look, width })
+        const { problems, scene } = yield* Diagram.drawTotal(diagram, model, { look, width })
         const at = { model, width }
         const shown = scene.width * scene.fit.scale
         if (shown > width + 0.5 && !Array.some(problems, (p) => p.code === "scrolls")) {
@@ -175,7 +175,7 @@ export const fitSound = <M, E>(
           const base = { ...merged, rules: Array.filter(merged.rules, (r) => r.set.hidden !== true) }
           const stripped = isRec(model) ? Record.remove(model, "look") : model
           const clean = Schema.is(diagram)(stripped) ? stripped : model
-          const plain = (yield* Diagram.draw(diagram)(clean, { look: base, width })).scene
+          const plain = (yield* Diagram.drawTotal(diagram, clean, { look: base, width })).scene
           first = Array.findFirst(missing, (p) => !hiddenByRole(diagram, model, roleHides, plain)(p))
         }
         if (Option.isSome(first)) {
@@ -196,7 +196,8 @@ export const nearStill = <M, E>(
   overModels("nearStill", diagram, (model) =>
     Effect.gen(function*() {
       for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
-        const draw = (previous?: Scene.Scene) => Diagram.draw(diagram)(model, { look: options?.look, width, previous })
+        const draw = (previous?: Scene.Scene) =>
+          Diagram.drawTotal(diagram, model, { look: options?.look, width, previous })
         const { scene } = yield* draw()
         const again = (yield* draw(scene)).scene
         if (Patch.same(again, scene)) continue

@@ -1,5 +1,7 @@
 LICENSE
 README.md
+dist/Elk.d.ts
+dist/Elk.js
 dist/Layout.d.ts
 dist/Layout.js
 dist/Track.d.ts
@@ -12,6 +14,8 @@ dist/internal/layout/compose.d.ts
 dist/internal/layout/compose.js
 dist/internal/layout/detour.d.ts
 dist/internal/layout/detour.js
+dist/internal/layout/elk.d.ts
+dist/internal/layout/elk.js
 dist/internal/layout/engines/grid.d.ts
 dist/internal/layout/engines/grid.js
 dist/internal/layout/engines/grid/cells.d.ts
@@ -54,4 +58,8 @@ dist/internal/layout/place.d.ts
 dist/internal/layout/place.js
 dist/internal/layout/quality.d.ts
 dist/internal/layout/quality.js
+dist/internal/layout/solver.d.ts
+dist/internal/layout/solver.js
+dist/internal/layout/visual.d.ts
+dist/internal/layout/visual.js
 package.json

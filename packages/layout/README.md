@@ -19,13 +19,22 @@ bun add @effect-diagram/layout@beta effect
 
 - `@effect-diagram/layout/Layout`
 - `@effect-diagram/layout/Track`
+- `@effect-diagram/layout/Elk`: ELK (elkjs) as a layout solver, in process or behind a worker the host makes
 
 Every module is free of side effects (`sideEffects: false`); `internal/` is not exported.
 
 ## Depends on
 
-`@effect-diagram/doc`, and `effect`.
+`@effect-diagram/doc`, `@effect-diagram/scene`, and `effect`.
+
+`elkjs` is an optional peer dependency, used only by `@effect-diagram/layout/Elk` and loaded only when an ELK layer is
+built; no other entry imports it. Install it to use that entry:
+
+```sh
+bun add elkjs
+```
 
 ## License
 
-MIT.
+MIT. elkjs, which `@effect-diagram/layout/Elk` loads when you install it, is licensed EPL-2.0 OR GPL-3.0-or-later
+(the Eclipse Public License 2.0, with the GPL as a secondary licence); it is not bundled here.

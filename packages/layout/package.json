@@ -23,6 +23,11 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./Elk": {
+      "@effect-diagram/source": "./src/Elk.ts",
+      "types": "./dist/Elk.d.ts",
+      "default": "./dist/Elk.js"
+    },
     "./Layout": {
       "@effect-diagram/source": "./src/Layout.ts",
       "types": "./dist/Layout.d.ts",
@@ -47,9 +52,16 @@
     "prepack": "bun ../../bench/build.ts @effect-diagram/layout"
   },
   "dependencies": {
-    "@effect-diagram/doc": "workspace:*"
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/scene": "workspace:*"
   },
   "peerDependencies": {
-    "effect": "~4.2.0"
+    "effect": "~4.2.0",
+    "elkjs": ">=0.10.0 <1"
+  },
+  "peerDependenciesMeta": {
+    "elkjs": {
+      "optional": true
+    }
   }
 }

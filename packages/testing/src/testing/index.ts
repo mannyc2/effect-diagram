@@ -97,3 +97,10 @@ export { dragFeel } from "./drag.ts"
  */
 export * as EffectLaws from "./effectLaws.ts"
 export * as LayerTransparencyLaws from "./layerTransparency.ts"
+
+/**
+ * `SolverLaws`: the layout solver in context keeps its promises: each distinct request solved once, concurrently
+ * (`effectEngineSinglePassLaw`), what it says it honours held (`capabilitiesHonestLaw`), and `Layout.route` sending each
+ * request to exactly one solver (`routeTotalLaw`).
+ */
+export * as SolverLaws from "./solverLaws.ts"

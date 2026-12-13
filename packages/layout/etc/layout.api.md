@@ -6,13 +6,20 @@
 
 import type * as Combiner from 'effect/Combiner';
 import * as Context from 'effect/Context';
-import type * as Effect from 'effect/Effect';
+import * as Effect from 'effect/Effect';
+import * as ExecutionPlan from 'effect/ExecutionPlan';
 import type * as Kernel from '@effect-diagram/doc/Kernel';
 import * as Layer from 'effect/Layer';
 import * as Part from '@effect-diagram/doc/Part';
 import type * as Problem from '@effect-diagram/doc/Problem';
 import * as Reducer from 'effect/Reducer';
 import * as Schema from 'effect/Schema';
+import type * as Scope from 'effect/Scope';
+import * as Solver from '@effect-diagram/scene/Solver';
+import * as Visual from '@effect-diagram/scene/Visual';
+
+// @public
+type Api = Impl.Api;
 
 // @public (undocumented)
 const Axis: Schema.Literals<readonly ["x", "y"]>;
@@ -27,6 +34,12 @@ const best: (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number)
 const builtins: ReadonlyArray<Engine>;
 
 // @public
+const capabilities_2: Solver.Capabilities;
+
+// @public
+const capabilitiesOf: (engine: Engine | EffectEngine) => Solver.Capabilities;
+
+// @public
 const combiner: Combiner.Combiner<Settings>;
 
 // @public (undocumented)
@@ -37,6 +50,7 @@ type Direction = typeof Direction.Type;
 
 // @public
 interface EffectEngine {
+    readonly capabilities?: Solver.Capabilities | undefined;
     // (undocumented)
     readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed>;
     // (undocumented)
@@ -46,8 +60,34 @@ interface EffectEngine {
     readonly name: string;
 }
 
+declare namespace Elk {
+    export {
+        Api,
+        Elk_2 as Elk,
+        ElkWorker,
+        capabilities_2 as capabilities,
+        layerApi,
+        layerBundled,
+        layerWorker,
+        layerSolver,
+        layerElk,
+        layerElkWorker,
+        layerElkOrBuiltin,
+        planElkThenBuiltin
+    }
+}
+
+// @public
+class Elk_2 extends /*#__PURE__*/ Elk_base {
+}
+
+// @public
+class ElkWorker extends /*#__PURE__*/ ElkWorker_base {
+}
+
 // @public
 interface Engine {
+    readonly capabilities?: Solver.Capabilities | undefined;
     // (undocumented)
     readonly honors: ReadonlyArray<Tag>;
     readonly level?: Engine | undefined;
@@ -142,7 +182,37 @@ interface Item {
 }
 
 // @public
+const layerApi: (api: Api) => Layer.Layer<Elk_2>;
+
+// @public
+const layerBuiltins: Layer.Layer<Solver.Solver>;
+
+// @public
+const layerBundled: Layer.Layer<Elk_2, Solver.LayoutError>;
+
+// @public
 const layered: Engine;
+
+// @public
+const layerElk: Layer.Layer<Solver.Solver, Solver.LayoutError>;
+
+// @public
+const layerElkOrBuiltin: Layer.Layer<Solver.Solver>;
+
+// @public
+const layerElkWorker: Layer.Layer<Solver.Solver, Solver.LayoutError, ElkWorker>;
+
+// @public
+const layerEngine: (engine: Engine | EffectEngine) => Layer.Layer<Solver.Solver>;
+
+// @public
+const layerEngines: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<Solver.Solver>;
+
+// @public
+const layerSolver: Layer.Layer<Solver.Solver, never, Elk_2>;
+
+// @public
+const layerWorker: Layer.Layer<Elk_2, Solver.LayoutError, ElkWorker>;
 
 declare namespace Layout {
     export {
@@ -183,7 +253,20 @@ declare namespace Layout {
         targetIds,
         nodeIndex,
         sizes,
-        quality
+        quality,
+        capabilitiesOf,
+        layerEngine,
+        layerEngines,
+        layerBuiltins,
+        Route,
+        route_2 as route,
+        singlePass_2 as singlePass,
+        SolveAllOptions_2 as SolveAllOptions,
+        solveAll_2 as solveAll,
+        VisualGraphOptions,
+        VisualTrackOptions,
+        visualGraph_2 as visualGraph,
+        visualTrack_2 as visualTrack
     }
 }
 
@@ -227,6 +310,14 @@ interface Placed {
 }
 
 // @public
+const planElkThenBuiltin: ExecutionPlan.ExecutionPlan<{
+    provides: Solver.Solver;
+    input: unknown;
+    error: Solver.LayoutError;
+    requirements: never;
+}>;
+
+// @public
 const provide: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>;
 
 // @public
@@ -255,6 +346,12 @@ interface Registry {
     // (undocumented)
     readonly engines: Readonly<Record<string, Engine | EffectEngine>>;
 }
+
+// @public
+type Route<E = never, R = never> = SolverImpl.Route<E, R>;
+
+// @public
+const route_2: <E1 = never, R1 = never, E2 = never, R2 = never>(routes: ReadonlyArray<Route<E1, R1>>, otherwise: Layer.Layer<Solver.Solver, E2, R2>) => Layer.Layer<Solver.Solver, E1 | E2, R1 | R2>;
 
 // @public (undocumented)
 type Rule = typeof RuleSchema.Type;
@@ -301,13 +398,22 @@ const Side: Schema.Literals<readonly ["before", "after", "start", "end", "top", 
 type Side = typeof Side.Type;
 
 // @public
+const singlePass_2: <E, R>(layer: Layer.Layer<Solver.Solver, E, R>, capacity?: number) => Layer.Layer<Solver.Solver, E, R>;
+
+// @public
 const sizes: (graph: Graph, index: ReadonlyMap<string, number>) => {
     readonly w: Float64Array;
     readonly h: Float64Array;
 };
 
 // @public
-const solve: (tracks: Tracks, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options) => Solved;
+const solve: (tracks: Tracks_2, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options) => Solved;
+
+// @public
+const solveAll_2: (requests: ReadonlyArray<Solver.LayoutRequest>, options?: SolveAllOptions_2) => Effect.Effect<ReadonlyArray<Solver.Placed>, Solver.LayoutError, Solver.Solver>;
+
+// @public
+type SolveAllOptions_2 = SolverImpl.SolveAllOptions;
 
 // @public
 interface Solved {
@@ -379,7 +485,7 @@ declare namespace Track {
     export {
         Span,
         Item,
-        Tracks,
+        Tracks_2 as Tracks,
         Options,
         Solved,
         solve
@@ -387,7 +493,7 @@ declare namespace Track {
 }
 
 // @public (undocumented)
-interface Tracks {
+interface Tracks_2 {
     // (undocumented)
     readonly gap: {
         readonly x: number;
@@ -401,6 +507,18 @@ interface Tracks {
 
 // @public
 const tree: Engine;
+
+// @public
+const visualGraph_2: (options: VisualGraphOptions) => Visual.Visual<"async">;
+
+// @public
+type VisualGraphOptions = Visuals.GraphOptions;
+
+// @public
+const visualTrack_2: (options: VisualTrackOptions) => Visual.Visual<"sync">;
+
+// @public
+type VisualTrackOptions = Visuals.TrackOptions;
 
 // (No @packageDocumentation comment for this package)
 

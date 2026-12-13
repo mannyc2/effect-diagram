@@ -18,6 +18,7 @@
         "effect": "4.2.1",
         "effect-diagram": "workspace:*",
         "effect-diagram-cli": "workspace:*",
+        "elkjs": "0.12.2",
         "happy-dom": "21.0.4",
         "oxlint": "1.96.0",
         "oxlint-tsgolint": "7.0.2009",
@@ -172,7 +173,11 @@
       },
       "peerDependencies": {
         "effect": "~4.2.0",
+        "elkjs": ">=0.10.0 <1",
       },
+      "optionalPeers": [
+        "elkjs",
+      ],
     },
     "packages/grammar": {
       "name": "@effect-diagram/grammar",
@@ -189,10 +194,15 @@
       "version": "0.1.0-beta.2",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
       },
       "peerDependencies": {
         "effect": "~4.2.0",
+        "elkjs": ">=0.10.0 <1",
       },
+      "optionalPeers": [
+        "elkjs",
+      ],
     },
     "packages/motion": {
       "name": "@effect-diagram/motion",
@@ -627,6 +637,8 @@
     "effect-diagram-cli": ["effect-diagram-cli@workspace:apps/cli"],
 
     "effect-diagram-docs": ["effect-diagram-docs@workspace:apps/docs"],
+
+    "elkjs": ["elkjs@0.12.2", "", {}, "sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew=="],
 
     "emoji-regex": ["emoji-regex@10.6.0", "", {}, "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="],
 

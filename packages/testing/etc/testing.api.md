@@ -24,6 +24,7 @@ import type * as RpcClient from 'effect/rpc/RpcClient';
 import * as Scene from '@effect-diagram/scene/Scene';
 import * as Schema from 'effect/Schema';
 import type * as Scope from 'effect/Scope';
+import * as Solver from '@effect-diagram/scene/Solver';
 import * as Stream from 'effect/Stream';
 import * as Text_2 from '@effect-diagram/text/Text';
 
@@ -51,6 +52,9 @@ const cacheSound: (options?: VisualLawOptions) => Effect.Effect<LawResult, never
 
 // @public
 const cameraText: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
+const capabilitiesHonestLaw: (options?: SolverLawOptions) => Effect.Effect<LawResult, never, Solver.Solver>;
 
 // @public
 type CheckOptions = Pick<LawOptions, "runs" | "seed" | "replay">;
@@ -114,6 +118,9 @@ interface Edit<M> {
 const edits: <M, E>(diagram: Diagram.Diagram<M, E>, model: M, options?: {
     readonly count?: number | undefined;
 }) => Arbitrary.Arbitrary<ReadonlyArray<Edit<M>>>;
+
+// @public
+const effectEngineSinglePassLaw: (options?: SolverLawOptions) => Effect.Effect<LawResult, never, Solver.Solver>;
 
 declare namespace EffectLaws {
     export {
@@ -272,6 +279,9 @@ const reducedCuts: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) 
 // @public
 const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions) => Effect.Effect<LawResult>;
 
+// @public
+const routeTotalLaw: (options?: SolverLawOptions) => Effect.Effect<LawResult, never, Solver.Solver>;
+
 declare namespace SceneLaws {
     export {
         indexAgrees,
@@ -291,6 +301,18 @@ declare namespace SceneLaws {
 
 // @public
 const snapshot: (scene: Scene.Scene) => string;
+
+// @public
+type SolverLawOptions = Pick<LawOptions, "runs" | "seed" | "replay">;
+
+declare namespace SolverLaws {
+    export {
+        SolverLawOptions,
+        capabilitiesHonestLaw,
+        effectEngineSinglePassLaw,
+        routeTotalLaw
+    }
+}
 
 // @public
 interface TestAgent {
@@ -333,7 +355,8 @@ declare namespace testing {
         ContextLaws,
         dragFeel,
         EffectLaws,
-        LayerTransparencyLaws
+        LayerTransparencyLaws,
+        SolverLaws
     }
 }
 

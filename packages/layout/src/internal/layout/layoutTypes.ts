@@ -6,6 +6,7 @@
 import type * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
@@ -210,6 +211,12 @@ export interface Engine {
   /** What the composer knows of the engine (`EngineMeta`); absent, nothing. */
   readonly meta?: EngineMeta | undefined
   /**
+   * What the engine says it supports, in the solver contract's terms (`Solver.Capabilities`): the rule tags it meets
+   * exactly as `Solver.LayoutRule` and `Layout.Rule` define them, whether it seeds from `previous`, and so on. Every
+   * built-in and every `Layout.engine` carries one; absent, `Layout.capabilitiesOf` derives it from `honors`.
+   */
+  readonly capabilities?: Solver.Capabilities | undefined
+  /**
    * The engine each level of a grouped graph runs, for an engine composed for groups (every built-in, and each
    * `Layout.engine`); absent, the engine itself.
    */
@@ -226,4 +233,10 @@ export interface EffectEngine {
   readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed>
   /** What the composer knows of the engine (`EngineMeta`); absent, nothing. */
   readonly meta?: EngineMeta | undefined
+  /**
+   * What the engine says it supports, in the solver contract's terms (`Solver.Capabilities`): the rule tags it meets
+   * exactly as `Solver.LayoutRule` and `Layout.Rule` define them, whether it seeds from `previous`, and so on. Every
+   * built-in and every `Layout.engine` carries one; absent, `Layout.capabilitiesOf` derives it from `honors`.
+   */
+  readonly capabilities?: Solver.Capabilities | undefined
 }

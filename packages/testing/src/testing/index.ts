@@ -63,6 +63,12 @@ export { contrast, paintOnly } from "./lookLaws.ts"
 
 export { groupsCompose } from "./sceneLaws.ts"
 
+/**
+ * `SceneLaws`: Layer 0's plain laws (spec 02 §4): `zoomAnchorLaw`, `projectUnprojectRoundTripLaw`, `mixContinuous`,
+ * `mixOklabAgrees`, `inGamut` and `viewportSchemaRoundTrip`, with `groupsCompose`.
+ */
+export * as SceneLaws from "./sceneLaws.ts"
+
 export { cameraText, reducedCuts } from "./motionLaws.ts"
 
 /** `TestMotion`: a motion played on the TestClock, frame by frame, and the scene on screen (testing/motion.ts). */

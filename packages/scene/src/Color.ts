@@ -311,8 +311,11 @@ export type Oklab = readonly [L: number, a: number, b: number, alpha: number]
  * (`#rrggbb`, or `rgba()` when not opaque) unless `"p3"` (`color(display-p3 …)`).
  */
 export interface MixOptions {
+  /** The space they blend in: premultiplied OKLab (the default) or OKLCH. */
   readonly space?: "oklab" | "oklch" | undefined
+  /** In OKLCH, the way round the hue circle: the `shorter` arc (the default) or the `longer`. */
   readonly hue?: "shorter" | "longer" | undefined
+  /** The gamut the result is mapped into and written for: `srgb` (the default) or `p3`. */
   readonly gamut?: "srgb" | "p3" | undefined
 }
 

@@ -61,10 +61,12 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
  * in between, after each slice that leaves the drawing's run a better scene than the last (`Kernel.Run`'s `peek`),
  * that scene, `provisional`. The built-in drawings do not peek yet, so each gives its drawing alone.
  */
-export const scenes =
-  <M, E>(self: Diagram<M, E>) =>
-  <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics> =>
-    Stream.switchMap(models, (model) => drawings(self, model, [], options))
+export const scenes = <M, E>(self: Diagram<M, E>) =>
+<R, Err>(
+  models: Stream.Stream<M, Err, R>,
+  options?: DrawOptions
+): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics> =>
+  Stream.switchMap(models, (model) => drawings(self, model, [], options))
 
 /**
  * Draws the complete parts of JSON text as it streams in (an LLM writing a model): after each chunk that completes a

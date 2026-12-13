@@ -147,7 +147,9 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const grab = presses[0]?.grab
       expect(grab?._tag === "Body" ? [grab.u, grab.v] : []).toEqual([expect.closeTo(0.25), expect.closeTo(0.5)])
       // A part no pointer pressed, as an agent's moves list it, is pressed at its main mark's centre.
-      expect(Array.map(Drag.moves(Draw.dragTarget(Kanban))(kb, scene, docs, { drag: page }), (c) => c.key)).toEqual(["right"])
+      expect(Array.map(Drag.moves(Draw.dragTarget(Kanban))(kb, scene, docs, { drag: page }), (c) => c.key)).toEqual([
+        "right"
+      ])
       expect(presses[2]?.at).toEqual(centre(scene, "cards/docs"))
       // A drag started there runs the spec of that press.
       const session = yield* Drag.start(Draw.dragTarget(Kanban))(kb, scene, docs, left, { drag: page })

@@ -181,6 +181,8 @@ describe("Diagram.check and Diagram.problems", () => {
     }))
 })
 
+const isDrawError = /*#__PURE__*/ Schema.is(Diagram.DrawError)
+
 describe("Diagram.draw and the budget", () => {
   // Lane fixes-e: draw ignored maxParts. It is the doors' cap on unknown input, as Kernel.Limits declares; draw's doc
   // now says so, and that a model handed to draw is bounded by maxUnits, the units of its layout.
@@ -197,7 +199,7 @@ describe("Diagram.draw and the budget", () => {
       // Past maxUnits draw fails with a typed DrawError; drawTotal turns it into a too-large problem.
       const tight = { ...limits, maxUnits: 1 }
       const failed = yield* Effect.provideService(Effect.flip(Diagram.draw(Toy, example)), Kernel.Budget, tight)
-      expect([failed._tag, Schema.is(Diagram.DrawError)(failed) ? failed.reason : undefined]).toEqual([
+      expect([failed._tag, isDrawError(failed) ? failed.reason : undefined]).toEqual([
         "DrawError",
         "BudgetExceeded"
       ])

@@ -56,7 +56,10 @@ const slide = Drag.vary<unknown>({
 
 const docs = { collection: "cards", id: "docs" }
 const intoDone = (kb: KanbanModel, scene: Scene.Scene): Drag.Choice => {
-  const found = Array.findFirst(Drag.moves(Draw.dragTarget(Kanban))(kb, scene, docs), (c) => c.key === "into:column:columns/done")
+  const found = Array.findFirst(
+    Drag.moves(Draw.dragTarget(Kanban))(kb, scene, docs),
+    (c) => c.key === "into:column:columns/done"
+  )
   expect(Option.isSome(found)).toBe(true)
   return Option.getOrElse(found, () => custom("none"))
 }

@@ -155,7 +155,14 @@ export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefin
   return (from, to) =>
     Script.plan(
       CHANGE,
-      { name: self.name, state: self.schema, facts: Script.Patched, update: () => Effect.succeed(to), manner, draw: drawing },
+      {
+        name: self.name,
+        state: self.schema,
+        facts: Script.Patched,
+        update: () => Effect.succeed(to),
+        manner,
+        draw: drawing
+      },
       from
     ).pipe(
       Effect.map((line): Drag.Played<M> => ({ duration: line.duration, at: line.at })),

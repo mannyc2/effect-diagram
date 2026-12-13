@@ -82,7 +82,8 @@ export const apply = <M, E>(diagram: Part.Cataloged<M, E>): {
   dual(
     2,
     (model: M, patch: Patch): Checked<M> =>
-      Result.flatMap(run(diagram.collections, Check.encode(diagram.schema, model), patch), (doc) => Check.check(diagram.schema, doc))
+      Result.flatMap(run(diagram.collections, Check.encode(diagram.schema, model), patch), (doc) =>
+        Check.check(diagram.schema, doc))
   )
 
 /**

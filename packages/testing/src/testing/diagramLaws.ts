@@ -36,6 +36,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import type { LawResult } from "./law.ts"
 
 /** The first of `checks` that does not hold, as a failed law, else the law holding. */
@@ -85,7 +86,7 @@ export const diagramBuilderImmutableLaw = <M, E>(diagram: Diagram.Diagram<M, E>)
   const law = "diagramBuilderImmutable"
   const schema = diagram.schema
   const ast = schema.ast
-  const before = Object.entries(diagram)
+  const before = Array.map(Reflect.ownKeys(diagram), (k) => [k, Reflect.get(diagram, k)] as const)
   const options = { name: diagram.name, drawing: diagram.drawing, guide: diagram.guide }
   const remade = Diagram.make(schema, options)
   const piped = schema.pipe(Diagram.make(options))
@@ -108,7 +109,7 @@ export const diagramBuilderImmutableLaw = <M, E>(diagram: Diagram.Diagram<M, E>)
     [
       "every member is as it was",
       Array.every(before, ([k, v]) => Object.is(Reflect.get(diagram, k), v)) &&
-      Object.entries(diagram).length === before.length
+      Reflect.ownKeys(diagram).length === before.length
     ],
     ["the Schema still checks the guide example", Schema.is(schema)(example)],
     [
@@ -166,14 +167,13 @@ export interface Registered {
 /** The layouts of one's own a fold may read back, by key. */
 export type Registry = ReadonlyMap<string, Registered>
 
-
 /**
  * A visual as JSON, by its own `toJSON`: a closure is written as `"<function>"`, never as code. Empty where it
  * does not write (a cycle).
  */
 export const fold = (visual: Visual.Visual): string => Result.getOrElse(writeJson(visual), () => "")
 
-const isRecord = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !globalThis.Array.isArray(u)
+const isRecord = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
 
 const node = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> => {
   if (!isRecord(u)) return Result.fail("a node is no object")
@@ -192,7 +192,7 @@ const node = (u: unknown, registry: Registry): Result.Result<Visual.Visual, stri
     const found = registry.get(key)
     if (found === undefined) return Result.fail(`no layout is registered as ${key}`)
     if (found.version !== version) return Result.fail(`${key} is registered at ${found.version}, not ${version}`)
-    if (!globalThis.Array.isArray(kids)) return Result.fail(`${key} has no children`)
+    if (!Array.isArray(kids)) return Result.fail(`${key} has no children`)
     const children: Array<{ readonly id: string; readonly visual: Visual.Visual }> = []
     for (const kid of kids) {
       if (!isRecord(kid) || typeof kid["id"] !== "string") return Result.fail(`a child of ${key} has no id`)
@@ -202,7 +202,7 @@ const node = (u: unknown, registry: Registry): Result.Result<Visual.Visual, stri
     }
     return Result.succeed(Visual.customLayout({ key, version, mode: "sync", children, solve: found.solve }))
   }
-  return Result.fail(`a ${String(tag)} node does not fold yet`)
+  return Result.fail(`a ${typeof tag === "string" ? tag : "nameless"} node does not fold yet`)
 }
 
 /** A visual read back from its JSON (`fold`), each layout of one's own by its registered key and version. */
@@ -265,7 +265,7 @@ export const visualFoldRoundTripLaw = <M, E>(
     return first(law, [
       ["a visual read back compiles to the same scene", sameScene(direct, read)],
       ["a framed visual read back compiles to the same scene", sameScene(framedScene, readFramed)],
-      ["the JSON holds no code", !fold(framed).includes("=>")],
+      ["the JSON holds no code", !String.includes("=>")(fold(framed))],
       ["a layout of one's own does not read back unregistered", Result.isFailure(unregistered)],
       ["a layout of one's own does not read back at another version", Result.isFailure(otherVersion)]
     ])

@@ -95,7 +95,10 @@ export class Asserts<M, E = M> {
 
   drawing() {
     return {
-      succeedEffect: (model: M, options?: Diagram.DrawOptions): Effect.Effect<Diagram.Drawn<M>, never, Text.TextMetrics> =>
+      succeedEffect: (
+        model: M,
+        options?: Diagram.DrawOptions
+      ): Effect.Effect<Diagram.Drawn<M>, never, Text.TextMetrics> =>
         Effect.orDie(Diagram.draw(this.diagram, model, options))
     }
   }

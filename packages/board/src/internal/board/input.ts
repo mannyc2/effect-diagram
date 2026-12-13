@@ -60,7 +60,9 @@ export const pressed = <M, E>(
 ): { readonly spec: Drag.Spec<M>; readonly reached: number } | undefined => {
   const ref = Part.fromKey(part)
   if (ref._tag === "None") return undefined
-  const spec = Drag.specAt(Diagram.dragTarget(live.diagram))(s.model, s.scene, ref.value, at, { drag: live.options.drag })
+  const spec = Drag.specAt(Diagram.dragTarget(live.diagram))(s.model, s.scene, ref.value, at, {
+    drag: live.options.drag
+  })
   const reached = Drag.reach(spec).length
   return reached > 0 ? { spec, reached } : undefined
 }

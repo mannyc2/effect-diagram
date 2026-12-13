@@ -162,6 +162,10 @@ export type Step =
       readonly rotate?: number | undefined
       /** Whether it keeps framing its targets as they move (each frame), not only where they are as it starts. */
       readonly follow?: boolean | undefined
+      /** How it flies there: `Camera.interpolate`'s van Wijk–Nuij or log-zoom path; the boxes mixed when none. */
+      readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined
+      /** How far a van Wijk–Nuij flight zooms out to pan: its ρ (1.42). */
+      readonly rho?: number | undefined
     }
     /**
      * A mark (the character) moving at even speed (R-CHAR-08) through named scene points, along any outline (a drawn

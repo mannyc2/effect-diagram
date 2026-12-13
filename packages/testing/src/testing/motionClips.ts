@@ -246,7 +246,13 @@ const clipSpecOf = (kind: number, d: number, v: number): Motion.ClipSpec => {
     case 2:
       return { _tag: "Emphasis", target: ["a"], preset: PRESETS[Math.abs(v) % PRESETS.length] ?? "pulse", duration: d }
     case 3:
-      return { _tag: "Camera", focus: "a", zoom: 1 + Math.abs(v) / 50, duration: d }
+      return {
+        _tag: "Camera",
+        focus: "a",
+        zoom: 1 + Math.abs(v) / 50,
+        duration: d,
+        ...(v % 2 === 0 ? {} : { mode: v > 0 ? "van-wijk-nuij" : "log-zoom", rho: 1 + Math.abs(v) / 100 })
+      }
     case 4:
       return { _tag: "Label", name: `l${v}` }
     case 5:

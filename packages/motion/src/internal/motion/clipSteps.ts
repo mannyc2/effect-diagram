@@ -259,7 +259,8 @@ export const spotlight = (
 
 /**
  * A camera: onto `focus` (targets, a box, or `"all"` drawn; the whole scene unless given), following `follow`'s
- * targets as they move, at `zoom`, turned `rotate`; `"reset"` back to the whole scene.
+ * targets as they move, at `zoom`, turned `rotate`, flying by `mode` (van Wijk–Nuij with its `rho`, or log-zoom; the
+ * boxes mixed when none); `"reset"` back to the whole scene.
  */
 const isBox = (u: unknown): u is Scene.Box => Predicate.hasProperty(u, "width") && Predicate.hasProperty(u, "height")
 
@@ -270,6 +271,8 @@ export const camera = (
     readonly zoom?: number | undefined
     readonly rotate?: number | undefined
     readonly padding?: number | undefined
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined
+    readonly rho?: number | undefined
     readonly curve?: Look.CurveSpec | undefined
     readonly duration: Duration.Input
   },
@@ -302,7 +305,9 @@ export const camera = (
     ...(target.zoom === undefined ? {} : { minZoom: target.zoom, maxZoom: target.zoom }),
     ...(target.rotate === undefined ? {} : { rotate: target.rotate }),
     ...(target.curve === undefined ? {} : { easing: target.curve }),
-    ...(target.follow === undefined ? {} : { follow: true })
+    ...(target.follow === undefined ? {} : { follow: true }),
+    ...(target.mode === undefined ? {} : { mode: target.mode }),
+    ...(target.rho === undefined ? {} : { rho: target.rho })
   }))
 }
 

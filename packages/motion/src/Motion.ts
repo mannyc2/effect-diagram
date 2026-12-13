@@ -411,7 +411,11 @@ export const spotlight: (
   options: { readonly duration: Duration.Input; readonly dimOpacity?: number | undefined }
 ) => Clips.Clip = Clips.spotlight
 
-/** A camera onto `focus` (following `follow`'s targets as they move), or `"reset"` to the whole scene. */
+/**
+ * A camera onto `focus` (following `follow`'s targets as they move), or `"reset"` to the whole scene. With a `mode` it
+ * flies along `Camera.interpolate`'s path: van Wijk–Nuij's (zooming out to pan; `rho`, 1.42, says how far) or
+ * log-zoom's; with none it mixes the boxes.
+ */
 export const camera: (
   target: "reset" | {
     readonly focus?: Clips.Target | Scene.Box | undefined
@@ -419,6 +423,8 @@ export const camera: (
     readonly zoom?: number | undefined
     readonly rotate?: number | undefined
     readonly padding?: number | undefined
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined
+    readonly rho?: number | undefined
     readonly curve?: Curve | undefined
     readonly duration: Duration.Input
   },

@@ -436,7 +436,8 @@ export const timeline = (
     const p = !moving || time >= c.end || c.end <= c.start ? 1 : c.ease((time - c.start) / (c.end - c.start))
     // A camera that follows frames its targets where they are now; any other, where they were as it started.
     const to = c.step.follow === true ? viewOf(c.step, scene, c.home) : c.to
-    return shoot(scene, c.from, to, p, into)
+    const { mode, rho } = c.step
+    return shoot(scene, c.from, to, p, into, mode === undefined ? undefined : { mode, rho })
   }
   const seek = (time: number, withOverlays = true): Scene.Scene => {
     const first = shows[0]

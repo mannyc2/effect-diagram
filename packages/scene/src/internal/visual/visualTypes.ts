@@ -308,6 +308,11 @@ export interface CanvasOptions {
   readonly width?: number | undefined
   /** Fixed height: a relayout boundary. */
   readonly height?: number | undefined
+  /**
+   * The layout solver that gave the children their places (`"layered"`), when one did: `audit` counts their marks as
+   * placed by a solver, not by hand.
+   */
+  readonly solver?: string | undefined
 }
 
 /** An axis of `align`. */

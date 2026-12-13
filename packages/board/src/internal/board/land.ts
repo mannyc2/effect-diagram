@@ -143,3 +143,29 @@ export const land = <M, E>(
   motion?: Landing<M>,
   base?: number
 ) => withLock(live, landLocked(live, target, made, by, record, motion, base))
+
+/**
+ * A new look from the host's live theme (`Look.ThemeService`), landed as a look change draws (nothing, a repaint, or a
+ * draw from the scene on screen) and played from it. It is the host's, not an edit: nothing to undo, no version, no
+ * veto. A drag in hand ends first only when the look moves parts (`Look.affects` says `layout` or `redraw`).
+ */
+export const retheme = <M, E>(live: Live<M, E>, look: Look.Look): Effect.Effect<void> =>
+  Effect.ignore(withLock(
+    live,
+    Effect.gen(function*() {
+      const s = yield* SubscriptionRef.get(live.ref)
+      if (s.look === look) return
+      const impact = Look.affects(s.look, look)
+      if (impact === "none") return yield* set(live, { look })
+      const drawn = impact === "paint"
+        ? { scene: Scene.repaint(s.scene, drawnIn(look, s.model, live.diagram.name)), problems: live.sceneProblems }
+        : yield* draw(live, s.model, look, s.width, s.scene, true)
+      if (impact !== "paint") {
+        yield* abortDrag(live)
+        live.sceneProblems = drawn.problems
+      }
+      yield* set(live, { look, scene: drawn.scene, problems: drawn.problems })
+      yield* play(live, () => drawn.scene)
+      yield* tell(live, { _tag: "Drawn", version: s.version, provisional: false })
+    })
+  ))

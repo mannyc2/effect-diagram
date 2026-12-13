@@ -54,6 +54,7 @@ declare namespace Cli {
         OutTaken,
         RenderError,
         ToTerminal,
+        VideoFailed,
         Capability,
         CliRequirements,
         Config,
@@ -150,6 +151,10 @@ type Slot = (typeof slots)[number];
 
 // @public
 class ToTerminal extends /*#__PURE__*/ ToTerminal_base {
+}
+
+// @public
+class VideoFailed extends /*#__PURE__*/ VideoFailed_base {
 }
 
 // (No @packageDocumentation comment for this package)

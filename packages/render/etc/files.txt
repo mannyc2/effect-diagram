@@ -12,6 +12,8 @@ dist/Video.d.ts
 dist/Video.js
 dist/internal/render/assetFiles.d.ts
 dist/internal/render/assetFiles.js
+dist/internal/render/assetHttp.d.ts
+dist/internal/render/assetHttp.js
 dist/internal/render/assets.d.ts
 dist/internal/render/assets.js
 dist/internal/render/bake.d.ts

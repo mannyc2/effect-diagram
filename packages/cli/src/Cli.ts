@@ -149,7 +149,12 @@ export {
    * Raw frames asked for on a stdout that is a terminal.
    * @stability unstable
    */
-  ToTerminal
+  ToTerminal,
+  /**
+   * The host's `Video.Encoder` could not write the video, and said why.
+   * @stability unstable
+   */
+  VideoFailed
 } from "./internal/cli/cliTypes.ts"
 export type {
   /**

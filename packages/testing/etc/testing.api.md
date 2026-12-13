@@ -37,6 +37,9 @@ import * as Visual from '@effect-diagram/scene/Visual';
 const afterPreviousAssociative: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
+const agUiStreamProtocolLaw: (diagram: Diagram.Any) => Effect.Effect<LawResult, never, Text_2.TextMetrics | Text_2.Fonts>;
+
+// @public
 interface Answer {
     readonly ok: boolean;
     readonly problems: ReadonlyArray<Problem.Problem>;
@@ -48,6 +51,9 @@ const arbitrary: <M, E>(diagram: Diagram.Diagram<M, E>) => Arbitrary.Arbitrary<M
 
 // @public
 const assetBatchDedup: Effect.Effect<LawResult>;
+
+// @public
+const assetsHttpSecurityLaw: Effect.Effect<LawResult>;
 
 // @public
 const boardWrapping: <M>(board: Board.Board<M>, drops: ReadonlyArray<{
@@ -145,6 +151,15 @@ const drawTotal: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) =>
 // @public
 const durationValidationLaw: () => LawResult;
 
+declare namespace EcosystemLaws {
+    export {
+        assetsHttpSecurityLaw,
+        hotReloadServiceLaw,
+        agUiStreamProtocolLaw,
+        encoderSwapLaw
+    }
+}
+
 // @public
 interface Edit<M> {
     // (undocumented)
@@ -168,6 +183,9 @@ declare namespace EffectLaws {
         durationValidationLaw
     }
 }
+
+// @public
+const encoderSwapLaw: (scenes: ReadonlyArray<Scene.Scene>) => Effect.Effect<LawResult, never, Png.Rasterizer | Text_2.Fonts>;
 
 // @public
 const engineWrapping: <M>(drawable: Diagram.Drawable<M>, model: M, engine: Layout.Engine) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
@@ -213,6 +231,9 @@ const geometry: (scene: Scene.Scene, part: string, expect: {
 
 // @public
 const groupsCompose: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
+const hotReloadServiceLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const indexAgrees: (options?: LawOptions) => Effect.Effect<LawResult>;
@@ -498,7 +519,8 @@ declare namespace testing {
         LayerTransparencyLaws,
         SolverLaws,
         RenderLaws,
-        DiagramLaws
+        DiagramLaws,
+        EcosystemLaws
     }
 }
 

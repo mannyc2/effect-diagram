@@ -1,5 +1,7 @@
 LICENSE
 README.md
+dist/AgUi.d.ts
+dist/AgUi.js
 dist/Agent.d.ts
 dist/Agent.js
 dist/Assets.d.ts

@@ -30,6 +30,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./AgUi": {
+      "@effect-diagram/source": "./src/AgUi.ts",
+      "types": "./dist/AgUi.d.ts",
+      "default": "./dist/AgUi.js"
+    },
     "./Agent": {
       "@effect-diagram/source": "./src/Agent.ts",
       "types": "./dist/Agent.d.ts",

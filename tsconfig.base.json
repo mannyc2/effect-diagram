@@ -162,6 +162,38 @@
             }
           },
           {
+            // AG-UI (spec 07 §2.1): Effect 4.2.1 tags effect/ai's AgUi, AgUiSchema and AgUiServer experimental, and the
+            // agent's AgUi subpath is built on them, as is its law (the tests' block below allows them for the tests).
+            // These lists replace the core's, so they repeat them and add the three. AgUi's exports that expose them are
+            // tagged `@stability experimental`.
+            "include": [
+              "**/packages/agent/src/AgUi.ts",
+              "**/packages/effect-diagram/src/AgUi.ts",
+              "**/packages/testing/src/testing/ecosystemLaws.ts"
+            ],
+            "options": {
+              "allowedExperimentalApis": [
+                "effect/TextDiff",
+                "effect/ai/AgUi",
+                "effect/ai/AgUiSchema",
+                "effect/ai/AgUiServer",
+                "@effect-diagram/agent/AgUi",
+                "effect-diagram/AgUi"
+              ],
+              "allowedUnstableApis": [
+                "effect/Graph",
+                "effect/Arbitrary",
+                "effect/FileSystem",
+                "effect/Path",
+                "effect/Terminal",
+                "effect/encoding",
+                "effect/cli",
+                "effect/rpc",
+                "effect/ai"
+              ]
+            }
+          },
+          {
             // The bins are the only platform code: they provide layers and read the process.
             "include": ["**/effect-diagram/bin/**/*.ts"],
             "options": {
@@ -208,14 +240,20 @@
             // drive and weigh the views, so they import effect/ui, experimental since Effect 4.2.1, and the views built
             // on it (effect-diagram/ui, tagged experimental for it). effect/encoding/Xml is the oracle that decodes every
             // corpus drawing's SVG (test/SvgXml.test.ts: well-formed, unique ids, every reference resolves); the library
-            // never imports it, since it writes SVG with its own writer.
+            // never imports it, since it writes SVG with its own writer. They drive AG-UI (effect/ai's AgUi modules and
+            // the agent's AgUi subpath on them, experimental since Effect 4.2.1) to check its events and its types.
             "include": ["**/test/**/*.ts", "**/bench/**/*.ts", "**/vitest.config.ts"],
             "options": {
               "allowedExperimentalApis": [
                 "effect/ui",
                 "effect-diagram/ui",
                 "@effect-diagram/board/ui",
-                "effect/encoding/Xml"
+                "effect/encoding/Xml",
+                "effect/ai/AgUi",
+                "effect/ai/AgUiSchema",
+                "effect/ai/AgUiServer",
+                "@effect-diagram/agent/AgUi",
+                "effect-diagram/AgUi"
               ],
               "diagnosticSeverity": {
                 "nodeBuiltinImport": "off",

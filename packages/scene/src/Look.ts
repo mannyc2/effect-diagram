@@ -30,7 +30,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Reducer from "effect/Reducer"
 import type * as Schema_ from "effect/Schema"
-import type * as SubscriptionRef from "effect/SubscriptionRef"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Audit from "./internal/look/audit.ts"
 import * as Derive from "./internal/look/derive.ts"
 import * as Plain from "./internal/look/look.ts"
@@ -121,14 +121,18 @@ export const layer = (look: Look): Layer.Layer<never> => Layer.succeed(Current, 
 
 /**
  * The live look of a long-lived host (a board, a stage): one look as state, which a host changes as the reader
- * switches themes and every view subscribed to it redraws (`Look.affects` says how much). `Current` stays the pure
- * default a single draw takes; this is for what keeps running. Provide it with
- * `Layer.effect(ThemeService, Effect.map(SubscriptionRef.make(look), (current) => ({ current })))`.
+ * switches themes and every view subscribed to it redraws (`Look.affects` says how much): a board given no look takes
+ * it as its look and follows it. `Current` stays the pure default a single draw takes; this is for what keeps running.
+ * Provide it with `layerTheme`.
  */
 export class ThemeService extends /*#__PURE__*/ Context.Service<ThemeService, {
   /** The look now, and every look after it. */
   readonly current: SubscriptionRef.SubscriptionRef<Look>
 }>()("~effect-diagram/scene/Look/ThemeService") {}
+
+/** A live theme that starts at `look` (`ThemeService`): the host sets its `current` to switch looks. */
+export const layerTheme = (look: Look): Layer.Layer<ThemeService> =>
+  Layer.effect(ThemeService, Effect.map(SubscriptionRef.make(look), (current) => ThemeService.of({ current })))
 
 /**
  * An effect run with an override merged over the look around it (`Current`), as `merge` merges: nested overrides

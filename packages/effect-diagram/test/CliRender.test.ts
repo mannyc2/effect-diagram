@@ -6,6 +6,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
 import type * as Frames from "effect-diagram/Frames"
+import * as Video from "effect-diagram/Video"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -87,6 +88,43 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       expect((yield* run("render", flow, ...SMALL, "--out", file)).said).toEqual([
         `effect-diagram: ${file} is a file, and PNG frames go into a folder`
       ])
+      expect(yield* staged).toEqual([])
+    }))
+
+  it.effect("a video goes through the host's Video.Encoder when it has one, and its failure is said", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const { at, put, staged } = yield* folder("cli-render-encoder-")
+      const flow = yield* put("flow.mmd", FLOW)
+      const seen: Array<{ readonly options: Video.EncodeOptions; readonly frames: number; readonly bytes: number }> = []
+      const encoder = Video.Encoder.of({
+        encode: (frames, options) =>
+          Effect.gen(function*() {
+            const all = yield* Stream.runCollect(frames)
+            seen.push({ options, frames: all.length, bytes: all[0]?.data.byteLength ?? 0 })
+            yield* fs.writeFileString(options.out, "a video")
+            return { out: options.out, frames: all.length, bytes: 7, durationMs: 0 }
+          }).pipe(Effect.orDie)
+      })
+      const { exit, printed } = yield* run("render", flow, "--to", "webm", ...SMALL).pipe(
+        Effect.provideService(Video.Encoder, encoder)
+      )
+      expect(exit._tag).toBe("Success")
+      const answered = yield* answer(printed)
+      expect(answered).toMatchObject({ problems: [], to: "webm", fps: 5, wrote: at("flow.webm") })
+      expect(seen).toEqual([{
+        options: expect.objectContaining({ format: "webm", fps: 5, width: answered.width, height: answered.height }),
+        frames: answered.frames,
+        bytes: answered.width * answered.height * 4
+      }])
+      expect(yield* fs.readFileString(at("flow.webm"))).toBe("a video")
+      const refusing = Video.Encoder.of({
+        encode: () => Effect.fail(new Video.VideoError({ reason: "the disk is full" }))
+      })
+      const failed = yield* run("render", flow, "--to", "mp4", ...SMALL).pipe(
+        Effect.provideService(Video.Encoder, refusing)
+      )
+      expect(failed.said).toEqual(["effect-diagram: the video was not written: the disk is full"])
       expect(yield* staged).toEqual([])
     }))
 

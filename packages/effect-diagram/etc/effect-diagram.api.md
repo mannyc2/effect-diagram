@@ -18,6 +18,7 @@ import * as Duration from 'effect/Duration';
 import { Duration as Duration_2 } from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import { Effect as Effect_2 } from 'effect/Effect';
+import * as Equal from 'effect/Equal';
 import type * as Equivalence from 'effect/Equivalence';
 import * as ErrorReporter from 'effect/ErrorReporter';
 import * as FileSystem_2 from 'effect/FileSystem';
@@ -28,7 +29,7 @@ import { Histogram } from 'effect/Metric';
 import { Html } from 'effect/ui/html';
 import type * as HttpRouter from 'effect/http/HttpRouter';
 import { Input as Input_3 } from 'effect/Duration';
-import type * as Inspectable from 'effect/Inspectable';
+import * as Inspectable from 'effect/Inspectable';
 import { Json } from 'effect/Schema';
 import type * as JsonSchema from 'effect/JsonSchema';
 import * as Layer from 'effect/Layer';
@@ -444,9 +445,9 @@ const audit: (look: Look_3) => ReadonlyArray<Problem_2.Problem>;
 
 // @public
 const audit_2: {
-    (options?: Audits.AuditOptions): <A extends Timeline | Film_2<unknown>>(self: A) => A extends Film_2<infer R> ? Effect.Effect<ReadonlyArray<Finding>, never, R> : ReadonlyArray<Finding>;
+    (options?: Audits.AuditOptions): <A extends Timeline | Film_3<unknown>>(self: A) => A extends Film_3<infer R> ? Effect.Effect<ReadonlyArray<Finding>, never, R> : ReadonlyArray<Finding>;
     (timeline: Timeline, options?: Audits.AuditOptions): ReadonlyArray<Finding>;
-    <R>(film: Film_2<R>, options?: Audits.AuditOptions): Effect.Effect<ReadonlyArray<Finding>, never, R>;
+    <R>(film: Film_3<R>, options?: Audits.AuditOptions): Effect.Effect<ReadonlyArray<Finding>, never, R>;
 };
 
 // @public
@@ -533,8 +534,14 @@ const between: <M>(specs: ReadonlyArray<Spec<M>>, options?: {
     readonly sharpness?: number | undefined;
 }) => Spec<M>;
 
-// @public (undocumented)
-const between_2: (from: Scene_4.Scene, to: Scene_4.Scene, options?: TransitionOptions) => Transition;
+// @public
+const between_2: (from: State_2, to: State_2, progress: number, options?: MorphOptions) => Scene_4.Scene;
+
+// @public
+const between_3: (from: Scene_4.Scene | Visual_2.PreparedVisual, to: Scene_4.Scene | Visual_2.PreparedVisual, options?: TransitionOptions) => Transition_3;
+
+// @public
+const bezier: (x1: number, y1: number, x2: number, y2: number) => Curve_3;
 
 // @public
 const bind: {
@@ -546,10 +553,24 @@ const bind: {
 type Blend = "lerp" | "angle" | "step";
 
 // @public
-const blend: typeof Manners.blend;
+const blend: (states: ReadonlyArray<State_2>, weights: ReadonlyArray<number>, options?: BlendOptions) => Scene_4.Scene;
+
+// @public
+const blend_2: typeof Manners.blend;
+
+// @public
+const blendInto: (out: Scene_4.Scene, states: ReadonlyArray<Scene_4.Scene>, weights: ReadonlyArray<number>, options?: BlendOptions) => Scene_4.Scene;
 
 // @public
 type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "soft-light";
+
+// @public
+interface BlendOptions extends Omit<MorphOptions, "space"> {
+    readonly space?: "oklab" | undefined;
+}
+
+// @public
+const blendTransforms: (transforms: ReadonlyArray<Scene_4.Matrix>, weights: ReadonlyArray<number>, options?: Pick<MorphOptions, "transform" | "rotation" | "anchor">) => Scene_4.Matrix;
 
 // @public
 interface Block<S> {
@@ -615,14 +636,14 @@ declare namespace Board {
         Interaction,
         Options_3 as Options,
         Recorded,
-        Size_2 as Size,
+        Size_3 as Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
         ViewAdapter,
         CastOptions,
         Landed,
-        make_11 as make,
+        make_10 as make,
         makeRecorded,
         stage,
         host,
@@ -642,14 +663,14 @@ declare namespace Board_2 {
         Interaction,
         Options_3 as Options,
         Recorded,
-        Size_2 as Size,
+        Size_3 as Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
         ViewAdapter,
         CastOptions,
         Landed,
-        make_11 as make,
+        make_10 as make,
         makeRecorded,
         stage,
         host,
@@ -670,7 +691,7 @@ interface Board_3<M> {
     readonly input: (event: Input) => Effect.Effect<void>;
     // (undocumented)
     readonly redo: Effect.Effect<void>;
-    readonly resize: (width: number, sizes?: Readonly<Record<string, Size_2>>) => Effect.Effect<void>;
+    readonly resize: (width: number, sizes?: Readonly<Record<string, Size_3>>) => Effect.Effect<void>;
     readonly restyle: (patch: Patch_2.Patch, options?: {
         readonly base?: number | undefined;
         readonly by?: Author | undefined;
@@ -894,7 +915,7 @@ interface BuildOptions {
 // @public
 const builtin: Table;
 
-// @public
+// @public (undocumented)
 const builtinPresets: Readonly<Record<PresetName_2, PosePreset_2>>;
 
 // @public
@@ -988,7 +1009,7 @@ interface CalloutOptions extends ShapePaintOptions {
 declare namespace Camera {
     export {
         Placement,
-        TypeId_7 as TypeId,
+        TypeId_10 as TypeId,
         Camera_3 as Camera,
         FitCameraOptions,
         InterpolateOptions,
@@ -1012,7 +1033,7 @@ declare namespace Camera {
 declare namespace Camera_2 {
     export {
         Placement,
-        TypeId_7 as TypeId,
+        TypeId_10 as TypeId,
         Camera_3 as Camera,
         FitCameraOptions,
         InterpolateOptions,
@@ -1038,7 +1059,7 @@ const camera_2: typeof Views.camera;
 
 // @public
 interface Camera_3 {
-    readonly [TypeId_7]: TypeId_7;
+    readonly [TypeId_10]: TypeId_10;
     readonly rotate: number;
     readonly x: number;
     readonly y: number;
@@ -1175,7 +1196,7 @@ interface Cast<R = never> {
 }
 
 // @public
-const cast: <M, R>(board: Board_3<M>, acting: ReadonlyArray<Film_3.Cast<R>>, options?: CastOptions) => Effect.Effect<Film_3.Cast<R>>;
+const cast: <M, R>(board: Board_3<M>, acting: ReadonlyArray<Film_2.Cast<R>>, options?: CastOptions) => Effect.Effect<Film_2.Cast<R>>;
 
 // @public
 const cast_2: typeof Films.castOf;
@@ -1312,6 +1333,26 @@ type Change<M> = {
 // @public
 class Changes extends /*#__PURE__*/ Changes_base {
 }
+
+// @public
+interface Channel {
+    readonly config: Curve_2.NormalizedSpring;
+    readonly key: string;
+    readonly target: ReadonlyArray<number>;
+    readonly unit: Unit;
+    readonly value: ReadonlyArray<number>;
+    readonly velocity: ReadonlyArray<number>;
+}
+
+// @public
+const channel: (options: {
+    readonly key: string;
+    readonly unit: Unit;
+    readonly config: Curve_2.SpringConfig;
+    readonly value: ReadonlyArray<number>;
+    readonly target: ReadonlyArray<number>;
+    readonly velocity?: ReadonlyArray<number> | undefined;
+}) => Channel;
 
 // @public
 const chartFront: (m: Titled, section?: string, config?: Readonly<Record<string, unknown>>) => {
@@ -2015,6 +2056,9 @@ const contrast: Look_3;
 const contrast_2: (look: Look_2.Look) => LawResult;
 
 // @public
+const contrastNeverBelowLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
 const copy: <V>(value: V) => V;
 
 // @public
@@ -2078,21 +2122,78 @@ interface Cue extends Contact {
 class Current extends /*#__PURE__*/ Current_base {
 }
 
-// @public
-type Curve = Look_2.CurveSpec;
+declare namespace Curve {
+    export {
+        TypeId_5 as TypeId,
+        Extrapolate,
+        SpringConfig,
+        CurveSpec_2 as CurveSpec,
+        NormalizedSpring,
+        ExtrapolateOptions,
+        Curve_3 as Curve,
+        isCurve,
+        SpecSchema,
+        fromSpec,
+        linear,
+        ease,
+        easeIn,
+        easeOut,
+        easeInOut,
+        bezier,
+        spring,
+        steps,
+        custom,
+        normalizeSpring,
+        reverse,
+        mirror
+    }
+}
 
 // @public
-const curve: (c?: Curve, duration?: Duration.Input) => (x: number) => number;
+interface Curve_3 extends Pipeable.Pipeable, Inspectable.Inspectable {
+    readonly [TypeId_5]: TypeId_5;
+    readonly sample: (x: number, durationMs?: number, extrapolate?: ExtrapolateOptions) => number;
+    readonly spec: CurveSpec_2 | {
+        readonly _tag: "Custom";
+    };
+}
+
+declare namespace Curve_5 {
+    export {
+        TypeId_5 as TypeId,
+        Extrapolate,
+        SpringConfig,
+        CurveSpec_2 as CurveSpec,
+        NormalizedSpring,
+        ExtrapolateOptions,
+        Curve_3 as Curve,
+        isCurve,
+        SpecSchema,
+        fromSpec,
+        linear,
+        ease,
+        easeIn,
+        easeOut,
+        easeInOut,
+        bezier,
+        spring,
+        steps,
+        custom,
+        normalizeSpring,
+        reverse,
+        mirror
+    }
+}
 
 // @public (undocumented)
-const Curve_2: Schema.Struct<{
+const Curve_6: Schema.Struct<{
     id: Schema.String;
     label: Schema.optionalKey<Schema.String>;
     values: Schema.$Array<Schema.Finite>;
 }>;
 
 // @public (undocumented)
-type Curve_2 = typeof Curve_2.Type;
+type Curve_6 = typeof Curve_6.Type;
 
 // @public
 type CurveName = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "spring" | "snappy" | "bouncy" | "gentle" | "overshoot" | "anticipate";
@@ -2119,7 +2220,16 @@ type CurveSpec = CurveName | {
 };
 
 // @public
+type CurveSpec_2 = Look_2.CurveSpec;
+
+// @public
 const CurveSpecSchema: Schema.Codec<CurveSpec>;
+
+// @public
+const curveStartVelocityLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
+const custom: (sample: (x: number) => number) => Curve_3;
 
 // @public
 const customLayout: <M extends Mode = "async">(options: CustomLayoutOptions<M>) => Visual_3<M>;
@@ -2132,7 +2242,7 @@ interface CustomLayoutOptions<M extends Mode> {
     }>;
     readonly key: string;
     readonly mode?: M | undefined;
-    readonly solve: (measured: ReadonlyMap<string, Solver_4.Size>, constraints: BoxConstraints) => M extends "sync" ? LayoutResult : Effect.Effect<LayoutResult, Solver_4.LayoutError>;
+    readonly solve: (measured: ReadonlyMap<string, Solver_2.Size>, constraints: BoxConstraints) => M extends "sync" ? LayoutResult : Effect.Effect<LayoutResult, Solver_2.LayoutError>;
     readonly version: number;
 }
 
@@ -2416,9 +2526,9 @@ declare namespace Diagram {
     export {
         actor,
         thesis,
-        Motion_5 as Motion,
+        Motion_3 as Motion,
         Moving,
-        TypeId_5 as TypeId,
+        TypeId_6 as TypeId,
         Any,
         Context_2 as Context,
         Diagram_3 as Diagram,
@@ -2433,7 +2543,7 @@ declare namespace Diagram {
         drawTotal,
         isDrawable,
         isCodec,
-        register_3 as register,
+        register_2 as register,
         typeOf,
         Types_2 as Types,
         types,
@@ -2443,7 +2553,7 @@ declare namespace Diagram {
         scenes,
         fields,
         Options,
-        make_10 as make,
+        make_9 as make,
         isDiagram,
         moving,
         check_2 as check,
@@ -2467,9 +2577,9 @@ declare namespace Diagram_5 {
     export {
         actor,
         thesis,
-        Motion_5 as Motion,
+        Motion_3 as Motion,
         Moving,
-        TypeId_5 as TypeId,
+        TypeId_6 as TypeId,
         Any,
         Context_2 as Context,
         Diagram_3 as Diagram,
@@ -2484,7 +2594,7 @@ declare namespace Diagram_5 {
         drawTotal,
         isDrawable,
         isCodec,
-        register_3 as register,
+        register_2 as register,
         typeOf,
         Types_2 as Types,
         types,
@@ -2494,7 +2604,7 @@ declare namespace Diagram_5 {
         scenes,
         fields,
         Options,
-        make_10 as make,
+        make_9 as make,
         isDiagram,
         moving,
         check_2 as check,
@@ -2711,9 +2821,9 @@ declare namespace Drag {
         moves,
         valueSpec,
         start,
-        solve,
+        solve_2 as solve,
         targetOf,
-        play_2 as play
+        play
     }
 }
 
@@ -2757,9 +2867,9 @@ declare namespace Drag_3 {
         moves,
         valueSpec,
         start,
-        solve,
+        solve_2 as solve,
         targetOf,
-        play_2 as play
+        play
     }
 }
 
@@ -3323,6 +3433,18 @@ const during: {
     <M>(self: Spec<M>, f: (scene: Scene_4.Scene, frame: Frame) => Scene_4.Scene): Spec<M>;
 };
 
+// @public
+const ease: Curve_3;
+
+// @public
+const easeIn: Curve_3;
+
+// @public
+const easeInOut: Curve_3;
+
+// @public
+const easeOut: Curve_3;
+
 // @public (undocumented)
 const Edge: Schema.Struct<{
     from: Schema.String;
@@ -3841,13 +3963,22 @@ interface EventModeling extends M.Of<typeof _Model_8> {
 const EventModeling_2: Codec_2<EventModeling, unknown, never, never> & Diagram_2.Members<EventModeling>;
 
 // @public
-const every: (from: number, to: number, unit: Unit, step: number, limit?: number) => Option_2.Option<ReadonlyArray<number>>;
+const every: (from: number, to: number, unit: Unit_2, step: number, limit?: number) => Option_2.Option<ReadonlyArray<number>>;
 
 // @public
 const expected: <S>(cx: Pick<Grammar_2.Context<S>, "fail">, what: string) => undefined;
 
 // @public
 const extent: (scene: Scene_3) => Box_2;
+
+// @public
+type Extrapolate = "extend" | "clamp" | "identity" | "wrap";
+
+// @public
+interface ExtrapolateOptions {
+    readonly left?: Extrapolate | undefined;
+    readonly right?: Extrapolate | undefined;
+}
 
 // @public
 const facet: <A>(options: FacetOptions<A>) => Visual_3;
@@ -4053,9 +4184,9 @@ declare namespace Film {
         Cast,
         Cue,
         ElementPose,
-        Film_2 as Film,
+        Film_3 as Film,
         Frame_3 as Frame,
-        TypeId_4 as TypeId,
+        TypeId_8 as TypeId,
         isFilm,
         make_13 as make,
         cast_2 as cast,
@@ -4074,8 +4205,8 @@ declare namespace Film {
 const film: (input: FilmInput) => Effect.Effect<PlannedFilm, never, Text_3.TextMetrics>;
 
 // @public
-interface Film_2<R = never> extends Pipeable.Pipeable {
-    readonly [TypeId_4]: TypeId_4;
+interface Film_3<R = never> extends Pipeable.Pipeable {
+    readonly [TypeId_8]: TypeId_8;
     readonly camera: Option_2.Option<(time: number, scroll: number) => Effect.Effect<Scene_4.Matrix, never, R>>;
     readonly cast: ReadonlyArray<Cast<R>>;
     readonly cues: ReadonlyArray<Cue>;
@@ -4971,7 +5102,7 @@ const flatMap_2: {
 };
 
 // @public
-const floor: (t: number, unit: Unit) => number;
+const floor: (t: number, unit: Unit_2) => number;
 
 // @public (undocumented)
 const Flow: Schema.Struct<{
@@ -5266,7 +5397,7 @@ const Frame_2: Schema.brand<Schema.Int, "Frame">;
 type Frame_2 = typeof Frame_2.Type;
 
 // @public
-const frame_2: <R>(film: Film_2<R>, time: Input_3) => Effect_2<Frame_3, never, R>;
+const frame_2: <R>(film: Film_3<R>, time: Input_3) => Effect_2<Frame_3, never, R>;
 
 // @public
 interface Frame_3 {
@@ -5320,9 +5451,9 @@ declare namespace Frames {
 
 // @public
 const frames_2: {
-    (options?: FramesOptions): <A extends Timeline | Film_2<unknown>>(self: A) => Stream.Stream<Scene_4.Scene, never, A extends Film_2<infer R> ? R : never>;
+    (options?: FramesOptions): <A extends Timeline | Film_3<unknown>>(self: A) => Stream.Stream<Scene_4.Scene, never, A extends Film_3<infer R> ? R : never>;
     (timeline: Timeline, options?: FramesOptions): Stream.Stream<Scene_4.Scene>;
-    <R>(film: Film_2<R>, options?: FramesOptions): Stream.Stream<Scene_4.Scene, never, R>;
+    <R>(film: Film_3<R>, options?: FramesOptions): Stream.Stream<Scene_4.Scene, never, R>;
 };
 
 // @public
@@ -5388,6 +5519,9 @@ const fromSpace: {
     (point: Point): (placement: Placement) => Point;
     (placement: Placement, point: Point): Point;
 };
+
+// @public
+const fromSpec: (spec: CurveSpec_2) => Curve_3;
 
 // @public
 const fromTables: (tables: ReadonlyMap<string, Table>) => Measure;
@@ -5492,8 +5626,8 @@ interface Grain {
 
 declare namespace Grammar {
     export {
-        make_9 as make,
-        TypeId_6 as TypeId,
+        make_8 as make,
+        TypeId_7 as TypeId,
         isGrammar,
         BaseSpec,
         Block,
@@ -5589,7 +5723,7 @@ const grammar_29: Grammar_2.Grammar<TreeView>;
 
 // @public
 interface Grammar_3<M> {
-    readonly [TypeId_6]: TypeId_6;
+    readonly [TypeId_7]: TypeId_7;
     // (undocumented)
     readonly aliases?: ReadonlyArray<string> | undefined;
     // (undocumented)
@@ -5623,8 +5757,8 @@ const grammar_33: Grammar_2.Grammar<XyChart>;
 
 declare namespace Grammar_4 {
     export {
-        make_9 as make,
-        TypeId_6 as TypeId,
+        make_8 as make,
+        TypeId_7 as TypeId,
         isGrammar,
         BaseSpec,
         Block,
@@ -6183,6 +6317,7 @@ declare namespace index {
         Board_2 as Board,
         Camera_2 as Camera,
         Color_2 as Color,
+        Curve_5 as Curve,
         Data_3 as Data,
         Diagram_5 as Diagram,
         Digest_2 as Digest,
@@ -6193,19 +6328,22 @@ declare namespace index {
         Layout_3 as Layout,
         Look_5 as Look,
         Mermaid_3 as Mermaid,
-        Motion_6 as Motion,
+        Morph_3 as Morph,
+        Motion_4 as Motion,
         Part_5 as Part,
         Patch_5 as Patch,
         Problem_4 as Problem,
         Scale_2 as Scale,
         Scene_5 as Scene,
-        Solver_2 as Solver,
+        Solver_4 as Solver,
+        Spring_2 as Spring,
         Svg_2 as Svg,
         Text_5 as Text,
         Time_2 as Time,
         Track_2 as Track,
+        Transition_5 as Transition,
         Viewport_4 as Viewport,
-        Visual_2 as Visual
+        Visual_4 as Visual
     }
 }
 
@@ -6276,7 +6414,7 @@ interface Inputs {
 }
 
 // @public
-const inputsOn_2: <R>(film: Film_2<R>, index: number) => Effect_2<Films.Inputs, never, R>;
+const inputsOn_2: <R>(film: Film_3<R>, index: number) => Effect_2<Films.Inputs, never, R>;
 
 // @public
 const inSection: <S>(cx: Grammar_2.Context<S>) => {
@@ -6345,6 +6483,9 @@ const isCamera: (u: unknown) => u is Camera_3;
 // @public
 const isCodec: (t: Served) => t is AnyCodec;
 
+// @public
+const isCurve: (u: unknown) => u is Curve_3;
+
 // @public (undocumented)
 const isDiagram: (u: unknown) => u is Any;
 
@@ -6392,10 +6533,13 @@ const isScene: (u: unknown) => u is Scene_3;
 const isSeekable: (u: unknown) => u is Seekable;
 
 // @public
-const isSpec: (u: unknown) => u is Spec<unknown>;
+const isSettled: {
+    (threshold?: Rest): (self: Channel) => boolean;
+    (self: Channel, threshold?: Rest): boolean;
+};
 
 // @public
-const isSpring: (u: unknown) => u is Spring;
+const isSpec: (u: unknown) => u is Spec<unknown>;
 
 // @public
 const isStill_2: typeof Moves.isStill;
@@ -6404,7 +6548,7 @@ const isStill_2: typeof Moves.isStill;
 const isTimeline: (u: unknown) => u is Timeline;
 
 // @public
-const isTransition: (u: unknown) => u is Transition;
+const isTransition: (u: unknown) => u is Transition_3;
 
 // @public
 const isViewport: (u: unknown) => u is Viewport_3;
@@ -6559,7 +6703,7 @@ interface Keyframe_2 {
     // (undocumented)
     readonly blur?: number | undefined;
     // (undocumented)
-    readonly easing?: Curve | undefined;
+    readonly easing?: Curve_4 | undefined;
     // (undocumented)
     readonly opacity?: number | undefined;
     // (undocumented)
@@ -6747,7 +6891,7 @@ declare namespace kit_Mermaid {
         Titled,
         DIRECTIONS,
         readMeta,
-        rest,
+        rest_2 as rest,
         stmt,
         header,
         directedHeader,
@@ -7125,7 +7269,7 @@ interface LayoutEdge {
     readonly from: string;
     readonly fromPort?: string | undefined;
     readonly id: string;
-    readonly labelSize?: Size_3 | undefined;
+    readonly labelSize?: Size_2 | undefined;
     readonly to: string;
     readonly toPort?: string | undefined;
     readonly weight?: number | undefined;
@@ -7154,7 +7298,7 @@ interface LayoutRequest {
     readonly kind: string;
     readonly nodes: ReadonlyArray<LayoutNode>;
     readonly nodeSpacing?: number | undefined;
-    readonly previous?: Option_2.Option<Placed_4> | undefined;
+    readonly previous?: Option_2.Option<Placed_3> | undefined;
     readonly rankSpacing?: number | undefined;
     readonly rules?: ReadonlyArray<LayoutRule> | undefined;
 }
@@ -7164,7 +7308,7 @@ interface LayoutResult {
     readonly extraMarks?: ReadonlyArray<Scene_2.Mark> | undefined;
     readonly positions: ReadonlyMap<string, Scene_2.Point>;
     readonly routes?: ReadonlyMap<string, ReadonlyArray<Scene_2.Point>> | undefined;
-    readonly size: Solver_4.Size;
+    readonly size: Solver_2.Size;
 }
 
 // @public
@@ -7237,6 +7381,7 @@ interface Length {
     readonly min: Duration.Duration;
     // (undocumented)
     readonly natural: Duration.Duration;
+    readonly unsized?: boolean | undefined;
 }
 
 // @public
@@ -7247,9 +7392,6 @@ const length_4: typeof Films.length;
 
 // @public
 const length_5: typeof Moves.length;
-
-// @public
-const lerp: (a: number, b: number, t: number) => number;
 
 // @public
 const Level: Schema.Literals<readonly ["context", "container", "component", "dynamic", "deployment"]>;
@@ -7277,7 +7419,7 @@ interface Line<S, R = never> extends Pipeable.Pipeable {
     readonly contacts: ReadonlyArray<Contact>;
     readonly draw: (state: S) => Effect.Effect<Scene_4.Scene, never, R>;
     readonly duration: Duration.Duration;
-    readonly keys: ReadonlyArray<Placed_3<S>>;
+    readonly keys: ReadonlyArray<Placed_4<S>>;
     // (undocumented)
     readonly moments: ReadonlyArray<Moment>;
     // (undocumented)
@@ -7319,6 +7461,9 @@ const Line_3: Schema.Struct<{
     label: Schema.optionalKey<Schema.String>;
     class: Schema.optionalKey<Schema.String>;
 }>;
+
+// @public
+const linear: Curve_3;
 
 // @public
 const lineHeight: (font: Text_3.Font, lines?: number) => number;
@@ -7404,14 +7549,14 @@ interface Live<S, F> {
 }
 
 // @public
-const live: (first?: ReadonlyArray<Step>, options?: {
+const live: <S, F, R>(actor: Actor<S, F, R>, first: S) => Effect_2<Lives.Live<S, F>, never, R | Scope_2 | Stage_2>;
+
+// @public
+const live_3: (first?: ReadonlyArray<Step>, options?: {
     readonly fps?: number | undefined;
     readonly frame?: TimelineOptions["frame"];
     readonly reveal?: Preset_2 | undefined;
 }) => Effect.Effect<LiveTimeline>;
-
-// @public
-const live_2: <S, F, R>(actor: Actor<S, F, R>, first: S) => Effect_2<Lives.Live<S, F>, never, R | Scope_2 | Stage_2>;
 
 // @public
 class LiveError extends /*#__PURE__*/ LiveError_base {
@@ -7623,14 +7768,14 @@ const mainMarks: (scene: Scene_4.Scene) => ReadonlyMap<string, Scene_4.Mark>;
 // @public
 const make: (code: Problem_3["code"], at: string, message: string, more?: Omit<Partial<Problem_3>, "code" | "at" | "message">) => Problem_3;
 
-// @public (undocumented)
-const make_10: {
-    <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
-    <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>;
-};
+// @public
+const make_10: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options_3<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 // @public
-const make_11: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options_3<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
+const make_11: (options: ViewportOptions & {
+    readonly width: number;
+    readonly height: number;
+}) => Viewport_3;
 
 // @public
 const make_13: typeof Films.make;
@@ -7662,7 +7807,7 @@ const make_19: typeof Poses.make;
 const make_20: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Board_4.Options<M>) => Effect.Effect<TestSession_2<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 // @public
-const make_21: (motion: Motion_3.Timeline | Motion_3.Transition | Stream.Stream<Scene_4.Scene>, options?: {
+const make_21: (motion: Motion_6.Timeline | Transition_2.Transition | Stream.Stream<Scene_4.Scene>, options?: {
     readonly fps?: number | undefined;
 }) => Effect.Effect<TestMotion_2, never, Scope.Scope>;
 
@@ -7685,22 +7830,22 @@ const make_3: <S, Out>(options: {
 }) => Plain_2.Run<Out>;
 
 // @public
-const make_5: (options: ViewportOptions & {
-    readonly width: number;
-    readonly height: number;
-}) => Viewport_3;
+const make_5: typeof Scripts.make;
 
 // @public
-const make_6: typeof Scripts.make;
-
-// @public
-const make_8: <M, E>(diagram: Diagram_4.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
+const make_7: <M, E>(diagram: Diagram_4.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
 
 // @public (undocumented)
-function make_9<M>(spec: ModelSpec<M>): Grammar_3<M>;
+function make_8<M>(spec: ModelSpec<M>): Grammar_3<M>;
 
 // @public (undocumented)
-function make_9<M, S>(spec: StateSpec<M, S>): Grammar_3<M>;
+function make_8<M, S>(spec: StateSpec<M, S>): Grammar_3<M>;
+
+// @public (undocumented)
+const make_9: {
+    <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
+    <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>;
+};
 
 // @public
 const makeRecorded: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options_3<M>) => Effect.Effect<Recorded<M>, never, Scope.Scope | Text_3.TextMetrics>;
@@ -7710,7 +7855,7 @@ declare namespace Manner {
         Stop_2 as Stop,
         Manner_2 as Manner,
         Room,
-        blend,
+        blend_2 as blend,
         orElse_2 as orElse,
         by_2 as by,
         alongside_2 as alongside,
@@ -7800,7 +7945,7 @@ interface MarksOptions<A> {
     readonly data: ReadonlyArray<A>;
     readonly encode: (datum: A, index: number) => Scene_2.Mark;
     readonly key: string;
-    readonly size: Solver_4.Size;
+    readonly size: Solver_2.Size;
     readonly version: number;
 }
 
@@ -7875,7 +8020,7 @@ const meets: (a: Box_8, b: Box_8, gap?: number) => boolean;
 // @public
 interface Members<M> extends Drawable<M> {
     // (undocumented)
-    readonly [TypeId_5]: TypeId_5;
+    readonly [TypeId_6]: TypeId_6;
     // (undocumented)
     readonly catalog: Part_2.Catalog;
     readonly codes: ReadonlyArray<Problem_2.TypeCodeInfo>;
@@ -7903,7 +8048,7 @@ const merge: {
 declare namespace Mermaid {
     export {
         Codec,
-        make_8 as make,
+        make_7 as make,
         read_2 as read,
         write
     }
@@ -7978,7 +8123,7 @@ const mermaid_29: Mermaid_2.Codec<Treemap>;
 declare namespace Mermaid_3 {
     export {
         Codec,
-        make_8 as make,
+        make_7 as make,
         read_2 as read,
         write
     }
@@ -8118,6 +8263,9 @@ const minItems: (n: number) => SchemaAST.Filter<readonly unknown[]>;
 const MINUTE: number;
 
 // @public
+const mirror: (self: Curve_3) => Curve_3;
+
+// @public
 class Missing extends /*#__PURE__*/ Missing_base {
 }
 
@@ -8173,9 +8321,6 @@ interface Mixer<S> {
 const mixMany: (colors: Array_2.NonEmptyReadonlyArray<string>, weights: ReadonlyArray<number>, options?: {
     readonly gamut?: "srgb" | "p3" | undefined;
 }) => Option_2.Option<string>;
-
-// @public
-const mixMarks: (base: Scene_4.Mark, peers: ReadonlyArray<readonly [Scene_4.Mark, number]>, withTransform?: boolean) => Scene_4.Mark;
 
 // @public
 const mixOklabAgrees: (options?: CheckOptions) => Effect.Effect<LawResult>;
@@ -8336,51 +8481,95 @@ type Moment = typeof Moment.Type;
 // @public
 const MONTHS: ReadonlyArray<string>;
 
+declare namespace Morph {
+    export {
+        Match,
+        MorphOptions,
+        BlendOptions,
+        State_2 as State,
+        blend,
+        blendInto,
+        between_2 as between,
+        blendTransforms
+    }
+}
+
+declare namespace Morph_3 {
+    export {
+        Match,
+        MorphOptions,
+        BlendOptions,
+        State_2 as State,
+        blend,
+        blendInto,
+        between_2 as between,
+        blendTransforms
+    }
+}
+
+declare namespace MorphLaws {
+    export {
+        noCollapseLaw,
+        unionContinuityLaw,
+        noBowTieLaw,
+        contrastNeverBelowLaw,
+        stepSemigroupLaw,
+        retargetC1Law,
+        curveStartVelocityLaw
+    }
+}
+
+// @public
+interface MorphOptions {
+    readonly anchor?: number | undefined;
+    readonly contrast?: {
+        readonly min: number;
+        readonly policy: "hold" | "crossfade";
+    } | undefined;
+    readonly match?: Match | ReadonlyArray<Match> | ((mark: Scene_4.Mark) => string | undefined) | undefined;
+    readonly pinnedPoses?: ReadonlyMap<string, Scene_4.Pose> | undefined;
+    readonly resample?: number | undefined;
+    readonly rotation?: "shortest" | "literal" | undefined;
+    readonly space?: "oklab" | "oklch-shorter" | "oklch-longer" | undefined;
+    readonly splits?: ReadonlyArray<{
+        readonly whole: string;
+        readonly pieces: ReadonlyArray<string>;
+    }> | undefined;
+    readonly transform?: "polar" | "matrix" | undefined;
+}
+
 declare namespace Motion {
     export {
         AuditOptions,
-        Curve,
         EmphasisName,
         Finding,
         Keyframe_2 as Keyframe,
         LiveEvent,
         LiveTimeline,
-        Match,
         Preset_2 as Preset,
-        Spring,
         Stagger,
         Start,
         Step,
         Timeline,
         TimelineOptions,
-        Transition,
-        TransitionOptions,
         PosePreset_2 as PosePreset,
         PresetName_2 as PresetName,
-        lerp,
-        curve,
-        between_2 as between,
-        mixMarks,
-        spring,
-        isSpring,
         builtinPresets,
         Registry_2 as Registry,
         Presets,
-        register_2 as register,
+        register_3 as register,
         timeline,
         parallel,
         sequence,
         audit_2 as audit,
-        live,
+        live_3 as live,
         build,
         BuildOptions,
-        play,
+        play_2 as play,
         frames_2 as frames,
         FramesOptions,
-        reduced,
-        reducedTransition,
-        isTimeline,
-        isTransition
+        reduced_2 as reduced,
+        isTimeline
     }
 }
 
@@ -8392,7 +8581,7 @@ interface Motion_2 {
 }
 
 // @public
-interface Motion_5<M, F = Script_2.Fact, R = never> {
+interface Motion_3<M, F = Script_2.Fact, R = never> {
     readonly align?: Script_2.Actor<M, F, R>["align"];
     readonly facts: Schema.Codec<F, unknown>;
     readonly hold?: Duration.Duration | undefined;
@@ -8403,51 +8592,38 @@ interface Motion_5<M, F = Script_2.Fact, R = never> {
     readonly update?: ((model: M, fact: F) => Effect.Effect<M, Script_2.ScriptError, Stage_3.Stage>) | undefined;
 }
 
-declare namespace Motion_6 {
+declare namespace Motion_4 {
     export {
         AuditOptions,
-        Curve,
         EmphasisName,
         Finding,
         Keyframe_2 as Keyframe,
         LiveEvent,
         LiveTimeline,
-        Match,
         Preset_2 as Preset,
-        Spring,
         Stagger,
         Start,
         Step,
         Timeline,
         TimelineOptions,
-        Transition,
-        TransitionOptions,
         PosePreset_2 as PosePreset,
         PresetName_2 as PresetName,
-        lerp,
-        curve,
-        between_2 as between,
-        mixMarks,
-        spring,
-        isSpring,
         builtinPresets,
         Registry_2 as Registry,
         Presets,
-        register_2 as register,
+        register_3 as register,
         timeline,
         parallel,
         sequence,
         audit_2 as audit,
-        live,
+        live_3 as live,
         build,
         BuildOptions,
-        play,
+        play_2 as play,
         frames_2 as frames,
         FramesOptions,
-        reduced,
-        reducedTransition,
-        isTimeline,
-        isTransition
+        reduced_2 as reduced,
+        isTimeline
     }
 }
 
@@ -8582,13 +8758,13 @@ type MovesResult = typeof MovesResult.Type;
 // @public
 interface Moving<M, F, R> {
     // (undocumented)
-    readonly motion: Motion_5<M, F, R>;
+    readonly motion: Motion_3<M, F, R>;
 }
 
 // @public
 const moving: {
-    <M, F, R>(motion: Motion_5<M, F, R>): <T extends Diagram_3<M, unknown>>(self: T) => T & Moving<M, F, R>;
-    <T extends Any, F, R>(self: T, motion: Motion_5<T["Type"], F, R>): T & Moving<T["Type"], F, R>;
+    <M, F, R>(motion: Motion_3<M, F, R>): <T extends Diagram_3<M, unknown>>(self: T) => T & Moving<M, F, R>;
+    <T extends Any, F, R>(self: T, motion: Motion_3<T["Type"], F, R>): T & Moving<T["Type"], F, R>;
 };
 
 // @public
@@ -8686,6 +8862,12 @@ const network: (catalog: Part_2.Catalog) => Drawing<unknown>;
 
 // @public
 const niceStep: (span: number, count: number) => number;
+
+// @public
+const noBowTieLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
+const noCollapseLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // @public (undocumented)
 type Node_2 = {
@@ -8799,6 +8981,16 @@ const nonEmpty: (d?: string) => Schema.String;
 // @public
 class NoRasterizer extends /*#__PURE__*/ NoRasterizer_base {
 }
+
+// @public
+interface NormalizedSpring {
+    readonly damping: number;
+    readonly frequency: number;
+    readonly velocity: number;
+}
+
+// @public
+const normalizeSpring: (config: SpringConfig) => NormalizedSpring;
 
 // @public
 class NotAConfig extends /*#__PURE__*/ NotAConfig_base {
@@ -8928,7 +9120,7 @@ interface Offers {
 const offers: Effect.Effect<Offers>;
 
 // @public
-const offset: (t: number, unit: Unit, n: number) => number;
+const offset_2: (t: number, unit: Unit_2, n: number) => number;
 
 // @public
 const ofLong: (s: string) => string;
@@ -9228,7 +9420,7 @@ const ownership: (options?: VisualLawOptions) => Effect.Effect<LawResult, never,
 // @public
 interface Pace {
     readonly base?: Duration.Input | undefined;
-    readonly curve?: Motion_4.Curve | undefined;
+    readonly curve?: Motion_5.Curve | undefined;
     readonly pan?: number | undefined;
     readonly zoom?: number | undefined;
 }
@@ -9637,7 +9829,7 @@ type PatternKind = "dots" | "grid" | "hatch" | "cross" | "stripes" | "custom";
 const percent: (share: number) => string;
 
 // @public
-const perform_2: <R>(film: Film_2<R>) => Effect_2<void, HostError, R | Screen_2>;
+const perform_2: <R>(film: Film_3<R>) => Effect_2<void, HostError, R | Screen_2>;
 
 // @public (undocumented)
 const Period: Schema.Struct<{
@@ -9718,7 +9910,15 @@ interface Placed_2 {
 }
 
 // @public
-interface Placed_3<S> {
+interface Placed_3 {
+    readonly edges: Readonly<Record<string, PlacedEdge>>;
+    readonly nodes: Readonly<Record<string, PlacedNode>>;
+    readonly size: Size_2;
+    readonly unhonored: ReadonlyArray<string>;
+}
+
+// @public
+interface Placed_4<S> {
     // (undocumented)
     readonly fact: number;
     // (undocumented)
@@ -9727,14 +9927,6 @@ interface Placed_3<S> {
     readonly state: S;
     // (undocumented)
     readonly time: Duration.Duration;
-}
-
-// @public
-interface Placed_4 {
-    readonly edges: Readonly<Record<string, PlacedEdge>>;
-    readonly nodes: Readonly<Record<string, PlacedNode>>;
-    readonly size: Size_3;
-    readonly unhonored: ReadonlyArray<string>;
 }
 
 // @public
@@ -9823,7 +10015,7 @@ const plan_6: (m: GitGraph) => Plan_2;
 // @public
 interface PlannedFilm {
     // (undocumented)
-    readonly film: Film_3.Film<Text_3.TextMetrics>;
+    readonly film: Film_2.Film<Text_3.TextMetrics>;
     // (undocumented)
     readonly lines: ReadonlyArray<FilmLine>;
     // (undocumented)
@@ -9846,14 +10038,14 @@ interface PlanOptions {
 const planTime_2: Histogram<Duration_2>;
 
 // @public
-const play: {
-    <E, R>(times: Stream.Stream<number, E, R>): <A extends Timeline | Film_2<unknown>>(self: A) => Stream.Stream<Scene_4.Scene, E, R | (A extends Film_2<infer R2> ? R2 : never)>;
-    <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene_4.Scene, E, R>;
-    <R2, E, R>(film: Film_2<R2>, times: Stream.Stream<number, E, R>): Stream.Stream<Scene_4.Scene, E, R | R2>;
-};
+const play: <M>(target: Target<M>) => (model: M, scene: Scene_4.Scene, part: Part_2.Ref, path: Iterable<Scene_4.Point>, options?: StartOptions<M>) => Stream.Stream<Frame, never, Text_3.TextMetrics>;
 
 // @public
-const play_2: <M>(target: Target<M>) => (model: M, scene: Scene_4.Scene, part: Part_2.Ref, path: Iterable<Scene_4.Point>, options?: StartOptions<M>) => Stream.Stream<Frame, never, Text_3.TextMetrics>;
+const play_2: {
+    <E, R>(times: Stream.Stream<number, E, R>): <A extends Timeline | Film_3<unknown>>(self: A) => Stream.Stream<Scene_4.Scene, E, R | (A extends Film_3<infer R2> ? R2 : never)>;
+    <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>): Stream.Stream<Scene_4.Scene, E, R>;
+    <R2, E, R>(film: Film_3<R2>, times: Stream.Stream<number, E, R>): Stream.Stream<Scene_4.Scene, E, R | R2>;
+};
 
 // @public
 interface Played<M> {
@@ -10239,7 +10431,7 @@ interface PreparedVisual extends Inspectable.Inspectable {
     readonly [PreparedTypeId]: PreparedTypeId;
     readonly boxOf: (ref: Ref_2 | string) => Option_2.Option<Scene_2.Box>;
     readonly scene: Scene_2.Scene;
-    readonly size: Solver_4.Size;
+    readonly size: Solver_2.Size;
 }
 
 // @public
@@ -10635,10 +10827,20 @@ interface RectOptions extends ShapePaintOptions {
 const reduced: {
     (options?: {
         readonly fade?: Duration.Input | undefined;
-    }): <A extends Transition | Timeline>(self: A) => A extends Timeline ? Timeline : Transition;
-    (transition: Transition, options?: {
+    }): (self: Transition_3) => Transition_3;
+    (self: Transition_3, options?: {
         readonly fade?: Duration.Input | undefined;
-    }): Transition;
+    }): Transition_3;
+};
+
+// @public
+const reduced_2: {
+    (options?: {
+        readonly fade?: Duration.Input | undefined;
+    }): <A extends Transition_4 | Timeline>(self: A) => A extends Timeline ? Timeline : Transition_4;
+    (transition: Transition_4, options?: {
+        readonly fade?: Duration.Input | undefined;
+    }): Transition_4;
     (timeline: Timeline, options?: {
         readonly fade?: Duration.Input | undefined;
     }): Timeline;
@@ -10646,16 +10848,6 @@ const reduced: {
 
 // @public
 const reducedCuts: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
-
-// @public
-const reducedTransition: {
-    (options?: {
-        readonly fade?: Duration.Input | undefined;
-    }): (self: Transition) => Transition;
-    (self: Transition, options?: {
-        readonly fade?: Duration.Input | undefined;
-    }): Transition;
-};
 
 // @public
 const reducer_2: typeof Poses.reducer;
@@ -10762,10 +10954,10 @@ type RefTypeId = typeof RefTypeId;
 const register: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>;
 
 // @public
-const register_2: (presets: Readonly<Record<string, PosePreset_2>>) => Layer.Layer<never>;
+const register_2: (types: ReadonlyArray<Served>) => Layer.Layer<never>;
 
 // @public
-const register_3: (types: ReadonlyArray<Served>) => Layer.Layer<never>;
+const register_3: (presets: Readonly<Record<string, PosePreset_2>>) => Layer.Layer<never>;
 
 // @public
 interface Registry {
@@ -10953,7 +11145,16 @@ const responsive_2: (drawings: ReadonlyArray<{
 }>, options?: Options_4) => string;
 
 // @public
-const rest: <S>(word: string, read: (s: S, rest: string, cx: Grammar_2.Context<S>) => S | void) => Grammar_2.Pattern<S>;
+interface Rest extends Equal.Equal {
+    readonly value: number;
+    readonly velocity: number;
+}
+
+// @public
+const rest: Readonly<Record<Unit, Rest>>;
+
+// @public
+const rest_2: <S>(word: string, read: (s: S, rest: string, cx: Grammar_2.Context<S>) => S | void) => Grammar_2.Pattern<S>;
 
 // @public
 const Restyled: Schema.Struct<{
@@ -10970,6 +11171,18 @@ interface Result_2 {
     readonly message?: string | undefined;
     readonly ok: boolean;
 }
+
+// @public
+const retarget: {
+    (target: ReadonlyArray<number>): (self: Channel) => Channel;
+    (self: Channel, target: ReadonlyArray<number>): Channel;
+};
+
+// @public
+const retargetC1Law: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
+const reverse: (self: Curve_3) => Curve_3;
 
 // @public
 type Rgba = readonly [r: number, g: number, b: number, a: number];
@@ -11644,11 +11857,11 @@ declare namespace Script {
         Line,
         Manner_2 as Manner,
         Move_2 as Move,
-        Placed_3 as Placed,
+        Placed_4 as Placed,
         Room,
         Script_3 as Script,
         ScriptError,
-        make_6 as make,
+        make_5 as make,
         at_3 as at,
         after_2 as after,
         onWord_2 as onWord,
@@ -11659,7 +11872,7 @@ declare namespace Script {
         riding_2 as riding,
         problemCount_2 as problemCount,
         planTime_2 as planTime,
-        live_2 as live,
+        live,
         tellTime_2 as tellTime
     }
 }
@@ -11700,7 +11913,7 @@ interface ScrollerOptions {
     readonly pace?: {
         readonly base?: Duration.Input | undefined;
         readonly speed?: number | undefined;
-        readonly curve?: Motion_4.Curve | undefined;
+        readonly curve?: Motion_5.Curve | undefined;
     } | undefined;
 }
 
@@ -11986,16 +12199,16 @@ const size: (width: number, height: number) => Size;
 
 // @public
 interface Size_2 {
-    // (undocumented)
-    readonly height?: number | undefined;
-    // (undocumented)
-    readonly width?: number | undefined;
+    readonly height: number;
+    readonly width: number;
 }
 
 // @public
 interface Size_3 {
-    readonly height: number;
-    readonly width: number;
+    // (undocumented)
+    readonly height?: number | undefined;
+    // (undocumented)
+    readonly width?: number | undefined;
 }
 
 // @public
@@ -12084,6 +12297,9 @@ type Slot_2 = (typeof slots)[number];
 const slug: (s: string) => string;
 
 // @public
+const snap: (self: Channel) => Channel;
+
+// @public
 const Snapshot: Schema.Struct<{
     readonly parts: Schema.HashMap<Schema.String, Schema.Struct<{
         readonly box: Schema.Struct<{
@@ -12148,7 +12364,10 @@ interface Snapshot_2 {
 const snapshotOf: (parts: Readonly<Record<string, Box_6 | Shape>>, view: Box_6) => Snapshot;
 
 // @public
-const solve: {
+const solve: (request: LayoutRequest) => Effect.Effect<Placed_3, LayoutError, Solver_3>;
+
+// @public
+const solve_2: {
     (at: Scene_4.Point, options?: {
         readonly tolerance?: number | undefined;
     }): <M>(self: Spec<M>) => Effect.Effect<ReadonlyArray<number>, Script_2.Unreachable>;
@@ -12156,9 +12375,6 @@ const solve: {
         readonly tolerance?: number | undefined;
     }): Effect.Effect<ReadonlyArray<number>, Script_2.Unreachable>;
 };
-
-// @public
-const solve_2: (request: LayoutRequest) => Effect.Effect<Placed_4, LayoutError, Solver_3>;
 
 // @public
 const solve_3: (tracks: Tracks, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options_5) => Solved;
@@ -12207,7 +12423,7 @@ interface Solved {
 
 declare namespace Solver {
     export {
-        Size_3 as Size,
+        Size_2 as Size,
         Capabilities,
         PortSpec,
         LayoutNode,
@@ -12216,35 +12432,35 @@ declare namespace Solver {
         LayoutRequest,
         PlacedNode,
         PlacedEdge,
-        Placed_4 as Placed,
+        Placed_3 as Placed,
         LayoutError,
         isLayoutError,
         Solver_3 as Solver,
-        solve_2 as solve
-    }
-}
-
-declare namespace Solver_2 {
-    export {
-        Size_3 as Size,
-        Capabilities,
-        PortSpec,
-        LayoutNode,
-        LayoutEdge,
-        LayoutRule,
-        LayoutRequest,
-        PlacedNode,
-        PlacedEdge,
-        Placed_4 as Placed,
-        LayoutError,
-        isLayoutError,
-        Solver_3 as Solver,
-        solve_2 as solve
+        solve
     }
 }
 
 // @public
 class Solver_3 extends /*#__PURE__*/ Solver_base {
+}
+
+declare namespace Solver_4 {
+    export {
+        Size_2 as Size,
+        Capabilities,
+        PortSpec,
+        LayoutNode,
+        LayoutEdge,
+        LayoutRule,
+        LayoutRequest,
+        PlacedNode,
+        PlacedEdge,
+        Placed_3 as Placed,
+        LayoutError,
+        isLayoutError,
+        Solver_3 as Solver,
+        solve
+    }
 }
 
 // @public (undocumented)
@@ -12363,6 +12579,9 @@ const Specification: Schema.Struct<{
 type Specification = typeof Specification.Type;
 
 // @public
+const SpecSchema: Schema.Codec<CurveSpec_2>;
+
+// @public
 const SpecTypeId: "~effect-diagram/Drag/Spec";
 
 // @public (undocumented)
@@ -12374,32 +12593,51 @@ const splitComma: (inside: string) => Array<string>;
 // @public
 const spread: (wish: ReadonlyArray<number>, size: ReadonlyArray<number>, gap: number) => Array<number>;
 
-// @public
-interface Spring {
-    // (undocumented)
-    readonly damping: number;
-    // (undocumented)
-    readonly frequency: number;
-    // (undocumented)
-    readonly target: number;
-    // (undocumented)
-    readonly value: number;
-    // (undocumented)
-    readonly velocity: number;
+declare namespace Spring {
+    export {
+        Unit,
+        Rest,
+        rest,
+        Channel,
+        channel,
+        step,
+        retarget,
+        isSettled,
+        snap
+    }
 }
 
 // @public
-const spring: {
-    (dt: number, rest?: number): (state: Spring) => Spring & {
-        readonly settled: boolean;
-    };
-    (state: Spring, dt: number, rest?: number): Spring & {
-        readonly settled: boolean;
-    };
-};
+const spring: (config: SpringConfig) => Curve_3;
+
+declare namespace Spring_2 {
+    export {
+        Unit,
+        Rest,
+        rest,
+        Channel,
+        channel,
+        step,
+        retarget,
+        isSettled,
+        snap
+    }
+}
 
 // @public
 const spring_3: typeof Mixes.spring;
+
+// @public
+type SpringConfig = {
+    readonly frequency: number;
+    readonly damping: number;
+    readonly velocity?: number | undefined;
+} | {
+    readonly stiffness: number;
+    readonly damping: number;
+    readonly mass?: number | undefined;
+    readonly velocity?: number | undefined;
+};
 
 // @public
 interface SpringOptions {
@@ -12459,7 +12697,7 @@ interface StageOptions {
 type Stagger = number | {
     readonly each: number;
     readonly from?: "first" | "last" | "center" | "edges" | "random" | undefined;
-    readonly easing?: Curve | undefined;
+    readonly easing?: Curve_4 | undefined;
     readonly seed?: number | undefined;
 };
 
@@ -12515,8 +12753,11 @@ interface State<M> {
     readonly width: number | undefined;
 }
 
+// @public
+type State_2 = Scene_4.Scene | Visual_2.PreparedVisual;
+
 // @public (undocumented)
-const State_2: Schema.Struct<{
+const State_3: Schema.Struct<{
     id: Schema.String;
     label: Schema.optionalKey<Schema.String>;
     parent: Schema.optionalKey<Schema.String>;
@@ -12549,7 +12790,7 @@ type Step = {
 } & ({
     readonly _tag: "Show";
     readonly scene: Scene_4.Scene;
-    readonly transition?: TransitionOptions | undefined;
+    readonly transition?: TransitionOptions_2 | undefined;
 }
 /**
 * Targets appear on the layout already drawn, hidden until then: by `preset` (the timeline's `reveal`, else
@@ -12560,7 +12801,7 @@ type Step = {
     readonly targets: ReadonlyArray<string>;
     readonly duration: number;
     readonly preset?: Preset_2 | undefined;
-    readonly easing?: Curve | undefined;
+    readonly easing?: Curve_4 | undefined;
     readonly stagger?: Stagger | undefined;
 }
 /** A reveal read backward: the targets leave by the preset, and stay gone. */
@@ -12569,7 +12810,7 @@ type Step = {
     readonly targets: ReadonlyArray<string>;
     readonly duration: number;
     readonly preset?: Preset_2 | undefined;
-    readonly easing?: Curve | undefined;
+    readonly easing?: Curve_4 | undefined;
     readonly stagger?: Stagger | undefined;
 }
 /** Targets moved, faded, blurred or drawn through keyframes from how they are drawn; the last holds after. */
@@ -12578,7 +12819,7 @@ type Step = {
     readonly targets: ReadonlyArray<string>;
     readonly keyframes: ReadonlyArray<Keyframe_2>;
     readonly duration: number;
-    readonly easing?: Curve | undefined;
+    readonly easing?: Curve_4 | undefined;
     readonly stagger?: Stagger | undefined;
 }
 /** Targets stressed and back (`amount` scales how much, 1 unless given). */
@@ -12603,7 +12844,7 @@ type Step = {
     readonly frame: ReadonlyArray<string> | Scene_4.Box | "all";
     readonly duration: number;
     readonly padding?: number | undefined;
-    readonly easing?: Curve | undefined;
+    readonly easing?: Curve_4 | undefined;
     readonly minZoom?: number | undefined;
     readonly maxZoom?: number | undefined;
     readonly rotate?: number | undefined;
@@ -12639,9 +12880,15 @@ type Step = {
 });
 
 // @public
+const step: {
+    (dtMs: number): (self: Channel) => Channel;
+    (self: Channel, dtMs: number): Channel;
+};
+
+// @public
 interface Step_2 {
     readonly step: number;
-    readonly unit: Unit;
+    readonly unit: Unit_2;
 }
 
 // @public (undocumented)
@@ -12715,6 +12962,12 @@ type Step_5 = keyof Look_2.Metrics["type"];
 const stepped: {
     readonly "effect-diagram/Mix/blend": "step";
 };
+
+// @public
+const steps: (count: number, jump?: "start" | "end" | "none" | "both") => Curve_3;
+
+// @public
+const stepSemigroupLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // @public
 interface Sticker {
@@ -13160,6 +13413,7 @@ declare namespace testing {
         groupsCompose,
         VisualLaws,
         SceneLaws,
+        MorphLaws,
         cameraText,
         reducedCuts,
         TestMotion,
@@ -13346,7 +13600,7 @@ class ThemeService extends /*#__PURE__*/ ThemeService_base {
 }
 
 // @public
-const thesis: <M, E>(self: Diagram_3<M, E>) => Motion_5<M>;
+const thesis: <M, E>(self: Diagram_3<M, E>) => Motion_3<M>;
 
 // @public
 const thin: {
@@ -13399,14 +13653,14 @@ declare namespace Time {
         HOUR,
         DAY,
         WEEK,
-        Unit,
+        Unit_2 as Unit,
         Step_2 as Step,
         MONTHS,
         WEEKDAYS,
         Fields,
         fields_2 as fields,
         utc,
-        offset,
+        offset_2 as offset,
         floor,
         every,
         niceStep,
@@ -13423,14 +13677,14 @@ declare namespace Time_2 {
         HOUR,
         DAY,
         WEEK,
-        Unit,
+        Unit_2 as Unit,
         Step_2 as Step,
         MONTHS,
         WEEKDAYS,
         Fields,
         fields_2 as fields,
         utc,
-        offset,
+        offset_2 as offset,
         floor,
         every,
         niceStep,
@@ -13685,41 +13939,58 @@ interface Tracks {
     readonly y: ReadonlyArray<string>;
 }
 
-// @public (undocumented)
-interface Transition {
-    readonly at: (t: number) => Scene_4.Scene;
-    // (undocumented)
-    readonly duration: number;
-    // (undocumented)
+declare namespace Transition {
+    export {
+        TypeId_3 as TypeId,
+        TransitionOptions,
+        Transition_3 as Transition,
+        isTransition,
+        between_3 as between,
+        reduced
+    }
+}
+
+// @public
+interface Transition_3 extends Pipeable.Pipeable, Inspectable.Inspectable {
+    readonly [TypeId_3]: TypeId_3;
+    readonly at: (time: Duration.Input) => Scene_4.Scene;
+    readonly duration: Duration.Duration;
+    readonly durationMs: number;
     readonly from: Scene_4.Scene;
-    // (undocumented)
+    readonly sample: (ms: number) => Scene_4.Scene;
     readonly to: Scene_4.Scene;
 }
 
+declare namespace Transition_5 {
+    export {
+        TypeId_3 as TypeId,
+        TransitionOptions,
+        Transition_3 as Transition,
+        isTransition,
+        between_3 as between,
+        reduced
+    }
+}
+
 // @public (undocumented)
-const Transition_2: Schema.Struct<{
+const Transition_6: Schema.Struct<{
     from: Schema.String;
     to: Schema.String;
     label: Schema.optionalKey<Schema.String>;
 }>;
 
-// @public (undocumented)
-interface TransitionOptions {
-    // (undocumented)
-    readonly duration?: number | undefined;
-    readonly easing?: Curve | undefined;
-    readonly match?: ReadonlyArray<Match> | undefined;
-    readonly splits?: ReadonlyArray<{
-        readonly whole: string;
-        readonly pieces: ReadonlyArray<string>;
-    }> | undefined;
-    readonly stagger?: number | undefined;
+// @public
+interface TransitionOptions extends Morph_2.MorphOptions {
+    readonly curve?: Curve_2.Curve | Curve_2.CurveSpec | undefined;
+    readonly duration?: Duration.Input | undefined;
+    readonly spring?: Curve_2.SpringConfig | undefined;
+    readonly stagger?: Duration.Input | undefined;
 }
 
 // @public
 const transitions: <M>(spec: Spec<M>) => {
-    readonly drop?: Motion_3.TransitionOptions;
-    readonly branch?: Motion_3.TransitionOptions;
+    readonly drop?: Transition_2.TransitionOptions;
+    readonly branch?: Transition_2.TransitionOptions;
 };
 
 // @public
@@ -13794,46 +14065,58 @@ const TypeId: "~effect-diagram/scene/Scene";
 type TypeId = typeof TypeId;
 
 // @public
+const TypeId_10: "~effect-diagram/scene/Camera";
+
+// @public
+type TypeId_10 = typeof TypeId_10;
+
+// @public
 const TypeId_2: "~effect-diagram/scene/Look";
 
 // @public
 type TypeId_2 = typeof TypeId_2;
 
 // @public
-const TypeId_3: "~effect-diagram/scene/Viewport";
+const TypeId_3: "~effect-diagram/morph/Transition";
 
 // @public
 type TypeId_3 = typeof TypeId_3;
 
 // @public
-const TypeId_4: "~effect-diagram/motion/Film";
+const TypeId_4: "~effect-diagram/scene/Visual";
 
-// @public
+// @public (undocumented)
 type TypeId_4 = typeof TypeId_4;
 
-// @public (undocumented)
-const TypeId_5: "~effect-diagram/Diagram";
+// @public
+const TypeId_5: "~effect-diagram/morph/Curve";
 
-// @public (undocumented)
+// @public
 type TypeId_5 = typeof TypeId_5;
 
-// @public
-const TypeId_6: "~effect-diagram/grammar/Grammar";
+// @public (undocumented)
+const TypeId_6: "~effect-diagram/Diagram";
 
-// @public
+// @public (undocumented)
 type TypeId_6 = typeof TypeId_6;
 
 // @public
-const TypeId_7: "~effect-diagram/scene/Camera";
+const TypeId_7: "~effect-diagram/grammar/Grammar";
 
 // @public
 type TypeId_7 = typeof TypeId_7;
 
 // @public
-const TypeId_8: "~effect-diagram/scene/Visual";
+const TypeId_8: "~effect-diagram/motion/Film";
 
-// @public (undocumented)
+// @public
 type TypeId_8 = typeof TypeId_8;
+
+// @public
+const TypeId_9: "~effect-diagram/scene/Viewport";
+
+// @public
+type TypeId_9 = typeof TypeId_9;
 
 // @public
 const typeIdGuardLaw: () => LawResult;
@@ -14594,7 +14877,7 @@ declare namespace types_radar {
         Radar as Model_,
         Radar_2 as Radar,
         Axis_2 as Axis,
-        Curve_2 as Curve,
+        Curve_6 as Curve,
         Model_20 as Model
     }
 }
@@ -14619,7 +14902,7 @@ declare namespace types_radar_mermaid {
 declare namespace types_radar_model {
     export {
         Axis_2 as Axis,
-        Curve_2 as Curve,
+        Curve_6 as Curve,
         Radar,
         Model_20 as Model
     }
@@ -14803,8 +15086,8 @@ declare namespace types_state {
         StateDiagram as Model_,
         StateDiagram_2 as StateDiagram,
         Kind_6 as Kind,
-        State_2 as State,
-        Transition_2 as Transition,
+        State_3 as State,
+        Transition_6 as Transition,
         Note_4 as Note,
         Model_25 as Model
     }
@@ -14830,8 +15113,8 @@ declare namespace types_state_mermaid {
 declare namespace types_state_model {
     export {
         Kind_6 as Kind,
-        State_2 as State,
-        Transition_2 as Transition,
+        State_3 as State,
+        Transition_6 as Transition,
         Note_4 as Note,
         StateDiagram,
         Model_25 as Model
@@ -15174,13 +15457,19 @@ declare namespace ui_testing {
 const unhonored_2: (styles: Rules.Resolved, type: string, draws: ReadonlyArray<keyof Style>, own: ReadonlyArray<readonly [rule: Rule, at: string]>, scoped?: ReadonlyArray<Rule>, marks?: ReadonlyArray<Scene_2.Mark>) => Array<Problem_2.Problem>;
 
 // @public
+const unionContinuityLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
 const uniqueId: (ids: Set<string>, raw: string) => string;
 
 // @public
 const uniqueStrings: SchemaAST.Filter<readonly string[]>;
 
 // @public
-type Unit = "millisecond" | "second" | "minute" | "hour" | "day" | "week" | "month" | "year";
+type Unit = "px" | "rad" | "opacity" | "scale" | "oklab";
+
+// @public
+type Unit_2 = "millisecond" | "second" | "minute" | "hour" | "day" | "week" | "month" | "year";
 
 // @public
 const unitPath: (d: string) => ReadonlyArray<SubPath>;
@@ -16543,14 +16832,14 @@ interface ViewAdapter {
 
 declare namespace Viewport {
     export {
-        TypeId_3 as TypeId,
+        TypeId_9 as TypeId,
         Margins,
         FitMode,
         Viewport_3 as Viewport,
         ViewportOptions,
         isViewport,
         Schema_3 as Schema,
-        make_5 as make,
+        make_11 as make,
         vertical,
         landscape,
         square,
@@ -16558,14 +16847,14 @@ declare namespace Viewport {
         og,
         withFit,
         withSafe,
-        withBackdrop,
+        withBackdrop_2 as withBackdrop,
         safeBox
     }
 }
 
 // @public
 interface Viewport_3 {
-    readonly [TypeId_3]: TypeId_3;
+    readonly [TypeId_9]: TypeId_9;
     readonly backdrop?: string | undefined;
     readonly fit?: FitMode | undefined;
     readonly height: number;
@@ -16575,14 +16864,14 @@ interface Viewport_3 {
 
 declare namespace Viewport_4 {
     export {
-        TypeId_3 as TypeId,
+        TypeId_9 as TypeId,
         Margins,
         FitMode,
         Viewport_3 as Viewport,
         ViewportOptions,
         isViewport,
         Schema_3 as Schema,
-        make_5 as make,
+        make_11 as make,
         vertical,
         landscape,
         square,
@@ -16590,7 +16879,7 @@ declare namespace Viewport_4 {
         og,
         withFit,
         withSafe,
-        withBackdrop,
+        withBackdrop_2 as withBackdrop,
         safeBox
     }
 }
@@ -16612,7 +16901,7 @@ declare namespace Visual {
         PreparedTypeId,
         RefTypeId,
         RelationTypeId,
-        TypeId_8 as TypeId,
+        TypeId_4 as TypeId,
         AlignAxis,
         AlignOptions,
         AnchorExpr,
@@ -16686,100 +16975,7 @@ declare namespace Visual {
         withId,
         withOpacity,
         withPose,
-        withBackdrop_2 as withBackdrop,
-        withOverlay,
-        withRelations,
-        BesideOptions,
-        beside,
-        prepare,
-        evaluate,
-        compile,
-        CompileSyncOptions,
-        compileSync,
-        envelope
-    }
-}
-
-declare namespace Visual_2 {
-    export {
-        PreparedTypeId,
-        RefTypeId,
-        RelationTypeId,
-        TypeId_8 as TypeId,
-        AlignAxis,
-        AlignOptions,
-        AnchorExpr,
-        AnchorRef,
-        BoxAnchor,
-        BoxConstraints,
-        CalloutOptions,
-        CanvasOptions,
-        CircleOptions,
-        Claim,
-        CombineMode,
-        CompileOptions,
-        ConnectOptions,
-        CustomLayoutOptions,
-        Dimension,
-        DistributeOptions,
-        EllipseOptions,
-        EvaluateOptions,
-        FacetOptions,
-        GridOptions,
-        IconOptions,
-        ImageOptions,
-        LayoutResult,
-        LineOptions,
-        MarksOptions,
-        Mode,
-        Padding,
-        PreparedVisual,
-        RectOptions,
-        Ref_2 as Ref,
-        Relation,
-        ShapePaintOptions,
-        StackOptions,
-        SurroundOptions,
-        TextOptions,
-        Visual_3 as Visual,
-        isVisual,
-        isRef,
-        isPreparedVisual,
-        empty_3 as empty,
-        ref_2 as ref,
-        rect,
-        circle,
-        ellipse,
-        line,
-        path,
-        polygon,
-        text,
-        image,
-        icon,
-        fromScene,
-        marks,
-        row,
-        column,
-        grid_2 as grid,
-        zStack,
-        canvas,
-        facet,
-        connect,
-        callout,
-        align,
-        distribute_2 as distribute,
-        surround_2 as surround,
-        Anchor,
-        customLayout,
-        bind,
-        qualify,
-        localize,
-        pad,
-        place_3 as place,
-        withId,
-        withOpacity,
-        withPose,
-        withBackdrop_2 as withBackdrop,
+        withBackdrop,
         withOverlay,
         withRelations,
         BesideOptions,
@@ -16796,9 +16992,102 @@ declare namespace Visual_2 {
 // @public
 interface Visual_3<out M extends Mode = Mode> extends Pipeable.Pipeable, Inspectable.Inspectable {
     // (undocumented)
-    readonly [TypeId_8]: TypeId_8;
+    readonly [TypeId_4]: TypeId_4;
     readonly _mode: M;
     readonly _tag: string;
+}
+
+declare namespace Visual_4 {
+    export {
+        PreparedTypeId,
+        RefTypeId,
+        RelationTypeId,
+        TypeId_4 as TypeId,
+        AlignAxis,
+        AlignOptions,
+        AnchorExpr,
+        AnchorRef,
+        BoxAnchor,
+        BoxConstraints,
+        CalloutOptions,
+        CanvasOptions,
+        CircleOptions,
+        Claim,
+        CombineMode,
+        CompileOptions,
+        ConnectOptions,
+        CustomLayoutOptions,
+        Dimension,
+        DistributeOptions,
+        EllipseOptions,
+        EvaluateOptions,
+        FacetOptions,
+        GridOptions,
+        IconOptions,
+        ImageOptions,
+        LayoutResult,
+        LineOptions,
+        MarksOptions,
+        Mode,
+        Padding,
+        PreparedVisual,
+        RectOptions,
+        Ref_2 as Ref,
+        Relation,
+        ShapePaintOptions,
+        StackOptions,
+        SurroundOptions,
+        TextOptions,
+        Visual_3 as Visual,
+        isVisual,
+        isRef,
+        isPreparedVisual,
+        empty_3 as empty,
+        ref_2 as ref,
+        rect,
+        circle,
+        ellipse,
+        line,
+        path,
+        polygon,
+        text,
+        image,
+        icon,
+        fromScene,
+        marks,
+        row,
+        column,
+        grid_2 as grid,
+        zStack,
+        canvas,
+        facet,
+        connect,
+        callout,
+        align,
+        distribute_2 as distribute,
+        surround_2 as surround,
+        Anchor,
+        customLayout,
+        bind,
+        qualify,
+        localize,
+        pad,
+        place_3 as place,
+        withId,
+        withOpacity,
+        withPose,
+        withBackdrop,
+        withOverlay,
+        withRelations,
+        BesideOptions,
+        beside,
+        prepare,
+        evaluate,
+        compile,
+        CompileSyncOptions,
+        compileSync,
+        envelope
+    }
 }
 
 // @public
@@ -16903,20 +17192,20 @@ const widthOf_2: {
 
 // @public
 const withBackdrop: {
-    (backdrop: string): (self: Viewport_3) => Viewport_3;
-    (self: Viewport_3, backdrop: string): Viewport_3;
-};
-
-// @public
-const withBackdrop_2: {
     (backdrop: Visual_3<"sync">): <M extends Mode>(self: Visual_3<M>) => Visual_3<M>;
     <M extends Mode>(self: Visual_3<M>, backdrop: Visual_3<"sync">): Visual_3<M>;
 };
 
+// @public
+const withBackdrop_2: {
+    (backdrop: string): (self: Viewport_3) => Viewport_3;
+    (self: Viewport_3, backdrop: string): Viewport_3;
+};
+
 // @public (undocumented)
 const withBranchTransition: {
-    (options: Motion_3.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, options: Motion_3.TransitionOptions): Spec<M>;
+    (options: Transition_2.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
+    <M>(self: Spec<M>, options: Transition_2.TransitionOptions): Spec<M>;
 };
 
 // @public
@@ -16924,8 +17213,8 @@ const withChaining: <M>(self: Spec<M>) => Spec<M>;
 
 // @public
 const withDropTransition: {
-    (options: Motion_3.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, options: Motion_3.TransitionOptions): Spec<M>;
+    (options: Transition_2.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
+    <M>(self: Spec<M>, options: Transition_2.TransitionOptions): Spec<M>;
 };
 
 // @public

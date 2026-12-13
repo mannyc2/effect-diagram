@@ -12,6 +12,8 @@ dist/Cli.d.ts
 dist/Cli.js
 dist/Color.d.ts
 dist/Color.js
+dist/Curve.d.ts
+dist/Curve.js
 dist/Data.d.ts
 dist/Data.js
 dist/Diagram.d.ts
@@ -50,6 +52,8 @@ dist/Mermaid.d.ts
 dist/Mermaid.js
 dist/Mix.d.ts
 dist/Mix.js
+dist/Morph.d.ts
+dist/Morph.js
 dist/Motion.d.ts
 dist/Motion.js
 dist/Move.d.ts
@@ -74,6 +78,8 @@ dist/ScriptTesting.d.ts
 dist/ScriptTesting.js
 dist/Solver.d.ts
 dist/Solver.js
+dist/Spring.d.ts
+dist/Spring.js
 dist/Stage.d.ts
 dist/Stage.js
 dist/Svg.d.ts
@@ -84,6 +90,8 @@ dist/Time.d.ts
 dist/Time.js
 dist/Track.d.ts
 dist/Track.js
+dist/Transition.d.ts
+dist/Transition.js
 dist/Types.d.ts
 dist/Types.js
 dist/Units.d.ts

@@ -15,9 +15,9 @@
  *
  * Hit-testing is code (`hit`, a grid index built once per scene), never invisible bands in the SVG.
  *
- * Geometry for whatever moves over a drawing: placements map a drawing into a page and back, a page the library
- * does not draw arrives as boxes and becomes a scene, outlines are measured by arc length and trimmed, and marks
- * deform after layout without a new layout.
+ * Geometry for whatever moves over a drawing: placements (`Camera.Placement`, `Camera.toSpace`) map a drawing into a
+ * page and back, a page the library does not draw arrives as boxes and becomes a scene, outlines are measured by arc
+ * length and trimmed, and marks deform after layout without a new layout.
  *
  * @since 1.0.0
  */
@@ -84,7 +84,6 @@ export type {
   Paint,
   Path,
   PatternKind,
-  Placement,
   Point,
   Pose,
   Rect,
@@ -308,23 +307,6 @@ export const polyline: (points: ReadonlyArray<Point>) => Outline = Outlines.poly
  * `(x, y)`, written as the cubic it is, its handles at the thirds. Plain.
  */
 export const lineTo: (points: Array<number>, x: number, y: number) => void = Outlines.line
-
-/** The placement of a drawing that sits at `inner` inside a drawing that sits at `outer` (R-CHAR-03). */
-export const compose: (outer: Placement, inner: Placement) => Placement = Outlines.compose
-
-/** A drawing's point, or outline (R-CHAR-17), in the space a placement maps it into (R-CHAR-03). */
-export const toSpace: {
-  (point: Point): (placement: Placement) => Point
-  (outline: Outline): (placement: Placement) => Outline
-  (placement: Placement, point: Point): Point
-  (placement: Placement, outline: Outline): Outline
-} = /*#__PURE__*/ dual(2, Outlines.toSpace)
-
-/** A point of the placed space back in the drawing's coordinates: where the reader tapped (R-CHAR-03). */
-export const fromSpace: {
-  (point: Point): (placement: Placement) => Point
-  (placement: Placement, point: Point): Point
-} = /*#__PURE__*/ dual(2, Outlines.fromSpace)
 
 /**
  * A page's boxes as a scene (R-CHAR-04), in viewport or document coordinates: each box a `Rect` whose id and part

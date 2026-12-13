@@ -67,7 +67,7 @@ const jsonOf = /*#__PURE__*/ Effect.fnUntraced(function*(text: string, numArray:
 })
 
 /** A `--look` value: a look override, whose fields it doesn't know fail it. */
-const decodeLook = /*#__PURE__*/ Schema.decodeUnknownEffect(Look.override, { onExcessProperty: "error" })
+const decodeLook = /*#__PURE__*/ Schema.decodeUnknownEffect(Look.OverrideSchema, { onExcessProperty: "error" })
 
 /** An optional flag's value as text, when given. */
 export const some = (value: unknown): string | undefined =>

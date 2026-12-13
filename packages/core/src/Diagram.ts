@@ -90,7 +90,7 @@ export { prefixes, scenes } from "./internal/run/streams.ts"
 export const fields = {
   title: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   description: /*#__PURE__*/ Schema.optionalKey(Schema.String),
-  look: /*#__PURE__*/ Schema.optionalKey(Look.override),
+  look: /*#__PURE__*/ Schema.optionalKey(Look.OverrideSchema),
   layout: /*#__PURE__*/ Schema.optionalKey(Layout.Settings)
 }
 

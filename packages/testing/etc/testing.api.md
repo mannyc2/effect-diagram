@@ -53,6 +53,9 @@ const cacheSound: (options?: VisualLawOptions) => Effect.Effect<LawResult, never
 const cameraText: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+type CheckOptions = Pick<LawOptions, "runs" | "seed" | "replay">;
+
+// @public
 const codecWrapping: <M>(codec: Mermaid.Codec<M>) => Effect.Effect<LawResult>;
 
 // @public
@@ -144,6 +147,9 @@ const geometry: (scene: Scene.Scene, part: string, expect: {
 // @public
 const groupsCompose: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
+// @public
+const inGamut: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
 // @public (undocumented)
 type Key = Extract<Board.Input, {
     readonly _tag: "Key";
@@ -220,6 +226,12 @@ const make_3: <M, E>(diagram: Diagram.Diagram<M, E>) => (session: TestSession_2<
 }) => Effect.Effect<TestAgent, never, Scope.Scope | Agent.Refs | Rpc.ToHandler<Agent.Verbs>>;
 
 // @public
+const mixContinuous: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
+const mixOklabAgrees: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
 const nearStill: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
@@ -238,6 +250,9 @@ const pipeableAndDualParityLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M)
 const prepareDeterminism: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const projectUnprojectRoundTripLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
 interface Provider<I, E = never, R = never> {
     // (undocumented)
     readonly layer: Layer.Layer<I, E, R>;
@@ -253,6 +268,19 @@ const reducedCuts: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) 
 
 // @public
 const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions) => Effect.Effect<LawResult>;
+
+declare namespace SceneLaws {
+    export {
+        groupsCompose,
+        CheckOptions,
+        zoomAnchorLaw,
+        projectUnprojectRoundTripLaw,
+        mixContinuous,
+        mixOklabAgrees,
+        inGamut,
+        viewportSchemaRoundTrip
+    }
+}
 
 // @public
 const snapshot: (scene: Scene.Scene) => string;
@@ -287,6 +315,7 @@ declare namespace testing {
         paintOnly,
         groupsCompose,
         VisualLaws,
+        SceneLaws,
         cameraText,
         reducedCuts,
         TestMotion,
@@ -368,6 +397,9 @@ const TestTextMetrics: {
 const typeIdGuardLaw: () => LawResult;
 
 // @public
+const viewportSchemaRoundTrip: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
 type VisualLawOptions = Pick<LawOptions, "runs" | "seed" | "replay" | "look">;
 
 declare namespace VisualLaws {
@@ -403,6 +435,9 @@ interface WrappingOptions<V, A> {
 
 // @public
 const wraps: <V>() => ReadonlyArray<Wrap<V>>;
+
+// @public
+const zoomAnchorLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // (No @packageDocumentation comment for this package)
 

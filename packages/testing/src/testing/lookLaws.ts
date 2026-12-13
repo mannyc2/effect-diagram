@@ -107,7 +107,7 @@ const unrepainted = (a: Scene.Scene, b: Scene.Scene): Option.Option<string> => {
 
 /**
  * Colours move nothing, and defs only paint. The type's guide example and the models `arbitrary` draws are each drawn
- * in the look (`LawOptions.look`, else `standard`), and in it with an override `Look.override`'s Schema draws:
+ * in the look (`LawOptions.look`, else `standard`), and in it with an override `Look.OverrideSchema`'s Schema draws:
  *
  * - its palettes but their dashes are drawn the same but for paint: the same marks in the same places and shapes, the
  *   same size, fit, points, groups and camera, and the same parts. A type reads the palette as it draws (a rim where a
@@ -125,7 +125,7 @@ export const paintOnly = <M, E>(
   return overModelsWith(
     "paintOnly",
     diagram,
-    Arbitrary.map(Arbitrary.schema(Look.override), (o) => ({ colours: coloursOf(o), defs: o.defs })),
+    Arbitrary.map(Arbitrary.schema(Look.OverrideSchema), (o) => ({ colours: coloursOf(o), defs: o.defs })),
     {
       colours: { light: { accent: "#b4232c", text: "#141414" }, dark: { accent: "#ff8a5b", canvas: "#0b0b0b" } },
       defs: {

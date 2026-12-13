@@ -6,6 +6,8 @@ dist/Assets.d.ts
 dist/Assets.js
 dist/Board.d.ts
 dist/Board.js
+dist/Camera.d.ts
+dist/Camera.js
 dist/Cli.d.ts
 dist/Cli.js
 dist/Color.d.ts
@@ -26,8 +28,6 @@ dist/Fit.d.ts
 dist/Fit.js
 dist/FontFiles.d.ts
 dist/FontFiles.js
-dist/Frame.d.ts
-dist/Frame.js
 dist/Frames.d.ts
 dist/Frames.js
 dist/Grammar.d.ts
@@ -90,6 +90,8 @@ dist/Units.d.ts
 dist/Units.js
 dist/View.d.ts
 dist/View.js
+dist/Viewport.d.ts
+dist/Viewport.js
 dist/Visual.d.ts
 dist/Visual.js
 dist/fonts/geist.d.ts

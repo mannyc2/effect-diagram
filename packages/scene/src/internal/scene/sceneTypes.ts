@@ -360,9 +360,13 @@ export interface Box {
  * clockwise about that origin. A drawing inside a drawing composes placements; a view's pan and zoom is one more.
  */
 export interface Placement {
+  /** Where the drawing's origin lands, across. */
   readonly x: number
+  /** Where the drawing's origin lands, down. */
   readonly y: number
+  /** How much bigger it is drawn there (1 as it is). */
   readonly scale: number
+  /** Its clockwise turn about its origin, in degrees. */
   readonly rotate: number
 }
 

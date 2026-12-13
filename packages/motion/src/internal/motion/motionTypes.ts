@@ -1,16 +1,16 @@
 /** The motion types `Motion` shares with its implementation (`./*.ts` here); `Motion` re-exports them. */
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Frame from "@effect-diagram/scene/Frame"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Effect from "effect/Effect"
 import type * as Stream from "effect/Stream"
 
 /** How marks pair across two scenes; `near` pairs what is left by nearest position (R-CHAR-18). */
 export type Match = "id" | "part" | "key" | "row" | "near"
 
-/** How a value moves from where it was to where it goes (`Look.Curve`): a name, a Bezier, a spring or steps. */
-export type Curve = Look.Curve
+/** How a value moves from where it was to where it goes (`Look.CurveSpec`): a name, a Bezier, a spring or steps. */
+export type Curve = Look.CurveSpec
 
 /** How a target enters or leaves (`Look.Preset`): a preset's name, or a pose to enter from. */
 export type Preset = Look.Preset
@@ -190,7 +190,7 @@ export interface Timeline {
   readonly duration: number
   readonly steps: ReadonlyArray<Step>
   /** The fixed frame every scene takes, when the timeline was given one. */
-  readonly frame?: Frame.Frame | undefined
+  readonly frame?: Viewport.Viewport | undefined
   /** The scene at `time` in ms, with overlays drawn on top. Plain; seekable. */
   readonly at: (time: number) => Scene.Scene
 }
@@ -203,7 +203,7 @@ export interface TimelineOptions {
    * A fixed frame: every scene takes its size, a shown scene of another size takes it by the frame's fit, and a
    * camera frames what it names into the frame's safe box.
    */
-  readonly frame?: Frame.Frame | undefined
+  readonly frame?: Viewport.Viewport | undefined
   /** Presets by name, over the built-in ones. */
   readonly presets?: Readonly<Record<string, Look.PosePreset>> | undefined
   /** The preset a reveal or a hide takes when it names none: `draw` unless given (pass a look's `motion.reveal`). */

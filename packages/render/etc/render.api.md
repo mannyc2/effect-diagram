@@ -7,7 +7,6 @@
 import * as Context from 'effect/Context';
 import * as Effect from 'effect/Effect';
 import * as FileSystem_2 from 'effect/FileSystem';
-import type * as Frame from '@effect-diagram/scene/Frame';
 import * as Layer from 'effect/Layer';
 import type * as Look from '@effect-diagram/scene/Look';
 import * as Path from 'effect/Path';
@@ -16,6 +15,7 @@ import * as Schema from 'effect/Schema';
 import type * as Scope from 'effect/Scope';
 import * as Stream from 'effect/Stream';
 import * as Text_2 from '@effect-diagram/text/Text';
+import type * as Viewport from '@effect-diagram/scene/Viewport';
 import { YieldableError } from 'effect/Cause';
 
 // @public (undocumented)
@@ -287,7 +287,7 @@ interface Seekable {
     // (undocumented)
     readonly duration: number;
     // (undocumented)
-    readonly frame?: Frame.Frame | undefined;
+    readonly frame?: Viewport.Viewport | undefined;
 }
 
 // @public

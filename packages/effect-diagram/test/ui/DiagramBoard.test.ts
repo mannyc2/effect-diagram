@@ -5,6 +5,7 @@
  */
 import { assert, describe, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
+import * as Camera from "effect-diagram/Camera"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
@@ -203,7 +204,7 @@ describe("DiagramBoard's view, in Scenes", () => {
       // zoom.
       const card = middleOf(scene, "cards/docs")
       const [down, move] = [{ x: card.x + 20, y: card.y + 10 }, { x: card.x + 60, y: card.y + 10 }]
-      const unzoomed = (at: Scene.Point) => Scene.fromSpace({ x: 20, y: 10, scale: 1, rotate: 0 }, at)
+      const unzoomed = (at: Scene.Point) => Camera.fromSpace({ x: 20, y: 10, scale: 1, rotate: 0 }, at)
       s.mounted(TrackZoomGestures, Gesture.Down({ ...down, pointer: 2 }))
       s.expectExact(SendPointer.make({ phase: "Down", ...unzoomed(down), pointer: 2 })).resolve(
         SendPointer,

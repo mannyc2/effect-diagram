@@ -1,9 +1,10 @@
 /**
  * A page with tours laid out from its blocks, for the character's tests and the frame bench (src/character/pages.ts
  * lists what each page offers): a column of boxes from the top, each drawing at its natural size with its parts where
- * it draws them (`Scene.toSpace`). Not the browser's layout, but the same kind of data, so every tour plays on known
+ * it draws them (`Camera.toSpace`). Not the browser's layout, but the same kind of data, so every tour plays on known
  * geometry.
  */
+import * as Camera from "effect-diagram/Camera"
 import * as Scene from "effect-diagram/Scene"
 import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
@@ -32,7 +33,7 @@ export const sceneIn = (d: Drawing): Scene.Scene =>
 
 /**
  * A page laid out from its blocks: a column of boxes from the top, each drawing at its natural size with its parts
- * where it draws them (`Scene.toSpace`). Not the browser's layout, but the same kind of data, for tests and stills.
+ * where it draws them (`Camera.toSpace`). Not the browser's layout, but the same kind of data, for tests and stills.
  */
 export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Read => {
   const parts: Record<string, Stage.Shape> = {}
@@ -55,7 +56,7 @@ export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Read => 
       const bounds = Scene.bounds(ms)
       const placed = shape === undefined
         ? undefined
-        : Scene.toSpace({ x: COLUMN.x, y: top, scale: 1, rotate: 0 }, shape)
+        : Camera.toSpace({ x: COLUMN.x, y: top, scale: 1, rotate: 0 }, shape)
       parts[`${b.id}#${p.part}`] = {
         box: { x: bounds.x + COLUMN.x, y: bounds.y + top, width: bounds.width, height: bounds.height },
         ...(placed === undefined ? {} : { outline: placed.points, closed: placed.closed })

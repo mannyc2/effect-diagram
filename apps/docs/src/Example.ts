@@ -117,7 +117,7 @@ export const Body = Schema.Struct({
   ),
   /** The problem codes the example means to show; reading and drawing must raise exactly these. Default none. */
   problems: Schema.optionalKey(Schema.Array(Schema.String)),
-  /** A look over the standard one, as `Look.override` reads it (the CLI's `--look`): every drawing of it uses it. */
+  /** A look over the standard one, as `Look.OverrideSchema` reads it (the CLI's `--look`): every drawing of it uses it. */
   look: Schema.optionalKey(Schema.Unknown),
   /**
    * The code that uses what the example is about (a morph, the CLI, an agent's session): a file under

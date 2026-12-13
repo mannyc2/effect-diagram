@@ -6,6 +6,7 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Svg from "@effect-diagram/render/Svg"
+import * as Camera from "@effect-diagram/scene/Camera"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -69,7 +70,7 @@ const messageOf = (scene: Scene.Scene, z: Zoom) =>
         x,
         y,
         pointer,
-        part: pressedAt(scene, Scene.fromSpace({ ...z, rotate: 0 }, { x, y }))
+        part: pressedAt(scene, Camera.fromSpace({ ...z, rotate: 0 }, { x, y }))
       }),
     Move: ({ x, y, pointer }) => DiagramBoardMessage.MovedPointer({ x, y, pointer }),
     Up: ({ x, y, pointer }) => DiagramBoardMessage.ReleasedPointer({ x, y, pointer }),

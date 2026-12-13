@@ -64,7 +64,7 @@ export const prepareWith = (diagram: Diagram.Any, text: string): Prepared => {
   return { diagram, model, checked: salvaged.model, found: salvaged.problems }
 }
 
-const decodeLook = Schema.decodeUnknownResult(Look.override)
+const decodeLook = Schema.decodeUnknownResult(Look.OverrideSchema)
 
 /**
  * An example read and salvaged as its sheet draws it: its own type's JSON (`custom`), else its text as `prepare`

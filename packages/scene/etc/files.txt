@@ -1,9 +1,9 @@
 LICENSE
 README.md
+dist/Camera.d.ts
+dist/Camera.js
 dist/Color.d.ts
 dist/Color.js
-dist/Frame.d.ts
-dist/Frame.js
 dist/Look.d.ts
 dist/Look.js
 dist/Scene.d.ts
@@ -12,6 +12,8 @@ dist/Solver.d.ts
 dist/Solver.js
 dist/Units.d.ts
 dist/Units.js
+dist/Viewport.d.ts
+dist/Viewport.js
 dist/Visual.d.ts
 dist/Visual.js
 dist/internal/look/audit.d.ts
@@ -30,6 +32,8 @@ dist/internal/look/presets.d.ts
 dist/internal/look/presets.js
 dist/internal/look/style.d.ts
 dist/internal/look/style.js
+dist/internal/scene/color.d.ts
+dist/internal/scene/color.js
 dist/internal/scene/defs.d.ts
 dist/internal/scene/defs.js
 dist/internal/scene/hit.d.ts

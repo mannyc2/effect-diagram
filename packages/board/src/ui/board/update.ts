@@ -3,7 +3,7 @@
  * (`Board.input`, `Board.resize`) in order, and a copy runs the page's `copy`. It reads only the Model, the props and
  * the message: what the session says arrives in `ChangedBoard`, and a press names the part it hit.
  */
-import * as Scene from "@effect-diagram/scene/Scene"
+import * as Camera from "@effect-diagram/scene/Camera"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import { Command, Component } from "effect/ui"
@@ -86,7 +86,7 @@ const pointed = (
 ): Next => {
   const by = $.props.zoom?.zoomed
   const size = $.model.size
-  const at = Scene.fromSpace({ ...$.model.zoom, rotate: 0 }, { x, y })
+  const at = Camera.fromSpace({ ...$.model.zoom, rotate: 0 }, { x, y })
   const run = $.run(commandsOf($.props.board).SendPointer.make({ phase, x: at.x, y: at.y, pointer }))
   const pan = $.model.pan
   if (phase === "Down" && pan === undefined && by !== undefined && size !== undefined && part === undefined) {

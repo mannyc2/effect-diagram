@@ -89,7 +89,7 @@ export const FilmScroll = /*#__PURE__*/ Schema.Struct({
     /*#__PURE__*/ Schema.Struct({
       base: /*#__PURE__*/ field(ms, "The least a scroll takes, in ms"),
       speed: /*#__PURE__*/ field(positive, "How fast it goes, in px a second"),
-      curve: /*#__PURE__*/ field(Look.Curve, "The curve it moves along")
+      curve: /*#__PURE__*/ field(Look.CurveSpecSchema, "The curve it moves along")
     }),
     "How long a scroll takes"
   )
@@ -100,7 +100,7 @@ const Pace = /*#__PURE__*/ Schema.Struct({
   base: /*#__PURE__*/ field(ms, "The least a move takes, in ms"),
   pan: /*#__PURE__*/ field(positive, "How fast it pans, in frame widths a second"),
   zoom: /*#__PURE__*/ field(positive, "How fast it zooms, in doublings a second"),
-  curve: /*#__PURE__*/ field(Look.Curve, "The curve it moves along")
+  curve: /*#__PURE__*/ field(Look.CurveSpecSchema, "The curve it moves along")
 })
 
 const Shake = /*#__PURE__*/ Schema.Struct({

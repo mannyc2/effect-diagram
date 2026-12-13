@@ -4,6 +4,7 @@
  * The two forms give the same result, with and without the optional arguments.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Frames from "effect-diagram/Frames"
@@ -43,7 +44,7 @@ const drawn = Effect.map(Diagram.draw(Flowchart, model, { width: 640 }), ({ scen
   const transition = Motion.between(scene, Scene.translate(scene, { x: 40, y: 0 }))
   return { scene, mark, at, edge, timeline, transition }
 }).pipe(Effect.provide(Testing.fixedText()))
-const placement: Scene.Placement = { x: 10, y: 20, scale: 2, rotate: 30 }
+const placement: Camera.Placement = { x: 10, y: 20, scale: 2, rotate: 30 }
 /** A run that counts to `n`, one unit per count; its best output so far is the count. */
 const count = (n: number): Kernel.Run<number> =>
   Kernel.make({
@@ -72,9 +73,9 @@ describe("dual", () => {
       expect(pipe(mark, Scene.outline(8))).toStrictEqual(Scene.outline(mark, 8))
       expect(pipe(edge, Scene.pointAt({ share: 0.3 }))).toStrictEqual(Scene.pointAt(edge, { share: 0.3 }))
       expect(pipe(edge, Scene.trim(0.2, 0.6))).toStrictEqual(Scene.trim(edge, 0.2, 0.6))
-      expect(pipe(placement, Scene.toSpace(at))).toStrictEqual(Scene.toSpace(placement, at))
-      expect(pipe(placement, Scene.toSpace(edge))).toStrictEqual(Scene.toSpace(placement, edge))
-      expect(pipe(placement, Scene.fromSpace(at))).toStrictEqual(Scene.fromSpace(placement, at))
+      expect(pipe(placement, Camera.toSpace(at))).toStrictEqual(Camera.toSpace(placement, at))
+      expect(pipe(placement, Camera.toSpace(edge))).toStrictEqual(Camera.toSpace(placement, edge))
+      expect(pipe(placement, Camera.fromSpace(at))).toStrictEqual(Camera.fromSpace(placement, at))
       expect(pipe(scene, Scene.frame(["a", "b"]))).toStrictEqual(Scene.frame(scene, ["a", "b"]))
       expect(pipe(scene, Scene.frame(["a"], 12))).toStrictEqual(Scene.frame(scene, ["a"], 12))
       const by: Scene.Deform = { origin: at, angle: 10, scale: 1.2, keep: 0 }

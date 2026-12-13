@@ -30,13 +30,13 @@ import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Assets from "../packages/effect-diagram/src/Assets.ts"
-import * as Frame from "../packages/effect-diagram/src/Frame.ts"
 import * as Frames from "../packages/effect-diagram/src/Frames.ts"
 import * as Look from "../packages/effect-diagram/src/Look.ts"
 import * as Motion from "../packages/effect-diagram/src/Motion.ts"
 import * as Png from "../packages/effect-diagram/src/Png.ts"
 import * as Scene from "../packages/effect-diagram/src/Scene.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
+import * as Viewport from "../packages/effect-diagram/src/Viewport.ts"
 import { flag, home } from "./lib/cli.ts"
 import * as Host from "./lib/host.ts"
 
@@ -156,11 +156,10 @@ const world: Scene.Scene = Scene.repaint(
   Look.standard
 )
 
-const frame: Frame.Frame = {
-  ...Frame.reel,
-  background: "transparent",
+const frame: Viewport.Viewport = Viewport.vertical({
+  backdrop: "transparent",
   safe: { top: 220, bottom: 380, left: 64, right: 140 }
-}
+})
 export const timeline = Motion.timeline([
   { _tag: "Show", scene: world },
   { _tag: "Camera", frame: ["p0"], duration: 0, padding: 120 },

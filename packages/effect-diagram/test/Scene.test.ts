@@ -1,5 +1,6 @@
 /** Scene: hit-testing to the drawn curve, distances, outlines, arc length, placements, page boxes, parts, deform, lint. */
 import { describe, expect, it } from "@effect/vitest"
+import * as Camera from "effect-diagram/Camera"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
@@ -95,19 +96,19 @@ describe("outlines and arc length", () => {
 
 describe("placements", () => {
   it("maps into a space and back, and composes", () => {
-    const outer: Scene.Placement = { x: 10, y: 20, scale: 2, rotate: 90 }
-    const inner: Scene.Placement = { x: 5, y: 0, scale: 1, rotate: 0 }
-    const p = Scene.toSpace(outer, { x: 1, y: 0 })
+    const outer: Camera.Placement = { x: 10, y: 20, scale: 2, rotate: 90 }
+    const inner: Camera.Placement = { x: 5, y: 0, scale: 1, rotate: 0 }
+    const p = Camera.toSpace(outer, { x: 1, y: 0 })
     expect(p.x).toBeCloseTo(10)
     expect(p.y).toBeCloseTo(22)
-    const back = Scene.fromSpace(outer, p)
+    const back = Camera.fromSpace(outer, p)
     expect(back.x).toBeCloseTo(1)
     expect(back.y).toBeCloseTo(0)
-    const both = Scene.toSpace(Scene.compose(outer, inner), { x: 1, y: 0 })
-    const step = Scene.toSpace(outer, Scene.toSpace(inner, { x: 1, y: 0 }))
+    const both = Camera.toSpace(Camera.compose(outer, inner), { x: 1, y: 0 })
+    const step = Camera.toSpace(outer, Camera.toSpace(inner, { x: 1, y: 0 }))
     expect(both.x).toBeCloseTo(step.x)
     expect(both.y).toBeCloseTo(step.y)
-    expect(Scene.toSpace(outer, line("e", 0, 0, 1, 0).outline).points.length).toBe(8)
+    expect(Camera.toSpace(outer, line("e", 0, 0, 1, 0).outline).points.length).toBe(8)
   })
 })
 
@@ -325,7 +326,7 @@ describe("scene geometry & security regressions", () => {
     expect(Array.some(Scene.lint(Scene.overlay(Scene.empty(100, 100), [bad])), (p) => p.code === "wrong-value")).toBe(
       true
     )
-    expect(Scene.fromSpace({ x: 10, y: 20, scale: 0, rotate: 0 }, { x: 5, y: 5 })).toEqual({ x: 0, y: 0 })
+    expect(Camera.fromSpace({ x: 10, y: 20, scale: 0, rotate: 0 }, { x: 5, y: 5 })).toEqual({ x: 0, y: 0 })
     const baseDeform = { origin: { x: 0, y: 0 }, angle: 0, keep: 0 }
     expect(Scene.deform(scene, ["a"], { ...baseDeform, scale: 0 })).toBe(scene)
     expect(Scene.deform(scene, ["a"], { ...baseDeform, scale: 1, skew: 90 })).toBe(scene)

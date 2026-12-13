@@ -41,7 +41,7 @@ does not decode throws when the file loads, naming the example.
 
 Five optional fields serve the feature examples (catalog §B):
 
-- `look`: a look over the standard one, as `Look.override` reads it (the CLI's `--look`); every drawing uses it.
+- `look`: a look over the standard one, as `Look.OverrideSchema` reads it (the CLI's `--look`); every drawing uses it.
 - `code`: `code("<id>.ts")`, a file under `examples/code` that uses what the example is about (a morph, the CLI, an
   agent's session). The sheet shows it whole, and its concern's file in `test/code` runs it (`test/code/concerns.ts`
   says which file holds which ids): add the example's check there.

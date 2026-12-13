@@ -24,15 +24,15 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./Camera": {
+      "@effect-diagram/source": "./src/Camera.ts",
+      "types": "./dist/Camera.d.ts",
+      "default": "./dist/Camera.js"
+    },
     "./Color": {
       "@effect-diagram/source": "./src/Color.ts",
       "types": "./dist/Color.d.ts",
       "default": "./dist/Color.js"
-    },
-    "./Frame": {
-      "@effect-diagram/source": "./src/Frame.ts",
-      "types": "./dist/Frame.d.ts",
-      "default": "./dist/Frame.js"
     },
     "./Look": {
       "@effect-diagram/source": "./src/Look.ts",
@@ -53,6 +53,11 @@
       "@effect-diagram/source": "./src/Units.ts",
       "types": "./dist/Units.d.ts",
       "default": "./dist/Units.js"
+    },
+    "./Viewport": {
+      "@effect-diagram/source": "./src/Viewport.ts",
+      "types": "./dist/Viewport.d.ts",
+      "default": "./dist/Viewport.js"
     },
     "./Visual": {
       "@effect-diagram/source": "./src/Visual.ts",

@@ -6,6 +6,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
+import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -72,9 +73,9 @@ const fade = (target: string, start?: Motion.Start, duration = 100): Motion.Step
   start
 })
 
-const isCurve = Schema.is(Look.Curve)
-const isPreset = Schema.is(Look.Preset)
-const decodeLook = Schema.decodeEffect(Look.schema)
+const isCurve = Schema.is(Look.CurveSpecSchema)
+const isPreset = Schema.is(Look.PresetSchema)
+const decodeLook = Schema.decodeEffect(Look.Schema)
 
 describe("Motion with character", () => {
   it.effect("curves: names, Beziers, steps, and springs that ring past the target and land on it", () =>
@@ -325,13 +326,13 @@ describe("Motion with character", () => {
   })
 
   it("a fixed frame sizes every scene, one of another size fitted by the frame's fit", () => {
-    const frame = { width: 800, height: 600 }
+    const frame = Viewport.make({ width: 800, height: 600 })
     const tl = Motion.timeline([{ _tag: "Show", scene: base }], { frame })
     expect(tl.frame).toEqual(frame)
     const s = tl.at(0)
     expect([s.width, s.height, s.camera]).toEqual([800, 600, [2, 0, 0, 2, 0, 100]])
     const fitted = (fit: "cover" | "none") =>
-      Motion.timeline([{ _tag: "Show", scene: base }], { frame: { ...frame, fit } })
+      Motion.timeline([{ _tag: "Show", scene: base }], { frame: Viewport.withFit(frame, fit) })
     expect(fitted("cover").at(0).camera).toEqual([3, 0, 0, 3, -200, 0])
     expect(fitted("none").at(0).camera).toEqual([1, 0, 0, 1, 200, 200])
     // A later scene of another size takes the same frame, through the transition too.
@@ -354,10 +355,12 @@ describe("Motion with character", () => {
     expect(shot({ frame: "all", padding: 0, minZoom: 1.5 }).camera).toEqual([1.5, 0, 0, 1.5, -100, -5])
     expect(shot({ frame: ["nothing"] })).toBe(base)
     // Into the safe box, past the margins.
-    const safe = shot({ frame: box, padding: 0 }, { frame: { width: 400, height: 200, safe: { top: 50 } } })
+    const safe = shot({ frame: box, padding: 0 }, {
+      frame: Viewport.make({ width: 400, height: 200, safe: { top: 50 } })
+    })
     expect(safe.camera).toEqual([3, 0, 0, 3, 50, 50])
     // A box is the scene's: through the frame's fit first.
-    const fitted = shot({ frame: box, padding: 0 }, { frame: { width: 800, height: 600 } })
+    const fitted = shot({ frame: box, padding: 0 }, { frame: Viewport.make({ width: 800, height: 600 }) })
     expect([apply(fitted.camera, 0, 0), apply(fitted.camera, 100, 50)]).toEqual([{ x: 0, y: 100 }, { x: 800, y: 500 }])
     // Turned a quarter, the box fits as it lies: its middle on the frame's, every corner inside.
     const turned = shot({ frame: box, padding: 0, rotate: 90 })
@@ -380,7 +383,7 @@ describe("Motion with character", () => {
       groups: [{ id: "hud", space: "viewport" }],
       marks: [...base.marks, { ...label("score", 10, 20), group: "hud" }]
     }
-    const frame = { width: 800, height: 400 }
+    const frame = Viewport.make({ width: 800, height: 400 })
     const tl = Motion.timeline([
       { _tag: "Show", scene: hud },
       { _tag: "Reveal", targets: ["hud"], duration: 100, preset: "pop" },
@@ -421,7 +424,7 @@ describe("Motion with character", () => {
       duration: 100,
       preset: "zoom"
     }], {
-      frame: { width: 400, height: 200, safe: { left: 60 } },
+      frame: Viewport.make({ width: 400, height: 200, safe: { left: 60 } }),
       presets: { zoom: { _tag: "Pose", from: { scale: 3 } } }
     })
     expect(Array.map(Motion.audit(safe), (f) => [f.problem.code, f.start, f.end])).toEqual([[

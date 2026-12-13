@@ -4,6 +4,7 @@
  * and its mittens sit at its side points; and the box stands alone without them.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
@@ -32,7 +33,7 @@ const every = (at: unknown, value: number, sign: number, key = ""): unknown => {
 }
 
 /** Parcel at rest, placed: feet at a point of the stage, scaled and turned about them. */
-const at = (place: Scene.Placement, mittens = true): Parcel.State => ({ ...rest, place, mittens })
+const at = (place: Camera.Placement, mittens = true): Parcel.State => ({ ...rest, place, mittens })
 
 /** The box of the marks a test picks, on the stage: each mark through its group's map. */
 const boxOf = (scene: Scene.Scene, keep: (mark: Scene.Mark) => boolean) => Scene.extent(Scene.filter(scene, keep))

@@ -10,6 +10,7 @@
  *
  * @since 0.1.0
  */
+import * as Camera from "effect-diagram/Camera"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
@@ -81,7 +82,7 @@ export interface Shadow {
 export interface Options {
   readonly build: Body.Build
   readonly numbers: Body.Numbers
-  readonly place: Scene.Placement
+  readonly place: Camera.Placement
   readonly look?: Look | undefined
   readonly shadow?: Shadow | undefined
 }
@@ -95,7 +96,7 @@ const picture = (): Scene.Scene => ({ ...Scene.empty(PICTURE.width, PICTURE.heig
  * @category getters
  * @since 0.1.0
  */
-export const placementOf = (place: Scene.Placement): Scene.Placement =>
+export const placementOf = (place: Camera.Placement): Camera.Placement =>
   Scene.placementOf(picture(), { at: place, by: "feet" })
 
 /** The named points of the model, on the picture. */
@@ -145,14 +146,14 @@ const pictured = (model: Model): Readonly<Record<string, Scene.Point>> => {
 export const points = (
   build: Body.Build,
   numbers: Body.Numbers,
-  place: Scene.Placement
+  place: Camera.Placement
 ): Readonly<Record<string, Scene.Point>> => {
   const where = placementOf(place)
-  return Record.map(pictured(modelOf(build, numbers)), (p) => Scene.toSpace(where, p))
+  return Record.map(pictured(modelOf(build, numbers)), (p) => Camera.toSpace(where, p))
 }
 
 /** The shadow on its surface, as the film drew it: fainter and smaller the higher the feet are over it. */
-const shadowIn = (place: Scene.Placement, surface: number, tones: Paint.Tones): Scene.Mark => {
+const shadowIn = (place: Camera.Placement, surface: number, tones: Paint.Tones): Scene.Mark => {
   const height = Math.max(0, surface - place.y)
   const fade = Math.max(0.25, 1 - height / (260 * place.scale))
   const rx = 78 * place.scale * fade
@@ -177,14 +178,14 @@ const shadowIn = (place: Scene.Placement, surface: number, tones: Paint.Tones): 
  * @category constructors
  * @since 0.1.0
  */
-export const shadow = (place: Scene.Placement, surface: number, look: Look = "house"): Scene.Mark =>
+export const shadow = (place: Camera.Placement, surface: number, look: Look = "house"): Scene.Mark =>
   shadowIn(place, surface, Paint.LOOKS[look])
 
 /** The stage up to the far corner of the placed picture, so a drawing alone shows all of it. */
-const sized = (where: Scene.Placement): Scene.Scene => {
+const sized = (where: Camera.Placement): Scene.Scene => {
   const corners = Array.map(
     [[0, 0], [PICTURE.width, 0], [0, PICTURE.height], [PICTURE.width, PICTURE.height]] as const,
-    ([x, y]) => Scene.toSpace(where, { x, y })
+    ([x, y]) => Camera.toSpace(where, { x, y })
   )
   const far = (pick: (p: Scene.Point) => number) => Math.max(1, ...Array.map(corners, pick))
   return { ...Scene.empty(far((p) => p.x), far((p) => p.y)), type: "parcel", title: "Parcel" }
@@ -209,7 +210,7 @@ export const draw = (options: Options): Scene.Scene => {
     Scene.group({ id: "box", transform }, Paint.box(model, tones)),
     Scene.group({ id: "beam", transform }, Paint.beam(model, tones))
   )
-  return { ...drawn, points: Record.map(pictured(model), (p) => Scene.toSpace(where, p)) }
+  return { ...drawn, points: Record.map(pictured(model), (p) => Camera.toSpace(where, p)) }
 }
 
 /**

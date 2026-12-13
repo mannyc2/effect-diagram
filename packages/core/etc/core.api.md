@@ -4,7 +4,6 @@
 
 ```ts
 
-import { BlendMode } from '@effect-diagram/scene/Scene';
 import * as Context_2 from 'effect/Context';
 import * as Data from '@effect-diagram/doc/Data';
 import { Defs } from '@effect-diagram/scene/Scene';
@@ -27,7 +26,6 @@ import * as Scene from '@effect-diagram/scene/Scene';
 import * as Schema from 'effect/Schema';
 import type * as SchemaAST from 'effect/SchemaAST';
 import * as Script from '@effect-diagram/motion/Script';
-import { Select } from '@effect-diagram/doc/Part';
 import { Settings } from '@effect-diagram/layout/Layout';
 import * as Stage from '@effect-diagram/motion/Stage';
 import * as Stream from 'effect/Stream';
@@ -591,27 +589,7 @@ const graphHead: () => {
         readonly endLine: number;
         readonly endColumn: number;
     }>;
-    rules: {
-        readonly when: Select;
-        readonly set: {
-            readonly fill?: string;
-            readonly stroke?: string;
-            readonly strokeWidth?: number | "border" | "edge" | "emphasis" | "grid";
-            readonly dash?: readonly number[];
-            readonly opacity?: number;
-            readonly shape?: string;
-            readonly head?: string;
-            readonly tail?: string;
-            readonly icon?: string;
-            readonly hidden?: boolean;
-            readonly color?: string;
-            readonly effect?: string | readonly string[];
-            readonly blend?: BlendMode;
-            readonly size?: "body" | "caption" | "heading" | "label" | "title";
-            readonly weight?: 400 | 500 | 600 | 700;
-            readonly font?: "body" | "mono";
-        };
-    }[];
+    rules: Look.Rule[];
 };
 
 // @public
@@ -1560,24 +1538,7 @@ const prepare: (spec: Spec, context: Context) => {
         sections?: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> | undefined;
         figure?: readonly [number, number] | undefined;
         image?: ImageSpec | undefined;
-        s: {
-            readonly fill?: string;
-            readonly stroke?: string;
-            readonly strokeWidth?: number | "border" | "edge" | "emphasis" | "grid";
-            readonly dash?: readonly number[];
-            readonly opacity?: number;
-            readonly shape?: string;
-            readonly head?: string;
-            readonly tail?: string;
-            readonly icon?: string;
-            readonly hidden?: boolean;
-            readonly color?: string;
-            readonly effect?: string | readonly string[];
-            readonly blend?: Scene.BlendMode;
-            readonly size?: "body" | "caption" | "heading" | "label" | "title";
-            readonly weight?: 400 | 500 | 600 | 700;
-            readonly font?: "body" | "mono";
-        };
+        s: Look.Style;
         font: Text_2.Font;
         text: Text_2.Box;
         shape: string;
@@ -1612,24 +1573,7 @@ const prepare: (spec: Spec, context: Context) => {
         fromLabel?: string | undefined;
         toLabel?: string | undefined;
         part: string;
-        s: {
-            readonly fill?: string;
-            readonly stroke?: string;
-            readonly strokeWidth?: number | "border" | "edge" | "emphasis" | "grid";
-            readonly dash?: readonly number[];
-            readonly opacity?: number;
-            readonly shape?: string;
-            readonly head?: string;
-            readonly tail?: string;
-            readonly icon?: string;
-            readonly hidden?: boolean;
-            readonly color?: string;
-            readonly effect?: string | readonly string[];
-            readonly blend?: Scene.BlendMode;
-            readonly size?: "body" | "caption" | "heading" | "label" | "title";
-            readonly weight?: 400 | 500 | 600 | 700;
-            readonly font?: "body" | "mono";
-        };
+        s: Look.Style;
         font: Text_2.Font;
         text: Text_2.Box | undefined;
         fromText: Text_2.Box | undefined;
@@ -1642,24 +1586,7 @@ const prepare: (spec: Spec, context: Context) => {
         label?: string | undefined;
         parent?: string | undefined;
         icon?: string | undefined;
-        s: {
-            readonly fill?: string;
-            readonly stroke?: string;
-            readonly strokeWidth?: number | "border" | "edge" | "emphasis" | "grid";
-            readonly dash?: readonly number[];
-            readonly opacity?: number;
-            readonly shape?: string;
-            readonly head?: string;
-            readonly tail?: string;
-            readonly icon?: string;
-            readonly hidden?: boolean;
-            readonly color?: string;
-            readonly effect?: string | readonly string[];
-            readonly blend?: Scene.BlendMode;
-            readonly size?: "body" | "caption" | "heading" | "label" | "title";
-            readonly weight?: 400 | 500 | 600 | 700;
-            readonly font?: "body" | "mono";
-        };
+        s: Look.Style;
         font: Text_2.Font;
         text: Text_2.Box | undefined;
     }[];

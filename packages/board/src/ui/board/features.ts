@@ -15,7 +15,7 @@ import { TrackZoomGestures } from "./gestures.ts"
 import { zoomed } from "./zoom.ts"
 
 /**
- * Zoom and pan for `BoardView`'s `zoom`: the view's own placement (`Scene.Placement`). Ctrl or Cmd with the wheel zooms
+ * Zoom and pan for `BoardView`'s `zoom`: the view's own placement (`Camera.Placement`). Ctrl or Cmd with the wheel zooms
  * about the pointer, a pinch zooms, `+`/`=`, `-`/`_` and `0` zoom and reset, and dragging the ground pans, bounded to
  * a quarter of the room. A board without it leaves those keys, the wheel and the ground to the page and the session.
  * @stability experimental

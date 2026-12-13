@@ -12,7 +12,7 @@
  * - Grain: the noise of each grain drawn once, as a seamless tile that the frames repeat.
  *
  * Then each frame's scene is written with literal colours (`Svg.write` with `colorMode: "literal"` and no faces) on
- * its `background` (the timeline's frame's, else the canvas; `"transparent"` gives an alpha channel) and drawn. A frame
+ * its `background` (the timeline's viewport's backdrop, else the canvas; `"transparent"` gives an alpha channel) and drawn. A frame
  * whose scene, or whose SVG, is the one before's is not drawn again: it carries that frame's bytes, marked `repeat`.
  * With no session, frames are drawn one by one as PNG.
  *
@@ -24,8 +24,8 @@
  * @stability unstable
  * @since 1.0.0
  */
-import type * as Frame from "@effect-diagram/scene/Frame"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
@@ -45,7 +45,7 @@ import * as Svg from "./Svg.ts"
 /** What can be filmed: a length in ms, perhaps a fixed frame, and the scene at any time in it. */
 export interface Seekable {
   readonly duration: number
-  readonly frame?: Frame.Frame | undefined
+  readonly frame?: Viewport.Viewport | undefined
   readonly at: (time: number) => Scene.Scene
 }
 
@@ -66,7 +66,7 @@ export interface Options {
   readonly format?: Png.Format | undefined
   /** Whose colours the frames take: the light scheme's unless `"dark"`. */
   readonly scheme?: "light" | "dark" | undefined
-  /** What shows behind the marks: the timeline's frame's background unless given, else the canvas. */
+  /** What shows behind the marks: the timeline's viewport's backdrop unless given, else the canvas. */
   readonly background?: "canvas" | "transparent" | (string & {}) | undefined
   /**
    * How frames reuse what they drew. A layer is a top-level group that holds effects or pictures (a polaroid and its
@@ -178,7 +178,7 @@ const svgOptionsFor = (
   colorMode: "literal",
   font: "none",
   scheme: options?.scheme ?? "light",
-  background: options?.background ?? timeline.frame?.background ?? "canvas",
+  background: options?.background ?? timeline.frame?.backdrop ?? "canvas",
   images,
   noise: (size, seed) => tiles.get(`${size} ${seed}`),
   idPrefix: "f-"

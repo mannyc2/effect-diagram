@@ -8,20 +8,22 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import type * as Motion from "./motionTypes.ts"
+import type { Match } from "./blend.ts"
+import { isShape } from "./marks.ts"
 
 type Mark = Scene.Mark
-export type Shape = Scene.Rect | Scene.Ellipse | Scene.Path
 
-export const middle = (b: Scene.Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
-export const centre = (m: Mark): Scene.Point => middle(Scene.bounds([m]))
-
-export const isShape = (m: Mark): m is Shape => m._tag === "Rect" || m._tag === "Ellipse" || m._tag === "Path"
+const centre = (m: Mark): Scene.Point => {
+  const b = Scene.bounds([m])
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
 const compatible = (a: Mark, b: Mark) => (isShape(a) ? isShape(b) : a._tag === b._tag)
-const keyOf = (kind: Exclude<Motion.Match, "near">) => (m: Mark): string | undefined => {
+const keyOf = (kind: Exclude<Match, "near">) => (m: Mark): string | undefined => {
   const k = kind === "part" ? m.part : kind === "key" ? m.key : m.row
   return kind === "id" ? m.id : k === undefined ? undefined : `${m.role}\u0000${k}`
 }
+/** The order marks pair in unless `match` gives one. */
+const DEFAULT: ReadonlyArray<Match> = ["id", "part", "key", "row"]
 const sameWords = (m: Mark) => (m._tag === "Text" && m.key ? `${m.key}\u0000${Array.join(m.lines, "\n")}` : undefined)
 
 /**
@@ -37,7 +39,10 @@ export interface Kind {
 export const pair = (
   from: ReadonlyArray<Mark>,
   to: ReadonlyArray<Mark>,
-  options: Motion.TransitionOptions,
+  options: {
+    readonly match?: Match | ReadonlyArray<Match> | ((mark: Mark) => string | undefined) | undefined
+    readonly splits?: ReadonlyArray<{ readonly whole: string; readonly pieces: ReadonlyArray<string> }> | undefined
+  },
   kind?: Kind
 ) => {
   const pairs: Array<readonly [Mark, Mark, number]> = []
@@ -98,7 +103,9 @@ export const pair = (
       })
       if (!usedFrom[i] && best.j >= 0) link(i, best.j)
     })
-  for (const kind of options.match ?? ["id", "part", "key", "row"]) {
+  const match = options.match
+  if (typeof match === "function") byKey(match)
+  for (const kind of typeof match === "function" ? [] : match === undefined ? DEFAULT : Array.ensure(match)) {
     if (kind === "key") byKey(sameWords)
     if (kind === "near") nearest()
     else byKey(keyOf(kind))

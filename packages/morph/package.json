@@ -1,0 +1,66 @@
+{
+  "name": "@effect-diagram/morph",
+  "version": "0.1.0-beta.2",
+  "description": "Stateless interpolation shared by motion and drag: curves, non-snapping springs, an N-way blend of scenes and a seekable transition between two.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git",
+    "directory": "packages/morph"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "morph",
+    "tween",
+    "spring",
+    "easing"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Curve": {
+      "@effect-diagram/source": "./src/Curve.ts",
+      "types": "./dist/Curve.d.ts",
+      "default": "./dist/Curve.js"
+    },
+    "./Morph": {
+      "@effect-diagram/source": "./src/Morph.ts",
+      "types": "./dist/Morph.d.ts",
+      "default": "./dist/Morph.js"
+    },
+    "./Spring": {
+      "@effect-diagram/source": "./src/Spring.ts",
+      "types": "./dist/Spring.d.ts",
+      "default": "./dist/Spring.js"
+    },
+    "./Transition": {
+      "@effect-diagram/source": "./src/Transition.ts",
+      "types": "./dist/Transition.d.ts",
+      "default": "./dist/Transition.js"
+    },
+    "./internal/*": null
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "tag": "beta"
+  },
+  "scripts": {
+    "prepack": "bun ../../bench/build.ts @effect-diagram/morph"
+  },
+  "dependencies": {
+    "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/scene": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

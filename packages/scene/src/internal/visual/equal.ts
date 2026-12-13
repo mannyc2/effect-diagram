@@ -12,12 +12,9 @@ import * as Predicate from "effect/Predicate"
 
 const BRANDS = /*#__PURE__*/ new Set(["~effect-diagram/scene/Visual", "_mode"])
 
-/** An object's own enumerable string-keyed fields, in order. */
-export const entries = (o: object): ReadonlyArray<readonly [string, unknown]> => {
-  const out: Array<readonly [string, unknown]> = []
-  for (const key in o) if (Object.hasOwn(o, key)) out.push([key, Reflect.get(o, key)])
-  return out
-}
+/** An object's own string-keyed fields, in order (a node's are all its own and enumerable). */
+export const entries = (o: object): ReadonlyArray<readonly [string, unknown]> =>
+  Array.map(Array.filter(Reflect.ownKeys(o), Predicate.isString), (key) => [key, Reflect.get(o, key)] as const)
 
 /** The fields compared: own enumerable ones, but the brand; closures only where no `(key, version)` stands for them. */
 const fields = (o: object): ReadonlyArray<readonly [string, unknown]> => {

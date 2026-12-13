@@ -191,12 +191,12 @@ export const sides = (
   p: Padding
 ): { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number } => {
   if (typeof p === "number") return { top: p, right: p, bottom: p, left: p }
-  if ("x" in p || "y" in p) {
-    const a = p as { readonly x?: number | undefined; readonly y?: number | undefined }
-    return { top: a.y ?? 0, right: a.x ?? 0, bottom: a.y ?? 0, left: a.x ?? 0 }
+  const side = (key: string): number => {
+    const v: unknown = Reflect.get(p, key)
+    return typeof v === "number" ? v : 0
   }
-  const s = p as { readonly top?: number; readonly right?: number; readonly bottom?: number; readonly left?: number }
-  return { top: s.top ?? 0, right: s.right ?? 0, bottom: s.bottom ?? 0, left: s.left ?? 0 }
+  if ("x" in p || "y" in p) return { top: side("y"), right: side("x"), bottom: side("y"), left: side("x") }
+  return { top: side("top"), right: side("right"), bottom: side("bottom"), left: side("left") }
 }
 
 /** Constraints with room taken off for padding. */

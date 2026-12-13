@@ -55,11 +55,11 @@ describe("Visual", () => {
     Effect.gen(function*() {
       const scene = yield* Visual.compile(golden())
       expect(scene.width).toBeGreaterThan(400)
-      const ids = scene.marks.map((m) => m.id)
+      const ids = Array.map(scene.marks, (m) => m.id)
       expect(new Set(ids).size).toBe(ids.length)
-      const edges = scene.marks.filter((m) => m.role === "edge")
+      const edges = Array.filter(scene.marks, (m) => m.role === "edge" && !/\.(head|tail)\d+$/.test(m.id))
       expect(edges.length).toBe(2)
-      expect(scene.marks.some((m) => m._tag === "Text" && m.lines.join(" ") === "Private VPC")).toBe(true)
+      expect(Array.some(scene.marks, (m) => m._tag === "Text" && Array.join(m.lines, " ") === "Private VPC")).toBe(true)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it("lays out a row with gaps and centres across", () => {
@@ -156,17 +156,19 @@ describe("Visual", () => {
     expect(failure(v).reason).toBe("Unresolved")
   })
 
-  it("rubber-bands a connector to a posed node", () => {
-    const a = Visual.ref("a")
-    const b = Visual.ref("b")
-    const v = Visual.row([
-      Visual.rect({ width: 40, height: 40 }).pipe(Visual.bind(a)),
-      Visual.rect({ width: 40, height: 40 }).pipe(Visual.bind(b))
-    ], { gap: 60 }).pipe(Visual.withOverlay([Visual.connect(a.right, b.left, { route: "straight", id: "e" })]))
-    const prepared = Effect.runSync(Visual.prepare(v).pipe(Effect.provide(Testing.fixedText())))
-    const rest = mark(prepared.scene, "e")
-    const moved = mark(Visual.evaluate(prepared, { poses: new Map([["b", { y: 30 }]]) }), "e")
-    expect(rest._tag === "Path" && rest.outline.points.slice(-2)).toEqual([100, 20])
-    expect(moved._tag === "Path" && moved.outline.points.slice(-2)).toEqual([100, 50])
-  })
+  it.effect("rubber-bands a connector to a posed node", () =>
+    Effect.gen(function*() {
+      const a = Visual.ref("a")
+      const b = Visual.ref("b")
+      const v = Visual.row([
+        Visual.rect({ width: 40, height: 40 }).pipe(Visual.bind(a)),
+        Visual.rect({ width: 40, height: 40 }).pipe(Visual.bind(b))
+      ], { gap: 60 }).pipe(
+        Visual.withOverlay([Visual.connect(a.right, b.left, { route: "straight", arrow: "none", id: "e" })])
+      )
+      const prepared = yield* Visual.prepare(v)
+      const end = (m: Scene.Mark) => (m._tag === "Path" ? Array.takeRight(m.outline.points, 2) : [])
+      expect(end(mark(prepared.scene, "e"))).toEqual([100, 20])
+      expect(end(mark(Visual.evaluate(prepared, { poses: new Map([["b", { y: 30 }]]) }), "e"))).toEqual([100, 50])
+    }).pipe(Effect.provide(Testing.fixedText())))
 })

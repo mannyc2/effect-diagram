@@ -79,7 +79,7 @@ export const along = (pts: ReadonlyArray<Point>, share: number): { readonly at: 
     const [a, b] = [pts[i], pts[i + 1]]
     return a === undefined || b === undefined ? 0 : Math.hypot(b.x - a.x, b.y - a.y)
   })
-  const total = Array.reduce(lengths, 0, (a, b) => a + b)
+  const total = Number.sumAll(lengths)
   let left = Number.clamp(share, { minimum: 0, maximum: 1 }) * total
   for (let i = 0; i < lengths.length; i++) {
     const [a, b, len] = [pts[i], pts[i + 1], lengths[i] ?? 0]

@@ -13,7 +13,7 @@ import { boxIn, type Env, type Laid, laid, link, qualified, sides, tight } from 
 import * as Leaf from "./leaf.ts"
 import * as Names from "./names.ts"
 import * as N from "./node.ts"
-import type { AnyRelation, Surround } from "./refs.ts"
+import { isAnyRelation, type Surround } from "./refs.ts"
 import { alignOp, distributeOp, EPS, type Op, ordered, placeOp, ROUNDS } from "./relations.ts"
 import type { AnchorExpr, BoxConstraints, Relation } from "./visualTypes.ts"
 
@@ -111,13 +111,12 @@ const byId: Order.Order<Frame> = Order.mapInput(String.Order, (f: Frame) => f[0]
 const opsOf = (scope: Laid, relations: ReadonlyArray<Relation>, idx: Names.Index) => {
   const ops: Array<Op> = []
   const frames: Array<Frame> = []
-  for (const r0 of relations) {
-    const r = r0 as AnyRelation
+  for (const r of relations) {
+    if (!isAnyRelation(r)) return fail("SolverFailed", r.id, [], [r.id], `no relation "${r._tag}"`)
     const nodes = Array.map(r.refs, (ref) => Names.resolve(idx, scope.prefix, ref.id, r.id))
     if (r._tag === "Align") ops.push(alignOp(scope, r, nodes, ops.length))
     else if (r._tag === "Distribute") ops.push(distributeOp(scope, r, nodes, ops.length))
-    else if (r._tag === "Surround") frames.push([r, nodes])
-    else fail("SolverFailed", r0.id, [], [r0.id], `no relation "${r0._tag}"`)
+    else frames.push([r, nodes])
   }
   for (const [l, at] of placedIn(scope)) ops.push(placeOp(scope, l, at, idx, ops.length))
   return { ops, frames }

@@ -5,8 +5,10 @@
  * Only nodes whose layout depends on nothing outside them are kept: leaves that measure, bulk leaves, custom layouts
  * and fixed-size containers (relayout boundaries), and sealed or qualified scopes.
  */
+import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
+import * as Option from "effect/Option"
 import { clone, type Laid } from "./laid.ts"
 import type { Node } from "./node.ts"
 import type { BoxConstraints } from "./visualTypes.ts"
@@ -68,8 +70,10 @@ const same = (e: Entry, node: Node, c: BoxConstraints, prefix: string): boolean 
 export const get = (store: Store, node: Node, c: BoxConstraints, prefix: string): Laid | undefined => {
   if (!keeps(node)) return undefined
   const key = keyOf(node, c, prefix)
-  const own = store.next.get(key)?.find((e) => same(e, node, c, prefix))
-  const found = own ?? store.previous?.get(key)?.find((e) => same(e, node, c, prefix))
+  const hit = (entries: ReadonlyArray<Entry> | undefined) =>
+    Option.getOrUndefined(Array.findFirst(entries ?? [], (e) => same(e, node, c, prefix)))
+  const own = hit(store.next.get(key))
+  const found = own ?? hit(store.previous?.get(key))
   if (found === undefined) return undefined
   store.hits++
   if (own === undefined) put(store, node, c, prefix, found.laid)

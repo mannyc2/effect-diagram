@@ -4,6 +4,7 @@
  * names a marker; this is what draws it, as the graph types draw theirs.
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Look from "../look/lookTypes.ts"
@@ -76,7 +77,7 @@ export const marked = (
     if (name === undefined || name === "none" || points.length < 4) return
     const def = look.markers[name] ?? look.markers["arrow"]
     if (def === undefined) return
-    const len = Math.min(24, Math.max(0, def.size ?? 6)) * Math.max(1, stroke.width * 0.8)
+    const len = Number.clamp(def.size ?? 6, { minimum: 0, maximum: 24 }) * Number.max(1, stroke.width * 0.8)
     const [tx, ty] = tangentAt(points, end)
     const n = points.length
     const [ex, ey] = end ? [points[n - 2] ?? 0, points[n - 1] ?? 0] : [points[0] ?? 0, points[1] ?? 0]

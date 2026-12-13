@@ -63,13 +63,13 @@ export const ref = (
   name: string,
   options?: { readonly select?: ((prepared: PreparedVisual) => Scene.Box) | undefined }
 ): Ref => {
-  const self: { -readonly [K in keyof Ref]?: Ref[K] } = Object.create(RefProto)
-  self[RefTypeId] = RefTypeId
-  self.id = name
-  if (options?.select !== undefined) self.select = options.select
-  const out = self as Ref
-  for (const spot of SPOTS) self[spot] = { _tag: "AnchorRef", ref: out, spot }
-  self.angle = (deg: number): AnchorExpr => ({ _tag: "Angle", ref: out, deg })
+  const out: { -readonly [K in keyof Ref]: Ref[K] } = Object.assign(Object.create(RefProto), {
+    [RefTypeId]: RefTypeId,
+    id: name,
+    ...(options?.select === undefined ? {} : { select: options.select })
+  })
+  for (const spot of SPOTS) out[spot] = { _tag: "AnchorRef", ref: out, spot }
+  out.angle = (deg: number): AnchorExpr => ({ _tag: "Angle", ref: out, deg })
   return out
 }
 
@@ -132,6 +132,10 @@ export interface Surround extends Relation {
 
 /** Any relation this package makes. */
 export type AnyRelation = Align | Distribute | Surround
+
+/** Whether a relation is one of the kinds this module makes. */
+export const isAnyRelation = (r: Relation): r is AnyRelation =>
+  r._tag === "Align" || r._tag === "Distribute" || r._tag === "Surround"
 
 const relation = <R extends AnyRelation>(
   fields: Omit<R, typeof RelationTypeId | "toJSON" | "toString" | typeof Inspectable.NodeInspectSymbol>

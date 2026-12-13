@@ -84,7 +84,7 @@ export const alignOp = (scope: Laid, r: Align, nodes: ReadonlyArray<Laid>, order
     const all = Array.map(r.guide === "first" ? Array.take(nodes, 1) : nodes, (l) => value(scope, l, r.axis))
     if (r.guide === "min") return Array.reduce(all, Infinity, Number.min)
     if (r.guide === "max") return Array.reduce(all, -Infinity, Number.max)
-    return Array.reduce(all, 0, (a, b) => a + b) / Number.max(1, all.length)
+    return Number.sumAll(all) / Number.max(1, all.length)
   }
   return {
     id: r.id,

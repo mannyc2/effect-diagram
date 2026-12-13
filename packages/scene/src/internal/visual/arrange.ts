@@ -132,7 +132,7 @@ const runs = (sizes: ReadonlyArray<number>, shared: boolean): ReadonlyArray<numb
 }
 
 const starts = (sizes: ReadonlyArray<number>, gap: number): ReadonlyArray<number> =>
-  Array.map(sizes, (_, i) => Array.reduce(Array.take(sizes, i), 0, (a, b) => a + b) + gap * i)
+  Array.map(sizes, (_, i) => Number.sumAll(Array.take(sizes, i)) + gap * i)
 
 /** A grid's cells in rows of `columns`, each column as wide as its widest cell and each row as tall as its tallest. */
 const grid = (l: Laid, node: N.GridNode): void => {
@@ -162,7 +162,7 @@ const grid = (l: Laid, node: N.GridNode): void => {
     c.y = (ys[r] ?? 0) + offsetIn(align, heights[r] ?? 0, c.height)
   })
   const total = (sizes: ReadonlyArray<number>, gap: number) =>
-    Array.reduce(sizes, 0, (a, b) => a + b) + gap * Number.max(0, sizes.length - 1)
+    Number.sumAll(sizes) + gap * Number.max(0, sizes.length - 1)
   const [w, h] = fit(l.c, total(widths, cg), total(heights, rg))
   l.width = w
   l.height = h

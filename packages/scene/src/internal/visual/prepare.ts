@@ -6,6 +6,7 @@
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Inspectable from "effect/Inspectable"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -35,6 +36,13 @@ export interface Prepared extends PreparedVisual, Emit.Prepared {
 }
 
 const Proto = {
+  boxOf(this: Prepared, ref: Ref | string): Option.Option<Scene.Box> {
+    if (typeof ref !== "string" && ref.select !== undefined) return Option.some(ref.select(this))
+    const key = typeof ref === "string" ? ref : ref.id
+    const named = Names.find(this.index, "", key)
+    const l = named === undefined ? Names.find(this.index, "", `#${key}`) : named
+    return l === undefined || l === "ambiguous" ? Option.none() : Option.some(boxIn(l, undefined))
+  },
   toJSON(this: Prepared) {
     return { _id: "PreparedVisual", size: this.size, marks: this.scene.marks.length }
   },
@@ -47,8 +55,8 @@ const Proto = {
 }
 
 /** Whether a value is a prepared visual. */
-export const isPrepared = (u: unknown): u is PreparedVisual =>
-  Predicate.hasProperty(u, PreparedTypeId) && u[PreparedTypeId] === PreparedTypeId
+export const isPrepared = (u: unknown): u is Prepared =>
+  Predicate.hasProperty(u, PreparedTypeId) && u[PreparedTypeId] === PreparedTypeId && Predicate.hasProperty(u, "cache")
 
 /** Ids: each node's own (qualified) id, else its path from the root. */
 const name = (l: Laid, key: string, parent: Laid | undefined): void => {
@@ -99,7 +107,9 @@ const links = (root: Laid): void => {
       (b) =>
         !Array.some(
           ends,
-          (p) => p.x >= b.x - 1 && p.x <= b.x + b.width + 1 && p.y >= b.y - 1 && p.y <= b.y + b.height + 1
+          (p) =>
+            Number.between(p.x, { minimum: b.x - 1, maximum: b.x + b.width + 1 }) &&
+            Number.between(p.y, { minimum: b.y - 1, maximum: b.y + b.height + 1 })
         )
     )
     l.route = route(l.node.from, l.node.to, l.node.options, lookup, clear)
@@ -110,30 +120,23 @@ const links = (root: Laid): void => {
 export const previousOf = (options: CompileOptions | undefined): Cache.Store | undefined => {
   const p = options?.previous
   const prepared = p === undefined ? undefined : Option.isOption(p) ? Option.getOrUndefined(p) : p
-  return prepared !== undefined && Predicate.hasProperty(prepared, "cache") ? (prepared as Prepared).cache : undefined
+  return isPrepared(prepared) ? prepared.cache : undefined
 }
 
 /** A prepared visual from a settled, named and linked tree. */
 const make = (root: Laid, look: Look.Look, cache: Cache.Store): Prepared => {
-  const index = Names.index(root, undefined, true)
-  const self: { -readonly [K in keyof Prepared]?: Prepared[K] } = Object.create(Proto)
-  self[PreparedTypeId] = PreparedTypeId
-  self.root = root
-  self.look = look
-  self.width = root.width
-  self.height = root.height
-  self.size = { width: root.width, height: root.height }
-  self.cache = cache
-  self.index = index
-  const out = self as Prepared
-  self.boxOf = (ref: Ref | string): Option.Option<Scene.Box> => {
-    if (typeof ref !== "string" && ref.select !== undefined) return Option.some(ref.select(out))
-    const key = typeof ref === "string" ? ref : ref.id
-    const named = Names.find(index, "", key)
-    const l = named === undefined ? Names.find(index, "", `#${key}`) : named
-    return l === undefined || l === "ambiguous" ? Option.none() : Option.some(boxIn(l, undefined))
-  }
-  self.scene = Emit.evaluate(out, {})
+  const [width, height] = [root.width, root.height]
+  const out: Prepared = Object.assign(Object.create(Proto), {
+    [PreparedTypeId]: PreparedTypeId,
+    root,
+    look,
+    width,
+    height,
+    size: { width, height },
+    cache,
+    index: Names.index(root, undefined, true),
+    scene: Emit.evaluate({ root, look, width, height }, {})
+  })
   return out
 }
 
@@ -228,7 +231,9 @@ const fontsIn = (node: N.Node, look: Look.Look, out: Array<Text.Font>): void => 
   if (node._tag === "Text") out.push(fontOf(node.options, look.metrics))
   if (node._tag === "Relations") {
     for (const r of node.relations) {
-      const label = (r as { readonly options?: { readonly label?: unknown } }).options?.label
+      const label = Predicate.hasProperty(r, "options") && Predicate.hasProperty(r.options, "label")
+        ? r.options.label
+        : undefined
       if (isNode(label)) fontsIn(label, look, out)
     }
   }

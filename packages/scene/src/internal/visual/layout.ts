@@ -7,6 +7,7 @@
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import type * as Solver from "../../Solver.ts"
 import { polyline } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
@@ -155,12 +156,12 @@ const callout = (node: N.CalloutNode, who: Leaf.Named, ctx: Ctx): Laid => {
 const loosenAll: BoxConstraints = { minW: 0, maxW: Infinity, minH: 0, maxH: Infinity }
 
 const knownSolve = (ctx: Ctx, node: N.CustomNode, measured: ReadonlyMap<string, Solver.Size>, c: BoxConstraints) =>
-  ctx.solves.known.find((s) =>
+  Option.getOrUndefined(Array.findFirst(ctx.solves.known, (s) =>
     s.node === node && Equal.equals(s.c, c) &&
-    Array.every(Array.fromIterable(measured), ([id, size]) => Equal.equals(s.measured.get(id), size))
-  )?.result
+    Array.every(Array.fromIterable(measured), ([id, size]) => Equal.equals(s.measured.get(id), size))))?.result
 
-const isResult = (u: unknown): u is LayoutResult =>
+/** Whether a solve's answer is a layout result. */
+export const isResult = (u: unknown): u is LayoutResult =>
   typeof u === "object" && u !== null && "size" in u && "positions" in u && u.positions instanceof Map
 
 /** A custom layout: its children measured, placed where its solve says, its routes and extra marks under them. */
@@ -216,11 +217,9 @@ const relations = (node: N.RelationsNode, c: BoxConstraints, who: Leaf.Named, ct
   return out
 }
 
-const layNode = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
+const layLeaf = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid | undefined => {
   const look = ctx.env.look
   switch (node._tag) {
-    case "Empty":
-      return Leaf.empty(node, c, who)
     case "Rect":
       return Leaf.rect(node, c, who, look)
     case "Circle":
@@ -240,6 +239,13 @@ const layNode = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): La
       return Leaf.scene(node, c, who)
     case "Marks":
       return Leaf.marks(node, c, who)
+    default:
+      return undefined
+  }
+}
+
+const layContainer = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
+  switch (node._tag) {
     case "Row":
     case "Column":
       return stack(node, c, who, ctx)
@@ -268,8 +274,13 @@ const layNode = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): La
       return scoped(node, c, who, ctx)
     case "Beside":
       return besideOf(node, c, who, ctx)
+    default:
+      return Leaf.empty(node, c, who)
   }
 }
+
+const layNode = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid =>
+  layLeaf(node, c, who, ctx) ?? layContainer(node, c, who, ctx)
 
 const relay = (node: N.Node, c: BoxConstraints, ctx: Ctx): Laid => lay(node, c, ctx)
 

@@ -3,6 +3,7 @@
  * container with an id, a pose or an opacity is a scene group; a leaf is its marks. A posed node's map is kept on the
  * way down, so connectors and callouts find their ends where their nodes are drawn and rubber-band their routes.
  */
+import * as Array from "effect/Array"
 import type * as Look from "../look/lookTypes.ts"
 import { ID, move, times } from "../scene/outline.ts"
 import * as Plain from "../scene/scene.ts"
@@ -37,10 +38,11 @@ const withOpacity = (paint: Scene.Paint | undefined, opacity: number | undefined
 
 const pathMarks = (id: string, leaf: Extract<Leaf, { _tag: "Path" }>, x: number, y: number, look: Look.Look) => {
   const { head, tail, ...paint } = leaf.paint
-  const outline = move({ _tag: "Path", id, role: leaf.role, outline: leaf.outline }, x, y) as Scene.Path
+  const moved = move({ _tag: "Path", id, role: leaf.role, outline: leaf.outline }, x, y)
+  if (moved._tag !== "Path") return []
   const ink = { color: paint.stroke ?? "edge", width: paint.strokeWidth ?? 1 }
-  const drawn = marked(id, outline.outline, { head, tail }, look, ink, { role: leaf.role })
-  return [{ ...outline, outline: drawn.outline, paint, label: leaf.label }, ...drawn.marks]
+  const drawn = marked(id, moved.outline, { head, tail }, look, ink, { role: leaf.role })
+  return [{ ...moved, outline: drawn.outline, paint, label: leaf.label }, ...drawn.marks]
 }
 
 const leafMarks = (l: Laid, leaf: Leaf, box: Scene.Box, look: Look.Look): ReadonlyArray<Scene.Mark> => {
@@ -103,7 +105,7 @@ const leafMarks = (l: Laid, leaf: Leaf, box: Scene.Box, look: Look.Look): Readon
         paint: leaf.paint
       }]
     case "Marks":
-      return leaf.marks.map((m) => move(leaf.scope === true ? { ...m, id: `${id}/${m.id}` } : m, x, y))
+      return Array.map(leaf.marks, (m) => move(leaf.scope === true ? { ...m, id: `${id}/${m.id}` } : m, x, y))
     case "None":
       return []
   }
@@ -131,15 +133,37 @@ const leafOut = (
   out: Out
 ) => {
   const paint = lookup(o.paints, l)
+  const bulk = l.leaf._tag === "Marks"
   for (const m of leafMarks(l, l.leaf, box, out.look)) {
     const painted = paint === undefined ? m.paint : { ...m.paint, ...paint }
-    out.marks.push({
-      ...m,
+    out.marks.push(Object.assign({}, m, {
       ...(group === undefined || m.group !== undefined ? {} : { group }),
-      ...(pose === undefined || l.leaf._tag === "Marks" ? {} : { pose }),
-      paint: withOpacity(painted, l.leaf._tag === "Marks" ? undefined : opacity)
-    } as Scene.Mark)
+      ...(pose === undefined || bulk ? {} : { pose }),
+      paint: withOpacity(painted, bulk ? undefined : opacity)
+    }))
   }
+}
+
+/** Whether a node draws as a group of its own (it holds others and has an id, a pose or an opacity), and the group. */
+const groupOf = (
+  l: Laid,
+  group: string | undefined,
+  pose: Scene.Pose | undefined,
+  opacity: number | undefined,
+  out: Out
+): boolean => {
+  const holds = l.leaf._tag === "None" || l.leaf._tag === "Marks"
+  if (!holds || (l.ownId === undefined && pose === undefined && opacity === undefined)) return false
+  out.groups.push({
+    id: l.id,
+    ...(group === undefined ? {} : { parent: group }),
+    ...(pose === undefined ? {} : { pose }),
+    ...(opacity === undefined ? {} : { opacity })
+  })
+  if (l.leaf._tag === "Marks") {
+    for (const g of l.leaf.groups) out.groups.push(g.parent === undefined ? { ...g, parent: l.id } : g)
+  }
+  return true
 }
 
 const visit = (
@@ -161,20 +185,7 @@ const visit = (
   const opacity = lookup(o.opacities, l) ?? l.node.opacity
   const own = pose === undefined ? matrix : times(matrix ?? ID, poseMatrix(pose, box))
   if (own !== undefined) out.live.matrices.set(l, own)
-  const grouped = l.leaf._tag === "None" || l.leaf._tag === "Marks"
-    ? l.ownId !== undefined || pose !== undefined || opacity !== undefined
-    : false
-  if (grouped) {
-    out.groups.push({
-      id: l.id,
-      ...(group === undefined ? {} : { parent: group }),
-      ...(pose === undefined ? {} : { pose }),
-      ...(opacity === undefined ? {} : { opacity })
-    })
-    if (l.leaf._tag === "Marks") {
-      for (const g of l.leaf.groups) out.groups.push(g.parent === undefined ? { ...g, parent: l.id } : g)
-    }
-  }
+  const grouped = groupOf(l, group, pose, opacity, out)
   const inner = grouped ? l.id : group
   if (l.leaf._tag !== "None") leafOut(l, o, box, inner, grouped ? undefined : pose, grouped ? undefined : opacity, out)
   for (const c of l.children) visit(c, x + c.x, y + c.y, inner, own, o, out)

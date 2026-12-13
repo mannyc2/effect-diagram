@@ -24,6 +24,9 @@ type Axis = typeof Axis.Type;
 const best: (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number) => Engine;
 
 // @public
+const builtins: ReadonlyArray<Engine>;
+
+// @public
 const combiner: Combiner.Combiner<Settings>;
 
 // @public (undocumented)
@@ -38,6 +41,7 @@ interface EffectEngine {
     readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed>;
     // (undocumented)
     readonly honors: ReadonlyArray<Tag>;
+    readonly meta?: EngineMeta | undefined;
     // (undocumented)
     readonly name: string;
 }
@@ -46,6 +50,8 @@ interface EffectEngine {
 interface Engine {
     // (undocumented)
     readonly honors: ReadonlyArray<Tag>;
+    readonly level?: Engine | undefined;
+    readonly meta?: EngineMeta | undefined;
     // (undocumented)
     readonly name: string;
     // (undocumented)
@@ -57,6 +63,14 @@ const engine: {
     (options: Engine): Engine;
     (options: EffectEngine): EffectEngine;
 };
+
+// @public
+interface EngineMeta {
+    readonly deterministic: boolean;
+    readonly flowOriented: boolean;
+    readonly obstacleDetour: boolean;
+    readonly wholeGraph: boolean;
+}
 
 // @public
 class Engines extends /*#__PURE__*/ Engines_base {
@@ -140,6 +154,7 @@ declare namespace Layout {
         Targets,
         EffectEngine,
         Engine,
+        EngineMeta,
         Graph,
         Placed,
         RunOptions,
@@ -155,6 +170,7 @@ declare namespace Layout {
         stress,
         rail,
         manual,
+        builtins,
         engine,
         Registry,
         Engines,

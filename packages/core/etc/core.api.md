@@ -228,8 +228,12 @@ interface Codec<M> {
     readonly codec: Schema.Codec<M, string>;
     // (undocumented)
     readonly diagram: Diagram_3.Diagram<M, any>;
-    // (undocumented)
+    readonly ignoreCase: boolean;
     readonly keyword: string;
+    readonly keywords: ReadonlyArray<string>;
+    readonly parseBody: (text: string, budget?: Budget) => Result.Result<Read<M>, Problem.DiagramError>;
+    readonly printBody: (model: M) => Written;
+    readonly _tag: "MermaidCodec";
 }
 
 // @public

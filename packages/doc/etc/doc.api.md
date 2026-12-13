@@ -5,13 +5,14 @@
 ```ts
 
 import * as Context from 'effect/Context';
+import type * as Differ from 'effect/Differ';
 import * as Effect from 'effect/Effect';
 import type * as Equivalence from 'effect/Equivalence';
 import * as ErrorReporter from 'effect/ErrorReporter';
 import * as Graph from 'effect/Graph';
 import * as Optic from 'effect/Optic';
 import * as Option_2 from 'effect/Option';
-import * as Order from 'effect/Order';
+import * as Order_2 from 'effect/Order';
 import * as Reducer from 'effect/Reducer';
 import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
@@ -187,6 +188,9 @@ class DiagramError extends /*#__PURE__*/ DiagramError_base {
 // @public
 const diff: <M, E>(diagram: Part_2.Cataloged<M, E>) => (before: M, after: M) => Patch_4;
 
+// @public
+const differ: <M, E>(diagram: Part_2.Cataloged<M, E>) => Differ.Differ<M, Patch_4>;
+
 declare namespace Digest {
     export {
         of,
@@ -261,6 +265,9 @@ const invert: <M, E>(diagram: Part_2.Cataloged<M, E>) => (before: M, patch: Patc
 const isError: (problem: Problem_3) => boolean;
 
 // @public
+const isOrderKey: (u: unknown) => u is OrderKey;
+
+// @public
 const JsonPointer: Schema.brand<Schema.String, "JsonPointer">;
 
 // @public (undocumented)
@@ -287,6 +294,9 @@ declare namespace Kernel {
 
 // @public
 const key: (ref: Ref) => string;
+
+// @public
+const keyBetween: (before: Option_2.Option<OrderKey>, after: Option_2.Option<OrderKey>) => OrderKey;
 
 // @public
 const keyed: (model: unknown, keying: Keying) => ReadonlyArray<readonly [key: string, element: unknown]>;
@@ -382,6 +392,24 @@ const Operation: Schema.Union<readonly [Schema.Struct<{
 // @public (undocumented)
 type Operation = typeof Operation.Type;
 
+declare namespace Order {
+    export {
+        OrderKey,
+        isOrderKey,
+        order,
+        keyBetween
+    }
+}
+
+// @public
+const order: Order_2.Order<OrderKey>;
+
+// @public
+const OrderKey: Schema.brand<Schema.String, "OrderKey">;
+
+// @public (undocumented)
+type OrderKey = typeof OrderKey.Type;
+
 // @public
 interface Over {
     readonly max: number;
@@ -459,7 +487,10 @@ declare namespace Patch {
         invert,
         rename,
         remove,
-        resolve
+        resolve,
+        differ,
+        RebaseOptions,
+        rebase
     }
 }
 
@@ -573,6 +604,17 @@ const progress: {
 
 // @public
 const quote: (s: string) => string;
+
+// @public
+const rebase: {
+    (over: Patch_4, options?: RebaseOptions): (self: Patch_4) => Option_2.Option<Patch_4>;
+    (self: Patch_4, over: Patch_4, options?: RebaseOptions): Option_2.Option<Patch_4>;
+};
+
+// @public
+interface RebaseOptions {
+    readonly fixed?: ((path: ReadonlyArray<string>) => boolean) | undefined;
+}
 
 // @public
 const ReducerConcat: Reducer.Reducer<Patch_4>;

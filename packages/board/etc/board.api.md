@@ -4,6 +4,7 @@
 
 ```ts
 
+import type * as Context from 'effect/Context';
 import * as Diagram from '@effect-diagram/core/Diagram';
 import type * as Drag from '@effect-diagram/drag/Drag';
 import * as Effect from 'effect/Effect';
@@ -37,6 +38,7 @@ declare namespace Board {
         Board_2 as Board,
         Change,
         Event_2 as Event,
+        Hosted,
         Input,
         Interaction,
         Options,
@@ -45,6 +47,7 @@ declare namespace Board {
         Snapshot,
         StageOptions,
         State,
+        ViewAdapter,
         CastOptions,
         Landed,
         make,
@@ -81,6 +84,7 @@ interface Board_2<M> {
     readonly state: SubscriptionRef.SubscriptionRef<State<M>>;
     // (undocumented)
     readonly undo: Effect.Effect<void>;
+    readonly viewAdapter: ViewAdapter;
 }
 
 // @public
@@ -181,6 +185,12 @@ const Figure: <M, E, Msg>(h: Html.H<Msg>, diagram: Diagram.Diagram<M, E>, model:
 
 // @public
 const host: <M>(board: Board_2<M>, options?: StageOptions) => Layer.Layer<Stage.Stage | Host.Screen | Host.Input>;
+
+// @public
+interface Hosted {
+    // (undocumented)
+    readonly _tag: "BoardHosted";
+}
 
 // @public
 type Input = {
@@ -357,6 +367,24 @@ declare namespace ui_testing {
         TestBoard,
         make_2 as make
     }
+}
+
+// @public
+interface ViewAdapter {
+    readonly changes: Stream.Stream<unknown>;
+    readonly cost: () => {
+        readonly draws: number;
+        readonly reached: number;
+    };
+    readonly drawing: <A>(f: <M, E>(diagram: Diagram.Diagram<M, E>, model: M, look: Look.Look, services: Context.Context<Text_2.TextMetrics>) => A) => A;
+    readonly handled: Effect.Effect<void>;
+    readonly hosted: Hosted;
+    readonly moves: (part: string) => boolean;
+    readonly onScreen: () => Scene.Scene;
+    readonly pin: boolean;
+    readonly show: (picture: Scene.Scene) => Effect.Effect<void>;
+    readonly shown: () => Scene.Scene | undefined;
+    readonly state: () => State<unknown>;
 }
 
 // @public

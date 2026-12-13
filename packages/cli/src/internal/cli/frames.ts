@@ -252,8 +252,7 @@ const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   yield* writeAtomic(target, (staged) =>
     Option.match(encoder, {
       onNone: () => encode(Stream.map(all, (s) => s.data), staged, size),
-      onSome: (given) =>
-        Effect.provideService(throughEncoder(all, staged, size), VideoModule.Encoder, given)
+      onSome: (given) => Effect.provideService(throughEncoder(all, staged, size), VideoModule.Encoder, given)
     }))
   return yield* Ref.get(shape)
 }, Effect.scoped)

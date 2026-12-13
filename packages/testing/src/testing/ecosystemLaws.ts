@@ -417,7 +417,12 @@ const recording = (eager: boolean, kept: Array<Uint8Array>) =>
             before = frame
           }))
         if (before !== undefined) yield* before.release
-        return { out: options.out, frames: kept.length, bytes: 0, durationMs: Video.durationOf(kept.length, options.fps) }
+        return {
+          out: options.out,
+          frames: kept.length,
+          bytes: 0,
+          durationMs: Video.durationOf(kept.length, options.fps)
+        }
       })
   })
 

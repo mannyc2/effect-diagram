@@ -10,9 +10,9 @@ import type * as Agent from "effect-diagram/Agent"
 import * as AgUi from "effect-diagram/AgUi"
 import * as Assets from "effect-diagram/Assets"
 import * as Look from "effect-diagram/Look"
+import type * as LanguageModel from "effect/ai/LanguageModel"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type * as LanguageModel from "effect/ai/LanguageModel"
 
 describe("the ecosystem integrations, used wrongly", () => {
   it("E1: a web picture source cannot leave out its allow-list", () => {

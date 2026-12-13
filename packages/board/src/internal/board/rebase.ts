@@ -14,7 +14,7 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type { State } from "./boardTypes.ts"
-import { invalid, issue, type Live, type Moved } from "./live.ts"
+import { invalid, issue, type Live } from "./live.ts"
 
 type Rec = { readonly [key: string]: unknown }
 
@@ -73,29 +73,6 @@ const isLook = /*#__PURE__*/ Schema.is(Look.schema)
 
 const isIndex = (token: string | undefined): boolean => token !== undefined && /^\d+$/.test(token)
 
-const shiftIndex = (add: boolean, j: number, n: number, insert: boolean, after: boolean): number =>
-  add ? j + (j > n || (j === n && (!insert || after)) ? 1 : 0) : j === n && !insert ? -1 : j - (j > n ? 1 : 0)
-
-/**
- * `a` moved past `b`, both made against one document: a position on the array `b` adds to or removes from shifts
- * (an insert at `b`'s own position goes after it when `after`); undefined when `b` removed or replaced an ancestor
- * of what `a` reaches.
- */
-const past = (a: Moved, b: Moved, after: boolean): Moved | undefined => {
-  const d = b.path.length - 1
-  const k = b.path[d]
-  const t = a.path[d]
-  if (k === undefined || t === undefined || Array.some(b.path, (x, i) => i < d && x !== a.path[i])) {
-    return a
-  }
-  if (b.op === "replace") return b.path.length < a.path.length && t === k ? undefined : a
-  const insert = a.op === "add" && a.path.length === b.path.length
-  if (!isIndex(k) || !isIndex(t)) return b.op === "remove" && t === k && !insert ? undefined : a
-  const j = Number(t)
-  const to = shiftIndex(b.op === "add", j, Number(k), insert, after)
-  return to < 0 ? undefined : to === j ? a : { op: a.op, path: Array.map(a.path, (x, i) => (i === d ? String(to) : x)) }
-}
-
 /** What a patch on the target is written against: the encoded model and its collections, or the look. */
 export const docOf = <M, E>(live: Live<M, E>, s: State<M>, target: "model" | "look") =>
   target === "look" ? { colls: [], doc: s.look } : {
@@ -123,24 +100,18 @@ export const since = <M, E>(
   const byId = ([head = "", token]: ReadonlyArray<string>) =>
     token !== undefined && Array.some(colls, (c) => c.key === head) &&
     (!isIndex(token) || Part.indexOf(colls, doc, head, token) >= 0)
-  const made = Array.map(patch, (op): Moved => ({ op: op.op, path: tokensOf(op.path) }))
-  const ops = [...made]
   const theirs = Array.filter(later, (l) => l.target === target)
-  for (const landed of Array.flatMap(theirs, (l) => l.ops)) {
-    let b: Moved | undefined = landed
-    for (let i = 0; i < ops.length && b !== undefined; i++) {
-      const a = ops[i]
-      if (a === undefined || byId(a.path)) continue
-      const moved = past(a, b, true)
-      if (moved === undefined) return { at: patch[i]?.path ?? "", message: "removed by a change since its version" }
-      b = past(b, a, false)
-      ops[i] = moved
-    }
-  }
-  return Array.map(patch, (op, i) => {
-    const moved = ops[i]
-    return moved === undefined || moved === made[i] ? op : { ...op, path: Part.pointer(moved.path) }
-  })
+  const over: Patch.Patch = Array.flatMap(theirs, (l) => l.ops)
+  const options: Patch.RebaseOptions = { fixed: byId }
+  const moved = Patch.rebase(patch, over, options)
+  if (Option.isSome(moved)) return moved.value
+  // The operation a change since removed: the shortest head of the patch that no longer rebases ends at it.
+  const n = Array.findFirst(
+    Array.range(1, Math.max(1, patch.length)),
+    (k) => Option.isNone(Patch.rebase(Array.take(patch, k), over, options))
+  )
+  const at = Option.getOrElse(Option.flatMap(n, (k) => Option.map(Array.get(patch, k - 1), (op) => op.path)), () => "")
+  return { at, message: "removed by a change since its version" }
 }
 
 /**
@@ -153,19 +124,19 @@ export const positions = <M, E>(
   s: State<M>,
   target: "model" | "look",
   patch: Patch.Patch
-): Array<Moved> => {
+): Patch.Patch => {
   const resolved = target === "look"
     ? patch
     : Result.getOrElse(Patch.resolve(live.diagram)(s.model, patch), () => patch)
   let at: unknown = docOf(live, s, target).doc
   return Array.map(resolved, (op) => {
     const toks = tokensOf(op.path)
-    if (op.op === "add" && toks[toks.length - 1] === "-") {
-      const parent = Part.valueAt(at, toks.slice(0, -1))
-      if (Array.isArray(parent)) toks[toks.length - 1] = String(parent.length)
-    }
+    const last = toks.length - 1
+    const appends = op.op === "add" && toks[last] === "-"
+    const parent = appends ? Part.valueAt(at, toks.slice(0, -1)) : undefined
+    if (Array.isArray(parent)) toks[last] = String(parent.length)
     const r = applyPlain(at, [op])
     if (Result.isSuccess(r)) at = r.success
-    return { op: op.op, path: toks }
+    return Array.isArray(parent) ? { ...op, path: Part.pointer(toks) } : op
   })
 }

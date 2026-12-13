@@ -8,6 +8,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import type * as Differ from "effect/Differ"
 import type * as Equivalence from "effect/Equivalence"
 import { dual, pipe } from "effect/Function"
 import * as Option from "effect/Option"
@@ -271,3 +272,92 @@ export const resolve =
       }
       return Result.succeed(out)
     })
+
+/**
+ * Patches as Effect's `Differ` for a type's models: `diff` is `Patch.diff`, `combine` concatenation, and `patch` is
+ * `Patch.apply`, a patch that does not apply leaving the model as it was. `patch(a, diff(a, b))` is `b` for models
+ * that encode and decode back.
+ */
+export const differ = <M, E>(diagram: Part.Cataloged<M, E>): Differ.Differ<M, Patch> => {
+  const [changes, applied] = [diff(diagram), apply(diagram)]
+  return {
+    empty,
+    diff: (before, after) => changes(before, after),
+    combine: (first, second) => combine(first, second),
+    patch: (model, patch) => Result.getOrElse(applied(model, patch), () => model)
+  }
+}
+
+/** What `rebase` keeps as written. */
+export interface RebaseOptions {
+  /**
+   * Whether an operation's path, as RFC 6901 tokens, names its target so that no change moves it (an id-pointer: an
+   * id names the part wherever it moved). Such an operation is kept as written. None by default.
+   */
+  readonly fixed?: ((path: ReadonlyArray<string>) => boolean) | undefined
+}
+
+/** An operation as `rebase` moves it: its kind and its path's tokens. */
+type Moved = { readonly op: Operation["op"]; readonly path: ReadonlyArray<string> }
+
+const isIndex = (token: string | undefined): boolean => token !== undefined && /^\d+$/.test(token)
+
+const shiftIndex = (add: boolean, j: number, n: number, insert: boolean, after: boolean): number =>
+  add ? j + (j > n || (j === n && (!insert || after)) ? 1 : 0) : j === n && !insert ? -1 : j - (j > n ? 1 : 0)
+
+/**
+ * `a` moved past `b`, both made against one document: a position on the array `b` adds to or removes from shifts
+ * (an insert at `b`'s own position goes after it when `after`); undefined when `b` removed or replaced an ancestor
+ * of what `a` reaches, or removed what `a` reaches.
+ */
+const past = (a: Moved, b: Moved, after: boolean): Moved | undefined => {
+  const d = b.path.length - 1
+  const k = b.path[d]
+  const t = a.path[d]
+  if (k === undefined || t === undefined || Array.some(b.path, (x, i) => i < d && x !== a.path[i])) {
+    return a
+  }
+  if (b.op === "replace") return b.path.length < a.path.length && t === k ? undefined : a
+  const insert = a.op === "add" && a.path.length === b.path.length
+  if (!isIndex(k) || !isIndex(t)) return b.op === "remove" && t === k && !insert ? undefined : a
+  const j = Number(t)
+  const to = shiftIndex(b.op === "add", j, Number(k), insert, after)
+  return to < 0 ? undefined : to === j ? a : { op: a.op, path: Array.map(a.path, (x, i) => (i === d ? `${to}` : x)) }
+}
+
+/** A path's tokens; none when it is no strict RFC 6901 pointer. */
+const tokensOf = (pointer: string): ReadonlyArray<string> =>
+  Option.getOrElse(Part.tokens(pointer), (): ReadonlyArray<string> => [])
+
+/**
+ * A patch made against a document, moved past `over`, a patch that landed on that document first (its paths as
+ * positions, each as its operation finds the document): a position on an array `over` adds to or removes from shifts
+ * past it, and an insert at the place `over` inserted at goes after it. None when `over` removed or replaced what the
+ * patch reaches: the patch no longer says what it meant. An operation `options.fixed` names is kept as written.
+ */
+export const rebase: {
+  (over: Patch, options?: RebaseOptions): (self: Patch) => Option.Option<Patch>
+  (self: Patch, over: Patch, options?: RebaseOptions): Option.Option<Patch>
+} = /*#__PURE__*/ dual(
+  (args) => Array.isArray(args[0]) && Array.isArray(args[1]),
+  (self: Patch, over: Patch, options?: RebaseOptions): Option.Option<Patch> => {
+    const fixed = options?.fixed ?? (() => false)
+    const made = Array.map(self, (op): Moved => ({ op: op.op, path: tokensOf(op.path) }))
+    const ops: Array<Moved> = [...made]
+    for (const landed of over) {
+      let b: Moved | undefined = { op: landed.op, path: tokensOf(landed.path) }
+      for (let i = 0; i < ops.length && b !== undefined; i++) {
+        const a = ops[i]
+        if (a === undefined || fixed(a.path)) continue
+        const moved = past(a, b, true)
+        if (moved === undefined) return Option.none()
+        b = past(b, a, false)
+        ops[i] = moved
+      }
+    }
+    return Option.some(Array.map(self, (op, i) => {
+      const moved = ops[i]
+      return moved === undefined || moved === made[i] ? op : { ...op, path: Part.pointer(moved.path) }
+    }))
+  }
+)

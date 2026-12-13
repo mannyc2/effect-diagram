@@ -14,6 +14,7 @@
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Csv from "effect/encoding/Csv"
 import * as Json5 from "effect/encoding/Json5"
 import * as Jsonc from "effect/encoding/Jsonc"
 import * as Toml from "effect/encoding/Toml"
@@ -25,6 +26,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Lines from "./internal/formats/lines.ts"
 import * as Check from "./internal/model/check.ts"
@@ -168,32 +170,31 @@ export const detect = (name: string | undefined, text: string): Format => {
   return /^\[\[?[^\]]+\]\]?\s*(?:#.*)?$|^[\w"'-]+\s*=/.test(first) ? "toml" : "lines"
 }
 
-const CELL = /[ \t]*(?:"((?:[^"]|"")*)"[ \t]*|([^,\r\n]*))(,|\r\n|\n|\r|$)/y
+const CSV = { ignoreEmptyLines: true, maxRecordSize: Infinity } as const
 
-/** RFC 4180 rows: commas, quotes with `""` inside, CRLF, LF or CR; UTF-8 BOM stripped; blank lines skipped (s4). */
-const rowsOf = (raw: string): Result.Result<Array<Array<string>>, Problem.Problem> => {
-  const text = stripBom(raw)
-  const rows: Array<Array<string>> = []
-  let row: Array<string> = []
-  for (let at = 0; at < text.length;) {
-    CELL.lastIndex = at
-    const m = CELL.exec(text)
-    if (m === null || (m[2] !== undefined && String.startsWith(String.trimStart(m[2]), "\""))) {
-      const line = String.split(String.slice(text, 0, at), /\r\n?|\n/).length
-      const span = { line, column: 1, endLine: line, endColumn: 1 }
-      return Result.fail(Check.error("syntax", "", `the quote opened on line ${line} is never closed`, { span }))
-    }
-    row.push(m[1] === undefined ? m[2] ?? "" : String.replace(m[1], /""/g, "\""))
-    at = m[3] === "" ? text.length : CELL.lastIndex
-    if (m[3] === ",") {
-      if (at === text.length) row.push("")
-      else continue
-    }
-    if (Array.some(row, (x) => String.trim(x) !== "")) rows.push(row)
-    row = []
-  }
-  return Result.succeed(rows)
+const csvProblem = (error: Csv.CsvError): Problem.Problem => {
+  const line = error.line
+  const span = { line, column: 1, endLine: line, endColumn: 1 }
+  const message = error.message === "Unterminated quoted field"
+    ? `the quote opened on line ${line} is never closed`
+    : `line ${line}: ${error.message}`
+  return Check.error("syntax", "", message, { span })
 }
+
+/**
+ * RFC 4180 rows, read by Effect's CSV reader: commas, quotes with `""` inside, CRLF, LF or CR; UTF-8 BOM stripped;
+ * rows whose cells are all blank skipped (s4).
+ */
+const rowsOf = (raw: string): Result.Result<Array<Csv.Row>, Problem.Problem> =>
+  pipe(
+    Stream.succeed(stripBom(raw)),
+    Stream.pipeThroughChannel(Csv.decodeString(CSV)),
+    Stream.filter((row) => Array.some(row, (x) => String.trim(x) !== "")),
+    Stream.runCollect,
+    Effect.result,
+    Effect.runSync,
+    Result.mapError(csvProblem)
+  )
 
 const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
 const THOUSANDS = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/

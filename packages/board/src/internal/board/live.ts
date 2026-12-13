@@ -65,11 +65,11 @@ export interface Step {
   readonly target: "model" | "look"
 }
 
-/** An operation as a rebase reads it: its kind and its path's tokens. */
-export type Moved = { readonly op: Patch.Operation["op"]; readonly path: ReadonlyArray<string> }
-
-/** A landed change, each path a position in the document as its operation found it: what a rebase moves past. */
-type Landed = { readonly version: number; readonly target: "model" | "look"; readonly ops: ReadonlyArray<Moved> }
+/**
+ * A landed change, each path a position in the document as its operation found it: what a rebase moves past
+ * (`Patch.rebase`).
+ */
+type Landed = { readonly version: number; readonly target: "model" | "look"; readonly ops: Patch.Patch }
 
 /** Who started the held drag: a pointer by its id, or the keyboard (eliminates sentinel `pointer: -1`). */
 type Source =

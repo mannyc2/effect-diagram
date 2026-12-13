@@ -1,7 +1,7 @@
 /** Scene: hit-testing to the drawn curve, distances, outlines, arc length, placements, page boxes, parts, deform, lint. */
 import { describe, expect, it } from "@effect/vitest"
-import * as Look from "effect-diagram/Look"
 import * as Camera from "effect-diagram/Camera"
+import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"

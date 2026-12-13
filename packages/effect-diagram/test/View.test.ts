@@ -6,9 +6,9 @@
  * actors on the page ride and a caption doesn't.
  */
 import { describe, expect, it, layer } from "@effect/vitest"
+import * as Camera from "effect-diagram/Camera"
 import * as Film from "effect-diagram/Film"
 import * as Motion from "effect-diagram/Motion"
-import * as Camera from "effect-diagram/Camera"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"

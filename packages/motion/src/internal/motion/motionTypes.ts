@@ -1,8 +1,8 @@
 /** The motion types `Motion` shares with its implementation (`./*.ts` here); `Motion` re-exports them. */
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Effect from "effect/Effect"
 import type * as Stream from "effect/Stream"
 

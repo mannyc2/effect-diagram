@@ -12,7 +12,6 @@ import * as Duration from 'effect/Duration';
 import { Duration as Duration_2 } from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import { Effect as Effect_2 } from 'effect/Effect';
-import type * as Frame_2 from '@effect-diagram/scene/Frame';
 import { Frequency } from 'effect/Metric';
 import * as HashMap from 'effect/HashMap';
 import { Histogram } from 'effect/Metric';
@@ -35,6 +34,7 @@ import { Scope } from 'effect/Scope';
 import * as Stream from 'effect/Stream';
 import * as SubscriptionRef from 'effect/SubscriptionRef';
 import { TypeCodeInfo } from '@effect-diagram/doc/Problem';
+import type * as Viewport from '@effect-diagram/scene/Viewport';
 import { YieldableError } from 'effect/Cause';
 
 // @public
@@ -344,7 +344,7 @@ interface Cue extends Contact {
 }
 
 // @public
-type Curve = Look.Curve;
+type Curve = Look.CurveSpec;
 
 // @public
 const curve: (c?: Curve, duration?: Duration.Input) => (x: number) => number;
@@ -598,13 +598,13 @@ interface Frame {
 }
 
 // @public
-const frame_2: <R>(film: Film_2<R>, time: Input) => Effect_2<Frame, never, R>;
-
-// @public
-const Frame_3: Schema.brand<Schema.Int, "Frame">;
+const Frame_2: Schema.brand<Schema.Int, "Frame">;
 
 // @public (undocumented)
-type Frame_3 = typeof Frame_3.Type;
+type Frame_2 = typeof Frame_2.Type;
+
+// @public
+const frame_2: <R>(film: Film_2<R>, time: Input) => Effect_2<Frame, never, R>;
 
 // @public
 class FrameRate extends /*#__PURE__*/ FrameRate_base {
@@ -1425,7 +1425,7 @@ declare namespace Script {
         ContactFact,
         Dropped,
         Fact,
-        Frame_3 as Frame,
+        Frame_2 as Frame,
         FrameRate,
         Held,
         Hovered,
@@ -1872,7 +1872,7 @@ interface Timeline {
     readonly at: (time: number) => Scene.Scene;
     // (undocumented)
     readonly duration: number;
-    readonly frame?: Frame_2.Frame | undefined;
+    readonly frame?: Viewport.Viewport | undefined;
     // (undocumented)
     readonly steps: ReadonlyArray<Step>;
 }
@@ -1882,7 +1882,7 @@ const timeline: (steps: ReadonlyArray<Step>, options?: TimelineOptions) => Timel
 
 // @public
 interface TimelineOptions {
-    readonly frame?: Frame_2.Frame | undefined;
+    readonly frame?: Viewport.Viewport | undefined;
     readonly narration?: ReadonlyArray<{
         readonly word: string;
         readonly time: number;

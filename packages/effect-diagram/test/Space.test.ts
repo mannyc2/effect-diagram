@@ -1,9 +1,9 @@
 /** Groups, poses and the camera: where marks are drawn, what queries see, what writers nest and what the lint says. */
 import { describe, expect, it } from "@effect/vitest"
-import * as Viewport from "effect-diagram/Viewport"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
+import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"

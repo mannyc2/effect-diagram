@@ -3,8 +3,8 @@
  * into a frame's safe box (the whole scene, without one), its zoom kept within limits, turned about the frame's
  * middle. One map for the scene (`scene.camera`), never one per mark: a group pinned to the viewport stays put. Pure.
  */
-import * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Number from "effect/Number"
 import { lerp } from "./curve.ts"
 
@@ -37,7 +37,10 @@ const after = (c: Matrix, t: Matrix): Matrix => [
  * A scene held to a frame: the frame's size, the scene scaled by the frame's fit (whole inside it, filling it, or as
  * it is) and centred, through its camera. `home` is where the scene's own box lands.
  */
-export const framed = (scene: Scene.Scene, frame: Viewport.Viewport): { readonly scene: Scene.Scene; readonly home: Box } => {
+export const framed = (
+  scene: Scene.Scene,
+  frame: Viewport.Viewport
+): { readonly scene: Scene.Scene; readonly home: Box } => {
   const [sx, sy] = [frame.width / scene.width, frame.height / scene.height]
   const raw = frame.fit === "none" ? 1 : frame.fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy)
   const k = globalThis.Number.isFinite(raw) && raw > 0 ? raw : 1

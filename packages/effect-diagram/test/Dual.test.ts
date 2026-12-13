@@ -4,6 +4,7 @@
  * The two forms give the same result, with and without the optional arguments.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Frames from "effect-diagram/Frames"
@@ -13,7 +14,6 @@ import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Motion from "effect-diagram/Motion"
 import * as Scale from "effect-diagram/Scale"
-import * as Camera from "effect-diagram/Camera"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"

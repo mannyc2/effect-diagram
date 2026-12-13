@@ -147,7 +147,7 @@ The 0.1.0-beta.0 barrel's namespaces:
 | `Mark`                     | `effect-diagram/Scene` (marks with ids, roles and part keys)                                                                                                      |
 | `Motion`                   | `effect-diagram/Motion`                                                                                                                                           |
 | `Paint`                    | `effect-diagram/Svg` (`Svg.write`, `Svg.toCss`) and the look's palette                                                                                            |
-| `Panel`                    | none: a look's settings are its Schema (`Look.OverrideSchema`)                                                                                                          |
+| `Panel`                    | none: a look's settings are its Schema (`Look.OverrideSchema`)                                                                                                    |
 | `Part`                     | `effect-diagram/Part` (collections and references on the Schema)                                                                                                  |
 | `Picture`                  | `effect-diagram/Scene`                                                                                                                                            |
 | `Problem`                  | `effect-diagram/Problem` (one flat record: code, severity, pointer, message, a fix as a patch)                                                                    |

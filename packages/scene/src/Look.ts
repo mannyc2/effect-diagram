@@ -144,8 +144,13 @@ export const withOverride: {
     Effect.updateService(self, Current, (outer) => Plain.merge(outer, override))
 )
 
+/**
+ * Overrides combined as `merge` merges them, the later over the earlier, from the empty override: fold a list of
+ * overrides into one before merging it over a look.
+ */
 export const ReducerOverride: Reducer.Reducer<Override> = /*#__PURE__*/ Reducer.make<Override>(Plain.combine, {})
 
+/** Two overrides as one, the second over the first, as `merge` merges them (`ReducerOverride` without its empty). */
 export const CombinerOverride: Combiner.Combiner<Override> = ReducerOverride
 
 /**

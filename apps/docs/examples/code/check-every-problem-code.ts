@@ -4,12 +4,12 @@
 // (`Motion.audit`). `raise` runs every built-in case and keeps the problem with its code, fix and all; the types'
 // own cases are in check-every-type-code.ts, and `raiseTypeCodes` runs those.
 import * as Diagram from "effect-diagram/Diagram"
-import * as Viewport from "effect-diagram/Viewport"
 import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"

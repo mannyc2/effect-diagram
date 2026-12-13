@@ -95,7 +95,7 @@ export const labOfLch = (L: number, C: number, H: number): Lab => {
 export const deltaE = (p: Lab, q: Lab): number => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 
 const EDGE = 1e-6
-const within = (v: number): boolean => v >= -EDGE && v <= 1 + EDGE
+const within = (v: number): boolean => Number.between(v, { minimum: -EDGE, maximum: 1 + EDGE })
 const inside = (rgb: Rgb): boolean => within(rgb[0]) && within(rgb[1]) && within(rgb[2])
 const clip = (rgb: Rgb): Rgb => [
   Number.clamp(rgb[0], { minimum: 0, maximum: 1 }),

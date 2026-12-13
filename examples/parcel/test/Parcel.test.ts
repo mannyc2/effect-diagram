@@ -4,9 +4,9 @@
  * and its mittens sit at its side points; and the box stands alone without them.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Part from "effect-diagram/Part"
-import * as Camera from "effect-diagram/Camera"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"

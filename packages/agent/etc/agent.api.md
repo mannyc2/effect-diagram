@@ -5,7 +5,7 @@
 ```ts
 
 import * as Context from 'effect/Context';
-import { Curve } from '@effect-diagram/scene/Look';
+import { CurveSpec } from '@effect-diagram/scene/Look';
 import * as Diagram from '@effect-diagram/core/Diagram';
 import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
@@ -821,7 +821,7 @@ const FilmInput: Schema.Struct<{
         readonly pace: Schema.optional<Schema.Struct<{
             readonly base: Schema.optional<Schema.Finite>;
             readonly speed: Schema.optional<Schema.Finite>;
-            readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+            readonly curve: Schema.optional<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
         }>>;
     }>>;
     readonly camera: Schema.optional<Schema.Struct<{
@@ -853,7 +853,7 @@ const FilmInput: Schema.Struct<{
             readonly base: Schema.optional<Schema.Finite>;
             readonly pan: Schema.optional<Schema.Finite>;
             readonly zoom: Schema.optional<Schema.Finite>;
-            readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+            readonly curve: Schema.optional<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
         }>>;
         readonly lag: Schema.optional<Schema.Finite>;
         readonly smooth: Schema.optional<Schema.Finite>;
@@ -1004,7 +1004,7 @@ const FilmPlanParams: Schema.Struct<{
             readonly pace: Schema.optional<Schema.Struct<{
                 readonly base: Schema.optional<Schema.Finite>;
                 readonly speed: Schema.optional<Schema.Finite>;
-                readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+                readonly curve: Schema.optional<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
             }>>;
         }>>;
         readonly camera: Schema.optional<Schema.Struct<{
@@ -1036,7 +1036,7 @@ const FilmPlanParams: Schema.Struct<{
                 readonly base: Schema.optional<Schema.Finite>;
                 readonly pan: Schema.optional<Schema.Finite>;
                 readonly zoom: Schema.optional<Schema.Finite>;
-                readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+                readonly curve: Schema.optional<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
             }>>;
             readonly lag: Schema.optional<Schema.Finite>;
             readonly smooth: Schema.optional<Schema.Finite>;
@@ -1283,7 +1283,7 @@ const FilmSheetParams: Schema.Struct<{
             readonly pace: Schema.optional<Schema.Struct<{
                 readonly base: Schema.optional<Schema.Finite>;
                 readonly speed: Schema.optional<Schema.Finite>;
-                readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+                readonly curve: Schema.optional<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
             }>>;
         }>>;
         readonly camera: Schema.optional<Schema.Struct<{
@@ -1315,7 +1315,7 @@ const FilmSheetParams: Schema.Struct<{
                 readonly base: Schema.optional<Schema.Finite>;
                 readonly pan: Schema.optional<Schema.Finite>;
                 readonly zoom: Schema.optional<Schema.Finite>;
-                readonly curve: Schema.optional<Schema.Codec<Look.Curve, Look.Curve, never, never>>;
+                readonly curve: Schema.optional<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
             }>>;
             readonly lag: Schema.optional<Schema.Finite>;
             readonly smooth: Schema.optional<Schema.Finite>;
@@ -2327,7 +2327,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"cast", Schema.Struct<{
             readonly pace: Schema.optional<Schema.Struct<{
                 readonly base: Schema.optional<Schema.Finite>;
                 readonly speed: Schema.optional<Schema.Finite>;
-                readonly curve: Schema.optional<Schema.Codec<Curve, Curve, never, never>>;
+                readonly curve: Schema.optional<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
             }>>;
         }>>;
         readonly camera: Schema.optional<Schema.Struct<{
@@ -2359,7 +2359,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"cast", Schema.Struct<{
                 readonly base: Schema.optional<Schema.Finite>;
                 readonly pan: Schema.optional<Schema.Finite>;
                 readonly zoom: Schema.optional<Schema.Finite>;
-                readonly curve: Schema.optional<Schema.Codec<Curve, Curve, never, never>>;
+                readonly curve: Schema.optional<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
             }>>;
             readonly lag: Schema.optional<Schema.Finite>;
             readonly smooth: Schema.optional<Schema.Finite>;
@@ -2591,7 +2591,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"cast", Schema.Struct<{
             readonly pace: Schema.optional<Schema.Struct<{
                 readonly base: Schema.optional<Schema.Finite>;
                 readonly speed: Schema.optional<Schema.Finite>;
-                readonly curve: Schema.optional<Schema.Codec<Curve, Curve, never, never>>;
+                readonly curve: Schema.optional<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
             }>>;
         }>>;
         readonly camera: Schema.optional<Schema.Struct<{
@@ -2623,7 +2623,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"cast", Schema.Struct<{
                 readonly base: Schema.optional<Schema.Finite>;
                 readonly pan: Schema.optional<Schema.Finite>;
                 readonly zoom: Schema.optional<Schema.Finite>;
-                readonly curve: Schema.optional<Schema.Codec<Curve, Curve, never, never>>;
+                readonly curve: Schema.optional<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
             }>>;
             readonly lag: Schema.optional<Schema.Finite>;
             readonly smooth: Schema.optional<Schema.Finite>;

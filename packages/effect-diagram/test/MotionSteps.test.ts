@@ -355,7 +355,9 @@ describe("Motion with character", () => {
     expect(shot({ frame: "all", padding: 0, minZoom: 1.5 }).camera).toEqual([1.5, 0, 0, 1.5, -100, -5])
     expect(shot({ frame: ["nothing"] })).toBe(base)
     // Into the safe box, past the margins.
-    const safe = shot({ frame: box, padding: 0 }, { frame: Viewport.make({ width: 400, height: 200, safe: { top: 50 } }) })
+    const safe = shot({ frame: box, padding: 0 }, {
+      frame: Viewport.make({ width: 400, height: 200, safe: { top: 50 } })
+    })
     expect(safe.camera).toEqual([3, 0, 0, 3, 50, 50])
     // A box is the scene's: through the frame's fit first.
     const fitted = shot({ frame: box, padding: 0 }, { frame: Viewport.make({ width: 800, height: 600 }) })

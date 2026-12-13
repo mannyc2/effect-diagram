@@ -260,7 +260,7 @@ const blendExample: Blend = {
 
 /** Weights scaled to sum to one, as `mixMany` scales them. */
 const shares = (ws: ReadonlyArray<number>): ReadonlyArray<number> => {
-  const sum = Array.reduce(ws, 0, (s, w) => s + w)
+  const sum = Number.sumAll(ws)
   return Array.map(ws, (w) => w / sum)
 }
 

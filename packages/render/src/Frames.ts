@@ -24,8 +24,8 @@
  * @stability unstable
  * @since 1.0.0
  */
-import type * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"

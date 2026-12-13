@@ -4,8 +4,8 @@
  * shows from and to; and the steps that name a preset, a target or a word nothing has. Pure.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Scene from "@effect-diagram/scene/Scene"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"

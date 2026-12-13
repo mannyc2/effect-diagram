@@ -117,7 +117,10 @@ const finite = (v: number | undefined, fallback: number): number =>
 export const fitBox = (box: Box, viewport: Size, options?: FitCameraOptions): Camera => {
   const padding = finite(options?.padding, 24)
   const [least, most] = [finite(options?.minZoom, 0.1), finite(options?.maxZoom, 8)]
-  const room = { width: Number.max(1, viewport.width - 2 * padding), height: Number.max(1, viewport.height - 2 * padding) }
+  const room = {
+    width: Number.max(1, viewport.width - 2 * padding),
+    height: Number.max(1, viewport.height - 2 * padding)
+  }
   const [across, down] = [room.width / box.width, room.height / box.height]
   const wanted = options?.fit === "cover" ? Number.max(across, down) : Number.min(across, down)
   const zoom = Number.clamp(globalThis.Number.isNaN(wanted) ? most : wanted, { minimum: least, maximum: most })
@@ -161,7 +164,10 @@ export const zoomAt: {
     return Option.match(unproject(self, viewport, anchorScreen), {
       onNone: () => self,
       onSome: (world) => {
-        const v = turn({ x: anchorScreen.x - viewport.width / 2, y: anchorScreen.y - viewport.height / 2 }, -self.rotate)
+        const v = turn(
+          { x: anchorScreen.x - viewport.width / 2, y: anchorScreen.y - viewport.height / 2 },
+          -self.rotate
+        )
         return { ...self, zoom, x: world.x - v.x / zoom, y: world.y - v.y / zoom }
       }
     })
@@ -190,10 +196,11 @@ export const compose: {
   (outer: Placement, inner: Placement): Placement
 } = /*#__PURE__*/ dual(
   2,
-  (outer: Camera | Placement, inner: Camera | Placement): Camera | Placement =>
-    isCamera(outer) && isCamera(inner)
-      ? composeCameras(outer, inner)
-      : Outlines.compose(outer as Placement, inner as Placement)
+  (outer: Camera | Placement, inner: Camera | Placement): Camera | Placement => {
+    // The overloads pair a camera with a camera and a placement with a placement; a mix keeps the outer one.
+    if (isCamera(outer)) return isCamera(inner) ? composeCameras(outer, inner) : outer
+    return isCamera(inner) ? outer : Outlines.compose(outer, inner)
+  }
 )
 
 /** A drawing's point, or outline (R-CHAR-17), in the space a placement maps it into (R-CHAR-03). */
@@ -265,7 +272,12 @@ export const interpolate = (from: Camera, to: Camera, t: number, options?: Inter
     return make({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, zoom, rotate })
   }
   const span = finite(options?.span, 1000)
-  const [x, y, w] = flight([from.x, from.y, span / from.zoom], [to.x, to.y, span / to.zoom], t, finite(options?.rho, 1.42))
+  const [x, y, w] = flight(
+    [from.x, from.y, span / from.zoom],
+    [to.x, to.y, span / to.zoom],
+    t,
+    finite(options?.rho, 1.42)
+  )
   return Array.every([x, y, w], (v) => globalThis.Number.isFinite(v)) && w > 0
     ? make({ x, y, zoom: span / w, rotate })
     : make({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, zoom: from.zoom, rotate })

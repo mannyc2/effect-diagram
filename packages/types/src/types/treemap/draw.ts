@@ -137,7 +137,7 @@ const slice = (
   const across = w >= h
   const side = across ? w : h
   let offset = 0
-  boxes.forEach((b, i) => {
+  Array.forEach(boxes, (b, i) => {
     const length = i === boxes.length - 1 ? side - offset : (b.value / total) * side
     const [bx, by, bw, bh] = across ? [x + offset, y, length, h] : [x, y + offset, w, length]
     const gx = Math.round(bx + bw - gap / 2) > Math.round(bx + gap / 2) ? gap / 2 : 0

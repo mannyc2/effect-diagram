@@ -223,37 +223,46 @@ const syncNode = (u: unknown): Result.Result<Visual.Visual<"sync">, string> => {
     const solver = options["solver"]
     const children = u["children"]
     if (!Array.isArray(children)) return Result.fail("a canvas has no children")
-    return Result.map(Result.all(Array.map(children, syncNode)), (kids) =>
-      common(Visual.canvas(kids, Predicate.isString(solver) ? { solver } : undefined)))
+    return Result.map(
+      Result.all(Array.map(children, syncNode)),
+      (kids) => common(Visual.canvas(kids, Predicate.isString(solver) ? { solver } : undefined))
+    )
   }
-  return Result.fail(`a ${String(u["_tag"])} backdrop does not fold yet`)
+  const tag = u["_tag"]
+  return Result.fail(`a ${Predicate.isString(tag) ? tag : "nameless"} backdrop does not fold yet`)
+}
+
+/** A canvas read back: its children, its fixed size and the solver that filled it. */
+const canvasOf = (u: Readonly<Record<string, unknown>>, registry: Registry): Result.Result<Visual.Visual, string> => {
+  const options = isRecord(u["options"]) ? u["options"] : {}
+  const [width, height, solver] = [options["width"], options["height"], options["solver"]]
+  return Result.map(kids(u["children"], registry), (children) =>
+    Visual.canvas(children, {
+      ...(typeof width === "number" ? { width } : {}),
+      ...(typeof height === "number" ? { height } : {}),
+      ...(typeof solver === "string" ? { solver } : {})
+    }))
+}
+
+/** A backdrop read back, over the one host a diagram's visual has: a scene leaf. */
+const backdropOf = (u: Readonly<Record<string, unknown>>): Result.Result<Visual.Visual, string> => {
+  const host = u["child"]
+  if (!isRecord(host) || host["_tag"] !== "FromScene" || host["id"] !== undefined) {
+    return Result.fail("a backdrop over other than a scene leaf does not fold yet")
+  }
+  return Result.flatMap(syncNode(u["backdrop"]), (back) =>
+    Result.mapBoth(readScene(host["scene"]), {
+      onFailure: (e) => `a backdrop's host scene does not read: ${e.message}`,
+      onSuccess: (scene) => Visual.withBackdrop(Visual.fromScene(scene), back)
+    }))
 }
 
 const kind = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> => {
   if (!isRecord(u)) return Result.fail("a node is no object")
   const tag = u["_tag"]
   if (tag === "Empty") return Result.succeed(Visual.empty)
-  if (tag === "Canvas") {
-    const options = isRecord(u["options"]) ? u["options"] : {}
-    const [width, height, solver] = [options["width"], options["height"], options["solver"]]
-    return Result.map(kids(u["children"], registry), (children) =>
-      Visual.canvas(children, {
-        ...(typeof width === "number" ? { width } : {}),
-        ...(typeof height === "number" ? { height } : {}),
-        ...(typeof solver === "string" ? { solver } : {})
-      }))
-  }
-  if (tag === "Backdrop") {
-    const host = u["child"]
-    if (!isRecord(host) || host["_tag"] !== "FromScene" || host["id"] !== undefined) {
-      return Result.fail("a backdrop over other than a scene leaf does not fold yet")
-    }
-    return Result.flatMap(syncNode(u["backdrop"]), (back) =>
-      Result.mapBoth(readScene(host["scene"]), {
-        onFailure: (e) => `a backdrop's host scene does not read: ${e.message}`,
-        onSuccess: (scene) => Visual.withBackdrop(Visual.fromScene(scene), back)
-      }))
-  }
+  if (tag === "Canvas") return canvasOf(u, registry)
+  if (tag === "Backdrop") return backdropOf(u)
   if (tag === "FromScene") {
     const id = u["id"]
     return Result.mapBoth(readScene(u["scene"]), {
@@ -396,11 +405,14 @@ export const drawSeparatesDefectLaw = <M, E>(
 
 // ── 5. Small edits ──────────────────────────────────────────────────────────
 
-/** A model and the same model with one node part added or removed, the part's key named. */
-export interface Edit<M> {
+/**
+ * A model with one node part added or removed, the part's key named: input to draw as an author's edit is, salvaged
+ * (`Diagram.drawUnknown`).
+ */
+export interface Edit {
   readonly name: "added" | "removed"
   readonly part: string
-  readonly model: M
+  readonly model: unknown
 }
 
 /**
@@ -408,7 +420,7 @@ export interface Edit<M> {
  * with two or more removed (with every edge whose ends name it), and a copy of it added under a fresh id. None when
  * the model has no such collection (a tree written nested).
  */
-export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): ReadonlyArray<Edit<M>> => {
+export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): ReadonlyArray<Edit> => {
   if (!isRecord(model)) return []
   const nodes = Array.findFirst(diagram.catalog.collections, (c) => {
     const list = model[c.key]
@@ -432,10 +444,8 @@ export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): Reado
   }
   const copy = { ...last, [id]: fresh, ...(Predicate.isString(last["label"]) ? { label: `${last["label"]}+` } : {}) }
   return [
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the model with one element of a list dropped is a model of the same type
-    { name: "removed", part: `${key}/${gone}`, model: without as M },
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above, with one element copied in
-    { name: "added", part: `${key}/${fresh}`, model: { ...model, [key]: [...list, copy] } as M }
+    { name: "removed", part: `${key}/${gone}`, model: without },
+    { name: "added", part: `${key}/${fresh}`, model: { ...model, [key]: [...list, copy] } }
   ]
 }
 
@@ -463,13 +473,13 @@ const centres = (scene: Scene.Scene): ReadonlyMap<string, Scene.Point> => {
 export const displacement = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
-  edit: Edit<M>,
+  edit: Edit,
   options?: { readonly layout?: Layout.Settings | undefined }
 ): Effect.Effect<number, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const layout = options?.layout
     const before = (yield* Diagram.drawTotal(diagram, model, { layout })).scene
-    const after = (yield* Diagram.drawTotal(diagram, edit.model, { layout, previous: before })).scene
+    const after = (yield* Diagram.drawUnknown(diagram, edit.model, { layout, previous: before })).scene
     const [was, now] = [centres(before), centres(after)]
     const moved = Array.filterMap(Array.fromIterable(was), ([part, p]) => {
       const q = now.get(part)

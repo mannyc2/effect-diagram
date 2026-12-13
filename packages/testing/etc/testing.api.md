@@ -111,7 +111,11 @@ declare namespace DiagramLaws {
         fold,
         unfold,
         visualFoldRoundTripLaw,
-        drawSeparatesDefectLaw
+        drawSeparatesDefectLaw,
+        Edit_2 as Edit,
+        nodeEdits,
+        displacement,
+        smallEditSmallMoveLaw
     }
 }
 
@@ -120,6 +124,11 @@ const diagramUsesPublicVisualLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: 
 
 // @public
 const diagramWrapping: <M, E>(diagram: Diagram.Diagram<M, E>, models?: ReadonlyArray<M>) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
+const displacement: <M, E>(diagram: Diagram.Diagram<M, E>, model: M, edit: Edit_2, options?: {
+    readonly layout?: Layout.Settings | undefined;
+}) => Effect.Effect<number, never, Text_2.TextMetrics>;
 
 // @public
 const dragFeel: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions & {
@@ -141,6 +150,16 @@ interface Edit<M> {
     readonly model: M;
     // (undocumented)
     readonly patch: Patch.Patch;
+}
+
+// @public
+interface Edit_2 {
+    // (undocumented)
+    readonly model: unknown;
+    // (undocumented)
+    readonly name: "added" | "removed";
+    // (undocumented)
+    readonly part: string;
 }
 
 // @public
@@ -289,6 +308,9 @@ const mixOklabAgrees: (options?: CheckOptions) => Effect.Effect<LawResult>;
 const nearStill: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const nodeEdits: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => ReadonlyArray<Edit_2>;
+
+// @public
 const ownership: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
@@ -374,6 +396,11 @@ declare namespace SceneLaws {
         viewportSchemaRoundTrip
     }
 }
+
+// @public
+const smallEditSmallMoveLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M, k: number, options?: {
+    readonly layout?: Layout.Settings | undefined;
+}) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const snapshot: (scene: Scene.Scene) => string;

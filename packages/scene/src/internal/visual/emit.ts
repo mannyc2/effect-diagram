@@ -204,7 +204,9 @@ const visit = (
   const grouped = groupOf(l, group, pose, opacity, out)
   // A scene leaf drawn as no group of its own still brings its groups, hung from the group it sits in.
   if (!grouped && l.leaf._tag === "Marks") {
-    for (const g of l.leaf.groups) out.groups.push(g.parent === undefined && group !== undefined ? { ...g, parent: group } : g)
+    for (const g of l.leaf.groups) {
+      out.groups.push(g.parent === undefined && group !== undefined ? { ...g, parent: group } : g)
+    }
   }
   const inner = grouped ? l.id : group
   if (l.leaf._tag !== "None") leafOut(l, o, box, inner, grouped ? undefined : pose, grouped ? undefined : opacity, out)

@@ -12,6 +12,7 @@ import { example, Toy } from "../toy.ts"
 
 const { DiagramLaws } = Testing
 const types = Array.map(Types.all, (codec) => codec.diagram)
+const encodeScene = /*#__PURE__*/ Schema.encodeUnknownExit(Scene.Schema)
 
 const holds = (r: Testing.LawResult, name: string) =>
   expect(r, `${name}: ${r.law}: ${r.message}`).toMatchObject({ ok: true })
@@ -45,7 +46,7 @@ describe("the diagram laws", () => {
     Effect.gen(function*() {
       for (const d of types) {
         const { scene } = yield* Diagram.drawTotal(d, d.guide.example)
-        expect(Exit.isSuccess(Schema.encodeUnknownExit(Scene.Schema)(scene)), d.name).toBe(true)
+        expect(Exit.isSuccess(encodeScene(scene)), d.name).toBe(true)
       }
     }).pipe(Effect.provide(Testing.fixedText())))
 })

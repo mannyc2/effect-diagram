@@ -13,18 +13,15 @@ import * as Types from "effect-diagram/Types"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
-import * as fs from "node:fs"
-import * as path from "node:path"
+import budgets from "../../../../bench/budgets.json" with { type: "json" }
+import types from "../../../../bench/fixtures/types.json" with { type: "json" }
 
-const ROOT = path.join(import.meta.dirname, "../../../..")
-const read = (file: string): unknown => JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8"))
-const budgets = read("bench/budgets.json") as { readonly kits: { readonly share: Readonly<Record<string, number>> } }
-const fixtures = (read("bench/fixtures/types.json") as {
-  readonly types: ReadonlyArray<{ readonly name: string; readonly fixture: { readonly mermaid: string } }>
-}).types
+const floors: Readonly<Record<string, number>> = budgets.kits.share
+const fixtures = types.types
 
 const envOf = Effect.gen(function*() {
   const look = yield* Look.Current
@@ -36,7 +33,9 @@ const envOf = Effect.gen(function*() {
 
 describe("the kits' share of declared placement", () => {
   it("has a floor for every built-in type", () => {
-    for (const codec of Types.all) expect(budgets.kits.share[codec.diagram.name], codec.diagram.name).toBeTypeOf("number")
+    for (const codec of Types.all) {
+      expect(floors[codec.diagram.name], codec.diagram.name).toBeTypeOf("number")
+    }
   })
 
   it.effect("each type's visual places at least its floor's share of marks by relations or a solver", () =>
@@ -46,8 +45,9 @@ describe("the kits' share of declared placement", () => {
         const codec = Option.getOrThrow(Array.findFirst(Types.all, (c) => c.diagram.name === f.name))
         const model = Result.getOrThrow(Mermaid.read([codec])(f.fixture.mermaid)).model
         const audit = Visual.audit(Diagram.toVisual(codec.diagram, model, env))
-        const share = audit.marks === 0 ? 0 : (audit.relation + audit.solver) / audit.marks
-        expect(share, `${f.name}: ${JSON.stringify(audit)}`).toBeGreaterThanOrEqual(budgets.kits.share[f.name] ?? 1)
+        const share = Option.getOrElse(Number.divide(audit.relation + audit.solver, audit.marks), () => 0)
+        const counts = `${audit.relation} by relations and ${audit.solver} by a solver of ${audit.marks}`
+        expect(share, `${f.name}: ${counts}`).toBeGreaterThanOrEqual(floors[f.name] ?? 1)
       }
     }).pipe(Effect.provide(Text.layerBuiltin)))
 })

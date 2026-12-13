@@ -270,6 +270,11 @@
       "types": "./dist/Stage.d.ts",
       "default": "./dist/Stage.js"
     },
+    "./Story": {
+      "@effect-diagram/source": "./src/Story.ts",
+      "types": "./dist/Story.d.ts",
+      "default": "./dist/Story.js"
+    },
     "./Svg": {
       "@effect-diagram/source": "./src/Svg.ts",
       "types": "./dist/Svg.d.ts",

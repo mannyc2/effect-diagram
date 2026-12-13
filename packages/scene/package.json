@@ -44,6 +44,16 @@
       "types": "./dist/Scene.d.ts",
       "default": "./dist/Scene.js"
     },
+    "./Solver": {
+      "@effect-diagram/source": "./src/Solver.ts",
+      "types": "./dist/Solver.d.ts",
+      "default": "./dist/Solver.js"
+    },
+    "./Visual": {
+      "@effect-diagram/source": "./src/Visual.ts",
+      "types": "./dist/Visual.d.ts",
+      "default": "./dist/Visual.js"
+    },
     "./internal/*": null
   },
   "files": [

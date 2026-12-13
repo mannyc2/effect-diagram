@@ -1,0 +1,252 @@
+/**
+ * Links drawn in Stage 2: each connector's route rubber-banded to where its ends are now, its label set along it
+ * (Fletcher's `labelPos`, `labelSide`, `labelSep`), a gap cut under it where it crosses others; each callout's content
+ * centred on its anchor with a leader to its target.
+ */
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import type * as Look from "../look/lookTypes.ts"
+import { polyline } from "../scene/outline.ts"
+import type * as Scene from "../scene/sceneTypes.ts"
+import * as Anchors from "./anchors.ts"
+import { reach, unit } from "./arrange.ts"
+import type { Laid } from "./laid.ts"
+import { paintOf } from "./leaf.ts"
+import { marked } from "./markers.ts"
+import type * as N from "./node.ts"
+import { band, cutEnds } from "./route.ts"
+import type { EvaluateOptions, Ref } from "./visualTypes.ts"
+
+type Point = Scene.Point
+
+/** Where every node is at rest, and the maps of those posed. */
+export interface Live {
+  readonly boxes: Map<Laid, Scene.Box>
+  readonly matrices: Map<Laid, Scene.Matrix>
+}
+
+/** A link met on the way down, drawn once every node is placed. */
+export interface Drawn {
+  readonly l: Laid
+  readonly group: string | undefined
+}
+
+/** Where marks go. */
+export interface Sink {
+  readonly marks: Array<Scene.Mark>
+  readonly live: Live
+}
+
+/** Draws a subtree with its top-left at a point. */
+export type VisitAt<S extends Sink> = (
+  l: Laid,
+  x: number,
+  y: number,
+  group: string | undefined,
+  o: EvaluateOptions,
+  out: S
+) => void
+
+/** A node as anchors see it, where it is now. */
+export const targetOf = (live: Live, l: Laid): Anchors.Target => ({
+  box: live.boxes.get(l) ?? { x: 0, y: 0, width: 0, height: 0 },
+  shape: Anchors.shapeOf(l),
+  matrix: live.matrices.get(l)
+})
+
+const lookupIn = (live: Live, link: Laid) => (ref: Ref): Anchors.Target => {
+  const t = link.targets?.get(ref.id)
+  return t === undefined ? { box: { x: 0, y: 0, width: 0, height: 0 }, shape: { _tag: "Box" } } : targetOf(live, t)
+}
+
+const cubicAt = (p: ReadonlyArray<Point>, t: number): Point => {
+  const [a, b, c, d] = [p[0], p[1], p[2], p[3]]
+  if (a === undefined || b === undefined || c === undefined || d === undefined) return a ?? { x: 0, y: 0 }
+  const u = 1 - t
+  return {
+    x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
+    y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y
+  }
+}
+
+/** A route as a polyline: a curve sampled. */
+const samples = (pts: ReadonlyArray<Point>, curved: boolean): ReadonlyArray<Point> =>
+  curved ? Array.makeBy(25, (i) => cubicAt(pts, i / 24)) : pts
+
+/** The point at a share of a polyline's length, and the direction there. */
+export const along = (pts: ReadonlyArray<Point>, share: number): { readonly at: Point; readonly dir: Point } => {
+  const lengths = Array.makeBy(Number.max(0, pts.length - 1), (i) => {
+    const [a, b] = [pts[i], pts[i + 1]]
+    return a === undefined || b === undefined ? 0 : Math.hypot(b.x - a.x, b.y - a.y)
+  })
+  const total = Array.reduce(lengths, 0, (a, b) => a + b)
+  let left = Number.clamp(share, { minimum: 0, maximum: 1 }) * total
+  for (let i = 0; i < lengths.length; i++) {
+    const [a, b, len] = [pts[i], pts[i + 1], lengths[i] ?? 0]
+    if (a === undefined || b === undefined) continue
+    if (left <= len || i === lengths.length - 1) {
+      const t = len === 0 ? 0 : Number.min(1, left / len)
+      const [ux, uy] = unit({ x: b.x - a.x, y: b.y - a.y })
+      return { at: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, dir: { x: ux, y: uy } }
+    }
+    left -= len
+  }
+  return { at: pts[0] ?? { x: 0, y: 0 }, dir: { x: 1, y: 0 } }
+}
+
+const outlineOf = (pts: ReadonlyArray<Point>, curved: boolean): Scene.Outline =>
+  curved && pts.length === 4 ? { points: Array.flatMap(pts, (p) => [p.x, p.y]), closed: false } : polyline(pts)
+
+const ends = (arrow: N.ConnectNode["options"]["arrow"], o: N.ConnectNode["options"]) => {
+  const a = arrow ?? "end"
+  const head = o.head ?? (a === "end" || a === "both" ? "arrow" : undefined)
+  const tail = o.tail ?? (a === "start" || a === "both" ? "arrow" : undefined)
+  return { ...(head === undefined ? {} : { head }), ...(tail === undefined ? {} : { tail }) }
+}
+
+/** A line's path and its end markers. */
+const stroked = (
+  out: Sink,
+  id: string,
+  outline: Scene.Outline,
+  paint: Scene.Paint,
+  marks: { readonly head?: string | undefined; readonly tail?: string | undefined },
+  look: Look.Look,
+  base: { readonly role: Scene.Role; readonly group?: string | undefined }
+): void => {
+  const ink = { color: paint.stroke ?? "edge", width: paint.strokeWidth ?? 1 }
+  const drawn = marked(id, outline, marks, look, ink, base)
+  out.marks.push({ ...base, _tag: "Path", id, outline: drawn.outline, paint }, ...drawn.marks)
+}
+
+/** The centre of a label beside a path at `at`, going `dir`, on a side, `sep` away. */
+const labelCentre = (
+  at: Point,
+  dir: Point,
+  side: "auto" | "left" | "right" | "center",
+  sep: number,
+  w: number,
+  h: number
+): Point => {
+  if (side === "center") return at
+  const left = { x: dir.y, y: -dir.x }
+  const flip = side === "right" || (side === "auto" && (left.y > 1e-9 || (Math.abs(left.y) <= 1e-9 && left.x < 0)))
+  const n = flip ? { x: -left.x, y: -left.y } : left
+  const d = sep + reach(w, h, n.x, n.y)
+  return { x: at.x + n.x * d, y: at.y + n.y * d }
+}
+
+const connector = <S extends Sink>(
+  d: Drawn,
+  node: N.ConnectNode,
+  look: Look.Look,
+  o: EvaluateOptions,
+  out: S,
+  visitAt: VisitAt<S>
+) => {
+  const { group, l } = d
+  const r = l.route
+  if (r === undefined) return
+  const lookup = lookupIn(out.live, l)
+  const snap = node.options.snapTo ?? "outline"
+  const [b0, b1] = [Anchors.point(node.from, lookup, snap), Anchors.point(node.to, lookup, snap)]
+  const pts = cutEnds(band(r, b0, b1), node.from, node.to, node.options, lookup)
+  const curved = r.kind === "curved"
+  const outline = outlineOf(pts, curved)
+  const own = o.paints?.get(l.id)
+  const base = paintOf(node.options, { stroke: "edge", strokeWidth: look.metrics.stroke.edge })
+  const paint = own === undefined ? base : { ...base, ...own }
+  const g = group === undefined ? {} : { group }
+  if (node.options.crossing === "gap") {
+    const halo = { stroke: "canvas", strokeWidth: (paint.strokeWidth ?? 1) + 6 }
+    out.marks.push({ _tag: "Path", id: `${l.id}.gap`, role: "decoration", outline, paint: halo, ...g })
+  }
+  stroked(out, l.id, outline, paint, ends(node.options.arrow, node.options), look, {
+    role: node.options.role ?? "edge",
+    ...g
+  })
+  const label = l.children[0]
+  if (label === undefined) return
+  const { at, dir } = along(samples(pts, curved), node.options.labelPos ?? 0.5)
+  const side = node.options.labelSide ?? "auto"
+  const c = labelCentre(at, dir, side, node.options.labelSep ?? 6, label.width, label.height)
+  const [x, y] = [c.x - label.width / 2, c.y - label.height / 2]
+  if (side === "center") {
+    out.marks.push({
+      _tag: "Rect",
+      id: `${l.id}.label-bg`,
+      role: "decoration",
+      x: x - 2,
+      y: y - 1,
+      width: label.width + 4,
+      height: label.height + 2,
+      paint: { fill: "canvas" },
+      ...g
+    })
+  }
+  visitAt(label, x, y, group, o, out)
+}
+
+const leaderOf = (
+  kind: "straight" | "elbow" | "curved",
+  s: Point,
+  t: Point
+): { readonly pts: ReadonlyArray<Point>; readonly curved: boolean } => {
+  if (kind === "straight") return { pts: [s, t], curved: false }
+  if (kind === "elbow") {
+    const upright = Math.abs(t.y - s.y) >= Math.abs(t.x - s.x)
+    return { pts: [s, upright ? { x: s.x, y: t.y } : { x: t.x, y: s.y }, t], curved: false }
+  }
+  return { pts: [s, { x: s.x, y: (s.y + t.y) / 2 }, { x: (s.x + t.x) / 2, y: t.y }, t], curved: true }
+}
+
+const callout = <S extends Sink>(
+  d: Drawn,
+  node: N.CalloutNode,
+  look: Look.Look,
+  o: EvaluateOptions,
+  out: S,
+  visitAt: VisitAt<S>
+) => {
+  const { group, l } = d
+  const content = l.children[0]
+  if (content === undefined) return
+  const lookup = lookupIn(out.live, l)
+  const t = Anchors.point(node.target, lookup)
+  const a = node.options.anchor
+  const centre = a === undefined
+    ? { x: t.x, y: t.y - content.height / 2 - 24 }
+    : "_tag" in a
+    ? Anchors.point(a, lookup)
+    : a
+  const [x, y] = [centre.x - content.width / 2, centre.y - content.height / 2]
+  const kind = node.options.leader ?? "straight"
+  if (kind !== "none") {
+    const s = Anchors.trace(
+      { box: { x, y, width: content.width, height: content.height }, shape: { _tag: "Box" } },
+      t,
+      true
+    )
+    const { curved, pts } = leaderOf(kind, s, t)
+    const paint = paintOf(node.options, { stroke: "edge", strokeWidth: look.metrics.stroke.edge })
+    const head = node.options.arrow === "target" ? { head: "arrow" } : {}
+    stroked(out, l.id, outlineOf(pts, curved), paint, head, look, {
+      role: node.options.role ?? "note",
+      ...(group === undefined ? {} : { group })
+    })
+  }
+  visitAt(content, x, y, group, o, out)
+}
+
+/** A link drawn: a connector or a callout. */
+export const drawLink = <S extends Sink>(
+  d: Drawn,
+  look: Look.Look,
+  o: EvaluateOptions,
+  out: S,
+  visitAt: VisitAt<S>
+): void => {
+  const node = d.l.node
+  if (node._tag === "Connect") connector(d, node, look, o, out, visitAt)
+  else if (node._tag === "Callout") callout(d, node, look, o, out, visitAt)
+}

@@ -17,7 +17,7 @@
  *   drag        the drag algebra's engine on the hundred-node flowchart (bench/probes/drag-algebra.ts)
  *   elements    BoardView rendered on the server, as the board ships
  *   heap        not ported until step 10's board exists (its three workloads need Board.make's session)
- *   motion      BUDGETS `motion`: both drawings by typeDraw's path at their widths (untimed), Motion.between (the
+ *   motion      BUDGETS `motion`: both drawings by typeDraw's path at their widths (untimed), Transition.between (the
  *               setup), then Transition.at(t) per frame, alone and with Svg.write
  * Fixture conversion (plain JSON to the rewrite's Flowchart model) happens in the loader or the prepare step.
  *
@@ -161,7 +161,7 @@ const probe: Probe = {
     hot:
       "r5's paths on the new API: Mermaid.read with every codec, Diagram.check, Diagram.draw by Effect.runSync, Svg.write, Text.layerBuiltin's Measure over wraps.json, the 200-node board's server render",
     motion:
-      "both texts read and drawn as typeDraw does (untimed), Motion.between(from, to, { duration }) as the setup, then Transition.at(t) per frame, alone and with Svg.write; public entries only"
+      "both texts read and drawn as typeDraw does (untimed), Transition.between(from, to, { duration }) as the setup, then Transition.at(t) per frame, alone and with Svg.write; public entries only"
   },
 
   layout: async (ctx) => {
@@ -317,8 +317,8 @@ const probe: Probe = {
   },
 
   motion: async (ctx): Promise<Motion> => {
-    needs(ctx, "./Motion")
-    const Motion = await import(ctx.entry("./Motion"))
+    needs(ctx, "./Transition")
+    const Transition = await import(ctx.entry("./Transition"))
     const p = await pipeline(
       ctx,
       ["flowchart", "pie", "xychart"].filter((t) => ctx.has(`./types/${folder(t)}/mermaid`))
@@ -327,7 +327,7 @@ const probe: Probe = {
       const a = drawText(p, from.mermaid, { width: from.width }).drawn.scene
       const b = drawText(p, to.mermaid, { width: to.width }).drawn.scene
       return {
-        make: (duration) => Motion.between(a, b, { duration }).at,
+        make: (duration) => Transition.between(a, b, { duration }).sample,
         write: (frame) => p.Svg.write(frame),
         marks: (frame: Any) => frame.marks.length
       }

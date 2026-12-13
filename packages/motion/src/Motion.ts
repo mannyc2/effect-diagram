@@ -1,16 +1,16 @@
 /**
- * Motion: transitions between scenes and seekable timelines. Interpolation is plain (`Transition.at(t)` is a pure
- * function of time), so a timeline can be scrubbed, reversed, rendered to frames in a test, or played by the
- * board; only playback touches the clock.
+ * Motion: seekable timelines of scenes, each change of scene a transition of `@effect-diagram/morph` (`Transition`,
+ * on its `Curve`s and `Spring`s). Interpolation is plain (a timeline's `at(t)` is a pure function of time), so it can
+ * be scrubbed, reversed, rendered to frames in a test, or played by the board; only playback touches the clock.
  *
- * Marks pair across two scenes by id, then by part, then by key, then by data row: a flowchart edit moves what
- * moved, and a bar chart morphs into a pie because a bar and a slice of the same row share a key. Entering marks
- * fade or grow in, leaving ones out; outlines morph through `Scene.outline`.
+ * A show step's transition pairs marks as `Transition.between` does, by id, then by part, then by key, then by data
+ * row: a flowchart edit moves what moved, and a bar chart morphs into a pie because a bar and a slice of the same row
+ * share a key. Entering marks fade or grow in, leaving ones out.
  *
  * A build reveals a diagram part by part in reading order on a layout computed once, so nothing jumps (the docs'
  * explainer and the character use it).
  *
- * Motion with character, as data: curves by name or as springs, Beziers and steps (`Curve`); presets a target
+ * Motion with character, as data: curves by name or as springs, Beziers and steps (`Look.CurveSpec`, run by `@effect-diagram/morph/Curve`); presets a target
  * enters and leaves by (`pop`, `slap`, `stamp`, `rise`, `wipe`... or a pose of one's own, `Preset`), registered by
  * name (`register`); keyframed animation, emphasis, staggered targets, and steps that start with the one before, after
  * it by an offset, in a `parallel` or a `sequence`. A timeline given a `Frame` holds every scene to its size and frames
@@ -30,6 +30,7 @@
  *
  * @since 1.0.0
  */
+import * as Transitions from "@effect-diagram/morph/Transition"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
@@ -45,47 +46,36 @@ import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import * as Audits from "./internal/motion/audit.ts"
-import * as Curves from "./internal/motion/curve.ts"
 import * as Films from "./internal/motion/film.ts"
 import { auditFilm } from "./internal/motion/filmAudit.ts"
 import type { Film } from "./internal/motion/filmTypes.ts"
 import * as Live from "./internal/motion/live.ts"
 import type {
-  Curve,
   Finding,
   LiveEvent,
   LiveTimeline,
   Preset,
-  Spring,
   Step,
   Timeline,
   TimelineOptions,
-  Transition,
-  TransitionOptions
+  Transition
 } from "./internal/motion/motionTypes.ts"
 import * as Built from "./internal/motion/presets.ts"
-import * as Springs from "./internal/motion/spring.ts"
 import * as Timelines from "./internal/motion/timeline.ts"
-import * as Tweens from "./internal/motion/tween.ts"
 
 export type { AuditOptions } from "./internal/motion/audit.ts"
 export type {
-  Curve,
   EmphasisName,
   Finding,
   Keyframe,
   LiveEvent,
   LiveTimeline,
-  Match,
   Preset,
-  Spring,
   Stagger,
   Start,
   Step,
   Timeline,
-  TimelineOptions,
-  Transition,
-  TransitionOptions
+  TimelineOptions
 } from "./internal/motion/motionTypes.ts"
 
 /** A preset as data (`Look.PosePreset`): where a target enters from, its opacity, blur, wipe and curve. */
@@ -94,51 +84,6 @@ export type PosePreset = Look.PosePreset
 /** The built-in presets' names (`Look.PresetName`). */
 export type PresetName = Look.PresetName
 
-/** `a·(1 − t) + b·t`: exact at both ends, so `lerp(a, b, 1) === b` for every finite pair. Plain. */
-export const lerp: (a: number, b: number, t: number) => number = Curves.lerp
-
-/**
- * The function a curve names, from a share of the time to a share of the way (`ease-in-out` unless given): 0 at 0
- * and 1 at 1, and between them past either end when the curve overshoots or pulls back. A spring given in Hz runs
- * over `duration` ms (1000 unless given). Plain.
- */
-export const curve = (c?: Curve, duration?: Duration.Input): (x: number) => number =>
-  Curves.curveOf(c, duration === undefined ? 1000 : Units.millisUnsafe(duration))
-
-export const between: (from: Scene.Scene, to: Scene.Scene, options?: TransitionOptions) => Transition = Tweens.between
-
-/**
- * One mark's numbers blended across its peers, each `[mark, weight]`: its geometry from the peers of its own kind (a
- * path's from those with as many points), its transform from all of them unless `withTransform` is false. A number
- * no peer has stays the mark's. Paint is the mark's own. How `Drag.between` blends states. Plain.
- */
-export const mixMarks: (
-  base: Scene.Mark,
-  peers: ReadonlyArray<readonly [Scene.Mark, number]>,
-  withTransform?: boolean
-) => Scene.Mark = Tweens.mixMarks
-
-/**
- * The spring `dt` ms later, in closed form, so frame rate never changes its path; `settled` once it is within
- * `rest` of the target and moving slower than `rest` per second (default 0.01). Plain.
- */
-export const spring: {
-  (dt: number, rest?: number): (state: Spring) => Spring & { readonly settled: boolean }
-  (state: Spring, dt: number, rest?: number): Spring & { readonly settled: boolean }
-} = /*#__PURE__*/ dual((args) => isSpring(args[0]), Springs.spring)
-
-/**
- * Whether a value is a spring's state: its value, velocity, target, frequency and damping, each a number. Total: any
- * value may be asked. A spring is plain data an author writes, so it carries no brand.
- */
-export const isSpring = (u: unknown): u is Spring =>
-  Predicate.hasProperty(u, "value") && Predicate.isNumber(u.value) &&
-  Predicate.hasProperty(u, "velocity") && Predicate.isNumber(u.velocity) &&
-  Predicate.hasProperty(u, "target") && Predicate.isNumber(u.target) &&
-  Predicate.hasProperty(u, "frequency") && Predicate.isNumber(u.frequency) &&
-  Predicate.hasProperty(u, "damping") && Predicate.isNumber(u.damping)
-
-/** The presets every timeline knows, as data: a start for one's own (`{ ...Motion.builtinPresets.pop, fade: 1 }`). */
 export const builtinPresets: Readonly<Record<PresetName, PosePreset>> = Built.BUILTIN
 
 /** Presets a host offers by name: what `register` adds, for timelines `live` makes and those built with them. */
@@ -381,7 +326,7 @@ const fadeMs = (options: Fade | undefined): { readonly fade?: number | undefined
  * The same motion for readers who ask for less (R-CHAR-36): end states unchanged; movement, large scaling and
  * camera moves become cuts or cross-fades of `fade` (a `Duration.Input`; a number is ms; default 150 ms); opacity and colour changes stay; overlays
  * play their `reduced` form. Apply it when the platform asks (the presenter reads the preference), or force it
- * either way. A page that reduces only transitions takes `reducedTransition`, which brings no timeline's builder.
+ * either way. A page that reduces only transitions takes `Transition.reduced` (`@effect-diagram/morph`).
  */
 export const reduced: {
   (options?: { readonly fade?: Duration.Input | undefined }): <A extends Transition | Timeline>(
@@ -399,21 +344,6 @@ export const reduced: {
 )
 
 /**
- * A transition in its reduced form, as `reduced` gives it (R-CHAR-36): the same ends and length, the marks that stay
- * put kept, everything else a cross-fade of `fade` ms (default 150); the transition's `match` and `splits` still pair
- * its marks. For transitions only: `reduced` also takes a timeline, so it brings the timeline's builder into a page
- * that only plays transitions (a board), and this one does not. Plain.
- * @stability unstable
- */
-export const reducedTransition: {
-  (options?: { readonly fade?: Duration.Input | undefined }): (self: Transition) => Transition
-  (self: Transition, options?: { readonly fade?: Duration.Input | undefined }): Transition
-} = /*#__PURE__*/ dual(
-  (args) => isTransition(args[0]),
-  (self: Transition, options?: Fade) => Tweens.reducedTransition(self, fadeMs(options))
-)
-
-/**
  * Whether a value is a timeline: its steps, its duration in ms and the scene at a time (`at`). Total: any value may be
  * asked; options never hold steps and a seek.
  */
@@ -421,14 +351,5 @@ export const isTimeline = (u: unknown): u is Timeline =>
   Predicate.hasProperty(u, "at") && Predicate.isFunction(u.at) && Predicate.hasProperty(u, "duration") &&
   Predicate.isNumber(u.duration) && Predicate.hasProperty(u, "steps") && Array.isArray(u.steps)
 
-/**
- * Whether a value is a transition: the scenes it goes from and to, its duration in ms and the scene at a time (`at`).
- * Total: any value may be asked.
- */
-export const isTransition = (u: unknown): u is Transition =>
-  Predicate.hasProperty(u, "at") && Predicate.isFunction(u.at) && Predicate.hasProperty(u, "duration") &&
-  Predicate.isNumber(u.duration) && Predicate.hasProperty(u, "from") && Scene.isScene(u.from) &&
-  Predicate.hasProperty(u, "to") && Scene.isScene(u.to)
-
 /** Whether a dual's first argument is the timeline or transition: options never hold a seek. */
-const isSeekable = (u: unknown): u is Timeline | Transition => isTimeline(u) || isTransition(u)
+const isSeekable = (u: unknown): u is Timeline | Transition => isTimeline(u) || Transitions.isTransition(u)

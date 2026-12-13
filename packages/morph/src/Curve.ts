@@ -199,8 +199,7 @@ export const normalizeSpring = (config: SpringConfig): NormalizedSpring => {
 }
 
 /** A curve reversed: `1 − c(1 − x)`, so an ease-in becomes an ease-out. */
-export const reverse = (self: Curve): Curve =>
-  make({ _tag: "Custom" }, (ms) => (x) => 1 - self.sample(1 - x, ms))
+export const reverse = (self: Curve): Curve => make({ _tag: "Custom" }, (ms) => (x) => 1 - self.sample(1 - x, ms))
 
 /** A curve out and back over 0 to 1: `c(1 − |2x − 1|)`, at its end halfway and back at its start at 1. */
 export const mirror = (self: Curve): Curve =>

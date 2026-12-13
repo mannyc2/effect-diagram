@@ -16,7 +16,7 @@ import { centre, middle } from "./pair.ts"
 import { type Leaf, place, type Spot, type Window } from "./place.ts"
 import { BUILTIN, delays, emphasis, entrance, keyframes, presetOf, type State } from "./presets.ts"
 import { type Named, namedIn, picker, touched, type Vis, visible, type Wrap, wrapAll } from "./targets.ts"
-import { between, DURATION, FADE, reducedTransition, softly } from "./tween.ts"
+import { between, durationOf, FADE, reducedTransition, softly } from "./tween.ts"
 
 type Box = Scene.Box
 type Along = Extract<Leaf, { readonly _tag: "Along" }>
@@ -257,7 +257,7 @@ export const timeline = (
     if (step._tag !== "Show") return lengthOf(step)
     const later = Array.some(starts, Number.isLessThanOrEqualTo(start))
     starts.push(start)
-    return later ? nonNeg(step.transition?.duration, DURATION) : 0
+    return later ? durationOf(step.transition) : 0
   })
   const spots = Array.copy(placed.spots)
   const rawShows = Array.map(
@@ -283,7 +283,7 @@ export const timeline = (
       ? between(last, held.scene, step.transition)
       : softly(last, held.scene, step.transition ?? {}, nonNeg(fade, FADE))
     const tr = raw !== undefined && k === 1 && wrapFirst !== undefined ? wrapFirst(raw) : raw
-    const w = { start, end: start + (tr?.duration ?? 0) }
+    const w = { start, end: start + (tr?.durationMs ?? 0) }
     const spot = spots[i]
     if (spot !== undefined) spots[i] = { ...spot, ...w }
     last = held.scene
@@ -329,7 +329,7 @@ export const timeline = (
     let scene = first !== undefined && (first.start <= 0 || time >= first.start) ? first.scene : empty
     for (const show of shows) {
       if (show.start > time) break
-      scene = show.transition !== undefined && time < show.end ? show.transition.at(time - show.start) : show.scene
+      scene = show.transition !== undefined && time < show.end ? show.transition.sample(time - show.start) : show.scene
     }
     if (act !== undefined) scene = act(scene, time)
     const over = withOverlays

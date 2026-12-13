@@ -1,18 +1,18 @@
 /**
  * Every diagram is an actor (DESIGN-3 §4, §19): `Diagram.actor` makes a script's actor of any type. A type with no
- * motion plays patches to its model by the thesis's blend, each change's frames `Motion.between`'s on the same two
+ * motion plays patches to its model by the thesis's blend, each change's frames `Transition.between`'s on the same two
  * drawings; a type made moving mixes its states by its own manner; a fact a type can't take is a Problem.
  */
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
-import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
+import * as Transition from "effect-diagram/Transition"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -43,7 +43,7 @@ const DotType = Dot.pipe(Diagram.make({
 }))
 
 layer(env)("Diagram.actor", (it) => {
-  it.effect("a type with no motion plays patches by the thesis's blend: each change is Motion.between's", () =>
+  it.effect("a type with no motion plays patches by the thesis's blend: each change is Transition.between's", () =>
     Effect.gen(function*() {
       const first = Flowchart.guide.example
       const add = Script.Patched.make({
@@ -59,7 +59,7 @@ layer(env)("Diagram.actor", (it) => {
       // The blend is 400 ms, its end pinned at 1000: the change runs from 600. Each key is drawn after the one before.
       const from = (yield* Diagram.draw(Flowchart, first)).scene
       const to = (yield* Diagram.draw(Flowchart, after ?? first, { previous: from })).scene
-      const change = Motion.between(from, to, { duration: 400 })
+      const change = Transition.between(from, to, { duration: 400 })
       for (const ms of [0, 599, 600, 700, 800, 950, 999]) {
         const shown = yield* line.scene(ms)
         expect(Svg.write(shown)).toBe(Svg.write(change.at(Number.clamp(ms - 600, { minimum: 0, maximum: 400 }))))

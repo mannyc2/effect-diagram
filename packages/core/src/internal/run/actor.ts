@@ -2,14 +2,14 @@
  * Every diagram is an actor (DESIGN-3 §4): `Diagram.actor` makes a script's actor of any type, as `Diagram.draggable`
  * makes a drag target of one. A type with a `motion` that has a manner moves by it, its states mixed by its joins. A
  * type with none moves by the thesis's own blend: each key drawn after the one before (so its layout keeps what it
- * can), and the marks of each two drawings blended by `Motion.between`. Its facts are patches to its model. A drag
+ * can), and the marks of each two drawings blended by `Transition.between`. Its facts are patches to its model. A drag
  * on a type with a manner plays each change of state as that manner's move (`moveOf`, DESIGN-3 §17).
  */
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Drag from "@effect-diagram/drag/Drag"
+import * as Transition from "@effect-diagram/morph/Transition"
 import * as Manner from "@effect-diagram/motion/Manner"
-import { between as blendScenes } from "@effect-diagram/motion/Motion"
 import * as Script from "@effect-diagram/motion/Script"
 import * as Stage from "@effect-diagram/motion/Stage"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -89,13 +89,13 @@ const patched = <M, E, F>(self: Diagram<M, E>) => {
  */
 export const thesis = <M, E>(self: Diagram<M, E>): Motion<M> => ({ facts: Script.Fact, update: patched(self) })
 
-/** The thesis's drawn blend: a key drawn after the one before it, a change's marks blended by `Motion.between`. */
+/** The thesis's drawn blend: a key drawn after the one before it, a change's marks blended by `Transition.between`. */
 const blended = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): Script.Drawn<M, Text.TextMetrics> => ({
   after: (model, previous) =>
     Effect.map(totalWith(self, model, { ...options, previous: Option.getOrUndefined(previous) }), (d) => d.scene),
   between: (from: Scene.Scene, to: Scene.Scene, length: Duration.Duration) => {
-    const transition = blendScenes(from, to, { duration: Duration.toMillis(length) })
-    return (elapsed) => transition.at(Duration.toMillis(elapsed))
+    const transition = Transition.between(from, to, { duration: length })
+    return (elapsed) => transition.sample(Duration.toMillis(elapsed))
   }
 })
 

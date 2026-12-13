@@ -19,8 +19,8 @@ import { clamp01, lerp } from "./curve.ts"
 import { floored, identity, isShape, mixMarks, sameCounts, type Shape } from "./marks.ts"
 import { ID, mix, type TransformOptions } from "./matrix.ts"
 import { pairOutlines } from "./outline.ts"
-import { type Kind, pair } from "./pair.ts"
 import { type Contrast, guard, isLiteral, mixColors, type Space } from "./paint.ts"
+import { type Kind, pair } from "./pair.ts"
 
 type Mark = Scene.Mark
 type Tween = (p: number, out: Array<Mark>) => void
@@ -173,7 +173,6 @@ const tweenOf = (a: Mark, b: Mark, ctx: Ctx): Tween => {
     ? t
     : after(t, (m, p) => ({ ...m, transform: mix(a.transform ?? ID, b.transform ?? ID, p, ctx.plan) }))
 }
-
 
 /** Whether two images show one picture the same way: the same address and fit. */
 const samePicture = (a: Scene.Image, b: Scene.Image) => a.href === b.href && (a.fit ?? "cover") === (b.fit ?? "cover")

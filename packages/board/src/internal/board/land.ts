@@ -4,7 +4,7 @@
  */
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Motion from "@effect-diagram/motion/Motion"
+import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -40,7 +40,7 @@ const drawnIn = (look: Look.Look, model: unknown, type: string): Look.Look => {
  * How a landed change plays from the scene on screen: a transition's options (`play`), or a play of its own, given
  * the drawing and the model it lands on (a character's drop, `move.ts`).
  */
-export type Landing<M> = Motion.TransitionOptions | ((scene: Scene.Scene, model: M) => Effect.Effect<void>)
+export type Landing<M> = Transition.TransitionOptions | ((scene: Scene.Scene, model: M) => Effect.Effect<void>)
 
 /** Cancels and cleans up any active drag without playing a transition (caller emits the new scene). */
 export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>

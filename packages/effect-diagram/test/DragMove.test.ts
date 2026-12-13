@@ -11,11 +11,11 @@ import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
-import * as Motion from "effect-diagram/Motion"
 import type * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
+import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -172,7 +172,7 @@ layer(env)("A character's changes on a board", (it) => {
       const landed = (yield* s.state).scene
       const before = (yield* s.frames).length
       yield* s.frame(208)
-      const fade = Motion.between(onScreen, landed, { duration: 200 })
+      const fade = Transition.between(onScreen, landed, { duration: 200 })
       expect((yield* s.frames).slice(before - 1)).toEqual([...Array.makeBy(13, (i) => fade.at(16 * i)), landed])
       // Half way, the tip is inside the dial, on the chord: two drawings mixed.
       expect(gap(tipIn(fade.at(96)), MIDDLE)).toBeLessThan(99.9)
@@ -187,7 +187,7 @@ layer(env)("A character's changes on a board", (it) => {
       const landed = (yield* s.state).scene
       const before = (yield* s.frames).length
       yield* s.frame(208)
-      const plan = Motion.reducedTransition(Motion.between(onScreen, landed, { duration: 200 }))
+      const plan = Transition.reduced(Transition.between(onScreen, landed, { duration: 200 }))
       const frames = (yield* s.frames).slice(before - 1)
       expect(frames).toEqual([...Array.makeBy(13, (i) => plan.at(16 * i)), landed])
       // The hand is only ever where it was let go or where it lands: it never turns.

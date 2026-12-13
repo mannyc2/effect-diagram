@@ -56,6 +56,6 @@ export const guess = (truth: XyChart): Drag.Override<XyChart> => (generated, mod
         layout: []
       }
     }),
-    Drag.withDropTransition({ duration: 900, easing: "ease-in-out" })
+    Drag.withDropTransition({ duration: 900, curve: "ease-in-out" })
   )
 }

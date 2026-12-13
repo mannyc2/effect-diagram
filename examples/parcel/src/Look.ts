@@ -4,12 +4,12 @@
  *
  * @since 0.1.0
  */
-import * as Motion from "effect-diagram/Motion"
 import type * as Stage from "effect-diagram/Stage"
 import * as Number from "effect/Number"
 import type * as Body from "./Body.ts"
 import * as Constants from "./Constants.ts"
 import * as Drawing from "./Drawing.ts"
+import { lerp } from "./internal/lerp.ts"
 import { acted, type State } from "./State.ts"
 
 type Point = Stage.Point
@@ -17,8 +17,8 @@ type Point = Stage.Point
 /** Its body's turn facing a way across the page, in degrees: right is +1, left -1, the camera 0. */
 export const facing = (way: number): number =>
   way > 0
-    ? Motion.lerp(0, Constants.PARCEL.facing.right, Math.min(1, way))
-    : Motion.lerp(0, Constants.PARCEL.facing.left, Math.min(1, -way))
+    ? lerp(0, Constants.PARCEL.facing.right, Math.min(1, way))
+    : lerp(0, Constants.PARCEL.facing.left, Math.min(1, -way))
 
 /** Numbers facing a way. */
 export const faced = (numbers: Body.Numbers, way: number): Body.Numbers => ({

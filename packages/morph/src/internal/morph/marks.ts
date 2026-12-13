@@ -91,7 +91,12 @@ export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number
       return pathMix(base, peers)
     case "Icon": {
       const is = peers.filter((e): e is readonly [Scene.Icon, number] => e[0]._tag === "Icon")
-      return { ...base, x: avg(is, (o) => o.x, base.x), y: avg(is, (o) => o.y, base.y), size: avg(is, (o) => o.size, base.size) }
+      return {
+        ...base,
+        x: avg(is, (o) => o.x, base.x),
+        y: avg(is, (o) => o.y, base.y),
+        size: avg(is, (o) => o.size, base.size)
+      }
     }
     case "Text": {
       const ts = peers.filter((e): e is readonly [Scene.Text, number] => e[0]._tag === "Text")

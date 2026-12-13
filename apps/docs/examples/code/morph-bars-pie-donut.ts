@@ -1,8 +1,8 @@
 // One dataset, three drawings, two morphs. The bars and the slices carry the same key (the folder's name), so
-// `Motion.between` pairs each bar with its slice; the donut is the pie with a ring, so its slices pair by part.
+// `Transition.between` pairs each bar with its slice; the donut is the pie with a ring, so its slices pair by part.
 import * as Diagram from "effect-diagram/Diagram"
-import * as Motion from "effect-diagram/Motion"
 import * as Text from "effect-diagram/Text"
+import * as Transition from "effect-diagram/Transition"
 import { Pie } from "effect-diagram/types/pie"
 import { mermaid as xychart } from "effect-diagram/types/xychart/mermaid"
 import * as Array from "effect/Array"
@@ -31,8 +31,8 @@ export const scenes = {
 }
 
 // Bars into slices, matched by key first; then the pie opens into a donut.
-export const toPie = Motion.between(scenes.bars, scenes.pie, { match: ["key", "part"], duration: 600 })
-export const toDonut = Motion.between(scenes.pie, scenes.donut, { duration: 400 })
+export const toPie = Transition.between(scenes.bars, scenes.pie, { match: ["key", "part"], duration: 600 })
+export const toDonut = Transition.between(scenes.pie, scenes.donut, { duration: 400 })
 
 /** A folder's mark in a scene, its label aside. */
 const markOf = (scene: typeof scenes.bars, folder: string) =>

@@ -3,7 +3,7 @@
  * else the states' marks mixed), a floating part at the pointer, and what a drop there does. Also where the keyboard
  * goes next. Plain.
  */
-import * as Motion from "@effect-diagram/motion/Motion"
+import * as Morph from "@effect-diagram/morph/Morph"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import type { Choice, Frame } from "./dragTypes.ts"
@@ -11,27 +11,20 @@ import { activeLeaf, heaviestOf, snappedOf } from "./match.ts"
 import { type Active, grabIn, hyp, isDrawn, type Leaf, leafScene, type Memory, partAfter } from "./memory.ts"
 
 type Point = Scene.Point
-type Mark = Scene.Mark
-
 /** Moves a part's marks (its labels and heads too) by a delta. */
 const shift = (scene: Scene.Scene, part: string, d: Point): Scene.Scene =>
   d.x === 0 && d.y === 0
     ? scene
     : { ...scene, marks: Array.map(scene.marks, (mk) => (mk.part === part ? Scene.move(mk, d) : mk)) }
 
-/** A blend of scenes, marks matched by id: numeric geometry & transform interpolate via `Motion.mixMarks`. */
+/**
+ * A blend of scenes by weight (`Morph.blend`), marks matched by id over the union of the states: a mark one state
+ * lacks fades by its weight instead of popping at a crossover; geometry, transforms and written colours blend.
+ */
 export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): Scene.Scene | undefined => {
   const heaviest = heaviestOf(weights)
   if (heaviest === undefined || weights.length === 1) return heaviest?.[0]
-  const byId = Array.map(weights, ([s, w]) => [new Map(Array.map(s.marks, (mk) => [mk.id, mk] as const)), w] as const)
-  const marks = Array.map(heaviest[0].marks, (mk): Mark => {
-    const peers = Array.flatMap(byId, ([ids, w]) => {
-      const o = ids.get(mk.id)
-      return o === undefined ? [] : [[o, w] as const]
-    })
-    return Motion.mixMarks(mk, peers)
-  })
-  return { ...heaviest[0], marks }
+  return Morph.blend(Array.map(weights, ([s]) => s), Array.map(weights, ([, w]) => w), { match: "id" })
 }
 
 /** The state a drop on the shown match lands on: a vary's newest, a blend's by the join, else the leaf's. */

@@ -103,13 +103,17 @@ const paintOf = (
   const sum = Array.reduce(present, 0, (s, [, w]) => s + w)
   const mean = (get: (p: Scene.Paint) => number | undefined, fb: number) =>
     Array.reduce(present, 0, (s, [m, w]) => s + (get(m.paint ?? {}) ?? fb) * w) / (sum > 0 ? sum : 1)
-  const has = (get: (p: Scene.Paint) => number | undefined) => Array.some(present, ([m]) => get(m.paint ?? {}) !== undefined)
+  const has = (get: (p: Scene.Paint) => number | undefined) =>
+    Array.some(present, ([m]) => get(m.paint ?? {}) !== undefined)
   const colour = (get: (p: Scene.Paint) => string | undefined): string | undefined => {
     const own = get(base.paint ?? {})
     const values = Array.map(present, ([m]) => get(m.paint ?? {}))
     if (Array.every(values, (v) => v === own)) return own
     if (!Array.every(values, (v) => isLiteral(v, tokens))) return own
-    return Option.getOrElse(mixColors(Array.map(values, (v) => v ?? ""), Array.map(present, ([, w]) => Math.max(0, w)), space), () => own)
+    return Option.getOrElse(
+      mixColors(Array.map(values, (v) => v ?? ""), Array.map(present, ([, w]) => Math.max(0, w)), space),
+      () => own
+    )
   }
   const fill = colour((p) => p.fill)
   const stroke = colour((p) => p.stroke)
@@ -256,8 +260,10 @@ export const blendScene = (
   const cameras = Array.some(live, (i) => states[i]?.camera !== undefined)
   const palette = Array.reduce([...live].reverse(), {}, (p, i) => ({ ...p, ...states[i]?.palette }))
   const groupIds = new Set<string>()
-  const groups = Array.flatMap(live, (i) =>
-    Array.filter(states[i]?.groups ?? [], (g) => (groupIds.has(g.id) ? false : (groupIds.add(g.id), true))))
+  const groups = Array.flatMap(
+    live,
+    (i) => Array.filter(states[i]?.groups ?? [], (g) => (groupIds.has(g.id) ? false : (groupIds.add(g.id), true)))
+  )
   const marks = into
   marks.length = 0
   blendMarks(marks, states, ws, options)
@@ -271,7 +277,11 @@ export const blendScene = (
     ...(defs !== undefined && { defs }),
     ...(groups.length > 0 && { groups }),
     ...(cameras && {
-      camera: blendMatrices(Array.map(live, (i) => states[i]?.camera ?? ID), Array.map(live, (i) => ws[i] ?? 0), options)
+      camera: blendMatrices(
+        Array.map(live, (i) => states[i]?.camera ?? ID),
+        Array.map(live, (i) => ws[i] ?? 0),
+        options
+      )
     })
   }
 }

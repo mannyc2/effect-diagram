@@ -46,7 +46,7 @@ register("motion", {
     // between its two places.
     const { came, kept, went } = toLanes.pairs(toLanes.from, toLanes.to)
     expect([kept.length, came, went]).toEqual([11, ["groups/maintainer", "groups/workflow"], []])
-    const mid = toLanes.transition.at(toLanes.transition.duration / 2)
+    const mid = toLanes.transition.at(toLanes.transition.durationMs / 2)
     for (const id of Array.filter(kept, (p) => String.startsWith(p, "nodes/"))) {
       const [a, m, b] = [markBox(toLanes.from, id), markBox(mid, id), markBox(toLanes.to, id)]
       if (a === undefined || m === undefined || b === undefined) throw new Error(`${id} is not drawn`)
@@ -118,20 +118,20 @@ register("motion", {
     expect(came).toEqual(["edges/vary->nocache"])
     expect(moved).toContain("nodes/fresh")
     // Halfway, what went is half faded; the transition starts and ends on the two drawings exactly.
-    const half = Array.filter(edit.transition.at(edit.transition.duration / 2).marks, (m) => m.part === "nodes/asked")
+    const half = Array.filter(edit.transition.at(edit.transition.durationMs / 2).marks, (m) => m.part === "nodes/asked")
     expect(half.length).toBeGreaterThan(0)
     for (const m of half) expect(m.paint?.opacity).toBeCloseTo(0.5)
     expect(edit.transition.at(0)).toEqual(edit.from)
-    expect(edit.transition.at(edit.transition.duration)).toEqual(edit.to)
+    expect(edit.transition.at(edit.transition.durationMs)).toEqual(edit.to)
   }),
   "motion-reduced": Effect.sync(() => {
     // Both plans end on the same scene and take as long; halfway, only the staged one has marks between their ends.
     const { reduced: less, staged } = reduced
-    expect(less.duration).toBe(staged.duration)
-    expect(less.at(less.duration)).toEqual(staged.at(staged.duration))
+    expect(less.durationMs).toBe(staged.durationMs)
+    expect(less.at(less.durationMs)).toEqual(staged.at(staged.durationMs))
     const [from, to] = [reduced.placed(staged.from), reduced.placed(staged.to)]
     const between = (t: typeof staged) =>
-      Array.filter([...reduced.placed(t.at(t.duration / 2))], ([id, at]) => at !== from.get(id) && at !== to.get(id))
+      Array.filter([...reduced.placed(t.at(t.durationMs / 2))], ([id, at]) => at !== from.get(id) && at !== to.get(id))
     expect(between(staged).length).toBeGreaterThan(0)
     expect(between(less)).toEqual([])
   }),

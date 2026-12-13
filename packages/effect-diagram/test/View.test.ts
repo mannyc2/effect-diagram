@@ -8,11 +8,11 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Film from "effect-diagram/Film"
-import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
 import * as Svg from "effect-diagram/Svg"
+import * as Transition from "effect-diagram/Transition"
 import * as View from "effect-diagram/View"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -387,7 +387,7 @@ describe("placing and standing", () => {
         dashOffset: 3,
         cap: "round"
       })
-      const half = Motion.between(line(0), line(10), { duration: 400 }).at(200)
+      const half = Transition.between(line(0), line(10), { duration: 400 }).at(200)
       expect(half.marks.length).toBe(1)
       expect(half.marks[0]?.paint?.dashOffset).toBeCloseTo(5, 0)
       expect(half.marks[0]?.paint?.cap).toBe("round")

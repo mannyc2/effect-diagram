@@ -3,9 +3,12 @@
  * keyframes, emphasis, the reduced form, fixed frames, cameras, audits and the preset registry.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Curve from "effect-diagram/Curve"
 import * as Look from "effect-diagram/Look"
+import * as Morph from "effect-diagram/Morph"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
+import * as Transition from "effect-diagram/Transition"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -17,7 +20,9 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
-import { mixMatrix } from "../../motion/src/internal/motion/matrix.ts"
+
+/** A curve as a function of the share, over `duration` ms (1000 unless given). */
+const curve = (c: Curve.CurveSpec, duration?: number) => (x: number) => Curve.fromSpec(c).sample(x, duration)
 
 const rect = (id: string, x: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
   _tag: "Rect",
@@ -81,22 +86,22 @@ const decodeLook = Schema.decodeEffect(Look.Schema)
 describe("Motion with character", () => {
   it.effect("curves: names, Beziers, steps, and springs that ring past the target and land on it", () =>
     Effect.gen(function*() {
-      const overshoot = Motion.curve("overshoot")
+      const overshoot = curve("overshoot")
       expect(Number.ReducerMax.combineAll(samples(overshoot))).toBeGreaterThan(1.05)
       expect([overshoot(0), overshoot(1)]).toEqual([0, 1])
-      expect(Motion.curve("anticipate")(0.1)).toBeLessThan(0)
-      expect(Motion.curve({ _tag: "Bezier", points: [0.25, 0.1, 0.25, 1] })(0.3)).toBe(Motion.curve("ease")(0.3))
+      expect(curve("anticipate")(0.1)).toBeLessThan(0)
+      expect(curve({ _tag: "Bezier", points: [0.25, 0.1, 0.25, 1] })(0.3)).toBe(curve("ease")(0.3))
       // Steps as CSS has them: a jump at the start is taken at 0.
-      const steps = Motion.curve({ _tag: "Steps", count: 4 })
+      const steps = curve({ _tag: "Steps", count: 4 })
       expect([steps(0), steps(0.1), steps(0.3), steps(0.99), steps(1)]).toEqual([0, 0, 0.25, 0.75, 1])
-      expect(Motion.curve({ _tag: "Steps", count: 4, jump: "start" })(0)).toBe(0.25)
-      expect(Motion.curve({ _tag: "Steps", count: 4, jump: "none" })(0.5)).toBeCloseTo(2 / 3, 12)
+      expect(curve({ _tag: "Steps", count: 4, jump: "start" })(0)).toBe(0.25)
+      expect(curve({ _tag: "Steps", count: 4, jump: "none" })(0.5)).toBeCloseTo(2 / 3, 12)
       // A spring under critical damping rings past 1 and still ends on it exactly; a critical one never passes.
-      const spring = Motion.curve({ _tag: "Spring", frequency: 3, damping: 0.3 }, 1000)
+      const spring = curve({ _tag: "Spring", frequency: 3, damping: 0.3 }, 1000)
       expect(Number.ReducerMax.combineAll(samples(spring))).toBeGreaterThan(1.2)
       expect(spring(1)).toBe(1)
-      expect(Number.ReducerMax.combineAll(samples(Motion.curve("bouncy")))).toBeGreaterThan(1)
-      expect(Number.ReducerMax.combineAll(samples(Motion.curve("gentle")))).toBeLessThan(1)
+      expect(Number.ReducerMax.combineAll(samples(curve("bouncy")))).toBeGreaterThan(1)
+      expect(Number.ReducerMax.combineAll(samples(curve("gentle")))).toBeLessThan(1)
       // The codecs a look's motion takes, with their ranges.
       expect(isCurve({ _tag: "Spring", frequency: 2, damping: 0.5 })).toBe(true)
       expect(isCurve({ _tag: "Spring", frequency: 0, damping: 0.5 })).toBe(false)
@@ -144,7 +149,7 @@ describe("Motion with character", () => {
       duration: 1000,
       preset: "rise"
     }])
-    const p = Motion.curve("ease-out")(0.5)
+    const p = curve("ease-out")(0.5)
     expect(holderOf(rise.at(500), "b")).toEqual({ id: "b~0", pose: { y: 24 * (1 - p) }, opacity: 0.5 })
     expect(markOf(rise.at(500), "a")?.group).toBeUndefined()
     expect(rise.at(1000)).toBe(base)
@@ -459,14 +464,14 @@ describe("Motion with character", () => {
     })
     const from = Scene.overlay(at(0), [{ ...rect("gone", 40), group: "inner" }, { ...rect("kept", 180), group: "g" }])
     const to = Scene.overlay(at(100), [{ ...rect("kept", 180), group: "g" }])
-    const mid = Motion.between(from, to, { duration: 200 }).at(100)
+    const mid = Transition.between(from, to, { duration: 200 }).at(100)
     expect(markOf(mid, "gone")?.group).toBe("inner~from")
     expect(groupOf(mid, "inner~from")?.parent).toBe("g~from")
     expect(groupOf(mid, "g~from")?.transform).toEqual([1, 0, 0, 1, 0, 0])
     expect(Scene.boundsOf(mid, ["gone"], 0)).toEqual(Scene.boundsOf(from, ["gone"], 0))
     // The later scene's groups are as they were, and a scene with no groups adds none.
     expect(groupOf(mid, "g")).toEqual(groupOf(to, "g"))
-    expect(Motion.between(base, base, { duration: 200 }).at(100).groups).toBeUndefined()
+    expect(Transition.between(base, base, { duration: 200 }).at(100).groups).toBeUndefined()
   })
 
   it("a reduced transition keeps what stands alike and cross-fades what moves, in time in proportion to the marks", () => {
@@ -477,14 +482,14 @@ describe("Motion with character", () => {
         globalThis.Array.from({ length: n }, (_, i) =>
           rect(`${prefix}${i}`, i % 2 === 0 ? i : i + (prefix === "b" ? 5 : 0), { part: "p" }))
       )
-    const mid = Motion.reduced(Motion.between(row("a", 4), row("b", 4), { duration: 400 })).at(75)
+    const mid = Motion.reduced(Transition.between(row("a", 4), row("b", 4), { duration: 400 })).at(75)
     expect(Array.map(mid.marks, (m) => m.id).sort()).toEqual(["a1", "a3", "b0", "b1", "b2", "b3"])
     expect(markOf(mid, "b0")?.paint?.opacity).toBeUndefined()
     expect(markOf(mid, "b1")?.paint?.opacity).toBeCloseTo(0.5)
     const n = 6000
     const [from, to] = [row("a", n), row("b", n)]
     const start = performance.now()
-    const many = Motion.reduced(Motion.between(from, to, { duration: 400 })).at(75)
+    const many = Motion.reduced(Transition.between(from, to, { duration: 400 })).at(75)
     expect(performance.now() - start).toBeLessThan(1500)
     expect(many.marks.length).toBe(n + n / 2)
   })
@@ -516,17 +521,17 @@ describe("Motion with character", () => {
   it("curves past their ends move past them, but never to a negative size or an opacity outside 0 to 1", () => {
     const none = Scene.overlay(Scene.empty(400, 200), [rect("a", 40, { width: 0, height: 0, paint: { opacity: 0.2 } })])
     const full = Scene.overlay(Scene.empty(400, 200), [rect("a", 40, { width: 100, height: 100 })])
-    expect(Motion.curve("anticipate")(0.1)).toBeLessThan(0)
-    expect(markOf(Motion.between(none, full, { easing: "anticipate", duration: 1000 }).at(100), "a")).toMatchObject({
+    expect(curve("anticipate")(0.1)).toBeLessThan(0)
+    expect(markOf(Transition.between(none, full, { curve: "anticipate", duration: 1000 }).at(100), "a")).toMatchObject({
       width: 0,
       height: 0,
       paint: { opacity: 0.2 }
     })
-    expect(Motion.curve("overshoot")(0.7)).toBeGreaterThan(1)
-    const past = markOf(Motion.between(full, none, { easing: "overshoot", duration: 1000 }).at(700), "a")
+    expect(curve("overshoot")(0.7)).toBeGreaterThan(1)
+    const past = markOf(Transition.between(full, none, { curve: "overshoot", duration: 1000 }).at(700), "a")
     expect(past).toMatchObject({ width: 0, height: 0 })
     expect(past?.paint?.opacity).toBeCloseTo(0.2, 12)
     // A matrix mix carries on past its ends.
-    expect(mixMatrix([1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 10, 0], 1.5)).toEqual([1, 0, 0, 1, 15, 0])
+    expect(Morph.blendTransforms([[1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 10, 0]], [-0.5, 1.5])).toEqual([1, 0, 0, 1, 15, 0])
   })
 })

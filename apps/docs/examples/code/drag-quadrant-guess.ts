@@ -47,6 +47,6 @@ export const guess = (survey: Quadrant): Drag.Override<Quadrant> => (generated, 
         layout: []
       }
     }),
-    Drag.withDropTransition({ duration: 900, easing: "ease-in-out" })
+    Drag.withDropTransition({ duration: 900, curve: "ease-in-out" })
   )
 }

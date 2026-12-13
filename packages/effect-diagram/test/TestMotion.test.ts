@@ -7,6 +7,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { TestMotion } from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
+import * as Transition from "effect-diagram/Transition"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import type { Flowchart as FlowchartModel } from "effect-diagram/types/flowchart/model"
@@ -111,7 +112,7 @@ describe("TestMotion", () => {
         nodes: [{ id: "z", label: "First of all" }, ...flow.nodes],
         edges: [{ from: "z", to: "a" }, ...flow.edges]
       })
-      const motion = yield* TestMotion.make(Motion.between(before, after, { duration: 200, easing: "linear" }))
+      const motion = yield* TestMotion.make(Transition.between(before, after, { duration: 200, curve: "linear" }))
       const [from, to] = [box(before, "nodes/c"), box(after, "nodes/c")]
       expect(from.y).toBeLessThan(to.y)
       const mid = yield* motion.advance(100)

@@ -17,7 +17,7 @@ export const guide: Guide = {
         section("edit", "An edit plays"),
         text(
           "edit-what",
-          "`Motion.between` takes two scenes of one width and pairs their marks by id, then by part, key and data " +
+          "`Transition.between` takes two scenes of one width and pairs their marks by id, then by part, key and data " +
             "row. What stayed moves to its new place, what came fades in and what went fades out. The transition is " +
             "plain data: `at(t)` gives the scene at any time, so a test can stop it halfway and look. Here RFC 9111 " +
             "drops the check that RFC 7234 made of the request's own no-cache."
@@ -35,7 +35,7 @@ export const guide: Guide = {
         text(
           "morph-lanes",
           "A flowchart and a swimlane read the same lines, so they name their parts alike: a step is `nodes/<id>` " +
-            "and an arrow `edges/<from>-><to>` in both. `Motion.between` pairs them by part: every step moves to " +
+            "and an arrow `edges/<from>-><to>` in both. `Transition.between` pairs them by part: every step moves to " +
             "its lane, every arrow bends to its new route, and only the lanes come in."
         ),
         shows("to-swimlane", "morph-flowchart-to-swimlane"),

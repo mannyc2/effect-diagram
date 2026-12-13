@@ -246,7 +246,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
 
       // withBranchTransition registers branch transition options on top-level specs.
       const branched = Drag.fixed<KanbanModel>(stay, { guess: cardAt }).pipe(
-        Drag.withBranchTransition({ duration: 120, easing: "linear" })
+        Drag.withBranchTransition({ duration: 120, curve: "linear" })
       )
       expect(Nodes.transitions(Nodes.nodeOf(branched)).branch).toEqual({
         duration: 120,

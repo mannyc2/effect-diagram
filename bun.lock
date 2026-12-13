@@ -87,6 +87,7 @@
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/drag": "workspace:*",
         "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/morph": "workspace:*",
         "@effect-diagram/motion": "workspace:*",
         "@effect-diagram/render": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
@@ -121,6 +122,7 @@
         "@effect-diagram/drag": "workspace:*",
         "@effect-diagram/grammar": "workspace:*",
         "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/morph": "workspace:*",
         "@effect-diagram/motion": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
         "@effect-diagram/text": "workspace:*",
@@ -142,6 +144,7 @@
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/morph": "workspace:*",
         "@effect-diagram/motion": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
         "@effect-diagram/text": "workspace:*",
@@ -162,6 +165,7 @@
         "@effect-diagram/drag": "workspace:*",
         "@effect-diagram/grammar": "workspace:*",
         "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/morph": "workspace:*",
         "@effect-diagram/motion": "workspace:*",
         "@effect-diagram/render": "workspace:*",
         "@effect-diagram/scale": "workspace:*",
@@ -194,11 +198,23 @@
         "effect": "~4.2.0",
       },
     },
+    "packages/morph": {
+      "name": "@effect-diagram/morph",
+      "version": "0.1.0-beta.2",
+      "dependencies": {
+        "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/scene": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
     "packages/motion": {
       "name": "@effect-diagram/motion",
       "version": "0.1.0-beta.2",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
+        "@effect-diagram/morph": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
       },
       "peerDependencies": {
@@ -254,6 +270,7 @@
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/drag": "workspace:*",
         "@effect-diagram/layout": "workspace:*",
+        "@effect-diagram/morph": "workspace:*",
         "@effect-diagram/motion": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
         "@effect-diagram/text": "workspace:*",
@@ -343,6 +360,8 @@
     "@effect-diagram/grammar": ["@effect-diagram/grammar@workspace:packages/grammar"],
 
     "@effect-diagram/layout": ["@effect-diagram/layout@workspace:packages/layout"],
+
+    "@effect-diagram/morph": ["@effect-diagram/morph@workspace:packages/morph"],
 
     "@effect-diagram/motion": ["@effect-diagram/motion@workspace:packages/motion"],
 

@@ -1,8 +1,8 @@
 /** Groups, poses and the camera: where marks are drawn, what queries see, what writers nest and what the lint says. */
 import { describe, expect, it } from "@effect/vitest"
-import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
+import * as Transition from "effect-diagram/Transition"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -166,7 +166,7 @@ describe("the camera", () => {
   it("mixes from one scene's to the other's in a transition", () => {
     const from = make([w])
     const to = make([w], { camera: [3, 0, 0, 3, 0, 0] })
-    const mid = Motion.between(from, to, { duration: 100, easing: "linear" }).at(50)
+    const mid = Transition.between(from, to, { duration: 100, curve: "linear" }).at(50)
     near(mid.camera ?? [], [2, 0, 0, 2, 0, 0])
   })
 })

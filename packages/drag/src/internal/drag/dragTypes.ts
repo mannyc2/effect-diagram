@@ -84,7 +84,7 @@ export interface Target<M> extends Draggable<M> {
   /**
    * A blend of states by the type's own join, where it has one (a character, DESIGN-3 §10): the patch from `from` to
    * the weighted states' models mixed. A `between` then draws that model and a drop on it lands there. Absent, a
-   * `between` mixes the states' marks (`Motion.mixMarks`) and a drop lands on the heaviest. `Diagram.draggable` gives
+   * `between` mixes the states' marks (`Morph.blend`) and a drop lands on the heaviest. `Diagram.draggable` gives
    * one to a type that moves by a manner.
    */
   readonly blend?: ((from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch.Patch) | undefined

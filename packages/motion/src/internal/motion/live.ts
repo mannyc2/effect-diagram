@@ -1,5 +1,5 @@
 /**
- * A live timeline's state (tree-shaken away on pages that only use `Motion.between`): steps appended while it plays
+ * A live timeline's state (tree-shaken away on pages that only use `Transition.between`): steps appended while it plays
  * or cutting in on it, and each step's start, arrival and finish as events. `Motion.live` adds the clock.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -9,11 +9,12 @@ import type * as Motion from "./motionTypes.ts"
 import { centre } from "./pair.ts"
 import { spring } from "./spring.ts"
 import { type Placed, timeline, type WrapFirst } from "./timeline.ts"
+import { retimed } from "./tween.ts"
 
 /** Carries pre-interrupt mark velocity through a critically damped spring on `interrupt` (#21). */
 const carrySpring = (prev: Scene.Scene, dt: number): WrapFirst => (tr) => {
-  if (tr.duration <= 0 || dt <= 0) return tr
-  const frequency = 9 / (2 * Math.PI * (tr.duration / 1000))
+  if (tr.durationMs <= 0 || dt <= 0) return tr
+  const frequency = 9 / (2 * Math.PI * (tr.durationMs / 1000))
   const byPrev = new Map(Array.map(prev.marks, (m) => [m.id, m] as const))
   const byFrom = new Map(Array.map(tr.from.marks, (m) => [m.id, m] as const))
   const vOf = (id: string) => {
@@ -29,22 +30,19 @@ const carrySpring = (prev: Scene.Scene, dt: number): WrapFirst => (tr) => {
     if (v !== undefined) vels.set(m.id, v)
   }
   if (vels.size === 0) return tr
-  return {
-    ...tr,
-    at: (t) => {
-      const sc = tr.at(t)
-      if (t <= 0 || t >= tr.duration) return sc
-      // Critically damped impulse response: x_vel(t) = v0 * t * exp(-w * t), read via `spring()`.
-      const k = spring({ value: 0, velocity: 1, target: 0, frequency, damping: 1 }, t, 0).value
-      return k === 0 ? sc : {
-        ...sc,
-        marks: Array.map(sc.marks, (m) => {
-          const v = vels.get(m.id)
-          return v === undefined ? m : Scene.move(m, { x: v.vx * k, y: v.vy * k })
-        })
-      }
+  return retimed(tr, (t) => {
+    const sc = tr.sample(t)
+    if (t <= 0 || t >= tr.durationMs) return sc
+    // Critically damped impulse response: x_vel(t) = v0 * t * exp(-w * t), read via `spring()`.
+    const k = spring({ value: 0, velocity: 1, target: 0, frequency, damping: 1 }, t, 0).value
+    return k === 0 ? sc : {
+      ...sc,
+      marks: Array.map(sc.marks, (m) => {
+        const v = vels.get(m.id)
+        return v === undefined ? m : Scene.move(m, { x: v.vx * k, y: v.vy * k })
+      })
     }
-  }
+  })
 }
 
 /** The state behind `Motion.live`: every method takes the time now (ms), so the clock stays outside. */
@@ -106,14 +104,14 @@ export const player = (first: ReadonlyArray<Motion.Step>, options: Motion.Timeli
       if (start === undefined) [steps, made] = [number(more), undefined]
       else {
         const cut = Array.filter(steps, (s) => told.has(`${s.index} Started`) && !told.has(`${s.index} Finished`))
-        const wasSpring = Array.some(cut, (s) => s.step._tag === "Show" && isSpring(s.step.transition?.easing))
+        const wasSpring = Array.some(cut, (s) => s.step._tag === "Show" && isSpring(s.step.transition?.curve))
         for (const { index } of cut) {
           told.add(`${index} Finished`)
           events.push({ _tag: "Finished", step: index, time: now - origin, interrupted: true })
         }
         const elapsed = Math.max(0, now - start)
         const h = Math.min(1, elapsed)
-        const nextSpring = more[0]?._tag === "Show" && isSpring(more[0].transition?.easing)
+        const nextSpring = more[0]?._tag === "Show" && isSpring(more[0].transition?.curve)
         const wrap = (wasSpring || nextSpring) && more[0]?._tag === "Show" && h > 0
           ? carrySpring(run().at(elapsed - h, false), h)
           : undefined

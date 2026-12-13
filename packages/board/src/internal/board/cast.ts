@@ -20,8 +20,8 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
+import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Film from "@effect-diagram/motion/Film"
-import type * as Motion from "@effect-diagram/motion/Motion"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -187,7 +187,7 @@ const pressOf = <M, E>(live: Live<M, E>, s: State<M>, p: Pointer): Held<M> | und
 const plainTo = <M>(
   r: Replaying<M>,
   to: Scene.Scene,
-  motion: Motion.TransitionOptions | undefined,
+  motion: Transition.TransitionOptions | undefined,
   part: string | undefined,
   follows: boolean,
   t: number
@@ -199,9 +199,9 @@ const plainTo = <M>(
       scene: to,
       change: {
         start: t,
-        duration: transition.duration,
+        duration: transition.durationMs,
         follows,
-        frame: (dt, end) => Effect.succeed(keep(transition.at(dt), end, part)),
+        frame: (dt, end) => Effect.succeed(keep(transition.sample(dt), end, part)),
         state: undefined
       }
     }

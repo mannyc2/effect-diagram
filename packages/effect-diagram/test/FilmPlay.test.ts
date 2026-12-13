@@ -11,6 +11,7 @@ import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
+import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -171,7 +172,7 @@ layer(Stage.layerOf(stage))("A film played as a timeline", (it) => {
         { _tag: "Camera", frame: ["b"], duration: 300 },
         { _tag: "Hold", duration: 100 }
       ])
-      const moved = Motion.between(board, Scene.translate(board, { x: 40, y: 0 }), { duration: 400 })
+      const moved = Transition.between(board, Scene.translate(board, { x: 40, y: 0 }), { duration: 400 })
       const film = Film.make({
         cast: [Film.cast(zoom, "zoom"), Film.cast(moved, "moved", { fixed: true })],
         width: 1280,

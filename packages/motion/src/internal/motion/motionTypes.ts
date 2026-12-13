@@ -1,13 +1,11 @@
 /** The motion types `Motion` shares with its implementation (`./*.ts` here); `Motion` re-exports them. */
 import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Transitions from "@effect-diagram/morph/Transition"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Effect from "effect/Effect"
 import type * as Stream from "effect/Stream"
-
-/** How marks pair across two scenes; `near` pairs what is left by nearest position (R-CHAR-18). */
-export type Match = "id" | "part" | "key" | "row" | "near"
 
 /** How a value moves from where it was to where it goes (`Look.CurveSpec`): a name, a Bezier, a spring or steps. */
 export type Curve = Look.CurveSpec
@@ -15,42 +13,11 @@ export type Curve = Look.CurveSpec
 /** How a target enters or leaves (`Look.Preset`): a preset's name, or a pose to enter from. */
 export type Preset = Look.Preset
 
-export interface Transition {
-  readonly from: Scene.Scene
-  readonly to: Scene.Scene
-  readonly duration: number
-  /** The scene at time `t` in [0, duration]. Plain. */
-  readonly at: (t: number) => Scene.Scene
-}
+/** A transition between two scenes (`@effect-diagram/morph/Transition`). */
+export type Transition = Transitions.Transition
 
-export interface TransitionOptions {
-  /** Pairing order; default `["id", "part", "key", "row"]`. */
-  readonly match?: ReadonlyArray<Match> | undefined
-  readonly duration?: number | undefined
-  /** The curve every pair moves along; `ease-in-out` unless given. */
-  readonly easing?: Curve | undefined
-  /** Delay between successive entering marks, in ms. */
-  readonly stagger?: number | undefined
-  /**
-   * Split and merge (R-CHAR-18), by mark id or part key: a `whole` in `from` splits into its `pieces` in `to` (a
-   * dot into a route's stops, a pie into its bars), or pieces in `from` merge into a whole in `to`. These pairs are
-   * given, so they come before `match`.
-   */
-  readonly splits?: ReadonlyArray<{ readonly whole: string; readonly pieces: ReadonlyArray<string> }> | undefined
-}
-
-/**
- * A damped spring (R-CHAR-10): its value and velocity, the target it pulls toward, its natural frequency in Hz and
- * its damping ratio (1 is critical; under 1 overshoots). Retarget by setting `target`: the velocity carries over,
- * so an interrupted move redirects instead of restarting.
- */
-export interface Spring {
-  readonly value: number
-  readonly velocity: number
-  readonly target: number
-  readonly frequency: number
-  readonly damping: number
-}
+/** How a transition plays (`@effect-diagram/morph/Transition`). */
+export type TransitionOptions = Transitions.TransitionOptions
 
 /**
  * When a step starts: after the step before it ends (the default), with it, at a time, or on a word of the narration

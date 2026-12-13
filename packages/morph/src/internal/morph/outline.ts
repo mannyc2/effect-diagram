@@ -155,7 +155,9 @@ const fitClosed = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): Readonly
 /** The squared distance of two open chains of as many points, on-curve points only, end to end. */
 const openDistance = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): number => {
   let d = 0
-  for (let s = 0; s <= segmentsOf(a); s++) d += (pt(a, 6 * s) - pt(b, 6 * s)) ** 2 + (pt(a, 6 * s + 1) - pt(b, 6 * s + 1)) ** 2
+  for (let s = 0; s <= segmentsOf(a); s++) {
+    d += (pt(a, 6 * s) - pt(b, 6 * s)) ** 2 + (pt(a, 6 * s + 1) - pt(b, 6 * s + 1)) ** 2
+  }
   return d
 }
 

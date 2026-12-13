@@ -38,8 +38,7 @@ const RestProto = {
 }
 
 /** A rest threshold. */
-const restOf = (value: number, velocity: number): Rest =>
-  Object.assign(Object.create(RestProto), { value, velocity })
+const restOf = (value: number, velocity: number): Rest => Object.assign(Object.create(RestProto), { value, velocity })
 
 /**
  * Each unit's rest: px 0.05 and 5 px/s, rad 0.001 and 0.01 rad/s, opacity 1/512 and 0.01 per second, scale 0.0001 and

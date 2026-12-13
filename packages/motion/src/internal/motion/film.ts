@@ -11,6 +11,8 @@
  * `Clock` or pulled, and `playOf` seeks it at any stream of times (`Motion.frames`, `Motion.play`). A timeline or a
  * transition is cast beside the lines, its camera folded into its groups so the film draws it as it draws itself.
  */
+import * as Morph from "@effect-diagram/morph/Morph"
+import * as Transitions from "@effect-diagram/morph/Transition"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
@@ -25,7 +27,6 @@ import type { Cast, Cue, Film, Frame } from "./filmTypes.ts"
 import { TypeId } from "./filmTypes.ts"
 import { frameAt, frameAtOrAfter, frameCount, frameMillis, frameNanos } from "./frames.ts"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
-import { mixMatrix } from "./matrix.ts"
 import type { Timeline, Transition } from "./motionTypes.ts"
 import { Frame as FrameNumber, type Line } from "./scriptTypes.ts"
 import type { Point } from "./stageTypes.ts"
@@ -78,7 +79,10 @@ const unframed = (scene: Scene.Scene): Scene.Scene => {
   return {
     ...rest,
     groups: [
-      ...Array.map(weights, (w): Scene.Group => ({ id: lensOf(w), transform: mixMatrix(IDENTITY, camera, w) })),
+      ...Array.map(
+        weights,
+        (w): Scene.Group => ({ id: lensOf(w), transform: Morph.blendTransforms([IDENTITY, camera], [1 - w, w]) })
+      ),
       ...Array.map(groups, (g) => (taking(g) ? { ...g, parent: lensOf(weightOf(g)) } : g))
     ],
     marks: Array.map(scene.marks, (m) => (m.group === undefined ? { ...m, group: lensOf(1) } : m))
@@ -86,7 +90,8 @@ const unframed = (scene: Scene.Scene): Scene.Scene => {
 }
 
 /** Whether a film's cast is made of a line rather than a timeline or a transition: a line's length is a `Duration`. */
-const isLine = <S, R>(u: Line<S, R> | Timeline | Transition): u is Line<S, R> => Duration.isDuration(u.duration)
+const isLine = <S, R>(u: Line<S, R> | Timeline | Transition): u is Line<S, R> =>
+  !Transitions.isTransition(u) && Duration.isDuration(u.duration)
 
 /**
  * How a line or a timeline is cast: drawn in the frame's own space if `fixed`.
@@ -119,7 +124,7 @@ export function castOf<S, R>(source: Line<S, R> | Timeline | Transition, name: s
       point: source.point
     }
   }
-  const end = source.duration
+  const end = Transitions.isTransition(source) ? source.durationMs : source.duration
   return {
     name,
     duration: Duration.millis(Number.isFinite(end) && end > 0 ? end : 0),
@@ -127,7 +132,8 @@ export function castOf<S, R>(source: Line<S, R> | Timeline | Transition, name: s
     contacts: [],
     spans: [],
     ...fixed,
-    scene: (time) => Effect.sync(() => unframed(source.at(time))),
+    scene: (time) =>
+      Effect.sync(() => unframed(Transitions.isTransition(source) ? source.sample(time) : source.at(time))),
     point: () => Effect.succeedNone
   }
 }

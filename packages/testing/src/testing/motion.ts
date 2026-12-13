@@ -6,6 +6,7 @@
  * @stability unstable
  * @since 1.0.0
  */
+import * as Transition from "@effect-diagram/morph/Transition"
 import * as Motion from "@effect-diagram/motion/Motion"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Effect from "effect/Effect"
@@ -31,14 +32,17 @@ export interface TestMotion {
  * this returns when due immediately; the motion stops with the scope.
  */
 export const make = (
-  motion: Motion.Timeline | Motion.Transition | Stream.Stream<Scene.Scene>,
+  motion: Motion.Timeline | Transition.Transition | Stream.Stream<Scene.Scene>,
   options?: { readonly fps?: number | undefined }
 ): Effect.Effect<TestMotion, never, Scope.Scope> =>
   Effect.gen(function*() {
     const shown: Array<Scene.Scene> = []
     const frames = Stream.isStream(motion)
       ? motion
-      : Motion.frames("steps" in motion ? motion : { ...motion, steps: [] }, options)
+      : Motion.frames(
+        "steps" in motion ? motion : { steps: [], duration: motion.durationMs, at: (t: number) => motion.sample(t) },
+        options
+      )
     const fiber = yield* Effect.forkScoped(Stream.runForEach(frames, (scene) => Effect.sync(() => shown.push(scene))))
     yield* TestClock.adjust(0)
     for (let i = 0; i < 8 && shown.length === 0 && fiber.pollUnsafe() === undefined; i++) yield* Effect.yieldNow

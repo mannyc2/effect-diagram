@@ -6,6 +6,8 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/Drag"
+import * as Curve from "@effect-diagram/morph/Curve"
+import * as Transition from "@effect-diagram/morph/Transition"
 import * as Film from "@effect-diagram/motion/Film"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Look from "@effect-diagram/scene/Look"
@@ -54,8 +56,8 @@ const guards: ReadonlyArray<readonly [string, (u: unknown) => boolean]> = [
   ["Drag.isSpec", Drag.isSpec],
   ["Diagram.isDrawable", Diagram.isDrawable],
   ["Motion.isTimeline", Motion.isTimeline],
-  ["Motion.isTransition", Motion.isTransition],
-  ["Motion.isSpring", Motion.isSpring]
+  ["Transition.isTransition", Transition.isTransition],
+  ["Curve.isCurve", Curve.isCurve]
 ]
 
 /**
@@ -64,14 +66,17 @@ const guards: ReadonlyArray<readonly [string, (u: unknown) => boolean]> = [
  */
 export const typeIdGuardLaw = (): LawResult => {
   const scene = Scene.empty(120, 80)
-  const tween = Motion.between(scene, Scene.modify(scene, () => ({ width: 160 })))
+  const tween = Transition.between(scene, Scene.modify(scene, () => ({ width: 160 })))
   const json = encodeScene(scene)
   const roundTrip = Result.flatMap(json, decodeScene)
   return first("typeIdGuard", [
     ["a spread scene keeps its brand", Scene.isScene({ ...scene })],
     ["Scene.modify keeps the brand", Scene.isScene(Scene.modify(scene, () => ({ height: 10 })))],
     ["a repainted scene keeps its brand", Scene.isScene(Scene.repaint(scene, Look.print))],
-    ["a transition's frame is a scene", Motion.isTransition(tween) && Scene.isScene(tween.at(tween.duration / 2))],
+    [
+      "a transition's frame is a scene",
+      Transition.isTransition(tween) && Scene.isScene(tween.sample(tween.durationMs / 2))
+    ],
     ["the Schema's round trip gives a scene", Result.isSuccess(roundTrip) && Scene.isScene(roundTrip.success)],
     [
       "the Schema's encoding omits the brand",

@@ -5,6 +5,7 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Transition from "effect-diagram/Transition"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
@@ -63,7 +64,7 @@ describe("Motion", () => {
       expect(rail.fit.form).toBe("rail")
       expect(wide.fit.form).toBe("wide")
       for (const [from, to] of [[wide, rail], [rail, wide], [wide, edited]] as const) {
-        const tr = Motion.between(from, to)
+        const tr = Transition.between(from, to)
         expect(tr.duration).toBe(200)
         expect(tr.at(0)).toBe(from)
         expect(tr.at(200)).toBe(to)
@@ -82,27 +83,10 @@ describe("Motion", () => {
       expect(tl.at(900)).toBe(edited)
     }))
 
-  it.effect("lerp lands on b exactly, for every pair of numbers in both drawings", () =>
-    Effect.gen(function*() {
-      const { rail, wide } = yield* charts
-      const values = [...new Set([...numbers(wide), ...numbers(rail), 0.1, 0.2, 0.3, -7.5, 1e-9, 12345.678])]
-      let [pairs, misses, today] = [0, 0, 0]
-      for (const a of values) {
-        for (const b of values) {
-          pairs++
-          if (Motion.lerp(a, b, 1) !== b || Motion.lerp(a, b, 0) !== a) misses++
-          if (a + (b - a) * 1 !== b) today++
-        }
-      }
-      expect(pairs).toBeGreaterThan(10_000)
-      expect(misses).toBe(0)
-      expect(today).toBeGreaterThan(0)
-    }))
-
   it.effect("an edit moves what stays, fades out what left and fades in what came", () =>
     Effect.gen(function*() {
       const { edited, wide } = yield* charts
-      const mid = Motion.between(wide, edited, { easing: "linear" }).at(100)
+      const mid = Transition.between(wide, edited, { curve: "linear" }).at(100)
       const opacity = (id: string) =>
         Option.getOrUndefined(Array.findFirst(mid.marks, (m) => m.id === id))?.paint?.opacity
       expect(opacity("nodes/d")).toBe(0.5)
@@ -121,7 +105,7 @@ describe("Motion", () => {
       // A line keeps its segment count when it has the same one in both, and lands on the target's points.
       const edge = (scene: Scene.Scene) =>
         Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === "edges/c->e"))
-      const late = edge(Motion.between(wide, edited, { easing: "linear" }).at(199.999))
+      const late = edge(Transition.between(wide, edited, { curve: "linear" }).at(199.999))
       const target = edge(edited)
       if (late?._tag !== "Path" || target?._tag !== "Path") throw new Error("edges are paths")
       expect(late.outline.contours[0]?.points.length).toBe(target.outline.contours[0]?.points.length)
@@ -136,7 +120,7 @@ describe("Motion", () => {
         ...wide,
         marks: Array.map(wide.marks, (m) => (m.id === "nodes/a" ? { ...m, paint: { fill: "accent" } } : m))
       }
-      const mid = Motion.between(wide, restyled, { easing: "linear" }).at(100)
+      const mid = Transition.between(wide, restyled, { curve: "linear" }).at(100)
       const copies = Array.filter(mid.marks, (m) => m.part === "nodes/a" && m.role === "node")
       expect(Array.map(copies, (m) => [m.id, m.paint?.fill, m.paint?.opacity])).toEqual([
         ["nodes/a~from", "surface", 0.5],
@@ -146,7 +130,7 @@ describe("Motion", () => {
       const square: Scene.Mark = { _tag: "Rect", id: "s", role: "node", row: 1, x: 0, y: 0, width: 40, height: 40 }
       const diamond = Option.getOrUndefined(Array.findFirst(wide.marks, (m) => m.id === "nodes/b"))
       if (diamond === undefined) throw new Error("the diamond")
-      const tr = Motion.between(Scene.overlay(Scene.empty(100, 100), [square]), {
+      const tr = Transition.between(Scene.overlay(Scene.empty(100, 100), [square]), {
         ...Scene.empty(100, 100),
         marks: [{ ...diamond, row: 1 }]
       })
@@ -168,13 +152,13 @@ describe("Motion", () => {
     const one = Scene.overlay(Scene.empty(100, 20), [rect("all", 40)])
     const three = Scene.overlay(Scene.empty(100, 20), [rect("p1", 0), rect("p2", 40), rect("p3", 80)])
     const splits = [{ whole: "all", pieces: ["p1", "p2", "p3"] }]
-    expect(ids(Motion.between(one, three, { splits }).at(100))).toEqual(["p1", "p2", "p3"])
-    expect(ids(Motion.between(three, one, { splits }).at(100))).toEqual(["all", "all~1", "all~2"])
-    expect(Motion.between(three, one, { splits }).at(200)).toBe(one)
+    expect(ids(Transition.between(one, three, { splits }).at(100))).toEqual(["p1", "p2", "p3"])
+    expect(ids(Transition.between(three, one, { splits }).at(100))).toEqual(["all", "all~1", "all~2"])
+    expect(Transition.between(three, one, { splits }).at(200)).toBe(one)
     // Without the splits, nothing pairs: the whole leaves and the pieces enter.
-    expect(ids(Motion.between(one, three).at(100))).toEqual(["all", "p1", "p2", "p3"])
+    expect(ids(Transition.between(one, three).at(100))).toEqual(["all", "p1", "p2", "p3"])
     // `near` pairs what is left by position, within a role.
-    const near = Motion.between(one, three, { match: ["near"], easing: "linear" }).at(100)
+    const near = Transition.between(one, three, { match: ["near"], curve: "linear" }).at(100)
     expect(ids(near)).toEqual(["p1", "p2", "p3"])
   })
 
@@ -188,9 +172,9 @@ describe("Motion", () => {
       rx: 2,
       ry: 2
     }))
-    const tr = Motion.between(Scene.empty(30, 10), Scene.overlay(Scene.empty(30, 10), dots), {
+    const tr = Transition.between(Scene.empty(30, 10), Scene.overlay(Scene.empty(30, 10), dots), {
       stagger: 50,
-      easing: "linear"
+      curve: "linear"
     })
     expect(Array.map(tr.at(50).marks, (m) => m.paint?.opacity)).toEqual([0.5, 0, 0])
     expect(Array.every(tr.at(199).marks, (m) => (m.paint?.opacity ?? 1) > 0.98)).toBe(true)
@@ -323,7 +307,7 @@ describe("Motion", () => {
   it.effect("the reduced form cross-fades what moves within the fade and keeps the end state", () =>
     Effect.gen(function*() {
       const { rail, wide } = yield* charts
-      const tr = Motion.reduced(Motion.between(wide, rail))
+      const tr = Motion.reduced(Transition.between(wide, rail))
       expect(tr.duration).toBe(200)
       expect(tr.at(150)).toBe(rail)
       // Mid-fade, every rectangle sits where one of the two drawings has it: nothing travels.
@@ -332,41 +316,20 @@ describe("Motion", () => {
       const mid = tr.at(75)
       expect(Array.every(mid.marks, (m) => places.has(where(m)))).toBe(true)
       expect(new Set(ids(mid)).size).toBe(mid.marks.length)
-      expect(Motion.reduced(Motion.between(wide, rail), { fade: 50 }).at(50)).toBe(rail)
+      expect(Motion.reduced(Transition.between(wide, rail), { fade: 50 }).at(50)).toBe(rail)
     }))
 
   it.effect("a transition's reduced form is the same through reducedTransition, which takes no timeline", () =>
     Effect.gen(function*() {
       const { rail, wide } = yield* charts
-      const full = Motion.between(wide, rail)
-      const [reduced, transition] = [Motion.reduced(full), Motion.reducedTransition(full)]
+      const full = Transition.between(wide, rail)
+      const [reduced, transition] = [Motion.reduced(full), Transition.reduced(full)]
       expect(transition.duration).toBe(reduced.duration)
       for (const t of [0, 40, 75, 120, 150, 200]) expect(transition.at(t)).toStrictEqual(reduced.at(t))
-      const quick = Motion.reducedTransition(full, { fade: 50 })
+      const quick = Transition.reduced(full, { fade: 50 })
       expect(quick.at(25)).toStrictEqual(Motion.reduced(full, { fade: 50 }).at(25))
       expect(quick.at(50)).toBe(rail)
     }))
-
-  it("springs: closed form at any frame rate, overshoot below critical damping, settled on the target", () => {
-    const s: Motion.Spring = { value: 0, velocity: 0, target: 100, frequency: 2, damping: 0.4 }
-    const whole = Motion.spring(s, 160)
-    const halves = Motion.spring(Motion.spring(s, 80), 80)
-    expect(halves.value).toBeCloseTo(whole.value, 9)
-    expect(halves.velocity).toBeCloseTo(whole.velocity, 9)
-    const path = (damping: number) =>
-      globalThis.Array.from({ length: 200 }, (_, i) => Motion.spring({ ...s, damping }, i * 10).value)
-    expect(Number.ReducerMax.combineAll(path(0.4))).toBeGreaterThan(100)
-    expect(Number.ReducerMax.combineAll(path(1))).toBeLessThanOrEqual(100)
-    expect(Number.ReducerMax.combineAll(path(2))).toBeLessThanOrEqual(100)
-    for (const damping of [0.4, 1, 2]) {
-      expect(Motion.spring({ ...s, damping }, 20_000)).toMatchObject({ value: 100, velocity: 0, settled: true })
-    }
-    // Retargeted mid-flight, the velocity carries over: it goes on rising a moment before it turns back.
-    const moving = Motion.spring(s, 100)
-    expect(moving.velocity).toBeGreaterThan(0)
-    expect(Motion.spring({ ...moving, target: 0 }, 5).value).toBeGreaterThan(moving.value)
-    expect(Motion.spring({ ...moving, velocity: 0, target: 0 }, 5).value).toBeLessThan(moving.value)
-  })
 
   it.effect("play seeks the timeline at each time of any stream", () =>
     Effect.gen(function*() {
@@ -424,22 +387,15 @@ describe("Motion", () => {
       ])
     }))
 
-  it.effect("handles extreme spring damping, numeric paint lerp, palette conflicts, and out-of-order timelines", () =>
+  it.effect("handles numeric paint lerp, palette conflicts, and out-of-order timelines", () =>
     Effect.gen(function*() {
       const { rail, wide } = yield* charts
-      const neg = Motion.spring({ value: 0, velocity: 0, target: 100, frequency: 2, damping: -1 }, 100)
-      expect(globalThis.Number.isFinite(neg.value)).toBe(true)
-      expect(globalThis.Number.isFinite(neg.velocity)).toBe(true)
-      const huge = Motion.spring({ value: 0, velocity: 0, target: 100, frequency: 2, damping: 1e8 }, 1e9)
-      expect(globalThis.Number.isFinite(huge.value)).toBe(true)
-      expect(huge.value).toBeGreaterThan(0)
-
       // Numeric-only paint change lerps opacity directly without a `~from` copy.
       const fadedScene = {
         ...wide,
         marks: Array.map(wide.marks, (m) => (m.id === "nodes/a" ? { ...m, paint: { ...m.paint, opacity: 0.2 } } : m))
       }
-      const midOp = Motion.between(wide, fadedScene, { easing: "linear" }).at(100)
+      const midOp = Transition.between(wide, fadedScene, { curve: "linear" }).at(100)
       expect(Array.filter(midOp.marks, (m) => String.startsWith(m.id, "nodes/a~from"))).toEqual([])
       expect(Option.getOrUndefined(Array.findFirst(midOp.marks, (m) => m.id === "nodes/a"))?.paint?.opacity)
         .toBeCloseTo(
@@ -454,7 +410,7 @@ describe("Motion", () => {
         marks: [{ _tag: "Rect", id: "r", role: "node", x: 0, y: 0, width: 10, height: 10, paint: { fill: "accent" } }]
       }
       const s2: Scene.Scene = { ...s1, palette: { accent: { light: "#eeeeee" } } }
-      const cross = Motion.between(s1, s2, { easing: "linear" }).at(100)
+      const cross = Transition.between(s1, s2, { curve: "linear" }).at(100)
       expect(cross.palette["accent~from"]).toEqual({ light: "#111111" })
       expect(cross.palette["accent"]).toEqual({ light: "#eeeeee" })
       expect(Option.getOrUndefined(Array.findFirst(cross.marks, (m) => m.id === "r~from"))?.paint?.fill).toBe(
@@ -481,13 +437,13 @@ describe("Motion", () => {
       const right = boxAt(100)
       const tl = yield* Motion.live([
         { _tag: "Show", scene: left },
-        { _tag: "Show", scene: right, transition: { duration: 400, easing: "spring" } }
+        { _tag: "Show", scene: right, transition: { duration: 400, curve: "spring" } }
       ])
       const events = yield* Effect.forkChild(Stream.runCollect(tl.events))
       const frames = yield* Effect.forkChild(Stream.runCollect(tl.frames))
       yield* Effect.yieldNow
       yield* TestClock.adjust(50)
-      yield* tl.interrupt([{ _tag: "Show", scene: left, transition: { duration: 400, easing: "spring" } }])
+      yield* tl.interrupt([{ _tag: "Show", scene: left, transition: { duration: 400, curve: "spring" } }])
       yield* TestClock.adjust(17)
       yield* TestClock.adjust(500)
       // Append after step 2 finished emits any pending terminal events cleanly; empty append is a no-op.

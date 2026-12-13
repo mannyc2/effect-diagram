@@ -48,10 +48,10 @@ export interface TransitionOptions extends Morph.MorphOptions {
 export interface Transition extends Pipeable.Pipeable, Inspectable.Inspectable {
   /** The transition's brand. */
   readonly [TypeId]: TypeId
-  /** Where it starts. */
-  readonly from: Scene.Scene | Visual.PreparedVisual
-  /** Where it ends. */
-  readonly to: Scene.Scene | Visual.PreparedVisual
+  /** Where it starts (a prepared visual's scene at rest). */
+  readonly from: Scene.Scene
+  /** Where it ends (a prepared visual's scene at rest). */
+  readonly to: Scene.Scene
   /** Its length, in ms. */
   readonly durationMs: number
   /** Its length. */
@@ -140,8 +140,9 @@ export const between = (
   options?: TransitionOptions
 ): Transition => {
   const o = options ?? {}
-  const built = betweenScenes(sceneOf(from), sceneOf(to), planOf(o))
-  return make(from, to, built.durationMs, built.sample, o)
+  const [a, b] = [sceneOf(from), sceneOf(to)]
+  const built = betweenScenes(a, b, planOf(o))
+  return make(a, b, built.durationMs, built.sample, o)
 }
 
 /**
@@ -161,7 +162,7 @@ export const reduced: {
       ...(prev.splits !== undefined && { splits: prev.splits }),
       duration: self.durationMs
     }
-    const soft = softly(sceneOf(self.from), sceneOf(self.to), planOf(kept), msOf(options?.fade, FADE))
+    const soft = softly(self.from, self.to, planOf(kept), msOf(options?.fade, FADE))
     return make(self.from, self.to, soft.durationMs, soft.sample, kept)
   }
 )

@@ -1,5 +1,5 @@
 /** Motion between two scenes on the live board: a change plays from the scene on screen, frame by frame. */
-import * as Motion from "@effect-diagram/motion/Motion"
+import * as Transition from "@effect-diagram/morph/Transition"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
@@ -58,29 +58,29 @@ export const cut = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
   )
 
 /**
- * A change from one scene to another as the board plays it: `Motion.between` for 200 ms unless `motion` says
+ * A change from one scene to another as the board plays it: `Transition.between` for 200 ms unless `motion` says
  * otherwise, in its reduced form (a cut or a cross-fade) for a reader who asks for less motion.
  */
 export const changeOf = (
   reduced: boolean,
   from: Scene.Scene,
   to: Scene.Scene,
-  motion?: Motion.TransitionOptions
-): Motion.Transition => {
-  const full = Motion.between(from, to, { duration: 200, ...motion })
-  return reduced ? Motion.reducedTransition(full) : full
+  motion?: Transition.TransitionOptions
+): Transition.Transition => {
+  const full = Transition.between(from, to, { duration: 200, ...motion })
+  return reduced ? Transition.reduced(full) : full
 }
 
 /**
  * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form (a cut or
  * a cross-fade) for a reader who asks for less motion, or synchronously after clearing any running transition
- * when `animate: false`. The reduced form is `Motion.reducedTransition`: `Motion.reduced` also takes a Timeline, so
+ * when `animate: false`. The reduced form is `Transition.reduced`: `Motion.reduced` also takes a Timeline, so
  * it would bring the timeline's builder into every bundle with a board.
  */
 export const play = <M, E>(
   live: Live<M, E>,
   to: () => Scene.Scene,
-  motion?: Motion.TransitionOptions,
+  motion?: Transition.TransitionOptions,
   part?: string
 ) =>
   Effect.suspend(() => {
@@ -88,8 +88,8 @@ export const play = <M, E>(
     const frames = Effect.gen(function*() {
       const t = changeOf(live.options.reduced === true, live.onScreen, to(), motion)
       const t0 = yield* Clock.currentTimeMillis
-      for (let at = 0; at < t.duration; at = (yield* Clock.currentTimeMillis) - t0) {
-        yield* emit(live, keep(t.at(at), to(), part))
+      for (let at = 0; at < t.durationMs; at = (yield* Clock.currentTimeMillis) - t0) {
+        yield* emit(live, keep(t.sample(at), to(), part))
         yield* nextFrame(live)
       }
       yield* emit(live, to())

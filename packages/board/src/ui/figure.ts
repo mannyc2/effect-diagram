@@ -4,6 +4,7 @@
  * less motion).
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Transition from "@effect-diagram/morph/Transition"
 import * as Motion from "@effect-diagram/motion/Motion"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -34,18 +35,18 @@ const isDrawing = (u: unknown): u is Drawing => Predicate.hasProperty(u, "drawin
 const formAt = (d: Drawing, width: number) =>
   Option.getOrElse(Array.findLastIndex(d.drawings, (x, i) => i === 0 || x.from <= width), () => -1)
 
-/** Memoized `Motion.between` pairs so `FigureView` never re-pairs outlines on every 16 ms frame (#24). */
+/** Memoized `Transition.between` pairs so `FigureView` never re-pairs outlines on every 16 ms frame (#24). */
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const figureTweens = /*#__PURE__*/ new WeakMap<
   Scene.Scene,
-  WeakMap<Scene.Scene, { readonly full: Motion.Transition; reduced?: Motion.Transition }>
+  WeakMap<Scene.Scene, { readonly full: Transition.Transition; reduced?: Transition.Transition }>
 >()
-const figureTweenOf = (from: Scene.Scene, to: Scene.Scene, isReduced: boolean): Motion.Transition => {
+const figureTweenOf = (from: Scene.Scene, to: Scene.Scene, isReduced: boolean): Transition.Transition => {
   const entry = memo(
     memo(figureTweens, from, () => new WeakMap()),
     to,
-    (): { readonly full: Motion.Transition; reduced?: Motion.Transition } => ({
-      full: Motion.between(from, to, { duration: 200 })
+    (): { readonly full: Transition.Transition; reduced?: Transition.Transition } => ({
+      full: Transition.between(from, to, { duration: 200 })
     })
   )
   if (!isReduced) return entry.full

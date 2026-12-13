@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FiberHandle from "effect/FiberHandle"
 import * as Latch from "effect/Latch"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
@@ -23,7 +24,7 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Board, Event, Input, Interaction, Options, Recorded, Size, State, ViewAdapter } from "./boardTypes.ts"
 import { handle, movable } from "./input.ts"
-import { abortDrag, land, landLocked } from "./land.ts"
+import { abortDrag, land, landLocked, retheme } from "./land.ts"
 import {
   draw,
   emit,
@@ -65,7 +66,10 @@ export const make = <M, E>(
   Effect.gen(function*() {
     const scope = yield* Effect.scope
     const services = yield* Effect.context<Text.TextMetrics>()
-    const look = options.look ?? (yield* Look.Current)
+    // A host's live theme, when it has one and the board is given no look, is the board's look now and after.
+    const theme = options.look === undefined ? yield* Effect.serviceOption(Look.ThemeService) : Option.none()
+    const look = options.look ??
+      (Option.isSome(theme) ? yield* SubscriptionRef.get(theme.value.current) : yield* Look.Current)
     const first = yield* Diagram.drawTotal(diagram, model, { look, width: options.width })
     const live: Live<M, E> = {
       _tag: "BoardHosted",
@@ -208,6 +212,11 @@ export const make = <M, E>(
         svg: Svg.write(s.scene)
       })),
       viewAdapter
+    }
+    if (Option.isSome(theme)) {
+      yield* Effect.forkScoped(
+        Stream.runForEach(SubscriptionRef.changes(theme.value.current), (next) => retheme(live, next))
+      )
     }
     return { board, idle, settled: live.settled }
   })

@@ -3,6 +3,8 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import * as Effect from "effect/Effect"
 
 const { EcosystemLaws } = Testing
@@ -13,4 +15,11 @@ describe("EcosystemLaws", () => {
       const result = yield* EcosystemLaws.assetsHttpSecurityLaw
       expect(result).toEqual({ law: "assetsHttpSecurityLaw", ok: true })
     }))
+
+  // Live: the law waits five seconds of the real clock for the board to take the theme.
+  it.live("hotReloadServiceLaw", () =>
+    Effect.gen(function*() {
+      const result = yield* EcosystemLaws.hotReloadServiceLaw(Flowchart, Flowchart.guide.example as FlowModel)
+      expect(result, result.message).toEqual({ law: "hotReloadServiceLaw", ok: true })
+    }).pipe(Effect.provide(Testing.fixedText())))
 })

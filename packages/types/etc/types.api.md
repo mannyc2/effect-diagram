@@ -4,6 +4,7 @@
 
 ```ts
 
+import * as Chart from '@effect-diagram/core/kit/Chart';
 import * as Diagram from '@effect-diagram/core/Diagram';
 import { Engine } from '@effect-diagram/layout/Layout';
 import type * as Fit from '@effect-diagram/core/Fit';
@@ -212,6 +213,7 @@ const Card: Schema.Struct<{
     ticket: Schema.optionalKey<Schema.String>;
     assigned: Schema.optionalKey<Schema.String>;
     priority: Schema.optionalKey<Schema.Literals<readonly ["Very High", "High", "Medium", "Low", "Very Low"]>>;
+    order: Schema.optionalKey<Schema.brand<Schema.String, "OrderKey">>;
 }>;
 
 // @public (undocumented)
@@ -1420,6 +1422,20 @@ const Move: Schema.Struct<{
 }>;
 
 // @public
+const move: {
+    (card: number, to: MoveTo): (model: Kanban) => Kanban;
+    (model: Kanban, card: number, to: MoveTo): Kanban;
+};
+
+// @public
+interface MoveTo {
+    // (undocumented)
+    readonly column: string;
+    // (undocumented)
+    readonly index: number;
+}
+
+// @public
 const Name: Schema.Literals<readonly ["complex", "complicated", "clear", "chaotic", "confusion"]>;
 
 // @public (undocumented)
@@ -1620,6 +1636,9 @@ interface Pie extends M.Of<typeof _Model_18> {
 // @public (undocumented)
 const Pie_2: Diagram.Diagram<Pie, unknown>;
 
+// @public
+const placesIn: (cards: ReadonlyArray<Card>, column: string) => ReadonlyArray<number>;
+
 // @public (undocumented)
 const plan: (model: Gantt) => Plan;
 
@@ -1739,6 +1758,15 @@ interface RequirementDiagram extends M.Of<typeof _Model_22> {
 
 // @public (undocumented)
 const RequirementDiagram_2: Diagram.Diagram<RequirementDiagram, unknown>;
+
+// @public
+const resolve: (charts: ReadonlyArray<Gantt>, options?: Chart.Resolve | undefined) => ReadonlyArray<Gantt>;
+
+// @public
+const resolve_2: (timelines: ReadonlyArray<Timeline>, options?: Chart.Resolve | undefined) => ReadonlyArray<Timeline>;
+
+// @public
+const resolve_3: (charts: ReadonlyArray<XyChart>, options?: Chart.Resolve | undefined) => ReadonlyArray<XyChart>;
 
 // @public (undocumented)
 const Row: Schema.Struct<{
@@ -2023,6 +2051,9 @@ interface Timeline extends M.Of<typeof _Model_26> {
 
 // @public (undocumented)
 const Timeline_2: Diagram.Diagram<Timeline, unknown>;
+
+// @public
+const timeSpan: (model: Gantt) => readonly [number, number];
 
 // @public (undocumented)
 const Transition: Schema.Struct<{
@@ -2427,9 +2458,11 @@ declare namespace types_flowchart_model {
 
 declare namespace types_gantt {
     export {
+        timeSpan,
         Gantt as Model_,
         plan,
         Gantt_2 as Gantt,
+        resolve,
         Duration,
         Section,
         Task,
@@ -2440,6 +2473,7 @@ declare namespace types_gantt {
 
 declare namespace types_gantt_draw {
     export {
+        timeSpan,
         drawing_10 as drawing,
         describe_9 as describe,
         forms_10 as forms,
@@ -2609,7 +2643,10 @@ declare namespace types_journey_model {
 declare namespace types_kanban {
     export {
         Kanban as Model_,
+        placesIn,
         Kanban_2 as Kanban,
+        MoveTo,
+        move,
         Column,
         Card,
         Model_15 as Model
@@ -3079,6 +3116,7 @@ declare namespace types_timeline {
     export {
         Timeline as Model_,
         Timeline_2 as Timeline,
+        resolve_2 as resolve,
         Section_3 as Section,
         Period,
         Model_27 as Model
@@ -3305,6 +3343,7 @@ declare namespace types_xychart {
     export {
         XyChart as Model_,
         XyChart_2 as XyChart,
+        resolve_3 as resolve,
         Axis_2 as Axis,
         Series,
         Row,

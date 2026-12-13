@@ -132,6 +132,8 @@ dist/types/kanban/mermaid.d.ts
 dist/types/kanban/mermaid.js
 dist/types/kanban/model.d.ts
 dist/types/kanban/model.js
+dist/types/kanban/places.d.ts
+dist/types/kanban/places.js
 dist/types/mindmap/draw.d.ts
 dist/types/mindmap/draw.js
 dist/types/mindmap/index.d.ts

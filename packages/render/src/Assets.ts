@@ -2,8 +2,10 @@
  * Pictures for the writers that carry them. `Assets` turns an image's address (`Scene.Image`'s `href`) into its bytes
  * and media type, and reads a picture's own size from its header (`probe`): `layerFiles` reads under one folder
  * through `FileSystem` and `Path` (an `asset:` id names a file there), and `layerMemory` serves a map of addresses.
- * Each layer reads an address once and keeps what it read, so the frames of a video load a picture once. Raster data
- * URLs decode in place, with or without a service.
+ * Each layer reads an address once and keeps what it read, so the frames of a video load a picture once: a lookup is a
+ * `ResolveImage` request to the layer's `RequestResolver`, kept in a cache (`RequestResolver.asCache`), so lookups
+ * asked at once are one read and a later one is none; a failed read is tried again. Raster data URLs decode in place,
+ * with or without a service.
  *
  * Writers read the service where the program has one (`Effect.serviceOption`) and need it nowhere else:
  * `Svg.writeSelfContained` inlines pictures as data URLs, and `Png` hands the rasterizer their bytes beside the SVG,
@@ -24,6 +26,7 @@ export {
   findAll,
   layerMemory,
   pictures,
+  ResolveImage,
   resolveAll
 } from "./internal/render/assets.ts"
 export type { Found, Mime, Resolved } from "./internal/render/assets.ts"

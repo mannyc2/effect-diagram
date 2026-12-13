@@ -186,7 +186,29 @@ Do NOT misuse `ExecutionPlan` for input-based routing or build-time selection:
 
 ## 4. Acceptance Criteria
 
-- [ ] `bun.lock` deduplicated (`effect@4.2.1`); `.DS_Store`-safe `readDirectoryEntries`; `packages/effect-diagram-cli` moved to `apps/cli`.
-- [ ] Hidden identity channels deleted (`Mermaid.ts:60`, `groups.ts:36-62`, `board.ts:64-66,113`, `agent/refs.ts:20`); `EngineMeta` made public; `Text.TextMetrics` retained as `Context.Service`.
-- [ ] Own-field `TypeId`, `Pipeable`, `Inspectable`, `Equal`/`Hash`, `Newtype` (`ScreenPx`/`WorldPx`/`Ms`/`Tick`), `Option`, `Duration.Input` validation, `Look.Current`/`withOverride`, `Patch.differ`, `Order.keyBetween`, `encoding/Csv` implemented.
-- [ ] All 8 `EffectLaws`, `ContextLaws`, & `LayerTransparencyLaws` pass; `docs/patterns.md` (`PAT-01`–`PAT-20`) & `docs/layout.md` updated; `bun run ready` passes green.
+- [x] `bun.lock` deduplicated (`effect@4.2.1`); `.DS_Store`-safe `readDirectoryEntries`; `packages/effect-diagram-cli` moved to `apps/cli`.
+- [x] Hidden identity channels deleted (`Mermaid.ts:60`, `groups.ts:36-62`, `board.ts:64-66,113`, `agent/refs.ts:20`); `EngineMeta` made public; `Text.TextMetrics` retained as `Context.Service`.
+- [x] Own-field `TypeId`, `Pipeable`, `Inspectable`, `Equal`/`Hash`, `Newtype` (`ScreenPx`/`WorldPx`/`Ms`/`Tick`), `Option`, `Duration.Input` validation, `Look.Current`/`withOverride`, `Patch.differ`, `Order.keyBetween`, `encoding/Csv` implemented.
+- [x] All 8 `EffectLaws`, `ContextLaws`, & `LayerTransparencyLaws` pass; `docs/patterns.md` (`PAT-01`–`PAT-20`) & `docs/layout.md` updated; `bun run ready` passes green.
+
+### Landed (2026-12-13, branch `v2/phases`, on released `364b1a43`, not `6b8b1792`)
+
+Phase 0 landed as four merges (`p5-jit` aside): `v2/p0-workspace`, `v2/p0-channels`, `v2/p0-conventions`, with
+`bun run ready` green on the merged tree. Where it differs from the text above:
+
+- The `effect@4.2.0` duplicate was already gone on the released code; nothing to dedupe.
+- `Scene.point` / `box` / `size` return plain records. Effect 4.2.1's `Equal.equals` already compares plain objects field
+  by field, and a value with its own `Equal` never equals a plain one, so prototype values would break comparisons with
+  the plain points and boxes every package already makes.
+- `EngineMeta` is public; `Solver.capabilities` on engines waits for `scene/Solver` (Phase 1).
+- `Board.ViewAdapter` is today's view-read shape; the generic Phase 4 shape replaces it there.
+- `Duration.Input` is validated at `Motion.curve`, `Motion.reduced`'s `fade` and `Mix`; the rest of motion's raw ms
+  inputs move with Phase 2's `Signal`/`Clip`.
+- No `Effect.fn` names were missing: the `effect-fn-opportunity` lint (PAT-05) flags no export.
+- `providerSubstitutionLaw` runs over the three `TextMetrics` providers; rasterizer, solver and vary-solver substitution
+  arrive with their phases.
+- Found and left for Phase 2: `motion/src/internal/motion/move.ts` keeps a module-level `WeakSet` (`unsized`) that a
+  copied `Length` falls out of, a PAT-19 identity channel.
+- CSV reading through `effect/encoding/Csv` is stricter: a space around a quoted cell or a quote inside an unquoted cell
+  is now a syntax error.
+- A `Diagram.draw` whose drawing throws now dies; `Diagram.drawTotal` keeps the old "omitted" result for hosts.

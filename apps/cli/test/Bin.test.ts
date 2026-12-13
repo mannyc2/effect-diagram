@@ -12,8 +12,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Command from "effect/cli/Command"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -216,4 +218,33 @@ describe("host", () => {
       devtools: Option.none()
     })
   })
+
+  it.effect("reads its knobs through Config, from whatever ConfigProvider it is given", () =>
+    Effect.gen(function*() {
+      const read = (env: Record<string, string>) => Host.knobs.parse(ConfigProvider.fromEnv({ env }))
+      expect(yield* read({})).toEqual({ devtools: Option.none(), logLevel: Option.none() })
+      const set = yield* read({ EFFECT_DIAGRAM_DEVTOOLS: "ws://box:2", EFFECT_DIAGRAM_LOG_LEVEL: "Debug" })
+      expect(set).toEqual({ devtools: Option.some("ws://box:2"), logLevel: Option.some("Debug") })
+      // The flag wins over the environment; the environment stands in when there is no flag.
+      expect(Host.devtoolsUrl(Option.some("ws://flag:1"), set)).toEqual(Option.some("ws://flag:1"))
+      expect(Host.devtoolsUrl(Option.some(undefined), set)).toEqual(Option.some(undefined))
+      expect(Host.devtoolsUrl(Option.none(), set)).toEqual(Option.some("ws://box:2"))
+      expect(Host.devtoolsUrl(Option.none(), yield* read({}))).toEqual(Option.none())
+      expect(Exit.isFailure(yield* Effect.exit(read({ EFFECT_DIAGRAM_LOG_LEVEL: "Loud" })))).toBe(true)
+    }))
+
+  it.effect("logs from the level EFFECT_DIAGRAM_LOG_LEVEL sets, and says a malformed knob on stderr", () =>
+    Effect.gen(function*() {
+      const under = (env: Record<string, string>) =>
+        Layer.provide(Host.layerWith(Option.none()), ConfigProvider.layer(ConfigProvider.fromEnv({ env })))
+      const [, warned] = yield* lines(Effect.logWarning("a warning")).pipe(Effect.provide(under({})))
+      expect(Array.join(warned, " ")).toContain("a warning")
+      const [, quiet] = yield* lines(Effect.logWarning("a warning")).pipe(
+        Effect.provide(under({ EFFECT_DIAGRAM_LOG_LEVEL: "Error" }))
+      )
+      expect(quiet).toEqual([])
+      const [, said] = yield* lines(Effect.provide(Effect.void, under({ EFFECT_DIAGRAM_LOG_LEVEL: "Loud" })))
+      expect(said.length).toBe(1)
+      expect(said[0]).toMatch(/^effect-diagram: .*EFFECT_DIAGRAM_LOG_LEVEL/)
+    }))
 })

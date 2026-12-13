@@ -127,7 +127,12 @@ export const cycle = (options?: VisualLawOptions): Effect.Effect<LawResult, neve
 
 const OrderSchema = /*#__PURE__*/ Schema.Struct({
   boxes: /*#__PURE__*/ Schema.Tuple([BoxSchema, BoxSchema, BoxSchema, BoxSchema]),
-  keys: /*#__PURE__*/ Schema.Tuple([int(0, 255), int(0, 255), int(0, 255), int(0, 255)]),
+  keys: /*#__PURE__*/ Schema.Tuple([
+    /*#__PURE__*/ int(0, 255),
+    /*#__PURE__*/ int(0, 255),
+    /*#__PURE__*/ int(0, 255),
+    /*#__PURE__*/ int(0, 255)
+  ]),
   spacing: /*#__PURE__*/ int(0, 40)
 })
 type OrderCase = typeof OrderSchema.Type

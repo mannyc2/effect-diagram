@@ -51,7 +51,7 @@ const fixed = (node: Node): boolean => {
   }
 }
 
-const KEPT = new Set(["Text", "Marks", "FromScene", "Custom", "Qualify", "Local", "Relations"])
+const KEPT = /*#__PURE__*/ new Set(["Text", "Marks", "FromScene", "Custom", "Qualify", "Local", "Relations"])
 
 /** Whether a node's layout may be kept. */
 export const keeps = (node: Node): boolean => KEPT.has(node._tag) || fixed(node)

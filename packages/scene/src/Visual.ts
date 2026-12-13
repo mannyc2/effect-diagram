@@ -124,7 +124,7 @@ export const isPreparedVisual = (u: unknown): u is PreparedVisual => Prep.isPrep
 const sync = (node: N.Node): Visual<"sync"> => N.visualOf<"sync">(node)
 
 /** Nothing, at no size. */
-export const empty: Visual<"sync"> = /*#__PURE__*/ sync(N.make<N.Empty>({ _tag: "Empty", _mode: "sync" }))
+export const empty: Visual<"sync"> = /*#__PURE__*/ sync(/*#__PURE__*/ N.make<N.Empty>({ _tag: "Empty", _mode: "sync" }))
 
 /** A ref binding `name` (see `bind`); `select` gives a box of the prepared visual to use for it in `boxOf`. */
 export const ref: (name: string, options?: { readonly select?: (prepared: PreparedVisual) => Scene.Box }) => Ref =
@@ -344,7 +344,7 @@ const change = <M extends Mode>(self: Visual<M>, fields: N.Change): Visual<M> =>
 export const bind: {
   (ref: Ref): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, ref: Ref): Visual<M>
-} = dual(
+} = /*#__PURE__*/ dual(
   2,
   <M extends Mode>(self: Visual<M>, r: Ref): Visual<M> => change(self, { names: [...N.nodeOf(self).names, r.id] })
 )
@@ -353,7 +353,7 @@ export const bind: {
 export const qualify: {
   (prefix: string): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, prefix: string): Visual<M>
-} = dual(2, <M extends Mode>(self: Visual<M>, prefix: string): Visual<M> => {
+} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, prefix: string): Visual<M> => {
   const child = N.nodeOf(self)
   return N.visualOf<M>(N.make<N.QualifyNode>({ _tag: "Qualify", _mode: child._mode, child, prefix }))
 })
@@ -368,7 +368,7 @@ export const localize = <M extends Mode>(self: Visual<M>): Visual<M> => {
 export const pad: {
   (padding: Padding): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, padding: Padding): Visual<M>
-} = dual(2, <M extends Mode>(self: Visual<M>, padding: Padding): Visual<M> => {
+} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, padding: Padding): Visual<M> => {
   const child = N.nodeOf(self)
   return N.visualOf<M>(N.make<N.PadNode>({ _tag: "Pad", _mode: child._mode, child, padding }))
 })
@@ -377,31 +377,34 @@ export const pad: {
 export const place: {
   (at: Scene.Point | AnchorExpr): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, at: Scene.Point | AnchorExpr): Visual<M>
-} = dual(2, <M extends Mode>(self: Visual<M>, at: Scene.Point | AnchorExpr): Visual<M> => change(self, { at }))
+} = /*#__PURE__*/ dual(
+  2,
+  <M extends Mode>(self: Visual<M>, at: Scene.Point | AnchorExpr): Visual<M> => change(self, { at })
+)
 
 /** Gives the visual an id: its mark's, or its group's when it holds others. */
 export const withId: {
   (id: string): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, id: string): Visual<M>
-} = dual(2, <M extends Mode>(self: Visual<M>, id: string): Visual<M> => change(self, { id }))
+} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, id: string): Visual<M> => change(self, { id }))
 
 /** Draws the visual at an opacity. */
 export const withOpacity: {
   (opacity: number): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, opacity: number): Visual<M>
-} = dual(2, <M extends Mode>(self: Visual<M>, opacity: number): Visual<M> => change(self, { opacity }))
+} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, opacity: number): Visual<M> => change(self, { opacity }))
 
 /** Holds the visual in a pose (about its box's centre unless the pose names an origin); layout ignores it. */
 export const withPose: {
   (pose: Scene.Pose): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M>
-} = dual(2, <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M> => change(self, { pose }))
+} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M> => change(self, { pose }))
 
 /** Draws a backdrop behind the visual at its size; anchors and connectors trace the backdrop's outline. */
 export const withBackdrop: {
   (backdrop: Visual<"sync">): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, backdrop: Visual<"sync">): Visual<M>
-} = dual(2, <M extends Mode>(self: Visual<M>, backdrop: Visual<"sync">): Visual<M> => {
+} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, backdrop: Visual<"sync">): Visual<M> => {
   const child = N.nodeOf(self)
   return N.visualOf<M>(
     N.make<N.BackdropNode>({ _tag: "Backdrop", _mode: child._mode, child, backdrop: N.nodeOf(backdrop) })
@@ -417,7 +420,7 @@ export const withOverlay: {
     self: Visual<M>,
     overlays: ReadonlyArray<Visual<Ms>>
   ): Visual<CombineMode<M | Ms>>
-} = dual(2, (self: Visual, overlays: ReadonlyArray<Visual>): Visual => {
+} = /*#__PURE__*/ dual(2, (self: Visual, overlays: ReadonlyArray<Visual>): Visual => {
   const [child, tops] = [N.nodeOf(self), nodesOf(overlays)]
   return N.make<N.OverlayNode>({ _tag: "Overlay", _mode: N.modeOf([child, ...tops]), child, overlays: tops })
 })
@@ -426,7 +429,7 @@ export const withOverlay: {
 export const withRelations: {
   (relations: ReadonlyArray<Relation>): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, relations: ReadonlyArray<Relation>): Visual<M>
-} = dual(2, <M extends Mode>(self: Visual<M>, relations: ReadonlyArray<Relation>): Visual<M> => {
+} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, relations: ReadonlyArray<Relation>): Visual<M> => {
   const child = N.nodeOf(self)
   return N.visualOf<M>(N.make<N.RelationsNode>({ _tag: "Relations", _mode: child._mode, child, relations }))
 })
@@ -450,7 +453,7 @@ export const beside: {
     that: Visual<M2>,
     options: BesideOptions
   ): Visual<CombineMode<M1 | M2>>
-} = dual(3, (self: Visual, that: Visual, options: BesideOptions): Visual => {
+} = /*#__PURE__*/ dual(3, (self: Visual, that: Visual, options: BesideOptions): Visual => {
   const [a, b] = [N.nodeOf(self), N.nodeOf(that)]
   return N.make<N.BesideNode>({
     _tag: "Beside",
@@ -478,21 +481,25 @@ const answer = (ask: Prep.Solve): Effect.Effect<LayoutResult, LayoutError> => {
   )
 }
 
-const prepareWith = Effect.fn("effect-diagram/Visual/prepare")(function*(self: Visual, options?: CompileOptions) {
-  const node = N.nodeOf(self)
-  const look = options?.look ?? Look.standard
-  const metrics = yield* Text.TextMetrics
-  const measure = yield* metrics.prepare(Prep.fontsOf(node, look)).pipe(Effect.orElseSucceed(() => Text.measureBuiltin))
-  const env = { measure, look }
-  const solves: { known: Array<Prep.Solve>; pending: Array<Prep.Solve> } = { known: [], pending: [] }
-  for (let n = 0; n < Prep.PASSES; n++) {
-    const out = Prep.attempt(() => Prep.pass(node, options, env, metrics, solves))
-    if (Result.isFailure(out)) return yield* out.failure
-    if (out.success !== undefined) return out.success
-    for (const ask of Prep.asked(solves)) solves.known.push({ ...ask, result: yield* answer(ask) })
+const prepareWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare")(
+  function*(self: Visual, options?: CompileOptions) {
+    const node = N.nodeOf(self)
+    const look = options?.look ?? Look.standard
+    const metrics = yield* Text.TextMetrics
+    const measure = yield* metrics.prepare(Prep.fontsOf(node, look)).pipe(
+      Effect.orElseSucceed(() => Text.measureBuiltin)
+    )
+    const env = { measure, look }
+    const solves: { known: Array<Prep.Solve>; pending: Array<Prep.Solve> } = { known: [], pending: [] }
+    for (let n = 0; n < Prep.PASSES; n++) {
+      const out = Prep.attempt(() => Prep.pass(node, options, env, metrics, solves))
+      if (Result.isFailure(out)) return yield* out.failure
+      if (out.success !== undefined) return out.success
+      for (const ask of Prep.asked(solves)) solves.known.push({ ...ask, result: yield* answer(ask) })
+    }
+    return yield* Prep.stillAsking(node)
   }
-  return yield* Prep.stillAsking(node)
-})
+)
 
 /**
  * Stage 1: measures with `Text.TextMetrics`, lays out, settles relations, resolves anchors and routes connectors at
@@ -501,7 +508,7 @@ const prepareWith = Effect.fn("effect-diagram/Visual/prepare")(function*(self: V
 export const prepare: {
   (options?: CompileOptions): (self: Visual) => Effect.Effect<PreparedVisual, LayoutError, Text.TextMetrics>
   (self: Visual, options?: CompileOptions): Effect.Effect<PreparedVisual, LayoutError, Text.TextMetrics>
-} = dual(first, (self: Visual, options?: CompileOptions) => prepareWith(self, options))
+} = /*#__PURE__*/ dual(first, (self: Visual, options?: CompileOptions) => prepareWith(self, options))
 
 /**
  * Stage 2 (pure): the scene with live poses, opacities and paints by id and the camera; connectors rubber-band. A
@@ -510,22 +517,24 @@ export const prepare: {
 export const evaluate: {
   (options?: EvaluateOptions): (self: PreparedVisual) => Scene.Scene
   (self: PreparedVisual, options?: EvaluateOptions): Scene.Scene
-} = dual(
+} = /*#__PURE__*/ dual(
   (args) => isPreparedVisual(args[0]),
   (self: PreparedVisual, options?: EvaluateOptions): Scene.Scene =>
     Prep.isPrepared(self) ? Emit.evaluate(self, options ?? {}) : self.scene
 )
 
-const compileWith = Effect.fn("effect-diagram/Visual/compile")(function*(self: Visual, options?: CompileOptions) {
-  const prepared = yield* prepareWith(self, options)
-  return prepared.scene
-})
+const compileWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/compile")(
+  function*(self: Visual, options?: CompileOptions) {
+    const prepared = yield* prepareWith(self, options)
+    return prepared.scene
+  }
+)
 
 /** Stage 1 and Stage 2 at once: the scene at rest. */
 export const compile: {
   (options?: CompileOptions): (self: Visual) => Effect.Effect<Scene.Scene, LayoutError, Text.TextMetrics>
   (self: Visual, options?: CompileOptions): Effect.Effect<Scene.Scene, LayoutError, Text.TextMetrics>
-} = dual(first, (self: Visual, options?: CompileOptions) => compileWith(self, options))
+} = /*#__PURE__*/ dual(first, (self: Visual, options?: CompileOptions) => compileWith(self, options))
 
 /** What `compileSync` measures with, besides the compile options. */
 export type CompileSyncOptions = CompileOptions & { readonly measure: Text.Measure }
@@ -534,7 +543,7 @@ export type CompileSyncOptions = CompileOptions & { readonly measure: Text.Measu
 export const compileSync: {
   (options: CompileSyncOptions): (self: Visual<"sync">) => Result.Result<Scene.Scene, LayoutError>
   (self: Visual<"sync">, options: CompileSyncOptions): Result.Result<Scene.Scene, LayoutError>
-} = dual(2, (self: Visual<"sync">, options: CompileSyncOptions) => {
+} = /*#__PURE__*/ dual(2, (self: Visual<"sync">, options: CompileSyncOptions) => {
   const look = options.look ?? Look.standard
   const out = Prep.prepareSync(N.nodeOf(self), options, { measure: options.measure, look }, options.measure)
   return Result.map(out, (p) => p.scene)
@@ -544,7 +553,7 @@ export const compileSync: {
 export const envelope: {
   (direction: Scene.Point): (self: PreparedVisual) => number
   (self: PreparedVisual, direction: Scene.Point): number
-} = dual(2, (self: PreparedVisual, direction: Scene.Point): number => {
+} = /*#__PURE__*/ dual(2, (self: PreparedVisual, direction: Scene.Point): number => {
   const [ux, uy] = Arrange.unit(direction)
   return Prep.envelopeOf(self.scene, self.size, ux, uy)
 })

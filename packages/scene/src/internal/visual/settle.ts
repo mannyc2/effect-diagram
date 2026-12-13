@@ -106,7 +106,7 @@ const frame = (scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay): Laid => 
   return out
 }
 
-const byId: Order.Order<Frame> = Order.mapInput(String.Order, (f: Frame) => f[0].id)
+const byId: Order.Order<Frame> = /*#__PURE__*/ Order.mapInput(String.Order, (f: Frame) => f[0].id)
 
 const opsOf = (scope: Laid, relations: ReadonlyArray<Relation>, idx: Names.Index) => {
   const ops: Array<Op> = []

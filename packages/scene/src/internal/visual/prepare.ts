@@ -78,7 +78,7 @@ const anchorsOf = (node: N.Node): ReadonlyArray<Ref> => {
   return [...Anchors.refsOf(node.target), ...(a !== undefined && "_tag" in a ? Anchors.refsOf(a) : [])]
 }
 
-const LEAVES = new Set(["Rect", "Ellipse", "Path", "Text", "Image", "Icon"])
+const LEAVES = /*#__PURE__*/ new Set(["Rect", "Ellipse", "Path", "Text", "Image", "Icon"])
 
 /** Each link's nodes resolved as seen from where it is, and each connector routed at rest. */
 const links = (root: Laid): void => {

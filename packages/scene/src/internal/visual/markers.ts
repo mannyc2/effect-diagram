@@ -16,7 +16,7 @@ interface Sub {
   readonly closed: boolean
 }
 
-const parsed = new Map<string, ReadonlyArray<Sub>>()
+const parsed = /*#__PURE__*/ new Map<string, ReadonlyArray<Sub>>()
 
 /** SVG path data with M, L, C and Z, as subpaths of flat cubics. */
 const parse = (d: string): ReadonlyArray<Sub> => {

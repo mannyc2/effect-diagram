@@ -2091,7 +2091,7 @@ declare namespace Diagram {
         thesis,
         Motion_5 as Motion,
         Moving,
-        TypeId_3 as TypeId,
+        TypeId_4 as TypeId,
         Any,
         Context_2 as Context,
         Diagram_3 as Diagram,
@@ -2140,7 +2140,7 @@ declare namespace Diagram_5 {
         thesis,
         Motion_5 as Motion,
         Moving,
-        TypeId_3 as TypeId,
+        TypeId_4 as TypeId,
         Any,
         Context_2 as Context,
         Diagram_3 as Diagram,
@@ -2339,6 +2339,7 @@ declare namespace Drag {
         Spec,
         StartOptions,
         Target,
+        isSpec,
         fixed,
         vary,
         dropTarget,
@@ -2384,6 +2385,7 @@ declare namespace Drag_3 {
         Spec,
         StartOptions,
         Target,
+        isSpec,
         fixed,
         vary,
         dropTarget,
@@ -3623,7 +3625,9 @@ declare namespace Film {
         ElementPose,
         Film_2 as Film,
         Frame_6 as Frame,
-        make_11 as make,
+        TypeId_3 as TypeId,
+        isFilm,
+        make_12 as make,
         cast_2 as cast,
         frame_3 as frame,
         length_4 as length,
@@ -3641,6 +3645,7 @@ const film: (input: FilmInput) => Effect.Effect<PlannedFilm, never, Text_3.TextM
 
 // @public
 interface Film_2<R = never> extends Pipeable.Pipeable {
+    readonly [TypeId_3]: TypeId_3;
     readonly camera: Option_2.Option<(time: number, scroll: number) => Effect.Effect<Scene_4.Matrix, never, R>>;
     readonly cast: ReadonlyArray<Cast<R>>;
     readonly cues: ReadonlyArray<Cue>;
@@ -4901,6 +4906,7 @@ class FrameRate extends /*#__PURE__*/ FrameRate_base {
 declare namespace Frames {
     export {
         Seekable,
+        isSeekable,
         Options_6 as Options,
         Still,
         times,
@@ -5085,6 +5091,8 @@ interface Grain {
 declare namespace Grammar {
     export {
         make_9 as make,
+        TypeId_5 as TypeId,
+        isGrammar,
         BaseSpec,
         Block,
         Context_3 as Context,
@@ -5179,6 +5187,7 @@ const grammar_29: Grammar_2.Grammar<TreeView>;
 
 // @public
 interface Grammar_3<M> {
+    readonly [TypeId_5]: TypeId_5;
     // (undocumented)
     readonly aliases?: ReadonlyArray<string> | undefined;
     // (undocumented)
@@ -5213,6 +5222,8 @@ const grammar_33: Grammar_2.Grammar<XyChart>;
 declare namespace Grammar_4 {
     export {
         make_9 as make,
+        TypeId_5 as TypeId,
+        isGrammar,
         BaseSpec,
         Block,
         Context_3 as Context,
@@ -5896,7 +5907,13 @@ const isDiagram: (u: unknown) => u is Any;
 const isError: (problem: Problem_3) => boolean;
 
 // @public
+const isFilm: typeof Films.isFilm;
+
+// @public
 const isFolder: (name: string) => name is Folder;
+
+// @public
+const isGrammar: (u: unknown) => u is Grammar_3<unknown>;
 
 // @public (undocumented)
 interface Ishikawa extends M.Of<typeof _Model_13> {
@@ -5909,10 +5926,28 @@ const Ishikawa_2: Codec_2<Ishikawa, unknown, never, never> & Diagram_2.Members<I
 const isLook: (u: unknown) => u is Look_3;
 
 // @public
+const isMark: (u: unknown) => u is Mark;
+
+// @public
 const isScene: (u: unknown) => u is Scene_3;
 
 // @public
+const isSeekable: (u: unknown) => u is Seekable;
+
+// @public
+const isSpec: (u: unknown) => u is Spec<unknown>;
+
+// @public
+const isSpring: (u: unknown) => u is Spring;
+
+// @public
 const isStill_2: typeof Moves.isStill;
+
+// @public
+const isTimeline: (u: unknown) => u is Timeline;
+
+// @public
+const isTransition: (u: unknown) => u is Transition;
 
 // @public (undocumented)
 interface Item {
@@ -7010,7 +7045,7 @@ const make_10: {
 };
 
 // @public
-const make_11: typeof Films.make;
+const make_12: typeof Films.make;
 
 // @public (undocumented)
 const make_13: (options: {
@@ -7207,7 +7242,7 @@ const meets: (a: Box_8, b: Box_8, gap?: number) => boolean;
 // @public
 interface Members<M> extends Drawable<M> {
     // (undocumented)
-    readonly [TypeId_3]: TypeId_3;
+    readonly [TypeId_4]: TypeId_4;
     // (undocumented)
     readonly catalog: Part_2.Catalog;
     readonly codes: ReadonlyArray<Problem_2.TypeCodeInfo>;
@@ -7666,6 +7701,7 @@ declare namespace Motion {
         between_2 as between,
         mixMarks,
         spring,
+        isSpring,
         builtinPresets,
         Registry_2 as Registry,
         Presets,
@@ -7681,7 +7717,9 @@ declare namespace Motion {
         frames_2 as frames,
         FramesOptions,
         reduced,
-        reducedTransition
+        reducedTransition,
+        isTimeline,
+        isTransition
     }
 }
 
@@ -7733,6 +7771,7 @@ declare namespace Motion_6 {
         between_2 as between,
         mixMarks,
         spring,
+        isSpring,
         builtinPresets,
         Registry_2 as Registry,
         Presets,
@@ -7748,7 +7787,9 @@ declare namespace Motion_6 {
         frames_2 as frames,
         FramesOptions,
         reduced,
-        reducedTransition
+        reducedTransition,
+        isTimeline,
+        isTransition
     }
 }
 
@@ -10611,6 +10652,7 @@ declare namespace Scene {
         find,
         ofPart,
         anchor,
+        isMark,
         outline,
         pointAt,
         length_2 as length,
@@ -10750,6 +10792,7 @@ declare namespace Scene_5 {
         find,
         ofPart,
         anchor,
+        isMark,
         outline,
         pointAt,
         length_2 as length,
@@ -12866,11 +12909,23 @@ const TypeId_2: "~effect-diagram/scene/Look";
 // @public
 type TypeId_2 = typeof TypeId_2;
 
-// @public (undocumented)
-const TypeId_3: "~effect-diagram/Diagram";
+// @public
+const TypeId_3: "~effect-diagram/motion/Film";
+
+// @public
+type TypeId_3 = typeof TypeId_3;
 
 // @public (undocumented)
-type TypeId_3 = typeof TypeId_3;
+const TypeId_4: "~effect-diagram/Diagram";
+
+// @public (undocumented)
+type TypeId_4 = typeof TypeId_4;
+
+// @public
+const TypeId_5: "~effect-diagram/grammar/Grammar";
+
+// @public
+type TypeId_5 = typeof TypeId_5;
 
 // @public
 const typeOf: (t: Served) => Any;

@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as Metric from "effect/Metric"
 import * as Pipeable from "effect/Pipeable"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Lines from "./line.ts"
@@ -103,7 +104,14 @@ type Where<G> = [G] extends [number] ? [where?: (state: G) => Point] : [where: (
 /** A scroll's page at a time: moved up by the scroll. */
 const scrolled = (state: unknown): Point => ({ x: 0, y: typeof state === "number" ? -state : 0 })
 
-const isActor = (u: unknown): boolean => typeof u === "object" && u !== null && "manner" in u && "update" in u
+/**
+ * Whether a value is an actor: a name, and its update, manner and drawing as functions. Total: any value may be asked.
+ * An actor is a record an author writes, so it carries no brand.
+ */
+const isActor = (u: unknown): boolean =>
+  Predicate.hasProperty(u, "name") && Predicate.isString(u.name) && Predicate.hasProperty(u, "update") &&
+  Predicate.isFunction(u.update) && Predicate.hasProperty(u, "manner") && Predicate.isFunction(u.manner) &&
+  Predicate.hasProperty(u, "draw") && Predicate.isFunction(u.draw)
 
 /**
  * An actor standing on another's line, which moves under it: a scroll's page (a number line, the page moved up by

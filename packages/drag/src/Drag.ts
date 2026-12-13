@@ -104,7 +104,8 @@ export type {
 } from "./internal/drag/dragTypes.ts"
 
 const node = Nodes.nodeOf
-const isSpec = (u: unknown): boolean => u instanceof Nodes.SpecImpl
+/** Whether a value is a drag spec: it carries the spec brand (`SpecTypeId`). Total: any value may be asked. */
+export const isSpec = (u: unknown): u is Spec<unknown> => Nodes.isSpec(u)
 
 /** One state. Its target is where the grabbed point sits when it is drawn; `guess`, where it is expected till then. */
 export const fixed = <M>(state: Choice, options?: { readonly guess?: Scene.Point | undefined }): Spec<M> =>

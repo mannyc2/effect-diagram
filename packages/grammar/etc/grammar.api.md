@@ -95,6 +95,8 @@ interface FrontSpec<M> {
 declare namespace Grammar {
     export {
         make,
+        TypeId,
+        isGrammar,
         BaseSpec,
         Block,
         Context,
@@ -123,6 +125,7 @@ declare namespace Grammar {
 
 // @public
 interface Grammar_2<M> {
+    readonly [TypeId]: TypeId;
     // (undocumented)
     readonly aliases?: ReadonlyArray<string> | undefined;
     // (undocumented)
@@ -138,6 +141,9 @@ interface Grammar_2<M> {
     // (undocumented)
     readonly writeFront?: FrontWriter<M> | undefined;
 }
+
+// @public
+const isGrammar: (u: unknown) => u is Grammar_2<unknown>;
 
 // @public
 interface Line {
@@ -245,6 +251,12 @@ interface StateSpec<M, S> extends BaseSpec<M, S> {
         readonly front: Readonly<Record<string, unknown>>;
     }) => S;
 }
+
+// @public
+const TypeId: "~effect-diagram/grammar/Grammar";
+
+// @public
+type TypeId = typeof TypeId;
 
 // @public
 type Values = Readonly<Record<string, string | number>>;

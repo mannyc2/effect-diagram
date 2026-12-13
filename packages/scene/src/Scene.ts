@@ -259,11 +259,22 @@ export const anchor: {
   (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point
 } = /*#__PURE__*/ dual(2, Outlines.anchor)
 
+/** The tags a mark may have, one per kind of mark. */
+const MARK_TAGS: ReadonlySet<string> = /*#__PURE__*/ new Set(["Rect", "Ellipse", "Path", "Text", "Icon", "Image"])
+
+/**
+ * Whether a value is a mark: an object with a mark's tag (`Rect`, `Ellipse`, `Path`, `Text`, `Icon`, `Image`) and a
+ * string id. Total: any value may be asked.
+ */
+export const isMark = (u: unknown): u is Mark =>
+  Predicate.hasProperty(u, "_tag") && Predicate.isString(u._tag) && MARK_TAGS.has(u._tag) &&
+  Predicate.hasProperty(u, "id") && Predicate.isString(u.id)
+
 /** Any mark as an outline with `segments` cubic segments, for morphing; rectangles keep their round corners. */
 export const outline: {
   (segments?: number): (mark: Mark) => Outline
   (mark: Mark, segments?: number): Outline
-} = /*#__PURE__*/ dual((args) => Predicate.isObject(args[0]), Outlines.outline)
+} = /*#__PURE__*/ dual((args) => isMark(args[0]), Outlines.outline)
 
 /**
  * A point along an outline by arc length (R-CHAR-08): at a distance in px or a share of the length, with the unit

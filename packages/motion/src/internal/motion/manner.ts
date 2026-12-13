@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as Graph from "effect/Graph"
 import type * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import type { Join } from "./mixTypes.ts"
 import * as Moves from "./move.ts"
@@ -66,6 +67,9 @@ export const by =
 /** What a layer's move takes unless told: a quick blend. */
 export const LAYER_LENGTH = 200
 
+/** Whether a value is a manner: a manner is a function from two states and the room to a move; a lens is not one. */
+const isManner = (u: unknown): u is Manner<unknown, unknown> => Predicate.isFunction(u)
+
 /**
  * A layer of the state that blends in alongside whatever runs: the manner moves the body with the layer's part held
  * as it was, and the part blends on its own track, from its fact's time, by `join` (the Schema's own unless given), for
@@ -90,7 +94,7 @@ export const alongside: {
     }
   ): Manner<S, R | R2>
 } = /*#__PURE__*/ dual(
-  (args) => typeof args[0] === "function",
+  (args) => isManner(args[0]),
   <S, R, A, R2>(
     self: Manner<S, R>,
     lens: Optic.Lens<S, A>,

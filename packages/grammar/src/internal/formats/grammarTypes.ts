@@ -150,8 +150,16 @@ export interface StateSpec<M, S> extends BaseSpec<M, S> {
 /** Specification accepted by `Grammar.make`. */
 export type Spec<M, S = M> = ModelSpec<M> | StateSpec<M, S>
 
+/** A grammar's brand: an own string key every grammar carries, so a spread keeps it. `Grammar.isGrammar` checks it. */
+export const TypeId = "~effect-diagram/grammar/Grammar" as const
+
+/** A grammar's brand, as a type. */
+export type TypeId = typeof TypeId
+
 /** A compiled line grammar whose internal read state is encapsulated. */
 export interface Grammar<M> {
+  /** The brand `Grammar.isGrammar` checks. */
+  readonly [TypeId]: TypeId
   readonly keyword: string
   readonly aliases?: ReadonlyArray<string> | undefined
   readonly ignoreCase?: boolean | undefined

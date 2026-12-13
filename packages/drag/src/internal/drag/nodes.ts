@@ -9,6 +9,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Pipeable from "effect/Pipeable"
+import * as Predicate from "effect/Predicate"
 import { type Choice, type Frame, type Spec, SpecTypeId } from "./dragTypes.ts"
 
 type Point = Scene.Point
@@ -59,7 +60,15 @@ export const make = <M>(node: Node<M>): Spec<M> => new SpecImpl(node)
 
 const none = <M>(): Node<M> => ({ _tag: "Closest", nodes: [], stickiness: 0 })
 
-export const nodeOf = <M>(spec: Spec<M>): Node<M> => (spec instanceof SpecImpl ? spec.node : none())
+/** Whether a value is a drag spec: it carries the spec brand. Total. */
+export const isSpec = (u: unknown): u is Spec<unknown> =>
+  Predicate.hasProperty(u, SpecTypeId) && Predicate.isFunction(u[SpecTypeId])
+
+/** Whether a spec was made here, and so holds its node. */
+const isMade = <M>(spec: Spec<M>): spec is SpecImpl<M> => Predicate.hasProperty(spec, "node")
+
+/** A spec's node: the one it was made with, or none for a spec made outside this module. */
+export const nodeOf = <M>(spec: Spec<M>): Node<M> => (isMade(spec) ? spec.node : none())
 
 export const nudged = (node: VaryNode, i: number, sign: number, shift = 1): Params =>
   Array.map(node.params, (x, j) => (j === i ? x + sign * shift * (node.step?.[j] ?? 8) : x))

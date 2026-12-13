@@ -13,6 +13,7 @@ import * as Record from "effect/Record"
 import * as RegExp from "effect/RegExp"
 import * as String from "effect/String"
 import type * as Grammar from "./grammarTypes.ts"
+import { TypeId } from "./grammarTypes.ts"
 
 type Slot = Grammar.Slot
 type Span = Problem.Span
@@ -404,6 +405,7 @@ export const make = <M, S>(spec: Grammar.Spec<M, S>): Grammar.Grammar<M> => {
     : spec.readFront
   const writeFront = f ? f.writeFront : spec.writeFront
   return {
+    [TypeId]: TypeId,
     keyword: spec.keyword,
     ...(spec.aliases ? { aliases: spec.aliases } : {}),
     ...(spec.ignoreCase === undefined ? {} : { ignoreCase: spec.ignoreCase }),

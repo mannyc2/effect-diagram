@@ -433,6 +433,9 @@ type ImageFit = "cover" | "contain" | "fill";
 const isLook: (u: unknown) => u is Look_3;
 
 // @public
+const isMark: (u: unknown) => u is Mark;
+
+// @public
 const isScene: (u: unknown) => u is Scene_4;
 
 // @public
@@ -1142,6 +1145,7 @@ declare namespace Scene {
         find,
         ofPart,
         anchor,
+        isMark,
         outline,
         pointAt,
         length_2 as length,

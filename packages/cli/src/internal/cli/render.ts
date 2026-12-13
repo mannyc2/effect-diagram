@@ -19,7 +19,6 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import { NoRasterizer, RenderError } from "./cliTypes.ts"
 import { pretty, readDiagram } from "./files.ts"
@@ -31,15 +30,10 @@ const TO = ["png", "rgba", "mp4", "webm", "mov"] as const
 /** A module's problems: none, since it is no diagram. */
 const NONE: ReadonlyArray<Problem.Problem> = []
 
-/** Whether a value can be filmed: a duration, and the scene at any time in it. */
-const isSeekable = (u: unknown): u is Frames.Seekable =>
-  Predicate.hasProperty(u, "duration") && Predicate.isNumber(u.duration) && Predicate.hasProperty(u, "at") &&
-  Predicate.isFunction(u.at)
-
 /** A module's default export, when it is a `Frames.Seekable`. */
 const fromModule = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
   const timeline = yield* defaultExport(file)
-  if (!isSeekable(timeline)) {
+  if (!Frames.isSeekable(timeline)) {
     return yield* notAnimation(
       file,
       "its default export is no Frames.Seekable: a duration in ms, and at(time), the scene then"

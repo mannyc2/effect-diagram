@@ -38,10 +38,24 @@ export interface Cue extends Contact {
 }
 
 /**
+ * A film's brand: an own string key every film carries. `Film.isFilm` checks it.
+ * @stability unstable
+ */
+export const TypeId = "~effect-diagram/motion/Film" as const
+
+/**
+ * A film's brand, as a type.
+ * @stability unstable
+ */
+export type TypeId = typeof TypeId
+
+/**
  * Lines drawn together: what a host shows, a frame at a time.
  * @stability unstable
  */
 export interface Film<R = never> extends Pipeable.Pipeable {
+  /** The brand `Film.isFilm` checks. */
+  readonly [TypeId]: TypeId
   readonly rate: Rational.Rational
   /** The frame's size, in the stage's px. */
   readonly width: number

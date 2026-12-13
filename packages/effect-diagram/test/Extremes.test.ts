@@ -221,7 +221,12 @@ describe("extreme looks", () => {
       const marks = [
         { ...common, paint, _tag: "Rect", x: 1, y: 1, width: 10, height: 10, radius: 2 },
         { ...common, paint, _tag: "Ellipse", cx: 5, cy: 5, rx: 4, ry: 4 },
-        { ...common, paint, _tag: "Path", outline: { points: [0, 0, 1, 1, 2, 2, 3, 3], closed: false } },
+        {
+          ...common,
+          paint,
+          _tag: "Path",
+          outline: Scene.cubicOutline([{ points: [0, 0, 1, 1, 2, 2, 3, 3], closed: false }])
+        },
         { ...common, paint, _tag: "Text", x: 1, y: 10, lines: ["a"], widths: [8], font, anchor: "start" },
         { ...common, paint, _tag: "Icon", x: 1, y: 1, size: 10, name: "x" }
       ]
@@ -230,7 +235,7 @@ describe("extreme looks", () => {
         "paint.strokeWidth": "stroke width",
         "paint.opacity": "opacity",
         "paint.dash": "dash",
-        "outline.points": "outline",
+        "outline.contours.points": "outline",
         widths: "text width",
         "font.size": "font size",
         "font.weight": "font weight",

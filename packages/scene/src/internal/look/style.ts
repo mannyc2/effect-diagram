@@ -104,7 +104,7 @@ const shown = (c: unknown) => c !== undefined && c !== "none"
 const put = (p: Record<string, unknown>, k: string, v: unknown) => {
   if (v !== undefined) p[k] = v
 }
-const isLine = (m: Scene.Mark) => m._tag === "Path" && !m.outline.closed
+const isLine = (m: Scene.Mark) => m._tag === "Path" && Array.every(m.outline.contours, (c) => !c.closed)
 const isShape = (m: Scene.Mark) => m._tag !== "Text" && m._tag !== "Icon" && m._tag !== "Image"
 
 /** A mark no paint shows: one at opacity 0, or a shape with neither fill nor stroke (room, a press target). */

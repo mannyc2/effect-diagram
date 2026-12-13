@@ -69,7 +69,7 @@ const pen = (x: number, y: number) => {
   const out = [x, y]
   const self = {
     out,
-    to: (x1: number, y1: number) => (Scene.lineTo(out, x1, y1), self),
+    to: (x1: number, y1: number) => (D.lines(out, x1, y1), self),
     turn: (x1: number, y1: number, across: boolean) => (D.quarter(out, x1, y1, across), self)
   }
   return self

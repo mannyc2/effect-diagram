@@ -70,13 +70,14 @@ export const polygon = (pts: ReadonlyArray<number>, closed = true): Outline => {
     const [bx, by] = [pts[2 * (i % n)] ?? 0, pts[2 * (i % n) + 1] ?? 0]
     out.push(ax, ay, bx, by, bx, by)
   }
-  return { points: out, closed }
+  return Scene.cubicOutline([{ points: out, closed }])
 }
 
-/** An outline's segment end points, the shape a morph reads. */
+/** An outline's segment end points (its first contour's), the shape a morph reads. */
 export const vertices = (o: Outline): Array<number> => {
-  const out = [o.points[0] ?? 0, o.points[1] ?? 0]
-  for (let i = 6; i + 1 < o.points.length; i += 6) out.push(o.points[i] ?? 0, o.points[i + 1] ?? 0)
+  const p = o.contours[0]?.points ?? []
+  const out = [p[0] ?? 0, p[1] ?? 0]
+  for (let i = 6; i + 1 < p.length; i += 6) out.push(p[i] ?? 0, p[i + 1] ?? 0)
   return out
 }
 
@@ -88,6 +89,13 @@ const curve = (p: ReadonlyArray<number>, i: number): string =>
 
 /** SVG path data with one decimal: what the overlay sets on an element each frame, and stills write. */
 export const pathD = (o: Outline): string => {
+  let d = ""
+  for (const c of o.contours) d += contourD(c)
+  return d
+}
+
+/** One contour's path data, with one decimal. */
+const contourD = (o: Scene.Contour): string => {
   const p = o.points
   if (p.length < 2) return ""
   let d = `M${f1(p[0] ?? 0)} ${f1(p[1] ?? 0)}`
@@ -104,7 +112,7 @@ export const pathD = (o: Outline): string => {
 const spineOf = (b: Body): { readonly at: Array<number>; readonly dir: Array<number>; readonly length: number } => {
   const n = SIDE
   const [at, dir] = [new globalThis.Array<number>(2 * n), new globalThis.Array<number>(2 * n)]
-  if (b.spine !== undefined && b.spine.points.length >= 8) {
+  if (b.spine !== undefined && (b.spine.contours[0]?.points.length ?? 0) >= 8) {
     const length = Scene.length(b.spine)
     for (let k = 0; k < n; k++) {
       const q = Scene.pointAt(b.spine, { share: k / (n - 1) })
@@ -161,7 +169,7 @@ export const bodyOutline = (b: Body): Outline => {
 
 /** The head's centre: the spine's end, or the body's position. */
 export const headOf = (b: Body): Scene.Point => {
-  if (b.spine === undefined || b.spine.points.length < 8) return { x: b.x, y: b.y }
+  if (b.spine === undefined || (b.spine.contours[0]?.points.length ?? 0) < 8) return { x: b.x, y: b.y }
   return Scene.pointAt(b.spine, { share: 1 }).point
 }
 
@@ -326,7 +334,7 @@ export const marksOf = (s: State): ReadonlyArray<Mark> => {
     const ps = pieceMarks({ x: s.at.x, y: s.at.y, rig })
     return opacity >= 1 ? ps : Array.map(ps, (m) => ({ ...m, paint: { opacity } }))
   }
-  const path: Outline = { points: s.path, closed: false }
+  const path: Outline = Scene.cubicOutline([{ points: s.path, closed: false }])
   const riding = isOutline(s.path)
   const head = riding ? Scene.pointAt(path, { share: unit(s.head) }).point : s.at
   const morph = s.shape.length === 2 * POINTS ? unit(s.morph) : 0
@@ -369,13 +377,15 @@ export const drawnD = (m: Mark): string => {
   const o = m._tag === "Path" ? m.outline : Scene.outline(m)
   const t = m.transform
   if (t === undefined) return pathD(o)
-  const p = o.points
-  const out = new globalThis.Array<number>(p.length)
-  for (let i = 0; i + 1 < p.length; i += 2) {
-    out[i] = t[0] * p[i]! + t[2] * p[i + 1]! + t[4]
-    out[i + 1] = t[1] * p[i]! + t[3] * p[i + 1]! + t[5]
-  }
-  return pathD({ points: out, closed: o.closed })
+  const contours = Array.map(o.contours, ({ closed, points: p }) => {
+    const out = new globalThis.Array<number>(p.length)
+    for (let i = 0; i + 1 < p.length; i += 2) {
+      out[i] = t[0] * p[i]! + t[2] * p[i + 1]! + t[4]
+      out[i + 1] = t[1] * p[i]! + t[3] * p[i + 1]! + t[5]
+    }
+    return { points: out, closed }
+  })
+  return pathD(Scene.cubicOutline(contours, o.fillRule))
 }
 
 /** A mark's points with its transform applied: what is drawn. */
@@ -451,7 +461,7 @@ export const role = (id: string): string =>
 export const paint = (ms: ReadonlyArray<Mark>, look: LookName): Array<Mark> =>
   Array.map(ms, (m) => {
     const p = PAINT[look][role(m.id)] ?? {}
-    const open = m._tag === "Path" && !m.outline.closed
+    const open = m._tag === "Path" && Array.every(m.outline.contours, (c) => !c.closed)
     const fill = open ? "none" : p.fill
     return { ...m, paint: { ...p, fill, ...(m.paint?.opacity === undefined ? {} : { opacity: m.paint.opacity }) } }
   })

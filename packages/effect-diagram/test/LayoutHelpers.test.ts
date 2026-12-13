@@ -248,7 +248,7 @@ describe("Layout helpers", () => {
         _tag: "Path",
         id: "e/ab",
         role: "edge",
-        outline: { points: [10, 10, 100, 10], closed: false }
+        outline: Scene.cubicOutline([{ points: [10, 10, 100, 10], closed: false }])
       }
       const ctx = {
         look: Look.standard,
@@ -269,7 +269,7 @@ describe("Layout helpers", () => {
           ends: (m) => (m.id === "e/ab" ? ["nodes/a", "nodes/b"] : undefined)
         }
       )
-      expect((nudged.marks[1] as Scene.Path).outline.points).toEqual([10, 10, 100, 10])
+      expect((nudged.marks[1] as Scene.Path).outline.contours[0]?.points ?? []).toEqual([10, 10, 100, 10])
       expect(nudged.points["nodes/a"]).toEqual({ x: 10, y: 10 })
       expect(Option.getOrUndefined(Array.findFirst(nudged.problems, (p) => p.code === "unmet"))?.at).toBe(
         "/layout/rules/0"

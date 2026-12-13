@@ -42,10 +42,10 @@ const sky: Scene.FillDef = {
   stops: [{ offset: 0, color: "#ff0000" }, { offset: 1, color: "#0000ff" }]
 }
 
-const encodeSceneJson = Schema.encodeEffect(Schema.fromJsonString(Scene.schema))
-const decodeSceneJson = Schema.decodeEffect(Schema.fromJsonString(Scene.schema))
+const encodeSceneJson = Schema.encodeEffect(Schema.fromJsonString(Scene.Schema))
+const decodeSceneJson = Schema.decodeEffect(Schema.fromJsonString(Scene.Schema))
 const decodeJsonRecord = Schema.decodeEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))
-const decodeSceneExit = Schema.decodeExit(Scene.schema)
+const decodeSceneExit = Schema.decodeExit(Scene.Schema)
 
 describe("defs in a scene and a look", () => {
   it.effect("reads and writes defs, clips, effects and blends, and refuses what a look would not keep", () =>

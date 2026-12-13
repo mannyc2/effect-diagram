@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
+import { mixMatrix } from "../../motion/src/internal/motion/matrix.ts"
 
 const rect = (id: string, x: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
   _tag: "Rect",
@@ -217,7 +218,7 @@ describe("Motion with character", () => {
       marks: Array.map(base.marks, (m) => (m.id === "a" || m.id === "b" ? { ...m, group: "row" } : m))
     }
     expect(Scene.groupBounds(row, "row")).toEqual({ x: 40, y: 90, width: 180, height: 40 })
-    expect(Scene.frame(row, ["row"], 0)).toEqual(Scene.groupBounds(row, "row"))
+    expect(Scene.boundsOf(row, ["row"], 0)).toEqual(Scene.groupBounds(row, "row"))
     expect(Scene.groupBounds(row, "none")).toEqual({ x: 0, y: 0, width: 0, height: 0 })
     const mid = Motion.timeline([{ _tag: "Show", scene: row }, {
       _tag: "Reveal",
@@ -393,8 +394,8 @@ describe("Motion with character", () => {
     // The camera moves the world, not the score.
     const still = Motion.timeline([{ _tag: "Show", scene: hud }], { frame }).at(0)
     const end = tl.at(100)
-    expect(Scene.frame(end, ["score"], 0)).toEqual(Scene.frame(still, ["score"], 0))
-    expect(Scene.frame(end, ["c"], 0)).not.toEqual(Scene.frame(still, ["c"], 0))
+    expect(Scene.boundsOf(end, ["score"], 0)).toEqual(Scene.boundsOf(still, ["score"], 0))
+    expect(Scene.boundsOf(end, ["c"], 0)).not.toEqual(Scene.boundsOf(still, ["c"], 0))
   })
 
   it("an audit plays the timeline and says when: text the camera shrinks, and names nothing has", () => {
@@ -459,7 +460,7 @@ describe("Motion with character", () => {
     expect(markOf(mid, "gone")?.group).toBe("inner~from")
     expect(groupOf(mid, "inner~from")?.parent).toBe("g~from")
     expect(groupOf(mid, "g~from")?.transform).toEqual([1, 0, 0, 1, 0, 0])
-    expect(Scene.frame(mid, ["gone"], 0)).toEqual(Scene.frame(from, ["gone"], 0))
+    expect(Scene.boundsOf(mid, ["gone"], 0)).toEqual(Scene.boundsOf(from, ["gone"], 0))
     // The later scene's groups are as they were, and a scene with no groups adds none.
     expect(groupOf(mid, "g")).toEqual(groupOf(to, "g"))
     expect(Motion.between(base, base, { duration: 200 }).at(100).groups).toBeUndefined()
@@ -523,6 +524,6 @@ describe("Motion with character", () => {
     expect(past).toMatchObject({ width: 0, height: 0 })
     expect(past?.paint?.opacity).toBeCloseTo(0.2, 12)
     // A matrix mix carries on past its ends.
-    expect(Scene.mixMatrix([1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 10, 0], 1.5)).toEqual([1, 0, 0, 1, 15, 0])
+    expect(mixMatrix([1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 10, 0], 1.5)).toEqual([1, 0, 0, 1, 15, 0])
   })
 })

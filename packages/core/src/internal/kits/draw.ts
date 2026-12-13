@@ -84,16 +84,22 @@ export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, 
   return widest <= max ? t : measure({ text, font, maxWidth: widest })
 }
 
+/** Appends a straight segment to flat cubic points, written as the cubic it is, its handles at the thirds. */
+const lineTo = (out: Array<number>, x: number, y: number): void => {
+  const [px, py] = [out[out.length - 2] ?? x, out[out.length - 1] ?? y]
+  out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
+}
+
 /** Straight runs through flat points, as flat cubics. */
 export const poly = (pts: ReadonlyArray<number>): Array<number> => {
   const out = pts.slice(0, 2)
-  for (let i = 2; i + 1 < pts.length; i += 2) Scene.lineTo(out, pts[i] ?? 0, pts[i + 1] ?? 0)
+  for (let i = 2; i + 1 < pts.length; i += 2) lineTo(out, pts[i] ?? 0, pts[i + 1] ?? 0)
   return out
 }
 
 /** Appends straight runs to flat cubic points. */
 export const lines = (out: Array<number>, ...pts: ReadonlyArray<number>): Array<number> => {
-  for (let i = 0; i + 1 < pts.length; i += 2) Scene.lineTo(out, pts[i] ?? 0, pts[i + 1] ?? 0)
+  for (let i = 0; i + 1 < pts.length; i += 2) lineTo(out, pts[i] ?? 0, pts[i + 1] ?? 0)
   return out
 }
 
@@ -111,8 +117,8 @@ export const quarter = (out: Array<number>, x: number, y: number, alongX: boolea
 /** Polyline as straight cubic segments; closes back to the start point when `closed` is true. */
 export const outline = (pts: ReadonlyArray<number>, closed = false): Scene.Outline => {
   const out = poly(pts)
-  if (closed && pts.length >= 2) Scene.lineTo(out, pts[0] ?? 0, pts[1] ?? 0)
-  return { points: out, closed }
+  if (closed && pts.length >= 2) lineTo(out, pts[0] ?? 0, pts[1] ?? 0)
+  return Scene.cubicOutline([{ points: out, closed }])
 }
 
 /** A text mark from a measured box and font, its first line's top at `top`. */
@@ -156,7 +162,14 @@ export const rect = (id: string, role: Role, part: Part, [x, y, width, height]: 
 
 /** A path through flat cubic outline points. */
 export const path = (id: string, role: Role, part: Part, points: ReadonlyArray<number>, paint: Paint, closed = false) =>
-  ({ _tag: "Path", id, role, ...tag(part), outline: { points, closed }, paint }) satisfies Scene.Path
+  ({
+    _tag: "Path",
+    id,
+    role,
+    ...tag(part),
+    outline: Scene.cubicOutline([{ points, closed }]),
+    paint
+  }) satisfies Scene.Path
 
 /** A circle (equal-radius ellipse). */
 export const circle = (id: string, role: Role, part: Part, cx: number, cy: number, r: number, paint: Paint) =>
@@ -193,7 +206,9 @@ export const arrowHead = (
   half = size / 2
 ): Scene.Path => {
   const [bx, by, nx, ny] = [x - ux * size, y - uy * size, -uy * half, ux * half]
-  return path(id, role, part, outline([x, y, bx + nx, by + ny, bx - nx, by - ny], true).points, { fill }, true)
+  return path(id, role, part, outline([x, y, bx + nx, by + ny, bx - nx, by - ny], true).contours[0]?.points ?? [], {
+    fill
+  }, true)
 }
 
 /** Text halo bounds around a measured box positioned at `(x, top)` with `anchor`. */
@@ -312,10 +327,10 @@ export const unitPath = (d: string): ReadonlyArray<SubPath> => {
       ;[start, cur] = [[sx, sy], [sx, sy]]
     } else if (c === "L") {
       const [x = 0, y = 0] = n(2)
-      Scene.lineTo(cur, x, y)
+      lineTo(cur, x, y)
     } else if (c === "C") cur.push(...n(6))
     else if (c === "Z") {
-      if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) Scene.lineTo(cur, ...start)
+      if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) lineTo(cur, ...start)
       out.push({ points: cur, closed: !String.startsWith(d, "!") })
       cur = []
     }

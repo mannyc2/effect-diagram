@@ -66,7 +66,7 @@ export const isOutline = (points: ReadonlyArray<number>): boolean => points.leng
 /** A part's outline: its own when it has one, else its box's. */
 export const outlineOf = (shape: Stage.Shape): Scene.Outline =>
   shape.outline !== undefined && isOutline(shape.outline)
-    ? { points: shape.outline, closed: shape.closed ?? false }
+    ? Scene.cubicOutline([{ points: shape.outline, closed: shape.closed ?? false }])
     : boxOutline(shape.box)
 
 /** An open line (an edge): what a trace runs along and a build rolls out. */

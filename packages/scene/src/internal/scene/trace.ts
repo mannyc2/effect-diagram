@@ -1,0 +1,253 @@
+/**
+ * Where a ray from inside a mark leaves its outline: each cubic met exactly (its crossings of the ray found on the
+ * stretches where it runs one way, and halved down to the last bit), in the mark's own space, so a mark moved, turned
+ * or scaled traces the same point moved, turned or scaled. No Schema and no Effect.
+ */
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import { apply, closedPoints, finite, flatDistance, flatOf, inside, outline } from "./outline.ts"
+import type * as Scene from "./sceneTypes.ts"
+import { markMatrix } from "./space.ts"
+
+type Mark = Scene.Mark
+type Point = Scene.Point
+type Matrix = Scene.Matrix
+
+/** How a ray is cast at a mark: which crossing, from where, to the line or past its stroke, and how far back. */
+export interface TraceOptions {
+  /** The crossing farthest along the ray (`"outermost"`, the default) or the nearest (`"first"`). */
+  readonly hit?: "outermost" | "first" | undefined
+  /**
+   * Where the ray starts: the centre of the mark's own box (`"anchor"`, the default), the point inside it farthest from
+   * its edges (`"polylabel"`, for a concave shape), or a point in the space the mark is drawn in.
+   */
+  readonly origin?: "anchor" | "polylabel" | Point | undefined
+  /**
+   * Where the ray stops: on the outline's centre line (`"path"`, the default) or past the stroke's outer edge
+   * (`"outer"`: half the stroke's width over the cosine of the angle the ray meets the outline at, no more than 4 times
+   * it, as a mitre is).
+   */
+  readonly stroke?: "path" | "outer" | undefined
+  /** How much farther along the ray to stop, in px of the space the mark is drawn in: room for an arrowhead. */
+  readonly setback?: number | undefined
+}
+
+/** SVG's mitre limit: a stroke's corner reaches at most 4 half-widths out. */
+const MITER = 4
+
+const invert = (m: Matrix): Matrix | undefined => {
+  const det = m[0] * m[3] - m[1] * m[2]
+  if (det === 0 || !globalThis.Number.isFinite(det)) return undefined
+  // dprint-ignore: the six entries
+  return [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det]
+}
+const linear = (m: Matrix | undefined, p: Point): Point =>
+  m === undefined ? p : { x: m[0] * p.x + m[2] * p.y, y: m[1] * p.x + m[3] * p.y }
+
+/** A cubic's value at `s` from its four Bernstein coefficients. */
+const bern = (b0: number, b1: number, b2: number, b3: number, s: number): number => {
+  const u = 1 - s
+  return u * u * u * b0 + 3 * u * u * s * b1 + 3 * u * s * s * b2 + s * s * s * b3
+}
+
+/** Where a cubic's derivative is 0 inside (0, 1), in order: the ends of the stretches where it runs one way. */
+const turns = (b0: number, b1: number, b2: number, b3: number): Array<number> => {
+  // f'(s) / 3 = a s² + b s + c
+  const [a, b, c] = [b3 - 3 * b2 + 3 * b1 - b0, 2 * (b2 - 2 * b1 + b0), b1 - b0]
+  const roots: Array<number> = []
+  if (Math.abs(a) <= 1e-12 * (Math.abs(b) + Math.abs(c))) {
+    if (b !== 0) roots.push(-c / b)
+  } else {
+    const disc = b * b - 4 * a * c
+    if (disc >= 0) {
+      const q = -0.5 * (b + Math.sign(b || 1) * Math.sqrt(disc))
+      roots.push(q / a)
+      if (q !== 0) roots.push(c / q)
+    }
+  }
+  return Array.sort(Array.filter(roots, (s) => Number.between(s, { minimum: 0, maximum: 1 })), Number.Order)
+}
+
+/** The roots in [0, 1] of a cubic given by its Bernstein coefficients, each halved down to the last bit. */
+const roots = (b0: number, b1: number, b2: number, b3: number): Array<number> => {
+  if (Math.sign(Math.min(b0, b1, b2, b3)) === 1 || Math.sign(Math.max(b0, b1, b2, b3)) === -1) return []
+  const cuts = [0, ...turns(b0, b1, b2, b3), 1]
+  const out: Array<number> = []
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    let [lo, hi] = [cuts[i] ?? 0, cuts[i + 1] ?? 1]
+    let [flo, fhi] = [bern(b0, b1, b2, b3, lo), bern(b0, b1, b2, b3, hi)]
+    if (flo === 0) {
+      out.push(lo)
+      continue
+    }
+    if (i + 2 === cuts.length && fhi === 0) {
+      out.push(hi)
+      continue
+    }
+    if (flo > 0 === fhi > 0 || fhi === 0) continue
+    for (let k = 0; k < 64 && hi - lo > 0; k++) {
+      const mid = (lo + hi) / 2
+      if (mid === lo || mid === hi) break
+      const fm = bern(b0, b1, b2, b3, mid)
+      if (fm === 0) [lo, hi] = [mid, mid]
+      else if (fm > 0 === flo > 0) [lo, flo] = [mid, fm]
+      else [hi, fhi] = [mid, fm]
+    }
+    out.push(Math.abs(flo) <= Math.abs(fhi) ? lo : hi)
+  }
+  return out
+}
+
+interface Crossing {
+  readonly t: number
+  readonly point: Point
+  /** The outline's direction there. */
+  readonly tangent: Point
+}
+
+/** Every crossing of the ray `o + t d` (t > 0) with the outline's cubics. */
+const crossings = (outline: Scene.Outline, o: Point, d: Point): Array<Crossing> => {
+  const [nx, ny, dd] = [-d.y, d.x, d.x * d.x + d.y * d.y]
+  const out: Array<Crossing> = []
+  for (const c of outline.contours) {
+    const p = closedPoints(c)
+    for (let i = 0; i + 7 < p.length; i += 6) {
+      const v = (k: number) => p[i + k] ?? 0
+      const f = (k: number) => nx * (v(k) - o.x) + ny * (v(k + 1) - o.y)
+      for (const s of roots(f(0), f(2), f(4), f(6))) {
+        const u = 1 - s
+        const point = {
+          x: bern(v(0), v(2), v(4), v(6), s),
+          y: bern(v(1), v(3), v(5), v(7), s)
+        }
+        const t = ((point.x - o.x) * d.x + (point.y - o.y) * d.y) / dd
+        if (!(t > 0)) continue
+        const dv = (k: number) =>
+          3 * u * u * (v(k + 2) - v(k)) + 6 * u * s * (v(k + 4) - v(k + 2)) + 3 * s * s * (v(k + 6) - v(k + 4))
+        out.push({ t, point, tangent: { x: dv(0), y: dv(1) } })
+      }
+    }
+  }
+  return out
+}
+
+/** The point inside rings farthest from their edges, found on a grid that closes in on the best cell 6 times. */
+const polylabel = (outline: Scene.Outline, box: Scene.Box): Point => {
+  const f = flatOf(outline, undefined)
+  let [cx, cy, half] = [box.x + box.width / 2, box.y + box.height / 2, Math.max(box.width, box.height) / 2]
+  let [best, score] = [{ x: cx, y: cy }, -1]
+  for (let level = 0; level < 6 && half > 0; level++) {
+    const step = half / 4
+    for (let i = -4; i <= 4; i++) {
+      for (let j = -4; j <= 4; j++) {
+        const at = { x: cx + i * step, y: cy + j * step }
+        if (!inside(f.rings, f.fillRule, at.x, at.y)) continue
+        const d = flatDistance(f, at, true)
+        if (d > score) [best, score] = [at, d]
+      }
+    }
+    ;[cx, cy, half] = [best.x, best.y, step]
+  }
+  return best
+}
+
+/** Where a ray leaves (or, for `"first"`, enters) a box; none when it misses. */
+const boxExit = (b: Scene.Box, o: Point, d: Point, first: boolean): Crossing | undefined => {
+  let [enter, exit] = [-Infinity, Infinity]
+  let [inTangent, outTangent] = [{ x: 0, y: 1 }, { x: 0, y: 1 }]
+  for (
+    const [p, dp, lo, hi, side] of [[o.x, d.x, b.x, b.x + b.width, { x: 0, y: 1 }], [o.y, d.y, b.y, b.y + b.height, {
+      x: 1,
+      y: 0
+    }]] as const
+  ) {
+    if (dp === 0) {
+      if (!Number.between(p, { minimum: lo, maximum: hi })) return undefined
+      continue
+    }
+    const [t0, t1] = [Math.min((lo - p) / dp, (hi - p) / dp), Math.max((lo - p) / dp, (hi - p) / dp)]
+    if (t0 > enter) [enter, inTangent] = [t0, side]
+    if (t1 < exit) [exit, outTangent] = [t1, side]
+  }
+  if (!(exit > 0) || enter > exit) return undefined
+  const t = first && enter > 0 ? enter : exit
+  return { t, point: { x: o.x + d.x * t, y: o.y + d.y * t }, tangent: first && enter > 0 ? inTangent : outTangent }
+}
+
+const strokeOf = (m: Mark, map: Matrix | undefined): number => {
+  const p = m.paint
+  if (p === undefined || p.stroke === undefined || p.stroke === "none" || p.stroke === "transparent") return 0
+  const w = Math.max(0, p.strokeWidth ?? 1)
+  return p.strokeScaling === "fixed" || map === undefined
+    ? w
+    : w * Math.sqrt(Math.abs(map[0] * map[3] - map[1] * map[2]))
+}
+
+const isPoint = (p: Point): boolean => globalThis.Number.isFinite(p.x) && globalThis.Number.isFinite(p.y)
+
+/** Where the ray starts, in the mark's own space: the centre of its box, the point farthest inside, or one given. */
+const originOf = (
+  from: NonNullable<TraceOptions["origin"]>,
+  own: Scene.Outline,
+  box: Scene.Box,
+  back: Matrix | undefined
+): Point =>
+  from === "anchor"
+    ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    : from === "polylabel"
+    ? polylabel(own, box)
+    : apply(back, from.x, from.y)
+
+/** The crossing farthest along the ray, or for `first` the nearest; none when there is none. */
+const chosen = (all: ReadonlyArray<Crossing>, first: boolean): Crossing | undefined => {
+  let found: Crossing | undefined = undefined
+  for (const c of all) if (found === undefined || (first ? c.t < found.t : c.t > found.t)) found = c
+  return found
+}
+
+/**
+ * How far past the outline to stop, in px where the mark is drawn: past the stroke's outer edge when asked (half its
+ * width over the cosine of the angle the ray meets the outline at, no more than a mitre's reach), then the setback.
+ */
+const pastBy = (self: Mark, map: Matrix | undefined, unit: Point, tangent: Point, options?: TraceOptions): number => {
+  const edge = linear(map, tangent)
+  const cos = Option.getOrElse(
+    Number.divide(Math.abs(unit.x * -edge.y + unit.y * edge.x), Math.hypot(edge.x, edge.y)),
+    () => 1
+  )
+  const width = options?.stroke === "outer" ? strokeOf(self, map) : 0
+  return (width / 2) / Math.max(cos, 1 / MITER) + Math.max(0, options?.setback ?? 0)
+}
+
+/** The mark's map, its inverse and the direction in its own space; none when either cannot be had. */
+const localOf = (self: Mark, direction: Point) => {
+  const map = markMatrix(self)
+  const back = map === undefined ? undefined : invert(map)
+  const d = linear(back, direction)
+  const ok = (map === undefined || back !== undefined) && isPoint(direction) && isPoint(d) && (d.x !== 0 || d.y !== 0)
+  return ok ? Option.some({ map, back, d }) : Option.none()
+}
+
+/**
+ * Where a ray from inside a mark, along `direction`, meets its outline where it is drawn (its transform and pose
+ * applied); the outermost crossing unless `options.hit` asks for the first. With no crossing, where the ray leaves
+ * the outline's box. None when the direction is 0 or not a number, the mark's map cannot be undone, its outline has no
+ * box, or the ray misses even that.
+ */
+export const trace = (self: Mark, direction: Point, options?: TraceOptions): Option.Option<Point> =>
+  Option.flatMap(localOf(self, direction), ({ back, d, map }) => {
+    const own = self._tag === "Path" ? self.outline : outline(self)
+    const box = flatOf(own, undefined).box
+    const o = originOf(options?.origin ?? "anchor", own, box, back)
+    if (!finite(box) || !isPoint(o)) return Option.none()
+    const first = options?.hit === "first"
+    const found = chosen(crossings(own, o, d), first) ?? boxExit(box, o, d, first)
+    if (found === undefined) return Option.none()
+    const at = apply(map, found.point.x, found.point.y)
+    const length = Math.hypot(direction.x, direction.y)
+    const unit = { x: direction.x / length, y: direction.y / length }
+    const past = pastBy(self, map, unit, found.tangent, options)
+    const out = past > 0 ? { x: at.x + unit.x * past, y: at.y + unit.y * past } : at
+    return isPoint(out) ? Option.some(out) : Option.none()
+  })

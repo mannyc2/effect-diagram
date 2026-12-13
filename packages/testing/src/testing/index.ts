@@ -63,6 +63,13 @@ export { contrast, paintOnly } from "./lookLaws.ts"
 
 export { groupsCompose } from "./sceneLaws.ts"
 
+/**
+ * `SceneLaws`: groups compose (`groupsCompose`), a trace stops on the outline farthest along (`traceOnBoundary`), moves
+ * with the mark's map (`traceAffine`) and is total (`traceTotal`), and the R-tree agrees with a brute force
+ * (`indexAgrees`).
+ */
+export * as SceneLaws from "./sceneLaws.ts"
+
 export { cameraText, reducedCuts } from "./motionLaws.ts"
 
 /** `TestMotion`: a motion played on the TestClock, frame by frame, and the scene on screen (testing/motion.ts). */

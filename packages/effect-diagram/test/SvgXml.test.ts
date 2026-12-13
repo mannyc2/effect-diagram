@@ -281,7 +281,7 @@ const sceneOf = (w: Words): Scene.Scene => ({
       part: w.id,
       role: "edge",
       link: w.link,
-      outline: { points: [0, 0, 50, 50, 80, 20], closed: false },
+      outline: Scene.cubicOutline([{ points: [0, 0, 50, 50, 80, 20], closed: false }]),
       paint: { stroke: w.colour, effect: w.effect }
     },
     { _tag: "Ellipse", id: `${w.id}#dot`, role: "node", cx: 20, cy: 90, rx: 10, ry: 10, paint: { fill: w.colour } }

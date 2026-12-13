@@ -23,7 +23,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import type { LawResult } from "./law.ts"
 
-const SceneJson = /*#__PURE__*/ Schema.fromJsonString(Scene.schema)
+const SceneJson = /*#__PURE__*/ Schema.fromJsonString(Scene.Schema)
 const decodeScene = /*#__PURE__*/ Schema.decodeUnknownResult(SceneJson)
 const encodeScene = /*#__PURE__*/ Schema.encodeUnknownResult(SceneJson)
 

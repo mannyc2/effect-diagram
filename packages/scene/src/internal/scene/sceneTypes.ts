@@ -20,15 +20,26 @@ export type Role = (typeof Part.MARK_ROLES)[number]
 export interface Paint {
   /** A colour, or the name of a gradient or pattern in the scene's `defs.fills`. */
   readonly fill?: string | undefined
+  /** A colour for the line or the edge, or the name of a gradient in the scene's `defs.fills`. */
   readonly stroke?: string | undefined
+  /** The line's width in px (1 unless given). */
   readonly strokeWidth?: number | undefined
+  /**
+   * Whether the line's width grows and shrinks with the maps the mark is drawn through ("scale", the default) or
+   * stays `strokeWidth` screen px however it is zoomed ("fixed": `vector-effect` in SVG).
+   */
+  readonly strokeScaling?: "scale" | "fixed" | undefined
+  /** Dash and gap lengths in px, repeated along the line. */
   readonly dash?: ReadonlyArray<number> | undefined
   /** How far into its dash the stroke starts, in px: a marching line moves it. */
   readonly dashOffset?: number | undefined
   /** How a stroke's open ends are drawn. */
   readonly cap?: "butt" | "round" | "square" | undefined
+  /** How much of the mark shows, 0 to 1 (1 unless given). */
   readonly opacity?: number | undefined
+  /** The marker at a line's end: an arrowhead's name in the look's markers. */
   readonly head?: string | undefined
+  /** The marker at a line's start. */
   readonly tail?: string | undefined
   /** Effects by name in the scene's `defs.effects`, applied in order: shadows, a sticker's outline, glow, blur, grain. */
   readonly effect?: string | ReadonlyArray<string> | undefined
@@ -158,10 +169,27 @@ export interface Defs {
   readonly effects?: Readonly<Record<string, EffectDef>> | undefined
 }
 
-/** An outline as flat cubic Bezier segments: x0 y0 then (c1x c1y c2x c2y x y) per segment. */
-export interface Outline {
+/**
+ * One run of an outline, as flat cubic Bezier segments: `x0 y0` then `c1x c1y c2x c2y x y` per segment. A straight
+ * segment is the cubic it is, its handles at the thirds.
+ */
+export interface Contour {
+  /** The start point, then six numbers per cubic segment: two handles and the segment's end. */
   readonly points: ReadonlyArray<number>
+  /** Whether the run closes back to its start: a shape's edge rather than a line. */
   readonly closed: boolean
+}
+
+/**
+ * A mark's outline: one contour for a line or a plain shape, more for a ring, a donut or a glyph with holes. Its
+ * inside is where `fillRule` puts it: "nonzero" (SVG's default) by winding, "evenodd" by how many edges a ray from the
+ * point crosses.
+ */
+export interface Outline {
+  /** The runs, drawn in order as one path. */
+  readonly contours: ReadonlyArray<Contour>
+  /** How the contours' insides combine: by winding ("nonzero") or by parity ("evenodd"). */
+  readonly fillRule: "nonzero" | "evenodd"
 }
 
 /** A 2D affine map in SVG order: x' = a x + c y + e, y' = b x + d y + f. */
@@ -215,8 +243,11 @@ export interface Group {
   readonly blend?: BlendMode | undefined
 }
 
-export interface Base {
+/** What every mark carries, whatever it draws: its id and role, the part it draws, its paint and how it is placed. */
+export interface MarkBase {
+  /** Unique in its scene: writers make it the element's id, and motion pairs marks by it. */
   readonly id: string
+  /** What the mark is for, so looks, motion and drag treat marks alike across types. */
   readonly role: Role
   /** The model part this mark draws (`nodes/review`), for hit-testing, drag, edits and morph matching. */
   readonly part?: string | undefined
@@ -226,7 +257,9 @@ export interface Base {
   readonly row?: number | undefined
   /** A stable key a type gives for cross-type morphs (a bar and a slice of the same row). */
   readonly key?: string | undefined
+  /** A class name a writer adds to the element, for a page's own CSS. */
   readonly class?: string | undefined
+  /** How the mark is painted. */
   readonly paint?: Paint | undefined
   /** A named layer; writers group each run of a layer so a page can move or hide it as one. `group` supersedes it. */
   readonly layer?: string | undefined
@@ -234,6 +267,7 @@ export interface Base {
   readonly group?: string | undefined
   /** How the mark is held about its box (after `transform`), as a scene's writers and queries place it. */
   readonly pose?: Pose | undefined
+  /** What the mark says to a screen reader, when its own text does not. */
   readonly label?: string | undefined
   /** An address the mark opens; `Svg.write` wraps the mark in `<a href>` (see `Svg`). */
   readonly link?: string | undefined
@@ -243,7 +277,7 @@ export interface Base {
   readonly clip?: ClipShape | undefined
 }
 
-export interface Rect extends Base {
+export interface Rect extends MarkBase {
   readonly _tag: "Rect"
   readonly x: number
   readonly y: number
@@ -252,7 +286,7 @@ export interface Rect extends Base {
   readonly radius?: number | undefined
 }
 
-export interface Ellipse extends Base {
+export interface Ellipse extends MarkBase {
   readonly _tag: "Ellipse"
   readonly cx: number
   readonly cy: number
@@ -261,13 +295,13 @@ export interface Ellipse extends Base {
 }
 
 /** Lines, arrows, wedges and shapes. */
-export interface Path extends Base {
+export interface Path extends MarkBase {
   readonly _tag: "Path"
   readonly outline: Outline
 }
 
 /** Text, already broken into lines by the measured layout; `widths` become `textLength`. */
-export interface Text extends Base {
+export interface Text extends MarkBase {
   readonly _tag: "Text"
   readonly x: number
   readonly y: number
@@ -277,7 +311,7 @@ export interface Text extends Base {
   readonly anchor: "start" | "middle" | "end"
 }
 
-export interface Icon extends Base {
+export interface Icon extends MarkBase {
   readonly _tag: "Icon"
   readonly x: number
   readonly y: number
@@ -293,7 +327,7 @@ export type ImageFit = "cover" | "contain" | "fill"
  * or base64 PNG, JPEG, WebP, GIF or AVIF data; one `safeImageHref` refuses, or one a writer cannot load, draws as a
  * dashed placeholder, and `lint` reports the refused ones (`missing-image`).
  */
-export interface Image extends Base {
+export interface Image extends MarkBase {
   readonly _tag: "Image"
   readonly x: number
   readonly y: number

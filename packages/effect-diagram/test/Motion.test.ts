@@ -49,7 +49,7 @@ const centre = (b: Scene.Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 
 const numbers = (scene: Scene.Scene): Array<number> =>
   Array.flatMap(scene.marks, (m) =>
     m._tag === "Path"
-      ? [...m.outline.points]
+      ? [...m.outline.contours[0]?.points ?? []]
       : m._tag === "Ellipse"
       ? [m.cx, m.cy, m.rx, m.ry]
       : m._tag === "Rect"
@@ -124,8 +124,9 @@ describe("Motion", () => {
       const late = edge(Motion.between(wide, edited, { easing: "linear" }).at(199.999))
       const target = edge(edited)
       if (late?._tag !== "Path" || target?._tag !== "Path") throw new Error("edges are paths")
-      expect(late.outline.points.length).toBe(target.outline.points.length)
-      Array.forEach(late.outline.points, (v, i) => expect(v).toBeCloseTo(target.outline.points[i] ?? NaN, 1))
+      expect(late.outline.contours[0]?.points.length).toBe(target.outline.contours[0]?.points.length)
+      Array.forEach(late.outline.contours[0]?.points ?? [], (v, i) =>
+        expect(v).toBeCloseTo(target.outline.contours[0]?.points[i] ?? NaN, 1))
     }))
 
   it.effect("a paint change cross-fades two copies, and a shape of another kind morphs through an outline", () =>
@@ -151,7 +152,7 @@ describe("Motion", () => {
       })
       const shape = tr.at(100).marks[0]
       expect(shape?._tag).toBe("Path")
-      expect(shape?._tag === "Path" && (shape.outline.points.length - 2) / 6).toBe(24)
+      expect(shape?._tag === "Path" && ((shape.outline.contours[0]?.points.length ?? 0) - 2) / 6).toBe(24)
     }))
 
   it("splits a whole into its pieces and merges them back, each copy with its own id", () => {
@@ -223,7 +224,7 @@ describe("Motion", () => {
       const edge = Option.getOrUndefined(
         Array.findFirst(
           scene.marks,
-          (m): m is Scene.Path => m._tag === "Path" && m.role === "edge" && !m.outline.closed
+          (m): m is Scene.Path => m._tag === "Path" && m.role === "edge" && !m.outline.contours[0]?.closed
         )
       )
       const at = parts.indexOf(edge?.part ?? "")
@@ -254,10 +255,10 @@ describe("Motion", () => {
       // One map for the scene, the marks as laid out: queries read them through it.
       expect(close.camera).toBeDefined()
       expect(close.marks).toBe(wide.marks)
-      const framed = centre(Scene.frame(close, ["nodes/c"]))
+      const framed = centre(Scene.boundsOf(close, ["nodes/c"]))
       expect(framed.x).toBeCloseTo(wide.width / 2, 6)
       expect(framed.y).toBeCloseTo(wide.height / 2, 6)
-      expect(Scene.frame(close, ["nodes/c"]).height).toBeGreaterThan(box(wide, "nodes/c").height)
+      expect(Scene.boundsOf(close, ["nodes/c"]).height).toBeGreaterThan(box(wide, "nodes/c").height)
       expect(tl.at(700)).toBe(wide)
       // Reduced, a camera move is a cut.
       expect(Motion.reduced(tl).at(1).camera).toEqual(close.camera)

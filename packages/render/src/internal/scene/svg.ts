@@ -301,7 +301,12 @@ export const describeMark = (
         paint: m.paint
       }
     case "Path":
-      return { tag: "path", fill: "none", attrs: { d: pathData(m.outline) }, paint: m.paint }
+      return {
+        tag: "path",
+        fill: "none",
+        attrs: { d: pathData(m.outline), "fill-rule": m.outline.fillRule === "evenodd" ? "evenodd" : undefined },
+        paint: m.paint
+      }
     case "Icon": {
       const size = Math.max(0, m.size)
       return {
@@ -368,8 +373,8 @@ export const safeHref = (href: string): string | undefined => {
   return /^(https?:|mailto:|tel:|(?![a-z][a-z0-9+.-]*:))/i.test(h) ? h : undefined
 }
 
-/** Path data for an outline; a cubic whose handles lie on its chord is written as a line. */
-export const pathData = ({ closed, points: p }: Scene.Outline): string => {
+/** Path data for one contour; a cubic whose handles lie on its chord is written as a line. */
+const contourData = ({ closed, points: p }: Scene.Contour): string => {
   const v = (i: number) => p[i] ?? 0
   let d = p.length < 2 ? "" : `M${num(v(0))} ${num(v(1))}`
   for (let i = 2; i + 5 < p.length; i += 6) {
@@ -382,4 +387,14 @@ export const pathData = ({ closed, points: p }: Scene.Outline): string => {
       : `L${num(x1)} ${num(y1)}`
   }
   return closed && d !== "" ? d + "Z" : d
+}
+
+/** Path data for an outline: each contour a subpath of its own, closed with `Z` when it closes. */
+export const pathData = (o: Scene.Outline): string =>
+  o.contours.length === 1 ? contourData(o.contours[0] ?? { points: [], closed: false }) : joined(o.contours)
+
+const joined = (contours: ReadonlyArray<Scene.Contour>): string => {
+  let d = ""
+  for (const c of contours) d += contourData(c)
+  return d
 }

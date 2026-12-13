@@ -71,7 +71,7 @@ layer(Testing.TestTextMetrics.layer())("UseCaseDiagram", (it) => {
         (id) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))
       )
       const feet = body?._tag === "Path"
-        ? Number.ReducerMax.combineAll(Array.filter(body.outline.points, (_, i) => i % 2 === 1))
+        ? Number.ReducerMax.combineAll(Array.filter(body.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 1))
         : Infinity
       expect(label?._tag === "Text" && label.y > feet).toBe(true)
       const found: Array<string> = []

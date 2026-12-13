@@ -73,7 +73,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
       id: part,
       part,
       role: "edge",
-      outline: { points: across ? [a, axis, b, axis] : [axis, a, axis, b], closed: false },
+      outline: Scene.cubicOutline([{ points: across ? [a, axis, b, axis] : [axis, a, axis, b], closed: false }]),
       paint: { stroke: "accent", strokeWidth: 6 }
     })
   }

@@ -127,7 +127,9 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
       expect(check.y < contrast.y && contrast.y < nontext.y).toBe(true)
       // The line to nontext goes round contrast, not through it.
       const line = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === "relations/check->nontext"))
-      const xs = line?._tag === "Path" ? Array.filter(line.outline.points, (_, i) => i % 2 === 0) : []
+      const xs = line?._tag === "Path"
+        ? Array.filter(line.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
+        : []
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(contrast.x + contrast.width)
     }))
 
@@ -170,7 +172,10 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
       const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
       const xs = Array.flatMap(
         scene.marks,
-        (m) => m._tag === "Path" && m.role === "edge" ? Array.filter(m.outline.points, (_, i) => i % 2 === 0) : []
+        (m) =>
+          m._tag === "Path" && m.role === "edge"
+            ? Array.filter(m.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
+            : []
       )
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
       const drawn = Array.flatMap(

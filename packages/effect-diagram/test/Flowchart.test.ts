@@ -254,7 +254,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         const lane = (id: string) => {
           const line = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))
           return line?._tag === "Path"
-            ? Number.ReducerMin.combineAll(Array.filter(line.outline.points, (_, i) => i % 2 === 0))
+            ? Number.ReducerMin.combineAll(Array.filter(line.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0))
             : NaN
         }
         expect(lane("edges/n11->n15")).toBeLessThan(left)

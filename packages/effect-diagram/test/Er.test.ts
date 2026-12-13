@@ -142,7 +142,7 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
         throw new Error("no loop, label or box")
       }
       // One cubic: its middle is (p0 + 3 p1 + 3 p2 + p3) / 8.
-      const p = loop.outline.points
+      const p = loop.outline.contours[0]?.points ?? []
       const mid = (i: number) => ((p[i] ?? 0) + 3 * (p[i + 2] ?? 0) + 3 * (p[i + 4] ?? 0) + (p[i + 6] ?? 0)) / 8
       expect(p.length).toBe(8)
       expect(mid(0)).toBeGreaterThan(box.x + box.width)
@@ -194,7 +194,10 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
       const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
       const xs = Array.flatMap(
         scene.marks,
-        (m) => m._tag === "Path" && m.role === "edge" ? Array.filter(m.outline.points, (_, i) => i % 2 === 0) : []
+        (m) =>
+          m._tag === "Path" && m.role === "edge"
+            ? Array.filter(m.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
+            : []
       )
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
       const drawn = Array.flatMap(

@@ -88,10 +88,20 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
       }
       const [la, lb] = [toLocal(m.transform, a), toLocal(m.transform, b)]
       if (la === undefined || lb === undefined) return Scene.move(m, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })
-      const n = m.outline.points.length / 2 - 1
+      // Each point moves by a share of the two ends' shifts, by how far along the whole outline it comes.
+      const n = Number.sumAll(Array.map(m.outline.contours, (c) => c.points.length / 2)) - 1
       const t = (j: number) => (n > 0 ? Math.floor(j / 2) / n : 0.5)
-      const points = Array.map(m.outline.points, (v, j) => v + (la[j % 2] ?? 0) * (1 - t(j)) + (lb[j % 2] ?? 0) * t(j))
-      return { ...m, outline: { ...m.outline, points } }
+      let before = 0
+      const contours = Array.map(m.outline.contours, (c) => {
+        const at = before * 2
+        before += c.points.length / 2
+        const points = Array.map(
+          c.points,
+          (v, j) => v + (la[j % 2] ?? 0) * (1 - t(at + j)) + (lb[j % 2] ?? 0) * t(at + j)
+        )
+        return { ...c, points }
+      })
+      return { ...m, outline: { ...m.outline, contours } }
     }
     const d = options.fixed?.(m) === true ? undefined : markOff(m)
     return d === undefined ? m : Scene.move(m, { x: d[0], y: d[1] })

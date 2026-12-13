@@ -161,7 +161,7 @@ const own = (m: Scene.Mark): string => {
   switch (m._tag) {
     case "Rect": case "Image": return place(m) || out("width", m.width) || out("height", m.height) || out("radius", m.radius)
     case "Ellipse": return out("cx", m.cx) || out("cy", m.cy) || out("rx", m.rx) || out("ry", m.ry)
-    case "Path": return outs("outline", m.outline.points)
+    case "Path": return outs("outline", Array.flatMap(m.outline.contours, (c) => c.points))
     case "Text": return place(m) || outs("text width", m.widths) || out("font size", m.font.size) ||
       out("font weight", m.font.weight) || out("line height", m.font.lineHeight)
     case "Icon": return place(m) || out("size", m.size)

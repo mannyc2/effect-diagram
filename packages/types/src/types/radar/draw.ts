@@ -45,11 +45,11 @@ const closed = (xy: ReadonlyArray<readonly [number, number]>, curved: boolean): 
   const points = [...p(0)]
   Array.forEach(xy, (_, i) => {
     const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = [p(i - 1), p(i), p(i + 1), p(i + 2)]
-    if (!curved) return Scene.lineTo(points, x2, y2)
+    if (!curved) return void D.lines(points, x2, y2)
     points.push(x1 + (x2 - x0) * TENSION, y1 + (y2 - y0) * TENSION, x2 - (x3 - x1) * TENSION, y2 - (y3 - y1) * TENSION)
     points.push(x2, y2)
   })
-  return { points, closed: true }
+  return Scene.cubicOutline([{ points, closed: true }])
 }
 
 /** Alt text: the title, the kind, the scale and each curve's values by axis. */

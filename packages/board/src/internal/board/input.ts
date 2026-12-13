@@ -292,7 +292,7 @@ export const pressedAt = (scene: Scene.Scene, at: Scene.Point): string | undefin
     if (
       (Math.abs(at.x - b.x - b.width / 2) <= Math.max(b.width / 2, r) &&
         Math.abs(at.y - b.y - b.height / 2) <= Math.max(b.height / 2, r)) ||
-      (mark._tag === "Path" && !mark.outline.closed)
+      (mark._tag === "Path" && Array.every(mark.outline.contours, (c) => !c.closed))
     ) return mark.part
   }
   return undefined

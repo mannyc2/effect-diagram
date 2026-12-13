@@ -30,6 +30,12 @@ const HEIGHTS: Readonly<Record<Block["kind"], number>> = {
 export const sceneIn = (d: Drawing): Scene.Scene =>
   d._tag === "at" ? d.scene : (Array.filter(d.forms, (f) => f.from <= COLUMN.width).at(-1) ?? d.forms[0]!).scene
 
+/** An outline as a stage shape's: its first contour's points, and whether that closes. */
+const stageOutline = (o: Scene.Outline): Pick<Stage.Shape, "outline" | "closed"> => ({
+  outline: o.contours[0]?.points ?? [],
+  closed: o.contours[0]?.closed ?? false
+})
+
 /**
  * A page laid out from its blocks: a column of boxes from the top, each drawing at its natural size with its parts
  * where it draws them (`Scene.toSpace`). Not the browser's layout, but the same kind of data, for tests and stills.
@@ -49,7 +55,7 @@ export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Read => 
       const outlines = Array.flatMap(ms, (m) => (m._tag === "Text" || m._tag === "Icon" ? [] : [Scene.outline(m)]))
       // A closed shape for a node, else the longest line for an edge.
       const shape = Option.getOrElse(
-        Array.findFirst(outlines, (o) => o.closed),
+        Array.findFirst(outlines, (o) => Array.some(o.contours, (c) => c.closed)),
         () => outlines.sort((a, c) => Scene.length(c) - Scene.length(a))[0]
       )
       const bounds = Scene.bounds(ms)
@@ -58,7 +64,7 @@ export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Read => 
         : Scene.toSpace({ x: COLUMN.x, y: top, scale: 1, rotate: 0 }, shape)
       parts[`${b.id}#${p.part}`] = {
         box: { x: bounds.x + COLUMN.x, y: bounds.y + top, width: bounds.width, height: bounds.height },
-        ...(placed === undefined ? {} : { outline: placed.points, closed: placed.closed })
+        ...(placed === undefined ? {} : stageOutline(placed))
       }
     }
     y += height + 24

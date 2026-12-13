@@ -189,7 +189,7 @@ describe("legible lines", () => {
       role,
       part: String.replace(id, /[.#].*/, ""),
       paint,
-      outline: { points, closed: points.length > 8 }
+      outline: Scene.cubicOutline([{ points, closed: points.length > 8 }])
     })
     const across = [10, 50, 40, 50, 70, 50, 100, 50]
     const scene: Scene.Scene = {

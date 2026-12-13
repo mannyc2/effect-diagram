@@ -25,10 +25,10 @@ const line = (id: string, x0: number, y0: number, x1: number, y1: number): Scene
   id,
   part: id,
   role: "edge",
-  outline: {
+  outline: Scene.cubicOutline([{
     points: [x0, y0, x0 + (x1 - x0) / 3, y0 + (y1 - y0) / 3, x0 + (x1 - x0) * 2 / 3, y0 + (y1 - y0) * 2 / 3, x1, y1],
     closed: false
-  }
+  }])
 })
 const text = (id: string, x: number, y: number, more: Partial<Scene.Text> = {}): Scene.Text => ({
   _tag: "Text",
@@ -89,7 +89,7 @@ describe("outlines and arc length", () => {
     expect(Scene.pointAt(o, { share: 0.5 }).point.x).toBeCloseTo(50)
     const cut = Scene.trim(o, 0.1, 0.9)
     expect(Scene.length(cut)).toBeCloseTo(80)
-    expect(cut.points[0]).toBeCloseTo(10)
+    expect(cut.contours[0]?.points[0]).toBeCloseTo(10)
   })
 })
 
@@ -107,7 +107,7 @@ describe("placements", () => {
     const step = Scene.toSpace(outer, Scene.toSpace(inner, { x: 1, y: 0 }))
     expect(both.x).toBeCloseTo(step.x)
     expect(both.y).toBeCloseTo(step.y)
-    expect(Scene.toSpace(outer, line("e", 0, 0, 1, 0).outline).points.length).toBe(8)
+    expect(Scene.toSpace(outer, line("e", 0, 0, 1, 0).outline).contours[0]?.points.length).toBe(8)
   })
 })
 
@@ -127,7 +127,7 @@ describe("page boxes, parts, deform and repaint", () => {
       text("a-label", 10, 30, { part: "a", lines: ["Start"] })
     ])
     expect(Array.map(Scene.parts(s), (p) => [p.part, p.label])).toEqual([["a", "Start"], ["b", "b"], ["c", "c"]])
-    expect(Scene.frame(s, ["a", "b"])).toEqual({ x: 0, y: 0, width: 300, height: 50 })
+    expect(Scene.boundsOf(s, ["a", "b"])).toEqual({ x: 0, y: 0, width: 300, height: 50 })
     const tops = Scene.surfaces(s)
     expect(Array.map(tops, (t) => t.id).sort()).toEqual(["a", "b", "c"])
     expect(Array.map(tops, (t) => t.from.x)).toEqual(Array.sort(Array.map(tops, (t) => t.from.x), Number.Order))
@@ -192,7 +192,7 @@ describe("Scene.lint", () => {
     // A line through straight runs from vertex to vertex, each a cubic with its controls on the run.
     const poly = (id: string, ...v: ReadonlyArray<readonly [number, number]>): Scene.Path => ({
       ...line(id, 0, 0, 0, 0),
-      outline: {
+      outline: Scene.cubicOutline([{
         points: Array.flatMap(v, ([x, y], i) => {
           const [px, py] = v[i - 1] ?? [x, y]
           return i === 0
@@ -200,7 +200,7 @@ describe("Scene.lint", () => {
             : [px + (x - px) / 3, py + (y - py) / 3, px + (x - px) * 2 / 3, py + (y - py) * 2 / 3, x, y]
         }),
         closed: false
-      }
+      }])
     })
     const over = (marks: ReadonlyArray<Scene.Mark>) =>
       Array.flatMap(Scene.lint(Scene.overlay(base, marks)), (p) => (p.code === "overlap" ? [p.related] : []))
@@ -257,12 +257,12 @@ describe("Scene.lint", () => {
   })
 })
 
-describe("Scene.schema", () => {
+describe("Scene.Schema", () => {
   it.effect("round-trips a scene", () =>
     Effect.gen(function*() {
       const s = Scene.overlay(scene, [text("t", 20, 30, { link: "https://example.com" })])
       // Through its JSON text: the scene encoded and written, then read and decoded.
-      const json = Schema.fromJsonString(Scene.schema)
+      const json = Schema.fromJsonString(Scene.Schema)
       expect(yield* Schema.decodeEffect(json)(yield* Schema.encodeEffect(json)(s))).toEqual(s)
     }))
 })
@@ -281,10 +281,10 @@ describe("scene geometry & security regressions", () => {
       id: "bulge",
       part: "bulge",
       role: "node",
-      outline: {
+      outline: Scene.cubicOutline([{
         points: [0, 0, 3, 0, 7, 0, 10, 0, 200, 0, 200, 100, 10, 100, 7, 100, 3, 100, 0, 100],
         closed: true
-      },
+      }]),
       paint: { fill: "surface" }
     }
     const s = Scene.overlay(Scene.empty(250, 120), [bulge])
@@ -300,10 +300,10 @@ describe("scene geometry & security regressions", () => {
       id: "tri",
       part: "tri",
       role: "node",
-      outline: {
+      outline: Scene.cubicOutline([{
         points: [0, 0, 33, 0, 67, 0, 100, 0, 67, 33, 33, 67, 0, 100],
         closed: true
-      }
+      }])
     }
     expect(Scene.distance(tri, { x: -10, y: 50 })).toBeCloseTo(10, 1)
     expect(Scene.length(tri.outline)).toBeCloseTo(200 + Math.SQRT2 * 100, 0)
@@ -311,8 +311,10 @@ describe("scene geometry & security regressions", () => {
     const a = Scene.anchor(shifted, { x: -50, y: 50 })
     expect(a.x).toBeCloseTo(50, 1)
     expect(a.y).toBeCloseTo(50, 1)
-    expect(Scene.trim(tri.outline, 1, 0).closed).toBe(true)
-    expect(Scene.trim({ points: [], closed: false }, 0, 1)).toEqual({ points: [], closed: false })
+    expect(Scene.trim(tri.outline, 1, 0).contours[0]?.closed).toBe(true)
+    expect(Scene.trim(Scene.cubicOutline([{ points: [], closed: false }]), 0, 1)).toEqual(
+      Scene.cubicOutline([{ points: [], closed: false }])
+    )
   })
 
   it("propagates NaN cubics and guards zero/singular transforms, empty text, infinite outline, num, safeHref", () => {
@@ -320,7 +322,7 @@ describe("scene geometry & security regressions", () => {
       _tag: "Path",
       id: "bad",
       role: "edge",
-      outline: { points: [0, 0, globalThis.Number.NaN, 0, 50, 0, 100, 0], closed: false }
+      outline: Scene.cubicOutline([{ points: [0, 0, globalThis.Number.NaN, 0, 50, 0, 100, 0], closed: false }])
     }
     expect(Array.some(Scene.lint(Scene.overlay(Scene.empty(100, 100), [bad])), (p) => p.code === "wrong-value")).toBe(
       true
@@ -332,7 +334,8 @@ describe("scene geometry & security regressions", () => {
     expect(Scene.bounds([text("empty", 10, 20, { lines: [], widths: [] })]).height).toBeGreaterThanOrEqual(0)
     const flatEllipse: Scene.Ellipse = { _tag: "Ellipse", id: "z", role: "node", cx: 10, cy: 10, rx: 0, ry: 20 }
     expect(Scene.distance(flatEllipse, { x: 20, y: 10 })).toBeCloseTo(10, 1)
-    expect(Scene.outline(rect("r", 0, 0), globalThis.Number.POSITIVE_INFINITY).points.length).toBeGreaterThan(0)
+    expect(Scene.outline(rect("r", 0, 0), globalThis.Number.POSITIVE_INFINITY).contours[0]?.points.length)
+      .toBeGreaterThan(0)
     expect([
       num(globalThis.Number.POSITIVE_INFINITY),
       num(globalThis.Number.NEGATIVE_INFINITY),

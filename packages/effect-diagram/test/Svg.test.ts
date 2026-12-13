@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 
-const edge: Scene.Outline = { points: [130, 30, 150, 30, 180, 30, 200, 30], closed: false }
+const edge: Scene.Outline = Scene.cubicOutline([{ points: [130, 30, 150, 30, 180, 30, 200, 30], closed: false }])
 
 /** A small drawing in a look, a face and an author's colour: a tinted node, a node in the author's own fill, a link. */
 const drawing = (n: number, look: Look.Look, family: string, author: string, second?: string): Scene.Scene => {

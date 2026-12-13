@@ -108,7 +108,7 @@ export const namedIn = (scene: Scene.Scene, vis: ReadonlyMap<string, ReadonlyArr
   }
 }
 
-const isOpen = (m: Mark): m is Scene.Path => m._tag === "Path" && !m.outline.closed
+const isOpen = (m: Mark): m is Scene.Path => m._tag === "Path" && Array.every(m.outline.contours, (c) => !c.closed)
 
 const NONE: ReadonlyArray<Wrap> = []
 

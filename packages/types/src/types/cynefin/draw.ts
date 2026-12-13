@@ -93,10 +93,10 @@ const back = (c: ReadonlyArray<number>): Array<number> =>
 const shape = (closed: boolean, ...pieces: ReadonlyArray<ReadonlyArray<number>>): Scene.Outline => {
   const out: Array<number> = []
   for (const p of pieces) {
-    if (out.length > 0) Scene.lineTo(out, p[0] ?? 0, p[1] ?? 0)
+    if (out.length > 0) D.lines(out, p[0] ?? 0, p[1] ?? 0)
     out.push(...p.slice(out.length > 0 ? 2 : 0))
   }
-  return { points: out, closed }
+  return Scene.cubicOutline([{ points: out, closed }])
 }
 const kit = (model: Cynefin, context: Diagram.Context, wrap: number) => {
   const m = context.look.metrics

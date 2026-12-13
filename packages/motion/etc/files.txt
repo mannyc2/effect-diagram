@@ -54,6 +54,8 @@ dist/internal/motion/live.d.ts
 dist/internal/motion/live.js
 dist/internal/motion/manner.d.ts
 dist/internal/motion/manner.js
+dist/internal/motion/matrix.d.ts
+dist/internal/motion/matrix.js
 dist/internal/motion/mix.d.ts
 dist/internal/motion/mix.js
 dist/internal/motion/mixTypes.d.ts

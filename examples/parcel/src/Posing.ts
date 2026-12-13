@@ -165,7 +165,7 @@ export interface Pressed extends Drag.Press {
 export const grabbedIn = (state: State, pressed: Pressed): Option.Option<Scene.Point> => {
   const scene = Parcel.draw(drawn(state))
   return Option.map(Option.fromNullishOr(Drag.mainMarks(scene).get(pressed.key)), (main) => {
-    const box = Scene.frame(scene, [main.id])
+    const box = Scene.boundsOf(scene, [main.id])
     const [u, v] = pressed.grab._tag === "Body" ? [pressed.grab.u, pressed.grab.v] : [0.5, 0.5]
     return { x: box.x + u * box.width, y: box.y + v * box.height }
   })

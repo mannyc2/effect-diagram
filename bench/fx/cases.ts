@@ -77,7 +77,7 @@ const starPoints: ReadonlyArray<readonly [number, number]> = [
 ]
 const star: Scene.ClipShape = {
   _tag: "Outline",
-  outline: { ...Scene.polyline(Array.map(starPoints, ([x, y]) => ({ x, y }))), closed: true }
+  outline: Scene.polyline(Array.map(starPoints, ([x, y]) => ({ x, y })), { closed: true })
 }
 const turned: Scene.Matrix = [0.94, 0.34, -0.34, 0.94, 22, -24]
 

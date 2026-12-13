@@ -183,7 +183,7 @@ effect-diagram -> Browser`)
       const [plain, { problems, scene }] = [(yield* draw(base)).scene, yield* draw({ ...base, layout: { rules } })]
       const at = (s: typeof scene, id: string): ReadonlyArray<number> => {
         const k = Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === id))
-        return k?._tag === "Path" ? k.outline.points : k?._tag === "Text" ? [k.x, k.y] : []
+        return k?._tag === "Path" ? (k.outline.contours[0]?.points ?? []) : k?._tag === "Text" ? [k.x, k.y] : []
       }
       const shift = (id: string) => Array.map(at(scene, id), (v, i) => Math.round(v - (at(plain, id)[i] ?? 0)))
       const em = 14

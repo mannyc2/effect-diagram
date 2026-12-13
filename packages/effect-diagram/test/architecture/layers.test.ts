@@ -87,7 +87,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["text", /^(Text\.ts|FontFiles\.ts|fonts\/[^/]+|internal\/scene\/(text|textTypes|geist)\.ts)$/],
   [
     "scene",
-    /^(Scene\.ts|Look\.ts|Color\.ts|Frame\.ts|Units\.ts|internal\/scene\/(scene|sceneTypes|outline|hit|lint|space|image|defs|place)\.ts|internal\/look\/[^/]+)$/
+    /^(Scene\.ts|Look\.ts|Color\.ts|Frame\.ts|Units\.ts|internal\/scene\/(scene|sceneTypes|outline|hit|lint|space|spatial|trace|image|defs|place)\.ts|internal\/look\/[^/]+)$/
   ],
   ["layout", /^(Layout\.ts|Track\.ts|internal\/layout\/.+)$/],
   ["render", /^(Svg\.ts|Png\.ts|Frames\.ts|Assets\.ts|internal\/scene\/(svg|svgDefs)\.ts|internal\/render\/[^/]+)$/],

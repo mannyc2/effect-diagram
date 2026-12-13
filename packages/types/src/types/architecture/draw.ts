@@ -217,7 +217,7 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
   )
   const parts = Array.flatMap(scene.marks, (m) =>
     m._tag === "Path" && m.role === "node" && m.part !== undefined
-      ? [{ part: m.part, box: corners(m.outline.points) }]
+      ? [{ part: m.part, box: corners(m.outline.contours[0]?.points ?? []) }]
       : [])
   const crosses = (q: ReadonlyArray<number>, a: number, b: number, c: number, d: number): boolean => {
     for (let i = 0; i + 7 < q.length; i += 6) {
@@ -238,7 +238,7 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
   for (const line of scene.marks) {
     const joins = line.part === undefined ? undefined : ends.get(line.part)
     if (line._tag !== "Path" || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) continue
-    const q = line.outline.points
+    const q = line.outline.contours[0]?.points ?? []
     const [x0, y0, x1, y1] = corners(q)
     for (const { part, box: [a, b, c, d] } of parts) {
       if (

@@ -1,51 +1,33 @@
 /**
- * Which marks are near a point: a grid of 64 px cells over a scene's marks where they are drawn (every group, pose and
- * the camera applied), made on its first query and kept for the scene, gives the candidates near a box, and `hit` and
- * `near` measure them there, where no clip hides them (the mark's own, or a group's it sits in). They answer with the
- * marks as authored. No Schema and no Effect.
+ * Which marks are near a point: the scene's packed R-tree (`./spatial.ts`, over its marks where they are drawn, every
+ * group, pose and the camera applied) gives the candidates near a box, and `hit` and `near` measure them there, where
+ * no clip hides them (the mark's own, or a group's it sits in). They answer with the marks as authored. No Schema and
+ * no Effect.
  */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
-import { boxed, distance, finite, flatDistance } from "./outline.ts"
+import { distance, finite, flatDistance, isOpen } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { cuts, cutsOf, placed } from "./space.ts"
+import { looseIndices, searchIndices } from "./spatial.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
 type Box = Scene.Box
 
-const add = <K, V>(map: Map<K, Array<V>>, key: K, value: V): unknown =>
-  map.get(key)?.push(value) ?? map.set(key, [value])
-
-const CELL = 64
-const WIDE = globalThis.Number.MAX_SAFE_INTEGER
-const grids = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<number, Array<number>>>()
-
-const cellsOf = (b: Box, pad: number): Array<number> => {
-  const [cx0, cy0] = [Math.floor((b.x - pad) / CELL), Math.floor((b.y - pad) / CELL)]
-  const [cx1, cy1] = [Math.floor((b.x + b.width + pad) / CELL), Math.floor((b.y + b.height + pad) / CELL)]
-  const far = Math.max(Math.abs(cx0), Math.abs(cx1), Math.abs(cy0), Math.abs(cy1)) > 2 ** 20
-  if (!finite(b) || far || (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 1024) return [WIDE]
-  const out: Array<number> = []
-  for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) out.push(cx * 65_536 + cy)
-  return out
-}
-
+/**
+ * The indices of the marks whose boxes come within `pad` of a box, in the scene's order, with every mark whose box is
+ * not a number; every mark when the box padded is not a number. None when `pad` is negative or not a number.
+ */
 export const candidates = (scene: Scene.Scene, b: Box, pad: number): ReadonlyArray<number> => {
   if (globalThis.Number.isNaN(pad) || pad < 0) return []
-  const query = cellsOf(b, pad)
-  if (query.length === 1 && query[0] === WIDE) return Array.map(scene.marks, (_, i) => i)
-  let grid = grids.get(scene)
-  if (grid === undefined) {
-    grid = new Map()
-    for (const [i, m] of placed(scene).marks.entries()) for (const k of cellsOf(boxed(m), 0)) add(grid, k, i)
-    grids.set(scene, grid)
-  }
-  const out = new Set(grid.get(WIDE))
-  for (const k of query) for (const i of grid.get(k) ?? []) out.add(i)
-  return [...out].sort(Number.Order)
+  const query = { x: b.x - pad, y: b.y - pad, width: b.width + 2 * pad, height: b.height + 2 * pad }
+  if (!finite(query)) return Array.map(scene.marks, (_, i) => i)
+  const loose = looseIndices(scene)
+  const found = searchIndices(scene, query)
+  return loose.length === 0 ? found : Array.sort([...loose, ...found], Number.Order)
 }
 
 export const around = (at: Point): Box => ({ ...at, width: 0, height: 0 })
@@ -69,7 +51,7 @@ export const hit = (scene: Scene.Scene, at: Point, slop = 4): Mark | undefined =
   const cut = cuts(scene)
   const top = Array.findLast(candidates(scene, around(at), slop + 2), (i) => {
     const m = drawn[i]
-    const reach = m?._tag === "Path" && !m.outline.closed ? slop + 2 : slop
+    const reach = m?._tag === "Path" && isOpen(m.outline) ? slop + 2 : slop
     return m !== undefined && m.part !== undefined && m.role !== "decoration" &&
       (cut ? reachTo(scene, scene.marks[i], m, at) : distance(m, at)) <= reach
   })

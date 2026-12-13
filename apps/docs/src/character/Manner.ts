@@ -186,7 +186,7 @@ const point = (u: State, to: State): Keys => {
 
 /** A stroke along a line: at 450 px a second, between 300 ms and 2 s. */
 const stroking = Mix.paced(ease, {
-  distance: (_, b) => Math.max(1, Scene.length({ points: b.path, closed: false })),
+  distance: (_, b) => Math.max(1, Scene.length(Scene.cubicOutline([{ points: b.path, closed: false }]))),
   speed: 450,
   least: 300,
   most: 2000
@@ -195,7 +195,7 @@ const stroking = Mix.paced(ease, {
 /** A trace: to the line's start, then along it as a stroke that leaves a trail, the trail fading as it ends. */
 const trace = (u: State, to: State): Keys => {
   if (!Geo.isOutline(to.path)) return [key(to, 400, ease)]
-  const o = { points: to.path, closed: false }
+  const o = Scene.cubicOutline([{ points: to.path, closed: false }])
   const length = Math.max(1, Scene.length(o))
   const p0 = Scene.pointAt(o, { share: 0 }).point
   const on = { ...to, at: p0, head: 0.002, tail: 0, trail: 1, body: { ...to.body, thinning: 0.55 } }
@@ -210,7 +210,7 @@ const trace = (u: State, to: State): Keys => {
 
 /** A morph into a shape: 300 ms, and 0.4 ms more a px to the shape's middle, between 350 and 900. */
 const morphing = Mix.paced(ease, {
-  distance: (a, b) => Geo.dist(a.at, Geo.outlineCentre({ points: b.shape, closed: true })),
+  distance: (a, b) => Geo.dist(a.at, Geo.outlineCentre(Scene.cubicOutline([{ points: b.shape, closed: true }]))),
   speed: 1000 / 0.4,
   base: 300,
   least: 350,
@@ -333,7 +333,7 @@ const build = (u: State, to: State, f: Extract<Fact, { readonly _tag: "Drew" }>)
       }
       const o = Geo.outlineOf(s)
       const [p0, p1] = [Scene.pointAt(o, { share: 0 }).point, Scene.pointAt(o, { share: 1 }).point]
-      const on = { ...placed(u, p0), path: o.points, trail: 1 }
+      const on = { ...placed(u, p0), path: o.contours[0]?.points ?? [], trail: 1 }
       return [
         key(placed(u, p0), 120 * k, ease),
         key(on, 0),

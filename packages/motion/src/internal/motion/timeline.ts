@@ -58,8 +58,8 @@ export interface Placed extends Motion.Timeline {
 
 const pathOf = (scene: Scene.Scene, step: Along) => {
   let o: Scene.Outline
-  if ("points" in step.through) {
-    if (step.through.points.length < 2) return undefined
+  if ("contours" in step.through) {
+    if (Array.every(step.through.contours, (c) => c.points.length < 2)) return undefined
     o = step.through
   } else {
     const stops = Array.flatMap(step.through, (name) => {
@@ -110,11 +110,11 @@ const viewOf = (step: CameraStep, scene: Scene.Scene, home: Box): View => {
   const pad = nonNeg(step.padding, PADDING)
   const f = step.frame
   const box = f === "all"
-    ? Scene.frame(scene, Array.map(scene.marks, (m) => m.id), pad)
+    ? Scene.boundsOf(scene, Array.map(scene.marks, (m) => m.id), pad)
     : isBox(f)
     ? mapped({ x: f.x - pad, y: f.y - pad, width: f.width + 2 * pad, height: f.height + 2 * pad }, scene.camera)
     : names(scene, f)
-    ? Scene.frame(scene, f, pad)
+    ? Scene.boundsOf(scene, f, pad)
     : home
   const max = step.maxZoom !== undefined && step.maxZoom > 0 ? step.maxZoom : Infinity
   return {

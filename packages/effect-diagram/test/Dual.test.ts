@@ -75,8 +75,8 @@ describe("dual", () => {
       expect(pipe(placement, Scene.toSpace(at))).toStrictEqual(Scene.toSpace(placement, at))
       expect(pipe(placement, Scene.toSpace(edge))).toStrictEqual(Scene.toSpace(placement, edge))
       expect(pipe(placement, Scene.fromSpace(at))).toStrictEqual(Scene.fromSpace(placement, at))
-      expect(pipe(scene, Scene.frame(["a", "b"]))).toStrictEqual(Scene.frame(scene, ["a", "b"]))
-      expect(pipe(scene, Scene.frame(["a"], 12))).toStrictEqual(Scene.frame(scene, ["a"], 12))
+      expect(pipe(scene, Scene.boundsOf(["a", "b"]))).toStrictEqual(Scene.boundsOf(scene, ["a", "b"]))
+      expect(pipe(scene, Scene.boundsOf(["a"], 12))).toStrictEqual(Scene.boundsOf(scene, ["a"], 12))
       const by: Scene.Deform = { origin: at, angle: 10, scale: 1.2, keep: 0 }
       expect(pipe(scene, Scene.deform(["b"], by))).toStrictEqual(Scene.deform(scene, ["b"], by))
       expect(pipe(scene, Scene.repaint(Look.standard))).toStrictEqual(Scene.repaint(scene, Look.standard))

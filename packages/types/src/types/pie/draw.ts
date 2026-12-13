@@ -40,7 +40,7 @@ const at = (cx: number, cy: number, r: number, a: number): [number, number] => [
 /** A wedge (or a ring's segment) as a closed outline. */
 export const wedge = (cx: number, cy: number, r: number, hole: number, from: number, to: number): Scene.Outline => {
   const out: Array<number> = hole > 0 ? at(cx, cy, r, from) : [cx, cy]
-  const lineTo = ([x, y]: [number, number]) => Scene.lineTo(out, x, y)
+  const lineTo = ([x, y]: [number, number]) => D.lines(out, x, y)
   if (hole <= 0) lineTo(at(cx, cy, r, from))
   Chart.arc(out, cx, cy, r, from, to)
   if (hole > 0) {
@@ -48,7 +48,7 @@ export const wedge = (cx: number, cy: number, r: number, hole: number, from: num
     Chart.arc(out, cx, cy, hole, to, from)
   }
   lineTo(hole > 0 ? at(cx, cy, r, from) : [cx, cy])
-  return { points: out, closed: true }
+  return Scene.cubicOutline([{ points: out, closed: true }])
 }
 
 /** Whether a box `w` by `h` centred at (x, y) from the centre lies inside the ring's wedge from `from` to `to`. */
@@ -355,7 +355,10 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     const outline = wedge(sx, sy, rs, ring * r, s.from, to)
     marks.push({ _tag: "Path", id: s.part, role: "series", ...s.tags, outline, paint, label })
     // Every slice has its rim, drawn where the slice is under 3:1 on the canvas: a palette changes paint, not marks.
-    const rim = { points: Chart.arc(at(sx, sy, rs, s.from), sx, sy, rs, s.from, to), closed: false }
+    const rim = Scene.cubicOutline([{
+      points: Chart.arc(at(sx, sy, rs, s.from), sx, sy, rs, s.from, to),
+      closed: false
+    }])
     const edge = {
       fill: "none",
       stroke: ink.ratio(s.fill, "canvas") < 3 ? "edge" : "none",

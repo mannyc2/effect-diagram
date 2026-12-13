@@ -90,7 +90,14 @@ export const update = (s: State, fact: Fact): Effect.Effect<State, Script.Script
       Traced: (f) =>
         Effect.map(part(f.part), (p): State => {
           const o = Geo.outlineOf(p)
-          return { ...upright(u), at: Scene.pointAt(o, { share: 1 }).point, path: o.points, head: 1, tail: 1, trail: 0 }
+          return {
+            ...upright(u),
+            at: Scene.pointAt(o, { share: 1 }).point,
+            path: o.contours[0]?.points ?? [],
+            head: 1,
+            tail: 1,
+            trail: 0
+          }
         }),
       Became: (f) =>
         Effect.map(part(f.part), (p): State => ({

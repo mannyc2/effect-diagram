@@ -218,13 +218,17 @@ export const mainMarks = (scene: Scene.Scene): Map<string, Mark> => {
 /** A part's main mark: the mark named as the part, else its first node or series mark (a commit's dot, a bar). */
 export const mainMark = (scene: Scene.Scene, part: string): Mark | undefined => mainMarks(scene).get(part)
 
+/** An outline's points, every contour's one after the other: its first is where it starts, its last where it ends. */
+const pointsOf = (o: Scene.Outline): ReadonlyArray<number> =>
+  o.contours.length === 1 ? (o.contours[0]?.points ?? []) : Array.flatMap(o.contours, (c) => c.points)
+
 /** Where the grabbed point sits in a scene (applying `transform` on `Path` endpoints). */
 export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | undefined => {
   const m = mainMark(scene, part)
   if (m === undefined) return undefined
   if (grab._tag === "End") {
-    if (m._tag === "Path" && m.outline.points.length >= 2) {
-      const p = m.outline.points
+    if (m._tag === "Path" && pointsOf(m.outline).length >= 2) {
+      const p = pointsOf(m.outline)
       const i = grab.end === "from" ? 0 : p.length - 2
       return applyMatrix({ x: p[i] ?? 0, y: p[i + 1] ?? 0 }, m.transform)
     }
@@ -242,9 +246,11 @@ export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | un
 export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true): Grab => {
   const finite = globalThis.Number.isFinite(at.x) && globalThis.Number.isFinite(at.y)
   const m = mainMark(scene, part)
-  if (m?._tag === "Path" && !m.outline.closed && ends && m.outline.points.length >= 2) {
+  if (
+    m?._tag === "Path" && Array.every(m.outline.contours, (c) => !c.closed) && ends && pointsOf(m.outline).length >= 2
+  ) {
     if (!finite) return { _tag: "End", end: "from" }
-    const p = m.outline.points
+    const p = pointsOf(m.outline)
     const from = applyMatrix({ x: p[0] ?? 0, y: p[1] ?? 0 }, m.transform)
     const to = applyMatrix({ x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }, m.transform)
     return { _tag: "End", end: hyp(at, from) <= hyp(at, to) ? "from" : "to" }

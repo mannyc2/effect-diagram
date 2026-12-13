@@ -8,10 +8,11 @@ import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Layout from "@effect-diagram/layout/Layout"
+import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
-import type * as Context from "effect/Context"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as FiberHandle from "effect/FiberHandle"
 import type * as Latch from "effect/Latch"
@@ -22,7 +23,11 @@ import * as Record from "effect/Record"
 import type * as Scope from "effect/Scope"
 import type * as Semaphore from "effect/Semaphore"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import type { Event, Hosted, Interaction, Options, Size, State } from "./boardTypes.ts"
+import type * as TxPubSub from "effect/TxPubSub"
+import type * as TxRef from "effect/TxRef"
+import type { Hlc } from "../../Hlc.ts"
+import type { Author, Event, Hosted, Interaction, Options, Size, State } from "./boardTypes.ts"
+import type { PersistenceService } from "./persistence.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
 
@@ -64,6 +69,56 @@ export interface Step {
   readonly undo: Patch.Patch
   readonly target: "model" | "look"
 }
+
+/**
+ * The board's document as its commits see it (`Live.doc`, a `TxRef`): the version and the clock time of the last
+ * edit. A commit reads it, checks the version it built on is still the version (compare and set), and writes the next
+ * in one transaction, publishing what it committed (`Commit`) in the same one.
+ */
+export interface Doc {
+  readonly version: number
+  readonly hlc: Hlc
+}
+
+/** One committed edit, as a sync or a log reads it (`Live.commits`). */
+export interface Commit {
+  readonly version: number
+  readonly hlc: Hlc
+  readonly target: "model" | "look"
+  readonly patch: Patch.Patch
+  readonly by: Author
+}
+
+/** Each run of steps on one target, from `from` on, as one step: the later's undo first, then the earlier's. */
+export const mergeFrom = <M, E>(live: Live<M, E>, from: number): void => {
+  const tail = live.done.splice(Math.max(0, from))
+  const merged: Array<Step> = []
+  for (const step of tail) {
+    const last = merged[merged.length - 1]
+    if (last !== undefined && last.target === step.target) {
+      merged[merged.length - 1] = { target: step.target, undo: [...step.undo, ...last.undo] }
+    } else merged.push(step)
+  }
+  live.done.push(...merged)
+}
+
+/** How a batch keeps its edits in the history (`Board.batch`): each its own step, one step, or none. */
+export type History = "record" | "ignore" | "squash"
+
+/** A batch running on a fiber: the board it is for and how it keeps history. */
+export interface Batch {
+  readonly live: object
+  readonly history: History
+}
+
+/**
+ * The batches the current fiber is inside, innermost last: what an edit reads to know how its history is kept. A
+ * fiber's own, so a batch never groups another fiber's edits.
+ */
+export class Batching extends /*#__PURE__*/ Context.Reference<ReadonlyArray<Batch>>(
+  "~effect-diagram/board/Batching",
+  { defaultValue: () => [] }
+) {}
 
 /**
  * A landed change, each path a position in the document as its operation found it: what a rebase moves past
@@ -115,7 +170,20 @@ export interface Held<M> {
 /** A live board's parts, shared by the steps below: the board's `Hosted` context. */
 export interface Live<M, E> extends Hosted {
   readonly diagram: Diagram.Diagram<M, E>
+  /** The page's options; its `accept` already has the services it needs, provided where the board was made. */
   readonly options: Options<M>
+  /** The document's version and clock (`Doc`), committed by compare and set in a transaction. */
+  readonly doc: TxRef.TxRef<Doc>
+  /** Every commit, published in its transaction; bounded, so a slow reader drops the oldest, never blocks a commit. */
+  readonly commits: TxPubSub.TxPubSub<Commit>
+  /** This replica's id on the clock (`Options.replica`). */
+  readonly replica: string
+  /** Where the view looks (`Board.camera`). */
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  /** History marks by name: how many steps the history had when each was set (`Board.mark`). */
+  readonly marks: Map<string, number>
+  /** Where commits are kept, when the host provides `Board.Persistence`. */
+  readonly persistence: Option.Option<PersistenceService>
   readonly scope: Scope.Scope
   readonly services: Context.Context<Text.TextMetrics>
   readonly ref: SubscriptionRef.SubscriptionRef<State<M>>

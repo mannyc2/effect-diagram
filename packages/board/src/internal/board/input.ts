@@ -13,7 +13,9 @@ import * as Option from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as A11y from "../../A11y.ts"
 import type { Input, State } from "./boardTypes.ts"
+import { handleCamera, isZoomKey } from "./camera.ts"
 import { land } from "./land.ts"
 import { emit, type Held, IDLE, type Live, set, tell } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
@@ -28,6 +30,14 @@ const DIRS: Partial<Record<string, Scene.Point>> = {
   ArrowDown: { x: 0, y: 1 },
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 }
+}
+
+/** An arrow key's way, as a screen reader hears a keyboard move. */
+const WAYS: Partial<Record<string, string>> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right"
 }
 
 /** The parts in walking order: non-edge parts (nodes, groups, etc.) before edges, by mark `role` (#16). */
@@ -178,15 +188,24 @@ const walkParts = <M, E>(
   let i = on ? from + step : back ? parts.length - 1 : 0
   for (let p = parts[i]; p !== undefined && !movable(live, s, p); p = parts[i]) i += step
   const next = parts[i]
-  return next !== undefined && next !== selected ? set(live, { selection: [next] }) : Effect.void
+  return next !== undefined && next !== selected
+    ? Effect.andThen(set(live, { selection: [next] }), A11y.announce(next, { key: "focus" }))
+    : Effect.void
 }
 
 const key = <M, E>(live: Live<M, E>, input: Extract<Input, { readonly _tag: "Key" }>, s: State<M>) =>
   Effect.gen(function*() {
     const h = live.held
-    if (input.key === "Escape") return yield* h === undefined ? set(live, { selection: [] }) : end(live, h, "cancel")
+    if (input.key === "Escape") {
+      if (h === undefined) return yield* set(live, { selection: [] })
+      yield* end(live, h, "cancel")
+      return yield* A11y.announce(`${h.part} put back`, { key: "drag" })
+    }
     if (input.key === "Space" || input.key === "Enter") {
-      if (h !== undefined) return yield* end(live, h, "drop")
+      if (h !== undefined) {
+        yield* end(live, h, "drop")
+        return yield* A11y.announce(`${h.part} dropped`, { key: "drag" })
+      }
       const part = s.selection[0]
       const at = part === undefined ? undefined : middle(s.scene, part)
       const found = part === undefined || at === undefined ? undefined : pressed(live, s, part, at)
@@ -202,13 +221,17 @@ const key = <M, E>(live: Live<M, E>, input: Extract<Input, { readonly _tag: "Key
         phase: { _tag: "Pressed" }
       }
       live.held = held
-      return yield* begin(live, held, s)
+      yield* begin(live, held, s)
+      return yield* A11y.announce(`${part} picked up`, { key: "drag" })
     }
     if (h !== undefined) {
       const dir = DIRS[input.key]
       if (h.phase._tag === "Dragging" && dir !== undefined) {
         const to = h.phase.session.towards(h.phase.frame.pointer, dir, input.shift === true)
-        if (to !== undefined) yield* show(live, h, yield* h.phase.session.move(to))
+        if (to !== undefined) {
+          yield* show(live, h, yield* h.phase.session.move(to))
+          yield* A11y.announce(`${h.part} moved ${WAYS[input.key] ?? ""}`, { key: "drag" })
+        }
       }
       // Ignore Home, End, and Tab while a part is held.
       return
@@ -223,7 +246,7 @@ const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
     ? Effect.void
     : Effect.andThen(
       set(live, { interaction: part === undefined ? IDLE : { _tag: "Hover", part } }),
-      tell(live, { _tag: "Hovered", part })
+      tell(live, { _tag: "Hovered", part: Option.fromNullishOr(part) })
     )
 }
 
@@ -252,6 +275,26 @@ const pointerDown = <M, E>(live: Live<M, E>, s: State<M>, at: Scene.Point, point
 const ownsPointer = <M>(h: Held<M> | undefined, pointer: number): h is Held<M> =>
   h !== undefined && h.source._tag === "Pointer" && h.source.id === pointer
 
+/** A pointer's move: a hover with nothing held, past the slop a drag of the part it holds. */
+const pointerMove = <M, E>(live: Live<M, E>, s: State<M>, at: Scene.Point, pointer: number) =>
+  Effect.gen(function*() {
+    const h = live.held
+    if (h === undefined) return yield* hover(live, s, at)
+    if (!ownsPointer(h, pointer)) return
+    if (h.phase._tag === "Pressed" && past(at, h.from)) yield* begin(live, h, s)
+    if (h.phase._tag === "Dragging") yield* show(live, h, yield* h.phase.session.move(at))
+  })
+
+/** A pointer's release: the drop of a drag, else the end of a press (a pinned part let go by its second press). */
+const pointerUp = <M, E>(live: Live<M, E>, pointer: number) =>
+  Effect.gen(function*() {
+    const h = live.held
+    if (!ownsPointer(h, pointer)) return
+    if (h.phase._tag === "Dragging") return yield* end(live, h, "drop")
+    live.held = undefined
+    if (live.options.pin === true && h.was) yield* set(live, { selection: [] })
+  })
+
 /** One input, in order: a press holds a part, a move past the slop starts its drag, a release drops it. */
 export const handle = <M, E>(live: Live<M, E>, input: Input) =>
   Effect.gen(function*() {
@@ -259,21 +302,18 @@ export const handle = <M, E>(live: Live<M, E>, input: Input) =>
     const h = live.held
     switch (input._tag) {
       case "Key":
-        return yield* key(live, input, s)
+        return isZoomKey(input.key)
+          ? yield* handleCamera(live, s, { _tag: "Key", key: input.key })
+          : yield* key(live, input, s)
+      case "Wheel":
+      case "Pinch":
+        return yield* handleCamera(live, s, input)
       case "Down":
         return h === undefined ? yield* pointerDown(live, s, input.at, input.pointer) : undefined
       case "Move":
-        if (h === undefined) return yield* hover(live, s, input.at)
-        if (!ownsPointer(h, input.pointer)) return
-        if (h.phase._tag === "Pressed" && past(input.at, h.from)) yield* begin(live, h, s)
-        if (h.phase._tag === "Dragging") yield* show(live, h, yield* h.phase.session.move(input.at))
-        return
+        return yield* pointerMove(live, s, input.at, input.pointer)
       case "Up":
-        if (!ownsPointer(h, input.pointer)) return
-        if (h.phase._tag === "Dragging") return yield* end(live, h, "drop")
-        live.held = undefined
-        if (live.options.pin === true && h.was) yield* set(live, { selection: [] })
-        return
+        return yield* pointerUp(live, input.pointer)
       case "Cancel":
         if (ownsPointer(h, input.pointer)) return yield* end(live, h, "cancel")
         if (h === undefined) yield* hover(live, s)

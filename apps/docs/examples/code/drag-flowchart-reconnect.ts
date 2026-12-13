@@ -32,7 +32,10 @@ export const reconnect = (edge: string, choice: string) =>
     const s = yield* Testing.TestSession.make(Flowchart)(model, {
       animate: false,
       width: 960,
-      accept: (change) => Effect.succeed(change.target === "model" ? branches(change.next) : true)
+      accept: (change) =>
+        Effect.succeed(
+          Board.acceptWhen(change.target !== "model" || branches(change.next), "a branch keeps both its ways")
+        )
     })
     const { scene } = yield* s.state
     const line = Array.findFirst(scene.marks, (m) => m.id === edge)

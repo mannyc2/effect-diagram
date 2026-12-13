@@ -69,7 +69,7 @@ describe("LayerTransparencyLaws", () => {
 
   it.effect("a board reads the same through a copy or a proxy of it, or of its view adapter", () =>
     Effect.gen(function*() {
-      const board = yield* Board.make(Toy)(example)
+      const board = yield* Board.make(Toy, example)
       const result = yield* Laws.boardWrapping(board, [
         { part: "nodes/draft", into: "groups/work" },
         { part: "nodes/done", into: "groups/work" }

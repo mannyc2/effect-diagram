@@ -59,7 +59,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   options?: Board.Options<M>
 ): Effect.Effect<TestSession<M>, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
-    const { board, settle, events, frames } = yield* Board.makeRecorded(diagram)(model, options)
+    const { board, settle, events, frames } = yield* Board.makeRecorded(diagram, model, options)
     let last: Scene.Point = { x: 0, y: 0 }
     const send = (input: Board.Input) =>
       Effect.suspend(() => {

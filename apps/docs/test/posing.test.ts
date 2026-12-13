@@ -76,7 +76,7 @@ layer(Text.layerBuiltin)((it) => {
       const rest = boxOf((yield* Diagram.draw(Character, model)).scene, Posing.parts.body)
       const top = { x: rest.x + rest.width / 2, y: rest.y + 4 }
       for (const [by, name] of pulls) {
-        const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
+        const recorded = yield* Board.makeRecorded(Character, model, { width: 400 })
         const shown = yield* drag(recorded, top, { x: top.x + by.x, y: top.y + by.y })
         expect(shown._tag === "Dragging" ? shown.frame.choice?.key : shown._tag).toBe(`pose:${name}`)
         const { model: m, scene } = yield* landedOn(recorded)
@@ -89,7 +89,7 @@ layer(Text.layerBuiltin)((it) => {
         expect(centre(leant).x - centre(rest).x).toBeGreaterThan(20)
       }
       // A small pull stays where it was: within 8 px of the start's own target, the start keeps winning.
-      const again = yield* Board.makeRecorded(Character)(model, { width: 400 })
+      const again = yield* Board.makeRecorded(Character, model, { width: 400 })
       yield* drag(again, top, { x: top.x, y: top.y - 6 })
       expect(shapeOf((yield* landedOn(again)).model)).toEqual(bodyOf("rest"))
     })))
@@ -97,7 +97,7 @@ layer(Text.layerBuiltin)((it) => {
   it.effect("blends its face toward a frown and a smile by its join: the state that makes is drawn and dropped on", () =>
     Effect.scoped(Effect.gen(function*() {
       expect(Diagram.dragTarget(Character).blend).toBeDefined()
-      const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
+      const recorded = yield* Board.makeRecorded(Character, model, { width: 400 })
       const before = yield* SubscriptionRef.get(recorded.board.state)
       const grip = centre(boxOf(before.scene, Posing.parts.face))
       // Pulled down toward the smile's mouth: a blend of the face it had, the frown and the smile.

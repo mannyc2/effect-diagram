@@ -1,0 +1,129 @@
+/**
+ * What a board says aloud for a reader of assistive technology: an `Announcer` a board tells when a part is picked up,
+ * moves to a target, lands or goes home. A host provides one: a page's live region (`layerRef`, read by `BoardView`),
+ * a test's recorder (`layerRecorder`), or none, and the board says nothing. Announcements are throttled per key (Zag's
+ * live region): a key says at most one thing every 250 ms, the latest of a burst said when its window ends, so a
+ * keyboard drag over ten targets says where it is without a queue of stale words.
+ *
+ * @since 1.0.0
+ */
+import * as Clock from "effect/Clock"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+
+/** How loud an announcement is: `polite` waits for the reader's pause, `assertive` interrupts. */
+export type Level = "polite" | "assertive"
+
+/** How to say something: its level (`polite`), and its key, which throttles announcements that share it. */
+export interface AnnounceOptions {
+  readonly level?: Level | undefined
+  readonly key?: string | undefined
+}
+
+/** One thing said: its words, level, key and when, in ms on the `Clock`. */
+export interface Announcement {
+  readonly message: string
+  readonly level: Level
+  readonly key: string
+  readonly at: number
+}
+
+/** The ms a key waits between two announcements. */
+export const WINDOW_MS = 250
+
+/** Says things aloud for a reader (`announce`), throttled per key. */
+export class Announcer extends /*#__PURE__*/ Context.Service<Announcer, {
+  readonly announce: (message: string, options?: AnnounceOptions) => Effect.Effect<void>
+}>()("~effect-diagram/board/A11y/Announcer") {}
+
+type Window = { readonly until: number; pending: Announcement | undefined }
+
+/**
+ * An announcer that hands each announcement to `say` (a live region's setter, a log), throttled per key: the first of
+ * a key is said at once, then the key waits `WINDOW_MS`; what arrives meanwhile replaces what is waiting, and the
+ * latest is said when the window ends. The waits run in `scope`.
+ */
+export const make = (
+  say: (announcement: Announcement) => Effect.Effect<void>
+): Effect.Effect<Announcer["Service"], never, Scope.Scope> =>
+  Effect.gen(function*() {
+    const scope = yield* Effect.scope
+    const windows = yield* Ref.make(new Map<string, Window>())
+    const close = (key: string): Effect.Effect<void> =>
+      Effect.gen(function*() {
+        yield* Effect.sleep(WINDOW_MS)
+        const now = yield* Clock.currentTimeMillis
+        const waiting = yield* Ref.modify(windows, (m) => {
+          const w = m.get(key)
+          const next = new Map(m)
+          if (w?.pending === undefined) {
+            next.delete(key)
+            return [undefined, next] as const
+          }
+          next.set(key, { until: now + WINDOW_MS, pending: undefined })
+          return [w.pending, next] as const
+        })
+        if (waiting === undefined) return
+        yield* say({ ...waiting, at: now })
+        yield* close(key)
+      })
+    const announce = (message: string, options?: AnnounceOptions): Effect.Effect<void> =>
+      Effect.gen(function*() {
+        const now = yield* Clock.currentTimeMillis
+        const key = options?.key ?? "board"
+        const said: Announcement = { message, level: options?.level ?? "polite", key, at: now }
+        const open = yield* Ref.modify(windows, (m) => {
+          const w = m.get(key)
+          const next = new Map(m)
+          if (w === undefined) {
+            next.set(key, { until: now + WINDOW_MS, pending: undefined })
+            return [true, next] as const
+          }
+          next.set(key, { until: w.until, pending: said })
+          return [false, next] as const
+        })
+        if (!open) return
+        yield* say(said)
+        yield* Effect.forkIn(close(key), scope)
+      })
+    return { announce }
+  })
+
+/**
+ * An announcer that writes the latest announcement to `ref`: what a page's live region shows (`BoardView` renders one
+ * from it). It lives as long as the layer.
+ */
+export const layerRef = (ref: SubscriptionRef.SubscriptionRef<Announcement | undefined>): Layer.Layer<Announcer> =>
+  Layer.effect(Announcer, Effect.map(make((a) => SubscriptionRef.set(ref, a)), Announcer.of))
+
+/** A test's announcer: everything said, in order (`said`), with the same throttle a page's has. */
+export interface Recorder {
+  readonly said: Effect.Effect<ReadonlyArray<Announcement>>
+}
+
+/** A test's recorder of announcements, and the announcer that writes to it. */
+export class AnnouncementLog extends /*#__PURE__*/ Context.Service<AnnouncementLog, Recorder>()(
+  "~effect-diagram/board/A11y/AnnouncementLog"
+) {}
+
+/** An announcer that keeps everything it says (`AnnouncementLog`), throttled as a page's is. */
+export const layerRecorder: Layer.Layer<Announcer | AnnouncementLog> = /*#__PURE__*/ Layer.effectContext(
+  Effect.gen(function*() {
+    const log = yield* Ref.make<ReadonlyArray<Announcement>>([])
+    const announcer = yield* make((a) => Ref.update(log, (all) => [...all, a]))
+    return Context.make(Announcer, Announcer.of(announcer)).pipe(
+      Context.add(AnnouncementLog, AnnouncementLog.of({ said: Ref.get(log) }))
+    )
+  })
+)
+
+/** Says `message` through the announcer in context, if there is one; nothing otherwise. */
+export const announce = (message: string, options?: AnnounceOptions): Effect.Effect<void> =>
+  Effect.flatMap(
+    Effect.serviceOption(Announcer),
+    (o) => (o._tag === "Some" ? o.value.announce(message, options) : Effect.void)
+  )

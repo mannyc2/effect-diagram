@@ -34,7 +34,7 @@ const play = <A, E>(f: Effect.Effect<A, E, Needs>) =>
 
 /** A kanban board, 640 wide, and its Commands. */
 const kanbanBoard = (options?: Board.Options<KanbanModel>) =>
-  Effect.map(Board.make(Kanban)(kanban, { width: 640, ...options }), (board) => ({ board, ...commandsOf(board) }))
+  Effect.map(Board.make(Kanban, kanban, { width: 640, ...options }), (board) => ({ board, ...commandsOf(board) }))
 
 /** What the session says at a change, a 400 by 300 scene with nothing selected unless `fields` says otherwise. */
 const changed = (

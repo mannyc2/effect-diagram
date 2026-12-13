@@ -65,7 +65,7 @@ layer(Text.layerBuiltin)((it) => {
   it.effect("takes the pose a reader left on its board, from the board's model through home, and holds it", () =>
     Effect.scoped(Effect.gen(function*() {
       // A reader poses it on its board: the head pulled up into tall, then the chin pulled toward the smile.
-      const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
+      const recorded = yield* Board.makeRecorded(Character, model, { width: 400 })
       const head = boxOf((yield* SubscriptionRef.get(recorded.board.state)).scene, Posing.parts.body)
       const top = { x: head.x + head.width / 2, y: head.y + 4 }
       yield* drag(recorded, top, { x: top.x, y: top.y - 40 })

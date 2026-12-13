@@ -42,7 +42,7 @@ const pageFor = (board: Board.Board<unknown>, label: string) =>
   })
 
 const boardOf = (diagram: Diagram.Any, props: Props, drag?: Drag.Override<any>) =>
-  Board.make(diagram)(props.model, { width: props.width, drag }).pipe(
+  Board.make(diagram, props.model, { width: props.width, drag }).pipe(
     Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
   )
 

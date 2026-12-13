@@ -66,7 +66,7 @@ const columnOf = (model: unknown, card: string) =>
 /** The kanban board the page draws, and where the drop puts the card: its box there, as the board island answers. */
 const kanbanBoard = Effect.gen(function*() {
   const p = prepare(kanban.format, kanban.text, "kanban")
-  const recorded = yield* Board.makeRecorded(p.diagram)(p.checked, { width: 440 })
+  const recorded = yield* Board.makeRecorded(p.diagram, p.checked, { width: 440 })
   const before = yield* SubscriptionRef.get(recorded.board.state)
   // Where the card's grip goes, as the board island answers: the card's box there staged before the drop is told.
   const grip = Geo.grip(boxOf(before.scene, CARD))

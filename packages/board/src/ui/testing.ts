@@ -98,7 +98,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 > =>
   Effect.gen(function*() {
-    const recorded = yield* Board.makeRecorded(diagram)(model, options)
+    const recorded = yield* Board.makeRecorded(diagram, model, options)
     const { board } = recorded
     const host = yield* TestHost.TestHost
     const context = yield* Effect.context<TestHost.TestHost | TestAnimationFrames.TestAnimationFrames>()

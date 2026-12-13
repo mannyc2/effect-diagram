@@ -1,15 +1,26 @@
 /** The board's types, shared by `Board` and its session (`./board.ts`); `Board` re-exports them. */
 import type * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Drag from "@effect-diagram/drag/Drag"
+import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import type * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+import type * as Inspectable from "effect/Inspectable"
+import type * as Optic from "effect/Optic"
+import type * as Option from "effect/Option"
+import type * as Pipeable from "effect/Pipeable"
 import type * as Stream from "effect/Stream"
 import type * as SubscriptionRef from "effect/SubscriptionRef"
+import type { Hlc } from "../../Hlc.ts"
+
+/** The brand every board carries, as its own field, so a copy or a wrapper that forwards its fields is a board too. */
+export const TypeId = "~effect-diagram/board/Board" as const
+export type TypeId = typeof TypeId
 
 /** Who made a change: `"user"`, `"agent:<name>"`, `"fix"`, or `"undo"`. */
 export type Author = "user" | `agent:${string}` | "fix" | "undo"
@@ -37,11 +48,27 @@ export interface State<M> {
   readonly interaction: Interaction
   readonly canUndo: boolean
   readonly canRedo: boolean
+  /** The time of the last edit on this replica's hybrid logical clock: what `Persistence` orders edits by. */
+  readonly hlc: Hlc
+  /** Where the view looks: the board's camera, as `Board.camera` holds it. */
+  readonly camera: Camera.Camera
 }
 
 export type Event =
-  | { readonly _tag: "Edited"; readonly version: number; readonly patch: Patch.Patch; readonly by: Author }
-  | { readonly _tag: "Restyled"; readonly version: number; readonly patch: Patch.Patch; readonly by: Author }
+  | {
+    readonly _tag: "Edited"
+    readonly version: number
+    readonly hlc: Hlc
+    readonly patch: Patch.Patch
+    readonly by: Author
+  }
+  | {
+    readonly _tag: "Restyled"
+    readonly version: number
+    readonly hlc: Hlc
+    readonly patch: Patch.Patch
+    readonly by: Author
+  }
   | {
     readonly _tag: "Refused"
     readonly patch: Patch.Patch
@@ -50,7 +77,7 @@ export type Event =
   }
   | { readonly _tag: "Drawn"; readonly version: number; readonly provisional: boolean }
   /** The part under the mouse changed: told once per change. */
-  | { readonly _tag: "Hovered"; readonly part: string | undefined }
+  | { readonly _tag: "Hovered"; readonly part: Option.Option<string> }
 
 /** A pointer or key event in scene coordinates. */
 export type Input =
@@ -68,9 +95,23 @@ export type Input =
       | "Tab"
       | "Home"
       | "End"
+      | "+"
+      | "="
+      | "-"
+      | "0"
     /** With Shift, an arrow nudges a `vary` five steps and Tab walks backward. */
     readonly shift?: boolean | undefined
   }
+  /** A wheel turned over `at` (in the view's px): zooms about it, or pans (`CameraOptions.wheelBehavior`). */
+  | {
+    readonly _tag: "Wheel"
+    readonly at: Scene.Point
+    readonly deltaX: number
+    readonly deltaY: number
+    readonly ctrl?: boolean | undefined
+  }
+  /** Two fingers pinched about `at` (in the view's px), `scale` the ratio of their spread to the last. */
+  | { readonly _tag: "Pinch"; readonly at: Scene.Point; readonly scale: number }
 
 /** What an agent sees when it looks. */
 export interface Snapshot {
@@ -87,8 +128,11 @@ export interface Size {
   readonly height?: number | undefined
 }
 
-export interface Board<M> {
+export interface Board<M> extends Pipeable.Pipeable, Inspectable.Inspectable {
+  readonly [TypeId]: TypeId
   readonly state: SubscriptionRef.SubscriptionRef<State<M>>
+  /** Where the view looks: wheel, pinch and the zoom keys move it, about the point they name. */
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
   /** One scene per frame: edits, drops and re-forms transition from the scene on screen. */
   readonly frames: Stream.Stream<Scene.Scene>
   readonly events: Stream.Stream<Event>
@@ -96,6 +140,17 @@ export interface Board<M> {
   readonly edit: (
     patch: Patch.Patch,
     options?: { readonly base?: number | undefined; readonly by?: Author | undefined }
+  ) => Effect.Effect<number, Problem.DiagramError>
+  /** Applies `f` to the model: the change it makes, as a patch (`Diagram.differ`), lands as `edit` lands it. */
+  readonly update: (
+    f: (model: M) => M,
+    options?: { readonly by?: Author | undefined }
+  ) => Effect.Effect<number, Problem.DiagramError>
+  /** Applies `f` to what `optic` focuses on in the model; a focus the model doesn't have changes nothing. */
+  readonly modify: <A>(
+    optic: Optic.Optional<M, A>,
+    f: (value: A) => A,
+    options?: { readonly by?: Author | undefined }
   ) => Effect.Effect<number, Problem.DiagramError>
   /** Applies a patch to the look, checked by `Look.Schema`; repaints without layout when it can. */
   readonly restyle: (
@@ -193,7 +248,33 @@ export interface StageOptions {
   readonly name?: string | undefined
 }
 
-export interface Options<M> {
+/** What a page's `accept` answers: the change lands, or is refused for a reason (a `Refused` event). */
+export type AcceptResult = { readonly _tag: "Accept" } | { readonly _tag: "Reject"; readonly reason: string }
+
+/**
+ * A rule that keeps two parts in step (tldraw's bindings, as data and a pure reaction): after an edit, `react` says
+ * what to change so the rule holds again (an arrow back on its node, a label back on its edge), or none when it holds.
+ * The board lands each reaction with the edit, in the same undo step.
+ */
+export interface Binding<M> {
+  readonly type: string
+  readonly from: Part.Ref
+  readonly to: Part.Ref
+  readonly gap?: number | undefined
+  readonly react: (model: M, changed: Part.Ref) => Option.Option<Patch.Patch>
+}
+
+/** How the board's camera moves: the zoom steps the keys walk, its bounds, and what a wheel does. */
+export interface CameraOptions {
+  /** The zooms `+` and `-` step through (`[0.25, 0.5, 1, 2, 4]`); `0` goes back to 1. */
+  readonly zoomSteps?: ReadonlyArray<number> | undefined
+  readonly minZoom?: number | undefined
+  readonly maxZoom?: number | undefined
+  /** What a wheel does: zoom about the pointer (the default), pan, or nothing. A wheel with Ctrl always zooms. */
+  readonly wheelBehavior?: "zoom" | "pan" | "none" | undefined
+}
+
+export interface Options<M, R = never> {
   readonly look?: Look.Look | undefined
   /**
    * The room in CSS px. A page that knows its column passes it, and the server ships that form; with none,
@@ -211,6 +292,15 @@ export interface Options<M> {
   readonly pin?: boolean | undefined
   /** The page's drags over the type's: compose, override or replace the generated specs. */
   readonly drag?: Drag.Override<M> | undefined
-  /** The page's veto, run before any change lands; a refusal is a `Refused` event. */
-  readonly accept?: ((change: Change<M>) => Effect.Effect<boolean>) | undefined
+  /**
+   * The page's veto, run before any change lands and outside the board's commit: it may read services and wait.
+   * A `Reject` is a `Refused` event carrying its reason.
+   */
+  readonly accept?: ((change: Change<M>) => Effect.Effect<AcceptResult, never, R>) | undefined
+  /** Rules the model keeps after every edit (`Binding`). */
+  readonly bindings?: ReadonlyArray<Binding<M>> | undefined
+  /** How the camera moves (`CameraOptions`). */
+  readonly camera?: CameraOptions | undefined
+  /** This replica's id on the clock that orders its edits (`Hlc`): a fresh random id when none is given. */
+  readonly replica?: string | undefined
 }

@@ -22,7 +22,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { type Viewed, viewOf } from "./board.ts"
-import type { Board, Input, StageOptions } from "./boardTypes.ts"
+import type { Board, StageOptions } from "./boardTypes.ts"
 import { middle } from "./input.ts"
 
 /** The film's hand on a board: one pointer. */
@@ -147,8 +147,7 @@ const failed = (reason: string) => new Host.HostError({ operation: "perform", re
 export const input = <M>(board: Board<M>, options?: StageOptions): Layer.Layer<Host.Input> =>
   Layer.sync(Host.Input, () => {
     const viewed = viewedOf(board)
-    const send = (_tag: Exclude<Input["_tag"], "Key" | "Cancel">, at: Scene.Point) =>
-      board.input({ _tag, at, pointer: POINTER })
+    const send = (_tag: "Down" | "Move" | "Up", at: Scene.Point) => board.input({ _tag, at, pointer: POINTER })
     /** Where a contact touches the board: its point, else the middle of the part it names, on the scene now. */
     const touching = (contact: Script.Contact, part: string) =>
       Effect.gen(function*() {

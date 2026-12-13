@@ -29,25 +29,40 @@
  *
  * @since 1.0.0
  */
-import type * as Diagram from "@effect-diagram/core/Diagram"
+import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Film from "@effect-diagram/motion/Film"
 import type * as Host from "@effect-diagram/motion/Host"
 import type * as Stage from "@effect-diagram/motion/Stage"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import type * as Layer from "effect/Layer"
 import type * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 import * as Live from "./internal/board/board.ts"
-import type { Board, Options, Recorded, StageOptions } from "./internal/board/boardTypes.ts"
+import {
+  type AcceptResult,
+  type Board,
+  type Options,
+  type Recorded,
+  type StageOptions,
+  TypeId
+} from "./internal/board/boardTypes.ts"
 import * as Casts from "./internal/board/cast.ts"
 import type { CastOptions } from "./internal/board/cast.ts"
+import * as Histories from "./internal/board/history.ts"
 import * as Hosts from "./internal/board/host.ts"
 import type { Landed } from "./internal/board/host.ts"
+import { liveOf } from "./internal/board/live.ts"
 
+export type { Hlc } from "./Hlc.ts"
 export type {
+  AcceptResult,
   Author,
+  Binding,
   Board,
+  CameraOptions,
   Change,
   Event,
   Hosted,
@@ -61,14 +76,43 @@ export type {
   State,
   ViewAdapter
 } from "./internal/board/boardTypes.ts"
+export { TypeId } from "./internal/board/boardTypes.ts"
 export type { CastOptions } from "./internal/board/cast.ts"
 export type { Landed } from "./internal/board/host.ts"
+export type { Entry, PersistenceService } from "./internal/board/persistence.ts"
+export { layerMemory as layerPersistenceMemory, Persistence } from "./internal/board/persistence.ts"
 
-/** A board for a model; it lives as long as the scope. */
-export const make =
-  <M, E>(diagram: Diagram.Diagram<M, E>) =>
-  (model: M, options: Options<M> = {}): Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics> =>
-    Live.make(diagram, model, options).pipe(Effect.map((live) => live.board))
+/** The page's yes to a change (`Options.accept`). */
+export const accepted: AcceptResult = { _tag: "Accept" }
+
+/** The page's no to a change, and why (`Options.accept`): the board refuses it with the reason as its problem. */
+export const rejected = (reason: string): AcceptResult => ({ _tag: "Reject", reason })
+
+/** A yes when `ok` holds, else a no for `reason` (`Options.accept` from a plain check). */
+export const acceptWhen = (ok: boolean, reason: string): AcceptResult => (ok ? accepted : rejected(reason))
+
+/** Whether a value is a board (`make`), by the brand it carries as its own field. Total: any value may be asked. */
+export const isBoard = (u: unknown): u is Board<unknown> => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
+
+/**
+ * A board for a model; it lives as long as the scope. The page's `accept` may need services (`R`): the board takes
+ * them from where it is made.
+ */
+export const make: {
+  <M, R = never>(
+    model: M,
+    options?: Options<M, R>
+  ): <E>(diagram: Diagram.Diagram<M, E>) => Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics | R>
+  <M, E, R = never>(
+    diagram: Diagram.Diagram<M, E>,
+    model: M,
+    options?: Options<M, R>
+  ): Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics | R>
+} = /*#__PURE__*/ dual(
+  (args) => Diagram.isDiagram(args[0]),
+  <M, E, R = never>(diagram: Diagram.Diagram<M, E>, model: M, options?: Options<M, R>) =>
+    Live.make(diagram, model, options ?? {}).pipe(Effect.map((live) => live.board))
+)
 
 /**
  * A board for a model that keeps a log of every event it tells and every frame it shows, and can wait until it is
@@ -77,10 +121,69 @@ export const make =
  *
  * @stability unstable
  */
-export const makeRecorded =
-  <M, E>(diagram: Diagram.Diagram<M, E>) =>
-  (model: M, options: Options<M> = {}): Effect.Effect<Recorded<M>, never, Scope.Scope | Text.TextMetrics> =>
-    Live.makeRecorded(diagram, model, options)
+export const makeRecorded: {
+  <M, R = never>(
+    model: M,
+    options?: Options<M, R>
+  ): <E>(diagram: Diagram.Diagram<M, E>) => Effect.Effect<Recorded<M>, never, Scope.Scope | Text.TextMetrics | R>
+  <M, E, R = never>(
+    diagram: Diagram.Diagram<M, E>,
+    model: M,
+    options?: Options<M, R>
+  ): Effect.Effect<Recorded<M>, never, Scope.Scope | Text.TextMetrics | R>
+} = /*#__PURE__*/ dual(
+  (args) => Diagram.isDiagram(args[0]),
+  <M, E, R = never>(diagram: Diagram.Diagram<M, E>, model: M, options?: Options<M, R>) =>
+    Live.makeRecorded(diagram, model, options ?? {})
+)
+
+/** How a batch keeps its edits: each its own undo step (`record`), one step (`squash`), or none (`ignore`). */
+export interface BatchOptions {
+  readonly history: "record" | "ignore" | "squash"
+  /** A mark set on the history as it stands before the batch (`mark`). */
+  readonly mark?: string | undefined
+}
+
+/**
+ * Runs `effect` with the board's edits in it kept as `options.history` says: each its own undo step, one step for
+ * all, or no step (an edit the page makes for its own reasons). A batch is the running fiber's: it never groups
+ * another fiber's edits. It needs nothing of the board in context: the board is an argument.
+ */
+export const batch: {
+  <A, E, R>(effect: Effect.Effect<A, E, R>, options: BatchOptions): <M>(self: Board<M>) => Effect.Effect<A, E, R>
+  <M, A, E, R>(self: Board<M>, effect: Effect.Effect<A, E, R>, options: BatchOptions): Effect.Effect<A, E, R>
+} = /*#__PURE__*/ dual(
+  (args) => isBoard(args[0]),
+  <M, A, E, R>(self: Board<M>, effect: Effect.Effect<A, E, R>, options: BatchOptions) =>
+    Histories.batch(liveOf(self.viewAdapter.hosted), effect, options)
+)
+
+/** Names the board's history as it stands, for `squashToMark` and `bailToMark`. */
+export const mark: {
+  (name: string): <M>(self: Board<M>) => Effect.Effect<void>
+  <M>(self: Board<M>, name: string): Effect.Effect<void>
+} = /*#__PURE__*/ dual(
+  2,
+  <M>(self: Board<M>, name: string) => Histories.mark(liveOf(self.viewAdapter.hosted), name)
+)
+
+/** Everything since the mark `name` as one undo step; nothing when there is no such mark. */
+export const squashToMark: {
+  (name: string): <M>(self: Board<M>) => Effect.Effect<void>
+  <M>(self: Board<M>, name: string): Effect.Effect<void>
+} = /*#__PURE__*/ dual(
+  2,
+  <M>(self: Board<M>, name: string) => Histories.squashToMark(liveOf(self.viewAdapter.hosted), name)
+)
+
+/** Everything since the mark `name` undone and forgotten (no redo); nothing when there is no such mark. */
+export const bailToMark: {
+  (name: string): <M>(self: Board<M>) => Effect.Effect<void>
+  <M>(self: Board<M>, name: string): Effect.Effect<void>
+} = /*#__PURE__*/ dual(
+  2,
+  <M>(self: Board<M>, name: string) => Histories.bailToMark(liveOf(self.viewAdapter.hosted), name)
+)
 
 /**
  * A board's parts as a stage (DESIGN-3 §15): each part's box and label, the top of each box a surface, the whole

@@ -1,6 +1,7 @@
 /** Agent: every verb through RpcTest against the types a host serves, the Toolkit's refusals, and the skill. */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
+import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Png from "effect-diagram/Png"
@@ -403,7 +404,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
     Effect.gen(function*() {
       const session = yield* Testing.TestSession.make(Kanban)(example, {
         animate: false,
-        accept: (change) => Effect.succeed(change.by !== "agent:planner")
+        accept: (change) => Effect.succeed(Board.acceptWhen(change.by !== "agent:planner", "not the planner's to move"))
       })
       const agent = yield* TestAgent.make(Kanban)(session, { name: "planner" })
       const { ref, version } = yield* agent.look
@@ -413,9 +414,16 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       expect(answer).toEqual({
         ok: false,
         version,
-        problems: [expect.objectContaining({ message: "the page refused the change" })]
+        problems: [expect.objectContaining({ message: "the page refused the change: not the planner's to move" })]
       })
-      expect(yield* session.events).toEqual([{ _tag: "Refused", patch: DOCS.patch, problems: [], by: "agent:planner" }])
+      expect(yield* session.events).toEqual([
+        {
+          _tag: "Refused",
+          patch: DOCS.patch,
+          problems: [expect.objectContaining({ message: "not the planner's to move" })],
+          by: "agent:planner"
+        }
+      ])
       expect(columnOf((yield* session.state).model, "docs")).toBe("todo")
     }))
 
@@ -426,7 +434,9 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       const { ref } = yield* agent.look
       const [move] = (yield* agent.verbs.moves({ diagram: { ref }, part: "docs" })).choices
       expect(yield* agent.propose(move?.patch ?? [])).toEqual({ ok: true, version: 1, problems: [] })
-      expect(yield* session.events).toContainEqual({ _tag: "Edited", version: 1, patch: DOCS.patch, by: "agent:test" })
+      expect(yield* session.events).toContainEqual(
+        expect.objectContaining({ _tag: "Edited", version: 1, patch: DOCS.patch, by: "agent:test" })
+      )
       const now = yield* agent.look
       expect(now.version).toBe(1)
       expect(Array.map((yield* agent.verbs.moves({ diagram: { ref: now.ref }, part: "docs" })).choices, (c) => c.label))

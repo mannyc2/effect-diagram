@@ -1,8 +1,8 @@
 /**
- * A kit's drawing compiled through the public `Visual`: each part a node at its box, its marks one bulk leaf
- * (`Visual.marks`) in the part's own coordinates, the nodes on a canvas in drawing order, and `Visual.compileSync`
- * placing them. A part's box is its layout's where the type has one (a track solver's box for a column or a lifeline,
- * a chart's plot), else the bounds of its own marks; a run of marks with no part is the frame's, at the origin.
+ * A kit's drawing compiled through the public `Visual`: each part a node, its marks one bulk leaf (`Visual.marks`),
+ * the nodes on a canvas in drawing order, and `Visual.compileSync` placing them. A part a layout placed (a track
+ * solver's box for a column or a lifeline) is a node at that box, its marks in its own coordinates; a part the type
+ * placed itself (a chart's scales) is a node at the origin as far as its marks reach, as is the frame (no part).
  *
  * The marks come back where they were drawn and in the same order (consecutive marks of one part are one leaf, so the
  * order across parts holds), so the scene is the one the kit drew; what changes is that every mark reaches it through
@@ -40,31 +40,40 @@ const runsOf = (marks: ReadonlyArray<Scene.Mark>): Array<Run> => {
 /** How a kit's drawing lays out: the box of a part its layout placed (a solver's), none for the rest. */
 export type Boxes = (part: string) => Scene.Box | undefined
 
-/** A part's node: its marks in its own coordinates as one bulk leaf, at its box. */
+/** A part's node: its marks in its own coordinates as one bulk leaf, at its box (marks at the origin move not). */
 const nodeOf = (type: string, part: string, box: Scene.Box, marks: ReadonlyArray<Scene.Mark>): Visual.Visual<"sync"> =>
   Visual.marks<Scene.Mark>({
     key: `${type}/${part}`,
     version: 1,
     size: { width: Math.max(0, box.width), height: Math.max(0, box.height) },
-    data: Array.map(marks, (m) => Scene.move(m, { x: -box.x, y: -box.y })),
+    data: box.x === 0 && box.y === 0 ? marks : Array.map(marks, (m) => Scene.move(m, { x: -box.x, y: -box.y })),
     encode: (m: Scene.Mark) => m
   }).pipe(Visual.place({ x: box.x, y: box.y }))
 
-/** A drawing as a visual: a node per run of each part's marks, at the part's box, on a canvas in drawing order. */
+/**
+ * A drawing as a visual: a node per run of each part's marks on a canvas in drawing order, at the part's box where a
+ * layout placed it, else at the origin as far as its marks reach (the type placed them itself, in its own coordinates).
+ */
 export const visualOf = (
   type: string,
   marks: ReadonlyArray<Scene.Mark>,
   boxes?: Boxes | undefined
 ): Visual.Visual<"sync"> => {
-  const own = new Map<string, Scene.Box>()
+  const byPart = new Map<string, Array<Scene.Mark>>()
+  for (const m of marks) {
+    const part = m.part ?? FRAME
+    const list = byPart.get(part)
+    if (list === undefined) byPart.set(part, [m])
+    else list.push(m)
+  }
+  const known = new Map<string, Scene.Box>()
   const boxOf = (part: string): Scene.Box => {
+    const had = known.get(part)
+    if (had !== undefined) return had
     const given = part === FRAME ? undefined : boxes?.(part)
-    if (given !== undefined) return given
-    if (part === FRAME) return { x: 0, y: 0, width: 0, height: 0 }
-    const known = own.get(part)
-    if (known !== undefined) return known
-    const box = Scene.bounds(Array.filter(marks, (m) => m.part === part))
-    own.set(part, box)
+    const reach = given ?? Scene.bounds(byPart.get(part) ?? [])
+    const box = given ?? { x: 0, y: 0, width: reach.x + reach.width, height: reach.y + reach.height }
+    known.set(part, box)
     return box
   }
   return Visual.canvas(Array.map(runsOf(marks), (r) => nodeOf(type, r.part, boxOf(r.part), r.marks)))

@@ -41,7 +41,9 @@ const markBox = (scene: Scene.Scene, id: string) => Scene.bounds(Array.filter(sc
 const pointOn = (scene: Scene.Scene, part: string) => {
   const b = boxOf(scene, part)
   for (let y = b.y; y <= b.y + b.height; y += 4) {
-    for (let x = b.x; x <= b.x + b.width; x += 4) if (Scene.hit(scene, { x, y })?.part === part) return { x, y }
+    for (let x = b.x; x <= b.x + b.width; x += 4) {
+      if (Option.getOrUndefined(Scene.hit(scene, { x, y }))?.part === part) return { x, y }
+    }
   }
   throw new Error(`no point presses ${part}`)
 }

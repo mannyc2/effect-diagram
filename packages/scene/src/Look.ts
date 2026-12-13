@@ -22,6 +22,7 @@ import type * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Combiner from "effect/Combiner"
 import { dual } from "effect/Function"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Reducer from "effect/Reducer"
 import * as Audit from "./internal/look/audit.ts"
@@ -120,11 +121,15 @@ export const forType: {
   (look: Look, type: string): Look
 } = /*#__PURE__*/ dual(2, Plain.forType)
 
-/** A token's colour in a palette (`accent`, `categorical.3`), or undefined when the palette names none. Plain. */
+/** A token's colour in a palette (`accent`, `categorical.3`); none when the palette names none. Plain. */
 export const colorOf: {
-  (token: string): (palette: Palette | undefined) => string | undefined
-  (palette: Palette | undefined, token: string): string | undefined
-} = /*#__PURE__*/ dual(2, Palettes.colorOf)
+  (token: string): (palette: Palette | undefined) => Option.Option<string>
+  (palette: Palette | undefined, token: string): Option.Option<string>
+} = /*#__PURE__*/ dual(
+  2,
+  (palette: Palette | undefined, token: string): Option.Option<string> =>
+    Option.fromUndefinedOr(Palettes.colorOf(palette, token))
+)
 
 /** The look's palettes by scheme: light, then dark when the look has one. Plain. */
 export const schemesOf: (look: Look) => ReadonlyArray<readonly ["light" | "dark", Palette]> = Palettes.schemesOf
@@ -180,8 +185,12 @@ export const unhonored: (
   marks?: ReadonlyArray<Scene.Mark>
 ) => Array<Problem.Problem> = Rules.unhonored
 
-/** A rule's stroke width, a token or px, in the look's strokes; undefined when the rule sets none. Plain. */
+/** A rule's stroke width, a token or px, in the look's strokes; none when the rule sets none. Plain. */
 export const widthOf: {
-  (width: Style["strokeWidth"]): (metrics: Metrics) => number | undefined
-  (metrics: Metrics, width: Style["strokeWidth"]): number | undefined
-} = /*#__PURE__*/ dual(2, Rules.widthOf)
+  (width: Style["strokeWidth"]): (metrics: Metrics) => Option.Option<number>
+  (metrics: Metrics, width: Style["strokeWidth"]): Option.Option<number>
+} = /*#__PURE__*/ dual(
+  2,
+  (metrics: Metrics, width: Style["strokeWidth"]): Option.Option<number> =>
+    Option.fromUndefinedOr(Rules.widthOf(metrics, width))
+)

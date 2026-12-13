@@ -14,6 +14,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { branching } from "./drag-models.ts"
 
@@ -67,7 +68,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const own = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(plain).get("nodes/n2")))
       const drawn = { x: 0.5 * own.x + 120, y: 0.5 * own.y + 60, width: 0.5 * own.width, height: 0.5 * own.height }
       const at = { x: drawn.x + 0.25 * drawn.width, y: drawn.y + 0.75 * drawn.height }
-      expect(Scene.hit(scene, at)?.part).toBe("nodes/n2")
+      expect(Option.getOrUndefined(Scene.hit(scene, at))?.part).toBe("nodes/n2")
       // Its main mark is where it is drawn, and a press there grabs the point under the pointer: the start, drawn,
       // has it there.
       const main = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(scene).get("nodes/n2")))

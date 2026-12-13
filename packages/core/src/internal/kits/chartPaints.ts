@@ -70,7 +70,8 @@ export const paints = (look: Look.Look): Paints => {
   const inks = INKS.get(look) ?? new Map<string, Ink>()
   INKS.set(look, inks)
   const schemes = Look.schemesOf(look)
-  const css = (c: string, p: Look.Palette) => Look.colorOf(p, c) ?? Look.colorOf(look.light, c) ?? c
+  const css = (c: string, p: Look.Palette) =>
+    Option.getOrElse(Option.orElse(Look.colorOf(p, c), () => Look.colorOf(look.light, c)), () => c)
   const worst = (a: string, b: string) => {
     const row = cache.get(a) ?? new Map<string, Worst>()
     let low = row.get(b)

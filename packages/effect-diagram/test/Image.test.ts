@@ -114,7 +114,7 @@ describe("Scene.safeImageHref", () => {
         "data:image/png;base64,iVBORw0KGgo=",
         "DATA:IMAGE/AVIF;BASE64,AAAA"
       ]
-    ) expect(Scene.safeImageHref(href)).toBe(href)
+    ) expect(Option.getOrUndefined(Scene.safeImageHref(href))).toBe(href)
   })
 
   it("refuses SVG data, other schemes, protocol-relative addresses, bare fragments and unsafe characters", () => {
@@ -142,7 +142,7 @@ describe("Scene.safeImageHref", () => {
         "#!",
         "#photo"
       ]
-    ) expect(Scene.safeImageHref(href)).toBeUndefined()
+    ) expect(Option.getOrUndefined(Scene.safeImageHref(href))).toBeUndefined()
   })
 })
 

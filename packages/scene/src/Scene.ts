@@ -28,7 +28,7 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import type * as Option from "effect/Option"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import type * as Look from "./internal/look/lookTypes.ts"
@@ -216,12 +216,15 @@ export const size = (width: number, height: number): Size => ({ width, height })
  * The topmost mark of a part under a point (decorations are skipped): a shape within `slop` px (default 4), a line
  * within `slop + 2` px of its drawn curve, never its control polygon (cubics cut into chords within half a pixel,
  * by Wang's bound). A point a clip hides, the mark's own or a group's it sits in, is as far as the clip's edge.
- * A grid index is built once per scene.
+ * A grid index is built once per scene. None when no part is under the point.
  */
 export const hit: {
-  (at: Point, slop?: number): (scene: Scene) => Mark | undefined
-  (scene: Scene, at: Point, slop?: number): Mark | undefined
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Hits.hit)
+  (at: Point, slop?: number): (scene: Scene) => Option.Option<Mark>
+  (scene: Scene, at: Point, slop?: number): Option.Option<Mark>
+} = /*#__PURE__*/ dual(
+  (args) => isScene(args[0]),
+  (scene: Scene, at: Point, slop?: number): Option.Option<Mark> => Option.fromUndefinedOr(Hits.hit(scene, at, slop))
+)
 
 /** The marks within `radius` of a point, nearest first, each with its `distance` from the point (R-CHAR-05). */
 export const near: {
@@ -235,11 +238,14 @@ export const distance: {
   (mark: Mark, at: Point): number
 } = /*#__PURE__*/ dual(2, Outlines.distance)
 
-/** The mark with an id, or undefined. */
+/** The mark with an id; none when the scene has no mark of that id. */
 export const find: {
-  (id: string): (scene: Scene) => Mark | undefined
-  (scene: Scene, id: string): Mark | undefined
-} = /*#__PURE__*/ dual(2, Plain.find)
+  (id: string): (scene: Scene) => Option.Option<Mark>
+  (scene: Scene, id: string): Option.Option<Mark>
+} = /*#__PURE__*/ dual(
+  (args) => isScene(args[0]),
+  (scene: Scene, id: string): Option.Option<Mark> => Option.fromUndefinedOr(Plain.find(scene, id))
+)
 
 /** The marks that draw one part (`part`) or show it (`parts`). */
 export const ofPart: {
@@ -458,9 +464,10 @@ export const mixMatrix: (from: Matrix, to: Matrix, t: number) => Matrix = Space.
 /**
  * An image's address if a writer may load it: http(s), a relative path (not `//`), an `asset:` id for an `Assets`
  * service, or base64 PNG, JPEG, WebP, GIF or AVIF data. Never SVG data (it can carry script), another scheme, a bare
- * fragment (`#…`), or an address with whitespace, controls, quotes, angle brackets or backslashes. Plain.
+ * fragment (`#…`), or an address with whitespace, controls, quotes, angle brackets or backslashes: for those, none.
+ * Plain.
  */
-export const safeImageHref: (href: string) => string | undefined = Images.safeImageHref
+export const safeImageHref = (href: string): Option.Option<string> => Option.fromUndefinedOr(Images.safeImageHref(href))
 
 /**
  * Where an image's picture sits in its box, as CSS's `object-fit` and `object-position` put it: the rectangle it is

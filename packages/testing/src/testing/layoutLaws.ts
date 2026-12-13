@@ -240,8 +240,7 @@ export const layoutHonest = <M, E>(
 
 /** The marks a name picks: the mark of that id, else the marks that show that part. */
 const marksOf = (scene: Scene.Scene, name: string): ReadonlyArray<Scene.Mark> => {
-  const mark = Scene.find(scene, name)
-  return mark ? [mark] : Scene.ofPart(scene, name)
+  return Option.match(Scene.find(scene, name), { onNone: () => Scene.ofPart(scene, name), onSome: (mark) => [mark] })
 }
 
 /** Points along a mark's outline as drawn, its transform applied, at most a quarter pixel apart. */

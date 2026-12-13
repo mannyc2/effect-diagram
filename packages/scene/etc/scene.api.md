@@ -111,8 +111,8 @@ declare namespace Color {
 
 // @public
 const colorOf: {
-    (token: string): (palette: Palette | undefined) => string | undefined;
-    (palette: Palette | undefined, token: string): string | undefined;
+    (token: string): (palette: Palette | undefined) => Option_2.Option<string>;
+    (palette: Palette | undefined, token: string): Option_2.Option<string>;
 };
 
 // @public (undocumented)
@@ -248,8 +248,8 @@ const filter: {
 
 // @public
 const find: {
-    (id: string): (scene: Scene_4) => Mark | undefined;
-    (scene: Scene_4, id: string): Mark | undefined;
+    (id: string): (scene: Scene_4) => Option_2.Option<Mark>;
+    (scene: Scene_4, id: string): Option_2.Option<Mark>;
 };
 
 // @public
@@ -384,8 +384,8 @@ const hex: (r: number, g: number, b: number) => string;
 
 // @public
 const hit: {
-    (at: Point, slop?: number): (scene: Scene_4) => Mark | undefined;
-    (scene: Scene_4, at: Point, slop?: number): Mark | undefined;
+    (at: Point, slop?: number): (scene: Scene_4) => Option_2.Option<Mark>;
+    (scene: Scene_4, at: Point, slop?: number): Option_2.Option<Mark>;
 };
 
 // @public (undocumented)
@@ -1082,7 +1082,7 @@ type Rule = typeof Rule.Type;
 const safeBox: (frame: Frame_2) => Scene_2.Box;
 
 // @public
-const safeImageHref: (href: string) => string | undefined;
+const safeImageHref: (href: string) => Option_2.Option<string>;
 
 declare namespace Scene {
     export {
@@ -1450,8 +1450,8 @@ const wash: (color: Rgba, canvas: string, lines: ReadonlyArray<string>, words: R
 
 // @public
 const widthOf_2: {
-    (width: Style["strokeWidth"]): (metrics: Metrics) => number | undefined;
-    (metrics: Metrics, width: Style["strokeWidth"]): number | undefined;
+    (width: Style["strokeWidth"]): (metrics: Metrics) => Option_2.Option<number>;
+    (metrics: Metrics, width: Style["strokeWidth"]): Option_2.Option<number>;
 };
 
 // @public

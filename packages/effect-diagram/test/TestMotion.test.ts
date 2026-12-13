@@ -18,6 +18,7 @@ import { XyChart } from "effect-diagram/types/xychart"
 import type { Model_ as XyChartModel } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -34,7 +35,7 @@ const run = <A, E>(effect: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) 
 
 /** A mark's box as drawn. */
 const box = (scene: Scene.Scene, id: string): Scene.Box => {
-  const mark = Scene.find(scene, id)
+  const mark = Option.getOrUndefined(Scene.find(scene, id))
   if (mark === undefined) throw new Error(`no mark ${id}`)
   return Scene.bounds([mark])
 }

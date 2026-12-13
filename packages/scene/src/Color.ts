@@ -10,9 +10,12 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
+import * as Perceptual from "./internal/scene/color.ts"
 
 // The 148 named colours of CSS Color 4: the 139 unique names and their 6-digit hexes split so prefixes compress,
 // with *grey, cyan and magenta added on first use.
@@ -124,14 +127,63 @@ const fromFunction = (name: string, body: string): Option.Option<Rgba> => {
     : Option.none()
 }
 
-/** A CSS colour as red, green, blue and alpha; none when it does not read. */
+const PERCEPTUAL = /^(oklab|oklch|color)\(([^)]*)\)$/
+
+/**
+ * `oklab()`, `oklch()` or `color(srgb | display-p3 …)` as OKLab and alpha, unclipped (a colour outside sRGB keeps
+ * its chroma until a gamut map takes it); none when it does not read.
+ */
+const perceptual = (name: string, body: string): Option.Option<Perceptual.Weighted> => {
+  if (String.isEmpty(body) || STRAY.test(body)) return Option.none()
+  const all = String.split(body, SEPARATOR)
+  const [space, p] = name === "color" ? [all[0], Array.drop(all, 1)] : [name, all]
+  if (!Number.between(p.length, { minimum: 3, maximum: 4 })) return Option.none()
+  const alpha = p[3] === undefined ? 1 : channel(p[3], 1)
+  const lab: Perceptual.Lab | undefined = space === "oklab"
+    ? [channel(p[0], 1), channel(p[1], 0.4), channel(p[2], 0.4)]
+    : space === "oklch"
+    ? Perceptual.labOfLch(channel(p[0], 1), channel(p[1], 0.4), hue(p[2]))
+    : space === "srgb" || space === "display-p3"
+    ? Perceptual.labOfEncoded([channel(p[0], 1), channel(p[1], 1), channel(p[2], 1)], space === "srgb" ? "srgb" : "p3")
+    : undefined
+  return lab !== undefined && Array.every([lab[0], lab[1], lab[2], alpha], (v) => globalThis.Number.isFinite(v))
+    ? Option.some({ lab, alpha: Number.clamp(alpha, { minimum: 0, maximum: 1 }) })
+    : Option.none()
+}
+
+/** An sRGB colour as OKLab and alpha. */
+const weighted = (c: Rgba): Perceptual.Weighted => ({
+  lab: Perceptual.labOfEncoded([c[0] / 255, c[1] / 255, c[2] / 255], "srgb"),
+  alpha: c[3]
+})
+
+/** A colour's encoded channel, 0 to 1, as 0 to 255. */
+const toByte = (v: number): number => Number.clamp(v * 255, { minimum: 0, maximum: 255 })
+
+/**
+ * A CSS colour as red, green, blue and alpha; none when it does not read. Besides names, hex, `rgb[a]()` and
+ * `hsl[a]()`, it reads `oklab()`, `oklch()` and `color(srgb …)` / `color(display-p3 …)`, clipped into sRGB.
+ */
 export const rgba = (css: string): Option.Option<Rgba> => {
   const c = String.toLowerCase(String.trim(css))
   if (c === "transparent") return Option.some([0, 0, 0, 0])
   const digits = HEX_COLOR.exec(named().get(c) ?? c)?.[1]
   if (digits !== undefined) return fromHex(digits)
+  const wide = PERCEPTUAL.exec(c)
+  if (wide !== null) {
+    return Option.map(perceptual(wide[1] ?? "", String.trim(wide[2] ?? "")), ({ alpha, lab }): Rgba => {
+      const [r, g, b] = Perceptual.encodedOfLab(lab, "srgb")
+      return [toByte(r), toByte(g), toByte(b), alpha]
+    })
+  }
   const fn = FUNCTION.exec(c)
   return fn === null ? Option.none() : fromFunction(fn[1] ?? "", String.trim(fn[2] ?? ""))
+}
+
+/** Any colour this module reads, as OKLab and alpha, with nothing clipped; none when it does not read. */
+const labOf = (css: string): Option.Option<Perceptual.Weighted> => {
+  const wide = PERCEPTUAL.exec(String.toLowerCase(String.trim(css)))
+  return wide === null ? Option.map(rgba(css), weighted) : perceptual(wide[1] ?? "", String.trim(wide[2] ?? ""))
 }
 
 const byte = (v: number): string =>
@@ -145,7 +197,7 @@ const byte = (v: number): string =>
 export const hex = (r: number, g: number, b: number): string => `#${byte(r)}${byte(g)}${byte(b)}`
 
 /** `f` at opacity `a` over `b`, as #rrggbb. */
-const mix = (f: Rgba, b: Rgba, a: number): string =>
+const laid = (f: Rgba, b: Rgba, a: number): string =>
   hex(f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a))
 
 const linear = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
@@ -162,7 +214,7 @@ export const over = (fg: string, bg: string, alpha = 1): string => {
   // oxlint-disable-next-line effecttsgo/prefer-effect-number
   const a = Math.min(1, Math.max(0, globalThis.Number.isFinite(alpha) ? alpha : 1)) * f.value[3]
   const b = a < 1 ? rgba(bg) : Option.none()
-  return Option.match(b, { onNone: () => fg, onSome: (back) => mix(f.value, back, a) })
+  return Option.match(b, { onNone: () => fg, onSome: (back) => laid(f.value, back, a) })
 }
 
 /** WCAG 2's relative luminance. */
@@ -176,7 +228,7 @@ const contrast = (x: Rgba, y: Rgba): number => {
 /** WCAG 2 contrast of two colours, each taken as opaque: 1 to 21; none when one does not read. */
 export const ratio = (a: string, b: string): Option.Option<number> => Option.zipWith(rgba(a), rgba(b), contrast)
 
-const oklab = (c: Rgba): readonly [number, number, number] => {
+const lab3 = (c: Rgba): readonly [number, number, number] => {
   const [r, g, b] = [linear(c[0]), linear(c[1]), linear(c[2])]
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
@@ -190,7 +242,7 @@ const oklab = (c: Rgba): readonly [number, number, number] => {
 
 /** A colour in OKLCH: lightness 0 to 1, chroma, and hue in degrees. */
 export const oklch = (c: Rgba): readonly [lightness: number, chroma: number, hue: number] => {
-  const [L, a, b] = oklab(c)
+  const [L, a, b] = lab3(c)
   return [L, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360]
 }
 
@@ -223,7 +275,7 @@ export const fromOklch = (L: number, C: number, H: number): string => {
 /** How far apart two colours look: their OKLab distance, 0 to about 0.5; none when one does not read. */
 export const distance = (a: string, b: string): Option.Option<number> =>
   Option.zipWith(rgba(a), rgba(b), (x, y) => {
-    const [p, q] = [oklab(x), oklab(y)]
+    const [p, q] = [lab3(x), lab3(y)]
     return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
   })
 
@@ -244,8 +296,109 @@ export const wash = (
   const keeps = (list: ReadonlyArray<string>, bg: string, min: number) =>
     Array.every(list, (fg) => Option.exists(ratio(fg, bg), Number.isGreaterThanOrEqualTo(min)))
   for (let k = Math.round(cap * 100); k > 0; k--) {
-    const bg = mix(color, under, k / 100)
+    const bg = laid(color, under, k / 100)
     if (keeps(lines, bg, 3) && keeps(words, bg, 4.5)) return bg
   }
   return canvas
 }
+
+/** A colour in OKLab: lightness 0 to 1, the green–red and blue–yellow axes, and alpha 0 to 1. */
+export type Oklab = readonly [L: number, a: number, b: number, alpha: number]
+
+/**
+ * How two colours blend (`mix`): in premultiplied OKLab (the default, the space `mixMany` blends any number in), or
+ * in OKLCH along the `shorter` (default) or `longer` hue arc; and the gamut the result is mapped into, sRGB
+ * (`#rrggbb`, or `rgba()` when not opaque) unless `"p3"` (`color(display-p3 …)`).
+ */
+export interface MixOptions {
+  readonly space?: "oklab" | "oklch" | undefined
+  readonly hue?: "shorter" | "longer" | undefined
+  readonly gamut?: "srgb" | "p3" | undefined
+}
+
+const fixed = (v: number, digits: number): string => globalThis.Number(v.toFixed(digits)).toString()
+
+/** A blended colour written in a gamut: mapped into it as CSS Color 4 maps colours, then as CSS. */
+const written = (c: Perceptual.Weighted, gamut: Perceptual.Gamut): string => {
+  const [r, g, b] = Perceptual.mapToGamut(c.lab, gamut)
+  if (gamut === "p3") {
+    const body = `${fixed(r, 4)} ${fixed(g, 4)} ${fixed(b, 4)}`
+    return c.alpha >= 0.9995 ? `color(display-p3 ${body})` : `color(display-p3 ${body} / ${fixed(c.alpha, 3)})`
+  }
+  if (c.alpha >= 0.9995) return hex(r * 255, g * 255, b * 255)
+  return `rgba(${Math.round(toByte(r))}, ${Math.round(toByte(g))}, ${Math.round(toByte(b))}, ${fixed(c.alpha, 3)})`
+}
+
+/** A colour as OKLab with its alpha (each channel read from 0 to 255, alpha from 0 to 1). */
+export const oklab = (c: Rgba): Oklab => {
+  const [L, a, b] = Perceptual.labOfEncoded([c[0] / 255, c[1] / 255, c[2] / 255], "srgb")
+  return [L, a, b, c[3]]
+}
+
+/**
+ * An OKLab colour as CSS, mapped into sRGB as CSS Color 4 maps it (its chroma reduced until it shows): `#rrggbb`
+ * when opaque (alpha 1 unless given), `rgba()` otherwise; `#000000` when an input is not finite.
+ */
+export const fromOklab = (L: number, a: number, b: number, alpha = 1): string =>
+  written({
+    lab: [L, a, b],
+    alpha: Number.clamp(globalThis.Number.isFinite(alpha) ? alpha : 1, { minimum: 0, maximum: 1 })
+  }, "srgb")
+
+/**
+ * The blend of any number of colours, each by its weight (scaled to sum to one), in premultiplied OKLab, mapped into
+ * the gamut (sRGB unless given). Two colours blend exactly as `mix` blends them in OKLab, so a blend stays continuous
+ * as a third weight leaves zero. None when a colour does not read, the counts differ, or the weights do not sum above
+ * zero.
+ */
+export const mixMany = (
+  colors: Array.NonEmptyReadonlyArray<string>,
+  weights: ReadonlyArray<number>,
+  options?: { readonly gamut?: "srgb" | "p3" | undefined }
+): Option.Option<string> =>
+  Option.flatMap(
+    Option.all(Array.map(colors, labOf)),
+    (read) =>
+      Option.map(Option.fromNullishOr(Perceptual.blend(read, weights)), (c) => written(c, options?.gamut ?? "srgb"))
+  )
+
+/**
+ * Two colours blended at `t` (0 is `from`, 1 is `to`): in premultiplied OKLab unless `space` is `"oklch"`, mapped into
+ * the gamut (sRGB unless given). Subject first, or piped from `from`. None when either does not read.
+ */
+export const mix: {
+  (to: string, t: number, options?: MixOptions): (from: string) => Option.Option<string>
+  (from: string, to: string, t: number, options?: MixOptions): Option.Option<string>
+} = /*#__PURE__*/ dual(
+  (args) => Predicate.isString(args[1]),
+  (from: string, to: string, t: number, options?: MixOptions): Option.Option<string> =>
+    options?.space === "oklch"
+      ? Option.zipWith(
+        labOf(from),
+        labOf(to),
+        (p, q) => written(Perceptual.blendLch(p, q, t, options.hue ?? "shorter"), options.gamut ?? "srgb")
+      )
+      : mixMany([from, to], [1 - t, t], { gamut: options?.gamut })
+)
+
+/**
+ * A colour mapped into a gamut (sRGB unless `"p3"`) as CSS Color 4 maps it: inside it, as it is; otherwise its OKLCH
+ * chroma reduced by binary search until clipping it moves it less than a just-noticeable difference (ΔE_OK 0.02).
+ * None when it does not read.
+ */
+export const toGamut = (color: string, gamut: "srgb" | "p3" = "srgb"): Option.Option<string> =>
+  Option.map(labOf(color), (c) => written(c, gamut))
+
+/**
+ * How far a colour sits outside a gamut: the most any of its channels there passes 0 or 1 (0 inside, negative when
+ * every channel is clear of the edges). None when it does not read. What `toGamut` gives is inside.
+ */
+export const outsideOf = (color: string, gamut: "srgb" | "p3" = "srgb"): Option.Option<number> =>
+  Option.map(
+    labOf(color),
+    (c) => Array.reduce(Perceptual.encodedOfLab(c.lab, gamut), -1, (most, v) => Number.max(most, Number.max(-v, v - 1)))
+  )
+
+/** A colour this module reads as OKLab with its alpha, nothing clipped (unlike `oklab` of `rgba`); none when not. */
+export const toOklab = (color: string): Option.Option<Oklab> =>
+  Option.map(labOf(color), ({ alpha, lab }): Oklab => [lab[0], lab[1], lab[2], alpha])

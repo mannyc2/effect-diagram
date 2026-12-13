@@ -43,6 +43,11 @@
       "types": "./dist/Svg.d.ts",
       "default": "./dist/Svg.js"
     },
+    "./Video": {
+      "@effect-diagram/source": "./src/Video.ts",
+      "types": "./dist/Video.d.ts",
+      "default": "./dist/Video.js"
+    },
     "./internal/*": null
   },
   "files": [

@@ -90,7 +90,10 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
     /^(Scene\.ts|Look\.ts|Color\.ts|Viewport\.ts|Camera\.ts|Units\.ts|Solver\.ts|Visual\.ts|internal\/visual\/[^/]+|internal\/scene\/(scene|sceneTypes|outline|hit|spatial|trace|lint|space|image|defs|place|color|camera)\.ts|internal\/look\/[^/]+)$/
   ],
   ["layout", /^(Layout\.ts|Track\.ts|Elk\.ts|internal\/layout\/.+)$/],
-  ["render", /^(Svg\.ts|Png\.ts|Frames\.ts|Assets\.ts|internal\/scene\/(svg|svgDefs)\.ts|internal\/render\/[^/]+)$/],
+  [
+    "render",
+    /^(Svg\.ts|Png\.ts|Frames\.ts|Assets\.ts|Video\.ts|internal\/scene\/(svg|svgDefs)\.ts|internal\/render\/[^/]+)$/
+  ],
   [
     "motion",
     /^((Motion|Script|Move|Manner|Mix|Pose|Stage|Host|Film|View|ScriptTesting|HostTesting)\.ts|internal\/motion\/[^/]+)$/

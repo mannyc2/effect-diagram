@@ -59,6 +59,15 @@ export interface Fresh {
   readonly svg: string
   readonly width: number
   readonly height: number
+  /** The pictures its marks name, by the scene's addresses: read off its marks, never off its SVG. */
+  readonly hrefs: ReadonlyArray<string>
+}
+
+/** The addresses a scene's pictures are named by, once each, read off its marks. */
+export const hrefsOf = (scene: Scene.Scene): ReadonlyArray<string> => {
+  const out = new Set<string>()
+  for (const m of scene.marks) if (m._tag === "Image") out.add(m.href)
+  return [...out]
 }
 
 /** A frame as planned: its scene with each layer pasted, the sprites it pastes, those first drawn for it, and those no frame pastes again. */
@@ -490,7 +499,13 @@ export const planner = (options: {
       fit: { ...l.content.fit, scale: 1 }
     }
     const sprite: Sprite = { address: layerAt(made++), map: l.map, rect, last: clock }
-    frame.fresh.push({ address: sprite.address, svg: options.write(content), width: rect.width, height: rect.height })
+    frame.fresh.push({
+      address: sprite.address,
+      svg: options.write(content),
+      width: rect.width,
+      height: rect.height,
+      hrefs: hrefsOf(content)
+    })
     const list = sprites.get(l.key)
     if (list === undefined) sprites.set(l.key, [sprite])
     else list.push(sprite)

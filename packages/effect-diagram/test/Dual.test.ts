@@ -167,9 +167,9 @@ describe("dual", () => {
       expect(pipe(mark, Svg.describeMark(scene.palette))).toStrictEqual(Svg.describeMark(mark, scene.palette))
       const defs: Scene.Defs = { effects: { lift: { _tag: "Shadow", dx: 0, dy: 2, blur: 4, color: "#000" } } }
       const lifted: Scene.Mark = { ...mark, paint: { ...mark.paint, effect: "lift" } }
-      const filter = Svg.markFilter(lifted, defs)
+      const filter = Option.getOrUndefined(Svg.markFilter(lifted, defs))
       expect(filter?.tag).toBe("filter")
-      expect(pipe(lifted, Svg.markFilter(defs))).toStrictEqual(filter)
+      expect(pipe(lifted, Svg.markFilter(defs))).toStrictEqual(Option.some(filter))
       const group = { _tag: "Group", id: "g", effect: "lift", children: [lifted] } as const
       expect(pipe(group, Svg.groupFilter(defs))).toStrictEqual(Svg.groupFilter(group, defs))
       const paint = (c: Svg.DefColour) => ` ${c.property}="${c.value}"`

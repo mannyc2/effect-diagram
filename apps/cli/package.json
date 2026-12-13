@@ -25,7 +25,8 @@
   },
   "files": [
     "bin/effect-diagram.ts",
-    "src/host.ts"
+    "src/host.ts",
+    "src/video.ts"
   ],
   "publishConfig": {
     "access": "public",

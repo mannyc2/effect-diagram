@@ -110,7 +110,7 @@ const linkedMark = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string,
   const own = styled && m.clip !== undefined ? { ...m, transform: undefined } : m
   const node = markOf(h, p, own, face, o.live?.marking).attr("data-state", state)
   const drawn = (styled ? styledOf(h, p, m, node) : undefined) ?? node
-  const href = m.link === undefined ? undefined : Svg.safeHref(m.link)
+  const href = m.link === undefined ? undefined : Option.getOrUndefined(Svg.safeHref(m.link))
   return href === undefined
     ? drawn.key(m.id)
     : h.a.key(m.id).attrs({ href: Svg.safeText(href), rel: "noopener" }).children(drawn)
@@ -147,7 +147,7 @@ const nodesOf = <Msg>(
           "clip-path": n.clip === undefined ? undefined : `url(#${defineIn(p, Svg.clipNode(n.clip))})`
         }).children(nodesOf(h, p, n.children, face, o, seen))
         if (n.effect === undefined && n.blend === undefined) return inner.key(key)
-        return (wrapIn(h, p, inner, Svg.groupFilter(n, p.defs), n.blend) ?? inner).key(key)
+        return (wrapIn(h, p, inner, Option.getOrUndefined(Svg.groupFilter(n, p.defs)), n.blend) ?? inner).key(key)
       }
       case "Layer":
         return h.g.key(run(`ed-layer:${n.id}`)).attrs({ "data-layer": Svg.safeText(n.id) })

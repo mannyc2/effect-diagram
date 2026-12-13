@@ -14,6 +14,7 @@
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Cli from "@effect-diagram/cli/Cli"
 import * as Png from "@effect-diagram/render/Png"
+import type * as Video from "@effect-diagram/render/Video"
 import * as Text from "@effect-diagram/text/Text"
 import * as Types from "@effect-diagram/types/Types"
 import * as BunServices from "@effect/platform-bun/BunServices"
@@ -30,19 +31,21 @@ import * as Option from "effect/Option"
 import * as References from "effect/References"
 import * as Runtime from "effect/Runtime"
 import * as String from "effect/String"
+import { layerFfmpeg } from "./video.ts"
 
 /**
- * What the command runs on: the verbs' services, a rasterizer, the platform's, the import, the output, and logs on
- * stderr.
+ * What the command runs on: the verbs' services, a rasterizer, a video encoder (ffmpeg on PATH, `layerFfmpeg`), the
+ * platform's, the import, the output, and logs on stderr.
  */
 export const layer: Layer.Layer<
-  Cli.CliRequirements | Png.Rasterizer | BunServices.BunServices,
+  Cli.CliRequirements | Png.Rasterizer | Video.Encoder | BunServices.BunServices,
   Png.PngError
 > = /*#__PURE__*/ Layer
   .mergeAll(
     /*#__PURE__*/ Agent.refs(),
     /*#__PURE__*/ Text.layerTables.pipe(/*#__PURE__*/ Layer.provideMerge(Text.layerFontsBuiltin)),
     Png.layerWasm,
+    layerFfmpeg,
     Types.layer,
     /*#__PURE__*/ Layer.succeed(Cli.ConfigImport, (url: string) => import(url)),
     /*#__PURE__*/ Layer.succeed(Logger.LogToStderr, true),
@@ -106,7 +109,7 @@ export const devtoolsUrl = (flag: Option.Option<string | undefined>, read: Knobs
 export const layerWith = (
   flag: Option.Option<string | undefined>
 ): Layer.Layer<
-  Cli.CliRequirements | Png.Rasterizer | BunServices.BunServices,
+  Cli.CliRequirements | Png.Rasterizer | Video.Encoder | BunServices.BunServices,
   Png.PngError | Config.ConfigError
 > =>
   Layer.unwrap(

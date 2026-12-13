@@ -104,3 +104,10 @@ export * as LayerTransparencyLaws from "./layerTransparency.ts"
  * request to exactly one solver (`routeTotalLaw`).
  */
 export * as SolverLaws from "./solverLaws.ts"
+
+/**
+ * `RenderLaws`: what PNG and video output promise (literal PNG writing, fixed strokes in PNG, one read per frame,
+ * frames drawn into the buffers they gave back, a cut stream closing its session, layer reuse drawing the same pixels,
+ * and one read per picture), each under the program's rasterizer.
+ */
+export * as RenderLaws from "./renderLaws.ts"

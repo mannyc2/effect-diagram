@@ -54,6 +54,7 @@ import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import { dual } from "effect/Function"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
@@ -70,7 +71,7 @@ import {
   quoted,
   safeCssValue,
   safeFontSrc,
-  safeHref,
+  safeHref as safeHrefOf,
   xml,
   xmlAttr
 } from "./internal/scene/svg.ts"
@@ -87,7 +88,7 @@ import {
 } from "./internal/scene/svgDefs.ts"
 import type { DefColour, DefNode, Noise } from "./internal/scene/svgDefs.ts"
 
-export { containerRules, cssVariable, fontStack, num, safeCssValue, safeHref, safeText } from "./internal/scene/svg.ts"
+export { containerRules, cssVariable, fontStack, num, safeCssValue, safeText } from "./internal/scene/svg.ts"
 export type { DescribedMark } from "./internal/scene/svg.ts"
 export { clipNode, fillNode, styledMark } from "./internal/scene/svgDefs.ts"
 export type { DefColour, DefNode } from "./internal/scene/svgDefs.ts"
@@ -458,7 +459,7 @@ const wrapped = (w: Writer, inner: string, filter: DefNode | undefined, blend: S
     }>${inner}</g>`
 
 const linked = (w: Writer, m: Scene.Mark, fam: string): string => {
-  const href = m.link === undefined ? undefined : safeHref(m.link)
+  const href = m.link === undefined ? undefined : safeHrefOf(m.link)
   const drawn = styledMark(m) ? styledElement(w, m, fam) : element(w, m, fam)
   return href === undefined ? drawn : `<a href="${xmlAttr(href)}" rel="noopener">${drawn}</a>`
 }
@@ -660,13 +661,17 @@ export const describeMark: {
 
 /**
  * The filter a mark's effects make (those `defs` defines), on the mark's box and line, as `write` defines it; none
- * when the mark takes none or they draw nothing. Plain.
+ * when the mark takes none or they draw nothing (`Option.none`). Plain.
  * @stability unstable
  */
 export const markFilter: {
-  (defs: Scene.Defs | undefined): (mark: Scene.Mark) => DefNode | undefined
-  (mark: Scene.Mark, defs: Scene.Defs | undefined): DefNode | undefined
-} = /*#__PURE__*/ dual(2, markFilterWith)
+  (defs: Scene.Defs | undefined): (mark: Scene.Mark) => Option.Option<DefNode>
+  (mark: Scene.Mark, defs: Scene.Defs | undefined): Option.Option<DefNode>
+} = /*#__PURE__*/ dual(
+  2,
+  (mark: Scene.Mark, defs: Scene.Defs | undefined): Option.Option<DefNode> =>
+    Option.fromUndefinedOr(markFilterWith(mark, defs))
+)
 
 /**
  * The filter a group's effects make (those `defs` defines), on all its run draws at once in the space that holds it,
@@ -674,9 +679,22 @@ export const markFilter: {
  * @stability unstable
  */
 export const groupFilter: {
-  (defs: Scene.Defs | undefined): (group: Extract<Scene.Nested, { readonly _tag: "Group" }>) => DefNode | undefined
-  (group: Extract<Scene.Nested, { readonly _tag: "Group" }>, defs: Scene.Defs | undefined): DefNode | undefined
-} = /*#__PURE__*/ dual(2, groupFilterWith)
+  (
+    defs: Scene.Defs | undefined
+  ): (group: Extract<Scene.Nested, { readonly _tag: "Group" }>) => Option.Option<DefNode>
+  (group: Extract<Scene.Nested, { readonly _tag: "Group" }>, defs: Scene.Defs | undefined): Option.Option<DefNode>
+} = /*#__PURE__*/ dual(
+  2,
+  (group: Extract<Scene.Nested, { readonly _tag: "Group" }>, defs: Scene.Defs | undefined): Option.Option<DefNode> =>
+    Option.fromUndefinedOr(groupFilterWith(group, defs))
+)
+
+/**
+ * A link's address as the writer writes it, if it is http, https, mailto, tel or relative; none otherwise, and the
+ * mark is drawn unlinked. Controls are stripped, spaces kept. Plain.
+ * @stability unstable
+ */
+export const safeHref = (href: string): Option.Option<string> => Option.fromUndefinedOr(safeHrefOf(href))
 
 /**
  * A definition as text, as `write` writes it in its `<defs>` but for its id; `paint` writes each colour it paints as

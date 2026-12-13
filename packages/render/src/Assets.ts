@@ -2,8 +2,10 @@
  * Pictures for the writers that carry them. `Assets` turns an image's address (`Scene.Image`'s `href`) into its bytes
  * and media type, and reads a picture's own size from its header (`probe`): `layerFiles` reads under one folder
  * through `FileSystem` and `Path` (an `asset:` id names a file there), and `layerMemory` serves a map of addresses.
- * Each layer reads an address once and keeps what it read, so the frames of a video load a picture once. Raster data
- * URLs decode in place, with or without a service.
+ * Each layer reads an address once and keeps what it read, so the frames of a video load a picture once: a lookup is a
+ * `ResolveImage` request to the layer's `RequestResolver`, kept in a cache (`RequestResolver.asCache`), so lookups
+ * asked at once are one read and a later one is none; a failed read is tried again. Raster data URLs decode in place,
+ * with or without a service.
  *
  * Writers read the service where the program has one (`Effect.serviceOption`) and need it nowhere else:
  * `Svg.writeSelfContained` inlines pictures as data URLs, and `Png` hands the rasterizer their bytes beside the SVG,
@@ -12,15 +14,31 @@
  * @stability unstable
  * @since 1.0.0
  */
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Option from "effect/Option"
+import { mimeOf as mimeOfBytes, sizeOf as sizeOfBytes } from "./internal/render/assets.ts"
+import type { Mime } from "./internal/render/assets.ts"
+
 export { layerFiles } from "./internal/render/assetFiles.ts"
 export {
   AssetError,
   Assets,
   findAll,
   layerMemory,
-  mimeOf,
   pictures,
   resolveAll,
-  sizeOf
+  ResolveImage
 } from "./internal/render/assets.ts"
-export type { Found, Mime, Resolved, Size } from "./internal/render/assets.ts"
+export type { Found, Mime, Resolved } from "./internal/render/assets.ts"
+
+/**
+ * A picture's kind from its signature (PNG, JPEG, WebP, GIF, AVIF); none for anything else, SVG included.
+ * @stability unstable
+ */
+export const mimeOf = (bytes: Uint8Array): Option.Option<Mime> => Option.fromUndefinedOr(mimeOfBytes(bytes))
+
+/**
+ * A picture's own size in pixels, from its header; none when the header does not read.
+ * @stability unstable
+ */
+export const sizeOf = (bytes: Uint8Array): Option.Option<Scene.Size> => Option.fromUndefinedOr(sizeOfBytes(bytes))

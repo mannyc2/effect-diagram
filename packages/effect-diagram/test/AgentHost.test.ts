@@ -119,7 +119,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(noPng)))("Agent without a rasterize
       // Png.write itself fails with a PngError that says what to provide.
       expect(yield* Effect.flip(Png.write(Scene.empty(10, 10)))).toMatchObject({
         _tag: "PngError",
-        reason: "no rasterizer: provide Png.layerWasm or Png.layerNative for PNGs"
+        reason: "no rasterizer: provide Png.layerWasm, Png.layerNative or Png.layerAuto for PNGs"
       })
     }))
 

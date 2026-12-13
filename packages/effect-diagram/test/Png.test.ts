@@ -169,7 +169,11 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
 
   it.effect("lays the drawing on the look's canvas, per scheme, and refuses a colour that leaves its attribute", () =>
     Effect.gen(function*() {
-      const canvas = (svg: string) => /^<svg[^>]*><rect width="100%" height="100%" fill="([^"]*)"\/>/.exec(svg)?.[1]
+      // The writer's own backing, once: nothing injects a second.
+      const canvas = (svg: string) => {
+        const all = [...String.matchAll(svg, /<rect width="100%" height="100%" fill="([^"]*)"\/>/g)]
+        return all.length === 1 ? all[0]?.[1] : undefined
+      }
       expect(canvas(yield* handed("light"))).toBe(Look.standard.light.canvas)
       const dark = Look.standard.dark ?? Look.standard.light
       expect(canvas(yield* handed("dark", Look.standard))).toBe(dark.canvas)

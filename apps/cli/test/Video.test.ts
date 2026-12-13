@@ -1,0 +1,70 @@
+/** The host's `Video.Encoder`: ffmpeg on PATH writes a video from frames and gives each frame back once written. */
+import * as BunChildProcessSpawner from "@effect/platform-bun/BunChildProcessSpawner"
+import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
+import * as BunPath from "@effect/platform-bun/BunPath"
+import { expect, layer } from "@effect/vitest"
+import type * as Frames from "effect-diagram/Frames"
+import * as Video from "effect-diagram/Video"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Stream from "effect/Stream"
+import { layerFfmpeg } from "../src/video.ts"
+
+const platform = BunChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(BunFileSystem.layer, BunPath.layer)))
+/** Whether ffmpeg runs here: the tests that need it pass without a word where it does not. */
+const hasFfmpeg = Effect.gen(function*() {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const child = yield* spawner.spawn(ChildProcess.make("ffmpeg", ["-version"], { stdout: "ignore", stderr: "ignore" }))
+  return (yield* child.exitCode) === 0
+}).pipe(Effect.scoped, Effect.orElseSucceed(() => false))
+
+/** `n` frames of `w` by `h` solid colour, counting the frames given back. */
+const frames = (n: number, w: number, h: number, released: { count: number }) =>
+  Stream.range(0, n - 1).pipe(Stream.map((i): Frames.Frame => ({
+    index: i,
+    timeMs: (i * 1000) / 30,
+    width: w,
+    height: h,
+    data: new Uint8Array(w * h * 4).fill(i * 20),
+    repeat: false,
+    release: Effect.sync(() => {
+      released.count++
+    })
+  })))
+
+layer(Layer.provideMerge(layerFfmpeg, platform))("Video.layerFfmpeg", (it) => {
+  it.effect("writes the frames as a video and gives every frame back", () =>
+    Effect.gen(function*() {
+      if (!(yield* hasFfmpeg)) return
+      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-video-" })
+      for (const format of ["mp4", "webm", "mov"] as const) {
+        const released = { count: 0 }
+        const out = path.join(dir, `a.${format}`)
+        const report = yield* frames(12, 64, 48, released).pipe(
+          Video.encode({ format, fps: [30000, 1001], width: 64, height: 48, out })
+        )
+        expect([report.out, report.frames, released.count]).toEqual([out, 12, 12])
+        expect(report.bytes).toBeGreaterThan(0)
+        expect(report.durationMs).toBeCloseTo((12 * 1000 * 1001) / 30000, 6)
+      }
+    }).pipe(Effect.scoped))
+
+  it.effect("refuses frames of another size, naming the frame", () =>
+    Effect.gen(function*() {
+      if (!(yield* hasFfmpeg)) return
+      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-video-" })
+      const err = yield* Effect.flip(
+        frames(3, 64, 48, { count: 0 }).pipe(
+          Video.encode({ format: "mp4", fps: 30, width: 32, height: 48, out: path.join(dir, "b.mp4") })
+        )
+      )
+      expect(err._tag).toBe("VideoError")
+      expect(err._tag === "VideoError" ? err.reason : "").toContain("frame 0")
+    }).pipe(Effect.scoped))
+})

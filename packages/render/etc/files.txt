@@ -8,10 +8,16 @@ dist/Png.d.ts
 dist/Png.js
 dist/Svg.d.ts
 dist/Svg.js
+dist/Video.d.ts
+dist/Video.js
 dist/internal/render/assetFiles.d.ts
 dist/internal/render/assetFiles.js
 dist/internal/render/assets.d.ts
 dist/internal/render/assets.js
+dist/internal/render/bake.d.ts
+dist/internal/render/bake.js
+dist/internal/render/faces.d.ts
+dist/internal/render/faces.js
 dist/internal/render/layers.d.ts
 dist/internal/render/layers.js
 dist/internal/render/png.d.ts

@@ -8,6 +8,7 @@ import * as Svg from "@effect-diagram/render/Svg"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
@@ -174,5 +175,5 @@ export const styledOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, el: View
     transform: m.transform && matrix(m.transform),
     "clip-path": `url(#${defineIn(p, Svg.clipNode(m.clip))})`
   }).children(el)
-  return wrapIn(h, p, clipped ?? el, Svg.markFilter(m, p.defs), m.paint?.blend) ?? clipped
+  return wrapIn(h, p, clipped ?? el, Option.getOrUndefined(Svg.markFilter(m, p.defs)), m.paint?.blend) ?? clipped
 }

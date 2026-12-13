@@ -16,6 +16,8 @@ import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
+import * as Request from "effect/Request"
+import * as RequestResolver from "effect/RequestResolver"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -36,10 +38,7 @@ export interface Resolved {
 }
 
 /** A picture's own size, in pixels. */
-export interface Size {
-  readonly width: number
-  readonly height: number
-}
+type Size = Scene.Size
 
 /** Pictures by address: their bytes, and their size from their header. */
 export class Assets extends /*#__PURE__*/ Context.Service<Assets, {
@@ -164,15 +163,32 @@ const KEPT = 256
 /** Without a service: raster data URLs decode, and nothing else resolves. */
 const alone = /*#__PURE__*/ resolveWith((href) => Effect.fail(refuse(href, "no Assets service resolves it")))
 
-/** The service over `load`: each address read once, what reads kept, what fails tried again next time. */
+/**
+ * A picture asked for by its address: the request `Assets.resolve` makes of a layer's resolver. Equal requests (the
+ * same address) are one: asked together in a batch or again in a later frame, the layer reads the address once.
+ */
+export class ResolveImage extends /*#__PURE__*/ Request.TaggedClass("ResolveImage")<
+  { readonly href: string },
+  Resolved,
+  AssetError
+> {}
+
+/**
+ * The service over `load`: each address read once through a `RequestResolver` whose requests are kept in a cache
+ * (`RequestResolver.asCache`), so lookups asked at once are one read and a later frame's lookup is none; what reads is
+ * kept, and what fails is tried again next time (a failure is kept for no time, which `withCache` cannot say).
+ */
 export const make = (load: (href: string) => Effect.Effect<Uint8Array, AssetError>) =>
   Effect.map(
-    Cache.makeWith(resolveWith(load), {
-      capacity: KEPT,
-      timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)
-    }),
+    RequestResolver.asCache(
+      RequestResolver.fromEffect((entry: Request.Entry<ResolveImage>) => resolveWith(load)(entry.request.href)),
+      {
+        capacity: KEPT,
+        timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)
+      }
+    ),
     (cache) => {
-      const resolve = (href: string) => Cache.get(cache, href)
+      const resolve = (href: string) => Cache.get(cache, new ResolveImage({ href }))
       return Assets.of({
         resolve,
         probe: (href) =>

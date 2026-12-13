@@ -1,7 +1,8 @@
 /**
  * A worker of `Png.layerWasmPool`. `run` answers its pool: one `Setup` (resvg's compiled WASM, the fonts, the
  * pictures, the scale and the format), then a frame per `Render` with any pictures that frame alone draws, its bytes
- * handed back without a copy. The pool starts a worker from a one-line module that imports this one and calls `run`,
+ * handed back without a copy: into the buffer the pool handed over with it when there is one (the pool's buffers go
+ * back and forth, so the frames of a video reuse them). The pool starts a worker from a one-line module that imports this one and calls `run`,
  * so importing it does nothing. Plain: a worker carries no Effect runtime.
  */
 import { drawFrame, FACE } from "./resvg.ts"
@@ -22,6 +23,8 @@ export type Request =
     readonly svg: string
     /** Pictures for this frame alone, beside the setup's. */
     readonly images?: ReadonlyArray<readonly [string, Uint8Array]> | undefined
+    /** A buffer handed over for the frame's raw pixels, when it is exactly their size: filled and handed back. */
+    readonly target?: Uint8Array | undefined
   }
 
 /** What a worker answers: it is set up, a frame, or why it failed. */
@@ -37,7 +40,9 @@ const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : Strin
 
 /** Answers the pool until it is terminated. */
 export const run = (): void => {
-  let draw: ((svg: string, extra: ReadonlyMap<string, Uint8Array> | undefined) => Frame) | undefined
+  let draw:
+    | ((svg: string, extra: ReadonlyMap<string, Uint8Array> | undefined, target: Uint8Array | undefined) => Frame)
+    | undefined
   const reply = (r: Reply, transfer: Array<Transferable> = []): void => self.postMessage(r, transfer)
   const setUp = (m: Extract<Request, { readonly _tag: "Setup" }>) =>
     import("@resvg/resvg-wasm").then((resvg) =>
@@ -50,7 +55,7 @@ export const run = (): void => {
           monospaceFamily: FACE
         }
         const parse = (svg: string): Tree => new resvg.Resvg(svg, { fitTo: { mode: "zoom", value: m.scale }, font })
-        draw = (svg, extra) => drawFrame(parse, setup, svg, extra)
+        draw = (svg, extra, target) => drawFrame(parse, setup, svg, extra, target)
         reply({ _tag: "Ready" })
       })
     ).catch((e: unknown) => reply({ _tag: "Failed", reason: reasonOf(e) }))
@@ -59,7 +64,7 @@ export const run = (): void => {
     if (m._tag === "Setup") return void setUp(m)
     if (draw === undefined) return reply({ _tag: "Failed", reason: "the worker was asked to draw before its setup" })
     try {
-      const frame = draw(m.svg, m.images === undefined ? undefined : new Map(m.images))
+      const frame = draw(m.svg, m.images === undefined ? undefined : new Map(m.images), m.target)
       reply({ _tag: "Done", ...frame }, frame.data.buffer instanceof ArrayBuffer ? [frame.data.buffer] : [])
     } catch (e) {
       reply({ _tag: "Failed", reason: reasonOf(e) })

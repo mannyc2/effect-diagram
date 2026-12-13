@@ -163,12 +163,24 @@ const rowsOf = (G: G, A: Axis, labels: ReadonlyMap<number, K.Measured>, h: numbe
 }
 
 /** The times the scheduled tasks span, a day at least, and whether any is scheduled (else today, for a day). */
-const domainOf = (p: Plan): readonly [number, number, boolean] => {
+const tasksSpan = (p: Plan): readonly [number, number, boolean] => {
   const times = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.start, t.end]))
   const dated = times.length > 0
   const d0 = dated ? Number.ReducerMin.combineAll(times) : p.today
   const hi = dated ? Number.ReducerMax.combineAll(times) : d0
   return [d0, hi <= d0 ? d0 + Time.DAY : hi, dated]
+}
+
+/** The time axis's ends: the tasks' span, widened to the model's `domain` where it has one (a shared scale's). */
+const domainOf = (p: Plan, domain: Gantt["domain"]): readonly [number, number, boolean] => {
+  const [d0, d1, dated] = tasksSpan(p)
+  return domain === undefined ? [d0, d1, dated] : [Math.min(d0, domain[0]), Math.max(d1, domain[1]), true]
+}
+
+/** The times a gantt's tasks span, as its time axis shows them before any shared scale: what siblings share. */
+export const timeSpan = (model: Gantt): readonly [number, number] => {
+  const [d0, d1] = tasksSpan(plan(model))
+  return [d0, d1]
 }
 
 /** `tickInterval`'s ticks over the times, weeks starting on `weekday`; undefined for none, or too many (reported). */
@@ -195,7 +207,7 @@ const intervalOf = (G: G, d0: number, end: number): ReadonlyArray<number> | unde
 /** The time axis: the scale over every scheduled task, and its ticks (`tickInterval`'s, thinned, else round steps). */
 const axisOf = (G: G): Axis => {
   const { model, p, margin, W, problems } = G
-  const [d0, end, dated] = domainOf(p)
+  const [d0, end, dated] = domainOf(p, model.domain)
   const fmt = String.hasNonWhitespace(model.axisFormat ?? "") ? Time.format(model.axisFormat ?? "") : Time.multiFormat
   const wide = (text: string) => G.context.measure({ text, font: G.fonts.axis }).width
   const inset = Math.ceil(Math.max(wide(fmt(d0)), wide(fmt(end))) / 2)

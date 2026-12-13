@@ -6,12 +6,14 @@
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
+import * as Ordered from "@effect-diagram/doc/Order"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { Kanban as Type } from "./index.ts"
 import type { Card, Kanban } from "./model.ts"
+import { placesIn } from "./places.ts"
 
 const NODE = /^([^\s[\](){}@"]*)\s*(?:[[({]+\s*("[^"]*"|[^\])}]*?)\s*[\])}]+)?\s*(?:@\{([\s\S]*)\})?$/
 const META = /(\w+)\s*:\s*('(?:[^']|'')*'|"[^"]*"|[^,}]*)/g
@@ -38,7 +40,7 @@ const node = /*#__PURE__*/ R.stmt<Kanban>((m, raw, cx) => {
     Array.map([...String.matchAll(data ?? "", META)], ([, k = "", x = ""]) => [k, unq(x)])
   )
   for (const k of Record.keys(meta)) {
-    if (!/^(ticket|assigned|priority|label)$/.test(k)) R.lossy(cx, `${k} is not kept`)
+    if (!/^(ticket|assigned|priority|label|order)$/.test(k)) R.lossy(cx, `${k} is not kept`)
   }
   const name = meta["label"] ?? (words === undefined ? id : unq(words))
   const level = cx.state["level"] ?? cx.span.column
@@ -58,10 +60,13 @@ const node = /*#__PURE__*/ R.stmt<Kanban>((m, raw, cx) => {
     name,
     column: column.id
   }
+  const key = meta["order"]
+  if (key !== undefined && !Ordered.isOrderKey(key)) R.lossy(cx, `order ${key} is no order key; it is not kept`)
   const more = Record.fromEntries(
     Array.flatMap(["ticket", "assigned", "priority"], (k) => (meta[k] ? [[k, meta[k]]] : []))
   )
-  return { ...m, cards: [...m.cards, { ...card, ...more }] }
+  const order = Ordered.isOrderKey(key) ? { order: key } : {}
+  return { ...m, cards: [...m.cards, { ...card, ...more, ...order }] }
 })
 
 export const grammar: Grammar.Grammar<Kanban> = /*#__PURE__*/ Grammar.make<Kanban>({
@@ -80,10 +85,10 @@ export const grammar: Grammar.Grammar<Kanban> = /*#__PURE__*/ Grammar.make<Kanba
     const quote = (t: string) => `'${String.replace(t, /'/g, "''")}'`
     w.block("kanban", () => {
       for (const col of m.columns) {
-        const cards = Array.filter(m.cards, (c) => c.column === col.id)
+        const cards = Array.flatMap(placesIn(m.cards, col.id), (i) => Array.fromNullishOr(m.cards[i]))
         const emitCard = (c: Card) => {
           const meta = Array.flatMap(
-            ["ticket", "assigned", "priority"] as const,
+            ["ticket", "assigned", "priority", "order"] as const,
             (k) => c[k] === undefined ? [] : [`${k}: ${quote(c[k])}`]
           )
           w.line(`${c.id ?? ""}${words(c.name)}${meta.length === 0 ? "" : `@{ ${Array.join(meta, ", ")} }`}`)

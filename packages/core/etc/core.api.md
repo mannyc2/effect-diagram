@@ -129,6 +129,12 @@ const boundaries: <M>(draw: (model: M, settings: Layout.Settings, width: number 
 type Box = readonly [x: number, y: number, w: number, h: number];
 
 // @public
+type Boxes_2 = Compose.Boxes;
+
+// @public
+const boxesOf: (solved: Track.Solved, ox: number, oy: number, itemOf?: (part: string) => string) => Compose.Boxes;
+
+// @public
 const boxOf: (solved: Track.Solved, ox: number, oy: number) => (id: string) => Box;
 
 // @public
@@ -254,6 +260,9 @@ interface Codec<M> {
 const colourOf: (kind: "bar" | "line", st: Look.Style, own?: string, fallback?: string) => string;
 
 // @public
+const compose_2: typeof Compose.compose;
+
+// @public
 const counted: (n: number, one: string, many: string) => string;
 
 // @public
@@ -361,6 +370,17 @@ const direction: <S>(set: (s: S, d: Layout.Direction, cx: Grammar.Context<S>) =>
 
 // @public
 const DIRECTIONS: Readonly<Record<string, Layout.Direction>>;
+
+// @public
+type Domain = readonly [number, number];
+
+// @public
+interface Domains {
+    // (undocumented)
+    readonly x?: Domain | undefined;
+    // (undocumented)
+    readonly y?: Domain | undefined;
+}
 
 // @public
 const dragTarget: {
@@ -512,6 +532,8 @@ const finish: (o: {
     readonly width: number;
     readonly height: number;
     readonly marks: ReadonlyArray<Scene.Mark>;
+    readonly env: Pick<Diagram_4.DrawEnv, "look" | "measure">;
+    readonly boxes?: Compose.Boxes | undefined;
     readonly title: string | undefined;
     readonly description: string;
     readonly layout: ReadonlyArray<Problem.Problem>;
@@ -521,11 +543,9 @@ const finish: (o: {
 }) => Scene.Scene;
 
 // @public
-const finish_2: (type: string, ctx: {
-    readonly width?: number | undefined;
-}, size: readonly [number, number], marks: ReadonlyArray<Scene.Mark>, model: {
+const finish_2: (type: string, ctx: Pick<Diagram_4.DrawEnv, "width" | "look" | "measure">, size: readonly [number, number], marks: ReadonlyArray<Scene.Mark>, model: {
     readonly title?: string | undefined;
-}, description: string, problems: ReadonlyArray<Problem.Problem>) => Scene.Scene;
+}, description: string, problems: ReadonlyArray<Problem.Problem>, boxes?: Compose.Boxes) => Scene.Scene;
 
 declare namespace Fit {
     export {
@@ -872,6 +892,12 @@ declare namespace kit_Chart {
         legendFlow,
         legend,
         finish,
+        Domain,
+        Resolve,
+        Domains,
+        resolveDomains,
+        Settled,
+        settleAxis,
         cssColor,
         colourOf,
         SLICES,
@@ -1108,6 +1134,9 @@ declare namespace kit_Order {
         namer,
         solve,
         finish_2 as finish,
+        boxesOf,
+        compose_2 as compose,
+        Boxes_2 as Boxes,
         runs,
         unused,
         scene
@@ -1780,6 +1809,18 @@ const rect_2: (id: string, role: Role, part: Part_2, input: Box, paint?: Paint, 
 const register: (types: ReadonlyArray<Served>) => Layer.Layer<never>;
 
 // @public
+interface Resolve {
+    // (undocumented)
+    readonly scale?: {
+        readonly x?: "shared" | "independent" | undefined;
+        readonly y?: "shared" | "independent" | undefined;
+    } | undefined;
+}
+
+// @public
+const resolveDomains: (siblings: ReadonlyArray<Domains>, resolve?: Resolve) => ReadonlyArray<Domains>;
+
+// @public
 const responsive: {
     <M>(model: M, options: DrawOptions & {
         readonly min: number;
@@ -1966,7 +2007,7 @@ const salvage: {
 };
 
 // @public
-const scene: (type: string, input: readonly [number, number], marks: ReadonlyArray<Scene.Mark>, more: {
+const scene: (type: string, input: readonly [number, number], drawn: ReadonlyArray<Scene.Mark>, more: {
     readonly title?: string | undefined;
     readonly description: string;
     readonly given: number | undefined;
@@ -1974,6 +2015,8 @@ const scene: (type: string, input: readonly [number, number], marks: ReadonlyArr
     readonly problems: ReadonlyArray<Problem.Problem>;
     readonly palette?: Readonly<Record<string, Scene.Swatch>>;
     readonly points?: Readonly<Record<string, Scene.Point>>;
+    readonly env: Pick<Diagram_4.DrawEnv, "look" | "measure">;
+    readonly boxes?: Compose.Boxes | undefined;
 }) => Scene.Scene;
 
 // @public
@@ -2006,6 +2049,21 @@ interface SelectOptions<A> {
 
 // @public
 type Served = Any | AnyCodec;
+
+// @public
+const settleAxis: <T>(o: {
+    readonly room: number;
+    readonly ticks: (room: number) => T;
+    readonly roomFor: (ticks: T) => number;
+    readonly passes?: number | undefined;
+}) => Settled<T>;
+
+// @public
+interface Settled<T> {
+    readonly passes: number;
+    readonly room: number;
+    readonly ticks: T;
+}
 
 // @public
 const sizeRule: (r: Rules, target: string, why: string, allow?: (k: string) => boolean) => {

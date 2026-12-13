@@ -390,6 +390,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     true
   )
   return Kernel.done(Chart.finish({
+    env: context,
     type: "pie",
     width: Math.max(placed.width, head === undefined ? 0 : head.box.width + 2 * margin),
     height: placed.bottom + margin,

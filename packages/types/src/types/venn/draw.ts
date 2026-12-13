@@ -448,6 +448,7 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     return by === undefined ? [k] : [Scene.move(k, { x: by[0], y: by[1] })]
   })
   return Kernel.done(Chart.finish({
+    env: context,
     type: "venn",
     width: inner + 2 * margin,
     height: maxY - minY + head + 2 * margin,

@@ -11,6 +11,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
+import * as Compose from "./compose.ts"
 import { flowWrap, type Rect } from "./dodge.ts"
 import * as D from "./draw.ts"
 
@@ -265,12 +266,19 @@ export const legend = (
   return { marks, height: flow.height }
 }
 
-/** The scene a chart returns: rule problems on `layout`, what the drawing moved on `fit`; fitting fills the rest. */
+/**
+ * The scene a chart returns: rule problems on `layout`, what the drawing moved on `fit`; fitting fills the rest. Its
+ * marks compile through the public `Visual` (kit `compose`), each part a node at its box (`boxes`, a plot's frame).
+ */
 export const finish = (o: {
   readonly type: string
   readonly width: number
   readonly height: number
   readonly marks: ReadonlyArray<Scene.Mark>
+  /** The look and measure the marks compile through `Visual` with: the drawing's. */
+  readonly env: Pick<Diagram.DrawEnv, "look" | "measure">
+  /** The boxes a layout placed parts in; a part without one sits at its own marks' bounds. */
+  readonly boxes?: Compose.Boxes | undefined
   readonly title: string | undefined
   readonly description: string
   readonly layout: ReadonlyArray<Problem.Problem>
@@ -282,7 +290,7 @@ export const finish = (o: {
   return {
     ...base,
     type: o.type,
-    marks: o.marks,
+    marks: Compose.compose(o.type, o.marks, o.env, o.boxes),
     title: o.title ?? "",
     description: o.description,
     engine: o.type,
@@ -291,4 +299,82 @@ export const finish = (o: {
     palette: o.palette ?? base.palette,
     fit: { ...base.fit, problems: o.problems }
   }
+}
+
+/** The least and the most a scale shows. */
+export type Domain = readonly [number, number]
+
+/**
+ * How sibling charts share their scales, as Vega-Lite's `resolve`: per axis, one domain over every sibling
+ * (`"shared"`, the default here, since asking is asking to line them up) or each its own (`"independent"`).
+ */
+export interface Resolve {
+  readonly scale?: {
+    readonly x?: "shared" | "independent" | undefined
+    readonly y?: "shared" | "independent" | undefined
+  } | undefined
+}
+
+/** A chart's domains: the axes it has a domain on. */
+export interface Domains {
+  readonly x?: Domain | undefined
+  readonly y?: Domain | undefined
+}
+
+const union = (ds: ReadonlyArray<Domain | undefined>): Domain | undefined => {
+  const all = Array.flatMap(ds, (d) => (d === undefined ? [] : [d]))
+  return all.length === 0
+    ? undefined
+    : [
+      Number.ReducerMin.combineAll(Array.map(all, (d) => d[0])),
+      Number.ReducerMax.combineAll(Array.map(all, (d) => d[1]))
+    ]
+}
+
+/**
+ * Siblings' domains as `resolve` asks: on a shared axis every sibling with a domain there gets the union of them
+ * all; on an independent one each keeps its own. A sibling with no domain on an axis gets none there either.
+ */
+export const resolveDomains = (
+  siblings: ReadonlyArray<Domains>,
+  resolve?: Resolve
+): ReadonlyArray<Domains> => {
+  const shared = (axis: "x" | "y") => (resolve?.scale?.[axis] ?? "shared") === "shared"
+  const [x, y] = [union(Array.map(siblings, (s) => s.x)), union(Array.map(siblings, (s) => s.y))]
+  return Array.map(siblings, (s) => ({
+    x: s.x === undefined ? undefined : shared("x") ? x : s.x,
+    y: s.y === undefined ? undefined : shared("y") ? y : s.y
+  }))
+}
+
+/** An axis and its plot settled together: what `settleAxis` gives. */
+export interface Settled<T> {
+  /** The plot's room along the axis, as the last ticks leave it. */
+  readonly room: number
+  /** The last ticks made. */
+  readonly ticks: T
+  /** How many times the ticks were made: 1 when the first room held. */
+  readonly passes: number
+}
+
+/**
+ * An axis and its plot settled together, a bounded fixpoint: ticks for a first room, the axis as wide as their
+ * widest label, the plot's room what that axis leaves (`roomFor`), then ticks again for that room, at most `passes`
+ * times (default 2), stopping as soon as the room holds. Ticks depend on the room and the room on the ticks' labels,
+ * so a single pass can leave ticks made for a plot the axis then narrowed or stretched.
+ */
+export const settleAxis = <T>(o: {
+  readonly room: number
+  readonly ticks: (room: number) => T
+  readonly roomFor: (ticks: T) => number
+  readonly passes?: number | undefined
+}): Settled<T> => {
+  const most = Math.max(1, o.passes ?? 2)
+  let [room, ticks, passes] = [o.room, o.ticks(o.room), 1]
+  let next = o.roomFor(ticks)
+  while (Math.abs(next - room) >= 0.01 && passes < most) {
+    ;[room, ticks, passes] = [next, o.ticks(next), passes + 1]
+    next = o.roomFor(ticks)
+  }
+  return { room: next, ticks, passes }
 }

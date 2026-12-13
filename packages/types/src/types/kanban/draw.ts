@@ -32,6 +32,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type { Card, Kanban } from "./model.ts"
+import { placesIn } from "./places.ts"
 
 const metaOf = (c: Card) =>
   Array.filter([c.ticket, c.assigned, c.priority], (t): t is string => t !== undefined && t !== "")
@@ -128,9 +129,9 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     const head = heads[j]
     if (head !== undefined) marks.push(K.text(lineOf(c.id), lineOf(c.id), "label", head, [x + px, y + py]))
     let cy = stacked ? y + hh : at(`${lineOf(c.id)}/cards`)[1] + 2 * grid
-    for (const [i, d] of cards.entries()) {
-      const s = shown[i]
-      if (d.column !== c.id || s === undefined) continue
+    for (const i of placesIn(cards, c.id)) {
+      const [d, s] = [cards[i], shown[i]]
+      if (d === undefined || s === undefined) continue
       marks.push(...cardMarks(m, [`cards/${keys[i]}`, d, s], [x, cy, colW], [grid, px, py]))
       cy += s.height + 2 * grid
     }
@@ -138,7 +139,9 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const width = Math.max(solve.solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin
   const [desc, all] = [model.description ?? describe(model), [...solve.problems, ...problems]]
   const size = [width, bottom + 2 * grid + margin] as const
-  return Kernel.done(K.finish("kanban", context, size, [...behind, ...marks], model, desc, all))
+  return Kernel.done(
+    K.finish("kanban", context, size, [...behind, ...marks], model, desc, all, K.boxesOf(solve.solved, margin, top))
+  )
 }
 
 /** Alt text: the title, the counts, the columns with how many cards each. */

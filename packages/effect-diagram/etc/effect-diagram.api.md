@@ -961,6 +961,12 @@ interface BoxConstraints {
 }
 
 // @public
+type Boxes_2 = Compose.Boxes;
+
+// @public
+const boxesOf: (solved: Tracks.Solved, ox: number, oy: number, itemOf?: (part: string) => string) => Compose.Boxes;
+
+// @public
 const boxOf: (solved: Tracks.Solved, ox: number, oy: number) => (id: string) => Box_8;
 
 // @public
@@ -1287,6 +1293,7 @@ const Card: Schema.Struct<{
     ticket: Schema.optionalKey<Schema.String>;
     assigned: Schema.optionalKey<Schema.String>;
     priority: Schema.optionalKey<Schema.Literals<readonly ["Very High", "High", "Medium", "Low", "Very Low"]>>;
+    order: Schema.optionalKey<Schema.brand<Schema.String, "OrderKey">>;
 }>;
 
 // @public (undocumented)
@@ -2106,6 +2113,9 @@ const compose: {
     (outer: Camera_3, inner: Camera_3): Camera_3;
     (outer: Placement, inner: Placement): Placement;
 };
+
+// @public
+const compose_3: typeof Compose.compose;
 
 // @public
 type Composite = "replace" | "add" | "accumulate";
@@ -3072,6 +3082,17 @@ const Domain: Schema.Struct<{
     id: Schema.String;
     name: Schema.Literals<readonly ["complex", "complicated", "clear", "chaotic", "confusion"]>;
 }>;
+
+// @public
+type Domain_2 = readonly [number, number];
+
+// @public
+interface Domains {
+    // (undocumented)
+    readonly x?: Domain_2 | undefined;
+    // (undocumented)
+    readonly y?: Domain_2 | undefined;
+}
 
 // @public
 const done_2: <Out>(value: Out) => Plain_2.Run<Out>;
@@ -5453,6 +5474,8 @@ const finish: (o: {
     readonly width: number;
     readonly height: number;
     readonly marks: ReadonlyArray<Scene_4.Mark>;
+    readonly env: Pick<Diagram_2.DrawEnv, "look" | "measure">;
+    readonly boxes?: Compose.Boxes | undefined;
     readonly title: string | undefined;
     readonly description: string;
     readonly layout: ReadonlyArray<Problem_2.Problem>;
@@ -5462,11 +5485,9 @@ const finish: (o: {
 }) => Scene_4.Scene;
 
 // @public
-const finish_2: (type: string, ctx: {
-    readonly width?: number | undefined;
-}, size: readonly [number, number], marks: ReadonlyArray<Scene_4.Mark>, model: {
+const finish_2: (type: string, ctx: Pick<Diagram_2.DrawEnv, "width" | "look" | "measure">, size: readonly [number, number], marks: ReadonlyArray<Scene_4.Mark>, model: {
     readonly title?: string | undefined;
-}, description: string, problems: ReadonlyArray<Problem_2.Problem>) => Scene_4.Scene;
+}, description: string, problems: ReadonlyArray<Problem_2.Problem>, boxes?: Compose.Boxes) => Scene_4.Scene;
 
 declare namespace Fit {
     export {
@@ -7418,6 +7439,12 @@ declare namespace kit_Chart {
         legendFlow,
         legend,
         finish,
+        Domain_2 as Domain,
+        Resolve,
+        Domains,
+        resolveDomains,
+        Settled,
+        settleAxis,
         cssColor,
         colourOf,
         SLICES,
@@ -7654,6 +7681,9 @@ declare namespace kit_Order {
         namer,
         solve_6 as solve,
         finish_2 as finish,
+        boxesOf,
+        compose_3 as compose,
+        Boxes_2 as Boxes,
         runs,
         unused,
         scene
@@ -9485,6 +9515,12 @@ interface Move_2<S, R = never> extends Pipeable.Pipeable {
     readonly layers: ReadonlyArray<Layer_2<S, R>>;
 }
 
+// @public
+const move_2: {
+    (card: number, to: MoveTo): (model: Kanban) => Kanban;
+    (model: Kanban, card: number, to: MoveTo): Kanban;
+};
+
 // @public (undocumented)
 const Move_3: Schema.Struct<{
     from: Schema.String;
@@ -9569,6 +9605,14 @@ const MovesResult: Schema.Struct<{
 
 // @public (undocumented)
 type MovesResult = typeof MovesResult.Type;
+
+// @public
+interface MoveTo {
+    // (undocumented)
+    readonly column: string;
+    // (undocumented)
+    readonly index: number;
+}
 
 // @public
 interface Moving<M, F, R> {
@@ -10846,6 +10890,9 @@ interface PlaceOptions {
     readonly opacity?: number | undefined;
     readonly transform?: Matrix | undefined;
 }
+
+// @public
+const placesIn: (cards: ReadonlyArray<Card>, column: string) => ReadonlyArray<number>;
 
 // @public
 const plainFront: (m: Titled, extra?: Record<string, unknown>) => Record<string, unknown>;
@@ -12180,10 +12227,28 @@ const RequirementDiagram_2: Diagram_2.Diagram<RequirementDiagram, unknown>;
 type Requirements = Refs_2 | Text_3.TextMetrics | Text_3.Fonts;
 
 // @public
+interface Resolve {
+    // (undocumented)
+    readonly scale?: {
+        readonly x?: "shared" | "independent" | undefined;
+        readonly y?: "shared" | "independent" | undefined;
+    } | undefined;
+}
+
+// @public
 const resolve: <M, E>(diagram: Part_2.Cataloged<M, E>) => (model: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
 
 // @public
 const resolve_3: typeof Poses.resolve;
+
+// @public
+const resolve_4: (charts: ReadonlyArray<Gantt>, options?: Chart.Resolve) => ReadonlyArray<Gantt>;
+
+// @public
+const resolve_5: (timelines: ReadonlyArray<Timeline_2>, options?: Chart.Resolve) => ReadonlyArray<Timeline_2>;
+
+// @public
+const resolve_6: (charts: ReadonlyArray<XyChart>, options?: Chart.Resolve) => ReadonlyArray<XyChart>;
 
 // @public
 const resolveAll: (hrefs: ReadonlyArray<string>) => Effect.Effect<ReadonlyMap<string, Resolved_2>>;
@@ -12202,6 +12267,9 @@ interface Resolved_2 {
     // (undocumented)
     readonly mime: Mime;
 }
+
+// @public
+const resolveDomains: (siblings: ReadonlyArray<Domains>, resolve?: Resolve) => ReadonlyArray<Domains>;
 
 // @public
 class ResolveImage extends /*#__PURE__*/ ResolveImage_base<{
@@ -12778,7 +12846,7 @@ declare namespace Scene {
 }
 
 // @public
-const scene: (type: string, input: readonly [number, number], marks: ReadonlyArray<Scene_4.Mark>, more: {
+const scene: (type: string, input: readonly [number, number], drawn: ReadonlyArray<Scene_4.Mark>, more: {
     readonly title?: string | undefined;
     readonly description: string;
     readonly given: number | undefined;
@@ -12786,6 +12854,8 @@ const scene: (type: string, input: readonly [number, number], marks: ReadonlyArr
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     readonly palette?: Readonly<Record<string, Scene_4.Swatch>>;
     readonly points?: Readonly<Record<string, Scene_4.Point>>;
+    readonly env: Pick<Diagram_2.DrawEnv, "look" | "measure">;
+    readonly boxes?: Compose.Boxes | undefined;
 }) => Scene_4.Scene;
 
 // @public
@@ -13237,6 +13307,21 @@ interface Settings {
 
 // @public (undocumented)
 const Settings: Schema.Codec<Settings, Settings>;
+
+// @public
+const settleAxis: <T>(o: {
+    readonly room: number;
+    readonly ticks: (room: number) => T;
+    readonly roomFor: (ticks: T) => number;
+    readonly passes?: number | undefined;
+}) => Settled<T>;
+
+// @public
+interface Settled<T> {
+    readonly passes: number;
+    readonly room: number;
+    readonly ticks: T;
+}
 
 // @public (undocumented)
 const Severity: Schema.Literals<readonly ["error", "warning", "info"]>;
@@ -15044,6 +15129,9 @@ const times: {
 };
 
 // @public
+const timeSpan: (model: Gantt) => readonly [number, number];
+
+// @public
 const tint: {
     (css: string): (look: Look_3) => {
         readonly swatch: Scene_2.Swatch;
@@ -15835,9 +15923,11 @@ declare namespace types_flowchart_model {
 
 declare namespace types_gantt {
     export {
+        timeSpan,
         Gantt as Model_,
         plan_5 as plan,
         Gantt_2 as Gantt,
+        resolve_4 as resolve,
         Duration_3 as Duration,
         Section,
         Task,
@@ -15848,6 +15938,7 @@ declare namespace types_gantt {
 
 declare namespace types_gantt_draw {
     export {
+        timeSpan,
         drawing_10 as drawing,
         describe_10 as describe,
         forms_10 as forms,
@@ -16017,7 +16108,10 @@ declare namespace types_journey_model {
 declare namespace types_kanban {
     export {
         Kanban as Model_,
+        placesIn,
         Kanban_2 as Kanban,
+        MoveTo,
+        move_2 as move,
         Column,
         Card,
         Model_15 as Model
@@ -16487,6 +16581,7 @@ declare namespace types_timeline {
     export {
         Timeline_2 as Model_,
         Timeline_3 as Timeline,
+        resolve_5 as resolve,
         Section_3 as Section,
         Period,
         Model_27 as Model
@@ -16713,6 +16808,7 @@ declare namespace types_xychart {
     export {
         XyChart as Model_,
         XyChart_2 as XyChart,
+        resolve_6 as resolve,
         Axis_3 as Axis,
         Series,
         Row,

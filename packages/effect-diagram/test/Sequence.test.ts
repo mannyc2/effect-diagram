@@ -31,6 +31,38 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
 
   it.effect("the corpus law holds on Mermaid's 38 examples", () => laws.verifyCorpusEffect(docs, "sequence", 38))
 
+  it.effect("gives each message's words room between its two lifelines: the columns' gaps are a longest path", () =>
+    Effect.gen(function*() {
+      // Wide, at its own width: every message from i to j is an item spanning lines i..j, so the gaps between them
+      // sum to at least its words' width (Track.solve, a longest path over the lines).
+      let checked = 0
+      for (const [i, text] of docs.entries()) {
+        const { scene } = yield* draw(read(text))
+        const lines = Array.flatMap(
+          scene.marks,
+          (m) =>
+            m._tag === "Path" && m.role === "lane" && m.part !== undefined && String.endsWith(m.id, ".line")
+              ? [m.outline.contours[0]?.points[0] ?? 0]
+              : []
+        )
+        const nearest = (x: number) =>
+          Array.reduce(lines, lines[0] ?? 0, (b, l) => (Math.abs(l - x) < Math.abs(b - x) ? l : b))
+        for (const m of scene.marks) {
+          if (m._tag !== "Text" || m.role !== "label" || m.part === undefined || !String.startsWith(m.part, "steps/")) {
+            continue
+          }
+          const edge = mark(scene, m.part)
+          const pts = edge?._tag === "Path" ? edge.outline.contours[0]?.points ?? [] : []
+          const [a, b] = [nearest(pts[0] ?? 0), nearest(pts.at(-2) ?? 0)]
+          if (a === b) continue
+          const words = Number.ReducerMax.combineAll(m.widths ?? [0])
+          expect(Math.abs(b - a) + 0.5, `#${i} ${m.id}`).toBeGreaterThanOrEqual(words)
+          checked++
+        }
+      }
+      expect(checked).toBeGreaterThan(40)
+    }))
+
   it.effect("draws every example at 390, 768 and 1440 with no error, inside the room, no text under 12 px", () =>
     Effect.gen(function*() {
       for (const [i, text] of docs.entries()) {

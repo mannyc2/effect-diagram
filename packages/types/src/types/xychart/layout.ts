@@ -234,6 +234,17 @@ const aspectHeight = (p: Prep, plotH: number, plotW: number): number => {
     : plotH
 }
 
+/**
+ * The plot's height for a value axis ending at `x0`, as `plotEnd` and `aspectHeight` give it, without reporting a rule
+ * they cannot meet: what the axis settles with, before the one placement that reports.
+ */
+const heightFor = (p: Prep, plotH: number, x0: number, x1: number): number => {
+  const plotSize = p.plotSize
+  if (plotSize?.aspect === undefined || plotSize.height !== undefined) return plotH
+  const end = plotSize.width !== undefined && plotSize.width <= x1 - x0 ? x0 + plotSize.width : x1
+  return (end - x0) / Number.clamp(plotSize.aspect, { minimum: 0.1, maximum: 10 })
+}
+
 /** Where each category's band starts: one step apart after the leading padding, with the gap rules' extra room. */
 const startsOf = (extra: ReadonlyArray<number>, n: number, first: number, step: number): Array<number> => {
   const startOf: Array<number> = []
@@ -313,10 +324,22 @@ const upright = (p: Prep, out: Lists): Frame => {
   top += p.valueTitle?.height ?? 0
   top += p.gapRule("legend", "plot") ?? 3 * g
   const natH = plotHeight(p, top)
-  const probe = Scale.make({ kind: "linear", domain: [p.lo, p.hi], range: [natH, 0], nice: p.nice })
-  const tk = Scale.ticks(probe, { room: natH, width: () => m.type.caption.line + g, format: p.tick })
+  const ticksFor = (room: number) => {
+    const probe = Scale.make({ kind: "linear", domain: [p.lo, p.hi], range: [room, 0], nice: p.nice })
+    return { probe, tk: Scale.ticks(probe, { room, width: () => m.type.caption.line + g, format: p.tick }) }
+  }
+  const axisEnd = (tk: Scale.Ticked) =>
+    margin + Math.max(0, Number.ReducerMax.combineAll(Array.map(tk.ticks, (t) => p.tickW(t.label)))) + 2 * g
+  // The value axis and the plot settle together: ticks for the plot's height, the axis as wide as their labels, the
+  // plot's height from the width that leaves (an aspect rule's), then ticks again for that height, twice at most.
+  const settled = Chart.settleAxis({
+    room: natH,
+    ticks: ticksFor,
+    roomFor: ({ tk }) => heightFor(p, natH, axisEnd(tk), margin + inner)
+  })
+  const { probe, tk } = settled.ticks
   p.problems.push(...Array.map(tk.problems, (q) => ({ ...q, at: "/y" })))
-  const x0 = margin + Math.max(0, Number.ReducerMax.combineAll(Array.map(tk.ticks, (t) => p.tickW(t.label)))) + 2 * g
+  const x0 = axisEnd(tk)
   const x1 = plotEnd(p, x0, margin + inner)
   const plotH = aspectHeight(p, natH, x1 - x0)
   const plotTop = top

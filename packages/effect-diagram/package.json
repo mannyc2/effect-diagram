@@ -90,11 +90,6 @@
       "types": "./dist/Fit.d.ts",
       "default": "./dist/Fit.js"
     },
-    "./Frame": {
-      "@effect-diagram/source": "./src/Frame.ts",
-      "types": "./dist/Frame.d.ts",
-      "default": "./dist/Frame.js"
-    },
     "./Frames": {
       "@effect-diagram/source": "./src/Frames.ts",
       "types": "./dist/Frames.d.ts",
@@ -244,6 +239,11 @@
       "@effect-diagram/source": "./src/Units.ts",
       "types": "./dist/Units.d.ts",
       "default": "./dist/Units.js"
+    },
+    "./Viewport": {
+      "@effect-diagram/source": "./src/Viewport.ts",
+      "types": "./dist/Viewport.d.ts",
+      "default": "./dist/Viewport.js"
     },
     "./View": {
       "@effect-diagram/source": "./src/View.ts",

@@ -4,7 +4,7 @@
  * shows from and to; and the steps that name a preset, a target or a word nothing has. Pure.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Frame from "@effect-diagram/scene/Frame"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -162,7 +162,7 @@ export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): Re
   const inside = insideOf(timeline)
   const fps = fpsOf(options.fps)
   const frame = timeline.frame ?? inside.options.frame
-  const safeArea = options.safeArea ?? (frame === undefined ? undefined : Frame.safeBox(frame))
+  const safeArea = options.safeArea ?? (frame === undefined ? undefined : Viewport.safeBox(frame))
   const lint: Scene.LintOptions = { minText: options.minText, safeArea }
   const reveal = inside.options.reveal
   const fallback = typeof reveal === "string" && presetOf(reveal, inside.options.presets) === undefined

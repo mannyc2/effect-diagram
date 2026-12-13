@@ -4,7 +4,7 @@
 // (`Motion.audit`). `raise` runs every built-in case and keeps the problem with its code, fix and all; the types'
 // own cases are in check-every-type-code.ts, and `raiseTypeCodes` runs those.
 import * as Diagram from "effect-diagram/Diagram"
-import * as Frame from "effect-diagram/Frame"
+import * as Viewport from "effect-diagram/Viewport"
 import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Motion from "effect-diagram/Motion"
@@ -240,7 +240,7 @@ export const cases: ReadonlyArray<Case> = [
     model: "a label in a reel's top 220 px, linted",
     raise: () =>
       Scene.lint(drawn("flowchart TB\n  a[Title]", 1080).scene, {
-        safeArea: Frame.safeBox({ ...Frame.reel, safe: { top: 220, bottom: 420 } })
+        safeArea: Viewport.safeBox(Viewport.vertical({ safe: { top: 220, bottom: 420 } }))
       })
   },
   {

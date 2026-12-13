@@ -3,7 +3,7 @@
  * into a frame's safe box (the whole scene, without one), its zoom kept within limits, turned about the frame's
  * middle. One map for the scene (`scene.camera`), never one per mark: a group pinned to the viewport stays put. Pure.
  */
-import * as Frame from "@effect-diagram/scene/Frame"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Number from "effect/Number"
 import { lerp } from "./curve.ts"
@@ -37,7 +37,7 @@ const after = (c: Matrix, t: Matrix): Matrix => [
  * A scene held to a frame: the frame's size, the scene scaled by the frame's fit (whole inside it, filling it, or as
  * it is) and centred, through its camera. `home` is where the scene's own box lands.
  */
-export const framed = (scene: Scene.Scene, frame: Frame.Frame): { readonly scene: Scene.Scene; readonly home: Box } => {
+export const framed = (scene: Scene.Scene, frame: Viewport.Viewport): { readonly scene: Scene.Scene; readonly home: Box } => {
   const [sx, sy] = [frame.width / scene.width, frame.height / scene.height]
   const raw = frame.fit === "none" ? 1 : frame.fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy)
   const k = globalThis.Number.isFinite(raw) && raw > 0 ? raw : 1
@@ -49,8 +49,8 @@ export const framed = (scene: Scene.Scene, frame: Frame.Frame): { readonly scene
 }
 
 /** Where a camera frames into: the frame's safe box; none without a frame, for the whole scene. */
-export const intoOf = (frame: Frame.Frame | undefined): Box | undefined =>
-  frame === undefined ? undefined : Frame.safeBox(frame)
+export const intoOf = (frame: Viewport.Viewport | undefined): Box | undefined =>
+  frame === undefined ? undefined : Viewport.safeBox(frame)
 
 /** How large a box `w` by `h`, turned by cosine `c` and sine `s`, fits `iw` by `ih`: turned, in the box around it. */
 const fitOf = (w: number, h: number, c: number, s: number, iw: number, ih: number): number =>

@@ -18,9 +18,9 @@ bun add @effect-diagram/scene@beta effect
 ## Entries
 
 - `@effect-diagram/scene/Color`
-- `@effect-diagram/scene/Frame`
 - `@effect-diagram/scene/Look`
 - `@effect-diagram/scene/Scene`
+- `@effect-diagram/scene/Viewport`
 
 Every module is free of side effects (`sideEffects: false`); `internal/` is not exported.
 

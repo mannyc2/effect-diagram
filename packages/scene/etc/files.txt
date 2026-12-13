@@ -2,14 +2,14 @@ LICENSE
 README.md
 dist/Color.d.ts
 dist/Color.js
-dist/Frame.d.ts
-dist/Frame.js
 dist/Look.d.ts
 dist/Look.js
 dist/Scene.d.ts
 dist/Scene.js
 dist/Units.d.ts
 dist/Units.js
+dist/Viewport.d.ts
+dist/Viewport.js
 dist/internal/look/audit.d.ts
 dist/internal/look/audit.js
 dist/internal/look/derive.d.ts

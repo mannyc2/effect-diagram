@@ -1,6 +1,6 @@
 /** Groups, poses and the camera: where marks are drawn, what queries see, what writers nest and what the lint says. */
 import { describe, expect, it } from "@effect/vitest"
-import * as Frame from "effect-diagram/Frame"
+import * as Viewport from "effect-diagram/Viewport"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
@@ -257,7 +257,7 @@ describe("Scene.lint of groups and frames", () => {
     })
     expect(Scene.lint(small)[0]?.message).toBe("t is 7.0 px, under 11")
     expect(codes(make([text("t", 20, 40)]), { minText: 28 })).toEqual(["small-text"])
-    const safeArea = Frame.safeBox({ width: 300, height: 200, safe: { top: 50 } })
+    const safeArea = Viewport.safeBox({ width: 300, height: 200, safe: { top: 50 } })
     expect(codes(make([text("t", 20, 30)]), { safeArea })).toEqual(["outside-safe-area"])
     expect(codes(make([text("t", 20, 80)]), { safeArea })).toEqual([])
   })
@@ -274,20 +274,29 @@ describe("Scene.lint of groups and frames", () => {
   })
 })
 
-describe("Frame", () => {
+describe("Viewport", () => {
   it("has the common sizes, and a safe box inside its margins", () => {
-    expect(Array.map([Frame.reel, Frame.video, Frame.square, Frame.og], (f) => [f.width, f.height])).toEqual([
+    const presets = [Viewport.vertical(), Viewport.landscape(), Viewport.square(), Viewport.slide(), Viewport.og()]
+    expect(Array.map(presets, (f) => [f.width, f.height])).toEqual([
       [1080, 1920],
       [1920, 1080],
       [1080, 1080],
+      [1600, 900],
       [1200, 630]
     ])
-    expect(Frame.safeBox({ ...Frame.reel, safe: { top: 220, bottom: 420 } })).toEqual({
-      x: 0,
-      y: 220,
-      width: 1080,
-      height: 1280
-    })
-    expect(Frame.safeBox(Frame.og)).toEqual({ x: 0, y: 0, width: 1200, height: 630 })
+    expect(Viewport.safeBox(Viewport.vertical())).toEqual({ x: 0, y: 220, width: 1080, height: 1280 })
+    expect(Viewport.safeBox(Viewport.og())).toEqual({ x: 0, y: 0, width: 1200, height: 630 })
+    expect(Viewport.safeBox(Viewport.vertical({ safe: {} }))).toEqual({ x: 0, y: 0, width: 1080, height: 1920 })
+  })
+
+  it("is branded, keeps its brand through a spread and the combinators, and sets what they name", () => {
+    const v = Viewport.withBackdrop(Viewport.withFit(Viewport.square(), "cover"), "transparent")
+    expect(Viewport.withFit("none")(v).fit).toBe("none")
+    expect(Viewport.isViewport(v)).toBe(true)
+    expect(Viewport.isViewport({ ...v })).toBe(true)
+    expect(Viewport.isViewport({ width: 1, height: 1 })).toBe(false)
+    expect([v.fit, v.backdrop]).toEqual(["cover", "transparent"])
+    expect(Viewport.withSafe(v, { top: 10 }).safe).toEqual({ top: 10 })
+    expect(Viewport.landscape({ width: 1280, height: 720 })).toMatchObject({ width: 1280, height: 720 })
   })
 })

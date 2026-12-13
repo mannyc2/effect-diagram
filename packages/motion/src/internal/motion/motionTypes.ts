@@ -1,6 +1,6 @@
 /** The motion types `Motion` shares with its implementation (`./*.ts` here); `Motion` re-exports them. */
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Frame from "@effect-diagram/scene/Frame"
+import type * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Effect from "effect/Effect"
@@ -190,7 +190,7 @@ export interface Timeline {
   readonly duration: number
   readonly steps: ReadonlyArray<Step>
   /** The fixed frame every scene takes, when the timeline was given one. */
-  readonly frame?: Frame.Frame | undefined
+  readonly frame?: Viewport.Viewport | undefined
   /** The scene at `time` in ms, with overlays drawn on top. Plain; seekable. */
   readonly at: (time: number) => Scene.Scene
 }
@@ -203,7 +203,7 @@ export interface TimelineOptions {
    * A fixed frame: every scene takes its size, a shown scene of another size takes it by the frame's fit, and a
    * camera frames what it names into the frame's safe box.
    */
-  readonly frame?: Frame.Frame | undefined
+  readonly frame?: Viewport.Viewport | undefined
   /** Presets by name, over the built-in ones. */
   readonly presets?: Readonly<Record<string, Look.PosePreset>> | undefined
   /** The preset a reveal or a hide takes when it names none: `draw` unless given (pass a look's `motion.reveal`). */

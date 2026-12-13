@@ -35,6 +35,7 @@ declare namespace Assets {
         isPublicAddress,
         layerHttp,
         HttpAssetsOptions,
+        WebAddress,
         AssetError,
         Assets_2 as Assets,
         findAll,
@@ -241,7 +242,7 @@ const groupFilter: {
 
 // @public
 interface HttpAssetsOptions {
-    readonly allow: (url: URL) => boolean;
+    readonly allow: (url: WebAddress) => boolean;
     readonly cacheCapacity?: number | undefined;
     readonly maxBytes?: number | undefined;
     readonly maxPixels?: number | undefined;
@@ -519,6 +520,26 @@ declare namespace Video {
 
 // @public
 class VideoError extends /*#__PURE__*/ VideoError_base {
+}
+
+// @public
+interface WebAddress {
+    // (undocumented)
+    readonly host: string;
+    // (undocumented)
+    readonly hostname: string;
+    // (undocumented)
+    readonly href: string;
+    // (undocumented)
+    readonly origin: string;
+    // (undocumented)
+    readonly pathname: string;
+    // (undocumented)
+    readonly port: string;
+    // (undocumented)
+    readonly protocol: string;
+    // (undocumented)
+    readonly search: string;
 }
 
 // @public

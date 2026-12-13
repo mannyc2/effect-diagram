@@ -423,6 +423,7 @@ declare namespace Assets {
         isPublicAddress,
         layerHttp,
         HttpAssetsOptions,
+        WebAddress,
         AssetError,
         Assets_2 as Assets,
         findAll,
@@ -6270,7 +6271,7 @@ const Hovered: Schema.Struct<{
 
 // @public
 interface HttpAssetsOptions {
-    readonly allow: (url: URL) => boolean;
+    readonly allow: (url: WebAddress) => boolean;
     readonly cacheCapacity?: number | undefined;
     readonly maxBytes?: number | undefined;
     readonly maxPixels?: number | undefined;
@@ -17268,6 +17269,26 @@ const wash: (color: Rgba, canvas: string, lines: ReadonlyArray<string>, words: R
 
 // @public
 const Way: Schema.Literals<readonly ["right", "left", "up", "down", "x", "y"]>;
+
+// @public
+interface WebAddress {
+    // (undocumented)
+    readonly host: string;
+    // (undocumented)
+    readonly hostname: string;
+    // (undocumented)
+    readonly href: string;
+    // (undocumented)
+    readonly origin: string;
+    // (undocumented)
+    readonly pathname: string;
+    // (undocumented)
+    readonly port: string;
+    // (undocumented)
+    readonly protocol: string;
+    // (undocumented)
+    readonly search: string;
+}
 
 // @public
 const wedge: (cx: number, cy: number, r: number, hole: number, from: number, to: number) => Scene_4.Outline;

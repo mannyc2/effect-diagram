@@ -24,7 +24,7 @@ import type { Mime } from "./internal/render/assets.ts"
 
 export { layerFiles } from "./internal/render/assetFiles.ts"
 export { isPublicAddress, layerHttp } from "./internal/render/assetHttp.ts"
-export type { HttpAssetsOptions } from "./internal/render/assetHttp.ts"
+export type { HttpAssetsOptions, WebAddress } from "./internal/render/assetHttp.ts"
 export {
   AssetError,
   Assets,

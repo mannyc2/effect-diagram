@@ -12,6 +12,8 @@ dist/testing/drag.d.ts
 dist/testing/drag.js
 dist/testing/drawLaws.d.ts
 dist/testing/drawLaws.js
+dist/testing/ecosystemLaws.d.ts
+dist/testing/ecosystemLaws.js
 dist/testing/edits.d.ts
 dist/testing/edits.js
 dist/testing/effectLaws.d.ts

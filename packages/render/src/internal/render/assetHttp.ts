@@ -41,12 +41,27 @@ import type { AssetError } from "./assets.ts"
 import { Assets, make, mimeOf, refuse, sizeOf } from "./assets.ts"
 
 /**
+ * A parsed web address as `allow` reads it: the parts of a `URL` it may decide on, written out so a program without
+ * the DOM's types can name it. A `URL` is one.
+ */
+export interface WebAddress {
+  readonly href: string
+  readonly origin: string
+  readonly protocol: string
+  readonly host: string
+  readonly hostname: string
+  readonly port: string
+  readonly pathname: string
+  readonly search: string
+}
+
+/**
  * What `Assets.layerHttp` may fetch, and how much: `allow` is required, every other field has a default.
  * @stability unstable
  */
 export interface HttpAssetsOptions {
   /** Which addresses may be fetched: asked of the first address and of every redirect. */
-  readonly allow: (url: URL) => boolean
+  readonly allow: (url: WebAddress) => boolean
   /** The most redirects followed (`5`; never more than `10`). */
   readonly maxRedirects?: number | undefined
   /** The most bytes a picture may have, counted as they stream in (`20 * 1024 * 1024`). */

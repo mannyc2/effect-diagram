@@ -1105,7 +1105,7 @@ declare namespace Camera_2 {
 
 // @public
 const camera_2: (target: "reset" | {
-    readonly focus?: Clips.Target | Scene_4.Box | "all" | undefined;
+    readonly focus?: Clips.Target | Scene_4.Box | undefined;
     readonly follow?: Clips.Target | undefined;
     readonly zoom?: number | undefined;
     readonly rotate?: number | undefined;
@@ -13089,7 +13089,7 @@ const Specification: Schema.Struct<{
 type Specification = typeof Specification.Type;
 
 // @public
-const SpecSchema: Codec<Specs.Spec, Specs.Spec, never, never>;
+const SpecSchema: Codec<Specs.Spec, unknown, never, never>;
 
 // @public
 const SpecTypeId: "~effect-diagram/Drag/Spec";

@@ -272,7 +272,7 @@ type Call = {
 
 // @public
 const camera_2: (target: "reset" | {
-    readonly focus?: Clips.Target | Scene.Box | "all" | undefined;
+    readonly focus?: Clips.Target | Scene.Box | undefined;
     readonly follow?: Clips.Target | undefined;
     readonly zoom?: number | undefined;
     readonly rotate?: number | undefined;
@@ -2293,7 +2293,7 @@ interface Spec {
 }
 
 // @public
-const SpecSchema: Codec<Specs.Spec, Specs.Spec, never, never>;
+const SpecSchema: Codec<Specs.Spec, unknown, never, never>;
 
 // @public
 const spotlight_2: (target: Clips.Target, options: {

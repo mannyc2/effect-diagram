@@ -42,6 +42,12 @@ dist/internal/motion/carry.d.ts
 dist/internal/motion/carry.js
 dist/internal/motion/clip.d.ts
 dist/internal/motion/clip.js
+dist/internal/motion/clipCore.d.ts
+dist/internal/motion/clipCore.js
+dist/internal/motion/clipSignal.d.ts
+dist/internal/motion/clipSignal.js
+dist/internal/motion/clipSteps.d.ts
+dist/internal/motion/clipSteps.js
 dist/internal/motion/codes.d.ts
 dist/internal/motion/codes.js
 dist/internal/motion/curve.d.ts

@@ -474,6 +474,15 @@ declare namespace SolverLaws {
 const stepSemigroupLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // @public
+const storyInheritanceLaw: <M, E>(diagram: Diagram.Diagram<M, E>, base: M, a: (model: M) => M, b: (model: M) => M, fresh: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+declare namespace StoryLaws {
+    export {
+        storyInheritanceLaw
+    }
+}
+
+// @public
 interface TestAgent {
     readonly look: Effect.Effect<{
         readonly ref: Agent.RefId;
@@ -520,6 +529,7 @@ declare namespace testing {
         SolverLaws,
         RenderLaws,
         DiagramLaws,
+        StoryLaws,
         EcosystemLaws
     }
 }

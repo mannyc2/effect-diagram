@@ -6,6 +6,8 @@ dist/Fit.d.ts
 dist/Fit.js
 dist/Mermaid.d.ts
 dist/Mermaid.js
+dist/Story.d.ts
+dist/Story.js
 dist/internal/formats/mermaid/meta.d.ts
 dist/internal/formats/mermaid/meta.js
 dist/internal/formats/mermaid/order.d.ts
@@ -66,6 +68,12 @@ dist/internal/run/prefix.d.ts
 dist/internal/run/prefix.js
 dist/internal/run/served.d.ts
 dist/internal/run/served.js
+dist/internal/run/story.d.ts
+dist/internal/run/story.js
+dist/internal/run/storySpec.d.ts
+dist/internal/run/storySpec.js
+dist/internal/run/storyTypes.d.ts
+dist/internal/run/storyTypes.js
 dist/internal/run/streams.d.ts
 dist/internal/run/streams.js
 dist/kit/Chart.d.ts

@@ -52,6 +52,8 @@ dist/testing/snapshot.d.ts
 dist/testing/snapshot.js
 dist/testing/solverLaws.d.ts
 dist/testing/solverLaws.js
+dist/testing/storyLaws.d.ts
+dist/testing/storyLaws.js
 dist/testing/text.d.ts
 dist/testing/text.js
 dist/testing/traceLaws.d.ts

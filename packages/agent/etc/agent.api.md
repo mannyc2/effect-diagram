@@ -55,6 +55,9 @@ declare namespace Agent {
         RefsOptions,
         Requirements,
         Verb,
+        animate,
+        AnimateParams,
+        AnimateResult,
         capabilities,
         describeCapabilities,
         Capabilities,
@@ -107,6 +110,164 @@ declare namespace AgUi {
         handler
     }
 }
+
+// @public
+const animate: (params: AnimateParams) => Effect.Effect<AnimateResult, never, Requirements>;
+
+// @public (undocumented)
+const AnimateParams: Schema.Struct<{
+    readonly diagram: Schema.Union<readonly [Schema.Struct<{
+        readonly type: Schema.String;
+        readonly model: Schema.Unknown;
+    }>, Schema.String, Schema.Struct<{
+        readonly ref: Schema.brand<Schema.String, "RefId">;
+    }>]>;
+    readonly story: Schema.optional<Schema.$Array<Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly model: Schema.Unknown;
+    }>, Schema.TaggedStruct<"Scenario", {
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>;
+    }>, Schema.TaggedStruct<"Step", {
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>;
+    }>]>>>;
+    readonly motion: Schema.optional<Schema.Unknown>;
+    readonly fps: Schema.optional<Schema.Finite>;
+    readonly minText: Schema.optional<Schema.Finite>;
+    readonly as: Schema.optional<Schema.Literals<readonly ["audit", "frames"]>>;
+    readonly scheme: Schema.optional<Schema.Literals<readonly ["light", "dark"]>>;
+}>;
+
+// @public (undocumented)
+type AnimateParams = typeof AnimateParams.Type;
+
+// @public (undocumented)
+const AnimateResult: Schema.Struct<{
+    readonly ok: Schema.Boolean;
+    readonly durationMs: Schema.Finite;
+    readonly labels: Schema.$Array<Schema.Struct<{
+        readonly name: Schema.String;
+        readonly atMs: Schema.Finite;
+    }>>;
+    readonly findings: Schema.$Array<Schema.Struct<{
+        readonly startMs: Schema.Finite;
+        readonly endMs: Schema.Finite;
+        readonly problem: Schema.Struct<{
+            readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+            readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+            readonly at: Schema.String;
+            readonly message: Schema.String;
+            readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+            readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+                readonly op: Schema.Literal<"add">;
+                readonly path: Schema.String;
+                readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                readonly description: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly op: Schema.Literal<"remove">;
+                readonly path: Schema.String;
+                readonly description: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly op: Schema.Literal<"replace">;
+                readonly path: Schema.String;
+                readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                readonly description: Schema.optionalKey<Schema.String>;
+            }>]>>>;
+            readonly span: Schema.optionalKey<Schema.Struct<{
+                readonly line: Schema.Int;
+                readonly column: Schema.Int;
+                readonly endLine: Schema.Int;
+                readonly endColumn: Schema.Int;
+            }>>;
+            readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+        }>;
+    }>>;
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly frames: Schema.optional<Schema.$Array<Schema.Struct<{
+        readonly atMs: Schema.Finite;
+        readonly svg: Schema.String;
+    }>>>;
+    readonly summary: Schema.String;
+    readonly ref: Schema.optional<Schema.brand<Schema.String, "RefId">>;
+}>;
+
+// @public (undocumented)
+type AnimateResult = typeof AnimateResult.Type;
 
 // @public
 interface Capabilities {
@@ -1744,13 +1905,157 @@ type Tools = {
     readonly cast: VerbTool<"cast", CastResult>;
     readonly film_plan: VerbTool<"film_plan", FilmPlanResult>;
     readonly film_sheet: VerbTool<"film_sheet", FilmSheetResult>;
+    readonly animate: VerbTool<"animate", AnimateResult>;
 };
 
 // @public (undocumented)
-type Verb = "guide" | "check" | "draw" | "edit" | "diff" | "moves" | "cast" | "film_plan" | "film_sheet";
+type Verb = "guide" | "check" | "draw" | "edit" | "diff" | "moves" | "cast" | "film_plan" | "film_sheet" | "animate";
 
 // @public
-const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"cast", Schema.Struct<{
+const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"animate", Schema.Struct<{
+    readonly diagram: Schema.Union<readonly [Schema.Struct<{
+        readonly type: Schema.String;
+        readonly model: Schema.Unknown;
+    }>, Schema.String, Schema.Struct<{
+        readonly ref: Schema.brand<Schema.String, "RefId">;
+    }>]>;
+    readonly story: Schema.optional<Schema.$Array<Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly model: Schema.Unknown;
+    }>, Schema.TaggedStruct<"Scenario", {
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>;
+    }>, Schema.TaggedStruct<"Step", {
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>;
+    }>]>>>;
+    readonly motion: Schema.optional<Schema.Unknown>;
+    readonly fps: Schema.optional<Schema.Finite>;
+    readonly minText: Schema.optional<Schema.Finite>;
+    readonly as: Schema.optional<Schema.Literals<readonly ["audit", "frames"]>>;
+    readonly scheme: Schema.optional<Schema.Literals<readonly ["light", "dark"]>>;
+}>, Schema.Struct<{
+    readonly ok: Schema.Boolean;
+    readonly durationMs: Schema.Finite;
+    readonly labels: Schema.$Array<Schema.Struct<{
+        readonly name: Schema.String;
+        readonly atMs: Schema.Finite;
+    }>>;
+    readonly findings: Schema.$Array<Schema.Struct<{
+        readonly startMs: Schema.Finite;
+        readonly endMs: Schema.Finite;
+        readonly problem: Schema.Struct<{
+            readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+            readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+            readonly at: Schema.String;
+            readonly message: Schema.String;
+            readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+            readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+                readonly op: Schema.Literal<"add">;
+                readonly path: Schema.String;
+                readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                readonly description: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly op: Schema.Literal<"remove">;
+                readonly path: Schema.String;
+                readonly description: Schema.optionalKey<Schema.String>;
+            }>, Schema.Struct<{
+                readonly op: Schema.Literal<"replace">;
+                readonly path: Schema.String;
+                readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                readonly description: Schema.optionalKey<Schema.String>;
+            }>]>>>;
+            readonly span: Schema.optionalKey<Schema.Struct<{
+                readonly line: Schema.Int;
+                readonly column: Schema.Int;
+                readonly endLine: Schema.Int;
+                readonly endColumn: Schema.Int;
+            }>>;
+            readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+        }>;
+    }>>;
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area", "missing-image", "unknown-effect", "unknown-preset"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly frames: Schema.optional<Schema.$Array<Schema.Struct<{
+        readonly atMs: Schema.Finite;
+        readonly svg: Schema.String;
+    }>>>;
+    readonly summary: Schema.String;
+    readonly ref: Schema.optional<Schema.brand<Schema.String, "RefId">>;
+}>, Schema.Never, never, never> | Rpc.Rpc<"cast", Schema.Struct<{
     readonly type: Schema.optional<Schema.String>;
 }>, Schema.Union<readonly [Schema.TaggedStruct<"Cast", {
     readonly cast: Schema.$Array<Schema.Struct<{

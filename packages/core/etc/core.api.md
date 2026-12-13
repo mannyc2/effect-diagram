@@ -19,6 +19,8 @@ import * as Kernel from '@effect-diagram/doc/Kernel';
 import * as Layer from 'effect/Layer';
 import * as Layout from '@effect-diagram/layout/Layout';
 import * as Look from '@effect-diagram/scene/Look';
+import type * as Motion_2 from '@effect-diagram/motion/Motion';
+import type { NonEmptyReadonlyArray } from 'effect/Array';
 import type * as Optic from 'effect/Optic';
 import type * as Option_2 from 'effect/Option';
 import { Override } from '@effect-diagram/scene/Look';
@@ -37,6 +39,7 @@ import * as Stage from '@effect-diagram/motion/Stage';
 import * as Stream from 'effect/Stream';
 import * as Text_2 from '@effect-diagram/text/Text';
 import * as Track from '@effect-diagram/layout/Track';
+import type * as Transition from '@effect-diagram/morph/Transition';
 import * as Visual from '@effect-diagram/scene/Visual';
 import { YieldableError } from 'effect/Cause';
 
@@ -157,6 +160,9 @@ const carry: (look: Look.Override | undefined, line: (r: Look.Rule) => string | 
 };
 
 // @public
+type Change<M> = Patch.Patch | ((model: M) => M);
+
+// @public
 const chartFront: (m: Titled, section?: string, config?: Readonly<Record<string, unknown>>) => {
     title?: never;
     description?: never;
@@ -252,6 +258,28 @@ interface Codec<M> {
 
 // @public
 const colourOf: (kind: "bar" | "line", st: Look.Style, own?: string, fallback?: string) => string;
+
+// @public
+const compile: {
+    (options?: CompileOptions): <M, E>(self: Story_2<M, E>) => Effect.Effect<CompiledStory<M>, DrawError | Solver.LayoutError, Text_2.TextMetrics>;
+    <M, E>(self: Story_2<M, E>, options?: CompileOptions): Effect.Effect<CompiledStory<M>, DrawError | Solver.LayoutError, Text_2.TextMetrics>;
+};
+
+// @public
+interface CompiledStory<M> {
+    readonly audit: ReadonlyArray<Motion_2.Finding>;
+    readonly drawn: ReadonlyArray<Drawn<M>>;
+    readonly ids: ReadonlyArray<string>;
+    readonly prepared: ReadonlyArray<Visual.PreparedVisual>;
+    readonly problems: ReadonlyArray<Problem.Problem>;
+    readonly scenes: ReadonlyArray<Scene.Scene>;
+    readonly timeline: Motion_2.Timeline;
+}
+
+// @public
+interface CompileOptions extends DrawOptions {
+    readonly hold?: Duration.Input | undefined;
+}
 
 // @public
 const counted: (n: number, one: string, many: string) => string;
@@ -375,7 +403,7 @@ const draw: {
 };
 
 // @public
-const draw_2: (spec: Spec, context: DrawEnv, arrange?: (p: Prepared) => Arranged, prepared?: Prepared) => Kernel.Run<Scene.Scene>;
+const draw_2: (spec: Spec_2, context: DrawEnv, arrange?: (p: Prepared) => Arranged, prepared?: Prepared) => Kernel.Run<Scene.Scene>;
 
 // @public
 interface Drawable<M> {
@@ -396,6 +424,12 @@ interface Drawable<M> {
     readonly name: string;
     readonly styles?: ((model: M) => Iterable<readonly [part: string, style: Look.Style]>) | undefined;
 }
+
+// @public
+const drawAll: {
+    (options?: CompileOptions): <M, E>(self: Story_2<M, E>) => Effect.Effect<ReadonlyArray<Drawn<M>>, DrawError | Solver.LayoutError, Text_2.TextMetrics>;
+    <M, E>(self: Story_2<M, E>, options?: CompileOptions): Effect.Effect<ReadonlyArray<Drawn<M>>, DrawError | Solver.LayoutError, Text_2.TextMetrics>;
+};
 
 // @public
 interface DrawEnv {
@@ -486,6 +520,97 @@ const engines: ReadonlyArray<Layout.Engine>;
 
 // @public
 const ensure: <V>(map: Map<string, V>, key: string, make: () => NoInfer<V>, spans: Map<string, Problem.Span>, span: Problem.Span, spanKey?: string) => V;
+
+// @public
+interface Entry<M> {
+    readonly from: string | undefined;
+    readonly holdMs: number | undefined;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly kind: Kind;
+    // (undocumented)
+    readonly look: Look.Override | undefined;
+    readonly model: M;
+    readonly patch: Patch.Patch;
+    readonly problems: ReadonlyArray<Problem.Problem>;
+    // (undocumented)
+    readonly transition: Transition.TransitionOptions | undefined;
+}
+
+// @public
+const entry: {
+    (id: string): <M, E>(self: Story_2<M, E>) => Option_2.Option<Entry<M>>;
+    <M, E>(self: Story_2<M, E>, id: string): Option_2.Option<Entry<M>>;
+};
+
+// @public
+interface EntryOptions {
+    readonly hold?: Duration.Input | undefined;
+    readonly look?: Look.Override | undefined;
+    readonly transition?: Transition.TransitionOptions | undefined;
+}
+
+// @public
+const EntrySpec: Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
+    readonly look: Schema.optionalKey<Schema.Codec<Look.Override, unknown, never, never>>;
+    readonly transition: Schema.optionalKey<Schema.Struct<{
+        readonly duration: Schema.optionalKey<Schema.Finite>;
+        readonly curve: Schema.optionalKey<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
+    }>>;
+    readonly hold: Schema.optionalKey<Schema.Finite>;
+    readonly id: Schema.String;
+    readonly model: Schema.Unknown;
+}>, Schema.TaggedStruct<"Scenario", {
+    readonly look: Schema.optionalKey<Schema.Codec<Look.Override, unknown, never, never>>;
+    readonly transition: Schema.optionalKey<Schema.Struct<{
+        readonly duration: Schema.optionalKey<Schema.Finite>;
+        readonly curve: Schema.optionalKey<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
+    }>>;
+    readonly hold: Schema.optionalKey<Schema.Finite>;
+    readonly id: Schema.String;
+    readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+        readonly op: Schema.Literal<"add">;
+        readonly path: Schema.String;
+        readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+        readonly description: Schema.optionalKey<Schema.String>;
+    }>, Schema.Struct<{
+        readonly op: Schema.Literal<"remove">;
+        readonly path: Schema.String;
+        readonly description: Schema.optionalKey<Schema.String>;
+    }>, Schema.Struct<{
+        readonly op: Schema.Literal<"replace">;
+        readonly path: Schema.String;
+        readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+        readonly description: Schema.optionalKey<Schema.String>;
+    }>]>>;
+}>, Schema.TaggedStruct<"Step", {
+    readonly look: Schema.optionalKey<Schema.Codec<Look.Override, unknown, never, never>>;
+    readonly transition: Schema.optionalKey<Schema.Struct<{
+        readonly duration: Schema.optionalKey<Schema.Finite>;
+        readonly curve: Schema.optionalKey<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
+    }>>;
+    readonly hold: Schema.optionalKey<Schema.Finite>;
+    readonly id: Schema.String;
+    readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+        readonly op: Schema.Literal<"add">;
+        readonly path: Schema.String;
+        readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+        readonly description: Schema.optionalKey<Schema.String>;
+    }>, Schema.Struct<{
+        readonly op: Schema.Literal<"remove">;
+        readonly path: Schema.String;
+        readonly description: Schema.optionalKey<Schema.String>;
+    }>, Schema.Struct<{
+        readonly op: Schema.Literal<"replace">;
+        readonly path: Schema.String;
+        readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+        readonly description: Schema.optionalKey<Schema.String>;
+    }>]>>;
+}>]>;
+
+// @public (undocumented)
+type EntrySpec = typeof EntrySpec.Type;
 
 // @public
 const escapeQuote: (s: string) => string;
@@ -586,6 +711,12 @@ const frameScene: (type: string, m: Look.Metrics, measure: Text_2.Measure, room:
     readonly width: number;
     readonly height: number;
 }, marks: ReadonlyArray<Scene.Mark>, meta: FrameMeta) => Scene.Scene;
+
+// @public
+const fromSpec_2: {
+    (spec: Specs.Spec): <M, E>(diagram: Diagram_2<M, E>) => Result.Result<Story_2<M, E>, Problem.DiagramError>;
+    <M, E>(diagram: Diagram_2<M, E>, spec: Specs.Spec): Result.Result<Story_2<M, E>, Problem.DiagramError>;
+};
 
 // @public
 const gapOf: (r: Rules, from: string, to: string, fallback: number, max: number) => number;
@@ -777,6 +908,9 @@ const heading_2: (measure: ReturnType<typeof measurer>, m: Look.Metrics, title: 
 const hits: (a: Rect, b: Rect, gap?: number) => boolean;
 
 // @public
+const HOLD: number;
+
+// @public
 const honorsNone: (type: string, rules?: ReadonlyArray<Layout.Rule>, why?: string) => Array<Problem.Problem>;
 
 // @public
@@ -826,6 +960,9 @@ const isDiagram: (u: unknown) => u is Any;
 const isDrawable: (u: unknown) => u is Drawable<unknown>;
 
 // @public
+const isStory: (u: unknown) => u is Story_2<unknown, unknown>;
+
+// @public
 interface Item {
     col: number;
     readonly fill: boolean;
@@ -848,6 +985,9 @@ const kidsOf: <T extends {
     readonly id: string;
     readonly parent?: string | undefined;
 }>(items: ReadonlyArray<T>) => Map<string | undefined, Array<T>>;
+
+// @public
+type Kind = "base" | "layer" | "scenario" | "step";
 
 declare namespace kit_Chart {
     export {
@@ -953,7 +1093,7 @@ declare namespace kit_Graph {
         PartSpec,
         prepare,
         Prepared,
-        Spec,
+        Spec_2 as Spec,
         needs
     }
 }
@@ -1121,6 +1261,12 @@ declare namespace kit_Tree {
 }
 
 // @public
+const layer: {
+    <M>(id: string, model: M, options?: EntryOptions): <E>(self: Story_2<M, E>) => Story_2<M, E>;
+    <M, E>(self: Story_2<M, E>, id: string, model: M, options?: EntryOptions): Story_2<M, E>;
+};
+
+// @public
 const legend: (items: ReadonlyArray<LegendItem>, at: {
     readonly x: number;
     readonly top: number;
@@ -1180,6 +1326,11 @@ const make_2: {
     <M>(options: Options<M>): <E>(schema: Schema.Codec<M, E>) => Diagram_2<M, E>;
     <M, E>(schema: Schema.Codec<M, E>, options: Options<NoInfer<M>>): Diagram_2<M, E>;
 };
+
+// @public
+const make_3: <M, E>(diagram: Diagram_2<M, E>, base: M, options?: EntryOptions & {
+    readonly id?: string;
+}) => Story_2<M, E>;
 
 // @public
 const marginOf: (m: Look.Metrics, room: number | undefined, full?: boolean) => number;
@@ -1516,8 +1667,8 @@ const poly: (pts: ReadonlyArray<number>) => Array<number>;
 const prefixes: <M, E>(self: Diagram_2<M, E>) => <R, Err>(text: Stream.Stream<string, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn<M>, Err, R | Text_2.TextMetrics>;
 
 // @public
-const prepare: (spec: Spec, context: DrawEnv) => {
-    spec: Spec;
+const prepare: (spec: Spec_2, context: DrawEnv) => {
+    spec: Spec_2;
     look: Look.Look;
     m: Look.Metrics;
     room: number | undefined;
@@ -1966,6 +2117,13 @@ const salvage: {
 };
 
 // @public
+const scenario: {
+    (id: string, override: Patch.Patch, options?: EntryOptions): <M, E>(self: Story_2<M, E>) => Story_2<M, E>;
+    <M>(id: string, override: (base: M) => M, options?: EntryOptions): <E>(self: Story_2<M, E>) => Story_2<M, E>;
+    <M, E>(self: Story_2<M, E>, id: string, override: Change<M>, options?: EntryOptions): Story_2<M, E>;
+};
+
+// @public
 const scene: (type: string, input: readonly [number, number], marks: ReadonlyArray<Scene.Mark>, more: {
     readonly title?: string | undefined;
     readonly description: string;
@@ -2043,8 +2201,11 @@ const spans: () => Map<string, {
     readonly endColumn: number;
 }>;
 
+// @public (undocumented)
+type Spec = typeof SpecSchema.Type;
+
 // @public
-interface Spec {
+interface Spec_2 {
     readonly description: string;
     readonly edges: ReadonlyArray<EdgeSpec>;
     readonly groups: ReadonlyArray<GroupSpec>;
@@ -2058,6 +2219,77 @@ interface Spec {
 }
 
 // @public
+const SpecSchema: Schema.Struct<{
+    readonly type: Schema.String;
+    readonly base: Schema.Struct<{
+        readonly look: Schema.optionalKey<Schema.Codec<Look.Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly model: Schema.Unknown;
+    }>;
+    readonly entries: Schema.$Array<Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
+        readonly look: Schema.optionalKey<Schema.Codec<Look.Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly model: Schema.Unknown;
+    }>, Schema.TaggedStruct<"Scenario", {
+        readonly look: Schema.optionalKey<Schema.Codec<Look.Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>;
+    }>, Schema.TaggedStruct<"Step", {
+        readonly look: Schema.optionalKey<Schema.Codec<Look.Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<Look.CurveSpec, Look.CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
+        readonly id: Schema.String;
+        readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>;
+    }>]>>;
+}>;
+
+// @public
 const splitComma: (inside: string) => Array<string>;
 
 // @public
@@ -2067,7 +2299,57 @@ const spread: (wish: ReadonlyArray<number>, size: ReadonlyArray<number>, gap: nu
 type Step = keyof Look.Metrics["type"];
 
 // @public
+const step: {
+    (id: string, change: Patch.Patch, options?: EntryOptions): <M, E>(self: Story_2<M, E>) => Story_2<M, E>;
+    <M>(id: string, change: (previous: M) => M, options?: EntryOptions): <E>(self: Story_2<M, E>) => Story_2<M, E>;
+    <M, E>(self: Story_2<M, E>, id: string, change: Change<M>, options?: EntryOptions): Story_2<M, E>;
+};
+
+// @public
+const stepAt: {
+    <M, A>(id: string, optic: Optic.Optional<M, A>, f: (a: A) => A, options?: EntryOptions): <E>(self: Story_2<M, E>) => Story_2<M, E>;
+    <M, E, A>(self: Story_2<M, E>, id: string, optic: Optic.Optional<M, A>, f: (a: A) => A, options?: EntryOptions): Story_2<M, E>;
+};
+
+// @public
 const stmt: <S>(read: (s: S, text: string, cx: Grammar.Context<S>) => S | void) => Grammar.Pattern<S>;
+
+declare namespace Story {
+    export {
+        Change,
+        EntrySpec,
+        SpecSchema,
+        Spec,
+        TypeId_2 as TypeId,
+        CompiledStory,
+        CompileOptions,
+        Entry,
+        EntryOptions,
+        Kind,
+        Story_2 as Story,
+        HOLD,
+        isStory,
+        make_3 as make,
+        layer,
+        scenario,
+        step,
+        stepAt,
+        entry,
+        drawAll,
+        compile,
+        toSpec,
+        fromSpec_2 as fromSpec
+    }
+}
+
+// @public
+interface Story_2<M, E = M> extends Pipeable.Pipeable, Inspectable.Inspectable {
+    // (undocumented)
+    readonly [TypeId_2]: TypeId_2;
+    // (undocumented)
+    readonly diagram: Diagram_2<M, E>;
+    readonly entries: NonEmptyReadonlyArray<Entry<M>>;
+}
 
 // @public
 const str: <M, K extends KeysOf<M, string>>(key: K) => Grammar.FrontField<M>;
@@ -2190,6 +2472,9 @@ const titles: <S extends Titled>(mapTitle?: (s: string) => string, mapDescr?: (s
 const toJsonSchema: <M, E>(self: Diagram_2<M, E>) => JsonSchema.Document<"draft-2020-12">;
 
 // @public
+const toSpec: <M, E>(self: Story_2<M, E>) => Specs.Spec;
+
+// @public
 const toVisual: {
     <M>(model: M, env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>): (self: Drawable<M>) => Visual.Visual<"sync">;
     <M>(self: Drawable<M>, model: M, env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>): Visual.Visual<"sync">;
@@ -2222,6 +2507,12 @@ const TypeId: "~effect-diagram/core/Diagram";
 
 // @public (undocumented)
 type TypeId = typeof TypeId;
+
+// @public (undocumented)
+const TypeId_2: "~effect-diagram/core/Story";
+
+// @public (undocumented)
+type TypeId_2 = typeof TypeId_2;
 
 // @public
 const typeOf: (t: Served) => Any;

@@ -183,6 +183,16 @@ export const literalSvg = (
 }
 
 /**
+ * The faces `write` hands the rasterizer for a scene: each face its text names, inlined once through `Text.Fonts`,
+ * those resvg reads (TrueType, OpenType) as bytes.
+ */
+export const faces = (scene: Scene.Scene): Effect.Effect<ReadonlyArray<Uint8Array>, Text.FontError, Text.Fonts> => {
+  const used = new Map<string, Text.Font>()
+  fontsInto(used, scene)
+  return facesOf(used.values())
+}
+
+/**
  * The scene as a PNG at `scale` (2), on its `background` (`WriteOptions`): written with literal colours and no faces,
  * its faces read through `Text.Fonts` and handed to the rasterizer as bytes, its pictures read through `Assets` when
  * the program has one and handed over the same way, and its lines that keep their width drawn so that resvg keeps
@@ -213,9 +223,7 @@ export const write: {
       named.set(href, at)
       images.set(at, r.bytes)
     }
-    const used = new Map<string, Text.Font>()
-    fontsInto(used, scene)
-    const fonts = yield* facesOf(used.values())
+    const fonts = yield* faces(scene)
     const svg = literalSvg(scene, options, (href) => named.get(href))
     return yield* rasterizer.rasterize(svg, { scale, fonts, ...(images.size > 0 && { images }) })
   })

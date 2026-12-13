@@ -43,7 +43,6 @@
  * @since 1.0.0
  */
 import * as Scene from "@effect-diagram/scene/Scene"
-import * as Units from "@effect-diagram/scene/Units"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Clock from "effect/Clock"
@@ -84,13 +83,13 @@ export interface Manifest {
  * What can be filmed: a length in ms, perhaps a fixed frame, and the scene at any time in it; perhaps the scene at a
  * tick of a rate (`atFrame`, asked instead of `at`), and what every frame needs (`manifest`, so no frame is read
  * before it is drawn).
- * @stability unstable
  */
 export interface Seekable {
   readonly duration: number
   readonly frame?: Viewport.Viewport | undefined
   readonly at: (time: number) => Scene.Scene
-  readonly atFrame?: ((frame: Units.Tick, fps: Fps) => Scene.Scene) | undefined
+  /** The scene at a frame of a rate: `frame` is a whole tick, 0 the first. */
+  readonly atFrame?: ((frame: number, fps: Fps) => Scene.Scene) | undefined
   readonly manifest?: (() => Manifest) | undefined
 }
 
@@ -169,10 +168,7 @@ const rateOf = (fps: Fps | undefined): readonly [number, number] => {
 /** The time of tick `i` at a rate, in ms: worked out from the tick, so no error builds up from frame to frame. */
 const msAt = (i: number, [num, den]: readonly [number, number]): number => (i * 1000 * den) / num
 
-/**
- * The time of every frame: tick `i` up to the end, and the end itself last, as `Motion.frames` plays them.
- * @stability unstable
- */
+/** The time of every frame: tick `i` up to the end, and the end itself last, as `Motion.frames` plays them. */
 export const times: {
   (fps?: Fps): (timeline: Seekable) => ReadonlyArray<number>
   (timeline: Seekable, fps?: Fps): ReadonlyArray<number>
@@ -418,7 +414,7 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
   const rate = rateOf(options?.fps)
   const at = times(timeline, options?.fps)
   const evaluate = (i: number): Scene.Scene =>
-    timeline.atFrame === undefined ? timeline.at(at[i] ?? 0) : timeline.atFrame(Units.Tick.set(i), rate)
+    timeline.atFrame === undefined ? timeline.at(at[i] ?? 0) : timeline.atFrame(i, rate)
   // The scenes a seekable with no manifest was read through for, kept for the drawing (up to KEEP of them).
   const kept = new Map<number, Scene.Scene>()
   const given = timeline.manifest?.()
@@ -571,7 +567,6 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
  * The frames of `timeline`, in order, each drawn by the program's rasterizer through one session (several at once
  * when the session draws several), its pictures, faces and grain set up once before the first, and its layers drawn
  * once and pasted (`reuse`). The session closes, and its workers end, when the stream does, however early.
- * @stability unstable
  */
 export const stream: {
   (

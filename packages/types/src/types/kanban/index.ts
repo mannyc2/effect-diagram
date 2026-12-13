@@ -11,11 +11,17 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Ordered from "@effect-diagram/doc/Order"
+import * as Array from "effect/Array"
+import { dual } from "effect/Function"
+import * as Option from "effect/Option"
 import { describe, drawable } from "./draw.ts"
-import { Model } from "./model.ts"
+import { type Kanban as Board, Model } from "./model.ts"
+import { placesIn } from "./places.ts"
 
 export * from "./model.ts"
 export type { Kanban as Model_ } from "./model.ts"
+export { placesIn } from "./places.ts"
 
 export const Kanban = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
@@ -33,3 +39,48 @@ export const Kanban = /*#__PURE__*/ (() =>
       }
     }
   }))()
+
+/** Where `move` puts a card: its column, and its place among that column's other cards as the column shows them. */
+export interface MoveTo {
+  readonly column: string
+  readonly index: number
+}
+
+const moveWith = (model: Board, card: number, to: MoveTo): Board => {
+  const others = Array.filter(placesIn(model.cards, to.column), (i) => i !== card)
+  // A column with an unkeyed card is keyed first, in the order it shows, so the keys say what it shows.
+  const keyed = new Map<number, Ordered.OrderKey>()
+  if (Array.some(others, (i) => model.cards[i]?.order === undefined)) {
+    Array.reduce(others, Option.none<Ordered.OrderKey>(), (before, i) => {
+      const key = Ordered.keyBetween(before, Option.none())
+      keyed.set(i, key)
+      return Option.some(key)
+    })
+  }
+  const keyOf = (i: number | undefined) =>
+    i === undefined ? Option.none() : Option.fromNullishOr(keyed.get(i) ?? model.cards[i]?.order)
+  const at = Math.max(0, Math.min(to.index, others.length))
+  const order = Ordered.keyBetween(keyOf(others[at - 1]), keyOf(others[at]))
+  return {
+    ...model,
+    cards: Array.map(model.cards, (c, i) => {
+      if (i === card) return { ...c, column: to.column, order }
+      const key = keyed.get(i)
+      return key === undefined ? c : { ...c, order: key }
+    })
+  }
+}
+
+/**
+ * Moves the card at `card` (its index in `cards`) to `to.column` at `to.index` among that column's other cards as it
+ * shows them, by giving it an `order` key between its new neighbours': the list keeps its order, so a move is one
+ * field and two moves at once never move each other's card. A column with an unkeyed card is keyed first, in the order
+ * it shows. A card outside the list changes nothing.
+ */
+export const move: {
+  (card: number, to: MoveTo): (model: Board) => Board
+  (model: Board, card: number, to: MoveTo): Board
+} = /*#__PURE__*/ dual(
+  3,
+  (model: Board, card: number, to: MoveTo): Board => model.cards[card] === undefined ? model : moveWith(model, card, to)
+)

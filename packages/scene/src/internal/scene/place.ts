@@ -12,8 +12,11 @@ import type { Defs, Group, Matrix, Placement, Point, Scene } from "./sceneTypes.
 
 /** Where a guest goes in its host: the map from its space into the host's, and how opaque it is drawn. */
 export interface PlaceOptions {
+  /** The guest's id in the host: its marks' group, and what a later place under it replaces. */
   readonly id: string
+  /** The map from the guest's space into the host's (none unless given). */
   readonly transform?: Matrix | undefined
+  /** How much of the guest shows, 0 to 1 (1 unless given), composited once for all of it. */
   readonly opacity?: number | undefined
 }
 
@@ -95,7 +98,9 @@ export const matrixOf = (placement: Placement): Matrix => {
 
 /** What can be stood on: a span from one point to another, its height read along it. */
 export interface Spanning {
+  /** Where the span starts. */
   readonly from: Point
+  /** Where the span ends. */
   readonly to: Point
 }
 

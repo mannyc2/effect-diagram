@@ -233,7 +233,9 @@ export const box = (x: number, y: number, width: number, height: number): Box =>
 
 /** A width and a height. */
 export interface Size {
+  /** How wide. */
   readonly width: number
+  /** How high. */
   readonly height: number
 }
 
@@ -490,6 +492,7 @@ export const bounds: (
   marks: ReadonlyArray<Mark>
 ) => { readonly x: number; readonly y: number; readonly width: number; readonly height: number } = Outlines.bounds
 
+/** A scene `width` by `height` that draws nothing: type "empty", no marks, in the standard look. */
 export const empty: (width: number, height: number) => Scene = Plain.empty
 /** The scene with marks drawn over it, after its own. */
 export const overlay: {

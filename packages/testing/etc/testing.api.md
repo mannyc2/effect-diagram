@@ -129,6 +129,9 @@ const geometry: (scene: Scene.Scene, part: string, expect: {
 // @public
 const groupsCompose: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
+// @public
+const indexAgrees: (options?: LawOptions) => Effect.Effect<LawResult>;
+
 // @public (undocumented)
 type Key = Extract<Board.Input, {
     readonly _tag: "Key";
@@ -230,6 +233,16 @@ const reducedCuts: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) 
 // @public
 const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions) => Effect.Effect<LawResult>;
 
+declare namespace SceneLaws {
+    export {
+        indexAgrees,
+        traceAffine,
+        traceOnBoundary,
+        traceTotal,
+        groupsCompose
+    }
+}
+
 // @public
 const snapshot: (scene: Scene.Scene) => string;
 
@@ -262,6 +275,7 @@ declare namespace testing {
         contrast,
         paintOnly,
         groupsCompose,
+        SceneLaws,
         cameraText,
         reducedCuts,
         TestMotion,
@@ -271,8 +285,8 @@ declare namespace testing {
         laws,
         ContextLaws,
         dragFeel,
-        LayerTransparencyLaws,
-        EffectLaws
+        EffectLaws,
+        LayerTransparencyLaws
     }
 }
 
@@ -338,6 +352,15 @@ const TestTextMetrics: {
     readonly make: (advance?: number) => Text_2.TextMetrics["Service"];
     readonly layer: (advance?: number) => Layer.Layer<Text_2.TextMetrics>;
 };
+
+// @public
+const traceAffine: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+const traceOnBoundary: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+const traceTotal: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const typeIdGuardLaw: () => LawResult;

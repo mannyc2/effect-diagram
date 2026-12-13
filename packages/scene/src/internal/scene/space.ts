@@ -350,8 +350,11 @@ const opensOf = (scene: Scene.Scene, made: Map<string, Keyed>, m: Mark): Readonl
 
 /** One mark drawn with a pose: the map its own element takes (its transform, then its pose). */
 export interface Posed {
+  /** A mark with its pose. */
   readonly _tag: "Posed"
+  /** The mark, drawn in its own coordinates. */
   readonly mark: Mark
+  /** The map its element takes: its transform, then its pose. */
   readonly transform: Matrix
 }
 

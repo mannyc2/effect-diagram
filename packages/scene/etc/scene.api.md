@@ -38,9 +38,7 @@ type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "soft-light";
 
 // @public
 interface Blur {
-    // (undocumented)
     readonly radius: number;
-    // (undocumented)
     readonly _tag: "Blur";
 }
 
@@ -53,14 +51,16 @@ const bounds: (marks: ReadonlyArray<Mark>) => {
 };
 
 // @public
+const boundsOf: {
+    (ids?: ReadonlyArray<string>, padding?: number): (self: Scene_4) => Box;
+    (self: Scene_4, ids?: ReadonlyArray<string>, padding?: number): Box;
+};
+
+// @public
 interface Box {
-    // (undocumented)
     readonly height: number;
-    // (undocumented)
     readonly width: number;
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -130,7 +130,16 @@ const CombinerOverride: Combiner.Combiner<Override>;
 const compose: (outer: Placement, inner: Placement) => Placement;
 
 // @public
+interface Contour {
+    readonly closed: boolean;
+    readonly points: ReadonlyArray<number>;
+}
+
+// @public
 const contrast: Look_3;
+
+// @public
+const cubicOutline: (contours: ReadonlyArray<Contour>, fillRule?: "nonzero" | "evenodd") => Outline;
 
 // @public
 class Current extends /*#__PURE__*/ Current_base {
@@ -159,15 +168,10 @@ type CurveName = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | "s
 
 // @public
 interface Deform {
-    // (undocumented)
     readonly angle: number;
-    // (undocumented)
     readonly keep: number;
-    // (undocumented)
     readonly origin: Point;
-    // (undocumented)
     readonly scale: number;
-    // (undocumented)
     readonly skew?: number | undefined;
 }
 
@@ -179,9 +183,7 @@ const deform: {
 
 // @public
 interface Defs {
-    // (undocumented)
     readonly effects?: Readonly<Record<string, EffectDef>> | undefined;
-    // (undocumented)
     readonly fills?: Readonly<Record<string, FillDef>> | undefined;
 }
 
@@ -212,21 +214,16 @@ const effectiveOpacity: {
     (scene: Scene_4, mark: Mark): number;
 };
 
-// @public (undocumented)
-interface Ellipse extends Base {
-    // (undocumented)
+// @public
+interface Ellipse extends MarkBase {
     readonly cx: number;
-    // (undocumented)
     readonly cy: number;
-    // (undocumented)
     readonly rx: number;
-    // (undocumented)
     readonly ry: number;
-    // (undocumented)
     readonly _tag: "Ellipse";
 }
 
-// @public (undocumented)
+// @public
 const empty: (width: number, height: number) => Scene_4;
 
 // @public
@@ -272,7 +269,6 @@ interface Fit {
     readonly changes: Patch.Patch;
     readonly form: string;
     readonly given: number | undefined;
-    // (undocumented)
     readonly needed: number;
     readonly problems: ReadonlyArray<Problem.Problem>;
     readonly scale: number;
@@ -303,12 +299,6 @@ declare namespace Frame {
 }
 
 // @public
-const frame: {
-    (ids: ReadonlyArray<string>, padding?: number): (scene: Scene_4) => Box;
-    (scene: Scene_4, ids: ReadonlyArray<string>, padding?: number): Box;
-};
-
-// @public
 interface Frame_2 {
     readonly background?: string | undefined;
     readonly fit?: "contain" | "cover" | "none" | undefined;
@@ -334,50 +324,33 @@ const fromSpace: {
 
 // @public
 interface Glow {
-    // (undocumented)
     readonly blur: number;
-    // (undocumented)
     readonly color: string;
-    // (undocumented)
     readonly inner?: boolean | undefined;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly _tag: "Glow";
 }
 
 // @public
 interface Grain {
-    // (undocumented)
     readonly amount: number;
     readonly color?: string | undefined;
-    // (undocumented)
     readonly monochrome?: boolean | undefined;
-    // (undocumented)
     readonly seed?: number | undefined;
-    // (undocumented)
     readonly size?: number | undefined;
-    // (undocumented)
     readonly _tag: "Grain";
 }
 
 // @public
 interface Group {
-    // (undocumented)
     readonly blend?: BlendMode | undefined;
     readonly clip?: ClipShape | undefined;
     readonly effect?: string | ReadonlyArray<string> | undefined;
-    // (undocumented)
     readonly id: string;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly parallax?: number | undefined;
-    // (undocumented)
     readonly parent?: string | undefined;
-    // (undocumented)
     readonly pose?: Pose | undefined;
-    // (undocumented)
     readonly space?: "world" | "viewport" | undefined;
     readonly transform?: Matrix | undefined;
 }
@@ -410,46 +383,38 @@ const hit: {
     (scene: Scene_4, at: Point, slop?: number): Option_2.Option<Mark>;
 };
 
-// @public (undocumented)
-interface Icon extends Base {
-    // (undocumented)
+// @public
+interface Icon extends MarkBase {
     readonly name: string;
-    // (undocumented)
     readonly size: number;
-    // (undocumented)
     readonly _tag: "Icon";
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
 // @public
-interface Image_2 extends Base {
+interface Image_2 extends MarkBase {
     readonly alt?: string | undefined;
     readonly fit?: ImageFit | undefined;
     readonly focus?: readonly [u: number, v: number] | undefined;
-    // (undocumented)
     readonly height: number;
-    // (undocumented)
     readonly href: string;
     readonly natural?: {
         readonly width: number;
         readonly height: number;
     } | undefined;
     readonly radius?: number | undefined;
-    // (undocumented)
     readonly _tag: "Image";
-    // (undocumented)
     readonly width: number;
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
 // @public
 type ImageFit = "cover" | "contain" | "fill";
+
+// @public
+const index: (self: Scene_4) => SpatialIndex;
 
 // @public
 class InvalidDuration extends /*#__PURE__*/ InvalidDuration_base {
@@ -476,10 +441,7 @@ const legible_2: {
 };
 
 // @public
-const length_2: (outline: Outline) => number;
-
-// @public
-const lineTo: (points: Array<number>, x: number, y: number) => void;
+const length_2: (self: Outline) => number;
 
 // @public
 const lint: {
@@ -498,7 +460,7 @@ declare namespace Look {
         MarkerDef,
         override,
         Rule,
-        schema_2 as schema,
+        schema,
         ShapeDef,
         Style,
         TypeId_2 as TypeId,
@@ -581,8 +543,27 @@ interface Margins {
     readonly top?: number | undefined;
 }
 
-// @public (undocumented)
+// @public
 type Mark = Rect | Ellipse | Path | Text_2 | Icon | Image_2;
+
+// @public
+interface MarkBase {
+    readonly class?: string | undefined;
+    readonly clip?: ClipShape | undefined;
+    readonly group?: string | undefined;
+    readonly id: string;
+    readonly key?: string | undefined;
+    readonly label?: string | undefined;
+    readonly layer?: string | undefined;
+    readonly link?: string | undefined;
+    readonly paint?: Paint | undefined;
+    readonly part?: string | undefined;
+    readonly parts?: ReadonlyArray<string> | undefined;
+    readonly pose?: Pose | undefined;
+    readonly role: Role;
+    readonly row?: number | undefined;
+    readonly transform?: Matrix | undefined;
+}
 
 // @public
 const MarkerDef: Schema.Struct<{
@@ -671,9 +652,6 @@ const millis: (input: Duration.Input, kind?: DurationKind) => Result.Result<numb
 const millisUnsafe: (input: Duration.Input, kind?: DurationKind) => number;
 
 // @public
-const mixMatrix_2: (from: Matrix, to: Matrix, t: number) => Matrix;
-
-// @public
 const modify: {
     (f: (scene: Scene_4) => Partial<Omit<Scene_4, TypeId>>): (self: Scene_4) => Scene_4;
     (self: Scene_4, f: (scene: Scene_4) => Partial<Omit<Scene_4, TypeId>>): Scene_4;
@@ -745,10 +723,8 @@ type Origin = "center" | "top-left" | "top" | "top-right" | "left" | "right" | "
 
 // @public
 interface Outline {
-    // (undocumented)
-    readonly closed: boolean;
-    // (undocumented)
-    readonly points: ReadonlyArray<number>;
+    readonly contours: ReadonlyArray<Contour>;
+    readonly fillRule: "nonzero" | "evenodd";
 }
 
 // @public
@@ -799,16 +775,11 @@ const override: Schema.Codec<Override, unknown>;
 
 // @public
 interface PageBox {
-    // (undocumented)
     readonly document: Box;
-    // (undocumented)
     readonly id: string;
-    // (undocumented)
     readonly name?: string | undefined;
     readonly role?: string | undefined;
-    // (undocumented)
     readonly text?: string | undefined;
-    // (undocumented)
     readonly viewport: Box;
 }
 
@@ -816,20 +787,15 @@ interface PageBox {
 interface Paint {
     readonly blend?: BlendMode | undefined;
     readonly cap?: "butt" | "round" | "square" | undefined;
-    // (undocumented)
     readonly dash?: ReadonlyArray<number> | undefined;
     readonly dashOffset?: number | undefined;
     readonly effect?: string | ReadonlyArray<string> | undefined;
     readonly fill?: string | undefined;
-    // (undocumented)
     readonly head?: string | undefined;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly stroke?: string | undefined;
-    // (undocumented)
+    readonly strokeScaling?: "scale" | "fixed" | undefined;
     readonly strokeWidth?: number | undefined;
-    // (undocumented)
     readonly tail?: string | undefined;
 }
 
@@ -895,10 +861,8 @@ const parts: (scene: Scene_4) => ReadonlyArray<{
 }>;
 
 // @public
-interface Path extends Base {
-    // (undocumented)
+interface Path extends MarkBase {
     readonly outline: Outline;
-    // (undocumented)
     readonly _tag: "Path";
 }
 
@@ -952,19 +916,14 @@ interface PlacementOptions {
 
 // @public
 interface PlaceOptions {
-    // (undocumented)
     readonly id: string;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly transform?: Matrix | undefined;
 }
 
-// @public (undocumented)
+// @public
 interface Point {
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -977,12 +936,12 @@ const pointAt: {
         readonly distance: number;
     } | {
         readonly share: number;
-    }): (outline: Outline) => {
+    }): (self: Outline) => {
         readonly point: Point;
         readonly tangent: Point;
         readonly angle: number;
     };
-    (outline: Outline, at: {
+    (self: Outline, at: {
         readonly distance: number;
     } | {
         readonly share: number;
@@ -994,31 +953,24 @@ const pointAt: {
 };
 
 // @public
-const polyline: (points: ReadonlyArray<Point>) => Outline;
+const polyline: (points: ReadonlyArray<Point>, options?: {
+    readonly closed?: boolean | undefined;
+}) => Outline;
 
 // @public
 interface Pose {
-    // (undocumented)
     readonly origin?: Origin | undefined;
-    // (undocumented)
     readonly rotate?: number | undefined;
-    // (undocumented)
     readonly scale?: number | readonly [sx: number, sy: number] | undefined;
-    // (undocumented)
     readonly skew?: readonly [kx: number, ky: number] | undefined;
-    // (undocumented)
     readonly x?: number | undefined;
-    // (undocumented)
     readonly y?: number | undefined;
 }
 
 // @public
 interface Posed {
-    // (undocumented)
     readonly mark: Mark_2;
-    // (undocumented)
     readonly _tag: "Posed";
-    // (undocumented)
     readonly transform: Matrix_2;
 }
 
@@ -1065,19 +1017,13 @@ const project: {
 // @public
 const ratio: (a: string, b: string) => Option_2.Option<number>;
 
-// @public (undocumented)
-interface Rect extends Base {
-    // (undocumented)
+// @public
+interface Rect extends MarkBase {
     readonly height: number;
-    // (undocumented)
     readonly radius?: number | undefined;
-    // (undocumented)
     readonly _tag: "Rect";
-    // (undocumented)
     readonly width: number;
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -1152,6 +1098,7 @@ declare namespace Scene {
         Blur,
         Box,
         ClipShape,
+        Contour,
         Deform,
         Defs,
         EffectDef,
@@ -1165,6 +1112,7 @@ declare namespace Scene {
         Image_2 as Image,
         ImageFit,
         Mark,
+        MarkBase,
         Matrix,
         Origin,
         Outline,
@@ -1185,7 +1133,9 @@ declare namespace Scene {
         Text_2 as Text,
         Nested,
         Posed,
-        schema,
+        TraceOptions,
+        SpatialIndex,
+        SceneSchema as Schema,
         TypeId,
         isScene,
         modify,
@@ -1195,6 +1145,8 @@ declare namespace Scene {
         size,
         hit,
         near,
+        index,
+        trace,
         distance_2 as distance,
         find,
         ofPart,
@@ -1205,13 +1157,13 @@ declare namespace Scene {
         length_2 as length,
         trim,
         polyline,
-        lineTo,
+        cubicOutline,
         compose,
         toSpace,
         fromSpace,
         fromPage,
         parts,
-        frame,
+        boundsOf,
         surfaces,
         deform,
         repaint,
@@ -1228,7 +1180,6 @@ declare namespace Scene {
         project,
         group,
         nested,
-        mixMatrix_2 as mixMatrix,
         safeImageHref,
         placeImage,
         move,
@@ -1247,34 +1198,26 @@ interface Scene_4 {
     readonly camera?: Matrix | undefined;
     readonly defs?: Defs | undefined;
     readonly description: string;
-    // (undocumented)
     readonly engine: string;
-    // (undocumented)
     readonly fit: Fit;
     readonly groups?: ReadonlyArray<Group> | undefined;
-    // (undocumented)
     readonly height: number;
     readonly layout: ReadonlyArray<Problem.Problem>;
-    // (undocumented)
     readonly look: string;
-    // (undocumented)
     readonly marks: ReadonlyArray<Mark>;
     readonly palette: Readonly<Record<string, Swatch>>;
     readonly points: Readonly<Record<string, Point>>;
     readonly provisional: boolean;
-    // (undocumented)
     readonly title: string;
-    // (undocumented)
     readonly type: string;
-    // (undocumented)
     readonly width: number;
 }
 
 // @public
-const schema: Schema.Codec<Scene_4, unknown>;
+const SceneSchema: Schema.Codec<Scene_4, unknown>;
 
 // @public
-const schema_2: Schema.Codec<Look_3, unknown>;
+const schema: Schema.Codec<Look_3, unknown>;
 
 // @public
 type Scheme = "light" | "dark" | "attribute" | "auto";
@@ -1292,17 +1235,11 @@ const ScreenPx: Optic.Iso<ScreenPx, number>;
 // @public
 interface Shadow {
     readonly blur: number;
-    // (undocumented)
     readonly color: string;
-    // (undocumented)
     readonly dx: number;
-    // (undocumented)
     readonly dy: number;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly spread?: number | undefined;
-    // (undocumented)
     readonly _tag: "Shadow";
 }
 
@@ -1320,9 +1257,7 @@ type Shaping = "size" | "weight" | "font" | "shape" | "icon" | "head" | "tail";
 
 // @public
 interface Size {
-    // (undocumented)
     readonly height: number;
-    // (undocumented)
     readonly width: number;
 }
 
@@ -1331,10 +1266,14 @@ const size: (width: number, height: number) => Size;
 
 // @public
 interface Spanning {
-    // (undocumented)
     readonly from: Point;
-    // (undocumented)
     readonly to: Point;
+}
+
+// @public
+interface SpatialIndex {
+    readonly kNearest: (point: Point, k: number, keep?: (id: string) => boolean) => ReadonlyArray<string>;
+    readonly search: (box: Box) => ReadonlyArray<string>;
 }
 
 // @public
@@ -1345,22 +1284,16 @@ const standard: Look_3;
 
 // @public
 interface Sticker {
-    // (undocumented)
     readonly color: string;
     readonly shadow?: Omit<Shadow, "_tag"> | undefined;
-    // (undocumented)
     readonly _tag: "Sticker";
-    // (undocumented)
     readonly width: number;
 }
 
 // @public
 interface Stop {
-    // (undocumented)
     readonly color: string;
-    // (undocumented)
     readonly offset: number;
-    // (undocumented)
     readonly opacity?: number | undefined;
 }
 
@@ -1426,27 +1359,18 @@ const surfaceUnder_2: {
 
 // @public
 interface Swatch {
-    // (undocumented)
     readonly dark?: string | undefined;
-    // (undocumented)
     readonly light: string;
 }
 
 // @public
-interface Text_2 extends Base {
-    // (undocumented)
+interface Text_2 extends MarkBase {
     readonly anchor: "start" | "middle" | "end";
-    // (undocumented)
     readonly font: TextModule.Font;
-    // (undocumented)
     readonly lines: ReadonlyArray<string>;
-    // (undocumented)
     readonly _tag: "Text";
-    // (undocumented)
     readonly widths: ReadonlyArray<number>;
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -1487,6 +1411,20 @@ const toSpace: {
 const toWorld: (length: ScreenPx, zoom: number) => WorldPx;
 
 // @public
+const trace: {
+    (direction: Point, options?: Traces.TraceOptions): (self: Mark) => Option_2.Option<Point>;
+    (self: Mark, direction: Point, options?: Traces.TraceOptions): Option_2.Option<Point>;
+};
+
+// @public
+interface TraceOptions {
+    readonly hit?: "outermost" | "first" | undefined;
+    readonly origin?: "anchor" | "polylabel" | Point_2 | undefined;
+    readonly setback?: number | undefined;
+    readonly stroke?: "path" | "outer" | undefined;
+}
+
+// @public
 const translate: {
     (by: Point): (scene: Scene_4) => Scene_4;
     (scene: Scene_4, by: Point): Scene_4;
@@ -1494,8 +1432,8 @@ const translate: {
 
 // @public
 const trim: {
-    (from: number, to: number): (outline: Outline) => Outline;
-    (outline: Outline, from: number, to: number): Outline;
+    (from: number, to: number): (self: Outline) => Outline;
+    (self: Outline, from: number, to: number): Outline;
 };
 
 // @public

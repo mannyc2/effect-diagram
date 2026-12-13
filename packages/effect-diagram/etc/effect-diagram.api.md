@@ -91,7 +91,7 @@ interface Actor<S, F = Fact, R = never> {
     // (undocumented)
     readonly manner: Manner_2<S, R>;
     readonly name: string;
-    readonly points?: ((state: S) => Effect.Effect<HashMap.HashMap<string, Point_3>, never, R>) | undefined;
+    readonly points?: ((state: S) => Effect.Effect<HashMap.HashMap<string, Point_4>, never, R>) | undefined;
     readonly ride?: (<R2>(state: S, ground: Ground<R2>, time: Duration.Duration) => Effect.Effect<S, never, R | R2>) | undefined;
     // (undocumented)
     readonly state: Schema.Codec<S, unknown>;
@@ -528,9 +528,7 @@ const blockKinds: readonly ["loop", "alt", "opt", "par", "critical", "break", "r
 
 // @public
 interface Blur {
-    // (undocumented)
     readonly radius: number;
-    // (undocumented)
     readonly _tag: "Blur";
 }
 
@@ -684,6 +682,12 @@ const bounds: (marks: ReadonlyArray<Mark>) => {
 };
 
 // @public
+const boundsOf: {
+    (ids?: ReadonlyArray<string>, padding?: number): (self: Scene_3) => Box_2;
+    (self: Scene_3, ids?: ReadonlyArray<string>, padding?: number): Box_2;
+};
+
+// @public
 interface Box {
     // (undocumented)
     readonly ascent: number;
@@ -703,13 +707,9 @@ const box: (x: number, y: number, width: number, height: number) => Box_2;
 
 // @public
 interface Box_2 {
-    // (undocumented)
     readonly height: number;
-    // (undocumented)
     readonly width: number;
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -883,7 +883,7 @@ type Call = {
     readonly contact: Contact;
 } | {
     readonly _tag: "Move";
-    readonly point: Point_3;
+    readonly point: Point_4;
 } | {
     readonly _tag: "Capture";
     readonly frame: number;
@@ -999,7 +999,7 @@ interface Cast<R = never> {
     readonly moments: ReadonlyArray<Moment>;
     // (undocumented)
     readonly name: string;
-    readonly point: (time: number, name: string) => Effect.Effect<Option_2.Option<Point_3>, never, R>;
+    readonly point: (time: number, name: string) => Effect.Effect<Option_2.Option<Point_4>, never, R>;
     readonly rate?: Rational.Rational | undefined;
     readonly scene: (time: number) => Effect.Effect<Scene_4.Scene, never, R>;
     readonly spans: ReadonlyArray<Span_2>;
@@ -1738,6 +1738,12 @@ declare namespace ContextLaws {
 }
 
 // @public
+interface Contour {
+    readonly closed: boolean;
+    readonly points: ReadonlyArray<number>;
+}
+
+// @public
 const contrast: Look_3;
 
 // @public
@@ -1793,6 +1799,9 @@ const csvNumber: (raw: string | undefined) => number | string;
 
 // @public
 const csvRow: (row: string) => Result.Result<Array<string>, string>;
+
+// @public
+const cubicOutline: (contours: ReadonlyArray<Contour>, fillRule?: "nonzero" | "evenodd") => Outline;
 
 // @public
 interface Cue extends Contact {
@@ -1936,15 +1945,10 @@ interface DefNode {
 
 // @public
 interface Deform {
-    // (undocumented)
     readonly angle: number;
-    // (undocumented)
     readonly keep: number;
-    // (undocumented)
     readonly origin: Point;
-    // (undocumented)
     readonly scale: number;
-    // (undocumented)
     readonly skew?: number | undefined;
 }
 
@@ -1956,9 +1960,7 @@ const deform: {
 
 // @public
 interface Defs {
-    // (undocumented)
     readonly effects?: Readonly<Record<string, EffectDef>> | undefined;
-    // (undocumented)
     readonly fills?: Readonly<Record<string, FillDef>> | undefined;
 }
 
@@ -3272,17 +3274,12 @@ interface ElementPose {
 // @public
 const elementsOf: (model: unknown, collection: string) => ReadonlyArray<unknown>;
 
-// @public (undocumented)
-interface Ellipse extends Base {
-    // (undocumented)
+// @public
+interface Ellipse extends MarkBase {
     readonly cx: number;
-    // (undocumented)
     readonly cy: number;
-    // (undocumented)
     readonly rx: number;
-    // (undocumented)
     readonly ry: number;
-    // (undocumented)
     readonly _tag: "Ellipse";
 }
 
@@ -3298,7 +3295,7 @@ type EmphasisName = "pulse" | "shake" | "float" | "tilt" | "highlight";
 // @public (undocumented)
 const empty: Patch_4;
 
-// @public (undocumented)
+// @public
 const empty_2: (width: number, height: number) => Scene_3;
 
 // @public
@@ -3712,7 +3709,7 @@ declare namespace Film {
         isFilm,
         make_12 as make,
         cast_2 as cast,
-        frame_3 as frame,
+        frame_2 as frame,
         length_4 as length,
         timeOf_2 as timeOf,
         indexOf_4 as indexOf,
@@ -4565,7 +4562,6 @@ interface Fit_2 {
     readonly changes: Patch_2.Patch;
     readonly form: string;
     readonly given: number | undefined;
-    // (undocumented)
     readonly needed: number;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     readonly scale: number;
@@ -4898,12 +4894,6 @@ declare namespace Frame {
 }
 
 // @public
-const frame: {
-    (ids: ReadonlyArray<string>, padding?: number): (scene: Scene_3) => Box_2;
-    (scene: Scene_3, ids: ReadonlyArray<string>, padding?: number): Box_2;
-};
-
-// @public
 interface Frame_2 {
     readonly choice: Choice | undefined;
     readonly continuous: boolean;
@@ -4918,7 +4908,7 @@ interface Frame_2 {
 }
 
 // @public
-const frame_3: <R>(film: Film_2<R>, time: Input_3) => Effect_2<Frame_6, never, R>;
+const frame_2: <R>(film: Film_2<R>, time: Input_3) => Effect_2<Frame_6, never, R>;
 
 // @public
 interface Frame_4 {
@@ -5137,15 +5127,10 @@ const GitGraph_2: Codec_2<GitGraph, unknown, never, never> & Diagram_2.Members<G
 
 // @public
 interface Glow {
-    // (undocumented)
     readonly blur: number;
-    // (undocumented)
     readonly color: string;
-    // (undocumented)
     readonly inner?: boolean | undefined;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly _tag: "Glow";
 }
 
@@ -5161,16 +5146,11 @@ type Grab = {
 
 // @public
 interface Grain {
-    // (undocumented)
     readonly amount: number;
     readonly color?: string | undefined;
-    // (undocumented)
     readonly monochrome?: boolean | undefined;
-    // (undocumented)
     readonly seed?: number | undefined;
-    // (undocumented)
     readonly size?: number | undefined;
-    // (undocumented)
     readonly _tag: "Grain";
 }
 
@@ -5467,26 +5447,19 @@ const grid: Engine;
 // @public
 interface Ground<R = never> {
     // (undocumented)
-    readonly at: (time: Duration.Duration) => Effect.Effect<Point_3, never, R>;
+    readonly at: (time: Duration.Duration) => Effect.Effect<Point_4, never, R>;
 }
 
 // @public
 interface Group {
-    // (undocumented)
     readonly blend?: BlendMode | undefined;
     readonly clip?: ClipShape | undefined;
     readonly effect?: string | ReadonlyArray<string> | undefined;
-    // (undocumented)
     readonly id: string;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly parallax?: number | undefined;
-    // (undocumented)
     readonly parent?: string | undefined;
-    // (undocumented)
     readonly pose?: Pose_2 | undefined;
-    // (undocumented)
     readonly space?: "world" | "viewport" | undefined;
     readonly transform?: Matrix | undefined;
 }
@@ -5793,17 +5766,12 @@ const Hovered: Schema.Struct<{
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
 
-// @public (undocumented)
-interface Icon extends Base {
-    // (undocumented)
+// @public
+interface Icon extends MarkBase {
     readonly name: string;
-    // (undocumented)
     readonly size: number;
-    // (undocumented)
     readonly _tag: "Icon";
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -5826,26 +5794,20 @@ const idOpt: Schema.optionalKey<Schema.String>;
 const image: (id: string, role: Role_3, part: Part_6, input: Box_8, picture: Pick<Scene_4.Image, "href" | "fit" | "focus" | "radius" | "alt">) => Scene_4.Image;
 
 // @public
-interface Image_2 extends Base {
+interface Image_2 extends MarkBase {
     readonly alt?: string | undefined;
     readonly fit?: ImageFit | undefined;
     readonly focus?: readonly [u: number, v: number] | undefined;
-    // (undocumented)
     readonly height: number;
-    // (undocumented)
     readonly href: string;
     readonly natural?: {
         readonly width: number;
         readonly height: number;
     } | undefined;
     readonly radius?: number | undefined;
-    // (undocumented)
     readonly _tag: "Image";
-    // (undocumented)
     readonly width: number;
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -5890,6 +5852,12 @@ declare namespace index {
         Track_2 as Track
     }
 }
+
+// @public
+const index_2: (self: Scene_3) => SpatialIndex;
+
+// @public
+const indexAgrees: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const indexAt_2: typeof Films.indexAt;
@@ -5945,7 +5913,7 @@ type Input_4 = typeof Input_4.Type;
 // @public
 interface Inputs {
     readonly cues: ReadonlyArray<Cue>;
-    readonly move: Option_2.Option<Point_3>;
+    readonly move: Option_2.Option<Point_4>;
 }
 
 // @public
@@ -6820,7 +6788,7 @@ interface Length {
 }
 
 // @public
-const length_2: (outline: Outline) => number;
+const length_2: (self: Outline) => number;
 
 // @public
 const length_4: typeof Films.length;
@@ -6862,7 +6830,7 @@ interface Line<S, R = never> extends Pipeable.Pipeable {
     readonly moments: ReadonlyArray<Moment>;
     // (undocumented)
     readonly name: string;
-    readonly point: (time: Duration.Input, name: string) => Effect.Effect<Option_2.Option<Point_3>, never, R>;
+    readonly point: (time: Duration.Input, name: string) => Effect.Effect<Option_2.Option<Point_4>, never, R>;
     // (undocumented)
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     // (undocumented)
@@ -6905,9 +6873,6 @@ const lines: (out: Array<number>, ...pts: ReadonlyArray<number>) => Array<number
 
 // @public
 const linesType: (text: string) => Option_2.Option<string>;
-
-// @public
-const lineTo: (points: Array<number>, x: number, y: number) => void;
 
 // @public
 const lineTokens: (line: string) => Array<string>;
@@ -7294,11 +7259,30 @@ interface Margins {
     readonly top?: number | undefined;
 }
 
-// @public (undocumented)
+// @public
 type Mark = Rect | Ellipse | Path | Text_4 | Icon | Image_2;
 
 // @public
 const MARK_ROLES: readonly ["node", "edge", "label", "group", "lane", "axis", "grid", "series", "legend", "title", "note", "decoration", "handle"];
+
+// @public
+interface MarkBase {
+    readonly class?: string | undefined;
+    readonly clip?: ClipShape | undefined;
+    readonly group?: string | undefined;
+    readonly id: string;
+    readonly key?: string | undefined;
+    readonly label?: string | undefined;
+    readonly layer?: string | undefined;
+    readonly link?: string | undefined;
+    readonly paint?: Paint | undefined;
+    readonly part?: string | undefined;
+    readonly parts?: ReadonlyArray<string> | undefined;
+    readonly pose?: Pose_2 | undefined;
+    readonly role: Role;
+    readonly row?: number | undefined;
+    readonly transform?: Matrix | undefined;
+}
 
 // @public
 const MarkerDef: Schema.Struct<{
@@ -7649,7 +7633,7 @@ declare namespace Mix {
     export {
         ArcOptions,
         PaceOptions,
-        Point_4 as Point,
+        Point_5 as Point,
         SpringOptions,
         Blend,
         Inner,
@@ -7683,9 +7667,6 @@ interface Mixer<S> {
 
 // @public
 const mixMarks: (base: Scene_4.Mark, peers: ReadonlyArray<readonly [Scene_4.Mark, number]>, withTransform?: boolean) => Scene_4.Mark;
-
-// @public
-const mixMatrix_2: (from: Matrix, to: Matrix, t: number) => Matrix;
 
 // @public (undocumented)
 const Model: Schema.Codec<AgentFlow, unknown>;
@@ -8640,10 +8621,8 @@ interface Outcome {
 
 // @public
 interface Outline {
-    // (undocumented)
-    readonly closed: boolean;
-    // (undocumented)
-    readonly points: ReadonlyArray<number>;
+    readonly contours: ReadonlyArray<Contour>;
+    readonly fillRule: "nonzero" | "evenodd";
 }
 
 // @public
@@ -8759,16 +8738,11 @@ const packLanes1D: (runs: ReadonlyArray<readonly [number, number]>, gap?: number
 
 // @public
 interface PageBox {
-    // (undocumented)
     readonly document: Box_2;
-    // (undocumented)
     readonly id: string;
-    // (undocumented)
     readonly name?: string | undefined;
     readonly role?: string | undefined;
-    // (undocumented)
     readonly text?: string | undefined;
-    // (undocumented)
     readonly viewport: Box_2;
 }
 
@@ -8780,20 +8754,15 @@ class PageClock extends /*#__PURE__*/ PageClock_base {
 interface Paint {
     readonly blend?: BlendMode | undefined;
     readonly cap?: "butt" | "round" | "square" | undefined;
-    // (undocumented)
     readonly dash?: ReadonlyArray<number> | undefined;
     readonly dashOffset?: number | undefined;
     readonly effect?: string | ReadonlyArray<string> | undefined;
     readonly fill?: string | undefined;
-    // (undocumented)
     readonly head?: string | undefined;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly stroke?: string | undefined;
-    // (undocumented)
+    readonly strokeScaling?: "scale" | "fixed" | undefined;
     readonly strokeWidth?: number | undefined;
-    // (undocumented)
     readonly tail?: string | undefined;
 }
 
@@ -9096,10 +9065,8 @@ const Patched: Schema.Struct<{
 const patchInverse: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
-interface Path extends Base {
-    // (undocumented)
+interface Path extends MarkBase {
     readonly outline: Outline;
-    // (undocumented)
     readonly _tag: "Path";
 }
 
@@ -9112,20 +9079,14 @@ const path_2: (id: string, role: Role_3, part: Part_6, points: ReadonlyArray<num
     _tag: "Path";
     id: string;
     role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
-    outline: {
-        points: readonly number[];
-        closed: boolean;
-    };
+    outline: Scene_4.Outline;
     paint: Scene_4.Paint;
 } | {
     part: string;
     _tag: "Path";
     id: string;
     role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
-    outline: {
-        points: readonly number[];
-        closed: boolean;
-    };
+    outline: Scene_4.Outline;
     paint: Scene_4.Paint;
 };
 
@@ -9268,11 +9229,8 @@ interface PlacementOptions {
 
 // @public
 interface PlaceOptions {
-    // (undocumented)
     readonly id: string;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly transform?: Matrix | undefined;
 }
 
@@ -9370,11 +9328,9 @@ declare namespace Png {
 class PngError extends /*#__PURE__*/ PngError_base {
 }
 
-// @public (undocumented)
+// @public
 interface Point {
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -9382,16 +9338,16 @@ interface Point {
 const point: (x: number, y: number) => Point;
 
 // @public
-const Point_3: Schema.Struct<{
+const Point_4: Schema.Struct<{
     readonly x: Schema.Finite;
     readonly y: Schema.Finite;
 }>;
 
 // @public (undocumented)
-type Point_3 = typeof Point_3.Type;
+type Point_4 = typeof Point_4.Type;
 
 // @public
-interface Point_4 {
+interface Point_5 {
     // (undocumented)
     readonly x: number;
     // (undocumented)
@@ -9399,7 +9355,7 @@ interface Point_4 {
 }
 
 // @public (undocumented)
-const Point_5: Schema.Struct<{
+const Point_6: Schema.Struct<{
     radius: Schema.optionalKey<Schema.Finite>;
     color: Schema.optionalKey<Schema.String>;
     strokeColor: Schema.optionalKey<Schema.String>;
@@ -9411,7 +9367,7 @@ const Point_5: Schema.Struct<{
 }>;
 
 // @public (undocumented)
-type Point_5 = typeof Point_5.Type;
+type Point_6 = typeof Point_6.Type;
 
 // @public
 const pointAt: {
@@ -9419,12 +9375,12 @@ const pointAt: {
         readonly distance: number;
     } | {
         readonly share: number;
-    }): (outline: Outline) => {
+    }): (self: Outline) => {
         readonly point: Point;
         readonly tangent: Point;
         readonly angle: number;
     };
-    (outline: Outline, at: {
+    (self: Outline, at: {
         readonly distance: number;
     } | {
         readonly share: number;
@@ -9442,7 +9398,9 @@ const pointer: (tokens: ReadonlyArray<string | number>) => string;
 const poly: (pts: ReadonlyArray<number>) => Array<number>;
 
 // @public
-const polyline: (points: ReadonlyArray<Point>) => Outline;
+const polyline: (points: ReadonlyArray<Point>, options?: {
+    readonly closed?: boolean | undefined;
+}) => Outline;
 
 declare namespace Pose {
     export {
@@ -9458,17 +9416,11 @@ declare namespace Pose {
 
 // @public
 interface Pose_2 {
-    // (undocumented)
     readonly origin?: Origin | undefined;
-    // (undocumented)
     readonly rotate?: number | undefined;
-    // (undocumented)
     readonly scale?: number | readonly [sx: number, sy: number] | undefined;
-    // (undocumented)
     readonly skew?: readonly [kx: number, ky: number] | undefined;
-    // (undocumented)
     readonly x?: number | undefined;
-    // (undocumented)
     readonly y?: number | undefined;
 }
 
@@ -9479,11 +9431,8 @@ type Pose_3<S> = {
 
 // @public
 interface Posed {
-    // (undocumented)
     readonly mark: Mark_2;
-    // (undocumented)
     readonly _tag: "Posed";
-    // (undocumented)
     readonly transform: Matrix_2;
 }
 
@@ -10085,19 +10034,13 @@ interface Recorder {
 // @public
 const recorder: typeof Fakes.recorder;
 
-// @public (undocumented)
-interface Rect extends Base {
-    // (undocumented)
+// @public
+interface Rect extends MarkBase {
     readonly height: number;
-    // (undocumented)
     readonly radius?: number | undefined;
-    // (undocumented)
     readonly _tag: "Rect";
-    // (undocumented)
     readonly width: number;
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -10444,8 +10387,8 @@ const rgba: (css: string) => Option_2.Option<Rgba>;
 
 // @public
 const riding_2: {
-    <G, R2>(ground: Line<G, R2>, ...where: [G] extends [number] ? [where?: (state: G) => Point_3] : [where: (state: G) => Point_3]): <S, F, R>(actor: Actor<S, F, R>) => Actor<S, F, R | R2>;
-    <S, F, R, G, R2>(actor: Actor<S, F, R>, ground: Line<G, R2>, ...where: [G] extends [number] ? [where?: (state: G) => Point_3] : [where: (state: G) => Point_3]): Actor<S, F, R | R2>;
+    <G, R2>(ground: Line<G, R2>, ...where: [G] extends [number] ? [where?: (state: G) => Point_4] : [where: (state: G) => Point_4]): <S, F, R>(actor: Actor<S, F, R>) => Actor<S, F, R | R2>;
+    <S, F, R, G, R2>(actor: Actor<S, F, R>, ground: Line<G, R2>, ...where: [G] extends [number] ? [where?: (state: G) => Point_4] : [where: (state: G) => Point_4]): Actor<S, F, R | R2>;
 };
 
 // @public
@@ -10801,6 +10744,7 @@ declare namespace Scene {
         Blur,
         Box_2 as Box,
         ClipShape,
+        Contour,
         Deform,
         Defs,
         EffectDef,
@@ -10814,6 +10758,7 @@ declare namespace Scene {
         Image_2 as Image,
         ImageFit,
         Mark,
+        MarkBase,
         Matrix,
         Origin,
         Outline,
@@ -10834,7 +10779,9 @@ declare namespace Scene {
         Text_4 as Text,
         Nested,
         Posed,
-        schema_2 as schema,
+        TraceOptions,
+        SpatialIndex,
+        SceneSchema as Schema,
         TypeId,
         isScene,
         modify,
@@ -10844,6 +10791,8 @@ declare namespace Scene {
         size,
         hit,
         near,
+        index_2 as index,
+        trace,
         distance_2 as distance,
         find,
         ofPart,
@@ -10854,13 +10803,13 @@ declare namespace Scene {
         length_2 as length,
         trim,
         polyline,
-        lineTo,
+        cubicOutline,
         compose,
         toSpace,
         fromSpace,
         fromPage,
         parts,
-        frame,
+        boundsOf,
         surfaces,
         deform,
         repaint,
@@ -10877,7 +10826,6 @@ declare namespace Scene {
         project,
         group,
         nested,
-        mixMatrix_2 as mixMatrix,
         safeImageHref,
         placeImage,
         move,
@@ -10907,26 +10855,18 @@ interface Scene_3 {
     readonly camera?: Matrix | undefined;
     readonly defs?: Defs | undefined;
     readonly description: string;
-    // (undocumented)
     readonly engine: string;
-    // (undocumented)
     readonly fit: Fit_2;
     readonly groups?: ReadonlyArray<Group> | undefined;
-    // (undocumented)
     readonly height: number;
     readonly layout: ReadonlyArray<Problem_2.Problem>;
-    // (undocumented)
     readonly look: string;
-    // (undocumented)
     readonly marks: ReadonlyArray<Mark>;
     readonly palette: Readonly<Record<string, Swatch>>;
     readonly points: Readonly<Record<string, Point>>;
     readonly provisional: boolean;
-    // (undocumented)
     readonly title: string;
-    // (undocumented)
     readonly type: string;
-    // (undocumented)
     readonly width: number;
 }
 
@@ -10941,6 +10881,7 @@ declare namespace Scene_5 {
         Blur,
         Box_2 as Box,
         ClipShape,
+        Contour,
         Deform,
         Defs,
         EffectDef,
@@ -10954,6 +10895,7 @@ declare namespace Scene_5 {
         Image_2 as Image,
         ImageFit,
         Mark,
+        MarkBase,
         Matrix,
         Origin,
         Outline,
@@ -10974,7 +10916,9 @@ declare namespace Scene_5 {
         Text_4 as Text,
         Nested,
         Posed,
-        schema_2 as schema,
+        TraceOptions,
+        SpatialIndex,
+        SceneSchema as Schema,
         TypeId,
         isScene,
         modify,
@@ -10984,6 +10928,8 @@ declare namespace Scene_5 {
         size,
         hit,
         near,
+        index_2 as index,
+        trace,
         distance_2 as distance,
         find,
         ofPart,
@@ -10994,13 +10940,13 @@ declare namespace Scene_5 {
         length_2 as length,
         trim,
         polyline,
-        lineTo,
+        cubicOutline,
         compose,
         toSpace,
         fromSpace,
         fromPage,
         parts,
-        frame,
+        boundsOf,
         surfaces,
         deform,
         repaint,
@@ -11017,7 +10963,6 @@ declare namespace Scene_5 {
         project,
         group,
         nested,
-        mixMatrix_2 as mixMatrix,
         safeImageHref,
         placeImage,
         move,
@@ -11030,17 +10975,27 @@ declare namespace Scene_5 {
     }
 }
 
+declare namespace SceneLaws {
+    export {
+        indexAgrees,
+        traceAffine,
+        traceOnBoundary,
+        traceTotal,
+        groupsCompose
+    }
+}
+
 // @public
 const scenes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn_2, Err, R | Text_3.TextMetrics>;
+
+// @public
+const SceneSchema: Schema.Codec<Scene_3, unknown>;
 
 // @public
 const schema: Schema.Codec<Look_3, unknown>;
 
 // @public
-const schema_2: Schema.Codec<Scene_3, unknown>;
-
-// @public
-const schema_4: typeof Scripts.schema;
+const schema_3: typeof Scripts.schema;
 
 // @public
 type Scheme = "light" | "dark" | "attribute" | "auto";
@@ -11107,7 +11062,7 @@ declare namespace Script {
         at_3 as at,
         after_2 as after,
         onWord_2 as onWord,
-        schema_4 as schema,
+        schema_3 as schema,
         decode_2 as decode,
         codes_3 as codes,
         plan_2 as plan,
@@ -11330,17 +11285,11 @@ const severityOf: (code: Code) => Severity;
 // @public
 interface Shadow {
     readonly blur: number;
-    // (undocumented)
     readonly color: string;
-    // (undocumented)
     readonly dx: number;
-    // (undocumented)
     readonly dy: number;
-    // (undocumented)
     readonly opacity?: number | undefined;
-    // (undocumented)
     readonly spread?: number | undefined;
-    // (undocumented)
     readonly _tag: "Shadow";
 }
 
@@ -11424,9 +11373,7 @@ const Side_2: Schema.Literals<readonly ["left", "right", "top", "bottom"]>;
 
 // @public
 interface Size {
-    // (undocumented)
     readonly height: number;
-    // (undocumented)
     readonly width: number;
 }
 
@@ -11691,9 +11638,7 @@ type Span_3 = {
 
 // @public
 interface Spanning {
-    // (undocumented)
     readonly from: Point;
-    // (undocumented)
     readonly to: Point;
 }
 
@@ -11704,6 +11649,12 @@ const spans: () => Map<string, {
     readonly endLine: number;
     readonly endColumn: number;
 }>;
+
+// @public
+interface SpatialIndex {
+    readonly kNearest: (point: Point, k: number, keep?: (id: string) => boolean) => ReadonlyArray<string>;
+    readonly search: (box: Box_2) => ReadonlyArray<string>;
+}
 
 // @public
 interface Spec<M> extends Pipeable.Pipeable {
@@ -11809,7 +11760,7 @@ declare namespace Stage {
     export {
         Box_6 as Box,
         Part_4 as Part,
-        Point_3 as Point,
+        Point_4 as Point,
         Shape,
         Snapshot,
         Stage_2 as Stage,
@@ -12101,12 +12052,9 @@ const stepped: {
 
 // @public
 interface Sticker {
-    // (undocumented)
     readonly color: string;
     readonly shadow?: Omit<Shadow, "_tag"> | undefined;
-    // (undocumented)
     readonly _tag: "Sticker";
-    // (undocumented)
     readonly width: number;
 }
 
@@ -12137,11 +12085,8 @@ const stmt: <S>(read: (s: S, text: string, cx: Grammar_2.Context<S>) => S | void
 
 // @public
 interface Stop {
-    // (undocumented)
     readonly color: string;
-    // (undocumented)
     readonly offset: number;
-    // (undocumented)
     readonly opacity?: number | undefined;
 }
 
@@ -12351,9 +12296,7 @@ declare namespace Svg_2 {
 
 // @public
 interface Swatch {
-    // (undocumented)
     readonly dark?: string | undefined;
-    // (undocumented)
     readonly light: string;
 }
 
@@ -12537,6 +12480,7 @@ declare namespace testing {
         contrast_2 as contrast,
         paintOnly,
         groupsCompose,
+        SceneLaws,
         cameraText,
         reducedCuts,
         TestMotion,
@@ -12546,8 +12490,8 @@ declare namespace testing {
         laws_3 as laws,
         ContextLaws,
         dragFeel,
-        LayerTransparencyLaws,
-        EffectLaws
+        EffectLaws,
+        LayerTransparencyLaws
     }
 }
 
@@ -12648,20 +12592,13 @@ const text_2: (id: string, box: Text_3.Box, font: Text_3.Font, at: At, t?: Tags)
 const text_3: (id: string, part: Part_6, role: Role_3, b: Text_3.Box, font: Text_3.Font, input: At_2, fill?: string, anchor?: Scene_4.Text["anchor"]) => Scene_4.Text;
 
 // @public
-interface Text_4 extends Base {
-    // (undocumented)
+interface Text_4 extends MarkBase {
     readonly anchor: "start" | "middle" | "end";
-    // (undocumented)
     readonly font: Text_3.Font;
-    // (undocumented)
     readonly lines: ReadonlyArray<string>;
-    // (undocumented)
     readonly _tag: "Text";
-    // (undocumented)
     readonly widths: ReadonlyArray<number>;
-    // (undocumented)
     readonly x: number;
-    // (undocumented)
     readonly y: number;
 }
 
@@ -12979,6 +12916,29 @@ class ToTerminal extends /*#__PURE__*/ ToTerminal_base {
 // @public
 const toWorld: (length: ScreenPx, zoom: number) => WorldPx;
 
+// @public
+const trace: {
+    (direction: Point, options?: Traces.TraceOptions): (self: Mark) => Option_2.Option<Point>;
+    (self: Mark, direction: Point, options?: Traces.TraceOptions): Option_2.Option<Point>;
+};
+
+// @public
+const traceAffine: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+const traceOnBoundary: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+interface TraceOptions {
+    readonly hit?: "outermost" | "first" | undefined;
+    readonly origin?: "anchor" | "polylabel" | Point_2 | undefined;
+    readonly setback?: number | undefined;
+    readonly stroke?: "path" | "outer" | undefined;
+}
+
+// @public
+const traceTotal: (options?: LawOptions) => Effect.Effect<LawResult>;
+
 declare namespace Track {
     export {
         Span_3 as Span,
@@ -13101,8 +13061,8 @@ const TRIANGLE: {
 
 // @public
 const trim: {
-    (from: number, to: number): (outline: Outline) => Outline;
-    (outline: Outline, from: number, to: number): Outline;
+    (from: number, to: number): (self: Outline) => Outline;
+    (self: Outline, from: number, to: number): Outline;
 };
 
 // @public
@@ -13871,7 +13831,7 @@ declare namespace types_quadrant {
         QuadrantChart as Model_,
         QuadrantChart_2 as QuadrantChart,
         Style_2 as Style,
-        Point_5 as Point,
+        Point_6 as Point,
         Model_19 as Model
     }
 }
@@ -13897,7 +13857,7 @@ declare namespace types_quadrant_mermaid {
 declare namespace types_quadrant_model {
     export {
         Style_2 as Style,
-        Point_5 as Point,
+        Point_6 as Point,
         QuadrantChart,
         Model_19 as Model
     }

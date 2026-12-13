@@ -69,6 +69,7 @@ type Group =
   | "scene"
   | "layout"
   | "render"
+  | "morph"
   | "motion"
   | "core"
   | "types"
@@ -91,6 +92,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ],
   ["layout", /^(Layout\.ts|Track\.ts|internal\/layout\/.+)$/],
   ["render", /^(Svg\.ts|Png\.ts|Frames\.ts|Assets\.ts|internal\/scene\/(svg|svgDefs)\.ts|internal\/render\/[^/]+)$/],
+  ["morph", /^((Curve|Spring|Morph|Transition)\.ts|internal\/morph\/[^/]+)$/],
   [
     "motion",
     /^((Motion|Script|Move|Manner|Mix|Pose|Stage|Host|Film|View|ScriptTesting|HostTesting)\.ts|internal\/motion\/[^/]+)$/
@@ -112,6 +114,7 @@ const TO_CORE: ReadonlyArray<Group> = [
   "scene",
   "layout",
   "render",
+  "morph",
   "motion",
   "drag",
   "core"
@@ -126,10 +129,11 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
   scene: ["doc", "text"],
   layout: ["doc"],
   render: ["doc", "text", "scene"],
-  motion: ["doc", "scene"],
-  core: ["doc", "grammar", "scale", "text", "scene", "layout", "motion", "drag"],
+  morph: ["doc", "text", "scene"],
+  motion: ["doc", "scene", "morph"],
+  core: ["doc", "grammar", "scale", "text", "scene", "layout", "morph", "motion", "drag"],
   types: TO_CORE,
-  drag: ["doc", "text", "scene", "layout", "motion"],
+  drag: ["doc", "text", "scene", "layout", "morph", "motion"],
   board: TO_CORE,
   agent: TO_CORE,
   cli: [...TO_CORE, "types", "agent"],

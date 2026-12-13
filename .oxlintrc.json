@@ -225,6 +225,7 @@
                   "**/packages/scene/**",
                   "**/packages/layout/**",
                   "**/packages/render/**",
+                  "**/packages/morph/**",
                   "**/packages/motion/**",
                   "**/packages/drag/**",
                   "**/packages/core/**",

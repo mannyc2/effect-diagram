@@ -1,7 +1,7 @@
 /**
  * Signals: values over time, pure and seekable. A signal has a length (`durationMs`, `duration`) and a value at every
  * time: `at` takes a `Duration.Input` (a number is ms) and parses it once; `sample` takes ms, for hot loops; `atFrame`
- * takes a whole frame and a rate (`Fps`, exact as `[30000, 1001]`), its time worked out from the rate's integers so
+ * takes a whole frame and a rate (`Units.Fps`, exact as `[30000, 1001]`), its time worked out from the rate's integers so
  * nothing drifts. Outside its range a signal reads as its `Extrapolate` says: held (`clamp`, the default), carried on
  * (`extend`), wrapped (`wrap`) or the time itself (`identity`), Remotion's four.
  *
@@ -16,6 +16,7 @@
 import * as Color from "@effect-diagram/scene/Color"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import type * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
@@ -26,7 +27,7 @@ import { curveOf } from "./internal/motion/curve.ts"
 import * as S from "./internal/motion/signal.ts"
 
 export { SignalError, TypeId } from "./internal/motion/signal.ts"
-export type { Extrapolate, Fps, Signal } from "./internal/motion/signal.ts"
+export type { Extrapolate, Signal } from "./internal/motion/signal.ts"
 
 type Signal<A> = S.Signal<A>
 
@@ -329,12 +330,9 @@ export const extrapolate: {
  * of the rate's integers, so frame boundaries fall the same on every platform and nothing adds up to drift.
  */
 export const atFrame: {
-  (frame: number, fps: S.Fps): <A>(self: Signal<A>) => A
-  <A>(self: Signal<A>, frame: number, fps: S.Fps): A
-} = /*#__PURE__*/ dual(3, <A>(self: Signal<A>, frame: number, fps: S.Fps): A => self.sample(S.frameTime(frame, fps)))
-
-/** How many frames show `[0, durationMs]` at `fps`: frame 0 up to the first frame at or past the end. */
-export const frameCount: (durationMs: number, fps: S.Fps) => number = S.frameCount
-
-/** The time of frame `frame` at `fps`, in ms: `frame × 1000 × den / num`, one division. */
-export const frameTime: (frame: number, fps: S.Fps) => number = S.frameTime
+  (frame: number, fps: Units.Fps): <A>(self: Signal<A>) => A
+  <A>(self: Signal<A>, frame: number, fps: Units.Fps): A
+} = /*#__PURE__*/ dual(
+  3,
+  <A>(self: Signal<A>, frame: number, fps: Units.Fps): A => self.sample(S.frameTime(frame, fps))
+)

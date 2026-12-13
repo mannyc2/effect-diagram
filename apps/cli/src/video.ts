@@ -51,7 +51,9 @@ const qualityArgs = (format: Video.Format, quality: number | undefined): Readonl
 }
 
 /** A rate as ffmpeg reads it: `30`, or `30000/1001`. */
-const rateArg = (fps: Frames.Fps): string => (typeof fps === "number" ? `${fps}` : `${fps[0]}/${fps[1]}`)
+const rateArg = (
+  fps: Video.EncodeOptions["fps"]
+): string => (typeof fps === "number" ? `${fps}` : `${fps[0]}/${fps[1]}`)
 
 const failed = (reason: string, cause?: unknown) =>
   new Video.VideoError(cause === undefined ? { reason } : { reason, cause })

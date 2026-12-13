@@ -16,7 +16,7 @@ import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 
 const PNG_HEAD = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
-const timeline: Frames.Seekable = { duration: 100, at: () => Scene.empty(16, 16) }
+const timeline: Frames.Seekable = { durationMs: 100, sample: () => Scene.empty(16, 16) }
 const options: Video.EncodeOptions = { format: "mp4", fps: [30_000, 1001], width: 16, height: 16, out: "out.mp4" }
 
 describe("render, used wrongly", () => {

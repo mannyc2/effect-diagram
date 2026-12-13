@@ -10,12 +10,13 @@
  * @since 1.0.0
  * @stability unstable
  */
+import type * as Units from "@effect-diagram/scene/Units"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
-import { type Fps, frameTime } from "./internal/motion/signal.ts"
+import { frameTime } from "./internal/motion/signal.ts"
 
 /** A source of frame times: each frame's time in ms on the `Clock`, as it comes due. */
 export interface FrameClockService {
@@ -26,7 +27,7 @@ export interface FrameClockService {
  * Frames at `fps` from when the stream is read: frame `i` due at the start plus `frameTime(i, fps)` (to the whole ms,
  * a clock's grain), slept for on the `Clock`; a frame already past is skipped.
  */
-export const paced = (fps: Fps): FrameClockService => ({
+export const paced = (fps: Units.Fps): FrameClockService => ({
   ticks: Stream.unwrap(Effect.map(Clock.currentTimeMillis, (start) =>
     Stream.unfold(0, (i) =>
       Effect.gen(function*() {
@@ -47,4 +48,4 @@ export class FrameClock
 {}
 
 /** Frames at a fixed rate on the `Clock` for everything inside. */
-export const layerFixed = (fps: Fps): Layer.Layer<never> => Layer.succeed(FrameClock)(paced(fps))
+export const layerFixed = (fps: Units.Fps): Layer.Layer<never> => Layer.succeed(FrameClock)(paced(fps))

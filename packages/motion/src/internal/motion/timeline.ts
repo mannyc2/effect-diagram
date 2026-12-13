@@ -132,9 +132,6 @@ const TimelineProto = {
 export const isTimeline = (u: unknown): u is Motion.Timeline =>
   Predicate.hasProperty(u, TimelineTypeId) && u[TimelineTypeId] === TimelineTypeId
 
-/** A camera's zoom: how much its map scales the drawing (1 for none). */
-const zoomOf = (m: Scene.Matrix | undefined): number => (m === undefined ? 1 : Math.hypot(m[0], m[1]))
-
 const pathOf = (scene: Scene.Scene, step: Along) => {
   let o: Scene.Outline
   if ("contours" in step.through) {
@@ -463,39 +460,17 @@ export const timeline = (
       ? scene
       : shoot(scene, view.to, still(scene), (time - reset.start) / (reset.end - reset.start), into)
   }
-  const manifest = (): Motion.ResourceManifest => {
-    const scenes = [...Array.map(shows, (s) => s.scene), ...Array.map(meta.scenes ?? [], (f) => f())]
-    const zoom = Math.max(1, ...Array.map(views, (v) => zoomOf(seek(v.end, false).camera)))
-    const marks = Array.flatMap(scenes, (sc) => Array.map(sc.marks, (m) => ({ m, scale: sc.fit.scale })))
-    const fonts = Array.dedupe(Array.flatMap(marks, ({ m }) => (m._tag === "Text" ? [m.font.family] : [])))
-    const largest = new Map<string, { width: number; height: number }>()
-    for (const { m, scale } of marks) {
-      if (m._tag !== "Image") continue
-      const [w, h] = [Math.ceil(m.width * scale * zoom), Math.ceil(m.height * scale * zoom)]
-      const known = largest.get(m.href)
-      largest.set(m.href, { width: Math.max(w, known?.width ?? 0), height: Math.max(h, known?.height ?? 0) })
-    }
-    const grainSeeds = Array.dedupe(
-      Array.flatMap(
-        scenes,
-        (sc) =>
-          Array.flatMap(
-            Record.values(sc.defs?.effects ?? {}),
-            (e) => e._tag === "Grain" && e.seed !== undefined ? [e.seed] : []
-          )
-      )
+  // What its frames need: each shown scene, each camera's framing where it starts and where it rests (its zoom's
+  // ends, so a picture is kept at the most pixels a camera shows it), and the scenes its signals say they draw.
+  const manifest = (): Scene.Manifest =>
+    Scene.manifestOf(
+      [
+        ...Array.map(shows, (s) => s.scene),
+        ...Array.flatMap(views, (v) => [seek(v.start, false), seek(v.end, false)]),
+        ...Array.map(meta.scenes ?? [], (f) => f())
+      ],
+      meta.dynamic ?? Array.some(spots, (s) => s.step._tag === "Overlay")
     )
-    return {
-      dynamic: meta.dynamic ?? Array.some(spots, (s) => s.step._tag === "Overlay"),
-      fonts,
-      images: Array.map([...largest], ([href, size]) => ({
-        href,
-        maxDecodeWidth: size.width,
-        maxDecodeHeight: size.height
-      })),
-      grainSeeds
-    }
-  }
   const fields = {
     durationMs: end,
     duration: Duration.millis(end),
@@ -507,7 +482,7 @@ export const timeline = (
     seek,
     sample: (ms: number) => seek(ms),
     at: (time: Duration.Input) => seek(Units.millisUnsafe(time, "offset")),
-    atFrame: (i: number, fps: Parameters<typeof frameTime>[1]) => seek(frameTime(i, fps)),
+    atFrame: (i: number, fps: Units.Fps) => seek(frameTime(i, fps)),
     windows,
     [INSIDE]: { options, meta, spots, settled }
   }

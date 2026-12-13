@@ -224,8 +224,11 @@ const drawnPng = (svg: string) =>
     return yield* r.rasterize(svg, { scale: 1 })
   })
 
-/** A timeline over `scene` at each time, `duration` ms long. */
-const over = (duration: number, scene: (time: number) => Scene.Scene): Frames.Seekable => ({ duration, at: scene })
+/** A timeline over `scene` at each time, `durationMs` ms long. */
+const over = (durationMs: number, scene: (time: number) => Scene.Scene): Frames.Seekable => ({
+  durationMs,
+  sample: scene
+})
 
 /** How alike two frames are: their peak signal over their mean squared difference, in dB (Infinity when equal). */
 const psnr = (a: Uint8Array, b: Uint8Array): number => {

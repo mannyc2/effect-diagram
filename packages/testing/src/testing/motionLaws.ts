@@ -17,6 +17,7 @@ import * as Preferences from "@effect-diagram/motion/Preferences"
 import * as Signal from "@effect-diagram/motion/Signal"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import * as Units from "@effect-diagram/scene/Units"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Text from "@effect-diagram/text/Text"
 import * as Arbitrary from "effect/Arbitrary"
@@ -250,7 +251,7 @@ export const afterPreviousAssociative = (options?: LawOptions): Effect.Effect<La
     options
   )
 
-const RATES: ReadonlyArray<Signal.Fps> = [24, 25, 30, 50, 60, [24000, 1001], [30000, 1001], [60000, 1001]]
+const RATES: ReadonlyArray<Units.Fps> = [24, 25, 30, 50, 60, [24000, 1001], [30000, 1001], [60000, 1001]]
 
 const Frames = /*#__PURE__*/ Schema.Struct({
   rate: /*#__PURE__*/ int(0, 7), // RATES' indexes
@@ -261,7 +262,7 @@ const Frames = /*#__PURE__*/ Schema.Struct({
  * A frame's time is exact and its frames half-open, at every rate, the NTSC ones too: frame `i` at `num/den` fps is
  * at `i·1000·den/num` ms, a whole ms exactly when that is whole and never drifting by a frame however far in; a film
  * as long as frame `i`'s time ends on frame `i` (`i + 1` frames) and one a thousandth of a ms longer takes frame `i + 1`; and a signal
- * read at frame `i` (`Signal.atFrame`) reads that time.
+ * read at frame `i` (`Signal.atFrame`) reads that time (`Units.frameTime`, `Units.frameCount`).
  */
 export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
@@ -274,12 +275,12 @@ export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawRes
         const [num, den] = typeof fps === "number" ? [fps, 1] : fps
         const exact = BigInt(frame) * 1000n * BigInt(den)
         const [whole, rest] = [exact / BigInt(num), exact % BigInt(num)]
-        const t = Signal.frameTime(frame, fps)
+        const t = Units.frameTime(frame, fps)
         const at = { fps: `${num}/${den}`, frame }
         if (rest === 0n ? t !== globalThis.Number(whole) : Math.floor(t) !== globalThis.Number(whole)) {
           return yield* broken(at, `frame ${frame} is at ${t} ms, not ${whole} and ${rest}/${num} ms`)
         }
-        const [ends, past] = [Signal.frameCount(t, fps), Signal.frameCount(t + 1e-3, fps)]
+        const [ends, past] = [Units.frameCount(t, fps), Units.frameCount(t + 1e-3, fps)]
         if (ends !== frame + 1 || past !== frame + 2) {
           return yield* broken(at, `a film ${t} ms long has ${ends} frames and one a thousandth of a ms longer ${past}`)
         }

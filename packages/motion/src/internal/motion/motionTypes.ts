@@ -3,11 +3,11 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Transitions from "@effect-diagram/morph/Transition"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Units from "@effect-diagram/scene/Units"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Duration from "effect/Duration"
 import type * as Inspectable from "effect/Inspectable"
 import type * as Pipeable from "effect/Pipeable"
-import type { Fps } from "./signal.ts"
 
 /** The brand every timeline carries. */
 export const TimelineTypeId = "~effect-diagram/motion/Timeline" as const
@@ -189,20 +189,6 @@ export type Step =
   )
 
 /**
- * What a timeline's frames need before they are drawn (spec 06): the fonts and images every frame draws, each image
- * at the largest size a camera shows it, and the grain seeds; `dynamic` when some frame draws marks only known as it
- * is drawn (an overlay, a signal's scene), so the list can't be complete.
- */
-export interface ResourceManifest {
-  readonly dynamic: boolean
-  readonly fonts: ReadonlyArray<string>
-  readonly images: ReadonlyArray<
-    { readonly href: string; readonly maxDecodeWidth: number; readonly maxDecodeHeight: number }
-  >
-  readonly grainSeeds: ReadonlyArray<number>
-}
-
-/**
  * A pure, seekable timeline (`Pipeable`, `Inspectable`): the scene at any time, by `at` (a `Duration.Input`), by
  * `sample` (ms) or by `atFrame` (a whole frame at a rational rate).
  */
@@ -221,13 +207,13 @@ export interface Timeline extends Pipeable.Pipeable, Inspectable.Inspectable {
   /** What building it found: clips that overlap on a channel without saying how, labels and cues naming nothing. */
   readonly problems: ReadonlyArray<Problem.Problem>
   /** The fonts, images and grain its frames draw. */
-  readonly manifest: () => ResourceManifest
+  readonly manifest: () => Scene.Manifest
   /** The scene at `time` (a number is ms), with overlays drawn on top. */
   readonly at: (time: Duration.Input) => Scene.Scene
   /** The scene at `ms`: the kernel `at` parses into. */
   readonly sample: (ms: number) => Scene.Scene
   /** The scene on frame `frame` at `fps` (`[30000, 1001]` is 29.97 exactly), its time from the rate's integers. */
-  readonly atFrame: (frame: number, fps: Fps) => Scene.Scene
+  readonly atFrame: (frame: number, fps: Units.Fps) => Scene.Scene
 }
 
 /** What a timeline is built with besides its steps. */

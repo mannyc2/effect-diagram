@@ -456,8 +456,8 @@ export const encoderSwapLaw = (
     Effect.gen(function*() {
       const first = scenes[0] ?? Scene.empty(1, 1)
       const seekable: Frames.Seekable = {
-        duration: ((scenes.length - 1) * 1000) / 30,
-        at: (time) => scenes[Math.min(scenes.length - 1, Math.round((time * 30) / 1000))] ?? first,
+        durationMs: ((scenes.length - 1) * 1000) / 30,
+        sample: (time) => scenes[Math.min(scenes.length - 1, Math.round((time * 30) / 1000))] ?? first,
         atFrame: (frame) => scenes[Math.min(scenes.length - 1, frame)] ?? first
       }
       const options = { format: "webm", fps: 30, width: first.width, height: first.height, out: "swap" } as const

@@ -6,6 +6,7 @@
 import * as Units from "@effect-diagram/scene/Units"
 import * as Duration from "effect/Duration"
 import * as Inspectable from "effect/Inspectable"
+import * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
@@ -14,9 +15,6 @@ import * as Schema from "effect/Schema"
 
 export const TypeId = "~effect-diagram/motion/Signal" as const
 export type TypeId = typeof TypeId
-
-/** Frames a second: a number (`60`, `29.97`) or an exact ratio of integers (`[30000, 1001]` for NTSC's 29.97). */
-export type Fps = number | readonly [num: number, den: number]
 
 /**
  * How a signal reads outside `[0, durationMs]` (Remotion's four): `clamp` holds the edge's value, `extend` keeps
@@ -60,34 +58,17 @@ export const msOf = (input: Duration.Input, kind: Units.DurationKind = "clip"): 
   )
 
 /** A rate as its integers, checked: a `SignalError("InvalidFps")` thrown for one that isn't a positive rate. */
-export const rateOf = (fps: Fps): { readonly num: number; readonly den: number } => {
+export const rateOf = (fps: Units.Fps): Units.Fps => {
+  if (Option.isSome(Units.fpsRatio(fps))) return fps
   const [num, den] = Predicate.isNumber(fps) ? [fps, 1] : fps
-  if (!Number.isFinite(num) || !Number.isFinite(den) || num <= 0 || den <= 0) {
-    throw new SignalError({ reason: "InvalidFps", detail: `${num}/${den}` })
-  }
-  return { num, den }
+  throw new SignalError({ reason: "InvalidFps", detail: `${num}/${den}` })
 }
 
-/**
- * The time of frame `i` in ms: `i × 1000 × den / num`, one division, so frame 9000 at `[30000, 1001]` is 300300 ms
- * exactly and a number rate gives what `i × 1000 / fps` gives.
- */
-export const frameTime = (i: number, fps: Fps): number => {
-  const { num, den } = rateOf(fps)
-  return (Math.round(i) * 1000 * den) / num
-}
+/** `Units.frameTime` at a rate checked first (`rateOf`). */
+export const frameTime = (i: number, fps: Units.Fps): number => Units.frameTime(i, rateOf(fps))
 
-/**
- * The frames that show `[0, durationMs]`: frame 0 to the first at or past the end (which shows the end). A length
- * that is a frame's own time (`frameTime`), off by the division's rounding, ends on that frame, not the next.
- */
-export const frameCount = (durationMs: number, fps: Fps): number => {
-  const { num, den } = rateOf(fps)
-  const d = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 0
-  const k = (d * num) / (1000 * den)
-  const nearest = Math.round(k)
-  return (Math.abs(k - nearest) <= 1e-12 * Math.max(1, k) ? nearest : Math.ceil(k)) + 1
-}
+/** `Units.frameCount` at a rate checked first (`rateOf`). */
+export const frameCount = (durationMs: number, fps: Units.Fps): number => Units.frameCount(durationMs, rateOf(fps))
 
 const wrapped = (ms: number, d: number): number => (d > 0 ? ms - Math.floor(ms / d) * d : 0)
 

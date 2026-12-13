@@ -126,8 +126,8 @@ const svgs = <R>(film: Film.Film<R>) =>
 const timelineOf = (scenes: ReadonlyArray<Scene.Scene>, fps: number, blank: Scene.Scene): Frames.Seekable => {
   const last = scenes.length - 1
   return {
-    duration: (last * 1000) / fps,
-    at: (time) => scenes[Number.clamp(Math.round((time * fps) / 1000), { minimum: 0, maximum: last })] ?? blank
+    durationMs: (last * 1000) / fps,
+    sample: (time) => scenes[Number.clamp(Math.round((time * fps) / 1000), { minimum: 0, maximum: last })] ?? blank
   }
 }
 

@@ -182,10 +182,10 @@ const counting = (scenes: ReadonlyArray<Scene.Scene>, manifest: boolean) => {
     return scenes[Number.clamp(i, { minimum: 0, maximum: scenes.length - 1 })] ?? Scene.empty(1, 1)
   }
   const seekable: Frames.Seekable = {
-    duration: ((scenes.length - 1) * 1000) / 30,
-    at: (time) => at(Math.round((time * 30) / 1000)),
+    durationMs: ((scenes.length - 1) * 1000) / 30,
+    sample: (time) => at(Math.round((time * 30) / 1000)),
     atFrame: (frame) => at(frame),
-    ...(manifest && { manifest: () => Frames.manifestOf(scenes) })
+    ...(manifest && { manifest: () => Scene.manifestOf(scenes) })
   }
   return { asked, seekable }
 }

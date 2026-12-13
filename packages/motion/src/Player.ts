@@ -246,7 +246,9 @@ export const make: (
         const [told, out] = reached(m, m.timeMs, false)
         return [{ ...m, told, status: "settled" }, [...out, { _tag: "Settled", timeMs: m.timeMs }], false]
       }),
-      pause: update((m) => m.status === "playing" ? [{ ...m, status: "paused", last: undefined }, [], false] : [m, [], false]),
+      pause: update((m) =>
+        m.status === "playing" ? [{ ...m, status: "paused", last: undefined }, [], false] : [m, [], false]
+      ),
       seek: (time: Duration.Input) =>
         updateNow((m, now) => {
           const t = Math.min(m.timeline.durationMs, Math.max(0, Units.millisUnsafe(time, "offset")))
@@ -254,8 +256,7 @@ export const make: (
           const status: Status = m.status === "settled" && !atEnd(m, t) ? "paused" : m.status
           return [{ ...m, timeMs: t, told, status, last: now }, [], true]
         }),
-      setRate: (rate: number) =>
-        update((m) => (Number.isFinite(rate) ? [{ ...m, rate }, [], false] : [m, [], false])),
+      setRate: (rate: number) => update((m) => (Number.isFinite(rate) ? [{ ...m, rate }, [], false] : [m, [], false])),
       append: (more: Clips.Clip | Motion.Timeline) =>
         updateNow((m, now) => {
           // Once settled, what follows starts where the player stands, not back at the last group's tail.
@@ -280,7 +281,11 @@ export const make: (
             const h = 4
             const velocity = o?.initialVelocity ??
               (m.status === "playing" && m.timeMs >= h && !reduced
-                ? Array.reduce([...Carry.velocities(draw({ ...m, timeMs: m.timeMs - h }, false), now, h)], new Map<string, Carry.Channels>(), (acc, [id, v]) => acc.set(id, Array.map(v, (x) => x * m.rate)))
+                ? Array.reduce(
+                  [...Carry.velocities(draw({ ...m, timeMs: m.timeMs - h }, false), now, h)],
+                  new Map<string, Carry.Channels>(),
+                  (acc, [id, v]) => acc.set(id, Array.map(v, (x) => x * m.rate))
+                )
                 : new Map<string, Carry.Channels>())
             const clip = Clips.clipOf(more)
             const spec: Clips.Spec = {

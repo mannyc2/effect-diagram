@@ -146,7 +146,8 @@ const isPartRef = (u: unknown): u is Part.Ref =>
 const selected = (select: Part.Select, scene: Scene.Scene): ReadonlyArray<string> =>
   Array.map(
     Array.filter(scene.marks, (m) =>
-      (select.ids === undefined || select.ids.includes(m.id) || (m.part !== undefined && select.ids.includes(m.part))) &&
+      (select.ids === undefined || select.ids.includes(m.id) ||
+        (m.part !== undefined && select.ids.includes(m.part))) &&
       (select.role === undefined || m.role === select.role) &&
       (select.class === undefined || m.class === select.class) &&
       (select.collection === undefined || (m.part ?? m.id).startsWith(`${select.collection}/`))),
@@ -306,7 +307,11 @@ const pathMark = (id: string, outline: Scene.Outline, color: string, width: numb
 /** A flash of light travelling along each target's outline (Manim's `ShowPassingFlash`): `width` a share of it. */
 export const passingFlash = (
   target: Target,
-  options: { readonly duration: Duration.Input; readonly width?: number | undefined; readonly color?: string | undefined }
+  options: {
+    readonly duration: Duration.Input
+    readonly width?: number | undefined
+    readonly color?: string | undefined
+  }
 ): Clip => {
   const d = ms(options.duration)
   const [w, color] = [clamp01(options.width ?? 0.2), options.color ?? "accent"]
@@ -318,7 +323,9 @@ export const passingFlash = (
       at: (t) => {
         const head = (d > 0 ? t / d : 1) * (1 + w)
         const [from, to] = [clamp01(head - w), clamp01(head)]
-        return to <= from ? [] : Array.map(outlines, (o, i) => pathMark(`${id}~flash${i}`, Scene.trim(o, from, to), color, 3))
+        return to <= from
+          ? []
+          : Array.map(outlines, (o, i) => pathMark(`${id}~flash${i}`, Scene.trim(o, from, to), color, 3))
       },
       reduced: () => []
     }
@@ -329,7 +336,10 @@ const ellipseOutline = (b: Scene.Box): Scene.Outline =>
   Scene.polyline(
     Array.makeBy(48, (i) => {
       const a = (2 * Math.PI * i) / 48
-      return { x: b.x + b.width / 2 + (b.width / 2) * Math.cos(a), y: b.y + b.height / 2 + (b.height / 2) * Math.sin(a) }
+      return {
+        x: b.x + b.width / 2 + (b.width / 2) * Math.cos(a),
+        y: b.y + b.height / 2 + (b.height / 2) * Math.sin(a)
+      }
     }),
     { closed: true }
   )
@@ -481,21 +491,35 @@ export const overlay = (
   }
 ): Clip => {
   const d = ms(options.duration)
-  return step("overlay", d, undefined, () => ({
-    _tag: "Overlay",
-    duration: d,
-    at: options.at,
-    ...(options.reduced === undefined ? {} : { reduced: options.reduced })
-  }), undefined, { dynamic: true })
+  return step(
+    "overlay",
+    d,
+    undefined,
+    () => ({
+      _tag: "Overlay",
+      duration: d,
+      at: options.at,
+      ...(options.reduced === undefined ? {} : { reduced: options.reduced })
+    }),
+    undefined,
+    { dynamic: true }
+  )
 }
 
 /** A signal of scenes drawn over what shows, for its length. */
 export const fromSignal = (signal: Signals.Signal<Scene.Scene>): Clip =>
-  step("fromSignal", signal.durationMs, undefined, () => ({
-    _tag: "Overlay",
-    duration: signal.durationMs,
-    at: (t) => signal.sample(t).marks
-  }), undefined, { dynamic: true })
+  step(
+    "fromSignal",
+    signal.durationMs,
+    undefined,
+    () => ({
+      _tag: "Overlay",
+      duration: signal.durationMs,
+      at: (t) => signal.sample(t).marks
+    }),
+    undefined,
+    { dynamic: true }
+  )
 
 /** Keys of a visual's options that only paint: a change to them moves nothing. */
 const PAINT = new Set(["fill", "stroke", "strokeWidth", "dash", "dashOffset", "opacity", "color"])
@@ -545,7 +569,9 @@ const paintsOf = (tree: unknown, key = "v", out = new Map<string, Record<string,
   const options = node["options"]
   if (Predicate.isObject(options)) {
     const paint: Record<string, unknown> = {}
-    for (const [k, x] of Object.entries(options)) if (PAINT.has(k) && x !== undefined) paint[k === "color" ? "fill" : k] = x
+    for (const [k, x] of Object.entries(options)) {
+      if (PAINT.has(k) && x !== undefined) paint[k === "color" ? "fill" : k] = x
+    }
     if (Object.keys(paint).length > 0) out.set(id, paint)
   }
   const children = node["children"]
@@ -571,7 +597,11 @@ export const visualSignal = <A>(
   const lay = (v: Visual.Visual<"sync">): Scene.Scene =>
     Result.getOrElse(Visual.compileSync(v, { measure }), () => Scene.empty(0, 0))
   const props = options?.props ?? "auto"
-  let mode: "paint-only" | "layout" | undefined = props === "auto" ? undefined : props === "paint-only" ? props : "layout"
+  let mode: "paint-only" | "layout" | undefined = props === "auto"
+    ? undefined
+    : props === "paint-only"
+    ? props
+    : "layout"
   const modeOf = (): "paint-only" | "layout" =>
     mode ??= same(
         shapeOf(treeOf(render(signal.sample(0)))),
@@ -590,11 +620,18 @@ export const visualSignal = <A>(
     })
   }
   const paintOnly = props === "paint-only" || (props === "auto" && modeOf() === "paint-only")
-  return step("visualSignal", signal.durationMs, undefined, () => ({
-    _tag: "Overlay",
-    duration: signal.durationMs,
-    at
-  }), undefined, paintOnly ? { dynamic: false, scene: prepared } : { dynamic: true })
+  return step(
+    "visualSignal",
+    signal.durationMs,
+    undefined,
+    () => ({
+      _tag: "Overlay",
+      duration: signal.durationMs,
+      at
+    }),
+    undefined,
+    paintOnly ? { dynamic: false, scene: prepared } : { dynamic: true }
+  )
 }
 
 // ── Groups ──────────────────────────────────────────────────────────────────────
@@ -904,4 +941,3 @@ export const withOptions = (spec: Spec, options: Partial<Motion.TimelineOptions>
   ...spec,
   options: { ...spec.options, ...options }
 })
-

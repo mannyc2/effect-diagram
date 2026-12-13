@@ -61,7 +61,12 @@ export type ClipSpec =
 /** A keyframe as data. */
 export interface KeyframeSpec {
   readonly at?: number | undefined
-  readonly pose?: { readonly x?: number | undefined; readonly y?: number | undefined; readonly rotate?: number | undefined; readonly scale?: number | undefined } | undefined
+  readonly pose?: {
+    readonly x?: number | undefined
+    readonly y?: number | undefined
+    readonly rotate?: number | undefined
+    readonly scale?: number | undefined
+  } | undefined
   readonly opacity?: number | undefined
   readonly blur?: number | undefined
   readonly trim?: number | undefined
@@ -74,7 +79,10 @@ export interface Spec {
   readonly narration?: ReadonlyArray<{ readonly word: string; readonly time: number }> | undefined
 }
 
-const Target: Schema.Codec<TargetSpec> = /*#__PURE__*/ Schema.Union([Schema.String, /*#__PURE__*/ Schema.Array(Schema.String)])
+const Target: Schema.Codec<TargetSpec> = /*#__PURE__*/ Schema.Union([
+  Schema.String,
+  /*#__PURE__*/ Schema.Array(Schema.String)
+])
 const Ms = Schema.Finite
 const opt = <S extends Schema.Top>(s: S) => Schema.optionalKey(s)
 
@@ -139,9 +147,13 @@ const Clip: Schema.Codec<ClipSpec> = /*#__PURE__*/ Schema.Union([
 
 /** A timeline as data, checked on decode. */
 export const SpecSchema: Schema.Codec<Spec> = /*#__PURE__*/ Schema.Struct({
-  clips: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ clip: Clip, position: /*#__PURE__*/ opt(PositionSchema) })),
+  clips: /*#__PURE__*/ Schema.Array(
+    /*#__PURE__*/ Schema.Struct({ clip: Clip, position: /*#__PURE__*/ opt(PositionSchema) })
+  ),
   viewport: /*#__PURE__*/ opt(Viewport.Schema as Schema.Codec<Viewport.Viewport>),
-  narration: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ word: Schema.String, time: Schema.Finite })))
+  narration: /*#__PURE__*/ opt(
+    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ word: Schema.String, time: Schema.Finite }))
+  )
 })
 
 /** A clip spec as the clip it describes. */

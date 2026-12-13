@@ -13,7 +13,9 @@ import { centre } from "./pair.ts"
 /** A mark's channels as numbers: x, y, opacity, rotation, scale, and its fill's L, a and b (when it has a colour). */
 export type Channels = ReadonlyArray<number>
 
-const scaleOf = (s: Scene.Pose["scale"]): number => (s === undefined ? 1 : typeof s === "number" ? s : (s[0] + s[1]) / 2)
+const scaleOf = (
+  s: Scene.Pose["scale"]
+): number => (s === undefined ? 1 : typeof s === "number" ? s : (s[0] + s[1]) / 2)
 
 /** A mark's channels. */
 export const channelsOf = (m: Scene.Mark): Channels => {

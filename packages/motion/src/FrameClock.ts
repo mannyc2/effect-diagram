@@ -40,9 +40,11 @@ export const paced = (fps: Fps): FrameClockService => ({
 })
 
 /** The frame clock everything inside draws on: 60 frames a second on the `Clock` unless a layer says otherwise. */
-export class FrameClock extends /*#__PURE__*/ Context.Reference<FrameClockService>("~effect-diagram/motion/FrameClock", {
-  defaultValue: () => paced(60)
-}) {}
+export class FrameClock
+  extends /*#__PURE__*/ Context.Reference<FrameClockService>("~effect-diagram/motion/FrameClock", {
+    defaultValue: () => paced(60)
+  })
+{}
 
 /** Frames at a fixed rate on the `Clock` for everything inside. */
 export const layerFixed = (fps: Fps): Layer.Layer<never> => Layer.succeed(FrameClock)(paced(fps))

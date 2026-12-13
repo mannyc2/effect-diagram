@@ -28,6 +28,8 @@ dist/Fit.d.ts
 dist/Fit.js
 dist/FontFiles.d.ts
 dist/FontFiles.js
+dist/FrameClock.d.ts
+dist/FrameClock.js
 dist/Frames.d.ts
 dist/Frames.js
 dist/Grammar.d.ts
@@ -58,10 +60,16 @@ dist/Part.d.ts
 dist/Part.js
 dist/Patch.d.ts
 dist/Patch.js
+dist/Player.d.ts
+dist/Player.js
 dist/Png.d.ts
 dist/Png.js
 dist/Pose.d.ts
 dist/Pose.js
+dist/Position.d.ts
+dist/Position.js
+dist/Preferences.d.ts
+dist/Preferences.js
 dist/Problem.d.ts
 dist/Problem.js
 dist/Scale.d.ts
@@ -72,6 +80,8 @@ dist/Script.d.ts
 dist/Script.js
 dist/ScriptTesting.d.ts
 dist/ScriptTesting.js
+dist/Signal.d.ts
+dist/Signal.js
 dist/Solver.d.ts
 dist/Solver.js
 dist/Stage.d.ts

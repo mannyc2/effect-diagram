@@ -105,8 +105,8 @@ export type {
 } from "./internal/motion/motionTypes.ts"
 export { TimelineTypeId } from "./internal/motion/motionTypes.ts"
 export type { Registry } from "./internal/motion/registry.ts"
-export type { PlaybackState, Player, PlayerEvent } from "./Player.ts"
 export type { ClipSpec, KeyframeSpec, Spec, TargetSpec } from "./internal/motion/spec.ts"
+export type { PlaybackState, Player, PlayerEvent } from "./Player.ts"
 
 /** A preset as data (`Look.PosePreset`): where a target enters from, its opacity, blur, wipe and curve. */
 export type PosePreset = Look.PosePreset
@@ -463,7 +463,11 @@ export const emphasis: (
 /** A flash travelling along each target's outline (Manim's `ShowPassingFlash`). */
 export const passingFlash: (
   target: Clips.Target,
-  options: { readonly duration: Duration.Input; readonly width?: number | undefined; readonly color?: string | undefined }
+  options: {
+    readonly duration: Duration.Input
+    readonly width?: number | undefined
+    readonly color?: string | undefined
+  }
 ) => Clips.Clip = Clips.passingFlash
 
 /** A frame drawn around the targets and taken away again (Manim's `Circumscribe`). */
@@ -552,13 +556,19 @@ export const add: {
   (
     clip: Clips.Clip,
     position?: Position.Position,
-    options?: { readonly composite?: "replace" | "add" | "accumulate" | undefined; readonly overwrite?: "none" | "auto" | "all" | undefined }
+    options?: {
+      readonly composite?: "replace" | "add" | "accumulate" | undefined
+      readonly overwrite?: "none" | "auto" | "all" | undefined
+    }
   ): (self: Timeline) => Timeline
   (
     self: Timeline,
     clip: Clips.Clip,
     position?: Position.Position,
-    options?: { readonly composite?: "replace" | "add" | "accumulate" | undefined; readonly overwrite?: "none" | "auto" | "all" | undefined }
+    options?: {
+      readonly composite?: "replace" | "add" | "accumulate" | undefined
+      readonly overwrite?: "none" | "auto" | "all" | undefined
+    }
   ): Timeline
 } = /*#__PURE__*/ dual(
   isTimelineArg,
@@ -566,7 +576,10 @@ export const add: {
     self: Timeline,
     clip: Clips.Clip,
     position?: Position.Position,
-    options?: { readonly composite?: "replace" | "add" | "accumulate" | undefined; readonly overwrite?: "none" | "auto" | "all" | undefined }
+    options?: {
+      readonly composite?: "replace" | "add" | "accumulate" | undefined
+      readonly overwrite?: "none" | "auto" | "all" | undefined
+    }
   ): Timeline => {
     const spec = Clips.specOf(self)
     return Clips.compile({

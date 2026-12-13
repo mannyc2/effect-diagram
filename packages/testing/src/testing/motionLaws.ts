@@ -216,8 +216,7 @@ const holdsOf = (timeline: Motion.Timeline): ReadonlyArray<Window> =>
 const sameWindows = (a: ReadonlyArray<Window>, b: ReadonlyArray<Window>): boolean =>
   a.length === b.length && Array.every(a, ([s, e], i) => s === b[i]?.[0] && e === b[i]?.[1])
 
-const said = (windows: ReadonlyArray<Window>): string =>
-  Array.join(Array.map(windows, ([s, e]) => `${s}–${e}`), ", ")
+const said = (windows: ReadonlyArray<Window>): string => Array.join(Array.map(windows, ([s, e]) => `${s}–${e}`), ", ")
 
 /**
  * `AfterPrevious` is associative, negative offsets too: three holds, the second and third each `o` and `p` ms into
@@ -308,34 +307,40 @@ const Overlaps = /*#__PURE__*/ Schema.Struct({ d: /*#__PURE__*/ int(50, 500), o:
  * `"all"`) or adds to the first (`composite: "add"`).
  */
 export const noSilentOverlap = (options?: LawOptions): Effect.Effect<LawResult> =>
-  check("noSilentOverlap", Arbitrary.schema(Overlaps), [{ d: 300, o: 100 }, { d: 300, o: 300 }], ({ d, o }) =>
-    Effect.gen(function*() {
-      const fade = (more?: { readonly composite?: Motion.Composite; readonly overwrite?: Motion.Overwrite }) =>
-        Motion.animate("a", [{ opacity: 0 }, { opacity: 1 }], { duration: d, ...more })
-      const problems = (second: Motion.Clip) =>
-        Array.filter(
-          Motion.gen(function*(m) {
-            yield Motion.show(SHOWN)
-            yield fade()
-            yield m.withPrev(second, o)
-          }).problems,
-          (p) => p.code === "motion/overlap"
-        ).length
-      const overlapping = o < d
-      const plain = problems(fade())
-      if ((plain > 0) !== overlapping) {
-        return yield* broken({ d, o }, `${plain} overlap problems for fades ${o} ms apart, ${d} ms long`)
-      }
-      const declared: ReadonlyArray<Parameters<typeof fade>[0]> = [
-        { overwrite: "auto" },
-        { overwrite: "all" },
-        { composite: "add" }
-      ]
-      for (const more of declared) {
-        const n = problems(fade(more))
-        if (n > 0) return yield* broken({ d, o, more }, `${n} overlap problems though the second fade says what wins`)
-      }
-    }), options)
+  check(
+    "noSilentOverlap",
+    Arbitrary.schema(Overlaps),
+    [{ d: 300, o: 100 }, { d: 300, o: 300 }],
+    ({ d, o }) =>
+      Effect.gen(function*() {
+        const fade = (more?: { readonly composite?: Motion.Composite; readonly overwrite?: Motion.Overwrite }) =>
+          Motion.animate("a", [{ opacity: 0 }, { opacity: 1 }], { duration: d, ...more })
+        const problems = (second: Motion.Clip) =>
+          Array.filter(
+            Motion.gen(function*(m) {
+              yield Motion.show(SHOWN)
+              yield fade()
+              yield m.withPrev(second, o)
+            }).problems,
+            (p) => p.code === "motion/overlap"
+          ).length
+        const overlapping = o < d
+        const plain = problems(fade())
+        if ((plain > 0) !== overlapping) {
+          return yield* broken({ d, o }, `${plain} overlap problems for fades ${o} ms apart, ${d} ms long`)
+        }
+        const declared: ReadonlyArray<Parameters<typeof fade>[0]> = [
+          { overwrite: "auto" },
+          { overwrite: "all" },
+          { composite: "add" }
+        ]
+        for (const more of declared) {
+          const n = problems(fade(more))
+          if (n > 0) return yield* broken({ d, o, more }, `${n} overlap problems though the second fade says what wins`)
+        }
+      }),
+    options
+  )
 
 const Reads = /*#__PURE__*/ Schema.Struct({
   d: /*#__PURE__*/ int(1, 1000),
@@ -393,36 +398,44 @@ const Paints = /*#__PURE__*/ Schema.Struct({ d: /*#__PURE__*/ int(100, 2000), fr
  * read; its fill does change; and the timeline's manifest keeps `dynamic` false.
  */
 export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect<LawResult> =>
-  check("paintOnlySignalsPrepareOnce", Arbitrary.schema(Paints), [{ d: 600, frames: 12 }], ({ d, frames }) =>
-    Effect.gen(function*() {
-      let calls = 0
-      const measure: Text.Measure = (run) => {
-        calls++
-        return Text.measureBuiltin(run)
-      }
-      const signal = Signal.color("#d03030", "#3050d0", { duration: d })
-      const clip = Motion.visualSignal(
-        signal,
-        (fill) => Visual.row([Visual.rect({ width: 40, height: 20, fill }), Visual.text("paint", { fill })]),
-        { measure }
-      )
-      const timeline = Motion.gen(function*() {
-        yield Motion.show(Scene.empty(200, 100))
-        yield clip
-      })
-      const first = timeline.sample(0)
-      const prepared = calls
-      const fills = new Set<string>()
-      for (let i = 0; i <= frames; i++) {
-        const scene = timeline.sample((timeline.durationMs * i) / frames)
-        for (const m of scene.marks) if (m._tag === "Rect" && typeof m.paint?.fill === "string") fills.add(m.paint.fill)
-      }
-      if (prepared === 0 || calls !== prepared) {
-        return yield* broken({ d, frames }, `${calls} measures for ${frames + 1} frames, ${prepared} for the first`)
-      }
-      if (fills.size < 2) return yield* broken({ d, frames, marks: first.marks.length }, `the fill never changes`)
-      if (timeline.manifest().dynamic) return yield* broken({ d, frames }, "a paint-only signal made it dynamic")
-    }), options)
+  check(
+    "paintOnlySignalsPrepareOnce",
+    Arbitrary.schema(Paints),
+    [{ d: 600, frames: 12 }],
+    ({ d, frames }) =>
+      Effect.gen(function*() {
+        let calls = 0
+        const measure: Text.Measure = (run) => {
+          calls++
+          return Text.measureBuiltin(run)
+        }
+        const signal = Signal.color("#d03030", "#3050d0", { duration: d })
+        const clip = Motion.visualSignal(
+          signal,
+          (fill) => Visual.row([Visual.rect({ width: 40, height: 20, fill }), Visual.text("paint", { fill })]),
+          { measure }
+        )
+        const timeline = Motion.gen(function*() {
+          yield Motion.show(Scene.empty(200, 100))
+          yield clip
+        })
+        const first = timeline.sample(0)
+        const prepared = calls
+        const fills = new Set<string>()
+        for (let i = 0; i <= frames; i++) {
+          const scene = timeline.sample((timeline.durationMs * i) / frames)
+          for (const m of scene.marks) {
+            if (m._tag === "Rect" && typeof m.paint?.fill === "string") fills.add(m.paint.fill)
+          }
+        }
+        if (prepared === 0 || calls !== prepared) {
+          return yield* broken({ d, frames }, `${calls} measures for ${frames + 1} frames, ${prepared} for the first`)
+        }
+        if (fills.size < 2) return yield* broken({ d, frames, marks: first.marks.length }, `the fill never changes`)
+        if (timeline.manifest().dynamic) return yield* broken({ d, frames }, "a paint-only signal made it dynamic")
+      }),
+    options
+  )
 
 const Plays = /*#__PURE__*/ Schema.Struct({
   first: /*#__PURE__*/ int(1, 400),
@@ -449,50 +462,51 @@ export const playerLifecycleAndZeroLeak = (options?: LawOptions): Effect.Effect<
     Arbitrary.schema(Plays),
     [{ first: 120, paused: 80, seek: 50, rate: 2, more: 100 }],
     (p) => {
-      const region = (reducedMotion: SubscriptionRef.SubscriptionRef<boolean>) => Effect.gen(function*() {
-        const scope = yield* Scope.make()
-        const player = yield* Motion.player(Motion.show(SHOWN), { autoplay: false }).pipe(Scope.provide(scope))
-        const seen: [Array<Scene.Scene>, Array<Scene.Scene>] = [[], []]
-        const listeners = yield* Effect.forEach(
-          seen,
-          (into) => Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => into.push(s)))),
-          { concurrency: 1 }
-        )
-        yield* Effect.yieldNow
-        yield* player.append(Motion.show(moved(SHOWN, 120), { duration: 1000 }))
-        yield* player.play
-        yield* TestClock.adjust(p.first)
-        yield* player.pause
-        const held = (yield* SubscriptionRef.get(player.state)).timeMs
-        yield* TestClock.adjust(p.paused)
-        const after = yield* SubscriptionRef.get(player.state)
-        if (after.timeMs !== held || after.status !== "paused") {
-          return yield* broken(p, `paused at ${held} ms, ${after.status} at ${after.timeMs} ms`)
-        }
-        yield* player.seek(p.seek)
-        const sought = yield* SubscriptionRef.get(player.state)
-        if (sought.timeMs !== Math.min(p.seek, sought.durationMs)) {
-          return yield* broken(p, `sought ${p.seek} ms, at ${sought.timeMs} ms`)
-        }
-        yield* player.setRate(p.rate / 2)
-        yield* player.play
-        yield* TestClock.adjust(p.more)
-        yield* SubscriptionRef.set(reducedMotion, true)
-        const last = moved(SHOWN, 60)
-        yield* player.interrupt(Motion.show(last))
-        yield* TestClock.adjust(2000)
-        yield* player.awaitSettled
-        for (let i = 0; i < 4; i++) yield* Effect.yieldNow
-        yield* Scope.close(scope, Exit.void)
-        yield* Effect.forEach(listeners, (f) => Fiber.join(f), { concurrency: 1 })
-        const [one, two] = seen
-        if (one.length < 2 || one.length !== two.length || !Array.every(one, (s, i) => s === two[i])) {
-          return yield* broken(p, `the subscribers saw ${one.length} and ${two.length} frames, not the same ones`)
-        }
-        const end = Array.last(one)
-        const ended = Option.isSome(end) && Array.every(end.value.marks, (m) => m._tag !== "Rect" || m.x === 60)
-        if (!ended) return yield* broken(p, "the last frame is not the interrupting scene")
-      }).pipe(Effect.provideService(Preferences.Preferences, Preferences.Preferences.of({ reducedMotion })))
+      const region = (reducedMotion: SubscriptionRef.SubscriptionRef<boolean>) =>
+        Effect.gen(function*() {
+          const scope = yield* Scope.make()
+          const player = yield* Motion.player(Motion.show(SHOWN), { autoplay: false }).pipe(Scope.provide(scope))
+          const seen: [Array<Scene.Scene>, Array<Scene.Scene>] = [[], []]
+          const listeners = yield* Effect.forEach(
+            seen,
+            (into) => Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => into.push(s)))),
+            { concurrency: 1 }
+          )
+          yield* Effect.yieldNow
+          yield* player.append(Motion.show(moved(SHOWN, 120), { duration: 1000 }))
+          yield* player.play
+          yield* TestClock.adjust(p.first)
+          yield* player.pause
+          const held = (yield* SubscriptionRef.get(player.state)).timeMs
+          yield* TestClock.adjust(p.paused)
+          const after = yield* SubscriptionRef.get(player.state)
+          if (after.timeMs !== held || after.status !== "paused") {
+            return yield* broken(p, `paused at ${held} ms, ${after.status} at ${after.timeMs} ms`)
+          }
+          yield* player.seek(p.seek)
+          const sought = yield* SubscriptionRef.get(player.state)
+          if (sought.timeMs !== Math.min(p.seek, sought.durationMs)) {
+            return yield* broken(p, `sought ${p.seek} ms, at ${sought.timeMs} ms`)
+          }
+          yield* player.setRate(p.rate / 2)
+          yield* player.play
+          yield* TestClock.adjust(p.more)
+          yield* SubscriptionRef.set(reducedMotion, true)
+          const last = moved(SHOWN, 60)
+          yield* player.interrupt(Motion.show(last))
+          yield* TestClock.adjust(2000)
+          yield* player.awaitSettled
+          for (let i = 0; i < 4; i++) yield* Effect.yieldNow
+          yield* Scope.close(scope, Exit.void)
+          yield* Effect.forEach(listeners, (f) => Fiber.join(f), { concurrency: 1 })
+          const [one, two] = seen
+          if (one.length < 2 || one.length !== two.length || !Array.every(one, (s, i) => s === two[i])) {
+            return yield* broken(p, `the subscribers saw ${one.length} and ${two.length} frames, not the same ones`)
+          }
+          const end = Array.last(one)
+          const ended = Option.isSome(end) && Array.every(end.value.marks, (m) => m._tag !== "Rect" || m.x === 60)
+          if (!ended) return yield* broken(p, "the last frame is not the interrupting scene")
+        }).pipe(Effect.provideService(Preferences.Preferences, Preferences.Preferences.of({ reducedMotion })))
       return Effect.gen(function*() {
         // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
         const diagnostics = yield* FiberDiagnostics.make()

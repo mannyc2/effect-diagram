@@ -22,9 +22,9 @@ import { TimelineTypeId } from "./motionTypes.ts"
 import { centre, middle } from "./pair.ts"
 import { type Leaf, place, type Spot, type Window } from "./place.ts"
 import { BUILTIN, delays, emphasis, entrance, keyframes, presetOf, type State } from "./presets.ts"
+import { frameTime } from "./signal.ts"
 import { type Named, namedIn, picker, touched, type Vis, visible, type Wrap, wrapAll } from "./targets.ts"
 import { between, DURATION, FADE, reducedTransition, softly } from "./tween.ts"
-import { frameTime } from "./signal.ts"
 
 type Box = Scene.Box
 type Along = Extract<Leaf, { readonly _tag: "Along" }>
@@ -416,7 +416,10 @@ export const timeline = (
     Option.getOrUndefined(Array.findLast(resets, (r) => r.start > from && r.start <= to))
   const views = Array.map(targets, (c, i) => {
     const before = targets[i - 1]
-    return { ...c, from: before !== undefined && resetIn(before.start, c.start) === undefined ? before.to : still(c.scene) }
+    return {
+      ...c,
+      from: before !== undefined && resetIn(before.start, c.start) === undefined ? before.to : still(c.scene)
+    }
   })
   const alongs = Array.map(Array.filter(spots, isAlong), (s) => ({ start: s.start, end: s.end, step: s.step }))
   const paths = Array.map(alongs.sort(byStart), (a) => ({ ...a, path: pathOf(settled(a.start).scene, a.step) }))
@@ -473,9 +476,16 @@ export const timeline = (
       const known = largest.get(m.href)
       largest.set(m.href, { width: Math.max(w, known?.width ?? 0), height: Math.max(h, known?.height ?? 0) })
     }
-    const grainSeeds = Array.dedupe(Array.flatMap(scenes, (sc) =>
-      Array.flatMap(Object.values(sc.defs?.effects ?? {}), (e) =>
-        e._tag === "Grain" && e.seed !== undefined ? [e.seed] : [])))
+    const grainSeeds = Array.dedupe(
+      Array.flatMap(
+        scenes,
+        (sc) =>
+          Array.flatMap(
+            Object.values(sc.defs?.effects ?? {}),
+            (e) => e._tag === "Grain" && e.seed !== undefined ? [e.seed] : []
+          )
+      )
+    )
     return {
       dynamic: meta.dynamic ?? Array.some(spots, (s) => s.step._tag === "Overlay"),
       fonts,

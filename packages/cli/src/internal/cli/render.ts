@@ -31,7 +31,11 @@ const TO = ["png", "rgba", "mp4", "webm", "mov"] as const
 const NONE: ReadonlyArray<Problem.Problem> = []
 
 /** A timeline as `Frames` films it: its length in ms, its viewport and its seek in ms. */
-const seekableOf = (t: Motion.Timeline): Frames.Seekable => ({ duration: t.durationMs, frame: t.viewport, at: t.sample })
+const seekableOf = (t: Motion.Timeline): Frames.Seekable => ({
+  duration: t.durationMs,
+  frame: t.viewport,
+  at: t.sample
+})
 
 /** A module's default export, when it is a `Frames.Seekable` or a `Motion.Timeline`. */
 const fromModule = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {

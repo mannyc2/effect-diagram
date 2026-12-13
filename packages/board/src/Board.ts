@@ -50,6 +50,7 @@ export type {
   Board,
   Change,
   Event,
+  Hosted,
   Input,
   Interaction,
   Options,
@@ -57,7 +58,8 @@ export type {
   Size,
   Snapshot,
   StageOptions,
-  State
+  State,
+  ViewAdapter
 } from "./internal/board/boardTypes.ts"
 export type { CastOptions } from "./internal/board/cast.ts"
 export type { Landed } from "./internal/board/host.ts"

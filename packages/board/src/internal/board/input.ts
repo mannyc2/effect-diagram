@@ -64,10 +64,10 @@ export const pressed = <M, E>(
   return reached > 0 ? { spec, reached } : undefined
 }
 
-/** Whether a part moves, pressed at its centre; kept per scene, so a walk tests each part once while it is drawn. */
+/** Whether a part moves, pressed at its centre; kept for the scene, so a walk tests each part once while it is drawn. */
 export const movable = <M, E>(live: Live<M, E>, s: State<M>, part: string): boolean => {
-  const known = live.moves.get(s.scene) ?? new Map<string, boolean>()
-  live.moves.set(s.scene, known)
+  const known = live.moves?.scene === s.scene ? live.moves.known : new Map<string, boolean>()
+  live.moves = { scene: s.scene, known }
   const was = known.get(part)
   if (was !== undefined) return was
   const moves = pressed(live, s, part, middle(s.scene, part) ?? { x: 0, y: 0 }) !== undefined

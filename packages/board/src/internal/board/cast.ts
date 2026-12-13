@@ -37,7 +37,7 @@ import type { Viewed } from "./board.ts"
 import type { Board, StageOptions, State } from "./boardTypes.ts"
 import { boardKey, viewedOf } from "./host.ts"
 import { middle, past, pressed, pressedAt } from "./input.ts"
-import { drawOf, type Live, type Mover } from "./live.ts"
+import { drawOf, type Live, liveOf, type Mover } from "./live.ts"
 import { lasts, moverOf } from "./move.ts"
 import { changeOf, keep } from "./play.ts"
 import { apply } from "./rebase.ts"
@@ -385,12 +385,11 @@ export const cast = <M, R>(
     const first = yield* SubscriptionRef.get(board.state)
     const film = Film.make({ cast: acting, width: first.scene.width, height: first.scene.height, rate: options?.rate })
     // The board as it stands now, its frames worked out the first time one is asked for.
-    const shows = yield* viewed.hosting<Effect.Effect<Frames<R>>>((live) =>
-      Effect.flatMap(
-        SubscriptionRef.get(live.ref),
-        (from) =>
-          Effect.cached(Effect.flatMap(pointersOf(film, options), (pointers) => replay(live, from, pointers, film)))
-      )
+    const live = liveOf(viewed.hosted)
+    const shows: Frames<R> = yield* Effect.flatMap(
+      SubscriptionRef.get(live.ref),
+      (from) =>
+        Effect.cached(Effect.flatMap(pointersOf(film, options), (pointers) => replay(live, from, pointers, film)))
     )
     const made: Film.Cast<R> = {
       name: options?.name ?? "board",

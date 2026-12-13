@@ -40,7 +40,7 @@ export const drawingOf = (
   adjust?: (spec: Kit.Spec, context: Diagram.Context) => Kit.Spec
 ): Diagram.Drawing<Flowchart> =>
 (model, context) => {
-  const made = specOf(type, model)
+  const made = specAt(type, model, context)
   const [spec, problems] = [adjust?.(made.spec, context) ?? made.spec, made.problems]
   return Kernel.map(
     Kit.draw(spec, context, undefined, measured?.(spec, context)),
@@ -51,20 +51,39 @@ export const drawingOf = (
   )
 }
 
+/** A model's spec for the kit, with the problems found building it. */
+interface Made {
+  readonly model: Flowchart
+  readonly type: string
+  readonly spec: Kit.Spec
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
+
 /**
- * What a form's `needs` measured, by the attempt's settings: Fit hands an attempt's needs and its draw the same model
- * and the same settings object, and the pipeline the same members around them.
+ * What a form's `needs` made and measured, by the attempt's settings: Fit hands an attempt's needs and its draw the
+ * same model and the same settings object, and the pipeline the same members around them. A pure memo: a draw finds
+ * the spec its own attempt made, checked against its model, type and context, and builds one when it finds none, so
+ * no draw sees another's (two draws running at once each keep their own attempt's).
  */
-const measures = /*#__PURE__*/ new WeakMap<object, { spec: Kit.Spec; context: Diagram.Context; p: Kit.Prepared }>()
+const measures = /*#__PURE__*/ new WeakMap<
+  object,
+  Made & { readonly context: Diagram.Context; readonly p: Kit.Prepared }
+>()
 
 /** What a form needs, `bound` read from the measured parts before layout, which the attempt's draw then takes. */
 export const needsOf =
   (type: string, bound: (p: Kit.Prepared) => Fit.Need) => (model: Flowchart, context: Diagram.Context): Fit.Need => {
-    const { spec } = specOf(type, model)
-    const p = Kit.prepare(spec, context)
-    measures.set(context.settings, { spec, context, p })
+    const made = specOf(type, model)
+    const p = Kit.prepare(made.spec, context)
+    measures.set(context.settings, { ...made, context, p })
     return bound(p)
   }
+
+/** The spec of a model for an attempt: the one its `needs` made, else a new one. */
+const specAt = (type: string, model: Flowchart, context: Diagram.Context): Made => {
+  const m = measures.get(context.settings)
+  return m !== undefined && m.model === model && m.type === type ? m : specOf(type, model)
+}
 
 /** What the attempt's `needs` measured, when it measured this spec in a context of the same members. */
 export const known = (spec: Kit.Spec, context: Diagram.Context): Kit.Prepared | undefined => {
@@ -73,15 +92,8 @@ export const known = (spec: Kit.Spec, context: Diagram.Context): Kit.Prepared | 
   return same ? m.p : undefined
 }
 
-/**
- * The kit's spec of a model and the problems found building it. The last is kept: a draw's forms, their needs and
- * their draws, all take the same model, and a drag's states are let go once drawn.
- */
-// pattern-exception: PAT-14 — a pure memo of one entry, keyed by the model and the type: a WeakMap would keep a spec for every model still held (a board's history, a drag's states), and the draw reads it for each form, so it stays until a measurement clears one
-// oxlint-disable-next-line effect-diagram/no-module-let
-let last: { model: Flowchart; type: string; spec: Kit.Spec; problems: Array<Problem.Problem> } | undefined
-const specOf = (type: string, model: Flowchart) => {
-  if (last?.model === model && last.type === type) return last
+/** The kit's spec of a model and the problems found building it, built anew. */
+const specOf = (type: string, model: Flowchart): Made => {
   const problems: Array<Problem.Problem> = []
   const groupIds = new Set(Array.map(model.groups ?? [], (g) => g.id))
   const nodeIds = new Set(Array.map(model.nodes, (n) => n.id))
@@ -142,5 +154,5 @@ const specOf = (type: string, model: Flowchart) => {
       parent: group(g.parent)
     }))
   }
-  return (last = { model, type, spec, problems })
+  return { model, type, spec, problems }
 }

@@ -134,7 +134,7 @@ export const landed = <M>(
 ): Effect.Effect<Option.Option<Landed>> =>
   Effect.sync(() => {
     const viewed = viewedOf(board)
-    return viewed.hosting((live) => landedIn(live.diagram, viewed.state().model, drop))
+    return viewed.drawing((diagram, model) => landedIn(diagram, model, drop))
   })
 
 const failed = (reason: string) => new Host.HostError({ operation: "perform", reason })
@@ -163,7 +163,7 @@ export const input = <M>(board: Board<M>, options?: StageOptions): Layer.Layer<H
         yield* viewed.handled
         const drop = Option.all({ part: boardKey(options, part), into: boardKey(options, into ?? "") })
         if (into === undefined || Option.isNone(drop)) return
-        const landed = viewed.hosting((live) => landedIn(live.diagram, viewed.state().model, drop.value))
+        const landed = viewed.drawing((diagram, model) => landedIn(diagram, model, drop.value))
         if (Option.isSome(landed) && !landed.value.inside) {
           return yield* failed(`${drop.value.part} is in ${landed.value.where}, not ${drop.value.into}`)
         }

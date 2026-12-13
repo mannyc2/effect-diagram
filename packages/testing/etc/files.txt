@@ -20,6 +20,8 @@ dist/testing/law.d.ts
 dist/testing/law.js
 dist/testing/laws.d.ts
 dist/testing/laws.js
+dist/testing/layerTransparency.d.ts
+dist/testing/layerTransparency.js
 dist/testing/layoutLaws.d.ts
 dist/testing/layoutLaws.js
 dist/testing/lookLaws.d.ts

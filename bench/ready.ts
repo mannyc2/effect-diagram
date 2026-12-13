@@ -25,7 +25,7 @@ import * as String from "effect/String"
 import { flag, hasFlag } from "./lib/cli.ts"
 import * as Host from "./lib/host.ts"
 import * as Proc from "./lib/proc.ts"
-import { plain, ROOT } from "./lib/workspace.ts"
+import { folders, plain, ROOT } from "./lib/workspace.ts"
 
 const STAGES = ["types", "lint", "tests", "laws", "gone", "pure", "api", "packed"] as const
 type Stage = (typeof STAGES)[number]
@@ -73,27 +73,23 @@ const part = (name: string, cmd: Array.NonEmptyReadonlyArray<string>) =>
   Effect.map(run(cmd), (ran): Part => ({ name, ran }))
 
 /**
- * Every TypeScript project: each package, its tests, the bench, the root, each app (apps/docs), and each example with
- * its tests (examples/parcel). A project with no inputs yet is skipped.
+ * Every TypeScript project: each package with its tests, the bench, the root, each app with its tests and bins
+ * (apps/docs, apps/cli), and each example with its tests (examples/parcel). Only folders count, so a stray file under
+ * packages/, apps/ or examples/ (macOS's .DS_Store) is never read as one. A project with no inputs yet is skipped.
  */
 const projects = Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const found = ["tsconfig.json", "bench/tsconfig.json"]
-  for (const pkg of Array.sort(yield* fs.readDirectory(path.join(ROOT, "packages")), String.Order)) {
-    for (const rel of ["tsconfig.json", "test/tsconfig.json", "bin/tsconfig.json"]) {
-      if (yield* fs.exists(path.join(ROOT, "packages", pkg, rel))) found.push(`packages/${pkg}/${rel}`)
-    }
-  }
-  const apps = path.join(ROOT, "apps")
-  const each = (yield* fs.exists(apps)) ? Array.sort(yield* fs.readDirectory(apps), String.Order) : []
-  for (const app of each) {
-    if (yield* fs.exists(path.join(apps, app, "tsconfig.json"))) found.push(`apps/${app}/tsconfig.json`)
-  }
-  const examples = path.join(ROOT, "examples")
-  const shown = (yield* fs.exists(examples)) ? Array.sort(yield* fs.readDirectory(examples), String.Order) : []
-  for (const example of shown) {
-    for (const rel of ["tsconfig.json", "test/tsconfig.json"]) {
-      if (yield* fs.exists(path.join(examples, example, rel))) found.push(`examples/${example}/${rel}`)
+  const places = [
+    ["packages", ["tsconfig.json", "test/tsconfig.json", "bin/tsconfig.json"]],
+    ["apps", ["tsconfig.json", "test/tsconfig.json", "bin/tsconfig.json"]],
+    ["examples", ["tsconfig.json", "test/tsconfig.json"]]
+  ] as const
+  for (const [place, rels] of places) {
+    for (const folder of yield* folders(path.join(ROOT, place))) {
+      for (const rel of rels) {
+        if (yield* fs.exists(path.join(ROOT, place, folder, rel))) found.push(`${place}/${folder}/${rel}`)
+      }
     }
   }
   return found

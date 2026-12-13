@@ -17,7 +17,9 @@ add a violation, and fix one when you touch it.
 3. **A built-in diagram type**: `packages/types/src/types/<folder>/` (its model, layout, draw and Mermaid modules).
 4. **Effect UI views**: `packages/board/src/ui/`, the only folder that imports `effect/ui`.
 5. **Test helpers that users run against their own types**: `packages/testing/src/testing/`.
-6. **Platform code** (files, processes, the network, Bun): `packages/effect-diagram-cli`, never the library.
+6. **Platform code** (files, processes, the network, Bun) and anything deployable or runnable on a host: `apps/<name>`
+   (`apps/cli`, the command on Bun, published as `effect-diagram-cli`; `apps/docs`, the docs site), never `packages/`.
+   Every package under `packages/` is a library with no platform code (LAY-08).
 7. **A new package**: only if it passes LAY-01.
 8. **An example**, a diagram type built on the public API alone (Parcel, DESIGN-3 step 5): `examples/<name>/`, a
    private workspace package with its own tests. It imports only `effect-diagram/<entry>`, `effect/<module>` and its
@@ -33,7 +35,7 @@ one: generic `utils`, `helpers`, `shared`, `common` or `misc` packages and folde
 Each group below is a package, `packages/<group>`, published as `@effect-diagram/<group>` (plan phase 6, once LAY-02
 held inside the one package, so the split moved files and changed no behaviour). `effect-diagram`
 (`packages/effect-diagram`) is a thin package that re-exports them at the paths they had when the library was one
-package, and the command is `packages/effect-diagram-cli`.
+package. The command is a deployable, so it lives under `apps/`: `apps/cli`, published as `effect-diagram-cli`.
 
 **Held by:** review; the layers test holds each package's package.json to the packages its code imports.
 
@@ -57,7 +59,7 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | 4     | `types`   | `types/*`, Types                                                                             | (none: a type's own modules are in its folder)                                                                                                  | layers 0 to 3                                          |
 | 5     | `board`   | Board, `ui/*`                                                                                | `internal/board/*`                                                                                                                              | layers 0 to 3                                          |
 | 5     | `agent`   | Agent                                                                                        | `internal/agent/*`                                                                                                                              | layers 0 to 3                                          |
-| 5     | `cli`     | Cli, and `packages/effect-diagram-cli`                                                       | `internal/cli/*`                                                                                                                                | layers 0 to 4, agent                                   |
+| 5     | `cli`     | Cli (its host on Bun is `apps/cli`)                                                          | `internal/cli/*`                                                                                                                                | layers 0 to 4, agent                                   |
 | 5     | `testing` | `testing/*`                                                                                  | `internal/testing/*`                                                                                                                            | layers 0 to 3, board, agent                            |
 
 `src/index.ts` is outside the layers: it only re-exports (LAY-03).
@@ -164,11 +166,15 @@ a time in 5e.3 to 5e.8, layer 5 in 5f, then the bench, the docs app and the test
 - Every module-level call MUST be marked `/*#__PURE__*/` (a `Context.Service` class's base, a `Layer`, a Schema built
   by a call), so a bundler drops what a page doesn't use.
 - The library MUST NOT import `node:*`, `bun:*`, `bun` or `@effect/platform-*`, or use the `fetch`, `process` or `Bun`
-  globals. Those belong to `packages/effect-diagram-cli`.
+  globals. Those belong to `apps/` (`apps/cli`, the command's host on Bun).
 - Only `src/ui/` imports `effect/ui`.
 
 **Held by:** `bench/gates/pure.ts`, over every library package's `src/` and every example's; oxlint's
-`no-restricted-imports` and `no-restricted-globals` overrides for every library package's `src/**` and every example's.
+`no-restricted-imports` and `no-restricted-globals` overrides for every library package's `src/**` and every example's;
+and `appsCliBoundaryLaw` (`packages/effect-diagram/test/architecture/boundary.test.ts`, specs/01 §3.8), which reads
+every module under every folder of `packages/` through TypeScript's parser: no platform import, no platform global, no
+platform dependency in a manifest, no other package's `internal/` module, no relative import out of its package, and no
+cycle among the workspace's packages, by manifest or by import. The command is `apps/cli`.
 
 ## Exceptions
 

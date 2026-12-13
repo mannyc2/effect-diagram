@@ -1,8 +1,9 @@
-# Publishes every package under packages/ (the @effect-diagram/* groups, the effect-diagram umbrella that re-exports
-# them, and effect-diagram-cli, the command on Bun) to npm with provenance, through npm trusted publishing, at one
-# version: each pins the packages of the workspace it depends on. They go in dependency order (bench/release/packages.ts),
-# so a package is on npm before any package that needs it. Dispatch it on a v<version> tag that is on main;
-# RELEASING.md has the steps. A dry run, the default, never reaches the npm environment.
+# Publishes every package under packages/ (the @effect-diagram/* groups and the effect-diagram umbrella that
+# re-exports them) and apps/cli (effect-diagram-cli, the command on Bun) to npm with provenance, through npm trusted
+# publishing, at one version: each pins the packages of the workspace it depends on. They go in dependency order
+# (bench/release/packages.ts, which gives each package's folder from the repository's root), so a package is on npm
+# before any package that needs it. Dispatch it on a v<version> tag that is on main; RELEASING.md has the steps. A dry
+# run, the default, never reaches the npm environment.
 name: Publish
 
 on:
@@ -59,21 +60,23 @@ jobs:
           mkdir "$RUNNER_TEMP/packages"
           bun bench/release/packages.ts > "$RUNNER_TEMP/packages/order.txt"
           while read -r dir name at; do
-            test "$at" = "$version" || { echo "packages/$dir/package.json ($name) is at $at, not $GITHUB_REF_NAME." >&2; exit 1; }
+            test "$at" = "$version" || { echo "$dir/package.json ($name) is at $at, not $GITHUB_REF_NAME." >&2; exit 1; }
             # npm refuses provenance for a package whose repository is not the one publishing it.
-            repository="$(jq -r .repository.url "packages/$dir/package.json")"
-            test "$repository" = "git+https://github.com/$GITHUB_REPOSITORY.git" || { echo "packages/$dir/package.json names $repository as its repository." >&2; exit 1; }
+            repository="$(jq -r .repository.url "$dir/package.json")"
+            test "$repository" = "git+https://github.com/$GITHUB_REPOSITORY.git" || { echo "$dir/package.json names $repository as its repository." >&2; exit 1; }
           done < "$RUNNER_TEMP/packages/order.txt"
       - run: bun run ready
-      # Built once, in dependency order, then each package packed into a folder of its own: @effect-diagram/cli and
-      # effect-diagram-cli both pack to effect-diagram-cli-<version>.tgz.
+      # Built once, in dependency order, then each package packed into a folder of its own (its folder from the root,
+      # slashes made dashes: packages-cli, apps-cli): @effect-diagram/cli and effect-diagram-cli both pack to
+      # effect-diagram-cli-<version>.tgz.
       - name: Pack
         run: |
           set -euo pipefail
           bun bench/build.ts
           while read -r dir name at; do
-            mkdir "$RUNNER_TEMP/packages/$dir"
-            (cd "packages/$dir" && bun pm pack --ignore-scripts --destination "$RUNNER_TEMP/packages/$dir")
+            slot="${dir//\//-}"
+            mkdir "$RUNNER_TEMP/packages/$slot"
+            (cd "$dir" && bun pm pack --ignore-scripts --destination "$RUNNER_TEMP/packages/$slot")
           done < "$RUNNER_TEMP/packages/order.txt"
       - name: Check the archives in a clean consumer
         env:
@@ -82,7 +85,7 @@ jobs:
           set -euo pipefail
           args=()
           while read -r dir name at; do
-            args+=(--tarball "$(ls "$RUNNER_TEMP/packages/$dir"/*.tgz)")
+            args+=(--tarball "$(ls "$RUNNER_TEMP/packages/${dir//\//-}"/*.tgz)")
           done < "$RUNNER_TEMP/packages/order.txt"
           bun bench/gates/packed.ts "${args[@]}"
       - name: npm publish --dry-run
@@ -96,7 +99,7 @@ jobs:
               echo "$name@$at is already on npm."
               continue
             fi
-            npm publish "$(ls "$RUNNER_TEMP/packages/$dir"/*.tgz)" --dry-run --tag "$DIST_TAG"
+            npm publish "$(ls "$RUNNER_TEMP/packages/${dir//\//-}"/*.tgz)" --dry-run --tag "$DIST_TAG"
           done < "$RUNNER_TEMP/packages/order.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -139,5 +142,5 @@ jobs:
               echo "$name@$at is already on npm."
               continue
             fi
-            npm publish "$(ls "$RUNNER_TEMP/packages/$dir"/*.tgz)" --provenance --tag "$DIST_TAG"
+            npm publish "$(ls "$RUNNER_TEMP/packages/${dir//\//-}"/*.tgz)" --provenance --tag "$DIST_TAG"
           done < "$RUNNER_TEMP/packages/order.txt"

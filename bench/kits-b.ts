@@ -10,6 +10,7 @@
  * repeated draws, warm), and `compose` makes two copies of each mark and one node per run of a part's marks.
  */
 import "./lib/source.ts"
+import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Order from "effect-diagram/kit/Order"
 import * as Look from "effect-diagram/Look"
@@ -18,10 +19,13 @@ import * as Text from "effect-diagram/Text"
 import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { readFileSync } from "node:fs"
+import { ROOT } from "./lib/workspace.ts"
 
 /** Each type's corpus, and the part prefixes its track solver places (none for a chart: its scales place it). */
 const TYPES: ReadonlyArray<readonly [name: string, file: string, solved: ReadonlyArray<string>]> = [
@@ -43,7 +47,7 @@ const TYPES: ReadonlyArray<readonly [name: string, file: string, solved: Readonl
 const RUNS = 15
 const median = (xs: ReadonlyArray<number>) => Array.sort(xs, Number.Order)[Math.floor(xs.length / 2)] ?? 0
 const byName = new Map(Array.map(Types.all, (c) => [c.diagram.name, c.diagram] as const))
-const root = new URL("..", import.meta.url).pathname
+const decodeCorpus = /*#__PURE__*/ Schema.decodeEffect(/*#__PURE__*/ Schema.fromJsonString(Schema.Array(Schema.String)))
 
 const runsOf = (parts: ReadonlyArray<string | undefined>) =>
   Array.reduce(parts, [0, "\u0000"] as readonly [number, string], ([n, last], p) => {
@@ -53,9 +57,9 @@ const runsOf = (parts: ReadonlyArray<string | undefined>) =>
 
 const measure = (name: string, file: string, solved: ReadonlyArray<string>) =>
   Effect.gen(function*() {
-    const texts: Array<string> = JSON.parse(
-      readFileSync(`${root}packages/effect-diagram/test/corpus/${file}.json`, "utf8")
-    )
+    const fs = yield* FileSystem.FileSystem
+    const raw = yield* fs.readFileString(`${ROOT}/packages/effect-diagram/test/corpus/${file}.json`)
+    const texts = yield* decodeCorpus(raw)
     const rows = { marks: 0, nodes: 0, placed: 0, draw: [] as Array<number>, compose: [] as Array<number>, n: 0 }
     const metrics = yield* Text.TextMetrics
     const measureText = yield* Effect.orDie(metrics.prepare([]))
@@ -102,8 +106,10 @@ const measure = (name: string, file: string, solved: ReadonlyArray<string>) =>
   })
 
 const program = Effect.gen(function*() {
-  const out = yield* Effect.forEach(TYPES, ([name, file, solved]) => measure(name, file, solved))
+  const out = yield* Effect.forEach(TYPES, ([name, file, solved]) => measure(name, file, solved), { concurrency: 1 })
   console.table(out)
 })
 
-await Effect.runPromise(program.pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)))
+await Effect.runPromise(
+  program.pipe(Effect.provide(Layer.mergeAll(Layer.succeed(Text.TextMetrics, Text.metricsBuiltin), BunServices.layer)))
+)

@@ -60,6 +60,8 @@ dist/internal/run/drawn.d.ts
 dist/internal/run/drawn.js
 dist/internal/run/network.d.ts
 dist/internal/run/network.js
+dist/internal/run/parts.d.ts
+dist/internal/run/parts.js
 dist/internal/run/pipeline.d.ts
 dist/internal/run/pipeline.js
 dist/internal/run/prefix.d.ts

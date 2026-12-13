@@ -1,13 +1,18 @@
 /** The diagram laws (spec 05 §3, laws 1, 2 and 4) on every built-in type, over its guide example. */
 import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Schema from "effect/Schema"
 import { example, Toy } from "../toy.ts"
 
 const { DiagramLaws } = Testing
 const types = Array.map(Types.all, (codec) => codec.diagram)
+const encodeScene = /*#__PURE__*/ Schema.encodeUnknownExit(Scene.Schema)
 
 const holds = (r: Testing.LawResult, name: string) =>
   expect(r, `${name}: ${r.law}: ${r.message}`).toMatchObject({ ok: true })
@@ -35,5 +40,13 @@ describe("the diagram laws", () => {
   it.effect("drawSeparatesDefectLaw: a throw dies, a draw past its units fails typed", () =>
     Effect.gen(function*() {
       for (const d of types) holds(yield* DiagramLaws.drawSeparatesDefectLaw(d, d.guide.example), d.name)
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("every built-in type's drawing encodes through Scene.Schema (a cynefin region of no domain once failed)", () =>
+    Effect.gen(function*() {
+      for (const d of types) {
+        const { scene } = yield* Diagram.drawTotal(d, d.guide.example)
+        expect(Exit.isSuccess(encodeScene(scene)), d.name).toBe(true)
+      }
     }).pipe(Effect.provide(Testing.fixedText())))
 })

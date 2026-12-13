@@ -563,3 +563,80 @@ export const envelope: {
   const [ux, uy] = Arrange.unit(direction)
   return Prep.envelopeOf(self.scene, self.size, ux, uy)
 })
+
+// ── Audit ────────────────────────────────────────────────────────────────────
+
+/**
+ * How a visual's marks are placed, counted mark by mark: the share a diagram's visual places by what it declares
+ * (relations, containers, a solver) against what code places by hand.
+ */
+export interface Audit {
+  /** Every mark the visual draws (a bulk leaf's data rows, a scene leaf's marks, one per shape). */
+  readonly marks: number
+  /**
+   * Placed by what the visual declares: a row, column, grid, stack, pad, backdrop or overlay, `beside`, a relation
+   * (`align`, `distribute`, `surround`), a connector or callout, or a bulk leaf's encoding of its data.
+   */
+  readonly relation: number
+  /** Placed on a canvas a layout solver filled (`canvas(children, { solver })`). */
+  readonly solver: number
+  /** Placed by a layout of one's own (`customLayout`), or on a canvas no solver filled. */
+  readonly custom: number
+  /** Inside a scene leaf bound to no name and no id: placed by whatever drew that scene, which the visual can't see. */
+  readonly opaque: number
+}
+
+type Placer = "relation" | "solver" | "custom"
+
+const SHAPES: ReadonlySet<string> = /*#__PURE__*/ new Set([
+  "Rect",
+  "Circle",
+  "Ellipse",
+  "Line",
+  "Path",
+  "Polygon",
+  "Text",
+  "Image",
+  "Icon"
+])
+
+const auditNode = (node: N.Node, placer: Placer, out: Record<keyof Audit, number>): void => {
+  const add = (to: keyof Audit, n: number) => {
+    out.marks += n
+    out[to] += n
+  }
+  if (SHAPES.has(node._tag)) return add(placer, 1)
+  switch (node._tag) {
+    case "FromScene":
+      return add(node.names.length > 0 || node.id !== undefined ? placer : "opaque", node.scene.marks.length)
+    case "Marks":
+      return add("relation", node.data.length)
+    case "Canvas":
+      for (const c of node.children) auditNode(c, node.options.solver === undefined ? "custom" : "solver", out)
+      return
+    case "Custom":
+      for (const c of node.children) auditNode(N.nodeOf(c.visual), "custom", out)
+      return
+    case "Connect":
+    case "Callout":
+      add("relation", 1)
+      for (const c of N.childrenOf(node)) auditNode(c, "relation", out)
+      return
+    case "Qualify":
+    case "Local":
+      return auditNode(node.child, placer, out)
+    default:
+      for (const c of N.childrenOf(node)) auditNode(c, "relation", out)
+  }
+}
+
+/**
+ * Counts how a visual's marks are placed (`Audit`): what its relations, containers and solvers place, what a layout
+ * of one's own or a hand-placed canvas places, and what sits inside opaque scene leaves. A diagram's visual
+ * (`Diagram.toVisual`) is held to a floor on the first two, per type.
+ */
+export const audit = (self: Visual): Audit => {
+  const out = { marks: 0, relation: 0, solver: 0, custom: 0, opaque: 0 }
+  auditNode(N.nodeOf(self), "relation", out)
+  return out
+}

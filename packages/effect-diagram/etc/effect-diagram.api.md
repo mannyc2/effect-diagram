@@ -547,10 +547,22 @@ const atWidths: {
 };
 
 // @public
+interface Audit {
+    readonly custom: number;
+    readonly marks: number;
+    readonly opaque: number;
+    readonly relation: number;
+    readonly solver: number;
+}
+
+// @public
 const audit: (look: Look_3) => ReadonlyArray<Problem_2.Problem>;
 
 // @public
-const audit_2: {
+const audit_2: (self: Visual_3) => Audit;
+
+// @public
+const audit_3: {
     (options?: Audits.AuditOptions): <A extends Timeline | Film_3<unknown>>(self: A) => A extends Film_3<infer R> ? Effect.Effect<ReadonlyArray<Finding>, never, R> : ReadonlyArray<Finding>;
     (timeline: Timeline, options?: Audits.AuditOptions): ReadonlyArray<Finding>;
     <R>(film: Film_3<R>, options?: Audits.AuditOptions): Effect.Effect<ReadonlyArray<Finding>, never, R>;
@@ -1205,6 +1217,7 @@ const canvas: <Ms extends Mode = "sync">(children: ReadonlyArray<Visual_3<Ms>>, 
 // @public
 interface CanvasOptions {
     readonly height?: number | undefined;
+    readonly solver?: string | undefined;
     readonly width?: number | undefined;
 }
 
@@ -2892,7 +2905,11 @@ declare namespace DiagramLaws {
         fold,
         unfold,
         visualFoldRoundTripLaw,
-        drawSeparatesDefectLaw
+        drawSeparatesDefectLaw,
+        Edit_2 as Edit,
+        nodeEdits,
+        displacement,
+        smallEditSmallMoveLaw
     }
 }
 
@@ -3026,6 +3043,11 @@ type Direction_2 = typeof Direction_2.Type;
 
 // @public
 const DIRECTIONS: Readonly<Record<string, Layout_2.Direction>>;
+
+// @public
+const displacement: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M, edit: Edit_2, options?: {
+    readonly layout?: Layout_2.Settings | undefined;
+}) => Effect.Effect<number, never, Text_3.TextMetrics>;
 
 // @public
 const distance_2: {
@@ -3816,6 +3838,16 @@ interface Edit<M> {
 
 // @public (undocumented)
 const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs_2>;
+
+// @public
+interface Edit_2 {
+    // (undocumented)
+    readonly model: unknown;
+    // (undocumented)
+    readonly name: "added" | "removed";
+    // (undocumented)
+    readonly part: string;
+}
 
 // @public (undocumented)
 const EditParams: Schema.Struct<{
@@ -9254,7 +9286,7 @@ declare namespace Motion {
         timeline,
         parallel,
         sequence,
-        audit_2 as audit,
+        audit_3 as audit,
         build,
         BuildOptions,
         play_2 as play,
@@ -9354,7 +9386,7 @@ declare namespace Motion_4 {
         timeline,
         parallel,
         sequence,
-        audit_2 as audit,
+        audit_3 as audit,
         build,
         BuildOptions,
         play_2 as play,
@@ -9743,6 +9775,9 @@ const Node_7: Schema.Struct<{
         readonly y: Schema.Finite;
     }>>;
 }>;
+
+// @public
+const nodeEdits: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M) => ReadonlyArray<Edit_2>;
 
 // @public
 const nodeIndex: (graph: Graph) => Map<string, number>;
@@ -13478,6 +13513,11 @@ type Slot_2 = (typeof slots)[number];
 
 // @public
 const slug: (s: string) => string;
+
+// @public
+const smallEditSmallMoveLaw: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M, k: number, options?: {
+    readonly layout?: Layout_2.Settings | undefined;
+}) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
 const snap: (self: Channel) => Channel;
@@ -18290,7 +18330,9 @@ declare namespace Visual {
         compile,
         CompileSyncOptions,
         compileSync,
-        envelope
+        envelope,
+        Audit,
+        audit_2 as audit
     }
 }
 
@@ -18391,7 +18433,9 @@ declare namespace Visual_4 {
         compile,
         CompileSyncOptions,
         compileSync,
-        envelope
+        envelope,
+        Audit,
+        audit_2 as audit
     }
 }
 

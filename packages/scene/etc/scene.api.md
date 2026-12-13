@@ -88,7 +88,19 @@ interface AnchorRef {
 }
 
 // @public
+interface Audit {
+    readonly custom: number;
+    readonly marks: number;
+    readonly opaque: number;
+    readonly relation: number;
+    readonly solver: number;
+}
+
+// @public
 const audit: (look: Look_2) => ReadonlyArray<Problem.Problem>;
+
+// @public
+const audit_2: (self: Visual_2) => Audit;
 
 // @public
 const beside: {
@@ -213,6 +225,7 @@ const canvas: <Ms extends Mode = "sync">(children: ReadonlyArray<Visual_2<Ms>>, 
 // @public
 interface CanvasOptions {
     readonly height?: number | undefined;
+    readonly solver?: string | undefined;
     readonly width?: number | undefined;
 }
 
@@ -2326,7 +2339,9 @@ declare namespace Visual {
         compile,
         CompileSyncOptions,
         compileSync,
-        envelope
+        envelope,
+        Audit,
+        audit_2 as audit
     }
 }
 

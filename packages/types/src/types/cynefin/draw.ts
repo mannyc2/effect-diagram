@@ -179,11 +179,14 @@ const ground = (g: Layout, seed: number): Array<Scene.Mark> => {
   }
   const tag = (n: Name) => {
     const paint = { fill: `categorical.${TONE[n]}`, opacity: n === "confusion" ? 0.18 : 0.14 }
+    const { part, parts } = g.at(n)
+    // A domain the model doesn't name draws a region of no part: the keys are left out, never set to undefined, so
+    // the scene encodes through `Scene.Schema`.
     return {
       id: `region.${n}`,
       role: "group",
-      part: g.at(n).part,
-      parts: g.at(n).parts,
+      ...(part === undefined ? {} : { part }),
+      ...(parts === undefined ? {} : { parts }),
       label: META[n][0],
       paint
     } as const

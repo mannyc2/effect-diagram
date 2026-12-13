@@ -63,7 +63,7 @@ const sameScene = (a: Scene.Scene, b: Scene.Scene): boolean =>
   })
 
 /** What a draw is given around it: the look, its measure and the plain engines, as `Diagram.draw` reads them. */
-const envOf = Effect.gen(function*() {
+const envOf = /*#__PURE__*/ Effect.gen(function*() {
   const look = yield* Look.Current
   const metrics = yield* Text.TextMetrics
   const measure = yield* Effect.orElseSucceed(metrics.prepare([look.metrics.font]), () => Text.measureBuiltin)

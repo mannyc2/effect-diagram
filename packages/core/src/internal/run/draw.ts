@@ -31,7 +31,7 @@ export class DrawError extends /*#__PURE__*/ Schema.TaggedError<DrawError>()("Dr
   /** The type's name. */
   diagram: Schema.String,
   detail: /*#__PURE__*/ Schema.optionalKey(Schema.String),
-  cause: /*#__PURE__*/ Schema.optionalKey(Schema.Defect())
+  cause: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Defect())
 }) {}
 
 /** The text measure for a look: the host's `TextMetrics` prepared for its font, else the built-in widths. */

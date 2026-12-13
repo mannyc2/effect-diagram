@@ -64,23 +64,42 @@ export const rotated = (points: ReadonlyArray<number>, k: number): ReadonlyArray
   return out
 }
 
-/** The squared distance of two chains of as many points, on-curve and handles alike, `b` started `k` segments on. */
-const distance = (a: ReadonlyArray<number>, b: ReadonlyArray<number>, k: number, most: number): number => {
-  const n = segmentsOf(a)
+/** The mean of a closed chain's `n` corners (its closing point, the start again, left out). */
+const centroid = (p: ReadonlyArray<number>, n: number): readonly [number, number] => {
+  let [x, y] = [0, 0]
+  for (let s = 0; s < n; s++) [x, y] = [x + pt(p, 6 * s) / n, y + pt(p, 6 * s + 1) / n]
+  return [x, y]
+}
+
+/**
+ * The squared distance of two closed chains of as many corners, each about its own centroid, `b` started `k`
+ * segments on: where the shapes stand does not sway which corner meets which, and the closing point (the start again)
+ * counts once.
+ */
+const distance = (
+  a: ReadonlyArray<number>,
+  b: ReadonlyArray<number>,
+  k: number,
+  most: number,
+  [ax, ay]: readonly [number, number],
+  [bx, by]: readonly [number, number]
+): number => {
+  const n = Math.max(1, segmentsOf(a))
   let d = 0
-  for (let s = 0; s <= n && d < most; s++) {
-    const [i, j] = [6 * s, 6 * ((s + k) % Math.max(1, n))]
-    d += (pt(a, i) - pt(b, j)) ** 2 + (pt(a, i + 1) - pt(b, j + 1)) ** 2
+  for (let s = 0; s < n && d < most; s++) {
+    const [i, j] = [6 * s, 6 * ((s + k) % n)]
+    d += (pt(a, i) - ax - pt(b, j) + bx) ** 2 + (pt(a, i + 1) - ay - pt(b, j + 1) + by) ** 2
   }
   return d
 }
 
 /** The start of closed `b` that fits closed `a` best, and how far off it is. */
 const bestTurn = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): { readonly k: number; readonly d: number } => {
-  const n = segmentsOf(a)
+  const n = Math.max(1, segmentsOf(a))
+  const [ca, cb] = [centroid(a, n), centroid(b, n)]
   let [best, bestD] = [0, Infinity]
-  for (let k = 0; k < Math.max(1, n); k++) {
-    const d = distance(a, b, k, bestD)
+  for (let k = 0; k < n; k++) {
+    const d = distance(a, b, k, bestD, ca, cb)
     if (d < bestD) [best, bestD] = [k, d]
   }
   return { k: best, d: bestD }

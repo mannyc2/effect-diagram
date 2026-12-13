@@ -27,7 +27,7 @@ export const score = Motion.timeline([
 
 /** The score at each share of the way down (0 at the top, 1 at the bottom). */
 export const byScroll = <E, R>(shares: Stream.Stream<number, E, R>) =>
-  Motion.play(score, Stream.map(shares, (share) => Number.clamp(share, { minimum: 0, maximum: 1 }) * score.duration))
+  Motion.play(score, Stream.map(shares, (share) => Number.clamp(share, { minimum: 0, maximum: 1 }) * score.durationMs))
 
 /** On a page: the window's scroll as shares, each frame the score at that point (a view writes it out). */
 export const onPage = byScroll(

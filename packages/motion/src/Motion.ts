@@ -105,6 +105,7 @@ export type {
 } from "./internal/motion/motionTypes.ts"
 export { TimelineTypeId } from "./internal/motion/motionTypes.ts"
 export type { Registry } from "./internal/motion/registry.ts"
+export type { PlaybackState, Player, PlayerEvent } from "./Player.ts"
 export type { ClipSpec, KeyframeSpec, Spec, TargetSpec } from "./internal/motion/spec.ts"
 
 /** A preset as data (`Look.PosePreset`): where a target enters from, its opacity, blur, wipe and curve. */
@@ -266,8 +267,9 @@ export const play: {
     Films.isFilm(self) ? Films.playOf(self, times) : Stream.map(times, (time) => self.sample(time))
 )
 
-/** A timeline's frames at `fps`, paced on the `Clock` or pulled: what `frames` gives for a timeline. */
-const timelineFrames = (timeline: Timeline, options?: FramesOptions) => {
+/** A timeline's (or a transition's) frames at `fps`, paced on the `Clock` or pulled: what `frames` gives for one. */
+const timelineFrames = (motion: Timeline | Transition, options?: FramesOptions) => {
+  const timeline = isTimeline(motion) ? motion : { durationMs: motion.duration, sample: motion.at }
   // Frame i shows time i / fps (exactly, where that is a whole ms: 18 times 1000 / 60 is a hair past 300); the
   // last shows the end itself, the settled scene. Paced, it is due at that time to the whole ms, a clock's grain:
   // a fractional sleep rounds to whole ns (Duration), so a TestClock moved to 300 ms would miss a frame due then.
@@ -300,11 +302,11 @@ export const frames: {
   (options?: FramesOptions): <A extends Timeline | Film<unknown>>(
     self: A
   ) => Stream.Stream<Scene.Scene, never, A extends Film<infer R> ? R : never>
-  (timeline: Timeline, options?: FramesOptions): Stream.Stream<Scene.Scene>
+  (timeline: Timeline | Transition, options?: FramesOptions): Stream.Stream<Scene.Scene>
   <R>(film: Film<R>, options?: FramesOptions): Stream.Stream<Scene.Scene, never, R>
 } = /*#__PURE__*/ dual(
   (args) => isSeekable(args[0]) || Films.isFilm(args[0]),
-  <R>(self: Timeline | Film<R>, options?: FramesOptions) =>
+  <R>(self: Timeline | Transition | Film<R>, options?: FramesOptions) =>
     Films.isFilm(self) ? Films.framesOf(self, options) : timelineFrames(self, options)
 )
 

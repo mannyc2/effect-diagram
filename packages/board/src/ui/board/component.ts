@@ -41,7 +41,7 @@ const changesOf = (board: Session, walk: Code["walk"]) => {
       dropped: drag === undefined && was.held !== undefined ? labelOf(s.scene, was.held) : undefined,
       width,
       height,
-      length: walk?.(s.scene).duration
+      length: walk?.(s.scene).durationMs
     })
     return [{ selected, held: drag?.part }, [changed]] as const
   })

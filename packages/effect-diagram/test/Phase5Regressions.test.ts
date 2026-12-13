@@ -302,6 +302,6 @@ describe("Phase 5 FontFiles, bounds, writer & static types", () => {
     expectTypeOf<ReturnType<typeof inv>>().toEqualTypeOf<
       Result.Result<Patch.Patch, Problem.DiagramError>
     >()
-    expectTypeOf<Extract<Motion.LiveEvent, { readonly _tag: "Finished" }>["interrupted"]>().toEqualTypeOf<boolean>()
+    expectTypeOf<Extract<Motion.PlayerEvent, { readonly _tag: "Interrupted" }>["timeMs"]>().toEqualTypeOf<number>()
   })
 })

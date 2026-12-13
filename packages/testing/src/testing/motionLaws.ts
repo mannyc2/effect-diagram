@@ -61,7 +61,7 @@ export const cameraText = <M, E>(
       const found = Motion.audit(timeline, { minText })
       const said = (m: Scene.Mark) =>
         Array.some(found, (f) =>
-          f.problem.code === "small-text" && f.end >= timeline.duration &&
+          f.problem.code === "small-text" && f.end >= timeline.durationMs &&
           String.startsWith(f.problem.message, `${m.id} is `))
       const small = Array.findFirst(end.marks, (m) => {
         if (m._tag !== "Text" || !Array.some(m.lines, String.isNonEmpty)) return false

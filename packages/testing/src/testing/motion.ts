@@ -38,7 +38,7 @@ export const make = (
     const shown: Array<Scene.Scene> = []
     const frames = Stream.isStream(motion)
       ? motion
-      : Motion.frames("steps" in motion ? motion : { ...motion, steps: [] }, options)
+      : Motion.frames(motion, options)
     const fiber = yield* Effect.forkScoped(Stream.runForEach(frames, (scene) => Effect.sync(() => shown.push(scene))))
     yield* TestClock.adjust(0)
     for (let i = 0; i < 8 && shown.length === 0 && fiber.pollUnsafe() === undefined; i++) yield* Effect.yieldNow

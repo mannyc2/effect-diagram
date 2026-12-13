@@ -17,6 +17,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Inspectable from "effect/Inspectable"
@@ -227,45 +228,54 @@ export const make: (
           return next
         })
       })
+    /** As `update`, told the clock's time: a command that starts play counts from now, not from the next tick. */
+    const updateNow = (f: (m: Model, now: number) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean]) =>
+      Effect.flatMap(Clock.currentTimeMillis, (now) => update((m) => f(m, now)))
+    const started = yield* Clock.currentTimeMillis
+    if (first.status === "playing") yield* SynchronizedRef.set(model, { ...first, last: started })
     yield* PubSub.publish(frames, draw(first, yield* reducedNow))
     yield* clock.ticks.pipe(Stream.runForEach((now) => update((m) => advance(m, now))), Effect.forkScoped)
     const fields = {
       state,
       frames: Stream.fromPubSub(frames),
       events: Stream.fromPubSub(events),
-      play: update((m) =>
+      play: updateNow((m, now) =>
         m.status === "playing"
           ? [m, [], false]
           : atEnd(m, m.timeMs)
           ? [{ ...m, status: "settled" }, m.status === "settled" ? [] : [{ _tag: "Settled", timeMs: m.timeMs }], false]
-          : [{ ...m, status: "playing", last: undefined }, [], false]
+          : [{ ...m, status: "playing", last: now }, [], false]
       ),
       pause: update((m) => m.status === "playing" ? [{ ...m, status: "paused", last: undefined }, [], false] : [m, [], false]),
       seek: (time: Duration.Input) =>
-        update((m) => {
+        updateNow((m, now) => {
           const t = Math.min(m.timeline.durationMs, Math.max(0, Units.millisUnsafe(time, "offset")))
           const [told] = reached({ ...m, told: new Set() }, t, true)
           const status: Status = m.status === "settled" && !atEnd(m, t) ? "paused" : m.status
-          return [{ ...m, timeMs: t, told, status, last: undefined }, [], true]
+          return [{ ...m, timeMs: t, told, status, last: now }, [], true]
         }),
       setRate: (rate: number) =>
         update((m) => (Number.isFinite(rate) ? [{ ...m, rate }, [], false] : [m, [], false])),
       append: (more: Clips.Clip | Motion.Timeline) =>
-        update((m) => {
+        updateNow((m, now) => {
+          // Once settled, what follows starts where the player stands, not back at the last group's tail.
+          const position: Clips.Anchor | undefined = m.status === "settled"
+            ? { _tag: "Absolute", atMs: m.timeMs }
+            : undefined
           const spec: Clips.Spec = {
             ...m.spec,
-            entries: [...m.spec.entries, { clip: Clips.clipOf(more), position: undefined }]
+            entries: [...m.spec.entries, { clip: Clips.clipOf(more), position }]
           }
           const next = modelOf(spec, m)
           const status: Status = m.status === "settled" ? (atEnd(next, m.timeMs) ? "settled" : "playing") : m.status
-          return [{ ...next, status, last: status === "playing" && m.status !== "playing" ? undefined : m.last }, [], false]
+          return [{ ...next, status, last: status === "playing" && m.status !== "playing" ? now : m.last }, [], false]
         }),
       interrupt: (
         more: Clips.Clip | Motion.Timeline,
         o?: { readonly initialVelocity?: ReadonlyMap<string, ReadonlyArray<number>> | undefined }
       ) =>
         Effect.flatMap(reducedNow, (reduced) =>
-          update((m) => {
+          updateNow((m, at) => {
             const now = draw(m, reduced)
             const h = 4
             const velocity = o?.initialVelocity ??
@@ -284,7 +294,7 @@ export const make: (
               timeMs: 0,
               rate: m.rate < 0 ? 1 : m.rate,
               status: "playing",
-              last: undefined,
+              last: at,
               told: new Set(),
               carry: velocity.size === 0
                 ? undefined

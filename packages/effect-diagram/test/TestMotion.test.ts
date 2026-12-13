@@ -18,9 +18,10 @@ import { XyChart } from "effect-diagram/types/xychart"
 import type { Model_ as XyChartModel } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import type * as Scope from "effect/Scope"
+import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 
 const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
@@ -123,7 +124,7 @@ describe("TestMotion", () => {
       expect(yield* motion.done).toBe(true)
     })))
 
-  it.effect("a sequence on a live timeline: a message moves down for a note put before it, then settles", () =>
+  it.effect("a sequence on a player: a message moves down for a note put before it, then settles", () =>
     run(Effect.gen(function*() {
       const talk = (note: string) =>
         read(
@@ -132,17 +133,18 @@ describe("TestMotion", () => {
         )
       const before = yield* draw(Sequence, talk(""))
       const after = yield* draw(Sequence, talk("  Note over Alice: first\n"))
-      const live = yield* Motion.live([{ _tag: "Show", scene: before }])
-      const motion = yield* TestMotion.make(live.frames)
+      const scope = yield* Scope.make()
+      const player = yield* Motion.player(Motion.show(before)).pipe(Scope.provide(scope))
+      const motion = yield* TestMotion.make(player.frames)
       expect(yield* motion.scene).toBe(before)
-      yield* live.append([{ _tag: "Show", scene: after, transition: { duration: 200 } }])
+      yield* player.append(Motion.show(after, { transition: { duration: 200 } }))
       const [from, to] = [box(before, "steps/Bob->Alice"), box(after, "steps/Bob->Alice")]
       const mid = yield* motion.advance(100)
       expect(Testing.geometry(mid, "steps/Bob->Alice", { inside: hull(from, to) }).ok).toBe(true)
       expect(Testing.geometry(mid, "steps/Bob->Alice", { inside: from }).ok).toBe(false)
       expect(Testing.geometry(mid, "steps/Bob->Alice", { inside: to }).ok).toBe(false)
-      yield* live.close
       expect(Testing.geometry(yield* motion.advance(200), "steps/Bob->Alice", { inside: to }).ok).toBe(true)
+      yield* Scope.close(scope, Exit.void)
       expect(yield* motion.done).toBe(true)
     })))
 

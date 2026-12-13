@@ -171,7 +171,10 @@ export const timeline = Motion.timeline([
   ])),
   { _tag: "Camera", frame: "all", duration: 1300, padding: 60 },
   { _tag: "Hold", duration: 220 }
-], { frame })
+], { viewport: frame })
+
+/** The timeline as `Frames` films it: its length in ms, its viewport and its seek in ms. */
+const seekable: Frames.Seekable = { duration: timeline.durationMs, frame: timeline.viewport, at: timeline.sample }
 
 // --- Running it ---------------------------------------------------------------------------------------------------------
 export const host = <E>(
@@ -249,7 +252,7 @@ const run = (
     let last: Frames.Still | undefined
     // pattern-exception: PAT-04 — the reel's frames, drawn and counted between the clock reads; --out hands each to a queue (bench: reel.ts seconds and ms/frame; no harness code inside a measurement)
     const t0 = performance.now()
-    yield* Frames.stream(timeline, {
+    yield* Frames.stream(seekable, {
       format: "rgba",
       reuse: REUSE === "exact" ? "exact" : REUSE === "none" ? "none" : "moving"
     }).pipe(
@@ -292,7 +295,7 @@ const program = Effect.gen(function*() {
   const pictures = yield* makePhotos.pipe(Effect.provide(host(Png.layerWasm, new Map())))
   const sizes = Array.map(Array.fromIterable(pictures.values()), (b) => b.length)
   yield* Console.log(
-    `reel: ${timeline.duration} ms, ${Frames.times(timeline).length} frames at 30 fps, ${W}x${H}; photos ` +
+    `reel: ${timeline.durationMs} ms, ${Frames.times(seekable).length} frames at 30 fps, ${W}x${H}; photos ` +
       `${(Number.sumAll(sizes) / 2 ** 20).toFixed(1)} MiB made in ${((performance.now() - t0) / 1000).toFixed(1)} s`
   )
   const chosen = Option.getOrElse(which, () => "all")

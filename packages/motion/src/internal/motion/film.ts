@@ -87,7 +87,8 @@ const unframed = (scene: Scene.Scene): Scene.Scene => {
 }
 
 /** Whether a film's cast is made of a line rather than a timeline or a transition: a line's length is a `Duration`. */
-const isLine = <S, R>(u: Line<S, R> | Timeline | Transition): u is Line<S, R> => Duration.isDuration(u.duration)
+const isLine = <S, R>(u: Line<S, R> | Timeline | Transition): u is Line<S, R> =>
+  !("durationMs" in u) && Duration.isDuration(u.duration)
 
 /**
  * How a line or a timeline is cast: drawn in the frame's own space if `fixed`.

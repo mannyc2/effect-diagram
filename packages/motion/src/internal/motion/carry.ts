@@ -57,7 +57,7 @@ export const carried = (
   t: number,
   settleMs: number
 ): Scene.Scene => {
-  const k = impulse(t, settleMs)
+  const k = t >= settleMs ? 0 : impulse(t, settleMs)
   if (k === 0 || velocity.size === 0) return scene
   return {
     ...scene,

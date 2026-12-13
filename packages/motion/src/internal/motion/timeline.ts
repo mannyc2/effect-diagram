@@ -15,7 +15,9 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import { framed, intoOf, mapped, shoot, type View, whole } from "./camera.ts"
+import type { Spec } from "./clipCore.ts"
 import { curveOf, nonNeg } from "./curve.ts"
 import type * as Motion from "./motionTypes.ts"
 import { TimelineTypeId } from "./motionTypes.ts"
@@ -82,7 +84,7 @@ export interface Meta {
   readonly dynamic?: boolean | undefined
   readonly scenes?: ReadonlyArray<() => Scene.Scene> | undefined
   /** What it was compiled from, for `add` to go on from. */
-  readonly spec?: unknown
+  readonly spec?: Spec
 }
 
 /** What a timeline keeps for its reduced form and `Motion.audit`: what it was built with and where each step sits. */
@@ -105,15 +107,12 @@ const json = (t: Placed) => ({
   _id: "Timeline",
   durationMs: t.durationMs,
   steps: t.steps.length,
-  labels: Object.fromEntries(t.labels),
+  labels: Record.fromEntries(t.labels),
   problems: t.problems.length
 })
 
 const TimelineProto = {
   [TimelineTypeId]: TimelineTypeId,
-  get duration(): Duration.Duration {
-    return Duration.millis((this as unknown as Placed).durationMs)
-  },
   pipe() {
     // oxlint-disable-next-line prefer-rest-params -- Effect's pipeArguments reads the arguments object
     return pipeArguments(this, arguments)
@@ -481,7 +480,7 @@ export const timeline = (
         scenes,
         (sc) =>
           Array.flatMap(
-            Object.values(sc.defs?.effects ?? {}),
+            Record.values(sc.defs?.effects ?? {}),
             (e) => e._tag === "Grain" && e.seed !== undefined ? [e.seed] : []
           )
       )
@@ -499,6 +498,7 @@ export const timeline = (
   }
   const fields = {
     durationMs: end,
+    duration: Duration.millis(end),
     steps,
     viewport: frame,
     labels: meta.labels ?? new Map<string, number>(),

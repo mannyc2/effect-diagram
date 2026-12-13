@@ -99,9 +99,9 @@ const Keyframe: Schema.Codec<KeyframeSpec> = /*#__PURE__*/ Schema.Struct({
   trim: /*#__PURE__*/ opt(Schema.Finite)
 })
 
-const Clip: Schema.Codec<ClipSpec> = /*#__PURE__*/ Schema.Union([
+const Clip: Schema.Codec<ClipSpec, unknown> = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Show", {
-    scene: Scene.Schema as Schema.Codec<Scene.Scene>,
+    scene: Scene.Schema,
     duration: /*#__PURE__*/ opt(Ms),
     preserveCamera: /*#__PURE__*/ opt(Schema.Boolean)
   }),
@@ -137,40 +137,38 @@ const Clip: Schema.Codec<ClipSpec> = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Label", { name: Schema.String }),
   /*#__PURE__*/ Schema.Struct({
     _tag: /*#__PURE__*/ Schema.Literals(["All", "Seq"]),
-    clips: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.suspend((): Schema.Codec<ClipSpec> => Clip))
+    clips: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.suspend((): Schema.Codec<ClipSpec, unknown> => Clip))
   }),
   /*#__PURE__*/ Schema.TaggedStruct("Stagger", {
-    clips: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.suspend((): Schema.Codec<ClipSpec> => Clip)),
+    clips: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.suspend((): Schema.Codec<ClipSpec, unknown> => Clip)),
     each: Ms
   })
 ])
 
 /** A timeline as data, checked on decode. */
-export const SpecSchema: Schema.Codec<Spec> = /*#__PURE__*/ Schema.Struct({
+export const SpecSchema: Schema.Codec<Spec, unknown> = /*#__PURE__*/ Schema.Struct({
   clips: /*#__PURE__*/ Schema.Array(
     /*#__PURE__*/ Schema.Struct({ clip: Clip, position: /*#__PURE__*/ opt(PositionSchema) })
   ),
-  viewport: /*#__PURE__*/ opt(Viewport.Schema as Schema.Codec<Viewport.Viewport>),
+  viewport: /*#__PURE__*/ opt(Viewport.Schema),
   narration: /*#__PURE__*/ opt(
     /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ word: Schema.String, time: Schema.Finite }))
   )
 })
 
-/** A clip spec as the clip it describes. */
-export const clipOfSpec = (c: ClipSpec): Clips.Clip => {
+type Aimed = Extract<
+  ClipSpec,
+  { readonly _tag: "Reveal" | "Hide" | "Animate" | "Emphasis" | "PassingFlash" | "Circumscribe" | "Spotlight" }
+>
+
+/** A spec of a clip aimed at a target as the clip it describes. */
+const aimedOf = (c: Aimed): Clips.Clip => {
   switch (c._tag) {
-    case "Show":
-      return Clips.show(c.scene, {
-        ...(c.duration === undefined ? {} : { duration: c.duration }),
-        ...(c.preserveCamera === undefined ? {} : { preserveCamera: c.preserveCamera })
-      })
-    case "Hold":
-      return Clips.hold(c.duration)
     case "Reveal":
     case "Hide":
       return (c._tag === "Reveal" ? Clips.reveal : Clips.hide)(c.target, {
         duration: c.duration,
-        ...(c.preset === undefined ? {} : { preset: c.preset as Motion.Preset }),
+        ...(c.preset === undefined ? {} : { preset: c.preset }),
         ...(c.stagger === undefined ? {} : { stagger: c.stagger })
       })
     case "Animate":
@@ -190,6 +188,19 @@ export const clipOfSpec = (c: ClipSpec): Clips.Clip => {
       return Clips.circumscribe(c.target, { duration: c.duration })
     case "Spotlight":
       return Clips.spotlight(c.target, { duration: c.duration })
+  }
+}
+
+/** A clip spec as the clip it describes. */
+export const clipOfSpec = (c: ClipSpec): Clips.Clip => {
+  switch (c._tag) {
+    case "Show":
+      return Clips.show(c.scene, {
+        ...(c.duration === undefined ? {} : { duration: c.duration }),
+        ...(c.preserveCamera === undefined ? {} : { preserveCamera: c.preserveCamera })
+      })
+    case "Hold":
+      return Clips.hold(c.duration)
     case "Camera":
       return Clips.camera({
         duration: c.duration,
@@ -204,6 +215,8 @@ export const clipOfSpec = (c: ClipSpec): Clips.Clip => {
       return Clips.seq(Array.map(c.clips, clipOfSpec))
     case "Stagger":
       return Clips.stagger(Array.map(c.clips, clipOfSpec), { each: c.each })
+    default:
+      return aimedOf(c)
   }
 }
 

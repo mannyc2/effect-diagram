@@ -19,6 +19,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import type * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import { curveOf } from "./internal/motion/curve.ts"
@@ -87,7 +88,7 @@ export const color = (
 ): Signal<string> => {
   const d = S.msOf(options.duration)
   const c = ease(options.curve, d)
-  return S.make(d, (ms) => mixed(from, to, Math.min(1, Math.max(0, c(shareOf(ms, d)))), options.space))
+  return S.make(d, (ms) => mixed(from, to, Number.clamp(c(shareOf(ms, d)), { minimum: 0, maximum: 1 }), options.space))
 }
 
 /** Colours at shares of `duration` (`at` from 0 to 1), blended in OKLab between them; the first and last held. */
@@ -263,7 +264,7 @@ export const stretch: {
   (factor: number): <A>(self: Signal<A>) => Signal<A>
   <A>(self: Signal<A>, factor: number): Signal<A>
 } = /*#__PURE__*/ dual(2, <A>(self: Signal<A>, factor: number): Signal<A> => {
-  const k = Number.isFinite(factor) && factor > 0 ? factor : 1
+  const k = globalThis.Number.isFinite(factor) && factor > 0 ? factor : 1
   return S.make(self.durationMs * k, (ms) => self.sample(ms / k), "extend", "extend")
 })
 
@@ -285,7 +286,7 @@ export const loop: {
     const n = count === undefined || count === "infinite" ? Infinity : Math.max(0, Math.floor(count))
     const total = d * n
     return S.make(
-      Number.isNaN(total) ? 0 : total,
+      globalThis.Number.isNaN(total) ? 0 : total,
       (ms) => (d <= 0 ? self.sample(0) : ms >= total ? self.sample(d) : self.sample(ms - Math.floor(ms / d) * d))
     )
   }

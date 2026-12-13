@@ -7,6 +7,7 @@
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { centre } from "./pair.ts"
 
@@ -17,17 +18,19 @@ const scaleOf = (
   s: Scene.Pose["scale"]
 ): number => (s === undefined ? 1 : typeof s === "number" ? s : (s[0] + s[1]) / 2)
 
+/** A fill in OKLab, when it is one. */
+const labOf = (fill: string | undefined) => (fill === undefined ? Option.none() : Color.toOklab(fill))
+
 /** A mark's channels. */
 export const channelsOf = (m: Scene.Mark): Channels => {
   const c = centre(m)
-  const lab = m.paint?.fill === undefined ? Option.none() : Color.toOklab(m.paint.fill)
   return [
     c.x,
     c.y,
     m.paint?.opacity ?? 1,
     m.pose?.rotate ?? 0,
     scaleOf(m.pose?.scale),
-    ...(Option.isSome(lab) ? [lab.value[0], lab.value[1], lab.value[2]] : [])
+    ...Option.match(labOf(m.paint?.fill), { onNone: () => [], onSome: (lab) => [lab[0], lab[1], lab[2]] })
   ]
 }
 
@@ -40,7 +43,7 @@ export const velocities = (a: Scene.Scene, b: Scene.Scene, h: number): ReadonlyM
     const [x, y] = [before.get(m.id), channelsOf(m)]
     if (x === undefined || x.length !== y.length) continue
     const v = Array.map(y, (n, k) => ((n - (x[k] ?? n)) * 1000) / h)
-    if (Array.some(v, (n) => n !== 0 && Number.isFinite(n))) out.set(m.id, v)
+    if (Array.some(v, (n) => n !== 0 && globalThis.Number.isFinite(n))) out.set(m.id, v)
   }
   return out
 }
@@ -50,6 +53,27 @@ export const impulse = (t: number, settleMs: number): number => {
   if (!(t > 0) || !(settleMs > 0)) return 0
   const s = t / 1000
   return s * Math.exp(-(9 / (settleMs / 1000)) * s)
+}
+
+/** A fill carried `k` along its velocity in OKLab (`v[5..7]`), when it has one. */
+const carriedFill = (fill: string | undefined, v: Channels, k: number): { readonly fill?: string } =>
+  Option.match(v.length < 8 ? Option.none() : labOf(fill), {
+    onNone: () => ({}),
+    onSome: (lab) => ({
+      fill: Color.fromOklab(lab[0] + (v[5] ?? 0) * k, lab[1] + (v[6] ?? 0) * k, lab[2] + (v[7] ?? 0) * k, lab[3])
+    })
+  })
+
+/** A mark carried `k` along its velocity: moved, faded, turned, scaled and recoloured. */
+const carryMark = (m: Scene.Mark, v: Channels, k: number): Scene.Mark => {
+  const [vx, vy, vo, vr, vs] = [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0, v[4] ?? 0]
+  const moved = vx === 0 && vy === 0 ? m : Scene.move(m, { x: vx * k, y: vy * k })
+  const opacity = Number.clamp((m.paint?.opacity ?? 1) + vo * k, { minimum: 0, maximum: 1 })
+  const paint = { ...moved.paint, ...(vo === 0 ? {} : { opacity }), ...carriedFill(m.paint?.fill, v, k) }
+  const pose = vr === 0 && vs === 0
+    ? moved.pose
+    : { ...moved.pose, rotate: (moved.pose?.rotate ?? 0) + vr * k, scale: scaleOf(moved.pose?.scale) + vs * k }
+  return { ...moved, paint, ...(pose === undefined ? {} : { pose }) }
 }
 
 /** A scene with each mark's carried velocity laid over it at `t` ms after the cut. */
@@ -65,30 +89,7 @@ export const carried = (
     ...scene,
     marks: Array.map(scene.marks, (m) => {
       const v = velocity.get(m.id)
-      if (v === undefined) return m
-      const [vx, vy, vo, vr, vs] = [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0, v[4] ?? 0]
-      const moved = vx === 0 && vy === 0 ? m : Scene.move(m, { x: vx * k, y: vy * k })
-      const fill = m.paint?.fill
-      const lab = fill === undefined || v.length < 8 ? Option.none() : Color.toOklab(fill)
-      const opacity = Math.min(1, Math.max(0, (m.paint?.opacity ?? 1) + vo * k))
-      const paint = {
-        ...moved.paint,
-        ...(vo === 0 ? {} : { opacity }),
-        ...(Option.isSome(lab)
-          ? {
-            fill: Color.fromOklab(
-              lab.value[0] + (v[5] ?? 0) * k,
-              lab.value[1] + (v[6] ?? 0) * k,
-              lab.value[2] + (v[7] ?? 0) * k,
-              lab.value[3]
-            )
-          }
-          : {})
-      }
-      const pose = vr === 0 && vs === 0
-        ? moved.pose
-        : { ...moved.pose, rotate: (moved.pose?.rotate ?? 0) + vr * k, scale: scaleOf(moved.pose?.scale) + vs * k }
-      return { ...moved, paint, ...(pose === undefined ? {} : { pose }) }
+      return v === undefined ? m : carryMark(m, v, k)
     })
   }
 }

@@ -21,10 +21,13 @@ import * as Clock from "effect/Clock"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Inspectable from "effect/Inspectable"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import { pipeArguments } from "effect/Pipeable"
+import * as Predicate from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
+import * as Record from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -134,7 +137,7 @@ const atEnd = (m: Model, t: number): boolean => (m.rate >= 0 ? t >= m.timeline.d
 const advance = (m: Model, now: number): readonly [Model, ReadonlyArray<PlayerEvent>, boolean] => {
   if (m.status !== "playing") return [m, [], false]
   const dt = m.last === undefined ? 0 : Math.max(0, now - m.last)
-  const t = Math.min(m.timeline.durationMs, Math.max(0, m.timeMs + dt * m.rate))
+  const t = Number.clamp(m.timeMs + dt * m.rate, { minimum: 0, maximum: m.timeline.durationMs })
   const [told, events] = reached(m, t, false)
   const done = atEnd(m, t)
   const next: Model = { ...m, timeMs: t, last: now, told, status: done ? "settled" : "playing" }
@@ -164,8 +167,7 @@ const PlayerProto = {
 }
 
 /** Whether a value is a player. */
-export const isPlayer = (u: unknown): u is Player =>
-  typeof u === "object" && u !== null && TypeId in u && (u as Record<string, unknown>)[TypeId] === TypeId
+export const isPlayer = (u: unknown): u is Player => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 const specFor = (u: Clips.Clip | Motion.Timeline | undefined, options: Motion.TimelineOptions): Clips.Spec =>
   u === undefined
@@ -187,7 +189,7 @@ export const make: (
     const preferences = yield* Effect.serviceOption(Preferences)
     const { presets } = yield* Presets
     const extra: Motion.TimelineOptions = {
-      ...(Object.keys(presets).length === 0 ? {} : { presets }),
+      ...(Record.isEmptyRecord(presets) ? {} : { presets }),
       ...(options?.viewport === undefined ? {} : { viewport: options.viewport })
     }
     const first = modelOf(specFor(initial, extra), {
@@ -251,12 +253,13 @@ export const make: (
       ),
       seek: (time: Duration.Input) =>
         updateNow((m, now) => {
-          const t = Math.min(m.timeline.durationMs, Math.max(0, Units.millisUnsafe(time, "offset")))
+          const t = Number.clamp(Units.millisUnsafe(time, "offset"), { minimum: 0, maximum: m.timeline.durationMs })
           const [told] = reached({ ...m, told: new Set() }, t, true)
           const status: Status = m.status === "settled" && !atEnd(m, t) ? "paused" : m.status
           return [{ ...m, timeMs: t, told, status, last: now }, [], true]
         }),
-      setRate: (rate: number) => update((m) => (Number.isFinite(rate) ? [{ ...m, rate }, [], false] : [m, [], false])),
+      setRate: (rate: number) =>
+        update((m) => (globalThis.Number.isFinite(rate) ? [{ ...m, rate }, [], false] : [m, [], false])),
       append: (more: Clips.Clip | Motion.Timeline) =>
         updateNow((m, now) => {
           // Once settled, what follows starts where the player stands, not back at the last group's tail.
@@ -303,7 +306,7 @@ export const make: (
               told: new Set(),
               carry: velocity.size === 0
                 ? undefined
-                : { velocity, settleMs: Math.min(400, Math.max(150, clip.durationMs)) }
+                : { velocity, settleMs: Number.clamp(clip.durationMs, { minimum: 150, maximum: 400 }) }
             })
             return [next, [{ _tag: "Interrupted", timeMs: m.timeMs }], true]
           })),

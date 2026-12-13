@@ -490,7 +490,7 @@ export const spotlight: (
 /** A camera onto `focus` (following `follow`'s targets as they move), or `"reset"` to the whole scene. */
 export const camera: (
   target: "reset" | {
-    readonly focus?: Clips.Target | Scene.Box | "all" | undefined
+    readonly focus?: Clips.Target | Scene.Box | undefined
     readonly follow?: Clips.Target | undefined
     readonly zoom?: number | undefined
     readonly rotate?: number | undefined

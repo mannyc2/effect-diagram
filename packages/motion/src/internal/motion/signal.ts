@@ -101,6 +101,7 @@ const outside = <A>(self: Impl<A>, mode: Extrapolate, ms: number, edge: number):
       return self.raw(wrapped(ms, self.durationMs))
     case "identity": {
       const held = self.raw(edge)
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- the edge is a number, so A is number
       return (Predicate.isNumber(held) ? ms : held) as A
     }
   }
@@ -115,10 +116,6 @@ const json = (self: Impl<unknown>) => ({
 
 const Proto = {
   [TypeId]: TypeId,
-  get duration(): Duration.Duration {
-    const self = this as unknown as Impl<unknown>
-    return Number.isFinite(self.durationMs) ? Duration.millis(self.durationMs) : Duration.infinity
-  },
   pipe() {
     // oxlint-disable-next-line prefer-rest-params -- Effect's pipeArguments reads the arguments object
     return pipeArguments(this, arguments)
@@ -144,6 +141,7 @@ export const make = <A>(
   const d = Number.isNaN(durationMs) ? 0 : Math.max(0, durationMs)
   const self: Impl<A> = Object.assign(Object.create(Proto), {
     durationMs: d,
+    duration: Number.isFinite(d) ? Duration.millis(d) : Duration.infinity,
     raw,
     left,
     right,
@@ -157,8 +155,9 @@ export const make = <A>(
 /** Whether a value is a signal. Total: any value may be asked. */
 export const isSignal = (u: unknown): u is Signal<unknown> => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
+const isImpl = <A>(self: Signal<A>): self is Impl<A> =>
+  Predicate.hasProperty(self, "raw") && Predicate.isFunction(self.raw)
+
 /** A signal's own reading and extrapolation: a signal not made here reads through its `sample`. */
 export const implOf = <A>(self: Signal<A>): Impl<A> =>
-  Predicate.hasProperty(self, "raw") && Predicate.isFunction(self.raw)
-    ? self as Impl<A>
-    : make(self.durationMs, self.sample, "extend", "extend")
+  isImpl(self) ? self : make(self.durationMs, self.sample, "extend", "extend")

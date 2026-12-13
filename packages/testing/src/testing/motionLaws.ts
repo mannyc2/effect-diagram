@@ -252,14 +252,14 @@ export const afterPreviousAssociative = (options?: LawOptions): Effect.Effect<La
 const RATES: ReadonlyArray<Signal.Fps> = [24, 25, 30, 50, 60, [24000, 1001], [30000, 1001], [60000, 1001]]
 
 const Frames = /*#__PURE__*/ Schema.Struct({
-  rate: /*#__PURE__*/ int(0, RATES.length - 1),
+  rate: /*#__PURE__*/ int(0, 7), // RATES' indexes
   frame: /*#__PURE__*/ int(0, 1_000_000)
 })
 
 /**
  * A frame's time is exact and its frames half-open, at every rate, the NTSC ones too: frame `i` at `num/den` fps is
  * at `i·1000·den/num` ms, a whole ms exactly when that is whole and never drifting by a frame however far in; a film
- * as long as frame `i`'s time ends on frame `i` (`i + 1` frames) and one a µs longer takes frame `i + 1`; and a signal
+ * as long as frame `i`'s time ends on frame `i` (`i + 1` frames) and one a thousandth of a ms longer takes frame `i + 1`; and a signal
  * read at frame `i` (`Signal.atFrame`) reads that time.
  */
 export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawResult> =>
@@ -280,7 +280,7 @@ export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawRes
         }
         const [ends, past] = [Signal.frameCount(t, fps), Signal.frameCount(t + 1e-3, fps)]
         if (ends !== frame + 1 || past !== frame + 2) {
-          return yield* broken(at, `a film ${t} ms long has ${ends} frames and one a µs longer ${past}`)
+          return yield* broken(at, `a film ${t} ms long has ${ends} frames and one a thousandth of a ms longer ${past}`)
         }
         const clock = Signal.extrapolate(Signal.number(0, 0, { duration: 0 }), { right: "identity" })
         const read = Signal.atFrame(clock, frame, fps)
@@ -364,7 +364,7 @@ export const extrapolationModes = (options?: LawOptions): Effect.Effect<LawResul
       Effect.gen(function*() {
         const line = (ms: number) => from + ((to - from) * ms) / d
         const s = Signal.number(from, to, { duration: d })
-        const inside = t >= 0 && t <= d
+        const inside = Number.between(t, { minimum: 0, maximum: d })
         const expected: ReadonlyArray<readonly [Signal.Extrapolate, number]> = [
           ["clamp", inside ? line(t) : t < 0 ? from : to],
           ["extend", line(t)],
@@ -381,7 +381,7 @@ export const extrapolationModes = (options?: LawOptions): Effect.Effect<LawResul
         if (Signal.map(s, (x) => x).sample(t) !== s.sample(t) || !near(once, twice)) {
           return yield* broken({ d, from, to, t }, `mapping in turn reads ${twice}, not ${once}`)
         }
-        const back = Math.min(d, Math.max(0, t))
+        const back = Number.clamp(t, { minimum: 0, maximum: d })
         const [reversed, again] = [Signal.reverse(s).sample(back), Signal.reverse(Signal.reverse(s)).sample(back)]
         if (!near(reversed, s.sample(d - back)) || !near(again, s.sample(back))) {
           return yield* broken({ d, from, to, t: back }, `reversed reads ${reversed}, twice ${again}`)

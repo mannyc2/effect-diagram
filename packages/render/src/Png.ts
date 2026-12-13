@@ -88,6 +88,8 @@ export interface Raster {
   readonly data: Uint8Array
   readonly width: number
   readonly height: number
+  /** Whether `data` is the `target` handed to `Session.render`, refilled, rather than a new buffer. */
+  readonly filled?: boolean | undefined
 }
 
 /**

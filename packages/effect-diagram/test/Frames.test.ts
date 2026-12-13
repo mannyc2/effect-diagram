@@ -256,7 +256,7 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
     Effect.gen(function*() {
       const still = card()
       const frames = yield* collect(over(100, (t) => (t < 50 ? still : { ...still })))
-      expect(Array.map(frames, (f) => [f.index, f.time, f.repeat])).toEqual([
+      expect(Array.map(frames, (f) => [f.index, f.timeMs, f.repeat])).toEqual([
         [0, 0, false],
         [1, 1000 / 30, true],
         [2, 2000 / 30, true],

@@ -46,6 +46,8 @@ export interface Frame {
   readonly data: Uint8Array
   readonly width: number
   readonly height: number
+  /** Whether `data` is the buffer handed over for it, refilled. */
+  readonly filled?: boolean | undefined
 }
 
 /**
@@ -92,7 +94,7 @@ export const drawFrame = (
       const pixels = drawn.pixels
       const into = target !== undefined && target.length === pixels.length ? target : undefined
       if (into !== undefined) into.set(pixels)
-      return { data: straight(into ?? pixels), width: drawn.width, height: drawn.height }
+      return { data: straight(into ?? pixels), width: drawn.width, height: drawn.height, filled: into !== undefined }
     } finally {
       drawn.free?.()
     }

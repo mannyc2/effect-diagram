@@ -243,10 +243,10 @@ const run = (
         out
       ]))
     }
-    const stills: Array<Frames.Still> = []
+    const stills: Array<Frames.Frame> = []
     const keep = new Set([0, 120, 240, 360])
     let [count, repeats, bytes] = [0, 0, 0]
-    let last: Frames.Still | undefined
+    let last: Frames.Frame | undefined
     // pattern-exception: PAT-04 — the reel's frames, drawn and counted between the clock reads; --out hands each to a queue (bench: reel.ts seconds and ms/frame; no harness code inside a measurement)
     const t0 = performance.now()
     yield* Frames.stream(timeline, {

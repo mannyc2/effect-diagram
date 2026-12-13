@@ -72,6 +72,8 @@ dist/Script.d.ts
 dist/Script.js
 dist/ScriptTesting.d.ts
 dist/ScriptTesting.js
+dist/Solver.d.ts
+dist/Solver.js
 dist/Stage.d.ts
 dist/Stage.js
 dist/Svg.d.ts
@@ -88,6 +90,8 @@ dist/Units.d.ts
 dist/Units.js
 dist/View.d.ts
 dist/View.js
+dist/Visual.d.ts
+dist/Visual.js
 dist/fonts/geist.d.ts
 dist/fonts/geist.js
 dist/index.d.ts

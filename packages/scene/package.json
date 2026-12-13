@@ -44,10 +44,20 @@
       "types": "./dist/Scene.d.ts",
       "default": "./dist/Scene.js"
     },
+    "./Solver": {
+      "@effect-diagram/source": "./src/Solver.ts",
+      "types": "./dist/Solver.d.ts",
+      "default": "./dist/Solver.js"
+    },
     "./Units": {
       "@effect-diagram/source": "./src/Units.ts",
       "types": "./dist/Units.d.ts",
       "default": "./dist/Units.js"
+    },
+    "./Visual": {
+      "@effect-diagram/source": "./src/Visual.ts",
+      "types": "./dist/Visual.d.ts",
+      "default": "./dist/Visual.js"
     },
     "./internal/*": null
   },

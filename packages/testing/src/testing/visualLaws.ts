@@ -1,0 +1,398 @@
+/**
+ * The Visual laws (specs/02 §4): Stage 1 and Stage 2 of `Visual` keep their promises on visuals drawn at random.
+ *
+ * - `ownership`: two relations writing one dimension of a node, or a relation writing what a container places, fail
+ *   with `LayoutError("Overconstrained")` naming both.
+ * - `cycle`: relations that read what each other write fail with `LayoutError("Cycle")` listing just the members.
+ * - `prepareDeterminism`: independent relations in any order give an `Equal` scene.
+ * - `localizeSeals`: `localize(qualify(v, p))` shows no name inside it to relations or `boxOf` outside.
+ * - `cacheSound`: preparing each step of an edit sequence with `previous` gives the scene a cold preparation does.
+ * - `connectAttached`: after Stage 2 moves nodes, every connector still ends on its nodes' outlines (half a pixel),
+ *   and an orthogonal route keeps every segment on an axis.
+ * - `bounds`: every mark of a stacked, gridded or padded visual lies within the scene's size.
+ * - `contiguousGroups`: the marks of each group are one run, as writers draw them.
+ *
+ * Each law checks a guide visual first and then `runs` (50 unless given) drawn with `effect/Arbitrary`; a failure
+ * carries the shrunk counterexample and the token that replays it (`LawResult`).
+ *
+ * @stability unstable
+ * @since 1.0.0
+ */
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
+import type * as Text from "@effect-diagram/text/Text"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import { broken, check } from "../internal/testing/run.ts"
+import type { LawResult } from "./law.ts"
+import type { LawOptions } from "./models.ts"
+
+/** How a Visual law runs: how many visuals it draws, from which seed, a replay token, and the look. */
+export type VisualLawOptions = Pick<LawOptions, "runs" | "seed" | "replay" | "look">
+
+const int = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
+
+const BoxSchema = /*#__PURE__*/ Schema.Struct({ w: /*#__PURE__*/ int(4, 80), h: /*#__PURE__*/ int(4, 80) })
+type Box = typeof BoxSchema.Type
+
+const MoveSchema = /*#__PURE__*/ Schema.Struct({ dx: /*#__PURE__*/ int(-120, 120), dy: /*#__PURE__*/ int(-120, 120) })
+type Move = typeof MoveSchema.Type
+
+const EditSchema = /*#__PURE__*/ Schema.Struct({ at: /*#__PURE__*/ int(0, 255), w: /*#__PURE__*/ int(4, 80) })
+type Edit = typeof EditSchema.Type
+
+const boxes = (minLength: number, maxLength = 6) =>
+  Arbitrary.array(Arbitrary.schema(BoxSchema), { minLength, maxLength })
+
+const GUIDE: Array<Box> = [{ w: 40, h: 20 }, { w: 30, h: 50 }, { w: 20, h: 20 }, { w: 50, h: 30 }]
+
+const refsOf = (bs: ReadonlyArray<Box>): ReadonlyArray<Visual.Ref> => Array.map(bs, (_, i) => Visual.ref(`n${i}`))
+
+/** A box bound to its ref, its mark's id the ref's name. */
+const nodeOf = (b: Box, r: Visual.Ref): Visual.Visual<"sync"> =>
+  Visual.rect({ width: b.w, height: b.h }).pipe(Visual.bind(r), Visual.withId(r.id))
+
+const nodes = (bs: ReadonlyArray<Box>, refs: ReadonlyArray<Visual.Ref>) => Array.zipWith(bs, refs, nodeOf)
+
+const optionsOf = (options: VisualLawOptions | undefined) => (options?.look === undefined ? {} : { look: options.look })
+
+/** The visual prepared, a `LayoutError` a broken law at `at`. */
+const prepared = (
+  v: Visual.Visual,
+  at: unknown,
+  options: VisualLawOptions | undefined,
+  previous?: Visual.PreparedVisual
+) =>
+  Visual.prepare(v, { ...optionsOf(options), ...(previous === undefined ? {} : { previous }) }).pipe(
+    Effect.mapError((e) => ({ at, message: `${e.reason} at ${e.node}: ${e.detail ?? Array.join(e.owners, ", ")}` }))
+  )
+
+/** The `LayoutError` preparing the visual fails with; preparing it is a broken law at `at`. */
+const failure = (v: Visual.Visual, at: unknown, options: VisualLawOptions | undefined) =>
+  Effect.flatMap(
+    Effect.result(Visual.prepare(v, optionsOf(options))),
+    (r) => (Result.isFailure(r) ? Effect.succeed(r.failure) : broken(at, "prepared, but should have failed"))
+  )
+
+const sameSet = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
+  a.length === b.length && Array.every(a, (x) => Array.contains(b, x))
+
+// ── ownership and cycles ─────────────────────────────────────────────────────
+
+/** Two relations writing one dimension, and a relation writing what a row places: `Overconstrained`, both named. */
+export const ownership = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  check("ownership", boxes(2), [GUIDE], (bs) =>
+    Effect.gen(function*() {
+      const refs = refsOf(bs)
+      const twice = Visual.canvas(nodes(bs, refs)).pipe(Visual.withRelations([
+        Visual.align("left", refs, { id: "one" }),
+        Visual.align("right", refs, { id: "two" })
+      ]))
+      const e = yield* failure(twice, { boxes: bs, relations: "left+right" }, options)
+      if (e.reason !== "Overconstrained" || !sameSet(e.owners, ["one", "two"])) {
+        return yield* broken({ boxes: bs }, `two aligns on x failed with ${e.reason} [${Array.join(e.owners, ", ")}]`)
+      }
+      const placed = Visual.row(nodes(bs, refs)).pipe(Visual.withRelations([Visual.align("left", refs, { id: "own" })]))
+      const f = yield* failure(placed, { boxes: bs, relations: "row+left" }, options)
+      if (f.reason !== "Overconstrained" || f.owners.length !== 2 || !Array.contains(f.owners, "own")) {
+        return yield* broken({ boxes: bs }, `an align in a row failed with ${f.reason} [${Array.join(f.owners, ", ")}]`)
+      }
+    }), options)
+
+/** Relations reading what each other write: `Cycle`, listing the cycle's members and no other relation. */
+export const cycle = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  check("cycle", boxes(2), [GUIDE], (bs) =>
+    Effect.gen(function*() {
+      const refs = refsOf(bs)
+      const [a, b] = [refs[0] ?? Visual.ref("n0"), refs[1] ?? Visual.ref("n1")]
+      const v = Visual.canvas(nodes(bs, refs)).pipe(Visual.withRelations([
+        Visual.align("top", refs, { id: "tops" }),
+        Visual.align("left", [a, b], { id: "ab" }),
+        Visual.distribute("horizontal", [b, a], { spacing: 4, id: "ba" })
+      ]))
+      const e = yield* failure(v, { boxes: bs }, options)
+      if (e.reason !== "Cycle" || !sameSet(e.owners, ["ab", "ba"])) {
+        return yield* broken({ boxes: bs }, `the cycle failed with ${e.reason} [${Array.join(e.owners, ", ")}]`)
+      }
+    }), options)
+
+// ── determinism and sealing ──────────────────────────────────────────────────
+
+const OrderSchema = /*#__PURE__*/ Schema.Struct({
+  boxes: /*#__PURE__*/ Schema.Tuple([BoxSchema, BoxSchema, BoxSchema, BoxSchema]),
+  keys: /*#__PURE__*/ Schema.Tuple([
+    /*#__PURE__*/ int(0, 255),
+    /*#__PURE__*/ int(0, 255),
+    /*#__PURE__*/ int(0, 255),
+    /*#__PURE__*/ int(0, 255)
+  ]),
+  spacing: /*#__PURE__*/ int(0, 40)
+})
+type OrderCase = typeof OrderSchema.Type
+
+const GUIDE_ORDER: OrderCase = {
+  boxes: [{ w: 40, h: 20 }, { w: 30, h: 50 }, { w: 20, h: 20 }, { w: 50, h: 30 }],
+  keys: [3, 2, 1, 0],
+  spacing: 12
+}
+
+/** A shuffle: by the drawn key, then by place. */
+const byKey: Order.Order<readonly [number, number]> = /*#__PURE__*/ Order.mapInput(
+  Order.Number,
+  ([key, at]: readonly [number, number]) => key * 256 + at
+)
+
+/** Independent relations, declared in any order: an `Equal` scene. */
+export const prepareDeterminism = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  check("prepareDeterminism", Arbitrary.schema(OrderSchema), [GUIDE_ORDER], (c) =>
+    Effect.gen(function*() {
+      const refs = refsOf(c.boxes)
+      const [n0, n1, n2, n3] = [refs[0], refs[1], refs[2], refs[3]]
+      if (n0 === undefined || n1 === undefined || n2 === undefined || n3 === undefined) return
+      const relations = [
+        Visual.align("top", [n0, n1], { id: "r0" }),
+        Visual.distribute("horizontal", [n0, n1], { spacing: c.spacing, id: "r1" }),
+        Visual.align("left", [n2, n3], { id: "r2" }),
+        Visual.distribute("vertical", [n2, n3], { spacing: c.spacing, id: "r3" })
+      ]
+      const order = Array.sort(Array.map(c.keys, (k, i) => [k, i] as const), byKey)
+      const shuffled = Array.flatMap(order, ([, i]) => Option.toArray(Array.get(relations, i)))
+      const draw = (rs: ReadonlyArray<Visual.Relation>) =>
+        prepared(Visual.canvas(nodes(c.boxes, refs)).pipe(Visual.withRelations(rs)), c, options)
+      const [a, b] = [yield* draw(relations), yield* draw(shuffled)]
+      if (!Equal.equals(a.scene, b.scene)) return yield* broken(c, "the relations in another order drew another scene")
+    }), options)
+
+/** `localize(qualify(v, p))`: no name inside resolves outside, short or qualified, for a relation or `boxOf`. */
+export const localizeSeals = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  check("localizeSeals", boxes(1), [GUIDE], (bs) =>
+    Effect.gen(function*() {
+      const refs = refsOf(bs)
+      const out = Visual.ref("outside")
+      const sealed = Visual.canvas(nodes(bs, refs)).pipe(Visual.qualify("p"), Visual.localize)
+      const v = Visual.canvas([sealed, Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(out))])
+      const whole = yield* prepared(v, { boxes: bs }, options)
+      for (const r of refs) {
+        for (const name of [r.id, `p.${r.id}`]) {
+          if (Option.isSome(whole.boxOf(name))) return yield* broken({ boxes: bs, name }, `boxOf finds "${name}"`)
+          const e = yield* failure(
+            v.pipe(Visual.withRelations([Visual.align("left", [Visual.ref(name), out])])),
+            { boxes: bs, name },
+            options
+          )
+          if (e.reason !== "Unresolved") {
+            return yield* broken({ boxes: bs, name }, `a relation on "${name}" failed with ${e.reason}`)
+          }
+        }
+      }
+    }), options)
+
+// ── the Stage-1 cache ────────────────────────────────────────────────────────
+
+const cards = (bs: ReadonlyArray<Box>): Visual.Visual<"sync"> => {
+  const refs = refsOf(bs)
+  const rows = Array.map(
+    Array.zip(bs, refs),
+    ([b, r], i) => Visual.row([nodeOf(b, r), Visual.text(`card ${i}`, { size: 12 })], { gap: 6, align: "center" })
+  )
+  const ends = [refs[0], refs[refs.length - 1]]
+  const links = ends[0] === undefined || ends[1] === undefined || ends[0] === ends[1]
+    ? []
+    : [Visual.connect(ends[0].right, ends[1].right, { route: "orthogonal", id: "link" })]
+  return Visual.column(rows, { gap: 10 }).pipe(Visual.withOverlay(links), Visual.pad(8))
+}
+
+const edited = (bs: ReadonlyArray<Box>, e: Edit): ReadonlyArray<Box> =>
+  Array.map(bs, (b, i) => (i === e.at % bs.length ? { ...b, w: e.w } : b))
+
+/** Each step of an edit sequence prepared with the last as `previous`: the scene a cold preparation gives. */
+export const cacheSound = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  check<readonly [Array<Box>, Array<Edit>], Text.TextMetrics>(
+    "cacheSound",
+    Arbitrary.all([boxes(1), Arbitrary.array(Arbitrary.schema(EditSchema), { maxLength: 6 })]),
+    [[GUIDE, [{ at: 1, w: 70 }, { at: 1, w: 70 }, { at: 3, w: 8 }]]],
+    ([start, steps]) =>
+      Effect.gen(function*() {
+        let bs: ReadonlyArray<Box> = start
+        let warm = yield* prepared(cards(bs), { boxes: bs }, options)
+        for (const step of steps) {
+          bs = edited(bs, step)
+          const cold = yield* prepared(cards(bs), { boxes: bs }, options)
+          warm = yield* prepared(cards(bs), { boxes: bs }, options, warm)
+          if (!Equal.equals(cold.scene, warm.scene)) {
+            return yield* broken({ start, steps, at: step }, "with previous, the scene differs from a cold one")
+          }
+        }
+      }),
+    options
+  )
+
+// ── connectors under live moves ──────────────────────────────────────────────
+
+const RouteSchema = /*#__PURE__*/ Schema.Literals(["straight", "curved", "orthogonal"])
+
+const AttachSchema = /*#__PURE__*/ Schema.Struct({
+  boxes: /*#__PURE__*/ Schema.Tuple([BoxSchema, BoxSchema, BoxSchema]),
+  moves: /*#__PURE__*/ Schema.Tuple([MoveSchema, MoveSchema, MoveSchema]),
+  route: RouteSchema
+})
+type AttachCase = typeof AttachSchema.Type
+
+const GUIDE_ATTACH: AttachCase = {
+  boxes: [{ w: 40, h: 30 }, { w: 30, h: 50 }, { w: 50, h: 20 }],
+  moves: [{ dx: 0, dy: 0 }, { dx: 20, dy: 60 }, { dx: -40, dy: -30 }],
+  route: "orthogonal"
+}
+
+/** How far a point is from a box's outline. */
+const offOutline = (p: Scene.Point, b: Scene.Box): number => {
+  const inside = Number.between(p.x, { minimum: b.x, maximum: b.x + b.width }) &&
+    Number.between(p.y, { minimum: b.y, maximum: b.y + b.height })
+  if (inside) return Number.min(Number.min(p.x - b.x, b.x + b.width - p.x), Number.min(p.y - b.y, b.y + b.height - p.y))
+  const dx = Number.max(Number.max(b.x - p.x, 0), p.x - b.x - b.width)
+  const dy = Number.max(Number.max(b.y - p.y, 0), p.y - b.y - b.height)
+  return Math.hypot(dx, dy)
+}
+
+const pointsOf = (m: Scene.Mark): ReadonlyArray<Scene.Point> =>
+  m._tag === "Path"
+    ? Array.makeBy(Math.floor(m.outline.points.length / 2), (i) => ({
+      x: m.outline.points[2 * i] ?? 0,
+      y: m.outline.points[2 * i + 1] ?? 0
+    }))
+    : []
+
+const markOf = (scene: Scene.Scene, id: string) => Array.findFirst(scene.marks, (m) => m.id === id)
+
+/** Why a drawn connector is not attached to its moved nodes, if it is not. */
+const detached = (
+  scene: Scene.Scene,
+  id: string,
+  ends: readonly [Scene.Box, Scene.Box],
+  orthogonal: boolean
+): Option.Option<string> => {
+  const points = Option.match(markOf(scene, id), { onNone: () => [], onSome: pointsOf })
+  const [first, last] = [points[0], points[points.length - 1]]
+  if (first === undefined || last === undefined) return Option.some(`${id} is not drawn as a path`)
+  const off = Number.max(offOutline(first, ends[0]), offOutline(last, ends[1]))
+  if (off > 0.5) return Option.some(`${id} ends ${Number.round(off, 2)} px off its node`)
+  if (!orthogonal) return Option.none()
+  const slanted = Array.some(
+    Array.zip(points, Array.drop(points, 1)),
+    ([a, b]) => Math.abs(a.x - b.x) > 1e-6 && Math.abs(a.y - b.y) > 1e-6
+  )
+  return slanted ? Option.some(`${id} has a segment off the axes`) : Option.none()
+}
+
+/** After Stage 2 moves nodes, every connector ends on its nodes, and an orthogonal one keeps to the axes. */
+export const connectAttached = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  check("connectAttached", Arbitrary.schema(AttachSchema), [GUIDE_ATTACH], (c) =>
+    Effect.gen(function*() {
+      const refs = refsOf(c.boxes)
+      const pairs = Array.zip(refs, Array.drop(refs, 1))
+      const links = Array.map(pairs, ([a, b], i) =>
+        Visual.connect(a.right, b.left, { route: c.route, arrow: "none", id: `e${i}` }))
+      const v = Visual.row(nodes(c.boxes, refs), { gap: 60, align: "center" }).pipe(Visual.withOverlay(links))
+      const ready = yield* prepared(v, c, options)
+      const poses = new Map(
+        Array.zipWith(refs, c.moves, (r, m: Move): [string, Scene.Pose] => [r.id, { x: m.dx, y: m.dy }])
+      )
+      const scene = Visual.evaluate(ready, { poses })
+      const boxAt = (r: Visual.Ref, m: Move | undefined): Scene.Box => {
+        const rest = Option.match(markOf(ready.scene, r.id), {
+          onNone: () => ({ x: 0, y: 0, width: 0, height: 0 }),
+          onSome: (mark) => (mark._tag === "Rect" ? mark : { x: 0, y: 0, width: 0, height: 0 })
+        })
+        return { x: rest.x + (m?.dx ?? 0), y: rest.y + (m?.dy ?? 0), width: rest.width, height: rest.height }
+      }
+      for (
+        const [[a, b], i] of Array.map(pairs, (p, i) =>
+          [p, i] as const)
+      ) {
+        const ends = [boxAt(a, c.moves[i]), boxAt(b, c.moves[i + 1])] as const
+        const why = detached(scene, `e${i}`, ends, c.route === "orthogonal")
+        if (Option.isSome(why)) return yield* broken(c, why.value)
+      }
+    }), options)
+
+// ── what the scene holds ─────────────────────────────────────────────────────
+
+const ShapeSchema = /*#__PURE__*/ Schema.Struct({
+  kind: /*#__PURE__*/ Schema.Literals(["row", "column", "grid", "zStack"]),
+  gap: /*#__PURE__*/ int(0, 30),
+  padding: /*#__PURE__*/ int(0, 30)
+})
+type Shape = typeof ShapeSchema.Type
+
+const shaped = (bs: ReadonlyArray<Box>, s: Shape): Visual.Visual<"sync"> => {
+  const kids = nodes(bs, refsOf(bs))
+  const inner = s.kind === "row"
+    ? Visual.row(kids, { gap: s.gap, align: "center" })
+    : s.kind === "column"
+    ? Visual.column(kids, { gap: s.gap, align: "end" })
+    : s.kind === "grid"
+    ? Visual.grid(kids, { columns: 2, gap: s.gap })
+    : Visual.zStack(kids)
+  return inner.pipe(Visual.pad(s.padding))
+}
+
+/** Every mark of a stacked, gridded or padded visual lies within the scene's size. */
+export const bounds = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  check<readonly [Array<Box>, Shape], Text.TextMetrics>(
+    "bounds",
+    Arbitrary.all([boxes(1), Arbitrary.schema(ShapeSchema)]),
+    [[GUIDE, { kind: "grid", gap: 8, padding: 12 }]],
+    ([bs, s]) =>
+      Effect.gen(function*() {
+        const scene = (yield* prepared(shaped(bs, s), { boxes: bs, shape: s }, options)).scene
+        const out = Array.findFirst(scene.marks, (m) => {
+          const b = Scene.bounds([m])
+          return b.x < -1e-6 || b.y < -1e-6 || b.x + b.width > scene.width + 1e-6 ||
+            b.y + b.height > scene.height + 1e-6
+        })
+        if (Option.isSome(out)) {
+          return yield* broken(
+            { boxes: bs, shape: s },
+            `${out.value.id} is drawn outside ${scene.width}×${scene.height}`
+          )
+        }
+      }),
+    options
+  )
+
+const ancestors = (scene: Scene.Scene, group: string | undefined): ReadonlyArray<string> => {
+  const parents = new Map(Array.map(scene.groups ?? [], (g) => [g.id, g.parent] as const))
+  const out: Array<string> = []
+  for (let g = group; g !== undefined && !Array.contains(out, g); g = parents.get(g)) out.push(g)
+  return out
+}
+
+/** The marks of each group are one run of the scene's marks (writers draw a group's run as one element). */
+export const contiguousGroups = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  check("contiguousGroups", boxes(2), [GUIDE], (bs) =>
+    Effect.gen(function*() {
+      const refs = refsOf(bs)
+      const rows = Array.map(Array.chunksOf(nodes(bs, refs), 2), (pair, i) =>
+        Visual.row(pair, { gap: 4 }).pipe(Visual.withId(`g${i}`), Visual.withOpacity(0.5)))
+      const v = Visual.column(rows, { gap: 8 }).pipe(Visual.withId("all"), Visual.withPose({ rotate: 5 }))
+      const scene = (yield* prepared(v, { boxes: bs }, options)).scene
+      const within = Array.map(scene.marks, (m) =>
+        ancestors(scene, m.group))
+      for (const g of scene.groups ?? []) {
+        const at = Array.flatMap(within, (gs, i) => (Array.contains(gs, g.id) ? [i] : []))
+        const [lo, hi] = [at[0] ?? 0, at[at.length - 1] ?? 0]
+        if (at.length > 0 && hi - lo + 1 !== at.length) {
+          return yield* broken(
+            { boxes: bs },
+            `group ${g.id}'s marks are split (${Array.join(Array.map(at, String), ", ")})`
+          )
+        }
+      }
+    }), options)

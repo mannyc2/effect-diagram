@@ -1,0 +1,166 @@
+/**
+ * A `withRelations` scope settled: its relations' refs resolved inside it, their claims registered, the relations
+ * (and the scope's anchored places) ordered and run in rounds, the scope's containers placed again after each, until
+ * nothing moves; then each surround's frame drawn behind, in the order of the surrounds' ids, so that permuting
+ * independent relations draws the same scene.
+ */
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
+import { arrange, claim, fail } from "./arrange.ts"
+import { boxIn, type Env, type Laid, laid, link, qualified, sides, tight } from "./laid.ts"
+import * as Leaf from "./leaf.ts"
+import * as Names from "./names.ts"
+import * as N from "./node.ts"
+import { isAnyRelation, type Surround } from "./refs.ts"
+import { alignOp, distributeOp, EPS, type Op, ordered, placeOp, ROUNDS } from "./relations.ts"
+import type { AnchorExpr, BoxConstraints, Relation } from "./visualTypes.ts"
+
+type Relay = (node: N.Node, c: BoxConstraints) => Laid
+
+/** Every container of a subtree placed again from its children's sizes, the deepest first. */
+const replace = (l: Laid, relay: Relay): void => {
+  for (const c of l.children) replace(c, relay)
+  arrange(l, relay)
+}
+
+const isAnchor = (u: unknown): u is AnchorExpr => typeof u === "object" && u !== null && "_tag" in u
+
+/** The nodes placed at an anchor in a scope: not in a nested scope, which settled its own. */
+const placedIn = (scope: Laid): ReadonlyArray<readonly [Laid, AnchorExpr]> => {
+  const out: Array<readonly [Laid, AnchorExpr]> = []
+  const visit = (l: Laid) => {
+    for (const c of l.children) {
+      if (isAnchor(c.node.at)) out.push([c, c.node.at])
+      if (c.node._tag !== "Relations") visit(c)
+    }
+  }
+  visit(scope)
+  return out
+}
+
+const LOOSE: BoxConstraints = { minW: 0, maxW: Infinity, minH: 0, maxH: Infinity }
+
+type Frame = readonly [Surround, ReadonlyArray<Laid>]
+
+const union = (scope: Laid, nodes: ReadonlyArray<Laid>) => {
+  const boxes = Array.map(nodes, (l) => boxIn(l, scope))
+  return {
+    x0: Array.reduce(boxes, Infinity, (m, b) => Number.min(m, b.x)),
+    y0: Array.reduce(boxes, Infinity, (m, b) => Number.min(m, b.y)),
+    x1: Array.reduce(boxes, -Infinity, (m, b) => Number.max(m, b.x + b.width)),
+    y1: Array.reduce(boxes, -Infinity, (m, b) => Number.max(m, b.y + b.height))
+  }
+}
+
+const labelOf = (r: Surround, id: string, scope: Laid, env: Env, relay: Relay): Laid | undefined => {
+  const label = r.options.label
+  if (label === undefined) return undefined
+  if (typeof label !== "string") return relay(N.nodeOf(label), LOOSE)
+  const node = N.make<N.TextNode>({
+    _tag: "Text",
+    _mode: "sync",
+    content: label,
+    options: { size: "label", fill: "text2" }
+  })
+  return Leaf.text(node, LOOSE, { names: [], ownId: `${id}.label`, prefix: scope.prefix }, env)
+}
+
+/** A surround's frame around its nodes, with its label in a band of its own above or below them. */
+const frame = (scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay): Laid => {
+  const o = r.options
+  const { x0, x1, y0, y1 } = union(scope, nodes)
+  const s = sides(o.padding ?? 12)
+  const id = qualified(scope.prefix, r.id)
+  const label = labelOf(r, id, scope, env, relay)
+  const position = o.labelPosition ?? "topLeft"
+  const band = label === undefined ? 0 : label.height + 4
+  const [above, below] = position === "topLeft" || position === "top" ? [band, 0] : [0, band]
+  const [w, h] = [x1 - x0 + s.left + s.right, y1 - y0 + s.top + s.bottom + above + below]
+  const options = {
+    ...o,
+    radius: o.radius ?? env.look.metrics.radius.group,
+    role: o.role ?? "group",
+    ...(o.fill === undefined && o.stroke === undefined ? { stroke: "border" } : {})
+  }
+  const rectNode = N.make<N.RectNode>({ _tag: "Rect", _mode: "sync", options })
+  const rect = Leaf.rect(rectNode, tight(w, h), { names: [], ownId: id, prefix: scope.prefix }, env.look)
+  const out = laid(rectNode, {
+    names: [],
+    ownId: undefined,
+    prefix: scope.prefix,
+    width: w,
+    height: h,
+    children: [rect]
+  })
+  out.shape = { _tag: "Like", index: 0 }
+  if (label !== undefined) {
+    label.x = position === "top" || position === "bottom" ? (w - label.width) / 2 : s.left
+    label.y = above > 0 ? s.top / 2 : h - s.bottom / 2 - label.height
+    out.children.push(label)
+  }
+  out.role = "extra"
+  out.x = x0 - s.left
+  out.y = y0 - s.top - above
+  return out
+}
+
+const byId: Order.Order<Frame> = /*#__PURE__*/ Order.mapInput(String.Order, (f: Frame) => f[0].id)
+
+const opsOf = (scope: Laid, relations: ReadonlyArray<Relation>, idx: Names.Index) => {
+  const ops: Array<Op> = []
+  const frames: Array<Frame> = []
+  for (const r of relations) {
+    if (!isAnyRelation(r)) return fail("SolverFailed", r.id, [], [r.id], `no relation "${r._tag}"`)
+    const nodes = Array.map(r.refs, (ref) => Names.resolve(idx, scope.prefix, ref.id, r.id))
+    if (r._tag === "Align") ops.push(alignOp(scope, r, nodes, ops.length))
+    else if (r._tag === "Distribute") ops.push(distributeOp(scope, r, nodes, ops.length))
+    else frames.push([r, nodes])
+  }
+  for (const [l, at] of placedIn(scope)) ops.push(placeOp(scope, l, at, idx, ops.length))
+  return { ops, frames }
+}
+
+/**
+ * Settles a scope's relations: resolves their refs, registers their claims, orders them, and runs them in rounds,
+ * the scope's containers placed again after each, until nothing moves; then draws the surrounds' frames.
+ */
+export const settle = (scope: Laid, relations: ReadonlyArray<Relation>, env: Env, relay: Relay): void => {
+  link(scope)
+  const { frames, ops } = opsOf(scope, relations, Names.index(scope, scope, false))
+  for (const op of ops) for (const w of op.writes) claim(w.node, op.id, w.dimension)
+  const order = ordered(ops)
+  for (let round = 1; order.length > 0; round++) {
+    const moved = Array.reduce(order, 0, (m, op) => Number.max(m, op.run()))
+    replace(scope, relay)
+    link(scope)
+    if (moved < EPS) break
+    if (round >= ROUNDS) {
+      fail(
+        "NotConverged",
+        Names.call(scope),
+        [],
+        Array.map(order, (op) => op.id),
+        `still moving after ${ROUNDS} rounds`
+      )
+    }
+  }
+  scope.children.unshift(...Array.map(Array.sort(frames, byId), (f) => frame(scope, f, env, relay)))
+  normalize(scope)
+  link(scope)
+}
+
+/**
+ * A scope's children moved together so that none starts left of or above its origin (a frame's padding and label
+ * reach out of what they surround): relations hold under a translation, so the scope keeps them.
+ */
+const normalize = (scope: Laid): void => {
+  const minX = Array.reduce(scope.children, 0, (m, c) => (c.link === undefined ? Number.min(m, c.x) : m))
+  const minY = Array.reduce(scope.children, 0, (m, c) => (c.link === undefined ? Number.min(m, c.y) : m))
+  if (minX === 0 && minY === 0) return
+  for (const c of scope.children) {
+    c.x -= minX
+    c.y -= minY
+  }
+}

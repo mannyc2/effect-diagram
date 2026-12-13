@@ -1,0 +1,193 @@
+/**
+ * Bluefish relations, settled in their `withRelations` scope once its subtree is laid out. Each relation (and each
+ * `place` at an anchor) claims the dimensions it writes, and a second owner of one fails with `Overconstrained`. The
+ * relations are ordered by what they read and write: one depends on another when that one moves a node it reads or
+ * writes, below their lowest common ancestor (moving an ancestor of all of a relation's nodes changes nothing for
+ * it). Tarjan's strongly connected components find the cycles (`Cycle`); the rest run in topological order, ties in
+ * declaration order, then the scope's containers place their children again, in bounded rounds until nothing moves
+ * (`NotConverged` past the bound). Frames only translate, so every relation reads and writes in the scope's frame.
+ */
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Anchors from "./anchors.ts"
+import { fail, slotOf } from "./arrange.ts"
+import { boxIn, holds, type Laid } from "./laid.ts"
+import * as Names from "./names.ts"
+import * as Order from "./order.ts"
+import type { Align, Distribute } from "./refs.ts"
+import type { AnchorExpr } from "./visualTypes.ts"
+
+type Axis = "x" | "y"
+
+interface Touch {
+  readonly node: Laid
+  readonly axis: Axis
+}
+
+/** A relation made ready to run: what it reads and writes, the frame it is about, and how it moves its nodes. */
+export interface Op {
+  readonly id: string
+  readonly order: number
+  readonly reads: ReadonlyArray<Touch>
+  readonly writes: ReadonlyArray<Touch & { readonly dimension: string }>
+  readonly frame: Laid
+  /** Moves the nodes; how far the farthest moved. */
+  readonly run: () => number
+}
+
+/** The most rounds a scope settles in. */
+export const ROUNDS = 8
+/** Movement under this is none. */
+export const EPS = 1e-6
+
+/** The lowest common ancestor of nodes, one above them when it is one of them. */
+const frameOf = (scope: Laid, nodes: ReadonlyArray<Laid>): Laid => {
+  const first = nodes[0]
+  if (first === undefined) return scope
+  let lca: Laid = first
+  for (const n of nodes) while (!holds(lca, n)) lca = lca.parent ?? scope
+  return nodes.includes(lca) ? lca.parent ?? scope : lca
+}
+
+const value = (scope: Laid, l: Laid, dimension: string): number => {
+  const b = boxIn(l, scope)
+  switch (dimension) {
+    case "left":
+      return b.x
+    case "centerX":
+      return b.x + b.width / 2
+    case "right":
+      return b.x + b.width
+    case "top":
+      return b.y
+    case "centerY":
+      return b.y + b.height / 2
+    default:
+      return b.y + b.height
+  }
+}
+
+const move = (l: Laid, axis: Axis, by: number): number => {
+  if (axis === "x") l.x += by
+  else l.y += by
+  return Math.abs(by)
+}
+
+const axisOf = (dimension: string): Axis => (slotOf(dimension) === "x" ? "x" : "y")
+
+/** An align relation as an op: its nodes moved to the guide's value on its axis. */
+export const alignOp = (scope: Laid, r: Align, nodes: ReadonlyArray<Laid>, order: number): Op => {
+  const axis = axisOf(r.axis)
+  const moved = r.guide === "first" ? Array.drop(nodes, 1) : nodes
+  const guide = (): number => {
+    const all = Array.map(r.guide === "first" ? Array.take(nodes, 1) : nodes, (l) => value(scope, l, r.axis))
+    if (r.guide === "min") return Array.reduce(all, Infinity, Number.min)
+    if (r.guide === "max") return Array.reduce(all, -Infinity, Number.max)
+    return Number.sumAll(all) / Number.max(1, all.length)
+  }
+  return {
+    id: r.id,
+    order,
+    reads: Array.map(r.guide === "first" ? Array.take(nodes, 1) : nodes, (node) => ({ node, axis })),
+    writes: Array.map(moved, (node) => ({ node, axis, dimension: r.axis })),
+    frame: frameOf(scope, nodes),
+    run: () => {
+      const target = guide()
+      return Array.reduce(moved, 0, (m, l) => Number.max(m, move(l, axis, target - value(scope, l, r.axis))))
+    }
+  }
+}
+
+/** A distribute relation as an op: each node after the one before it, by the gap. */
+export const distributeOp = (scope: Laid, r: Distribute, nodes: ReadonlyArray<Laid>, order: number): Op => {
+  const axis: Axis = r.axis === "horizontal" ? "x" : "y"
+  const [start, end] = axis === "x" ? ["left", "right"] : ["top", "bottom"]
+  const even = r.spacing === "even"
+  const moved = even ? Array.drop(Array.dropRight(nodes, 1), 1) : Array.drop(nodes, 1)
+  const size = (l: Laid) => (axis === "x" ? l.width : l.height)
+  return {
+    id: r.id,
+    order,
+    reads: Array.map(
+      even ? [...Array.take(nodes, 1), ...Array.takeRight(nodes, 1)] : Array.take(nodes, 1),
+      (node) => ({ node, axis })
+    ),
+    writes: Array.map(moved, (node) => ({ node, axis, dimension: start })),
+    frame: frameOf(scope, nodes),
+    run: () => {
+      const first = nodes[0]
+      const last = nodes[nodes.length - 1]
+      if (first === undefined || last === undefined) return 0
+      const gap = typeof r.spacing === "number"
+        ? r.spacing
+        : (value(scope, last, start) - value(scope, first, end) - Array.reduce(moved, 0, (a, l) => a + size(l))) /
+          Number.max(1, nodes.length - 1)
+      let at = value(scope, first, end) + gap
+      return Array.reduce(moved, 0, (m, l) => {
+        const by = move(l, axis, at - value(scope, l, start))
+        at += size(l) + gap
+        return Number.max(m, by)
+      })
+    }
+  }
+}
+
+/** A `place` at an anchor as an op: the node's top-left moved to the anchor's point. */
+export const placeOp = (scope: Laid, l: Laid, at: AnchorExpr, idx: Names.Index, order: number): Op => {
+  const id = `place(${Names.call(l)})`
+  const refs = Array.map(Anchors.refsOf(at), (ref) => Names.resolve(idx, l.prefix, ref.id, id))
+  const own = Array.findFirst(refs, (r) => holds(l, r))
+  if (Option.isSome(own)) fail("Cycle", Names.call(l), ["left", "top"], [id], "a node is placed at an anchor on itself")
+  const byName = new Map(Array.map(Anchors.refsOf(at), (ref, i) => [ref.id, refs[i] ?? l]))
+  const lookup = (ref: { readonly id: string }): Anchors.Target => {
+    const t = byName.get(ref.id) ?? l
+    return { box: boxIn(t, scope), shape: Anchors.shapeOf(t) }
+  }
+  return {
+    id,
+    order,
+    reads: Array.flatMap(refs, (node) => [{ node, axis: "x" as const }, { node, axis: "y" as const }]),
+    writes: [{ node: l, axis: "x", dimension: "left" }, { node: l, axis: "y", dimension: "top" }],
+    frame: frameOf(scope, [l, ...refs]),
+    run: () => {
+      const p = Anchors.point(at, lookup)
+      const b = boxIn(l, scope)
+      return Number.max(move(l, "x", p.x - b.x), move(l, "y", p.y - b.y))
+    }
+  }
+}
+
+/** Whether moving `w` moves `t` relative to the other nodes of a relation about `frame`. */
+const affects = (w: Touch, t: Touch, frame: Laid): boolean =>
+  w.axis === t.axis && w.node !== frame && holds(frame, w.node) && holds(w.node, t.node)
+
+/** Whether `b` must run after `a`: `a` moves a node `b` reads or writes (for `a` itself, another of its nodes). */
+const dependsOn = (a: Op, b: Op): boolean =>
+  Array.some(
+    a.writes,
+    (w) => Array.some([...b.reads, ...b.writes], (t) => (a !== b || w.node !== t.node) && affects(w, t, b.frame))
+  )
+
+const opAt = (ops: ReadonlyArray<Op>, v: number): ReadonlyArray<Op> => {
+  const op = ops[v]
+  return op === undefined ? [] : [op]
+}
+
+/** The ops in dependency order; a cycle fails with `Cycle`, naming its relations. */
+export const ordered = (ops: ReadonlyArray<Op>): ReadonlyArray<Op> => {
+  const edges = Array.map(ops, (a) => Array.flatMap(ops, (b, j) => (dependsOn(a, b) ? [j] : [])))
+  const cycle = Order.cycles(edges)[0]
+  if (cycle !== undefined) {
+    const members = Array.flatMap(cycle, (v) => opAt(ops, v))
+    const first = members[0]
+    const touched = first?.writes[0]?.node ?? first?.reads[0]?.node
+    fail(
+      "Cycle",
+      touched === undefined ? first?.id ?? "" : Names.call(touched),
+      Array.dedupe(Array.flatMap(members, (op) => Array.map(op.writes, (w) => w.dimension))),
+      Array.map(members, (op) => op.id)
+    )
+  }
+  return Array.flatMap(Order.topological(edges), (v) => opAt(ops, v))
+}

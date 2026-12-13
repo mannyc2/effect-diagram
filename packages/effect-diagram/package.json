@@ -210,6 +210,11 @@
       "types": "./dist/ScriptTesting.d.ts",
       "default": "./dist/ScriptTesting.js"
     },
+    "./Solver": {
+      "@effect-diagram/source": "./src/Solver.ts",
+      "types": "./dist/Solver.d.ts",
+      "default": "./dist/Solver.js"
+    },
     "./Stage": {
       "@effect-diagram/source": "./src/Stage.ts",
       "types": "./dist/Stage.d.ts",
@@ -249,6 +254,11 @@
       "@effect-diagram/source": "./src/View.ts",
       "types": "./dist/View.d.ts",
       "default": "./dist/View.js"
+    },
+    "./Visual": {
+      "@effect-diagram/source": "./src/Visual.ts",
+      "types": "./dist/Visual.d.ts",
+      "default": "./dist/Visual.js"
     },
     "./types/*/draw": {
       "@effect-diagram/source": "./src/types/*/draw.ts",

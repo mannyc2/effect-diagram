@@ -1,0 +1,189 @@
+/**
+ * Refs, anchors and relations: the names a visual's nodes are bound to, the points on them connectors and places
+ * reach, and the Bluefish relations between them. A ref compares by its name (and its `select`), a relation by its
+ * fields; both are inspectable.
+ */
+import * as Array from "effect/Array"
+import * as Equal from "effect/Equal"
+import * as Hash from "effect/Hash"
+import * as Inspectable from "effect/Inspectable"
+import * as Predicate from "effect/Predicate"
+import type * as Scene from "../scene/sceneTypes.ts"
+import { fieldsHash, sameFields } from "./equal.ts"
+import type {
+  AlignAxis,
+  AlignOptions,
+  AnchorExpr,
+  BoxAnchor,
+  Claim,
+  Dimension,
+  DistributeOptions,
+  PreparedVisual,
+  Ref,
+  Relation,
+  SurroundOptions
+} from "./visualTypes.ts"
+import { RefTypeId, RelationTypeId } from "./visualTypes.ts"
+
+const RefProto = {
+  toJSON(this: Ref) {
+    return { _id: "VisualRef", id: this.id }
+  },
+  toString(this: Ref) {
+    return `Ref(${this.id})`
+  },
+  [Inspectable.NodeInspectSymbol](this: Ref) {
+    return this.toJSON()
+  },
+  [Equal.symbol](this: Ref, that: Equal.Equal): boolean {
+    return isRef(that) && that.id === this.id && that.select === this.select
+  },
+  [Hash.symbol](this: Ref): number {
+    return Hash.string(this.id)
+  }
+}
+
+/** Whether a value is a ref. */
+export const isRef = (u: unknown): u is Ref => Predicate.hasProperty(u, RefTypeId) && u[RefTypeId] === RefTypeId
+
+const SPOTS: ReadonlyArray<BoxAnchor> = [
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "center",
+  "topLeft",
+  "topRight",
+  "bottomLeft",
+  "bottomRight"
+]
+
+/** A ref binding `name`, with an optional box of the prepared visual to use for it. */
+export const ref = (
+  name: string,
+  options?: { readonly select?: ((prepared: PreparedVisual) => Scene.Box) | undefined }
+): Ref => {
+  const out: { -readonly [K in keyof Ref]: Ref[K] } = Object.assign(Object.create(RefProto), {
+    [RefTypeId]: RefTypeId,
+    id: name,
+    ...(options?.select === undefined ? {} : { select: options.select })
+  })
+  for (const spot of SPOTS) out[spot] = { _tag: "AnchorRef", ref: out, spot }
+  out.angle = (deg: number): AnchorExpr => ({ _tag: "Angle", ref: out, deg })
+  return out
+}
+
+/** The point between two anchors at `t` (0 at `a`, 1 at `b`). */
+export const lerp = (a: AnchorExpr, b: AnchorExpr, t: number): AnchorExpr => ({ _tag: "Lerp", a, b, t })
+
+/** TikZ's `-|`: across from `a` to `b`'s x, keeping `a`'s y. */
+export const hv = (a: AnchorExpr, b: AnchorExpr): AnchorExpr => ({ _tag: "Hv", a, b })
+
+/** TikZ's `|-`: keeping `a`'s x, at `b`'s y. */
+export const vh = (a: AnchorExpr, b: AnchorExpr): AnchorExpr => ({ _tag: "Vh", a, b })
+
+/** An anchor moved by `dx`, `dy`. */
+export const offset = (base: AnchorExpr, dx: number, dy: number): AnchorExpr => ({ _tag: "Offset", base, dx, dy })
+
+const RelationProto = {
+  toJSON(this: Relation) {
+    return { _id: "VisualRelation", _tag: this._tag, id: this.id, claims: this.claims }
+  },
+  toString(this: Relation) {
+    return Inspectable.toStringUnknown(this.toJSON())
+  },
+  [Inspectable.NodeInspectSymbol](this: Relation) {
+    return this.toJSON()
+  },
+  [Equal.symbol](this: Relation, that: Equal.Equal): boolean {
+    return isRelation(that) && sameFields(this, that)
+  },
+  [Hash.symbol](this: Relation): number {
+    return fieldsHash(this)
+  }
+}
+
+/** Whether a value is a relation. */
+export const isRelation = (u: unknown): u is Relation =>
+  Predicate.hasProperty(u, RelationTypeId) && u[RelationTypeId] === RelationTypeId
+
+/** An align relation's data. */
+export interface Align extends Relation {
+  readonly _tag: "Align"
+  readonly axis: AlignAxis
+  readonly refs: ReadonlyArray<Ref>
+  readonly guide: "first" | "min" | "max" | "mean"
+}
+
+/** A distribute relation's data. */
+export interface Distribute extends Relation {
+  readonly _tag: "Distribute"
+  readonly axis: "horizontal" | "vertical"
+  readonly refs: ReadonlyArray<Ref>
+  readonly spacing: number | "even"
+}
+
+/** A surround relation's data. */
+export interface Surround extends Relation {
+  readonly _tag: "Surround"
+  readonly refs: ReadonlyArray<Ref>
+  readonly options: SurroundOptions
+}
+
+/** Any relation this package makes. */
+export type AnyRelation = Align | Distribute | Surround
+
+/** Whether a relation is one of the kinds this module makes. */
+export const isAnyRelation = (r: Relation): r is AnyRelation =>
+  r._tag === "Align" || r._tag === "Distribute" || r._tag === "Surround"
+
+const relation = <R extends AnyRelation>(
+  fields: Omit<R, typeof RelationTypeId | "toJSON" | "toString" | typeof Inspectable.NodeInspectSymbol>
+): R => Object.assign(Object.create(RelationProto), { [RelationTypeId]: RelationTypeId, ...fields })
+
+const names = (refs: ReadonlyArray<Ref>): string => Array.join(Array.map(refs, (r) => r.id), ",")
+
+const claimsOf = (id: string, refs: ReadonlyArray<Ref>, dimension: Dimension): ReadonlyArray<Claim> =>
+  Array.map(refs, (node) => ({ relation: id, node, dimension }))
+
+/**
+ * Refs aligned on an axis: to the first (each other ref's axis is claimed), or to the least, greatest or mean value
+ * among them (every ref's is claimed).
+ */
+export const align = (axis: AlignAxis, refs: ReadonlyArray<Ref>, options?: AlignOptions): Relation => {
+  const guide = options?.guide ?? "first"
+  const id = options?.id ?? `align.${axis}(${names(refs)})`
+  const moved = guide === "first" ? Array.drop(refs, 1) : refs
+  return relation<Align>({ _tag: "Align", id, axis, refs, guide, claims: claimsOf(id, moved, axis) })
+}
+
+/**
+ * Refs spaced along an axis in the order given: the first stays and each next one starts `spacing` after the one
+ * before; with `"even"` the first and last stay and those between get equal gaps.
+ */
+export const distribute = (
+  axis: "horizontal" | "vertical",
+  refs: ReadonlyArray<Ref>,
+  options: DistributeOptions
+): Relation => {
+  const id = options.id ?? `distribute.${axis}(${names(refs)})`
+  const moved = options.spacing === "even" ? Array.drop(Array.dropRight(refs, 1), 1) : Array.drop(refs, 1)
+  return relation<Distribute>({
+    _tag: "Distribute",
+    id,
+    axis,
+    refs,
+    spacing: options.spacing,
+    claims: claimsOf(id, moved, axis === "horizontal" ? "left" : "top")
+  })
+}
+
+/** A frame drawn around refs, with padding and a label: it moves none of them, so it claims nothing of theirs. */
+export const surround = (refs: ReadonlyArray<Ref>, options?: SurroundOptions): Relation =>
+  relation<Surround>({
+    _tag: "Surround",
+    id: options?.id ?? `surround(${names(refs)})`,
+    refs,
+    options: options ?? {},
+    claims: []
+  })

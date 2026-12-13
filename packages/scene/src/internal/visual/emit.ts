@@ -1,0 +1,212 @@
+/**
+ * Stage 2: a prepared visual drawn as a scene, with live poses, opacities and paints by id and the camera. Every
+ * container with an id, a pose or an opacity is a scene group; a leaf is its marks. A posed node's map is kept on the
+ * way down, so connectors and callouts find their ends where their nodes are drawn and rubber-band their routes.
+ */
+import * as Array from "effect/Array"
+import type * as Look from "../look/lookTypes.ts"
+import { ID, move, times } from "../scene/outline.ts"
+import * as Plain from "../scene/scene.ts"
+import type * as Scene from "../scene/sceneTypes.ts"
+import { originIn, poseMatrix } from "../scene/space.ts"
+import type { Laid, Leaf } from "./laid.ts"
+import { drawLink, type Drawn, type Sink } from "./links.ts"
+import { marked } from "./markers.ts"
+import type { EvaluateOptions } from "./visualTypes.ts"
+
+/** What Stage 2 needs of a preparation. */
+export interface Prepared {
+  readonly root: Laid
+  readonly look: Look.Look
+  readonly width: number
+  readonly height: number
+}
+
+const keysOf = (l: Laid): ReadonlyArray<string> => (l.names.includes(l.id) ? l.names : [...l.names, l.id])
+
+const lookup = <A>(map: ReadonlyMap<string, A> | undefined, l: Laid): A | undefined => {
+  if (map === undefined) return undefined
+  for (const k of keysOf(l)) {
+    const found = map.get(k)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
+const withOpacity = (paint: Scene.Paint | undefined, opacity: number | undefined): Scene.Paint | undefined =>
+  opacity === undefined ? paint : { ...paint, opacity: (paint?.opacity ?? 1) * opacity }
+
+const pathMarks = (id: string, leaf: Extract<Leaf, { _tag: "Path" }>, x: number, y: number, look: Look.Look) => {
+  const { head, tail, ...paint } = leaf.paint
+  const moved = move({ _tag: "Path", id, role: leaf.role, outline: leaf.outline }, x, y)
+  if (moved._tag !== "Path") return []
+  const ink = { color: paint.stroke ?? "edge", width: paint.strokeWidth ?? 1 }
+  const drawn = marked(id, moved.outline, { head, tail }, look, ink, { role: leaf.role })
+  return [{ ...moved, outline: drawn.outline, paint, label: leaf.label }, ...drawn.marks]
+}
+
+const leafMarks = (l: Laid, leaf: Leaf, box: Scene.Box, look: Look.Look): ReadonlyArray<Scene.Mark> => {
+  const { x, y, width, height } = box
+  const id = l.id
+  switch (leaf._tag) {
+    case "Rect":
+      return [{
+        _tag: "Rect",
+        id,
+        role: leaf.role,
+        x,
+        y,
+        width,
+        height,
+        radius: leaf.radius,
+        paint: leaf.paint,
+        label: leaf.label
+      }]
+    case "Ellipse":
+      return [{
+        _tag: "Ellipse",
+        id,
+        role: leaf.role,
+        cx: x + width / 2,
+        cy: y + height / 2,
+        rx: width / 2,
+        ry: height / 2,
+        paint: leaf.paint,
+        label: leaf.label
+      }]
+    case "Path":
+      return pathMarks(id, leaf, x, y, look)
+    case "Text": {
+      const at = leaf.anchor === "middle" ? x + width / 2 : leaf.anchor === "end" ? x + width : x
+      return [{
+        _tag: "Text",
+        id,
+        role: leaf.role,
+        x: at,
+        y: y + leaf.box.ascent,
+        lines: leaf.box.lines,
+        widths: leaf.box.widths,
+        font: leaf.font,
+        anchor: leaf.anchor,
+        paint: leaf.paint
+      }]
+    }
+    case "Image":
+      return [{ ...leaf.image, id, x, y, width, height }]
+    case "Icon":
+      return [{
+        _tag: "Icon",
+        id,
+        role: "node",
+        x,
+        y,
+        size: Math.min(width, height),
+        name: leaf.name,
+        paint: leaf.paint
+      }]
+    case "Marks":
+      return Array.map(leaf.marks, (m) => move(leaf.scope === true ? { ...m, id: `${id}/${m.id}` } : m, x, y))
+    case "None":
+      return []
+  }
+}
+
+/** The pose a node is drawn with (an override first), its origin made a point of its box at rest. */
+const poseOf = (l: Laid, o: EvaluateOptions, box: Scene.Box): Scene.Pose | undefined => {
+  const pose = lookup(o.poses, l) ?? l.node.pose
+  return pose === undefined ? undefined : { ...pose, origin: originIn(pose.origin, box) }
+}
+
+interface Out extends Sink {
+  readonly look: Look.Look
+  readonly groups: Array<Scene.Group>
+  readonly links: Array<Drawn>
+}
+
+const leafOut = (
+  l: Laid,
+  o: EvaluateOptions,
+  box: Scene.Box,
+  group: string | undefined,
+  pose: Scene.Pose | undefined,
+  opacity: number | undefined,
+  out: Out
+) => {
+  const paint = lookup(o.paints, l)
+  const bulk = l.leaf._tag === "Marks"
+  for (const m of leafMarks(l, l.leaf, box, out.look)) {
+    const painted = paint === undefined ? m.paint : { ...m.paint, ...paint }
+    out.marks.push(Object.assign({}, m, {
+      ...(group === undefined || m.group !== undefined ? {} : { group }),
+      ...(pose === undefined || bulk ? {} : { pose }),
+      paint: withOpacity(painted, bulk ? undefined : opacity)
+    }))
+  }
+}
+
+/** Whether a node draws as a group of its own (it holds others and has an id, a pose or an opacity), and the group. */
+const groupOf = (
+  l: Laid,
+  group: string | undefined,
+  pose: Scene.Pose | undefined,
+  opacity: number | undefined,
+  out: Out
+): boolean => {
+  const holds = l.leaf._tag === "None" || l.leaf._tag === "Marks"
+  if (!holds || (l.ownId === undefined && pose === undefined && opacity === undefined)) return false
+  out.groups.push({
+    id: l.id,
+    ...(group === undefined ? {} : { parent: group }),
+    ...(pose === undefined ? {} : { pose }),
+    ...(opacity === undefined ? {} : { opacity })
+  })
+  if (l.leaf._tag === "Marks") {
+    for (const g of l.leaf.groups) out.groups.push(g.parent === undefined ? { ...g, parent: l.id } : g)
+  }
+  return true
+}
+
+const visit = (
+  l: Laid,
+  x: number,
+  y: number,
+  group: string | undefined,
+  matrix: Scene.Matrix | undefined,
+  o: EvaluateOptions,
+  out: Out
+): void => {
+  const box = { x, y, width: l.width, height: l.height }
+  out.live.boxes.set(l, box)
+  if (l.link !== undefined) {
+    out.links.push({ l, group })
+    return
+  }
+  const pose = poseOf(l, o, box)
+  const opacity = lookup(o.opacities, l) ?? l.node.opacity
+  const own = pose === undefined ? matrix : times(matrix ?? ID, poseMatrix(pose, box))
+  if (own !== undefined) out.live.matrices.set(l, own)
+  const grouped = groupOf(l, group, pose, opacity, out)
+  const inner = grouped ? l.id : group
+  if (l.leaf._tag !== "None") leafOut(l, o, box, inner, grouped ? undefined : pose, grouped ? undefined : opacity, out)
+  for (const c of l.children) visit(c, x + c.x, y + c.y, inner, own, o, out)
+}
+
+/** A subtree drawn with its top-left at a point, for a link's label or a callout's content. */
+export const visitAt = (l: Laid, x: number, y: number, group: string | undefined, o: EvaluateOptions, out: Out): void =>
+  visit(l, x, y, group, undefined, o, out)
+
+/** The scene a prepared visual draws, with the live overrides. */
+export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
+  const out: Out = { marks: [], groups: [], links: [], look: p.look, live: { boxes: new Map(), matrices: new Map() } }
+  visit(p.root, p.root.x, p.root.y, undefined, undefined, o, out)
+  for (const d of out.links) drawLink(d, p.look, o, out, visitAt)
+  const scene: Scene.Scene = {
+    ...Plain.empty(p.width, p.height),
+    type: "visual",
+    engine: "visual",
+    marks: out.marks,
+    ...(out.groups.length === 0 ? {} : { groups: out.groups }),
+    ...(o.camera === undefined ? {} : { camera: o.camera })
+  }
+  return Plain.repaint(scene, p.look)
+}

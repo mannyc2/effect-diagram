@@ -44,16 +44,28 @@ const boardWrapping: <M>(board: Board.Board<M>, drops: ReadonlyArray<{
 }>) => Effect.Effect<LawResult>;
 
 // @public
+const bounds: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
+const cacheSound: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
 const cameraText: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const codecWrapping: <M>(codec: Mermaid.Codec<M>) => Effect.Effect<LawResult>;
+
+// @public
+const connectAttached: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 declare namespace ContextLaws {
     export {
         lookOverrideCompositionLaw
     }
 }
+
+// @public
+const contiguousGroups: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const contrast: (look: Look.Look) => LawResult;
@@ -69,6 +81,9 @@ const corpus: <M>(codec: Mermaid.Codec<M>, examples: ReadonlyArray<{
     readonly held: number;
     readonly total: number;
 }>;
+
+// @public
+const cycle: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const diagramWrapping: <M, E>(diagram: Diagram.Diagram<M, E>, models?: ReadonlyArray<M>) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
@@ -186,6 +201,9 @@ const layoutHonest: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions)
 const layoutZeroGlobalStateLaw: <M>(drawable: Diagram.Drawable<M>, model: M, engine: Layout.Engine | Layout.EffectEngine) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const localizeSeals: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
 const lookOverrideCompositionLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
@@ -205,6 +223,9 @@ const make_3: <M, E>(diagram: Diagram.Diagram<M, E>) => (session: TestSession_2<
 const nearStill: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const ownership: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
 const paintOnly: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
@@ -212,6 +233,9 @@ const patchInverse: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions)
 
 // @public
 const pipeableAndDualParityLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
+const prepareDeterminism: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 interface Provider<I, E = never, R = never> {
@@ -262,6 +286,7 @@ declare namespace testing {
         contrast,
         paintOnly,
         groupsCompose,
+        VisualLaws,
         cameraText,
         reducedCuts,
         TestMotion,
@@ -271,8 +296,8 @@ declare namespace testing {
         laws,
         ContextLaws,
         dragFeel,
-        LayerTransparencyLaws,
-        EffectLaws
+        EffectLaws,
+        LayerTransparencyLaws
     }
 }
 
@@ -341,6 +366,23 @@ const TestTextMetrics: {
 
 // @public
 const typeIdGuardLaw: () => LawResult;
+
+// @public
+type VisualLawOptions = Pick<LawOptions, "runs" | "seed" | "replay" | "look">;
+
+declare namespace VisualLaws {
+    export {
+        VisualLawOptions,
+        ownership,
+        cycle,
+        prepareDeterminism,
+        localizeSeals,
+        cacheSound,
+        connectAttached,
+        bounds,
+        contiguousGroups
+    }
+}
 
 // @public
 interface Wrap<V> {

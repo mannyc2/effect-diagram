@@ -10,7 +10,6 @@
  * @since 0.1.0
  */
 import type * as Manner from "effect-diagram/Manner"
-import * as Motion from "effect-diagram/Motion"
 import * as Move from "effect-diagram/Move"
 import * as Script from "effect-diagram/Script"
 import type * as Stage from "effect-diagram/Stage"
@@ -21,6 +20,7 @@ import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { PARCEL } from "./Constants.ts"
+import { lerp } from "./internal/lerp.ts"
 import { enter, hop, pound, stomp } from "./Jumps.ts"
 import { at, eased, hopping, IN, type Moment, OUT, POSE, smooth, stepping, through } from "./Keys.ts"
 import type { State } from "./State.ts"
@@ -118,7 +118,7 @@ const shuffle = (from: State, to: State) => {
   return through(from, [
     {
       name: "rock",
-      state: at(to, { x: Motion.lerp(from.place.x, to.place.x, 0.5), y: Motion.lerp(from.place.y, to.place.y, 0.5) }, {
+      state: at(to, { x: lerp(from.place.x, to.place.x, 0.5), y: lerp(from.place.y, to.place.y, 0.5) }, {
         rack: way * PARCEL.shuffle.rack
       }),
       length: half
@@ -132,8 +132,8 @@ const walk = (from: State, to: State, steps: number) => {
   const bob = PARCEL.walk.bob * from.place.scale
   const half = PARCEL.walk.step / 2
   const where = (share: number) => ({
-    x: Motion.lerp(from.place.x, to.place.x, share),
-    y: Motion.lerp(from.place.y, to.place.y, share)
+    x: lerp(from.place.x, to.place.x, share),
+    y: lerp(from.place.y, to.place.y, share)
   })
   const moments = Array.flatMap(Array.range(1, steps), (i): ReadonlyArray<Moment> => {
     const mid = where((i - 0.5) / steps)

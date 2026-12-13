@@ -16,7 +16,7 @@ import { type Anchor, type Impl, implOf, namesOf, type Spec, stepsClip, type Wri
 import type * as Motion from "./motionTypes.ts"
 import { place } from "./place.ts"
 import { insideOf, lengthOf, type Meta, placedOf, timeline } from "./timeline.ts"
-import { DURATION } from "./tween.ts"
+import { durationOf } from "./tween.ts"
 
 export * from "./clipCore.ts"
 export * from "./clipSignal.ts"
@@ -65,7 +65,7 @@ const windowOf = (s: Motion.Step, ctx: Ctx): { readonly start: number; readonly 
   const starts = Array.map(ctx.shows, (x) => x.start)
   const placed = place([s], ctx.options.narration ?? [], (leaf, start) =>
     leaf._tag === "Show"
-      ? Array.some(starts, (t) => t <= start) ? Math.max(0, leaf.transition?.duration ?? DURATION) : 0
+      ? Array.some(starts, (t) => t <= start) ? durationOf(leaf.transition) : 0
       : lengthOf(leaf))
   for (const spot of placed.spots) {
     if (spot.step._tag === "Show") ctx.shows.push({ start: spot.start, scene: spot.step.scene })

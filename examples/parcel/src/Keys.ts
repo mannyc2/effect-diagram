@@ -5,8 +5,8 @@
  *
  * @since 0.1.0
  */
+import type * as Curves from "effect-diagram/Curve"
 import * as Mix from "effect-diagram/Mix"
-import type * as Motion from "effect-diagram/Motion"
 import * as Move from "effect-diagram/Move"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -16,7 +16,7 @@ import * as Schema from "effect/Schema"
 import { PARCEL } from "./Constants.ts"
 import { type Act, Place, pose, State, STILL } from "./State.ts"
 
-export type Curve = Motion.Curve
+export type Curve = Curves.CurveSpec
 
 /** Smoothstep, t² and 1 − (1 − t)², as cubic Beziers: the spike's `smooth`, `easeIn` and `easeOut`, exactly. */
 export const SMOOTH: Curve = { _tag: "Bezier", points: [1 / 3, 0, 2 / 3, 1] }

@@ -45,7 +45,7 @@ export const guide: Guide = {
           "stream-what",
           "Each earthquake of magnitude 4.5 or more arrives in time order, as a poll of the USGS feed would deliver " +
             "it, and `Stream.scan` folds them into one chart after another, each drawn in turn. Successive scenes " +
-            "pair their marks by key, so `Motion.between` brings in the new bar and slides the rest over. For a " +
+            "pair their marks by key, so `Transition.between` brings in the new bar and slides the rest over. For a " +
             "feed that outruns drawing, `Diagram.scenes` cancels a stale layout and draws only the newest model."
         ),
         shows("quakes", "effect-stream-earthquakes"),

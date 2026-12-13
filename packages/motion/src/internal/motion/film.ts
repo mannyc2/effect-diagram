@@ -11,6 +11,7 @@
  * `Clock` or pulled, and `playOf` seeks it at any stream of times (`Motion.frames`, `Motion.play`). A timeline or a
  * transition is cast beside the lines, its camera folded into its groups so the film draws it as it draws itself.
  */
+import * as Morph from "@effect-diagram/morph/Morph"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
@@ -25,7 +26,6 @@ import type { Cast, Cue, Film, Frame } from "./filmTypes.ts"
 import { TypeId } from "./filmTypes.ts"
 import { frameAt, frameAtOrAfter, frameCount, frameMillis, frameNanos } from "./frames.ts"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
-import { mixMatrix } from "./matrix.ts"
 import type { Timeline, Transition } from "./motionTypes.ts"
 import { Frame as FrameNumber, type Line } from "./scriptTypes.ts"
 import type { Fps } from "./signal.ts"
@@ -79,7 +79,10 @@ const unframed = (scene: Scene.Scene): Scene.Scene => {
   return {
     ...rest,
     groups: [
-      ...Array.map(weights, (w): Scene.Group => ({ id: lensOf(w), transform: mixMatrix(IDENTITY, camera, w) })),
+      ...Array.map(
+        weights,
+        (w): Scene.Group => ({ id: lensOf(w), transform: Morph.blendTransforms([IDENTITY, camera], [1 - w, w]) })
+      ),
       ...Array.map(groups, (g) => (taking(g) ? { ...g, parent: lensOf(weightOf(g)) } : g))
     ],
     marks: Array.map(scene.marks, (m) => (m.group === undefined ? { ...m, group: lensOf(1) } : m))
@@ -121,7 +124,7 @@ export function castOf<S, R>(source: Line<S, R> | Timeline | Transition, name: s
       point: source.point
     }
   }
-  const end = "durationMs" in source ? source.durationMs : source.duration
+  const end = source.durationMs
   return {
     name,
     duration: Duration.millis(Number.isFinite(end) && end > 0 ? end : 0),
@@ -129,7 +132,7 @@ export function castOf<S, R>(source: Line<S, R> | Timeline | Transition, name: s
     contacts: [],
     spans: [],
     ...fixed,
-    scene: (time) => Effect.sync(() => unframed(source.at(time))),
+    scene: (time) => Effect.sync(() => unframed(source.sample(time))),
     point: () => Effect.succeedNone
   }
 }

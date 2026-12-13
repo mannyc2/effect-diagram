@@ -38,6 +38,7 @@ import { Scope as Scope_2 } from 'effect/Scope';
 import * as Stream from 'effect/Stream';
 import * as SubscriptionRef from 'effect/SubscriptionRef';
 import * as Text_2 from '@effect-diagram/text/Text';
+import type * as Transitions from '@effect-diagram/morph/Transition';
 import { TypeCodeInfo } from '@effect-diagram/doc/Problem';
 import * as Units from '@effect-diagram/scene/Units';
 import * as Viewport from '@effect-diagram/scene/Viewport';
@@ -207,9 +208,6 @@ interface AuditOptions {
     readonly safeArea?: Scene.Box | undefined;
 }
 
-// @public (undocumented)
-const between: (from: Scene.Scene, to: Scene.Scene, options?: TransitionOptions) => Transition;
-
 // @public
 type Blend = "lerp" | "angle" | "step";
 
@@ -240,7 +238,7 @@ interface BuildOptions {
     readonly step?: Duration.Input | undefined;
 }
 
-// @public
+// @public (undocumented)
 const builtinPresets: Readonly<Record<PresetName, PosePreset>>;
 
 // @public
@@ -534,9 +532,6 @@ interface Cue extends Contact {
 
 // @public
 type Curve = Look.CurveSpec;
-
-// @public
-const curve: (c?: Curve, duration?: Duration.Input) => (x: number) => number;
 
 // @public
 type CurveInput = Look.CurveSpec;
@@ -1028,16 +1023,10 @@ const isPosition: (u: unknown) => u is Position_3;
 const isSignal_2: (u: unknown) => u is Signal_3<unknown>;
 
 // @public
-const isSpring: (u: unknown) => u is Spring;
-
-// @public
 const isStill_2: typeof Moves.isStill;
 
 // @public
 const isTimeline: (u: unknown) => u is Timeline;
-
-// @public
-const isTransition: (u: unknown) => u is Transition;
 
 // @public
 interface Join<S, R = never> {
@@ -1172,6 +1161,7 @@ interface Length {
     readonly min: Duration.Duration;
     // (undocumented)
     readonly natural: Duration.Duration;
+    readonly unsized?: boolean | undefined;
 }
 
 // @public
@@ -1179,9 +1169,6 @@ const length_3: typeof Films.length;
 
 // @public
 const length_4: typeof Moves.length;
-
-// @public
-const lerp: (a: number, b: number, t: number) => number;
 
 // @public
 interface Line<S, R = never> extends Pipeable.Pipeable {
@@ -1290,9 +1277,6 @@ const map: {
 };
 
 // @public
-type Match = "id" | "part" | "key" | "row" | "near";
-
-// @public
 const matrix_2: typeof Views.matrix;
 
 declare namespace Mix {
@@ -1332,9 +1316,6 @@ interface Mixer<S> {
 }
 
 // @public
-const mixMarks: (base: Scene.Mark, peers: ReadonlyArray<readonly [Scene.Mark, number]>, withTransform?: boolean) => Scene.Mark;
-
-// @public
 const Moment: Schema.Struct<{
     readonly name: Schema.String;
     readonly fact: Schema.Int;
@@ -1368,18 +1349,14 @@ declare namespace Motion {
         EmphasisName,
         Finding,
         Keyframe_2 as Keyframe,
-        Match,
         Overwrite,
         Preset,
         ResourceManifest,
-        Spring,
         Stagger,
         Start,
         Step,
         Timeline,
         TimelineOptions,
-        Transition,
-        TransitionOptions,
         TimelineTypeId,
         Registry,
         ClipSpec,
@@ -1391,12 +1368,6 @@ declare namespace Motion {
         PlayerEvent,
         PosePreset,
         PresetName,
-        lerp,
-        curve,
-        between,
-        mixMarks,
-        spring_3 as spring,
-        isSpring,
         builtinPresets,
         Presets,
         register,
@@ -1410,9 +1381,7 @@ declare namespace Motion {
         frames_2 as frames,
         FramesOptions,
         reduced,
-        reducedTransition,
         isTimeline,
-        isTransition,
         PlayerTypeId,
         isClip_2 as isClip,
         SpecSchema,
@@ -1908,16 +1877,6 @@ const reduced: {
 };
 
 // @public
-const reducedTransition: {
-    (options?: {
-        readonly fade?: Duration.Input | undefined;
-    }): (self: Transition) => Transition;
-    (self: Transition, options?: {
-        readonly fade?: Duration.Input | undefined;
-    }): Transition;
-};
-
-// @public
 const reducer_2: typeof Poses.reducer;
 
 // @public
@@ -2302,31 +2261,7 @@ const spotlight_2: (target: Clips.Target, options: {
 }) => Clips.Clip;
 
 // @public
-interface Spring {
-    // (undocumented)
-    readonly damping: number;
-    // (undocumented)
-    readonly frequency: number;
-    // (undocumented)
-    readonly target: number;
-    // (undocumented)
-    readonly value: number;
-    // (undocumented)
-    readonly velocity: number;
-}
-
-// @public
 const spring_2: typeof Mixes.spring;
-
-// @public
-const spring_3: {
-    (dt: number, rest?: number): (state: Spring) => Spring & {
-        readonly settled: boolean;
-    };
-    (state: Spring, dt: number, rest?: number): Spring & {
-        readonly settled: boolean;
-    };
-};
 
 // @public
 interface SpringOptions {
@@ -2617,30 +2552,6 @@ const tops: (parts: HashMap.HashMap<string, Shape>) => ReadonlyArray<Surface>;
 
 // @public
 const track_2: typeof Moves.track;
-
-// @public (undocumented)
-interface Transition {
-    readonly at: (t: number) => Scene.Scene;
-    // (undocumented)
-    readonly duration: number;
-    // (undocumented)
-    readonly from: Scene.Scene;
-    // (undocumented)
-    readonly to: Scene.Scene;
-}
-
-// @public (undocumented)
-interface TransitionOptions {
-    // (undocumented)
-    readonly duration?: number | undefined;
-    readonly easing?: Curve | undefined;
-    readonly match?: ReadonlyArray<Match> | undefined;
-    readonly splits?: ReadonlyArray<{
-        readonly whole: string;
-        readonly pieces: ReadonlyArray<string>;
-    }> | undefined;
-    readonly stagger?: number | undefined;
-}
 
 // @public
 const Typed: Schema.Struct<{

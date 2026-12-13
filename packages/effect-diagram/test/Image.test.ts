@@ -6,11 +6,11 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Assets from "effect-diagram/Assets"
 import * as Look from "effect-diagram/Look"
-import * as Motion from "effect-diagram/Motion"
 import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
+import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
@@ -244,7 +244,7 @@ describe("Scene.lint", () => {
 
 describe("Motion", () => {
   const halfway = (to: Scene.Image) =>
-    Motion.between(sceneOf(image()), sceneOf(to), { duration: 100, easing: "linear" }).at(50).marks
+    Transition.between(sceneOf(image()), sceneOf(to), { duration: 100, curve: "linear" }).at(50).marks
 
   it("moves a picture between two boxes and pans its focus", () => {
     expect(halfway(image({ x: 50, width: 60, focus: [1, 0.5] }))).toEqual([

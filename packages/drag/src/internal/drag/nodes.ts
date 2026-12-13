@@ -4,7 +4,7 @@
  * drag's memory from it and matches the pointer, `land.ts` admits each landed render, `view.ts` shows the result,
  * `engine.ts` schedules the renders.
  */
-import type * as Motion from "@effect-diagram/motion/Motion"
+import type * as Transition from "@effect-diagram/morph/Transition"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -41,7 +41,7 @@ export type Node<M> =
     readonly _tag: "Transition"
     readonly node: Node<M>
     readonly which: "drop" | "branch"
-    readonly options: Motion.TransitionOptions
+    readonly options: Transition.TransitionOptions
   }
 
 /** A spec is its node behind the public interface. */
@@ -128,8 +128,8 @@ export const reach = <M>(root: Node<M>, shift = 1): ReadonlyArray<Choice> => {
 /** The transitions a spec asks for (`withDropTransition`, `withBranchTransition`), walking the full tree (#14). */
 export const transitions = <M>(
   root: Node<M>
-): { drop?: Motion.TransitionOptions; branch?: Motion.TransitionOptions } => {
-  const out: { drop?: Motion.TransitionOptions; branch?: Motion.TransitionOptions } = {}
+): { drop?: Transition.TransitionOptions; branch?: Transition.TransitionOptions } => {
+  const out: { drop?: Transition.TransitionOptions; branch?: Transition.TransitionOptions } = {}
   const walk = (s: Node<M>): void => {
     if (out.drop !== undefined && out.branch !== undefined) return
     switch (s._tag) {

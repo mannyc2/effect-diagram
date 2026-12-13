@@ -15,9 +15,11 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import * as Motion from "effect-diagram/Motion"
 import * as Scale from "effect-diagram/Scale"
 import * as Scene from "effect-diagram/Scene"
+import * as Spring from "effect-diagram/Spring"
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
+import * as Transition from "effect-diagram/Transition"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
 import { grammar, mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
@@ -41,7 +43,7 @@ const drawn = Effect.map(Diagram.draw(Flowchart, model, { width: 640 }), ({ scen
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   const edge = Scene.outline(Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m._tag === "Path")) ?? mark)
   const timeline = Motion.build(scene, { step: 100 })
-  const transition = Motion.between(scene, Scene.translate(scene, { x: 40, y: 0 }))
+  const transition = Transition.between(scene, Scene.translate(scene, { x: 40, y: 0 }))
   const seekable = { duration: timeline.durationMs, at: timeline.sample }
   return { scene, mark, at, edge, timeline, transition, seekable }
 }).pipe(Effect.provide(Testing.fixedText()))
@@ -101,9 +103,6 @@ describe("dual", () => {
   it.effect("Motion: data-first and data-last agree", () =>
     Effect.gen(function*() {
       const { scene, timeline, transition } = yield* drawn
-      const spring: Motion.Spring = { value: 0, velocity: 0, target: 1, frequency: 2, damping: 0.6 }
-      expect(pipe(spring, Motion.spring(100))).toStrictEqual(Motion.spring(spring, 100))
-      expect(pipe(spring, Motion.spring(100, 0.5))).toStrictEqual(Motion.spring(spring, 100, 0.5))
       expect(pipe(timeline, Motion.audit())).toStrictEqual(Motion.audit(timeline))
       expect(pipe(scene, Motion.build()).durationMs).toBe(Motion.build(scene).durationMs)
       expect(pipe(scene, Motion.build({ step: 100 })).at(150)).toStrictEqual(timeline.at(150))
@@ -111,11 +110,11 @@ describe("dual", () => {
       expect(pipe(transition, Motion.reduced({ fade: 50 })).at(20)).toStrictEqual(
         Motion.reduced(transition, { fade: 50 }).at(20)
       )
-      expect(pipe(transition, Motion.reducedTransition()).at(20)).toStrictEqual(
-        Motion.reducedTransition(transition).at(20)
+      expect(pipe(transition, Transition.reduced()).at(20)).toStrictEqual(
+        Transition.reduced(transition).at(20)
       )
-      expect(pipe(transition, Motion.reducedTransition({ fade: 50 })).at(20)).toStrictEqual(
-        Motion.reducedTransition(transition, { fade: 50 }).at(20)
+      expect(pipe(transition, Transition.reduced({ fade: 50 })).at(20)).toStrictEqual(
+        Transition.reduced(transition, { fade: 50 }).at(20)
       )
       const times = Stream.make(0, 150, 300)
       const run = Stream.runCollect
@@ -123,6 +122,20 @@ describe("dual", () => {
       const paced = { fps: 10, paced: false }
       expect(yield* run(pipe(timeline, Motion.frames(paced)))).toStrictEqual(yield* run(Motion.frames(timeline, paced)))
     }))
+
+  it("Morph: data-first and data-last agree", () => {
+    const channel = Spring.channel({
+      key: "x",
+      unit: "px",
+      config: { frequency: 2, damping: 0.6 },
+      value: [0],
+      target: [1]
+    })
+    expect(pipe(channel, Spring.step(100))).toStrictEqual(Spring.step(channel, 100))
+    expect(pipe(channel, Spring.retarget([5]))).toStrictEqual(Spring.retarget(channel, [5]))
+    expect(pipe(channel, Spring.isSettled())).toBe(Spring.isSettled(channel))
+    expect(pipe(channel, Spring.isSettled(Spring.rest.rad))).toBe(Spring.isSettled(channel, Spring.rest.rad))
+  })
 
   it.effect("Look, Kernel, Text, Scale, Frames: data-first and data-last agree", () =>
     Effect.gen(function*() {

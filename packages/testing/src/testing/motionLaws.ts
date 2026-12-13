@@ -11,6 +11,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Transition from "@effect-diagram/morph/Transition"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Preferences from "@effect-diagram/motion/Preferences"
 import * as Signal from "@effect-diagram/motion/Signal"
@@ -144,10 +145,10 @@ const slid = (
  * Every frame a motion shows at 30 fps (five in a 150 ms fade) on a TestClock of its own, played to its end: the law runs under any runner,
  * with no clock of the caller's.
  */
-const played = (motion: Motion.Transition): Effect.Effect<ReadonlyArray<Scene.Scene>> =>
+const played = (motion: Transition.Transition): Effect.Effect<ReadonlyArray<Scene.Scene>> =>
   Effect.scoped(Effect.gen(function*() {
     const playing = yield* TestMotion.make(motion, { fps: 30 })
-    yield* playing.advance(motion.duration + 100)
+    yield* playing.advance(motion.durationMs + 100)
     return yield* playing.frames
   })).pipe(
     // @effect-diagnostics-next-line strictEffectProvide:off -- the motion's own clock: each play is an entry point
@@ -156,7 +157,7 @@ const played = (motion: Motion.Transition): Effect.Effect<ReadonlyArray<Scene.Sc
 
 /**
  * Reduced motion cuts: a model and the model some random valid edits leave (`edits`), each drawn, joined by
- * `Motion.reduced(Motion.between(...))` and played by `TestMotion` on a TestClock, show in every frame each mark where
+ * `Motion.reduced(Transition.between(...))` and played by `TestMotion` on a TestClock, show in every frame each mark where
  * it is drawn in the one scene or the other (a mark that stays, one that fades out, one that fades in), never
  * between: every move is a cut or a cross-fade. The guide example is checked against itself first.
  */
@@ -177,7 +178,7 @@ export const reducedCuts = <M, E>(
     ([a, b]) =>
       Effect.gen(function*() {
         const [from, to] = [yield* draw(a), yield* draw(b)]
-        const frames = yield* played(Motion.reduced(Motion.between(from, to, { duration: 400 })))
+        const frames = yield* played(Motion.reduced(Transition.between(from, to, { duration: 400 })))
         const [was, now] = [boxesOf(from), boxesOf(to)]
         for (const [i, frame] of frames.entries()) {
           // The first and the last frame are the two scenes themselves.

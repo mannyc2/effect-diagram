@@ -6,6 +6,7 @@
  * to settle, `paced` its distance over a speed) and name moments inside it (an arc's top). The public `Mix` re-exports
  * these.
  */
+import * as Springs from "@effect-diagram/morph/Spring"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -15,7 +16,7 @@ import * as Optic from "effect/Optic"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Struct from "effect/Struct"
-import { curveOf, lerp, springStep } from "./curve.ts"
+import { curveOf, lerp } from "./curve.ts"
 import type { Blend, Inner, Join, Length, Mixer, Progress, Timed } from "./mixTypes.ts"
 import type * as Motion from "./motionTypes.ts"
 
@@ -210,6 +211,9 @@ export interface SpringOptions {
   readonly carries?: boolean | undefined
 }
 
+/** The smoothstep `3x² − 2x³`: 0 and flat at 0, 1 and flat at 1. */
+const smoothstep = (x: number): number => x * x * (3 - 2 * x)
+
 /** The most a spring is said to take to settle: one with little or no damping rings on for longer than any move. */
 const MOST_SETTLE = 10
 
@@ -222,7 +226,9 @@ const settles = (d: number, within: number, w: number, z: number): number => {
   if (!(d > within) || !(w > 0)) return 0
   if (z > 0 && z < 1) return Math.min(MOST_SETTLE, Math.log(d / (within * Math.sqrt(1 - z * z))) / (z * w))
   if (!(z >= 1)) return MOST_SETTLE
-  const away = (t: number) => Math.abs(springStep(d, 0, w, z, t)[0])
+  const config = { frequency: w / (2 * Math.PI), damping: z }
+  const from = Springs.channel({ key: "settle", unit: "px", config, value: [d], target: [0] })
+  const away = (t: number) => Math.abs(Springs.step(from, t * 1000).value[0] ?? 0)
   if (away(MOST_SETTLE) > within) return MOST_SETTLE
   // The fall from rest only shrinks, so halving finds where it crosses.
   const found = Array.reduce(Array.range(1, 60), { lo: 0, hi: MOST_SETTLE }, ({ hi, lo }) => {
@@ -249,13 +255,23 @@ export function spring<S>(mixer: Mixer<S>, options?: SpringOptions): Join<S> {
     at: (from, to, p) => {
       if (p.share <= 0) return Effect.succeed(from)
       if (p.share >= 1) return Effect.succeed(to)
-      const seconds = Duration.toMillis(p.length) / 1000
+      const ms = Duration.toMillis(p.length)
       const [a, b, v] = [mixer.read(from), mixer.read(to), mixer.read(p.velocity)]
+      const target = Array.map(a, (x0, i) => b[i] ?? x0)
+      const start = Springs.channel({
+        key: "mix",
+        unit: "px",
+        config: { frequency: w / (2 * Math.PI), damping: z },
+        value: a,
+        velocity: Array.map(a, (_, i) => v[i] ?? 0),
+        target
+      })
+      // What is left at the end is taken out along a smoothstep, flat at both ends: the start keeps its velocity.
+      const [end, now, h] = [Springs.step(start, ms), Springs.step(start, p.share * ms), smoothstep(p.share)]
       const numbers = Array.map(a, (x0, i) => {
-        const [target, v0] = [b[i] ?? x0, v[i] ?? 0]
-        const rest = springStep(x0 - target, v0, w, z, seconds)[0]
-        const x = target + springStep(x0 - target, v0, w, z, p.share * seconds)[0] - p.share * rest
-        return globalThis.Number.isFinite(x) ? x : lerp(x0, target, p.share)
+        const [goal, rest] = [target[i] ?? x0, (end.value[i] ?? 0) - (target[i] ?? x0)]
+        const x = (now.value[i] ?? 0) - h * rest
+        return globalThis.Number.isFinite(x) ? x : lerp(x0, goal, p.share)
       })
       const sprung = mixer.write(mixer.mix(from, to, p.share), numbers)
       return Effect.succeed(mixer.is(sprung) ? sprung : mixer.mix(from, to, p.share))

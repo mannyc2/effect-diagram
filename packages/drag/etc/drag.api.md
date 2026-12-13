@@ -7,7 +7,6 @@
 import type * as Duration from 'effect/Duration';
 import type * as Effect from 'effect/Effect';
 import type * as Layout from '@effect-diagram/layout/Layout';
-import type * as Motion from '@effect-diagram/motion/Motion';
 import type * as Option_2 from 'effect/Option';
 import type * as Part from '@effect-diagram/doc/Part';
 import type * as Patch from '@effect-diagram/doc/Patch';
@@ -18,6 +17,7 @@ import type * as Script from '@effect-diagram/motion/Script';
 import type * as Stream from 'effect/Stream';
 import type * as SubscriptionRef from 'effect/SubscriptionRef';
 import type * as Text_2 from '@effect-diagram/text/Text';
+import type * as Transition from '@effect-diagram/morph/Transition';
 
 // @public
 const between: <M>(specs: ReadonlyArray<Spec<M>>, options?: {
@@ -297,8 +297,8 @@ const targetOf: <M>(target: Target<M>) => (model: M, scene: Scene.Scene, part: P
 
 // @public
 const transitions: <M>(spec: Spec<M>) => {
-    readonly drop?: Motion.TransitionOptions;
-    readonly branch?: Motion.TransitionOptions;
+    readonly drop?: Transition.TransitionOptions;
+    readonly branch?: Transition.TransitionOptions;
 };
 
 // @public
@@ -337,8 +337,8 @@ const whenFar: {
 
 // @public (undocumented)
 const withBranchTransition: {
-    (options: Motion.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M>;
+    (options: Transition.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
+    <M>(self: Spec<M>, options: Transition.TransitionOptions): Spec<M>;
 };
 
 // @public
@@ -346,8 +346,8 @@ const withChaining: <M>(self: Spec<M>) => Spec<M>;
 
 // @public
 const withDropTransition: {
-    (options: Motion.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M>;
+    (options: Transition.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
+    <M>(self: Spec<M>, options: Transition.TransitionOptions): Spec<M>;
 };
 
 // @public

@@ -1,7 +1,7 @@
 /**
  * The room's morph. It loads when the room first moves (islands/Room.ts), with the page's forms, and not before:
  * until then the box cuts from form to form as its container queries switch them. From then on, when the box's width
- * crosses a form's edge, it plays 200 ms of `Motion.between` from the drawing on screen to the form due, each frame
+ * crosses a form's edge, it plays 200 ms of `Transition.between` from the drawing on screen to the form due, each frame
  * written by `Svg.write` in the box while the forms are hidden, and then shows the forms again. The forms are the
  * build's (a file the room's props name), so the browser lays nothing out: each frame is a scene between two built
  * scenes. A change of form while one plays starts from the frame on screen. A reader who asks for less motion keeps
@@ -11,9 +11,9 @@
  * common code would split into a chunk of its own, and the room's loader, which every type page loads up front,
  * would carry a preload map for it.
  */
-import * as Motion from "effect-diagram/Motion"
 import type * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
+import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -37,7 +37,7 @@ export const formAt = (forms: ReadonlyArray<Form>, width: number): number =>
 /** What the morph shows: the form due, and the change playing toward it, `t` ms in. */
 export interface State {
   readonly form: number
-  readonly moving: Motion.Transition | undefined
+  readonly moving: Transition.Transition | undefined
   readonly t: number
 }
 
@@ -51,7 +51,7 @@ export const resized = (s: State, forms: ReadonlyArray<Form>, width: number, red
   const [from, to] = [s.moving?.at(s.t) ?? forms[s.form]?.scene, forms[form]?.scene]
   return from === undefined || to === undefined || reduced
     ? { form, moving: undefined, t: 0 }
-    : { form, moving: Motion.between(from, to, { duration }), t: 0 }
+    : { form, moving: Transition.between(from, to, { duration }), t: 0 }
 }
 
 /** `delta` ms later: the change ends at its duration, and a frame the page missed counts at most 100 ms. */

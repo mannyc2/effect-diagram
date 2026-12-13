@@ -1,11 +1,11 @@
 // A diagram fed by a Stream. Each quake of M4.5 or more arrives in time order, as a poll of the USGS feed would
 // deliver it; `Stream.scan` folds them into one chart model after another, and each is drawn. (`Diagram.scenes`
 // is the form for a feed that outruns drawing: a newer model cancels a stale layout, and only the newest is drawn.)
-// Successive scenes pair their marks by key, so `Motion.between` brings in the new quake's bar and moves the rest. The
+// Successive scenes pair their marks by key, so `Transition.between` brings in the new quake's bar and moves the rest. The
 // feed was read once and committed; nothing is fetched here.
 import * as Diagram from "effect-diagram/Diagram"
-import * as Motion from "effect-diagram/Motion"
 import * as Text from "effect-diagram/Text"
+import * as Transition from "effect-diagram/Transition"
 import { XyChart } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
 import * as Array from "effect/Array"
@@ -47,7 +47,7 @@ export const run = Stream.runCollect(Stream.mapEffect(models, (model) => Diagram
   .pipe(
     Effect.map((drawings) => ({
       drawings,
-      plays: Array.map(drawings.slice(1), (d, i) => Motion.between(drawings[i]!.scene, d.scene))
+      plays: Array.map(drawings.slice(1), (d, i) => Transition.between(drawings[i]!.scene, d.scene))
     })),
     Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
   )

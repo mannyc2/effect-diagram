@@ -25,7 +25,11 @@ export const show = (
     readonly preserveCamera?: boolean | undefined
   }
 ): Clip => {
-  const d = options?.duration === undefined ? options?.transition?.duration : ms(options.duration)
+  const d = options?.duration !== undefined
+    ? ms(options.duration)
+    : options?.transition?.duration === undefined
+    ? undefined
+    : ms(options.transition.duration)
   const transition = d === undefined ? options?.transition : { ...options?.transition, duration: d }
   return step("show", d ?? DURATION, undefined, () => ({
     _tag: "Show",

@@ -2,8 +2,8 @@
 // previous })` measured with the bundled tables: given the scene drawn before, the graph engines start from it, so
 // the nodes an edit leaves alone stay about where they were. Each text is drawn both ways at each width, and the
 // moves of the nodes an edit leaves alone are measured on screen (each scene's points, times its fit's scale).
-import * as Motion from "effect-diagram/Motion"
 import type * as Scene from "effect-diagram/Scene"
+import * as Transition from "effect-diagram/Transition"
 import type { Model_ } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -64,4 +64,4 @@ export const moves = (d: typeof wide) => {
 const [before, first] = wide.near
 if (before === undefined || first === undefined) throw new Error("the texts drew no scenes")
 /** The first edit played from the drawing before it: what it leaves alone barely moves. */
-export const played = Motion.between(before, first, { duration: 600 })
+export const played = Transition.between(before, first, { duration: 600 })

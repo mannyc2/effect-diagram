@@ -10,6 +10,7 @@ import type * as Patch from "effect-diagram/Patch"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
+import * as Transition from "effect-diagram/Transition"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
@@ -208,7 +209,7 @@ describe("a board, driven by TestSession", () => {
       const from = (yield* s.state).scene
       yield* s.board.edit([{ op: "replace", path: "/cards/docs/column", value: "done" }])
       const to = (yield* s.state).scene
-      const plan = Motion.between(from, to, { duration: 200 })
+      const plan = Transition.between(from, to, { duration: 200 })
       // Nothing moves until the clock does.
       yield* s.settle
       expect(yield* s.frames).toEqual([plan.at(0)])
@@ -231,7 +232,7 @@ describe("a board, driven by TestSession", () => {
       const from = (yield* s.state).scene
       yield* s.board.edit([{ op: "replace", path: "/cards/docs/column", value: "done" }])
       const to = (yield* s.state).scene
-      const plan = Motion.reduced(Motion.between(from, to, { duration: 200 }))
+      const plan = Motion.reduced(Transition.between(from, to, { duration: 200 }))
       yield* s.frame(208)
       expect(yield* s.frames).toEqual([...globalThis.Array.from({ length: 13 }, (_, i) => plan.at(i * 16)), to])
       // The card is only ever where it was (fading out) or where it lands (fading in).

@@ -23,6 +23,11 @@ export interface Length {
   readonly natural: Duration.Duration
   readonly min: Duration.Duration
   readonly max: Duration.Duration
+  /**
+   * True when the key named no length: a move asks the key's join how long it takes. A field, so a copy of the length
+   * keeps it.
+   */
+  readonly unsized?: boolean | undefined
 }
 
 /** A moment inside a join: its name, and where it falls as a share of the join's fitted length, between 0 and 1. */

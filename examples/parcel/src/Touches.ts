@@ -7,13 +7,13 @@
  *
  * @since 0.1.0
  */
-import * as Motion from "effect-diagram/Motion"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import { PARCEL } from "./Constants.ts"
+import { lerp } from "./internal/lerp.ts"
 import { at, eased, freezeAt, give, IN, mixer, OUT, settle, through, wearing } from "./Keys.ts"
 import * as Poses from "./Poses.ts"
 import * as Reach from "./Reach.ts"
@@ -81,7 +81,7 @@ export const poke = (from: State, to: State) =>
       ...hit.numbers,
       hands: {
         ...hit.numbers.hands,
-        [side]: { ...reached, x: Motion.lerp(home.x, reached.x, 0.62), y: Motion.lerp(home.y, reached.y, 0.62) }
+        [side]: { ...reached, x: lerp(home.x, reached.x, 0.62), y: lerp(home.y, reached.y, 0.62) }
       }
     })
     const struck = wearing(hit, Poses.wearing(hit.numbers, { eyes: "eyes-shut", mouth: "grin" }))

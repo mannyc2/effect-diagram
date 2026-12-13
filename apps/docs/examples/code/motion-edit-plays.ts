@@ -1,8 +1,8 @@
-// An edit, played. Both texts are drawn at the same width; `Motion.between` pairs their marks by id (then by part,
+// An edit, played. Both texts are drawn at the same width; `Transition.between` pairs their marks by id (then by part,
 // key and data row), so what stayed moves to its new place, what came fades in and what went fades out. The
 // transition is plain data: `at(t)` is the scene at any time, so a test can stop it halfway and look.
-import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
+import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import { at, prepare } from "../../src/draw.ts"
 import reuse from "../flowchart-http-cache-reuse.ts"
@@ -12,7 +12,7 @@ const draw = (text: string) => at(prepare("mermaid", text, "flowchart"), 1440).s
 export const from = draw(before)
 export const to = draw(reuse.text)
 
-export const transition = Motion.between(from, to, { duration: 600 })
+export const transition = Transition.between(from, to, { duration: 600 })
 
 /** What the edit did to each part: came, went, moved, or nothing. */
 export const changes = (a: Scene.Scene, b: Scene.Scene) => {

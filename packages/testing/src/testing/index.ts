@@ -77,6 +77,14 @@ export * as VisualLaws from "./visualLaws.ts"
  */
 export * as SceneLaws from "./sceneLaws.ts"
 
+/**
+ * `MorphLaws`: the laws of `@effect-diagram/morph` (spec 03 §4): a turned blend keeps its area (`noCollapseLaw`),
+ * the union never pops (`unionContinuityLaw`), star-shaped morphs stay simple (`noBowTieLaw`), a guarded text keeps
+ * its contrast (`contrastNeverBelowLaw`), springs step as a semigroup (`stepSemigroupLaw`) and retarget C¹
+ * (`retargetC1Law`), and a sprung curve starts at its spring's velocity (`curveStartVelocityLaw`).
+ */
+export * as MorphLaws from "./morphLaws.ts"
+
 export { cameraText, reducedCuts } from "./motionLaws.ts"
 
 /**

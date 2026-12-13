@@ -5,11 +5,11 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
-import * as Motion from "effect-diagram/Motion"
 import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
+import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
@@ -145,9 +145,9 @@ describe("defs in a scene and a look", () => {
       sceneOf([rect("a", { fill: "surface", effect: "soft" }, { x })], {
         defs: { effects: { soft: { _tag: "Blur", radius } } }
       })
-    const half = Motion.between(at(1, 20), at(4, 40), { duration: 100 }).at(50)
+    const half = Transition.between(at(1, 20), at(4, 40), { duration: 100 }).at(50)
     expect(half.defs?.effects).toEqual({ soft: { _tag: "Blur", radius: 4 }, "soft~from": { _tag: "Blur", radius: 1 } })
-    const same = Motion.between(at(2, 20), at(2, 40), { duration: 100 }).at(50)
+    const same = Transition.between(at(2, 20), at(2, 40), { duration: 100 }).at(50)
     expect(same.defs?.effects).toEqual({ soft: { _tag: "Blur", radius: 2 } })
     // The mark names the earlier's effect as it fades out, the later's as it fades in.
     expect(Array.map(half.marks, (m) => [m.id, m.paint?.effect])).toEqual([["a~from", "soft~from"], ["a", "soft"]])
@@ -156,10 +156,10 @@ describe("defs in a scene and a look", () => {
   it("cross-fades a mark cut to another shape, each copy cut to its own", () => {
     const cut = (rx: number): Scene.ClipShape => ({ _tag: "Ellipse", cx: 40, cy: 40, rx, ry: 10 })
     const [from, to] = Array.map([10, 20], (rx) => sceneOf([rect("a", { fill: "surface" }, { clip: cut(rx) })]))
-    const half = Motion.between(from!, to!, { duration: 100 }).at(50)
+    const half = Transition.between(from!, to!, { duration: 100 }).at(50)
     expect(Array.map(half.marks, (m) => [m.id, m.clip])).toEqual([["a~from", cut(10)], ["a", cut(20)]])
     // A clip that does not change keeps one mark, moving.
-    const still = Motion.between(from!, sceneOf([rect("a", { fill: "surface" }, { x: 30, clip: cut(10) })]), {
+    const still = Transition.between(from!, sceneOf([rect("a", { fill: "surface" }, { x: 30, clip: cut(10) })]), {
       duration: 100
     }).at(50)
     expect(Array.map(still.marks, (m) => [m.id, m.clip])).toEqual([["a", cut(10)]])

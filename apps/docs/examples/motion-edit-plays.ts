@@ -38,7 +38,7 @@ export default Example.make({
     at: "2026-12-03"
   },
   story:
-    "RFC 9111 dropped RFC 7234's check of the request's own no-cache. Drawn before and after, the two scenes pair their marks by id: the check and its edges go, the edge from the header-field check to the response's no-cache comes, and the rest move to their new places. Motion.between plays it.",
+    "RFC 9111 dropped RFC 7234's check of the request's own no-cache. Drawn before and after, the two scenes pair their marks by id: the check and its edges go, the edge from the header-field check to the response's no-cache comes, and the rest move to their new places. Transition.between plays it.",
   format: "mermaid",
   text: before,
   data: [data("rfc7234-section4.txt")],

@@ -473,7 +473,7 @@ export const dragTarget: {
 /**
  * Any diagram type as a script's actor (`Script.plan`): its Schema, its drawing and its `motion`. A type with no
  * `motion` moves by the thesis's blend: its facts are patches to its model (`Patched`), and each change draws both
- * models once and blends their marks, as `Motion.between` does. `options` are its drawings': a page's look, the
+ * models once and blends their marks, as `Transition.between` does. `options` are its drawings': a page's look, the
  * width it draws at.
  * @stability unstable
  */

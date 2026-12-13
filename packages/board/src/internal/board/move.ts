@@ -5,7 +5,7 @@
  * who asks for less motion, or with `animate: false`, a character plays as a plain type does: it has no mover.
  */
 import type * as Drag from "@effect-diagram/drag/Drag"
-import type * as Motion from "@effect-diagram/motion/Motion"
+import type * as Transition from "@effect-diagram/morph/Transition"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
@@ -106,7 +106,7 @@ export const landing = <M, E>(
   live: Live<M, E>,
   mover: Mover<M>,
   last: Drag.Frame,
-  motion: Motion.TransitionOptions | undefined
+  motion: Transition.TransitionOptions | undefined
 ) =>
 (scene: Scene.Scene, model: M): Effect.Effect<void> =>
   playMove(live, mover, mover.shownIn(last), model, () => scene, play(live, () => scene, motion))
@@ -116,7 +116,7 @@ export const home = <M, E>(
   live: Live<M, E>,
   mover: Mover<M>,
   last: Drag.Frame,
-  motion: Motion.TransitionOptions | undefined
+  motion: Transition.TransitionOptions | undefined
 ): Effect.Effect<void> =>
   Effect.suspend(() => {
     const scene = () => SubscriptionRef.getUnsafe(live.ref).scene

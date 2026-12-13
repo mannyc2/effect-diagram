@@ -160,9 +160,9 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
     expect(Drag.transitions(Drag.fixed(stay))).toEqual({})
     const both = Drag.fixed(stay).pipe(
       Drag.withDropTransition({ duration: 80 }),
-      Drag.withBranchTransition({ duration: 120, easing: "linear" })
+      Drag.withBranchTransition({ duration: 120, curve: "linear" })
     )
-    expect(Drag.transitions(both)).toEqual({ drop: { duration: 80 }, branch: { duration: 120, easing: "linear" } })
+    expect(Drag.transitions(both)).toEqual({ drop: { duration: 80 }, branch: { duration: 120, curve: "linear" } })
     const outer = Drag.fixed(stay).pipe(
       Drag.withDropTransition({ duration: 50 }),
       Drag.withDropTransition({ duration: 200 })

@@ -9,7 +9,6 @@
  * @since 0.1.0
  */
 import * as Mix from "effect-diagram/Mix"
-import * as Motion from "effect-diagram/Motion"
 import type * as Move from "effect-diagram/Move"
 import * as Script from "effect-diagram/Script"
 import * as Stage from "effect-diagram/Stage"
@@ -19,6 +18,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { PARCEL } from "./Constants.ts"
 import { flapping, openFor } from "./Flaps.ts"
+import { lerp } from "./internal/lerp.ts"
 import {
   at,
   type Curve,
@@ -69,8 +69,8 @@ const aloft = (
         const third = Effect.fnUntraced(function*(n: 1 | 2) {
           const p = n / 3
           const squash = p < 0.5
-            ? Motion.lerp(PARCEL.stretch.takeoff, PARCEL.stretch.apex, 2 * p)
-            : Motion.lerp(PARCEL.stretch.apex, PARCEL.stretch.fall, 2 * p - 1)
+            ? lerp(PARCEL.stretch.takeoff, PARCEL.stretch.apex, 2 * p)
+            : lerp(PARCEL.stretch.apex, PARCEL.stretch.fall, 2 * p - 1)
           const rotate = spin * 360 * (3 * p * p - 2 * p * p * p)
           return { share: p, state: at(to, { ...(yield* on(p)), rotate }, { squash }) }
         })

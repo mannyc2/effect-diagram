@@ -30,6 +30,7 @@ import type * as Scope from 'effect/Scope';
 import * as Solver from '@effect-diagram/scene/Solver';
 import * as Stream from 'effect/Stream';
 import * as Text_2 from '@effect-diagram/text/Text';
+import * as Transition from '@effect-diagram/morph/Transition';
 import * as Visual from '@effect-diagram/scene/Visual';
 
 // @public
@@ -88,6 +89,9 @@ const contiguousGroups: (options?: VisualLawOptions) => Effect.Effect<LawResult,
 const contrast: (look: Look.Look) => LawResult;
 
 // @public
+const contrastNeverBelowLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
 const copy: <V>(value: V) => V;
 
 // @public
@@ -98,6 +102,9 @@ const corpus: <M>(codec: Mermaid.Codec<M>, examples: ReadonlyArray<{
     readonly held: number;
     readonly total: number;
 }>;
+
+// @public
+const curveStartVelocityLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // @public
 const cycle: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
@@ -279,7 +286,7 @@ const lookOverrideCompositionLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: 
 const make: <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, options?: Board.Options<M>) => Effect.Effect<TestSession_2<M>, never, Scope.Scope | Text_2.TextMetrics>;
 
 // @public
-const make_2: (motion: Motion.Timeline | Motion.Transition | Stream.Stream<Scene.Scene>, options?: {
+const make_2: (motion: Motion.Timeline | Transition.Transition | Stream.Stream<Scene.Scene>, options?: {
     readonly fps?: number | undefined;
 }) => Effect.Effect<TestMotion_2, never, Scope.Scope>;
 
@@ -293,6 +300,18 @@ const mixContinuous: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // @public
 const mixOklabAgrees: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+declare namespace MorphLaws {
+    export {
+        noCollapseLaw,
+        unionContinuityLaw,
+        noBowTieLaw,
+        contrastNeverBelowLaw,
+        stepSemigroupLaw,
+        retargetC1Law,
+        curveStartVelocityLaw
+    }
+}
 
 declare namespace MotionLaws {
     export {
@@ -309,6 +328,12 @@ declare namespace MotionLaws {
 
 // @public
 const nearStill: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
+const noBowTieLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
+const noCollapseLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // @public
 const noSilentOverlap: (options?: LawOptions) => Effect.Effect<LawResult>;
@@ -384,6 +409,9 @@ declare namespace RenderLaws {
 }
 
 // @public
+const retargetC1Law: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
 const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
@@ -422,6 +450,9 @@ declare namespace SolverLaws {
 }
 
 // @public
+const stepSemigroupLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
 interface TestAgent {
     readonly look: Effect.Effect<{
         readonly ref: Agent.RefId;
@@ -452,6 +483,7 @@ declare namespace testing {
         groupsCompose,
         VisualLaws,
         SceneLaws,
+        MorphLaws,
         cameraText,
         reducedCuts,
         MotionLaws,
@@ -547,6 +579,9 @@ const typeIdGuardLaw: () => LawResult;
 
 // @public
 const unfold: (text: string, registry: Registry) => Result.Result<Visual.Visual, string>;
+
+// @public
+const unionContinuityLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // @public
 const viewportSchemaRoundTrip: (options?: CheckOptions) => Effect.Effect<LawResult>;

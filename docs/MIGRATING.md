@@ -105,7 +105,7 @@ both versions read and write, and the corpus law above is what holds the two to 
 
 0.1.0-beta.0 had 22 entries; the rewrite has an entry per module, and four per type (`effect-diagram/types/<type>`,
 and its `/model`, `/draw` and `/mermaid`). Import modules by path (`effect-diagram/Diagram`); the root
-`effect-diagram` re-exports 19 of them as namespaces for convenience.
+`effect-diagram` re-exports 30 of them as namespaces for convenience.
 
 | 0.1.0-beta.0                                                                         | now                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -117,7 +117,7 @@ and its `/model`, `/draw` and `/mermaid`). Import modules by path (`effect-diagr
 | `effect-diagram/board`                                                               | `effect-diagram/Board`, a headless session (see "Boards")                                                                                                                     |
 | `effect-diagram/browser`                                                             | `effect-diagram/ui` (the views mount the gestures) and `Text.layerCanvas` (measuring in a page)                                                                               |
 | `effect-diagram/layered`                                                             | built in: `Layout.layered`, one of `Layout`'s engines                                                                                                                         |
-| `effect-diagram/score`, `/score/review`, `/score/act`, `/score/seek`, `/score/scene` | `effect-diagram/Motion`: transitions between two scenes and seekable timelines; the score's acts, cues, cameras and seek left                                                 |
+| `effect-diagram/score`, `/score/review`, `/score/act`, `/score/seek`, `/score/scene` | `effect-diagram/Transition`: transitions between two scenes; `effect-diagram/Motion`: seekable timelines; the score's acts, cues, cameras and seek left                       |
 | `effect-diagram/testing`                                                             | `effect-diagram/testing` (laws, `fixedText`, `arbitrary`, `geometry`, `TestSession`), `effect-diagram/testing/agent` (`TestAgent`), `effect-diagram/ui/testing` (`TestBoard`) |
 | `effect-diagram/ui`                                                                  | `effect-diagram/ui` (`DiagramView`, `Responsive`, `BoardView`, `Figure`) on `effect/ui`                                                                                       |
 | `effect-diagram/png`, `/png/service`                                                 | `effect-diagram/Png` (`Png.write`, the `Rasterizer` service, `Png.layerWasm`) and `effect-diagram/FontFiles` (faces read from files)                                          |
@@ -161,6 +161,20 @@ The 33 types moved from `effect-diagram/types`' namespaces (`Flowchart.Model`, `
 `Flowchart.type`) to an entry each: `import { Flowchart } from "effect-diagram/types/flowchart"` is the Schema,
 `Diagram.check(Flowchart)` and `Diagram.draw(Flowchart)` replace the namespace's functions, and the type names are
 `Diagram`'s (`gitGraph`, `quadrantChart`, `treeView`, the rest in lower case, as `effect-diagram types` lists them).
+
+### From 0.1.0-beta.2: curves, springs, blends and transitions are morph's
+
+Motion's blending moved to `@effect-diagram/morph` (`effect-diagram/Curve`, `/Spring`, `/Morph`, `/Transition`), with
+no aliases left behind:
+
+| 0.1.0-beta.2                                        | now                                                                                       |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `Motion.between(from, to, options)`                 | `Transition.between(from, to, options)`; its `easing` option is `curve`                   |
+| `Motion.Transition`, `Motion.TransitionOptions`     | `Transition.Transition` (`durationMs`, `duration`, `at`, `sample`), `TransitionOptions`   |
+| `Motion.isTransition`, `Motion.reducedTransition`   | `Transition.isTransition`, `Transition.reduced`                                           |
+| `Motion.curve(c)`, `Motion.Curve`                   | `Curve.fromSpec(c).sample(x, durationMs)`, `Curve.CurveSpec`                              |
+| `Motion.spring`, `Motion.isSpring`, `Motion.Spring` | `Spring.channel`, `Spring.step`, `Spring.retarget`, `Spring.isSettled`                    |
+| `Motion.lerp`, `Motion.mixMarks`                    | `Morph.between(a, b, t)` and `Morph.blend(states, weights)`; a number's lerp is one's own |
 
 ## Command line
 
@@ -653,7 +667,7 @@ Drag.vary({
 
 A goal that reads the drawing (touching, in view, a share of the room) is a layout rule the drawing honours
 (`Near`, `Gap`, `Size`, `Pin`), which the state's patch adds with its `layout`. A pose between two states for
-motion is `Motion.between`, and a moment that holds a pose is a step of `Motion.build`.
+motion is `Morph.between`, and a moment that holds a pose is a step of `Motion.build`.
 
 ### 80. `Drag.trace` and `Drag.tree`
 

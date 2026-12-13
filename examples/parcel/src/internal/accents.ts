@@ -3,7 +3,6 @@
  * (`benchmark/hero-v3/spike/scene.ts`) mark by mark, and the numbers that say when each is set off and how long it
  * lives. Lengths of space are stage px at scale 1, times Parcel's scale where it stands, and of time ms.
  */
-import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import type * as Script from "effect-diagram/Script"
 import type * as Stage from "effect-diagram/Stage"
@@ -15,6 +14,7 @@ import * as Option from "effect/Option"
 import { PARCEL } from "../Constants.ts"
 import * as Drawing from "../Drawing.ts"
 import type { State } from "../State.ts"
+import { lerp } from "./lerp.ts"
 
 type Point = Scene.Point
 
@@ -141,7 +141,7 @@ export const pop = (age: number): number => {
   const { back, length, to } = LOOKS.emote.pop
   return age < length
     ? backOut(age / length, back) * to
-    : Motion.lerp(to, 1, smooth((age - length) / LOOKS.emote.settle))
+    : lerp(to, 1, smooth((age - length) / LOOKS.emote.settle))
 }
 
 /** Where Parcel stands at a time, and its scale. */

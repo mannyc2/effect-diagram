@@ -123,6 +123,7 @@
   },
   "dependencies": {
     "@effect-diagram/doc": "workspace:*",
+    "@effect-diagram/morph": "workspace:*",
     "@effect-diagram/scene": "workspace:*",
     "@effect-diagram/text": "workspace:*"
   },

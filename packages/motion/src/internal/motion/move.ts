@@ -57,15 +57,8 @@ export interface KeyOptions<S, R> {
 const isLength = (u: unknown): u is Length =>
   typeof u === "object" && u !== null && "natural" in u && "min" in u && "max" in u
 
-/** The lengths `key` gave keys that named none: a move made of them asks each one's join how long it takes. */
-const unsized = /*#__PURE__*/ new WeakSet<Length>()
-
 /** No length yet: none, until a move asks the key's join. */
-const pending = (): Length => {
-  const none = length(0)
-  unsized.add(none)
-  return none
-}
+const pending = (): Length => ({ ...length(0), unsized: true })
 
 /** A key state of a move. */
 export const key = <S, R = never>(state: S, options?: KeyOptions<S, R>): Key<S, R> => ({
@@ -90,7 +83,7 @@ const sized = <S, R>(from: S, keys: Array.NonEmptyReadonlyArray<Key<S, R>>): Arr
     const timed = Option.flatMap(k.join, (j) => Option.fromNullishOr(j.length))
     return [
       k.state,
-      unsized.has(k.length) && Option.isSome(timed) ? { ...k, length: timed.value(before, k.state) } : k
+      k.length.unsized === true && Option.isSome(timed) ? { ...k, length: timed.value(before, k.state) } : k
     ] as const
   })[1]
 

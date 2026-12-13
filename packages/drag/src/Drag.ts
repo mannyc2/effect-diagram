@@ -58,7 +58,7 @@
  * @since 1.0.0
  */
 import type * as Part from "@effect-diagram/doc/Part"
-import type * as Motion from "@effect-diagram/motion/Motion"
+import type * as Transition from "@effect-diagram/morph/Transition"
 import type * as Script from "@effect-diagram/motion/Script"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -146,7 +146,7 @@ export const closest = <M>(
  * A blend of states weighted by inverse distance to the power `sharpness` (2). On a target with a join of its own
  * (`Target.blend`: a character, DESIGN-3 §10) the states' models are mixed by it and that model drawn, so a face half
  * way between two faces is a face, and a drop lands on the blend, a state like any other. On a plain diagram the
- * states' marks are mixed (`Motion.mixMarks`) and a drop lands on the heaviest.
+ * states' marks are mixed (`Morph.blend`) and a drop lands on the heaviest.
  */
 export const between = <M>(
   specs: ReadonlyArray<Spec<M>>,
@@ -205,23 +205,23 @@ export const withChaining = <M>(self: Spec<M>): Spec<M> => Nodes.make({ _tag: "C
 const transition = (which: "drop" | "branch") =>
   dual(
     2,
-    <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M> =>
+    <M>(self: Spec<M>, options: Transition.TransitionOptions): Spec<M> =>
       Nodes.make({ _tag: "Transition", node: node(self), which, options })
   )
 
 /**
- * How the drop and a change of state play (`Motion.between`'s options); the states are unchanged. A character, whose
+ * How the drop and a change of state play (`Transition.between`'s options); the states are unchanged. A character, whose
  * target plays a change as its move (`Target.move`), takes none of them into the move: its lengths and joins are its
  * manner's. They still play its reduced form, a cut or a cross-fade, and a change with nothing to move, such as a drop
  * on the state shown, its part brought home from the pointer.
  */
 export const withDropTransition: {
-  (options: Motion.TransitionOptions): <M>(self: Spec<M>) => Spec<M>
-  <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M>
+  (options: Transition.TransitionOptions): <M>(self: Spec<M>) => Spec<M>
+  <M>(self: Spec<M>, options: Transition.TransitionOptions): Spec<M>
 } = /*#__PURE__*/ transition("drop")
 export const withBranchTransition: {
-  (options: Motion.TransitionOptions): <M>(self: Spec<M>) => Spec<M>
-  <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M>
+  (options: Transition.TransitionOptions): <M>(self: Spec<M>) => Spec<M>
+  <M>(self: Spec<M>, options: Transition.TransitionOptions): Spec<M>
 } = /*#__PURE__*/ transition("branch")
 
 /**
@@ -243,7 +243,7 @@ export const reach = <M>(spec: Spec<M>): ReadonlyArray<Choice> => Nodes.reach(no
  */
 export const transitions = <M>(
   spec: Spec<M>
-): { readonly drop?: Motion.TransitionOptions; readonly branch?: Motion.TransitionOptions } =>
+): { readonly drop?: Transition.TransitionOptions; readonly branch?: Transition.TransitionOptions } =>
   Nodes.transitions(node(spec))
 
 /**

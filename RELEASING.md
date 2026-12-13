@@ -42,6 +42,9 @@ the `@effect-diagram/*` packages (the library was one package until then). `effe
 A version published by hand carries no provenance (npm signs it only from a CI run), so the hand publish is
 `bun publish`, which asks for none; the workflow's publishes after it are signed.
 
+`@effect-diagram/morph` is new after 0.1.0-beta.2 (curves, springs, blends and transitions were motion's until then), so it
+is the 18th name and the one a release must publish by hand first, as above, and then trust (step 1 below).
+
 npm points `latest` at a name's first version, so `latest` stays on `0.1.0-beta.1` until a plain `x.y.z` release, and
 `beta` moves with each prerelease.
 
@@ -60,7 +63,7 @@ Then, once, in npm's and GitHub's settings:
    | Environment name     | `npm`            |
    | Allowed actions      | `npm publish`    |
 
-   Or all 17 from a terminal, from the repository's root. `npm trust` needs npm 11.15.0 or later for
+   Or all 18 from a terminal, from the repository's root. `npm trust` needs npm 11.15.0 or later for
    `--allow-publish`, so this runs npm 11 through `bunx`, whatever npm is installed. Without `--allow-publish` a
    trust made after 2026-09-03 allows only `npm stage publish`, and the workflow's `npm publish` fails. npm asks for
    2FA only when it runs in a terminal (from a script or a pipe it fails with `EOTP`), and after the first approval

@@ -9,6 +9,9 @@
  *   scene; a layout of one's own comes back only by its registered `(key, version)`, never as code in the JSON.
  * - `drawSeparatesDefectLaw`: a drawing that throws makes `Diagram.draw` die, a draw past its units fails with a
  *   typed `DrawError`, and `drawTotal` turns either into a scene that says so.
+ * - `smallEditSmallMoveLaw`: adding or removing one node moves the others by a normalized mean displacement of at
+ *   most the kit's `k` (bench/budgets.json `kits.k`), drawn from the last drawing; and a model drawn again from its
+ *   own drawing doesn't move.
  *
  * The fold reads the node kinds a diagram's visual holds today: scene leaves (`Visual.fromScene`, each run of a
  * drawing's marks for one part), the canvas they sit on, the backdrop under it (the drawing emptied of marks), nothing
@@ -20,6 +23,7 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Patch from "@effect-diagram/doc/Patch"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Script from "@effect-diagram/motion/Script"
 import * as Look from "@effect-diagram/scene/Look"
@@ -32,6 +36,7 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -359,4 +364,111 @@ export const drawSeparatesDefectLaw = <M, E>(
         Exit.isSuccess(over) || Array.some(overTotal.problems, (p) => p.code === "too-large")
       ]
     ])
+  })
+
+// ── 5. Small edits ──────────────────────────────────────────────────────────
+
+/** A model and the same model with one node part added or removed, the part's key named. */
+export interface Edit<M> {
+  readonly name: "added" | "removed"
+  readonly part: string
+  readonly model: M
+}
+
+/**
+ * The one-node edits of a model, by its diagram's catalog: the last element of the first top-level node collection
+ * with two or more removed (with every edge whose ends name it), and a copy of it added under a fresh id. None when
+ * the model has no such collection (a tree written nested).
+ */
+export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): ReadonlyArray<Edit<M>> => {
+  if (!isRecord(model)) return []
+  const nodes = Array.findFirst(diagram.catalog.collections, (c) => {
+    const list = model[c.key]
+    return c.role === "node" && Array.isArray(list) && list.length >= 2 && Predicate.isString(c.id) && c.id !== ""
+  })
+  if (Option.isNone(nodes)) return []
+  const { id, key } = nodes.value
+  const list: ReadonlyArray<unknown> = Array.isArray(model[key]) ? model[key] : []
+  const last = list[list.length - 1]
+  if (!isRecord(last) || !Predicate.isString(last[id])) return []
+  const gone = last[id]
+  const fresh = `${gone}-added`
+  const ends = Array.filter(diagram.collections, (k) => k.ends !== undefined && k.key !== key)
+  const without: Record<string, unknown> = { ...model, [key]: Array.dropRight(list, 1) }
+  for (const k of ends) {
+    const edges = model[k.key]
+    const [from, to] = k.ends ?? ["", ""]
+    if (Array.isArray(edges)) {
+      without[k.key] = Array.filter(edges, (e) => !isRecord(e) || (e[from] !== gone && e[to] !== gone))
+    }
+  }
+  const copy = { ...last, [id]: fresh, ...(Predicate.isString(last["label"]) ? { label: `${last["label"]}+` } : {}) }
+  return [
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the model with one element of a list dropped is a model of the same type
+    { name: "removed", part: `${key}/${gone}`, model: without as M },
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above, with one element copied in
+    { name: "added", part: `${key}/${fresh}`, model: { ...model, [key]: [...list, copy] } as M }
+  ]
+}
+
+/** Each node part's centre in a scene, by key: the middle of the box round its node marks. */
+const centres = (scene: Scene.Scene): ReadonlyMap<string, Scene.Point> => {
+  const byPart = new Map<string, Array<Scene.Mark>>()
+  for (const m of scene.marks) {
+    if (m.role !== "node" || m.part === undefined) continue
+    const marks = byPart.get(m.part) ?? []
+    marks.push(m)
+    byPart.set(m.part, marks)
+  }
+  const out = new Map<string, Scene.Point>()
+  for (const [part, marks] of byPart) {
+    const b = Scene.bounds(marks)
+    out.set(part, { x: b.x + b.width / 2, y: b.y + b.height / 2 })
+  }
+  return out
+}
+
+/**
+ * How far one edit moves the node parts it leaves alone: the mean distance their centres move, over the first
+ * drawing's diagonal. The edited model is drawn from the first drawing (`previous`), as a story step is.
+ */
+export const displacement = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  model: M,
+  edit: Edit<M>
+): Effect.Effect<number, never, Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const before = (yield* Diagram.drawTotal(diagram, model)).scene
+    const after = (yield* Diagram.drawTotal(diagram, edit.model, { previous: before })).scene
+    const [was, now] = [centres(before), centres(after)]
+    const moved = Array.filterMap(Array.fromIterable(was), ([part, p]) => {
+      const q = now.get(part)
+      return part === edit.part || q === undefined ? Result.failVoid : Result.succeed(Math.hypot(q.x - p.x, q.y - p.y))
+    })
+    const diagonal = Math.hypot(before.width, before.height)
+    return moved.length === 0 || diagonal === 0 ? 0 : Number.sumAll(moved) / moved.length / diagonal
+  })
+
+/**
+ * Adding or removing one node moves the nodes left alone by a normalized mean displacement (`displacement`) of at
+ * most `k`, the kit's bound; and the model drawn again from its own drawing doesn't move at all (`nearStill`'s
+ * fixpoint). A model with no one-node edit (`nodeEdits` finds none) holds it trivially.
+ */
+export const smallEditSmallMoveLaw = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  model: M,
+  k: number
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const law = "smallEditSmallMove"
+    const { scene } = yield* Diagram.drawTotal(diagram, model)
+    const again = (yield* Diagram.drawTotal(diagram, model, { previous: scene })).scene
+    const checks: Array<readonly [string, boolean]> = [
+      ["the model drawn again from its own drawing is the same drawing", Patch.same(again, scene)]
+    ]
+    for (const edit of nodeEdits(diagram, model)) {
+      const d = yield* displacement(diagram, model, edit)
+      checks.push([`with ${edit.part} ${edit.name}, the other nodes moved ${d.toFixed(3)} > k = ${k}`, d <= k])
+    }
+    return first(law, checks)
   })

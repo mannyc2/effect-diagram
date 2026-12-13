@@ -762,6 +762,87 @@
       "venn": 0,
       "wardley": 0,
       "xychart": 0
+    },
+    "families": {
+      "graph": [
+        "agentflow",
+        "architecture",
+        "block",
+        "c4",
+        "class",
+        "er",
+        "flowchart",
+        "requirement",
+        "state",
+        "usecase",
+        "mindmap",
+        "ishikawa",
+        "treeView"
+      ],
+      "order": [
+        "eventmodeling",
+        "gantt",
+        "gitGraph",
+        "journey",
+        "kanban",
+        "sequence",
+        "timeline"
+      ],
+      "chart": [
+        "pie",
+        "quadrantChart",
+        "radar",
+        "sankey",
+        "venn",
+        "xychart"
+      ],
+      "tree": [
+        "treemap"
+      ],
+      "draw": [
+        "cynefin",
+        "info",
+        "packet",
+        "railroad",
+        "swimlane",
+        "wardley"
+      ]
+    },
+    "k": {
+      "graph": 0.45,
+      "order": 0.3,
+      "chart": 0.35,
+      "tree": 0.18,
+      "draw": 0.05
+    },
+    "kMeasured": {
+      "note": "Each type's guide example, one node removed and one added (DiagramLaws.nodeEdits), drawn from the first drawing; the largest per kit, before the headroom k adds (2026-12-13, b268621a + kits-a). Types with no top-level node list in their example (cynefin, gantt, gitGraph, info, journey, kanban, pie, quadrantChart, radar, railroad, requirement, timeline, xychart) have no edit yet.",
+      "graph": {
+        "c4": 0.4221,
+        "architecture": 0.3523,
+        "usecase": 0.1938,
+        "mindmap": 0.1419,
+        "ishikawa": 0.121,
+        "class": 0.1115,
+        "agentflow": 0.0806,
+        "state": 0.0518
+      },
+      "order": {
+        "eventmodeling": 0.2846,
+        "sequence": 0.0216
+      },
+      "chart": {
+        "venn": 0.3204,
+        "sankey": 0.0152
+      },
+      "tree": {
+        "treemap": 0.1702
+      },
+      "draw": {
+        "packet": 0,
+        "swimlane": 0,
+        "wardley": 0
+      }
     }
   }
 }

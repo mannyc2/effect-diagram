@@ -10,9 +10,10 @@
  * - `drawSeparatesDefectLaw`: a drawing that throws makes `Diagram.draw` die, a draw past its units fails with a
  *   typed `DrawError`, and `drawTotal` turns either into a scene that says so.
  *
- * The fold reads the node kinds a diagram's visual holds today: a scene leaf (`Visual.fromScene`, how every type's
- * drawing enters a visual), nothing (`Visual.empty`), and a layout of one's own by its registered key; any other
- * kind is refused by name, never dropped.
+ * The fold reads the node kinds a diagram's visual holds today: scene leaves (`Visual.fromScene`, each run of a
+ * drawing's marks for one part), the canvas they sit on, the backdrop under it (the drawing emptied of marks), nothing
+ * (`Visual.empty`), and a layout of one's own by its registered key, each with the names bound to it and the point it
+ * is placed at; any other kind is refused by name, never dropped.
  *
  * @stability unstable
  * @since 1.0.0
@@ -175,10 +176,51 @@ export const fold = (visual: Visual.Visual): string => Result.getOrElse(writeJso
 
 const isRecord = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
 
-const node = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> => {
+const isPoint = (u: unknown): u is Scene.Point =>
+  isRecord(u) && typeof u["x"] === "number" && typeof u["y"] === "number" && Record.size(u) === 2
+
+/** A node read back with the fields every kind may carry: the names bound to it and where it is placed. */
+const node = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> =>
+  Result.flatMap(kind(u, registry), (visual) => {
+    if (!isRecord(u)) return Result.succeed(visual)
+    const [names, at] = [u["names"], u["at"]]
+    if (at !== undefined && !isPoint(at)) return Result.fail("a node is placed at an anchor, which does not fold")
+    const bound = Array.isArray(names)
+      ? Array.reduce(Array.filter(names, Predicate.isString), visual, (v, name) => Visual.bind(v, Visual.ref(name)))
+      : visual
+    return Result.succeed(at === undefined ? bound : Visual.place(bound, at))
+  })
+
+const kids = (u: unknown, registry: Registry): Result.Result<ReadonlyArray<Visual.Visual>, string> => {
+  if (!Array.isArray(u)) return Result.fail("a container has no children")
+  return Result.all(Array.map(u, (k) => node(k, registry)))
+}
+
+const kind = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> => {
   if (!isRecord(u)) return Result.fail("a node is no object")
   const tag = u["_tag"]
   if (tag === "Empty") return Result.succeed(Visual.empty)
+  if (tag === "Canvas") {
+    const options = isRecord(u["options"]) ? u["options"] : {}
+    const [width, height, solver] = [options["width"], options["height"], options["solver"]]
+    return Result.map(kids(u["children"], registry), (children) =>
+      Visual.canvas(children, {
+        ...(typeof width === "number" ? { width } : {}),
+        ...(typeof height === "number" ? { height } : {}),
+        ...(typeof solver === "string" ? { solver } : {})
+      }))
+  }
+  if (tag === "Backdrop") {
+    const back = u["backdrop"]
+    if (!isRecord(back) || back["_tag"] !== "FromScene" || back["id"] !== undefined) {
+      return Result.fail("a backdrop other than a scene leaf does not fold yet")
+    }
+    return Result.flatMap(node(u["child"], registry), (child) =>
+      Result.mapBoth(readScene(back["scene"]), {
+        onFailure: (e) => `a backdrop's scene does not read: ${e.message}`,
+        onSuccess: (scene) => Visual.withBackdrop(child, Visual.fromScene(scene))
+      }))
+  }
   if (tag === "FromScene") {
     const id = u["id"]
     return Result.mapBoth(readScene(u["scene"]), {

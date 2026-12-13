@@ -72,6 +72,7 @@ import {
 } from "./internal/run/diagramTypes.ts"
 import { measureFor, totalWith } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
+import * as Parts from "./internal/run/parts.ts"
 import * as Pipeline from "./internal/run/pipeline.ts"
 
 export { thesis } from "./internal/run/actor.ts"
@@ -587,7 +588,9 @@ const toVisualWith = <M>(
   const drawn = fitted === undefined
     ? Pipeline.failed(self.name, model, width, "too-large", units)
     : Pipeline.finish(self, model, p, fitted)
-  return Visual.fromScene(drawn.scene)
+  const { scene } = drawn
+  const solved = Array.some([...self.engines, ...engines], (e) => e.name === scene.engine)
+  return Parts.partsOf(scene, solved ? scene.engine : undefined)
 }
 
 /**
@@ -595,7 +598,9 @@ const toVisualWith = <M>(
  * `draw` draws with the same look, measure and engines, so a diagram composes with any visual. It reads `env`'s
  * look, measure (a `Text.TextMetrics` prepared for the look's font), plain engines, width and last scene; an engine
  * that waits is left out, as `responsive` leaves it, and past the default units the visual draws nothing and says
- * `too-large`. A kit's drawing enters as one scene leaf (`Visual.fromScene`), which compiles back to itself.
+ * `too-large`. The drawing comes taken apart by part: each run of marks drawing one model part a scene leaf bound to
+ * the part's key (`Visual.ref("nodes/a")` reaches it), placed on a canvas over the drawing emptied of marks, the canvas
+ * naming the layout engine that placed them when one did; it compiles back to the drawing exactly.
  */
 export const toVisual: {
   <M>(

@@ -136,15 +136,22 @@ const leafOut = (
   const bulk = l.leaf._tag === "Marks"
   for (const m of leafMarks(l, l.leaf, box, out.look)) {
     const painted = paint === undefined ? m.paint : { ...m.paint, ...paint }
+    const drawn = withOpacity(painted, bulk ? undefined : opacity)
     out.marks.push(Object.assign({}, m, {
       ...(group === undefined || m.group !== undefined ? {} : { group }),
       ...(pose === undefined || bulk ? {} : { pose }),
-      paint: withOpacity(painted, bulk ? undefined : opacity)
+      // A mark with no paint keeps none: an absent field stays absent, so a scene leaf's marks come out as they went in.
+      ...(drawn === undefined && !("paint" in m) ? {} : { paint: drawn })
     }))
   }
 }
 
-/** Whether a node draws as a group of its own (it holds others and has an id, a pose or an opacity), and the group. */
+/**
+ * Whether a node draws as a group of its own (it holds others and has an id, a pose or an opacity), and the group. A
+ * scene leaf known only by a bound name, still, draws its marks as they are, its own groups kept: the name reaches it
+ * (refs, connectors, a live pose by name), it doesn't wrap it, so a drawing taken apart into named parts compiles back
+ * to itself.
+ */
 const groupOf = (
   l: Laid,
   group: string | undefined,
@@ -153,7 +160,8 @@ const groupOf = (
   out: Out
 ): boolean => {
   const holds = l.leaf._tag === "None" || l.leaf._tag === "Marks"
-  if (!holds || (l.ownId === undefined && pose === undefined && opacity === undefined)) return false
+  const ownId = l.node._tag === "FromScene" && l.node.id === undefined ? undefined : l.ownId
+  if (!holds || (ownId === undefined && pose === undefined && opacity === undefined)) return false
   out.groups.push({
     id: l.id,
     ...(group === undefined ? {} : { parent: group }),
@@ -186,6 +194,10 @@ const visit = (
   const own = pose === undefined ? matrix : times(matrix ?? ID, poseMatrix(pose, box))
   if (own !== undefined) out.live.matrices.set(l, own)
   const grouped = groupOf(l, group, pose, opacity, out)
+  // A scene leaf drawn as no group of its own still brings its groups, hung from the group it sits in.
+  if (!grouped && l.leaf._tag === "Marks") {
+    for (const g of l.leaf.groups) out.groups.push(g.parent === undefined && group !== undefined ? { ...g, parent: group } : g)
+  }
   const inner = grouped ? l.id : group
   if (l.leaf._tag !== "None") leafOut(l, o, box, inner, grouped ? undefined : pose, grouped ? undefined : opacity, out)
   for (const c of l.children) visit(c, x + c.x, y + c.y, inner, own, o, out)
@@ -211,6 +223,27 @@ const wholeScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined =>
   return still && placed ? scene : undefined
 }
 
+/**
+ * The scene a visual drawn over a whole scene keeps (`withBackdrop(v, fromScene(s))` at the root): `s`, where nothing
+ * moves it, names it anew or draws over the drawing as a whole (as `wholeScene` asks), laid at its own size. Its fields
+ * stay (type, fit, engine, layout, palette, points, groups, defs, camera) and the marks are whatever the visual draws,
+ * `s`'s own first: so a diagram's drawing taken apart into a visual of its parts, over its emptied scene, compiles
+ * back to that drawing.
+ */
+const underScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined => {
+  const { node } = p.root
+  if (node._tag !== "Backdrop" || node.id !== undefined || node.pose !== undefined || node.opacity !== undefined) {
+    return undefined
+  }
+  const back = node.backdrop
+  if (back._tag !== "FromScene" || back.prefix !== undefined || back.id !== undefined) return undefined
+  const { scene } = back
+  const still = back.pose === undefined && back.opacity === undefined && o.poses === undefined &&
+    o.opacities === undefined && o.paints === undefined && o.camera === undefined
+  const placed = p.root.x === 0 && p.root.y === 0 && p.width === scene.width && p.height === scene.height
+  return still && placed ? scene : undefined
+}
+
 /** The scene a prepared visual draws, with the live overrides. */
 export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
   const whole = wholeScene(p, o)
@@ -218,6 +251,11 @@ export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
   const out: Out = { marks: [], groups: [], links: [], look: p.look, live: { boxes: new Map(), matrices: new Map() } }
   visit(p.root, p.root.x, p.root.y, undefined, undefined, o, out)
   for (const d of out.links) drawLink(d, p.look, o, out, visitAt)
+  const under = underScene(p, o)
+  if (under !== undefined) {
+    const groups = [...(under.groups ?? []), ...out.groups]
+    return { ...under, marks: out.marks, ...(groups.length === 0 ? {} : { groups }) }
+  }
   const scene: Scene.Scene = {
     ...Plain.empty(p.width, p.height),
     type: "visual",

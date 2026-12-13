@@ -24,12 +24,37 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 
-/** The repository's root, the packages under it, and the examples (diagram types built on the public API alone). */
+/**
+ * The repository's root, the packages under it, the apps (the deployables and hosts: the command on Bun, the docs)
+ * and the examples (diagram types built on the public API alone).
+ */
 const places = Effect.gen(function*() {
   const path = yield* Path.Path
   const root = path.resolve(import.meta.dirname, "../../../..")
-  return { root, packages: path.join(root, "packages"), examples: path.join(root, "examples") }
+  return {
+    root,
+    packages: path.join(root, "packages"),
+    apps: path.join(root, "apps"),
+    examples: path.join(root, "examples")
+  }
 })
+
+/**
+ * The folders directly under one, by path, sorted, and none when it is missing. A stray file there (macOS's
+ * `.DS_Store`) is not a folder, so it is never read as a package.
+ */
+const foldersIn = (
+  dir: string
+): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    if (!(yield* fs.exists(dir))) return Array.empty<string>()
+    const names = Array.map(
+      Array.filter(yield* fs.readDirectoryEntries(dir), (e) => e.type === "Directory"),
+      (e) => e.name
+    )
+    return Array.map(Array.sort(names, String.Order), (name) => path.join(dir, name))
+  })
 
 /** The umbrella's folder and name: it re-exports every group's entries at the paths of the one-package layout. */
 const UMBRELLA = "effect-diagram"
@@ -214,6 +239,7 @@ const isBuiltin = (specifier: string): boolean =>
 const Manifest = Schema.fromJsonString(
   Schema.Struct({
     name: Schema.String,
+    private: Schema.optional(Schema.Boolean),
     dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
     peerDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String))
   })
@@ -338,22 +364,16 @@ describe("the layers (docs/layout.md)", () => {
     it.effect("declares in each package.json the packages its code imports, and depends on none it doesn't", () =>
       Effect.gen(function*() {
         const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-        const { examples, packages } = yield* places
-        // Each package, then each example: a private package, held to the same manifest.
-        const inside = (folder: string) =>
-          Effect.flatMap(fs.exists(folder), (has) =>
-            has
-              ? Effect.map(
-                fs.readDirectory(folder),
-                (names) => Array.map(Array.sort(names, String.Order), (name) => path.join(folder, name))
-              )
-              : Effect.succeed(Array.empty<string>()))
-        const dirs = [...(yield* inside(packages)), ...(yield* inside(examples))]
+        const { apps, examples, packages } = yield* places
+        // Each package, then each published app (apps/cli, the command's host; the docs app ships nothing), then each
+        // example: a private package, held to the same manifest.
+        const dirs = [...(yield* foldersIn(packages)), ...(yield* foldersIn(apps)), ...(yield* foldersIn(examples))]
         const bad = yield* Effect.forEach(dirs, (dir) =>
           Effect.gen(function*() {
             const file = path.join(dir, "package.json")
             if (!(yield* fs.exists(file))) return Array.empty<string>()
             const manifest = yield* decodeManifest(yield* fs.readFileString(file))
+            if (manifest.private === true && path.dirname(dir) === apps) return Array.empty<string>()
             // The code a package ships: its src/, and the bin of the command's package.
             const shipped = Array.flatten(
               yield* Effect.forEach(["src", "bin"], (sub) => walk(path.join(dir, sub)), { concurrency: 1 })

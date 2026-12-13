@@ -25,7 +25,7 @@ export default Example.make({
   source: {
     from: "own",
     cite:
-      "packages/effect-diagram/package.json (peerDependencies, peerDependenciesMeta); packages/effect-diagram-cli/package.json (dependencies) and bin/effect-diagram.ts",
+      "packages/effect-diagram/package.json (peerDependencies, peerDependenciesMeta); apps/cli/package.json (dependencies) and bin/effect-diagram.ts",
     command: "bun apps/docs/scripts/facts.ts",
     at: value.at
   },

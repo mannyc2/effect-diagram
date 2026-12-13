@@ -6,6 +6,10 @@
  * Of the command's optional capabilities (`Cli.capabilities`, which `effect-diagram doctor` says), it promises `png`:
  * the rasterizer, which reads `@resvg/resvg-wasm`, an optional peer dependency, on the first PNG. It holds no assets and
  * no faces beyond the default face, which a config file adds, and finds ffmpeg where PATH has it.
+ *
+ * The host's own knobs (`knobs`) are read through `effect/Config` from the `ConfigProvider` in context, the environment
+ * by default, and never from `process.env`: the library under `packages/` reads no environment at all, and a flag or a
+ * file sets every option of the command itself.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Cli from "@effect-diagram/cli/Cli"
@@ -15,10 +19,15 @@ import * as Types from "@effect-diagram/types/Types"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Config from "effect/Config"
+import * as Console from "effect/Console"
+import * as DevTools from "effect/devtools/DevTools"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
+import type * as LogLevel from "effect/LogLevel"
 import * as Option from "effect/Option"
+import * as References from "effect/References"
 import * as Runtime from "effect/Runtime"
 import * as String from "effect/String"
 
@@ -64,3 +73,56 @@ export const devtools = (argv: ReadonlyArray<string>): {
   const url = Option.map(String.indexOf(flag, "="), (eq) => String.slice(flag, eq + 1))
   return { args: Array.remove(argv, at.value), devtools: Option.some(Option.getOrUndefined(url)) }
 }
+
+/** The host's knobs, as `knobs` reads them: each none when unset. */
+export interface Knobs {
+  /** `EFFECT_DIAGRAM_DEVTOOLS`: send traces to Effect DevTools at this URL (`--devtools[=url]` wins over it). */
+  readonly devtools: Option.Option<string>
+  /** `EFFECT_DIAGRAM_LOG_LEVEL`: the least level logged on stderr (`Info`, Effect's default, unless set). */
+  readonly logLevel: Option.Option<LogLevel.LogLevel>
+}
+
+/**
+ * The host's knobs, read through `effect/Config` from the `ConfigProvider` in context (the environment, by default).
+ * A knob that is set but malformed (a log level Effect doesn't know) fails with a `Config.ConfigError`.
+ */
+export const knobs: Config.Config<Knobs> = /*#__PURE__*/ Config.all({
+  devtools: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("EFFECT_DIAGRAM_DEVTOOLS")),
+  logLevel: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.LogLevel("EFFECT_DIAGRAM_LOG_LEVEL"))
+})
+
+/**
+ * Where DevTools listens, if anywhere: the `--devtools[=url]` flag first (`undefined`, the default URL), then
+ * `EFFECT_DIAGRAM_DEVTOOLS`.
+ */
+export const devtoolsUrl = (flag: Option.Option<string | undefined>, read: Knobs): Option.Option<string | undefined> =>
+  Option.orElse(flag, () => read.devtools)
+
+/**
+ * What the bin runs on: `layer`, with DevTools when the flag or `EFFECT_DIAGRAM_DEVTOOLS` asks for it, and logs from
+ * the level `EFFECT_DIAGRAM_LOG_LEVEL` sets. The knobs are read once, as the layer builds (`Layer.unwrap`); a malformed
+ * one is said on stderr, in one line, and fails the layer.
+ */
+export const layerWith = (
+  flag: Option.Option<string | undefined>
+): Layer.Layer<
+  Cli.CliRequirements | Png.Rasterizer | BunServices.BunServices,
+  Png.PngError | Config.ConfigError
+> =>
+  Layer.unwrap(
+    Effect.map(
+      Effect.tapError(knobs, (error) =>
+        Console.error(`effect-diagram: ${String.replace(error.message, /\s*\n\s*/g, " ")}`)),
+      (read) => {
+        const traced = Option.match(devtoolsUrl(flag, read), {
+          onNone: () =>
+            layer,
+          onSome: (url) => Layer.merge(layer, DevTools.layer(url))
+        })
+        return Option.match(read.logLevel, {
+          onNone: () => traced,
+          onSome: (level) => Layer.merge(traced, Layer.succeed(References.MinimumLogLevel, level))
+        })
+      }
+    )
+  )

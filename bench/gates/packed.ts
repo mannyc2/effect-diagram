@@ -5,9 +5,9 @@
  *
  * 1. Every package built once, in dependency order (bench/build.ts), and packed by `bun pm pack`, each into a folder
  *    of its own, since two names can give one file name (`@effect-diagram/cli` and `effect-diagram-cli` both pack to
- *    `effect-diagram-cli-<version>.tgz`); or the `--tarball`s given, each known by the package.json inside it. Each
- *    tarball's file list is held to packages/<folder>/etc/files.txt (`--local` rewrites the list after an intended
- *    change).
+ *    `effect-diagram-cli-<version>.tgz`, from packages/cli and apps/cli); or the `--tarball`s given, each known by the
+ *    package.json inside it. Each tarball's file list is held to its folder's etc/files.txt (`--local` rewrites the
+ *    list after an intended change).
  * 2. A scratch consumer installs the tarball with Effect at the dev version, and the tarballs of the workspace's
  *    packages it depends on, all the way down (as a release publishes them together), and bun imports every entry;
  *    the bin runs there with nothing else installed (a bare `bunx`), and a PNG names the optional peer it needs.
@@ -88,7 +88,7 @@ const scratch = (prefix: string, keep: boolean) =>
     )
   })
 
-/** 1. The tarball's file list, against packages/<folder>/etc/files.txt (rewritten with --local). */
+/** 1. The tarball's file list, against the package folder's etc/files.txt (rewritten with --local). */
 const fileList = Effect.fnUntraced(function*(pkg: Package, tgz: string, work: string, local: boolean, found: Found) {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const listed = Array.sort(
@@ -353,7 +353,8 @@ const tarballsOf = Effect.fnUntraced(function*(
     return tarballs
   }
   for (const pkg of published) {
-    const destination = path.join(packs, path.basename(pkg.dir))
+    // A folder per package, named by its folder from the root (packages-cli, apps-cli): both clis are "cli" by name.
+    const destination = path.join(packs, String.replace(path.relative(ROOT, pkg.dir), /[\\/]/g, "-"))
     yield* fs.makeDirectory(destination, { recursive: true })
     const packed = yield* run(
       [process.execPath, "pm", "pack", "--ignore-scripts", "--destination", destination, "--quiet"],

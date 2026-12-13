@@ -27,6 +27,24 @@
         "vitest": "5.1.2",
       },
     },
+    "apps/cli": {
+      "name": "effect-diagram-cli",
+      "version": "0.1.0-beta.2",
+      "bin": {
+        "effect-diagram": "./bin/effect-diagram.ts",
+      },
+      "dependencies": {
+        "@effect-diagram/agent": "workspace:*",
+        "@effect-diagram/cli": "workspace:*",
+        "@effect-diagram/render": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
+        "@effect-diagram/types": "workspace:*",
+        "@effect/platform-bun": "~4.2.0",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
     "apps/docs": {
       "name": "effect-diagram-docs",
       "dependencies": {
@@ -151,24 +169,6 @@
         "@effect-diagram/testing": "workspace:*",
         "@effect-diagram/text": "workspace:*",
         "@effect-diagram/types": "workspace:*",
-      },
-      "peerDependencies": {
-        "effect": "~4.2.0",
-      },
-    },
-    "packages/effect-diagram-cli": {
-      "name": "effect-diagram-cli",
-      "version": "0.1.0-beta.2",
-      "bin": {
-        "effect-diagram": "./bin/effect-diagram.ts",
-      },
-      "dependencies": {
-        "@effect-diagram/agent": "workspace:*",
-        "@effect-diagram/cli": "workspace:*",
-        "@effect-diagram/render": "workspace:*",
-        "@effect-diagram/text": "workspace:*",
-        "@effect-diagram/types": "workspace:*",
-        "@effect/platform-bun": "~4.2.0",
       },
       "peerDependencies": {
         "effect": "~4.2.0",
@@ -624,7 +624,7 @@
 
     "effect-diagram": ["effect-diagram@workspace:packages/effect-diagram"],
 
-    "effect-diagram-cli": ["effect-diagram-cli@workspace:packages/effect-diagram-cli"],
+    "effect-diagram-cli": ["effect-diagram-cli@workspace:apps/cli"],
 
     "effect-diagram-docs": ["effect-diagram-docs@workspace:apps/docs"],
 

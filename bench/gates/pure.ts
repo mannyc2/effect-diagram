@@ -12,7 +12,7 @@ import * as String from "effect/String"
 import { walk } from "../lib/files.ts"
 import * as Host from "../lib/host.ts"
 import { findings } from "../lib/pure.ts"
-import { finish, packages, ROOT } from "../lib/workspace.ts"
+import { finish, folders, packages, ROOT } from "../lib/workspace.ts"
 
 const isModule = (name: string): boolean => /\.(ts|tsx|mts)$/.test(name) && !String.endsWith(name, ".d.ts")
 
@@ -20,7 +20,7 @@ Host.main(Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   // The examples are not published, but a page bundles them as it bundles the library (examples/parcel).
   const examples = path.join(ROOT, "examples")
-  const shown = (yield* fs.exists(examples)) ? yield* fs.readDirectory(examples) : []
+  const shown = yield* folders(examples)
   const dirs = [
     ...Array.map(yield* packages(), (pkg) => path.join(pkg.dir, "src")),
     ...Array.map(shown, (name) => path.join(examples, name, "src"))

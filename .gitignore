@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# macOS's folder metadata: never committed, and never read as a package, an app or an example (bench/lib/workspace.ts).
+.DS_Store
 *.tgz
 # Machine paths for the gates and the yardstick (the pinned worktree, Chrome): see bench/local.example.json.
 bench/local.json

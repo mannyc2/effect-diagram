@@ -28,7 +28,7 @@ export default defineConfig({
       // The command's package: the bin itself, run on Bun.
       {
         extends: true,
-        test: { name: "cli", include: ["packages/effect-diagram-cli/test/**/*.test.ts"], exclude: skip }
+        test: { name: "cli", include: ["apps/cli/test/**/*.test.ts"], exclude: skip }
       },
       {
         extends: true,

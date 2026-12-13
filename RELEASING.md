@@ -1,10 +1,10 @@
 # Releasing
 
-Every package under `packages/` is released together, at one version, by `.github/workflows/publish.yml`: the
-library's groups (`packages/<group>`, published as `@effect-diagram/<group>`, one per group of docs/layout.md),
-`effect-diagram` (`packages/effect-diagram`, the umbrella that re-exports them at the paths it always had) and
-`effect-diagram-cli` (`packages/effect-diagram-cli`, the command on Bun). Each pins the packages of the workspace it
-depends on at its own version. The workflow runs on a `v<version>` tag that is on `main`. It runs `bun run ready`,
+Every package under `packages/`, and the command under `apps/cli`, is released together, at one version, by
+`.github/workflows/publish.yml`: the library's groups (`packages/<group>`, published as `@effect-diagram/<group>`, one
+per group of docs/layout.md), `effect-diagram` (`packages/effect-diagram`, the umbrella that re-exports them at the
+paths it always had) and `effect-diagram-cli` (`apps/cli`, the command on Bun). Each pins the packages of the workspace
+it depends on at its own version. The workflow runs on a `v<version>` tag that is on `main`. It runs `bun run ready`,
 builds every package, packs each with `bun pm pack`, checks the archives in a clean project
 (`bun bench/gates/packed.ts --tarball <archive>`, once per package), and publishes the archives it checked in
 dependency order (`bun bench/release/packages.ts` lists it), through npm trusted publishing. There's no npm token,
@@ -25,10 +25,11 @@ bun bench/build.ts
 mkdir packs && bun bench/release/packages.ts > packs/order.txt
 # bun publish wants a package.json where it runs, even to publish an archive: a placeholder, never published.
 printf '{ "name": "release-packs", "private": true }\n' > packs/package.json
+# Each line's folder is from the root (packages/<group>, apps/cli), so each archive lands in packs/<that folder>.
 while read -r dir name version; do
-  mkdir -p "packs/$dir" && (cd "packages/$dir" && bun pm pack --ignore-scripts --destination "../../packs/$dir")
+  mkdir -p "packs/$dir" && (cd "$dir" && bun pm pack --ignore-scripts --destination "../../packs/$dir")
 done < packs/order.txt
-bun bench/gates/packed.ts $(for t in packs/*/*.tgz; do printf -- '--tarball %s ' "$t"; done)
+bun bench/gates/packed.ts $(for t in packs/*/*/*.tgz; do printf -- '--tarball %s ' "$t"; done)
 # The list on fd 3: bun publish reads stdin when npm's 2FA asks to open the browser, and would swallow it.
 cd packs && while read -r dir name version <&3; do
   bun publish --access public --tag beta --tolerate-republish "$dir"/*.tgz
@@ -106,9 +107,9 @@ Then, once, in npm's and GitHub's settings:
 Steps 1 and 2 prepare a release and publish nothing. Steps 3 and 4 tag and publish: the package's owner runs
 them, when they decide to.
 
-1. Set the new version in every `packages/*/package.json` (the bin's `--version` reads
-   `packages/effect-diagram-cli/package.json`'s) and in `VERSION` in `packages/types/src/types/info/draw.ts`: the info
-   diagram draws it under its title, as `effect-diagram v<version>`, and says it in words
+1. Set the new version in every `packages/*/package.json`, in `apps/cli/package.json` (the bin's `--version` reads
+   it) and in `VERSION` in `packages/types/src/types/info/draw.ts`: the info diagram draws it under its title, as
+   `effect-diagram v<version>`, and says it in words
    (`An info diagram, drawn by effect-diagram <version>.`).
    `packages/effect-diagram/test/Info.test.ts` holds the two the same. The API reports carry `VERSION`, so write them
    again and commit them with the version:

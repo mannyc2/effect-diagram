@@ -61,23 +61,52 @@ const ordered = (all: ReadonlyArray<Package>): ReadonlyArray<Package> => {
 }
 
 /**
- * The published packages, each folder under packages/ with a package.json, in dependency order (a package after those
- * it depends on, ties by folder): the groups of docs/layout.md, the umbrella that re-exports them, and the command on
- * Bun, which alone depends on a platform.
+ * The folders directly under `dir`, in name order, and none when it is missing. An entry counts only when it is a
+ * folder (a link, or an entry of unknown type, when it stats as one), so a stray file such as macOS's `.DS_Store` is
+ * never taken for a package, an app or an example.
  */
-export const packages = Effect.fn("bench/workspace/packages")(function*(root: string = ROOT) {
+export const folders = Effect.fn("bench/workspace/folders")(function*(dir: string) {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-  const folders = Array.sort(yield* fs.readDirectory(path.join(root, "packages")), String.Order)
-  const found = yield* Effect.forEach(folders, (folder) =>
+  if (!(yield* fs.exists(dir))) return Array.empty<string>()
+  const kept = yield* Effect.filter(
+    yield* fs.readDirectoryEntries(dir),
+    (entry) =>
+      entry.type === "Directory"
+        ? Effect.succeed(true)
+        : entry.type === "SymbolicLink" || entry.type === "Unknown"
+        ? Effect.map(fs.stat(path.join(dir, entry.name)), (info) => info.type === "Directory")
+        : Effect.succeed(false),
+    { concurrency: 1 }
+  )
+  return Array.sort(Array.map(kept, (entry) => entry.name), String.Order)
+})
+
+/** Each folder under `dir` with a package.json, as a package: its name, the folder's when the file names none. */
+const manifests = Effect.fnUntraced(function*(dir: string) {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const found = yield* Effect.forEach(yield* folders(dir), (folder) =>
     Effect.gen(function*() {
-      const dir = path.join(root, "packages", folder)
-      const file = path.join(dir, "package.json")
+      const at = path.join(dir, folder)
+      const file = path.join(at, "package.json")
       if (!(yield* fs.exists(file))) return Option.none<Package>()
       const json = yield* Json.read(file)
       const name = Predicate.hasProperty(json, "name") && Predicate.isString(json.name) ? json.name : folder
-      return Option.some<Package>({ name, dir, json })
+      return Option.some<Package>({ name, dir: at, json })
     }), { concurrency: 1 })
-  return ordered(Array.getSomes(found))
+  return Array.getSomes(found)
+})
+
+/**
+ * The published packages, in dependency order (a package after those it depends on, ties by folder): each folder
+ * under packages/ with a package.json (the groups of docs/layout.md and the umbrella that re-exports them, none with
+ * platform code), then each app under apps/ that is not private (apps/cli, the command on Bun, which alone depends on
+ * a platform).
+ */
+export const packages = Effect.fn("bench/workspace/packages")(function*(root: string = ROOT) {
+  const path = yield* Path.Path
+  const library = yield* manifests(path.join(root, "packages"))
+  const apps = Array.filter(yield* manifests(path.join(root, "apps")), (pkg) => pkg.json.private !== true)
+  return ordered([...library, ...apps])
 })
 
 /** The source file an export resolves to under the source condition, or none for a null or pattern export. */

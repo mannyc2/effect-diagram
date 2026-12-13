@@ -133,12 +133,12 @@ Moving from 0.1.0-beta.0: [docs/MIGRATING.md](docs/MIGRATING.md). Releasing: [RE
 
 ## Developing
 
-| Folder                        | What                                                                                          |
-| ----------------------------- | --------------------------------------------------------------------------------------------- |
-| `packages/<group>`            | the library, a package per group of docs/layout.md, published as `@effect-diagram/<group>`    |
-| `packages/effect-diagram`     | the umbrella, which re-exports the groups at the paths they always had (published)            |
-| `packages/effect-diagram-cli` | the `effect-diagram` command on Bun (published)                                               |
-| `bench`                       | the gates (`bun run ready`), the yardstick (`measure.ts`), the A/B runner and the release run |
+| Folder                    | What                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `packages/<group>`        | the library, a package per group of docs/layout.md, published as `@effect-diagram/<group>`    |
+| `packages/effect-diagram` | the umbrella, which re-exports the groups at the paths they always had (published)            |
+| `apps/cli`                | the `effect-diagram` command on Bun, published as `effect-diagram-cli`                        |
+| `bench`                   | the gates (`bun run ready`), the yardstick (`measure.ts`), the A/B runner and the release run |
 
 ```sh
 bun install --frozen-lockfile

@@ -203,12 +203,11 @@ const peersOf = Effect.fnUntraced(function*(pkg: typeof Package.Type) {
       optional: p.peerDependenciesMeta?.[name]?.optional === true
     })))
   const cli = yield* Repo.readJson(
-    "packages/effect-diagram-cli/package.json",
+    "apps/cli/package.json",
     Schema.Struct({ dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)) })
   )
   return {
-    command:
-      "the library's peerDependencies (bench/lib/library.ts), packages/effect-diagram-cli/package.json dependencies",
+    command: "the library's peerDependencies (bench/lib/library.ts), apps/cli/package.json dependencies",
     version: pkg.version,
     dependencies: Array.flatMap(
       Record.toEntries(cli.dependencies ?? {}),
@@ -339,7 +338,7 @@ const cliTimings = Effect.fnUntraced(function*(scratch: string) {
   const path = yield* Path.Path
   const text = path.join(scratch, "steps.mmd")
   yield* fs.writeFileString(text, "flowchart LR\n  write[Write the text] --> check[Check it] --> draw[Draw it]\n")
-  const bin = path.join(Repo.root, "packages/effect-diagram-cli/bin/effect-diagram.ts")
+  const bin = path.join(Repo.root, "apps/cli/bin/effect-diagram.ts")
   const png = path.join(scratch, "steps.png")
   const steps = [
     { step: "Read the help", command: "effect-diagram --help", ms: timed(scratch, bin, ["--help"]) },

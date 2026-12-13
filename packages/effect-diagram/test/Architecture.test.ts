@@ -105,25 +105,25 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       edges: [{ from: "a", fromSide: "right", to: "b", toSide: "left", arrow: "to" }],
       layout: { rules: [{ _tag: "Align", targets: ["a", "zz"], axis: "y", at: "start" }] }
     }
-    expect(refused(Diagram.check(ArchitectureDiagram)(model))).toEqual(["dangling-ref error /layout/rules/0/targets/1"])
-    const problems = Diagram.problems(ArchitectureDiagram)(model)
+    expect(refused(Diagram.check(ArchitectureDiagram, model))).toEqual(["dangling-ref error /layout/rules/0/targets/1"])
+    const problems = Diagram.problems(ArchitectureDiagram, model)
     expect(said(problems)).toEqual(["dangling-ref error /layout/rules/0/targets/1"])
     // zz is two edits from a and from b, past its reach of one: no retarget, so its fix removes the align.
     expect(problems[0]?.fix).toEqual([
       { op: "remove", path: "/layout/rules/0", description: "removes the align of zz" }
     ])
     const near = { ...model, layout: { rules: [{ ...model.layout.rules[0], targets: ["a", "bb"] }] } }
-    expect(Diagram.problems(ArchitectureDiagram)(near)[0]?.fix).toEqual([
+    expect(Diagram.problems(ArchitectureDiagram, near)[0]?.fix).toEqual([
       { op: "replace", path: "/layout/rules/0/targets/1", value: "b", description: "retargets bb to b, the nearest id" }
     ])
     // Salvage drops the name and draws the rest; a part named by id or by key says nothing.
-    const salvaged = Diagram.salvage(ArchitectureDiagram)(model)
+    const salvaged = Diagram.salvage(ArchitectureDiagram, model)
     expect(salvaged.model.layout).toEqual({ rules: [{ _tag: "Align", targets: ["a"], axis: "y", at: "start" }] })
     const named = { rules: [{ _tag: "Align" as const, targets: ["a", "services/b"], axis: "x" as const }] }
-    expect(Diagram.problems(ArchitectureDiagram)({ ...model, layout: named })).toEqual([])
+    expect(Diagram.problems(ArchitectureDiagram, { ...model, layout: named })).toEqual([])
     // With no part to retarget to, the fix removes the align.
     const alone = { services: [], edges: [], layout: { rules: [{ _tag: "Align", targets: ["x", "y"], axis: "x" }] } }
-    expect(Array.map(Diagram.problems(ArchitectureDiagram)(alone), (p) => p.fix?.[0]?.path)).toEqual([
+    expect(Array.map(Diagram.problems(ArchitectureDiagram, alone), (p) => p.fix?.[0]?.path)).toEqual([
       "/layout/rules/0",
       "/layout/rules/0"
     ])
@@ -325,7 +325,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       edges: []
     }
     const check = (targets: ReadonlyArray<string>) =>
-      Diagram.problems(ArchitectureDiagram)({
+      Diagram.problems(ArchitectureDiagram, {
         ...base,
         layout: { rules: [{ _tag: "Align", targets, axis: "x" }] }
       })[0]?.fix?.[0]

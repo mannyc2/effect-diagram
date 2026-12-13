@@ -92,10 +92,10 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
   })
 
   it("checks a hole past 0.9 and a negative value at their places", () => {
-    expect(Array.map(Diagram.problems(Pie)({ ring: 0.95, slices: [{ label: "a", value: 1 }] }), (p) => p.at)).toEqual([
+    expect(Array.map(Diagram.problems(Pie, { ring: 0.95, slices: [{ label: "a", value: 1 }] }), (p) => p.at)).toEqual([
       "/ring"
     ])
-    const twice = Diagram.problems(Pie)({
+    const twice = Diagram.problems(Pie, {
       slices: [{ label: "a", value: -1 }, { label: "b", value: 1 }, { label: "b", value: 2 }]
     })
     expect(Array.map(twice, (p) => [p.code, p.at])).toEqual([["wrong-value", "/slices/a/value"], [
@@ -250,7 +250,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       const model: Model = { slices: [{ label: "a", value: 30 }, { label: "b", value: 70 }] }
       const { scene } = yield* draw(model, 768)
       const part = { collection: "slices", id: "a" }
-      const value = Drag.generate(Pie)(model, scene, part).value
+      const value = Drag.generate(Diagram.dragTarget(Pie))(model, scene, part).value
       assertDefined(value)
       expect(Array.map(Drag.reach(value), (c) => [c.gesture, c.patch])).toEqual([
         ["value", [{ op: "replace", path: "/slices/a/value", value: 27 }]],
@@ -259,7 +259,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       // Grabbed at the middle of its box and pulled down and left, round the pie: the slice takes more of it.
       const b = box(scene, "slices/a")
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-      const session = yield* Engine.start(Diagram.draggable(Pie), model, scene, part, at)
+      const session = yield* Engine.start(Diagram.dragTarget(Pie), model, scene, part, at)
       for (let k = 1; k <= 12; k++) {
         yield* session.move({ x: at.x - 6 * k, y: at.y + 8 * k })
         yield* settle(60)
@@ -270,7 +270,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       expect(set !== undefined && "value" in set && typeof set.value === "number" && set.value > 30).toBe(true)
       // Pulled up and left, far past where the slice ends: it shrinks and stops at a value the Schema takes (0 or
       // more), where the solve would go on below 0; the drop is that value, not nothing.
-      const back = yield* Engine.start(Diagram.draggable(Pie), model, scene, part, at)
+      const back = yield* Engine.start(Diagram.dragTarget(Pie), model, scene, part, at)
       for (let k = 1; k <= 30; k++) {
         yield* back.move({ x: at.x - 8 * k, y: at.y - 8 * k })
         yield* settle(60)
@@ -282,7 +282,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       // A value near the top of the doubles keeps its states finite: no hundredths to round to there.
       const huge: Model = { slices: [{ label: "a", value: 1e307 }, { label: "b", value: 1 }] }
       const hugeScene = (yield* draw(huge, 768)).scene
-      const hugeValue = Drag.generate(Pie)(huge, hugeScene, part).value
+      const hugeValue = Drag.generate(Diagram.dragTarget(Pie))(huge, hugeScene, part).value
       assertDefined(hugeValue)
       const nudges = Drag.reach(hugeValue)
       expect(Array.flatMap(nudges, (c) => Array.map(c.patch, (o) => ("value" in o ? Number.isFinite(o.value) : false))))

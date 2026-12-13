@@ -119,7 +119,7 @@ export const pipeableAndDualParityLaw = <M, E>(
         Equal.equals(Look.widthOf(Look.standard.metrics, "edge"), Look.widthOf("edge")(Look.standard.metrics))
       ]
     ])
-  })
+  }).pipe(Effect.orDie)
 
 /**
  * A time is parsed once, and checked for what it is for: `480`, `"480 millis"`, `"0.48 seconds"` and

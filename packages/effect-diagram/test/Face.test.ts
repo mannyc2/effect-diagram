@@ -57,7 +57,7 @@ it.effect("the face has every character the guide examples and the corpus draw, 
     }
     const all: ReadonlyArray<Diagram.Any> = Array.map(types, (codec) => codec.diagram)
     for (const diagram of all) {
-      look(`${diagram.name}'s guide example`, yield* scene(Diagram.draw(diagram, diagram.guide.example)))
+      look(`${diagram.name}'s guide example`, yield* scene(Effect.orDie(Diagram.draw(diagram, diagram.guide.example))))
     }
     let inputs = 0
     for (const file of Array.filter(yield* fs.readDirectory(corpus), (f) => String.endsWith(f, ".json")).sort()) {
@@ -68,7 +68,7 @@ it.effect("the face has every character the guide examples and the corpus draw, 
           ? Option.getOrUndefined(Array.findFirst(all, (d) => d.name === read.success.type))
           : undefined
         if (read === undefined || Result.isFailure(read) || diagram === undefined) continue
-        look(`${file} #${i}`, yield* scene(Diagram.drawUnknown(diagram)(read.success.model)))
+        look(`${file} #${i}`, yield* scene(Diagram.drawUnknown(diagram, read.success.model)))
         inputs++
       }
     }
@@ -164,6 +164,6 @@ it.effect("the face has every character a type writes of its own: its catalog wo
     )
     // And every type's catalog words for its guide example, as its describe writes them.
     const all: ReadonlyArray<Diagram.Any> = Array.map(types, (codec) => codec.diagram)
-    const words = Array.join(Array.map(all, (d) => Diagram.describe(d)(d.guide.example)), "")
+    const words = Array.join(Array.map(all, (d) => Diagram.describe(d, d.guide.example)), "")
     expect(Array.filter([...new Set(words)], (c) => !have.has(c) && !ignored(c) && c !== "\n")).toEqual([])
   }).pipe(Effect.provide(disk)))

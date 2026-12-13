@@ -45,7 +45,7 @@ const bestFit = (served: ReadonlyArray<Diagram.Any>, json: unknown): string =>
   Option.match(
     Array.head(
       Array.sort(
-        Array.map(served, (d) => ({ d, n: Array.countBy(Diagram.problems(d)(json), Problem.isError) })),
+        Array.map(served, (d) => ({ d, n: Array.countBy(Diagram.problems(d, json), Problem.isError) })),
         Order.mapInput(Order.Number, (x: { readonly n: number }) => x.n)
       )
     ),
@@ -146,7 +146,7 @@ const formatBack = /*#__PURE__*/ Effect.fnUntraced(function*(
     (t) => (Diagram.isDiagram(t) || t.diagram !== d ? Option.none() : Option.some(t))
   )
   if (Option.isNone(codec)) return { form: "Mermaid", why: `no Mermaid writer for ${d.name} is served` }
-  const decoded = Schema.decodeUnknownResult(d)(model)
+  const decoded = Schema.decodeUnknownResult(d.schema)(model)
   if (Result.isFailure(decoded)) return { form: "Mermaid", why: decoded.failure.message }
   const written = Mermaid.write(codec.value)(decoded.success)
   const err = Array.findFirst(written.problems, Problem.isError)

@@ -14,7 +14,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import issues from "../kanban-effect-issues.ts"
 
-export const model = Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Kanban))(issues.text))
+export const model = Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Kanban.schema))(issues.text))
 
 /** Every card's reachable states, each applied and checked: the state's key and the errors it leaves. */
 export const walked = Effect.gen(function*() {
@@ -23,11 +23,13 @@ export const walked = Effect.gen(function*() {
     model.cards,
     (card) =>
       Array.map(
-        Drag.reach(Drag.generate(Kanban)(model, scene, { collection: "cards", id: card.id ?? "" }).all),
+        Drag.reach(
+          Drag.generate(Diagram.dragTarget(Kanban))(model, scene, { collection: "cards", id: card.id ?? "" }).all
+        ),
         (choice) => {
           const next = Patch.apply(Kanban)(model, choice.patch)
           const errors = Result.isSuccess(next)
-            ? Array.map(Array.filter(Diagram.problems(Kanban)(next.success), Problem.isError), (p) => p.code)
+            ? Array.map(Array.filter(Diagram.problems(Kanban, next.success), Problem.isError), (p) => p.code)
             : ["refused"]
           return { card: card.id, state: choice.key, errors }
         }

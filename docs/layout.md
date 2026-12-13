@@ -69,11 +69,11 @@ type is written with, built in or not. The built-in types reach core only throug
 modules.
 
 `core` may import `motion` because every diagram type is a script's actor: `Diagram.actor` and a type's `motion`
-option name motion's types, as `Diagram.draggable` and the `drag` option name drag's. Motion knows nothing of a
+option name motion's types, as `Diagram.dragTarget` and the `drag` option name drag's. Motion knows nothing of a
 diagram: an actor is handed to `Script.plan`, and `Diagram.actor` makes one of a type.
 
 `drag` sits below `core` because the engine knows nothing of a diagram: a session is handed a `Drag.Target`, which
-checks and draws a state (`apply`, `render`), and `Diagram.draggable` makes one of a diagram. A board and an agent
+checks and draws a state (`apply`, `render`), and `Diagram.dragTarget` makes one of a diagram. A board and an agent
 drive it through `Drag` alone (`mainMarks`, `specAt`, `moves`, `start`, `transitions`). Its feel laws read the
 engine's memory, so they stay beside it, in `DragTesting`, which `testing`'s `dragFeel` runs on a type's models.
 

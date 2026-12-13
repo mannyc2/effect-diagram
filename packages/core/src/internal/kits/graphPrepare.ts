@@ -12,7 +12,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
-import type { Context } from "../run/diagramTypes.ts"
+import type { DrawEnv } from "../run/diagramTypes.ts"
 import { fontOf, marginOf } from "./draw.ts"
 import { DOTS, FITS, icon, once, own, parse, PARSED, sizeOf } from "./graphGeometry.ts"
 import { named, targetsOf } from "./targets.ts"
@@ -231,7 +231,7 @@ const recalled = (
 /** Expands author and stacked layout rules to part keys, applies Size rules to nodes, and collects Nudges. */
 const expandRules = (
   spec: Spec,
-  context: Context,
+  context: DrawEnv,
   nodes: ReadonlyArray<{ key: string; w: number; h: number }>,
   em: number
 ) => {
@@ -319,7 +319,7 @@ const sizeNode = (
  * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
  * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
  */
-export const prepare = (spec: Spec, context: Context) => {
+export const prepare = (spec: Spec, context: DrawEnv) => {
   const { settings, width: room } = context
   const look = spec.shapes === undefined && spec.markers === undefined ? context.look : {
     ...context.look,

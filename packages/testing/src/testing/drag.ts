@@ -33,7 +33,7 @@ export const feel = <M, E>(
       (model) => Effect.map(Diagram.drawTotal(diagram, model), ({ scene }) => ({ model, scene })),
       { concurrency: 1 }
     )
-    return yield* DragTesting.feel(Diagram.draggable(diagram), cases, { drag: options?.drag })
+    return yield* DragTesting.feel(Diagram.dragTarget(diagram), cases, { drag: options?.drag })
   })
 
 /**

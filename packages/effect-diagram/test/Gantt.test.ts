@@ -209,7 +209,7 @@ describe("Gantt schedule", () => {
 
 describe("Gantt checks", () => {
   it("fixes a misspelt after to the nearest other task, never to the task itself", () => {
-    const problems = Diagram.problems(Gantt)({
+    const problems = Diagram.problems(Gantt, {
       tasks: [
         { id: "build", name: "Build", start: "2024-01-01", duration: "1d" },
         { id: "test", name: "Test", after: ["buidl"], duration: "1d" },
@@ -226,10 +226,10 @@ describe("Gantt checks", () => {
 
   it("finds an id used twice, a task with no name, an empty chart, and an after naming a task by its place", () => {
     const tasks = [{ id: "a", name: "", start: "2024-01-01", duration: "1d" }, { id: "a", name: "b", duration: "1d" }]
-    expect(codes(Diagram.problems(Gantt)({ tasks }))).toContain("duplicate-id")
-    expect(codes(Diagram.problems(Gantt)({ tasks: tasks.slice(0, 1) }))).toContain("gantt/no-name")
-    expect(codes(Diagram.problems(Gantt)({ tasks: [] }))).toContain("gantt/no-tasks")
-    const placed = Diagram.problems(Gantt)({
+    expect(codes(Diagram.problems(Gantt, { tasks }))).toContain("duplicate-id")
+    expect(codes(Diagram.problems(Gantt, { tasks: tasks.slice(0, 1) }))).toContain("gantt/no-name")
+    expect(codes(Diagram.problems(Gantt, { tasks: [] }))).toContain("gantt/no-tasks")
+    const placed = Diagram.problems(Gantt, {
       tasks: [{ name: "a", duration: "1d" }, { name: "b", after: ["#0"], duration: "1d" }]
     })
     expect(codes(placed)).toContain("dangling-ref")

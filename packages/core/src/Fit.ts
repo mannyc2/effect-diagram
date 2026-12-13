@@ -22,7 +22,7 @@ import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { cuts } from "./internal/run/cuts.ts"
-import type { Context, Form } from "./internal/run/diagramTypes.ts"
+import type { DrawEnv, Form } from "./internal/run/diagramTypes.ts"
 
 export type { Form, Need } from "./internal/run/diagramTypes.ts"
 
@@ -34,7 +34,7 @@ export interface Options {
   readonly minText?: number | undefined
   /** The drawing's context for an attempt's settings, room and last scene, which a form's `needs` is given. */
   readonly context?:
-    | ((settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) => Context)
+    | ((settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) => DrawEnv)
     | undefined
   /** The last scene of this diagram: the attempt that drew it (its form, as tight and as turned) starts from it. */
   readonly previous?: Scene.Scene | undefined

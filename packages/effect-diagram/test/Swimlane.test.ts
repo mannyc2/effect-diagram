@@ -21,7 +21,7 @@ const write = td.writing().succeed
 const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 
-const decodeSwimlane = Schema.decodeEffect(Swimlane)
+const decodeSwimlane = Schema.decodeEffect(Swimlane.schema)
 
 layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
   it.effect("passes every law", () => {

@@ -76,7 +76,7 @@ const entries = reads.flatMap((r: Any) => {
   return [{
     diagram,
     model: r.success.model,
-    input: Schema.encodeUnknownSync(diagram)(r.success.model),
+    input: Schema.encodeUnknownSync(diagram.schema)(r.success.model),
     apply: Patch.apply(diagram)
   }]
 })

@@ -17,9 +17,9 @@ import { arbitrary, type LawOptions } from "../../testing/models.ts"
 
 /** The models a law checks before any it draws: those given, salvaged, else the type's guide example if it decodes. */
 export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined): ReadonlyArray<M> => {
-  if (options?.models !== undefined) return Array.map(options.models, (m) => Diagram.salvage(diagram)(m).model)
+  if (options?.models !== undefined) return Array.map(options.models, (m) => Diagram.salvage(diagram, m).model)
   const example = diagram.guide.example
-  return Schema.is(diagram)(example) ? [example] : []
+  return Schema.is(diagram.schema)(example) ? [example] : []
 }
 
 /**

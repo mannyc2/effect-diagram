@@ -202,7 +202,7 @@ type Emit = {
   readonly marks: Array<Scene.Mark>
   readonly track: Track
   readonly line: Line
-  readonly context: Diagram.Context
+  readonly context: Diagram.DrawEnv
   readonly stack: boolean
   readonly fonts: {
     readonly body: Text.Font
@@ -284,7 +284,7 @@ const aroundOf = (e: Emit, el: Box, over: boolean, under: boolean, count = ""): 
 }
 
 /** One rule's drawing: its marks, numbered within the rule, and the boxes of its pieces. */
-const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, stack: boolean) => {
+const ruleOf = (rule: Rule, context: Diagram.DrawEnv, marks: Array<Scene.Mark>, stack: boolean) => {
   const [m, part] = [context.look.metrics, `rules/${rule.id}`]
   let n = 0
   const id = () => `${part}#${++n}`
@@ -354,7 +354,7 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
 }
 
 /** A rule's name over its track; a sequence wider than the room (in `stack`) breaks into rows joined by a line back. */
-const drawRule = (rule: Rule, context: Diagram.Context, top: number, stack: boolean, room: number) => {
+const drawRule = (rule: Rule, context: Diagram.DrawEnv, top: number, stack: boolean, room: number) => {
   const marks: Array<Scene.Mark> = []
   const r = ruleOf(rule, context, marks, stack)
   const head = D.fontOf(context.look.metrics, "label", { weight: 600 })

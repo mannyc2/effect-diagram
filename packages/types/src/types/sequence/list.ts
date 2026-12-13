@@ -198,7 +198,7 @@ const railStep = (R: Rail, s: Exclude<Sequence["steps"][number], L.Message>, key
 /** One message per row: who sends to whom over its words, notes as cards, blocks as indented bands. */
 export const list = (
   model: Sequence,
-  context: Diagram.Context,
+  context: Diagram.DrawEnv,
   extra: ReadonlyArray<Problem.Problem>,
   description: string
 ): Scene.Scene => {

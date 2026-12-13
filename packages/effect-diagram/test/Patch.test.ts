@@ -26,7 +26,7 @@ const agent = (text: string): Effect.Effect<Patch.Patch, Schema.SchemaError> =>
   Effect.map(decodeJson(text), (ops) => ops as Patch.Patch)
 
 /** The example as a model arrives: encoded. */
-const encoded = Schema.encodeEffect(Toy)(example)
+const encoded = Schema.encodeEffect(Toy.schema)(example)
 
 const problemsOf = (r: Result.Result<unknown, Problem.DiagramError>): ReadonlyArray<Problem.Problem> =>
   Result.isFailure(r) && "problems" in r.failure.reason ? r.failure.reason.problems : []
@@ -82,15 +82,15 @@ describe("Patch.applyUnchecked", () => {
   it.effect("lands one fix on a document that does not check, and gives back one that need not check either", () =>
     Effect.gen(function*() {
       const broken = yield* encodedBroken
-      const [renamed, retargeted] = Diagram.problems(Toy)(broken)
+      const [renamed, retargeted] = Diagram.problems(Toy, broken)
       const once = Result.getOrThrow(Patch.applyUnchecked(Toy)(broken, renamed?.fix ?? []))
       expect(Part.valueAt(once, ["nodes", 3, "id"])).toBe("draft-2")
-      expect(Array.map(Diagram.problems(Toy)(once), (p) => [p.code, p.at])).toEqual([[
+      expect(Array.map(Diagram.problems(Toy, once), (p) => [p.code, p.at])).toEqual([[
         "dangling-ref",
         "/edges/draft->reveiw/to"
       ]])
       const twice = Result.getOrThrow(Patch.applyUnchecked(Toy)(once, retargeted?.fix ?? []))
-      expect(Result.getOrThrow(Diagram.check(Toy)(twice)).edges).toEqual([{ from: "draft", to: "review" }])
+      expect(Result.getOrThrow(Diagram.check(Toy, twice)).edges).toEqual([{ from: "draft", to: "review" }])
       expect(broken.nodes).toHaveLength(4)
     }))
 

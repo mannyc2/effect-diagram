@@ -133,8 +133,8 @@ export const check: (params: CheckParams) => Effect.Effect<CheckResult, never, R
 )(function*(params) {
   const r = yield* read(params.diagram)
   if (!isRead(r)) return { ok: false, problems: r, summary: errors(r) }
-  const problems = [...r.problems, ...Diagram.problems(r.diagram)(r.model, { budget: r.budget })]
-  const { model } = Diagram.salvage(r.diagram)(r.model, { budget: r.budget })
+  const problems = [...r.problems, ...Diagram.problems(r.diagram, r.model, { budget: r.budget })]
+  const { model } = Diagram.salvage(r.diagram, r.model, { budget: r.budget })
   const shared = {
     type: r.diagram.name,
     problems,
@@ -225,13 +225,13 @@ export const draw: (params: DrawParams) => Effect.Effect<DrawResult, never, Requ
   const ref = yield* putRef(r.diagram, r.model)
   const look = params.look === undefined ? undefined : Look.merge(Look.standard, params.look)
   const widths = params.widths !== undefined && params.widths.length > 0 ? params.widths.slice(0, 6) : [params.width]
-  const drawn = yield* Effect.forEach(widths, (width) => Diagram.drawUnknown(r.diagram)(r.model, { width, look }), {
+  const drawn = yield* Effect.forEach(widths, (width) => Diagram.drawUnknown(r.diagram, r.model, { width, look }), {
     concurrency: 1
   })
   const scene = drawn[0]?.scene ?? Scene.empty(0, 0)
   // A served type whose drawing says nothing is described from its catalog.
   const words = scene.description ||
-    Diagram.describe(r.diagram)(Diagram.salvage(r.diagram)(r.model, { budget: r.budget }).model)
+    Diagram.describe(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)
   const base = { problems: dedupeProblems([...r.problems, ...Array.flatMap(drawn, (d) => d.problems)]), words, ref }
   const as = params.as ?? "png"
   if (as === "words") return { _tag: "Words", ...base }
@@ -275,7 +275,7 @@ export const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs
   const failWith = (ps: ReadonlyArray<Problem.Problem>) =>
     Effect.map(putRef(r.diagram, r.model), (id): EditResult => ({
       ...refused([...r.problems, ...ps]),
-      ...replyField(r.diagram, Diagram.salvage(r.diagram)(r.model, { budget: r.budget }).model, params.reply),
+      ...replyField(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model, params.reply),
       ref: id
     }))
   if (params.ops !== undefined && params.lines !== undefined) {
@@ -285,13 +285,13 @@ export const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs
   if ("code" in ops) return yield* failWith([ops])
   const next = Patch.applyUnknown(r.diagram)(r.model, ops, { budget: r.budget })
   if (Result.isFailure(next)) return yield* failWith(problemsOf(next.failure))
-  const decoded = Schema.decodeUnknownResult(r.diagram)(r.model)
+  const decoded = Schema.decodeUnknownResult(r.diagram.schema)(r.model)
   const undo = Result.isSuccess(decoded)
     ? Patch.diff(r.diagram)(next.success, decoded.success)
     : Result.getOrElse(Patch.invert(r.diagram)(r.model, ops), () => [])
   return {
     ok: true,
-    problems: [...r.problems, ...Diagram.problems(r.diagram)(encoded(r.diagram, next.success), { budget: r.budget })],
+    problems: [...r.problems, ...Diagram.problems(r.diagram, encoded(r.diagram, next.success), { budget: r.budget })],
     ...replyField(r.diagram, next.success, params.reply),
     changes: changesOf(r.diagram, ops),
     undo,
@@ -311,8 +311,8 @@ export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requ
     const p = said("wrong-value", `before is a ${a.diagram.name} and after a ${b.diagram.name}: diff takes one type`)
     return { problems: [p], words: p.message, patch: [] }
   }
-  const sx = Diagram.salvage(a.diagram)(a.model, { budget: a.budget })
-  const sy = Diagram.salvage(b.diagram)(b.model, { budget: b.budget })
+  const sx = Diagram.salvage(a.diagram, a.model, { budget: a.budget })
+  const sy = Diagram.salvage(b.diagram, b.model, { budget: b.budget })
   const patch = Patch.diff(a.diagram)(sx.model, sy.model)
   const result: DiffResult = {
     problems: [...a.problems, ...sx.problems, ...b.problems, ...sy.problems],
@@ -334,7 +334,7 @@ export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, R
   /*#__PURE__*/ Effect.fn("effect-diagram/Agent/moves")(function*(params) {
     const r = yield* read(params.diagram)
     if (!isRead(r)) return { problems: r, choices: [] }
-    const { model, problems } = Diagram.salvage(r.diagram)(r.model, { budget: r.budget })
+    const { model, problems } = Diagram.salvage(r.diagram, r.model, { budget: r.budget })
     const { scene } = yield* Diagram.drawTotal(r.diagram, model)
     const keys = Array.map(Scene.parts(scene), (p) => p.part)
     // A part by its id-pointer, or by its key or its id alone.
@@ -354,7 +354,7 @@ export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, R
     // generated ones.
     const partRef = Option.getOrElse(Part.fromKey(key), () => ({ collection: "", id: key }))
     const choices = Array.map(
-      Drag.moves(r.diagram)(model, scene, partRef),
+      Drag.moves(Diagram.dragTarget(r.diagram))(model, scene, partRef),
       (c): MovesResult["choices"][number] => ({ key: c.key, label: c.label, patch: c.patch })
     )
     return { problems: found, choices }

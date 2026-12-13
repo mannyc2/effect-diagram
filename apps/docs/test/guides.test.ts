@@ -160,11 +160,11 @@ describe("A type of your own", () => {
   it("gets its checks from its two marks: a dangling hop, the nearest stop, the hop dropped", () => {
     const stops = [{ id: "check", name: "check" }, { id: "measure", name: "measure" }]
     const input = { stops, hops: [{ from: "check", to: "measur" }] }
-    const [problem] = Diagram.problems(Line)(input)
+    const [problem] = Diagram.problems(Line, input)
     expect(problem?.code).toBe("dangling-ref")
     expect(problem?.at).toBe("/hops/check->measur/to")
     expect(problem?.fix?.[0]).toMatchObject({ op: "replace", value: "measure" })
-    expect(Diagram.salvage(Line)(input).model).toEqual({ stops, hops: [] })
+    expect(Diagram.salvage(Line, input).model).toEqual({ stops, hops: [] })
     expect(proseOf(doc)).toContain("offers the nearest stop as the fix, and can drop the hop")
   })
 

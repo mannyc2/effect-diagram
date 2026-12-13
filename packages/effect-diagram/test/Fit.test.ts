@@ -98,7 +98,7 @@ describe("Fit.run: the ladder", () => {
         laid.push(s.engine ?? s.direction ?? "")
         return draw(14)(model, s)
       }
-      const context = () => ({}) as Diagram.Context
+      const context = () => ({}) as Diagram.DrawEnv
       const told = (width: number, smallestText: number, at = 0): ReadonlyArray<Fit.Form<unknown>> =>
         Array.map(forms, (f, i) => (i === at ? { ...f, tight: false, needs: () => ({ width, smallestText }) } : f))
       const run = (width: number, list: ReadonlyArray<Fit.Form<unknown>>) =>
@@ -339,14 +339,14 @@ describe("Diagram.draw", () => {
   it.effect("salvage unknown input before drawing it", () =>
     Effect.gen(function*() {
       const input = { ...example, edges: [...example.edges, { from: "draft", to: "nowhere" }] }
-      const drawn = yield* Diagram.drawUnknown(Toy)(input)
+      const drawn = yield* Diagram.drawUnknown(Toy, input)
       expect(Array.map(drawn.problems, (p) => p.code)).toContain("dangling-ref")
       expect(drawn.scene.marks.length).toBeGreaterThan(0)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("re-form at each width of a resizing box", () =>
     Effect.gen(function*() {
-      const drawn = yield* Stream.runCollect(Diagram.atWidths(Toy)(chain, Stream.make(1440, 390)))
+      const drawn = yield* Stream.runCollect(Diagram.atWidths(Toy, chain, Stream.make(1440, 390)))
       expect(globalThis.Array.from(drawn, (d) => [d.scene.fit.given, d.scene.fit.form])).toEqual([[1440, "wide"], [
         390,
         "tall"
@@ -355,7 +355,7 @@ describe("Diagram.draw", () => {
 
   it.effect("draw one scene per form range for Svg.responsive", () =>
     Effect.gen(function*() {
-      const ranges = yield* Diagram.responsive(Toy)(chain, { min: 320, max: 1440 })
+      const ranges = yield* Diagram.responsive(Toy, chain, { min: 320, max: 1440 })
       expect(Array.map(ranges, (r) => r.drawn.scene.fit.form)).toEqual(["tall", "wide"])
       expect(ranges[0]?.from).toBe(320)
       const html = Svg.responsive(Array.map(ranges, (r) => ({ from: r.from, scene: r.drawn.scene })))
@@ -370,7 +370,7 @@ describe("Diagram.draw", () => {
       const ranges = (extra: Diagram.DrawOptions = {}) =>
         Effect.gen(function*() {
           widths.length = 0
-          const got = yield* Diagram.responsive(Counted)(chain, { ...extra, min: 320, max: 1440 })
+          const got = yield* Diagram.responsive(Counted, chain, { ...extra, min: 320, max: 1440 })
           const again = yield* Effect.forEach(got, (r) => Diagram.draw(Toy, chain, { ...extra, width: r.from }), {
             concurrency: 1
           })

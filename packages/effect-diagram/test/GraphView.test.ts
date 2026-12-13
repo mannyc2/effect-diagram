@@ -8,7 +8,7 @@ import * as Graph from "effect/Graph"
 import * as Schema from "effect/Schema"
 
 /** A three-node cycle, decoded. */
-const cycle = Schema.decodeEffect(Flowchart)({
+const cycle = Schema.decodeEffect(Flowchart.schema)({
   nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
   edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "c", to: "a" }]
 })
@@ -24,7 +24,7 @@ it.effect("makes the referenced parts vertices and the two-ended parts edges", (
     expect(Graph.isAcyclic(graph)).toBe(false)
   }))
 
-const decodeFlowchart = Schema.decodeEffect(Flowchart)
+const decodeFlowchart = Schema.decodeEffect(Flowchart.schema)
 
 it.effect("leaves out an edge whose end names no vertex, and keeps one graph per model", () =>
   Effect.gen(function*() {

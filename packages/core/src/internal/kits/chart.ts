@@ -18,7 +18,7 @@ import * as D from "./draw.ts"
  * The drawing's width (the room, else `natural`, never past the look's max width for the type) and its margin:
  * phones and narrow columns (under 600 px) take the narrow margin (r11).
  */
-export const room = (context: Diagram.Context, type: string, natural: number) => {
+export const room = (context: Diagram.DrawEnv, type: string, natural: number) => {
   const m = context.look.metrics
   const width = Math.min(context.width ?? natural, m.maxWidth[type] ?? Infinity)
   return { width, margin: D.marginOf(m, width, true) }

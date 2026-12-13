@@ -188,7 +188,7 @@ const readMember = (served: ReadonlyArray<Diagram.Any>, taken: Set<string>) =>
   )
   const first = member.first === undefined
     ? { model: d.guide.example, problems: [] }
-    : Diagram.salvage(d)(member.first)
+    : Diagram.salvage(d, member.first)
   const wanted = member.name ?? d.name
   const name = freeName(taken, wanted)
   const renamed = name === wanted || member.name === undefined

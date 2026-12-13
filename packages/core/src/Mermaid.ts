@@ -233,7 +233,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
   const colls = diagram.collections
   const core = (k: string) =>
     CORE.includes(k) &&
-    (diagram.ast._tag !== "Objects" || Array.some(diagram.ast.propertySignatures, (p) => p.name === k))
+    (diagram.schema.ast._tag !== "Objects" || Array.some(diagram.schema.ast.propertySignatures, (p) => p.name === k))
   const applyFront = (f: Front, d: Dirs, front: Rec, model: M, problems: Array<Prob>) => {
     const under = (p: string) =>
       Array.map(Array.filter([...d.origins], ([k]) => k === p || String.startsWith(k, `${p}.`)), ([, o]) => o)
@@ -281,7 +281,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     const r = Grammar.read(grammar)(d.body, { front })
     const problems = [...f.problems, ...d.problems, ...r.problems]
     const doc = applyFront(f, d, front, r.model, problems)
-    const inspected = Data.inspect(diagram, doc, { budget })
+    const inspected = Data.inspect(diagram.schema, doc, { budget })
     if (Result.isFailure(inspected)) return Result.fail(inspected.failure)
     const unreadable = Array.some(problems, Problem.isError)
     const checked = inspected.success
@@ -319,7 +319,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
   }
   const issue = (message: string, code: string, input: unknown) =>
     new SchemaIssue.InvalidValue({ message, "diagram/code": code }, input)
-  const codec: Schema.Codec<M, string> = Schema.String.pipe(Schema.decodeTo(Schema.toType(diagram), {
+  const codec: Schema.Codec<M, string> = Schema.String.pipe(Schema.decodeTo(Schema.toType(diagram.schema), {
     decode: SchemaGetter.transformEffect((text: string) => {
       const f = frontOf(text)
       const r = tooLong(text, undefined) ?? read(f, directives(f.body), undefined)

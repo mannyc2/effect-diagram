@@ -111,7 +111,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
           ["venn/style", "/styles/0/on"],
           ["venn/color", "/styles/1/style/fill"]
         ])
-      const named = Diagram.problems(Venn)({ sets: [{ id: "A" }, { id: "A" }], overlaps: [{ sets: ["A", "Z"] }] })
+      const named = Diagram.problems(Venn, { sets: [{ id: "A" }, { id: "A" }], overlaps: [{ sets: ["A", "Z"] }] })
       expect(Array.map(named, (p) => [p.code, p.at])).toEqual([
         ["duplicate-id", "/sets/1"],
         ["dangling-ref", "/overlaps/#0/sets/1"]
@@ -244,7 +244,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
   )
 
   it("rejects empty ids, overlaps with fewer than 2 distinct sets, empty text.in, and avoids Style_1 in JSON Schema", () => {
-    const ok = (input: unknown) => Result.isSuccess(Diagram.check(Venn)(input))
+    const ok = (input: unknown) => Result.isSuccess(Diagram.check(Venn, input))
     expect(ok({ sets: [{ id: "" }] })).toBe(false)
     expect(ok({ sets: [{ id: "A" }], texts: [{ id: "", in: ["A"] }] })).toBe(false)
     expect(ok({ sets: [{ id: "A" }], texts: [{ id: "t", in: [] }] })).toBe(false)

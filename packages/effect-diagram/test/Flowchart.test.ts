@@ -179,7 +179,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   it.effect("passes by unlaid a form its groups or its rows cannot fit, drawing what the full ladder draws", () =>
     Effect.gen(function*() {
       let laid = 0
-      const counted = { ...Flowchart, drawing: (m: Model, c: Diagram.Context) => (laid++, Flowchart.drawing(m, c)) }
+      const counted = { ...Flowchart, drawing: (m: Model, c: Diagram.DrawEnv) => (laid++, Flowchart.drawing(m, c)) }
       const bare = { ...counted, forms: Array.map(Flowchart.forms, ({ needs: _, ...f }) => f) }
       const grouped = read(`flowchart LR\n  subgraph one [The first]\n    a --> b --> c\n  end\n  c --> d --> e`)
       const rows = read(`flowchart TB\n  r --> a & b & c & d & e & f`)
@@ -200,7 +200,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       // Fresh, a's lines reach b, c and d in that order; the last scene, of the lines written the other way, has d first.
       const [model, other] = [read(`flowchart LR\n  a --> b & c & d`), read(`flowchart LR\n  a --> d & c & b`)]
       const previous = (yield* draw(other)).scene
-      const ranges = yield* Diagram.responsive(Flowchart)(model, { min: 320, max: 1440, previous })
+      const ranges = yield* Diagram.responsive(Flowchart, model, { min: 320, max: 1440, previous })
       for (const { from, drawn } of ranges) {
         const near = yield* Diagram.draw(Flowchart, model, { width: from, previous })
         expect([drawn.scene, drawn.problems], `${from}`).toEqual([near.scene, near.problems])

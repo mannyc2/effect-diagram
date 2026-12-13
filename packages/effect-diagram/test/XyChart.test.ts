@@ -107,7 +107,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
           ["xychart/axis", "/x", true],
           ["xychart/axis", "/y", false]
         ])
-      const twice = Diagram.problems(XyChart)({
+      const twice = Diagram.problems(XyChart, {
         series: [],
         rows: [{ label: "a", values: [] }, { label: "a", values: [] }]
       })
@@ -324,7 +324,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
           const b = box(scene, `rows/${row}.#0`)
           const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
           const session = yield* Engine.start(
-            Diagram.draggable(XyChart),
+            Diagram.dragTarget(XyChart),
             model,
             scene,
             { collection: "rows", id: row },

@@ -29,7 +29,9 @@ const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
   return r.success.model as M
 }
 const draw = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, width = 600): Effect.Effect<Scene.Scene> =>
-  Effect.map(Diagram.draw(diagram, model, { width }), (d) => d.scene).pipe(Effect.provide(Testing.fixedText()))
+  Effect.map(Effect.orDie(Diagram.draw(diagram, model, { width })), (d) => d.scene).pipe(
+    Effect.provide(Testing.fixedText())
+  )
 
 const flow = read(
   flowchart as Mermaid.Codec<FlowchartModel>,
@@ -175,7 +177,7 @@ describe("edits", () => {
           model: () => model
         }
       }
-      const same = Schema.toEquivalence(Flowchart)
+      const same = Schema.toEquivalence(Flowchart.schema)
       const result = yield* Arbitrary.checkEffect(Testing.edits(Flowchart, flow), (run) => {
         const it = app(flow)
         for (const edit of run) it.apply(edit.patch)

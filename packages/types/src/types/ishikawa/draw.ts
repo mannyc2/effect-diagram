@@ -114,7 +114,7 @@ const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Te
   return { cat, label, boxW, boxH: label.height + 10, bones, rise: rise + END, reach }
 }
 
-const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scene => {
+const fish = (model: Ishikawa, context: Diagram.DrawEnv, kids: Kids): Scene.Scene => {
   const m = context.look.metrics
   const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "label"), D.fontOf(m, "body", { weight: 600 })]
   const measure = (text: string, f: Text.Font, maxWidth: number) => context.measure({ text, font: f, maxWidth })
@@ -192,7 +192,7 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
 }
 
 /** The list: the effect as the root of an outline, each category under it, each cause under its own. */
-const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
+const list = (model: Ishikawa, context: Diagram.DrawEnv, kids: Kids) => {
   const head = {
     key: "effect",
     id: "effect",

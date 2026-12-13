@@ -117,7 +117,7 @@ const omitted = (
   return problems
 }
 
-const fontsOf = (m: Diagram.Context["look"]["metrics"]) =>
+const fontsOf = (m: Diagram.DrawEnv["look"]["metrics"]) =>
   ({
     name: D.fontOf(m, "label", { weight: 600 }),
     small: D.fontOf(m, "caption"),
@@ -321,7 +321,7 @@ export const describe = (model: EventModeling): string => {
  * drawing solves them, the title, and the smallest text it draws. Unknown (0) under layout rules or a direction down
  * the page.
  */
-const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
+const wide = (model: EventModeling, context: Diagram.DrawEnv): Fit.Need => {
   const [m, room, { rules = [], direction }] = [context.look.metrics, context.width, context.settings]
   if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
   const [margin, grid, measure, fonts] = [

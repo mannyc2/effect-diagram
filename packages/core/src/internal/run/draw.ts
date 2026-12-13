@@ -5,6 +5,7 @@
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Look from "@effect-diagram/scene/Look"
+import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
@@ -12,11 +13,26 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as Schema from "effect/Schema"
 import type { Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import * as Pipeline from "./pipeline.ts"
 
 /** Spans without a captured stack: each would cost an Error a draw, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const
+
+/**
+ * Why a draw failed where it could: its layout ran past `Kernel.Budget`'s `maxUnits` (`BudgetExceeded`, its `detail`
+ * the units it was allowed), an engine could not place it (`LayoutFailed`), or the model was not one the type draws
+ * (`InvalidModel`). A drawing that throws is no `DrawError`: it is a defect, and `drawTotal` turns it into a scene.
+ */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
+export class DrawError extends /*#__PURE__*/ Schema.TaggedError<DrawError>()("DrawError", {
+  reason: /*#__PURE__*/ Schema.Literals(["LayoutFailed", "BudgetExceeded", "InvalidModel"]),
+  /** The type's name. */
+  diagram: Schema.String,
+  detail: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  cause: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Defect())
+}) {}
 
 /** The text measure for a look: the host's `TextMetrics` prepared for its font, else the built-in widths. */
 export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
@@ -27,18 +43,19 @@ export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, 
 
 /**
  * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with
- * `TextMetrics`, in `options.look` or else the look around it (`Look.Current`, `Look.standard` unless provided). Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
+ * `TextMetrics`, in `options.look` or else the look around it (`Look.Current`, `Look.standard` unless provided).
+ * Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
  * `Layout.register`. An engine that waits is run on each graph the drawing asks it to place, and the drawing drawn
  * again with the placements, until it asks for none it lacks. The budget's `maxParts` is the cap the doors that take
  * unknown input check (`check`, `salvage`, `drawUnknown`), not this one: a model handed here is drawn whatever its
- * parts, its layout within `maxUnits`, past which it draws nothing and says `too-large`. A drawing that throws is a
- * defect, not a scene: `drawTotal` turns one into a scene that says `omitted`.
+ * parts, its layout within `maxUnits`, past which it fails with `DrawError` (`BudgetExceeded`). A drawing that throws
+ * is a defect, not a scene: `drawTotal` turns either into a scene that says so.
  */
 export const drawWith = <M>(
   self: Drawable<M>,
   model: M,
   options?: DrawOptions
-): Effect.Effect<Drawn, never, Text.TextMetrics> =>
+): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics> =>
   Effect.gen(function*() {
     const look = options?.look ?? (yield* Look.Current)
     const measure = yield* Effect.withSpan(measureFor(look), "effect-diagram/measure", SPAN)
@@ -69,22 +86,29 @@ export const drawWith = <M>(
       }
     }
   }).pipe(
-    Effect.catch((e) => Effect.succeed(Pipeline.failed(self.name, options?.width, "too-large", e.max))),
+    Effect.mapError((e) => new DrawError({ reason: "BudgetExceeded", diagram: self.name, detail: String(e.max) })),
     Effect.withSpan("effect-diagram/draw", { ...SPAN, attributes: { type: self.name } })
   )
 
 /**
- * `drawWith` for input one does not trust: a drawing that throws gives a scene with nothing drawn that says `omitted`
- * (an error), where `drawWith` would die. What a host that must always show something draws with.
+ * `drawWith` for input one does not trust: a draw that fails gives a scene with nothing drawn that says `too-large`
+ * (past the budget) or `omitted` (anything else), and a drawing that throws one that says `omitted` (an error), where
+ * `drawWith` would fail or die. What a host that must always show something draws with.
  */
 export const totalWith = <M>(
   self: Drawable<M>,
   model: M,
   options?: DrawOptions
-): Effect.Effect<Drawn, never, Text.TextMetrics> =>
-  Effect.catchDefect(
-    drawWith(self, model, options),
-    (e) => Effect.succeed(Pipeline.failed(self.name, options?.width, "omitted", e))
+): Effect.Effect<Drawn<M>, never, Text.TextMetrics> =>
+  drawWith(self, model, options).pipe(
+    Effect.catch((e) =>
+      Effect.succeed(
+        e._tag === "DrawError" && e.reason === "BudgetExceeded"
+          ? Pipeline.failed(self.name, model, options?.width, "too-large", e.detail)
+          : Pipeline.failed(self.name, model, options?.width, "omitted", e)
+      )
+    ),
+    Effect.catchDefect((e) => Effect.succeed(Pipeline.failed(self.name, model, options?.width, "omitted", e)))
   )
 
 /**
@@ -97,18 +121,26 @@ export const isDrawable = (u: unknown): u is Drawable<unknown> =>
 
 /**
  * Draws a model (`drawWith`), the diagram first or last: `Diagram.draw(Flowchart, model)` or
- * `Flowchart.pipe(Diagram.draw(model))`. A drawing that throws is a defect; `drawTotal` draws untrusted input.
+ * `Flowchart.pipe(Diagram.draw(model))`. Past the budget it fails with `DrawError`; a drawing that throws is a
+ * defect. `drawTotal` draws untrusted input.
  */
 export const draw: {
-  <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn, never, Text.TextMetrics>
-  <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn, never, Text.TextMetrics>
+  <M>(
+    model: M,
+    options?: DrawOptions
+  ): (self: Drawable<M>) => Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics>
+  <M>(
+    self: Drawable<M>,
+    model: M,
+    options?: DrawOptions
+  ): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics>
 } = /*#__PURE__*/ dual((args) => isDrawable(args[0]), drawWith)
 
 /**
- * Draws a model whatever its drawing does (`totalWith`): one that throws gives a scene that says `omitted`, never a
- * defect. The diagram first or last, as `draw`.
+ * Draws a model whatever happens (`totalWith`): a draw that fails or a drawing that throws gives a scene that says
+ * so, never a failure or a defect. The diagram first or last, as `draw`.
  */
 export const drawTotal: {
-  <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn, never, Text.TextMetrics>
-  <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn, never, Text.TextMetrics>
+  <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
+  <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
 } = /*#__PURE__*/ dual((args) => isDrawable(args[0]), totalWith)

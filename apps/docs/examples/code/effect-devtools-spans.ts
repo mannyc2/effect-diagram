@@ -17,7 +17,7 @@ const decodeMermaid = Schema.decodeEffect(mermaid.codec)
 /** Read, check and draw at 390 px. */
 export const program = Effect.gen(function*() {
   const model = yield* decodeMermaid(pkce.text).pipe(Effect.withSpan("read"))
-  const problems = yield* Effect.sync(() => Diagram.problems(mermaid.diagram)(model)).pipe(Effect.withSpan("check"))
+  const problems = yield* Effect.sync(() => Diagram.problems(mermaid.diagram, model)).pipe(Effect.withSpan("check"))
   const { scene } = yield* Diagram.draw(mermaid.diagram, model, { width: 390 })
   return { problems: problems.length, marks: scene.marks.length }
 }).pipe(Effect.withSpan("program"), Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))

@@ -109,8 +109,9 @@ export const guide: Guide = {
           "limits-what",
           "Every read and drawing runs under a budget, `Kernel.Budget`, so a large input gets a typed answer, " +
             "never a hang. A text longer than `maxSource` characters, or a model of more than `maxParts` parts, " +
-            "fails `TooLarge` before any layout; a layout that runs past `maxUnits` stops with a `too-large` " +
-            "problem and an empty scene. The defaults, 200,000 characters and 2,000 parts, hold this graph of " +
+            "fails `TooLarge` before any layout; a layout that runs past `maxUnits` fails with a typed " +
+            "`DrawError` (`BudgetExceeded`), which `drawTotal` turns into a `too-large` problem and an empty " +
+            "scene. The defaults, 200,000 characters and 2,000 parts, hold this graph of " +
             "the library's modules."
         ),
         shows("limits-graph", "check-limits"),

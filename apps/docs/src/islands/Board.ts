@@ -99,7 +99,7 @@ const answer =
     if (shown === undefined) return ask.reply(undefined)
     Effect.gen(function*() {
       const s = yield* SubscriptionRef.get(board.state)
-      const target = Diagram.draggable(diagram, { look: s.look, width: s.width })
+      const target = Diagram.dragTarget(diagram, { look: s.look, width: s.width })
       return yield* Carry.dropPlace(target, s.model, s.scene, { ...ask, at: shown.toScene(ask.at) }, drag)
     }).pipe(
       Effect.match({ onFailure: () => ask.reply(undefined), onSuccess: (p) => ask.reply(shown.toClient(p)) }),

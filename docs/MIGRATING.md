@@ -552,7 +552,7 @@ text and 3:1 for lines; venn, radar and xychart report an author's colour under 
 A rule is painted the same way for every type, once, after the drawing: its fill, stroke (with its width and dash),
 opacity and text colour go on every mark of the parts it picks, of the role it names (any, when it names none), and
 `hidden` leaves them out. A type of your own (`Diagram.make`, `Diagram.draw(drawable)`) reads from
-`Diagram.Context.style` only what changes what it measures or places (`Look.Shaping`: text size, weight and face,
+`Diagram.DrawEnv.style` only what changes what it measures or places (`Look.Shaping`: text size, weight and face,
 shape, icon, line ends) and `hidden`, and names in `draws` the fields it honours itself: a shaping field it draws, or
 paint it derives from a rule (a wash of its fill), which the draw then leaves as drawn. A rule setting a shaping field
 the type does not draw is `unhonored`. A page with no Schema finds the parts its rules pick by each list in the model

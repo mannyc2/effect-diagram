@@ -40,7 +40,7 @@ const kind = process.argv[3] ?? "chain"
 const which = process.argv[4] ?? "node"
 const provide = <A, E>(e: Effect.Effect<A, E, Text.TextMetrics>) =>
   Effect.provideService(e, Text.TextMetrics, Text.metricsBuiltin)
-const run = <A>(e: Effect.Effect<A, never, Text.TextMetrics>): A => Effect.runSync(provide(e))
+const run = <A, E>(e: Effect.Effect<A, E, Text.TextMetrics>): A => Effect.runSync(provide(e))
 const model: Model_ = modelOf(undefined, nodes, kind)
 const scene = run(Diagram.draw(Flowchart, model)).scene
 const at41 = Math.floor(nodes * 0.41)
@@ -56,8 +56,8 @@ const distance = <M>(l: Memory.Leaf<M>) => Memory.hyp(leafTarget(l) ?? at, at)
 const draw = (next: Model_) => run(Diagram.draw(Flowchart, next, { previous: scene, width: scene.fit.given })).scene
 const fresh = () => {
   const grab = Memory.grabOf(scene, key, at)
-  const root = Engine.specFor(Flowchart, undefined, grab)(model, scene, key)
-  return Match.press({ model, scene, part: key, at, root, check: Engine.checkOf(Diagram.draggable(Flowchart)), grab })
+  const root = Engine.specFor(Diagram.dragTarget(Flowchart), undefined, grab)(model, scene, key)
+  return Match.press({ model, scene, part: key, at, root, check: Engine.checkOf(Diagram.dragTarget(Flowchart)), grab })
 }
 
 // The real engine with a ticker: the longest wait a frame would see while every state is drawn.
@@ -83,7 +83,7 @@ const ticks = ticker()
 const [collection, ...path] = String.split(key, "/")
 const part = { collection, id: Array.join(path, "/") }
 const engine = Effect.scoped(Effect.gen(function*() {
-  const session = yield* Engine.start(Diagram.draggable(Flowchart), model, scene, part, at)
+  const session = yield* Engine.start(Diagram.dragTarget(Flowchart), model, scene, part, at)
   const began = performance.now()
   while (!session.idle() && performance.now() - began < 120_000) yield* Effect.sleep(5)
   return performance.now() - began

@@ -25,7 +25,7 @@ export const rec = (u: unknown): Rec => (isRec(u) ? u : {})
 
 /** A model encoded through its Schema; the model itself when it does not encode. */
 export const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: unknown): unknown =>
-  Result.getOrElse(Schema.encodeUnknownResult(diagram)(model), () => model)
+  Result.getOrElse(Schema.encodeUnknownResult(diagram.schema)(model), () => model)
 
 /**
  * Applies the first error's fix until none is left: a duplicate is renamed, a reference retargets to the nearest id
@@ -38,7 +38,7 @@ export const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unk
   let at = doc
   for (let round = 0; round < 100; round++) {
     const fix = Array.findFirst(
-      Data.problems(diagram, at, { reach: Infinity }).problems,
+      Data.problems(diagram.schema, at, { reach: Infinity }).problems,
       (p) => Problem.isError(p) && p.fix !== undefined
     )
     if (Option.isNone(fix) || fix.value.fix === undefined) break

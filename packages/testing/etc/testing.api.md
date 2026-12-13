@@ -21,6 +21,7 @@ import type * as Part from '@effect-diagram/doc/Part';
 import * as Patch from '@effect-diagram/doc/Patch';
 import * as Png from '@effect-diagram/render/Png';
 import * as Problem from '@effect-diagram/doc/Problem';
+import * as Result from 'effect/Result';
 import type * as Rpc from 'effect/rpc/Rpc';
 import type * as RpcClient from 'effect/rpc/RpcClient';
 import * as Scene from '@effect-diagram/scene/Scene';
@@ -29,6 +30,7 @@ import type * as Scope from 'effect/Scope';
 import * as Solver from '@effect-diagram/scene/Solver';
 import * as Stream from 'effect/Stream';
 import * as Text_2 from '@effect-diagram/text/Text';
+import * as Visual from '@effect-diagram/scene/Visual';
 
 // @public
 interface Answer {
@@ -98,12 +100,34 @@ const corpus: <M>(codec: Mermaid.Codec<M>, examples: ReadonlyArray<{
 const cycle: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const diagramBuilderImmutableLaw: <M, E>(diagram: Diagram.Diagram<M, E>) => LawResult;
+
+declare namespace DiagramLaws {
+    export {
+        diagramBuilderImmutableLaw,
+        diagramUsesPublicVisualLaw,
+        Registered,
+        Registry,
+        fold,
+        unfold,
+        visualFoldRoundTripLaw,
+        drawSeparatesDefectLaw
+    }
+}
+
+// @public
+const diagramUsesPublicVisualLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
 const diagramWrapping: <M, E>(diagram: Diagram.Diagram<M, E>, models?: ReadonlyArray<M>) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const dragFeel: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions & {
     readonly drag?: Drag.Override<M> | undefined;
 }) => Effect.Effect<ReadonlyArray<LawResult>, never, Text_2.TextMetrics>;
+
+// @public
+const drawSeparatesDefectLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const drawTotal: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
@@ -143,6 +167,9 @@ const fitSound: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => 
 
 // @public
 const fixedText: (advance?: number) => Layer.Layer<Text_2.TextMetrics>;
+
+// @public
+const fold: (visual: Visual.Visual) => string;
 
 // @public
 const forward: <V>(value: V) => V;
@@ -302,6 +329,17 @@ const providerSubstitutionLaw: <I, E, R, R2>(suite: Effect.Effect<ReadonlyArray<
 // @public
 const reducedCuts: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
+// @public
+interface Registered {
+    // (undocumented)
+    readonly solve: (measured: ReadonlyMap<string, Solver.Size>, constraints: Visual.BoxConstraints) => Visual.LayoutResult;
+    // (undocumented)
+    readonly version: number;
+}
+
+// @public
+type Registry = ReadonlyMap<string, Registered>;
+
 declare namespace RenderLaws {
     export {
         pngLiteralParity,
@@ -395,7 +433,8 @@ declare namespace testing {
         EffectLaws,
         LayerTransparencyLaws,
         SolverLaws,
-        RenderLaws
+        RenderLaws,
+        DiagramLaws
     }
 }
 
@@ -475,7 +514,13 @@ const traceTotal: (options?: LawOptions) => Effect.Effect<LawResult>;
 const typeIdGuardLaw: () => LawResult;
 
 // @public
+const unfold: (text: string, registry: Registry) => Result.Result<Visual.Visual, string>;
+
+// @public
 const viewportSchemaRoundTrip: (options?: CheckOptions) => Effect.Effect<LawResult>;
+
+// @public
+const visualFoldRoundTripLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 type VisualLawOptions = Pick<LawOptions, "runs" | "seed" | "replay" | "look">;

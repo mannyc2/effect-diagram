@@ -146,7 +146,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
           linkColor: "rainbow"
         })
       ).toEqual([["sankey/color", "/nodes/a~1b/color"], ["sankey/color", "/linkColor"]])
-      const named = Diagram.problems(Sankey)({
+      const named = Diagram.problems(Sankey, {
         nodes: [{ name: "a" }, { name: "a" }],
         links: [{ ...self, target: "z" }]
       })
@@ -309,8 +309,8 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       const part = { collection: "links", id: "a->c" }
       const b = box(scene, "links/a->c")
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-      expect(Engine.grabAt(Sankey, scene, part, at)._tag).toBe("Body")
-      const session = yield* Engine.start(Diagram.draggable(Sankey), model, scene, part, at)
+      expect(Engine.grabAt(Diagram.dragTarget(Sankey), scene, part, at)._tag).toBe("Body")
+      const session = yield* Engine.start(Diagram.dragTarget(Sankey), model, scene, part, at)
       expect(Array.map(Drag.reach(session.spec), (c) => [c.gesture, c.patch[0]?.path])).toEqual([
         ["value", "/links/a->c/value"],
         ["value", "/links/a->c/value"]

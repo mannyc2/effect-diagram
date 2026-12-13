@@ -36,7 +36,7 @@ export const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Probl
     : e.reason.problems
 /** A model in its JSON form, as every reader gives it; the model itself where it does not encode. */
 export const encoded = (d: Diagram.Any, model: unknown): unknown => {
-  const r = Schema.encodeUnknownResult(d)(model)
+  const r = Schema.encodeUnknownResult(d.schema)(model)
   return Result.isSuccess(r) ? r.success : model
 }
 /** A model in the line form; empty where it does not print. */

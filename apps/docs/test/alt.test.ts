@@ -82,7 +82,7 @@ describe("a gallery card's alt text", () => {
           expect(alt.length, e.id).toBeGreaterThan(0)
           expect(alt.length, e.id).toBeLessThanOrEqual(altMost)
           // An alt the description holds word for word is its first sentence as describe writes it; any other was cut.
-          if (!String.includes(Diagram.describe(p.diagram)(p.checked), alt)) expect(alt, e.id).toMatch(/[.…]$/)
+          if (!String.includes(Diagram.describe(p.diagram, p.checked), alt)) expect(alt, e.id).toMatch(/[.…]$/)
         }
       }))
   })

@@ -59,7 +59,7 @@ interface Catalog {
 const catalog: (schema: Schema.Top) => Catalog;
 
 // @public
-interface Cataloged<M, E = M> extends Schema.Codec<M, E> {
+interface Cataloged<M, E = M> {
     // (undocumented)
     readonly catalog: Catalog;
     // (undocumented)
@@ -68,6 +68,8 @@ interface Cataloged<M, E = M> extends Schema.Codec<M, E> {
     }>;
     // (undocumented)
     readonly name: string;
+    // (undocumented)
+    readonly schema: Schema.Codec<M, E>;
 }
 
 // @public
@@ -149,7 +151,7 @@ const combine: {
 
 // @public
 const csv: <M, E>(diagram: Part_2.Cataloged<M, E> & {
-    readonly table?: Table | undefined;
+    readonly table?: Option_2.Option<Table> | undefined;
 }, options?: {
     readonly columns?: Readonly<Record<string, string>> | undefined;
     readonly maxSource?: number | undefined;

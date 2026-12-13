@@ -170,7 +170,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
       const said = readAll(unmade).problems
       expect(Array.map(said, (p) => [p.code, p.severity, p.span?.line])).toEqual([["gitGraph/refused", "warning", 3]])
       const twice = "gitGraph\n  commit id: \"a\"\n  branch b\n  commit id: \"a\""
-      expect(Array.map(Diagram.problems(GitGraph)(read(twice)), (p) => [p.code, p.severity, p.at, p.fix])).toEqual([
+      expect(Array.map(Diagram.problems(GitGraph, read(twice)), (p) => [p.code, p.severity, p.at, p.fix])).toEqual([
         ["gitGraph/same-id", "warning", "/commits/a-2", [{ op: "remove", path: "/commits/a-2/label" }]]
       ])
       for (const [text, code] of [[unmade, "gitGraph/refused"], [twice, "gitGraph/same-id"]] as const) {

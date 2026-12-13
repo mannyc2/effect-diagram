@@ -129,7 +129,7 @@ export const participants = (model: Sequence, problems: Array<Problem.Problem>):
 
 export const begin = (
   model: Sequence,
-  context: Diagram.Context,
+  context: Diagram.DrawEnv,
   mode: Mode,
   wraps: ReadonlyMap<string, number>
 ): Lay => {

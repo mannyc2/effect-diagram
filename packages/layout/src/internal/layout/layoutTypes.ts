@@ -182,7 +182,7 @@ export interface Placed {
 /** What a run is handed besides the graph and its spacing. */
 export interface RunOptions {
   /**
-   * The engines a group in the graph may name: a draw's (`Diagram.Context.engines`), the type's own first. A name
+   * The engines a group in the graph may name: a draw's (`Diagram.DrawEnv.engines`), the type's own first. A name
    * none of them has goes to the built-in engines (`Layout.builtins`). An engine that runs another hands these on.
    */
   readonly engines?: ReadonlyArray<Engine> | undefined

@@ -52,7 +52,7 @@ export const describe = (model: TreeView): string => {
  * Each note on its entry's row, in a column after the widest name, wrapped at `wide` and `margin` from the right;
  * icons said omitted.
  */
-const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, wide: number, margin: number) => {
+const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.DrawEnv, wide: number, margin: number) => {
   const rows = new Map<string | undefined, Scene.Rect>()
   for (const m of scene.marks) if (m._tag === "Rect" && m.role === "node") rows.set(m.part, m)
   const right = Math.max(0, ...globalThis.Array.from(rows.values(), (r) => r.x + r.width))

@@ -374,7 +374,7 @@ const corpusOf = async (ctx: Context, corpus: Corpus) => {
       const codec = p.codecOf(read.success.type)
       return codec === undefined ? [] : [{ codec, model: read.success.model }]
     })
-    const drawable = entries.filter((e) => !isFailure(p.Diagram.check(e.codec.diagram)(e.model)))
+    const drawable = entries.filter((e) => !isFailure(p.Diagram.check(e.codec.diagram, e.model)))
     const scenes = drawable.map((e) => p.draw(e.codec.diagram, e.model).scene)
     return { entries, drawable, scenes, p }
   }

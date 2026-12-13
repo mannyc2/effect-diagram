@@ -66,7 +66,7 @@ export const describe = (model: Wardley): string => {
 }
 
 /** What one plot draws with: its marks so far, measuring, its fonts and its scale. */
-const canvas = (model: Wardley, context: Diagram.Context, plotW: number, naturalW: number) => {
+const canvas = (model: Wardley, context: Diagram.DrawEnv, plotW: number, naturalW: number) => {
   const m = context.look.metrics
   const wrap = plotW < naturalW ? Number.clamp(plotW / 2, { minimum: 64, maximum: 120 }) : undefined
   const plotH = ((model.size?.height ?? 600) - 96) * Math.max(0.75, plotW / naturalW)
@@ -483,7 +483,7 @@ const extras = (c: Canvas, legend: number) => {
   })
 }
 
-const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW: number) => {
+const plot = (model: Wardley, context: Diagram.DrawEnv, plotW: number, naturalW: number) => {
   const c = canvas(model, context, plotW, naturalW)
   const legend = frame(c)
   const p = places(c)

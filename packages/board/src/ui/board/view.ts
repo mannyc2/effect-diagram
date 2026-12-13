@@ -36,7 +36,7 @@ const formsOf = (v: Viewed): Forms =>
     const compute = (): Forms =>
       Array.map(
         Effect.runSync(
-          Effect.provideContext(Diagram.responsive(diagram)(model, { look, min: 320, max: 1440 }), services)
+          Effect.provideContext(Diagram.responsive(diagram, model, { look, min: 320, max: 1440 }), services)
         ),
         (d) => ({ from: d.from, scene: d.drawn.scene })
       )

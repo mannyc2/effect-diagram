@@ -4,7 +4,6 @@
 
 ```ts
 
-import { Codec } from 'effect/Schema';
 import * as Diagram from '@effect-diagram/core/Diagram';
 import { Engine } from '@effect-diagram/layout/Layout';
 import type * as Fit from '@effect-diagram/core/Fit';
@@ -44,7 +43,7 @@ interface AgentFlow extends M.Of<typeof _Model> {
 }
 
 // @public (undocumented)
-const AgentFlow_2: Codec<AgentFlow, unknown, never, never> & Diagram.Members<AgentFlow>;
+const AgentFlow_2: Diagram.Diagram<AgentFlow, unknown>;
 
 // @public
 const all: ReadonlyArray<Entry["mermaid"]>;
@@ -54,7 +53,7 @@ interface ArchitectureDiagram extends M.Of<typeof _Model_2> {
 }
 
 // @public (undocumented)
-const ArchitectureDiagram_2: Codec<ArchitectureDiagram, unknown, never, never> & Diagram.Members<ArchitectureDiagram>;
+const ArchitectureDiagram_2: Diagram.Diagram<ArchitectureDiagram, unknown>;
 
 // @public (undocumented)
 const Attribute: Schema.Struct<{
@@ -108,7 +107,7 @@ interface BlockDiagram extends M.Of<typeof _Model_3> {
 }
 
 // @public (undocumented)
-const BlockDiagram_2: Codec<BlockDiagram, unknown, never, never> & Diagram.Members<BlockDiagram>;
+const BlockDiagram_2: Diagram.Diagram<BlockDiagram, unknown>;
 
 // @public (undocumented)
 const blockKinds: readonly ["loop", "alt", "opt", "par", "critical", "break", "rect"];
@@ -203,7 +202,7 @@ interface C4Diagram extends M.Of<typeof _Model_4> {
 }
 
 // @public (undocumented)
-const C4Diagram_2: Codec<C4Diagram, unknown, never, never> & Diagram.Members<C4Diagram>;
+const C4Diagram_2: Diagram.Diagram<C4Diagram, unknown>;
 
 // @public (undocumented)
 const Card: Schema.Struct<{
@@ -246,7 +245,7 @@ interface ClassDiagram extends M.Of<typeof _Model_5> {
 }
 
 // @public (undocumented)
-const ClassDiagram_2: Codec<ClassDiagram, unknown, never, never> & Diagram.Members<ClassDiagram>;
+const ClassDiagram_2: Diagram.Diagram<ClassDiagram, unknown>;
 
 // @public (undocumented)
 const Column: Schema.Struct<{
@@ -288,7 +287,7 @@ interface Cynefin extends M.Of<typeof _Model_6> {
 }
 
 // @public (undocumented)
-const Cynefin_2: Codec<Cynefin, unknown, never, never> & Diagram.Members<Cynefin>;
+const Cynefin_2: Diagram.Diagram<Cynefin, unknown>;
 
 // @public (undocumented)
 const Data: Schema.Struct<{
@@ -772,14 +771,14 @@ interface ErDiagram extends M.Of<typeof _Model_7> {
 }
 
 // @public (undocumented)
-const ErDiagram_2: Codec<ErDiagram, unknown, never, never> & Diagram.Members<ErDiagram>;
+const ErDiagram_2: Diagram.Diagram<ErDiagram, unknown>;
 
 // @public (undocumented)
 interface EventModeling extends M.Of<typeof _Model_8> {
 }
 
 // @public (undocumented)
-const EventModeling_2: Codec<EventModeling, unknown, never, never> & Diagram.Members<EventModeling>;
+const EventModeling_2: Diagram.Diagram<EventModeling, unknown>;
 
 // @public (undocumented)
 const Field: Schema.Struct<{
@@ -804,7 +803,7 @@ interface Flowchart extends M.Of<typeof _Model_9> {
 }
 
 // @public (undocumented)
-const Flowchart_2: Codec<Flowchart, unknown, never, never> & Diagram.Members<Flowchart>;
+const Flowchart_2: Diagram.Diagram<Flowchart, unknown>;
 
 // @public
 type Folder = keyof typeof byFolder;
@@ -938,14 +937,14 @@ interface Gantt extends M.Of<typeof _Model_10> {
 }
 
 // @public (undocumented)
-const Gantt_2: Codec<Gantt, unknown, never, never> & Diagram.Members<Gantt>;
+const Gantt_2: Diagram.Diagram<Gantt, unknown>;
 
 // @public (undocumented)
 interface GitGraph extends M.Of<typeof _Model_11> {
 }
 
 // @public (undocumented)
-const GitGraph_2: Codec<GitGraph, unknown, never, never> & Diagram.Members<GitGraph>;
+const GitGraph_2: Diagram.Diagram<GitGraph, unknown>;
 
 // @public
 const grammar: Grammar.Grammar<AgentFlow>;
@@ -1067,7 +1066,7 @@ interface Info extends M.Of<typeof _Model_12> {
 }
 
 // @public (undocumented)
-const Info_2: Codec<Info, unknown, never, never> & Diagram.Members<Info>;
+const Info_2: Diagram.Diagram<Info, unknown>;
 
 // @public
 const isFolder: (name: string) => name is Folder;
@@ -1077,7 +1076,7 @@ interface Ishikawa extends M.Of<typeof _Model_13> {
 }
 
 // @public (undocumented)
-const Ishikawa_2: Codec<Ishikawa, unknown, never, never> & Diagram.Members<Ishikawa>;
+const Ishikawa_2: Diagram.Diagram<Ishikawa, unknown>;
 
 // @public (undocumented)
 const Item: Schema.Struct<{
@@ -1091,7 +1090,7 @@ interface Journey extends M.Of<typeof _Model_14> {
 }
 
 // @public (undocumented)
-const Journey_2: Codec<Journey, unknown, never, never> & Diagram.Members<Journey>;
+const Journey_2: Diagram.Diagram<Journey, unknown>;
 
 // @public (undocumented)
 const Junction: Schema.Struct<{
@@ -1104,7 +1103,7 @@ interface Kanban extends M.Of<typeof _Model_15> {
 }
 
 // @public (undocumented)
-const Kanban_2: Codec<Kanban, unknown, never, never> & Diagram.Members<Kanban>;
+const Kanban_2: Diagram.Diagram<Kanban, unknown>;
 
 // @public
 const Kind: Schema.Literals<readonly ["task", "tool", "input", "decision", "refdoc", "action", "connector"]>;
@@ -1311,7 +1310,7 @@ interface Mindmap extends M.Of<typeof _Model_16> {
 }
 
 // @public (undocumented)
-const Mindmap_2: Codec<Mindmap, unknown, never, never> & Diagram.Members<Mindmap>;
+const Mindmap_2: Diagram.Diagram<Mindmap, unknown>;
 
 // @public (undocumented)
 const Model: Schema.Codec<AgentFlow, unknown>;
@@ -1590,7 +1589,7 @@ interface Packet extends M.Of<typeof _Model_17> {
 }
 
 // @public (undocumented)
-const Packet_2: Codec<Packet, unknown, never, never> & Diagram.Members<Packet>;
+const Packet_2: Diagram.Diagram<Packet, unknown>;
 
 // @public (undocumented)
 const Participant: Schema.Struct<{
@@ -1619,7 +1618,7 @@ interface Pie extends M.Of<typeof _Model_18> {
 }
 
 // @public (undocumented)
-const Pie_2: Codec<Pie, unknown, never, never> & Diagram.Members<Pie>;
+const Pie_2: Diagram.Diagram<Pie, unknown>;
 
 // @public (undocumented)
 const plan: (model: Gantt) => Plan;
@@ -1647,7 +1646,7 @@ interface QuadrantChart extends M.Of<typeof _Model_19> {
 }
 
 // @public (undocumented)
-const QuadrantChart_2: Codec<QuadrantChart, unknown, never, never> & Diagram.Members<QuadrantChart>;
+const QuadrantChart_2: Diagram.Diagram<QuadrantChart, unknown>;
 
 // @public
 const QUADRANTS: readonly ["topRight", "topLeft", "bottomLeft", "bottomRight"];
@@ -1657,14 +1656,14 @@ interface Radar extends M.Of<typeof _Model_20> {
 }
 
 // @public (undocumented)
-const Radar_2: Codec<Radar, unknown, never, never> & Diagram.Members<Radar>;
+const Radar_2: Diagram.Diagram<Radar, unknown>;
 
 // @public (undocumented)
 interface Railroad extends M.Of<typeof _Model_21> {
 }
 
 // @public (undocumented)
-const Railroad_2: Codec<Railroad, unknown, never, never> & Diagram.Members<Railroad>;
+const Railroad_2: Diagram.Diagram<Railroad, unknown>;
 
 // @public (undocumented)
 const Relation: Schema.Struct<{
@@ -1739,7 +1738,7 @@ interface RequirementDiagram extends M.Of<typeof _Model_22> {
 }
 
 // @public (undocumented)
-const RequirementDiagram_2: Codec<RequirementDiagram, unknown, never, never> & Diagram.Members<RequirementDiagram>;
+const RequirementDiagram_2: Diagram.Diagram<RequirementDiagram, unknown>;
 
 // @public (undocumented)
 const Row: Schema.Struct<{
@@ -1775,7 +1774,7 @@ interface Sankey extends M.Of<typeof _Model_23> {
 }
 
 // @public (undocumented)
-const Sankey_2: Codec<Sankey, unknown, never, never> & Diagram.Members<Sankey>;
+const Sankey_2: Diagram.Diagram<Sankey, unknown>;
 
 // @public (undocumented)
 const Section: Schema.Struct<{
@@ -1809,7 +1808,7 @@ interface Sequence extends M.Of<typeof _Model_24> {
 }
 
 // @public (undocumented)
-const Sequence_2: Codec<Sequence, unknown, never, never> & Diagram.Members<Sequence>;
+const Sequence_2: Diagram.Diagram<Sequence, unknown>;
 
 // @public (undocumented)
 const Series: Schema.Struct<{
@@ -1890,7 +1889,7 @@ interface StateDiagram extends M.Of<typeof _Model_25> {
 }
 
 // @public (undocumented)
-const StateDiagram_2: Codec<StateDiagram, unknown, never, never> & Diagram.Members<StateDiagram>;
+const StateDiagram_2: Diagram.Diagram<StateDiagram, unknown>;
 
 // @public (undocumented)
 const Step: Schema.Struct<{
@@ -1972,7 +1971,7 @@ interface Swimlane extends Flowchart {
 }
 
 // @public (undocumented)
-const Swimlane_2: Codec<Swimlane, unknown, never, never> & Diagram.Members<Swimlane>;
+const Swimlane_2: Diagram.Diagram<Swimlane, unknown>;
 
 // @public (undocumented)
 const Task: Schema.Struct<{
@@ -2023,7 +2022,7 @@ interface Timeline extends M.Of<typeof _Model_26> {
 }
 
 // @public (undocumented)
-const Timeline_2: Codec<Timeline, unknown, never, never> & Diagram.Members<Timeline>;
+const Timeline_2: Diagram.Diagram<Timeline, unknown>;
 
 // @public (undocumented)
 const Transition: Schema.Struct<{
@@ -2037,14 +2036,14 @@ interface Treemap extends M.Of<typeof _Model_27> {
 }
 
 // @public (undocumented)
-const Treemap_2: Codec<Treemap, unknown, never, never> & Diagram.Members<Treemap>;
+const Treemap_2: Diagram.Diagram<Treemap, unknown>;
 
 // @public (undocumented)
 interface TreeView extends M.Of<typeof _Model_28> {
 }
 
 // @public (undocumented)
-const TreeView_2: Codec<TreeView, unknown, never, never> & Diagram.Members<TreeView>;
+const TreeView_2: Diagram.Diagram<TreeView, unknown>;
 
 declare namespace Types {
     export {
@@ -3356,14 +3355,14 @@ interface UseCaseDiagram extends M.Of<typeof _Model_29> {
 }
 
 // @public (undocumented)
-const UseCaseDiagram_2: Codec<UseCaseDiagram, unknown, never, never> & Diagram.Members<UseCaseDiagram>;
+const UseCaseDiagram_2: Diagram.Diagram<UseCaseDiagram, unknown>;
 
 // @public (undocumented)
 interface Venn extends M.Of<typeof _Model_30> {
 }
 
 // @public (undocumented)
-const Venn_2: Codec<Venn, unknown, never, never> & Diagram.Members<Venn>;
+const Venn_2: Diagram.Diagram<Venn, unknown>;
 
 // @public (undocumented)
 const VennSet: Schema.Struct<{
@@ -3383,7 +3382,7 @@ interface Wardley extends M.Of<typeof _Model_31> {
 }
 
 // @public (undocumented)
-const Wardley_2: Codec<Wardley, unknown, never, never> & Diagram.Members<Wardley>;
+const Wardley_2: Diagram.Diagram<Wardley, unknown>;
 
 // @public
 const Way: Schema.Literals<readonly ["right", "left", "up", "down", "x", "y"]>;
@@ -3399,7 +3398,7 @@ interface XyChart extends M.Of<typeof _Model_32> {
 }
 
 // @public (undocumented)
-const XyChart_2: Codec<XyChart, unknown, never, never> & Diagram.Members<XyChart>;
+const XyChart_2: Diagram.Diagram<XyChart, unknown>;
 
 // (No @packageDocumentation comment for this package)
 

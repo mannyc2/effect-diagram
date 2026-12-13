@@ -26,7 +26,7 @@ const draw = (text: string, width?: number) => {
     : undefined
   if (diagram === undefined || Result.isFailure(read)) throw new Error(`not read: ${text}`)
   return Effect.provideService(
-    Diagram.drawUnknown(diagram)(read.success.model, { width }),
+    Diagram.drawUnknown(diagram, read.success.model, { width }),
     Text.TextMetrics,
     Text.metricsBuiltin
   )

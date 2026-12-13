@@ -180,7 +180,7 @@ const motion = (reduced: boolean) => ({ facts: Fact, update, manner: manner(redu
 
 /**
  * The character as a diagram type that moves by its manner: so a board's `between` blends its states by its join
- * (`Diagram.draggable`), and a face half way between two faces is a face.
+ * (`Diagram.dragTarget`), and a face half way between two faces is a face.
  */
 export const Character = Drawn.pipe(Diagram.moving(motion(false)))
 

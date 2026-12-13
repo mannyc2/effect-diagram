@@ -74,7 +74,7 @@ register("look", {
     }
     // A cell in a week that isn't there is a dangling-ref before anything draws.
     const broken = { ...model, cells: [...model.cells, { id: "x", row: "mon", column: "w1999-01-04", value: 1 }] }
-    expect(Array.map(Diagram.problems(Grid)(broken), (x) => x.code)).toContain("dangling-ref")
+    expect(Array.map(Diagram.problems(Grid, broken), (x) => x.code)).toContain("dangling-ref")
   }),
   "custom-coverage-matrix": Effect.map(exampleOf("custom-coverage-matrix"), (e) => {
     // Wide, each column carries its group's name; narrow, a number, and the key below names the group.
@@ -112,7 +112,7 @@ register("look", {
     expect(new Set(Array.map(hops, (m) => m.part)).size).toBe(model.hops.length)
     // The checks come from the two marks: a hop to a stop that isn't there is a dangling-ref, with a fix.
     const broken = { ...model, hops: [...model.hops, { from: "MLBR", to: "SFOO" }] }
-    const [problem] = Diagram.problems(RouteNetwork)(broken)
+    const [problem] = Diagram.problems(RouteNetwork, broken)
     expect(problem).toMatchObject({ code: "dangling-ref", at: "/hops/MLBR->SFOO/to" })
     expect(problem?.fix?.length).toBeGreaterThan(0)
   }),
@@ -146,6 +146,6 @@ register("look", {
     const [hydrogen] = model.elements
     if (hydrogen === undefined) throw new Error("no hydrogen")
     const broken = { ...model, elements: [...model.elements, { ...hydrogen, id: "Xx", category: "nowhere" }] }
-    expect(Array.map(Diagram.problems(periodic.PeriodicTable)(broken), (x) => x.code)).toContain("dangling-ref")
+    expect(Array.map(Diagram.problems(periodic.PeriodicTable, broken), (x) => x.code)).toContain("dangling-ref")
   })
 })

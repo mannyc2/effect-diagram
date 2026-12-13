@@ -154,7 +154,7 @@ describe("extreme looks", () => {
     Effect.gen(function*() {
       for (const look of Record.values(LOOKS)) {
         expect(yield* decodeOverride(look)).toEqual(look)
-        for (const type of TYPES) expect(Schema.is(type)(styled(type, look)), type.name).toBe(true)
+        for (const type of TYPES) expect(Schema.is(type.schema)(styled(type, look)), type.name).toBe(true)
       }
     }))
 

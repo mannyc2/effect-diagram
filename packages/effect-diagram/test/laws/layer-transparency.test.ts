@@ -24,7 +24,7 @@ const mine = Layout.engine({
   run: (graph, spacing, options) => Layout.layered.run(graph, spacing, options)
 })
 
-const flow = Flowchart.guide.example as typeof Flowchart.Type
+const flow = Flowchart.guide.example as typeof Flowchart.schema.Type
 
 const allHold = (results: ReadonlyArray<Testing.LawResult>) => {
   for (const r of results) expect(r, `${r.law}: ${r.message}`).toMatchObject({ ok: true })

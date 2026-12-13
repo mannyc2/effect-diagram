@@ -22,6 +22,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Fit from "../../Fit.ts"
 import type * as Diagram from "./diagramTypes.ts"
+import { drawnOf } from "./drawn.ts"
 
 /** What a draw takes, with its measure and the engines offered by name (`Layout.Engines`). */
 type Options = Diagram.DrawOptions & {
@@ -80,7 +81,7 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const engines = [...self.engines, ...Array.flatMap(offered, (e) => ("run" in e ? [e] : waiting ? [waiting(e)] : []))]
   const { maxWidth, minText, readingWidth } = look.metrics
   // The last scene reaches only the attempt that drew it (`Fit.run`).
-  const context = (settings: Layout.Settings, width?: number, previous?: Scene.Scene): Diagram.Context => (
+  const context = (settings: Layout.Settings, width?: number, previous?: Scene.Scene): Diagram.DrawEnv => (
     { look, style, measure: options.measure, engines, settings, width, previous }
   )
   return {
@@ -201,7 +202,12 @@ const unseen = (m: Scene.Mark): Array<Problem.Problem> => {
  * one is left out, and said `omitted` at each part it drew or showed; a named point holding one is dropped; a size past
  * the range is the size of the marks kept.
  */
-export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Scene.Scene): Diagram.Drawn => {
+export const finish = <M>(
+  self: Diagram.Drawable<M>,
+  model: M,
+  p: Prepared<M>,
+  fitted: Scene.Scene
+): Diagram.Drawn<M> => {
   const draws = typeof self.draws === "function" ? self.draws(fitted) : self.draws ?? []
   // The look's rules first: a width or dash they set can be past SVG's range too.
   const styled = Look.paint(fitted, p.style, p.look, draws)
@@ -222,13 +228,19 @@ export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, f
   ]
   // A drawing that says its own contrast (venn, radar, xychart) is not said twice.
   const said = new Set(Array.flatMap(problems, (q) => (q.code === "low-contrast" ? [q.at] : [])))
-  return { scene, problems: [...problems, ...Array.filter(legible, (q) => !said.has(q.at))] }
+  return drawnOf(model, scene, [...problems, ...Array.filter(legible, (q) => !said.has(q.at))])
 }
 
 /** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no door throws. */
-export const failed = (name: string, width: number | undefined, code: Problem.Code, why: unknown): Diagram.Drawn => {
+export const failed = <M>(
+  name: string,
+  model: M,
+  width: number | undefined,
+  code: Problem.Code,
+  why: unknown
+): Diagram.Drawn<M> => {
   const said = why instanceof Error ? why.message : String(why)
   const message = `the ${name} drawing ${code === "omitted" ? "threw" : "ran past its units of work"}: ${said}`
   const scene = { ...Scene.empty(width ?? 0, 0), type: name }
-  return { scene, problems: [Problem.make(code, "", message, { severity: "error" })] }
+  return drawnOf(model, scene, [Problem.make(code, "", message, { severity: "error" })])
 }

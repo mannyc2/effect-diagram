@@ -23,7 +23,7 @@ const isModel = Schema.is(FlowchartModel)
 const draw = (text: string, width: number): Effect.Effect<Scene.Scene> => {
   const r = Mermaid.read([mermaid])(text)
   if (Result.isFailure(r) || !isModel(r.success.model)) throw new Error("does not read")
-  return Effect.map(Diagram.draw(Flowchart, r.success.model, { width }), (d) => d.scene).pipe(
+  return Effect.map(Effect.orDie(Diagram.draw(Flowchart, r.success.model, { width })), (d) => d.scene).pipe(
     Effect.provide(Testing.fixedText())
   )
 }

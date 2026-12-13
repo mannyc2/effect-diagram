@@ -26,6 +26,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Arrange from "./internal/visual/arrange.ts"
 import * as Emit from "./internal/visual/emit.ts"
@@ -33,6 +34,7 @@ import * as Layout from "./internal/visual/layout.ts"
 import * as N from "./internal/visual/node.ts"
 import * as Prep from "./internal/visual/prepare.ts"
 import * as Refs from "./internal/visual/refs.ts"
+import { PreparedTypeId } from "./internal/visual/visualTypes.ts"
 import type {
   AnchorExpr,
   AnchorRef,
@@ -116,8 +118,12 @@ export const isVisual = (u: unknown): u is Visual => N.isNode(u)
 /** Whether a value is a ref. */
 export const isRef: (u: unknown) => u is Ref = Refs.isRef
 
-/** Whether a value is a prepared visual. */
-export const isPreparedVisual = (u: unknown): u is PreparedVisual => Prep.isPrepared(u)
+/**
+ * Whether a value is a prepared visual: it carries the brand (`PreparedTypeId`), whether `prepare` made it or another
+ * stage did (a diagram's drawing, `Diagram.Drawn.prepared`). Total: any value may be asked.
+ */
+export const isPreparedVisual = (u: unknown): u is PreparedVisual =>
+  Predicate.hasProperty(u, PreparedTypeId) && u[PreparedTypeId] === PreparedTypeId
 
 // ── 2. Constructors ──────────────────────────────────────────────────────────
 

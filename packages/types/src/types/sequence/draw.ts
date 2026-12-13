@@ -219,7 +219,7 @@ const wrapped = (plan: L.Plan): Array<Problem.Problem> => {
 }
 
 /** Paints the lanes. */
-const paint = (model: Sequence, context: Diagram.Context, plan: L.Plan, extra: ReadonlyArray<Problem.Problem>) => {
+const paint = (model: Sequence, context: Diagram.DrawEnv, plan: L.Plan, extra: ReadonlyArray<Problem.Problem>) => {
   const P = pen(context, [])
   const { marks, m } = P
   backdrop(P, plan)

@@ -98,7 +98,7 @@ const shape = (closed: boolean, ...pieces: ReadonlyArray<ReadonlyArray<number>>)
   }
   return Scene.cubicOutline([{ points: out, closed }])
 }
-const kit = (model: Cynefin, context: Diagram.Context, wrap: number) => {
+const kit = (model: Cynefin, context: Diagram.DrawEnv, wrap: number) => {
   const m = context.look.metrics
   const f = {
     head: D.fontOf(m, "heading", { weight: 600 }),
@@ -141,7 +141,7 @@ type Kit = ReturnType<typeof kit>
 type Block = ReturnType<Kit["block"]>
 
 /** Each domain's words and place, and the quarters' and the oval's size. */
-const layout = (model: Cynefin, context: Diagram.Context, most: number) => {
+const layout = (model: Cynefin, context: Diagram.DrawEnv, most: number) => {
   const k = kit(model, context, Math.max(120, most - 2 * MARGIN))
   const blocks = new Map(Array.map(NAMES, (n) => [n, k.block(n)] as const))
   const at = (n: Name): Block => blocks.get(n) ?? k.block(n)

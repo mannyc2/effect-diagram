@@ -56,6 +56,8 @@ dist/internal/run/diagramTypes.d.ts
 dist/internal/run/diagramTypes.js
 dist/internal/run/draw.d.ts
 dist/internal/run/draw.js
+dist/internal/run/drawn.d.ts
+dist/internal/run/drawn.js
 dist/internal/run/network.d.ts
 dist/internal/run/network.js
 dist/internal/run/pipeline.d.ts

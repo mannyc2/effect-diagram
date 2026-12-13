@@ -111,3 +111,10 @@ export * as SolverLaws from "./solverLaws.ts"
  * and one read per picture), each under the program's rasterizer.
  */
 export * as RenderLaws from "./renderLaws.ts"
+
+/**
+ * `DiagramLaws`: a diagram is a frozen struct beside its Schema (`diagramBuilderImmutableLaw`), draws through the
+ * public `Visual` (`diagramUsesPublicVisualLaw`), folds to JSON and back with its closures by registered key
+ * (`visualFoldRoundTripLaw`), and keeps defects apart from typed draw errors (`drawSeparatesDefectLaw`).
+ */
+export * as DiagramLaws from "./diagramLaws.ts"

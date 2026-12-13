@@ -15,7 +15,7 @@ import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import type { Context, Form } from "../run/diagramTypes.ts"
+import type { DrawEnv, Form } from "../run/diagramTypes.ts"
 import { type Arranged, arranged, place } from "./graphArrange.ts"
 import { type Canvas, frame, paintGroupsAndLines, paintNodes, placeLabels } from "./graphPaint.ts"
 import { prepare, type Prepared, type Spec, STACKED } from "./graphPrepare.ts"
@@ -29,7 +29,7 @@ export const DRAWS: ReadonlyArray<Look.Shaping> = ["size", "weight", "font", "sh
  */
 export const draw = (
   spec: Spec,
-  context: Context,
+  context: DrawEnv,
   arrange?: (p: Prepared) => Arranged,
   prepared?: Prepared
 ): Kernel.Run<Scene.Scene> => {

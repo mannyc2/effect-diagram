@@ -9,11 +9,11 @@ import { prepareExample } from "../../src/draw.ts"
 import uscis from "../flowchart-uscis-naturalization.ts"
 
 const p = prepareExample(uscis)
-const run = <A>(effect: Effect.Effect<A, never, Text.TextMetrics>) =>
+const run = <A, E>(effect: Effect.Effect<A, E, Text.TextMetrics>) =>
   Effect.runSync(Effect.provideService(effect, Text.TextMetrics, Text.metricsBuiltin))
 
 /** Each form from 320 to 1440 px: where it starts, its name, and the smallest text it draws. */
-export const forms = Array.map(run(Diagram.responsive(p.diagram)(p.checked, { min: 320, max: 1440 })), (f) => ({
+export const forms = Array.map(run(Diagram.responsive(p.diagram, p.checked, { min: 320, max: 1440 })), (f) => ({
   from: f.from,
   form: f.drawn.scene.fit.form,
   smallestText: f.drawn.scene.fit.smallestText

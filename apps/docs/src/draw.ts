@@ -46,7 +46,7 @@ export const prepare = (format: Format, text: string, key?: Key): Prepared => {
   if (Result.isFailure(r)) {
     throw new Error(`does not read: ${Array.join(Array.map(r.failure, (p) => `${p.code} ${p.at} ${p.message}`), "; ")}`)
   }
-  const salvaged = Diagram.salvage(r.success.diagram)(r.success.model)
+  const salvaged = Diagram.salvage(r.success.diagram, r.success.model)
   return {
     diagram: r.success.diagram,
     model: r.success.model,
@@ -60,7 +60,7 @@ const parseJson = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))
 /** A JSON model of a type beyond the 33 (a guide's own type), salvaged. */
 export const prepareWith = (diagram: Diagram.Any, text: string): Prepared => {
   const model = Result.getOrThrow(parseJson(text))
-  const salvaged = Diagram.salvage(diagram)(model)
+  const salvaged = Diagram.salvage(diagram, model)
   return { diagram, model, checked: salvaged.model, found: salvaged.problems }
 }
 
@@ -92,7 +92,7 @@ export const alsoOf = (e: Example, p: Prepared, also: NonNullable<Example["also"
  * `Diagram.describe`'s (a type of an example's own may write none), so each drawing has its alt text.
  */
 const described = (p: Prepared, scene: Scene.Scene): Scene.Scene =>
-  scene.description === "" ? { ...scene, description: Diagram.describe(p.diagram)(p.checked) } : scene
+  scene.description === "" ? { ...scene, description: Diagram.describe(p.diagram, p.checked) } : scene
 
 /** The most a gallery card's alt text holds, in characters: about what a screen reader says before it loses you. */
 export const altMost = 125
@@ -185,7 +185,7 @@ const summary = (text: string): string => {
  * A gallery card's alt text: `Diagram.describe`'s first sentence, its summary, cut to `altMost` characters
  * (`shortAlt`). The example's own page keeps the whole description.
  */
-export const altOf = (p: Prepared): string => shortAlt(summary(Diagram.describe(p.diagram)(p.checked)))
+export const altOf = (p: Prepared): string => shortAlt(summary(Diagram.describe(p.diagram, p.checked)))
 
 /** One drawing at a width; given the last scene of the diagram (`DrawOptions.previous`), drawn near it. */
 export const at = (p: Prepared, width: number, previous?: Scene.Scene): Diagram.Drawn => {
@@ -199,7 +199,7 @@ export const at = (p: Prepared, width: number, previous?: Scene.Scene): Diagram.
 /** Every form between 320 and 1440 px, each from the width it starts at, for `Responsive` and `Svg.responsive`. */
 export const forms = (p: Prepared): ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }> =>
   Array.map(
-    run(Diagram.responsive(p.diagram)(p.checked, { ...range, ...(p.look === undefined ? {} : { look: p.look }) })),
+    run(Diagram.responsive(p.diagram, p.checked, { ...range, ...(p.look === undefined ? {} : { look: p.look }) })),
     (f) => ({ from: f.from, scene: described(p, f.drawn.scene) })
   )
 

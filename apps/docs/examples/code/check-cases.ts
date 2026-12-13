@@ -47,7 +47,7 @@ export const codecs: ReadonlyArray<Mermaid.Codec<any>> = [
 ]
 
 /** An Effect that measures text, run with the built-in metrics. */
-export const measured = <A>(effect: Effect.Effect<A, never, Text.TextMetrics>): A =>
+export const measured = <A, E>(effect: Effect.Effect<A, E, Text.TextMetrics>): A =>
   Effect.runSync(Effect.provideService(effect, Text.TextMetrics, Text.metricsBuiltin))
 
 /** What reading a text finds, whether it reads or not. */
@@ -59,11 +59,11 @@ export const read = (text: string): ReadonlyArray<Problem.Problem> => {
 
 /** What a diagram's checks find on `model`, within a budget. */
 export const checkOf = (diagram: Diagram.Any) => (model: unknown, maxParts?: number) =>
-  Diagram.problems(diagram)(model, maxParts === undefined ? {} : { budget: { maxParts } })
+  Diagram.problems(diagram, model, maxParts === undefined ? {} : { budget: { maxParts } })
 
 /** A model salvaged and drawn on `diagram`, with every check and drawing problem. */
 export const drawModel = (diagram: Diagram.Any, model: unknown, width?: number) => {
-  const { model: checked, problems } = Diagram.salvage(diagram)(model)
+  const { model: checked, problems } = Diagram.salvage(diagram, model)
   return [...problems, ...measured(Diagram.draw(diagram, checked, { width })).problems]
 }
 

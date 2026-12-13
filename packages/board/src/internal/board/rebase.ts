@@ -77,7 +77,7 @@ const isIndex = (token: string | undefined): boolean => token !== undefined && /
 export const docOf = <M, E>(live: Live<M, E>, s: State<M>, target: "model" | "look") =>
   target === "look" ? { colls: [], doc: s.look } : {
     colls: live.diagram.collections,
-    doc: Result.getOrElse(Schema.encodeUnknownResult(live.diagram)(s.model), () => s.model)
+    doc: Result.getOrElse(Schema.encodeUnknownResult(live.diagram.schema)(s.model), () => s.model)
   }
 
 /**

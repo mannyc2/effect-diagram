@@ -10,11 +10,11 @@ import * as Schema from "effect/Schema"
 import semver from "../railroad-semver.ts"
 
 export const clean = Result.getOrThrow(Schema.decodeResult(mermaid.codec)(semver.text))
-export const cleanProblems = Diagram.problems(Railroad)(clean)
+export const cleanProblems = Diagram.problems(Railroad, clean)
 
 /** Repeating `version-core` raises `duplicate-id` and offers a JSON Patch that renames the later rule. */
 export const duplicated = { ...clean, rules: [...clean.rules, ...clean.rules.slice(1, 2)] }
-export const duplicateProblems = Diagram.problems(Railroad)(duplicated)
+export const duplicateProblems = Diagram.problems(Railroad, duplicated)
 export const repaired = Patch.apply(Railroad)(duplicated, duplicateProblems[0]?.fix ?? [])
 
 /** An unclosed parenthesis in Mermaid text fails reading with `syntax` at the exact line and column. */

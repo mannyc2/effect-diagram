@@ -52,7 +52,7 @@ const edit = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, donor: Rec, c: typ
   const taken = new Set(Array.map(parts, (p) => p.id))
   const fields = Array.filter(Record.keys({ ...doc, ...donor }), (k) => !Array.some(colls, (coll) => coll.key === k))
   const after = (next: Rec): Patch.Patch | undefined => {
-    const r = Data.check(diagram, connect(diagram, next))
+    const r = Data.check(diagram.schema, connect(diagram, next))
     return Result.isSuccess(r) ? Patch.diff(diagram)(model, r.success) : undefined
   }
   const put = (key: string, change: (list: Array<unknown>) => unknown) => {

@@ -47,7 +47,7 @@ export const lookOverrideCompositionLaw = <M, E>(
       Effect.provideService(Look.Current, base)
     )
     const lookOf = (options?: Diagram.DrawOptions) =>
-      Effect.map(Diagram.draw(diagram, model, options), (d) => d.scene.look)
+      Effect.map(Effect.orDie(Diagram.draw(diagram, model, options)), (d) => d.scene.look)
     const around = yield* lookOf().pipe(Look.withOverride(outer), Effect.provideService(Look.Current, base))
     const given = yield* lookOf({ look: Look.contrast }).pipe(
       Look.withOverride(outer),

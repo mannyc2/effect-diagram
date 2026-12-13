@@ -225,7 +225,7 @@ describe("DiagramView, Responsive and Figure", () => {
 
   it.effect("ships every form of a drawing under container queries, with no script", () =>
     run(Effect.gen(function*() {
-      const forms = yield* Diagram.responsive(Flowchart)(branching(12), { min: 320, max: 1440 })
+      const forms = yield* Diagram.responsive(Flowchart, branching(12), { min: 320, max: 1440 })
       const drawings = Array.map(forms, (f) => ({ from: f.from, scene: f.drawn.scene }))
       const result = yield* ssr(page((h) => Responsive(h, drawings)), {})
       const doc = parse(result.html)

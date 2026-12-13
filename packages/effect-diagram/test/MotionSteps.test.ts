@@ -73,9 +73,9 @@ const fade = (target: string, start?: Motion.Start, duration = 100): Motion.Step
   start
 })
 
-const isCurve = Schema.is(Look.Curve)
-const isPreset = Schema.is(Look.Preset)
-const decodeLook = Schema.decodeEffect(Look.schema)
+const isCurve = Schema.is(Look.CurveSpecSchema)
+const isPreset = Schema.is(Look.PresetSchema)
+const decodeLook = Schema.decodeEffect(Look.Schema)
 
 describe("Motion with character", () => {
   it.effect("curves: names, Beziers, steps, and springs that ring past the target and land on it", () =>

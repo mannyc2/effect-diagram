@@ -69,7 +69,7 @@ export const apply = <M, E>(
   }
   return { model: s.model, look, undo: lookBack(s.look, look) }
 }
-const isLook = /*#__PURE__*/ Schema.is(Look.schema)
+const isLook = /*#__PURE__*/ Schema.is(Look.Schema)
 
 const isIndex = (token: string | undefined): boolean => token !== undefined && /^\d+$/.test(token)
 

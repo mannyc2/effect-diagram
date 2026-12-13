@@ -29,17 +29,26 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Reducer from "effect/Reducer"
+import type * as Schema_ from "effect/Schema"
+import type * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Audit from "./internal/look/audit.ts"
 import * as Derive from "./internal/look/derive.ts"
 import * as Plain from "./internal/look/look.ts"
 import type { Brand, Look, Metrics, Override, Palette, Rule, Style } from "./internal/look/lookTypes.ts"
-import { TypeId } from "./internal/look/lookTypes.ts"
+import { LookSchema, TypeId } from "./internal/look/lookTypes.ts"
 import * as Palettes from "./internal/look/palettes.ts"
 import * as Presets from "./internal/look/presets.ts"
 import * as Rules from "./internal/look/style.ts"
 import type * as Scene from "./internal/scene/sceneTypes.ts"
 
-export { MarkerDef, override, Rule, schema, ShapeDef, Style } from "./internal/look/lookTypes.ts"
+export {
+  MarkerDefSchema,
+  OverrideSchema,
+  rule,
+  RuleSchema,
+  ShapeDefSchema,
+  StyleSchema
+} from "./internal/look/lookTypes.ts"
 
 export {
   /** A look's brand: an own string key every look carries, so a spread keeps it. `isLook` checks it. */
@@ -54,17 +63,28 @@ export const isLook = (u: unknown): u is Look => Predicate.hasProperty(u, TypeId
 export type {
   Brand,
   Look,
+  MarkerDef,
   Metrics,
   Motion,
   Override,
   Palette,
+  Rule,
   Scheme,
+  ShapeDef,
   Shaping,
+  Style,
   Styles,
   TypeStep
 } from "./internal/look/lookTypes.ts"
-export { Curve, Preset } from "./internal/look/motion.ts"
-export type { CurveName, Direction, PosePreset, PresetName } from "./internal/look/motion.ts"
+export { CurveSpecSchema, PresetSchema } from "./internal/look/motion.ts"
+export type { CurveName, CurveSpec, Direction, PosePreset, Preset, PresetName } from "./internal/look/motion.ts"
+
+/**
+ * The Schema of a look, for files, tools and a board's restyle: decoding checks the ranges a real look keeps (text
+ * from the 11 px floor to 48 px, strokes 0.5 to 8 px, widths 320 to 4,096 px, motion to 10 s) and brands it; encoding
+ * leaves the brand out.
+ */
+export const Schema: Schema_.Codec<Look, unknown> = LookSchema
 export type { Resolved } from "./internal/look/style.ts"
 
 /** The designed default (r11's tokens), light and dark. */
@@ -79,8 +99,14 @@ export const contrast: Look = Presets.contrast
 /** Mermaid's default palette and shapes, for migrating pages that should look as they did. */
 export const mermaid: Look = Presets.mermaid
 
-/** Overrides merged left to right: objects one level deep, rules concatenated, types merged per type. Plain. */
-export const merge: (look: Look, ...overrides: ReadonlyArray<Override | undefined>) => Look = Plain.merge
+/**
+ * Overrides merged over a look left to right: objects one level deep, rules concatenated, types merged per type.
+ * Subject first, or piped. Plain.
+ */
+export const merge: {
+  (...overrides: ReadonlyArray<Override | undefined>): (self: Look) => Look
+  (self: Look, ...overrides: ReadonlyArray<Override | undefined>): Look
+} = /*#__PURE__*/ dual((args) => isLook(args[0]), Plain.merge)
 
 /**
  * The look a draw takes when it is given none (`options.look` wins over it): `standard` unless provided. A pure default,
@@ -92,6 +118,17 @@ export class Current extends /*#__PURE__*/ Context.Reference<Look>("~effect-diag
 
 /** A layer that makes `look` the look draws take when they are given none (`Current`). */
 export const layer = (look: Look): Layer.Layer<never> => Layer.succeed(Current, look)
+
+/**
+ * The live look of a long-lived host (a board, a stage): one look as state, which a host changes as the reader
+ * switches themes and every view subscribed to it redraws (`Look.affects` says how much). `Current` stays the pure
+ * default a single draw takes; this is for what keeps running. Provide it with
+ * `Layer.effect(ThemeService, Effect.map(SubscriptionRef.make(look), (current) => ({ current })))`.
+ */
+export class ThemeService extends /*#__PURE__*/ Context.Service<ThemeService, {
+  /** The look now, and every look after it. */
+  readonly current: SubscriptionRef.SubscriptionRef<Look>
+}>()("~effect-diagram/scene/Look/ThemeService") {}
 
 /**
  * An effect run with an override merged over the look around it (`Current`), as `merge` merges: nested overrides

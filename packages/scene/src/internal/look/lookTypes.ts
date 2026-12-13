@@ -14,8 +14,11 @@ import * as Motions from "./motion.ts"
 
 /** One step of the type scale: size and line height in px, and weight. */
 export interface TypeStep {
+  /** The font size, in px. */
   readonly size: number
+  /** The line height, in px. */
   readonly line: number
+  /** The CSS weight, 100 to 900. */
   readonly weight: number
 }
 
@@ -23,32 +26,73 @@ export interface TypeStep {
 export interface Metrics {
   /** The face, with its file: the default is a Geist subset (11.6 KB woff2) named "Geist ED". */
   readonly font: Text.Font
+  /** The monospaced face, for code and figures that line up. */
   readonly mono: Text.Font
   /** Two text levels for most labels (14 px, 12 px secondary) and a 20 px title. */
   readonly type: {
+    /** Captions and the smallest notes. */
     readonly caption: TypeStep
+    /** Running text. */
     readonly body: TypeStep
+    /** Labels on shapes and lines. */
     readonly label: TypeStep
+    /** Headings of groups and sections. */
     readonly heading: TypeStep
+    /** A drawing's title. */
     readonly title: TypeStep
   }
   /** A 4 px grid; padding and margins are multiples of it. */
   readonly space: {
+    /** The grid step, in px. */
     readonly grid: number
+    /** A node's padding, in px: top and bottom, then left and right. */
     readonly nodePadding: readonly [block: number, inline: number]
+    /** A group's padding, in px. */
     readonly groupPadding: number
-    readonly margin: { readonly wide: number; readonly narrow: number }
+    /** The room around a drawing, in px: on a wide page and on a narrow one. */
+    readonly margin: {
+      /** On a wide page. */
+      readonly wide: number
+      /** On a narrow page. */
+      readonly narrow: number
+    }
   }
+  /** How close things sit: `compact`, `regular` or `airy`. */
   readonly density: "compact" | "regular" | "airy"
   /** Four weights: grid 1, border 1, edge 1.5, emphasis 2 (px). */
-  readonly stroke: { readonly grid: number; readonly border: number; readonly edge: number; readonly emphasis: number }
-  readonly radius: { readonly node: number; readonly group: number; readonly bar: number }
+  readonly stroke: {
+    /** Gridlines and guides. */
+    readonly grid: number
+    /** Shapes' borders. */
+    readonly border: number
+    /** Lines between shapes. */
+    readonly edge: number
+    /** What is picked out. */
+    readonly emphasis: number
+  }
+  /** Corner radii, in px. */
+  readonly radius: {
+    /** A node's corners. */
+    readonly node: number
+    /** A group's corners. */
+    readonly group: number
+    /** A bar's corners (charts, timelines). */
+    readonly bar: number
+  }
   /** Arrowheads scale with the stroke: a filled triangle, tip on the target's border. */
-  readonly arrowhead: { readonly lengthPerStroke: number; readonly halfWidthPerStroke: number }
+  readonly arrowhead: {
+    /** Its length, in line widths. */
+    readonly lengthPerStroke: number
+    /** Half its width, in line widths. */
+    readonly halfWidthPerStroke: number
+  }
+  /** How lines between shapes bend: in curves, at right angles, or not at all. */
   readonly curve: "curved" | "orthogonal" | "straight"
+  /** How labels wrap. */
   readonly label: {
     /** Wrap width in em; labels wrap before anything shrinks. */
     readonly wrap: number
+    /** The most lines a label takes before it is cut short. */
     readonly maxLines: number
   }
   /** The legible floor in CSS px: fitting never draws text smaller. The default is 12; never below 11. */
@@ -64,40 +108,72 @@ export interface Metrics {
  * 4.5:1 and APCA |Lc| >= 60, every line that identifies something 3:1, in light and dark (0 failures, r11).
  */
 export interface Palette {
+  /** The page behind everything. */
   readonly canvas: string
+  /** A shape's fill. */
   readonly surface: string
+  /** A quieter fill: groups, bands, a hovered row. */
   readonly subtle: string
+  /** Fills that recede: disabled parts, tracks behind bars. */
   readonly muted: string
   /** Guides that identify nothing (gridlines); exempt from 3:1. */
   readonly grid: string
+  /** Shapes' borders, 3:1 on the canvas. */
   readonly border: string
+  /** Lines between shapes, 3:1 on the canvas. */
   readonly edge: string
+  /** Lines and marks that stand out. */
   readonly strong: string
+  /** Text, 4.5:1 on the canvas and surfaces. */
   readonly text: string
+  /** Secondary text, 4.5:1 as well. */
   readonly text2: string
+  /** Text on an accent fill. */
   readonly textOnAccent: string
   /** The one accent: data marks, tags, focus. */
   readonly accent: string
+  /** A wash of the accent, for fills that carry it. */
   readonly accentTint: string
+  /** The accent as a line, 3:1 on the canvas. */
   readonly accentLine: string
+  /** The accent as text, 4.5:1 on the canvas. */
   readonly accentText: string
+  /** What failed or is at risk. */
   readonly danger: string
+  /** A wash of `danger`, for fills. */
   readonly dangerTint: string
+  /** What needs a look. */
   readonly warning: string
+  /** What went well. */
   readonly success: string
   /** Okabe-Ito, only when categories carry meaning; direct labels past eight. */
   readonly categorical: ReadonlyArray<string>
+  /** Steps from low to high, for one measure. */
   readonly sequential: ReadonlyArray<string>
+  /** Steps out from a middle both ways, for a measure with a centre. */
   readonly diverging: ReadonlyArray<string>
-  readonly dash: { readonly reply: string; readonly deadEnd: string }
+  /** Dash patterns, as SVG's `stroke-dasharray` takes them. */
+  readonly dash: {
+    /** A reply (sequence diagrams' dashed returns). */
+    readonly reply: string
+    /** A line that leads nowhere. */
+    readonly deadEnd: string
+  }
 }
 
 /** A node outline as SVG path data in a unit box, stretched to the node's box. */
-export const ShapeDef = /*#__PURE__*/ Schema.Struct({
+export interface ShapeDef {
+  /** SVG path data in a unit box (0 to 1 each way). */
+  readonly path: string
+  /** Whether it is filled; an outline that is not is only stroked. */
+  readonly filled?: boolean
+}
+
+/** The Schema of a shape: SVG path data, and whether it is filled. */
+export const ShapeDefSchema: Schema.Codec<ShapeDef> = /*#__PURE__*/ Schema.Struct({
   path: Schema.String,
   filled: /*#__PURE__*/ Schema.optionalKey(Schema.Boolean)
 })
-export type ShapeDef = typeof ShapeDef.Type
 
 const opt = Schema.optionalKey
 /** A number a real look keeps, `min` to `max`; `Testing.arbitrary` draws only from `lo` to `hi` within it. */
@@ -112,46 +188,86 @@ const drawn = (minimum: number, maximum: number) =>
   Schema.Finite.check(Schema.makeFilter(() => true, { arbitraryConstraint: { minimum, maximum, order: Order.Number } }))
 
 /** A line end as SVG path data in a unit box, tip at (1, 0.5), drawn at `size` times the line width. */
-export const MarkerDef = /*#__PURE__*/ Schema.Struct({
+export interface MarkerDef {
+  /** SVG path data in a unit box, its tip at (1, 0.5). */
+  readonly path: string
+  /** How big it is drawn, in line widths (1 to 16). */
+  readonly size?: number
+  /** Whether it is filled; one that is not is only stroked. */
+  readonly filled?: boolean
+}
+
+/** The Schema of a line end: SVG path data, its size in line widths, and whether it is filled. */
+export const MarkerDefSchema: Schema.Codec<MarkerDef> = /*#__PURE__*/ Schema.Struct({
   path: Schema.String,
   size: /*#__PURE__*/ opt(/*#__PURE__*/ within(1, 16)),
   filled: /*#__PURE__*/ opt(Schema.Boolean)
 })
-export type MarkerDef = typeof MarkerDef.Type
 
 /** What a rule sets. Colours are palette names (`accent`, `categorical.3`, `danger`) or CSS colours. */
+export interface Style {
+  /** A shape's fill: a palette name, a CSS colour, or a gradient or pattern the look's `defs` name. */
+  readonly fill?: string
+  /** A shape's or line's stroke colour. */
+  readonly stroke?: string
+  /** A stroke token, or px (Mermaid's `stroke-width:2px`). */
+  readonly strokeWidth?: "grid" | "border" | "edge" | "emphasis" | number
+  /** A dash pattern, in px: on, off, and so on. */
+  readonly dash?: ReadonlyArray<number>
+  /** The part's opacity, 0 to 1. */
+  readonly opacity?: number
+  /** A node's shape by name (the look's `shapes` or the type's), drawn by the graph types. */
+  readonly shape?: string
+  /** A line's end marker at its target, by name, drawn by the graph types. */
+  readonly head?: string
+  /** A line's end marker at its source, by name, drawn by the graph types. */
+  readonly tail?: string
+  /** An icon by name, drawn on architecture's services and groups. */
+  readonly icon?: string
+  /** Leaves the part undrawn (hide a series, a slice); the part stays in the model. */
+  readonly hidden?: boolean
+  /** Text colour (Mermaid's `color:`). */
+  readonly color?: string
+  /** Effects by name in the look's `defs.effects`, on a part's shapes and lines: a shadow, a sticker, a glow. */
+  readonly effect?: string | ReadonlyArray<string>
+  /** How a part's shapes and lines mix with what is under them. */
+  readonly blend?: Scene.BlendMode
+  /** The text's step of the type scale; applied before measuring. */
+  readonly size?: "caption" | "body" | "label" | "heading" | "title"
+  /** The text's weight; applied before measuring. */
+  readonly weight?: 400 | 500 | 600 | 700
+  /** The text's face, the body's or the mono one; applied before measuring. */
+  readonly font?: "body" | "mono"
+}
+
+/** The Schema of what a rule sets. */
 // dprint-ignore: the fields without a comment, a few per line
-export const Style = /*#__PURE__*/ (() =>
+export const StyleSchema: Schema.Codec<Style> = /*#__PURE__*/ (() =>
   Schema.Struct({
     fill: opt(Schema.String), stroke: opt(Schema.String),
-    /** A stroke token, or px (Mermaid's `stroke-width:2px`). */
     strokeWidth: opt(Schema.Union([Schema.Literals(["grid", "border", "edge", "emphasis"]), drawn(0, 8)])),
     dash: opt(Schema.Array(drawn(0, 16))), opacity: opt(drawn(0, 1)),
-    /** A node's shape by name (the look's `shapes` or the type's), drawn by the graph types. */
-    shape: opt(Schema.String),
-    /** A line's end markers by name, drawn by the graph types. */
-    head: opt(Schema.String), tail: opt(Schema.String),
-    /** An icon by name, drawn on architecture's services and groups. */
-    icon: opt(Schema.String),
-    /** Leaves the part undrawn (hide a series, a slice); the part stays in the model. */
-    hidden: opt(Schema.Boolean),
-    /** Text colour (Mermaid's `color:`). */
-    color: opt(Schema.String),
-    /** Effects by name in the look's `defs.effects`, on a part's shapes and lines: a shadow, a sticker, a glow. */
-    effect: opt(Defs.EffectNames),
-    /** How a part's shapes and lines mix with what is under them. */
-    blend: opt(Defs.BlendMode),
-    /** Text fields: applied before measuring. */
+    shape: opt(Schema.String), head: opt(Schema.String), tail: opt(Schema.String), icon: opt(Schema.String),
+    hidden: opt(Schema.Boolean), color: opt(Schema.String), effect: opt(Defs.EffectNames), blend: opt(Defs.BlendMode),
     size: opt(Schema.Literals(["caption", "body", "label", "heading", "title"])),
     weight: opt(Schema.Literals([400, 500, 600, 700])),
     font: opt(Schema.Literals(["body", "mono"]))
   }).annotate({ identifier: "Style" }))()
-export type Style = typeof Style.Type
 
 /** A style rule: the parts and marks it picks, and what it sets. */
-export const Rule =
-  /*#__PURE__*/ (() => Schema.Struct({ when: Part.Select, set: Style }).annotate({ identifier: "LookRule" }))()
-export type Rule = typeof Rule.Type
+export interface Rule {
+  /** The parts and marks it picks, in the shared `Part.Select` language. */
+  readonly when: Part.Select
+  /** What it sets on them. */
+  readonly set: Style
+}
+
+/** The Schema of a style rule. */
+export const RuleSchema: Schema.Codec<Rule> =
+  /*#__PURE__*/ (() => Schema.Struct({ when: Part.Select, set: StyleSchema }).annotate({ identifier: "LookRule" }))()
+
+/** A rule from what it picks and what it sets: `rule({ role: "edge" }, { stroke: "accent" })`. */
+export const rule = (when: Part.Select, set: Style): Rule => ({ when, set })
 
 /**
  * A type's look rules resolved for one model (`Diagram.Context.style`): the style a part's marks of one role get, the
@@ -172,8 +288,11 @@ export type Shaping = "size" | "weight" | "font" | "shape" | "icon" | "head" | "
  * name none (`Motion.timeline`'s `reveal`).
  */
 export interface Motion {
+  /** A transition's length, in ms. */
   readonly duration: number
-  readonly easing: Motions.Curve
+  /** The curve a transition moves along when it names none. */
+  readonly easing: Motions.CurveSpec
+  /** The preset reveals and hides take when they name none. */
   readonly reveal?: Motions.Preset | undefined
 }
 
@@ -193,30 +312,47 @@ export type TypeId = typeof TypeId
 export interface Look {
   /** The brand `isLook` checks: every look has it, whatever made it. */
   readonly [TypeId]: TypeId
+  /** Its name, recorded on every scene drawn in it. */
   readonly name: string
+  /** The half that changes layout: faces, type scale, spacing, strokes, corners, widths. */
   readonly metrics: Metrics
+  /** The light palette. */
   readonly light: Palette
   /** A dark palette over the same metrics; writers switch between them without new layout. */
   readonly dark?: Palette | undefined
+  /** Node outlines by name, besides the native ones (`NATIVE_SHAPES`). */
   readonly shapes: Readonly<Record<string, ShapeDef>>
+  /** Line ends by name. */
   readonly markers: Readonly<Record<string, MarkerDef>>
+  /** Motion defaults: a transition's length and curve, and the reveal preset. */
   readonly motion: Motion
+  /** Style rules, least specific first among equals in order. */
   readonly rules: ReadonlyArray<Rule>
   /** Per-type refinements, by type name. */
   readonly types?: Readonly<Record<string, Override>> | undefined
+  /** Gradients, patterns and effects by name. */
   readonly defs?: Scene.Defs | undefined
 }
 
 /** What a model's `look` field, a file, Mermaid front matter or an LLM writes: any field, one level deep. */
 export interface Override {
+  /** A new name. */
   readonly name?: string
+  /** Metrics to change: each group one level deep (`maxWidth` whole). */
   readonly metrics?: { readonly [K in keyof Metrics]?: K extends "maxWidth" ? Metrics[K] : Partial<Metrics[K]> }
+  /** Light colours to change. */
   readonly light?: Partial<Palette>
+  /** Dark colours to change. */
   readonly dark?: Partial<Palette>
+  /** Shapes to add or replace, by name. */
   readonly shapes?: Readonly<Record<string, ShapeDef>>
+  /** Line ends to add or replace, by name. */
   readonly markers?: Readonly<Record<string, MarkerDef>>
+  /** Motion defaults to change. */
   readonly motion?: Partial<Motion>
+  /** Rules added after the look's own. */
   readonly rules?: ReadonlyArray<Rule>
+  /** Per-type refinements, merged per type. */
   readonly types?: Readonly<Record<string, Override>>
   /** Merged by name: a def given here replaces the look's of that name. */
   readonly defs?: Scene.Defs
@@ -224,11 +360,17 @@ export interface Override {
 
 /** What `derive` builds a look from: one brand colour, and optionally a name, a background, a font, a density and rules. */
 export interface Brand {
+  /** The look's name (`derived` unless given). */
   readonly name?: string | undefined
+  /** The brand colour, any CSS colour: the accent everything else is pulled toward. */
   readonly accent: string
+  /** The light canvas colour (white unless given). */
   readonly background?: string | undefined
+  /** The face, when not the default's. */
   readonly font?: Text.Font | undefined
+  /** How close things sit. */
   readonly density?: Metrics["density"] | undefined
+  /** Rules the look starts with. */
   readonly rules?: ReadonlyArray<Rule> | undefined
 }
 
@@ -262,8 +404,9 @@ const codecs = () => {
     dangerTint: str, warning: str, success: str, categorical: list, sequential: list, diverging: list,
     dash: Schema.Struct({ reply: str, deadEnd: str })
   })
-  const [shapes, markers, rules] = [Schema.Record(str, ShapeDef), Schema.Record(str, MarkerDef), Schema.Array(Rule)]
-  const motion = Schema.Struct({ duration: within(0, 10_000), easing: Motions.Curve, reveal: may(Motions.Preset) })
+  const [shapes, markers] = [Schema.Record(str, ShapeDefSchema), Schema.Record(str, MarkerDefSchema)]
+  const rules = Schema.Array(RuleSchema)
+  const motion = Schema.Struct({ duration: within(0, 10_000), easing: Motions.CurveSpecSchema, reveal: may(Motions.PresetSchema) })
   const override = Schema.Struct({
     name: may(str), metrics: may(Schema.Struct({
       font: part(font), mono: part(font), type: part(type), space: part(space), density: may(density),
@@ -293,12 +436,12 @@ const built = /*#__PURE__*/ codecs()
  * 10,000 ms, and a marker 1 to 16 line widths. A rule's style keeps any finite number, as Mermaid's CSS does (the
  * styles `Testing.arbitrary` draws keep strokes to 8 px, dashes to 16 and opacity 0 to 1).
  */
-export const schema: Schema.Codec<Look, unknown> = /*#__PURE__*/ built.look()
+export const LookSchema: Schema.Codec<Look, unknown> = /*#__PURE__*/ built.look()
 
 /**
- * The Schema of an override. Its JSON Schema stays small enough for an agent's context. Its numbers keep `schema`'s
- * ranges; the overrides `Testing.arbitrary` draws also keep their floor at or under 12 px and their type steps and
- * fonts from 12, every built-in look's floor and least step, so the look they make with any built-in one keeps its
- * text over its floor.
+ * The Schema of an override. Its JSON Schema stays small enough for an agent's context. Its numbers keep the look
+ * Schema's ranges; the overrides `Testing.arbitrary` draws also keep their floor at or under 12 px and their type
+ * steps and fonts from 12, every built-in look's floor and least step, so the look they make with any built-in one
+ * keeps its text over its floor.
  */
-export const override: Schema.Codec<Override, unknown> = /*#__PURE__*/ built.override()
+export const OverrideSchema: Schema.Codec<Override, unknown> = /*#__PURE__*/ built.override()

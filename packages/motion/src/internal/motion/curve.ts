@@ -76,18 +76,25 @@ const BEZIERS = {
 const SPRINGS = { snappy: [0.82, 16], bouncy: [0.35, 18], gentle: [1, 6.5] } as const
 
 /** Whether a curve is a spring (a live timeline carries a spring's velocity through an interruption). */
-export const isSpring = (c: Look.Curve | undefined): boolean =>
-  c === "spring" || c === "snappy" || c === "bouncy" || c === "gentle" || (typeof c === "object" && c._tag === "Spring")
+export const isSpring = (c: Look.CurveSpec | undefined): boolean =>
+  c === "spring" || c === "snappy" || c === "bouncy" || c === "gentle" ||
+  (typeof c === "object" && (c._tag === "Spring" || c._tag === "SpringPhysics"))
 
 /**
  * The function a curve names, from a share of the time to a share of the way (`ease-in-out` unless given); a spring
  * given in Hz runs over `duration` ms.
  */
-export const curveOf = (c: Look.Curve | undefined, duration: number): (x: number) => number => {
+export const curveOf = (c: Look.CurveSpec | undefined, duration: number): (x: number) => number => {
   if (c === undefined) return bezier(BEZIERS["ease-in-out"])
   if (typeof c === "object") {
     if (c._tag === "Bezier") return bezier(c.points)
     if (c._tag === "Steps") return stepped(c.count, c.jump)
+    if (c._tag === "SpringPhysics") {
+      // k, c and m as physics writes them: natural frequency √(k / m) rad/s, damping ratio c / (2 √(k m)).
+      const [k, m, v] = [nonNeg(c.stiffness, 0), c.mass !== undefined && c.mass > 0 ? c.mass : 1, c.velocity ?? 0]
+      const z = k > 0 ? nonNeg(c.damping, 0) / (2 * Math.sqrt(k * m)) : 0
+      return sprung(z, Math.sqrt(k / m), Number.isFinite(v) ? v : 0, nonNeg(duration, 0) / 1000)
+    }
     const [f, z, v] = [nonNeg(c.frequency, 0), nonNeg(c.damping, 0), c.velocity ?? 0]
     return sprung(z, 2 * Math.PI * f, Number.isFinite(v) ? v : 0, nonNeg(duration, 0) / 1000)
   }

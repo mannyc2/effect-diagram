@@ -9,8 +9,8 @@ import type * as Stream from "effect/Stream"
 /** How marks pair across two scenes; `near` pairs what is left by nearest position (R-CHAR-18). */
 export type Match = "id" | "part" | "key" | "row" | "near"
 
-/** How a value moves from where it was to where it goes (`Look.Curve`): a name, a Bezier, a spring or steps. */
-export type Curve = Look.Curve
+/** How a value moves from where it was to where it goes (`Look.CurveSpec`): a name, a Bezier, a spring or steps. */
+export type Curve = Look.CurveSpec
 
 /** How a target enters or leaves (`Look.Preset`): a preset's name, or a pose to enter from. */
 export type Preset = Look.Preset

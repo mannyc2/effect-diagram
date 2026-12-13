@@ -28,23 +28,47 @@ export type CurveName =
   | "anticipate"
 
 /**
- * How a value moves from where it was to where it goes: a share of the time in, a share of the way out. Besides the
- * names, a cubic Bezier as CSS writes one (x in 0 to 1); a spring in real time, its natural `frequency` in Hz and its
- * `damping` ratio (under 1 it overshoots), what is left of it at the end taken out so it lands; and `count` steps as
- * CSS's `steps()` takes them. A curve may run past its end or before its start: places and sizes follow it, opacity
- * stays from 0 to 1.
+ * How a value moves from where it was to where it goes, written as data a look keeps (`Motion` runs it): a share of
+ * the time in, a share of the way out. Besides the names, a cubic Bezier as CSS writes one (x in 0 to 1); a spring in
+ * real time, its natural `frequency` in Hz and its `damping` ratio (under 1 it overshoots), what is left of it at the
+ * end taken out so it lands; the same spring as physics writes it (`SpringPhysics`: stiffness, damping and mass); and
+ * `count` steps as CSS's `steps()` takes them. A curve may run past its end or before its start: places and sizes
+ * follow it, opacity stays from 0 to 1.
  */
-export type Curve =
+export type CurveSpec =
   | CurveName
-  | { readonly _tag: "Bezier"; readonly points: readonly [x1: number, y1: number, x2: number, y2: number] }
+  | {
+    readonly _tag: "Bezier"
+    /** The two handles, as CSS's `cubic-bezier(x1, y1, x2, y2)` takes them: each x from 0 to 1. */
+    readonly points: readonly [x1: number, y1: number, x2: number, y2: number]
+  }
   | {
     readonly _tag: "Spring"
+    /** Its natural frequency, in Hz. */
     readonly frequency: number
+    /** Its damping ratio: under 1 it overshoots and rings, 1 lands without passing, over 1 creeps in. */
     readonly damping: number
     /** Its speed at the start, in shares of the way per second: it is already moving. */
     readonly velocity?: number | undefined
   }
-  | { readonly _tag: "Steps"; readonly count: number; readonly jump?: "start" | "end" | "none" | "both" | undefined }
+  | {
+    readonly _tag: "SpringPhysics"
+    /** How hard the spring pulls toward its end, per unit of mass (k). */
+    readonly stiffness: number
+    /** How much it is held back, in the same units (c); its damping ratio is c / (2 √(k m)). */
+    readonly damping: number
+    /** The mass it moves (1 unless given). */
+    readonly mass?: number | undefined
+    /** Its speed at the start, in shares of the way per second: it is already moving. */
+    readonly velocity?: number | undefined
+  }
+  | {
+    readonly _tag: "Steps"
+    /** How many steps it takes. */
+    readonly count: number
+    /** Where the jumps fall, as CSS's `steps()` takes it (`"end"` unless given). */
+    readonly jump?: "start" | "end" | "none" | "both" | undefined
+  }
 
 /** A side of a box, or the way something moves toward it. */
 export type Direction = "left" | "right" | "up" | "down"
@@ -59,13 +83,21 @@ export type Direction = "left" | "right" | "up" | "down"
  */
 export interface PosePreset {
   readonly _tag: "Pose"
+  /** Where it starts, posed about its box: moved, scaled, turned and skewed. */
   readonly from?: Scene.Pose | undefined
+  /** Its opacity at the start (0 unless given). */
   readonly opacity?: number | undefined
+  /** How blurred it starts, in px. */
   readonly blur?: number | undefined
+  /** The way a wipe moves as it uncovers it. */
   readonly wipe?: Direction | undefined
+  /** Whether its open lines grow from their start. */
   readonly draw?: boolean | undefined
-  readonly easing?: Curve | undefined
+  /** The curve it moves along (the timeline's unless given). */
+  readonly easing?: CurveSpec | undefined
+  /** The share of the time its opacity takes (all of it unless given). */
   readonly fade?: number | undefined
+  /** Whether every other target turns and moves the other way. */
   readonly alternate?: boolean | undefined
 }
 
@@ -110,23 +142,27 @@ export const CURVES: ReadonlyArray<CurveName> = [
   "anticipate"
 ]
 
-/** A curve: a name, a Bezier, a spring or steps. */
+/** A curve: a name, a Bezier, a spring (by frequency, or by stiffness, damping and mass) or steps. */
 // dprint-ignore: the fields of each curve, a few per line
-export const Curve: Schema.Codec<Curve> = /*#__PURE__*/ (() => {
+export const CurveSpecSchema: Schema.Codec<CurveSpec> = /*#__PURE__*/ (() => {
   const opt = Schema.optionalKey
   return Schema.Union([
     Schema.Literals(CURVES),
     Schema.TaggedStruct("Bezier", { points: Schema.Tuple([within(0, 1), within(-4, 4), within(0, 1), within(-4, 4)]) }),
     Schema.TaggedStruct("Spring", { frequency: within(0.05, 50), damping: within(0, 4), velocity: opt(within(-500, 500)) }),
+    Schema.TaggedStruct("SpringPhysics", {
+      stiffness: within(0.01, 100_000), damping: within(0, 10_000), mass: opt(within(0.001, 1000)),
+      velocity: opt(within(-500, 500))
+    }),
     Schema.TaggedStruct("Steps", {
       count: within(1, 1000).check(Schema.isInt()), jump: opt(Schema.Literals(["start", "end", "none", "both"]))
     })
-  ]).annotate({ identifier: "Curve" })
+  ]).annotate({ identifier: "CurveSpec" })
 })()
 
 /** A preset: a name, or a pose to enter from. */
 // dprint-ignore: the fields of a pose, a few per line
-export const Preset: Schema.Codec<Preset> = /*#__PURE__*/ (() => {
+export const PresetSchema: Schema.Codec<Preset> = /*#__PURE__*/ (() => {
   const opt = Schema.optionalKey
   const [far, scale, share] = [within(-10_000, 10_000), within(-64, 64), within(0, 1)]
   const origin = Schema.Union([
@@ -139,7 +175,7 @@ export const Preset: Schema.Codec<Preset> = /*#__PURE__*/ (() => {
   })
   const pose = Schema.TaggedStruct("Pose", {
     from: opt(from), opacity: opt(share), blur: opt(within(0, 128)),
-    wipe: opt(Schema.Literals(["left", "right", "up", "down"])), draw: opt(Schema.Boolean), easing: opt(Curve),
+    wipe: opt(Schema.Literals(["left", "right", "up", "down"])), draw: opt(Schema.Boolean), easing: opt(CurveSpecSchema),
     fade: opt(share), alternate: opt(Schema.Boolean)
   })
   return Schema.Union([Schema.String, pose]).annotate({ identifier: "Preset" })

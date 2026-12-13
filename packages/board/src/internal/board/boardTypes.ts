@@ -97,7 +97,7 @@ export interface Board<M> {
     patch: Patch.Patch,
     options?: { readonly base?: number | undefined; readonly by?: Author | undefined }
   ) => Effect.Effect<number, Problem.DiagramError>
-  /** Applies a patch to the look, checked by `Look.schema`; repaints without layout when it can. */
+  /** Applies a patch to the look, checked by `Look.Schema`; repaints without layout when it can. */
   readonly restyle: (
     patch: Patch.Patch,
     options?: { readonly base?: number | undefined; readonly by?: Author | undefined }

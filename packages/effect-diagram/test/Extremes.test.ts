@@ -147,7 +147,7 @@ const given = (marks: ReadonlyArray<unknown>, more: Partial<Scene.Scene> = {}): 
   engines: []
 })
 
-const decodeOverride = Schema.decodeEffect(Look.override)
+const decodeOverride = Schema.decodeEffect(Look.OverrideSchema)
 
 describe("extreme looks", () => {
   it.effect("decode, alone and in each type's model", () =>

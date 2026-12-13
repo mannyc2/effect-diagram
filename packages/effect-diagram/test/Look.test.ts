@@ -15,7 +15,7 @@ import { example, Toy } from "./toy.ts"
 
 const looks = [Look.standard, Look.print, Look.contrast, Look.mermaid]
 
-const decodeLook = Schema.decodeEffect(Look.schema)
+const decodeLook = Schema.decodeEffect(Look.Schema)
 
 describe("the four looks", () => {
   it("audit to nothing, and pass the contrast law with every CSS colour name tinted", () => {

@@ -1,0 +1,16 @@
+/**
+ * The ecosystem laws (`EcosystemLaws`): the opt-in integrations, each over a web, a model and a board of its own.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Testing from "effect-diagram/testing"
+import * as Effect from "effect/Effect"
+
+const { EcosystemLaws } = Testing
+
+describe("EcosystemLaws", () => {
+  it.effect("assetsHttpSecurityLaw", () =>
+    Effect.gen(function*() {
+      const result = yield* EcosystemLaws.assetsHttpSecurityLaw
+      expect(result).toEqual({ law: "assetsHttpSecurityLaw", ok: true })
+    }))
+})

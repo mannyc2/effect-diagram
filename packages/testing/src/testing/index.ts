@@ -111,3 +111,10 @@ export * as SolverLaws from "./solverLaws.ts"
  * and one read per picture), each under the program's rasterizer.
  */
 export * as RenderLaws from "./renderLaws.ts"
+
+/**
+ * `EcosystemLaws`: what the opt-in integrations promise, with no network, model provider or platform: `Assets.layerHttp`
+ * refusing what it must (`assetsHttpSecurityLaw`), an AG-UI run's events in order (`agUiStreamProtocolLaw`), and a
+ * live theme reaching a running board (`hotReloadServiceLaw`).
+ */
+export * as EcosystemLaws from "./ecosystemLaws.ts"

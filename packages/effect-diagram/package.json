@@ -250,6 +250,11 @@
       "types": "./dist/Units.d.ts",
       "default": "./dist/Units.js"
     },
+    "./Video": {
+      "@effect-diagram/source": "./src/Video.ts",
+      "types": "./dist/Video.d.ts",
+      "default": "./dist/Video.js"
+    },
     "./Viewport": {
       "@effect-diagram/source": "./src/Viewport.ts",
       "types": "./dist/Viewport.d.ts",

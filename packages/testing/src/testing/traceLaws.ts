@@ -271,11 +271,11 @@ const Total = /*#__PURE__*/ Schema.Struct({
   shape: Shape,
   map: Map,
   flat: Schema.Boolean,
-  direction: /*#__PURE__*/ Schema.Struct({ x: within(-10, 10), y: within(-10, 10) }),
+  direction: /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ within(-10, 10), y: /*#__PURE__*/ within(-10, 10) }),
   hit: /*#__PURE__*/ Schema.Literals(["outermost", "first"]),
   origin: /*#__PURE__*/ Schema.Union([
     /*#__PURE__*/ Schema.Literals(["anchor", "polylabel"]),
-    /*#__PURE__*/ Schema.Struct({ x: within(-2000, 2000), y: within(-2000, 2000) })
+    /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ within(-2000, 2000), y: /*#__PURE__*/ within(-2000, 2000) })
   ]),
   stroke: /*#__PURE__*/ Schema.Literals(["path", "outer"]),
   setback: /*#__PURE__*/ within(0, 20),
@@ -339,13 +339,15 @@ const Spread = /*#__PURE__*/ Schema.Struct({
   grouped: Schema.Boolean,
   boxes: /*#__PURE__*/ Schema.Array(
     /*#__PURE__*/ Schema.Struct({
-      x: within(-1200, 1200),
-      y: within(-1200, 1200),
-      width: within(0, 800),
-      height: within(0, 800)
+      x: /*#__PURE__*/ within(-1200, 1200),
+      y: /*#__PURE__*/ within(-1200, 1200),
+      width: /*#__PURE__*/ within(0, 800),
+      height: /*#__PURE__*/ within(0, 800)
     })
   ),
-  points: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ x: within(-1500, 1500), y: within(-1500, 1500) })),
+  points: /*#__PURE__*/ Schema.Array(
+    /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ within(-1500, 1500), y: /*#__PURE__*/ within(-1500, 1500) })
+  ),
   k: /*#__PURE__*/ count(0, 12),
   every: /*#__PURE__*/ count(1, 3)
 })
@@ -395,8 +397,8 @@ interface Gap {
   readonly i: number
 }
 const ByGap: Order.Order<Gap> = /*#__PURE__*/ Order.combine(
-  Order.mapInput(Order.Number, (e: Gap) => e.d),
-  Order.mapInput(Order.Number, (e: Gap) => e.i)
+  /*#__PURE__*/ Order.mapInput(Order.Number, (e: Gap) => e.d),
+  /*#__PURE__*/ Order.mapInput(Order.Number, (e: Gap) => e.i)
 )
 const same = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && Array.every(a, (x, i) => x === b[i])

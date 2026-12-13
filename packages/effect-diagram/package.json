@@ -80,6 +80,11 @@
       "types": "./dist/DragTesting.d.ts",
       "default": "./dist/DragTesting.js"
     },
+    "./Elk": {
+      "@effect-diagram/source": "./src/Elk.ts",
+      "types": "./dist/Elk.d.ts",
+      "default": "./dist/Elk.js"
+    },
     "./Film": {
       "@effect-diagram/source": "./src/Film.ts",
       "types": "./dist/Film.d.ts",
@@ -342,6 +347,12 @@
     "@effect-diagram/types": "workspace:*"
   },
   "peerDependencies": {
-    "effect": "~4.2.0"
+    "effect": "~4.2.0",
+    "elkjs": ">=0.10.0 <1"
+  },
+  "peerDependenciesMeta": {
+    "elkjs": {
+      "optional": true
+    }
   }
 }

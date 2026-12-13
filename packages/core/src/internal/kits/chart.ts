@@ -11,6 +11,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
+import * as Compose from "./compose.ts"
 import { flowWrap, type Rect } from "./dodge.ts"
 import * as D from "./draw.ts"
 
@@ -265,12 +266,19 @@ export const legend = (
   return { marks, height: flow.height }
 }
 
-/** The scene a chart returns: rule problems on `layout`, what the drawing moved on `fit`; fitting fills the rest. */
+/**
+ * The scene a chart returns: rule problems on `layout`, what the drawing moved on `fit`; fitting fills the rest. Its
+ * marks compile through the public `Visual` (kit `compose`), each part a node at its box (`boxes`, a plot's frame).
+ */
 export const finish = (o: {
   readonly type: string
   readonly width: number
   readonly height: number
   readonly marks: ReadonlyArray<Scene.Mark>
+  /** The look and measure the marks compile through `Visual` with: the drawing's. */
+  readonly env: Pick<Diagram.DrawEnv, "look" | "measure">
+  /** The boxes a layout placed parts in; a part without one sits at its own marks' bounds. */
+  readonly boxes?: Compose.Boxes | undefined
   readonly title: string | undefined
   readonly description: string
   readonly layout: ReadonlyArray<Problem.Problem>
@@ -282,7 +290,7 @@ export const finish = (o: {
   return {
     ...base,
     type: o.type,
-    marks: o.marks,
+    marks: Compose.compose(o.type, o.marks, o.env, o.boxes),
     title: o.title ?? "",
     description: o.description,
     engine: o.type,

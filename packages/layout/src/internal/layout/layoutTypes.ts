@@ -182,9 +182,24 @@ export interface Placed {
 export interface RunOptions {
   /**
    * The engines a group in the graph may name: a draw's (`Diagram.Context.engines`), the type's own first. A name
-   * none of them has goes to the built-in engines loaded. An engine that runs another hands these on.
+   * none of them has goes to the built-in engines (`Layout.builtins`). An engine that runs another hands these on.
    */
   readonly engines?: ReadonlyArray<Engine> | undefined
+}
+
+/**
+ * What the group composer knows of an engine, carried on the engine itself: a wrapped or copied engine says the same,
+ * and an engine of one's own may say it too. Absent, every field is false.
+ */
+export interface EngineMeta {
+  /** It lays a graph's groups out itself, as a whole, rather than level by level (grid). */
+  readonly wholeGraph: boolean
+  /** It places along a flow, where a pin can fall before the lines into it (layered). */
+  readonly flowOriented: boolean
+  /** Its straight lines are routed round the parts they cross (manual). */
+  readonly obstacleDetour: boolean
+  /** Its routes are its own, and its placement is kept as it comes, with no routing or rule check after it. */
+  readonly deterministic: boolean
 }
 
 /** A layout engine: plain resumable code over a sized graph, which `Diagram.draw` runs in slices. */
@@ -192,6 +207,13 @@ export interface Engine {
   readonly name: string
   readonly honors: ReadonlyArray<Tag>
   readonly run: (graph: Graph, spacing: Spacing, options?: RunOptions) => Kernel.Run<Placed>
+  /** What the composer knows of the engine (`EngineMeta`); absent, nothing. */
+  readonly meta?: EngineMeta | undefined
+  /**
+   * The engine each level of a grouped graph runs, for an engine composed for groups (every built-in, and each
+   * `Layout.engine`); absent, the engine itself.
+   */
+  readonly level?: Engine | undefined
 }
 
 /**
@@ -202,4 +224,6 @@ export interface EffectEngine {
   readonly name: string
   readonly honors: ReadonlyArray<Tag>
   readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed>
+  /** What the composer knows of the engine (`EngineMeta`); absent, nothing. */
+  readonly meta?: EngineMeta | undefined
 }

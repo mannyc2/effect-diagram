@@ -31,37 +31,22 @@ export interface Level {
   h: number
 }
 
-/** How `withGroups` treats an engine it wraps: a kind also lets a group name it. */
-export type Kind = "builtin" | "whole" | "flow" | "detour"
+/** The engine each level runs: the one inside an engine composed for groups (its `level`), or the engine itself. */
+export const flat = (e: Engine): Engine => e.level ?? e
 
-// pattern-exception: PAT-14 — what the composer knows of each engine it wrapped (this map and the four sets after it), kept beside the engine (its key) until phase 5 puts it on the wrapper
-const flatOf = /*#__PURE__*/ new WeakMap<Engine, Engine>()
-/** The flat engine inside one `withGroups` wrapped, or the engine itself. */
-export const flat = (e: Engine): Engine => flatOf.get(e) ?? e
-/** Flat engines whose routes are their own, moved in place rather than copied. */
-export const trusted = /*#__PURE__*/ new WeakSet<Engine>()
-/** Flat engines that lay a graph's groups out themselves, as a whole (grid). */
-export const whole = /*#__PURE__*/ new WeakSet<Engine>()
-/** Flat engines that place along a flow, where a pin can fall before the lines into it (layered). */
-export const flowEngine = /*#__PURE__*/ new WeakSet<Engine>()
-/** Flat engines whose straight lines are routed round the parts they cross (manual). */
-export const detourEngine = /*#__PURE__*/ new WeakSet<Engine>()
-/** The built-in engines a group may name: those a page loads, each kept as it is composed. */
-// pattern-exception: PAT-14 — the built-ins register as they load, so a page bundles only the engines it uses and a group may name one its type does not offer; the engines a run is handed come first
-const held: Array<Engine> = []
+/** What an engine says of itself, none. */
+const NO_META: Layout.EngineMeta = {
+  wholeGraph: false,
+  flowOriented: false,
+  obstacleDetour: false,
+  deterministic: false
+}
+
+/** What the composer knows of an engine: its own `meta`, else its level's, else nothing. */
+export const metaOf = (e: Engine): Layout.EngineMeta => e.meta ?? flat(e).meta ?? NO_META
+
 /** The rules every engine honours, as the composer applies them after placement. */
 export const ALWAYS: ReadonlyArray<Tag> = ["Size", "Nudge"]
-
-/** Notes what `withGroups` made of `engine`: the flat engine inside `wrapped`, whether it owns its routes, its kind. */
-export const note = (wrapped: Engine, engine: Engine, own: boolean, as: Kind | undefined): void => {
-  const f = flat(engine)
-  flatOf.set(wrapped, f)
-  if (own) trusted.add(f)
-  if (as === "whole") whole.add(f)
-  if (as === "flow") flowEngine.add(f)
-  if (as === "detour") detourEngine.add(f)
-  if (as !== undefined) held.push(wrapped)
-}
 
 /** A rule the engine does not honour, with a fix naming one of `available` that does when there is one. */
 export const unhonored = (
@@ -128,17 +113,17 @@ const narrow = (r: Rule, has: (id: string) => boolean, edges: ReadonlySet<string
   }
 }
 
-/** The engines a group may name: those a run was handed, then each built-in one loaded whose name none of them has. */
-const poolOf = (cur: ReadonlyArray<Engine>): ReadonlyArray<Engine> =>
-  cur.length === 0 ? held : [...cur, ...Array.filter(held, (e) => !Array.some(cur, (a) => a.name === e.name))]
-
+/**
+ * A graph cut into its levels. `pool`: the engines a group may name, those the run was handed first, then the
+ * built-ins (the composer's `poolOf`).
+ */
 export const structure = (
   engine: Engine,
   given: Graph,
   spacing: Layout.Spacing,
   pointer = (_r: Rule) => "/layout/rules",
   flatOnly = false,
-  engines: ReadonlyArray<Engine> = []
+  pool: ReadonlyArray<Engine> = []
 ) => {
   const otherPin = (r: Rule) => r._tag === "Pin" && r.form !== undefined && r.form !== given.form
   const graph = Array.some(given.rules, otherPin)
@@ -146,12 +131,12 @@ export const structure = (
     : given
   const nodeIx = P.indexOf(graph)
   const gt = P.groupTree(graph, nodeIx)
-  const [fe, pool] = [flat(engine), poolOf(engines)]
+  const [fe, whole] = [flat(engine), metaOf(engine).wholeGraph]
   const mixed = Array.some(
     [...gt.groupRules.values()],
     (r) => r.gap !== undefined || (r.engine ?? engine.name) !== engine.name
   )
-  const recursive = !flatOnly && graph.groups.length > 0 && fe.honors.includes("Group") && (!whole.has(fe) || mixed)
+  const recursive = !flatOnly && graph.groups.length > 0 && fe.honors.includes("Group") && (!whole || mixed)
   const problems: Array<Problem.Problem> = []
   const repAt = (id: string, level: string): string | undefined => {
     const c = gt.chainOf(id)
@@ -159,7 +144,7 @@ export const structure = (
     return i < 0 ? undefined : i === 0 ? id : c[i - 1]
   }
   const known = (id: string): boolean => nodeIx.has(id) || gt.groupIx.has(id)
-  if (!recursive && !whole.has(fe) && !(flatOnly && fe.honors.includes("Group"))) {
+  if (!recursive && !whole && !(flatOnly && fe.honors.includes("Group"))) {
     for (const r of gt.groupRules.values()) problems.push(unhonored(r, pointer(r), engine, pool))
   }
   const lines = new Set(Array.map(graph.edges, (e) => e.id))
@@ -255,10 +240,10 @@ const levelRules = (
   memberSet: ReadonlySet<string>,
   edgeIds: ReadonlySet<string>
 ): Array<Rule> => {
-  const fe = flat(eng)
+  const [fe, whole] = [flat(eng), metaOf(eng).wholeGraph]
   const kept: Array<Rule> = []
   for (const r of k.graph.rules) {
-    const nr = r._tag === "Group" && !k.recursive && whole.has(fe) ? r : narrow(r, (x) => memberSet.has(x), edgeIds)
+    const nr = r._tag === "Group" && !k.recursive && whole ? r : narrow(r, (x) => memberSet.has(x), edgeIds)
     if (nr === undefined) continue
     if (nr !== r) k.origOf.set(nr, r)
     kept.push(nr)

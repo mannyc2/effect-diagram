@@ -10,7 +10,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { around, boxesAround, fixEnd, growGraph, reroute } from "./detour.ts"
 import { type Extent, grow, growBox } from "./geom.ts"
-import { detourEngine, flat, flowEngine, type K, type Level, trusted } from "./groups.ts"
+import { flat, type K, type Level, metaOf } from "./groups.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
 
@@ -64,7 +64,7 @@ const unmetAs = (k: K, l: Level, r: Rule): Problem.Problem | undefined => {
   const n = r._tag === "Pin"
     ? Option.getOrElse(Array.findFirstIndex(l.graph.nodes, (o) => o.id === r.part), () => -1)
     : -1
-  if (r._tag !== "Pin" || n < 0 || !flowEngine.has(flat(l.engine))) return undefined
+  if (r._tag !== "Pin" || n < 0 || !metaOf(l.engine).flowOriented) return undefined
   const { sign, tb } = P.dirTransform(l.graph.direction)
   const asked = r[tb ? "y" : "x"]
   const d = P.v(tb ? l.placed.y : l.placed.x, n) - (asked ?? 0)
@@ -125,7 +125,7 @@ const assemble = (k: K): Out => {
       out.G.set([x, y, node.width, node.height], gi * 4)
       place(inner, x + b.padding, y + b.padding + (b.label === undefined ? 0 : b.label.height + 4))
     })
-    const own = trusted.has(flat(l.engine))
+    const own = metaOf(l.engine).deterministic
     Array.forEach(l.edges, (i, j) => {
       const r = p.routes[j]
       if (r === undefined || i < 0) return
@@ -196,6 +196,6 @@ export const finish = (k: K) => {
       if (stoodIn(e.to)) fixEnd(k, out, i, e.to, true)
     })
   }
-  if (!k.recursive && detourEngine.has(flat(k.engine))) around(k, out)
+  if (!k.recursive && metaOf(k.engine).obstacleDetour) around(k, out)
   return { placed: normalise(k, out), problems: k.problems }
 }

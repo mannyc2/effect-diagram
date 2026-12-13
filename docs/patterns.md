@@ -340,9 +340,8 @@ run; a timeline, transition or spring; a scale; a grammar; a diagram. Where the 
 `dual` takes a predicate, since the count cannot tell the forms apart, and the predicate MUST call the subject's
 named, total guard, `is<Name>(args[0])`, exported beside it. A value the library makes and hands back carries a brand,
 an own string key a spread keeps (`"~effect-diagram/scene/Scene"`), and its guard checks it: `Scene.isScene`,
-`Look.isLook`, `Film.isFilm`, `Grammar.isGrammar`, `Drag.isSpec`. A value an author writes by hand has no brand, and
-its guard checks every field it must have: `Motion.isTimeline`, `Motion.isTransition`, `Motion.isSpring`,
-`Scene.isMark`, `Diagram.isDrawable`. A guard MUST NOT be `instanceof` (a copy or a second copy of the package fails
+`Look.isLook`, `Film.isFilm`, `Grammar.isGrammar`, `Drag.isSpec`, `Curve.isCurve`, `Transition.isTransition`. A value an author writes by hand has no brand, and
+its guard checks every field it must have: `Motion.isTimeline`, `Scene.isMark`, `Diagram.isDrawable`. A guard MUST NOT be `instanceof` (a copy or a second copy of the package fails
 it), one stray key (`hasProperty(u, "at")`, which an options object can have) or `isObject` (which every options object
 passes). The Schema of a branded value fills the brand in when it decodes and leaves it out when it encodes
 (`Schema.tagDefaultOmit`), so JSON never carries it, and a value read back from JSON is branded again by its decoder.
@@ -362,10 +361,10 @@ A lookup that may find nothing returns an `Option` (`Scene.hit`, `Scene.find`, `
 
 These stay data-first only:
 
-- constructors, and functions of several inputs none of which is the subject (`Scene.empty`, `Motion.between`,
+- constructors, and functions of several inputs none of which is the subject (`Scene.empty`, `Morph.between`,
   `Drag.closest`, `Data.codec`);
 - comparisons of two values of one type (`Look.affects`, `Patch.same`);
-- maths on numbers, matrices and colours (`Motion.lerp`, `Scene.mixMatrix`, `Color.over`, `Time.floor`);
+- maths on numbers, matrices and colours (`Morph.blendTransforms`, `Scene.mixMatrix`, `Color.over`, `Time.floor`);
 - the hooks a drawing calls with several of its own values (`Look.paint`, `Look.stylesOf`, `Layout.quality`,
   `Track.solve`).
 

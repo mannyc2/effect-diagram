@@ -133,7 +133,7 @@ need not decode, `Data.printLines`, `Data.linesType` and `Data.lineTokens` give 
 its log and says when it is idle. The board patches its look with Effect's `JsonPatch` and finds parts with `Part`'s
 pointers. Its views draw with `Svg`'s writer pieces (`describeMark`, `markFilter`, `groupFilter`, `writeNode` and the
 formats beside them), public for any renderer of one's own, and it plays a transition's reduced form with
-`Motion.reducedTransition`, which brings no timeline's builder.
+`Transition.reduced`, which brings no timeline's builder.
 
 The built-in types (layer 4) MUST NOT import `internal/*`: they are written with the public type kit (`kit/*`).
 

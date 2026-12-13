@@ -80,7 +80,7 @@ describe("Motion", () => {
         { _tag: "Hold", duration: 100 },
         { _tag: "Show", scene: edited }
       ])
-      expect(tl.duration).toBe(900)
+      expect(tl.durationMs).toBe(900)
       expect([tl.at(-5), tl.at(0), tl.at(600), tl.at(700), tl.at(900)]).toEqual([wide, wide, rail, rail, edited])
       expect(tl.at(900)).toBe(edited)
     }))
@@ -214,7 +214,7 @@ describe("Motion", () => {
       expect(Array.map(tl.steps.slice(1), (s) => (s._tag === "Reveal" ? s.targets : []))).toEqual(
         Array.map(parts, (p) => [p])
       )
-      expect(tl.duration).toBe(parts.length * 100)
+      expect(tl.durationMs).toBe(parts.length * 100)
       expect(tl.at(tl.duration)).toBe(scene)
       // Before its turn a part is not drawn; marks of no part (the title) are there from the start.
       const late = parts.length - 1
@@ -319,7 +319,7 @@ describe("Motion", () => {
         { _tag: "Show", scene: rail, start: { _tag: "Cue", word: "narrow" } },
         { _tag: "Show", scene: edited, start: { _tag: "At", time: 2000 } }
       ], { narration: [{ word: "narrow", time: 1000 }] })
-      expect(tl.duration).toBe(2200)
+      expect(tl.durationMs).toBe(2200)
       expect([tl.at(999), tl.at(1200), tl.at(1999), tl.at(2200)]).toEqual([wide, rail, rail, edited])
     }))
 
@@ -403,10 +403,12 @@ describe("Motion", () => {
       const shown: Array<Scene.Scene> = []
       const events: Array<Motion.PlayerEvent> = []
       const scope = yield* Scope.make()
-      const player = yield* Motion.player(Motion.show(wide)).pipe(Scope.provide(scope))
+      // Held until both listen: events before a subscriber are not kept for it.
+      const player = yield* Motion.player(Motion.show(wide), { autoplay: false }).pipe(Scope.provide(scope))
       const frames = yield* Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => shown.push(s))))
       const told = yield* Effect.forkChild(Stream.runForEach(player.events, (e) => Effect.sync(() => events.push(e))))
       yield* Effect.yieldNow
+      yield* player.play
       yield* TestClock.adjust(100)
       yield* player.append(Motion.show(rail))
       yield* TestClock.adjust(100)

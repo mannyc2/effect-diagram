@@ -118,21 +118,21 @@ describe("Motion with character", () => {
     expect(opacityOf(at, "a")).toBeCloseTo(0.5, 12)
     expect(opacityOf(at, "b")).toBeCloseTo(0.3, 12)
     expect(opacityOf(at, "c")).toBeCloseTo(0.7, 12)
-    expect(tl.duration).toBe(270)
+    expect(tl.durationMs).toBe(270)
     const grouped = Motion.timeline([
       { _tag: "Show", scene: base },
       Motion.parallel(fade("a"), fade("b", undefined, 300)),
       fade("c"),
       Motion.sequence({ _tag: "Hold", duration: 50 }, fade("line"))
     ])
-    expect(grouped.duration).toBe(550)
+    expect(grouped.durationMs).toBe(550)
     expect([opacityOf(grouped.at(350), "b"), opacityOf(grouped.at(350), "c")]).toEqual([1, 0.5])
     expect(markOf(grouped.at(420), "line")).toBeUndefined()
     const cued = Motion.timeline([
       { _tag: "Show", scene: base },
       fade("a", { _tag: "Cue", word: "now", offset: -50 })
     ], { narration: [{ word: "now", time: 1000 }] })
-    expect(cued.duration).toBe(1050)
+    expect(cued.durationMs).toBe(1050)
     expect(opacityOf(cued.at(1000), "a")).toBeCloseTo(0.5, 12)
   })
 
@@ -246,7 +246,7 @@ describe("Motion with character", () => {
       }])
       const at = tl.at(125)
       return {
-        duration: tl.duration,
+        duration: tl.durationMs,
         delays: Array.map(targets, (t) => {
           const o = opacityOf(at, t)
           return o === undefined ? 150 : o === 1 ? 0 : 125 - 100 * o
@@ -273,7 +273,7 @@ describe("Motion with character", () => {
     expect(holderOf(tl.at(50), "b")).toMatchObject({ id: "b~a0", pose: { x: 20, y: 0 } })
     expect(holderOf(tl.at(150), "b")).toMatchObject({ pose: { x: 40, y: -10 }, opacity: 0.75 })
     expect(holderOf(tl.at(5000), "b")).toMatchObject({ pose: { x: 40, y: -20 }, opacity: 0.5 })
-    expect(tl.duration).toBe(200)
+    expect(tl.durationMs).toBe(200)
     // Less motion keeps the fade and cuts to where it ends.
     expect(holderOf(Motion.reduced(tl).at(150), "b")).toMatchObject({ pose: { x: 40, y: -20 }, opacity: 0.75 })
     // A keyframe at 0 starts there: the line drawn from nothing.

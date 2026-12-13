@@ -239,13 +239,13 @@ export const make: (
       state,
       frames: Stream.fromPubSub(frames),
       events: Stream.fromPubSub(events),
-      play: updateNow((m, now) =>
-        m.status === "playing"
-          ? [m, [], false]
-          : atEnd(m, m.timeMs)
-          ? [{ ...m, status: "settled" }, m.status === "settled" ? [] : [{ _tag: "Settled", timeMs: m.timeMs }], false]
-          : [{ ...m, status: "playing", last: now }, [], false]
-      ),
+      play: updateNow((m, now) => {
+        if (m.status === "playing" || m.status === "settled") return [m, [], false]
+        if (!atEnd(m, m.timeMs)) return [{ ...m, status: "playing", last: now }, [], false]
+        // Nothing left to play: what starts here is told, then that it settled.
+        const [told, out] = reached(m, m.timeMs, false)
+        return [{ ...m, told, status: "settled" }, [...out, { _tag: "Settled", timeMs: m.timeMs }], false]
+      }),
       pause: update((m) => m.status === "playing" ? [{ ...m, status: "paused", last: undefined }, [], false] : [m, [], false]),
       seek: (time: Duration.Input) =>
         updateNow((m, now) => {

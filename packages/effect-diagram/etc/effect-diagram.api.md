@@ -9,7 +9,6 @@ import * as Array_2 from 'effect/Array';
 import * as Cause from 'effect/Cause';
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner';
 import * as CliError from 'effect/cli/CliError';
-import { Codec as Codec_2 } from 'effect/Schema';
 import type * as Combiner from 'effect/Combiner';
 import * as Command from 'effect/cli/Command';
 import * as Context from 'effect/Context';
@@ -208,7 +207,7 @@ interface AgentFlow extends M.Of<typeof _Model> {
 }
 
 // @public (undocumented)
-const AgentFlow_2: Codec_2<AgentFlow, unknown, never, never> & Diagram_2.Members<AgentFlow>;
+const AgentFlow_2: Diagram_2.Diagram<AgentFlow, unknown>;
 
 // @public
 const align: (axis: Refs.Align["axis"], refs: ReadonlyArray<Ref_2>, options?: Parameters<typeof Refs.align>[2]) => Relation;
@@ -355,7 +354,7 @@ interface ArchitectureDiagram extends M.Of<typeof _Model_2> {
 }
 
 // @public (undocumented)
-const ArchitectureDiagram_2: Codec_2<ArchitectureDiagram, unknown, never, never> & Diagram_2.Members<ArchitectureDiagram>;
+const ArchitectureDiagram_2: Diagram_2.Diagram<ArchitectureDiagram, unknown>;
 
 // @public
 interface ArcOptions {
@@ -441,7 +440,10 @@ const Attribute: Schema.Struct<{
 }>;
 
 // @public
-const atWidths: <M, E>(self: Diagram_3<M, E>) => <R, Err>(model: M, widths: Stream.Stream<number, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn_2, Err, R | Text_3.TextMetrics>;
+const atWidths: {
+    <M, Err, R>(model: M, widths: Stream.Stream<number, Err, R>, options?: DrawOptions): <E>(self: Diagram_3<M, E>) => Stream.Stream<Drawn_2<M>, Err, R | Text_3.TextMetrics>;
+    <M, E, Err, R>(self: Diagram_3<M, E>, model: M, widths: Stream.Stream<number, Err, R>, options?: DrawOptions): Stream.Stream<Drawn_2<M>, Err, R | Text_3.TextMetrics>;
+};
 
 // @public
 const audit: (look: Look_3) => ReadonlyArray<Problem_2.Problem>;
@@ -562,7 +564,7 @@ interface Block<S> {
     // (undocumented)
     readonly close: string;
     // (undocumented)
-    readonly closed?: ((state: S, context: Context_3<S>) => S | void) | undefined;
+    readonly closed?: ((state: S, context: Context_2<S>) => S | void) | undefined;
     // (undocumented)
     readonly dividers?: ReadonlyArray<Pattern<S>> | undefined;
     // (undocumented)
@@ -597,7 +599,7 @@ interface BlockDiagram extends M.Of<typeof _Model_3> {
 }
 
 // @public (undocumented)
-const BlockDiagram_2: Codec_2<BlockDiagram, unknown, never, never> & Diagram_2.Members<BlockDiagram>;
+const BlockDiagram_2: Diagram_2.Diagram<BlockDiagram, unknown>;
 
 // @public (undocumented)
 const blockKinds: readonly ["loop", "alt", "opt", "par", "critical", "break", "rect"];
@@ -949,7 +951,7 @@ interface C4Diagram extends M.Of<typeof _Model_4> {
 }
 
 // @public (undocumented)
-const C4Diagram_2: Codec_2<C4Diagram, unknown, never, never> & Diagram_2.Members<C4Diagram>;
+const C4Diagram_2: Diagram_2.Diagram<C4Diagram, unknown>;
 
 // @public
 const cacheSound: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
@@ -1291,7 +1293,7 @@ interface Catalog {
 const catalog: (schema: Schema.Top) => Catalog;
 
 // @public
-interface Cataloged<M, E = M> extends Schema.Codec<M, E> {
+interface Cataloged<M, E = M> {
     // (undocumented)
     readonly catalog: Catalog;
     // (undocumented)
@@ -1300,6 +1302,8 @@ interface Cataloged<M, E = M> extends Schema.Codec<M, E> {
     }>;
     // (undocumented)
     readonly name: string;
+    // (undocumented)
+    readonly schema: Schema.Codec<M, E>;
 }
 
 // @public (undocumented)
@@ -1345,9 +1349,14 @@ const cheapest: <T>(spots: ReadonlyArray<T>, score: (s: T) => number, fallback: 
 const check: <M, E>(schema: Schema.Codec<M, E>, input: unknown, options?: Checking) => Result.Result<M, Problem_2.DiagramError>;
 
 // @public
-const check_2: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
-    readonly budget?: Partial<Kernel_2.Limits> | undefined;
-}) => Result.Result<M, Problem_2.DiagramError>;
+const check_2: {
+    (input: unknown, options?: {
+        readonly budget?: Partial<Kernel_2.Limits> | undefined;
+    }): <M, E>(self: Diagram_3<M, E>) => Result.Result<M, Problem_2.DiagramError>;
+    <M, E>(self: Diagram_3<M, E>, input: unknown, options?: {
+        readonly budget?: Partial<Kernel_2.Limits> | undefined;
+    }): Result.Result<M, Problem_2.DiagramError>;
+};
 
 // @public (undocumented)
 const check_3: (params: CheckParams) => Effect.Effect<CheckResult, never, Refs_2>;
@@ -1535,7 +1544,7 @@ interface ClassDiagram extends M.Of<typeof _Model_5> {
 }
 
 // @public (undocumented)
-const ClassDiagram_2: Codec_2<ClassDiagram, unknown, never, never> & Diagram_2.Members<ClassDiagram>;
+const ClassDiagram_2: Diagram_2.Diagram<ClassDiagram, unknown>;
 
 // @public
 const classify: (part: {
@@ -1977,19 +1986,7 @@ const containerRules: <T extends {
 };
 
 // @public
-interface Context_2 {
-    readonly engines: ReadonlyArray<Layout_2.Engine>;
-    readonly look: Look_2.Look;
-    // (undocumented)
-    readonly measure: Text_3.Measure;
-    readonly previous: Scene_4.Scene | undefined;
-    readonly settings: Layout_2.Settings;
-    readonly style: Look_2.Styles;
-    readonly width: number | undefined;
-}
-
-// @public
-interface Context_3<S> {
+interface Context_2<S> {
     // (undocumented)
     readonly blocks: ReadonlyArray<Open_2<S>>;
     // (undocumented)
@@ -2066,7 +2063,7 @@ const cssVariable: (token: string) => string;
 
 // @public
 const csv: <M, E>(diagram: Part_2.Cataloged<M, E> & {
-    readonly table?: Table_2 | undefined;
+    readonly table?: Option_2.Option<Table_2> | undefined;
 }, options?: {
     readonly columns?: Readonly<Record<string, string>> | undefined;
     readonly maxSource?: number | undefined;
@@ -2157,7 +2154,7 @@ interface Cynefin extends M.Of<typeof _Model_6> {
 }
 
 // @public (undocumented)
-const Cynefin_2: Codec_2<Cynefin, unknown, never, never> & Diagram_2.Members<Cynefin>;
+const Cynefin_2: Diagram_2.Diagram<Cynefin, unknown>;
 
 // @public
 const dashSlug: (s: string, fallback?: string) => string;
@@ -2270,7 +2267,10 @@ interface Defs {
 const derive: (from: Brand) => Look_3;
 
 // @public
-const describe: <M, E>(self: Diagram_3<M, E>) => (model: M) => string;
+const describe: {
+    <M>(model: M): <E>(self: Diagram_3<M, E>) => string;
+    <M, E>(self: Diagram_3<M, E>, model: M): string;
+};
 
 // @public
 const describe_10: (model: Gantt) => string;
@@ -2433,16 +2433,18 @@ declare namespace Diagram {
         Moving,
         TypeId_6 as TypeId,
         Any,
-        Context_2 as Context,
         Diagram_3 as Diagram,
         Drawable,
+        DrawEnv,
         Drawing,
         Drawn_2 as Drawn,
         DrawOptions,
         Guide,
         Lint,
         Members,
+        SelectOptions,
         draw,
+        DrawError,
         drawTotal,
         isDrawable,
         isCodec,
@@ -2464,16 +2466,24 @@ declare namespace Diagram {
         salvage_2 as salvage,
         describe,
         drawUnknown,
-        draggable,
+        dragTarget,
         atWidths,
         responsive,
         toJsonSchema,
-        network
+        network,
+        toVisual
     }
 }
 
 // @public
-interface Diagram_3<M, E = M> extends Schema.Codec<M, E>, Members<M> {
+interface Diagram_3<M, E = M> extends Members<M>, Pipeable.Pipeable, Inspectable.Inspectable {
+    // (undocumented)
+    readonly [TypeId_6]: TypeId_6;
+    readonly at: <K extends Part_2.Collections<M>>(collection: K, id: string) => Optic.Optional<M, Part_2.ElementOf<M, K>>;
+    readonly differ: Differ.Differ<M, Patch_2.Patch>;
+    readonly part: <K extends Part_2.Collections<M>>(collection: K, id: string) => Part_2.Ref;
+    readonly schema: Schema.Codec<M, E>;
+    readonly select: <K extends Part_2.Collections<M>>(collection: K, options?: SelectOptions<Part_2.ElementOf<M, K>>) => Part_2.Select;
 }
 
 declare namespace Diagram_5 {
@@ -2484,16 +2494,18 @@ declare namespace Diagram_5 {
         Moving,
         TypeId_6 as TypeId,
         Any,
-        Context_2 as Context,
         Diagram_3 as Diagram,
         Drawable,
+        DrawEnv,
         Drawing,
         Drawn_2 as Drawn,
         DrawOptions,
         Guide,
         Lint,
         Members,
+        SelectOptions,
         draw,
+        DrawError,
         drawTotal,
         isDrawable,
         isCodec,
@@ -2515,19 +2527,39 @@ declare namespace Diagram_5 {
         salvage_2 as salvage,
         describe,
         drawUnknown,
-        draggable,
+        dragTarget,
         atWidths,
         responsive,
         toJsonSchema,
-        network
+        network,
+        toVisual
     }
 }
+
+// @public
+const diagramBuilderImmutableLaw: <M, E>(diagram: Diagram_2.Diagram<M, E>) => LawResult;
 
 // @public
 class DiagramError extends /*#__PURE__*/ DiagramError_base {
     // (undocumented)
     readonly [ErrorReporter.ignore] = true;
 }
+
+declare namespace DiagramLaws {
+    export {
+        diagramBuilderImmutableLaw,
+        diagramUsesPublicVisualLaw,
+        Registered,
+        Registry_3 as Registry,
+        fold,
+        unfold,
+        visualFoldRoundTripLaw,
+        drawSeparatesDefectLaw
+    }
+}
+
+// @public
+const diagramUsesPublicVisualLaw: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
 const DiagramView: <Msg>(h: Html.H<Msg>, scene: Scene_4.Scene, options?: {
@@ -2789,7 +2821,7 @@ interface Draggable<M> {
 }
 
 // @public
-const draggable: {
+const dragTarget: {
     (options?: DrawOptions): <M, E>(self: Diagram_3<M, E>) => Drag_2.Target<M>;
     <M, E>(self: Diagram_3<M, E>, options?: DrawOptions): Drag_2.Target<M>;
 };
@@ -2805,15 +2837,15 @@ declare namespace DragTesting {
 
 // @public
 const draw: {
-    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
-    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn_2<M>, DrawError | Solver_2.LayoutError, Text_3.TextMetrics>;
+    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn_2<M>, DrawError | Solver_2.LayoutError, Text_3.TextMetrics>;
 };
 
 // @public (undocumented)
 const draw_2: (params: DrawParams) => Effect.Effect<DrawResult, never, Requirements>;
 
 // @public
-const draw_3: (spec: Spec_3, context: Context_2, arrange?: (p: Prepared) => Arranged, prepared?: Prepared) => Kernel_2.Run<Scene_4.Scene>;
+const draw_3: (spec: Spec_3, context: DrawEnv, arrange?: (p: Prepared) => Arranged, prepared?: Prepared) => Kernel_2.Run<Scene_4.Scene>;
 
 // @public
 interface Drawable<M> {
@@ -2935,9 +2967,25 @@ const drawable_8: Diagram_2.Drawable<EventModeling>;
 const drawable_9: Diagram_2.Drawable<Flowchart>;
 
 // @public
+interface DrawEnv {
+    readonly engines: ReadonlyArray<Layout_2.Engine>;
+    readonly look: Look_2.Look;
+    // (undocumented)
+    readonly measure: Text_3.Measure;
+    readonly previous: Scene_4.Scene | undefined;
+    readonly settings: Layout_2.Settings;
+    readonly style: Look_2.Styles;
+    readonly width: number | undefined;
+}
+
+// @public
+class DrawError extends /*#__PURE__*/ DrawError_base {
+}
+
+// @public
 interface Drawing<in M> {
     // (undocumented)
-    (model: M, context: Context_2): Kernel_2.Run<Scene_4.Scene>;
+    (model: M, env: DrawEnv): Kernel_2.Run<Scene_4.Scene>;
 }
 
 // @public (undocumented)
@@ -3046,7 +3094,10 @@ interface Drawn<S, R = never> {
 }
 
 // @public
-interface Drawn_2 {
+interface Drawn_2<M = unknown> {
+    readonly form: string;
+    readonly model: M;
+    readonly prepared: Visual_2.PreparedVisual;
     // (undocumented)
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     // (undocumented)
@@ -3296,16 +3347,22 @@ type DrawResult = typeof DrawResult.Type;
 const DRAWS: ReadonlyArray<Look_2.Shaping>;
 
 // @public
+const drawSeparatesDefectLaw: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 const drawTotal: {
-    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
-    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+    <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn_2<M>, never, Text_3.TextMetrics>;
+    <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn_2<M>, never, Text_3.TextMetrics>;
 };
 
 // @public
 const drawTotal_2: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
-const drawUnknown: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: DrawOptions) => Effect.Effect<Drawn_2, never, Text_3.TextMetrics>;
+const drawUnknown: {
+    (input: unknown, options?: DrawOptions): <M, E>(self: Diagram_3<M, E>) => Effect.Effect<Drawn_2<M>, never, Text_3.TextMetrics>;
+    <M, E>(self: Diagram_3<M, E>, input: unknown, options?: DrawOptions): Effect.Effect<Drawn_2<M>, never, Text_3.TextMetrics>;
+};
 
 // @public
 const Dropped: Schema.Struct<{
@@ -3830,7 +3887,7 @@ interface ErDiagram extends M.Of<typeof _Model_7> {
 }
 
 // @public (undocumented)
-const ErDiagram_2: Codec_2<ErDiagram, unknown, never, never> & Diagram_2.Members<ErDiagram>;
+const ErDiagram_2: Diagram_2.Diagram<ErDiagram, unknown>;
 
 // @public
 const escapeQuote: (s: string) => string;
@@ -3881,7 +3938,7 @@ interface EventModeling extends M.Of<typeof _Model_8> {
 }
 
 // @public (undocumented)
-const EventModeling_2: Codec_2<EventModeling, unknown, never, never> & Diagram_2.Members<EventModeling>;
+const EventModeling_2: Diagram_2.Diagram<EventModeling, unknown>;
 
 // @public
 const every: (from: number, to: number, unit: Unit, step: number, limit?: number) => Option_2.Option<ReadonlyArray<number>>;
@@ -5032,7 +5089,7 @@ interface Flowchart extends M.Of<typeof _Model_9> {
 }
 
 // @public (undocumented)
-const Flowchart_2: Codec_2<Flowchart, unknown, never, never> & Diagram_2.Members<Flowchart>;
+const Flowchart_2: Diagram_2.Diagram<Flowchart, unknown>;
 
 // @public
 const flowOrder: (nodes: ReadonlyArray<{
@@ -5065,6 +5122,9 @@ const focus_5: {
     <S, A>(lens: Lens<S, A>, base: S): <R>(self: Move_2<A, R>) => Move_2<S, R>;
     <S, A, R>(self: Move_2<A, R>, lens: Lens<S, A>, base: S): Move_2<S, R>;
 };
+
+// @public
+const fold: (visual: Visual_2.Visual) => string;
 
 // @public
 type Folder = keyof typeof byFolder;
@@ -5148,7 +5208,7 @@ interface FontStyle {
 interface Form<in M> {
     // (undocumented)
     readonly name: string;
-    readonly needs?: ((model: M, context: Context_2) => Need) | undefined;
+    readonly needs?: ((model: M, env: DrawEnv) => Need) | undefined;
     readonly restate?: ((model: M, width: number) => Patch_2.Patch) | undefined;
     readonly settings?: ((model: M, width: number) => Layout_2.Settings) | undefined;
     readonly tight?: false | undefined;
@@ -5458,7 +5518,7 @@ interface Gantt extends M.Of<typeof _Model_10> {
 }
 
 // @public (undocumented)
-const Gantt_2: Codec_2<Gantt, unknown, never, never> & Diagram_2.Members<Gantt>;
+const Gantt_2: Diagram_2.Diagram<Gantt, unknown>;
 
 // @public
 const gapOf: (r: Rules_2, from: string, to: string, fallback: number, max: number) => number;
@@ -5502,7 +5562,7 @@ interface GitGraph extends M.Of<typeof _Model_11> {
 }
 
 // @public (undocumented)
-const GitGraph_2: Codec_2<GitGraph, unknown, never, never> & Diagram_2.Members<GitGraph>;
+const GitGraph_2: Diagram_2.Diagram<GitGraph, unknown>;
 
 // @public
 interface Glow {
@@ -5540,7 +5600,7 @@ declare namespace Grammar {
         isGrammar,
         BaseSpec,
         Block,
-        Context_3 as Context,
+        Context_2 as Context,
         FailOptions,
         FrontField,
         FrontSpec,
@@ -5671,7 +5731,7 @@ declare namespace Grammar_4 {
         isGrammar,
         BaseSpec,
         Block,
-        Context_3 as Context,
+        Context_2 as Context,
         FailOptions,
         FrontField,
         FrontSpec,
@@ -6272,7 +6332,7 @@ interface Info extends M.Of<typeof _Model_12> {
 }
 
 // @public (undocumented)
-const Info_2: Codec_2<Info, unknown, never, never> & Diagram_2.Members<Info>;
+const Info_2: Diagram_2.Diagram<Info, unknown>;
 
 // @public
 const inGamut: (options?: CheckOptions) => Effect.Effect<LawResult>;
@@ -6388,7 +6448,7 @@ const isCamera: (u: unknown) => u is Camera_3;
 // @public
 const isCodec: (t: Served) => t is AnyCodec;
 
-// @public (undocumented)
+// @public
 const isDiagram: (u: unknown) => u is Any;
 
 // @public
@@ -6411,7 +6471,7 @@ interface Ishikawa extends M.Of<typeof _Model_13> {
 }
 
 // @public (undocumented)
-const Ishikawa_2: Codec_2<Ishikawa, unknown, never, never> & Diagram_2.Members<Ishikawa>;
+const Ishikawa_2: Diagram_2.Diagram<Ishikawa, unknown>;
 
 // @public
 const isLayoutError: (u: unknown) => u is LayoutError;
@@ -6511,7 +6571,7 @@ interface Journey extends M.Of<typeof _Model_14> {
 }
 
 // @public (undocumented)
-const Journey_2: Codec_2<Journey, unknown, never, never> & Diagram_2.Members<Journey>;
+const Journey_2: Diagram_2.Diagram<Journey, unknown>;
 
 // @public
 const JsonPointer: Schema.brand<Schema.String, "JsonPointer">;
@@ -6530,7 +6590,7 @@ interface Kanban extends M.Of<typeof _Model_15> {
 }
 
 // @public (undocumented)
-const Kanban_2: Codec_2<Kanban, unknown, never, never> & Diagram_2.Members<Kanban>;
+const Kanban_2: Diagram_2.Diagram<Kanban, unknown>;
 
 declare namespace Kernel {
     export {
@@ -7722,10 +7782,10 @@ const mainMarks: (scene: Scene_4.Scene) => ReadonlyMap<string, Scene_4.Mark>;
 // @public
 const make: (code: Problem_3["code"], at: string, message: string, more?: Omit<Partial<Problem_3>, "code" | "at" | "message">) => Problem_3;
 
-// @public (undocumented)
+// @public
 const make_10: {
-    <M>(options: Options_2<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
-    <S extends Schema.Codec<any, any>>(model: S, options: Options_2<S["Type"]>): S & Members<S["Type"]>;
+    <M>(options: Options_2<M>): <E>(schema: Schema.Codec<M, E>) => Diagram_3<M, E>;
+    <M, E>(schema: Schema.Codec<M, E>, options: Options_2<NoInfer<M>>): Diagram_3<M, E>;
 };
 
 // @public
@@ -7974,8 +8034,6 @@ const meets: (a: Box_8, b: Box_8, gap?: number) => boolean;
 // @public
 interface Members<M> extends Drawable<M> {
     // (undocumented)
-    readonly [TypeId_6]: TypeId_6;
-    // (undocumented)
     readonly catalog: Part_2.Catalog;
     readonly codes: ReadonlyArray<Problem_2.TypeCodeInfo>;
     readonly collections: ReadonlyArray<Part_2.Keying & {
@@ -7983,14 +8041,12 @@ interface Members<M> extends Drawable<M> {
     }>;
     // (undocumented)
     readonly describe: ((model: M) => string) | undefined;
-    // (undocumented)
-    readonly drag: Drag_2.Override<M> | undefined;
+    readonly drag: Option_2.Option<Drag_2.Override<M>>;
     // (undocumented)
     readonly guide: Guide<M>;
     // (undocumented)
     readonly lint: ReadonlyArray<Lint<M>>;
-    // (undocumented)
-    readonly table: Data_2.Table | undefined;
+    readonly table: Option_2.Option<Data_2.Table>;
 }
 
 // @public
@@ -8208,7 +8264,7 @@ interface Mindmap extends M.Of<typeof _Model_16> {
 }
 
 // @public (undocumented)
-const Mindmap_2: Codec_2<Mindmap, unknown, never, never> & Diagram_2.Members<Mindmap>;
+const Mindmap_2: Diagram_2.Diagram<Mindmap, unknown>;
 
 // @public
 const minItems: (n: number) => SchemaAST.Filter<readonly unknown[]>;
@@ -8405,7 +8461,7 @@ interface ModelSpec<M> extends BaseSpec<M, M> {
     // (undocumented)
     readonly empty: () => M;
     // (undocumented)
-    readonly finish?: ((model: M, context: Context_3<M>) => M) | undefined;
+    readonly finish?: ((model: M, context: Context_2<M>) => M) | undefined;
 }
 
 // @public
@@ -8686,8 +8742,8 @@ interface Moving<M, F, R> {
 
 // @public
 const moving: {
-    <M, F, R>(motion: Motion_5<M, F, R>): <T extends Diagram_3<M, unknown>>(self: T) => T & Moving<M, F, R>;
-    <T extends Any, F, R>(self: T, motion: Motion_5<T["Type"], F, R>): T & Moving<T["Type"], F, R>;
+    <M, F, R>(motion: Motion_5<M, F, R>): <E>(self: Diagram_3<M, E>) => Diagram_3<M, E> & Moving<M, F, R>;
+    <M, E, F, R>(self: Diagram_3<M, E>, motion: Motion_5<NoInfer<M>, F, R>): Diagram_3<M, E> & Moving<M, F, R>;
 };
 
 // @public
@@ -8970,7 +9026,7 @@ class NotLoaded extends /*#__PURE__*/ NotLoaded_base {
 }
 
 // @public
-const nudge: (type: string, context: Diagram_2.Context, drawn: Drawn_3, options: {
+const nudge: (type: string, context: Diagram_2.DrawEnv, drawn: Drawn_3, options: {
     readonly parts: ReadonlyArray<Named_2>;
     readonly ends?: ((mark: Scene_4.Mark) => readonly [string, string] | undefined) | undefined;
     readonly fixed?: ((mark: Scene_4.Mark) => boolean) | undefined;
@@ -9136,7 +9192,7 @@ interface Options_2<M> {
     readonly drag?: Drag_2.Override<M> | undefined;
     // (undocumented)
     readonly drawing: Drawing<M>;
-    readonly draws?: ReadonlyArray<keyof Look_2.Style> | ((scene: Scene_4.Scene) => ReadonlyArray<keyof Look_2.Style>) | undefined;
+    readonly draws?: Drawable<M>["draws"];
     readonly engines?: ReadonlyArray<Layout_2.Engine> | undefined;
     readonly forms?: ReadonlyArray<Fit_3.Form<M>> | undefined;
     // (undocumented)
@@ -9145,13 +9201,13 @@ interface Options_2<M> {
     readonly lint?: ReadonlyArray<Lint<M>> | undefined;
     // (undocumented)
     readonly name: string;
-    readonly styles?: ((model: M) => Iterable<readonly [part: string, style: Look_2.Style]>) | undefined;
+    readonly styles?: Drawable<M>["styles"];
     readonly table?: Data_2.Table | undefined;
 }
 
 // @public
 interface Options_3 {
-    readonly context?: ((settings: Layout_2.Settings, width: number | undefined, previous?: Scene_4.Scene) => Context_2) | undefined;
+    readonly context?: ((settings: Layout_2.Settings, width: number | undefined, previous?: Scene_4.Scene) => DrawEnv) | undefined;
     readonly minText?: number | undefined;
     readonly previous?: Scene_4.Scene | undefined;
     readonly width?: number | undefined;
@@ -9349,7 +9405,7 @@ interface Packet extends M.Of<typeof _Model_17> {
 }
 
 // @public (undocumented)
-const Packet_2: Codec_2<Packet, unknown, never, never> & Diagram_2.Members<Packet>;
+const Packet_2: Diagram_2.Diagram<Packet, unknown>;
 
 // @public
 const packLanes1D: (runs: ReadonlyArray<readonly [number, number]>, gap?: number) => {
@@ -9724,7 +9780,7 @@ interface Pattern<S> {
     // (undocumented)
     readonly print?: ((model: S, report: Report_2) => ReadonlyArray<Readonly<Record<string, unknown>>>) | undefined;
     // (undocumented)
-    readonly read: (state: S, values: Values, context: Context_3<S>) => S | void;
+    readonly read: (state: S, values: Values, context: Context_2<S>) => S | void;
     // (undocumented)
     readonly slots?: Readonly<Record<string, Slot>> | undefined;
 }
@@ -9766,7 +9822,7 @@ interface Pie extends M.Of<typeof _Model_18> {
 }
 
 // @public (undocumented)
-const Pie_2: Codec_2<Pie, unknown, never, never> & Diagram_2.Members<Pie>;
+const Pie_2: Diagram_2.Diagram<Pie, unknown>;
 
 // @public
 const pieces: (text: string) => Array<string>;
@@ -10131,7 +10187,7 @@ interface PosePreset {
 type PosePreset_2 = Look_2.PosePreset;
 
 // @public
-const prefixes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(text: Stream.Stream<string, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn_2, Err, R | Text_3.TextMetrics>;
+const prefixes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(text: Stream.Stream<string, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn_2<M>, Err, R | Text_3.TextMetrics>;
 
 // @public
 const prepare: {
@@ -10140,7 +10196,7 @@ const prepare: {
 };
 
 // @public
-const prepare_2: (spec: Spec_3, context: Context_2) => {
+const prepare_2: (spec: Spec_3, context: DrawEnv) => {
     spec: Spec_3;
     look: Look_2.Look;
     m: Look_2.Metrics;
@@ -10487,9 +10543,14 @@ const problems: <M, E>(schema: Schema.Codec<M, E>, input: unknown, options?: Che
 }) => Inspected<M>;
 
 // @public
-const problems_2: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
-    readonly budget?: Partial<Kernel_2.Limits> | undefined;
-}) => ReadonlyArray<Problem_2.Problem>;
+const problems_2: {
+    (input: unknown, options?: {
+        readonly budget?: Partial<Kernel_2.Limits> | undefined;
+    }): <M, E>(self: Diagram_3<M, E>) => ReadonlyArray<Problem_2.Problem>;
+    <M, E>(self: Diagram_3<M, E>, input: unknown, options?: {
+        readonly budget?: Partial<Kernel_2.Limits> | undefined;
+    }): ReadonlyArray<Problem_2.Problem>;
+};
 
 // @public (undocumented)
 type Progress<Out> = {
@@ -10552,7 +10613,7 @@ interface QuadrantChart extends M.Of<typeof _Model_19> {
 }
 
 // @public (undocumented)
-const QuadrantChart_2: Codec_2<QuadrantChart, unknown, never, never> & Diagram_2.Members<QuadrantChart>;
+const QuadrantChart_2: Diagram_2.Diagram<QuadrantChart, unknown>;
 
 // @public
 const QUADRANTS: readonly ["topRight", "topLeft", "bottomLeft", "bottomRight"];
@@ -10586,7 +10647,7 @@ interface Radar extends M.Of<typeof _Model_20> {
 }
 
 // @public (undocumented)
-const Radar_2: Codec_2<Radar, unknown, never, never> & Diagram_2.Members<Radar>;
+const Radar_2: Diagram_2.Diagram<Radar, unknown>;
 
 // @public
 const radial: Engine;
@@ -10599,7 +10660,7 @@ interface Railroad extends M.Of<typeof _Model_21> {
 }
 
 // @public (undocumented)
-const Railroad_2: Codec_2<Railroad, unknown, never, never> & Diagram_2.Members<Railroad>;
+const Railroad_2: Diagram_2.Diagram<Railroad, unknown>;
 
 // @public
 const range: (minimum: number, maximum?: number) => SchemaAST.Filter<number>;
@@ -10875,6 +10936,14 @@ const register_2: (presets: Readonly<Record<string, PosePreset_2>>) => Layer.Lay
 const register_3: (types: ReadonlyArray<Served>) => Layer.Layer<never>;
 
 // @public
+interface Registered {
+    // (undocumented)
+    readonly solve: (measured: ReadonlyMap<string, Solver_2.Size>, constraints: Visual_2.BoxConstraints) => Visual_2.LayoutResult;
+    // (undocumented)
+    readonly version: number;
+}
+
+// @public
 interface Registry {
     // (undocumented)
     readonly engines: Readonly<Record<string, Engine | EffectEngine>>;
@@ -10885,6 +10954,9 @@ interface Registry_2 {
     // (undocumented)
     readonly presets: Readonly<Record<string, PosePreset_2>>;
 }
+
+// @public
+type Registry_3 = ReadonlyMap<string, Registered>;
 
 // @public
 interface Relation extends Inspectable.Inspectable {
@@ -11006,7 +11078,7 @@ interface RequirementDiagram extends M.Of<typeof _Model_22> {
 }
 
 // @public (undocumented)
-const RequirementDiagram_2: Codec_2<RequirementDiagram, unknown, never, never> & Diagram_2.Members<RequirementDiagram>;
+const RequirementDiagram_2: Diagram_2.Diagram<RequirementDiagram, unknown>;
 
 // @public
 type Requirements = Refs_2 | Text_3.TextMetrics | Text_3.Fonts;
@@ -11045,13 +11117,22 @@ const Responsive: <Msg>(h: Html.H<Msg>, drawings: ReadonlyArray<{
 }) => View_3.Content<Msg>;
 
 // @public
-const responsive: <M, E>(self: Diagram_3<M, E>) => (model: M, options: DrawOptions & {
-    readonly min: number;
-    readonly max: number;
-}) => Effect.Effect<ReadonlyArray<{
-    readonly from: number;
-    readonly drawn: Drawn_2;
-}>, never, Text_3.TextMetrics>;
+const responsive: {
+    <M>(model: M, options: DrawOptions & {
+        readonly min: number;
+        readonly max: number;
+    }): <E>(self: Diagram_3<M, E>) => Effect.Effect<ReadonlyArray<{
+        readonly from: number;
+        readonly drawn: Drawn_2<M>;
+    }>, never, Text_3.TextMetrics>;
+    <M, E>(self: Diagram_3<M, E>, model: M, options: DrawOptions & {
+        readonly min: number;
+        readonly max: number;
+    }): Effect.Effect<ReadonlyArray<{
+        readonly from: number;
+        readonly drawn: Drawn_2<M>;
+    }>, never, Text_3.TextMetrics>;
+};
 
 // @public
 const responsive_2: (drawings: ReadonlyArray<{
@@ -11104,7 +11185,7 @@ interface Room {
 }
 
 // @public
-const room: (context: Diagram_2.Context, type: string, natural: number) => {
+const room: (context: Diagram_2.DrawEnv, type: string, natural: number) => {
     width: number;
     margin: number;
 };
@@ -11377,12 +11458,21 @@ const salvage: <M, E>(schema: Schema.Codec<M, E>, input: unknown, example: M, op
 };
 
 // @public
-const salvage_2: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
-    readonly budget?: Partial<Kernel_2.Limits> | undefined;
-}) => {
-    readonly model: M;
-    readonly applied: Patch_2.Patch;
-    readonly problems: ReadonlyArray<Problem_2.Problem>;
+const salvage_2: {
+    (input: unknown, options?: {
+        readonly budget?: Partial<Kernel_2.Limits> | undefined;
+    }): <M, E>(self: Diagram_3<M, E>) => {
+        readonly model: M;
+        readonly applied: Patch_2.Patch;
+        readonly problems: ReadonlyArray<Problem_2.Problem>;
+    };
+    <M, E>(self: Diagram_3<M, E>, input: unknown, options?: {
+        readonly budget?: Partial<Kernel_2.Limits> | undefined;
+    }): {
+        readonly model: M;
+        readonly applied: Patch_2.Patch;
+        readonly problems: ReadonlyArray<Problem_2.Problem>;
+    };
 };
 
 // @public
@@ -11393,7 +11483,7 @@ interface Sankey extends M.Of<typeof _Model_23> {
 }
 
 // @public (undocumented)
-const Sankey_2: Codec_2<Sankey, unknown, never, never> & Diagram_2.Members<Sankey>;
+const Sankey_2: Diagram_2.Diagram<Sankey, unknown>;
 
 declare namespace Scale {
     export {
@@ -11686,7 +11776,7 @@ declare namespace SceneLaws {
 }
 
 // @public
-const scenes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn_2, Err, R | Text_3.TextMetrics>;
+const scenes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn_2<M>, Err, R | Text_3.TextMetrics>;
 
 // @public
 const SceneSchema: Schema.Codec<Scene_3, unknown>;
@@ -11892,6 +11982,17 @@ const Select: Schema.Codec<Select, Select>;
 // @public
 const select: <M, E>(diagram: Cataloged<M, E>) => (model: M, selector: Select) => ReadonlyArray<Ref>;
 
+// @public
+interface SelectOptions<A> {
+    readonly class?: string | undefined;
+    // (undocumented)
+    readonly ids?: ReadonlyArray<string> | undefined;
+    readonly role?: (typeof Part_2.MARK_ROLES)[number] | undefined;
+    readonly where?: Partial<{
+        readonly [F in keyof A]: Part_2.Test | A[F];
+    }> | undefined;
+}
+
 // @public (undocumented)
 interface Sequence extends M.Of<typeof _Model_24> {
 }
@@ -11900,7 +12001,7 @@ interface Sequence extends M.Of<typeof _Model_24> {
 const sequence: (...steps: ReadonlyArray<Step>) => Step;
 
 // @public (undocumented)
-const Sequence_2: Codec_2<Sequence, unknown, never, never> & Diagram_2.Members<Sequence>;
+const Sequence_2: Diagram_2.Diagram<Sequence, unknown>;
 
 // @public (undocumented)
 const Series: Schema.Struct<{
@@ -12668,12 +12769,12 @@ interface StateDiagram extends M.Of<typeof _Model_25> {
 }
 
 // @public (undocumented)
-const StateDiagram_2: Codec_2<StateDiagram, unknown, never, never> & Diagram_2.Members<StateDiagram>;
+const StateDiagram_2: Diagram_2.Diagram<StateDiagram, unknown>;
 
 // @public
 interface StateSpec<M, S> extends BaseSpec<M, S> {
     // (undocumented)
-    readonly finish: (state: S, context: Context_3<S>) => M;
+    readonly finish: (state: S, context: Context_2<S>) => M;
     // (undocumented)
     readonly init: (context: {
         readonly front: Readonly<Record<string, unknown>>;
@@ -13120,7 +13221,7 @@ interface Swimlane extends Flowchart {
 }
 
 // @public (undocumented)
-const Swimlane_2: Codec_2<Swimlane, unknown, never, never> & Diagram_2.Members<Swimlane>;
+const Swimlane_2: Diagram_2.Diagram<Swimlane, unknown>;
 
 // @public
 const switchToStateAndFollow: <M>(state: Choice, follow: (model: M) => Spec<M>) => Spec<M>;
@@ -13308,7 +13409,8 @@ declare namespace testing {
         dragFeel,
         EffectLaws,
         LayerTransparencyLaws,
-        SolverLaws
+        SolverLaws,
+        DiagramLaws
     }
 }
 
@@ -13601,7 +13703,7 @@ interface Timeline_2 extends M.Of<typeof _Model_26> {
 }
 
 // @public (undocumented)
-const Timeline_3: Codec_2<Timeline_2, unknown, never, never> & Diagram_2.Members<Timeline_2>;
+const Timeline_3: Diagram_2.Diagram<Timeline_2, unknown>;
 
 // @public
 interface TimelineOptions {
@@ -13760,6 +13862,12 @@ class ToTerminal extends /*#__PURE__*/ ToTerminal_base {
 }
 
 // @public
+const toVisual: {
+    <M>(model: M, env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>): (self: Drawable<M>) => Visual_2.Visual<"sync">;
+    <M>(self: Drawable<M>, model: M, env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>): Visual_2.Visual<"sync">;
+};
+
+// @public
 const toWorld: (length: ScreenPx, zoom: number) => WorldPx;
 
 // @public
@@ -13874,7 +13982,7 @@ interface Treemap extends M.Of<typeof _Model_27> {
 }
 
 // @public (undocumented)
-const Treemap_2: Codec_2<Treemap, unknown, never, never> & Diagram_2.Members<Treemap>;
+const Treemap_2: Diagram_2.Diagram<Treemap, unknown>;
 
 // @public
 interface TreeState<T> {
@@ -13896,7 +14004,7 @@ interface TreeView extends M.Of<typeof _Model_28> {
 }
 
 // @public (undocumented)
-const TreeView_2: Codec_2<TreeView, unknown, never, never> & Diagram_2.Members<TreeView>;
+const TreeView_2: Diagram_2.Diagram<TreeView, unknown>;
 
 // @public
 const TRIANGLE: {
@@ -13956,7 +14064,7 @@ const TypeId_5: "~effect-diagram/motion/Film";
 type TypeId_5 = typeof TypeId_5;
 
 // @public (undocumented)
-const TypeId_6: "~effect-diagram/Diagram";
+const TypeId_6: "~effect-diagram/core/Diagram";
 
 // @public (undocumented)
 type TypeId_6 = typeof TypeId_6;
@@ -15309,6 +15417,9 @@ declare namespace ui_testing {
 }
 
 // @public
+const unfold: (text: string, registry: Registry_3) => Result.Result<Visual_2.Visual, string>;
+
+// @public
 const unhonored_2: (styles: Rules.Resolved, type: string, draws: ReadonlyArray<keyof Style>, own: ReadonlyArray<readonly [rule: Rule, at: string]>, scoped?: ReadonlyArray<Rule>, marks?: ReadonlyArray<Scene_2.Mark>) => Array<Problem_2.Problem>;
 
 // @public
@@ -15399,7 +15510,7 @@ interface UseCaseDiagram extends M.Of<typeof _Model_29> {
 }
 
 // @public (undocumented)
-const UseCaseDiagram_2: Codec_2<UseCaseDiagram, unknown, never, never> & Diagram_2.Members<UseCaseDiagram>;
+const UseCaseDiagram_2: Diagram_2.Diagram<UseCaseDiagram, unknown>;
 
 // @public
 const utc: (y: number, mo: number, d?: number, h?: number, mi?: number, s?: number, ms?: number) => number;
@@ -15445,7 +15556,7 @@ interface Venn extends M.Of<typeof _Model_30> {
 }
 
 // @public (undocumented)
-const Venn_2: Codec_2<Venn, unknown, never, never> & Diagram_2.Members<Venn>;
+const Venn_2: Diagram_2.Diagram<Venn, unknown>;
 
 // @public (undocumented)
 const VennSet: Schema.Struct<{
@@ -16940,6 +17051,9 @@ declare namespace Visual_4 {
 }
 
 // @public
+const visualFoldRoundTripLaw: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 const visualGraph_2: (options: VisualGraphOptions) => Visual_2.Visual<"async">;
 
 // @public
@@ -16973,7 +17087,7 @@ interface Wardley extends M.Of<typeof _Model_31> {
 }
 
 // @public (undocumented)
-const Wardley_2: Codec_2<Wardley, unknown, never, never> & Diagram_2.Members<Wardley>;
+const Wardley_2: Diagram_2.Diagram<Wardley, unknown>;
 
 // @public
 const warn: (code: Problem_2.Problem["code"], at: string, message: string, value?: Problem_2.Problem["expected"]) => {
@@ -17270,7 +17384,7 @@ interface XyChart extends M.Of<typeof _Model_32> {
 }
 
 // @public (undocumented)
-const XyChart_2: Codec_2<XyChart, unknown, never, never> & Diagram_2.Members<XyChart>;
+const XyChart_2: Diagram_2.Diagram<XyChart, unknown>;
 
 // @public
 const zoom: BoardFeature<"Zoom">;

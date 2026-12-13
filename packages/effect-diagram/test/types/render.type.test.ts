@@ -6,10 +6,12 @@
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Assets from "effect-diagram/Assets"
 import * as Frames from "effect-diagram/Frames"
+import * as Motion from "effect-diagram/Motion"
 import type * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import type * as Text from "effect-diagram/Text"
+import * as Transition from "effect-diagram/Transition"
 import * as Video from "effect-diagram/Video"
 import type * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -47,5 +49,20 @@ describe("render, used wrongly", () => {
     // @ts-expect-error a frame is `Frames.Frame` now, handed back with `release`; `Frames.Still` is gone
     const still: Frames.Still = undefined
     expect(still).toBeUndefined()
+  })
+
+  it("D6: a Motion timeline and a Transition are filmed as they are, with no adapter", () => {
+    const scene = Scene.empty(16, 16)
+    const built = Motion.build(scene)
+    const moved = Transition.between(scene, Scene.translate(scene, { x: 4, y: 0 }))
+    expectTypeOf(built).toMatchTypeOf<Frames.Seekable>()
+    expectTypeOf(moved).toMatchTypeOf<Frames.Seekable>()
+    expectTypeOf(Frames.stream(built).pipe(Video.encode(options))).toEqualTypeOf(
+      Frames.stream(timeline).pipe(Video.encode(options))
+    )
+    expect(Frames.times(built, [30_000, 1001]).at(-1)).toBe(built.durationMs)
+    expect(Frames.isSeekable(moved)).toBe(true)
+    // @ts-expect-error the old shape (a `duration` and an `at`) is no seekable: `durationMs` and `sample` are
+    Frames.stream({ duration: 100, at: () => scene })
   })
 })

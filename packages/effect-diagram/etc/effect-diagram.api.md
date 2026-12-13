@@ -525,8 +525,8 @@ const atEnd: (offset_?: Duration.Input) => Position_3;
 
 // @public
 const atFrame: {
-    (frame: number, fps: Signals.Fps): <A>(self: Signal_3<A>) => A;
-    <A>(self: Signal_3<A>, frame: number, fps: Signals.Fps): A;
+    (frame: number, fps: Units_2.Fps): <A>(self: Signal_3<A>) => A;
+    <A>(self: Signal_3<A>, frame: number, fps: Units_2.Fps): A;
 };
 
 // @public
@@ -742,7 +742,7 @@ declare namespace Board {
         Interaction,
         Options_4 as Options,
         Recorded,
-        Size_3 as Size,
+        Size_4 as Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
@@ -769,7 +769,7 @@ declare namespace Board_2 {
         Interaction,
         Options_4 as Options,
         Recorded,
-        Size_3 as Size,
+        Size_4 as Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
@@ -797,7 +797,7 @@ interface Board_3<M> {
     readonly input: (event: Input) => Effect.Effect<void>;
     // (undocumented)
     readonly redo: Effect.Effect<void>;
-    readonly resize: (width: number, sizes?: Readonly<Record<string, Size_3>>) => Effect.Effect<void>;
+    readonly resize: (width: number, sizes?: Readonly<Record<string, Size_4>>) => Effect.Effect<void>;
     readonly restyle: (patch: Patch_2.Patch, options?: {
         readonly base?: number | undefined;
         readonly by?: Author | undefined;
@@ -1167,6 +1167,8 @@ const camera_2: (target: "reset" | {
     readonly zoom?: number | undefined;
     readonly rotate?: number | undefined;
     readonly padding?: number | undefined;
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined;
+    readonly rho?: number | undefined;
     readonly curve?: Curve_4 | undefined;
     readonly duration: Duration.Input;
 }, resetOptions?: {
@@ -1195,6 +1197,9 @@ interface CameraOptions<R = never> extends Framing {
     readonly smooth?: Duration.Input | undefined;
     readonly watching?: ReadonlyArray<Cast<R>> | undefined;
 }
+
+// @public
+const cameraScopeAndFollow: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const cameraText: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
@@ -1828,6 +1833,8 @@ type ClipSpec = {
     readonly _tag: "Camera";
     readonly focus?: TargetSpec | undefined;
     readonly zoom?: number | undefined;
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined;
+    readonly rho?: number | undefined;
     readonly duration: number;
 } | {
     readonly _tag: "Label";
@@ -2099,6 +2106,9 @@ type Composite = "replace" | "add" | "accumulate";
 
 // @public
 const computed: <A>(duration: Duration.Input, read: (ms: number) => A) => Signal_3<A>;
+
+// @public
+const concurrentTargetClip: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 interface Config {
@@ -3723,7 +3733,7 @@ const Duration_3: Schema.String;
 type DurationKind = "clip" | "offset" | "loop";
 
 // @public
-const durationOf: (frames: number, fps: Frames_2.Fps) => number;
+const durationOf: (frames: number, fps: Units_2.Fps) => number;
 
 // @public
 const durationValidationLaw: () => LawResult;
@@ -4094,7 +4104,7 @@ const encode: {
 interface EncodeOptions {
     // (undocumented)
     readonly format: Format_3;
-    readonly fps: Frames_2.Fps;
+    readonly fps: Units_2.Fps;
     // (undocumented)
     readonly height: number;
     readonly out: string;
@@ -5473,7 +5483,7 @@ declare namespace Fit_4 {
 }
 
 // @public
-const fitBox: (box: Box_2, viewport: Size, options?: FitCameraOptions) => Camera_3;
+const fitBox: (box: Box_2, viewport: Size_2, options?: FitCameraOptions) => Camera_3;
 
 // @public
 interface FitCameraOptions {
@@ -5794,7 +5804,7 @@ interface Found {
 type Fps = number | readonly [num: number, den: number];
 
 // @public
-type Fps_2 = number | readonly [number, number];
+const fpsRatio: (fps: Fps) => Option_2.Option<readonly [num: number, den: number]>;
 
 // @public
 interface Frame {
@@ -5892,7 +5902,7 @@ interface FrameClockService {
 }
 
 // @public
-const frameCount_2: (durationMs: number, fps: Signals.Fps) => number;
+const frameCount: (durationMs: number, fps: Fps) => number;
 
 // @public
 const frameExactBoundaries: (options?: LawOptions) => Effect.Effect<LawResult>;
@@ -5903,15 +5913,12 @@ class FrameRate extends /*#__PURE__*/ FrameRate_base {
 
 declare namespace Frames {
     export {
-        Fps_2 as Fps,
-        Manifest,
         Seekable,
         isSeekable,
         Options_7 as Options,
         Frame_4 as Frame,
         metrics,
         times,
-        manifestOf,
         stream
     }
 }
@@ -5936,7 +5943,7 @@ const framesEarlyInterruptCleanup: (scenes: ReadonlyArray<Scene_4.Scene>) => Eff
 
 // @public
 interface FramesOptions {
-    readonly fps?: Signals.Fps | undefined;
+    readonly fps?: Units_2.Fps | undefined;
     readonly paced?: boolean | undefined;
 }
 
@@ -5950,7 +5957,7 @@ const framesSinglePass: (scenes: ReadonlyArray<Scene_4.Scene>) => Effect.Effect<
 const framesSteadyStateAlloc: (scenes: ReadonlyArray<Scene_4.Scene>, warm?: number) => Effect.Effect<LawResult, never, Png_2.Rasterizer | Text_3.Fonts>;
 
 // @public
-const frameTime_2: (frame: number, fps: Signals.Fps) => number;
+const frameTime: (frame: number, fps: Fps) => number;
 
 // @public
 interface Framing {
@@ -7762,7 +7769,7 @@ const layerEngines: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Lay
 const layerFiles: (root: string) => Layer.Layer<Assets_2, never, FileSystem_2.FileSystem | Path_3.Path>;
 
 // @public
-const layerFixed: (fps: Fps) => Layer.Layer<never>;
+const layerFixed: (fps: Units_2.Fps) => Layer.Layer<never>;
 
 // @public
 const layerFontsBuiltin: Layer.Layer<Fonts>;
@@ -7940,7 +7947,7 @@ interface LayoutEdge {
     readonly from: string;
     readonly fromPort?: string | undefined;
     readonly id: string;
-    readonly labelSize?: Size_2 | undefined;
+    readonly labelSize?: Size_3 | undefined;
     readonly to: string;
     readonly toPort?: string | undefined;
     readonly weight?: number | undefined;
@@ -8504,17 +8511,17 @@ const makeRecorded: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, optio
 // @public
 interface Manifest {
     // (undocumented)
-    readonly dynamic?: boolean | undefined;
+    readonly dynamic: boolean;
     // (undocumented)
     readonly fonts: ReadonlyArray<Text_3.Font>;
     // (undocumented)
     readonly grains: ReadonlyArray<readonly [size: number, seed: number]>;
     // (undocumented)
-    readonly images: ReadonlyMap<string, Scene_4.Size>;
+    readonly images: ReadonlyMap<string, Size>;
 }
 
 // @public
-const manifestOf: (scenes: Iterable<Scene_4.Scene>) => Manifest;
+const manifestOf: (scenes: Iterable<Scene_3>, dynamic?: boolean) => Manifests.Manifest;
 
 declare namespace Manner {
     export {
@@ -9231,7 +9238,6 @@ declare namespace Motion {
         Keyframe_2 as Keyframe,
         Overwrite,
         Preset_2 as Preset,
-        ResourceManifest,
         Stagger,
         Start,
         Step,
@@ -9331,7 +9337,6 @@ declare namespace Motion_4 {
         Keyframe_2 as Keyframe,
         Overwrite,
         Preset_2 as Preset,
-        ResourceManifest,
         Stagger,
         Start,
         Step,
@@ -9402,11 +9407,14 @@ const motionInstructions = "Film diagrams and characters with effect-diagram:\n1
 
 declare namespace MotionLaws {
     export {
+        cameraScopeAndFollow,
+        concurrentTargetClip,
+        noSilentOverlap,
+        specSchemaRoundTrip,
         cameraText,
         reducedCuts,
         afterPreviousAssociative,
         frameExactBoundaries,
-        noSilentOverlap,
         extrapolationModes,
         paintOnlySignalsPrepareOnce,
         playerLifecycleAndZeroLeak
@@ -10090,7 +10098,7 @@ interface Options_6 {
 interface Options_7 {
     readonly background?: "canvas" | "transparent" | (string & {}) | undefined;
     readonly format?: Png_2.Format | undefined;
-    readonly fps?: Fps_2 | undefined;
+    readonly fps?: Units_2.Fps | undefined;
     readonly reuse?: "moving" | "exact" | "none" | undefined;
     readonly scale?: number | undefined;
     readonly scheme?: "light" | "dark" | undefined;
@@ -10247,7 +10255,7 @@ interface Pace {
 const paced_2: typeof Mixes.paced;
 
 // @public
-const paced_3: (fps: Fps) => FrameClockService;
+const paced_3: (fps: Units_2.Fps) => FrameClockService;
 
 // @public
 interface PaceOptions<S> {
@@ -10747,7 +10755,7 @@ interface Placed_2 {
 interface Placed_3 {
     readonly edges: Readonly<Record<string, PlacedEdge>>;
     readonly nodes: Readonly<Record<string, PlacedNode>>;
-    readonly size: Size_2;
+    readonly size: Size_3;
     readonly unhonored: ReadonlyArray<string>;
 }
 
@@ -11605,7 +11613,7 @@ const project: {
 };
 
 // @public
-const project_3: (camera: Camera_3, viewport: Size, world: Point) => Point;
+const project_3: (camera: Camera_3, viewport: Size_2, world: Point) => Point;
 
 // @public
 const projectUnprojectRoundTripLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
@@ -12175,22 +12183,6 @@ class ResolveImage extends /*#__PURE__*/ ResolveImage_base<{
 }
 
 // @public
-interface ResourceManifest {
-    // (undocumented)
-    readonly dynamic: boolean;
-    // (undocumented)
-    readonly fonts: ReadonlyArray<string>;
-    // (undocumented)
-    readonly grainSeeds: ReadonlyArray<number>;
-    // (undocumented)
-    readonly images: ReadonlyArray<{
-        readonly href: string;
-        readonly maxDecodeWidth: number;
-        readonly maxDecodeHeight: number;
-    }>;
-}
-
-// @public
 const Responsive: <Msg>(h: Html.H<Msg>, drawings: ReadonlyArray<{
     readonly from: number;
     readonly scene: Scene_4.Scene;
@@ -12645,6 +12637,7 @@ declare namespace Scene {
     export {
         Placed,
         LintOptions,
+        Manifest,
         PlacementOptions,
         PlaceOptions,
         Spanning,
@@ -12694,7 +12687,7 @@ declare namespace Scene {
         modify,
         point,
         box,
-        Size,
+        Size_2 as Size,
         size,
         hit,
         near,
@@ -12725,6 +12718,7 @@ declare namespace Scene {
         overlay,
         translate,
         worldTransform,
+        manifestOf,
         groupBounds,
         effectiveOpacity,
         project,
@@ -12778,6 +12772,7 @@ declare namespace Scene_5 {
     export {
         Placed,
         LintOptions,
+        Manifest,
         PlacementOptions,
         PlaceOptions,
         Spanning,
@@ -12827,7 +12822,7 @@ declare namespace Scene_5 {
         modify,
         point,
         box,
-        Size,
+        Size_2 as Size,
         size,
         hit,
         near,
@@ -12858,6 +12853,7 @@ declare namespace Scene_5 {
         overlay,
         translate,
         worldTransform,
+        manifestOf,
         groupBounds,
         effectiveOpacity,
         project,
@@ -13070,15 +13066,15 @@ type Section_3 = typeof Section_3.Type;
 
 // @public
 interface Seekable {
+    readonly atFrame?: ((frame: number, fps: Units_2.Fps) => Scene_4.Scene) | undefined;
     // (undocumented)
-    readonly at: (time: number) => Scene_4.Scene;
-    readonly atFrame?: ((frame: number, fps: Fps_2) => Scene_4.Scene) | undefined;
+    readonly durationMs: number;
     // (undocumented)
-    readonly duration: number;
+    readonly manifest?: (() => Scene_4.Manifest) | undefined;
     // (undocumented)
-    readonly frame?: Viewport_2.Viewport | undefined;
+    readonly sample: (ms: number) => Scene_4.Scene;
     // (undocumented)
-    readonly manifest?: (() => Manifest) | undefined;
+    readonly viewport?: Viewport_2.Viewport | undefined;
 }
 
 // @public
@@ -13327,7 +13323,6 @@ declare namespace Signal {
         SignalError,
         TypeId_12 as TypeId,
         Extrapolate_2 as Extrapolate,
-        Fps,
         Signal_2 as Signal,
         CurveInput,
         isSignal_2 as isSignal,
@@ -13350,9 +13345,7 @@ declare namespace Signal {
         loop,
         slice,
         extrapolate,
-        atFrame,
-        frameCount_2 as frameCount,
-        frameTime_2 as frameTime
+        atFrame
     }
 }
 
@@ -13374,13 +13367,7 @@ class SignalError extends /*#__PURE__*/ SignalError_base {
 const singlePass_2: <E, R>(layer: Layer.Layer<Solver_2.Solver, E, R>, capacity?: number) => Layer.Layer<Solver_2.Solver, E, R>;
 
 // @public
-interface Size {
-    readonly height: number;
-    readonly width: number;
-}
-
-// @public
-const size: (width: number, height: number) => Size;
+const size: (width: number, height: number) => Size_2;
 
 // @public
 interface Size_2 {
@@ -13390,6 +13377,12 @@ interface Size_2 {
 
 // @public
 interface Size_3 {
+    readonly height: number;
+    readonly width: number;
+}
+
+// @public
+interface Size_4 {
     // (undocumented)
     readonly height?: number | undefined;
     // (undocumented)
@@ -13397,7 +13390,7 @@ interface Size_3 {
 }
 
 // @public
-interface Size_5 {
+interface Size_6 {
     // (undocumented)
     readonly height: number;
     // (undocumented)
@@ -13612,7 +13605,7 @@ interface Solved {
 
 declare namespace Solver {
     export {
-        Size_2 as Size,
+        Size_3 as Size,
         Capabilities,
         PortSpec,
         LayoutNode,
@@ -13635,7 +13628,7 @@ class Solver_3 extends /*#__PURE__*/ Solver_base {
 
 declare namespace Solver_4 {
     export {
-        Size_2 as Size,
+        Size_3 as Size,
         Capabilities,
         PortSpec,
         LayoutNode,
@@ -13800,6 +13793,9 @@ const SpecSchema: Schema.Codec<CurveSpec_2>;
 
 // @public
 const SpecSchema_2: Codec_2<Specs.Spec, unknown, never, never>;
+
+// @public
+const specSchemaRoundTrip: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const SpecTypeId: "~effect-diagram/Drag/Spec";
@@ -14099,6 +14095,8 @@ type Step = {
     readonly maxZoom?: number | undefined;
     readonly rotate?: number | undefined;
     readonly follow?: boolean | undefined;
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined;
+    readonly rho?: number | undefined;
 }
 /**
 * A mark (the character) moving at even speed (R-CHAR-08) through named scene points, along any outline (a drawn
@@ -14956,11 +14954,11 @@ interface Timeline extends Pipeable.Pipeable, Inspectable.Inspectable {
     // (undocumented)
     readonly [TimelineTypeId]: TimelineTypeId;
     readonly at: (time: Duration.Input) => Scene_4.Scene;
-    readonly atFrame: (frame: number, fps: Fps) => Scene_4.Scene;
+    readonly atFrame: (frame: number, fps: Units_2.Fps) => Scene_4.Scene;
     readonly duration: Duration.Duration;
     readonly durationMs: number;
     readonly labels: ReadonlyMap<string, number>;
-    readonly manifest: () => ResourceManifest;
+    readonly manifest: () => Scene_4.Manifest;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     readonly sample: (ms: number) => Scene_4.Scene;
     readonly steps: ReadonlyArray<Step>;
@@ -14999,8 +14997,8 @@ const timeOf_2: typeof Films.timeOf;
 
 // @public
 const times: {
-    (fps?: Fps_2): (timeline: Seekable) => ReadonlyArray<number>;
-    (timeline: Seekable, fps?: Fps_2): ReadonlyArray<number>;
+    (fps?: Units_2.Fps): (timeline: Seekable) => ReadonlyArray<number>;
+    (timeline: Seekable, fps?: Units_2.Fps): ReadonlyArray<number>;
 };
 
 // @public
@@ -15090,7 +15088,7 @@ const tokens: (pointer: string) => Option_2.Option<Array<string>>;
 const tokensOf: (keys: ReadonlyArray<string>) => Array<string | number>;
 
 // @public
-const toMatrix: (camera: Camera_3, viewport: Size) => Matrix;
+const toMatrix: (camera: Camera_3, viewport: Size_2) => Matrix;
 
 // @public
 const toOklab: (color: string) => Option_2.Option<Oklab>;
@@ -16772,6 +16770,10 @@ declare namespace Units {
         toWorld,
         ticksToMs,
         DurationKind,
+        Fps,
+        fpsRatio,
+        frameTime,
+        frameCount,
         InvalidDuration,
         millis,
         millisUnsafe
@@ -16795,7 +16797,7 @@ class UnknownWay extends /*#__PURE__*/ UnknownWay_base {
 }
 
 // @public
-const unproject: (camera: Camera_3, viewport: Size, screen: Point) => Option_2.Option<Point>;
+const unproject: (camera: Camera_3, viewport: Size_2, screen: Point) => Option_2.Option<Point>;
 
 // @public
 const unquote: (s: string) => string;
@@ -18084,7 +18086,7 @@ class VideoFailed extends /*#__PURE__*/ VideoFailed_base {
 
 declare namespace View {
     export {
-        Size_5 as Size,
+        Size_6 as Size,
         Fact_2 as Fact,
         Followed,
         LookedAt,
@@ -18807,8 +18809,8 @@ const zoomAnchorLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // @public
 const zoomAt: {
-    (factor: number, anchorScreen: Point, viewport: Size): (self: Camera_3) => Camera_3;
-    (self: Camera_3, factor: number, anchorScreen: Point, viewport: Size): Camera_3;
+    (factor: number, anchorScreen: Point, viewport: Size_2): (self: Camera_3) => Camera_3;
+    (self: Camera_3, factor: number, anchorScreen: Point, viewport: Size_2): Camera_3;
 };
 
 // @public

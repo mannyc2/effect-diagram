@@ -22,6 +22,7 @@ import * as Schema from 'effect/Schema';
 import type * as Scope from 'effect/Scope';
 import * as Stream from 'effect/Stream';
 import * as Text_2 from '@effect-diagram/text/Text';
+import * as Units from '@effect-diagram/scene/Units';
 import type * as Viewport from '@effect-diagram/scene/Viewport';
 import { YieldableError } from 'effect/Cause';
 
@@ -131,7 +132,7 @@ const describeMark: {
 };
 
 // @public
-const durationOf: (frames: number, fps: Frames_2.Fps) => number;
+const durationOf: (frames: number, fps: Units.Fps) => number;
 
 // @public
 const encode: {
@@ -143,7 +144,7 @@ const encode: {
 interface EncodeOptions {
     // (undocumented)
     readonly format: Format_2;
-    readonly fps: Frames_2.Fps;
+    readonly fps: Units.Fps;
     // (undocumented)
     readonly height: number;
     readonly out: string;
@@ -195,9 +196,6 @@ interface Found {
 }
 
 // @public
-type Fps = number | readonly [number, number];
-
-// @public
 interface Frame {
     // (undocumented)
     readonly data: Uint8Array;
@@ -217,15 +215,12 @@ interface Frame {
 
 declare namespace Frames {
     export {
-        Fps,
-        Manifest,
         Seekable,
         isSeekable,
         Options,
         Frame,
         metrics,
         times,
-        manifestOf,
         stream
     }
 }
@@ -285,21 +280,6 @@ const layerWasmPool: (options?: {
 const literalSvg: (scene: Scene.Scene, options: WriteOptions | undefined, named: (href: string) => string | undefined) => string;
 
 // @public
-interface Manifest {
-    // (undocumented)
-    readonly dynamic?: boolean | undefined;
-    // (undocumented)
-    readonly fonts: ReadonlyArray<Text_2.Font>;
-    // (undocumented)
-    readonly grains: ReadonlyArray<readonly [size: number, seed: number]>;
-    // (undocumented)
-    readonly images: ReadonlyMap<string, Scene.Size>;
-}
-
-// @public
-const manifestOf: (scenes: Iterable<Scene.Scene>) => Manifest;
-
-// @public
 const markFilter: {
     (defs: Scene.Defs | undefined): (mark: Scene.Mark) => Option_2.Option<DefNode>;
     (mark: Scene.Mark, defs: Scene.Defs | undefined): Option_2.Option<DefNode>;
@@ -325,7 +305,7 @@ const num: (v: number) => string;
 interface Options {
     readonly background?: "canvas" | "transparent" | (string & {}) | undefined;
     readonly format?: Png_2.Format | undefined;
-    readonly fps?: Fps | undefined;
+    readonly fps?: Units.Fps | undefined;
     readonly reuse?: "moving" | "exact" | "none" | undefined;
     readonly scale?: number | undefined;
     readonly scheme?: "light" | "dark" | undefined;
@@ -429,15 +409,15 @@ const safeText: (s: string) => string;
 
 // @public
 interface Seekable {
+    readonly atFrame?: ((frame: number, fps: Units.Fps) => Scene.Scene) | undefined;
     // (undocumented)
-    readonly at: (time: number) => Scene.Scene;
-    readonly atFrame?: ((frame: number, fps: Fps) => Scene.Scene) | undefined;
+    readonly durationMs: number;
     // (undocumented)
-    readonly duration: number;
+    readonly manifest?: (() => Scene.Manifest) | undefined;
     // (undocumented)
-    readonly frame?: Viewport.Viewport | undefined;
+    readonly sample: (ms: number) => Scene.Scene;
     // (undocumented)
-    readonly manifest?: (() => Manifest) | undefined;
+    readonly viewport?: Viewport.Viewport | undefined;
 }
 
 // @public
@@ -499,8 +479,8 @@ declare namespace Svg {
 
 // @public
 const times: {
-    (fps?: Fps): (timeline: Seekable) => ReadonlyArray<number>;
-    (timeline: Seekable, fps?: Fps): ReadonlyArray<number>;
+    (fps?: Units.Fps): (timeline: Seekable) => ReadonlyArray<number>;
+    (timeline: Seekable, fps?: Units.Fps): ReadonlyArray<number>;
 };
 
 // @public

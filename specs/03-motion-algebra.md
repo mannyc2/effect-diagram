@@ -299,6 +299,50 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
 
 ## 5. Acceptance Criteria
 
-- [ ] `@effect-diagram/morph` (Layer 2) extracted with `Curve` (smoothstep residual + `Extrapolate`), non-snapping per-channel `Spring` + `isSettled`, and `Morph` (`blend`/`blendInto`/`between` with union marks, polar transforms, premultiplied OKLab, winding-normalized corner-preserving `bestTurn`, contrast guard).
-- [ ] `@effect-diagram/motion` (Layer 3a) implemented with `Signal.sample`/integer `Tick`/`atFrame`, GSAP `Position` grammar, WAAPI `composite`/`overwrite`, Manim `lagRatio`/`passingFlash`/`circumscribe`/`spotlight`, prop-classified `visualSignal`, `Motion.gen`, `Motion.Preferences`, and scoped `Player` with per-channel velocity `interrupt`.
-- [ ] All 7 `MorphLaws` & `MotionLaws` suites pass under `@effect/vitest` + `TestClock` + `FiberDiagnostics`.
+- [x] `@effect-diagram/morph` (Layer 2) extracted with `Curve` (smoothstep residual + `Extrapolate`), non-snapping per-channel `Spring` + `isSettled`, and `Morph` (`blend`/`blendInto`/`between` with union marks, polar transforms, premultiplied OKLab, winding-normalized corner-preserving `bestTurn`, contrast guard).
+- [x] `@effect-diagram/motion` (Layer 3a) implemented with `Signal.sample`/integer `Tick`/`atFrame`, GSAP `Position` grammar, WAAPI `composite`/`overwrite`, Manim `lagRatio`/`passingFlash`/`circumscribe`/`spotlight`, prop-classified `visualSignal`, `Motion.gen`, `Motion.Preferences`, and scoped `Player` with per-channel velocity `interrupt`.
+- [x] All 7 `MorphLaws` & `MotionLaws` suites pass under `@effect/vitest` + `TestClock` + `FiberDiagnostics`.
+
+### Landed (2026-12-13, branch `v2/phases`)
+
+Phase 2 landed as three merges: `v2/p2-morph` (the new `@effect-diagram/morph` with `Curve`, `Spring`, `Morph` and
+`Transition`, and `MorphLaws`), `v2/p2-motion` (`Signal`, `Position`, clips, `Motion.gen`, timelines, `FrameClock`,
+`Preferences`, the scoped `Player`, and `MotionLaws`) and `v2/p2-seam` (render films a timeline as it is, one `Fps` and
+one manifest in scene, the last three motion laws, the camera's `mode`/`rho`). `bun run ready` is green on the merged
+tree. Laws: 7 `MorphLaws` (`noCollapseLaw`, `unionContinuityLaw`, `noBowTieLaw`, `contrastNeverBelowLaw`,
+`stepSemigroupLaw`, `retargetC1Law`, `curveStartVelocityLaw`) and 9 `MotionLaws` for the algebra
+(`afterPreviousAssociative`, `frameExactBoundaries`, `noSilentOverlap`, `extrapolationModes`,
+`paintOnlySignalsPrepareOnce`, `playerLifecycleAndZeroLeak`, `cameraScopeAndFollow`, `concurrentTargetClip`,
+`specSchemaRoundTrip`), all passing, beside the older `cameraText` and `reducedCuts`. Where it differs from the text
+above:
+
+- `Transition`'s default length is 200 ms, not 400: 400 would change every diagram's edit animation.
+- `match` has no `"shape"` (Manim's hash) strategy. It takes `"id"`, `"part"`, `"key"` and `"row"`, a list of them, or a
+  function.
+- `Morph.blend` (N-way) blends paint in premultiplied OKLab only. OKLCH (`"oklch-shorter"`/`"oklch-longer"`) is for the
+  two-way `between` and `Transition`, because a hue has no N-way "shorter way".
+- `Morph.blendInto` writes into the caller's mark array but still builds each mark, so it is not zero-alloc.
+- `splits` work only in two-way transitions. `pinnedPoses` replace a mark's pose rather than blend toward it.
+- The contrast guard holds its floor over the guard's own 64 samples. It does not prove a floor between samples.
+- `Script.live` keeps its own film clock (frames paced on `Clock`). It is not built on `Player`: a live line has to
+  re-plan from the stage as it reads, which a timeline of fixed clips cannot do.
+- `FrameClock` offers `paced` and `layerFixed` only. `layerRaf`/`layerUi` read the browser's animation frames, which is
+  platform code: they are `effect/ui`'s, in Phase 4.
+- `composite: "accumulate"` behaves as `"add"`. `visualSignal`'s `props: "local-geometry"` is treated as `"layout"`.
+- `along` takes no `curve`: a mark moves along its path at even speed (R-CHAR-08).
+- A `Part.Select` target's `where` and `type` are ignored in clips, because they need the model and clips see only the
+  scene. Ids, role, class and collection are matched.
+- `Motion.SpecSchema`'s encoded side is `unknown`: it checks on decode, and a spec's scenes go through `Scene.Schema`.
+- The camera mixes the two boxes by default. `mode: "van-wijk-nuij"` (with `rho`, 1.42) or `"log-zoom"` flies
+  `Camera.interpolate`'s path, planned for the frame's width. Making a flight the default would change every filmed
+  camera move.
+- `ResourceManifest` is `Scene.Manifest`, made by `Scene.manifestOf`: render's `Frames.Manifest` and motion's manifest
+  were one shape (fonts, image sizes, grains, and whether a signal draws more), so it lives in scene, which both use.
+- `Fps` is `Units.Fps`, with `Units.fpsRatio`, `Units.frameTime` and `Units.frameCount`. `Signal.Fps`,
+  `Signal.frameTime`, `Signal.frameCount` and `Frames.Fps` are gone. Render's frame times now follow the same exact-length
+  rule as motion's.
+- `Frames.Seekable` takes the timeline's names (`durationMs`, `viewport`, `sample`, `atFrame`, `manifest`), so a
+  `Motion.Timeline` and a `Transition` are filmed as they are (spec 06 D6: `Frames.stream(timeline)`). The old
+  `duration`/`at` shape and its adapters are gone, the CLI's and the bench reel's too.
+- `specSchemaRoundTrip` found that motion wrote a pose's `origin` as an `undefined` key, which `Scene.Schema` refuses.
+  A pose with no origin now has no key.

@@ -187,8 +187,8 @@ const atEnd: (offset_?: Duration.Input) => Position_3;
 
 // @public
 const atFrame: {
-    (frame: number, fps: Signals.Fps): <A>(self: Signal_3<A>) => A;
-    <A>(self: Signal_3<A>, frame: number, fps: Signals.Fps): A;
+    (frame: number, fps: Units.Fps): <A>(self: Signal_3<A>) => A;
+    <A>(self: Signal_3<A>, frame: number, fps: Units.Fps): A;
 };
 
 // @public
@@ -275,6 +275,8 @@ const camera_2: (target: "reset" | {
     readonly zoom?: number | undefined;
     readonly rotate?: number | undefined;
     readonly padding?: number | undefined;
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined;
+    readonly rho?: number | undefined;
     readonly curve?: Curve | undefined;
     readonly duration: Duration.Input;
 }, resetOptions?: {
@@ -396,6 +398,8 @@ type ClipSpec = {
     readonly _tag: "Camera";
     readonly focus?: TargetSpec | undefined;
     readonly zoom?: number | undefined;
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined;
+    readonly rho?: number | undefined;
     readonly duration: number;
 } | {
     readonly _tag: "Label";
@@ -802,9 +806,6 @@ const Followed: Schema.Struct<{
 type Followed = typeof Followed.Type;
 
 // @public
-type Fps = number | readonly [num: number, den: number];
-
-// @public
 interface Frame {
     readonly cues: ReadonlyArray<Cue>;
     // (undocumented)
@@ -846,9 +847,6 @@ interface FrameClockService {
 }
 
 // @public
-const frameCount_2: (durationMs: number, fps: Signals.Fps) => number;
-
-// @public
 class FrameRate extends /*#__PURE__*/ FrameRate_base {
 }
 
@@ -861,12 +859,9 @@ const frames_2: {
 
 // @public
 interface FramesOptions {
-    readonly fps?: Signals.Fps | undefined;
+    readonly fps?: Units.Fps | undefined;
     readonly paced?: boolean | undefined;
 }
-
-// @public
-const frameTime_2: (frame: number, fps: Signals.Fps) => number;
 
 // @public
 interface Framing {
@@ -1145,7 +1140,7 @@ interface Layer_2<S, R = never> {
 const layer_2: typeof Moves.layer;
 
 // @public
-const layerFixed: (fps: Fps) => Layer.Layer<never>;
+const layerFixed: (fps: Units.Fps) => Layer.Layer<never>;
 
 // @public
 const layerOf: (snapshot: Snapshot) => Layer.Layer<Stage_2>;
@@ -1351,7 +1346,6 @@ declare namespace Motion {
         Keyframe_2 as Keyframe,
         Overwrite,
         Preset,
-        ResourceManifest,
         Stagger,
         Start,
         Step,
@@ -1522,7 +1516,7 @@ interface Pace {
 }
 
 // @public
-const paced: (fps: Fps) => FrameClockService;
+const paced: (fps: Units.Fps) => FrameClockService;
 
 // @public
 const paced_3: typeof Mixes.paced;
@@ -1892,22 +1886,6 @@ interface Registry {
 const resolve_2: typeof Poses.resolve;
 
 // @public
-interface ResourceManifest {
-    // (undocumented)
-    readonly dynamic: boolean;
-    // (undocumented)
-    readonly fonts: ReadonlyArray<string>;
-    // (undocumented)
-    readonly grainSeeds: ReadonlyArray<number>;
-    // (undocumented)
-    readonly images: ReadonlyArray<{
-        readonly href: string;
-        readonly maxDecodeWidth: number;
-        readonly maxDecodeHeight: number;
-    }>;
-}
-
-// @public
 const Restyled: Schema.Struct<{
     readonly _tag: Schema.tag<"Restyled">;
     readonly look: Schema.String;
@@ -2116,7 +2094,6 @@ declare namespace Signal {
         SignalError,
         TypeId_3 as TypeId,
         Extrapolate,
-        Fps,
         Signal_2 as Signal,
         CurveInput,
         isSignal_2 as isSignal,
@@ -2139,9 +2116,7 @@ declare namespace Signal {
         loop,
         slice,
         extrapolate,
-        atFrame,
-        frameCount_2 as frameCount,
-        frameTime_2 as frameTime
+        atFrame
     }
 }
 
@@ -2411,6 +2386,8 @@ type Step = {
     readonly maxZoom?: number | undefined;
     readonly rotate?: number | undefined;
     readonly follow?: boolean | undefined;
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined;
+    readonly rho?: number | undefined;
 }
 /**
 * A mark (the character) moving at even speed (R-CHAR-08) through named scene points, along any outline (a drawn
@@ -2510,11 +2487,11 @@ interface Timeline extends Pipeable.Pipeable, Inspectable.Inspectable {
     // (undocumented)
     readonly [TimelineTypeId]: TimelineTypeId;
     readonly at: (time: Duration.Input) => Scene.Scene;
-    readonly atFrame: (frame: number, fps: Fps) => Scene.Scene;
+    readonly atFrame: (frame: number, fps: Units.Fps) => Scene.Scene;
     readonly duration: Duration.Duration;
     readonly durationMs: number;
     readonly labels: ReadonlyMap<string, number>;
-    readonly manifest: () => ResourceManifest;
+    readonly manifest: () => Scene.Manifest;
     readonly problems: ReadonlyArray<Problem.Problem>;
     readonly sample: (ms: number) => Scene.Scene;
     readonly steps: ReadonlyArray<Step>;

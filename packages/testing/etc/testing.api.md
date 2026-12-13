@@ -68,6 +68,9 @@ const bounds: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Te
 const cacheSound: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const cameraScopeAndFollow: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
 const cameraText: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
@@ -78,6 +81,9 @@ type CheckOptions = Pick<LawOptions, "runs" | "seed" | "replay">;
 
 // @public
 const codecWrapping: <M>(codec: Mermaid.Codec<M>) => Effect.Effect<LawResult>;
+
+// @public
+const concurrentTargetClip: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const connectAttached: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
@@ -336,11 +342,14 @@ declare namespace MorphLaws {
 
 declare namespace MotionLaws {
     export {
+        cameraScopeAndFollow,
+        concurrentTargetClip,
+        noSilentOverlap,
+        specSchemaRoundTrip,
         cameraText,
         reducedCuts,
         afterPreviousAssociative,
         frameExactBoundaries,
-        noSilentOverlap,
         extrapolationModes,
         paintOnlySignalsPrepareOnce,
         playerLifecycleAndZeroLeak
@@ -469,6 +478,9 @@ declare namespace SolverLaws {
         routeTotalLaw
     }
 }
+
+// @public
+const specSchemaRoundTrip: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const stepSemigroupLaw: (options?: CheckOptions) => Effect.Effect<LawResult>;

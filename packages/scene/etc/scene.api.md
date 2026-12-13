@@ -603,6 +603,18 @@ const forType: {
 };
 
 // @public
+type Fps = number | readonly [num: number, den: number];
+
+// @public
+const fpsRatio: (fps: Fps) => Option_2.Option<readonly [num: number, den: number]>;
+
+// @public
+const frameCount: (durationMs: number, fps: Fps) => number;
+
+// @public
+const frameTime: (frame: number, fps: Fps) => number;
+
+// @public
 const fromOklab: (L: number, a: number, b: number, alpha?: number) => string;
 
 // @public
@@ -810,7 +822,7 @@ interface LayoutEdge {
     readonly from: string;
     readonly fromPort?: string | undefined;
     readonly id: string;
-    readonly labelSize?: Size_2 | undefined;
+    readonly labelSize?: Size_3 | undefined;
     readonly to: string;
     readonly toPort?: string | undefined;
     readonly weight?: number | undefined;
@@ -990,6 +1002,21 @@ const make_3: (options: ViewportOptions & {
     readonly width: number;
     readonly height: number;
 }) => Viewport_2;
+
+// @public
+interface Manifest {
+    // (undocumented)
+    readonly dynamic: boolean;
+    // (undocumented)
+    readonly fonts: ReadonlyArray<Text_2.Font>;
+    // (undocumented)
+    readonly grains: ReadonlyArray<readonly [size: number, seed: number]>;
+    // (undocumented)
+    readonly images: ReadonlyMap<string, Size_2>;
+}
+
+// @public
+const manifestOf: (scenes: Iterable<Scene_3>, dynamic?: boolean) => Manifests.Manifest;
 
 // @public
 interface Margins {
@@ -1385,7 +1412,7 @@ interface Placed {
 interface Placed_2 {
     readonly edges: Readonly<Record<string, PlacedEdge>>;
     readonly nodes: Readonly<Record<string, PlacedNode>>;
-    readonly size: Size_2;
+    readonly size: Size_3;
     readonly unhonored: ReadonlyArray<string>;
 }
 
@@ -1683,6 +1710,7 @@ declare namespace Scene {
     export {
         Placed,
         LintOptions,
+        Manifest,
         PlacementOptions,
         PlaceOptions,
         Spanning,
@@ -1763,6 +1791,7 @@ declare namespace Scene {
         overlay,
         translate,
         worldTransform,
+        manifestOf,
         groupBounds,
         effectiveOpacity,
         project_2 as project,
@@ -1873,7 +1902,7 @@ interface Size {
 const size: (width: number, height: number) => Size;
 
 // @public
-interface Size_2 {
+interface Size_3 {
     readonly height: number;
     readonly width: number;
 }
@@ -1886,7 +1915,7 @@ const solve: (request: LayoutRequest) => Effect.Effect<Placed_2, LayoutError, So
 
 declare namespace Solver {
     export {
-        Size_2 as Size,
+        Size_3 as Size,
         Capabilities,
         PortSpec,
         LayoutNode,
@@ -2181,6 +2210,10 @@ declare namespace Units {
         toWorld,
         ticksToMs,
         DurationKind,
+        Fps,
+        fpsRatio,
+        frameTime,
+        frameCount,
         InvalidDuration,
         millis,
         millisUnsafe

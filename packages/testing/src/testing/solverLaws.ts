@@ -44,7 +44,10 @@ const int = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetw
 const BoxSchema = /*#__PURE__*/ Schema.Struct({ w: /*#__PURE__*/ int(10, 80), h: /*#__PURE__*/ int(10, 60) })
 
 const ShapeSchema = /*#__PURE__*/ Schema.Struct({
-  boxes: /*#__PURE__*/ Schema.Array(BoxSchema).check(Schema.isMinLength(3), Schema.isMaxLength(6)),
+  boxes: /*#__PURE__*/ Schema.Array(BoxSchema).check(
+    /*#__PURE__*/ Schema.isMinLength(3),
+    /*#__PURE__*/ Schema.isMaxLength(6)
+  ),
   across: /*#__PURE__*/ Schema.Boolean,
   pin: /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ int(0, 240), y: /*#__PURE__*/ int(0, 240) }),
   side: /*#__PURE__*/ Schema.Literals(["top", "right", "bottom", "left"])
@@ -249,7 +252,10 @@ const counting = (counts: Counts): Layer.Layer<Solver.Solver, never, Solver.Solv
 
 const SiblingsSchema = /*#__PURE__*/ Schema.Struct({
   shape: ShapeSchema,
-  picks: /*#__PURE__*/ Schema.Array(int(0, 3)).check(Schema.isMinLength(2), Schema.isMaxLength(10)),
+  picks: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ int(0, 3)).check(
+    /*#__PURE__*/ Schema.isMinLength(2),
+    /*#__PURE__*/ Schema.isMaxLength(10)
+  ),
   batch: /*#__PURE__*/ int(1, 4)
 })
 type Siblings = typeof SiblingsSchema.Type
@@ -299,15 +305,19 @@ export const effectEngineSinglePassLaw = (
     }), options)
 
 const RoutedSchema = /*#__PURE__*/ Schema.Array(
-  Schema.Struct({ shape: ShapeSchema, kind: Schema.Literals(["layered", "tree", "grid"]) })
-).check(Schema.isMinLength(1), Schema.isMaxLength(6))
+  /*#__PURE__*/ Schema.Struct({ shape: ShapeSchema, kind: /*#__PURE__*/ Schema.Literals(["layered", "tree", "grid"]) })
+).check(/*#__PURE__*/ Schema.isMinLength(1), /*#__PURE__*/ Schema.isMaxLength(6))
 type Routed = typeof RoutedSchema.Type
 
-const ROUTED: Routed = [
-  { shape: GUIDE, kind: "tree" },
-  { shape: { ...GUIDE, boxes: Array.take(GUIDE.boxes, 3) }, kind: "tree" },
-  { shape: { ...GUIDE, boxes: Array.take(GUIDE.boxes, 3) }, kind: "grid" }
-]
+/** The guide shape with three nodes: below `route`'s size threshold. */
+const SMALL: Shape = {
+  boxes: [{ w: 40, h: 20 }, { w: 30, h: 50 }, { w: 20, h: 20 }],
+  across: false,
+  pin: { x: 120, y: 80 },
+  side: "bottom"
+}
+
+const ROUTED: Routed = [{ shape: GUIDE, kind: "tree" }, { shape: SMALL, kind: "tree" }, { shape: SMALL, kind: "grid" }]
 
 /** Which solver `route`'s routes send a request to: big ones first, then trees, else the fallback (2). */
 const expectedRoute = (request: Solver.LayoutRequest): number =>

@@ -47,7 +47,7 @@ export const layerApi = (api: Api): Layer.Layer<Elk> => Layer.succeed(Elk, api)
 /** elkjs's bundled build, in process: loaded when the layer is built, its failure a `LayoutError`. */
 export const layerBundled: Layer.Layer<Elk, Solver.LayoutError> = /*#__PURE__*/ Layer.effect(
   Elk,
-  Effect.tryPromise({
+  /*#__PURE__*/ Effect.tryPromise({
     try: () => import("elkjs/lib/elk.bundled.js"),
     catch: (e) =>
       new SolverModule.LayoutError({
@@ -57,19 +57,19 @@ export const layerBundled: Layer.Layer<Elk, Solver.LayoutError> = /*#__PURE__*/ 
         owners: [],
         detail: `elkjs did not load: ${String(e)}`
       })
-  }).pipe(Effect.map((module) => new module.default()))
+  }).pipe(/*#__PURE__*/ Effect.map((module) => new module.default()))
 )
 
 /** The worker-backed ELK the host's `ElkWorker` connects, ended with the layer's scope. */
 export const layerWorker: Layer.Layer<Elk, Solver.LayoutError, ElkWorker> = /*#__PURE__*/ Layer.effect(
   Elk,
-  Effect.flatMap(ElkWorker, (worker) => worker.connect)
+  /*#__PURE__*/ Effect.flatMap(ElkWorker, (worker) => worker.connect)
 )
 
 /** The solver contract kept by the ELK in context: every request laid out by ELK, its failure a `LayoutError`. */
 export const layerSolver: Layer.Layer<Solver.Solver, never, Elk> = /*#__PURE__*/ Layer.effect(
   SolverModule.Solver,
-  Effect.map(Elk, (api) => SolverModule.Solver.of(Impl.solverOf(api)))
+  /*#__PURE__*/ Effect.map(Elk, (api) => SolverModule.Solver.of(Impl.solverOf(api)))
 )
 
 /** ELK in process as the solver. */
@@ -86,7 +86,7 @@ export const layerElkWorker: Layer.Layer<Solver.Solver, Solver.LayoutError, ElkW
 
 /** ELK in process if it loads, else the built-in engines: never fails to build. */
 export const layerElkOrBuiltin: Layer.Layer<Solver.Solver> = /*#__PURE__*/ layerElk.pipe(
-  Layer.catchCause(() => Layout.layerBuiltins)
+  /*#__PURE__*/ Layer.catchCause(() => Layout.layerBuiltins)
 )
 
 /**

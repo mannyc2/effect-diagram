@@ -227,7 +227,7 @@ export const layerEngines = (engines: ReadonlyArray<Engine | EffectEngine>): Lay
  */
 export const layerBuiltins: Layer.Layer<Solver.Solver> = /*#__PURE__*/ Layer.effect(
   Solver.Solver,
-  Effect.map(Engines, (registry) =>
+  /*#__PURE__*/ Effect.map(Engines, (registry) =>
     Solver.Solver.of(SolverImpl.solverOf([
       ...Array.map(Compose.builtins, (e) => registry.engines[e.name] ?? e),
       ...Array.filter(Record.values(registry.engines), (e) => !Array.some(Compose.builtins, (b) => b.name === e.name))

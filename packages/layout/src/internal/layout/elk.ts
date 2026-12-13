@@ -59,32 +59,33 @@ interface Out {
 }
 
 const Point = /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite })
-const Shape = {
-  x: /*#__PURE__*/ Schema.optional(Schema.Finite),
-  y: /*#__PURE__*/ Schema.optional(Schema.Finite),
-  width: /*#__PURE__*/ Schema.optional(Schema.Finite),
-  height: /*#__PURE__*/ Schema.optional(Schema.Finite)
-}
+const Coordinate = /*#__PURE__*/ Schema.optional(Schema.Finite)
+const ShapeSchema = /*#__PURE__*/ Schema.Struct({ x: Coordinate, y: Coordinate, width: Coordinate, height: Coordinate })
 const EdgeSchema = /*#__PURE__*/ Schema.Struct({
   id: Schema.String,
-  sections: Schema.optional(
-    Schema.Array(Schema.Struct({
+  sections: /*#__PURE__*/ Schema.optional(
+    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({
       startPoint: Point,
       endPoint: Point,
-      bendPoints: Schema.optional(Schema.Array(Point))
+      bendPoints: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(Point))
     }))
   ),
-  labels: Schema.optional(Schema.Array(Schema.Struct(Shape)))
+  labels: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(ShapeSchema))
 })
 type Edge = typeof EdgeSchema.Type
 
 const child = /*#__PURE__*/ Schema.suspend((): Schema.Codec<Out> => OutSchema)
 const OutSchema: Schema.Codec<Out> = /*#__PURE__*/ Schema.Struct({
   id: Schema.String,
-  ...Shape,
-  children: Schema.optional(Schema.Array(child)),
-  ports: Schema.optional(Schema.Array(Schema.Struct({ id: Schema.String, x: Shape.x, y: Shape.y }))),
-  edges: Schema.optional(Schema.Array(EdgeSchema))
+  x: Coordinate,
+  y: Coordinate,
+  width: Coordinate,
+  height: Coordinate,
+  children: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(child)),
+  ports: /*#__PURE__*/ Schema.optional(
+    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ id: Schema.String, x: Coordinate, y: Coordinate }))
+  ),
+  edges: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(EdgeSchema))
 })
 const decode = /*#__PURE__*/ Schema.decodeUnknownEffect(OutSchema)
 

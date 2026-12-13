@@ -313,7 +313,7 @@ export interface SolveAllOptions {
 export const solveAll: (
   requests: ReadonlyArray<Solver.LayoutRequest>,
   options?: SolveAllOptions
-) => Effect.Effect<ReadonlyArray<Solver.Placed>, Solver.LayoutError, Solver.Solver> = Effect.fn(
+) => Effect.Effect<ReadonlyArray<Solver.Placed>, Solver.LayoutError, Solver.Solver> = /*#__PURE__*/ Effect.fn(
   "effect-diagram/Layout/solveAll"
 )(function*(requests: ReadonlyArray<Solver.LayoutRequest>, options?: SolveAllOptions) {
   const solver = yield* Solver.Solver

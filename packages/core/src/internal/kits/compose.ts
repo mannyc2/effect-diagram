@@ -57,7 +57,7 @@ const nodeOf = (type: string, part: string, box: Scene.Box, marks: ReadonlyArray
 export const visualOf = (
   type: string,
   marks: ReadonlyArray<Scene.Mark>,
-  boxes?: Boxes | undefined
+  boxes?: Boxes
 ): Visual.Visual<"sync"> => {
   const byPart = new Map<string, Array<Scene.Mark>>()
   for (const m of marks) {
@@ -87,14 +87,14 @@ export const compose = (
   type: string,
   marks: ReadonlyArray<Scene.Mark>,
   env: { readonly look: Look.Look; readonly measure: Text.Measure },
-  boxes?: Boxes | undefined
+  boxes?: Boxes
 ): ReadonlyArray<Scene.Mark> =>
   Result.getOrThrow(Visual.compileSync(visualOf(type, marks, boxes), { look: env.look, measure: env.measure })).marks
 
 /** Of a drawing's marks, how many a layout's box placed (the type's solver), and how many in all. */
 export const placedShare = (
   marks: ReadonlyArray<Scene.Mark>,
-  boxes?: Boxes | undefined
+  boxes?: Boxes
 ): { readonly placed: number; readonly all: number } => ({
   placed: Array.countBy(marks, (m) => m.part !== undefined && boxes?.(m.part) !== undefined),
   all: marks.length

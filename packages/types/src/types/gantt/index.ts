@@ -61,7 +61,7 @@ export const Gantt = /*#__PURE__*/ (() =>
  */
 export const resolve = (
   charts: ReadonlyArray<Chart_>,
-  options?: Chart.Resolve | undefined
+  options?: Chart.Resolve
 ): ReadonlyArray<Chart_> => {
   if (options?.scale?.x === "independent") return charts
   const resolved = Chart.resolveDomains(Array.map(charts, (c) => ({ x: timeSpan(c) })), options)

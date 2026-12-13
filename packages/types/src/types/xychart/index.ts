@@ -86,7 +86,7 @@ const numericX = (model: Chart_): Chart.Domain | undefined =>
  */
 export const resolve = (
   charts: ReadonlyArray<Chart_>,
-  options?: Chart.Resolve | undefined
+  options?: Chart.Resolve
 ): ReadonlyArray<Chart_> => {
   const round = (d: Chart.Domain): Chart.Domain => {
     const [lo, hi] = Scale.make({ kind: "linear", domain: d, range: [0, 1], nice: true }).domain

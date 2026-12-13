@@ -337,7 +337,7 @@ const union = (ds: ReadonlyArray<Domain | undefined>): Domain | undefined => {
  */
 export const resolveDomains = (
   siblings: ReadonlyArray<Domains>,
-  resolve?: Resolve | undefined
+  resolve?: Resolve
 ): ReadonlyArray<Domains> => {
   const shared = (axis: "x" | "y") => (resolve?.scale?.[axis] ?? "shared") === "shared"
   const [x, y] = [union(Array.map(siblings, (s) => s.x)), union(Array.map(siblings, (s) => s.y))]

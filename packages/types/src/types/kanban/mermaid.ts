@@ -6,6 +6,7 @@
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
+import * as Ordered from "@effect-diagram/doc/Order"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
@@ -13,9 +14,6 @@ import * as String from "effect/String"
 import { Kanban as Type } from "./index.ts"
 import type { Card, Kanban } from "./model.ts"
 import { placesIn } from "./places.ts"
-
-/** An order key as `Order.OrderKey` checks it: base-62 digits, not ending in `0`. */
-const KEY = /^[0-9A-Za-z]*[1-9A-Za-z]$/
 
 const NODE = /^([^\s[\](){}@"]*)\s*(?:[[({]+\s*("[^"]*"|[^\])}]*?)\s*[\])}]+)?\s*(?:@\{([\s\S]*)\})?$/
 const META = /(\w+)\s*:\s*('(?:[^']|'')*'|"[^"]*"|[^,}]*)/g
@@ -63,12 +61,11 @@ const node = /*#__PURE__*/ R.stmt<Kanban>((m, raw, cx) => {
     column: column.id
   }
   const key = meta["order"]
-  if (key !== undefined && !KEY.test(key)) R.lossy(cx, `order ${key} is no order key; it is not kept`)
+  if (key !== undefined && !Ordered.isOrderKey(key)) R.lossy(cx, `order ${key} is no order key; it is not kept`)
   const more = Record.fromEntries(
     Array.flatMap(["ticket", "assigned", "priority"], (k) => (meta[k] ? [[k, meta[k]]] : []))
   )
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked: KEY is OrderKey's own pattern
-  const order = key !== undefined && KEY.test(key) ? { order: key as NonNullable<Card["order"]> } : {}
+  const order = Ordered.isOrderKey(key) ? { order: key } : {}
   return { ...m, cards: [...m.cards, { ...card, ...more, ...order }] }
 })
 

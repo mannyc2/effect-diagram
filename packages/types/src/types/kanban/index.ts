@@ -14,6 +14,7 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Ordered from "@effect-diagram/doc/Order"
 import * as Array from "effect/Array"
 import { dual } from "effect/Function"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { describe, drawable } from "./draw.ts"
 import { type Kanban as Board, Model } from "./model.ts"
@@ -59,7 +60,7 @@ const moveWith = (model: Board, card: number, to: MoveTo): Board => {
   }
   const keyOf = (i: number | undefined) =>
     i === undefined ? Option.none() : Option.fromNullishOr(keyed.get(i) ?? model.cards[i]?.order)
-  const at = Math.max(0, Math.min(to.index, others.length))
+  const at = Number.clamp(to.index, { minimum: 0, maximum: others.length })
   const order = Ordered.keyBetween(keyOf(others[at - 1]), keyOf(others[at]))
   return {
     ...model,

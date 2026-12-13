@@ -13,6 +13,7 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Chart from "@effect-diagram/core/kit/Chart"
 import * as Array from "effect/Array"
 import * as Order from "effect/Order"
+import * as String from "effect/String"
 import { describe, drawable } from "./draw.ts"
 import { Model, type Timeline as Line } from "./model.ts"
 
@@ -39,7 +40,7 @@ export const Timeline = /*#__PURE__*/ (() =>
 /** A period name as a number, a year or an age, where it is one. */
 const numberOf = (name: string): number | undefined => {
   const n = globalThis.Number(name)
-  return name.trim() !== "" && globalThis.Number.isFinite(n) ? n : undefined
+  return String.isNonEmpty(String.trim(name)) && globalThis.Number.isFinite(n) ? n : undefined
 }
 
 /**
@@ -50,7 +51,7 @@ const numberOf = (name: string): number | undefined => {
  */
 export const resolve = (
   timelines: ReadonlyArray<Line>,
-  options?: Chart.Resolve | undefined
+  options?: Chart.Resolve
 ): ReadonlyArray<Line> => {
   if (options?.scale?.x === "independent") return timelines
   const seen = Array.dedupe(Array.flatMap(timelines, (t) => Array.map(t.periods, (p) => p.name)))

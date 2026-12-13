@@ -177,7 +177,7 @@ export const finish = (
   model: { readonly title?: string | undefined },
   description: string,
   problems: ReadonlyArray<Problem.Problem>,
-  boxes?: Compose.Boxes | undefined
+  boxes?: Compose.Boxes
 ): Scene.Scene =>
   scene(type, size, marks, {
     title: model.title,

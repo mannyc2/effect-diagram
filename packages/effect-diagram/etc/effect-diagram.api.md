@@ -4,6 +4,7 @@
 
 ```ts
 
+import type * as AgUiSchema from 'effect/ai/AgUiSchema';
 import * as Arbitrary from 'effect/Arbitrary';
 import * as Array_2 from 'effect/Array';
 import * as Cause from 'effect/Cause';
@@ -28,11 +29,13 @@ import * as Graph_2 from 'effect/Graph';
 import * as HashMap from 'effect/HashMap';
 import { Histogram } from 'effect/Metric';
 import { Html } from 'effect/ui/html';
+import * as HttpClient from 'effect/http/HttpClient';
 import type * as HttpRouter from 'effect/http/HttpRouter';
 import { Input as Input_3 } from 'effect/Duration';
 import type * as Inspectable from 'effect/Inspectable';
 import { Json } from 'effect/Schema';
 import type * as JsonSchema from 'effect/JsonSchema';
+import type * as LanguageModel from 'effect/ai/LanguageModel';
 import * as Layer from 'effect/Layer';
 import { Lens } from 'effect/Optic';
 import * as McpProtocol from 'effect/ai/McpProtocol';
@@ -53,6 +56,7 @@ import * as Result from 'effect/Result';
 import * as Rpc from 'effect/rpc/Rpc';
 import type * as RpcClient from 'effect/rpc/RpcClient';
 import * as RpcGroup from 'effect/rpc/RpcGroup';
+import * as Schedule from 'effect/Schedule';
 import * as Schema from 'effect/Schema';
 import type * as SchemaAST from 'effect/SchemaAST';
 import type * as Scope from 'effect/Scope';
@@ -211,6 +215,19 @@ interface AgentFlow extends M.Of<typeof _Model> {
 
 // @public (undocumented)
 const AgentFlow_2: Codec_2<AgentFlow, unknown, never, never> & Diagram_2.Members<AgentFlow>;
+
+declare namespace AgUi {
+    export {
+        Options_6 as Options,
+        PROVISIONAL,
+        Provisional,
+        Handler,
+        handler
+    }
+}
+
+// @public
+const agUiStreamProtocolLaw: (diagram: Diagram_2.Any) => Effect.Effect<LawResult, never, Text_3.TextMetrics | Text_3.Fonts>;
 
 // @public
 const align: (axis: Refs.Align["axis"], refs: ReadonlyArray<Ref_2>, options?: Parameters<typeof Refs.align>[2]) => Relation;
@@ -403,6 +420,9 @@ class AssetError extends /*#__PURE__*/ AssetError_base {
 declare namespace Assets {
     export {
         layerFiles,
+        isPublicAddress,
+        layerHttp,
+        HttpAssetsOptions,
         AssetError,
         Assets_2 as Assets,
         findAll,
@@ -421,6 +441,9 @@ declare namespace Assets {
 // @public
 class Assets_2 extends /*#__PURE__*/ Assets_base {
 }
+
+// @public
+const assetsHttpSecurityLaw: Effect.Effect<LawResult>;
 
 // @public
 interface At {
@@ -1577,6 +1600,7 @@ declare namespace Cli {
         OutTaken,
         RenderError,
         ToTerminal,
+        VideoFailed,
         Capability_2 as Capability,
         CliRequirements,
         Config,
@@ -3344,6 +3368,15 @@ const during: {
     <M>(self: Spec<M>, f: (scene: Scene_4.Scene, frame: Frame) => Scene_4.Scene): Spec<M>;
 };
 
+declare namespace EcosystemLaws {
+    export {
+        assetsHttpSecurityLaw,
+        hotReloadServiceLaw,
+        agUiStreamProtocolLaw,
+        encoderSwapLaw
+    }
+}
+
 // @public (undocumented)
 const Edge_2: Schema.Struct<{
     from: Schema.String;
@@ -3702,6 +3735,9 @@ interface EncodeReport {
 // @public
 class EncoderFailed extends /*#__PURE__*/ EncoderFailed_base {
 }
+
+// @public
+const encoderSwapLaw: (scenes: ReadonlyArray<Scene_4.Scene>) => Effect.Effect<LawResult, never, Png_2.Rasterizer | Text_3.Fonts>;
 
 // @public
 const End: Schema.Literals<readonly ["none", "arrow", "triangle", "diamond", "filled-diamond"]>;
@@ -5426,7 +5462,7 @@ declare namespace Frames {
         Manifest,
         Seekable,
         isSeekable,
-        Options_6 as Options,
+        Options_7 as Options,
         Frame_4 as Frame,
         metrics,
         times,
@@ -6138,6 +6174,14 @@ const halo_2: (id: string, part: Part_6, box: Text_3.Box, font: Text_3.Font, at:
 }, Scene_4.Text];
 
 // @public
+interface Handler {
+    readonly run: (input: AgUiSchema.RunAgentInput) => Stream.Stream<AgUiSchema.Event>;
+}
+
+// @public
+const handler: (options?: Options_6) => Effect.Effect<Handler, never, Requirements | LanguageModel.LanguageModel>;
+
+// @public
 const handlers: Layer.Layer<Rpc.ToHandler<Verbs>, never, Requirements>;
 
 // @public
@@ -6212,6 +6256,9 @@ declare namespace HostTesting {
 }
 
 // @public
+const hotReloadServiceLaw: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 const HOUR: number;
 
 // @public
@@ -6220,6 +6267,18 @@ const Hovered: Schema.Struct<{
     readonly part: Schema.String;
     readonly id: Schema.optionalKey<Schema.String>;
 }>;
+
+// @public
+interface HttpAssetsOptions {
+    readonly allow: (url: URL) => boolean;
+    readonly cacheCapacity?: number | undefined;
+    readonly maxBytes?: number | undefined;
+    readonly maxPixels?: number | undefined;
+    readonly maxRedirects?: number | undefined;
+    readonly resolveHost?: ((hostname: string) => Effect.Effect<ReadonlyArray<string>, AssetError>) | undefined;
+    readonly retry?: Schedule.Schedule<unknown, unknown> | undefined;
+    readonly timeout?: Duration.Input | undefined;
+}
 
 // @public
 interface Icon extends MarkBase {
@@ -6510,6 +6569,9 @@ const isMark: (u: unknown) => u is Mark;
 
 // @public
 const isPreparedVisual: (u: unknown) => u is PreparedVisual;
+
+// @public
+const isPublicAddress: (address: string) => Option_2.Option<boolean>;
 
 // @public
 const isRef: (u: unknown) => u is Ref_2;
@@ -7150,6 +7212,9 @@ const layerFiles: (root: string) => Layer.Layer<Assets_2, never, FileSystem_2.Fi
 const layerFontsBuiltin: Layer.Layer<Fonts>;
 
 // @public
+const layerHttp: (options: HttpAssetsOptions) => Layer.Layer<Assets_2, never, HttpClient.HttpClient>;
+
+// @public
 const layerMemory: (pictures: ReadonlyMap<string, Uint8Array> | Readonly<Record<string, Uint8Array>>) => Layer.Layer<Assets_2>;
 
 // @public
@@ -7166,6 +7231,9 @@ const layerSolver: Layer.Layer<Solver_2.Solver, never, Elk_2>;
 
 // @public
 const layerTables: Layer.Layer<TextMetrics_2, never, Fonts>;
+
+// @public
+const layerTheme: (look: Look_3) => Layer.Layer<ThemeService>;
 
 declare namespace LayerTransparencyLaws {
     export {
@@ -7686,6 +7754,7 @@ declare namespace Look {
         Current,
         layer,
         ThemeService,
+        layerTheme,
         withOverride,
         ReducerOverride,
         CombinerOverride,
@@ -7762,6 +7831,7 @@ declare namespace Look_5 {
         Current,
         layer,
         ThemeService,
+        layerTheme,
         withOverride,
         ReducerOverride,
         CombinerOverride,
@@ -9299,8 +9369,16 @@ interface Options_5 {
     readonly size?: "natural" | "fill" | "none" | undefined;
 }
 
-// @public (undocumented)
+// @public
 interface Options_6 {
+    readonly maxSteps?: number | undefined;
+    readonly streamProvisional?: boolean | undefined;
+    readonly system?: string | undefined;
+    readonly verbs?: ReadonlyArray<Verb> | undefined;
+}
+
+// @public (undocumented)
+interface Options_7 {
     readonly background?: "canvas" | "transparent" | (string & {}) | undefined;
     readonly format?: Png_2.Format | undefined;
     readonly fps?: Fps | undefined;
@@ -9310,7 +9388,7 @@ interface Options_6 {
 }
 
 // @public (undocumented)
-const Options_7: Schema.Struct<{
+const Options_8: Schema.Struct<{
     mirror: Schema.optionalKey<Schema.Boolean>;
     align: Schema.optionalKey<Schema.Literals<readonly ["left", "center", "right"]>>;
     numbered: Schema.optionalKey<Schema.Boolean>;
@@ -10668,6 +10746,23 @@ interface Provider<I, E = never, R = never> {
 
 // @public
 const providerSubstitutionLaw: <I, E, R, R2>(suite: Effect.Effect<ReadonlyArray<LawResult>, never, I | R2>, providers: ReadonlyArray<Provider<I, E, R>>) => Effect.Effect<ReadonlyArray<LawResult>, never, R | Exclude<R2, I>>;
+
+// @public
+const PROVISIONAL = "effect-diagram/provisional";
+
+// @public
+interface Provisional {
+    // (undocumented)
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+    // (undocumented)
+    readonly svg: string;
+    // (undocumented)
+    readonly toolCallId: string;
+    // (undocumented)
+    readonly type: string;
+    // (undocumented)
+    readonly verb: Verb;
+}
 
 // @public
 const pushTree: <T>(s: TreeState<T>, level: number, raw: string, open?: boolean) => readonly [string, string | undefined];
@@ -13044,8 +13139,8 @@ const str_2: <M, K extends KeysOf<M, string>>(key: K) => Grammar_2.FrontField<M>
 
 // @public
 const stream: {
-    (options?: Options_6): (timeline: Seekable) => Stream.Stream<Frame_4, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
-    (timeline: Seekable, options?: Options_6): Stream.Stream<Frame_4, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
+    (options?: Options_7): (timeline: Seekable) => Stream.Stream<Frame_4, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
+    (timeline: Seekable, options?: Options_7): Stream.Stream<Frame_4, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
 };
 
 // @public
@@ -13444,7 +13539,8 @@ declare namespace testing {
         EffectLaws,
         LayerTransparencyLaws,
         SolverLaws,
-        RenderLaws
+        RenderLaws,
+        EcosystemLaws
     }
 }
 
@@ -15031,7 +15127,7 @@ declare namespace types_sequence {
         Activation,
         Numbering,
         Step_4 as Step,
-        Options_7 as Options,
+        Options_8 as Options,
         Model_24 as Model
     }
 }
@@ -15066,7 +15162,7 @@ declare namespace types_sequence_model {
         Activation,
         Numbering,
         Step_4 as Step,
-        Options_7 as Options,
+        Options_8 as Options,
         Sequence,
         Model_24 as Model
     }
@@ -16776,6 +16872,10 @@ declare namespace Video {
 
 // @public
 class VideoError extends /*#__PURE__*/ VideoError_base {
+}
+
+// @public
+class VideoFailed extends /*#__PURE__*/ VideoFailed_base {
 }
 
 declare namespace View {

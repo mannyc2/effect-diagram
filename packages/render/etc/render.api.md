@@ -5,9 +5,11 @@
 ```ts
 
 import * as Context from 'effect/Context';
+import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import { Equals } from 'effect/Types';
 import * as FileSystem_2 from 'effect/FileSystem';
+import * as HttpClient from 'effect/http/HttpClient';
 import * as Layer from 'effect/Layer';
 import type * as Look from '@effect-diagram/scene/Look';
 import * as Metric from 'effect/Metric';
@@ -15,6 +17,7 @@ import * as Option_2 from 'effect/Option';
 import * as Path from 'effect/Path';
 import * as Request_2 from 'effect/Request';
 import * as Scene from '@effect-diagram/scene/Scene';
+import * as Schedule from 'effect/Schedule';
 import * as Schema from 'effect/Schema';
 import type * as Scope from 'effect/Scope';
 import * as Stream from 'effect/Stream';
@@ -29,6 +32,9 @@ class AssetError extends /*#__PURE__*/ AssetError_base {
 declare namespace Assets {
     export {
         layerFiles,
+        isPublicAddress,
+        layerHttp,
+        HttpAssetsOptions,
         AssetError,
         Assets_2 as Assets,
         findAll,
@@ -234,6 +240,21 @@ const groupFilter: {
 };
 
 // @public
+interface HttpAssetsOptions {
+    readonly allow: (url: URL) => boolean;
+    readonly cacheCapacity?: number | undefined;
+    readonly maxBytes?: number | undefined;
+    readonly maxPixels?: number | undefined;
+    readonly maxRedirects?: number | undefined;
+    readonly resolveHost?: ((hostname: string) => Effect.Effect<ReadonlyArray<string>, AssetError>) | undefined;
+    readonly retry?: Schedule.Schedule<unknown, unknown> | undefined;
+    readonly timeout?: Duration.Input | undefined;
+}
+
+// @public
+const isPublicAddress: (address: string) => Option_2.Option<boolean>;
+
+// @public
 const isSeekable: (u: unknown) => u is Seekable;
 
 // @public
@@ -241,6 +262,9 @@ const layerAuto: Layer.Layer<Rasterizer, PngError, FileSystem_2.FileSystem | Pat
 
 // @public
 const layerFiles: (root: string) => Layer.Layer<Assets_2, never, FileSystem_2.FileSystem | Path.Path>;
+
+// @public
+const layerHttp: (options: HttpAssetsOptions) => Layer.Layer<Assets_2, never, HttpClient.HttpClient>;
 
 // @public
 const layerMemory: (pictures: ReadonlyMap<string, Uint8Array> | Readonly<Record<string, Uint8Array>>) => Layer.Layer<Assets_2>;

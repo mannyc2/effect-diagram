@@ -21,7 +21,7 @@ import * as Problem from '@effect-diagram/doc/Problem';
 import * as Reducer from 'effect/Reducer';
 import * as Result from 'effect/Result';
 import * as Schema_ from 'effect/Schema';
-import type * as SubscriptionRef from 'effect/SubscriptionRef';
+import * as SubscriptionRef from 'effect/SubscriptionRef';
 import * as Text_2 from '@effect-diagram/text/Text';
 import { YieldableError } from 'effect/Cause';
 
@@ -803,6 +803,9 @@ const landscape: (options?: ViewportOptions) => Viewport_2;
 const layer: (look: Look_2) => Layer.Layer<never>;
 
 // @public
+const layerTheme: (look: Look_2) => Layer.Layer<ThemeService>;
+
+// @public
 interface LayoutEdge {
     readonly from: string;
     readonly fromPort?: string | undefined;
@@ -939,6 +942,7 @@ declare namespace Look {
         Current,
         layer,
         ThemeService,
+        layerTheme,
         withOverride,
         ReducerOverride,
         CombinerOverride,

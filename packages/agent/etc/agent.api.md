@@ -4,6 +4,7 @@
 
 ```ts
 
+import type * as AgUiSchema from 'effect/ai/AgUiSchema';
 import * as Context from 'effect/Context';
 import { CurveSpec } from '@effect-diagram/scene/Look';
 import * as Diagram from '@effect-diagram/core/Diagram';
@@ -12,6 +13,7 @@ import * as Effect from 'effect/Effect';
 import * as Film from '@effect-diagram/motion/Film';
 import type * as HttpRouter from 'effect/http/HttpRouter';
 import type * as JsonSchema from 'effect/JsonSchema';
+import type * as LanguageModel from 'effect/ai/LanguageModel';
 import * as Layer from 'effect/Layer';
 import * as Look from '@effect-diagram/scene/Look';
 import * as McpProtocol from 'effect/ai/McpProtocol';
@@ -27,6 +29,7 @@ import * as Schema from 'effect/Schema';
 import * as Skill from 'effect/ai/Skill';
 import * as Stage from '@effect-diagram/motion/Stage';
 import type * as Stdio from 'effect/Stdio';
+import * as Stream from 'effect/Stream';
 import type * as Text_2 from '@effect-diagram/text/Text';
 import * as Tool from 'effect/ai/Tool';
 import * as Toolkit from 'effect/ai/Toolkit';
@@ -92,6 +95,16 @@ declare namespace Agent {
         guide,
         instructions,
         moves
+    }
+}
+
+declare namespace AgUi {
+    export {
+        Options,
+        PROVISIONAL,
+        Provisional,
+        Handler,
+        handler
     }
 }
 
@@ -1512,6 +1525,14 @@ const GuideResult: Schema.Union<readonly [Schema.TaggedStruct<"Types", {
 type GuideResult = typeof GuideResult.Type;
 
 // @public
+interface Handler {
+    readonly run: (input: AgUiSchema.RunAgentInput) => Stream.Stream<AgUiSchema.Event>;
+}
+
+// @public
+const handler: (options?: Options) => Effect.Effect<Handler, never, Requirements | LanguageModel.LanguageModel>;
+
+// @public
 const handlers: Layer.Layer<Rpc.ToHandler<Verbs>, never, Requirements>;
 
 // @public
@@ -1636,6 +1657,14 @@ const MovesResult: Schema.Struct<{
 type MovesResult = typeof MovesResult.Type;
 
 // @public
+interface Options {
+    readonly maxSteps?: number | undefined;
+    readonly streamProvisional?: boolean | undefined;
+    readonly system?: string | undefined;
+    readonly verbs?: ReadonlyArray<Verb> | undefined;
+}
+
+// @public
 interface PlannedFilm {
     // (undocumented)
     readonly film: Film.Film<Text_2.TextMetrics>;
@@ -1644,6 +1673,23 @@ interface PlannedFilm {
     // (undocumented)
     readonly problems: ReadonlyArray<Problem.Problem>;
     readonly stage: Stage.Snapshot;
+}
+
+// @public
+const PROVISIONAL = "effect-diagram/provisional";
+
+// @public
+interface Provisional {
+    // (undocumented)
+    readonly problems: ReadonlyArray<Problem.Problem>;
+    // (undocumented)
+    readonly svg: string;
+    // (undocumented)
+    readonly toolCallId: string;
+    // (undocumented)
+    readonly type: string;
+    // (undocumented)
+    readonly verb: Verb;
 }
 
 // @public

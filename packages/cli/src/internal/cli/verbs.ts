@@ -96,7 +96,7 @@ const fixed = /*#__PURE__*/ Effect.fnUntraced(function*(input: unknown) {
   const applyTo = Patch.applyUnchecked(d.value)
   const fixes = (model: unknown) =>
     Array.flatMap(
-      Diagram.problems(d.value)(model),
+      Diagram.problems(d.value, model),
       (p) =>
         p.fix === undefined || (p.code === "dangling-ref" && Array.some(p.fix, (op) => op.op === "remove"))
           ? []

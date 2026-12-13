@@ -223,7 +223,7 @@ export const layoutHonest = <M, E>(
         if (why !== undefined) return yield* broken({ model }, why)
       }
       // Without its own rules, through its Schema, so the law's are the only ones and keep their pointers.
-      const bare = Data.check(diagram, ruled(encode(diagram, model), []))
+      const bare = Data.check(diagram.schema, ruled(encode(diagram, model), []))
       if (Result.isFailure(bare)) return
       const sets = probes(diagram.catalog, bare.success)
       const plain = sets.length === 0 ? undefined : (yield* draw(bare.success)).scene

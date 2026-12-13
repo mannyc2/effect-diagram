@@ -11,5 +11,5 @@ import type { Example } from "../../src/Example.ts"
 export const describeAll = (examples: ReadonlyArray<Example>) =>
   Array.map(examples, (e) => {
     const p = prepareExample(e)
-    return { type: e.types[0] ?? "", id: e.id, said: Diagram.describe(p.diagram)(p.checked) }
+    return { type: e.types[0] ?? "", id: e.id, said: Diagram.describe(p.diagram, p.checked) }
   })

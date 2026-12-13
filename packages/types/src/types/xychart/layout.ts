@@ -421,7 +421,7 @@ const points = (
   }
 }
 
-export const layout = (model: XyChart, context: Diagram.Context) => {
+export const layout = (model: XyChart, context: Diagram.DrawEnv) => {
   const [p, out] = [prepare(model, context), emptyLists()]
   const frame = p.vertical ? upright(p, out) : across(p, out)
   let height = frame.height

@@ -46,7 +46,7 @@ type Fonts = {
   readonly axis: Text.Font
 }
 /** What every part of the drawing reads, and the marks and problems it adds to. */
-type G = { readonly model: Gantt; readonly context: Diagram.Context; readonly p: Plan; readonly m: Look.Metrics } & {
+type G = { readonly model: Gantt; readonly context: Diagram.DrawEnv; readonly p: Plan; readonly m: Look.Metrics } & {
   readonly fonts: Fonts
   readonly stacked: boolean
   readonly margin: number

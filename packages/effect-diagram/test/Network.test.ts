@@ -99,7 +99,7 @@ describe("Diagram.network", () => {
       expect([scene.type, scene.title, scene.description]).toEqual([
         "network",
         "Review",
-        Diagram.describe(Network)(example)
+        Diagram.describe(Network, example)
       ])
       expect(Array.filter(problems, (p) => p.code === "omitted")).toEqual([])
     }).pipe(Effect.provide(Testing.fixedText())))

@@ -42,7 +42,7 @@ export const ghosts = Effect.forEach(Array.map(words, (_, i) => i + 1), (n) =>
     const example = guided._tag === "Type" ? guided.example : ""
     const r = read("lines", example)
     const problems = Result.isSuccess(r)
-      ? r.success.problems.length + Diagram.problems(r.success.diagram)(r.success.model).length
+      ? r.success.problems.length + Diagram.problems(r.success.diagram, r.success.model).length
       : r.failure.length
     return { words: n, type: best, example, problems }
   }), { concurrency: 1 }).pipe(Effect.provide(types))

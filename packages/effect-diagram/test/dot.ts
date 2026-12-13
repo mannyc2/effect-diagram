@@ -36,7 +36,7 @@ const boxOf = (part: string) =>
   })
 
 export const DotType = Dot.pipe(
-  Diagram.make({
+  Diagram.make<Dot>({
     name: "dot",
     drawing: (dot: Dot) =>
       Kernel.done({

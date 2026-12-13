@@ -423,7 +423,7 @@ Layout's composer doesn't hold to it yet, and says so in two exceptions. The bui
 register as they load (`held`, in `internal/layout/groups.ts`), so that a page bundles only the engines it uses; and
 what the composer knows of each engine it wraps sits in a `WeakMap` and four `WeakSet`s keyed by the engine. Phase 5
 puts what it knows on the wrapper. The engines a draw offers reach the composer as an argument: a drawing hands
-`Diagram.Context.engines` to the engine it runs (`Layout.RunOptions`), and every engine that runs another hands them on.
+`Diagram.DrawEnv.engines` to the engine it runs (`Layout.RunOptions`), and every engine that runs another hands them on.
 
 `effect-diagram/no-module-let` holds the rest: a module-level `let` is state that every diagram, board and session
 loading the module shares. A table built on first use is a constant built lazily, `Function.memoize` over what it is

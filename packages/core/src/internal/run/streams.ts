@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import { totalWith } from "./draw.ts"
+import { drawnOf } from "./drawn.ts"
 import * as Json from "./prefix.ts"
 
 const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
@@ -27,7 +28,7 @@ const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
  * problems of each.
  */
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
-  Stream.callback<Drawn, never, Text.TextMetrics>((queue) =>
+  Stream.callback<Drawn<M>, never, Text.TextMetrics>((queue) =>
     Effect.flatMap(Look.Current, (current) => {
       const theirs = Predicate.isObject(model) && Record.has(model, "look") ? model["look"] : undefined
       const look = Look.merge(options?.look ?? current, isOverride(theirs) ? theirs : undefined)
@@ -41,7 +42,7 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
           const seen = out === undefined ? run.peek?.() : undefined
           if (seen !== undefined && seen !== last) {
             const scene = { ...Scene.repaint(last = seen, look), provisional: true }
-            Queue.offerUnsafe(queue, { scene, problems: found })
+            Queue.offerUnsafe(queue, drawnOf(model, scene, found))
           }
           return out
         },
@@ -62,7 +63,7 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
  */
 export const scenes =
   <M, E>(self: Diagram<M, E>) =>
-  <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
+  <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics> =>
     Stream.switchMap(models, (model) => drawings(self, model, [], options))
 
 /**
@@ -75,12 +76,12 @@ export const prefixes = <M, E>(self: Diagram<M, E>) =>
 <R, Err>(
   text: Stream.Stream<string, Err, R>,
   options?: DrawOptions
-): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
+): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics> =>
   text.pipe(
     Stream.mapAccum(() => Json.reader(readJson), (read, chunk: string) => [read, read(chunk)] as const),
     Stream.switchMap(({ problems, value }) =>
       Stream.unwrap(Effect.map(Kernel.Budget, (budget) => {
-        const salvaged = Data.salvage(self, value, self.guide.example, { budget })
+        const salvaged = Data.salvage(self.schema, value, self.guide.example, { budget })
         return drawings(self, salvaged.model, [...problems, ...salvaged.problems], options)
       }))
     )

@@ -114,7 +114,7 @@ interface Placed {
 }
 
 /** Sizes, gaps, pulls and order from the rules; the slices drawn (a look rule may hide one) and their angles. */
-const prepare = (model: Pie, context: Diagram.Context) => {
+const prepare = (model: Pie, context: Diagram.DrawEnv) => {
   const { look, settings, measure } = context
   const m = look.metrics
   const [g, em] = [m.space.grid, m.type.body.size]

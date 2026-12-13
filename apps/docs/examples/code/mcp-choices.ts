@@ -14,10 +14,10 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import issues from "../kanban-effect-issues.ts"
 
-export const model = Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Kanban))(issues.text))
+export const model = Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Kanban.schema))(issues.text))
 const host = Layer.mergeAll(Agent.refs(), Text.layerBuiltin, Text.layerFontsBuiltin, Diagram.register([Kanban]))
 
-const encodeKanban = Schema.encodeEffect(Kanban)
+const encodeKanban = Schema.encodeEffect(Kanban.schema)
 
 /** The session: the numbered states, the one the agent picks, and what the edit answers. */
 export const session = Effect.gen(function*() {

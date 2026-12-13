@@ -183,7 +183,7 @@ sequenceDiagram
 
   it("names each check by its code at the step's id, and every error's fix clears it", () => {
     const two = [{ id: "alice" }, { id: "bob" }]
-    const problems = Diagram.problems(Sequence)
+    const problems = (input: unknown) => Diagram.problems(Sequence, input)
     const cases: Array<readonly [unknown, string, string]> = [
       [
         { participants: two, steps: [{ type: "message", from: "bob", to: "alice", deactivate: true }] },
@@ -411,7 +411,7 @@ sequenceDiagram
   it("keeps Branch.in required, avoids duplicate fixes on dangling in, tracks alt/else activations, rejects self create/deactivate, and keys duplicate steps by index", () => {
     const two = [{ id: "a" }, { id: "b" }]
     const errors = (steps: ReadonlyArray<unknown>) =>
-      Array.filter(Diagram.problems(Sequence)({ participants: two, steps }), (p) => p.severity === "error")
+      Array.filter(Diagram.problems(Sequence, { participants: two, steps }), (p) => p.severity === "error")
 
     // Split Branch with no open block must NOT emit a remove fix on required `in`.
     const splitBranch = errors([

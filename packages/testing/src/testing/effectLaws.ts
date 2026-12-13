@@ -96,9 +96,9 @@ export const pipeableAndDualParityLaw = <M, E>(
   model: M
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const drawn = yield* Diagram.draw(diagram, model)
-    const piped = yield* diagram.pipe(Diagram.draw(model))
-    const applied = yield* pipe(diagram, Diagram.draw(model))
+    const drawn = yield* Effect.orDie(Diagram.draw(diagram, model))
+    const piped = yield* Effect.orDie(diagram.pipe(Diagram.draw(model)))
+    const applied = yield* Effect.orDie(pipe(diagram, Diagram.draw(model)))
     const scene = drawn.scene
     const at = Scene.point(scene.width / 2, scene.height / 2)
     const id = Option.match(Array.head(scene.marks), { onNone: () => "none", onSome: (m) => m.id })

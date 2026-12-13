@@ -49,7 +49,7 @@ export interface TestAgent {
  * @stability unstable
  */
 export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
-  const encode = Schema.encodeEffect(diagram)
+  const encode = Schema.encodeEffect(diagram.schema)
   return (
     session: TestSession<M>,
     options?: { readonly name?: string | undefined }

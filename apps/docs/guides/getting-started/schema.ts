@@ -5,13 +5,13 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 
 export const model = Result.getOrThrow(
-  Schema.decodeResult(Flowchart)({
+  Schema.decodeResult(Flowchart.schema)({
     nodes: [{ id: "write", label: "Write the model" }, { id: "draw", label: "Draw it" }],
     edges: [{ from: "write", to: "draw" }]
   })
 )
 
-export const isFlowchart = Schema.is(Flowchart)(model) // true
+export const isFlowchart = Schema.is(Flowchart.schema)(model) // true
 
 // What it adds to the Schema: a name, a drawing, its forms, a guide for agents.
 export const name = Flowchart.name // "flowchart"

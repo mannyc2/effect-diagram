@@ -18,7 +18,7 @@ const date = (ms: number): Date => DateTime.toDateUtc(DateTime.makeUnsafe(ms))
 
 describe("Part.catalog", () => {
   it("finds every collection and every reference site through the Schema", () => {
-    const cat = Part.catalog(Toy)
+    const cat = Part.catalog(Toy.schema)
     expect(cat).toEqual(Toy.catalog)
     expect(Array.map(cat.collections, (c) => `${c.key} ${c.role} ${c.id} ${c.label ?? "-"} ${c.order}`)).toEqual([
       "nodes node id label true",
@@ -91,7 +91,7 @@ describe("Part.Id", () => {
 describe("Part.acyclic", () => {
   it("rejects a cycle through a parent field, with the loop in the message", () => {
     const input = { nodes: [], edges: [], groups: [{ id: "a", parent: "b" }, { id: "b", parent: "a" }] }
-    const cycles = Array.filter(Diagram.problems(Toy)(input), (p) => p.code === "cycle")
+    const cycles = Array.filter(Diagram.problems(Toy, input), (p) => p.code === "cycle")
     expect(cycles).toHaveLength(1)
     expect(cycles[0]?.message).toMatch(/a/)
   })
@@ -105,7 +105,7 @@ describe("Part.acyclic", () => {
       { id: "e", parent: "c" },
       { id: "f", parent: "a" }
     ]
-    const cycles = Array.filter(Diagram.problems(Toy)({ nodes: [], edges: [], groups }), (p) => p.code === "cycle")
+    const cycles = Array.filter(Diagram.problems(Toy, { nodes: [], edges: [], groups }), (p) => p.code === "cycle")
     expect(Array.map(cycles, (p) => [p.at, p.related, p.fix?.[0]?.path])).toEqual([
       ["/groups/b/parent", ["a", "b"], "/groups/b/parent"],
       ["/groups/e/parent", ["c", "d", "e"], "/groups/e/parent"]

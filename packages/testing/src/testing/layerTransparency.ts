@@ -137,10 +137,10 @@ export const engineWrapping = <M>(
   engine: Layout.Engine
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   wrappingLaw(`layout engine ${engine.name}`, engine, (e) =>
-    Diagram.draw(
+    Effect.orDie(Diagram.draw(
       { ...drawable, engines: [e, ...Array.filter(drawable.engines, (own) => own.name !== engine.name)] },
       naming(model, engine.name)
-    ))
+    )))
 
 /**
  * `wrappingLaw` for a board's view adapter: where the board's model puts each part a drop named (`Board.landed`, which
@@ -173,7 +173,9 @@ export const diagramWrapping = <M, E>(
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   wrappingLaw(`diagram ${diagram.name}`, diagram, (d) =>
     Effect.map(
-      Effect.forEach(models ?? given(diagram, undefined), (model) => Diagram.draw(d, model), { concurrency: 1 }),
+      Effect.forEach(models ?? given(diagram, undefined), (model) => Effect.orDie(Diagram.draw(d, model)), {
+        concurrency: 1
+      }),
       (drawn) => ({ branded: Diagram.isDiagram(d), drawn })
     ))
 
@@ -199,10 +201,10 @@ export const layoutZeroGlobalStateLaw = <M>(
     if (Array.some(Layout.builtins, (e) => e.name === engine.name)) {
       return failed(law, engine.name, `Layout.builtins holds ${engine.name}, an engine made after it`)
     }
-    const before = yield* Diagram.draw(drawable, named)
+    const before = yield* Effect.orDie(Diagram.draw(drawable, named))
     // @effect-diagnostics-next-line strictEffectProvide:off -- the offer is what the law checks: one draw is its whole scope
-    const under = yield* Effect.provide(Diagram.draw(drawable, named), Layout.register([engine]))
-    const after = yield* Diagram.draw(drawable, named)
+    const under = yield* Effect.provide(Effect.orDie(Diagram.draw(drawable, named)), Layout.register([engine]))
+    const after = yield* Effect.orDie(Diagram.draw(drawable, named))
     if (!unknownEngine(before) || before.scene.engine === engine.name) {
       return failed(law, before.scene.engine, `${engine.name} drew where nothing offered it`)
     }

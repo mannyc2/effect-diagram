@@ -75,7 +75,7 @@ export const describe = (model: Packet): string => {
 }
 
 /** What both forms draw with: fonts, the margin, marks and their words. */
-const canvas = (context: Diagram.Context) => {
+const canvas = (context: Diagram.DrawEnv) => {
   const [m, room, measure] = [context.look.metrics, context.width, context.measure]
   const margin = D.marginOf(m, room)
   const marks: Array<Scene.Mark> = []

@@ -74,7 +74,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const main = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(scene).get("nodes/n2")))
       Array.forEach(["x", "y", "width", "height"] as const, (k) => expect(main[k]).toBeCloseTo(drawn[k], 9))
       const n2 = { collection: "nodes", id: "n2" }
-      const grabbed = yield* Drag.targetOf(Draw.draggable(Flowchart))(model, scene, n2, at, stay)
+      const grabbed = yield* Drag.targetOf(Draw.dragTarget(Flowchart))(model, scene, n2, at, stay)
       expect(grabbed.x).toBeCloseTo(at.x, 9)
       expect(grabbed.y).toBeCloseTo(at.y, 9)
     }))
@@ -84,9 +84,9 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const model = branching(6) as Model
       const { scene } = yield* Draw.draw(Flowchart, model)
       const node = { collection: "nodes", id: "n2" }
-      const spec = Drag.specAt(Flowchart)(model, scene, node, centre(scene, "nodes/n2"))
+      const spec = Drag.specAt(Draw.dragTarget(Flowchart))(model, scene, node, centre(scene, "nodes/n2"))
       expect(keys(spec).length).toBeGreaterThan(0)
-      expect(keys(spec)).toEqual(keys(Drag.generate(Flowchart)(model, scene, node).all))
+      expect(keys(spec)).toEqual(keys(Drag.generate(Draw.dragTarget(Flowchart))(model, scene, node).all))
     }))
 
   it.effect("specAt grabs a line by its nearer end; moves offers both ends, each state once", () =>
@@ -95,19 +95,19 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const { scene } = yield* Draw.draw(Flowchart, model)
       const edge = { collection: "edges", id: "n0->n1" }
       // n0 is the line's `from` end, n1 its `to` end.
-      const fromEnd = keys(Drag.specAt(Flowchart)(model, scene, edge, centre(scene, "nodes/n0")))
-      const toEnd = keys(Drag.specAt(Flowchart)(model, scene, edge, centre(scene, "nodes/n1")))
+      const fromEnd = keys(Drag.specAt(Draw.dragTarget(Flowchart))(model, scene, edge, centre(scene, "nodes/n0")))
+      const toEnd = keys(Drag.specAt(Draw.dragTarget(Flowchart))(model, scene, edge, centre(scene, "nodes/n1")))
       expect(fromEnd.length).toBeGreaterThan(0)
       expect(toEnd.length).toBeGreaterThan(0)
       expect(Array.every(fromEnd, (k) => String.startsWith(k, "end:from:"))).toBe(true)
       expect(Array.every(toEnd, (k) => String.startsWith(k, "end:to:"))).toBe(true)
-      expect(Array.map(Drag.moves(Flowchart)(model, scene, edge), (c) => c.key)).toEqual([
+      expect(Array.map(Drag.moves(Draw.dragTarget(Flowchart))(model, scene, edge), (c) => c.key)).toEqual([
         ...new Set([...fromEnd, ...toEnd])
       ])
       // A part that is not a line: the states of a press at its centre.
       const node = { collection: "nodes", id: "n2" }
-      expect(Array.map(Drag.moves(Flowchart)(model, scene, node), (c) => c.key)).toEqual(
-        keys(Drag.specAt(Flowchart)(model, scene, node, centre(scene, "nodes/n2")))
+      expect(Array.map(Drag.moves(Draw.dragTarget(Flowchart))(model, scene, node), (c) => c.key)).toEqual(
+        keys(Drag.specAt(Draw.dragTarget(Flowchart))(model, scene, node, centre(scene, "nodes/n2")))
       )
     }))
 
@@ -116,13 +116,13 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const kb = Kanban.guide.example as KanbanModel
       const { scene } = yield* Draw.draw(Kanban, kb)
       const at = centre(scene, "cards/docs")
-      expect(keys(Drag.specAt(Kanban)(kb, scene, docs, at))).toEqual(["into:column:columns/done"])
+      expect(keys(Drag.specAt(Draw.dragTarget(Kanban))(kb, scene, docs, at))).toEqual(["into:column:columns/done"])
       const page: Drag.Override<KanbanModel> = (generated) => Drag.closest([generated.all, Drag.fixed(moveDone)])
-      expect(keys(Drag.specAt(Kanban)(kb, scene, docs, at, { drag: page }))).toEqual([
+      expect(keys(Drag.specAt(Draw.dragTarget(Kanban))(kb, scene, docs, at, { drag: page }))).toEqual([
         "into:column:columns/done",
         "to:done"
       ])
-      expect(Array.map(Drag.moves(Kanban)(kb, scene, docs, { drag: page }), (c) => c.key)).toEqual([
+      expect(Array.map(Drag.moves(Draw.dragTarget(Kanban))(kb, scene, docs, { drag: page }), (c) => c.key)).toEqual([
         "into:column:columns/done",
         "to:done"
       ])
@@ -141,16 +141,16 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       }
       const left = { x: card.x + card.width / 4, y: card.y + card.height / 2 }
       const right = { x: card.x + (card.width * 3) / 4, y: card.y + card.height / 2 }
-      expect(keys(Drag.specAt(Kanban)(kb, scene, docs, left, { drag: page }))).toEqual(["left"])
-      expect(keys(Drag.specAt(Kanban)(kb, scene, docs, right, { drag: page }))).toEqual(["right"])
+      expect(keys(Drag.specAt(Draw.dragTarget(Kanban))(kb, scene, docs, left, { drag: page }))).toEqual(["left"])
+      expect(keys(Drag.specAt(Draw.dragTarget(Kanban))(kb, scene, docs, right, { drag: page }))).toEqual(["right"])
       expect(presses[0]?.at).toEqual(left)
       const grab = presses[0]?.grab
       expect(grab?._tag === "Body" ? [grab.u, grab.v] : []).toEqual([expect.closeTo(0.25), expect.closeTo(0.5)])
       // A part no pointer pressed, as an agent's moves list it, is pressed at its main mark's centre.
-      expect(Array.map(Drag.moves(Kanban)(kb, scene, docs, { drag: page }), (c) => c.key)).toEqual(["right"])
+      expect(Array.map(Drag.moves(Draw.dragTarget(Kanban))(kb, scene, docs, { drag: page }), (c) => c.key)).toEqual(["right"])
       expect(presses[2]?.at).toEqual(centre(scene, "cards/docs"))
       // A drag started there runs the spec of that press.
-      const session = yield* Drag.start(Draw.draggable(Kanban))(kb, scene, docs, left, { drag: page })
+      const session = yield* Drag.start(Draw.dragTarget(Kanban))(kb, scene, docs, left, { drag: page })
       expect(keys(session.spec)).toEqual(["left"])
     })))
 
@@ -176,9 +176,9 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const kb = Kanban.guide.example as KanbanModel
       const { scene } = yield* Draw.draw(Kanban, kb)
       const at = centre(scene, "cards/docs")
-      const target = Draw.draggable(Kanban)
+      const target = Draw.dragTarget(Kanban)
       const own = yield* Drag.start(target)(kb, scene, docs, at)
-      expect(keys(own.spec)).toEqual(keys(Drag.specAt(Kanban)(kb, scene, docs, at)))
+      expect(keys(own.spec)).toEqual(keys(Drag.specAt(Draw.dragTarget(Kanban))(kb, scene, docs, at)))
       const spec = Drag.fixed<KanbanModel>(moveDone, { guess: centre(scene, "columns/done") })
       const given = yield* Drag.start(target)(kb, scene, docs, at, { spec })
       expect(keys(given.spec)).toEqual(["to:done"])
@@ -191,7 +191,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const kb = Kanban.guide.example as KanbanModel
       const { scene } = yield* Draw.draw(Kanban, kb)
       const at = centre(scene, "cards/docs")
-      const session = yield* Drag.start(Draw.draggable(Kanban))(kb, scene, docs, at)
+      const session = yield* Drag.start(Draw.dragTarget(Kanban))(kb, scene, docs, at)
       // The renders wait behind the press.
       expect(session.idle()).toBe(false)
       for (let i = 0; i < 4000 && !session.idle(); i++) yield* Effect.yieldNow

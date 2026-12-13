@@ -106,7 +106,7 @@ const checkGaps = (rules: Chart.Rules) => {
 }
 
 /** The curves a look rule leaves shown, each with its part, its tags, its colour and its dash. */
-const shownCurves = (model: Radar, context: Diagram.Context, ink: ReturnType<typeof Chart.paints>) => {
+const shownCurves = (model: Radar, context: Diagram.DrawEnv, ink: ReturnType<typeof Chart.paints>) => {
   const base = ink.series(Array.map(model.curves, () => "line"))
   return Array.flatMap(model.curves, (c, i) => {
     const part = `curves/${c.id}`

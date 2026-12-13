@@ -79,7 +79,7 @@ export const describe = (model: Mindmap): string => {
 const NONE: Fit.Need = { width: 0, smallestText: 0 }
 
 /** The kit's spec and context for a model, with each idea's children, the roots and the branches grown before. */
-const kit = (model: Mindmap, context: Diagram.Context) => {
+const kit = (model: Mindmap, context: Diagram.DrawEnv) => {
   const kids = kidsOf(model.nodes)
   const roots = kids.get(undefined) ?? []
   const isRoot = new Set(roots)
@@ -161,7 +161,7 @@ export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
  * author's settings could move ideas (layout rules, an engine other than the tree, a direction down the page), or two
  * ideas share an id.
  */
-const twoSided = (model: Mindmap, context: Diagram.Context): Fit.Need => {
+const twoSided = (model: Mindmap, context: Diagram.DrawEnv): Fit.Need => {
   const { rules = [], engine = "tree", direction } = context.settings
   const unique = new Set(Array.map(model.nodes, (n) => n.id)).size === model.nodes.length
   if (rules.length > 0 || engine !== "tree" || !(direction === "LR" || direction === "RL") || !unique) return NONE

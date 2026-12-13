@@ -24,10 +24,10 @@ export const text = String.replace(json, field, `"nmae": "lat"`)
 const input: unknown = Result.getOrThrow(Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(text))
 
 /** What the Schema alone says: one error, its path in the message. */
-export const decoded = Schema.decodeUnknownResult(ErDiagram)(input)
+export const decoded = Schema.decodeUnknownResult(ErDiagram.schema)(input)
 
 /** What `Diagram.problems` says: every issue at its pointer, with its fix. */
-export const problems = Diagram.problems(ErDiagram)(input)
+export const problems = Diagram.problems(ErDiagram, input)
 
 /** The input with every fix applied, checked again. */
 export const fixed = Patch.applyUnknown(ErDiagram)(input, Array.flatMap(problems, (p) => p.fix ?? []))

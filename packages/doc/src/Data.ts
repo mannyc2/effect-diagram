@@ -132,8 +132,8 @@ const parserOf = <M, E>(
 
 /** A model codec for one text format. */
 export const codec = <M, E>(diagram: Part.Cataloged<M, E>, format: Format): Schema.Codec<M, string> => {
-  if (format === "json") return Schema.fromJsonString(diagram, { space: 2 })
-  const to: Schema.Codec<M, unknown> = diagram
+  if (format === "json") return Schema.fromJsonString(diagram.schema, { space: 2 })
+  const to: Schema.Codec<M, unknown> = diagram.schema
   const print = format === "lines" ? Lines.print(diagram.catalog, diagram.name) : PRINT[format]
   const encode = print ? getter(print) : SchemaGetter.stringifyJson({ space: 2 })
   return Schema.String.pipe(Schema.decodeTo(to, { decode: getter(parserOf(diagram, format)), encode }))
@@ -233,7 +233,7 @@ export const parse = <M, E>(
  * are its columns); otherwise columns map to the first collection's fields by header or by `columns`.
  */
 export const csv = <M, E>(
-  diagram: Part.Cataloged<M, E> & { readonly table?: Table | undefined },
+  diagram: Part.Cataloged<M, E> & { readonly table?: Option.Option<Table> | undefined },
   options?: {
     readonly columns?: Readonly<Record<string, string>> | undefined
     readonly maxSource?: number | undefined
@@ -250,12 +250,13 @@ export const csv = <M, E>(
     const h = String.trim(raw)
     return cols === undefined ? h : Option.getOrElse(Record.get(cols, h), () => h)
   })
-  if (diagram.table !== undefined) return Check.check(diagram, diagram.table(header, rows))
+  const table = diagram.table === undefined ? undefined : Option.getOrUndefined(diagram.table)
+  if (table !== undefined) return Check.check(diagram.schema, table(header, rows))
   const coll = diagram.catalog.collections[0]
   if (!coll) return unreadable(Check.error("unsupported", "", `a ${diagram.name} has no collection for table rows`))
   // Text has no types: a cell that reads as a finite number is one, except in the id and label columns.
   const texts = new Set([coll.id, coll.label])
-  return Check.check(diagram, {
+  return Check.check(diagram.schema, {
     [coll.key]: Array.map(
       rows,
       (r) =>

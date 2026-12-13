@@ -137,7 +137,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
         ["quadrantChart/color", "/points/a~1b/color", undefined],
         ["quadrantChart/color", "/classes/cold/strokeColor", undefined]
       ])
-      const twice = Diagram.problems(QuadrantChart)({
+      const twice = Diagram.problems(QuadrantChart, {
         points: [{ label: "a", x: 0, y: 0 }, { label: "a", x: 1, y: 1 }]
       })
       expect(Array.map(twice, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/points/1"]])
@@ -302,7 +302,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       const part = { collection: "points", id: "a" }
       const dot = box(scene, "points/a")
       const at = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
-      const session = yield* Engine.start(Diagram.draggable(QuadrantChart), model, scene, part, at)
+      const session = yield* Engine.start(Diagram.dragTarget(QuadrantChart), model, scene, part, at)
       expect(Array.map(Drag.reach(session.spec), (c) => c.key)).toEqual([
         "value:0.25,0.4",
         "value:0.35,0.4",
@@ -327,7 +327,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       // The drop is in thousandths, though the renders on the way drew the solved numbers whole.
       expect(Array.every([of("x"), of("y")], (v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-9)).toBe(true)
       // Far past the corner, it stops at the edge.
-      const far = yield* Engine.start(Diagram.draggable(QuadrantChart), model, scene, part, at)
+      const far = yield* Engine.start(Diagram.dragTarget(QuadrantChart), model, scene, part, at)
       for (let k = 1; k <= 20; k++) {
         yield* far.move({ x: at.x + 100 * k, y: at.y - 100 * k })
         yield* settle(60)
@@ -340,7 +340,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       const [ea, eb] = [box(edgedScene, "points/a"), box(edgedScene, "points/b")]
       const from = { x: ea.x + ea.width / 2, y: ea.y + ea.height / 2 }
       const [w, h] = [(ea.x - eb.x) / 0.5, (eb.y - ea.y) / 0.5]
-      const back = yield* Engine.start(Diagram.draggable(QuadrantChart), edged, edgedScene, part, from)
+      const back = yield* Engine.start(Diagram.dragTarget(QuadrantChart), edged, edgedScene, part, from)
       for (let k = 1; k <= 10; k++) {
         yield* back.move({ x: from.x - (w / 40) * k, y: from.y + (h / 40) * k })
         yield* settle(60)

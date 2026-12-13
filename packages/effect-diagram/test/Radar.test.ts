@@ -109,7 +109,7 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
       expect(Array.map(off, (p) => [p.code, p.at, p.fix?.[0]])).toEqual([
         ["omitted", "/curves/x", { op: "replace", path: "/curves/x/values", value: [1, 0, 0] }]
       ])
-      const twice = Diagram.problems(Radar)({ axes: [{ id: "a" }, { id: "a" }], curves: [] })
+      const twice = Diagram.problems(Radar, { axes: [{ id: "a" }, { id: "a" }], curves: [] })
       expect(Array.map(twice, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/axes/1"]])
     }))
 

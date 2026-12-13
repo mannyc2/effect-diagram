@@ -150,7 +150,7 @@ const page = Effect.fnUntraced(function*(
     drawing
   }
   const html = yield* HtmlServer.renderToHtml(SheetPage(site, input), {}, once)
-  const target = Diagram.draggable(p.diagram, p.look === undefined ? {} : { look: p.look })
+  const target = Diagram.dragTarget(p.diagram, p.look === undefined ? {} : { look: p.look })
   const board = Array.contains(e.features, "drag") ? { target, model: p.checked } : undefined
   return { facts: Character.sheetFacts(e.id, drawing), html: html.html, board }
 })

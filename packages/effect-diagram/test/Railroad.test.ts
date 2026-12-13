@@ -165,7 +165,7 @@ alphanumeric-identifier = non-digit | non-digit identifier-characters | identifi
 
   it("rejects repetition with min > max and definitions deeper than 64", () => {
     const check = (definition: unknown) =>
-      Result.isSuccess(Diagram.check(Railroad)({ rules: [{ id: "r", name: "r", definition }] }))
+      Result.isSuccess(Diagram.check(Railroad, { rules: [{ id: "r", name: "r", definition }] }))
     expect(check({ type: "repetition", element: t("a"), min: 5, max: 2 })).toBe(false)
     expect(check({ type: "repetition", element: t("a"), min: 3, max: 3 })).toBe(true)
     expect(check({ type: "repetition", element: t("a"), min: 3 })).toBe(true)

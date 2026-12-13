@@ -22,8 +22,8 @@ import { connect, encode, wellFormed } from "../internal/testing/doc.ts"
  * @stability unstable
  */
 export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbitrary<M> =>
-  Arbitrary.schema(diagram).pipe(
-    Arbitrary.filterMap((model) => Data.check(diagram, connect(diagram, wellFormed(encode(diagram, model)))))
+  Arbitrary.schema(diagram.schema).pipe(
+    Arbitrary.filterMap((model) => Data.check(diagram.schema, connect(diagram, wellFormed(encode(diagram, model)))))
   )
 
 /**

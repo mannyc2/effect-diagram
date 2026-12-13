@@ -37,7 +37,7 @@ export const describe = (model: Flowchart): string => {
 export const drawingOf = (
   type: string,
   measured?: typeof known,
-  adjust?: (spec: Kit.Spec, context: Diagram.Context) => Kit.Spec
+  adjust?: (spec: Kit.Spec, context: Diagram.DrawEnv) => Kit.Spec
 ): Diagram.Drawing<Flowchart> =>
 (model, context) => {
   const made = specAt(type, model, context)
@@ -67,12 +67,12 @@ interface Made {
  */
 const measures = /*#__PURE__*/ new WeakMap<
   object,
-  Made & { readonly context: Diagram.Context; readonly p: Kit.Prepared }
+  Made & { readonly context: Diagram.DrawEnv; readonly p: Kit.Prepared }
 >()
 
 /** What a form needs, `bound` read from the measured parts before layout, which the attempt's draw then takes. */
 export const needsOf =
-  (type: string, bound: (p: Kit.Prepared) => Fit.Need) => (model: Flowchart, context: Diagram.Context): Fit.Need => {
+  (type: string, bound: (p: Kit.Prepared) => Fit.Need) => (model: Flowchart, context: Diagram.DrawEnv): Fit.Need => {
     const made = specOf(type, model)
     const p = Kit.prepare(made.spec, context)
     measures.set(context.settings, { ...made, context, p })
@@ -80,13 +80,13 @@ export const needsOf =
   }
 
 /** The spec of a model for an attempt: the one its `needs` made, else a new one. */
-const specAt = (type: string, model: Flowchart, context: Diagram.Context): Made => {
+const specAt = (type: string, model: Flowchart, context: Diagram.DrawEnv): Made => {
   const m = measures.get(context.settings)
   return m !== undefined && m.model === model && m.type === type ? m : specOf(type, model)
 }
 
 /** What the attempt's `needs` measured, when it measured this spec in a context of the same members. */
-export const known = (spec: Kit.Spec, context: Diagram.Context): Kit.Prepared | undefined => {
+export const known = (spec: Kit.Spec, context: Diagram.DrawEnv): Kit.Prepared | undefined => {
   const m = measures.get(context.settings)
   const same = m?.spec === spec && Array.every(Record.toEntries(context), ([k, v]) => Reflect.get(m.context, k) === v)
   return same ? m.p : undefined

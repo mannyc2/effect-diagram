@@ -195,8 +195,26 @@ const visit = (
 export const visitAt = (l: Laid, x: number, y: number, group: string | undefined, o: EvaluateOptions, out: Out): void =>
   visit(l, x, y, group, undefined, o, out)
 
+/**
+ * The scene a visual that is one scene leaf draws: that scene itself, where nothing moves it, names it anew or
+ * draws over it (no id, prefix, pose, opacity or live override, laid at its own size). So `fromScene(s)` alone
+ * compiles back to `s`, its type, fit and every field kept: a drawing made elsewhere (a diagram type's) enters a
+ * visual and leaves it unchanged.
+ */
+const wholeScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined => {
+  const { node } = p.root
+  if (node._tag !== "FromScene" || node.prefix !== undefined || node.id !== undefined) return undefined
+  const { scene } = node
+  const still = node.pose === undefined && node.opacity === undefined && o.poses === undefined &&
+    o.opacities === undefined && o.paints === undefined && o.camera === undefined
+  const placed = p.root.x === 0 && p.root.y === 0 && p.width === scene.width && p.height === scene.height
+  return still && placed ? scene : undefined
+}
+
 /** The scene a prepared visual draws, with the live overrides. */
 export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
+  const whole = wholeScene(p, o)
+  if (whole !== undefined) return whole
   const out: Out = { marks: [], groups: [], links: [], look: p.look, live: { boxes: new Map(), matrices: new Map() } }
   visit(p.root, p.root.x, p.root.y, undefined, undefined, o, out)
   for (const d of out.links) drawLink(d, p.look, o, out, visitAt)

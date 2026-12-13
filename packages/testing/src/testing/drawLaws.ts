@@ -78,7 +78,7 @@ export const drawTotal = <M, E>(
     )
   const salvage = (input: unknown) =>
     Effect.result(
-      Effect.try({ try: () => Diagram.salvage(diagram)(input), catch: (e) => `salvage threw ${thrown(e)}` })
+      Effect.try({ try: () => Diagram.salvage(diagram, input), catch: (e) => `salvage threw ${thrown(e)}` })
     )
   return overModels("drawTotal", diagram, (model) =>
     Effect.gen(function*() {
@@ -174,7 +174,7 @@ export const fitSound = <M, E>(
         if (roleHides.length > 0) {
           const base = { ...merged, rules: Array.filter(merged.rules, (r) => r.set.hidden !== true) }
           const stripped = isRec(model) ? Record.remove(model, "look") : model
-          const clean = Schema.is(diagram)(stripped) ? stripped : model
+          const clean = Schema.is(diagram.schema)(stripped) ? stripped : model
           const plain = (yield* Diagram.drawTotal(diagram, clean, { look: base, width })).scene
           first = Array.findFirst(missing, (p) => !hiddenByRole(diagram, model, roleHides, plain)(p))
         }

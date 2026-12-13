@@ -58,7 +58,7 @@ describe("the graph kit's Graph.previous", () => {
     const { drawing, forms, lint, name } = Flowchart
     return {
       seen,
-      draw: (model: typeof Flowchart.Type, options?: Diagram.DrawOptions) =>
+      draw: (model: typeof Flowchart.schema.Type, options?: Diagram.DrawOptions) =>
         Diagram.draw({ name, drawing, forms, lint, engines: [spy, ...Flowchart.engines] }, model, options)
     }
   }

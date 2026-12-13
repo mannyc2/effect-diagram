@@ -130,7 +130,7 @@ export type BoxPlan =
  * to the room from where they start.
  */
 export type Lay =
-  & { model: Sequence; context: Diagram.Context; mode: Mode; narrow: boolean; room: number; margin: number }
+  & { model: Sequence; context: Diagram.DrawEnv; mode: Mode; narrow: boolean; room: number; margin: number }
   & { fonts: Fonts; em: number; wrapEm: number; full: number; start: number; end: number; gapX: number }
   & { keys: ReadonlyArray<string>; wraps: ReadonlyMap<string, number>; problems: Array<Problem.Problem> }
   & { measure: (text: string, font: Text.Font, maxWidth?: number) => Measured; cols: Array<Col> }
@@ -207,5 +207,5 @@ export const emptyBoxes = (model: Sequence, drawn: ReadonlyArray<Participant>) =
       ])
 
 /** A number's pill: as wide as its digits, at least round. */
-export const badgeWidth = (context: Diagram.Context, font: Text.Font, number: string) =>
+export const badgeWidth = (context: Diagram.DrawEnv, font: Text.Font, number: string) =>
   Math.max(BADGE_H, context.measure({ text: number, font }).width + 10)

@@ -140,7 +140,7 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         edges: [{ from: "a", to: "b" }]
       }
       const { scene } = yield* Diagram.draw(Flowchart, model, { width: 600 })
-      const handle = yield* Drag.start(Diagram.draggable(Flowchart))(
+      const handle = yield* Drag.start(Diagram.dragTarget(Flowchart))(
         model,
         scene,
         { collection: "nodes", id: "a" },
@@ -235,8 +235,8 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
     }))
 })
 
-const isQuadrantChart = Schema.is(QuadrantChart)
-const isWardley = Schema.is(Wardley)
+const isQuadrantChart = Schema.is(QuadrantChart.schema)
+const isWardley = Schema.is(Wardley.schema)
 
 describe("Phase 5 FontFiles, bounds, writer & static types", () => {
   it.effect("FontFiles parses overlapping cmap format-4 segments in O(segs log segs) and rejects truncated TTFs", () =>

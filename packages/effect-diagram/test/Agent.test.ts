@@ -332,7 +332,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(Layer.merge(bare, Diagram.register(
       Effect.gen(function*() {
         const verbs = yield* client
         const drawn = yield* verbs.draw({ diagram: { type: "muteToy", model: Toy.example }, as: "words" })
-        expect(drawn.words).toBe(Diagram.describe(Mute)(Toy.example))
+        expect(drawn.words).toBe(Diagram.describe(Mute, Toy.example))
         expect(drawn.words).toBe(
           "Review: a mute toy diagram of 3 nodes, 2 edges, 1 group and 1 note: Draft; Review; done."
         )

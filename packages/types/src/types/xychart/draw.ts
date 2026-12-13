@@ -91,7 +91,7 @@ type SeriesColour = { colour: string; dash?: ReadonlyArray<number> | undefined; 
 type Ctx = {
   model: XyChart
   placed: Placed
-  m: Diagram.Context["look"]["metrics"]
+  m: Diagram.DrawEnv["look"]["metrics"]
   ink: Chart.Paints
   style: Look.Styles
   keyOf: (i: number) => string

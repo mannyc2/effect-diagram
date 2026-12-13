@@ -92,16 +92,16 @@ const Mute = Diagram.make(Model, {
   drawing: (model, context) => Kernel.map(drawing(model, context), (scene) => ({ ...scene, description: "" }))
 })
 
-const decodeSequence = Schema.decodeEffect(Sequence)
+const decodeSequence = Schema.decodeEffect(Sequence.schema)
 
 describe("Diagram.describe", () => {
   it("says a type with no hook from its catalog: the title, each collection's count, the first labels", () => {
     expect(Toy.describe).toBeUndefined()
-    expect(Diagram.describe(Toy)(example)).toBe(
+    expect(Diagram.describe(Toy, example)).toBe(
       "Review: a toy diagram of 3 nodes, 2 edges, 1 group and 1 note: Draft; Review; done."
     )
     const { title: _, ...untitled } = example
-    expect(Diagram.describe(Mute)(untitled)).toBe(
+    expect(Diagram.describe(Mute, untitled)).toBe(
       "A mute toy diagram of 3 nodes, 2 edges, 1 group and 1 note: Draft; Review; done."
     )
   })
@@ -111,10 +111,10 @@ describe("Diagram.describe", () => {
       id,
       i
     ) => (i % 2 === 0 ? { id, label: String.toUpperCase(id) } : { id }))
-    expect(Diagram.describe(Toy)({ nodes, edges: [{ from: "a", to: "b" }] })).toBe(
+    expect(Diagram.describe(Toy, { nodes, edges: [{ from: "a", to: "b" }] })).toBe(
       "A toy diagram of 6 nodes and 1 edge: A; b; C; d and 2 more."
     )
-    expect(Diagram.describe(Toy)({ nodes: [], edges: [] })).toBe("A toy diagram with no parts.")
+    expect(Diagram.describe(Toy, { nodes: [], edges: [] })).toBe("A toy diagram with no parts.")
   })
 
   it.effect("names a sequence's message ends by the participants' names, as the drawing shows them", () =>
@@ -127,17 +127,17 @@ describe("Diagram.describe", () => {
           { type: "message", from: "C", to: "S", text: "Authorize" }
         ]
       }
-      expect(Diagram.describe(Sequence)(yield* decodeSequence(model))).toBe(
+      expect(Diagram.describe(Sequence, yield* decodeSequence(model))).toBe(
         "A sequence of 2 messages between 3 participants (User, Client app, S), starting: User to Client app: Sign in; Client app to S: Authorize."
       )
     }))
 
   it("takes the model's own description first, then the type's hook", () => {
     const Hooked = Diagram.make(Model, { ...options, describe: (m) => `${m.nodes.length} steps` })
-    expect(Diagram.describe(Hooked)(example)).toBe("3 steps")
+    expect(Diagram.describe(Hooked, example)).toBe("3 steps")
     const said = { ...example, description: "Said by its author." }
-    expect(Diagram.describe(Hooked)(said)).toBe("Said by its author.")
-    expect(Diagram.describe(Toy)(said)).toBe("Said by its author.")
+    expect(Diagram.describe(Hooked, said)).toBe("Said by its author.")
+    expect(Diagram.describe(Toy, said)).toBe("Said by its author.")
   })
 
   it.effect(
@@ -148,11 +148,11 @@ describe("Diagram.describe", () => {
         for (const type of TYPES) {
           const drawn = yield* Diagram.draw(type, type.guide.example)
           expect(drawn.scene.description, type.name).not.toBe("")
-          expect(Diagram.describe(type)(type.guide.example), type.name).toBe(drawn.scene.description)
+          expect(Diagram.describe(type, type.guide.example), type.name).toBe(drawn.scene.description)
           // Every model takes a description, which the scene says as given.
-          const encoded = yield* Schema.encodeEffect(type)(type.guide.example)
-          const said = Result.getOrThrow(Diagram.check(type)({ ...encoded, description: "Said by its author." }))
-          expect([said.description, Diagram.describe(type)(said)], type.name).toEqual(
+          const encoded = yield* Schema.encodeEffect(type.schema)(type.guide.example)
+          const said = Result.getOrThrow(Diagram.check(type, { ...encoded, description: "Said by its author." }))
+          expect([said.description, Diagram.describe(type, said)], type.name).toEqual(
             globalThis.Array(2).fill("Said by its author.")
           )
           expect((yield* Diagram.draw(type, said)).scene.description, type.name).toBe("Said by its author.")
@@ -192,7 +192,7 @@ describe("Diagram.describe", () => {
     for (const type of TYPES) {
       const example = type.guide.example
       for (const model of [example, cut(example, (v) => v.slice(0, 1)), cut(example, (v) => v.slice(-1))]) {
-        for (const [all, n, word] of counts(Diagram.describe(type)(model))) {
+        for (const [all, n, word] of counts(Diagram.describe(type, model))) {
           const form = Option.getOrUndefined(Array.findFirst(forms, ([one, many]) => word === one || word === many))
           // No "1 sections", no "2 section": the word for 1 with 1, the word for many with any other number.
           if (form === undefined) unknown.push(`${type.name}: ${all}`)
@@ -212,7 +212,7 @@ describe("Diagram.describe", () => {
       const plain = yield* Testing.TestSession.make(Kanban)(example, { animate: false })
       const said = (yield* plain.board.snapshot).description
       expect([said, (yield* plain.state).scene.description]).toEqual([
-        Diagram.describe(Kanban)(example),
+        Diagram.describe(Kanban, example),
         said
       ])
     }).pipe(Effect.scoped, Effect.provide(Testing.fixedText())))

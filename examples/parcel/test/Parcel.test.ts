@@ -50,18 +50,18 @@ const near = (a: Scene.Point, b: Scene.Point, within: number) =>
 
 describe("Parcel", () => {
   it("passes its own check at rest, and so does its mitten", () => {
-    expect(Result.isSuccess(Diagram.check(Parcel.Parcel)(rest))).toBe(true)
-    expect(Diagram.problems(Parcel.Parcel)(rest)).toEqual([])
-    expect(Result.isSuccess(Diagram.check(Mitten.Mitten)(Mitten.Mitten.guide.example))).toBe(true)
-    expect(Diagram.problems(Mitten.Mitten)(Mitten.Mitten.guide.example)).toEqual([])
+    expect(Result.isSuccess(Diagram.check(Parcel.Parcel, rest))).toBe(true)
+    expect(Diagram.problems(Parcel.Parcel, rest)).toEqual([])
+    expect(Result.isSuccess(Diagram.check(Mitten.Mitten, Mitten.Mitten.guide.example))).toBe(true)
+    expect(Diagram.problems(Mitten.Mitten, Mitten.Mitten.guide.example)).toEqual([])
   })
 
   it("takes a pose's numbers past the kit's ranges, and refuses a build or a place past its own", () => {
     const pounded = { ...rest, numbers: { ...rest.numbers, body: { ...rest.numbers.body, squash: 0.62, lean: -40 } } }
-    expect(Result.isSuccess(Diagram.check(Parcel.Parcel)(pounded))).toBe(true)
+    expect(Result.isSuccess(Diagram.check(Parcel.Parcel, pounded))).toBe(true)
     const wide = { ...rest, build: { ...rest.build, body: { ...rest.build.body, w: 2 } } }
-    expect(Result.isFailure(Diagram.check(Parcel.Parcel)(wide))).toBe(true)
-    expect(Result.isFailure(Diagram.check(Parcel.Parcel)({ ...rest, place: { ...rest.place, scale: 0 } }))).toBe(true)
+    expect(Result.isFailure(Diagram.check(Parcel.Parcel, wide))).toBe(true)
+    expect(Result.isFailure(Diagram.check(Parcel.Parcel, { ...rest, place: { ...rest.place, scale: 0 } }))).toBe(true)
   })
 
   it("draws a pose's numbers past the kit's ranges as far as they have a picture", () => {
@@ -193,7 +193,7 @@ describe("Parcel", () => {
   })
 
   it("says what it is doing", () => {
-    expect(Diagram.describe(Parcel.Parcel)(rest)).toContain("Its eyes are open")
-    expect(Diagram.describe(Parcel.Parcel)({ ...rest, mittens: false })).toContain("It wears no mittens.")
+    expect(Diagram.describe(Parcel.Parcel, rest)).toContain("Its eyes are open")
+    expect(Diagram.describe(Parcel.Parcel, { ...rest, mittens: false })).toContain("It wears no mittens.")
   })
 })

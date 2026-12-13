@@ -270,7 +270,7 @@ export const RuleSchema: Schema.Codec<Rule> =
 export const rule = (when: Part.Select, set: Style): Rule => ({ when, set })
 
 /**
- * A type's look rules resolved for one model (`Diagram.Context.style`): the style a part's marks of one role get, the
+ * A type's look rules resolved for one model (`Diagram.DrawEnv.style`): the style a part's marks of one role get, the
  * chrome's (no part) from the rules that name its role. A drawing reads what it measures or places (`Shaping`) and
  * `hidden`; the draw paints the rest on every mark.
  */

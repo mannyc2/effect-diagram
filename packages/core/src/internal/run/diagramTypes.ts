@@ -12,14 +12,23 @@ import type * as Drag from "@effect-diagram/drag/Drag"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
+import type * as Differ from "effect/Differ"
+import type * as Inspectable from "effect/Inspectable"
+import type * as Optic from "effect/Optic"
+import type * as Option from "effect/Option"
+import type * as Pipeable from "effect/Pipeable"
 import type * as Schema from "effect/Schema"
 
-export const TypeId = "~effect-diagram/Diagram" as const
+export const TypeId = "~effect-diagram/core/Diagram" as const
 export type TypeId = typeof TypeId
 
-/** What a drawing gets: everything explicit, nothing ambient. */
-export interface Context {
+/**
+ * What a drawing gets: everything explicit, nothing ambient. Named for what it is, a drawing's environment, so it
+ * never shadows `effect/Context`.
+ */
+export interface DrawEnv {
   /** The look for this type, already merged with the model's `look` and refined per type. */
   readonly look: Look.Look
   /**
@@ -48,7 +57,7 @@ export interface Context {
 
 /** A type's drawing: plain code returning a resumable run (`Kernel.done(scene)` when it is quick). */
 export interface Drawing<in M> {
-  (model: M, context: Context): Kernel.Run<Scene.Scene>
+  (model: M, env: DrawEnv): Kernel.Run<Scene.Scene>
 }
 
 /** A lint rule: warnings that never fail a check (an unconnected node, a label too long for any form). */
@@ -81,7 +90,7 @@ export interface Drawable<M> {
    */
   readonly collections?: ReadonlyArray<Part.Keying> | undefined
   /**
-   * The rule fields its drawing honours itself from `Context.style` besides `hidden`: what it measures or places
+   * The rule fields its drawing honours itself from `DrawEnv.style` besides `hidden`: what it measures or places
    * (`Look.Shaping`; a rule setting another is `unhonored`) and paint it derives (a wash of a rule's fill), which the
    * draw leaves as drawn. A function gives them for the fitted scene when forms differ.
    */
@@ -93,28 +102,61 @@ export interface Drawable<M> {
   readonly derive?: ((model: M) => M) | undefined
   /**
    * The type's own style for some parts, by key (a fork's filled bar, a C4 person's tone), under the look's rules:
-   * `Context.style` gives it merged with them, and the draw paints it as it paints them.
+   * `DrawEnv.style` gives it merged with them, and the draw paints it as it paints them.
    */
   readonly styles?: ((model: M) => Iterable<readonly [part: string, style: Look.Style]>) | undefined
 }
 
-/** What `make` attaches to a model Schema. */
+/** What `make` builds around a model Schema, the Schema aside. */
 export interface Members<M> extends Drawable<M> {
-  readonly [TypeId]: TypeId
   readonly catalog: Part.Catalog
   /** How its parts are keyed, from the catalog: each collection's id field and an edge's two ends. */
   readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
   readonly lint: ReadonlyArray<Lint<M>>
   readonly describe: ((model: M) => string) | undefined
   readonly guide: Guide<M>
-  readonly table: Data.Table | undefined
-  readonly drag: Drag.Override<M> | undefined
+  /** How a table maps onto the model; none: columns map onto the first collection's fields by header. */
+  readonly table: Option.Option<Data.Table>
+  /** The type's own drags over the generated ones; none: the generated `all`. */
+  readonly drag: Option.Option<Drag.Override<M>>
   /** The type's own problem codes, empty when none: each problem it raises has one of them or a built-in one. */
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
 }
 
-/** A diagram type: a model Schema plus its members. */
-export interface Diagram<M, E = M> extends Schema.Codec<M, E>, Members<M> {}
+/** What `select` takes besides the collection: every field narrows, as `Part.Select`'s do. */
+export interface SelectOptions<A> {
+  /** Field tests on the part's own data, by its field names: a test, or a value the field must equal. */
+  readonly where?: Partial<{ readonly [F in keyof A]: Part.Test | A[F] }> | undefined
+  readonly ids?: ReadonlyArray<string> | undefined
+  /** A class the model gives a part (Mermaid `classDef`, or a `class` field). */
+  readonly class?: string | undefined
+  /** A mark role from the scene. */
+  readonly role?: (typeof Part.MARK_ROLES)[number] | undefined
+}
+
+/**
+ * A diagram type: an immutable struct holding its model Schema (`schema`, never changed, so every Schema API takes
+ * it as it is: decode, encode, JSON Schema, optics, nesting in another Schema) beside the members `make` built.
+ */
+export interface Diagram<M, E = M> extends Members<M>, Pipeable.Pipeable, Inspectable.Inspectable {
+  readonly [TypeId]: TypeId
+  /** The model Schema, as given to `make`. */
+  readonly schema: Schema.Codec<M, E>
+  /** One part's reference, for the board, the look's rules and agents: `{ collection, id }`. */
+  readonly part: <K extends Part.Collections<M>>(collection: K, id: string) => Part.Ref
+  /** A typed by-id optic on one part (`Part.at`): the edit primitive for code. */
+  readonly at: <K extends Part.Collections<M>>(collection: K, id: string) => Optic.Optional<M, Part.ElementOf<M, K>>
+  /**
+   * A `Part.Select` over one collection, its `where` keyed by the collection's own fields: a field it does not have,
+   * or a value of the wrong type, does not compile. The selector is plain JSON, as `Part.Select` is.
+   */
+  readonly select: <K extends Part.Collections<M>>(
+    collection: K,
+    options?: SelectOptions<Part.ElementOf<M, K>>
+  ) => Part.Select
+  /** The model's `effect/Differ`: a change is a `Patch`, diffed and applied through the Schema (`Patch.differ`). */
+  readonly differ: Differ.Differ<M, Patch.Patch>
+}
 
 // oxlint-disable-next-line typescript/no-explicit-any -- declared: M is invariant, so only any spans every type
 export type Any = Diagram<any, any>
@@ -137,9 +179,15 @@ export interface DrawOptions {
  * one SVG draws, within single precision's ±3.4028235e38: a mark holding one past it is left out, and said `omitted`
  * at each part it draws or shows; a named point holding one is dropped; a size past it is the size of the marks kept.
  */
-export interface Drawn {
+export interface Drawn<M = unknown> {
+  /** The model drawn: the one given, or what salvage made of unknown input. */
+  readonly model: M
+  /** The scene as a prepared visual: what `Visual.evaluate` and a next `Visual.prepare` take. */
+  readonly prepared: Visual.PreparedVisual
   readonly scene: Scene.Scene
   readonly problems: ReadonlyArray<Problem.Problem>
+  /** The form drawn (`scene.fit.form`): "wide", "tall", "rail"; "as-is" for a type with one form. */
+  readonly form: string
 }
 
 /** A named way to draw a type at some widths. */
@@ -159,7 +207,7 @@ export interface Form<in M> {
    * measure). An attempt that could then neither fit nor scale within the text floor is passed by unlaid, its
    * estimate kept in `fit.tried`; the last form the author's direction holds is always laid out.
    */
-  readonly needs?: ((model: M, context: Context) => Need) | undefined
+  readonly needs?: ((model: M, env: DrawEnv) => Need) | undefined
 }
 
 /** What a form needs: at least `width`, and its smallest text at most `smallestText` (0 when it may draw none). */

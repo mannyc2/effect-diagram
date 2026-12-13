@@ -60,7 +60,7 @@ export const outcome = (
     ? { format: f, problems: Array.map(read.failure, shown) }
     : (() => {
       const { diagram, model, problems } = read.success
-      const salvaged = Diagram.salvage(diagram)(model)
+      const salvaged = Diagram.salvage(diagram, model)
       return {
         format: f,
         problems: Array.map([...problems, ...salvaged.problems], shown),

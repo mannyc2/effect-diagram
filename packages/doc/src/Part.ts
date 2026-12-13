@@ -257,11 +257,13 @@ export type Collections<M> =
 export type ElementOf<M, K extends keyof M> = NonNullable<M[K]> extends ReadonlyArray<infer A> ? A : never
 
 /**
- * A model Schema that knows its parts: its catalog, how it keys them, and its name for messages. It is what the
- * document modules (`Part`, `Patch`, `Data`, `GraphView`) need of a diagram type; every `Diagram` is one.
+ * A model Schema with what it knows of its parts: its catalog, how it keys them, and its name for messages. It is
+ * what the document modules (`Part`, `Patch`, `Data`, `GraphView`) need of a diagram type; every `Diagram` is one.
+ * The Schema is a field, never the value itself, so it stays a plain Schema every combinator takes.
  */
-export interface Cataloged<M, E = M> extends Schema.Codec<M, E> {
+export interface Cataloged<M, E = M> {
   readonly name: string
+  readonly schema: Schema.Codec<M, E>
   readonly catalog: Catalog
   readonly collections: ReadonlyArray<Keying & { readonly id: string }>
 }

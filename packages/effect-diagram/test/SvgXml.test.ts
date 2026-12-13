@@ -138,7 +138,7 @@ const checked = (name: string, text: string, options: Diagram.DrawOptions = {}) 
     const read = Mermaid.read(Types.all)(text)
     const diagram = Result.isSuccess(read) ? byName.get(read.success.type) : undefined
     if (diagram === undefined || Result.isFailure(read)) return [`${name}: not read`]
-    const { scene } = yield* Diagram.drawUnknown(diagram)(read.success.model, options)
+    const { scene } = yield* Diagram.drawUnknown(diagram, read.success.model, options)
     return Array.map(yield* faults(scene), (f) => `${name} ${f}`)
   })
 

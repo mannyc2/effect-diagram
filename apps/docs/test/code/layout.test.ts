@@ -124,7 +124,7 @@ register("layout", {
     expect(Array.map(semverCheck.duplicateProblems, (p) => [p.code, p.severity])).toEqual([["duplicate-id", "error"]])
     expect(Result.isSuccess(semverCheck.repaired)).toBe(true)
     if (Result.isSuccess(semverCheck.repaired)) {
-      expect(Diagram.problems(codecs.railroad.diagram)(semverCheck.repaired.success)).toEqual([])
+      expect(Diagram.problems(codecs.railroad.diagram, semverCheck.repaired.success)).toEqual([])
     }
     expect(Result.isFailure(semverCheck.unclosed)).toBe(true)
     if (Result.isFailure(semverCheck.unclosed) && semverCheck.unclosed.failure.reason._tag === "Unreadable") {

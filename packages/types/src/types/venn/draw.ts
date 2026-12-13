@@ -312,7 +312,7 @@ const boundsOf = (
 interface Frame {
   readonly placed: ReturnType<typeof place>
   readonly to: readonly [scale: number, ox: number, oy: number]
-  readonly context: Diagram.Context
+  readonly context: Diagram.DrawEnv
   readonly ink: ReturnType<typeof Chart.paints>
 }
 

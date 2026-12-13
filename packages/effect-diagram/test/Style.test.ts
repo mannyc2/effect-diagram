@@ -467,7 +467,7 @@ describe("Style", () => {
       expect(ganttUnmet).toHaveLength(1)
       expect(ganttUnmet[0]?.fix).toEqual([{ op: "remove", path: "/layout/rules/0" }])
 
-      const stateProblems = Diagram.problems(Flowchart)({
+      const stateProblems = Diagram.problems(Flowchart, {
         nodes: [{ id: "a" }],
         edges: [],
         look: { rules: [{ when: { ids: ["a"], state: "focus" }, set: { fill: "danger" } }] }

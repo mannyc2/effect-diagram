@@ -19,7 +19,7 @@ import type * as Diagram from "./diagramTypes.ts"
 export const draw = (
   catalog: Part.Catalog,
   model: unknown,
-  context: Diagram.Context,
+  context: Diagram.DrawEnv,
   description: string
 ): Kernel.Run<Scene.Scene> => {
   const colls = Part.keyings(catalog)

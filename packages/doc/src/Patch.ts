@@ -82,7 +82,7 @@ export const apply = <M, E>(diagram: Part.Cataloged<M, E>): {
   dual(
     2,
     (model: M, patch: Patch): Checked<M> =>
-      Result.flatMap(run(diagram.collections, Check.encode(diagram, model), patch), (doc) => Check.check(diagram, doc))
+      Result.flatMap(run(diagram.collections, Check.encode(diagram.schema, model), patch), (doc) => Check.check(diagram.schema, doc))
   )
 
 /**
@@ -98,7 +98,7 @@ export const applyUnknown = <M, E>(diagram: Part.Cataloged<M, E>) =>
   Option.match(Check.overParts(diagram.catalog, input, options?.budget), {
     onSome: (e) => Result.fail(e),
     onNone: () =>
-      Result.flatMap(run(diagram.collections, input, patch), (doc) => Check.check(diagram, doc, options?.budget))
+      Result.flatMap(run(diagram.collections, input, patch), (doc) => Check.check(diagram.schema, doc, options?.budget))
   })
 
 /**
@@ -171,13 +171,13 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
  * reorder is a few operations. Each path names its element by key as the document stands when it applies.
  */
 export const diff = <M, E>(diagram: Part.Cataloged<M, E>) => (before: M, after: M): Patch =>
-  between(diagram.collections, Check.encode(diagram, before), Check.encode(diagram, after))
+  between(diagram.collections, Check.encode(diagram.schema, before), Check.encode(diagram.schema, after))
 
 /** The patch that undoes `patch` when it was applied to `before`, or a `DiagramError` if `patch` does not apply. */
 export const invert =
   <M, E>(diagram: Part.Cataloged<M, E>) => (before: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> => {
     const colls = diagram.collections
-    const doc = Check.encode(diagram, before)
+    const doc = Check.encode(diagram.schema, before)
     return Result.map(run(colls, doc, patch), (after) => between(colls, after, doc))
   }
 
@@ -185,7 +185,7 @@ export const invert =
 export const rename = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: Part.Ref, id: string): Patch => {
   const cat = diagram.catalog
   const colls = diagram.collections
-  const doc = Check.encode(diagram, model)
+  const doc = Check.encode(diagram.schema, model)
   const found = Keys.idField(colls, part.collection)
   const index = Keys.indexOf(colls, doc, part.collection, part.id)
   if (Option.isNone(found) || index < 0) return []
@@ -206,9 +206,9 @@ export const rename = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: 
 export const remove = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: Part.Ref): Patch => {
   const cat = diagram.catalog
   const colls = diagram.collections
-  const doc = Check.encode(diagram, model)
+  const doc = Check.encode(diagram.schema, model)
   const refs = Keys.references(cat.refs, doc)
-  const tests = Check.elementTests(diagram)
+  const tests = Check.elementTests(diagram.schema)
   // The parts that go, and the unique holder paths each part that stays unsets, both keyed `collection/index`.
   const gone = new Map<string, Keys.Path>()
   const unsets = new Map<
@@ -257,7 +257,7 @@ export const remove = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: 
 export const resolve =
   <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> =>
     Result.flatMap(decodePatch(patch), (ops) => {
-      const doc = Check.encode(diagram, model)
+      const doc = Check.encode(diagram.schema, model)
       if (!Keys.isJson(doc)) return Check.wrong("", "the document is not JSON")
       const colls = diagram.collections
       let at: Schema.Json = doc

@@ -28,7 +28,7 @@ const one = Effect.fnUntraced(function*(text: string, file: string) {
   if (Result.isFailure(read)) return yield* read.failure
   const codec = Array.findFirst(all, (c) => c.diagram.name === read.success.type)
   if (Option.isNone(codec)) return yield* Effect.die(new Error(`no codec for ${read.success.type}`))
-  const { scene } = yield* Diagram.drawUnknown(codec.value.diagram)(read.success.model, { width: 960 })
+  const { scene } = yield* Diagram.drawUnknown(codec.value.diagram, read.success.model, { width: 960 })
   yield* (yield* FileSystem.FileSystem).writeFile(file, yield* Png.write(scene))
   return file
 })

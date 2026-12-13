@@ -60,7 +60,7 @@ export const pressed = <M, E>(
 ): { readonly spec: Drag.Spec<M>; readonly reached: number } | undefined => {
   const ref = Part.fromKey(part)
   if (ref._tag === "None") return undefined
-  const spec = Drag.specAt(live.diagram)(s.model, s.scene, ref.value, at, { drag: live.options.drag })
+  const spec = Drag.specAt(Diagram.dragTarget(live.diagram))(s.model, s.scene, ref.value, at, { drag: live.options.drag })
   const reached = Drag.reach(spec).length
   return reached > 0 ? { spec, reached } : undefined
 }
@@ -114,7 +114,7 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
     const scope = yield* Scope.fork(live.scope)
     let attached = false
     yield* Effect.gen(function*() {
-      const target = counted(live, Diagram.draggable(live.diagram, { look: s.look, width: s.width }))
+      const target = counted(live, Diagram.dragTarget(live.diagram, { look: s.look, width: s.width }))
       // The press's spec, built to test it, when the scene is still the one pressed.
       const options = { drag: live.options.drag, spec: h.start === s.scene ? h.spec : undefined }
       const session = yield* Drag.start(target)(s.model, s.scene, part.value, h.from, options).pipe(

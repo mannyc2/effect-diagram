@@ -258,7 +258,7 @@ describe("Layout helpers", () => {
             { _tag: "Pin", part: "a", x: 0 }
           ]
         }
-      } as unknown as Diagram.Context
+      } as unknown as Diagram.DrawEnv
       const nudged = Unhonored.nudge(
         "test",
         ctx,

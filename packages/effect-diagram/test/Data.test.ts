@@ -29,7 +29,7 @@ const lawModels = (count: number) =>
     Effect.map((models) => [example, ...models])
   )
 
-const encodeToy = Schema.encodeEffect(Toy)
+const encodeToy = Schema.encodeEffect(Toy.schema)
 const decodeErMermaid = Schema.decodeEffect(erMermaid.codec)
 const decodeErDiagramYaml = Schema.decodeResult(Data.codec(ErDiagram, "yaml"))
 const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
@@ -161,7 +161,7 @@ describe("Data", () => {
           return String.replace(text, field, String.replace(field, "name", "nmae"))
         })
       const problems = (format: "json" | "yaml", text: string) =>
-        Result.map(Data.parse(ErDiagram, format)(text), Diagram.problems(ErDiagram))
+        Result.map(Data.parse(ErDiagram, format)(text), (m) => Diagram.problems(ErDiagram, m))
       const json = problems("json", yield* misspelt("json", `"name": "lat"`))
       const yaml = yield* misspelt("yaml", "name: lat")
       expect(Result.map(json, (ps) => Array.map(ps, (p) => [p.code, p.at]))).toEqual(Result.succeed([
@@ -255,7 +255,7 @@ describe("Data", () => {
   })
 
   it("maps CSV through the type's table when it has one", () => {
-    const Columns = Diagram.make(Rows, {
+    const Columns = Diagram.make(Rows.schema, {
       name: "columns",
       drawing: Rows.drawing,
       guide: { use: "Columns.", avoid: "Anything else.", example: { rows: [] } },
@@ -313,7 +313,7 @@ describe("Data", () => {
     })
     // S4: Object.prototype header names don't pull functions from options.columns.
     const seenHeaders: Array<ReadonlyArray<string>> = []
-    const Capture = Diagram.make(Rows, {
+    const Capture = Diagram.make(Rows.schema, {
       name: "capture",
       drawing: Rows.drawing,
       guide: { use: "Capture.", avoid: "Anything else.", example: { rows: [] } },

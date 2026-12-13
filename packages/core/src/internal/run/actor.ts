@@ -1,5 +1,5 @@
 /**
- * Every diagram is an actor (DESIGN-3 §4): `Diagram.actor` makes a script's actor of any type, as `Diagram.draggable`
+ * Every diagram is an actor (DESIGN-3 §4): `Diagram.actor` makes a script's actor of any type, as `Diagram.dragTarget`
  * makes a drag target of one. A type with a `motion` that has a manner moves by it, its states mixed by its joins. A
  * type with none moves by the thesis's own blend: each key drawn after the one before (so its layout keeps what it
  * can), and the marks of each two drawings blended by `Motion.between`. Its facts are patches to its model. A drag
@@ -106,7 +106,7 @@ export const fromMotion = <M, E, F, R>(
   options: DrawOptions | undefined
 ): Script.Actor<M, F, R | Text.TextMetrics> => ({
   name: self.name,
-  state: self,
+  state: self.schema,
   facts: motion.facts,
   update: motion.update ?? patched<M, E, F>(self),
   manner: motion.manner ?? Manner.blend<M, R | Text.TextMetrics>(),
@@ -155,7 +155,7 @@ export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefin
   return (from, to) =>
     Script.plan(
       CHANGE,
-      { name: self.name, state: self, facts: Script.Patched, update: () => Effect.succeed(to), manner, draw: drawing },
+      { name: self.name, state: self.schema, facts: Script.Patched, update: () => Effect.succeed(to), manner, draw: drawing },
       from
     ).pipe(
       Effect.map((line): Drag.Played<M> => ({ duration: line.duration, at: line.at })),

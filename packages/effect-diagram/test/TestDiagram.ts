@@ -30,7 +30,7 @@ export class Asserts<M, E = M> {
   constructor(diagram: Diagram.Diagram<M, E>, codec: Mermaid.Codec<M>) {
     this.diagram = diagram
     this.codec = codec
-    this.isModel = Schema.is(diagram)
+    this.isModel = Schema.is(diagram.schema)
   }
 
   // The helpers are arrow functions, not methods, so a test may take them off the class: `const { box } = Asserts`.
@@ -95,8 +95,8 @@ export class Asserts<M, E = M> {
 
   drawing() {
     return {
-      succeedEffect: (model: M, options?: Diagram.DrawOptions): Effect.Effect<Diagram.Drawn, never, Text.TextMetrics> =>
-        Diagram.draw(this.diagram, model, options)
+      succeedEffect: (model: M, options?: Diagram.DrawOptions): Effect.Effect<Diagram.Drawn<M>, never, Text.TextMetrics> =>
+        Effect.orDie(Diagram.draw(this.diagram, model, options))
     }
   }
 

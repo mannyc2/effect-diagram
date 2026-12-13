@@ -206,7 +206,7 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
         )
         return Array.flatMap(scene.marks, (line) => {
           if (line._tag !== "Path" || line.role !== "edge" || String.includes(line.id, "#")) return []
-          const q = line.outline.points
+          const q = line.outline.contours[0]?.points ?? []
           return Array.flatMap(cards, (card) => {
             const b = Scene.bounds([card])
             const ends = String.split(line.id, "/")[1]

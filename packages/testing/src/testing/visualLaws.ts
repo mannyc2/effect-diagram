@@ -263,10 +263,11 @@ const offOutline = (p: Scene.Point, b: Scene.Box): number => {
 
 const pointsOf = (m: Scene.Mark): ReadonlyArray<Scene.Point> =>
   m._tag === "Path"
-    ? Array.makeBy(Math.floor(m.outline.points.length / 2), (i) => ({
-      x: m.outline.points[2 * i] ?? 0,
-      y: m.outline.points[2 * i + 1] ?? 0
-    }))
+    ? Array.flatMap(m.outline.contours, (c) =>
+      Array.makeBy(Math.floor(c.points.length / 2), (i) => ({
+        x: c.points[2 * i] ?? 0,
+        y: c.points[2 * i + 1] ?? 0
+      })))
     : []
 
 const markOf = (scene: Scene.Scene, id: string) => Array.findFirst(scene.marks, (m) => m.id === id)

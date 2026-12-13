@@ -71,15 +71,23 @@ const READING: Order.Order<{ readonly part: string; readonly box: Box }> = /*#__
 
 const picks = (m: Mark, ids: ReadonlyArray<string>) => ids.includes(m.id) || Array.some(ids, (id) => shows(m, id))
 
-export const frame = (scene: Scene.Scene, ids: ReadonlyArray<string>, padding = 0): Box => {
+const pad = (b: Box, by: number): Box => ({
+  x: b.x - by,
+  y: b.y - by,
+  width: b.width + by * 2,
+  height: b.height + by * 2
+})
+
+export const boundsOf = (scene: Scene.Scene, ids?: ReadonlyArray<string>, padding = 0): Box => {
   // A group id frames all the group holds: the marks whose chain of groups names it.
+  if (ids === undefined) return pad(bounds(placed(scene).marks), padding)
   const grouped = scene.groups !== undefined && Array.some(scene.groups, (g) => ids.includes(g.id))
   const held = (i: number) => {
     const m = scene.marks[i]
     return m !== undefined && Array.some(groupsOf(scene, m), (g) => ids.includes(g.id))
   }
   const b = bounds(Array.filter(placed(scene).marks, (m, i) => picks(m, ids) || (grouped && held(i))))
-  return { x: b.x - padding, y: b.y - padding, width: b.width + padding * 2, height: b.height + padding * 2 }
+  return pad(b, padding)
 }
 
 export const surfaces = (scene: Scene.Scene) =>

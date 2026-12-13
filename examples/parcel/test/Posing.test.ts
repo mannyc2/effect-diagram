@@ -145,7 +145,7 @@ const target = Diagram.draggable(Moving)
 /** The middle of a part's main mark, as Parcel in a state draws it. */
 const middleOf = (scene: Scene.Scene, key: string): Scene.Point => {
   const main = Option.getOrThrow(Option.fromNullishOr(Drag.mainMarks(scene).get(key)))
-  const box = Scene.frame(scene, [main.id])
+  const box = Scene.boundsOf(scene, [main.id])
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 

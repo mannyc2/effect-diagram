@@ -1448,20 +1448,14 @@ const path_2: (id: string, role: Role, part: Part_2, points: ReadonlyArray<numbe
     _tag: "Path";
     id: string;
     role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
-    outline: {
-        points: readonly number[];
-        closed: boolean;
-    };
+    outline: Scene.Outline;
     paint: Scene.Paint;
 } | {
     part: string;
     _tag: "Path";
     id: string;
     role: "axis" | "decoration" | "edge" | "grid" | "group" | "handle" | "label" | "lane" | "legend" | "node" | "note" | "series" | "title";
-    outline: {
-        points: readonly number[];
-        closed: boolean;
-    };
+    outline: Scene.Outline;
     paint: Scene.Paint;
 };
 

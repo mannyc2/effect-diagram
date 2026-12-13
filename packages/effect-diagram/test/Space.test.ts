@@ -54,10 +54,10 @@ describe("poses and groups", () => {
     const bar = rect("bar", 0, 0, { height: 20, pose: { rotate: 90 } })
     const scene = make([bar])
     near(Scene.worldTransform(scene, bar), [0, 1, -1, 0, 60, -40])
-    nearBox(Scene.frame(scene, ["bar"]), { x: 40, y: -40, width: 20, height: 100 })
+    nearBox(Scene.boundsOf(scene, ["bar"]), { x: 40, y: -40, width: 20, height: 100 })
     // Moved after the turn, and about a named spot of its box.
     const corner = rect("c", 0, 0, { pose: { scale: 2, origin: "top-left", x: 10 } })
-    nearBox(Scene.frame(make([corner]), ["c"]), { x: 10, y: 0, width: 200, height: 100 })
+    nearBox(Scene.boundsOf(make([corner]), ["c"]), { x: 10, y: 0, width: 200, height: 100 })
   })
 
   it("composes groups from the innermost out, each posed about the box of what it holds", () => {
@@ -70,12 +70,12 @@ describe("poses and groups", () => {
       }]
     })
     near(Scene.worldTransform(scene, a), [2, 0, 0, 2, 100, 0])
-    nearBox(Scene.frame(scene, ["a"]), { x: 120, y: 20, width: 20, height: 20 })
+    nearBox(Scene.boundsOf(scene, ["a"]), { x: 120, y: 20, width: 20, height: 20 })
     const card = make([rect("photo", 0, 0, { group: "card" }), rect("tape", 100, 50, { group: "card" })], {
       groups: [{ id: "card", pose: { scale: 2 } }]
     })
     // The card holds 0..200 by 0..100; doubled about its centre (100, 50).
-    nearBox(Scene.frame(card, ["photo", "tape"]), { x: -100, y: -50, width: 400, height: 200 })
+    nearBox(Scene.boundsOf(card, ["photo", "tape"]), { x: -100, y: -50, width: 400, height: 200 })
     expect(Array.map(Scene.parts(card), (p) => p.part)).toEqual(["photo", "tape"])
   })
 
@@ -98,10 +98,10 @@ describe("poses and groups", () => {
       groups: [{ id: "g", pose: { rotate: 90 } }]
     })
     const moved = Scene.translate(scene, { x: 10, y: 5 })
-    const [before, after] = [Scene.frame(scene, ["a"]), Scene.frame(moved, ["a"])]
+    const [before, after] = [Scene.boundsOf(scene, ["a"]), Scene.boundsOf(moved, ["a"])]
     nearBox(after, { ...before, x: before.x + 10, y: before.y + 5 })
     expect(moved.marks[0]).toBe(scene.marks[0])
-    nearBox(Scene.frame(moved, ["loose"]), { x: 10, y: 105, width: 100, height: 50 })
+    nearBox(Scene.boundsOf(moved, ["loose"]), { x: 10, y: 105, width: 100, height: 50 })
   })
 
   it("places a scene nothing but transforms place as itself, once", () => {
@@ -120,7 +120,7 @@ describe("poses and groups", () => {
         camera: [2, 0, 0, 2, 0, 0]
       })
       // Through its JSON text: the scene encoded and written, then read and decoded.
-      const json = Schema.fromJsonString(Scene.schema)
+      const json = Schema.fromJsonString(Scene.Schema)
       expect(yield* Schema.decodeEffect(json)(yield* Schema.encodeEffect(json)(s))).toEqual(s)
     }))
 })

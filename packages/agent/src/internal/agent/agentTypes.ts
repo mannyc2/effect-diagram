@@ -130,7 +130,7 @@ export const DrawPngMeta = /*#__PURE__*/ drawVariant("Png", {})
 export const DrawResult = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ drawVariant("Png", { png: Schema.Uint8Array }),
   /*#__PURE__*/ drawVariant("Svg", { svg: Schema.String }),
-  /*#__PURE__*/ drawVariant("Scene", { scene: Scene.schema }),
+  /*#__PURE__*/ drawVariant("Scene", { scene: Scene.Schema }),
   /*#__PURE__*/ drawVariant("Parts", { parts: DrawParts }),
   /*#__PURE__*/ drawVariant("Words", {}),
   /*#__PURE__*/ Schema.TaggedStruct("Refused", { problems, words: Schema.String, ref: optRef })

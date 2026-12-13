@@ -44,6 +44,8 @@ dist/testing/snapshot.d.ts
 dist/testing/snapshot.js
 dist/testing/text.d.ts
 dist/testing/text.js
+dist/testing/traceLaws.d.ts
+dist/testing/traceLaws.js
 dist/testing/visualLaws.d.ts
 dist/testing/visualLaws.js
 package.json

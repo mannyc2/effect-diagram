@@ -71,7 +71,9 @@ export * as VisualLaws from "./visualLaws.ts"
 
 /**
  * `SceneLaws`: Layer 0's plain laws (spec 02 §4): `zoomAnchorLaw`, `projectUnprojectRoundTripLaw`, `mixContinuous`,
- * `mixOklabAgrees`, `inGamut` and `viewportSchemaRoundTrip`, with `groupsCompose`.
+ * `mixOklabAgrees`, `inGamut` and `viewportSchemaRoundTrip`; a trace stops on the outline farthest along
+ * (`traceOnBoundary`), moves with the mark's map (`traceAffine`) and is total (`traceTotal`); the R-tree agrees with a
+ * brute force (`indexAgrees`); and groups compose (`groupsCompose`).
  */
 export * as SceneLaws from "./sceneLaws.ts"
 

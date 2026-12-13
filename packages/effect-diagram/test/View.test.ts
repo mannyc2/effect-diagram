@@ -25,7 +25,7 @@ import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import { dot, rest, stage } from "./script-actor.ts"
 
-const sceneJson = Schema.toCodecJson(Scene.schema)
+const sceneJson = Schema.toCodecJson(Scene.Schema)
 const toJson = Schema.encodeEffect(sceneJson)
 const fromJson = Schema.decodeUnknownEffect(sceneJson)
 const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
@@ -372,7 +372,7 @@ describe("placing and standing", () => {
           _tag: "Path",
           id: "halo",
           role: "decoration",
-          outline: { points: [10, 50, 70, 50, 130, 50, 190, 50], closed: false },
+          outline: Scene.cubicOutline([{ points: [10, 50, 70, 50, 130, 50, 190, 50], closed: false }]),
           paint: { stroke: "#000", strokeWidth: 4, dash: [6, 4], dashOffset, cap: "round" }
         }]
       })

@@ -6,7 +6,7 @@
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type * as Look from "../look/lookTypes.ts"
-import { polyline } from "../scene/outline.ts"
+import { one, polyline } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import * as Anchors from "./anchors.ts"
 import { reach, unit } from "./arrange.ts"
@@ -95,7 +95,7 @@ export const along = (pts: ReadonlyArray<Point>, share: number): { readonly at: 
 }
 
 const outlineOf = (pts: ReadonlyArray<Point>, curved: boolean): Scene.Outline =>
-  curved && pts.length === 4 ? { points: Array.flatMap(pts, (p) => [p.x, p.y]), closed: false } : polyline(pts)
+  curved && pts.length === 4 ? one(Array.flatMap(pts, (p) => [p.x, p.y]), false) : polyline(pts)
 
 const ends = (arrow: N.ConnectNode["options"]["arrow"], o: N.ConnectNode["options"]) => {
   const a = arrow ?? "end"

@@ -259,10 +259,12 @@ const nearest = (marks: ReadonlyArray<Scene.Mark>, p: Scene.Point): number =>
 
 /** How deep a point lies in the closed marks: its distance to the rim of one it is inside, else 0. */
 const depth = (marks: ReadonlyArray<Scene.Mark>) => {
-  const rims = Array.map(Array.filter(marks, (m) => Scene.outline(m).closed), (m) => {
-    const p = Scene.outline(m).points
-    const points = [...p, ...p.slice(-2), ...p.slice(0, 2), ...p.slice(0, 2)]
-    return [m, { ...m, _tag: "Path", outline: { points, closed: false } }] as const
+  const rims = Array.map(Array.filter(marks, (m) => Array.some(Scene.outline(m).contours, (c) => c.closed)), (m) => {
+    const contours = Array.map(Scene.outline(m).contours, ({ points: p }) => ({
+      points: [...p, ...p.slice(-2), ...p.slice(0, 2), ...p.slice(0, 2)],
+      closed: false
+    }))
+    return [m, { ...m, _tag: "Path", outline: Scene.cubicOutline(contours) }] as const
   })
   return (p: Scene.Point) =>
     Array.reduce(rims, 0, (d, [m, rim]) => (Scene.distance(m, p) > 0 ? d : Math.max(d, Scene.distance(rim, p))))

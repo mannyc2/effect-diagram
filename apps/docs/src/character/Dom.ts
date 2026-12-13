@@ -108,7 +108,7 @@ const outlineOf = (
     const p = part.el.getPointAtLength((part.length * i) / n)
     return { x: m.a * p.x + m.c * p.y + m.e + sx, y: m.b * p.x + m.d * p.y + m.f + sy }
   })
-  return { ...Scene.polyline(points), closed: part.closed }
+  return Scene.polyline(points, { closed: part.closed })
 }
 
 /** Reads every anchor at once, in document px: a layout read, so it runs on load, resize, scroll end and change. */
@@ -131,7 +131,9 @@ export const read = (doc: Document, win: Window, anchors: ReadonlyArray<string>,
     const box = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
     const part = String.includes(anchor, "#") ? shapeOf(els) : undefined
     const drawn = part === undefined ? undefined : outlineOf(part, sx, sy)
-    parts[anchor] = drawn === undefined ? { box } : { box, outline: drawn.points, closed: drawn.closed }
+    parts[anchor] = drawn === undefined
+      ? { box }
+      : { box, outline: drawn.contours[0]?.points ?? [], closed: drawn.contours[0]?.closed ?? false }
   }
   const root = doc.documentElement
   const view = { x: sx, y: sy, width: win.innerWidth, height: win.innerHeight }

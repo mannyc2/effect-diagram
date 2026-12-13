@@ -16,7 +16,21 @@ import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
 import { around, candidates } from "./hit.ts"
 import { safeImageHref } from "./image.ts"
-import { apply, boxed, boxOf, cornersOf, finite, flat, flatten, ID, inside, outline, segmentsOf } from "./outline.ts"
+import {
+  allPoints,
+  apply,
+  boxed,
+  boxOf,
+  cornersOf,
+  finite,
+  flat,
+  flatten,
+  ID,
+  inside,
+  isOpen,
+  outline,
+  segmentsOf
+} from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { cameraFor, groupsOf, placed } from "./space.ts"
 
@@ -87,8 +101,8 @@ const within = (m: Mark, at: Point): boolean | undefined => {
       const b = boxOf(c)
       return b.y <= at.y + 1 && b.y + b.height >= at.y - 1 && b.x + b.width >= at.x - 1
     }
-    return m.outline.closed && overlaps(boxOf(m.outline.points), around(at), -1) &&
-      inside(flatten(m.outline, undefined, ray), at.x, at.y)
+    return !isOpen(m.outline) && overlaps(boxOf(allPoints(m.outline)), around(at), -1) &&
+      inside(flatten(m.outline, undefined, ray), m.outline.fillRule, at.x, at.y)
   }
   if (m._tag === "Ellipse") {
     return m.rx > 0 && m.ry > 0 && ((at.x - m.cx) / m.rx) ** 2 + ((at.y - m.cy) / m.ry) ** 2 <= 1
@@ -106,11 +120,12 @@ const loose = (m: Mark): Box =>
     ? boxed(m)
     : m._tag === "Ellipse"
     ? { x: m.cx - m.rx, y: m.cy - m.ry, width: 2 * m.rx, height: 2 * m.ry }
-    : boxOf(m.outline.points)
+    : boxOf(allPoints(m.outline))
 
 const filled = (f: string | undefined) => f !== undefined && f !== "none" && f !== "transparent"
 /** Whether a point lies on a mark's area: by its box or shape when that tells, else by its drawn outline. */
-const on = (m: Mark, at: Point) => within(m, at) ?? (flat(m).closed && inside(flat(m).points, at.x, at.y))
+const on = (m: Mark, at: Point) =>
+  within(m, at) ?? (flat(m).closed && inside(flat(m).rings, flat(m).fillRule, at.x, at.y))
 const covers = (m: Mark | undefined, at: Point) =>
   m !== undefined && m._tag !== "Text" && m._tag !== "Image" && filled(m.paint?.fill) && on(m, at)
 /**
@@ -220,11 +235,11 @@ export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem
   const order = Array.map(scene.marks, (_, i) => i)
   const can = Array.map(
     scene.marks,
-    (o) => o._tag === "Text" ? 1 : o._tag === "Path" && !o.outline.closed ? 2 : body(o) ? 3 : 0
+    (o) => o._tag === "Text" ? 1 : o._tag === "Path" && isOpen(o.outline) ? 2 : body(o) ? 3 : 0
   )
   const under = shapesUnder(scene, can)
   const rough = (j: number, o: Mark, b: Box) =>
-    o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(o.outline.points), -1)
+    o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(allPoints(o.outline)), -1)
   for (const [i, m] of scene.marks.entries()) {
     if (m._tag !== "Text") continue
     const b = box(i, m)
@@ -242,7 +257,7 @@ export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem
       const o = scene.marks[j]
       if (o === undefined || !(can[j] === 1 || can[j] === 2) || !rough(j, o, b) || !overlaps(b, box(j, o))) continue
       if (o._tag === "Text") report(out, "overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
-      else if (crosses(flat(o).points, b) && over() <= j) {
+      else if (Array.some(flat(o).rings, (r) => crosses(r.points, b)) && over() <= j) {
         report(out, "overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })
       }
     }
@@ -416,7 +431,7 @@ const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Po
   ) return
   if (!text && (stroke === undefined || stroke === "none" || stroke === "canvas" || stroke === fill)) return
   if (text || filled(fill)) return { line: false, at: [center(loose(m))] }
-  const o = m._tag === "Path" ? m.outline : outline(m)
+  const o = (m._tag === "Path" ? m.outline : outline(m)).contours[0] ?? { points: [], closed: false }
   const [n, v] = [segmentsOf(o), (k: number, j: number) => o.points[6 * k + j] ?? 0]
   const mid = (k: number, d: number) => (v(k, d) + 3 * v(k, d + 2) + 3 * v(k, d + 4) + v(k, d + 6)) / 8
   const ks = Array.dedupe(Array.map([1, 3, 5], (t) => Math.floor((t * n) / 6)))

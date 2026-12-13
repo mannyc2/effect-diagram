@@ -417,7 +417,9 @@ export const clipNode = (c: Scene.ClipShape): DefNode => {
         node("ellipse", { cx: num(c.cx), cy: num(c.cy), rx: num(Math.max(0, c.rx)), ry: num(Math.max(0, c.ry)) })
       ])
     case "Outline":
-      return node("clipPath", {}, [node("path", { d: pathData(c.outline) })])
+      return node("clipPath", {}, [
+        node("path", { d: pathData(c.outline), "clip-rule": c.outline.fillRule === "evenodd" ? "evenodd" : undefined })
+      ])
     default:
       return c satisfies never
   }

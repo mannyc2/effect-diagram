@@ -158,7 +158,10 @@ agentflow-beta LR
       const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
       const xs = Array.flatMap(
         scene.marks,
-        (m) => m._tag === "Path" && m.role === "edge" ? Array.filter(m.outline.points, (_, i) => i % 2 === 0) : []
+        (m) =>
+          m._tag === "Path" && m.role === "edge"
+            ? Array.filter(m.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
+            : []
       )
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
       const drawn = Array.flatMap(

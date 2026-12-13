@@ -261,9 +261,19 @@ const paintSankey = (
     ]
     const [sy, ty, mid] = [oy + p.sourceY, oy + p.targetY, (x0 + x1) / 2]
     const points = [x0, sy - half, mid, sy - half, mid, ty - half, x1, ty - half]
-    Scene.lineTo(points, x1, ty + half)
+    D.lines(points, x1, ty + half)
     points.push(mid, ty + half, mid, sy + half, x0, sy + half)
-    const mk = Chart.path(part, "edge", { points, closed: true }, { fill: colour, opacity: 0.4 }, { part, key, row: k })
+    const mk = Chart.path(
+      part,
+      "edge",
+      Scene.cubicOutline([{ points, closed: true }]),
+      { fill: colour, opacity: 0.4 },
+      {
+        part,
+        key,
+        row: k
+      }
+    )
     marks.push({ ...mk, label: `${l.source} to ${l.target}: ${valueOf(model, l.value)}` })
   })
   Array.forEach(placed.nodes, (p, i) => {

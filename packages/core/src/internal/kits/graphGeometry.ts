@@ -3,12 +3,11 @@
  * shape holds round a text (`sizeOf`), and lines as flat chains of cubics: points along them, their tangents and
  * crossings, routes restyled, and ends drawn back.
  */
-import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
-import { type SubPath, unitPath } from "./draw.ts"
+import { lines, type SubPath, unitPath } from "./draw.ts"
 
 export type Pt = readonly [x: number, y: number]
 
@@ -178,9 +177,9 @@ export const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Arra
         : leaves || enters
         ? [leaves ? [x, y0] : [x0, y]]
         : [[x0, (y0 + y) / 2], [x, (y0 + y) / 2]]
-      for (const [mx, my] of mid) Scene.lineTo(out, mx, my)
+      for (const [mx, my] of mid) lines(out, mx, my)
     }
-    Scene.lineTo(out, x, y)
+    lines(out, x, y)
   }
   return out
 }

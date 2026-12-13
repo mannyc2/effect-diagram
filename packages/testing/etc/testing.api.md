@@ -148,6 +148,9 @@ const geometry: (scene: Scene.Scene, part: string, expect: {
 const groupsCompose: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const indexAgrees: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
 const inGamut: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
 // @public (undocumented)
@@ -271,6 +274,10 @@ const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary
 
 declare namespace SceneLaws {
     export {
+        indexAgrees,
+        traceAffine,
+        traceOnBoundary,
+        traceTotal,
         groupsCompose,
         CheckOptions,
         zoomAnchorLaw,
@@ -392,6 +399,15 @@ const TestTextMetrics: {
     readonly make: (advance?: number) => Text_2.TextMetrics["Service"];
     readonly layer: (advance?: number) => Layer.Layer<Text_2.TextMetrics>;
 };
+
+// @public
+const traceAffine: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+const traceOnBoundary: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+const traceTotal: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const typeIdGuardLaw: () => LawResult;

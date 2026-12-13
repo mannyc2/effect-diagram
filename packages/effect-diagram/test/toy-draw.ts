@@ -147,7 +147,14 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
       if (route.length < 8 || !route.every(Number.isFinite)) return lost.push(omitted(id, `edge ${key} has no route`))
       const points = globalThis.Array.from(route, (v) => v + o)
       const paint = { fill: "none", stroke: "edge", strokeWidth: stroke.edge }
-      marks.push({ _tag: "Path", id, role: "edge", part: id, outline: { points, closed: false }, paint })
+      marks.push({
+        _tag: "Path",
+        id,
+        role: "edge",
+        part: id,
+        outline: Scene.cubicOutline([{ points, closed: false }]),
+        paint
+      })
       if (box === undefined) return
       const [mx, my] = middle(route)
       const cx = (Number.isFinite(placed.labels?.[2 * i]) ? placed.labels?.[2 * i] ?? mx : mx) + o

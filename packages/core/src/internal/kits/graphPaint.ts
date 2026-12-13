@@ -332,7 +332,7 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     let y0 = by + n.head
     Array.forEach(n.rows ?? [], (sec, k) => {
       const rule = [bx, y0]
-      Scene.lineTo(rule, bx + n.w, y0)
+      D.lines(rule, bx + n.w, y0)
       marks.push(path(`${n.key}#rule${k}`, n.key, "decoration", { points: rule, closed: false }, detail))
       let ry = y0 + 4
       Array.forEach(sec, (row, j) => {

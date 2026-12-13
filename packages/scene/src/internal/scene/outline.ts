@@ -55,15 +55,55 @@ export const line = (out: Array<number>, x: number, y: number): void => {
   out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
 }
 
-/** An open outline through points, each two joined by a straight segment (a cubic, its handles at the thirds). */
-export const polyline = (points: ReadonlyArray<Point>): Outline => {
+/** An outline of the contours given, their insides by `fillRule` ("nonzero" unless given). */
+export const cubicOutline = (
+  contours: ReadonlyArray<Scene.Contour>,
+  fillRule: "nonzero" | "evenodd" = "nonzero"
+): Outline => ({ contours, fillRule })
+
+/** An outline of one contour. */
+export const one = (points: ReadonlyArray<number>, closed: boolean): Outline => ({
+  contours: [{ points, closed }],
+  fillRule: "nonzero"
+})
+
+/**
+ * An outline through points, each two joined by a straight segment; closed when asked, its last point joined back to
+ * its first as every closed contour is (no segment is added for it).
+ */
+export const polyline = (
+  points: ReadonlyArray<Point>,
+  options?: { readonly closed?: boolean | undefined }
+): Outline => {
   const out: Array<number> = []
   for (const p of points) {
     if (out.length === 0) out.push(p.x, p.y)
     else line(out, p.x, p.y)
   }
-  return { points: out, closed: false }
+  return one(out, options?.closed ?? false)
 }
+
+/** Whether an outline only draws lines: no contour closes. A line's hit and lint go by its stroke, not its inside. */
+export const isOpen = (o: Outline): boolean => Array.every(o.contours, (c) => !c.closed)
+
+/** Every contour's points, one after the other: for the box around an outline's control points. */
+export const allPoints = (o: Outline): ReadonlyArray<number> =>
+  o.contours.length === 1 ? (o.contours[0]?.points ?? []) : Array.flatMap(o.contours, (c) => c.points)
+
+/** The outline with each contour's points mapped in pairs. */
+export const mapPoints = (o: Outline, f: (x: number, y: number) => Point): Outline => ({
+  ...o,
+  contours: Array.map(o.contours, (c) => ({
+    ...c,
+    points: Array.flatMap(c.points, (v, i) => (i % 2 === 1 ? [] : pair(f(v, c.points[i + 1] ?? 0))))
+  }))
+})
+
+/** The outline with every contour closed: a clip's shape. */
+export const closedAll = (o: Outline): Outline => ({
+  ...o,
+  contours: Array.map(o.contours, (c) => (c.closed ? c : { ...c, closed: true }))
+})
 
 /** A box's outline, clockwise from the top left, its corners rounded as quarter ellipses. */
 const rectOutline = (x: number, y: number, w: number, h: number, radius: number): Array<number> => {
@@ -105,7 +145,7 @@ const split = (c: ReadonlyArray<number>, t: number): readonly [Array<number>, Ar
 }
 
 /** A point and the derivative on segment `seg` of flat cubic points at `t`. */
-const cubic = (p: ReadonlyArray<number>, seg: number, t: number) => {
+export const cubic = (p: ReadonlyArray<number>, seg: number, t: number) => {
   const v = (k: number) => p[seg * 6 + k] ?? 0
   const u = 1 - t
   const at = (k: number) =>
@@ -114,7 +154,7 @@ const cubic = (p: ReadonlyArray<number>, seg: number, t: number) => {
     3 * u * u * (v(k + 2) - v(k)) + 6 * u * t * (v(k + 4) - v(k + 2)) + 3 * t * t * (v(k + 6) - v(k + 4))
   return { x: at(0), y: at(1), dx: d(0), dy: d(1) }
 }
-export const segmentsOf = (o: Outline) => Math.max(0, Math.floor((o.points.length - 2) / 6))
+export const segmentsOf = (c: Scene.Contour) => Math.max(0, Math.floor((c.points.length - 2) / 6))
 
 /** The box of a mark drawn as one: a rectangle, an image, a text or an icon. */
 const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box =>
@@ -136,25 +176,12 @@ export const clipOutline = (c: Scene.ClipShape): Outline =>
   c._tag === "Outline"
     ? c.outline
     : c._tag === "Rect"
-    ? { points: rectOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), closed: true }
-    : { points: ellipseOutline(c.cx, c.cy, Math.max(0, c.rx), Math.max(0, c.ry)), closed: true }
+    ? one(rectOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), true)
+    : one(ellipseOutline(c.cx, c.cy, Math.max(0, c.rx), Math.max(0, c.ry)), true)
 
-/** Any mark as an outline with `segments` cubic segments, for morphing; rectangles keep their round corners. */
-export const outline = (mark: Mark, segments?: number): Outline => {
-  let points: Array<number> = []
-  let closed = true
-  if (mark._tag === "Path") [points, closed] = [[...mark.outline.points], mark.outline.closed]
-  else if (mark._tag === "Ellipse") points = ellipseOutline(mark.cx, mark.cy, mark.rx, mark.ry)
-  else {
-    const b = square(mark)
-    points = rectOutline(
-      b.x,
-      b.y,
-      b.width,
-      b.height,
-      mark._tag === "Rect" || mark._tag === "Image" ? mark.radius ?? 0 : 0
-    )
-  }
+/** Flat cubic points cut at their longest segments' middles until there are `segments` segments. */
+const finer = (source: ReadonlyArray<number>, segments: number | undefined): Array<number> => {
+  const points = [...source]
   while (
     segments !== undefined && globalThis.Number.isFinite(segments) && points.length >= 8 &&
     (points.length - 2) / 6 < segments
@@ -167,18 +194,39 @@ export const outline = (mark: Mark, segments?: number): Outline => {
     const [left, right] = split(points.slice(at, at + 8), 0.5)
     points.splice(at, 8, ...left, ...right.slice(2))
   }
-  return { points, closed }
+  return points
 }
 
-/** An outline as a polyline, each cubic cut into chords by Wang's bound within half a pixel. */
-export const flatten = (o: Outline, t?: Matrix, fine?: (cubic: ReadonlyArray<number>) => boolean): Array<number> => {
-  const p = o.points
+/**
+ * Any mark as an outline, each contour cut to at least `segments` cubic segments, for morphing; rectangles keep their
+ * round corners.
+ */
+export const outline = (mark: Mark, segments?: number): Outline => {
+  if (mark._tag === "Path") {
+    return {
+      ...mark.outline,
+      contours: Array.map(mark.outline.contours, (c) => ({ points: finer(c.points, segments), closed: c.closed }))
+    }
+  }
+  if (mark._tag === "Ellipse") return one(finer(ellipseOutline(mark.cx, mark.cy, mark.rx, mark.ry), segments), true)
+  const b = square(mark)
+  const r = mark._tag === "Rect" || mark._tag === "Image" ? mark.radius ?? 0 : 0
+  return one(finer(rectOutline(b.x, b.y, b.width, b.height, r), segments), true)
+}
+
+/** A contour as a polyline, each cubic cut into chords by Wang's bound within half a pixel. */
+const flattenContour = (
+  c: Scene.Contour,
+  t: Matrix | undefined,
+  fine: ((cubic: ReadonlyArray<number>) => boolean) | undefined
+): Array<number> => {
+  const p = c.points
   const v = (i: number) => p[i] ?? 0
   const out: Array<number> = []
   const push = (x: number, y: number) => (t === undefined ? out.push(x, y) : out.push(...pair(apply(t, x, y))))
   const scale = t === undefined ? 1 : Math.max(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]))
   if (p.length >= 2) push(v(0), v(1))
-  for (let seg = 0; seg < segmentsOf(o); seg++) {
+  for (let seg = 0; seg < segmentsOf(c); seg++) {
     const i = seg * 6
     const m = fine?.(p.slice(i, i + 8)) === false
       ? 0
@@ -200,18 +248,42 @@ export const flatten = (o: Outline, t?: Matrix, fine?: (cubic: ReadonlyArray<num
   return out
 }
 
-export interface Flat {
+/** A contour flattened: its polyline, and whether it closes back to its start. */
+export interface Ring {
   readonly points: ReadonlyArray<number>
+  readonly closed: boolean
+}
+
+/** An outline as polylines, a ring per contour, through a map when given. */
+export const flatten = (
+  o: Outline,
+  t?: Matrix,
+  fine?: (cubic: ReadonlyArray<number>) => boolean
+): Array<Ring> => Array.map(o.contours, (c) => ({ points: flattenContour(c, t, fine), closed: c.closed }))
+
+/** Every ring's points, one after the other: for the box around them. */
+export const ringPoints = (rings: ReadonlyArray<Ring>): ReadonlyArray<number> =>
+  rings.length === 1 ? (rings[0]?.points ?? []) : Array.flatMap(rings, (r) => r.points)
+
+/** An outline flattened where it is drawn: its rings, its fill rule, whether any ring closes, and its box. */
+export interface Flat {
+  readonly rings: ReadonlyArray<Ring>
+  readonly fillRule: "nonzero" | "evenodd"
   readonly closed: boolean
   readonly box: Box
 }
 const flats = /*#__PURE__*/ new WeakMap<Mark, Flat>()
 const clipFlats = /*#__PURE__*/ new WeakMap<Mark, Flat>()
 
-/** An outline as a polyline through a map, with its box. */
+/** An outline as polylines through a map, with its box. */
 export const flatOf = (o: Outline, t: Matrix | undefined): Flat => {
-  const points = flatten(o, t)
-  return { points, closed: o.closed, box: boxOf(points) }
+  const rings = flatten(o, t)
+  return {
+    rings,
+    fillRule: o.fillRule,
+    closed: Array.some(rings, (r) => r.closed),
+    box: boxOf(ringPoints(rings))
+  }
 }
 
 export const flat = (mark: Mark): Flat => {
@@ -227,7 +299,7 @@ export const clipFlat = (m: Mark): Flat | undefined => {
   if (m.clip === undefined) return undefined
   const known = clipFlats.get(m)
   if (known !== undefined) return known
-  const out = flatOf({ ...clipOutline(m.clip), closed: true }, m.transform)
+  const out = flatOf(closedAll(clipOutline(m.clip)), m.transform)
   clipFlats.set(m, out)
   return out
 }
@@ -261,13 +333,28 @@ const segment = (px: number, py: number, ax: number, ay: number, bx: number, by:
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 }
 
-export const inside = (p: ReadonlyArray<number>, x: number, y: number): boolean => {
-  let odd = false
-  for (let i = 0, j = p.length - 2; i + 1 < p.length; j = i, i += 2) {
-    const [xi, yi, xj, yj] = [p[i] ?? 0, p[i + 1] ?? 0, p[j] ?? 0, p[j + 1] ?? 0]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) odd = !odd
+/**
+ * Whether a point is inside the closed rings, by the fill rule: a winding number that is not 0 for "nonzero", an odd
+ * count of crossings for "evenodd". An open ring holds nothing. For one ring that does not cross itself the two agree.
+ */
+export const inside = (
+  rings: ReadonlyArray<Ring>,
+  fillRule: "nonzero" | "evenodd",
+  x: number,
+  y: number
+): boolean => {
+  let [odd, wind] = [false, 0]
+  for (const { closed, points: p } of rings) {
+    if (!closed) continue
+    for (let i = 0, j = p.length - 2; i + 1 < p.length; j = i, i += 2) {
+      const [xi, yi, xj, yj] = [p[i] ?? 0, p[i + 1] ?? 0, p[j] ?? 0, p[j + 1] ?? 0]
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+        odd = !odd
+        wind += yi > yj ? 1 : -1
+      }
+    }
   }
-  return odd
+  return fillRule === "evenodd" ? odd : wind !== 0
 }
 
 /**
@@ -280,22 +367,25 @@ export const distance = (mark: Mark, at: Point, edge = false): number => {
   return clip === undefined ? own : Math.max(own, flatDistance(clip, at, false))
 }
 
-/** The distance from a point to a polyline; 0 inside a closed one, unless `edge` asks for its edge's. */
-export const flatDistance = ({ closed, points: p }: Flat, at: Point, edge: boolean): number => {
-  if (!edge && closed && inside(p, at.x, at.y)) return 0
-  let d = p.length >= 2 ? Math.hypot(at.x - (p[0] ?? 0), at.y - (p[1] ?? 0)) : Infinity
-  for (let i = 0; i + 3 < p.length; i += 2) {
-    d = Math.min(d, segment(at.x, at.y, p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? 0, p[i + 3] ?? 0))
-  }
-  if (closed && p.length >= 4) {
-    d = Math.min(d, segment(at.x, at.y, p[p.length - 2] ?? 0, p[p.length - 1] ?? 0, p[0] ?? 0, p[1] ?? 0))
+/** The distance from a point to polylines; 0 inside closed ones, unless `edge` asks for their edges'. */
+export const flatDistance = (f: Flat, at: Point, edge: boolean): number => {
+  if (!edge && f.closed && inside(f.rings, f.fillRule, at.x, at.y)) return 0
+  let d = Infinity
+  for (const { closed, points: p } of f.rings) {
+    if (p.length >= 2) d = Math.min(d, Math.hypot(at.x - (p[0] ?? 0), at.y - (p[1] ?? 0)))
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      d = Math.min(d, segment(at.x, at.y, p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? 0, p[i + 3] ?? 0))
+    }
+    if (closed && p.length >= 4) {
+      d = Math.min(d, segment(at.x, at.y, p[p.length - 2] ?? 0, p[p.length - 1] ?? 0, p[0] ?? 0, p[1] ?? 0))
+    }
   }
   return d
 }
 
 /** Where a line attaches to a mark, on a side or toward a point: the outline's nearest crossing of the ray. */
 export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point => {
-  const { closed, points: own, box: b } = flat(mark)
+  const { box: b, rings } = flat(mark)
   const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2]
   const sides = {
     top: { x: cx, y: b.y },
@@ -312,29 +402,35 @@ export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | 
     const [t, s] = [(ax * ey - ay * ex) / den, (ax * dy - ay * dx) / den]
     if (den !== 0 && t > 0 && s >= 0 && s <= 1) best = Math.min(best, t)
   }
-  for (let i = 0; i + 3 < own.length; i += 2) ray(own[i] ?? 0, own[i + 1] ?? 0, own[i + 2] ?? 0, own[i + 3] ?? 0)
-  if (closed && own.length >= 4) ray(own[own.length - 2] ?? 0, own[own.length - 1] ?? 0, own[0] ?? 0, own[1] ?? 0)
+  for (const { closed, points: own } of rings) {
+    for (let i = 0; i + 3 < own.length; i += 2) ray(own[i] ?? 0, own[i + 1] ?? 0, own[i + 2] ?? 0, own[i + 3] ?? 0)
+    if (closed && own.length >= 4) ray(own[own.length - 2] ?? 0, own[own.length - 1] ?? 0, own[0] ?? 0, own[1] ?? 0)
+  }
   return best === Infinity ? { x: cx, y: cy } : { x: cx + dx * best, y: cy + dy * best }
 }
 
-const closedPoints = (o: Outline): ReadonlyArray<number> => {
-  const end = segmentsOf(o) * 6
-  if (!o.closed || end === 0 || (o.points[end] === o.points[0] && o.points[end + 1] === o.points[1])) return o.points
-  const out = o.points.slice(0, end + 2)
-  line(out, o.points[0] ?? 0, o.points[1] ?? 0)
+/** A contour's points, a straight segment back to its start added when it closes away from it. */
+export const closedPoints = (c: Scene.Contour): ReadonlyArray<number> => {
+  const end = segmentsOf(c) * 6
+  if (!c.closed || end === 0 || (c.points[end] === c.points[0] && c.points[end + 1] === c.points[1])) return c.points
+  const out = c.points.slice(0, end + 2)
+  line(out, c.points[0] ?? 0, c.points[1] ?? 0)
   return out
 }
 
 const SAMPLES = 16
-const tables = /*#__PURE__*/ new WeakMap<
-  Outline,
-  { readonly pts: ReadonlyArray<number>; readonly at: Array<number>; readonly len: Array<number> }
->()
+/** A contour's arc-length table: its points, and the length reached at each sample along its segments. */
+interface Table {
+  readonly pts: ReadonlyArray<number>
+  readonly at: Array<number>
+  readonly len: Array<number>
+}
+const tables = /*#__PURE__*/ new WeakMap<Scene.Contour, Table>()
 
-const table = (o: Outline) => {
-  const known = tables.get(o)
+const table = (c: Scene.Contour): Table => {
+  const known = tables.get(c)
   if (known !== undefined) return known
-  const pts = closedPoints(o)
+  const pts = closedPoints(c)
   const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
   const out = { pts, at: [0], len: [0] }
   let [total, prev] = [0, cubic(pts, 0, 0)]
@@ -347,14 +443,17 @@ const table = (o: Outline) => {
       out.len.push(total)
     }
   }
-  tables.set(o, out)
+  tables.set(c, out)
   return out
 }
 
-export const length = (o: Outline): number => table(o).len.at(-1) ?? 0
+const contourLength = (c: Scene.Contour): number => table(c).len.at(-1) ?? 0
 
-const locate = (o: Outline, d: number): number => {
-  const { at, len } = table(o)
+/** An outline's arc length: its contours' lengths added. */
+export const length = (o: Outline): number => Number.sumAll(Array.map(o.contours, contourLength))
+
+const locate = (c: Scene.Contour, d: number): number => {
+  const { at, len } = table(c)
   let [lo, hi] = [0, len.length - 1]
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1
@@ -364,28 +463,55 @@ const locate = (o: Outline, d: number): number => {
   return a0 + (a1 - a0) * (l1 > l0 ? clamp01((d - l0) / (l1 - l0)) : 0)
 }
 
-/** A point along an outline by arc length, with the unit tangent and its angle in degrees. */
-export const pointAt = (o: Outline, where: { readonly distance: number } | { readonly share: number }) => {
-  const { pts } = table(o)
+/** A point along an outline's arc. */
+export interface Along {
+  readonly point: Point
+  readonly tangent: Point
+  readonly angle: number
+}
+
+/** The point `d` along one contour, with its unit tangent and the tangent's angle in degrees. */
+const pointOn = (c: Scene.Contour, d: number): Along => {
+  const { pts } = table(c)
   const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
-  const total = length(o)
+  const u = locate(c, d)
   // pattern-exception: PAT-04 — for every point a mark is sent to, each frame it moves (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
-  /* oxlint-disable effecttsgo/prefer-effect-number */
-  const u = locate(o, "share" in where ? clamp01(where.share) * total : Math.min(total, Math.max(0, where.distance)))
+  // oxlint-disable-next-line effecttsgo/prefer-effect-number
   const seg = Math.max(0, Math.min(segs - 1, Math.floor(u)))
-  /* oxlint-enable effecttsgo/prefer-effect-number */
   const q = segs === 0 ? { x: pts[0] ?? 0, y: pts[1] ?? 0, dx: 1, dy: 0 } : cubic(pts, seg, Math.min(1, u - seg))
   const n = Math.hypot(q.dx, q.dy)
   const tangent = n === 0 ? { x: 1, y: 0 } : { x: q.dx / n, y: q.dy / n }
   return { point: { x: q.x, y: q.y }, tangent, angle: (Math.atan2(tangent.y, tangent.x) * 180) / Math.PI }
 }
 
-/** The stretch of an outline between two shares of its length. */
-export const trim = (o: Outline, from: number, to: number): Outline => {
-  const { pts } = table(o)
-  if (pts.length < 2) return { points: [], closed: false }
-  const [lo, hi, total] = [Math.min(from, to), Math.max(from, to), length(o)]
-  const [a, b] = [locate(o, clamp01(lo) * total), locate(o, clamp01(hi) * total)]
+/** The contours that draw something: those with a point. */
+const drawn = (o: Outline): ReadonlyArray<Scene.Contour> => Array.filter(o.contours, (c) => c.points.length >= 2)
+
+/**
+ * A point along an outline by arc length, with the unit tangent and its angle in degrees. The contours are walked one
+ * after the other, as they are listed.
+ */
+export const pointAt = (o: Outline, where: { readonly distance: number } | { readonly share: number }): Along => {
+  const total = length(o)
+  // pattern-exception: PAT-04 — for every point a mark is sent to, each frame it moves (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-number
+  const d = "share" in where ? clamp01(where.share) * total : Math.min(total, Math.max(0, where.distance))
+  const cs = drawn(o)
+  let start = 0
+  for (let i = 0; i < cs.length; i++) {
+    const c = cs[i]
+    if (c === undefined) continue
+    const len = contourLength(c)
+    if (d <= start + len || i === cs.length - 1) return pointOn(c, d - start)
+    start += len
+  }
+  return { point: { x: 0, y: 0 }, tangent: { x: 1, y: 0 }, angle: 0 }
+}
+
+/** The stretch of one contour between two arc lengths along it. */
+const trimContour = (c: Scene.Contour, d0: number, d1: number): Array<number> => {
+  const { pts } = table(c)
+  const [a, b] = [locate(c, d0), locate(c, d1)]
   const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
   const out: Array<number> = []
   for (let seg = Math.floor(a); seg < Math.min(Math.ceil(b), segs); seg++) {
@@ -394,9 +520,33 @@ export const trim = (o: Outline, from: number, to: number): Outline => {
     const [, part] = split(head, Option.getOrElse(Number.divide(t0, t1), () => 0))
     out.push(...(out.length === 0 ? part : part.slice(2)))
   }
-  if (out.length > 0) return { points: out, closed: o.closed && lo <= 0 && hi >= 1 }
+  return out
+}
+
+/**
+ * The stretch of an outline between two shares of its length, a contour per piece; a contour wholly inside the stretch
+ * stays closed if it was.
+ */
+export const trim = (o: Outline, from: number, to: number): Outline => {
+  const cs = drawn(o)
+  if (cs.length === 0) return { contours: [{ points: [], closed: false }], fillRule: o.fillRule }
+  const [lo, hi, total] = [Math.min(from, to), Math.max(from, to), length(o)]
+  const [d0, d1] = [clamp01(lo) * total, clamp01(hi) * total]
+  const out: Array<Scene.Contour> = []
+  let start = 0
+  for (const c of cs) {
+    const len = contourLength(c)
+    const end = start + len
+    if (end >= d0 && start <= d1) {
+      const points = trimContour(c, Math.max(0, d0 - start), Math.min(len, d1 - start))
+      const whole = d0 <= start && (start > 0 || lo <= 0) && d1 >= end && (end < total || hi >= 1)
+      if (points.length > 0) out.push({ points, closed: c.closed && whole })
+    }
+    start = end
+  }
+  if (out.length > 0) return { contours: out, fillRule: o.fillRule }
   const { point } = pointAt(o, { share: clamp01(from) })
-  return { points: [point.x, point.y], closed: false }
+  return { contours: [{ points: [point.x, point.y], closed: false }], fillRule: o.fillRule }
 }
 
 const placed = (p: Scene.Placement): Matrix => {
@@ -414,12 +564,8 @@ export function toSpace(placement: Scene.Placement, point: Point): Point
 export function toSpace(placement: Scene.Placement, outline: Outline): Outline
 export function toSpace(placement: Scene.Placement, value: Point | Outline): Point | Outline {
   const m = placed(placement)
-  if (!("points" in value)) return apply(m, value.x, value.y)
-  const p = value.points
-  return {
-    points: Array.flatMap(p, (v, i) => (i % 2 === 1 ? [] : pair(apply(m, v, p[i + 1] ?? 0)))),
-    closed: value.closed
-  }
+  if (!("contours" in value)) return apply(m, value.x, value.y)
+  return mapPoints(value, (x, y) => apply(m, x, y))
 }
 
 export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
@@ -436,7 +582,13 @@ export const move = (m: Mark, dx: number, dy: number): Mark => {
   if (m._tag === "Path") {
     return {
       ...m,
-      outline: { ...m.outline, points: Array.map(m.outline.points, (v, i) => v + (i % 2 === 0 ? dx : dy)) }
+      outline: {
+        ...m.outline,
+        contours: Array.map(m.outline.contours, (c) => ({
+          ...c,
+          points: Array.map(c.points, (v, i) => v + (i % 2 === 0 ? dx : dy))
+        }))
+      }
     }
   }
   return { ...(m satisfies Scene.Rect | Scene.Image | Scene.Text | Scene.Icon), x: m.x + dx, y: m.y + dy }

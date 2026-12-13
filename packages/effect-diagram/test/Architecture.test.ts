@@ -198,7 +198,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       const dot = centre(four, "junctions/junctionCenter")
       const ends = Array.map(["edges/left_disk->junctionCenter", "edges/junctionCenter->junctionRight"], (id) => {
         const m = Option.getOrUndefined(Array.findFirst(four.marks, (k) => k.id === id))
-        const p = m?._tag === "Path" ? m.outline.points : []
+        const p = m?._tag === "Path" ? m.outline.contours[0]?.points ?? [] : []
         return String.endsWith(id, "junctionCenter") ? [p.at(-2), p.at(-1)] : [p[0], p[1]]
       })
       expect(Array.map(ends, ([x, y]) => [Math.abs((x ?? 0) - dot[0]) <= 6, Math.abs((y ?? 0) - dot[1]) < 0.5]))
@@ -235,7 +235,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
         // Into the right side of the part beside Motion, from the gap between them.
         const line = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === "edges/view->diagram"))
         const [motion, diagram] = Array.map(["services/motion", "services/diagram"], (id) => centre(scene, id))
-        const q = line?._tag === "Path" ? line.outline.points : []
+        const q = line?._tag === "Path" ? line.outline.contours[0]?.points ?? [] : []
         expect(motion?.[0]).toBeGreaterThan(diagram?.[0] ?? NaN)
         expect(q.at(-2)).toBeLessThan(motion?.[0] ?? NaN)
       }

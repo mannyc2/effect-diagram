@@ -8,7 +8,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Look from "../look/lookTypes.ts"
-import { line } from "../scene/outline.ts"
+import { line, one } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 
 interface Sub {
@@ -71,7 +71,8 @@ export const marked = (
   stroke: { readonly color: string; readonly width: number },
   base: Omit<Scene.Path, "_tag" | "id" | "outline" | "paint">
 ): { readonly outline: Scene.Outline; readonly marks: ReadonlyArray<Scene.Mark> } => {
-  const points = [...outline.points]
+  const first = outline.contours[0]
+  const points = [...(first?.points ?? [])]
   const marks: Array<Scene.Mark> = []
   const add = (end: boolean, name: string | undefined) => {
     if (name === undefined || name === "none" || points.length < 4) return
@@ -95,7 +96,7 @@ export const marked = (
         ...base,
         _tag: "Path",
         id: `${id}.${end ? "head" : "tail"}${j}`,
-        outline: { points: pts, closed: sub.closed },
+        outline: one(pts, sub.closed),
         paint
       })
     })
@@ -111,5 +112,11 @@ export const marked = (
   }
   add(true, ends.head)
   add(false, ends.tail)
-  return { outline: { points, closed: outline.closed }, marks }
+  return {
+    outline: {
+      contours: [{ points, closed: first?.closed ?? false }, ...Array.drop(outline.contours, 1)],
+      fillRule: outline.fillRule
+    },
+    marks
+  }
 }

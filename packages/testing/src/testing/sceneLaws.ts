@@ -1,6 +1,9 @@
 /**
  * The scene laws: a type's drawings keep to the scene's own algebra. Groups compose (`groupsCompose`): a drawing put
  * in one more group is moved, scaled and faded by it, as `Scene.parts` and `Scene.effectiveOpacity` report it.
+ * The geometry laws (`./traceLaws.ts`) hold for any scene: a trace stops on the outline, farthest along
+ * (`traceOnBoundary`), moves with the mark's map (`traceAffine`) and is never a point that is not a number
+ * (`traceTotal`); the R-tree agrees with a brute force (`indexAgrees`).
  *
  * The plain laws of Layer 0 (spec 02 §4): zoom keeps the point under the pointer (`zoomAnchorLaw`) and unproject
  * undoes project (`projectUnprojectRoundTripLaw`); blends move as little as their weights (`mixContinuous`), two
@@ -28,6 +31,8 @@ import * as String from "effect/String"
 import { broken, check, overModelsWith } from "../internal/testing/run.ts"
 import type { LawResult } from "./law.ts"
 import type { LawOptions } from "./models.ts"
+
+export { indexAgrees, traceAffine, traceOnBoundary, traceTotal } from "./traceLaws.ts"
 
 const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
 

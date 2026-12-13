@@ -7,7 +7,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type * as Look from "../look/lookTypes.ts"
-import { boxOf, flatten, polyline } from "../scene/outline.ts"
+import { boxOf, flatten, polyline, ringPoints } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { fit, type Laid, laid, type Leaf } from "./laid.ts"
 import type * as N from "./node.ts"
@@ -91,14 +91,17 @@ export const ellipse = (node: N.CircleNode | N.EllipseNode, c: BoxConstraints, w
 const normalized = (
   outline: Scene.Outline
 ): { readonly outline: Scene.Outline; readonly box: Scene.Box; readonly flat: ReadonlyArray<number> } => {
-  const flat = flatten(outline)
-  const box = boxOf(flat)
+  const rings = flatten(outline)
+  const box = boxOf(ringPoints(rings))
   const [dx, dy] = [globalThis.Number.isFinite(box.x) ? -box.x : 0, globalThis.Number.isFinite(box.y) ? -box.y : 0]
   const shift = (v: number, i: number) => v + (i % 2 === 0 ? dx : dy)
   return {
-    outline: { points: Array.map(outline.points, shift), closed: outline.closed },
+    outline: {
+      contours: Array.map(outline.contours, (c) => ({ points: Array.map(c.points, shift), closed: c.closed })),
+      fillRule: outline.fillRule
+    },
     box: globalThis.Number.isFinite(box.width) ? box : { x: 0, y: 0, width: 0, height: 0 },
-    flat: Array.map(flat, shift)
+    flat: Array.map(rings[0]?.points ?? [], shift)
   }
 }
 
@@ -113,7 +116,7 @@ export const path = (
     ? node.outline
     : node._tag === "Line"
     ? polyline([node.from, node.to])
-    : { ...polyline(node.points), closed: true }
+    : polyline(node.points, { closed: true })
   const n = normalized(outline)
   const lineLike = node._tag === "Line"
   const paint = lineLike
@@ -133,7 +136,11 @@ export const path = (
     role: role(node.options, lineLike ? "edge" : "node"),
     label: node.options.ariaLabel
   }
-  return leafOf(node, who, w, h, leaf, { _tag: "Poly", points: n.flat, closed: outline.closed })
+  return leafOf(node, who, w, h, leaf, {
+    _tag: "Poly",
+    points: n.flat,
+    closed: outline.contours[0]?.closed ?? false
+  })
 }
 
 /** Text measured at the look's type scale, wrapped at the widest it may be. */

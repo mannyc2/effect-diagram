@@ -1,0 +1,39 @@
+/**
+ * Scene, used badly (curation sheet 01 §4): a found mark is an `Option`, not a mark (V6), and the v1 names that were
+ * deleted or renamed (`mixMatrix`, `lineTo`, `frame`, `schema`) are gone, not aliased (V10). Each `@ts-expect-error`
+ * fails the types gate if the line it covers compiles.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Scene from "effect-diagram/Scene"
+import * as Option from "effect/Option"
+
+describe("Scene", () => {
+  it("returns a found mark as an Option (V6)", () => {
+    const scene = Scene.overlay(Scene.empty(10, 10), [{
+      _tag: "Rect",
+      id: "a",
+      role: "node",
+      x: 0,
+      y: 0,
+      width: 4,
+      height: 4
+    }])
+    // @ts-expect-error an Option<Mark> is not a Mark
+    const id: string = Scene.find(scene, "a").id
+    expect(id).toBeUndefined()
+    expect(Option.map(Scene.find(scene, "a"), (m) => m.id)).toEqual(Option.some("a"))
+  })
+
+  it("has no v1 names left (V10)", () => {
+    // @ts-expect-error mixMatrix is motion's, not the scene's
+    expect(Scene.mixMatrix).toBeUndefined()
+    // @ts-expect-error lineTo is deleted: outlines are built with `polyline` or `cubicOutline`
+    expect(Scene.lineTo).toBeUndefined()
+    // @ts-expect-error frame is `boundsOf`
+    expect(Scene.frame).toBeUndefined()
+    // @ts-expect-error schema is `Schema`
+    expect(Scene.schema).toBeUndefined()
+    expect(Scene.boundsOf).toBeTypeOf("function")
+    expect(Scene.Schema).toBeDefined()
+  })
+})

@@ -49,20 +49,26 @@ export const LOOKS: { readonly house: Tones } = {
   }
 }
 
+/** Appends a straight segment to flat cubic points, as the cubic it is: its handles at the thirds. */
+const lineTo = (out: Array<number>, x: number, y: number): void => {
+  const [px, py] = [out[out.length - 2] ?? x, out[out.length - 1] ?? y]
+  out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
+}
+
 /** A path's runs as outlines: each move starts one, a line is a straight cubic, a close closes it. */
 export const outlines = (segments: Shapes.Segments): ReadonlyArray<Scene.Outline> => {
   const out: Array<Scene.Outline> = []
   let points: Array<number> = []
   let closed = false
   const end = () => {
-    if (points.length > 0) out.push({ points, closed })
+    if (points.length > 0) out.push(Scene.cubicOutline([{ points, closed }]))
   }
   for (const segment of segments) {
     if (segment[0] === "M") {
       end()
       points = [segment[1], segment[2]]
       closed = false
-    } else if (segment[0] === "L") Scene.lineTo(points, segment[1], segment[2])
+    } else if (segment[0] === "L") lineTo(points, segment[1], segment[2])
     else if (segment[0] === "C") points.push(segment[1], segment[2], segment[3], segment[4], segment[5], segment[6])
     else closed = true
   }

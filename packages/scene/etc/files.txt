@@ -52,6 +52,10 @@ dist/internal/scene/sceneTypes.d.ts
 dist/internal/scene/sceneTypes.js
 dist/internal/scene/space.d.ts
 dist/internal/scene/space.js
+dist/internal/scene/spatial.d.ts
+dist/internal/scene/spatial.js
+dist/internal/scene/trace.d.ts
+dist/internal/scene/trace.js
 dist/internal/visual/anchors.d.ts
 dist/internal/visual/anchors.js
 dist/internal/visual/arrange.d.ts

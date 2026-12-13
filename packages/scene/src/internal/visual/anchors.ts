@@ -44,7 +44,7 @@ const markOf = (t: Target): Scene.Mark => {
         Math.floor(p.length / 2),
         (i) => ({ x: x + (p[2 * i] ?? 0), y: y + (p[2 * i + 1] ?? 0) })
       )
-      return { _tag: "Path", id: "", role: "node", outline: { ...polyline(points), closed: t.shape.closed } }
+      return { _tag: "Path", id: "", role: "node", outline: polyline(points, { closed: t.shape.closed }) }
     }
     case "Rect":
       return { _tag: "Rect", id: "", role: "node", x, y, width, height, radius: t.shape.radius }

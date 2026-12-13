@@ -37,7 +37,12 @@ export const snapshot = (scene: Scene.Scene): string => {
       return [at([m.x, m.y, m.width, m.height]), r > 0 && `r${at([r])}`]
     }
     if (m._tag === "Ellipse") return [at([m.cx, m.cy, m.rx, m.ry])]
-    if (m._tag === "Path") return [at(m.outline.points), m.outline.closed && "z"]
+    if (m._tag === "Path") {
+      return [
+        ...Array.flatMap(m.outline.contours, (c) => [at(c.points), c.closed && "z"]),
+        m.outline.fillRule === "evenodd" && "evenodd"
+      ]
+    }
     if (m._tag === "Icon") return [at([m.x, m.y, m.size]), m.name]
     if (m._tag === "Image") {
       const r = Math.min(m.radius ?? 0, m.width / 2, m.height / 2)
@@ -64,7 +69,9 @@ export const snapshot = (scene: Scene.Scene): string => {
       ? `clip=rect ${at([c.x, c.y, c.width, c.height])}${(c.radius ?? 0) > 0 ? ` r${at([c.radius ?? 0])}` : ""}`
       : c._tag === "Ellipse"
       ? `clip=ellipse ${at([c.cx, c.cy, c.rx, c.ry])}`
-      : `clip=outline ${at(c.outline.points)}${c.outline.closed ? " z" : ""}`
+      : `clip=outline ${
+        Array.join(Array.map(c.outline.contours, (k) => `${at(k.points)}${k.closed ? " z" : ""}`), " ")
+      }${c.outline.fillRule === "evenodd" ? " evenodd" : ""}`
   /** A mark's or a group's clip, effects and blend. */
   const styled = (
     clip: Scene.ClipShape | undefined,

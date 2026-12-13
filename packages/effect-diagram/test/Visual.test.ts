@@ -167,7 +167,7 @@ describe("Visual", () => {
         Visual.withOverlay([Visual.connect(a.right, b.left, { route: "straight", arrow: "none", id: "e" })])
       )
       const prepared = yield* Visual.prepare(v)
-      const end = (m: Scene.Mark) => (m._tag === "Path" ? Array.takeRight(m.outline.points, 2) : [])
+      const end = (m: Scene.Mark) => (m._tag === "Path" ? Array.takeRight(m.outline.contours[0]?.points ?? [], 2) : [])
       expect(end(mark(prepared.scene, "e"))).toEqual([100, 20])
       expect(end(mark(Visual.evaluate(prepared, { poses: new Map([["b", { y: 30 }]]) }), "e"))).toEqual([100, 50])
     }).pipe(Effect.provide(Testing.fixedText())))

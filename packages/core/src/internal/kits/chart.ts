@@ -150,7 +150,8 @@ export const arc = (out: Array<number>, cx: number, cy: number, r: number, a0: n
 
 /** An outline as a mark. */
 export const path = (id: string, role: Scene.Role, o: Scene.Outline, paint: Scene.Paint, t?: Tags): Scene.Path => ({
-  ...D.path(id, role, undefined, o.points, paint, o.closed),
+  ...D.path(id, role, undefined, [], paint),
+  outline: o,
   ...tags(t)
 })
 
@@ -162,7 +163,7 @@ export const rect = (id: string, role: Scene.Role, b: Rect, paint: Scene.Paint, 
 
 /** A polyline as an open outline of straight cubics. */
 export const line = (id: string, role: Scene.Role, xy: ReadonlyArray<number>, paint: Scene.Paint, t?: Tags) =>
-  path(id, role, { points: D.poly(xy), closed: false }, paint, t)
+  path(id, role, Scene.cubicOutline([{ points: D.poly(xy), closed: false }]), paint, t)
 
 /** A circle mark, with optional tags and accessible `label`. */
 export const circle = (

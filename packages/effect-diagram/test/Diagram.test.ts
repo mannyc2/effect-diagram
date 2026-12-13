@@ -234,7 +234,7 @@ describe("Diagram.draw and the budget", () => {
     }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 
-const isScene = Schema.is(Scene.schema)
+const isScene = Schema.is(Scene.Schema)
 
 describe("Diagram.salvage", () => {
   it.effect("keeps the largest drawable model: a dangling edge removed, a duplicate id renamed, every problem kept", () =>
@@ -317,7 +317,7 @@ describe("Diagram.salvage", () => {
       ]).toEqual([["shared"], ["shared-2"]])
     }))
 
-  it("enforces matching lines and widths lengths in Scene.schema Text marks", () => {
+  it("enforces matching lines and widths lengths in Scene.Schema Text marks", () => {
     const base = Scene.empty(100, 40)
     const badText: Scene.Text = {
       _tag: "Text",

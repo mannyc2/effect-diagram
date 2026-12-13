@@ -316,7 +316,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         id: "edges/a->b",
         part: "edges/a->b",
         role: "edge",
-        outline: { points: [0, 0, 10, 0, 20, 0, 30, 0], closed: false },
+        outline: Scene.cubicOutline([{ points: [0, 0, 10, 0, 20, 0, 30, 0], closed: false }]),
         transform: [1, 0, 0, 1, 50, 25]
       }
     ])

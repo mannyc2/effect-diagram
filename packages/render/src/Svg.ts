@@ -375,6 +375,7 @@ const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
     attr("stroke-dasharray", p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined) +
     attr("stroke-dashoffset", p.dashOffset) +
     attr("stroke-linecap", p.cap) +
+    attr("vector-effect", p.strokeScaling === "fixed" ? "non-scaling-stroke" : undefined) +
     attr("opacity", p.opacity) +
     attr("transform", m.transform && matrix(m.transform)) +
     attr("style", family === undefined ? undefined : `font-family:${String.replace(fontStack(family), /"/g, "'")}`)

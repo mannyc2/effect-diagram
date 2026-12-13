@@ -25,6 +25,7 @@ import type { Cast, Cue, Film, Frame } from "./filmTypes.ts"
 import { TypeId } from "./filmTypes.ts"
 import { frameAt, frameAtOrAfter, frameCount, frameMillis, frameNanos } from "./frames.ts"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
+import { mixMatrix } from "./matrix.ts"
 import type { Timeline, Transition } from "./motionTypes.ts"
 import { Frame as FrameNumber, type Line } from "./scriptTypes.ts"
 import type { Point } from "./stageTypes.ts"
@@ -77,7 +78,7 @@ const unframed = (scene: Scene.Scene): Scene.Scene => {
   return {
     ...rest,
     groups: [
-      ...Array.map(weights, (w): Scene.Group => ({ id: lensOf(w), transform: Scene.mixMatrix(IDENTITY, camera, w) })),
+      ...Array.map(weights, (w): Scene.Group => ({ id: lensOf(w), transform: mixMatrix(IDENTITY, camera, w) })),
       ...Array.map(groups, (g) => (taking(g) ? { ...g, parent: lensOf(weightOf(g)) } : g))
     ],
     marks: Array.map(scene.marks, (m) => (m.group === undefined ? { ...m, group: lensOf(1) } : m))

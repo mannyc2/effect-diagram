@@ -13,6 +13,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { clamp01, curveOf, lerp, nonNeg } from "./curve.ts"
+import { mixMatrix } from "./matrix.ts"
 import type * as Motion from "./motionTypes.ts"
 import { isShape, type Kind, pair, type Shape } from "./pair.ts"
 
@@ -89,15 +90,17 @@ export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number
       return { ...base, cx: f("cx"), cy: f("cy"), rx: f("rx"), ry: f("ry"), ...t }
     }
     case "Path": {
-      const n = base.outline.points.length
       const ps = peers.filter(
-        (e): e is readonly [Scene.Path, number] => e[0]._tag === "Path" && e[0].outline.points.length === n
+        (e): e is readonly [Scene.Path, number] => e[0]._tag === "Path" && sameCounts(e[0].outline, base.outline)
       )
       return {
         ...base,
         outline: {
           ...base.outline,
-          points: base.outline.points.map((v, i) => avg(ps, (o) => o.outline.points[i], v))
+          contours: base.outline.contours.map((c, k) => ({
+            ...c,
+            points: c.points.map((v, i) => avg(ps, (o) => o.outline.contours[k]?.points[i], v))
+          }))
         },
         ...t
       }
@@ -123,6 +126,11 @@ export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number
 }
 
 // Tweens ------------------------------------------------------------------------------------------------------------
+
+/** Whether two outlines have as many contours, each with as many numbers. */
+const sameCounts = (a: Scene.Outline, b: Scene.Outline): boolean =>
+  a.contours.length === b.contours.length &&
+  Array.every(a.contours, (c, k) => c.points.length === (b.contours[k]?.points.length ?? -1))
 
 const segmentsOf = (points: ReadonlyArray<number>) => Math.max(0, Math.floor((points.length - 2) / 6))
 const pt = (points: ReadonlyArray<number>, i: number) => points[i] ?? 0
@@ -203,24 +211,66 @@ const identity = (m: Shape) =>
     ? (({ _tag: _t, cx: _x, cy: _y, rx: _w, ry: _h, ...rest }) => rest)(m)
     : (({ _tag: _t, outline: _o, ...rest }) => rest)(m)
 
+/** A contour of one shape against one of another: the points to move from and to, and whether the end closes. */
+interface Paired {
+  readonly from: ReadonlyArray<number>
+  readonly to: ReadonlyArray<number>
+  readonly closed: boolean
+}
+
+/** Two shapes of one contour each, cut to as many segments, a closed one turned to fit best; none when they cannot pair. */
+const pairOne = (a: Shape, b: Shape, ca: Scene.Contour, cb: Scene.Contour): Paired | undefined => {
+  const [sa, sb] = [segmentsOf(ca.points), segmentsOf(cb.points)]
+  const n = sa === sb && ca.closed === cb.closed ? sa : Math.max(ca.closed || cb.closed ? SEGMENTS : 0, sa, sb)
+  const cut = (m: Shape) => Scene.outline(m, n).contours[0]?.points ?? []
+  const [pa, pb] = [sa === n ? ca.points : cut(a), sb === n ? cb.points : cut(b)]
+  if (pa.length !== pb.length || pa.length < 8) return undefined
+  return { from: pa, to: ca.closed && cb.closed ? rotate(pb, bestTurn(pa, pb)) : pb, closed: cb.closed }
+}
+
+/**
+ * Contours of shapes with more than one, paired in order when they are as many and each pair has as many points; none
+ * otherwise (Phase 2's morph pairs them by more).
+ */
+const pairMany = (oa: Scene.Outline, ob: Scene.Outline): ReadonlyArray<Paired> | undefined => {
+  if (oa.contours.length !== ob.contours.length) return undefined
+  const out: Array<Paired> = []
+  for (const [k, ca] of oa.contours.entries()) {
+    const cb = ob.contours[k]
+    if (cb === undefined || ca.points.length !== cb.points.length || ca.points.length < 8) return undefined
+    out.push({
+      from: ca.points,
+      to: ca.closed && cb.closed ? rotate(cb.points, bestTurn(ca.points, cb.points)) : cb.points,
+      closed: cb.closed
+    })
+  }
+  return out
+}
+
 const morph = (a: Shape, b: Shape): Tween => {
   const [oa, ob] = [Scene.outline(a), Scene.outline(b)]
-  const [sa, sb] = [segmentsOf(oa.points), segmentsOf(ob.points)]
-  const n = sa === sb && oa.closed === ob.closed ? sa : Math.max(oa.closed || ob.closed ? SEGMENTS : 0, sa, sb)
-  const [pa, pb] = [
-    sa === n ? oa.points : Scene.outline(a, n).points,
-    sb === n ? ob.points : Scene.outline(b, n).points
-  ]
-  if (pa.length !== pb.length || pa.length < 8) return crossFade<Mark>(a, b)
-  const target = oa.closed && ob.closed ? rotate(pb, bestTurn(pa, pb)) : pb
-  if (b._tag === "Path" && sameList(pa, target)) return painted(a, b, () => b)
+  const [ca, cb] = [oa.contours[0], ob.contours[0]]
+  const one = oa.contours.length === 1 && ob.contours.length === 1 && ca !== undefined && cb !== undefined
+    ? pairOne(a, b, ca, cb)
+    : undefined
+  const pairs = one !== undefined ? [one] : oa.contours.length === 1 && ob.contours.length === 1
+    ? undefined
+    : pairMany(oa, ob)
+  if (pairs === undefined) return crossFade<Mark>(a, b)
+  if (b._tag === "Path" && Array.every(pairs, (q) => sameList(q.from, q.to))) return painted(a, b, () => b)
   const base = identity(b)
   return painted(a, b, (p) => ({
     ...base,
     _tag: "Path",
-    // pattern-exception: PAT-04 — per point of every morphing outline, every frame (bench: the motion bench's four morphs, a frame 14 to 22% slower through Array.map)
-    // oxlint-disable-next-line effecttsgo/prefer-effect-array
-    outline: { points: pa.map((v, i) => lerp(v, pt(target, i), p)), closed: ob.closed }
+    outline: {
+      contours: Array.map(pairs, (q) => ({
+        // pattern-exception: PAT-04 — per point of every morphing outline, every frame (bench: the motion bench's four morphs, a frame 14 to 22% slower through Array.map)
+        // oxlint-disable-next-line effecttsgo/prefer-effect-array
+        points: q.from.map((v, i) => lerp(v, pt(q.to, i), p)),
+        closed: q.closed
+      })),
+      fillRule: ob.fillRule
+    }
   }))
 }
 
@@ -273,7 +323,7 @@ const tweenOf = (a: Mark, b: Mark): Tween => {
     : crossFade(a, b)
   return sameList(a.transform, b.transform)
     ? t
-    : after(t, (m, p) => ({ ...m, transform: Scene.mixMatrix(a.transform ?? ID, b.transform ?? ID, p) }))
+    : after(t, (m, p) => ({ ...m, transform: mixMatrix(a.transform ?? ID, b.transform ?? ID, p) }))
 }
 
 /** Whether two images show one picture the same way: the same address and fit. */
@@ -291,7 +341,11 @@ const alike = (a: Mark, b: Mark): boolean => {
     case "Ellipse":
       return true
     case "Path":
-      return b._tag === "Path" && a.outline.closed === b.outline.closed && sameList(a.outline.points, b.outline.points)
+      return b._tag === "Path" && a.outline.fillRule === b.outline.fillRule && sameCounts(a.outline, b.outline) &&
+        Array.every(a.outline.contours, (c, k) => {
+          const d = b.outline.contours[k]
+          return d !== undefined && c.closed === d.closed && sameList(c.points, d.points)
+        })
     case "Text":
       return b._tag === "Text" && sameList(a.lines, b.lines) && a.anchor === b.anchor
     case "Icon":
@@ -454,7 +508,7 @@ export const between = (
   // The camera moves from the one scene's to the other's, as a mark's transform does.
   const camera = from.camera === undefined && to.camera === undefined
     ? undefined
-    : (p: number) => Scene.mixMatrix(from.camera ?? ID, to.camera ?? ID, p)
+    : (p: number) => mixMatrix(from.camera ?? ID, to.camera ?? ID, p)
   // What every frame shares: the later scene with both scenes' palettes, defs and groups, made once.
   const own: Scene.Scene = merged === undefined || merged.groups === to.groups ? to : { ...to, groups: merged.groups }
   const shared: Scene.Scene = defs === undefined ? { ...own, palette } : { ...own, palette, defs }

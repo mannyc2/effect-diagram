@@ -38,6 +38,12 @@ const arbitrary: <M, E>(diagram: Diagram.Diagram<M, E>) => Arbitrary.Arbitrary<M
 // @public
 const cameraText: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
+declare namespace ContextLaws {
+    export {
+        lookOverrideCompositionLaw
+    }
+}
+
 // @public
 const contrast: (look: Look.Look) => LawResult;
 
@@ -59,6 +65,9 @@ const dragFeel: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions & {
 const drawTotal: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const durationValidationLaw: () => LawResult;
+
+// @public
 interface Edit<M> {
     // (undocumented)
     readonly model: M;
@@ -70,6 +79,14 @@ interface Edit<M> {
 const edits: <M, E>(diagram: Diagram.Diagram<M, E>, model: M, options?: {
     readonly count?: number | undefined;
 }) => Arbitrary.Arbitrary<ReadonlyArray<Edit<M>>>;
+
+declare namespace EffectLaws {
+    export {
+        typeIdGuardLaw,
+        pipeableAndDualParityLaw,
+        durationValidationLaw
+    }
+}
 
 // @public
 const fitSound: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
@@ -125,6 +142,9 @@ const laws: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effe
 const layoutHonest: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const lookOverrideCompositionLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
 const make: <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, options?: Board.Options<M>) => Effect.Effect<TestSession_2<M>, never, Scope.Scope | Text_2.TextMetrics>;
 
 // @public
@@ -145,6 +165,9 @@ const paintOnly: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) =>
 
 // @public
 const patchInverse: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+const pipeableAndDualParityLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const reducedCuts: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
@@ -191,7 +214,9 @@ declare namespace testing {
         edits,
         snapshot,
         laws,
-        dragFeel
+        ContextLaws,
+        dragFeel,
+        EffectLaws
     }
 }
 
@@ -257,6 +282,9 @@ const TestTextMetrics: {
     readonly make: (advance?: number) => Text_2.TextMetrics["Service"];
     readonly layer: (advance?: number) => Layer.Layer<Text_2.TextMetrics>;
 };
+
+// @public
+const typeIdGuardLaw: () => LawResult;
 
 // (No @packageDocumentation comment for this package)
 

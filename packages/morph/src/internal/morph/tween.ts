@@ -19,7 +19,17 @@ import { clamp01, lerp } from "./curve.ts"
 import { floored, identity, isShape, mixMarks, sameCounts, type Shape } from "./marks.ts"
 import { ID, mix, type TransformOptions } from "./matrix.ts"
 import { pairOutlines } from "./outline.ts"
-import { background, type Contrast, floorOf, guard, type Guarded, isLiteral, mixColors, ratio, type Space } from "./paint.ts"
+import {
+  background,
+  type Contrast,
+  floorOf,
+  guard,
+  type Guarded,
+  isLiteral,
+  mixColors,
+  ratio,
+  type Space
+} from "./paint.ts"
 import { type Kind, pair } from "./pair.ts"
 
 type Mark = Scene.Mark
@@ -337,8 +347,10 @@ const textColours = (
   Array.flatMap(pairs, ([a, b, j]) => {
     const [x, y] = [a.paint?.fill, b.paint?.fill]
     if (a._tag !== "Text" || b._tag !== "Text" || !isLiteral(x, ctx.tokens) || !isLiteral(y, ctx.tokens)) return []
-    const ends = Array.flatMap([[x, background(from, from.indexOf(a), ctx.tokens)], [y, background(to, j, ctx.tokens)]], ([c, bg]) =>
-      c === undefined || bg === undefined ? [] : [ratio(c, bg)])
+    const ends = Array.flatMap(
+      [[x, background(from, from.indexOf(a), ctx.tokens)], [y, background(to, j, ctx.tokens)]],
+      ([c, bg]) => c === undefined || bg === undefined ? [] : [ratio(c, bg)]
+    )
     return [[b.id, x, y, floorOf(min, ends)] as const]
   })
 
@@ -347,7 +359,7 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
   const duration = plan.durationMs
   const ease = plan.ease
   const { defs, fromMarks, palette } = mergePalettes(from, to)
-  const ctx: Ctx = { tokens: (k) => Object.hasOwn(from.palette, k) || Object.hasOwn(to.palette, k), plan }
+  const ctx: Ctx = { tokens: (k) => Record.has(from.palette, k) || Record.has(to.palette, k), plan }
   const { entering, leaving, pairs } = pair(fromMarks, to.marks, plan, kind)
   const ids = new Set(Array.map(to.marks, (m) => m.id))
   // A leaving mark is drawn through the earlier scene's groups, never the later's of the same name.

@@ -40,8 +40,8 @@ describe("morph used wrongly", () => {
     expectTypeOf<typeof Motion>().not.toHaveProperty("curve")
     expectTypeOf<typeof Motion>().not.toHaveProperty("spring")
     expectTypeOf<typeof Motion>().not.toHaveProperty("reducedTransition")
-    expect(Object.keys(Motion)).not.toContain("lerp")
-    expect(Object.keys(Motion)).not.toContain("mixMarks")
+    expect(Motion).not.toHaveProperty("lerp")
+    expect(Motion).not.toHaveProperty("mixMarks")
   })
 })
 

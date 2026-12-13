@@ -8,6 +8,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
 import { dual } from "effect/Function"
 import * as Hash from "effect/Hash"
@@ -81,7 +82,7 @@ export const channel = (options: {
   unit: options.unit,
   config: normalizeSpring(options.config),
   value: options.value,
-  velocity: options.velocity ?? options.value.map(() => 0),
+  velocity: options.velocity ?? Array.map(options.value, () => 0),
   target: options.target
 })
 
@@ -139,7 +140,7 @@ export const isSettled: {
 export const snap = (self: Channel): Channel => ({
   ...self,
   value: self.target,
-  velocity: self.target.map(() => 0)
+  velocity: Array.map(self.target, () => 0)
 })
 
 /** Whether a value is a channel (the fields it must have). */

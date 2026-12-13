@@ -7,6 +7,10 @@
  * centroid of the one it meets, so it grows from nothing. Plain.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 
 /** A contour of one shape against one of another: the points to move from and to, and whether the end closes. */
 export interface Paired {
@@ -89,16 +93,22 @@ const segmentLength = (p: ReadonlyArray<number>, s: number): number => {
   return (h(i, i + 6) + h(i, i + 2) + h(i + 2, i + 4) + h(i + 4, i + 6)) / 2
 }
 
+/** Remainders largest first, the earlier segment first of two alike. */
+const BY_REMAINDER: Order.Order<readonly [number, number]> = /*#__PURE__*/ Order.combine(
+  /*#__PURE__*/ Order.flip(/*#__PURE__*/ Order.mapInput(Order.Number, (e: readonly [number, number]) => e[0])),
+  /*#__PURE__*/ Order.mapInput(Order.Number, (e: readonly [number, number]) => e[1])
+)
+
 /** How many pieces each segment is cut into, `total` in all, by length (largest remainder), each at least one. */
 const shares = (p: ReadonlyArray<number>, total: number): ReadonlyArray<number> => {
   const n = segmentsOf(p)
-  const lengths = Array.from({ length: n }, (_, s) => segmentLength(p, s))
-  const sum = lengths.reduce((a, b) => a + b, 0)
+  const lengths = globalThis.Array.from({ length: n }, (_, s) => segmentLength(p, s))
+  const sum = Number.sumAll(lengths)
   const extra = total - n
-  const raw = lengths.map((l) => (sum > 0 ? (l / sum) * extra : extra / n))
-  const out = raw.map((r) => 1 + Math.floor(r))
-  let left = total - out.reduce((a, b) => a + b, 0)
-  const order = raw.map((r, s) => [r - Math.floor(r), s] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+  const raw = Array.map(lengths, (l) => (sum > 0 ? (l / sum) * extra : extra / n))
+  const out = Array.map(raw, (r) => 1 + Math.floor(r))
+  let left = total - Number.sumAll(out)
+  const order = Array.sort(Array.map(raw, (r, s) => [r - Math.floor(r), s] as const), BY_REMAINDER)
   for (const [, s] of order) {
     if (left <= 0) break
     out[s] = (out[s] ?? 1) + 1
@@ -188,7 +198,10 @@ export const align = (ca: Scene.Contour, cb: Scene.Contour, resample = 2): Paire
   const [sa, sb] = [segmentsOf(pa), segmentsOf(pb)]
   if (sa === 0 || sb === 0) return undefined
   const floor = ca.closed || cb.closed
-    ? Math.min(SEGMENTS, Math.max(1, Math.floor(Math.max(lengthOf(pa), lengthOf(pb)) / Math.max(1e-9, resample))))
+    ? Number.clamp(Math.floor(Math.max(lengthOf(pa), lengthOf(pb)) / Math.max(1e-9, resample)), {
+      minimum: 1,
+      maximum: SEGMENTS
+    })
     : 0
   const n = sa === sb && ca.closed === cb.closed ? sa : Math.max(floor, sa, sb)
   const [fa, fb] = [subdivide(pa, n), subdivide(pb, n)]
@@ -201,7 +214,10 @@ const collapsed = (c: Scene.Contour): Scene.Contour => {
   const n = Math.floor(c.points.length / 2)
   let [x, y] = [0, 0]
   for (let i = 0; i < n; i++) [x, y] = [x + pt(c.points, 2 * i) / n, y + pt(c.points, 2 * i + 1) / n]
-  return { points: Array.from({ length: c.points.length }, (_, i) => (i % 2 === 0 ? x : y)), closed: c.closed }
+  return {
+    points: globalThis.Array.from({ length: c.points.length }, (_, i) => (i % 2 === 0 ? x : y)),
+    closed: c.closed
+  }
 }
 
 /**
@@ -215,17 +231,18 @@ export const alignMany = (
 ): ReadonlyArray<Scene.Outline> | undefined => {
   const base = outlines[anchor]
   if (base === undefined) return undefined
-  const most = Math.max(...outlines.map((o) => o.contours.length))
-  const out: Array<Array<Scene.Contour>> = outlines.map(() => [])
+  const most = Array.reduce(outlines, 0, (n, o) => Math.max(n, o.contours.length))
+  const out = Array.map(outlines, (): Array<Scene.Contour> => [])
   for (let k = 0; k < most; k++) {
-    const present = outlines.map((o) => o.contours[k])
-    const lead = present[anchor] ?? present.find((c) => c !== undefined)
+    const present = Array.map(outlines, (o) => o.contours[k])
+    const lead = present[anchor] ??
+      Option.getOrUndefined(Array.findFirst(present, (c): c is Scene.Contour => c !== undefined))
     if (lead === undefined) return undefined
-    const own = present.map((c) => c ?? collapsed(lead))
+    const own = Array.map(present, (c) => c ?? collapsed(lead))
     const head = own[anchor] ?? lead
-    const pairs = own.map((c) => align(head, c, resample))
+    const pairs = Array.map(own, (c) => align(head, c, resample))
     // Each pair may cut the anchor to its own count: cut every pair's to the most, then fit again.
-    const n = Math.max(...pairs.map((q) => (q === undefined ? 0 : segmentsOf(q.from))))
+    const n = Array.reduce(pairs, 0, (most, q) => Math.max(most, q === undefined ? 0 : segmentsOf(q.from)))
     const from = subdivide(head.closed ? closedExplicitly(head.points) : head.points, n)
     for (const [i, c] of own.entries()) {
       const shaped = subdivide(c.closed && head.closed ? closedExplicitly(c.points) : c.points, n)
@@ -234,7 +251,7 @@ export const alignMany = (
       out[i]?.push({ points: to, closed: c.closed })
     }
   }
-  return outlines.map((o, i) => ({ contours: out[i] ?? [], fillRule: o.fillRule }))
+  return Array.map(outlines, (o, i) => ({ contours: out[i] ?? [], fillRule: o.fillRule }))
 }
 
 /** Two outlines' contours paired in order, a missing one a point at its partner's centroid; none when one fails. */

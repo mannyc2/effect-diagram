@@ -27,12 +27,16 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { broken, check } from "../internal/testing/run.ts"
 import type { LawResult } from "./law.ts"
 import type { CheckOptions } from "./sceneLaws.ts"
 
 const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
 const count = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
+const four = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s])
+const six = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s, s, s])
+const twelve = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s, s, s, s, s, s, s, s, s])
 
 /** Equal to a billionth of their size. */
 const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * (1 + Math.abs(a) + Math.abs(b))
@@ -40,7 +44,8 @@ const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * (1 + 
 /** One scene of `marks`, 400 by 300. */
 const sceneOf = (marks: ReadonlyArray<Scene.Mark>): Scene.Scene => ({ ...Scene.empty(400, 300), marks })
 
-const markOf = (scene: Scene.Scene, id: string): Scene.Mark | undefined => Array.findFirst(scene.marks, (m) => m.id === id).pipe(Option.getOrUndefined)
+const markOf = (scene: Scene.Scene, id: string): Scene.Mark | undefined =>
+  Array.findFirst(scene.marks, (m) => m.id === id).pipe(Option.getOrUndefined)
 
 // ---------------------------------------------------------------------------------------------------------------
 // noCollapse
@@ -54,14 +59,20 @@ const Turned = /*#__PURE__*/ Schema.Struct({
   shear: /*#__PURE__*/ within(-1, 1),
   turns: /*#__PURE__*/ Schema.Tuple([/*#__PURE__*/ within(-Math.PI, Math.PI), /*#__PURE__*/ within(-Math.PI, Math.PI)]),
   count: /*#__PURE__*/ count(1, 2),
-  weights: /*#__PURE__*/ Schema.Tuple([/*#__PURE__*/ within(0.01, 1), /*#__PURE__*/ within(0.01, 1), /*#__PURE__*/ within(0.01, 1)])
+  weights: /*#__PURE__*/ Schema.Tuple([
+    /*#__PURE__*/ within(0.01, 1),
+    /*#__PURE__*/ within(0.01, 1),
+    /*#__PURE__*/ within(0.01, 1)
+  ])
 })
 type Turned = typeof Turned.Type
 
 /** A half turn, the case a blend of each entry collapses to a point at its middle. */
 const halfTurn: Turned = { phi: 0.3, sx: 2, sy: 0.5, shear: 0.4, turns: [Math.PI, 0], count: 1, weights: [0.5, 0.5, 1] }
 
-const turn = (theta: number): Scene.Matrix => [Math.cos(theta), Math.sin(theta), -Math.sin(theta), Math.cos(theta), 0, 0]
+const turn = (
+  theta: number
+): Scene.Matrix => [Math.cos(theta), Math.sin(theta), -Math.sin(theta), Math.cos(theta), 0, 0]
 
 /** `a` after `b`: `a · b`. */
 const times = (a: Scene.Matrix, b: Scene.Matrix): Scene.Matrix => [
@@ -103,9 +114,9 @@ const IDS = ["a", "b", "c", "d", "e", "f"] as const
 
 /** One state's marks: which of six ids it holds, where, and how opaque each is. */
 const Held = /*#__PURE__*/ Schema.Struct({
-  holds: /*#__PURE__*/ Schema.Tuple(Array.map(IDS, () => Schema.Boolean)),
-  x: /*#__PURE__*/ Schema.Tuple(Array.map(IDS, () => within(0, 300))),
-  opacity: /*#__PURE__*/ Schema.Tuple(Array.map(IDS, () => within(0, 1)))
+  holds: /*#__PURE__*/ six(Schema.Boolean),
+  x: /*#__PURE__*/ six(/*#__PURE__*/ within(0, 300)),
+  opacity: /*#__PURE__*/ six(/*#__PURE__*/ within(0, 1))
 })
 type Held = typeof Held.Type
 
@@ -113,13 +124,20 @@ type Held = typeof Held.Type
 const Union = /*#__PURE__*/ Schema.Struct({
   states: /*#__PURE__*/ Schema.Tuple([Held, Held, Held, Held]),
   count: /*#__PURE__*/ count(2, 4),
-  weights: /*#__PURE__*/ Schema.Tuple(Array.map([0, 1, 2, 3], () => within(0, 1))),
-  nudge: /*#__PURE__*/ Schema.Tuple(Array.map([0, 1, 2, 3], () => within(-0.01, 0.01)))
+  weights: /*#__PURE__*/ four(/*#__PURE__*/ within(0, 1)),
+  nudge: /*#__PURE__*/ four(/*#__PURE__*/ within(-0.01, 0.01))
 })
 type Union = typeof Union.Type
 
 const held = (holds: ReadonlyArray<boolean>, opacity: number): Held => ({
-  holds: [holds[0] ?? false, holds[1] ?? false, holds[2] ?? false, holds[3] ?? false, holds[4] ?? false, holds[5] ?? false],
+  holds: [
+    holds[0] ?? false,
+    holds[1] ?? false,
+    holds[2] ?? false,
+    holds[3] ?? false,
+    holds[4] ?? false,
+    holds[5] ?? false
+  ],
   x: [10, 60, 110, 160, 210, 260],
   opacity: [opacity, opacity, opacity, opacity, opacity, opacity]
 })
@@ -150,8 +168,7 @@ const stateOf = (h: Held): Scene.Scene =>
         height: 20,
         paint: { fill: "#3366cc", opacity: h.opacity[i] ?? 1 }
       }]
-      : []
-  ))
+      : []))
 
 /** Each id's opacity in a blend: none where the blend draws no mark of it. */
 const opacities = (scene: Scene.Scene): ReadonlyMap<string, number> =>
@@ -181,9 +198,12 @@ export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<LawRes
       const id = jump.value
       return broken(u, `${id} went from opacity ${a.get(id) ?? 0} to ${b.get(id) ?? 0} for weights ${moved} apart`)
     }
-    const unheld = Array.findFirst(IDS, (id, i) =>
-      !Array.some(Array.take(u.states, u.count), (h, k) => h.holds[i] === true && (one[k] ?? 0) > 0) &&
-      (a.get(id) ?? 0) > 1e-9)
+    const unheld = Array.findFirst(
+      IDS,
+      (id, i) =>
+        !Array.some(Array.take(u.states, u.count), (h, k) => h.holds[i] === true && (one[k] ?? 0) > 0) &&
+        (a.get(id) ?? 0) > 1e-9
+    )
     return Option.match(unheld, {
       onNone: () => Effect.void,
       onSome: (id) => broken(u, `${id} is drawn at opacity ${a.get(id)} though no weighted state holds it`)
@@ -194,8 +214,8 @@ export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<LawRes
 // noBowTie
 // ---------------------------------------------------------------------------------------------------------------
 
-const radii = /*#__PURE__*/ Schema.Tuple(Array.map(Array.range(1, 12), () => within(0.8, 1)))
-const jitter = /*#__PURE__*/ Schema.Tuple(Array.map(Array.range(1, 12), () => within(-0.3, 0.3)))
+const radii = /*#__PURE__*/ twelve(/*#__PURE__*/ within(0.8, 1))
+const jitter = /*#__PURE__*/ twelve(/*#__PURE__*/ within(-0.3, 0.3))
 
 /** A star-shaped polygon about its centre: 3 to 12 corners, each at 0.8 to 1 of the radius, in order round it. */
 const Star = /*#__PURE__*/ Schema.Struct({
@@ -254,9 +274,13 @@ const starMark = (points: ReadonlyArray<Scene.Point>): Scene.Mark => ({
 /** A contour's corners: its start and each segment's end, the closing point dropped. */
 const cornersOfContour = (c: Scene.Contour): ReadonlyArray<Scene.Point> => {
   const p = c.points
-  const all = Array.map(Array.range(0, Math.floor((p.length - 2) / 6)), (k) => ({ x: p[6 * k] ?? 0, y: p[6 * k + 1] ?? 0 }))
+  const all = Array.map(
+    Array.range(0, Math.floor((p.length - 2) / 6)),
+    (k) => ({ x: p[6 * k] ?? 0, y: p[6 * k + 1] ?? 0 })
+  )
   const [first, last] = [all[0], all[all.length - 1]]
-  return all.length > 1 && first !== undefined && last !== undefined && Math.hypot(first.x - last.x, first.y - last.y) < 1e-9
+  return all.length > 1 && first !== undefined && last !== undefined &&
+      Math.hypot(first.x - last.x, first.y - last.y) < 1e-9
     ? Array.dropRight(all, 1)
     : all
 }
@@ -274,7 +298,7 @@ const cross = (a: Scene.Point, b: Scene.Point, c: Scene.Point, d: Scene.Point): 
 /** Two edges of a closed polygon that cross, when there are any: the polygon is not simple. */
 const selfCrossing = (ps: ReadonlyArray<Scene.Point>): Option.Option<readonly [number, number]> => {
   const n = ps.length
-  // pattern-exception: PAT-04 every pair of edges that share no corner, the first that crosses.
+  // Every pair of edges that share no corner, the first that crosses.
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue
@@ -322,12 +346,15 @@ const Cards = /*#__PURE__*/ Schema.Struct({ from: Card, to: Card })
 type Cards = typeof Cards.Type
 
 /** Black text on white into white text on black: the grey between is where a plain blend reads worst. */
-const cardsExample: Cards = { from: { card: [255, 255, 255], text: [0, 0, 0] }, to: { card: [0, 0, 0], text: [255, 255, 255] } }
+const cardsExample: Cards = {
+  from: { card: [255, 255, 255], text: [0, 0, 0] },
+  to: { card: [0, 0, 0], text: [255, 255, 255] }
+}
 
 const MIN = 4.5
 
 const hex = ([r, g, b]: readonly [number, number, number]): string =>
-  `#${Array.join(Array.map([r, g, b], (n) => n.toString(16).padStart(2, "0")), "")}`
+  `#${Array.join(Array.map([r, g, b], (n) => String.padStart(n.toString(16), 2, "0")), "")}`
 
 const ratioOf = (a: string, b: string): number => Option.getOrElse(Color.ratio(a, b), () => 1)
 
@@ -347,7 +374,7 @@ const cardScene = (c: typeof Card.Type): Scene.Scene => {
       y: 145,
       lines: ["Hello"],
       widths: [40],
-      font: { size: 14 },
+      font: { family: "sans-serif", size: 14 },
       anchor: "middle",
       paint: { fill: legibleOn(card, hex(c.text)) }
     }
@@ -382,9 +409,9 @@ export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<Law
         const shown = (s: Scene.Scene) => Option.getOrElse(contrastIn(s), () => 0)
         return broken(
           c,
-          `${k} of ${SAMPLES - 1} of the way the text stands at ${shown(Morph.between(from, to, t, { contrast }))} (blend), ${
-            shown(tr.sample(t * 1000))
-          } (transition)`
+          `${k} of ${SAMPLES - 1} of the way the text stands at ${
+            shown(Morph.between(from, to, t, { contrast }))
+          } (blend), ${shown(tr.sample(t * 1000))} (transition)`
         )
       }
     })
@@ -437,8 +464,14 @@ const channelOf = (s: Sprung): Spring.Channel =>
 const apart = (p: Spring.Channel, q: Spring.Channel, scale: number): number =>
   Math.max(
     ...Array.map(Array.zip(p.value, q.value), ([x, y]) => Math.abs(x - y) / scale),
-    ...Array.map(Array.zip(p.velocity, q.velocity), ([x, y]) => Math.abs(x - y) / (scale * (1 + p.config.frequency * 2 * Math.PI)))
+    ...Array.map(Array.zip(p.velocity, q.velocity), ([x, y]) =>
+      Math.abs(x - y) / (scale * (1 + p.config.frequency * 2 * Math.PI)))
   )
+
+const numbers = (ns: ReadonlyArray<number>): string => Array.join(Array.map(ns, (n) => `${n}`), ", ")
+
+/** Where a channel is and how fast it moves. */
+const shownChannel = (c: Spring.Channel): string => `at (${numbers(c.value)}) moving (${numbers(c.velocity)})`
 
 const scaleOf = (s: Sprung): number =>
   1 + Math.max(...Array.map([...s.value, ...s.target], Math.abs), ...Array.map(s.velocity, (v) => Math.abs(v) / 10))
@@ -455,7 +488,10 @@ export const stepSemigroupLaw = (options?: CheckOptions): Effect.Effect<LawResul
     const off = apart(twice, once, scaleOf(s))
     return off <= 1e-9
       ? Effect.void
-      : broken(s, `stepped twice it is at ${twice.value} moving ${twice.velocity}, once at ${once.value} moving ${once.velocity}`)
+      : broken(
+        s,
+        `stepped twice it is ${shownChannel(twice)}, once ${shownChannel(once)}`
+      )
   }, options)
 
 /**
@@ -468,11 +504,19 @@ export const retargetC1Law = (options?: CheckOptions): Effect.Effect<LawResult> 
     const turned = Spring.retarget(moving, Array.take(s.next, s.dims))
     const exact = Array.every(Array.zip(moving.value, turned.value), ([x, y]) => x === y) &&
       Array.every(Array.zip(moving.velocity, turned.velocity), ([x, y]) => x === y)
-    if (!exact) return broken(s, `retarget moved it from ${moving.value} (${moving.velocity}) to ${turned.value} (${turned.velocity})`)
+    if (!exact) {
+      return broken(
+        s,
+        `retarget moved it from ${shownChannel(moving)} to ${shownChannel(turned)}`
+      )
+    }
     const still = Spring.step(turned, 0)
     return apart(still, turned, scaleOf(s)) <= 1e-9
       ? Effect.void
-      : broken(s, `a step of 0 ms after retarget moved it from ${turned.value} (${turned.velocity}) to ${still.value} (${still.velocity})`)
+      : broken(
+        s,
+        `a step of 0 ms after retarget moved it from ${shownChannel(turned)} to ${shownChannel(still)}`
+      )
   }, options)
 
 // ---------------------------------------------------------------------------------------------------------------

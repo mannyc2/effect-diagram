@@ -67,13 +67,42 @@ export const blendMatrices = (
   for (let i = 0; i < ms.length; i++) sum += ws[i] ?? 0
   const first = ms[0] ?? ID
   if (!(sum > 0) || ms.length === 1) return first
-  if (options?.transform === "matrix") return entries(ms, ws, sum)
+  const one = sole(ws, ms.length)
+  if (one !== undefined) return ms[one] ?? first
+  const parts = options?.transform === "matrix" ? undefined : polars(ms)
+  return parts === undefined ? entries(ms, ws, sum) : polarMean(parts, ms, ws, sum, options)
+}
+
+/** The one transform of nonzero weight, when only one has any: it is the blend, exactly. */
+const sole = (ws: ReadonlyArray<number>, n: number): number | undefined => {
+  let at: number | undefined
+  for (let i = 0; i < n; i++) {
+    if ((ws[i] ?? 0) === 0) continue
+    if (at !== undefined) return undefined
+    at = i
+  }
+  return at
+}
+
+/** Each transform in polar form; none when one flips or flattens. */
+const polars = (ms: ReadonlyArray<Matrix>): ReadonlyArray<Polar> | undefined => {
   const parts: Array<Polar> = []
   for (const m of ms) {
     const p = polar(m)
-    if (p === undefined) return entries(ms, ws, sum)
+    if (p === undefined) return undefined
     parts.push(p)
   }
+  return parts
+}
+
+/** Polar parts averaged by weight, turns unwrapped about the anchor's; the shifts in a straight line. */
+const polarMean = (
+  parts: ReadonlyArray<Polar>,
+  ms: ReadonlyArray<Matrix>,
+  ws: ReadonlyArray<number>,
+  sum: number,
+  options: TransformOptions | undefined
+): Matrix => {
   const anchor = parts[options?.anchor ?? 0] ?? parts[0]
   const base = anchor?.r ?? 0
   const literal = options?.rotation === "literal"

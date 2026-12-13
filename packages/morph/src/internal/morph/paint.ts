@@ -6,6 +6,7 @@
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 
 type Mark = Scene.Mark
@@ -51,13 +52,15 @@ export const background = (
   if (t === undefined) return undefined
   const b = Scene.bounds([t])
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
-  // pattern-exception: PAT-04 the nearest shape below is the first found walking back from the text.
+  // The nearest shape below is the first found walking back from the text.
   for (let j = i - 1; j >= 0; j--) {
     const m = marks[j]
     const fill = m?.paint?.fill
     if (m === undefined || m._tag === "Text" || !isLiteral(fill, tokens)) continue
     const c = Scene.bounds([m])
-    if (x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height) return fill
+    const inside = Number.between(x, { minimum: c.x, maximum: c.x + c.width }) &&
+      Number.between(y, { minimum: c.y, maximum: c.y + c.height })
+    if (inside) return fill
   }
   return undefined
 }
@@ -92,7 +95,7 @@ const legible = (colour: string, bg: string, floor: number): string => {
   const extreme = ratio(BLACK, bg) >= ratio(WHITE, bg) ? BLACK : WHITE
   if (ratio(extreme, bg) < floor) return extreme
   let [lo, hi, best] = [0, 1, extreme]
-  // pattern-exception: PAT-04 a bisection: each step halves the share toward the extreme that still reads.
+  // A bisection: each step halves the share toward the extreme that still reads.
   for (let k = 0; k < 24; k++) {
     const mid = (lo + hi) / 2
     const c = Option.getOrUndefined(Color.mix(colour, extreme, mid))
@@ -121,7 +124,9 @@ export const guard = (
     const bg = background(marks, i, tokens)
     if (bg === undefined || ratio(fill, bg) >= g.floor) return [m]
     const distinct = new Set(Array.map(g.colours, ([c]) => c)).size > 1
-    if (contrast.policy === "hold" || !distinct) return [{ ...m, paint: { ...m.paint, fill: legible(fill, bg, g.floor) } }]
+    if (contrast.policy === "hold" || !distinct) {
+      return [{ ...m, paint: { ...m.paint, fill: legible(fill, bg, g.floor) } }]
+    }
     const op = m.paint?.opacity ?? 1
     const sum = Array.reduce(g.colours, 0, (s, c) => s + c[1])
     return Array.map(g.colours, ([c, w], k) => ({

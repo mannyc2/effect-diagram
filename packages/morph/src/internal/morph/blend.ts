@@ -7,12 +7,24 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Record from "effect/Record"
 import { floored, identity, isShape, mixMarks } from "./marks.ts"
 import { blendMatrices, ID, type TransformOptions } from "./matrix.ts"
 import { alignMany, fitsAsWritten } from "./outline.ts"
-import { background, type Contrast, floorOf, guard, type Guarded, isLiteral, mixColors, ratio, type Space } from "./paint.ts"
+import {
+  background,
+  type Contrast,
+  floorOf,
+  guard,
+  type Guarded,
+  isLiteral,
+  mixColors,
+  ratio,
+  type Space
+} from "./paint.ts"
 
 type Mark = Scene.Mark
 
@@ -124,7 +136,10 @@ const paintOf = (
     ...(has((p) => p.strokeWidth) && { strokeWidth: Math.max(0, mean((p) => p.strokeWidth, 1)) }),
     ...(has((p) => p.dashOffset) && { dashOffset: mean((p) => p.dashOffset, 0) }),
     // Opacity is presence: the weights of the states that hold the mark (all weights sum to one), times its own.
-    opacity: Math.min(1, Math.max(0, Array.reduce(present, 0, (s, [m, w]) => s + (m.paint?.opacity ?? 1) * w)))
+    opacity: Number.clamp(Array.reduce(present, 0, (s, [m, w]) => s + (m.paint?.opacity ?? 1) * w), {
+      minimum: 0,
+      maximum: 1
+    })
   }
 }
 
@@ -177,7 +192,7 @@ const blendKey = (
 ): Mark | undefined => {
   const heaviest = Array.reduce(present, present[0], (a, b) => (a === undefined || b[1] > a[1] ? b : a))
   if (heaviest === undefined) return undefined
-  const anchorAt = Math.max(0, present.findIndex(([, , i]) => i === (options.anchor ?? -1)))
+  const anchorAt = Option.getOrElse(Array.findFirstIndex(present, ([, , i]) => i === (options.anchor ?? -1)), () => 0)
   const weighted = shaped(Array.map(present, ([m, w]) => [m, w] as const), anchorAt, options.resample)
   const base = weighted[present.indexOf(heaviest)]?.[0] ?? heaviest[0]
   const kinds = Array.filter(weighted, ([m]) => m._tag === base._tag)
@@ -207,8 +222,8 @@ const rankedBy = (weights: ReadonlyArray<number>, n: number): ReadonlyArray<numb
 
 /** Weights scaled to sum to one; none when they sum to nothing or are not finite. */
 const normalized = (weights: ReadonlyArray<number>, n: number): ReadonlyArray<number> | undefined => {
-  const ws = Array.map(Array.makeBy(n, (i) => weights[i] ?? 0), (w) => (Number.isFinite(w) ? w : 0))
-  const sum = Array.reduce(ws, 0, (s, w) => s + w)
+  const ws = Array.map(Array.makeBy(n, (i) => weights[i] ?? 0), (w) => (globalThis.Number.isFinite(w) ? w : 0))
+  const sum = Number.sumAll(ws)
   return sum > 0 ? Array.map(ws, (w) => w / sum) : undefined
 }
 
@@ -239,7 +254,7 @@ export const blendMarks = (
   weights: ReadonlyArray<number>,
   options: BlendOptions
 ): void => {
-  const tokens = (k: string) => Array.some(states, (s) => Object.hasOwn(s.palette, k))
+  const tokens = (k: string) => Array.some(states, (s) => Record.has(s.palette, k))
   const lists = keyed(states, keyOf(options.match))
   const ranked = rankedBy(weights, states.length)
   const texts = new Map<string, Guarded>()

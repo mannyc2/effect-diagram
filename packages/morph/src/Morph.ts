@@ -15,6 +15,7 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
+import * as Arr from "effect/Array"
 import { blendScene } from "./internal/morph/blend.ts"
 import { blendMatrices } from "./internal/morph/matrix.ts"
 
@@ -68,11 +69,11 @@ export const blend = (
   states: ReadonlyArray<State>,
   weights: ReadonlyArray<number>,
   options?: BlendOptions
-): Scene.Scene => blendScene(states.map(sceneOf), weights, options ?? {}) ?? empty()
+): Scene.Scene => blendScene(Arr.map(states, sceneOf), weights, options ?? {}) ?? empty()
 
 /** Whether a scene's mark list is an array this module may write into. */
 const writable = (marks: ReadonlyArray<Scene.Mark>): marks is Array<Scene.Mark> =>
-  globalThis.Array.isArray(marks) && !Object.isFrozen(marks)
+  Arr.isArray(marks) && !Object.isFrozen(marks)
 
 /**
  * `blend` for a hot loop: the blended marks are written into `out`'s own mark array (emptied first; a new one when it

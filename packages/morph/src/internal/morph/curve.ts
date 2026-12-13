@@ -4,6 +4,8 @@
  * is left of it taken out along a smoothstep, so its start keeps the spring's own velocity. Plain.
  */
 import type * as Look from "@effect-diagram/scene/Look"
+import * as Num from "effect/Number"
+import * as Option from "effect/Option"
 
 /** Exact at both ends: `lerp(a, b, 1) === b` for every finite pair. */
 export const lerp = (a: number, b: number, t: number): number => a * (1 - t) + b * t
@@ -23,7 +25,9 @@ const nearCritical = (x0: number, v0: number, w: number, z: number, t: number): 
   const [slow, fast] = [Math.exp((-(w * w) / (zw + g)) * t), Math.exp(-(zw + g) * t)]
   // e^(−zwt) cosh(γt), and e^(−zwt) sinh(γt) / γ: through Math.sinh while γt is small, so nothing cancels.
   const ec = (slow + fast) / 2
-  const es = g * t < 1 ? Math.exp(-zw * t) * (g === 0 ? t : Math.sinh(g * t) / g) : (slow - fast) / (2 * g)
+  const es = g * t < 1
+    ? Math.exp(-zw * t) * Option.getOrElse(Num.divide(Math.sinh(g * t), g), () => t)
+    : (slow - fast) / (2 * g)
   const b = v0 + zw * x0
   return [x0 * ec + b * es, v0 * ec + (g * g * x0 - zw * b) * es]
 }

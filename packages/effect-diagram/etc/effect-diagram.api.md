@@ -394,21 +394,15 @@ const AnimateParams: Schema.Struct<{
         readonly ref: Schema.brand<Schema.String, "RefId">;
     }>]>;
     readonly story: Schema.optional<Schema.$Array<Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
-        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
-        readonly transition: Schema.optionalKey<Schema.Struct<{
-            readonly duration: Schema.optionalKey<Schema.Finite>;
-            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
-        }>>;
-        readonly hold: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.String;
         readonly model: Schema.Unknown;
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
     }>, Schema.TaggedStruct<"Scenario", {
-        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
-        readonly transition: Schema.optionalKey<Schema.Struct<{
-            readonly duration: Schema.optionalKey<Schema.Finite>;
-            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
-        }>>;
-        readonly hold: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.String;
         readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
             readonly op: Schema.Literal<"add">;
@@ -425,13 +419,13 @@ const AnimateParams: Schema.Struct<{
             readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
             readonly description: Schema.optionalKey<Schema.String>;
         }>]>>;
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
     }>, Schema.TaggedStruct<"Step", {
-        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
-        readonly transition: Schema.optionalKey<Schema.Struct<{
-            readonly duration: Schema.optionalKey<Schema.Finite>;
-            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
-        }>>;
-        readonly hold: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.String;
         readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
             readonly op: Schema.Literal<"add">;
@@ -448,6 +442,12 @@ const AnimateParams: Schema.Struct<{
             readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
             readonly description: Schema.optionalKey<Schema.String>;
         }>]>>;
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
     }>]>>>;
     readonly motion: Schema.optional<Schema.Unknown>;
     readonly fps: Schema.optional<Schema.Finite>;
@@ -4510,21 +4510,15 @@ interface EntryOptions {
 
 // @public
 const EntrySpec: Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
-    readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
-    readonly transition: Schema.optionalKey<Schema.Struct<{
-        readonly duration: Schema.optionalKey<Schema.Finite>;
-        readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
-    }>>;
-    readonly hold: Schema.optionalKey<Schema.Finite>;
     readonly id: Schema.String;
     readonly model: Schema.Unknown;
+    readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
+    readonly transition: Schema.optionalKey<Schema.Struct<{
+        readonly duration: Schema.optionalKey<Schema.Finite>;
+        readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
+    }>>;
+    readonly hold: Schema.optionalKey<Schema.Finite>;
 }>, Schema.TaggedStruct<"Scenario", {
-    readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
-    readonly transition: Schema.optionalKey<Schema.Struct<{
-        readonly duration: Schema.optionalKey<Schema.Finite>;
-        readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
-    }>>;
-    readonly hold: Schema.optionalKey<Schema.Finite>;
     readonly id: Schema.String;
     readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
         readonly op: Schema.Literal<"add">;
@@ -4541,13 +4535,13 @@ const EntrySpec: Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
         readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
         readonly description: Schema.optionalKey<Schema.String>;
     }>]>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
+    readonly transition: Schema.optionalKey<Schema.Struct<{
+        readonly duration: Schema.optionalKey<Schema.Finite>;
+        readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
+    }>>;
+    readonly hold: Schema.optionalKey<Schema.Finite>;
 }>, Schema.TaggedStruct<"Step", {
-    readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
-    readonly transition: Schema.optionalKey<Schema.Struct<{
-        readonly duration: Schema.optionalKey<Schema.Finite>;
-        readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
-    }>>;
-    readonly hold: Schema.optionalKey<Schema.Finite>;
     readonly id: Schema.String;
     readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
         readonly op: Schema.Literal<"add">;
@@ -4564,6 +4558,12 @@ const EntrySpec: Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
         readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
         readonly description: Schema.optionalKey<Schema.String>;
     }>]>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
+    readonly transition: Schema.optionalKey<Schema.Struct<{
+        readonly duration: Schema.optionalKey<Schema.Finite>;
+        readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
+    }>>;
+    readonly hold: Schema.optionalKey<Schema.Finite>;
 }>]>;
 
 // @public (undocumented)
@@ -14126,31 +14126,25 @@ const SpecSchema_2: Codec_2<Specs.Spec, unknown, never, never>;
 const SpecSchema_4: Schema.Struct<{
     readonly type: Schema.String;
     readonly base: Schema.Struct<{
+        readonly id: Schema.String;
+        readonly model: Schema.Unknown;
         readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
         readonly transition: Schema.optionalKey<Schema.Struct<{
             readonly duration: Schema.optionalKey<Schema.Finite>;
             readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
         }>>;
         readonly hold: Schema.optionalKey<Schema.Finite>;
-        readonly id: Schema.String;
-        readonly model: Schema.Unknown;
     }>;
     readonly entries: Schema.$Array<Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
-        readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
-        readonly transition: Schema.optionalKey<Schema.Struct<{
-            readonly duration: Schema.optionalKey<Schema.Finite>;
-            readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
-        }>>;
-        readonly hold: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.String;
         readonly model: Schema.Unknown;
+        readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
     }>, Schema.TaggedStruct<"Scenario", {
-        readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
-        readonly transition: Schema.optionalKey<Schema.Struct<{
-            readonly duration: Schema.optionalKey<Schema.Finite>;
-            readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
-        }>>;
-        readonly hold: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.String;
         readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
             readonly op: Schema.Literal<"add">;
@@ -14167,13 +14161,13 @@ const SpecSchema_4: Schema.Struct<{
             readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
             readonly description: Schema.optionalKey<Schema.String>;
         }>]>>;
+        readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
     }>, Schema.TaggedStruct<"Step", {
-        readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
-        readonly transition: Schema.optionalKey<Schema.Struct<{
-            readonly duration: Schema.optionalKey<Schema.Finite>;
-            readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
-        }>>;
-        readonly hold: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.String;
         readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
             readonly op: Schema.Literal<"add">;
@@ -14190,6 +14184,12 @@ const SpecSchema_4: Schema.Struct<{
             readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
             readonly description: Schema.optionalKey<Schema.String>;
         }>]>>;
+        readonly look: Schema.optionalKey<Schema.Codec<Look_2.Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<Look_2.CurveSpec, Look_2.CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
     }>]>>;
 }>;
 
@@ -17395,21 +17395,15 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"animate", Schema.Struct<{
         readonly ref: Schema.brand<Schema.String, "RefId">;
     }>]>;
     readonly story: Schema.optional<Schema.$Array<Schema.Union<readonly [Schema.TaggedStruct<"Layer", {
-        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
-        readonly transition: Schema.optionalKey<Schema.Struct<{
-            readonly duration: Schema.optionalKey<Schema.Finite>;
-            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
-        }>>;
-        readonly hold: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.String;
         readonly model: Schema.Unknown;
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
     }>, Schema.TaggedStruct<"Scenario", {
-        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
-        readonly transition: Schema.optionalKey<Schema.Struct<{
-            readonly duration: Schema.optionalKey<Schema.Finite>;
-            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
-        }>>;
-        readonly hold: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.String;
         readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
             readonly op: Schema.Literal<"add">;
@@ -17426,13 +17420,13 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"animate", Schema.Struct<{
             readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
             readonly description: Schema.optionalKey<Schema.String>;
         }>]>>;
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
     }>, Schema.TaggedStruct<"Step", {
-        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
-        readonly transition: Schema.optionalKey<Schema.Struct<{
-            readonly duration: Schema.optionalKey<Schema.Finite>;
-            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
-        }>>;
-        readonly hold: Schema.optionalKey<Schema.Finite>;
         readonly id: Schema.String;
         readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
             readonly op: Schema.Literal<"add">;
@@ -17449,6 +17443,12 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"animate", Schema.Struct<{
             readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
             readonly description: Schema.optionalKey<Schema.String>;
         }>]>>;
+        readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+        readonly transition: Schema.optionalKey<Schema.Struct<{
+            readonly duration: Schema.optionalKey<Schema.Finite>;
+            readonly curve: Schema.optionalKey<Schema.Codec<CurveSpec, CurveSpec, never, never>>;
+        }>>;
+        readonly hold: Schema.optionalKey<Schema.Finite>;
     }>]>>>;
     readonly motion: Schema.optional<Schema.Unknown>;
     readonly fps: Schema.optional<Schema.Finite>;

@@ -24,24 +24,46 @@ const TransitionSpec = /*#__PURE__*/ Schema.Struct({
   curve: /*#__PURE__*/ opt(Look.CurveSpecSchema)
 })
 
-const options = {
-  look: /*#__PURE__*/ opt(Look.OverrideSchema),
-  transition: /*#__PURE__*/ opt(TransitionSpec),
-  hold: /*#__PURE__*/ opt(Schema.Finite)
-}
+const LookSpec = /*#__PURE__*/ opt(Look.OverrideSchema)
+const TransitionField = /*#__PURE__*/ opt(TransitionSpec)
+const HoldSpec = /*#__PURE__*/ opt(Schema.Finite)
 
 /** An entry after the base as data: a layer's model, or a scenario's or a step's patch. */
 export const EntrySpec = /*#__PURE__*/ Schema.Union([
-  /*#__PURE__*/ Schema.TaggedStruct("Layer", { id: Schema.String, model: Schema.Unknown, ...options }),
-  /*#__PURE__*/ Schema.TaggedStruct("Scenario", { id: Schema.String, patch: Patch.Patch, ...options }),
-  /*#__PURE__*/ Schema.TaggedStruct("Step", { id: Schema.String, patch: Patch.Patch, ...options })
+  /*#__PURE__*/ Schema.TaggedStruct("Layer", {
+    id: Schema.String,
+    model: Schema.Unknown,
+    look: LookSpec,
+    transition: TransitionField,
+    hold: HoldSpec
+  }),
+  /*#__PURE__*/ Schema.TaggedStruct("Scenario", {
+    id: Schema.String,
+    patch: Patch.Patch,
+    look: LookSpec,
+    transition: TransitionField,
+    hold: HoldSpec
+  }),
+  /*#__PURE__*/ Schema.TaggedStruct("Step", {
+    id: Schema.String,
+    patch: Patch.Patch,
+    look: LookSpec,
+    transition: TransitionField,
+    hold: HoldSpec
+  })
 ])
 export type EntrySpec = typeof EntrySpec.Type
 
 /** A story as data: its type's name, its base (id and encoded model) and its later entries in order. */
 export const SpecSchema = /*#__PURE__*/ Schema.Struct({
   type: Schema.String,
-  base: /*#__PURE__*/ Schema.Struct({ id: Schema.String, model: Schema.Unknown, ...options }),
+  base: /*#__PURE__*/ Schema.Struct({
+    id: Schema.String,
+    model: Schema.Unknown,
+    look: LookSpec,
+    transition: TransitionField,
+    hold: HoldSpec
+  }),
   entries: /*#__PURE__*/ Schema.Array(EntrySpec)
 }).annotate({
   description: "A storyboard of one diagram: a base model, then layers (fresh models), scenarios (patches from the " +

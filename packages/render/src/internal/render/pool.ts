@@ -7,18 +7,34 @@
 import * as Effect from "effect/Effect"
 import * as Pool from "effect/Pool"
 import type * as Scope from "effect/Scope"
+import * as Transferable from "effect/workers/Transferable"
 import type { Frame } from "./resvg.ts"
 import type { Reply, Request } from "./worker.ts"
 
 type Setup = Omit<Extract<Request, { readonly _tag: "Setup" }>, "_tag">
 
 /** One request to a worker and its reply; a worker answers one at a time, as the pool lends it to one fiber. */
-const ask = (worker: Worker, request: Request): Effect.Effect<Reply, string> =>
+const ask = (
+  worker: Worker,
+  request: Request,
+  transfer: ReadonlyArray<Transferable> = []
+): Effect.Effect<Reply, string> =>
   Effect.callback<Reply, string>((resume) => {
     worker.onmessage = (e: MessageEvent<Reply>) => resume(Effect.succeed(e.data))
     worker.onerror = (e: ErrorEvent) => resume(Effect.fail(e.message === "" ? "a worker failed" : e.message))
-    worker.postMessage(request)
+    worker.postMessage(request, [...transfer])
   })
+
+/**
+ * What a render request hands over rather than copies: the frame's buffer, which goes to the worker and comes back
+ * filled the same way (`Transferable.Uint8Array`'s transfer: the buffer behind the bytes).
+ */
+const transfersOf = (target: Uint8Array | undefined): ReadonlyArray<Transferable> => {
+  if (target === undefined) return []
+  const collector = Transferable.makeCollectorUnsafe()
+  collector.addAllUnsafe([target.buffer])
+  return collector.clearUnsafe()
+}
 
 const unexpected = (r: Reply, due: string): string =>
   r._tag === "Failed" ? r.reason : `a worker answered ${r._tag} when ${due} was due`
@@ -42,19 +58,27 @@ export const poolSession = (
   setup: Setup
 ): Effect.Effect<
   {
-    readonly render: (svg: string, images?: ReadonlyMap<string, Uint8Array>) => Effect.Effect<Frame, string>
+    readonly render: (
+      svg: string,
+      images?: ReadonlyMap<string, Uint8Array>,
+      target?: Uint8Array
+    ) => Effect.Effect<Frame, string>
   },
   never,
   Scope.Scope
 > =>
   Effect.map(Pool.make({ acquire: worker(spawn, setup), size }), (pool) => ({
-    render: (svg, images) =>
+    render: (svg, images, target) =>
       Effect.scoped(
         Effect.flatMap(
           Pool.get(pool),
           (w) =>
             Effect.flatMap(
-              ask(w, { _tag: "Render", svg, images: images === undefined ? undefined : [...images] }),
+              ask(
+                w,
+                { _tag: "Render", svg, images: images === undefined ? undefined : [...images], target },
+                transfersOf(target)
+              ),
               done
             )
         )

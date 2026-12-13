@@ -67,13 +67,15 @@ export const straight = (px: Uint8Array): Uint8Array => {
 
 /**
  * One frame: `parse` reads the SVG with the session's fonts and scale; its pictures handed over, the session's and
- * `extra`, this frame's alone; drawn and freed.
+ * `extra`, this frame's alone; drawn and freed. Raw pixels go into `target` when it is exactly their size (resvg
+ * hands its pixels out as a fresh copy, so the caller's buffer is filled from it and the copy dropped).
  */
 export const drawFrame = (
   parse: (svg: string) => Tree,
   setup: Setup,
   svg: string,
-  extra?: ReadonlyMap<string, Uint8Array>
+  extra?: ReadonlyMap<string, Uint8Array>,
+  target?: Uint8Array
 ): Frame => {
   const tree = parse(svg)
   try {
@@ -86,8 +88,11 @@ export const drawFrame = (
     }
     const drawn = tree.render()
     try {
-      const data = setup.format === "png" ? drawn.asPng() : straight(drawn.pixels)
-      return { data, width: drawn.width, height: drawn.height }
+      if (setup.format === "png") return { data: drawn.asPng(), width: drawn.width, height: drawn.height }
+      const pixels = drawn.pixels
+      const into = target !== undefined && target.length === pixels.length ? target : undefined
+      if (into !== undefined) into.set(pixels)
+      return { data: straight(into ?? pixels), width: drawn.width, height: drawn.height }
     } finally {
       drawn.free?.()
     }

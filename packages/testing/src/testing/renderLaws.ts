@@ -65,8 +65,7 @@ const apart = (a: Png.Raster, b: Png.Raster): number => {
   return most
 }
 
-const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
-  a.length === b.length && a.every((v, i) => v === b[i])
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((v, i) => v === b[i])
 
 const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi
 
@@ -335,7 +334,10 @@ export const framesReusePixelParity = (
   )
 
 /** A picture's first bytes: enough to read as a PNG by its signature. */
-const PICTURE = /*#__PURE__*/ Uint8Array.from({ length: 32 }, (_, i) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a][i] ?? 0)
+const PICTURE = /*#__PURE__*/ Uint8Array.from(
+  { length: 32 },
+  (_, i) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a][i] ?? 0
+)
 
 /**
  * Twenty lookups of one address at once, and five more after (a later frame's), read the file behind it once:

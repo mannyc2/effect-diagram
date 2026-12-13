@@ -265,9 +265,9 @@ describe("Assets", () => {
   it("names a picture's kind and reads its size from its header", () => {
     const kinds = ["png", "gif", "jpeg", "webp", "webp-lossless", "webp-lossy", "avif"] as const
     expect(Array.map(kinds, (k) => [
-        Option.getOrUndefined(Assets.mimeOf(header(k, 300, 150))),
-        Option.getOrUndefined(Assets.sizeOf(header(k, 300, 150)))
-      ])).toEqual(
+      Option.getOrUndefined(Assets.mimeOf(header(k, 300, 150))),
+      Option.getOrUndefined(Assets.sizeOf(header(k, 300, 150)))
+    ])).toEqual(
       Array.map(kinds, (k) => [`image/${String.replace(k, /-.*/, "")}`, { width: 300, height: 150 }])
     )
     expect(Assets.mimeOf(new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg"/>`))).toStrictEqual(

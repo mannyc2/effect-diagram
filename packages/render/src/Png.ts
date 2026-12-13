@@ -331,10 +331,15 @@ const serviceOf = (load: Effect.Effect<Engine, PngError, Scope.Scope>) =>
         return Effect.scoped(
           Effect.flatMap(RcRef.get(ref), (engine) =>
             Effect.flatMap(engine.reader(fonts ?? embedded(text)), (parse) =>
-              Effect.try({ try: () => pngOf(parse, text, scale, images), catch: failed })))
+              Effect.try({
+                try: () =>
+                  pngOf(parse, text, scale, images),
+                catch: failed
+              })))
         )
       },
-      session: (options) => Effect.flatMap(RcRef.get(ref), (engine) => engine.session(options))
+      session: (options) =>
+        Effect.flatMap(RcRef.get(ref), (engine) => engine.session(options))
     }))
 
 /** The default face's weights, as files beside the module. */
@@ -354,7 +359,10 @@ const fontOptions = <A>(given: ReadonlyArray<A>, faces: ReadonlyArray<A>) => ({
 const WASM = "@resvg/resvg-wasm"
 
 /** resvg's WASM set up in this process: its module keeps that it was, so a second layer's setup is already done. */
-const initialized = (resvg: { readonly initWasm: (wasm: WebAssembly.Module) => Promise<void> }, wasm: WebAssembly.Module) =>
+const initialized = (
+  resvg: { readonly initWasm: (wasm: WebAssembly.Module) => Promise<void> },
+  wasm: WebAssembly.Module
+) =>
   Effect.tryPromise({ try: () => resvg.initWasm(wasm), catch: failed }).pipe(
     Effect.catchIf((e) => String.includes(e.reason, "Already initialized"), () => Effect.void)
   )

@@ -8,8 +8,8 @@
 import type * as Frames from "@effect-diagram/render/Frames"
 import * as Video from "@effect-diagram/render/Video"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
 import * as Fiber from "effect/Fiber"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as PlatformError from "effect/PlatformError"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -20,7 +20,18 @@ import * as Stream from "effect/Stream"
 /** Each container's muxer and codec. */
 const CODECS: Readonly<Record<Video.Format, ReadonlyArray<string>>> = {
   // x264 at 4:2:0 refuses odd sizes ("width not divisible by 2", exit 187): padded to even.
-  mp4: ["-f", "mp4", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
+  mp4: [
+    "-f",
+    "mp4",
+    "-vf",
+    "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+    "-c:v",
+    "libx264",
+    "-pix_fmt",
+    "yuv420p",
+    "-movflags",
+    "+faststart"
+  ],
   // VP9 keeps the alpha channel (alpha_mode=1).
   webm: ["-f", "webm", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p"],
   // ProRes 4444 keeps it too.
@@ -104,7 +115,10 @@ export const layerFfmpeg: Layer.Layer<
           return yield* failed(`ffmpeg exited with ${code}: ${stderr.trim()}`)
         }
         if (Result.isFailure(wrote)) return yield* failed("ffmpeg stopped reading frames", wrote.failure)
-        const info = yield* Effect.mapError(fs.stat(options.out), (e) => failed(`the video is not there: ${e.message}`, e))
+        const info = yield* Effect.mapError(
+          fs.stat(options.out),
+          (e) => failed(`the video is not there: ${e.message}`, e)
+        )
         return {
           out: options.out,
           frames: count,

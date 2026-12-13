@@ -55,7 +55,6 @@ const FPS = 30
 /** The frames before the steady state: the buffers fill as the first frames are written and given back. */
 const WARM = 16
 
-
 // --- Six photographs, 2400 by 1800: light, a few soft shapes and fine noise, as a camera's file would hold -------------
 const photoSvg = (i: number): string => {
   const hue = (i * 57) % 360
@@ -179,7 +178,6 @@ export const timeline = Motion.timeline([
   { _tag: "Hold", duration: 220 }
 ], { frame })
 
-
 // --- Running it ---------------------------------------------------------------------------------------------------------
 export const host = <E>(
   rasterizer: Layer.Layer<Png.Rasterizer, E, BunServices.BunServices>,
@@ -226,7 +224,12 @@ const counting = (seen: { bytes: number }) =>
           seen.bytes += f.data.byteLength
           return Effect.as(f.release, n + 1)
         }).pipe(
-          Effect.map((n) => ({ out: options.out, frames: n, bytes: seen.bytes, durationMs: Video.durationOf(n, options.fps) }))
+          Effect.map((n) => ({
+            out: options.out,
+            frames: n,
+            bytes: seen.bytes,
+            durationMs: Video.durationOf(n, options.fps)
+          }))
         )
     })
   )

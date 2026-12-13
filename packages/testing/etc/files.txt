@@ -36,6 +36,8 @@ dist/testing/motion.d.ts
 dist/testing/motion.js
 dist/testing/motionLaws.d.ts
 dist/testing/motionLaws.js
+dist/testing/renderLaws.d.ts
+dist/testing/renderLaws.js
 dist/testing/sceneLaws.d.ts
 dist/testing/sceneLaws.js
 dist/testing/session.d.ts

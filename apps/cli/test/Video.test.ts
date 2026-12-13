@@ -3,6 +3,8 @@ import * as BunChildProcessSpawner from "@effect/platform-bun/BunChildProcessSpa
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import * as BunPath from "@effect/platform-bun/BunPath"
 import { expect, layer } from "@effect/vitest"
+import type * as Frames from "effect-diagram/Frames"
+import * as Video from "effect-diagram/Video"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -10,8 +12,6 @@ import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Stream from "effect/Stream"
-import type * as Frames from "effect-diagram/Frames"
-import * as Video from "effect-diagram/Video"
 import { layerFfmpeg } from "../src/video.ts"
 
 const platform = BunChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(BunFileSystem.layer, BunPath.layer)))

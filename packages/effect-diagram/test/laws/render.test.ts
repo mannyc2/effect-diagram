@@ -66,8 +66,28 @@ const polaroid = (frame: number): Scene.Scene => ({
   groups: [{ id: "card", effect: ["lift", "paper"] }],
   camera: [1, 0, 0, 1, -2 * frame, 0],
   marks: [
-    { _tag: "Rect", id: "paper", role: "node", group: "card", x: 40, y: 30, width: 120, height: 110, paint: { fill: "#fafaf5" } },
-    { _tag: "Rect", id: "photo", role: "node", group: "card", x: 50, y: 40, width: 100, height: 75, paint: { fill: "#4a7" } }
+    {
+      _tag: "Rect",
+      id: "paper",
+      role: "node",
+      group: "card",
+      x: 40,
+      y: 30,
+      width: 120,
+      height: 110,
+      paint: { fill: "#fafaf5" }
+    },
+    {
+      _tag: "Rect",
+      id: "photo",
+      role: "node",
+      group: "card",
+      x: 50,
+      y: 40,
+      width: 100,
+      height: 75,
+      paint: { fill: "#4a7" }
+    }
   ]
 })
 
@@ -106,10 +126,15 @@ describe("RenderLaws", () => {
       holds([yield* RenderLaws.assetBatchDedup])
     }))
 
-  it.effect.skipIf(typeof Worker === "undefined")("frames drawn on workers into the buffers they gave back allocate none", () =>
-    Effect.gen(function*() {
-      holds([yield* RenderLaws.framesSteadyStateAlloc(moving(100))])
-    }).pipe(
-      Effect.provide(Layer.merge(Png.layerWasmPool({ size: 2 }).pipe(Layer.provide(platform)), Text.layerFontsBuiltin))
-    ))
+  it.effect.skipIf(typeof Worker === "undefined")(
+    "frames drawn on workers into the buffers they gave back allocate none",
+    () =>
+      Effect.gen(function*() {
+        holds([yield* RenderLaws.framesSteadyStateAlloc(moving(100))])
+      }).pipe(
+        Effect.provide(
+          Layer.merge(Png.layerWasmPool({ size: 2 }).pipe(Layer.provide(platform)), Text.layerFontsBuiltin)
+        )
+      )
+  )
 })

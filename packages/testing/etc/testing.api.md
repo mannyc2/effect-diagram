@@ -11,6 +11,7 @@ import * as Diagram from '@effect-diagram/core/Diagram';
 import type * as Drag from '@effect-diagram/drag/Drag';
 import * as Effect from 'effect/Effect';
 import type * as Equivalence from 'effect/Equivalence';
+import * as Frames from '@effect-diagram/render/Frames';
 import * as Layer from 'effect/Layer';
 import * as Layout from '@effect-diagram/layout/Layout';
 import * as Look from '@effect-diagram/scene/Look';
@@ -18,6 +19,7 @@ import * as Mermaid from '@effect-diagram/core/Mermaid';
 import * as Motion from '@effect-diagram/motion/Motion';
 import type * as Part from '@effect-diagram/doc/Part';
 import * as Patch from '@effect-diagram/doc/Patch';
+import * as Png from '@effect-diagram/render/Png';
 import * as Problem from '@effect-diagram/doc/Problem';
 import type * as Rpc from 'effect/rpc/Rpc';
 import type * as RpcClient from 'effect/rpc/RpcClient';
@@ -36,6 +38,9 @@ interface Answer {
 
 // @public
 const arbitrary: <M, E>(diagram: Diagram.Diagram<M, E>) => Arbitrary.Arbitrary<M>;
+
+// @public
+const assetBatchDedup: Effect.Effect<LawResult>;
 
 // @public
 const boardWrapping: <M>(board: Board.Board<M>, drops: ReadonlyArray<{
@@ -134,6 +139,18 @@ const fixedText: (advance?: number) => Layer.Layer<Text_2.TextMetrics>;
 
 // @public
 const forward: <V>(value: V) => V;
+
+// @public
+const framesEarlyInterruptCleanup: (scenes: ReadonlyArray<Scene.Scene>) => Effect.Effect<LawResult, never, Png.Rasterizer | Text_2.Fonts>;
+
+// @public
+const framesReusePixelParity: (timeline: Frames.Seekable, options?: Omit<Frames.Options, "reuse" | "format">) => Effect.Effect<LawResult, never, Png.Rasterizer | Text_2.Fonts>;
+
+// @public
+const framesSinglePass: (scenes: ReadonlyArray<Scene.Scene>) => Effect.Effect<LawResult, never, Png.Rasterizer | Text_2.Fonts>;
+
+// @public
+const framesSteadyStateAlloc: (scenes: ReadonlyArray<Scene.Scene>, warm?: number) => Effect.Effect<LawResult, never, Png.Rasterizer | Text_2.Fonts>;
 
 // @public
 const geometry: (scene: Scene.Scene, part: string, expect: {
@@ -250,6 +267,15 @@ const patchInverse: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions)
 const pipeableAndDualParityLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const pngLiteralParity: (scene: Scene.Scene, options?: {
+    readonly scale?: number | undefined;
+    readonly scheme?: "light" | "dark" | undefined;
+}) => Effect.Effect<LawResult, never, Png.Rasterizer | Text_2.Fonts>;
+
+// @public
+const pngStrokeScalingParity: (scale?: number) => Effect.Effect<LawResult, never, Png.Rasterizer>;
+
+// @public
 const prepareDeterminism: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
@@ -268,6 +294,18 @@ const providerSubstitutionLaw: <I, E, R, R2>(suite: Effect.Effect<ReadonlyArray<
 
 // @public
 const reducedCuts: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+declare namespace RenderLaws {
+    export {
+        pngLiteralParity,
+        pngStrokeScalingParity,
+        framesSinglePass,
+        framesSteadyStateAlloc,
+        framesEarlyInterruptCleanup,
+        framesReusePixelParity,
+        assetBatchDedup
+    }
+}
 
 // @public
 const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions) => Effect.Effect<LawResult>;
@@ -333,7 +371,8 @@ declare namespace testing {
         ContextLaws,
         dragFeel,
         EffectLaws,
-        LayerTransparencyLaws
+        LayerTransparencyLaws,
+        RenderLaws
     }
 }
 

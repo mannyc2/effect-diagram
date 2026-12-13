@@ -26,8 +26,8 @@ export {
   findAll,
   layerMemory,
   pictures,
-  ResolveImage,
-  resolveAll
+  resolveAll,
+  ResolveImage
 } from "./internal/render/assets.ts"
 export type { Found, Mime, Resolved } from "./internal/render/assets.ts"
 

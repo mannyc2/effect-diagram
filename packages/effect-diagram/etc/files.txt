@@ -88,6 +88,8 @@ dist/Types.d.ts
 dist/Types.js
 dist/Units.d.ts
 dist/Units.js
+dist/Video.d.ts
+dist/Video.js
 dist/View.d.ts
 dist/View.js
 dist/Viewport.d.ts

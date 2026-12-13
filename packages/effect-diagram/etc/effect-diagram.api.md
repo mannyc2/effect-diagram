@@ -18,6 +18,7 @@ import * as Duration from 'effect/Duration';
 import { Duration as Duration_2 } from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import { Effect as Effect_2 } from 'effect/Effect';
+import { Equals } from 'effect/Types';
 import type * as Equivalence from 'effect/Equivalence';
 import * as ErrorReporter from 'effect/ErrorReporter';
 import * as FileSystem_2 from 'effect/FileSystem';
@@ -46,6 +47,7 @@ import type * as Pipeable from 'effect/Pipeable';
 import type { Play } from 'effect/ui/testing';
 import * as Rational from 'effect/Rational';
 import * as Reducer from 'effect/Reducer';
+import * as Request_2 from 'effect/Request';
 import * as Result from 'effect/Result';
 import * as Rpc from 'effect/rpc/Rpc';
 import type * as RpcClient from 'effect/rpc/RpcClient';
@@ -387,6 +389,9 @@ const arrow: (m: Look_2.Metrics, pts: ReadonlyArray<number>, r: number) => reado
 // @public
 const arrowHead: (id: string, part: Part_6, role: Role_3, x: number, y: number, ux: number, uy: number, size: number, fill: string, half?: number) => Scene_4.Path;
 
+// @public
+const assetBatchDedup: Effect.Effect<LawResult>;
+
 // @public (undocumented)
 class AssetError extends /*#__PURE__*/ AssetError_base {
 }
@@ -398,14 +403,14 @@ declare namespace Assets {
         Assets_2 as Assets,
         findAll,
         layerMemory,
-        mimeOf,
         pictures,
+        ResolveImage,
         resolveAll,
-        sizeOf,
         Found,
         Mime,
         Resolved_2 as Resolved,
-        Size_4 as Size
+        mimeOf,
+        sizeOf
     }
 }
 
@@ -3315,6 +3320,9 @@ const Duration_3: Schema.String;
 type DurationKind = "clip" | "offset" | "loop";
 
 // @public
+const durationOf: (frames: number, fps: Frames_2.Fps) => number;
+
+// @public
 const durationValidationLaw: () => LawResult;
 
 // @public
@@ -3615,6 +3623,41 @@ const empty_3: Visual_3<"sync">;
 const empty_4: typeof Poses.empty;
 
 // @public
+const encode: {
+    (options: EncodeOptions): <E, R>(frames: Stream.Stream<Frames_2.Frame, E, R>) => Effect.Effect<EncodeReport, VideoError | E, R | Encoder>;
+    <E, R>(frames: Stream.Stream<Frames_2.Frame, E, R>, options: EncodeOptions): Effect.Effect<EncodeReport, VideoError | E, R | Encoder>;
+};
+
+// @public
+interface EncodeOptions {
+    // (undocumented)
+    readonly format: Format_3;
+    readonly fps: Frames_2.Fps;
+    // (undocumented)
+    readonly height: number;
+    readonly out: string;
+    readonly quality?: number | undefined;
+    // (undocumented)
+    readonly width: number;
+}
+
+// @public
+class Encoder extends /*#__PURE__*/ Encoder_base {
+}
+
+// @public
+interface EncodeReport {
+    // (undocumented)
+    readonly bytes: number;
+    // (undocumented)
+    readonly durationMs: number;
+    // (undocumented)
+    readonly frames: number;
+    // (undocumented)
+    readonly out: string;
+}
+
+// @public
 class EncoderFailed extends /*#__PURE__*/ EncoderFailed_base {
 }
 
@@ -3848,6 +3891,9 @@ const expected: <S>(cx: Pick<Grammar_2.Context<S>, "fail">, what: string) => und
 
 // @public
 const extent: (scene: Scene_3) => Box_2;
+
+// @public
+const faces: (scene: Scene_4.Scene) => Effect.Effect<ReadonlyArray<Uint8Array>, Text_3.FontError, Text_3.Fonts>;
 
 // @public
 const facet: <A>(options: FacetOptions<A>) => Visual_3;
@@ -5121,6 +5167,9 @@ const format: (spec: string) => (t: number) => string;
 type Format_2 = "rgba" | "png";
 
 // @public
+type Format_3 = "mp4" | "webm" | "mov" | "gif";
+
+// @public
 const formatMeta: (pairs?: Readonly<Record<string, string>>, first?: ReadonlyArray<string>) => string;
 
 // @public
@@ -5246,6 +5295,9 @@ interface Found {
 }
 
 // @public
+type Fps = number | readonly [number, number];
+
+// @public
 interface Frame {
     readonly choice: Choice | undefined;
     readonly continuous: boolean;
@@ -5281,15 +5333,33 @@ interface Frame_3 {
     readonly time: Duration.Duration;
 }
 
+// @public
+interface Frame_4 {
+    // (undocumented)
+    readonly data: Uint8Array;
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly index: number;
+    // (undocumented)
+    readonly release: Effect.Effect<void>;
+    // (undocumented)
+    readonly repeat: boolean;
+    // (undocumented)
+    readonly timeMs: number;
+    // (undocumented)
+    readonly width: number;
+}
+
 // @public (undocumented)
-const Frame_4: Schema.Struct<{
+const Frame_5: Schema.Struct<{
     id: Schema.String;
     label: Schema.optionalKey<Schema.String>;
     parent: Schema.optionalKey<Schema.String>;
 }>;
 
 // @public (undocumented)
-const Frame_5: Schema.Struct<{
+const Frame_6: Schema.Struct<{
     id: Schema.String;
     kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
     entity: Schema.String;
@@ -5301,7 +5371,7 @@ const Frame_5: Schema.Struct<{
 }>;
 
 // @public (undocumented)
-type Frame_5 = typeof Frame_5.Type;
+type Frame_6 = typeof Frame_6.Type;
 
 // @public
 class FrameRate extends /*#__PURE__*/ FrameRate_base {
@@ -5309,11 +5379,15 @@ class FrameRate extends /*#__PURE__*/ FrameRate_base {
 
 declare namespace Frames {
     export {
+        Fps,
+        Manifest,
         Seekable,
         isSeekable,
         Options_6 as Options,
-        Still,
+        Frame_4 as Frame,
+        metrics,
         times,
+        manifestOf,
         stream
     }
 }
@@ -5334,10 +5408,22 @@ const frameScene: (type: string, m: Look_2.Metrics, measure: Text_3.Measure, roo
 }, marks: ReadonlyArray<Scene_4.Mark>, meta: FrameMeta) => Scene_4.Scene;
 
 // @public
+const framesEarlyInterruptCleanup: (scenes: ReadonlyArray<Scene_4.Scene>) => Effect.Effect<LawResult, never, Png_2.Rasterizer | Text_3.Fonts>;
+
+// @public
 interface FramesOptions {
     readonly fps?: number | undefined;
     readonly paced?: boolean | undefined;
 }
+
+// @public
+const framesReusePixelParity: (timeline: Frames_2.Seekable, options?: Omit<Frames_2.Options, "reuse" | "format">) => Effect.Effect<LawResult, never, Png_2.Rasterizer | Text_3.Fonts>;
+
+// @public
+const framesSinglePass: (scenes: ReadonlyArray<Scene_4.Scene>) => Effect.Effect<LawResult, never, Png_2.Rasterizer | Text_3.Fonts>;
+
+// @public
+const framesSteadyStateAlloc: (scenes: ReadonlyArray<Scene_4.Scene>, warm?: number) => Effect.Effect<LawResult, never, Png_2.Rasterizer | Text_3.Fonts>;
 
 // @public
 interface Framing {
@@ -5905,10 +5991,10 @@ const groupFields: (collection: string) => {
 const groupFilter: {
     (defs: Scene_4.Defs | undefined): (group: Extract<Scene_4.Nested, {
         readonly _tag: "Group";
-    }>) => DefNode | undefined;
+    }>) => Option_2.Option<DefNode>;
     (group: Extract<Scene_4.Nested, {
         readonly _tag: "Group";
-    }>, defs: Scene_4.Defs | undefined): DefNode | undefined;
+    }>, defs: Scene_4.Defs | undefined): Option_2.Option<DefNode>;
 };
 
 // @public
@@ -6979,6 +7065,9 @@ const layer_4: typeof Moves.layer;
 const layer_5: Layer.Layer<never>;
 
 // @public
+const layerAuto: Layer.Layer<Rasterizer, PngError, FileSystem_2.FileSystem | Path_3.Path>;
+
+// @public
 const layerBuiltin: Layer.Layer<TextMetrics_2>;
 
 // @public
@@ -7395,6 +7484,9 @@ interface LintOptions {
 }
 
 // @public
+const literalSvg: (scene: Scene_4.Scene, options: WriteOptions | undefined, named: (href: string) => string | undefined) => string;
+
+// @public
 interface Live<S, F> {
     readonly current: SubscriptionRef.SubscriptionRef<S>;
     readonly frames: Stream.Stream<S>;
@@ -7705,6 +7797,21 @@ function make_9<M, S>(spec: StateSpec<M, S>): Grammar_3<M>;
 // @public
 const makeRecorded: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options_3<M>) => Effect.Effect<Recorded<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
+// @public
+interface Manifest {
+    // (undocumented)
+    readonly dynamic?: boolean | undefined;
+    // (undocumented)
+    readonly fonts: ReadonlyArray<Text_3.Font>;
+    // (undocumented)
+    readonly grains: ReadonlyArray<readonly [size: number, seed: number]>;
+    // (undocumented)
+    readonly images: ReadonlyMap<string, Scene_4.Size>;
+}
+
+// @public
+const manifestOf: (scenes: Iterable<Scene_4.Scene>) => Manifest;
+
 declare namespace Manner {
     export {
         Stop_2 as Stop,
@@ -7781,8 +7888,8 @@ const MarkerDefSchema: Schema.Codec<MarkerDef>;
 
 // @public
 const markFilter: {
-    (defs: Scene_4.Defs | undefined): (mark: Scene_4.Mark) => DefNode | undefined;
-    (mark: Scene_4.Mark, defs: Scene_4.Defs | undefined): DefNode | undefined;
+    (defs: Scene_4.Defs | undefined): (mark: Scene_4.Mark) => Option_2.Option<DefNode>;
+    (mark: Scene_4.Mark, defs: Scene_4.Defs | undefined): Option_2.Option<DefNode>;
 };
 
 // @public
@@ -8090,6 +8197,13 @@ interface Metrics {
 }
 
 // @public
+const metrics: {
+    readonly renderDuration: Metric.Histogram<number>;
+    readonly repeats: Metric.Counter<number>;
+    readonly allocatedBytes: Metric.Counter<number>;
+};
+
+// @public
 const metricsBuiltin: typeof TextMetrics_2.Service;
 
 // @public
@@ -8102,7 +8216,7 @@ const millisUnsafe: (input: Duration.Input, kind?: DurationKind) => number;
 type Mime = "image/png" | "image/jpeg" | "image/webp" | "image/gif" | "image/avif";
 
 // @public
-const mimeOf: (b: Uint8Array) => Mime | undefined;
+const mimeOf: (bytes: Uint8Array) => Option_2.Option<Mime>;
 
 // @public (undocumented)
 interface Mindmap extends M.Of<typeof _Model_16> {
@@ -9090,7 +9204,7 @@ interface Options_5 {
 interface Options_6 {
     readonly background?: "canvas" | "transparent" | (string & {}) | undefined;
     readonly format?: Png_2.Format | undefined;
-    readonly fps?: number | undefined;
+    readonly fps?: Fps | undefined;
     readonly reuse?: "moving" | "exact" | "none" | undefined;
     readonly scale?: number | undefined;
     readonly scheme?: "light" | "dark" | undefined;
@@ -9868,17 +9982,31 @@ declare namespace Png {
         SessionOptions,
         Raster,
         Session_2 as Session,
+        RasterizeOptions,
         Rasterizer,
+        WriteOptions,
+        literalSvg,
+        faces,
         write_3 as write,
         layerWasm,
         layerWasmPool,
-        layerNative
+        layerNative,
+        layerAuto
     }
 }
 
 // @public (undocumented)
 class PngError extends /*#__PURE__*/ PngError_base {
 }
+
+// @public
+const pngLiteralParity: (scene: Scene_4.Scene, options?: {
+    readonly scale?: number | undefined;
+    readonly scheme?: "light" | "dark" | undefined;
+}) => Effect.Effect<LawResult, never, Png_2.Rasterizer | Text_3.Fonts>;
+
+// @public
+const pngStrokeScalingParity: (scale?: number) => Effect.Effect<LawResult, never, Png_2.Rasterizer>;
 
 // @public
 interface Point {
@@ -10501,10 +10629,20 @@ const range: (minimum: number, maximum?: number) => SchemaAST.Filter<number>;
 interface Raster {
     // (undocumented)
     readonly data: Uint8Array;
+    readonly filled?: boolean | undefined;
     // (undocumented)
     readonly height: number;
     // (undocumented)
     readonly width: number;
+}
+
+// @public
+interface RasterizeOptions {
+    readonly fonts?: ReadonlyArray<Uint8Array> | undefined;
+    // (undocumented)
+    readonly images?: ReadonlyMap<string, Uint8Array> | undefined;
+    // (undocumented)
+    readonly scale: number;
 }
 
 // @public
@@ -10867,6 +11005,18 @@ class RenderError extends /*#__PURE__*/ RenderError_base {
     get message(): string;
 }
 
+declare namespace RenderLaws {
+    export {
+        pngLiteralParity,
+        pngStrokeScalingParity,
+        framesSinglePass,
+        framesSteadyStateAlloc,
+        framesEarlyInterruptCleanup,
+        framesReusePixelParity,
+        assetBatchDedup
+    }
+}
+
 // @public
 const repaint: {
     (look: Look_4.Look): (scene: Scene_3) => Scene_3;
@@ -10926,6 +11076,12 @@ interface Resolved_2 {
     readonly bytes: Uint8Array;
     // (undocumented)
     readonly mime: Mime;
+}
+
+// @public
+class ResolveImage extends /*#__PURE__*/ ResolveImage_base<{
+    readonly href: string;
+}, Resolved_2, AssetError> {
 }
 
 // @public
@@ -11240,7 +11396,7 @@ const safeCodePoint: (cp: number, fallback: string) => string;
 const safeCssValue: (value: string) => boolean;
 
 // @public
-const safeHref: (href: string) => string | undefined;
+const safeHref: (href: string) => Option_2.Option<string>;
 
 // @public
 const safeImageHref: (href: string) => Option_2.Option<string>;
@@ -11749,10 +11905,13 @@ type Section_3 = typeof Section_3.Type;
 interface Seekable {
     // (undocumented)
     readonly at: (time: number) => Scene_4.Scene;
+    readonly atFrame?: ((frame: number, fps: Fps) => Scene_4.Scene) | undefined;
     // (undocumented)
     readonly duration: number;
     // (undocumented)
     readonly frame?: Viewport_2.Viewport | undefined;
+    // (undocumented)
+    readonly manifest?: (() => Manifest) | undefined;
 }
 
 // @public
@@ -11827,7 +11986,7 @@ interface Session_2 {
     // (undocumented)
     readonly concurrency: number;
     // (undocumented)
-    readonly render: (svg: string, images?: ReadonlyMap<string, Uint8Array>) => Effect.Effect<Raster, PngError>;
+    readonly render: (svg: string, images?: ReadonlyMap<string, Uint8Array>, target?: Uint8Array) => Effect.Effect<Raster, PngError>;
 }
 
 // @public
@@ -11999,14 +12158,6 @@ interface Size_3 {
 }
 
 // @public
-interface Size_4 {
-    // (undocumented)
-    readonly height: number;
-    // (undocumented)
-    readonly width: number;
-}
-
-// @public
 interface Size_5 {
     // (undocumented)
     readonly height: number;
@@ -12015,7 +12166,7 @@ interface Size_5 {
 }
 
 // @public
-const sizeOf: (b: Uint8Array) => Size_4 | undefined;
+const sizeOf: (bytes: Uint8Array) => Option_2.Option<Scene_4.Size>;
 
 // @public
 const sizeRule: (r: Rules_2, target: string, why: string, allow?: (k: string) => boolean) => {
@@ -12725,22 +12876,6 @@ interface Sticker {
 }
 
 // @public
-interface Still {
-    // (undocumented)
-    readonly data: Uint8Array;
-    // (undocumented)
-    readonly height: number;
-    // (undocumented)
-    readonly index: number;
-    // (undocumented)
-    readonly repeat: boolean;
-    // (undocumented)
-    readonly time: number;
-    // (undocumented)
-    readonly width: number;
-}
-
-// @public
 const still_2: typeof Mixes.still;
 
 // @public
@@ -12772,8 +12907,8 @@ const str_2: <M, K extends KeysOf<M, string>>(key: K) => Grammar_2.FrontField<M>
 
 // @public
 const stream: {
-    (options?: Options_6): (timeline: Seekable) => Stream.Stream<Still, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
-    (timeline: Seekable, options?: Options_6): Stream.Stream<Still, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
+    (options?: Options_6): (timeline: Seekable) => Stream.Stream<Frame_4, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
+    (timeline: Seekable, options?: Options_6): Stream.Stream<Frame_4, Png_2.PngError | Text_3.FontError, Png_2.Rasterizer | Text_3.Fonts>;
 };
 
 // @public
@@ -12923,7 +13058,6 @@ declare namespace Svg {
         fontStack,
         num,
         safeCssValue,
-        safeHref,
         safeText,
         DescribedMark,
         clipNode,
@@ -12940,6 +13074,7 @@ declare namespace Svg {
         describeMark,
         markFilter,
         groupFilter,
+        safeHref,
         writeNode
     }
 }
@@ -12951,7 +13086,6 @@ declare namespace Svg_2 {
         fontStack,
         num,
         safeCssValue,
-        safeHref,
         safeText,
         DescribedMark,
         clipNode,
@@ -12968,6 +13102,7 @@ declare namespace Svg_2 {
         describeMark,
         markFilter,
         groupFilter,
+        safeHref,
         writeNode
     }
 }
@@ -13170,7 +13305,8 @@ declare namespace testing {
         ContextLaws,
         dragFeel,
         EffectLaws,
-        LayerTransparencyLaws
+        LayerTransparencyLaws,
+        RenderLaws
     }
 }
 
@@ -13481,8 +13617,8 @@ const timeOf_2: typeof Films.timeOf;
 
 // @public
 const times: {
-    (fps?: number): (timeline: Seekable) => ReadonlyArray<number>;
-    (timeline: Seekable, fps?: number): ReadonlyArray<number>;
+    (fps?: Fps): (timeline: Seekable) => ReadonlyArray<number>;
+    (timeline: Seekable, fps?: Fps): ReadonlyArray<number>;
 };
 
 // @public
@@ -14113,7 +14249,7 @@ declare namespace types_er {
         Attribute,
         Entity,
         Relationship,
-        Frame_4 as Frame,
+        Frame_5 as Frame,
         Model_7 as Model
     }
 }
@@ -14141,7 +14277,7 @@ declare namespace types_er_model {
         Attribute,
         Entity,
         Relationship,
-        Frame_4 as Frame,
+        Frame_5 as Frame,
         ErDiagram,
         Model_7 as Model
     }
@@ -14152,7 +14288,7 @@ declare namespace types_eventmodeling {
         EventModeling as Model_,
         EventModeling_2 as EventModeling,
         Kind_4 as Kind,
-        Frame_5 as Frame,
+        Frame_6 as Frame,
         Data_4 as Data,
         Note_2 as Note,
         Specification,
@@ -14180,7 +14316,7 @@ declare namespace types_eventmodeling_mermaid {
 declare namespace types_eventmodeling_model {
     export {
         Kind_4 as Kind,
-        Frame_5 as Frame,
+        Frame_6 as Frame,
         Data_4 as Data,
         Note_2 as Note,
         Specification,
@@ -16488,6 +16624,22 @@ const VERSION = "0.1.0-beta.2";
 // @public
 const vertical: (options?: ViewportOptions) => Viewport_3;
 
+declare namespace Video {
+    export {
+        VideoError,
+        Format_3 as Format,
+        EncodeOptions,
+        EncodeReport,
+        Encoder,
+        durationOf,
+        encode
+    }
+}
+
+// @public
+class VideoError extends /*#__PURE__*/ VideoError_base {
+}
+
 declare namespace View {
     export {
         Size_5 as Size,
@@ -17057,12 +17209,10 @@ const write_2: {
 };
 
 // @public
-const write_3: (scene: Scene_4.Scene, options?: {
-    readonly scale?: number | undefined;
-    readonly scheme?: "light" | "dark" | undefined;
-    readonly look?: Look_2.Look | undefined;
-    readonly background?: "canvas" | "transparent" | (string & {}) | undefined;
-}) => Effect.Effect<Uint8Array, PngError | Text_3.FontError, Text_3.Fonts>;
+const write_3: {
+    (options?: WriteOptions): (scene: Scene_4.Scene) => Effect.Effect<Uint8Array, PngError | Text_3.FontError, Text_3.Fonts>;
+    (scene: Scene_4.Scene, options?: WriteOptions): Effect.Effect<Uint8Array, PngError | Text_3.FontError, Text_3.Fonts>;
+};
 
 // @public
 const writeChartMeta: (m: Titled, w: Grammar_2.Writer, fmt?: (s: string) => string) => void;
@@ -17075,6 +17225,14 @@ const writeNode: {
     (paint: (colour: DefColour) => string): (node: DefNode) => string;
     (node: DefNode, paint: (colour: DefColour) => string): string;
 };
+
+// @public
+interface WriteOptions {
+    readonly background?: "canvas" | "transparent" | (string & {}) | undefined;
+    readonly look?: Look_2.Look | undefined;
+    readonly scale?: number | undefined;
+    readonly scheme?: "light" | "dark" | undefined;
+}
 
 // @public
 interface Writer {

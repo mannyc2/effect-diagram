@@ -5,6 +5,12 @@
  * frame of nothing round a run of parts) is sized from its own parts first. A type hands `arrange` to kit/Graph's
  * `draw` as its arrangement.
  *
+ * Columns are `"equal"` (Mermaid's block: every column as wide as the widest part's share) or `"fit"` (each column a
+ * track of its own, as wide as its widest one-column part, and a part across several widening only the tracks it
+ * spans). Fitting tracks is a bounded fixpoint (`fitTracks`): a spanning part's shortfall is shared among its tracks
+ * in proportion to their widths, which can short another spanning part, so it repeats until every part fits or the
+ * passes run out, when the shortfall left is shared evenly, which always fits.
+ *
  * @since 1.0.0
  */
 import type * as Layout from "@effect-diagram/layout/Layout"
@@ -45,10 +51,58 @@ export const item = (key: string, grid: boolean, fill: boolean, span = 1): Item 
 
 interface Grid {
   readonly C: number
-  readonly colW: number
+  /** Each column's width. */
+  readonly colW: ReadonlyArray<number>
   readonly rowH: ReadonlyArray<number>
   readonly w: number
   readonly h: number
+}
+
+/** How a grid's columns take their widths: all as wide as the widest share, or each its own track. */
+export type Tracks = "equal" | "fit"
+
+/** The passes `fitTracks` takes before it shares what is left evenly. */
+const PASSES = 8
+
+/**
+ * Column widths for parts across `span` columns from `col` (each `w` wide, `gap` between columns), as a bounded
+ * fixpoint: each column as wide as its widest one-column part, then each spanning part's shortfall shared among the
+ * columns it spans in proportion to their widths (evenly among columns of no width), repeated until no part falls
+ * short or `PASSES` run out, when each part's shortfall is shared evenly: widths only grow, so a part that fits keeps
+ * fitting, and the last pass leaves none short. Says how many passes it took.
+ */
+export const fitTracks = (
+  C: number,
+  items: ReadonlyArray<{ readonly col: number; readonly span: number; readonly w: number }>,
+  gap: number
+): { readonly widths: ReadonlyArray<number>; readonly passes: number } => {
+  const widths = globalThis.Array.from({ length: C }, () => 0)
+  for (const it of items) if (it.span === 1) widths[it.col] = Math.max(widths[it.col] ?? 0, it.w)
+  const spanning = Array.filter(items, (it) => it.span > 1)
+  const short = (it: { readonly col: number; readonly span: number; readonly w: number }) => {
+    let have = (it.span - 1) * gap
+    for (let c = it.col; c < it.col + it.span; c++) have += widths[c] ?? 0
+    return it.w - have
+  }
+  for (let pass = 1; pass <= PASSES; pass++) {
+    let changed = false
+    for (const it of spanning) {
+      const need = short(it)
+      if (!(need > 1e-9)) continue
+      changed = true
+      let total = 0
+      for (let c = it.col; c < it.col + it.span; c++) total += widths[c] ?? 0
+      for (let c = it.col; c < it.col + it.span; c++) {
+        widths[c] = (widths[c] ?? 0) + (total > 0 ? (need * (widths[c] ?? 0)) / total : need / it.span)
+      }
+    }
+    if (!changed) return { widths, passes: pass }
+  }
+  for (const it of spanning) {
+    const need = short(it)
+    if (need > 0) for (let c = it.col; c < it.col + it.span; c++) widths[c] = (widths[c] ?? 0) + need / it.span
+  }
+  return { widths, passes: PASSES + 1 }
 }
 
 /**
@@ -62,7 +116,8 @@ export const arrange = (
   columns: ReadonlyMap<string, number | undefined>,
   stretch: boolean,
   p: Prepared,
-  [gap, down]: readonly [number, number] = [p.spacing.node, p.spacing.node]
+  [gap, down]: readonly [number, number] = [p.spacing.node, p.spacing.node],
+  tracks: Tracks = "equal"
 ): Arranged => {
   if (p.picked.engine.name !== "manual") return {}
   const size = new Map(Array.map(p.nodes, (n) => [n.key, [n.w, n.h] as const]))
@@ -88,14 +143,17 @@ export const arrange = (
       if (col + it.span > C) [col, row] = [0, row + 1]
       ;[it.col, it.row, col] = [col, row, col + it.span]
     }
-    const colW = Math.max(
+    const share = Math.max(
       0,
       Number.ReducerMax.combineAll(Array.map(items, (it) => (it.w - (it.span - 1) * gap) / it.span))
     )
+    const colW = tracks === "fit"
+      ? fitTracks(C, items, gap).widths
+      : globalThis.Array.from({ length: C }, () => share)
     const rowH = items.length === 0 ? [] : globalThis.Array.from({ length: row + 1 }, () => 0)
     for (const it of items) rowH[it.row] = Math.max(rowH[it.row] ?? 0, it.h)
     const h = Number.sumAll(rowH) + Math.max(0, rowH.length - 1) * down
-    const grid = { C, colW, rowH, w: C * colW + (C - 1) * gap, h }
+    const grid = { C, colW, rowH, w: (tracks === "fit" ? Number.sumAll(colW) : C * share) + (C - 1) * gap, h }
     grids.set(c, grid)
     return grid
   }
@@ -104,13 +162,22 @@ export const arrange = (
   const place = (c: string, x0: number, y0: number, W: number, H: number) => {
     const g = grids.get(c)
     if (g === undefined) return
-    const colW = stretch ? Math.max(g.colW, (W - (g.C - 1) * gap) / g.C) : g.colW
+    // Stretched, equal columns take the cell's width shared evenly when that is more; fitted tracks each take an even
+    // share of the room beyond the grid's own width. Equal columns are placed by multiplying, as they always were.
+    const equal = tracks === "equal"
+    const one = equal ? Math.max(g.colW[0] ?? 0, stretch ? (W - (g.C - 1) * gap) / g.C : 0) : 0
+    const grow = !equal && stretch ? Math.max(0, W - g.w) / g.C : 0
+    const colW = equal ? Array.map(g.colW, () => one) : Array.map(g.colW, (w) => w + grow)
+    const lefts = Array.map(Array.scan(colW, 0, (a, b) => a + b + gap), (l) => x0 + l)
+    const xOf = (col: number) => (equal ? x0 + col * (one + gap) : lefts[col] ?? x0)
+    const wOf = (col: number, span: number) =>
+      equal ? span * one + (span - 1) * gap : (lefts[col + span] ?? x0 + Number.sumAll(colW) + g.C * gap) - gap - xOf(col)
     const extra = !stretch || g.rowH.length === 0 ? 0 : Math.max(0, H - g.h) / g.rowH.length
     // Each row's top, from the running sum of the rows above it (one more, the foot, is never read).
     const tops = Array.map(Array.scan(g.rowH, 0, (a, b) => a + b + extra + down), (t) => y0 + t)
     for (const it of kids.get(c) ?? []) {
-      const [x, y] = [x0 + it.col * (colW + gap), tops[it.row] ?? y0]
-      const [w, h] = [it.span * colW + (it.span - 1) * gap, (g.rowH[it.row] ?? 0) + extra]
+      const [x, y] = [xOf(it.col), tops[it.row] ?? y0]
+      const [w, h] = [wOf(it.col, it.span), (g.rowH[it.row] ?? 0) + extra]
       if (it.grid) {
         const [pad, cap] = room(it.key)
         if (grids.has(it.key)) place(it.key, x + pad, y + pad + cap, w - 2 * pad, h - 2 * pad - cap)

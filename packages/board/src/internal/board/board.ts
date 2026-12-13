@@ -68,8 +68,10 @@ export const make = <M, E>(
     const services = yield* Effect.context<Text.TextMetrics>()
     // A host's live theme, when it has one and the board is given no look, is the board's look now and after.
     const theme = options.look === undefined ? yield* Effect.serviceOption(Look.ThemeService) : Option.none()
-    const look = options.look ??
-      (Option.isSome(theme) ? yield* SubscriptionRef.get(theme.value.current) : yield* Look.Current)
+    const look = options.look ?? (yield* Option.match(theme, {
+      onNone: () => Effect.service(Look.Current),
+      onSome: (live) => SubscriptionRef.get(live.current)
+    }))
     const first = yield* Diagram.drawTotal(diagram, model, { look, width: options.width })
     const live: Live<M, E> = {
       _tag: "BoardHosted",

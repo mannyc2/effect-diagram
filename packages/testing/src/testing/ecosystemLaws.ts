@@ -40,10 +40,12 @@ import * as Encoding from "effect/encoding/Base64"
 import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
 import * as LayerRef from "effect/LayerRef"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -198,7 +200,10 @@ export const assetsHttpSecurityLaw: Effect.Effect<LawResult> = /*#__PURE__*/ gua
       "intranet.test",
       "localhost"
     ])
-    const asked = Array.filter(Object.keys(hits), (href) => never.has(new URL(href).hostname))
+    const asked = Array.filter(
+      Record.keys(hits),
+      (href) => Result.match(Url.fromString(href), { onFailure: () => false, onSuccess: (u) => never.has(u.hostname) })
+    )
     const fetched = hits["https://cdn.test/dot.png"] ?? 0
     const broke = passed.length > 0
       ? `layerHttp let through ${Array.join(passed, ", ")}`
@@ -243,21 +248,26 @@ export const hotReloadServiceLaw = <M, E>(
           Effect.timeoutOption(Duration.seconds(5)),
           Effect.map(Option.flatten)
         )
-        return Option.isNone(after)
-          ? "the board's look is not the theme's five seconds after it changed"
-          : before.look !== Look.standard
-          ? "the board did not start in the theme's look"
-          : Look.affects(Look.standard, Look.contrast) !== "none" &&
-              Svg.write(after.value.scene) === Svg.write(before.scene)
-          ? "the board took the theme's look but did not draw in it"
-          : undefined
+        return Option.match(after, {
+          onNone: () => "the board's look is not the theme's five seconds after it changed",
+          onSome: (themed) =>
+            before.look !== Look.standard
+              ? "the board did not start in the theme's look"
+              : Look.affects(Look.standard, Look.contrast) !== "none" &&
+                  Svg.write(themed.scene) === Svg.write(before.scene)
+              ? "the board took the theme's look but did not draw in it"
+              : undefined
+        })
       }))
       const counts = { built: 0, released: 0 }
       const layer = Layer.effect(
         Built,
         Effect.acquireRelease(
           Effect.sync(() => Built.of({ n: ++counts.built })),
-          () => Effect.sync(() => void counts.released++)
+          () =>
+            Effect.sync(() => {
+              counts.released++
+            })
         )
       )
       // @effect-diagnostics-next-line experimentalApiUsage:off -- the one way to see fibers a region left running
@@ -276,9 +286,10 @@ export const hotReloadServiceLaw = <M, E>(
       yield* FiberDiagnostics.settle(diagnostics)
       // @effect-diagnostics-next-line experimentalApiUsage:off -- the fibers the region left running
       const live = yield* FiberDiagnostics.snapshot(diagnostics)
+      const builds = Array.join(Array.map(kept.uses, (n) => `${n}`), ", ")
       const broke = themed ??
-        (kept.uses.join(",") !== "1,1,2"
-          ? `the LayerRef's uses saw builds ${kept.uses.join(", ")}, not 1, 1, 2`
+        (builds !== "1, 1, 2"
+          ? `the LayerRef's uses saw builds ${builds}, not 1, 1, 2`
           : kept.releasedOnInvalidate !== 1
           ? `invalidate released ${kept.releasedOnInvalidate} builds, not 1`
           : counts.released !== 2
@@ -292,8 +303,9 @@ export const hotReloadServiceLaw = <M, E>(
 
 // AG-UI -------------------------------------------------------------------------------------------------------------
 
-const readArgs = /*#__PURE__*/ Schema.decodeUnknownSync(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
-const writeArgs = /*#__PURE__*/ Schema.encodeUnknownSync(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+const JsonText = /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown)
+const writeArgs = /*#__PURE__*/ Schema.encodeUnknownEffect(JsonText)
+const readArgs = /*#__PURE__*/ Schema.decodeEffect(JsonText)
 
 /**
  * A model of the law's own: the first round writes a `draw` of `diagram`'s guide example, its arguments twelve
@@ -302,9 +314,13 @@ const writeArgs = /*#__PURE__*/ Schema.encodeUnknownSync(/*#__PURE__*/ Schema.fr
 const scripted = (diagram: Diagram.Any, errs: boolean) =>
   Layer.effect(
     LanguageModel.LanguageModel,
-    Effect.suspend(() => {
+    Effect.gen(function*() {
       let round = 0
-      const args = writeArgs({ diagram: { type: diagram.name, model: diagram.guide.example } })
+      const args = yield* writeArgs({
+        diagram: { type: diagram.name, model: diagram.guide.example }
+      })
+      // The arguments as the model's JSON carries them: what decoding the text it wrote gives.
+      const params = yield* readArgs(args)
       const deltas = Array.map(Array.chunksOf(String.split(args, ""), 12), Array.join(""))
       const finish = (reason: "stop" | "tool-calls"): AiResponse.StreamPartEncoded => ({
         type: "finish",
@@ -318,7 +334,7 @@ const scripted = (diagram: Diagram.Any, errs: boolean) =>
           (delta): AiResponse.StreamPartEncoded => ({ type: "tool-params-delta", id: "call-1", delta })
         ),
         { type: "tool-params-end", id: "call-1" },
-        { type: "tool-call", id: "call-1", name: "draw", params: readArgs(args) },
+        { type: "tool-call", id: "call-1", name: "draw", params },
         finish("tool-calls")
       ]
       const last: ReadonlyArray<AiResponse.StreamPartEncoded> = [
@@ -328,7 +344,7 @@ const scripted = (diagram: Diagram.Any, errs: boolean) =>
         finish("stop")
       ]
       const broken: ReadonlyArray<AiResponse.StreamPartEncoded> = [{ type: "error", error: "the model broke" }]
-      return LanguageModel.make({
+      return yield* LanguageModel.make({
         generateText: () => Effect.succeed([]),
         streamText: () => Stream.suspend(() => Stream.fromIterable(errs ? broken : round++ === 0 ? first : last))
       })
@@ -464,13 +480,15 @@ export const encoderSwapLaw = (
       )
       const broke = a.kept.length !== b.kept.length
         ? `the encoders received ${a.kept.length} and ${b.kept.length} frames`
-        : Option.isSome(differs)
-        ? `frame ${differs.value} differs between the encoders`
-        : a.report.frames !== b.report.frames || a.report.durationMs !== b.report.durationMs
-        ? "the encoders' reports differ"
-        : a.kept.length === 0
-        ? "no frame came: the law saw nothing"
-        : undefined
+        : Option.match(differs, {
+          onSome: (frame) => `frame ${frame} differs between the encoders`,
+          onNone: () =>
+            a.report.frames !== b.report.frames || a.report.durationMs !== b.report.durationMs
+              ? "the encoders' reports differ"
+              : a.kept.length === 0
+              ? "no frame came: the law saw nothing"
+              : undefined
+        })
       return verdict("encoderSwapLaw", broke, { frames: a.kept.length })
     })
   )

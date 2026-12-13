@@ -30,6 +30,7 @@ import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -199,7 +200,7 @@ const bounded = (href: string, response: HttpClientResponse.HttpClientResponse, 
   Effect.map(
     Stream.runFoldEffect(
       Stream.mapError(response.stream, (e) => refuse(href, `its body did not arrive: ${e.message}`)),
-      () => ({ chunks: [] as Array<Uint8Array>, size: 0 }),
+      (): { readonly chunks: Array<Uint8Array>; readonly size: number } => ({ chunks: [], size: 0 }),
       (acc, chunk) => {
         const size = acc.size + chunk.length
         if (size > most) return Effect.fail(refuse(href, `it is larger than ${most} bytes`))
@@ -299,10 +300,9 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
 
       const load = (href: string): Effect.Effect<Uint8Array, AssetError> =>
         Effect.gen(function*() {
-          const first = yield* Effect.try({
-            try: () => new URL(href),
-            catch: () => refuse(href, "it is not a web address")
-          })
+          const first = yield* Effect.fromResult(
+            Result.mapError(Url.fromString(href), () => refuse(href, "it is not a web address"))
+          )
           let [url, hops] = [first, 0]
           while (true) {
             yield* vet(href, url)
@@ -311,12 +311,12 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
               if (hops >= maxRedirects) return yield* refuse(href, `it redirects more than ${maxRedirects} times`)
               const location = Headers.get(response.headers, "location")
               if (Option.isNone(location)) return yield* refuse(href, `it answered ${response.status} with no Location`)
-              const next = Result.try(() => new URL(location.value, url))
+              const next = Url.fromString(location.value, url)
               if (Result.isFailure(next)) return yield* refuse(href, `its redirect ${location.value} does not read`)
               ;[url, hops] = [next.success, hops + 1]
               continue
             }
-            if (response.status < 200 || response.status > 299) {
+            if (!Number.between(response.status, { minimum: 200, maximum: 299 })) {
               return yield* refuse(href, `it answered ${response.status}`)
             }
             const declared = Option.flatMap(

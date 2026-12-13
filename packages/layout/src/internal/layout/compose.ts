@@ -140,8 +140,10 @@ interface Said {
 
 /**
  * A built-in's level engine with what it says of itself: each places its own routes and keeps them. Its capabilities
- * are its `honors` less the rules it meets only loosely (layered and grid read `Pin` as a rank and an order, not as
- * an exact place), so `capabilitiesHonestLaw` holds them to every tag they list.
+ * are its `honors` less the rules it keeps only in its own sense, not the contract's (`Solver.LayoutRule`): layered
+ * and grid read `Pin` as a rank and an order or a cell, and stress pins before it moves the drawing to the origin, not
+ * at an exact place; grid orders cells in reading order, rail and tree along the flow, and radial ranks in rings and
+ * orders around them, not along a rank. `capabilitiesHonestLaw` holds each to every tag it lists.
  */
 const builtin = (engine: Engine, meta: Partial<Layout.EngineMeta> = {}, said: Said = {}): Engine => ({
   ...engine,
@@ -159,13 +161,17 @@ const layeredLevel: Engine = /*#__PURE__*/ builtin(layeredFlat, { flowOriented: 
 
 export const layered: Engine = /*#__PURE__*/ withGroups(layeredLevel)
 export const grid: Engine = /*#__PURE__*/ withGroups(
-  /*#__PURE__*/ builtin(gridFlat, { wholeGraph: true }, { loose: ["Pin"] })
+  /*#__PURE__*/ builtin(gridFlat, { wholeGraph: true }, { loose: ["Pin", "Order"] })
 )
 export const manual: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(manualFlat, { obstacleDetour: true }))
-export const rail: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(railFlat))
-export const tree: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(treeFlat))
-export const radial: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(radialFlat))
-export const stress: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(stressFlat, {}, { interactive: true }))
+export const rail: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(railFlat, {}, { loose: ["Order"] }))
+export const tree: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(treeFlat, {}, { loose: ["Order"] }))
+export const radial: Engine = /*#__PURE__*/ withGroups(
+  /*#__PURE__*/ builtin(radialFlat, {}, { loose: ["Order", "Rank"] })
+)
+export const stress: Engine = /*#__PURE__*/ withGroups(
+  /*#__PURE__*/ builtin(stressFlat, {}, { loose: ["Pin"], interactive: true })
+)
 
 /**
  * The built-in engines, each a group may name whatever engines a run is handed: a fixed list, so importing layout

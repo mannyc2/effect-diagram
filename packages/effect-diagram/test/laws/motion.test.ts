@@ -13,7 +13,10 @@ describe("the Motion laws", () => {
       MotionLaws.noSilentOverlap,
       MotionLaws.extrapolationModes,
       MotionLaws.paintOnlySignalsPrepareOnce,
-      MotionLaws.playerLifecycleAndZeroLeak
+      MotionLaws.playerLifecycleAndZeroLeak,
+      MotionLaws.cameraScopeAndFollow,
+      MotionLaws.concurrentTargetClip,
+      MotionLaws.specSchemaRoundTrip
     ]
   ) {
     it.effect(law.name, () =>

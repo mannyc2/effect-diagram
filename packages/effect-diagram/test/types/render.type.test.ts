@@ -63,6 +63,7 @@ describe("render, used wrongly", () => {
     expect(Frames.times(built, [30_000, 1001]).at(-1)).toBe(built.durationMs)
     expect(Frames.isSeekable(moved)).toBe(true)
     // @ts-expect-error the old shape (a `duration` and an `at`) is no seekable: `durationMs` and `sample` are
-    Frames.stream({ duration: 100, at: () => scene })
+    const old = () => Frames.stream({ duration: 100, at: () => scene })
+    expect(old).toBeTypeOf("function")
   })
 })

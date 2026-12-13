@@ -545,7 +545,7 @@ const finish: (o: {
 // @public
 const finish_2: (type: string, ctx: Pick<Diagram_4.DrawEnv, "width" | "look" | "measure">, size: readonly [number, number], marks: ReadonlyArray<Scene.Mark>, model: {
     readonly title?: string | undefined;
-}, description: string, problems: ReadonlyArray<Problem.Problem>, boxes?: Compose.Boxes | undefined) => Scene.Scene;
+}, description: string, problems: ReadonlyArray<Problem.Problem>, boxes?: Compose.Boxes) => Scene.Scene;
 
 declare namespace Fit {
     export {
@@ -1818,7 +1818,7 @@ interface Resolve {
 }
 
 // @public
-const resolveDomains: (siblings: ReadonlyArray<Domains>, resolve?: Resolve | undefined) => ReadonlyArray<Domains>;
+const resolveDomains: (siblings: ReadonlyArray<Domains>, resolve?: Resolve) => ReadonlyArray<Domains>;
 
 // @public
 const responsive: {

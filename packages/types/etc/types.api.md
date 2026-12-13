@@ -1760,13 +1760,13 @@ interface RequirementDiagram extends M.Of<typeof _Model_22> {
 const RequirementDiagram_2: Diagram.Diagram<RequirementDiagram, unknown>;
 
 // @public
-const resolve: (charts: ReadonlyArray<Gantt>, options?: Chart.Resolve | undefined) => ReadonlyArray<Gantt>;
+const resolve: (charts: ReadonlyArray<Gantt>, options?: Chart.Resolve) => ReadonlyArray<Gantt>;
 
 // @public
-const resolve_2: (timelines: ReadonlyArray<Timeline>, options?: Chart.Resolve | undefined) => ReadonlyArray<Timeline>;
+const resolve_2: (timelines: ReadonlyArray<Timeline>, options?: Chart.Resolve) => ReadonlyArray<Timeline>;
 
 // @public
-const resolve_3: (charts: ReadonlyArray<XyChart>, options?: Chart.Resolve | undefined) => ReadonlyArray<XyChart>;
+const resolve_3: (charts: ReadonlyArray<XyChart>, options?: Chart.Resolve) => ReadonlyArray<XyChart>;
 
 // @public (undocumented)
 const Row: Schema.Struct<{

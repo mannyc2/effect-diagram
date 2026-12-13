@@ -5062,7 +5062,7 @@ const finish: (o: {
 // @public
 const finish_2: (type: string, ctx: Pick<Diagram_2.DrawEnv, "width" | "look" | "measure">, size: readonly [number, number], marks: ReadonlyArray<Scene_4.Mark>, model: {
     readonly title?: string | undefined;
-}, description: string, problems: ReadonlyArray<Problem_2.Problem>, boxes?: Compose.Boxes | undefined) => Scene_4.Scene;
+}, description: string, problems: ReadonlyArray<Problem_2.Problem>, boxes?: Compose.Boxes) => Scene_4.Scene;
 
 declare namespace Fit {
     export {
@@ -11296,13 +11296,13 @@ const resolve: <M, E>(diagram: Part_2.Cataloged<M, E>) => (model: M, patch: Patc
 const resolve_3: typeof Poses.resolve;
 
 // @public
-const resolve_4: (charts: ReadonlyArray<Gantt>, options?: Chart.Resolve | undefined) => ReadonlyArray<Gantt>;
+const resolve_4: (charts: ReadonlyArray<Gantt>, options?: Chart.Resolve) => ReadonlyArray<Gantt>;
 
 // @public
-const resolve_5: (timelines: ReadonlyArray<Timeline_2>, options?: Chart.Resolve | undefined) => ReadonlyArray<Timeline_2>;
+const resolve_5: (timelines: ReadonlyArray<Timeline_2>, options?: Chart.Resolve) => ReadonlyArray<Timeline_2>;
 
 // @public
-const resolve_6: (charts: ReadonlyArray<XyChart>, options?: Chart.Resolve | undefined) => ReadonlyArray<XyChart>;
+const resolve_6: (charts: ReadonlyArray<XyChart>, options?: Chart.Resolve) => ReadonlyArray<XyChart>;
 
 // @public
 const resolveAll: (hrefs: ReadonlyArray<string>) => Effect.Effect<ReadonlyMap<string, Resolved_2>>;
@@ -11323,7 +11323,7 @@ interface Resolved_2 {
 }
 
 // @public
-const resolveDomains: (siblings: ReadonlyArray<Domains>, resolve?: Resolve | undefined) => ReadonlyArray<Domains>;
+const resolveDomains: (siblings: ReadonlyArray<Domains>, resolve?: Resolve) => ReadonlyArray<Domains>;
 
 // @public
 class ResolveImage extends /*#__PURE__*/ ResolveImage_base<{

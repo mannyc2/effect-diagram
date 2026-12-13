@@ -1,0 +1,827 @@
+# Module Curation Sheet 03: Phase 3 — `@effect-diagram/layout`, `@effect-diagram/core` (`Diagram`, `Story`, `Mermaid`, `Fit`) & `@effect-diagram/render` (`Svg`, `Png`, `Frames`, `Video`, `Assets`)
+
+- **Governs:** Phase 3 ([specs/05-diagram-and-story.md](../05-diagram-and-story.md) &
+  [specs/06-render-and-frames.md](../06-render-and-frames.md)) — Layer 1b & Layer 4 public API contracts
+- **Audits:** [packages/layout/etc/layout.api.md](../../packages/layout/etc/layout.api.md) (42 v1 exports),
+  [packages/core/etc/core.api.md](../../packages/core/etc/core.api.md) (`Diagram` 35, `Fit` 5, `Mermaid` 4, `kit/*` 231),
+  and [packages/render/etc/render.api.md](../../packages/render/etc/render.api.md) (51 v1 exports)
+- **Conforms to:** [docs/api-design.md](../../docs/api-design.md) (`API-01`–`API-10`) &
+  [docs/patterns.md](../../docs/patterns.md) (`PAT-01`–`PAT-20`)
+- **Status:** Ready for Review & Type-First Stubbing (`packages/effect-diagram/test/types/diagram-layout-render.type.test.ts`)
+
+---
+
+## 1. Mental Model & Non-Goals
+
+Phase 3 connects Layer 1a `Visual` to three distinct, cleanly decoupled domains:
+
+- **Layer 1b — `@effect-diagram/layout` (`Layout`, `Track`, subpath `Elk`):**
+  - Implements Layer 0 `Solver.Solver` layers (`layerBuiltins`, `Elk.layerElkWorker`, `layerElkOrBuiltin` via
+    `Layer.catchCause`, input-driven `Layout.route` accepting `Layer`s directly, call-time `planElkThenBuiltin`),
+    plus `Visual.graph` and `Visual.track` builders strictly over `Visual.customLayout` (`PAT-19`).
+  - Deletes hidden `WeakSet`s (`trusted`, `whole`, `flowEngine`, `detourEngine`) in favor of public `engine.meta: EngineMeta`
+    and `capabilities: Solver.Capabilities`.
+- **Layer 4 — `@effect-diagram/core` (`Diagram`, `Story`, `Mermaid`, `Fit`, `kit/*`):**
+  - Owns the immutable, `Pipeable` `Diagram<M, E>` struct (`.schema`, `.part`, `.at`, `.select`, `.differ`),
+    `Diagram.toVisual`, `Diagram.draw` (`dual` + `Effect.fn`, `R = Text.TextMetrics`, typed `DrawError` separate from
+    defects), `Diagram.drawUnknown` / `drawTotal`, the ONE `Catalog` bridge `Diagram.dragTarget` (zero `drag ↔ core`
+    cycle!), D2-style `Story` (`layer`/`scenario`/`step`), and backdoor-free `Mermaid` codecs (deleting `Mermaid.ts:60`
+    `WeakMap`).
+- **Layer 4 — `@effect-diagram/render` (`Svg`, `Png`, `Frames`, `Video`, `Assets`):**
+  - Owns platform-neutral vector serialization (`Svg`), literal rasterization (`Png.write` with geometry-baked
+    non-scaling strokes + `Png.layerAuto` via `Layer.catchCause` + `RcRef` WASM init), single-pass `Frames.stream`
+    (`Frames.Frame` with K=2×workers ping-pong `Transferable.Uint8Array` buffer pool, `< 64 KB/frame` steady-state alloc),
+    swappable `Video.Encoder` + `dual` `Video.encode` accessor, and `Assets` backed by `RequestResolver.withCache`.
+- **Explicit Non-Goals:**
+  - Zero `node:*`, `bun:*`, `@effect/platform-*`, or `ffmpeg` code in `packages/*` (`Video.layerFfmpeg` lives in
+    `apps/cli`; hardened `Assets.layerHttp` lives in Phase 5 Spec 07).
+  - Zero interactive pointer state or `effect/ui` bindings (owned by `@effect-diagram/drag` & `@effect-diagram/board`).
+
+---
+
+## 2. Complete Diff Audits Against Existing `etc/*.api.md` Reports
+
+### 2.1 `@effect-diagram/layout` (42 v1 exports: 36 `Layout` + 6 `Track`)
+
+| v1 Export                                                                                                                                                                                                                                                                                                                                                      | Cross-Repo Usage                                   | Disposition               | v2 Contract / Rationale                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Engine`, `EffectEngine`, `engine`                                                                                                                                                                                                                                                                                                                             | `core`, `drag`, `types`, `effect-diagram`          | **Upgrade (`PAT-19`)**    | Add public `meta: EngineMeta` and `capabilities: Solver.Capabilities`, deleting `groups.ts:36-62` `held` array & `WeakSet`s (`trusted`, `whole`, `flowEngine`, `detourEngine`).                                                                                             |
+| `layered`, `tree`, `grid`, `radial`, `stress`, `rail`, `manual`, `Graph`, `Placed`, `Spacing`, `RunOptions`, `Rule`, `Settings`, `Direction`, `Axis`, `Side`, `Targets`, `Tag`, `ruleAt`, `ReducerSettings`, `combiner`, `Engines`, `Registry`, `register`, `provide`, `pick`, `best`, `leastWidth`, `flowOrder`, `targetIds`, `nodeIndex`, `sizes`, `quality` | `core`, `types`, `board`, `cli`, `docs`, `testing` | **Keep & Document**       | Zero `// (undocumented)` properties; `Rule` gains `"PortConstraint"` support; `Graph` supports `ports` and interactive `previous` seeding; `EffectEngine` subgraphs solve concurrently (`Effect.forEach` / `batchN`).                                                       |
+| `Track` (`Span`, `Item`, `Tracks`, `Options`, `Solved`, `solve`)                                                                                                                                                                                                                                                                                               | `core`, `types`, `effect-diagram`                  | **Keep (Tier-B Subpath)** | Remains at `@effect-diagram/layout/Track` / `effect-diagram/Track` (not in root barrel per `API-09`); add `Visual.track` bridge.                                                                                                                                            |
+| _(new)_                                                                                                                                                                                                                                                                                                                                                        | —                                                  | **Add**                   | `EngineMeta`, `layerBuiltins`, `route(routes, otherwise)` (taking `Layer`s per `S6`), `layerElkOrBuiltin` (`Layer.catchCause`), `planElkThenBuiltin` (`ExecutionPlan`), `visualGraph`, `visualTrack`, and isolated subpath `@effect-diagram/layout/Elk` (`layerElkWorker`). |
+
+### 2.2 `@effect-diagram/core` (`Diagram` 35, `Fit` 5, `Mermaid` 4, `kit/*` 231)
+
+| v1 Export                                                                                                                                                                                                                                           | Cross-Repo Usage                                    | Disposition                                      | v2 Contract / Rationale                                                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Diagram.Context`                                                                                                                                                                                                                                   | `layout`, `scene`, `types`, `effect-diagram`        | **Rename → `DrawEnv`**                           | Stops shadowing `effect/Context` (`Spec 01`).                                                                                                                                                                                                                                                      |
+| `Diagram.Diagram`, `Diagram.Members`, `Diagram.make`                                                                                                                                                                                                | `board`, `types`, `testing`, `docs`                 | **Upgrade (Immutable Struct)**                   | Never mutates the Schema function; exposes `.schema`, `.catalog`, `.collections`, `.guide`, `.table: Option`, `.drag: Option`, `.part`, `.at`, `.select`, `.differ`, `Pipeable`, `Inspectable`.                                                                                                    |
+| `Diagram.draggable`                                                                                                                                                                                                                                 | `board`, `drag`, `testing`, `bench`                 | **Rename & Upgrade → `Diagram.dragTarget`**      | The ONE `Catalog` bridge returning `Drag.Target<M, Drag.Choice, Text.TextMetrics, never>` (`PAT-19`, zero `drag ↔ core` cycle).                                                                                                                                                                    |
+| `Diagram.draw`, `check`, `problems`, `salvage`, `describe`, `drawUnknown`, `atWidths`, `responsive`                                                                                                                                                 | `agent`, `board`, `cli`, `testing`, `types`, `docs` | **Upgrade → Predicate `dual` + `Effect.fn`**     | Eliminates manual double-currying `fn(d)(m, opts)`; `draw` separates typed `DrawError` from defects (`drawTotal`/`drawUnknown` handle untrusted input); `Drawn<M>` includes `{ model, prepared, scene, problems, form }`.                                                                          |
+| `Diagram.TypeId`, `Any`, `Drawable`, `Drawing`, `Drawn`, `DrawOptions`, `Guide`, `Lint`, `isDiagram`, `isCodec`, `register`, `typeOf`, `Types`, `types`, `AnyCodec`, `Served`, `prefixes`, `scenes`, `fields`, `Options`, `toJsonSchema`, `network` | `agent`, `cli`, `board`, `types`, `testing`, `docs` | **Keep & Upgrade**                               | `Diagram.fields.look` references `Look.OverrideSchema`; `Drawing<M>` supports `Visual.Visual` via `Diagram.toVisual`; `toJsonSchema` reads `self.schema`.                                                                                                                                          |
+| `Mermaid` (`Codec`, `make`, `read`, `write`)                                                                                                                                                                                                        | `agent`, `cli`, `testing`, `types`, `docs`          | **Upgrade (`PAT-19`)**                           | Delete module-level `WeakMap` (`Mermaid.ts:60`); carry codec internals on a public branded `TypeId` field so proxied/wrapped codecs pass the Wrapping Law.                                                                                                                                         |
+| `Fit` (`Form`, `Need`, `Options`, `run`, `boundaries`)                                                                                                                                                                                              | `types`, `effect-diagram`                           | **Keep (Tier-B Subpath)**                        | Remains at `effect-diagram/Fit`; `Options.context` references `DrawEnv`.                                                                                                                                                                                                                           |
+| `kit/*` (`Chart`, `Draw`, `Graph`, `Grid`, `Mermaid`, `Model`, `Order`, `Tree` — 231 exports)                                                                                                                                                       | Built-in `packages/types` only                      | **Migrate Internally to `Visual` & Keep Tier-B** | Stays strictly at `effect-diagram/kit/*` (never in root barrel); `kit/Graph`, `kit/Chart`, `kit/Order`, `kit/Draw` compile through public `Visual` (including `Visual.marks` bulk nodes & Vega-Lite `resolve`), enforcing `customLayout` share ceiling (`<= 15%`) and `allocBytesPerDraw <= 1.5×`. |
+| _(new)_                                                                                                                                                                                                                                             | —                                                   | **Add**                                          | `Diagram.DrawError`, `Diagram.drawTotal`, `Diagram.toVisual`, `Diagram.PartRef` helpers, and **`@effect-diagram/core/Story`** (`make`, `layer`, `scenario`, `step`, `drawAll`, `toTimeline`).                                                                                                      |
+
+### 2.3 `@effect-diagram/render` (51 v1 exports: 13 `Assets`, 5 `Frames`, 10 `Png`, 23 `Svg`)
+
+| v1 Export                                                                                                                                                                                                                                                                                                      | Cross-Repo Usage                            | Disposition                                    | v2 Contract / Rationale                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Frames.Still`                                                                                                                                                                                                                                                                                                 | `bench/reel.ts`, `cli`                      | **Rename → `Frames.Frame`**                    | Canonical name freed once `Scene.Frame` became `Viewport`; adds ping-pong buffer release handle (`release: Effect.Effect<void>`).                                                                                                                                                          |
+| `Frames.Seekable`, `Options`, `times`, `stream`                                                                                                                                                                                                                                                                | `cli`, `reel.ts`, `docs`                    | **Upgrade**                                    | Integer `Tick` + rational `Signal.Fps`, `Viewport.Viewport`, optional static `manifest()`, single-pass evaluation, K=2×workers ping-pong `Transferable.Uint8Array` pool (`< 64 KB/frame`), static world-space grain seed, `Effect.fn` + `Metric`.                                          |
+| `Png.write`                                                                                                                                                                                                                                                                                                    | `agent`, `board`, `cli`, `docs`, `fx`       | **Upgrade (`dual` + Literal + Baked Strokes)** | Predicate-form `dual` + `Effect.fn("effect-diagram/Png/write")`; uses `Svg.writeWithFonts({ colorMode: "literal", background, font: "none" })` (zero regex `<rect>` hacks); bakes `strokeScaling: "fixed"` transforms into geometry for `resvg` parity (Appendix A #1); `RcRef` WASM init. |
+| `Png.Rasterizer`, `PngError`, `Format`, `SessionOptions`, `Raster`, `Session`, `layerWasm`, `layerWasmPool`, `layerNative`                                                                                                                                                                                     | `agent`, `board`, `cli`, `reel.ts`, `docs`  | **Keep & Upgrade**                             | Add **`Png.layerAuto`** (`Layer.catchCause` chain: native → WASM pool → WASM); `Session.render` supports preallocated transferable target buffer for ping-pong pooling.                                                                                                                    |
+| `Assets.mimeOf`, `Assets.sizeOf`                                                                                                                                                                                                                                                                               | `agent`, `effect-diagram`                   | **Upgrade → `Option`**                         | Return `Option.Option<Mime>` / `Option.Option<Scene.Size>` instead of `\| undefined` (`API-06`).                                                                                                                                                                                           |
+| `Assets.Assets`, `AssetError`, `Found`, `Mime`, `Resolved`, `layerFiles`, `layerMemory`, `findAll`, `resolveAll`, `pictures`                                                                                                                                                                                   | `agent`, `cli`, `reel.ts`, `docs`           | **Keep & Upgrade**                             | Back lookups with `RequestResolver.withCache` (`ResolveImage`, `ProbeImage`) for cross-frame deduplication (`Spec 06 §2.1`); remove duplicate `Assets.Size` (use `Scene.Size`).                                                                                                            |
+| `Svg.safeHref`, `Svg.markFilter`, `Svg.groupFilter`                                                                                                                                                                                                                                                            | `board`, `effect-diagram`                   | **Upgrade → `Option`**                         | Return `Option.Option<string>` / `Option.Option<DefNode>` (`API-06`).                                                                                                                                                                                                                      |
+| `Svg.write`, `writeWithFonts`, `writeSelfContained`, `responsive`, `toCss`, `Options`, plus Tier-3 writer pieces (`describeMark`, `writeNode`, `clipNode`, `fillNode`, `styledMark`, `containerRules`, `cssVariable`, `fontStack`, `num`, `safeCssValue`, `safeText`, `DescribedMark`, `DefNode`, `DefColour`) | `board`, `scene`, `text`, `testing`, `docs` | **Keep & Upgrade**                             | Emit `vector-effect="non-scaling-stroke"` when `paint.strokeScaling === "fixed"`; full TSDoc on every field.                                                                                                                                                                               |
+| _(new)_                                                                                                                                                                                                                                                                                                        | —                                           | **Add**                                        | **`@effect-diagram/render/Video`** (`VideoError`, `EncodeOptions`, `EncodeReport`, `Encoder` Service, `EncoderLayer`, `dual` `Video.encode` accessor per `S7`).                                                                                                                            |
+
+---
+
+## 3. Complete Public Surface (Zero `...` Ellipses, `API-01` Sections 1–6)
+
+### 3.1 `@effect-diagram/layout/Layout` & `@effect-diagram/layout/Elk` (Layer 1b)
+
+```ts
+import type * as Combiner from "effect/Combiner"
+import type * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
+import type * as ExecutionPlan from "effect/ExecutionPlan"
+import type * as Layer from "effect/Layer"
+import type * as Reducer from "effect/Reducer"
+import type * as Schema from "effect/Schema"
+import type * as Kernel from "@effect-diagram/doc/Kernel"
+import type * as Part from "@effect-diagram/doc/Part"
+import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Solver from "@effect-diagram/scene/Solver"
+import type * as Visual from "@effect-diagram/scene/Visual"
+
+// ── 1. Public Engine Metadata (Replaces `groups.ts` WeakSets, PAT-19) ────────
+
+/** Public capability & behavioral metadata carried directly on every `Engine` / `EffectEngine`. */
+export interface EngineMeta {
+  /** True when the engine handles nested compound groups natively in one pass. */
+  readonly wholeGraph: boolean
+  /** True when the engine honors hierarchical flow direction (`TB`/`LR`/`BT`/`RL`). */
+  readonly flowOriented: boolean
+  /** True when the engine routes obstacle-avoiding detours around sibling boxes. */
+  readonly obstacleDetour: boolean
+  /** True when engine placements pass deterministic layout invariants without post-fixup. */
+  readonly deterministic: boolean
+}
+
+export type Axis = "x" | "y"
+export type Direction = "TB" | "BT" | "LR" | "RL"
+export type Side = "before" | "after" | "start" | "end" | "top" | "right" | "bottom" | "left"
+export type Targets = ReadonlyArray<string> | Part.Select
+export type Rule = Solver.LayoutRule // extended with existing model layout rule tags
+export type Tag = Rule["_tag"]
+
+export interface Spacing { readonly node: number; readonly rank: number; readonly edge: number }
+export interface Settings {
+  readonly direction?: Direction | undefined
+  readonly edgeLabels?: "inline" | "beside" | "notes" | undefined
+  readonly engine?: string | undefined
+  readonly forms?: ReadonlyArray<string> | undefined
+  readonly routes?: "curved" | "orthogonal" | "straight" | undefined
+  readonly rules?: ReadonlyArray<Rule> | undefined
+  readonly spacing?: { readonly node?: number | undefined; readonly rank?: number | undefined } | undefined
+}
+export interface Graph {
+  readonly direction: Direction
+  readonly form?: string | undefined
+  readonly nodes: ReadonlyArray<{ readonly id: string; readonly width: number; readonly height: number; readonly group?: string | undefined; readonly ports?: ReadonlyArray<Solver.PortSpec> | undefined }>
+  readonly edges: ReadonlyArray<{ readonly id: string; readonly from: string; readonly to: string; readonly fromPort?: string | undefined; readonly toPort?: string | undefined; readonly label?: { readonly width: number; readonly height: number } | undefined; readonly minlen?: number | undefined }>
+  readonly groups: ReadonlyArray<{ readonly id: string; readonly parent?: string | undefined; readonly padding: number; readonly label?: { readonly width: number; readonly height: number } | undefined }>
+  readonly rules: ReadonlyArray<Rule>
+  readonly previous?: ReadonlyMap<string, { readonly x: number; readonly y: number }> | undefined
+}
+export interface Placed {
+  readonly width: number
+  readonly height: number
+  readonly x: Float64Array
+  readonly y: Float64Array
+  readonly groups: Float64Array
+  readonly routes: ReadonlyArray<Float64Array>
+  readonly labels?: Float64Array | undefined
+  readonly unmet: ReadonlyArray<Rule>
+  readonly problems?: ReadonlyArray<Problem.Problem> | undefined
+}
+export interface RunOptions { readonly engines?: ReadonlyArray<Engine> | undefined }
+
+export interface Engine {
+  readonly name: string
+  readonly meta: EngineMeta
+  readonly capabilities: Solver.Capabilities
+  readonly honors: ReadonlyArray<Tag>
+  readonly run: (graph: Graph, spacing: Spacing, options?: RunOptions) => Kernel.Run<Placed>
+}
+export interface EffectEngine {
+  readonly name: string
+  readonly meta: EngineMeta
+  readonly capabilities: Solver.Capabilities
+  readonly honors: ReadonlyArray<Tag>
+  readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed, Solver.LayoutError>
+}
+
+export const DirectionSchema: Schema.Codec<Direction>
+export const RuleSchema: Schema.Codec<Rule>
+export const SettingsSchema: Schema.Codec<Settings>
+export const ReducerSettings: Reducer.Reducer<Settings>
+export const combiner: Combiner.Combiner<Settings>
+
+// ── 2. Built-in Pure Engines & `Visual` Bridges ──────────────────────────────
+
+export const layered: Engine
+export const tree: Engine
+export const grid: Engine
+export const radial: Engine
+export const stress: Engine
+export const rail: Engine
+export const manual: Engine
+export const engine: { (options: Engine): Engine; (options: EffectEngine): EffectEngine }
+
+/** Embed a laid-out graph cleanly inside any `Visual` tree via public `Visual.customLayout` (`PAT-19`). */
+export const visualGraph: (options: {
+  readonly key: string
+  readonly version: number
+  readonly direction?: Direction | undefined
+  readonly nodes: ReadonlyArray<{ readonly id: string; readonly visual: Visual.Visual; readonly ports?: ReadonlyArray<Solver.PortSpec> | undefined }>
+  readonly edges: ReadonlyArray<{ readonly id: string; readonly from: string; readonly to: string; readonly label?: string | Visual.Visual<"sync"> | undefined }>
+  readonly rules?: ReadonlyArray<Solver.LayoutRule> | undefined
+}) => Visual.Visual<"async">
+
+// ── 6. Registry, `Solver` Layers, Input Routing (`S6`) & Fallbacks ───────────
+
+export interface Registry { readonly engines: Readonly<Record<string, Engine | EffectEngine>> }
+export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("~effect-diagram/layout/Engines", { defaultValue: () => ({ engines: {} }) }) {}
+export const register: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>
+export const provide: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>
+
+/** Registers all built-in pure engines and provides `Solver.Solver` (`/*#__PURE__*/`). */
+export const layerBuiltins: Layer.Layer<Solver.Solver>
+
+/** Input-driven router `Layer` (`PAT-20`, `S6`): builds each route's `Layer` once in scope! */
+export const route: <E1, R1, E2, R2>(
+  routes: ReadonlyArray<{
+    readonly when: (request: Solver.LayoutRequest) => boolean
+    readonly layer: Layer.Layer<Solver.Solver, E1, R1>
+  }>,
+  otherwise: Layer.Layer<Solver.Solver, E2, R2>
+) => Layer.Layer<Solver.Solver, E1 | E2, R1 | R2>
+
+// Subpath `@effect-diagram/layout/Elk` (tree-shakeable, never imported by core bundles):
+export declare namespace Elk {
+  export const layerElkWorker: Layer.Layer<Solver.Solver, Solver.LayoutError>
+  /** Acquisition-time fallback via `Layer.catchCause`: chosen once when the layer builds. */
+  export const layerElkOrBuiltin: Layer.Layer<Solver.Solver>
+  /** Call-time retry/fallback plan (properly typed `ExecutionPlan`). */
+  export const planElkThenBuiltin: ExecutionPlan.ExecutionPlan<Solver.Solver, Solver.LayoutError, never>
+}
+```
+
+### 3.2 `@effect-diagram/core/Diagram`, `@effect-diagram/core/Story` & `@effect-diagram/core/Mermaid` (Layer 4)
+
+```ts
+import type * as Data from "@effect-diagram/doc/Data"
+import type * as Kernel from "@effect-diagram/doc/Kernel"
+import type * as Part from "@effect-diagram/doc/Part"
+import type * as Patch from "@effect-diagram/doc/Patch"
+import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Drag from "@effect-diagram/drag/Drag"
+import type * as Layout from "@effect-diagram/layout/Layout"
+import type * as Transition from "@effect-diagram/morph/Transition"
+import type * as Motion from "@effect-diagram/motion/Motion"
+import type * as Look from "@effect-diagram/scene/Look"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Solver from "@effect-diagram/scene/Solver"
+import type * as Visual from "@effect-diagram/scene/Visual"
+import type * as Text from "@effect-diagram/text/Text"
+import type * as Differ from "effect/Differ"
+import type * as Effect from "effect/Effect"
+import type * as Inspectable from "effect/Inspectable"
+import type * as JsonSchema from "effect/JsonSchema"
+import type * as Layer from "effect/Layer"
+import type * as Optic from "effect/Optic"
+import type * as Option from "effect/Option"
+import type * as Pipeable from "effect/Pipeable"
+import type * as Result from "effect/Result"
+import type * as Schema from "effect/Schema"
+import type * as Stream from "effect/Stream"
+import type * as Fit from "./Fit.ts"
+
+// ── 1. Model, DrawEnv (Replaces Diagram.Context), Errors & Immutable Struct ──
+
+export const TypeId = "~effect-diagram/core/Diagram" as const
+export type TypeId = typeof TypeId
+
+/** Typed recoverable failure during `Diagram.draw` (internal defects propagate instead of blanket `catchDefect`). */
+export class DrawError extends /*#__PURE__*/ Schema.TaggedError<DrawError>()("DrawError", {
+  reason: /*#__PURE__*/ Schema.Literals(["LayoutFailed", "BudgetExceeded", "InvalidModel"]),
+  diagram: Schema.String,
+  detail: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  cause: /*#__PURE__*/ Schema.optionalKey(Schema.Defect)
+}) {}
+
+/** Explicit drawing environment passed to a diagram's `visual` builder (no shadowing of `effect/Context`). */
+export interface DrawEnv {
+  readonly look: Look.Look
+  readonly width: number | undefined
+  readonly measure: Text.Measure
+  readonly engines: ReadonlyArray<Layout.Engine | Layout.EffectEngine>
+  readonly previous: Option.Option<Visual.PreparedVisual>
+}
+
+export interface DrawOptions {
+  readonly width?: number | undefined
+  readonly look?: Look.Look | undefined
+  readonly minText?: number | undefined
+  readonly previous?: Visual.PreparedVisual | Scene.Scene | undefined
+  readonly budget?: Partial<Kernel.Limits> | undefined
+}
+
+export interface Drawn<M = unknown> {
+  readonly model: M
+  readonly prepared: Visual.PreparedVisual
+  readonly scene: Scene.Scene
+  readonly problems: ReadonlyArray<Problem.Problem>
+  readonly form: string
+}
+
+export type Drawing<M> = (model: M, env: DrawEnv) => Visual.Visual | Kernel.Run<Scene.Scene>
+export type Lint<M> = (model: M) => ReadonlyArray<Problem.Problem>
+export interface Guide<M> {
+  readonly summary: string
+  readonly example: M
+  readonly tips?: ReadonlyArray<string> | undefined
+}
+
+/** Immutable, `Pipeable` Diagram descriptor — NEVER mutates its `.schema` (`Spec 05 §2.2`). */
+export interface Diagram<M, E = M> extends Pipeable.Pipeable, Inspectable.Inspectable {
+  readonly [TypeId]: TypeId
+  readonly name: string
+  readonly schema: Schema.Codec<M, E>
+  readonly drawing: Drawing<M>
+  readonly catalog: Part.Catalog
+  readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
+  readonly forms: ReadonlyArray<Fit.Form<M>>
+  readonly engines: ReadonlyArray<Layout.Engine>
+  readonly lint: ReadonlyArray<Lint<M>>
+  readonly guide: Guide<M>
+  readonly table: Option.Option<Data.Table>
+  readonly drag: Option.Option<Drag.Override<M>>
+  readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
+  readonly part: <K extends Part.Collections<M>>(collection: K, id: string) => Part.PartRef
+  readonly at: <K extends Part.Collections<M>>(collection: K, id: string) => Optic.Optional<M, Part.ElementOf<M, K>>
+  /** Type-safe `Part.Select` builder autocompleting user model fields (compiles to plain JSON `Part.Select`). */
+  readonly select: <K extends Part.Collections<M>>(
+    collection: K,
+    options?: {
+      readonly where?:
+        | Partial<{ readonly [F in keyof Part.ElementOf<M, K>]: Part.Test | Part.ElementOf<M, K>[F] }>
+        | undefined
+      readonly ids?: ReadonlyArray<string> | undefined
+      readonly class?: string | undefined
+      readonly role?: Scene.Role | undefined
+    }
+  ) => Part.Select
+  readonly differ: Differ.Differ<M, Patch.Patch>
+}
+
+export type Any = Diagram<any, any>
+export const isDiagram: (u: unknown) => u is Any
+
+// ── 2–4. Constructors & Predicate-Form `dual` Operations ─────────────────────
+
+export interface MakeOptions<M> {
+  readonly name: string
+  readonly drawing: Drawing<M>
+  readonly guide: Guide<M>
+  readonly forms?: ReadonlyArray<Fit.Form<M>> | undefined
+  readonly engines?: ReadonlyArray<Layout.Engine> | undefined
+  readonly lint?: ReadonlyArray<Lint<M>> | undefined
+  readonly describe?: ((model: M) => string) | undefined
+  readonly table?: Data.Table | undefined
+  readonly drag?: Drag.Override<M> | undefined
+  readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
+  readonly draws?:
+    | ReadonlyArray<keyof Look.Style>
+    | ((scene: Scene.Scene) => ReadonlyArray<keyof Look.Style>)
+    | undefined
+  readonly derive?: ((model: M) => M) | undefined
+  readonly styles?: ((model: M) => Iterable<readonly [part: string, style: Look.Style]>) | undefined
+}
+
+export const make: {
+  <M>(options: MakeOptions<M>): <E>(schema: Schema.Codec<M, E>) => Diagram<M, E>
+  <M, E>(schema: Schema.Codec<M, E>, options: MakeOptions<M>): Diagram<M, E>
+}
+
+export const draw: {
+  <M>(
+    model: M,
+    options?: DrawOptions
+  ): <E>(self: Diagram<M, E>) => Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics>
+  <M, E>(
+    self: Diagram<M, E>,
+    model: M,
+    options?: DrawOptions
+  ): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics>
+}
+/** Resilient untrusted-input drawing (salvages + captures recoverable errors as `Problem`s). */
+export const drawUnknown: {
+  (
+    input: unknown,
+    options?: DrawOptions
+  ): <M, E>(self: Diagram<M, E>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
+  <M, E>(self: Diagram<M, E>, input: unknown, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
+}
+export const drawTotal: {
+  <M>(model: M, options?: DrawOptions): <E>(self: Diagram<M, E>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
+  <M, E>(self: Diagram<M, E>, model: M, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
+}
+export const toVisual: {
+  <M>(model: M, env: DrawEnv): <E>(self: Diagram<M, E>) => Visual.Visual
+  <M, E>(self: Diagram<M, E>, model: M, env: DrawEnv): Visual.Visual
+}
+
+/** The ONE Catalog-to-Drag bridge (`PAT-19` — eliminates `drag ↔ core` cycle). */
+export const dragTarget: {
+  <M>(options?: DrawOptions): <E>(self: Diagram<M, E>) => Drag.Target<M, Drag.Choice, Text.TextMetrics, never>
+  <M, E>(self: Diagram<M, E>, options?: DrawOptions): Drag.Target<M, Drag.Choice, Text.TextMetrics, never>
+}
+
+export const check: {
+  (
+    input: unknown,
+    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
+  ): <M, E>(self: Diagram<M, E>) => Result.Result<M, Problem.DiagramError>
+  <M, E>(
+    self: Diagram<M, E>,
+    input: unknown,
+    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
+  ): Result.Result<M, Problem.DiagramError>
+}
+export const problems: {
+  (
+    input: unknown,
+    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
+  ): <M, E>(self: Diagram<M, E>) => ReadonlyArray<Problem.Problem>
+  <M, E>(
+    self: Diagram<M, E>,
+    input: unknown,
+    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
+  ): ReadonlyArray<Problem.Problem>
+}
+export const salvage: {
+  (
+    input: unknown,
+    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
+  ): <M, E>(
+    self: Diagram<M, E>
+  ) => { readonly model: M; readonly applied: Patch.Patch; readonly problems: ReadonlyArray<Problem.Problem> }
+  <M, E>(
+    self: Diagram<M, E>,
+    input: unknown,
+    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
+  ): { readonly model: M; readonly applied: Patch.Patch; readonly problems: ReadonlyArray<Problem.Problem> }
+}
+export const describe: {
+  <M>(model: M): <E>(self: Diagram<M, E>) => string
+  <M, E>(self: Diagram<M, E>, model: M): string
+}
+export const responsive: {
+  <M>(
+    model: M,
+    options: DrawOptions & { readonly min: number; readonly max: number }
+  ): <E>(
+    self: Diagram<M, E>
+  ) => Effect.Effect<
+    ReadonlyArray<{ readonly from: number; readonly drawn: Drawn<M> }>,
+    DrawError | Solver.LayoutError,
+    Text.TextMetrics
+  >
+  <M, E>(
+    self: Diagram<M, E>,
+    model: M,
+    options: DrawOptions & { readonly min: number; readonly max: number }
+  ): Effect.Effect<
+    ReadonlyArray<{ readonly from: number; readonly drawn: Drawn<M> }>,
+    DrawError | Solver.LayoutError,
+    Text.TextMetrics
+  >
+}
+export const atWidths: {
+  <M, Err, R>(
+    model: M,
+    widths: Stream.Stream<number, Err, R>,
+    options?: DrawOptions
+  ): <E>(self: Diagram<M, E>) => Stream.Stream<Drawn<M>, Err | DrawError | Solver.LayoutError, R | Text.TextMetrics>
+  <M, E, Err, R>(
+    self: Diagram<M, E>,
+    model: M,
+    widths: Stream.Stream<number, Err, R>,
+    options?: DrawOptions
+  ): Stream.Stream<Drawn<M>, Err | DrawError | Solver.LayoutError, R | Text.TextMetrics>
+}
+export const toJsonSchema: <M, E>(self: Diagram<M, E>) => JsonSchema.Document<"draft-2020-12">
+export const register: (entries: ReadonlyArray<Any | MermaidCodec<any>>) => Layer.Layer<never>
+
+// ── Story (`@effect-diagram/core/Story` — D2-Style Layer/Scenario/Step) ──────
+
+export declare namespace Story {
+  export const TypeId: "~effect-diagram/core/Story"
+  export type Kind = "base" | "layer" | "scenario" | "step"
+  export interface Entry<M> {
+    readonly id: string
+    readonly kind: Kind
+    readonly model: M
+    readonly transition?: Transition.TransitionOptions | undefined
+  }
+  export interface Story<M, E = M> extends Pipeable.Pipeable, Inspectable.Inspectable {
+    readonly [TypeId]: typeof TypeId
+    readonly diagram: Diagram<M, E>
+    readonly entries: ReadonlyArray<Entry<M>>
+  }
+  export const isStory: (u: unknown) => u is Story<unknown, unknown>
+  export const make: <M, E>(diagram: Diagram<M, E>, base: M) => Story<M, E>
+  /** Independent sub-board inheriting zero edits from base (`D2 layer`). */
+  export const layer: {
+    <M>(id: string, model: M): <E>(self: Story<M, E>) => Story<M, E>
+    <M, E>(self: Story<M, E>, id: string, model: M): Story<M, E>
+  }
+  /** Alternative branch inheriting directly from base (`D2 scenario`). */
+  export const scenario: {
+    <M>(
+      id: string,
+      edit: (base: M) => M,
+      options?: { readonly transition?: Transition.TransitionOptions | undefined }
+    ): <E>(self: Story<M, E>) => Story<M, E>
+    <M, E>(
+      self: Story<M, E>,
+      id: string,
+      edit: (base: M) => M,
+      options?: { readonly transition?: Transition.TransitionOptions | undefined }
+    ): Story<M, E>
+  }
+  /** Sequential narrative progression inheriting from the previous entry (`D2 step`). */
+  export const step: {
+    <M>(
+      id: string,
+      edit: (prev: M) => M,
+      options?: { readonly transition?: Transition.TransitionOptions | undefined }
+    ): <E>(self: Story<M, E>) => Story<M, E>
+    <M, E>(
+      self: Story<M, E>,
+      id: string,
+      edit: (prev: M) => M,
+      options?: { readonly transition?: Transition.TransitionOptions | undefined }
+    ): Story<M, E>
+  }
+  /** Draw every entry sequentially seeding each step from the previous `PreparedVisual` (`smallEditSmallMove`). */
+  export const drawAll: {
+    (
+      options?: DrawOptions
+    ): <M, E>(
+      self: Story<M, E>
+    ) => Effect.Effect<ReadonlyArray<Drawn<M>>, DrawError | Solver.LayoutError, Text.TextMetrics>
+    <M, E>(
+      self: Story<M, E>,
+      options?: DrawOptions
+    ): Effect.Effect<ReadonlyArray<Drawn<M>>, DrawError | Solver.LayoutError, Text.TextMetrics>
+  }
+  /** Compile a story directly into a `Motion.Timeline` morphing across steps. */
+  export const toTimeline: {
+    (
+      options?: DrawOptions & { readonly hold?: import("effect/Duration").Input | undefined }
+    ): <M, E>(self: Story<M, E>) => Effect.Effect<Motion.Timeline, DrawError | Solver.LayoutError, Text.TextMetrics>
+    <M, E>(
+      self: Story<M, E>,
+      options?: DrawOptions & { readonly hold?: import("effect/Duration").Input | undefined }
+    ): Effect.Effect<Motion.Timeline, DrawError | Solver.LayoutError, Text.TextMetrics>
+  }
+}
+
+// ── Mermaid (`@effect-diagram/core/Mermaid` — Zero WeakMap Backdoors, PAT-19) ─
+
+export interface MermaidCodec<M> {
+  readonly _tag: "MermaidCodec"
+  readonly keyword: string
+  readonly keywords: ReadonlyArray<string>
+  readonly ignoreCase: boolean
+  readonly codec: Schema.Codec<M, string>
+  readonly diagram: Diagram<M, any>
+  /** Public codec operations (replaces `Mermaid.ts:60` private WeakMap so wrapped/proxied codecs pass Wrapping Law!). */
+  readonly parseBody: (
+    body: string,
+    budget?: Partial<Kernel.Limits>
+  ) => Result.Result<{ readonly model: M; readonly problems: ReadonlyArray<Problem.Problem> }, Problem.DiagramError>
+  readonly printBody: (model: M) => { readonly text: string; readonly problems: ReadonlyArray<Problem.Problem> }
+}
+```
+
+### 3.3 `@effect-diagram/render` (`Svg`, `Png`, `Frames`, `Video`, `Assets` — Layer 4)
+
+```ts
+import type * as Motion from "@effect-diagram/motion/Motion"
+import type * as Signal from "@effect-diagram/motion/Signal"
+import type * as Look from "@effect-diagram/scene/Look"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Viewport from "@effect-diagram/scene/Viewport"
+import type * as Text from "@effect-diagram/text/Text"
+import type * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Layer from "effect/Layer"
+import type * as Option from "effect/Option"
+import type * as Path from "effect/Path"
+import type * as Schema from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import type * as Stream from "effect/Stream"
+
+// ── Svg (`@effect-diagram/render/Svg`) ───────────────────────────────────────
+
+export declare namespace Svg {
+  export interface Options {
+    readonly scheme?: Look.Scheme | undefined
+    readonly colorMode?: "variables" | "literal" | undefined
+    readonly background?: "canvas" | "transparent" | (string & {}) | undefined
+    readonly size?: "natural" | "fill" | "none" | undefined
+    readonly font?: "link" | "none" | Text.FontFace | ReadonlyArray<Text.FontFace> | undefined
+    readonly idPrefix?: string | undefined
+    readonly images?: ((href: string) => Option.Option<string>) | undefined
+    readonly noise?: ((size: number, seed: number) => Option.Option<string>) | undefined
+  }
+  export const write: {
+    (options?: Options): (self: Scene.Scene) => string
+    (self: Scene.Scene, options?: Options): string
+  }
+  export const writeWithFonts: {
+    (options?: Omit<Options, "font">): (self: Scene.Scene) => Effect.Effect<string, Text.FontError, Text.Fonts>
+    (self: Scene.Scene, options?: Omit<Options, "font">): Effect.Effect<string, Text.FontError, Text.Fonts>
+  }
+  export const writeSelfContained: {
+    (
+      options?: Omit<Options, "font" | "images">
+    ): (self: Scene.Scene) => Effect.Effect<string, Text.FontError, Text.Fonts>
+    (self: Scene.Scene, options?: Omit<Options, "font" | "images">): Effect.Effect<string, Text.FontError, Text.Fonts>
+  }
+  export const responsive: (
+    drawings: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>,
+    options?: Options
+  ) => string
+  export const toCss: (palette: Scene.Scene["palette"], scheme: Look.Scheme, prefix?: string) => string
+  export const safeHref: (href: string) => Option.Option<string>
+  // Tier 3 writer pieces: describeMark, markFilter (-> Option), groupFilter (-> Option), writeNode, clipNode, fillNode, styledMark, containerRules, cssVariable, fontStack, num, safeCssValue, safeText
+}
+
+// ── Png (`@effect-diagram/render/Png`) ───────────────────────────────────────
+
+export declare namespace Png {
+  export type Format = "rgba" | "png"
+  export class PngError extends Schema.TaggedError<PngError>()("PngError", {
+    reason: Schema.String,
+    cause: Schema.optionalKey(Schema.Defect)
+  }) {}
+  export interface Raster {
+    readonly width: number
+    readonly height: number
+    readonly data: Uint8Array
+  }
+  export interface SessionOptions {
+    readonly format: Format
+    readonly scale: number
+    readonly fonts?: ReadonlyArray<Uint8Array> | undefined
+    readonly images?: ReadonlyMap<string, Uint8Array> | undefined
+  }
+  export interface Session {
+    readonly concurrency: number
+    /** Render `svg` into optional preallocated transferable `target` buffer (ping-pong pool). */
+    readonly render: (
+      svg: string,
+      images?: ReadonlyMap<string, Uint8Array>,
+      target?: Uint8Array
+    ) => Effect.Effect<Raster, PngError>
+  }
+  export class Rasterizer extends Context.Service<Rasterizer, {
+    readonly rasterize: (
+      svg: string,
+      options: {
+        readonly scale: number
+        readonly format?: Format | undefined
+        readonly fonts?: ReadonlyArray<Uint8Array> | undefined
+        readonly images?: ReadonlyMap<string, Uint8Array> | undefined
+      }
+    ) => Effect.Effect<Uint8Array, PngError>
+    readonly session: (options: SessionOptions) => Effect.Effect<Session, PngError, Scope.Scope>
+  }>()("~effect-diagram/render/Png/Rasterizer") {}
+  export interface WriteOptions {
+    readonly scale?: number | undefined
+    readonly scheme?: "light" | "dark" | undefined
+    readonly look?: Look.Look | undefined
+    readonly background?: "canvas" | "transparent" | (string & {}) | undefined
+  }
+  /** `dual` + `Effect.fn("effect-diagram/Png/write")`: literal SVG + geometry-baked non-scaling strokes (Appendix A #1). */
+  export const write: {
+    (options?: WriteOptions): (self: Scene.Scene) => Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
+    (self: Scene.Scene, options?: WriteOptions): Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
+  }
+  export const layerNative: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
+  export const layerWasmPool: (
+    options?: { readonly size?: number | undefined }
+  ) => Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
+  export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
+  /** Acquisition-time fallback via `Layer.catchCause` (native -> WASM pool -> WASM, chosen once at layer build). */
+  export const layerAuto: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
+}
+
+// ── Frames (`@effect-diagram/render/Frames`) ─────────────────────────────────
+
+export declare namespace Frames {
+  export interface Seekable {
+    readonly durationMs: number
+    readonly viewport?: Viewport.Viewport | undefined
+    readonly atFrame: (frame: number, fps: Signal.Fps) => Scene.Scene
+    readonly manifest?: (() => Motion.ResourceManifest) | undefined
+  }
+  export interface Options {
+    readonly fps?: Signal.Fps | undefined
+    readonly scale?: number | undefined
+    readonly format?: Png.Format | undefined
+    readonly scheme?: "light" | "dark" | undefined
+    readonly background?: "canvas" | "transparent" | (string & {}) | undefined
+    readonly reuse?: "moving" | "exact" | "none" | undefined
+  }
+  /** Rendered animation frame (replaces v1 `Frames.Still`) with ping-pong pool buffer release hook. */
+  export interface Frame {
+    readonly index: number
+    readonly timeMs: number
+    readonly width: number
+    readonly height: number
+    readonly data: Uint8Array
+    readonly repeat: boolean
+    /** Transfers `data.buffer` back to the K=2×workers ping-pong pool once consumed (`< 64 KB/frame` steady-state alloc). */
+    readonly release: Effect.Effect<void>
+  }
+  export const times: {
+    (fps?: Signal.Fps): (self: Seekable) => ReadonlyArray<number>
+    (self: Seekable, fps?: Signal.Fps): ReadonlyArray<number>
+  }
+  export const stream: {
+    (
+      options?: Options
+    ): (self: Seekable) => Stream.Stream<Frame, Png.PngError | Text.FontError, Png.Rasterizer | Text.Fonts>
+    (
+      self: Seekable,
+      options?: Options
+    ): Stream.Stream<Frame, Png.PngError | Text.FontError, Png.Rasterizer | Text.Fonts>
+  }
+}
+
+// ── Video (`@effect-diagram/render/Video` — Platform-Neutral Contract, S7) ───
+
+export declare namespace Video {
+  export class VideoError extends Schema.TaggedError<VideoError>()("VideoError", {
+    reason: Schema.String,
+    cause: Schema.optionalKey(Schema.Defect)
+  }) {}
+  export interface EncodeOptions {
+    readonly format: "mp4" | "webm" | "mov" | "gif"
+    readonly fps: Signal.Fps
+    readonly width: number
+    readonly height: number
+    readonly out: string
+    readonly quality?: "draft" | "standard" | "high" | undefined
+  }
+  export interface EncodeReport {
+    readonly out: string
+    readonly frames: number
+    readonly bytes: number
+    readonly durationMs: number
+  }
+  export class Encoder extends Context.Service<Encoder, {
+    readonly encode: (
+      frames: Stream.Stream<Frames.Frame, Png.PngError | Text.FontError>,
+      options: EncodeOptions
+    ) => Effect.Effect<EncodeReport, VideoError | Png.PngError | Text.FontError>
+  }>()("~effect-diagram/render/Video/Encoder") {}
+  export type EncoderLayer<E = never, R = never> = Layer.Layer<Encoder, E, R>
+  /** `dual` module-level service accessor (`API-06`, `S7`) wrapped in `Effect.fn("effect-diagram/Video/encode")`. */
+  export const encode: {
+    (
+      options: EncodeOptions
+    ): <R>(
+      frames: Stream.Stream<Frames.Frame, Png.PngError | Text.FontError, R>
+    ) => Effect.Effect<EncodeReport, VideoError | Png.PngError | Text.FontError, R | Encoder>
+    <R>(
+      frames: Stream.Stream<Frames.Frame, Png.PngError | Text.FontError, R>,
+      options: EncodeOptions
+    ): Effect.Effect<EncodeReport, VideoError | Png.PngError | Text.FontError, R | Encoder>
+  }
+}
+
+// ── Assets (`@effect-diagram/render/Assets` — RequestResolver.withCache) ─────
+
+export declare namespace Assets {
+  export type Mime = "image/png" | "image/jpeg" | "image/webp" | "image/gif" | "image/avif"
+  export interface Resolved {
+    readonly bytes: Uint8Array
+    readonly mime: Mime
+  }
+  export interface Found {
+    readonly pictures: ReadonlyMap<string, Resolved>
+    readonly missing: ReadonlyMap<string, AssetError>
+  }
+  export class AssetError extends Schema.TaggedError<AssetError>()("AssetError", {
+    href: Schema.String,
+    reason: Schema.String,
+    cause: Schema.optionalKey(Schema.Defect)
+  }) {}
+  export class Assets extends Context.Service<Assets, {
+    readonly resolve: (href: string) => Effect.Effect<Resolved, AssetError>
+    readonly probe?: ((href: string) => Effect.Effect<Scene.Size, AssetError>) | undefined
+  }>()("~effect-diagram/render/Assets") {}
+  export const mimeOf: (bytes: Uint8Array) => Option.Option<Mime>
+  export const sizeOf: (bytes: Uint8Array) => Option.Option<Scene.Size>
+  export const findAll: (hrefs: ReadonlyArray<string>) => Effect.Effect<Found>
+  export const resolveAll: (hrefs: ReadonlyArray<string>) => Effect.Effect<ReadonlyMap<string, Resolved>>
+  export const pictures: (scene: Scene.Scene) => Effect.Effect<ReadonlyMap<string, Resolved>>
+  export const layerMemory: (
+    pictures: ReadonlyMap<string, Uint8Array> | Readonly<Record<string, Uint8Array>>
+  ) => Layer.Layer<Assets>
+  export const layerFiles: (root: string) => Layer.Layer<Assets, never, FileSystem.FileSystem | Path.Path>
+}
+```
+
+---
+
+## 4. Compile-Time Bad-Usage Matrix (`packages/effect-diagram/test/types/diagram-layout-render.type.test.ts`)
+
+| #      | Assertion (`@ts-expect-error` / `expectTypeOf`)                                                              | Proves                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| **D1** | `Schema.decodeUnknownSync(Flowchart.diagram)(raw)` (passing `Diagram` instead of `Flowchart.diagram.schema`) | `Diagram<M, E>` is an immutable struct, never a mutated Schema function (`Spec 05`).             |
+| **D2** | `Flowchart.diagram.select("nodes", { where: { nonExistent: 123 } })`                                         | Type-safe `select` rejects invalid field names at compile time (`T4`).                           |
+| **D3** | `Diagram.draw(Flowchart.diagram)(model)` (v1 double-curried call)                                            | `dual` signature eliminates manual double-currying (`API-05`).                                   |
+| **D4** | `Effect.runSync(Diagram.draw(Flowchart.diagram, model))` (no `TextMetrics`)                                  | Explicit `Text.TextMetrics` Service enforced (`P0-09`).                                          |
+| **D5** | `Layout.route([{ when: () => true, solver: rawShape }], fallback)`                                           | `Layout.route` enforces `Layer<Solver, E, R>` (`S6`).                                            |
+| **D6** | `Assets.mimeOf(bytes).startsWith("image/")` / `Svg.safeHref(u).length`                                       | `Option` return contract enforced on `Assets` & `Svg` (`API-06`).                                |
+| **D7** | `Frames.stream(tl).pipe(Video.encode(opts))` inferred `R`                                                    | `expectTypeOf` confirms `R = Png.Rasterizer \| Text.Fonts \| Video.Encoder` (zero `Scope` leak). |
+
+---
+
+## 5. Four-Lens Adversarial Review Checklist
+
+- [x] **Effect Maintainer:** Zero `WeakMap` / `WeakSet` backdoors (`Mermaid.ts`, `groups.ts`); `Diagram<M, E>` never
+      mutates `Schema`; `Layout.route` composes `Layer`s directly; `Png.layerAuto` uses `Layer.catchCause`; `Assets` uses
+      `RequestResolver.withCache`; all `dual` functions use `TypeId` predicates and `Effect.fn` spans.
+- [x] **First-Time Author:** `Diagram.draw(Flowchart.diagram, model)` and `Frames.stream(tl).pipe(Video.encode(opts))`
+      stay in single pipelines; `Story.step` builds multi-step animations in 4 lines; `Layers.render` wires `TextMetrics`,
+      `Fonts`, and `Png.layerAuto` in one line.
+- [x] **Extender / Provider Author:** `Diagram.dragTarget` isolates the `Catalog` bridge in `core` (zero `drag ↔ core`
+      cycle); `Video.Encoder`, `Png.Rasterizer`, `Solver.Solver`, and `Assets` all swap in ~10 LOC (`PAT-20`); `MermaidCodec`
+      is transparently wrappable.
+- [x] **AI Agent / LLM Author:** `Diagram.drawUnknown` cleanly separates untrusted LLM recovery from internal defects;
+      `Diagram.toJsonSchema` exports draft 2020-12 from `.schema`; `Layout.Placed.unmet` & `Solver.Placed.unhonored` report
+      exact ignored constraints.

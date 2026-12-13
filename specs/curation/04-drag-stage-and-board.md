@@ -1,0 +1,750 @@
+# Module Curation Sheet 04: Phase 4 — `@effect-diagram/drag` (`Drag`, `DragTesting`), `@effect-diagram/board` (`Stage`, `Board`, `A11y`, `ui`) & `effect-diagram/Layers`
+
+- **Governs:** Phase 4 ([specs/04-interaction-and-board.md](../04-interaction-and-board.md)) — Layer 3b & Layer 4/5
+  interactive public API contracts
+- **Audits:** [packages/drag/etc/drag.api.md](../../packages/drag/etc/drag.api.md) (38 v1 exports: 34 `Drag` + 4
+  `DragTesting`) and [packages/board/etc/board.api.md](../../packages/board/etc/board.api.md) (24 v1 exports: 13
+  `Board` + 9 `ui` + 2 `ui/testing`)
+- **Conforms to:** [docs/api-design.md](../../docs/api-design.md) (`API-01`–`API-10`) &
+  [docs/patterns.md](../../docs/patterns.md) (`PAT-01`–`PAT-20`)
+- **Status:** Ready for Review & Type-First Stubbing (`packages/effect-diagram/test/types/drag-board.type.test.ts`)
+
+---
+
+## 1. Mental Model & Non-Goals
+
+Phase 4 delivers **provably-correct interactive feel** across two clean layers without a single sideways or upward
+package cycle (`PAT-19`):
+
+- **Layer 3b — `@effect-diagram/drag` (`Drag`, `DragTesting`):**
+  - Polymorphic spatial state-space algebra `Drag.Spec<S, A = S>` over **any** application state `S`, importing
+    strictly Layer 0 (`@effect-diagram/scene`) and Layer 2 (`@effect-diagram/morph`) — ZERO `Part`, `Patch`, `Layout`,
+    `TextMetrics`, or `Motion` imports!
+  - Driven by a dedicated **single-owner Drag actor** (`Queue.sliding(1)` moves + `Queue.bounded(64)` commands + static
+    `Scene.index.kNearest` + `PubSub.sliding({ capacity: 1, replay: 1 })` previews + `TxRef<Status>` via `Effect.txRetry`),
+    screen-px `Drag.Feel` (`Context.Reference`), swappable `Drag.VarySolver` (`Context.Service`: dual 2×2 LM + COBYLA),
+    and **14 black-box `DragTesting.feel` laws** evaluated purely over the `Preview` stream (zero `Started.memory`
+    white-box hooks!).
+- **Layer 4 — `@effect-diagram/board` (`Stage`, `Board`, `A11y`, `ui`, `ui/testing`):**
+  - **`Stage`** is the generic interactive runtime over any `Visual`/`Scene` + Layer 0 `Camera` + `Motion.Player` +
+    `Drag.Target<S>` + hierarchical `ToolState` statechart (zero `Diagram` dependency!).
+  - **`Board<M>`** specializes `Stage` for structured `Diagram<M, E>` editing: optimistic-CAS STM `TxRef<BoardDoc>` +
+    bounded `TxPubSub` (with `accept` and Stage-1 `Visual.prepare` strictly outside transactions), `dual` `Board.batch`/
+    history marks (`S5`), `Binding<M>`, formal non-conflict drag rebase, HLC `Board.Persistence`, `A11y.Announcer`, and
+    public `board.viewAdapter` (deleting `board.ts:64-66,113` `WeakMap`s!).
+  - **`ui`** binds `Board`/`Stage` to `effect/ui` + `effect/reactivity` (`UiAtom`, `Feature`, `MediaQueries.listen` →
+    `Motion.Preferences`, `AnimationFrames.listen` → `FrameClock.layerUi`, open `BoardPlugin[]`).
+- **Layer 5 — `effect-diagram/Layers`:**
+  - Transparent one-line bundle presets (`Layers.headless`, `Layers.render`, `Layers.browser`, `Layers.test`) so Tier-1
+    users wire explicit `Context.Service` capabilities in a single `.pipe(Effect.provide(...))` call.
+- **Explicit Non-Goals:**
+  - Zero `Catalog`/`Patch`/`Layout.Rule` drag generation inside `@effect-diagram/drag` (lives strictly in Layer 4
+    `@effect-diagram/core`'s `Diagram.dragTarget` — breaks `drag ↔ core` cycle).
+  - Zero HLC `EventLog` network sync inside core `Board` (implemented as opt-in Layer 5 `@effect-diagram/board/EventLog`
+    in Sheet 05).
+
+---
+
+## 2. Complete Diff Audits Against `drag.api.md` & `board.api.md`
+
+### 2.1 `@effect-diagram/drag` (38 v1 exports: 34 `Drag` + 4 `DragTesting`)
+
+| v1 Export                                                                                                                                                                                                                                         | Cross-Repo Usage                                     | Disposition                                                         | v2 Module & Contract                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Choice`, `Draggable`, `Generated`, `Gesture`, `Override`, `ValueAxis`, `generate`, `specAt`, `moves`, `valueSpec`                                                                                                                                | `agent`, `board`, `core`, `types`, `testing`, `docs` | **Move → `@effect-diagram/core`** (under `Diagram` / `DragCatalog`) | Eliminates `drag ↔ core` cycle and removes `Part`, `Patch`, `Layout`, and `TextMetrics` imports from `@effect-diagram/drag` (`PAT-19`, P0-06).                                                                                                                                                                             |
+| `Frame`                                                                                                                                                                                                                                           | `board`                                              | **Rename & Upgrade → `Preview<A>`**                                 | Eliminates "frame" collision (`Spec 01`); adds `pointerSeq`, `epoch`, `matchId`, `velocity`, and upgrades `choice` to `Option.Option<A>`.                                                                                                                                                                                  |
+| `Spec<M>`, `SpecTypeId`                                                                                                                                                                                                                           | `board`, `effect-diagram`                            | **Upgrade → `Spec<S, A = S>`**                                      | Polymorphic over any state `S` and action `A`; adds `Inspectable`; uses canonical `"~effect-diagram/drag/Spec"` `TypeId`.                                                                                                                                                                                                  |
+| `Target<M>`                                                                                                                                                                                                                                       | `board`, `core`                                      | **Upgrade → `Target<S, A = S, R = never, E = never>`**              | Drops `Draggable<M>`, `Patch`, and hardcoded `TextMetrics`; adds Tier-1 **`Drag.target<S>`** helper (`S4`).                                                                                                                                                                                                                |
+| `Session<M>`                                                                                                                                                                                                                                      | `board`                                              | **Upgrade → `Session<S, A = S>`**                                   | `move(PointerSample)` (required monotonic `t` + `seq`), `previews: Stream<Preview<A>>` (`PubSub.sliding(1, 1)`), `latest`, `rebase`, `awaitSettled` (`TxRef` + `Effect.txRetry`, replaces racy `idle()`), `drop: Effect<Option<A>>`, `towards: (...) => Option<Point>`.                                                    |
+| `start`                                                                                                                                                                                                                                           | `board`, `core`, `bench`                             | **Upgrade → `dual` + Polymorphic `R`**                              | Replaces double-curried `start(t)(m, ...)` and drops hardcoded `TextMetrics` from `R`.                                                                                                                                                                                                                                     |
+| `fixed`, `vary`, `dropTarget`, `closest`, `between`, `whenFar`, `switchToStateAndFollow`, `withFloating`, `withSnapRadius`, `onDrop`, `during`, `withChaining`, `withDropTransition`, `withBranchTransition`, `reach`, `transitions`, `mainMarks` | `board`, `types`, `testing`, `docs`                  | **Keep & Upgrade (Polymorphic `<S, A>`)**                           | `between`: convex hull + Delaunay/natural-neighbor evaluating `vary` children; `whenFar`: hysteresis `{ gapIn, gapOut }`; `closest`: `{ stickiness?, lockPast? }`; `withDropTransition`/`withBranchTransition`: Layer 2 `Transition.TransitionOptions`; `withChaining`: true frame stack; `during`: receives `Preview<A>`. |
+| `DragTesting` (`Case`, `Law`, `Result`, `feel`)                                                                                                                                                                                                   | `testing`, `effect-diagram`                          | **Upgrade (Black-Box, 14 Laws)**                                    | Zero `Started.memory` white-box reads; `Case<S>` uses `{ state: S, scene }`; runs all 14 black-box laws over `Preview` stream across any swapped `VarySolver` / engine (`PAT-20`).                                                                                                                                         |
+| _(new)_                                                                                                                                                                                                                                           | —                                                    | **Add**                                                             | `state`, `target` (`S4`), `custom` (open operator), `onDropModel`, `FeelConfig`, `Feel` (`Context.Reference`, screen px), `layerFeel`, `PointerSample`, `tolerance` (`1e-6`), `VaryProblem`, `VarySolver` (`Context.Service`), `layerLevenbergMarquardt`, `layerCobyla`, `isSpec`.                                         |
+
+### 2.2 `@effect-diagram/board` (24 v1 exports: 13 `Board` + 9 `ui` + 2 `ui/testing`)
+
+| v1 Export                                                                                                   | Cross-Repo Usage              | Disposition                                      | v2 Contract / Rationale                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Board.make`, `Board.makeRecorded`                                                                          | `testing`, `bench`, `docs`    | **Upgrade → Predicate `dual`**                   | Eliminates double-curried `Board.make(diagram)(model, opts)`; removes internal `WeakMap`s (`board.ts:64-66,113`).                                                                                                                                                                                                                                          |
+| `Board.Board<M>`                                                                                            | `testing`, `docs`             | **Upgrade**                                      | Adds `TypeId`, `Pipeable`, `Inspectable`, `update(f)`, `modify(optic, f)`, `camera` (`SubscriptionRef<Camera.Camera>` + helpers), `viewAdapter: ViewAdapter<M>` (`PAT-19`), `atoms: BoardAtoms<M>`.                                                                                                                                                        |
+| `Board.Event`                                                                                               | `testing`, `docs`             | **Upgrade (`Option`)**                           | `"Hovered"` carries `part: Option.Option<string>` (replaces `string \| undefined`, `API-06`).                                                                                                                                                                                                                                                              |
+| `Board.Interaction`                                                                                         | `effect-diagram`              | **Upgrade**                                      | `"Dragging"` carries `preview: Drag.Preview<Drag.Choice>` (replaces `Drag.Frame`).                                                                                                                                                                                                                                                                         |
+| `Board.Options`                                                                                             | `drag`, `testing`             | **Upgrade**                                      | Adds `target?`, `bindings?`, `tools?`, `camera?`; generalizes `accept` to return `Effect<AcceptResult, never, R>` outside STM locks.                                                                                                                                                                                                                       |
+| `Board.Author`, `Change`, `Input`, `Recorded`, `Size`, `Snapshot`, `State`                                  | `testing`, `docs`             | **Keep & Document**                              | `Input` pointer events carry monotonic `t` + `seq` + `coalesced?`; `State` includes `camera: Camera.Camera` and `hlc: Hlc`; zero `// (undocumented)` fields.                                                                                                                                                                                               |
+| `ui` (`BoardView`, `DiagramView`, `Responsive`, `Figure`, `BoardFeature`, `zoom`, `build`, `cards`, `copy`) | `apps/docs`, `effect-diagram` | **Upgrade → Open `BoardPlugin[]` + `effect/ui`** | Keeps `DiagramView`, `Responsive`, `Figure`, `BoardView`; upgrades closed `BoardFeature` union to open tree-shakeable `BoardPlugin<M>[]` (`plugins.zoomHud()`, `plugins.minimap()`, `plugins.snapGuides()`, `plugins.build()`, `plugins.cards()`, `plugins.copy()`) wired via `UiAtom`, `Feature`, `MediaQueries.listen`, `AnimationFrames.listen`.        |
+| `ui/testing` (`TestBoard`, `make`)                                                                          | `effect-diagram`              | **Keep & Upgrade**                               | Predicate `dual` `make(diagram, model, options?)` + `MessageLog` assertions.                                                                                                                                                                                                                                                                               |
+| _(new)_                                                                                                     | —                             | **Add**                                          | **`Stage`** (generic non-diagram interactive runtime), **`ToolState<Ctx>`**, **`Binding<M>`**, `dual` **`batch`/`mark`/`squashToMark`/`bailToMark`** (`S5`), **`Persistence`** (HLC `Context.Service`), **`ViewAdapter<M>`**, **`A11y.Announcer`** (`Context.Service` + `layerUi` / `layerRecorder`), **`FrameClock.layerUi`**, **`Preferences.layerUi`**. |
+
+---
+
+## 3. Complete Public Surface (Zero `...` Ellipses, `API-01` Sections 1–6)
+
+### 3.1 `@effect-diagram/drag/Drag` & `@effect-diagram/drag/DragTesting` (Layer 3b)
+
+```ts
+import type * as Transition from "@effect-diagram/morph/Transition"
+import type * as Camera from "@effect-diagram/scene/Camera"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Visual from "@effect-diagram/scene/Visual"
+import type * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
+import type * as Inspectable from "effect/Inspectable"
+import type * as Layer from "effect/Layer"
+import type * as Option from "effect/Option"
+import type * as Pipeable from "effect/Pipeable"
+import type * as Scope from "effect/Scope"
+import type * as Stream from "effect/Stream"
+
+// ── 1. Model, Identity, Screen-px Feel, PointerSample & VarySolver ───────────
+
+export const SpecTypeId = "~effect-diagram/drag/Spec" as const
+export type SpecTypeId = typeof SpecTypeId
+
+/** Shared constraint & reach tolerance (`1e-6`, eliminates `nodes.ts:68` vs `:94` mismatch). */
+export const tolerance: 1e-6
+
+/** Polymorphic spatial drag specification (`Pipeable`, `Inspectable`; invariant in `S`, covariant in `A`). */
+export interface Spec<S, out A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
+  readonly [SpecTypeId]: { readonly state: (s: S) => S; readonly action: () => A }
+}
+
+export const isSpec: (u: unknown) => u is Spec<unknown, unknown>
+
+/** Screen-pixel feel constants converted using active `Camera.zoom` every frame (zoom-invariant feel!). */
+export interface FeelConfig {
+  /** Displacement admission threshold in screen px (default `64`, capped <= 1/3 fade per frame). */
+  readonly admitPx: number
+  /** Hysteresis stickiness around current choice in screen px (default `8`). */
+  readonly stickinessPx: number
+  /** Default outer exit distance for `whenFar` in screen px (default `48`). */
+  readonly farPx: number
+  /** Below this jitter radius in screen px, admission switches to time-based `admitMs` (default `2`). */
+  readonly jitterPx: number
+  /** Time-based admission duration when pointer stays within `jitterPx` (default `120` ms). */
+  readonly admitMs: number
+}
+
+/** Required monotonic pointer sample — eliminates `dt = 0` NaN under `TestClock` and captures 120 Hz coalesced points. */
+export interface PointerSample {
+  /** Pointer position in screen px. */
+  readonly at: Scene.Point
+  /** Monotonic timestamp in ms (required). */
+  readonly t: number
+  /** Monotonic sequence counter echoed verbatim in `Preview.pointerSeq`. */
+  readonly seq: number
+  /** Optional browser coalesced high-frequency points feeding the degree-2 least-squares velocity ring. */
+  readonly coalesced?: ReadonlyArray<{ readonly at: Scene.Point; readonly t: number }> | undefined
+}
+
+/** Polymorphic drag target over arbitrary state `S` and commit action `A` (zero Diagram/Patch/TextMetrics coupling!). */
+export interface Target<S, A = S, R = never, E = never> {
+  readonly apply: (state: S, action: A) => Option.Option<S>
+  readonly render: (
+    state: S,
+    from: Scene.Scene | Visual.PreparedVisual
+  ) => Effect.Effect<Scene.Scene | Visual.PreparedVisual, E, R>
+  readonly specAt: (state: S, scene: Scene.Scene, part: string, at: Scene.Point) => Spec<S, A>
+  readonly keyOf?: ((action: A) => string) | undefined
+  readonly labelOf?: ((action: A) => string) | undefined
+}
+
+/** Continuous parameter optimization problem passed to swappable `VarySolver`. */
+export interface VaryProblem {
+  readonly params: ReadonlyArray<number>
+  /** Screen pixels per unit per parameter (normalizes Jacobian conditioning). */
+  readonly scale: ReadonlyArray<number>
+  readonly residual: (params: ReadonlyArray<number>) => Effect.Effect<readonly [number, number]>
+  /** Inequality constraints feasible when `c(params) <= Drag.tolerance`. */
+  readonly constraints: ReadonlyArray<(params: ReadonlyArray<number>) => number>
+}
+
+export interface VaryOptions<S, A = S> {
+  readonly params: ReadonlyArray<number>
+  readonly action: (params: ReadonlyArray<number>) => A
+  readonly scale?: ReadonlyArray<number> | undefined
+  readonly constraints?: ReadonlyArray<(params: ReadonlyArray<number>) => number> | undefined
+  readonly guess?: ((params: ReadonlyArray<number>) => Scene.Point) | undefined
+}
+
+export interface Match<A> {
+  readonly id: string
+  readonly action: Option.Option<A>
+  readonly distancePx: number
+  readonly weights?: ReadonlyArray<readonly [A, number]> | undefined
+}
+
+export interface OperatorContext<S, A> {
+  readonly state: S
+  readonly startPointer: Scene.Point
+  readonly zoom: number
+  readonly feel: FeelConfig
+  readonly evaluate: (spec: Spec<S, A>, pointer: PointerSample) => Match<A>
+}
+
+/** Black-box observable preview stamped with `pointerSeq`, `epoch`, and `matchId` (zero white-box `memory`!). */
+export interface Preview<A = unknown> {
+  readonly pointerSeq: number
+  readonly epoch: number
+  readonly matchId: string
+  readonly choice: Option.Option<A>
+  readonly scene: Scene.Scene
+  readonly pointer: Scene.Point
+  /** Least-squares velocity over a 20-sample / 100 ms / degree-2 ring (zeroed after 40 ms gap). */
+  readonly velocity: Scene.Point
+  readonly drawn: number
+  readonly states: number
+  readonly settled: boolean
+}
+
+export interface StartOptions<S, A = S> {
+  readonly state: S
+  readonly scene: Scene.Scene | Visual.PreparedVisual
+  readonly part: string
+  readonly pointer: PointerSample
+  readonly camera?: Camera.Camera | undefined
+  readonly spec?: Spec<S, A> | undefined
+  readonly keep?: number | undefined
+}
+
+/** Live single-owner Drag actor session (`Queue.sliding(1)` + `Queue.bounded(64)` + `PubSub.sliding` + `TxRef<Status>`). */
+export interface Session<S, A = S> {
+  readonly spec: Spec<S, A>
+  readonly previews: Stream.Stream<Preview<A>>
+  readonly latest: Effect.Effect<Preview<A>>
+  readonly move: (sample: PointerSample) => Effect.Effect<void>
+  readonly rebase: (nextState: S, nextScene: Scene.Scene | Visual.PreparedVisual) => Effect.Effect<boolean>
+  readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Option.Option<Scene.Point>
+  readonly awaitSettled: Effect.Effect<void>
+  readonly drop: Effect.Effect<Option.Option<A>>
+  readonly cancel: Effect.Effect<void>
+}
+
+// ── 2. Constructors (`API-03`: Primary Payload Positional, Trailing `options?`) ─
+
+/** Tier-1 direct-state target constructor (`S4`): defaults `apply` to `(_, next) => Option.some(next)` for `A = S`. */
+export const target: <S, R = never, E = never>(options: {
+  readonly render: (
+    state: S,
+    from: Scene.Scene | Visual.PreparedVisual
+  ) => Scene.Scene | Visual.PreparedVisual | Effect.Effect<Scene.Scene | Visual.PreparedVisual, E, R>
+  readonly specAt: (state: S, scene: Scene.Scene, part: string, at: Scene.Point) => Spec<S, S>
+  readonly apply?: ((state: S, action: S) => Option.Option<S>) | undefined
+  readonly keyOf?: ((action: S) => string) | undefined
+  readonly labelOf?: ((action: S) => string) | undefined
+}) => Target<S, S, R, E>
+
+export const state: <S>(
+  next: S,
+  options?: {
+    readonly key?: string | undefined
+    readonly label?: string | undefined
+    readonly guess?: Scene.Point | undefined
+  }
+) => Spec<S, S>
+export const fixed: <S, A>(action: A, options?: { readonly guess?: Scene.Point | undefined }) => Spec<S, A>
+export const vary: <S, A = S>(options: VaryOptions<S, A>) => Spec<S, A>
+export const dropTarget: <S, A = S>(
+  zone: string,
+  action: A,
+  options?: { readonly in?: "state" | "start" | undefined }
+) => Spec<S, A>
+export const closest: <S, A>(
+  targets: ReadonlyArray<Spec<S, A>>,
+  options?: { readonly stickiness?: number | undefined; readonly lockPast?: number | undefined }
+) => Spec<S, A>
+export const between: <S, A>(
+  targets: ReadonlyArray<Spec<S, A>>,
+  options?: {
+    readonly interpolation?: "delaunay" | "natural-neighbor" | undefined
+    readonly sharpness?: number | undefined
+    readonly outside?: "project" | "nearest-edge" | undefined
+  }
+) => Spec<S, A>
+export const switchToStateAndFollow: <S, A>(action: A, follow: (state: S) => Spec<S, A>) => Spec<S, A>
+export const custom: <S, A>(
+  operator: {
+    readonly name: string
+    readonly evaluate: (pointer: PointerSample, context: OperatorContext<S, A>) => Match<A>
+  }
+) => Spec<S, A>
+
+// ── 3. Combinators & Modifiers (All Predicate-Form `dual`) ───────────────────
+
+export const whenFar: {
+  <S, A>(
+    background: Spec<S, A>,
+    options: { readonly gapIn: number; readonly gapOut: number }
+  ): (self: Spec<S, A>) => Spec<S, A>
+  <S, A>(
+    self: Spec<S, A>,
+    background: Spec<S, A>,
+    options: { readonly gapIn: number; readonly gapOut: number }
+  ): Spec<S, A>
+}
+export const withChaining: <S, A>(self: Spec<S, A>) => Spec<S, A>
+export const withFloating: <S, A>(self: Spec<S, A>) => Spec<S, A>
+export const withSnapRadius: {
+  (radiusPx: number): <S, A>(self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A>
+}
+export const onDrop: {
+  <S, A>(f: (action: A, state: S) => A): (self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A>
+}
+export const onDropModel: {
+  <S, A>(f: (next: S, prev: S) => S): (self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, f: (next: S, prev: S) => S): Spec<S, A>
+}
+export const during: {
+  <S, A>(f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): (self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): Spec<S, A>
+}
+export const withDropTransition: {
+  (options: Transition.TransitionOptions): <S, A>(self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, options: Transition.TransitionOptions): Spec<S, A>
+}
+export const withBranchTransition: {
+  (options: Transition.TransitionOptions): <S, A>(self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, options: Transition.TransitionOptions): Spec<S, A>
+}
+
+// ── 4. Execution & Inspection (`dual`) ───────────────────────────────────────
+
+export const start: {
+  <S, A>(
+    options: StartOptions<S, A>
+  ): <R, E>(target: Target<S, A, R, E>) => Effect.Effect<Session<S, A>, E, Scope.Scope | R>
+  <S, A, R, E>(
+    target: Target<S, A, R, E>,
+    options: StartOptions<S, A>
+  ): Effect.Effect<Session<S, A>, E, Scope.Scope | R>
+}
+export const reach: <S, A>(spec: Spec<S, A>) => ReadonlyArray<A>
+export const transitions: <S, A>(
+  spec: Spec<S, A>
+) => {
+  readonly drop?: Transition.TransitionOptions | undefined
+  readonly branch?: Transition.TransitionOptions | undefined
+}
+export const mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark>
+
+// ── 6. References, Services & Swappable VarySolver Layers (`PAT-20`) ─────────
+
+export class Feel extends /*#__PURE__*/ Context.Reference<FeelConfig>(
+  "~effect-diagram/drag/Feel",
+  { defaultValue: () => ({ admitPx: 64, stickinessPx: 8, farPx: 48, jitterPx: 2, admitMs: 120 }) }
+) {}
+export const layerFeel: (override: Partial<FeelConfig>) => Layer.Layer<never>
+
+export class VarySolver extends /*#__PURE__*/ Context.Service<VarySolver, {
+  readonly solve: (problem: VaryProblem) => Effect.Effect<ReadonlyArray<number>>
+}>()("~effect-diagram/drag/VarySolver") {}
+export const layerLevenbergMarquardt: Layer.Layer<VarySolver>
+export const layerCobyla: Layer.Layer<VarySolver>
+
+// ── DragTesting (`@effect-diagram/drag/DragTesting` — Black-Box Only!) ───────
+
+export declare namespace DragTesting {
+  export type Law =
+    | "reach"
+    | "still"
+    | "small"
+    | "follow"
+    | "blend"
+    | "order"
+    | "escape"
+    | "fresh"
+    | "flick"
+    | "nestedReflow"
+    | "jitter"
+    | "zoomInvariance"
+    | "rateInvariance"
+    | "handoff"
+    | "chainRoundTrip"
+    | "rebase"
+    | "betweenExactAtVertices"
+    | "betweenFarField"
+  export interface Case<S> {
+    readonly state: S
+    readonly scene: Scene.Scene | Visual.PreparedVisual
+  }
+  export interface Result {
+    readonly law: Law
+    readonly ok: boolean
+    readonly checked: number
+    readonly message?: string | undefined
+    readonly counterexample?: unknown
+  }
+  export const feel: <S, A, R, E>(
+    target: Target<S, A, R, E>,
+    cases: ReadonlyArray<Case<S>>,
+    options?: {
+      readonly laws?: ReadonlyArray<Law> | undefined
+      readonly zoomLevels?: ReadonlyArray<number> | undefined
+    }
+  ) => Effect.Effect<ReadonlyArray<Result>, E, R>
+}
+```
+
+### 3.2 `@effect-diagram/board` (`Stage`, `Board`, `A11y`, `ui`) & `effect-diagram/Layers` (Layer 4–5)
+
+```ts
+import type * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Part from "@effect-diagram/doc/Part"
+import type * as Patch from "@effect-diagram/doc/Patch"
+import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Drag from "@effect-diagram/drag/Drag"
+import type * as Motion from "@effect-diagram/motion/Motion"
+import type * as Png from "@effect-diagram/render/Png"
+import type * as Camera from "@effect-diagram/scene/Camera"
+import type * as Look from "@effect-diagram/scene/Look"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Solver from "@effect-diagram/scene/Solver"
+import type * as Visual from "@effect-diagram/scene/Visual"
+import type * as Text from "@effect-diagram/text/Text"
+import type * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
+import type * as Inspectable from "effect/Inspectable"
+import type * as Layer from "effect/Layer"
+import type * as Optic from "effect/Optic"
+import type * as Option from "effect/Option"
+import type * as Pipeable from "effect/Pipeable"
+import type * as Scope from "effect/Scope"
+import type * as Stream from "effect/Stream"
+import type * as SubscriptionRef from "effect/SubscriptionRef"
+import type { View } from "effect/ui"
+import type { Html } from "effect/ui/html"
+
+// ── Hierarchical ToolState, Bindings, HLC Persistence & A11y ─────────────────
+
+export interface Hlc {
+  readonly wallMs: number
+  readonly logical: number
+  readonly replicaId: string
+}
+
+export type BoardInput =
+  | { readonly _tag: "Down" | "Move" | "Up" | "Cancel"; readonly sample: Drag.PointerSample; readonly pointer: number }
+  | {
+    readonly _tag: "Wheel"
+    readonly at: Scene.Point
+    readonly deltaX: number
+    readonly deltaY: number
+    readonly ctrl?: boolean | undefined
+  }
+  | { readonly _tag: "Pinch"; readonly at: Scene.Point; readonly scale: number }
+  | {
+    readonly _tag: "Key"
+    readonly key:
+      | "Space"
+      | "Enter"
+      | "Escape"
+      | "ArrowUp"
+      | "ArrowDown"
+      | "ArrowLeft"
+      | "ArrowRight"
+      | "Tab"
+      | "Home"
+      | "End"
+      | "+"
+      | "="
+      | "-"
+      | "0"
+    readonly shift?: boolean | undefined
+  }
+
+export type ToolTransition<Ctx> =
+  | { readonly _tag: "Stay"; readonly context?: Ctx | undefined }
+  | { readonly _tag: "Enter"; readonly stateId: string; readonly context?: Ctx | undefined }
+  | { readonly _tag: "Exit" }
+
+/** Hierarchical statechart node (tldraw StateNode / Zag) supporting `Idle -> Pointing -> Dragging / Pinching`. */
+export interface ToolState<Ctx> {
+  readonly id: string
+  readonly initial?: string | undefined
+  readonly children?: ReadonlyArray<ToolState<Ctx>> | undefined
+  readonly on: (input: BoardInput, context: Ctx) => ToolTransition<Ctx>
+}
+
+/** Reactive model invariant binding (arrow -> node, label -> edge) verified by `bindingHoldsLaw`. */
+export interface Binding<M> {
+  readonly type: string
+  readonly from: Part.PartRef
+  readonly to: Part.PartRef
+  readonly gap?: number | undefined
+  readonly react: (model: M, changed: Part.PartRef) => Option.Option<Patch.Patch>
+}
+
+export interface CameraOptions {
+  readonly zoomSteps?: ReadonlyArray<number> | undefined
+  readonly minZoom?: number | undefined
+  readonly maxZoom?: number | undefined
+  readonly wheelBehavior?: "zoom" | "pan" | "none" | undefined
+}
+
+export type AcceptResult = { readonly _tag: "Accept" } | { readonly _tag: "Reject"; readonly reason: string }
+
+export class Announcer extends /*#__PURE__*/ Context.Service<Announcer, {
+  readonly announce: (
+    message: string,
+    options?: { readonly level?: "polite" | "assertive" | undefined; readonly key?: string | undefined }
+  ) => Effect.Effect<void>
+}>()("~effect-diagram/board/A11y/Announcer") {}
+
+export class Persistence extends /*#__PURE__*/ Context.Service<Persistence, {
+  readonly append: (
+    entry: { readonly hlc: Hlc; readonly patch: Patch.Patch; readonly target: "model" | "look" }
+  ) => Effect.Effect<void>
+  readonly entries: Stream.Stream<{ readonly hlc: Hlc; readonly patch: Patch.Patch; readonly target: "model" | "look" }>
+}>()("~effect-diagram/board/Persistence") {}
+
+// ── Generic Interactive Stage (`@effect-diagram/board/Stage` — No Diagram!) ──
+
+export declare namespace Stage {
+  export const TypeId: "~effect-diagram/board/Stage"
+  export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
+    readonly [TypeId]: typeof TypeId
+    readonly state: SubscriptionRef.SubscriptionRef<S>
+    readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+    readonly frames: Stream.Stream<Scene.Scene>
+    readonly input: (event: BoardInput) => Effect.Effect<void>
+    readonly setState: (next: S) => Effect.Effect<void>
+    readonly play: (clip: Motion.Clip | Motion.Timeline) => Effect.Effect<void>
+  }
+  export const make: <S, A = S, R = never, E = never>(options: {
+    readonly state: S
+    readonly target: Drag.Target<S, A, R, E>
+    readonly camera?: CameraOptions | undefined
+    readonly tools?: ReadonlyArray<ToolState<unknown>> | undefined
+  }) => Effect.Effect<Stage<S, A>, E, Scope.Scope | R>
+}
+
+// ── Diagram-Specialized STM Board (`@effect-diagram/board/Board`) ────────────
+
+export const BoardTypeId = "~effect-diagram/board/Board" as const
+export type BoardTypeId = typeof BoardTypeId
+
+export type Author = "user" | `agent:${string}` | "fix" | "undo"
+export type Change<M> =
+  | { readonly target: "model"; readonly patch: Patch.Patch; readonly by: Author; readonly next: M }
+  | { readonly target: "look"; readonly patch: Patch.Patch; readonly by: Author; readonly next: Look.Look }
+
+export type Interaction =
+  | { readonly _tag: "Idle" }
+  | { readonly _tag: "Hover"; readonly part: string }
+  | { readonly _tag: "Dragging"; readonly part: string; readonly preview: Drag.Preview<unknown> }
+
+export type BoardEvent =
+  | {
+    readonly _tag: "Edited"
+    readonly version: number
+    readonly hlc: Hlc
+    readonly patch: Patch.Patch
+    readonly by: Author
+  }
+  | {
+    readonly _tag: "Restyled"
+    readonly version: number
+    readonly hlc: Hlc
+    readonly patch: Patch.Patch
+    readonly by: Author
+  }
+  | {
+    readonly _tag: "Refused"
+    readonly patch: Patch.Patch
+    readonly problems: ReadonlyArray<Problem.Problem>
+    readonly by: Author
+  }
+  | { readonly _tag: "Drawn"; readonly version: number; readonly provisional: boolean }
+  | { readonly _tag: "Hovered"; readonly part: Option.Option<string> }
+
+export interface BoardState<M> {
+  readonly model: M
+  readonly look: Look.Look
+  readonly scene: Scene.Scene
+  readonly camera: Camera.Camera
+  readonly interaction: Interaction
+  readonly selection: ReadonlyArray<string>
+  readonly problems: ReadonlyArray<Problem.Problem>
+  readonly version: number
+  readonly hlc: Hlc
+  readonly canUndo: boolean
+  readonly canRedo: boolean
+  readonly width: number | undefined
+}
+
+/** Public view contract (`PAT-19` — eliminates `board.ts:64-66,113` `WeakMap`s; passes Wrapping Law!). */
+export interface ViewAdapter<M> {
+  readonly state: SubscriptionRef.SubscriptionRef<BoardState<M>>
+  readonly frames: Stream.Stream<Scene.Scene>
+  readonly dispatch: (input: BoardInput) => Effect.Effect<void>
+  readonly resize: (width: number, sizes?: Readonly<Record<string, Partial<Scene.Size>>>) => Effect.Effect<void>
+  readonly snapshot: Effect.Effect<
+    {
+      readonly version: number
+      readonly svg: string
+      readonly model: M
+      readonly description: string
+      readonly problems: ReadonlyArray<Problem.Problem>
+    }
+  >
+}
+
+export interface BoardOptions<M, R = never> {
+  readonly target?: Drag.Target<M, any, Text.TextMetrics, any> | undefined
+  readonly bindings?: ReadonlyArray<Binding<M>> | undefined
+  readonly tools?: ReadonlyArray<ToolState<unknown>> | undefined
+  readonly camera?: CameraOptions | undefined
+  readonly accept?: ((change: Change<M>) => Effect.Effect<AcceptResult, never, R>) | undefined
+  readonly look?: Look.Look | undefined
+  readonly width?: number | undefined
+  readonly history?: number | undefined
+  readonly animate?: boolean | undefined
+  readonly pin?: boolean | undefined
+}
+
+export interface Board<M> extends Pipeable.Pipeable, Inspectable.Inspectable {
+  readonly [BoardTypeId]: BoardTypeId
+  readonly state: SubscriptionRef.SubscriptionRef<BoardState<M>>
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  readonly events: Stream.Stream<BoardEvent>
+  readonly frames: Stream.Stream<Scene.Scene>
+  readonly viewAdapter: ViewAdapter<M>
+  readonly edit: (
+    patch: Patch.Patch,
+    options?: { readonly base?: number | undefined; readonly by?: Author | undefined }
+  ) => Effect.Effect<number, Problem.DiagramError>
+  readonly update: (
+    f: (model: M) => M,
+    options?: { readonly by?: Author | undefined }
+  ) => Effect.Effect<number, Problem.DiagramError>
+  readonly modify: <A>(
+    optic: Optic.Optional<M, A>,
+    f: (value: A) => A,
+    options?: { readonly by?: Author | undefined }
+  ) => Effect.Effect<number, Problem.DiagramError>
+  readonly restyle: (
+    patch: Patch.Patch,
+    options?: { readonly base?: number | undefined; readonly by?: Author | undefined }
+  ) => Effect.Effect<number, Problem.DiagramError>
+  readonly input: (event: BoardInput) => Effect.Effect<void>
+  readonly select: (ids: ReadonlyArray<string>) => Effect.Effect<void>
+  readonly resize: (width: number, sizes?: Readonly<Record<string, Partial<Scene.Size>>>) => Effect.Effect<void>
+  readonly undo: Effect.Effect<void>
+  readonly redo: Effect.Effect<void>
+  readonly snapshot: ViewAdapter<M>["snapshot"]
+}
+
+export const isBoard: (u: unknown) => u is Board<unknown>
+export const make: {
+  <M, R = never>(
+    model: M,
+    options?: BoardOptions<M, R>
+  ): <E>(diagram: Diagram.Diagram<M, E>) => Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics | R>
+  <M, E, R = never>(
+    diagram: Diagram.Diagram<M, E>,
+    model: M,
+    options?: BoardOptions<M, R>
+  ): Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics | R>
+}
+
+/** History grouping & marks (`S5` — `dual` on `board` instance, zero `provideService` boilerplate). */
+export const batch: {
+  <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    options: { readonly history: "record" | "ignore" | "squash"; readonly mark?: string | undefined }
+  ): <M>(self: Board<M>) => Effect.Effect<A, E, R>
+  <M, A, E, R>(
+    self: Board<M>,
+    effect: Effect.Effect<A, E, R>,
+    options: { readonly history: "record" | "ignore" | "squash"; readonly mark?: string | undefined }
+  ): Effect.Effect<A, E, R>
+}
+export const mark: {
+  (name: string): <M>(self: Board<M>) => Effect.Effect<void>
+  <M>(self: Board<M>, name: string): Effect.Effect<void>
+}
+export const squashToMark: {
+  (name: string): <M>(self: Board<M>) => Effect.Effect<void>
+  <M>(self: Board<M>, name: string): Effect.Effect<void>
+}
+export const bailToMark: {
+  (name: string): <M>(self: Board<M>) => Effect.Effect<void>
+  <M>(self: Board<M>, name: string): Effect.Effect<void>
+}
+
+// ── Open Tree-Shakeable `effect/ui` Plugins (`@effect-diagram/board/ui`) ─────
+
+export interface BoardPlugin<M = any> {
+  readonly id: string
+  readonly overlay?: (<Msg>(h: Html.H<Msg>, adapter: ViewAdapter<M>) => View.Content<Msg>) | undefined
+  readonly toolbar?: (<Msg>(h: Html.H<Msg>, adapter: ViewAdapter<M>) => View.Content<Msg>) | undefined
+}
+export declare namespace BoardView {
+  export const make: <M, Msg>(
+    board: Board<M> | ViewAdapter<M>,
+    options?: {
+      readonly scheme?: Look.Scheme | undefined
+      readonly label?: string | undefined
+      readonly plugins?: ReadonlyArray<BoardPlugin<M>> | undefined
+      readonly key?: string | undefined
+    }
+  ) => View.Content<Msg>
+  export const plugins: {
+    readonly zoomHud: () => BoardPlugin
+    readonly minimap: () => BoardPlugin
+    readonly snapGuides: () => BoardPlugin
+    readonly build: (options?: Motion.BuildOptions) => BoardPlugin
+    readonly cards: (render: <Msg>(part: string, h: Html.H<Msg>) => Option.Option<View.Content<Msg>>) => BoardPlugin
+    readonly copy: (
+      png: (scene: Scene.Scene, options: Png.WriteOptions) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>
+    ) => BoardPlugin
+  }
+}
+
+// ── One-Line Layer Presets (`effect-diagram/Layers` — Layer 5) ───────────────
+
+export declare namespace Layers {
+  /** `Text.layerBuiltin` + `Layout.layerBuiltins` + `Drag.layerLevenbergMarquardt` + `Motion.layerPreferencesStatic(false)`. */
+  export const headless: Layer.Layer<Text.TextMetrics | Solver.Solver | Drag.VarySolver | Motion.Preferences>
+  /** `headless` + `Text.layerFontsBuiltin` + `Png.layerAuto`. */
+  export const render: Layer.Layer<
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Motion.Preferences | Png.Rasterizer,
+    Png.PngError
+  >
+  /** Browser host stack: `Text.layerCanvas` / `layerBuiltin` + `FrameClock.layerUi` + `Preferences.layerUi` + `A11y.layerUi`. */
+  export const browser: Layer.Layer<Text.TextMetrics | Solver.Solver | Drag.VarySolver | Motion.Preferences | Announcer>
+  /** Deterministic test stack (`TestClock`-compatible `FrameClock`, `Text.layerBuiltin`, `layerLevenbergMarquardt`). */
+  export const test: Layer.Layer<Text.TextMetrics | Solver.Solver | Drag.VarySolver | Motion.Preferences>
+}
+```
+
+---
+
+## 4. Compile-Time Bad-Usage Matrix (`packages/effect-diagram/test/types/drag-board.type.test.ts`)
+
+| #      | Assertion (`@ts-expect-error` / `expectTypeOf`)                    | Proves                                                                                   |
+| ------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| **B1** | `Drag.closest([Drag.state(stateA), Drag.state(stateB)])`           | Invariant `S` rejects mixing specs of unrelated state types (`T5`).                      |
+| **B2** | `Drag.whenFar(baseSpec, fallback, { gap: 48 })`                    | Single-threshold `gap` rejected in favor of hysteresis `{ gapIn, gapOut }`.              |
+| **B3** | `session.move({ x: 10, y: 20 })` (missing monotonic `t` and `seq`) | Required `PointerSample` eliminates `dt = 0` NaN under `TestClock`.                      |
+| **B4** | `Drag.start(pureTarget, opts)` inferred `R`                        | `expectTypeOf` confirms `R = Scope.Scope` (ZERO `TextMetrics` for non-diagram targets!). |
+| **B5** | `Board.batch(board, eff, { history: "record" })` inferred `R`      | `expectTypeOf` confirms ZERO `Board` requirement in `R` (`S5`).                          |
+| **B6** | `preview.choice.key` / `session.towards(a, b).x`                   | `Option` return contract enforced on `Preview.choice` & `Session.towards` (`API-06`).    |
+| **B7** | `Drag.generate(...)` / `Drag.moves(...)` / `Drag.valueSpec(...)`   | Catalog-bound exports moved cleanly to `@effect-diagram/core` (`PAT-19`).                |
+
+---
+
+## 5. Four-Lens Adversarial Review Checklist
+
+- [x] **Effect Maintainer:** `@effect-diagram/drag` drops all 5 upper-layer couplings (`Layout`, `Motion`, `Part`,
+      `Patch`, `Text`); single-owner actor uses `Queue.sliding(1)`, `Queue.bounded(64)`, `PubSub.sliding`, `TxRef` +
+      `Effect.txRetry` (zero misused STM on 120 Hz memory); `Board` keeps STM strictly for optimistic-CAS document commits;
+      `Board.batch` is `dual` on `board` (`S5`); `ViewAdapter` deletes `board.ts` `WeakMap`s (`PAT-19`).
+- [x] **First-Time Author:** `Drag.target<S>({ render, specAt })` builds a non-diagram widget in 12 lines (`S4`);
+      `Layers.browser` / `Layers.headless` / `Layers.test` wire all explicit services in one line.
+- [x] **Extender / Provider Author:** Swapping `Drag.VarySolver` (`layerLevenbergMarquardt` ↔ `layerCobyla`), custom
+      `Drag.custom` operators, custom `BoardPlugin`s, custom `ToolState`s, and custom `Board.Persistence` all take ~10 LOC
+      and pass the exact same 14 black-box `DragTesting.feel` & Wrapping laws.
+- [x] **AI Agent / LLM Author:** `BoardEvent` & `Board.snapshot` expose structured `Problem`s and HLC versions;
+      `DragTesting.feel` reports machine-readable `counterexample`s per law without visual QA.

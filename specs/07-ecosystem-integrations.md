@@ -1,0 +1,122 @@
+# Spec 07: Ecosystem Integrations (`AgUi`, Hardened `Assets.layerHttp`, HLC `EventLog`, Reactive Hot-Reload, `SchemaJITCompiler`, `Otlp`)
+
+- **Phase:** 5 (High-Value Opt-In Integrations)
+- **Governs:** `@effect-diagram/agent/AgUi`, `@effect-diagram/render/Assets` (`layerHttp`), `@effect-diagram/board/EventLog`, `apps/docs` & `apps/cli` (`LayerRef`, `LayerMap`, `Config`, `--otlp`), `bench/measure.ts` (`SchemaJITCompiler`)
+- **Module Curation Sheet:** [curation/05-ecosystem.md](curation/05-ecosystem.md) (43-export `agent` audit & zero-ellipsis signatures)
+- **Status:** Ready (updated with P0-10, P0-11, P1-10 from [99-competitor-api-audit.md](99-competitor-api-audit.md))
+
+## 1. Purpose & Isolation Guarantee (`PAT-20`)
+
+Each capability in this spec leverages a first-class Effect 4.2.1 subsystem purely as a swappable `Layer` or opt-in subpath adapter without adding bloat, platform imports, or vendor lock-in to core packages:
+
+- Every integration lives at its own tree-shakeable subpath export (or inside `apps/*`), preserving `sideEffects: false` across all `packages/*`.
+- None is required by `@effect-diagram/scene`, `@effect-diagram/morph`, `@effect-diagram/motion`, `@effect-diagram/drag`, `@effect-diagram/core`, or core `@effect-diagram/board`.
+
+## 2. Normative Capabilities
+
+### 2.1 `@effect-diagram/agent/AgUi` (`effect/ai/AgUi`)
+
+Streams agent-authored diagram generation, live edits, validation problems, and animation previews over the AG-UI protocol directly into `effect/ui` or any AG-UI frontend — completely LLM-provider-agnostic via `effect/ai/LanguageModel`:
+
+```ts
+export interface AgUiOptions {
+  /** Which verbs to expose (default: guide, check, draw, edit, animate). */
+  readonly verbs?: ReadonlyArray<Agent.Verb> | undefined
+  /** Emit incremental `Diagram.prefixes` provisional scenes while the LLM streams model JSON. */
+  readonly streamProvisional?: boolean | undefined
+}
+
+export const handler: (
+  options?: AgUiOptions
+) => Effect.Effect<AgUiHandler, never, Agent.Requirements | LanguageModel.LanguageModel>
+```
+
+### 2.2 Hardened Remote Image Resolution: `Assets.layerHttp` (P0-11)
+
+Enables `Svg.writeSelfContained`, `Png.write`, and `Frames.stream` to resolve `https://` / `http://` image URLs safely with `HttpClient` + `Schedule` retries + `RequestResolver.withCache`, hardened against SSRF, DNS rebinding, SVG XSS, and decoder bombs:
+
+```ts
+export interface HttpAssetsOptions {
+  /** Allowed URL predicate (REQUIRED for SSRF safety — re-checked on EVERY redirect hop!). */
+  readonly allow: (url: URL) => boolean
+  /** Max redirect hops followed manually (default 5). */
+  readonly maxRedirects?: number | undefined
+  /** Max response size in bytes enforced on the stream, NOT Content-Length (default 20 MiB). */
+  readonly maxBytes?: number | undefined
+  /** Max decoded pixels verified from IHDR/SOF headers BEFORE decoding (default 64_000_000 = 64 MP). */
+  readonly maxPixels?: number | undefined
+  /** Per-request timeout (default "10 seconds"). */
+  readonly timeout?: Duration.Input | undefined
+  /** Retry schedule for transient 5xx / network errors (default 2 exponential retries). */
+  readonly retry?: Schedule.Schedule<unknown, unknown> | undefined
+  /** Cross-frame cache capacity (default 128 entries). */
+  readonly cacheCapacity?: number | undefined
+}
+
+export const layerHttp: (
+  options: HttpAssetsOptions
+) => Layer.Layer<Assets.Assets, never, HttpClient.HttpClient>
+```
+
+**Mandatory 6-Part Security Contract (P0-11):**
+
+1. **Manual redirect verification:** Disable auto-redirects and re-run `options.allow(nextUrl)` on every 3xx hop (preventing `cdn.ok -> 302 -> http://169.254.169.254/`).
+2. **DNS resolution & IP pinning:** Resolve hostname explicitly, reject loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`), RFC 1918 private (`10/8`, `172.16/12`, `192.168/16`), and unique-local (`fc00::/7`) ranges, and connect to the **pinned resolved IP** (defeating DNS rebinding).
+3. **Magic-byte allowlist (never trust `Content-Type`):** Accept strictly PNG (`89 50 4E 47 0D 0A 1A 0A`), JPEG (`FF D8 FF`), GIF (`47 49 46 38`), or WebP (`52 49 46 46 ?? ?? ?? ?? 57 45 42 50`), and explicitly reject SVG payloads (`<svg`, `<?xml`) regardless of declared MIME type.
+4. **Streaming `maxBytes` cap:** Abort while streaming once accumulated bytes exceed `maxBytes` (never buffer unbounded bodies or trust `Content-Length`).
+5. **Pre-decode pixel cap (`maxPixels`):** Parse PNG IHDR / JPEG SOF / GIF / WebP dimensions before handing bytes to any image decoder, rejecting decoder bombs (e.g., 30,000 × 30,000 PNGs).
+6. **Typed errors:** Map all rejections and network errors into `Assets.AssetError`.
+
+### 2.3 HLC Collaborative & Offline-First Board Sync: `@effect-diagram/board/EventLog` (P0-10)
+
+Implements `Board.Persistence` (`PAT-20`) cleanly over Effect's `EventLog` (`EventGroup`, `EventJournal`, `EventLogRemote`):
+
+```ts
+export const DiagramEvents: EventGroup.EventGroup<...> // ModelPatched (HLC), LookPatched (HLC), SnapshotCompacted (HLC)
+
+/**
+ * Live `Board.Persistence` Layer backed by `effect/eventlog`:
+ * - Events carry Hybrid Logical Clock `(hlc, replicaId)` ordering (NOT raw integer versions!), guaranteeing
+ *   deterministic total order across concurrent replicas.
+ * - Every replica replays in HLC order and re-runs pure `accept` validation so rejected edits are no-ops everywhere.
+ * - Client-side rebases pending local mutations on pull (Replicache-style) using Spec 04's formal rebase predicate,
+ *   preserving active local drags on non-conflicting parts!
+ * - `EventLog.groupCompaction` strictly preserves HLC order of retained entries.
+ */
+export const layer: Layer.Layer<Board.Persistence, never, EventLog.EventLog>
+
+export const sync: <M>(
+  board: Board.Board<M>,
+  options: { readonly documentId: string }
+) => Effect.Effect<void, never, Scope.Scope | EventLog.EventLog>
+```
+
+### 2.4 Live Hot-Swappable Configuration & Reactive Themes (`LayerRef`, `LayerMap` & `SubscriptionRef`, P1-10)
+
+Cleanly separate **rebuilding host layers** from **live state inside long-lived sessions**:
+
+- **`LayerRef` (`apps/cli --watch`, `apps/docs`):** Rebuilds `effect-diagram.config.ts` / `Png.Rasterizer` layers on invalidate; callers consume via `LayerRef.get` / `contextEffect` (NEVER captured once via `Context.pick`!).
+- **Reactive `SubscriptionRef` Services (`Board`, `Stage`, `Motion.Player`):** Live-updating themes (`Look.ThemeService` holding `SubscriptionRef<Look>`) and `Motion.Preferences` (`SubscriptionRef<boolean>`) propagate instantaneously to running boards without tearing them down.
+- **`LayerMap`:** Keyed dynamic provider layers (e.g., per-document `EventLog` journal or per-project `Assets` root).
+
+### 2.5 `effect/schema/SchemaJITCompiler` Corpus Benchmark (`bench/measure.ts`)
+
+- A/B benchmark default Schema interpretation vs. `SchemaJITCompiler.enable()` across the 522-diagram corpus (`Data.check`, `Data.salvage`, `Patch.apply`) and cold startup. Adopt in `apps/cli` (+ opt-in `Diagram.enableJit()`) ONLY if corpus throughput improves by $\ge 15\%$ with zero regressions.
+
+### 2.6 OpenTelemetry Export & `effect/Config` Host Knobs in `apps/cli` (`effect/observability/Otlp`)
+
+- Wire `effect/Config` + `ConfigProvider` in `apps/cli` for host runtime knobs (`ED_OTLP_URL`, `ED_WORKERS`, `ED_FFMPEG`) cleanly separated from `effect-diagram.config.ts` Layer slots (`PAT-02`).
+- Add `--otlp[=url]` flag in `apps/cli/src/host.ts` attaching `Otlp.layerJson` (`OtlpTracer` + `OtlpMetrics`). Library packages under `packages/*` MUST NEVER import `effect/observability/*` or read ambient env vars via `effect/Config`.
+
+## 3. Executable Laws (`EcosystemLaws`)
+
+1. **`assetsHttpSecurityLaw` (P0-11, against local test HTTP server):** Verifies `Assets.layerHttp` rejects (a) disallowed hosts, (b) 302 redirect from an allowed host to `127.0.0.1` / `169.254.169.254`, (c) mislabelled `image/png` containing `<svg>`, (d) streamed body exceeding `maxBytes`, and (e) a 30k × 30k PNG IHDR bomb; and deduplicates concurrent + repeated valid fetches via `RequestResolver.withCache` (1 HTTP hit).
+2. **`eventLogHlcConvergenceLaw` (P0-10):** Two `Board` instances provided with `BoardEventLog.layer` over a shared in-memory `EventJournal` making concurrent edits (including fractional `OrderKey` reorders and one `accept`-rejected edit) converge to identical `Equal` models under HLC replay without aborting an active drag on a non-conflicting part, and `groupCompaction` preserves HLC order.
+3. **`agUiStreamProtocolLaw`:** Running an `AgUi` turn emits valid AG-UI lifecycle events (`RUN_STARTED` → tool/provisional deltas → `RUN_FINISHED`) with clean error termination.
+4. **`hotReloadServiceLaw` (P1-10):** Updating a reactive theme / `Motion.Preferences` `SubscriptionRef` propagates live into an active `Board` without restart; invalidating a `LayerRef` cleanly releases prior layer scopes (`FiberDiagnostics` zero-leak).
+
+## 4. Acceptance Criteria
+
+- [ ] `@effect-diagram/agent/AgUi`, hardened 6-part `Assets.layerHttp`, HLC `@effect-diagram/board/EventLog` (`Board.Persistence`), reactive hot-reload services / `LayerRef`, and `apps/cli --otlp` + `Config` implemented.
+- [ ] `SchemaJITCompiler` A/B benchmark recorded in `bench/` with clear adopt-or-keep decision.
+- [ ] All 4 `EcosystemLaws` pass under `@effect/vitest` + `FiberDiagnostics`; zero platform or observability imports leak into `packages/*`.

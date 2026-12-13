@@ -33,6 +33,9 @@ import * as Text_2 from '@effect-diagram/text/Text';
 import * as Visual from '@effect-diagram/scene/Visual';
 
 // @public
+const afterPreviousAssociative: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
 interface Answer {
     readonly ok: boolean;
     readonly problems: ReadonlyArray<Problem.Problem>;
@@ -163,6 +166,9 @@ declare namespace EffectLaws {
 const engineWrapping: <M>(drawable: Diagram.Drawable<M>, model: M, engine: Layout.Engine) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const extrapolationModes: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
 const fitSound: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
@@ -173,6 +179,9 @@ const fold: (visual: Visual.Visual) => string;
 
 // @public
 const forward: <V>(value: V) => V;
+
+// @public
+const frameExactBoundaries: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const framesEarlyInterruptCleanup: (scenes: ReadonlyArray<Scene.Scene>) => Effect.Effect<LawResult, never, Png.Rasterizer | Text_2.Fonts>;
@@ -285,8 +294,24 @@ const mixContinuous: (options?: CheckOptions) => Effect.Effect<LawResult>;
 // @public
 const mixOklabAgrees: (options?: CheckOptions) => Effect.Effect<LawResult>;
 
+declare namespace MotionLaws {
+    export {
+        cameraText,
+        reducedCuts,
+        afterPreviousAssociative,
+        frameExactBoundaries,
+        noSilentOverlap,
+        extrapolationModes,
+        paintOnlySignalsPrepareOnce,
+        playerLifecycleAndZeroLeak
+    }
+}
+
 // @public
 const nearStill: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
+const noSilentOverlap: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const ownership: (options?: VisualLawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
@@ -295,10 +320,16 @@ const ownership: (options?: VisualLawOptions) => Effect.Effect<LawResult, never,
 const paintOnly: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const paintOnlySignalsPrepareOnce: (options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
 const patchInverse: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const pipeableAndDualParityLaw: <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
+const playerLifecycleAndZeroLeak: (options?: LawOptions) => Effect.Effect<LawResult>;
 
 // @public
 const pngLiteralParity: (scene: Scene.Scene, options?: {
@@ -423,6 +454,7 @@ declare namespace testing {
         SceneLaws,
         cameraText,
         reducedCuts,
+        MotionLaws,
         TestMotion,
         Edit,
         edits,

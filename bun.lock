@@ -210,6 +210,7 @@
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
+        "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
         "effect": "~4.2.0",

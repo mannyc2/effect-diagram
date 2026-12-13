@@ -96,7 +96,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ],
   [
     "motion",
-    /^((Motion|Script|Move|Manner|Mix|Pose|Stage|Host|Film|View|ScriptTesting|HostTesting)\.ts|internal\/motion\/[^/]+)$/
+    /^((Motion|Script|Move|Manner|Mix|Pose|Stage|Host|Film|View|ScriptTesting|HostTesting|Signal|Position|FrameClock|Preferences|Player)\.ts|internal\/motion\/[^/]+)$/
   ],
   ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|kit\/[^/]+\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
   ["types", /^(Types\.ts|types\/.+)$/],
@@ -129,7 +129,7 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
   scene: ["doc", "text"],
   layout: ["doc", "text", "scene"],
   render: ["doc", "text", "scene"],
-  motion: ["doc", "scene"],
+  motion: ["doc", "text", "scene"],
   core: ["doc", "grammar", "scale", "text", "scene", "layout", "motion", "drag"],
   types: TO_CORE,
   drag: ["doc", "text", "scene", "layout", "motion"],

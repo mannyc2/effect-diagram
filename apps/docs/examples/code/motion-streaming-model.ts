@@ -2,7 +2,7 @@
 // complete part (`replay` takes the drawing after each chunk of the recording genui-recorded-tour replays, so no
 // model is called). Each new drawing joins a timeline as a `Show` whose transition starts from the scene before it:
 // a part already drawn moves to its new place when the layout changes, instead of jumping there. A live answer
-// appends the same steps to `Motion.live` as they land.
+// appends each drawing to a `Motion.player` as a `Motion.show` clip as it lands.
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import { Flowchart } from "effect-diagram/types/flowchart"

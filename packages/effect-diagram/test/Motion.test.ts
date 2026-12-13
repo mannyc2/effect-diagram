@@ -9,13 +9,16 @@ import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowcha
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { example, Toy } from "./toy.ts"
 
@@ -77,7 +80,7 @@ describe("Motion", () => {
         { _tag: "Hold", duration: 100 },
         { _tag: "Show", scene: edited }
       ])
-      expect(tl.duration).toBe(900)
+      expect(tl.durationMs).toBe(900)
       expect([tl.at(-5), tl.at(0), tl.at(600), tl.at(700), tl.at(900)]).toEqual([wide, wide, rail, rail, edited])
       expect(tl.at(900)).toBe(edited)
     }))
@@ -211,7 +214,7 @@ describe("Motion", () => {
       expect(Array.map(tl.steps.slice(1), (s) => (s._tag === "Reveal" ? s.targets : []))).toEqual(
         Array.map(parts, (p) => [p])
       )
-      expect(tl.duration).toBe(parts.length * 100)
+      expect(tl.durationMs).toBe(parts.length * 100)
       expect(tl.at(tl.duration)).toBe(scene)
       // Before its turn a part is not drawn; marks of no part (the title) are there from the start.
       const late = parts.length - 1
@@ -316,7 +319,7 @@ describe("Motion", () => {
         { _tag: "Show", scene: rail, start: { _tag: "Cue", word: "narrow" } },
         { _tag: "Show", scene: edited, start: { _tag: "At", time: 2000 } }
       ], { narration: [{ word: "narrow", time: 1000 }] })
-      expect(tl.duration).toBe(2200)
+      expect(tl.durationMs).toBe(2200)
       expect([tl.at(999), tl.at(1200), tl.at(1999), tl.at(2200)]).toEqual([wide, rail, rail, edited])
     }))
 
@@ -394,33 +397,39 @@ describe("Motion", () => {
       expect(yield* Stream.runCollect(Motion.frames(tl, { fps: 10, paced: false }))).toEqual(paced)
     }))
 
-  it.effect("a live timeline appends, interrupts from the scene on screen, reports, and ends on close", () =>
+  it.effect("a player appends, interrupts from the scene on screen, reports, and ends with its scope", () =>
     Effect.gen(function*() {
       const { edited, rail, wide } = yield* charts
-      const live = yield* Motion.live([{ _tag: "Show", scene: wide }])
-      const frames = yield* Effect.forkChild(Stream.runCollect(live.frames))
-      const events = yield* Effect.forkChild(Stream.runCollect(live.events))
+      const shown: Array<Scene.Scene> = []
+      const events: Array<Motion.PlayerEvent> = []
+      const scope = yield* Scope.make()
+      // Held until both listen: events before a subscriber are not kept for it.
+      const player = yield* Motion.player(Motion.show(wide), { autoplay: false }).pipe(Scope.provide(scope))
+      const frames = yield* Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => shown.push(s))))
+      const told = yield* Effect.forkChild(Stream.runForEach(player.events, (e) => Effect.sync(() => events.push(e))))
       yield* Effect.yieldNow
+      yield* player.play
       yield* TestClock.adjust(100)
-      yield* live.append([{ _tag: "Show", scene: rail }])
+      yield* player.append(Motion.show(rail))
       yield* TestClock.adjust(100)
-      yield* live.interrupt([{ _tag: "Show", scene: edited }])
+      yield* player.interrupt(Motion.show(edited))
       yield* TestClock.adjust(300)
-      yield* live.close
-      const shown = yield* Fiber.join(frames)
+      yield* player.awaitSettled
+      yield* Scope.close(scope, Exit.void)
+      yield* Fiber.join(frames)
+      yield* Fiber.join(told)
       expect(shown[0]).toBe(wide)
       expect(shown.at(-1)).toBe(edited)
       // Mid-flight frames came between: the interrupt started from one of them, not from rail.
       expect(shown.includes(rail)).toBe(false)
-      expect(yield* Fiber.join(events)).toEqual([
-        { _tag: "Started", step: 0, time: 0 },
-        { _tag: "Arrived", step: 0, time: 0 },
-        { _tag: "Finished", step: 0, time: 0, interrupted: false },
-        { _tag: "Started", step: 1, time: 100 },
-        { _tag: "Finished", step: 1, time: 200, interrupted: true },
-        { _tag: "Started", step: 2, time: 200 },
-        { _tag: "Arrived", step: 2, time: 400 },
-        { _tag: "Finished", step: 2, time: 400, interrupted: false }
+      expect(events).toEqual([
+        { _tag: "Started", clipId: "0:show", timeMs: 0 },
+        { _tag: "Settled", timeMs: 0 },
+        { _tag: "Started", clipId: "1:show", timeMs: 0 },
+        { _tag: "Interrupted", timeMs: 100 },
+        { _tag: "Started", clipId: "0:show", timeMs: 0 },
+        { _tag: "Started", clipId: "1:show", timeMs: 0 },
+        { _tag: "Settled", timeMs: 200 }
       ])
     }))
 
@@ -473,41 +482,41 @@ describe("Motion", () => {
       expect(ooo.at(600)).not.toBe(rail)
     }))
 
-  it.effect("live timeline emits terminal events on append after completion, ignores post-close, and keeps spring velocity (#21)", () =>
+  it.effect("a player plays on after it settles, ends with its scope, and keeps velocity through an interrupt (#21)", () =>
     Effect.gen(function*() {
       const boxAt = (x: number): Scene.Scene =>
         Scene.overlay(Scene.empty(200, 40), [{ _tag: "Rect", id: "b", role: "node", x, y: 0, width: 10, height: 10 }])
       const left = boxAt(0)
       const right = boxAt(100)
-      const tl = yield* Motion.live([
+      const scope = yield* Scope.make()
+      const tl = yield* Motion.player(Motion.timeline([
         { _tag: "Show", scene: left },
         { _tag: "Show", scene: right, transition: { duration: 400, easing: "spring" } }
-      ])
-      const events = yield* Effect.forkChild(Stream.runCollect(tl.events))
-      const frames = yield* Effect.forkChild(Stream.runCollect(tl.frames))
+      ])).pipe(Scope.provide(scope))
+      const gotFrames: Array<Scene.Scene> = []
+      const gotEvents: Array<Motion.PlayerEvent> = []
+      yield* Effect.forkChild(Stream.runForEach(tl.events, (e) => Effect.sync(() => gotEvents.push(e))))
+      yield* Effect.forkChild(Stream.runForEach(tl.frames, (s) => Effect.sync(() => gotFrames.push(s))))
       yield* Effect.yieldNow
       yield* TestClock.adjust(50)
-      yield* tl.interrupt([{ _tag: "Show", scene: left, transition: { duration: 400, easing: "spring" } }])
+      const cut = gotFrames.length
+      yield* tl.interrupt(Motion.show(left, { transition: { duration: 400, easing: "spring" } }))
       yield* TestClock.adjust(17)
       yield* TestClock.adjust(500)
-      // Append after step 2 finished emits any pending terminal events cleanly; empty append is a no-op.
-      yield* tl.append([])
-      yield* tl.append([{ _tag: "Hold", duration: 50 }])
-      yield* tl.close
-      // Appends/interrupts after close are ignored.
-      yield* tl.append([{ _tag: "Hold", duration: 500 }])
-      yield* tl.interrupt([{ _tag: "Show", scene: right }])
+      yield* tl.awaitSettled
+      // Appended after it settled, a clip plays on from where it stopped.
+      yield* tl.append(Motion.hold(50))
+      expect((yield* SubscriptionRef.get(tl.state)).status).toBe("playing")
       yield* TestClock.adjust(100)
-      const gotFrames = yield* Fiber.join(frames)
-      const gotEvents = yield* Fiber.join(events)
-      expect(Array.some(gotEvents, (e) => e._tag === "Finished" && e.step === 1 && e.interrupted)).toBe(true)
-      expect(Array.some(gotEvents, (e) => e._tag === "Finished" && e.step === 2 && !e.interrupted)).toBe(true)
-      expect(Array.every(gotEvents, (e) => e.step <= 3)).toBe(true)
-      // Velocity preserved on interrupt: the box overshoots right slightly past the interrupt frame before returning.
+      yield* tl.awaitSettled
+      yield* Scope.close(scope, Exit.void)
+      expect(Array.filter(gotEvents, (e) => e._tag === "Interrupted").length).toBe(1)
+      expect(Array.filter(gotEvents, (e) => e._tag === "Settled").length).toBe(2)
+      // Velocity kept through the interrupt: the box goes on right past where it was cut before it turns back.
       const xs = Array.map(gotFrames, (sc) => {
         const m = sc.marks[0]
         return m?._tag === "Rect" ? m.x : 0
       })
-      expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(xs[3] ?? 0)
+      expect(Number.ReducerMax.combineAll(xs.slice(cut))).toBeGreaterThan(xs[cut] ?? 0)
     }))
 })

@@ -1,22 +1,36 @@
 /**
  * The motion laws: a camera that shrinks a type's text past reading is reported (`cameraText`), and with less motion
  * asked for, an edit's transition cuts or cross-fades and slides nothing (`reducedCuts`), played on the TestClock.
+ * And the temporal algebra's own (spec 03 §4), over values drawn from a Schema with no diagram: `AfterPrevious` is
+ * associative (`afterPreviousAssociative`), frames are exact and half-open at every rate (`frameExactBoundaries`),
+ * overlapping clips on one channel say so (`noSilentOverlap`), signals map and extrapolate as their modes say
+ * (`extrapolationModes`), a paint-only signal is laid out once (`paintOnlySignalsPrepareOnce`), and a player plays,
+ * shares its frames and leaves no fiber behind (`playerLifecycleAndZeroLeak`).
  *
  * @stability unstable
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Motion from "@effect-diagram/motion/Motion"
+import * as Preferences from "@effect-diagram/motion/Preferences"
+import * as Signal from "@effect-diagram/motion/Signal"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
-import type * as Text from "@effect-diagram/text/Text"
+import * as Visual from "@effect-diagram/scene/Visual"
+import * as Text from "@effect-diagram/text/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { broken, check, given, overModelsWith } from "../internal/testing/run.ts"
 import { edits } from "./edits.ts"
@@ -61,7 +75,7 @@ export const cameraText = <M, E>(
       const found = Motion.audit(timeline, { minText })
       const said = (m: Scene.Mark) =>
         Array.some(found, (f) =>
-          f.problem.code === "small-text" && f.end >= timeline.duration &&
+          f.problem.code === "small-text" && f.end >= timeline.durationMs &&
           String.startsWith(f.problem.message, `${m.id} is `))
       const small = Array.findFirst(end.marks, (m) => {
         if (m._tag !== "Text" || !Array.some(m.lines, String.isNonEmpty)) return false
@@ -175,3 +189,344 @@ export const reducedCuts = <M, E>(
     options
   )
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// The temporal algebra's laws (spec 03 §4): clips, positions, frames, signals and the player, over values drawn from
+// a Schema, with no diagram.
+
+const int = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
+
+const Hops = /*#__PURE__*/ Schema.Struct({
+  a: /*#__PURE__*/ int(0, 400),
+  b: /*#__PURE__*/ int(0, 400),
+  c: /*#__PURE__*/ int(0, 400),
+  o: /*#__PURE__*/ int(-300, 300),
+  p: /*#__PURE__*/ int(-300, 300)
+})
+
+type Window = readonly [start: number, end: number]
+
+/** Each hold's window in a timeline, in the order they were written. */
+const holdsOf = (timeline: Motion.Timeline): ReadonlyArray<Window> =>
+  Array.map(
+    Array.filter(Motion.windows(timeline), (w) => String.endsWith(w.id, ":hold")),
+    (w): Window => [w.start, w.end]
+  )
+
+const sameWindows = (a: ReadonlyArray<Window>, b: ReadonlyArray<Window>): boolean =>
+  a.length === b.length && Array.every(a, ([s, e], i) => s === b[i]?.[0] && e === b[i]?.[1])
+
+const said = (windows: ReadonlyArray<Window>): string => Array.join(Array.map(windows, ([s, e]) => `${s}–${e}`), ", ")
+
+/**
+ * `AfterPrevious` is associative, negative offsets too: three holds, the second and third each `o` and `p` ms into
+ * the end of the one before (`m.overlap`; a negative overlap is a gap), are placed alike grouped to the left
+ * (`seq([seq([a, b]), c])`), to the right (`seq([a, seq([b, c])])`) or not at all.
+ */
+export const afterPreviousAssociative = (options?: LawOptions): Effect.Effect<LawResult> =>
+  check(
+    "afterPreviousAssociative",
+    Arbitrary.schema(Hops),
+    [{ a: 200, b: 100, c: 300, o: 150, p: -100 }, { a: 100, b: 50, c: 50, o: 300, p: 300 }],
+    (h) =>
+      Effect.gen(function*() {
+        const [a, b, c] = [Motion.hold(h.a), Motion.hold(h.b), Motion.hold(h.c)]
+        const left = holdsOf(Motion.gen(function*(m) {
+          yield m.seq([m.seq([a, m.overlap(h.o, b)]), m.overlap(h.p, c)])
+        }))
+        const right = holdsOf(Motion.gen(function*(m) {
+          yield m.seq([a, m.seq([m.overlap(h.o, b), m.overlap(h.p, c)])])
+        }))
+        const flat = holdsOf(Motion.gen(function*(m) {
+          yield a
+          yield m.overlap(h.o, b)
+          yield m.overlap(h.p, c)
+        }))
+        if (!sameWindows(left, right) || !sameWindows(left, flat)) {
+          return yield* broken(h, `grouped left ${said(left)}, right ${said(right)}, flat ${said(flat)}`)
+        }
+      }),
+    options
+  )
+
+const RATES: ReadonlyArray<Signal.Fps> = [24, 25, 30, 50, 60, [24000, 1001], [30000, 1001], [60000, 1001]]
+
+const Frames = /*#__PURE__*/ Schema.Struct({
+  rate: /*#__PURE__*/ int(0, 7), // RATES' indexes
+  frame: /*#__PURE__*/ int(0, 1_000_000)
+})
+
+/**
+ * A frame's time is exact and its frames half-open, at every rate, the NTSC ones too: frame `i` at `num/den` fps is
+ * at `i·1000·den/num` ms, a whole ms exactly when that is whole and never drifting by a frame however far in; a film
+ * as long as frame `i`'s time ends on frame `i` (`i + 1` frames) and one a thousandth of a ms longer takes frame `i + 1`; and a signal
+ * read at frame `i` (`Signal.atFrame`) reads that time.
+ */
+export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawResult> =>
+  check(
+    "frameExactBoundaries",
+    Arbitrary.schema(Frames),
+    [{ rate: 6, frame: 1 }, { rate: 6, frame: 30 }, { rate: 6, frame: 107_892 }, { rate: 0, frame: 0 }],
+    ({ frame, rate }) =>
+      Effect.gen(function*() {
+        const fps = RATES[rate] ?? 30
+        const [num, den] = typeof fps === "number" ? [fps, 1] : fps
+        const exact = BigInt(frame) * 1000n * BigInt(den)
+        const [whole, rest] = [exact / BigInt(num), exact % BigInt(num)]
+        const t = Signal.frameTime(frame, fps)
+        const at = { fps: `${num}/${den}`, frame }
+        if (rest === 0n ? t !== globalThis.Number(whole) : Math.floor(t) !== globalThis.Number(whole)) {
+          return yield* broken(at, `frame ${frame} is at ${t} ms, not ${whole} and ${rest}/${num} ms`)
+        }
+        const [ends, past] = [Signal.frameCount(t, fps), Signal.frameCount(t + 1e-3, fps)]
+        if (ends !== frame + 1 || past !== frame + 2) {
+          return yield* broken(at, `a film ${t} ms long has ${ends} frames and one a thousandth of a ms longer ${past}`)
+        }
+        const clock = Signal.extrapolate(Signal.number(0, 0, { duration: 0 }), { right: "identity" })
+        const read = Signal.atFrame(clock, frame, fps)
+        if (read !== t) return yield* broken(at, `a signal read at frame ${frame} reads ${read} ms, not ${t}`)
+      }),
+    options
+  )
+
+const SHOWN: Scene.Scene = /*#__PURE__*/ Scene.overlay(/*#__PURE__*/ Scene.empty(200, 100), [{
+  _tag: "Rect",
+  id: "a",
+  role: "node",
+  x: 20,
+  y: 20,
+  width: 40,
+  height: 40
+}])
+
+const Overlaps = /*#__PURE__*/ Schema.Struct({ d: /*#__PURE__*/ int(50, 500), o: /*#__PURE__*/ int(0, 700) })
+
+/**
+ * No overlap is silent: two fades of one mark's opacity, the second `o` ms after the first starts, give a
+ * `motion/overlap` problem exactly when they overlap, unless the second says what wins (`overwrite: "auto"` or
+ * `"all"`) or adds to the first (`composite: "add"`).
+ */
+export const noSilentOverlap = (options?: LawOptions): Effect.Effect<LawResult> =>
+  check(
+    "noSilentOverlap",
+    Arbitrary.schema(Overlaps),
+    [{ d: 300, o: 100 }, { d: 300, o: 300 }],
+    ({ d, o }) =>
+      Effect.gen(function*() {
+        const fade = (more?: { readonly composite?: Motion.Composite; readonly overwrite?: Motion.Overwrite }) =>
+          Motion.animate("a", [{ opacity: 0 }, { opacity: 1 }], { duration: d, ...more })
+        const problems = (second: Motion.Clip) =>
+          Array.filter(
+            Motion.gen(function*(m) {
+              yield Motion.show(SHOWN)
+              yield fade()
+              yield m.withPrev(second, o)
+            }).problems,
+            (p) => p.code === "motion/overlap"
+          ).length
+        const overlapping = o < d
+        const plain = problems(fade())
+        if ((plain > 0) !== overlapping) {
+          return yield* broken({ d, o }, `${plain} overlap problems for fades ${o} ms apart, ${d} ms long`)
+        }
+        const declared: ReadonlyArray<Parameters<typeof fade>[0]> = [
+          { overwrite: "auto" },
+          { overwrite: "all" },
+          { composite: "add" }
+        ]
+        for (const more of declared) {
+          const n = problems(fade(more))
+          if (n > 0) return yield* broken({ d, o, more }, `${n} overlap problems though the second fade says what wins`)
+        }
+      }),
+    options
+  )
+
+const Reads = /*#__PURE__*/ Schema.Struct({
+  d: /*#__PURE__*/ int(1, 1000),
+  from: /*#__PURE__*/ int(-100, 100),
+  to: /*#__PURE__*/ int(-100, 100),
+  t: /*#__PURE__*/ int(-3000, 3000)
+})
+
+/**
+ * A signal is a functor that reads outside its length as its mode says (Remotion's four): a line from `from` to `to`
+ * over `d` ms, read at `t`, holds its ends (`clamp`), goes on (`extend`), reads again from the other end (`wrap`) or
+ * gives the time (`identity`) past them; mapping by the identity or by two functions in turn changes nothing a
+ * composite would not; and a signal reversed reads from its end, twice reversed as itself.
+ */
+export const extrapolationModes = (options?: LawOptions): Effect.Effect<LawResult> =>
+  check(
+    "extrapolationModes",
+    Arbitrary.schema(Reads),
+    [{ d: 100, from: 0, to: 10, t: -50 }, { d: 100, from: 0, to: 10, t: 250 }],
+    ({ d, from, t, to }) =>
+      Effect.gen(function*() {
+        const line = (ms: number) => from + ((to - from) * ms) / d
+        const s = Signal.number(from, to, { duration: d })
+        const inside = Number.between(t, { minimum: 0, maximum: d })
+        const expected: ReadonlyArray<readonly [Signal.Extrapolate, number]> = [
+          ["clamp", inside ? line(t) : t < 0 ? from : to],
+          ["extend", line(t)],
+          ["wrap", inside ? line(t) : line(t - Math.floor(t / d) * d)],
+          ["identity", inside ? line(t) : t]
+        ]
+        for (const [mode, want] of expected) {
+          const got = Signal.extrapolate(s, { left: mode, right: mode }).sample(t)
+          if (!near(got, want)) return yield* broken({ d, from, to, t, mode }, `${mode} reads ${got}, not ${want}`)
+        }
+        const [f, g] = [(x: number) => x * 3 - 1, (x: number) => x / 2 + 7]
+        const once = Signal.map(s, (x) => f(g(x))).sample(t)
+        const twice = Signal.map(Signal.map(s, g), f).sample(t)
+        if (Signal.map(s, (x) => x).sample(t) !== s.sample(t) || !near(once, twice)) {
+          return yield* broken({ d, from, to, t }, `mapping in turn reads ${twice}, not ${once}`)
+        }
+        const back = Number.clamp(t, { minimum: 0, maximum: d })
+        const [reversed, again] = [Signal.reverse(s).sample(back), Signal.reverse(Signal.reverse(s)).sample(back)]
+        if (!near(reversed, s.sample(d - back)) || !near(again, s.sample(back))) {
+          return yield* broken({ d, from, to, t: back }, `reversed reads ${reversed}, twice ${again}`)
+        }
+      }),
+    options
+  )
+
+const Paints = /*#__PURE__*/ Schema.Struct({ d: /*#__PURE__*/ int(100, 2000), frames: /*#__PURE__*/ int(2, 40) })
+
+/**
+ * A signal that only repaints is laid out once a timeline: a `visualSignal` whose colour runs from red to blue over
+ * `d` ms, its props left to `auto`, measures its text for the first frame and never again however many frames are
+ * read; its fill does change; and the timeline's manifest keeps `dynamic` false.
+ */
+export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect<LawResult> =>
+  check(
+    "paintOnlySignalsPrepareOnce",
+    Arbitrary.schema(Paints),
+    [{ d: 600, frames: 12 }],
+    ({ d, frames }) =>
+      Effect.gen(function*() {
+        let calls = 0
+        const measure: Text.Measure = (run) => {
+          calls++
+          return Text.measureBuiltin(run)
+        }
+        const signal = Signal.color("#d03030", "#3050d0", { duration: d })
+        const clip = Motion.visualSignal(
+          signal,
+          (fill) => Visual.row([Visual.rect({ width: 40, height: 20, fill }), Visual.text("paint", { fill })]),
+          { measure }
+        )
+        const timeline = Motion.gen(function*() {
+          yield Motion.show(Scene.empty(200, 100))
+          yield clip
+        })
+        const first = timeline.sample(0)
+        const prepared = calls
+        const fills = new Set<string>()
+        for (let i = 0; i <= frames; i++) {
+          const scene = timeline.sample((timeline.durationMs * i) / frames)
+          for (const m of scene.marks) {
+            if (m._tag === "Rect" && typeof m.paint?.fill === "string") fills.add(m.paint.fill)
+          }
+        }
+        if (prepared === 0 || calls !== prepared) {
+          return yield* broken({ d, frames }, `${calls} measures for ${frames + 1} frames, ${prepared} for the first`)
+        }
+        if (fills.size < 2) return yield* broken({ d, frames, marks: first.marks.length }, `the fill never changes`)
+        if (timeline.manifest().dynamic) return yield* broken({ d, frames }, "a paint-only signal made it dynamic")
+      }),
+    options
+  )
+
+const Plays = /*#__PURE__*/ Schema.Struct({
+  first: /*#__PURE__*/ int(1, 400),
+  paused: /*#__PURE__*/ int(1, 200),
+  seek: /*#__PURE__*/ int(0, 600),
+  rate: /*#__PURE__*/ int(1, 4),
+  more: /*#__PURE__*/ int(1, 400)
+})
+
+const moved = (scene: Scene.Scene, x: number): Scene.Scene => ({
+  ...scene,
+  marks: Array.map(scene.marks, (m) => (m._tag === "Rect" ? { ...m, x } : m))
+})
+
+/**
+ * A player lives and ends with its scope: on its own TestClock, with two subscribers to its frames, a player of a
+ * scene is appended to, played, paused (its time held while the clock runs), sought, sped up or slowed, has reduced
+ * motion turned on while it plays and is interrupted, and settles; both subscribers see the same frames, ending on
+ * the interrupting scene; and once its scope closes, `FiberDiagnostics` finds no fiber it started left.
+ */
+export const playerLifecycleAndZeroLeak = (options?: LawOptions): Effect.Effect<LawResult> =>
+  check(
+    "playerLifecycleAndZeroLeak",
+    Arbitrary.schema(Plays),
+    [{ first: 120, paused: 80, seek: 50, rate: 2, more: 100 }],
+    (p) => {
+      const region = (reducedMotion: SubscriptionRef.SubscriptionRef<boolean>) =>
+        Effect.gen(function*() {
+          const scope = yield* Scope.make()
+          const player = yield* Motion.player(Motion.show(SHOWN), { autoplay: false }).pipe(Scope.provide(scope))
+          const seen: [Array<Scene.Scene>, Array<Scene.Scene>] = [[], []]
+          const listeners = yield* Effect.forEach(
+            seen,
+            (into) => Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => into.push(s)))),
+            { concurrency: 1 }
+          )
+          yield* Effect.yieldNow
+          yield* player.append(Motion.show(moved(SHOWN, 120), { duration: 1000 }))
+          yield* player.play
+          yield* TestClock.adjust(p.first)
+          yield* player.pause
+          const held = (yield* SubscriptionRef.get(player.state)).timeMs
+          yield* TestClock.adjust(p.paused)
+          const after = yield* SubscriptionRef.get(player.state)
+          if (after.timeMs !== held || after.status !== "paused") {
+            return yield* broken(p, `paused at ${held} ms, ${after.status} at ${after.timeMs} ms`)
+          }
+          yield* player.seek(p.seek)
+          const sought = yield* SubscriptionRef.get(player.state)
+          if (sought.timeMs !== Math.min(p.seek, sought.durationMs)) {
+            return yield* broken(p, `sought ${p.seek} ms, at ${sought.timeMs} ms`)
+          }
+          yield* player.setRate(p.rate / 2)
+          yield* player.play
+          yield* TestClock.adjust(p.more)
+          yield* SubscriptionRef.set(reducedMotion, true)
+          const last = moved(SHOWN, 60)
+          yield* player.interrupt(Motion.show(last))
+          yield* TestClock.adjust(2000)
+          yield* player.awaitSettled
+          for (let i = 0; i < 4; i++) yield* Effect.yieldNow
+          yield* Scope.close(scope, Exit.void)
+          yield* Effect.forEach(listeners, (f) => Fiber.join(f), { concurrency: 1 })
+          const [one, two] = seen
+          if (one.length < 2 || one.length !== two.length || !Array.every(one, (s, i) => s === two[i])) {
+            return yield* broken(p, `the subscribers saw ${one.length} and ${two.length} frames, not the same ones`)
+          }
+          const end = Array.last(one)
+          const ended = Option.isSome(end) && Array.every(end.value.marks, (m) => m._tag !== "Rect" || m.x === 60)
+          if (!ended) return yield* broken(p, "the last frame is not the interrupting scene")
+        }).pipe(Effect.provideService(Preferences.Preferences, Preferences.Preferences.of({ reducedMotion })))
+      return Effect.gen(function*() {
+        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
+        const diagnostics = yield* FiberDiagnostics.make()
+        const reducedMotion = yield* SubscriptionRef.make(false)
+        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
+        yield* Effect.withSupervisor(region(reducedMotion), diagnostics)
+        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
+        yield* FiberDiagnostics.settle(diagnostics)
+        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
+        const left = yield* FiberDiagnostics.snapshot(diagnostics)
+        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
+        const { started } = yield* FiberDiagnostics.stats(diagnostics)
+        if (started === 0) return yield* broken(p, "no fiber was seen: the diagnostics watched nothing")
+        if (left.length > 0) {
+          return yield* broken(p, `${left.length} of ${started} fibers left running once the scope closed`)
+        }
+      }).pipe(
+        // @effect-diagnostics-next-line strictEffectProvide:off -- the player's own clock: each play is an entry point
+        Effect.provide(TestClock.layer())
+      )
+    },
+    options
+  )

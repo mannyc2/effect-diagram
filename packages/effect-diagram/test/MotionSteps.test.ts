@@ -9,7 +9,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -119,21 +118,21 @@ describe("Motion with character", () => {
     expect(opacityOf(at, "a")).toBeCloseTo(0.5, 12)
     expect(opacityOf(at, "b")).toBeCloseTo(0.3, 12)
     expect(opacityOf(at, "c")).toBeCloseTo(0.7, 12)
-    expect(tl.duration).toBe(270)
+    expect(tl.durationMs).toBe(270)
     const grouped = Motion.timeline([
       { _tag: "Show", scene: base },
       Motion.parallel(fade("a"), fade("b", undefined, 300)),
       fade("c"),
       Motion.sequence({ _tag: "Hold", duration: 50 }, fade("line"))
     ])
-    expect(grouped.duration).toBe(550)
+    expect(grouped.durationMs).toBe(550)
     expect([opacityOf(grouped.at(350), "b"), opacityOf(grouped.at(350), "c")]).toEqual([1, 0.5])
     expect(markOf(grouped.at(420), "line")).toBeUndefined()
     const cued = Motion.timeline([
       { _tag: "Show", scene: base },
       fade("a", { _tag: "Cue", word: "now", offset: -50 })
     ], { narration: [{ word: "now", time: 1000 }] })
-    expect(cued.duration).toBe(1050)
+    expect(cued.durationMs).toBe(1050)
     expect(opacityOf(cued.at(1000), "a")).toBeCloseTo(0.5, 12)
   })
 
@@ -247,7 +246,7 @@ describe("Motion with character", () => {
       }])
       const at = tl.at(125)
       return {
-        duration: tl.duration,
+        duration: tl.durationMs,
         delays: Array.map(targets, (t) => {
           const o = opacityOf(at, t)
           return o === undefined ? 150 : o === 1 ? 0 : 125 - 100 * o
@@ -274,7 +273,7 @@ describe("Motion with character", () => {
     expect(holderOf(tl.at(50), "b")).toMatchObject({ id: "b~a0", pose: { x: 20, y: 0 } })
     expect(holderOf(tl.at(150), "b")).toMatchObject({ pose: { x: 40, y: -10 }, opacity: 0.75 })
     expect(holderOf(tl.at(5000), "b")).toMatchObject({ pose: { x: 40, y: -20 }, opacity: 0.5 })
-    expect(tl.duration).toBe(200)
+    expect(tl.durationMs).toBe(200)
     // Less motion keeps the fade and cuts to where it ends.
     expect(holderOf(Motion.reduced(tl).at(150), "b")).toMatchObject({ pose: { x: 40, y: -20 }, opacity: 0.75 })
     // A keyframe at 0 starts there: the line drawn from nothing.
@@ -328,20 +327,20 @@ describe("Motion with character", () => {
 
   it("a fixed frame sizes every scene, one of another size fitted by the frame's fit", () => {
     const frame = Viewport.make({ width: 800, height: 600 })
-    const tl = Motion.timeline([{ _tag: "Show", scene: base }], { frame })
-    expect(tl.frame).toEqual(frame)
+    const tl = Motion.timeline([{ _tag: "Show", scene: base }], { viewport: frame })
+    expect(tl.viewport).toEqual(frame)
     const s = tl.at(0)
     expect([s.width, s.height, s.camera]).toEqual([800, 600, [2, 0, 0, 2, 0, 100]])
     const fitted = (fit: "cover" | "none") =>
-      Motion.timeline([{ _tag: "Show", scene: base }], { frame: Viewport.withFit(frame, fit) })
+      Motion.timeline([{ _tag: "Show", scene: base }], { viewport: Viewport.withFit(frame, fit) })
     expect(fitted("cover").at(0).camera).toEqual([3, 0, 0, 3, -200, 0])
     expect(fitted("none").at(0).camera).toEqual([1, 0, 0, 1, 200, 200])
     // A later scene of another size takes the same frame, through the transition too.
     const tall = Scene.overlay(Scene.empty(200, 400), [rect("a", 80)])
-    const two = Motion.timeline([{ _tag: "Show", scene: base }, { _tag: "Show", scene: tall }], { frame })
-    expect([two.at(two.duration / 2).width, two.at(two.duration / 2).height]).toEqual([800, 600])
-    expect(two.at(two.duration).camera).toEqual([1.5, 0, 0, 1.5, 250, 0])
-    const none = Motion.timeline([], { frame }).at(0)
+    const two = Motion.timeline([{ _tag: "Show", scene: base }, { _tag: "Show", scene: tall }], { viewport: frame })
+    expect([two.at(two.durationMs / 2).width, two.at(two.durationMs / 2).height]).toEqual([800, 600])
+    expect(two.at(two.durationMs).camera).toEqual([1.5, 0, 0, 1.5, 250, 0])
+    const none = Motion.timeline([], { viewport: frame }).at(0)
     expect([none.width, none.height, none.marks]).toEqual([800, 600, []])
   })
 
@@ -357,11 +356,11 @@ describe("Motion with character", () => {
     expect(shot({ frame: ["nothing"] })).toBe(base)
     // Into the safe box, past the margins.
     const safe = shot({ frame: box, padding: 0 }, {
-      frame: Viewport.make({ width: 400, height: 200, safe: { top: 50 } })
+      viewport: Viewport.make({ width: 400, height: 200, safe: { top: 50 } })
     })
     expect(safe.camera).toEqual([3, 0, 0, 3, 50, 50])
     // A box is the scene's: through the frame's fit first.
-    const fitted = shot({ frame: box, padding: 0 }, { frame: Viewport.make({ width: 800, height: 600 }) })
+    const fitted = shot({ frame: box, padding: 0 }, { viewport: Viewport.make({ width: 800, height: 600 }) })
     expect([apply(fitted.camera, 0, 0), apply(fitted.camera, 100, 50)]).toEqual([{ x: 0, y: 100 }, { x: 800, y: 500 }])
     // Turned a quarter, the box fits as it lies: its middle on the frame's, every corner inside.
     const turned = shot({ frame: box, padding: 0, rotate: 90 })
@@ -389,13 +388,13 @@ describe("Motion with character", () => {
       { _tag: "Show", scene: hud },
       { _tag: "Reveal", targets: ["hud"], duration: 100, preset: "pop" },
       { _tag: "Camera", frame: ["c"], duration: 0 }
-    ], { frame })
+    ], { viewport: frame })
     // Held for the reveal, the group's holder takes its place in the viewport.
     const mid = tl.at(50)
     expect(groupOf(mid, "hud~0")).toMatchObject({ space: "viewport" })
     expect(groupOf(mid, "hud")?.parent).toBe("hud~0")
     // The camera moves the world, not the score.
-    const still = Motion.timeline([{ _tag: "Show", scene: hud }], { frame }).at(0)
+    const still = Motion.timeline([{ _tag: "Show", scene: hud }], { viewport: frame }).at(0)
     const end = tl.at(100)
     expect(Scene.boundsOf(end, ["score"], 0)).toEqual(Scene.boundsOf(still, ["score"], 0))
     expect(Scene.boundsOf(end, ["c"], 0)).not.toEqual(Scene.boundsOf(still, ["c"], 0))
@@ -425,7 +424,7 @@ describe("Motion with character", () => {
       duration: 100,
       preset: "zoom"
     }], {
-      frame: Viewport.make({ width: 400, height: 200, safe: { left: 60 } }),
+      viewport: Viewport.make({ width: 400, height: 200, safe: { left: 60 } }),
       presets: { zoom: { _tag: "Pose", from: { scale: 3 } } }
     })
     expect(Array.map(Motion.audit(safe), (f) => [f.problem.code, f.start, f.end])).toEqual([[
@@ -502,14 +501,14 @@ describe("Motion with character", () => {
         read.pipe(Effect.provide(Motion.register(inner).pipe(Layer.provide(Motion.register(outer)))))
       expect(yield* over({ zoom }, { spin })).toEqual({ spin, zoom })
       expect(yield* over({ zoom: spin }, { zoom })).toEqual({ zoom: spin })
-      const live = yield* Motion.live([{ _tag: "Show", scene: base }]).pipe(Effect.provide(Motion.register({ zoom })))
-      const frames = yield* Effect.forkChild(Stream.runCollect(live.frames))
+      const player = yield* Motion.player(Motion.show(base)).pipe(Effect.provide(Motion.register({ zoom })))
+      const shown: Array<Scene.Scene> = []
+      yield* Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => shown.push(s))))
       yield* Effect.yieldNow
-      yield* live.append([{ _tag: "Reveal", targets: ["b"], duration: 100, preset: "zoom" }])
+      yield* player.append(Motion.reveal("b", { duration: 100, preset: "zoom" }))
       yield* TestClock.adjust(50)
-      yield* live.close
       yield* TestClock.adjust(100)
-      const shown = yield* Fiber.join(frames)
+      yield* player.awaitSettled
       expect(Array.some(shown, (s) => scaleOf(holderOf(s, "b")) > 1)).toBe(true)
     }))
 

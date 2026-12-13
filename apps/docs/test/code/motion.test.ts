@@ -79,7 +79,7 @@ register("motion", {
     // last written as a PNG has the video's size.
     for (const size of video.sizes) {
       const frames = yield* video.frames(size)
-      expect(frames.length).toBe(Math.ceil((video.score(size).duration * 30) / 1000) + 1)
+      expect(frames.length).toBe(Math.ceil((video.score(size).durationMs * 30) / 1000) + 1)
       const [first, last] = [frames[0], frames[frames.length - 1]]
       if (first === undefined || last === undefined) throw new Error("no frames")
       expect([first.marks.length, last.marks.length > 0]).toEqual([0, true])

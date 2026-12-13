@@ -28,6 +28,7 @@ import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
 import { mixMatrix } from "./matrix.ts"
 import type { Timeline, Transition } from "./motionTypes.ts"
 import { Frame as FrameNumber, type Line } from "./scriptTypes.ts"
+import type { Fps } from "./signal.ts"
 import type { Point } from "./stageTypes.ts"
 import { matrix } from "./view.ts"
 import type { View } from "./viewTypes.ts"
@@ -86,7 +87,8 @@ const unframed = (scene: Scene.Scene): Scene.Scene => {
 }
 
 /** Whether a film's cast is made of a line rather than a timeline or a transition: a line's length is a `Duration`. */
-const isLine = <S, R>(u: Line<S, R> | Timeline | Transition): u is Line<S, R> => Duration.isDuration(u.duration)
+const isLine = <S, R>(u: Line<S, R> | Timeline | Transition): u is Line<S, R> =>
+  !("durationMs" in u) && Duration.isDuration(u.duration)
 
 /**
  * How a line or a timeline is cast: drawn in the frame's own space if `fixed`.
@@ -119,7 +121,7 @@ export function castOf<S, R>(source: Line<S, R> | Timeline | Transition, name: s
       point: source.point
     }
   }
-  const end = source.duration
+  const end = "durationMs" in source ? source.durationMs : source.duration
   return {
     name,
     duration: Duration.millis(Number.isFinite(end) && end > 0 ? end : 0),
@@ -233,14 +235,20 @@ export const isFilm = (u: unknown): u is Film<unknown> => Predicate.hasProperty(
 
 /** How a film is played as scenes: at a rate of its own or the film's, and paced on the `Clock` or not. */
 export interface PlayOptions {
-  readonly fps?: number | undefined
+  readonly fps?: Fps | undefined
   readonly paced?: boolean | undefined
 }
 
 /** The rate a film is played at: `fps` as the nearest ratio when it is a rate, else the film's own. */
-const playRate = <R>(film: Film<R>, fps: number | undefined): Rational.Rational =>
-  fps !== undefined && Number.isFinite(fps) && fps > 0
-    ? Option.getOrElse(Rational.fromNumber(Math.max(1, fps)), () => film.rate)
+const playRate = <R>(film: Film<R>, fps: Fps | undefined): Rational.Rational =>
+  fps === undefined
+    ? film.rate
+    : Predicate.isNumber(fps)
+    ? Number.isFinite(fps) && fps > 0
+      ? Option.getOrElse(Rational.fromNumber(Math.max(1, fps)), () => film.rate)
+      : film.rate
+    : Number.isInteger(fps[0]) && Number.isInteger(fps[1]) && fps[0] > 0 && fps[1] > 0
+    ? Rational.makeUnsafe(BigInt(fps[0]), BigInt(fps[1]))
     : film.rate
 
 /**

@@ -141,8 +141,8 @@ layer(Stage.layerOf(stage))("A film played as a timeline", (it) => {
       const cast = film.cast[1]
       expect(cast && [cast.moments, cast.contacts, cast.spans, cast.rate]).toEqual([[], [], [], undefined])
       expect(film.cues).toEqual(Array.map(line.contacts, (c) => ({ ...c, line: "dot" })))
-      expect(Duration.toMillis(film.duration)).toBe(Math.max(Duration.toMillis(line.duration), build.duration))
-      for (const t of [0, 450, 1000, build.duration]) {
+      expect(Duration.toMillis(film.duration)).toBe(Math.max(Duration.toMillis(line.duration), build.durationMs))
+      for (const t of [0, 450, 1000, build.durationMs]) {
         const { scene } = yield* Film.frame(film, t)
         const own = build.at(t)
         const built = Array.filter(scene.marks, (m) => String.startsWith(m.id, "build/"))

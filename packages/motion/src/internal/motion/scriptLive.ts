@@ -4,9 +4,10 @@
  * (`Stream.groupedWithin`). Appended before the frame its move leaves on is drawn, it is planned as a film plans it,
  * so a live line told a script's facts in time draws the film's frames. Told later, taken back (its `tell` interrupted
  * before its moment is drawn), or met by a new reading of the stage, what is still to come is planned again from the
- * state on the next frame, its velocity kept, as `Motion.live`'s interrupt keeps a spring's. A `tell` completes when
- * its fact's own moment is drawn. Frames are paced on the `Clock` as `Motion.live` paces them, on one grid from the
- * start; the contacts due on a frame go to `Host.Input` after it, when the host takes input.
+ * state on the next frame, its velocity kept, as a `Motion.player`'s interrupt keeps what is on screen moving. A `tell`
+ * completes when its fact's own moment is drawn. Frames are paced on the `Clock` on one grid from the start, at the
+ * film's `FrameRate` (a player's `FrameClock` ticks at its own rate, so a line keeps its own grid); the contacts due on
+ * a frame go to `Host.Input` after it, when the host takes input.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"

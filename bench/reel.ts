@@ -176,7 +176,10 @@ export const timeline = Motion.timeline([
   ])),
   { _tag: "Camera", frame: "all", duration: 1300, padding: 60 },
   { _tag: "Hold", duration: 220 }
-], { frame })
+], { viewport: frame })
+
+/** The timeline as `Frames` films it: its length in ms, its viewport and its seek in ms. */
+const filmed: Frames.Seekable = { duration: timeline.durationMs, frame: timeline.viewport, at: timeline.sample }
 
 // --- Running it ---------------------------------------------------------------------------------------------------------
 export const host = <E>(
@@ -201,14 +204,14 @@ export const makePhotos = Effect.gen(function*() {
 const seekable = (): { readonly reads: { count: number }; readonly reel: Frames.Seekable } => {
   const reads = { count: 0 }
   const sampled = Array.map(
-    Array.filter(Frames.times(timeline, FPS), (_, i) => i % (FPS / 2) === 0),
-    (t) => (reads.count++, timeline.at(t))
+    Array.filter(Frames.times(filmed, FPS), (_, i) => i % (FPS / 2) === 0),
+    (t) => (reads.count++, timeline.sample(t))
   )
   const manifest = Frames.manifestOf(sampled)
   const reel: Frames.Seekable = {
-    duration: timeline.duration,
-    frame: timeline.frame,
-    at: (t) => (reads.count++, timeline.at(t)),
+    duration: timeline.durationMs,
+    frame: timeline.viewport,
+    at: (t) => (reads.count++, timeline.sample(t)),
     manifest: () => manifest
   }
   return { reads, reel }
@@ -268,7 +271,7 @@ const run = (
     )
     const seconds = (performance.now() - t0) / 1000
     const steady = ((yield* allocated) - atWarm) / Math.max(1, count - WARM)
-    const n = Frames.times(timeline, FPS).length
+    const n = Frames.times(filmed, FPS).length
     yield* Console.log(
       `${String.padEnd(name, 7)} ${String.padStart(`${report.frames}`, 4)} frames (${repeats} repeats)  ${
         seconds.toFixed(2)
@@ -287,7 +290,7 @@ const program = Effect.gen(function*() {
   const pictures = yield* makePhotos.pipe(Effect.provide(host(Png.layerWasm, new Map())))
   const sizes = Array.map(Array.fromIterable(pictures.values()), (b) => b.length)
   yield* Console.log(
-    `reel: ${timeline.duration} ms, ${Frames.times(timeline, FPS).length} frames at ${FPS} fps, ${W}x${H}; photos ` +
+    `reel: ${timeline.durationMs} ms, ${Frames.times(filmed, FPS).length} frames at ${FPS} fps, ${W}x${H}; photos ` +
       `${(Number.sumAll(sizes) / 2 ** 20).toFixed(1)} MiB made in ${((performance.now() - t0) / 1000).toFixed(1)} s`
   )
   const chosen = Option.getOrElse(which, () => "all")

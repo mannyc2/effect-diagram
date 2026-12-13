@@ -1,0 +1,45 @@
+/**
+ * Motion, used badly (curation sheet 02 §5, the motion rows): a player needs a scope (M3), a stagger's `each` and
+ * `lagRatio` are one or the other (M4), a signal's `map` infers alike called either way (M5), and `Motion.live` is gone,
+ * not aliased (M6). Each `@ts-expect-error` fails the types gate if the line it covers compiles. M1, M2 and the rest of
+ * M6 (`Motion.lerp`, `Motion.mixMarks`) are the morph package's: its own file checks them.
+ */
+import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import * as Motion from "effect-diagram/Motion"
+import * as Signal from "effect-diagram/Signal"
+import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+
+const ran = (_: Effect.Effect<unknown, unknown, never>): boolean => true
+
+describe("Motion", () => {
+  it("makes a player only in a scope (M3)", () => {
+    // @ts-expect-error a player needs a Scope: it ends, its fibers with it, when the scope closes
+    // @effect-diagnostics-next-line missingEffectContext:off -- the error this line is here to show
+    expect(ran(Motion.player(Motion.hold(100)))).toBe(true)
+    expect(ran(Effect.scoped(Motion.player(Motion.hold(100))))).toBe(true)
+  })
+
+  it("spaces a stagger by each or by lagRatio, never both (M4)", () => {
+    const clips = [Motion.hold(100), Motion.hold(100)]
+    // @ts-expect-error each and lagRatio are two ways to say one thing
+    expect(Motion.stagger(clips, { each: "100 millis", lagRatio: 0.2 })).toBeDefined()
+    expect(Motion.stagger(clips, { each: "100 millis" }).durationMs).toBe(200)
+    expect(Motion.stagger(clips, { lagRatio: 0.5 }).durationMs).toBe(150)
+  })
+
+  it("infers a signal's map alike data-first and data-last (M5)", () => {
+    const sig = Signal.number(0, 1, { duration: "1 second" })
+    const first = Signal.map(sig, (n) => n.toFixed())
+    const last = sig.pipe(Signal.map((n) => n.toFixed()))
+    expectTypeOf(first).toEqualTypeOf<Signal.Signal<string>>()
+    expectTypeOf(last).toEqualTypeOf<Signal.Signal<string>>()
+    expect(pipe(sig, Signal.map((n) => n * 2)).sample(500)).toBe(Signal.map(sig, (n) => n * 2).sample(500))
+  })
+
+  it("has no live timeline left (M6)", () => {
+    // @ts-expect-error Motion.live is Motion.player, in a scope
+    expect(Motion.live).toBeUndefined()
+    expect(Motion.player).toBeTypeOf("function")
+  })
+})

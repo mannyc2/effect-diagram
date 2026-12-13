@@ -30,9 +30,17 @@ const TO = ["png", "rgba", "mp4", "webm", "mov"] as const
 /** A module's problems: none, since it is no diagram. */
 const NONE: ReadonlyArray<Problem.Problem> = []
 
-/** A module's default export, when it is a `Frames.Seekable`. */
+/** A timeline as `Frames` films it: its length in ms, its viewport and its seek in ms. */
+const seekableOf = (t: Motion.Timeline): Frames.Seekable => ({
+  duration: t.durationMs,
+  frame: t.viewport,
+  at: t.sample
+})
+
+/** A module's default export, when it is a `Frames.Seekable` or a `Motion.Timeline`. */
 const fromModule = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
-  const timeline = yield* defaultExport(file)
+  const exported = yield* defaultExport(file)
+  const timeline = Motion.isTimeline(exported) ? seekableOf(exported) : exported
   if (!Frames.isSeekable(timeline)) {
     return yield* notAnimation(
       file,
@@ -50,7 +58,7 @@ const fromDiagram = /*#__PURE__*/ Effect.fnUntraced(function*(file: string, type
     yield* refuse(drawn.problems)
     return yield* invalid([wrongValue("nothing was drawn")])
   }
-  return { timeline: Motion.build(drawn.scene), problems: drawn.problems }
+  return { timeline: seekableOf(Motion.build(drawn.scene)), problems: drawn.problems }
 })
 
 /** `render`: an animation's frames as PNG files, raw RGBA or a video, with the answer as JSON. */

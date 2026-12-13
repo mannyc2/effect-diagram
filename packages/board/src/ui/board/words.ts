@@ -71,6 +71,7 @@ const tiesOf = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
   return keep
 }
 
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const ties = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, ReadonlySet<string>>>()
 export const tied = (scene: Scene.Scene, part: string) =>
   memo(memo(ties, scene, () => new Map()), part, () => tiesOf(scene, part))

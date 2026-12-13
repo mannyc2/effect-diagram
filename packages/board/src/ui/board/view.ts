@@ -28,6 +28,7 @@ const FADED = 0.2
 
 /** Every form of a board given no width, drawn once per diagram, look and object model with the board's text metrics. */
 type Forms = ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const drawings = /*#__PURE__*/ new WeakMap<object, WeakMap<object, WeakMap<object, Forms>>>()
 const formsOf = (v: Viewed): Forms =>
   v.drawing((diagram, model, look, services) => {

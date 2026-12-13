@@ -6,6 +6,7 @@ export const memo = <K, V>(map: { get(k: K): V | undefined; set(k: K, v: V): unk
   return v
 }
 
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const objIds = /*#__PURE__*/ new WeakMap<object, number>()
 // pattern-exception: PAT-14 — a count over the whole process by design: no two objects the views key share a number
 // oxlint-disable-next-line effect-diagram/no-module-let

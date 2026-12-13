@@ -35,6 +35,7 @@ const formAt = (d: Drawing, width: number) =>
   Option.getOrElse(Array.findLastIndex(d.drawings, (x, i) => i === 0 || x.from <= width), () => -1)
 
 /** Memoized `Motion.between` pairs so `FigureView` never re-pairs outlines on every 16 ms frame (#24). */
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const figureTweens = /*#__PURE__*/ new WeakMap<
   Scene.Scene,
   WeakMap<Scene.Scene, { readonly full: Motion.Transition; reduced?: Motion.Transition }>
@@ -138,6 +139,7 @@ const DiagramFigure = /*#__PURE__*/ Html.component({
 })
 
 /** Option-keyed `Figure` cache per object model (#19); primitive models compute directly. */
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const figures = /*#__PURE__*/ new WeakMap<object, Map<string, Drawing>>()
 
 /**

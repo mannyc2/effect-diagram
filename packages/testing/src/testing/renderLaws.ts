@@ -10,8 +10,9 @@
  * - `framesSinglePass`: `Frames.stream` asks a seekable for each frame's scene once at most, with a manifest and
  *   without.
  * - `framesSteadyStateAlloc`: frames released as they are written are drawn into the buffers they gave back: past the
- *   first frames, under 64 KB of new frame buffer a frame. It holds for a session that draws into a buffer handed
- *   over (`Png.layerWasmPool`); one that draws each frame in place allocates every frame's pixels.
+ *   first frames, under 64 KB of new frame buffer a frame, under every session (in place, natively, on workers).
+ *   resvg still hands each frame's pixels out as a copy of its own, dropped once copied in: that copy is resvg's, not
+ *   a frame buffer, and is not counted.
  * - `framesEarlyInterruptCleanup`: a stream cut after three frames closes its session and leaves no fiber running.
  * - `framesReusePixelParity`: frames that paste their layers (`reuse: "exact"`) are the frames drawn whole, within 1
  *   per channel.

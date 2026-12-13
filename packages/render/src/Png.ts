@@ -300,15 +300,21 @@ const pngOf = (parse: Parse, svg: string, scale: number, images: ReadonlyMap<str
   }
 }
 
-/** A session that draws each frame on the calling fiber, one at a time, each into a buffer of its own. */
+/**
+ * A session that draws each frame on the calling fiber, one at a time, into the buffer handed over when it is the
+ * frame's size (resvg's own copy of the pixels is dropped as soon as they are copied in), else into a new one.
+ */
 const inPlace = (engine: Engine, options: SessionOptions): Effect.Effect<Session, PngError, Scope.Scope> => {
   const invalid = badScale(options.scale)
   if (invalid !== undefined) return Effect.fail(invalid)
   const setup = { format: options.format, images: options.images ?? NO_IMAGES }
   return Effect.map(engine.reader(options.fonts ?? []), (parse) => ({
     concurrency: 1,
-    render: (svg, images) =>
-      Effect.try({ try: () => drawFrame((text) => parse(text, options.scale), setup, svg, images), catch: failed })
+    render: (svg, images, target) =>
+      Effect.try({
+        try: () => drawFrame((text) => parse(text, options.scale), setup, svg, images, target),
+        catch: failed
+      })
   }))
 }
 

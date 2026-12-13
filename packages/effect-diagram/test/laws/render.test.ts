@@ -1,8 +1,8 @@
 /**
  * The render laws (`RenderLaws`) under each rasterizer this host has: resvg in WASM drawing in place, natively, and
- * as `layerAuto` picks it (`LayerTransparencyLaws.providerSubstitutionLaw`). Frames drawn into the buffers they gave
- * back need a session on workers (`layerWasmPool`), which needs Web Workers: under Node, where the tests run, that law
- * is checked by `bench/reel.ts` under Bun instead.
+ * as `layerAuto` picks it (`LayerTransparencyLaws.providerSubstitutionLaw`). The session on workers
+ * (`layerWasmPool`) needs Web Workers: under Node, where the tests run, its run is skipped and `bench/reel.ts` checks
+ * it under Bun.
  */
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import { describe, expect, it } from "@effect/vitest"
@@ -92,11 +92,12 @@ describe("RenderLaws", () => {
         RenderLaws.pngStrokeScalingParity(),
         RenderLaws.pngStrokeScalingParity(2),
         RenderLaws.framesSinglePass(moving(24)),
+        RenderLaws.framesSteadyStateAlloc(moving(40)),
         RenderLaws.framesEarlyInterruptCleanup(moving(24)),
         RenderLaws.framesReusePixelParity(reel)
       ], { concurrency: 1 })
       const results = yield* LayerTransparencyLaws.providerSubstitutionLaw(suite, providers)
-      expect(results).toHaveLength(7 * providers.length)
+      expect(results).toHaveLength(8 * providers.length)
       holds(results)
     }).pipe(Effect.provide(Text.layerFontsBuiltin)), 120_000)
 
@@ -105,7 +106,7 @@ describe("RenderLaws", () => {
       holds([yield* RenderLaws.assetBatchDedup])
     }))
 
-  it.effect.skipIf(typeof Worker === "undefined")("frames drawn into the buffers they gave back allocate none", () =>
+  it.effect.skipIf(typeof Worker === "undefined")("frames drawn on workers into the buffers they gave back allocate none", () =>
     Effect.gen(function*() {
       holds([yield* RenderLaws.framesSteadyStateAlloc(moving(100))])
     }).pipe(

@@ -1,34 +1,36 @@
 /**
- * The video benchmark of plan phase 4e: a 15 s, 30 fps, 1080 by 1920 polaroid reel with an alpha channel, drawn by
- * `Frames.stream` as raw RGBA through each rasterizer. Six photographs (2400 by 1800, made here once, untimed) sit in
- * polaroids, each a group with a soft shadow and paper grain, a strip of tape that multiplies, and a caption; a title
- * and a sticker stay pinned to the screen; the camera moves from polaroid to polaroid as each one slaps down, then
- * pulls back to all six. The target is under 10 s with `layerWasmPool`.
+ * The video benchmark: a 15 s, 30 fps, 1080 by 1920 polaroid reel with an alpha channel, drawn by `Frames.stream` as
+ * raw RGBA through each rasterizer and handed to a `Video.Encoder`. Six photographs (2400 by 1800, made here once,
+ * untimed) sit in polaroids, each a group with a soft shadow and paper grain, a strip of tape that multiplies, and a
+ * caption; a title and a sticker stay pinned to the screen; the camera moves from polaroid to polaroid as each one
+ * slaps down, then pulls back to all six. The targets (spec 06): under 10 s with `layerWasmPool`, under 64 KB of new
+ * frame buffer a frame once the frames run, and half the scene reads of drawing it twice.
  *
  *   bun --conditions=@effect-diagram/source bench/reel.ts [wasm|pool|native|all] [--reuse moving|exact|none]
- *     [--frames <n>] [--out <file.mov>] [--stills <dir>]
+ *     [--frames <n>] [--out <file.mov>]
  *
- * `--frames` draws only the first n frames. `--out` pipes the frames to ffmpeg (ProRes 4444, alpha kept) to look at;
- * `--stills` writes frames 0, 120, 240, 360 and the last as PNG, drawn on a grey checkerboard by ffmpeg. Both need
- * ffmpeg and stay outside the timing.
+ * The reel is filmed on public APIs only: `Motion.timeline` gives the scenes, a seekable over it says what every
+ * frame needs (`Frames.manifestOf` over two frames a second, where the camera rests and zooms in most), so
+ * `Frames.stream` reads each frame's scene once, and `Video.encode` writes the frames. Without `--out` the encoder is
+ * the bench's own, ten lines that count the bytes and give each frame back (a host's encoder swapped in, PAT-20);
+ * with it, the command host's ffmpeg (`layerFfmpeg`) writes a ProRes 4444 `.mov` (alpha kept) to look at.
+ *
+ * It says, for each rasterizer: frames and repeats, seconds and ms a frame, how many scenes it read for how many
+ * frames, and the bytes of new frame buffer a frame took once past the first 16 frames (`Frames.metrics`).
  */
 // First: it stops the script, before any module of the library runs, without the source condition.
 import "./lib/source.ts"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Array from "effect/Array"
-import type * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Metric from "effect/Metric"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Path from "effect/Path"
-import * as ChildProcess from "effect/process/ChildProcess"
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
-import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
+import { layerFfmpeg } from "../apps/cli/src/video.ts"
 import * as Assets from "../packages/effect-diagram/src/Assets.ts"
 import * as Frames from "../packages/effect-diagram/src/Frames.ts"
 import * as Look from "../packages/effect-diagram/src/Look.ts"
@@ -36,6 +38,7 @@ import * as Motion from "../packages/effect-diagram/src/Motion.ts"
 import * as Png from "../packages/effect-diagram/src/Png.ts"
 import * as Scene from "../packages/effect-diagram/src/Scene.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
+import * as Video from "../packages/effect-diagram/src/Video.ts"
 import * as Viewport from "../packages/effect-diagram/src/Viewport.ts"
 import { flag, home } from "./lib/cli.ts"
 import * as Host from "./lib/host.ts"
@@ -46,9 +49,12 @@ const which = Array.findFirst(
 )
 const LIMIT = flag("--frames") === undefined ? Infinity : globalThis.Number(flag("--frames"))
 const OUT = flag("--out")
-const STILLS = flag("--stills")
 const REUSE = flag("--reuse") ?? "moving"
 const [W, H] = [1080, 1920]
+const FPS = 30
+/** The frames before the steady state: the buffers fill as the first frames are written and given back. */
+const WARM = 16
+
 
 // --- Six photographs, 2400 by 1800: light, a few soft shapes and fine noise, as a camera's file would hold -------------
 const photoSvg = (i: number): string => {
@@ -173,6 +179,7 @@ export const timeline = Motion.timeline([
   { _tag: "Hold", duration: 220 }
 ], { frame })
 
+
 // --- Running it ---------------------------------------------------------------------------------------------------------
 export const host = <E>(
   rasterizer: Layer.Layer<Png.Rasterizer, E, BunServices.BunServices>,
@@ -189,30 +196,40 @@ export const makePhotos = Effect.gen(function*() {
   return out
 })
 
-/** ffmpeg reading raw RGBA from `input` on its stdin: the arguments after the pixel format say its size and output. */
-const ffmpeg = (input: Stream.Stream<Uint8Array>, args: ReadonlyArray<string>): ChildProcess.Command =>
-  ChildProcess.make("ffmpeg", ["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", ...args], {
-    stdin: input,
-    stdout: "inherit",
-    stderr: "inherit"
-  })
+/**
+ * The reel as a seekable that counts its reads and says what its frames need: `Frames.manifestOf` over two frames a
+ * second (the camera rests on each polaroid, where it zooms in most, for longer than half a second), read once.
+ */
+const seekable = (): { readonly reads: { count: number }; readonly reel: Frames.Seekable } => {
+  const reads = { count: 0 }
+  const sampled = Array.map(
+    Array.filter(Frames.times(timeline, FPS), (_, i) => i % (FPS / 2) === 0),
+    (t) => (reads.count++, timeline.at(t))
+  )
+  const manifest = Frames.manifestOf(sampled)
+  const reel: Frames.Seekable = {
+    duration: timeline.duration,
+    frame: timeline.frame,
+    at: (t) => (reads.count++, timeline.at(t)),
+    manifest: () => manifest
+  }
+  return { reads, reel }
+}
 
-/** The arguments of a still: one frame of `size`, drawn on a grey checkerboard, to the PNG `file`. */
-const stillArgs = (size: string, file: string): ReadonlyArray<string> => [
-  "-s",
-  size,
-  "-i",
-  "pipe:0",
-  "-f",
-  "lavfi",
-  "-i",
-  `color=c=0x9a9a9a:s=${size}`,
-  "-filter_complex",
-  "[1][0]overlay=format=auto",
-  "-frames:v",
-  "1",
-  file
-]
+/** The bench's own encoder: ten lines that count what they are handed and give each frame back (PAT-20's swap). */
+const counting = (seen: { bytes: number }) =>
+  Layer.succeed(
+    Video.Encoder,
+    Video.Encoder.of({
+      encode: (frames, options) =>
+        Stream.runFoldEffect(frames, () => 0, (n, f) => {
+          seen.bytes += f.data.byteLength
+          return Effect.as(f.release, n + 1)
+        }).pipe(
+          Effect.map((n) => ({ out: options.out, frames: n, bytes: seen.bytes, durationMs: Video.durationOf(n, options.fps) }))
+        )
+    })
+  )
 
 const run = (
   name: string,
@@ -220,70 +237,43 @@ const run = (
   pictures: Map<string, Uint8Array>
 ) =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    // --out: each frame is handed to ffmpeg through a queue, and ffmpeg's stdin drains it.
-    const toFfmpeg = yield* Queue.unbounded<Uint8Array, Cause.Done>()
-    let sink: ChildProcessSpawner.ChildProcessHandle | undefined
-    if (OUT !== undefined) {
-      const out = yield* home(OUT)
-      sink = yield* spawner.spawn(ffmpeg(Stream.fromQueue(toFfmpeg), [
-        "-s",
-        `${W}x${H}`,
-        "-r",
-        "30",
-        "-i",
-        "pipe:0",
-        "-c:v",
-        "prores_ks",
-        "-profile:v",
-        "4444",
-        "-pix_fmt",
-        "yuva444p10le",
-        out
-      ]))
-    }
-    const stills: Array<Frames.Frame> = []
-    const keep = new Set([0, 120, 240, 360])
-    let [count, repeats, bytes] = [0, 0, 0]
-    let last: Frames.Frame | undefined
-    // pattern-exception: PAT-04 — the reel's frames, drawn and counted between the clock reads; --out hands each to a queue (bench: reel.ts seconds and ms/frame; no harness code inside a measurement)
+    const allocated = Effect.map(Metric.value(Frames.metrics.allocatedBytes), (s) => s.count)
+    const { reads, reel } = seekable()
+    const seen = { bytes: 0 }
+    const out = OUT === undefined ? "reel (counted)" : yield* home(OUT)
+    let [count, repeats, atWarm] = [0, 0, 0]
+    const encoder = OUT === undefined
+      ? counting(seen)
+      : layerFfmpeg.pipe(Layer.provide(BunServices.layer))
+    // pattern-exception: PAT-04 — the reel's frames, drawn, encoded and counted between the clock reads (bench: reel.ts seconds and ms/frame)
     const t0 = performance.now()
-    yield* Frames.stream(timeline, {
+    const report = yield* Frames.stream(reel, {
+      fps: FPS,
       format: "rgba",
       reuse: REUSE === "exact" ? "exact" : REUSE === "none" ? "none" : "moving"
     }).pipe(
       Stream.take(LIMIT),
-      Stream.runForEach((f) =>
-        Effect.sync(() => {
+      Stream.tap((f) =>
+        Effect.gen(function*() {
           count++
           if (f.repeat) repeats++
-          bytes += f.data.length
-          if (sink !== undefined) Queue.offerUnsafe(toFfmpeg, f.data)
-          if (STILLS !== undefined && keep.has(f.index)) stills.push(f)
-          last = f
+          if (count === WARM) atWarm = yield* allocated
         })
-      )
+      ),
+      Video.encode({ format: "mov", fps: FPS, width: W, height: H, out }),
+      Effect.provide(encoder)
     )
     const seconds = (performance.now() - t0) / 1000
-    if (sink !== undefined) {
-      yield* Queue.end(toFfmpeg)
-      yield* sink.exitStatus
-    }
-    if (STILLS !== undefined && last !== undefined) {
-      const dir = yield* home(STILLS)
-      yield* fs.makeDirectory(dir, { recursive: true })
-      for (const s of [...stills, last]) {
-        const file = path.join(dir, `${name}-${String.padStart(`${s.index}`, 3, "0")}.png`)
-        const still = ffmpeg(Stream.make(s.data), stillArgs(`${s.width}x${s.height}`, file))
-        yield* Effect.scoped(Effect.flatMap(spawner.spawn(still), (child) => child.exitStatus))
-      }
-    }
+    const steady = ((yield* allocated) - atWarm) / Math.max(1, count - WARM)
+    const n = Frames.times(timeline, FPS).length
     yield* Console.log(
-      `${String.padEnd(name, 7)} ${String.padStart(`${count}`, 4)} frames (${repeats} repeats)  ${
+      `${String.padEnd(name, 7)} ${String.padStart(`${report.frames}`, 4)} frames (${repeats} repeats)  ${
         seconds.toFixed(2)
-      } s  ` +
-        `${((seconds * 1000) / Math.max(1, count)).toFixed(1)} ms/frame  ${(bytes / 2 ** 20).toFixed(0)} MiB`
+      } s  ${((seconds * 1000) / Math.max(1, count)).toFixed(1)} ms/frame  ${reads.count} scene reads for ${
+        Math.min(n, count)
+      } frames (${(reads.count / Math.max(1, Math.min(n, count))).toFixed(2)} a frame; drawing it twice read 2.00)  ${
+        (steady / 1024).toFixed(1)
+      } KB new frame buffer a frame past frame ${WARM}`
     )
   }).pipe(Effect.scoped, Effect.provide(host(rasterizer, pictures)))
 
@@ -292,7 +282,7 @@ const program = Effect.gen(function*() {
   const pictures = yield* makePhotos.pipe(Effect.provide(host(Png.layerWasm, new Map())))
   const sizes = Array.map(Array.fromIterable(pictures.values()), (b) => b.length)
   yield* Console.log(
-    `reel: ${timeline.duration} ms, ${Frames.times(timeline).length} frames at 30 fps, ${W}x${H}; photos ` +
+    `reel: ${timeline.duration} ms, ${Frames.times(timeline, FPS).length} frames at ${FPS} fps, ${W}x${H}; photos ` +
       `${(Number.sumAll(sizes) / 2 ** 20).toFixed(1)} MiB made in ${((performance.now() - t0) / 1000).toFixed(1)} s`
   )
   const chosen = Option.getOrElse(which, () => "all")

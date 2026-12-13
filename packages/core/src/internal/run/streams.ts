@@ -27,31 +27,33 @@ const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
  * problems of each.
  */
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
-  Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
-    const theirs = Predicate.isObject(model) && Record.has(model, "look") ? model["look"] : undefined
-    const look = Look.merge(options?.look ?? Look.standard, isOverride(theirs) ? theirs : undefined)
-    let last: Scene.Scene | undefined
-    const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
-      get units() {
-        return run.units
-      },
-      step: (budget) => {
-        const out = run.step(budget)
-        const seen = out === undefined ? run.peek?.() : undefined
-        if (seen !== undefined && seen !== last) {
-          const scene = { ...Scene.repaint(last = seen, look), provisional: true }
-          Queue.offerUnsafe(queue, { scene, problems: found })
-        }
-        return out
-      },
-      peek: () => run.peek?.()
+  Stream.callback<Drawn, never, Text.TextMetrics>((queue) =>
+    Effect.flatMap(Look.Current, (current) => {
+      const theirs = Predicate.isObject(model) && Record.has(model, "look") ? model["look"] : undefined
+      const look = Look.merge(options?.look ?? current, isOverride(theirs) ? theirs : undefined)
+      let last: Scene.Scene | undefined
+      const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
+        get units() {
+          return run.units
+        },
+        step: (budget) => {
+          const out = run.step(budget)
+          const seen = out === undefined ? run.peek?.() : undefined
+          if (seen !== undefined && seen !== last) {
+            const scene = { ...Scene.repaint(last = seen, look), provisional: true }
+            Queue.offerUnsafe(queue, { scene, problems: found })
+          }
+          return out
+        },
+        peek: () => run.peek?.()
+      })
+      const watched: Drawable<M> = { ...self, drawing: (m, context) => watch(self.drawing(m, context)) }
+      return Effect.map(totalWith(watched, model, options), (drawn) => {
+        Queue.offerUnsafe(queue, { ...drawn, problems: [...found, ...drawn.problems] })
+        Queue.endUnsafe(queue)
+      })
     })
-    const watched: Drawable<M> = { ...self, drawing: (m, context) => watch(self.drawing(m, context)) }
-    return Effect.map(totalWith(watched, model, options), (drawn) => {
-      Queue.offerUnsafe(queue, { ...drawn, problems: [...found, ...drawn.problems] })
-      Queue.endUnsafe(queue)
-    })
-  })
+  )
 
 /**
  * One drawing per model of a stream. A new model cancels a stale layout within one slice, and that model is not drawn;

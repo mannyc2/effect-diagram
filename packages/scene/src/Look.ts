@@ -1,7 +1,8 @@
 /**
- * Looks. A look is data handed to every draw: never ambient, never a layer, never the OS colour scheme unless a
- * writer is asked for "auto". A draw given no look uses `standard`, and every scene records the look's name and
- * the colours its marks use, so one scene writes light or dark with no new layout.
+ * Looks. A look is data handed to every draw, never the OS colour scheme unless a writer is asked for "auto". A draw
+ * given no look takes the look around it, `Current`: `standard` unless `layer` provides another or `withOverride`
+ * merges an override over it. Every scene records the look's name and the colours its marks use, so one scene
+ * writes light or dark with no new layout.
  *
  * A look's parts do different work. `metrics` (fonts, type scale, spacing, padding, corner radius, line widths, wrap
  * width) change layout. The `light` and `dark` palettes, shapes, markers and rules change the drawing but not its
@@ -21,7 +22,10 @@
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Combiner from "effect/Combiner"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Reducer from "effect/Reducer"
@@ -77,6 +81,31 @@ export const mermaid: Look = Presets.mermaid
 
 /** Overrides merged left to right: objects one level deep, rules concatenated, types merged per type. Plain. */
 export const merge: (look: Look, ...overrides: ReadonlyArray<Override | undefined>) => Look = Plain.merge
+
+/**
+ * The look a draw takes when it is given none (`options.look` wins over it): `standard` unless provided. A pure default,
+ * so a `Context.Reference`; a long-lived host that switches looks live keeps its look as state, not here.
+ */
+export class Current extends /*#__PURE__*/ Context.Reference<Look>("~effect-diagram/scene/Look/Current", {
+  defaultValue: () => Presets.standard
+}) {}
+
+/** A layer that makes `look` the look draws take when they are given none (`Current`). */
+export const layer = (look: Look): Layer.Layer<never> => Layer.succeed(Current, look)
+
+/**
+ * An effect run with an override merged over the look around it (`Current`), as `merge` merges: nested overrides
+ * compose, the inner over the outer, so `withOverride(withOverride(e, f), g)` is `withOverride(e, merge of g then f)`
+ * and none is dropped (two `Layer`s side by side would each see only the outer look).
+ */
+export const withOverride: {
+  (override: Override): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  <A, E, R>(self: Effect.Effect<A, E, R>, override: Override): Effect.Effect<A, E, R>
+} = /*#__PURE__*/ dual(
+  2,
+  <A, E, R>(self: Effect.Effect<A, E, R>, override: Override): Effect.Effect<A, E, R> =>
+    Effect.updateService(self, Current, (outer) => Plain.merge(outer, override))
+)
 
 export const ReducerOverride: Reducer.Reducer<Override> = /*#__PURE__*/ Reducer.make<Override>(Plain.combine, {})
 

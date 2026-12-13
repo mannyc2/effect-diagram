@@ -5,6 +5,9 @@
 ```ts
 
 import type * as Combiner from 'effect/Combiner';
+import * as Context from 'effect/Context';
+import * as Effect from 'effect/Effect';
+import * as Layer from 'effect/Layer';
 import * as Option_2 from 'effect/Option';
 import * as Part from '@effect-diagram/doc/Part';
 import type * as Patch from '@effect-diagram/doc/Patch';
@@ -123,6 +126,10 @@ const compose: (outer: Placement, inner: Placement) => Placement;
 
 // @public
 const contrast: Look_3;
+
+// @public
+class Current extends /*#__PURE__*/ Current_base {
+}
 
 // @public
 type Curve = CurveName | {
@@ -439,6 +446,9 @@ const isMark: (u: unknown) => u is Mark;
 const isScene: (u: unknown) => u is Scene_4;
 
 // @public
+const layer: (look: Look_3) => Layer.Layer<never>;
+
+// @public
 const legible_2: {
     (look: Look_2.Look): (scene: Scene_4) => readonly [Scene_4, ReadonlyArray<Problem.Problem>];
     (scene: Scene_4, look: Look_2.Look): readonly [Scene_4, ReadonlyArray<Problem.Problem>];
@@ -494,6 +504,9 @@ declare namespace Look {
         contrast,
         mermaid,
         merge,
+        Current,
+        layer,
+        withOverride,
         ReducerOverride,
         CombinerOverride,
         derive,
@@ -1456,6 +1469,12 @@ const wash: (color: Rgba, canvas: string, lines: ReadonlyArray<string>, words: R
 const widthOf_2: {
     (width: Style["strokeWidth"]): (metrics: Metrics) => Option_2.Option<number>;
     (metrics: Metrics, width: Style["strokeWidth"]): Option_2.Option<number>;
+};
+
+// @public
+const withOverride: {
+    (override: Override): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+    <A, E, R>(self: Effect.Effect<A, E, R>, override: Override): Effect.Effect<A, E, R>;
 };
 
 // @public

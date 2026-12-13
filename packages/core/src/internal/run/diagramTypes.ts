@@ -121,7 +121,7 @@ export type Any = Diagram<any, any>
 
 /** What a draw takes besides the model. */
 export interface DrawOptions {
-  /** Default `Look.standard`; the scene records which. */
+  /** Default the look around the draw (`Look.Current`), `Look.standard` unless provided; the scene records which. */
   readonly look?: Look.Look | undefined
   /** The room in CSS px. Absent: the look's `readingWidth`. A type's `maxWidth` caps a given width. */
   readonly width?: number | undefined

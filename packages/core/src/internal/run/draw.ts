@@ -27,7 +27,7 @@ export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, 
 
 /**
  * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with
- * `TextMetrics`. Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
+ * `TextMetrics`, in `options.look` or else the look around it (`Look.Current`, `Look.standard` unless provided). Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
  * `Layout.register`. An engine that waits is run on each graph the drawing asks it to place, and the drawing drawn
  * again with the placements, until it asks for none it lacks. The budget's `maxParts` is the cap the doors that take
  * unknown input check (`check`, `salvage`, `drawUnknown`), not this one: a model handed here is drawn whatever its
@@ -40,14 +40,15 @@ export const drawWith = <M>(
   options?: DrawOptions
 ): Effect.Effect<Drawn, never, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const measure = yield* Effect.withSpan(measureFor(options?.look ?? Look.standard), "effect-diagram/measure", SPAN)
+    const look = options?.look ?? (yield* Look.Current)
+    const measure = yield* Effect.withSpan(measureFor(look), "effect-diagram/measure", SPAN)
     const engines = Record.values((yield* Layout.Engines).engines)
     const budget = yield* Kernel.Budget
     const clock = yield* Clock.Clock
     const known: Array<Pipeline.Wanted> = []
     for (let round = 0;; round++) {
       const began = clock.monotonicTimeNanosUnsafe()
-      const p = Pipeline.prepare(self, model, { ...options, engines, measure }, Pipeline.waiting(known))
+      const p = Pipeline.prepare(self, model, { ...options, look, engines, measure }, Pipeline.waiting(known))
       const fitted = yield* Effect.withSpan(
         Kernel.sliced(Pipeline.fit(self, model, p), budget),
         "effect-diagram/layout",

@@ -1769,6 +1769,10 @@ interface Cue extends Contact {
 }
 
 // @public
+class Current extends /*#__PURE__*/ Current_base {
+}
+
+// @public
 type Curve = CurveName | {
     readonly _tag: "Bezier";
     readonly points: readonly [x1: number, y1: number, x2: number, y2: number];
@@ -4640,7 +4644,7 @@ interface FontFace_2 {
 
 declare namespace FontFiles {
     export {
-        layer
+        layer_2 as layer
     }
 }
 
@@ -6509,7 +6513,7 @@ interface LawsOptions<S, F, R> {
 }
 
 // @public
-const layer: (files: Readonly<Record<string, string>>) => Layer.Layer<Text_3.Fonts, Text_3.FontError, FileSystem_2.FileSystem>;
+const layer: (look: Look_3) => Layer.Layer<never>;
 
 // @public
 interface Layer_2<S, R = never> {
@@ -6520,10 +6524,13 @@ interface Layer_2<S, R = never> {
 }
 
 // @public
-const layer_3: typeof Moves.layer;
+const layer_2: (files: Readonly<Record<string, string>>) => Layer.Layer<Text_3.Fonts, Text_3.FontError, FileSystem_2.FileSystem>;
 
 // @public
-const layer_4: Layer.Layer<never>;
+const layer_4: typeof Moves.layer;
+
+// @public
+const layer_5: Layer.Layer<never>;
 
 // @public
 const layerBuiltin: Layer.Layer<TextMetrics_2>;
@@ -6933,6 +6940,9 @@ declare namespace Look {
         contrast,
         mermaid,
         merge,
+        Current,
+        layer,
+        withOverride,
         ReducerOverride,
         CombinerOverride,
         derive,
@@ -7006,6 +7016,9 @@ declare namespace Look_5 {
         contrast,
         mermaid,
         merge,
+        Current,
+        layer,
+        withOverride,
         ReducerOverride,
         CombinerOverride,
         derive,
@@ -7834,7 +7847,7 @@ declare namespace Move {
         freeze_2 as freeze,
         focus_5 as focus,
         track_2 as track,
-        layer_3 as layer
+        layer_4 as layer
     }
 }
 
@@ -12954,7 +12967,7 @@ declare namespace Types {
         isFolder,
         folders,
         all,
-        layer_4 as layer
+        layer_5 as layer
     }
 }
 
@@ -15711,6 +15724,12 @@ const withFloating: <M>(self: Spec<M>) => Spec<M>;
 const withKeyword: {
     (keyword: string, aliases?: ReadonlyArray<string>): <M>(grammar: Grammar_3<M>) => Grammar_3<M>;
     <M>(grammar: Grammar_3<M>, keyword: string, aliases?: ReadonlyArray<string>): Grammar_3<M>;
+};
+
+// @public
+const withOverride: {
+    (override: Override): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+    <A, E, R>(self: Effect.Effect<A, E, R>, override: Override): Effect.Effect<A, E, R>;
 };
 
 // @public

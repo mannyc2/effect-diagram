@@ -348,9 +348,10 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
 ): Effect.Effect<ReadonlyArray<{ readonly from: number; readonly drawn: Drawn }>, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const { max, min, ...rest } = options
-    const measure = yield* measureFor(rest.look ?? Look.standard)
+    const look = rest.look ?? (yield* Look.Current)
+    const measure = yield* measureFor(look)
     const engines = Record.values((yield* Layout.Engines).engines)
-    const p = Pipeline.prepare(self, model, { ...rest, measure, engines })
+    const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines })
     const [units, fitted] = [Kernel.limits().maxUnits, new Map<number, Scene.Scene | undefined>()]
     const same = p.previous === undefined && Array.every(engines, (e) => "run" in e) &&
       Math.max(11, p.minText) === 12 &&

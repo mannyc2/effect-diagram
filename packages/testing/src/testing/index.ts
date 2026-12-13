@@ -75,3 +75,9 @@ export { snapshot } from "./snapshot.ts"
 export { laws } from "./laws.ts"
 
 export { dragFeel } from "./drag.ts"
+
+/**
+ * `LayerTransparencyLaws`: a public value behaves as itself however it is held (`wrappingLaw`, PAT-19), Layout keeps
+ * no global state (`layoutZeroGlobalStateLaw`), and a suite holds under each provider (`providerSubstitutionLaw`).
+ */
+export * as LayerTransparencyLaws from "./layerTransparency.ts"

@@ -8,6 +8,8 @@ dist/GraphView.d.ts
 dist/GraphView.js
 dist/Kernel.d.ts
 dist/Kernel.js
+dist/Order.d.ts
+dist/Order.js
 dist/Part.d.ts
 dist/Part.js
 dist/Patch.d.ts

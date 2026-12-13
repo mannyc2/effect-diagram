@@ -43,6 +43,11 @@
       "types": "./dist/Kernel.d.ts",
       "default": "./dist/Kernel.js"
     },
+    "./Order": {
+      "@effect-diagram/source": "./src/Order.ts",
+      "types": "./dist/Order.d.ts",
+      "default": "./dist/Order.js"
+    },
     "./Part": {
       "@effect-diagram/source": "./src/Part.ts",
       "types": "./dist/Part.d.ts",

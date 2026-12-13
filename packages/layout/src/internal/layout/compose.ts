@@ -13,7 +13,7 @@ import { radial as radialFlat } from "./engines/radial.ts"
 import { rail as railFlat } from "./engines/rail.ts"
 import { stress as stressFlat } from "./engines/stress.ts"
 import { tree as treeFlat } from "./engines/tree.ts"
-import { build, flat, type K, type Kind, type Level, measure, note, structure, trusted } from "./groups.ts"
+import { build, flat, type K, type Level, measure, metaOf, structure } from "./groups.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
 
@@ -39,7 +39,10 @@ const compose = (
   options?: Layout.RunOptions
 ): Kernel.Run<Composed> =>
   Kernel.make({
-    init: (): RunState => ({ k: structure(engine, graph, spacing, pointer, flatOnly, options?.engines), li: 0 }),
+    init: (): RunState => ({
+      k: structure(engine, graph, spacing, pointer, flatOnly, poolOf(options?.engines)),
+      li: 0
+    }),
     step: (s, budget) => {
       const id = s.k.order[s.li]
       if (id === undefined) return { units: 0, done: finish(s.k) }
@@ -54,7 +57,7 @@ const compose = (
       const units = run.units - before
       if (placed === undefined) return { units }
       const fe = flat(level.engine)
-      level.placed = trusted.has(fe)
+      level.placed = metaOf(level.engine).deterministic
         ? placed
         : { ...P.withRoutes(level.graph, placed), unmet: [...placed.unmet, ...verify(level.graph, placed, fe.honors)] }
       measure(s.k, level)
@@ -69,7 +72,7 @@ const compose = (
  * rank's row top to bottom; by any other engine, its widest part, which any placement spans.
  */
 const least = (g: Graph, s: Layout.Spacing, engine: Engine): number => {
-  if (engine === layered && g.rules.length === 0) return leastExtent(g, s)
+  if (flat(engine) === layeredLevel && g.rules.length === 0) return leastExtent(g, s)
   let widest = 0
   for (const n of g.nodes) widest = Math.max(widest, n.width)
   return widest
@@ -86,7 +89,7 @@ export const leastWidth = (
   options?: Layout.RunOptions
 ): number => {
   if (graph.groups.length === 0) return least(graph, spacing, engine)
-  const k = structure(engine, graph, spacing, undefined, false, options?.engines)
+  const k = structure(engine, graph, spacing, undefined, false, poolOf(options?.engines))
   if (!k.recursive) return 0
   const wide = new Map<string, number>()
   for (const id of k.order) {
@@ -111,26 +114,50 @@ const said = (
 ): Composed["placed"] => (c.problems.length === 0 ? c.placed : { ...c.placed, problems: c.problems })
 
 /**
- * An engine composed for groups: each group laid out on its own by its own engine, then put together. `own`: its
- * routes are its own, moved in place. A `kind` makes it one a group may name.
+ * An engine composed for groups: each group laid out on its own by its own engine, then put together. It runs
+ * `engine`'s level engine on each level (`Engine.level`) and says what `engine` says of itself (`Engine.meta`), both
+ * as its own fields, so a copy or a wrapper of it composes the same.
  */
-export const withGroups = (engine: Engine, own = false, as?: Kind): Engine => {
+export const withGroups = (engine: Engine): Engine => {
+  const meta = engine.meta ?? flat(engine).meta
   const wrapped: Engine = {
     name: engine.name,
     honors: engine.honors,
-    run: (graph, spacing, options) => Kernel.map(compose(wrapped, graph, spacing, at(graph), false, options), said)
+    run: (graph, spacing, options) => Kernel.map(compose(wrapped, graph, spacing, at(graph), false, options), said),
+    level: flat(engine),
+    ...(meta === undefined ? {} : { meta })
   }
-  note(wrapped, engine, own, as)
   return wrapped
 }
 
-export const layered: Engine = /*#__PURE__*/ withGroups(layeredFlat, true, "flow")
-export const grid: Engine = /*#__PURE__*/ withGroups(gridFlat, true, "whole")
-export const manual: Engine = /*#__PURE__*/ withGroups(manualFlat, true, "detour")
-export const rail: Engine = /*#__PURE__*/ withGroups(railFlat, true, "builtin")
-export const tree: Engine = /*#__PURE__*/ withGroups(treeFlat, true, "builtin")
-export const radial: Engine = /*#__PURE__*/ withGroups(radialFlat, true, "builtin")
-export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat, true, "builtin")
+/** A built-in's level engine with what it says of itself: each places its own routes and keeps them. */
+const builtin = (engine: Engine, meta: Partial<Layout.EngineMeta> = {}): Engine => ({
+  ...engine,
+  meta: { wholeGraph: false, flowOriented: false, obstacleDetour: false, deterministic: true, ...meta }
+})
+
+/** The layered engine's level engine: `least` reads its own extent, before placement. */
+const layeredLevel: Engine = /*#__PURE__*/ builtin(layeredFlat, { flowOriented: true })
+
+export const layered: Engine = /*#__PURE__*/ withGroups(layeredLevel)
+export const grid: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(gridFlat, { wholeGraph: true }))
+export const manual: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(manualFlat, { obstacleDetour: true }))
+export const rail: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(railFlat))
+export const tree: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(treeFlat))
+export const radial: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(radialFlat))
+export const stress: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(stressFlat))
+
+/**
+ * The built-in engines, each a group may name whatever engines a run is handed: a fixed list, so importing layout
+ * registers nothing, and an engine of one's own is named only when a run is handed it (`RunOptions.engines`).
+ */
+export const builtins: ReadonlyArray<Engine> = [layered, grid, manual, rail, tree, radial, stress]
+
+/** The engines a group may name: those a run was handed, then each built-in whose name none of them has. */
+const poolOf = (cur: ReadonlyArray<Engine> = []): ReadonlyArray<Engine> =>
+  cur.length === 0
+    ? builtins
+    : [...cur, ...Array.filter(builtins, (e) => !Array.some(cur, (a) => a.name === e.name))]
 
 const SETTLE: Layout.Spacing = { node: 24, rank: 48, edge: 12 }
 

@@ -22,19 +22,39 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
 import type * as Diagram from "./internal/run/diagramTypes.ts"
 
-/** A type's Mermaid reader and writer, and the type itself, so a test can draw what it read. */
+type Span = Problem.Span
+type Prob = Problem.Problem
+/** A text read as a type: the type's name, the model, and what reading found on the way. */
+type Read<M> = { readonly type: string; readonly model: M; readonly problems: ReadonlyArray<Prob> }
+/** A model written as Mermaid text, and what could not be written. */
+type Written = { readonly text: string; readonly problems: ReadonlyArray<Prob> }
+type Budget = Partial<Kernel.Limits> | undefined
+
+/**
+ * A type's Mermaid reader and writer, and the type itself, so a test can draw what it read. Everything a reader needs
+ * is a field of the codec: `Mermaid.read` and `Mermaid.write` read only these, so a copy of a codec, or a wrapper that
+ * forwards its fields, reads and writes as it does.
+ */
 export interface Codec<M> {
+  /** Marks a codec: an own field, kept by a copy. */
+  readonly _tag: "MermaidCodec"
+  /** The type's first word, as Mermaid writes it. */
   readonly keyword: string
+  /** Every first word that picks this reader: the keyword, then its aliases. */
+  readonly keywords: ReadonlyArray<string>
+  /** Whether a first word picks this reader in any case. */
+  readonly ignoreCase: boolean
   readonly codec: Schema.Codec<M, string>
   // oxlint-disable-next-line typescript/no-explicit-any -- declared: a test draws with the type, whatever it encodes to
   readonly diagram: Diagram.Diagram<M, any>
+  /**
+   * Reads a whole Mermaid text as this type, whatever its first word: front matter, directives and body. Past the
+   * budget's `maxSource` it fails `too-large`.
+   */
+  readonly parseBody: (text: string, budget?: Budget) => Result.Result<Read<M>, Problem.DiagramError>
+  /** Writes a model as Mermaid text, front matter included (`layout:`, `look:` and the grammar's `writeFront`). */
+  readonly printBody: (model: M) => Written
 }
-
-type Span = Problem.Span
-type Prob = Problem.Problem
-type Read<M> = { readonly type: string; readonly model: M; readonly problems: ReadonlyArray<Prob> }
-type Written = { readonly text: string; readonly problems: ReadonlyArray<Prob> }
-type Budget = Partial<Kernel.Limits> | undefined
 /** An object as YAML, JSON and the model hold one. */
 type Rec = { readonly [key: string]: unknown }
 type Origin = { readonly type: string; readonly span: Span }
@@ -50,14 +70,6 @@ type Dirs = {
   readonly origins: Map<string, Origin>
   readonly problems: ReadonlyArray<Prob>
 }
-interface Internals {
-  readonly keywords: ReadonlyArray<string>
-  readonly ignoreCase: boolean
-  read(front: Front, dirs: Dirs, budget: Budget): Result.Result<Read<unknown>, Problem.DiagramError>
-  write(model: unknown): Written
-}
-
-const internals = /*#__PURE__*/ new WeakMap<object, Internals>()
 const START: Span = { line: 1, column: 1, endLine: 1, endColumn: 1 }
 const CORE = ["title", "description", "layout", "look"]
 const FENCE = /^[ \t]*---[ \t]*$/
@@ -326,14 +338,19 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
       })
     })
   }))
-  const out: Codec<M> = { keyword: grammar.keyword, codec, diagram }
-  internals.set(out, {
+  return {
+    _tag: "MermaidCodec",
+    keyword: grammar.keyword,
     keywords: [grammar.keyword, ...(grammar.aliases ?? [])],
     ignoreCase: grammar.ignoreCase === true,
-    read,
-    write
-  })
-  return out
+    codec,
+    diagram,
+    parseBody: (text, budget) => {
+      const f = frontOf(text)
+      return tooLong(text, budget) ?? read(f, directives(f.body), budget)
+    },
+    printBody: write
+  }
 }
 
 /**
@@ -341,20 +358,20 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
  * ignores case, the word in any case. Built once per `read(codecs)`: a text costs two lookups, not a scan of every
  * codec's keywords.
  */
-const readerFor = (codecs: ReadonlyArray<object>): (word: string) => Option.Option<Internals> => {
-  const inside = Array.map(codecs, (codec) => internals.get(codec))
+// oxlint-disable-next-line typescript/no-explicit-any -- declared: one read takes every type's codec
+const readerFor = (codecs: ReadonlyArray<Codec<any>>): (word: string) => Option.Option<Codec<unknown>> => {
   // Each keyword's first codec: as written, and lowercased for the grammars that ignore case.
   const [exact, folded] = [new Map<string, number>(), new Map<string, number>()]
-  Array.forEach(inside, (x, i) => {
-    for (const k of x?.keywords ?? []) {
+  Array.forEach(codecs, (x, i) => {
+    for (const k of x.keywords) {
       if (!exact.has(k)) exact.set(k, i)
       const lower = String.toLowerCase(k)
-      if (x?.ignoreCase === true && !folded.has(lower)) folded.set(lower, i)
+      if (x.ignoreCase && !folded.has(lower)) folded.set(lower, i)
     }
   })
   return (word) => {
     const i = Math.min(exact.get(word) ?? Infinity, folded.get(String.toLowerCase(word)) ?? Infinity)
-    return i === Infinity ? Option.none() : Option.fromNullishOr(inside[i])
+    return i === Infinity ? Option.none() : Option.fromNullishOr(codecs[i])
   }
 }
 
@@ -383,7 +400,7 @@ export const read = (
     const line = Option.match(at, { onNone: () => "", onSome: (i) => ls[i] ?? "" })
     const word = /^[\w-]+/.exec(String.trim(line))?.[0] ?? ""
     const reader = readerOf(word)
-    if (Option.isSome(reader)) return reader.value.read(f, d, options?.budget)
+    if (Option.isSome(reader)) return reader.value.parseBody(text, options?.budget)
     const prior = Array.filter([...f.problems, ...d.problems], Problem.isError)
     if (Option.isNone(at) && prior[0] !== undefined) {
       return failWith(new Problem.Unreadable({ problems: [prior[0], ...prior.slice(1)] }))
@@ -400,5 +417,4 @@ export const read = (
 }
 
 /** Writes a model back to Mermaid, front matter included (`layout:`, `look:` and `writeFront`). */
-export const write = <M>(codec: Codec<M>) => (model: M): Written =>
-  internals.get(codec)?.write(model) ?? { text: "", problems: [prob("unsupported", "not a codec Mermaid.make made")] }
+export const write = <M>(codec: Codec<M>) => (model: M): Written => codec.printBody(model)

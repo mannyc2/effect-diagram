@@ -301,8 +301,11 @@ describe("Mermaid", () => {
       ["unsupported", "error", "an edge from title reads as a title line"],
       ["unsupported", "error", "Mermaid would not read this back: line 10: does not read: lines"]
     ])
-    const stranger: Mermaid.Codec<Model> = { ...mermaid }
-    expect(Array.map(Mermaid.write(stranger)(example).problems, (p) => p.code)).toEqual(["unsupported"])
+    // A copy of a codec is the codec: it writes and reads as the one `Mermaid.make` made (PAT-19, no hidden table).
+    const copy: Mermaid.Codec<Model> = { ...mermaid }
+    expect(Mermaid.write(copy)(example)).toEqual(Mermaid.write(mermaid)(example))
+    const text = Mermaid.write(mermaid)(example).text
+    expect(Mermaid.read([copy])(text)).toEqual(Mermaid.read([mermaid])(text))
   })
 
   it("is a Schema codec: decoding reads and checks, encoding writes, and a failure carries the problems' messages", () => {

@@ -15,12 +15,14 @@ import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as FiberHandle from "effect/FiberHandle"
 import type * as Latch from "effect/Latch"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
 import * as Record from "effect/Record"
 import type * as Scope from "effect/Scope"
 import type * as Semaphore from "effect/Semaphore"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import type { Event, Interaction, Options, Size, State } from "./boardTypes.ts"
+import type { Event, Hosted, Interaction, Options, Size, State } from "./boardTypes.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
 
@@ -63,11 +65,11 @@ export interface Step {
   readonly target: "model" | "look"
 }
 
-/** An operation as a rebase reads it: its kind and its path's tokens. */
-export type Moved = { readonly op: Patch.Operation["op"]; readonly path: ReadonlyArray<string> }
-
-/** A landed change, each path a position in the document as its operation found it: what a rebase moves past. */
-type Landed = { readonly version: number; readonly target: "model" | "look"; readonly ops: ReadonlyArray<Moved> }
+/**
+ * A landed change, each path a position in the document as its operation found it: what a rebase moves past
+ * (`Patch.rebase`).
+ */
+type Landed = { readonly version: number; readonly target: "model" | "look"; readonly ops: Patch.Patch }
 
 /** Who started the held drag: a pointer by its id, or the keyboard (eliminates sentinel `pointer: -1`). */
 type Source =
@@ -110,8 +112,8 @@ export interface Held<M> {
   phase: DragPhase<M>
 }
 
-/** A live board's parts, shared by the steps below. */
-export interface Live<M, E> {
+/** A live board's parts, shared by the steps below: the board's `Hosted` context. */
+export interface Live<M, E> extends Hosted {
   readonly diagram: Diagram.Diagram<M, E>
   readonly options: Options<M>
   readonly scope: Scope.Scope
@@ -132,8 +134,11 @@ export interface Live<M, E> {
   sizes: Readonly<Record<string, Size>>
   /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
   readonly landed: Array<Landed>
-  /** Which parts move, by scene, as far as the keys have walked. */
-  readonly moves: WeakMap<Scene.Scene, Map<string, boolean>>
+  /**
+   * Which parts move in the scene last asked about, as far as the keys have walked: a pure memo (a part moves or not
+   * in a scene whatever asked before), dropped when another scene is asked about.
+   */
+  moves: { readonly scene: Scene.Scene; readonly known: Map<string, boolean> } | undefined
   /** Inputs offered and not yet handled. */
   pending: number
   /** The transition playing, if any, and whether it is computing a frame (not waiting for the next). */
@@ -146,6 +151,17 @@ export interface Live<M, E> {
   /** What presses cost (`TestBoard`): the draws run, a drag's renders among them, and the states the last press reached. */
   readonly cost: { draws: number; reached: number }
 }
+
+/** Whether a board's hosted context is its live context: every one `Board.make` gives is. */
+const isLive = (hosted: Hosted): hosted is Live<unknown, unknown> =>
+  Predicate.hasProperty(hosted, "ref") && Predicate.hasProperty(hosted, "diagram")
+
+/** The live context behind a board's view adapter (`ViewAdapter.hosted`), or a defect: only `Board.make` makes one. */
+export const liveOf = (hosted: Hosted): Live<unknown, unknown> =>
+  Option.getOrThrowWith(
+    Option.liftPredicate(hosted, isLive),
+    () => new Error("a board's live context is made by Board.make")
+  )
 
 export const syncLatch = <M, E>(live: Live<M, E>) => {
   if (live.pending === 0 && !live.busy) live.settled.openUnsafe()

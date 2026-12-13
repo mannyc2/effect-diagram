@@ -10,7 +10,9 @@ import * as Board from '@effect-diagram/board/Board';
 import * as Diagram from '@effect-diagram/core/Diagram';
 import type * as Drag from '@effect-diagram/drag/Drag';
 import * as Effect from 'effect/Effect';
+import type * as Equivalence from 'effect/Equivalence';
 import * as Layer from 'effect/Layer';
+import * as Layout from '@effect-diagram/layout/Layout';
 import * as Look from '@effect-diagram/scene/Look';
 import * as Mermaid from '@effect-diagram/core/Mermaid';
 import * as Motion from '@effect-diagram/motion/Motion';
@@ -36,10 +38,22 @@ interface Answer {
 const arbitrary: <M, E>(diagram: Diagram.Diagram<M, E>) => Arbitrary.Arbitrary<M>;
 
 // @public
+const boardWrapping: <M>(board: Board.Board<M>, drops: ReadonlyArray<{
+    readonly part: string;
+    readonly into: string;
+}>) => Effect.Effect<LawResult>;
+
+// @public
 const cameraText: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
+const codecWrapping: <M>(codec: Mermaid.Codec<M>) => Effect.Effect<LawResult>;
+
+// @public
 const contrast: (look: Look.Look) => LawResult;
+
+// @public
+const copy: <V>(value: V) => V;
 
 // @public
 const corpus: <M>(codec: Mermaid.Codec<M>, examples: ReadonlyArray<{
@@ -49,6 +63,9 @@ const corpus: <M>(codec: Mermaid.Codec<M>, examples: ReadonlyArray<{
     readonly held: number;
     readonly total: number;
 }>;
+
+// @public
+const diagramWrapping: <M, E>(diagram: Diagram.Diagram<M, E>, models?: ReadonlyArray<M>) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const dragFeel: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions & {
@@ -72,10 +89,16 @@ const edits: <M, E>(diagram: Diagram.Diagram<M, E>, model: M, options?: {
 }) => Arbitrary.Arbitrary<ReadonlyArray<Edit<M>>>;
 
 // @public
+const engineWrapping: <M>(drawable: Diagram.Drawable<M>, model: M, engine: Layout.Engine) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
 const fitSound: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const fixedText: (advance?: number) => Layer.Layer<Text_2.TextMetrics>;
+
+// @public
+const forward: <V>(value: V) => V;
 
 // @public
 const geometry: (scene: Scene.Scene, part: string, expect: {
@@ -121,8 +144,29 @@ interface LawResult {
 // @public
 const laws: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<ReadonlyArray<LawResult>, never, Text_2.TextMetrics>;
 
+declare namespace LayerTransparencyLaws {
+    export {
+        Wrap,
+        copy,
+        forward,
+        wraps,
+        WrappingOptions,
+        wrappingLaw,
+        codecWrapping,
+        engineWrapping,
+        boardWrapping,
+        diagramWrapping,
+        layoutZeroGlobalStateLaw,
+        Provider,
+        providerSubstitutionLaw
+    }
+}
+
 // @public
 const layoutHonest: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
+
+// @public
+const layoutZeroGlobalStateLaw: <M>(drawable: Diagram.Drawable<M>, model: M, engine: Layout.Engine | Layout.EffectEngine) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
 
 // @public
 const make: <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, options?: Board.Options<M>) => Effect.Effect<TestSession_2<M>, never, Scope.Scope | Text_2.TextMetrics>;
@@ -145,6 +189,17 @@ const paintOnly: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) =>
 
 // @public
 const patchInverse: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+interface Provider<I, E = never, R = never> {
+    // (undocumented)
+    readonly layer: Layer.Layer<I, E, R>;
+    // (undocumented)
+    readonly name: string;
+}
+
+// @public
+const providerSubstitutionLaw: <I, E, R, R2>(suite: Effect.Effect<ReadonlyArray<LawResult>, never, I | R2>, providers: ReadonlyArray<Provider<I, E, R>>) => Effect.Effect<ReadonlyArray<LawResult>, never, R | Exclude<R2, I>>;
 
 // @public
 const reducedCuts: <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_2.TextMetrics>;
@@ -191,7 +246,8 @@ declare namespace testing {
         edits,
         snapshot,
         laws,
-        dragFeel
+        dragFeel,
+        LayerTransparencyLaws
     }
 }
 
@@ -257,6 +313,26 @@ const TestTextMetrics: {
     readonly make: (advance?: number) => Text_2.TextMetrics["Service"];
     readonly layer: (advance?: number) => Layer.Layer<Text_2.TextMetrics>;
 };
+
+// @public
+interface Wrap<V> {
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly wrap: (value: V) => V;
+}
+
+// @public
+const wrappingLaw: <V, A, E, R>(name: string, value: V, observe: (value: V) => Effect.Effect<A, E, R>, options?: WrappingOptions<V, A>) => Effect.Effect<LawResult, never, R>;
+
+// @public
+interface WrappingOptions<V, A> {
+    readonly equivalence?: Equivalence.Equivalence<A> | undefined;
+    readonly wraps?: ReadonlyArray<Wrap<V>> | undefined;
+}
+
+// @public
+const wraps: <V>() => ReadonlyArray<Wrap<V>>;
 
 // (No @packageDocumentation comment for this package)
 

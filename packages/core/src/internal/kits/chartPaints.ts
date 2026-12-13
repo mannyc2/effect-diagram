@@ -35,11 +35,13 @@ const DASHES: ReadonlyArray<ReadonlyArray<number> | undefined> = [undefined, [6,
 /** Contrast per look, by colour pair: a look is a value, and its colours' ratios never change. */
 type Worst = { readonly ratio: number; readonly scheme: string }
 
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const RATIOS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Map<string, Worst>>>()
 
 /** A label's colour per look, by fill, as `onFill` gives it. */
 type Ink = readonly [token: string, swatch?: Scene.Swatch]
 
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const INKS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Ink>>()
 
 /** What a chart paints with in one look: contrast between colours, series colours, outlines and label colours. */

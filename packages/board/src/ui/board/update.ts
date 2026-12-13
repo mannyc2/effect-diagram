@@ -15,6 +15,7 @@ import { SAID } from "./words.ts"
 import { UNZOOMED, zoomSaid } from "./zoom.ts"
 
 /** The session's Commands, made once per session, since a Command's body reaches only what it closes over. */
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const commands = /*#__PURE__*/ new WeakMap<Session, ReturnType<typeof commandsFor>>()
 const commandsFor = (board: Session) => ({
   SendPointer: Command.make(
@@ -49,6 +50,7 @@ const makeCopyPicture = (board: Session, write: CopyFn) =>
       return v === undefined ? Effect.succeed(Component.noop) : write(v, scheme)
     }
   )
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const copyCommands = /*#__PURE__*/ new WeakMap<Session, WeakMap<object, ReturnType<typeof makeCopyPicture>>>()
 /**
  * The copy Command for a session and the page's `copy`, the same for every call with the pair (none for a feature with

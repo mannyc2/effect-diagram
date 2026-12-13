@@ -11,6 +11,7 @@ import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as PlainPatch from "../../doc/src/internal/model/patch.ts"
@@ -275,5 +276,61 @@ describe("Patch.combine", () => {
     expect(Patch.combine(a, b)).toEqual([...a, ...b])
     expect(Patch.combine(b)(a)).toEqual([...a, ...b])
     expect(Patch.ReducerConcat.combineAll([a, Patch.empty, b])).toEqual([...a, ...b])
+  })
+})
+
+describe("Patch.differ", () => {
+  const d = Patch.differ(Toy)
+  const renamed: Model = { ...example, title: "Reviewed" }
+
+  it("is Effect's Differ over a type's models: patch(a, diff(a, b)) is b", () => {
+    expect(d.patch(example, d.diff(example, renamed))).toEqual(renamed)
+    expect(d.diff(example, example)).toEqual(d.empty)
+    expect(d.combine(d.empty, d.diff(example, renamed))).toEqual(d.diff(example, renamed))
+  })
+
+  it("leaves the model as it was when a patch does not apply", () => {
+    expect(d.patch(example, [{ op: "remove", path: "/nodes/nobody" }])).toBe(example)
+  })
+})
+
+describe("Patch.rebase", () => {
+  const label = (path: string): Patch.Operation => ({ op: "replace", path, value: "L" })
+  const insert = (path: string): Patch.Operation => ({ op: "add", path, value: { id: "new" } })
+  const remove = (path: string): Patch.Operation => ({ op: "remove", path })
+  const paths = (patch: Option.Option<Patch.Patch>) => Option.map(patch, Array.map((op) => op.path))
+
+  it("shifts a position past an insert or a removal before it", () => {
+    expect(paths(Patch.rebase([label("/nodes/1/label")], [insert("/nodes/0")]))).toEqual(
+      Option.some(["/nodes/2/label"])
+    )
+    expect(paths(Patch.rebase([label("/nodes/2/label")], [remove("/nodes/0")]))).toEqual(
+      Option.some(["/nodes/1/label"])
+    )
+    expect(paths(Patch.rebase([label("/nodes/0/label")], [insert("/nodes/3")]))).toEqual(
+      Option.some(["/nodes/0/label"])
+    )
+  })
+
+  it("puts an insert at the place another insert took after it", () => {
+    expect(paths(Patch.rebase([insert("/nodes/1")], [insert("/nodes/1")]))).toEqual(Option.some(["/nodes/2"]))
+  })
+
+  it("is none when what the patch reaches was removed or replaced", () => {
+    expect(Patch.rebase([label("/nodes/1/label")], [remove("/nodes/1")])).toEqual(Option.none())
+    expect(Patch.rebase([label("/nodes/1/label")], [{ op: "replace", path: "/nodes", value: [] }])).toEqual(
+      Option.none()
+    )
+  })
+
+  it("keeps an operation `fixed` names as written, and is data-last too", () => {
+    const fixed = { fixed: (path: ReadonlyArray<string>) => path[1] === "1" }
+    expect(paths(Patch.rebase([label("/nodes/1/label")], [remove("/nodes/1")], fixed))).toEqual(
+      Option.some(["/nodes/1/label"])
+    )
+    expect(paths(Patch.rebase([insert("/nodes/0")])([label("/nodes/1/label")]))).toEqual(
+      Option.some(["/nodes/2/label"])
+    )
+    expect(Patch.rebase([label("/title")], Patch.empty)).toEqual(Option.some([label("/title")]))
   })
 })

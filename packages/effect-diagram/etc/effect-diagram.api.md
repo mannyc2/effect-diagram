@@ -13,6 +13,7 @@ import { Codec as Codec_2 } from 'effect/Schema';
 import type * as Combiner from 'effect/Combiner';
 import * as Command from 'effect/cli/Command';
 import * as Context from 'effect/Context';
+import type * as Differ from 'effect/Differ';
 import * as Duration from 'effect/Duration';
 import { Duration as Duration_2 } from 'effect/Duration';
 import * as Effect from 'effect/Effect';
@@ -538,17 +539,19 @@ declare namespace Board {
         Board_3 as Board,
         Change,
         Event_2 as Event,
+        Hosted,
         Input,
         Interaction,
-        Options,
+        Options_3 as Options,
         Recorded,
         Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
+        ViewAdapter,
         CastOptions,
         Landed,
-        make_7 as make,
+        make_10 as make,
         makeRecorded,
         stage,
         host,
@@ -563,17 +566,19 @@ declare namespace Board_2 {
         Board_3 as Board,
         Change,
         Event_2 as Event,
+        Hosted,
         Input,
         Interaction,
-        Options,
+        Options_3 as Options,
         Recorded,
         Size,
         Snapshot_2 as Snapshot,
         StageOptions,
         State,
+        ViewAdapter,
         CastOptions,
         Landed,
-        make_7 as make,
+        make_10 as make,
         makeRecorded,
         stage,
         host,
@@ -607,6 +612,7 @@ interface Board_3<M> {
     readonly state: SubscriptionRef.SubscriptionRef<State<M>>;
     // (undocumented)
     readonly undo: Effect.Effect<void>;
+    readonly viewAdapter: ViewAdapter;
 }
 
 // @public
@@ -625,6 +631,12 @@ const BoardView: <M, Msg>(h: Html.H<Msg>, board: Board_4.Board<M>, options?: {
     readonly copy?: BoardFeature<"Copy"> | undefined;
     readonly key?: string | undefined;
 }) => View_3.Content<Msg>;
+
+// @public
+const boardWrapping: <M>(board: Board_4.Board<M>, drops: ReadonlyArray<{
+    readonly part: string;
+    readonly into: string;
+}>) => Effect.Effect<LawResult>;
 
 // @public
 const bool: Schema.optionalKey<Schema.Boolean>;
@@ -800,6 +812,9 @@ const builtin: Table;
 
 // @public
 const builtinPresets: Readonly<Record<PresetName_2, PosePreset_2>>;
+
+// @public
+const builtins: ReadonlyArray<Engine>;
 
 // @public
 const by_2: typeof Manners.by;
@@ -1404,12 +1419,19 @@ interface Codec<M> {
     readonly codec: Schema.Codec<M, string>;
     // (undocumented)
     readonly diagram: Diagram_4.Diagram<M, any>;
-    // (undocumented)
+    readonly ignoreCase: boolean;
     readonly keyword: string;
+    readonly keywords: ReadonlyArray<string>;
+    readonly parseBody: (text: string, budget?: Budget_2) => Result.Result<Read<M>, Problem_2.DiagramError>;
+    readonly printBody: (model: M) => Written;
+    readonly _tag: "MermaidCodec";
 }
 
 // @public
 const codec: <M, E>(diagram: Part_2.Cataloged<M, E>, format: Format) => Schema.Codec<M, string>;
+
+// @public
+const codecWrapping: <M>(codec: Mermaid_2.Codec<M>) => Effect.Effect<LawResult>;
 
 // @public
 interface CodeInfo {
@@ -1712,7 +1734,10 @@ const contrast: Look_3;
 const contrast_2: (look: Look_2.Look) => LawResult;
 
 // @public
-const copy: (png: (scene: Scene_4.Scene, options: {
+const copy: <V>(value: V) => V;
+
+// @public
+const copy_2: (png: (scene: Scene_4.Scene, options: {
     readonly scale: number;
     readonly scheme: "light" | "dark";
     readonly look: Look_2.Look;
@@ -2110,8 +2135,8 @@ declare namespace Diagram {
         prefixes,
         scenes,
         fields,
-        Options_2 as Options,
-        make_10 as make,
+        Options,
+        make_9 as make,
         isDiagram,
         moving,
         check_2 as check,
@@ -2159,8 +2184,8 @@ declare namespace Diagram_5 {
         prefixes,
         scenes,
         fields,
-        Options_2 as Options,
-        make_10 as make,
+        Options,
+        make_9 as make,
         isDiagram,
         moving,
         check_2 as check,
@@ -2190,10 +2215,16 @@ const DiagramView: <Msg>(h: Html.H<Msg>, scene: Scene_4.Scene, options?: {
 }) => View_3.Content<Msg>;
 
 // @public
+const diagramWrapping: <M, E>(diagram: Diagram_2.Diagram<M, E>, models?: ReadonlyArray<M>) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 const diff: <M, E>(diagram: Part_2.Cataloged<M, E>) => (before: M, after: M) => Patch_4;
 
 // @public (undocumented)
 const diff_2: (params: DiffParams) => Effect.Effect<DiffResult, never, Requirements>;
+
+// @public
+const differ: <M, E>(diagram: Part_2.Cataloged<M, E>) => Differ.Differ<M, Patch_4>;
 
 // @public (undocumented)
 const DiffParams: Schema.Struct<{
@@ -3150,6 +3181,7 @@ interface EffectEngine {
     readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed_2>;
     // (undocumented)
     readonly honors: ReadonlyArray<Tag>;
+    readonly meta?: EngineMeta | undefined;
     // (undocumented)
     readonly name: string;
 }
@@ -3252,6 +3284,8 @@ const ends: (to: string | ReadonlyArray<string>) => {
 interface Engine {
     // (undocumented)
     readonly honors: ReadonlyArray<Tag>;
+    readonly level?: Engine | undefined;
+    readonly meta?: EngineMeta | undefined;
     // (undocumented)
     readonly name: string;
     // (undocumented)
@@ -3263,6 +3297,14 @@ const engine: {
     (options: Engine): Engine;
     (options: EffectEngine): EffectEngine;
 };
+
+// @public
+interface EngineMeta {
+    readonly deterministic: boolean;
+    readonly flowOriented: boolean;
+    readonly obstacleDetour: boolean;
+    readonly wholeGraph: boolean;
+}
 
 // @public
 class Engines extends /*#__PURE__*/ Engines_base {
@@ -3333,6 +3375,9 @@ const engines_8: ReadonlyArray<Layout_2.Engine>;
 
 // @public
 const engines_9: ReadonlyArray<Layout_2.Engine>;
+
+// @public
+const engineWrapping: <M>(drawable: Diagram_2.Drawable<M>, model: M, engine: Layout_2.Engine) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
 const ensure: <V>(map: Map<string, V>, key: string, make: () => NoInfer<V>, spans: Map<string, Problem_2.Span>, span: Problem_2.Span, spanKey?: string) => V;
@@ -4463,7 +4508,7 @@ declare namespace Fit {
     export {
         Form,
         Need,
-        Options_3 as Options,
+        Options_2 as Options,
         run_2 as run,
         boundaries
     }
@@ -4490,7 +4535,7 @@ declare namespace Fit_4 {
     export {
         Form,
         Need,
-        Options_3 as Options,
+        Options_2 as Options,
         run_2 as run,
         boundaries
     }
@@ -4782,6 +4827,9 @@ const forType: {
     (type: string): (look: Look_3) => Look_3;
     (look: Look_3, type: string): Look_3;
 };
+
+// @public
+const forward: <V>(value: V) => V;
 
 // @public
 interface Found {
@@ -5081,7 +5129,7 @@ interface Grain {
 
 declare namespace Grammar {
     export {
-        make_9 as make,
+        make_8 as make,
         BaseSpec,
         Block,
         Context_3 as Context,
@@ -5209,7 +5257,7 @@ const grammar_33: Grammar_2.Grammar<XyChart>;
 
 declare namespace Grammar_4 {
     export {
-        make_9 as make,
+        make_8 as make,
         BaseSpec,
         Block,
         Context_3 as Context,
@@ -5656,6 +5704,12 @@ declare namespace Host {
 
 // @public
 const host: <M>(board: Board_3<M>, options?: StageOptions) => Layer.Layer<Stage_3.Stage | Host_2.Screen | Host_2.Input>;
+
+// @public
+interface Hosted {
+    // (undocumented)
+    readonly _tag: "BoardHosted";
+}
 
 // @public
 class HostError extends /*#__PURE__*/ HostError_base {
@@ -6495,6 +6549,24 @@ const layerOutput: Layer.Layer<never>;
 // @public
 const layerTables: Layer.Layer<TextMetrics_2, never, Fonts>;
 
+declare namespace LayerTransparencyLaws {
+    export {
+        Wrap,
+        copy,
+        forward,
+        wraps,
+        WrappingOptions,
+        wrappingLaw,
+        codecWrapping,
+        engineWrapping,
+        boardWrapping,
+        diagramWrapping,
+        layoutZeroGlobalStateLaw,
+        Provider,
+        providerSubstitutionLaw
+    }
+}
+
 // @public
 const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem_2.FileSystem | Path_3.Path>;
 
@@ -6513,6 +6585,7 @@ declare namespace Layout {
         Targets,
         EffectEngine,
         Engine,
+        EngineMeta,
         Graph,
         Placed_2 as Placed,
         RunOptions,
@@ -6528,6 +6601,7 @@ declare namespace Layout {
         stress,
         rail,
         manual,
+        builtins,
         engine,
         Registry,
         Engines,
@@ -6554,6 +6628,7 @@ declare namespace Layout_3 {
         Targets,
         EffectEngine,
         Engine,
+        EngineMeta,
         Graph,
         Placed_2 as Placed,
         RunOptions,
@@ -6569,6 +6644,7 @@ declare namespace Layout_3 {
         stress,
         rail,
         manual,
+        builtins,
         engine,
         Registry,
         Engines,
@@ -6587,6 +6663,9 @@ declare namespace Layout_3 {
 
 // @public
 const layoutHonest: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
+const layoutZeroGlobalStateLaw: <M>(drawable: Diagram_2.Drawable<M>, model: M, engine: Layout_2.Engine | Layout_2.EffectEngine) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
 const leastWidth: (engine: Engine, graph: Graph, spacing: Spacing, options?: RunOptions) => number;
@@ -6989,11 +7068,8 @@ const mainMarks: (scene: Scene_4.Scene) => ReadonlyMap<string, Scene_4.Mark>;
 // @public
 const make: (code: Problem_3["code"], at: string, message: string, more?: Omit<Partial<Problem_3>, "code" | "at" | "message">) => Problem_3;
 
-// @public (undocumented)
-const make_10: {
-    <M>(options: Options_2<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
-    <S extends Schema.Codec<any, any>>(model: S, options: Options_2<S["Type"]>): S & Members<S["Type"]>;
-};
+// @public
+const make_10: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options_3<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 // @public
 const make_11: typeof Films.make;
@@ -7043,19 +7119,22 @@ const make_3: <S, Out>(options: {
 const make_5: typeof Scripts.make;
 
 // @public
-const make_7: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
-
-// @public
-const make_8: <M, E>(diagram: Diagram_4.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
+const make_7: <M, E>(diagram: Diagram_4.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
 
 // @public (undocumented)
-function make_9<M>(spec: ModelSpec<M>): Grammar_3<M>;
+function make_8<M>(spec: ModelSpec<M>): Grammar_3<M>;
 
 // @public (undocumented)
-function make_9<M, S>(spec: StateSpec<M, S>): Grammar_3<M>;
+function make_8<M, S>(spec: StateSpec<M, S>): Grammar_3<M>;
+
+// @public (undocumented)
+const make_9: {
+    <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
+    <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>;
+};
 
 // @public
-const makeRecorded: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options<M>) => Effect.Effect<Recorded<M>, never, Scope.Scope | Text_3.TextMetrics>;
+const makeRecorded: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options_3<M>) => Effect.Effect<Recorded<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 declare namespace Manner {
     export {
@@ -7218,7 +7297,7 @@ const merge: (look: Look_3, ...overrides: ReadonlyArray<Override | undefined>) =
 declare namespace Mermaid {
     export {
         Codec,
-        make_8 as make,
+        make_7 as make,
         read_2 as read,
         write
     }
@@ -7293,7 +7372,7 @@ const mermaid_29: Mermaid_2.Codec<Treemap>;
 declare namespace Mermaid_3 {
     export {
         Codec,
-        make_8 as make,
+        make_7 as make,
         read_2 as read,
         write
     }
@@ -8289,23 +8368,8 @@ const optId: (d?: string) => Schema.optionalKey<Schema.String>;
 // @public
 const optInt: (min: number, max?: number, d?: string) => Schema.optionalKey<Schema.Int>;
 
-// @public (undocumented)
-interface Options<M> {
-    readonly accept?: ((change: Change<M>) => Effect.Effect<boolean>) | undefined;
-    // (undocumented)
-    readonly animate?: boolean | undefined;
-    readonly drag?: Drag_2.Override<M> | undefined;
-    // (undocumented)
-    readonly history?: number | undefined;
-    // (undocumented)
-    readonly look?: Look_2.Look | undefined;
-    readonly pin?: boolean | undefined;
-    readonly reduced?: boolean | undefined;
-    readonly width?: number | undefined;
-}
-
 // @public
-interface Options_2<M> {
+interface Options<M> {
     readonly codes?: ReadonlyArray<Problem_2.TypeCodeInfo> | undefined;
     readonly derive?: ((model: M) => M) | undefined;
     // (undocumented)
@@ -8327,10 +8391,25 @@ interface Options_2<M> {
 }
 
 // @public
-interface Options_3 {
+interface Options_2 {
     readonly context?: ((settings: Layout_2.Settings, width: number | undefined, previous?: Scene_4.Scene) => Context_2) | undefined;
     readonly minText?: number | undefined;
     readonly previous?: Scene_4.Scene | undefined;
+    readonly width?: number | undefined;
+}
+
+// @public (undocumented)
+interface Options_3<M> {
+    readonly accept?: ((change: Change<M>) => Effect.Effect<boolean>) | undefined;
+    // (undocumented)
+    readonly animate?: boolean | undefined;
+    readonly drag?: Drag_2.Override<M> | undefined;
+    // (undocumented)
+    readonly history?: number | undefined;
+    // (undocumented)
+    readonly look?: Look_2.Look | undefined;
+    readonly pin?: boolean | undefined;
+    readonly reduced?: boolean | undefined;
     readonly width?: number | undefined;
 }
 
@@ -8795,7 +8874,10 @@ declare namespace Patch {
         invert,
         rename,
         remove,
-        resolve
+        resolve,
+        differ,
+        RebaseOptions,
+        rebase
     }
 }
 
@@ -8835,7 +8917,10 @@ declare namespace Patch_5 {
         invert,
         rename,
         remove,
-        resolve
+        resolve,
+        differ,
+        RebaseOptions,
+        rebase
     }
 }
 
@@ -9704,6 +9789,17 @@ const project: {
 const provide: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>;
 
 // @public
+interface Provider<I, E = never, R = never> {
+    // (undocumented)
+    readonly layer: Layer.Layer<I, E, R>;
+    // (undocumented)
+    readonly name: string;
+}
+
+// @public
+const providerSubstitutionLaw: <I, E, R, R2>(suite: Effect.Effect<ReadonlyArray<LawResult>, never, I | R2>, providers: ReadonlyArray<Provider<I, E, R>>) => Effect.Effect<ReadonlyArray<LawResult>, never, R | Exclude<R2, I>>;
+
+// @public
 const pushTree: <T>(s: TreeState<T>, level: number, raw: string, open?: boolean) => readonly [string, string | undefined];
 
 // @public
@@ -9801,6 +9897,17 @@ interface ReadOut<M> {
     readonly model: M;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     readonly spans: ReadonlyMap<string, ReadonlyArray<Problem_2.Span>>;
+}
+
+// @public
+const rebase: {
+    (over: Patch_4, options?: RebaseOptions): (self: Patch_4) => Option_2.Option<Patch_4>;
+    (self: Patch_4, over: Patch_4, options?: RebaseOptions): Option_2.Option<Patch_4>;
+};
+
+// @public
+interface RebaseOptions {
+    readonly fixed?: ((path: ReadonlyArray<string>) => boolean) | undefined;
 }
 
 // @public
@@ -10428,7 +10535,7 @@ interface Run_2<Out> {
 }
 
 // @public
-const run_2: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined, previous?: Scene_4.Scene) => Kernel_2.Run<Scene_4.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, options: Options_3) => Kernel_2.Run<Scene_4.Scene>;
+const run_2: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined, previous?: Scene_4.Scene) => Kernel_2.Run<Scene_4.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, options: Options_2) => Kernel_2.Run<Scene_4.Scene>;
 
 // @public
 interface RunOptions {
@@ -12249,7 +12356,8 @@ declare namespace testing {
         edits,
         snapshot,
         laws_3 as laws,
-        dragFeel
+        dragFeel,
+        LayerTransparencyLaws
     }
 }
 
@@ -14131,7 +14239,7 @@ declare namespace ui {
         DiagramView,
         Responsive,
         BoardView,
-        copy,
+        copy_2 as copy,
         build_2 as build,
         cards,
         zoom,
@@ -15474,6 +15582,24 @@ const View_2: Schema.Struct<{
 // @public (undocumented)
 type View_2 = typeof View_2.Type;
 
+// @public
+interface ViewAdapter {
+    readonly changes: Stream.Stream<unknown>;
+    readonly cost: () => {
+        readonly draws: number;
+        readonly reached: number;
+    };
+    readonly drawing: <A>(f: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M, look: Look_2.Look, services: Context.Context<Text_3.TextMetrics>) => A) => A;
+    readonly handled: Effect.Effect<void>;
+    readonly hosted: Hosted;
+    readonly moves: (part: string) => boolean;
+    readonly onScreen: () => Scene_4.Scene;
+    readonly pin: boolean;
+    readonly show: (picture: Scene_4.Scene) => Effect.Effect<void>;
+    readonly shown: () => Scene_4.Scene | undefined;
+    readonly state: () => State<unknown>;
+}
+
 // @public (undocumented)
 interface Wardley extends M.Of<typeof _Model_31> {
 }
@@ -15608,10 +15734,30 @@ const worldTransform: {
 };
 
 // @public
+interface Wrap<V> {
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly wrap: (value: V) => V;
+}
+
+// @public
 const wrap: {
     (width: (text: string) => number): (run: Run) => ReadonlyArray<string>;
     (run: Run, width: (text: string) => number): ReadonlyArray<string>;
 };
+
+// @public
+const wrappingLaw: <V, A, E, R>(name: string, value: V, observe: (value: V) => Effect.Effect<A, E, R>, options?: WrappingOptions<V, A>) => Effect.Effect<LawResult, never, R>;
+
+// @public
+interface WrappingOptions<V, A> {
+    readonly equivalence?: Equivalence.Equivalence<A> | undefined;
+    readonly wraps?: ReadonlyArray<Wrap<V>> | undefined;
+}
+
+// @public
+const wraps: <V>() => ReadonlyArray<Wrap<V>>;
 
 // @public
 const wrapWhole: (measure: Text_3.Measure, text: string, font: Text_3.Font, maxWidth?: number) => Text_3.Box;

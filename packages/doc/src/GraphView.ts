@@ -13,6 +13,7 @@ import * as Predicate from "effect/Predicate"
 import * as Keys from "./internal/model/keys.ts"
 import type * as Part from "./Part.ts"
 
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const memos = /*#__PURE__*/ new WeakMap<Part.Catalog, WeakMap<object, Graph.DirectedGraph<Part.Ref, Part.Ref>>>()
 
 /**

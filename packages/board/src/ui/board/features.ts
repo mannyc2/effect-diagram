@@ -23,6 +23,7 @@ import { zoomed } from "./zoom.ts"
 export const zoom: BoardFeature<"Zoom"> = /*#__PURE__*/ featureOf("Zoom", { zoomed, gestures: TrackZoomGestures })
 
 /** The build's timeline on a scene, keyed by scene and build options (#19). */
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const walks = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Motion.Timeline>>()
 
 /**

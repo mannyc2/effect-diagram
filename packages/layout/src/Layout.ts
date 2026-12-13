@@ -46,7 +46,16 @@ import * as Place from "./internal/layout/place.ts"
 import * as Quality from "./internal/layout/quality.ts"
 
 export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layout/layoutTypes.ts"
-export type { EffectEngine, Engine, Graph, Placed, RunOptions, Spacing, Tag } from "./internal/layout/layoutTypes.ts"
+export type {
+  EffectEngine,
+  Engine,
+  EngineMeta,
+  Graph,
+  Placed,
+  RunOptions,
+  Spacing,
+  Tag
+} from "./internal/layout/layoutTypes.ts"
 
 /** Where the layout rule at `index` sits in a model, for a problem about it or a fix that removes it. */
 export const ruleAt = (index: number): string => `/layout/rules/${index}`
@@ -72,14 +81,22 @@ export const rail: Engine = Compose.rail
 /** Pinned parts where they are pinned, the rest in a grid after them. Honours Pin, Size, Nudge. */
 export const manual: Engine = Compose.manual
 
+/**
+ * The built-in engines, in the order a group looks for one it names: what a group may name whatever engines a run is
+ * handed. A fixed list: importing this module registers nothing, and an engine of one's own is named only when a run is
+ * handed it (`RunOptions.engines`, `Diagram.Context.engines`).
+ */
+export const builtins: ReadonlyArray<Engine> = Compose.builtins
+
 function custom(options: Engine): Engine
 function custom(options: EffectEngine): EffectEngine
 function custom(options: Engine | EffectEngine): Engine | EffectEngine {
   if ("run" in options) return Compose.withGroups(options)
-  const { effect, honors, name } = options
+  const { effect, honors, meta, name } = options
   return {
     name,
     honors,
+    ...(meta === undefined ? {} : { meta }),
     effect: (graph, spacing) =>
       Effect.flatMap(
         effect(graph, spacing),

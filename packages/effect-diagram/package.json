@@ -160,6 +160,31 @@
       "types": "./dist/Motion.d.ts",
       "default": "./dist/Motion.js"
     },
+    "./FrameClock": {
+      "@effect-diagram/source": "./src/FrameClock.ts",
+      "types": "./dist/FrameClock.d.ts",
+      "default": "./dist/FrameClock.js"
+    },
+    "./Player": {
+      "@effect-diagram/source": "./src/Player.ts",
+      "types": "./dist/Player.d.ts",
+      "default": "./dist/Player.js"
+    },
+    "./Position": {
+      "@effect-diagram/source": "./src/Position.ts",
+      "types": "./dist/Position.d.ts",
+      "default": "./dist/Position.js"
+    },
+    "./Preferences": {
+      "@effect-diagram/source": "./src/Preferences.ts",
+      "types": "./dist/Preferences.d.ts",
+      "default": "./dist/Preferences.js"
+    },
+    "./Signal": {
+      "@effect-diagram/source": "./src/Signal.ts",
+      "types": "./dist/Signal.d.ts",
+      "default": "./dist/Signal.js"
+    },
     "./Move": {
       "@effect-diagram/source": "./src/Move.ts",
       "types": "./dist/Move.d.ts",

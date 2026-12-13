@@ -227,7 +227,7 @@ export const keyframes = (
   Array.forEach(frames, (k, i) => {
     const spread = first ? (n > 1 ? i / (n - 1) : 1) : (i + 1) / n
     const at = Math.max(moments[moments.length - 1]?.at ?? 0, clamp01(k.at ?? spread))
-    moments.push(momentOf(k, moments[moments.length - 1] ?? DRAWN, at, curveOf(k.easing ?? easing, duration)))
+    moments.push(momentOf(k, moments[moments.length - 1] ?? DRAWN, at, curveOf(k.curve ?? k.easing ?? easing, duration)))
   })
   return (x) => {
     let i = 1

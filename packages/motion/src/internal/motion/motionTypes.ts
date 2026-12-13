@@ -3,8 +3,27 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
-import type * as Effect from "effect/Effect"
-import type * as Stream from "effect/Stream"
+import type * as Duration from "effect/Duration"
+import type * as Inspectable from "effect/Inspectable"
+import type * as Pipeable from "effect/Pipeable"
+import type { Fps } from "./signal.ts"
+
+/** The brand every timeline carries. */
+export const TimelineTypeId = "~effect-diagram/motion/Timeline" as const
+export type TimelineTypeId = typeof TimelineTypeId
+
+/**
+ * How a clip's value meets what earlier clips write to the same channel of the same target (WAAPI): `replace` wins
+ * over them from its start, `add` and `accumulate` lay its change over theirs.
+ */
+export type Composite = "replace" | "add" | "accumulate"
+
+/**
+ * What a clip does to earlier clips on its targets (GSAP): `none` leaves them (two `replace` clips overlapping on a
+ * channel is then a problem the timeline reports), `auto` cuts the channels it writes from its start, `all` cuts
+ * every channel they write.
+ */
+export type Overwrite = "none" | "auto" | "all"
 
 /** How marks pair across two scenes; `near` pairs what is left by nearest position (R-CHAR-18). */
 export type Match = "id" | "part" | "key" | "row" | "near"
@@ -80,7 +99,7 @@ export type Stagger =
 /**
  * A moment of an `Animate`, relative to how the target is drawn: posed (`Scene.Pose`, about the target's box), at a
  * share of its opacity, blurred by px, its open lines drawn to a share of their length. `at` is its share of the
- * step (spread evenly when not given); `easing` is the curve from the moment before.
+ * step (spread evenly when not given); `curve` (or `easing`, the same) is the curve from the moment before.
  */
 export interface Keyframe {
   readonly at?: number | undefined
@@ -88,6 +107,7 @@ export interface Keyframe {
   readonly opacity?: number | undefined
   readonly blur?: number | undefined
   readonly trim?: number | undefined
+  readonly curve?: Curve | undefined
   readonly easing?: Curve | undefined
 }
 
@@ -104,7 +124,16 @@ export type EmphasisName = "pulse" | "shake" | "float" | "tilt" | "highlight"
 export type Step =
   & { readonly start?: Start | undefined }
   & (
-    | { readonly _tag: "Show"; readonly scene: Scene.Scene; readonly transition?: TransitionOptions | undefined }
+    /**
+     * A scene shown, by `transition` from the one before. It starts a fresh camera: a camera before it eases back to
+     * the whole scene over the transition, unless `preserveCamera` keeps it framing.
+     */
+    | {
+      readonly _tag: "Show"
+      readonly scene: Scene.Scene
+      readonly transition?: TransitionOptions | undefined
+      readonly preserveCamera?: boolean | undefined
+    }
     /**
      * Targets appear on the layout already drawn, hidden until then: by `preset` (the timeline's `reveal`, else
      * `draw`: lines grow from their start and the rest fades in), along `easing` (the preset's unless given).
@@ -135,6 +164,10 @@ export type Step =
       /** The curve between keyframes that give none; `ease-in-out` unless given. */
       readonly easing?: Curve | undefined
       readonly stagger?: Stagger | undefined
+      /** How it meets earlier animations of its targets' channels: laid over them (`add`) unless given. */
+      readonly composite?: Composite | undefined
+      /** What it cuts of earlier animations of its targets: nothing (`none`) unless given. */
+      readonly overwrite?: Overwrite | undefined
     }
     /** Targets stressed and back (`amount` scales how much, 1 unless given). */
     | {
@@ -160,6 +193,8 @@ export type Step =
       readonly minZoom?: number | undefined
       readonly maxZoom?: number | undefined
       readonly rotate?: number | undefined
+      /** Whether it keeps framing its targets as they move (each frame), not only where they are as it starts. */
+      readonly follow?: boolean | undefined
     }
     /**
      * A mark (the character) moving at even speed (R-CHAR-08) through named scene points, along any outline (a drawn
@@ -186,13 +221,46 @@ export type Step =
     | { readonly _tag: "Sequence"; readonly steps: ReadonlyArray<Step> }
   )
 
-export interface Timeline {
-  readonly duration: number
+/**
+ * What a timeline's frames need before they are drawn (spec 06): the fonts and images every frame draws, each image
+ * at the largest size a camera shows it, and the grain seeds; `dynamic` when some frame draws marks only known as it
+ * is drawn (an overlay, a signal's scene), so the list can't be complete.
+ */
+export interface ResourceManifest {
+  readonly dynamic: boolean
+  readonly fonts: ReadonlyArray<string>
+  readonly images: ReadonlyArray<
+    { readonly href: string; readonly maxDecodeWidth: number; readonly maxDecodeHeight: number }
+  >
+  readonly grainSeeds: ReadonlyArray<number>
+}
+
+/**
+ * A pure, seekable timeline (`Pipeable`, `Inspectable`): the scene at any time, by `at` (a `Duration.Input`), by
+ * `sample` (ms) or by `atFrame` (a whole frame at a rational rate).
+ */
+export interface Timeline extends Pipeable.Pipeable, Inspectable.Inspectable {
+  readonly [TimelineTypeId]: TimelineTypeId
+  /** Its length in ms. */
+  readonly durationMs: number
+  /** Its length. */
+  readonly duration: Duration.Duration
+  /** The steps it plays, each with its start. */
   readonly steps: ReadonlyArray<Step>
-  /** The fixed frame every scene takes, when the timeline was given one. */
-  readonly frame?: Viewport.Viewport | undefined
-  /** The scene at `time` in ms, with overlays drawn on top. Plain; seekable. */
-  readonly at: (time: number) => Scene.Scene
+  /** The fixed viewport every scene takes, when the timeline was given one. */
+  readonly viewport?: Viewport.Viewport | undefined
+  /** Its labels and their times in ms. */
+  readonly labels: ReadonlyMap<string, number>
+  /** What building it found: clips that overlap on a channel without saying how, labels and cues naming nothing. */
+  readonly problems: ReadonlyArray<Problem.Problem>
+  /** The fonts, images and grain its frames draw. */
+  readonly manifest: () => ResourceManifest
+  /** The scene at `time` (a number is ms), with overlays drawn on top. */
+  readonly at: (time: Duration.Input) => Scene.Scene
+  /** The scene at `ms`: the kernel `at` parses into. */
+  readonly sample: (ms: number) => Scene.Scene
+  /** The scene on frame `frame` at `fps` (`[30000, 1001]` is 29.97 exactly), its time from the rate's integers. */
+  readonly atFrame: (frame: number, fps: Fps) => Scene.Scene
 }
 
 /** What a timeline is built with besides its steps. */
@@ -200,10 +268,10 @@ export interface TimelineOptions {
   /** Words and when they are said, for steps that start on a cue. */
   readonly narration?: ReadonlyArray<{ readonly word: string; readonly time: number }> | undefined
   /**
-   * A fixed frame: every scene takes its size, a shown scene of another size takes it by the frame's fit, and a
-   * camera frames what it names into the frame's safe box.
+   * A fixed viewport: every scene takes its size, a shown scene of another size takes it by the viewport's fit, and
+   * a camera frames what it names into the viewport's safe box.
    */
-  readonly frame?: Viewport.Viewport | undefined
+  readonly viewport?: Viewport.Viewport | undefined
   /** Presets by name, over the built-in ones. */
   readonly presets?: Readonly<Record<string, Look.PosePreset>> | undefined
   /** The preset a reveal or a hide takes when it names none: `draw` unless given (pass a look's `motion.reveal`). */
@@ -215,26 +283,4 @@ export interface Finding {
   readonly start: number
   readonly end: number
   readonly problem: Problem.Problem
-}
-
-/** What a live timeline reports as it plays (R-CHAR-23): a step started, reached its target, or finished. */
-export type LiveEvent =
-  | { readonly _tag: "Started"; readonly step: number; readonly time: number }
-  | { readonly _tag: "Arrived"; readonly step: number; readonly time: number }
-  | {
-    readonly _tag: "Finished"
-    /** The step's place in the order steps were appended. */
-    readonly step: number
-    readonly time: number
-    /** Whether the step was cut short by `interrupt`. */
-    readonly interrupted: boolean
-  }
-
-/** A handle to a live, interruptible timeline (`Motion.live`). */
-export interface LiveTimeline {
-  readonly append: (steps: ReadonlyArray<Step>) => Effect.Effect<void>
-  readonly interrupt: (steps: ReadonlyArray<Step>) => Effect.Effect<void>
-  readonly close: Effect.Effect<void>
-  readonly frames: Stream.Stream<Scene.Scene>
-  readonly events: Stream.Stream<LiveEvent>
 }

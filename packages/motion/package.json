@@ -28,6 +28,11 @@
       "types": "./dist/Film.d.ts",
       "default": "./dist/Film.js"
     },
+    "./FrameClock": {
+      "@effect-diagram/source": "./src/FrameClock.ts",
+      "types": "./dist/FrameClock.d.ts",
+      "default": "./dist/FrameClock.js"
+    },
     "./Host": {
       "@effect-diagram/source": "./src/Host.ts",
       "types": "./dist/Host.d.ts",
@@ -58,10 +63,25 @@
       "types": "./dist/Move.d.ts",
       "default": "./dist/Move.js"
     },
+    "./Player": {
+      "@effect-diagram/source": "./src/Player.ts",
+      "types": "./dist/Player.d.ts",
+      "default": "./dist/Player.js"
+    },
     "./Pose": {
       "@effect-diagram/source": "./src/Pose.ts",
       "types": "./dist/Pose.d.ts",
       "default": "./dist/Pose.js"
+    },
+    "./Position": {
+      "@effect-diagram/source": "./src/Position.ts",
+      "types": "./dist/Position.d.ts",
+      "default": "./dist/Position.js"
+    },
+    "./Preferences": {
+      "@effect-diagram/source": "./src/Preferences.ts",
+      "types": "./dist/Preferences.d.ts",
+      "default": "./dist/Preferences.js"
     },
     "./Script": {
       "@effect-diagram/source": "./src/Script.ts",
@@ -72,6 +92,11 @@
       "@effect-diagram/source": "./src/ScriptTesting.ts",
       "types": "./dist/ScriptTesting.d.ts",
       "default": "./dist/ScriptTesting.js"
+    },
+    "./Signal": {
+      "@effect-diagram/source": "./src/Signal.ts",
+      "types": "./dist/Signal.d.ts",
+      "default": "./dist/Signal.js"
     },
     "./Stage": {
       "@effect-diagram/source": "./src/Stage.ts",
@@ -98,7 +123,8 @@
   },
   "dependencies": {
     "@effect-diagram/doc": "workspace:*",
-    "@effect-diagram/scene": "workspace:*"
+    "@effect-diagram/scene": "workspace:*",
+    "@effect-diagram/text": "workspace:*"
   },
   "peerDependencies": {
     "effect": "~4.2.0"

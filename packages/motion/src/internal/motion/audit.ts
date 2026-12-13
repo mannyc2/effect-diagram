@@ -161,18 +161,18 @@ const named = (
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
   const inside = insideOf(timeline)
   const fps = fpsOf(options.fps)
-  const frame = timeline.frame ?? inside.options.frame
+  const frame = timeline.viewport ?? inside.options.viewport
   const safeArea = options.safeArea ?? (frame === undefined ? undefined : Viewport.safeBox(frame))
   const lint: Scene.LintOptions = { minText: options.minText, safeArea }
   const reveal = inside.options.reveal
   const fallback = typeof reveal === "string" && presetOf(reveal, inside.options.presets) === undefined
     ? [{
       start: 0,
-      end: timeline.duration,
+      end: timeline.durationMs,
       problem: Problem.make("unknown-preset", "/reveal", `no preset is named ${reveal}`)
     }]
     : []
   const static_ = Array.flatMap(inside.spots, (s) => named(s, inside.settled(s.start).scene, inside.options))
-  const moving = sampled(timeline, timesOf(timeline.duration, fps, inside.spots), lint)
+  const moving = sampled(timeline, timesOf(timeline.durationMs, fps, inside.spots), lint)
   return Array.sort([...fallback, ...static_, ...moving], byStart)
 }

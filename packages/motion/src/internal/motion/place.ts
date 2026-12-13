@@ -56,23 +56,34 @@ export const place = (
   length: (step: Leaf, start: number) => number
 ): { readonly spots: ReadonlyArray<Spot>; readonly windows: Array<Window> } => {
   const [spots, windows]: [Array<Spot>, Array<Window>] = [[], []]
-  const walk = (list: ReadonlyArray<Motion.Step>, at: Cursor, top: number | undefined, path: string): Window => {
+  // A group's window, and where what follows it starts: a parallel's end, a sequence's last step's end (so
+  // `after` sequencing is associative, negative offsets included).
+  const walk = (
+    list: ReadonlyArray<Motion.Step>,
+    at: Cursor,
+    top: number | undefined,
+    path: string
+  ): Window & { readonly tail: number } => {
     let [cursor, previous, end] = [at.cursor, at.previous, at.origin]
     Array.forEach(list, (step, i) => {
       const start = startOf(step.start, narration, { ...at, cursor, previous })
       const [here, t] = [`${path}/${i}`, top ?? i]
       let w: Window
+      let tail: number
       if (step._tag === "Parallel" || step._tag === "Sequence") {
         const inner = { cursor: start, previous: start, origin: start, parallel: step._tag === "Parallel" }
-        w = walk(step.steps, inner, t, `${here}/steps`)
+        const g = walk(step.steps, inner, t, `${here}/steps`)
+        w = { start: g.start, end: g.end }
+        tail = step._tag === "Sequence" ? g.tail : g.end
       } else {
         w = { start, end: start + length(step, start) }
+        tail = w.end
         spots.push({ ...w, step, top: t, path: here })
       }
       if (top === undefined) windows.push(w)
-      ;[previous, cursor, end] = [w.start, w.end, Math.max(end, w.end)]
+      ;[previous, cursor, end] = [w.start, tail, Math.max(end, w.end)]
     })
-    return { start: at.origin, end }
+    return { start: at.origin, end, tail: list.length === 0 ? at.origin : cursor }
   }
   walk(steps, { cursor: 0, previous: 0, origin: 0, parallel: false }, undefined, "/steps")
   return { spots, windows }

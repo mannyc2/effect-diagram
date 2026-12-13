@@ -1,0 +1,302 @@
+/**
+ * A player: a timeline playing live, in a scope (spec 03 §3.6). It plays on the `FrameClock` (60 frames a second on
+ * the `Clock` unless a layer says otherwise, so a `TestClock` drives it in a test), keeps its state in a
+ * `SubscriptionRef` (`idle`, `playing`, `paused`, `settled`; where it is, how long, how fast), sends every frame to every
+ * reader of `frames` and what happens (a clip started, a label reached, an interrupt, the end) to every reader of
+ * `events`. It can be played, paused, sought, sped up or slowed, grown (`append`) and cut into (`interrupt`): what
+ * plays next starts from the scene on screen, each mark's velocity carried (position, opacity, rotation, scale and
+ * colour), so nothing jumps or kinks. With `Preferences` asking for less motion, it draws the timeline's reduced form.
+ * When its scope closes, its fiber stops and its streams end: nothing is left running.
+ *
+ * It replaces `Motion.live`: a live timeline's `append` and `interrupt`, with a scope instead of `close`.
+ *
+ * @since 1.0.0
+ * @stability unstable
+ */
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Units from "@effect-diagram/scene/Units"
+import type * as Viewport from "@effect-diagram/scene/Viewport"
+import * as Array from "effect/Array"
+import type * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Inspectable from "effect/Inspectable"
+import * as Option from "effect/Option"
+import type * as Pipeable from "effect/Pipeable"
+import { pipeArguments } from "effect/Pipeable"
+import * as PubSub from "effect/PubSub"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as SynchronizedRef from "effect/SynchronizedRef"
+import { FrameClock } from "./FrameClock.ts"
+import * as Carry from "./internal/motion/carry.ts"
+import * as Clips from "./internal/motion/clip.ts"
+import type * as Motion from "./internal/motion/motionTypes.ts"
+import { Presets } from "./internal/motion/registry.ts"
+import * as Timelines from "./internal/motion/timeline.ts"
+import { Preferences } from "./Preferences.ts"
+
+export const TypeId = "~effect-diagram/motion/Player" as const
+export type TypeId = typeof TypeId
+
+/** Where a player is: not started, playing, paused, or at its end; its time and length in ms, and its rate. */
+export interface PlaybackState {
+  readonly status: "idle" | "playing" | "paused" | "settled"
+  readonly timeMs: number
+  readonly durationMs: number
+  readonly rate: number
+}
+
+/** What a player reports as it plays: a clip started, a label reached, an interrupt, the end. */
+export type PlayerEvent =
+  | { readonly _tag: "Started"; readonly clipId: string; readonly timeMs: number }
+  | { readonly _tag: "LabelReached"; readonly label: string; readonly timeMs: number }
+  | { readonly _tag: "Interrupted"; readonly timeMs: number }
+  | { readonly _tag: "Settled"; readonly timeMs: number }
+
+/** A timeline playing live, in a scope. */
+export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
+  readonly [TypeId]: TypeId
+  readonly state: SubscriptionRef.SubscriptionRef<PlaybackState>
+  /** Every frame drawn from when it is read (the last one first), to every reader; it ends with the scope. */
+  readonly frames: Stream.Stream<Scene.Scene>
+  /** What happens from when it is read, to every reader; it ends with the scope. */
+  readonly events: Stream.Stream<PlayerEvent>
+  readonly play: Effect.Effect<void>
+  readonly pause: Effect.Effect<void>
+  readonly seek: (time: Duration.Input) => Effect.Effect<void>
+  /** Plays `rate` times as fast (negative plays backward); a rate that isn't a number is ignored. */
+  readonly setRate: (rate: number) => Effect.Effect<void>
+  /** Adds a clip or a timeline after what is queued; a settled player plays on into it. */
+  readonly append: (clip: Clips.Clip | Motion.Timeline) => Effect.Effect<void>
+  /**
+   * Cuts in: what plays next starts from the scene on screen, each mark's velocity carried. `initialVelocity`, by mark
+   * id, sets it instead, per second: `[x, y, opacity, rotation, scale]`, then `[L, a, b]` of its fill.
+   */
+  readonly interrupt: (
+    clip: Clips.Clip | Motion.Timeline,
+    options?: { readonly initialVelocity?: ReadonlyMap<string, ReadonlyArray<number>> | undefined }
+  ) => Effect.Effect<void>
+  /** Completes once the player is at its end. */
+  readonly awaitSettled: Effect.Effect<void>
+}
+
+type Status = PlaybackState["status"]
+
+interface Model {
+  readonly spec: Clips.Spec
+  readonly timeline: Motion.Timeline
+  readonly clips: ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }>
+  readonly timeMs: number
+  readonly rate: number
+  readonly status: Status
+  /** The frame time the last tick played to, while playing. */
+  readonly last: number | undefined
+  /** Clips started and labels reached, by id (`label:<name>` for a label). */
+  readonly told: ReadonlySet<string>
+  readonly carry: { readonly velocity: ReadonlyMap<string, Carry.Channels>; readonly settleMs: number } | undefined
+}
+
+const modelOf = (spec: Clips.Spec, m: Omit<Model, "spec" | "timeline" | "clips">): Model => {
+  const timeline = Clips.compile(spec)
+  return { ...m, spec, timeline, clips: Clips.clipsOf(timeline) }
+}
+
+const stateOf = (m: Model): PlaybackState => ({
+  status: m.status,
+  timeMs: m.timeMs,
+  durationMs: m.timeline.durationMs,
+  rate: m.rate
+})
+
+/** Every clip and label at or before `t` (strictly before, for a seek) not yet told, told, as events. */
+const reached = (m: Model, t: number, strict: boolean): readonly [ReadonlySet<string>, ReadonlyArray<PlayerEvent>] => {
+  const told = new Set(m.told)
+  const out: Array<PlayerEvent> = []
+  const due = (at: number) => (strict ? at < t : at <= t)
+  for (const c of m.clips) {
+    if (told.has(c.id) || !due(c.start)) continue
+    told.add(c.id)
+    if (!strict) out.push({ _tag: "Started", clipId: c.id, timeMs: c.start })
+  }
+  for (const [label, at] of m.timeline.labels) {
+    if (told.has(`label:${label}`) || !due(at)) continue
+    told.add(`label:${label}`)
+    if (!strict) out.push({ _tag: "LabelReached", label, timeMs: at })
+  }
+  return [told, out.sort((a, b) => a.timeMs - b.timeMs)]
+}
+
+const atEnd = (m: Model, t: number): boolean => (m.rate >= 0 ? t >= m.timeline.durationMs : t <= 0)
+
+/** One frame's worth of play to clock time `now`. */
+const advance = (m: Model, now: number): readonly [Model, ReadonlyArray<PlayerEvent>, boolean] => {
+  if (m.status !== "playing") return [m, [], false]
+  const dt = m.last === undefined ? 0 : Math.max(0, now - m.last)
+  const t = Math.min(m.timeline.durationMs, Math.max(0, m.timeMs + dt * m.rate))
+  const [told, events] = reached(m, t, false)
+  const done = atEnd(m, t)
+  const next: Model = { ...m, timeMs: t, last: now, told, status: done ? "settled" : "playing" }
+  return [next, done ? [...events, { _tag: "Settled", timeMs: t }] : events, true]
+}
+
+const json = (p: { readonly state: SubscriptionRef.SubscriptionRef<PlaybackState> }) => ({
+  _id: "Player",
+  state: p.state.value
+})
+
+const PlayerProto = {
+  [TypeId]: TypeId,
+  pipe() {
+    // oxlint-disable-next-line prefer-rest-params -- Effect's pipeArguments reads the arguments object
+    return pipeArguments(this, arguments)
+  },
+  toJSON(this: Player) {
+    return json(this)
+  },
+  toString(this: Player) {
+    return Inspectable.toStringUnknown(json(this))
+  },
+  [Inspectable.NodeInspectSymbol](this: Player) {
+    return json(this)
+  }
+}
+
+/** Whether a value is a player. */
+export const isPlayer = (u: unknown): u is Player =>
+  typeof u === "object" && u !== null && TypeId in u && (u as Record<string, unknown>)[TypeId] === TypeId
+
+const specFor = (u: Clips.Clip | Motion.Timeline | undefined, options: Motion.TimelineOptions): Clips.Spec =>
+  u === undefined
+    ? { entries: [], options }
+    : Clips.isClip(u)
+    ? { entries: [{ clip: u, position: undefined }], options }
+    : Clips.withOptions(Clips.specOf(u), options)
+
+/**
+ * A player for `initial` (nothing unless given), in the scope: playing from its start unless `autoplay` is false,
+ * every scene in `viewport` when given, with the presets `Motion.register` offers.
+ */
+export const make: (
+  initial?: Clips.Clip | Motion.Timeline,
+  options?: { readonly viewport?: Viewport.Viewport | undefined; readonly autoplay?: boolean | undefined }
+) => Effect.Effect<Player, never, Scope.Scope> = /*#__PURE__*/ Effect.fn("effect-diagram/Player/make")(
+  function*(initial, options) {
+    const clock = yield* FrameClock
+    const preferences = yield* Effect.serviceOption(Preferences)
+    const { presets } = yield* Presets
+    const extra: Motion.TimelineOptions = {
+      ...(Object.keys(presets).length === 0 ? {} : { presets }),
+      ...(options?.viewport === undefined ? {} : { viewport: options.viewport })
+    }
+    const first = modelOf(specFor(initial, extra), {
+      timeMs: 0,
+      rate: 1,
+      status: options?.autoplay === false ? "idle" : "playing",
+      last: undefined,
+      told: new Set(),
+      carry: undefined
+    })
+    const frames = yield* PubSub.unbounded<Scene.Scene>({ replay: 1 })
+    const events = yield* PubSub.unbounded<PlayerEvent>()
+    const state = yield* SubscriptionRef.make(stateOf(first))
+    const model = yield* SynchronizedRef.make(first)
+    yield* Effect.addFinalizer(() => Effect.andThen(PubSub.shutdown(frames), PubSub.shutdown(events)))
+    const reducedNow = Option.match(preferences, {
+      onNone: () => Effect.succeed(false),
+      onSome: (p) => SubscriptionRef.get(p.reducedMotion)
+    })
+    const reducedOf = new WeakMap<Motion.Timeline, Motion.Timeline>()
+    const draw = (m: Model, reduced: boolean): Scene.Scene => {
+      if (reduced) {
+        const known = reducedOf.get(m.timeline)
+        const r = known ?? Timelines.reduced(m.timeline)
+        if (known === undefined) reducedOf.set(m.timeline, r)
+        return r.sample(m.timeMs)
+      }
+      const scene = m.timeline.sample(m.timeMs)
+      return m.carry === undefined ? scene : Carry.carried(scene, m.carry.velocity, m.timeMs, m.carry.settleMs)
+    }
+    const update = (f: (m: Model) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean]) =>
+      SynchronizedRef.updateEffect(model, (m) => {
+        const [next, out, drawn] = f(m)
+        return Effect.gen(function*() {
+          yield* SubscriptionRef.set(state, stateOf(next))
+          if (drawn) yield* PubSub.publish(frames, draw(next, yield* reducedNow))
+          if (out.length > 0) yield* PubSub.publishAll(events, out)
+          return next
+        })
+      })
+    yield* PubSub.publish(frames, draw(first, yield* reducedNow))
+    yield* clock.ticks.pipe(Stream.runForEach((now) => update((m) => advance(m, now))), Effect.forkScoped)
+    const fields = {
+      state,
+      frames: Stream.fromPubSub(frames),
+      events: Stream.fromPubSub(events),
+      play: update((m) =>
+        m.status === "playing"
+          ? [m, [], false]
+          : atEnd(m, m.timeMs)
+          ? [{ ...m, status: "settled" }, m.status === "settled" ? [] : [{ _tag: "Settled", timeMs: m.timeMs }], false]
+          : [{ ...m, status: "playing", last: undefined }, [], false]
+      ),
+      pause: update((m) => m.status === "playing" ? [{ ...m, status: "paused", last: undefined }, [], false] : [m, [], false]),
+      seek: (time: Duration.Input) =>
+        update((m) => {
+          const t = Math.min(m.timeline.durationMs, Math.max(0, Units.millisUnsafe(time, "offset")))
+          const [told] = reached({ ...m, told: new Set() }, t, true)
+          const status: Status = m.status === "settled" && !atEnd(m, t) ? "paused" : m.status
+          return [{ ...m, timeMs: t, told, status, last: undefined }, [], true]
+        }),
+      setRate: (rate: number) =>
+        update((m) => (Number.isFinite(rate) ? [{ ...m, rate }, [], false] : [m, [], false])),
+      append: (more: Clips.Clip | Motion.Timeline) =>
+        update((m) => {
+          const spec: Clips.Spec = {
+            ...m.spec,
+            entries: [...m.spec.entries, { clip: Clips.clipOf(more), position: undefined }]
+          }
+          const next = modelOf(spec, m)
+          const status: Status = m.status === "settled" ? (atEnd(next, m.timeMs) ? "settled" : "playing") : m.status
+          return [{ ...next, status, last: status === "playing" && m.status !== "playing" ? undefined : m.last }, [], false]
+        }),
+      interrupt: (
+        more: Clips.Clip | Motion.Timeline,
+        o?: { readonly initialVelocity?: ReadonlyMap<string, ReadonlyArray<number>> | undefined }
+      ) =>
+        Effect.flatMap(reducedNow, (reduced) =>
+          update((m) => {
+            const now = draw(m, reduced)
+            const h = 4
+            const velocity = o?.initialVelocity ??
+              (m.status === "playing" && m.timeMs >= h && !reduced
+                ? Array.reduce([...Carry.velocities(draw({ ...m, timeMs: m.timeMs - h }, false), now, h)], new Map<string, Carry.Channels>(), (acc, [id, v]) => acc.set(id, Array.map(v, (x) => x * m.rate)))
+                : new Map<string, Carry.Channels>())
+            const clip = Clips.clipOf(more)
+            const spec: Clips.Spec = {
+              entries: [
+                { clip: Clips.show(now), position: { _tag: "Absolute", atMs: 0 } },
+                { clip, position: undefined }
+              ],
+              options: m.spec.options
+            }
+            const next = modelOf(spec, {
+              timeMs: 0,
+              rate: m.rate < 0 ? 1 : m.rate,
+              status: "playing",
+              last: undefined,
+              told: new Set(),
+              carry: velocity.size === 0
+                ? undefined
+                : { velocity, settleMs: Math.min(400, Math.max(150, clip.durationMs)) }
+            })
+            return [next, [{ _tag: "Interrupted", timeMs: m.timeMs }], true]
+          })),
+      awaitSettled: Effect.asVoid(
+        Stream.runHead(Stream.filter(SubscriptionRef.changes(state), (s) => s.status === "settled"))
+      )
+    }
+    const player: Player = Object.assign(Object.create(PlayerProto), fields)
+    return player
+  }
+)

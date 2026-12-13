@@ -25,6 +25,7 @@
  * @stability unstable
  * @since 1.0.0
  */
+import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Text from "@effect-diagram/text/Text"
@@ -72,7 +73,8 @@ export const layer: {
  * model. A patch that does not apply leaves the base's model, and the entry says why (`Entry.problems`).
  */
 export const scenario: {
-  <M>(id: string, override: Change<M>, options?: EntryOptions): <E>(self: Story<M, E>) => Story<M, E>
+  (id: string, override: Patch.Patch, options?: EntryOptions): <M, E>(self: Story<M, E>) => Story<M, E>
+  <M>(id: string, override: (base: M) => M, options?: EntryOptions): <E>(self: Story<M, E>) => Story<M, E>
   <M, E>(self: Story<M, E>, id: string, override: Change<M>, options?: EntryOptions): Story<M, E>
 } = /*#__PURE__*/ dual(first, Stories.scenario)
 
@@ -81,7 +83,8 @@ export const scenario: {
  * function of that step's model. A patch that does not apply leaves that model, and the entry says why.
  */
 export const step: {
-  <M>(id: string, change: Change<M>, options?: EntryOptions): <E>(self: Story<M, E>) => Story<M, E>
+  (id: string, change: Patch.Patch, options?: EntryOptions): <M, E>(self: Story<M, E>) => Story<M, E>
+  <M>(id: string, change: (previous: M) => M, options?: EntryOptions): <E>(self: Story<M, E>) => Story<M, E>
   <M, E>(self: Story<M, E>, id: string, change: Change<M>, options?: EntryOptions): Story<M, E>
 } = /*#__PURE__*/ dual(first, Stories.step)
 

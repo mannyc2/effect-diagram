@@ -1,0 +1,139 @@
+/**
+ * The story law (spec 05 §3, law 5), `storyInheritanceLaw`: D2's three inheritance rules, each held by the parts a
+ * story's drawing shows, not by the models alone:
+ *
+ * - a `layer` draws exactly the parts its own model draws alone, none it did not inherit;
+ * - a `scenario` draws the base changed by its override, and none of an earlier scenario's change;
+ * - a `step` draws the step before it changed by its change, so a second step keeps the first step's change;
+ *
+ * and a story written as data (`Story.toSpec`) goes through `Story.SpecSchema`'s JSON and back (`Story.fromSpec`)
+ * to the same entries, their ids, kinds, parents and models, and the same data again.
+ *
+ * The two changes it is given must each add a part the other does not, so the rules are told apart by what is drawn.
+ *
+ * @stability unstable
+ * @since 1.0.0
+ */
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Story from "@effect-diagram/core/Story"
+import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Text from "@effect-diagram/text/Text"
+import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import type { LawResult } from "./law.ts"
+
+const LAW = "storyInheritance"
+
+/** The first of `checks` that does not hold, as a failed law, else the law holding. */
+const first = (checks: ReadonlyArray<readonly [string, boolean]>): LawResult =>
+  Option.match(Array.findFirst(checks, ([, ok]) => !ok), {
+    onNone: () => ({ law: LAW, ok: true }),
+    onSome: ([message]) => ({ law: LAW, ok: false, message })
+  })
+
+/** The parts a scene draws, sorted: what is compared. */
+const partsOf = (scene: Scene.Scene): ReadonlyArray<string> =>
+  Array.sort(
+    Array.dedupe(Array.map(Scene.parts(scene), (p) => p.part)),
+    (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+  )
+
+const sameParts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
+  a.length === b.length && Array.every(a, (p, i) => b[i] === p)
+
+const Json = /*#__PURE__*/ Schema.fromJsonString(Story.SpecSchema)
+const writeSpec = /*#__PURE__*/ Schema.encodeUnknownResult(Json)
+const readSpec = /*#__PURE__*/ Schema.decodeUnknownResult(Json)
+
+/** Two models the same, as the diagram's `differ` finds them: no operation between them. */
+const sameModel = <M, E>(diagram: Diagram.Diagram<M, E>, a: M, b: M): boolean => diagram.differ.diff(a, b).length === 0
+
+/** The spec through its JSON and back to a story, and that story as data again, or why not. */
+const roundTrip = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  story: Story.Story<M, E>
+): ReadonlyArray<readonly [string, boolean]> => {
+  const spec = Story.toSpec(story)
+  const written = writeSpec(spec)
+  if (Result.isFailure(written)) return [[`the spec did not write as JSON: ${written.failure.message}`, false]]
+  const read = readSpec(written.success)
+  if (Result.isFailure(read)) return [[`the spec's JSON did not read back: ${read.failure.message}`, false]]
+  const back = Story.fromSpec(diagram, read.success)
+  if (Result.isFailure(back)) return [[`the spec read back is no story: ${back.failure.message}`, false]]
+  const again = writeSpec(Story.toSpec(back.success))
+  const pairs = Array.zip(story.entries, back.success.entries)
+  return [
+    ["the story read back has as many entries", back.success.entries.length === story.entries.length],
+    [
+      "each entry read back has its id, kind, parent and model",
+      Array.every(
+        pairs,
+        ([a, b]) => a.id === b.id && a.kind === b.kind && a.from === b.from && sameModel(diagram, a.model, b.model)
+      )
+    ],
+    ["the story read back writes the same data", Result.isSuccess(again) && again.success === written.success]
+  ]
+}
+
+/**
+ * D2's three inheritance rules on `diagram` from `base`, told apart by two changes (`a`, `b`) that each add a part the
+ * other does not and a `fresh` model for a layer: scenarios `a` and `b` of the base, steps `a` then `b`, and a layer.
+ */
+export const storyInheritanceLaw = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  base: M,
+  a: (model: M) => M,
+  b: (model: M) => M,
+  fresh: M
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const story = Story.make(diagram, base).pipe(
+      Story.scenario("scenario-a", a),
+      Story.scenario("scenario-b", b),
+      Story.step("step-a", a),
+      Story.step("step-b", b),
+      Story.layer("layer", fresh)
+    )
+    const expected = [base, a(base), b(base), a(base), b(a(base)), fresh]
+    const drawn = yield* Effect.exit(Story.drawAll(story))
+    const alone = yield* Effect.exit(Effect.forEach(expected, (m) => Diagram.draw(diagram, m), { concurrency: 1 }))
+    if (Exit.isFailure(drawn)) {
+      return { law: LAW, ok: false, message: `the story did not draw: ${Cause.pretty(drawn.cause)}` }
+    }
+    if (Exit.isFailure(alone)) {
+      return { law: LAW, ok: false, message: `a model did not draw: ${Cause.pretty(alone.cause)}` }
+    }
+    const got = Array.map(drawn.value, (d) => partsOf(d.scene))
+    const want = Array.map(alone.value, (d) => partsOf(d.scene))
+    const at = (i: number) => sameParts(got[i] ?? [], want[i] ?? [])
+    return first([
+      ["the changes tell the rules apart: a adds a part b does not keep", !sameParts(want[4] ?? [], want[2] ?? [])],
+      ["the base draws its own parts", at(0)],
+      ["scenario a draws the base changed by a", at(1)],
+      ["scenario b draws the base changed by b, without scenario a's change", at(2)],
+      ["step a draws the base changed by a", at(3)],
+      ["step b draws step a changed by b, keeping step a's change", at(4)],
+      ["the layer draws only its own model's parts, inheriting none", at(5)],
+      [
+        "each entry's model is the one its rule gives",
+        Array.every(Array.zip(story.entries, expected), ([e, m]) => sameModel(diagram, e.model, m))
+      ],
+      [
+        "each entry names the entry it inherits from",
+        sameParts(Array.map(story.entries, (e) => `${e.id}<${e.from ?? ""}`), [
+          "base<",
+          "scenario-a<base",
+          "scenario-b<base",
+          "step-a<base",
+          "step-b<step-a",
+          "layer<"
+        ])
+      ],
+      ...roundTrip(diagram, story)
+    ])
+  })

@@ -76,13 +76,14 @@ export interface InterpolateOptions {
 export const isCamera = (u: unknown): u is Camera => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 /** A camera as data: decoding checks finite numbers and a zoom above 0 and brands it; encoding leaves the brand out. */
-export const Schema: Schema_.Codec<Camera, unknown> = /*#__PURE__*/ Schema_.Struct({
-  [TypeId]: Schema_.tagDefaultOmit(TypeId),
-  x: Schema_.Finite,
-  y: Schema_.Finite,
-  zoom: Schema_.Finite.check(Schema_.isGreaterThan(0)),
-  rotate: Schema_.Finite
-}).annotate({ identifier: "Camera" })
+export const Schema: Schema_.Codec<Camera, unknown> = /*#__PURE__*/ (() =>
+  Schema_.Struct({
+    [TypeId]: Schema_.tagDefaultOmit(TypeId),
+    x: Schema_.Finite,
+    y: Schema_.Finite,
+    zoom: Schema_.Finite.check(Schema_.isGreaterThan(0)),
+    rotate: Schema_.Finite
+  }).annotate({ identifier: "Camera" }))()
 
 /** A camera at the given point, zoom and turn: the origin, 1 and 0 when not given. */
 export const make = (options?: {

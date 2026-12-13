@@ -71,21 +71,22 @@ export interface ViewportOptions {
 /** Whether a value is a viewport: it carries the viewport brand. Total: any value may be asked. */
 export const isViewport = (u: unknown): u is Viewport => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
-const positive = Schema_.Finite.check(Schema_.isGreaterThan(0))
-const margin = Schema_.optionalKey(Schema_.Finite)
-
 /**
  * A viewport as data, for configs, RPC and agents: decoding checks a finite size above 0 and brands it; encoding
  * leaves the brand out.
  */
-export const Schema: Schema_.Codec<Viewport, unknown> = /*#__PURE__*/ Schema_.Struct({
-  [TypeId]: Schema_.tagDefaultOmit(TypeId),
-  width: positive,
-  height: positive,
-  safe: Schema_.optionalKey(Schema_.Struct({ top: margin, right: margin, bottom: margin, left: margin })),
-  fit: Schema_.optionalKey(Schema_.Literals(["contain", "cover", "none"])),
-  backdrop: Schema_.optionalKey(Schema_.String)
-}).annotate({ identifier: "Viewport" })
+export const Schema: Schema_.Codec<Viewport, unknown> = /*#__PURE__*/ (() => {
+  const positive = Schema_.Finite.check(Schema_.isGreaterThan(0))
+  const margin = Schema_.optionalKey(Schema_.Finite)
+  return Schema_.Struct({
+    [TypeId]: Schema_.tagDefaultOmit(TypeId),
+    width: positive,
+    height: positive,
+    safe: Schema_.optionalKey(Schema_.Struct({ top: margin, right: margin, bottom: margin, left: margin })),
+    fit: Schema_.optionalKey(Schema_.Literals(["contain", "cover", "none"])),
+    backdrop: Schema_.optionalKey(Schema_.String)
+  }).annotate({ identifier: "Viewport" })
+})()
 
 /** The given fields that are set, so an option left out keeps the preset's. */
 const given = (options: ViewportOptions | undefined): ViewportOptions => {

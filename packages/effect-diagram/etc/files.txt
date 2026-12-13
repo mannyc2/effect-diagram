@@ -6,10 +6,10 @@ dist/Assets.d.ts
 dist/Assets.js
 dist/Board.d.ts
 dist/Board.js
-dist/Cli.d.ts
-dist/Cli.js
 dist/Camera.d.ts
 dist/Camera.js
+dist/Cli.d.ts
+dist/Cli.js
 dist/Color.d.ts
 dist/Color.js
 dist/Data.d.ts

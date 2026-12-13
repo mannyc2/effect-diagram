@@ -28,6 +28,8 @@ dist/internal/look/presets.d.ts
 dist/internal/look/presets.js
 dist/internal/look/style.d.ts
 dist/internal/look/style.js
+dist/internal/scene/color.d.ts
+dist/internal/scene/color.js
 dist/internal/scene/defs.d.ts
 dist/internal/scene/defs.js
 dist/internal/scene/hit.d.ts

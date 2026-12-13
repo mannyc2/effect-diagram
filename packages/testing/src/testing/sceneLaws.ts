@@ -220,7 +220,7 @@ export const projectUnprojectRoundTripLaw = (options?: CheckOptions): Effect.Eff
 const shownPoint = (p: Scene.Point): string => `(${p.x}, ${p.y})`
 
 /** One channel of a colour away from black (where one 8-bit step stays under 0.005 in OKLab). */
-const channel = /*#__PURE__*/ Schema.Int.check(Schema.isBetween({ minimum: 32, maximum: 255 }))
+const channel = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 32, maximum: 255 }))
 
 /** A colour with alpha from 0.5 to 1, as `rgba()`. */
 const Paint = /*#__PURE__*/ Schema.Struct({
@@ -238,7 +238,7 @@ const share = /*#__PURE__*/ within(0.01, 1)
 /** Two to four colours, and two sets of weights for them. */
 const Blend = /*#__PURE__*/ Schema.Struct({
   colors: /*#__PURE__*/ Schema.Tuple([Paint, Paint, Paint, Paint]),
-  count: /*#__PURE__*/ Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 4 })),
+  count: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 2, maximum: 4 })),
   weights: /*#__PURE__*/ Schema.Tuple([share, share, share, share]),
   others: /*#__PURE__*/ Schema.Tuple([share, share, share, share]),
   nudge: /*#__PURE__*/ Schema.Boolean
@@ -348,7 +348,14 @@ const wideExample: Wide = {
   gamut: "srgb"
 }
 
-const wideP3: Wide = { ...wideExample, gamut: "p3" }
+const wideP3: Wide = {
+  lightness: 0.7,
+  chroma: 0.4,
+  hue: 30,
+  other: { r: 32, g: 200, b: 255, alpha: 1 },
+  t: 0.3,
+  gamut: "p3"
+}
 
 /**
  * Every colour the library writes shows: `Color.toGamut` of any OKLCH colour, and `Color.mix` and `Color.mixMany` of

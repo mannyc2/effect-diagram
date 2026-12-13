@@ -416,7 +416,29 @@ export const unproject: (camera: Camera, viewport: Scene.Size, screen: Scene.Poi
 
 ## 5. Acceptance Criteria
 
-- [ ] `@effect-diagram/scene/Solver` & `@effect-diagram/scene/Camera` implemented in Layer 0 (zero `scene ↔ layout` cycle).
-- [ ] `@effect-diagram/scene/Visual` implemented with per-dimension ownership, Tarjan SCC, LCA frames, `BoxConstraints`, relayout boundaries, `qualify`/`localize`, `envelope`/`beside`, `Visual.marks`, Fletcher anchors, Stage-1/Stage-2 routing, verified cache key, and sync-typed `compileSync`.
-- [ ] `Scene.trace`, multi-contour `Outline`, `stroke.scaling`, `Scene.index` (STR R-tree), premultiplied OKLab `Color.mix`/`mixMany`/`toGamut`, `Look.rule` + `effect`, and `Viewport` implemented.
-- [ ] All 9 `SceneLaws` & `VisualLaws` pass under `@effect/vitest`.
+- [x] `@effect-diagram/scene/Solver` & `@effect-diagram/scene/Camera` implemented in Layer 0 (zero `scene ↔ layout` cycle).
+- [x] `@effect-diagram/scene/Visual` implemented with per-dimension ownership, Tarjan SCC, LCA frames, `BoxConstraints`, relayout boundaries, `qualify`/`localize`, `envelope`/`beside`, `Visual.marks`, Fletcher anchors, Stage-1/Stage-2 routing, verified cache key, and sync-typed `compileSync`.
+- [x] `Scene.trace`, multi-contour `Outline`, `stroke.scaling`, `Scene.index` (STR R-tree), premultiplied OKLab `Color.mix`/`mixMany`/`toGamut`, `Look.rule` + `effect`, and `Viewport` implemented.
+- [x] All 9 `SceneLaws` & `VisualLaws` pass under `@effect/vitest`.
+
+### Landed (2026-12-13, branch `v2/phases`)
+
+Phase 1 landed as three merges, `v2/p1-visual` (Solver, Visual, VisualLaws), `v2/p1-look` (Color, Viewport, Camera,
+Look) and `v2/p1-scene` (multi-contour Outline, strokeScaling, trace, index, renames), with `bun run ready` green on the
+merged tree and diagram output unchanged. Laws: 8 `VisualLaws` (`ownership`, `cycle`, `prepareDeterminism`,
+`localizeSeals`, `cacheSound`, `connectAttached`, `bounds`, `contiguousGroups`) and 10 `SceneLaws` (`zoomAnchorLaw`,
+`projectUnprojectRoundTripLaw`, `mixContinuous`, `mixOklabAgrees`, `inGamut`, `viewportSchemaRoundTrip`,
+`traceOnBoundary`, `traceAffine`, `traceTotal`, `indexAgrees`), all passing. Where it differs from the text above:
+
+- `Scene.camera` is still a `Matrix` (render, motion and lint read it); `Camera.toMatrix` bridges. Board, motion and
+  stage use `Camera` for placement maths only, until Phases 2 and 4.
+- `Scene.trace` follows curation/01: `Scene.trace(mark, direction, options?)`.
+- PNG geometry-baking for `strokeScaling: "fixed"` is Phase 3's render work; SVG writes `vector-effect`.
+- `mixMatrix` is gone from Scene's API; a private copy lives in motion until Phase 2's `Morph`. Morphs between outlines
+  of different contour counts cross-fade until then.
+- `Visual`: orthogonal routing picks the elbow route crossing the fewest obstacles (not a full router); a `surround`
+  frame does not follow members an outer scope moves later; `localize` seals names without prefixing ids; no dev-mode
+  check that a `customLayout` `(key, version)` always names one closure; async custom layouts re-run Stage 1 (at most
+  64 times).
+- `Viewport.vertical` has default safe margins (top 220, bottom 420); `Camera.InterpolateOptions` gains `span` (the
+  screen width a flight is planned for); Color exports `outsideOf` and `toOklab` for the laws.

@@ -63,6 +63,12 @@ export { contrast, paintOnly } from "./lookLaws.ts"
 
 export { groupsCompose } from "./sceneLaws.ts"
 
+/**
+ * `VisualLaws`: the laws of `Visual` itself (ownership, cycles, determinism, sealing, the Stage-1 cache, connectors
+ * under live moves, bounds and group runs), each over visuals drawn at random (testing/visualLaws.ts).
+ */
+export * as VisualLaws from "./visualLaws.ts"
+
 export { cameraText, reducedCuts } from "./motionLaws.ts"
 
 /** `TestMotion`: a motion played on the TestClock, frame by frame, and the scene on screen (testing/motion.ts). */

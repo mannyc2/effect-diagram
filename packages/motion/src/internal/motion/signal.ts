@@ -77,11 +77,16 @@ export const frameTime = (i: number, fps: Fps): number => {
   return (Math.round(i) * 1000 * den) / num
 }
 
-/** The frames that show `[0, durationMs]`: frame 0 to the first at or past the end (which shows the end). */
+/**
+ * The frames that show `[0, durationMs]`: frame 0 to the first at or past the end (which shows the end). A length
+ * that is a frame's own time (`frameTime`), off by the division's rounding, ends on that frame, not the next.
+ */
 export const frameCount = (durationMs: number, fps: Fps): number => {
   const { num, den } = rateOf(fps)
   const d = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 0
-  return Math.ceil((d * num) / (1000 * den)) + 1
+  const k = (d * num) / (1000 * den)
+  const nearest = Math.round(k)
+  return (Math.abs(k - nearest) <= 1e-12 * Math.max(1, k) ? nearest : Math.ceil(k)) + 1
 }
 
 const wrapped = (ms: number, d: number): number => (d > 0 ? ms - Math.floor(ms / d) * d : 0)

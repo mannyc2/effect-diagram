@@ -57,8 +57,9 @@ export const guide: Guide = {
           "streaming-what",
           "`Diagram.prefixes` reads a JSON answer as it arrives and draws each part once it is complete. Each new " +
             "drawing joins a timeline as a `Show` whose transition starts from the scene before it, so a part already " +
-            "drawn glides to its new place when the layout makes room, instead of jumping. A live answer appends the " +
-            "same steps to `Motion.live` as they land; this one replays a recording, so no model is called."
+            "drawn glides to its new place when the layout makes room, instead of jumping. A live answer appends each " +
+            "drawing to a `Motion.player` as a `Motion.show` clip as it lands; this one replays a recording, so no " +
+            "model is called."
         ),
         shows("streaming-model", "motion-streaming-model"),
         section("score", "A score"),

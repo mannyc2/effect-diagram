@@ -576,6 +576,14 @@ export const add: {
   }
 )
 
+/**
+ * Where each clip of a timeline was placed: its id (`<n>:<name>`, numbered in the order it was compiled) and the ms
+ * it starts and ends at, in that order. A timeline of steps gives one window a step.
+ */
+export const windows = (
+  timeline: Timeline
+): ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }> => Clips.clipsOf(timeline)
+
 /** A label at `at` (the end unless given): a time `Position.atLabel` names. */
 export const label: {
   (name: string, at?: Position.Position): (self: Timeline) => Timeline

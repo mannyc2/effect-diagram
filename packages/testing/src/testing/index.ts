@@ -79,6 +79,13 @@ export * as SceneLaws from "./sceneLaws.ts"
 
 export { cameraText, reducedCuts } from "./motionLaws.ts"
 
+/**
+ * `MotionLaws`: the temporal algebra's laws (spec 03 §4): `afterPreviousAssociative`, `frameExactBoundaries`,
+ * `noSilentOverlap`, `extrapolationModes`, `paintOnlySignalsPrepareOnce` and `playerLifecycleAndZeroLeak`, each over
+ * values drawn from a Schema; with the diagram motion laws `cameraText` and `reducedCuts`.
+ */
+export * as MotionLaws from "./motionLaws.ts"
+
 /** `TestMotion`: a motion played on the TestClock, frame by frame, and the scene on screen (testing/motion.ts). */
 export * as TestMotion from "./motion.ts"
 

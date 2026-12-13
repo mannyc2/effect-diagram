@@ -531,19 +531,26 @@ const same = (a: unknown, b: unknown): boolean => {
   return ka.length === kb.length && ka.every((k) => same(ra[k], rb[k]))
 }
 
-/** Each node's paint by its id, from its options (a text's `color` is its fill). */
-const paintsOf = (tree: unknown, out = new Map<string, Record<string, unknown>>()) => {
-  if (Array.isArray(tree)) for (const t of tree) paintsOf(t, out)
-  else if (Predicate.isObject(tree)) {
-    const node = tree as Record<string, unknown>
-    const options = node["options"]
-    if (Predicate.isString(node["id"]) && Predicate.isObject(options)) {
-      const paint: Record<string, unknown> = {}
-      for (const [k, x] of Object.entries(options)) if (PAINT.has(k) && x !== undefined) paint[k === "color" ? "fill" : k] = x
-      out.set(node["id"], paint)
-    }
-    for (const x of Object.values(node)) if (Predicate.isObject(x)) paintsOf(x, out)
+/**
+ * Each node's paint, from its options (a text's `color` is its fill), under the id its mark is drawn with: its own id,
+ * else its first name, else its place in the tree (`v`, `v.0`, `v.0.1`: a child's index under its parent's), as
+ * `Visual` names the marks it draws.
+ */
+const paintsOf = (tree: unknown, key = "v", out = new Map<string, Record<string, unknown>>()) => {
+  if (!Predicate.isObject(tree) || Array.isArray(tree)) return out
+  const node = tree as Record<string, unknown>
+  const names = node["names"]
+  const first = Array.isArray(names) ? names[0] : undefined
+  const id = Predicate.isString(node["id"]) ? node["id"] : Predicate.isString(first) ? first : key
+  const options = node["options"]
+  if (Predicate.isObject(options)) {
+    const paint: Record<string, unknown> = {}
+    for (const [k, x] of Object.entries(options)) if (PAINT.has(k) && x !== undefined) paint[k === "color" ? "fill" : k] = x
+    if (Object.keys(paint).length > 0) out.set(id, paint)
   }
+  const children = node["children"]
+  if (Array.isArray(children)) children.forEach((c, i) => paintsOf(c, `${key}.${i}`, out))
+  else if (Predicate.isObject(node["child"])) paintsOf(node["child"], `${key}.0`, out)
   return out
 }
 

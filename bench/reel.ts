@@ -274,7 +274,9 @@ const run = (
         seconds.toFixed(2)
       } s  ${((seconds * 1000) / Math.max(1, count)).toFixed(1)} ms/frame  ${reads.count} scene reads for ${
         Math.min(n, count)
-      } frames (${(reads.count / Math.max(1, Math.min(n, count))).toFixed(2)} a frame; drawing it twice read 2.00)  ${
+      } frames (${
+        (reads.count / Number.clamp(count, { minimum: 1, maximum: Math.max(1, n) })).toFixed(2)
+      } a frame; drawing it twice read 2.00)  ${
         (steady / 1024).toFixed(1)
       } KB new frame buffer a frame past frame ${WARM}`
     )

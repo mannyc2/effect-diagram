@@ -11,6 +11,7 @@
  * Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
 
 type Matrix = Scene.Matrix
 
@@ -44,14 +45,14 @@ const evenScale = (m: Matrix): number | undefined => {
 const thinner = (paint: Scene.Paint, k: number): Scene.Paint => ({
   ...paint,
   strokeWidth: (paint.strokeWidth ?? 1) / k,
-  ...(paint.dash !== undefined && { dash: paint.dash.map((d) => d / k) }),
+  ...(paint.dash !== undefined && { dash: Array.map(paint.dash, (d) => d / k) }),
   ...(paint.dashOffset !== undefined && { dashOffset: paint.dashOffset / k })
 })
 
 /** An outline through a map: every point of every contour, the cubics' handles too (affine maps keep cubics). */
 const mapped = (outline: Scene.Outline, m: Matrix): Scene.Outline => ({
   ...outline,
-  contours: outline.contours.map((c) => {
+  contours: Array.map(outline.contours, (c) => {
     const points: Array<number> = []
     for (let i = 0; i + 1 < c.points.length; i += 2) {
       const [x, y] = [c.points[i] ?? 0, c.points[i + 1] ?? 0]
@@ -104,7 +105,7 @@ const bakeMark = (scene: Scene.Scene, alone: Scene.Scene, m: Scene.Mark): Scene.
 
 /** The scene with every line that keeps its width drawn so that resvg keeps it; the same scene when it has none. */
 export const bakeFixedStrokes = (scene: Scene.Scene): Scene.Scene => {
-  if (!scene.marks.some((m) => m.paint?.strokeScaling === "fixed")) return scene
+  if (!Array.some(scene.marks, (m) => m.paint?.strokeScaling === "fixed")) return scene
   const alone: Scene.Scene = { ...scene, groups: [], camera: undefined }
-  return { ...scene, marks: scene.marks.map((m) => bakeMark(scene, alone, m)) }
+  return { ...scene, marks: Array.map(scene.marks, (m) => bakeMark(scene, alone, m)) }
 }

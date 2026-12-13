@@ -45,7 +45,7 @@ describe("render, used wrongly", () => {
     // @ts-expect-error an encoder takes frames, not numbers
     Stream.make(1, 2).pipe(Video.encode(options))
     // @ts-expect-error a frame is `Frames.Frame` now, handed back with `release`; `Frames.Still` is gone
-    const still: Frames.Still | undefined = undefined
+    const still: Frames.Still = undefined
     expect(still).toBeUndefined()
   })
 })

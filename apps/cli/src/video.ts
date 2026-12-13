@@ -11,11 +11,13 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
 import * as PlatformError from "effect/PlatformError"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 
 /** Each container's muxer and codec. */
 const CODECS: Readonly<Record<Video.Format, ReadonlyArray<string>>> = {
@@ -41,8 +43,8 @@ const CODECS: Readonly<Record<Video.Format, ReadonlyArray<string>>> = {
 
 /** A quality from 0 to 1 as x264's and VP9's constant rate factor (51 worst, 0 lossless); none for the others. */
 const qualityArgs = (format: Video.Format, quality: number | undefined): ReadonlyArray<string> => {
-  if (quality === undefined || !Number.isFinite(quality)) return []
-  const crf = `${Math.round(51 * (1 - Math.min(1, Math.max(0, quality))))}`
+  if (quality === undefined || !globalThis.Number.isFinite(quality)) return []
+  const crf = `${Math.round(51 * (1 - Number.clamp(quality, { minimum: 0, maximum: 1 })))}`
   return format === "mp4" ? ["-crf", crf] : format === "webm" ? ["-crf", crf, "-b:v", "0"] : []
 }
 
@@ -112,7 +114,7 @@ export const layerFfmpeg: Layer.Layer<
         const code = yield* Effect.mapError(ffmpeg.exitCode, (e) => failed(`ffmpeg did not finish: ${e.message}`, e))
         if (code !== 0) {
           const stderr = yield* Effect.orElseSucceed(Fiber.join(said), () => "")
-          return yield* failed(`ffmpeg exited with ${code}: ${stderr.trim()}`)
+          return yield* failed(`ffmpeg exited with ${code}: ${String.trim(stderr)}`)
         }
         if (Result.isFailure(wrote)) return yield* failed("ffmpeg stopped reading frames", wrote.failure)
         const info = yield* Effect.mapError(
@@ -122,7 +124,7 @@ export const layerFfmpeg: Layer.Layer<
         return {
           out: options.out,
           frames: count,
-          bytes: Number(info.size),
+          bytes: globalThis.Number(info.size),
           durationMs: Video.durationOf(count, options.fps)
         }
       }).pipe(Effect.scoped)

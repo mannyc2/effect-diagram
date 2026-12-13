@@ -31,7 +31,9 @@ const frames = (n: number, w: number, h: number, released: { count: number }) =>
     height: h,
     data: new Uint8Array(w * h * 4).fill(i * 20),
     repeat: false,
-    release: Effect.sync(() => void released.count++)
+    release: Effect.sync(() => {
+      released.count++
+    })
   })))
 
 layer(Layer.provideMerge(layerFfmpeg, platform))("Video.layerFfmpeg", (it) => {

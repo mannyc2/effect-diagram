@@ -33,6 +33,7 @@ import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
+import * as Number from "effect/Number"
 import * as Path from "effect/Path"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
@@ -178,7 +179,7 @@ const counting = (scenes: ReadonlyArray<Scene.Scene>, manifest: boolean) => {
   const asked = { count: 0 }
   const at = (i: number): Scene.Scene => {
     asked.count++
-    return scenes[Math.max(0, Math.min(scenes.length - 1, i))] ?? Scene.empty(1, 1)
+    return scenes[Number.clamp(i, { minimum: 0, maximum: scenes.length - 1 })] ?? Scene.empty(1, 1)
   }
   const seekable: Frames.Seekable = {
     duration: ((scenes.length - 1) * 1000) / 30,
@@ -272,7 +273,10 @@ export const framesEarlyInterruptCleanup = (
               open.now++
               open.ever++
             }),
-            () => Effect.sync(() => void open.now--)
+            () =>
+              Effect.sync(() => {
+                open.now--
+              })
           ).pipe(Effect.andThen(session(options)))
       })
       const { seekable } = counting(scenes, true)
@@ -281,8 +285,7 @@ export const framesEarlyInterruptCleanup = (
       const taken = yield* Frames.stream(seekable, { fps: 30 }).pipe(
         Stream.take(3),
         Stream.runCollect,
-        // @effect-diagnostics-next-line strictEffectProvide:off -- the counted rasterizer is the law's own
-        Effect.provide(Layer.succeed(Png.Rasterizer, counted)),
+        Effect.provideService(Png.Rasterizer, counted),
         // @effect-diagnostics-next-line experimentalApiUsage:off -- FiberDiagnostics is installed as a supervisor
         Effect.withSupervisor(diagnostics)
       )
@@ -345,7 +348,7 @@ const PICTURE = /*#__PURE__*/ Uint8Array.from(
  */
 export const assetBatchDedup: Effect.Effect<LawResult> = /*#__PURE__*/ guarded(
   "assetBatchDedup",
-  Effect.gen(function*() {
+  /*#__PURE__*/ Effect.gen(function*() {
     const reads = { count: 0 }
     const files = FileSystem.layerNoop({
       readFile: () => Effect.sync(() => (reads.count++, PICTURE)),
@@ -353,7 +356,7 @@ export const assetBatchDedup: Effect.Effect<LawResult> = /*#__PURE__*/ guarded(
     })
     const lookups = Effect.gen(function*() {
       const assets = yield* Assets.Assets
-      yield* Effect.forEach(Array.range(1, 20), () => assets.resolve("photo.png"), { concurrency: "unbounded" })
+      yield* Effect.forEach(Array.range(1, 20), () => assets.resolve("photo.png"), { concurrency: 20 })
       for (let i = 0; i < 5; i++) yield* assets.resolve("photo.png")
     })
     yield* lookups.pipe(

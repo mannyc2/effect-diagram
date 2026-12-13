@@ -171,7 +171,7 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
     Effect.gen(function*() {
       // The writer's own backing, once: nothing injects a second.
       const canvas = (svg: string) => {
-        const all = [...svg.matchAll(/<rect width="100%" height="100%" fill="([^"]*)"\/>/g)]
+        const all = [...String.matchAll(svg, /<rect width="100%" height="100%" fill="([^"]*)"\/>/g)]
         return all.length === 1 ? all[0]?.[1] : undefined
       }
       expect(canvas(yield* handed("light"))).toBe(Look.standard.light.canvas)

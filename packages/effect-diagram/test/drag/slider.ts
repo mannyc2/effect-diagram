@@ -4,7 +4,8 @@
  * 300 × 100 track, all of it drawn `scale` times as large (1 unless given), so where each state's target sits is known
  * without the engine. Two drags: `stops`, the nearest of a few states, each guessed exactly where its knob is drawn;
  * and `continuous`, a `vary` of the value whose point is guessed exactly too. Its states are keyed by value
- * (`value=150`), so a preview's `matchId` says which stop shows.
+ * (`value=150`), so a preview's `matchId` says which stop shows. `tagged` is the slider with a second mark beside the
+ * knob, a tag no drag moves and an edit from elsewhere may: what a rebase's reflow eases.
  */
 import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
@@ -99,3 +100,40 @@ export const stampOf = (p: Drag.Preview<Slider>) => ({
   choice: Option.getOrUndefined(p.choice)?.value,
   shown: Option.getOrUndefined(p.shown)?.value
 })
+
+/** The tag's part key: a mark beside the knob that no drag here holds, which an edit from elsewhere may move. */
+export const TAG = "tag"
+
+/** A slider with a tag: the knob where its value is, and a tag the drag leaves where it is. */
+export interface Tagged extends Slider {
+  readonly tag: number
+}
+
+/** The tagged slider drawn: the slider at its value, and the tag a 10 × 10 box keyed `tag` centred on (tag, 20). */
+export const taggedAt = (state: Tagged): Scene.Scene => {
+  const slider = sceneAt(state.value)
+  const tag: Scene.Mark = {
+    _tag: "Rect",
+    id: TAG,
+    role: "node",
+    part: TAG,
+    x: state.tag - 5,
+    y: 15,
+    width: 10,
+    height: 10
+  }
+  return { ...slider, marks: [...slider.marks, tag] }
+}
+
+/** The tagged slider as a drag target: between `STOPS`, the tag kept; drawn by `taggedAt` unless `render` draws it. */
+export const tagged = <R = never, E = never>(options: {
+  readonly render?: ((state: Tagged, from: Scene.Scene) => Effect.Effect<Scene.Scene, E, R>) | undefined
+}): Drag.Target<Tagged, Tagged, R, E> =>
+  Drag.target<Tagged, R, E>({
+    render: options.render ?? ((state) => Effect.succeed(taggedAt(state))),
+    specAt: (state) =>
+      Drag.closest(
+        Array.map(STOPS, (value) => Drag.state<Tagged>({ value, tag: state.tag }, { guess: knobAt(value) }))
+      ),
+    keyOf
+  })

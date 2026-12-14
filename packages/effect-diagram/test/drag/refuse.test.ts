@@ -2,7 +2,8 @@
  * A state the page refuses (spec 04 §3.1: a state whose render fails is out). Shown when its render fails, it gives
  * way at once to the next nearest state, so a drop never lands on it. A page's defect is never swallowed: a render
  * that throws refuses its state as a failing one does, and so does an `apply` that throws as the drag checks a state;
- * the drag goes on, and the defect is logged with its cause.
+ * the drag goes on, and the defect is logged with its cause. An `apply` that throws at the drop ends the drag, the drop
+ * dying with the defect for its caller.
  *
  * On the slider (`slider.ts`) between the stops 50, 150 and 250, pressed on the knob at 50, the pointer at 155: the
  * stop at 150 is nearest (5 px), shown, and its render refused; the next nearest is 250 (95 px; the start, 50, is 105).
@@ -13,21 +14,21 @@ import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
 
+/** The defects a cause carries. */
+const defectsOf = (cause: Cause.Cause<unknown>): ReadonlyArray<unknown> =>
+  Array.flatMap(cause.reasons, (r) => (Cause.isDieReason(r) ? [r.defect] : []))
+
 /** What an effect logs: each entry's level and the defects its cause carries. */
 const logsOf = <A, E, R>(f: Effect.Effect<A, E, R>) =>
   Effect.gen(function*() {
     const seen: Array<{ readonly level: string; readonly defects: ReadonlyArray<unknown> }> = []
-    const keep = Logger.layer([Logger.make((o) =>
-      void seen.push({
-        level: o.logLevel,
-        defects: Array.flatMap(o.cause.reasons, (r) => (Cause.isDieReason(r) ? [r.defect] : []))
-      })
-    )])
+    const keep = Logger.layer([Logger.make((o) => void seen.push({ level: o.logLevel, defects: defectsOf(o.cause) }))])
     const out = yield* Effect.provide(f, keep)
     return [out, seen] as const
   })
@@ -105,5 +106,28 @@ describe("Drag session: a state the page refuses", () => {
         out: { matchId: Option.some("value=250"), drop: Option.some({ value: 250 }) },
         logs: [{ level: "Error", defects: [thrown] }]
       })
+    }))
+
+  it.effect("whose apply throws at the drop ends the drag, the drop dying with the defect", () =>
+    Effect.gen(function*() {
+      // apply holds till the drop, then throws: at 155 the stop at 150 shows, and the drop checks it.
+      let dropping = false
+      const thrown = new Error("the drop does not apply")
+      const target = slider({
+        spec: () => stops(),
+        apply: (_state, action) => {
+          if (dropping) throw thrown
+          return Option.some(action)
+        }
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      yield* s.move(sample(155, 1))
+      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 1 && p.settled))
+      dropping = true
+      const dropped = Exit.match(yield* Effect.exit(s.drop), {
+        onSuccess: (choice) => ({ choice }),
+        onFailure: (cause) => ({ defects: defectsOf(cause) })
+      })
+      expect(dropped).toEqual({ defects: [thrown] })
     }))
 })

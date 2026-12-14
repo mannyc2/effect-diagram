@@ -6,6 +6,8 @@ import * as Text from "effect-diagram/Text"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
+import * as Hash from "effect/Hash"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 
@@ -61,6 +63,16 @@ describe("Visual", () => {
       expect(edges.length).toBe(2)
       expect(Array.some(scene.marks, (m) => m._tag === "Text" && Array.join(m.lines, " ") === "Private VPC")).toBe(true)
     }).pipe(Effect.provide(Testing.fixedText())))
+
+  it("compares and hashes by structure, whatever order the modifiers were given in", () => {
+    const base = Visual.rect({ width: 10, height: 10 })
+    const x = base.pipe(Visual.withId("x"), Visual.withOpacity(0.5))
+    const y = base.pipe(Visual.withOpacity(0.5), Visual.withId("x"))
+    expect(Equal.equals(x, y)).toBe(true)
+    expect(Hash.hash(x)).toBe(Hash.hash(y))
+    expect(Equal.equals(Visual.row([x]), Visual.row([y]))).toBe(true)
+    expect(Hash.hash(Visual.row([x]))).toBe(Hash.hash(Visual.row([y])))
+  })
 
   it("lays out a row with gaps and centres across", () => {
     const scene = sync(

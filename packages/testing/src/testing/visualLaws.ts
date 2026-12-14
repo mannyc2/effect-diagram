@@ -25,6 +25,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
+import * as Hash from "effect/Hash"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
@@ -229,11 +230,20 @@ export const localizeSeals = (options?: VisualLawOptions): Effect.Effect<LawResu
 
 // ── the Stage-1 cache ────────────────────────────────────────────────────────
 
-const cards = (bs: ReadonlyArray<Box>): Visual.Visual<"sync"> => {
+/** A card's box, faded: its id and its opacity given in one order, or (`flipped`) the other. */
+const cardOf = (b: Box, r: Visual.Ref, flipped: boolean): Visual.Visual<"sync"> => {
+  const box = Visual.rect({ width: b.w, height: b.h })
+  return flipped
+    ? box.pipe(Visual.withOpacity(0.9), Visual.bind(r), Visual.withId(r.id))
+    : box.pipe(Visual.bind(r), Visual.withId(r.id), Visual.withOpacity(0.9))
+}
+
+const cards = (bs: ReadonlyArray<Box>, flipped = false): Visual.Visual<"sync"> => {
   const refs = refsOf(bs)
   const rows = Array.map(
     Array.zip(bs, refs),
-    ([b, r], i) => Visual.row([nodeOf(b, r), Visual.text(`card ${i}`, { size: 12 })], { gap: 6, align: "center" })
+    ([b, r], i) =>
+      Visual.row([cardOf(b, r, flipped), Visual.text(`card ${i}`, { size: 12 })], { gap: 6, align: "center" })
   )
   const ends = [refs[0], refs[refs.length - 1]]
   const links = ends[0] === undefined || ends[1] === undefined || ends[0] === ends[1]
@@ -245,7 +255,11 @@ const cards = (bs: ReadonlyArray<Box>): Visual.Visual<"sync"> => {
 const edited = (bs: ReadonlyArray<Box>, e: Edit): ReadonlyArray<Box> =>
   Array.map(bs, (b, i) => (i === e.at % bs.length ? { ...b, w: e.w } : b))
 
-/** Each step of an edit sequence prepared with the last as `previous`: the scene a cold preparation gives. */
+/**
+ * Each step of an edit sequence prepared with the last as `previous`: the scene a cold preparation gives. The cache
+ * finds a subtree by its hash and checks it with `Equal`, so a visual built with its modifiers in another order (an id
+ * and an opacity, either first) is `Equal` to it and hashes alike; the steps are built in either order in turn.
+ */
 export const cacheSound = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   check<readonly [Array<Box>, Array<Edit>], Text.TextMetrics>(
     "cacheSound",
@@ -254,11 +268,20 @@ export const cacheSound = (options?: VisualLawOptions): Effect.Effect<LawResult,
     ([start, steps]) =>
       Effect.gen(function*() {
         let bs: ReadonlyArray<Box> = start
+        const [one, other] = [cards(bs), cards(bs, true)]
+        if (!Equal.equals(one, other) || Hash.hash(one) !== Hash.hash(other)) {
+          return yield* broken(
+            { start },
+            `built with its modifiers in another order, a visual is ${
+              Equal.equals(one, other) ? "Equal but hashes apart" : "not Equal"
+            }`
+          )
+        }
         let warm = yield* prepared(cards(bs), { boxes: bs }, options)
-        for (const step of steps) {
+        for (const [step, i] of Array.map(steps, (step, i) => [step, i] as const)) {
           bs = edited(bs, step)
           const cold = yield* prepared(cards(bs), { boxes: bs }, options)
-          warm = yield* prepared(cards(bs), { boxes: bs }, options, warm)
+          warm = yield* prepared(cards(bs, i % 2 === 0), { boxes: bs }, options, warm)
           if (!Equal.equals(cold.scene, warm.scene)) {
             return yield* broken({ start, steps, at: step }, "with previous, the scene differs from a cold one")
           }

@@ -9,9 +9,14 @@
  *
  * On the slider (`slider.ts`) between the stops 50, 150 and 250, pressed on the knob at 50, the pointer at 155: the
  * stop at 150 is nearest (5 px), shown, and its render refused; the next nearest is 250 (95 px; the start, 50, is 105).
+ *
+ * And a state the drag would go on from (a switch's, a chain's) whose render draws no held part is refused too, as a
+ * rebase whose scene draws none aborts (C2's `Rebased`): gone on from, it would hold nothing, its own state no target,
+ * so a chain could switch back and forth between it and the state before it, forever.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
+import type * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
@@ -20,7 +25,7 @@ import * as Exit from "effect/Exit"
 import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { knobAt, pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
+import { knobAt, pressAt, sample, sceneAt, type Slider, slider, stampOf, stops } from "./slider.ts"
 
 /** The defects a cause carries. */
 const defectsOf = (cause: Cause.Cause<unknown>): ReadonlyArray<unknown> =>
@@ -34,6 +39,19 @@ const logsOf = <A, E, R>(f: Effect.Effect<A, E, R>) =>
     const out = yield* Effect.provide(f, keep)
     return [out, seen] as const
   })
+
+/** Whether `self` ends within `n` turns of the scheduler, the clock never moving. */
+const within = (self: Effect.Effect<void>, n = 200) =>
+  Effect.raceFirst(
+    Effect.as(self, true),
+    Effect.as(Effect.forEach(Array.range(1, n), () => Effect.yieldNow, { concurrency: 1, discard: true }), false)
+  )
+
+/** A scene with every mark drawn under another part, `other`: nothing in it a drag of the knob holds. */
+const unheld = (scene: Scene.Scene): Scene.Scene => ({
+  ...scene,
+  marks: Array.map(scene.marks, (mark) => ({ ...mark, id: "other", part: "other" }))
+})
 
 /** Pressed at 50 and moved to 155, every render landed: the match there, and what a drop then lands on. */
 const at155 = <R, E>(target: Drag.Target<Slider, Slider, R, E>) =>
@@ -180,5 +198,33 @@ describe("Drag session: a state the page refuses", () => {
         dropped: { defects: [thrown] },
         logs: [{ level: "Error", defects: [thrown] }]
       })
+    }))
+
+  it.effect("whose render draws no held part, where the drag would go on from it, is refused: a chain never spins", () =>
+    Effect.gen(function*() {
+      // The slider chained between 50 and 150, the start's own state unguessed (its knob read off its scene), and 150
+      // drawn with its knob under another part.
+      const target = slider({
+        spec: (state) =>
+          Drag.withChaining(
+            Drag.closest(Array.map([50, 150], (value) =>
+              Drag.state<Slider>({ value }, value === state.value ? undefined : { guess: knobAt(value) })))
+          ),
+        render: (state) => Effect.succeed(state.value === 150 ? unheld(sceneAt(150)) : sceneAt(state.value))
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      yield* s.move(sample(150, 1))
+      // 150 is shown and its render refused as it lands: the start's own state stands, in epoch 0, nothing chosen.
+      // Gone on from, 150 would hold no knob and know no target of its own, so 50 would be shown, gone on from, and
+      // 150 found again under the pointer, a switch a render: the drag never settling.
+      expect(yield* within(s.awaitSettled)).toBe(true)
+      expect(stampOf(yield* s.latest)).toEqual({
+        pointerSeq: 1,
+        epoch: 0,
+        matchId: "",
+        choice: undefined,
+        shown: undefined
+      })
+      expect(yield* s.drop).toEqual(Option.none())
     }))
 })

@@ -16,6 +16,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
@@ -145,7 +146,7 @@ describe("Drag session: rebase", () => {
 
 describe("Drag session: what a rebase shows", () => {
   /** The left edges of the knob's box and the tag's on a preview (to a millionth of a px), and whether it settled. */
-  const boxes = (p: Drag.Preview<Tagged>) => {
+  const boxes = <A>(p: Drag.Preview<A>) => {
     const left = (part: string) =>
       Option.getOrUndefined(Option.map(
         Array.findFirst(p.scene.marks, (mark) => mark.part === part),
@@ -234,5 +235,38 @@ describe("Drag session: what a rebase shows", () => {
         ...Array.map(Array.range(0, 9), (k) => ({ knob: 145, tag: 195 + 8 * k, settled: true })),
         { knob: 145, tag: 270, settled: true }
       ])
+    }))
+
+  it.effect("keeps a between's blend on screen till its members' fresh renders carry it, never the edit's scene", () =>
+    Effect.gen(function*() {
+      // The slider between its stops; a render drawn from the edit's scene (the knob at 250) waits on the gate.
+      const gate = yield* Deferred.make<void>()
+      const target = slider({
+        spec: () => Drag.between(Array.map(STOPS, (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) }))),
+        render: (state, from) =>
+          Effect.as(Equal.equals(from, sceneAt(250)) ? Deferred.await(gate) : Effect.void, sceneAt(state.value))
+      })
+      const s = yield* Drag.start(target, pressAt(150))
+      // Out to 110, resting there till the blend has faded in: 0.4 of 50's knob and 0.6 of 150's, the box's left at 105,
+      // its centre on the pointer.
+      yield* s.move(sample(110, 1))
+      yield* restAt(s, 110, 2)
+      const knobs = [boxes(yield* s.latest).knob]
+      // An edit moves the knob to 250. The new epoch's members render from it, held back for two samples, then land and
+      // fade in by the samples' time, 2/15 a sample. The blend on screen stays till they carry it whole, which draws the
+      // knob at 105 again: the edit's scene (the knob at 245) never stands in under them.
+      yield* s.rebase({ value: 250 }, sceneAt(250))
+      knobs.push(boxes(yield* s.latest).knob)
+      for (let seq = 10; seq <= 24; seq++) {
+        if (seq === 12) yield* Deferred.succeed(gate, undefined)
+        yield* s.move(sample(110, seq))
+        yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+        knobs.push(boxes(yield* s.latest).knob)
+      }
+      expect(knobs).toEqual(Array.replicate(105, 17))
+      // The blend is the fresh members' now, not a scene kept: 20 px on, at 130, 0.2 of 50's knob and 0.8 of 150's.
+      yield* s.move(sample(130, 25))
+      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 25))
+      expect(boxes(yield* s.latest).knob).toBe(125)
     }))
 })

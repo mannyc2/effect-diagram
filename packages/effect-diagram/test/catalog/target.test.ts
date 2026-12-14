@@ -143,7 +143,9 @@ layer(Testing.TestTextMetrics.layer())("Diagram.dragTarget", (it) => {
     Effect.gen(function*() {
       const { scene } = yield* Diagram.draw(Flowchart, model, { width: 480 })
       const at = middleOf(boxOf(scene, "nodes/a"))
-      const still = [at, { x: at.x + 1, y: at.y }, at]
+      // Out of the tremor radius (2 px) and back, so the pointer is matched, to the node's own place: a press held
+      // within it matches nothing at all (drag-semantics 1), whatever the target.
+      const still = [at, { x: at.x + 3, y: at.y }, at]
       expect(yield* dropAfter(target, scene, "nodes/a", still)).toEqual(Option.none())
       // Broken: every applied state given the empty layout it lacked, so the start's own state is no longer the start.
       const touched: Diagram.DragTarget<Model> = {

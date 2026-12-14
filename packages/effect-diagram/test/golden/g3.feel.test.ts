@@ -8,6 +8,15 @@
  * `betweenFarField`) have nothing to check on a kanban, whose drags are discrete, and are held to saying so (spec 08:
  * every law its drags reach, 14 of 18). The check is also shown failing on a planted variant of the program: without
  * its hysteresis, `small` rejects it.
+ *
+ * The `rebase` entry waits on the scene lane, not on the drag (M2, 2026-12-14). `Visual` numbers a mark by its place in
+ * the whole drawing (`internal/visual/prepare.ts`'s `name`: a node with no id of its own takes its parent's key and its
+ * index, so a card's box is `v.0.1.0.0.0`), and a group's id is its own (`card:a`). An edit that reorders the cards
+ * hands one card's numbers to the next, so no pairing of two drawings can follow a card: by id, a reflow mixes two
+ * cards and draws one twice (what law 14's `pairsByPart` reports); by part, it draws each card right but the per-id
+ * laws cannot follow one, since a card's id changes under them. Passing `l.id` instead of `key` to the children in
+ * `name` makes each mark's number restart at the `withId` above it (`card:a.0`, `card:a.1.0`), and then, with the drag
+ * unchanged, every law here holds.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -31,7 +40,14 @@ interface Known {
   readonly bug: string
 }
 
-const KNOWN: ReadonlyArray<Known> = []
+const KNOWN: ReadonlyArray<Known> = [
+  {
+    law: "rebase",
+    bug: "`Visual` numbers a mark by its place in the whole drawing, so an edit that reorders the cards gives one " +
+      "card's numbers to another: a reflow pairs marks by their ids, so it draws a card twice, each a mix of two " +
+      "cards, and a per-id law cannot follow a card at all. Waiting on stable ids from `Visual` (m2-drag, M2)"
+  }
+]
 
 /** The laws that read a continuous state (a vary's, a between's), which a kanban's discrete drags never show. */
 const CONTINUOUS: ReadonlyArray<DragTesting.Law> = ["follow", "blend", "betweenExactAtVertices", "betweenFarField"]

@@ -36,6 +36,11 @@ export interface Kernel {
   readonly decideOnLanding: boolean
   /** A landed render shows at once instead of fading in by travel or time. */
   readonly popsIn: boolean
+  /**
+   * The shown discrete state's render shows whole once it lands, the start's scene till then (drag-semantics §5, the
+   * engine m2-drag built); a blend's members still fade in as admission pays.
+   */
+  readonly landsWhole: boolean
   /** What a drop lands on: the newest choice, the first one the drag showed, or the pointer's own place unchecked. */
   readonly drop: "latest" | "first" | "raw"
   /** A vary keeps the grabbed point under the pointer (not the knob's middle). */
@@ -93,6 +98,7 @@ export const correct: Kernel = {
   zonesOnScreen: false,
   decideOnLanding: false,
   popsIn: false,
+  landsWhole: false,
   drop: "latest",
   keepsGrip: true,
   weights: (q, anchors) => linear(q, anchors),
@@ -106,6 +112,12 @@ export const correct: Kernel = {
   rebaseJumps: false,
   dropsLateLandings: false
 }
+
+/**
+ * The engine as m2-drag built it (drag-semantics §5): spec 04's fade of a landed render (`admitPx`, "capped ≤ 1/3 fade
+ * per frame") kept for blends only. It differs from `correct` where `still` looks, and nowhere else a law looks.
+ */
+export const asBuilt: Kernel = { ...correct, landsWhole: true }
 
 /** Weights that fall off smoothly with distance over every anchor: never exact at one. */
 const softmax = (_q: number, _anchors: ReadonlyArray<number>, distances: ReadonlyArray<number>) => {

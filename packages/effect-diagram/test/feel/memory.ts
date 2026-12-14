@@ -301,7 +301,7 @@ export const land = (m: Mem, epoch: number, key: string, scene: Scene.Scene, ord
   st.scene = scene
   st.penalty = m.kind === "zones" && !m.kernel.decideOnLanding ? m.feel.admitPx : 0
   st.fade = m.kernel.popsIn ? 1 : 0
-  if (key === m.shown) m.display = { from: m.drawn, fade: m.kernel.popsIn ? 1 : 0 }
+  if (key === m.shown) m.display = { from: m.drawn, fade: m.kernel.popsIn || m.kernel.landsWhole ? 1 : 0 }
   if (m.kernel.decideOnLanding) decide(m, false)
 }
 

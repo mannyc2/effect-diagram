@@ -12,8 +12,8 @@ import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { driver } from "../feel/engine.ts"
-import { correct, variants } from "../feel/kernel.ts"
-import { cases, draw, target } from "../feel/slider.ts"
+import { asBuilt, correct, type Kernel, variants } from "../feel/kernel.ts"
+import { type Act, cases, draw, type Slider, Spec, target } from "../feel/slider.ts"
 
 describe("the feel laws on the correct slider engine", () => {
   for (const law of laws) {
@@ -83,6 +83,48 @@ describe("a law that compares a scene with what it shows reads settled previews 
     Effect.gen(function*() {
       const [result] = yield* feelWith(unsettledFirst(driver(correct)))(target, cases, { laws: ["still"] })
       expect(result?.message).toMatch(/^still fails on case \d, part knob:[a-e], zoom [\d.]+, seed 1: mark /)
+    }))
+})
+
+describe("the engine as m2-drag built it: a landed render shown whole (drag-semantics §5)", () => {
+  it.effect("every law holds there but still, having checked something", () =>
+    Effect.gen(function*() {
+      const results = yield* feelWith(driver(asBuilt))(target, cases, {
+        laws: Array.filter(laws, (l) => l !== "still")
+      })
+      for (const r of results) {
+        expect(r.message, r.law).toBeUndefined()
+        expect(r.checked, r.law).toBeGreaterThan(0)
+      }
+    }))
+  it.effect("still does not: spec 04 has a landed render fade in, so whole at rest is a jump", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(driver(asBuilt))(target, cases, { laws: ["still"] })
+      expect(result?.message).toMatch(/^still fails on case \d, part knob:[a-e], zoom [\d.]+, seed 1: mark \S+ jumped /)
+    }))
+})
+
+describe("the admission cap shows where a state has no guess (drag-semantics §10)", () => {
+  // The zones of `e` are known only from their renders. Shown whole once landed, as built, the uncapped engine differs
+  // from the capped one there only in how much of what a zone owes one frame pays.
+  const zonesOnly: Drag.Target<Slider, Act> = {
+    ...target,
+    specAt: (state, scene, part, grip) =>
+      part === "knob:e" ? target.specAt(state, scene, part, grip) : new Spec(undefined, state)
+  }
+  it.effect("flick rejects uncapped admission on the zones alone", () =>
+    Effect.gen(function*() {
+      const uncapped: Kernel = { ...asBuilt, admit: (travel) => travel }
+      const [result] = yield* feelWith(driver(uncapped))(zonesOnly, cases, { laws: ["flick"] })
+      expect(result?.message).toMatch(
+        /^flick fails on case \d, part knob:e, zoom [\d.]+, seed 1: a frame paid more than a third of admitPx: /
+      )
+    }))
+  it.effect("and holds there on the capped one, having checked something", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(driver(asBuilt))(zonesOnly, cases, { laws: ["flick"] })
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
     }))
 })
 

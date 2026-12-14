@@ -4,8 +4,8 @@
  * `layerFixed` sets another rate (exact, as `[30000, 1001]`). A frame's time is worked out from the rate's integers,
  * never by adding up frame lengths; a frame already past when the stream is read again is skipped, not drawn late.
  *
- * A clock on the browser's animation frames (`requestAnimationFrame`) is platform code, and packages hold none: it is
- * `effect/ui`'s to offer (phase 4), as a layer providing this same reference.
+ * A clock on the browser's animation frames (`requestAnimationFrame`) is platform code, which motion holds none of:
+ * `Layers.browser` provides one (kept with the board's views), as a layer providing this same reference.
  *
  * @since 1.0.0
  * @stability unstable

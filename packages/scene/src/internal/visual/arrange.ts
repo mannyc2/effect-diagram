@@ -6,7 +6,7 @@
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import { LayoutError } from "../../Solver.ts"
-import { extent, fit, type Laid, sides, type Slot, tight } from "./laid.ts"
+import { behind, extent, fit, type Laid, sameConstraints, sides, type Slot } from "./laid.ts"
 import type * as N from "./node.ts"
 import type { BoxAnchor, BoxConstraints } from "./visualTypes.ts"
 
@@ -255,7 +255,11 @@ const beside = (l: Laid, node: N.BesideNode): void => {
   free(l)
 }
 
-/** A backdrop sized to its host: laid out again at the host's size whenever that changes. */
+/**
+ * A backdrop behind its host: at least the host's size, more where it asks for more (a rectangle's own width or least
+ * height), laid out again whenever what it is given changes; the pair takes the larger of the two, the host at its top
+ * left.
+ */
 const backdrop = (l: Laid, relay: (node: N.Node, c: BoxConstraints) => Laid): void => {
   const host = mains(l)[0]
   const at = Array.findFirstIndex(l.children, (c) => c.role === "backdrop")
@@ -264,17 +268,22 @@ const backdrop = (l: Laid, relay: (node: N.Node, c: BoxConstraints) => Laid): vo
     host.x = 0
     host.y = 0
   }
+  let [bw, bh] = [w, h]
   if (at._tag === "Some") {
     const back = l.children[at.value]
-    if (back !== undefined && (back.width !== w || back.height !== h)) {
-      const again = relay(back.node, tight(w, h))
+    const within = behind(l.c, w, h)
+    if (back !== undefined && !sameConstraints(back.c, within)) {
+      const again = relay(back.node, within)
       again.role = "backdrop"
       again.owner = back.owner
+      again.c = within
       l.children[at.value] = again
     }
+    const now = l.children[at.value]
+    if (now !== undefined) [bw, bh] = [Number.max(w, now.width), Number.max(h, now.height)]
   }
-  l.width = w
-  l.height = h
+  l.width = bw
+  l.height = bh
 }
 
 /** A container placed again from its children's sizes. */

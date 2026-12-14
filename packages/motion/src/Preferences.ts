@@ -1,7 +1,8 @@
 /**
  * What the reader asked of motion, as it changes: whether they want less of it (`reducedMotion`). A page feeds it from
- * the platform's media query (`effect/ui`'s, phase 4); a test or a renderer sets it once (`layerStatic`). A `Player`
- * reads it on every frame, so a reader who asks for less mid-play gets the reduced form from the next frame.
+ * the platform's media query (`Layers.browser`, kept with the board's views); a test or a renderer sets it once
+ * (`layerStatic`). A `Player` reads it on every frame, so a reader who asks for less mid-play gets the reduced form from
+ * the next frame.
  *
  * @since 1.0.0
  * @stability unstable

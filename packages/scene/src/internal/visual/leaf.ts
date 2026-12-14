@@ -58,7 +58,7 @@ const leafOf = (node: N.Node, who: Named, width: number, height: number, leaf: L
 
 const role = (o: ShapePaintOptions, fallback: Scene.Role): Scene.Role => o.role ?? fallback
 
-/** A rectangle: its own size, else the smallest it is given (a backdrop is given its host's). */
+/** A rectangle: its own size, else the smallest it is given (a backdrop is given at least its host's). */
 export const rect = (node: N.RectNode, c: BoxConstraints, who: Named, look: Look.Look): Laid => {
   const o = node.options
   const [w, h] = fit(

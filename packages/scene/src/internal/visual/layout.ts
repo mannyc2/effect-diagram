@@ -13,7 +13,7 @@ import { polyline } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { arrange, claim, claimGrid, claimStack, claimZ, fail, mains, ownerLabel } from "./arrange.ts"
 import * as Cache from "./cache.ts"
-import { deflate, type Env, fit, type Laid, laid, loosen, qualified, sides, tight } from "./laid.ts"
+import { behind, deflate, type Env, fit, type Laid, laid, loosen, qualified, sides } from "./laid.ts"
 import * as Leaf from "./leaf.ts"
 import type * as N from "./node.ts"
 import { nodeOf } from "./node.ts"
@@ -112,7 +112,9 @@ const pad = (node: N.PadNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Lai
 const backdrop = (node: N.BackdropNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
   const host = lay(node.child, c, ctx)
   const [w, h] = fit(c, host.width, host.height)
-  const back = tagged(lay(node.backdrop, tight(w, h), ctx), "backdrop")
+  const within = behind(c, w, h)
+  const back = tagged(lay(node.backdrop, within, ctx), "backdrop")
+  back.c = within
   const out = container(node, who, [back, host], c)
   out.shape = { _tag: "Like", index: 0 }
   const owner = ownerLabel("backdrop", out)

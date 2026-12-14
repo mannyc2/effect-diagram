@@ -388,7 +388,11 @@ export const place: {
   <M extends Mode>(self: Visual<M>, at: Scene.Point | AnchorExpr): Visual<M> => change(self, { at })
 )
 
-/** Gives the visual an id: its mark's, or its group's when it holds others. */
+/**
+ * Gives the visual an id: its mark's, or its group's when it holds others. It is also the part (`Mark.part`) the marks
+ * it draws name, but where an id inside names theirs: what a press finds (`Scene.hit`) and a drag holds (spec 08 §2).
+ * A scene brought in (`fromScene`) keeps its marks' parts as they are.
+ */
 export const withId: {
   (id: string): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, id: string): Visual<M>
@@ -406,7 +410,11 @@ export const withPose: {
   <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M>
 } = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M> => change(self, { pose }))
 
-/** Draws a backdrop behind the visual at its size; anchors and connectors trace the backdrop's outline. */
+/**
+ * Draws a backdrop behind the visual, at the visual's size, or larger where the backdrop asks (a rectangle's own
+ * `width`, `height`, `minWidth` or `minHeight`): the two then take the backdrop's size, the visual at its top left.
+ * Anchors and connectors trace the backdrop's outline.
+ */
 export const withBackdrop: {
   (backdrop: Visual<"sync">): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, backdrop: Visual<"sync">): Visual<M>

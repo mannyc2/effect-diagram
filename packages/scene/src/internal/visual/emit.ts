@@ -1,7 +1,9 @@
 /**
  * Stage 2: a prepared visual drawn as a scene, with live poses, opacities and paints by id and the camera. Every
  * container with an id, a pose or an opacity is a scene group; a leaf is its marks. A posed node's map is kept on the
- * way down, so connectors and callouts find their ends where their nodes are drawn and rubber-band their routes.
+ * way down, so connectors and callouts find their ends where their nodes are drawn and rubber-band their routes. A
+ * mark draws the part of the nearest id given (`withId`: its own leaf's, else the container's it sits in), which is
+ * what a press finds and a drag holds; a scene brought in (`fromScene`) keeps its marks' parts as they are.
  */
 import * as Array from "effect/Array"
 import type * as Look from "../look/lookTypes.ts"
@@ -133,11 +135,13 @@ const leafOut = (
   group: string | undefined,
   pose: Scene.Pose | undefined,
   opacity: number | undefined,
-  out: Out
+  out: Out,
+  part: string | undefined
 ) => {
   const paint = lookup(o.paints, l)
   const bulk = l.leaf._tag === "Marks"
-  for (const m of leafMarks(l, l.leaf, box, out.look)) {
+  for (const drawnMark of leafMarks(l, l.leaf, box, out.look)) {
+    const m = part === undefined || bulk || drawnMark.part !== undefined ? drawnMark : { ...drawnMark, part }
     const painted = paint === undefined ? m.paint : { ...m.paint, ...paint }
     const drawn = withOpacity(painted, bulk ? undefined : opacity)
     // A mark nothing here changes (no group to join, no pose, its own paint) goes out as it is, uncopied.
@@ -189,9 +193,11 @@ const visit = (
   group: string | undefined,
   matrix: Scene.Matrix | undefined,
   o: EvaluateOptions,
-  out: Out
+  out: Out,
+  part?: string
 ): void => {
   const box = { x, y, width: l.width, height: l.height }
+  const named = l.node.id === undefined ? part : l.ownId
   out.live.boxes.set(l, box)
   if (l.link !== undefined) {
     out.links.push({ l, group, frame: matrix })
@@ -209,8 +215,10 @@ const visit = (
     }
   }
   const inner = grouped ? l.id : group
-  if (l.leaf._tag !== "None") leafOut(l, o, box, inner, grouped ? undefined : pose, grouped ? undefined : opacity, out)
-  for (const c of l.children) visit(c, x + c.x, y + c.y, inner, own, o, out)
+  if (l.leaf._tag !== "None") {
+    leafOut(l, o, box, inner, grouped ? undefined : pose, grouped ? undefined : opacity, out, named)
+  }
+  for (const c of l.children) visit(c, x + c.x, y + c.y, inner, own, o, out, named)
 }
 
 /** A subtree drawn with its top-left at a point, for a link's label or a callout's content, in the link's frame. */

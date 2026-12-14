@@ -187,6 +187,21 @@ export const fit = (c: BoxConstraints, width: number, height: number): readonly 
   Number.clamp(height, { minimum: c.minH, maximum: Number.max(c.minH, c.maxH) })
 ]
 
+/**
+ * What a backdrop is laid out in behind a host `width` × `height`: at least the host's size, and as much more as the
+ * backdrop asks for (a rectangle's own width or least height), within what its pair was given.
+ */
+export const behind = (c: BoxConstraints, width: number, height: number): BoxConstraints => ({
+  minW: width,
+  maxW: Number.max(width, c.maxW),
+  minH: height,
+  maxH: Number.max(height, c.maxH)
+})
+
+/** Whether two sets of constraints are the same. */
+export const sameConstraints = (a: BoxConstraints, b: BoxConstraints): boolean =>
+  a.minW === b.minW && a.maxW === b.maxW && a.minH === b.minH && a.maxH === b.maxH
+
 /** Padding as four sides. */
 export const sides = (
   p: Padding

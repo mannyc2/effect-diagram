@@ -1,5 +1,7 @@
 LICENSE
 README.md
+dist/A11y.d.ts
+dist/A11y.js
 dist/AgUi.d.ts
 dist/AgUi.js
 dist/Agent.d.ts
@@ -112,6 +114,8 @@ dist/Text.d.ts
 dist/Text.js
 dist/Time.d.ts
 dist/Time.js
+dist/ToolState.d.ts
+dist/ToolState.js
 dist/Track.d.ts
 dist/Track.js
 dist/Transition.d.ts

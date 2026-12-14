@@ -1,0 +1,319 @@
+/**
+ * The stage (contract C4, specs/04 §3.3) driven by m2-drag's slider: a press on the knob holds it and starts its drag,
+ * the moves show the drag's previews, a release lands `apply`'s result, a cancel or Escape puts the drawing back
+ * exactly, a second pointer never touches the first one's drag, the pointer sets `Hover` and `Idle`, inputs are handled
+ * in order with `input` answered once handled, `setState` mid-drag rebases the drag, the keys walk, pick up, move and
+ * drop, `frames` shows the previews, and closing the scope mid-drag leaves no fiber. Every expected value is worked by
+ * hand from the slider's places (the knob at (value, 50)) and the default feel (8 px of stickiness); every check is also
+ * run on a planted mutant, which it must reject. Live clock: each wait for a preview is bounded (2 s).
+ */
+import { describe, expect, it } from "@effect/vitest"
+import type * as Scene from "effect-diagram/Scene"
+import * as Stage from "effect-diagram/Stage"
+import * as ToolState from "effect-diagram/ToolState"
+import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import * as FiberDiagnostics from "effect/FiberDiagnostics"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import { sceneAt, stops } from "../drag/slider.ts"
+import { answered, cancel, down, key, move, rejects, rewriting, showing, stageOf, up, valuesOf } from "./kit.ts"
+
+/** The fibers a supervised region left alive, past the one asking. */
+const leftAlive = (diagnostics: FiberDiagnostics.FiberDiagnostics) =>
+  Effect.gen(function*() {
+    yield* FiberDiagnostics.settle(diagnostics)
+    const self = yield* Effect.fiberId
+    return Array.filter(FiberDiagnostics.snapshotUnsafe(diagnostics), (entry) => entry.fiber.id !== self)
+  })
+
+const valueOf = <A>(stage: Stage.Stage<{ readonly value: number }, A>) =>
+  Effect.map(SubscriptionRef.get(stage.state), (s) => s.value)
+
+describe("Stage: a drag", () => {
+  /** Pressed on the knob at 50, moved to 140 (150's stop 10 px off, the start's 90), released: 150 lands. */
+  const pressMoveRelease = (stage: Stage.Stage<{ readonly value: number }>) =>
+    Effect.gen(function*() {
+      yield* stage.input(down(50, 0))
+      const held = yield* SubscriptionRef.get(stage.interaction)
+      expect(held._tag === "Dragging" && held.part).toBe("knob")
+      yield* stage.input(move(140, 1))
+      expect(valuesOf(yield* answered(stage, 1))).toEqual({ choice: 150, shown: 150 })
+      expect(yield* SubscriptionRef.get(stage.scene)).toEqual(sceneAt(150))
+      yield* stage.input(up(140, 2))
+      expect(yield* valueOf(stage)).toBe(150)
+      expect(yield* SubscriptionRef.get(stage.scene)).toEqual(sceneAt(150))
+      expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Idle" })
+    })
+
+  it.live("press, move and release land apply's result", () =>
+    Effect.gen(function*() {
+      yield* pressMoveRelease(yield* stageOf())
+      // Mutant: the release never reaches the stage.
+      const stage = yield* stageOf()
+      yield* rejects(pressMoveRelease(rewriting(stage, (i) => (i._tag === "Up" ? [] : [i]))))
+    }))
+
+  /** Pressed at 50, shown 150, then ended by `end`: the state stays 50 and the drawing on screen is the first one. */
+  const restores = (stage: Stage.Stage<{ readonly value: number }>, end: Stage.Input) =>
+    Effect.gen(function*() {
+      const first = yield* SubscriptionRef.get(stage.scene)
+      yield* stage.input(down(50, 0))
+      yield* stage.input(move(140, 1))
+      yield* answered(stage, 1)
+      yield* stage.input(end)
+      expect(yield* valueOf(stage)).toBe(50)
+      expect(yield* SubscriptionRef.get(stage.scene)).toBe(first)
+      expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Idle" })
+    })
+
+  it.live("a cancel and Escape each put the start back exactly", () =>
+    Effect.gen(function*() {
+      yield* restores(yield* stageOf(), cancel(140, 2))
+      yield* restores(yield* stageOf(), key("Escape"))
+      // Mutant: a cancel drops the drag where it is.
+      const stage = yield* stageOf()
+      yield* rejects(restores(rewriting(stage, (i) => (i._tag === "Cancel" ? [up(140, 2)] : [i])), cancel(140, 2)))
+    }))
+
+  /** Pointer 2 moves to 250 and lets go mid-drag; pointer 1 then moves to 140 and releases: 150 lands. */
+  const secondPointer = (stage: Stage.Stage<{ readonly value: number }>) =>
+    Effect.gen(function*() {
+      yield* stage.input(down(50, 0, 1))
+      yield* stage.input(down(250, 0, 2))
+      yield* stage.input(move(250, 1, 2))
+      yield* stage.input(up(250, 2, 2))
+      expect(yield* valueOf(stage)).toBe(50)
+      expect((yield* SubscriptionRef.get(stage.interaction))._tag).toBe("Dragging")
+      yield* stage.input(move(140, 3, 1))
+      yield* stage.input(up(140, 4, 1))
+      expect(yield* valueOf(stage)).toBe(150)
+    })
+
+  it.live("a second pointer's events never move the first one's drag", () =>
+    Effect.gen(function*() {
+      yield* secondPointer(yield* stageOf())
+      // Mutant: every pointer's events are taken as pointer 1's.
+      const stage = yield* stageOf()
+      yield* rejects(
+        secondPointer(
+          rewriting(
+            stage,
+            (i) => (i._tag === "Key" || i._tag === "Wheel" || i._tag === "Pinch" ? [i] : [{ ...i, pointer: 1 }])
+          )
+        )
+      )
+    }))
+
+  /** Over the knob (45 to 55 across): Hover; off it: Idle; a cancelled pointer: Idle. */
+  const hovers = (stage: Stage.Stage<{ readonly value: number }>) =>
+    Effect.gen(function*() {
+      yield* stage.input(move(52, 0, 1, 48))
+      expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Hover", part: "knob" })
+      yield* stage.input(move(200, 1))
+      expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Idle" })
+      yield* stage.input(move(50, 2))
+      yield* stage.input(cancel(50, 3))
+      expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Idle" })
+    })
+
+  it.live("hover and idle follow the pointer", () =>
+    Effect.gen(function*() {
+      yield* hovers(yield* stageOf())
+      // Mutant: the pointer's moves are lost while nothing is held.
+      const stage = yield* stageOf()
+      yield* rejects(hovers(rewriting(stage, (i) => (i._tag === "Move" ? [] : [i]))))
+    }))
+
+  /** Down, a move to 140 and Up, each offered without waiting, in that order: once the last is answered, 150 is in. */
+  const inOrder = (stage: Stage.Stage<{ readonly value: number }>) =>
+    Effect.gen(function*() {
+      const fibers = yield* Effect.forEach(
+        [down(50, 0), move(140, 1), up(140, 2)],
+        (i) => Effect.forkChild(stage.input(i), { startImmediately: true }),
+        { concurrency: 1 }
+      )
+      const last = fibers[2]
+      if (last !== undefined) yield* Fiber.join(last)
+      expect(yield* valueOf(stage)).toBe(150)
+    })
+
+  it.live("inputs are handled in order, and input completes once handled", () =>
+    Effect.gen(function*() {
+      yield* inOrder(yield* stageOf())
+      // Mutant: `input` answers before the stage has handled it.
+      const stage = yield* stageOf()
+      yield* rejects(inOrder({ ...stage, input: (i) => Effect.asVoid(Effect.forkChild(stage.input(i))) }))
+    }))
+
+  /**
+   * The drag's stops follow the state (a stop 100 below it, itself, 100 above). Pressed at 50, then the state set to
+   * 60: the drag goes on from 60 in epoch 1, its choices listed again at the pointer, where the new start (10 px off)
+   * is nearest, so the held knob is drawn at 60; moved to 150 it shows 160 (from 50 it would show 150), and the
+   * release lands 160.
+   */
+  const rebases = (stage: Stage.Stage<{ readonly value: number }>) =>
+    Effect.gen(function*() {
+      yield* stage.input(down(50, 0))
+      yield* stage.setState({ value: 60 })
+      const rebased = yield* answered(stage, 0, 1)
+      expect([valuesOf(rebased), rebased.scene]).toEqual([{ choice: undefined, shown: undefined }, sceneAt(60)])
+      yield* stage.input(move(150, 1))
+      expect(valuesOf(yield* answered(stage, 1, 1))).toEqual({ choice: 160, shown: 160 })
+      yield* stage.input(up(150, 2))
+      expect(yield* valueOf(stage)).toBe(160)
+    })
+
+  it.live("setState mid-drag rebases the drag, and the held knob follows the new state", () =>
+    Effect.gen(function*() {
+      const spec = (s: { readonly value: number }) => stops([s.value - 100, s.value, s.value + 100])
+      yield* rebases(yield* stageOf({ spec }))
+      // Mutant: a new state cancels the drag in hand (as p4-board's surface did).
+      const stage = yield* stageOf({ spec })
+      yield* rejects(
+        rebases({ ...stage, setState: (s) => Effect.andThen(stage.input(key("Escape")), stage.setState(s)) })
+      )
+    }))
+
+  /** Tab to the knob, Space picks it up, ArrowRight to the next stop (150), Enter drops it there. */
+  const keys = (stage: Stage.Stage<{ readonly value: number }>) =>
+    Effect.gen(function*() {
+      yield* stage.input(key("Tab"))
+      expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Hover", part: "knob" })
+      yield* stage.input(key("Space"))
+      yield* stage.input(key("ArrowRight"))
+      expect(valuesOf(yield* answered(stage, 1))).toEqual({ choice: 150, shown: 150 })
+      yield* stage.input(key("Enter"))
+      expect(yield* valueOf(stage)).toBe(150)
+    })
+
+  it.live("the keys walk to a part, pick it up, move it to its next target and drop it", () =>
+    Effect.gen(function*() {
+      yield* keys(yield* stageOf())
+      // Mutant: the arrows are lost.
+      const stage = yield* stageOf()
+      yield* rejects(keys(rewriting(stage, (i) => (i._tag === "Key" && i.key === "ArrowRight" ? [] : [i]))))
+    }))
+
+  /** Frames while the knob goes 50 → 150 → 250 and drops: 150's drawing comes before 250's, which is the last. */
+  const frames = (stage: Stage.Stage<{ readonly value: number }>) =>
+    Effect.gen(function*() {
+      const seen: Array<Scene.Scene> = []
+      const reading = yield* Effect.forkChild(Stream.runForEach(stage.frames, (s) => Effect.sync(() => seen.push(s))), {
+        startImmediately: true
+      })
+      yield* stage.input(down(50, 0))
+      yield* stage.input(move(140, 1))
+      yield* answered(stage, 1)
+      yield* stage.input(move(240, 2))
+      yield* answered(stage, 2)
+      yield* stage.input(up(240, 3))
+      yield* Fiber.interrupt(reading)
+      // Each frame by where it draws the knob's left edge: 145 for 150's drawing, 245 for 250's.
+      const knobs = Array.map(seen, (s) => (s.marks[0]?._tag === "Rect" ? s.marks[0].x : undefined))
+      expect(Array.dedupeAdjacent(Array.filter(knobs, (x) => x === 145 || x === 245))).toEqual([145, 245])
+      expect(seen.at(-1)).toEqual(sceneAt(250))
+    })
+
+  it.live("frames shows the previews' scenes, then the dropped state's", () =>
+    Effect.gen(function*() {
+      yield* frames(yield* stageOf())
+      // Mutant: nothing reaches `frames`.
+      const stage = yield* stageOf()
+      yield* rejects(frames({ ...stage, frames: Stream.empty }))
+    }))
+
+  /** A stage made and dragged in a scope closed mid-drag: no fiber of it runs on. */
+  const leaves = (made: Effect.Effect<Stage.Stage<{ readonly value: number }>, never, Scope.Scope>) =>
+    Effect.gen(function*() {
+      const diagnostics = FiberDiagnostics.makeUnsafe()
+      yield* Effect.scoped(Effect.gen(function*() {
+        const stage = yield* made
+        yield* stage.input(down(50, 0))
+        yield* stage.input(move(140, 1))
+        yield* answered(stage, 1)
+      })).pipe(Effect.withSupervisor(diagnostics))
+      expect(yield* leftAlive(diagnostics)).toEqual([])
+    })
+
+  it.live("closing the scope mid-drag leaves no fiber running", () =>
+    Effect.gen(function*() {
+      yield* leaves(stageOf())
+      // Mutant: a stage that forks a fiber of its own past its scope.
+      yield* rejects(leaves(Effect.tap(stageOf(), () => Effect.forkDetach(Effect.never))))
+    }))
+})
+
+describe("Stage: tools", () => {
+  /** A chart that counts what it hears, so a test sees each input reach it, in order. */
+  const heard: Array<string> = []
+  const listener: ToolState.ToolState<number> = {
+    id: "listener",
+    on: (input, n) => {
+      heard.push(input._tag === "Key" ? input.key : input._tag)
+      return ToolState.stay(n + 1)
+    }
+  }
+
+  /** Down, a move to 140, Up and Tab: the tool hears each once, in order, and the stage handles them as without it. */
+  const besides = (made: (tools: ReadonlyArray<Stage.Tool>) => ReturnType<typeof stageOf>) =>
+    Effect.gen(function*() {
+      heard.length = 0
+      let starts = 0
+      const tool = ToolState.tool(listener, 0)
+      const counted: Stage.Tool = { id: tool.id, start: () => (starts++, tool.start()) }
+      const stage = yield* made([counted])
+      for (const i of [down(50, 0), move(140, 1), up(140, 2), key("Tab")]) yield* stage.input(i)
+      expect([starts, heard]).toEqual([1, ["Down", "Move", "Up", "Tab"]])
+      expect(yield* valueOf(stage)).toBe(150)
+      expect(yield* showing(stage, (i) => i._tag === "Hover")).toEqual({ _tag: "Hover", part: "knob" })
+    })
+
+  it.live("each tool is started once and stepped with every input, in order, beside the stage's own handling", () =>
+    Effect.gen(function*() {
+      yield* besides((tools) => stageOf({ tools }))
+      // Mutant: the tools are left unwired.
+      yield* rejects(besides(() => stageOf({ tools: [] })))
+    }))
+
+  /** What a page's tool throws when it breaks: the very value its caller must see. */
+  const broken = new Error("the tool broke")
+
+  /** A tool that breaks on Home and lets every other input by. */
+  const brittle = ToolState.tool<number>({
+    id: "brittle",
+    on: (input, n) => {
+      if (input._tag === "Key" && input.key === "Home") throw broken
+      return ToolState.stay(n)
+    }
+  }, 0)
+
+  /**
+   * Home, on which the tool breaks, then the knob pressed at 50, moved to 140 and released: Home's caller sees the
+   * tool's defect and the stage leaves Home unhandled (still Idle, where Home would walk to the knob), and the drag
+   * after it lands 150. Each input is waited for 2 s at most, so a stage that stops answering fails, not hangs.
+   */
+  const outlives = (stage: Stage.Stage<{ readonly value: number }>) =>
+    Effect.gen(function*() {
+      const home = yield* Effect.exit(Effect.timeout(stage.input(key("Home")), "2 seconds"))
+      expect(Exit.isFailure(home) ? Cause.squash(home.cause) : undefined).toBe(broken)
+      expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Idle" })
+      for (const i of [down(50, 0), move(140, 1), up(140, 2)]) yield* Effect.timeout(stage.input(i), "2 seconds")
+      expect(yield* valueOf(stage)).toBe(150)
+    })
+
+  it.live("a tool that throws fails that input alone: its caller sees the defect, and the stage goes on", () =>
+    Effect.gen(function*() {
+      yield* outlives(yield* stageOf({ tools: [brittle] }))
+      // Mutants: the defect swallowed on its way to the caller, and a stage deaf to presses after it.
+      const swallowing = yield* stageOf({ tools: [brittle] })
+      yield* rejects(
+        outlives({ ...swallowing, input: (i) => Effect.catchDefect(swallowing.input(i), () => Effect.void) })
+      )
+      yield* rejects(outlives(rewriting(yield* stageOf({ tools: [brittle] }), (i) => (i._tag === "Down" ? [] : [i]))))
+    }))
+})

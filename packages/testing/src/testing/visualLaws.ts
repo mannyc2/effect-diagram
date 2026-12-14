@@ -160,14 +160,54 @@ const OrderSchema = /*#__PURE__*/ Schema.Struct({
     /*#__PURE__*/ int(0, 255),
     /*#__PURE__*/ int(0, 255)
   ]),
-  spacing: /*#__PURE__*/ int(0, 40)
+  spacing: /*#__PURE__*/ int(0, 40),
+  /**
+   * Each box in a canvas of its own, the pairs in two columns that centre them: each relation then reaches across
+   * subtrees, and moving a box resizes its canvas, which its column centres again.
+   */
+  nested: Schema.Boolean
 })
 type OrderCase = typeof OrderSchema.Type
 
 const GUIDE_ORDER: OrderCase = {
   boxes: [{ w: 40, h: 20 }, { w: 30, h: 50 }, { w: 20, h: 20 }, { w: 50, h: 30 }],
   keys: [3, 2, 1, 0],
-  spacing: 12
+  spacing: 12,
+  nested: false
+}
+
+const GUIDE_NESTED: OrderCase = {
+  boxes: [{ w: 40, h: 20 }, { w: 30, h: 50 }, { w: 20, h: 20 }, { w: 50, h: 30 }],
+  keys: [3, 2, 1, 0],
+  spacing: 12,
+  nested: true
+}
+
+/** The four boxes free in one canvas, or each in a canvas of its own in two centred columns, side by side. */
+const ordered = (c: OrderCase, refs: ReadonlyArray<Visual.Ref>): Visual.Visual<"sync"> => {
+  const kids = nodes(c.boxes, refs)
+  if (!c.nested) return Visual.canvas(kids)
+  const lone = (i: number) => Visual.canvas(Option.toArray(Array.get(kids, i)))
+  return Visual.row([
+    Visual.column([lone(0), lone(1)], { gap: 8, align: "center" }),
+    Visual.column([lone(2), lone(3)], { gap: 8, align: "center" })
+  ], { gap: 16 })
+}
+
+/** Why the relations do not hold where they were drawn, if they do not: each by its own definition, to 1e-4 px. */
+const unheld = (p: Visual.PreparedVisual, c: OrderCase): Option.Option<string> => {
+  const box = (i: number) => Option.getOrElse(p.boxOf(`n${i}`), () => ({ x: NaN, y: NaN, width: NaN, height: NaN }))
+  const [b0, b1, b2, b3] = [box(0), box(1), box(2), box(3)]
+  const held: ReadonlyArray<readonly [string, number, number]> = [
+    ["r0: n1's top at n0's", b1.y, b0.y],
+    ["r1: n1's left the spacing after n0's right", b1.x, b0.x + b0.width + c.spacing],
+    ["r2: n3's left at n2's", b3.x, b2.x],
+    ["r3: n3's top the spacing below n2's bottom", b3.y, b2.y + b2.height + c.spacing]
+  ]
+  return Option.map(
+    Array.findFirst(held, ([, got, want]) => !(Math.abs(got - want) <= 1e-4)),
+    ([what, got, want]) => `${what}: ${got}, not ${want}`
+  )
 }
 
 /** A shuffle: by the drawn key, then by place. */
@@ -176,26 +216,41 @@ const byKey: Order.Order<readonly [number, number]> = /*#__PURE__*/ Order.mapInp
   ([key, at]: readonly [number, number]) => key * 256 + at
 )
 
-/** Independent relations, declared in any order: an `Equal` scene. */
+/**
+ * Independent relations, declared in any order: an `Equal` scene, in which each relation holds. Over boxes free in a
+ * canvas and boxes each in a canvas of its own in centred columns, which the relations reach across.
+ */
 export const prepareDeterminism = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  check("prepareDeterminism", Arbitrary.schema(OrderSchema), [GUIDE_ORDER], (c) =>
-    Effect.gen(function*() {
-      const refs = refsOf(c.boxes)
-      const [n0, n1, n2, n3] = [refs[0], refs[1], refs[2], refs[3]]
-      if (n0 === undefined || n1 === undefined || n2 === undefined || n3 === undefined) return
-      const relations = [
-        Visual.align("top", [n0, n1], { id: "r0" }),
-        Visual.distribute("horizontal", [n0, n1], { spacing: c.spacing, id: "r1" }),
-        Visual.align("left", [n2, n3], { id: "r2" }),
-        Visual.distribute("vertical", [n2, n3], { spacing: c.spacing, id: "r3" })
-      ]
-      const order = Array.sort(Array.map(c.keys, (k, i) => [k, i] as const), byKey)
-      const shuffled = Array.flatMap(order, ([, i]) => Option.toArray(Array.get(relations, i)))
-      const draw = (rs: ReadonlyArray<Visual.Relation>) =>
-        prepared(Visual.canvas(nodes(c.boxes, refs)).pipe(Visual.withRelations(rs)), c, options)
-      const [a, b] = [yield* draw(relations), yield* draw(shuffled)]
-      if (!Equal.equals(a.scene, b.scene)) return yield* broken(c, "the relations in another order drew another scene")
-    }), options)
+  check(
+    "prepareDeterminism",
+    Arbitrary.schema(OrderSchema),
+    [GUIDE_ORDER, GUIDE_NESTED],
+    (c) =>
+      Effect.gen(function*() {
+        const refs = refsOf(c.boxes)
+        const [n0, n1, n2, n3] = [refs[0], refs[1], refs[2], refs[3]]
+        if (n0 === undefined || n1 === undefined || n2 === undefined || n3 === undefined) return
+        const relations = [
+          Visual.align("top", [n0, n1], { id: "r0" }),
+          Visual.distribute("horizontal", [n0, n1], { spacing: c.spacing, id: "r1" }),
+          Visual.align("left", [n2, n3], { id: "r2" }),
+          Visual.distribute("vertical", [n2, n3], { spacing: c.spacing, id: "r3" })
+        ]
+        const order = Array.sort(Array.map(c.keys, (k, i) => [k, i] as const), byKey)
+        const shuffled = Array.flatMap(order, ([, i]) => Option.toArray(Array.get(relations, i)))
+        const draw = (rs: ReadonlyArray<Visual.Relation>) =>
+          prepared(ordered(c, refs).pipe(Visual.withRelations(rs)), c, options)
+        const [a, b] = [yield* draw(relations), yield* draw(shuffled)]
+        if (!Equal.equals(a.scene, b.scene)) {
+          return yield* broken(c, "the relations in another order drew another scene")
+        }
+        const why = unheld(a, c)
+        if (Option.isSome(why)) {
+          return yield* broken(c, why.value)
+        }
+      }),
+    options
+  )
 
 /**
  * `localize(qualify(v, p))`: no name inside resolves outside, short or qualified, for a relation or `boxOf`; and the

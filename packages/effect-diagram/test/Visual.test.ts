@@ -134,6 +134,27 @@ describe("Visual", () => {
     expect(mark(scene, "c")).toMatchObject({ x: 71, y: 20 })
   })
 
+  it("settles an align across subtrees in a centred column, which centres again what the align moves", () => {
+    const c = Visual.ref("c")
+    const d = Visual.ref("d")
+    const v = Visual.column([
+      Visual.canvas([Visual.rect({ width: 30, height: 10 }).pipe(Visual.bind(c))]),
+      Visual.canvas([
+        Visual.rect({ width: 20, height: 10 }),
+        Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(d))
+      ])
+    ], { align: "center" }).pipe(Visual.withRelations([Visual.align("left", [d, c])]))
+    // By hand: c moves to x in its canvas, which is then x + 30 wide and the widest, so the column is x + 30 wide and
+    // centres the other canvas (20 wide) at (x + 10) / 2, where d's left is. c's left is x: x = (x + 10) / 2, x = 10.
+    const scene = sync(v)
+    expect(scene.width).toBeCloseTo(40, 6)
+    expect(mark(scene, "c")).toMatchObject({ y: 0, width: 30, height: 10 })
+    expect(mark(scene, "d")).toMatchObject({ y: 10, width: 10, height: 10 })
+    const [mc, md] = [mark(scene, "c"), mark(scene, "d")]
+    expect(mc._tag === "Rect" ? mc.x : NaN).toBeCloseTo(10, 6)
+    expect(md._tag === "Rect" ? md.x : NaN).toBeCloseTo(10, 6)
+  })
+
   it("fails with Overconstrained naming both owners", () => {
     const a = Visual.ref("a")
     const b = Visual.ref("b")

@@ -297,7 +297,7 @@ export const startKanbanStage = (initial: KanbanState) =>
 
 _Proves Layer 4–5 interactive editing: `Diagram.dragTarget` bridges `Diagram` to `Drag` cleanly from `@effect-diagram/core`,
 STM `Board` commits with optimistic CAS + `batch`/history marks (`oneDragOneUndo`), reactive `Binding`s hold invariants,
-and `BoardView` consumes `Board.atoms` + `BoardPlugin[]` with zero `WeakMap` backdoors._
+and `BoardView` reads the board's public `viewAdapter` + `BoardPlugin[]` with zero `WeakMap` backdoors._
 
 ```ts
 import * as Board from "effect-diagram/Board"
@@ -340,7 +340,7 @@ export const makeInteractiveBoard = (initial: Flowchart.Model_) =>
       )
     )
 
-    // Tree-shakeable effect/ui view strictly over public `board.viewAdapter` & `Board.atoms`
+    // Tree-shakeable effect/ui view strictly over the public `board.viewAdapter`
     const view = BoardView.make(board, {
       plugins: [BoardView.plugins.minimap(), BoardView.plugins.snapGuides(), BoardView.plugins.zoomHud()]
     })

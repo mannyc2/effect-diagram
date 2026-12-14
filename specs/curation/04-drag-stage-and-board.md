@@ -33,7 +33,7 @@ package cycle (`PAT-19`):
     bounded `TxPubSub` (with `accept` and Stage-1 `Visual.prepare` strictly outside transactions), `dual` `Board.batch`/
     history marks (`S5`), `Binding<M>`, formal non-conflict drag rebase, HLC `Board.Persistence`, `A11y.Announcer`, and
     public `board.viewAdapter` (deleting `board.ts:64-66,113` `WeakMap`s!).
-  - **`ui`** binds `Board`/`Stage` to `effect/ui` + `effect/reactivity` (`UiAtom`, `Feature`, `MediaQueries.listen` →
+  - **`ui`** binds `Board`/`Stage` to `effect/ui` + `effect/reactivity` (`UiAtom`, `MediaQueries.listen` →
     `Motion.Preferences`, `AnimationFrames.listen` → `FrameClock.layerUi`, open `BoardPlugin[]`).
 - **Layer 5 — `effect-diagram/Layers`:**
   - Transparent one-line bundle presets (`Layers.headless`, `Layers.render`, `Layers.browser`, `Layers.test`) so Tier-1

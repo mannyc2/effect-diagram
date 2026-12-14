@@ -37,7 +37,7 @@ Layer 4: @effect-diagram/board
   ├─ Interaction & ToolState        Declarative interactions + hierarchical `ToolState` statecharts (tldraw/Zag)
   ├─ Stage                          Generic interactive runtime (Visual/Scene + Scene.Camera + Motion.Player + Drag + ToolState)
   ├─ Board<M>                       Diagram-specialized Stage: STM document commit (TxRef CAS + bounded TxPubSub), `update`/`modify`, `batch`/history marks, `Binding<M>`, formal rebase, HLC `Persistence`, `A11y.Announcer`, public `ViewAdapter`
-  └─ ui/BoardView                   `effect/ui` + `effect/reactivity` (`UiAtom`, `Feature`, `MediaQueries.listen`, `AnimationFrames.listen`, `BoardPlugin[]`)
+  └─ BoardView                      `effect/ui` + `effect/reactivity` (`UiAtom`, `MediaQueries.listen`, `AnimationFrames.listen`, `BoardPlugin[]`)
 ```
 
 ## 3. Normative Public API
@@ -280,11 +280,11 @@ export class Announcer extends /*#__PURE__*/ Context.Service<Announcer, {
 - **The board's drags (C4):** `Board.Options.target` is a `Diagram.DragTarget<M>` over core's `Diagram.Choice` (the board reads each drop's `patch`); it replaces `Options.drag`, a page's own drags being `Diagram.dragTarget(type, { drag })`.
 - **Typed Updates & Unified Camera:** `board.update(f)`, `board.modify(optic, f)`, `board.edit(patch)`, `board.camera` (`CameraOptions`: `zoomSteps`, `minZoom`, `maxZoom`, `wheelBehavior`, anchored zoom), `Stage` (generic Visual/Timeline runtime without `Diagram`), `ScopedRef` for active `Drag.Session`, `FiberMap`/`FiberSet` for keyed interactions, public `board.viewAdapter` (zero `WeakMap<object, Viewed>`!).
 - **First-Class `effect/ui` & `effect/reactivity` (`@effect-diagram/board/BoardView`, P1-10):** `BoardView.make(board, { plugins })` answers a function of the parent's `h`; plugins are generic in `M` (`plugins.minimap<M>()`).
-  - `Board.atoms` / `Stage.atoms` / `Player.atoms` via `AtomRef` + `effect/ui/UiAtom` (kills `seen: number` counter hack).
+  - The board reaches its view through one `effect/ui/UiAtom` family over its public `ViewAdapter`, read again at each of the adapter's `changes` (in place of v1's `seen: number` counter). There are no `Board.atoms`, `Stage.atoms` or `Player.atoms`: contract C4 has none, and a page reads the board's `SubscriptionRef`s. _M2: `packages/board/src/ui/board/seen.ts`._
   - `HtmlSubscription.MediaQueries.listen` feeds `Motion.Preferences.reducedMotion` (`SubscriptionRef<boolean>`) — never mutating a `Context.Reference` (`onMediaQuery` used strictly inside `effect/ui` programs). _Met in M2 by `Preferences.layerUi` (`packages/board/src/ui/preferences.ts`) over a source of `MediaQueries`' shape: the window's `matchMedia` in `Layers.browser` (`ui/browser.ts`), `TestMediaQueries` in a test; effect/ui itself is not loaded there._
   - `HtmlSubscription.AnimationFrames.listen` feeds `FrameClock.layerUi`; `Query.Visibility` auto-pauses hidden tabs. _Met in M2 by `FrameClock.layerUi` (`packages/board/src/ui/frameClock.ts`) over a source of `AnimationFrames`' shape: the window's `requestAnimationFrame` in `Layers.browser`, `TestAnimationFrames` in a test. The view's own frames (the `build` plugin's) stop while `HtmlSubscription.onVisibility`, over `Query.Visibility`, says the tab is hidden (`packages/effect-diagram/test/ui/BoardView.test.ts`)._
   - Hot-reloadable settings (live theme / preferences) are read from `SubscriptionRef` services, NEVER pinned via `Context.pick`.
-  - Layer-swappable UI features (`effect/ui/Feature`) + open tree-shakeable `BoardPlugin[]` + `effect/ui/MessageLog` UI tests.
+  - Open tree-shakeable `BoardPlugin[]`, swapped as values rather than as `effect/ui/Feature`s, + `effect/ui/MessageLog` UI tests. Why not `Feature` (M2): C4's `make` needs no services, while a `Feature`'s `render` puts its service in the view's requirements; and a `Feature` has one implementation per `Context`, where a plugin is a value per board.
 
 ## 4. Executable Laws (`DragFeelLaws` & `InteractionLaws`)
 
@@ -323,5 +323,5 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
 - [ ] Polymorphic `Drag` with screen-px `Drag.Feel`, required `PointerSample` + least-squares velocity, hull+Delaunay `between`, `whenFar({ gapIn, gapOut })`, `closest({ lockPast })`, swappable `VarySolver` (LM dual + COBYLA), `Drag.custom`, chain stack, and single-owner actor (`Queue.sliding(1)`, `Scene.index`, `PubSub.sliding`, `TxRef<Status>` + `Effect.txRetry`).
 - [ ] All 18 black-box `DragFeelLaws` pass against both `layerLevenbergMarquardt` and `layerCobyla` with zero reads of internal `memory`.
 - [ ] `@effect-diagram/drag/Catalog` deleted (`Diagram.dragTarget` in core only).
-- [ ] `Stage`, hierarchical `ToolState`, STM `Board` (optimistic CAS + bounded `TxPubSub`, `batch`/marks, `Binding<M>`, formal rebase, HLC `Persistence`, `A11y.Announcer`, public `ViewAdapter`), and `effect/ui` (`UiAtom`, `Feature`, `MediaQueries.listen`/`AnimationFrames.listen`, `BoardPlugin[]`) implemented.
+- [ ] `Stage`, hierarchical `ToolState`, STM `Board` (optimistic CAS + bounded `TxPubSub`, `batch`/marks, `Binding<M>`, formal rebase, HLC `Persistence`, `A11y.Announcer`, public `ViewAdapter`), and `effect/ui` (`UiAtom`, `MediaQueries.listen`/`AnimationFrames.listen`, `BoardPlugin[]`) implemented.
 - [ ] All 6 `InteractionLaws` suites pass under `@effect/vitest` + `TestClock` + `FiberDiagnostics`.

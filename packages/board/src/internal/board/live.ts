@@ -370,9 +370,8 @@ export const tell = <M, E>(live: Live<M, E>, event: Event): Effect.Effect<void> 
 
 /**
  * Runs a commit's transaction, then publishes the state from what it left, whatever its exit: an interrupt in the
- * transaction or just after it leaves the state agreeing with the document. A screen an interrupted change left behind
- * shows the committed drawing at once. Says, beside the transaction's answer, whether the part under the mouse went
- * with the scene.
+ * transaction or just after it leaves the state agreeing with the document. Says, beside the transaction's answer,
+ * whether the part under the mouse went with the scene.
  */
 export const committing = <M, E, A>(
   live: Live<M, E>,
@@ -380,23 +379,11 @@ export const committing = <M, E, A>(
 ): Effect.Effect<{ readonly value: A; readonly hoverGone: boolean }> =>
   Effect.suspend(() => {
     const told = { hoverGone: false }
-    const caughtUp = Effect.suspend(() => {
-      const scene = live.drawn.value.scene
-      return live.held === undefined && live.play === undefined && live.onScreen !== scene
-        ? emit(live, scene)
-        : Effect.void
-    })
     return Effect.map(
-      Effect.onExit(
-        Effect.tx(transaction),
-        (exit) =>
-          Effect.andThen(
-            Effect.map(publish(live), (gone) => {
-              told.hoverGone = gone
-            }),
-            Exit.isSuccess(exit) ? Effect.void : caughtUp
-          )
-      ),
+      Effect.onExit(Effect.tx(transaction), () =>
+        Effect.map(publish(live), (gone) => {
+          told.hoverGone = gone
+        })),
       (value) => ({ value, hoverGone: told.hoverGone })
     )
   })

@@ -35,6 +35,7 @@ import {
   committing,
   draw,
   type Drawn,
+  emit,
   invalid,
   issue,
   type Live,
@@ -393,6 +394,20 @@ const attempt = <M, E>(
   })
 
 /**
+ * A change interrupted anywhere, after its commit too, before it plays: the screen shows the committed drawing at once,
+ * unless a drag in hand or a change playing shows it. (A re-form and a new look need none: only a newer re-form, which
+ * plays, or the board's close interrupts them.)
+ */
+const showingCommitted = <M, E, A, Err>(live: Live<M, E>, step: Effect.Effect<A, Err>): Effect.Effect<A, Err> =>
+  Effect.onInterrupt(step, () =>
+    Effect.suspend(() => {
+      const scene = live.drawn.value.scene
+      return live.held === undefined && live.play === undefined && live.onScreen !== scene
+        ? emit(live, scene)
+        : Effect.void
+    }))
+
+/**
  * A change, made and committed: made again while the document moves under it, unless it was made against a `base`,
  * which is then refused. The version it landed at, or the one the document stands at when there is nothing to change.
  */
@@ -402,7 +417,7 @@ export const change = <M, E>(live: Live<M, E>, request: Request<M>): Effect.Effe
       return yield* invalid("cannot edit or restyle re-entrantly inside accept")
     }
     const batch = Array.findLast(yield* Batching, (b) => b.live === live)
-    return yield* attempt(live, request, Option.getOrUndefined(batch))
+    return yield* showingCommitted(live, attempt(live, request, Option.getOrUndefined(batch)))
   })
 
 /** Whether the fiber runs this board's `accept`: a resize there is skipped, as an edit there fails. */

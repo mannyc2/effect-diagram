@@ -4,9 +4,9 @@
  * `Choice`, its `preview` a new `Drag.Preview`), `Snapshot`, the `ViewAdapter` with its `state` and `dispatch` (the
  * stage's `Input`, its pointer events carrying a `Drag.PointerSample`), `Hlc`, `AcceptResult`, `Change`,
  * `BatchOptions`, `Options` with its `target` (a `Diagram.DragTarget`, which replaced v1's `Options.drag`), the
- * board's members with its `state` and `input`, and `make`'s two forms. The adapter carries two members more than
- * the contract names (`changes` and `forms`, which a view redraws on), as C4 allows. Each check is a function that
- * compiles and is never called: the contract is declarations only.
+ * board's members with its `state` and `input`, and `make`'s two forms. The adapter's `changes`, `forms` and `camera`,
+ * which M2 added for the view as C4 allows, are in the contract too. Each check is a function that compiles and is
+ * never called.
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -59,13 +59,9 @@ describe("Board against contract C4", () => {
     holds(interaction, input, camera)
   })
 
-  // Three members more: the changes and forms a view redraws on, and the camera a minimap moves (m2-view).
-  it("its state, its view adapter (three members more, which a view redraws on and moves) and its options", () => {
+  it("its state, its view adapter and its options", () => {
     const state = () => expectTypeOf<Board.State<M>>().toEqualTypeOf<Contract.State<M>>()
-    const adapter = () =>
-      expectTypeOf<Omit<Board.ViewAdapter<M>, "changes" | "forms" | "camera">>().toEqualTypeOf<
-        Contract.ViewAdapter<M>
-      >()
+    const adapter = () => expectTypeOf<Board.ViewAdapter<M>>().toEqualTypeOf<Contract.ViewAdapter<M>>()
     const options = () =>
       expectTypeOf<Board.Options<M, Text.TextMetrics>>().toEqualTypeOf<Contract.Options<M, Text.TextMetrics>>()
     holds(state, adapter, options)

@@ -3,9 +3,14 @@
  * else (drop, cancel, rebase, a sync), then a landed render, then the newest move. A render runs on a fiber of its own
  * and posts its result, stamped with the epoch it started in, to the actor's mailbox: a result of an older epoch is
  * discarded. One render runs at a time, nearest the pointer first; a newer, more urgent one interrupts it only where
- * the cost model allows (never with under a frame left or past half done, and never while no render has landed in
+ * the cost model allows (never with under a frame left or past half done, and never where the newer one, at what
+ * renders cost, would land over 100 ms after the last landing: so under steady movement a render lands at least every
  * 100 ms). Previews go out on a sliding PubSub stamped with the sample they answer, the epoch and the match's id; the
- * status `awaitSettled` waits on is written only when it changes.
+ * status `awaitSettled` waits on is written only when it changes: busy while a render runs or waits. After a rebase
+ * the scene on screen stays till the new epoch's own comes in, and then what the edit moved eases there (`reflow.ts`)
+ * on the drag's time: the newest sample's `t`, run on by the `Clock` since it was handled, so that a reflow goes on
+ * while the pointer sends nothing, and on the samples' time alone where the clock stands still (as the feel laws run
+ * it). A timer posts the actor a tick a frame meanwhile; the reflow holds nothing unsettled.
  */
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -20,18 +25,20 @@ import * as Option from "effect/Option"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as TxRef from "effect/TxRef"
 import type { Held, PointerSample, Preview, Rebased, RebaseDecision, Spec, Target } from "./dragTypes.ts"
-import { step } from "./glide.ts"
-import type { Kernel, Status } from "./kernel.ts"
+import { restTill, step } from "./glide.ts"
+import { FRAME_MS, type Kernel, type Status } from "./kernel.ts"
 import { type Frame, type Job, land, landBlend, landVary, next, nextModel, switched } from "./land.ts"
 import { activeLeaf } from "./match.ts"
-import { mainMark, type Memory } from "./memory.ts"
+import { mainMark, type Memory, type OnScreen } from "./memory.ts"
 import type { Keys } from "./nodes.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
+import { movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
 import { type Sample, track, velocityOf } from "./velocity.ts"
-import { choiceOf, type Keyboard, keyboardOf, previewOf, toScene } from "./view.ts"
+import { choiceOf, drawnRender, framedOf, type Keyboard, keyboardOf, previewOf, toScene } from "./view.ts"
 
 type Point = Scene.Point
 
@@ -50,6 +57,7 @@ export type Command<S, A> =
 
 /** A render's result, posted by its fiber: the job, the epoch it started in, and how it went. */
 export interface Landed<S, A> {
+  readonly _tag: "Landed"
   readonly id: number
   readonly epoch: number
   readonly job: Job<S, A>
@@ -57,11 +65,19 @@ export interface Landed<S, A> {
   readonly exit: Exit.Exit<Scene.Scene, unknown>
 }
 
+/** A frame of a reflow, posted by its timer. */
+export interface Tick {
+  readonly _tag: "Tick"
+}
+
+/** What the actor's fibers post it. */
+export type Posted<S, A> = Landed<S, A> | Tick
+
 /** Everything the actor and its session share: queues in, previews and status out. */
 export interface Channels<S, A> {
   readonly moves: Queue.Queue<PointerSample>
   readonly commands: Queue.Queue<Command<S, A>>
-  readonly mailbox: Queue.Queue<Landed<S, A>>
+  readonly mailbox: Queue.Queue<Posted<S, A>>
   /** Rung after every offer to the queues above: the actor sleeps on it when they are empty. */
   readonly bell: Queue.Queue<void>
   readonly previews: PubSub.PubSub<Preview<A>>
@@ -73,6 +89,8 @@ export interface Channels<S, A> {
   readonly status: TxRef.TxRef<Status>
   readonly renders: FiberSet.FiberSet<void>
   readonly scope: Scope.Scope
+  /** The defect a page's function threw in a turn, which ended the drag: every command after it dies with it. */
+  readonly died: Ref.Ref<Option.Option<unknown>>
 }
 
 interface Running<S, A> {
@@ -99,7 +117,12 @@ export interface Actor<S, A, R, E> {
   origin: { readonly state: S; readonly scene: Scene.Scene }
   pointerSeq: number
   lastSeq: number
+  /** The newest sample's time, ms (the memory's then), and the `Clock` when it was handled: the drag's time runs on. */
+  sampleT: number
+  sampleClock: number
   readonly ring: Array<Sample>
+  /** Defects `apply` threw as the drag checked a state, each refusing it: logged at the end of the turn. */
+  readonly thrown: Array<unknown>
   velocity: Point
   running: Running<S, A> | undefined
   nextId: number
@@ -108,15 +131,26 @@ export interface Actor<S, A, R, E> {
   landedAt: number
   status: Status
   latest: Preview<A>
+  /** The scene on screen, before the spec's `during`: what a rebase keeps showing and a reflow starts from. */
+  framed: Scene.Scene
+  /** The match's own scene in it, before a reflow, as it was on screen: what a render landing next fades in over. */
+  onScreen: OnScreen
+  /** After a rebase, the scene kept on screen till the new epoch's own comes in. */
+  kept: Scene.Scene | undefined
+  /** The reflow under way. */
+  reflow: Reflow | undefined
+  /** The timer that carries a fade or a reflow on while one is under way, a tick a frame. */
+  ticker: Fiber.Fiber<void> | undefined
   /** The command being answered, if any: an ended drag answers it in its stead. */
   current: Command<S, A> | undefined
   done: boolean
 }
 
-/** How much a new cost moves the mean; a frame; the longest a drag goes without a render landing. */
+/** How much a new cost moves the mean. */
 const EWMA_ALPHA = 0.3
-const FRAME_MS = 1000 / 60
-const PROGRESS_MS = 100
+
+/** How often the timer ticks a fade or a reflow on, ms: at least once a frame. */
+const TICK_MS = 16
 
 const emit = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, preview: Preview<A>) =>
   Effect.gen(function*() {
@@ -126,12 +160,23 @@ const emit = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, preview:
     yield* PubSub.publish(ch.previews, preview)
   })
 
+/** The drag's time, ms: the newest sample's `t`, run on by the `Clock` since it was handled; never back. */
+const dragNow = <S, A, R, E>(actor: Actor<S, A, R, E>): Effect.Effect<number> =>
+  Effect.map(Clock.currentTimeMillis, (now) => Math.max(actor.memory.t, actor.sampleT + now - actor.sampleClock))
+
+/** The frame the memory shows, the scene a rebase keeps standing in for one still to land, a reflow's where it runs. */
 const show = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, settled: boolean) =>
-  emit(
-    actor,
-    ch,
-    previewOf(actor.memory, { pointerSeq: actor.pointerSeq, epoch: actor.epoch, velocity: actor.velocity, settled })
-  )
+  Effect.gen(function*() {
+    const framed = framedOf(actor.memory, actor.kept)
+    actor.onScreen = { scene: framed.scene, follows: framed.follows, at: actor.memory.pointer }
+    const r = actor.reflow
+    const scene = r === undefined
+      ? framed.scene
+      : reflowed(r.from, framed.scene, framed.part, progressOf(r, yield* dragNow(actor)))
+    actor.framed = scene
+    const stamp = { pointerSeq: actor.pointerSeq, epoch: actor.epoch, velocity: actor.velocity, settled }
+    yield* emit(actor, ch, previewOf(actor.memory, stamp, scene))
+  })
 
 /** Whether a job still answers the match: the shown leaf's, the newest numbers a vary or a blend wants. */
 const wanted = <S, A>(m: Memory<S, A>, job: Job<S, A>): boolean => {
@@ -155,8 +200,7 @@ const mayInterrupt = <S, A, R, E>(actor: Actor<S, A, R, E>, job: Job<S, A>, now:
   const r = actor.running
   if (r === undefined) return true
   if (!wanted(actor.memory, job) || wanted(actor.memory, r.job) || actor.ewma === undefined) return false
-  const elapsed = now - r.startedAt
-  return elapsed < actor.ewma / 2 && actor.ewma - elapsed >= FRAME_MS && now - actor.landedAt <= PROGRESS_MS
+  return actor.kernel.interrupts(now - r.startedAt, actor.ewma, now - actor.landedAt)
 }
 
 /** The model a job draws, checked; undefined where the target refuses it. */
@@ -194,8 +238,13 @@ const launch = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, job: J
     const from = actor.kernel.drawFrom(actor.pressScene, actor.memory.scene)
     const startedAt = yield* Clock.currentTimeMillis
     const post = (exit: Exit.Exit<Scene.Scene, E>) =>
-      Effect.andThen(Queue.offer(ch.mailbox, { id, epoch, job, startedAt, exit }), Queue.offer(ch.bell, undefined))
-    const render = Effect.asVoid(Effect.flatMap(Effect.exit(actor.target.render(state, from)), post))
+      Effect.andThen(
+        Queue.offer(ch.mailbox, { _tag: "Landed", id, epoch, job, startedAt, exit }),
+        Queue.offer(ch.bell, undefined)
+      )
+    // A render that throws when asked, before it is an effect, dies in its own fiber: refused, never the actor's end.
+    const drawn = Effect.suspend(() => actor.target.render(state, from))
+    const render = Effect.asVoid(Effect.flatMap(Effect.exit(drawn), post))
     const fiber = yield* FiberSet.run(ch.renders, render)
     actor.running = { id, job, startedAt, fiber }
   })
@@ -225,14 +274,91 @@ const writeStatus = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, s
     return TxRef.set(ch.status, status)
   })
 
-/** The end of a turn: a render started where none runs, the preview where asked (or settledness changed), the status. */
+/** The timer: a tick posted to the actor every `TICK_MS` of the `Clock`, till the actor stops it. */
+const ticker = <S, A>(ch: Channels<S, A>): Effect.Effect<void> =>
+  Effect.forever(
+    Effect.andThen(
+      Effect.sleep(TICK_MS),
+      Effect.andThen(Queue.offer(ch.mailbox, { _tag: "Tick" }), Queue.offer(ch.bell, undefined))
+    )
+  )
+
+/** The timer runs while a render fades in or a reflow is under way, and only then. */
+const ticking = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  Effect.gen(function*() {
+    const wanted = actor.reflow !== undefined || actor.memory.display !== undefined
+    if (wanted && actor.ticker === undefined) actor.ticker = yield* FiberSet.run(ch.renders, ticker(ch))
+    const stale = actor.ticker
+    if (wanted || stale === undefined) return
+    actor.ticker = undefined
+    yield* Effect.forkIn(Fiber.interrupt(stale), ch.scope)
+  })
+
+/**
+ * The time the pointer has rested with no sample, paid as tremor pays: once no sample has come for over a frame (a
+ * pointer that sends samples is paid by them, its travel or its tremor), up to the drag's time now.
+ */
+const rested = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
+  Effect.map(dragNow(actor), (now) => {
+    if (now - actor.sampleT > FRAME_MS) restTill(actor.memory, now)
+  })
+
+/**
+ * A landing that changed the render the match draws fades it in over the scene on screen; not while a rebase keeps
+ * its scene (the reflow eases that).
+ */
+const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | undefined): void => {
+  const after = drawnRender(actor.memory)
+  if (!actor.kernel.fadeIn || actor.kept !== undefined || after === undefined || after === before) return
+  actor.memory.display = { from: actor.onScreen, to: after, fade: 0 }
+}
+
+/**
+ * After a rebase, once the new epoch's own scene comes in (a render of what is shown landed, or the start shown): the
+ * kept scene let go, and where the edit moved a mark the drag does not hold, a reflow from the scene on screen begun.
+ */
+const reflowIn = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
+  Effect.gen(function*() {
+    if (actor.kept === undefined) return
+    const framed = framedOf(actor.memory, actor.kept)
+    if (framed.standIn) return
+    actor.kept = undefined
+    actor.memory.display = undefined
+    if (!movesOutside(actor.framed, framed.scene, framed.part)) return
+    actor.reflow = { from: actor.framed, startedAt: yield* dragNow(actor) }
+  })
+
+/** The defects `apply` threw since the last turn ended, each refusing its state: logged, never swallowed. */
+const logThrown = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
+  Effect.suspend(() =>
+    Effect.forEach(
+      actor.thrown.splice(0),
+      (defect) => Effect.logError("A drag's apply threw: its state is refused", Cause.die(defect)),
+      { concurrency: 1, discard: true }
+    )
+  )
+
+/**
+ * The end of a turn: a render started where none runs, a reflow begun or, its time up, ended, the timer running while
+ * a fade or a reflow is under way, the preview where asked (or settledness changed), the status: settled once no
+ * render runs or waits. What `apply` threw meanwhile is logged.
+ */
 const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publish: boolean) =>
   Effect.gen(function*() {
     yield* schedule(actor, ch)
+    yield* reflowIn(actor)
+    const r = actor.reflow
+    if (r !== undefined && progressOf(r, yield* dragNow(actor)) >= 1) actor.reflow = undefined
+    yield* ticking(actor, ch)
     const status: Status = actor.running === undefined ? "settled" : "busy"
     if (publish || actor.latest.settled !== (status === "settled")) yield* show(actor, ch, status === "settled")
     yield* writeStatus(actor, ch, status)
+    yield* logThrown(actor)
   })
+
+/** A frame of a fade or a reflow: the rest paid, drawn further along on the drag's time, or where it goes. */
+const ticked = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  actor.ticker === undefined ? Effect.void : Effect.andThen(rested(actor), settle(actor, ch, true))
 
 /** The render running belongs to an epoch that is over: interrupted, its result discarded when it posts. */
 const abandon = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
@@ -263,6 +389,8 @@ const moved = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample:
     track(actor.ring, sample)
     actor.velocity = velocityOf(actor.ring)
     for (const p of actor.kernel.matched(sample)) step(actor.memory, toScene(actor.camera, p.at), p.t)
+    actor.sampleT = actor.memory.t
+    actor.sampleClock = yield* Clock.currentTimeMillis
     actor.pointerSeq = actor.kernel.pointerSeq(sample, actor.pointerSeq)
     yield* switchIfShown(actor, ch)
     yield* settle(actor, ch, true)
@@ -273,6 +401,10 @@ const landed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, msg: L
     const now = yield* Clock.currentTimeMillis
     if (actor.running?.id === msg.id) actor.running = undefined
     const interrupted = Exit.isFailure(msg.exit) && Cause.hasInterruptsOnly(msg.exit.cause)
+    // A page's defect is never swallowed: a render that died refuses its state (a failure is a refusal), and is logged.
+    if (Exit.isFailure(msg.exit) && Cause.hasDies(msg.exit.cause)) {
+      yield* Effect.logError("A drag's render died: its state is refused", msg.exit.cause)
+    }
     if (!interrupted) {
       const cost = now - msg.startedAt
       actor.ewma = actor.ewma === undefined ? cost : actor.ewma + EWMA_ALPHA * (cost - actor.ewma)
@@ -280,7 +412,10 @@ const landed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, msg: L
     }
     // A render of an epoch that is over is discarded; an interrupted one refuses nothing.
     if (msg.epoch !== actor.epoch || interrupted) return yield* settle(actor, ch, false)
+    yield* rested(actor)
+    const before = drawnRender(actor.memory)
     landJob(actor.memory, msg.job, Exit.isSuccess(msg.exit) ? msg.exit.value : undefined)
+    fadeIn(actor, before)
     yield* switchIfShown(actor, ch)
     yield* settle(actor, ch, true)
   })
@@ -324,6 +459,9 @@ const rebase = <S, A, R, E>(
       if (decision._tag === "Regenerate") actor.stack = []
       actor.origin = { state: cmd.state, scene: cmd.scene }
       actor.epoch++
+      // The scene on screen stays till the new epoch's own comes in; a reflow under way stops where it is.
+      if (actor.kernel.reflow) actor.kept = actor.framed
+      actor.reflow = undefined
       yield* abandon(actor, ch)
       yield* settle(actor, ch, true)
     }
@@ -342,7 +480,12 @@ const command = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, cmd: 
         yield* pendingMove(actor, ch)
         const choice = Option.map(Option.fromUndefinedOr(choiceOf(actor.memory)), (c) => c.action)
         actor.done = true
-        yield* Deferred.succeed(cmd.reply, drop(actor, choice))
+        // An apply that throws at the drop ends the drag, the drop dying with the defect for its caller.
+        const dropped = Result.try(() => drop(actor, choice))
+        yield* Deferred.done(
+          cmd.reply,
+          Result.isSuccess(dropped) ? Exit.succeed(dropped.success) : Exit.die(dropped.failure)
+        )
         break
       }
       case "Cancel":
@@ -364,14 +507,19 @@ const command = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, cmd: 
   })
 
 /** What an ended drag answers a command it will never take: no drop, nothing kept. */
-const answerEnded = <S, A, R, E>(actor: Actor<S, A, R, E>, cmd: Command<S, A>): void => {
+const answerEnded = <S, A, R, E>(
+  actor: Actor<S, A, R, E>,
+  cmd: Command<S, A>,
+  died: Exit.Exit<never> | undefined
+): void => {
   switch (cmd._tag) {
     case "Drop":
-      return void Deferred.doneUnsafe(cmd.reply, Exit.succeed(Option.none()))
+      return void Deferred.doneUnsafe(cmd.reply, died ?? Exit.succeed(Option.none()))
     case "Cancel":
     case "Sync":
-      return void Deferred.doneUnsafe(cmd.reply, Exit.void)
+      return void Deferred.doneUnsafe(cmd.reply, died ?? Exit.void)
     case "Rebase": {
+      if (died !== undefined) return void Deferred.doneUnsafe(cmd.reply, died)
       const rebased: Rebased<A> = {
         held: heldOf(actor.memory, actor.latest),
         decision: { _tag: "Abort" },
@@ -392,14 +540,16 @@ const answerEnded = <S, A, R, E>(actor: Actor<S, A, R, E>, cmd: Command<S, A>): 
 const finish = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
   Effect.gen(function*() {
     actor.done = true
+    yield* logThrown(actor)
+    const died = Option.getOrUndefined(Option.map(yield* Ref.get(ch.died), Exit.die))
     yield* Effect.sync(() => {
-      if (actor.current !== undefined) answerEnded(actor, actor.current)
+      if (actor.current !== undefined) answerEnded(actor, actor.current, died)
       for (
         let e = Queue.takeUnsafe(ch.commands);
         e !== undefined && Exit.isSuccess(e);
         e = Queue.takeUnsafe(ch.commands)
       ) {
-        answerEnded(actor, e.value)
+        answerEnded(actor, e.value, died)
       }
       Queue.shutdownUnsafe(ch.commands)
       Queue.shutdownUnsafe(ch.moves)
@@ -422,9 +572,9 @@ export const run = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): E
         yield* command(actor, ch, cmd.value)
         continue
       }
-      const result = yield* Queue.poll(ch.mailbox)
-      if (Option.isSome(result)) {
-        yield* landed(actor, ch, result.value)
+      const posted = yield* Queue.poll(ch.mailbox)
+      if (Option.isSome(posted)) {
+        yield* posted.value._tag === "Tick" ? ticked(actor, ch) : landed(actor, ch, posted.value)
         continue
       }
       const move = yield* Queue.poll(ch.moves)
@@ -434,4 +584,14 @@ export const run = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): E
       }
       yield* Queue.take(ch.bell)
     }
-  }).pipe(Effect.ensuring(finish(actor, ch)))
+  }).pipe(
+    // A page's function that throws in a turn (specAt, keyOf or labelOf keying a spec's states, a spec's own) ends the
+    // drag: the defect is logged, and every command still to be answered dies with it, never swallowed.
+    Effect.catchDefect((defect) =>
+      Effect.andThen(
+        Effect.logError("A drag's turn died: the drag ends", Cause.die(defect)),
+        Ref.set(ch.died, Option.some(defect))
+      )
+    ),
+    Effect.ensuring(finish(actor, ch))
+  )

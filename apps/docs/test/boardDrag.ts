@@ -2,9 +2,11 @@
 import * as Board from "effect-diagram/Board"
 import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
+import * as Units from "effect-diagram/Units"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as TestClock from "effect/testing/TestClock"
 
 /** A part's main mark's box, as a board grabs it. */
 export const boxOf = (scene: Scene.Scene, part: string): Scene.Box => {
@@ -14,9 +16,15 @@ export const boxOf = (scene: Scene.Scene, part: string): Scene.Box => {
 
 export const centre = (b: Scene.Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 
+/** A frame on the TestClock, ms. */
+const FRAME_MS = 16
+
 /**
- * A reader's drag: pressed at `from`, moved to `to` in 2 px steps with each frame's renders landed, let go there. Each
- * point is sampled where the board's view shows it (`Board.toScreen`), stamped with the next `seq` and the clock's time.
+ * A reader's drag: pressed at `from`, moved to `to` in 2 px steps with each frame's renders landed, rested there a
+ * frame at a time for twice the drag's `admitMs` (`Drag.Feel`), and let go there. A render that lands under a pointer
+ * at rest fades in over `admitMs` (C2's `still`: no mark jumps at rest), so once rested what the drag shows is the
+ * render of the state it would drop on. Each point is sampled where the board's view shows it (`Board.toScreen`),
+ * stamped with the next `seq` and the clock's time.
  */
 export const drag = <M>(recorded: Board.Recorded<M>, from: Scene.Point, to: Scene.Point) =>
   Effect.gen(function*() {
@@ -32,6 +40,11 @@ export const drag = <M>(recorded: Board.Recorded<M>, from: Scene.Point, to: Scen
     const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2)
     for (let i = 1; i <= n; i++) {
       yield* send("Move", { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n })
+      yield* recorded.settle
+    }
+    const { admitMs } = yield* Drag.Feel
+    for (let rested = 0; rested < 2 * Units.value(admitMs); rested += FRAME_MS) {
+      yield* TestClock.adjust(FRAME_MS)
       yield* recorded.settle
     }
     const shown = yield* SubscriptionRef.get(board.state)

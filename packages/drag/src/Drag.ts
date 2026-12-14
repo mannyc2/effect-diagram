@@ -391,9 +391,11 @@ export const solve: {
 } = /*#__PURE__*/ dual((args) => isSpec(args[0]), Clock.solve)
 
 /**
- * Where the point of `part` grabbed at `at` sits once a drag of it lands on `action`: its state drawn from `scene`, as
- * the engine reads every state's target. Fails with `Unreachable` where the target refuses the action, or its state
- * draws no such part.
+ * Where the press at `at` sits once a drag of `part` lands on `action`: its state drawn from `scene`, the grabbed point
+ * read in it as the engine reads every state's target, and the press as far from that as it was from the grabbed point
+ * at the press. A floating part keeps that offset under the pointer, so a drag let go there draws the part where the
+ * drop puts it (a `vary` puts its grabbed point itself under the pointer: `solve` answers for it). Fails with
+ * `Unreachable` where the target refuses the action, or its state draws no such part.
  *
  * @stability unstable
  */

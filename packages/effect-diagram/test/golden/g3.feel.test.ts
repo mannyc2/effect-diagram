@@ -31,18 +31,7 @@ interface Known {
   readonly bug: string
 }
 
-const KNOWN: ReadonlyArray<Known> = [
-  {
-    law: "still",
-    bug: "an unguessed start has no target till a render turn checks it (the kanban's states are unguessed), so a " +
-      "slot checked first takes the match with the pointer at rest (m2-drag, M2)"
-  },
-  {
-    law: "handoff",
-    bug: "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
-  },
-  { law: "rebase", bug: "no kept scene and no 150 ms reflow (m2-drag, M2)" }
-]
+const KNOWN: ReadonlyArray<Known> = []
 
 /** The laws that read a continuous state (a vary's, a between's), which a kanban's discrete drags never show. */
 const CONTINUOUS: ReadonlyArray<DragTesting.Law> = ["follow", "blend", "betweenExactAtVertices", "betweenFarField"]

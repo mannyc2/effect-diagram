@@ -1,7 +1,7 @@
 /**
  * What a drag shows on a frame: the shown state's render or a blend (by the between's join, drawn, where it has one;
- * else the members' marks mixed), a floating part at the pointer, what a drop there does and the match's id. Also
- * where the keyboard goes next, as a snapshot a session reads without the actor. Plain.
+ * else the members' marks mixed), a floating part on the pointer as it was pressed, what a drop there does and the
+ * match's id. Also where the keyboard goes next, as a snapshot a session reads without the actor. Plain.
  */
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Camera from "@effect-diagram/scene/Camera"
@@ -38,11 +38,14 @@ export const toScreen = (camera: Camera.Camera, p: Point): Point => Camera.proje
 export const toScene = (camera: Camera.Camera, p: Point): Point =>
   Option.getOrElse(Camera.unproject(camera, VIEW, p), () => p)
 
-/** Moves a part's marks (its labels and heads too) by a delta. */
-const shift = (scene: Scene.Scene, part: string, d: Point): Scene.Scene =>
-  d.x === 0 && d.y === 0
+/** Moves some parts' marks (their labels and heads too) by a delta. */
+const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scene.Scene =>
+  (d.x === 0 && d.y === 0) || parts.length === 0
     ? scene
-    : { ...scene, marks: Array.map(scene.marks, (mk) => (mk.part === part ? Scene.move(mk, d) : mk)) }
+    : {
+      ...scene,
+      marks: Array.map(scene.marks, (mk) => (mk.part !== undefined && parts.includes(mk.part) ? Scene.move(mk, d) : mk))
+    }
 
 /**
  * A blend of scenes by weight (`Morph.blend`), marks matched by id over the union of the states: a mark one state
@@ -67,7 +70,7 @@ const landsOn = <M, A>(a: Active<M, A>): Choice<A> | undefined => {
     case "Vary":
       return a.vary.choice
     case "Blended":
-      return a.blend?.choice ?? memberChoice(a.heaviest)
+      return a.blend?.choice ?? (a.heaviest === undefined ? undefined : memberChoice(a.heaviest))
     case "Leaf":
       return a.leaf.same ? undefined : a.leaf.choice
     case "Empty":
@@ -114,37 +117,101 @@ export const matchIdOf = <M, A>(m: Memory<M, A>): string => {
   return Array.join(own === undefined ? m.beforeKeys : [...m.beforeKeys, own], ">")
 }
 
-/** The scene the match shows and the part held in it: the start's until a render lands. */
-const sceneOf = <M, A>(m: Memory<M, A>): { readonly scene: Scene.Scene; readonly part: string } => {
+/** The scene the match draws, the part held in it, and whether it stands in for a render still to land. */
+interface Drawn {
+  readonly scene: Scene.Scene
+  readonly part: string
+  readonly standIn: boolean
+}
+
+/**
+ * The scene a frame shows before the spec's `during`, the part held in it, and whether it stands in for a render
+ * still to land (the start's scene, or the scene a rebase keeps on screen: `kept`); and the parts whose marks are on
+ * the pointer in it (`OnScreen`): a floating or varied part's, and those of the scene a render landing fades in over.
+ */
+export interface Framed extends Drawn {
+  readonly follows: ReadonlyArray<string>
+}
+
+/** The render the match draws whole, where it draws one: the shown leaf's, a vary's newest, a blend's by its join. */
+export const drawnRender = <M, A>(m: Memory<M, A>): Scene.Scene | undefined => {
+  const a = m.shown.active
+  switch (a._tag) {
+    case "Leaf":
+      return leafScene(a.leaf)
+    case "Vary":
+      return a.vary.scene
+    case "Blended":
+      return a.blend?.scene
+    case "Empty":
+      return undefined
+    default:
+      return a satisfies never
+  }
+}
+
+/** The scene the match shows and the part held in it: the start's (or `kept`) until a render lands. */
+const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn => {
+  const standIn: Drawn = { scene: kept ?? m.scene, part: m.part, standIn: true }
   const a = m.shown.active
   switch (a._tag) {
     case "Blended": {
-      // The blend by the join, drawn, once a render of it has landed; the members' marks mixed till then.
+      // The blend by the join, drawn, once a render of it has landed; the members' marks mixed till then, the start's
+      // holding what they do not.
       const scenes = Array.flatMap(a.weights, ([member, w]) => {
         const sc = memberScene(member)
-        return sc === undefined ? [] : [[sc, w] as const]
+        return sc === undefined ? [] : [[sc, w * a.held] as const]
       })
-      const scene = a.blend?.scene ?? blend(scenes)
+      const scene = a.blend?.scene ?? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)
       const first = a.weights[0]?.[0]
       const part = first === undefined
         ? m.part
         : first._tag === "Leaf"
         ? first.leaf.part
         : partAfter(m, m.part, first.vary.choice)
-      return scene === undefined ? { scene: m.scene, part: m.part } : { scene, part }
+      return scene === undefined ? standIn : { scene, part, standIn: false }
     }
     case "Leaf": {
       const sc = leafScene(a.leaf)
-      return sc === undefined ? { scene: m.scene, part: m.part } : { scene: sc, part: a.leaf.part }
+      return sc === undefined ? standIn : { scene: sc, part: a.leaf.part, standIn: false }
     }
     case "Vary":
       return a.vary.scene === undefined
-        ? { scene: m.scene, part: m.part }
-        : { scene: a.vary.scene, part: partAfter(m, m.part, a.vary.choice) }
+        ? standIn
+        : { scene: a.vary.scene, part: partAfter(m, m.part, a.vary.choice), standIn: false }
     case "Empty":
-      return { scene: m.scene, part: m.part }
+      return { scene: m.scene, part: m.part, standIn: false }
     default:
       return a satisfies never
+  }
+}
+
+/**
+ * The scene the match draws with a floating or varied part on the pointer: a floating part's grabbed point the press's
+ * offset from it (`Memory.offset`), a vary's under it, where its solve puts it.
+ */
+const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
+  const s = m.shown
+  const g = s.floating || s.active._tag === "Vary" ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
+  if (g === undefined || snappedOf(m, s)) return { ...drawn, follows: [] }
+  const to = s.active._tag === "Vary" ? m.pointer : { x: m.pointer.x - m.offset.x, y: m.pointer.y - m.offset.y }
+  return { ...drawn, scene: shift(drawn.scene, [drawn.part], { x: to.x - g.x, y: to.y - g.y }), follows: [drawn.part] }
+}
+
+/**
+ * The scene the match shows, before the spec's `during` (`placedOf`); a render that landed under the pointer fading in
+ * over the scene that was on screen then, whose parts on the pointer go on following it, so no mark jumps.
+ */
+export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
+  const drawn = sceneOf(m, kept)
+  const placed = placedOf(m, drawn)
+  const d = m.display
+  if (d === undefined || drawn.standIn || d.to !== drawn.scene) return placed
+  const from = shift(d.from.scene, d.from.follows, { x: m.pointer.x - d.from.at.x, y: m.pointer.y - d.from.at.y })
+  return {
+    ...placed,
+    scene: d.fade <= 0 ? from : Morph.between(from, placed.scene, d.fade, { match: "id" }),
+    follows: Array.union(d.from.follows, placed.follows)
   }
 }
 
@@ -156,17 +223,16 @@ export interface Stamp {
   readonly settled: boolean
 }
 
-/** The frame the memory shows, stamped: the actions bare, the spec's `during` drawn over its scene last. */
-export const previewOf = <M, A>(m: Memory<M, A>, stamp: Stamp): Preview<A> => {
+/**
+ * The frame the memory shows, stamped: the actions bare, the spec's `during` drawn over its scene last. The scene is
+ * the match's own (`framedOf`) unless the actor gives the one it shows instead (a rebase's, kept or reflowing).
+ */
+export const previewOf = <M, A>(
+  m: Memory<M, A>,
+  stamp: Stamp,
+  scene: Scene.Scene = framedOf(m).scene
+): Preview<A> => {
   const s = m.shown
-  const drawn = sceneOf(m)
-  let scene = drawn.scene
-  if (s.floating || s.active._tag === "Vary") {
-    const g = grabIn(scene, drawn.part, m.grab)
-    if (g !== undefined && !snappedOf(m, s)) {
-      scene = shift(scene, drawn.part, { x: m.pointer.x - g.x, y: m.pointer.y - g.y })
-    }
-  }
   const choice = choiceOf(m)
   const shown = fromStart(m, landsOn(s.active))
   const p: Preview<A> = {
@@ -207,7 +273,10 @@ const keyedVary = <M, A>(m: Memory<M, A>): VaryMemory<A> | undefined => {
   return m.list.length === 0 && m.varies.size === 1 ? m.varies.values().next().value : undefined
 }
 
-/** A vary's nudges on screen: where its grabbed point goes, each number nudged each way by `shift` steps. */
+/**
+ * A vary's nudges on screen: where its grabbed point goes, each number nudged each way by `shift` steps from where the
+ * vary stands (its numbers now, not its spec's), so each nudge goes on from where the last left it.
+ */
 const nudgesOf = <A>(v: VaryMemory<A>, camera: Camera.Camera, shift: number): ReadonlyArray<Point> => {
   const from = predict(v, v.params)
   if (from === undefined) {
@@ -219,7 +288,7 @@ const nudgesOf = <A>(v: VaryMemory<A>, camera: Camera.Camera, shift: number): Re
   const at = toScreen(camera, from)
   return Array.flatMap(v.params, (_, i) =>
     Array.flatMap([1, -1], (sign) => {
-      const q = nudged(v.node, i, sign, shift)
+      const q = nudged(v.node, i, sign, shift, v.params)
       const to = fitsConstraint(v.node, q) ? predict(v, q) : undefined
       if (to === undefined) return []
       const s = toScreen(camera, to)

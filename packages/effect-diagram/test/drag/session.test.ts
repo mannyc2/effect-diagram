@@ -16,7 +16,7 @@ import * as Fiber from "effect/Fiber"
 import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { continuous, knobAt, pressAt, sample, sceneAt, type Slider, slider, stampOf, stops } from "./slider.ts"
+import { continuous, knobAt, pressAt, restAt, sample, sceneAt, type Slider, slider, stampOf, stops } from "./slider.ts"
 
 /** The fibers a supervised region left alive, past the one asking. */
 const leftAlive = (diagnostics: FiberDiagnostics.FiberDiagnostics) =>
@@ -46,6 +46,30 @@ describe("Drag session: stamps", () => {
       yield* s.move(sample(56, 2))
       yield* s.awaitSettled
       expect(stampOf(yield* s.latest)).toEqual({ pointerSeq: 2, epoch: 0, matchId: "" })
+    }))
+
+  it.effect("stamps the pointer's velocity, the press its first sample", () =>
+    Effect.gen(function*() {
+      const s = yield* Drag.start(slider({ spec: () => stops() }), pressAt(50))
+      // Pressed at 50 at 0 ms, moved to 150 at 16 ms: the line through the two, 100 px in 16 ms.
+      yield* s.move(sample(150, 1))
+      yield* s.awaitSettled
+      expect((yield* s.latest).velocity).toEqual({ x: 6.25, y: 0 })
+    }))
+
+  it.effect("knows where the start's own state is at the press, guessed or not: its scene is the press's", () =>
+    Effect.gen(function*() {
+      // The stops at 50 and 250 guessed, the start's own at 150 not; no render ever lands.
+      const spec = Drag.closest([
+        Drag.state<Slider>({ value: 50 }, { guess: knobAt(50) }),
+        Drag.state<Slider>({ value: 150 }),
+        Drag.state<Slider>({ value: 250 }, { guess: knobAt(250) })
+      ])
+      const s = yield* Drag.start(slider({ spec: () => spec, render: () => Effect.never }), pressAt(150))
+      // Half a px along the knob: the start's own state is 0.5 px off, 250 99.5 and 50 100.5. The start shows.
+      yield* s.move(sample(150.5, 1))
+      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 1))
+      expect(stampOf(yield* s.latest)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "" })
     }))
 
   it.effect("ignores a sample older than one it answered", () =>
@@ -248,11 +272,13 @@ describe("Drag session: drop and cancel", () => {
       const s = yield* Drag.start(slider({ spec: () => stops() }), options)
       yield* s.move(sample(150, 1))
       yield* s.awaitSettled
+      // The pointer rests on 150 till its render has faded in (fade.test.ts).
+      yield* restAt(s, 150, 2)
       expect((yield* s.latest).scene).toEqual(sceneAt(150))
       yield* s.cancel
       const last = yield* s.latest
       expect(last.scene).toBe(options.scene)
-      expect(stampOf(last)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "" })
+      expect(stampOf(last)).toEqual({ pointerSeq: 9, epoch: 0, matchId: "" })
       // Over: the previews end on that one, and a drop lands nowhere.
       expect(Array.map(yield* Stream.runCollect(s.previews), (p) => p.scene === options.scene)).toEqual([true])
       expect(yield* s.drop).toEqual(Option.none())

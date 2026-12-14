@@ -1,13 +1,15 @@
 /**
  * A press: a drag's memory built from its keyed spec, one leaf per discrete state with its guess, one memory per
- * `vary`, nothing drawn and nothing checked (O(states)). A press shows the start till the pointer moves; a switch's or
- * a rebase's new start is matched at once, at the pointer. Plain.
+ * `vary`, nothing drawn and, but for the start's own state, nothing checked (O(states)). The start's own state is
+ * drawn already (the press's scene is its render), so where it has no guess the states with none are checked till it is
+ * found, and its target is the grabbed point in that scene. A press shows the start till the pointer moves; a switch's
+ * or a rebase's new start is matched at once, at the pointer. Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import type { Choice, Grab } from "./dragTypes.ts"
 import type { Kernel } from "./kernel.ts"
-import { decide } from "./match.ts"
+import { checked, decide } from "./match.ts"
 import {
   boxOf,
   type Check,
@@ -38,6 +40,8 @@ export interface PressOptions<M, A> {
   readonly check: Check<M, A>
   readonly keep: number
   readonly grab: Grab
+  /** The pointer's offset from the grabbed point, the drag's press's; absent, this press's own. */
+  readonly offset?: Point | undefined
   readonly feel: FeelPx
   readonly solver: VarySolverShape
   readonly kernel: Kernel
@@ -138,6 +142,7 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
     scene,
     part,
     grab: o.grab,
+    offset: o.offset ?? (start === undefined ? { x: 0, y: 0 } : { x: at.x - start.x, y: at.y - start.y }),
     root: o.root,
     leaves,
     list,
@@ -158,7 +163,12 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
     pointer: at,
     anchor: at,
     t: o.t,
-    shown: emptyShown()
+    shown: emptyShown(),
+    display: undefined
+  }
+  // The start's own state, unguessed, found by its check: drawn as the press's scene, its target the grabbed point.
+  for (const leaf of list) {
+    if (leaf.geom._tag === "Point" && leaf.geom.eff === undefined && checked(memory, leaf) && leaf.same) break
   }
   if (o.decide) memory.shown = decide(memory, at, { commit: true, hold: false })
   return memory

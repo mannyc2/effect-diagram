@@ -7,7 +7,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
+import * as Drag from "effect-diagram/Drag"
+import * as DragV1 from "effect-diagram/DragV1"
 import * as Page from "effect-diagram/Page"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
@@ -27,6 +28,7 @@ import * as Drawing from "../src/Drawing.ts"
 import { Moving } from "../src/Motion.ts"
 import * as Poses from "../src/Poses.ts"
 import * as Posing from "../src/Posing.ts"
+import * as PosingV1 from "../src/PosingV1.ts"
 import { acted, offstage, posedAs, type State } from "../src/State.ts"
 import { update } from "../src/Update.ts"
 
@@ -41,7 +43,7 @@ const standing: State = {
 const posed = (state: State, name: string): State => Option.getOrElse(posedAs(state, name), () => state)
 
 /** A drop onto a state: what a drag's last frame carries. */
-const onto = (from: State, to: State, label: string): Drag.Choice => ({
+const onto = (from: State, to: State, label: string): Diagram.Choice => ({
   key: label,
   gesture: "custom",
   label,
@@ -50,7 +52,8 @@ const onto = (from: State, to: State, label: string): Drag.Choice => ({
 })
 
 /** The state a drop's choice lands on. */
-const landed = (from: State, choice: Drag.Choice): State => Result.getOrThrow(Patch.apply(Moving)(from, choice.patch))
+const landed = (from: State, choice: Diagram.Choice): State =>
+  Result.getOrThrow(Patch.apply(Moving)(from, choice.patch))
 
 /** The state a script reaches with `Posed` of each name in turn, from a state that has the poses made by hand. */
 const scripted = (from: State, ...names: ReadonlyArray<string>) =>
@@ -60,7 +63,7 @@ const scripted = (from: State, ...names: ReadonlyArray<string>) =>
 const VIEW = { x: 0, y: 0, width: 400, height: 400 }
 
 /** A drop that squashed and sheared the box by hand, from a state. */
-const squashed = (from: State): Drag.Choice =>
+const squashed = (from: State): Diagram.Choice =>
   onto(from, { ...from, numbers: Poses.setting(from.numbers, { "body.squash": 0.85, "body.rack": 0.2 }) }, "Squash")
 
 /** A press on a part, across the middle of its main mark. */
@@ -108,14 +111,14 @@ describe("a drop by hand", () => {
   })
 
   it("offers each drag's states within the kit's ranges, the mittens' only while they are worn", () => {
-    const states = (spec: Drag.Spec<State>) => Array.map(Drag.reach(spec), (choice) => landed(standing, choice))
+    const states = (spec: DragV1.Spec<State>) => Array.map(DragV1.reach(spec), (choice) => landed(standing, choice))
     const atEdge = { ...standing, numbers: Poses.setting(standing.numbers, { "body.squash": 1.3, "body.rack": -0.6 }) }
-    expect(Array.map(Drag.reach(Posing.side(Moving, atEdge, middle("box/front", ANY))), (c) => c.label)).toEqual([
+    expect(Array.map(DragV1.reach(PosingV1.side(Moving, atEdge, middle("box/front", ANY))), (c) => c.label)).toEqual([
       "The box squashed to 1.28, its top slid -0.6 across",
       "The box squashed to 1.3, its top slid -0.58 across"
     ])
     // The flap's poses but the one it is in, then the lid opened a step by hand, still in that pose.
-    const flaps = states(Posing.flap(Moving, standing, middle("flaps/left", ANY), "left"))
+    const flaps = states(PosingV1.flap(Moving, standing, middle("flaps/left", ANY), "left"))
     expect(Array.map(flaps, (s) => [s.held.leftFlap, s.numbers.flaps.left.open])).toEqual([
       ["left-flap-ajar", Body.degrees(0.5)],
       ["left-flap-up", 90],
@@ -123,9 +126,9 @@ describe("a drop by hand", () => {
       ["left-flap-shut", 4]
     ])
     const hands = middle("hands/left", ANY)
-    expect(Option.isNone(Posing.mitten(Moving, { ...standing, mittens: false }, hands, "left"))).toBe(true)
+    expect(Option.isNone(PosingV1.mitten(Moving, { ...standing, mittens: false }, hands, "left"))).toBe(true)
     const lefts = Option.map(
-      Posing.mitten(Moving, standing, hands, "left"),
+      PosingV1.mitten(Moving, standing, hands, "left"),
       (spec) => Array.map(states(spec), (s) => s.held.hands)
     )
     expect(lefts).toEqual(Option.some(["shrug", "hips", "hooray"]))
@@ -139,8 +142,11 @@ describe("a drop by hand", () => {
   })
 })
 
-/** Parcel as a drag's target. */
-const target = Diagram.dragTargetV1(Moving)
+/** Parcel as the v1 drag's target, for the v1 callers left (deleted with the v1 drag before M2 closes). */
+const targetV1 = Diagram.dragTargetV1(Moving)
+
+/** Parcel as a board's drag target: its own drags on the new Drag. */
+const target = Diagram.dragTarget(Moving)
 
 /** The middle of a part's main mark, as Parcel in a state draws it. */
 const middleOf = (scene: Scene.Scene, key: string): Scene.Point => {
@@ -162,13 +168,13 @@ const walk = (from: Scene.Point, to: Scene.Point): ReadonlyArray<Scene.Point> =>
 const dragged = (model: State, part: Part.Ref, path: (scene: Scene.Scene) => ReadonlyArray<Scene.Point>) =>
   Effect.gen(function*() {
     const { scene } = yield* Diagram.draw(Moving, model)
-    const frames = yield* Stream.runCollect(Drag.play(target)(model, scene, part, path(scene)))
+    const frames = yield* Stream.runCollect(DragV1.play(targetV1)(model, scene, part, path(scene)))
     return Option.flatMap(Array.last(Array.fromIterable(frames)), (frame) => Option.fromNullishOr(frame.choice))
   })
 
 /** The state a drop lands on, by the target as a board lands it. */
-const dropped = (model: State, choice: Option.Option<Drag.Choice>): Option.Option<State> =>
-  Option.flatMap(choice, (c) => target.apply(model, c.patch))
+const dropped = (model: State, choice: Option.Option<Diagram.Choice>): Option.Option<State> =>
+  Option.flatMap(choice, (c) => targetV1.apply(model, c.patch))
 
 /** A part's middle moved by some px. */
 const from = (key: string, by: Scene.Point) => (scene: Scene.Scene) => {
@@ -282,10 +288,10 @@ describe("each state of Parcel's drags", () => {
     Effect.gen(function*() {
       const { scene } = yield* Diagram.draw(Moving, model)
       const [part, at] = [Option.getOrThrow(Part.fromKey(key)), middleOf(scene, key)]
-      const states = Drag.reach(Drag.specAt(target)(model, scene, part, at))
+      const states = DragV1.reach(DragV1.specAt(targetV1)(model, scene, part, at))
       expect(states.length).toBeGreaterThan(0)
       const misses = yield* Effect.forEach(states, (choice) =>
-        Effect.map(Drag.targetOf(target)(model, scene, part, at, choice), (drawnAt) => {
+        Effect.map(DragV1.targetOf(targetV1)(model, scene, part, at, choice), (drawnAt) => {
           const guessed = Option.getOrThrow(Posing.grabbedIn(landed(model, choice), middle(key, at)))
           return Math.hypot(guessed.x - drawnAt.x, guessed.y - drawnAt.y)
         }), { concurrency: 1 })
@@ -294,8 +300,8 @@ describe("each state of Parcel's drags", () => {
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 
-/** The state a board's drag shows, while one goes on. */
-const dragOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Dragging" ? s.interaction.frame : undefined)
+/** The preview a board's drag shows, while one goes on. */
+const previewOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Dragging" ? s.interaction.preview : undefined)
 
 /** Parcel's own actor, as still as a drag's states are between moves: no breath or blink while a pose holds. */
 const actor = { ...Diagram.actor(Moving), idle: undefined }
@@ -306,17 +312,17 @@ describe("Parcel on a board", () => {
       Effect.gen(function*() {
         const s = yield* Testing.TestSession.make(Moving)(standing)
         const scene = (yield* s.state).scene
-        const [part, at] = [{ collection: "flaps", id: "left" }, middleOf(scene, "flaps/left")]
-        const spec = Drag.specAt(target)(standing, scene, part, at)
+        const at = middleOf(scene, "flaps/left")
+        const spec = target.specAt(standing, scene, "flaps/left", at)
         // The flap pressed, and the pointer taken in one move to where the press lands in each pose in turn.
         yield* s.drag(at, at, { steps: 1, release: false })
         expect((yield* s.state).selection).toEqual(["flaps/left"])
         let from = standing
         for (const name of ["left-flap-ajar", "left-flap-up", "left-flap-back"]) {
-          const choice = Option.getOrThrow(Array.findFirst(Drag.reach(spec), (c) => c.key === `pose:${name}`))
-          yield* s.move(yield* Drag.targetOf(target)(standing, scene, part, at, choice))
-          const shown = dragOf(yield* s.state)
-          expect(shown?.shown?.key).toBe(`pose:${name}`)
+          const choice = Option.getOrThrow(Array.findFirst(Drag.reach(spec, target), (c) => c.key === `pose:${name}`))
+          yield* s.move(yield* Drag.targetOf(target, standing, scene, "flaps/left", at, choice))
+          const shown = previewOf(yield* s.state)
+          expect(Option.getOrUndefined(shown?.shown ?? Option.none())?.key).toBe(`pose:${name}`)
           yield* s.frame(320)
           // Each frame each 16 ms is Parcel drawn as a script that poses it by name moves it, then the drag's frame.
           const line = yield* Script.plan(Script.make([Script.after(Script.Posed.make({ name }))]), actor, from)

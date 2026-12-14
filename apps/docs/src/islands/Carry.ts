@@ -1,12 +1,14 @@
 /**
  * A live board's answers to the docs character's asks (`dropAsk.ts`, DESIGN-3 §11). Before a drop, where a part held
- * at a point goes when it drops into another part, in the board's scene: the state is the one a press there reaches
- * that puts the part into the other (an `into` gesture), and the point is read off that state drawn (`Drag.targetOf`).
- * After it, where the board's model puts the part: in the part its parent field names (`Board.landed`). The board
- * island answers with them; the tests place them as the island does.
+ * at a point goes when it drops into another part, in the board's scene: the action is the one a press there reaches
+ * that puts the part into the other (an `into` gesture) on the board's target (`Diagram.dragTarget`, the page's drags
+ * in it), and the point is read off that state drawn (`Drag.targetOf`). After it, where the board's model puts the
+ * part: in the part its parent field names (`Board.landed`). The board island answers with them; the tests place them
+ * as the island does.
  */
 import * as Board from "effect-diagram/Board"
-import * as Drag from "effect-diagram/DragV1"
+import type * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
@@ -19,20 +21,19 @@ import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
 export const dropPlace = <M>(
-  target: Drag.Target<M>,
+  target: Diagram.DragTarget<M>,
   model: M,
   scene: Scene.Scene,
-  drop: { readonly part: string; readonly into: string; readonly at: Scene.Point },
-  drag?: Drag.Override<M>
+  drop: { readonly part: string; readonly into: string; readonly at: Scene.Point }
 ): Effect.Effect<Scene.Point, Script.ScriptError, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const ref = yield* Effect.fromOption(Part.fromKey(drop.part), () => new Script.UnknownPart({ part: drop.part }))
-    const states = Drag.reach(Drag.specAt(target)(model, scene, ref, drop.at, { drag }))
-    const state = yield* Effect.fromOption(
-      Array.findFirst(states, (c) => c.gesture === "into" && String.endsWith(c.key, `:${drop.into}`)),
+    yield* Effect.fromOption(Part.fromKey(drop.part), () => new Script.UnknownPart({ part: drop.part }))
+    const actions = Drag.reach(target.specAt(model, scene, drop.part, drop.at), target)
+    const action = yield* Effect.fromOption(
+      Array.findFirst(actions, (c) => c.gesture === "into" && String.endsWith(c.key, `:${drop.into}`)),
       () => new Script.Unreachable({ reason: `${drop.part} can't be dropped into ${drop.into}.` })
     )
-    return yield* Drag.targetOf(target)(model, scene, ref, drop.at, state)
+    return yield* Drag.targetOf(target, model, scene, drop.part, drop.at, action)
   })
 
 /**

@@ -33,7 +33,11 @@ export const labelOf = (scene: Scene.Scene, part: string): string => {
 /** What changed, in words: the place a drop lands, the part held, the part pinned or selected, or the pin let go. */
 export const sayOf = (s: Board.State<unknown>, v: Viewed, gone: string | undefined): string => {
   if (s.interaction._tag === "Dragging") {
-    return s.interaction.frame.choice?.label ?? `Holding ${labelOf(s.scene, s.interaction.part)}. ${SAID.held}`
+    const part = s.interaction.part
+    return Option.match(s.interaction.preview.choice, {
+      onNone: () => `Holding ${labelOf(s.scene, part)}. ${SAID.held}`,
+      onSome: (choice) => choice.label
+    })
   }
   const part = s.selection[0]
   const cap = (t: string) => String.replace(t, /^the line /, "The line ")

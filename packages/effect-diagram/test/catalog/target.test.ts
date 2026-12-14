@@ -2,11 +2,12 @@
  * `Diagram.dragTarget`: a flowchart as a drag's target, its choices applied as their patches and drawn as `drawTotal`
  * draws them. A node dragged to a hand-chosen place lands the hand-written patch; `apply` refuses a choice whose patch
  * no longer applies; `chain` of two choices applies as both, and the held line follows its moved end; a drop where the
- * press stayed changes nothing.
+ * press stayed changes nothing; and a press moved at once, still nearest its own place, drops nothing, the start's own
+ * state (`stay`) known from the press.
  *
  * Each is checked on the real target and shown failing on a target broken just so: one whose render ignores the state,
  * one whose `apply` keeps the model when a patch fails, one whose `chain` keeps only the later choice, one whose held
- * line keeps its old key, and one whose `apply` writes the layout it found missing.
+ * line keeps its old key, one whose `apply` writes the layout it found missing, and one whose `stay` has no guess.
  */
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -150,5 +151,42 @@ layer(Testing.TestTextMetrics.layer())("Diagram.dragTarget", (it) => {
         apply: (m, choice) => Option.map(target.apply(m, choice), (next) => ({ ...next, layout: next.layout ?? {} }))
       }
       expect(yield* dropAfter(touched, scene, "nodes/a", still)).not.toEqual(Option.none())
+    }))
+
+  it.effect("a press moved at once, still nearest its own place, drops nothing: stay is known from the press", () =>
+    Effect.gen(function*() {
+      // A board starts a drag at the first move past its slop, so that move is matched before any render lands. Beside
+      // b's own place, a page's choice guessed 24 px to its right: 4 px right of the press, b's own place is 4 px off
+      // and the page's 20, so b stays where it is, and a drop there lands nothing.
+      const { scene } = yield* Diagram.draw(Flowchart, model, { width: 480 })
+      const at = middleOf(boxOf(scene, "nodes/b"))
+      const rename: Diagram.Choice = {
+        key: "rename",
+        gesture: "custom",
+        label: "Rename B",
+        patch: [{ op: "replace", path: "/nodes/b/label", value: "Bee" }],
+        layout: []
+      }
+      const beside = (stay: (generated: Diagram.Generated<Model>) => Drag.Spec<Model, Diagram.Choice>) =>
+        Diagram.dragTarget(Flowchart, {
+          drag: (generated) => Drag.closest([stay(generated), Drag.fixed(rename, { guess: { x: at.x + 24, y: at.y } })])
+        })
+      const movedAtOnce = (on: Diagram.DragTarget<Model>) =>
+        Effect.scoped(Effect.gen(function*() {
+          const session = yield* Drag.start(on, {
+            state: model,
+            scene,
+            part: "nodes/b",
+            pointer: Drag.sample(at, 0, 0)
+          })
+          yield* session.move(Drag.sample({ x: at.x + 4, y: at.y }, 1, 16))
+          yield* session.awaitSettled
+          return yield* session.drop
+        }))
+      expect(yield* movedAtOnce(beside((generated) => generated.stay))).toEqual(Option.none())
+      // Broken: the start's own state with no guess, known only once its turn to be checked comes, after the move.
+      const STAY: Diagram.Choice = { key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] }
+      const unguessed = beside(() => Drag.fixed<Model, Diagram.Choice>(STAY))
+      expect(yield* movedAtOnce(unguessed)).not.toEqual(Option.none())
     }))
 })

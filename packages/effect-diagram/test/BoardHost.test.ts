@@ -13,7 +13,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Draw from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
+import * as Drag from "effect-diagram/Drag"
 import * as Film from "effect-diagram/Film"
 import * as Host from "effect-diagram/Host"
 import * as HostTesting from "effect-diagram/HostTesting"
@@ -320,7 +320,7 @@ const SpringHand = PlainHand.pipe(Draw.moving({
   manner: Manner.blend<Hand>({ join: Mix.spring(Mix.fromSchema(Hand), { frequency: 3, damping: 0.4 }) })
 }))
 /** A page's drag of the hand: it falls into the nearer of no turn and a quarter turn. */
-const poses = (): Drag.Spec<Hand> =>
+const poses: Draw.Override<Hand> = () =>
   Drag.closest([Drag.fixed(turned(0), { guess: tipAt(0) }), Drag.fixed(turned(90), { guess: tipAt(90) })])
 /** The turn a frame draws the hand's tip at, in degrees. */
 const turnIn = (scene: Scene.Scene | undefined) =>
@@ -426,7 +426,9 @@ describe("Board.cast", () => {
 
   it.effect("plays a character's switch of pose and its drop as its manner's move, as the board plays them", () =>
     scoped(Effect.gen(function*() {
-      const s = yield* TestSession.make(SpringHand)({ turn: 0 }, { drag: poses })
+      const s = yield* TestSession.make(SpringHand)({ turn: 0 }, {
+        target: Draw.dragTarget(SpringHand, { drag: poses })
+      })
       const acting = yield* hand(tipAt(0), tipAt(90), undefined, [6, 36, 90], { part: "hands/tip", rate: BOARDS })
       const { drawn, board } = yield* bothWays(s, acting)
       sameFrames(drawn, board)

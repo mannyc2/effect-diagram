@@ -36,7 +36,11 @@ const gaps = (): Drag.Gaps => {
   return { gapIn: far - Units.ScreenPx.get(feel.stickinessPx), gapOut: far }
 }
 
-/** The catalog's drags for a press on `part`, grabbed at `grab`: one spec per gesture it has, `all` the default. */
+/**
+ * The catalog's drags for a press on `part`, grabbed at `grab`: one spec per gesture it has, `all` the default. `stay`
+ * is guessed where the press grabbed the part on the scene pressed, its exact target, so the start's own state is known
+ * from the press: a board's first move, matched before any render lands, finds it as it finds every other state.
+ */
 export const generate = <M>(
   catalog: Part.Catalog,
   engines: ReadonlyArray<Layout.Engine>,
@@ -46,7 +50,7 @@ export const generate = <M>(
   part: Part.Ref,
   grab: Drag.Grab
 ): Generated<M> => {
-  const stay = fixed<M>(STAY)
+  const stay = fixed<M>(STAY, Drag.grabPoint(scene, Part.key(part), grab))
   const cx = contextOf(catalog, model, scene, part, grab)
   if (cx === undefined) {
     return {

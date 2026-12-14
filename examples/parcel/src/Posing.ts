@@ -9,9 +9,13 @@
  * pose, a named partial state on that layer kept in the state's poses as data, and the layer holds it, so the state
  * is the one a script's `Posed` of the name makes. A drop on a pose of the table, or on one made before, saves nothing.
  *
+ * Each drag is written once as a plan (`Plan`: the states, their guesses, what a drop saves), which `drags` builds on
+ * `Drag` for the board, and `PosingV1` on the v1 drag for the v1 callers left.
+ *
  * @since 0.1.0
  */
-import * as Drag from "effect-diagram/DragV1"
+import type * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
@@ -136,7 +140,7 @@ const savedAs = (label: string, names: ReadonlyArray<readonly [Poses.Layer, stri
  */
 export const save =
   <E>(type: Type<E>, options?: { readonly name?: string | undefined }) =>
-  (choice: Drag.Choice, model: State): Drag.Choice =>
+  (choice: Diagram.Choice, model: State): Diagram.Choice =>
     Result.match(Patch.apply(type)(model, choice.patch), {
       onFailure: () => choice,
       onSuccess: (landed) => {
@@ -183,16 +187,38 @@ export interface Axis {
 const pointerOf = (key: string): string => `/numbers/${String.replaceAll(".", "/")(key)}`
 
 /**
- * A drag of some of the numbers, by dotted key, each held to the kit's range (`Body.RANGES`) or within it: a `vary`
- * whose constraint is the ranges, and whose guess is the state drawn (`grabbedIn`), so the numbers solved under the
+ * A drag of some of the numbers, as a drag engine builds its `vary` from it: the numbers it starts at, the choice each
+ * value of them makes, the constraints that hold them to their ranges (each met at most 0), the guess of where each
+ * value draws the part pressed, and each number's keyboard nudge.
+ */
+export interface Varied {
+  readonly params: ReadonlyArray<number>
+  readonly choiceAt: (params: ReadonlyArray<number>) => Diagram.Choice
+  readonly constraints: ReadonlyArray<(params: ReadonlyArray<number>) => number>
+  readonly guess: (params: ReadonlyArray<number>) => Scene.Point
+  readonly step: ReadonlyArray<number>
+}
+
+/** A number's floor and ceiling as constraints, those it has: none for an end at infinity. */
+const within = (axis: { readonly min: number; readonly max: number; readonly from: number }, k: number) => {
+  const n = (params: ReadonlyArray<number>) => params[k] ?? axis.from
+  return [
+    ...(globalThis.Number.isFinite(axis.min) ? [(params: ReadonlyArray<number>) => axis.min - n(params)] : []),
+    ...(globalThis.Number.isFinite(axis.max) ? [(params: ReadonlyArray<number>) => n(params) - axis.max] : [])
+  ]
+}
+
+/**
+ * A drag of some of the numbers, by dotted key, each held to the kit's range (`Body.RANGES`) or within it: a vary
+ * whose constraints are the ranges, and whose guess is the state drawn (`grabbedIn`), so the numbers solved under the
  * pointer put the part there before a render lands. Its states are exact; `save` keeps a drop's to hundredths.
  */
-export const varying = (
+export const varied = (
   model: State,
   pressed: Pressed,
   axes: ReadonlyArray<Axis>,
   label: (shown: ReadonlyArray<number>) => string
-): Drag.Spec<State> => {
+): Varied => {
   const at = Poses.flatten(model.numbers)
   const held = Array.map(axes, ({ key, max, min, step }) => ({
     key,
@@ -220,9 +246,9 @@ export const varying = (
       return point
     })
   }
-  return Drag.vary<State>({
+  return {
     params: Array.map(held, (axis) => axis.from),
-    state: (params) => {
+    choiceAt: (params) => {
       const now = values(params)
       const near = Array.map(now, hundredths)
       return {
@@ -233,14 +259,16 @@ export const varying = (
         layout: []
       }
     },
-    constraint: (params) =>
-      Array.flatMap(held, (axis, k) => {
-        const n = params[k] ?? axis.from
-        return Array.filter([axis.min - n, n - axis.max], (gap) => globalThis.Number.isFinite(gap))
-      }),
+    constraints: Array.flatMap(held, within),
     guess: (params) => guess(values(params)),
     step: Array.map(held, (axis) => axis.step)
-  })
+  }
+}
+
+/** A state to drop on, as a drag engine builds its `fixed` from it: the choice, and where it draws the part pressed. */
+export interface Onto {
+  readonly choice: Diagram.Choice
+  readonly guess: Scene.Point | undefined
 }
 
 /** A state's numbers under some keys. */
@@ -251,8 +279,8 @@ const under = (state: State, keys: (key: string) => boolean): Poses.Flat =>
 const AS_IT_IS = "as it is"
 
 /**
- * Drags onto named states, the model as it is first, then the first of those that put the numbers under `keys` in
- * one place, each guessed where it draws the part pressed.
+ * Named states to drop on, the model as it is first, then the first of those that put the numbers under `keys` in one
+ * place, each guessed where it draws the part pressed.
  */
 const ontoEach = <E>(
   type: Type<E>,
@@ -260,15 +288,14 @@ const ontoEach = <E>(
   pressed: Pressed,
   states: ReadonlyArray<readonly [string, State]>,
   keys: (key: string) => boolean
-): ReadonlyArray<Drag.Spec<State>> =>
+): ReadonlyArray<Onto> =>
   Array.map(
     Array.dedupeWith([[AS_IT_IS, model] as const, ...states], ([, a], [, b]) =>
       Equal.equals(under(a, keys), under(b, keys))),
-    ([name, to]) =>
-      Drag.fixed<State>(
-        { key: `pose:${name}`, gesture: "custom", label: name, patch: Patch.diff(type)(model, to), layout: [] },
-        { guess: Option.getOrUndefined(grabbedIn(to, pressed)) }
-      )
+    ([name, to]) => ({
+      choice: { key: `pose:${name}`, gesture: "custom", label: name, patch: Patch.diff(type)(model, to), layout: [] },
+      guess: Option.getOrUndefined(grabbedIn(to, pressed))
+    })
   )
 
 /** The model holding other poses, its numbers moved as far as those poses move them (`Poses.moved`). */
@@ -285,17 +312,29 @@ const posing = (model: State, layer: Poses.Layer): ReadonlyArray<readonly [strin
 /** Hundredths, for a label. */
 const shown = (n: number | undefined): string => `${hundredths(n ?? 0)}`
 
-/** A side of the box, dragged: it squashes or stretches, and its top slides over its base. Its drop is saved. */
-export const side = <E>(type: Type<E>, model: State, pressed: Pressed): Drag.Spec<State> =>
-  Drag.onDrop(
-    varying(
-      model,
-      pressed,
-      [{ key: "body.squash", step: 0.02 }, { key: "body.rack", step: 0.02 }],
-      ([squash, rack]) => `The box squashed to ${shown(squash)}, its top slid ${shown(rack)} across`
-    ),
-    save(type)
+/** How far from its nearest pose a flap is let go to follow the pointer, in px. */
+export const FREE = 12
+
+/**
+ * One of Parcel's own drags, as a drag engine builds it (`drags` here, `PosingV1` on the v1 drag): a vary of some
+ * numbers, its drop saved; the nearest of some states, sticky by 8 px, and more than `FREE` px from any a vary of
+ * `far`'s numbers, its drop saved, where given; or between some states, by Parcel's join, its drop saved.
+ */
+export type Plan =
+  | { readonly _tag: "Vary"; readonly varied: Varied }
+  | { readonly _tag: "Closest"; readonly onto: ReadonlyArray<Onto>; readonly far: Varied | undefined }
+  | { readonly _tag: "Between"; readonly onto: ReadonlyArray<Onto> }
+
+/** A side of the box, dragged: it squashes or stretches, and its top slides over its base. */
+export const side = (model: State, pressed: Pressed): Plan => ({
+  _tag: "Vary",
+  varied: varied(
+    model,
+    pressed,
+    [{ key: "body.squash", step: 0.02 }, { key: "body.rack", step: 0.02 }],
+    ([squash, rack]) => `The box squashed to ${shown(squash)}, its top slid ${shown(rack)} across`
   )
+})
 
 /** The box's faces, by the sides `Box` names them. */
 const FACES: ReadonlyArray<Box.Side> = ["front", "right", "left", "top", "bottom"]
@@ -319,15 +358,16 @@ const farthest = (shows: (turn: number) => boolean, from: number, to: number): n
 
 /**
  * A corner of a face of the box, dragged: the box spins round, within the kit's range and as far as the face shows
- * (half of it, or as much as shows already), so what the pointer holds stays drawn. Its drop is saved.
+ * (half of it, or as much as shows already), so what the pointer holds stays drawn.
  */
-export const corner = <E>(type: Type<E>, model: State, pressed: Pressed, face: Box.Side): Drag.Spec<State> => {
+export const corner = (model: State, pressed: Pressed, face: Box.Side): Plan => {
   const turn = model.numbers.body.turn
   const range = Body.RANGES["body.turn"] ?? { minimum: turn, maximum: turn }
   const floor = Math.min(SHOWS, showsAt(model, face, turn))
   const shows = (to: number) => showsAt(model, face, to) >= floor
-  return Drag.onDrop(
-    varying(
+  return {
+    _tag: "Vary",
+    varied: varied(
       model,
       pressed,
       [{
@@ -337,9 +377,8 @@ export const corner = <E>(type: Type<E>, model: State, pressed: Pressed, face: B
         max: farthest(shows, turn, range.maximum)
       }],
       ([to]) => `The box turned ${shown(to)}°`
-    ),
-    save(type)
-  )
+    )
+  }
 }
 
 /** How near a corner of the box a press is that spins it: a fifth of the width of its front's top edge. */
@@ -368,20 +407,17 @@ export const atCorner = (model: State, face: Box.Side, at: Scene.Point): boolean
   })
 }
 
-/** How far from its nearest pose a flap is let go to follow the pointer, in px. */
-const FREE = 12
-
 /**
  * A top flap, dragged: it falls into the nearest of its poses, sticky by 8 px, and more than `FREE` px from any, the
  * lid opens as far as the pointer takes it, a drop there saved.
  */
-export const flap = <E>(type: Type<E>, model: State, pressed: Pressed, which: "left" | "right"): Drag.Spec<State> => {
+export const flap = <E>(type: Type<E>, model: State, pressed: Pressed, which: "left" | "right"): Plan => {
   const key = `flaps.${which}.open`
-  const opens = varying(model, pressed, [{ key, step: 4 }], ([open]) => `The ${which} flap opened ${shown(open)}°`)
-  const poses = posing(model, `${which}Flap`)
-  return Drag.closest(ontoEach(type, model, pressed, poses, (k) => k === key), { stickiness: 8 }).pipe(
-    Drag.whenFar(Drag.onDrop(opens, save(type)), { gap: FREE })
-  )
+  return {
+    _tag: "Closest",
+    onto: ontoEach(type, model, pressed, posing(model, `${which}Flap`), (k) => k === key),
+    far: varied(model, pressed, [{ key, step: 4 }], ([open]) => `The ${which} flap opened ${shown(open)}°`)
+  }
 }
 
 /** A mitten, dragged while the mittens are worn: it falls into the nearest of the hands' poses that moves it. */
@@ -390,12 +426,13 @@ export const mitten = <E>(
   model: State,
   pressed: Pressed,
   which: "left" | "right"
-): Option.Option<Drag.Spec<State>> =>
+): Option.Option<Plan> =>
   model.mittens
-    ? Option.some(Drag.closest(
-      ontoEach(type, model, pressed, posing(model, "hands"), String.startsWith(`hands.${which}.`)),
-      { stickiness: 8 }
-    ))
+    ? Option.some({
+      _tag: "Closest",
+      onto: ontoEach(type, model, pressed, posing(model, "hands"), String.startsWith(`hands.${which}.`)),
+      far: undefined
+    })
     : Option.none()
 
 /**
@@ -414,14 +451,12 @@ const facing = (model: State): ReadonlyArray<readonly [string, State]> =>
 
 /**
  * The face, dragged by a part of it (`keys`, the numbers that shape that part): between the attitudes' faces that
- * shape it apart, each as near as it puts the part, blended by Parcel's join. Its drop is saved.
+ * shape it apart, each as near as it puts the part, blended by Parcel's join.
  */
-export const face = <E>(
-  type: Type<E>,
-  model: State,
-  pressed: Pressed,
-  keys: (key: string) => boolean
-): Drag.Spec<State> => Drag.onDrop(Drag.between(ontoEach(type, model, pressed, facing(model), keys)), save(type))
+export const face = <E>(type: Type<E>, model: State, pressed: Pressed, keys: (key: string) => boolean): Plan => ({
+  _tag: "Between",
+  onto: ontoEach(type, model, pressed, facing(model), keys)
+})
 
 /** The numbers that shape a part of the face: an eye's opening, a brow's raise and tilt, the mouth's every number. */
 const shaping = (part: Part.Ref): Option.Option<(key: string) => boolean> => {
@@ -441,14 +476,24 @@ const shaping = (part: Part.Ref): Option.Option<(key: string) => boolean> => {
 const sideOf = (id: string): Option.Option<"left" | "right"> =>
   id === "left" || id === "right" ? Option.some(id) : Option.none()
 
-/** A part's drag of Parcel's own, by its collection and where it was pressed; none for a part it has none for. */
-const own = <E>(type: Type<E>, model: State, part: Part.Ref, press: Drag.Press): Option.Option<Drag.Spec<State>> => {
+/**
+ * A part's drag of Parcel's own, by its collection and where it was pressed (DESIGN-3 §10): a side of the box
+ * (`box/front`, …) squashes or shears it and a corner of it spins it, a flap (`flaps/left`) opens, a mitten
+ * (`hands/left`) falls into a pose of the hands, and a part of the face (`eyes/left`, `brows/left`, `face/mouth`) goes
+ * between faces. None for a part it has none for.
+ */
+export const planOf = <E>(
+  type: Type<E>,
+  model: State,
+  part: Part.Ref,
+  press: Drag.Press
+): Option.Option<Plan> => {
   const pressed: Pressed = { ...press, key: Part.key(part) }
   switch (part.collection) {
     case "box":
       return Option.map(
         faceOf(part.id),
-        (face) => (atCorner(model, face, press.at) ? corner(type, model, pressed, face) : side(type, model, pressed))
+        (face) => (atCorner(model, face, press.at) ? corner(model, pressed, face) : side(model, pressed))
       )
     case "flaps":
       return Option.map(sideOf(part.id), (which) => flap(type, model, pressed, which))
@@ -459,11 +504,48 @@ const own = <E>(type: Type<E>, model: State, part: Part.Ref, press: Drag.Press):
   }
 }
 
+/** A vary of `varied`'s numbers, its drop saved. */
+const varying = <E>(type: Type<E>, v: Varied): Drag.Spec<State, Diagram.Choice> =>
+  Drag.onDrop(
+    Drag.vary<State, Diagram.Choice>({
+      params: v.params,
+      action: v.choiceAt,
+      constraints: v.constraints,
+      guess: v.guess,
+      step: v.step
+    }),
+    save(type)
+  )
+
+/** States to drop on, each a `fixed` guessed where it draws the part pressed. */
+const fixed = (states: ReadonlyArray<Onto>): ReadonlyArray<Drag.Spec<State, Diagram.Choice>> =>
+  Array.map(states, ({ choice, guess }) => Drag.fixed<State, Diagram.Choice>(choice, { guess }))
+
+/** A plan as a drag, its blends mixed by `join` (Parcel's, which the generated drags carry). */
+const specOf = <E>(
+  type: Type<E>,
+  plan: Plan,
+  join: Diagram.Join<State> | undefined
+): Drag.Spec<State, Diagram.Choice> => {
+  switch (plan._tag) {
+    case "Vary":
+      return varying(type, plan.varied)
+    case "Closest": {
+      const near = Drag.closest(fixed(plan.onto), { stickiness: 8 })
+      return plan.far === undefined ? near : Drag.whenFar(near, varying(type, plan.far), { gapIn: FREE, gapOut: FREE })
+    }
+    case "Between":
+      return Drag.onDrop(Drag.between(fixed(plan.onto), { join }), save(type))
+  }
+}
+
 /**
- * Parcel's own drags (DESIGN-3 §10), over the generated ones, for the type a drop is checked against: a side of the
- * box (`box/front`, …) squashes or shears it and a corner of it spins it, a flap (`flaps/left`) opens, a mitten
- * (`hands/left`) falls into a pose of the hands, and a part of the face (`eyes/left`, `brows/left`, `face/mouth`)
- * goes between faces. A drop that poses a layer by hand saves it (`save`). Any other part drags as generated.
+ * Parcel's own drags (DESIGN-3 §10), over the generated ones, for the type a drop is checked against: each part's
+ * plan (`planOf`), its faces blended by Parcel's join. A drop that poses a layer by hand saves it (`save`). Any other
+ * part drags as generated.
  */
-export const drags = <E>(type: Type<E>): Drag.Override<State> => (generated, model, part, press) =>
-  Option.getOrElse(own(type, model, part, press), () => generated.all)
+export const drags = <E>(type: Type<E>): Diagram.Override<State> => (generated, model, part, press) =>
+  Option.match(planOf(type, model, part, press), {
+    onNone: () => generated.all,
+    onSome: (plan) => specOf(type, plan, generated.join)
+  })

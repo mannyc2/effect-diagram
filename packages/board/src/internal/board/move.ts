@@ -1,10 +1,11 @@
 /**
  * A character's changes on the live board (DESIGN-3 §17): a switch of its drag's state, its drop and its way home play
- * as its own move (`Drag.Target.move`), each state of the move drawn as the drag draws its states, where a plain
+ * as its own move (`Diagram.DragTarget.move`), each state of the move drawn as the drag draws its states, where a plain
  * type cross-fades the two drawings (`play.ts`). A state that moves with the pointer shows as it comes. For a reader
  * who asks for less motion, or with `animate: false`, a character plays as a plain type does: it has no mover.
  */
-import type * as Drag from "@effect-diagram/drag/DragV1"
+import type * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Drag from "@effect-diagram/drag/Drag"
 import type * as Transition from "@effect-diagram/morph/Transition"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Clock from "effect/Clock"
@@ -17,10 +18,16 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { emit, type Live, type Mover } from "./live.ts"
 import { cut, nextFrame, play, running } from "./play.ts"
 
-/** A drag's mover, where its target moves by a manner and the board plays motion in full; else none. */
+/** A preview of a diagram's drag. */
+type Preview = Drag.Preview<Diagram.Choice>
+
+/**
+ * A drag's mover, where its target moves by a manner and the board plays motion in full; else none. `start` is the
+ * model the drag's actions apply to (its press's, or a rebase's) and `scene` its drawing.
+ */
 export const moverOf = <M, E>(
   live: Live<M, E>,
-  target: Drag.Target<M>,
+  target: Diagram.DragTarget<M>,
   start: M,
   scene: Scene.Scene
 ): Mover<M> | undefined => {
@@ -29,8 +36,11 @@ export const moverOf = <M, E>(
   return {
     move,
     render: (model) => target.render(model, scene),
-    shownIn: (frame) =>
-      frame.shown === undefined ? start : Option.getOrUndefined(target.apply(start, frame.shown.patch))
+    shownIn: (preview) =>
+      Option.match(preview.shown, {
+        onNone: () => start,
+        onSome: (choice) => Option.getOrUndefined(target.apply(start, choice))
+      })
   }
 }
 
@@ -75,26 +85,26 @@ const playMove = <M, E>(
   })
 
 /**
- * A character's drag frame: a switch to another of the spec's states plays its move from the state on screen to the
- * one shown; a state that moves with the pointer shows at once, any change that plays cut short; any other frame
- * shows once no change plays. `latest()` is the newest frame's scene, which a switch ends on.
+ * A character's drag preview: a switch to another of the spec's states plays its move from the state on screen to the
+ * one shown; a state that moves with the pointer shows at once, any change that plays cut short; any other preview
+ * shows once no change plays. `latest()` is the newest preview's scene, which a switch ends on.
  */
 export const follow = <M, E>(
   live: Live<M, E>,
   mover: Mover<M>,
-  prev: Drag.Frame,
-  frame: Drag.Frame,
+  prev: Preview,
+  preview: Preview,
   initial: boolean,
   latest: () => Scene.Scene,
   plain: Effect.Effect<void>
 ) =>
   Effect.gen(function*() {
-    if (frame.continuous) return yield* cut(live, frame.scene)
-    if (initial || (!prev.continuous && prev.shown?.key === frame.shown?.key)) {
-      if (live.play === undefined) yield* emit(live, frame.scene)
+    if (preview.continuous) return yield* cut(live, preview.scene)
+    if (initial || (!prev.continuous && prev.matchId === preview.matchId)) {
+      if (live.play === undefined) yield* emit(live, preview.scene)
       return
     }
-    const to = mover.shownIn(frame)
+    const to = mover.shownIn(preview)
     yield* to === undefined ? plain : playMove(live, mover, mover.shownIn(prev), to, latest, plain)
   })
 
@@ -105,7 +115,7 @@ export const follow = <M, E>(
 export const landing = <M, E>(
   live: Live<M, E>,
   mover: Mover<M>,
-  last: Drag.Frame,
+  last: Preview,
   motion: Transition.TransitionOptions | undefined
 ) =>
 (scene: Scene.Scene, model: M): Effect.Effect<void> =>
@@ -115,7 +125,7 @@ export const landing = <M, E>(
 export const home = <M, E>(
   live: Live<M, E>,
   mover: Mover<M>,
-  last: Drag.Frame,
+  last: Preview,
   motion: Transition.TransitionOptions | undefined
 ): Effect.Effect<void> =>
   Effect.suspend(() => {

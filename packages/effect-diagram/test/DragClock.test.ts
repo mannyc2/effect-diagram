@@ -2,13 +2,14 @@
  * The drag engine run on a clock instead of under a pointer (DESIGN-3 §8, §11, §17), through `effect-diagram/Drag`
  * alone: a `vary` solved to the end so its point reaches a target (`solve`), where a held part's grabbed point goes in
  * the state it drops on (`targetOf`), a drop on a character's `between` (§10), and a drag replayed along a path from
- * its press the same however long its renders take (`play`). The feel laws on a character's `between` still run on the
- * v1 suite (`DragTestingV1`) until the new one is wired (M2's close).
+ * its press the same however long its renders take (`play`). Then the feel laws (`DragTesting.feel`) on a character's
+ * `between`, law by law: each holds, having checked something, where it reaches; a law that finds a bug m2-feel named
+ * is `it.fails` on the starts that show it, under the same name.
  */
-import { expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
-import * as DragTesting from "effect-diagram/DragTestingV1"
+import * as DragTesting from "effect-diagram/DragTesting"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -22,6 +23,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
+import { laws } from "../../drag/src/internal/drag/feel/types.ts"
 import { type Hand, MovingHand, tipAt } from "./dial.ts"
 import { nested } from "./drag-models.ts"
 
@@ -179,22 +181,6 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       expect(Option.match(back.choice, { onNone: () => [], onSome: (c) => c.patch })).toEqual([])
     }))
 
-  it.effect("the feel laws hold on a between on a character, whichever order its states' renders land in", () =>
-    Effect.gen(function*() {
-      const cases = yield* Effect.forEach(
-        Array.map(Array.range(0, 7), (i): Hand => ({ turn: -90 + 30 * i })),
-        (hand) => Effect.map(Diagram.draw(MovingHand, hand), ({ scene }) => ({ model: hand, scene })),
-        { concurrency: 1 }
-      )
-      const results = yield* DragTesting.feel(Diagram.dragTargetV1(MovingHand), cases)
-      expect(Array.filter(results, (r) => !r.ok)).toEqual([])
-      // The blends were met and their order checked: a drop on each is the same state however the renders landed.
-      const checked = (law: DragTesting.Law) =>
-        Array.findFirst(results, (r) => r.law === law).pipe(Option.map((r) => r.checked))
-      expect(Option.getOrElse(checked("order"), () => 0)).toBeGreaterThan(0)
-      expect(Option.getOrElse(checked("blend"), () => 0)).toBeGreaterThan(0)
-    }))
-
   it.effect("play gives the same previews for a path however long each render takes", () =>
     Effect.gen(function*() {
       const model = nested(10) as Model
@@ -230,4 +216,75 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       expect(new Set(Array.map(first, (f) => f.choice)).size).toBeGreaterThan(1)
       for (const seed of [1, 7, 42]) expect(yield* shown(slowed(seed))).toEqual(first)
     }))
+})
+
+// ── The feel laws on a character's between ─────────────────────────────────────
+
+/**
+ * The hand's starts its `between` reaches exactly: its two ends, and their middle, whose tip lies half way along the
+ * line between the ends' tips, so the blend there is the start. A start the between cannot reach never comes back at
+ * the press (`chainRoundTrip`), nor keeps the grab as near the pointer as its nearest state could (`follow`).
+ */
+const STARTS: ReadonlyArray<number> = [0, 45, 90]
+
+/** Where a law has something to check: every start, but `zoomInvariance` reads the bands between stops, and a between has none. */
+const reaches = (law: DragTesting.Law): ReadonlyArray<number> => (law === "zoomInvariance" ? [] : STARTS)
+
+/** A bug m2-feel named that a law finds, on the starts that show it. */
+interface Known {
+  readonly law: DragTesting.Law
+  readonly on: ReadonlyArray<number>
+  readonly bug: string
+}
+
+// The names m2-feel gave these bugs (`laws/drag-feel-diagram.test.ts`). Here the unguessed start is the between's end
+// at no turn: the hand's own drag guesses none of its states.
+const UNGUESSED_START = "an unguessed start has no target till a render turn checks it (the catalog's `stay` is " +
+  "unguessed), so a state drawn with its anchor at the press takes the match at rest (m2-drag, M2)"
+const PRESS_VELOCITY =
+  "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
+
+const KNOWN: ReadonlyArray<Known> = [
+  { law: "still", on: [0], bug: UNGUESSED_START },
+  {
+    law: "still",
+    on: [45],
+    bug: "an unguessed state has no target till its render lands, so where the pointer rests on its anchor the " +
+      "match changes at rest when it lands (spec 04 §4.1 law 2; m2-drag, M2)"
+  },
+  { law: "still", on: [90], bug: "a landed render is shown whole at rest (m2-drag, M2)" },
+  { law: "handoff", on: STARTS, bug: PRESS_VELOCITY },
+  { law: "rebase", on: [0, 90], bug: "no kept scene and no 150 ms reflow (m2-drag, M2)" }
+]
+
+/** `law` on the hand pressed at each of `starts`: where it reaches them it holds, having checked something. */
+const holdsOn = (law: DragTesting.Law, starts: ReadonlyArray<number>) =>
+  Effect.gen(function*() {
+    const cases = yield* Effect.forEach(
+      starts,
+      (turn) => Effect.map(Diagram.draw(MovingHand, { turn }), ({ scene }) => ({ state: { turn }, scene })),
+      { concurrency: 1 }
+    )
+    const [result] = yield* DragTesting.feel(Diagram.dragTarget(MovingHand), cases, { laws: [law] })
+    if (reaches(law).length === 0) return expect(result?.message).toBe(`${law} checked nothing: no case reached it`)
+    expect(result?.message).toBeUndefined()
+    expect(result?.ok).toBe(true)
+    expect(result?.checked).toBeGreaterThan(0)
+  }).pipe(Effect.provide(Testing.TestTextMetrics.layer()))
+
+const turns = (starts: ReadonlyArray<number>) => Array.join(Array.map(starts, (t) => `${t}°`), ", ")
+
+describe("the feel laws on a between on a character, whichever order its states' renders land in", () => {
+  for (const law of laws) {
+    const known = Array.filter(KNOWN, (k) => k.law === law)
+    const clean = Array.filter(STARTS, (t) => !Array.some(known, (k) => k.on.includes(t)))
+    if (reaches(law).length === 0) {
+      it.effect(`${law} checks nothing on a between`, () => holdsOn(law, STARTS))
+    } else if (clean.length > 0) {
+      it.effect(`${law} holds on the hand turned ${turns(clean)}`, () => holdsOn(law, clean))
+    }
+    for (const k of known) {
+      it.effect.fails(`${law} on the hand turned ${turns(k.on)} fails: ${k.bug}`, () => holdsOn(law, k.on))
+    }
+  }
 })

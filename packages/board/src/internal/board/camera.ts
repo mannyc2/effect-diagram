@@ -56,41 +56,45 @@ export const stepFrom = (zoom: number, up: boolean, options: CameraOptions | und
   return next._tag === "Some" ? next.value : zoom
 }
 
-const move = <M, E>(live: Live<M, E>, next: Camera.Camera) =>
-  Effect.andThen(SubscriptionRef.set(live.camera, next), set(live, { camera: next }))
+/** A camera input: a wheel, a pinch or a zoom key. */
+export type CameraInput =
+  | Extract<Input, { readonly _tag: "Wheel" | "Pinch" }>
+  | { readonly _tag: "Key"; readonly key: ZoomKey }
 
-/** A camera input handled: a wheel, a pinch or a zoom key. */
-export const handleCamera = <M, E>(
-  live: Live<M, E>,
-  s: State<M>,
-  input:
-    | Extract<Input, { readonly _tag: "Wheel" | "Pinch" }>
-    | { readonly _tag: "Key"; readonly key: ZoomKey }
-): Effect.Effect<void> =>
-  Effect.gen(function*() {
-    const options = live.options.camera
-    const camera = yield* SubscriptionRef.get(live.camera)
-    const viewport = viewportOf(s)
-    const middle = { x: viewport.width / 2, y: viewport.height / 2 }
-    switch (input._tag) {
-      case "Wheel": {
-        const behavior = input.ctrl === true ? "zoom" : options?.wheelBehavior ?? "zoom"
-        if (behavior === "none") return
-        if (behavior === "pan") {
-          return yield* move(
-            live,
-            Camera.panBy(camera, { x: input.deltaX / camera.zoom, y: input.deltaY / camera.zoom })
-          )
-        }
-        return yield* move(live, zoomed(camera, Math.pow(2, -input.deltaY / 500), input.at, viewport, options))
-      }
-      case "Pinch":
-        return input.scale > 0 && input.scale < Infinity
-          ? yield* move(live, zoomed(camera, input.scale, input.at, viewport, options))
-          : undefined
-      case "Key": {
-        const zoom = input.key === "0" ? 1 : stepFrom(camera.zoom, input.key !== "-", options)
-        return yield* move(live, zoomed(camera, zoom / camera.zoom, middle, viewport, options))
-      }
+/** The camera after a camera input, in a view of `viewport` px: the same camera when the input moves nothing. */
+export const cameraAfter = (
+  camera: Camera.Camera,
+  input: CameraInput,
+  viewport: Scene.Size,
+  options: CameraOptions | undefined
+): Camera.Camera => {
+  switch (input._tag) {
+    case "Wheel": {
+      const behavior = input.ctrl === true ? "zoom" : options?.wheelBehavior ?? "zoom"
+      return behavior === "none"
+        ? camera
+        : behavior === "pan"
+        ? Camera.panBy(camera, { x: input.deltaX / camera.zoom, y: input.deltaY / camera.zoom })
+        : zoomed(camera, Math.pow(2, -input.deltaY / 500), input.at, viewport, options)
     }
+    case "Pinch":
+      return input.scale > 0 && input.scale < Infinity
+        ? zoomed(camera, input.scale, input.at, viewport, options)
+        : camera
+    case "Key": {
+      const zoom = input.key === "0" ? 1 : stepFrom(camera.zoom, input.key !== "-", options)
+      const middle = { x: viewport.width / 2, y: viewport.height / 2 }
+      return zoomed(camera, zoom / camera.zoom, middle, viewport, options)
+    }
+  }
+}
+
+/** A camera input handled on a board: its camera and its state move together. */
+export const handleCamera = <M, E>(live: Live<M, E>, s: State<M>, input: CameraInput): Effect.Effect<void> =>
+  Effect.gen(function*() {
+    const camera = yield* SubscriptionRef.get(live.camera)
+    const next = cameraAfter(camera, input, viewportOf(s), live.options.camera)
+    if (next === camera) return
+    yield* SubscriptionRef.set(live.camera, next)
+    yield* set(live, { camera: next })
   })

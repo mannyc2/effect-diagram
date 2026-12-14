@@ -20,6 +20,7 @@ import { land } from "./land.ts"
 import { emit, type Held, IDLE, type Live, set, tell } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
+import { startSession } from "./seam.ts"
 
 /** How far a press moves before it drags, in px. */
 const SLOP = 3
@@ -129,7 +130,7 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
       const target = counted(live, Diagram.dragTarget(live.diagram, { look: s.look, width: s.width }))
       // The press's spec, built to test it, when the scene is still the one pressed.
       const options = { drag: live.options.drag, spec: h.start === s.scene ? h.spec : undefined }
-      const session = yield* Drag.start(target)(s.model, s.scene, part.value, h.from, options).pipe(
+      const session = yield* startSession(target, s.model, s.scene, part.value, h.from, options).pipe(
         Scope.provide(scope),
         Effect.provideContext(live.services)
       )

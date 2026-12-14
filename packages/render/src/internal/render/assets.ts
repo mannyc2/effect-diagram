@@ -94,18 +94,24 @@ const jpegSize = (b: Uint8Array): Size | undefined => {
   return undefined
 }
 
-/** A WebP's size from its first chunk: lossy (`VP8 `), lossless (`VP8L`) or extended (`VP8X`). */
-const webpSize = (b: Uint8Array): Size | undefined =>
-  ascii(b, 12, "VP8 ")
-    ? { width: u16le(b, 26) & 0x3fff, height: u16le(b, 28) & 0x3fff }
-    : ascii(b, 12, "VP8L")
-    ? {
-      width: 1 + ((b[21] ?? 0) | (((b[22] ?? 0) & 0x3f) << 8)),
-      height: 1 + (((b[22] ?? 0) >> 6) | ((b[23] ?? 0) << 2) | (((b[24] ?? 0) & 0x0f) << 10))
-    }
-    : ascii(b, 12, "VP8X")
-    ? { width: 1 + u24le(b, 24), height: 1 + u24le(b, 27) }
-    : undefined
+/**
+ * A WebP's size from its first chunk, read only where the chunk holds it whole: lossy (`VP8 `, its size after the start
+ * code 9D 01 2A), lossless (`VP8L`, after its signature byte 2F) or extended (`VP8X`, its canvas). A header cut short is
+ * no size, never 1 × 1.
+ */
+const webpSize = (b: Uint8Array): Size | undefined => {
+  if (ascii(b, 12, "VP8 ")) {
+    const whole = b.length >= 30 && b[23] === 0x9d && b[24] === 0x01 && b[25] === 0x2a
+    return whole ? { width: u16le(b, 26) & 0x3fff, height: u16le(b, 28) & 0x3fff } : undefined
+  }
+  if (ascii(b, 12, "VP8L")) {
+    const bits = (b[21] ?? 0) | ((b[22] ?? 0) << 8) | ((b[23] ?? 0) << 16) | ((b[24] ?? 0) << 24)
+    return b.length >= 25 && b[20] === 0x2f
+      ? { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff) }
+      : undefined
+  }
+  return ascii(b, 12, "VP8X") && b.length >= 30 ? { width: 1 + u24le(b, 24), height: 1 + u24le(b, 27) } : undefined
+}
 
 /** An AVIF's size from its first image spatial extents (`ispe`) box, within the first 64 KB. */
 const avifSize = (b: Uint8Array): Size | undefined => {

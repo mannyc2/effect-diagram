@@ -310,6 +310,11 @@
       "types": "./dist/Time.d.ts",
       "default": "./dist/Time.js"
     },
+    "./ToolState": {
+      "@effect-diagram/source": "./src/ToolState.ts",
+      "types": "./dist/ToolState.d.ts",
+      "default": "./dist/ToolState.js"
+    },
     "./Track": {
       "@effect-diagram/source": "./src/Track.ts",
       "types": "./dist/Track.d.ts",

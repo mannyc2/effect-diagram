@@ -37,6 +37,11 @@
       "types": "./dist/Stage.d.ts",
       "default": "./dist/Stage.js"
     },
+    "./ToolState": {
+      "@effect-diagram/source": "./src/ToolState.ts",
+      "types": "./dist/ToolState.d.ts",
+      "default": "./dist/ToolState.js"
+    },
     "./ui": {
       "@effect-diagram/source": "./src/ui/BoardView.ts",
       "types": "./dist/ui/BoardView.d.ts",

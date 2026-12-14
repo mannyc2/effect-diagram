@@ -6,6 +6,8 @@ dist/Layers.d.ts
 dist/Layers.js
 dist/Stage.d.ts
 dist/Stage.js
+dist/ToolState.d.ts
+dist/ToolState.js
 dist/internal/board/a11y.d.ts
 dist/internal/board/a11y.js
 dist/internal/board/board.d.ts

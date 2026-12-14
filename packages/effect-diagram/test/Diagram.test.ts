@@ -9,8 +9,10 @@ import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -241,6 +243,31 @@ describe("Diagram.draw and the budget", () => {
       expect(yield* yielded(taking(() => clock.move(3)))).toBe(true)
       expect(yield* yielded(taking(() => clock.move(1)))).toBe(false)
     }).pipe(Effect.provide(Text.layerBuiltin)))
+})
+
+describe("a host's text service that dies", () => {
+  const broken = new Error("the text service is down")
+  const dying = Layer.succeed(Text.TextMetrics, Text.TextMetrics.of({ prepare: () => Effect.die(broken) }))
+  const throwing: Diagram.Drawable<typeof example> = {
+    ...Toy,
+    drawing: () => {
+      throw new Error("a drawing that throws")
+    }
+  }
+  /** The defect a draw died with, if it died. */
+  const died = <A, E>(exit: Exit.Exit<A, E>): unknown =>
+    Exit.isFailure(exit) && Cause.hasDies(exit.cause) ? Cause.squash(exit.cause) : undefined
+
+  // spec 08 G6, curation sheet 03: drawUnknown and drawTotal turn a drawing that throws into a scene that says so, and
+  // leave a defect that is not the drawing's, the host's text service dying, a defect.
+  it.effect("is a defect under drawTotal and drawUnknown, where a drawing that throws is a scene saying omitted", () =>
+    Effect.gen(function*() {
+      const input = yield* encoded
+      expect(died(yield* Effect.exit(Effect.provide(Diagram.drawTotal(Toy, example), dying)))).toBe(broken)
+      expect(died(yield* Effect.exit(Effect.provide(Diagram.drawUnknown(Toy, input), dying)))).toBe(broken)
+      const total = yield* Effect.provide(Diagram.drawTotal(throwing, example), Text.layerBuiltin)
+      expect(Array.map(total.problems, (p) => p.code)).toEqual(["omitted"])
+    }))
 })
 
 const isScene = Schema.is(Scene.Schema)

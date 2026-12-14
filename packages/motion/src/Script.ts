@@ -1,7 +1,7 @@
 /**
  * Scripts: facts on times. A fact says what is true from then on (an actor arrived on a part, holds a pose, has
  * pressed a part), never how anything moves. The shared facts are one tagged union of Schemas, none of which names a
- * body; an actor adds its own beside them. `plan` folds a script into a line: the stage read once, a move between each
+ * body; an actor adds its own beside them. `plan` folds a script into a line: the page read once, a move between each
  * two states from the actor's manner, each fact's time pinning one moment of its move, every pinned moment moved to
  * the first frame at or after it and the lengths fitted so it lands there. A mistake is a Problem at its fact, never
  * a failure. A line seeks by replay, so any time gives the same state however it is reached.
@@ -102,7 +102,7 @@ export const decode = Scripts.decode
 export const codes = Scripts.codes
 
 /**
- * Plans a script for an actor from its first state, against one reading of the stage, at the `FrameRate` provided.
+ * Plans a script for an actor from its first state, against one reading of the page, at the `FrameRate` provided.
  * @stability unstable
  */
 export const plan = Scripts.plan
@@ -134,9 +134,9 @@ export const planTime = Scripts.planTime
 
 /**
  * A line that grows while it plays, for facts learned as they come: each told fact appended, planned with those told
- * in the same frame, and its `tell` done when its own moment is drawn, on the stage as it reads then. A fact told before
+ * in the same frame, and its `tell` done when its own moment is drawn, on the page as it reads then. A fact told before
  * its move would leave plays as a film of the same facts would; one told late, taken back or met by a new reading of
- * the stage is planned again from the next frame's state, its velocity kept. A fact told `within` a time is due by then, as a host's input
+ * the page is planned again from the next frame's state, its velocity kept. A fact told `within` a time is due by then, as a host's input
  * waiting on it is: its manner told the room, its keys giving to fit, and what still can't make it `script/late`.
  * Frames are paced on the `Clock`, and each contact due on one goes to `Host.Input` when the host takes input.
  * @stability unstable

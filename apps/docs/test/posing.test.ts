@@ -10,9 +10,9 @@ import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Mix from "effect-diagram/Mix"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import { dragFeel } from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
@@ -48,7 +48,7 @@ const landedOn = <M>(recorded: Board.Recorded<M>) =>
 /** A script of facts one after another, planned from `first` on an empty page. */
 const planned = (facts: ReadonlyArray<Fact>, first: State) =>
   Script.plan(Script.make(Array.map(facts, Script.after)), actors.full, first).pipe(
-    Effect.provide(Stage.layerOf(Stage.snapshotOf({}, view)))
+    Effect.provide(Page.layerOf(Page.snapshotOf({}, view)))
   )
 
 /** Where each pull from the top of its head lands: up tall, down squat, over to either side. */
@@ -146,7 +146,7 @@ layer(Text.layerBuiltin)((it) => {
         { _tag: "Said", text: "That one." }
       ]
       const line = yield* Script.plan(Script.make(Array.map(facts, Script.after)), actors.full, first).pipe(
-        Effect.provide(Stage.layerOf(Stage.snapshotOf({ box: { x: 900, y: 500, width: 120, height: 60 } }, page)))
+        Effect.provide(Page.layerOf(Page.snapshotOf({ box: { x: 900, y: 500, width: 120, height: 60 } }, page)))
       )
       expect(line.problems).toEqual([])
       const at = (fact: number, name: string) =>

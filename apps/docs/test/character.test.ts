@@ -7,9 +7,9 @@
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Mix from "effect-diagram/Mix"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as ScriptTesting from "effect-diagram/ScriptTesting"
-import * as Stage from "effect-diagram/Stage"
 import * as Text from "effect-diagram/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -40,12 +40,12 @@ import { exampleFiles, read } from "../src/files.ts"
 
 const isFace = Schema.is(Face)
 const view = { x: 0, y: 0, width: 1280, height: 800 }
-const page = Stage.snapshotOf({
+const page = Page.snapshotOf({
   intro: { x: 40, y: 120, width: 720, height: 44 },
   chart: { x: 40, y: 200, width: 400, height: 200 },
   "chart#nodes/a": { x: 60, y: 220, width: 80, height: 40 },
   "chart#nodes/b": { x: 300, y: 220, width: 80, height: 40 },
-  // Where a, held, lands when dropped into b, as a live board would stage it: its grip at (320, 236).
+  // Where a, held, lands when dropped into b, as a live board would place it: its grip at (320, 236).
   "chart#nodes/a into chart#nodes/b": { x: 280, y: 232, width: 80, height: 40 }
 }, view)
 const known: Steps.Known = {
@@ -253,7 +253,7 @@ describe("the offers, replayed from recorded signals", () => {
 })
 
 describe("the line", () => {
-  const stage = Layer.mergeAll(Stage.layerOf(page), Text.layerBuiltin)
+  const env = Layer.mergeAll(Page.layerOf(page), Text.layerBuiltin)
   const facts: ReadonlyArray<Fact> = [
     { _tag: "Arrived", on: "chart#nodes/a", id: "a" },
     { _tag: "Said", text: "Hello.", id: "hello" },
@@ -267,7 +267,7 @@ describe("the line", () => {
   const centre = (s: State) =>
     Shapes.centreOf(Option.getOrThrow(Array.findFirst(Shapes.marksOf(s), (m) => m.id === "ch-body")))
 
-  layer(stage)((it) => {
+  layer(env)((it) => {
     it.effect("places facts one after another and gives their moments in order", () =>
       Effect.gen(function*() {
         const line = yield* planned(facts)
@@ -285,7 +285,7 @@ describe("the line", () => {
         expect(line.problems).toEqual([])
       }))
 
-    it.effect("grips a part from on top of it and lets go where its drop is staged, its grip each contact's point", () =>
+    it.effect("grips a part from on top of it and lets go where its drop is placed, its grip each contact's point", () =>
       Effect.gen(function*() {
         const line = yield* planned([
           { _tag: "Arrived", on: "intro", id: "intro" },

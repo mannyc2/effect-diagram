@@ -345,7 +345,7 @@ above:
 - `splits` work only in two-way transitions. `pinnedPoses` replace a mark's pose rather than blend toward it.
 - The contrast guard holds its floor over the guard's own 64 samples. It does not prove a floor between samples.
 - `Script.live` keeps its own film clock (frames paced on `Clock`). It is not built on `Player`: a live line has to
-  re-plan from the stage as it reads, which a timeline of fixed clips cannot do.
+  re-plan from the page as it reads, which a timeline of fixed clips cannot do.
 - `FrameClock` offers `paced` and `layerFixed` only. `layerRaf`/`layerUi` read the browser's animation frames, which is
   platform code: they are `effect/ui`'s, in Phase 4.
 - `composite: "accumulate"` behaves as `"add"`. `visualSignal`'s `props: "local-geometry"` is treated as `"layout"`.

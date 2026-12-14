@@ -24,7 +24,7 @@
  * `render` films a diagram's build, or a module's `Frames.Seekable`: PNG frames into a folder (the default), raw RGBA
  * on stdout (`--to rgba`), or a video through ffmpeg on PATH (`--to mp4|webm|mov`), which is never a dependency.
  * `film` records a film on a page of its own (DESIGN-3 §15's recorded page): a film written as JSON, the film the
- * agent's `film_plan` tool plans (a cast of the types served, each with a script, on a stage), or a module's film. Its
+ * agent's `film_plan` tool plans (a cast of the types served, each with a script, on a page), or a module's film. Its
  * frames go where render's go, or as SVG into a folder (`--to svg`), which takes no rasterizer.
  *
  * What the command can do depends on its host (PAT-03): a rasterizer (PNG), pictures by address (assets), faces beyond

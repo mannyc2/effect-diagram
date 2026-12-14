@@ -17,7 +17,8 @@ export type Shape =
   | { readonly _tag: "Box" }
   | { readonly _tag: "Rect"; readonly radius: number }
   | { readonly _tag: "Ellipse" }
-  | { readonly _tag: "Poly"; readonly points: ReadonlyArray<number>; readonly closed: boolean }
+  /** A path's or polygon's outline, every contour of it, moved so that its box starts at the node's origin. */
+  | { readonly _tag: "Poly"; readonly outline: Scene.Outline }
   /** A backdrop's: the node is traced as its backdrop is. */
   | { readonly _tag: "Like"; readonly index: number }
 
@@ -246,6 +247,29 @@ export const holds = (a: Laid, b: Laid): boolean => {
 
 /** A name under a qualify prefix. */
 export const qualified = (prefix: string, name: string): string => prefix === "" ? name : `${prefix}.${name}`
+
+/**
+ * The box everything below a node takes in its frame, at any depth: every node's box but a link's and what it holds
+ * (drawn in Stage 2). Infinite (from `Infinity` to `-Infinity`) when there is nothing.
+ */
+export const reach = (
+  l: Laid
+): { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number } => {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  const visit = (n: Laid, dx: number, dy: number): void => {
+    for (const c of n.children) {
+      if (c.link !== undefined) continue
+      const [x, y] = [dx + c.x, dy + c.y]
+      x0 = Number.min(x0, x)
+      y0 = Number.min(y0, y)
+      x1 = Number.max(x1, x + c.width)
+      y1 = Number.max(y1, y + c.height)
+      visit(c, x, y)
+    }
+  }
+  visit(l, 0, 0)
+  return { x0, y0, x1, y1 }
+}
 
 /** The bounds of the children that take room (not links), from the node's origin: what a free container's size is. */
 export const extent = (l: Laid): readonly [number, number] => {

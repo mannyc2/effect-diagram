@@ -194,7 +194,7 @@ const visit = (
   const box = { x, y, width: l.width, height: l.height }
   out.live.boxes.set(l, box)
   if (l.link !== undefined) {
-    out.links.push({ l, group })
+    out.links.push({ l, group, frame: matrix })
     return
   }
   const pose = poseOf(l, o, box)
@@ -213,9 +213,16 @@ const visit = (
   for (const c of l.children) visit(c, x + c.x, y + c.y, inner, own, o, out)
 }
 
-/** A subtree drawn with its top-left at a point, for a link's label or a callout's content. */
-export const visitAt = (l: Laid, x: number, y: number, group: string | undefined, o: EvaluateOptions, out: Out): void =>
-  visit(l, x, y, group, undefined, o, out)
+/** A subtree drawn with its top-left at a point, for a link's label or a callout's content, in the link's frame. */
+export const visitAt = (
+  l: Laid,
+  x: number,
+  y: number,
+  group: string | undefined,
+  frame: Scene.Matrix | undefined,
+  o: EvaluateOptions,
+  out: Out
+): void => visit(l, x, y, group, frame, o, out)
 
 /**
  * The scene a visual that is one scene leaf draws: that scene itself, where nothing moves it, names it anew or
@@ -236,9 +243,9 @@ const wholeScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined =>
 /**
  * The scene a whole scene with a visual drawn behind it keeps (`withBackdrop(fromScene(s), v)` at the root): `s`,
  * where nothing moves it, names it anew or draws over the drawing as a whole (as `wholeScene` asks), laid at its own
- * size. Its fields stay (type, fit, engine, layout, palette, points, groups, defs, camera) and the marks are whatever
- * the visual draws, then `s`'s own: so a diagram's drawing taken apart into a visual of its parts, under its emptied
- * scene, compiles back to that drawing.
+ * size. Its fields stay (type, fit, engine, layout, palette, points, defs, camera) and the marks and groups are
+ * whatever the visual draws, then `s`'s own (which its scene leaf brings, as any scene leaf does): so a diagram's
+ * drawing taken apart into a visual of its parts, under its emptied scene, compiles back to that drawing.
  */
 const underScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined => {
   const { node } = p.root
@@ -263,8 +270,7 @@ export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
   for (const d of out.links) drawLink(d, p.look, o, out, visitAt)
   const under = underScene(p, o)
   if (under !== undefined) {
-    const groups = [...(under.groups ?? []), ...out.groups]
-    return { ...under, marks: out.marks, ...(groups.length === 0 ? {} : { groups }) }
+    return { ...under, marks: out.marks, ...(out.groups.length === 0 ? {} : { groups: out.groups }) }
   }
   const scene: Scene.Scene = {
     ...Plain.empty(p.width, p.height),

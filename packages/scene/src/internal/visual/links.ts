@@ -6,7 +6,7 @@
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type * as Look from "../look/lookTypes.ts"
-import { one, polyline } from "../scene/outline.ts"
+import { ID, one, polyline, times } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import * as Anchors from "./anchors.ts"
 import { reach, unit } from "./arrange.ts"
@@ -29,6 +29,8 @@ export interface Live {
 export interface Drawn {
   readonly l: Laid
   readonly group: string | undefined
+  /** The map of the frame the link is drawn in (the poses of the groups around it): none when nothing poses them. */
+  readonly frame: Scene.Matrix | undefined
 }
 
 /** Where marks go. */
@@ -37,26 +39,39 @@ export interface Sink {
   readonly live: Live
 }
 
-/** Draws a subtree with its top-left at a point. */
+/** Draws a subtree with its top-left at a point, in a group whose frame has the given map. */
 export type VisitAt<S extends Sink> = (
   l: Laid,
   x: number,
   y: number,
   group: string | undefined,
+  frame: Scene.Matrix | undefined,
   o: EvaluateOptions,
   out: S
 ) => void
 
-/** A node as anchors see it, where it is now. */
-export const targetOf = (live: Live, l: Laid): Anchors.Target => ({
-  box: live.boxes.get(l) ?? { x: 0, y: 0, width: 0, height: 0 },
-  shape: Anchors.shapeOf(l),
-  matrix: live.matrices.get(l)
-})
+/**
+ * A node as anchors see it from a frame, where it is now: its map is the scene's (every pose above it) taken back
+ * through the frame's inverse, so a link drawn in a posed group finds its ends in the group's own coordinates and the
+ * group's pose, applied when the scene is drawn, puts them on the nodes once.
+ */
+export const targetOf = (live: Live, l: Laid, back?: Scene.Matrix): Anchors.Target => {
+  const own = live.matrices.get(l)
+  return {
+    box: live.boxes.get(l) ?? { x: 0, y: 0, width: 0, height: 0 },
+    shape: Anchors.shapeOf(l),
+    matrix: back === undefined ? own : times(back, own ?? ID)
+  }
+}
 
-const lookupIn = (live: Live, link: Laid) => (ref: Ref): Anchors.Target => {
-  const t = link.targets?.get(ref.id)
-  return t === undefined ? { box: { x: 0, y: 0, width: 0, height: 0 }, shape: { _tag: "Box" } } : targetOf(live, t)
+const lookupIn = (live: Live, d: Drawn) => {
+  const back = d.frame === undefined ? undefined : Anchors.invert(d.frame)
+  return (ref: Ref): Anchors.Target => {
+    const t = d.l.targets?.get(ref.id)
+    return t === undefined
+      ? { box: { x: 0, y: 0, width: 0, height: 0 }, shape: { _tag: "Box" } }
+      : targetOf(live, t, back)
+  }
 }
 
 const cubicAt = (p: ReadonlyArray<Point>, t: number): Point => {
@@ -147,7 +162,7 @@ const connector = <S extends Sink>(
   const { group, l } = d
   const r = l.route
   if (r === undefined) return
-  const lookup = lookupIn(out.live, l)
+  const lookup = lookupIn(out.live, d)
   const snap = node.options.snapTo ?? "outline"
   const [b0, b1] = [Anchors.point(node.from, lookup, snap), Anchors.point(node.to, lookup, snap)]
   const pts = cutEnds(band(r, b0, b1), node.from, node.to, node.options, lookup)
@@ -184,7 +199,7 @@ const connector = <S extends Sink>(
       ...g
     })
   }
-  visitAt(label, x, y, group, o, out)
+  visitAt(label, x, y, group, d.frame, o, out)
 }
 
 const leaderOf = (
@@ -211,7 +226,7 @@ const callout = <S extends Sink>(
   const { group, l } = d
   const content = l.children[0]
   if (content === undefined) return
-  const lookup = lookupIn(out.live, l)
+  const lookup = lookupIn(out.live, d)
   const t = Anchors.point(node.target, lookup)
   const a = node.options.anchor
   const centre = a === undefined
@@ -235,7 +250,7 @@ const callout = <S extends Sink>(
       ...(group === undefined ? {} : { group })
     })
   }
-  visitAt(content, x, y, group, o, out)
+  visitAt(content, x, y, group, d.frame, o, out)
 }
 
 /** A link drawn: a connector or a callout. */

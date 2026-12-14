@@ -8,9 +8,9 @@
  * reduced motion end each move with the character drawn in the same place, and end in the same page state.
  */
 import { describe, expect, it, layer } from "@effect/vitest"
+import type * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import type * as Script from "effect-diagram/Script"
-import type * as Stage from "effect-diagram/Stage"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Digest from "effect/crypto/Digest"
@@ -23,10 +23,10 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { castKey } from "../src/character/castKey.ts"
 import { align } from "../src/character/Character.ts"
+import * as Geo from "../src/character/Geometry.ts"
 import * as Character from "../src/character/pages.ts"
 import type { Tour } from "../src/character/Script.ts"
 import * as Shapes from "../src/character/Shapes.ts"
-import * as Geo from "../src/character/Stage.ts"
 import { type Fact, standOf, type State } from "../src/character/State.ts"
 import * as Tours from "../src/character/Tour.ts"
 import { load } from "./load.ts"
@@ -40,16 +40,16 @@ const castFor = (p: TourPage): Character.Cast =>
 
 /** Where a fact leaves the character at its own moment: a mark's centre on a point, the arrow's tip, or a touch. */
 type Check =
-  | { readonly mode: "centre"; readonly mark: string; readonly point: Stage.Point; readonly part?: string }
-  | { readonly mode: "tip"; readonly point: Stage.Point; readonly part: string }
+  | { readonly mode: "centre"; readonly mark: string; readonly point: Page.Point; readonly part?: string }
+  | { readonly mode: "tip"; readonly point: Page.Point; readonly part: string }
   | { readonly mode: "touch"; readonly part: string }
 
-const shapeOf = (snapshot: Stage.Snapshot, part: string): Stage.Shape =>
+const shapeOf = (snapshot: Page.Snapshot, part: string): Page.Shape =>
   Option.getOrThrowWith(HashMap.get(snapshot.parts, part), () => new Error(`no part ${part}`))
 
-const checksOf = (fact: Fact, after: State, snapshot: Stage.Snapshot): ReadonlyArray<Check> => {
+const checksOf = (fact: Fact, after: State, snapshot: Page.Snapshot): ReadonlyArray<Check> => {
   const shape = (part: string) => shapeOf(snapshot, part)
-  const centre = (part: string, point: Stage.Point, mark = "ch-body"): Check => ({ mode: "centre", mark, point, part })
+  const centre = (part: string, point: Page.Point, mark = "ch-body"): Check => ({ mode: "centre", mark, point, part })
   switch (fact._tag) {
     case "Arrived":
       return [fact.by === "hop" ? { mode: "touch", part: fact.on } : centre(fact.on, Geo.seat(shape(fact.on).box))]
@@ -77,11 +77,11 @@ const checksOf = (fact: Fact, after: State, snapshot: Stage.Snapshot): ReadonlyA
   }
 }
 
-const pointsOf = (m: Shapes.Mark): ReadonlyArray<Stage.Point> =>
+const pointsOf = (m: Shapes.Mark): ReadonlyArray<Page.Point> =>
   Array.map(Array.chunksOf(Shapes.drawnPoints(m), 2), ([x, y]) => ({ x, y: y ?? 0 }))
 
 /** How far a check's mark is from where it must be, in px, on the drawn marks. */
-const miss = (c: Check, marks: ReadonlyArray<Shapes.Mark>, snapshot: Stage.Snapshot): number =>
+const miss = (c: Check, marks: ReadonlyArray<Shapes.Mark>, snapshot: Page.Snapshot): number =>
   Option.match(Array.findFirst(marks, (m) => m.id === (c.mode === "centre" ? c.mark : "ch-body")), {
     onNone: () => Infinity,
     onSome: (m) =>
@@ -92,7 +92,7 @@ const miss = (c: Check, marks: ReadonlyArray<Shapes.Mark>, snapshot: Stage.Snaps
   })
 
 /** Where a check's point must sit for its part: on the part's box for a tip, beside it for a body. */
-const offAnchor = (c: Check, snapshot: Stage.Snapshot): number =>
+const offAnchor = (c: Check, snapshot: Page.Snapshot): number =>
   c.mode === "touch" || c.part === undefined
     ? 0
     : Math.max(0, Geo.gap(shapeOf(snapshot, c.part).box, c.point) - (c.mode === "tip" ? 0 : Geo.R + 0.5))

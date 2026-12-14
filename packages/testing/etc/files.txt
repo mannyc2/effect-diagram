@@ -1,5 +1,7 @@
 LICENSE
 README.md
+dist/internal/testing/attached.d.ts
+dist/internal/testing/attached.js
 dist/internal/testing/doc.d.ts
 dist/internal/testing/doc.js
 dist/internal/testing/run.d.ts

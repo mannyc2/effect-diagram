@@ -8,15 +8,15 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
 import * as Move from "effect-diagram/Move"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Rational from "effect/Rational"
-import { dot, rest, stage, State } from "./script-actor.ts"
+import { dot, page, rest, State } from "./script-actor.ts"
 
 const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
 const ms = (d: Duration.Duration): number => Duration.toMillis(d)
@@ -135,7 +135,7 @@ describe("A join that says how long it takes", () => {
       const join = flight(60)
       const move = yield* Manner.blend<State>({ join })(from, to, { length: Duration.infinity, by: Option.none() })
       expect(Array.map(move.keys, (k) => k.length)).toEqual([join.length?.(from, to)])
-    }).pipe(Effect.provide(Stage.layerOf(stage))))
+    }).pipe(Effect.provide(Page.layerOf(page))))
 })
 
 /** The dot, hopping on an arc that says how long it takes: a crouch, then the flight to its touchdown. */
@@ -156,7 +156,7 @@ const hopper: Script.Actor<State> = {
   align: (fact) => (fact._tag === "Arrived" ? Option.some("touchdown") : Option.none())
 }
 
-layer(Stage.layerOf(stage))("A flight on a line", (it) => {
+layer(Page.layerOf(page))("A flight on a line", (it) => {
   const placed = { ...rest, x: 300, y: 200 }
   const hopTo = (time: number) => Script.make([Script.at(time, Script.Arrived.make({ on: "command" }))])
   const lengthOf = (line: Script.Line<State>) => {

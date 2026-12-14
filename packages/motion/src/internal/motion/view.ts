@@ -22,6 +22,7 @@ import * as Lines from "./line.ts"
 import { BLEND_LENGTH } from "./manner.ts"
 import type { Join } from "./mixTypes.ts"
 import * as Moves from "./move.ts"
+import { Box, Page, type Point, type Snapshot } from "./pageTypes.ts"
 import * as Scripts from "./script.ts"
 import {
   type Actor,
@@ -37,7 +38,6 @@ import {
   UnknownWay,
   Unreachable
 } from "./scriptTypes.ts"
-import { Box, type Point, type Snapshot, Stage } from "./stageTypes.ts"
 import {
   type CameraOptions,
   Fact,
@@ -49,7 +49,7 @@ import {
   View
 } from "./viewTypes.ts"
 
-/** A frame's size, in the stage's px. */
+/** A frame's size, in the page's px. */
 export interface Size {
   readonly width: number
   readonly height: number
@@ -119,7 +119,7 @@ const fitBox = (box: Box, s: Settings): View => {
   return { x: box.x + box.width / 2 - dx / zoom, y: box.y + box.height / 2 - dy / zoom, zoom }
 }
 
-/** The smallest view that fits a box of the stage into a frame's focus, padded, within the zoom limits. */
+/** The smallest view that fits a box of the page into a frame's focus, padded, within the zoom limits. */
 export const solve = (box: Box, frame: Size, framing?: Framing): View => fitBox(box, settingsOf(framing, frame))
 
 /**
@@ -139,7 +139,7 @@ export const matrix = (view: View, scroll: number, frame: Size): Scene.Matrix =>
   return [view.zoom, 0, 0, view.zoom, -view.zoom * c.x, -view.zoom * c.y]
 }
 
-/** Whether a box of the stage shows inside an area of the screen (the whole frame unless given) under a view. */
+/** Whether a box of the page shows inside an area of the screen (the whole frame unless given) under a view. */
 export const shows = (view: View, scroll: number, frame: Size, box: Box, area?: Box): boolean => {
   const c = crop(view, scroll, frame)
   const z = view.zoom
@@ -155,7 +155,7 @@ export const partBox = (snapshot: Snapshot, part: string): Option.Option<Box> =>
 
 const FOLLOW = "the action and a follow are read from the lines a camera watches: plan the camera with View.plan"
 
-/** The view a shot asks for, from the stage as read. */
+/** The view a shot asks for, from the page as read. */
 const lookAt = (s: Settings, snapshot: Snapshot, shot: Shot): Effect.Effect<View, ScriptError> => {
   if (shot === "page") return Effect.succeed(fitBox(snapshot.view, s))
   if (shot === "action") return Effect.fail(new Unreachable({ reason: FOLLOW }))
@@ -204,7 +204,7 @@ export const moveTo = <S>(
 /** The camera's manner: a pan and zoom along its curve, for longer the farther it goes; a cut when asked for. */
 const mannerOf = (framing: Framing | undefined): Manner<View> => (from, to, room) =>
   Effect.gen(function*() {
-    const s = settingsOf(framing, sizeOf(yield* (yield* Stage).now))
+    const s = settingsOf(framing, sizeOf(yield* (yield* Page).now))
     const join: Join<View> = {
       carries: false,
       at: (a, b, p) => Effect.succeed(mixView(a, b, s.ease(p.share)))
@@ -213,7 +213,7 @@ const mannerOf = (framing: Framing | undefined): Manner<View> => (from, to, room
   })
 
 /**
- * The camera as an actor: its states are views, solved from what a fact says to look at (parts of the stage, a box,
+ * The camera as an actor: its states are views, solved from what a fact says to look at (some of the page's parts, a box,
  * the whole page), and its moves pan and zoom. The action and a follow need the lines it watches: `plan` reads them.
  */
 export const camera = (framing?: Framing): Actor<View, Fact> => ({
@@ -222,7 +222,7 @@ export const camera = (framing?: Framing): Actor<View, Fact> => ({
   facts: Fact,
   update: (_state, fact) =>
     Effect.gen(function*() {
-      const snapshot = yield* (yield* Stage).now
+      const snapshot = yield* (yield* Page).now
       const s = settingsOf(framing, sizeOf(snapshot))
       return yield* Fact.match(fact, {
         LookedAt: (looked) => lookAt(s, snapshot, looked.at),
@@ -233,17 +233,17 @@ export const camera = (framing?: Framing): Actor<View, Fact> => ({
   draw: () => Effect.succeed(Scene.empty(0, 0))
 })
 
-/** The view of some parts of the stage, as a camera with this framing solves it: a film's first view. */
+/** The view of some parts of the page, as a camera with this framing solves it: a film's first view. */
 export const lookingAt = (
   parts: Array.NonEmptyReadonlyArray<string>,
   framing?: Framing
-): Effect.Effect<View, ScriptError, Stage> =>
+): Effect.Effect<View, ScriptError, Page> =>
   Effect.gen(function*() {
-    const snapshot = yield* (yield* Stage).now
+    const snapshot = yield* (yield* Page).now
     return yield* lookAt(settingsOf(framing, sizeOf(snapshot)), snapshot, parts)
   })
 
-/** What an actor draws at a time, as a box of the stage; none when it draws nothing. */
+/** What an actor draws at a time, as a box of the page; none when it draws nothing. */
 const extentAt = <R>(cast: Cast<R>, t: number): Effect.Effect<Option.Option<Box>, never, R> =>
   Effect.map(cast.scene(Math.max(0, t)), (scene) => {
     const b = Scene.extent(scene)
@@ -298,7 +298,7 @@ const beatsOf = <R>(
   return [{ at: from, arrive: from }, ...Array.map(ends, (end) => ({ at: end, arrive: end + lag }))]
 }
 
-/** A followed part at `t`: an actor watched, its box averaged over its path back `smooth`; or a part of the stage. */
+/** A followed part at `t`: an actor watched, its box averaged over its path back `smooth`; or a part of the page. */
 const followAt = /*#__PURE__*/ Effect.fnUntraced(function*<R>(
   watching: ReadonlyArray<Cast<R>>,
   snapshot: Snapshot,
@@ -321,7 +321,7 @@ const followAt = /*#__PURE__*/ Effect.fnUntraced(function*<R>(
   })
 })
 
-/** The whole frame at `t`, as a box of the stage: where the page has scrolled to then. */
+/** The whole frame at `t`, as a box of the page: where the page has scrolled to then. */
 const pageAt = <R>(
   snapshot: Snapshot,
   scroll: Line<number, R> | undefined,
@@ -332,7 +332,7 @@ const pageAt = <R>(
     (y) => ({ ...snapshot.view, y })
   )
 
-/** Parts by name at `t`: an actor watched by its line's name, else a part of the stage; none if any is unknown. */
+/** Parts by name at `t`: an actor watched by its line's name, else a part of the page; none if any is unknown. */
 const partsAt = /*#__PURE__*/ Effect.fnUntraced(function*<R>(
   watching: ReadonlyArray<Cast<R>>,
   snapshot: Snapshot,
@@ -377,7 +377,7 @@ const looked = (at: Shot, from: Fact): Fact => lookedAt(at, from.by, from.id)
 /** One view on a time. */
 const single = (fact: Fact, at: number | undefined): ReadonlyArray<Put> => [{ fact, at }]
 
-/** What a camera's directing reads: the lines it watches, the page's scroll, the stage, and its settings. */
+/** What a camera's directing reads: the lines it watches, the page and its scroll, and its settings. */
 interface Directing<R> {
   readonly watching: ReadonlyArray<Cast<R>>
   readonly scroll: Line<number, R> | undefined
@@ -505,7 +505,7 @@ export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/View/plan")(function
   shots: Script<Fact>,
   options?: CameraOptions<R>
 ) {
-  const snapshot = yield* (yield* Stage).now
+  const snapshot = yield* (yield* Page).now
   const s = settingsOf(options, sizeOf(snapshot))
   const watching = options?.watching ?? []
   const directed = yield* direct(shots, {
@@ -524,7 +524,7 @@ export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/View/plan")(function
   else if (opening !== undefined) {
     const box = yield* partsAt(watching, snapshot, opening, 0)
     if (Option.isSome(box)) first = fitBox(box.value, s)
-    else problems.push(Problem.make("script/unknown-part", "", "The camera opens on a part the stage doesn't have."))
+    else problems.push(Problem.make("script/unknown-part", "", "The camera opens on a part the page doesn't have."))
   }
   const line = yield* Scripts.plan(Scripts.make(Array.map(directed, (d) => d.entry)), camera(options), first)
   const sources = Array.map(directed, (d) => d.source)

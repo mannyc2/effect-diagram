@@ -6,8 +6,8 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Effect from "effect/Effect"
 import type * as Rational from "effect/Rational"
 import type { Join, Mixer } from "./mixTypes.ts"
+import type { Page, Snapshot } from "./pageTypes.ts"
 import type { Focus, Placed } from "./scriptTypes.ts"
-import type { Snapshot, Stage } from "./stageTypes.ts"
 import type { Idle, Segment } from "./track.ts"
 
 /** A named moment as placed, before its point and speed are read. */
@@ -58,8 +58,8 @@ export interface State<S, R> {
   readonly line: number
   /** The least hold before a fact with no time, in ms. */
   readonly hold: number
-  /** Gives a seam the one reading of the stage the plan took. */
-  readonly seam: <A, E, R2>(self: Effect.Effect<A, E, R2>) => Effect.Effect<A, E, Exclude<R2, Stage>>
+  /** Gives a seam the one reading of the page the plan took. */
+  readonly seam: <A, E, R2>(self: Effect.Effect<A, E, R2>) => Effect.Effect<A, E, Exclude<R2, Page>>
   readonly snapshot: Snapshot
   /** The state after the facts so far. */
   state: S

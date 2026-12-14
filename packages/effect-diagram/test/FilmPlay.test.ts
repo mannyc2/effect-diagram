@@ -8,9 +8,9 @@ import { expect, layer } from "@effect/vitest"
 import * as Film from "effect-diagram/Film"
 import * as HostTesting from "effect-diagram/HostTesting"
 import * as Motion from "effect-diagram/Motion"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -23,7 +23,7 @@ import * as Rational from "effect/Rational"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
-import { dot, rest, stage } from "./script-actor.ts"
+import { dot, page, rest } from "./script-actor.ts"
 
 const THIRTY = Rational.makeUnsafe(30n, 1n)
 const at30 = Effect.provideService(Script.FrameRate, THIRTY)
@@ -75,7 +75,7 @@ const unplaced = (m: Scene.Mark) => {
 /** Whether two maps are the same to a hair: a film's unscrolled line moves by −0, where the timeline's map has 0. */
 const near = (a: Scene.Matrix, b: Scene.Matrix): boolean => Array.every(a, (v, i) => Math.abs(v - (b[i] ?? NaN)) < 1e-9)
 
-layer(Stage.layerOf(stage))("A film played as a timeline", (it) => {
+layer(Page.layerOf(page))("A film played as a timeline", (it) => {
   it.effect("Motion.frames gives a film's own frames: as many as Film.length, the scenes Film.record shows", () =>
     Effect.gen(function*() {
       const line = yield* hop
@@ -230,7 +230,7 @@ layer(Stage.layerOf(stage))("A film played as a timeline", (it) => {
 })
 
 /** Text a film's frames show: one cut by the frame, one too small, one wholly out, one revealed at 500 ms. */
-const page: Scene.Scene = Scene.overlay(Scene.empty(400, 300), [
+const texts: Scene.Scene = Scene.overlay(Scene.empty(400, 300), [
   text("cut", 360, 50, 80),
   text("far", 900, 50, 40),
   text("small", 40, 120, 40, 9),
@@ -243,11 +243,11 @@ const read = (
   f: Motion.Finding
 ) => [f.problem.code, f.problem.at, f.problem.message, Math.round(f.start), Math.round(f.end)]
 
-layer(Stage.layerOf(stage))("Motion.audit on a film", (it) => {
+layer(Page.layerOf(page))("Motion.audit on a film", (it) => {
   it.effect("checks the text a viewer sees on its frames, ten a second, each problem at its line with its frames", () =>
     Effect.gen(function*() {
       const words = Motion.timeline([
-        { _tag: "Show", scene: page },
+        { _tag: "Show", scene: texts },
         { _tag: "Reveal", targets: ["late"], duration: 300, start: { _tag: "At", time: 500 } }
       ])
       const film = Film.make({ cast: [Film.cast(words, "words")], width: 400, height: 300, rate: THIRTY })

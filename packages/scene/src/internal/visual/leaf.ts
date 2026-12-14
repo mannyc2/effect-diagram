@@ -26,6 +26,7 @@ export const paintOf = (o: ShapePaintOptions, defaults: Scene.Paint = {}): Scene
   if (o.fill !== undefined) out.fill = o.fill
   if (o.stroke !== undefined) out.stroke = o.stroke
   if (o.strokeWidth !== undefined) out.strokeWidth = o.strokeWidth
+  if (o.strokeScaling !== undefined) out.strokeScaling = o.strokeScaling
   if (o.dash !== undefined) out.dash = o.dash
   if (o.opacity !== undefined) out.opacity = o.opacity
   if (o.effect !== undefined) out.effect = o.effect
@@ -87,10 +88,8 @@ export const ellipse = (node: N.CircleNode | N.EllipseNode, c: BoxConstraints, w
   return leafOf(node, who, w, h, leaf, { _tag: "Ellipse" })
 }
 
-/** An outline moved so that its box starts at the origin, with the points it is traced by. */
-const normalized = (
-  outline: Scene.Outline
-): { readonly outline: Scene.Outline; readonly box: Scene.Box; readonly flat: ReadonlyArray<number> } => {
+/** An outline moved so that its box starts at the origin, and that box. */
+const normalized = (outline: Scene.Outline): { readonly outline: Scene.Outline; readonly box: Scene.Box } => {
   const rings = flatten(outline)
   const box = boxOf(ringPoints(rings))
   const [dx, dy] = [globalThis.Number.isFinite(box.x) ? -box.x : 0, globalThis.Number.isFinite(box.y) ? -box.y : 0]
@@ -100,8 +99,7 @@ const normalized = (
       contours: Array.map(outline.contours, (c) => ({ points: Array.map(c.points, shift), closed: c.closed })),
       fillRule: outline.fillRule
     },
-    box: globalThis.Number.isFinite(box.width) ? box : { x: 0, y: 0, width: 0, height: 0 },
-    flat: Array.map(rings[0]?.points ?? [], shift)
+    box: globalThis.Number.isFinite(box.width) ? box : { x: 0, y: 0, width: 0, height: 0 }
   }
 }
 
@@ -136,11 +134,7 @@ export const path = (
     role: role(node.options, lineLike ? "edge" : "node"),
     label: node.options.ariaLabel
   }
-  return leafOf(node, who, w, h, leaf, {
-    _tag: "Poly",
-    points: n.flat,
-    closed: outline.contours[0]?.closed ?? false
-  })
+  return leafOf(node, who, w, h, leaf, { _tag: "Poly", outline: n.outline })
 }
 
 /** Text measured at the look's type scale, wrapped at the widest it may be. */

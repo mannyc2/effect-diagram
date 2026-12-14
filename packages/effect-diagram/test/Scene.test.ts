@@ -318,6 +318,53 @@ describe("scene geometry & security regressions", () => {
     )
   })
 
+  it("traces an open path to its last end when its last side runs along the ray, and a mark with no area to where the ray leaves it", () => {
+    const spur: Scene.Path = {
+      _tag: "Path",
+      id: "spur",
+      role: "node",
+      outline: Scene.polyline([{ x: 110, y: 0 }, { x: 110, y: 50 }, { x: 0, y: 25 }, { x: 200, y: 25 }])
+    }
+    // From (100, 25) along x: the upright side is crossed at (110, 25), and the last side runs on along the ray to (200, 25).
+    expect(Option.getOrUndefined(Scene.trace(spur, { x: 1, y: 0 }, { origin: { x: 100, y: 25 } }))).toEqual({
+      x: 200,
+      y: 25
+    })
+    // A point: every ray leaves it where it is.
+    const dot: Scene.Rect = { _tag: "Rect", id: "dot", role: "node", x: 10, y: 20, width: 0, height: 0 }
+    expect(Option.getOrUndefined(Scene.trace(dot, { x: 1, y: 1 }))).toEqual({ x: 10, y: 20 })
+    // A line: a ray across it leaves it at its middle, where it starts; one along it at its end.
+    const level: Scene.Path = {
+      _tag: "Path",
+      id: "level",
+      role: "edge",
+      outline: Scene.polyline([{ x: 0, y: 0 }, { x: 100, y: 0 }])
+    }
+    expect(Option.getOrUndefined(Scene.trace(level, { x: 0, y: 1 }))).toEqual({ x: 50, y: 0 })
+    expect(Option.getOrUndefined(Scene.trace(level, { x: 1, y: 0 }))).toEqual({ x: 100, y: 0 })
+    const upright: Scene.Rect = { _tag: "Rect", id: "upright", role: "node", x: 5, y: 0, width: 0, height: 40 }
+    expect(Option.getOrUndefined(Scene.trace(upright, { x: 1, y: 0 }))).toEqual({ x: 5, y: 20 })
+    expect(Option.getOrUndefined(Scene.trace(upright, { x: 0, y: 1 }))).toEqual({ x: 5, y: 40 })
+  })
+
+  it("flies Camera.interpolate through a deep zoom: a pan tiny against the views is a zoom alone, at the zoom's log", () => {
+    // Views 1000 px and 1e6 px wide and a 1 px pan, a millionth of them: the flight is a zoom alone. Midway its zoom is
+    // the two's geometric mean, and its centre has gone w0 / (w0 + w1) = 1/1001 of the way (1000/1001 coming back).
+    const out = Camera.interpolate(Camera.make({ zoom: 1 }), Camera.make({ x: 1, zoom: 0.001 }), 0.5)
+    expect(Math.abs(out.zoom / Math.sqrt(0.001) - 1)).toBeLessThan(1e-9)
+    expect(Math.abs(out.x * 1001 - 1)).toBeLessThan(1e-6)
+    const back = Camera.interpolate(Camera.make({ zoom: 0.001 }), Camera.make({ x: 1, zoom: 1 }), 0.5)
+    expect(Math.abs((back.x * 1001) / 1000 - 1)).toBeLessThan(1e-6)
+    // A tenth of the zoom and a 0.01 px pan: the geometric mean, and 1/11 of the way.
+    const tenth = Camera.interpolate(Camera.make({ zoom: 1 }), Camera.make({ x: 0.01, zoom: 0.1 }), 0.5)
+    expect(Math.abs(tenth.zoom / Math.sqrt(0.1) - 1)).toBeLessThan(1e-9)
+    expect(Math.abs(tenth.x * 1100 - 1)).toBeLessThan(1e-6)
+    // Where the flight's numbers overflow (views past 1e300 px), the log-zoom's path: half the pan, the zoom's log midway.
+    const vast = Camera.interpolate(Camera.make({ zoom: 1 }), Camera.make({ x: 10, zoom: 1e-10 }), 0.5, { span: 1e300 })
+    expect(vast.x).toBe(5)
+    expect(Math.abs(vast.zoom / 1e-5 - 1)).toBeLessThan(1e-9)
+  })
+
   it("propagates NaN cubics and guards zero/singular transforms, empty text, infinite outline, num, safeHref", () => {
     const bad: Scene.Path = {
       _tag: "Path",

@@ -13,8 +13,8 @@ import { Command, Component } from "effect/ui"
 import type * as PageDoc from "../Page.ts"
 import * as Doc from "./Document.ts"
 import * as Dom from "./Dom.ts"
+import type { Reading } from "./Geometry.ts"
 import { Msg, type Names, type Runtime } from "./Model.ts"
-import type { Page } from "./Stage.ts"
 
 const insertAfter = (main: Element, prev: Element | null, el: Element): void => {
   if (prev === null) main.prepend(el)
@@ -27,11 +27,11 @@ export type Lands = ReturnType<typeof commands>["land"]
 /** The commands of one character, over its runtime and what its page names. */
 export const commands = (rt: Runtime, names: Names) => {
   /** Reads the page, once the frame it was asked in is out: a layout read, so never in a frame. */
-  const measure: Effect.Effect<Page> = Effect.andThen(
+  const measure: Effect.Effect<Reading> = Effect.andThen(
     Effect.yieldNow,
     Effect.sync(() => {
       const page = Dom.read(rt.doc, rt.win, names.anchors, names.marks)
-      rt.page = page
+      rt.reading = page
       return page
     })
   )

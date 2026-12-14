@@ -8,9 +8,9 @@
  */
 import { expect, it, layer } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -84,7 +84,7 @@ layer(Text.layerBuiltin)((it) => {
       const tour = yield* decodeTour(tours.tours[0])
       const facts = Array.flatMap(Tour.chaptersOf(tour.steps, {}), (c) => c.facts)
       const line = yield* Script.plan(Script.make(Array.map(facts, Script.after)), actors.full, first).pipe(
-        Effect.provide(Stage.layerOf(Stage.snapshotOf({ drawing }, view)))
+        Effect.provide(Page.layerOf(Page.snapshotOf({ drawing }, view)))
       )
       expect(line.problems).toEqual([])
       // From the end of the pose's move to the end of the tour, past the line said after it, the body is drawn tall.

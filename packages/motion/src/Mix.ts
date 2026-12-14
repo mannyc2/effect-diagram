@@ -50,7 +50,7 @@ export const still = Mixes.still
  *
  * ```ts
  * // A roll that takes as long as its spring takes to come within 0.8 px.
- * const roll = Mix.spring(Mix.fromSchema(Stage.Point), { frequency: 1.6, damping: 1, within: 0.8 })
+ * const roll = Mix.spring(Mix.fromSchema(Page.Point), { frequency: 1.6, damping: 1, within: 0.8 })
  * const key = Move.key(to, { join: roll, name: "arrive" })
  * ```
  * @stability unstable

@@ -1,19 +1,19 @@
 /**
  * The character component's model and messages, and what lives beside the model: the page's cast, the page as last
- * read and the reading the character's line plays on, the touches of what plays and the reader's copy of the page.
+ * read and the page the character's line plays on, the touches of what plays and the reader's copy of the page.
  * The view (`View.ts`), its commands (`Commands.ts`) and its mounts (`Mounts.ts`) read and write them. And the
  * character's modes (r10 §4), which the reader and the moments of what plays move it through.
  */
-import type * as Stage from "effect-diagram/Stage"
+import type * as Page from "effect-diagram/Page"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import type * as SubscriptionRef from "effect/SubscriptionRef"
 import { UiSchema } from "effect/ui"
 import type * as PageDoc from "../Page.ts"
+import type { Reading } from "./Geometry.ts"
 import type * as Offers from "./Offers.ts"
 import type { Cast } from "./pages.ts"
-import type { Page } from "./Stage.ts"
 import type { Touch } from "./Tour.ts"
 
 export type Setting = "auto" | "full" | "reduced" | "off"
@@ -28,9 +28,9 @@ export interface Runtime {
   readonly doc: Document
   readonly win: Window
   /** The page as last read: on load, resize, scroll end and change, never in a frame. */
-  page: Page | undefined
-  /** The reading the character's line plays on: a run's page when it starts, and the page an edit leaves. */
-  readonly stage: SubscriptionRef.SubscriptionRef<Stage.Snapshot>
+  reading: Reading | undefined
+  /** The page the character's line plays on: as read when a run starts, and as an edit leaves it. */
+  readonly page: SubscriptionRef.SubscriptionRef<Page.Snapshot>
   /** Whether what plays is in reduced motion. */
   reduced: boolean
   /** The touches of what plays, in order, and the classes they put on the page, by `anchor␀class`. */

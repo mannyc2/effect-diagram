@@ -11,8 +11,8 @@ import * as Schema from "effect/Schema"
 import { curveOf, lerp } from "./curve.ts"
 import { BLEND_LENGTH } from "./manner.ts"
 import type { Join } from "./mixTypes.ts"
+import { type Box, Page } from "./pageTypes.ts"
 import { type Actor, Fact, UnknownFact, UnknownPart } from "./scriptTypes.ts"
-import { type Box, Stage } from "./stageTypes.ts"
 import { moveTo, ms, partBox, positive } from "./view.ts"
 import type { ScrollerOptions } from "./viewTypes.ts"
 
@@ -63,7 +63,7 @@ export const scroller = (options?: ScrollerOptions): Actor<number> => {
       fact._tag !== "Scrolled"
         ? Effect.fail(new UnknownFact({ fact: fact._tag }))
         : Effect.gen(function*() {
-          const snapshot = yield* (yield* Stage).now
+          const snapshot = yield* (yield* Page).now
           const box = partBox(snapshot, fact.to)
           if (Option.isNone(box)) return yield* new UnknownPart({ part: fact.to })
           const to = scrollTo(align, box.value, scroll, snapshot.view.height, margin)

@@ -4,9 +4,9 @@
  * from Motion.test.ts so vitest runs this file's laws beside that file's.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as ScriptTesting from "effect-diagram/ScriptTesting"
-import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -23,7 +23,7 @@ import { native, onBox, own } from "./parcel-laws.ts"
  * middle, so a top corner tipped toward it comes down on its lid. hero-v3's page has no such part: its copy icon sits
  * below the top of the box Parcel stands on, out of a corner's reach, so there only a mitten reaches it.
  */
-const workbench: Stage.Snapshot = {
+const workbench: Page.Snapshot = {
   parts: HashMap.fromIterable([
     ["floor", { box: { x: 0, y: 600, width: 1200, height: 40 } }],
     ["drawer", { box: { x: 672, y: 510, width: 106, height: 90 } }]
@@ -34,7 +34,7 @@ const workbench: Stage.Snapshot = {
   ],
   view: { x: 0, y: 0, width: 1200, height: 700 }
 }
-const onBench = Layer.mergeAll(Testing.fixedText(), Stage.layerOf(workbench))
+const onBench = Layer.mergeAll(Testing.fixedText(), Page.layerOf(workbench))
 
 /** In onto the floor, a look at the drawer, a corner over it and a nudge, up onto it, a stomp on it, and down. */
 const bench = Script.make([

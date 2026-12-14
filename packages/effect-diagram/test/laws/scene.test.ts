@@ -16,6 +16,12 @@ describe("the scene laws", () => {
       expect(r, r.message).toEqual({ law: "projectUnprojectRoundTrip", ok: true })
     }))
 
+  it.effect("flightLaw: a camera flies van Wijk and Nuij's closed form, a deep zoom too", () =>
+    Effect.gen(function*() {
+      const r = yield* Testing.SceneLaws.flightLaw({ runs: 300 })
+      expect(r, r.message).toEqual({ law: "flight", ok: true })
+    }))
+
   it.effect("mixContinuous: blends move as little as their weights", () =>
     Effect.gen(function*() {
       const r = yield* Testing.SceneLaws.mixContinuous({ runs: 200 })

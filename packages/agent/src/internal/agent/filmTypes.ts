@@ -1,11 +1,11 @@
 /**
- * A film as an agent writes it, and the motion tools' requests and answers, as Schemas: the stage a host read, the
+ * A film as an agent writes it, and the motion tools' requests and answers, as Schemas: the page a host read, the
  * cast (each line a type served, its first state and its script), the page's scroll and the camera, and what `cast`,
  * `film_plan` and `film_sheet` answer. `Agent` re-exports them; the CLI's `film` command reads a film file with them.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
+import * as Page from "@effect-diagram/motion/Page"
 import * as Script from "@effect-diagram/motion/Script"
-import * as Stage from "@effect-diagram/motion/Stage"
 import * as View from "@effect-diagram/motion/View"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Schema from "effect/Schema"
@@ -40,22 +40,22 @@ export const FilmScript = /*#__PURE__*/ Schema.Struct({
 export type FilmScript = typeof FilmScript.Type
 
 /** The page a film plays on, as a host read it: its parts by id, what can be stood on, and its view. */
-export const FilmStage = /*#__PURE__*/ Schema.Struct({
+export const FilmPage = /*#__PURE__*/ Schema.Struct({
   parts: /*#__PURE__*/ about(
     /*#__PURE__*/ Schema.Union([
-      /*#__PURE__*/ Schema.Record(Stage.Part, /*#__PURE__*/ Schema.Union([Stage.Box, Stage.Shape])),
-      /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Tuple([Stage.Part, Stage.Shape]))
+      /*#__PURE__*/ Schema.Record(Page.Part, /*#__PURE__*/ Schema.Union([Page.Box, Page.Shape])),
+      /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Tuple([Page.Part, Page.Shape]))
     ]),
     "The page's parts by id, in document px: each a box {x, y, width, height} or a shape {box, words, outline," +
-      " label}; or a Stage.Snapshot's [id, shape] pairs"
+      " label}; or a Page.Snapshot's [id, shape] pairs"
   ),
   surfaces: /*#__PURE__*/ field(
-    /*#__PURE__*/ Schema.Array(Stage.Surface),
+    /*#__PURE__*/ Schema.Array(Page.Surface),
     "What can be stood on: each part's top edge unless given"
   ),
-  view: /*#__PURE__*/ about(Stage.Box, "The part of the page on screen when it was read, in document px")
+  view: /*#__PURE__*/ about(Page.Box, "The part of the page on screen when it was read, in document px")
 })
-export type FilmStage = typeof FilmStage.Type
+export type FilmPage = typeof FilmPage.Type
 
 /** One line of the cast: an actor of a type served, from its first state, by its script. */
 export const FilmMember = /*#__PURE__*/ Schema.Struct({
@@ -69,7 +69,7 @@ export const FilmMember = /*#__PURE__*/ Schema.Struct({
     "Its first state: a model of its type in the JSON form; the type's example unless given"
   ),
   script: /*#__PURE__*/ field(FilmScript, "Its script; none keeps it as it is"),
-  at: /*#__PURE__*/ field(Stage.Point, "Where its drawing's origin is on the page, in document px; 0, 0 unless given"),
+  at: /*#__PURE__*/ field(Page.Point, "Where its drawing's origin is on the page, in document px; 0, 0 unless given"),
   width: /*#__PURE__*/ field(positive, "The room it is drawn in, in px: a diagram re-forms to fit it"),
   fixed: /*#__PURE__*/ field(Schema.Boolean, "Drawn in the frame's own space, not riding the page's scroll")
 })
@@ -123,14 +123,14 @@ export const FilmCamera = /*#__PURE__*/ Schema.Struct({
   ),
   opening: /*#__PURE__*/ field(
     /*#__PURE__*/ Schema.Union([/*#__PURE__*/ Schema.NonEmptyArray(Schema.String), View.View]),
-    "What the film opens on: parts of the stage, or a view; the whole page unless given"
+    "What the film opens on: some of the page's parts, or a view; the whole page unless given"
   ),
   zoom: /*#__PURE__*/ field(
     /*#__PURE__*/ Schema.Struct({ min: /*#__PURE__*/ opt(positive), max: /*#__PURE__*/ opt(positive) }),
     "How far it may zoom: 1 to 1 (a camera that only pans) unless given"
   ),
-  padding: /*#__PURE__*/ field(Schema.Finite, "Room kept round what it frames, in the stage's px"),
-  focus: /*#__PURE__*/ field(Stage.Box, "The part of the frame what it frames is fitted into, in the frame's px"),
+  padding: /*#__PURE__*/ field(Schema.Finite, "Room kept round what it frames, in the page's px"),
+  focus: /*#__PURE__*/ field(Page.Box, "The part of the frame what it frames is fitted into, in the frame's px"),
   pace: /*#__PURE__*/ field(Pace, "How long a move of the camera takes"),
   lag: /*#__PURE__*/ field(ms, "How long after an actor lands the camera's move to the action settles, in ms"),
   smooth: /*#__PURE__*/ field(ms, "How far back a followed actor's path is smoothed over, in ms"),
@@ -145,7 +145,7 @@ export const FilmPlate = /*#__PURE__*/ Schema.Struct({
     "Where the picture comes from, as a node's: an https or http address, a safe relative path, `asset:<id>`, or a " +
       "raster data URL; all but a data URL load through the host's assets"
   ),
-  box: /*#__PURE__*/ field(Stage.Box, "Where it is drawn, in document px: the stage's view unless given"),
+  box: /*#__PURE__*/ field(Page.Box, "Where it is drawn, in document px: the page's view unless given"),
   fixed: /*#__PURE__*/ field(Schema.Boolean, "Drawn in the frame's own space, not riding the page's scroll")
 })
 export type FilmPlate = typeof FilmPlate.Type
@@ -155,7 +155,7 @@ export const FilmRate = /*#__PURE__*/ Schema.Union([positive, Schema.RationalFro
 export type FilmRate = typeof FilmRate.Type
 
 /**
- * A film in a request: its cast drawn over its stage, the page's scroll and the camera, at a size and a rate.
+ * A film in a request: its cast drawn over its page, the page's scroll and the camera, at a size and a rate.
  * @stability unstable
  */
 export const FilmInput = /*#__PURE__*/ Schema.Struct({
@@ -163,8 +163,8 @@ export const FilmInput = /*#__PURE__*/ Schema.Struct({
     /*#__PURE__*/ Schema.Array(FilmMember),
     "The lines, each an actor of a type served, drawn in order: the first underneath"
   ),
-  stage: /*#__PURE__*/ field(
-    FilmStage,
+  page: /*#__PURE__*/ field(
+    FilmPage,
     "The page the film plays on, as a host read it; an empty page the frame's size unless given"
   ),
   scroll: /*#__PURE__*/ field(FilmScroll, "The page's scroll: none unless given"),
@@ -172,11 +172,11 @@ export const FilmInput = /*#__PURE__*/ Schema.Struct({
   plate: /*#__PURE__*/ field(FilmPlate, "A picture of the page under every frame"),
   width: /*#__PURE__*/ field(
     positive,
-    "The frame's width in px: the stage's view's unless given, else the widest first drawing's"
+    "The frame's width in px: the page's view's unless given, else the widest first drawing's"
   ),
   height: /*#__PURE__*/ field(
     positive,
-    "The frame's height in px: the stage's view's unless given, else the tallest first drawing's"
+    "The frame's height in px: the page's view's unless given, else the tallest first drawing's"
   ),
   rate: /*#__PURE__*/ field(FilmRate, "Frames a second: a number, or a ratio as text (30000/1001); 60 unless given"),
   narration: /*#__PURE__*/ field(

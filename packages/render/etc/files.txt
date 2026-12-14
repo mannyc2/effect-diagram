@@ -10,6 +10,8 @@ dist/Svg.d.ts
 dist/Svg.js
 dist/Video.d.ts
 dist/Video.js
+dist/internal/render/assetAddress.d.ts
+dist/internal/render/assetAddress.js
 dist/internal/render/assetFiles.d.ts
 dist/internal/render/assetFiles.js
 dist/internal/render/assetHttp.d.ts

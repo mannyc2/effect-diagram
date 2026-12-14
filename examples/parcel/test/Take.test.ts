@@ -4,7 +4,7 @@
  * reported and lands as soon as Parcel can make it.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Stage from "effect-diagram/Stage"
+import * as Page from "effect-diagram/Page"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -12,14 +12,14 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
 import * as Take from "../src/hero/Take.ts"
-import page from "./fixtures/hero-stage.json" with { type: "json" }
+import page from "./fixtures/hero-page.json" with { type: "json" }
 
-const snapshot: Stage.Snapshot = {
+const snapshot: Page.Snapshot = {
   parts: HashMap.fromIterable(Record.toEntries(page.parts)),
   surfaces: page.surfaces,
   view: page.view
 }
-const onPage = Layer.mergeAll(Testing.fixedText(), Stage.layerOf(snapshot))
+const onPage = Layer.mergeAll(Testing.fixedText(), Page.layerOf(snapshot))
 
 describe("the take for draft 5", () => {
   it.effect(

@@ -1,15 +1,15 @@
 /**
- * A small actor for the motion core's tests: a dot that hops between parts of the stage, reaches down to press one,
+ * A small actor for the motion core's tests: a dot that hops between parts of the page, reaches down to press one,
  * and wears a face on a layer of its own. Nothing here is a character the library knows; it is written from the
  * public modules alone, as any actor is.
  */
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
 import * as Move from "effect-diagram/Move"
+import * as Page from "effect-diagram/Page"
 import * as Pose from "effect-diagram/Pose"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -32,7 +32,7 @@ export type State = typeof State.Type
 
 export const rest: State = { x: 0, y: 0, squash: 0, lean: 0, turn: 0, face: "rest", blink: 0, presses: 0 }
 
-export const stage = Stage.snapshotOf(
+export const page = Page.snapshotOf(
   {
     headline: { x: 100, y: 200, width: 400, height: 60 },
     copy: { x: 600, y: 400, width: 40, height: 40 },
@@ -45,8 +45,7 @@ export const stage = Stage.snapshotOf(
 
 const partBox = (part: string) =>
   Effect.gen(function*() {
-    const stage = yield* Stage.Stage
-    const snapshot = yield* stage.now
+    const snapshot = yield* (yield* Page.Page).now
     return yield* Option.match(HashMap.get(snapshot.parts, part), {
       onNone: () => Effect.fail(new Script.UnknownPart({ part })),
       onSome: (shape) => Effect.succeed(shape.box)
@@ -55,7 +54,7 @@ const partBox = (part: string) =>
 
 const isFace = Schema.is(State.fields.face)
 
-const update = (state: State, fact: Script.Fact): Effect.Effect<State, Script.ScriptError, Stage.Stage> =>
+const update = (state: State, fact: Script.Fact): Effect.Effect<State, Script.ScriptError, Page.Page> =>
   Script.Fact.match(fact, {
     Arrived: (f) => Effect.map(partBox(f.on), (box) => ({ ...state, x: box.x + box.width / 2, y: box.y, squash: 0 })),
     Posed: ({ name }) =>

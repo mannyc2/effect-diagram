@@ -4,7 +4,7 @@
  *
  * @since 0.1.0
  */
-import type * as Stage from "effect-diagram/Stage"
+import type * as Page from "effect-diagram/Page"
 import * as Number from "effect/Number"
 import type * as Body from "./Body.ts"
 import * as Constants from "./Constants.ts"
@@ -12,7 +12,7 @@ import * as Drawing from "./Drawing.ts"
 import { lerp } from "./internal/lerp.ts"
 import { acted, type State } from "./State.ts"
 
-type Point = Stage.Point
+type Point = Page.Point
 
 /** Its body's turn facing a way across the page, in degrees: right is +1, left -1, the camera 0. */
 export const facing = (way: number): number =>
@@ -26,7 +26,7 @@ export const faced = (numbers: Body.Numbers, way: number): Body.Numbers => ({
   body: { ...numbers.body, turn: facing(way) }
 })
 
-/** Numbers looking at a point of the stage, its eyes turned to it from where the drawing puts them. */
+/** Numbers looking at a point of the page, its eyes turned to it from where the drawing puts them. */
 export const lookingAt = (state: State, numbers: Body.Numbers, point: Point): Body.Numbers => {
   const eyes = Drawing.points(state.build, acted(numbers, state.act), state.place)["eyes"] ?? state.place
   const d = { x: point.x - eyes.x, y: eyes.y - point.y }

@@ -3,7 +3,7 @@
  * nothing to a page's first load. It fetches the page's cast (its tours, anchors and edits: a static file the build
  * wrote, never a model) and mounts the character beside the page, which it does not own.
  */
-import * as Stage from "effect-diagram/Stage"
+import * as Page from "effect-diagram/Page"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Layer from "effect/Layer"
@@ -33,8 +33,8 @@ const program = Effect.gen(function*() {
     cast,
     doc: document,
     win: window,
-    page: undefined,
-    stage: yield* SubscriptionRef.make(Stage.snapshotOf({}, { x: 0, y: 0, width: 0, height: 0 })),
+    reading: undefined,
+    page: yield* SubscriptionRef.make(Page.snapshotOf({}, { x: 0, y: 0, width: 0, height: 0 })),
     reduced: false,
     touched: [],
     applied: new Map(),

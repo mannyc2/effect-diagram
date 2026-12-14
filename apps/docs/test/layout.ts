@@ -5,14 +5,14 @@
  * geometry.
  */
 import * as Camera from "effect-diagram/Camera"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import type { Reading } from "../src/character/Geometry.ts"
 import { type Block, documentBlocks, type Facts } from "../src/character/pages.ts"
-import type { Page as Read } from "../src/character/Stage.ts"
 import type { Drawing } from "../src/draw.ts"
-import type * as Page from "../src/Page.ts"
+import type * as PageDoc from "../src/Page.ts"
 
 const COLUMN = { x: 40, width: 720 }
 const HEIGHTS: Readonly<Record<Block["kind"], number>> = {
@@ -31,8 +31,8 @@ const HEIGHTS: Readonly<Record<Block["kind"], number>> = {
 export const sceneIn = (d: Drawing): Scene.Scene =>
   d._tag === "at" ? d.scene : (Array.filter(d.forms, (f) => f.from <= COLUMN.width).at(-1) ?? d.forms[0]!).scene
 
-/** An outline as a stage shape's: its first contour's points, and whether that closes. */
-const stageOutline = (o: Scene.Outline): Pick<Stage.Shape, "outline" | "closed"> => ({
+/** An outline as a page shape's: its first contour's points, and whether that closes. */
+const pageOutline = (o: Scene.Outline): Pick<Page.Shape, "outline" | "closed"> => ({
   outline: o.contours[0]?.points ?? [],
   closed: o.contours[0]?.closed ?? false
 })
@@ -41,8 +41,8 @@ const stageOutline = (o: Scene.Outline): Pick<Stage.Shape, "outline" | "closed">
  * A page laid out from its blocks: a column of boxes from the top, each drawing at its natural size with its parts
  * where it draws them (`Camera.toSpace`). Not the browser's layout, but the same kind of data, for tests and stills.
  */
-export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Read => {
-  const parts: Record<string, Stage.Shape> = {}
+export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Reading => {
+  const parts: Record<string, Page.Shape> = {}
   let y = 120
   for (const b of [...facts.blocks, ...extra]) {
     const scene = b.drawing === undefined ? undefined : sceneIn(b.drawing)
@@ -65,7 +65,7 @@ export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Read => 
         : Camera.toSpace({ x: COLUMN.x, y: top, scale: 1, rotate: 0 }, shape)
       parts[`${b.id}#${p.part}`] = {
         box: { x: bounds.x + COLUMN.x, y: bounds.y + top, width: bounds.width, height: bounds.height },
-        ...(placed === undefined ? {} : stageOutline(placed))
+        ...(placed === undefined ? {} : pageOutline(placed))
       }
     }
     y += height + 24
@@ -85,9 +85,9 @@ export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Read => 
       : { box: { x: view.width - 76, y: view.height - 84, width: 40, height: 40 } }
     if (shape !== undefined) parts[`ui:${name}`] = shape
   }
-  return { snapshot: Stage.snapshotOf(parts, view), width: view.width, height: y + 200 }
+  return { snapshot: Page.snapshotOf(parts, view), width: view.width, height: y + 200 }
 }
 
 /** The page's layout after an edit: its document's blocks as the edit leaves them. */
-export const layoutAfter = (facts: Facts, doc: Page.Page): Read =>
+export const layoutAfter = (facts: Facts, doc: PageDoc.Page): Reading =>
   layout({ ...facts, doc, blocks: documentBlocks(doc, facts.own ?? {}) })

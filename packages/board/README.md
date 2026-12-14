@@ -1,6 +1,7 @@
 # @effect-diagram/board
 
-A live board that edits a diagram (undo, redo, drag, keyboard), and its Effect UI views.
+A live board that edits a diagram (undo, redo, drag, keyboard), its Effect UI views, and the one-line host presets
+(`Layers`).
 
 It is the `board` group of [effect-diagram](https://github.com/mannyc2/effect-diagram) (docs/layout.md, LAY-02),
 published on its own. `effect-diagram` re-exports it at the paths it always had, so `effect-diagram/Board` and
@@ -17,6 +18,7 @@ bun add @effect-diagram/board@beta effect
 ## Entries
 
 - `@effect-diagram/board/Board`
+- `@effect-diagram/board/Layers`
 - `@effect-diagram/board/ui`
 - `@effect-diagram/board/ui/testing`
 

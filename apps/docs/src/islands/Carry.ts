@@ -3,7 +3,7 @@
  * at a point goes when it drops into another part, in the board's scene: the state is the one a press there reaches
  * that puts the part into the other (an `into` gesture), and the point is read off that state drawn (`Drag.targetOf`).
  * After it, where the board's model puts the part: in the part its parent field names (`Board.landed`). The board
- * island answers with them; the tests stage them as the island does.
+ * island answers with them; the tests place them as the island does.
  */
 import * as Board from "effect-diagram/Board"
 import * as Drag from "effect-diagram/Drag"

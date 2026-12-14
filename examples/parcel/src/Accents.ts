@@ -1,7 +1,7 @@
 /**
  * Parcel's accents (DESIGN-3 §8, §9 item 6): what its line sets off, each born on a moment of the line and drawn by
  * its age until it dies. The table reads the line alone (its moments by name, its contacts and their force, its
- * spans, its states at a time) and the stage it plays on; the scene names none of them.
+ * spans, its states at a time) and the page it plays on; the scene names none of them.
  *
  * - Dust wherever its feet come down: on a `land`, and on a contact its feet make (a hop onto a part, a stomp, a
  *   pound), as big as they came down fast.
@@ -15,7 +15,7 @@
  * - A marker under the words it stands on while it holds `reading`, growing as it walks, and staying on the page after,
  *   where the reading left it.
  *
- * A film carries them as two casts: `under`, drawn under Parcel (the dust, its shadow on the stage's surface under its
+ * A film carries them as two casts: `under`, drawn under Parcel (the dust, its shadow on the page's surface under its
  * feet, and the afterimages), and `over`, drawn over it (everything else). Each is a picture at a time, as long as the
  * line, with no moments, contacts or spans of its own: a film makes its cues from every cast's contacts and performs
  * each on the page, so the line's stay its own cast's and are sent once. The looks are the spike's
@@ -24,9 +24,9 @@
  * @since 0.1.0
  */
 import type * as Film from "effect-diagram/Film"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import type * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -41,7 +41,7 @@ import type { State } from "./State.ts"
 
 /**
  * When each accent is set off, how long it lives, and how it looks, each number written once: the spike's, with the
- * sizes of dust and bursts read off the line's speeds and forces. Lengths of space are stage px at scale 1, times
+ * sizes of dust and bursts read off the line's speeds and forces. Lengths of space are page px at scale 1, times
  * Parcel's scale where it stands, and of time ms.
  *
  * @category constants
@@ -196,8 +196,8 @@ const dusts = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never, 
     { concurrency: 1 }
   )
 
-/** The middle of the part a contact touches on the stage; none for a scroll or a part the stage lacks. */
-const middleOf = (snapshot: Stage.Snapshot, fact: Script.ContactFact): Option.Option<Scene.Point> =>
+/** The middle of the part a contact touches on the page; none for a scroll or a part the page lacks. */
+const middleOf = (snapshot: Page.Snapshot, fact: Script.ContactFact): Option.Option<Scene.Point> =>
   Option.flatMap(
     Option.fromNullishOr(partOf(fact)),
     (part) =>
@@ -209,9 +209,9 @@ const middleOf = (snapshot: Stage.Snapshot, fact: Script.ContactFact): Option.Op
 
 /**
  * A burst on every press, from the middle of the part pressed (on a tab's words, under the feet that land on it), as
- * the spike set them off; from the point that makes it when the press names no part the stage has.
+ * the spike set them off; from the point that makes it when the press names no part the page has.
  */
-const bursts = <R>(line: Line<R>, snapshot: Stage.Snapshot): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> =>
+const bursts = <R>(line: Line<R>, snapshot: Page.Snapshot): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> =>
   Effect.forEach(
     Array.flatMap(line.contacts, (c) =>
       c.fact._tag === "Pressed"
@@ -349,7 +349,7 @@ const emotes = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never,
 }
 
 /** A halo round the part a hover leans over, from just after the lean begins to just after the part is touched. */
-const halos = <R>(line: Line<R>, snapshot: Stage.Snapshot): ReadonlyArray<Draft<R>> =>
+const halos = <R>(line: Line<R>, snapshot: Page.Snapshot): ReadonlyArray<Draft<R>> =>
   Array.flatMap(line.contacts, (c) => {
     if (c.fact._tag !== "Hovered") return []
     const part = c.fact.part
@@ -375,7 +375,7 @@ const halos = <R>(line: Line<R>, snapshot: Stage.Snapshot): ReadonlyArray<Draft<
  * A marker under the words it stands on, from when it starts reading: grown with its walk until the pose goes, then
  * left on the page where the reading left it, never gone.
  */
-const markers = <R>(line: Line<R>, snapshot: Stage.Snapshot): ReadonlyArray<Draft<R>> =>
+const markers = <R>(line: Line<R>, snapshot: Page.Snapshot): ReadonlyArray<Draft<R>> =>
   Array.flatMap(line.moments, (m) => {
     const [pose, before] = poses(line, m.fact)
     if (m.name !== "start" || pose !== LOOKS.marker.pose || before === pose) return []
@@ -388,8 +388,8 @@ const markers = <R>(line: Line<R>, snapshot: Stage.Snapshot): ReadonlyArray<Draf
     })))
   })
 
-/** The accents on a stage, in the order they are drawn (by kind, then by birth), each with its id: its kind and place. */
-const tableOn = <R>(line: Line<R>, snapshot: Stage.Snapshot): Effect.Effect<ReadonlyArray<Accent<R>>, never, R> =>
+/** The accents on a page, in the order they are drawn (by kind, then by birth), each with its id: its kind and place. */
+const tableOn = <R>(line: Line<R>, snapshot: Page.Snapshot): Effect.Effect<ReadonlyArray<Accent<R>>, never, R> =>
   Effect.map(
     Effect.all([dusts(line), bursts(line, snapshot), flights(line), emotes(line)], { concurrency: 1 }),
     ([dusted, burst, flew, words]) => {
@@ -423,7 +423,7 @@ const tableOn = <R>(line: Line<R>, snapshot: Stage.Snapshot): Effect.Effect<Read
   )
 
 /**
- * The accents Parcel's line sets off on the stage it plays on, in the order they are drawn: what each is, the moment
+ * The accents Parcel's line sets off on the page it plays on, in the order they are drawn: what each is, the moment
  * it hangs on, and its life.
  *
  * @category constructors
@@ -431,9 +431,9 @@ const tableOn = <R>(line: Line<R>, snapshot: Stage.Snapshot): Effect.Effect<Read
  */
 export const table = <R>(
   line: Script.Line<State, R>
-): Effect.Effect<ReadonlyArray<Accent<R>>, never, R | Stage.Stage> =>
+): Effect.Effect<ReadonlyArray<Accent<R>>, never, R | Page.Page> =>
   Effect.gen(function*() {
-    return yield* tableOn(line, yield* (yield* Stage.Stage).now)
+    return yield* tableOn(line, yield* (yield* Page.Page).now)
   })
 
 // ---------------------------------------------------------------------------------------------------- the casts
@@ -467,15 +467,15 @@ const castOf = <R>(
 
 /**
  * Parcel's accents under it, as one of a film's cast (`<line>-under`, put before the line's own): the dust, its
- * shadow on the stage's surface under its feet, and the afterimages. It has no moments, contacts or spans, so a film
+ * shadow on the page's surface under its feet, and the afterimages. It has no moments, contacts or spans, so a film
  * of it sends only the line's inputs, once.
  *
  * @category constructors
  * @since 0.1.0
  */
-export const under = <R>(line: Script.Line<State, R>): Effect.Effect<Film.Cast<R>, never, R | Stage.Stage> =>
+export const under = <R>(line: Script.Line<State, R>): Effect.Effect<Film.Cast<R>, never, R | Page.Page> =>
   Effect.gen(function*() {
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     const accents = Array.filter(yield* tableOn(line, snapshot), (a) => a.under)
     return castOf(line, `${line.name}-under`, (time) =>
       Effect.gen(function*() {
@@ -493,7 +493,7 @@ export const under = <R>(line: Script.Line<State, R>): Effect.Effect<Film.Cast<R
  * @category constructors
  * @since 0.1.0
  */
-export const over = <R>(line: Script.Line<State, R>): Effect.Effect<Film.Cast<R>, never, R | Stage.Stage> =>
+export const over = <R>(line: Script.Line<State, R>): Effect.Effect<Film.Cast<R>, never, R | Page.Page> =>
   Effect.map(table(line), (all) => {
     const accents = Array.filter(all, (a) => !a.under)
     return castOf(line, `${line.name}-over`, (time) => drawn(Scene.empty(0, 0), aliveAt(accents, time), time))

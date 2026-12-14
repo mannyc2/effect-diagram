@@ -1,16 +1,16 @@
 /**
  * The motion core from outside (DESIGN-3 §6, §7, §12, §16): a script of facts planned for a small test actor against
- * a fixed stage. Contacts land on their frames by construction; slack is a hold before the move, a shortfall comes out
+ * a fixed page. Contacts land on their frames by construction; slack is a hold before the move, a shortfall comes out
  * of the keys that may give, and what can't fit is a Problem; a line seeks by replay; layers run alongside; idle is
  * seeded by its hold; mistakes are Problems, never failures.
  */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Mix from "effect-diagram/Mix"
 import * as Move from "effect-diagram/Move"
+import * as Page from "effect-diagram/Page"
 import * as Pose from "effect-diagram/Pose"
 import * as Script from "effect-diagram/Script"
 import * as ScriptTesting from "effect-diagram/ScriptTesting"
-import * as Stage from "effect-diagram/Stage"
 import * as View from "effect-diagram/View"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -21,14 +21,14 @@ import * as Option from "effect/Option"
 import * as Rational from "effect/Rational"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { blinking, dot, rest, stage, State } from "./script-actor.ts"
+import { blinking, dot, page, rest, State } from "./script-actor.ts"
 
 const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
 const frameTime = (i: number, num = 30n, den = 1n) => Number(BigInt(i) * 1000n * den) / Number(num)
 const codes = <S, R>(line: Script.Line<S, R>) => Array.map(line.problems, (p) => p.code)
 const same = Schema.toEquivalence(State)
 
-layer(Stage.layerOf(stage))("Script.plan", (it) => {
+layer(Page.layerOf(page))("Script.plan", (it) => {
   it.effect("a press's contact lands on the first frame at or after its time, drawn as the contact key", () =>
     Effect.gen(function*() {
       const script = Script.make([
@@ -156,15 +156,15 @@ layer(Stage.layerOf(stage))("Script.plan", (it) => {
       const script = Script.make([Script.at(4000, Script.Arrived.make({ on: "copy" }))])
       const line = yield* Script.plan(script, Script.riding(leaning, scroll), rest)
       expect(codes(line)).toEqual([])
-      const page = (t: number) => Effect.map(scroll.at(t), (y) => -y)
-      expect(yield* page(1500)).toBeLessThan(-100)
+      const pageY = (t: number) => Effect.map(scroll.at(t), (y) => -y)
+      expect(yield* pageY(1500)).toBeLessThan(-100)
       // Held before the hop: the ground at each time, as it moves and once it has stopped.
-      for (const t of [1000, 1200, 1500, 2500]) expect((yield* line.at(t)).lean).toBeCloseTo(yield* page(t), 10)
+      for (const t of [1000, 1200, 1500, 2500]) expect((yield* line.at(t)).lean).toBeCloseTo(yield* pageY(t), 10)
       // In the hop the manner's keys move it: it leaves leaning as it was and lands upright, the page long still.
       const hop = line.spans[0]
       const mid = hop === undefined ? 0 : (Duration.toMillis(hop.start) + Duration.toMillis(hop.end)) / 2
-      expect((yield* line.at(mid)).lean).not.toBeCloseTo(yield* page(mid), 1)
-      expect((yield* line.at(6000)).lean).toBeCloseTo(yield* page(6000), 10)
+      expect((yield* line.at(mid)).lean).not.toBeCloseTo(yield* pageY(mid), 1)
+      expect((yield* line.at(6000)).lean).toBeCloseTo(yield* pageY(6000), 10)
       // Data-last the same, and without a ground the ride is never asked.
       const piped = yield* Script.plan(script, Script.riding(scroll)(leaning), rest)
       expect((yield* piped.at(1200)).lean).toBe((yield* line.at(1200)).lean)
@@ -248,7 +248,7 @@ layer(Stage.layerOf(stage))("Script.plan", (it) => {
 
   it.effect("the library's laws hold for the test actor", () =>
     Effect.gen(function*() {
-      // Facts on the stage's own parts and the actor's own poses: a fact about a part that isn't there is a
+      // Facts on the page's own parts and the actor's own poses: a fact about a part that isn't there is a
       // Problem, which the laws allow, but they say more when the facts can land.
       const facts = Schema.Union([
         Schema.Struct({ _tag: Schema.tag("Arrived"), on: Schema.Literals(["headline", "copy", "command", "play"]) }),

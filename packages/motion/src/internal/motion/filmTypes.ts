@@ -8,8 +8,8 @@ import type * as Effect from "effect/Effect"
 import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Rational from "effect/Rational"
+import type { Point } from "./pageTypes.ts"
 import type { Contact, Moment, Span } from "./scriptTypes.ts"
-import type { Point } from "./stageTypes.ts"
 
 /**
  * One line of a film, its state type hidden: drawn at a time, and the point it names at a time. A line is one.
@@ -26,9 +26,9 @@ export interface Cast<R = never> {
   readonly spans: ReadonlyArray<Span>
   /** Whether it is drawn in the frame's own space, not riding the page's scroll: a caption, a title. */
   readonly fixed?: boolean | undefined
-  /** Its drawing at a time, in the stage's space. */
+  /** Its drawing at a time, in the page's space. */
   readonly scene: (time: number) => Effect.Effect<Scene.Scene, never, R>
-  /** Its named point at a time, in the stage's space: what a held part is carried by. */
+  /** Its named point at a time, in the page's space: what a held part is carried by. */
   readonly point: (time: number, name: string) => Effect.Effect<Option.Option<Point>, never, R>
 }
 
@@ -57,7 +57,7 @@ export interface Film<R = never> extends Pipeable.Pipeable {
   /** The brand `Film.isFilm` checks. */
   readonly [TypeId]: TypeId
   readonly rate: Rational.Rational
-  /** The frame's size, in the stage's px. */
+  /** The frame's size, in the page's px. */
   readonly width: number
   readonly height: number
   readonly duration: Duration.Duration

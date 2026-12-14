@@ -1,7 +1,7 @@
 /**
  * What an actor knows of where it acts: the parts of a page (a box each, maybe an outline and the words inside it)
  * and the surfaces that can be stood on, read when the page loads, resizes, stops scrolling or changes, never per
- * frame. A host provides the `Stage` service as a layer; a plan reads it once and hands that reading to every seam.
+ * frame. A host provides the `Page` service as a layer; a plan reads it once and hands that reading to every seam.
  *
  * @since 1.0.0
  * @stability unstable
@@ -12,16 +12,16 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
 import * as Stream from "effect/Stream"
-import { type Box, type Shape, type Snapshot, Stage, type Surface } from "./internal/motion/stageTypes.ts"
+import { type Box, Page, type Shape, type Snapshot, type Surface } from "./internal/motion/pageTypes.ts"
 
-export { Box, Part, Point, Shape, Snapshot, Stage, StageError, Surface, Word } from "./internal/motion/stageTypes.ts"
+export { Box, Page, PageError, Part, Point, Shape, Snapshot, Surface, Word } from "./internal/motion/pageTypes.ts"
 
 /**
- * A stage that never changes: a film of a recorded page, or a test.
+ * A page that never changes: one recorded for a film, or a test's.
  * @stability unstable
  */
-export const layerOf = (snapshot: Snapshot): Layer.Layer<Stage> =>
-  Layer.succeed(Stage, Stage.of({ now: Effect.succeed(snapshot), changes: Stream.make(snapshot) }))
+export const layerOf = (snapshot: Snapshot): Layer.Layer<Page> =>
+  Layer.succeed(Page, Page.of({ now: Effect.succeed(snapshot), changes: Stream.make(snapshot) }))
 
 /**
  * The top edge of each part's box: what can be stood on when a host reads nothing finer.
@@ -35,7 +35,7 @@ export const tops = (parts: HashMap.HashMap<string, Shape>): ReadonlyArray<Surfa
   }))
 
 /**
- * A snapshot of parts given as boxes or shapes, with their tops as surfaces: a stage for a test, or a page read by
+ * A snapshot of parts given as boxes or shapes, with their tops as surfaces: a page for a test, or one read by
  * hand.
  * @stability unstable
  */

@@ -8,8 +8,8 @@
  */
 import * as Mix from "effect-diagram/Mix"
 import type * as Move from "effect-diagram/Move"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -115,8 +115,8 @@ const WAYS = [Option.none(), ...Array.map(["hop", "flip", "walk", "stomp", "poun
 /** All the time it likes, and a room short enough to flatten a hop. */
 const ROOMS = [Duration.infinity, Duration.millis(500)]
 
-/** The stage's parts near enough where a state stands that a press of one may be a mitten's or a corner's. */
-const nearby = (snapshot: Stage.Snapshot, state: State): ReadonlyArray<string> => {
+/** The page's parts near enough where a state stands that a press of one may be a mitten's or a corner's. */
+const nearby = (snapshot: Page.Snapshot, state: State): ReadonlyArray<string> => {
   const far = 1.25 * PARCEL.reachFar * state.place.scale
   return state.on === "" ?
     [] :
@@ -132,11 +132,11 @@ const nearby = (snapshot: Stage.Snapshot, state: State): ReadonlyArray<string> =
 
 /**
  * The pairs two drawn states give: as drawn, box-native, and a press of each part near where the first stands, from
- * it as it is and box-native: a mitten's poke and a corner's nudge, whichever the stage has room for.
+ * it as it is and box-native: a mitten's poke and a corner's nudge, whichever the page has room for.
  */
 const pairsOf = (a: State, b: State) =>
   Effect.gen(function*() {
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     const presses = yield* Effect.forEach(
       Array.cartesian([a, native(a)], nearby(snapshot, a)),
       ([from, part]) => Effect.option(Effect.map(update(from, Script.Pressed.make({ part })), (to) => ({ from, to }))),
@@ -146,7 +146,7 @@ const pairsOf = (a: State, b: State) =>
   })
 
 /** Every move Parcel makes for the pairs two drawn states give, by each way and in each room it takes. */
-const movesOf = (a: State, b: State): Effect.Effect<ReadonlyArray<Made>, never, Stage.Stage> =>
+const movesOf = (a: State, b: State): Effect.Effect<ReadonlyArray<Made>, never, Page.Page> =>
   Effect.flatMap(pairsOf(a, b), (pairs) =>
     Effect.map(
       Effect.forEach(
@@ -159,7 +159,7 @@ const movesOf = (a: State, b: State): Effect.Effect<ReadonlyArray<Made>, never, 
     ))
 
 /** A law of every move Parcel makes for two drawn states. */
-const everyMove = (law: (made: Made) => Effect.Effect<boolean, never, Stage.Stage>) => (a: State, b: State) =>
+const everyMove = (law: (made: Made) => Effect.Effect<boolean, never, Page.Page>) => (a: State, b: State) =>
   Effect.flatMap(
     movesOf(a, b),
     (made) => Effect.map(Effect.forEach(made, law, { concurrency: 1 }), Array.every((ok) => ok))
@@ -291,7 +291,7 @@ const strikes = ({ from, move }: Made) => {
 }
 
 /** Whether a point is on a box, give or take a px. */
-export const onBox = (box: Stage.Box, p: Stage.Point): boolean =>
+export const onBox = (box: Page.Box, p: Page.Point): boolean =>
   Number.between(p.x, { minimum: box.x - 1, maximum: box.x + box.width + 1 }) &&
   Number.between(p.y, { minimum: box.y - 1, maximum: box.y + box.height + 1 })
 
@@ -302,7 +302,7 @@ export const onBox = (box: Stage.Box, p: Stage.Point): boolean =>
 const nudges = ({ from, move, to }: Made) =>
   Effect.gen(function*() {
     if (to.touch.by !== "corner" || to.touch.kind !== "press" || to.touch.count === from.touch.count) return true
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     const times = timesOf(move.keys)
     const contact = Array.findFirstIndex(move.keys, (k) => nameOf(k) === "contact")
     const corner = Option.flatMap(contact, (i) => Option.flatMap(Array.get(move.keys, i), (k) => k.point))

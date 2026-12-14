@@ -3,7 +3,7 @@
  * house style of Style.ts) line by line. The box stands in perspective, taped across its top, its label on its side,
  * its flaps and its face on it; every mark is tagged with its part, by the `collection/id` key a drag presses
  * (`box/front`, `flaps/left`, `eyes/left`, `face/mouth`, …), and with the whole it belongs to as well (the box's
- * `body`, the `face`). The box is drawn on the kit's picture, 400 × 380 px, and placed on the stage as the film placed
+ * `body`, the `face`). The box is drawn on the kit's picture, 400 × 380 px, and placed on the page as the film placed
  * it: the picture's feet (`ANCHOR`) at a point, scaled and turned about them. Its named points come along, placed.
  * The hands are not drawn here: a holder places its props at the side points (`hands.left`, `hands.right`), so the box
  * stands alone.
@@ -33,7 +33,7 @@ import * as Points from "./internal/points.ts"
 export const PICTURE = Box.PICTURE
 
 /**
- * Where Parcel's feet are on its picture: the point placed on the stage. As the film had it, across the middle
+ * Where Parcel's feet are on its picture: the point placed on the page. As the film had it, across the middle
  * (`PICTURE.cx`) and 28 px under the ground line the box stands on (`PICTURE.ground`), so the box's lowest corner,
  * which its pitch puts under the line, sits near it.
  *
@@ -62,7 +62,7 @@ export const Look = /*#__PURE__*/ Schema.Literals(["house"]).annotate({
 export type Look = typeof Look.Type
 
 /**
- * A shadow on the surface under Parcel: the stage's y of that surface. The higher the feet over it, the smaller and
+ * A shadow on the surface under Parcel: the page's y of that surface. The higher the feet over it, the smaller and
  * fainter the shadow, as the film drew it.
  *
  * @category models
@@ -73,7 +73,7 @@ export interface Shadow {
 }
 
 /**
- * What a drawing of the box takes: its build and numbers, where its feet stand on the stage (turned in degrees and
+ * What a drawing of the box takes: its build and numbers, where its feet stand on the page (turned in degrees and
  * scaled about them), its look, and a shadow when it casts one.
  *
  * @category models
@@ -91,7 +91,7 @@ export interface Options {
 const picture = (): Scene.Scene => ({ ...Scene.empty(PICTURE.width, PICTURE.height), points: { feet: ANCHOR } })
 
 /**
- * Where the picture's origin goes on the stage so that its feet stand at `place`, turned and scaled about them.
+ * Where the picture's origin goes on the page so that its feet stand at `place`, turned and scaled about them.
  *
  * @category getters
  * @since 0.1.0
@@ -134,7 +134,7 @@ const pictured = (model: Model): Readonly<Record<string, Scene.Point>> => {
 }
 
 /**
- * Parcel's named points on the stage, from its numbers and its place: `feet`, the placed point; `base`, the middle of
+ * Parcel's named points on the page, from its numbers and its place: `feet`, the placed point; `base`, the middle of
  * its bottom at the lowest point of its outline (`base.lowest` that point itself); `middle`, `top` and `eyes`; the
  * bottom's and the top's corners (`corners.bottom.frontLeft`, …); the side points a mitten sits at (`hands.left`,
  * `hands.right`); each flap's free edge (`flaps.left.tip`), the run-out tape's end (`tape.end`) and the beam's line's
@@ -171,7 +171,7 @@ const shadowIn = (place: Camera.Placement, surface: number, tones: Paint.Tones):
 }
 
 /**
- * Parcel's shadow on a surface, the stage's y of it, under its feet at `place`: fainter and smaller the higher the
+ * Parcel's shadow on a surface, the page's y of it, under its feet at `place`: fainter and smaller the higher the
  * feet are over it, as the film drew it. What a drawing casts when its state names a surface, and what a film's
  * accents cast on the surface under it (`Accents`).
  *
@@ -181,7 +181,7 @@ const shadowIn = (place: Camera.Placement, surface: number, tones: Paint.Tones):
 export const shadow = (place: Camera.Placement, surface: number, look: Look = "house"): Scene.Mark =>
   shadowIn(place, surface, Paint.LOOKS[look])
 
-/** The stage up to the far corner of the placed picture, so a drawing alone shows all of it. */
+/** The page up to the far corner of the placed picture, so a drawing alone shows all of it. */
 const sized = (where: Camera.Placement): Scene.Scene => {
   const corners = Array.map(
     [[0, 0], [PICTURE.width, 0], [0, PICTURE.height], [PICTURE.width, PICTURE.height]] as const,
@@ -194,7 +194,7 @@ const sized = (where: Camera.Placement): Scene.Scene => {
 /**
  * The box drawn from its numbers, placed: its shadow under it when it casts one, the box (`box`, a group with the
  * placement's map, its marks on the picture), and over it the scanner's beam (`beam`, another). Its named points are
- * Parcel's (`points`), on the stage.
+ * Parcel's (`points`), on the page.
  *
  * @category constructors
  * @since 0.1.0

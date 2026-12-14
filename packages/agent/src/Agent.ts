@@ -21,7 +21,7 @@
  *
  * The motion tools film what the verbs draw (DESIGN-3 §16). Every type served is an actor (`Diagram.actor`): `cast`
  * lists them, a film is written as JSON (`FilmInput`: a cast of lines, each a type, its first state and its script,
- * over a stage a host read, with the page's scroll and a camera), `film_plan` plans it (`film`, the planner the CLI's
+ * over a page a host read, with its scroll and a camera), `film_plan` plans it (`film`, the planner the CLI's
  * `film` command records from) and `film_sheet` draws a line's key states. `motionSkill` tells an agent how to write a
  * script; `skill` how to write a diagram.
  *

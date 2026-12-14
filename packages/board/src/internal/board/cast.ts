@@ -34,7 +34,7 @@ import type * as Rational from "effect/Rational"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Viewed } from "./board.ts"
-import type { Board, StageOptions, State } from "./boardTypes.ts"
+import type { Board, PageOptions, State } from "./boardTypes.ts"
 import { boardKey, viewedOf } from "./host.ts"
 import { middle, past, pressed, pressedAt } from "./input.ts"
 import { drawOf, type Live, liveOf, type Mover } from "./live.ts"
@@ -47,7 +47,7 @@ import { apply } from "./rebase.ts"
  * when it is not the acting lines' own.
  * @stability unstable
  */
-export interface CastOptions extends StageOptions {
+export interface CastOptions extends PageOptions {
   /** The rate the board's frames are worked out at; the acting lines' own unless said. */
   readonly rate?: Rational.Rational | undefined
 }
@@ -97,7 +97,7 @@ const stateAt = <M>(s: Showing<M>, t: number, shown: M | undefined): Effect.Effe
  * (`Film.inputsOn`), the part held since an earlier frame carried to its holder's point (a move), then each contact
  * due, a grip pressing the board's part, a drop letting it go, a press doing both.
  */
-const pointersOf = <R>(film: Film.Film<R>, options: StageOptions | undefined) => {
+const pointersOf = <R>(film: Film.Film<R>, options: PageOptions | undefined) => {
   const own = (part: string) => boardKey(options, part)
   const pointer = (frame: number, _tag: Pointer["_tag"], at: Scene.Point | undefined, key: string): Pointer => ({
     frame,

@@ -8,7 +8,7 @@ import * as Array from "effect/Array"
 
 // dprint-ignore: a code and its meaning a row
 const ROWS: ReadonlyArray<readonly [code: `script/${string}`, summary: string]> = [
-  ["script/unknown-part", "A fact names a part the stage doesn't have: the fact doesn't happen. A camera that opens on one opens on the whole page."],
+  ["script/unknown-part", "A fact names a part the page doesn't have: the fact doesn't happen. A camera that opens on one opens on the whole page."],
   ["script/unknown-pose", "A Posed fact names a pose the actor doesn't have (its facts' Schema lists its poses): the fact doesn't happen."],
   ["script/unknown-way", "A fact's `by` names a way of moving the actor's manner doesn't offer: the move is the plain blend instead."],
   ["script/unknown-fact", "The actor doesn't understand the fact: it isn't one of the actor's facts, or the actor takes no fact of its kind. The fact doesn't happen."],

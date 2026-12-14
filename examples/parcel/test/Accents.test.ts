@@ -2,15 +2,15 @@
  * Parcel's accents (DESIGN-3 §8, §9 item 6): read off its line alone, hero-v3's as its film plans it (riding the
  * page's scroll) and another; each drawn first on its moment's frame when the script pinned that moment, and within
  * three frames of it when Parcel's manner placed it; every emote word popping out past its size, wherever its birth
- * falls between frames; its shadow on the stage's surface under its feet; and the two casts hero-v3's film draws them
+ * falls between frames; its shadow on the page's surface under its feet; and the two casts hero-v3's film draws them
  * with, which carry no moments, contacts or spans.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Film from "effect-diagram/Film"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -27,16 +27,16 @@ import * as HeroFilm from "../src/hero/Film.ts"
 import * as Hero from "../src/hero/HeroV3.ts"
 import { Moving } from "../src/Motion.ts"
 import { offstage } from "../src/State.ts"
-import page from "./fixtures/hero-stage.json" with { type: "json" }
+import page from "./fixtures/hero-page.json" with { type: "json" }
 
 /** effect.website as hero-v3's host read it: its parts, the surfaces they make, and the frame. */
-const snapshot: Stage.Snapshot = {
+const snapshot: Page.Snapshot = {
   parts: HashMap.fromIterable(Record.toEntries(page.parts)),
   surfaces: page.surfaces,
   view: page.view
 }
 
-const onPage = Layer.mergeAll(Testing.fixedText(), Stage.layerOf(snapshot))
+const onPage = Layer.mergeAll(Testing.fixedText(), Page.layerOf(snapshot))
 const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
 const parcel = Diagram.actor(Moving)
 const first = offstage(0.85, { mittens: true })
@@ -300,7 +300,7 @@ describe("Parcel's accents on hero-v3's line", () => {
       expect(draws(frame.scene, `parcel-over/${marker.id}`)).toBe(true)
     }).pipe(Effect.provide(onPage)))
 
-  it.effect("cast its shadow on the stage's surface under its feet: at them standing, below them in the air", () =>
+  it.effect("cast its shadow on the page's surface under its feet: at them standing, below them in the air", () =>
     Effect.gen(function*() {
       const planned = yield* hero
       const apex = Option.getOrThrow(Array.findFirst(planned.line.moments, (m) => m.fact === 12 && m.name === "apex"))

@@ -1,15 +1,15 @@
 /**
  * What the film tests cast: a dot, a type that moves by a manner of its own with three poses of its own, and a film of
- * two lines on a stage of two parts, a flowchart that grows a node at 1 s and a dot that hops to the shelf and then
+ * two lines on a page of two parts, a flowchart that grows a node at 1 s and a dot that hops to the shelf and then
  * the button.
  */
 import type * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
@@ -28,7 +28,7 @@ type Facts = typeof Facts.Type
 
 const boxOf = (part: string) =>
   Effect.gen(function*() {
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     return yield* Option.match(HashMap.get(snapshot.parts, part), {
       onNone: () => Effect.fail(new Script.UnknownPart({ part })),
       onSome: (shape) => Effect.succeed(shape.box)
@@ -57,7 +57,7 @@ export const DotType = Dot.pipe(
   })
 )
 
-export const stage = {
+export const page = {
   parts: { shelf: { x: 80, y: 40, width: 40, height: 20 }, button: { x: 260, y: 200, width: 60, height: 30 } },
   view: { x: 0, y: 0, width: 400, height: 300 }
 }
@@ -67,7 +67,7 @@ export const stage = {
  * 20 px left of the page's edge, so the frame cuts none of its labels: its frames show no problem (`Motion.audit`).
  */
 export const film: Agent.FilmInput = {
-  stage,
+  page,
   cast: [
     {
       type: "flowchart",

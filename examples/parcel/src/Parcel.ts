@@ -1,6 +1,6 @@
 /**
  * Parcel, the cardboard box with a face that stars in hero-v3, as a diagram type: its state is where its feet stand
- * on the stage, turned and scaled about them, its build, its numbers, its look, whether it wears its mittens, and the
+ * on the page, turned and scaled about them, its build, its numbers, its look, whether it wears its mittens, and the
  * surface its shadow falls on when it casts one. Its drawing is the box from its numbers (`Drawing`), with a mitten
  * placed at each of its side points when it wears them (`Mitten`, as the film's Parcel does), and the scanner's beam
  * over all. The box-native Parcel wears none. Named poses, facts, manner and motion are not here: they are written on
@@ -20,7 +20,7 @@ import * as Drawing from "./Drawing.ts"
 import * as Mitten from "./Mitten.ts"
 
 /**
- * A number of the place, within what a stage draws: past a million px or degrees the placement's arithmetic
+ * A number of the place, within what a page draws: past a million px or degrees the placement's arithmetic
  * overflows (a turn of 1e308° is NaN), and under a thousandth of its size the whole box is a point.
  */
 const placed = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
@@ -28,11 +28,11 @@ const placed = (minimum: number, maximum: number) => Schema.Finite.check(Schema.
 const state = () =>
   Schema.Struct({
     place: Schema.Struct({
-      x: placed(-1e6, 1e6).annotate({ title: "Feet across", description: "Where its feet stand on the stage, in px." }),
-      y: placed(-1e6, 1e6).annotate({ title: "Feet down", description: "Where its feet stand on the stage, in px." }),
+      x: placed(-1e6, 1e6).annotate({ title: "Feet across", description: "Where its feet stand on the page, in px." }),
+      y: placed(-1e6, 1e6).annotate({ title: "Feet down", description: "Where its feet stand on the page, in px." }),
       scale: placed(0.001, 1000).annotate({
         title: "Scale",
-        description: "How big it is drawn: its picture's pixels to the stage's."
+        description: "How big it is drawn: its picture's pixels to the page's."
       }),
       // Straight across when it blends, not the short way round: a flip turns it a whole turn, 0 to -360.
       rotate: placed(-1e6, 1e6).annotate({
@@ -41,7 +41,7 @@ const state = () =>
       })
     }).annotate({
       title: "Place",
-      description: "Where its feet stand on the stage, and how it is scaled and turned about them."
+      description: "Where its feet stand on the page, and how it is scaled and turned about them."
     }),
     build: Body.Build,
     numbers: Body.Numbers,
@@ -52,7 +52,7 @@ const state = () =>
     }),
     shadow: Schema.optionalKey(
       Schema.Struct({
-        surface: Schema.Finite.annotate({ title: "Surface", description: "The stage's y of the surface under it." })
+        surface: Schema.Finite.annotate({ title: "Surface", description: "The page's y of the surface under it." })
       })
     ).annotate({ title: "Shadow", description: "The surface its shadow falls on; none, and it casts none." })
   }).annotate({
@@ -146,7 +146,7 @@ export const Parcel = /*#__PURE__*/ State.pipe(
     drawing: (parcel: State) => Kernel.done(draw(parcel)),
     describe,
     guide: {
-      use: "Parcel, the cardboard box with a face, as a character: posed by its numbers and placed on a stage.",
+      use: "Parcel, the cardboard box with a face, as a character: posed by its numbers and placed on a page.",
       avoid: "A diagram of real things; a character that is not a box.",
       example: /*#__PURE__*/ rest()
     }

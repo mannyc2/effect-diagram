@@ -1,7 +1,7 @@
 /**
  * The docs character carries a live board's part (DESIGN-3 §11), the core's first real drag: a `Held` and a
  * `Dropped` told to its live line, on a real board as its host (`Board.host`). The place it carries to is the board's
- * own answer (`Carry.dropPlace`, `Drag.targetOf`), staged over the board's stage as the docs host stages it; its grip,
+ * own answer (`Carry.dropPlace`, `Drag.targetOf`), set on the board's page as the docs host sets it; its grip,
  * the held point on each frame and its release reach the board as a reader's pointer would; and the drop is the
  * board's own: the card lands in the column, by the board's drag, where the character let go of it. Once the drop
  * has landed the host reads the board's model back: a card that lands elsewhere than its drop said is a Problem at
@@ -17,10 +17,10 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Film from "effect-diagram/Film"
 import * as Host from "effect-diagram/Host"
 import * as HostTesting from "effect-diagram/HostTesting"
+import * as Page from "effect-diagram/Page"
 import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -37,8 +37,8 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import kanban from "../examples/drag-kanban-cards.ts"
 import { actors, start } from "../src/character/Character.ts"
+import * as Geo from "../src/character/Geometry.ts"
 import * as Shapes from "../src/character/Shapes.ts"
-import * as Geo from "../src/character/Stage.ts"
 import type { Fact, State } from "../src/character/State.ts"
 import { prepare } from "../src/draw.ts"
 import * as Carry from "../src/islands/Carry.ts"
@@ -53,7 +53,7 @@ const [held, into] = [`drawing#${CARD}`, `drawing#${INTO}`]
 const view = { x: 0, y: 0, width: 1280, height: 800 }
 
 /** A part's box in a scene: the bounds of its marks. */
-const boxOf = (scene: Scene.Scene, part: string): Stage.Box =>
+const boxOf = (scene: Scene.Scene, part: string): Page.Box =>
   Scene.bounds(Array.filter(scene.marks, (m) => m.part === part))
 
 /** The column a card is in, by the board's model. */
@@ -68,7 +68,7 @@ const kanbanBoard = Effect.gen(function*() {
   const p = prepare(kanban.format, kanban.text, "kanban")
   const recorded = yield* Board.makeRecorded(p.diagram)(p.checked, { width: 440 })
   const before = yield* SubscriptionRef.get(recorded.board.state)
-  // Where the card's grip goes, as the board island answers: the card's box there staged before the drop is told.
+  // Where the card's grip goes, as the board island answers: the card's box there, set before the drop is told.
   const grip = Geo.grip(boxOf(before.scene, CARD))
   const target = Diagram.dragTarget(p.diagram, { look: before.look, width: before.width })
   const place = yield* Carry.dropPlace(target, before.model, before.scene, { part: CARD, into: INTO, at: grip })
@@ -77,31 +77,31 @@ const kanbanBoard = Effect.gen(function*() {
 })
 
 /**
- * The board as the page hosts it (`Board.host`), its parts `drawing#…`, with the drop's place staged over its stage
- * as the docs host stages it (`Site.stageDrops`): the card's box where the drop puts it, at `lands`.
+ * The board as the page hosts it (`Board.host`), its parts `drawing#…`, with the drop's place set on its page as
+ * the docs host sets it (`Site.placeDrops`): the card's box where the drop puts it, at `lands`.
  */
-const hosted = (board: Board.Board<unknown>, lands: Stage.Box) =>
+const hosted = (board: Board.Board<unknown>, lands: Page.Box) =>
   Layer.provideMerge(
     Layer.effect(
-      Stage.Stage,
+      Page.Page,
       Effect.gen(function*() {
-        const stage = yield* Stage.Stage
-        const staged = (s: Stage.Snapshot): Stage.Snapshot => {
+        const page = yield* Page.Page
+        const placed = (s: Page.Snapshot): Page.Snapshot => {
           const parts = HashMap.set(s.parts, Geo.dropKey(held, into), { box: lands })
-          return { ...s, parts, surfaces: Stage.tops(parts) }
+          return { ...s, parts, surfaces: Page.tops(parts) }
         }
-        return Stage.Stage.of({ now: Effect.map(stage.now, staged), changes: Stream.map(stage.changes, staged) })
+        return Page.Page.of({ now: Effect.map(page.now, placed), changes: Stream.map(page.changes, placed) })
       })
     ),
     Board.host(board, { name: "drawing" })
   )
 
 /**
- * The card carried on a live board, its drop's place staged at `lands`: a grip and a drop told to a live line, the
+ * The card carried on a live board, its drop's place set at `lands`: a grip and a drop told to a live line, the
  * board settled after each frame as a page's frames come, then the drop's travel played out. Each frame the board
  * shows the card held, where it draws the card from the pointer; and the Problems the line finds, as they come.
  */
-const carry = (recorded: Board.Recorded<unknown>, lands: Stage.Box) =>
+const carry = (recorded: Board.Recorded<unknown>, lands: Page.Box) =>
   Effect.gen(function*() {
     const board = recorded.board
     // The page: the board's drawing at the page's origin, each of its parts an anchor of the block `drawing`.
@@ -118,7 +118,7 @@ const carry = (recorded: Board.Recorded<unknown>, lands: Stage.Box) =>
       { _tag: "Dropped", part: held, into, id: "drop" }
     ]
     const told = yield* Effect.forEach(facts, (f) => Effect.forkChild(live.tell(f)), { concurrency: 1 })
-    const carried: Array<Stage.Point> = []
+    const carried: Array<Page.Point> = []
     for (let i = 0; i < 600 && told[1]?.pollUnsafe() === undefined; i++) {
       yield* TestClock.adjust(1000 / 60)
       yield* recorded.settle
@@ -157,7 +157,7 @@ layer(Text.layerBuiltin)((it) => {
         const hold = Option.getOrThrow(Array.head(carried))
         expect(carried.length).toBeGreaterThan(30)
         expect(Array.every(carried, (d) => Geo.dist(d, hold) < 0.01)).toBe(true)
-        // Let go at the place staged, the card lies where the character left it: the board's drop drew it at the
+        // Let go at the place set, the card lies where the character left it: the board's drop drew it at the
         // same offset from that place, and the body stands with its grip there.
         const landed = boxOf(after.scene, CARD)
         expect(Geo.dist({ x: landed.x, y: landed.y }, { x: place.x + hold.x, y: place.y + hold.y })).toBeLessThan(0.5)
@@ -173,7 +173,7 @@ layer(Text.layerBuiltin)((it) => {
     () =>
       Effect.scoped(Effect.gen(function*() {
         const { recorded, before } = yield* kanbanBoard
-        // The page staged stale: the drop's place is where the card already lies, so it is let go in its own column.
+        // The page set stale: the drop's place is where the card already lies, so it is let go in its own column.
         const { moments, problems } = yield* carry(recorded, boxOf(before.scene, CARD))
         expect(Array.map(moments, (m) => m.name)).toEqual(["grip", "release"])
         expect(yield* columnOf((yield* SubscriptionRef.get(recorded.board.state)).model, CARD)).toBe("open")
@@ -186,8 +186,8 @@ layer(Text.layerBuiltin)((it) => {
     { timeout: 60_000 }
   )
 
-  /** The character's carry planned on the board's stage: it grips the card and lets it go into the column. */
-  const planned = (board: Board.Board<unknown>, lands: Stage.Box) => {
+  /** The character's carry planned on the board's page: it grips the card and lets it go into the column. */
+  const planned = (board: Board.Board<unknown>, lands: Page.Box) => {
     const facts: ReadonlyArray<Fact> = [
       { _tag: "Held", part: held, id: "grip" },
       { _tag: "Dropped", part: held, into, id: "drop" }

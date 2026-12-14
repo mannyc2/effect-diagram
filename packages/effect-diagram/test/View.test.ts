@@ -8,9 +8,9 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Film from "effect-diagram/Film"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Svg from "effect-diagram/Svg"
 import * as Transition from "effect-diagram/Transition"
 import * as View from "effect-diagram/View"
@@ -23,7 +23,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
-import { dot, rest, stage } from "./script-actor.ts"
+import { dot, page, rest } from "./script-actor.ts"
 
 const sceneJson = Schema.toCodecJson(Scene.Schema)
 const toJson = Schema.encodeEffect(sceneJson)
@@ -34,7 +34,7 @@ const codes = <S, R>(line: Script.Line<S, R>) => Array.map(line.problems, (p) =>
 const between = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
 const copy = { x: 600, y: 400, width: 40, height: 40 }
 const play = { x: 900, y: 600, width: 50, height: 50 }
-const boxOf = (part: string) => Option.getOrThrow(HashMap.get(stage.parts, part)).box
+const boxOf = (part: string) => Option.getOrThrow(HashMap.get(page.parts, part)).box
 const onHeadline = { ...rest, x: 300, y: 200 }
 
 describe("View.solve and the crop", () => {
@@ -105,7 +105,7 @@ describe("View.solve and the crop", () => {
     }))
 })
 
-layer(Stage.layerOf(stage))("the camera", (it) => {
+layer(Page.layerOf(page))("the camera", (it) => {
   const framing = { zoom: { max: 4 / 3 } }
 
   it.effect("arrives at each view when its fact says, on its frame, and holds it", () =>
@@ -120,7 +120,7 @@ layer(Stage.layerOf(stage))("the camera", (it) => {
       expect(yield* line.at(0)).toEqual(opening)
       expect(yield* line.at(1000)).toEqual(View.solve(copy, frame, framing))
       expect(yield* line.at(2000)).toEqual(View.solve(copy, frame, framing))
-      // The whole page: zoom 1, the frame as the stage was read.
+      // The whole page: zoom 1, the frame as the page was read.
       expect((yield* line.at(3000)).zoom).toBe(1)
       const ends = Array.filter(line.moments, (m) => m.pinned)
       expect(Array.map(ends, (m) => [m.fact, Duration.toMillis(m.time), m.frame])).toEqual([[0, 1000, 30], [
@@ -164,7 +164,7 @@ layer(Stage.layerOf(stage))("the camera", (it) => {
       expect(codes(odd)).toEqual(["script/unknown-way"])
     }).pipe(at30))
 
-  it.effect("reports a part the stage doesn't have at the shot that names it", () =>
+  it.effect("reports a part the page doesn't have at the shot that names it", () =>
     Effect.gen(function*() {
       const line = yield* View.plan(
         Script.make([
@@ -245,9 +245,9 @@ layer(Stage.layerOf(stage))("the camera", (it) => {
     }).pipe(at30))
 })
 
-const page = Stage.snapshotOf({ demo: { x: 0, y: 1200, width: 1280, height: 400 }, copy }, { x: 0, y: 0, ...frame })
+const tall = Page.snapshotOf({ demo: { x: 0, y: 1200, width: 1280, height: 400 }, copy }, { x: 0, y: 0, ...frame })
 
-layer(Stage.layerOf(page))(
+layer(Page.layerOf(tall))(
   "the page's scroll",
   (it) => {
     it.effect("scrolls to show a part, landing when its fact says, for longer the farther it goes", () =>

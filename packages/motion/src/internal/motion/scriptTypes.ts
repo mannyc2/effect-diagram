@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema"
 import type { Join, Length } from "./mixTypes.ts"
 
 export type { Length } from "./mixTypes.ts"
-import { Part, Point, type Stage } from "./stageTypes.ts"
+import { type Page, Part, Point } from "./pageTypes.ts"
 
 const id = /*#__PURE__*/ Schema.optionalKey(
   /*#__PURE__*/ Schema.String.annotate({
@@ -31,7 +31,7 @@ const way = /*#__PURE__*/ Schema.optionalKey(
   })
 )
 
-/** The actor is on a part of the stage, beside or over another. A state. */
+/** The actor is on a part of the page, beside or over another. A state. */
 export const Arrived = /*#__PURE__*/ Schema.TaggedStruct("Arrived", {
   on: Part,
   near: /*#__PURE__*/ Schema.optionalKey(Part),
@@ -39,7 +39,7 @@ export const Arrived = /*#__PURE__*/ Schema.TaggedStruct("Arrived", {
   by: way,
   id
 }).annotate({
-  description: "The actor is on a part of the stage, beside or over another. A state."
+  description: "The actor is on a part of the page, beside or over another. A state."
 })
 
 /** One of the actor's layers holds a named pose, aimed at a part if one is given (`camera` is the viewer). A state. */
@@ -160,7 +160,7 @@ export const Moment = /*#__PURE__*/ Schema.Struct({
   frame: Frame,
   /** Whether its fact's time pinned it. */
   pinned: Schema.Boolean,
-  /** The actor's point the key names, on the stage. */
+  /** The actor's point the key names, on the page. */
   point: /*#__PURE__*/ Schema.optionalKey(Point),
   /** How fast that point arrived, in px a second. */
   speed: Schema.Finite
@@ -194,7 +194,7 @@ export const Span = /*#__PURE__*/ Schema.Struct({
 }).annotate({ identifier: "Span" })
 export type Span = typeof Span.Type
 
-/** A part the stage doesn't have. */
+/** A part the page doesn't have. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class UnknownPart extends /*#__PURE__*/ Schema.TaggedError<UnknownPart>()("UnknownPart", {
   part: Schema.String
@@ -278,13 +278,13 @@ export interface Room {
   readonly by: Option.Option<string>
 }
 
-/** How an actor goes from any of its states to any other: an Effect, which may read the stage or fail. */
+/** How an actor goes from any of its states to any other: an Effect, which may read the page or fail. */
 export interface Manner<S, R = never> {
-  (from: S, to: S, room: Room): Effect.Effect<Move<S, R>, ScriptError, Stage | R>
+  (from: S, to: S, room: Room): Effect.Effect<Move<S, R>, ScriptError, Page | R>
 }
 
 /**
- * What an actor stands on that moves under it: where it is at a time of the line, in the stage's space. A scroll's
+ * What an actor stands on that moves under it: where it is at a time of the line, in the page's space. A scroll's
  * page is one, moved up by the scroll. `Script.riding` gives an actor its ground.
  */
 export interface Ground<R = never> {
@@ -298,7 +298,7 @@ export interface Actor<S, F = Fact, R = never> {
   readonly state: Schema.Codec<S, unknown>
   readonly facts: Schema.Codec<F, unknown>
   /** What a fact makes true. */
-  readonly update: (state: S, fact: F) => Effect.Effect<S, ScriptError, Stage>
+  readonly update: (state: S, fact: F) => Effect.Effect<S, ScriptError, Page>
   readonly manner: Manner<S, R>
   readonly draw: (state: S) => Effect.Effect<Scene.Scene, never, R>
   /** What moves while a state holds: a function of the state and the time into the hold alone. */
@@ -315,7 +315,7 @@ export interface Actor<S, F = Fact, R = never> {
   readonly ground?: Ground<R> | undefined
   /** Which moment of its move a fact's time names (`contact`, `start`); the move's end when none. */
   readonly align?: ((fact: F) => Option.Option<string>) | undefined
-  /** Its named points in the stage's space: what a contact touches with, where a prop is held. */
+  /** Its named points in the page's space: what a contact touches with, where a prop is held. */
   readonly points?: ((state: S) => Effect.Effect<HashMap.HashMap<string, Point>, never, R>) | undefined
   /** How long a state holds at least before a fact with no time follows it; none unless given. */
   readonly hold?: Duration.Duration | undefined
@@ -362,7 +362,7 @@ export interface Line<S, R = never> extends Pipeable.Pipeable {
   readonly draw: (state: S) => Effect.Effect<Scene.Scene, never, R>
   /** What is drawn at any time: the state there drawn, or a drawn actor's keys and the blend between them. */
   readonly scene: (time: Duration.Input) => Effect.Effect<Scene.Scene, never, R>
-  /** The actor's named point at a time, in the stage's space; none when it names no such point. */
+  /** The actor's named point at a time, in the page's space; none when it names no such point. */
   readonly point: (time: Duration.Input, name: string) => Effect.Effect<Option.Option<Point>, never, R>
   readonly moments: ReadonlyArray<Moment>
   readonly contacts: ReadonlyArray<Contact>

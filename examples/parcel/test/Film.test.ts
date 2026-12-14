@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Film from "effect-diagram/Film"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -18,14 +18,14 @@ import * as Rational from "effect/Rational"
 import * as Record from "effect/Record"
 import * as HeroFilm from "../src/hero/Film.ts"
 import * as Hero from "../src/hero/HeroV3.ts"
-import page from "./fixtures/hero-stage.json" with { type: "json" }
+import page from "./fixtures/hero-page.json" with { type: "json" }
 
-const snapshot: Stage.Snapshot = {
+const snapshot: Page.Snapshot = {
   parts: HashMap.fromIterable(Record.toEntries(page.parts)),
   surfaces: page.surfaces,
   view: page.view
 }
-const onPage = Layer.mergeAll(Testing.fixedText(), Stage.layerOf(snapshot))
+const onPage = Layer.mergeAll(Testing.fixedText(), Page.layerOf(snapshot))
 const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
 
 describe("hero-v3's film", () => {

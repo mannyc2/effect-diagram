@@ -185,11 +185,11 @@ export interface Recorded<M> {
 }
 
 /**
- * How a board names its parts on a stage (`Board.stage`, `Board.host`, `Board.cast`).
+ * How a board names its parts on a page (`Board.page`, `Board.host`, `Board.cast`).
  * @stability unstable
  */
-export interface StageOptions {
-  /** The board's name on the stage: its parts are `name#key` (`flow#nodes/review`). With none, a part is its key. */
+export interface PageOptions {
+  /** The board's name on the page: its parts are `name#key` (`flow#nodes/review`). With none, a part is its key. */
   readonly name?: string | undefined
 }
 

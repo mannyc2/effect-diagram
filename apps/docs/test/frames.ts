@@ -13,7 +13,7 @@
  * and so has its own stubs.
  */
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest"
-import * as Stage from "effect-diagram/Stage"
+import * as Page from "effect-diagram/Page"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -24,10 +24,10 @@ import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { BrowserHost } from "effect/ui/html"
 import * as Dom from "../src/character/Dom.ts"
+import type { Reading } from "../src/character/Geometry.ts"
 import { namesOf } from "../src/character/Model.ts"
 import * as Character from "../src/character/pages.ts"
 import type { Tour } from "../src/character/Script.ts"
-import type { Page } from "../src/character/Stage.ts"
 import { make, type Runtime } from "../src/character/View.ts"
 import { layout, layoutAfter } from "./layout.ts"
 import { load } from "./load.ts"
@@ -71,7 +71,7 @@ const note = () => {
   if (inFrame || /\bat paint\b/.test(new Error().stack ?? "")) reads.inFrame++
   else reads.outside++
 }
-const stageNow = (): Page | undefined => {
+const pageNow = (): Reading | undefined => {
   if (current === undefined) return undefined
   const { page, rt } = current
   return rt.copy === undefined ? layout(page.facts) : layoutAfter(page.facts, rt.copy)
@@ -103,7 +103,7 @@ beforeAll(() => {
   Element.prototype.getBoundingClientRect = function(this: Element) {
     note()
     const a = anchorOf(this)
-    const page = stageNow()
+    const page = pageNow()
     const b = a === undefined || page === undefined
       ? undefined
       : Option.getOrUndefined(HashMap.get(page.snapshot.parts, a))?.box
@@ -173,8 +173,8 @@ const mount = (page: TourPage, cast: Character.Cast, setting: "full" | "reduced"
       cast,
       doc: document as unknown as Document,
       win: window as unknown as Window,
-      page: undefined,
-      stage: yield* SubscriptionRef.make(Stage.snapshotOf({}, { x: 0, y: 0, width: 0, height: 0 })),
+      reading: undefined,
+      page: yield* SubscriptionRef.make(Page.snapshotOf({}, { x: 0, y: 0, width: 0, height: 0 })),
       reduced: false,
       touched: [],
       applied: new Map(),
@@ -242,7 +242,7 @@ const press = (tour: Tour) =>
       yield* tick
       for (const r of mo.takeRecords()) records.push({ frame, r })
       // A tour that follows scroll plays as the reader scrolls the page through, top to bottom.
-      if (tour.clock === "scroll" && frame * 24 > (stageNow()?.height ?? 4000)) break
+      if (tour.clock === "scroll" && frame * 24 > (pageNow()?.height ?? 4000)) break
     }
     mo.disconnect()
     return { records: records as Records, frames: frame }

@@ -8,10 +8,10 @@ import type * as Duration from "effect/Duration"
 import * as Schema from "effect/Schema"
 import type { Cast } from "./filmTypes.ts"
 import type * as Motion from "./motionTypes.ts"
+import { Box, Part } from "./pageTypes.ts"
 import type { Line } from "./scriptTypes.ts"
-import { Box, Part } from "./stageTypes.ts"
 
-/** Where the camera looks: the middle of what it shows, in the stage's space, and how far in (1 shows the frame). */
+/** Where the camera looks: the middle of what it shows, in the page's space, and how far in (1 shows the frame). */
 export const View = /*#__PURE__*/ Schema.Struct({
   x: Schema.Finite,
   y: Schema.Finite,
@@ -26,7 +26,7 @@ const way = /*#__PURE__*/ Schema.optionalKey(
   /*#__PURE__*/ Schema.String.annotate({ description: "A way the camera moves, by name: cut." })
 )
 
-/** What a camera looks at: the action, the whole page, parts of the stage (or the actors it watches), or a box. */
+/** What a camera looks at: the action, the whole page, some of its parts (or the actors it watches), or a box. */
 export const Shot = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.Literals(["action", "page"]),
   /*#__PURE__*/ Schema.NonEmptyArray(Part),
@@ -42,10 +42,10 @@ export const LookedAt = /*#__PURE__*/ Schema.TaggedStruct("LookedAt", { at: Shot
 })
 export type LookedAt = typeof LookedAt.Type
 
-/** The camera keeps a moving part in frame: an actor it watches, by its line's name, or a part of the stage. */
+/** The camera keeps a moving part in frame: an actor it watches, by its line's name, or a part of the page. */
 export const Followed = /*#__PURE__*/ Schema.TaggedStruct("Followed", { part: Part, by: way, id }).annotate({
   description:
-    "The camera keeps a moving part in frame: an actor it watches, by its line's name, or a part of the stage."
+    "The camera keeps a moving part in frame: an actor it watches, by its line's name, or a part of the page."
 })
 export type Followed = typeof Followed.Type
 
@@ -76,7 +76,7 @@ export interface Pace {
 export interface Framing {
   /** How far it may zoom: from `min` (1: never wider than the frame) to `max` (the capture's headroom). 1 to 1 unless given: a camera that only pans. */
   readonly zoom?: { readonly min?: number | undefined; readonly max?: number | undefined } | undefined
-  /** Room kept round what it frames, in the stage's px. None unless given. */
+  /** Room kept round what it frames, in the page's px. None unless given. */
   readonly padding?: number | undefined
   /** The part of the frame what it frames is fitted into (a safe area), in the frame's px. The whole frame unless given. */
   readonly focus?: Box | undefined
@@ -110,7 +110,7 @@ export interface CameraOptions<R = never> extends Framing {
   readonly watching?: ReadonlyArray<Cast<R>> | undefined
   /** The page's scroll: where the whole page is at a time. A page that doesn't scroll unless given. */
   readonly scroll?: Line<number, R> | undefined
-  /** What the film opens on: parts of the stage, or a view. The whole page unless given. */
+  /** What the film opens on: some of the page's parts, or a view. The whole page unless given. */
   readonly opening?: Array.NonEmptyReadonlyArray<string> | View | undefined
   /** How long after an actor lands the camera's move to the next view of the action settles. None unless given. */
   readonly lag?: Duration.Input | undefined

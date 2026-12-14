@@ -1,6 +1,6 @@
 /**
- * The page as the character reads and touches it, in the browser (R-CHAR-50): the docs site's stage, read here and
- * staged by the overlay (`Site.ts`). Anchors resolve to elements: a block by its id, a part by the `data-mark`s of its
+ * The page as the character reads and touches it, in the browser (R-CHAR-50): the docs site's page, read here and
+ * kept by the overlay (`Site.ts`). Anchors resolve to elements: a block by its id, a part by the `data-mark`s of its
  * marks inside its block (the build ships which marks draw each part, from draw.ts's `marksOf`), a `ui:` action by
  * its control. Reading (`read`) takes every anchor's box and outline in document px, in one pass, when the page
  * loads, resizes, stops scrolling or changes: never in a frame. A drawn part's outline is its element's own geometry,
@@ -9,15 +9,15 @@
  * Touches put one class on an anchor's elements; the CSS animates it. A live board takes the character's grip, its
  * moves and its release as pointer events on the drawing it shows, where a reader's pointer would come.
  */
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
-import type { Page } from "./Stage.ts"
+import type { Reading } from "./Geometry.ts"
 
-type Point = Stage.Point
+type Point = Page.Point
 
 /** The page's own controls a `ui:` anchor names. */
 export const controls: Readonly<Record<string, string>> = {
@@ -112,9 +112,9 @@ const outlineOf = (
 }
 
 /** Reads every anchor at once, in document px: a layout read, so it runs on load, resize, scroll end and change. */
-export const read = (doc: Document, win: Window, anchors: ReadonlyArray<string>, marks: Marks): Page => {
+export const read = (doc: Document, win: Window, anchors: ReadonlyArray<string>, marks: Marks): Reading => {
   const [sx, sy] = [win.scrollX, win.scrollY]
-  const parts: Record<string, Stage.Shape> = {}
+  const parts: Record<string, Page.Shape> = {}
   for (const anchor of anchors) {
     const els = Array.filter(elementsOf(doc, anchor, marks), shown)
     if (els.length === 0) continue
@@ -138,7 +138,7 @@ export const read = (doc: Document, win: Window, anchors: ReadonlyArray<string>,
   const root = doc.documentElement
   const view = { x: sx, y: sy, width: win.innerWidth, height: win.innerHeight }
   return {
-    snapshot: Stage.snapshotOf(parts, view),
+    snapshot: Page.snapshotOf(parts, view),
     width: Math.max(root.scrollWidth, view.width),
     height: Math.max(root.scrollHeight, view.height)
   }

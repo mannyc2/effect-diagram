@@ -1,6 +1,6 @@
 /**
  * Parcel's numbers (DESIGN-3 §8, §24 Q5): every number its manner, update and idle use, and only here. Lengths of
- * space are in stage px at scale 1 (times its scale where it stands), and of time in ms. The jump's gravity, its
+ * space are in page px at scale 1 (times its scale where it stands), and of time in ms. The jump's gravity, its
  * clearance over a distance, the landing's rock and the crouch are fitted once by least squares over the reference
  * film's jumps (`benchmark/hero-v3/fit/`); the rest are the spike's, each written once, but for the box-native
  * Parcel's nudge and trailing flaps, which the reference film never shows. A scene passes none of them, and a second

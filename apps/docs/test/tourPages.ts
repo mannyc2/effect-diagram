@@ -6,8 +6,8 @@
  */
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Drag from "effect-diagram/Drag"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -23,11 +23,11 @@ import { guides } from "../guides/index.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { actors, start } from "../src/character/Character.ts"
 import * as Doc from "../src/character/Document.ts"
+import * as Geo from "../src/character/Geometry.ts"
+import type { Reading } from "../src/character/Geometry.ts"
 import { namesOf } from "../src/character/Model.ts"
 import * as Character from "../src/character/pages.ts"
 import type { Tour } from "../src/character/Script.ts"
-import * as Geo from "../src/character/Stage.ts"
-import type { Page } from "../src/character/Stage.ts"
 import type { Fact, State } from "../src/character/State.ts"
 import * as Tours from "../src/character/Tour.ts"
 import { at, drawBlocks, forms, prepareExample, widths } from "../src/draw.ts"
@@ -178,7 +178,7 @@ export const tourPages: Effect.Effect<ReadonlyArray<TourPage>, PlatformError, Fi
 export interface Chapter {
   readonly facts: ReadonlyArray<Fact>
   readonly line: Script.Line<State, Text.TextMetrics>
-  readonly page: Page
+  readonly page: Reading
 }
 
 /** An anchor's block and its part. */
@@ -188,11 +188,11 @@ const split = (anchor: string): readonly [string, string] => {
 }
 
 /**
- * A chapter's page with the places its drops land staged, as the board island answers the character's ask before
- * the chapter is told (`Site.stageDrops`): the part's box where it lands, gripped where the body grips it, in the
+ * A chapter's page with the places its drops land set on it, as the board island answers the character's ask before
+ * the chapter is told (`Site.placeDrops`): the part's box where it lands, gripped where the body grips it, in the
  * state that drops it into the other (`Carry.dropPlace`), on the scene the page's drawing shows.
  */
-const staged = (p: TourPage, page: Page, told: ReadonlyArray<Fact>) =>
+const placed = (p: TourPage, page: Reading, told: ReadonlyArray<Fact>) =>
   Effect.gen(function*() {
     let parts = page.snapshot.parts
     const box = (key: string) => Option.getOrThrow(HashMap.get(page.snapshot.parts, key)).box
@@ -212,7 +212,7 @@ const staged = (p: TourPage, page: Page, told: ReadonlyArray<Fact>) =>
 /**
  * A tour planned on its page's test layout as the browser plays it, chapter by chapter: each edit lands at its moment
  * and the page is laid out again, and what follows (the edit's new blocks built first when it shows them) plays on it
- * from where the chapter before left the character, the places its drops land staged first. In full motion or
+ * from where the chapter before left the character, the places its drops land set first. In full motion or
  * reduced.
  */
 export const perform = Effect.fnUntraced(function*(
@@ -229,9 +229,9 @@ export const perform = Effect.fnUntraced(function*(
   let [page, doc, told] = [layout(facts), facts.doc, chapters[0]?.facts ?? []]
   let first = start(page.snapshot.view)
   for (const [i, chapter] of chapters.entries()) {
-    page = yield* staged(p, page, told)
+    page = yield* placed(p, page, told)
     const line = yield* Script.plan(Script.make(Array.map(told, Script.after)), actor, first).pipe(
-      Effect.provide(Stage.layerOf(page.snapshot))
+      Effect.provide(Page.layerOf(page.snapshot))
     )
     out.push({ facts: told, line, page })
     if (chapter.edit === undefined) break

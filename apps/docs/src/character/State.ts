@@ -8,14 +8,14 @@
  * a morph, a split and a merge, words, a wait, a reaction, a drawing built, an edit).
  */
 import * as Mix from "effect-diagram/Mix"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Schema from "effect/Schema"
+import { home, R } from "./Geometry.ts"
 import { BodyPose, Face, faceOf, type Mood, moods, NEUTRAL, UPRIGHT } from "./Rig.ts"
-import { home, R } from "./Stage.ts"
 
 const id = Schema.optionalKey(Schema.String)
-const Part = Stage.Part
+const Part = Page.Part
 export const MoodName = Schema.Literals(moods)
 
 export const Traced = Schema.TaggedStruct("Traced", { part: Part, id })
@@ -59,7 +59,7 @@ export const Fact = Schema.Union([
 ]).pipe(Schema.toTaggedUnion("_tag"))
 export type Fact = typeof Fact.Type
 
-const Point = Stage.Point
+const Point = Page.Point
 const n = Schema.Finite
 
 /**
@@ -127,7 +127,7 @@ const LET_GO = { words: "", path: [], head: 0, tail: 0, trail: 0, shape: [], mor
 const rad = (deg: number): number => (deg * Math.PI) / 180
 
 /** Where a body stretched into a line stands: its tail, a body's length back from its head. */
-export const standOf = (s: State): Stage.Point => ({
+export const standOf = (s: State): Page.Point => ({
   x: s.at.x - Math.cos(rad(s.body.axis)) * Math.max(0, s.body.length),
   y: s.at.y - Math.sin(rad(s.body.axis)) * Math.max(0, s.body.length)
 })
@@ -150,7 +150,7 @@ export const upright = (s: State): State => ({ ...s, body: { ...s.body, ...UPRIG
 export const withMood = (s: State, mood: Mood): State => ({ ...s, mood, face: faceOf(mood) })
 
 /** Where the character starts: at home, still, neutral. */
-export const start = (view: Stage.Box): State => ({
+export const start = (view: Page.Box): State => ({
   ...LET_GO,
   at: home(view),
   body: BODY,

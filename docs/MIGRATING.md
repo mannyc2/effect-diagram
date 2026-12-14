@@ -176,6 +176,9 @@ no aliases left behind:
 | `Motion.spring`, `Motion.isSpring`, `Motion.Spring` | `Spring.channel`, `Spring.step`, `Spring.retarget`, `Spring.isSettled`                    |
 | `Motion.lerp`, `Motion.mixMarks`                    | `Morph.between(a, b, t)` and `Morph.blend(states, weights)`; a number's lerp is one's own |
 
+What an actor reads of where it acts is `effect-diagram/Page`, no longer `effect-diagram/Stage`: `Page.Page`,
+`PageError`, `Board.page` and `Board.PageOptions`, and a film's `page` (it was `stage`).
+
 ## Command line
 
 The command is its own package, `effect-diagram-cli`, whose bin is `effect-diagram`: `bunx effect-diagram <verb>`

@@ -34,7 +34,8 @@
  * drag is over, and the stage is idle on the state it had, drawn as it was. A clip (`play`) plays in a player of its
  * own on the frame clock, presets and motion preferences the stage was made in, until it settles or a press picks a
  * part up: the press ends the clips playing (their `play` completes then), and its drag starts from the scene they left
- * on screen, so no mark jumps. A clip whose caller is interrupted ends too, and so do all once the stage's scope closes.
+ * on screen, so no mark jumps. A clip whose caller is interrupted ends too, and all end once the stage's scope closes
+ * (their `play` completing).
  *
  * @since 1.0.0
  */

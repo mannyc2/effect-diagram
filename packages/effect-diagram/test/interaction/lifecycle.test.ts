@@ -5,7 +5,9 @@
  * frame before the press's drag starts and one whose film plays on past the press; and a board's scope closed with a
  * drag, a change in `accept`, its persistence and an announcement under way leaves no fiber running
  * (`boardScopeZeroLeakLaw`), passing on the board for a kanban and a flowchart, and rejecting a board that forks the
- * fibers it runs for its life detached from its scope.
+ * fibers it runs for its life detached from its scope. Beside them, the stage's `play` as the handoff leaves it, a film
+ * the stage runs for its caller: interrupting the caller ends the film on the frame it showed, and closing the stage's
+ * scope ends it too, its `play` completing; each rejecting a film played where that never reaches it.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -18,12 +20,16 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import * as Boards from "../../../board/src/internal/board/board.ts"
-import type { Slider } from "../drag/slider.ts"
-import { stageOf } from "../stage/kit.ts"
+import { within } from "../board/kit.ts"
+import { sceneAt, type Slider } from "../drag/slider.ts"
+import { rejects, stageOf } from "../stage/kit.ts"
 
 const { InteractionLaws } = Testing
 
@@ -116,4 +122,57 @@ describe("InteractionLaws, suite 6: a film handing off to a press, and a board's
         expect.stringMatching(/^2 of \d+ fibers were left running once the board's scope closed$/)
       ])
     }).pipe(Effect.provide(Testing.fixedText())))
+})
+
+describe("Stage.play: a film ends with its caller, and with its stage", () => {
+  /** A film that cuts the knob to 90 (`away`), holds it there 100 ms, and brings it back to 50 over 200 ms. */
+  const away = sceneAt(90)
+  const film = Motion.timeline([
+    { _tag: "Show", scene: away },
+    { _tag: "Hold", duration: 100 },
+    { _tag: "Show", scene: sceneAt(50) }
+  ])
+
+  /** The film's caller interrupted 50 ms in, while it holds the knob away: the screen keeps that frame. */
+  const interrupted = (stage: Stage.Stage<Slider>) =>
+    Effect.gen(function*() {
+      const playing = yield* Effect.forkChild(stage.play(film), { startImmediately: true })
+      yield* TestClock.adjust(50)
+      expect(yield* SubscriptionRef.get(stage.scene)).toBe(away)
+      yield* Fiber.interrupt(playing)
+      yield* TestClock.adjust(film.durationMs)
+      expect(yield* SubscriptionRef.get(stage.scene)).toBe(away)
+    })
+
+  /** The stage's scope closed 50 ms into the film: its `play` completes then, with no time passing. */
+  const closed = (made: Testing.InteractionLaws.StageMaker<Slider, Slider>) =>
+    Effect.gen(function*() {
+      const scope = yield* Scope.make()
+      const stage = yield* Scope.provide(made, scope)
+      const playing = yield* Effect.forkChild(stage.play(film), { startImmediately: true })
+      yield* TestClock.adjust(50)
+      expect(yield* SubscriptionRef.get(stage.scene)).toBe(away)
+      yield* Scope.close(scope, Exit.void)
+      expect(yield* within(Fiber.await(playing))).toBe(true)
+      expect(Exit.isSuccess(yield* Fiber.await(playing))).toBe(true)
+    })
+
+  it.effect("a play whose caller is interrupted ends its film on the frame it showed", () =>
+    Effect.gen(function*() {
+      yield* interrupted(yield* slider)
+      // Mutant: the film plays in a fiber of its own, started as the real one is, which its caller's interrupt never
+      // reaches: it plays on to its end, the knob back home.
+      const stage = yield* slider
+      yield* rejects(interrupted({
+        ...stage,
+        play: (clip) => Effect.flatMap(Effect.forkDetach(stage.play(clip), { startImmediately: true }), Fiber.join)
+      }))
+    }))
+
+  it.effect("a play completes once its stage's scope closes", () =>
+    Effect.gen(function*() {
+      yield* closed(slider)
+      // Mutant: the film plays in its caller, which the stage's close never reaches (`playingOn`).
+      yield* rejects(closed(playingOn))
+    }))
 })

@@ -25,6 +25,7 @@ import { type Check, feelOf, grabIn, grabOf } from "./memory.ts"
 import { nodeOf, resolve } from "./nodes.ts"
 import { press } from "./press.ts"
 import { Feel, levenbergMarquardt, VarySolver } from "./services.ts"
+import { type Sample, track } from "./velocity.ts"
 import { framedOf, keyboardOf, previewOf, toScene, towards } from "./view.ts"
 
 /** A drag engine: what `Drag.start` is, over some kernel. */
@@ -68,6 +69,10 @@ export const makeEngine =
         decide: false
       })
       const framed = framedOf(memory)
+      // The press is a sample the pointer passed: the velocity's first, its coalesced points before it.
+      const ring: Array<Sample> = []
+      for (const c of options.pointer.coalesced ?? []) track(ring, c)
+      track(ring, options.pointer)
       const stamp = { pointerSeq: options.pointer.seq, epoch: 0, velocity: ZERO, settled: false }
       const first = previewOf(memory, stamp, framed.scene)
       const ch: Channels<S, A> = {
@@ -99,7 +104,7 @@ export const makeEngine =
         lastSeq: options.pointer.seq,
         sampleT: memory.t,
         sampleClock: yield* Clock.currentTimeMillis,
-        ring: [],
+        ring,
         velocity: ZERO,
         running: undefined,
         nextId: 0,

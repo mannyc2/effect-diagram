@@ -7,7 +7,6 @@
  */
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as DragV1 from "@effect-diagram/drag/DragV1"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as Manner from "@effect-diagram/motion/Manner"
 import * as Page from "@effect-diagram/motion/Page"
@@ -22,6 +21,7 @@ import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import type { DragTarget, Played } from "../catalog/catalogTypes.ts"
 import type { Diagram, DrawOptions } from "./diagramTypes.ts"
 import { totalWith } from "./draw.ts"
 
@@ -123,9 +123,10 @@ export const fromMotion = <M, E, F, R>(
 const isManner = <M>(u: unknown): u is Script.Manner<M> => Predicate.isFunction(u)
 
 /**
- * A type's manner, where it moves by one as a character does (`Diagram.moving` with a `manner`): what a drag blends its
- * states by (`Drag.Target.blend`) and plays its changes as (`Drag.Target.move`). It is taken to need no service but
- * the page: a board plays a move that can't be had as the cross-fade it plays a plain type's change as.
+ * A type's manner, where it moves by one as a character does (`Diagram.moving` with a `manner`): what a drag's
+ * `between`s join its states by (`Diagram.Generated.join`) and what plays its changes (`Diagram.DragTarget.move`). It
+ * is taken to need no service but the page: a board plays a move that can't be had as the cross-fade it plays a plain
+ * type's change as.
  */
 export const mannerOf = <M>(self: unknown): Script.Manner<M> | undefined =>
   Predicate.hasProperty(self, "motion") && Predicate.hasProperty(self.motion, "manner") &&
@@ -148,7 +149,7 @@ const CHANGE = /*#__PURE__*/ Script.make([/*#__PURE__*/ Script.after(/*#__PURE__
  * plans its one fact (`Script.plan`), from one state to the other by the manner and its joins, on an empty page and
  * with no idle; its states on the plan's clock. A type with no manner has none, and a board cross-fades its drawings.
  */
-export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): DragV1.Target<M>["move"] => {
+export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): DragTarget<M>["move"] => {
   const manner = mannerOf<M>(self)
   if (manner === undefined) return undefined
   const drawing = (model: M) => Effect.map(totalWith(self, model, options), (d) => d.scene)
@@ -165,7 +166,7 @@ export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefin
       },
       from
     ).pipe(
-      Effect.map((line): DragV1.Played<M> => ({ duration: line.duration, at: line.at })),
+      Effect.map((line): Played<M> => ({ duration: line.duration, at: line.at })),
       Effect.provideService(Page.Page, NOWHERE)
     )
 }

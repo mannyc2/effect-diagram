@@ -20,6 +20,7 @@ import type * as Optic from "effect/Optic"
 import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Schema from "effect/Schema"
+import type { Override } from "../catalog/catalogTypes.ts"
 
 export const TypeId = "~effect-diagram/core/Diagram" as const
 export type TypeId = typeof TypeId
@@ -117,6 +118,8 @@ export interface Members<M> extends Drawable<M> {
   readonly guide: Guide<M>
   /** How a table maps onto the model; none: columns map onto the first collection's fields by header. */
   readonly table: Option.Option<Data.Table>
+  /** The type's own drags over the generated ones (`Diagram.generate`); none: the generated `all`. */
+  readonly drag: Option.Option<Override<M>>
   /**
    * The type's own v1 drags over the generated ones; none: the generated `all`. Set aside so `drag` can take the new
    * `Override`: deleted before M2 closes (specs/FINISH.md), once its callers move.

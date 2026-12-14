@@ -20,8 +20,9 @@
  * (`Diagram.check(Flowchart, input)` or `Flowchart.pipe(Diagram.check(input))`).
  *
  * A diagram compiles through the public `Visual` API too: `toVisual` is its drawing as a visual, which
- * `Visual.compile` turns into the scene `draw` draws. `dragTargetV1` is the v1 bridge from a type's catalog to a v1 drag,
- * set aside until the new drag's is built.
+ * `Visual.compile` turns into the scene `draw` draws. `dragTarget` is the bridge from a type's catalog to a drag
+ * (contract C2): the catalog's drags (`generate`, `moves`, `valueSpec`) with a type's and a page's own over them.
+ * `dragTargetV1` is the v1 bridge, set aside until its callers move.
  *
  * @since 1.0.0
  */
@@ -32,7 +33,6 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as DragV1 from "@effect-diagram/drag/DragV1"
 import * as Layout from "@effect-diagram/layout/Layout"
-import * as Mix from "@effect-diagram/motion/Mix"
 import type * as Script from "@effect-diagram/motion/Script"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -45,7 +45,6 @@ import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import type * as JsonSchema from "effect/JsonSchema"
 import * as Option from "effect/Option"
-import * as Order from "effect/Order"
 import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -54,8 +53,10 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Fit from "./Fit.ts"
+import type { Override } from "./internal/catalog/catalogTypes.ts"
+import { joinOf } from "./internal/catalog/target.ts"
 import { counted } from "./internal/kits/describe.ts"
-import { fromMotion, mannerOf, type Motion, moveOf, type Moving, thesis } from "./internal/run/actor.ts"
+import { fromMotion, type Motion, moveOf, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {
   type Any,
@@ -76,6 +77,19 @@ import * as Network from "./internal/run/network.ts"
 import * as Parts from "./internal/run/parts.ts"
 import * as Pipeline from "./internal/run/pipeline.ts"
 
+export type {
+  Choice,
+  DragTarget,
+  Generated,
+  Gesture,
+  Join,
+  Override,
+  Played,
+  ValueAxis
+} from "./internal/catalog/catalogTypes.ts"
+export { dragTarget, generate, moves } from "./internal/catalog/target.ts"
+export type { DragTargetOptions } from "./internal/catalog/target.ts"
+export { valueSpec } from "./internal/catalog/values.ts"
 export { thesis } from "./internal/run/actor.ts"
 export type { Motion, Moving } from "./internal/run/actor.ts"
 export { TypeId } from "./internal/run/diagramTypes.ts"
@@ -122,6 +136,8 @@ export interface Options<M> {
   readonly guide: Guide<M>
   /** How a table maps onto the model; absent, columns map onto the first collection's fields by header. */
   readonly table?: Data.Table | undefined
+  /** The type's own drags over the generated ones (`generate`); absent, the generated `all`. */
+  readonly drag?: Override<M> | undefined
   /**
    * The type's own v1 drags over the generated ones (`DragV1.generate`); absent, the generated `all`. The v1 drag API,
    * set aside so `drag` can take the new `Override`: deleted before M2 closes (specs/FINISH.md), once its callers move.
@@ -171,6 +187,7 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
   readonly describe: ((model: M) => string) | undefined
   readonly guide: Guide<M>
   readonly table: Option.Option<Data.Table>
+  readonly drag: Option.Option<Override<M>>
   readonly dragV1: Option.Option<DragV1.Override<M>>
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
   readonly catalog: Part.Catalog
@@ -190,6 +207,7 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
     this.describe = members.describe
     this.guide = members.guide
     this.table = members.table
+    this.drag = members.drag
     this.dragV1 = members.dragV1
     this.codes = members.codes
     this.catalog = members.catalog
@@ -236,6 +254,7 @@ export const make: {
     describe: options.describe,
     guide: options.guide,
     table: Option.fromUndefinedOr(options.table),
+    drag: Option.fromUndefinedOr(options.drag),
     dragV1: Option.fromUndefinedOr(options.dragV1),
     codes: options.codes ?? [],
     catalog,
@@ -420,33 +439,10 @@ export const drawUnknown: {
   <M, E>(self: Diagram<M, E>, input: unknown, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
 } = /*#__PURE__*/ dual(first, drawUnknownWith)
 
-/** Weighted states, heaviest first; equal weights keep their order. */
-const HEAVIEST_FIRST: Order.Order<readonly [unknown, number]> = /*#__PURE__*/ Order.mapInput(
-  /*#__PURE__*/ Order.flip(Order.Number),
-  ([, w]) => w
-)
-
-/**
- * A type's join for a drag's `between` (DESIGN-3 §10), where it moves by a manner, as a character does: the weighted
- * models mixed by its Schema's own mix (`Mix.fromSchema`), heaviest first and each next in by its share of the weight
- * so far, so a number comes out the weighted mean and a field that steps the heaviest's; then the patch to them. A
- * type with no manner has none: its drags mix marks, as its moves on a clock blend drawings.
- */
-const joinOf = <M, E>(self: Diagram<M, E>): DragV1.Target<M>["blend"] => {
-  if (mannerOf<M>(self) === undefined) return undefined
-  const mixer = Mix.fromSchema(self.schema)
-  const diff = Patch.diff(self)
-  return (from, weighted) => {
-    const [first, ...rest] = Array.sort(weighted, HEAVIEST_FIRST)
-    if (first === undefined) return []
-    const [mixed] = Array.reduce(
-      rest,
-      first,
-      ([at, total], [model, w]) =>
-        total + w > 0 ? [mixer.mix(at, model, w / (total + w)), total + w] as const : [at, total] as const
-    )
-    return diff(from, mixed)
-  }
+/** A v1 drag's blend: the type's join (`joinOf`), its choice's patch. */
+const blendOf = <M, E>(self: Diagram<M, E>): DragV1.Target<M>["blend"] => {
+  const join = joinOf(self)
+  return join === undefined ? undefined : (from, weighted) => join(from, weighted).patch
 }
 
 const dragTargetV1With = <M, E>(self: Diagram<M, E>, options?: DrawOptions): DragV1.Target<M> => {
@@ -458,7 +454,7 @@ const dragTargetV1With = <M, E>(self: Diagram<M, E>, options?: DrawOptions): Dra
     apply: (model, patch) => Result.getSuccess(apply(model, patch)),
     render: (model, from) =>
       Effect.map(totalWith(self, model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene),
-    blend: joinOf(self),
+    blend: blendOf(self),
     move: moveOf(self, options)
   }
 }

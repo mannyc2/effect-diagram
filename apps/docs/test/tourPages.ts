@@ -5,7 +5,7 @@
  * same.
  */
 import * as Diagram from "effect-diagram/Diagram"
-import type * as Drag from "effect-diagram/Drag"
+import type * as Drag from "effect-diagram/DragV1"
 import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as Text from "effect-diagram/Text"

@@ -19,7 +19,7 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"
-import * as Drag from "@effect-diagram/drag/Drag"
+import * as Drag from "@effect-diagram/drag/DragV1"
 import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Film from "@effect-diagram/motion/Film"
 import type * as Scene from "@effect-diagram/scene/Scene"

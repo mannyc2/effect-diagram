@@ -6,7 +6,7 @@
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Part from "effect-diagram/Part"
 import * as Solver from "effect-diagram/Solver"
 import * as Text from "effect-diagram/Text"

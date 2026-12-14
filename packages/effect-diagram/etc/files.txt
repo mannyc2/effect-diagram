@@ -26,6 +26,10 @@ dist/Drag.d.ts
 dist/Drag.js
 dist/DragTesting.d.ts
 dist/DragTesting.js
+dist/DragTestingV1.d.ts
+dist/DragTestingV1.js
+dist/DragV1.d.ts
+dist/DragV1.js
 dist/Elk.d.ts
 dist/Elk.js
 dist/Film.d.ts

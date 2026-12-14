@@ -8,7 +8,7 @@
 import { expect, layer } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
 import * as Draw from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
 import * as Page from "effect-diagram/Page"

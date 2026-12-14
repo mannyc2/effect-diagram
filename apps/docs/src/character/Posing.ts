@@ -13,7 +13,7 @@
  * drop lands is saved as the pose `yours` too (`Drag.onDrop`), one more op on its patch: data in the state, which a
  * tour takes by name, as it takes a mood.
  */
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"

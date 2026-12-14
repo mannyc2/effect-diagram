@@ -4,8 +4,8 @@
  * plain core the engine runs.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import type * as Drag from "@effect-diagram/drag/Drag"
-import * as DragTesting from "@effect-diagram/drag/DragTesting"
+import * as DragTesting from "@effect-diagram/drag/DragTestingV1"
+import type * as Drag from "@effect-diagram/drag/DragV1"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import { failed, samples } from "../internal/testing/run.ts"

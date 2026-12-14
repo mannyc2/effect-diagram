@@ -11,7 +11,7 @@
  *
  * @since 0.1.0
  */
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"

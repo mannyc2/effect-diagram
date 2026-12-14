@@ -7,7 +7,7 @@
  */
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Drag from "@effect-diagram/drag/Drag"
+import type * as Drag from "@effect-diagram/drag/DragV1"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as Manner from "@effect-diagram/motion/Manner"
 import * as Page from "@effect-diagram/motion/Page"

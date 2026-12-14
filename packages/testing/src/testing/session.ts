@@ -11,7 +11,7 @@
  */
 import * as Board from "@effect-diagram/board/Board"
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import * as Drag from "@effect-diagram/drag/Drag"
+import * as Drag from "@effect-diagram/drag/DragV1"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"

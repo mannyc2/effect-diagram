@@ -4,7 +4,7 @@
  *
  * @since 1.0.0
  */
-import * as Drag from "@effect-diagram/drag/Drag"
+import * as Drag from "@effect-diagram/drag/DragV1"
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"

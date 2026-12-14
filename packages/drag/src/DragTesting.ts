@@ -1,43 +1,47 @@
 /**
- * `effect-diagram/DragTesting`: the drag engine's own laws, checked with no browser. The feel laws are a white-box
- * test of the plain core `Drag.start` runs: a fuzzer walks the pointer, lands the renders in the orders a real drag
- * meets, and reads the drag's memory on every frame. They live beside the engine, so its insides stay its own; a
- * diagram type runs them through `dragFeel` in `effect-diagram/testing`, which draws its models and hands them here.
+ * The black-box feel laws (contract C2, `packages/effect-diagram/test/contracts/dragTesting.ts`; specs/04 §4.1): every
+ * law read from a session's previews alone, so any engine and any `VarySolver` is checked alike (PAT-20).
  *
- * The laws (each result counts how often its law was checked):
- * - `reach`: a drop lands on a state the spec reaches, and the model takes it.
- * - `still`: a render landing while the pointer is still moves nothing on screen and changes no match.
- * - `small`: the state shown changes only across a boundary of the spec, by its stickiness; a blend's targets move at
- *   most as far as the pointer does.
- * - `follow`: a free `vary` keeps the grabbed point under the pointer.
- * - `blend`: a `between` moves every mark continuously.
- * - `order`: once every render has landed, the state shown is the same whichever order they landed in.
- * - `escape`: a cancel puts back the start exactly and stops every render.
+ * M2 builds `feel` here (specs/FINISH.md); until it lands, this module holds the contract's types. The v1 laws stand
+ * aside at `DragTestingV1` until their callers move here.
  *
- * Nothing here imports a test runner, and nothing runs an Effect.
- *
- * @stability unstable
  * @since 1.0.0
  */
-import type * as Text from "@effect-diagram/text/Text"
-import type * as Effect from "effect/Effect"
-import type * as Drag from "./Drag.ts"
-import * as Feel from "./internal/drag/feel.ts"
-import type { Case, Result } from "./internal/drag/feel.ts"
+import type * as Scene from "@effect-diagram/scene/Scene"
 
-export type { Case, Law, Result } from "./internal/drag/feel.ts"
+/** A feel law's name. */
+export type Law =
+  | "reach"
+  | "still"
+  | "small"
+  | "follow"
+  | "blend"
+  | "order"
+  | "escape"
+  | "fresh"
+  | "flick"
+  | "nestedReflow"
+  | "jitter"
+  | "zoomInvariance"
+  | "rateInvariance"
+  | "handoff"
+  | "chainRoundTrip"
+  | "rebase"
+  | "betweenExactAtVertices"
+  | "betweenFarField"
 
-/**
- * The feel laws (U-drag-algebra) of a target's drags, by a fuzzer with no browser: one run per case, in turn, each
- * grabbing a random part of the case's scene, walking the pointer in steps of at most 2 px with pauses, and landing
- * the renders nearest first, in a random order, or slower than the pointer, by turns. `drag` is a page's drags over
- * the target's (`Drag.StartOptions.drag`). One result per law, with how often it was checked; the same cases give the
- * same results (the walk is seeded).
- *
- * @stability unstable
- */
-export const feel: <M>(
-  target: Drag.Target<M>,
-  cases: ReadonlyArray<Case<M>>,
-  options?: { readonly drag?: Drag.Override<M> | undefined }
-) => Effect.Effect<ReadonlyArray<Result>, never, Text.TextMetrics> = Feel.feel
+/** A state and the scene it is drawn as: drags show scenes. */
+export interface Case<S> {
+  readonly state: S
+  readonly scene: Scene.Scene
+}
+
+/** One law's verdict over every case. */
+export interface Result {
+  readonly law: Law
+  readonly ok: boolean
+  /** Moves checked; a law that checked none is not ok. */
+  readonly checked: number
+  readonly message?: string | undefined
+  readonly counterexample?: unknown
+}

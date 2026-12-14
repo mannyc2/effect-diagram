@@ -1,6 +1,6 @@
 /** A dial's hand, the drag tests' own small type: its one number its turn, as a plain type and as a character. */
 import * as Draw from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"

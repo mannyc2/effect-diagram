@@ -3,7 +3,7 @@
 // next-decade points (2017–2025), holds the historical years (1995–2015) still, and wraps the 2025 drop with
 // `Drag.onDrop` and `Drag.withDropTransition`: dropping 2025 keeps the reader's curve as "Your guess" and reveals
 // NOAA's measured series beside it.
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import type { Model_ as XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"

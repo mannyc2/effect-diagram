@@ -2,7 +2,7 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Drag from "@effect-diagram/drag/Drag"
+import type * as Drag from "@effect-diagram/drag/DragV1"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"

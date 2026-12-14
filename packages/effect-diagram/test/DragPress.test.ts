@@ -5,7 +5,7 @@
  */
 import { expect, layer } from "@effect/vitest"
 import * as Draw from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"

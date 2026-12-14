@@ -3,7 +3,7 @@
 // through the type's Schema and the result checked, so a state that would break the model fails here, not in a
 // reader's hands.
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
 import * as Text from "effect-diagram/Text"

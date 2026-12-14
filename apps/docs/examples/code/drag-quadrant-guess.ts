@@ -2,7 +2,7 @@
 // chart, which the board solves each frame so the dot sits under the pointer. The page's drag (Board's `drag` option)
 // keeps it for the language and adds `Drag.onDrop`, which turns the drop into one more edit: the guess stays as a
 // point of its own and the language moves to the survey's figures, a change the board plays from the guess.
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import type { Model_ as Quadrant } from "effect-diagram/types/quadrant"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"

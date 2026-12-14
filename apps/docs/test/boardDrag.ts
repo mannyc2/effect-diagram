@@ -1,6 +1,6 @@
 /** A reader's drag on a recorded board, and where a board grabs a part: what the posing tests press and pull. */
 import type * as Board from "effect-diagram/Board"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Scene from "effect-diagram/Scene"
 import * as Effect from "effect/Effect"
 import * as SubscriptionRef from "effect/SubscriptionRef"

@@ -8,7 +8,7 @@
  * @since 0.1.0
  */
 import * as Diagram from "effect-diagram/Diagram"
-import type * as Drag from "effect-diagram/Drag"
+import type * as Drag from "effect-diagram/DragV1"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"

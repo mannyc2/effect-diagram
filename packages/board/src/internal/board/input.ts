@@ -4,7 +4,7 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
-import * as Drag from "@effect-diagram/drag/Drag"
+import * as Drag from "@effect-diagram/drag/DragV1"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"

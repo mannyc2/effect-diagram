@@ -13,7 +13,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Draw from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Film from "effect-diagram/Film"
 import * as Host from "effect-diagram/Host"
 import * as HostTesting from "effect-diagram/HostTesting"

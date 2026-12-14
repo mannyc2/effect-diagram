@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Motion from "effect-diagram/Motion"
 import type * as Patch from "effect-diagram/Patch"
 import type * as Scene from "effect-diagram/Scene"

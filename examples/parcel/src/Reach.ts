@@ -9,7 +9,7 @@
  *
  * @since 0.1.0
  */
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import type * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as Array from "effect/Array"

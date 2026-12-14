@@ -6,7 +6,7 @@
  * island answers with them; the tests place them as the island does.
  */
 import * as Board from "effect-diagram/Board"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"

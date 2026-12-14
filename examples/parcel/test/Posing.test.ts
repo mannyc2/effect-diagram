@@ -7,7 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Page from "effect-diagram/Page"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"

@@ -4,7 +4,7 @@
  * type cross-fades the two drawings (`play.ts`). A state that moves with the pointer shows as it comes. For a reader
  * who asks for less motion, or with `animate: false`, a character plays as a plain type does: it has no mover.
  */
-import type * as Drag from "@effect-diagram/drag/Drag"
+import type * as Drag from "@effect-diagram/drag/DragV1"
 import type * as Transition from "@effect-diagram/morph/Transition"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Clock from "effect/Clock"

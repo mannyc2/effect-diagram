@@ -1,8 +1,8 @@
 /** The drag engine's feel laws from outside, through `effect-diagram/DragTesting`: cases in, one result per law out. */
 import { expect, layer } from "@effect/vitest"
 import * as Draw from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/Drag"
-import * as DragTesting from "effect-diagram/DragTesting"
+import * as DragTesting from "effect-diagram/DragTestingV1"
+import * as Drag from "effect-diagram/DragV1"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"

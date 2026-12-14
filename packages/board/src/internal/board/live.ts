@@ -6,7 +6,7 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Drag from "@effect-diagram/drag/Drag"
+import * as Drag from "@effect-diagram/drag/DragV1"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"

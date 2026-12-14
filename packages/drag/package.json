@@ -27,10 +27,20 @@
       "types": "./dist/Drag.d.ts",
       "default": "./dist/Drag.js"
     },
+    "./DragV1": {
+      "@effect-diagram/source": "./src/DragV1.ts",
+      "types": "./dist/DragV1.d.ts",
+      "default": "./dist/DragV1.js"
+    },
     "./DragTesting": {
       "@effect-diagram/source": "./src/DragTesting.ts",
       "types": "./dist/DragTesting.d.ts",
       "default": "./dist/DragTesting.js"
+    },
+    "./DragTestingV1": {
+      "@effect-diagram/source": "./src/DragTestingV1.ts",
+      "types": "./dist/DragTestingV1.d.ts",
+      "default": "./dist/DragTestingV1.js"
     },
     "./internal/*": null
   },

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/DragV1"
 import * as Frames from "effect-diagram/Frames"
 import * as Grammar from "effect-diagram/Grammar"
 import * as Kernel from "effect-diagram/Kernel"

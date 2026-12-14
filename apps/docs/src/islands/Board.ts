@@ -7,7 +7,7 @@
  */
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
-import type * as Drag from "effect-diagram/Drag"
+import type * as Drag from "effect-diagram/DragV1"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { BoardView } from "effect-diagram/ui"

@@ -151,3 +151,4 @@ export * as StoryLaws from "./storyLaws.ts"
  * (`encoderSwapLaw`).
  */
 export * as EcosystemLaws from "./ecosystemLaws.ts"
+export * as InteractionLaws from "./interactionLaws.ts"

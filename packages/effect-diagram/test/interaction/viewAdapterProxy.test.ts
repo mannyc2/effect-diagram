@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
@@ -28,7 +29,8 @@ import type { Html } from "effect/ui/html"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import type { Play } from "effect/ui/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import * as ViewAdapterProxy from "../../../testing/src/testing/interaction/viewAdapterProxy.ts"
+
+const { InteractionLaws } = Testing
 
 const kanban = Kanban.guide.example as KanbanModel
 type Adapter = Board.ViewAdapter<KanbanModel>
@@ -130,7 +132,7 @@ const second = (t: Driven, step: Step) =>
  * clock), a view mounted over `over` of its adapter for the first view's events, then another over a new `over` of it
  * for the second's. A fresh clock makes every run's times the same.
  */
-const runOf = (viewing: Viewing) => (over: ViewAdapterProxy.Over) =>
+const runOf = (viewing: Viewing) => (over: Testing.InteractionLaws.Over) =>
   Effect.gen(function*() {
     const recorded = yield* Board.makeRecorded(Kanban)(kanban, { replica: "law" })
     const given: Array<Given> = []
@@ -155,7 +157,7 @@ const runOf = (viewing: Viewing) => (over: ViewAdapterProxy.Over) =>
   )
 
 const law = (viewing: Viewing) =>
-  ViewAdapterProxy.viewAdapterProxyLaw(runOf(viewing)).pipe(Effect.provide(Text.layerBuiltin))
+  InteractionLaws.viewAdapterProxyLaw(runOf(viewing)).pipe(Effect.provide(Text.layerBuiltin))
 
 /** What a run gave the board, in words: a resize's width, a key, a pointer's sample by its count and time. */
 const inputOf = (g: Given): string => {
@@ -306,7 +308,7 @@ describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
 
   it.effect("fails a run that checks nothing: one that gives its view the adapter, never `over(adapter)`", () =>
     Effect.gen(function*() {
-      const r = yield* ViewAdapterProxy.viewAdapterProxyLaw(() => runOf(real)((adapter) => adapter)).pipe(
+      const r = yield* InteractionLaws.viewAdapterProxyLaw(() => runOf(real)((adapter) => adapter)).pipe(
         Effect.provide(Text.layerBuiltin)
       )
       expect([r.ok, r.message]).toEqual([
@@ -319,7 +321,7 @@ describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
     Effect.gen(function*() {
       // Planted: a run that counts the runs in a content after its last event, the 24th.
       let runs = 0
-      const r = yield* ViewAdapterProxy.viewAdapterProxyLaw((over) =>
+      const r = yield* InteractionLaws.viewAdapterProxyLaw((over) =>
         Effect.map(runOf(real)(over), (run) => ({ ...run, content: [...run.content, `run ${++runs}`] }))
       ).pipe(Effect.provide(Text.layerBuiltin))
       expect([r.ok, r.message]).toEqual([

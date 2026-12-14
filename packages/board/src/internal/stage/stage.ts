@@ -5,7 +5,8 @@
  * lives in a scope of its own forked from the stage's, one at a time, and closing that scope ends it and its forwarder,
  * so a preview read late never shows over what came after (the actor also checks the drag it names is still in hand).
  * In each turn the interaction changes last, so a reader who sees it change sees the scene and state that go with it.
- * A clip plays in the caller's fiber on the motion services the stage was made with.
+ * A clip plays in a fiber of the stage's plays, on the motion services the stage was made with; a press ends the plays
+ * and starts its drag from the scene they left on screen, which is also what it hits.
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import { FrameClock } from "@effect-diagram/motion/FrameClock"
@@ -21,6 +22,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import * as FiberSet from "effect/FiberSet"
 import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
@@ -72,8 +74,10 @@ interface Actor<S, A, R, E> {
   readonly shown: Shown<S, A>
   readonly scope: Scope.Scope
   readonly mailbox: Queue.Queue<Message<S, A>>
+  /** The clips playing, each in a fiber of its own: a press ends them. */
+  readonly plays: FiberSet.FiberSet<void>
   state: S
-  /** The state's own drawing: what a press hits and a drag starts from. */
+  /** The state's own drawing: what the stage shows once a drag is over, and what the keys walk. */
   drawn: Scene.Scene
   view: Camera.Camera
   tools: ReadonlyArray<Running>
@@ -118,9 +122,15 @@ const draw = <S, A, R, E>(a: Actor<S, A, R, E>, next: S): Effect.Effect<boolean,
     return true
   })
 
-/** The part whose mark is under a view point, on the state's drawing. */
-const partAt = <S, A, R, E>(a: Actor<S, A, R, E>, at: Scene.Point): string | undefined =>
-  Option.getOrUndefined(Option.flatMap(Scene.hit(a.drawn, toScene(a.view, at)), (m) => Option.fromUndefinedOr(m.part)))
+/** The part whose mark is under a view point, on the scene on screen. */
+const partAt = <S, A, R, E>(a: Actor<S, A, R, E>, at: Scene.Point): Effect.Effect<string | undefined> =>
+  Effect.map(
+    SubscriptionRef.get(a.shown.scene),
+    (scene) =>
+      Option.getOrUndefined(
+        Option.flatMap(Scene.hit(scene, toScene(a.view, at)), (m) => Option.fromUndefinedOr(m.part))
+      )
+  )
 
 /** The middle of a part's main mark, in the scene's space: where the keys pick a part up. */
 const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
@@ -130,13 +140,18 @@ const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
 
-/** Starts a drag of `part`, pressed at `sample`, in a scope of its own; its previews are forwarded to the mailbox. */
+/**
+ * Starts a drag of `part`, pressed at `sample`, in a scope of its own; its previews are forwarded to the mailbox. The
+ * clips playing end first, and the drag starts from the scene they left on screen, so no mark jumps.
+ */
 const press = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, sample: Drag.PointerSample, pointer?: number) =>
   Effect.gen(function*() {
+    yield* FiberSet.clear(a.plays)
+    const scene = yield* SubscriptionRef.get(a.shown.scene)
     const scope = yield* Scope.fork(a.scope)
     const session = yield* Drag.start(a.target, {
       state: a.state,
-      scene: a.drawn,
+      scene,
       part,
       pointer: sample,
       camera: a.view
@@ -191,7 +206,7 @@ const moved = <S, A>(h: Held<S, A>, sample: Drag.PointerSample): Effect.Effect<v
 /** The part under the pointer, as `Hover`, or `Idle` over nothing: set only when it changes. */
 const hover = <S, A, R, E>(a: Actor<S, A, R, E>, at: Scene.Point | undefined) =>
   Effect.gen(function*() {
-    const part = at === undefined ? undefined : partAt(a, at)
+    const part = at === undefined ? undefined : yield* partAt(a, at)
     const now = yield* SubscriptionRef.get(a.shown.interaction)
     if ((now._tag === "Hover" ? now.part : undefined) === part && now._tag !== "Dragging") return
     yield* interact(a.shown, part === undefined ? IDLE : { _tag: "Hover", part })
@@ -230,11 +245,11 @@ const walk = <S, A, R, E>(a: Actor<S, A, R, E>, key: string, shift: boolean) =>
     if (next !== undefined && next !== current) yield* interact(a.shown, { _tag: "Hover", part: next })
   })
 
-/** Space or Enter with nothing in hand: the hovered part picked up at its middle, held by the keys. */
+/** Space or Enter with nothing in hand: the hovered part picked up at its middle on screen, held by the keys. */
 const pickUp = <S, A, R, E>(a: Actor<S, A, R, E>) =>
   Effect.gen(function*() {
     const now = yield* SubscriptionRef.get(a.shown.interaction)
-    const at = now._tag === "Hover" ? middle(a.drawn, now.part) : undefined
+    const at = now._tag === "Hover" ? middle(yield* SubscriptionRef.get(a.shown.scene), now.part) : undefined
     if (now._tag !== "Hover" || at === undefined) return
     const t = yield* Clock.currentTimeMillis
     yield* press(a, now.part, Drag.sample(toView(a.view, at), 0, t))
@@ -274,10 +289,13 @@ const pointed = <S, A, R, E>(
   const h = a.held
   const own = h !== undefined && h.pointer === input.pointer
   switch (input._tag) {
-    case "Down": {
-      const part = h === undefined ? partAt(a, input.sample.at) : undefined
-      return part === undefined ? Effect.void : press(a, part, input.sample, input.pointer)
-    }
+    case "Down":
+      return h === undefined
+        ? Effect.flatMap(
+          partAt(a, input.sample.at),
+          (part) => part === undefined ? Effect.void : press(a, part, input.sample, input.pointer)
+        )
+        : Effect.void
     case "Move":
       return h === undefined ? hover(a, input.sample.at) : own ? moved(h, input.sample) : Effect.void
     case "Up":
@@ -378,8 +396,8 @@ const motionOf = /*#__PURE__*/ Effect.gen(function*() {
 
 /**
  * A clip played on the stage's frames, in a player of its own, until it settles. The player's frames are shown as they
- * come; once it settles, its last frame (the player keeps it) is shown if it was not already. A pause is the barrier
- * that lets the settling update publish its frame first.
+ * come, each whole; once it settles, its last frame (the player keeps it) is shown if it was not already. A pause is
+ * the barrier that lets the settling update publish its frame first.
  */
 const play = <S, A>(shown: Shown<S, A>, clip: Motion.Clip | Motion.Timeline): Effect.Effect<void> =>
   Effect.scoped(Effect.gen(function*() {
@@ -387,7 +405,7 @@ const play = <S, A>(shown: Shown<S, A>, clip: Motion.Clip | Motion.Timeline): Ef
     let last: Scene.Scene | undefined
     const forwarding = yield* Stream.runForEach(player.frames, (scene) => {
       last = scene
-      return show(shown, scene)
+      return Effect.uninterruptible(show(shown, scene))
     }).pipe(Effect.forkScoped)
     yield* player.awaitSettled
     yield* player.pause
@@ -395,6 +413,26 @@ const play = <S, A>(shown: Shown<S, A>, clip: Motion.Clip | Motion.Timeline): Ef
     const final = yield* Stream.runHead(player.frames)
     if (Option.isSome(final) && final.value !== last) yield* show(shown, final.value)
   }))
+
+/**
+ * A clip played as `play` plays it, in a fiber of the stage's plays, which a press ends: the caller's `play` completes
+ * then, as it does once the clip settles. A caller interrupted ends its clip too, and a defect in the clip reaches it.
+ */
+const played = <S, A>(
+  shown: Shown<S, A>,
+  plays: FiberSet.FiberSet<void>,
+  motion: <X>(effect: Effect.Effect<X>) => Effect.Effect<X>
+) =>
+(clip: Motion.Clip | Motion.Timeline): Effect.Effect<void> =>
+  Effect.uninterruptibleMask((restore) =>
+    Effect.flatMap(FiberSet.run(plays, motion(play(shown, clip))), (fiber) =>
+      Effect.onInterrupt(
+        restore(Effect.flatMap(Fiber.await(fiber), (exit) =>
+          Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause) ? Effect.void : Effect.failCause(exit.cause))),
+        () =>
+          Fiber.interrupt(fiber)
+      ))
+  )
 
 const json = <S, A>(stage: Stage<S, A>) => ({
   _id: "Stage",
@@ -416,7 +454,7 @@ class StageImpl<S, A> extends Pipeable.Class implements Stage<S, A> {
   constructor(
     shown: Shown<S, A>,
     mailbox: Queue.Queue<Message<S, A>>,
-    motion: <X>(effect: Effect.Effect<X>) => Effect.Effect<X>
+    play: (clip: Motion.Clip | Motion.Timeline) => Effect.Effect<void>
   ) {
     super()
     this.state = shown.state
@@ -426,7 +464,7 @@ class StageImpl<S, A> extends Pipeable.Class implements Stage<S, A> {
     this.frames = Stream.fromPubSub(shown.frames)
     this.input = (input) => ask(mailbox, (done) => ({ _tag: "Input", input, done }))
     this.setState = (state) => ask(mailbox, (done) => ({ _tag: "SetState", state, done }))
-    this.play = (clip) => motion(play(shown, clip))
+    this.play = play
   }
   toJSON(): unknown {
     return json(this)
@@ -452,12 +490,14 @@ export const make = <S, A, R, E>(options: Options<S, A, R, E>): Effect.Effect<St
       frames: yield* PubSub.unbounded<Scene.Scene>()
     }
     const mailbox = yield* Queue.unbounded<Message<S, A>>()
+    const plays = yield* FiberSet.make<void>()
     const actor: Actor<S, A, R, E> = {
       target: options.target,
       cameraOptions: options.camera,
       shown,
       scope,
       mailbox,
+      plays,
       state: options.state,
       drawn: first,
       view: Camera.identity,
@@ -467,5 +507,5 @@ export const make = <S, A, R, E>(options: Options<S, A, R, E>): Effect.Effect<St
     // Added before the actor is forked, so it runs after the actor is stopped.
     yield* Scope.addFinalizer(scope, Effect.andThen(close(mailbox), PubSub.shutdown(shown.frames)))
     yield* Effect.forkIn(run(actor), scope)
-    return new StageImpl(shown, mailbox, yield* motionOf)
+    return new StageImpl(shown, mailbox, played(shown, plays, yield* motionOf))
   })

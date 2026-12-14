@@ -9,6 +9,13 @@ import * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Option from "effect/Option"
 
+/** How far a press moves before it drags, in the view's px: the board's input, its cast and its pointer chart's. */
+export const SLOP = 3
+
+/** Whether the pointer has left the press point by more than the slop, in the view's px. */
+export const past = (at: Scene.Point, from: Scene.Point): boolean =>
+  Math.sqrt((at.x - from.x) ** 2 + (at.y - from.y) ** 2) > SLOP
+
 /** The viewport the board's camera centres: the box of the scene on screen. */
 export const viewportOf = (scene: Scene.Scene): Scene.Size => ({ width: scene.width, height: scene.height })
 

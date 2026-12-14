@@ -120,7 +120,7 @@ type Ready<M> =
 const nothing = <M>(version: number): Ready<M> => ({ _tag: "Nothing", version })
 
 /** The most rounds bindings react in after one edit: a rule set that never settles stops there. */
-const ROUNDS = 8
+export const ROUNDS = 8
 
 /** What the bindings change so they hold again on `model` (`Binding.react`): none when they all hold. */
 const reactions = <M>(bindings: ReadonlyArray<Binding<M>>, model: M): Option.Option<Patch.Patch> => {
@@ -147,7 +147,7 @@ type Reacted<M> = Applied<M> & { readonly patch: Patch.Patch }
  */
 const reacted = <M, E>(live: Live<M, E>, patch: Patch.Patch, first: Applied<M>): Reacted<M> | Refusal => {
   let now: Reacted<M> = { ...first, patch }
-  for (let round = 0; round < ROUNDS; round++) {
+  for (let round = 0; round < live.rounds; round++) {
     const fix = reactions(live.bindings, now.model)
     if (Option.isNone(fix)) return now
     const next = apply(live.diagram, now, "model", fix.value)

@@ -66,4 +66,10 @@ describe("Conflict.decide, node b held", () => {
     const reordered = [{ id: "b", label: "B" }, { id: "a", label: "A" }, { id: "c", label: "C" }]
     expect(decided([{ op: "replace", path: "/nodes", value: reordered }])).toEqual({ _tag: "Regenerate" })
   })
+
+  it("lists the choices again when b itself changes and nothing is shown", () => {
+    // The spec read b to list its choices (their labels name it), so b renamed lists them again, though no choice is
+    // shown for the rename to touch.
+    expect(decided([{ op: "replace", path: "/nodes/b/label", value: "Bee" }])).toEqual({ _tag: "Regenerate" })
+  })
 })

@@ -87,15 +87,13 @@ const roots = (b0: number, b1: number, b2: number, b3: number): Array<number> =>
   for (let i = 0; i + 1 < cuts.length; i++) {
     let [lo, hi] = [cuts[i] ?? 0, cuts[i + 1] ?? 1]
     let [flo, fhi] = [bern(b0, b1, b2, b3, lo), bern(b0, b1, b2, b3, hi)]
-    if (flo === 0) {
-      out.push(lo)
+    // A root at a cut is the next stretch's start, so taken there; the last stretch's end has no next stretch.
+    if (flo === 0 || fhi === 0) {
+      if (flo === 0) out.push(lo)
+      if (fhi === 0 && i + 2 === cuts.length) out.push(hi)
       continue
     }
-    if (i + 2 === cuts.length && fhi === 0) {
-      out.push(hi)
-      continue
-    }
-    if (flo > 0 === fhi > 0 || fhi === 0) continue
+    if (flo > 0 === fhi > 0) continue
     for (let k = 0; k < 64 && hi - lo > 0; k++) {
       const mid = (lo + hi) / 2
       if (mid === lo || mid === hi) break
@@ -116,25 +114,39 @@ interface Crossing {
   readonly tangent: Point
 }
 
-/** Every crossing of the ray `o + t d` (t > 0) with the outline's cubics. */
+/** Where the cubic at `v` meets the ray `o + t d` at `s`, if past its start (t > 0). */
+const crossingAt = (v: (k: number) => number, o: Point, d: Point, s: number): Crossing | undefined => {
+  const u = 1 - s
+  const on = { x: casteljau(v(0), v(2), v(4), v(6), s), y: casteljau(v(1), v(3), v(5), v(7), s) }
+  const t = ((on.x - o.x) * d.x + (on.y - o.y) * d.y) / (d.x * d.x + d.y * d.y)
+  if (!(t > 0)) return undefined
+  // The crossing is on the ray: taken there, the rounding across it goes (a level ray keeps its own y exactly).
+  const point = { x: d.x === 0 ? o.x : on.x, y: d.y === 0 ? o.y : on.y }
+  const dv = (k: number) =>
+    3 * u * u * (v(k + 2) - v(k)) + 6 * u * s * (v(k + 4) - v(k + 2)) + 3 * s * s * (v(k + 6) - v(k + 4))
+  return { t, point, tangent: { x: dv(0), y: dv(1) } }
+}
+
+/** How near the ray's line a control point may be, over its distance from the ray's start, and still lie on it. */
+const ALONG = 1e-9
+
+/**
+ * Every crossing of the ray `o + t d` (t > 0) with the outline's cubics: where each changes side of the ray's line,
+ * and both ends of one that lies along the line (each control point on it, to a billionth of its distance from `o`).
+ */
 const crossings = (outline: Scene.Outline, o: Point, d: Point): Array<Crossing> => {
-  const [nx, ny, dd] = [-d.y, d.x, d.x * d.x + d.y * d.y]
+  const [nx, ny, unit] = [-d.y, d.x, Math.hypot(d.x, d.y)]
   const out: Array<Crossing> = []
   for (const c of outline.contours) {
     const p = closedPoints(c)
     for (let i = 0; i + 7 < p.length; i += 6) {
       const v = (k: number) => p[i + k] ?? 0
       const f = (k: number) => nx * (v(k) - o.x) + ny * (v(k + 1) - o.y)
-      for (const s of roots(f(0), f(2), f(4), f(6))) {
-        const u = 1 - s
-        const on = { x: casteljau(v(0), v(2), v(4), v(6), s), y: casteljau(v(1), v(3), v(5), v(7), s) }
-        const t = ((on.x - o.x) * d.x + (on.y - o.y) * d.y) / dd
-        if (!(t > 0)) continue
-        // The crossing is on the ray: taken there, the rounding across it goes (a level ray keeps its own y exactly).
-        const point = { x: d.x === 0 ? o.x : on.x, y: d.y === 0 ? o.y : on.y }
-        const dv = (k: number) =>
-          3 * u * u * (v(k + 2) - v(k)) + 6 * u * s * (v(k + 4) - v(k + 2)) + 3 * s * s * (v(k + 6) - v(k + 4))
-        out.push({ t, point, tangent: { x: dv(0), y: dv(1) } })
+      const on = (k: number) => Math.abs(f(k)) <= ALONG * unit * (1 + Math.abs(v(k) - o.x) + Math.abs(v(k + 1) - o.y))
+      const at = on(0) && on(2) && on(4) && on(6) ? [0, 1] : roots(f(0), f(2), f(4), f(6))
+      for (const s of at) {
+        const found = crossingAt(v, o, d, s)
+        if (found !== undefined) out.push(found)
       }
     }
   }
@@ -161,7 +173,7 @@ const polylabel = (outline: Scene.Outline, box: Scene.Box): Point => {
   return best
 }
 
-/** Where a ray leaves (or, for `"first"`, enters) a box; none when it misses. */
+/** Where a ray leaves (or, for `"first"`, enters) a box, where it starts if the box has no area; none when it misses. */
 const boxExit = (b: Scene.Box, o: Point, d: Point, first: boolean): Crossing | undefined => {
   let [enter, exit] = [-Infinity, Infinity]
   let [inTangent, outTangent] = [{ x: 0, y: 1 }, { x: 0, y: 1 }]
@@ -179,7 +191,7 @@ const boxExit = (b: Scene.Box, o: Point, d: Point, first: boolean): Crossing | u
     if (t0 > enter) [enter, inTangent] = [t0, side]
     if (t1 < exit) [exit, outTangent] = [t1, side]
   }
-  if (!(exit > 0) || enter > exit) return undefined
+  if (exit < 0 || enter > exit) return undefined
   const t = first && enter > 0 ? enter : exit
   return { t, point: { x: o.x + d.x * t, y: o.y + d.y * t }, tangent: first && enter > 0 ? inTangent : outTangent }
 }
@@ -229,12 +241,17 @@ const pastBy = (self: Mark, map: Matrix | undefined, unit: Point, tangent: Point
   return (width / 2) / Math.max(cos, 1 / MITER) + Math.max(0, options?.setback ?? 0)
 }
 
-/** The mark's map, its inverse and the direction in its own space; none when either cannot be had. */
+/**
+ * The mark's map, its inverse and the direction in its own space, as a unit (a direction too short to square still has
+ * a way); none when either cannot be had.
+ */
 const localOf = (self: Mark, direction: Point) => {
   const map = markMatrix(self)
   const back = map === undefined ? undefined : invert(map)
-  const d = linear(back, direction)
-  const ok = (map === undefined || back !== undefined) && isPoint(direction) && isPoint(d) && (d.x !== 0 || d.y !== 0)
+  const own = linear(back, direction)
+  const length = Math.hypot(own.x, own.y)
+  const d = { x: own.x / length, y: own.y / length }
+  const ok = (map === undefined || back !== undefined) && isPoint(direction) && length > 0 && isPoint(d)
   return ok ? Option.some({ map, back, d }) : Option.none()
 }
 

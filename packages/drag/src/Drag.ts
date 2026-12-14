@@ -23,7 +23,7 @@
  * zoom. Previews are stamped with the sample they answer, the epoch and the match's id.
  *
  * Imports `scene` and `morph`, and `motion` for the clock helpers' `Script.Unreachable` until M6 (specs/FINISH.md):
- * no `Part`, `Patch`, `Layout` or `Text` (PAT-19). The v1 drag stands aside at `DragV1` until its consumers move here.
+ * no `Part`, `Patch`, `Layout` or `Text` (PAT-19).
  *
  * @since 1.0.0
  */

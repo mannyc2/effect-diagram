@@ -142,12 +142,9 @@
       "name": "@effect-diagram/drag",
       "version": "0.1.0-beta.2",
       "dependencies": {
-        "@effect-diagram/doc": "workspace:*",
-        "@effect-diagram/layout": "workspace:*",
         "@effect-diagram/morph": "workspace:*",
         "@effect-diagram/motion": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
-        "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
         "effect": "~4.2.0",

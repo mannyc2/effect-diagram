@@ -300,7 +300,6 @@
         "packages/{testing,effect-diagram}/src/testing/**",
         "packages/testing/src/internal/testing/**",
         "packages/{drag,effect-diagram}/src/DragTesting.ts",
-        "packages/{drag,effect-diagram}/src/DragTestingV1.ts",
         "packages/{board,effect-diagram}/src/ui/testing.ts"
       ],
       "rules": {

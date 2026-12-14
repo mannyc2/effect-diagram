@@ -2,7 +2,7 @@
  * The black-box feel laws (contract C2, `packages/effect-diagram/test/contracts/dragTesting.ts`; specs/04 §4.1): every
  * law read from a session's previews alone, so any engine and any `VarySolver` is checked alike (PAT-20). `feel` runs
  * them on the drag every caller gets (`Drag.start`); the suite itself takes the engine as a value, so a planted mutant
- * is checked the same way. The v1 laws stand aside at `DragTestingV1` until their callers move here.
+ * is checked the same way.
  *
  * @since 1.0.0
  */

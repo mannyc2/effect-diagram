@@ -188,6 +188,12 @@ _In progress, led from gpu since 2026-12-14._
     broken).
   - `v2/m2-stage`: `Stage`, `ToolState`, the browser services in `Layers.browser`, `effect-diagram/A11y`, and G3's
     Stage half. It fixed two scene bugs: `withId` now names a part, and a backdrop's own size counts.
+  - `v2/m2-feel` phase 2: the feel laws on the real engine, on a 1-D slider and on a flowchart's drags, each law shown
+    rejecting the engine's planted kernel mutants. The laws the engine fails are `it.fails`, each naming its fix.
+  - G3's feel half: 14 of the 18 laws assert on the kanban; the four continuous laws report that they checked nothing.
+  - `v2/m2-board-drags`: the board's drags on the new Drag. `Options.target` replaces `Options.drag`, previews reach
+    `State.interaction`, and a drop is one commit, one event and one undo step. A drag held through another fiber's
+    change is rebased by `Conflict.decide`, which reads positions as ids (spec 04 §3.2).
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,

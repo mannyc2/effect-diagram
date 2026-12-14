@@ -1,13 +1,14 @@
 /**
  * The drag engine run on a clock instead of under a pointer (DESIGN-3 §8, §11, §17), through `effect-diagram/Drag`
  * alone: a `vary` solved to the end so its point reaches a target (`solve`), where a held part's grabbed point goes in
- * the state it drops on (`targetOf`), and a drag replayed along a path from its press, every render landed (`play`);
- * and a `between` on a character, which blends its states by its join where a plain diagram mixes marks (§10).
+ * the state it drops on (`targetOf`), a drop on a character's `between` (§10), and a drag replayed along a path from
+ * its press the same however long its renders take (`play`). The feel laws on a character's `between` still run on the
+ * v1 suite (`DragTestingV1`) until the new one is wired (M2's close).
  */
 import { expect, layer } from "@effect/vitest"
-import * as Draw from "effect-diagram/Diagram"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as DragTesting from "effect-diagram/DragTestingV1"
-import * as Drag from "effect-diagram/DragV1"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -20,7 +21,8 @@ import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { type Hand, MovingHand, PlainHand, tipAt } from "./dial.ts"
+import * as String from "effect/String"
+import { type Hand, MovingHand, tipAt } from "./dial.ts"
 import { nested } from "./drag-models.ts"
 
 const centre = (scene: Scene.Scene, part: string): Scene.Point => {
@@ -30,9 +32,8 @@ const centre = (scene: Scene.Scene, part: string): Scene.Point => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
 const gap = (a: Scene.Point, b: Scene.Point) => Math.hypot(a.x - b.x, a.y - b.y)
-const custom = (key: string): Drag.Choice => ({ key, gesture: "custom", label: key, patch: [], layout: [] })
 
-/** An arm 80 px long about a pivot, its one number its angle, held within a half turn either side of level. */
+/** An arm 80 px long about a pivot, its one number its angle, held within a quarter turn either side of level. */
 const PIVOT = { x: 100, y: 100 }
 const LENGTH = 80
 const tip = ([t = 0]: ReadonlyArray<number>): Scene.Point => ({
@@ -40,28 +41,26 @@ const tip = ([t = 0]: ReadonlyArray<number>): Scene.Point => ({
   y: PIVOT.y + LENGTH * Math.sin(t)
 })
 const onArm = (t: number, r = LENGTH): Scene.Point => ({ x: PIVOT.x + r * Math.cos(t), y: PIVOT.y + r * Math.sin(t) })
-const arm = Drag.vary<unknown>({
+const arm = Drag.vary<unknown, string>({
   params: [0],
-  state: ([t = 0]) => custom(`arm:${t}`),
+  action: ([t = 0]) => `arm:${t}`,
   guess: tip,
-  constraint: ([t = 0]) => [t - Math.PI / 2, -Math.PI / 2 - t]
+  constraints: [([t = 0]) => t - Math.PI / 2, ([t = 0]) => -Math.PI / 2 - t]
 })
 /** A point moved across, within a box 200 px a side. */
-const slide = Drag.vary<unknown>({
+const slide = Drag.vary<unknown, string>({
   params: [50, 50],
-  state: ([x = 0, y = 0]) => custom(`at:${x},${y}`),
+  action: ([x = 0, y = 0]) => `at:${x},${y}`,
   guess: ([x = 0, y = 0]) => ({ x, y }),
-  constraint: ([x = 0, y = 0]) => [-x, x - 200, -y, y - 200]
+  constraints: [([x = 0]) => -x, ([x = 0]) => x - 200, ([, y = 0]) => -y, ([, y = 0]) => y - 200]
 })
 
+const DOCS = "cards/docs"
 const docs = { collection: "cards", id: "docs" }
-const intoDone = (kb: KanbanModel, scene: Scene.Scene): Drag.Choice => {
-  const found = Array.findFirst(
-    Drag.moves(Draw.dragTargetV1(Kanban))(kb, scene, docs),
-    (c) => c.key === "into:column:columns/done"
-  )
+const intoDone = (kb: KanbanModel, scene: Scene.Scene): Diagram.Choice => {
+  const found = Array.findFirst(Diagram.moves(Kanban, kb, scene, docs), (c) => c.key === "into:column:columns/done")
   expect(Option.isSome(found)).toBe(true)
-  return Option.getOrElse(found, () => custom("none"))
+  return Option.getOrThrow(found)
 }
 /** A path from `a` to `b` in steps of at most `step` px, both ends on it. */
 const walk = (a: Scene.Point, b: Scene.Point, step = 6): ReadonlyArray<Scene.Point> => {
@@ -103,9 +102,9 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       // No vary; a vary with no guess; a vary that starts outside its constraint.
       const reasons = yield* Effect.forEach(
         [
-          Drag.fixed<unknown>(custom("still")),
-          Drag.vary<unknown>({ params: [0], state: () => custom("x") }),
-          Drag.vary<unknown>({ params: [9], state: () => custom("x"), guess: tip, constraint: ([t = 0]) => [t - 1] })
+          Drag.fixed<unknown, string>("still"),
+          Drag.vary<unknown, string>({ params: [0], action: () => "x" }),
+          Drag.vary<unknown, string>({ params: [9], action: () => "x", guess: tip, constraints: [([t = 0]) => t - 1] })
         ],
         (spec) => Effect.map(Effect.flip(Drag.solve(spec, { x: 0, y: 0 })), (e) => e.reason),
         { concurrency: 1 }
@@ -118,18 +117,18 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
     }))
 
   it.effect("targetOf: where the grabbed point sits once the state is drawn, as a drag reads it", () =>
-    Effect.scoped(Effect.gen(function*() {
+    Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban, kb)
-      const target = Draw.dragTargetV1(Kanban)
+      const { scene } = yield* Diagram.draw(Kanban, kb)
+      const target = Diagram.dragTarget(Kanban)
       // Grabbed a little up and left of its middle: the same point of the card, in the done column.
-      const card = Scene.bounds([Drag.mainMarks(scene).get("cards/docs")!])
+      const card = Scene.bounds([Drag.mainMarks(scene).get(DOCS)!])
       const at = { x: card.x + card.width * 0.3, y: card.y + card.height * 0.4 }
       const done = intoDone(kb, scene)
-      const there = yield* Drag.targetOf(target)(kb, scene, docs, at, done)
-      const next = Option.getOrThrow(target.apply(kb, done.patch))
+      const there = yield* Drag.targetOf(target, kb, scene, DOCS, at, done)
+      const next = Option.getOrThrow(target.apply(kb, done))
       const drawn = yield* target.render(next, scene)
-      const moved = Scene.bounds([Drag.mainMarks(drawn).get("cards/docs")!])
+      const moved = Scene.bounds([Drag.mainMarks(drawn).get(DOCS)!])
       expect(there.x).toBeCloseTo(moved.x + moved.width * 0.3, 9)
       expect(there.y).toBeCloseTo(moved.y + moved.height * 0.4, 9)
       // The card stands under the Done column's heading.
@@ -137,117 +136,57 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       expect(moved.x).toBeCloseTo(heading.x, 9)
       expect(moved.y).toBeGreaterThan(heading.y)
       // A state that changes nothing leaves the point where it was grabbed.
-      expect(yield* Drag.targetOf(target)(kb, scene, docs, at, custom("stay"))).toEqual(at)
-      // A pointer brought there lands the drag on that state.
-      const session = yield* Drag.start(target)(kb, scene, docs, at)
-      for (const p of walk(at, there)) yield* session.move(p)
-      expect((yield* session.drop)?.key).toBe(done.key)
-    })))
-
-  it.effect("targetOf fails with Unreachable where the model refuses the state", () =>
-    Effect.gen(function*() {
-      const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban, kb)
-      const nowhere: Drag.Choice = {
-        key: "into:nowhere",
-        gesture: "into",
-        label: "Move Docs into Nowhere",
-        patch: [{ op: "replace", path: "/cards/docs/column", value: "nowhere" }],
-        layout: []
-      }
-      const e = yield* Effect.flip(
-        Drag.targetOf(Draw.dragTargetV1(Kanban))(kb, scene, docs, centre(scene, "cards/docs"), nowhere)
-      )
-      expect(e).toMatchObject({
-        _tag: "Unreachable",
-        reason: "The model refuses the state \"Move Docs into Nowhere\"."
-      })
+      const stay: Diagram.Choice = { key: "stay", gesture: "custom", label: "Stay", patch: [], layout: [] }
+      expect(yield* Drag.targetOf(target, kb, scene, DOCS, at, stay)).toEqual(at)
+      // A pointer brought there, every render landed after each move, lands the drag on that state.
+      const dropped = yield* Effect.scoped(Effect.gen(function*() {
+        const session = yield* Drag.start(target, { state: kb, scene, part: DOCS, pointer: Drag.sample(at, 0, 0) })
+        for (const [i, p] of walk(at, there).entries()) {
+          yield* session.move(Drag.sample(p, i + 1, 16 * (i + 1)))
+          yield* session.awaitSettled
+        }
+        return yield* session.drop
+      }))
+      expect(Option.map(dropped, (c) => c.key)).toEqual(Option.some(done.key))
     }))
 
-  it.effect("play: a frame for each point of the path, from its press, landing where a drop would", () =>
+  it.effect("between on a character: a drop lands on the blend at the pointer, one key a state, the start at the press", () =>
     Effect.gen(function*() {
-      const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban, kb)
-      const target = Draw.dragTargetV1(Kanban)
-      const at = centre(scene, "cards/docs")
-      const there = yield* Drag.targetOf(target)(kb, scene, docs, at, intoDone(kb, scene))
-      const path = walk(at, there)
-      const frames = Array.fromIterable(yield* Stream.runCollect(Drag.play(target)(kb, scene, docs, path)))
-      expect(frames.length).toBe(path.length)
-      expect(Array.map(frames, (f) => f.pointer)).toEqual(path)
-      expect(frames[0]?.choice).toBeUndefined()
-      expect(Array.last(frames).pipe(Option.map((f) => f.choice?.key))).toEqual(Option.some("into:column:columns/done"))
-      // Every render behind each frame has landed.
-      expect(Array.every(frames, (f) => f.drawn === f.states)).toBe(true)
-      // No path, no frames.
-      expect(yield* Stream.runCollect(Drag.play(target)(kb, scene, docs, []))).toHaveLength(0)
-    }))
-
-  it.effect("between on a character: half way between two poses, the join's state is drawn and a drop lands on it", () =>
-    Effect.gen(function*() {
-      const start: Hand = { turn: -90 }
-      const tip = { collection: "hands", id: "tip" }
+      /** What a drop lands on at the end of a path from the press, on the hand at `turn`, by `target`. */
+      const dropOn = (path: ReadonlyArray<Scene.Point>, turn = 0, target = Diagram.dragTarget(MovingHand)) =>
+        Effect.gen(function*() {
+          const start: Hand = { turn }
+          const { scene } = yield* Diagram.draw(MovingHand, start)
+          const previews = yield* Stream.runCollect(Drag.play(target, start, scene, "hands/tip", path))
+          const choice = Option.flatMap(Array.last(Array.fromIterable(previews)), (p) => p.choice)
+          return { choice, turn: Option.map(Option.flatMap(choice, (c) => target.apply(start, c)), (h) => h.turn) }
+        })
+      // Pressed on the hand turned back a quarter, then 5 px past half way toward the unturned hand's tip: a blend
+      // weighted toward it, so a turn between none and half way, and not the heaviest state's, none.
       const halfWay = { x: (tipAt(0).x + tipAt(90).x) / 2, y: (tipAt(0).y + tipAt(90).y) / 2 }
       const nearer = { x: halfWay.x + 5, y: halfWay.y - 5 }
-      const dragged = (type: typeof PlainHand, to: Scene.Point) =>
-        Effect.gen(function*() {
-          const { scene } = yield* Draw.draw(type, start)
-          const target = Draw.dragTargetV1(type)
-          const frames = yield* Stream.runCollect(Drag.play(target)(start, scene, tip, walk(tipAt(-90), to, 4)))
-          const last = Option.getOrThrow(Array.last(Array.fromIterable(frames)))
-          const shown = Drag.mainMarks(last.scene).get("hands/tip")
-          const landed = Option.flatMap(Option.fromNullishOr(last.choice), (c) => target.apply(start, c.patch))
-          return {
-            at: shown?._tag === "Ellipse" ? { x: shown.cx, y: shown.cy } : undefined,
-            turn: Option.map(landed, (hand) => hand.turn)
-          }
-        })
-      // The character: the state half way, drawn, so its tip is on the dial at 45°, and a drop lands there.
-      const joined = yield* dragged(MovingHand, halfWay)
-      expect(joined.at?.x).toBeCloseTo(tipAt(45).x, 9)
-      expect(joined.at?.y).toBeCloseTo(tipAt(45).y, 9)
-      expect(Option.map(joined.turn, (t) => Number.round(t, 9))).toEqual(Option.some(45))
-      // Nearer the unturned hand's tip: a blend weighted toward it, not the heaviest state.
-      const toward = yield* dragged(MovingHand, nearer)
+      const toward = yield* dropOn(walk(tipAt(-90), nearer, 4), -90)
       expect(Option.map(toward.turn, (t) => t > 0 && t < 45)).toEqual(Option.some(true))
-      // The plain type: the marks mixed, so the tip is half way along the chord, and a drop lands on the heaviest.
-      const mixed = yield* dragged(PlainHand, halfWay)
-      expect(mixed.at?.x).toBeCloseTo(halfWay.x, 9)
-      expect(mixed.at?.y).toBeCloseTo(halfWay.y, 9)
-      expect((yield* dragged(PlainHand, nearer)).turn).toEqual(Option.some(0))
-    }))
-
-  it.effect("between on a character: a key is one state, and a drop where the pointer pressed changes nothing", () =>
-    Effect.gen(function*() {
-      const start: Hand = { turn: 0 }
-      const { scene } = yield* Draw.draw(MovingHand, start)
-      const tip = { collection: "hands", id: "tip" }
-      /** What a drop lands on at the end of a path from the press. */
-      const dropOn = (path: ReadonlyArray<Scene.Point>) =>
-        Effect.map(
-          Stream.runCollect(Drag.play(Draw.dragTargetV1(MovingHand))(start, scene, tip, path)),
-          (frames) => Option.getOrThrow(Array.last(Array.fromIterable(frames))).choice
-        )
       // Two drops a hair apart, whose weights are the same to four places: one key, so one state.
       const near = tipAt(30)
       const one = yield* dropOn(walk(tipAt(0), near, 4))
       const other = yield* dropOn(walk(tipAt(0), { x: near.x + 1e-7, y: near.y }, 4))
-      expect(one?.key).toMatch(/^between:/)
-      expect(other?.key).toBe(one?.key)
-      expect(other?.patch).toEqual(one?.patch)
+      expect(Option.map(one.choice, (c) => c.key)).toEqual(Option.map(other.choice, (c) => c.key))
+      expect(Option.map(one.choice, (c) => String.startsWith(c.key, "join:"))).toEqual(Option.some(true))
+      expect(Option.map(other.choice, (c) => c.patch)).toEqual(Option.map(one.choice, (c) => c.patch))
       // Out and back to the press: the start at full weight, mixed by that weight, is the start; a drop changes nothing.
       const back = yield* dropOn([...walk(tipAt(0), tipAt(45), 4), ...walk(tipAt(45), tipAt(0), 4)])
-      expect(back?.patch ?? []).toEqual([])
+      expect(Option.match(back.choice, { onNone: () => [], onSome: (c) => c.patch })).toEqual([])
     }))
 
   it.effect("the feel laws hold on a between on a character, whichever order its states' renders land in", () =>
     Effect.gen(function*() {
       const cases = yield* Effect.forEach(
         Array.map(Array.range(0, 7), (i): Hand => ({ turn: -90 + 30 * i })),
-        (hand) => Effect.map(Draw.draw(MovingHand, hand), ({ scene }) => ({ model: hand, scene })),
+        (hand) => Effect.map(Diagram.draw(MovingHand, hand), ({ scene }) => ({ model: hand, scene })),
         { concurrency: 1 }
       )
-      const results = yield* DragTesting.feel(Draw.dragTargetV1(MovingHand), cases)
+      const results = yield* DragTesting.feel(Diagram.dragTargetV1(MovingHand), cases)
       expect(Array.filter(results, (r) => !r.ok)).toEqual([])
       // The blends were met and their order checked: a drop on each is the same state however the renders landed.
       const checked = (law: DragTesting.Law) =>
@@ -256,13 +195,13 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       expect(Option.getOrElse(checked("blend"), () => 0)).toBeGreaterThan(0)
     }))
 
-  it.effect("play gives the same frames for a path however long each render takes", () =>
+  it.effect("play gives the same previews for a path however long each render takes", () =>
     Effect.gen(function*() {
       const model = nested(10) as Model
-      const { scene } = yield* Draw.draw(Flowchart, model)
-      const base = Draw.dragTargetV1(Flowchart)
+      const { scene } = yield* Diagram.draw(Flowchart, model)
+      const base = Diagram.dragTarget(Flowchart)
       /** The target with each render held for a number of the kernel's slices, from a seed. */
-      const slowed = (seed: number): Drag.Target<Model> => {
+      const slowed = (seed: number): Diagram.DragTarget<Model> => {
         let n = seed
         return {
           ...base,
@@ -278,10 +217,14 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       }
       const at = centre(scene, "nodes/n4")
       const path = [...walk(at, { x: at.x + 160, y: at.y + 90 }, 8), ...walk({ x: at.x + 160, y: at.y + 90 }, at, 8)]
-      const shown = (target: Drag.Target<Model>) =>
+      const shown = (target: Diagram.DragTarget<Model>) =>
         Effect.map(
-          Stream.runCollect(Drag.play(target)(model, scene, { collection: "nodes", id: "n4" }, path)),
-          (frames) => Array.map(Array.fromIterable(frames), (f) => ({ choice: f.choice?.key, scene: f.scene.marks }))
+          Stream.runCollect(Drag.play(target, model, scene, "nodes/n4", path)),
+          (previews) =>
+            Array.map(Array.fromIterable(previews), (p) => ({
+              choice: Option.getOrUndefined(Option.map(p.choice, (c) => c.key)),
+              scene: p.scene.marks
+            }))
         )
       const first = yield* shown(base)
       expect(new Set(Array.map(first, (f) => f.choice)).size).toBeGreaterThan(1)

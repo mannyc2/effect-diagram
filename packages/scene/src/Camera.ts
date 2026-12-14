@@ -233,7 +233,11 @@ export const toMatrix = (camera: Camera, viewport: Size): Matrix => {
 
 const SMALL = 1e-12
 
-/** van Wijk and Nuij's flight (InfoVis 2003), as d3 writes it: centre and visible width at `t`. */
+/**
+ * van Wijk and Nuij's flight (InfoVis 2003): centre and visible width at `t`. d3 writes `r = log(sqrt(b² + 1) - b)`
+ * and the centre's share `cosh r0 tanh(ρs + r0) - sinh r0`, each of which takes a large number from one all but equal
+ * at a deep zoom; here they are `-asinh(b)` and `sinh(ρs) / cosh(ρs + r0)`, the same with nothing so taken.
+ */
 const flight = (
   from: readonly [number, number, number],
   to: readonly [number, number, number],
@@ -252,26 +256,29 @@ const flight = (
   const d1 = Math.sqrt(d2)
   const b0 = (w1 * w1 - w0 * w0 + rho4 * d2) / (2 * w0 * rho2 * d1)
   const b1 = (w1 * w1 - w0 * w0 - rho4 * d2) / (2 * w1 * rho2 * d1)
-  const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0)
-  const r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1)
+  const [r0, r1] = [-Math.asinh(b0), -Math.asinh(b1)]
   const s = (t * (r1 - r0)) / rho
-  const u = (w0 / (rho2 * d1)) * (Math.cosh(r0) * Math.tanh(rho * s + r0) - Math.sinh(r0))
+  const u = (w0 / (rho2 * d1)) * (Math.sinh(rho * s) / Math.cosh(rho * s + r0))
   return [ux0 + u * dx, uy0 + u * dy, (w0 * Math.cosh(r0)) / Math.cosh(rho * s + r0)]
+}
+
+/** The camera a share `t` of the way along the log-zoom: the centre moved evenly, and the zoom's logarithm. */
+const logZoom = (from: Camera, to: Camera, t: number, rotate: number): Camera => {
+  const zoom = Math.exp(Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * t)
+  return make({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, zoom, rotate })
 }
 
 /**
  * The camera a share `t` of the way from one to another (`from` at 0 and before, `to` at 1 and after): along van
  * Wijk and Nuij's path, which zooms out to pan and in again so the flight feels shortest, or with the zoom's logarithm
- * moving evenly (`"log-zoom"`), so the zoom seems to go at one speed. The turn moves evenly.
+ * moving evenly (`"log-zoom"`), so the zoom seems to go at one speed; the log-zoom too where the flight's numbers
+ * overflow (views past 1e150 px wide). The turn moves evenly.
  */
 export const interpolate = (from: Camera, to: Camera, t: number, options?: InterpolateOptions): Camera => {
   if (!(t > 0)) return from
   if (t >= 1) return to
   const rotate = from.rotate + (to.rotate - from.rotate) * t
-  if (options?.mode === "log-zoom") {
-    const zoom = Math.exp(Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * t)
-    return make({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, zoom, rotate })
-  }
+  if (options?.mode === "log-zoom") return logZoom(from, to, t, rotate)
   const span = finite(options?.span, 1000)
   const [x, y, w] = flight(
     [from.x, from.y, span / from.zoom],
@@ -281,5 +288,5 @@ export const interpolate = (from: Camera, to: Camera, t: number, options?: Inter
   )
   return Array.every([x, y, w], (v) => globalThis.Number.isFinite(v)) && w > 0
     ? make({ x, y, zoom: span / w, rotate })
-    : make({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, zoom: from.zoom, rotate })
+    : logZoom(from, to, t, rotate)
 }

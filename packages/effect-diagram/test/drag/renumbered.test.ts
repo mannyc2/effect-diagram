@@ -1,6 +1,7 @@
 /**
- * A drag over a scene whose marks are numbered by place, as `Visual` numbers a page's (G3's kanban): a mark's id says
- * where it is drawn and its part which card it draws, so an edit that reorders the cards gives their ids to others. A
+ * A drag over a scene whose marks are numbered by place, as `Visual` numbered every mark (G3's kanban's too) until it
+ * numbered them under the id above, and as a drawing of one's own still may: a mark's id says where it is drawn and
+ * its part which card it draws, so an edit that reorders the cards gives their ids to others. A
  * mark is its id, as the laws read it (spec 04 §4.1, law 14 eases each mark an edit moved); the held card is drawn as
  * the drag holds it whatever ids it is given, and an id it had that the edit gives another card is that card's. On a
  * row of 60 × 40 cards, the i-th keyed `v.i` with its box at x = 75·i: card a pressed at its centre (30, 20) and held

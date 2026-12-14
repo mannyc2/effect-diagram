@@ -84,7 +84,8 @@ const resultOf = <A>(law: string, r: Arbitrary.CheckResult<A, Broken>): LawResul
 
 /**
  * A law as a property: `first` checked in order, then `runs` models from `models` (50 unless given, from `seed`, 1
- * unless given, growing to size 8) through `Arbitrary.checkEffect`. A `replay` token checks only the model it names.
+ * unless given, growing to size 8) through `Arbitrary.checkEffect`. A `replay` token checks only the model it names. A
+ * law with no model to check, none given and none drawn, fails: it would prove nothing.
  */
 export const check = <A, R>(
   law: string,
@@ -101,9 +102,13 @@ export const check = <A, R>(
         if (Result.isFailure(r)) return failed(law, r.failure.at, r.failure.message)
       }
     }
-    if (models === undefined) return { law, ok: true }
+    // A law that checked no model proves nothing, so it fails rather than pass.
+    const checkedFirst: LawResult = first.length > 0
+      ? { law, ok: true }
+      : failed(law, undefined, "checked nothing: no model was given or decoded, and none was drawn")
+    if (models === undefined) return checkedFirst
     const runs = options?.runs ?? 50
-    if (runs <= 0 && options?.replay === undefined) return { law, ok: true }
+    if (runs <= 0 && options?.replay === undefined) return checkedFirst
     return resultOf(
       law,
       yield* Arbitrary.checkEffect(models, property, {

@@ -1,11 +1,9 @@
 /**
  * A dial's hand, the drag tests' own small type: its one number its turn, as a plain type and as a character. Its own
- * drag is on the new drag (`drag`) and, until the v1 board and the v1 feel suite go at M2's close, on v1 (`dragV1`),
- * the same two states.
+ * drag goes between two states: no turn and a quarter turn.
  */
 import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
-import * as DragV1 from "effect-diagram/DragV1"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
@@ -41,8 +39,7 @@ export const PlainHand = Hand.pipe(Draw.make({
       marks: [{ _tag: "Ellipse", id: "hands/tip", part: "hands/tip", role: "node", ...tipOf(hand), rx: 4, ry: 4 }]
     }),
   guide: { use: "A dial's hand.", avoid: "Anything else.", example: { turn: 0 } },
-  drag: (generated) => Drag.between([Drag.fixed(turned(0)), Drag.fixed(turned(90))], { join: generated.join }),
-  dragV1: () => DragV1.between([DragV1.fixed(turned(0)), DragV1.fixed(turned(90))])
+  drag: (generated) => Drag.between([Drag.fixed(turned(0)), Drag.fixed(turned(90))], { join: generated.join })
 }))
 /** The same hand as a character: it moves by a manner, so its states blend by its join. */
 export const MovingHand = PlainHand.pipe(Draw.moving({ facts: Script.Fact, manner: Manner.blend<Hand>() }))

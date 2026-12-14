@@ -89,7 +89,7 @@ describe("Assets.sizeOf", () => {
     // Read as if TEM (at byte 2) had a length, the FF C0 after it would be one, and the next marker would be at byte
     // 4 + 0xFFC0, where a 1 × 1 header is put; the decoder reads the 30,000 × 30,000 one first, so that is the size.
     const smuggled = 4 + 0xffc0
-    const head = bytes(SOI, TEM, sof0(30_000, 30_000))
+    const head = [...SOI, ...TEM, ...sof0(30_000, 30_000)]
     expect(Assets.sizeOf(bytes(head, zeros(smuggled - head.length), sof0(1, 1), EOI))).toStrictEqual(
       Option.some({ width: 30_000, height: 30_000 })
     )

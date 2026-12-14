@@ -158,7 +158,7 @@ export const isPublicIp = (ip: Ip): boolean => (ip._tag === "V4" ? publicV4(ip.v
 /** An address's one canonical form: IPv4 in dotted decimal, IPv6 as its eight groups in lower-case hex. */
 export const canonicalIp = (ip: Ip): string =>
   ip._tag === "V4"
-    ? Array.join(Array.map([24, 16, 8, 0], (shift) => Math.floor(ip.value / 2 ** shift) % 256), ".")
+    ? Array.join(Array.map([24, 16, 8, 0], (shift) => `${Math.floor(ip.value / 2 ** shift) % 256}`), ".")
     : Array.join(Array.map(ip.groups, (g) => g.toString(16)), ":")
 
 /**

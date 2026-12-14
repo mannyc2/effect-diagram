@@ -48,6 +48,15 @@ describe("Drag session: stamps", () => {
       expect(stampOf(yield* s.latest)).toEqual({ pointerSeq: 2, epoch: 0, matchId: "" })
     }))
 
+  it.effect("stamps the pointer's velocity, the press its first sample", () =>
+    Effect.gen(function*() {
+      const s = yield* Drag.start(slider({ spec: () => stops() }), pressAt(50))
+      // Pressed at 50 at 0 ms, moved to 150 at 16 ms: the line through the two, 100 px in 16 ms.
+      yield* s.move(sample(150, 1))
+      yield* s.awaitSettled
+      expect((yield* s.latest).velocity).toEqual({ x: 6.25, y: 0 })
+    }))
+
   it.effect("ignores a sample older than one it answered", () =>
     Effect.gen(function*() {
       const s = yield* Drag.start(slider({ spec: () => stops() }), pressAt(50))

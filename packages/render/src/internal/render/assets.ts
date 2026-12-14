@@ -195,13 +195,19 @@ const read = (href: string, load: (href: string) => Effect.Effect<Uint8Array, As
   return Result.isSuccess(bytes) ? Effect.succeed(bytes.success) : Effect.fail(refuse(href, "its data does not decode"))
 }
 
-const resolveWith = (load: (href: string) => Effect.Effect<Uint8Array, AssetError>) => (href: string) =>
-  Effect.flatMap(read(href, load), (bytes) => {
-    const mime = mimeOf(bytes)
-    return mime === undefined
-      ? Effect.fail(refuse(href, "it is not a PNG, JPEG, WebP, GIF or AVIF picture"))
-      : Effect.succeed({ bytes, mime })
-  })
+/** What a layer asks of every picture's bytes, a data URL's too, before it serves them: these bytes, or why not. */
+export type Check = (href: string, bytes: Uint8Array) => Effect.Effect<Uint8Array, AssetError>
+
+const passed: Check = (_, bytes) => Effect.succeed(bytes)
+
+const resolveWith =
+  (load: (href: string) => Effect.Effect<Uint8Array, AssetError>, check: Check = passed) => (href: string) =>
+    Effect.flatMap(Effect.flatMap(read(href, load), (bytes) => check(href, bytes)), (bytes) => {
+      const mime = mimeOf(bytes)
+      return mime === undefined
+        ? Effect.fail(refuse(href, "it is not a PNG, JPEG, WebP, GIF or AVIF picture"))
+        : Effect.succeed({ bytes, mime })
+    })
 
 /** The most pictures a layer keeps. */
 const KEPT = 256
@@ -222,12 +228,17 @@ export class ResolveImage extends /*#__PURE__*/ Request.TaggedClass("ResolveImag
 /**
  * The service over `load`: each address read once through a `RequestResolver` whose requests are kept in a cache
  * (`RequestResolver.asCache`), so lookups asked at once are one read and a later frame's lookup is none; what reads is
- * kept, and what fails is tried again next time (a failure is kept for no time, which `withCache` cannot say).
+ * kept, and what fails is tried again next time (a failure is kept for no time, which `withCache` cannot say). `check`
+ * is asked of every picture's bytes, a raster data URL's (decoded here, never through `load`) among them.
  */
-export const make = (load: (href: string) => Effect.Effect<Uint8Array, AssetError>, capacity: number = KEPT) =>
+export const make = (
+  load: (href: string) => Effect.Effect<Uint8Array, AssetError>,
+  capacity: number = KEPT,
+  check: Check = passed
+) =>
   Effect.map(
     RequestResolver.asCache(
-      RequestResolver.fromEffect((entry: Request.Entry<ResolveImage>) => resolveWith(load)(entry.request.href)),
+      RequestResolver.fromEffect((entry: Request.Entry<ResolveImage>) => resolveWith(load, check)(entry.request.href)),
       {
         capacity,
         timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)

@@ -175,8 +175,8 @@ const vetted = (href: string, bytes: Uint8Array, maxPixels: number): Effect.Effe
 /**
  * Pictures from web addresses over the program's `HttpClient`, each checked six ways before a writer sees it (the
  * caller's `allow` on every hop, the host's addresses, the bytes' signature with SVG refused, size as it streams,
- * pixels from the header, and every refusal an `AssetError`), and kept once read. Raster data URLs decode in place;
- * any other address is refused.
+ * pixels from the header, and every refusal an `AssetError`), and kept once read. Raster data URLs decode in place,
+ * held to the same signature, `maxBytes` and `maxPixels`; any other address is refused.
  * @stability unstable
  */
 export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never, HttpClient.HttpClient> =>
@@ -268,7 +268,7 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
           if (Option.isSome(declared) && declared.value > maxBytes) {
             return yield* refuse(href, `it says it is ${declared.value} bytes, more than ${maxBytes}`)
           }
-          return { _tag: "Bytes", bytes: yield* vetted(href, yield* bounded(href, response, maxBytes), maxPixels) }
+          return { _tag: "Bytes", bytes: yield* bounded(href, response, maxBytes) }
         }))
 
       const load = (href: string): Effect.Effect<Uint8Array, AssetError> =>
@@ -294,7 +294,12 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
 
       return yield* make(
         (href) => (/^https?:/i.test(href) ? load(href) : Effect.fail(refuse(href, "layerHttp fetches web addresses"))),
-        options.cacheCapacity ?? 128
+        options.cacheCapacity ?? 128,
+        // Every picture, a data URL's too, which no fetch counted: its size, its signature and its pixels.
+        (href, bytes) =>
+          bytes.length > maxBytes
+            ? Effect.fail(refuse(href, `it is larger than ${maxBytes} bytes`))
+            : vetted(href, bytes, maxPixels)
       )
     })
   )

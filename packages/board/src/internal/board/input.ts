@@ -24,10 +24,8 @@ import * as Conflict from "./conflict.ts"
 import { type Dragging, due, emit, type Held, IDLE, type Live, type Message, set, tell } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
-import { sceneAt, screenAt } from "./space.ts"
+import { past, sceneAt, screenAt } from "./space.ts"
 
-/** How far a press moves before it drags, in the view's px. */
-const SLOP = 3
 /** A press target's least size in CSS px (WCAG 2.5.8): a press beside a small mark or a line goes to it. */
 const PLATE = 24
 const DIRS: Partial<Record<string, Scene.Point>> = {
@@ -57,10 +55,6 @@ export const middle = (scene: Scene.Scene, part: string): Scene.Point | undefine
   const b = Scene.bounds([m])
   return { x: b.x + 0.5 * b.width, y: b.y + 0.5 * b.height }
 }
-
-/** Whether the pointer has left the press point by more than the slop, in the view's px. */
-export const past = (at: Scene.Point, from: Scene.Point): boolean =>
-  Math.sqrt((at.x - from.x) ** 2 + (at.y - from.y) ** 2) > SLOP
 
 /**
  * The part's drag for a press at `at` (a scene point) and how many actions it reaches; undefined where none of them

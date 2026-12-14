@@ -11,8 +11,10 @@
  *
  * @since 1.0.0
  */
+import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import { past } from "./internal/board/space.ts"
 import type { Input, Running, Tool } from "./Stage.ts"
 
 export type {
@@ -166,20 +168,36 @@ export const tool = <Ctx>(root: ToolState<Ctx>, context: Ctx): Tool => ({
   start: () => running(root, start(root, context))
 })
 
-/** What the board's pointer chart keeps: the pointer pressed. */
+/** What the board's pointer chart keeps: the pointer pressed, and where it pressed, in the view's px. */
 export interface PointerContext {
   readonly pointer: number | undefined
+  readonly from?: Scene.Point | undefined
 }
+
+/** The chart let go: no pointer pressed. */
+const RELEASED: PointerContext = { pointer: undefined }
 
 const pointerOf = (input: BoardInput): number | undefined =>
   input._tag === "Down" || input._tag === "Move" || input._tag === "Up" || input._tag === "Cancel"
     ? input.pointer
     : undefined
 
+/** A press: `pointing`, its pointer and its point kept. */
+const pressed = (input: Extract<BoardInput, { readonly pointer: number }>): ToolTransition<PointerContext> =>
+  enter("pointing", { pointer: input.pointer, from: input.sample.at })
+
+/** Whether a key lets go of what the pointer holds: Escape cancels it; Enter and Space drop it, as the board does. */
+const letsGo = (input: BoardInput, ctx: PointerContext): boolean =>
+  input._tag === "Key" &&
+  (input.key === "Escape" || (ctx.pointer !== undefined && (input.key === "Enter" || input.key === "Space")))
+
 /**
- * The board's own pointer phases as a chart: `idle`, then `pointing` on a press, `dragging` on the press's moves,
- * `pinching` on a pinch, and back to `idle` on the release, a cancel or Escape. A board's interaction is in step
- * with it (`InteractionLaws.oneDragOneUndo`).
+ * The board's own pointer phases as a chart: `idle`, then `pointing` on a press (the press that ends a pinch too),
+ * `dragging` once the press's pointer has left its point by the board's 3 px slop, `pinching` on a pinch, and back to
+ * `idle` on the press's release or cancel, Escape, or (a pointer pressed) Enter or Space, which drop its drag. On a
+ * press that holds a part, the board drags exactly when the chart is in `dragging` (`InteractionLaws.oneDragOneUndoLaw`
+ * and `escapeNoHistoryLaw` check it); the chart reads no scene, so a press on nothing is no press of the board's, and
+ * a drag the keys pick up is the keyboard's.
  */
 export const pointer: ToolState<PointerContext> = {
   id: "pointer",
@@ -187,27 +205,27 @@ export const pointer: ToolState<PointerContext> = {
   children: [
     {
       id: "idle",
-      on: (input) =>
-        input._tag === "Down"
-          ? enter("pointing", { pointer: input.pointer })
-          : input._tag === "Pinch"
-          ? enter("pinching")
-          : stay()
+      on: (input) => input._tag === "Down" ? pressed(input) : input._tag === "Pinch" ? enter("pinching") : stay()
     },
     {
       id: "pointing",
-      on: (input, ctx) => input._tag === "Move" && pointerOf(input) === ctx.pointer ? enter("dragging") : stay()
+      on: (input, ctx) =>
+        input._tag === "Move" && input.pointer === ctx.pointer && ctx.from !== undefined &&
+          past(input.sample.at, ctx.from)
+          ? enter("dragging")
+          : stay()
     },
     { id: "dragging", on: () => stay() },
-    { id: "pinching", on: (input) => (input._tag === "Pinch" ? stay() : enter("idle", { pointer: undefined })) }
+    {
+      id: "pinching",
+      on: (input) => input._tag === "Pinch" ? stay() : input._tag === "Down" ? pressed(input) : enter("idle", RELEASED)
+    }
   ],
   on: (input, ctx) =>
-    (input._tag === "Up" || input._tag === "Cancel") && pointerOf(input) === ctx.pointer
-      ? enter("idle", { pointer: undefined })
-      : input._tag === "Key" && input.key === "Escape"
-      ? enter("idle", { pointer: undefined })
+    ((input._tag === "Up" || input._tag === "Cancel") && pointerOf(input) === ctx.pointer) || letsGo(input, ctx)
+      ? enter("idle", RELEASED)
       : stay()
 }
 
 /** The board's pointer chart at rest. */
-export const pointerIdle: Active<PointerContext> = /*#__PURE__*/ start(pointer, { pointer: undefined })
+export const pointerIdle: Active<PointerContext> = /*#__PURE__*/ start(pointer, RELEASED)

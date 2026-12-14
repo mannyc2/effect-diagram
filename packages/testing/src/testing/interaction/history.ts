@@ -134,7 +134,7 @@ const byPointer = <M>(
           const leaf = Option.getOrElse(Array.last(active.path), () => chart.id)
           return yield* broken(
             { at, input: named(input), chart: active.path },
-            `after ${named(input)} the board is ${now} where ToolState.pointer is in ${leaf}`
+            `after ${named(input)} the board is ${now} where the chart is in ${leaf}`
           )
         }
       })

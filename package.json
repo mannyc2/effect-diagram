@@ -19,7 +19,7 @@
     "laws": "vitest run --project laws",
     "pure": "bun bench/gates/pure.ts",
     "build": "bun bench/build.ts",
-    "api": "bun bench/gates/api.ts",
+    "api": "bun bench/api.ts",
     "check-packed": "bun bench/gates/packed.ts",
     "measure": "bun bench/measure.ts",
     "audit": "bun --conditions=@effect-diagram/source bench/audit/audit.ts",

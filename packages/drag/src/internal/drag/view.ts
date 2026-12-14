@@ -273,7 +273,10 @@ const keyedVary = <M, A>(m: Memory<M, A>): VaryMemory<A> | undefined => {
   return m.list.length === 0 && m.varies.size === 1 ? m.varies.values().next().value : undefined
 }
 
-/** A vary's nudges on screen: where its grabbed point goes, each number nudged each way by `shift` steps. */
+/**
+ * A vary's nudges on screen: where its grabbed point goes, each number nudged each way by `shift` steps from where the
+ * vary stands (its numbers now, not its spec's), so each nudge goes on from where the last left it.
+ */
 const nudgesOf = <A>(v: VaryMemory<A>, camera: Camera.Camera, shift: number): ReadonlyArray<Point> => {
   const from = predict(v, v.params)
   if (from === undefined) {
@@ -285,7 +288,7 @@ const nudgesOf = <A>(v: VaryMemory<A>, camera: Camera.Camera, shift: number): Re
   const at = toScreen(camera, from)
   return Array.flatMap(v.params, (_, i) =>
     Array.flatMap([1, -1], (sign) => {
-      const q = nudged(v.node, i, sign, shift)
+      const q = nudged(v.node, i, sign, shift, v.params)
       const to = fitsConstraint(v.node, q) ? predict(v, q) : undefined
       if (to === undefined) return []
       const s = toScreen(camera, to)

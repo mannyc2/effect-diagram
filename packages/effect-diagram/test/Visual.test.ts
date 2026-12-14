@@ -417,3 +417,35 @@ describe("Visual: the parts a press and a drag read (spec 08 §2's G3: withId ta
     expect([partAt(20, 30), partAt(6, 40)]).toEqual([Option.some("card:b"), Option.some("col:1")])
   })
 })
+
+describe("Visual: a backdrop's own size (curation/01's RectOptions: a width inside withBackdrop is the rect's own)", () => {
+  /** G3's card: the letter b on the standard look's 20 px line, padded 14 × 10 (so 40 tall), on a rect 160 wide. */
+  const card = Visual.text("b", { size: 14 }).pipe(
+    Visual.pad({ x: 14, y: 10 }),
+    Visual.withBackdrop(Visual.rect({ width: 160, radius: 8 }))
+  )
+
+  const rects = (scene: Scene.Scene) =>
+    Array.flatMap(scene.marks, (m) => (m._tag === "Rect" ? [[m.x, m.y, m.width, m.height]] : []))
+
+  it("a backdrop rectangle's width and least height size the pair, the visual at its top left", () => {
+    const one = sync(card)
+    expect([one.width, one.height, rects(one)]).toEqual([160, 40, [[0, 0, 160, 40]]])
+    expect(Array.map(one.marks, (m) => (m._tag === "Text" ? m.x : undefined))).toEqual([undefined, 14])
+    // G3's column: one card inset 12 (184 × 64 by its content) on a rect 184 wide and at least 240 tall.
+    const column = sync(
+      Visual.column([card], { gap: 10 }).pipe(
+        Visual.pad(12),
+        Visual.withBackdrop(Visual.rect({ width: 184, minHeight: 240, radius: 12 }))
+      )
+    )
+    expect([column.width, column.height, rects(column)]).toEqual([184, 240, [[0, 0, 184, 240], [12, 12, 160, 40]]])
+  })
+
+  it("a visual larger than its backdrop's own size keeps its size, the backdrop stretched to it; a bare rect, the host's", () => {
+    const wide = sync(Visual.rect({ width: 200, height: 10 }).pipe(Visual.withBackdrop(Visual.rect({ width: 160 }))))
+    expect([wide.width, wide.height, rects(wide)]).toEqual([200, 10, [[0, 0, 200, 10], [0, 0, 200, 10]]])
+    const bare = sync(Visual.rect({ width: 30, height: 20 }).pipe(Visual.withBackdrop(Visual.rect({ radius: 4 }))))
+    expect([bare.width, bare.height, rects(bare)]).toEqual([30, 20, [[0, 0, 30, 20], [0, 0, 30, 20]]])
+  })
+})

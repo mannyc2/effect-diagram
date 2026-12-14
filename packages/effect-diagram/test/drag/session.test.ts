@@ -1,6 +1,7 @@
 /**
  * A drag session as its host sees it (spec 04 §3.1, drag-semantics.md 1 to 5 and 9), on the slider (`slider.ts`): each
- * preview stamped with the sample it answers, the epoch and the shown state's key (a vary's its own, whatever its
+ * preview stamped with the sample it answers, the epoch (up by one at each switch and each state a chain reaches, a
+ * chain going back popping to the start it had there) and the shown state's key (a vary's its own, whatever its
  * numbers); the newest move wins over moves the actor has not taken, and a slow reader of the previews sees the newest;
  * a drop or a cancel is taken before any move, a drop landing on the latest move's choice as the target's `apply` checks
  * it and a cancel on the start exactly; and nothing the session forked runs on once it ends or its scope closes. Every
@@ -92,6 +93,27 @@ describe("Drag session: stamps", () => {
         choice: 250,
         shown: 250
       })
+    }))
+
+  it.effect("chains on from each state it reaches in a new epoch, and pops back to a start it went through", () =>
+    Effect.gen(function*() {
+      const s = yield* Drag.start(slider({ spec: () => Drag.withChaining(stops()) }), pressAt(50))
+      const at = (x: number, seq: number) =>
+        Effect.gen(function*() {
+          yield* s.move(sample(x, seq))
+          yield* s.awaitSettled
+          const p = yield* s.latest
+          return [p.epoch, p.matchId] as const
+        })
+      // Each stop reached is the start from then on, each 100 px from the last: 150, then 250 after it; 150 again is
+      // the start the drag had there, and 50 the first, from which nothing is chosen.
+      expect([yield* at(150, 1), yield* at(250, 2), yield* at(150, 3), yield* at(50, 4)]).toEqual([
+        [1, "value=150"],
+        [2, "value=150>value=250"],
+        [3, "value=150"],
+        [4, ""]
+      ])
+      expect(yield* s.drop).toEqual(Option.none())
     }))
 
   it.effect("keeps a vary's key while its numbers change", () =>

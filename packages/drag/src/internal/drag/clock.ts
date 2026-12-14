@@ -1,9 +1,9 @@
 /**
  * The drag engine's pieces run on a clock instead of under a pointer (DESIGN-3 §8, §11, §17): a `vary`'s numbers
- * solved to the end so its point lands on a target; where a grabbed point sits in a state a drag reaches, read off the
- * state drawn, as the engine reads every state's target; every action a part's drags reach; and a drag replayed along
- * a path from its press, each frame read once every render behind it has landed. Their failure is motion's
- * `Script.Unreachable` until M6 moves the drag off motion.
+ * solved to the end so its point lands on a target; where a press lands in a state a drag reaches, read off the state
+ * drawn, as the engine reads every state's target and holds a floating part; every action a part's drags reach; and a
+ * drag replayed along a path from its press, each frame read once every render behind it has landed. Their failure is
+ * motion's `Script.Unreachable` until M6 moves the drag off motion.
  */
 import * as Script from "@effect-diagram/motion/Script"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -91,7 +91,11 @@ export const solve = <M, A>(
 const grabAt = <S, A, R, E>(target: Target<S, A, R, E>, scene: Scene.Scene, part: string, at: Point): Grab =>
   grabOf(scene, part, at, target.hasEnds?.(part) ?? false)
 
-/** `Drag.targetOf`: the state an action makes, drawn from the scene the drag starts on, and the grab read in it. */
+/**
+ * `Drag.targetOf`: the state an action makes, drawn from the scene the drag starts on, and the press read in it: the
+ * grabbed point there, and the press as far from it as it was from the grabbed point in the scene pressed, the offset a
+ * floating part keeps (`Memory.offset`).
+ */
 export const targetOf = <S, A, R, E>(
   target: Target<S, A, R, E>,
   state: S,
@@ -108,10 +112,12 @@ export const targetOf = <S, A, R, E>(
       onSome: (next) => target.render(next, scene)
     })
     const held = target.heldAfter?.(part, action, grab) ?? part
-    return yield* Effect.fromOption(
+    const there = yield* Effect.fromOption(
       Option.fromUndefinedOr(grabIn(drawn, held, grab)),
       () => unreachable(`${label} draws no ${held}.`)
     )
+    const pressed = grabIn(scene, part, grab)
+    return pressed === undefined ? there : { x: there.x + at.x - pressed.x, y: there.y + at.y - pressed.y }
   })
 
 const ENDS: ReadonlyArray<Grab> = [{ _tag: "End", end: "from" }, { _tag: "End", end: "to" }]

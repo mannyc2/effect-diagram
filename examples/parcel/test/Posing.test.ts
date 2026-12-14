@@ -321,10 +321,11 @@ describe("Parcel on a board", () => {
         for (const name of ["left-flap-ajar", "left-flap-up", "left-flap-back"]) {
           const choice = Option.getOrThrow(Array.findFirst(Drag.reach(spec, target), (c) => c.key === `pose:${name}`))
           yield* s.move(yield* Drag.targetOf(target, standing, scene, "flaps/left", at, choice))
-          const shown = previewOf(yield* s.state)
-          expect(Option.getOrUndefined(shown?.shown ?? Option.none())?.key).toBe(`pose:${name}`)
+          expect(Option.getOrUndefined(previewOf(yield* s.state)?.shown ?? Option.none())?.key).toBe(`pose:${name}`)
           yield* s.frame(320)
-          // Each frame each 16 ms is Parcel drawn as a script that poses it by name moves it, then the drag's frame.
+          // Each frame each 16 ms is Parcel drawn as a script that poses it by name moves it, then the drag's frame: the
+          // pose's render, once it has faded in where it landed under the pointer at rest (C2's `still`).
+          const shown = previewOf(yield* s.state)
           const line = yield* Script.plan(Script.make([Script.after(Script.Posed.make({ name }))]), actor, from)
           const length = Duration.toMillis(line.duration)
           expect(length).toBeGreaterThan(120)
@@ -336,6 +337,7 @@ describe("Parcel on a board", () => {
           expect((yield* s.frames).slice(-want.length - 1)).toEqual([...want, shown?.scene])
           expect(want[Math.floor(want.length / 2)]).not.toEqual(shown?.scene)
           from = Option.getOrThrow(posedAs(standing, name))
+          expect(shown?.scene).toEqual(yield* target.render(from, scene))
         }
         yield* s.release(yield* s.at("flaps/left"))
         expect((yield* s.state).model.held.leftFlap).toBe("left-flap-back")

@@ -56,23 +56,7 @@ interface Known {
   readonly bug: string
 }
 
-const PRESS_VELOCITY =
-  "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
-
-// `still` and `chainRoundTrip` on the nodes run: the catalog's `stay` is guessed where the press grabbed (9ba57ea9),
-// so a catalog drag's start has its target from the press. The engine's own fix, for any unguessed start, is m2-drag's.
-const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "line", bug: "a landed render is shown whole at rest (m2-drag, M2)" },
-  { law: "handoff", on: "nodes", bug: PRESS_VELOCITY },
-  { law: "handoff", on: "line", bug: PRESS_VELOCITY },
-  {
-    law: "chainRoundTrip",
-    on: "line",
-    bug: "a floating line is shifted to put its grabbed end under the pointer, not kept at the press's offset from " +
-      "it, so back at the press the line is not where it started (spec 04 law 13's grab offset; m2-drag, M2)"
-  },
-  { law: "rebase", on: "nodes", bug: "no kept scene and no 150 ms reflow (m2-drag, M2)" }
-]
+const KNOWN: ReadonlyArray<Known> = []
 
 /** `law` on `parts` alone: where it reaches them it holds, having checked something; elsewhere it checked nothing. */
 const holdsOn = (law: DragTesting.Law, parts: Parts) =>

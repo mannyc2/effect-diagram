@@ -62,24 +62,15 @@ interface Known {
 const KNOWN: ReadonlyArray<Known> = [
   {
     law: "still",
-    on: ["stops", "blended", "unguessed"],
-    bug: "a landed render is shown whole at rest (spec 04 §4.1: faded in by time; m2-drag, M2)"
+    on: ["blended"],
+    bug: "a between's match is made by the first sample, tremor or not: pressed and held still, the press's preview " +
+      "matches nothing and the next the between (m2-drag, M2)"
   },
   {
     law: "rebase",
-    on: ["stops", "blended", "unguessed"],
-    bug: "no kept scene and no 150 ms reflow (drag-semantics §11; m2-drag, M2)"
-  },
-  {
-    law: "handoff",
-    on: ALL,
-    bug: "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
-  },
-  {
-    law: "chainRoundTrip",
-    on: ["unguessed"],
-    bug: "an unguessed start has no target till a render turn checks it, so a move before then shows the nearest " +
-      "guessed stop, which the hold under tremor keeps (m2-drag, M2)"
+    on: ["blended"],
+    bug: "a rebase draws a between's members again and the start's scene stands in for them, so the blended knob " +
+      "leaves the pointer: a blend keeps no scene (m2-drag, M2)"
   }
 ]
 

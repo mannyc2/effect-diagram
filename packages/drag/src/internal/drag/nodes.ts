@@ -151,9 +151,12 @@ const isMade = <S, A>(spec: Spec<S, A>): spec is SpecImpl<S, A> => Predicate.has
 
 export const nodeOf = <S, A>(spec: Spec<S, A>): WrittenNode<S, A> => (isMade(spec) ? spec.node : none())
 
-/** A vary's numbers with number `i` nudged by `sign` steps (8 unless given), `shift` times. */
-export const nudged = <L>(node: VaryNode<L>, i: number, sign: number, shift = 1): Params =>
-  Array.map(node.params, (x, j) => (j === i ? x + sign * shift * (node.step?.[j] ?? 8) : x))
+/**
+ * A vary's numbers, `from` where they stand (its spec's unless given), with number `i` nudged by `sign` steps (8
+ * unless given), `shift` times.
+ */
+export const nudged = <L>(node: VaryNode<L>, i: number, sign: number, shift = 1, from: Params = node.params): Params =>
+  Array.map(from, (x, j) => (j === i ? x + sign * shift * (node.step?.[j] ?? 8) : x))
 
 /** Whether some numbers meet a vary's constraints, to the one tolerance the solver and `reach` share. */
 export const fitsConstraint = <L>(node: VaryNode<L>, q: Params): boolean =>

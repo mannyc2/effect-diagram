@@ -8,6 +8,7 @@
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Between from "./between.ts"
@@ -72,7 +73,7 @@ const nearOf = <M, A>(results: ReadonlyArray<Result<M, A>>): number =>
 /** The leaf a match shows: its own, or a blend's heaviest where that is a leaf. */
 export const activeLeaf = <M, A>(a: Active<M, A>): Leaf<M, A> | undefined => {
   if (a._tag === "Leaf") return a.leaf
-  return a._tag === "Blended" && a.heaviest._tag === "Leaf" ? a.heaviest.leaf : undefined
+  return a._tag === "Blended" && a.heaviest?._tag === "Leaf" ? a.heaviest.leaf : undefined
 }
 
 /** Whether the match shows `leaf` now: a zone it shows holds the pointer over its start box too. */
@@ -134,6 +135,9 @@ export const heaviestOf = <T>(list: ReadonlyArray<readonly [T, number]>): (reado
 const sameMember = <M, A>(a: Member<M, A>, b: Member<M, A>): boolean =>
   a._tag === "Leaf" ? b._tag === "Leaf" && a.leaf === b.leaf : b._tag === "Vary" && a.vary === b.vary
 
+const sameHeaviest = <M, A>(a: Member<M, A> | undefined, b: Member<M, A> | undefined): boolean =>
+  a === undefined || b === undefined ? a === b : sameMember(a, b)
+
 /** Whether two matches show the same state: the same leaf, vary, or between's heaviest member. */
 export const sameActive = <M, A>(a: Active<M, A>, b: Active<M, A>): boolean => {
   switch (a._tag) {
@@ -144,7 +148,7 @@ export const sameActive = <M, A>(a: Active<M, A>, b: Active<M, A>): boolean => {
     case "Vary":
       return b._tag === "Vary" && a.vary === b.vary
     case "Blended":
-      return b._tag === "Blended" && a.id === b.id && sameMember(a.heaviest, b.heaviest)
+      return b._tag === "Blended" && a.id === b.id && sameHeaviest(a.heaviest, b.heaviest)
     default:
       return a satisfies never
   }
@@ -152,7 +156,8 @@ export const sameActive = <M, A>(a: Active<M, A>, b: Active<M, A>): boolean => {
 
 const stateResult = <M, A>(c: Ctx<M, A>, s: StateNode<M, A, Choice<A>>): Result<M, A> => {
   const leaf = c.m.leaves.get(s.state.key)
-  if (leaf === undefined) return nothing()
+  // A state its render or its check refused is never shown (C2), alone at the root as among others.
+  if (leaf === undefined || leaf.status._tag === "Bad") return nothing()
   const gap = gapOf(c.m, leaf, c.p)
   return { gap, near: gap, area: areaOf(leaf), active: { _tag: "Leaf", leaf } }
 }
@@ -239,38 +244,56 @@ const memberOf = <M, A>(c: Ctx<M, A>, r: Result<M, A>): Member<M, A> | undefined
   return { _tag: "Leaf", leaf }
 }
 
-/** Where a member's target sits: a leaf's point (none for a zone), a vary's solution's point. */
-const pointOf = <M, A>(member: Member<M, A>): Point | undefined => {
-  if (member._tag === "Vary") return predict(member.vary, member.vary.params) ?? member.vary.grab
-  return member.leaf.geom._tag === "Point" ? member.leaf.geom.eff : undefined
+/** A child a between weighs: its gap, where its target sits (none for a zone), and its member once drawn. */
+interface Weighable<M, A> {
+  readonly gap: number
+  readonly point: Point | undefined
+  readonly member: Member<M, A> | undefined
 }
+
+/** Where a child's target sits, drawn or not: a leaf's point (none for a zone), a vary's solution's point. */
+const pointIn = <M, A>(active: Active<M, A>): Point | undefined => {
+  if (active._tag === "Vary") return predict(active.vary, active.vary.params) ?? active.vary.grab
+  const leaf = activeLeaf(active)
+  return leaf?.geom._tag === "Point" ? leaf.geom.eff : undefined
+}
+
+/** The children a between weighs: each with a target known and not refused, drawn or still to be. */
+const weighable = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>): Array<Weighable<M, A>> =>
+  Array.flatMap(results, (r) => {
+    const member = memberOf(c, r)
+    const refused = activeLeaf(r.active)?.status._tag === "Bad"
+    return r.gap === Infinity || refused ? [] : [{ gap: r.gap, point: pointIn(r.active), member }]
+  })
 
 const fadeOf = <M, A>(member: Member<M, A>): number => (member._tag === "Leaf" ? member.leaf.fade : 1)
 
 /**
- * The members' weights at the pointer: every target a point, the hull and its Delaunay triangles weigh them, exact at
- * each target (members sharing a point share its weight). Else (a zone among them) inverse distance to the power
- * `sharpness`. A member's weight fades in as its render is admitted.
+ * The members' weights at the pointer, out of a whole: every target a point, the hull and its Delaunay triangles weigh
+ * every child with a target known, drawn or not, exact at each target (children sharing a point share its weight). Else
+ * (a zone among them) inverse distance to the power `sharpness`, over the same children. A member weighs as its render
+ * is admitted, fading in; a child still to be drawn weighs nothing, and what the members do not hold is the start's.
  */
 const weighed = <M, A>(
   c: Ctx<M, A>,
-  live: ReadonlyArray<readonly [Member<M, A>, number]>,
+  children: ReadonlyArray<Weighable<M, A>>,
   sharpness: number
 ): Array<readonly [Member<M, A>, number]> => {
-  const points = Array.map(live, ([member]) => pointOf(member))
   const distinct: Array<Point> = []
-  const slot = Array.map(points, (q) => {
+  const slot = Array.map(children, ({ point: q }) => {
     if (q === undefined) return -1
     const i = Array.findFirstIndex(distinct, (d) => d.x === q.x && d.y === q.y)
     return Option.getOrElse(i, () => distinct.push(q) - 1)
   })
   const hull = Array.every(slot, (i) => i >= 0) && distinct.length > 1 ? Between.weightsAt(distinct, c.p) : undefined
   const shared = Array.map(distinct, (_, i) => Array.filter(slot, (j) => j === i).length)
-  return Array.flatMap(live, ([member, gap], j) => {
+  const inverse = Array.map(children, ({ gap }) => 1 / Math.max(1e-6, gap) ** sharpness)
+  const sum = Number.sumAll(inverse)
+  return Array.flatMap(children, ({ member }, j) => {
+    if (member === undefined) return []
     const i = slot[j] ?? -1
-    const w = hull !== undefined
-      ? (fadeOf(member) * (hull[i] ?? 0)) / (shared[i] ?? 1)
-      : fadeOf(member) / Math.max(1e-6, gap) ** sharpness
+    const share = hull !== undefined ? (hull[i] ?? 0) / (shared[i] ?? 1) : (inverse[j] ?? 0) / sum
+    const w = fadeOf(member) * share
     return w > 0 ? [[member, w] as const] : []
   })
 }
@@ -300,21 +323,22 @@ const evalBetween = <M, A>(
   const results = Array.map(s.nodes, (n, i) => evaluate(c, n, `${path}.${i}`))
   const near = nearOf(results)
   const gap = Array.reduce(results, Infinity, (g, r) => Math.min(g, r.gap))
-  const live = Array.flatMap(results, (r) => {
-    const member = memberOf(c, r)
-    return member === undefined ? [] : [[member, r.gap] as const]
-  })
-  const weights = weighed(c, live, s.sharpness)
+  const weights = weighed(c, weighable(c, results), s.sharpness)
   const total = Array.reduce(weights, 0, (t, [, w]) => t + w)
   const heaviest = heaviestOf(weights)
-  if (total === 0 || heaviest === undefined) return nothing(near)
+  // No member weighs yet: the blend is all the start's, still the between's own (its id), though no parent picks it.
+  if (total === 0 || heaviest === undefined) {
+    const start = { _tag: "Blended", id: s.id, heaviest: undefined, weights: [], held: 0, blend: undefined } as const
+    return { gap: Infinity, near, area: Infinity, active: start }
+  }
+  // The members' shares among themselves: what the join mixes and a drop lands by.
   const shares = Array.map(weights, ([member, w]) => [member, w / total] as const)
   const blend = joined(c, s, shares)
   return {
     gap,
     near,
     area: Infinity,
-    active: { _tag: "Blended", id: s.id, heaviest: heaviest[0], weights: shares, blend }
+    active: { _tag: "Blended", id: s.id, heaviest: heaviest[0], weights: shares, held: Math.min(1, total), blend }
   }
 }
 

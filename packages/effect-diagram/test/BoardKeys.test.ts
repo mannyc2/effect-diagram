@@ -105,11 +105,8 @@ describe("a board's keys, driven by TestSession", () => {
 
   // Feature 47's nudge: a part that moves freely (a pin, `Drag.vary` over its middle) is nudged a step of the pin's
   // numbers each arrow, 8, and five steps with Shift, from where the last left it: two steps right and five down are
-  // 16 and 40 px at zoom 1, the manual engine drawing at scale 1. Fails until m2-drag's fix (M2): the engine nudges a
-  // vary from its spec's first numbers (`nudgesOf` in packages/drag's internal/drag/view.ts calls `nudged(v.node, ...)`,
-  // which reads `node.params`), not from where it stands, so the second arrow right finds no nudge that way and
-  // Shift+Down lands at (+16, +96)... from the press, not (+16, +40).
-  it.effect.fails("nudges a part that moves freely a step each arrow, five with Shift, from where the last left it", () =>
+  // 16 and 40 px at zoom 1, the manual engine drawing at scale 1.
+  it.effect("nudges a part that moves freely a step each arrow, five with Shift, from where the last left it", () =>
     scoped(Effect.gen(function*() {
       const f = yield* TestSession.make(Flowchart)(free(4) as FlowModel, { animate: false })
       yield* f.board.select(["nodes/n1"])

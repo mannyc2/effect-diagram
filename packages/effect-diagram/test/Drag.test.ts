@@ -383,9 +383,8 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       expect({ calls: ran.calls, settled }).toEqual({ calls: 1, settled: true })
     }))
 
-  it.effect.fails(
-    "a state whose render fails is never shown nor dropped on, fails: one whose render fails after the match picked it " +
-      "stays shown, and a drop lands on it, till a move matches again (actor.ts landed; m2-drag, M2)",
+  it.effect(
+    "a state whose render fails after the match picked it is never shown nor dropped on",
     () =>
       Effect.gen(function*() {
         const { scene } = yield* Diagram.draw(Kanban, KB)
@@ -405,9 +404,8 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       })
   )
 
-  it.effect.fails(
-    "a state alone at its spec's root, its render failed, is not shown, fails: the root state is shown at an infinite " +
-      "gap, and a drop lands on it (match.ts stateResult; m2-drag, M2)",
+  it.effect(
+    "a state alone at its spec's root, its render failed, is not shown nor dropped on",
     () =>
       Effect.gen(function*() {
         const { scene } = yield* Diagram.draw(Kanban, KB)

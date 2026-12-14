@@ -4,7 +4,7 @@
  * at rest), sticky by 8 px, and the face, grabbed by its mouth, blends toward a frown and a smile by the character's
  * join, which draws the state it makes, and a drop lands on it. A drop is saved as the pose `yours`, which a script
  * takes by name, and the feel laws hold on its models (`dragFeel`), law by law and part by part: a law that finds a
- * bug m2-feel named is `it.fails` on the part that shows it, under that name.
+ * bug is `it.fails` on the part that shows it, under the name m2-drag gave it, or a new one.
  */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -254,31 +254,39 @@ interface Known {
   readonly bug: string
 }
 
-// The names m2-feel gave these bugs (`packages/effect-diagram/test/laws/drag-feel-diagram.test.ts`): the body's
-// closest starts at the catalog's `stay`, which is unguessed.
-const UNGUESSED_START = "an unguessed start has no target till a render turn checks it (the catalog's `stay` is " +
-  "unguessed), so a state drawn with its anchor at the press takes the match at rest (m2-drag, M2)"
-const PRESS_VELOCITY =
-  "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
-const NO_KEPT_SCENE = "no kept scene and no 150 ms reflow (m2-drag, M2)"
-// Not among m2-feel's names: found moving this test off v1, not diagnosed (the engine's, or the law's on this rig).
+// The names m2-drag gave the face's two (`packages/effect-diagram/test/laws/drag-feel-real.test.ts`, on its slider's
+// between), and one that came with its follow-up (5334b58e): with the kernel's `fadeIn` off, follow and blend hold.
+const FIRST_SAMPLE =
+  "a between's match is made by the first sample, tremor or not: pressed and held still, the press's " +
+  "preview matches nothing and the next the between (m2-drag, M2)"
+const BLEND_REBASE = "a rebase draws a between's members again and the start's scene stands in for them, so the " +
+  "blended knob leaves the pointer: a blend keeps no scene (m2-drag, M2)"
+const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
+  "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
+  "catches up (m2-drag, M2)"
+// Named by no lane: found moving this test off v1, not diagnosed (the engine's, or the law's on this rig).
 const RATE_MATCHES = "a path at 60 Hz, every other point coalesced, matches differently from it at 120 Hz (spec 04 " +
   "§4.1 law 12; not named by m2-feel, undiagnosed; m2-drag, M2)"
 const MOUTH_OUTRUNS = "the face's join moves the mouth faster than its pointer allows: it jumps past `glides`' bound " +
-  "as the pointer moves, and over 4 px under tremor (not named by m2-feel, undiagnosed: the engine's, or the rig's; " +
-  "m2-drag, M2)"
+  "as the pointer moves, and over 4 px under tremor, with the kernel's `fadeIn` off too (not named by m2-feel, " +
+  "undiagnosed: the engine's, or the rig's; m2-drag, M2)"
+const BODY_ROUND_TRIP =
+  "back at the press after a round trip, the unsure body shows the tall pose, not the start (spec " +
+  "04 law 13; named by no lane, undiagnosed: the start's own target, or closest's stickiness; m2-drag, M2)"
+const BODY_REBASE =
+  "after a rebase the body shows the start's new scene with its grab 35 px from the pointer (spec 04 " +
+  "§4.1 law 16; named by no lane, undiagnosed; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "body", bug: UNGUESSED_START },
-  { law: "still", on: "face", bug: "a landed render is shown whole at rest (m2-drag, M2)" },
+  { law: "still", on: "face", bug: FIRST_SAMPLE },
   { law: "small", on: "face", bug: MOUTH_OUTRUNS },
+  { law: "follow", on: "face", bug: JOIN_FADES },
+  { law: "blend", on: "face", bug: JOIN_FADES },
   { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
   { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
-  { law: "handoff", on: "body", bug: PRESS_VELOCITY },
-  { law: "handoff", on: "face", bug: PRESS_VELOCITY },
-  { law: "chainRoundTrip", on: "body", bug: UNGUESSED_START },
-  { law: "rebase", on: "body", bug: NO_KEPT_SCENE },
-  { law: "rebase", on: "face", bug: NO_KEPT_SCENE }
+  { law: "chainRoundTrip", on: "body", bug: BODY_ROUND_TRIP },
+  { law: "rebase", on: "body", bug: BODY_REBASE },
+  { law: "rebase", on: "face", bug: BLEND_REBASE }
 ]
 
 /** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */

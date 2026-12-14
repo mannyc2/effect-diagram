@@ -3,8 +3,8 @@
  * alone: a `vary` solved to the end so its point reaches a target (`solve`), where a held part's grabbed point goes in
  * the state it drops on (`targetOf`), a drop on a character's `between` (§10), and a drag replayed along a path from
  * its press the same however long its renders take (`play`). Then the feel laws (`DragTesting.feel`) on a character's
- * `between`, law by law: each holds, having checked something, where it reaches; a law that finds a bug m2-feel named
- * is `it.fails` on the starts that show it, under the same name.
+ * `between`, law by law: each holds, having checked something, where it reaches; a law that finds a bug in the engine is
+ * `it.fails` on the starts that show it, under the name m2-drag gave it, or a new one.
  */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -230,31 +230,34 @@ const STARTS: ReadonlyArray<number> = [0, 45, 90]
 /** Where a law has something to check: every start, but `zoomInvariance` reads the bands between stops, and a between has none. */
 const reaches = (law: DragTesting.Law): ReadonlyArray<number> => (law === "zoomInvariance" ? [] : STARTS)
 
-/** A bug m2-feel named that a law finds, on the starts that show it. */
+/** A bug in the engine that a law finds, on the starts that show it. */
 interface Known {
   readonly law: DragTesting.Law
   readonly on: ReadonlyArray<number>
   readonly bug: string
 }
 
-// The names m2-feel gave these bugs (`laws/drag-feel-diagram.test.ts`). Here the unguessed start is the between's end
-// at no turn: the hand's own drag guesses none of its states.
-const UNGUESSED_START = "an unguessed start has no target till a render turn checks it (the catalog's `stay` is " +
-  "unguessed), so a state drawn with its anchor at the press takes the match at rest (m2-drag, M2)"
-const PRESS_VELOCITY =
-  "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
-
+// `still` and `rebase` on a between, under the names m2-drag gave them (`laws/drag-feel-real.test.ts`). `follow`
+// came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off it holds here again.
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: [0], bug: UNGUESSED_START },
   {
     law: "still",
-    on: [45],
-    bug: "an unguessed state has no target till its render lands, so where the pointer rests on its anchor the " +
-      "match changes at rest when it lands (spec 04 §4.1 law 2; m2-drag, M2)"
+    on: STARTS,
+    bug: "a between's match is made by the first sample, tremor or not: pressed and held still, the press's preview " +
+      "matches nothing and the next the between (m2-drag, M2)"
   },
-  { law: "still", on: [90], bug: "a landed render is shown whole at rest (m2-drag, M2)" },
-  { law: "handoff", on: STARTS, bug: PRESS_VELOCITY },
-  { law: "rebase", on: [0, 90], bug: "no kept scene and no 150 ms reflow (m2-drag, M2)" }
+  {
+    law: "follow",
+    on: STARTS,
+    bug: "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the blend " +
+      "trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
+  },
+  {
+    law: "rebase",
+    on: [0, 90],
+    bug: "a rebase draws a between's members again and the start's scene stands in for them, so the blended knob " +
+      "leaves the pointer: a blend keeps no scene (m2-drag, M2)"
+  }
 ]
 
 /** `law` on the hand pressed at each of `starts`: where it reaches them it holds, having checked something. */

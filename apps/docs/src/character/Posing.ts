@@ -12,8 +12,12 @@
  * Each state is expected where the pressed point sits in it as the board draws it, till the drag has drawn it. Where a
  * drop lands is saved as the pose `yours` too (`Drag.onDrop`), one more op on its patch: data in the state, which a
  * tour takes by name, as it takes a mood.
+ *
+ * `drag` is on the new drag; `dragV1` is the same drags on v1, for the v1 board till it moves (M2).
  */
-import * as Drag from "effect-diagram/DragV1"
+import type * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
+import * as DragV1 from "effect-diagram/DragV1"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
@@ -98,7 +102,7 @@ const shapeOf = (s: State): BodyPose => ({ squash: s.body.squash, axis: s.body.a
 const sameShape = /*#__PURE__*/ Schema.toEquivalence(BodyPose)
 
 /** A body pose as a state to drop on: its squash, axis and lean written. */
-const bodyAt = (name: BodyName): Drag.Choice => {
+const bodyAt = (name: BodyName): Diagram.Choice => {
   const b = bodyOf(name)
   return {
     key: `pose:${name}`,
@@ -109,20 +113,20 @@ const bodyAt = (name: BodyName): Drag.Choice => {
   }
 }
 
+/** A state to drop on, and where the pressed point is expected in it till the drag has drawn it. */
+type Expected = readonly [Diagram.Choice, Scene.Point | undefined]
+
 /** The body's poses it isn't in, each a state to drop on. */
-const bodies = (model: State, grab: Drag.Grab): Array<Drag.Spec<State>> =>
+const bodies = (model: State, grab: Drag.Grab): Array<Expected> =>
   Array.map(
     Array.filter(bodyNames, (name) => !sameShape(bodyOf(name), shapeOf(model))),
-    (name) =>
-      Drag.fixed<State>(bodyAt(name), {
-        guess: pressedIn({ ...model, body: { ...model.body, ...bodyOf(name) } }, parts.body, grab)
-      })
+    (name) => [bodyAt(name), pressedIn({ ...model, body: { ...model.body, ...bodyOf(name) } }, parts.body, grab)]
   )
 
 const sameFace = /*#__PURE__*/ Schema.toEquivalence(Face)
 
 /** A mood's face as a state to blend toward: the whole face written. */
-const faceAt = (mood: Mood): Drag.Choice => ({
+const faceAt = (mood: Mood): Diagram.Choice => ({
   key: `face:${mood}`,
   gesture: "custom",
   label: `The ${mood} face`,
@@ -131,10 +135,10 @@ const faceAt = (mood: Mood): Drag.Choice => ({
 })
 
 /** The two faces, each a state to blend toward, but the one it has. */
-const facesFor = (model: State, grab: Drag.Grab): Array<Drag.Spec<State>> =>
+const facesFor = (model: State, grab: Drag.Grab): Array<Expected> =>
   Array.map(
     Array.filter(faces, (mood) => !sameFace(faceOf(mood), model.face)),
-    (mood) => Drag.fixed<State>(faceAt(mood), { guess: pressedIn({ ...model, face: faceOf(mood) }, parts.face, grab) })
+    (mood) => [faceAt(mood), pressedIn({ ...model, face: faceOf(mood) }, parts.face, grab)]
   )
 
 /** The pose a state is in: its face and its body's shape. */
@@ -144,27 +148,47 @@ export const poseOf = (s: State): Saved => ({ face: s.face, body: shapeOf(s) })
 export type Apply = (model: State, patch: Patch.Patch) => Option.Option<State>
 
 /** A drop saved as the pose `yours` too: one more op on its patch, still checked when it lands. */
-const saving = (apply: Apply) =>
-  Drag.onDrop<State>((choice, model) =>
-    Option.match(apply(model, choice.patch), {
-      onNone: () => choice,
-      onSome: (after) => ({
-        ...choice,
-        label: `${choice.label}, saved as the pose "${YOURS}"`,
-        patch: [...choice.patch, { op: "add", path: `/poses/${YOURS}`, value: Patch.toJson(poseOf(after)) }]
-      })
+const saved = (apply: Apply) => (choice: Diagram.Choice, model: State): Diagram.Choice =>
+  Option.match(apply(model, choice.patch), {
+    onNone: () => choice,
+    onSome: (after) => ({
+      ...choice,
+      label: `${choice.label}, saved as the pose "${YOURS}"`,
+      patch: [...choice.patch, { op: "add", path: `/poses/${YOURS}`, value: Patch.toJson(poseOf(after)) }]
     })
-  )
+  })
+
+const fixed = ([choice, guess]: Expected) => Drag.fixed<State, Diagram.Choice>(choice, { guess })
 
 /**
  * The character's own drags, given how a drop's state is found: its body into the nearest of its poses, or back
- * where it was; its face between where it is, a frown and a smile; each drop saved as the pose `yours`.
+ * where it was; its face between where it is, a frown and a smile, joined by the character's join; each drop saved as
+ * the pose `yours`.
  */
-export const drag = (apply: Apply): Drag.Override<State> => (generated, model, part, press) =>
+export const drag = (apply: Apply): Diagram.Override<State> => (generated, model, part, press) =>
   part.collection !== "layers"
     ? generated.all
     : part.id === "body"
-    ? saving(apply)(Drag.closest([generated.stay, ...bodies(model, press.grab)]))
+    ? Drag.onDrop(Drag.closest([generated.stay, ...Array.map(bodies(model, press.grab), fixed)]), saved(apply))
     : part.id === "face"
-    ? saving(apply)(Drag.between([generated.stay, ...facesFor(model, press.grab)]))
+    ? Drag.onDrop(
+      Drag.between([generated.stay, ...Array.map(facesFor(model, press.grab), fixed)], { join: generated.join }),
+      saved(apply)
+    )
+    : generated.all
+
+const fixedV1 = ([choice, guess]: Expected) => DragV1.fixed<State>(choice, { guess })
+
+/** `drag` on v1, for the v1 board till it moves (M2): v1's `between` blends by the target's join itself. */
+export const dragV1 = (apply: Apply): DragV1.Override<State> => (generated, model, part, press) =>
+  part.collection !== "layers"
+    ? generated.all
+    : part.id === "body"
+    ? DragV1.onDrop<State>(saved(apply))(
+      DragV1.closest([generated.stay, ...Array.map(bodies(model, press.grab), fixedV1)])
+    )
+    : part.id === "face"
+    ? DragV1.onDrop<State>(saved(apply))(
+      DragV1.between([generated.stay, ...Array.map(facesFor(model, press.grab), fixedV1)])
+    )
     : generated.all

@@ -5,7 +5,6 @@
  * same.
  */
 import * as Diagram from "effect-diagram/Diagram"
-import type * as Drag from "effect-diagram/DragV1"
 import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as Text from "effect-diagram/Text"
@@ -61,7 +60,7 @@ export interface TourPage {
   readonly facts: Character.Facts
   readonly html: string
   /** The live board its drawing is (an example with `drag`): what answers where a part the character carries drops. */
-  readonly board?: { readonly target: Drag.Target<unknown>; readonly model: unknown } | undefined
+  readonly board?: { readonly target: Diagram.DragTarget<unknown>; readonly model: unknown } | undefined
 }
 
 const splice = (html: string, islands: Readonly<Record<string, string>>): string =>
@@ -150,7 +149,7 @@ const page = Effect.fnUntraced(function*(
     drawing
   }
   const html = yield* HtmlServer.renderToHtml(SheetPage(site, input), {}, once)
-  const target = Diagram.dragTargetV1(p.diagram, p.look === undefined ? {} : { look: p.look })
+  const target = Diagram.dragTarget(p.diagram, p.look === undefined ? {} : { look: p.look })
   const board = Array.contains(e.features, "drag") ? { target, model: p.checked } : undefined
   return { facts: Character.sheetFacts(e.id, drawing), html: html.html, board }
 })
@@ -190,7 +189,7 @@ const split = (anchor: string): readonly [string, string] => {
 /**
  * A chapter's page with the places its drops land set on it, as the board island answers the character's ask before
  * the chapter is told (`Site.placeDrops`): the part's box where it lands, gripped where the body grips it, in the
- * state that drops it into the other (`Carry.dropPlace`), on the scene the page's drawing shows.
+ * state that drops it into the other (`Carry.placeDrop`), on the scene the page's drawing shows.
  */
 const placed = (p: TourPage, page: Reading, told: ReadonlyArray<Fact>) =>
   Effect.gen(function*() {
@@ -202,7 +201,7 @@ const placed = (p: TourPage, page: Reading, told: ReadonlyArray<Fact>) =>
       if (board === undefined || drawing === undefined) return yield* Effect.die(`${f.part}: no live board`)
       const [origin, held] = [box(block), box(f.part)]
       const at = { x: Geo.grip(held).x - origin.x, y: Geo.grip(held).y - origin.y }
-      const place = yield* Carry.dropPlace(board.target, board.model, sceneIn(drawing), { part, into, at })
+      const place = yield* Carry.placeDrop(board.target, board.model, sceneIn(drawing), { part, into, at })
       const lands = { ...held, x: held.x + place.x - at.x, y: held.y + place.y - at.y }
       parts = HashMap.set(parts, Geo.dropKey(f.part, f.into ?? ""), { box: lands })
     }

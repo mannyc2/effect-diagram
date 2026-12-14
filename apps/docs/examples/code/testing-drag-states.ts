@@ -1,9 +1,8 @@
-// Walk every state a drag can reach. For each card on the board, the drags the type generates from the drawing
-// (`Drag.generate`) reach a list of states (`Drag.reach`, the keyboard's order), each a patch; every patch is applied
-// through the type's Schema and the result checked, so a state that would break the model fails here, not in a
-// reader's hands.
+// Walk every state a drag can reach. For each card on the board, the drags the type generates from the drawing reach
+// a list of states (`Diagram.moves`: each one that edits the board, in the keyboard's order), each a patch; every
+// patch is applied through the type's Schema and the result checked, so a state that would break the model fails
+// here, not in a reader's hands.
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
 import * as Text from "effect-diagram/Text"
@@ -23,9 +22,7 @@ export const walked = Effect.gen(function*() {
     model.cards,
     (card) =>
       Array.map(
-        Drag.reach(
-          Drag.generate(Diagram.dragTargetV1(Kanban))(model, scene, { collection: "cards", id: card.id ?? "" }).all
-        ),
+        Diagram.moves(Kanban, model, scene, { collection: "cards", id: card.id ?? "" }),
         (choice) => {
           const next = Patch.apply(Kanban)(model, choice.patch)
           const errors = Result.isSuccess(next)

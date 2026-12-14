@@ -148,9 +148,15 @@ export type Active<M, A> =
     readonly _tag: "Blended"
     /** The between's own id: its match id, whatever its weights. */
     readonly id: string
-    /** The heaviest member: what a drop lands on where the between has no join. */
-    readonly heaviest: Member<M, A>
+    /** The heaviest member: what a drop lands on where the between has no join; none while no member weighs. */
+    readonly heaviest: Member<M, A> | undefined
+    /** The members' shares among themselves, summing to 1: what the join mixes and a drop lands by. */
     readonly weights: ReadonlyArray<readonly [Member<M, A>, number]>
+    /**
+     * How much of the blend the members hold, out of 1: the rest is the start's scene, standing in for a member still
+     * to land or still fading in.
+     */
+    readonly held: number
     /** The blend by the between's join, where it has one: drawn, and dropped on. */
     readonly blend: BlendMemory<A> | undefined
   }
@@ -178,12 +184,38 @@ export const emptyShown = <M, A>(): Shown<M, A> => ({
   far: new Set()
 })
 
+/**
+ * A scene as a frame showed it (before a rebase's reflow and the spec's `during`): the parts whose marks were on the
+ * pointer in it, a floating or varied part's, and where the pointer was.
+ */
+export interface OnScreen {
+  readonly scene: Scene.Scene
+  readonly follows: ReadonlyArray<string>
+  readonly at: Point
+}
+
+/**
+ * A render landed under the pointer, fading in over the scene that was on screen as the pointer pays (`glide.ts`),
+ * whose parts on the pointer go on following it: `to` is the render the match draws, and the fade holds while the
+ * match still draws it.
+ */
+export interface Display {
+  readonly from: OnScreen
+  readonly to: Scene.Scene
+  fade: number
+}
+
 export interface Memory<M, A> {
   /** The state the drag goes on from, and the scene it is drawn as: the press's, a switch's, a rebase's. */
   readonly model: M
   readonly scene: Scene.Scene
   readonly part: string
   readonly grab: Grab
+  /**
+   * The pointer's offset from the grabbed point at the drag's press, kept through a switch and a rebase: a floating
+   * part is drawn that far from the pointer, so it never jumps to put the grabbed point (a line's end) under it.
+   */
+  readonly offset: Point
   readonly root: Keyed<M, A>
   readonly leaves: Map<string, Leaf<M, A>>
   readonly list: Array<Leaf<M, A>>
@@ -213,9 +245,11 @@ export interface Memory<M, A> {
   pointer: Point
   /** Where the pointer last moved past the jitter: a sample within `jitter` of it is tremor. */
   anchor: Point
-  /** The last sample's time, ms. */
+  /** The last sample's time, ms, run on by the time the pointer rests with no sample (`glide.ts`'s `restTill`). */
   t: number
   shown: Shown<M, A>
+  /** A landed render still fading in; undefined once it is in. */
+  display: Display | undefined
 }
 
 export const isFinitePoint = (p: Point): boolean => globalThis.Number.isFinite(p.x) && globalThis.Number.isFinite(p.y)

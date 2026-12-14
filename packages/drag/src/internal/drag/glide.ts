@@ -1,9 +1,10 @@
 /**
  * The pointer pays for every change. A move past the jitter pays its travel, a third of the admission at most a
  * sample, so a flick never lands a render whole; a sample within the jitter of where the pointer last moved is hand
- * tremor, which pays by time (the admission over `admitMs`) and never changes the match. A landed target glides from
- * its guess by what is paid, a blend's new state fades in by it, and a target whose adoption would change nothing
- * shown is adopted at once. Plain.
+ * tremor, which pays by time (the admission over `admitMs`) and never changes the match; so does time the pointer
+ * rests through with no sample at all (`restTill`). A landed target glides from its guess by what is paid, a blend's
+ * new state fades in by it, so does a render landed under the pointer over the scene that was on screen, and a target
+ * whose adoption would change nothing shown is adopted at once. Plain.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -43,6 +44,23 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
       g.effBox = glideBox(g.effBox, g.box, d)
     }
   }
+  const display = m.display
+  if (display !== undefined) {
+    display.fade = Math.min(1, display.fade + d / m.feel.admit)
+    if (display.fade >= 1) m.display = undefined
+  }
+}
+
+/**
+ * The pointer rested till `t` (ms, the drag's time) with no sample: paid as tremor pays, by time, and nothing else
+ * moves. What the actor's timer pays while a fade is under way and no sample comes.
+ */
+export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
+  const elapsed = t - m.t
+  if (!(elapsed > 0)) return
+  const { admit, admitMs } = m.feel
+  m.t = t
+  glide(m, m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit))
 }
 
 export const snappedOf = <M, A>(m: Memory<M, A>, s: Shown<M, A>): boolean => {

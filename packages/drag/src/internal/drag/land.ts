@@ -10,8 +10,9 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type { Choice, Spec } from "./dragTypes.ts"
 import { adopt } from "./glide.ts"
-import { activeLeaf, checked } from "./match.ts"
+import { activeLeaf, checked, decide } from "./match.ts"
 import {
+  type Active,
   type BlendMemory,
   boxOf,
   grabIn,
@@ -157,13 +158,27 @@ export const landBlend = <A>(b: BlendMemory<A>, choice: Choice<A>, scene: Scene.
 const keepsModel = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean =>
   leaf.follow !== undefined || m.chains || leaf.blended
 
+/** Whether the match shows a leaf: as the state shown, or as a member of the blend shown. */
+const shows = <M, A>(a: Active<M, A>, leaf: Leaf<M, A>): boolean =>
+  activeLeaf(a) === leaf ||
+  (a._tag === "Blended" && Array.some(a.weights, ([member]) => member._tag === "Leaf" && member.leaf === leaf))
+
+/**
+ * A state refused (its render failed): out. Where the match shows it, the match is made again at once without it,
+ * under tremor's hold so nothing else it shows changes: a drop never lands on a refused state.
+ */
+const refuse = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): void => {
+  leaf.status = { _tag: "Bad" }
+  if (shows(m.shown.active, leaf)) m.shown = decide(m, m.pointer, { commit: true, hold: true })
+}
+
 /**
  * A leaf's render landed (undefined: it failed, so the state is refused): its target is read from the scene. Nothing
  * the match uses moves until the pointer does: a guessed target glides from its guess, an unguessed one enters owing
  * the admission, and a blend's weight fades in. Scenes are kept for the nearest `keep` states only.
  */
 export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene | undefined): void => {
-  if (scene === undefined) return void (leaf.status = { _tag: "Bad" })
+  if (scene === undefined) return refuse(m, leaf)
   const st = leaf.status
   const prevNext = st._tag === "Checked" || st._tag === "Drawn" ? st.next : undefined
   leaf.status = { _tag: "Drawn", scene, next: keepsModel(m, leaf) ? prevNext : undefined }
@@ -307,6 +322,7 @@ export const switched = <M, A>(
     check: m.check,
     keep: m.keep,
     grab: m.grab,
+    offset: m.offset,
     feel: m.feel,
     solver: m.solver,
     kernel: m.kernel,

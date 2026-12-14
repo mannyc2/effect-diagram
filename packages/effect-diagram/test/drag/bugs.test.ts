@@ -22,6 +22,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Fiber from "effect/Fiber"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Stream from "effect/Stream"
@@ -159,11 +160,14 @@ describe("p4's session bugs, held off by the actor", () => {
           yield* s.move({ at: { x: 97, y: 50 }, t: 32, seq: 1, coalesced: [{ at: { x: 140, y: 50 }, t: 24 }] })
           yield* s.awaitSettled
           const p = yield* s.latest
-          return { ...stampOf(p), velocity: p.velocity }
+          // To a millionth of a px a ms, -0 read as 0.
+          const v = (n: number) => Number.round(n, 6) || 0
+          return { ...stampOf(p), velocity: { x: v(p.velocity.x), y: v(p.velocity.y) } }
         }))
-      // At 97 the start's stop is 47 px off and 150's 53: the start shows. The velocity is the two points' slope,
-      // (97 - 140) / 8 px a ms.
-      expect(yield* moved(real)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "", velocity: { x: -5.375, y: 0 } })
+      // At 97 the start's stop is 47 px off and 150's 53: the start shows. The velocity is the slope at the newest of the
+      // parabola through the press and the move's two points, x = 50 + 10.59375 t - 0.28515625 t² (50 at 0 ms, 140 at
+      // 24, 97 at 32): 10.59375 - 0.5703125 × 32 px a ms.
+      expect(yield* moved(real)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "", velocity: { x: -7.65625, y: 0 } })
       // Matched at 140 too, 150 shows from there (10 px off, the start's 90), and at 97 holds: 53 - 47 is under 8.
       const atEvery = mutant({ matched: (s) => [...(s.coalesced ?? []), { at: s.at, t: s.t }] })
       expect(yield* moved(atEvery)).toEqual({
@@ -172,7 +176,7 @@ describe("p4's session bugs, held off by the actor", () => {
         matchId: "value=150",
         choice: 150,
         shown: 150,
-        velocity: { x: -5.375, y: 0 }
+        velocity: { x: -7.65625, y: 0 }
       })
     }))
 

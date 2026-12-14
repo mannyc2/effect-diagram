@@ -7,6 +7,7 @@
  */
 import * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
@@ -14,17 +15,19 @@ import * as Option from "effect/Option"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TxRef from "effect/TxRef"
-import { type Actor, type Channels, type Command, type Landed, run } from "./actor.ts"
+import { type Actor, type Channels, type Command, type Posted, run } from "./actor.ts"
 import type { PointerSample, Preview, Rebased, Session, StartOptions, Target } from "./dragTypes.ts"
 import { defaultKernel, type Kernel, type Status } from "./kernel.ts"
 import { type Check, feelOf, grabIn, grabOf } from "./memory.ts"
 import { nodeOf, resolve } from "./nodes.ts"
 import { press } from "./press.ts"
 import { Feel, levenbergMarquardt, VarySolver } from "./services.ts"
-import { keyboardOf, previewOf, toScene, towards } from "./view.ts"
+import { type Sample, track } from "./velocity.ts"
+import { framedOf, keyboardOf, previewOf, toScene, towards } from "./view.ts"
 
 /** A drag engine: what `Drag.start` is, over some kernel. */
 export type Engine = <S, A, R, E>(
@@ -32,9 +35,16 @@ export type Engine = <S, A, R, E>(
   options: StartOptions<S, A>
 ) => Effect.Effect<Session<S, A>, never, Scope.Scope | R>
 
-/** The check a state passes before it is shown: the target's own `apply`. */
-export const checkOf = <S, A, R, E>(target: Target<S, A, R, E>): Check<S, A> => (state, action) =>
-  Option.match(target.apply(state, action), { onNone: () => undefined, onSome: (next) => ({ next }) })
+/**
+ * The check a state passes before it is shown: the target's own `apply`. An `apply` that throws refuses the state,
+ * its defect kept in `thrown` for the actor to log: a page's defect is never swallowed.
+ */
+export const checkOf =
+  <S, A, R, E>(target: Target<S, A, R, E>, thrown: Array<unknown>): Check<S, A> => (state, action) => {
+    const applied = Result.try(() => target.apply(state, action))
+    if (Result.isFailure(applied)) return void thrown.push(applied.failure)
+    return Option.match(applied.success, { onNone: () => undefined, onSome: (next) => ({ next }) })
+  }
 
 const ZERO: Scene.Point = { x: 0, y: 0 }
 
@@ -49,6 +59,7 @@ export const makeEngine =
       const at = toScene(camera, options.pointer.at)
       const grab = grabOf(scene, part, at, target.hasEnds?.(part) ?? false)
       const spec = options.spec ?? target.specAt(state, scene, part, at)
+      const thrown: Array<unknown> = []
       const memory = press({
         model: state,
         scene,
@@ -56,7 +67,7 @@ export const makeEngine =
         at,
         t: options.pointer.t,
         root: resolve(nodeOf(spec), target),
-        check: checkOf(target),
+        check: checkOf(target, thrown),
         keep: options.keep ?? 8,
         grab,
         feel,
@@ -66,11 +77,17 @@ export const makeEngine =
         heldAfter: target.heldAfter,
         decide: false
       })
-      const first = previewOf(memory, { pointerSeq: options.pointer.seq, epoch: 0, velocity: ZERO, settled: false })
+      const framed = framedOf(memory)
+      // The press is a sample the pointer passed: the velocity's first, its coalesced points before it.
+      const ring: Array<Sample> = []
+      for (const c of options.pointer.coalesced ?? []) track(ring, c)
+      track(ring, options.pointer)
+      const stamp = { pointerSeq: options.pointer.seq, epoch: 0, velocity: ZERO, settled: false }
+      const first = previewOf(memory, stamp, framed.scene)
       const ch: Channels<S, A> = {
         moves: yield* Queue.sliding<PointerSample>(1),
         commands: yield* Queue.bounded<Command<S, A>>(64),
-        mailbox: yield* Queue.unbounded<Landed<S, A>>(),
+        mailbox: yield* Queue.unbounded<Posted<S, A>>(),
         bell: yield* Queue.sliding<void>(1),
         previews: yield* PubSub.sliding<Preview<A>>({ capacity: 1, replay: 1 }),
         latest: yield* Ref.make(first),
@@ -79,7 +96,8 @@ export const makeEngine =
         spec: yield* Ref.make(spec),
         status: yield* TxRef.make<Status>("busy"),
         renders: yield* FiberSet.make<void>(),
-        scope: yield* Effect.scope
+        scope: yield* Effect.scope,
+        died: yield* Ref.make(Option.none<unknown>())
       }
       const actor: Actor<S, A, R, E> = {
         target,
@@ -94,7 +112,10 @@ export const makeEngine =
         origin: { state, scene },
         pointerSeq: options.pointer.seq,
         lastSeq: options.pointer.seq,
-        ring: [],
+        sampleT: memory.t,
+        sampleClock: yield* Clock.currentTimeMillis,
+        ring,
+        thrown,
         velocity: ZERO,
         running: undefined,
         nextId: 0,
@@ -102,6 +123,11 @@ export const makeEngine =
         landedAt: Number.NEGATIVE_INFINITY,
         status: "busy",
         latest: first,
+        framed: framed.scene,
+        onScreen: { scene: framed.scene, follows: framed.follows, at: memory.pointer },
+        kept: undefined,
+        reflow: undefined,
+        ticker: undefined,
         current: undefined,
         done: false
       }
@@ -117,7 +143,10 @@ const session = <S, A>(ch: Channels<S, A>): Session<S, A> => {
   const ask = <X>(make: (reply: Deferred.Deferred<X>) => Command<S, A>, ended: Effect.Effect<X>): Effect.Effect<X> =>
     Effect.gen(function*() {
       const reply = yield* Deferred.make<X>()
-      if (!(yield* Queue.offer(ch.commands, make(reply)))) return yield* ended
+      if (!(yield* Queue.offer(ch.commands, make(reply)))) {
+        // An ended drag answers as it ended: with the defect that ended it, if one did.
+        return yield* Effect.flatMap(Ref.get(ch.died), Option.match({ onNone: () => ended, onSome: Effect.die }))
+      }
       yield* ring
       return yield* Deferred.await(reply)
     })

@@ -188,6 +188,22 @@ _In progress, led from gpu since 2026-12-14._
     broken).
   - `v2/m2-stage`: `Stage`, `ToolState`, the browser services in `Layers.browser`, `effect-diagram/A11y`, and G3's
     Stage half. It fixed two scene bugs: `withId` now names a part, and a backdrop's own size counts.
+  - `v2/m2-feel` phase 2: the feel laws on the real engine, on a 1-D slider and on a flowchart's drags, each law shown
+    rejecting the engine's planted kernel mutants. The laws the engine fails are `it.fails`, each naming its fix.
+  - G3's feel half: 14 of the 18 laws assert on the kanban; the four continuous laws report that they checked nothing.
+  - `v2/m2-board-drags`: the board's drags on the new Drag. `Options.target` replaces `Options.drag`, previews reach
+    `State.interaction`, and a drop is one commit, one event and one undo step. A drag held through another fiber's
+    change is rebased by `Conflict.decide`, which reads positions as ids (spec 04 §3.2).
+  - `v2/m2-drag`'s follow-up:
+    - the rebase display (law 14) and the fade of a landed render (law 2);
+    - the press as the velocity's first sample;
+    - an unguessed start known at the press;
+    - a floating part's grab offset;
+    - `between` with one live member;
+    - a free part's nudge;
+    - a page's defects never swallowed.
+
+    The flowchart and G3 feel lists are empty. Two slider laws on the blended knob are still `it.fails`.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -195,6 +211,9 @@ _In progress, led from gpu since 2026-12-14._
   - A render that lands while the pointer rests fades in by time (law 2, `still`: no jumps), as spec 04 says. Spec 04
     is not loosened.
   - Until the engine follow-up lands, the feel suite marks the laws it fails `it.fails`, each naming its fix.
+  - A tremor sample never makes the first match: while the pointer stays within the tremor radius of the press, the
+    match stays the start's, even over a `between`. So a press held still changes nothing (law 2, `still`).
+  - A landing whose marks all move under 0.5 screen px from what is on screen is shown at once, unfaded.
 
 - **Drag:**
   - Code:
@@ -291,8 +310,14 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
   - drag no longer depends on motion;
   - `Motion.gen` and `yield*`.
 - **Phase 3:** Story's `film` verb; the inheritance law.
-- **Phase 4:** real COBYLA; hull drop zones; natural-neighbour weights for `between`, which uses Delaunay weights
-  today. M2 built the quadratic velocity fit and the chain stack's pops.
+- **Phase 4:**
+  - real COBYLA;
+  - hull drop zones;
+  - natural-neighbour weights for `between`, which uses Delaunay weights today;
+  - judge by hand a blend under steady movement, which trails the pointer until it rests (each landing restarts the
+    fade from the scene on screen; the laws allow it).
+
+  M2 built the quadratic velocity fit and the chain stack's pops.
 - **Curation:** a script diffs each sheet's export list against the built API.
 
 ### M7: ship (goals 3 and 4)

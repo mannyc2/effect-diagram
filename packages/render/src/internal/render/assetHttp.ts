@@ -5,8 +5,9 @@
  * 1. the caller's `allow` on the address, and again on every redirect, which is followed here, by hand, never by the
  *    client (fetch is asked for `redirect: "manual"`), at most `maxRedirects` times;
  * 2. the host: an address written as an IP is refused when it is loopback, link-local, private (RFC 1918), unique-local,
- *    shared, multicast or reserved, as is `localhost`; with `resolveHost`, every address a name resolves to is checked
- *    the same way;
+ *    shared, multicast or reserved, in any form a socket reads (octal and hex IPv4, IPv4 carried in IPv6), as is
+ *    `localhost`; with `resolveHost`, every address a name resolves to is checked the same way; and the addresses
+ *    checked are handed to the client (`PinnedHost`), for it to connect to;
  * 3. the bytes' own signature, never `Content-Type`: PNG, JPEG, GIF or WebP, and SVG or XML (anything that opens with
  *    `<`) refused whatever the label says;
  * 4. size, counted as the body streams in and cut past `maxBytes` (`Content-Length` is never trusted, only used to
@@ -18,11 +19,14 @@
  * What reads is kept (`RequestResolver.asCache`, `cacheCapacity` addresses), so the frames of a video fetch a picture
  * once and lookups asked at once are one fetch; what fails is tried again next time.
  *
- * The library resolves no names itself (it reads no platform): a host that wants every address a name resolves to
- * checked passes `resolveHost` (the command's host through its own resolver), and a host that also wants the
- * connection pinned to the address it checked gives a client that connects to it.
+ * The library resolves no names and opens no connections itself (it reads no platform): a host that wants every
+ * address a name resolves to checked passes `resolveHost` (the command's host through its own resolver), and a host
+ * that wants the connection pinned to the addresses checked, so a name that answers otherwise when looked up again
+ * (DNS rebinding) is never reached, gives a client that connects only to the addresses `PinnedHost` hands it. A
+ * client that resolves the name again itself, as fetch does, is checked but not pinned.
  */
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -37,7 +41,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
-import { isLocalName, isPublicIp, readIp } from "./assetAddress.ts"
+import { canonicalIp, isLocalName, isPublicIp, readIp } from "./assetAddress.ts"
 import type { AssetError } from "./assets.ts"
 import { Assets, make, mimeOf, refuse, sizeOf } from "./assets.ts"
 
@@ -75,9 +79,36 @@ export interface HttpAssetsOptions {
   readonly retry?: Schedule.Schedule<unknown, unknown> | undefined
   /** How many addresses' pictures are kept (`128`). */
   readonly cacheCapacity?: number | undefined
-  /** The addresses a name resolves to, each checked as an address written as an IP is (none: names are not resolved). */
+  /**
+   * The addresses a name resolves to, each checked as an address written as an IP is, and handed to the client in
+   * `PinnedHost` (none: names are not resolved here, and the client resolves them).
+   */
   readonly resolveHost?: ((hostname: string) => Effect.Effect<ReadonlyArray<string>, AssetError>) | undefined
 }
+
+/**
+ * A host a request of `layerHttp` goes to, and the addresses checked for it, each in its one canonical form: IPv4 in
+ * dotted decimal, IPv6 as its eight groups in hex.
+ * @stability unstable
+ */
+export interface Pinned {
+  /** The host as the address names it: a name, or an IP as the URL writes it. */
+  readonly hostname: string
+  /** The addresses checked: the IP itself, or every address `resolveHost` gave the name. */
+  readonly addresses: ReadonlyArray<string>
+}
+
+/**
+ * The addresses `layerHttp` checked for the host of the request a client runs, in the context it runs the request in
+ * (`Context.getOption(fiber.context, PinnedHost)` in an `HttpClient.make` runner). The library resolves no names and
+ * opens no connections, so pinning is the client's: one that connects only to these addresses (the host kept for TLS
+ * and `Host`) never reaches an address a name answers with when it is looked up again (DNS rebinding). A name is
+ * handed over only when `resolveHost` resolved it.
+ * @stability unstable
+ */
+export class PinnedHost
+  extends /*#__PURE__*/ Context.Service<PinnedHost, Pinned>()("effect-diagram/Assets/PinnedHost")
+{}
 
 const MIB = 1024 * 1024
 /** The most redirects any options may ask to follow. */
@@ -162,8 +193,11 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
         (given): globalThis.RequestInit => ({ ...Option.getOrUndefined(given), redirect: "manual" })
       )
 
-      /** Whether `url` may be fetched: allowed, on the web, without credentials, and on a public address. */
-      const vet = (href: string, url: URL) =>
+      /**
+       * Whether `url` may be fetched (allowed, on the web, without credentials, and on a public address), and the
+       * addresses checked for its host: none for a name when no `resolveHost` resolves it.
+       */
+      const vet = (href: string, url: URL): Effect.Effect<Option.Option<Pinned>, AssetError> =>
         Effect.gen(function*() {
           if (url.protocol !== "http:" && url.protocol !== "https:") {
             return yield* refuse(href, `${url.protocol} is not fetched: only http and https are`)
@@ -174,23 +208,31 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
           const literal = readIp(url.hostname)
           if (Option.isSome(literal)) {
             if (!isPublicIp(literal.value)) return yield* refuse(href, `${url.hostname} is not a public address`)
-            return
+            return Option.some({ hostname: url.hostname, addresses: [canonicalIp(literal.value)] })
           }
-          if (options.resolveHost === undefined) return
+          if (options.resolveHost === undefined) return Option.none()
           const addresses = yield* options.resolveHost(url.hostname)
           if (addresses.length === 0) return yield* refuse(href, `${url.hostname} resolves to no address`)
-          const inner = Array.findFirst(addresses, (a) => !Option.exists(readIp(a), isPublicIp))
+          const read = Array.map(addresses, (a) => [a, readIp(a)] as const)
+          const inner = Array.findFirst(read, ([, ip]) => !Option.exists(ip, isPublicIp))
           if (Option.isSome(inner)) {
-            return yield* refuse(href, `${url.hostname} resolves to ${inner.value}, which is not a public address`)
+            return yield* refuse(href, `${url.hostname} resolves to ${inner.value[0]}, which is not a public address`)
           }
+          return Option.some({
+            hostname: url.hostname,
+            addresses: Array.map(Array.getSomes(Array.map(read, ([, ip]) => ip)), canonicalIp)
+          })
         })
 
-      const get = (href: string, url: URL) =>
-        client.execute(HttpClientRequest.get(url, { headers: { accept: "image/png,image/jpeg,image/gif,image/webp" } }))
-          .pipe(
-            Effect.provideServiceEffect(FetchHttpClient.RequestInit, manual),
-            Effect.mapError((e) => refuse(href, `it did not load: ${e.message}`))
-          )
+      /** The response to a GET of `url`, the addresses checked for its host handed to the client. */
+      const get = (href: string, url: URL, pinned: Option.Option<Pinned>) => {
+        const request = HttpClientRequest.get(url, { headers: { accept: "image/png,image/jpeg,image/gif,image/webp" } })
+        const sent = client.execute(request).pipe(
+          Effect.provideServiceEffect(FetchHttpClient.RequestInit, manual),
+          Effect.mapError((e) => refuse(href, `it did not load: ${e.message}`))
+        )
+        return Option.match(pinned, { onNone: () => sent, onSome: (p) => Effect.provideService(sent, PinnedHost, p) })
+      }
 
       const load = (href: string): Effect.Effect<Uint8Array, AssetError> =>
         Effect.gen(function*() {
@@ -199,8 +241,7 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
           )
           let [url, hops] = [first, 0]
           while (true) {
-            yield* vet(href, url)
-            const response = yield* get(href, url)
+            const response = yield* get(href, url, yield* vet(href, url))
             if (REDIRECTS.has(response.status)) {
               if (hops >= maxRedirects) return yield* refuse(href, `it redirects more than ${maxRedirects} times`)
               const location = Headers.get(response.headers, "location")

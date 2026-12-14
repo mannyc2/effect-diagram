@@ -51,17 +51,25 @@ export interface HttpAssetsOptions {
   readonly retry?: Schedule.Schedule<unknown, unknown> | undefined
   /** Cross-frame cache capacity (default 128 entries). */
   readonly cacheCapacity?: number | undefined
+  /** The host's resolver: every address a name resolves to is checked, and handed to the client (none: not resolved). */
+  readonly resolveHost?: ((hostname: string) => Effect.Effect<ReadonlyArray<string>, AssetError>) | undefined
 }
 
 export const layerHttp: (
   options: HttpAssetsOptions
 ) => Layer.Layer<Assets.Assets, never, HttpClient.HttpClient>
+
+/** The host a request goes to and the addresses checked for it, in the context the client runs the request in. */
+export class PinnedHost extends Context.Service<PinnedHost, {
+  readonly hostname: string
+  readonly addresses: ReadonlyArray<string>
+}>()("effect-diagram/Assets/PinnedHost") {}
 ```
 
 **Mandatory 6-Part Security Contract (P0-11):**
 
 1. **Manual redirect verification:** Disable auto-redirects and re-run `options.allow(nextUrl)` on every 3xx hop (preventing `cdn.ok -> 302 -> http://169.254.169.254/`).
-2. **DNS resolution & IP pinning:** Resolve hostname explicitly, reject loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`), RFC 1918 private (`10/8`, `172.16/12`, `192.168/16`), and unique-local (`fc00::/7`) ranges, and connect to the **pinned resolved IP** (defeating DNS rebinding).
+2. **Addresses checked, and handed over for pinning:** The library resolves no names and opens no connections (it reads no platform). It rejects `localhost` and every address written as an IP, in any form a socket reads (octal, hex and short IPv4; IPv4 carried in IPv6 as mapped, translated, compatible, NAT64 or 6to4), that is loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`), RFC 1918 private (`10/8`, `172.16/12`, `192.168/16`), unique-local (`fc00::/7`), shared, multicast, reserved, documentation, local-use NAT64 (`64:ff9b:1::/48`) or Teredo (`2001::/32`). With `resolveHost` (the host's resolver), every address a name resolves to is checked the same way. The addresses checked, each in one canonical form, are handed to the client in the request's context (`Assets.PinnedHost`); a client that connects only to them (the name kept for TLS and `Host`) pins the connection to what was checked, defeating DNS rebinding. Pinning is the host's client's: one that resolves the name again, as fetch does, is checked but not pinned.
 3. **Magic-byte allowlist (never trust `Content-Type`):** Accept strictly PNG (`89 50 4E 47 0D 0A 1A 0A`), JPEG (`FF D8 FF`), GIF (`GIF87a` or `GIF89a`, the whole six bytes), or WebP (`52 49 46 46 ?? ?? ?? ?? 57 45 42 50`), and explicitly reject SVG payloads (`<svg`, `<?xml`) regardless of declared MIME type.
 4. **Streaming `maxBytes` cap:** Abort while streaming once accumulated bytes exceed `maxBytes` (never buffer unbounded bodies or trust `Content-Length`).
 5. **Pre-decode pixel cap (`maxPixels`):** Parse PNG IHDR (its first chunk) / JPEG SOF (every frame header to EOI, the largest, with TEM, SOI and RST0–7 stepped over as markers with no length) / GIF logical screen / WebP dimensions (read only where the chunk holds them whole) before handing bytes to any image decoder, rejecting decoder bombs (e.g., 30,000 × 30,000 PNGs). A header that does not read whole is no size, and refused.

@@ -5,7 +5,9 @@
  * discarded. One render runs at a time, nearest the pointer first; a newer, more urgent one interrupts it only where
  * the cost model allows (never with under a frame left or past half done, and never while no render has landed in
  * 100 ms). Previews go out on a sliding PubSub stamped with the sample they answer, the epoch and the match's id; the
- * status `awaitSettled` waits on is written only when it changes.
+ * status `awaitSettled` waits on is written only when it changes. After a rebase the scene on screen stays till the
+ * new epoch's own comes in, and then what the edit moved eases there (`reflow.ts`): a timer posts the actor a tick a
+ * frame meanwhile, and the drag is busy till the reflow is done.
  */
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -30,8 +32,9 @@ import { activeLeaf } from "./match.ts"
 import { mainMark, type Memory } from "./memory.ts"
 import type { Keys } from "./nodes.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
+import { movesOutside, progressOf, type Reflow, reflowed, TICK_MS } from "./reflow.ts"
 import { type Sample, track, velocityOf } from "./velocity.ts"
-import { choiceOf, type Keyboard, keyboardOf, previewOf, toScene } from "./view.ts"
+import { choiceOf, framedOf, type Keyboard, keyboardOf, previewOf, toScene } from "./view.ts"
 
 type Point = Scene.Point
 
@@ -50,6 +53,7 @@ export type Command<S, A> =
 
 /** A render's result, posted by its fiber: the job, the epoch it started in, and how it went. */
 export interface Landed<S, A> {
+  readonly _tag: "Landed"
   readonly id: number
   readonly epoch: number
   readonly job: Job<S, A>
@@ -57,11 +61,19 @@ export interface Landed<S, A> {
   readonly exit: Exit.Exit<Scene.Scene, unknown>
 }
 
+/** A frame of a reflow, posted by its timer. */
+export interface Tick {
+  readonly _tag: "Tick"
+}
+
+/** What the actor's fibers post it. */
+export type Posted<S, A> = Landed<S, A> | Tick
+
 /** Everything the actor and its session share: queues in, previews and status out. */
 export interface Channels<S, A> {
   readonly moves: Queue.Queue<PointerSample>
   readonly commands: Queue.Queue<Command<S, A>>
-  readonly mailbox: Queue.Queue<Landed<S, A>>
+  readonly mailbox: Queue.Queue<Posted<S, A>>
   /** Rung after every offer to the queues above: the actor sleeps on it when they are empty. */
   readonly bell: Queue.Queue<void>
   readonly previews: PubSub.PubSub<Preview<A>>
@@ -108,6 +120,12 @@ export interface Actor<S, A, R, E> {
   landedAt: number
   status: Status
   latest: Preview<A>
+  /** The scene on screen, before the spec's `during`: what a rebase keeps showing and a reflow starts from. */
+  framed: Scene.Scene
+  /** After a rebase, the scene kept on screen till the new epoch's own comes in. */
+  kept: Scene.Scene | undefined
+  /** The reflow under way, and the timer that ticks it. */
+  reflow: (Reflow & { readonly ticker: Fiber.Fiber<void> }) | undefined
   /** The command being answered, if any: an ended drag answers it in its stead. */
   current: Command<S, A> | undefined
   done: boolean
@@ -126,12 +144,18 @@ const emit = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, preview:
     yield* PubSub.publish(ch.previews, preview)
   })
 
+/** The frame the memory shows, the scene a rebase keeps standing in for one still to land, a reflow's where it runs. */
 const show = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, settled: boolean) =>
-  emit(
-    actor,
-    ch,
-    previewOf(actor.memory, { pointerSeq: actor.pointerSeq, epoch: actor.epoch, velocity: actor.velocity, settled })
-  )
+  Effect.gen(function*() {
+    const framed = framedOf(actor.memory, actor.kept)
+    const r = actor.reflow
+    const scene = r === undefined
+      ? framed.scene
+      : reflowed(r.from, framed.scene, framed.part, progressOf(r, yield* Clock.currentTimeMillis))
+    actor.framed = scene
+    const stamp = { pointerSeq: actor.pointerSeq, epoch: actor.epoch, velocity: actor.velocity, settled }
+    yield* emit(actor, ch, previewOf(actor.memory, stamp, scene))
+  })
 
 /** Whether a job still answers the match: the shown leaf's, the newest numbers a vary or a blend wants. */
 const wanted = <S, A>(m: Memory<S, A>, job: Job<S, A>): boolean => {
@@ -194,7 +218,10 @@ const launch = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, job: J
     const from = actor.kernel.drawFrom(actor.pressScene, actor.memory.scene)
     const startedAt = yield* Clock.currentTimeMillis
     const post = (exit: Exit.Exit<Scene.Scene, E>) =>
-      Effect.andThen(Queue.offer(ch.mailbox, { id, epoch, job, startedAt, exit }), Queue.offer(ch.bell, undefined))
+      Effect.andThen(
+        Queue.offer(ch.mailbox, { _tag: "Landed", id, epoch, job, startedAt, exit }),
+        Queue.offer(ch.bell, undefined)
+      )
     const render = Effect.asVoid(Effect.flatMap(Effect.exit(actor.target.render(state, from)), post))
     const fiber = yield* FiberSet.run(ch.renders, render)
     actor.running = { id, job, startedAt, fiber }
@@ -225,13 +252,54 @@ const writeStatus = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, s
     return TxRef.set(ch.status, status)
   })
 
+/** A reflow's timer: a tick posted to the actor every `TICK_MS` of the `Clock`, till the actor stops it. */
+const ticker = <S, A>(ch: Channels<S, A>): Effect.Effect<void> =>
+  Effect.forever(
+    Effect.andThen(
+      Effect.sleep(TICK_MS),
+      Effect.andThen(Queue.offer(ch.mailbox, { _tag: "Tick" }), Queue.offer(ch.bell, undefined))
+    )
+  )
+
+const stopReflow = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  Effect.suspend(() => {
+    const r = actor.reflow
+    actor.reflow = undefined
+    return r === undefined ? Effect.void : Effect.asVoid(Effect.forkIn(Fiber.interrupt(r.ticker), ch.scope))
+  })
+
+/**
+ * After a rebase, once the new epoch's own scene comes in (a render of what is shown landed, or the start shown): the
+ * kept scene let go, and where the edit moved a mark the drag does not hold, a reflow from the scene on screen begun.
+ */
+const reflowIn = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  Effect.gen(function*() {
+    if (actor.kept === undefined) return
+    const framed = framedOf(actor.memory, actor.kept)
+    if (framed.standIn) return
+    actor.kept = undefined
+    if (!movesOutside(actor.framed, framed.scene, framed.part)) return
+    const startedAt = yield* Clock.currentTimeMillis
+    actor.reflow = { from: actor.framed, startedAt, ticker: yield* FiberSet.run(ch.renders, ticker(ch)) }
+  })
+
 /** The end of a turn: a render started where none runs, the preview where asked (or settledness changed), the status. */
 const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publish: boolean) =>
   Effect.gen(function*() {
     yield* schedule(actor, ch)
-    const status: Status = actor.running === undefined ? "settled" : "busy"
+    yield* reflowIn(actor, ch)
+    const status: Status = actor.running === undefined && actor.reflow === undefined ? "settled" : "busy"
     if (publish || actor.latest.settled !== (status === "settled")) yield* show(actor, ch, status === "settled")
     yield* writeStatus(actor, ch, status)
+  })
+
+/** A frame of the reflow: drawn further along, or where it goes once its time is up. */
+const ticked = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  Effect.gen(function*() {
+    const r = actor.reflow
+    if (r === undefined) return
+    if (progressOf(r, yield* Clock.currentTimeMillis) >= 1) yield* stopReflow(actor, ch)
+    yield* settle(actor, ch, true)
   })
 
 /** The render running belongs to an epoch that is over: interrupted, its result discarded when it posts. */
@@ -324,6 +392,9 @@ const rebase = <S, A, R, E>(
       if (decision._tag === "Regenerate") actor.stack = []
       actor.origin = { state: cmd.state, scene: cmd.scene }
       actor.epoch++
+      // The scene on screen stays till the new epoch's own comes in; a reflow under way stops where it is.
+      actor.kept = actor.framed
+      yield* stopReflow(actor, ch)
       yield* abandon(actor, ch)
       yield* settle(actor, ch, true)
     }
@@ -422,9 +493,9 @@ export const run = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): E
         yield* command(actor, ch, cmd.value)
         continue
       }
-      const result = yield* Queue.poll(ch.mailbox)
-      if (Option.isSome(result)) {
-        yield* landed(actor, ch, result.value)
+      const posted = yield* Queue.poll(ch.mailbox)
+      if (Option.isSome(posted)) {
+        yield* posted.value._tag === "Tick" ? ticked(actor, ch) : landed(actor, ch, posted.value)
         continue
       }
       const move = yield* Queue.poll(ch.moves)

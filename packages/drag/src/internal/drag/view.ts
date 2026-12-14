@@ -114,8 +114,19 @@ export const matchIdOf = <M, A>(m: Memory<M, A>): string => {
   return Array.join(own === undefined ? m.beforeKeys : [...m.beforeKeys, own], ">")
 }
 
-/** The scene the match shows and the part held in it: the start's until a render lands. */
-const sceneOf = <M, A>(m: Memory<M, A>): { readonly scene: Scene.Scene; readonly part: string } => {
+/**
+ * The scene a frame shows before the spec's `during`, the part held in it, and whether it stands in for a render
+ * still to land (the start's scene, or the scene a rebase keeps on screen: `kept`).
+ */
+export interface Framed {
+  readonly scene: Scene.Scene
+  readonly part: string
+  readonly standIn: boolean
+}
+
+/** The scene the match shows and the part held in it: the start's (or `kept`) until a render lands. */
+const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Framed => {
+  const standIn: Framed = { scene: kept ?? m.scene, part: m.part, standIn: true }
   const a = m.shown.active
   switch (a._tag) {
     case "Blended": {
@@ -131,21 +142,32 @@ const sceneOf = <M, A>(m: Memory<M, A>): { readonly scene: Scene.Scene; readonly
         : first._tag === "Leaf"
         ? first.leaf.part
         : partAfter(m, m.part, first.vary.choice)
-      return scene === undefined ? { scene: m.scene, part: m.part } : { scene, part }
+      return scene === undefined ? standIn : { scene, part, standIn: false }
     }
     case "Leaf": {
       const sc = leafScene(a.leaf)
-      return sc === undefined ? { scene: m.scene, part: m.part } : { scene: sc, part: a.leaf.part }
+      return sc === undefined ? standIn : { scene: sc, part: a.leaf.part, standIn: false }
     }
     case "Vary":
       return a.vary.scene === undefined
-        ? { scene: m.scene, part: m.part }
-        : { scene: a.vary.scene, part: partAfter(m, m.part, a.vary.choice) }
+        ? standIn
+        : { scene: a.vary.scene, part: partAfter(m, m.part, a.vary.choice), standIn: false }
     case "Empty":
-      return { scene: m.scene, part: m.part }
+      return { scene: m.scene, part: m.part, standIn: false }
     default:
       return a satisfies never
   }
+}
+
+/** The scene the match shows with a floating or varied part on the pointer, before the spec's `during`. */
+export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
+  const s = m.shown
+  const drawn = sceneOf(m, kept)
+  if (!(s.floating || s.active._tag === "Vary")) return drawn
+  const g = grabIn(drawn.scene, drawn.part, m.grab)
+  return g === undefined || snappedOf(m, s)
+    ? drawn
+    : { ...drawn, scene: shift(drawn.scene, drawn.part, { x: m.pointer.x - g.x, y: m.pointer.y - g.y }) }
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */
@@ -156,17 +178,16 @@ export interface Stamp {
   readonly settled: boolean
 }
 
-/** The frame the memory shows, stamped: the actions bare, the spec's `during` drawn over its scene last. */
-export const previewOf = <M, A>(m: Memory<M, A>, stamp: Stamp): Preview<A> => {
+/**
+ * The frame the memory shows, stamped: the actions bare, the spec's `during` drawn over its scene last. The scene is
+ * the match's own (`framedOf`) unless the actor gives the one it shows instead (a rebase's, kept or reflowing).
+ */
+export const previewOf = <M, A>(
+  m: Memory<M, A>,
+  stamp: Stamp,
+  scene: Scene.Scene = framedOf(m).scene
+): Preview<A> => {
   const s = m.shown
-  const drawn = sceneOf(m)
-  let scene = drawn.scene
-  if (s.floating || s.active._tag === "Vary") {
-    const g = grabIn(scene, drawn.part, m.grab)
-    if (g !== undefined && !snappedOf(m, s)) {
-      scene = shift(scene, drawn.part, { x: m.pointer.x - g.x, y: m.pointer.y - g.y })
-    }
-  }
   const choice = choiceOf(m)
   const shown = fromStart(m, landsOn(s.active))
   const p: Preview<A> = {

@@ -17,14 +17,14 @@ import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TxRef from "effect/TxRef"
-import { type Actor, type Channels, type Command, type Landed, run } from "./actor.ts"
+import { type Actor, type Channels, type Command, type Posted, run } from "./actor.ts"
 import type { PointerSample, Preview, Rebased, Session, StartOptions, Target } from "./dragTypes.ts"
 import { defaultKernel, type Kernel, type Status } from "./kernel.ts"
 import { type Check, feelOf, grabIn, grabOf } from "./memory.ts"
 import { nodeOf, resolve } from "./nodes.ts"
 import { press } from "./press.ts"
 import { Feel, levenbergMarquardt, VarySolver } from "./services.ts"
-import { keyboardOf, previewOf, toScene, towards } from "./view.ts"
+import { framedOf, keyboardOf, previewOf, toScene, towards } from "./view.ts"
 
 /** A drag engine: what `Drag.start` is, over some kernel. */
 export type Engine = <S, A, R, E>(
@@ -66,11 +66,13 @@ export const makeEngine =
         heldAfter: target.heldAfter,
         decide: false
       })
-      const first = previewOf(memory, { pointerSeq: options.pointer.seq, epoch: 0, velocity: ZERO, settled: false })
+      const framed = framedOf(memory).scene
+      const stamp = { pointerSeq: options.pointer.seq, epoch: 0, velocity: ZERO, settled: false }
+      const first = previewOf(memory, stamp, framed)
       const ch: Channels<S, A> = {
         moves: yield* Queue.sliding<PointerSample>(1),
         commands: yield* Queue.bounded<Command<S, A>>(64),
-        mailbox: yield* Queue.unbounded<Landed<S, A>>(),
+        mailbox: yield* Queue.unbounded<Posted<S, A>>(),
         bell: yield* Queue.sliding<void>(1),
         previews: yield* PubSub.sliding<Preview<A>>({ capacity: 1, replay: 1 }),
         latest: yield* Ref.make(first),
@@ -102,6 +104,9 @@ export const makeEngine =
         landedAt: Number.NEGATIVE_INFINITY,
         status: "busy",
         latest: first,
+        framed,
+        kept: undefined,
+        reflow: undefined,
         current: undefined,
         done: false
       }

@@ -364,10 +364,10 @@ are filled in with zero `...` ellipses:
 
 ### Phase-to-Curation Schedule
 
-| Before Phase | Module Curation Sheets Required                                                                                          | Existing `.api.md` Audited                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| **Phase 1**  | `Visual`, `Scene` (`trace`/`index`/`Outline`), `Camera`, `Viewport`, `Color`, `Look`, `Solver`                           | `packages/scene/etc/scene.api.md`                                                                         |
-| **Phase 2**  | `Morph`, `Curve`, `Spring`, `Signal`, `Motion` (`Clip`/`Position`/`Timeline`/`Player`/`Preferences`)                     | `packages/motion/etc/motion.api.md`                                                                       |
-| **Phase 3**  | `Diagram`, `Story`, `Layout` (`route`/solvers), `Svg`, `Png`, `Frames`, `Video`, `Assets`                                | `packages/core/etc/core.api.md`, `packages/layout/etc/layout.api.md`, `packages/render/etc/render.api.md` |
-| **Phase 4**  | `Drag` (`Spec`/`Target`/`Feel`/`VarySolver`), `Stage`, `Board` (`ToolState`/`Binding`/`batch`), `ui/BoardView`, `Layers` | `packages/drag/etc/drag.api.md`, `packages/board/etc/board.api.md`                                        |
-| **Phase 5**  | `Agent/AgUi`, `Assets.layerHttp`, `Board/EventLog`                                                                       | `packages/agent/etc/agent.api.md`                                                                         |
+| Before Phase | Module Curation Sheets Required                                                                                       | Existing `.api.md` Audited                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Phase 1**  | `Visual`, `Scene` (`trace`/`index`/`Outline`), `Camera`, `Viewport`, `Color`, `Look`, `Solver`                        | `packages/scene/etc/scene.api.md`                                                                         |
+| **Phase 2**  | `Morph`, `Curve`, `Spring`, `Signal`, `Motion` (`Clip`/`Position`/`Timeline`/`Player`/`Preferences`)                  | `packages/motion/etc/motion.api.md`                                                                       |
+| **Phase 3**  | `Diagram`, `Story`, `Layout` (`route`/solvers), `Svg`, `Png`, `Frames`, `Video`, `Assets`                             | `packages/core/etc/core.api.md`, `packages/layout/etc/layout.api.md`, `packages/render/etc/render.api.md` |
+| **Phase 4**  | `Drag` (`Spec`/`Target`/`Feel`/`VarySolver`), `Stage`, `Board` (`ToolState`/`Binding`/`batch`), `BoardView`, `Layers` | `packages/drag/etc/drag.api.md`, `packages/board/etc/board.api.md`                                        |
+| **Phase 5**  | `Agent/AgUi`, `Assets.layerHttp`, `Board/EventLog`                                                                    | `packages/agent/etc/agent.api.md`                                                                         |

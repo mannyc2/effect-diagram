@@ -4,6 +4,7 @@
  * makes to the state's `interaction`; a release drops it, landing the choice's patch as one change, and a cancel or
  * Escape lands nothing. With nothing held, the keys walk the parts that move and Space or Enter picks one up; held,
  * the arrows move it (`Session.towards`). A change that lands under a drag in hand rebases it, in turn with the inputs.
+ * A wheel, a pinch and the keys `+ = - 0` move the board's camera as they move the stage's (`../stage/camera.ts`).
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/Drag"
@@ -18,13 +19,14 @@ import * as Option from "effect/Option"
 import * as ScopedRef from "effect/ScopedRef"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import { cameraAfter, type CameraInput, isZoomKey } from "../stage/camera.ts"
 import type { Input, State } from "./boardTypes.ts"
 import { land } from "./commit.ts"
 import * as Conflict from "./conflict.ts"
 import { type Dragging, due, emit, type Held, IDLE, type Live, type Message, set, tell } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
-import { past, sceneAt, screenAt } from "./space.ts"
+import { centred, dragCamera, past, sceneAt, screenAt, viewportOf } from "./space.ts"
 
 /** A press target's least size in CSS px (WCAG 2.5.8): a press beside a small mark or a line goes to it. */
 const PLATE = 24
@@ -240,15 +242,27 @@ const nudge = <M>(h: Held<M>, input: Key) =>
     if (Option.isSome(to)) yield* moved(h, d, yield* made(h, to.value))
   })
 
+/**
+ * A camera input: the board's camera moved as the stage's is (`cameraAfter`), read with its point at the view's
+ * `(0, 0)` and centred again, then shown. With a part in hand the camera holds still: the drag keeps its press's camera.
+ */
+const look = <M, E>(live: Live<M, E>, s: State<M>, input: CameraInput) =>
+  Effect.gen(function*() {
+    if (live.held !== undefined) return
+    const at = dragCamera(yield* SubscriptionRef.get(live.camera), s.scene)
+    const next = cameraAfter(at, input, viewportOf(s.scene), live.options.camera)
+    if (next === at) return
+    yield* SubscriptionRef.set(live.camera, centred(next, s.scene))
+    yield* set(live, {})
+  })
+
 const key = <M, E>(live: Live<M, E>, input: Key, s: State<M>) => {
   const h = live.held
+  if (isZoomKey(input.key)) return look(live, s, { _tag: "Key", key: input.key })
   if (input.key === "Escape") return h === undefined ? set(live, { selection: [] }) : end(live, h, "cancel")
   if (input.key === "Space" || input.key === "Enter") return h === undefined ? pickUp(live, s) : end(live, h, "drop")
-  // Home, End and Tab do nothing while a part is held; the camera's keys are the stage's (m2-stage).
-  if (h !== undefined) return nudge(h, input)
-  return input.key === "+" || input.key === "=" || input.key === "-" || input.key === "0"
-    ? Effect.void
-    : walkParts(live, s, input.key, input.shift === true)
+  // Home, End and Tab do nothing while a part is held.
+  return h === undefined ? walkParts(live, s, input.key, input.shift === true) : nudge(h, input)
 }
 
 const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
@@ -365,8 +379,7 @@ export const handle = <M, E>(live: Live<M, E>, input: Message) =>
         return yield* rebase(live)
       case "Wheel":
       case "Pinch":
-        // The camera's inputs are the stage's (m2-stage): the board's camera moves by `Board.camera`.
-        return
+        return yield* look(live, s, input)
       default:
         return input satisfies never
     }

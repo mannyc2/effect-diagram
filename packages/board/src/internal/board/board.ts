@@ -284,7 +284,8 @@ const adapterOf = <M, E>(
       Stream.merge(SubscriptionRef.changes(live.ref), frames),
       Stream.fromPubSub(live.shows)
     ),
-    forms: formsOf(live)
+    forms: formsOf(live),
+    camera: live.camera
   }
 }
 

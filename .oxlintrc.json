@@ -163,7 +163,7 @@
               },
               {
                 "group": ["effect/ui", "effect/ui/*"],
-                "message": "Only packages/board/src/ui imports Effect UI (the effect-diagram/ui entries)."
+                "message": "Only packages/board/src/ui and BoardView.ts import Effect UI (effect-diagram/ui, effect-diagram/BoardView)."
               },
               {
                 "group": ["@effect/ui", "@effect/ui/*"],
@@ -175,8 +175,9 @@
       }
     },
     {
-      // The views: the same restrictions, less the effect/ui one (an override's rule replaces the one above).
-      "files": ["packages/{board,effect-diagram}/src/ui/**"],
+      // The views: the same restrictions, less the effect/ui one (an override's rule replaces the one above). The board's
+      // view (`effect-diagram/BoardView`) is one, a public module beside the others.
+      "files": ["packages/{board,effect-diagram}/src/ui/**", "packages/{board,effect-diagram}/src/BoardView.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",

@@ -6,10 +6,10 @@
  * the board's model; and it takes the character's pointer as a reader's.
  */
 import * as Board from "effect-diagram/Board"
+import * as BoardView from "effect-diagram/BoardView"
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
-import { BoardView } from "effect-diagram/ui"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -33,12 +33,14 @@ const decodeProps = Schema.decodeResult(Schema.fromJsonString(Props))
 /** A page's own board (an example's board island): the model it starts from and the page's drags, from the props. */
 export type Own = (props: Props) => { readonly props: Props; readonly drag: Diagram.Override<any> }
 
-const pageFor = (board: Board.Board<unknown>, label: string) =>
-  Html.component({ name: "DocsBoard", model: Schema.Null, message: Schema.Never }).make({
+const pageFor = (board: Board.Board<unknown>, label: string) => {
+  const view = BoardView.make(board, { label, scheme: "auto" })
+  return Html.component({ name: "DocsBoard", model: Schema.Null, message: Schema.Never }).make({
     init: () => null,
     update: ($) => $.model,
-    view: (h) => BoardView(h, board, { label, scheme: "auto" })
+    view: (h) => view(h)
   })
+}
 
 const boardOf = (diagram: Diagram.Any, props: Props, drag?: Diagram.Override<any>) =>
   Board.make(diagram, props.model, { width: props.width, target: Diagram.dragTarget(diagram, { drag }) }).pipe(

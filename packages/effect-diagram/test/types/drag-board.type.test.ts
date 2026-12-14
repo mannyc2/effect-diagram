@@ -4,16 +4,21 @@
  * shapes M2 builds to (the diagram's drag action, `Diagram.dragTarget`, `Session.rebase`, `Board.make`'s target,
  * `BoardView.make`). Each `@ts-expect-error` names its codes (the `pinned` stage holds them).
  *
- * The contracts are declarations only (`test/contracts/`), so nothing here may run them: every check is a function
- * that compiles and is never called. M2 is done when this file passes with only its import lines switched from
- * `../contracts/*.ts` to the real `effect-diagram/Drag`, `effect-diagram/Board`, `effect-diagram/Stage` and
- * `effect-diagram/BoardView` (and `../contracts/diagram.ts` to `effect-diagram/Diagram`, which gains the drag bridge).
+ * Every check is a function that compiles and is never called. Written in M1 against the contracts' declarations
+ * (`test/contracts/`), it holds the real modules since M2: only its import lines were switched from `../contracts/*.ts`
+ * to `effect-diagram/Drag`, `Board`, `Stage`, `BoardView` and `Diagram` (which gained the drag bridge), and every
+ * check passes as it was written.
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
+import * as BoardView from "effect-diagram/BoardView"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import type * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
 import type * as Solver from "effect-diagram/Solver"
+import * as Stage from "effect-diagram/Stage"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type * as Flow from "effect-diagram/types/flowchart"
@@ -25,13 +30,8 @@ import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import * as Board from "../contracts/board.ts"
-import * as BoardView from "../contracts/boardView.ts"
-import * as Diagram from "../contracts/diagram.ts"
-import * as Drag from "../contracts/drag.ts"
-import * as Stage from "../contracts/stage.ts"
 
-/** A check compiles; it never runs (the contracts have no values until M2 builds them). */
+/** A check compiles; it never runs (written while the contracts had no values). */
 const holds = (...checks: ReadonlyArray<(...args: never) => unknown>) =>
   expect(Array.every(checks, (c) => typeof c === "function")).toBe(true)
 

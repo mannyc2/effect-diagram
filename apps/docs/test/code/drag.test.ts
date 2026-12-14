@@ -110,10 +110,14 @@ register("drag", {
     expect(said[2]?.[1]).toMatch(/^Holding No need to apply\./)
     expect(said[3]?.[1]).toBe("No need to apply put back.")
     for (const [key, words] of said) expect(words, key).not.toBe("")
-    // + zooms in a quarter about the middle and 0 resets, and the live region says each.
-    expect(said[6]?.[2]).toMatch(/^1\.25 /)
-    expect(said[6]?.[1]).toBe("Zoomed to 125%.")
-    expect(said[7]).toEqual(["0", "Zoomed to 100%.", "1 0 0"])
+    // + steps the board's camera in about the view's middle, so the point it centres stays and its zoom goes to 1.5,
+    // the step after 1 (v1's zoom went in by a quarter, to 1.25); 0 sets it back to 1, where it started. The live
+    // region says each.
+    const camera = (i: number) => Array.map(String.split(said[i]?.[2] ?? "", " "), globalThis.Number)
+    const [, x, y] = camera(0)
+    expect(camera(6)).toEqual([1.5, x, y])
+    expect(said[6]?.[1]).toBe("Zoomed to 150%.")
+    expect(said[7]).toEqual(["0", "Zoomed to 100%.", `1 ${x} ${y}`])
   }),
   "a11y-describe-all": Effect.gen(function*() {
     // Every type's one-liner describes itself in words, and the sheet shows six of them.

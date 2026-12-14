@@ -124,9 +124,12 @@ export const start = <R, E>(
           }
           case "Drop": {
             yield* wake
-            const dropped = m.ended === "" ? Memory.dropOf(m) : Option.none()
+            const ended = m.ended !== ""
+            const dropped = ended ? Option.none() : Memory.dropOf(m)
             m.ended = "dropped"
             yield* stop
+            // Once more at the end (drag-semantics §1).
+            if (!ended) yield* publish(m.seq)
             return yield* Deferred.succeed(msg.reply, dropped)
           }
           case "Cancel": {

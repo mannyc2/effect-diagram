@@ -5,9 +5,10 @@
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Scope from "effect/Scope"
 import type * as Drag from "../../../Drag.ts"
 import { anchors, type Ctx, type Listed } from "./context.ts"
-import { type Begin, begin, type Failure, HZ120, rest, type Run, type Seen, settle } from "./drive.ts"
+import { type Begin, begin, bounded, fail, type Failure, HZ120, rest, type Run, type Seen, settle } from "./drive.ts"
 import { type Drawn, drawnOf, gripIn, heldKey, hyp, partMarks, type Point, toScreen } from "./space.ts"
 
 /** The press on the screen. */
@@ -48,15 +49,27 @@ export const unheld = <S, A, R, E>(ctx: Ctx<S, A, R, E>, preview: Drag.Preview<A
   return out
 }
 
-/** Runs `body` on a session pressed as `options` says, in a scope of its own; every held render is let go after. */
+/**
+ * Runs `body` on a session pressed as `options` says, in a scope of its own; every held render is let go after, and a
+ * scope that does not close within the budget fails the law rather than hang it.
+ */
 export const session = <S, A, R, E, X>(
   ctx: Ctx<S, A, R, E>,
   options: Begin<S>,
   body: (run: Run<S, A, R, E>) => Effect.Effect<X, Failure, R>
 ): Effect.Effect<X, Failure, R> =>
-  Effect.scoped(
-    Effect.flatMap(begin(ctx, options), (run) => Effect.ensuring(body(run), Effect.sync(() => run.gate.open())))
-  )
+  Effect.gen(function*() {
+    const scope = yield* Scope.make()
+    const exit = yield* Effect.exit(
+      Effect.flatMap(
+        Scope.provide(begin(ctx, options), scope),
+        (run) => Effect.ensuring(body(run), Effect.sync(() => run.gate.open()))
+      )
+    )
+    const closed = yield* bounded(Scope.close(scope, exit))
+    if (Option.isNone(closed)) return yield* fail("the session's scope did not close")
+    return yield* exit
+  })
 
 /**
  * Lets every render through, waits for the drag to settle, and rests at the pointer for `2 · admitMs`: every render

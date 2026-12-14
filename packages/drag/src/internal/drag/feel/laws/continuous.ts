@@ -11,7 +11,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type { Ctx } from "../context.ts"
-import { check, HZ120, rest, type Run, walk } from "../drive.ts"
+import { check, HZ120, rest, type Run, type Seen, settledPreview, walk, walkSettled } from "../drive.ts"
 import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
 import { line, middleOf, shuffle, through } from "../paths.ts"
 import { type Drawn, drawnOf, hyp, mostChanged, type Point } from "../space.ts"
@@ -39,17 +39,21 @@ const spread = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Option.Option<number> => {
 }
 
 /**
- * Continuous previews glide: from one sample to the next in an epoch, no mark changes more than twice what the listed
- * states change per px of the pointer's move, and half a px.
+ * Continuous previews glide: from one settled preview to the next in an epoch, with none but continuous ones between
+ * (an unsettled preview's scene need not stand for its state yet: drag-semantics §5), no mark changes more than twice
+ * what the listed states change per px of the pointer's move, and half a px.
  */
 export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
     const rate = spread(ctx)
     if (Option.isNone(rate)) return
-    for (let i = 1; i < run.seen.length; i++) {
-      const [a, b] = [run.seen[i - 1], run.seen[i]]
-      if (a === undefined || b === undefined || !a.preview.continuous || !b.preview.continuous) continue
-      if (a.preview.epoch !== b.preview.epoch) continue
+    let last: Seen<A> | undefined
+    for (const b of run.seen) {
+      if (!b.preview.continuous) last = undefined
+      if (!b.preview.continuous || !b.preview.settled) continue
+      const a = last
+      last = b
+      if (a === undefined || a.preview.epoch !== b.preview.epoch) continue
       const d = hyp(a.sample.at, b.sample.at)
       const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
       const allowed = 2 * rate.value * d + 0.5
@@ -78,8 +82,8 @@ const sweep = <S, A, R, E>(ctx: Ctx<S, A, R, E>, reach: number): ReadonlyArray<P
 }
 
 /**
- * `follow`: in a continuous preview the grabbed point is no farther from the pointer than the pointer is from the
- * nearest listed state's anchor (and half a px): under it wherever a listed state could put it.
+ * `follow`: in a settled continuous preview the grabbed point is no farther from the pointer than the pointer is from
+ * the nearest listed state's anchor (and half a px): under it wherever a listed state could put it.
  */
 export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, { opened: true }, (run) =>
@@ -88,9 +92,9 @@ export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       const anchors = anchorPoints(ctx)
       if (anchors.length === 0) return
       const from = run.seen.length
-      yield* walk(run, through(run.sample.at, sweep(ctx, 40), 1.5), HZ120)
+      yield* walkSettled(run, through(run.sample.at, sweep(ctx, 40), 1.5), HZ120)
       for (const s of run.seen.slice(from)) {
-        if (!s.preview.continuous) continue
+        if (!s.preview.continuous || !s.preview.settled) continue
         const grip = heldGrip(ctx, s.preview)
         const nearest = Array.reduce(anchors, Infinity, (d, a) => Math.min(d, hyp(a, s.sample.at)))
         const miss = Option.match(grip, { onNone: () => Infinity, onSome: (g) => hyp(g, s.sample.at) })
@@ -104,14 +108,15 @@ export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
     }))
 
 /**
- * `blend`: walking in 1.5 px steps through the anchors and well past them, continuous previews glide (`glides`).
+ * `blend`: walking in 1.5 px steps through the anchors and well past them, settling at each, continuous previews glide
+ * (`glides`).
  */
 export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, { opened: true }, (run) =>
     Effect.gen(function*() {
       yield* ready(ctx, run)
       const far = sweep(ctx, 2 * ctx.feel.farPx)
-      yield* walk(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
+      yield* walkSettled(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
       yield* glides(ctx, run)
     }))
 
@@ -129,14 +134,15 @@ export const betweenExactAtVertices = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       for (const a of shuffle(ctx.random, screenAnchors(ctx))) {
         yield* walk(run, line(run.sample.at, a.at, 6), HZ120)
         yield* rest(run, settleFrames(ctx), HZ120)
-        if (!run.last.continuous) continue
-        const most = mostChanged(drawnOf(run.last.scene), drawnOf(a.listed.scene), ctx.zoom, ctx.diag)
+        const p = yield* settledPreview(run)
+        if (!p.continuous) continue
+        const most = mostChanged(drawnOf(p.scene), drawnOf(a.listed.scene), ctx.zoom, ctx.diag)
         yield* check(
           most.change <= EXACT,
           `at a listed state's anchor, mark ${most.id} is ${most.change.toFixed(3)} px off its render`,
           () => ({
             anchor: a.at,
-            matchId: run.last.matchId
+            matchId: p.matchId
           })
         )
         ctx.tally.checked += 1
@@ -297,7 +303,7 @@ export const betweenFarField = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       for (const q of shuffle(ctx.random, farPoints(ctx, anchors))) {
         yield* walk(run, line(run.sample.at, q, 12), HZ120)
         yield* rest(run, settleFrames(ctx), HZ120)
-        const p = run.last
+        const p = yield* settledPreview(run)
         if (!p.continuous || outsideHull(hull, run.sample.at) < ctx.feel.farPx) continue
         const shown = drawnOf(p.scene)
         if (!within(ctx, shown, candidates)) continue

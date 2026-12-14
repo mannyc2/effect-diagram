@@ -12,7 +12,20 @@ import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../../Drag.ts"
 import { type Ctx, drawn } from "../context.ts"
-import { check, command, HZ120, land, move, type Run, sameOption, type Seen, settle, summary, turns } from "../drive.ts"
+import {
+  check,
+  command,
+  HZ120,
+  land,
+  move,
+  type Run,
+  sameOption,
+  type Seen,
+  settle,
+  settledPreview,
+  summary,
+  turns
+} from "../drive.ts"
 import { anchorPoints, heldGrip, heldIn, pressAt, screenAnchors, session } from "../look.ts"
 import { line, shuffle, through } from "../paths.ts"
 import { type Drawn, drawnOf, hyp, lerp, markChange, mostChanged, partMarks, type Point } from "../space.ts"
@@ -126,7 +139,7 @@ export const chainRoundTrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
           yield* walkLanding(ctx, run, back, 3)
           yield* settle(run)
           for (let k = 0; k < settleFrames(ctx); k++) yield* move(run, press, HZ120)
-          const end = run.last
+          const end = yield* settledPreview(run)
           const most = mostChanged(drawnOf(ctx.scene), drawnOf(end.scene), ctx.zoom, ctx.diag)
           yield* check(
             most.change <= 0.5,
@@ -289,6 +302,8 @@ const rebaseOnce = <S, A, R, E>(ctx: Ctx<S, A, R, E>, edit: Edit<S>, keepAll: bo
       }
       yield* settle(run)
       for (let i = 0; i < settleFrames(ctx); i++) yield* move(run, at, HZ120)
+      // The reflow ends where the drag settles: a settled preview's scene stands for what it shows.
+      yield* settledPreview(run)
       const after = run.seen.slice(from)
       yield* keptUnder(ctx, after, under)
       yield* reflows(ctx, after, before, t0)

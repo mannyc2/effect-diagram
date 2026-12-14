@@ -13,8 +13,10 @@ import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
 import {
   begin,
+  bounded,
   check,
   command,
+  fail,
   HZ120,
   HZ60,
   land,
@@ -132,7 +134,11 @@ const closeMidRender = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
     yield* land(run, anyOf(ctx))
     const waiter = yield* Effect.forkChild(run.session.awaitSettled)
     yield* turns(20)
-    yield* Scope.close(scope, Exit.void)
+    const closed = yield* bounded(Scope.close(scope, Exit.void))
+    if (Option.isNone(closed)) {
+      run.gate.open()
+      return yield* fail("closing the session's scope mid-render did not return")
+    }
     const settled = yield* within(
       Effect.sync(() => (waiter.pollUnsafe() === undefined ? Option.none() : Option.some(true)))
     )

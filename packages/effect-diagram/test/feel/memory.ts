@@ -170,7 +170,10 @@ const zoneIn = (scene: Scene.Scene, k: number): Scene.Box | undefined => {
 const outside = (p: Point, b: Scene.Box): number =>
   Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.width), Math.max(b.y - p.y, 0, p.y - b.y - b.height))
 
-/** The shown state becomes `key`: what is drawn for it at once, and what fades in when it lands. */
+/**
+ * The shown state becomes `key`: its render at once where it has landed; else the start's scene until it lands
+ * (drag-semantics §5), and then the render fading in from it.
+ */
 const switchTo = (m: Mem, key: string): void => {
   if (key === m.shown) return
   m.shown = key
@@ -178,7 +181,7 @@ const switchTo = (m: Mem, key: string): void => {
   if (key !== "") m.left = true
   const st = byKey(m, key)
   const scene = key === "" ? m.baseScene : st?.scene
-  m.display = scene === undefined ? { from: m.drawn, fade: 0 } : { from: scene, fade: 1 }
+  m.display = scene === undefined ? { from: m.baseScene, fade: 0 } : { from: scene, fade: 1 }
   if (m.kind === "chain" && st !== undefined) chainTo(m, st)
 }
 

@@ -11,7 +11,19 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
-import { check, HZ120, land, move, moveAt, type Run, type Seen, settle, walk } from "../drive.ts"
+import {
+  check,
+  HZ120,
+  land,
+  move,
+  moveAt,
+  type Run,
+  type Seen,
+  settle,
+  settledPreview,
+  walk,
+  walkSettled
+} from "../drive.ts"
 import { anchorPoints, atZoom, idsOf, pairsOf, pressAt, ready, session } from "../look.ts"
 import { line, shuffle, through } from "../paths.ts"
 import { drawnOf, hyp, lerp, mostChanged, type Point, rng, toScreen, toward } from "../space.ts"
@@ -68,7 +80,8 @@ const sway = (at: Point, dir: Point, sticky: number): ReadonlyArray<Point> =>
 
 /**
  * `small`: the match goes back to what it showed before a switch only after `stickinessPx` of the pointer's travel
- * (swaying across every switch found between neighbouring anchors), and continuous states glide (`glides`).
+ * (swaying across every switch found between neighbouring anchors), and continuous states glide (`glides`, over the
+ * scan from one anchor to the other, settled at each step).
  */
 export const small = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(pairsOf(ctx), ([a, b]) =>
@@ -79,7 +92,7 @@ export const small = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
         const step = ctx.feel.jitterPx + 0.5
         yield* walk(run, line(run.sample.at, from, 6), HZ120)
         const start = run.seen.length - 1
-        yield* walk(run, line(from, to, step), HZ120)
+        yield* walkSettled(run, line(from, to, step), HZ120)
         const d = hyp(from, to)
         const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d }
         for (const s of switchesOf(run.seen.slice(start)).slice(0, 4)) {
@@ -264,7 +277,10 @@ export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 
 // ── order ─────────────────────────────────────────────────────────────────────
 
-/** One arrival order: the drag led to `at` with every render held, the renders let through as `pick` says, settled. */
+/**
+ * One arrival order: the drag led to `at` with every render held, the renders let through as `pick` says; then a tour
+ * and back, every render let through, `2 · admitMs` at rest, and the settled preview.
+ */
 const arrival = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, tour: Point, pick: (n: number) => number) =>
   session(ctx, {}, (run) =>
     Effect.gen(function*() {
@@ -273,7 +289,7 @@ const arrival = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, tour: Point, pick:
       yield* walk(run, through(at, [tour, at], 6), HZ120)
       yield* settle(run)
       for (let i = 0; i < settleFrames(ctx); i++) yield* move(run, at, HZ120)
-      return run.last
+      return yield* settledPreview(run)
     }))
 
 /**

@@ -5,6 +5,7 @@
  * under the TestClock and a live one; an engine that never answers fails the law instead of hanging it.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
@@ -191,6 +192,15 @@ export const land = <S, A, R, E>(run: Run<S, A, R, E>, pick: (waiting: number) =
     return true
   })
 
+/** Lets the first held render `which` picks through, as `land` does; false, and none let through, where it picks none. */
+export const landWhere = <S, A, R, E>(run: Run<S, A, R, E>, which: (job: Gate.Job<S>) => boolean) =>
+  Effect.suspend(() =>
+    Option.match(Array.findFirstIndex(run.gate.waiting(), which), {
+      onNone: () => Effect.succeed(false),
+      onSome: (i) => land(run, () => i)
+    })
+  )
+
 /** Lets every render through, now and later, and waits for the drag to settle (`awaitSettled`). */
 export const settle = <S, A, R, E>(run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
@@ -198,6 +208,31 @@ export const settle = <S, A, R, E>(run: Run<S, A, R, E>) =>
     const settled = yield* bounded(run.session.awaitSettled)
     if (Option.isNone(settled)) return yield* fail("awaitSettled did not return with every render let through")
     yield* glance(run, "landing")
+  })
+
+/**
+ * Lets every render through, waits for the drag to settle, and keeps the settled preview: the one a law may compare
+ * with what the drag shows, since an unsettled preview's scene need not stand for it yet (drag-semantics §5).
+ */
+export const settledPreview = <S, A, R, E>(run: Run<S, A, R, E>) =>
+  Effect.gen(function*() {
+    yield* settle(run)
+    const found = yield* within(Effect.map(run.session.latest, (p) => (p.settled ? Option.some(p) : Option.none())))
+    if (Option.isNone(found)) {
+      return yield* fail("no preview is settled once awaitSettled has returned", { last: summary(run.last) })
+    }
+    if (found.value !== run.last) {
+      run.last = found.value
+      run.seen.push({ preview: found.value, sample: run.sample, why: "landing" })
+    }
+    return found.value
+  })
+
+/** Sends samples at each point in turn, `dt` ms apart, letting the drag settle after each. */
+export const walkSettled = <S, A, R, E>(run: Run<S, A, R, E>, points: ReadonlyArray<Point>, dt: number) =>
+  Effect.forEach(points, (p) => Effect.andThen(move(run, p, dt), settledPreview(run)), {
+    concurrency: 1,
+    discard: true
   })
 
 /** Runs a command on the session within the budget, then keeps what the drag shows. */

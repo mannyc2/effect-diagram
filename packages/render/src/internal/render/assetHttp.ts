@@ -11,7 +11,8 @@
  * 3. the bytes' own signature, never `Content-Type`: PNG, JPEG, GIF or WebP, and SVG or XML (anything that opens with
  *    `<`) refused whatever the label says;
  * 4. size, counted as the body streams in and cut past `maxBytes` (`Content-Length` is never trusted, only used to
- *    refuse early);
+ *    refuse early), and every response released as its hop ends (`HttpClient.withScope`): a redirect, a refusal or a
+ *    body cut short aborts its request, so no connection waits on a collector;
  * 5. pixels, read from the header (PNG IHDR, JPEG SOF, GIF, WebP) before any decoder sees the bytes: past `maxPixels`,
  *    refused;
  * 6. each refusal and each network failure an `AssetError` naming the address and why.
@@ -120,6 +121,9 @@ const FETCHED: ReadonlySet<string> = /*#__PURE__*/ new Set(["image/png", "image/
 
 const REDIRECTS: ReadonlySet<number> = /*#__PURE__*/ new Set([301, 302, 303, 307, 308])
 
+/** What one hop ends in: the picture's bytes, or the address it redirects to. */
+type Hop = { readonly _tag: "Bytes"; readonly bytes: Uint8Array } | { readonly _tag: "Redirect"; readonly url: URL }
+
 /** The bytes as they stream in, cut once they pass `most`. */
 const bounded = (href: string, response: HttpClientResponse.HttpClientResponse, most: number) =>
   Effect.map(
@@ -184,9 +188,14 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
       const maxPixels = options.maxPixels ?? 64_000_000
       const timeout = options.timeout ?? Duration.seconds(10)
       const given = yield* HttpClient.HttpClient
-      const client = options.retry === undefined
-        ? HttpClient.retryTransient(given, { schedule: Schedule.exponential(Duration.millis(200)), times: 2 })
-        : HttpClient.retryTransient(given, { schedule: options.retry })
+      // Every request the client sends (each try again included) belongs to the scope of the hop that sent it, and is
+      // aborted when that scope closes: a response this layer does not read to its end (a redirect, a refusal, a body
+      // past `maxBytes`) releases its connection then, not when a collector finds it.
+      const client = HttpClient.withScope(
+        options.retry === undefined
+          ? HttpClient.retryTransient(given, { schedule: Schedule.exponential(Duration.millis(200)), times: 2 })
+          : HttpClient.retryTransient(given, { schedule: options.retry })
+      )
       // The client is asked to leave redirects to this layer: fetch follows them itself unless told not to.
       const manual = Effect.map(
         Effect.serviceOption(FetchHttpClient.RequestInit),
@@ -234,34 +243,46 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
         return Option.match(pinned, { onNone: () => sent, onSome: (p) => Effect.provideService(sent, PinnedHost, p) })
       }
 
+      /**
+       * One hop: the picture's bytes, or the address it redirects to, its requests released as it ends, whatever they
+       * answered.
+       */
+      const hop = (href: string, url: URL, hops: number): Effect.Effect<Hop, AssetError> =>
+        Effect.scoped(Effect.gen(function*() {
+          const response = yield* get(href, url, yield* vet(href, url))
+          if (REDIRECTS.has(response.status)) {
+            if (hops >= maxRedirects) return yield* refuse(href, `it redirects more than ${maxRedirects} times`)
+            const location = Headers.get(response.headers, "location")
+            if (Option.isNone(location)) return yield* refuse(href, `it answered ${response.status} with no Location`)
+            const next = Url.fromString(location.value, url)
+            if (Result.isFailure(next)) return yield* refuse(href, `its redirect ${location.value} does not read`)
+            return { _tag: "Redirect", url: next.success }
+          }
+          if (!Number.between(response.status, { minimum: 200, maximum: 299 })) {
+            return yield* refuse(href, `it answered ${response.status}`)
+          }
+          const declared = Option.flatMap(
+            Headers.get(response.headers, "content-length"),
+            (n) => Option.fromUndefinedOr(globalThis.Number.isFinite(+n) ? +n : undefined)
+          )
+          if (Option.isSome(declared) && declared.value > maxBytes) {
+            return yield* refuse(href, `it says it is ${declared.value} bytes, more than ${maxBytes}`)
+          }
+          return { _tag: "Bytes", bytes: yield* vetted(href, yield* bounded(href, response, maxBytes), maxPixels) }
+        }))
+
       const load = (href: string): Effect.Effect<Uint8Array, AssetError> =>
         Effect.gen(function*() {
-          const first = yield* Effect.fromResult(
-            Result.mapError(Url.fromString(href), () => refuse(href, "it is not a web address"))
-          )
-          let [url, hops] = [first, 0]
+          let [url, hops] = [
+            yield* Effect.fromResult(
+              Result.mapError(Url.fromString(href), () => refuse(href, "it is not a web address"))
+            ),
+            0
+          ]
           while (true) {
-            const response = yield* get(href, url, yield* vet(href, url))
-            if (REDIRECTS.has(response.status)) {
-              if (hops >= maxRedirects) return yield* refuse(href, `it redirects more than ${maxRedirects} times`)
-              const location = Headers.get(response.headers, "location")
-              if (Option.isNone(location)) return yield* refuse(href, `it answered ${response.status} with no Location`)
-              const next = Url.fromString(location.value, url)
-              if (Result.isFailure(next)) return yield* refuse(href, `its redirect ${location.value} does not read`)
-              ;[url, hops] = [next.success, hops + 1]
-              continue
-            }
-            if (!Number.between(response.status, { minimum: 200, maximum: 299 })) {
-              return yield* refuse(href, `it answered ${response.status}`)
-            }
-            const declared = Option.flatMap(
-              Headers.get(response.headers, "content-length"),
-              (n) => Option.fromUndefinedOr(globalThis.Number.isFinite(+n) ? +n : undefined)
-            )
-            if (Option.isSome(declared) && declared.value > maxBytes) {
-              return yield* refuse(href, `it says it is ${declared.value} bytes, more than ${maxBytes}`)
-            }
-            return yield* vetted(href, yield* bounded(href, response, maxBytes), maxPixels)
+            const next = yield* hop(href, url, hops)
+            if (next._tag === "Bytes") return next.bytes
+            ;[url, hops] = [next.url, hops + 1]
           }
         }).pipe(
           Effect.timeoutOrElse({

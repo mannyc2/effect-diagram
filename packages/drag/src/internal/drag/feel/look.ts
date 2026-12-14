@@ -9,7 +9,7 @@ import * as Scope from "effect/Scope"
 import type * as Drag from "../../../Drag.ts"
 import { anchors, type Ctx, type Listed } from "./context.ts"
 import { type Begin, begin, bounded, fail, type Failure, HZ120, rest, type Run, type Seen, settle } from "./drive.ts"
-import { gripIn, heldKey, hyp, type Point, toScreen } from "./space.ts"
+import { gripIn, heldKey, hyp, partMarks, type Point, toScreen } from "./space.ts"
 
 /** The press on the screen. */
 export const pressAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Point => toScreen(ctx.zoom, ctx.press)
@@ -33,11 +33,18 @@ export const screenAnchors = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<A
 export const anchorPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> =>
   Array.map(screenAnchors(ctx), (a) => a.at)
 
-/** The key the held part goes by in a preview: the shown state's word for it. */
+/**
+ * The key the held part goes by in a preview: the shown state's word for it. Until the shown state's render lands
+ * (drag-semantics §5) an unsettled preview may still show the start's scene, which draws the part under the press's
+ * key.
+ */
 export const heldIn = <S, A, R, E>(
   held: Pick<Ctx<S, A, R, E>, "target" | "part" | "grab">,
   preview: Drag.Preview<A>
-): string => heldKey(held.target, held.part, held.grab, preview.shown)
+): string => {
+  const key = heldKey(held.target, held.part, held.grab, preview.shown)
+  return preview.settled || partMarks(preview.scene, key).size > 0 ? key : held.part
+}
 
 /** Where the grab sits on the held part in a preview, on the screen; none when the preview does not draw it. */
 export const heldGrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>, preview: Drag.Preview<A>): Option.Option<Point> =>

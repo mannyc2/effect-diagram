@@ -38,7 +38,7 @@ import type { Keys } from "./nodes.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
 import { movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
 import { type Sample, track, velocityOf } from "./velocity.ts"
-import { choiceOf, drawnRender, framedOf, type Keyboard, keyboardOf, previewOf, toScene } from "./view.ts"
+import { choiceOf, drawnRender, framedOf, type Keyboard, keyboardOf, landsUnseen, previewOf, toScene } from "./view.ts"
 
 type Point = Scene.Point
 
@@ -304,13 +304,16 @@ const rested = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
   })
 
 /**
- * A landing that changed the render the match draws fades it in over the scene on screen; not while a rebase keeps
- * its scene (the reflow eases that).
+ * A landing that changed the render the match draws fades it in over the scene on screen, but for one that moves no
+ * mark half a screen px from it, shown at once (`landsUnseen`); not while a rebase keeps its scene (the reflow eases
+ * that).
  */
 const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | undefined): void => {
-  const after = drawnRender(actor.memory)
+  const m = actor.memory
+  const after = drawnRender(m)
   if (!actor.kernel.fadeIn || actor.kept !== undefined || after === undefined || after === before) return
-  actor.memory.display = { from: actor.onScreen, to: after, fade: 0 }
+  m.display = undefined
+  if (!landsUnseen(m, actor.onScreen)) m.display = { from: actor.onScreen, to: after, fade: 0 }
 }
 
 /**

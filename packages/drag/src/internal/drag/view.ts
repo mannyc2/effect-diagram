@@ -20,7 +20,9 @@ import {
   leafScene,
   type Member,
   type Memory,
+  type OnScreen,
   partAfter,
+  placedMark,
   type VaryMemory
 } from "./memory.ts"
 import { fitsConstraint, nudged } from "./nodes.ts"
@@ -157,11 +159,14 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
   switch (a._tag) {
     case "Blended": {
       // The blend by the join, drawn, once a render of it has landed; the members' marks mixed till then, the start's
-      // holding what they do not.
+      // holding what they do not. After a rebase the scene on screen stays till the members' fresh renders carry the
+      // blend whole (each landed, faded in): they are never drawn over the start's scene, as a shown state is not.
       const scenes = Array.flatMap(a.weights, ([member, w]) => {
         const sc = memberScene(member)
         return sc === undefined ? [] : [[sc, w * a.held] as const]
       })
+      const whole = a.held >= 1 && scenes.length === a.weights.length
+      if (kept !== undefined && a.blend?.scene === undefined && !whole) return standIn
       const scene = a.blend?.scene ?? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)
       const first = a.weights[0]?.[0]
       const part = first === undefined
@@ -213,6 +218,54 @@ export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
     scene: d.fade <= 0 ? from : Morph.between(from, placed.scene, d.fade, { match: "id" }),
     follows: Array.union(d.from.follows, placed.follows)
   }
+}
+
+/** Half a screen px: a landing that moves no mark this far is shown at once (`landsUnseen`). */
+const UNSEEN_PX = 0.5
+
+/** How far a box moved: the most any of its edges did. */
+const boxMove = (a: Scene.Box, b: Scene.Box): number =>
+  Math.max(
+    Math.abs(a.x - b.x),
+    Math.abs(a.y - b.y),
+    Math.abs(a.x + a.width - b.x - b.width),
+    Math.abs(a.y + a.height - b.y - b.height)
+  )
+
+/** A mark as a landing measures it: its box as drawn (every map on it applied), and its opacity as drawn. */
+const drawnAs = (scene: Scene.Scene, mark: Scene.Mark) => ({
+  box: Scene.bounds([placedMark(scene, mark)]),
+  opacity: Scene.effectiveOpacity(scene, mark)
+})
+
+/**
+ * Whether no mark changes `px` screen px from `a` to `b` at `zoom`, as the feel laws measure a mark: its box's largest
+ * edge move, or its opacity's change with a whole fade counted as the scene's diagonal; a mark one lacks faded out.
+ */
+const changesUnder = (a: Scene.Scene, b: Scene.Scene, zoom: number, px: number): boolean => {
+  const diag = Math.hypot(b.width, b.height) * zoom
+  const was = new Map(Array.map(a.marks, (mark) => [mark.id, drawnAs(a, mark)] as const))
+  for (const mark of b.marks) {
+    const [now, old] = [drawnAs(b, mark), was.get(mark.id)]
+    was.delete(mark.id)
+    const change = old === undefined
+      ? now.opacity * diag
+      : Math.max(boxMove(old.box, now.box) * zoom, Math.abs(old.opacity - now.opacity) * diag)
+    if (change >= px) return false
+  }
+  return Array.every(Array.fromIterable(was.values()), (old) => old.opacity * diag < px)
+}
+
+/**
+ * Whether the scene the match draws moves no mark half a screen px from the scene on screen (its parts on the pointer
+ * following it there): a render landing with nothing to see fade in, shown at once. Read with no landing fading in.
+ */
+export const landsUnseen = <M, A>(m: Memory<M, A>, onScreen: OnScreen): boolean => {
+  const was = shift(onScreen.scene, onScreen.follows, {
+    x: m.pointer.x - onScreen.at.x,
+    y: m.pointer.y - onScreen.at.y
+  })
+  return changesUnder(was, framedOf(m).scene, 1 / m.feel.scale, UNSEEN_PX)
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */

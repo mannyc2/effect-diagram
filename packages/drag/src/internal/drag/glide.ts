@@ -1,10 +1,11 @@
 /**
  * The pointer pays for every change. A move past the jitter pays its travel, a third of the admission at most a
  * sample, so a flick never lands a render whole; a sample within the jitter of where the pointer last moved is hand
- * tremor, which pays by time (the admission over `admitMs`) and never changes the match; so does time the pointer
- * rests through with no sample at all (`restTill`). A landed target glides from its guess by what is paid, a blend's
- * new state fades in by it, so does a render landed under the pointer over the scene that was on screen, and a target
- * whose adoption would change nothing shown is adopted at once. Plain.
+ * tremor, which pays by time (the admission over `admitMs`) and never changes the match, nor makes the first, so a
+ * press held still shows the start; time the pointer rests through with no sample at all pays so too (`restTill`). A
+ * landed target glides from its guess by what is paid, a blend's new state fades in by it, so does a render landed
+ * under the pointer over the scene that was on screen, and a target whose adoption would change nothing shown is
+ * adopted at once. Plain.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -124,7 +125,8 @@ export const adoptPending = <M, A>(m: Memory<M, A>): void => {
 
 /**
  * A pointer sample at `p` (the scene's space) at `t` ms: tremor within the jitter of where the pointer last moved,
- * else a move. Either way the match runs at `p`, once. Plain, O(states).
+ * else a move. Either way the match runs at `p`, once, but for tremor before any match: no tremor sample makes the
+ * first, so a press held still matches nothing (drag-semantics 1). Plain, O(states).
  */
 export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   if (!isFinitePoint(p)) return
@@ -138,6 +140,8 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   m.pointer = p
   if (globalThis.Number.isFinite(t)) m.t = Math.max(m.t, t)
   glide(m, paid)
+  if (tremor && !m.matched) return
+  m.matched = true
   m.shown = decide(m, p, { commit: true, hold: tremor })
   adoptPending(m)
 }

@@ -4,12 +4,10 @@
  * pressed at zoom 0.5, 1 and 2, seed 1 as the gate runs (T1). Each law runs apart, in a test of its own: it holds,
  * having checked something. A law that finds an engine bug m2-feel has named is `it.fails`, naming the bug as `KNOWN`
  * does in test/laws/drag-feel-real.test.ts and drag-feel-diagram.test.ts; when m2-drag's fix lands, its entry here
- * goes with theirs. The check is also shown failing on a planted variant of the program: without its hysteresis,
- * `small` rejects it.
- *
- * Held out until the lead decides, neither run here nor marked (lane m2-stage's report): `zoomInvariance`, which fails
- * on the kanban for no bug m2-feel has named, and `follow`, `blend`, `betweenExactAtVertices` and `betweenFarField`,
- * which check nothing on it: the kanban has no continuous state.
+ * goes with theirs. The laws that read a continuous state (`follow`, `blend`, `betweenExactAtVertices`,
+ * `betweenFarField`) have nothing to check on a kanban, whose drags are discrete, and are held to saying so (spec 08:
+ * every law its drags reach, 14 of 18). The check is also shown failing on a planted variant of the program: without
+ * its hysteresis, `small` rejects it.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -46,14 +44,8 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "rebase", bug: "no kept scene and no 150 ms reflow (m2-drag, M2)" }
 ]
 
-/** The laws held out until the lead decides (see above). */
-const UNDECIDED: ReadonlyArray<DragTesting.Law> = [
-  "follow",
-  "blend",
-  "zoomInvariance",
-  "betweenExactAtVertices",
-  "betweenFarField"
-]
+/** The laws that read a continuous state (a vary's, a between's), which a kanban's discrete drags never show. */
+const CONTINUOUS: ReadonlyArray<DragTesting.Law> = ["follow", "blend", "betweenExactAtVertices", "betweenFarField"]
 
 /** `law`, run alone by the program's own check: it holds, having checked something. */
 const holds = (law: DragTesting.Law) =>
@@ -64,6 +56,14 @@ const holds = (law: DragTesting.Law) =>
     expect(result?.message, law).toBeUndefined()
     expect(result?.ok, law).toBe(true)
     expect(result?.checked, law).toBeGreaterThan(0)
+  })
+
+/** `law`, run alone by the program's own check: it says it checked nothing, which is not ok. */
+const checksNothing = (law: DragTesting.Law) =>
+  Effect.gen(function*() {
+    const [result, ...rest] = yield* verifyKanbanFeel(initial, { laws: [law] })
+    expect(rest).toEqual([])
+    expect(result).toMatchObject({ law, ok: false, checked: 0, message: `${law} checked nothing: no case reached it` })
   })
 
 /** Variant: the program's target with its hysteresis gone (`stickiness: 0`), all else as the program has it. */
@@ -90,9 +90,11 @@ const withoutHysteresis: typeof kanbanTarget = {
 }
 
 describe("G3: the kanban's feel", () => {
-  for (const law of Array.filter(laws, (l) => !Array.contains(UNDECIDED, l))) {
+  for (const law of laws) {
     const known = Array.findFirst(KNOWN, (k) => k.law === law)
-    if (Option.isSome(known)) {
+    if (Array.contains(CONTINUOUS, law)) {
+      it.effect(`${law} checks nothing: a kanban's drags are discrete`, () => checksNothing(law))
+    } else if (Option.isSome(known)) {
       it.effect.fails(`${law} fails: ${known.value.bug}`, () => holds(law))
     } else {
       it.effect(`${law} holds, having checked something`, () => holds(law))

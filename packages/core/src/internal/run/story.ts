@@ -117,7 +117,23 @@ const baseOf = <M, E>(self: Story<M, E>): Entry<M> => Array.headNonEmpty(self.en
 const lastStep = <M, E>(self: Story<M, E>): Entry<M> =>
   Option.getOrElse(Array.findLast(self.entries, (e) => e.kind === "step"), () => baseOf(self))
 
-const added = <M, E>(self: Story<M, E>, entry: Entry<M>): Story<M, E> => frozen(self.diagram, [...self.entries, entry])
+const added = <M, E>(self: Story<M, E>, entry: Entry<M>): Story<M, E> =>
+  frozen(self.diagram, [
+    ...self.entries,
+    Array.some(self.entries, (e) => e.id === entry.id)
+      ? {
+        ...entry,
+        problems: [
+          ...entry.problems,
+          Problem.make(
+            "duplicate-id",
+            "",
+            `the id "${entry.id}" is already an earlier entry's: Story.entry finds that one, and a label names each`
+          )
+        ]
+      }
+      : entry
+  ])
 
 /** An entry from `parent` by `change`, its patch diffed from the parent's model. */
 const inherited = <M, E>(

@@ -6,7 +6,7 @@
  */
 import * as Data from "@effect-diagram/doc/Data"
 import * as Patch from "@effect-diagram/doc/Patch"
-import type * as Problem from "@effect-diagram/doc/Problem"
+import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
@@ -120,11 +120,16 @@ const entryOptions = (spec: Omit<EntrySpec, "_tag" | "model" | "patch">): EntryO
   ...(spec.hold === undefined ? {} : { hold: spec.hold })
 })
 
-/**
- * A story from its data: the base and every layer's model checked through the diagram (the first that fails fails
- * it, with its problems), each scenario and step's patch applied as `Story.scenario` and `Story.step` apply one.
- */
-export const fromSpec = <M, E>(diagram: Diagram<M, E>, spec: Spec): Result.Result<Story<M, E>, Problem.DiagramError> =>
+/** A spec of another type: refused before any model is read, saying which type it is for. */
+const otherType = (spec: Spec, name: string): Problem.DiagramError =>
+  new Problem.DiagramError({
+    reason: new Problem.Invalid({
+      problems: [Problem.make("wrong-value", "/type", `this story is for "${spec.type}", not "${name}"`)]
+    })
+  })
+
+/** A story from data already known to be of this type. */
+const fromChecked = <M, E>(diagram: Diagram<M, E>, spec: Spec): Result.Result<Story<M, E>, Problem.DiagramError> =>
   Result.flatMap(Data.check(diagram.schema, spec.base.model), (base) =>
     Array.reduce(
       spec.entries,
@@ -137,3 +142,11 @@ export const fromSpec = <M, E>(diagram: Diagram<M, E>, spec: Spec): Result.Resul
             ? Result.succeed(Stories.scenario(story, e.id, e.patch, entryOptions(e)))
             : Result.succeed(Stories.step(story, e.id, e.patch, entryOptions(e))))
     ))
+
+/**
+ * A story from its data: refused if it is for another type, then the base and every layer's model checked through
+ * the diagram (the first that fails fails it, with its problems), each scenario and step's patch applied as
+ * `Story.scenario` and `Story.step` apply one.
+ */
+export const fromSpec = <M, E>(diagram: Diagram<M, E>, spec: Spec): Result.Result<Story<M, E>, Problem.DiagramError> =>
+  spec.type !== diagram.name ? Result.fail(otherType(spec, diagram.name)) : fromChecked(diagram, spec)

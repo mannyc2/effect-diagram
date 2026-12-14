@@ -75,7 +75,7 @@ describe("Story", () => {
   it("an id used twice is a duplicate-id problem on the later entry, and the id still finds the first", () => {
     const s = Story.make(Toy, example).pipe(Story.step("one", withNode("a")), Story.step("one", withNode("b")))
     const later = s.entries[2]
-    expect(later?.problems.map((p) => p.code)).toEqual(["duplicate-id"])
+    expect(Array.map(later?.problems ?? [], (p) => p.code)).toEqual(["duplicate-id"])
     expect(later?.problems[0]?.message).toContain("\"one\"")
     expect(s.entries[1]?.problems).toEqual([])
     const found = Option.getOrThrow(Story.entry(s, "one"))

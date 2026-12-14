@@ -12,6 +12,7 @@ import * as Motion from "@effect-diagram/motion/Motion"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { Input, RefId, type Requirements } from "./agentTypes.ts"
@@ -113,11 +114,18 @@ const fromMotion = (d: Diagram.Any, model: unknown, motion: unknown) =>
     return { timeline, problems: [...drawn.problems, ...timeline.problems], keys } satisfies Compiled
   })
 
-/** Keyframes at `keys` (at most twelve, spread evenly), each as SVG. */
+/** At most `most` of `keys` in order, spread evenly, the first and the last always among them. */
+const spread = (keys: ReadonlyArray<number>, most: number): ReadonlyArray<number> => {
+  const last = keys.length - 1
+  return keys.length <= most
+    ? keys
+    : Array.getSomes(Array.map(Array.range(0, most - 1), (j) => Array.get(keys, Math.round((j * last) / (most - 1)))))
+}
+
+/** Keyframes at `keys` (at most twelve, spread evenly, ending on the last), each as SVG. */
 const framesOf = (compiled: Compiled, scheme: "light" | "dark" | undefined) => {
-  const keys = Array.dedupe(compiled.keys)
-  const step = Math.max(1, Math.ceil(keys.length / MOST_FRAMES))
-  const chosen = Array.filter(keys, (_, i) => i % step === 0)
+  const keys = Array.sort(Array.dedupe(compiled.keys), Order.Number)
+  const chosen = spread(keys, MOST_FRAMES)
   return Effect.forEach(chosen, (atMs) =>
     Effect.map(write(compiled.timeline.sample(atMs), "svg", { scheme }), (w) => ({
       atMs,

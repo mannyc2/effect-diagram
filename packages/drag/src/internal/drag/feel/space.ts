@@ -134,14 +134,11 @@ export const partMarks = (scene: Scene.Scene, part: string): ReadonlySet<string>
   return out
 }
 
-/** Where a press fell on its part's main mark: `(u, v)` across and down it. */
+/** Where a press falls on its part's main mark: `(u, v)` across and down its box. */
 export interface Grip {
   readonly u: number
   readonly v: number
 }
-
-/** The grab a press at `(u, v)` makes, as a target's `heldAfter` reads it. */
-export const grabOf = (grip: Grip): Drag.Grab => ({ _tag: "Body", u: grip.u, v: grip.v })
 
 /** The point `(u, v)` across and down a box. */
 export const atGrip = (box: Box, grip: Grip): Point => ({
@@ -149,18 +146,21 @@ export const atGrip = (box: Box, grip: Grip): Point => ({
   y: box.y + grip.v * box.height
 })
 
-/** Where the grip falls on the main mark of the part keyed `part` in a scene; none when the scene does not draw it. */
-export const gripIn = (driver: Driver, scene: Scene.Scene, part: string, grip: Grip): Option.Option<Point> =>
-  Option.map(Option.fromUndefinedOr(driver.mainMarks(scene).get(part)), (mark) => atGrip(boxOf(scene, mark), grip))
+/**
+ * Where a grab sits on the part keyed `part` in a scene, by the engine's own rule (`Drag.grabPoint`: a line's end, or
+ * that point of its main mark's box); none when the scene does not draw the part.
+ */
+export const gripIn = (driver: Driver, scene: Scene.Scene, part: string, grab: Drag.Grab): Option.Option<Point> =>
+  Option.fromUndefinedOr(driver.grabPoint(scene, part, grab))
 
-/** The key the held part goes by once `action` is shown. */
+/** The key the held part goes by once `action` is shown: the target's word for it, by the grab (a line's moved end). */
 export const heldKey = <S, A, R, E>(
   target: Drag.Target<S, A, R, E>,
   part: string,
-  grip: Grip,
+  grab: Drag.Grab,
   shown: Option.Option<A>
 ): string =>
   Option.match(shown, {
     onNone: () => part,
-    onSome: (a) => target.heldAfter?.(part, a, grabOf(grip)) ?? part
+    onSome: (a) => target.heldAfter?.(part, a, grab) ?? part
   })

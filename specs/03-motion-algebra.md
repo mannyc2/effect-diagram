@@ -30,7 +30,7 @@ Layer 2: @effect-diagram/morph (shared publicly by BOTH Motion and Drag)
 
 Layer 3a: @effect-diagram/motion (Temporal State-Space Algebra)
   ├─ Signal<A>   (Signal.sample(ms) kernel twin + integer Tick / rational Fps atFrame + Extrapolate + lazy cycle detection)
-  ├─ Target      (Visual.Ref, Part.PartRef, string, Part.Select set algebra)
+  ├─ Target      (Visual.Ref, Part.Ref, string, Part.Select set algebra)
   ├─ Clip        (GSAP Position grammar + WAAPI composite + overwrite + Manim lagRatio/passingFlash/circumscribe/spotlight + Motion.gen + prop-classified visualSignal + Motion.SpecSchema)
   ├─ Timeline    (compiled pure seekable function + static ResourceManifest + audit)
   └─ Runtime     (FrameClock Context.Reference + Motion.Preferences Service [SubscriptionRef<boolean>] + scoped Player with per-channel velocity interrupt)
@@ -346,8 +346,8 @@ above:
 - The contrast guard holds its floor over the guard's own 64 samples. It does not prove a floor between samples.
 - `Script.live` keeps its own film clock (frames paced on `Clock`). It is not built on `Player`: a live line has to
   re-plan from the page as it reads, which a timeline of fixed clips cannot do.
-- `FrameClock` offers `paced` and `layerFixed` only. `layerRaf`/`layerUi` read the browser's animation frames, which is
-  platform code: they are `effect/ui`'s, in Phase 4.
+- `FrameClock` offers `paced` and `layerFixed`. A clock on the browser's animation frames is platform code, so it
+  lives with the views in `@effect-diagram/board/ui` and reaches a page through `Layers.browser` (M2).
 - `composite: "accumulate"` behaves as `"add"`. `visualSignal`'s `props: "local-geometry"` is treated as `"layout"`.
 - `along` takes no `curve`: a mark moves along its path at even speed (R-CHAR-08).
 - A `Part.Select` target's `where` and `type` are ignored in clips, because they need the model and clips see only the

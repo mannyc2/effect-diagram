@@ -18,7 +18,9 @@
  * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
  *   draws, with no code the type does not list. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55
  *   hard-type examples).
- * - `dragFeel`: the feel laws of the type's drags (U-drag-algebra), by a drag fuzzer with no browser.
+ * - `dragFeel`: the feel laws of the type's drags (specs/04 §4.1), by the drag group's black-box suite with no browser,
+ *   every law over every part the type lets a pointer drag. `dragFeelV1`, the v1 laws by the v1 drag fuzzer, stands
+ *   aside until its callers move, and is deleted before M2 closes.
  * - `groupsCompose`: a drawing put in one more group is moved, scaled and faded by it, and every mark's opacity stays
  *   within [0, 1].
  * - `paintOnly`: a look that changes only colours moves nothing the type draws, and one that changes only defs is
@@ -104,7 +106,8 @@ export { snapshot } from "./snapshot.ts"
 export { laws } from "./laws.ts"
 
 export * as ContextLaws from "./contextLaws.ts"
-export { dragFeel } from "./drag.ts"
+export { dragFeel, type DragFeelOptions } from "./drag.ts"
+export { dragFeelV1 } from "./dragV1.ts"
 
 /**
  * `LayerTransparencyLaws`: a public value behaves as itself however it is held (`wrappingLaw`, PAT-19), Layout keeps

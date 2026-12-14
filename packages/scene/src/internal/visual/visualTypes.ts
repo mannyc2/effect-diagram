@@ -182,7 +182,10 @@ export interface ShapePaintOptions {
 
 /** A rectangle. */
 export interface RectOptions extends ShapePaintOptions {
-  /** Fixed width in world px; omitted, the rectangle takes the width it is given (a backdrop, a stretched slot). */
+  /**
+   * Fixed width in world px; omitted, the rectangle takes the width it is given (a backdrop, a stretched slot). A
+   * backdrop is never narrower than what it is behind: given a narrower width, it stretches to it.
+   */
   readonly width?: number | undefined
   /** Fixed height in world px; omitted, the rectangle takes the height it is given. */
   readonly height?: number | undefined

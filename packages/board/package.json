@@ -22,6 +22,11 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./A11y": {
+      "@effect-diagram/source": "./src/A11y.ts",
+      "types": "./dist/A11y.d.ts",
+      "default": "./dist/A11y.js"
+    },
     "./Board": {
       "@effect-diagram/source": "./src/Board.ts",
       "types": "./dist/Board.d.ts",
@@ -36,6 +41,11 @@
       "@effect-diagram/source": "./src/Stage.ts",
       "types": "./dist/Stage.d.ts",
       "default": "./dist/Stage.js"
+    },
+    "./ToolState": {
+      "@effect-diagram/source": "./src/ToolState.ts",
+      "types": "./dist/ToolState.d.ts",
+      "default": "./dist/ToolState.js"
     },
     "./ui": {
       "@effect-diagram/source": "./src/ui/BoardView.ts",

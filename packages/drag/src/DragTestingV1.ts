@@ -2,7 +2,7 @@
  * `effect-diagram/DragTesting`: the drag engine's own laws, checked with no browser. The feel laws are a white-box
  * test of the plain core `Drag.start` runs: a fuzzer walks the pointer, lands the renders in the orders a real drag
  * meets, and reads the drag's memory on every frame. They live beside the engine, so its insides stay its own; a
- * diagram type runs them through `dragFeel` in `effect-diagram/testing`, which draws its models and hands them here.
+ * diagram type runs them through `dragFeelV1` in `effect-diagram/testing`, which draws its models and hands them here.
  *
  * The laws (each result counts how often its law was checked):
  * - `reach`: a drop lands on a state the spec reaches, and the model takes it.

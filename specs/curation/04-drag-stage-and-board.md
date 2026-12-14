@@ -24,7 +24,7 @@ package cycle (`PAT-19`):
   - Driven by a dedicated **single-owner Drag actor** (`Queue.sliding(1)` moves + `Queue.bounded(64)` commands + static
     `Scene.index.kNearest` + `PubSub.sliding({ capacity: 1, replay: 1 })` previews + `TxRef<Status>` via `Effect.txRetry`),
     screen-px `Drag.Feel` (`Context.Reference`), swappable `Drag.VarySolver` (`Context.Service`: dual 2×2 LM + COBYLA),
-    and **14 black-box `DragTesting.feel` laws** evaluated purely over the `Preview` stream (zero `Started.memory`
+    and **18 black-box `DragTesting.feel` laws** evaluated purely over the `Preview` stream (zero `Started.memory`
     white-box hooks!).
 - **Layer 4 — `@effect-diagram/board` (`Stage`, `Board`, `A11y`, `ui`, `ui/testing`):**
   - **`Stage`** is the generic interactive runtime over any `Visual`/`Scene` + Layer 0 `Camera` + `Motion.Player` +
@@ -59,7 +59,7 @@ package cycle (`PAT-19`):
 | `Session<M>`                                                                                                                                                                                                                                      | `board`                                              | **Upgrade → `Session<S, A = S>`**                                   | `move(PointerSample)` (required monotonic `t` + `seq`), `previews: Stream<Preview<A>>` (`PubSub.sliding(1, 1)`), `latest`, `rebase`, `awaitSettled` (`TxRef` + `Effect.txRetry`, replaces racy `idle()`), `drop: Effect<Option<A>>`, `towards: (...) => Option<Point>`.                                                    |
 | `start`                                                                                                                                                                                                                                           | `board`, `core`, `bench`                             | **Upgrade → `dual` + Polymorphic `R`**                              | Replaces double-curried `start(t)(m, ...)` and drops hardcoded `TextMetrics` from `R`.                                                                                                                                                                                                                                     |
 | `fixed`, `vary`, `dropTarget`, `closest`, `between`, `whenFar`, `switchToStateAndFollow`, `withFloating`, `withSnapRadius`, `onDrop`, `during`, `withChaining`, `withDropTransition`, `withBranchTransition`, `reach`, `transitions`, `mainMarks` | `board`, `types`, `testing`, `docs`                  | **Keep & Upgrade (Polymorphic `<S, A>`)**                           | `between`: convex hull + Delaunay/natural-neighbor evaluating `vary` children; `whenFar`: hysteresis `{ gapIn, gapOut }`; `closest`: `{ stickiness?, lockPast? }`; `withDropTransition`/`withBranchTransition`: Layer 2 `Transition.TransitionOptions`; `withChaining`: true frame stack; `during`: receives `Preview<A>`. |
-| `DragTesting` (`Case`, `Law`, `Result`, `feel`)                                                                                                                                                                                                   | `testing`, `effect-diagram`                          | **Upgrade (Black-Box, 14 Laws)**                                    | Zero `Started.memory` white-box reads; `Case<S>` uses `{ state: S, scene }`; runs all 14 black-box laws over `Preview` stream across any swapped `VarySolver` / engine (`PAT-20`).                                                                                                                                         |
+| `DragTesting` (`Case`, `Law`, `Result`, `feel`)                                                                                                                                                                                                   | `testing`, `effect-diagram`                          | **Upgrade (Black-Box, 18 Laws)**                                    | Zero `Started.memory` white-box reads; `Case<S>` uses `{ state: S, scene }`; runs all 18 black-box laws over `Preview` stream across any swapped `VarySolver` / engine (`PAT-20`).                                                                                                                                         |
 | _(new)_                                                                                                                                                                                                                                           | —                                                    | **Add**                                                             | `state`, `target` (`S4`), `custom` (open operator), `onDropModel`, `FeelConfig`, `Feel` (`Context.Reference`, screen px), `layerFeel`, `PointerSample`, `tolerance` (`1e-6`), `VaryProblem`, `VarySolver` (`Context.Service`), `layerLevenbergMarquardt`, `layerCobyla`, `isSpec`.                                         |
 
 ### 2.2 `@effect-diagram/board` (24 v1 exports: 13 `Board` + 9 `ui` + 2 `ui/testing`)
@@ -595,6 +595,9 @@ export class Persistence extends /*#__PURE__*/ Context.Service<Persistence, {
 }>()("~effect-diagram/board/Persistence") {}
 
 // ── Generic Interactive Stage (`@effect-diagram/board/Stage` — No Diagram!) ──
+// Built in M2 (lane m2-stage): one actor reads the stage's mailbox, so inputs are handled in order and `input`
+// completes once its input is handled; a drag runs in a scope of its own. Pinned by packages/effect-diagram/test/stage/
+// (stage, camera, toolstate, browser) and stage-contract.type.test.ts, and run by G3 (test/golden/g3.stage.test.ts).
 
 export declare namespace Stage {
   export const TypeId: "~effect-diagram/board/Stage"
@@ -606,6 +609,10 @@ export declare namespace Stage {
     readonly [TypeId]: typeof TypeId
     readonly state: SubscriptionRef.SubscriptionRef<S>
     readonly scene: SubscriptionRef.SubscriptionRef<Scene.Scene>
+    /**
+     * `(x, y)` is the scene point at the view's `(0, 0)` and `zoom` view px per scene px, so a view point `p` shows
+     * `(x, y) + p / zoom` (`Camera.unproject` over a 0 × 0 viewport); a press hands it to `Drag.start` as it is.
+     */
     readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
     /** Where `A` is used: a view draws a drag's preview from it. */
     readonly interaction: SubscriptionRef.SubscriptionRef<Interaction<A>>
@@ -621,6 +628,10 @@ export declare namespace Stage {
     /** The scene the first state is drawn from; absent, `Scene.empty(0, 0)`. */
     readonly scene?: Scene.Scene | undefined
     readonly camera?: CameraOptions | undefined
+    /**
+     * Each started once by `make` and stepped with every input, in order, before the stage's own handling and beside
+     * it: spec 04 §3.3 gives no rule by which a tool's active path changes what the stage does, so none does.
+     */
     readonly tools?: ReadonlyArray<Tool> | undefined
   }
   export const isStage: (u: unknown) => u is Stage<unknown, unknown>
@@ -860,37 +871,47 @@ export declare namespace BoardView {
 }
 
 // ── One-Line Layer Presets (`effect-diagram/Layers` = `@effect-diagram/board/Layers` — Layer 5) ─────────────
-// Built 2026-12-14 (FINISH.md M1, contract C3); pinned by packages/effect-diagram/test/types/layers.type.test.ts.
-// What does not exist yet is marked "joins in M2" and is left out of the built types until it does.
+// Built 2026-12-14 (FINISH.md M1, contract C3), the drag's solver and the page's own services added in M2; pinned by
+// packages/effect-diagram/test/types/layers.type.test.ts, the page's services built in happy-dom by
+// packages/effect-diagram/test/stage/browser.test.ts.
 
 export declare namespace Layers {
   /**
-   * `Text.layerBuiltin` + `Text.layerFontsBuiltin` + `Layout.layerBuiltins` + `Preferences.layerStatic(false)`.
-   * `Text.Fonts` is here (spec 01 §149), so `Png.write` with a rasterizer of the program's own needs only `headless`
-   * (G5). Joins in M2: `Drag.VarySolver` (`Drag.layerLevenbergMarquardt`).
+   * `Text.layerBuiltin` + `Text.layerFontsBuiltin` + `Layout.layerBuiltins` + `Drag.layerLevenbergMarquardt` +
+   * `Preferences.layerStatic(false)`. `Text.Fonts` is here (spec 01 §149), so `Png.write` with a rasterizer of the
+   * program's own needs only `headless` (G5).
    */
-  export const headless: Layer.Layer<Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences>
+  export const headless: Layer.Layer<
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences
+  >
   /**
    * `headless` + `Png.layerAuto`. The rasterizer reads its WASM and faces through `FileSystem` and `Path`; the library
-   * reads no platform, so the type requires them and the host provides them (`BunServices.layer`). Joins in M2:
-   * `Drag.VarySolver`.
+   * reads no platform, so the type requires them and the host provides them (`BunServices.layer`).
    */
   export const render: Layer.Layer<
-    Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences | Png.Rasterizer,
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences | Png.Rasterizer,
     Png.PngError,
     FileSystem.FileSystem | Path.Path
   >
   /**
-   * Today `headless` (whose measure server and browser share, so their first scenes agree; `Text.layerCanvas` stays a
-   * page's own choice). Joins in M2: `FrameClock.layerUi`, `Preferences.layerUi` in place of the static preferences,
-   * `A11y.layerUi` with its `Announcer`, and `Drag.VarySolver`.
+   * `headless`'s measure, fonts and solvers (the measure server and browser share, so their first scenes agree;
+   * `Text.layerCanvas` stays a page's own choice) with the page's own services, platform code kept with the views
+   * (`packages/board/src/ui/`): `FrameClock.layerUi` (`ui/frameClock.ts`: the window's animation frames, each tick
+   * stamped with the `Clock`'s time), `Preferences.layerUi` in place of the static preferences (`ui/preferences.ts`:
+   * `prefers-reduced-motion`, followed as it changes) and `A11y.layerUi` with its `Announcer` (`ui/announcer.ts`: live
+   * regions, throttled per key; public as `effect-diagram/A11y`'s `layerUi`). The window is read as it is built; a build
+   * with none dies saying so.
    */
-  export const browser: Layer.Layer<Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences>
+  export const browser: Layer.Layer<
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences | A11y.Announcer
+  >
   /**
-   * Today `headless`: `Text.layerBuiltin` measures alike on every machine, and `FrameClock`'s default is paced on
-   * Effect's `Clock`, so `TestClock` drives it. Joins in M2: `Drag.VarySolver` (`layerLevenbergMarquardt`).
+   * `headless`: `Text.layerBuiltin` measures alike on every machine, and `FrameClock`'s default is paced on Effect's
+   * `Clock`, so `TestClock` drives it.
    */
-  export const test: Layer.Layer<Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences>
+  export const test: Layer.Layer<
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences
+  >
 }
 ```
 
@@ -923,6 +944,6 @@ _Written in M1 against the contracts, each `@ts-expect-error` pinned with its co
       `Layers.browser` / `Layers.headless` / `Layers.test` wire all explicit services in one line.
 - [x] **Extender / Provider Author:** Swapping `Drag.VarySolver` (`layerLevenbergMarquardt` ↔ `layerCobyla`), custom
       `Drag.custom` operators, custom `BoardPlugin`s, custom `ToolState`s, and custom `Board.Persistence` all take ~10 LOC
-      and pass the exact same 14 black-box `DragTesting.feel` & Wrapping laws.
+      and pass the exact same 18 black-box `DragTesting.feel` & Wrapping laws.
 - [x] **AI Agent / LLM Author:** `Board.Event` & `Board.snapshot` expose structured `Problem`s and HLC versions;
       `DragTesting.feel` reports machine-readable `counterexample`s per law without visual QA.

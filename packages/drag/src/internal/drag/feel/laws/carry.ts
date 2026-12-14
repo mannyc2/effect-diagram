@@ -122,7 +122,9 @@ const landsOnStart = <S, A, R, E>(ctx: Ctx<S, A, R, E>, dropped: Option.Option<A
 
 /**
  * `chainRoundTrip`: out through one or two anchors and back along the same points to the press, settled, the scene is
- * the start's (the grab where it was) within half a px, and a drop lands on the start (nothing, or an equal state).
+ * the start's (the grab where it was) within half a px, and a drop lands on the start (nothing, or an equal state). A
+ * continuous state's numbers come back only as near as its solver comes, so where the drag ends continuous its drop is
+ * judged by that scene alone, on the screen, as `order` judges one.
  */
 export const chainRoundTrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(
@@ -151,7 +153,7 @@ export const chainRoundTrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
           )
           const dropped = yield* command(run, "drop", run.session.drop)
           yield* check(
-            landsOnStart(ctx, dropped),
+            end.continuous || landsOnStart(ctx, dropped),
             "out and back along one path, the drop does not land on the start",
             () => ({
               stops,
@@ -171,7 +173,11 @@ interface Edit<S> {
   readonly scene: Scene.Scene
 }
 
-/** Up to two edits that change the scene somewhere by 5 screen px or more, in a seeded order. */
+/**
+ * Up to two edits that change the scene somewhere by 5 screen px or more, in a seeded order. An edit whose scene no
+ * longer draws the held part is left out: the contract aborts the drag there (`Rebased.decision`), and leaves nothing
+ * to rebase.
+ */
 const editsOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
     const out: Array<Edit<S>> = []
@@ -180,7 +186,7 @@ const editsOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       const state = ctx.target.apply(ctx.state, action)
       if (Option.isNone(state) || Equal.equals(state.value, ctx.state)) continue
       const scene = yield* drawn(ctx.target, state.value, ctx.scene)
-      if (Option.isNone(scene)) continue
+      if (Option.isNone(scene) || partMarks(scene.value, ctx.part).size === 0) continue
       if (mostChanged(drawnOf(ctx.scene), drawnOf(scene.value), ctx.zoom, ctx.diag).change < 5) continue
       out.push({ state: state.value, scene: scene.value })
     }

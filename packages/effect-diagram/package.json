@@ -25,6 +25,11 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./A11y": {
+      "@effect-diagram/source": "./src/A11y.ts",
+      "types": "./dist/A11y.d.ts",
+      "default": "./dist/A11y.js"
+    },
     ".": {
       "@effect-diagram/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
@@ -309,6 +314,11 @@
       "@effect-diagram/source": "./src/Time.ts",
       "types": "./dist/Time.d.ts",
       "default": "./dist/Time.js"
+    },
+    "./ToolState": {
+      "@effect-diagram/source": "./src/ToolState.ts",
+      "types": "./dist/ToolState.d.ts",
+      "default": "./dist/ToolState.js"
     },
     "./Track": {
       "@effect-diagram/source": "./src/Track.ts",

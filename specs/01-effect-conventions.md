@@ -156,11 +156,14 @@ Do NOT misuse `ExecutionPlan` for input-based routing or build-time selection:
    - `Layers.render`: `headless` + `Png.layerAuto` (its own `Layer.catchCause` chain). The rasterizer reads its WASM
      and faces through `FileSystem` and `Path`, and the library reads no platform, so `render` requires them in its
      type and the host provides them (`BunServices.layer`).
-   - `Layers.browser`: `headless` until M2, when `FrameClock.layerUi`, `Preferences.layerUi` and `A11y.layerUi` (with
-     its `Announcer`) join.
+   - `Layers.browser`: `headless` plus the page's services, built in M2 with the views in `@effect-diagram/board/ui`
+     (platform code):
+     - a `FrameClock` on animation frames;
+     - `Preferences` that follow the reduced-motion query;
+     - `A11y.layerUi`, an `Announcer` that speaks through live regions.
    - `Layers.test`: `headless`: the built-in measure is alike on every machine, and `FrameClock`'s default is driven by
      `TestClock`.
-   - Every preset gains `Drag.VarySolver` (`Drag.layerLevenbergMarquardt`) in M2.
+   - Every preset provides `Drag.VarySolver` (`Drag.layerLevenbergMarquardt`).
 5. **Standard Library Alignments:**
    - `@effect-diagram/doc/Patch`: `Patch.differ(diagram): Differ.Differ<M, Patch.Patch>` + separate `Patch.rebase(self, over): Option.Option<Patch.Patch>`.
    - `@effect-diagram/doc/Order`: fractional `OrderKey` (`keyBetween`) for conflict-free list ordering.

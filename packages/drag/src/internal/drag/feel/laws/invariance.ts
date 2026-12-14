@@ -209,7 +209,9 @@ export const zoomInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 
 /**
  * A path at 120 Hz, an even number of points: through the anchors in a seeded order, two frames at each (so a stop is a
- * sample at 60 Hz too: a coalesced point is never matched), then on past the last in a run that speeds up.
+ * sample at 60 Hz too: a coalesced point is never matched), then on past the last in a run that speeds up to the end.
+ * No 60 Hz frame travels a third of `admitPx`, the most admission pays a sample: past it a capped admission pays less
+ * at 60 Hz than at 120 Hz, and a landed target's glide (drag-semantics §10) could part the rates by right.
  */
 const ratePath = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
   const press = pressAt(ctx)
@@ -221,10 +223,11 @@ const ratePath = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
     from = stop
   }
   const before = out.length > 2 ? out[out.length - 3] ?? press : press
-  let [at, step] = [from, 2.5]
+  const most = ctx.feel.admitPx / 6 - 0.01
+  let [at, step] = [from, 1.5]
   const angle = hyp(before, from) < 1e-6 ? ctx.random() * 2 * Math.PI : Math.atan2(from.y - before.y, from.x - before.x)
   for (let i = 0; i < 6; i++) {
-    at = toward(at, angle, step)
+    at = toward(at, angle, Math.min(step, most))
     out.push(at)
     step *= 1.5
   }

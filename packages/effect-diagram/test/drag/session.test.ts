@@ -57,6 +57,21 @@ describe("Drag session: stamps", () => {
       expect((yield* s.latest).velocity).toEqual({ x: 6.25, y: 0 })
     }))
 
+  it.effect("knows where the start's own state is at the press, guessed or not: its scene is the press's", () =>
+    Effect.gen(function*() {
+      // The stops at 50 and 250 guessed, the start's own at 150 not; no render ever lands.
+      const spec = Drag.closest([
+        Drag.state<Slider>({ value: 50 }, { guess: knobAt(50) }),
+        Drag.state<Slider>({ value: 150 }),
+        Drag.state<Slider>({ value: 250 }, { guess: knobAt(250) })
+      ])
+      const s = yield* Drag.start(slider({ spec: () => spec, render: () => Effect.never }), pressAt(150))
+      // Half a px along the knob: the start's own state is 0.5 px off, 250 99.5 and 50 100.5. The start shows.
+      yield* s.move(sample(150.5, 1))
+      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 1))
+      expect(stampOf(yield* s.latest)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "" })
+    }))
+
   it.effect("ignores a sample older than one it answered", () =>
     Effect.gen(function*() {
       const s = yield* Drag.start(slider({ spec: () => stops() }), pressAt(50))

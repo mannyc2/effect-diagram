@@ -137,7 +137,7 @@ builds on them.
 
    Each comes with a VisualLaws case and a planted mutant.
 4. G1 green: `Layers.headless`, and `Look.withOverride`'s `palette` → `light`.
-5. G6 green: `Patch.applyAll` and the corrected program.
+5. G6 green: the corrected program (`Problem.fixes` and `Patch.applyUnknown`; no `Patch.applyAll` is needed).
 6. G5 compiles: add `PngError.cause`.
 
 ### M2: Phase 4, drag and board (G3 green)
@@ -155,6 +155,7 @@ builds on them.
     - the flick check can actually fire;
     - laws run against any engine, not `Engine.launch`.
   - Planted mutants: no admission cap, no hysteresis, stale `pointerSeq`, float `matchId`.
+  - A trivial 1-D slider passes every feel law first, before any diagram target is tested.
 - **Board,** in parallel with drag once C2 and C4 are frozen; its commit core doesn't need drag:
   - Restart the commit core.
   - History marks by id.
@@ -164,6 +165,8 @@ builds on them.
   - Wire rebase and ToolState.
   - Build Stage, `effect/ui`, and `BoardView.make` with plugins.
   - InteractionLaws: 6 suites, each with planted mutants.
+  - Tests for two commits that contend, an interrupt mid-commit, undo marks after history is trimmed, and appends made
+    while persistence is being read.
 
 ### M3: Phase 5 (G4 green)
 

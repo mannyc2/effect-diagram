@@ -32,6 +32,11 @@
       "types": "./dist/Layers.d.ts",
       "default": "./dist/Layers.js"
     },
+    "./Stage": {
+      "@effect-diagram/source": "./src/Stage.ts",
+      "types": "./dist/Stage.d.ts",
+      "default": "./dist/Stage.js"
+    },
     "./ui": {
       "@effect-diagram/source": "./src/ui/BoardView.ts",
       "types": "./dist/ui/BoardView.d.ts",

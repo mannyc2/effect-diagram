@@ -172,6 +172,18 @@ already compile against them, after small fixes to their own spec text.
 
 ### M2: Phase 4, drag and board (G3 green)
 
+_In progress, led from gpu since 2026-12-14._
+
+- **Merged so far:**
+  - The v1 drag set aside as `DragV1`/`DragTestingV1` (4e477800), so C2 is built at its final paths while every
+    consumer stays on v1 until it moves.
+  - `v2/m2-drag`: C2's algebra and the single-owner actor, held to the contract export by export.
+  - `Stage`'s contract types, so the stage and the board's drags can be built against them at once.
+- **Decided:** after a rebase the engine keeps the shown scene until the fresh render lands, and it animates the
+  reflow over at least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the
+  engine's work, not the host's.
+  - Until the fix lands, the feel suite marks law 14 `it.fails`.
+
 - **Drag:**
   - Code:
     - A single-owner actor (`Queue.sliding(1)`, `PubSub.sliding`, `TxRef<Status>`) replaces `engine.ts`.

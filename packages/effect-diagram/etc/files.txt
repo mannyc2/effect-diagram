@@ -102,6 +102,8 @@ dist/Solver.d.ts
 dist/Solver.js
 dist/Spring.d.ts
 dist/Spring.js
+dist/Stage.d.ts
+dist/Stage.js
 dist/Story.d.ts
 dist/Story.js
 dist/Svg.d.ts

@@ -4,6 +4,8 @@ dist/Board.d.ts
 dist/Board.js
 dist/Layers.d.ts
 dist/Layers.js
+dist/Stage.d.ts
+dist/Stage.js
 dist/internal/board/board.d.ts
 dist/internal/board/board.js
 dist/internal/board/boardTypes.d.ts

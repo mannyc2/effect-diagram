@@ -285,6 +285,11 @@
       "types": "./dist/Spring.d.ts",
       "default": "./dist/Spring.js"
     },
+    "./Stage": {
+      "@effect-diagram/source": "./src/Stage.ts",
+      "types": "./dist/Stage.d.ts",
+      "default": "./dist/Stage.js"
+    },
     "./Story": {
       "@effect-diagram/source": "./src/Story.ts",
       "types": "./dist/Story.d.ts",

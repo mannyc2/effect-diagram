@@ -76,8 +76,8 @@ const move = (l: Laid, axis: Axis, by: number): number => {
 
 const axisOf = (dimension: string): Axis => (slotOf(dimension) === "x" ? "x" : "y")
 
-/** An align relation as an op: its nodes moved to the guide's value on its axis. */
-export const alignOp = (scope: Laid, r: Align, nodes: ReadonlyArray<Laid>, order: number): Op => {
+/** An align relation as an op, owning what it writes as `id`: its nodes moved to the guide's value on its axis. */
+export const alignOp = (scope: Laid, r: Align, nodes: ReadonlyArray<Laid>, order: number, id: string): Op => {
   const axis = axisOf(r.axis)
   const moved = r.guide === "first" ? Array.drop(nodes, 1) : nodes
   const guide = (): number => {
@@ -87,7 +87,7 @@ export const alignOp = (scope: Laid, r: Align, nodes: ReadonlyArray<Laid>, order
     return Number.sumAll(all) / Number.max(1, all.length)
   }
   return {
-    id: r.id,
+    id,
     order,
     reads: Array.map(r.guide === "first" ? Array.take(nodes, 1) : nodes, (node) => ({ node, axis })),
     writes: Array.map(moved, (node) => ({ node, axis, dimension: r.axis })),
@@ -99,15 +99,21 @@ export const alignOp = (scope: Laid, r: Align, nodes: ReadonlyArray<Laid>, order
   }
 }
 
-/** A distribute relation as an op: each node after the one before it, by the gap. */
-export const distributeOp = (scope: Laid, r: Distribute, nodes: ReadonlyArray<Laid>, order: number): Op => {
+/** A distribute relation as an op, owning what it writes as `id`: each node after the one before it, by the gap. */
+export const distributeOp = (
+  scope: Laid,
+  r: Distribute,
+  nodes: ReadonlyArray<Laid>,
+  order: number,
+  id: string
+): Op => {
   const axis: Axis = r.axis === "horizontal" ? "x" : "y"
   const [start, end] = axis === "x" ? ["left", "right"] : ["top", "bottom"]
   const even = r.spacing === "even"
   const moved = even ? Array.drop(Array.dropRight(nodes, 1), 1) : Array.drop(nodes, 1)
   const size = (l: Laid) => (axis === "x" ? l.width : l.height)
   return {
-    id: r.id,
+    id,
     order,
     reads: Array.map(
       even ? [...Array.take(nodes, 1), ...Array.takeRight(nodes, 1)] : Array.take(nodes, 1),

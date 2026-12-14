@@ -108,14 +108,25 @@ const frame = (scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay): Laid => 
 
 const byId: Order.Order<Frame> = /*#__PURE__*/ Order.mapInput(String.Order, (f: Frame) => f[0].id)
 
+/**
+ * The owner a relation claims as: its id, or for the second and later relations of a scope that share one (two given
+ * no id on the same refs and axis make the same), its id and `#n`, so that their claims clash as two owners.
+ */
+const ownerOf = (seen: Map<string, number>, id: string): string => {
+  const n = (seen.get(id) ?? 0) + 1
+  seen.set(id, n)
+  return n === 1 ? id : `${id}#${n}`
+}
+
 const opsOf = (scope: Laid, relations: ReadonlyArray<Relation>, idx: Names.Index) => {
   const ops: Array<Op> = []
   const frames: Array<Frame> = []
+  const seen = new Map<string, number>()
   for (const r of relations) {
     if (!isAnyRelation(r)) return fail("SolverFailed", r.id, [], [r.id], `no relation "${r._tag}"`)
     const nodes = Array.map(r.refs, (ref) => Names.resolve(idx, scope.prefix, ref.id, r.id))
-    if (r._tag === "Align") ops.push(alignOp(scope, r, nodes, ops.length))
-    else if (r._tag === "Distribute") ops.push(distributeOp(scope, r, nodes, ops.length))
+    if (r._tag === "Align") ops.push(alignOp(scope, r, nodes, ops.length, ownerOf(seen, r.id)))
+    else if (r._tag === "Distribute") ops.push(distributeOp(scope, r, nodes, ops.length, ownerOf(seen, r.id)))
     else frames.push([r, nodes])
   }
   for (const [l, at] of placedIn(scope)) ops.push(placeOp(scope, l, at, idx, ops.length))

@@ -319,6 +319,27 @@ describe("Visual", () => {
       expect(end(mark(Visual.evaluate(prepared, { poses: new Map([["b", { y: 30 }]]) }), "e"))).toEqual([100, 50])
     }).pipe(Effect.provide(Testing.fixedText())))
 
+  it("keeps a scene's groups once under a visual drawn behind it, and taken apart in front of itself emptied", () => {
+    const s: Scene.Scene = {
+      ...Scene.empty(100, 60),
+      marks: [
+        { _tag: "Rect", id: "a", role: "node", x: 10, y: 10, width: 30, height: 20, group: "g" },
+        { _tag: "Rect", id: "b", role: "node", x: 50, y: 10, width: 30, height: 20, group: "h" }
+      ],
+      groups: [{ id: "g", opacity: 0.5 }, { id: "h", parent: "g" }]
+    }
+    // The scene's own two groups, each once: the visual behind it draws none.
+    const behind = sync(Visual.withBackdrop(Visual.fromScene(s), Visual.rect({ width: 100, height: 60 })))
+    expect(behind.groups).toEqual([{ id: "g", opacity: 0.5 }, { id: "h", parent: "g" }])
+    expect(Array.map(behind.marks, (m) => m.id)).toEqual(["v.0", "a", "b"])
+    // A drawing taken apart: its marks in front of the scene emptied of them, which keeps the groups.
+    const apart = Visual.withBackdrop(
+      Visual.fromScene({ ...s, marks: [] }),
+      Visual.fromScene({ ...Scene.empty(100, 60), marks: s.marks })
+    )
+    expect(sync(apart).groups).toEqual([{ id: "g", opacity: 0.5 }, { id: "h", parent: "g" }])
+  })
+
   it("draws a connector and a callout in a posed group where the group's cards are, posed once", () => {
     const a = Visual.ref("a")
     const b = Visual.ref("b")

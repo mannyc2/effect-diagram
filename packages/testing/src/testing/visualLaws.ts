@@ -10,7 +10,8 @@
  * - `connectAttached`: after Stage 2 moves nodes, every connector still ends on its nodes' outlines (half a pixel),
  *   and an orthogonal route keeps every segment on an axis.
  * - `bounds`: every mark of a stacked, gridded or padded visual lies within the scene's size.
- * - `contiguousGroups`: the marks of each group are one run, as writers draw them.
+ * - `contiguousGroups`: the marks of each group are one run, as writers draw them, and each group is listed once (a
+ *   scene drawn again with a visual behind it too).
  *
  * Each law checks a guide visual first and then `runs` (50 unless given) drawn with `effect/Arbitrary`; a failure
  * carries the shrunk counterexample and the token that replays it (`LawResult`).
@@ -498,7 +499,26 @@ const ancestors = (scene: Scene.Scene, group: string | undefined): ReadonlyArray
   return out
 }
 
-/** The marks of each group are one run of the scene's marks (writers draw a group's run as one element). */
+/** Why a scene's groups are not each listed once with their marks one run, if they are not. */
+const apart = (scene: Scene.Scene): Option.Option<string> => {
+  const within = Array.map(scene.marks, (m) => ancestors(scene, m.group))
+  const ids = Array.map(scene.groups ?? [], (g) => g.id)
+  const twice = Array.findFirst(ids, (id, i) => Array.contains(Array.take(ids, i), id))
+  if (Option.isSome(twice)) return Option.some(`group ${twice.value} is listed twice`)
+  return Array.findFirst(ids, (id) => {
+    const at = Array.flatMap(within, (gs, i) => (Array.contains(gs, id) ? [i] : []))
+    const [lo, hi] = [at[0] ?? 0, at[at.length - 1] ?? 0]
+    return at.length > 0 && hi - lo + 1 !== at.length
+      ? Option.some(`group ${id}'s marks are split (${Array.join(Array.map(at, (i) => `${i}`), ", ")})`)
+      : Option.none()
+  })
+}
+
+/**
+ * The marks of each group are one run of the scene's marks (writers draw a group's run as one element), and each group
+ * is listed once: in the scene drawn, in that scene drawn again with a visual behind it (`withBackdrop(fromScene(s),
+ * v)`), and in it taken apart, its marks in front of it emptied of them (as a diagram's drawing compiles back).
+ */
 export const contiguousGroups = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   check("contiguousGroups", boxes(2), [GUIDE], (bs) =>
     Effect.gen(function*() {
@@ -507,16 +527,28 @@ export const contiguousGroups = (options?: VisualLawOptions): Effect.Effect<LawR
         Visual.row(pair, { gap: 4 }).pipe(Visual.withId(`g${i}`), Visual.withOpacity(0.5)))
       const v = Visual.column(rows, { gap: 8 }).pipe(Visual.withId("all"), Visual.withPose({ rotate: 5 }))
       const scene = (yield* prepared(v, { boxes: bs }, options)).scene
-      const within = Array.map(scene.marks, (m) =>
-        ancestors(scene, m.group))
-      for (const g of scene.groups ?? []) {
-        const at = Array.flatMap(within, (gs, i) => (Array.contains(gs, g.id) ? [i] : []))
-        const [lo, hi] = [at[0] ?? 0, at[at.length - 1] ?? 0]
-        if (at.length > 0 && hi - lo + 1 !== at.length) {
-          return yield* broken(
-            { boxes: bs },
-            `group ${g.id}'s marks are split (${Array.join(Array.map(at, (i) => `${i}`), ", ")})`
+      const size = { width: scene.width, height: scene.height }
+      const again: ReadonlyArray<readonly [string, Visual.Visual<"sync">]> = [
+        ["a visual behind it", Visual.withBackdrop(Visual.fromScene(scene), Visual.rect(size))],
+        [
+          "taken apart",
+          Visual.withBackdrop(
+            Visual.fromScene({ ...scene, marks: [] }),
+            Visual.fromScene({ ...Scene.empty(size.width, size.height), marks: scene.marks })
           )
-        }
+        ]
+      ]
+      const drawn = [
+        ["drawn", scene] as const,
+        ...yield* Effect.forEach(
+          again,
+          ([how, w]) =>
+            Effect.map(prepared(w, { boxes: bs, how }, options), (p) => [how, p.scene] as const),
+          { concurrency: 1 }
+        )
+      ]
+      for (const [how, s] of drawn) {
+        const why = apart(s)
+        if (Option.isSome(why)) return yield* broken({ boxes: bs, how }, `${how}: ${why.value}`)
       }
     }), options)

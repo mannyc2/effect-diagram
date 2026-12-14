@@ -22,7 +22,7 @@ Phase 2 splits v1's monolithic `@effect-diagram/motion` cleanly into two strictl
     sideways `drag → motion` dependency!
 - **Layer 3a — `@effect-diagram/motion` (Temporal State-Space Algebra):**
   - Owns `Signal<out A>` (`Duration.Input` boundary + `sample(ms)` and integer-`Tick` / rational-`Fps` `atFrame` kernel
-    twins + lazy cycle detection), `Target` (`Visual.Ref | Part.PartRef | Part.Select | string`), `Position` (GSAP
+    twins + lazy cycle detection), `Target` (`Visual.Ref | Part.Ref | Part.Select | string`), `Position` (GSAP
     constructors), `Clip` & `Timeline` (WAAPI `composite`/`overwrite`, Manim `lagRatio`/`passingFlash`/`circumscribe`/
     `spotlight`, prop-classified `visualSignal`, `Motion.gen`, `Motion.SpecSchema`, static `ResourceManifest`),
     `FrameClock` (`Context.Reference`), `Preferences` (`Context.Service` holding `SubscriptionRef<boolean>`), and scoped
@@ -499,10 +499,10 @@ export type PlayerTypeId = typeof PlayerTypeId
 /** Universal target selector across `Visual`, `Diagram`, and raw `Scene` ids. */
 export type Target =
   | Visual.Ref
-  | Part.PartRef
+  | Part.Ref
   | Part.Select
   | string
-  | ReadonlyArray<Visual.Ref | Part.PartRef | string>
+  | ReadonlyArray<Visual.Ref | Part.Ref | string>
 
 export type EmphasisName = "pulse" | "shake" | "float" | "tilt" | "highlight"
 export type Composite = "replace" | "add" | "accumulate"

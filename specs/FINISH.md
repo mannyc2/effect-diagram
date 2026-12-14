@@ -179,10 +179,22 @@ _In progress, led from gpu since 2026-12-14._
     consumer stays on v1 until it moves.
   - `v2/m2-drag`: C2's algebra and the single-owner actor, held to the contract export by export.
   - `Stage`'s contract types, so the stage and the board's drags can be built against them at once.
-- **Decided:** after a rebase the engine keeps the shown scene until the fresh render lands, and it animates the
-  reflow over at least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the
-  engine's work, not the host's.
-  - Until the fix lands, the feel suite marks law 14 `it.fails`.
+  - `v2/m2-board`: the board's commit core on one `TxRef<BoardDoc>`, with `accept` outside the transaction. It adds
+    history marks by id, persistence that subscribes before it reads, and interrupt-safe commits. All seven audited
+    p4-board bugs were real, and each is held by a test with its mutant.
+  - `v2/m2-core`: core's catalog over the new Drag (`Diagram.dragTarget`, `generate`, `moves`, `valueSpec`,
+    `Diagram.actor`). Core's v1 API stands aside as `dragTargetV1`/`dragV1` until its callers move.
+  - `v2/m2-feel` phase 1: the 18 feel laws, stated over previews and proven on hand-built engines (one correct, 27
+    broken).
+  - `v2/m2-stage`: `Stage`, `ToolState`, the browser services in `Layers.browser`, `effect-diagram/A11y`, and G3's
+    Stage half. It fixed two scene bugs: `withId` now names a part, and a backdrop's own size counts.
+- **Decided:**
+  - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
+    least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
+    not the host's.
+  - A render that lands while the pointer rests fades in by time (law 2, `still`: no jumps), as spec 04 says. Spec 04
+    is not loosened.
+  - Until the engine follow-up lands, the feel suite marks the laws it fails `it.fails`, each naming its fix.
 
 - **Drag:**
   - Code:
@@ -279,7 +291,8 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
   - drag no longer depends on motion;
   - `Motion.gen` and `yield*`.
 - **Phase 3:** Story's `film` verb; the inheritance law.
-- **Phase 4:** real COBYLA; the quadratic velocity fit; hull drop zones; the chain stack pops.
+- **Phase 4:** real COBYLA; hull drop zones; natural-neighbour weights for `between`, which uses Delaunay weights
+  today. M2 built the quadratic velocity fit and the chain stack's pops.
 - **Curation:** a script diffs each sheet's export list against the built API.
 
 ### M7: ship (goals 3 and 4)

@@ -76,7 +76,7 @@ export interface Diagram<M, E = M> extends Drawable<M>, Pipeable.Pipeable, Inspe
   readonly table: Option.Option<Data.Table>
   readonly drag: Option.Option<Drag.Override<M>>
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
-  readonly part: <K extends Part.Collections<M>>(collection: K, id: string) => Part.PartRef
+  readonly part: <K extends Part.Collections<M>>(collection: K, id: string) => Part.Ref
   readonly at: <K extends Part.Collections<M>>(collection: K, id: string) => Optic.Optional<M, Part.ElementOf<M, K>>
   /** Type-safe `Part.Select` builder: autocompletes user model fields while compiling to plain JSON `Part.Select` (zero hardcoded fields). */
   readonly select: <K extends Part.Collections<M>>(

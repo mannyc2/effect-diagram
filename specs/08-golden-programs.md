@@ -197,7 +197,7 @@ export const runReel = (videoLayer: Video.EncoderLayer) =>
 - `Motion.show` and `Motion.morph` accept `Visual.PreparedVisual` directly (not just flattened `Scene.Scene`), keeping
   Stage-2 `Visual.connect` rubber-banding live during transitions.
 - `Flowchart.Flowchart.part("nodes", "api")` feeds straight into `Motion.camera`, `Motion.passingFlash`, and
-  `Motion.circumscribe` (`Target` accepts `Visual.Ref | Part.PartRef | Part.Select | string`).
+  `Motion.circumscribe` (`Target` accepts `Visual.Ref | Part.Ref | Part.Select | string`).
 - `Video.encode` as a `dual` module-level service accessor keeps `Frames.stream(...).pipe(Video.encode(...))` in one
   continuous pipeline (`API-06`).
 - `Story.step` builds on `Diagram<M, E>` with zero mutation of `Flowchart.Flowchart.schema`.

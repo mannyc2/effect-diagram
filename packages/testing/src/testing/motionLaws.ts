@@ -51,6 +51,13 @@ const drawnSize = (scene: Scene.Scene, m: Scene.Text): number => {
   return m.font.size * scene.fit.scale * Math.min(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]))
 }
 
+/** Each id a message may say `${id} is ` of: the text before each " is " in it. */
+const idsSaid = (message: string): ReadonlyArray<string> =>
+  Array.flatMap(
+    Array.range(0, message.length),
+    (at) => String.startsWith(" is ", at)(message) ? [String.slice(message, 0, at)] : []
+  )
+
 const Zoom = /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0.1, maximum: 4 }))
 
 /**
@@ -73,11 +80,12 @@ export const cameraText = <M, E>(
       const end = timeline.at(timeline.duration)
       const k = zoomOf(end.camera)
       if (!near(k, zoom)) return yield* broken({ model, zoom }, `the camera ends at zoom ${k}, not ${zoom}`)
-      const found = Motion.audit(timeline, { minText })
+      // Every id the audit's small text at the end may name, read once: a mark is said when a message starts
+      // `${id} is `, so the ids are the text before each " is " in those messages.
+      const ids = new Set(Array.flatMap(Motion.audit(timeline, { minText }), (f) =>
+        f.problem.code === "small-text" && f.end >= timeline.durationMs ? idsSaid(f.problem.message) : []))
       const said = (m: Scene.Mark) =>
-        Array.some(found, (f) =>
-          f.problem.code === "small-text" && f.end >= timeline.durationMs &&
-          String.startsWith(f.problem.message, `${m.id} is `))
+        ids.has(m.id)
       const small = Array.findFirst(end.marks, (m) => {
         if (m._tag !== "Text" || !Array.some(m.lines, String.isNonEmpty)) return false
         const size = drawnSize(end, m)

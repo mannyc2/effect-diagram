@@ -1,12 +1,14 @@
 /**
  * Anchors: the points of the Fletcher / CeTZ algebra on laid-out nodes. A named spot or an angle is traced on the
- * node's outline (its rectangle, rounded corners, ellipse or polygon, or its backdrop's), the trace taken where the
- * node is at rest and then carried through the node's pose, so a posed node's anchor is on its posed outline.
+ * node's outline (its rectangle, rounded corners, ellipse or path, every contour of it, or its backdrop's) with
+ * `Scene.trace`, at the crossing farthest along the ray from the node's centre (a concave node's outer side, a ring's
+ * outer contour), the trace taken where the node is at rest and then carried through the node's pose, so a posed
+ * node's anchor is on its posed outline.
  */
-import * as Array from "effect/Array"
-import { anchor } from "../scene/outline.ts"
-import { apply, polyline } from "../scene/outline.ts"
+import * as Option from "effect/Option"
+import { apply } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
+import { trace as traceMark } from "../scene/trace.ts"
 import { SPOT } from "./arrange.ts"
 import type { Laid, Shape } from "./laid.ts"
 import type { AnchorExpr, Ref } from "./visualTypes.ts"
@@ -25,6 +27,8 @@ export const shapeOf = (l: Laid): Shape => {
   return back === undefined ? { _tag: "Box" } : shapeOf(back)
 }
 
+const center = (b: Scene.Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+
 const markOf = (t: Target): Scene.Mark => {
   const { x, y, width, height } = t.box
   switch (t.shape._tag) {
@@ -38,14 +42,8 @@ const markOf = (t: Target): Scene.Mark => {
         rx: width / 2,
         ry: height / 2
       }
-    case "Poly": {
-      const p = t.shape.points
-      const points = Array.makeBy(
-        Math.floor(p.length / 2),
-        (i) => ({ x: x + (p[2 * i] ?? 0), y: y + (p[2 * i + 1] ?? 0) })
-      )
-      return { _tag: "Path", id: "", role: "node", outline: polyline(points, { closed: t.shape.closed }) }
-    }
+    case "Poly":
+      return { _tag: "Path", id: "", role: "node", outline: t.shape.outline, transform: [1, 0, 0, 1, x, y] }
     case "Rect":
       return { _tag: "Rect", id: "", role: "node", x, y, width, height, radius: t.shape.radius }
     default:
@@ -53,11 +51,16 @@ const markOf = (t: Target): Scene.Mark => {
   }
 }
 
-/** The point of a node's outline (or box) on the ray from its centre toward a point at rest. */
+/**
+ * The point of a node's outline (or box) on the ray from its centre toward a point at rest, where the ray last leaves
+ * it; the centre when the node has no size or the point is the centre.
+ */
 export const trace = (t: Target, toward: Scene.Point, box: boolean): Scene.Point => {
   const b = t.box
-  if (b.width <= 0 || b.height <= 0) return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-  return anchor(markOf(box ? { box: b, shape: { _tag: "Box" } } : t), toward)
+  const c = center(b)
+  if (b.width <= 0 || b.height <= 0) return c
+  const mark = markOf(box ? { box: b, shape: { _tag: "Box" } } : t)
+  return Option.getOrElse(traceMark(mark, { x: toward.x - c.x, y: toward.y - c.y }, { origin: c }), () => c)
 }
 
 /** Where a spot of a box is. */
@@ -65,8 +68,6 @@ export const spotOf = (b: Scene.Box, spot: keyof typeof SPOT): Scene.Point => {
   const [u, v] = SPOT[spot]
   return { x: b.x + u * b.width, y: b.y + v * b.height }
 }
-
-const center = (b: Scene.Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 
 const moved = (t: Target, p: Scene.Point): Scene.Point => (t.matrix === undefined ? p : apply(t.matrix, p.x, p.y))
 

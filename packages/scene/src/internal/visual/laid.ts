@@ -17,7 +17,8 @@ export type Shape =
   | { readonly _tag: "Box" }
   | { readonly _tag: "Rect"; readonly radius: number }
   | { readonly _tag: "Ellipse" }
-  | { readonly _tag: "Poly"; readonly points: ReadonlyArray<number>; readonly closed: boolean }
+  /** A path's or polygon's outline, every contour of it, moved so that its box starts at the node's origin. */
+  | { readonly _tag: "Poly"; readonly outline: Scene.Outline }
   /** A backdrop's: the node is traced as its backdrop is. */
   | { readonly _tag: "Like"; readonly index: number }
 

@@ -51,6 +51,16 @@ const bern = (b0: number, b1: number, b2: number, b3: number, s: number): number
   return u * u * u * b0 + 3 * u * u * s * b1 + 3 * u * s * s * b2 + s * s * s * b3
 }
 
+/**
+ * A cubic's value at `s` by de Casteljau's halving (lerps of lerps): exact where the cubic is constant (a straight
+ * side's own coordinate), which the sum of Bernstein terms is not.
+ */
+const casteljau = (b0: number, b1: number, b2: number, b3: number, s: number): number => {
+  const lerp = (a: number, b: number) => a + (b - a) * s
+  const [c0, c1, c2] = [lerp(b0, b1), lerp(b1, b2), lerp(b2, b3)]
+  return lerp(lerp(c0, c1), lerp(c1, c2))
+}
+
 /** Where a cubic's derivative is 0 inside (0, 1), in order: the ends of the stretches where it runs one way. */
 const turns = (b0: number, b1: number, b2: number, b3: number): Array<number> => {
   // f'(s) / 3 = a s² + b s + c
@@ -117,12 +127,11 @@ const crossings = (outline: Scene.Outline, o: Point, d: Point): Array<Crossing> 
       const f = (k: number) => nx * (v(k) - o.x) + ny * (v(k + 1) - o.y)
       for (const s of roots(f(0), f(2), f(4), f(6))) {
         const u = 1 - s
-        const point = {
-          x: bern(v(0), v(2), v(4), v(6), s),
-          y: bern(v(1), v(3), v(5), v(7), s)
-        }
-        const t = ((point.x - o.x) * d.x + (point.y - o.y) * d.y) / dd
+        const on = { x: casteljau(v(0), v(2), v(4), v(6), s), y: casteljau(v(1), v(3), v(5), v(7), s) }
+        const t = ((on.x - o.x) * d.x + (on.y - o.y) * d.y) / dd
         if (!(t > 0)) continue
+        // The crossing is on the ray: taken there, the rounding across it goes (a level ray keeps its own y exactly).
+        const point = { x: d.x === 0 ? o.x : on.x, y: d.y === 0 ? o.y : on.y }
         const dv = (k: number) =>
           3 * u * u * (v(k + 2) - v(k)) + 6 * u * s * (v(k + 4) - v(k + 2)) + 3 * s * s * (v(k + 6) - v(k + 4))
         out.push({ t, point, tangent: { x: dv(0), y: dv(1) } })

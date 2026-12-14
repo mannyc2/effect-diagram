@@ -15,6 +15,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as Schedule from "effect/Schedule"
 import * as String from "effect/String"
 
 /** A 1×1 PNG. */
@@ -38,6 +39,8 @@ interface Answer {
   readonly headers?: Record<string, string>
   readonly body: Uint8Array | "endless"
 }
+
+const released = (e: Exchange) => e.signal.aborted || e.body.ended || e.body.cancelled
 
 /** A web that answers each address with `answers`, a 1×1 PNG where it has none, and keeps every exchange. */
 const web = (answers: Readonly<Record<string, Answer>>) => {
@@ -194,4 +197,35 @@ describe("Assets.isPublicAddress", () => {
         []
       )
     }))
+})
+
+describe("Assets.layerHttp: responses", () => {
+  const answers: Readonly<Record<string, Answer>> = {
+    "https://cdn.test/moved.png": { status: 302, headers: { location: "/dot.png" }, body: "endless" },
+    "https://cdn.test/missing.png": { status: 404, body: "endless" },
+    "https://cdn.test/busy.png": { status: 503, body: "endless" },
+    "https://cdn.test/declared.png": {
+      status: 200,
+      headers: { "content-type": "image/png", "content-length": "1000000000" },
+      body: "endless"
+    },
+    "https://cdn.test/endless.png": { status: 200, body: "endless" }
+  }
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    ["a redirect, followed", "https://cdn.test/moved.png"],
+    ["a 404", "https://cdn.test/missing.png"],
+    ["a 503, tried again", "https://cdn.test/busy.png"],
+    ["a Content-Length past maxBytes", "https://cdn.test/declared.png"],
+    ["a body that streams past maxBytes", "https://cdn.test/endless.png"]
+  ]
+  for (const [what, href] of cases) {
+    it.effect(`are each released once read: ${what}`, () =>
+      Effect.gen(function*() {
+        const { exchanges } = yield* through(href, { maxBytes: 16 * 1024, retry: Schedule.recurs(1) }, answers)
+        expect(exchanges.length).toBeGreaterThan(0)
+        expect(Array.map(exchanges, (e) => [e.href, released(e)])).toEqual(
+          Array.map(exchanges, (e) => [e.href, true])
+        )
+      }))
+  }
 })

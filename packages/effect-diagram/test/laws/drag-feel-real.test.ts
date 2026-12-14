@@ -35,7 +35,7 @@ const ALL: ReadonlyArray<Name> = ["stops", "continuous", "blended", "unguessed"]
 
 /**
  * The targets a law has something to check on: every one, but where the law reads continuous previews only (a vary's,
- * a between's), and the far field, which only a between has.
+ * a between's), the far field, which only a between has, and the hysteresis bands, which lie only between stops.
  */
 const reaches = (law: DragTesting.Law): ReadonlyArray<Name> => {
   switch (law) {
@@ -45,6 +45,8 @@ const reaches = (law: DragTesting.Law): ReadonlyArray<Name> => {
       return ["continuous", "blended"]
     case "betweenFarField":
       return ["blended"]
+    case "zoomInvariance":
+      return ["stops", "unguessed"]
     default:
       return ALL
   }

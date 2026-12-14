@@ -1,9 +1,9 @@
 /**
  * The laws on what must not change the match: `small` (the match goes back only after `stickinessPx` of travel, and a
- * continuous state glides), `zoomInvariance` (at another zoom, one scene path gives the same matches, and every
- * hysteresis band is as wide on the screen), `rateInvariance` (60 Hz with the 120 Hz points coalesced gives the same
- * matches as 120 Hz, and the release velocity within 5%) and `order` (whatever order the renders land in, the settled
- * match is the same, and a continuous state's scene within half a screen px).
+ * continuous state glides), `zoomInvariance` (at another zoom, every hysteresis band is as wide on the screen),
+ * `rateInvariance` (60 Hz with the 120 Hz points coalesced gives the same matches as 120 Hz, and the release velocity
+ * within 5%) and `order` (whatever order the renders land in, the settled match is the same, and a continuous
+ * state's scene within half a screen px).
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -119,9 +119,17 @@ const led = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, lead: Reado
 const switched = <A>(from: Drag.Preview<A>, to: Drag.Preview<A>): boolean =>
   to.matchId !== from.matchId && !(from.continuous && to.continuous)
 
+/** Where the match first changes on a line, in screen px from its start, and the matches either side. */
+interface Change {
+  readonly d: number
+  readonly from: string
+  readonly to: string
+}
+
 /**
- * How far from `from` toward `to` the match first changes, in screen px, the pointer led to `from` along `lead`:
- * found in steps a little over `jitterPx`, then to `FINE` in a second session, each probe a move from `jitterPx` back.
+ * How far from `from` toward `to` the match first changes, in screen px, the pointer led to `from` along `lead`, and
+ * what it changes from and to: found in steps a little over `jitterPx`, then to `FINE` in a second session, each probe
+ * a move from `jitterPx` back.
  */
 const firstChange = <S, A, R, E>(ctx: Ctx<S, A, R, E>, lead: ReadonlyArray<Point>, from: Point, to: Point) =>
   Effect.gen(function*() {
@@ -132,68 +140,57 @@ const firstChange = <S, A, R, E>(ctx: Ctx<S, A, R, E>, lead: ReadonlyArray<Point
       Effect.gen(function*() {
         const shown = yield* led(ctx, run, lead)
         for (let d = coarse; d < len + coarse; d += coarse) {
-          if (switched(shown, yield* move(run, at(d), HZ120))) return Option.some(Math.min(d, len))
+          const p = yield* move(run, at(d), HZ120)
+          if (switched(shown, p)) return Option.some({ d: Math.min(d, len), from: shown.matchId, to: p.matchId })
         }
-        return Option.none<number>()
+        return Option.none<Change>()
       }))
     if (Option.isNone(found)) return found
     const end = found.value
     return yield* session(ctx, { opened: true }, (run) =>
       Effect.gen(function*() {
         const shown = yield* led(ctx, run, lead)
-        for (let d = coarse; d <= end - coarse + 1e-9; d += coarse) yield* move(run, at(d), HZ120)
-        for (let d = end - coarse + FINE; d < end + 1e-9; d += FINE) {
+        for (let d = coarse; d <= end.d - coarse + 1e-9; d += coarse) yield* move(run, at(d), HZ120)
+        for (let d = end.d - coarse + FINE; d < end.d + 1e-9; d += FINE) {
           yield* move(run, at(d - coarse), HZ120)
-          if (switched(shown, yield* move(run, at(d), HZ120))) return Option.some(d)
+          const p = yield* move(run, at(d), HZ120)
+          if (switched(shown, p)) return Option.some({ d, from: shown.matchId, to: p.matchId })
         }
         return Option.some(end)
       }))
   })
 
-/** The hysteresis band between two anchors, in screen px: where the match changes going there, less where it changes back. */
+/**
+ * The hysteresis band between two anchors, in screen px: where the match changes going there, less where it changes
+ * back. Only where their states hand over to each other directly: with another state between them, or none, where the
+ * match changes says where that one starts (a drop zone's edge, drawn in the scene's px), not where a hold lets go.
+ */
 const band = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Point, b: Point) =>
   Effect.gen(function*() {
     const [press, from, to] = [pressAt(ctx), toScreen(ctx.zoom, a), toScreen(ctx.zoom, b)]
     const there = yield* firstChange(ctx, line(press, from, 6), from, to)
     if (Option.isNone(there)) return Option.none<number>()
     const back = yield* firstChange(ctx, through(press, [from, to], 6), to, from)
-    return Option.map(back, (d) => there.value + d - hyp(from, to))
+    return Option.flatMap(back, (bk) =>
+      bk.to === there.value.from && there.value.to === bk.from
+        ? Option.some(there.value.d + bk.d - hyp(from, to))
+        : Option.none())
   })
-
-/** The matches along a path given in the scene's space, at the run's zoom. */
-const idsAlong = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>) =>
-  session(ctx, { opened: true }, (run) =>
-    Effect.gen(function*() {
-      yield* ready(ctx, run)
-      const from = run.seen.length - 1
-      yield* walk(run, Array.map(path, (p) => toScreen(ctx.zoom, p)), HZ120)
-      return idsOf(run.seen.slice(from))
-    }))
 
 const sameIds = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && Array.every(a, (x, i) => x === b[i])
 
 /**
- * `zoomInvariance`: at every zoom but 1, compared with zoom 1: one scene path (anchor to its neighbour and back) gives
- * the same matches, and each hysteresis band is as wide on the screen, to `3 · FINE` px. At zoom 1 alone it has nothing
- * to compare, and checks nothing.
+ * `zoomInvariance`: every feel distance is screen px (drag-semantics §7), so at every zoom but 1, each hysteresis band
+ * between an anchor and its neighbour, where their states hand over directly, is as wide on the screen as at zoom 1, to
+ * `3 · FINE` px. One scene path's matches are not held equal: where a screen-px gap decides them (`whenFar`'s), the
+ * path crosses it at one zoom and rightly not at another. At zoom 1 alone it has nothing to compare: it checks nothing.
  */
 export const zoomInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
     if (ctx.zoom === 1) return
     const one = atZoom(ctx, 1)
     for (const [a, b] of pairsOf(ctx)) {
-      const path = through(ctx.press, [a, b, a], (ctx.feel.jitterPx + 0.5) / Math.min(ctx.zoom, 1))
-      const [here, there] = [yield* idsAlong(ctx, path), yield* idsAlong(one, path)]
-      yield* check(
-        sameIds(here, there),
-        `one scene path matches differently at zoom ${ctx.zoom} and at zoom 1`,
-        () => ({
-          here,
-          there
-        })
-      )
-      ctx.tally.checked += 1
       const [wide, wide1] = [yield* band(ctx, a, b), yield* band(one, a, b)]
       if (Option.isNone(wide) || Option.isNone(wide1)) continue
       yield* check(

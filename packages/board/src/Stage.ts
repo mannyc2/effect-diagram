@@ -28,8 +28,9 @@
  * 1, unless given). A drag keeps the camera of its press, so the camera holds still while a drag is in hand.
  *
  * The page's tools run beside the stage: each is started once and stepped with every input, in order, before the
- * stage handles it. A clip (`play`) plays in a player of its own on the frame clock, presets and motion preferences
- * the stage was made in.
+ * stage handles it. A tool that throws fails that input alone: its caller sees the defect, the stage leaves the input
+ * unhandled and the tools as they were, and goes on. A clip (`play`) plays in a player of its own on the frame clock,
+ * presets and motion preferences the stage was made in.
  *
  * @since 1.0.0
  */

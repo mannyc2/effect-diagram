@@ -321,7 +321,8 @@ const turn = <S, A, R, E>(a: Actor<S, A, R, E>, message: Message<S, A>): Effect.
     case "Preview":
       return previewed(a, message.held, message.preview)
     case "Input":
-      return reply(handle(a, message.input), message.done)
+      // Suspended: the tools are the page's code, so one that throws fails this input, told to its caller, not the actor.
+      return reply(Effect.suspend(() => handle(a, message.input)), message.done)
     case "SetState":
       return reply(setState(a, message.state), message.done)
   }

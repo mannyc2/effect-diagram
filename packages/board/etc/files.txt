@@ -16,6 +16,8 @@ dist/internal/board/cast.d.ts
 dist/internal/board/cast.js
 dist/internal/board/commit.d.ts
 dist/internal/board/commit.js
+dist/internal/board/conflict.d.ts
+dist/internal/board/conflict.js
 dist/internal/board/history.d.ts
 dist/internal/board/history.js
 dist/internal/board/hlc.d.ts
@@ -36,6 +38,8 @@ dist/internal/board/play.d.ts
 dist/internal/board/play.js
 dist/internal/board/rebase.d.ts
 dist/internal/board/rebase.js
+dist/internal/board/space.d.ts
+dist/internal/board/space.js
 dist/ui/BoardView.d.ts
 dist/ui/BoardView.js
 dist/ui/board/component.d.ts

@@ -3,7 +3,7 @@
  * measured), marked by the selection, the drag and the zoom; the keys and focus on the board's box, and the one
  * mount that takes the pointer, the wheel, a pinch and the box's size, its gestures mapped to the board's messages.
  */
-import * as Drag from "@effect-diagram/drag/DragV1"
+import * as Drag from "@effect-diagram/drag/Drag"
 import * as Svg from "@effect-diagram/render/Svg"
 import * as Camera from "@effect-diagram/scene/Camera"
 import * as Scene from "@effect-diagram/scene/Scene"

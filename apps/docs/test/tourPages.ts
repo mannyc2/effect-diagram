@@ -5,7 +5,6 @@
  * same.
  */
 import * as Diagram from "effect-diagram/Diagram"
-import type * as Drag from "effect-diagram/DragV1"
 import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as Text from "effect-diagram/Text"
@@ -61,7 +60,7 @@ export interface TourPage {
   readonly facts: Character.Facts
   readonly html: string
   /** The live board its drawing is (an example with `drag`): what answers where a part the character carries drops. */
-  readonly board?: { readonly target: Drag.Target<unknown>; readonly model: unknown } | undefined
+  readonly board?: { readonly target: Diagram.DragTarget<unknown>; readonly model: unknown } | undefined
 }
 
 const splice = (html: string, islands: Readonly<Record<string, string>>): string =>
@@ -150,7 +149,7 @@ const page = Effect.fnUntraced(function*(
     drawing
   }
   const html = yield* HtmlServer.renderToHtml(SheetPage(site, input), {}, once)
-  const target = Diagram.dragTargetV1(p.diagram, p.look === undefined ? {} : { look: p.look })
+  const target = Diagram.dragTarget(p.diagram, p.look === undefined ? {} : { look: p.look })
   const board = Array.contains(e.features, "drag") ? { target, model: p.checked } : undefined
   return { facts: Character.sheetFacts(e.id, drawing), html: html.html, board }
 })

@@ -135,11 +135,18 @@ export const positions = <M, E>(
   s: On<M>,
   target: "model" | "look",
   patch: Patch.Patch
-): Patch.Patch => {
-  const resolved = target === "look"
-    ? patch
-    : Result.getOrElse(Patch.resolve(diagram)(s.model, patch), () => patch)
-  let at: unknown = docOf(diagram, s, target).doc
+): Patch.Patch => (target === "look" ? walked(s.look, patch) : modelPositions(diagram, s.model, patch))
+
+/** A patch that has just applied to a model, its paths as positions (`positions`). */
+export const modelPositions = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, patch: Patch.Patch): Patch.Patch =>
+  walked(
+    Result.getOrElse(Schema.encodeUnknownResult(diagram.schema)(model), () => model),
+    Result.getOrElse(Patch.resolve(diagram)(model, patch), () => patch)
+  )
+
+/** Positions resolved, walked op by op on the document each finds, a trailing `/-` as the length it appends at. */
+const walked = (doc: unknown, resolved: Patch.Patch): Patch.Patch => {
+  let at: unknown = doc
   return Array.map(resolved, (op) => {
     const toks = tokensOf(op.path)
     const last = toks.length - 1

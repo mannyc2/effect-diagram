@@ -1,18 +1,16 @@
 /**
- * The real `effect-diagram/Board` held to contract C4 (`../contracts/board.ts`) for what M2's board lane builds: the
- * history duals, `Persistence` and `Entry`, `Event`, `State` but its `interaction`, `Snapshot`, the `ViewAdapter` but
- * its `state` and `dispatch`, `Hlc`, `AcceptResult`, `Change`, `BatchOptions`, `Options` but its drags, the board's
- * other members, and `make`'s two forms.
- *
- * What waits for the drag-wiring lane, which moves the board onto the new `Drag` and `Stage`: `State.interaction` (the
- * stage's `Interaction` over the diagram's `Choice`, its `preview`; v1's `Dragging` frame today), and through it
- * `ViewAdapter.state` and `Board.state`; `ViewAdapter.dispatch` and `Board.input` (the stage's `Input`, its pointer
- * events carrying a `Drag.PointerSample`; v1's `at` today); and `Options.target` (a `Diagram.DragTarget`, which
- * replaces v1's `Options.drag`). Each check is a function that compiles and is never called: the contract is
- * declarations only.
+ * The real `effect-diagram/Board` held to contract C4 (`../contracts/board.ts`), whole: the history duals,
+ * `Persistence` and `Entry`, `Event`, `State` with its `interaction` (the stage's `Interaction` over the diagram's
+ * `Choice`, its `preview` a new `Drag.Preview`), `Snapshot`, the `ViewAdapter` with its `state` and `dispatch` (the
+ * stage's `Input`, its pointer events carrying a `Drag.PointerSample`), `Hlc`, `AcceptResult`, `Change`,
+ * `BatchOptions`, `Options` with its `target` (a `Diagram.DragTarget`, which replaced v1's `Options.drag`), the
+ * board's members with its `state` and `input`, and `make`'s two forms. The adapter carries two members more than
+ * the contract names (`changes` and `forms`, which a view redraws on), as C4 allows. Each check is a function that
+ * compiles and is never called: the contract is declarations only.
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
+import * as Diagram from "effect-diagram/Diagram"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type * as Flow from "effect-diagram/types/flowchart"
@@ -54,27 +52,37 @@ describe("Board against contract C4", () => {
     holds(values)
   })
 
-  it("its state but the interaction, its view adapter but the state and dispatch, its options but the drags", () => {
-    const state = () =>
-      expectTypeOf<Omit<Board.State<M>, "interaction">>().toEqualTypeOf<Omit<Contract.State<M>, "interaction">>()
-    // The adapter may carry more than the contract names (M2 adds `changes` and `forms`, which a view redraws on).
+  it("its interaction and its input: the stage's, the interaction over the diagram's Choice", () => {
+    const interaction = () => expectTypeOf<Board.Interaction>().toEqualTypeOf<Contract.Interaction>()
+    const input = () => expectTypeOf<Board.Input>().toEqualTypeOf<Contract.Input>()
+    const camera = () => expectTypeOf<Board.CameraOptions>().toEqualTypeOf<Contract.CameraOptions>()
+    holds(interaction, input, camera)
+  })
+
+  it("its state, its view adapter (two members more, which a view redraws on) and its options", () => {
+    const state = () => expectTypeOf<Board.State<M>>().toEqualTypeOf<Contract.State<M>>()
     const adapter = () =>
-      expectTypeOf<Omit<Board.ViewAdapter<M>, "state" | "dispatch" | "changes" | "forms">>().toEqualTypeOf<
-        Omit<Contract.ViewAdapter<M>, "state" | "dispatch">
-      >()
+      expectTypeOf<Omit<Board.ViewAdapter<M>, "changes" | "forms">>().toEqualTypeOf<Contract.ViewAdapter<M>>()
     const options = () =>
-      expectTypeOf<Omit<Board.Options<M, Text.TextMetrics>, "drag">>().toEqualTypeOf<
-        Omit<Contract.Options<M, Text.TextMetrics>, "target">
-      >()
+      expectTypeOf<Board.Options<M, Text.TextMetrics>>().toEqualTypeOf<Contract.Options<M, Text.TextMetrics>>()
     holds(state, adapter, options)
   })
 
-  it("its members but the state and the input, which read the stage's types", () => {
-    const members = () =>
-      expectTypeOf<Omit<Board.Board<M>, "state" | "viewAdapter" | "input">>().toEqualTypeOf<
-        Omit<Contract.Board<M>, "state" | "viewAdapter" | "input">
+  it("its target: the diagram's own, or a page's drags over the type's; v1's drag option is gone", () => {
+    const own = () => expectTypeOf(Diagram.dragTarget(Flowchart)).toExtend<NonNullable<Board.Options<M>["target"]>>()
+    const page = () =>
+      expectTypeOf(Diagram.dragTarget(Flowchart, { drag: (generated) => generated.stay })).toExtend<
+        NonNullable<Board.Options<M>["target"]>
       >()
-    holds(members)
+    const gone = () => expectTypeOf<Board.Options<M>>().not.toHaveProperty("drag")
+    holds(own, page, gone)
+  })
+
+  it("its members, the state and the input with them; its view adapter the one above", () => {
+    const members = () =>
+      expectTypeOf<Omit<Board.Board<M>, "viewAdapter">>().toEqualTypeOf<Omit<Contract.Board<M>, "viewAdapter">>()
+    const adapter = () => expectTypeOf<Board.Board<M>["viewAdapter"]>().toEqualTypeOf<Board.ViewAdapter<M>>()
+    holds(members, adapter)
   })
 
   it("Persistence: the same service, under the same key", () => {

@@ -51,7 +51,9 @@ export const reconnect = (edge: string, choice: string) =>
       for (let x = 0; x < scene.width && place === undefined; x += 16) {
         yield* s.move({ x, y })
         const { interaction } = yield* s.state
-        if (interaction._tag === "Dragging" && interaction.frame.choice?.key === choice) place = { x, y }
+        if (interaction._tag === "Dragging" && Option.getOrUndefined(interaction.preview.choice)?.key === choice) {
+          place = { x, y }
+        }
       }
     }
     if (place === undefined) return yield* Effect.die(new Error(`the drag offers no ${choice}`))

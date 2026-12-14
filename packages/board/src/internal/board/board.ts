@@ -5,9 +5,10 @@
  * drag's renders landed, no transition between frames), and a log of every event and frame.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Drag from "@effect-diagram/drag/Drag"
 import * as Preferences from "@effect-diagram/motion/Preferences"
 import * as Svg from "@effect-diagram/render/Svg"
-import * as Camera from "@effect-diagram/scene/Camera"
+import type * as Camera from "@effect-diagram/scene/Camera"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -26,6 +27,7 @@ import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Random from "effect/Random"
 import type * as Scope from "effect/Scope"
+import * as ScopedRef from "effect/ScopedRef"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
@@ -60,11 +62,13 @@ import {
   LIVE,
   type Live,
   type Log,
+  type Message,
   publish,
   set,
   syncLatch
 } from "./live.ts"
 import { type Entry, Persistence } from "./persistence.ts"
+import { home } from "./space.ts"
 
 export { pressedAt } from "./input.ts"
 
@@ -81,12 +85,24 @@ export interface Seams {
   readonly capacity?: number | undefined
 }
 
-/** What `make` makes: the board, its live context, and whether it is idle. */
+/** What `make` makes: the board and its live context. */
 export interface Made<M, E> {
   readonly board: Board<M>
   readonly live: Live<M, E>
-  readonly idle: () => boolean
 }
+
+/**
+ * Whether the board is idle once the drag in hand, if any, has settled: every input handled, no transition computing
+ * a frame, and the drag's newest preview shown.
+ */
+const quiet = <M, E>(live: Live<M, E>) =>
+  Effect.gen(function*() {
+    const d = live.held?.phase
+    if (d === undefined || d._tag !== "Dragging") return live.pending === 0 && !live.busy
+    yield* d.session.awaitSettled
+    const latest = yield* d.session.latest
+    return live.pending === 0 && !live.busy && (live.held?.phase !== d || d.preview === latest)
+  })
 
 /** The page's veto with the services it was made with: the board cannot name `R`'s services, so it keeps them all. */
 const closed = <M, R>(
@@ -122,11 +138,12 @@ const liveFor = <M, E, R>(
     const drawn: Drawn = { scene: first.scene, problems: first.problems, width: options.width }
     const preferences = yield* Effect.serviceOption(Preferences.Preferences)
     const accept = options.accept
+    const camera = home(first.scene)
     const state: State<M> = {
       model,
       look,
       scene: first.scene,
-      camera: Camera.identity,
+      camera,
       interaction: IDLE,
       selection: [],
       problems: first.problems,
@@ -139,10 +156,14 @@ const liveFor = <M, E, R>(
     const live: Live<M, E> = {
       diagram,
       options,
+      target: options.target ?? Diagram.dragTarget(diagram),
       accept: accept === undefined ? undefined : closed(accept, yield* Effect.context<R>()),
       bindings: options.bindings ?? [],
       scope: yield* Effect.scope,
       services: yield* Effect.context<Text.TextMetrics>(),
+      mailbox: yield* Queue.unbounded<Message>(),
+      camera: yield* SubscriptionRef.make(camera),
+      drag: yield* ScopedRef.make((): Option.Option<Drag.Session<M, Diagram.Choice>> => Option.none()),
       doc: yield* TxRef.make(doc),
       drawn: yield* TxRef.make(drawn),
       landed: yield* TxRef.make<ReadonlyArray<Landed>>([]),
@@ -317,7 +338,7 @@ export const make = <M, E, R>(
 ): Effect.Effect<Made<M, E>, never, Scope.Scope | Text.TextMetrics | R> =>
   Effect.gen(function*() {
     const { live, theme } = yield* liveFor(diagram, model, options, log, seams)
-    const mailbox = yield* Queue.unbounded<Input>()
+    const mailbox = live.mailbox
     yield* Effect.addFinalizer(() =>
       Effect.all(
         [
@@ -357,19 +378,14 @@ export const make = <M, E, R>(
         inside
           ? Effect.void
           : FiberHandle.run(resizing, reform(live, width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid))
-    const camera = yield* SubscriptionRef.make(Camera.identity)
-    yield* Effect.forkScoped(
-      Stream.runForEach(SubscriptionRef.changes(camera), (now) => Effect.asVoid(publish(live, { camera: now })))
-    )
+    const camera = live.camera
+    yield* Effect.forkScoped(Stream.runForEach(SubscriptionRef.changes(camera), () => Effect.asVoid(publish(live))))
     if (Option.isSome(theme)) {
       yield* Effect.forkScoped(
         Stream.runForEach(SubscriptionRef.changes(theme.value.current), (next) => retheme(live, next))
       )
     }
-    const idle = () =>
-      live.pending === 0 && !live.busy &&
-      (live.held?.phase._tag === "Dragging" ? live.held.phase.session.idle() : true)
-    return { board: boardOf(live, input, resize, camera), live, idle }
+    return { board: boardOf(live, input, resize, camera), live }
   })
 
 /** A board that keeps its log, and settles on its idle latch (`Board.makeRecorded`). */
@@ -380,13 +396,14 @@ export const makeRecorded = <M, E, R>(
 ): Effect.Effect<Recorded<M>, never, Scope.Scope | Text.TextMetrics | R> =>
   Effect.gen(function*() {
     const log: Log = { events: yield* TxQueue.unbounded<Event>(), told: [], frames: [] }
-    const { board, idle, live } = yield* make(diagram, model, options, log)
-    // Wait on the board's idle latch, then confirm twice after yielding so newly forked drag fibers suspend.
+    const { board, live } = yield* make(diagram, model, options, log)
+    // Wait on the board's idle latch and the drag's settling, then confirm twice after yielding so newly forked drag
+    // fibers suspend.
     const settle = Effect.gen(function*() {
-      for (let quiet = 0, n = 0; quiet < 2; n++) {
+      for (let still = 0, n = 0; still < 2; n++) {
         if (n > 100_000) return yield* Effect.die(new Error("the board did not settle"))
         yield* live.settled.await
-        quiet = idle() ? quiet + 1 : 0
+        still = (yield* quiet(live)) ? still + 1 : 0
         yield* Effect.yieldNow
       }
     })

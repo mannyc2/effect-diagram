@@ -22,6 +22,7 @@ import * as Schema from "effect/Schema"
 import * as Geo from "./Geometry.ts"
 import { alive, manner } from "./Manner.ts"
 import * as Posing from "./Posing.ts"
+import * as PosingV1 from "./PosingV1.ts"
 import type { Mood } from "./Rig.ts"
 import * as Shapes from "./Shapes.ts"
 import { Fact, laid, MoodName, rest, start, State, upright, withMood } from "./State.ts"
@@ -161,7 +162,8 @@ const Drawn = State.pipe(Diagram.make({
   name: "docs-character",
   drawing: (s: State) => Kernel.done(Posing.drawn(s)),
   draws: ["fill", "stroke", "strokeWidth", "dash"],
-  dragV1: Posing.drag((model, patch) => dropped(model, patch)),
+  drag: Posing.drag((model, patch) => dropped(model, patch)),
+  dragV1: PosingV1.drag((model, patch) => dropped(model, patch)),
   guide: {
     use: "The docs site's character: a blob that tours a page.",
     avoid: "Anything that is not the docs site's own character.",

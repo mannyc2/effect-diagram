@@ -3,6 +3,7 @@
  * or by key, and gets what its story says.
  */
 import { expect } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
@@ -51,14 +52,14 @@ const playQuadrant = (survey: typeof QuadrantModel.Type) =>
     const s = yield* Testing.TestSession.make(QuadrantChart)(quadrantGuess.unplaced(survey), {
       animate: false,
       width: 640,
-      drag: quadrantGuess.guess(survey)
+      target: Diagram.dragTarget(QuadrantChart, { drag: quadrantGuess.guess(survey) })
     })
     const from = yield* s.at("points/Rust")
     const to = { x: from.x + 150, y: from.y - 120 }
     yield* s.drag(from, to, { release: false })
     const cur = (yield* s.state).interaction
     const held = cur._tag === "Dragging"
-      ? Option.getOrUndefined(Array.findFirst(cur.frame.scene.marks, (m) => m.id === "points/Rust"))
+      ? Option.getOrUndefined(Array.findFirst(cur.preview.scene.marks, (m) => m.id === "points/Rust"))
       : undefined
     yield* s.release(to)
     const rust = yield* s.at("points/Rust")
@@ -73,7 +74,7 @@ const playCurve = (truth: typeof XyModel.Type) =>
     const s = yield* Testing.TestSession.make(XyChart)(xychartGuess.unplaced(truth), {
       animate: false,
       width: 960,
-      drag: xychartGuess.guess(truth)
+      target: Diagram.dragTarget(XyChart, { drag: xychartGuess.guess(truth) })
     })
     // Historical point stays fixed.
     const hist = yield* s.at("rows/1995")

@@ -1,14 +1,12 @@
 /**
  * The board's types, shared by `Board` and its session (`./board.ts`); `Board` re-exports the public ones. They hold
- * to contract C4 (`test/contracts/board.ts`) but where the board's drags still run on `DragV1`: `Interaction`,
- * `Input` and `Options.drag` stay v1's until the lane that moves the board's drags to `Drag` (`Options.target`,
- * `Interaction.preview`).
+ * to contract C4 (`test/contracts/board.ts`): the board takes the stage's `Input`, its tools and its camera options,
+ * and its `Interaction` is the stage's over a diagram's drag action (`Diagram.Choice`).
  */
+import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as DragSample from "@effect-diagram/drag/Drag"
-import type * as Drag from "@effect-diagram/drag/DragV1"
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -19,6 +17,7 @@ import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Stream from "effect/Stream"
 import type * as SubscriptionRef from "effect/SubscriptionRef"
+import type * as Stage from "../../Stage.ts"
 import type { Hlc } from "./hlc.ts"
 
 /** A board's brand, its own field (`Board.isBoard`). */
@@ -28,11 +27,11 @@ export type TypeId = typeof TypeId
 /** Who made a change: `"user"`, `"agent:<name>"`, `"fix"`, or `"undo"`. */
 export type Author = "user" | `agent:${string}` | "fix" | "undo"
 
-/** What the board's pointer is doing: nothing, hovering a part, or dragging one (v1's drag frame). */
-export type Interaction =
-  | { readonly _tag: "Idle" }
-  | { readonly _tag: "Hover"; readonly part: string }
-  | { readonly _tag: "Dragging"; readonly part: string; readonly frame: Drag.Frame }
+/**
+ * What the board's pointer is doing: nothing, hovering a part, or dragging one, its drag's latest preview over the
+ * diagram's drag actions (`Stage.Interaction<Diagram.Choice>`).
+ */
+export type Interaction = Stage.Interaction<Diagram.Choice>
 
 /** A proposed change, handed to `Options.accept`. */
 export type Change<M> =
@@ -67,84 +66,18 @@ export type Event =
   /** The part under the mouse changed: told once per change. */
   | { readonly _tag: "Hovered"; readonly part: Option.Option<string> }
 
-/** A pointer or key event in scene coordinates (v1's, which the board's `DragV1` drags read). */
-export type Input =
-  | { readonly _tag: "Down" | "Move" | "Up" | "Cancel"; readonly at: Scene.Point; readonly pointer: number }
-  | {
-    readonly _tag: "Key"
-    readonly key:
-      | "Space"
-      | "Enter"
-      | "Escape"
-      | "ArrowUp"
-      | "ArrowDown"
-      | "ArrowLeft"
-      | "ArrowRight"
-      | "Tab"
-      | "Home"
-      | "End"
-    /** With Shift, an arrow nudges a `vary` five steps and Tab walks backward. */
-    readonly shift?: boolean | undefined
-  }
-
 /**
- * The stage's input (contract C4's `Stage.Input`), which a page's tools step on. The board takes v1's `Input` until
- * its drags move to `Drag`; these are here for `Options.tools`, typed as the contract has them, until `Stage` is built.
+ * A pointer, key, wheel or pinch event: the stage's (`Stage.Input`). A pointer event's sample is in the view's px,
+ * which the board's camera takes into the scene (`toScreen` goes the other way); with Shift, an arrow nudges a `vary`
+ * five steps and Tab walks backward.
  */
-export type ToolInput =
-  | {
-    readonly _tag: "Down" | "Move" | "Up" | "Cancel"
-    readonly sample: DragSample.PointerSample
-    readonly pointer: number
-  }
-  | {
-    readonly _tag: "Key"
-    readonly key:
-      | "Space"
-      | "Enter"
-      | "Escape"
-      | "ArrowUp"
-      | "ArrowDown"
-      | "ArrowLeft"
-      | "ArrowRight"
-      | "Tab"
-      | "Home"
-      | "End"
-      | "+"
-      | "="
-      | "-"
-      | "0"
-    readonly shift?: boolean | undefined
-  }
-  | {
-    readonly _tag: "Wheel"
-    readonly at: Scene.Point
-    readonly deltaX: number
-    readonly deltaY: number
-    readonly ctrl?: boolean | undefined
-  }
-  | { readonly _tag: "Pinch"; readonly at: Scene.Point; readonly scale: number }
+export type Input = Stage.Input
 
-/** A tool's chart once started (contract C4's `Stage.Running`). */
-export interface Running {
-  readonly id: string
-  readonly path: ReadonlyArray<string>
-  readonly step: (input: ToolInput) => Running
-}
+/** A page's tool (`Stage.Tool`): kept in `Options.tools`, which the stage's lane wires. */
+export type Tool = Stage.Tool
 
-/** A page's tool (contract C4's `Stage.Tool`): kept in `Options.tools`, which the stage's lane wires. */
-export interface Tool {
-  readonly id: string
-  readonly start: () => Running
-}
-
-/** How the camera moves: the zooms the keys step through, its bounds, and what a wheel does. */
-export interface CameraOptions {
-  readonly zoomSteps?: ReadonlyArray<number> | undefined
-  readonly minZoom?: number | undefined
-  readonly maxZoom?: number | undefined
-  readonly wheelBehavior?: "zoom" | "pan" | "none" | undefined
-}
+/** How the camera moves: the zooms the keys step through, its bounds, and what a wheel does (`Stage.CameraOptions`). */
+export type CameraOptions = Stage.CameraOptions
 
 /** The board as a view reads it, published after each commit and each frame (the document is the `TxRef`'s). */
 export interface State<M> {
@@ -216,6 +149,12 @@ export interface Binding<M> {
 }
 
 export interface Options<M, R = never> {
+  /**
+   * The drags: a diagram as a drag's target, over its `Choice`s, whose drops the board lands as edits (`accept`,
+   * history and `Conflict.decide` read each one's patch). A page's own drags are `Diagram.dragTarget(type, { drag })`.
+   * Absent, `Diagram.dragTarget(diagram)`.
+   */
+  readonly target?: Diagram.DragTarget<M> | undefined
   readonly bindings?: ReadonlyArray<Binding<M>> | undefined
   /** A page's tools, kept for the stage's lane to wire. */
   readonly tools?: ReadonlyArray<Tool> | undefined
@@ -239,8 +178,6 @@ export interface Options<M, R = never> {
   readonly pin?: boolean | undefined
   /** This replica's id on the clock (`Hlc`); a fresh one when absent. */
   readonly replica?: string | undefined
-  /** The page's drags over the type's (v1's, until `Options.target`): compose, override or replace them. */
-  readonly drag?: Drag.Override<M> | undefined
 }
 
 /** How a batch keeps its edits: each its own undo step (`record`), one step (`squash`), or none (`ignore`). */
@@ -279,7 +216,7 @@ export interface Board<M> extends Pipeable.Pipeable, Inspectable.Inspectable {
     patch: Patch.Patch,
     options?: { readonly base?: number | undefined; readonly by?: Author | undefined }
   ) => Effect.Effect<number, Problem.DiagramError>
-  /** Feeds a pointer or key event to the drag fold; never dropped, never blocks. */
+  /** An input, handled after those before it: never dropped, never blocks. */
   readonly input: (event: Input) => Effect.Effect<void>
   readonly select: (ids: ReadonlyArray<string>) => Effect.Effect<void>
   /**

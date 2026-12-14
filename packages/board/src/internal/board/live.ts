@@ -7,22 +7,24 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Drag from "@effect-diagram/drag/DragV1"
+import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Layout from "@effect-diagram/layout/Layout"
+import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import type * as FiberHandle from "effect/FiberHandle"
 import type * as Latch from "effect/Latch"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
+import * as Queue from "effect/Queue"
 import * as Record from "effect/Record"
-import * as Scope from "effect/Scope"
+import type * as Scope from "effect/Scope"
+import * as ScopedRef from "effect/ScopedRef"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
@@ -35,6 +37,7 @@ import type {
   Change,
   Event,
   History,
+  Input,
   Interaction,
   Options,
   Size,
@@ -42,6 +45,7 @@ import type {
 } from "./boardTypes.ts"
 import type { Marks } from "./history.ts"
 import type { Entry } from "./persistence.ts"
+import { atHome, home } from "./space.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
 
@@ -154,51 +158,76 @@ type Source =
   | { readonly _tag: "Keyboard" }
 
 /**
- * A character's drag as the board plays it (`move.ts`): a change of its state as its move (`Drag.Target.move`), each
- * state drawn as the drag draws its states, and the state a frame shows, made from the drag's start.
+ * A character's drag as the board plays it (`move.ts`): a change of its state as its move (`Diagram.DragTarget.move`),
+ * each state drawn as the drag draws its states, and the state a preview shows, made from the drag's start.
  */
 export interface Mover<M> {
-  readonly move: (from: M, to: M) => Effect.Effect<Drag.Played<M>, never, Text.TextMetrics>
+  readonly move: (from: M, to: M) => Effect.Effect<Diagram.Played<M>, never, Text.TextMetrics>
   readonly render: (model: M) => Effect.Effect<Scene.Scene, never, Text.TextMetrics>
-  /** The state a frame shows (`Drag.Frame.shown`); undefined where the model refuses it. */
-  readonly shownIn: (frame: Drag.Frame) => M | undefined
+  /** The state a preview shows (`Drag.Preview.shown`); undefined where the model refuses it. */
+  readonly shownIn: (preview: Drag.Preview<Diagram.Choice>) => M | undefined
 }
 
-/** Lifecycle of a held interaction: pressed within slop, or actively dragging with session + child scope + frame. */
-type DragPhase<M> =
-  | { readonly _tag: "Pressed" }
-  | {
-    readonly _tag: "Dragging"
-    readonly session: Drag.Session<M>
-    readonly scope: Scope.Closeable
-    /** A character's, which plays its changes as its move; none for a plain type, or for less motion. */
-    readonly mover: Mover<M> | undefined
-    frame: Drag.Frame
-  }
+/**
+ * A drag in hand: its session (whose scope `Live.drag` holds), what it showed last, the model its actions apply to
+ * (the press's, then each rebase's), and a character's mover.
+ */
+export interface Dragging<M> {
+  readonly _tag: "Dragging"
+  readonly session: Drag.Session<M, Diagram.Choice>
+  /** A character's, which plays its changes as its move; none for a plain type, or for less motion. */
+  mover: Mover<M> | undefined
+  preview: Drag.Preview<Diagram.Choice>
+  origin: M
+}
+
+/** Lifecycle of a held interaction: pressed within slop, or dragging. */
+type DragPhase<M> = { readonly _tag: "Pressed" } | Dragging<M>
 
 export interface Held<M> {
   readonly part: string
   readonly source: Source
-  readonly from: Scene.Point
+  /** The press's sample, in the view's px: where the drag starts. */
+  readonly from: Drag.PointerSample
+  /** The camera of the press, as a drag reads it (`space.ts`): a drag keeps it. */
+  readonly camera: Camera.Camera
   readonly start: Scene.Scene
-  /** The version pressed on: a change that lands past it ends the drag. */
-  readonly baseVersion: number
+  /** The version the drag's actions are made against: the press's, then each rebase's. */
+  baseVersion: number
+  /** A rebase onto a newer version is waiting in the mailbox. */
+  rebasing: boolean
+  /** The newest sample's `seq` sent to the drag: a sample the board makes (a key) comes after it. */
+  seq: number
   /** The part's drag for this press on `start`, built to test the press and handed to the session. */
-  readonly spec: Drag.Spec<M>
+  readonly spec: Drag.Spec<M, Diagram.Choice>
   /** The part was the selection before this press: with `pin`, a press that drags nothing lets it go. */
   readonly was: boolean
   phase: DragPhase<M>
 }
 
+/** What the board's mailbox reads in order: an input, or a drag in hand to rebase onto the document now. */
+export type Message = Input | { readonly _tag: "Rebase" }
+
+/** The mailbox's message to rebase the drag in hand. */
+export const REBASE: Message = { _tag: "Rebase" }
+
 /** A live board's parts, shared by the steps below. */
 export interface Live<M, E> {
   readonly diagram: Diagram.Diagram<M, E>
   readonly options: Omit<Options<M>, "accept">
+  /** The drags (`Options.target`, else the diagram's own). */
+  readonly target: Diagram.DragTarget<M>
   /** The page's veto, given the services it was made with (`Options.accept`). */
   readonly accept: ((change: Change<M>) => Effect.Effect<AcceptResult>) | undefined
   readonly bindings: ReadonlyArray<Binding<M>>
   readonly scope: Scope.Scope
   readonly services: Context.Context<Text.TextMetrics>
+  /** The inputs and the rebases, read in order by one fiber. */
+  readonly mailbox: Queue.Queue<Message>
+  /** The camera a page moves (`Board.camera`); the state shows it. */
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  /** The scope of the drag in hand, its session in it: a new drag's replaces it, a drag's end closes it. */
+  readonly drag: ScopedRef.ScopedRef<Option.Option<Drag.Session<M, Diagram.Choice>>>
   /** The document: one commit writes it whole (`commit.ts`). */
   readonly doc: TxRef.TxRef<BoardDoc<M>>
   /** The document's drawing, written with it. */
@@ -295,24 +324,22 @@ export const drawOf = <M, E>(
     layout: last && sized(last, live.sizes)
   }).pipe(Effect.provideContext(live.services))
 
-/** Ends the held drag, if any, without playing a transition: its session cancelled and its scope closed. */
+/** Ends the held drag, if any, without playing a transition: its scope closed, its session with it. */
 export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
   Effect.suspend(() => {
     const h = live.held
     if (h === undefined) return Effect.void
     live.held = undefined
-    if (h.phase._tag !== "Dragging") return Effect.void
-    const { scope, session } = h.phase
-    return Effect.ensuring(Effect.ignore(session.cancel), Scope.close(scope, Exit.void))
+    return h.phase._tag === "Dragging" ? ScopedRef.set(live.drag, Effect.succeedNone) : Effect.void
   })
 
-/** What the state holds of the view's own, beside the document and its drawing. */
-type Viewing<M> = Pick<State<M>, "selection" | "interaction" | "camera">
+/** What the state holds of the view's own, beside the document, its drawing and the camera. */
+type Viewing<M> = Pick<State<M>, "selection" | "interaction">
 
 /**
- * The state as a view reads it: the document and its drawing as committed, over the view's own (`s`'s selection,
- * interaction and camera). A part the scene no longer draws is let go: unselected, no longer hovered; a drag no longer held
- * shows as idle.
+ * The state as a view reads it: the document and its drawing as committed, and the camera, over the view's own (`s`'s
+ * selection and interaction). A part the scene no longer draws is let go: unselected, no longer hovered; a drag no
+ * longer held shows as idle.
  */
 const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
   const doc = live.doc.value
@@ -332,21 +359,42 @@ const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
     scene: drawn.scene,
     problems: drawn.problems,
     width: drawn.width,
+    camera: SubscriptionRef.getUnsafe(live.camera),
     selection: present === undefined ? s.selection : Array.filter(s.selection, kept),
     interaction: gone ? IDLE : i
   }
 }
 
 /**
+ * A drag in hand made against a version a change has since landed on goes to the mailbox to be rebased onto the
+ * document now (`input.ts`), in order with the inputs, once.
+ */
+export const due = <M, E>(live: Live<M, E>): void => {
+  const h = live.held
+  if (h === undefined || h.phase._tag !== "Dragging" || h.rebasing || h.baseVersion === live.doc.value.version) return
+  h.rebasing = true
+  live.pending += 1
+  syncLatch(live)
+  Queue.offerUnsafe(live.mailbox, REBASE)
+}
+
+/** A camera that frames the scene on screen as drawn follows the drawing to the scene it is published with. */
+const framing = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
+  Effect.suspend(() => {
+    const [shown, next] = [SubscriptionRef.getUnsafe(live.ref).scene, live.drawn.value.scene]
+    return shown === next
+      ? Effect.void
+      : SubscriptionRef.update(live.camera, (c) => (atHome(c, shown) ? home(next) : c))
+  })
+
+/**
  * Publishes the state from the committed document and its drawing, with `next`'s changes to the view's own: the only
- * way the state is written, so it never holds a model the document does not. A drag pressed on a version a change has
- * since landed on is ended first. Says whether the part under the mouse went with the scene.
+ * way the state is written, so it never holds a model the document does not. A drag in hand made against an older
+ * version is sent to be rebased. Says whether the part under the mouse went with the scene.
  */
 export const publish = <M, E>(live: Live<M, E>, next?: Partial<Viewing<M>>): Effect.Effect<boolean> =>
   Effect.andThen(
-    Effect.suspend(() =>
-      live.held !== undefined && live.held.baseVersion !== live.doc.value.version ? abortDrag(live) : Effect.void
-    ),
+    Effect.andThen(Effect.sync(() => due(live)), framing(live)),
     SubscriptionRef.modify(live.ref, (s) => {
       const asked = next === undefined ? s : { ...s, ...next }
       const now = project(live, asked)
@@ -354,7 +402,7 @@ export const publish = <M, E>(live: Live<M, E>, next?: Partial<Viewing<M>>): Eff
     })
   )
 
-/** Publishes the state with `next`'s changes to the view's own (selection, interaction, camera). */
+/** Publishes the state with `next`'s changes to the view's own (selection, interaction). */
 export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>) => Effect.asVoid(publish(live, next))
 
 export const emit = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>

@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 /**
  * No page element moved frame by frame (step 14's gate, R-CHAR-50): every tour plays in the character as the
  * browser mounts it (`BrowserHost.mount`), on its page's markup in happy-dom, in full and reduced motion, the test
@@ -8,6 +7,10 @@
  * recorded: a struck page element gets at most one class change per touch, a class and nothing else, no other
  * attribute or style changes on the page, and the page's markup changes only when an edit lands. No layout is read
  * inside a frame: the page's boxes come from a stub that answers with the test layout and notes when it is asked.
+ *
+ * The tours take about a minute in all, so four test files share them (frames-*.test.ts, in happy-dom): each plays one
+ * setting on every other page, and vitest runs the four on workers side by side. Each file imports this module afresh
+ * and so has its own stubs.
  */
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest"
 import * as Stage from "effect-diagram/Stage"
@@ -318,10 +321,13 @@ const play = (
     }
   }))
 
-describe.each(Array.map(pages, (p, i) => [p.facts.key, p, i] as const))("the character on %s", (_, page, i) => {
-  const cast = Option.getOrThrow(casts[i]!)
-  for (const tour of cast.tours) {
-    for (const setting of ["full", "reduced"] as const) {
+/** The tours of every `of`-th page from page `share`, each played in one setting. */
+export const suite = (setting: "full" | "reduced", share: number, of: number) =>
+  describe.each(
+    Array.filter(Array.map(pages, (p, i) => [p.facts.key, p, i] as const), ([, , i]) => i % of === share)
+  )("the character on %s", (_, page, i) => {
+    const cast = Option.getOrThrow(casts[i]!)
+    for (const tour of cast.tours) {
       it.live(`plays ${tour.id} (${setting}) without moving the page frame by frame or reading layout in a frame`, () =>
         Effect.gen(function*() {
           const run = yield* play(page, cast, tour.id, setting)
@@ -342,5 +348,4 @@ describe.each(Array.map(pages, (p, i) => [p.facts.key, p, i] as const))("the cha
           expect(run.reads.inFrame, "layout reads inside a frame").toBe(0)
         }))
     }
-  }
-})
+  })

@@ -105,7 +105,7 @@ export class AnnouncementLog extends /*#__PURE__*/ Context.Service<AnnouncementL
 
 /** An announcer that keeps everything it says (`AnnouncementLog`), throttled as a page's is. */
 export const layerRecorder: Layer.Layer<Announcer | AnnouncementLog> = /*#__PURE__*/ Layer.effectContext(
-  Effect.gen(function*() {
+  /*#__PURE__*/ Effect.gen(function*() {
     const log = yield* Ref.make<ReadonlyArray<Announcement>>([])
     const announcer = yield* make((a) => Ref.update(log, (all) => [...all, a]))
     return Context.make(Announcer, Announcer.of(announcer)).pipe(

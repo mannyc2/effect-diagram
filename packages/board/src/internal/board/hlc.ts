@@ -46,9 +46,9 @@ export const receive = (local: Hlc, remote: Hlc, nowMs: number): Hlc => {
 
 /** Times in order: by wall time, then counter, then replica id; two replicas sort the same edits the same way. */
 export const Order: Order_.Order<Hlc> = /*#__PURE__*/ Order_.combine(
-  Order_.combine(
-    Order_.mapInput(Order_.Number, (h: Hlc) => h.wallMs),
-    Order_.mapInput(Order_.Number, (h: Hlc) => h.logical)
+  /*#__PURE__*/ Order_.combine(
+    /*#__PURE__*/ Order_.mapInput(Order_.Number, (h: Hlc) => h.wallMs),
+    /*#__PURE__*/ Order_.mapInput(Order_.Number, (h: Hlc) => h.logical)
   ),
-  Order_.mapInput(Order_.String, (h: Hlc) => h.replicaId)
+  /*#__PURE__*/ Order_.mapInput(Order_.String, (h: Hlc) => h.replicaId)
 )

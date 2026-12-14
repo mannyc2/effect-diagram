@@ -47,7 +47,7 @@ const byClock = (entries: ReadonlyArray<Entry>): ReadonlyArray<Entry> =>
  */
 export const layerMemory: Layer.Layer<Persistence> = /*#__PURE__*/ Layer.effect(
   Persistence,
-  Effect.gen(function*() {
+  /*#__PURE__*/ Effect.gen(function*() {
     const kept = yield* TxRef.make<ReadonlyArray<Entry>>([])
     const fresh = yield* TxPubSub.unbounded<Entry>()
     const reading = Effect.acquireRelease(

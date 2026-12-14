@@ -12,7 +12,7 @@ import * as Option from "effect/Option"
 import type { Author, History, HistoryEntry } from "./boardTypes.ts"
 
 /** No steps, no marks: the history of a new board. */
-export const empty: History = { done: [], undone: [], marks: new Map(), next: 0 }
+export const empty: History = { done: [], undone: [], marks: /*#__PURE__*/ new Map(), next: 0 }
 
 /** The undo steps a board keeps (`Options.history`, 100): a whole number, none below 0; anything else keeps 100. */
 export const capOf = (history: number | undefined): number => {

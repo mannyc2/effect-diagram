@@ -31,11 +31,15 @@ export const sameFields = (a: object, b: object): boolean => {
   return Array.every(x, ([key, value]) => other.has(key) && Equal.equals(value, other.get(key)))
 }
 
-/** A hash of an object's fields, consistent with `sameFields`. */
+/**
+ * A hash of an object's fields, consistent with `sameFields`: each field's key and value hashed together, the fields
+ * mixed by xor, so the order they were added in (a modifier before or after another) does not count, as it does not
+ * for `sameFields`.
+ */
 export const fieldsHash = (o: object): number => {
-  let h = Hash.string(o.constructor === Object ? "object" : "node")
-  for (const [key, value] of fields(o)) h = Hash.combine(h, Hash.combine(Hash.string(key), Hash.hash(value)))
-  return Hash.optimize(h)
+  let mixed = 0
+  for (const [key, value] of fields(o)) mixed ^= Hash.combine(Hash.string(key), Hash.hash(value))
+  return Hash.optimize(Hash.combine(Hash.string(o.constructor === Object ? "object" : "node"), mixed))
 }
 
 // A pure memo: a node is immutable, so its hash never changes; with or without it the hash is the same.

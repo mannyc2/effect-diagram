@@ -275,6 +275,25 @@ export interface Frame<M, A> {
 const later = <A>(_before: A, after: A): A => after
 
 /**
+ * The shown state the drag goes on from, drawn: a switch, or any state under chaining. One whose render draws no held
+ * part is refused, as a state whose render fails is (C2's rebase aborts on such a scene too): gone on from, it would
+ * hold nothing and know no target of its own, so a chain could switch through it and back forever. The match is made
+ * again without it, and what it shows then is gone on from in its stead, where it may be.
+ */
+const goingOnFrom = <M, A>(
+  m: Memory<M, A>
+): { readonly leaf: Leaf<M, A>; readonly model: M; readonly scene: Scene.Scene } | undefined => {
+  if (m.shown.active._tag !== "Leaf") return undefined
+  const leaf = m.shown.active.leaf
+  const st = leaf.status
+  if (leaf.same || st._tag !== "Drawn" || st.scene === undefined || st.next === undefined) return undefined
+  if (leaf.follow === undefined && !m.shown.chaining) return undefined
+  if (mainMark(st.scene, leaf.part) !== undefined) return { leaf, model: st.next, scene: st.scene }
+  refuse(m, leaf)
+  return goingOnFrom(m)
+}
+
+/**
  * When the shown state is a switch (or the spec chains) and its render has landed, the drag goes on from it: a new
  * memory whose start is that state, matched at once, so what is shown stays the same state and nothing jumps, and
  * the spec it goes on with (the switch's `follow`, or the target's own for a chain). A switch back to a start the
@@ -289,18 +308,10 @@ export const switched = <M, A>(
   | { readonly memory: Memory<M, A>; readonly stack: ReadonlyArray<Frame<M, A>>; readonly spec: Spec<M, A> }
   | undefined =>
 {
-  if (m.shown.active._tag !== "Leaf") return undefined
-  const leaf = m.shown.active.leaf
-  if (leaf.same || leaf.status._tag !== "Drawn" || leaf.status.scene === undefined || leaf.status.next === undefined) {
-    return undefined
-  }
-  const { next: model, scene } = leaf.status
-  const spec = leaf.follow !== undefined
-    ? make(leaf.follow(model))
-    : m.shown.chaining
-    ? respec(model, scene, leaf.part)
-    : undefined
-  if (spec === undefined) return undefined
+  const from = goingOnFrom(m)
+  if (from === undefined) return undefined
+  const { leaf, model, scene } = from
+  const spec = leaf.follow !== undefined ? make(leaf.follow(model)) : respec(model, scene, leaf.part)
   const here: Frame<M, A> = { model: m.model, before: m.before, beforeKeys: m.beforeKeys }
   const frames = [...stack, here]
   const back = Array.findFirstIndex(frames, (f) => Equal.equals(f.model, model))

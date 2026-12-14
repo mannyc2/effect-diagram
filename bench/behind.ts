@@ -72,7 +72,7 @@ const fresh = () =>
     at,
     t: 0,
     root: Nodes.resolve(Nodes.nodeOf(target.specAt(model, scene, key, at)), target),
-    check: Engine.checkOf(target),
+    check: Engine.checkOf(target, []),
     keep: 8,
     grab: Memory.grabOf(scene, key, at, target.hasEnds?.(key) ?? false),
     feel: Memory.feelOf(Services.Feel.defaultValue(), 1),

@@ -89,7 +89,7 @@ const load = async (ctx: Context) => {
   const runLoop = <A>(e: Any): Promise<A> => Effect.runPromise(Effect.provideContext(e, services))
   const draw = (model: Any): Any => run<Any>(Diagram.draw(Flowchart, model)).scene
   const target = Diagram.dragTarget(Flowchart)
-  const check = Engine.checkOf(target)
+  const check = Engine.checkOf(target, [])
   const feel = Memory.feelOf(Services.Feel.defaultValue(), 1)
   /** What `Drag.start` does before its actor runs: the grab, the spec for the press, the memory, the first preview. */
   const press = (model: Any, scene: Any, key: string, at: Any): Any => {

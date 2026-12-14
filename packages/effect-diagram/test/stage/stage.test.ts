@@ -12,7 +12,9 @@ import type * as Scene from "effect-diagram/Scene"
 import * as Stage from "effect-diagram/Stage"
 import * as ToolState from "effect-diagram/ToolState"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import type * as Scope from "effect/Scope"
@@ -276,5 +278,42 @@ describe("Stage: tools", () => {
       yield* besides((tools) => stageOf({ tools }))
       // Mutant: the tools are left unwired.
       yield* rejects(besides(() => stageOf({ tools: [] })))
+    }))
+
+  /** What a page's tool throws when it breaks: the very value its caller must see. */
+  const broken = new Error("the tool broke")
+
+  /** A tool that breaks on Home and lets every other input by. */
+  const brittle = ToolState.tool<number>({
+    id: "brittle",
+    on: (input, n) => {
+      if (input._tag === "Key" && input.key === "Home") throw broken
+      return ToolState.stay(n)
+    }
+  }, 0)
+
+  /**
+   * Home, on which the tool breaks, then the knob pressed at 50, moved to 140 and released: Home's caller sees the
+   * tool's defect and the stage leaves Home unhandled (still Idle, where Home would walk to the knob), and the drag
+   * after it lands 150. Each input is waited for 2 s at most, so a stage that stops answering fails, not hangs.
+   */
+  const outlives = (stage: Stage.Stage<{ readonly value: number }>) =>
+    Effect.gen(function*() {
+      const home = yield* Effect.exit(Effect.timeout(stage.input(key("Home")), "2 seconds"))
+      expect(Exit.isFailure(home) ? Cause.squash(home.cause) : undefined).toBe(broken)
+      expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Idle" })
+      for (const i of [down(50, 0), move(140, 1), up(140, 2)]) yield* Effect.timeout(stage.input(i), "2 seconds")
+      expect(yield* valueOf(stage)).toBe(150)
+    })
+
+  it.live("a tool that throws fails that input alone: its caller sees the defect, and the stage goes on", () =>
+    Effect.gen(function*() {
+      yield* outlives(yield* stageOf({ tools: [brittle] }))
+      // Mutants: the defect swallowed on its way to the caller, and a stage deaf to presses after it.
+      const swallowing = yield* stageOf({ tools: [brittle] })
+      yield* rejects(
+        outlives({ ...swallowing, input: (i) => Effect.catchDefect(swallowing.input(i), () => Effect.void) })
+      )
+      yield* rejects(outlives(rewriting(yield* stageOf({ tools: [brittle] }), (i) => (i._tag === "Down" ? [] : [i]))))
     }))
 })

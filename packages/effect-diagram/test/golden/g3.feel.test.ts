@@ -33,15 +33,11 @@ interface Known {
 
 const KNOWN: ReadonlyArray<Known> = [
   {
-    law: "still",
-    bug: "an unguessed start has no target till a render turn checks it (the kanban's states are unguessed), so a " +
-      "slot checked first takes the match with the pointer at rest (m2-drag, M2)"
-  },
-  {
-    law: "handoff",
-    bug: "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
-  },
-  { law: "rebase", bug: "no kept scene and no 150 ms reflow (m2-drag, M2)" }
+    law: "rebase",
+    bug: "a rebase's reflow pairs marks by id, and a kanban's are numbered by place (`Visual`): an edit that puts a " +
+      "card before the held one numbers its marks anew, so while the others ease the held card is not drawn " +
+      "(m2-drag, M2)"
+  }
 ]
 
 /** The laws that read a continuous state (a vary's, a between's), which a kanban's discrete drags never show. */

@@ -74,12 +74,36 @@ const move = (l: Laid, axis: Axis, by: number): number => {
   return Math.abs(by)
 }
 
+/** The least share of a move a node's gap must answer with for a secant step to be taken: past it, a step is wild. */
+const LEAST_SLOPE = 1 / 64
+
+/**
+ * How far to move each node an op writes on one axis, round by round, given its gap (how far the relation wants it
+ * moved). The first move is the gap. A container may then place the node again (a centred column moves it back by
+ * half of what its canvas grew), so the next gap is not 0: the move then is the secant's, the gap over how much the
+ * gap changed per px moved last round, which lands at once where that change is linear (the plain move would halve
+ * the gap each round, and stop short). Where the gap barely answers (nothing the node can do reaches the relation),
+ * or is already under `EPS`, the move is the gap, as it was.
+ */
+const stepper = () => {
+  const last = new Map<Laid, { readonly move: number; readonly gap: number }>()
+  return (l: Laid, gap: number): number => {
+    const before = last.get(l)
+    const slope = before === undefined || Math.abs(before.move) < EPS ? 0 : (gap - before.gap) / before.move
+    const secant = Math.abs(gap) >= EPS && Math.abs(slope) >= LEAST_SLOPE ? -gap / slope : gap
+    const by = globalThis.Number.isFinite(secant) ? secant : gap
+    last.set(l, { move: by, gap })
+    return by
+  }
+}
+
 const axisOf = (dimension: string): Axis => (slotOf(dimension) === "x" ? "x" : "y")
 
 /** An align relation as an op, owning what it writes as `id`: its nodes moved to the guide's value on its axis. */
 export const alignOp = (scope: Laid, r: Align, nodes: ReadonlyArray<Laid>, order: number, id: string): Op => {
   const axis = axisOf(r.axis)
   const moved = r.guide === "first" ? Array.drop(nodes, 1) : nodes
+  const step = stepper()
   const guide = (): number => {
     const all = Array.map(r.guide === "first" ? Array.take(nodes, 1) : nodes, (l) => value(scope, l, r.axis))
     if (r.guide === "min") return Array.reduce(all, Infinity, Number.min)
@@ -94,7 +118,7 @@ export const alignOp = (scope: Laid, r: Align, nodes: ReadonlyArray<Laid>, order
     frame: frameOf(scope, nodes),
     run: () => {
       const target = guide()
-      return Array.reduce(moved, 0, (m, l) => Number.max(m, move(l, axis, target - value(scope, l, r.axis))))
+      return Array.reduce(moved, 0, (m, l) => Number.max(m, move(l, axis, step(l, target - value(scope, l, r.axis)))))
     }
   }
 }
@@ -112,6 +136,7 @@ export const distributeOp = (
   const even = r.spacing === "even"
   const moved = even ? Array.drop(Array.dropRight(nodes, 1), 1) : Array.drop(nodes, 1)
   const size = (l: Laid) => (axis === "x" ? l.width : l.height)
+  const step = stepper()
   return {
     id,
     order,
@@ -131,7 +156,7 @@ export const distributeOp = (
           Number.max(1, nodes.length - 1)
       let at = value(scope, first, end) + gap
       return Array.reduce(moved, 0, (m, l) => {
-        const by = move(l, axis, at - value(scope, l, start))
+        const by = move(l, axis, step(l, at - value(scope, l, start)))
         at += size(l) + gap
         return Number.max(m, by)
       })
@@ -150,6 +175,7 @@ export const placeOp = (scope: Laid, l: Laid, at: AnchorExpr, idx: Names.Index, 
     const t = byName.get(ref.id) ?? l
     return { box: boxIn(t, scope), shape: Anchors.shapeOf(t) }
   }
+  const [across, down] = [stepper(), stepper()]
   return {
     id,
     order,
@@ -159,7 +185,7 @@ export const placeOp = (scope: Laid, l: Laid, at: AnchorExpr, idx: Names.Index, 
     run: () => {
       const p = Anchors.point(at, lookup)
       const b = boxIn(l, scope)
-      return Number.max(move(l, "x", p.x - b.x), move(l, "y", p.y - b.y))
+      return Number.max(move(l, "x", across(l, p.x - b.x)), move(l, "y", down(l, p.y - b.y)))
     }
   }
 }

@@ -97,7 +97,8 @@ interface Known {
 }
 
 // m2-drag's names (`packages/effect-diagram/test/laws/drag-feel-real.test.ts`, `../../../packages/effect-diagram/test/
-// DragClock.test.ts`), where Parcel shows the same; the rest found moving this test off v1, named by no lane.
+// DragClock.test.ts`), where Parcel shows the same; the raced drop's as `../../../packages/effect-diagram/test/laws/
+// drag-feel.test.ts` names it on a pie; the rest found moving this test off v1, named by no lane.
 const FIRST_SAMPLE =
   "a between's match is made by the first sample, tremor or not: pressed and held still, the press's " +
   "preview matches nothing and the next the between (m2-drag, M2)"
@@ -111,6 +112,9 @@ const JOIN_FADES_AT_REST = "a between's render by its join fades in as a landed 
   "glint flip as the pointer moves, Parcel's drawing fading them in over a narrow range of the eye's open (m2-drag, M2)"
 const VARY_FADES = "a vary's newest render fades in as a landed state's does (the kernel's `fadeIn`), so the box's " +
   "side moves 4.2 px with the pointer at rest, past glides' bound; with it off `small` holds (m2-drag, M2)"
+const RACED_REACH = "a drop racing a move lands on the lid's vary the move matched, and the reach law reads whether " +
+  "the drag showed a continuous state before the drop's own preview comes in, so it reads the lid's open as " +
+  "unreached (feel/laws/stamps.ts dropChecked; m2-feel, M2)"
 const HANDS_JUMP = "at rest, a pose the hands fall into shows a finger 104 px from where it was a frame before, with " +
   "the kernel's `fadeIn` on or off (undiagnosed: not a landing's fade; m2-drag, M2)"
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.8 px from the pointer where a listed state's is on it, " +
@@ -122,6 +126,7 @@ const FACE_BLEND = "dragging an eye, the blend moves a palm 6.9 px as the pointe
   "`fadeIn` off the glint flips 331 px (undiagnosed: Parcel's join, its drawing's fades, or the engine's; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
+  { law: "reach", on: "flaps", bug: RACED_REACH },
   { law: "still", on: "box", bug: VARY_FIRST_SAMPLE },
   { law: "still", on: "hands", bug: HANDS_JUMP },
   { law: "still", on: "face", bug: FIRST_SAMPLE },

@@ -54,7 +54,7 @@ layer(live)("Agent's motion tools", (it) => {
         // The script's JSON Schema is the one the planner reads: the poses are its own, the shared facts described.
         const script = yield* toJson(dot.script)
         expect(script).toContain("\"enum\":[\"rest\",\"happy\",\"wince\"]")
-        expect(script).toContain("The actor is on a part of the stage, beside or over another. A state.")
+        expect(script).toContain("The actor is on a part of the page, beside or over another. A state.")
       }
       expect((yield* verbs.cast({ type: "nope" })).advice).toMatch(/No type here is named nope/)
     }))
@@ -116,7 +116,7 @@ layer(live)("Agent's motion tools", (it) => {
         ["script/unknown-part", "/cast/0/script/entries/2"],
         ["dangling-ref", "/camera/watching/1"]
       ])
-      // The entries that read are planned (a fact on a part the stage lacks doesn't happen): the landing is entry 3's.
+      // The entries that read are planned (a fact on a part the page lacks doesn't happen): the landing is entry 3's.
       const [line] = planned.lines
       expect(Array.map(Array.filter(line?.moments ?? [], (m) => m.pinned), (m) => m.fact)).toEqual([3])
       expect(Array.map(planned.lines, (l) => l.name)).toEqual(["dot", "dot-2", "camera"])
@@ -215,7 +215,7 @@ layer(Layer.merge(host, types))("Agent's motion tools over MCP", (it) => {
       ])
       const skill = files["SKILL.md"] ?? ""
       expect(skill).toContain(Agent.motionInstructions)
-      expect(skill).toContain("- Arrived {on, near?, over?, by?, id?}: The actor is on a part of the stage")
+      expect(skill).toContain("- Arrived {on, near?, over?, by?, id?}: The actor is on a part of the page")
       expect(skill).toContain("- LookedAt {at, by?, id?}: The camera looks at something from then on")
       for (const c of Script.codes) expect(skill).toContain(`\`${c.code}\``)
       expect(files["characters/dot.md"]).toContain("Poses: rest, happy, wince")

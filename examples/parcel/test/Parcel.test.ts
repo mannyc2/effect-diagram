@@ -32,10 +32,10 @@ const every = (at: unknown, value: number, sign: number, key = ""): unknown => {
   return sign < 0 && key.length % 2 === 1 ? -value : value
 }
 
-/** Parcel at rest, placed: feet at a point of the stage, scaled and turned about them. */
+/** Parcel at rest, placed: feet at a point of the page, scaled and turned about them. */
 const at = (place: Camera.Placement, mittens = true): Parcel.State => ({ ...rest, place, mittens })
 
-/** The box of the marks a test picks, on the stage: each mark through its group's map. */
+/** The box of the marks a test picks, on the page: each mark through its group's map. */
 const boxOf = (scene: Scene.Scene, keep: (mark: Scene.Mark) => boolean) => Scene.extent(Scene.filter(scene, keep))
 
 const middleOf = (

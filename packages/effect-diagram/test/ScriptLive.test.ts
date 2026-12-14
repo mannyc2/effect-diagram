@@ -5,9 +5,9 @@
  */
 import { expect, layer } from "@effect/vitest"
 import * as Host from "effect-diagram/Host"
+import * as Page from "effect-diagram/Page"
 import * as Problem from "effect-diagram/Problem"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
@@ -22,7 +22,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import { blinking, dot, rest, stage, State } from "./script-actor.ts"
+import { blinking, dot, page, rest, State } from "./script-actor.ts"
 
 const same = Schema.toEquivalence(State)
 const frameTime = (i: number) => (i * 1000) / 60
@@ -46,7 +46,7 @@ const ownTime = (line: Script.Line<State>, k: number, fact: Script.Fact): number
   return Option.match(own, { onNone: () => 0, onSome: (m) => Duration.toMillis(m.time) })
 }
 
-layer(Stage.layerOf(stage))("Script.live", (it) => {
+layer(Page.layerOf(page))("Script.live", (it) => {
   it.effect("a tell completes on its contact's frame, with the film's moment", () =>
     Effect.scoped(Effect.gen(function*() {
       const [arrive, press] = [
@@ -222,12 +222,12 @@ layer(Stage.layerOf(stage))("Script.live", (it) => {
       expect(yield* Ref.get(rooms)).toEqual([400, Infinity])
     })))
 
-  it.effect("a fact told on a part the stage has only just gained is planned on the new reading", () =>
+  it.effect("a fact told on a part the page has only just gained is planned on the new reading", () =>
     Effect.scoped(Effect.gen(function*() {
-      const ref = yield* SubscriptionRef.make(stage)
-      // A stage whose change comes late, or not at all: what it reads now is what the told fact is planned on.
-      const growing = Stage.Stage.of({ now: SubscriptionRef.get(ref), changes: Stream.never })
-      const live = yield* Script.live(dot, rest).pipe(Effect.provideService(Stage.Stage, growing))
+      const ref = yield* SubscriptionRef.make(page)
+      // A page whose change comes late, or not at all: what it reads now is what the told fact is planned on.
+      const growing = Page.Page.of({ now: SubscriptionRef.get(ref), changes: Stream.never })
+      const live = yield* Script.live(dot, rest).pipe(Effect.provideService(Page.Page, growing))
       const save = { x: 700, y: 300, width: 80, height: 30 }
       yield* SubscriptionRef.update(ref, (s) => ({ ...s, parts: HashMap.set(s.parts, "button:Save", { box: save }) }))
       const arrived = yield* Effect.forkChild(live.tell(Script.Arrived.make({ on: "button:Save" })))

@@ -3,7 +3,7 @@
  * actions, a docs tour, a reader). A told fact is appended, planned with the facts told in the same frame
  * (`Stream.groupedWithin`). Appended before the frame its move leaves on is drawn, it is planned as a film plans it,
  * so a live line told a script's facts in time draws the film's frames. Told later, taken back (its `tell` interrupted
- * before its moment is drawn), or met by a new reading of the stage, what is still to come is planned again from the
+ * before its moment is drawn), or met by a new reading of the page, what is still to come is planned again from the
  * state on the next frame, its velocity kept, as a `Motion.player`'s interrupt keeps what is on screen moving. A `tell`
  * completes when its fact's own moment is drawn. Frames are paced on the `Clock` on one grid from the start, at the
  * film's `FrameRate` (a player's `FrameClock` ticks at its own rate, so a line keeps its own grid); the contacts due on
@@ -34,12 +34,12 @@ import { Input } from "./hostTypes.ts"
 import * as Lines from "./line.ts"
 import * as Mixes from "./mix.ts"
 import type { Mixer } from "./mixTypes.ts"
+import { Page, Snapshot } from "./pageTypes.ts"
 import { begin, foldEntries, type Planned } from "./plan.ts"
 import type { State as Plan } from "./planTypes.ts"
 import { type Actor, type Contact, FrameRate, type Line, type Moment } from "./scriptTypes.ts"
-import { Snapshot, Stage } from "./stageTypes.ts"
 
-/** A told fact that won't be drawn: the line closed, its stage failed, or the fact can't happen. */
+/** A told fact that won't be drawn: the line closed, its page failed, or the fact can't happen. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class LiveError extends /*#__PURE__*/ Schema.TaggedError<LiveError>()("LiveError", {
   reason: Schema.String
@@ -97,7 +97,7 @@ interface Told<F> {
 type Message<F> =
   | { readonly _tag: "Tell"; readonly told: Told<F>; readonly at: number }
   | { readonly _tag: "Withdraw"; readonly id: number }
-  | { readonly _tag: "Restage"; readonly snapshot: Snapshot }
+  | { readonly _tag: "Reread"; readonly snapshot: Snapshot }
 
 /** What plays: a plan and its line, its time 0 on live frame `base`, and what of it has been drawn and done. */
 interface Playing<S, F, R> {
@@ -151,7 +151,7 @@ interface Live0<S, F, R> {
   readonly actor: Actor<S, F, R>
   readonly rate: Rational.Rational
   readonly input: Option.Option<Input["Service"]>
-  readonly stage: Stage["Service"]
+  readonly page: Page["Service"]
   readonly mixer: Mixer<S>
   readonly hash: number
   /** The clock's time at the live line's frame 0. */
@@ -332,15 +332,15 @@ const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =
       Effect.gen(function*() {
         const tells = Array.flatMap(batch, (m) => (m._tag === "Tell" ? [m.told] : []))
         const taken = new Set(Array.flatMap(batch, (m) => (m._tag === "Withdraw" ? [m.id] : [])))
-        // A fact told after a new reading of the stage is planned on it, though the reading's change may come later.
-        const read = tells.length === 0 ? Option.none() : Option.some(yield* lv.stage.now)
-        const restaged = Array.some(batch, (m) => m._tag === "Restage" && !same(m.snapshot, p.plan.snapshot)) ||
+        // A fact told after a new reading of the page is planned on it, though the reading's change may come later.
+        const read = tells.length === 0 ? Option.none() : Option.some(yield* lv.page.now)
+        const reread = Array.some(batch, (m) => m._tag === "Reread" && !same(m.snapshot, p.plan.snapshot)) ||
           Option.exists(read, (snapshot) => !same(snapshot, p.plan.snapshot))
         const pending = Array.filter(p.told, (k) => !p.settled.has(k.id))
         const back = Array.filter(pending, (k) => taken.has(k.id))
-        if (tells.length === 0 && back.length === 0 && !restaged) return [false, p] as const
+        if (tells.length === 0 && back.length === 0 && !reread) return [false, p] as const
         const next = Math.max(p.drawn + 1, frameAtOrAfter(lv.rate, now))
-        if (!restaged && back.length === 0 && p.plan.lastEnd + p.plan.hold >= frameMillis(lv.rate, next - p.base)) {
+        if (!reread && back.length === 0 && p.plan.lastEnd + p.plan.hold >= frameMillis(lv.rate, next - p.base)) {
           yield* foldEntries(p.plan, lv.actor, Array.map(tells, entryOf(lv.rate, p.base)), p.told.length, undefined)
           const told = [...p.told, ...tells]
           const line = yield* Lines.make(p.plan, lv.actor, Array.map(told, entryOf(lv.rate, p.base)), p.first)
@@ -379,7 +379,7 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
   actor: Actor<S, F, R>,
   first: S
 ) {
-  const [rate, stage, input] = [yield* FrameRate, yield* Stage, yield* Effect.serviceOption(Input)]
+  const [rate, page, input] = [yield* FrameRate, yield* Page, yield* Effect.serviceOption(Input)]
   const hash = Hash.string(`${actor.name}\u0000`)
   const start = yield* Clock.currentTimeMillis
   const [queue, ids] = [yield* Queue.unbounded<Message<F>>(), yield* Ref.make(0)]
@@ -388,7 +388,7 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
     actor,
     rate,
     input,
-    stage,
+    page,
     mixer: Mixes.fromSchema(actor.state),
     hash,
     start,
@@ -418,9 +418,9 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
     Stream.runForEach((batch) => replan(lv, batch)),
     Effect.forkScoped
   )
-  yield* stage.changes.pipe(
-    Stream.runForEach((snapshot) => Queue.offer(queue, { _tag: "Restage", snapshot })),
-    Effect.catch((e) => failAll(lv, `the stage failed: ${e.reason}`)),
+  yield* page.changes.pipe(
+    Stream.runForEach((snapshot) => Queue.offer(queue, { _tag: "Reread", snapshot })),
+    Effect.catch((e) => failAll(lv, `the page failed: ${e.reason}`)),
     Effect.forkScoped
   )
   const made: Live<S, F> = {

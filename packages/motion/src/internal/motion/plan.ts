@@ -1,5 +1,5 @@
 /**
- * How a line is made (DESIGN-3 §6): the stage read once; the facts folded by `update`; a move between each two states
+ * How a line is made (DESIGN-3 §6): the page read once; the facts folded by `update`; a move between each two states
  * from the manner, told the room the scene leaves; each fact's time pinning one moment of its move, moved to the
  * first frame at or after it; the lengths fitted so every pinned moment lands there; layers on tracks of their own.
  * A seam's failure is a Problem at its fact, with the thesis's blend in its place. The line seeks by replay.
@@ -21,9 +21,9 @@ import * as Manners from "./manner.ts"
 import * as Mixes from "./mix.ts"
 import type { Inner, Mixer } from "./mixTypes.ts"
 import * as Moves from "./move.ts"
+import { Page } from "./pageTypes.ts"
 import type { Rows, State } from "./planTypes.ts"
 import { type Actor, type Entry, type Focus, FrameRate, type Key, type Move, type ScriptError } from "./scriptTypes.ts"
-import { Stage } from "./stageTypes.ts"
 import * as Tracks from "./track.ts"
 
 /** What the plan may be told besides the script: the narration's words on their times, and a seed. */
@@ -35,7 +35,7 @@ export interface PlanOptions {
 const problemOf = (error: ScriptError, at: string): Problem.Problem => {
   switch (error._tag) {
     case "UnknownPart":
-      return Problem.make("script/unknown-part", at, `The stage has no part "${error.part}".`)
+      return Problem.make("script/unknown-part", at, `The page has no part "${error.part}".`)
     case "UnknownPose":
       return Problem.make("script/unknown-pose", at, `The actor has no pose "${error.pose}".`)
     case "UnknownWay":
@@ -509,7 +509,7 @@ export interface Start<S> {
   readonly velocity: S
 }
 
-/** A plan with no facts yet: the stage read once, the actor in `first`, standing where `start` says when it moves. */
+/** A plan with no facts yet: the page read once, the actor in `first`, standing where `start` says when it moves. */
 export const begin = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   actor: Actor<S, F, R>,
   first: S,
@@ -517,9 +517,9 @@ export const begin = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   start?: Start<S>
 ) {
   const rate = yield* FrameRate
-  const stage = yield* Stage
-  const snapshot = yield* stage.now
-  const fixed = Stage.of({ now: Effect.succeed(snapshot), changes: Stream.make(snapshot) })
+  const page = yield* Page
+  const snapshot = yield* page.now
+  const fixed = Page.of({ now: Effect.succeed(snapshot), changes: Stream.make(snapshot) })
   const mixer = Mixes.fromSchema(actor.state)
   const at = start?.at ?? first
   const st: State<S, R> = {
@@ -534,7 +534,7 @@ export const begin = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
     frame: frameLength(rate),
     line,
     hold: actor.hold === undefined ? 0 : Duration.toMillis(actor.hold),
-    seam: Effect.provideService(Stage, fixed),
+    seam: Effect.provideService(Page, fixed),
     snapshot,
     state: first,
     at,
@@ -573,7 +573,7 @@ export const foldEntries = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   return st
 })
 
-/** Folds the script into rows: every fact planned in order against one reading of the stage. */
+/** Folds the script into rows: every fact planned in order against one reading of the page. */
 export const fold = <S, F, R>(
   actor: Actor<S, F, R>,
   entries: ReadonlyArray<Entry<F>>,

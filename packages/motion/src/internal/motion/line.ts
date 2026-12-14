@@ -16,6 +16,7 @@ import * as Random from "effect/Random"
 import type * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import { frameAtOrAfter } from "./frames.ts"
+import type { Point, Snapshot } from "./pageTypes.ts"
 import type { Raw, State } from "./planTypes.ts"
 import {
   type Actor,
@@ -29,7 +30,6 @@ import {
   type Placed,
   type Span
 } from "./scriptTypes.ts"
-import type { Point, Snapshot } from "./stageTypes.ts"
 import * as Tracks from "./track.ts"
 
 class LineImpl<S, R> extends Pipeable.Class implements Line<S, R> {
@@ -141,7 +141,7 @@ const drawnScene = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, 
   }
 })
 
-/** A part's centre, as the stage was read. */
+/** A part's centre, as the page was read. */
 const centreOf = (snapshot: Snapshot, part: string): Option.Option<Point> =>
   Option.map(
     HashMap.get(snapshot.parts, part),

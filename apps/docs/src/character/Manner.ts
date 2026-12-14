@@ -11,9 +11,9 @@
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
 import * as Move from "effect-diagram/Move"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import type * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -21,13 +21,13 @@ import * as Number from "effect/Number"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
-import * as Geo from "./Stage.ts"
+import * as Geo from "./Geometry.ts"
 import { BODY, Fact, standOf, type State, State as StateSchema } from "./State.ts"
 
 type Key = Move.Key<State>
 type Keys = ReadonlyArray<Key>
 type Join = Mix.Join<State>
-type Point = Stage.Point
+type Point = Page.Point
 
 const { R } = Geo
 const mixer = Mix.fromSchema(StateSchema)
@@ -48,7 +48,7 @@ const FADE = 150
 
 // THE JOINS ----------------------------------------------------------------------------------------------------------
 
-const pointMixer = Mix.fromSchema(Stage.Point)
+const pointMixer = Mix.fromSchema(Page.Point)
 
 /** Where a join over the head's point puts it at `share`, and a hundredth of the way on. */
 const twoAt = (join: Mix.Join<Point>, from: State, to: State, p: Mix.Progress<State>) =>
@@ -354,7 +354,7 @@ const acts = (
   to: State,
   act: Fact,
   room: Manner.Room
-): Effect.Effect<Keys, Script.ScriptError, Stage.Stage> =>
+): Effect.Effect<Keys, Script.ScriptError, Page.Page> =>
   Fact.match(act, {
     Arrived: () => Effect.map(travel(u, to, room), (m): Keys => m.keys),
     Pressed: () => Effect.succeed(hop(u, to, true, "contact")),

@@ -1,6 +1,6 @@
 /**
  * A film written as data, planned (DESIGN-3 §5, §16): each line of its cast an actor of a type served
- * (`Diagram.actor`), its script read against the facts that type understands and planned on the stage the film names,
+ * (`Diagram.actor`), its script read against the facts that type understands and planned on the page the film names,
  * at its rate; then the page's scroll, and the camera, which watches the cast and rides the scroll. Every mistake is
  * a Problem at its place in the film, never a failure: a line whose type isn't served is left out, a first state is
  * salvaged, and an entry that doesn't read is left out of its script. The film the lines make is what `film_sheet`
@@ -11,8 +11,8 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Film from "@effect-diagram/motion/Film"
 import * as Motion from "@effect-diagram/motion/Motion"
+import * as Page from "@effect-diagram/motion/Page"
 import * as Script from "@effect-diagram/motion/Script"
-import * as Stage from "@effect-diagram/motion/Stage"
 import * as View from "@effect-diagram/motion/View"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -32,11 +32,11 @@ import type {
   FilmEntry,
   FilmInput,
   FilmMember,
+  FilmPage,
   FilmPlate,
   FilmRate,
   FilmScript,
   FilmScroll,
-  FilmStage,
   PlannedLine
 } from "./filmTypes.ts"
 
@@ -73,8 +73,8 @@ export interface PlannedFilm {
   readonly film: Film.Film<Text.TextMetrics>
   readonly lines: ReadonlyArray<FilmLine>
   readonly problems: ReadonlyArray<Problem.Problem>
-  /** The stage the lines were planned on: the film's, or an empty page the frame's size. */
-  readonly stage: Stage.Snapshot
+  /** The page the lines were planned on: the film's, or an empty page the frame's size. */
+  readonly page: Page.Snapshot
 }
 
 /** The rate a film is planned at when it names none: the library's. */
@@ -153,7 +153,7 @@ interface Member {
   readonly first: unknown
   readonly script: Script.Script<Script.Fact>
   readonly source: Source
-  readonly offset: Stage.Point | undefined
+  readonly offset: Page.Point | undefined
   readonly fixed: boolean
 }
 
@@ -211,11 +211,11 @@ const readMember = (served: ReadonlyArray<Diagram.Any>, taken: Set<string>) =>
   }
 }
 
-/** The frame's size: the film's, else the stage's view's, else the largest first drawing's. */
+/** The frame's size: the film's, else the page's view's, else the largest first drawing's. */
 const sizeOf = /*#__PURE__*/ Effect.fnUntraced(function*(input: FilmInput, members: ReadonlyArray<Member>) {
   if (input.width !== undefined && input.height !== undefined) return { width: input.width, height: input.height }
-  if (input.stage !== undefined) {
-    return { width: input.width ?? input.stage.view.width, height: input.height ?? input.stage.view.height }
+  if (input.page !== undefined) {
+    return { width: input.width ?? input.page.view.width, height: input.height ?? input.page.view.height }
   }
   const drawn = yield* Effect.forEach(members, (m) =>
     Effect.map(m.actor.draw(m.first), (scene) => ({
@@ -226,31 +226,31 @@ const sizeOf = /*#__PURE__*/ Effect.fnUntraced(function*(input: FilmInput, membe
   return { width: input.width ?? most((s) => s.width), height: input.height ?? most((s) => s.height) }
 })
 
-/** Whether a stage's parts are a `Stage.Snapshot`'s `[id, shape]` pairs rather than a record. */
-const isPairs = (parts: FilmStage["parts"]): parts is Extract<FilmStage["parts"], ReadonlyArray<unknown>> =>
+/** Whether a page's parts are a `Page.Snapshot`'s `[id, shape]` pairs rather than a record. */
+const isPairs = (parts: FilmPage["parts"]): parts is Extract<FilmPage["parts"], ReadonlyArray<unknown>> =>
   Array.isArray(parts)
 
-/** The stage a film names, as a snapshot; an empty page the frame's size when it names none. */
-const snapshotOf = (stage: FilmStage | undefined, size: Size): Stage.Snapshot => {
-  if (stage === undefined) {
-    return { parts: HashMap.empty<string, Stage.Shape>(), surfaces: [], view: { x: 0, y: 0, ...size } }
+/** The page a film names, as a snapshot; an empty page the frame's size when it names none. */
+const snapshotOf = (page: FilmPage | undefined, size: Size): Page.Snapshot => {
+  if (page === undefined) {
+    return { parts: HashMap.empty<string, Page.Shape>(), surfaces: [], view: { x: 0, y: 0, ...size } }
   }
-  const { parts, view } = stage
-  const snapshot: Stage.Snapshot = isPairs(parts)
+  const { parts, view } = page
+  const snapshot: Page.Snapshot = isPairs(parts)
     ? { parts: HashMap.fromIterable(parts), surfaces: [], view }
-    : Stage.snapshotOf(parts, view)
-  return { ...snapshot, surfaces: stage.surfaces ?? Stage.tops(snapshot.parts) }
+    : Page.snapshotOf(parts, view)
+  return { ...snapshot, surfaces: page.surfaces ?? Page.tops(snapshot.parts) }
 }
 
 /** A point moved by an offset. */
-const moved = (p: Stage.Point, by: Stage.Point): Stage.Point => ({ x: p.x + by.x, y: p.y + by.y })
+const moved = (p: Page.Point, by: Page.Point): Page.Point => ({ x: p.x + by.x, y: p.y + by.y })
 
 /** A line as one of the film's cast, under its name, its drawing and points moved to where it is on the page. */
 const castOf = <S>(line: Script.Line<S, Text.TextMetrics>, m: Member): Film.Cast<Text.TextMetrics> => {
   const cast = Film.cast(line, m.name, { fixed: m.fixed })
   const by = m.offset
   if (by === undefined || (by.x === 0 && by.y === 0)) return cast
-  const point = <A extends { readonly point?: Stage.Point | undefined }>(a: A): A =>
+  const point = <A extends { readonly point?: Page.Point | undefined }>(a: A): A =>
     a.point === undefined ? a : { ...a, point: moved(a.point, by) }
   return {
     ...cast,
@@ -283,7 +283,7 @@ interface Size {
 }
 
 /** The plate: a picture of the page under every frame, as a line that never moves. */
-const plateOf = (plate: FilmPlate, view: Stage.Box, size: Size): Film.Cast<never> => {
+const plateOf = (plate: FilmPlate, view: Page.Box, size: Size): Film.Cast<never> => {
   const picture: Scene.Image = {
     _tag: "Image",
     id: "picture",
@@ -334,7 +334,7 @@ const planCamera = /*#__PURE__*/ Effect.fnUntraced(function*(
   return { line, read, missing }
 })
 
-/** The cast's lines, planned on the stage at the rate: each its script from its first state. */
+/** The cast's lines, planned on the page at the rate: each its script from its first state. */
 const planCast = (members: ReadonlyArray<Member>, narration: Narration) =>
   Effect.forEach(
     members,
@@ -367,7 +367,7 @@ const audited = /*#__PURE__*/ Effect.fnUntraced(
 )
 
 /**
- * A film written as data, planned on its stage at its rate: the film its lines make, each line as planned, and every
+ * A film written as data, planned on its page at its rate: the film its lines make, each line as planned, and every
  * Problem in it, at its place in the film written. Never fails: what can't be planned is a Problem, and left out.
  * @stability unstable
  */
@@ -378,21 +378,21 @@ export const film: (input: FilmInput) => Effect.Effect<PlannedFilm, never, Text.
   const read = Array.map(input.cast, readMember(served, new Set<string>()))
   const members = Array.getSomes(Array.map(read, (r) => r.member))
   const size = yield* sizeOf(input, members)
-  const stage = snapshotOf(input.stage, size)
+  const page = snapshotOf(input.page, size)
   const rate = rateOf(input.rate)
-  const reading = Stage.Stage.of({ now: Effect.succeed(stage), changes: Stream.make(stage) })
-  const onStage = <A, R>(effect: Effect.Effect<A, never, R>) =>
-    effect.pipe(Effect.provideService(Stage.Stage, reading), Effect.provideService(Script.FrameRate, rate))
-  const planned = yield* onStage(planCast(members, input.narration))
+  const reading = Page.Page.of({ now: Effect.succeed(page), changes: Stream.make(page) })
+  const onPage = <A, R>(effect: Effect.Effect<A, never, R>) =>
+    effect.pipe(Effect.provideService(Page.Page, reading), Effect.provideService(Script.FrameRate, rate))
+  const planned = yield* onPage(planCast(members, input.narration))
   const casts = Array.map(planned, ({ line, m }) => castOf(line, m))
   const scroll = input.scroll === undefined
     ? Option.none()
-    : Option.some(yield* onStage(planScroll(input.scroll, input.narration)))
+    : Option.some(yield* onPage(planScroll(input.scroll, input.narration)))
   const scrollLine = Option.map(scroll, (s) => s.line)
   const camera = input.camera === undefined
     ? Option.none()
-    : Option.some(yield* onStage(planCamera(input.camera, casts, scrollLine)))
-  const plate = input.plate === undefined ? [] : [plateOf(input.plate, stage.view, size)]
+    : Option.some(yield* onPage(planCamera(input.camera, casts, scrollLine)))
+  const plate = input.plate === undefined ? [] : [plateOf(input.plate, page.view, size)]
   const film = Film.make({
     cast: [...plate, ...casts],
     ...size,
@@ -429,6 +429,6 @@ export const film: (input: FilmInput) => Effect.Effect<PlannedFilm, never, Text.
       ...Array.flatMap(lines, (l) => l.problems),
       ...(yield* audited(film, places))
     ],
-    stage
+    page
   }
 })

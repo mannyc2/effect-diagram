@@ -4,7 +4,7 @@
  * look's contrast, honest layout, a still redraw, groups that compose, paint that moves nothing, the camera and the
  * reduced form), over its guide example and the random states its Schema draws. Parcel's own drags keep the feel
  * laws (`Testing.dragFeel`: a drag reaches its states, holds still, moves a little for a little, follows the pointer,
- * blends, lands where it showed, and lets go) on states from its stage: placed, posed, turned, with mittens and without.
+ * blends, lands where it showed, and lets go) on states it starts from: placed, posed, turned, with mittens and without.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
@@ -37,10 +37,10 @@ describe("the library's laws", () => {
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 
-/** Parcel standing on the stage, at ease. */
+/** Parcel standing on the page, at ease. */
 const standing: State = {
   ...offstage(1, { mittens: true }),
-  on: "stage",
+  on: "page",
   place: { x: 200, y: 350, scale: 1, rotate: 0 }
 }
 
@@ -48,7 +48,7 @@ const standing: State = {
 const posed = (state: State, name: string): State => Option.getOrElse(posedAs(state, name), () => state)
 
 /** States Parcel's drags start from: at ease, noticing, placed off the middle and leaning, thinking with no mittens. */
-const STAGED: ReadonlyArray<State> = [
+const STARTS: ReadonlyArray<State> = [
   standing,
   posed(standing, "notice"),
   { ...posed(standing, "hello"), place: { x: 420, y: 300, scale: 0.85, rotate: 8 } },
@@ -59,7 +59,7 @@ const STAGED: ReadonlyArray<State> = [
 describe("the feel laws", () => {
   it.effect("hold for Parcel's own drags", () =>
     Effect.gen(function*() {
-      const results = yield* Testing.dragFeel(Moving, { models: STAGED })
+      const results = yield* Testing.dragFeel(Moving, { models: STARTS })
       expect(Array.map(results, (result) => result.law)).toEqual([
         "reach",
         "still",

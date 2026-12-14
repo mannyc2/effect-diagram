@@ -10,9 +10,9 @@
 import { expect, layer } from "@effect/vitest"
 import * as Film from "effect-diagram/Film"
 import * as HostTesting from "effect-diagram/HostTesting"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -23,7 +23,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
-import { dot, rest, stage } from "./script-actor.ts"
+import { dot, page, rest } from "./script-actor.ts"
 
 const decodeContact = Schema.decodeUnknownEffect(Script.Contact)
 
@@ -47,7 +47,7 @@ const said = (call: HostTesting.Call): string => {
   }
 }
 
-layer(Stage.layerOf(stage))("Film.record", (it) => {
+layer(Page.layerOf(page))("Film.record", (it) => {
   it.effect("shows a frame, performs the contacts due on it, then steps the page's time to the frame's and captures", () =>
     Effect.gen(function*() {
       const line = yield* Script.plan(
@@ -148,7 +148,7 @@ const carry: Film.Cast = {
 const inputs = (calls: ReadonlyArray<HostTesting.Call>) =>
   Array.filter(calls, (c) => c._tag === "Move" || c._tag === "Perform")
 
-layer(Stage.layerOf(stage))("A film's input and frame rules", (it) => {
+layer(Page.layerOf(page))("A film's input and frame rules", (it) => {
   it.effect("a release between two frames at a line's very end is sent on its frame: the film runs through it", () =>
     Effect.gen(function*() {
       expect(Array.map(carry.contacts, (c) => c.frame)).toEqual([30, 124])

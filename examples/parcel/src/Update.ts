@@ -1,5 +1,5 @@
 /**
- * What each fact makes true of Parcel (DESIGN-3 §5): read off the stage, never timed. An arrival stands its feet on
+ * What each fact makes true of Parcel (DESIGN-3 §5): read off the page, never timed. An arrival stands its feet on
  * the part's surface (over a word, or at arm's length beside a part it means to touch), at ease and facing the way it
  * went. A pose holds an attitude, or one layer's pose, aimed at a part or the camera. A hover leans it over a part
  * beside it, its mitten or, with no mittens on, a corner of its box over the part. A press is made with whatever is
@@ -9,8 +9,8 @@
  *
  * @since 0.1.0
  */
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -23,26 +23,26 @@ import * as Poses from "./Poses.ts"
 import * as Reach from "./Reach.ts"
 import { posedAs, type State, STILL } from "./State.ts"
 
-type Snapshot = Stage.Snapshot
-type Box = Stage.Box
-type Point = Stage.Point
+type Snapshot = Page.Snapshot
+type Box = Page.Box
+type Point = Page.Point
 
 const middle = (box: Box): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
 
-/** A part's shape on the stage, or `UnknownPart`. */
-export const shapeOf = (snapshot: Snapshot, part: string): Effect.Effect<Stage.Shape, Script.UnknownPart> =>
+/** A part's shape on the page, or `UnknownPart`. */
+export const shapeOf = (snapshot: Snapshot, part: string): Effect.Effect<Page.Shape, Script.UnknownPart> =>
   Effect.fromOption(HashMap.get(snapshot.parts, part)).pipe(
     Effect.mapError(() => new Script.UnknownPart({ part }))
   )
 
 /** A word of a part, by its own name or as the part's word (`line:42`, or `42` where that is unique). */
-const wordOf = (snapshot: Snapshot, part: string, word: string): Effect.Effect<Stage.Shape, Script.UnknownPart> =>
+const wordOf = (snapshot: Snapshot, part: string, word: string): Effect.Effect<Page.Shape, Script.UnknownPart> =>
   Effect.fromOption(
     Option.orElse(HashMap.get(snapshot.parts, `${part}:${word}`), () => HashMap.get(snapshot.parts, word))
   ).pipe(Effect.mapError(() => new Script.UnknownPart({ part: `${part}:${word}` })))
 
 /** Where a segment is at `x`. */
-const yOn = (s: Stage.Surface, x: number): number => {
+const yOn = (s: Page.Surface, x: number): number => {
   const span = s.to.x - s.from.x
   return Math.abs(span) < 1e-9 ? Math.min(s.from.y, s.to.y) : s.from.y + ((x - s.from.x) / span) * (s.to.y - s.from.y)
 }
@@ -52,7 +52,7 @@ const yOn = (s: Stage.Surface, x: number): number => {
  * words is the line of the words themselves, not the box's top above them; `x` is moved onto the part's surface
  * where none is under it.
  */
-export const standOn = (snapshot: Snapshot, part: string, shape: Stage.Shape, x: number): Point => {
+export const standOn = (snapshot: Snapshot, part: string, shape: Page.Shape, x: number): Point => {
   const own = Array.filter(snapshot.surfaces, (s) => s.part === part)
   const inside = Array.filter(own, (s) => Math.min(s.from.y, s.to.y) <= shape.box.y + shape.box.height)
   const surfaces = inside.length > 0 ? inside : own
@@ -92,7 +92,7 @@ const standing = (state: State, on: string, at: Point): State => {
 
 const arrived = (state: State, fact: typeof Script.Arrived.Type) =>
   Effect.gen(function*() {
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     const shape = yield* shapeOf(snapshot, fact.on)
     let x = middle(shape.box).x
     if (fact.over !== undefined) x = middle((yield* wordOf(snapshot, fact.on, fact.over)).box).x
@@ -114,7 +114,7 @@ const posed = (state: State, fact: typeof Script.Posed.Type) =>
       Effect.mapError(() => new Script.UnknownPose({ pose: fact.name }))
     )
     if (fact.toward === undefined || fact.toward === "camera") return taken
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     const at = middle((yield* shapeOf(snapshot, fact.toward)).box)
     return { ...taken, numbers: Look.toward(state, taken.numbers, at) }
   })
@@ -149,7 +149,7 @@ const touched = (
 
 const hovered = (state: State, fact: typeof Script.Hovered.Type) =>
   Effect.gen(function*() {
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     const box = (yield* shapeOf(snapshot, fact.part)).box
     if (!beside(state, box)) return yield* new Script.Unreachable({ reason: `${fact.part} is out of reach` })
     if (!state.mittens) {
@@ -161,7 +161,7 @@ const hovered = (state: State, fact: typeof Script.Hovered.Type) =>
 
 const pressed = (state: State, fact: typeof Script.Pressed.Type) =>
   Effect.gen(function*() {
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     const shape = yield* shapeOf(snapshot, fact.part)
     const clicks = fact.clicks ?? 1
     // Pressed with the feet where it stands, it turns to face the camera: a stomp is played to the audience.
@@ -192,7 +192,7 @@ const pressed = (state: State, fact: typeof Script.Pressed.Type) =>
   })
 
 /** What a fact makes true of Parcel; a fact it doesn't take is `UnknownFact`. */
-export const update = (state: State, fact: Script.Fact): Effect.Effect<State, Script.ScriptError, Stage.Stage> =>
+export const update = (state: State, fact: Script.Fact): Effect.Effect<State, Script.ScriptError, Page.Page> =>
   Script.Fact.match(fact, {
     Arrived: (f) => arrived(state, f),
     Posed: (f) => posed(state, f),

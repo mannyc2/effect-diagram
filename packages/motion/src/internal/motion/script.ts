@@ -15,9 +15,9 @@ import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Lines from "./line.ts"
+import type { Point } from "./pageTypes.ts"
 import { fold, type PlanOptions } from "./plan.ts"
 import type { Actor, Entry, Ground, Line, Script } from "./scriptTypes.ts"
-import type { Point } from "./stageTypes.ts"
 
 export { codes } from "./codes.ts"
 
@@ -76,7 +76,7 @@ export const planTime = /*#__PURE__*/ Metric.timer("effect-diagram/Script/plan",
 })
 
 /**
- * Plans a script for an actor from its first state, against one reading of the stage, at the frame rate provided:
+ * Plans a script for an actor from its first state, against one reading of the page, at the frame rate provided:
  * every moment a fact pins on its frame, every mistake a Problem.
  */
 export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/Script/plan")(function*<S, F, R>(

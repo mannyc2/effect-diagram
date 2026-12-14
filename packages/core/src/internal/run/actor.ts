@@ -10,8 +10,8 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Drag from "@effect-diagram/drag/Drag"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as Manner from "@effect-diagram/motion/Manner"
+import * as Page from "@effect-diagram/motion/Page"
 import * as Script from "@effect-diagram/motion/Script"
-import * as Stage from "@effect-diagram/motion/Stage"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
@@ -33,7 +33,7 @@ export interface Motion<M, F = Script.Fact, R = never> {
   /** The facts it understands: `Script.Fact`, or a union of the shared facts it takes and its own. */
   readonly facts: Schema.Codec<F, unknown>
   /** What a fact makes true; absent: a `Patched` fact's patch, checked by the type's Schema. */
-  readonly update?: ((model: M, fact: F) => Effect.Effect<M, Script.ScriptError, Stage.Stage>) | undefined
+  readonly update?: ((model: M, fact: F) => Effect.Effect<M, Script.ScriptError, Page.Page>) | undefined
   /** How it goes from one state to another, its states mixed by the joins; absent: the thesis's blend, drawn. */
   readonly manner?: Script.Manner<M, R> | undefined
   /** What moves while a state holds. */
@@ -42,7 +42,7 @@ export interface Motion<M, F = Script.Fact, R = never> {
   readonly ride?: Script.Actor<M, F, R>["ride"]
   /** Which moment of its move a fact's time names; the move's end when none. */
   readonly align?: Script.Actor<M, F, R>["align"]
-  /** Its named points in the stage's space: what a contact touches with, where a prop is held. */
+  /** Its named points in the page's space: what a contact touches with, where a prop is held. */
   readonly points?: Script.Actor<M, F, R>["points"]
   /** How long a state holds at least before a fact with no time follows it. */
   readonly hold?: Duration.Duration | undefined
@@ -71,7 +71,7 @@ const tagOf = (fact: unknown): string =>
 /** A plain diagram's answer to a fact: a `Patched` fact's patch, checked by its Schema; nothing else. */
 const patched = <M, E, F>(self: Diagram<M, E>) => {
   const apply = Patch.apply(self)
-  return (model: M, fact: F): Effect.Effect<M, Script.ScriptError, Stage.Stage> => {
+  return (model: M, fact: F): Effect.Effect<M, Script.ScriptError, Page.Page> => {
     const told: unknown = fact
     return isPatched(told)
       ? Result.match(apply(model, told.patch), {
@@ -125,7 +125,7 @@ const isManner = <M>(u: unknown): u is Script.Manner<M> => Predicate.isFunction(
 /**
  * A type's manner, where it moves by one as a character does (`Diagram.moving` with a `manner`): what a drag blends its
  * states by (`Drag.Target.blend`) and plays its changes as (`Drag.Target.move`). It is taken to need no service but
- * the stage: a board plays a move that can't be had as the cross-fade it plays a plain type's change as.
+ * the page: a board plays a move that can't be had as the cross-fade it plays a plain type's change as.
  */
 export const mannerOf = <M>(self: unknown): Script.Manner<M> | undefined =>
   Predicate.hasProperty(self, "motion") && Predicate.hasProperty(self.motion, "manner") &&
@@ -133,9 +133,9 @@ export const mannerOf = <M>(self: unknown): Script.Manner<M> | undefined =>
     ? self.motion.manner
     : undefined
 
-/** The stage a drag's move is planned on: nothing on it, so a manner that reads it to move finds no part. */
-const EMPTY = /*#__PURE__*/ Stage.snapshotOf({}, { x: 0, y: 0, width: 0, height: 0 })
-const NOWHERE = /*#__PURE__*/ Stage.Stage.of({
+/** The page a drag's move is planned on: nothing on it, so a manner that reads it to move finds no part. */
+const EMPTY = /*#__PURE__*/ Page.snapshotOf({}, { x: 0, y: 0, width: 0, height: 0 })
+const NOWHERE = /*#__PURE__*/ Page.Page.of({
   now: /*#__PURE__*/ Effect.succeed(EMPTY),
   changes: /*#__PURE__*/ Stream.make(EMPTY)
 })
@@ -145,7 +145,7 @@ const CHANGE = /*#__PURE__*/ Script.make([/*#__PURE__*/ Script.after(/*#__PURE__
 
 /**
  * A type's change of state as its own move (DESIGN-3 §17), where it moves by a manner: the change planned as a script
- * plans its one fact (`Script.plan`), from one state to the other by the manner and its joins, on an empty stage and
+ * plans its one fact (`Script.plan`), from one state to the other by the manner and its joins, on an empty page and
  * with no idle; its states on the plan's clock. A type with no manner has none, and a board cross-fades its drawings.
  */
 export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): Drag.Target<M>["move"] => {
@@ -166,6 +166,6 @@ export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefin
       from
     ).pipe(
       Effect.map((line): Drag.Played<M> => ({ duration: line.duration, at: line.at })),
-      Effect.provideService(Stage.Stage, NOWHERE)
+      Effect.provideService(Page.Page, NOWHERE)
     )
 }

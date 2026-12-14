@@ -1,15 +1,15 @@
 /**
  * The docs character as a diagram type (DESIGN-3 §4, §19): its state a Schema (`State.ts`), drawn by `Shapes`, moved
- * on a clock by the facts it takes. `update` says what each fact makes true on the stage it reads; its manner
+ * on a clock by the facts it takes. `update` says what each fact makes true on the page it reads; its manner
  * (`Manner.ts`) how it gets there, in full motion or reduced; its idle what moves while it holds; `align` which
  * moment of a move a fact's time names. `Diagram.actor` makes the actor a script or a live line moves.
  */
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
+import type * as Page from "effect-diagram/Page"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import type * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -19,11 +19,11 @@ import * as Random from "effect/Random"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Geo from "./Geometry.ts"
 import { alive, manner } from "./Manner.ts"
 import * as Posing from "./Posing.ts"
 import type { Mood } from "./Rig.ts"
 import * as Shapes from "./Shapes.ts"
-import * as Geo from "./Stage.ts"
 import { Fact, laid, MoodName, rest, start, State, upright, withMood } from "./State.ts"
 
 export { Fact, start, State } from "./State.ts"
@@ -32,10 +32,10 @@ export { Fact, start, State } from "./State.ts"
 const REACH = 1.7 * Geo.R + 12
 
 /** A point at a box: from where it stands, rolling up to 150 px off first when far, or backing off when too close. */
-const pointing = (u: State, box: Stage.Box): State => {
+const pointing = (u: State, box: Page.Box): State => {
   const q0 = Geo.nearest(box, u.at)
   const d0 = Geo.dist(u.at, q0)
-  const away = (len: number): Stage.Point =>
+  const away = (len: number): Page.Point =>
     d0 < 0.5
       ? { x: q0.x, y: q0.y - len }
       : { x: q0.x + ((u.at.x - q0.x) / d0) * len, y: q0.y + ((u.at.y - q0.y) / d0) * len }
@@ -55,11 +55,11 @@ const isMood = Schema.is(MoodName)
 const MOODS: Readonly<Record<"cheer" | "shrug" | "bonk", Mood>> = { cheer: "happy", shrug: "unsure", bonk: "oops" }
 
 /** Where a part leaves the character: at a line's end, else on the part. */
-const endOf = (shape: Stage.Shape): Stage.Point =>
+const endOf = (shape: Page.Shape): Page.Point =>
   Geo.isLine(shape) ? Scene.pointAt(Geo.outlineOf(shape), { share: 1 }).point : Geo.seat(shape.box)
 
-/** What each fact makes true, on the stage as it is read. */
-export const update = (s: State, fact: Fact): Effect.Effect<State, Script.ScriptError, Stage.Stage> =>
+/** What each fact makes true, on the page as it is read. */
+export const update = (s: State, fact: Fact): Effect.Effect<State, Script.ScriptError, Page.Page> =>
   Effect.gen(function*() {
     const snapshot = yield* Geo.now
     const part = (name: string) => Geo.part(snapshot, name)

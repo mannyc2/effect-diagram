@@ -1,6 +1,6 @@
 /**
  * `effect-diagram film`: a film's frames written out. The film is a JSON file holding a film as `film_plan` reads it
- * (`Agent.FilmInput`: a cast of the types served, each with a first state and a script, on a stage, at a rate),
+ * (`Agent.FilmInput`: a cast of the types served, each with a first state and a script, on a page, at a rate),
  * planned with `Agent.film`; or a `.ts`/`.js` module whose default export is one, as that data or made with
  * `Film.make`, imported through the host's `ConfigImport`.
  *

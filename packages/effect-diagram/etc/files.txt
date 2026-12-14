@@ -66,6 +66,8 @@ dist/Motion.d.ts
 dist/Motion.js
 dist/Move.d.ts
 dist/Move.js
+dist/Page.d.ts
+dist/Page.js
 dist/Part.d.ts
 dist/Part.js
 dist/Patch.d.ts
@@ -96,8 +98,6 @@ dist/Solver.d.ts
 dist/Solver.js
 dist/Spring.d.ts
 dist/Spring.js
-dist/Stage.d.ts
-dist/Stage.js
 dist/Story.d.ts
 dist/Story.js
 dist/Svg.d.ts

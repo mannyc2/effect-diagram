@@ -10,8 +10,8 @@
  */
 import * as Mix from "effect-diagram/Mix"
 import type * as Move from "effect-diagram/Move"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -233,7 +233,7 @@ export const hop = /*#__PURE__*/ Effect.fnUntraced(function*(
 /** Falling in from over the frame onto `to`: in the air from the start, arms up and leaning back, then a landing. */
 export const enter = (from: State, to: State) =>
   Effect.gen(function*() {
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     const s = to.place.scale
     const gravity = PARCEL.gravity * s
     const top = snapshot.view.y - PARCEL.enter.above * s

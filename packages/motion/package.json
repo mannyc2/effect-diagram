@@ -63,6 +63,11 @@
       "types": "./dist/Move.d.ts",
       "default": "./dist/Move.js"
     },
+    "./Page": {
+      "@effect-diagram/source": "./src/Page.ts",
+      "types": "./dist/Page.d.ts",
+      "default": "./dist/Page.js"
+    },
     "./Player": {
       "@effect-diagram/source": "./src/Player.ts",
       "types": "./dist/Player.d.ts",
@@ -97,11 +102,6 @@
       "@effect-diagram/source": "./src/Signal.ts",
       "types": "./dist/Signal.d.ts",
       "default": "./dist/Signal.js"
-    },
-    "./Stage": {
-      "@effect-diagram/source": "./src/Stage.ts",
-      "types": "./dist/Stage.d.ts",
-      "default": "./dist/Stage.js"
     },
     "./View": {
       "@effect-diagram/source": "./src/View.ts",

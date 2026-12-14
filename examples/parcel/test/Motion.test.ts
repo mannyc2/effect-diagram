@@ -5,9 +5,9 @@
  * parts. The box-native Parcel on a workbench is Workbench.test.ts's.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as ScriptTesting from "effect-diagram/ScriptTesting"
-import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
 import * as View from "effect-diagram/View"
 import * as Array from "effect/Array"
@@ -18,18 +18,18 @@ import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
 import * as Hero from "../src/hero/HeroV3.ts"
 import { offstage } from "../src/State.ts"
-import page from "./fixtures/hero-stage.json" with { type: "json" }
+import page from "./fixtures/hero-page.json" with { type: "json" }
 import { at30, drawn, factsOn, LAWS, parcel } from "./moves.ts"
 import { own } from "./parcel-laws.ts"
 
 /** effect.website as hero-v3's host read it: its parts, the surfaces they make, and the frame. */
-const snapshot: Stage.Snapshot = {
+const snapshot: Page.Snapshot = {
   parts: HashMap.fromIterable(Record.toEntries(page.parts)),
   surfaces: page.surfaces,
   view: page.view
 }
 
-const onPage = Layer.mergeAll(Testing.fixedText(), Stage.layerOf(snapshot))
+const onPage = Layer.mergeAll(Testing.fixedText(), Page.layerOf(snapshot))
 const first = offstage(0.85, { mittens: true })
 
 describe("hero-v3's scene", () => {

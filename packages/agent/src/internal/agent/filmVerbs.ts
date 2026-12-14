@@ -7,8 +7,8 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Film from "@effect-diagram/motion/Film"
+import type * as Page from "@effect-diagram/motion/Page"
 import * as Script from "@effect-diagram/motion/Script"
-import type * as Stage from "@effect-diagram/motion/Stage"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
@@ -44,8 +44,8 @@ import { write } from "./verbs.ts"
 export const motionInstructions = `Film diagrams and characters with effect-diagram:
 1. cast lists the characters: every type served is one. cast with a type gives its state's JSON Schema, its
 script's JSON Schema (the facts it understands), its poses and an example first state.
-2. Write the film as JSON: its cast (each line a type, its first state and its script), the stage it plays on (the
-page's parts as boxes, by id), and the page's scroll and a camera if it needs them.
+2. Write the film as JSON: its cast (each line a type, its first state and its script), the page it plays on (its
+parts as boxes, by id), and the page's scroll and a camera if it needs them.
 3. film_plan plans it: each line's moments, contacts and spans on their frames, and every mistake as a problem at
 its place in the film (/cast/0/script/entries/2). Its frames are checked too: text they show too small to read, or
 cut by the frame's edge, is a warning at its line, saying the frames. Problems are data, never errors: fix the entry
@@ -179,7 +179,7 @@ const frameOf = (rate: Rational.Rational, ms: number): Script.Frame =>
   )
 
 /** The box round boxes; none (all zero) for none. */
-const union = (boxes: ReadonlyArray<Stage.Box>): Stage.Box => {
+const union = (boxes: ReadonlyArray<Page.Box>): Page.Box => {
   const drawn = Array.filter(boxes, (b) => b.width > 0 || b.height > 0)
   if (!Array.isReadonlyArrayNonEmpty(drawn)) return { x: 0, y: 0, width: 0, height: 0 }
   const [x, y] = [
@@ -191,19 +191,19 @@ const union = (boxes: ReadonlyArray<Stage.Box>): Stage.Box => {
   return { x, y, width: right - x, height: bottom - y }
 }
 
-const within = (box: Stage.Box, crop: Stage.Box): boolean =>
+const within = (box: Page.Box, crop: Page.Box): boolean =>
   box.x >= crop.x && box.y >= crop.y && box.x + box.width <= crop.x + crop.width &&
   box.y + box.height <= crop.y + crop.height
 
-/** The stage's parts inside the crop, outlined faintly: where the stills stand. */
-const outlines = (stage: Stage.Snapshot, crop: Stage.Box): ReadonlyArray<Scene.Mark> =>
+/** The page's parts inside the crop, outlined faintly: where the stills stand. */
+const outlines = (page: Page.Snapshot, crop: Page.Box): ReadonlyArray<Scene.Mark> =>
   Array.flatMap(
-    Array.fromIterable(HashMap.toEntries(stage.parts)),
+    Array.fromIterable(HashMap.toEntries(page.parts)),
     ([part, shape]): ReadonlyArray<Scene.Mark> =>
       within(shape.box, crop)
         ? [{
           _tag: "Rect",
-          id: `stage/${part}`,
+          id: `page/${part}`,
           role: "decoration",
           label: part,
           ...shape.box,
@@ -214,18 +214,18 @@ const outlines = (stage: Stage.Snapshot, crop: Stage.Box): ReadonlyArray<Scene.M
 
 /**
  * Stills side by side in rows, each cut to the box round what every still draws (and the parts the line's moves
- * name), over the stage's parts: so a still's place in its frame is the actor's place on the page.
+ * name), over the page's parts: so a still's place in its frame is the actor's place on the page.
  */
 const sheetOf = (
   scenes: Array.NonEmptyReadonlyArray<Scene.Scene>,
-  options: { readonly columns: number; readonly stage: Stage.Snapshot; readonly named: ReadonlyArray<Stage.Box> }
+  options: { readonly columns: number; readonly page: Page.Snapshot; readonly named: ReadonlyArray<Page.Box> }
 ): Scene.Scene => {
   const shown = union([...Array.map(scenes, Scene.extent), ...options.named])
   const first = Array.headNonEmpty(scenes)
   const crop = shown.width > 0 || shown.height > 0
     ? { x: shown.x - MARGIN, y: shown.y - MARGIN, width: shown.width + 2 * MARGIN, height: shown.height + 2 * MARGIN }
     : { x: 0, y: 0, width: first.width, height: first.height }
-  const under = outlines(options.stage, crop)
+  const under = outlines(options.page, crop)
   const columns = Math.min(options.columns, scenes.length)
   const rows = Math.ceil(scenes.length / columns)
   const sheet: Scene.Scene = {
@@ -287,9 +287,9 @@ export const filmSheet: (
   const named = Array.flatMap(line.spans, (s) =>
     s.part === undefined
       ? []
-      : Option.match(HashMap.get(planned.stage.parts, s.part), { onNone: () => [], onSome: (shape) => [shape.box] }))
+      : Option.match(HashMap.get(planned.page.parts, s.part), { onNone: () => [], onSome: (shape) => [shape.box] }))
   const sheet = Array.isReadonlyArrayNonEmpty(scenes)
-    ? sheetOf(scenes, { columns: params.columns ?? Math.ceil(Math.sqrt(scenes.length)), stage: planned.stage, named })
+    ? sheetOf(scenes, { columns: params.columns ?? Math.ceil(Math.sqrt(scenes.length)), page: planned.page, named })
     : Scene.empty(0, 0)
   const written = yield* write(sheet, params.as ?? "png", { scheme: params.scheme })
   const cut = more > 0

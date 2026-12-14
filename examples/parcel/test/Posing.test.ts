@@ -8,11 +8,11 @@ import { describe, expect, it } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as Page from "effect-diagram/Page"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -30,10 +30,10 @@ import * as Posing from "../src/Posing.ts"
 import { acted, offstage, posedAs, type State } from "../src/State.ts"
 import { update } from "../src/Update.ts"
 
-/** Parcel standing on the stage, at ease. */
+/** Parcel standing on the page, at ease. */
 const standing: State = {
   ...offstage(1, { mittens: true }),
-  on: "stage",
+  on: "page",
   place: { x: 200, y: 350, scale: 1, rotate: 0 }
 }
 
@@ -55,7 +55,7 @@ const landed = (from: State, choice: Drag.Choice): State => Result.getOrThrow(Pa
 /** The state a script reaches with `Posed` of each name in turn, from a state that has the poses made by hand. */
 const scripted = (from: State, ...names: ReadonlyArray<string>) =>
   Effect.reduce(names, () => from, (state, name) => update(state, Script.Posed.make({ name }))).pipe(
-    Effect.provide(Stage.layerOf(Stage.snapshotOf({}, VIEW)))
+    Effect.provide(Page.layerOf(Page.snapshotOf({}, VIEW)))
   )
 const VIEW = { x: 0, y: 0, width: 400, height: 400 }
 
@@ -230,7 +230,7 @@ describe("a drag of Parcel's", () => {
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 
-/** Parcel placed off the stage's middle, smaller and leaning, posed. */
+/** Parcel placed off the page's middle, smaller and leaning, posed. */
 const placed: State = { ...posed(standing, "hello"), place: { x: 420, y: 300, scale: 0.85, rotate: 8 } }
 
 /** Parcel turned on the spot and leaning, as a walk leaves it, over the poses it holds. */
@@ -333,6 +333,6 @@ describe("Parcel on a board", () => {
         }
         yield* s.release(yield* s.at("flaps/left"))
         expect((yield* s.state).model.held.leftFlap).toBe("left-flap-back")
-      }).pipe(Effect.provide(Layer.mergeAll(Testing.fixedText(), Stage.layerOf(Stage.snapshotOf({}, VIEW)))))
+      }).pipe(Effect.provide(Layer.mergeAll(Testing.fixedText(), Page.layerOf(Page.snapshotOf({}, VIEW)))))
     ))
 })

@@ -20,8 +20,8 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import { isOutline } from "./Geometry.ts"
 import { LINE, type Rig } from "./Rig.ts"
-import { isOutline } from "./Stage.ts"
 import type { State } from "./State.ts"
 
 export type Mark = Scene.Mark

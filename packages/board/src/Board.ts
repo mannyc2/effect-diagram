@@ -20,8 +20,8 @@
  * state, a drop and the way home as that move instead, for as long as the move lasts; the pointer, moving a `vary`
  * or a `between`, cuts it.
  *
- * A board is also a film's host and one of a film's cast (DESIGN-3 §15, §9 item 7): `stage` reads its parts as the
- * stage a line plans on, `host` adds its view as the screen and its pointer as the input, and `cast` draws it in a
+ * A board is also a film's host and one of a film's cast (DESIGN-3 §15, §9 item 7): `page` reads its parts as the
+ * page a line plans on, `host` adds its view as the screen and its pointer as the input, and `cast` draws it in a
  * film at any time, its drags replayed from their presses.
  *
  * Sources: d3 (session with SubscriptionRef, mailbox, PubSub, versioned patches, veto, restyle by patch, resize
@@ -32,14 +32,14 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Film from "@effect-diagram/motion/Film"
 import type * as Host from "@effect-diagram/motion/Host"
-import type * as Stage from "@effect-diagram/motion/Stage"
+import type * as Page from "@effect-diagram/motion/Page"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
 import type * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Live from "./internal/board/board.ts"
-import type { Board, Options, Recorded, StageOptions } from "./internal/board/boardTypes.ts"
+import type { Board, Options, PageOptions, Recorded } from "./internal/board/boardTypes.ts"
 import * as Casts from "./internal/board/cast.ts"
 import type { CastOptions } from "./internal/board/cast.ts"
 import * as Hosts from "./internal/board/host.ts"
@@ -54,10 +54,10 @@ export type {
   Input,
   Interaction,
   Options,
+  PageOptions,
   Recorded,
   Size,
   Snapshot,
-  StageOptions,
   State,
   ViewAdapter
 } from "./internal/board/boardTypes.ts"
@@ -83,16 +83,16 @@ export const makeRecorded =
     Live.makeRecorded(diagram, model, options)
 
 /**
- * A board's parts as a stage (DESIGN-3 §15): each part's box and label, the top of each box a surface, the whole
+ * A board's parts as a page (DESIGN-3 §15): each part's box and label, the top of each box a surface, the whole
  * scene in view, read again whenever the board's model or scene changes (an edit, a drop, a re-form), never on a
  * drag's frames. Under a `name`, a part is `name#key` (`flow#nodes/review`), as a page with several boards names them.
  *
  * @stability unstable
  */
-export const stage: <M>(board: Board<M>, options?: StageOptions) => Layer.Layer<Stage.Stage> = Hosts.stage
+export const page: <M>(board: Board<M>, options?: PageOptions) => Layer.Layer<Page.Page> = Hosts.page
 
 /**
- * A board as a film's host (DESIGN-3 §15): its parts as the stage (`stage`), its view as the screen (each frame's
+ * A board as a film's host (DESIGN-3 §15): its parts as the page (`page`), its view as the screen (each frame's
  * picture shown over the board, in the board's space, as `BoardView` draws it), and its pointer as the input. A grip
  * is `Down`, the held point each frame a `Move`, a drop `Up`, a press `Down` then `Up` (once a click), a hover a
  * `Move`; a contact with no point touches the middle of its part. A drop that names a part to land in is checked once
@@ -104,8 +104,8 @@ export const stage: <M>(board: Board<M>, options?: StageOptions) => Layer.Layer<
  */
 export const host: <M>(
   board: Board<M>,
-  options?: StageOptions
-) => Layer.Layer<Stage.Stage | Host.Screen | Host.Input> = Hosts.host
+  options?: PageOptions
+) => Layer.Layer<Page.Page | Host.Screen | Host.Input> = Hosts.host
 
 /**
  * A board as one of a film's cast (DESIGN-3 §9 item 7, §11), drawn under the lines acting on it: at any time, the

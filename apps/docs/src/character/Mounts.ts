@@ -31,11 +31,11 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { Mount } from "effect/ui"
 import { actors, start } from "./Character.ts"
 import type { Lands } from "./Commands.ts"
+import type { Reading } from "./Geometry.ts"
 import { Msg, type Names, type Runtime } from "./Model.ts"
 import * as Offers from "./Offers.ts"
 import * as Shapes from "./Shapes.ts"
 import * as Site from "./Site.ts"
-import type { Page } from "./Stage.ts"
 import { type Fact, Saved, type State } from "./State.ts"
 import * as Tour from "./Tour.ts"
 
@@ -81,7 +81,7 @@ const EMPTY = Scene.empty(1, 1)
 const samePoses = Schema.toEquivalence(Schema.Record(Schema.String, Saved))
 
 /** Where a run starts from home: a page's view, knowing the poses the document's boards of the character have saved. */
-export const homeOf = (view: Page["snapshot"]["view"], doc: Document): State => {
+export const homeOf = (view: Reading["snapshot"]["view"], doc: Document): State => {
   const s = start(view)
   return { ...s, poses: { ...s.poses, ...Site.posesOn(doc) } }
 }
@@ -93,7 +93,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
       ? Offers.drawSteps(String.slice(s, 5))
       : Option.match(Array.findFirst(rt.cast.tours, (t) => t.id === s), { onNone: () => [], onSome: (t) => t.steps })
   /** A step starting off screen scrolls the page to show it, from the page as read at scroll end. */
-  const follow = (fact: Fact, page: Page, reduced: boolean): void => {
+  const follow = (fact: Fact, page: Reading, reduced: boolean): void => {
     const [view, focus] = [page.snapshot.view, Tour.focusOf(fact, page.snapshot)]
     if (focus === undefined) return
     const above = focus.y < view.y + 40
@@ -103,7 +103,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     }
   }
 
-  const home = (page: Page): State => homeOf(page.snapshot.view, rt.doc)
+  const home = (page: Reading): State => homeOf(page.snapshot.view, rt.doc)
 
   const player = Effect.fnUntraced(function*(send: Send) {
     const [screen, scope] = [yield* Host.Screen, yield* Scope.Scope]
@@ -131,7 +131,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
         const touch = Tour.touchOf(fact, m.name)
         if (touch !== undefined) Site.touch(rt, names, touch)
         if (m.name !== "leave") return
-        if (rt.page !== undefined) follow(fact, rt.page, reduced)
+        if (rt.reading !== undefined) follow(fact, rt.reading, reduced)
         yield* send(Msg.Stepped({ kind: Tour.kindOf(fact), said: fact._tag === "Said" ? fact.text : null }))
       })
 
@@ -157,7 +157,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
         let [told, i] = [chapters[0]?.facts ?? [], 0]
         for (;;) {
           const edit = chapters[i]?.edit
-          yield* Site.stageDrops(rt, told)
+          yield* Site.placeDrops(rt, told)
           const last = Array.last(yield* Effect.forEach(told, tell, { concurrency: 1 }))
           const rest = yield* tell(REST)
           if (edit === undefined || Option.isNone(last)) {
@@ -170,7 +170,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
             Msg.Landed({ ok: landed.ok, words: landed.words, width: landed.page.width, height: landed.page.height })
           )
           yield* Fiber.await(rest)
-          yield* SubscriptionRef.set(rt.stage, landed.page.snapshot)
+          yield* SubscriptionRef.set(rt.page, landed.page.snapshot)
           told = Tour.after(landed.ok, edit, landed.added, chapters[i + 1]?.facts ?? [], names.order)
           i = landed.ok ? i + 1 : chapters.length
         }
@@ -178,7 +178,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
       })
 
     /** Where a tour that follows scroll is: its line's time, by how far the page has scrolled past its places. */
-    const progress = (p: Scrolled, top: number, page: Page): number => {
+    const progress = (p: Scrolled, top: number, page: Reading): number => {
       const ys = Array.map(p.line.states, (s) => s.at.y)
       const view = page.snapshot.view
       const [lo, hi] = [
@@ -190,7 +190,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     }
 
     /** A tour that follows scroll, at the scroll: its state shown, its touches due on the page, its step said. */
-    const seek = (p: Scrolled, top: number, page: Page) =>
+    const seek = (p: Scrolled, top: number, page: Reading) =>
       Effect.gen(function*() {
         const t = progress(p, top, page)
         yield* show(yield* p.line.at(t))
@@ -214,7 +214,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     })
 
     /** A new run: from home, or told to the live line that plays, from where the character is. */
-    const begin = (a: Args, s: string, page: Page, playing: Option.Option<Playing>) =>
+    const begin = (a: Args, s: string, page: Reading, playing: Option.Option<Playing>) =>
       Effect.gen(function*() {
         const chapters = Tour.chaptersOf(stepsOf(s), names.order)
         const first = home(page)
@@ -226,7 +226,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
           ;[rt.touched, rt.applied, rt.fired, words, step] = [[], new Map(), new Set(), "", -1]
         }
         rt.reduced = a.reduced
-        yield* SubscriptionRef.set(rt.stage, page.snapshot)
+        yield* SubscriptionRef.set(rt.page, page.snapshot)
         if (a.scroll) {
           const facts = chapters[0]?.facts ?? []
           const line = yield* Script.plan(Script.make(Array.map(facts, Script.after)), actors.full, first)
@@ -245,7 +245,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     return (a: Args) =>
       Effect.gen(function*() {
         const playing = yield* Ref.get(current)
-        const page = rt.page
+        const page = rt.reading
         if (!a.shown || a.start === null || page === undefined) return yield* stop
         const p = Option.getOrUndefined(playing)
         if (p?.run !== a.run) return yield* begin(a, a.start, page, playing)

@@ -6,9 +6,9 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as ScriptTesting from "effect-diagram/ScriptTesting"
-import * as Stage from "effect-diagram/Stage"
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -41,7 +41,7 @@ const facts = Arbitrary.map(
 
 const env = Layer.mergeAll(
   Testing.TestTextMetrics.layer(),
-  Stage.layerOf(Stage.snapshotOf({}, { x: 0, y: 0, width: 800, height: 600 }))
+  Page.layerOf(Page.snapshotOf({}, { x: 0, y: 0, width: 800, height: 600 }))
 )
 
 describe("a flowchart on a line", () => {

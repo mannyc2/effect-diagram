@@ -9,8 +9,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
+import type { Point } from "./pageTypes.ts"
 import type { Contact } from "./scriptTypes.ts"
-import type { Point } from "./stageTypes.ts"
 
 /** One thing a fake host was asked. */
 export type Call =

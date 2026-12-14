@@ -1,23 +1,23 @@
 /**
- * The page as the character knows it (R-CHAR-04, R-CHAR-50): the library's `Stage.Snapshot`, each anchor (r10 §5) a
+ * The page as the character knows it (R-CHAR-04, R-CHAR-50): the library's `Page.Snapshot`, each anchor (r10 §5) a
  * part with a box in document px and, for a drawn part, its outline (an edge's line, a node's shape, as Scene's flat
  * cubic points), read when the page loads, resizes, stops scrolling or changes, never per frame. The browser reads it
  * from the DOM (`Dom.ts`); tests and the frame bench lay a page out from its scenes (`pages.ts`). This module is the
  * geometry the character's facts read off it.
  */
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Number from "effect/Number"
 
-type Box = Stage.Box
-type Point = Stage.Point
+type Box = Page.Box
+type Point = Page.Point
 
 /** A page read: what the character knows of it, and the page's own size, which the overlay covers. */
-export interface Page {
-  readonly snapshot: Stage.Snapshot
+export interface Reading {
+  readonly snapshot: Page.Snapshot
   readonly width: number
   readonly height: number
 }
@@ -43,7 +43,10 @@ export const HOLD = R + 4
 /** Where the body grips a part it sits on. */
 export const grip = (b: Box): Point => ({ x: seat(b).x, y: seat(b).y + HOLD })
 
-/** The part the host stages for a held part dropped into another: its box where the drop puts it (`Drag.targetOf`). */
+/**
+ * The part the host sets on the page for a held part dropped into another: its box where the drop puts it
+ * (`Drag.targetOf`).
+ */
 export const dropKey = (part: string, into: string): string => `${part} into ${into}`
 
 /** The point of a box nearest to a point: where an arrow's tip touches it. */
@@ -64,13 +67,13 @@ export const dist = (a: Point, b: Point): number => Math.hypot(b.x - a.x, b.y - 
 export const isOutline = (points: ReadonlyArray<number>): boolean => points.length >= 8 && (points.length - 2) % 6 === 0
 
 /** A part's outline: its own when it has one, else its box's. */
-export const outlineOf = (shape: Stage.Shape): Scene.Outline =>
+export const outlineOf = (shape: Page.Shape): Scene.Outline =>
   shape.outline !== undefined && isOutline(shape.outline)
     ? Scene.cubicOutline([{ points: shape.outline, closed: shape.closed ?? false }])
     : boxOutline(shape.box)
 
 /** An open line (an edge): what a trace runs along and a build rolls out. */
-export const isLine = (shape: Stage.Shape): boolean =>
+export const isLine = (shape: Page.Shape): boolean =>
   shape.closed === false && shape.outline !== undefined && isOutline(shape.outline) &&
   Scene.length(outlineOf(shape)) > 1
 
@@ -82,10 +85,10 @@ export const outlineCentre = (o: Scene.Outline): Point =>
 export const home = (view: Box): Point => ({ x: view.x + view.width - 56, y: view.y + view.height - 64 })
 
 /** A part of the snapshot, or the Problem of its absence. */
-export const part = (snapshot: Stage.Snapshot, name: string): Effect.Effect<Stage.Shape, Script.UnknownPart> =>
+export const part = (snapshot: Page.Snapshot, name: string): Effect.Effect<Page.Shape, Script.UnknownPart> =>
   Effect.fromOption(HashMap.get(snapshot.parts, name), () => new Script.UnknownPart({ part: name }))
 
-/** The snapshot the stage holds now. */
-export const now: Effect.Effect<Stage.Snapshot, never, Stage.Stage> = Effect.gen(function*() {
-  return yield* (yield* Stage.Stage).now
+/** The snapshot the page holds now. */
+export const now: Effect.Effect<Page.Snapshot, never, Page.Page> = Effect.gen(function*() {
+  return yield* (yield* Page.Page).now
 })

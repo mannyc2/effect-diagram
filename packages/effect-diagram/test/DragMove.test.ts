@@ -11,9 +11,9 @@ import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
+import * as Page from "effect-diagram/Page"
 import type * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
 import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
@@ -26,7 +26,7 @@ import { Hand, MIDDLE, PlainHand, tipAt, turned } from "./dial.ts"
 const { TestSession } = Testing
 const env = Layer.mergeAll(
   Testing.TestTextMetrics.layer(),
-  Stage.layerOf(Stage.snapshotOf({}, { x: 0, y: 0, width: 400, height: 400 }))
+  Page.layerOf(Page.snapshotOf({}, { x: 0, y: 0, width: 400, height: 400 }))
 )
 
 /** The hand with a spring for its join: it rings past the state it goes to, then settles on it exactly. */

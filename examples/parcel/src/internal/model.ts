@@ -5,7 +5,7 @@
  * A pose's numbers are any finite numbers, so the model reads each as far as it has a picture: an angle as itself,
  * within a turn; an opening (an eye's, the mouth's, a flap's), the lids, the tape's reach and a hand's size as shut,
  * in or gone past the edge where they are; a squash no flatter than a hundredth; and every other number within a
- * thousand, past any stage and short of where the arithmetic overflows. Inside the kit's ranges each is itself.
+ * thousand, past any page and short of where the arithmetic overflows. Inside the kit's ranges each is itself.
  */
 import * as Number from "effect/Number"
 import * as Body from "../Body.ts"

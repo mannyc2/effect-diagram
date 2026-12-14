@@ -8,8 +8,8 @@ import type * as Duration from "effect/Duration"
 import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import type { Frame } from "./filmTypes.ts"
+import type { Part, Point } from "./pageTypes.ts"
 import type { Contact } from "./scriptTypes.ts"
-import type { Part, Point } from "./stageTypes.ts"
 
 /** A host could not show, perform or capture: which, and why. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off

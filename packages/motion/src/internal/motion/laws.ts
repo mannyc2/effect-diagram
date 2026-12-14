@@ -13,9 +13,9 @@ import * as Schema from "effect/Schema"
 import { frameMillis } from "./frames.ts"
 import * as Mixes from "./mix.ts"
 import * as Moves from "./move.ts"
+import type { Page } from "./pageTypes.ts"
 import * as Scripts from "./script.ts"
 import type { Actor, Move, Room } from "./scriptTypes.ts"
-import type { Stage } from "./stageTypes.ts"
 
 /** The library's laws: `mix` (a blend is a state, exact at both ends), `move` (a manner's move ends where it goes,
  * its keys are states, its lengths sane), `seek` (a line gives the same state however it is sought), `frames` (a
@@ -44,7 +44,7 @@ export interface LawsOptions<S, F, R> {
   /** The facts drawn: the actor's Schema's unless given. */
   readonly facts?: Arbitrary.Arbitrary<F> | undefined
   /** The actor's own laws, over two states. */
-  readonly own?: Readonly<Record<string, (from: S, to: S) => Effect.Effect<boolean, never, Stage | R>>> | undefined
+  readonly own?: Readonly<Record<string, (from: S, to: S) => Effect.Effect<boolean, never, Page | R>>> | undefined
 }
 
 const outcome = <A, E>(law: string, runs: number, result: Arbitrary.CheckResult<A, E>): Outcome =>
@@ -70,7 +70,7 @@ const lengthsSane = <S, R>(move: Move<S, R>): boolean =>
     return Number.isFinite(natural) && 0 <= min && min <= natural && natural <= max && k.freeze >= 0
   })
 
-/** The library's laws and the actor's own, for an actor on the stage in context. */
+/** The library's laws and the actor's own, for an actor on the page in context. */
 export const laws = <S, F, R>(actor: Actor<S, F, R>, options?: LawsOptions<S, F, R>) =>
   Effect.gen(function*() {
     const runs = options?.runs ?? 50

@@ -3,12 +3,12 @@
 // arrows) comes back as the page's `Pinned` message. The page's own buttons step through the messages by asking the
 // board to pin the next one (`Board.select`), and hear the result the same way, so the two never disagree.
 import * as Board from "effect-diagram/Board"
+import * as BoardView from "effect-diagram/BoardView"
 import * as Part from "effect-diagram/Part"
 import { TestSession } from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Sequence } from "effect-diagram/types/sequence"
 import { mermaid } from "effect-diagram/types/sequence/mermaid"
-import { BoardView } from "effect-diagram/ui"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -36,6 +36,7 @@ const Message = UiSchema.TaggedEnum({ Pinned: { part: Schema.optional(Schema.Str
 /** The page: its model is the pin and the step; the board inside it is a value it holds, never its state. */
 export const Page = (board: Board.Board<typeof model>) => {
   const pin = Command.make("Pin", { args: { part: Schema.String } }, ({ part }) => board.select([part]))
+  const view = BoardView.make(board, { label: "Where PKCE's code verifier travels" })
   return Html.component({
     name: "PkceBoard",
     model: Schema.Struct({ pinned: Schema.optional(Schema.String), step: Schema.Finite }),
@@ -71,7 +72,7 @@ export const Page = (board: Board.Board<typeof model>) => {
         ),
         h.button.attrs({ type: "button" }).on("click", () => Message.Back()).children("Back"),
         h.button.attrs({ type: "button" }).on("click", () => Message.Next()).children("Next"),
-        BoardView(h, board, { label: "Where PKCE's code verifier travels" })
+        view(h)
       )
   })
 }

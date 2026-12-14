@@ -1,9 +1,11 @@
 /**
  * The views' kept features (PLAN step notes, s1 RESULTS section 6, by today's numbers), each driven through
- * `TestBoard` as a hand drives the view, time on the TestClock. Each test names today's test it follows.
+ * `TestBoard` as a hand drives the view (`BoardView.make`, its plugins), time on the TestClock. Each test names today's
+ * test it follows.
  */
 import { describe, expect, it, vi } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
+import * as BoardView from "effect-diagram/BoardView"
 import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Png from "effect-diagram/Png"
@@ -15,7 +17,6 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { Pie } from "effect-diagram/types/pie"
 import type { Model_ as PieModel } from "effect-diagram/types/pie"
-import { build, cards, copy, zoom } from "effect-diagram/ui"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -26,9 +27,10 @@ import type * as Scope from "effect/Scope"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
-import { TestHost } from "effect/ui/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { branching } from "../drag-models.ts"
 import { isPng, rasterizer, sizeOf } from "../host.ts"
+import { logged, mark } from "./log.ts"
 
 const kanban = Kanban.guide.example as KanbanModel
 const flow = Flowchart.guide.example as FlowModel
@@ -67,8 +69,17 @@ describe("TestBoard", () => {
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
       const card = yield* middleOf(t, "cards/docs")
+      const pressed = mark(t.page)
       yield* t.press(card)
       expect((yield* state(t)).selection).toEqual(["cards/docs"])
+      // Each of the pointer's messages runs the Command that sends it to the board; the board's change comes back.
+      expect(logged(t.page, pressed)).toEqual([
+        "BoardView: PressedPointer",
+        "BoardView runs effect-diagram/BoardView/SendPointer",
+        "BoardView: ReleasedPointer",
+        "BoardView runs effect-diagram/BoardView/SendPointer",
+        "BoardView: ChangedBoard"
+      ])
       expect(t.marks().get("cards/docs/box")?.["data-state"]).toBe("selected")
       expect(t.said()).toBe("Write the docs selected. Space picks it up.")
       const done = yield* middleOf(t, "columns/done")
@@ -78,8 +89,14 @@ describe("TestBoard", () => {
       expect(Option.getOrUndefined(Array.findFirst(s.model.cards, (c) => c.id === "docs"))?.column).toBe("done")
       expect(globalThis.Number(t.marks().get("cards/docs/box")?.["x"])).toBe(markBox(s.scene, "cards/docs/box").x)
       // The keys reach the board through the board's box.
+      const escaped = mark(t.page)
       yield* t.key("Escape")
       expect((yield* state(t)).selection).toEqual([])
+      expect(logged(t.page, escaped)).toEqual([
+        "BoardView: PressedKey",
+        "BoardView runs effect-diagram/BoardView/SendKey",
+        "BoardView: ChangedBoard"
+      ])
     })))
 
   // Feature 75 (today's EffectUiProps:79): a page's change plays from the scene shown to the new one.
@@ -219,13 +236,15 @@ describe("the live region, in words", () => {
       expect(t.said()).toMatch(/ selected\. Space picks it up\.$/)
     })))
 
+  // The zoom is the board's camera's (spec 04 §3.3): `+` steps to the stage's next zoom, 1.5 after 1 (v1's view
+  // zoomed by 1.25), and a wheel 500 px away doubles it (v1's took 200 ln 2 px).
   it.effect("says each zoom, by + and 0, the wheel and a pinch", () =>
     run(Effect.gen(function*() {
-      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, zoom })
+      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640 })
       yield* t.zoomKey("+")
-      expect(t.said()).toBe("Zoomed to 125%.")
-      yield* t.wheel({ x: 0, y: 0 }, -200 * Math.log(2))
-      expect(t.said()).toBe("Zoomed to 250%.")
+      expect(t.said()).toBe("Zoomed to 150%.")
+      yield* t.wheel({ x: 0, y: 0 }, -500)
+      expect(t.said()).toBe("Zoomed to 300%.")
       yield* t.zoomKey("0")
       expect(t.said()).toBe("Zoomed to 100%.")
       yield* t.pinch({ x: 0, y: 0 }, 1.5)
@@ -233,46 +252,71 @@ describe("the live region, in words", () => {
     })))
 })
 
-describe("zoom and pan (features 21 and 59, today's Browser:200 and BoardUpdate:464)", () => {
-  it.effect("zooms by keys about the middle, the wheel and a pinch about the pointer, and pans by the ground, a quarter held in", () =>
-    run(Effect.gen(function*() {
-      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, zoom })
-      const s = yield* state(t)
-      const [w, h] = [s.scene.width, s.scene.height]
-      expect(t.svg()["data-zoom"]).toBe("1 0 0")
-      yield* t.zoomKey("+")
-      // About the middle: the middle stays where it was.
-      const at = (c: number) => globalThis.String(Number.round(c - c * 1.25, 2) || 0)
-      expect(t.svg()["data-zoom"]).toBe(`1.25 ${at(w / 2)} ${at(h / 2)}`)
-      yield* t.zoomKey("-")
-      expect(t.svg()["data-zoom"]).toBe("1 0 0")
-      yield* t.zoomKey("+")
-      yield* t.zoomKey("0")
-      expect(t.svg()["data-zoom"]).toBe("1 0 0")
-      // A wheel turned away zooms in about the pointer: the point under it stays.
-      yield* t.wheel({ x: 0, y: 0 }, -200 * Math.log(2))
-      expect(t.svg()["data-zoom"]).toBe("2 0 0")
-      yield* t.pinch({ x: 0, y: 0 }, 1.5)
-      expect(t.svg()["data-zoom"]).toBe("3 0 0")
-      // Never under the drawing's own size.
-      yield* t.pinch({ x: 0, y: 0 }, 0.01)
-      expect(t.svg()["data-zoom"]).toBe("1 0 0")
-      // A drag of the ground pans, held so a quarter of the room still shows the drawing.
-      yield* t.drag({ x: w - 2, y: h - 2 }, { x: w - 2 + 10_000, y: h - 2 })
-      expect(t.svg()["data-zoom"]).toBe(`1 ${Number.round(w * 0.75, 2)} 0`)
-    })))
+// v1's view zoomed itself (`zoom`, its own placement); the board's camera does now, through the view's keys, wheel and
+// pinch (item 1 of m2-view). Its steps and bounds are the stage's: `+` goes to 1.5, the least zoom is 0.25 (v1's 1),
+// and a drag of the ground goes to the board, which pans nothing (v1's view panned it).
+describe("the board's camera through the view (features 21 and 59, today's Browser:200 and BoardUpdate:464)", () => {
+  /** The camera as numbers, to six places: its middle and its zoom. */
+  const cameraOf = <M>(t: TestBoard.TestBoard<M>) =>
+    Effect.map(state(t), ({ camera: c }) => Array.map([c.x, c.y, c.zoom], (n) => Number.round(n, 6)))
+  /** The drawing's map of the scene into the view, as numbers (SVG writes two places); none at home. */
+  const planeOf = <M>(t: TestBoard.TestBoard<M>) => {
+    const g = t.page.query(Locator.and(Locator.tag("g"), Locator.attr("class", "ed-plane")))
+    const m = g?._tag === "Element" ? g.attrs["transform"] : undefined
+    return m === undefined
+      ? undefined
+      : Array.map(
+        String.split(String.replace(m, /^matrix\(|\)$/g, ""), " "),
+        (n) => globalThis.Number(n) || 0
+      )
+  }
 
-  it.effect("leaves the keys, the wheel and the ground alone on a board that doesn't zoom", () =>
+  it.effect("zooms by keys about the middle, the wheel and a pinch about the pointer, and draws under its camera", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, { width: 640 })
+      const s = yield* state(t)
+      const [w, h] = [s.scene.width, s.scene.height]
+      expect([yield* cameraOf(t), planeOf(t)]).toEqual([[w / 2, h / 2, 1], undefined])
+      yield* t.zoomKey("+")
+      // About the middle: the middle stays where it was, and a scene point p shows at (p - middle) * 1.5 + middle.
+      expect(yield* cameraOf(t)).toEqual([w / 2, h / 2, 1.5])
+      expect(planeOf(t)).toEqual([1.5, 0, 0, 1.5, Number.round(-w / 4, 2), Number.round(-h / 4, 2)])
+      yield* t.zoomKey("-")
+      expect([yield* cameraOf(t), planeOf(t)]).toEqual([[w / 2, h / 2, 1], undefined])
+      yield* t.zoomKey("+")
+      yield* t.zoomKey("0")
+      expect(yield* cameraOf(t)).toEqual([w / 2, h / 2, 1])
+      // A wheel turned away zooms in about the pointer: the scene's origin, under it, stays at the view's origin, so
+      // the middle, half the view from it, is a quarter of the scene from the origin.
+      yield* t.wheel({ x: 0, y: 0 }, -500)
+      expect(yield* cameraOf(t)).toEqual([Number.round(w / 4, 6), Number.round(h / 4, 6), 2])
+      yield* t.pinch({ x: 0, y: 0 }, 1.5)
+      expect(yield* cameraOf(t)).toEqual([Number.round(w / 6, 6), Number.round(h / 6, 6), 3])
+      // Never under the camera's least zoom: the first of its steps.
+      yield* t.pinch({ x: 0, y: 0 }, 0.01)
+      expect(yield* cameraOf(t)).toEqual([2 * w, 2 * h, 0.25])
+    })))
+
+  it.effect("leaves the camera at 1 on a board whose camera holds it there: keys, the wheel and a pinch", () =>
+    run(Effect.gen(function*() {
+      const t = yield* TestBoard.make(Flowchart)(flow, {
+        width: 640,
+        camera: { zoomSteps: [1], minZoom: 1, maxZoom: 1 }
+      })
+      const s = yield* state(t)
       yield* t.zoomKey("+")
       yield* t.wheel({ x: 10, y: 10 }, -300)
-      expect(t.svg()["data-zoom"]).toBeUndefined()
+      yield* t.pinch({ x: 10, y: 10 }, 2)
+      expect([yield* cameraOf(t), planeOf(t), t.said()]).toEqual([
+        [s.scene.width / 2, s.scene.height / 2, 1],
+        undefined,
+        ""
+      ])
     })))
 
   it.effect("presses through the zoom: a press lands on the part under it in the zoomed drawing", () =>
     run(Effect.gen(function*() {
-      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, zoom, pin: true })
+      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, pin: true })
       yield* t.pinch({ x: 0, y: 0 }, 2)
       const draw = yield* middleOf(t, "nodes/draw")
       yield* t.press({ x: draw.x * 2, y: draw.y * 2 })
@@ -283,7 +327,10 @@ describe("zoom and pan (features 21 and 59, today's Browser:200 and BoardUpdate:
 describe("a build (features 56, 57, 58 and 77, today's BoardUpdate:193, :360 and :389, EffectUiProps:320)", () => {
   it.effect("reveals the parts one by one, each `step` ms, held `hold` ms between them, and a reader's press ends it", () =>
     run(Effect.gen(function*() {
-      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, build: build({ step: 100, hold: 200 }) })
+      const t = yield* TestBoard.make(Flowchart)(flow, {
+        width: 640,
+        plugins: [BoardView.plugins.build({ step: 100, hold: 200 })]
+      })
       const nodes = () =>
         Array.filter([...t.marks().keys()], (id) => String.startsWith(id, "nodes/") && !String.includes(id, "#"))
       const shown = () => Array.filter(nodes(), (id) => opacity(t, id) === 1)
@@ -300,6 +347,32 @@ describe("a build (features 56, 57, 58 and 77, today's BoardUpdate:193, :360 and
       // A reader's press ends the build: the whole drawing at once.
       yield* t.press({ x: 1, y: 1 })
       expect(shown()).toEqual(["nodes/write", "nodes/check", "nodes/draw"])
+    })))
+
+  // Spec 04 §3.3: a hidden tab pauses the view's frames (`Query.Visibility`). A browser stops a hidden tab's animation
+  // frames itself; a host that still sends them, as the test host does, must not play the build on unseen.
+  it.effect("pauses while the tab is hidden, and plays on from where it was when the tab shows again", () =>
+    run(Effect.gen(function*() {
+      const t = yield* TestBoard.make(Flowchart)(flow, {
+        width: 640,
+        plugins: [BoardView.plugins.build({ step: 100 })]
+      })
+      const nodes = () =>
+        Array.filter([...t.marks().keys()], (id) => String.startsWith(id, "nodes/") && !String.includes(id, "#"))
+      const shown = () => Array.filter(nodes(), (id) => opacity(t, id) === 1)
+      // 113 ms in: the first part shown, the second begun.
+      yield* t.frame(1)
+      yield* frames(t, 7)
+      expect([nodes(), shown()]).toEqual([["nodes/write", "nodes/check"], ["nodes/write"]])
+      const before = t.marks()
+      // 1.6 s of frames while hidden, longer than the whole build: nothing moves, and the build plays on later.
+      yield* TestHost.setVisible(false)
+      yield* frames(t, 100)
+      expect(t.marks()).toEqual(before)
+      // Shown again, 112 ms more: the second part shown too, at 225 ms of the build.
+      yield* TestHost.setVisible(true)
+      yield* frames(t, 7)
+      expect(shown()).toEqual(["nodes/write", "nodes/check"])
     })))
 })
 
@@ -333,7 +406,11 @@ describe("the page's cards (feature 68, today's BoardElements:320)", () => {
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, {
         width: 640,
-        cards: cards((part, h) => (String.startsWith(part, "nodes/") ? h.span.children(`card ${part}`) : undefined))
+        plugins: [
+          BoardView.plugins.cards((part, h) =>
+            String.startsWith(part, "nodes/") ? Option.some(h.span.children(`card ${part}`)) : Option.none()
+          )
+        ]
       })
       const before = markBox((yield* state(t)).scene, "nodes/draw")
       yield* t.resize(640, { "nodes/draw": { height: before.height + 60 } })
@@ -350,7 +427,7 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
       const services = yield* Layer.build(Layer.merge(rasterizer, Text.layerFontsBuiltin))
       const t = yield* TestBoard.make(Flowchart)(flow, {
         width: 640,
-        copy: copy((scene, o) => Effect.provide(Png.write(scene, o), services))
+        plugins: [BoardView.plugins.copy((scene, o) => Effect.provide(Png.write(scene, o), services))]
       })
       const { scene } = yield* state(t)
       yield* Effect.provide(Png.write(scene), services)
@@ -366,7 +443,14 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
         }
       )
       vi.stubGlobal("navigator", { clipboard })
+      const copied = mark(t.page)
       yield* t.copy.pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+      // The chord runs the plugin's Command, whose words come back to the view as a message.
+      expect(logged(t.page, copied)).toEqual([
+        "BoardView: PressedChord",
+        "BoardView runs effect-diagram/BoardView/RunChord",
+        "BoardView: Said"
+      ])
       const blob = yield* Effect.promise(() => items[0]?.data["image/png"] ?? Promise.reject(new Error("no image")))
       const png = new Uint8Array(yield* Effect.promise(() => blob.arrayBuffer()))
       // At the screen's scale: twice the drawing where the platform says none.
@@ -383,7 +467,10 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
   it.effect("leaves Control or Command with C alone on a board without a copy", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, { width: 640 })
+      const from = mark(t.page)
       yield* t.copy
       expect(t.said()).toBe("")
+      // No plugin takes the chord, so the view makes no message of it: the key is the page's.
+      expect(logged(t.page, from)).toEqual([])
     })))
 })

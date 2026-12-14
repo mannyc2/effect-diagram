@@ -32,6 +32,16 @@ export const dragCamera = (camera: Camera.Camera, scene: Scene.Scene): Camera.Ca
     onSome: (at) => Camera.make({ x: at.x, y: at.y, zoom: camera.zoom, rotate: camera.rotate })
   })
 
+/**
+ * A drag's camera (`dragCamera`) as the board's again: its point the scene point at the viewport's middle, its zoom and
+ * turn kept. A camera with no zoom to read through is read as `home`.
+ */
+export const centred = (drag: Camera.Camera, scene: Scene.Scene): Camera.Camera =>
+  Option.match(Camera.unproject(drag, ORIGIN, { x: scene.width / 2, y: scene.height / 2 }), {
+    onNone: () => home(scene),
+    onSome: (at) => Camera.make({ x: at.x, y: at.y, zoom: drag.zoom, rotate: drag.rotate })
+  })
+
 /** The scene point a view px shows through a drag's camera (`dragCamera`). */
 export const sceneAt = (drag: Camera.Camera, at: Scene.Point): Scene.Point =>
   Option.getOrElse(Camera.unproject(drag, ORIGIN, at), () => at)

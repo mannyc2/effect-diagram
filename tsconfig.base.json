@@ -138,14 +138,22 @@
             // effect/TextDiff where an experimental module is allowed, the views themselves too (they use each other).
             // These lists replace the core's, so they repeat them and add effect/ui. They do not quiet apiStabilityLeak
             // (tsgo 0.76.0): an export here that exposes an effect/ui type, in a parameter too, is tagged
-            // `@stability experimental` itself, as the declared ui/BoardView.ts and ui/testing.ts are.
-            "include": ["**/packages/board/src/ui/**/*.ts", "**/packages/effect-diagram/src/ui/**/*.ts"],
+            // `@stability experimental` itself, as the declared ui/BoardView.ts and ui/testing.ts are. The board's view
+            // (BoardView.ts, `effect-diagram/BoardView`) is one of them: it writes its plugins on effect/ui.
+            "include": [
+              "**/packages/board/src/ui/**/*.ts",
+              "**/packages/effect-diagram/src/ui/**/*.ts",
+              "**/packages/board/src/BoardView.ts",
+              "**/packages/effect-diagram/src/BoardView.ts"
+            ],
             "options": {
               "allowedExperimentalApis": [
                 "effect/TextDiff",
                 "effect/ui",
                 "effect-diagram/ui",
-                "@effect-diagram/board/ui"
+                "@effect-diagram/board/ui",
+                "effect-diagram/BoardView",
+                "@effect-diagram/board/BoardView"
               ],
               "allowedUnstableApis": [
                 "effect/Graph",
@@ -238,10 +246,11 @@
           {
             // Tests, the gates and the yardstick are not the library: they read files, time things and print. They
             // drive and weigh the views, so they import effect/ui, experimental since Effect 4.2.1, and the views built
-            // on it (effect-diagram/ui, tagged experimental for it). effect/encoding/Xml is the oracle that decodes every
-            // corpus drawing's SVG (test/SvgXml.test.ts: well-formed, unique ids, every reference resolves); the library
-            // never imports it, since it writes SVG with its own writer. They drive AG-UI (effect/ai's AgUi modules and
-            // the agent's AgUi subpath on them, experimental since Effect 4.2.1) to check its events and its types.
+            // on it (effect-diagram/ui and effect-diagram/BoardView, tagged experimental for it). effect/encoding/Xml
+            // is the oracle that decodes every corpus drawing's SVG (test/SvgXml.test.ts: well-formed, unique ids,
+            // every reference resolves); the library never imports it, since it writes SVG with its own writer. They
+            // drive AG-UI (effect/ai's AgUi modules and the agent's AgUi subpath on them, experimental since Effect
+            // 4.2.1) to check its events and its types.
             // effect/FiberDiagnostics (experimental, new in 4.2.1), installed by Effect.withSupervisor (experimental),
             // is how the drag's tests see that a session leaves no fiber running once it ends or its scope closes
             // (test/drag/session.test.ts), by the fibers themselves rather than a count the engine keeps.
@@ -251,6 +260,8 @@
                 "effect/ui",
                 "effect-diagram/ui",
                 "@effect-diagram/board/ui",
+                "effect-diagram/BoardView",
+                "@effect-diagram/board/BoardView",
                 "effect/encoding/Xml",
                 "effect/ai/AgUi",
                 "effect/ai/AgUiSchema",

@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
+import * as BoardView from "effect-diagram/BoardView"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
@@ -13,7 +14,7 @@ import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
-import { BoardView, cards, DiagramView, Figure, Responsive } from "effect-diagram/ui"
+import { DiagramView, Figure, Responsive } from "effect-diagram/ui"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -52,8 +53,8 @@ describe("BoardView on the server and in hydration", () => {
   it.effect("ships the drawing with no script and hydrates by adopting every node, a state under 400 B", () =>
     run(Effect.gen(function*() {
       const board = yield* Board.make(Flowchart, branching(12), { width: 640 })
-      const result = yield* ssr(page((h) => BoardView(h, board)), {})
-      expect(result.adopted).toContain("/Page/DiagramBoard[]")
+      const result = yield* ssr(page(BoardView.make(board)), {})
+      expect(result.adopted).toContain("/Page/BoardView[]")
       expect(result.html).toContain(`data-mark="nodes/n3"`)
       expect(result.html).not.toContain("<script")
       expect(HtmlServer.serializeState(result.state).length).toBeLessThan(400)
@@ -62,12 +63,12 @@ describe("BoardView on the server and in hydration", () => {
   it.effect("given no width, ships every form under container queries, and the first measure re-forms at once", () =>
     run(Effect.gen(function*() {
       const board = yield* Board.make(Flowchart, branching(12))
-      const result = yield* ssr(page((h) => BoardView(h, board)), {})
+      const result = yield* ssr(page(BoardView.make(board)), {})
       const doc = parse(result.html)
       const forms = doc.querySelectorAll(".ed-board > div[class^=ed-r]")
       expect(forms.length).toBeGreaterThan(1)
       expect(doc.querySelector(".ed-board > style")?.textContent).toContain("@container")
-      expect(result.adopted).toContain("/Page/DiagramBoard[]")
+      expect(result.adopted).toContain("/Page/BoardView[]")
       expect(HtmlServer.serializeState(result.state).length).toBeLessThan(400)
       // The live board measures its box: the form for it, drawn at once, with no transition after.
       const t = yield* TestBoard.make(Flowchart)(branching(12))
@@ -84,7 +85,7 @@ describe("BoardView on the server and in hydration", () => {
       const board = yield* Board.make(Flowchart, branching(12), { width: 120 })
       const s = yield* SubscriptionRef.get(board.state)
       expect(s.scene.fit.given).toBe(120)
-      const html = yield* server((h) => BoardView(h, board))
+      const html = yield* server(BoardView.make(board))
       const svg = parse(html).querySelector("svg")
       expect(svg?.getAttribute("style")).toMatch(/min-width:\d+(\.\d+)?px/)
       expect(parse(html).querySelector(".ed-board")?.getAttribute("style")).toContain("overflow-x:auto")
@@ -96,7 +97,7 @@ describe("BoardView on the server and in hydration", () => {
       const description =
         "# Steps\n\n- write\n- check\n\n| Step | Who |\n| --- | --- |\n| write | me |\n\n3. three\n4. four"
       const board = yield* Board.make(Flowchart, { ...flow, description }, { width: 640 })
-      const said = parse(yield* server((h) => BoardView(h, board))).querySelector(".ed-said")
+      const said = parse(yield* server(BoardView.make(board))).querySelector(".ed-said")
       expect(said?.querySelector("h3")?.textContent).toBe("Steps")
       expect(said?.querySelectorAll("ul li").length).toBe(2)
       expect(said?.querySelector("table td")?.textContent).toBe("write")
@@ -150,9 +151,13 @@ describe("BoardView on the server and in hydration", () => {
     run(Effect.gen(function*() {
       const board = yield* Board.make(Flowchart, flow, { width: 640 })
       const s = yield* SubscriptionRef.get(board.state)
-      const html = yield* server((h) =>
-        BoardView(h, board, {
-          cards: cards((part, h) => (String.startsWith(part, "nodes/") ? h.span.children(`card ${part}`) : undefined))
+      const html = yield* server(
+        BoardView.make(board, {
+          plugins: [
+            BoardView.plugins.cards((part, h) =>
+              String.startsWith(part, "nodes/") ? Option.some(h.span.children(`card ${part}`)) : Option.none()
+            )
+          ]
         })
       )
       const doc = parse(html)
@@ -330,7 +335,7 @@ describe("DiagramView, Responsive and Figure", () => {
       expect(svgStyle).toContain("ui-monospace, monospace")
       expect(svgStyle).not.toContain(`";color:red`)
       const board = yield* Board.make(Flowchart, flow, { width: 640 })
-      const attrHtml = yield* server((h) => BoardView(h, board, { scheme: "attribute" }))
+      const attrHtml = yield* server(BoardView.make(board, { scheme: "attribute" }))
       expect(attrHtml).toContain(`[data-theme="dark"] .ed-root`)
     })))
 

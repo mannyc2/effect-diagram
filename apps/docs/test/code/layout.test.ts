@@ -24,7 +24,7 @@ import * as Timing from "../../src/islands/Timing.ts"
 import { codecs } from "../../src/types.ts"
 import { exampleOf, register } from "./checks.ts"
 
-/** The scale a zoom step leaves the view at: the first number of its `data-zoom`. */
+/** The zoom a step leaves the board's camera at: the first number of the camera noted. */
 const scale = (step: { readonly zoom: string } | undefined): number =>
   step === undefined ? NaN : globalThis.Number(String.split(step.zoom, " ")[0])
 
@@ -86,16 +86,11 @@ register("layout", {
     expect(nearEdits.played.at(nearEdits.played.duration)).toEqual(nearEdits.wide.near[1])
   }),
   "layout-zoom-large": Effect.map(zoomLarge.session, (steps) => {
-    // + twice is 1.25 squared; the wheel zooms on about the pointer; 0 resets. No zoom and no pin lays out again.
-    expect(Array.map(steps, scale)).toEqual([
-      1,
-      1.25,
-      1.56,
-      expect.any(globalThis.Number),
-      expect.any(globalThis.Number),
-      1
-    ])
-    expect(scale(steps[3])).toBeGreaterThan(scale(steps[2]))
+    // + twice steps the board's camera to 1.5, then 2 (v1's zoom went in by a quarter a step: 1.25, then 1.56); 200 px
+    // of wheel up zooms on by 2 ^ (200 / 500), about the pointer; a pin keeps the zoom, and 0 sets it back to 1. No
+    // zoom and no pin lays out again.
+    const wheeled = expect.closeTo(2 * 2 ** 0.4, 6)
+    expect(Array.map(steps, scale)).toEqual([1, 1.5, 2, wheeled, wheeled, 1])
     expect(steps[4]?.said).toMatch(/, pinned\.$/)
     for (const s of steps) expect(s.draws, s.did).toBe(0)
   }),
@@ -115,8 +110,9 @@ register("layout", {
   }),
   "railroad-uri-abnf": Effect.map(uriZoom.session, (steps) => {
     expect(Array.map(steps, (s) => s.did)).toEqual(["mounted", "+", "Control and the wheel", "0"])
-    expect(Array.map(steps, scale)).toEqual([1, 1.25, expect.any(globalThis.Number), 1])
-    expect(scale(steps[2])).toBeGreaterThan(1.25)
+    // + steps the board's camera to 1.5 (v1's zoom went in by a quarter, to 1.25); 200 px of wheel up zooms on by
+    // 2 ^ (200 / 500); 0 sets it back to 1.
+    expect(Array.map(steps, scale)).toEqual([1, 1.5, expect.closeTo(1.5 * 2 ** 0.4, 6), 1])
     for (const s of steps) expect(s.draws, s.did).toBe(0)
   }),
   "railroad-semver": Effect.sync(() => {

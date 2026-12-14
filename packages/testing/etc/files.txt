@@ -30,6 +30,8 @@ dist/testing/formLaws.d.ts
 dist/testing/formLaws.js
 dist/testing/index.d.ts
 dist/testing/index.js
+dist/testing/interaction/viewAdapterProxy.d.ts
+dist/testing/interaction/viewAdapterProxy.js
 dist/testing/law.d.ts
 dist/testing/law.js
 dist/testing/laws.d.ts

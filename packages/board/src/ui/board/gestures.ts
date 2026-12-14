@@ -1,7 +1,8 @@
 /**
- * The live board's gestures, in one mount on its box, reported as they come: the pointer in drawing units, captured
- * for a press; the box's width and the measured copies of the page's cards; with a zoom, Control or Command with the
- * wheel, and two fingers. The view maps each to the board's message (`Mount.map`).
+ * The board's gestures, in one mount on its box, reported as they come: the pointer in the view's px (the drawing's
+ * viewBox), captured for a press; the box's width and the measured copies of the page's cards; Control or Command with
+ * the wheel (a trackpad's pinch comes so), and two fingers. A plain wheel is the page's: it scrolls. A pointer on a
+ * plugin's own part (`data-ed-own`, a minimap) is the plugin's. The view maps each to its message (`Mount.map`).
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -21,9 +22,9 @@ interface Point {
 }
 
 /**
- * What the gesture mount reports: a pointer's press, move, release or cancel at a point in the drawing's box (the
- * viewBox, before the view's zoom); a zoom by a factor about a point of the box; and the box's width with the sizes
- * its cards' hidden copies measured at.
+ * What the gesture mount reports: a pointer's press, move, release or cancel at a point of the view (the drawing's
+ * viewBox); Control or Command with the wheel, its deltas at a point; two fingers spread by a scale about a point; and
+ * the box's width with the sizes its cards' hidden copies measured at.
  * @stability unstable
  */
 export type Gesture = Data.TaggedEnum<{
@@ -31,7 +32,8 @@ export type Gesture = Data.TaggedEnum<{
   Move: Point
   Up: Point
   Cancel: Point
-  Zoom: { readonly by: number; readonly x: number; readonly y: number }
+  Wheel: { readonly x: number; readonly y: number; readonly deltaX: number; readonly deltaY: number }
+  Pinch: { readonly x: number; readonly y: number; readonly scale: number }
   Measured: { readonly width: number; readonly sizes: Readonly<Record<string, Board.Size>> }
 }>
 /**
@@ -41,24 +43,31 @@ export type Gesture = Data.TaggedEnum<{
 export const Gesture = /*#__PURE__*/ Data.taggedEnum<Gesture>()
 
 /**
- * The pointer on the board's box in drawing units, captured for a press; the box's width and the measured copies of
- * the page's cards; with a zoom, Control or Command with the wheel, and two fingers. Distinct mount names avoid
- * Effect UI `Mount.makeStream` collisions when toggling `zoom`.
+ * The board's gestures: the pointer, the box's size and its cards' measured copies, Control or Command with the wheel,
+ * and two fingers.
+ * @stability experimental
  */
-const gestures = (name: string, pinch?: typeof pinchOf) =>
-  Mount.makeStream(name, {}, (node: unknown) =>
+export const TrackGestures = /*#__PURE__*/ Mount.makeStream(
+  "TrackGestures",
+  {},
+  (node: unknown) =>
     Stream.callback<Gesture>((queue) => {
       if (typeof HTMLElement === "undefined" || !(node instanceof HTMLElement)) return Effect.void
       return Effect.acquireRelease(
-        Effect.sync(() => listen(node, (g) => Queue.offerUnsafe(queue, g), pinch)),
+        Effect.sync(() => listen(node, (g) => Queue.offerUnsafe(queue, g))),
         (stop) => Effect.sync(stop)
       )
-    }))
-/**
- * The board's gestures: the pointer, and the box's size and its cards' measured copies.
- * @stability experimental
- */
-export const TrackGestures = /*#__PURE__*/ gestures("TrackGestures")
+    })
+)
+
+/** Whether a pointer's event is on a plugin's own part, which takes its pointer itself. */
+const owned = (e: Event): boolean => e.target instanceof Element && e.target.closest("[data-ed-own]") !== null
+
+/** A wheel's deltas in px: a line is 16 px, a page the box's height. */
+const pxOf = (e: WheelEvent, node: HTMLElement) => {
+  const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? node.clientHeight : 1
+  return { deltaX: e.deltaX * k, deltaY: e.deltaY * k }
+}
 
 const sameSizes = (a: Readonly<Record<string, Board.Size>>, b: Readonly<Record<string, Board.Size>>): boolean => {
   const ka = Record.keys(a)
@@ -66,37 +75,47 @@ const sameSizes = (a: Readonly<Record<string, Board.Size>>, b: Readonly<Record<s
   return Array.every(ka, (k) => a[k]?.width === b[k]?.width && a[k]?.height === b[k]?.height)
 }
 
-const listen = (node: HTMLElement, send: (g: Gesture) => void, pinch: typeof pinchOf | undefined) => {
-  // The viewBox drawn into the shown form's box with `xMidYMid meet`: one scale, centred. A hidden form is 0 wide.
-  const at = (cx: number, cy: number) => {
-    const shown = Array.findFirst(node.querySelectorAll<SVGSVGElement>("svg.ed-root"), (s) => s.clientWidth > 0)
-    if (Option.isNone(shown)) return { x: cx, y: cy }
-    const svg = shown.value
-    const [r, v] = [svg.getBoundingClientRect(), svg.viewBox.baseVal]
-    if (r.width <= 0 || r.height <= 0 || v.width <= 0 || v.height <= 0) return { x: 0, y: 0 }
-    const k = Math.max(v.width / r.width, v.height / r.height)
-    if (!Number.isFinite(k) || k <= 0) return { x: 0, y: 0 }
-    return { x: (cx - r.left - (r.width - v.width / k) / 2) * k, y: (cy - r.top - (r.height - v.height / k) / 2) * k }
+/**
+ * A point of the page (`clientX`, `clientY`) in an `svg`'s viewBox, drawn into its box with `xMidYMid meet`: one
+ * scale, centred. An `svg` with no box or no viewBox reads every point as its origin.
+ */
+export const inViewBox = (svg: SVGSVGElement, cx: number, cy: number): Scene.Point => {
+  const [r, v] = [svg.getBoundingClientRect(), svg.viewBox.baseVal]
+  if (r.width <= 0 || r.height <= 0 || v.width <= 0 || v.height <= 0) return { x: 0, y: 0 }
+  const k = Math.max(v.width / r.width, v.height / r.height)
+  if (!Number.isFinite(k) || k <= 0) return { x: 0, y: 0 }
+  return {
+    x: v.x + (cx - r.left - (r.width - v.width / k) / 2) * k,
+    y: v.y + (cy - r.top - (r.height - v.height / k) / 2) * k
   }
+}
+
+const listen = (node: HTMLElement, send: (g: Gesture) => void) => {
+  // The shown form's viewBox (a hidden form is 0 wide); the drawing's is the first.
+  const at = (cx: number, cy: number) =>
+    Option.match(Array.findFirst(node.querySelectorAll<SVGSVGElement>("svg.ed-root"), (s) => s.clientWidth > 0), {
+      onNone: () => ({ x: cx, y: cy }),
+      onSome: (svg) => inViewBox(svg, cx, cy)
+    })
   const point = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel") =>
     send(Gesture[phase]({ ...at(e.clientX, e.clientY), pointer: e.pointerId }))
-  const two = pinch?.(at, send)
+  const two = pinchOf(at, send, node)
   const active = new Set<number>()
   const down = (e: PointerEvent) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || owned(e)) return
     try {
       node.setPointerCapture?.(e.pointerId)
     } catch {
       // Synthetic or unattached pointer events may reject capture.
     }
     active.add(e.pointerId)
-    if (two?.take(e) === true) return
+    if (two.take(e)) return
     point(e, "Down")
   }
-  const move = (e: PointerEvent) => two?.take(e) === true || point(e, "Move")
+  const move = (e: PointerEvent) => owned(e) || two.take(e) || point(e, "Move")
   const end = (e: PointerEvent) => {
-    active.delete(e.pointerId)
-    if (two?.take(e) === true) return
+    if (!active.delete(e.pointerId) && owned(e)) return
+    if (two.take(e)) return
     point(e, e.type === "pointerup" ? "Up" : "Cancel")
   }
   const leave = (e: PointerEvent) => {
@@ -133,12 +152,12 @@ const listen = (node: HTMLElement, send: (g: Gesture) => void, pinch: typeof pin
     ["pointerleave", leave]
   ] as const
   for (const [name, f] of on) node.addEventListener(name, f, { signal })
-  if (two !== undefined) node.addEventListener("wheel", two.wheel, { passive: false, signal })
+  node.addEventListener("wheel", two.wheel, { passive: false, signal })
   return () => listening.abort()
 }
 
-/** A zoom's gestures: Control or Command with the wheel; a second finger cancels the first's press; 3rd+ ignored. */
-const pinchOf = (at: (cx: number, cy: number) => Scene.Point, send: (g: Gesture) => void) => {
+/** The camera's gestures: Control or Command with the wheel; a second finger cancels the first's press; 3rd+ ignored. */
+const pinchOf = (at: (cx: number, cy: number) => Scene.Point, send: (g: Gesture) => void, node: HTMLElement) => {
   const points = new Map<number, { x: number; y: number }>()
   let pinch: number | undefined
   const spread = () => {
@@ -168,22 +187,18 @@ const pinchOf = (at: (cx: number, cy: number) => Scene.Point, send: (g: Gesture)
     points.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const s = e.type === "pointermove" && pinch !== undefined ? spread() : undefined
     if (s === undefined || pinch === undefined) return was
-    const by = pinch > 0 && s.d > 0 ? s.d / pinch : 0
-    if (Number.isFinite(by) && by > 0) send(Gesture.Zoom({ by, ...at(s.x, s.y) }))
+    const scale = pinch > 0 && s.d > 0 ? s.d / pinch : 0
+    if (Number.isFinite(scale) && scale > 0) send(Gesture.Pinch({ scale, ...at(s.x, s.y) }))
     pinch = s.d
     return true
   }
   const wheel = (e: WheelEvent) => {
     if (!e.ctrlKey && !e.metaKey) return
     e.preventDefault()
-    const by = Math.exp(-e.deltaY / 200)
-    if (Number.isFinite(by) && by > 0) send(Gesture.Zoom({ by, ...at(e.clientX, e.clientY) }))
+    const { deltaX, deltaY } = pxOf(e, node)
+    if (Number.isFinite(deltaX) && Number.isFinite(deltaY)) {
+      send(Gesture.Wheel({ deltaX, deltaY, ...at(e.clientX, e.clientY) }))
+    }
   }
   return { take, wheel }
 }
-
-/**
- * The board's gestures with a zoom's: Control or Command with the wheel, and a pinch.
- * @stability experimental
- */
-export const TrackZoomGestures = /*#__PURE__*/ gestures("TrackZoomGestures", pinchOf)

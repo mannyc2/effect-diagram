@@ -33,7 +33,7 @@ package cycle (`PAT-19`):
     bounded `TxPubSub` (with `accept` and Stage-1 `Visual.prepare` strictly outside transactions), `dual` `Board.batch`/
     history marks (`S5`), `Binding<M>`, formal non-conflict drag rebase, HLC `Board.Persistence`, `A11y.Announcer`, and
     public `board.viewAdapter` (deleting `board.ts:64-66,113` `WeakMap`s!).
-  - **`ui`** binds `Board`/`Stage` to `effect/ui` + `effect/reactivity` (`UiAtom`, `Feature`, `MediaQueries.listen` →
+  - **`ui`** binds `Board`/`Stage` to `effect/ui` + `effect/reactivity` (`UiAtom`, `MediaQueries.listen` →
     `Motion.Preferences`, `AnimationFrames.listen` → `FrameClock.layerUi`, open `BoardPlugin[]`).
 - **Layer 5 — `effect-diagram/Layers`:**
   - Transparent one-line bundle presets (`Layers.headless`, `Layers.render`, `Layers.browser`, `Layers.test`) so Tier-1
@@ -839,11 +839,18 @@ interface BoardDoc<M> {
 
 // ── Open Tree-Shakeable `effect/ui` Plugins (`@effect-diagram/board/BoardView`, experimental) ──
 
-/** Generic in `M` with generic makers: the adapter's state is invariant, so a `BoardPlugin<unknown>` fits no board. */
+/**
+ * Generic in `M` with generic makers: the adapter's state is invariant, so a `BoardPlugin<unknown>` fits no board.
+ * `chord` (M2, for `copy`): what Control or Command with a key does on the board, the words the live region says once
+ * it is done, or none where the plugin leaves that key; the first plugin that takes a key runs it.
+ */
 export interface BoardPlugin<M> {
   readonly id: string
   readonly overlay?: (<Msg>(h: Html.H<Msg>, adapter: ViewAdapter<M>) => View.Content<Msg>) | undefined
   readonly toolbar?: (<Msg>(h: Html.H<Msg>, adapter: ViewAdapter<M>) => View.Content<Msg>) | undefined
+  readonly chord?:
+    | ((key: string, adapter: ViewAdapter<M>, scheme: Look.Scheme | undefined) => Effect.Effect<string> | undefined)
+    | undefined
 }
 export declare namespace BoardView {
   /** A function of the parent's `h`: an Effect UI component is declared from it (`Component.Call`). */
@@ -856,11 +863,37 @@ export declare namespace BoardView {
       readonly key?: string | undefined
     }
   ) => <Msg>(h: Html.H<Msg>) => View.Content<Msg>
+  /**
+   * Each its own module (`packages/board/src/ui/board/plugins/`), so a page loads only those it uses; built in M2,
+   * tested in `packages/effect-diagram/test/ui/plugins.test.ts` (each drawing against a planted mutant).
+   */
   export const plugins: {
+    /**
+     * The board's zoom in its toolbar, in percent (`150%` at 1.5), between buttons that send the keys `-`, `+` and
+     * `0` to the board: its own camera steps through `Options.camera`'s `zoomSteps` within its bounds, about the
+     * view's middle, or goes back to 1, and the live region says each zoom.
+     */
     readonly zoomHud: <M>() => BoardPlugin<M>
+    /**
+     * The whole scene on screen small in the board's corner, each part that is a box drawn as one (no line and none of
+     * the scene's furniture), with the rectangle of the scene the board's camera shows: the view's corners read back
+     * through the camera, which centres the view. A press on it, and the pointer carried from there, centre the camera
+     * on that point, its zoom and turn kept (`ViewAdapter.camera`, M2's member); it takes its own pointer, so the
+     * board takes none of it, and leaves the camera still while a part is held, as the board's own camera input does.
+     */
     readonly minimap: <M>() => BoardPlugin<M>
+    /**
+     * While a drag's preview lines the held part up with another part, a guide line over the board where they line
+     * up, read from the preview's scene alone: the held part's box against each other part's that is a box and not
+     * inside it. An alignment is an edge or a centre of each, across or down, equal within 0.5 screen px (0.5 / zoom
+     * in the scene's units). Each line once, at the other part's line, running over every box that lines up on it.
+     */
     readonly snapGuides: <M>() => BoardPlugin<M>
-    readonly build: <M>(options?: Motion.BuildOptions) => BoardPlugin<M>
+    /**
+     * `Motion.build` played from mount, `hold` ms (M2) between parts; a reader's press, or a change of what the board
+     * selects or holds, ends it.
+     */
+    readonly build: <M>(options?: Motion.BuildOptions & { readonly hold?: number | undefined }) => BoardPlugin<M>
     readonly cards: <M>(
       render: <Msg>(part: string, h: Html.H<Msg>) => Option.Option<View.Content<Msg>>
     ) => BoardPlugin<M>

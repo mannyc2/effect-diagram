@@ -1,10 +1,12 @@
 /**
- * What the interaction laws share (`testing/interaction/`): how a law makes a board for a model (`BoardMaker`) and
- * drives it as a hand would (`hands`, `middleOf`, `pressOn`), a bound on a wait that needs no clock (`within`), a law over models each with a
- * value drawn for it (`overModelsDrawn`), and how a law that met nothing to check says so (`reached`).
+ * What the interaction laws share (`testing/interaction/`): how a law makes a board for a model (`BoardMaker`), which
+ * part it takes (`pick`) and drives it as a hand would (`hands`, `middleOf`, `pressOn`, `Arrow`), what the board told
+ * (`toldSince`, `editsOf`), a bound on a wait that needs no clock (`within`), a law over models each with a value drawn
+ * for it (`overModelsDrawn`), and how a law that met nothing to check says so (`counted`).
  */
 import * as Board from "@effect-diagram/board/Board"
 import type * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
@@ -42,29 +44,46 @@ export interface BoardMaker<M, R = never> {
 /** A key a hand presses on a board. */
 export type Key = Extract<Board.Input, { readonly _tag: "Key" }>["key"]
 
-/** A board driven as `TestSession` drives one: each input sent, then the board settled. */
+/** A board driven as `TestSession` drives one: each input sent, then the board settled; each answers the input sent. */
 export interface Hands<M> {
   readonly state: Effect.Effect<Board.State<M>>
-  /** A pointer event at a scene point, sampled where the board's view shows it, numbered, at the Clock's time. */
-  readonly pointer: (tag: "Down" | "Move" | "Up" | "Cancel", at: Scene.Point) => Effect.Effect<void>
-  readonly key: (key: Key, shift?: boolean) => Effect.Effect<void>
+  readonly send: (input: Board.Input) => Effect.Effect<Board.Input>
+  /**
+   * A pointer event at a scene point, sampled where the board's view shows it, numbered, at the Clock's time, from the
+   * pointer `id` (1 unless given).
+   */
+  readonly pointer: (tag: "Down" | "Move" | "Up" | "Cancel", at: Scene.Point, id?: number) => Effect.Effect<Board.Input>
+  readonly key: (key: Key, shift?: boolean) => Effect.Effect<Board.Input>
 }
 
 /** Hands on a board a law made. */
 export const hands = <M>(tested: Tested<M>): Hands<M> => {
   let seq = 0
   const state = SubscriptionRef.get(tested.board.state)
-  const send = (input: Board.Input) => Effect.andThen(tested.board.input(input), tested.settle)
+  const send = (input: Board.Input) => Effect.as(Effect.andThen(tested.board.input(input), tested.settle), input)
   return {
     state,
-    pointer: (tag, at) =>
+    send,
+    pointer: (tag, at, id = 1) =>
       Effect.gen(function*() {
         const s = yield* state
         const sample = Drag.sample(Board.toScreen(s, at), ++seq, yield* Clock.currentTimeMillis)
-        yield* send({ _tag: tag, sample, pointer: 1 })
+        return yield* send({ _tag: tag, sample, pointer: id })
       }),
     key: (key, shift) => send({ _tag: "Key", key, shift })
   }
+}
+
+/** An arrow a hand presses, Shift held or not. */
+export const Arrow = /*#__PURE__*/ Schema.Struct({
+  key: /*#__PURE__*/ Schema.Literals(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]),
+  shift: Schema.Boolean
+})
+
+/** A case's part: the `n`-th of the parts that move on the board (counted round them). */
+export const pick = <M>(tested: Tested<M>, scene: Scene.Scene, n: number): Option.Option<string> => {
+  const parts = Array.filter([...Drag.mainMarks(scene).keys()], (p) => tested.board.viewAdapter.moves(p))
+  return Array.get(parts, n % Math.max(1, parts.length))
 }
 
 /** The middle of a part's main mark on a scene: where the keys pick it up. None where the scene draws no such part. */
@@ -100,6 +119,10 @@ export const pressOn = (scene: Scene.Scene, part: string): Option.Option<Scene.P
 /** The events told after the first `from`, of those `tested` told so far. */
 export const toldSince = <M>(tested: Tested<M>, from: number): Effect.Effect<ReadonlyArray<Board.Event>> =>
   Effect.map(tested.events, Array.drop(from))
+
+/** The patches of the edits a board told. */
+export const editsOf = (told: ReadonlyArray<Board.Event>): ReadonlyArray<Patch.Patch> =>
+  Array.flatMap(told, (e) => (e._tag === "Edited" ? [e.patch] : []))
 
 /**
  * Whether `wait` ends (in any way) within `turns` turns of the scheduler: a bound with no clock on what the fibers that

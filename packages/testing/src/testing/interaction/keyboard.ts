@@ -26,11 +26,14 @@ import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 import {
+  Arrow,
   type BoardMaker,
   counted,
+  editsOf,
   hands,
   middleOf,
   overModelsDrawn,
+  pick,
   pressOn,
   type Tested,
   toldSince
@@ -175,11 +178,6 @@ export const announceRateLaw = (make: AnnouncerMaker, options?: LawOptions): Eff
     options
   )
 
-const Arrow = /*#__PURE__*/ Schema.Struct({
-  key: /*#__PURE__*/ Schema.Literals(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]),
-  shift: Schema.Boolean
-})
-
 /** A keyboard drag: which part that moves (counted round them), the arrows pressed, and whether Enter or Escape ends it. */
 const Gesture = /*#__PURE__*/ Schema.Struct({
   part: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 255 })),
@@ -191,21 +189,11 @@ type Gesture = typeof Gesture.Type
 /** How a gesture ends: Escape one time in four, Enter else. */
 const endOf = (g: Gesture): "Enter" | "Escape" => (g.end === 0 ? "Escape" : "Enter")
 
-/** The patches of the edits a board told. */
-const editsOf = (told: ReadonlyArray<Board.Event>): ReadonlyArray<Patch.Patch> =>
-  Array.flatMap(told, (e) => (e._tag === "Edited" ? [e.patch] : []))
-
 /** What the keys left: what the drag chose last, and the edits and state its end left. */
 interface Carried<M> {
   readonly choice: Option.Option<Diagram.Choice>
   readonly edits: ReadonlyArray<Patch.Patch>
   readonly after: Board.State<M>
-}
-
-/** A case's part: the `n`-th part that moves (counted round them). */
-const pick = <M>(tested: Tested<M>, scene: Scene.Scene, n: number) => {
-  const parts = Array.filter([...Drag.mainMarks(scene).keys()], (p) => tested.board.viewAdapter.moves(p))
-  return Array.get(parts, n % Math.max(1, parts.length))
 }
 
 /**

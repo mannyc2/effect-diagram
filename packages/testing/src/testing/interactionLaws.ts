@@ -5,6 +5,9 @@
  *
  * - `dragPolymorphicLaw`: an app's own drag target, over a state of its own with no diagram, passes every feel law,
  *   and one that measures text is refused by the law's type.
+ * - `oneDragOneUndoLaw`: a drag a hand completes, by a pointer or the keys, lands one change, one undo step that undo
+ *   puts back and redo puts again, as `board.update` and `board.modify` do; `escapeNoHistoryLaw`: a drag escaped or
+ *   cancelled lands nothing. In both the board drags exactly when `ToolState.pointer` is in `dragging`.
  * - `bindingHoldsLaw`: after any edit a board lands, every binding holds, the reactions landed in the edit's own
  *   commit and undo step; `keyBetweenOrderedLaw`: a key made between two others sorts between them.
  * - `announceRateLaw`: an announcer says at most one thing a key every 250 ms, the latest of a burst said when its
@@ -16,5 +19,6 @@
  */
 export type { BoardMaker, Tested } from "../internal/testing/interaction.ts"
 export * from "./interaction/bindings.ts"
+export * from "./interaction/history.ts"
 export * from "./interaction/keyboard.ts"
 export * from "./interaction/polymorphic.ts"

@@ -203,7 +203,15 @@ _In progress, led from gpu since 2026-12-14._
     - a free part's nudge;
     - a page's defects never swallowed.
 
-    The flowchart and G3 feel lists are empty. Two slider laws on the blended knob are still `it.fails`.
+    Its second round added:
+    - the tremor rule;
+    - a `between`'s blend kept through a rebase;
+    - small landings shown at once;
+    - a chain that never goes on from a state that draws no held part (it used to livelock);
+    - law 14(c): a reflow pairs marks by part.
+
+    The slider and flowchart feel lists are empty. G3 has one entry, `rebase`, waiting on `Visual` numbering marks
+    from their `withId`.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -214,6 +222,8 @@ _In progress, led from gpu since 2026-12-14._
   - A tremor sample never makes the first match: while the pointer stays within the tremor radius of the press, the
     match stays the start's, even over a `between`. So a press held still changes nothing (law 2, `still`).
   - A landing whose marks all move under 0.5 screen px from what is on screen is shown at once, unfaded.
+  - A continuous drag whose scene is back within 0.5 screen px of its start's lands nothing. A drag out and back is
+    no edit; `chainRoundTrip` loses its continuous escape.
 
 - **Drag:**
   - Code:

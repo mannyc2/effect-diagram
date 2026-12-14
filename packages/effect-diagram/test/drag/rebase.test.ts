@@ -1,0 +1,121 @@
+/**
+ * `Session.rebase` (spec 04 §3.2, drag-semantics.md 3 and 9): an edit from elsewhere under a drag. On the slider
+ * (`slider.ts`) dragged to the stop at 150 and edited to 60: the decision's `Held` is what the drag held when the
+ * rebase was taken (before a move sent ahead of it); `Regenerate` (the default) drags the target's spec for the new
+ * state, matched at the pointer, in a new epoch; `Rebase { keep }` keeps the choices it names and lets the rest go;
+ * `Abort`, or a new scene that no longer draws the held part, ends the drag. That every render after a rebase draws
+ * from the new scene is `bugs.test.ts`'s (p4 drew from the press's).
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Drag from "effect-diagram/Drag"
+import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Stream from "effect/Stream"
+import { pressAt, sample, sceneAt, type Slider, slider, stampOf, STOPS, stops } from "./slider.ts"
+
+/** The slider between stops about its value: 50, 150 and 250 pressed at 50; 60 and 160 once an edit moves it to 60. */
+const target = slider({ spec: (state) => stops(state.value === 60 ? [60, 160] : STOPS) })
+
+/** A drag pressed at 50 and moved onto the stop at 150, every render landed. */
+const at150 = Effect.gen(function*() {
+  const s = yield* Drag.start(target, pressAt(50))
+  yield* s.move(sample(150, 1))
+  yield* s.awaitSettled
+  return s
+})
+
+/** What the drag at 150 holds: 150 shown, and every stop its spec lists, the start's first. */
+const HELD: Drag.Held<Slider> = {
+  shown: Option.some({ value: 150 }),
+  choices: [{ value: 50 }, { value: 150 }, { value: 250 }]
+}
+
+describe("Drag session: rebase", () => {
+  it.effect("regenerates by default: the new state's spec, matched at the pointer, in a new epoch", () =>
+    Effect.gen(function*() {
+      const s = yield* at150
+      expect(yield* s.rebase({ value: 60 }, sceneAt(60))).toEqual({
+        held: HELD,
+        decision: { _tag: "Regenerate" },
+        epoch: 1
+      })
+      yield* s.awaitSettled
+      // From 60 the stops are 60 and 160: at 150, 160 is 10 px off and the new start's 90.
+      const p = yield* s.latest
+      expect([stampOf(p), p.scene]).toEqual([
+        { pointerSeq: 1, epoch: 1, matchId: "value=160", choice: 160, shown: 160 },
+        sceneAt(160)
+      ])
+      expect(yield* s.drop).toEqual(Option.some({ value: 160 }))
+    }))
+
+  it.effect("keeps the choices Rebase names, as decide saw them, and lets the rest go", () =>
+    Effect.gen(function*() {
+      const s = yield* at150
+      const saw: Array<Drag.Held<Slider>> = []
+      const rebased = yield* s.rebase({ value: 60 }, sceneAt(60), {
+        decide: (held) => {
+          saw.push(held)
+          return { _tag: "Rebase", keep: [1] }
+        }
+      })
+      expect([saw, rebased]).toEqual([[HELD], { held: HELD, decision: { _tag: "Rebase", keep: [1] }, epoch: 1 }])
+      yield* s.awaitSettled
+      // 150 is kept (choices[1]) and drawn again from 60.
+      const p = yield* s.latest
+      expect([stampOf(p), p.scene]).toEqual([
+        { pointerSeq: 1, epoch: 1, matchId: "value=150", choice: 150, shown: 150 },
+        sceneAt(150)
+      ])
+      // The stop at 250 was let go: on it, 150 still shows.
+      yield* s.move(sample(250, 2))
+      yield* s.awaitSettled
+      expect(stampOf(yield* s.latest)).toEqual({
+        pointerSeq: 2,
+        epoch: 1,
+        matchId: "value=150",
+        choice: 150,
+        shown: 150
+      })
+      expect(yield* s.drop).toEqual(Option.some({ value: 150 }))
+    }))
+
+  it.effect("reads what the drag holds before a move sent ahead of it, then takes the move on the new state", () =>
+    Effect.gen(function*() {
+      const s = yield* at150
+      // Not waited on: the move is still the actor's to take when the rebase arrives, and the rebase goes first.
+      yield* s.move(sample(250, 2))
+      const rebased = yield* s.rebase({ value: 60 }, sceneAt(60))
+      expect(rebased.held).toEqual(HELD)
+      yield* s.awaitSettled
+      // Then the move, from 60: at 250, 160 is 90 px off and 60's start 190.
+      expect(stampOf(yield* s.latest)).toEqual({
+        pointerSeq: 2,
+        epoch: 1,
+        matchId: "value=160",
+        choice: 160,
+        shown: 160
+      })
+    }))
+
+  it.effect("ends the drag on Abort: the new scene shown, nothing chosen, nothing to drop", () =>
+    Effect.gen(function*() {
+      const s = yield* at150
+      const rebased = yield* s.rebase({ value: 60 }, sceneAt(60), { decide: () => ({ _tag: "Abort" }) })
+      expect([rebased.decision, rebased.epoch]).toEqual([{ _tag: "Abort" }, 0])
+      const last = yield* s.latest
+      expect([stampOf(last), last.scene]).toEqual([{ pointerSeq: 1, epoch: 0, matchId: "" }, sceneAt(60)])
+      expect(Array.map(yield* Stream.runCollect(s.previews), (p) => p === last)).toEqual([true])
+      expect(yield* s.drop).toEqual(Option.none())
+    }))
+
+  it.effect("aborts where the new scene no longer draws the held part, whatever decide says", () =>
+    Effect.gen(function*() {
+      const s = yield* at150
+      const rebased = yield* s.rebase({ value: 60 }, Scene.empty(300, 100), { decide: () => ({ _tag: "Regenerate" }) })
+      expect([rebased.decision, rebased.epoch]).toEqual([{ _tag: "Abort" }, 0])
+      expect(yield* s.drop).toEqual(Option.none())
+    }))
+})

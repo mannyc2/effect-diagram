@@ -87,14 +87,15 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Digest`        | short stable names for strings: an SVG's class names and id prefix, an agent's references                                                       |
 | `effect-diagram/Drag`          | one drag algebra: the states a drag reaches and how the pointer is matched to them                                                              |
 | `effect-diagram/Board`         | a live diagram session, headless: inputs, edits, events and frames                                                                              |
+| `effect-diagram/BoardView`     | a live board's Effect UI view, `make`, with open `plugins`: a zoom HUD, a minimap, snap guides, a build, cards, copy                            |
 | `effect-diagram/Layers`        | one-line host presets: `headless` (text, fonts, solver, motion), `render` (and a rasterizer), `browser`, `test`                                 |
 | `effect-diagram/Motion`        | transitions between scenes, and seekable timelines: presets, staggers, cameras, fixed frames and their audit                                    |
 | `effect-diagram/Agent`         | the verbs (guide, check, draw, edit, diff, moves) as Schemas, and the MCP server (`mcpStdio`, `mcpHttp`)                                        |
 | `effect-diagram/Cli`           | the `effect-diagram` command, derived from the verbs                                                                                            |
-| `effect-diagram/ui`            | Effect UI views: `DiagramView`, `Responsive`, `BoardView`, `Figure`                                                                             |
+| `effect-diagram/ui`            | Effect UI scene views: `DiagramView`, `Responsive`, `Figure`                                                                                    |
 | `effect-diagram/testing`       | the laws every type passes, `fixedText`, `arbitrary`, `geometry`, `TestSession`                                                                 |
 | `effect-diagram/testing/agent` | `TestAgent`: the verbs in memory, on a test board                                                                                               |
-| `effect-diagram/ui/testing`    | `TestBoard`: a `BoardView` on Effect UI's test host, with no browser                                                                            |
+| `effect-diagram/ui/testing`    | `TestBoard`: a board's view (`BoardView.make`) on Effect UI's test host, with no browser                                                        |
 | `effect-diagram/fonts/geist`   | the built-in face                                                                                                                               |
 
 Each type is an entry, `effect-diagram/types/<type>`, with its parts as `/model` (the Schema), `/draw` (the drawing,

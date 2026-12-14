@@ -96,13 +96,14 @@ export interface Diagram<M, E = M> extends Drawable<M>, Pipeable.Pipeable, Inspe
 
 /**
  * The ONE Catalog bridge (`PAT-19`, P0-06 — zero `drag ↔ core` cycle):
- * builds a public `Drag.Target<M, Drag.Choice, Text.TextMetrics, never>` from any `Diagram<M, E>`
- * using Stage-1 incremental `Visual.prepare({ previous })`, `Patch.differ`, and `Solver.capabilities.honours`.
+ * builds a public `DragTarget<M>` (a `Drag.Target<M, Choice, Text.TextMetrics, never>`, its render a `Scene`) from any
+ * `Diagram<M, E>` using `Patch.differ` and `Solver.capabilities.honours`. Dual; frozen as contract C2
+ * ([`test/contracts/diagram.ts`](../packages/effect-diagram/test/contracts/diagram.ts)), `Choice` being core's.
  */
-export const dragTarget: <M, E>(
-  diagram: Diagram<M, E>,
-  options?: DragTargetOptions<M>
-) => Drag.Target<M, Drag.Choice, Text.TextMetrics, never>
+export const dragTarget: {
+  <M>(options?: DragTargetOptions<M>): <E>(diagram: Diagram<M, E>) => DragTarget<M>
+  <M, E>(diagram: Diagram<M, E>, options?: DragTargetOptions<M>): DragTarget<M>
+}
 ```
 
 - **`Diagram.draw` (`dual` + `Effect.fn`):** Declares `R = Text.TextMetrics` (explicit `Context.Service`, P0-09), reads `Look.Current`, `Layout.Engines`, optional `Scene.Solver`, and `Kernel.Budget`, returns `Drawn` holding `{ prepared: Visual.PreparedVisual, scene: Scene.Scene, problems, form }`, and separates typed `DrawError` from defects (use `Diagram.drawTotal`/`drawUnknown` for untrusted agent input).

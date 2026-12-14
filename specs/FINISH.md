@@ -90,7 +90,8 @@ Frozen means the types are written, have T3 type tests, and the lead has committ
 builds on them.
 
 - **C1 Drawing.** What `Diagram.Drawing<M>` returns and what `DrawEnv.previous` holds. Depends on decision D1.
-- **C2 Drag.**
+- **C2 Drag.** Frozen (M1): `packages/effect-diagram/test/contracts/drag.ts`, `dragTesting.ts` and, core's side,
+  `diagram.ts`, held by `test/types/drag-board.type.test.ts`.
   - `Target`, `Session`, `Preview` and `StartOptions`.
   - The diagram's action type `A`; core never defined it.
   - `Diagram.dragTarget`'s signature.
@@ -100,7 +101,8 @@ builds on them.
   - `Stage` names the interactive runtime; motion's is `Page` (D5, settled).
   - Drag renders a `Scene`, the end product under any D1 outcome, so C2 doesn't wait on D1.
 - **C3 Layers.** `effect-diagram/Layers` (`headless`, `render`, `browser`, `test`), which every golden program imports.
-- **C4 Board.**
+- **C4 Board.** Frozen (M1): `packages/effect-diagram/test/contracts/board.ts`, `stage.ts` and `boardView.ts`, held by
+  the same type test.
   - One `TxRef<BoardDoc>`, with `accept` run outside the transaction.
   - History marks keyed by id.
   - The `Board.make`, `batch` and `Binding` signatures.

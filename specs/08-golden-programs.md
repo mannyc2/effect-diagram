@@ -31,7 +31,13 @@ _Still open, each settled when its program is built ([FINISH.md](FINISH.md)):_
 
 - _G2: `Motion.gen` takes `yield` today (a Clip isn't iterable), and `Story.drawAll`'s array may be shorter than
   two (M4)._
-- _G3: Drag renders a `Scene`, not a `PreparedVisual` (contract C2, M1)._
+- _G3 (M1, against contract C2): `Drag.target` infers `S` from the callbacks' annotations, since an explicit
+  `<KanbanState>` fixes `R` and `E` to `never` and a render needing `TextMetrics` would not compile; the render
+  returns a `Scene` (`Visual.compile`), not a `PreparedVisual`; the unused `Option` import is gone. It compiles
+  against the contract modules._
+- _G4 (M1, against contract C4): `BoardView` is its own module, `effect-diagram/BoardView`; the model type is
+  `Flowchart.Model_` here too, and `react`'s unused `changed` is `_changed`. It compiles against the contract modules,
+  with stand-ins for `Layers` (C3) and `Board/EventLog` (M3)._
 
 ### Golden Program 1: Standalone Static Graphic (Layer 0–1 + `Svg`, Zero `Diagram` Imports)
 
@@ -200,7 +206,6 @@ import * as Stage from "effect-diagram/Stage"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
 
 interface KanbanState {
   readonly columns: ReadonlyArray<{ readonly id: string; readonly cards: ReadonlyArray<string> }>
@@ -235,10 +240,10 @@ const renderKanban = (state: KanbanState) =>
     { gap: 20 }
   )
 
-// Tier-1 Drag.target<S>: defaults `apply: (_, next) => Option.some(next)` for direct-state apps!
-export const kanbanTarget = Drag.target<KanbanState>({
-  render: (state, from) => Visual.prepare(renderKanban(state), { previous: from }),
-  specAt: (state, _scene, part) => {
+// Tier-1 Drag.target: defaults `apply: (_, next) => Option.some(next)` for direct-state apps; `S` is inferred
+export const kanbanTarget = Drag.target({
+  render: (state: KanbanState) => Visual.compile(renderKanban(state)),
+  specAt: (state: KanbanState, _scene, part) => {
     if (!part.startsWith("card:")) return Drag.state(state)
     const card = part.slice("card:".length)
     const destinations = state.columns.flatMap((col) =>
@@ -267,9 +272,9 @@ export const startKanbanStage = (initial: KanbanState) =>
 **Seam check:**
 
 - **Zero `Patch`, `Catalog`, or `Diagram` imports** — `Drag.Spec<KanbanState>` infers `A = KanbanState` automatically!
-- Introducing **`Drag.target<S>({ render, specAt })`** eliminates `apply: (_, next) => Option.some(next)` boilerplate
+- Introducing **`Drag.target({ render, specAt })`** (`S` inferred, `API-08`) eliminates `apply: (_, next) => Option.some(next)` boilerplate
   for every direct-state widget while compiling cleanly to the general `Drag.Target<S, A, R, E>`.
-- `Visual.withId(...)` cleanly tags marks for hit-testing & `Drag` part identity without reaching into `Part.PartRef`.
+- `Visual.withId(...)` cleanly tags marks for hit-testing & `Drag` part identity without reaching into `Part.Ref`.
 - Notice `DragTesting.feel` accepts `{ state, scene }` (generalized from `{ model, scene }`) and runs identically
   against any swapped `Drag.VarySolver` (`layerLevenbergMarquardt` vs `layerCobyla`).
 
@@ -284,20 +289,20 @@ and `BoardView` consumes `Board.atoms` + `BoardPlugin[]` with zero `WeakMap` bac
 ```ts
 import * as Board from "effect-diagram/Board"
 import * as BoardEventLog from "effect-diagram/Board/EventLog"
+import * as BoardView from "effect-diagram/BoardView"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Layers from "effect-diagram/Layers"
 import * as Look from "effect-diagram/Look"
 import * as Flowchart from "effect-diagram/types/flowchart"
-import * as BoardView from "effect-diagram/ui"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 
-const keepEdgesAttached: Board.Binding<Flowchart.Model> = {
+const keepEdgesAttached: Board.Binding<Flowchart.Model_> = {
   type: "edge-follows-node-delete",
   from: Flowchart.Flowchart.part("edges", "*"),
   to: Flowchart.Flowchart.part("nodes", "*"),
-  react: (model, changed) => {
+  react: (model, _changed) => {
     const validIds = new Set(model.nodes.map((n) => n.id))
     const dangling = model.edges.filter((e) => !validIds.has(e.from) || !validIds.has(e.to))
     if (dangling.length === 0) return Option.none()
@@ -306,7 +311,7 @@ const keepEdgesAttached: Board.Binding<Flowchart.Model> = {
   }
 }
 
-export const makeInteractiveBoard = (initial: Flowchart.Model) =>
+export const makeInteractiveBoard = (initial: Flowchart.Model_) =>
   Effect.gen(function*() {
     const board = yield* Board.make(Flowchart.Flowchart, initial, {
       target: Diagram.dragTarget(Flowchart.Flowchart),

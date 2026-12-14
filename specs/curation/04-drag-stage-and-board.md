@@ -7,7 +7,8 @@
   `Board` + 9 `ui` + 2 `ui/testing`)
 - **Conforms to:** [docs/api-design.md](../../docs/api-design.md) (`API-01`–`API-10`) &
   [docs/patterns.md](../../docs/patterns.md) (`PAT-01`–`PAT-20`)
-- **Status:** Ready for Review & Type-First Stubbing (`packages/effect-diagram/test/types/drag-board.type.test.ts`)
+- **Status:** §3.1–3.2 frozen as contracts C2 and C4 (M1, 2026-12-14): compiled declarations in
+  `packages/effect-diagram/test/contracts/`, held by `packages/effect-diagram/test/types/drag-board.type.test.ts`
 
 ---
 
@@ -68,8 +69,8 @@ package cycle (`PAT-19`):
 | `Board.make`, `Board.makeRecorded`                                                                          | `testing`, `bench`, `docs`    | **Upgrade → Predicate `dual`**                   | Eliminates double-curried `Board.make(diagram)(model, opts)`; removes internal `WeakMap`s (`board.ts:64-66,113`).                                                                                                                                                                                                                                          |
 | `Board.Board<M>`                                                                                            | `testing`, `docs`             | **Upgrade**                                      | Adds `TypeId`, `Pipeable`, `Inspectable`, `update(f)`, `modify(optic, f)`, `camera` (`SubscriptionRef<Camera.Camera>` + helpers), `viewAdapter: ViewAdapter<M>` (`PAT-19`), `atoms: BoardAtoms<M>`.                                                                                                                                                        |
 | `Board.Event`                                                                                               | `testing`, `docs`             | **Upgrade (`Option`)**                           | `"Hovered"` carries `part: Option.Option<string>` (replaces `string \| undefined`, `API-06`).                                                                                                                                                                                                                                                              |
-| `Board.Interaction`                                                                                         | `effect-diagram`              | **Upgrade**                                      | `"Dragging"` carries `preview: Drag.Preview<Drag.Choice>` (replaces `Drag.Frame`).                                                                                                                                                                                                                                                                         |
-| `Board.Options`                                                                                             | `drag`, `testing`             | **Upgrade**                                      | Adds `target?`, `bindings?`, `tools?`, `camera?`; generalizes `accept` to return `Effect<AcceptResult, never, R>` outside STM locks.                                                                                                                                                                                                                       |
+| `Board.Interaction`                                                                                         | `effect-diagram`              | **Upgrade**                                      | `Stage.Interaction<Diagram.Choice>`: `"Dragging"` carries `preview: Drag.Preview<Diagram.Choice>` (replaces `Drag.Frame`).                                                                                                                                                                                                                                 |
+| `Board.Options`                                                                                             | `drag`, `testing`             | **Upgrade**                                      | Adds `target?` (a `Diagram.DragTarget<M>`, replacing `drag`), `bindings?`, `tools?`, `camera?`, `replica?`; generalizes `accept` to return `Effect<AcceptResult, never, R>` outside STM locks.                                                                                                                                                             |
 | `Board.Author`, `Change`, `Input`, `Recorded`, `Size`, `Snapshot`, `State`                                  | `testing`, `docs`             | **Keep & Document**                              | `Input` pointer events carry monotonic `t` + `seq` + `coalesced?`; `State` includes `camera: Camera.Camera` and `hlc: Hlc`; zero `// (undocumented)` fields.                                                                                                                                                                                               |
 | `ui` (`BoardView`, `DiagramView`, `Responsive`, `Figure`, `BoardFeature`, `zoom`, `build`, `cards`, `copy`) | `apps/docs`, `effect-diagram` | **Upgrade → Open `BoardPlugin[]` + `effect/ui`** | Keeps `DiagramView`, `Responsive`, `Figure`, `BoardView`; upgrades closed `BoardFeature` union to open tree-shakeable `BoardPlugin<M>[]` (`plugins.zoomHud()`, `plugins.minimap()`, `plugins.snapGuides()`, `plugins.build()`, `plugins.cards()`, `plugins.copy()`) wired via `UiAtom`, `Feature`, `MediaQueries.listen`, `AnimationFrames.listen`.        |
 | `ui/testing` (`TestBoard`, `make`)                                                                          | `effect-diagram`              | **Keep & Upgrade**                               | Predicate `dual` `make(diagram, model, options?)` + `MessageLog` assertions.                                                                                                                                                                                                                                                                               |
@@ -81,11 +82,21 @@ package cycle (`PAT-19`):
 
 ### 3.1 `@effect-diagram/drag/Drag` & `@effect-diagram/drag/DragTesting` (Layer 3b)
 
+_Frozen 2026-12-14 as contract C2 (M1): the compiled declarations are
+[`test/contracts/drag.ts`](../../packages/effect-diagram/test/contracts/drag.ts) and
+[`dragTesting.ts`](../../packages/effect-diagram/test/contracts/dragTesting.ts), each changed decision with its why,
+held by [`drag-board.type.test.ts`](../../packages/effect-diagram/test/types/drag-board.type.test.ts). This text was
+edited to match; where they still differ, the contract wins. The decisions that changed this sheet: a drag renders a
+`Scene`; `VaryProblem` and `VarySolver.solve` are plain; `Target` gains `chain`, `hasEnds` and `heldAfter`, while
+`v2/p4-drag`'s `blend` moves to `between`'s `join` and its `move` to core; `custom` picks among child specs (no
+`Match`, no `OperatorContext`); `Preview` gains `shown` and `continuous`; `Session.spec` is an Effect and `rebase`
+answers `Rebased<A>`; `start` and `feel` fail with `never`._
+
 ```ts
 import type * as Transition from "@effect-diagram/morph/Transition"
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import type * as Visual from "@effect-diagram/scene/Visual"
+import type * as Units from "@effect-diagram/scene/Units"
 import type * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
@@ -94,6 +105,7 @@ import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Scope from "effect/Scope"
 import type * as Stream from "effect/Stream"
+import type * as Types from "effect/Types"
 
 // ── 1. Model, Identity, Screen-px Feel, PointerSample & VarySolver ───────────
 
@@ -104,24 +116,24 @@ export type SpecTypeId = typeof SpecTypeId
 export const tolerance: 1e-6
 
 /** Polymorphic spatial drag specification (`Pipeable`, `Inspectable`; invariant in `S`, covariant in `A`). */
-export interface Spec<S, out A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
-  readonly [SpecTypeId]: { readonly state: (s: S) => S; readonly action: () => A }
+export interface Spec<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
+  readonly [SpecTypeId]: { readonly _S: Types.Invariant<S>; readonly _A: Types.Covariant<A> }
 }
 
 export const isSpec: (u: unknown) => u is Spec<unknown, unknown>
 
-/** Screen-pixel feel constants converted using active `Camera.zoom` every frame (zoom-invariant feel!). */
+/** Screen-pixel feel constants converted using active `Camera.zoom` every frame (zoom-invariant), branded (T2). */
 export interface FeelConfig {
   /** Displacement admission threshold in screen px (default `64`, capped <= 1/3 fade per frame). */
-  readonly admitPx: number
+  readonly admitPx: Units.ScreenPx
   /** Hysteresis stickiness around current choice in screen px (default `8`). */
-  readonly stickinessPx: number
+  readonly stickinessPx: Units.ScreenPx
   /** Default outer exit distance for `whenFar` in screen px (default `48`). */
-  readonly farPx: number
+  readonly farPx: Units.ScreenPx
   /** Below this jitter radius in screen px, admission switches to time-based `admitMs` (default `2`). */
-  readonly jitterPx: number
+  readonly jitterPx: Units.ScreenPx
   /** Time-based admission duration when pointer stays within `jitterPx` (default `120` ms). */
-  readonly admitMs: number
+  readonly admitMs: Units.Ms
 }
 
 /** Required monotonic pointer sample — eliminates `dt = 0` NaN under `TestClock` and captures 120 Hz coalesced points. */
@@ -136,57 +148,74 @@ export interface PointerSample {
   readonly coalesced?: ReadonlyArray<{ readonly at: Scene.Point; readonly t: number }> | undefined
 }
 
-/** Polymorphic drag target over arbitrary state `S` and commit action `A` (zero Diagram/Patch/TextMetrics coupling!). */
+/** Where a press fell on a part: `(u, v)` across its main mark's box, or a line's end. */
+export type Grab =
+  | { readonly _tag: "Body"; readonly u: number; readonly v: number }
+  | { readonly _tag: "End"; readonly end: "from" | "to" }
+
+export interface Press {
+  readonly at: Scene.Point
+  readonly grab: Grab
+}
+
+/**
+ * Polymorphic drag target over arbitrary state `S` and commit action `A` (zero Diagram/Patch/TextMetrics coupling!).
+ * `render` takes and gives a `Scene` (a drag shows scenes, whatever D1 makes of `Visual`). `chain` composes two actions
+ * from the start (`chainRoundTrip`); `hasEnds`/`heldAfter` let an end drag be read off a render (`reach`, `follow`).
+ * No `unchanged` (structural `Equal`), no `blend` (`between`'s `join`), no `move` (core's `Diagram.DragTarget`).
+ */
 export interface Target<S, A = S, R = never, E = never> {
   readonly apply: (state: S, action: A) => Option.Option<S>
-  readonly render: (
-    state: S,
-    from: Scene.Scene | Visual.PreparedVisual
-  ) => Effect.Effect<Scene.Scene | Visual.PreparedVisual, E, R>
+  readonly render: (state: S, from: Scene.Scene) => Effect.Effect<Scene.Scene, E, R>
   readonly specAt: (state: S, scene: Scene.Scene, part: string, at: Scene.Point) => Spec<S, A>
   readonly keyOf?: ((action: A) => string) | undefined
   readonly labelOf?: ((action: A) => string) | undefined
+  readonly chain?: ((before: A, after: A) => A) | undefined
+  readonly hasEnds?: ((part: string) => boolean) | undefined
+  readonly heldAfter?: ((part: string, action: A, grab: Grab) => string) | undefined
 }
 
-/** Continuous parameter optimization problem passed to swappable `VarySolver`. */
+/**
+ * Continuous parameter optimization problem passed to swappable `VarySolver`. Plain, not Effects: the solve runs in
+ * the actor's kernel step, many residuals a move.
+ */
 export interface VaryProblem {
   readonly params: ReadonlyArray<number>
   /** Screen pixels per unit per parameter (normalizes Jacobian conditioning). */
   readonly scale: ReadonlyArray<number>
-  readonly residual: (params: ReadonlyArray<number>) => Effect.Effect<readonly [number, number]>
+  readonly residual: (params: ReadonlyArray<number>) => readonly [number, number]
   /** Inequality constraints feasible when `c(params) <= Drag.tolerance`. */
   readonly constraints: ReadonlyArray<(params: ReadonlyArray<number>) => number>
 }
 
-export interface VaryOptions<S, A = S> {
+export interface VaryOptions<A> {
   readonly params: ReadonlyArray<number>
   readonly action: (params: ReadonlyArray<number>) => A
   readonly scale?: ReadonlyArray<number> | undefined
   readonly constraints?: ReadonlyArray<(params: ReadonlyArray<number>) => number> | undefined
   readonly guess?: ((params: ReadonlyArray<number>) => Scene.Point) | undefined
+  /** The keyboard's nudge per number (`keyboardDragLaw`). */
+  readonly step?: ReadonlyArray<number> | undefined
 }
 
-export interface Match<A> {
-  readonly id: string
-  readonly action: Option.Option<A>
-  readonly distancePx: number
-  readonly weights?: ReadonlyArray<readonly [A, number]> | undefined
-}
-
-export interface OperatorContext<S, A> {
-  readonly state: S
-  readonly startPointer: Scene.Point
-  readonly zoom: number
-  readonly feel: FeelConfig
-  readonly evaluate: (spec: Spec<S, A>, pointer: PointerSample) => Match<A>
+/** What a `custom` operator sees on each move. */
+export interface CustomView {
+  readonly pointer: Scene.Point
+  /** Each child's distance from the pointer in screen px; `Infinity` for one with no target yet. */
+  readonly distancesPx: ReadonlyArray<number>
+  readonly shown: Option.Option<number>
 }
 
 /** Black-box observable preview stamped with `pointerSeq`, `epoch`, and `matchId` (zero white-box `memory`!). */
-export interface Preview<A = unknown> {
+export interface Preview<A> {
   readonly pointerSeq: number
   readonly epoch: number
   readonly matchId: string
   readonly choice: Option.Option<A>
+  /** The state the scene stands for, before `onDrop`'s maps (a branch transition plays its changes). */
+  readonly shown: Option.Option<A>
+  /** The shown state follows the pointer (a `vary`, a `between`'s blend): no branch transition. */
+  readonly continuous: boolean
   readonly scene: Scene.Scene
   readonly pointer: Scene.Point
   /** Least-squares velocity over a 20-sample / 100 ms / degree-2 ring (zeroed after 40 ms gap). */
@@ -198,7 +227,7 @@ export interface Preview<A = unknown> {
 
 export interface StartOptions<S, A = S> {
   readonly state: S
-  readonly scene: Scene.Scene | Visual.PreparedVisual
+  readonly scene: Scene.Scene
   readonly part: string
   readonly pointer: PointerSample
   readonly camera?: Camera.Camera | undefined
@@ -206,13 +235,35 @@ export interface StartOptions<S, A = S> {
   readonly keep?: number | undefined
 }
 
+/** What the drag held when an edit landed under it: what `Conflict.decide` reads. */
+export interface Held<A> {
+  readonly shown: Option.Option<A>
+  /** Every action the spec listed, in its order: what `Rebase.keep` indexes. */
+  readonly choices: ReadonlyArray<A>
+}
+/** The board's `Conflict.Decision` is one (its `Abort` carries a reason too). */
+export type RebaseDecision =
+  | { readonly _tag: "Abort" }
+  | { readonly _tag: "Regenerate" }
+  | { readonly _tag: "Rebase"; readonly keep: ReadonlyArray<number> }
+export interface RebaseOptions<A> {
+  /** Absent, `Regenerate`. Pure: it runs inside the actor's turn, so no move lands between decision and act. */
+  readonly decide?: ((held: Held<A>) => RebaseDecision) | undefined
+}
+export interface Rebased<A> {
+  readonly held: Held<A>
+  readonly decision: RebaseDecision
+  readonly epoch: number
+}
+
 /** Live single-owner Drag actor session (`Queue.sliding(1)` + `Queue.bounded(64)` + `PubSub.sliding` + `TxRef<Status>`). */
 export interface Session<S, A = S> {
-  readonly spec: Spec<S, A>
+  /** An Effect: a switch or a regenerating rebase replaces the spec. */
+  readonly spec: Effect.Effect<Spec<S, A>>
   readonly previews: Stream.Stream<Preview<A>>
   readonly latest: Effect.Effect<Preview<A>>
   readonly move: (sample: PointerSample) => Effect.Effect<void>
-  readonly rebase: (nextState: S, nextScene: Scene.Scene | Visual.PreparedVisual) => Effect.Effect<boolean>
+  readonly rebase: (nextState: S, nextScene: Scene.Scene, options?: RebaseOptions<A>) => Effect.Effect<Rebased<A>>
   readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Option.Option<Scene.Point>
   readonly awaitSettled: Effect.Effect<void>
   readonly drop: Effect.Effect<Option.Option<A>>
@@ -223,30 +274,25 @@ export interface Session<S, A = S> {
 
 /** Tier-1 direct-state target constructor (`S4`): defaults `apply` to `(_, next) => Option.some(next)` for `A = S`. */
 export const target: <S, R = never, E = never>(options: {
-  readonly render: (
-    state: S,
-    from: Scene.Scene | Visual.PreparedVisual
-  ) => Scene.Scene | Visual.PreparedVisual | Effect.Effect<Scene.Scene | Visual.PreparedVisual, E, R>
+  readonly render: (state: S, from: Scene.Scene) => Scene.Scene | Effect.Effect<Scene.Scene, E, R>
   readonly specAt: (state: S, scene: Scene.Scene, part: string, at: Scene.Point) => Spec<S, S>
   readonly apply?: ((state: S, action: S) => Option.Option<S>) | undefined
   readonly keyOf?: ((action: S) => string) | undefined
   readonly labelOf?: ((action: S) => string) | undefined
 }) => Target<S, S, R, E>
 
-export const state: <S>(
-  next: S,
-  options?: {
-    readonly key?: string | undefined
-    readonly label?: string | undefined
-    readonly guess?: Scene.Point | undefined
-  }
-) => Spec<S, S>
-export const fixed: <S, A>(action: A, options?: { readonly guess?: Scene.Point | undefined }) => Spec<S, A>
-export const vary: <S, A = S>(options: VaryOptions<S, A>) => Spec<S, A>
+/** The words a state goes by, where the target's own (`keyOf`, `labelOf`) would not do. */
+export interface Words {
+  readonly key?: string | undefined
+  readonly label?: string | undefined
+}
+export const state: <S>(next: S, options?: Words & { readonly guess?: Scene.Point | undefined }) => Spec<S, S>
+export const fixed: <S, A>(action: A, options?: Words & { readonly guess?: Scene.Point | undefined }) => Spec<S, A>
+export const vary: <S, A = S>(options: VaryOptions<A>) => Spec<S, A>
 export const dropTarget: <S, A = S>(
   zone: string,
   action: A,
-  options?: { readonly in?: "state" | "start" | undefined }
+  options?: Words & { readonly in?: "state" | "start" | undefined }
 ) => Spec<S, A>
 export const closest: <S, A>(
   targets: ReadonlyArray<Spec<S, A>>,
@@ -258,28 +304,31 @@ export const between: <S, A>(
     readonly interpolation?: "delaunay" | "natural-neighbor" | undefined
     readonly sharpness?: number | undefined
     readonly outside?: "project" | "nearest-edge" | undefined
+    /** The states blended by the target's own join (a character's); absent, their marks are mixed. */
+    readonly join?: ((from: S, weighted: ReadonlyArray<readonly [S, number]>) => A) | undefined
   }
 ) => Spec<S, A>
-export const switchToStateAndFollow: <S, A>(action: A, follow: (state: S) => Spec<S, A>) => Spec<S, A>
-export const custom: <S, A>(
-  operator: {
-    readonly name: string
-    readonly evaluate: (pointer: PointerSample, context: OperatorContext<S, A>) => Match<A>
-  }
+export const switchToStateAndFollow: <S, A>(
+  action: A,
+  follow: (state: S) => Spec<S, A>,
+  options?: Words
 ) => Spec<S, A>
+/** Picks one child on each move, or none: every state stays a leaf the engine renders, keys and reaches. */
+export const custom: <S, A>(operator: {
+  readonly name: string
+  readonly specs: ReadonlyArray<Spec<S, A>>
+  readonly choose: (view: CustomView) => Option.Option<number>
+}) => Spec<S, A>
 
 // ── 3. Combinators & Modifiers (All Predicate-Form `dual`) ───────────────────
 
+export interface Gaps {
+  readonly gapIn: number
+  readonly gapOut: number
+}
 export const whenFar: {
-  <S, A>(
-    background: Spec<S, A>,
-    options: { readonly gapIn: number; readonly gapOut: number }
-  ): (self: Spec<S, A>) => Spec<S, A>
-  <S, A>(
-    self: Spec<S, A>,
-    background: Spec<S, A>,
-    options: { readonly gapIn: number; readonly gapOut: number }
-  ): Spec<S, A>
+  <S, A>(background: Spec<S, A>, options: Gaps): (self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, background: Spec<S, A>, options: Gaps): Spec<S, A>
 }
 export const withChaining: <S, A>(self: Spec<S, A>) => Spec<S, A>
 export const withFloating: <S, A>(self: Spec<S, A>) => Spec<S, A>
@@ -291,9 +340,10 @@ export const onDrop: {
   <S, A>(f: (action: A, state: S) => A): (self: Spec<S, A>) => Spec<S, A>
   <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A>
 }
+/** Only where actions are states: mapping states means nothing when a drop commits an `A`. */
 export const onDropModel: {
-  <S, A>(f: (next: S, prev: S) => S): (self: Spec<S, A>) => Spec<S, A>
-  <S, A>(self: Spec<S, A>, f: (next: S, prev: S) => S): Spec<S, A>
+  <S>(f: (next: S, prev: S) => S): (self: Spec<S, S>) => Spec<S, S>
+  <S>(self: Spec<S, S>, f: (next: S, prev: S) => S): Spec<S, S>
 }
 export const during: {
   <S, A>(f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): (self: Spec<S, A>) => Spec<S, A>
@@ -310,16 +360,17 @@ export const withBranchTransition: {
 
 // ── 4. Execution & Inspection (`dual`) ───────────────────────────────────────
 
+/** Fails with `never`: a render that fails refuses the state it draws, which the drag then never shows. */
 export const start: {
   <S, A>(
     options: StartOptions<S, A>
-  ): <R, E>(target: Target<S, A, R, E>) => Effect.Effect<Session<S, A>, E, Scope.Scope | R>
+  ): <R, E>(target: Target<S, A, R, E>) => Effect.Effect<Session<S, A>, never, Scope.Scope | R>
   <S, A, R, E>(
     target: Target<S, A, R, E>,
     options: StartOptions<S, A>
-  ): Effect.Effect<Session<S, A>, E, Scope.Scope | R>
+  ): Effect.Effect<Session<S, A>, never, Scope.Scope | R>
 }
-export const reach: <S, A>(spec: Spec<S, A>) => ReadonlyArray<A>
+export const reach: <S, A>(spec: Spec<S, A>, target?: Pick<Target<S, A>, "keyOf">) => ReadonlyArray<A>
 export const transitions: <S, A>(
   spec: Spec<S, A>
 ) => {
@@ -332,12 +383,21 @@ export const mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark>
 
 export class Feel extends /*#__PURE__*/ Context.Reference<FeelConfig>(
   "~effect-diagram/drag/Feel",
-  { defaultValue: () => ({ admitPx: 64, stickinessPx: 8, farPx: 48, jitterPx: 2, admitMs: 120 }) }
+  {
+    defaultValue: () => ({
+      admitPx: Units.ScreenPx.set(64),
+      stickinessPx: Units.ScreenPx.set(8),
+      farPx: Units.ScreenPx.set(48),
+      jitterPx: Units.ScreenPx.set(2),
+      admitMs: Units.Ms.set(120)
+    })
+  }
 ) {}
 export const layerFeel: (override: Partial<FeelConfig>) => Layer.Layer<never>
 
+/** Read optionally (`Effect.serviceOption`, LM when absent): `start` never asks for it, and `R` stays `Scope` (B4). */
 export class VarySolver extends /*#__PURE__*/ Context.Service<VarySolver, {
-  readonly solve: (problem: VaryProblem) => Effect.Effect<ReadonlyArray<number>>
+  readonly solve: (problem: VaryProblem) => ReadonlyArray<number>
 }>()("~effect-diagram/drag/VarySolver") {}
 export const layerLevenbergMarquardt: Layer.Layer<VarySolver>
 export const layerCobyla: Layer.Layer<VarySolver>
@@ -366,7 +426,7 @@ export declare namespace DragTesting {
     | "betweenFarField"
   export interface Case<S> {
     readonly state: S
-    readonly scene: Scene.Scene | Visual.PreparedVisual
+    readonly scene: Scene.Scene
   }
   export interface Result {
     readonly law: Law
@@ -382,11 +442,22 @@ export declare namespace DragTesting {
       readonly laws?: ReadonlyArray<Law> | undefined
       readonly zoomLevels?: ReadonlyArray<number> | undefined
     }
-  ) => Effect.Effect<ReadonlyArray<Result>, E, R>
+  ) => Effect.Effect<ReadonlyArray<Result>, never, R>
 }
 ```
 
 ### 3.2 `@effect-diagram/board` (`Stage`, `Board`, `A11y`, `ui`) & `effect-diagram/Layers` (Layer 4–5)
+
+_Frozen 2026-12-14 as contract C4 (M1), `Layers` (C3) and `A11y` excepted: the compiled declarations are
+[`test/contracts/stage.ts`](../../packages/effect-diagram/test/contracts/stage.ts),
+[`board.ts`](../../packages/effect-diagram/test/contracts/board.ts) and
+[`boardView.ts`](../../packages/effect-diagram/test/contracts/boardView.ts), with the core bridge in
+[`diagram.ts`](../../packages/effect-diagram/test/contracts/diagram.ts), held by
+[`drag-board.type.test.ts`](../../packages/effect-diagram/test/types/drag-board.type.test.ts). This text was edited to
+match; where they still differ, the contract wins. The decisions that changed this sheet: the board's drags are a
+`Diagram.DragTarget<M>` over core's `Diagram.Choice` (replacing `Options.drag`); tools are erased `Tool`s; the board's
+history members are on its handle, which the module's duals call; marks are keyed by entry id; `BoardView` is its own
+module, generic in `M`, and answers a function of the parent's `h`; the `Board`-prefixed names lose the prefix._
 
 ```ts
 import type * as Diagram from "@effect-diagram/core/Diagram"
@@ -423,7 +494,8 @@ export interface Hlc {
   readonly replicaId: string
 }
 
-export type BoardInput =
+/** `Stage.Input`, re-exported as `Board.Input`: pointer events carry a `Drag.PointerSample` (B3). */
+export type Input =
   | { readonly _tag: "Down" | "Move" | "Up" | "Cancel"; readonly sample: Drag.PointerSample; readonly pointer: number }
   | {
     readonly _tag: "Wheel"
@@ -463,16 +535,30 @@ export interface ToolState<Ctx> {
   readonly id: string
   readonly initial?: string | undefined
   readonly children?: ReadonlyArray<ToolState<Ctx>> | undefined
-  readonly on: (input: BoardInput, context: Ctx) => ToolTransition<Ctx>
+  readonly on: (input: Input, context: Ctx) => ToolTransition<Ctx>
 }
+
+/** A tool running, its context hidden: the active path, and the tool after one more input. */
+export interface Running {
+  readonly id: string
+  readonly path: ReadonlyArray<string>
+  readonly step: (input: Input) => Running
+}
+/** What `Stage.make` and `Board.make` take: a `ToolState<Ctx>` is no `ToolState<unknown>`, so tools are erased. */
+export interface Tool {
+  readonly id: string
+  readonly start: () => Running
+}
+export const tool: <Ctx>(root: ToolState<Ctx>, context: Ctx) => Tool
 
 /** Reactive model invariant binding (arrow -> node, label -> edge) verified by `bindingHoldsLaw`. */
 export interface Binding<M> {
   readonly type: string
-  readonly from: Part.PartRef
-  readonly to: Part.PartRef
+  /** `diagram.part(collection, id)`; `"*"` as the id means every part of the collection. */
+  readonly from: Part.Ref
+  readonly to: Part.Ref
   readonly gap?: number | undefined
-  readonly react: (model: M, changed: Part.PartRef) => Option.Option<Patch.Patch>
+  readonly react: (model: M, changed: Part.Ref) => Option.Option<Patch.Patch>
 }
 
 export interface CameraOptions {
@@ -491,50 +577,66 @@ export class Announcer extends /*#__PURE__*/ Context.Service<Announcer, {
   ) => Effect.Effect<void>
 }>()("~effect-diagram/board/A11y/Announcer") {}
 
+export interface Entry {
+  readonly hlc: Hlc
+  readonly patch: Patch.Patch
+  readonly target: "model" | "look"
+}
+/** Read optionally (PAT-03). `entries`: every kept entry in clock order, then each one appended later, none lost. */
 export class Persistence extends /*#__PURE__*/ Context.Service<Persistence, {
-  readonly append: (
-    entry: { readonly hlc: Hlc; readonly patch: Patch.Patch; readonly target: "model" | "look" }
-  ) => Effect.Effect<void>
-  readonly entries: Stream.Stream<{ readonly hlc: Hlc; readonly patch: Patch.Patch; readonly target: "model" | "look" }>
+  readonly append: (entry: Entry) => Effect.Effect<void>
+  readonly entries: Stream.Stream<Entry>
 }>()("~effect-diagram/board/Persistence") {}
 
 // ── Generic Interactive Stage (`@effect-diagram/board/Stage` — No Diagram!) ──
 
 export declare namespace Stage {
   export const TypeId: "~effect-diagram/board/Stage"
+  export type Interaction<A> =
+    | { readonly _tag: "Idle" }
+    | { readonly _tag: "Hover"; readonly part: string }
+    | { readonly _tag: "Dragging"; readonly part: string; readonly preview: Drag.Preview<A> }
   export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
     readonly [TypeId]: typeof TypeId
     readonly state: SubscriptionRef.SubscriptionRef<S>
+    readonly scene: SubscriptionRef.SubscriptionRef<Scene.Scene>
     readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+    /** Where `A` is used: a view draws a drag's preview from it. */
+    readonly interaction: SubscriptionRef.SubscriptionRef<Interaction<A>>
     readonly frames: Stream.Stream<Scene.Scene>
-    readonly input: (event: BoardInput) => Effect.Effect<void>
+    readonly input: (event: Input) => Effect.Effect<void>
+    /** A drag in hand is rebased onto the new state (`Session.rebase`, regenerating). */
     readonly setState: (next: S) => Effect.Effect<void>
     readonly play: (clip: Motion.Clip | Motion.Timeline) => Effect.Effect<void>
   }
-  export const make: <S, A = S, R = never, E = never>(options: {
+  export interface Options<S, A, R, E> {
     readonly state: S
     readonly target: Drag.Target<S, A, R, E>
+    /** The scene the first state is drawn from; absent, `Scene.empty(0, 0)`. */
+    readonly scene?: Scene.Scene | undefined
     readonly camera?: CameraOptions | undefined
-    readonly tools?: ReadonlyArray<ToolState<unknown>> | undefined
-  }) => Effect.Effect<Stage<S, A>, E, Scope.Scope | R>
+    readonly tools?: ReadonlyArray<Tool> | undefined
+  }
+  export const isStage: (u: unknown) => u is Stage<unknown, unknown>
+  /** `R` the target's and a scope, tracked exactly (T6); the solver and preferences are read optionally. */
+  export const make: <S, A = S, R = never, E = never>(
+    options: Options<S, A, R, E>
+  ) => Effect.Effect<Stage<S, A>, E, Scope.Scope | R>
 }
 
 // ── Diagram-Specialized STM Board (`@effect-diagram/board/Board`) ────────────
 
-export const BoardTypeId = "~effect-diagram/board/Board" as const
-export type BoardTypeId = typeof BoardTypeId
+export const TypeId = "~effect-diagram/board/Board" as const
+export type TypeId = typeof TypeId
 
 export type Author = "user" | `agent:${string}` | "fix" | "undo"
 export type Change<M> =
   | { readonly target: "model"; readonly patch: Patch.Patch; readonly by: Author; readonly next: M }
   | { readonly target: "look"; readonly patch: Patch.Patch; readonly by: Author; readonly next: Look.Look }
 
-export type Interaction =
-  | { readonly _tag: "Idle" }
-  | { readonly _tag: "Hover"; readonly part: string }
-  | { readonly _tag: "Dragging"; readonly part: string; readonly preview: Drag.Preview<unknown> }
+export type Interaction = Stage.Interaction<Diagram.Choice>
 
-export type BoardEvent =
+export type Event =
   | {
     readonly _tag: "Edited"
     readonly version: number
@@ -558,7 +660,7 @@ export type BoardEvent =
   | { readonly _tag: "Drawn"; readonly version: number; readonly provisional: boolean }
   | { readonly _tag: "Hovered"; readonly part: Option.Option<string> }
 
-export interface BoardState<M> {
+export interface State<M> {
   readonly model: M
   readonly look: Look.Look
   readonly scene: Scene.Scene
@@ -573,27 +675,40 @@ export interface BoardState<M> {
   readonly width: number | undefined
 }
 
-/** Public view contract (`PAT-19` — eliminates `board.ts:64-66,113` `WeakMap`s; passes Wrapping Law!). */
-export interface ViewAdapter<M> {
-  readonly state: SubscriptionRef.SubscriptionRef<BoardState<M>>
-  readonly frames: Stream.Stream<Scene.Scene>
-  readonly dispatch: (input: BoardInput) => Effect.Effect<void>
-  readonly resize: (width: number, sizes?: Readonly<Record<string, Partial<Scene.Size>>>) => Effect.Effect<void>
-  readonly snapshot: Effect.Effect<
-    {
-      readonly version: number
-      readonly svg: string
-      readonly model: M
-      readonly description: string
-      readonly problems: ReadonlyArray<Problem.Problem>
-    }
-  >
+export interface Snapshot<M> {
+  readonly version: number
+  readonly svg: string
+  readonly model: M
+  readonly description: string
+  readonly problems: ReadonlyArray<Problem.Problem>
 }
 
-export interface BoardOptions<M, R = never> {
-  readonly target?: Drag.Target<M, any, Text.TextMetrics, any> | undefined
+/**
+ * Public view contract (`PAT-19` — eliminates `board.ts:64-66,113` `WeakMap`s; passes Wrapping Law!). Beyond the
+ * first five members, what `BoardView` already reads: the scene on screen, whether a part moves, `pin`, a film's
+ * picture. M2 may add members a view needs.
+ */
+export interface ViewAdapter<M> {
+  readonly state: SubscriptionRef.SubscriptionRef<State<M>>
+  readonly frames: Stream.Stream<Scene.Scene>
+  readonly onScreen: () => Scene.Scene
+  readonly dispatch: (input: Input) => Effect.Effect<void>
+  readonly resize: (width: number, sizes?: Readonly<Record<string, Partial<Scene.Size>>>) => Effect.Effect<void>
+  readonly snapshot: Effect.Effect<Snapshot<M>>
+  readonly moves: (part: string) => boolean
+  readonly pin: boolean
+  readonly shown: () => Option.Option<Scene.Scene>
+}
+
+export interface Options<M, R = never> {
+  /**
+   * The board reads each drop's `patch` (accept, history, `Conflict.decide`), so a `Diagram.DragTarget` over core's
+   * `Choice`. Replaces `Options.drag`: a page's own drags are `Diagram.dragTarget(type, { drag })`. Absent,
+   * `Diagram.dragTarget(diagram)`.
+   */
+  readonly target?: Diagram.DragTarget<M> | undefined
   readonly bindings?: ReadonlyArray<Binding<M>> | undefined
-  readonly tools?: ReadonlyArray<ToolState<unknown>> | undefined
+  readonly tools?: ReadonlyArray<Tool> | undefined
   readonly camera?: CameraOptions | undefined
   readonly accept?: ((change: Change<M>) => Effect.Effect<AcceptResult, never, R>) | undefined
   readonly look?: Look.Look | undefined
@@ -601,13 +716,19 @@ export interface BoardOptions<M, R = never> {
   readonly history?: number | undefined
   readonly animate?: boolean | undefined
   readonly pin?: boolean | undefined
+  readonly replica?: string | undefined
+}
+
+export interface BatchOptions {
+  readonly history: "record" | "ignore" | "squash"
+  readonly mark?: string | undefined
 }
 
 export interface Board<M> extends Pipeable.Pipeable, Inspectable.Inspectable {
-  readonly [BoardTypeId]: BoardTypeId
-  readonly state: SubscriptionRef.SubscriptionRef<BoardState<M>>
+  readonly [TypeId]: TypeId
+  readonly state: SubscriptionRef.SubscriptionRef<State<M>>
   readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
-  readonly events: Stream.Stream<BoardEvent>
+  readonly events: Stream.Stream<Event>
   readonly frames: Stream.Stream<Scene.Scene>
   readonly viewAdapter: ViewAdapter<M>
   readonly edit: (
@@ -627,38 +748,36 @@ export interface Board<M> extends Pipeable.Pipeable, Inspectable.Inspectable {
     patch: Patch.Patch,
     options?: { readonly base?: number | undefined; readonly by?: Author | undefined }
   ) => Effect.Effect<number, Problem.DiagramError>
-  readonly input: (event: BoardInput) => Effect.Effect<void>
+  readonly input: (event: Input) => Effect.Effect<void>
   readonly select: (ids: ReadonlyArray<string>) => Effect.Effect<void>
   readonly resize: (width: number, sizes?: Readonly<Record<string, Partial<Scene.Size>>>) => Effect.Effect<void>
   readonly undo: Effect.Effect<void>
   readonly redo: Effect.Effect<void>
-  readonly snapshot: ViewAdapter<M>["snapshot"]
+  readonly snapshot: Effect.Effect<Snapshot<M>>
+  /** What the module's duals call, so a wrapper that forwards its fields is a board too. A batch is its fiber's. */
+  readonly batch: <A, E, R>(effect: Effect.Effect<A, E, R>, options: BatchOptions) => Effect.Effect<A, E, R>
+  readonly mark: (name: string) => Effect.Effect<void>
+  readonly squashToMark: (name: string) => Effect.Effect<void>
+  readonly bailToMark: (name: string) => Effect.Effect<void>
 }
 
 export const isBoard: (u: unknown) => u is Board<unknown>
 export const make: {
   <M, R = never>(
     model: M,
-    options?: BoardOptions<M, R>
+    options?: Options<M, R>
   ): <E>(diagram: Diagram.Diagram<M, E>) => Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics | R>
   <M, E, R = never>(
     diagram: Diagram.Diagram<M, E>,
     model: M,
-    options?: BoardOptions<M, R>
+    options?: Options<M, R>
   ): Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics | R>
 }
 
 /** History grouping & marks (`S5` — `dual` on `board` instance, zero `provideService` boilerplate). */
 export const batch: {
-  <A, E, R>(
-    effect: Effect.Effect<A, E, R>,
-    options: { readonly history: "record" | "ignore" | "squash"; readonly mark?: string | undefined }
-  ): <M>(self: Board<M>) => Effect.Effect<A, E, R>
-  <M, A, E, R>(
-    self: Board<M>,
-    effect: Effect.Effect<A, E, R>,
-    options: { readonly history: "record" | "ignore" | "squash"; readonly mark?: string | undefined }
-  ): Effect.Effect<A, E, R>
+  <A, E, R>(effect: Effect.Effect<A, E, R>, options: BatchOptions): <M>(self: Board<M>) => Effect.Effect<A, E, R>
+  <M, A, E, R>(self: Board<M>, effect: Effect.Effect<A, E, R>, options: BatchOptions): Effect.Effect<A, E, R>
 }
 export const mark: {
   (name: string): <M>(self: Board<M>) => Effect.Effect<void>
@@ -673,15 +792,41 @@ export const bailToMark: {
   <M>(self: Board<M>, name: string): Effect.Effect<void>
 }
 
-// ── Open Tree-Shakeable `effect/ui` Plugins (`@effect-diagram/board/ui`) ─────
+// Internal to the board (not exported): the one `TxRef<BoardDoc<M>>` a commit replaces. `accept` and the draw run
+// outside the transaction; the commit compares and sets `version`. Marks hold the id the next entry would take, so
+// trimming or squashing older entries never moves them.
+interface HistoryEntry {
+  readonly id: number
+  readonly target: "model" | "look"
+  readonly patch: Patch.Patch
+  readonly inverse: Patch.Patch
+  readonly by: Author
+}
+interface History {
+  readonly done: ReadonlyArray<HistoryEntry>
+  readonly undone: ReadonlyArray<HistoryEntry>
+  readonly marks: ReadonlyMap<string, number>
+  readonly next: number
+}
+interface BoardDoc<M> {
+  readonly model: M
+  readonly look: Look.Look
+  readonly version: number
+  readonly hlc: Hlc
+  readonly history: History
+}
 
-export interface BoardPlugin<M = any> {
+// ── Open Tree-Shakeable `effect/ui` Plugins (`@effect-diagram/board/BoardView`, experimental) ──
+
+/** Generic in `M` with generic makers: the adapter's state is invariant, so a `BoardPlugin<unknown>` fits no board. */
+export interface BoardPlugin<M> {
   readonly id: string
   readonly overlay?: (<Msg>(h: Html.H<Msg>, adapter: ViewAdapter<M>) => View.Content<Msg>) | undefined
   readonly toolbar?: (<Msg>(h: Html.H<Msg>, adapter: ViewAdapter<M>) => View.Content<Msg>) | undefined
 }
 export declare namespace BoardView {
-  export const make: <M, Msg>(
+  /** A function of the parent's `h`: an Effect UI component is declared from it (`Component.Call`). */
+  export const make: <M>(
     board: Board<M> | ViewAdapter<M>,
     options?: {
       readonly scheme?: Look.Scheme | undefined
@@ -689,16 +834,18 @@ export declare namespace BoardView {
       readonly plugins?: ReadonlyArray<BoardPlugin<M>> | undefined
       readonly key?: string | undefined
     }
-  ) => View.Content<Msg>
+  ) => <Msg>(h: Html.H<Msg>) => View.Content<Msg>
   export const plugins: {
-    readonly zoomHud: () => BoardPlugin
-    readonly minimap: () => BoardPlugin
-    readonly snapGuides: () => BoardPlugin
-    readonly build: (options?: Motion.BuildOptions) => BoardPlugin
-    readonly cards: (render: <Msg>(part: string, h: Html.H<Msg>) => Option.Option<View.Content<Msg>>) => BoardPlugin
-    readonly copy: (
+    readonly zoomHud: <M>() => BoardPlugin<M>
+    readonly minimap: <M>() => BoardPlugin<M>
+    readonly snapGuides: <M>() => BoardPlugin<M>
+    readonly build: <M>(options?: Motion.BuildOptions) => BoardPlugin<M>
+    readonly cards: <M>(
+      render: <Msg>(part: string, h: Html.H<Msg>) => Option.Option<View.Content<Msg>>
+    ) => BoardPlugin<M>
+    readonly copy: <M>(
       png: (scene: Scene.Scene, options: Png.WriteOptions) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>
-    ) => BoardPlugin
+    ) => BoardPlugin<M>
   }
 }
 
@@ -723,6 +870,9 @@ export declare namespace Layers {
 
 ## 4. Compile-Time Bad-Usage Matrix (`packages/effect-diagram/test/types/drag-board.type.test.ts`)
 
+_Written in M1 against the contracts, each `@ts-expect-error` pinned with its codes, with T2 (`Drag.Feel`,
+`PointerSample`), T5 and T6 beside these rows. M2 is done when it passes with its imports switched to the real modules._
+
 | #      | Assertion (`@ts-expect-error` / `expectTypeOf`)                    | Proves                                                                                   |
 | ------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | **B1** | `Drag.closest([Drag.state(stateA), Drag.state(stateB)])`           | Invariant `S` rejects mixing specs of unrelated state types (`T5`).                      |
@@ -746,5 +896,5 @@ export declare namespace Layers {
 - [x] **Extender / Provider Author:** Swapping `Drag.VarySolver` (`layerLevenbergMarquardt` ↔ `layerCobyla`), custom
       `Drag.custom` operators, custom `BoardPlugin`s, custom `ToolState`s, and custom `Board.Persistence` all take ~10 LOC
       and pass the exact same 14 black-box `DragTesting.feel` & Wrapping laws.
-- [x] **AI Agent / LLM Author:** `BoardEvent` & `Board.snapshot` expose structured `Problem`s and HLC versions;
+- [x] **AI Agent / LLM Author:** `Board.Event` & `Board.snapshot` expose structured `Problem`s and HLC versions;
       `DragTesting.feel` reports machine-readable `counterexample`s per law without visual QA.

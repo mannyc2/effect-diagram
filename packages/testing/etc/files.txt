@@ -38,6 +38,8 @@ dist/testing/interaction/history.d.ts
 dist/testing/interaction/history.js
 dist/testing/interaction/keyboard.d.ts
 dist/testing/interaction/keyboard.js
+dist/testing/interaction/lifecycle.d.ts
+dist/testing/interaction/lifecycle.js
 dist/testing/interaction/polymorphic.d.ts
 dist/testing/interaction/polymorphic.js
 dist/testing/interaction/viewAdapterProxy.d.ts

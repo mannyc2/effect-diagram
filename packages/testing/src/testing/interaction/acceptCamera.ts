@@ -16,7 +16,6 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -33,40 +32,18 @@ import {
   type BoardMaker,
   counted,
   editsOf,
+  gated,
   overModelsDrawn,
   type Tally,
   type Tested,
-  toldSince
+  toldSince,
+  Veto,
+  vetoed
 } from "../../internal/testing/interaction.ts"
 import { broken, check, failed } from "../../internal/testing/run.ts"
 import { type Edit, edits } from "../edits.ts"
 import type { LawResult } from "../law.ts"
 import type { LawOptions } from "../models.ts"
-
-/** The service the law's `accept` needs: its answer to each change it is asked. */
-class Veto extends /*#__PURE__*/ Context.Service<Veto, {
-  readonly ask: Effect.Effect<Board.AcceptResult>
-}>()("@effect-diagram/testing/InteractionLaws/Veto") {}
-
-/** The page's `accept` the law gives a board: it reads its answer off a service of the page's, `Veto`. */
-const vetoed = <M>(_: Board.Change<M>): Effect.Effect<Board.AcceptResult, never, Veto> =>
-  Effect.flatMap(Effect.service(Veto), (veto) => veto.ask)
-
-/** The first change the page is asked waits in `accept` until let go with its answer; every later one is accepted. */
-const gated = /*#__PURE__*/ Effect.gen(function*() {
-  const gate = {
-    entered: yield* Deferred.make<void>(),
-    release: yield* Deferred.make<Board.AcceptResult>(),
-    asked: 0
-  }
-  const ask = Effect.suspend(() => {
-    gate.asked += 1
-    return gate.asked > 1
-      ? Effect.succeed(Board.accepted)
-      : Effect.andThen(Deferred.succeed(gate.entered, undefined), Deferred.await(gate.release))
-  })
-  return { gate, veto: Veto.of({ ask }) }
-})
 
 /** How a change ended, as a law says it. */
 const ending = (exit: Exit.Exit<unknown, unknown>): string =>

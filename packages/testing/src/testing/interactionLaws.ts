@@ -17,7 +17,10 @@
  *   window ends; `keyboardDragLaw`: a part carried by the keys goes where a pointer could carry it and lands what a
  *   pointer's drop there lands.
  * - `viewAdapterProxyLaw`: a board's view behaves the same over its adapter, a proxy that forwards the adapter's
- *   members, and a spread copy: it shows the same and gives the board the same inputs.
+ *   members, and a spread copy: it shows the same and gives the board the same inputs;
+ *   `stagePlayToInteractHandoffLaw`: a press during a stage's film starts its drag from the scene on screen, no mark
+ *   jumping, and ends the film's play; `boardScopeZeroLeakLaw`: a board's scope closed mid-drag, mid-commit, with its
+ *   persistence running and an announcement pending leaves no fiber it started.
  *
  * @stability unstable
  * @since 1.0.0
@@ -27,5 +30,6 @@ export * from "./interaction/acceptCamera.ts"
 export * from "./interaction/bindings.ts"
 export * from "./interaction/history.ts"
 export * from "./interaction/keyboard.ts"
+export * from "./interaction/lifecycle.ts"
 export * from "./interaction/polymorphic.ts"
 export * from "./interaction/viewAdapterProxy.ts"

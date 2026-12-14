@@ -1,8 +1,9 @@
 /**
  * What the interaction laws share (`testing/interaction/`): how a law makes a board for a model (`BoardMaker`), which
  * part it takes (`pick`) and drives it as a hand would (`hands`, `middleOf`, `pressOn`, `Arrow`), what the board told
- * (`toldSince`, `editsOf`), a bound on a wait that needs no clock (`answered`, `within`), a law over models each with a value drawn
- * for it (`overModelsDrawn`), and how a law that met nothing to check says so (`counted`).
+ * (`toldSince`, `editsOf`), a bound on a wait that needs no clock (`answered`, `within`), a page's `accept` that waits
+ * on a service until let go (`Veto`, `vetoed`, `gated`), a law over models each with a value drawn for it
+ * (`overModelsDrawn`), and how a law that met nothing to check says so (`counted`).
  */
 import * as Board from "@effect-diagram/board/Board"
 import type * as Diagram from "@effect-diagram/core/Diagram"
@@ -12,6 +13,8 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import type * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
@@ -142,6 +145,34 @@ export const answered = <A, E, R>(
 /** Whether `wait` ends (in any way) within `turns` turns of the scheduler (`answered`). */
 export const within = <A, E, R>(wait: Effect.Effect<A, E, R>, turns = 10_000): Effect.Effect<boolean, never, R> =>
   Effect.map(answered(wait, turns), Option.isSome)
+
+/** The service the laws' `accept` needs: its answer to each change it is asked. */
+export class Veto extends /*#__PURE__*/ Context.Service<Veto, {
+  readonly ask: Effect.Effect<Board.AcceptResult>
+}>()("@effect-diagram/testing/InteractionLaws/Veto") {}
+
+/** The page's `accept` a law gives a board: it reads its answer off a service of the page's, `Veto`. */
+export const vetoed = <M>(_: Board.Change<M>): Effect.Effect<Board.AcceptResult, never, Veto> =>
+  Effect.flatMap(Effect.service(Veto), (veto) => veto.ask)
+
+/**
+ * A veto whose first change waits in `accept` until let go (`release`) with its answer, `entered` done once it waits;
+ * every later one is accepted.
+ */
+export const gated = /*#__PURE__*/ Effect.gen(function*() {
+  const gate = {
+    entered: yield* Deferred.make<void>(),
+    release: yield* Deferred.make<Board.AcceptResult>(),
+    asked: 0
+  }
+  const ask = Effect.suspend(() => {
+    gate.asked += 1
+    return gate.asked > 1
+      ? Effect.succeed(Board.accepted)
+      : Effect.andThen(Deferred.succeed(gate.entered, undefined), Deferred.await(gate.release))
+  })
+  return { gate, veto: Veto.of({ ask }) }
+})
 
 /** How many cases a law reached: one that reached none checked nothing. */
 export interface Tally {

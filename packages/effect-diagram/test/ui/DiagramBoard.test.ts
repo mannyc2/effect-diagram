@@ -6,6 +6,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Camera from "effect-diagram/Camera"
+import * as Draw from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
@@ -232,7 +233,7 @@ describe("DiagramBoard's view, in Scenes", () => {
       const s = yield* HtmlScene.make(DiagramBoard, { board })
       s.expectMount(TrackGestures()).focus(app)
       s.expect(status).toHaveText("Arrow keys choose a part. Space picks it up.")
-      const still = yield* kanbanBoard({ drag: (g) => g.stay })
+      const still = yield* kanbanBoard({ target: Draw.dragTarget(Kanban, { drag: (g) => g.stay }) })
       const t = yield* HtmlScene.make(DiagramBoard, { board: still.board })
       t.expectMount(TrackGestures()).focus(app).expectIgnored().expect(status).toHaveText("")
     })))

@@ -36,6 +36,7 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Film from "@effect-diagram/motion/Film"
 import type * as Host from "@effect-diagram/motion/Host"
 import type * as Page from "@effect-diagram/motion/Page"
+import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -51,12 +52,14 @@ import {
   type Options,
   type PageOptions,
   type Recorded,
+  type State,
   TypeId
 } from "./internal/board/boardTypes.ts"
 import * as Casts from "./internal/board/cast.ts"
 import type { CastOptions } from "./internal/board/cast.ts"
 import * as Hosts from "./internal/board/host.ts"
 import type { Landed } from "./internal/board/host.ts"
+import * as Space from "./internal/board/space.ts"
 
 export type {
   AcceptResult,
@@ -216,3 +219,13 @@ export const landed: <M>(
   board: Board<M>,
   drop: { readonly part: string; readonly into: string }
 ) => Effect.Effect<Option.Option<Landed>> = Hosts.landed
+
+/**
+ * Where a scene point shows in a board's view, in the px its pointer samples are in: the board's camera centring a
+ * viewport, the scene on screen's box, so that until the page moves the camera a scene point is its own px. A host that
+ * knows its pointer in the scene (a test, a film) samples it there; the board takes each sample back into the scene,
+ * and a drag reads it through the camera of its press.
+ *
+ * @stability unstable
+ */
+export const toScreen: <M>(state: State<M>, point: Scene.Point) => Scene.Point = Space.toScreen

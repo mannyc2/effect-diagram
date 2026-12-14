@@ -8,11 +8,13 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
+import * as Drag from "@effect-diagram/drag/Drag"
 import * as Host from "@effect-diagram/motion/Host"
 import * as Page from "@effect-diagram/motion/Page"
 import type * as Script from "@effect-diagram/motion/Script"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -21,9 +23,10 @@ import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import type { Board, Input, PageOptions } from "./boardTypes.ts"
+import type { Board, PageOptions } from "./boardTypes.ts"
 import { middle } from "./input.ts"
 import { handled, liveOf, show } from "./live.ts"
+import { toScreen } from "./space.ts"
 
 /** The film's hand on a board: one pointer. */
 const POINTER = 1
@@ -140,8 +143,14 @@ const failed = (reason: string) => new Host.HostError({ operation: "perform", re
 export const input = <M>(board: Board<M>, options?: PageOptions): Layer.Layer<Host.Input> =>
   Layer.sync(Host.Input, () => {
     const live = liveOf(board)
-    const send = (_tag: Exclude<Input["_tag"], "Key" | "Cancel">, at: Scene.Point) =>
-      board.input({ _tag, at, pointer: POINTER })
+    let seq = 0
+    /** The pointer at a scene point, sampled where the board's view shows it, now. */
+    const send = (_tag: "Down" | "Move" | "Up", at: Scene.Point) =>
+      Effect.gen(function*() {
+        const s = yield* SubscriptionRef.get(board.state)
+        const sample = Drag.sample(toScreen(s, at), ++seq, yield* Clock.currentTimeMillis)
+        yield* board.input({ _tag, sample, pointer: POINTER })
+      })
     /** Where a contact touches the board: its point, else the middle of the part it names, on the scene now. */
     const touching = (contact: Script.Contact, part: string) =>
       Effect.gen(function*() {

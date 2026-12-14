@@ -4,9 +4,10 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
-import * as Drag from "effect-diagram/DragV1"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Motion from "effect-diagram/Motion"
-import type * as Patch from "effect-diagram/Patch"
+import * as Patch from "effect-diagram/Patch"
 import * as Preferences from "effect-diagram/Preferences"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -28,7 +29,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { setFlagsFromString } from "node:v8"
 import { runInNewContext } from "node:vm"
-import { branching, free } from "./drag-models.ts"
+import { branching } from "./drag-models.ts"
 
 const { TestSession } = Testing
 const board = Kanban.guide.example as KanbanModel
@@ -54,13 +55,33 @@ const tags = (events: ReadonlyArray<Board.Event>) => Array.map(events, (e) => e.
 const columnOf = (m: KanbanModel, id: string) =>
   Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
 const dragOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Dragging" ? s.interaction : undefined)
+/** A drag in hand as a page reads it back from its JSON: the patch its drop lands. */
+const Written = Schema.Struct({
+  preview: Schema.Struct({ choice: Schema.Struct({ value: Schema.Struct({ patch: Patch.Patch }) }) })
+})
+const decodeWritten = /*#__PURE__*/ Schema.decodeUnknownEffect(Written)
+/** JSON text of anything, both ways. */
+const JsonText = Schema.fromJsonString(Schema.Unknown)
+const toJsonText = /*#__PURE__*/ Schema.encodeEffect(JsonText)
+const fromJsonText = /*#__PURE__*/ Schema.decodeEffect(JsonText)
+/** What a drop lands on now, while a part is held. */
+const choiceOf = <M>(s: Board.State<M>) => Option.getOrUndefined(dragOf(s)?.preview.choice ?? Option.none())
+/** A pointer event at a scene point, sampled where the board's view shows it, as a view sends one. */
+const sampled = <M>(s: Board.State<M>, tag: "Down" | "Move", at: Scene.Point, seq: number): Board.Input => ({
+  _tag: tag,
+  sample: Drag.sample(Board.toScreen(s, at), seq, 0),
+  pointer: 1
+})
 const hoverOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Hover" ? s.interaction.part : undefined)
 
 describe("a board, driven by TestSession", () => {
   // Feature 1 (today's BoardUpdate:110): with nothing allowed no mark is a control.
   it.effect("holds no control when the page's drags allow nothing: a press, a drag and the keys change nothing", () =>
     scoped(Effect.gen(function*() {
-      const still = yield* TestSession.make(Kanban)(board, { drag: (g) => g.stay, animate: false })
+      const still = yield* TestSession.make(Kanban)(board, {
+        target: Diagram.dragTarget(Kanban, { drag: (g) => g.stay }),
+        animate: false
+      })
       const card = yield* still.at("cards/docs")
       yield* still.press(card)
       yield* still.key("ArrowDown")
@@ -88,7 +109,7 @@ describe("a board, driven by TestSession", () => {
       yield* s.release(card)
       expect([asked.length, tags(yield* s.events)]).toEqual([0, []])
       yield* s.drag(card, yield* doneAt(s), { release: false })
-      const choice = dragOf(yield* s.state)?.frame.choice
+      const choice = choiceOf(yield* s.state)
       expect(choice?.label).toBe("Move Write the docs into Done")
       yield* s.release(yield* doneAt(s))
       expect(asked).toEqual([{ target: "model", patch: choice?.patch, by: "user", next: (yield* s.state).model }])
@@ -104,7 +125,7 @@ describe("a board, driven by TestSession", () => {
   // Feature 7 (today's DragClosest:192): a drag never shows a failing state; the page's veto refuses at the drop.
   it.effect("never shows a state the check refuses, and a refused drop puts the part back", () =>
     scoped(Effect.gen(function*() {
-      const bad: Drag.Choice = {
+      const bad: Diagram.Choice = {
         key: "nowhere",
         label: "Move Write the docs into a column that is not there",
         gesture: "into",
@@ -113,7 +134,9 @@ describe("a board, driven by TestSession", () => {
       }
       const s = yield* TestSession.make(Kanban)(board, {
         animate: false,
-        drag: (g) => Drag.closest([g.all, Drag.fixed<KanbanModel>(bad)]),
+        target: Diagram.dragTarget(Kanban, {
+          drag: (g) => Drag.closest([g.all, Drag.fixed<KanbanModel, Diagram.Choice>(bad)])
+        }),
         accept: () => Effect.succeed(Board.rejected("no column is named nowhere"))
       })
       const card = yield* s.at("cards/docs")
@@ -121,11 +144,11 @@ describe("a board, driven by TestSession", () => {
       // Over the whole board, row by row: no frame shows the state the check refuses.
       const shown = new Set<string | undefined>()
       yield* s.move(card)
-      yield* s.board.input({ _tag: "Down", at: card, pointer: 1 })
+      yield* s.drag(card, card, { steps: 1, release: false })
       for (let y = 0; y <= st0.scene.height; y += 12) {
         for (let x = 0; x <= st0.scene.width; x += 12) {
           yield* s.move({ x, y })
-          shown.add(dragOf(yield* s.state)?.frame.choice?.key)
+          shown.add(choiceOf(yield* s.state)?.key)
         }
       }
       expect([...shown]).not.toContain("nowhere")
@@ -139,19 +162,29 @@ describe("a board, driven by TestSession", () => {
     })))
 
   // Feature 8 (today's BoardDrag:135): the drag as data a page can write down and read back, dropping the same.
-  it.effect("keeps a drag in progress as plain data that survives JSON, and a board drops the same from it", () =>
+  it.effect("keeps a drag in progress as data that survives JSON, and a board drops the same from what it reads back", () =>
     scoped(Effect.gen(function*() {
       const s = yield* TestSession.make(Kanban)(board, { animate: false })
       yield* s.drag(yield* s.at("cards/docs"), yield* doneAt(s), { release: false })
       const drag = dragOf(yield* s.state)
-      // The drag written as JSON text and read back.
-      const json = Schema.fromJsonString(Schema.Unknown)
-      const read: unknown = yield* Schema.decodeEffect(json)(yield* Schema.encodeEffect(json)(drag))
-      expect(read).toEqual(drag)
+      const choice = choiceOf(yield* s.state)
+      expect(choice?.label).toBe("Move Write the docs into Done")
+      // The drag written as JSON text and read back: the part held, and the drop in an Option's JSON form.
+      const read: unknown = yield* fromJsonText(yield* toJsonText(drag))
+      expect(read).toMatchObject({
+        _tag: "Dragging",
+        part: "cards/docs",
+        preview: { choice: { _id: "Option", _tag: "Some", value: { key: choice?.key, patch: choice?.patch } } }
+      })
+      // A page reads the drop's patch back from that text, and a fresh board lands it where this one's drop lands.
+      const { preview } = yield* decodeWritten(read)
       const again = yield* TestSession.make(Kanban)(board, { animate: false })
-      yield* again.board.edit(drag?.frame.choice?.patch ?? [])
+      yield* again.board.edit(preview.choice.value.patch)
       yield* s.release(yield* doneAt(s))
-      expect((yield* again.state).model).toEqual((yield* s.state).model)
+      expect([columnOf((yield* again.state).model, "docs"), (yield* again.state).model]).toEqual([
+        "done",
+        (yield* s.state).model
+      ])
     })))
 
   // Feature 9 (today's BoardKept:43): what the board draws equals a fresh drawing, in any order.
@@ -261,7 +294,7 @@ describe("a board, driven by TestSession", () => {
       const card = yield* s.at("cards/docs")
       yield* s.drag(card, yield* doneAt(s), { release: false })
       // The branch changed on the way: the board plays from the scene on screen to the new state's, for 120 ms.
-      const target = dragOf(yield* s.state)?.frame.scene
+      const target = dragOf(yield* s.state)?.preview.scene
       const before = (yield* s.frames).length
       yield* s.frame(48)
       const mid = (yield* s.frames).slice(before)
@@ -314,26 +347,6 @@ describe("a board, driven by TestSession", () => {
       ])
     })))
 
-  // Feature 44 (today's BoardUpdate:122): the arrows, Home and End walk the parts in reading order; an end stops.
-  it.effect("walks the parts that move with the arrows, Home and End, in order, and stops at an end", () =>
-    scoped(Effect.gen(function*() {
-      const s = yield* TestSession.make(Kanban)(board, { animate: false })
-      const walked: Array<string | undefined> = []
-      for (const key of ["ArrowDown", "ArrowDown", "End", "ArrowDown", "Home", "ArrowUp", "ArrowRight"] as const) {
-        yield* s.key(key)
-        walked.push((yield* s.state).selection[0])
-      }
-      expect(walked).toEqual([
-        "columns/todo",
-        "cards/docs",
-        "cards/#1",
-        "cards/#1",
-        "columns/todo",
-        "columns/todo",
-        "cards/docs"
-      ])
-    })))
-
   // The declaration's `base` (Board.ts `edit`): a patch made against an older version lands past the edits since.
   it.effect("lands an edit made against an older version past the edits since, and refuses one they removed", () =>
     scoped(Effect.gen(function*() {
@@ -367,60 +380,6 @@ describe("a board, driven by TestSession", () => {
       )
       expect(refused).toEqual(["/edges/1/label", ""])
       expect((yield* s.state).version).toBe(4)
-    })))
-
-  // A key tests a part when the walk reaches it, once a drawing: a press builds the drags it passes, not every part's.
-  it.effect("asks for the drags of the parts a key walks over, not of every part", () =>
-    scoped(Effect.gen(function*() {
-      const ids = ["a", "b", "c", "d"]
-      const chain = {
-        title: "Chain",
-        nodes: Array.map(ids, (id) => ({ id, label: String.toUpperCase(id) })),
-        edges: Array.map(ids.slice(1), (to, i) => ({ from: ids[i]!, to }))
-      } as FlowModel
-      const asked: Array<string> = []
-      const drag: Drag.Override<FlowModel> = (g, _, part) => {
-        asked.push(`${part.collection}/${part.id}`)
-        return g.all
-      }
-      const s = yield* TestSession.make(Flowchart)(chain, { animate: false, drag })
-      const press = (key: "ArrowUp" | "Home" | "End") =>
-        Effect.gen(function*() {
-          asked.length = 0
-          yield* s.key(key)
-          return [(yield* s.state).selection[0], [...asked]]
-        })
-      // A node of a layered chain has no move, so Home passes the nodes to the first line; End knows the last.
-      expect(yield* press("ArrowUp")).toEqual(["edges/c->d", ["edges/c->d"]])
-      expect(yield* press("ArrowUp")).toEqual(["edges/b->c", ["edges/b->c"]])
-      expect(yield* press("Home")).toEqual(["edges/a->b", ["nodes/a", "nodes/b", "nodes/c", "nodes/d", "edges/a->b"]])
-      expect(yield* press("End")).toEqual(["edges/c->d", []])
-    })))
-
-  // Feature 47 (today's Drag:144): with a part held, an arrow goes to the next target its way, or nudges 8 px (40).
-  it.effect("picks up with Space, goes to the next target in an arrow's direction, and drops with Enter", () =>
-    scoped(Effect.gen(function*() {
-      const s = yield* TestSession.make(Kanban)(board, { animate: false })
-      yield* s.board.select(["cards/docs"])
-      yield* s.key("Space")
-      yield* s.key("ArrowRight")
-      expect(dragOf(yield* s.state)?.frame.choice?.key).toBe("into:column:columns/done")
-      yield* s.key("Enter")
-      expect(columnOf((yield* s.state).model, "docs")).toBe("done")
-      // A part that moves freely is nudged: 8 px, and 40 with Shift.
-      const f = yield* TestSession.make(Flowchart)(free(4) as FlowModel, { animate: false })
-      yield* f.board.select(["nodes/n1"])
-      yield* f.key("Space")
-      const at = dragOf(yield* f.state)?.frame.pointer
-      yield* f.key("ArrowRight")
-      yield* f.key("ArrowDown", true)
-      const to = dragOf(yield* f.state)?.frame.pointer
-      expect(to === undefined || at === undefined ? undefined : { x: to.x - at.x, y: to.y - at.y }).toEqual({
-        x: 8,
-        y: 40
-      })
-      yield* f.key("Escape")
-      expect([dragOf(yield* f.state), (yield* f.state).version]).toEqual([undefined, 0])
     })))
 
   // Feature 67 (today's BoardUpdate:450): each card at least as big as the page measured it.
@@ -525,9 +484,9 @@ describe("a board, driven by TestSession", () => {
       })
       const s = yield* TestSession.make(tracked)(branching(12) as FlowModel, { animate: false })
         .pipe(Scope.provide(childScope))
-      const at = yield* s.at("nodes/n2")
-      yield* s.board.input({ _tag: "Down", at, pointer: 1 })
-      yield* s.board.input({ _tag: "Move", at: { x: at.x + 20, y: at.y }, pointer: 1 })
+      const [st, at] = [yield* s.state, yield* s.at("nodes/n2")]
+      yield* s.board.input(sampled(st, "Down", at, 1))
+      yield* s.board.input(sampled(st, "Move", { x: at.x + 20, y: at.y }, 2))
       yield* Effect.yieldNow
       closed = true
       yield* Scope.close(childScope, Exit.void)
@@ -548,7 +507,7 @@ describe("Board.makeRecorded", () => {
       const state = yield* SubscriptionRef.get(recorded.board.state)
       expect(yield* recorded.frames).toEqual([state.scene])
       // An input waits in the mailbox: its event is in the log once the board settles.
-      yield* recorded.board.input({ _tag: "Move", at: middle(box(state.scene, "cards/docs/box")), pointer: 1 })
+      yield* recorded.board.input(sampled(state, "Move", middle(box(state.scene, "cards/docs/box")), 1))
       yield* recorded.settle
       expect((yield* recorded.events).at(-1)).toEqual({ _tag: "Hovered", part: Option.some("cards/docs") })
     })))

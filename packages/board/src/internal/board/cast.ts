@@ -5,7 +5,7 @@
  * to its holder's point on each frame after it, and the first move past the slop starts the part's drag; the drop
  * lands the state the drag shows through the board's checks and its `accept`, drawn as the board draws an edit. A
  * drag's frames are found by replaying its own inputs from its press, at the film's frame times, each frame read once
- * every render has landed (`Drag.play`): what a drag shows depends on its path (`closest` is sticky), so the replay is
+ * every render has landed (`Drag.play`, on the board's target): what a drag shows depends on its path (`closest` is sticky), so the replay is
  * the only way to a frame inside one. A change of the state shown plays as the board plays it, from what is on screen:
  * two drawings mixed, 120 ms within a drag and 200 ms on a drop unless the drag's spec says otherwise
  * (`Drag.transitions`), reduced for a reader who asks for less motion; a character's switch, drop and way home as its
@@ -16,12 +16,12 @@
  * keep the film's own rules: each frame at its time (`Film.timeOf`), a time drawn as the frame showing it
  * (`Film.indexAt`), and each frame's inputs as the film sends them (`Film.inputsOn`).
  */
-import * as Diagram from "@effect-diagram/core/Diagram"
-import * as Part from "@effect-diagram/doc/Part"
+import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Patch from "@effect-diagram/doc/Patch"
-import * as Drag from "@effect-diagram/drag/DragV1"
+import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Film from "@effect-diagram/motion/Film"
+import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -144,21 +144,23 @@ const landing = <M, E>(live: Live<M, E>, s: State<M>, patch: Patch.Patch) =>
     return Option.some({ model: next.model, scene: drawn.scene })
   })
 
+/** A preview of a diagram's drag. */
+type Preview = Drag.Preview<Diagram.Choice>
+
 /** A press on the board that holds a part, and the drag it starts once it moves past the slop. */
 interface Held<M> {
   readonly part: string
-  readonly ref: Part.Ref
   readonly from: Scene.Point
-  readonly spec: Drag.Spec<M>
+  readonly spec: Drag.Spec<M, Diagram.Choice>
   dragged: Dragged<M> | undefined
 }
 
-/** A part's drag: its frames along the carry, the next to show, the one shown, and a character's mover (`move.ts`). */
+/** A part's drag: its previews along the carry, the next to show, the one shown, and a character's mover (`move.ts`). */
 interface Dragged<M> {
-  readonly frames: ReadonlyArray<Drag.Frame>
+  readonly frames: ReadonlyArray<Preview>
   readonly mover: Mover<M> | undefined
   next: number
-  shown: Drag.Frame
+  shown: Preview
 }
 
 /** A replay as it goes: the board's state, what it shows, and the press holding a part. */
@@ -176,10 +178,7 @@ const pressOf = <M, E>(live: Live<M, E>, s: State<M>, p: Pointer): Held<M> | und
   const part = at === undefined ? undefined : pressedAt(s.scene, at)
   if (at === undefined || part === undefined) return undefined
   const found = pressed(live, s, part, at)
-  return Option.match(Part.fromKey(part), {
-    onNone: () => undefined,
-    onSome: (ref) => (found === undefined ? undefined : { part, ref, from: at, spec: found.spec, dragged: undefined })
-  })
+  return found === undefined ? undefined : { part, from: at, spec: found.spec, dragged: undefined }
 }
 
 /**
@@ -247,19 +246,23 @@ const moveTo = <M, E>(
     return { scene: going.last, change }
   })
 
+/** The key of what a drop on a preview lands, if anything. */
+const dropKey = (preview: Preview): string | undefined =>
+  Option.getOrUndefined(Option.map(preview.choice, (choice) => choice.key))
+
 /**
- * Whether a drag's frame switches from the state the frame before shows: for a character, to another of the spec's
- * states, or from one that moved with the pointer (`move.ts`); for a plain type, to another drop.
+ * Whether a drag's preview switches from the state the preview before shows: for a character, to another of the
+ * spec's states, or from one that moved with the pointer (`move.ts`); for a plain type, to another drop.
  */
-const switches = (character: boolean, before: Drag.Frame, frame: Drag.Frame): boolean =>
-  character ? before.continuous || before.shown?.key !== frame.shown?.key : before.choice?.key !== frame.choice?.key
+const switches = (character: boolean, before: Preview, frame: Preview): boolean =>
+  character ? before.continuous || before.matchId !== frame.matchId : dropKey(before) !== dropKey(frame)
 
 /** A switch to the state a frame shows, as the board plays it: a character's as its move, else `plain`. */
 const switchTo = <M, E>(
   live: Live<M, E>,
   r: Replaying<M>,
   mover: Mover<M> | undefined,
-  [before, frame]: readonly [Drag.Frame, Drag.Frame],
+  [before, frame]: readonly [Preview, Preview],
   plain: Effect.Effect<Showing<M>>,
   t: number
 ): Effect.Effect<Showing<M>> => {
@@ -278,7 +281,7 @@ const showDrag = <M, E>(
   live: Live<M, E>,
   r: Replaying<M>,
   h: Held<M>,
-  [before, frame]: readonly [Drag.Frame | undefined, Drag.Frame],
+  [before, frame]: readonly [Preview | undefined, Preview],
   t: number
 ) =>
   Effect.gen(function*() {
@@ -309,14 +312,14 @@ const carry = <M, E>(
     if (h.dragged === undefined && past(at, h.from)) {
       const moves = Array.takeWhile(after, (q) => q._tag === "Move")
       const path = [h.from, ...Array.flatMap(moves, (q) => (q.at === undefined ? [] : [q.at]))]
-      const target = Diagram.dragTargetV1(live.diagram, { look: r.s.look, width: r.s.width })
-      const frames = yield* Drag.play(target)(r.s.model, r.s.scene, h.ref, path, {
-        drag: live.options.drag,
-        spec: h.spec
-      }).pipe(Stream.runCollect, Effect.provideContext(live.services))
+      const frames = yield* Drag.play(live.target, r.s.model, r.s.scene, h.part, path, { spec: h.spec }).pipe(
+        Stream.runCollect,
+        Effect.provideService(Look.Current, r.s.look),
+        Effect.provideContext(live.services)
+      )
       const start = frames[0]
       if (start === undefined) return
-      h.dragged = { frames, mover: moverOf(live, target, r.s.model, r.s.scene), next: 1, shown: start }
+      h.dragged = { frames, mover: moverOf(live, live.target, r.s.model, r.s.scene), next: 1, shown: start }
       yield* showDrag(live, r, h, [undefined, start], t)
     }
     const d = h.dragged
@@ -336,7 +339,10 @@ const release = <M, E>(live: Live<M, E>, r: Replaying<M>, h: Held<M>, t: number)
     const d = h.dragged
     if (d === undefined) return
     const choice = d.shown.choice
-    const landed = choice === undefined ? Option.none() : yield* landing(live, r.s, choice.patch)
+    const landed = yield* Option.match(choice, {
+      onNone: () => Effect.succeed(Option.none<{ readonly model: M; readonly scene: Scene.Scene }>()),
+      onSome: (c) => landing(live, r.s, c.patch)
+    })
     if (Option.isSome(landed)) r.s = { ...r.s, model: landed.value.model, scene: landed.value.scene }
     const plain = plainTo(r, r.s.scene, Drag.transitions(h.spec).drop, undefined, false, t)
     const going: Going<M> = { shown: d.mover?.shownIn(d.shown), to: r.s.model, last: r.s.scene, follows: false }

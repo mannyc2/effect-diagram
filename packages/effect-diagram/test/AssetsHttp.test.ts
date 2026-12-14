@@ -23,6 +23,17 @@ const DOT = Result.getOrThrow(
   Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
 )
 
+/** A PNG's first 33 bytes: its signature and an IHDR that says `width` × `height`. */
+const pngHeader = (width: number, height: number): Uint8Array => {
+  const bytes = new Uint8Array(33)
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52])
+  const view = new DataView(bytes.buffer)
+  view.setUint32(16, width)
+  view.setUint32(20, height)
+  bytes.set([8, 6, 0, 0, 0], 24)
+  return bytes
+}
+
 /** One request the web answered: where to, the addresses it was handed, and whether its response was let go. */
 interface Exchange {
   readonly href: string
@@ -228,4 +239,20 @@ describe("Assets.layerHttp: responses", () => {
         )
       }))
   }
+})
+
+describe("Assets.layerHttp: data URLs", () => {
+  it.effect("holds a data URL to maxPixels and maxBytes, as it holds a picture from the web", () =>
+    Effect.gen(function*() {
+      const data = (bytes: Uint8Array) => `data:image/png;base64,${Base64.encode(bytes)}`
+      // A 300 × 150 header is 45,000 pixels: past a cap of 100.
+      const bomb = yield* through(data(pngHeader(300, 150)), { maxPixels: 100 })
+      expect(bomb.outcome).toMatch(/^refused: .*300×150/)
+      // A 1×1 PNG is 68 bytes: past a cap of 64.
+      const large = yield* through(data(DOT), { maxBytes: 64 })
+      expect(large.outcome).toMatch(/^refused: .*64 bytes/)
+      // Within both caps it reads, and asks no web for it.
+      const dot = yield* through(data(DOT), {})
+      expect([dot.outcome, dot.exchanges.length]).toEqual(["image/png", 0])
+    }))
 })

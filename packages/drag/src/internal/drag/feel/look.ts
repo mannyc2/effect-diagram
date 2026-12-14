@@ -1,0 +1,103 @@
+/**
+ * How a law reads a preview and the listed states on the screen: anchors, the held part's grip, marks as drawn, and a
+ * session run start to end with its renders let go after. Plain, apart from `session`.
+ */
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import type * as Drag from "../../../Drag.ts"
+import { anchors, type Ctx, type Listed } from "./context.ts"
+import { type Begin, begin, type Failure, HZ120, rest, type Run, type Seen, settle } from "./drive.ts"
+import { type Drawn, drawnOf, gripIn, heldKey, hyp, partMarks, type Point, toScreen } from "./space.ts"
+
+/** The press on the screen. */
+export const pressAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Point => toScreen(ctx.zoom, ctx.press)
+
+/** A listed state and where the pointer finds it on the screen. */
+export interface Anchor<S, A> {
+  readonly listed: Listed<S, A>
+  readonly at: Point
+}
+
+/** The listed states that have anchors, with each anchor on the screen. */
+export const screenAnchors = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Anchor<S, A>> => {
+  const out: Array<Anchor<S, A>> = []
+  for (const listed of ctx.listed) {
+    if (Option.isSome(listed.anchor)) out.push({ listed, at: toScreen(ctx.zoom, listed.anchor.value) })
+  }
+  return out
+}
+
+/** Where the pointer finds each listed state, on the screen. */
+export const anchorPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> =>
+  Array.map(screenAnchors(ctx), (a) => a.at)
+
+/** The key the held part goes by in a preview. */
+export const heldIn = <S, A, R, E>(ctx: Ctx<S, A, R, E>, preview: Drag.Preview<A>): string =>
+  heldKey(ctx.target, ctx.part, ctx.grip, preview.shown)
+
+/** Where the grip falls on the held part in a preview, on the screen; none when the preview does not draw it. */
+export const heldGrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>, preview: Drag.Preview<A>): Option.Option<Point> =>
+  Option.map(gripIn(ctx.driver, preview.scene, heldIn(ctx, preview), ctx.grip), (p) => toScreen(ctx.zoom, p))
+
+/** The marks of a preview that do not draw the held part, as drawn. */
+export const unheld = <S, A, R, E>(ctx: Ctx<S, A, R, E>, preview: Drag.Preview<A>): ReadonlyMap<string, Drawn> => {
+  const held = partMarks(preview.scene, heldIn(ctx, preview))
+  const out = new Map<string, Drawn>()
+  for (const [id, d] of drawnOf(preview.scene)) if (!held.has(id)) out.set(id, d)
+  return out
+}
+
+/** Runs `body` on a session pressed as `options` says, in a scope of its own; every held render is let go after. */
+export const session = <S, A, R, E, X>(
+  ctx: Ctx<S, A, R, E>,
+  options: Begin<S>,
+  body: (run: Run<S, A, R, E>) => Effect.Effect<X, Failure, R>
+): Effect.Effect<X, Failure, R> =>
+  Effect.scoped(
+    Effect.flatMap(begin(ctx, options), (run) => Effect.ensuring(body(run), Effect.sync(() => run.gate.open())))
+  )
+
+/**
+ * Lets every render through, waits for the drag to settle, and rests at the pointer for `2 · admitMs`: every render
+ * asked so far has landed and been admitted, so what follows depends on the pointer alone.
+ */
+export const ready = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+  Effect.andThen(settle(run), rest(run, Math.ceil((2 * ctx.feel.admitMs) / HZ120), HZ120))
+
+/** The same law run at another zoom (its tally and generator shared). */
+export const atZoom = <S, A, R, E>(ctx: Ctx<S, A, R, E>, zoom: number): Ctx<S, A, R, E> => ({
+  ...ctx,
+  zoom,
+  diag: (ctx.diag / ctx.zoom) * zoom
+})
+
+/** Each listed anchor with the nearest other one, in the scene's space, each pair once. */
+export const pairsOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<readonly [Point, Point]> => {
+  const points = anchors(ctx.listed)
+  const out: Array<readonly [Point, Point]> = []
+  const taken = new Set<string>()
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]
+    if (p === undefined) continue
+    let [best, gap] = [-1, Infinity]
+    for (let j = 0; j < points.length; j++) {
+      const q = points[j]
+      const d = q === undefined ? Infinity : hyp(p, q)
+      if (j !== i && d > 1e-6 && d < gap) [best, gap] = [j, d]
+    }
+    const q = points[best]
+    const key = i < best ? `${i}:${best}` : `${best}:${i}`
+    if (q === undefined || taken.has(key)) continue
+    taken.add(key)
+    out.push([p, q])
+  }
+  return out
+}
+
+/** The matchIds a run saw, each run of one id once. */
+export const idsOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<string> => {
+  const out: Array<string> = []
+  for (const s of seen) if (out[out.length - 1] !== s.preview.matchId) out.push(s.preview.matchId)
+  return out
+}

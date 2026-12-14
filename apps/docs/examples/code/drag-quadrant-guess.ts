@@ -1,8 +1,10 @@
 // Place a language, then see the survey's figure. The quadrant's own drag moves a point in x and y, kept inside the
-// chart, which the board solves each frame so the dot sits under the pointer. The page's drag (Board's `drag` option)
-// keeps it for the language and adds `Drag.onDrop`, which turns the drop into one more edit: the guess stays as a
-// point of its own and the language moves to the survey's figures, a change the board plays from the guess.
-import * as Drag from "effect-diagram/DragV1"
+// chart, which the board solves each frame so the dot sits under the pointer. The page's drag (the board's `target`,
+// `Diagram.dragTarget(QuadrantChart, { drag })`) keeps it for the language and adds `Drag.onDrop`, which turns the drop
+// into one more edit: the guess stays as a point of its own and the language moves to the survey's figures, a change
+// the board plays from the guess.
+import type * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import type { Model_ as Quadrant } from "effect-diagram/types/quadrant"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -21,14 +23,14 @@ export const unplaced = (survey: Quadrant): Quadrant => ({
 })
 
 /** The page's drag: the quadrant's own for the language, until the survey's figure is shown; no other part moves. */
-export const guess = (survey: Quadrant): Drag.Override<Quadrant> => (generated, model, part) => {
+export const guess = (survey: Quadrant): Diagram.Override<Quadrant> => (generated, model, part) => {
   const truth = Option.getOrUndefined(Array.findFirst(survey.points, (p) => p.label === language))
   const shown = Array.some(model.points, (p) => p.label === yours)
   if (part.collection !== "points" || part.id !== language || truth === undefined || shown) return generated.stay
   return generated.all.pipe(
     // The drop: the guess where it landed, and the language where the survey puts it. The page's map sees the
     // quadrant's numbers as solved (its own map, inside this one, rounds them after), so the guess is rounded here.
-    Drag.onDrop((choice) => {
+    Drag.onDrop((choice): Diagram.Choice => {
       const of = (field: "x" | "y") => {
         const op = Option.getOrUndefined(Array.findFirst(choice.patch, (o) => o.path === path(field)))
         return op !== undefined && "value" in op && typeof op.value === "number"

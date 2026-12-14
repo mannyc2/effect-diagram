@@ -22,6 +22,7 @@ import * as Schema from "effect/Schema"
 import * as Geo from "./Geometry.ts"
 import { alive, manner } from "./Manner.ts"
 import * as Posing from "./Posing.ts"
+import * as PosingV1 from "./PosingV1.ts"
 import type { Mood } from "./Rig.ts"
 import * as Shapes from "./Shapes.ts"
 import { Fact, laid, MoodName, rest, start, State, upright, withMood } from "./State.ts"
@@ -162,7 +163,7 @@ const Drawn = State.pipe(Diagram.make({
   drawing: (s: State) => Kernel.done(Posing.drawn(s)),
   draws: ["fill", "stroke", "strokeWidth", "dash"],
   drag: Posing.drag((model, patch) => dropped(model, patch)),
-  dragV1: Posing.dragV1((model, patch) => dropped(model, patch)),
+  dragV1: PosingV1.drag((model, patch) => dropped(model, patch)),
   guide: {
     use: "The docs site's character: a blob that tours a page.",
     avoid: "Anything that is not the docs site's own character.",
@@ -180,8 +181,8 @@ const points = (s: State) => Effect.succeed(HashMap.make(["grip", { x: s.at.x, y
 const motion = (reduced: boolean) => ({ facts: Fact, update, manner: manner(reduced), idle, align, points })
 
 /**
- * The character as a diagram type that moves by its manner: so its face's `between` blends its states by its join
- * (`Generated.join`, `Diagram.dragTarget`), and a face half way between two faces is a face.
+ * The character as a diagram type that moves by its manner: so a board's `between` blends its states by its join
+ * (`Diagram.dragTargetV1`), and a face half way between two faces is a face.
  */
 export const Character = Drawn.pipe(Diagram.moving(motion(false)))
 

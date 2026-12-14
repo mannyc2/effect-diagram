@@ -3,9 +3,11 @@
  * `Stage` alone. The program is the spec's text with its noted fixes (spec 08's "Still open", FINISH.md's "Spec 08
  * text fixes"): `Drag.target` infers `S` from the callbacks' annotations, and `render` answers a `Scene` through
  * `Visual.compile`; and the native array and string methods are `effect/Array`'s and `effect/String`'s, as the repo's
- * lint asks. Its feel half (`verifyKanbanFeel`, on `DragTesting.feel`) joins with m2-feel's phase 2.
+ * lint asks. One addition: `verifyKanbanFeel` may be given the laws to run (all 18 unless given, as the spec calls it),
+ * so its test runs each law apart and a law that fails for a known bug fails alone.
  */
 import * as Drag from "effect-diagram/Drag"
+import * as DragTesting from "effect-diagram/DragTesting"
 import * as Layers from "effect-diagram/Layers"
 import * as Stage from "effect-diagram/Stage"
 import * as Visual from "effect-diagram/Visual"
@@ -66,6 +68,16 @@ export const kanbanTarget = Drag.target({
     )
   }
 })
+
+// Mount in Stage (generic interactive runtime) OR verify all 18 black-box feel laws headlessly (or the laws given):
+export const verifyKanbanFeel = (
+  initial: KanbanState,
+  options?: { readonly laws?: ReadonlyArray<DragTesting.Law> | undefined }
+) =>
+  Effect.gen(function*() {
+    const prepared = yield* Visual.prepare(renderKanban(initial))
+    return yield* DragTesting.feel(kanbanTarget, [{ state: initial, scene: prepared.scene }], options)
+  }).pipe(Effect.provide(Layers.test))
 
 export const startKanbanStage = (initial: KanbanState) =>
   Stage.make({ state: initial, target: kanbanTarget }).pipe(Effect.provide(Layers.browser))

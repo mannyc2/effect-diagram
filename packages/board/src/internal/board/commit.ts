@@ -45,7 +45,8 @@ import {
   tell
 } from "./live.ts"
 import { play } from "./play.ts"
-import { type Applied, apply, positions, type Refusal, since } from "./rebase.ts"
+import { positions } from "./positions.ts"
+import { type Applied, apply, type Refusal, since } from "./rebase.ts"
 
 /**
  * How a landed change plays from the scene on screen: a transition's options (`play`), or a play of its own, given

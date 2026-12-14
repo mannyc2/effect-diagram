@@ -3,6 +3,9 @@
  * `TestBoard` as a hand drives the view, time on the TestClock. Each test names today's test it follows.
  */
 import { describe, expect, it, vi } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
+import * as Draw from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
@@ -303,7 +306,10 @@ describe("a build (features 56, 57, 58 and 77, today's BoardUpdate:193, :360 and
 describe("draggable markup (feature 62, today's BoardElements:361)", () => {
   it.effect("gives only a part that drags a grab cursor and touch-action none, and the held part grabbing", () =>
     run(Effect.gen(function*() {
-      const still = yield* TestBoard.make(Kanban)(kanban, { width: 640, drag: (g) => g.stay })
+      const still = yield* TestBoard.make(Kanban)(kanban, {
+        width: 640,
+        target: Draw.dragTarget(Kanban, { drag: (g) => g.stay })
+      })
       expect(Array.filter([...still.marks().values()], (m) => String.includes(m["style"] ?? "", "touch-action")))
         .toEqual([])
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
@@ -311,9 +317,11 @@ describe("draggable markup (feature 62, today's BoardElements:361)", () => {
       expect(card?.["style"]).toContain("cursor:grab;touch-action:none")
       expect(card?.["data-drag"]).toBe("")
       expect(t.svg()["style"]).not.toContain("touch-action")
-      const at = yield* middleOf(t, "cards/docs")
-      yield* t.board.input({ _tag: "Down", at, pointer: 1 })
-      yield* t.board.input({ _tag: "Move", at: { x: at.x + 40, y: at.y }, pointer: 1 })
+      // Pressed and carried 40 px, not let go: the view's pointer events, sampled where its box shows the points.
+      const [s, at] = [yield* state(t), yield* middleOf(t, "cards/docs")]
+      const sample = (p: Scene.Point, seq: number) => Drag.sample(Board.toScreen(s, p), seq, 0)
+      yield* t.board.input({ _tag: "Down", sample: sample(at, 1), pointer: 1 })
+      yield* t.board.input({ _tag: "Move", sample: sample({ x: at.x + 40, y: at.y }, 2), pointer: 1 })
       yield* t.frame(0)
       expect(t.marks().get("cards/docs/box")?.["style"]).toContain("cursor:grabbing")
       expect(t.marks().get("cards/docs/box")?.["data-state"]).toBe("dragging")

@@ -29,8 +29,9 @@
  *
  * The page's tools run beside the stage: each is started once and stepped with every input, in order, before the
  * stage handles it. A tool that throws fails that input alone: its caller sees the defect, the stage leaves the input
- * unhandled and the tools as they were, and goes on. A clip (`play`) plays in a player of its own on the frame clock,
- * presets and motion preferences the stage was made in.
+ * unhandled and the tools as they were, and goes on. So does a target whose drawing throws as a release lands: the
+ * drag is over, and the stage is idle on the state it had, drawn as it was. A clip (`play`) plays in a player of its
+ * own on the frame clock, presets and motion preferences the stage was made in.
  *
  * @since 1.0.0
  */

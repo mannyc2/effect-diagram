@@ -2,6 +2,7 @@
  * The live board component, finished from its definition: the Model it starts from, its update and view, and what
  * it listens to while it lives (the session's changes, told as facts, and the animation frames while a build plays).
  */
+import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { Subscription } from "effect/ui"
 import { HtmlSubscription } from "effect/ui/html"
@@ -30,7 +31,7 @@ const changesOf = (board: Session, walk: Code["walk"]) => {
     const s = v.state.value
     const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
     const selected = drag === undefined ? s.selection[0] : undefined
-    const choice = drag?.frame.choice
+    const choice = drag === undefined ? undefined : Option.getOrUndefined(drag.preview.choice)
     const { width, height } = v.onScreen()
     const changed = DiagramBoardMessage.ChangedBoard({
       selected,

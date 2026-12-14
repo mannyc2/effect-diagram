@@ -7,7 +7,6 @@
  */
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
-import type * as Drag from "effect-diagram/DragV1"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { BoardView } from "effect-diagram/ui"
@@ -32,7 +31,7 @@ export type Props = typeof Props.Type
 const decodeProps = Schema.decodeResult(Schema.fromJsonString(Props))
 
 /** A page's own board (an example's board island): the model it starts from and the page's drags, from the props. */
-export type Own = (props: Props) => { readonly props: Props; readonly drag: Drag.Override<any> }
+export type Own = (props: Props) => { readonly props: Props; readonly drag: Diagram.Override<any> }
 
 const pageFor = (board: Board.Board<unknown>, label: string) =>
   Html.component({ name: "DocsBoard", model: Schema.Null, message: Schema.Never }).make({
@@ -41,12 +40,12 @@ const pageFor = (board: Board.Board<unknown>, label: string) =>
     view: (h) => BoardView(h, board, { label, scheme: "auto" })
   })
 
-const boardOf = (diagram: Diagram.Any, props: Props, drag?: Drag.Override<any>) =>
-  Board.make(diagram, props.model, { width: props.width, drag }).pipe(
+const boardOf = (diagram: Diagram.Any, props: Props, drag?: Diagram.Override<any>) =>
+  Board.make(diagram, props.model, { width: props.width, target: Diagram.dragTarget(diagram, { drag }) }).pipe(
     Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
   )
 
-export const render = (key: string, diagram: Diagram.Any, props: Props, drag?: Drag.Override<any>) =>
+export const render = (key: string, diagram: Diagram.Any, props: Props, drag?: Diagram.Override<any>) =>
   Effect.gen(function*() {
     const board = yield* boardOf(diagram, props, drag)
     return yield* HtmlServer.renderToHtml(pageFor(board, props.label), {}, { budget: 0, key, static: true })
@@ -90,7 +89,7 @@ const shownIn = (container: Element) =>
 
 /** The board's answer to the docs character's ask: where a part it holds goes when it drops (`Carry.ts`). */
 const answer =
-  (diagram: Diagram.Any, board: Board.Board<unknown>, container: Element, drag?: Drag.Override<any>) =>
+  (diagram: Diagram.Any, board: Board.Board<unknown>, container: Element, drag?: Diagram.Override<any>) =>
   (e: Event): void => {
     if (!(e instanceof CustomEvent)) return
     // oxlint-disable-next-line typescript/consistent-type-assertions -- the character's ask, between two bundles
@@ -99,8 +98,8 @@ const answer =
     if (shown === undefined) return ask.reply(undefined)
     Effect.gen(function*() {
       const s = yield* SubscriptionRef.get(board.state)
-      const target = Diagram.dragTargetV1(diagram, { look: s.look, width: s.width })
-      return yield* Carry.dropPlace(target, s.model, s.scene, { ...ask, at: shown.toScene(ask.at) }, drag)
+      const target = Diagram.dragTarget(diagram, { look: s.look, width: s.width, drag })
+      return yield* Carry.dropPlace(target, s.model, s.scene, { ...ask, at: shown.toScene(ask.at) })
     }).pipe(
       Effect.match({ onFailure: () => ask.reply(undefined), onSuccess: (p) => ask.reply(shown.toClient(p)) }),
       Effect.provideService(Text.TextMetrics, Text.metricsBuiltin),
@@ -129,7 +128,7 @@ const modelOf = (board: Board.Board<unknown>) => (e: Event): void => {
 }
 
 export const hydrate =
-  (diagram: Diagram.Any, props: Props, drag?: Drag.Override<any>) =>
+  (diagram: Diagram.Any, props: Props, drag?: Diagram.Override<any>) =>
   (container: Element, state: Renderer.State): void => {
     Effect.gen(function*() {
       const board = yield* boardOf(diagram, props, drag)

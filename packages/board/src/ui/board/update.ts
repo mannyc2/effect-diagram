@@ -3,10 +3,13 @@
  * (`Board.input`, `Board.resize`) in order, and a copy runs the page's `copy`. It reads only the Model, the props and
  * the message: what the session says arrives in `ChangedBoard`, and a press names the part it hit.
  */
+import * as Drag from "@effect-diagram/drag/Drag"
 import * as Camera from "@effect-diagram/scene/Camera"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import { Command, Component } from "effect/ui"
+import { toScreen } from "../../internal/board/space.ts"
 import { memo } from "../memo.ts"
 import { type BoardFeature, type Code, type CopyFn, DiagramBoardDef, type Session } from "./definition.ts"
 import { COPY_ARGS, type DiagramBoardMessage, KEY_ARGS, POINTER, RESIZE_ARGS } from "./messages.ts"
@@ -16,25 +19,36 @@ import { UNZOOMED, zoomSaid } from "./zoom.ts"
 /** The session's Commands, made once per session, since a Command's body reaches only what it closes over. */
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const commands = /*#__PURE__*/ new WeakMap<Session, ReturnType<typeof commandsFor>>()
-const commandsFor = (board: Session) => ({
-  SendPointer: Command.make(
-    "effect-diagram/board/SendPointer",
-    { args: POINTER },
-    ({ phase, x, y, pointer }) =>
-      board.viewAdapter.dispatch({ _tag: phase, at: { x, y }, pointer }).pipe(Effect.as(Component.noop))
-  ),
-  SendKey: Command.make(
-    "effect-diagram/board/SendKey",
-    { args: KEY_ARGS },
-    ({ key, shift }) => board.viewAdapter.dispatch({ _tag: "Key", key, shift }).pipe(Effect.as(Component.noop))
-  ),
-  ResizeBoard: Command.make(
-    "effect-diagram/board/ResizeBoard",
-    { args: RESIZE_ARGS },
-    ({ width, sizes }) =>
-      board.viewAdapter.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes).pipe(Effect.as(Component.noop))
-  )
-})
+const commandsFor = (board: Session) => {
+  let seq = 0
+  return {
+    // The point, in the drawing's box, sampled where the board's camera shows it, now.
+    SendPointer: Command.make(
+      "effect-diagram/board/SendPointer",
+      { args: POINTER },
+      ({ phase, x, y, pointer }) =>
+        Effect.gen(function*() {
+          const s = board.viewAdapter.state.value
+          const sample = Drag.sample(toScreen(s, { x, y }), ++seq, yield* Clock.currentTimeMillis)
+          yield* board.viewAdapter.dispatch({ _tag: phase, sample, pointer })
+          return Component.noop
+        })
+    ),
+    SendKey: Command.make(
+      "effect-diagram/board/SendKey",
+      { args: KEY_ARGS },
+      ({ key, shift }) => board.viewAdapter.dispatch({ _tag: "Key", key, shift }).pipe(Effect.as(Component.noop))
+    ),
+    ResizeBoard: Command.make(
+      "effect-diagram/board/ResizeBoard",
+      { args: RESIZE_ARGS },
+      ({ width, sizes }) =>
+        board.viewAdapter.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes).pipe(
+          Effect.as(Component.noop)
+        )
+    )
+  }
+}
 /**
  * The session's Commands, the same for every call with one session: what a Story resolves the board's input with.
  * @stability experimental

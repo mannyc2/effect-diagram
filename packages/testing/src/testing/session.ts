@@ -1,6 +1,8 @@
 /**
  * `TestSession`: the headless `Board` driven as a hand drives a view, with no Effect UI. Presses, drags, hovers,
- * keys and resizes go to `Board.input` and `Board.resize` in scene coordinates, and each settles before it returns:
+ * keys and resizes go to `Board.input` and `Board.resize`, given in scene coordinates: each pointer event is sampled
+ * where the board's view shows its point (`Board.toScreen`), stamped with the next `seq` and the TestClock's time, and
+ * each settles before it returns:
  * every input handled, the drag's renders landed, a transition waiting for its next frame. Time moves only by
  * `frame`, on the TestClock (`it.effect` provides it), so a test steps a change frame by frame. Every event and frame
  * is recorded (`Board.makeRecorded`). `TestBoard` (`effect-diagram/ui/testing`) is the same recorded board plus the
@@ -11,9 +13,10 @@
  */
 import * as Board from "@effect-diagram/board/Board"
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import * as Drag from "@effect-diagram/drag/DragV1"
+import * as Drag from "@effect-diagram/drag/Drag"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -61,12 +64,15 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   Effect.gen(function*() {
     const { board, settle, events, frames } = yield* Board.makeRecorded(diagram)(model, options)
     let last: Scene.Point = { x: 0, y: 0 }
-    const send = (input: Board.Input) =>
-      Effect.suspend(() => {
-        if (input._tag !== "Key") last = input.at
-        return Effect.andThen(board.input(input), settle)
+    let seq = 0
+    const send = (input: Board.Input) => Effect.andThen(board.input(input), settle)
+    const pointer = (tag: "Down" | "Move" | "Up" | "Cancel") => (at: Scene.Point) =>
+      Effect.gen(function*() {
+        last = at
+        const s = yield* SubscriptionRef.get(board.state)
+        const sample = Drag.sample(Board.toScreen(s, at), ++seq, yield* Clock.currentTimeMillis)
+        yield* send({ _tag: tag, sample, pointer: 1 })
       })
-    const pointer = (tag: "Down" | "Move" | "Up" | "Cancel") => (at: Scene.Point) => send({ _tag: tag, at, pointer: 1 })
     const drag: TestSession<M>["drag"] = (from, to, o) =>
       Effect.gen(function*() {
         const steps = Math.max(1, o?.steps ?? 8)

@@ -80,7 +80,9 @@ layer(Text.layerBuiltin)((it) => {
       for (const [by, name] of pulls) {
         const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
         const shown = yield* drag(recorded, top, { x: top.x + by.x, y: top.y + by.y })
-        expect(shown._tag === "Dragging" ? shown.frame.choice?.key : shown._tag).toBe(`pose:${name}`)
+        expect(shown._tag === "Dragging" ? Option.getOrUndefined(shown.preview.choice)?.key : shown._tag).toBe(
+          `pose:${name}`
+        )
         const { model: m, scene } = yield* landedOn(recorded)
         expect(shapeOf(m)).toEqual(bodyOf(name))
         expect(m.poses[YOURS]).toEqual({ face: model.face, body: bodyOf(name) })
@@ -98,24 +100,28 @@ layer(Text.layerBuiltin)((it) => {
 
   it.effect("blends its face toward a frown and a smile by its join: the state that makes is drawn and dropped on", () =>
     Effect.scoped(Effect.gen(function*() {
-      expect(Diagram.dragTargetV1(Character).blend).toBeDefined()
       const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
       const before = yield* SubscriptionRef.get(recorded.board.state)
+      // The character moves by a manner: its generated drags carry its join, which its face's `between` blends by.
+      expect(Diagram.generate(Character, model, before.scene, { collection: "layers", id: "face" }).join).toBeDefined()
       const grip = centre(boxOf(before.scene, Posing.parts.face))
       // Pulled down toward the smile's mouth: a blend of the face it had, the frown and the smile.
       const shown = yield* drag(recorded, grip, { x: grip.x, y: grip.y + 8 })
       expect(shown._tag).toBe("Dragging")
       if (shown._tag !== "Dragging") return
-      expect(String.startsWith(shown.frame.choice?.key ?? "", "between:")).toBe(true)
+      // The join keys the state it makes by the weights: `join:` and each face's share.
+      expect(String.startsWith(Option.getOrUndefined(shown.preview.choice)?.key ?? "", "join:")).toBe(true)
       const { model: m } = yield* landedOn(recorded)
-      // Every number of the face is one mix of the three faces by the same weights: the Schema's join. Only the
-      // smile opens its mouth and only the frown tilts its brows, so those two give the weights.
+      // Every number of the face is one mix of the faces by the same weights: the Schema's join. Only the smile opens
+      // its mouth and only the frown tilts its brows, so those two give the weights. The mouth moves only up and down
+      // between the faces, so each face puts the grip on one line straight down through it, and pulled down that line
+      // the pointer sits between the face it had and the smile: a blend along a line weighs the two states either side
+      // of the pointer (C2's `between`), so the frown weighs nothing, and the smile some but not all.
       const [had, frown, smile] = [model.face, faceOf("unsure"), faceOf("happy")]
       const toSmile = m.face.mouth.open / smile.mouth.open
       const toFrown = m.face.brows.tilt / frown.brows.tilt
       const weights = [1 - toSmile - toFrown, toFrown, toSmile]
-      for (const w of weights) expect(w).toBeGreaterThan(0.01)
-      expect(toSmile).toBeGreaterThan(toFrown)
+      expect([Math.abs(toFrown), toSmile > 0, toSmile < 1]).toEqual([0, true, true])
       const mixed = (f: (face: Face) => number) => weights[0]! * f(had) + toFrown * f(frown) + toSmile * f(smile)
       expect(m.face.lid).toBeCloseTo(mixed((f) => f.lid), 9)
       expect(m.face.brows.lift).toBeCloseTo(mixed((f) => f.brows.lift), 9)
@@ -123,8 +129,8 @@ layer(Text.layerBuiltin)((it) => {
       expect(m.face.mouth.width).toBeCloseTo(mixed((f) => f.mouth.width), 9)
       // What the drag showed is that face drawn, not the three faces' marks mixed; the drop saved it.
       const drawn = yield* Diagram.draw(Character, m)
-      expect(Option.isSome(mouthOf(shown.frame.scene))).toBe(true)
-      expect(mouthOf(shown.frame.scene)).toEqual(mouthOf(drawn.scene))
+      expect(Option.isSome(mouthOf(shown.preview.scene))).toBe(true)
+      expect(mouthOf(shown.preview.scene)).toEqual(mouthOf(drawn.scene))
       expect(m.poses[YOURS]).toEqual({ face: m.face, body: bodyOf("rest") })
     })))
 

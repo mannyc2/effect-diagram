@@ -13,7 +13,7 @@ import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { driver } from "../feel/engine.ts"
 import { asBuilt, correct, type Kernel, variants } from "../feel/kernel.ts"
-import { type Act, cases, draw, type Slider, Spec, target } from "../feel/slider.ts"
+import { type Act, cases, draw, type Far, farTarget, type Slider, Spec, target } from "../feel/slider.ts"
 
 describe("the feel laws on the correct slider engine", () => {
   for (const law of laws) {
@@ -125,6 +125,34 @@ describe("the admission cap shows in a blend (drag-semantics §10)", () => {
       const [result] = yield* feelWith(driver(asBuilt))(blendOnly, cases, { laws: ["flick"] })
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
+    }))
+})
+
+describe("a band is measured only across a handover the matches show (G3's kanban card: a far home)", () => {
+  // `a`'s stops under a far home, the start shown again past 36 screen px from every stop (`farTarget`): the start's
+  // `""` stands for its own stop and for the home. At zoom 1 the way from that stop to the next passes through the home
+  // unseen, the band there being the home's gap; at zoom 0.5 the stops are 50 screen px apart and the way never leaves
+  // them, the band being the stops' stickiness. Both are right in screen px.
+  it.effect("zoomInvariance holds on the correct engine, having checked something", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(driver(correct))(farTarget, cases, { laws: ["zoomInvariance"] })
+      expect(result?.message).toBeUndefined()
+      expect(result?.ok).toBe(true)
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+  it.effect("the start's `\"\"` naming one listed state, its handovers are measured; naming two, they are not", () =>
+    Effect.gen(function*() {
+      // `a`'s stops alone; then the same with the start listed twice, as a home that is never taken (no gap reaches it).
+      const aOnly = (far?: Far): Drag.Target<Slider, Act> => ({
+        ...target,
+        specAt: (state, _scene, part) => new Spec(part === "knob:a" ? "a" : undefined, state, far)
+      })
+      const run = (t: Drag.Target<Slider, Act>) => feelWith(driver(correct))(t, cases, { laws: ["zoomInvariance"] })
+      const [once] = yield* run(aOnly())
+      const [twice] = yield* run(aOnly({ gapIn: Infinity, gapOut: Infinity }))
+      expect(once).toMatchObject({ ok: true })
+      expect(twice).toMatchObject({ ok: true })
+      expect(twice?.checked).toBeLessThan(once?.checked ?? 0)
     }))
 })
 

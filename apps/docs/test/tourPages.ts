@@ -189,7 +189,7 @@ const split = (anchor: string): readonly [string, string] => {
 /**
  * A chapter's page with the places its drops land set on it, as the board island answers the character's ask before
  * the chapter is told (`Site.placeDrops`): the part's box where it lands, gripped where the body grips it, in the
- * state that drops it into the other (`Carry.placeDrop`), on the scene the page's drawing shows.
+ * state that drops it into the other (`Carry.dropPlace`), on the scene the page's drawing shows.
  */
 const placed = (p: TourPage, page: Reading, told: ReadonlyArray<Fact>) =>
   Effect.gen(function*() {
@@ -201,7 +201,7 @@ const placed = (p: TourPage, page: Reading, told: ReadonlyArray<Fact>) =>
       if (board === undefined || drawing === undefined) return yield* Effect.die(`${f.part}: no live board`)
       const [origin, held] = [box(block), box(f.part)]
       const at = { x: Geo.grip(held).x - origin.x, y: Geo.grip(held).y - origin.y }
-      const place = yield* Carry.placeDrop(board.target, board.model, sceneIn(drawing), { part, into, at })
+      const place = yield* Carry.dropPlace(board.target, board.model, sceneIn(drawing), { part, into, at })
       const lands = { ...held, x: held.x + place.x - at.x, y: held.y + place.y - at.y }
       parts = HashMap.set(parts, Geo.dropKey(f.part, f.into ?? ""), { box: lands })
     }

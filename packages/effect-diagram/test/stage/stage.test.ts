@@ -20,7 +20,7 @@ import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { sceneAt, stops } from "../drag/slider.ts"
+import { sceneAt, slider, stops } from "../drag/slider.ts"
 import { answered, cancel, down, key, move, rejects, rewriting, showing, stageOf, up, valuesOf } from "./kit.ts"
 
 /** The fibers a supervised region left alive, past the one asking. */
@@ -315,5 +315,60 @@ describe("Stage: tools", () => {
         outlives({ ...swallowing, input: (i) => Effect.catchDefect(swallowing.input(i), () => Effect.void) })
       )
       yield* rejects(outlives(rewriting(yield* stageOf({ tools: [brittle] }), (i) => (i._tag === "Down" ? [] : [i]))))
+    }))
+})
+
+describe("Stage: a target that throws on a drop", () => {
+  /** What the page's target throws: the very value the release's caller must see. */
+  const broken = new Error("the target broke")
+
+  /**
+   * The slider between its stops, its drawing of 150 throwing once `armed`. Armed after the drag has shown 150 (the
+   * drag drew it then), the throw is the stage's own drawing of the state the release lands. (An `apply` that throws
+   * is met first by the drag's own drop check, which ends the drag as landing nothing: the stage puts its drawing back.)
+   */
+  const drawingBreaks = (armed: { on: boolean }) =>
+    Stage.make({
+      state: { value: 50 },
+      target: slider({
+        spec: () => stops(),
+        render: (state) => {
+          if (armed.on && state.value === 150) throw broken
+          return Effect.succeed(sceneAt(state.value))
+        }
+      })
+    })
+
+  /**
+   * The knob pressed at 50, moved to 140 and shown at 150, the drawing then armed to break, and released there: the
+   * release's caller sees the target's defect, and the stage is as the drag found it, idle on the state 50 drawn as it
+   * is. Disarmed, the next drag lands 150. Each input is waited for 2 s at most.
+   */
+  const recovers = (stage: Stage.Stage<{ readonly value: number }>, armed: { on: boolean }) =>
+    Effect.gen(function*() {
+      yield* stage.input(down(50, 0))
+      yield* stage.input(move(140, 1))
+      yield* answered(stage, 1)
+      armed.on = true
+      const released = yield* Effect.exit(Effect.timeout(stage.input(up(140, 2)), "2 seconds"))
+      expect(Exit.isFailure(released) ? Cause.squash(released.cause) : undefined).toBe(broken)
+      expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Idle" })
+      expect(yield* SubscriptionRef.get(stage.scene)).toEqual(sceneAt(50))
+      expect(yield* valueOf(stage)).toBe(50)
+      armed.on = false
+      for (const i of [down(50, 3), move(140, 4), up(140, 5)]) yield* Effect.timeout(stage.input(i), "2 seconds")
+      expect(yield* valueOf(stage)).toBe(150)
+    })
+
+  it.live("a drawing that throws on the drop fails the release alone: the stage is idle, on the state it had", () =>
+    Effect.gen(function*() {
+      const armed = { on: false }
+      yield* recovers(yield* drawingBreaks(armed), armed)
+      // Mutant: the defect swallowed on its way to the caller.
+      const again = { on: false }
+      const swallowing = yield* drawingBreaks(again)
+      yield* rejects(
+        recovers({ ...swallowing, input: (i) => Effect.catchDefect(swallowing.input(i), () => Effect.void) }, again)
+      )
     }))
 })

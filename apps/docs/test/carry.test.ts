@@ -70,7 +70,7 @@ const kanbanBoard = Effect.gen(function*() {
   const before = yield* SubscriptionRef.get(recorded.board.state)
   // Where the card's grip goes, as the board island answers: the card's box there, set before the drop is told.
   const grip = Geo.grip(boxOf(before.scene, CARD))
-  const target = Diagram.dragTargetV1(p.diagram, { look: before.look, width: before.width })
+  const target = Diagram.dragTarget(p.diagram, { look: before.look, width: before.width })
   const place = yield* Carry.dropPlace(target, before.model, before.scene, { part: CARD, into: INTO, at: grip })
   const card = boxOf(before.scene, CARD)
   return { recorded, before, place, lands: { ...card, x: card.x + place.x - grip.x, y: card.y + place.y - grip.y } }
@@ -124,8 +124,8 @@ const carry = (recorded: Board.Recorded<unknown>, lands: Page.Box) =>
       yield* recorded.settle
       const { interaction: now } = yield* SubscriptionRef.get(board.state)
       if (now._tag !== "Dragging" || now.part !== CARD) continue
-      const box = boxOf(now.frame.scene, CARD)
-      carried.push({ x: box.x - now.frame.pointer.x, y: box.y - now.frame.pointer.y })
+      const box = boxOf(now.preview.scene, CARD)
+      carried.push({ x: box.x - now.preview.pointer.x, y: box.y - now.preview.pointer.y })
     }
     for (let i = 0; i < 30; i++) {
       yield* TestClock.adjust(1000 / 60)

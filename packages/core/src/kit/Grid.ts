@@ -100,7 +100,7 @@ export const fitTracks = (
   }
   for (const it of spanning) {
     const need = short(it)
-    if (need > 0) for (let c = it.col; c < it.col + it.span; c++) widths[c] = (widths[c] ?? 0) + need / it.span
+    if (need > 0) { for (let c = it.col; c < it.col + it.span; c++) widths[c] = (widths[c] ?? 0) + need / it.span }
   }
   return { widths, passes: PASSES + 1 }
 }
@@ -171,7 +171,9 @@ export const arrange = (
     const lefts = Array.map(Array.scan(colW, 0, (a, b) => a + b + gap), (l) => x0 + l)
     const xOf = (col: number) => (equal ? x0 + col * (one + gap) : lefts[col] ?? x0)
     const wOf = (col: number, span: number) =>
-      equal ? span * one + (span - 1) * gap : (lefts[col + span] ?? x0 + Number.sumAll(colW) + g.C * gap) - gap - xOf(col)
+      equal
+        ? span * one + (span - 1) * gap
+        : (lefts[col + span] ?? x0 + Number.sumAll(colW) + g.C * gap) - gap - xOf(col)
     const extra = !stretch || g.rowH.length === 0 ? 0 : Math.max(0, H - g.h) / g.rowH.length
     // Each row's top, from the running sum of the rows above it (one more, the foot, is never read).
     const tops = Array.map(Array.scan(g.rowH, 0, (a, b) => a + b + extra + down), (t) => y0 + t)

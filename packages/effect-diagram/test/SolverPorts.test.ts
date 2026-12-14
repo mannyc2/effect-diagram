@@ -22,16 +22,18 @@ describe("ports as anchors in a solver's placement", () => {
       const placed = yield* Solver.solve(request("FIXED_SIDE"))
       expect(placed.unhonored).toEqual([])
       const [a, b] = [placed.nodes["a"], placed.nodes["b"]]
-      const out = a?.ports?.["out"]
-      const into = b?.ports?.["in"]
-      expect(out?.x).toBeCloseTo((a?.box.x ?? 0) + (a?.box.width ?? 0), 6)
-      expect(into?.x).toBeCloseTo(b?.box.x ?? 0, 6)
-      // The line leaves where the port is and arrives where the other is.
-      const route = placed.edges["ab"]?.points ?? []
-      expect(route[0]).toEqual(out)
-      expect(route[route.length - 1]).toEqual(into)
+      expect(a?.ports?.["out"]?.x).toBeCloseTo((a?.box.x ?? 0) + (a?.box.width ?? 0), 6)
+      expect(b?.ports?.["in"]?.x).toBeCloseTo(b?.box.x ?? 0, 6)
       // A port no line uses sits on its side at its offset.
       expect(a?.ports?.["spare"]).toEqual({ x: (a?.box.x ?? 0) + 10, y: a?.box.y ?? 0 })
+    }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
+
+  it.effect("a line leaves where its port is and arrives where the other is", () =>
+    Effect.gen(function*() {
+      const placed = yield* Solver.solve(request("FIXED_SIDE"))
+      const route = placed.edges["ab"]?.points ?? []
+      expect(route[0]).toEqual(placed.nodes["a"]?.ports?.["out"])
+      expect(route[route.length - 1]).toEqual(placed.nodes["b"]?.ports?.["in"])
     }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
 
   it.effect("FREE ports are placed where the line meets the node, whatever side the engine chose", () =>

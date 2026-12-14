@@ -14,6 +14,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Request from "effect/Request"
@@ -135,7 +136,7 @@ type Point = { readonly x: number; readonly y: number }
 
 /** The point on a box's side at `offset` along it (its middle without one), held to the side. */
 const sidePoint = (box: Box, side: PortSide, offset: number | undefined): Point => {
-  const along = (length: number) => Math.min(length, Math.max(0, offset ?? length / 2))
+  const along = (length: number) => Number.clamp(offset ?? length / 2, { minimum: 0, maximum: length })
   switch (side) {
     case "top":
       return { x: box.x + along(box.width), y: box.y }
@@ -151,7 +152,7 @@ const sidePoint = (box: Box, side: PortSide, offset: number | undefined): Point 
 /** Whether a point lies on a box's side, within a hair. */
 const onSide = (box: Box, side: PortSide, p: Point): boolean => {
   const hair = 1e-6
-  const within = (v: number, lo: number, hi: number) => v >= lo - hair && v <= hi + hair
+  const within = (v: number, lo: number, hi: number) => Number.between(v, { minimum: lo - hair, maximum: hi + hair })
   switch (side) {
     case "top":
       return Math.abs(p.y - box.y) <= hair && within(p.x, box.x, box.x + box.width)
@@ -255,7 +256,7 @@ export const read = (request: Solver.LayoutRequest): Read => {
 }
 
 /** Value at `i` of a typed array, `NaN` past its end. */
-const at = (values: Float64Array | undefined, i: number): number => values?.[i] ?? Number.NaN
+const at = (values: Float64Array | undefined, i: number): number => values?.[i] ?? globalThis.Number.NaN
 
 /** A flat cubic Bezier's anchor points: its start, then each segment's end. */
 const anchors = (route: Float64Array | undefined): ReadonlyArray<{ readonly x: number; readonly y: number }> => {
@@ -297,7 +298,7 @@ export const placedOf = (
     edges[e.id] = {
       id: e.id,
       points: anchors(placed.routes[k]),
-      ...(Number.isFinite(lx) && Number.isFinite(ly) ? { labelAt: { x: lx, y: ly } } : {})
+      ...(globalThis.Number.isFinite(lx) && globalThis.Number.isFinite(ly) ? { labelAt: { x: lx, y: ly } } : {})
     }
   })
   const kept = placePorts(request, nodes, edges)

@@ -22,11 +22,15 @@ const program = Effect.gen(function*() {
   )
   for (const d of types) {
     const edits = DiagramLaws.nodeEdits(d, d.guide.example)
-    const moves = yield* Effect.forEach(edits, (edit) => DiagramLaws.displacement(d, d.guide.example, edit))
+    const moves = yield* Effect.forEach(edits, (edit) => DiagramLaws.displacement(d, d.guide.example, edit), {
+      concurrency: 1
+    })
     yield* Console.log(
-      `${String.padEnd(d.name, 14)} edits ${edits.length}  worst ${Number.ReducerMax.combineAll([0, ...moves]).toFixed(4)}`
+      `${String.padEnd(d.name, 14)} edits ${edits.length}  worst ${
+        Number.ReducerMax.combineAll([0, ...moves]).toFixed(4)
+      }`
     )
   }
 })
 
-Effect.runPromise(program.pipe(Effect.provide(Testing.fixedText())))
+void Effect.runPromise(program.pipe(Effect.provide(Testing.fixedText())))

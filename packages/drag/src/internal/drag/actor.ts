@@ -237,7 +237,9 @@ const launch = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, job: J
         Queue.offer(ch.mailbox, { _tag: "Landed", id, epoch, job, startedAt, exit }),
         Queue.offer(ch.bell, undefined)
       )
-    const render = Effect.asVoid(Effect.flatMap(Effect.exit(actor.target.render(state, from)), post))
+    // A render that throws when asked, before it is an effect, dies in its own fiber: refused, never the actor's end.
+    const drawn = Effect.suspend(() => actor.target.render(state, from))
+    const render = Effect.asVoid(Effect.flatMap(Effect.exit(drawn), post))
     const fiber = yield* FiberSet.run(ch.renders, render)
     actor.running = { id, job, startedAt, fiber }
   })
@@ -383,6 +385,10 @@ const landed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, msg: L
     const now = yield* Clock.currentTimeMillis
     if (actor.running?.id === msg.id) actor.running = undefined
     const interrupted = Exit.isFailure(msg.exit) && Cause.hasInterruptsOnly(msg.exit.cause)
+    // A page's defect is never swallowed: a render that died refuses its state (a failure is a refusal), and is logged.
+    if (Exit.isFailure(msg.exit) && Cause.hasDies(msg.exit.cause)) {
+      yield* Effect.logError("A drag's render died: its state is refused", msg.exit.cause)
+    }
     if (!interrupted) {
       const cost = now - msg.startedAt
       actor.ewma = actor.ewma === undefined ? cost : actor.ewma + EWMA_ALPHA * (cost - actor.ewma)

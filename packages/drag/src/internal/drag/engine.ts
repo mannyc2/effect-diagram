@@ -129,10 +129,12 @@ const session = <S, A>(ch: Channels<S, A>): Session<S, A> => {
   }))
   return {
     spec: Ref.get(ch.spec),
+    // The stream ends on the last preview, which an ended PubSub hands every take after the rest (`PubSub.end`); one
+    // handed twice in a row (published, then handed again as the last) is read once.
     previews: Stream.takeUntil(
       Stream.fromPubSub(ch.previews),
       (p) => Option.exists(Ref.getUnsafe(ch.final), (last) => last === p)
-    ),
+    ).pipe(Stream.changesWith((a, b) => a === b)),
     latest: Ref.get(ch.latest),
     move: (sample) => Effect.andThen(Queue.offer(ch.moves, sample), ring),
     rebase: (state, scene, options) =>

@@ -1,0 +1,457 @@
+/**
+ * The stage's runtime (`Stage.make`, contract C4). One fiber, the stage's actor, owns its memory: the state and its
+ * drawing, the camera, the tools and the drag in hand. It reads a mailbox in order: the inputs and the new states, each
+ * answered once handled, and the previews of the drag in hand, which a fiber of that drag's own forwards there. A drag
+ * lives in a scope of its own forked from the stage's, one at a time, and closing that scope ends it and its forwarder,
+ * so a preview read late never shows over what came after (the actor also checks the drag it names is still in hand).
+ * In each turn the interaction changes last, so a reader who sees it change sees the scene and state that go with it.
+ * A clip plays in the caller's fiber on the motion services the stage was made with.
+ */
+import * as Drag from "@effect-diagram/drag/Drag"
+import { FrameClock } from "@effect-diagram/motion/FrameClock"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Player from "@effect-diagram/motion/Player"
+import * as Preferences from "@effect-diagram/motion/Preferences"
+import * as Camera from "@effect-diagram/scene/Camera"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
+import * as Deferred from "effect/Deferred"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import * as Inspectable from "effect/Inspectable"
+import * as Option from "effect/Option"
+import * as Pipeable from "effect/Pipeable"
+import * as PubSub from "effect/PubSub"
+import * as Queue from "effect/Queue"
+import * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import { cameraAfter, type CameraInput, isZoomKey, toScene, toView } from "./camera.ts"
+import {
+  type CameraOptions,
+  type Input,
+  type Interaction,
+  type Options,
+  type Running,
+  type Stage,
+  TypeId
+} from "./stageTypes.ts"
+
+/** The drag in hand: its part, the pointer that holds it (none: the keys do), and the last sample it was given. */
+interface Held<S, A> {
+  readonly part: string
+  readonly pointer: number | undefined
+  readonly session: Drag.Session<S, A>
+  readonly scope: Scope.Closeable
+  /** In view px: where the keys move the drag from. */
+  last: Drag.PointerSample
+  shown: Drag.Preview<A>
+}
+
+type Message<S, A> =
+  | { readonly _tag: "Input"; readonly input: Input; readonly done: Deferred.Deferred<void> }
+  | { readonly _tag: "SetState"; readonly state: S; readonly done: Deferred.Deferred<void> }
+  | { readonly _tag: "Preview"; readonly held: Held<S, A>; readonly preview: Drag.Preview<A> }
+
+/** What a stage shows: its refs and its frames. */
+interface Shown<S, A> {
+  readonly state: SubscriptionRef.SubscriptionRef<S>
+  readonly scene: SubscriptionRef.SubscriptionRef<Scene.Scene>
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  readonly interaction: SubscriptionRef.SubscriptionRef<Interaction<A>>
+  readonly frames: PubSub.PubSub<Scene.Scene>
+}
+
+/** The actor's memory: no other fiber reads or writes its mutable fields. */
+interface Actor<S, A, R, E> {
+  readonly target: Drag.Target<S, A, R, E>
+  readonly cameraOptions: CameraOptions | undefined
+  readonly shown: Shown<S, A>
+  readonly scope: Scope.Scope
+  readonly mailbox: Queue.Queue<Message<S, A>>
+  state: S
+  /** The state's own drawing: what a press hits and a drag starts from. */
+  drawn: Scene.Scene
+  view: Camera.Camera
+  tools: ReadonlyArray<Running>
+  held: Held<S, A> | undefined
+}
+
+const IDLE: Interaction<never> = { _tag: "Idle" }
+
+/** A rebase's decision on `setState`: the drag goes on from the new state, its choices listed again at the pointer. */
+const REGENERATE: Drag.RebaseOptions<unknown> = { decide: () => ({ _tag: "Regenerate" }) }
+
+/** The arrows' directions, in view px. */
+const DIRS: Partial<Record<string, Scene.Point>> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 }
+}
+
+/** A scene on screen and on `frames`: each change once, the same scene shown twice in a row published once. */
+const show = <S, A>(shown: Shown<S, A>, scene: Scene.Scene): Effect.Effect<void> =>
+  Effect.flatMap(
+    SubscriptionRef.get(shown.scene),
+    (now) =>
+      now === scene
+        ? Effect.void
+        : Effect.andThen(SubscriptionRef.set(shown.scene, scene), PubSub.publish(shown.frames, scene))
+  )
+
+const interact = <S, A>(shown: Shown<S, A>, next: Interaction<A>): Effect.Effect<void> =>
+  SubscriptionRef.set(shown.interaction, next)
+
+/** `next` drawn from the state's drawing, made the stage's state and shown; false where its drawing fails (refused). */
+const draw = <S, A, R, E>(a: Actor<S, A, R, E>, next: S): Effect.Effect<boolean, never, R> =>
+  Effect.gen(function*() {
+    const scene = yield* Effect.option(a.target.render(next, a.drawn))
+    if (Option.isNone(scene)) return false
+    a.state = next
+    a.drawn = scene.value
+    yield* SubscriptionRef.set(a.shown.state, next)
+    yield* show(a.shown, scene.value)
+    return true
+  })
+
+/** The part whose mark is under a view point, on the state's drawing. */
+const partAt = <S, A, R, E>(a: Actor<S, A, R, E>, at: Scene.Point): string | undefined =>
+  Option.getOrUndefined(Option.flatMap(Scene.hit(a.drawn, toScene(a.view, at)), (m) => Option.fromUndefinedOr(m.part)))
+
+/** The middle of a part's main mark, in the scene's space: where the keys pick a part up. */
+const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
+  const m = Drag.mainMarks(scene).get(part)
+  if (m === undefined) return undefined
+  const b = Scene.bounds([m])
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+
+/** Starts a drag of `part`, pressed at `sample`, in a scope of its own; its previews are forwarded to the mailbox. */
+const press = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, sample: Drag.PointerSample, pointer?: number) =>
+  Effect.gen(function*() {
+    const scope = yield* Scope.fork(a.scope)
+    const session = yield* Drag.start(a.target, {
+      state: a.state,
+      scene: a.drawn,
+      part,
+      pointer: sample,
+      camera: a.view
+    }).pipe(Scope.provide(scope))
+    const first = yield* session.latest
+    const held: Held<S, A> = { part, pointer, session, scope, last: sample, shown: first }
+    a.held = held
+    yield* Stream.runForEach(session.previews, (preview) => Queue.offer(a.mailbox, { _tag: "Preview", held, preview }))
+      .pipe(Effect.forkIn(scope))
+    yield* show(a.shown, first.scene)
+    yield* interact(a.shown, { _tag: "Dragging", part, preview: first })
+  })
+
+/** A preview of the drag in hand, shown; one of a drag no longer in hand, or shown already, is passed over. */
+const previewed = <S, A, R, E>(a: Actor<S, A, R, E>, held: Held<S, A>, preview: Drag.Preview<A>) => {
+  if (a.held !== held || held.shown === preview) return Effect.void
+  held.shown = preview
+  return Effect.andThen(show(a.shown, preview.scene), interact(a.shown, { _tag: "Dragging", part: held.part, preview }))
+}
+
+/** Ends the drag in hand: a drop lands its action through `apply` and draws it; a cancel, or a refusal, puts back. */
+const end = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, how: "drop" | "cancel") =>
+  Effect.gen(function*() {
+    a.held = undefined
+    const choice = how === "drop" ? yield* h.session.drop : yield* Effect.as(h.session.cancel, Option.none<A>())
+    yield* Scope.close(h.scope, Exit.void)
+    const next = Option.flatMap(choice, (action) => a.target.apply(a.state, action))
+    const landed = Option.isSome(next) && (yield* draw(a, next.value))
+    if (!landed) yield* show(a.shown, a.drawn)
+    yield* interact(a.shown, IDLE)
+  })
+
+/** A sample given to the drag in hand. */
+const moved = <S, A>(h: Held<S, A>, sample: Drag.PointerSample): Effect.Effect<void> => {
+  h.last = sample
+  return h.session.move(sample)
+}
+
+/** The part under the pointer, as `Hover`, or `Idle` over nothing: set only when it changes. */
+const hover = <S, A, R, E>(a: Actor<S, A, R, E>, at: Scene.Point | undefined) =>
+  Effect.gen(function*() {
+    const part = at === undefined ? undefined : partAt(a, at)
+    const now = yield* SubscriptionRef.get(a.shown.interaction)
+    if ((now._tag === "Hover" ? now.part : undefined) === part && now._tag !== "Dragging") return
+    yield* interact(a.shown, part === undefined ? IDLE : { _tag: "Hover", part })
+  })
+
+/** Whether a part moves: its drag, pressed at its middle, reaches some action. */
+const movable = <S, A, R, E>(a: Actor<S, A, R, E>, part: string): boolean => {
+  const at = middle(a.drawn, part)
+  return at !== undefined && Drag.reach(a.target.specAt(a.state, a.drawn, part, at), a.target).length > 0
+}
+
+/** The parts the keys walk, in the scene's order: nodes and groups before edges, no decoration (as the board's). */
+const partsOf = (scene: Scene.Scene): ReadonlyArray<string> => {
+  const all = Array.filter([...Drag.mainMarks(scene)], ([, m]) => m.role !== "decoration")
+  return [
+    ...Array.map(Array.filter(all, ([, m]) => m.role !== "edge"), ([p]) => p),
+    ...Array.map(Array.filter(all, ([, m]) => m.role === "edge"), ([p]) => p)
+  ]
+}
+
+/**
+ * With nothing in hand, the keys walk the parts that move, as `Hover`: Tab, ArrowDown and ArrowRight to the next,
+ * Shift+Tab, ArrowUp and ArrowLeft to the one before, Home to the first, End to the last; no wrap at either end.
+ */
+const walk = <S, A, R, E>(a: Actor<S, A, R, E>, key: string, shift: boolean) =>
+  Effect.gen(function*() {
+    const parts = partsOf(a.drawn)
+    const now = yield* SubscriptionRef.get(a.shown.interaction)
+    const current = now._tag === "Hover" ? now.part : undefined
+    const from = Option.getOrElse(Array.findFirstIndex(parts, (p) => p === current), () => -1)
+    const back = key === "ArrowUp" || key === "ArrowLeft" || key === "End" || (key === "Tab" && shift)
+    const step = back ? -1 : 1
+    let i = from >= 0 && key !== "Home" && key !== "End" ? from + step : back ? parts.length - 1 : 0
+    for (let p = parts[i]; p !== undefined && !movable(a, p); p = parts[i]) i += step
+    const next = parts[i]
+    if (next !== undefined && next !== current) yield* interact(a.shown, { _tag: "Hover", part: next })
+  })
+
+/** Space or Enter with nothing in hand: the hovered part picked up at its middle, held by the keys. */
+const pickUp = <S, A, R, E>(a: Actor<S, A, R, E>) =>
+  Effect.gen(function*() {
+    const now = yield* SubscriptionRef.get(a.shown.interaction)
+    const at = now._tag === "Hover" ? middle(a.drawn, now.part) : undefined
+    if (now._tag !== "Hover" || at === undefined) return
+    const t = yield* Clock.currentTimeMillis
+    yield* press(a, now.part, Drag.sample(toView(a.view, at), 0, t))
+  })
+
+/** An arrow with a drag in hand: the drag's nearest target that way (`Session.towards`), one frame after its last. */
+const nudge = <S, A>(h: Held<S, A>, direction: Scene.Point, big: boolean): Effect.Effect<void> =>
+  Option.match(h.session.towards(h.last.at, direction, big), {
+    onNone: () => Effect.void,
+    onSome: (to) => moved(h, Drag.sample(to, h.last.seq + 1, h.last.t + 16))
+  })
+
+/** The camera after a camera input; with a drag in hand the camera holds still (the drag keeps its press's camera). */
+const zoom = <S, A, R, E>(a: Actor<S, A, R, E>, input: CameraInput): Effect.Effect<void> => {
+  if (a.held !== undefined) return Effect.void
+  const next = cameraAfter(a.view, input, { width: a.drawn.width, height: a.drawn.height }, a.cameraOptions)
+  if (next === a.view) return Effect.void
+  a.view = next
+  return SubscriptionRef.set(a.shown.camera, next)
+}
+
+const keyed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Extract<Input, { readonly _tag: "Key" }>) => {
+  const h = a.held
+  if (isZoomKey(input.key)) return zoom(a, { _tag: "Key", key: input.key })
+  if (input.key === "Escape") return h === undefined ? interact(a.shown, IDLE) : end(a, h, "cancel")
+  if (input.key === "Space" || input.key === "Enter") return h === undefined ? pickUp(a) : end(a, h, "drop")
+  const direction = DIRS[input.key]
+  // With a drag in hand the arrows move it; Tab, Home and End do nothing.
+  if (h !== undefined) return direction === undefined ? Effect.void : nudge(h, direction, input.shift === true)
+  return walk(a, input.key, input.shift === true)
+}
+
+const pointed = <S, A, R, E>(
+  a: Actor<S, A, R, E>,
+  input: Extract<Input, { readonly _tag: "Down" | "Move" | "Up" | "Cancel" }>
+) => {
+  const h = a.held
+  const own = h !== undefined && h.pointer === input.pointer
+  switch (input._tag) {
+    case "Down": {
+      const part = h === undefined ? partAt(a, input.sample.at) : undefined
+      return part === undefined ? Effect.void : press(a, part, input.sample, input.pointer)
+    }
+    case "Move":
+      return h === undefined ? hover(a, input.sample.at) : own ? moved(h, input.sample) : Effect.void
+    case "Up":
+      return own ? end(a, h, "drop") : Effect.void
+    case "Cancel":
+      return h === undefined ? hover(a, undefined) : own ? end(a, h, "cancel") : Effect.void
+  }
+}
+
+/** One input: every tool stepped with it, in the order given, then the stage's own handling. */
+const handle = <S, A, R, E>(a: Actor<S, A, R, E>, input: Input): Effect.Effect<void, never, R> => {
+  a.tools = Array.map(a.tools, (t) => t.step(input))
+  switch (input._tag) {
+    case "Key":
+      return keyed(a, input)
+    case "Wheel":
+    case "Pinch":
+      return zoom(a, input)
+    default:
+      return pointed(a, input)
+  }
+}
+
+/** A new state, drawn and shown; a drag in hand is rebased onto it, regenerating, and ends where the rebase aborts. */
+const setState = <S, A, R, E>(a: Actor<S, A, R, E>, next: S): Effect.Effect<boolean, never, R> =>
+  Effect.gen(function*() {
+    const h = a.held
+    if (h === undefined) return yield* draw(a, next)
+    const scene = yield* Effect.option(a.target.render(next, a.drawn))
+    if (Option.isNone(scene)) return false
+    a.state = next
+    a.drawn = scene.value
+    yield* SubscriptionRef.set(a.shown.state, next)
+    // The drag's next preview shows the new state; an abort (its part gone from the new drawing) ends it here.
+    const rebased = yield* h.session.rebase(next, scene.value, REGENERATE)
+    if (rebased.decision._tag !== "Abort") return true
+    a.held = undefined
+    yield* Scope.close(h.scope, Exit.void)
+    yield* show(a.shown, scene.value)
+    yield* interact(a.shown, IDLE)
+    return true
+  })
+
+/** Work done for a caller, answered once done: a defect reaches the caller, an interrupt answers as done. */
+const reply = <X, R>(work: Effect.Effect<X, never, R>, done: Deferred.Deferred<void>) =>
+  Effect.onExit(
+    work,
+    (exit) =>
+      Deferred.done(done, Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) ? Exit.void : Exit.asVoid(exit))
+  )
+
+const turn = <S, A, R, E>(a: Actor<S, A, R, E>, message: Message<S, A>): Effect.Effect<unknown, never, R> => {
+  switch (message._tag) {
+    case "Preview":
+      return previewed(a, message.held, message.preview)
+    case "Input":
+      return reply(handle(a, message.input), message.done)
+    case "SetState":
+      return reply(setState(a, message.state), message.done)
+  }
+}
+
+/** The actor: each message in turn; a defect in one ends that one, not the actor. */
+const run = <S, A, R, E>(a: Actor<S, A, R, E>): Effect.Effect<never, never, R> =>
+  Effect.forever(Effect.flatMap(Queue.take(a.mailbox), (message) => Effect.exit(turn(a, message))))
+
+/** The mailbox closed with the stage: what waits in it is answered as done, then it is shut. Synchronous, so no offer slips between. */
+const close = <S, A>(mailbox: Queue.Queue<Message<S, A>>): Effect.Effect<void> =>
+  Effect.sync(() => {
+    for (let m = Queue.takeUnsafe(mailbox); m !== undefined; m = Queue.takeUnsafe(mailbox)) {
+      if (Exit.isSuccess(m) && m.value._tag !== "Preview") Deferred.doneUnsafe(m.value.done, Exit.void)
+    }
+    Queue.shutdownUnsafe(mailbox)
+  })
+
+/** A message for the actor, answered once handled; nothing to wait for once the stage is closed. */
+const ask = <S, A>(mailbox: Queue.Queue<Message<S, A>>, make: (done: Deferred.Deferred<void>) => Message<S, A>) =>
+  Effect.gen(function*() {
+    const done = yield* Deferred.make<void>()
+    if (!(yield* Queue.offer(mailbox, make(done)))) return
+    yield* Deferred.await(done)
+  })
+
+/** The motion services the stage was made with, given to a clip it plays: the frame clock, presets and preferences. */
+const motionOf = /*#__PURE__*/ Effect.gen(function*() {
+  const clock = yield* FrameClock
+  const presets = yield* Motion.Presets
+  const preferences = yield* Effect.serviceOption(Preferences.Preferences)
+  return <X>(effect: Effect.Effect<X>): Effect.Effect<X> => {
+    const pinned = effect.pipe(Effect.provideService(FrameClock, clock), Effect.provideService(Motion.Presets, presets))
+    return Option.match(preferences, {
+      onNone: () => pinned,
+      onSome: (p) => Effect.provideService(pinned, Preferences.Preferences, p)
+    })
+  }
+})
+
+/**
+ * A clip played on the stage's frames, in a player of its own, until it settles. The player's frames are shown as they
+ * come; once it settles, its last frame (the player keeps it) is shown if it was not already. A pause is the barrier
+ * that lets the settling update publish its frame first.
+ */
+const play = <S, A>(shown: Shown<S, A>, clip: Motion.Clip | Motion.Timeline): Effect.Effect<void> =>
+  Effect.scoped(Effect.gen(function*() {
+    const player = yield* Player.make(clip)
+    let last: Scene.Scene | undefined
+    const forwarding = yield* Stream.runForEach(player.frames, (scene) => {
+      last = scene
+      return show(shown, scene)
+    }).pipe(Effect.forkScoped)
+    yield* player.awaitSettled
+    yield* player.pause
+    yield* Fiber.interrupt(forwarding)
+    const final = yield* Stream.runHead(player.frames)
+    if (Option.isSome(final) && final.value !== last) yield* show(shown, final.value)
+  }))
+
+const json = <S, A>(stage: Stage<S, A>) => ({
+  _id: "Stage",
+  state: SubscriptionRef.getUnsafe(stage.state),
+  camera: SubscriptionRef.getUnsafe(stage.camera),
+  interaction: SubscriptionRef.getUnsafe(stage.interaction)._tag
+})
+
+class StageImpl<S, A> extends Pipeable.Class implements Stage<S, A> {
+  readonly [TypeId]: TypeId = TypeId
+  readonly state: SubscriptionRef.SubscriptionRef<S>
+  readonly scene: SubscriptionRef.SubscriptionRef<Scene.Scene>
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  readonly interaction: SubscriptionRef.SubscriptionRef<Interaction<A>>
+  readonly frames: Stream.Stream<Scene.Scene>
+  readonly input: (event: Input) => Effect.Effect<void>
+  readonly setState: (next: S) => Effect.Effect<void>
+  readonly play: (clip: Motion.Clip | Motion.Timeline) => Effect.Effect<void>
+  constructor(
+    shown: Shown<S, A>,
+    mailbox: Queue.Queue<Message<S, A>>,
+    motion: <X>(effect: Effect.Effect<X>) => Effect.Effect<X>
+  ) {
+    super()
+    this.state = shown.state
+    this.scene = shown.scene
+    this.camera = shown.camera
+    this.interaction = shown.interaction
+    this.frames = Stream.fromPubSub(shown.frames)
+    this.input = (input) => ask(mailbox, (done) => ({ _tag: "Input", input, done }))
+    this.setState = (state) => ask(mailbox, (done) => ({ _tag: "SetState", state, done }))
+    this.play = (clip) => motion(play(shown, clip))
+  }
+  toJSON(): unknown {
+    return json(this)
+  }
+  override toString(): string {
+    return Inspectable.toStringUnknown(json(this))
+  }
+  [Inspectable.NodeInspectSymbol](): unknown {
+    return json(this)
+  }
+}
+
+/** A stage for `options.state`, drawn from `options.scene` (an empty 0 × 0 scene unless given); its actor runs in the scope. */
+export const make = <S, A, R, E>(options: Options<S, A, R, E>): Effect.Effect<Stage<S, A>, E, Scope.Scope | R> =>
+  Effect.gen(function*() {
+    const scope = yield* Effect.scope
+    const first = yield* options.target.render(options.state, options.scene ?? Scene.empty(0, 0))
+    const shown: Shown<S, A> = {
+      state: yield* SubscriptionRef.make(options.state),
+      scene: yield* SubscriptionRef.make(first),
+      camera: yield* SubscriptionRef.make(Camera.identity),
+      interaction: yield* SubscriptionRef.make<Interaction<A>>(IDLE),
+      frames: yield* PubSub.unbounded<Scene.Scene>()
+    }
+    const mailbox = yield* Queue.unbounded<Message<S, A>>()
+    const actor: Actor<S, A, R, E> = {
+      target: options.target,
+      cameraOptions: options.camera,
+      shown,
+      scope,
+      mailbox,
+      state: options.state,
+      drawn: first,
+      view: Camera.identity,
+      tools: Array.map(options.tools ?? [], (t) => t.start()),
+      held: undefined
+    }
+    // Added before the actor is forked, so it runs after the actor is stopped.
+    yield* Scope.addFinalizer(scope, Effect.andThen(close(mailbox), PubSub.shutdown(shown.frames)))
+    yield* Effect.forkIn(run(actor), scope)
+    return new StageImpl(shown, mailbox, yield* motionOf)
+  })

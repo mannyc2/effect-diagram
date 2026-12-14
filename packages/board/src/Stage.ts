@@ -5,119 +5,52 @@
  * show the drag's previews; a release lands the drop's action through `Target.apply`; a cancel or Escape puts the state
  * back. The board shares its input, its camera options, its tools and its interaction (`Board.Input` is `Input`).
  *
- * Today this module holds the contract's types only, so the board and the stage can be built against them at once;
- * `make` and `isStage` join in M2 (specs/FINISH.md).
+ * One fiber owns a stage and reads its mailbox in order: `input` and `setState` complete once handled. A press on a
+ * part (the mark under the pointer, on the state's own drawing) holds it and starts its drag (`Drag.start`), one at a
+ * time, in a scope forked from the stage's; its previews show on `frames`, `scene` and `interaction` (`Dragging`). The
+ * release lands the drop's action through `Target.apply` and draws it; `Cancel`, or Escape, puts the state's drawing
+ * back exactly; a second pointer's events never touch the first one's drag. With nothing in hand, the pointer's moves
+ * set `Hover` and `Idle`. `setState` with a drag in hand rebases the drag onto the new state, regenerating.
+ *
+ * The keys: with a drag in hand, the arrows move it to its nearest target that way (`Session.towards`, Shift for a
+ * bigger step), Space or Enter drops it and Escape cancels it. With nothing in hand, Tab, Shift+Tab, the arrows, Home
+ * and End walk the parts that move (as `Hover`, which then names the keys' part), Space or Enter picks the hovered
+ * part up at its middle, and Escape lets it go (`Idle`). `+`/`=`, `-` and `0` step the zoom.
+ *
+ * The camera: the stage is given no viewport, so its camera is read as the drag reads `StartOptions.camera`. Its
+ * `(x, y)` is the scene point at the view's `(0, 0)` and its zoom is view px per scene px: a view point `p` shows the
+ * scene point `(x, y) + p / zoom` (`Camera.unproject` over a 0 × 0 viewport), and a press passes the camera to
+ * `Drag.start` as it is. A wheel zooms by `2 ^ (-deltaY / 500)` about its point (`wheelBehavior` "zoom", the default;
+ * also a wheel with `ctrl`, a trackpad's pinch, under "pan"), pans by its deltas ("pan"), or does nothing ("none"); a
+ * pinch zooms by its `scale` about its point; `+`/`=` and `-` step through `zoomSteps` (`[0.25, 0.5, 0.75, 1, 1.5, 2,
+ * 3, 4]` unless given) and `0` goes back to zoom 1, about the middle of the scene's room as the view shows it at zoom
+ * 1. Every zoom keeps the scene point under its anchor and stays within `minZoom` and `maxZoom` (the steps' ends, and
+ * 1, unless given). A drag keeps the camera of its press, so the camera holds still while a drag is in hand.
+ *
+ * The page's tools run beside the stage: each is started once and stepped with every input, in order, before the
+ * stage handles it. A clip (`play`) plays in a player of its own on the frame clock, presets and motion preferences
+ * the stage was made in.
  *
  * @since 1.0.0
  */
-import type * as Drag from "@effect-diagram/drag/Drag"
-import type * as Motion from "@effect-diagram/motion/Motion"
-import type * as Camera from "@effect-diagram/scene/Camera"
-import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Effect from "effect/Effect"
-import type * as Inspectable from "effect/Inspectable"
-import type * as Pipeable from "effect/Pipeable"
-import type * as Stream from "effect/Stream"
-import type * as SubscriptionRef from "effect/SubscriptionRef"
+import * as Predicate from "effect/Predicate"
+import type * as Scope from "effect/Scope"
+import * as Internal from "./internal/stage/stage.ts"
+import { type Options, type Stage, TypeId } from "./internal/stage/stageTypes.ts"
 
-export const TypeId = "~effect-diagram/board/Stage" as const
-export type TypeId = typeof TypeId
+export { TypeId } from "./internal/stage/stageTypes.ts"
+export type { CameraOptions, Input, Interaction, Options, Running, Stage, Tool } from "./internal/stage/stageTypes.ts"
 
-/**
- * A pointer, key, wheel or pinch event. The pointer events carry a `Drag.PointerSample`: the drag reads `t` and `seq`,
- * so the host stamps them where the event happens, in the view's px.
- */
-export type Input =
-  | {
-    readonly _tag: "Down" | "Move" | "Up" | "Cancel"
-    readonly sample: Drag.PointerSample
-    /** The pointer's id: a second finger's events never move the first one's drag. */
-    readonly pointer: number
-  }
-  | {
-    readonly _tag: "Key"
-    readonly key:
-      | "Space"
-      | "Enter"
-      | "Escape"
-      | "ArrowUp"
-      | "ArrowDown"
-      | "ArrowLeft"
-      | "ArrowRight"
-      | "Tab"
-      | "Home"
-      | "End"
-      | "+"
-      | "="
-      | "-"
-      | "0"
-    readonly shift?: boolean | undefined
-  }
-  | {
-    readonly _tag: "Wheel"
-    readonly at: Scene.Point
-    readonly deltaX: number
-    readonly deltaY: number
-    readonly ctrl?: boolean | undefined
-  }
-  | { readonly _tag: "Pinch"; readonly at: Scene.Point; readonly scale: number }
-
-/** How the camera moves: the zooms the keys step through, its bounds, and what a wheel does. */
-export interface CameraOptions {
-  readonly zoomSteps?: ReadonlyArray<number> | undefined
-  readonly minZoom?: number | undefined
-  readonly maxZoom?: number | undefined
-  readonly wheelBehavior?: "zoom" | "pan" | "none" | undefined
-}
-
-/** A tool's chart once started, its context hidden: the active path, and the chart after one more input. */
-export interface Running {
-  readonly id: string
-  readonly path: ReadonlyArray<string>
-  readonly step: (input: Input) => Running
-}
+/** Whether a value is a stage: it carries the stage's brand. Total: any value may be asked. */
+export const isStage = (u: unknown): u is Stage<unknown, unknown> =>
+  Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 /**
- * A page's tool, a hierarchical statechart (`ToolState.tool(root, context)` makes one). Erased to `Tool`: `on` reads
- * its context, so a `ToolState<Ctx>` is no `ToolState<unknown>`, and a page's typed tools would not compile.
+ * A stage for `options.state`, drawn from `options.scene` (`Scene.empty(0, 0)` unless given), living as long as the
+ * scope. Its error is the target's, from the first render; its `R` the target's and a scope, tracked exactly. The drag
+ * solver (`Drag.VarySolver`) and the motion preferences are read optionally, from where the stage is made.
  */
-export interface Tool {
-  readonly id: string
-  readonly start: () => Running
-}
-
-/** What the stage's pointer is doing; the board's `Interaction` is this over a diagram's `Choice`. */
-export type Interaction<A> =
-  | { readonly _tag: "Idle" }
-  | { readonly _tag: "Hover"; readonly part: string }
-  | { readonly _tag: "Dragging"; readonly part: string; readonly preview: Drag.Preview<A> }
-
-/** A live stage; it lives as long as the scope it was made in. */
-export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
-  readonly [TypeId]: TypeId
-  /** The state, as the last drop or `setState` left it. */
-  readonly state: SubscriptionRef.SubscriptionRef<S>
-  /** The scene on screen. */
-  readonly scene: SubscriptionRef.SubscriptionRef<Scene.Scene>
-  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
-  /** What the pointer is doing: a view draws a drag's preview from it. */
-  readonly interaction: SubscriptionRef.SubscriptionRef<Interaction<A>>
-  /** Every scene shown from when it is read: the drag's previews, the drawn states, a clip's frames. */
-  readonly frames: Stream.Stream<Scene.Scene>
-  /** An input, handled after those before it; it completes once handled. */
-  readonly input: (event: Input) => Effect.Effect<void>
-  /** A new state, drawn and shown; a drag in hand is rebased onto it (`Session.rebase`, regenerating). */
-  readonly setState: (next: S) => Effect.Effect<void>
-  /** A clip or a timeline played on the stage's frames; it completes once settled. */
-  readonly play: (clip: Motion.Clip | Motion.Timeline) => Effect.Effect<void>
-}
-
-/** What `make` takes: the first state, the target that draws and drags it, and where given its room, camera and tools. */
-export interface Options<S, A, R, E> {
-  readonly state: S
-  readonly target: Drag.Target<S, A, R, E>
-  /** The scene the first state is drawn from (its room). Absent, `Scene.empty(0, 0)`. */
-  readonly scene?: Scene.Scene | undefined
-  readonly camera?: CameraOptions | undefined
-  readonly tools?: ReadonlyArray<Tool> | undefined
-}
+export const make: <S, A = S, R = never, E = never>(
+  options: Options<S, A, R, E>
+) => Effect.Effect<Stage<S, A>, E, Scope.Scope | R> = Internal.make

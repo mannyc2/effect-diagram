@@ -1,0 +1,106 @@
+/**
+ * The stage's camera (`Stage.camera`, `CameraOptions`). The stage is given no viewport, so its camera is read the way
+ * a drag reads `StartOptions.camera`: its `(x, y)` is the scene point at the view's `(0, 0)`, and a view point `p`
+ * shows the scene point `(x, y) + p / zoom` (`Camera.unproject` over a 0 × 0 viewport). A wheel zooms about its point
+ * (`wheelBehavior` "zoom", the default; also any wheel with `ctrl`, a trackpad's pinch, unless the wheel does nothing),
+ * pans by its deltas ("pan"), or does nothing ("none"); a pinch zooms by its `scale` about its point; `+` and `=` step
+ * up through `zoomSteps`, `-` down, and `0` goes back to zoom 1, about the middle of the scene's room as the view
+ * shows it at zoom 1. Every zoom is anchored (the scene point under the anchor stays under it) and kept within
+ * `minZoom` and `maxZoom`, which default to the steps' ends.
+ */
+import * as Camera from "@effect-diagram/scene/Camera"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import type { CameraOptions, Input } from "./stageTypes.ts"
+
+/** The zoom steps the keys walk when the page gives none. */
+export const ZOOM_STEPS: ReadonlyArray<number> = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4]
+
+/** The viewport the stage's camera is read in: none, so its `(x, y)` is the scene point at the view's `(0, 0)`. */
+const AT_ORIGIN: Scene.Size = { width: 0, height: 0 }
+
+/** The scene point a view point shows. */
+export const toScene = (camera: Camera.Camera, at: Scene.Point): Scene.Point =>
+  Option.getOrElse(Camera.unproject(camera, AT_ORIGIN, at), () => at)
+
+/** The view point a scene point shows at. */
+export const toView = (camera: Camera.Camera, at: Scene.Point): Scene.Point => Camera.project(camera, AT_ORIGIN, at)
+
+/** The zoom steps in order, and the bounds every zoom is kept within. */
+export interface Bounds {
+  readonly steps: ReadonlyArray<number>
+  readonly min: number
+  readonly max: number
+}
+
+const isZoom = (z: number): boolean => z > 0 && globalThis.Number.isFinite(z)
+
+/** The steps (each a zoom above 0), and the bounds: `minZoom` and `maxZoom` where given, else the steps' ends and 1. */
+export const boundsOf = (options: CameraOptions | undefined): Bounds => {
+  const steps = Array.sort(Array.filter(options?.zoomSteps ?? ZOOM_STEPS, isZoom), Number.Order)
+  const least = options?.minZoom !== undefined && isZoom(options.minZoom) ? options.minZoom : Math.min(...steps, 1)
+  const most = options?.maxZoom !== undefined && isZoom(options.maxZoom) ? options.maxZoom : Math.max(...steps, 1)
+  return { steps, min: Math.min(least, most), max: Math.max(least, most) }
+}
+
+/** `camera` zoomed by `factor` about `anchor` (view px), the zoom kept in bounds: the same camera where none changes. */
+export const zoomed = (camera: Camera.Camera, factor: number, anchor: Scene.Point, bounds: Bounds): Camera.Camera => {
+  if (!isZoom(factor)) return camera
+  const zoom = Number.clamp(camera.zoom * factor, { minimum: bounds.min, maximum: bounds.max })
+  return zoom === camera.zoom ? camera : Camera.zoomAt(camera, zoom / camera.zoom, anchor, AT_ORIGIN)
+}
+
+/** The next zoom step above `zoom` (or below), kept in bounds; `zoom` itself past the last step. */
+export const stepFrom = (zoom: number, up: boolean, bounds: Bounds): number => {
+  const next = up
+    ? Array.findFirst(bounds.steps, (z) => z > zoom + 1e-9)
+    : Array.findLast(bounds.steps, (z) => z < zoom - 1e-9)
+  return Number.clamp(Option.getOrElse(next, () => zoom), { minimum: bounds.min, maximum: bounds.max })
+}
+
+/** The keys that move the camera. */
+export type ZoomKey = "+" | "=" | "-" | "0"
+
+/** Whether a key moves the camera. */
+export const isZoomKey = (key: string): key is ZoomKey => key === "+" || key === "=" || key === "-" || key === "0"
+
+/** An input that moves the camera: a wheel, a pinch or a zoom key. */
+export type CameraInput =
+  | Extract<Input, { readonly _tag: "Wheel" | "Pinch" }>
+  | { readonly _tag: "Key"; readonly key: ZoomKey }
+
+/** The camera moved by a wheel's deltas, in view px. */
+const panned = (camera: Camera.Camera, dx: number, dy: number): Camera.Camera => {
+  const [from, to] = [toScene(camera, { x: 0, y: 0 }), toScene(camera, { x: dx, y: dy })]
+  return Camera.panBy(camera, { x: to.x - from.x, y: to.y - from.y })
+}
+
+/**
+ * The camera after a camera input, over a scene `room` px in size: the same camera where the input moves nothing. A
+ * wheel's zoom is `2 ^ (-deltaY / 500)`: 500 px of wheel up doubles it.
+ */
+export const cameraAfter = (
+  camera: Camera.Camera,
+  input: CameraInput,
+  room: Scene.Size,
+  options: CameraOptions | undefined
+): Camera.Camera => {
+  const bounds = boundsOf(options)
+  switch (input._tag) {
+    case "Wheel": {
+      const behavior = options?.wheelBehavior ?? "zoom"
+      if (behavior === "none") return camera
+      return behavior === "pan" && input.ctrl !== true
+        ? panned(camera, input.deltaX, input.deltaY)
+        : zoomed(camera, Math.pow(2, -input.deltaY / 500), input.at, bounds)
+    }
+    case "Pinch":
+      return zoomed(camera, input.scale, input.at, bounds)
+    case "Key": {
+      const zoom = input.key === "0" ? 1 : stepFrom(camera.zoom, input.key !== "-", bounds)
+      return zoomed(camera, zoom / camera.zoom, { x: room.width / 2, y: room.height / 2 }, bounds)
+    }
+  }
+}

@@ -38,6 +38,12 @@ dist/internal/board/play.d.ts
 dist/internal/board/play.js
 dist/internal/board/rebase.d.ts
 dist/internal/board/rebase.js
+dist/internal/stage/camera.d.ts
+dist/internal/stage/camera.js
+dist/internal/stage/stage.d.ts
+dist/internal/stage/stage.js
+dist/internal/stage/stageTypes.d.ts
+dist/internal/stage/stageTypes.js
 dist/ui/BoardView.d.ts
 dist/ui/BoardView.js
 dist/ui/board/component.d.ts

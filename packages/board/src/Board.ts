@@ -62,7 +62,10 @@ export type {
   ViewAdapter
 } from "./internal/board/boardTypes.ts"
 export type { CastOptions } from "./internal/board/cast.ts"
+export type { Hlc } from "./internal/board/hlc.ts"
 export type { Landed } from "./internal/board/host.ts"
+export type { Entry } from "./internal/board/persistence.ts"
+export { layerMemory as layerPersistenceMemory, Persistence } from "./internal/board/persistence.ts"
 
 /** A board for a model; it lives as long as the scope. */
 export const make =

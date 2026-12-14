@@ -10,6 +10,8 @@ dist/internal/board/boardTypes.d.ts
 dist/internal/board/boardTypes.js
 dist/internal/board/cast.d.ts
 dist/internal/board/cast.js
+dist/internal/board/hlc.d.ts
+dist/internal/board/hlc.js
 dist/internal/board/host.d.ts
 dist/internal/board/host.js
 dist/internal/board/input.d.ts
@@ -20,6 +22,8 @@ dist/internal/board/live.d.ts
 dist/internal/board/live.js
 dist/internal/board/move.d.ts
 dist/internal/board/move.js
+dist/internal/board/persistence.d.ts
+dist/internal/board/persistence.js
 dist/internal/board/play.d.ts
 dist/internal/board/play.js
 dist/internal/board/rebase.d.ts

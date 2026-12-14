@@ -16,7 +16,7 @@ export interface Listed<S, A> {
   readonly action: A
   readonly state: S
   readonly scene: Scene.Scene
-  /** Where the grip falls on the held part in this render, in the scene's space: where the pointer finds the state. */
+  /** Where the grab sits on the held part in this render, in the scene's space: where the pointer finds the state. */
   readonly anchor: Option.Option<Point>
   /** The held part's key in this state. */
   readonly held: string
@@ -31,7 +31,8 @@ export interface Pressed<S, A, R, E> {
   readonly scene: Scene.Scene
   readonly caseIndex: number
   readonly part: string
-  readonly grip: Grip
+  /** Where the press grabbed the part, by the engine's rule: a line by its nearer end, where the target has ends. */
+  readonly grab: Drag.Grab
   /** The press, in the scene's space. */
   readonly press: Point
   readonly spec: Drag.Spec<S, A>
@@ -67,8 +68,8 @@ export const drawn = <S, A, R, E>(
   )
 
 /**
- * A part pressed at a grip, when its spec reaches anything: the states listed, each applied and drawn by the law.
- * None for a part a press does not drag.
+ * A part pressed at a grip (a point of its main mark's box), when its spec reaches anything: the states listed, each
+ * applied and drawn by the law. None for a part a press does not drag.
  */
 export const press = <S, A, R, E>(
   base: {
@@ -85,6 +86,7 @@ export const press = <S, A, R, E>(
 ): Effect.Effect<Option.Option<Pressed<S, A, R, E>>, never, R> =>
   Effect.gen(function*() {
     const at = atGrip(boxOf(base.scene, mark), grip)
+    const grab = base.driver.grabOf(base.scene, part, at, base.target.hasEnds?.(part) ?? false)
     const spec = base.target.specAt(base.state, base.scene, part, at)
     const actions = base.driver.reach(spec, base.target)
     if (actions.length === 0) return Option.none()
@@ -94,16 +96,16 @@ export const press = <S, A, R, E>(
       if (Option.isNone(next)) continue
       const scene = yield* drawn(base.target, next.value, base.scene)
       if (Option.isNone(scene)) continue
-      const held = heldKey(base.target, part, grip, Option.some(action))
+      const held = heldKey(base.target, part, grab, Option.some(action))
       listed.push({
         action,
         state: next.value,
         scene: scene.value,
-        anchor: gripIn(base.driver, scene.value, held, grip),
+        anchor: gripIn(base.driver, scene.value, held, grab),
         held
       })
     }
-    return Option.some({ ...base, part, grip, press: at, spec, listed, edits: [] })
+    return Option.some({ ...base, part, grab, press: at, spec, listed, edits: [] })
   })
 
 /** The anchors of the listed states, in the scene's space. */

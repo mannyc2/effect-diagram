@@ -3,7 +3,7 @@
  * (`Testing.laws`: the line form's round trip, drawing that never fails, a fit at every width, patches undone, the
  * look's contrast, honest layout, a still redraw, groups that compose, paint that moves nothing, the camera and the
  * reduced form), over its guide example and the random states its Schema draws. Parcel's own drags keep the feel
- * laws (`Testing.dragFeel`: a drag reaches its states, holds still, moves a little for a little, follows the pointer,
+ * laws (`Testing.dragFeelV1`: a drag reaches its states, holds still, moves a little for a little, follows the pointer,
  * blends, lands where it showed, and lets go) on states it starts from: placed, posed, turned, with mittens and without.
  */
 import { describe, expect, it } from "@effect/vitest"
@@ -59,7 +59,7 @@ const STARTS: ReadonlyArray<State> = [
 describe("the feel laws", () => {
   it.effect("hold for Parcel's own drags", () =>
     Effect.gen(function*() {
-      const results = yield* Testing.dragFeel(Moving, { models: STARTS })
+      const results = yield* Testing.dragFeelV1(Moving, { models: STARTS })
       expect(Array.map(results, (result) => result.law)).toEqual([
         "reach",
         "still",

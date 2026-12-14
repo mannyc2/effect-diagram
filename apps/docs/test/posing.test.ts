@@ -3,7 +3,7 @@
  * drags pose them on a real board: the body falls into the nearest of its poses (tall, squat, leaning left or right,
  * at rest), sticky by 8 px, and the face, grabbed by its mouth, blends toward a frown and a smile by the character's
  * join, which draws the state it makes, and a drop lands on it. A drop is saved as the pose `yours`, which a script
- * takes by name, and the drag laws hold on its models (`dragFeel`).
+ * takes by name, and the drag laws hold on its models (`dragFeelV1`).
  */
 import { expect, layer } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -13,7 +13,7 @@ import * as Mix from "effect-diagram/Mix"
 import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import { dragFeel } from "effect-diagram/testing"
+import { dragFeelV1 } from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -186,7 +186,7 @@ layer(Text.layerBuiltin)((it) => {
           posed("leanLeft"),
           { ...posed("tall"), face: blended }
         ]
-        const results = yield* dragFeel(Character, { models, runs: 28 })
+        const results = yield* dragFeelV1(Character, { models, runs: 28 })
         expect(Array.filter(results, (r) => !r.ok)).toEqual([])
       }),
     { timeout: 120_000 }

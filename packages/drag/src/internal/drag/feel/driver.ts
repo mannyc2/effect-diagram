@@ -9,7 +9,10 @@ import type * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import type * as Drag from "../../../Drag.ts"
 
-/** An engine: how a press starts a drag, what a spec reaches, which mark draws each part, and its feel. */
+/**
+ * An engine: how a press starts a drag, what a spec reaches, which mark draws each part and where a press grabs it,
+ * and its feel.
+ */
 export interface Driver {
   /** `Drag.start`, data first. */
   readonly start: <S, A, R, E>(
@@ -20,6 +23,10 @@ export interface Driver {
   readonly reach: <S, A>(spec: Drag.Spec<S, A>, target?: Pick<Drag.Target<S, A>, "keyOf">) => ReadonlyArray<A>
   /** `Drag.mainMarks`: the mark that draws each part, by the part's key. */
   readonly mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark>
+  /** `Drag.grabOf`: where a press falls on a part, a line's nearer end where the target grabs it by its ends. */
+  readonly grabOf: (scene: Scene.Scene, part: string, at: Scene.Point, ends?: boolean) => Drag.Grab
+  /** `Drag.grabPoint`: where a grab sits on a part as a scene draws it; undefined where it draws no such part. */
+  readonly grabPoint: (scene: Scene.Scene, part: string, grab: Drag.Grab) => Scene.Point | undefined
   /** The feel the engine drags with (`Drag.Feel` in context). */
   readonly feel: Effect.Effect<Drag.FeelConfig>
 }

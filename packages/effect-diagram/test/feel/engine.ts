@@ -187,7 +187,10 @@ export const start = <R, E>(
     }
   })
 
-/** An engine as the suite drives it: the slider's engine on `kernel`, its reach and main marks, its feel. */
+/**
+ * An engine as the suite drives it: the slider's engine on `kernel`, its reach and main marks, its feel. A knob is
+ * grabbed at the point of its box the press fell on, as the real drag grabs a box (`Drag.grabOf`, `Drag.grabPoint`).
+ */
 export const driver = (kernel: Kernel = correct): Driver => ({
   start: (target, options) =>
     // The suite is generic over the state; these engines drag the slider alone (a test's casts, not the suite's).
@@ -198,5 +201,7 @@ export const driver = (kernel: Kernel = correct): Driver => ({
     ) as never,
   reach: (spec) => (spec instanceof Spec ? reach(spec) : []) as never,
   mainMarks,
+  grabOf: Drag.grabOf,
+  grabPoint: Drag.grabPoint,
   feel: Effect.succeed(FEEL)
 })

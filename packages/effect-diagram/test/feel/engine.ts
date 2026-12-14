@@ -168,7 +168,7 @@ export const start = <R, E>(
         return yield* Deferred.await(reply)
       })
     return {
-      spec: Effect.sync(() => new Spec(m.knob, m.base)),
+      spec: Effect.sync(() => new Spec(m.knob, m.base, m.home)),
       previews: Stream.fromPubSub(pubsub),
       latest: Effect.sync(() => latest),
       move: (sample) =>

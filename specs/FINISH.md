@@ -337,6 +337,28 @@ D2, D4 and D5 are settled:
 - Briefs follow the permission-prompt rules: fresh folders, guarded paths, no deletes in loops.
 - Every session ends with its work committed to its lane branch.
 
+Every lane brief carries these rules (the M1 briefs did, and every lane kept them):
+
+- One worktree and one branch per lane, made by the lead from the `v2/phases` tip with deps installed. A lane commits
+  only there, never merges into `v2/phases` (the lead does), never pushes, never uses `git stash`, and writes no
+  Co-Authored-By lines.
+- `bun`, never node/npm/npx; `bun x dprint fmt <files>`.
+- No command a permission prompt would flag: no `rm -rf`, `find -delete`, `xargs rm`, deletes in loops, or writes
+  outside the worktree and the session scratchpad.
+- The test standard above. Every bug fix starts as a red test in its own commit, then the fix; a red test that passes
+  on the current code means the report was wrong, and stays as a guard. The law that should have caught a bug changes
+  in the red commit, so that commit shows it failing.
+- No rule relaxed: lint, the PURE-marker gate, max-lines, complexity ≤ 20, no disable comments. Effect 4 idioms the
+  lint demands: `effect/Array`, `effect/String`, `effect/Number` over native methods (`Array.filterMap` takes a
+  `Result`; JS's `Number` is `globalThis.Number` beside `effect/Number`); `String.replace` takes no callback; no
+  `JSON.stringify` in Effect code; `Effect.forEach` needs `{ concurrency }`; no floating promises. Every
+  `@ts-expect-error` starts with its TS codes.
+- Expected answers worked out by hand, never read back from the code under test. An assertion blocked by a known bug
+  elsewhere is `it.fails` with a comment naming the bug and its milestone, and is flipped when that lands.
+- Gate with `READY_WORKERS` set; the full `bun run ready` passes before the lane reports. A timeout under load is
+  re-run once before it is chased.
+- The report: per item, real or not, the red test, the fix commit, what is left open, and every spec text changed.
+
 ## Rough size
 
 | Work                            | Estimate                            |

@@ -97,24 +97,31 @@ type Bounds = readonly [Option.Option<Order.OrderKey>, Option.Option<Order.Order
 
 const key = (s: string): Order.OrderKey => Order.OrderKey.make(s)
 
-/** The ends and the neighbours worked by hand: an empty list, each end, neighbours, a key and its own extension. */
-const EXTREMES: ReadonlyArray<Bounds> = [
-  [Option.none(), Option.none()],
-  [Option.none(), Option.some(key("01"))],
-  [Option.none(), Option.some(key("1"))],
-  [Option.some(key("zz")), Option.none()],
-  [Option.some(key("z")), Option.none()],
-  [Option.some(key("1")), Option.some(key("2"))],
-  [Option.some(key("V")), Option.some(key("V1"))],
-  [Option.some(key("V")), Option.some(key("V001"))],
-  [Option.some(key("1z")), Option.some(key("2"))],
-  [Option.some(key("V5")), Option.some(key("V6"))],
-  [Option.some(key(`${String.repeat(30)("V")}1`)), Option.some(key(`${String.repeat(30)("V")}2`))]
+const LONG = "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV"
+
+/**
+ * The ends and the neighbours worked by hand, `""` an end of the list: an empty list, each end, neighbours, a key and
+ * its own extension, and neighbours thirty digits long.
+ */
+const EXTREMES: ReadonlyArray<readonly [string, string]> = [
+  ["", ""],
+  ["", "01"],
+  ["", "1"],
+  ["zz", ""],
+  ["z", ""],
+  ["1", "2"],
+  ["V", "V1"],
+  ["V", "V001"],
+  ["1z", "2"],
+  ["V5", "V6"],
+  [`${LONG}1`, `${LONG}2`]
 ]
 
+const bound = (k: string): Option.Option<Order.OrderKey> => (k === "" ? Option.none() : Option.some(key(k)))
+
 /** A long key: up to six keys `OrderKey`'s Schema draws, one after another (each ends in a digit above the lowest). */
-const longKey = Arbitrary.map(
-  Arbitrary.array(Arbitrary.schema(Order.OrderKey), { minLength: 1, maxLength: 6 }),
+const longKey = /*#__PURE__*/ Arbitrary.map(
+  /*#__PURE__*/ Arbitrary.array(/*#__PURE__*/ Arbitrary.schema(Order.OrderKey), { minLength: 1, maxLength: 6 }),
   (parts) => key(Array.join(parts, ""))
 )
 
@@ -175,7 +182,7 @@ export const keyBetweenOrderedLaw = (
   check(
     "keyBetweenOrderedLaw",
     Arbitrary.map(Arbitrary.all([longKey, longKey, Arbitrary.schema(Shape)]), shaped),
-    EXTREMES,
+    Array.map(EXTREMES, ([before, after]): Bounds => [bound(before), bound(after)]),
     ([before, after]) =>
       Effect.gen(function*() {
         const made = keyBetween(before, after)

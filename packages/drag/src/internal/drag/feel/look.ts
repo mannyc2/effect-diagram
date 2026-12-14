@@ -1,5 +1,5 @@
 /**
- * How a law reads a preview and the listed states on the screen: anchors, the held part's grip, marks as drawn, and a
+ * How a law reads a preview and the listed states on the screen: anchors, the held part and its grab, and a
  * session run start to end with its renders let go after. Plain, apart from `session`.
  */
 import * as Array from "effect/Array"
@@ -9,7 +9,7 @@ import * as Scope from "effect/Scope"
 import type * as Drag from "../../../Drag.ts"
 import { anchors, type Ctx, type Listed } from "./context.ts"
 import { type Begin, begin, bounded, fail, type Failure, HZ120, rest, type Run, type Seen, settle } from "./drive.ts"
-import { type Drawn, drawnOf, gripIn, heldKey, hyp, partMarks, type Point, toScreen } from "./space.ts"
+import { gripIn, heldKey, hyp, type Point, toScreen } from "./space.ts"
 
 /** The press on the screen. */
 export const pressAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Point => toScreen(ctx.zoom, ctx.press)
@@ -33,21 +33,15 @@ export const screenAnchors = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<A
 export const anchorPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> =>
   Array.map(screenAnchors(ctx), (a) => a.at)
 
-/** The key the held part goes by in a preview. */
-export const heldIn = <S, A, R, E>(ctx: Ctx<S, A, R, E>, preview: Drag.Preview<A>): string =>
-  heldKey(ctx.target, ctx.part, ctx.grip, preview.shown)
+/** The key the held part goes by in a preview: the shown state's word for it. */
+export const heldIn = <S, A, R, E>(
+  held: Pick<Ctx<S, A, R, E>, "target" | "part" | "grab">,
+  preview: Drag.Preview<A>
+): string => heldKey(held.target, held.part, held.grab, preview.shown)
 
-/** Where the grip falls on the held part in a preview, on the screen; none when the preview does not draw it. */
+/** Where the grab sits on the held part in a preview, on the screen; none when the preview does not draw it. */
 export const heldGrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>, preview: Drag.Preview<A>): Option.Option<Point> =>
-  Option.map(gripIn(ctx.driver, preview.scene, heldIn(ctx, preview), ctx.grip), (p) => toScreen(ctx.zoom, p))
-
-/** The marks of a preview that do not draw the held part, as drawn. */
-export const unheld = <S, A, R, E>(ctx: Ctx<S, A, R, E>, preview: Drag.Preview<A>): ReadonlyMap<string, Drawn> => {
-  const held = partMarks(preview.scene, heldIn(ctx, preview))
-  const out = new Map<string, Drawn>()
-  for (const [id, d] of drawnOf(preview.scene)) if (!held.has(id)) out.set(id, d)
-  return out
-}
+  Option.map(gripIn(ctx.driver, preview.scene, heldIn(ctx, preview), ctx.grab), (p) => toScreen(ctx.zoom, p))
 
 /**
  * Runs `body` on a session pressed as `options` says, in a scope of its own; every held render is let go after, and a

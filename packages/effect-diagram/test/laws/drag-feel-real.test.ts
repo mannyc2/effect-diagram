@@ -119,6 +119,8 @@ const planted = (change: Partial<Kernel>): Driver => ({
   start: makeEngine({ ...defaultKernel, ...change }),
   reach: Drag.reach,
   mainMarks: Drag.mainMarks,
+  grabOf: Drag.grabOf,
+  grabPoint: Drag.grabPoint,
   feel: Drag.Feel
 })
 

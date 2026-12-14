@@ -19,6 +19,8 @@ const engine: Driver = {
   start: (target, options) => Drag.start(target, options),
   reach: Drag.reach,
   mainMarks: Drag.mainMarks,
+  grabOf: Drag.grabOf,
+  grabPoint: Drag.grabPoint,
   feel: Drag.Feel
 }
 

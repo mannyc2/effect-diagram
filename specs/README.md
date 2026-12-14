@@ -44,6 +44,25 @@ Every phase follows a strict four-stage loop. Code MUST NOT land before its spec
 3. **Green (Implement):** Implement the module cleanly using verified Effect 4.2.1 primitives, keeping every file under 500 code lines and strictly acyclic (`bun run ready`).
 4. **Verify & Record:** Run `bun run ready`, relevant benchmarks (`bench/measure.ts`, `bench/reel.ts`), provider substitution suites, and Chrome/resvg visual checks. Update the status table below in the same commit that completes a phase.
 
+## The Test Standard
+
+Adopted 2026-12-14 ([FINISH.md](FINISH.md)). A test, law or golden program earns its place when:
+
+1. It states a behaviour someone relies on: a user, a golden program, or a spec MUST.
+2. Its expected answer doesn't come from the code under test. The answer is worked by hand, a closed form, or an
+   independent oracle. A helper shared with the code doesn't count, and neither does a counter the code reports
+   about itself.
+3. Its generators reach the hard cases: degenerate, extreme, coalesced, interrupted, scope closed mid-flight.
+4. It is shown to fail on broken code: each law ships planted mutants that it must reject.
+
+Working rules:
+
+- Every bug fix starts as a red test, committed before the fix.
+- A law that checked nothing fails (zero cases, edits or moves).
+- Each `@ts-expect-error` names the TypeScript codes it expects (`// @ts-expect-error TS2345 reason`). The `pinned`
+  stage of `bun run ready` fails a line that errors with other codes, or compiles.
+- A box below is ticked only with a link to the law or golden test that proves it.
+
 ## Specification Index
 
 | Spec                                                                                 | Phase     | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Status   |

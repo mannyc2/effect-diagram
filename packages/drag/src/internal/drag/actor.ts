@@ -32,7 +32,7 @@ import { restTill, step } from "./glide.ts"
 import { FRAME_MS, type Kernel, type Status } from "./kernel.ts"
 import { type Frame, type Job, land, landBlend, landVary, next, nextModel, switched } from "./land.ts"
 import { activeLeaf } from "./match.ts"
-import { mainMark, type Memory } from "./memory.ts"
+import { mainMark, type Memory, type OnScreen } from "./memory.ts"
 import type { Keys } from "./nodes.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
 import { movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
@@ -128,8 +128,8 @@ export interface Actor<S, A, R, E> {
   latest: Preview<A>
   /** The scene on screen, before the spec's `during`: what a rebase keeps showing and a reflow starts from. */
   framed: Scene.Scene
-  /** That scene before a floating or varied part went on the pointer: what a render landing next fades in over. */
-  drawn: Scene.Scene
+  /** The match's own scene in it, before a reflow, as it was on screen: what a render landing next fades in over. */
+  onScreen: OnScreen
   /** After a rebase, the scene kept on screen till the new epoch's own comes in. */
   kept: Scene.Scene | undefined
   /** The reflow under way. */
@@ -163,7 +163,7 @@ const dragNow = <S, A, R, E>(actor: Actor<S, A, R, E>): Effect.Effect<number> =>
 const show = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, settled: boolean) =>
   Effect.gen(function*() {
     const framed = framedOf(actor.memory, actor.kept)
-    actor.drawn = framed.drawn
+    actor.onScreen = { scene: framed.scene, follows: framed.follows, at: actor.memory.pointer }
     const r = actor.reflow
     const scene = r === undefined
       ? framed.scene
@@ -303,7 +303,7 @@ const rested = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
 const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | undefined): void => {
   const after = drawnRender(actor.memory)
   if (!actor.kernel.fadeIn || actor.kept !== undefined || after === undefined || after === before) return
-  actor.memory.display = { from: actor.drawn, to: after, fade: 0 }
+  actor.memory.display = { from: actor.onScreen, to: after, fade: 0 }
 }
 
 /**

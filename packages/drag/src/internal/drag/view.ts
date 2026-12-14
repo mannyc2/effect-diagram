@@ -38,11 +38,14 @@ export const toScreen = (camera: Camera.Camera, p: Point): Point => Camera.proje
 export const toScene = (camera: Camera.Camera, p: Point): Point =>
   Option.getOrElse(Camera.unproject(camera, VIEW, p), () => p)
 
-/** Moves a part's marks (its labels and heads too) by a delta. */
-const shift = (scene: Scene.Scene, part: string, d: Point): Scene.Scene =>
-  d.x === 0 && d.y === 0
+/** Moves some parts' marks (their labels and heads too) by a delta. */
+const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scene.Scene =>
+  (d.x === 0 && d.y === 0) || parts.length === 0
     ? scene
-    : { ...scene, marks: Array.map(scene.marks, (mk) => (mk.part === part ? Scene.move(mk, d) : mk)) }
+    : {
+      ...scene,
+      marks: Array.map(scene.marks, (mk) => (mk.part !== undefined && parts.includes(mk.part) ? Scene.move(mk, d) : mk))
+    }
 
 /**
  * A blend of scenes by weight (`Morph.blend`), marks matched by id over the union of the states: a mark one state
@@ -123,11 +126,11 @@ interface Drawn {
 
 /**
  * The scene a frame shows before the spec's `during`, the part held in it, and whether it stands in for a render
- * still to land (the start's scene, or the scene a rebase keeps on screen: `kept`); and `drawn`, that scene before a
- * floating or varied part is put on the pointer: what a render landing next fades in over.
+ * still to land (the start's scene, or the scene a rebase keeps on screen: `kept`); and the parts whose marks are on
+ * the pointer in it (`OnScreen`): a floating or varied part's, and those of the scene a render landing fades in over.
  */
 export interface Framed extends Drawn {
-  readonly drawn: Scene.Scene
+  readonly follows: ReadonlyArray<string>
 }
 
 /** The render the match draws whole, where it draws one: the shown leaf's, a vary's newest, a blend's by its join. */
@@ -183,26 +186,33 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
   }
 }
 
-/** The scene the match draws, a render that landed under the pointer still fading in over what was on screen. */
-const fadedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Drawn => {
-  const d = m.display
-  if (d === undefined || drawn.standIn || d.to !== drawn.scene) return drawn
-  return { ...drawn, scene: d.fade <= 0 ? d.from : Morph.between(d.from, d.to, d.fade, { match: "id" }) }
+/**
+ * The scene the match draws with a floating or varied part on the pointer: a floating part's grabbed point the press's
+ * offset from it (`Memory.offset`), a vary's under it, where its solve puts it.
+ */
+const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
+  const s = m.shown
+  const g = s.floating || s.active._tag === "Vary" ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
+  if (g === undefined || snappedOf(m, s)) return { ...drawn, follows: [] }
+  const to = s.active._tag === "Vary" ? m.pointer : { x: m.pointer.x - m.offset.x, y: m.pointer.y - m.offset.y }
+  return { ...drawn, scene: shift(drawn.scene, [drawn.part], { x: to.x - g.x, y: to.y - g.y }), follows: [drawn.part] }
 }
 
 /**
- * The scene the match shows with a floating or varied part on the pointer, before the spec's `during`: a floating
- * part's grabbed point the press's offset from the pointer (`Memory.offset`), a vary's under it, where its solve puts it.
+ * The scene the match shows, before the spec's `during` (`placedOf`); a render that landed under the pointer fading in
+ * over the scene that was on screen then, whose parts on the pointer go on following it, so no mark jumps.
  */
 export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
-  const s = m.shown
-  const drawn = fadedOf(m, sceneOf(m, kept))
-  const framed: Framed = { ...drawn, drawn: drawn.scene }
-  if (!(s.floating || s.active._tag === "Vary")) return framed
-  const g = grabIn(drawn.scene, drawn.part, m.grab)
-  if (g === undefined || snappedOf(m, s)) return framed
-  const to = s.active._tag === "Vary" ? m.pointer : { x: m.pointer.x - m.offset.x, y: m.pointer.y - m.offset.y }
-  return { ...framed, scene: shift(drawn.scene, drawn.part, { x: to.x - g.x, y: to.y - g.y }) }
+  const drawn = sceneOf(m, kept)
+  const placed = placedOf(m, drawn)
+  const d = m.display
+  if (d === undefined || drawn.standIn || d.to !== drawn.scene) return placed
+  const from = shift(d.from.scene, d.from.follows, { x: m.pointer.x - d.from.at.x, y: m.pointer.y - d.from.at.y })
+  return {
+    ...placed,
+    scene: d.fade <= 0 ? from : Morph.between(from, placed.scene, d.fade, { match: "id" }),
+    follows: Array.union(d.from.follows, placed.follows)
+  }
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */

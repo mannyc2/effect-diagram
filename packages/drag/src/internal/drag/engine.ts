@@ -113,7 +113,7 @@ export const makeEngine =
         status: "busy",
         latest: first,
         framed: framed.scene,
-        drawn: framed.drawn,
+        onScreen: { scene: framed.scene, follows: framed.follows, at: memory.pointer },
         kept: undefined,
         reflow: undefined,
         ticker: undefined,

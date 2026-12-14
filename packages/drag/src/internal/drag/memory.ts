@@ -185,11 +185,22 @@ export const emptyShown = <M, A>(): Shown<M, A> => ({
 })
 
 /**
- * A render landed under the pointer, fading in over the scene that was on screen as the pointer pays (`glide.ts`):
- * `to` is the render the match draws, and the fade holds while the match still draws it.
+ * A scene as a frame showed it (before a rebase's reflow and the spec's `during`): the parts whose marks were on the
+ * pointer in it, a floating or varied part's, and where the pointer was.
+ */
+export interface OnScreen {
+  readonly scene: Scene.Scene
+  readonly follows: ReadonlyArray<string>
+  readonly at: Point
+}
+
+/**
+ * A render landed under the pointer, fading in over the scene that was on screen as the pointer pays (`glide.ts`),
+ * whose parts on the pointer go on following it: `to` is the render the match draws, and the fade holds while the
+ * match still draws it.
  */
 export interface Display {
-  readonly from: Scene.Scene
+  readonly from: OnScreen
   readonly to: Scene.Scene
   fade: number
 }

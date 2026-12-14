@@ -56,14 +56,7 @@ interface Known {
   readonly bug: string
 }
 
-const KNOWN: ReadonlyArray<Known> = [
-  {
-    law: "still",
-    on: "line",
-    bug: "a render landing under a floating line fades in over the scene drawn before the line went on the pointer, " +
-      "so where it re-keys the line (a moved end) the old line falls back to where it started (m2-drag, M2)"
-  }
-]
+const KNOWN: ReadonlyArray<Known> = []
 
 /** `law` on `parts` alone: where it reaches them it holds, having checked something; elsewhere it checked nothing. */
 const holdsOn = (law: DragTesting.Law, parts: Parts) =>

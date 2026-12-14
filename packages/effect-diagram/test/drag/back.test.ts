@@ -21,20 +21,13 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { continuous, knobAt, pressAt, restAt, sample, sceneAt, type Slider, slider } from "./slider.ts"
+import { along, continuous, knobAt, pressAt, restAt, sample, sceneAt, type Slider, slider } from "./slider.ts"
 
 /** The slider dragged by its value. */
 const varied = slider({ spec: (state) => continuous(state) })
 
 /** A value to six places. */
 const valueOf = (s: Slider) => Number.round(s.value, 6)
-
-/** Moves the pointer along `xs` (screen px, on the track's line) from the `seq`-th sample, each answered and drawn. */
-const along = <S>(s: Drag.Session<S, Slider>, xs: ReadonlyArray<number>, seq: number, y = 50) =>
-  Effect.forEach(xs, (x, i) => Effect.andThen(s.move(sample(x, seq + i, y)), s.awaitSettled), {
-    concurrency: 1,
-    discard: true
-  })
 
 describe("Drag session: a continuous drag back at the start", () => {
   it.effect("lands nothing out and back to the press, its preview choosing nothing while it shows the value", () =>

@@ -1,10 +1,13 @@
 /**
- * The laws' geometry: points, the seeded generator, the screen a law drags on at a zoom, and marks as drawn. Plain.
+ * The laws' geometry: points, the seeded generator, the screen a law drags on at a zoom, and marks as drawn: their
+ * boxes, how much of each shows, and their colours. Plain.
  */
 import * as Camera from "@effect-diagram/scene/Camera"
+import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import type * as Drag from "../../../Drag.ts"
 import type { Driver } from "./driver.ts"
 
@@ -122,6 +125,53 @@ export const mostChanged = (
   }
   for (const id of a.keys()) visit(id)
   for (const id of b.keys()) if (!a.has(id)) visit(id)
+  return best
+}
+
+/** A colour as a law compares it: OKLab, premultiplied by how much of it shows (its alpha, by its mark's opacity). */
+export type Tint = readonly [L: number, a: number, b: number]
+
+/** Each mark's fill and stroke as drawn, by its id: each a tint, none where it reads as no colour (a gradient). */
+export type Colours = ReadonlyMap<string, readonly [fill: Tint | undefined, stroke: Tint | undefined]>
+
+/** A paint value as the light palette draws it, as much of it as `shows`; none where it reads as no colour. */
+const tintOf = (scene: Scene.Scene, v: string | undefined, shows: number): Tint | undefined => {
+  if (v === undefined) return undefined
+  const swatch = Option.getOrUndefined(Record.get(scene.palette, v))
+  const c = Option.getOrUndefined(Color.toOklab(swatch === undefined ? v : swatch.light))
+  return c === undefined ? undefined : [c[0] * c[3] * shows, c[1] * c[3] * shows, c[2] * c[3] * shows]
+}
+
+/** Every mark's colours as drawn (`Colours`), a token read through the scene's light palette. */
+export const coloursOf = (scene: Scene.Scene): Colours => {
+  const out = new Map<string, readonly [Tint | undefined, Tint | undefined]>()
+  for (const mark of scene.marks) {
+    const shows = Scene.effectiveOpacity(scene, mark)
+    out.set(mark.id, [tintOf(scene, mark.paint?.fill, shows), tintOf(scene, mark.paint?.stroke, shows)])
+  }
+  return out
+}
+
+const tintMove = (p: Tint | undefined, q: Tint | undefined): number =>
+  p === undefined || q === undefined ? 0 : Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+
+/**
+ * The mark whose fill or stroke changed most between two drawings, in screen px: its OKLab distance with a whole change
+ * (1, black to white) counted as `fade` px, as a whole fade is. A mark one drawing lacks, and a paint that reads as no
+ * colour, are `mostChanged`'s.
+ */
+export const mostRepainted = (
+  a: Colours,
+  b: Colours,
+  fade: number
+): { readonly id: string; readonly change: number } => {
+  let best = { id: "", change: 0 }
+  for (const [id, [fill, stroke]] of a) {
+    const now = b.get(id)
+    if (now === undefined) continue
+    const change = Math.max(tintMove(fill, now[0]), tintMove(stroke, now[1])) * fade
+    if (change > best.change) best = { id, change }
+  }
   return best
 }
 

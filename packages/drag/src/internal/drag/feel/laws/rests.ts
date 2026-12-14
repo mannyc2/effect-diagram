@@ -29,7 +29,17 @@ import {
 import type { Job } from "../gate.ts"
 import { type Anchor, anchorPoints, pressAt, screenAnchors, session } from "../look.ts"
 import { around, flick as flickPath, line, middleOf, shuffle, tremor } from "../paths.ts"
-import { drawnOf, hyp, mostChanged, partMarks, type Point, toScreen, toward } from "../space.ts"
+import {
+  coloursOf,
+  drawnOf,
+  hyp,
+  mostChanged,
+  mostRepainted,
+  partMarks,
+  type Point,
+  toScreen,
+  toward
+} from "../space.ts"
 import { settleFrames } from "./continuous.ts"
 import { anyOf } from "./stamps.ts"
 
@@ -58,7 +68,10 @@ const restsOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<ReadonlyArray<S
   return out
 }
 
-/** A rest's previews: the match held, every mark moving at most as fast as a whole fade over `admitMs` allows. */
+/**
+ * A rest's previews: the match held, every mark moving at most as fast as a whole fade over `admitMs` allows, its box,
+ * its opacity or its colours (`mostRepainted`).
+ */
 const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A>>) =>
   Effect.gen(function*() {
     const first = group[0]
@@ -73,7 +86,9 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
       }))
       const dt = b.sample.t - a.sample.t
       const allowed = (ctx.diag * dt) / ctx.feel.admitMs + hyp(a.sample.at, b.sample.at) + 0.5
-      const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
+      const moved = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
+      const painted = mostRepainted(coloursOf(a.preview.scene), coloursOf(b.preview.scene), ctx.diag)
+      const most = painted.change > moved.change ? painted : moved
       yield* check(most.change <= allowed, `mark ${most.id} jumped ${most.change.toFixed(2)} px at rest`, () => ({
         allowed,
         dt,
@@ -86,7 +101,8 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
 
 /**
  * `still`: over any stretch with the pointer within half a px and no command, the match holds, and no mark changes
- * faster than a whole fade over `admitMs` (the scene's diagonal per `admitMs`), renders landing meanwhile.
+ * faster than a whole fade over `admitMs` (the scene's diagonal per `admitMs`), renders landing meanwhile: its box, its
+ * opacity, or its fill's or stroke's colour, a whole change (black to white in OKLab) counted as a whole fade.
  */
 export const still = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, {}, (run) =>

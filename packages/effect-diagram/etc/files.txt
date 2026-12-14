@@ -48,6 +48,8 @@ dist/HostTesting.d.ts
 dist/HostTesting.js
 dist/Kernel.d.ts
 dist/Kernel.js
+dist/Layers.d.ts
+dist/Layers.js
 dist/Layout.d.ts
 dist/Layout.js
 dist/Look.d.ts

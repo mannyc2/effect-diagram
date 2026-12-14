@@ -702,20 +702,38 @@ export declare namespace BoardView {
   }
 }
 
-// ── One-Line Layer Presets (`effect-diagram/Layers` — Layer 5) ───────────────
+// ── One-Line Layer Presets (`effect-diagram/Layers` = `@effect-diagram/board/Layers` — Layer 5) ─────────────
+// Built 2026-12-14 (FINISH.md M1, contract C3); pinned by packages/effect-diagram/test/types/layers.type.test.ts.
+// What does not exist yet is marked "joins in M2" and is left out of the built types until it does.
 
 export declare namespace Layers {
-  /** `Text.layerBuiltin` + `Layout.layerBuiltins` + `Drag.layerLevenbergMarquardt` + `Motion.layerPreferencesStatic(false)`. */
-  export const headless: Layer.Layer<Text.TextMetrics | Solver.Solver | Drag.VarySolver | Motion.Preferences>
-  /** `headless` + `Text.layerFontsBuiltin` + `Png.layerAuto`. */
+  /**
+   * `Text.layerBuiltin` + `Text.layerFontsBuiltin` + `Layout.layerBuiltins` + `Preferences.layerStatic(false)`.
+   * `Text.Fonts` is here (spec 01 §149), so `Png.write` with a rasterizer of the program's own needs only `headless`
+   * (G5). Joins in M2: `Drag.VarySolver` (`Drag.layerLevenbergMarquardt`).
+   */
+  export const headless: Layer.Layer<Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences>
+  /**
+   * `headless` + `Png.layerAuto`. The rasterizer reads its WASM and faces through `FileSystem` and `Path`; the library
+   * reads no platform, so the type requires them and the host provides them (`BunServices.layer`). Joins in M2:
+   * `Drag.VarySolver`.
+   */
   export const render: Layer.Layer<
-    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Motion.Preferences | Png.Rasterizer,
-    Png.PngError
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences | Png.Rasterizer,
+    Png.PngError,
+    FileSystem.FileSystem | Path.Path
   >
-  /** Browser host stack: `Text.layerCanvas` / `layerBuiltin` + `FrameClock.layerUi` + `Preferences.layerUi` + `A11y.layerUi`. */
-  export const browser: Layer.Layer<Text.TextMetrics | Solver.Solver | Drag.VarySolver | Motion.Preferences | Announcer>
-  /** Deterministic test stack (`TestClock`-compatible `FrameClock`, `Text.layerBuiltin`, `layerLevenbergMarquardt`). */
-  export const test: Layer.Layer<Text.TextMetrics | Solver.Solver | Drag.VarySolver | Motion.Preferences>
+  /**
+   * Today `headless` (whose measure server and browser share, so their first scenes agree; `Text.layerCanvas` stays a
+   * page's own choice). Joins in M2: `FrameClock.layerUi`, `Preferences.layerUi` in place of the static preferences,
+   * `A11y.layerUi` with its `Announcer`, and `Drag.VarySolver`.
+   */
+  export const browser: Layer.Layer<Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences>
+  /**
+   * Today `headless`: `Text.layerBuiltin` measures alike on every machine, and `FrameClock`'s default is paced on
+   * Effect's `Clock`, so `TestClock` drives it. Joins in M2: `Drag.VarySolver` (`layerLevenbergMarquardt`).
+   */
+  export const test: Layer.Layer<Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences>
 }
 ```
 

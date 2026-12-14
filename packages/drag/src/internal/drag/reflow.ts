@@ -34,21 +34,39 @@ export const movesOutside = (from: Scene.Scene, to: Scene.Scene, part: string): 
   return was.size !== now.size || Array.some(Array.fromIterable(now), ([id, mark]) => !Equal.equals(was.get(id), mark))
 }
 
+/** A blended mark as the part `to` draws under its id: that part's, not the held one's. */
+const asTheirs = (mark: Scene.Mark, theirs: Scene.Mark): Scene.Mark => ({
+  ...mark,
+  part: theirs.part,
+  parts: theirs.parts
+})
+
 /**
  * The scene `progress` of the way from `from` to `to`: every mark outside the held part blended by id
  * (`Morph.between`: geometry in a straight line, a mark only one of them has fading), the held part's marks as `to`
- * draws them; `to` itself once there.
+ * draws them throughout, where the blend first draws the held part; `to` itself once there. A mark is its id, so where
+ * a scene numbers its marks by place (as `Visual` does) and an edit reorders the parts, an id `to` gives the held part
+ * is the held part's from the first frame, and one the held part had that `to` gives another part is that part's.
  */
 export const reflowed = (from: Scene.Scene, to: Scene.Scene, part: string, progress: number): Scene.Scene => {
   if (progress >= 1) return to
-  const held = new Map(Array.flatMap(to.marks, (mark) => (mark.part === part ? [[mark.id, mark] as const] : [])))
+  const theirs = new Map(Array.map(to.marks, (mark) => [mark.id, mark] as const))
+  const held = Array.filter(to.marks, (mark) => mark.part === part)
+  const heldIds = new Set(Array.map(held, (mark) => mark.id))
   const mixed = Morph.between(from, to, progress, { match: "id" })
-  return {
-    ...mixed,
-    marks: Array.flatMap(mixed.marks, (mark) => {
-      if (mark.part !== part) return [mark]
-      const own = held.get(mark.id)
-      return own === undefined ? [] : [own]
-    })
+  const others: Array<Scene.Mark> = []
+  let at: number | undefined
+  for (const mark of mixed.marks) {
+    const heldId = heldIds.has(mark.id)
+    if (!heldId && mark.part !== part) {
+      others.push(mark)
+      continue
+    }
+    at ??= others.length
+    // An id the held part had and `to` gives another part is that part's; one `to` gives the held part, its own.
+    const own = heldId ? undefined : theirs.get(mark.id)
+    if (own !== undefined) others.push(asTheirs(mark, own))
   }
+  const i = at ?? others.length
+  return { ...mixed, marks: [...Array.take(others, i), ...held, ...Array.drop(others, i)] }
 }

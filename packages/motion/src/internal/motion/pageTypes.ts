@@ -1,26 +1,26 @@
 /**
- * What an actor knows of where it acts, as `Stage` shares it with its implementation: the parts of a page (each a box,
+ * What an actor knows of where it acts, as `Page` shares it with its implementation: the parts of a page (each a box,
  * maybe an outline and the words inside it) and the surfaces that can be stood on, read once and handed to every seam
- * a plan calls. A host reads its page into a `Snapshot`; `Stage` re-exports these.
+ * a plan calls. A host reads its page into a `Snapshot`; `Page` re-exports these.
  */
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import type * as Stream from "effect/Stream"
 
-/** A part of the stage, in its own words: `copy`, `tab:Schedule`, `42`, or a board's `flow#nodes/review`. */
+/** A part of the page, in its own words: `copy`, `tab:Schedule`, `42`, or a board's `flow#nodes/review`. */
 export const Part = /*#__PURE__*/ Schema.String.annotate({
-  description: "A part of the stage in its own words: copy, tab:Schedule, 42."
+  description: "A part of the page in its own words: copy, tab:Schedule, 42."
 })
 export type Part = typeof Part.Type
 
-/** A point in the stage's space (document px for a page). */
+/** A point in the page's space (document px for a web page). */
 export const Point = /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite }).annotate({
   identifier: "Point"
 })
 export type Point = typeof Point.Type
 
-/** A box in the stage's space. */
+/** A box in the page's space. */
 export const Box = /*#__PURE__*/ Schema.Struct({
   x: Schema.Finite,
   y: Schema.Finite,
@@ -52,26 +52,26 @@ export const Surface = /*#__PURE__*/ Schema.Struct({ part: Part, from: Point, to
 })
 export type Surface = typeof Surface.Type
 
-/** A stage as read at one moment: its parts by id, what can be stood on, and the view the reader had then. */
+/** A page as read at one moment: its parts by id, what can be stood on, and the view the reader had then. */
 export const Snapshot = /*#__PURE__*/ Schema.Struct({
   parts: /*#__PURE__*/ Schema.HashMap(Part, Shape),
   surfaces: /*#__PURE__*/ Schema.Array(Surface),
-  /** The part of the stage on screen when it was read (a page's viewport, in document px). */
+  /** The part of the page on screen when it was read (a web page's viewport, in document px). */
   view: Box
 }).annotate({ identifier: "Snapshot" })
 export type Snapshot = typeof Snapshot.Type
 
 /** A host could not read its page. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class StageError extends /*#__PURE__*/ Schema.TaggedError<StageError>()("StageError", {
+export class PageError extends /*#__PURE__*/ Schema.TaggedError<PageError>()("PageError", {
   reason: Schema.String
 }) {}
 
 /**
- * What an actor knows of where it acts: the latest reading of the stage, and a new one on each load, resize, end of a
+ * What an actor knows of where it acts: the latest reading of the page, and a new one on each load, resize, end of a
  * scroll or change, never per frame. A host provides it; a plan reads it once.
  */
-export class Stage extends /*#__PURE__*/ Context.Service<Stage, {
+export class Page extends /*#__PURE__*/ Context.Service<Page, {
   readonly now: Effect.Effect<Snapshot>
-  readonly changes: Stream.Stream<Snapshot, StageError>
-}>()("effect-diagram/Stage/Stage") {}
+  readonly changes: Stream.Stream<Snapshot, PageError>
+}>()("effect-diagram/Page/Page") {}

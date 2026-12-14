@@ -16,7 +16,7 @@ import * as Laws from "./internal/motion/laws.ts"
 export type { Law, LawsOptions, Outcome } from "./internal/motion/laws.ts"
 
 /**
- * The library's laws and the actor's own, for an actor on the stage in context: one outcome per law.
+ * The library's laws and the actor's own, for an actor on the page in context: one outcome per law.
  * @stability unstable
  */
 export const laws = Laws.laws

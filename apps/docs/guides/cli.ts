@@ -102,7 +102,7 @@ export const guide: Guide = {
           "film-what",
           "`effect-diagram film <file>` records a film on a page of its own, with no browser. Each cast member's " +
             "script is planned into its line, and every frame is drawn and captured. The file is a film as JSON, the " +
-            "one the agent's `film_plan` tool plans (`Agent.FilmInput`: a stage, a cast of the types served, each " +
+            "one the agent's `film_plan` tool plans (`Agent.FilmInput`: a page, a cast of the types served, each " +
             "with a first state and a script, and a rate). It can also be a `.ts` or `.js` module whose default " +
             "export is a film, as that data or made with `Film.make`. Its frames go where `render`'s go: PNG frames, " +
             "raw RGBA or a video. `--to svg` writes each frame's SVG into a folder instead, and needs no rasterizer. " +

@@ -8,7 +8,7 @@
  * @since 0.1.0
  */
 import * as Mix from "effect-diagram/Mix"
-import * as Stage from "effect-diagram/Stage"
+import * as Page from "effect-diagram/Page"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
@@ -34,7 +34,7 @@ export const STILL: Act = { squash: 1, lift: 0, rack: 0, bulge: 0 }
 /** Its last touch: how many it has made, the part, a hover or a press, and the press's clicks. */
 export const Touch = /*#__PURE__*/ Schema.Struct({
   count: Schema.Int,
-  part: Stage.Part,
+  part: Page.Part,
   kind: /*#__PURE__*/ Schema.Literals(["none", "hover", "press"]),
   clicks: Schema.Int,
   /** What touched: its feet, a mitten, or, with no mittens on, a corner of its box. */

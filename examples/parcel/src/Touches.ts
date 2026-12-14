@@ -7,8 +7,8 @@
  *
  * @since 0.1.0
  */
+import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
@@ -19,10 +19,10 @@ import * as Poses from "./Poses.ts"
 import * as Reach from "./Reach.ts"
 import type { State } from "./State.ts"
 
-/** Where a part is on the stage: its box, its middle, and how far from the middle a touch is still on the part. */
+/** Where a part is on the page: its box, its middle, and how far from the middle a touch is still on the part. */
 const partOf = (part: string) =>
   Effect.gen(function*() {
-    const snapshot = yield* (yield* Stage.Stage).now
+    const snapshot = yield* (yield* Page.Page).now
     const { box } = yield* Effect.fromOption(HashMap.get(snapshot.parts, part)).pipe(
       Effect.mapError(() => new Script.UnknownPart({ part }))
     )

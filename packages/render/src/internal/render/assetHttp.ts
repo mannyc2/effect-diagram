@@ -5,12 +5,14 @@
  * 1. the caller's `allow` on the address, and again on every redirect, which is followed here, by hand, never by the
  *    client (fetch is asked for `redirect: "manual"`), at most `maxRedirects` times;
  * 2. the host: an address written as an IP is refused when it is loopback, link-local, private (RFC 1918), unique-local,
- *    shared, multicast or reserved, as is `localhost`; with `resolveHost`, every address a name resolves to is checked
- *    the same way;
+ *    shared, multicast or reserved, in any form a socket reads (octal and hex IPv4, IPv4 carried in IPv6), as is
+ *    `localhost`; with `resolveHost`, every address a name resolves to is checked the same way; and the addresses
+ *    checked are handed to the client (`PinnedHost`), for it to connect to;
  * 3. the bytes' own signature, never `Content-Type`: PNG, JPEG, GIF or WebP, and SVG or XML (anything that opens with
  *    `<`) refused whatever the label says;
  * 4. size, counted as the body streams in and cut past `maxBytes` (`Content-Length` is never trusted, only used to
- *    refuse early);
+ *    refuse early), and every response released as its hop ends (`HttpClient.withScope`): a redirect, a refusal or a
+ *    body cut short aborts its request, so no connection waits on a collector;
  * 5. pixels, read from the header (PNG IHDR, JPEG SOF, GIF, WebP) before any decoder sees the bytes: past `maxPixels`,
  *    refused;
  * 6. each refusal and each network failure an `AssetError` naming the address and why.
@@ -18,11 +20,14 @@
  * What reads is kept (`RequestResolver.asCache`, `cacheCapacity` addresses), so the frames of a video fetch a picture
  * once and lookups asked at once are one fetch; what fails is tried again next time.
  *
- * The library resolves no names itself (it reads no platform): a host that wants every address a name resolves to
- * checked passes `resolveHost` (the command's host through its own resolver), and a host that also wants the
- * connection pinned to the address it checked gives a client that connects to it.
+ * The library resolves no names and opens no connections itself (it reads no platform): a host that wants every
+ * address a name resolves to checked passes `resolveHost` (the command's host through its own resolver), and a host
+ * that wants the connection pinned to the addresses checked, so a name that answers otherwise when looked up again
+ * (DNS rebinding) is never reached, gives a client that connects only to the addresses `PinnedHost` hands it. A
+ * client that resolves the name again itself, as fetch does, is checked but not pinned.
  */
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -37,7 +42,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
-import * as String from "effect/String"
+import { canonicalIp, isLocalName, isPublicIp, readIp } from "./assetAddress.ts"
 import type { AssetError } from "./assets.ts"
 import { Assets, make, mimeOf, refuse, sizeOf } from "./assets.ts"
 
@@ -75,9 +80,36 @@ export interface HttpAssetsOptions {
   readonly retry?: Schedule.Schedule<unknown, unknown> | undefined
   /** How many addresses' pictures are kept (`128`). */
   readonly cacheCapacity?: number | undefined
-  /** The addresses a name resolves to, each checked as an address written as an IP is (none: names are not resolved). */
+  /**
+   * The addresses a name resolves to, each checked as an address written as an IP is, and handed to the client in
+   * `PinnedHost` (none: names are not resolved here, and the client resolves them).
+   */
   readonly resolveHost?: ((hostname: string) => Effect.Effect<ReadonlyArray<string>, AssetError>) | undefined
 }
+
+/**
+ * A host a request of `layerHttp` goes to, and the addresses checked for it, each in its one canonical form: IPv4 in
+ * dotted decimal, IPv6 as its eight groups in hex.
+ * @stability unstable
+ */
+export interface Pinned {
+  /** The host as the address names it: a name, or an IP as the URL writes it. */
+  readonly hostname: string
+  /** The addresses checked: the IP itself, or every address `resolveHost` gave the name. */
+  readonly addresses: ReadonlyArray<string>
+}
+
+/**
+ * The addresses `layerHttp` checked for the host of the request a client runs, in the context it runs the request in
+ * (`Context.getOption(fiber.context, PinnedHost)` in an `HttpClient.make` runner). The library resolves no names and
+ * opens no connections, so pinning is the client's: one that connects only to these addresses (the host kept for TLS
+ * and `Host`) never reaches an address a name answers with when it is looked up again (DNS rebinding). A name is
+ * handed over only when `resolveHost` resolved it.
+ * @stability unstable
+ */
+export class PinnedHost
+  extends /*#__PURE__*/ Context.Service<PinnedHost, Pinned>()("effect-diagram/Assets/PinnedHost")
+{}
 
 const MIB = 1024 * 1024
 /** The most redirects any options may ask to follow. */
@@ -85,115 +117,12 @@ const MOST_REDIRECTS = 10
 /** The kinds fetched: no AVIF, which no header check here reads before decoding. */
 const FETCHED: ReadonlySet<string> = /*#__PURE__*/ new Set(["image/png", "image/jpeg", "image/gif", "image/webp"])
 
-// Addresses never fetched ---------------------------------------------------------------------------------------------
-
-/** An IPv4 address's four numbers; none for anything else. */
-const quad = (host: string): ReadonlyArray<number> | undefined => {
-  const parts = String.split(host, ".")
-  if (parts.length !== 4 || !Array.every(parts, (p) => /^\d{1,3}$/.test(p))) return undefined
-  const n = Array.map(parts, (p) => globalThis.Number(p))
-  return Array.every(n, (x) => x <= 255) ? n : undefined
-}
-
-/** The IPv4 ranges never fetched, as [first address, prefix length]. */
-const BLOCKED_V4: ReadonlyArray<readonly [string, number]> = [
-  ["0.0.0.0", 8], // this network
-  ["10.0.0.0", 8], // private
-  ["100.64.0.0", 10], // shared (carrier-grade NAT)
-  ["127.0.0.0", 8], // loopback
-  ["169.254.0.0", 16], // link-local, where clouds keep their metadata
-  ["172.16.0.0", 12], // private
-  ["192.0.0.0", 24], // protocol assignments
-  ["192.0.2.0", 24], // documentation
-  ["192.168.0.0", 16], // private
-  ["198.18.0.0", 15], // benchmarking
-  ["198.51.100.0", 24], // documentation
-  ["203.0.113.0", 24], // documentation
-  ["224.0.0.0", 4], // multicast
-  ["240.0.0.0", 4] // reserved, broadcast among them
-]
-
-const valueOf = (q: ReadonlyArray<number>): number => Array.reduce(q, 0, (acc, part) => acc * 256 + part)
-
-const publicV4 = (q: ReadonlyArray<number>): boolean => {
-  const ip = valueOf(q)
-  return !Array.some(BLOCKED_V4, ([first, bits]) => {
-    const span = 2 ** (32 - bits)
-    return Math.floor(ip / span) === Math.floor(valueOf(quad(first) ?? []) / span)
-  })
-}
-
-const ZEROS: ReadonlyArray<string> = ["0", "0", "0", "0", "0", "0", "0", "0"]
-
-/** An IPv6 address's eight groups (brackets and a zone dropped, a dotted IPv4 tail read); none for anything else. */
-const groups = (host: string): ReadonlyArray<number> | undefined => {
-  let h = String.replace(String.replace(host, /^\[|\]$/g, ""), /%.*$/, "")
-  if (!String.includes(":")(h)) return undefined
-  const tail = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(h)
-  if (tail !== null) {
-    const q = quad(tail[1] ?? "")
-    if (q === undefined) return undefined
-    const [a, b, c, d] = [q[0] ?? 0, q[1] ?? 0, q[2] ?? 0, q[3] ?? 0]
-    h = `${String.slice(h, 0, h.length - (tail[1] ?? "").length)}${(a * 256 + b).toString(16)}:${
-      (c * 256 + d).toString(16)
-    }`
-  }
-  const halves = String.split(h, "::")
-  if (halves.length > 2) return undefined
-  const read = (s: string | undefined) => (s === undefined || s === "" ? [] : String.split(s, ":"))
-  const [left, right] = [read(halves[0]), read(halves[1])]
-  const fill = halves.length === 2 ? 8 - left.length - right.length : 0
-  if (fill < 0) return undefined
-  const all = [...left, ...Array.take(ZEROS, fill), ...right]
-  if (all.length !== 8 || !Array.every(all, (g) => /^[0-9a-f]{1,4}$/i.test(g))) return undefined
-  return Array.map(all, (g) => globalThis.Number.parseInt(g, 16))
-}
-
-/** The IPv4 address an IPv6 address carries (mapped, compatible, NAT64 or 6to4); none when it carries none. */
-const carried = (g: ReadonlyArray<number>): ReadonlyArray<number> | undefined => {
-  const at = (i: number) => g[i] ?? 0
-  const four = (hi: number, lo: number) => [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff]
-  const zeros = (from: number, to: number) => Array.every(Array.range(from, to), (i) => at(i) === 0)
-  if (zeros(0, 4) && at(5) === 0xffff) return four(at(6), at(7)) // ::ffff:a.b.c.d
-  if (zeros(0, 5) && (at(6) !== 0 || at(7) > 1)) return four(at(6), at(7)) // ::a.b.c.d
-  if (at(0) === 0x64 && at(1) === 0xff9b && zeros(2, 5)) return four(at(6), at(7)) // 64:ff9b::/96
-  if (at(0) === 0x2002) return four(at(1), at(2)) // 6to4
-  return undefined
-}
-
-const publicV6 = (g: ReadonlyArray<number>): boolean => {
-  const first = g[0] ?? 0
-  const inner = carried(g)
-  if (inner !== undefined) return publicV4(inner)
-  if (Array.every(g, (x) => x === 0)) return false // ::
-  if (Array.every(Array.take(g, 7), (x) => x === 0) && g[7] === 1) return false // ::1
-  if ((first & 0xffc0) === 0xfe80 || (first & 0xffc0) === 0xfec0) return false // link-local, site-local
-  if ((first & 0xfe00) === 0xfc00) return false // unique-local
-  if ((first & 0xff00) === 0xff00) return false // multicast
-  if (first === 0x2001 && g[1] === 0x0db8) return false // documentation
-  return true
-}
-
-/**
- * Whether an address written as an IP may be fetched: not loopback, link-local, private, unique-local, shared,
- * multicast or reserved, nor an IPv6 address carrying such an IPv4 address. A name is not an address: none.
- */
-export const isPublicAddress = (address: string): Option.Option<boolean> => {
-  const q = quad(address)
-  if (q !== undefined) return Option.some(publicV4(q))
-  const g = groups(address)
-  return g === undefined ? Option.none() : Option.some(publicV6(g))
-}
-
-/** A name that always means this machine. */
-const isLocalName = (host: string): boolean => {
-  const name = String.toLowerCase(String.replace(host, /\.$/, ""))
-  return name === "" || name === "localhost" || String.endsWith(".localhost")(name)
-}
-
 // Fetching ------------------------------------------------------------------------------------------------------------
 
 const REDIRECTS: ReadonlySet<number> = /*#__PURE__*/ new Set([301, 302, 303, 307, 308])
+
+/** What one hop ends in: the picture's bytes, or the address it redirects to. */
+type Hop = { readonly _tag: "Bytes"; readonly bytes: Uint8Array } | { readonly _tag: "Redirect"; readonly url: URL }
 
 /** The bytes as they stream in, cut once they pass `most`. */
 const bounded = (href: string, response: HttpClientResponse.HttpClientResponse, most: number) =>
@@ -246,8 +175,8 @@ const vetted = (href: string, bytes: Uint8Array, maxPixels: number): Effect.Effe
 /**
  * Pictures from web addresses over the program's `HttpClient`, each checked six ways before a writer sees it (the
  * caller's `allow` on every hop, the host's addresses, the bytes' signature with SVG refused, size as it streams,
- * pixels from the header, and every refusal an `AssetError`), and kept once read. Raster data URLs decode in place;
- * any other address is refused.
+ * pixels from the header, and every refusal an `AssetError`), and kept once read. Raster data URLs decode in place,
+ * held to the same signature, `maxBytes` and `maxPixels`; any other address is refused.
  * @stability unstable
  */
 export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never, HttpClient.HttpClient> =>
@@ -259,17 +188,25 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
       const maxPixels = options.maxPixels ?? 64_000_000
       const timeout = options.timeout ?? Duration.seconds(10)
       const given = yield* HttpClient.HttpClient
-      const client = options.retry === undefined
-        ? HttpClient.retryTransient(given, { schedule: Schedule.exponential(Duration.millis(200)), times: 2 })
-        : HttpClient.retryTransient(given, { schedule: options.retry })
+      // Every request the client sends (each try again included) belongs to the scope of the hop that sent it, and is
+      // aborted when that scope closes: a response this layer does not read to its end (a redirect, a refusal, a body
+      // past `maxBytes`) releases its connection then, not when a collector finds it.
+      const client = HttpClient.withScope(
+        options.retry === undefined
+          ? HttpClient.retryTransient(given, { schedule: Schedule.exponential(Duration.millis(200)), times: 2 })
+          : HttpClient.retryTransient(given, { schedule: options.retry })
+      )
       // The client is asked to leave redirects to this layer: fetch follows them itself unless told not to.
       const manual = Effect.map(
         Effect.serviceOption(FetchHttpClient.RequestInit),
         (given): globalThis.RequestInit => ({ ...Option.getOrUndefined(given), redirect: "manual" })
       )
 
-      /** Whether `url` may be fetched: allowed, on the web, without credentials, and on a public address. */
-      const vet = (href: string, url: URL) =>
+      /**
+       * Whether `url` may be fetched (allowed, on the web, without credentials, and on a public address), and the
+       * addresses checked for its host: none for a name when no `resolveHost` resolves it.
+       */
+      const vet = (href: string, url: URL): Effect.Effect<Option.Option<Pinned>, AssetError> =>
         Effect.gen(function*() {
           if (url.protocol !== "http:" && url.protocol !== "https:") {
             return yield* refuse(href, `${url.protocol} is not fetched: only http and https are`)
@@ -277,56 +214,75 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
           if (url.username !== "" || url.password !== "") return yield* refuse(href, "it carries credentials")
           if (!options.allow(url)) return yield* refuse(href, `${url.host} is not allowed`)
           if (isLocalName(url.hostname)) return yield* refuse(href, `${url.hostname} is this machine`)
-          const literal = isPublicAddress(url.hostname)
+          const literal = readIp(url.hostname)
           if (Option.isSome(literal)) {
-            if (!literal.value) return yield* refuse(href, `${url.hostname} is not a public address`)
-            return
+            if (!isPublicIp(literal.value)) return yield* refuse(href, `${url.hostname} is not a public address`)
+            return Option.some({ hostname: url.hostname, addresses: [canonicalIp(literal.value)] })
           }
-          if (options.resolveHost === undefined) return
+          if (options.resolveHost === undefined) return Option.none()
           const addresses = yield* options.resolveHost(url.hostname)
           if (addresses.length === 0) return yield* refuse(href, `${url.hostname} resolves to no address`)
-          const inner = Array.findFirst(addresses, (a) => !Option.getOrElse(isPublicAddress(a), () => false))
+          const read = Array.map(addresses, (a) => [a, readIp(a)] as const)
+          const inner = Array.findFirst(read, ([, ip]) => !Option.exists(ip, isPublicIp))
           if (Option.isSome(inner)) {
-            return yield* refuse(href, `${url.hostname} resolves to ${inner.value}, which is not a public address`)
+            return yield* refuse(href, `${url.hostname} resolves to ${inner.value[0]}, which is not a public address`)
           }
+          return Option.some({
+            hostname: url.hostname,
+            addresses: Array.map(Array.getSomes(Array.map(read, ([, ip]) => ip)), canonicalIp)
+          })
         })
 
-      const get = (href: string, url: URL) =>
-        client.execute(HttpClientRequest.get(url, { headers: { accept: "image/png,image/jpeg,image/gif,image/webp" } }))
-          .pipe(
-            Effect.provideServiceEffect(FetchHttpClient.RequestInit, manual),
-            Effect.mapError((e) => refuse(href, `it did not load: ${e.message}`))
+      /** The response to a GET of `url`, the addresses checked for its host handed to the client. */
+      const get = (href: string, url: URL, pinned: Option.Option<Pinned>) => {
+        const request = HttpClientRequest.get(url, { headers: { accept: "image/png,image/jpeg,image/gif,image/webp" } })
+        const sent = client.execute(request).pipe(
+          Effect.provideServiceEffect(FetchHttpClient.RequestInit, manual),
+          Effect.mapError((e) => refuse(href, `it did not load: ${e.message}`))
+        )
+        return Option.match(pinned, { onNone: () => sent, onSome: (p) => Effect.provideService(sent, PinnedHost, p) })
+      }
+
+      /**
+       * One hop: the picture's bytes, or the address it redirects to, its requests released as it ends, whatever they
+       * answered.
+       */
+      const hop = (href: string, url: URL, hops: number): Effect.Effect<Hop, AssetError> =>
+        Effect.scoped(Effect.gen(function*() {
+          const response = yield* get(href, url, yield* vet(href, url))
+          if (REDIRECTS.has(response.status)) {
+            if (hops >= maxRedirects) return yield* refuse(href, `it redirects more than ${maxRedirects} times`)
+            const location = Headers.get(response.headers, "location")
+            if (Option.isNone(location)) return yield* refuse(href, `it answered ${response.status} with no Location`)
+            const next = Url.fromString(location.value, url)
+            if (Result.isFailure(next)) return yield* refuse(href, `its redirect ${location.value} does not read`)
+            return { _tag: "Redirect", url: next.success }
+          }
+          if (!Number.between(response.status, { minimum: 200, maximum: 299 })) {
+            return yield* refuse(href, `it answered ${response.status}`)
+          }
+          const declared = Option.flatMap(
+            Headers.get(response.headers, "content-length"),
+            (n) => Option.fromUndefinedOr(globalThis.Number.isFinite(+n) ? +n : undefined)
           )
+          if (Option.isSome(declared) && declared.value > maxBytes) {
+            return yield* refuse(href, `it says it is ${declared.value} bytes, more than ${maxBytes}`)
+          }
+          return { _tag: "Bytes", bytes: yield* bounded(href, response, maxBytes) }
+        }))
 
       const load = (href: string): Effect.Effect<Uint8Array, AssetError> =>
         Effect.gen(function*() {
-          const first = yield* Effect.fromResult(
-            Result.mapError(Url.fromString(href), () => refuse(href, "it is not a web address"))
-          )
-          let [url, hops] = [first, 0]
+          let [url, hops] = [
+            yield* Effect.fromResult(
+              Result.mapError(Url.fromString(href), () => refuse(href, "it is not a web address"))
+            ),
+            0
+          ]
           while (true) {
-            yield* vet(href, url)
-            const response = yield* get(href, url)
-            if (REDIRECTS.has(response.status)) {
-              if (hops >= maxRedirects) return yield* refuse(href, `it redirects more than ${maxRedirects} times`)
-              const location = Headers.get(response.headers, "location")
-              if (Option.isNone(location)) return yield* refuse(href, `it answered ${response.status} with no Location`)
-              const next = Url.fromString(location.value, url)
-              if (Result.isFailure(next)) return yield* refuse(href, `its redirect ${location.value} does not read`)
-              ;[url, hops] = [next.success, hops + 1]
-              continue
-            }
-            if (!Number.between(response.status, { minimum: 200, maximum: 299 })) {
-              return yield* refuse(href, `it answered ${response.status}`)
-            }
-            const declared = Option.flatMap(
-              Headers.get(response.headers, "content-length"),
-              (n) => Option.fromUndefinedOr(globalThis.Number.isFinite(+n) ? +n : undefined)
-            )
-            if (Option.isSome(declared) && declared.value > maxBytes) {
-              return yield* refuse(href, `it says it is ${declared.value} bytes, more than ${maxBytes}`)
-            }
-            return yield* vetted(href, yield* bounded(href, response, maxBytes), maxPixels)
+            const next = yield* hop(href, url, hops)
+            if (next._tag === "Bytes") return next.bytes
+            ;[url, hops] = [next.url, hops + 1]
           }
         }).pipe(
           Effect.timeoutOrElse({
@@ -338,7 +294,12 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
 
       return yield* make(
         (href) => (/^https?:/i.test(href) ? load(href) : Effect.fail(refuse(href, "layerHttp fetches web addresses"))),
-        options.cacheCapacity ?? 128
+        options.cacheCapacity ?? 128,
+        // Every picture, a data URL's too, which no fetch counted: its size, its signature and its pixels.
+        (href, bytes) =>
+          bytes.length > maxBytes
+            ? Effect.fail(refuse(href, `it is larger than ${maxBytes} bytes`))
+            : vetted(href, bytes, maxPixels)
       )
     })
   )

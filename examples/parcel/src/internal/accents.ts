@@ -1,11 +1,11 @@
 /**
  * How Parcel's accents look (`Accents`): each drawn into a scene by its age, the spike's looks
  * (`benchmark/hero-v3/spike/scene.ts`) mark by mark, and the numbers that say when each is set off and how long it
- * lives. Lengths of space are stage px at scale 1, times Parcel's scale where it stands, and of time ms.
+ * lives. Lengths of space are page px at scale 1, times Parcel's scale where it stands, and of time ms.
  */
+import type * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import type * as Script from "effect-diagram/Script"
-import type * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -287,7 +287,7 @@ export const emote = (word: string, at: Point, k: number, tilt: number, hold: nu
 }
 
 /** A dashed rounded ring round a box, marching, faded in and out over its life. */
-export const halo = (box: Stage.Box, life: number): Painter<never> => (scene, id, age) => {
+export const halo = (box: Page.Box, life: number): Painter<never> => (scene, id, age) => {
   const { pad } = LOOKS.halo
   const shown = Math.min(1, age / LOOKS.halo.in, (life - age) / LOOKS.halo.out)
   const ring: Scene.Mark = {
@@ -336,10 +336,10 @@ export const marker = <R>(line: Line<R>, from: Point, read: number): Painter<R> 
     return Scene.overlay(scene, [stroke])
   })
 
-/** Where a marker under a part's words starts: into the words and under them; none for a part the stage lacks. */
-export const underline = (snapshot: Stage.Snapshot, part: string): Option.Option<Point> =>
+/** Where a marker under a part's words starts: into the words and under them; none for a part the page lacks. */
+export const underline = (snapshot: Page.Snapshot, part: string): Option.Option<Point> =>
   Option.map(HashMap.get(snapshot.parts, part), (shape) => {
-    const boxes: Array.NonEmptyReadonlyArray<Stage.Box> = Array.match(shape.words ?? [], {
+    const boxes: Array.NonEmptyReadonlyArray<Page.Box> = Array.match(shape.words ?? [], {
       onEmpty: () => Array.of(shape.box),
       onNonEmpty: (words) => Array.map(words, (w) => w.box)
     })
@@ -350,10 +350,10 @@ export const underline = (snapshot: Stage.Snapshot, part: string): Option.Option
   })
 
 /**
- * Its shadow on the stage's surface under its feet, as its drawing casts one; none offstage, over nothing, or when its
+ * Its shadow on the page's surface under its feet, as its drawing casts one; none offstage, over nothing, or when its
  * state names a surface and its own drawing casts it.
  */
-export const shadowOf = (snapshot: Stage.Snapshot, state: State): ReadonlyArray<Scene.Mark> =>
+export const shadowOf = (snapshot: Page.Snapshot, state: State): ReadonlyArray<Scene.Mark> =>
   state.on === "" || state.shadow !== undefined
     ? []
     : Option.match(

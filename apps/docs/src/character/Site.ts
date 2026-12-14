@@ -1,7 +1,7 @@
 /**
  * The docs site as a host (DESIGN-3 §15, §19): the library's host services as layers, written here where the host
- * is used; it takes nothing from any other host. Its stage is the page as `Dom.ts` reads it, staged when a run starts
- * and when an edit's move is done. Its screen is the overlay: each frame's marks set on the overlay's paths by id and
+ * is used; it takes nothing from any other host. Its page is the docs page as `Dom.ts` reads it, set when a run
+ * starts and when an edit's move is done. Its screen is the overlay: each frame's marks set on the overlay's paths by id and
  * the bubble put beside the body, the only writes in a frame, all inside the character's own root. Its input is a
  * press on the page: one class on the part (the CSS animates it) and a control's own action; and a live board's
  * part held, carried and let go as a reader's pointer would, the drop read back from the board's model once it has
@@ -10,7 +10,7 @@
  * draws no frame the page would not show.
  */
 import * as Host from "effect-diagram/Host"
-import * as Stage from "effect-diagram/Stage"
+import * as Page from "effect-diagram/Page"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import type * as Clock from "effect/Clock"
@@ -24,15 +24,15 @@ import * as Schema from "effect/Schema"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { DROP, type DropAsk, LANDED, type Landed, type LandedAsk, MODEL, type ModelAsk } from "../islands/dropAsk.ts"
 import * as Dom from "./Dom.ts"
+import * as Geo from "./Geometry.ts"
 import type { Names, Runtime } from "./Model.ts"
 import * as Shapes from "./Shapes.ts"
-import * as Geo from "./Stage.ts"
 import { type Fact, State } from "./State.ts"
 import { pressed, type Touch } from "./Tour.ts"
 
-/** The reading a line plays on, from the reference the overlay stages the page in. */
-const stage = (ref: SubscriptionRef.SubscriptionRef<Stage.Snapshot>): Layer.Layer<Stage.Stage> =>
-  Layer.succeed(Stage.Stage, Stage.Stage.of({ now: SubscriptionRef.get(ref), changes: SubscriptionRef.changes(ref) }))
+/** The page a line plays on, from the reference the overlay keeps its reading in. */
+const page = (ref: SubscriptionRef.SubscriptionRef<Page.Snapshot>): Layer.Layer<Page.Page> =>
+  Layer.succeed(Page.Page, Page.Page.of({ now: SubscriptionRef.get(ref), changes: SubscriptionRef.changes(ref) }))
 
 const keyOf = (t: Touch): string => `${t.anchor}\u0000${t.cls}`
 
@@ -97,9 +97,9 @@ const landing = (drop: Drop, landed: Option.Option<Landed>): Effect.Effect<void,
  */
 const input = (rt: Runtime, names: Names): Layer.Layer<Host.Input> => {
   let held: Element | undefined
-  const send = (type: "pointerdown" | "pointermove" | "pointerup", at: Stage.Point | undefined) =>
+  const send = (type: "pointerdown" | "pointermove" | "pointerup", at: Page.Point | undefined) =>
     held === undefined || at === undefined ? undefined : Dom.pointer(rt.win, held, type, at)
-  const release = (f: { readonly part: string; readonly into?: string | undefined }, at: Stage.Point | undefined) => {
+  const release = (f: { readonly part: string; readonly into?: string | undefined }, at: Page.Point | undefined) => {
     const island = held
     held = undefined
     if (island === undefined || at === undefined) return Effect.void
@@ -143,32 +143,33 @@ export const posesOn = (doc: Document): State["poses"] =>
   })
 
 /** Where a part dropped lands, its box in document px, as the live board it is on answers: none where it can't. */
-const dropAt = (rt: Runtime, parts: Stage.Snapshot["parts"], f: Extract<Fact, { _tag: "Dropped" }>) => {
+const dropAt = (rt: Runtime, parts: Page.Snapshot["parts"], f: Extract<Fact, { _tag: "Dropped" }>) => {
   const found = Option.all([HashMap.get(parts, f.part), Dom.boardOf(rt.doc, f.part), Dom.boardOf(rt.doc, f.into ?? "")])
   if (Option.isNone(found)) return Effect.succeedNone
   const [{ box }, on, into] = found.value
   const at = { x: Geo.grip(box).x - rt.win.scrollX, y: Geo.grip(box).y - rt.win.scrollY }
-  return Effect.callback<Option.Option<Stage.Box>>((resume) => {
-    const moved = (q: Stage.Point): Stage.Box => ({ ...box, x: box.x + q.x - at.x, y: box.y + q.y - at.y })
-    const reply = (q?: Stage.Point) => resume(Effect.succeed(Option.map(Option.fromNullishOr(q), moved)))
+  return Effect.callback<Option.Option<Page.Box>>((resume) => {
+    const moved = (q: Page.Point): Page.Box => ({ ...box, x: box.x + q.x - at.x, y: box.y + q.y - at.y })
+    const reply = (q?: Page.Point) => resume(Effect.succeed(Option.map(Option.fromNullishOr(q), moved)))
     const detail: DropAsk = { part: on.part, into: into.part, at, reply }
     on.island.dispatchEvent(new CustomEvent(DROP, { detail }))
   }).pipe(Effect.timeoutOption(1000), Effect.map(Option.flatten))
 }
 
 /**
- * The places the drops among `facts` land, staged before they are told: the live board each part is on asked where
- * the part, gripped where the body grips it, goes in the state its drop names (`Drag.targetOf`, islands/Carry.ts).
+ * The places the drops among `facts` land, set on the page before they are told: the live board each part is on
+ * asked where the part, gripped where the body grips it, goes in the state its drop names (`Drag.targetOf`,
+ * islands/Carry.ts).
  */
-export const stageDrops = (rt: Runtime, facts: ReadonlyArray<Fact>) =>
+export const placeDrops = (rt: Runtime, facts: ReadonlyArray<Fact>) =>
   Effect.gen(function*() {
-    const snapshot = yield* SubscriptionRef.get(rt.stage)
+    const snapshot = yield* SubscriptionRef.get(rt.page)
     let parts = snapshot.parts
     for (const f of Array.filter(facts, (f) => f._tag === "Dropped")) {
       const box = yield* dropAt(rt, snapshot.parts, f)
       if (Option.isSome(box)) parts = HashMap.set(parts, Geo.dropKey(f.part, f.into ?? ""), { box: box.value })
     }
-    if (parts !== snapshot.parts) yield* SubscriptionRef.set(rt.stage, { ...snapshot, parts })
+    if (parts !== snapshot.parts) yield* SubscriptionRef.set(rt.page, { ...snapshot, parts })
   })
 
 const setAttribute = (el: Element, name: string, value: string): void => {
@@ -206,15 +207,15 @@ const screen = (svg: Element, doc: Document): Layer.Layer<Host.Screen> => {
 }
 
 /**
- * The docs site as the overlay's host: its screen, its stage, its input, and text measured on a canvas (a line never
+ * The docs site as the overlay's host: its screen, its page, its input, and text measured on a canvas (a line never
  * draws text: the character's drawing is its own).
  */
 export const layer = (
   rt: Runtime,
   names: Names,
   svg: Element
-): Layer.Layer<Host.Screen | Host.Input | Stage.Stage | Text.TextMetrics> =>
-  Layer.mergeAll(screen(svg, rt.doc), stage(rt.stage), input(rt, names), Text.layerCanvas)
+): Layer.Layer<Host.Screen | Host.Input | Page.Page | Text.TextMetrics> =>
+  Layer.mergeAll(screen(svg, rt.doc), page(rt.page), input(rt, names), Text.layerCanvas)
 
 /** A run's clock: the page's frames, each moving its time on by the time since the frame before, at most 100 ms. */
 export const frames = (win: Window): Clock.Clock => {

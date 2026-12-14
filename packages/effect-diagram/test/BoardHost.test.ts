@@ -1,6 +1,6 @@
 /**
  * A board as a film's host and as one of a film's cast (DESIGN-3 §15, §9 item 7, §11), on the kanban guide's board
- * driven by `TestSession`, time on the TestClock. As a host, its parts are the stage, read again when a drop lands and
+ * driven by `TestSession`, time on the TestClock. As a host, its parts are the page, read again when a drop lands and
  * never on a drag's frames; a contact reaches its pointer as a hand's would, and a drop is checked against its model;
  * its view shows a film's picture over the board. As a cast, a hand that grips the card, carries it and lets it go
  * in Done is drawn with the board under it, each frame of the carry replayed from the grip: the film gives the same
@@ -19,9 +19,9 @@ import * as Host from "effect-diagram/Host"
 import * as HostTesting from "effect-diagram/HostTesting"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
@@ -136,22 +136,22 @@ const hand = (
 const serviceOf = <I, S, E, RL>(key: Context.Key<I, S>, layer: Layer.Layer<I, E, RL>) =>
   Effect.provide(Effect.service(key), layer)
 
-describe("Board.stage", () => {
+describe("Board.page", () => {
   it.effect("reads a board's parts under its name, and again when a drop lands, never on a drag's frames", () =>
     scoped(Effect.gen(function*() {
       const s = yield* TestSession.make(Kanban)(kanban, { animate: false })
       const before = (yield* s.state).scene
-      const stage = yield* serviceOf(Stage.Stage, Board.stage(s.board, { name: "kanban" }))
-      const now = yield* stage.now
+      const page = yield* serviceOf(Page.Page, Board.page(s.board, { name: "kanban" }))
+      const now = yield* page.now
       // Each part's box and label, under the board's name; each box's top a surface; the whole scene in view.
       const card = Option.getOrThrow(Array.findFirst(Scene.parts(before), (p) => p.part === CARD))
       expect(HashMap.get(now.parts, `kanban#${CARD}`)).toEqual(Option.some({ box: card.box, label: card.label }))
       expect(HashMap.size(now.parts)).toBe(Scene.parts(before).length)
-      expect(now.surfaces).toEqual(Stage.tops(now.parts))
+      expect(now.surfaces).toEqual(Page.tops(now.parts))
       expect(now.view).toEqual({ x: 0, y: 0, width: before.width, height: before.height })
-      expect(yield* stage.now).toBe(now)
-      const read = yield* Ref.make<ReadonlyArray<Stage.Snapshot>>([])
-      yield* Effect.forkScoped(Stream.runForEach(stage.changes, (r) => Ref.update(read, Array.append(r))))
+      expect(yield* page.now).toBe(now)
+      const read = yield* Ref.make<ReadonlyArray<Page.Snapshot>>([])
+      yield* Effect.forkScoped(Stream.runForEach(page.changes, (r) => Ref.update(read, Array.append(r))))
       yield* s.settle
       expect(yield* Ref.get(read)).toEqual([now])
       // A drag draws frames of its own: the board's parts are where they were until the drop lands.

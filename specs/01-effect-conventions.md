@@ -74,7 +74,8 @@ Do NOT misuse `ExecutionPlan` for input-based routing or build-time selection:
 
 1. **Input-based routing** (e.g., graph size/capabilities → solver): explicit router service (`Layout.route(routes, otherwise)`).
 2. **Build-time acquisition fallback** (e.g., native resvg → WASM pool → JS): `Layer.catchCause` (`Png.layerAuto`, `Layout.layerElkOrBuiltin`) — chosen once when the layer builds.
-3. **Config-driven layer choice** (`effect-diagram/Layers`): `Layer.unwrap`.
+3. **Config-driven layer choice** (a host's, as `apps/cli` reads its config): `Layer.unwrap`. The `effect-diagram/Layers`
+   presets read no config: each is a constant layer.
 4. **Call-time retry & fallback on transient error**: `ExecutionPlan.make({ provide, attempts }, ...)` applied explicitly via `Effect.withExecutionPlan(plan)` (with expensive layers memoised outside the plan) and `Stream.withExecutionPlan(plan, { preventFallbackOnPartialStream: true })` for streams.
 
 #### Canonical Naming Table (Zero Collisions Across All 5 Primitives)
@@ -146,12 +147,20 @@ Do NOT misuse `ExecutionPlan` for input-based routing or build-time selection:
    ```ts
    export const slots = ["fonts", "assets", "look", "presets", "rasterizer", "encoder", "engines", "types"] as const
    ```
-4. **Curated Composite Host Layers (`effect-diagram/Layers`):** Built cleanly with `Layer.unwrap` & `Layer.catchCause`:
-   - `Layers.standard` / `Layers.browser`: `Text.layerBuiltin` + `FrameClock.layerRaf` + `Look.layer(Look.standard)`
-   - `Layers.ui`: `Text.layerBuiltin` + `FrameClock.layerUi` + `Preferences.layerUi` + `Look.layer(Look.standard)`
-   - `Layers.headless`: `Text.layerTables` (over `Text.layerFontsBuiltin`) + `FrameClock.layerClock` + `Look.layer(Look.standard)`
-   - `Layers.video(options?)`: `Layers.headless` + `Png.layerAuto` (`Layer.catchCause`) + optional `Assets.layerFiles(root)`
-   - `Layers.test(options?)`: `Testing.TestTextMetrics` + `FrameClock.layerClock` + `Assets.layerMemory(options?.assets ?? new Map())`
+4. **Curated Composite Host Layers (`effect-diagram/Layers`, `@effect-diagram/board/Layers`):** four constant layers,
+   each a `Layer.mergeAll` of the services a program asks for by name (curation/04 "One-Line Layer Presets", contract
+   C3; built 2026-12-14). `Look.Current` and `FrameClock` are references with defaults (`Look.standard`, 60 fps paced
+   on Effect's `Clock`), so no preset provides them.
+   - `Layers.headless`: `Text.layerBuiltin` + `Text.layerFontsBuiltin` + `Layout.layerBuiltins` +
+     `Preferences.layerStatic(false)`. Pure: no platform.
+   - `Layers.render`: `headless` + `Png.layerAuto` (its own `Layer.catchCause` chain). The rasterizer reads its WASM
+     and faces through `FileSystem` and `Path`, and the library reads no platform, so `render` requires them in its
+     type and the host provides them (`BunServices.layer`).
+   - `Layers.browser`: `headless` until M2, when `FrameClock.layerUi`, `Preferences.layerUi` and `A11y.layerUi` (with
+     its `Announcer`) join.
+   - `Layers.test`: `headless`: the built-in measure is alike on every machine, and `FrameClock`'s default is driven by
+     `TestClock`.
+   - Every preset gains `Drag.VarySolver` (`Drag.layerLevenbergMarquardt`) in M2.
 5. **Standard Library Alignments:**
    - `@effect-diagram/doc/Patch`: `Patch.differ(diagram): Differ.Differ<M, Patch.Patch>` + separate `Patch.rebase(self, over): Option.Option<Patch.Patch>`.
    - `@effect-diagram/doc/Order`: fractional `OrderKey` (`keyBetween`) for conflict-free list ordering.

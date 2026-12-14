@@ -87,6 +87,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Digest`        | short stable names for strings: an SVG's class names and id prefix, an agent's references                                                       |
 | `effect-diagram/Drag`          | one drag algebra: the states a drag reaches and how the pointer is matched to them                                                              |
 | `effect-diagram/Board`         | a live diagram session, headless: inputs, edits, events and frames                                                                              |
+| `effect-diagram/Layers`        | one-line host presets: `headless` (text, fonts, solver, motion), `render` (and a rasterizer), `browser`, `test`                                 |
 | `effect-diagram/Motion`        | transitions between scenes, and seekable timelines: presets, staggers, cameras, fixed frames and their audit                                    |
 | `effect-diagram/Agent`         | the verbs (guide, check, draw, edit, diff, moves) as Schemas, and the MCP server (`mcpStdio`, `mcpHttp`)                                        |
 | `effect-diagram/Cli`           | the `effect-diagram` command, derived from the verbs                                                                                            |

@@ -1,6 +1,6 @@
 /**
- * A board as a film's host (DESIGN-3 §15): its parts as the stage, its view as the screen, and its pointer as the
- * input. The stage is the board's scene as a reader would point at it, read again whenever the board's model or scene
+ * A board as a film's host (DESIGN-3 §15): its parts as the page, its view as the screen, and its pointer as the
+ * input. The page is the board's scene as a reader would point at it, read again whenever the board's model or scene
  * changes (never on a drag's frames, which are the board's own); the screen is the picture a film shows over the
  * board's view; and a contact reaches the board as a pointer would: a grip is `Down`, the held point each frame a
  * `Move`, a drop `Up`, a press `Down` then `Up`, a hover a `Move`. A drop that names a part to land in is checked
@@ -9,8 +9,8 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Host from "@effect-diagram/motion/Host"
+import * as Page from "@effect-diagram/motion/Page"
 import type * as Script from "@effect-diagram/motion/Script"
-import * as Stage from "@effect-diagram/motion/Stage"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -22,32 +22,32 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { type Viewed, viewOf } from "./board.ts"
-import type { Board, Input, StageOptions } from "./boardTypes.ts"
+import type { Board, Input, PageOptions } from "./boardTypes.ts"
 import { middle } from "./input.ts"
 
 /** The film's hand on a board: one pointer. */
 const POINTER = 1
 
-/** A board's part as the stage names it: `name#key` under a name, else its key. */
-export const stageKey = (options: StageOptions | undefined, key: string): string =>
+/** A board's part as the page names it: `name#key` under a name, else its key. */
+export const pageKey = (options: PageOptions | undefined, key: string): string =>
   options?.name === undefined ? key : `${options.name}#${key}`
 
-/** A stage's part as the board keys it: none for a part of another board, under a name. */
-export const boardKey = (options: StageOptions | undefined, part: string): Option.Option<string> => {
+/** A page's part as the board keys it: none for a part of another board, under a name. */
+export const boardKey = (options: PageOptions | undefined, part: string): Option.Option<string> => {
   const name = options?.name
   if (name === undefined) return Option.some(part)
   return String.startsWith(part, `${name}#`) ? Option.some(String.slice(part, name.length + 1)) : Option.none()
 }
 
-/** A board's scene read as a stage: each part's box and label, each box's top a surface, the whole scene in view. */
-export const snapshotOf = (scene: Scene.Scene, options?: StageOptions): Stage.Snapshot => {
+/** A board's scene read as a page: each part's box and label, each box's top a surface, the whole scene in view. */
+export const snapshotOf = (scene: Scene.Scene, options?: PageOptions): Page.Snapshot => {
   const parts = HashMap.fromIterable(
-    Array.map(Scene.parts(scene), (p): readonly [string, Stage.Shape] => [stageKey(options, p.part), {
+    Array.map(Scene.parts(scene), (p): readonly [string, Page.Shape] => [pageKey(options, p.part), {
       box: p.box,
       label: p.label
     }])
   )
-  return { parts, surfaces: Stage.tops(parts), view: { x: 0, y: 0, width: scene.width, height: scene.height } }
+  return { parts, surfaces: Page.tops(parts), view: { x: 0, y: 0, width: scene.width, height: scene.height } }
 }
 
 /** The board's own reading of itself, or a defect: every board is made by `Board.make`. */
@@ -57,19 +57,19 @@ export const viewedOf = (board: object): Viewed =>
     () => new Error("a board host needs a board made by Board.make")
   )
 
-/** A board's parts as a stage, read again whenever its model or scene changes. */
-export const stage = <M>(board: Board<M>, options?: StageOptions): Layer.Layer<Stage.Stage> =>
-  Layer.sync(Stage.Stage, () => {
-    // One reading for each scene drawn, so a stage read twice between changes is the same reading.
-    const read = new WeakMap<Scene.Scene, Stage.Snapshot>()
-    const readOf = (scene: Scene.Scene): Stage.Snapshot => {
+/** A board's parts as a page, read again whenever its model or scene changes. */
+export const page = <M>(board: Board<M>, options?: PageOptions): Layer.Layer<Page.Page> =>
+  Layer.sync(Page.Page, () => {
+    // One reading for each scene drawn, so a page read twice between changes is the same reading.
+    const read = new WeakMap<Scene.Scene, Page.Snapshot>()
+    const readOf = (scene: Scene.Scene): Page.Snapshot => {
       const known = read.get(scene)
       if (known !== undefined) return known
       const snapshot = snapshotOf(scene, options)
       read.set(scene, snapshot)
       return snapshot
     }
-    return Stage.Stage.of({
+    return Page.Page.of({
       now: Effect.map(SubscriptionRef.get(board.state), (s) => readOf(s.scene)),
       changes: SubscriptionRef.changes(board.state).pipe(
         Stream.map((s) => s.scene),
@@ -144,7 +144,7 @@ const failed = (reason: string) => new Host.HostError({ operation: "perform", re
  * against the board's model once the board has handled it, a press presses and lets go, a hover moves it. A contact
  * with no point touches the middle of the part it names. A board takes no typing and doesn't scroll.
  */
-export const input = <M>(board: Board<M>, options?: StageOptions): Layer.Layer<Host.Input> =>
+export const input = <M>(board: Board<M>, options?: PageOptions): Layer.Layer<Host.Input> =>
   Layer.sync(Host.Input, () => {
     const viewed = viewedOf(board)
     const send = (_tag: Exclude<Input["_tag"], "Key" | "Cancel">, at: Scene.Point) =>
@@ -203,9 +203,9 @@ export const screen = <M>(board: Board<M>): Layer.Layer<Host.Screen> =>
     return Host.Screen.of({ show: (frame) => viewed.show(frame.scene) })
   })
 
-/** A board as a film's host: its parts as the stage, its view as the screen, its pointer as the input. */
+/** A board as a film's host: its parts as the page, its view as the screen, its pointer as the input. */
 export const host = <M>(
   board: Board<M>,
-  options?: StageOptions
-): Layer.Layer<Stage.Stage | Host.Screen | Host.Input> =>
-  Layer.mergeAll(stage(board, options), screen(board), input(board, options))
+  options?: PageOptions
+): Layer.Layer<Page.Page | Host.Screen | Host.Input> =>
+  Layer.mergeAll(page(board, options), screen(board), input(board, options))

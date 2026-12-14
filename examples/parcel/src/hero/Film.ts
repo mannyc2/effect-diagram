@@ -1,7 +1,7 @@
 /**
  * hero-v3 as a film (DESIGN-3 §5): the page's scroll planned first, Parcel on the page riding it, and the camera on
  * both, each line reading only the ones before it; then drawn together, Parcel's accents under and over it, under the
- * camera. An Effect on the stage and text metrics: offline, the stage as its host read it; filmed, a browser host's
+ * camera. An Effect on the page and text metrics: offline, the page as its host read it; filmed, a browser host's
  * layers (§15).
  *
  * @since 0.1.0

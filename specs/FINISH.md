@@ -97,7 +97,7 @@ builds on them.
   - What `Session.rebase` returns, which `Conflict.decide` needs.
   - `BoardInput` carries a `PointerSample`.
   - `VarySolver` is a Service, not a Reference.
-  - The Stage name (D5).
+  - `Stage` names the interactive runtime; motion's is `Page` (D5, settled).
   - Drag renders a `Scene`, the end product under any D1 outcome, so C2 doesn't wait on D1.
 - **C3 Layers.** `effect-diagram/Layers` (`headless`, `render`, `browser`, `test`), which every golden program imports.
 - **C4 Board.**
@@ -109,6 +109,11 @@ builds on them.
 ## Milestones
 
 ### M0: one base and the test infrastructure
+
+_Done 2026-12-14._ Step 8 (`v2/m0-assets`): all eight audited holes were real, each red then green
+(`test/AssetsHttp.test.ts`, `test/AssetsSniff.test.ts`); spec 07 §2.2 restated: the library checks the addresses and
+hands them to the host's client (`Assets.PinnedHost`), and pinning is the client's. Not built: a pinning client for a
+host. `apps/cli` builds no asset layer (a config's `assets` slot supplies one), so it has no default to give.
 
 1. Commit `v2/gate-speed` and merge it into `v2/phases`.
 2. Commit the uncommitted work on `v2/p4-drag` and `v2/p4-board` to their lane branches as is, so a working tree is no
@@ -124,6 +129,13 @@ builds on them.
    everything else, and about 1–2 days of work.
 
 ### M1: contracts and the first golden programs
+
+_Status 2026-12-14:_ items 2, 5 and 6 done (`v2/m1-layers`): `Layers` lives in `@effect-diagram/board/Layers`, re-exported
+as `effect-diagram/Layers`; G5 and G6 are golden tests. G6 changed `drawTotal`: a text service that dies is now a
+defect, not an "omitted" problem, for every stream, actor and board built on it (a drawing that throws still gives an
+"omitted" scene). G1's layout assertions pass; its accent waits on `Visual.prepare` reading `Look.Current`, a
+one-line fix that lands after `v2/m1-scene`. G5's spy solver waits on M4. Items 1 and 3 are in lanes
+(`v2/m1-contracts`, `v2/m1-scene`), and D5's rename in `v2/m1-page`.
 
 1. Freeze C2–C4 with T3 type tests:
    - curation/04's B1–B7;
@@ -294,19 +306,23 @@ Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
     motion. Delete the shims and the misleading audit scoring, and untick 05-2.
 - **D3 64 KB/frame.** resvg appears to hand out pixels only as a copy. Either keep the target and find a zero-copy path,
   or restate it as the honest steady-state figure.
-- **D4 How lanes run.** One at a time in one session, or 3–4 parallel lanes in Rex sessions on gpu. The second is
-  faster and costs more.
-- **D5 Stage vs Surface.** Motion's `Stage` is the page an actor reads: the parts and the surfaces it can stand on.
-  About 20 files use it, and it already exports a type named `Surface`. Recommended: free `Stage` for the interactive
-  runtime (spec 04, curation/04 and G3 already use that name) and rename motion's (for example `Page`). The other
-  choice: keep `Surface` and edit the specs.
 
-D2 (the commits) is settled: git is left to the lead.
+D2, D4 and D5 are settled:
+
+- **D2 Commits:** git is left to the lead.
+- **D4 How lanes run** (2026-12-14): the M1 lanes finish on the Mac and merge into `v2/phases`; then `v2/phases` is
+  pushed, and from M2 the lead and the parallel lanes run on gpu in Rex sessions. Every lane gates with vitest's workers
+  capped (`READY_WORKERS=4`, at most 6): gpu has 32 threads but about 17 GiB free, and uncapped fork pools swap.
+- **D5 Stage** (2026-12-14): `Stage` is the interactive runtime (spec 04, curation/04, G3). Motion's `@stability
+  unstable` `Stage` becomes `Page` (`effect-diagram/Page`, `Page.Page`, `PageError`), and with it `Board.stage` /
+  `StageOptions` become `Board.page` / `PageOptions`, so no stale `stage` helper sits beside
+  `@effect-diagram/board/Stage`. C2 is frozen with that name.
 
 ## Lane process
 
 - Lanes start from the `v2/phases` tip and merge back within about a day. No lane works from a stale base.
-- Lanes run `bun run ready --fast`. The lead runs the full ready at integration and regenerates `etc/files.txt`.
+- Lanes run `bun run ready --fast`, with `READY_WORKERS` set when lanes share a machine. The lead runs the full ready
+  at integration and regenerates `etc/files.txt`.
 - Briefs follow the permission-prompt rules: fresh folders, guarded paths, no deletes in loops.
 - Every session ends with its work committed to its lane branch.
 

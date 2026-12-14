@@ -16,7 +16,7 @@ export { Fact, Followed, LookedAt, Shot, View } from "./internal/motion/viewType
 export type { CameraOptions, Framing, Pace, ScrollerOptions, Shake } from "./internal/motion/viewTypes.ts"
 
 /**
- * The smallest view that fits a box of the stage into a frame's focus, padded, within the zoom limits.
+ * The smallest view that fits a box of the page into a frame's focus, padded, within the zoom limits.
  * @stability unstable
  */
 export const solve = Views.solve
@@ -34,21 +34,21 @@ export const crop = Views.crop
 export const matrix = Views.matrix
 
 /**
- * Whether a box of the stage shows inside an area of the screen (the whole frame unless given) under a view: the
+ * Whether a box of the page shows inside an area of the screen (the whole frame unless given) under a view: the
  * camera's check.
  * @stability unstable
  */
 export const shows = Views.shows
 
 /**
- * The camera as an actor, framing parts of the stage, a box or the whole page. The action and a follow are read from
+ * The camera as an actor, framing some parts of the page, a box or all of it. The action and a follow are read from
  * the lines a camera watches, which `plan` does.
  * @stability unstable
  */
 export const camera = Views.camera
 
 /**
- * The view of some parts of the stage, as a camera with this framing solves it.
+ * The view of some parts of the page, as a camera with this framing solves it.
  * @stability unstable
  */
 export const lookingAt = Views.lookingAt

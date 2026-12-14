@@ -11,8 +11,8 @@
  */
 import type * as Manner from "effect-diagram/Manner"
 import * as Move from "effect-diagram/Move"
+import type * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
-import type * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -159,13 +159,13 @@ const walk = (from: State, to: State, steps: number) => {
 }
 
 /**
- * Parcel's manner: what happened between the two states, then that move. It reads the stage only to find where it
+ * Parcel's manner: what happened between the two states, then that move. It reads the page only to find where it
  * comes in from and the part a mitten or a corner touches.
  */
 export const manner: Manner.Manner<State> = (from, to, room) =>
   Effect.flatMap(
     relate(from, to, room.by),
-    (kind): Effect.Effect<Move.Move<State>, Script.ScriptError, Stage.Stage> =>
+    (kind): Effect.Effect<Move.Move<State>, Script.ScriptError, Page.Page> =>
       Kind.$match(kind, {
         Still: () => Effect.succeed(Move.still(to)),
         Pose: () => Effect.succeed(posing(from, to)),

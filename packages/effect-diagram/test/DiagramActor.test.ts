@@ -7,9 +7,9 @@ import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
+import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Stage from "effect-diagram/Stage"
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
 import * as Transition from "effect-diagram/Transition"
@@ -20,13 +20,13 @@ import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
 
-const stage = Stage.snapshotOf({ shelf: { x: 80, y: 40, width: 40, height: 20 } }, {
+const page = Page.snapshotOf({ shelf: { x: 80, y: 40, width: 40, height: 20 } }, {
   x: 0,
   y: 0,
   width: 400,
   height: 300
 })
-const env = Layer.mergeAll(Testing.TestTextMetrics.layer(), Stage.layerOf(stage))
+const env = Layer.mergeAll(Testing.TestTextMetrics.layer(), Page.layerOf(page))
 const codes = <S, R>(line: Script.Line<S, R>) => Array.map(line.problems, (p) => p.code)
 
 /** A dot as a diagram type of its own: a Schema, a drawing, a guide. */

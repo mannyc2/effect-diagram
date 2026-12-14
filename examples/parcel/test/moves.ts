@@ -25,7 +25,7 @@ export const parcel = Diagram.actor(Moving)
 /** Parcel's own laws, by name, after the library's. */
 export const LAWS = ["mix", "move", "seek", "frames", "keys", ...Record.keys(own)]
 
-/** Facts about a stage's parts and Parcel's own poses, by any of its ways. */
+/** Facts about a page's parts and Parcel's own poses, by any of its ways. */
 export const factsOn = (parts: Array.NonEmptyReadonlyArray<string>) =>
   Arbitrary.schema(Schema.Union([
     Schema.Struct({ _tag: Schema.tag("Arrived"), on: Schema.Literals(parts) }),

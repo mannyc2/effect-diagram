@@ -37,10 +37,10 @@ export const motion: Diagram.Motion<State> = {
   points: (state) => Effect.succeed(HashMap.fromIterable(Record.toEntries(draw(state).points)))
 }
 
-/** Parcel standing on the stage at scale 1, at ease: the guide's example. */
+/** Parcel standing on the page at scale 1, at ease: the guide's example. */
 const example = (): State => ({
   ...offstage(1, { mittens: true }),
-  on: "stage",
+  on: "page",
   place: { x: 200, y: 350, scale: 1, rotate: 0 }
 })
 
@@ -59,7 +59,7 @@ export const Moving = /*#__PURE__*/ State.pipe(
         ? "# Parcel\n\nOffstage.\n"
         : `# Parcel\n\nStanding on ${state.on}, holding ${state.held.name || "a pose"}.\n`,
     guide: {
-      use: "Parcel, the cardboard box with a face, acting on a stage: told facts, it hops, walks, pokes and poses.",
+      use: "Parcel, the cardboard box with a face, acting on a page: told facts, it hops, walks, pokes and poses.",
       avoid: "A diagram of real things; a character that is not a box.",
       example: /*#__PURE__*/ example()
     },

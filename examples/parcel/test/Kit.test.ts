@@ -4,7 +4,7 @@
  * open, a spot with a mitten come round onto the face, a pound squashed flat and a stomp's hop) and two synthetic poses
  * that open the flaps, run the tape out, tip the box and switch the beam on, which the track never does. Each fixture
  * holds the frame's numbers in the kit's form, where its feet stood, turned and scaled, the hands the film recorded
- * (the track's frames), and the box on the stage of each mark of the kit's it shows, of a set that covers the box,
+ * (the track's frames), and the box on the page of each mark of the kit's it shows, of a set that covers the box,
  * its face, its postage, flaps and beam, and its mittens (benchmark/hero-v3/check-parcel/fixtures.ts wrote them). The
  * port, drawn at the same numbers and place, puts each of those marks within a pixel of the kit's box, and its side
  * points on the hands the film recorded.
@@ -48,10 +48,10 @@ const decodeFrame = Schema.decodeUnknownEffect(Frame)
 
 const FRAMES = [f000, f127, f203, f229, f279, f335, f408, f561, s140, s181]
 
-/** How far each side of a mark's box may lie from the kit's, in stage px: the most is 0.42 (a palm). */
+/** How far each side of a mark's box may lie from the kit's, in page px: the most is 0.42 (a palm). */
 const WITHIN = 1
 
-/** How far a side point may lie from the hand the film recorded (to the thousandth), in stage px. */
+/** How far a side point may lie from the hand the film recorded (to the thousandth), in page px. */
 const HANDS_WITHIN = 0.05
 
 /** The port's id for a kit mark: a hand's marks are its mitten's, placed as `hands.left/palm`. */

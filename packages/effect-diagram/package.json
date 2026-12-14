@@ -145,6 +145,11 @@
       "types": "./dist/Kernel.d.ts",
       "default": "./dist/Kernel.js"
     },
+    "./Layers": {
+      "@effect-diagram/source": "./src/Layers.ts",
+      "types": "./dist/Layers.d.ts",
+      "default": "./dist/Layers.js"
+    },
     "./Layout": {
       "@effect-diagram/source": "./src/Layout.ts",
       "types": "./dist/Layout.d.ts",
@@ -210,6 +215,11 @@
       "types": "./dist/Move.d.ts",
       "default": "./dist/Move.js"
     },
+    "./Page": {
+      "@effect-diagram/source": "./src/Page.ts",
+      "types": "./dist/Page.d.ts",
+      "default": "./dist/Page.js"
+    },
     "./Part": {
       "@effect-diagram/source": "./src/Part.ts",
       "types": "./dist/Part.d.ts",
@@ -264,11 +274,6 @@
       "@effect-diagram/source": "./src/Spring.ts",
       "types": "./dist/Spring.d.ts",
       "default": "./dist/Spring.js"
-    },
-    "./Stage": {
-      "@effect-diagram/source": "./src/Stage.ts",
-      "types": "./dist/Stage.d.ts",
-      "default": "./dist/Stage.js"
     },
     "./Story": {
       "@effect-diagram/source": "./src/Story.ts",

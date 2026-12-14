@@ -5,9 +5,9 @@
  * edge's pulse, a drawing building and each of its parts shown; the box a step shows, which the page scrolls to; the
  * mode a step puts the character in.
  */
+import type * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import type * as Script from "effect-diagram/Script"
-import type * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as HashMap from "effect/HashMap"
@@ -159,7 +159,7 @@ const partsOf = (f: Fact): ReadonlyArray<string> =>
     : []
 
 /** The box a fact shows, which the page scrolls to when it is off screen. */
-export const focusOf = (f: Fact, snapshot: Stage.Snapshot): Stage.Box | undefined => {
+export const focusOf = (f: Fact, snapshot: Page.Snapshot): Page.Box | undefined => {
   const boxes = Array.flatMap(
     partsOf(f),
     (p) => Option.toArray(Option.map(HashMap.get(snapshot.parts, p), (s) => s.box))

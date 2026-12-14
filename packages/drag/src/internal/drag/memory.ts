@@ -178,6 +178,16 @@ export const emptyShown = <M, A>(): Shown<M, A> => ({
   far: new Set()
 })
 
+/**
+ * A render landed under the pointer, fading in over the scene that was on screen as the pointer pays (`glide.ts`):
+ * `to` is the render the match draws, and the fade holds while the match still draws it.
+ */
+export interface Display {
+  readonly from: Scene.Scene
+  readonly to: Scene.Scene
+  fade: number
+}
+
 export interface Memory<M, A> {
   /** The state the drag goes on from, and the scene it is drawn as: the press's, a switch's, a rebase's. */
   readonly model: M
@@ -213,9 +223,11 @@ export interface Memory<M, A> {
   pointer: Point
   /** Where the pointer last moved past the jitter: a sample within `jitter` of it is tremor. */
   anchor: Point
-  /** The last sample's time, ms. */
+  /** The last sample's time, ms, run on by the time the pointer rests with no sample (`glide.ts`'s `restTill`). */
   t: number
   shown: Shown<M, A>
+  /** A landed render still fading in; undefined once it is in. */
+  display: Display | undefined
 }
 
 export const isFinitePoint = (p: Point): boolean => globalThis.Number.isFinite(p.x) && globalThis.Number.isFinite(p.y)

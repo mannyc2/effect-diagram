@@ -67,9 +67,9 @@ export const makeEngine =
         heldAfter: target.heldAfter,
         decide: false
       })
-      const framed = framedOf(memory).scene
+      const framed = framedOf(memory)
       const stamp = { pointerSeq: options.pointer.seq, epoch: 0, velocity: ZERO, settled: false }
-      const first = previewOf(memory, stamp, framed)
+      const first = previewOf(memory, stamp, framed.scene)
       const ch: Channels<S, A> = {
         moves: yield* Queue.sliding<PointerSample>(1),
         commands: yield* Queue.bounded<Command<S, A>>(64),
@@ -107,9 +107,11 @@ export const makeEngine =
         landedAt: Number.NEGATIVE_INFINITY,
         status: "busy",
         latest: first,
-        framed,
+        framed: framed.scene,
+        drawn: framed.drawn,
         kept: undefined,
         reflow: undefined,
+        ticker: undefined,
         current: undefined,
         done: false
       }

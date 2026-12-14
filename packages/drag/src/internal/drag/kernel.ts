@@ -8,7 +8,9 @@
  * pays a flick's whole travel in one sample (no admission cap); `hysteresis: false` drops every hold the match has on
  * what it shows; `pointerSeq: (_, before) => before` stamps previews with a stale sample; `varyId` keyed by the numbers
  * gives a `vary` a float match id; `reflow: false` shows a rebase's new scene at once, the marks its edit moved
- * jumping; `interrupts: () => true` gives way to every newer render, so under steady movement none lands.
+ * jumping; `interrupts: () => true` gives way to every newer render, so under steady movement none lands; `fadeIn:
+ * false` shows a render landed under the pointer whole at once (the engine as first built), so one landing at rest
+ * jumps.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type { PointerSample } from "./dragTypes.ts"
@@ -61,6 +63,12 @@ export interface Kernel {
    * never where the newer one, at that cost, would land over `PROGRESS_MS` after the last landing.
    */
   readonly interrupts: (elapsed: number, cost: number, sinceLanding: number) => boolean
+  /**
+   * Whether a render that lands under the pointer (the shown state's, a vary's newest, a blend's by its join) fades in
+   * over the scene on screen as the pointer pays: by travel, a third of a fade a sample at most, or at rest by time, a
+   * whole fade over `admitMs`.
+   */
+  readonly fadeIn: boolean
 }
 
 /** The drag every caller gets. */
@@ -74,5 +82,6 @@ export const defaultKernel: Kernel = {
   writeStatus: (before, after) => before !== after,
   reflow: true,
   interrupts: (elapsed, cost, sinceLanding) =>
-    elapsed < cost / 2 && cost - elapsed >= FRAME_MS && sinceLanding + cost <= PROGRESS_MS
+    elapsed < cost / 2 && cost - elapsed >= FRAME_MS && sinceLanding + cost <= PROGRESS_MS,
+  fadeIn: true
 }

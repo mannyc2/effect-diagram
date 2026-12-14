@@ -28,16 +28,16 @@ import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as TxRef from "effect/TxRef"
 import type { Held, PointerSample, Preview, Rebased, RebaseDecision, Spec, Target } from "./dragTypes.ts"
-import { step } from "./glide.ts"
-import type { Kernel, Status } from "./kernel.ts"
+import { restTill, step } from "./glide.ts"
+import { FRAME_MS, type Kernel, type Status } from "./kernel.ts"
 import { type Frame, type Job, land, landBlend, landVary, next, nextModel, switched } from "./land.ts"
 import { activeLeaf } from "./match.ts"
 import { mainMark, type Memory } from "./memory.ts"
 import type { Keys } from "./nodes.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
-import { movesOutside, progressOf, type Reflow, reflowed, TICK_MS } from "./reflow.ts"
+import { movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
 import { type Sample, track, velocityOf } from "./velocity.ts"
-import { choiceOf, framedOf, type Keyboard, keyboardOf, previewOf, toScene } from "./view.ts"
+import { choiceOf, drawnRender, framedOf, type Keyboard, keyboardOf, previewOf, toScene } from "./view.ts"
 
 type Point = Scene.Point
 
@@ -128,10 +128,14 @@ export interface Actor<S, A, R, E> {
   latest: Preview<A>
   /** The scene on screen, before the spec's `during`: what a rebase keeps showing and a reflow starts from. */
   framed: Scene.Scene
+  /** That scene before a floating or varied part went on the pointer: what a render landing next fades in over. */
+  drawn: Scene.Scene
   /** After a rebase, the scene kept on screen till the new epoch's own comes in. */
   kept: Scene.Scene | undefined
-  /** The reflow under way, and the timer that ticks it. */
-  reflow: (Reflow & { readonly ticker: Fiber.Fiber<void> }) | undefined
+  /** The reflow under way. */
+  reflow: Reflow | undefined
+  /** The timer that carries a fade or a reflow on while one is under way, a tick a frame. */
+  ticker: Fiber.Fiber<void> | undefined
   /** The command being answered, if any: an ended drag answers it in its stead. */
   current: Command<S, A> | undefined
   done: boolean
@@ -139,6 +143,9 @@ export interface Actor<S, A, R, E> {
 
 /** How much a new cost moves the mean. */
 const EWMA_ALPHA = 0.3
+
+/** How often the timer ticks a fade or a reflow on, ms: at least once a frame. */
+const TICK_MS = 16
 
 const emit = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, preview: Preview<A>) =>
   Effect.gen(function*() {
@@ -156,6 +163,7 @@ const dragNow = <S, A, R, E>(actor: Actor<S, A, R, E>): Effect.Effect<number> =>
 const show = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, settled: boolean) =>
   Effect.gen(function*() {
     const framed = framedOf(actor.memory, actor.kept)
+    actor.drawn = framed.drawn
     const r = actor.reflow
     const scene = r === undefined
       ? framed.scene
@@ -259,7 +267,7 @@ const writeStatus = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, s
     return TxRef.set(ch.status, status)
   })
 
-/** A reflow's timer: a tick posted to the actor every `TICK_MS` of the `Clock`, till the actor stops it. */
+/** The timer: a tick posted to the actor every `TICK_MS` of the `Clock`, till the actor stops it. */
 const ticker = <S, A>(ch: Channels<S, A>): Effect.Effect<void> =>
   Effect.forever(
     Effect.andThen(
@@ -268,46 +276,71 @@ const ticker = <S, A>(ch: Channels<S, A>): Effect.Effect<void> =>
     )
   )
 
-const stopReflow = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
-  Effect.suspend(() => {
-    const r = actor.reflow
-    actor.reflow = undefined
-    return r === undefined ? Effect.void : Effect.asVoid(Effect.forkIn(Fiber.interrupt(r.ticker), ch.scope))
+/** The timer runs while a render fades in or a reflow is under way, and only then. */
+const ticking = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  Effect.gen(function*() {
+    const wanted = actor.reflow !== undefined || actor.memory.display !== undefined
+    if (wanted && actor.ticker === undefined) actor.ticker = yield* FiberSet.run(ch.renders, ticker(ch))
+    const stale = actor.ticker
+    if (wanted || stale === undefined) return
+    actor.ticker = undefined
+    yield* Effect.forkIn(Fiber.interrupt(stale), ch.scope)
   })
+
+/**
+ * The time the pointer has rested with no sample, paid as tremor pays: once no sample has come for over a frame (a
+ * pointer that sends samples is paid by them, its travel or its tremor), up to the drag's time now.
+ */
+const rested = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
+  Effect.map(dragNow(actor), (now) => {
+    if (now - actor.sampleT > FRAME_MS) restTill(actor.memory, now)
+  })
+
+/**
+ * A landing that changed the render the match draws fades it in over the scene on screen; not while a rebase keeps
+ * its scene (the reflow eases that).
+ */
+const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | undefined): void => {
+  const after = drawnRender(actor.memory)
+  if (!actor.kernel.fadeIn || actor.kept !== undefined || after === undefined || after === before) return
+  actor.memory.display = { from: actor.drawn, to: after, fade: 0 }
+}
 
 /**
  * After a rebase, once the new epoch's own scene comes in (a render of what is shown landed, or the start shown): the
  * kept scene let go, and where the edit moved a mark the drag does not hold, a reflow from the scene on screen begun.
  */
-const reflowIn = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+const reflowIn = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
   Effect.gen(function*() {
     if (actor.kept === undefined) return
     const framed = framedOf(actor.memory, actor.kept)
     if (framed.standIn) return
     actor.kept = undefined
+    actor.memory.display = undefined
     if (!movesOutside(actor.framed, framed.scene, framed.part)) return
-    const startedAt = yield* dragNow(actor)
-    actor.reflow = { from: actor.framed, startedAt, ticker: yield* FiberSet.run(ch.renders, ticker(ch)) }
+    actor.reflow = { from: actor.framed, startedAt: yield* dragNow(actor) }
   })
 
 /**
- * The end of a turn: a render started where none runs, a reflow begun or, its time up, ended, the preview where asked
- * (or settledness changed), the status: settled once no render runs or waits.
+ * The end of a turn: a render started where none runs, a reflow begun or, its time up, ended, the timer running while
+ * a fade or a reflow is under way, the preview where asked (or settledness changed), the status: settled once no
+ * render runs or waits.
  */
 const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publish: boolean) =>
   Effect.gen(function*() {
     yield* schedule(actor, ch)
-    yield* reflowIn(actor, ch)
+    yield* reflowIn(actor)
     const r = actor.reflow
-    if (r !== undefined && progressOf(r, yield* dragNow(actor)) >= 1) yield* stopReflow(actor, ch)
+    if (r !== undefined && progressOf(r, yield* dragNow(actor)) >= 1) actor.reflow = undefined
+    yield* ticking(actor, ch)
     const status: Status = actor.running === undefined ? "settled" : "busy"
     if (publish || actor.latest.settled !== (status === "settled")) yield* show(actor, ch, status === "settled")
     yield* writeStatus(actor, ch, status)
   })
 
-/** A frame of the reflow: drawn further along on the drag's time, or where it goes once that is up. */
+/** A frame of a fade or a reflow: the rest paid, drawn further along on the drag's time, or where it goes. */
 const ticked = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
-  actor.reflow === undefined ? Effect.void : settle(actor, ch, true)
+  actor.ticker === undefined ? Effect.void : Effect.andThen(rested(actor), settle(actor, ch, true))
 
 /** The render running belongs to an epoch that is over: interrupted, its result discarded when it posts. */
 const abandon = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
@@ -357,7 +390,10 @@ const landed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, msg: L
     }
     // A render of an epoch that is over is discarded; an interrupted one refuses nothing.
     if (msg.epoch !== actor.epoch || interrupted) return yield* settle(actor, ch, false)
+    yield* rested(actor)
+    const before = drawnRender(actor.memory)
     landJob(actor.memory, msg.job, Exit.isSuccess(msg.exit) ? msg.exit.value : undefined)
+    fadeIn(actor, before)
     yield* switchIfShown(actor, ch)
     yield* settle(actor, ch, true)
   })
@@ -403,7 +439,7 @@ const rebase = <S, A, R, E>(
       actor.epoch++
       // The scene on screen stays till the new epoch's own comes in; a reflow under way stops where it is.
       if (actor.kernel.reflow) actor.kept = actor.framed
-      yield* stopReflow(actor, ch)
+      actor.reflow = undefined
       yield* abandon(actor, ch)
       yield* settle(actor, ch, true)
     }

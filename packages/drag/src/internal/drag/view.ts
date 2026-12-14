@@ -114,19 +114,42 @@ export const matchIdOf = <M, A>(m: Memory<M, A>): string => {
   return Array.join(own === undefined ? m.beforeKeys : [...m.beforeKeys, own], ">")
 }
 
-/**
- * The scene a frame shows before the spec's `during`, the part held in it, and whether it stands in for a render
- * still to land (the start's scene, or the scene a rebase keeps on screen: `kept`).
- */
-export interface Framed {
+/** The scene the match draws, the part held in it, and whether it stands in for a render still to land. */
+interface Drawn {
   readonly scene: Scene.Scene
   readonly part: string
   readonly standIn: boolean
 }
 
+/**
+ * The scene a frame shows before the spec's `during`, the part held in it, and whether it stands in for a render
+ * still to land (the start's scene, or the scene a rebase keeps on screen: `kept`); and `drawn`, that scene before a
+ * floating or varied part is put on the pointer: what a render landing next fades in over.
+ */
+export interface Framed extends Drawn {
+  readonly drawn: Scene.Scene
+}
+
+/** The render the match draws whole, where it draws one: the shown leaf's, a vary's newest, a blend's by its join. */
+export const drawnRender = <M, A>(m: Memory<M, A>): Scene.Scene | undefined => {
+  const a = m.shown.active
+  switch (a._tag) {
+    case "Leaf":
+      return leafScene(a.leaf)
+    case "Vary":
+      return a.vary.scene
+    case "Blended":
+      return a.blend?.scene
+    case "Empty":
+      return undefined
+    default:
+      return a satisfies never
+  }
+}
+
 /** The scene the match shows and the part held in it: the start's (or `kept`) until a render lands. */
-const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Framed => {
-  const standIn: Framed = { scene: kept ?? m.scene, part: m.part, standIn: true }
+const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn => {
+  const standIn: Drawn = { scene: kept ?? m.scene, part: m.part, standIn: true }
   const a = m.shown.active
   switch (a._tag) {
     case "Blended": {
@@ -159,15 +182,23 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Framed =
   }
 }
 
+/** The scene the match draws, a render that landed under the pointer still fading in over what was on screen. */
+const fadedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Drawn => {
+  const d = m.display
+  if (d === undefined || drawn.standIn || d.to !== drawn.scene) return drawn
+  return { ...drawn, scene: d.fade <= 0 ? d.from : Morph.between(d.from, d.to, d.fade, { match: "id" }) }
+}
+
 /** The scene the match shows with a floating or varied part on the pointer, before the spec's `during`. */
 export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   const s = m.shown
-  const drawn = sceneOf(m, kept)
-  if (!(s.floating || s.active._tag === "Vary")) return drawn
+  const drawn = fadedOf(m, sceneOf(m, kept))
+  const framed: Framed = { ...drawn, drawn: drawn.scene }
+  if (!(s.floating || s.active._tag === "Vary")) return framed
   const g = grabIn(drawn.scene, drawn.part, m.grab)
   return g === undefined || snappedOf(m, s)
-    ? drawn
-    : { ...drawn, scene: shift(drawn.scene, drawn.part, { x: m.pointer.x - g.x, y: m.pointer.y - g.y }) }
+    ? framed
+    : { ...framed, scene: shift(drawn.scene, drawn.part, { x: m.pointer.x - g.x, y: m.pointer.y - g.y }) }
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */

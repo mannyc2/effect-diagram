@@ -24,6 +24,7 @@ import {
   KNOB,
   knobAt,
   pressAt,
+  restAt,
   sample,
   sceneAt,
   type Slider,
@@ -186,6 +187,8 @@ describe("Drag session: what a rebase shows", () => {
       const s = yield* Drag.start(heldBack(gate), pressed)
       yield* s.move(sample(150, 1))
       yield* s.awaitSettled
+      // The pointer rests on 150 till its render has faded in (fade.test.ts): seq 2 to 9, 144 ms.
+      yield* restAt(s, 150, 2)
       // An edit moves the tag from 200 to 275. From it, 150 still shows under the pointer, its render held back: till
       // that lands, the scene on screen stays, the knob's box at 145 and the tag's at 195.
       yield* s.rebase(edited, taggedAt(edited))
@@ -213,14 +216,16 @@ describe("Drag session: what a rebase shows", () => {
       const s = yield* Drag.start(heldBack(gate), pressed)
       yield* s.move(sample(150, 1))
       yield* s.awaitSettled
+      // The pointer rests on 150 till its render has faded in (fade.test.ts): seq 2 to 9, 144 ms.
+      yield* restAt(s, 150, 2)
       yield* s.rebase(edited, taggedAt(edited))
       yield* Deferred.succeed(gate, undefined)
       // 150's render lands and nothing else runs: the drag settles (drag-semantics 6), the tag still at 195.
       expect(yield* within(s.awaitSettled)).toBe(true)
       const eased = [boxes(yield* s.latest)]
       // The pointer rests on 150, a sample every 16 ms of its own time, the TestClock never moving: the render landed at
-      // the rebase's 16 ms, so the tag eases from 195 to 270 by the samples' time, 8 px a sample.
-      for (let seq = 2; seq <= 11; seq++) {
+      // the rebase's 144 ms, so the tag eases from 195 to 270 by the samples' time, 8 px a sample.
+      for (let seq = 10; seq <= 19; seq++) {
         yield* s.move(sample(150, seq))
         yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
         eased.push(boxes(yield* s.latest))

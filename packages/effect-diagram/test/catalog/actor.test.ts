@@ -132,10 +132,12 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
       // Pressed at the hand turned back a quarter, dragged half way between the tips at no turn and a quarter turn.
       const start: Hand = { turn: -90 }
       const halfWay = { x: (tipAt(0).x + tipAt(90).x) / 2, y: (tipAt(0).y + tipAt(90).y) / 2 }
+      // The pointer rests at the end for 8 samples (128 ms, past `admitMs`), so a render landed there has faded in.
       const dragged = (target: Diagram.DragTarget<Hand>, to: Scene.Point) =>
         Effect.gen(function*() {
           const { scene } = yield* Diagram.draw(PlainHand, start)
-          const previews = yield* Stream.runCollect(Drag.play(target, start, scene, "hands/tip", walk(tipAt(-90), to)))
+          const path = [...walk(tipAt(-90), to), ...Array.replicate(to, 8)]
+          const previews = yield* Stream.runCollect(Drag.play(target, start, scene, "hands/tip", path))
           const last = Option.getOrUndefined(Array.last(Array.fromIterable(previews)))
           const landed = Option.flatMap(
             Option.fromUndefinedOr(last?.choice),

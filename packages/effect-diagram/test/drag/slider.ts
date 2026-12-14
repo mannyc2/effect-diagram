@@ -12,6 +12,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Stream from "effect/Stream"
 
 /** The slider's state: where its knob is. */
 export interface Slider {
@@ -81,6 +82,17 @@ export const slider = <R = never, E = never>(options: Options<R, E>): Drag.Targe
 /** A pointer sample at (x, y) screen px, the `seq`-th, `t` ms in (16 ms a sample unless given). */
 export const sample = (x: number, seq: number, y = 50, t = 16 * seq): Drag.PointerSample =>
   Drag.sample({ x, y }, seq, t)
+
+/**
+ * The pointer rests at `x`: `n` samples there from the `seq`-th, 16 ms apart, each answered. Eight (128 ms) rest past
+ * `admitMs` (120), so a render that landed under the pointer has faded all the way in.
+ */
+export const restAt = <S, A>(s: Drag.Session<S, A>, x: number, seq: number, n = 8) =>
+  Effect.forEach(
+    Array.range(seq, seq + n - 1),
+    (k) => Effect.andThen(s.move(sample(x, k)), Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= k))),
+    { concurrency: 1, discard: true }
+  )
 
 /** A press on the knob's centre with the slider at `value`, the pointer's first sample at `(x, y)` screen px. */
 export const pressAt = (

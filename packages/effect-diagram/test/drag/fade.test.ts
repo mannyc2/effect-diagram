@@ -17,6 +17,9 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
+import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
+import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
+import type { Starter } from "./p4.ts"
 import { KNOB, pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
 
 /** The slider between 50, 150 and 250 whose render of 150 waits on `gate`. */
@@ -38,10 +41,11 @@ const knobOf = (p: Drag.Preview<Slider>) =>
 const SLIDE = [45, 58.333333, 71.666667, 85, 98.333333, 111.666667, 125, 138.333333, 145]
 
 describe("Drag session: a render landing at rest fades in", () => {
-  it.effect("by the samples' time, the clock standing still", () =>
+  /** The knob's box from the landing on, the pointer resting on 150 a sample every 16 ms, the clock standing still. */
+  const slidOn = (start: Starter) =>
     Effect.gen(function*() {
       const gate = yield* Deferred.make<void>()
-      const s = yield* Drag.start(heldBack(gate), pressAt(50))
+      const s = yield* start(heldBack(gate), pressAt(50))
       yield* s.move(sample(150, 1))
       yield* Deferred.succeed(gate, undefined)
       yield* s.awaitSettled
@@ -51,7 +55,15 @@ describe("Drag session: a render landing at rest fades in", () => {
         yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
         slid.push(knobOf(yield* s.latest))
       }
-      expect(slid).toEqual(SLIDE)
+      return slid
+    })
+
+  it.effect("by the samples' time, the clock standing still; shown whole at once, it jumps", () =>
+    Effect.gen(function*() {
+      expect(yield* slidOn((target, options) => Drag.start(target, options))).toEqual(SLIDE)
+      // Broken: the render shown whole the moment it lands (the engine as first built), the box jumping 100 px at rest.
+      const whole = makeEngine({ ...defaultKernel, fadeIn: false })
+      expect(yield* slidOn(whole)).toEqual(Array.replicate(145, SLIDE.length))
     }))
 
   it.effect("by the Clock where no sample comes", () =>

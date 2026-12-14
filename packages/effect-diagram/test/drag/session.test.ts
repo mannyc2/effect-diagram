@@ -16,7 +16,7 @@ import * as Fiber from "effect/Fiber"
 import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { continuous, knobAt, pressAt, sample, sceneAt, type Slider, slider, stampOf, stops } from "./slider.ts"
+import { continuous, knobAt, pressAt, restAt, sample, sceneAt, type Slider, slider, stampOf, stops } from "./slider.ts"
 
 /** The fibers a supervised region left alive, past the one asking. */
 const leftAlive = (diagnostics: FiberDiagnostics.FiberDiagnostics) =>
@@ -248,11 +248,13 @@ describe("Drag session: drop and cancel", () => {
       const s = yield* Drag.start(slider({ spec: () => stops() }), options)
       yield* s.move(sample(150, 1))
       yield* s.awaitSettled
+      // The pointer rests on 150 till its render has faded in (fade.test.ts).
+      yield* restAt(s, 150, 2)
       expect((yield* s.latest).scene).toEqual(sceneAt(150))
       yield* s.cancel
       const last = yield* s.latest
       expect(last.scene).toBe(options.scene)
-      expect(stampOf(last)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "" })
+      expect(stampOf(last)).toEqual({ pointerSeq: 9, epoch: 0, matchId: "" })
       // Over: the previews end on that one, and a drop lands nowhere.
       expect(Array.map(yield* Stream.runCollect(s.previews), (p) => p.scene === options.scene)).toEqual([true])
       expect(yield* s.drop).toEqual(Option.none())

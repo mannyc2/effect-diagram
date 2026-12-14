@@ -2,8 +2,8 @@
  * What a rebase shows (spec 04 §3.2, law 14). An edit from elsewhere starts a new epoch whose renders are still to
  * land, so the scene on screen stays till the new epoch's own scene comes in; then the marks the edit moved ease from
  * where they were shown to where the drag now draws them, over `REFLOW_MS`, the held part drawn where the drag holds it
- * throughout. The time is the `Clock`'s, read by the actor on each tick a timer posts it every `TICK_MS`, so a
- * `TestClock` drives a reflow as it drives the renders. Plain.
+ * throughout. The time is the drag's (the actor's: the samples' `t`, run on by the `Clock` between them, a tick a
+ * frame), so a `TestClock` drives a reflow as it drives the renders, and where it stands still the samples do. Plain.
  */
 import * as Morph from "@effect-diagram/morph/Morph"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -14,10 +14,7 @@ import * as Number from "effect/Number"
 /** How long the marks an edit moved take to get where they go, ms. */
 export const REFLOW_MS = 150
 
-/** How often the actor draws a reflow under way, ms: at least once a frame. */
-export const TICK_MS = 16
-
-/** A reflow under way: the scene on screen when it began, and when it began (the `Clock`'s ms). */
+/** A reflow under way: the scene on screen when it began, and when it began (the drag's time, ms). */
 export interface Reflow {
   readonly from: Scene.Scene
   readonly startedAt: number

@@ -158,7 +158,8 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
     pointer: at,
     anchor: at,
     t: o.t,
-    shown: emptyShown()
+    shown: emptyShown(),
+    display: undefined
   }
   if (o.decide) memory.shown = decide(memory, at, { commit: true, hold: false })
   return memory

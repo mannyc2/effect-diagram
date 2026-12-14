@@ -4,17 +4,20 @@
  * apart (a page's `drag` leaves the other parts still). M2's order (specs/FINISH.md): the slider passes first
  * (`drag-feel-real.test.ts`), then a diagram. A law holds, having checked something, where it reaches, and says it
  * checked nothing elsewhere. A law that finds a bug in the engine or the catalog is `it.fails` on the parts that show
- * it, naming the bug and its milestone; when the fix lands its entry goes, and the law runs there too.
+ * it, naming the bug and its milestone; when the fix lands its entry goes, and the law runs there too. Then how a law
+ * reads the held line, which a moved end re-keys.
  */
 import { describe, expect, it } from "@effect/vitest"
-import type * as Diagram from "effect-diagram/Diagram"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import type * as DragTesting from "effect-diagram/DragTesting"
+import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import { heldIn } from "../../../drag/src/internal/drag/feel/look.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { type Model, model } from "../catalog/flow.ts"
 
@@ -96,4 +99,48 @@ describe("the feel laws on a flowchart's drags", () => {
       }
     }
   }
+})
+
+describe("a law reads the held line where the preview draws it", () => {
+  // The line a->c grabbed by its `from` end, moved to B: the catalog keys it b->c from then on (`heldAfter`).
+  const target = Diagram.dragTarget(Flowchart)
+  const held = { target, part: "edges/a->c", grab: { _tag: "End", end: "from" } } as const
+  const toB: Diagram.Choice = {
+    key: "end:from:nodes/b",
+    gesture: "end",
+    label: "Connect a->c from B",
+    patch: [{ op: "replace", path: "/edges/a->c/from", value: "b" }],
+    layout: []
+  }
+  const preview = (scene: Scene.Scene, settled: boolean): Drag.Preview<Diagram.Choice> => ({
+    pointerSeq: 1,
+    epoch: 0,
+    matchId: toB.key,
+    choice: Option.some(toB),
+    shown: Option.some(toB),
+    continuous: false,
+    scene,
+    pointer: { x: 0, y: 0 },
+    velocity: { x: 0, y: 0 },
+    drawn: 0,
+    states: 1,
+    settled
+  })
+  const scenes = Effect.gen(function*() {
+    const { scene } = yield* Diagram.drawTotal(Flowchart, model)
+    const moved = yield* target.render(Option.getOrThrow(target.apply(model, toB)), scene)
+    return { scene, moved }
+  }).pipe(Effect.provide(Testing.TestTextMetrics.layer()))
+
+  it.effect("under its new key once the moved end's render shows, settled or not", () =>
+    Effect.gen(function*() {
+      const { moved } = yield* scenes
+      expect(heldIn(held, preview(moved, true))).toBe("edges/b->c")
+      expect(heldIn(held, preview(moved, false))).toBe("edges/b->c")
+    }))
+  it.effect("under the press's key while an unsettled preview still shows the start's scene", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* scenes
+      expect(heldIn(held, preview(scene, false))).toBe("edges/a->c")
+    }))
 })

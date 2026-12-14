@@ -139,6 +139,13 @@ export interface ViewAdapter<M> {
    * minimap's press does.
    */
   readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  /**
+   * What a wheel does on the board as the page gave it (`Options.camera.wheelBehavior`), `undefined` where it gave
+   * none: which wheels over the board a view gives it. Where it is "zoom" or "pan", every wheel, a plain one too; where
+   * it is "none", none; where it is not given, only Control or Command with the wheel, so an embedded board never takes
+   * the page's scroll.
+   */
+  readonly wheelBehavior: "zoom" | "pan" | "none" | undefined
 }
 
 /**
@@ -165,7 +172,9 @@ export interface Options<M, R = never> {
   readonly tools?: ReadonlyArray<Tool> | undefined
   /**
    * How the board's camera answers a wheel, a pinch and the keys `+ = - 0`: as the stage's does, the zoom steps, the
-   * bounds and what a wheel does. Absent, the stage's defaults.
+   * bounds and what a wheel does. Absent, the stage's defaults. A view gives the board a plain wheel only where
+   * `wheelBehavior` is given, "zoom" or "pan" (`ViewAdapter.wheelBehavior`); with none given, Control or Command with
+   * the wheel alone, which zooms, and the page keeps a plain wheel to scroll.
    */
   readonly camera?: CameraOptions | undefined
   /** The page's veto, run before any change lands and outside the commit: it may read services and wait. */

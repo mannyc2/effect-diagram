@@ -276,7 +276,8 @@ const adapterOf = <M, E>(
       Stream.fromPubSub(live.shows)
     ),
     forms: formsOf(live),
-    camera: live.camera
+    camera: live.camera,
+    wheelBehavior: live.options.camera?.wheelBehavior
   }
 }
 

@@ -32,8 +32,16 @@ const POINT = { x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite }
 export const POINTER = { phase: Phase, x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite, seq: Schema.Finite }
 export const KEY_ARGS = { key: Key, shift: Schema.Boolean }
 export const RESIZE_ARGS = { width: Schema.Finite, sizes: Sizes }
-/** Control or Command with the wheel, `deltaX` and `deltaY` px at a point of the view. */
-export const WHEEL_ARGS = { x: Schema.Finite, y: Schema.Finite, deltaX: Schema.Finite, deltaY: Schema.Finite }
+/**
+ * A wheel the board takes: `deltaX` and `deltaY` px at a point of the view, with Control or Command or not (`ctrl`).
+ */
+export const WHEEL_ARGS = {
+  x: Schema.Finite,
+  y: Schema.Finite,
+  deltaX: Schema.Finite,
+  deltaY: Schema.Finite,
+  ctrl: Schema.Boolean
+}
 /** Two fingers spread `scale` times about a point of the view. */
 export const PINCH_ARGS = { x: Schema.Finite, y: Schema.Finite, scale: Schema.Finite }
 /** Control or Command with a key, for the plugin that takes it. */

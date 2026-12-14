@@ -1,11 +1,14 @@
 /**
  * The library's own data, read from this repository into apps/docs/examples/data, where the examples that draw it
- * read it (committed, so a test never reads the repository's moving parts). Run it again to refresh them all:
+ * read it (committed, so a test never reads the repository's moving parts). Run it again to refresh them all, or name
+ * the files to refresh only those (`cli-timings.json` and `png-ihdr.json` are read together, from one run of the
+ * command line):
  *
  *   bun apps/docs/scripts/facts.ts
+ *   bun apps/docs/scripts/facts.ts board-imports.json
  *
  * Each file records the commit it was read at. Lines are counted as `wc -l` counts them: every line of every `.ts`
- * file.
+ * file. `rewrite-merges.json` reads the `rewrite` branch, so a full run needs it.
  */
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
@@ -284,11 +287,11 @@ const chain = Effect.fnUntraced(function*(start: string, depth: number) {
   return Array.map(Array.fromIterable(seen), ([module, imports]) => ({ module, imports }))
 })
 
-// What the board's view imports from the library, two steps down.
+// What the board's view (`effect-diagram/BoardView`) imports from the library, two steps down.
 const boardImports = Effect.gen(function*() {
   return {
-    command: "the value imports of the library's ui/BoardView.ts (bench/lib/library.ts), two steps down",
-    modules: yield* chain("ui/BoardView.ts", 1)
+    command: "the value imports of the library's BoardView.ts (bench/lib/library.ts), two steps down",
+    modules: yield* chain("BoardView.ts", 1)
   }
 })
 
@@ -389,24 +392,52 @@ const pngIhdr = Effect.fnUntraced(function*(png: string) {
   }
 })
 
+/** The files this script writes, in the order it writes them. */
+const FILES: ReadonlyArray<string> = [
+  "rewrite-merges.json",
+  "src-lines.json",
+  "corpus.json",
+  "bytes.json",
+  "exports.json",
+  "peers.json",
+  "ready.json",
+  "src-tree.json",
+  "board-imports.json",
+  "effect-modules.json",
+  "cli-timings.json",
+  "png-ihdr.json"
+]
+
 const program = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
+  // The files named on the command line, or every one; a name it does not write is a mistake, not a quiet no-op.
+  const named = Array.drop(process.argv, 2)
+  const strays = Array.filter(named, (file) => !Array.contains(FILES, file))
+  if (strays.length > 0) {
+    return yield* Effect.die(
+      new Error(`facts.ts writes none of ${Array.join(strays, ", ")}: ${Array.join(FILES, ", ")}`)
+    )
+  }
+  const wanted = (...files: ReadonlyArray<string>) =>
+    named.length === 0 || Array.some(files, (file) => Array.contains(named, file))
   const at = yield* Repo.commit
-  yield* Repo.write(at, "rewrite-merges.json", yield* merges)
-  yield* Repo.write(at, "src-lines.json", yield* srcLines)
-  yield* Repo.write(at, "corpus.json", yield* corpus)
-  yield* Repo.write(at, "bytes.json", yield* bytes)
+  if (wanted("rewrite-merges.json")) yield* Repo.write(at, "rewrite-merges.json", yield* merges)
+  if (wanted("src-lines.json")) yield* Repo.write(at, "src-lines.json", yield* srcLines)
+  if (wanted("corpus.json")) yield* Repo.write(at, "corpus.json", yield* corpus)
+  if (wanted("bytes.json")) yield* Repo.write(at, "bytes.json", yield* bytes)
   const pkg = yield* Repo.readJson("packages/effect-diagram/package.json", Package)
-  yield* Repo.write(at, "exports.json", exportsOf(pkg))
-  yield* Repo.write(at, "peers.json", yield* peersOf(pkg))
-  yield* Repo.write(at, "ready.json", yield* ready)
-  yield* Repo.write(at, "src-tree.json", yield* srcTree)
-  yield* Repo.write(at, "board-imports.json", yield* boardImports)
-  yield* Repo.write(at, "effect-modules.json", yield* effectModules)
-  const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "facts-" })
-  yield* Repo.write(at, "cli-timings.json", yield* cliTimings(scratch))
-  yield* Repo.write(at, "png-ihdr.json", yield* pngIhdr(path.join(scratch, "steps.png")))
+  if (wanted("exports.json")) yield* Repo.write(at, "exports.json", exportsOf(pkg))
+  if (wanted("peers.json")) yield* Repo.write(at, "peers.json", yield* peersOf(pkg))
+  if (wanted("ready.json")) yield* Repo.write(at, "ready.json", yield* ready)
+  if (wanted("src-tree.json")) yield* Repo.write(at, "src-tree.json", yield* srcTree)
+  if (wanted("board-imports.json")) yield* Repo.write(at, "board-imports.json", yield* boardImports)
+  if (wanted("effect-modules.json")) yield* Repo.write(at, "effect-modules.json", yield* effectModules)
+  if (wanted("cli-timings.json", "png-ihdr.json")) {
+    const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "facts-" })
+    yield* Repo.write(at, "cli-timings.json", yield* cliTimings(scratch))
+    yield* Repo.write(at, "png-ihdr.json", yield* pngIhdr(path.join(scratch, "steps.png")))
+  }
 })
 
 program.pipe(Effect.scoped, Effect.provide(BunServices.layer), BunRuntime.runMain)

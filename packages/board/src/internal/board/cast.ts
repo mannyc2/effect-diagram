@@ -33,9 +33,8 @@ import * as Option from "effect/Option"
 import type * as Rational from "effect/Rational"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import type { Viewed } from "./board.ts"
 import type { Board, PageOptions, State } from "./boardTypes.ts"
-import { boardKey, viewedOf } from "./host.ts"
+import { boardKey } from "./host.ts"
 import { middle, past, pressed, pressedAt } from "./input.ts"
 import { drawOf, type Live, liveOf, type Mover } from "./live.ts"
 import { lasts, moverOf } from "./move.ts"
@@ -132,10 +131,13 @@ const pointersOf = <R>(film: Film.Film<R>, options: PageOptions | undefined) => 
 /** A drop landed as the board lands an edit: checked, past the page's `accept`, and drawn; none where it isn't. */
 const landing = <M, E>(live: Live<M, E>, s: State<M>, patch: Patch.Patch) =>
   Effect.gen(function*() {
-    const next = apply(live, s, "model", patch)
+    const next = apply(live.diagram, s, "model", patch)
     if ("error" in next) return Option.none<{ readonly model: M; readonly scene: Scene.Scene }>()
-    const accept = live.options.accept
-    if (accept !== undefined && !(yield* accept({ target: "model", patch, by: "user", next: next.model }))) {
+    const accept = live.accept
+    if (
+      accept !== undefined &&
+      (yield* accept({ target: "model", patch, by: "user", next: next.model }))._tag === "Reject"
+    ) {
       return Option.none()
     }
     const drawn = yield* drawOf(live, next.model, s.look, s.width, s.scene, true)
@@ -348,7 +350,7 @@ const replay = <M, E, R>(live: Live<M, E>, first: State<M>, pointers: ReadonlyAr
       s: first,
       showing: { scene: first.scene, change: undefined },
       held: undefined,
-      reduced: live.options.reduced === true,
+      reduced: live.reduced(),
       animate: live.options.animate !== false
     }
     const shown: Array<Showing<M>> = []
@@ -381,11 +383,10 @@ export const cast = <M, R>(
   options?: CastOptions
 ): Effect.Effect<Film.Cast<R>> =>
   Effect.gen(function*() {
-    const viewed: Viewed = viewedOf(board)
     const first = yield* SubscriptionRef.get(board.state)
     const film = Film.make({ cast: acting, width: first.scene.width, height: first.scene.height, rate: options?.rate })
     // The board as it stands now, its frames worked out the first time one is asked for.
-    const live = liveOf(viewed.hosted)
+    const live = liveOf(board)
     const shows: Frames<R> = yield* Effect.flatMap(
       SubscriptionRef.get(live.ref),
       (from) =>

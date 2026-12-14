@@ -86,7 +86,7 @@ export const play = <M, E>(
   Effect.suspend(() => {
     if (live.options.animate === false) return cut(live, to())
     const frames = Effect.gen(function*() {
-      const t = changeOf(live.options.reduced === true, live.onScreen, to(), motion)
+      const t = changeOf(live.reduced(), live.onScreen, to(), motion)
       const t0 = yield* Clock.currentTimeMillis
       for (let at = 0; at < t.durationMs; at = (yield* Clock.currentTimeMillis) - t0) {
         yield* emit(live, keep(t.sample(at), to(), part))

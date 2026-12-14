@@ -14,7 +14,7 @@ import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Input, State } from "./boardTypes.ts"
-import { land } from "./land.ts"
+import { land } from "./commit.ts"
 import { emit, type Held, IDLE, type Live, set, tell } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
@@ -153,7 +153,7 @@ const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel") =>
     const plays = mover === undefined ? motion : landing(live, mover, frame, motion)
     const landed = choice === undefined
       ? undefined
-      : yield* Effect.exit(land(live, "model", choice.patch, "user", "do", plays, h.baseVersion))
+      : yield* Effect.exit(land(live, "model", choice.patch, "user", plays, h.baseVersion))
     if (landed === undefined || !Exit.isSuccess(landed)) {
       yield* mover === undefined
         ? play(live, () => SubscriptionRef.getUnsafe(live.ref).scene, motion)
@@ -223,7 +223,7 @@ const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
     ? Effect.void
     : Effect.andThen(
       set(live, { interaction: part === undefined ? IDLE : { _tag: "Hover", part } }),
-      tell(live, { _tag: "Hovered", part })
+      tell(live, { _tag: "Hovered", part: Option.fromUndefinedOr(part) })
     )
 }
 

@@ -3,22 +3,19 @@
  * measured), marked by the selection, the drag and the zoom; the keys and focus on the board's box, and the one
  * mount that takes the pointer, the wheel, a pinch and the box's size, its gestures mapped to the board's messages.
  */
-import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/DragV1"
 import * as Svg from "@effect-diagram/render/Svg"
 import * as Camera from "@effect-diagram/scene/Camera"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { Mount } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { pressedAt, type Viewed, viewOf } from "../../internal/board/board.ts"
+import { pressedAt } from "../../internal/board/board.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
 import { type Marking, type Options, svgOf, titleOf } from "../drawing/marks.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
-import { memo } from "../memo.ts"
 import { DiagramBoardDef } from "./definition.ts"
 import { Gesture, TrackGestures } from "./gestures.ts"
 import { DiagramBoardMessage, Keys } from "./messages.ts"
@@ -26,25 +23,6 @@ import { tied } from "./words.ts"
 import type { Zoom } from "./zoom.ts"
 
 const FADED = 0.2
-
-/** Every form of a board given no width, drawn once per diagram, look and object model with the board's text metrics. */
-type Forms = ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
-// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
-const drawings = /*#__PURE__*/ new WeakMap<object, WeakMap<object, WeakMap<object, Forms>>>()
-const formsOf = (v: Viewed): Forms =>
-  v.drawing((diagram, model, look, services) => {
-    const compute = (): Forms =>
-      Array.map(
-        Effect.runSync(
-          Effect.provideContext(Diagram.responsive(diagram, model, { look, min: 320, max: 1440 }), services)
-        ),
-        (d) => ({ from: d.from, scene: d.drawn.scene })
-      )
-    if (typeof model !== "object" || model === null) return compute()
-    const byLook = memo(drawings, diagram, () => new WeakMap())
-    const byModel = memo(byLook, look, () => new WeakMap())
-    return memo(byModel, model, compute)
-  })
 
 const keyOf = (key: string, shift: boolean, zoom: boolean, scene: Scene.Scene): DiagramBoardMessage | undefined => {
   const k = key === " " ? "Space" : key
@@ -107,9 +85,8 @@ const filmOver = <Msg>(h: Html.H<Msg>, picture: Scene.Scene | undefined, scene: 
  */
 export const view = /*#__PURE__*/ DiagramBoardDef.view((h, model) => {
   const { board, label, scheme, zoom: zooms } = h.props
-  const v = viewOf(board)
-  if (v === undefined) return h.div
-  const s = v.state()
+  const v = board.viewAdapter
+  const s = v.state.value
   const onScreen = v.onScreen()
   const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
   const walk = model.walk === undefined ? undefined : h.props.build?.walk?.(s.scene)
@@ -135,7 +112,7 @@ export const view = /*#__PURE__*/ DiagramBoardDef.view((h, model) => {
     : ""
   // Given no width and not yet measured, every form, switched by container queries, so nothing re-forms on load.
   const drawing = s.width === undefined && !walk
-    ? forms(h, formsOf(v), o)
+    ? forms(h, v.forms(), o)
     : h.div.attrs({
       class: "ed-plane",
       style: `position:relative;max-width:${Svg.num(naturalW)}px;${minW}overflow:hidden`
@@ -143,7 +120,7 @@ export const view = /*#__PURE__*/ DiagramBoardDef.view((h, model) => {
       .children(
         svgOf(h, scene, o).attr("data-zoom", zooms && `${Svg.num(z.scale)} ${Svg.num(z.x)} ${Svg.num(z.y)}`),
         over,
-        filmOver(h, v.shown(), scene, o, z)
+        filmOver(h, Option.getOrUndefined(v.shown()), scene, o, z)
       )
   const boardStyle = `position:relative;overflow-x:auto;container-type:inline-size${drag ? ";user-select:none" : ""}${
     zooms ? ";touch-action:none" : ""

@@ -1,7 +1,8 @@
 /**
- * The live board's context, which every step of the session shares (`Live`): its type and options, its state, its
- * streams, the drag it holds, its history and what it costs. With it, the small steps every other part takes: draw,
- * set the state, show a frame, tell an event, take the lock.
+ * The live board's context, which every step of the session shares (`Live`): its type and options; its document and
+ * the drawing of it, in `TxRef`s only a commit writes; the state a view reads, published from them; its streams, the
+ * drag it holds and what it costs. With it, the small steps every other part takes: draw, publish the state, show a
+ * frame, tell an event, run a commit's transaction.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Patch from "@effect-diagram/doc/Patch"
@@ -11,18 +12,36 @@ import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
+import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import type * as FiberHandle from "effect/FiberHandle"
 import type * as Latch from "effect/Latch"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
 import * as Record from "effect/Record"
-import type * as Scope from "effect/Scope"
-import type * as Semaphore from "effect/Semaphore"
+import * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import type { Event, Hosted, Interaction, Options, Size, State } from "./boardTypes.ts"
+import * as TxPubSub from "effect/TxPubSub"
+import * as TxQueue from "effect/TxQueue"
+import type * as TxRef from "effect/TxRef"
+import type {
+  AcceptResult,
+  Author,
+  Binding,
+  BoardDoc,
+  Change,
+  Event,
+  History,
+  Interaction,
+  Options,
+  Size,
+  State
+} from "./boardTypes.ts"
+import type { Marks } from "./history.ts"
+import type { Entry } from "./persistence.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
 
@@ -60,16 +79,74 @@ const sized = (scene: Scene.Scene, sizes: Readonly<Record<string, Size>>): Layou
   return rules.length === 0 ? undefined : { rules }
 }
 
-export interface Step {
-  readonly undo: Patch.Patch
-  readonly target: "model" | "look"
+/** The drawing of the committed document: its scene, the problems drawing it found, and the width it is drawn for. */
+export interface Drawn {
+  readonly scene: Scene.Scene
+  readonly problems: ReadonlyArray<Problem.Problem>
+  readonly width: number | undefined
 }
 
 /**
  * A landed change, each path a position in the document as its operation found it: what a rebase moves past
  * (`Patch.rebase`).
  */
-type Landed = { readonly version: number; readonly target: "model" | "look"; readonly ops: Patch.Patch }
+export interface Landed {
+  readonly version: number
+  readonly target: "model" | "look"
+  readonly ops: Patch.Patch
+}
+
+/** What a change read before it was made: the document, its drawing and the changes landed lately, as committed. */
+export interface Base<M> {
+  readonly doc: BoardDoc<M>
+  readonly drawn: Drawn
+  readonly landed: ReadonlyArray<Landed>
+}
+
+/** The document, its drawing and the changes landed lately, as committed now. */
+export const baseOf = <M, E>(live: Live<M, E>): Base<M> => ({
+  doc: live.doc.value,
+  drawn: live.drawn.value,
+  landed: live.landed.value
+})
+
+/**
+ * A change made ready outside any transaction (`commit.ts`): what it lands, and how; the drawing of what it lands; and
+ * the history it leaves, worked out from the history its commit reads (none when that history moved so that the change
+ * must be made again).
+ */
+export interface Prepared<M> {
+  readonly base: Base<M>
+  readonly target: "model" | "look"
+  readonly patch: Patch.Patch
+  readonly by: Author
+  readonly model: M
+  readonly look: Look.Look
+  readonly drawn: Drawn
+  /** The patch as positions (`positions`), for a later patch made against an older version. */
+  readonly ops: Patch.Patch
+  readonly history: (history: History) => Option.Option<History>
+}
+
+/**
+ * How a commit came out: landed, the document it left and whether the part under the mouse went with the scene; the
+ * document moved past the version the change was made on; or the change must be made again on the document now (its
+ * look, its drawing or its history moved, its version did not).
+ */
+export type Outcome<M> =
+  | { readonly _tag: "Landed"; readonly doc: BoardDoc<M>; readonly hoverGone: boolean }
+  | { readonly _tag: "Moved"; readonly version: number }
+  | { readonly _tag: "Retry" }
+
+/** Commits a prepared change (`commit.ts`'s `commit`): the seam where `test/board/` plants a split commit. */
+export type Commit = <M, E>(live: Live<M, E>, prepared: Prepared<M>) => Effect.Effect<Outcome<M>>
+
+/** Every event told and frame shown, oldest first (`Board.makeRecorded`): a commit's event is logged in its transaction. */
+export interface Log {
+  readonly events: TxQueue.TxQueue<Event>
+  readonly told: Array<Event>
+  readonly frames: Array<Scene.Scene>
+}
 
 /** Who started the held drag: a pointer by its id, or the keyboard (eliminates sentinel `pointer: -1`). */
 type Source =
@@ -104,6 +181,7 @@ export interface Held<M> {
   readonly source: Source
   readonly from: Scene.Point
   readonly start: Scene.Scene
+  /** The version pressed on: a change that lands past it ends the drag. */
   readonly baseVersion: number
   /** The part's drag for this press on `start`, built to test the press and handed to the session. */
   readonly spec: Drag.Spec<M>
@@ -112,28 +190,42 @@ export interface Held<M> {
   phase: DragPhase<M>
 }
 
-/** A live board's parts, shared by the steps below: the board's `Hosted` context. */
-export interface Live<M, E> extends Hosted {
+/** A live board's parts, shared by the steps below. */
+export interface Live<M, E> {
   readonly diagram: Diagram.Diagram<M, E>
-  readonly options: Options<M>
+  readonly options: Omit<Options<M>, "accept">
+  /** The page's veto, given the services it was made with (`Options.accept`). */
+  readonly accept: ((change: Change<M>) => Effect.Effect<AcceptResult>) | undefined
+  readonly bindings: ReadonlyArray<Binding<M>>
   readonly scope: Scope.Scope
   readonly services: Context.Context<Text.TextMetrics>
-  readonly ref: SubscriptionRef.SubscriptionRef<State<M>>
-  readonly events: PubSub.PubSub<Event>
-  readonly frames: PubSub.PubSub<Scene.Scene>
-  readonly playing: FiberHandle.FiberHandle<void, never>
-  readonly lock: Semaphore.Semaphore
-  /** Fiber currently holding `lock`, used to fail fast instead of deadlocking on re-entrant edits inside `accept`. */
-  lockOwner: object | undefined
-  readonly done: Array<Step>
-  readonly undone: Array<Step>
+  /** The document: one commit writes it whole (`commit.ts`). */
+  readonly doc: TxRef.TxRef<BoardDoc<M>>
+  /** The document's drawing, written with it. */
+  readonly drawn: TxRef.TxRef<Drawn>
+  /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
+  readonly landed: TxRef.TxRef<ReadonlyArray<Landed>>
+  /** Every event, told in the transaction a commit lands in: what `Board.events` reads. */
+  readonly bus: TxPubSub.TxPubSub<Event>
+  /** Each commit's entry for the host's `Persistence`, offered in its transaction; none without one. */
+  readonly outbox: TxQueue.TxQueue<Entry> | undefined
   readonly log: Log | undefined
+  /** The state, published from the document and its drawing (`publish`). */
+  readonly ref: SubscriptionRef.SubscriptionRef<State<M>>
+  readonly frames: PubSub.PubSub<Scene.Scene>
+  /** The pictures a film shows over the board (`Board.host`), and the one shown last. */
+  readonly shows: PubSub.PubSub<Scene.Scene>
+  shown: Scene.Scene | undefined
+  readonly playing: FiberHandle.FiberHandle<void, never>
+  /** The undo steps kept (`Options.history`). */
+  readonly cap: number
+  readonly marks: Marks
+  readonly commit: Commit
+  /** Whether the reader asks for less motion (`Preferences`), as they ask now. */
+  readonly reduced: () => boolean
   onScreen: Scene.Scene
-  sceneProblems: ReadonlyArray<Problem.Problem>
   held?: Held<M> | undefined
   sizes: Readonly<Record<string, Size>>
-  /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
-  readonly landed: Array<Landed>
   /**
    * Which parts move in the scene last asked about, as far as the keys have walked: a pure memo (a part moves or not
    * in a scene whatever asked before), dropped when another scene is asked about.
@@ -152,54 +244,26 @@ export interface Live<M, E> extends Hosted {
   readonly cost: { draws: number; reached: number }
 }
 
-/** Whether a board's hosted context is its live context: every one `Board.make` gives is. */
-const isLive = (hosted: Hosted): hosted is Live<unknown, unknown> =>
-  Predicate.hasProperty(hosted, "ref") && Predicate.hasProperty(hosted, "diagram")
+/**
+ * Where a board keeps its live context for the board's own functions that replay or host it (`Board.cast`, `host`,
+ * `landed`): a field of the board's own, which a copy, a spread or a forwarding proxy of the board keeps. A view reads
+ * a board only through its `viewAdapter`.
+ */
+export const LIVE: unique symbol = /*#__PURE__*/ Symbol("effect-diagram/board/Live")
 
-/** The live context behind a board's view adapter (`ViewAdapter.hosted`), or a defect: only `Board.make` makes one. */
-export const liveOf = (hosted: Hosted): Live<unknown, unknown> =>
+const isLive = (u: unknown): u is Live<unknown, unknown> =>
+  Predicate.hasProperty(u, "doc") && Predicate.hasProperty(u, "diagram") && Predicate.hasProperty(u, "ref")
+
+/** The live context behind a board, or a defect: only `Board.make` makes a board. */
+export const liveOf = (board: object): Live<unknown, unknown> =>
   Option.getOrThrowWith(
-    Option.liftPredicate(hosted, isLive),
+    Option.liftPredicate(Predicate.hasProperty(board, LIVE) ? board[LIVE] : undefined, isLive),
     () => new Error("a board's live context is made by Board.make")
   )
 
 export const syncLatch = <M, E>(live: Live<M, E>) => {
   if (live.pending === 0 && !live.busy) live.settled.openUnsafe()
   else live.settled.closeUnsafe()
-}
-
-export const historyCap = <M>(options: Options<M>): number => {
-  const raw = options.history ?? 100
-  return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 100
-}
-
-/** Acquires `live.lock`, rejecting same-fiber re-entrancy (e.g. calling `edit`/`restyle` inside `accept`). */
-export const withLock = <M, E, A, Err>(
-  live: Live<M, E>,
-  body: Effect.Effect<A, Err>
-): Effect.Effect<A, Err | Problem.DiagramError> =>
-  Effect.withFiber<A, Err | Problem.DiagramError>((fiber) => {
-    if (live.lockOwner === fiber) {
-      return Effect.fail(invalid("cannot edit or restyle re-entrantly inside accept"))
-    }
-    return live.lock.withPermit(
-      Effect.acquireUseRelease(
-        Effect.sync(() => {
-          live.lockOwner = fiber
-        }),
-        () => body,
-        () =>
-          Effect.sync(() => {
-            if (live.lockOwner === fiber) live.lockOwner = undefined
-          })
-      )
-    )
-  })
-
-/** Every event and frame, oldest first, as they happen (for `TestSession`). */
-export interface Log {
-  readonly events: Array<Event>
-  readonly frames: Array<Scene.Scene>
 }
 
 /**
@@ -231,11 +295,103 @@ export const drawOf = <M, E>(
     layout: last && sized(last, live.sizes)
   }).pipe(Effect.provideContext(live.services))
 
-export const set = <M, E>(live: Live<M, E>, next: Partial<State<M>>) =>
-  SubscriptionRef.update(live.ref, (s) => ({ ...s, ...next }))
+/** Ends the held drag, if any, without playing a transition: its session cancelled and its scope closed. */
+export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
+  Effect.suspend(() => {
+    const h = live.held
+    if (h === undefined) return Effect.void
+    live.held = undefined
+    if (h.phase._tag !== "Dragging") return Effect.void
+    const { scope, session } = h.phase
+    return Effect.ensuring(Effect.ignore(session.cancel), Scope.close(scope, Exit.void))
+  })
+
+/** What the state holds of the view's own, beside the document and its drawing. */
+type Viewing<M> = Pick<State<M>, "selection" | "interaction" | "camera">
+
+/**
+ * The state as a view reads it: the document and its drawing as committed, over the view's own (`s`'s selection,
+ * interaction and camera). A part the scene no longer draws is let go: unselected, no longer hovered; a drag no longer held
+ * shows as idle.
+ */
+const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
+  const doc = live.doc.value
+  const drawn = live.drawn.value
+  const present = s.scene === drawn.scene ? undefined : presentParts(drawn.scene)
+  const kept = (part: string) => present === undefined || present.has(part)
+  const i = s.interaction
+  const gone = (i._tag === "Dragging" && live.held === undefined) || (i._tag === "Hover" && !kept(i.part))
+  return {
+    ...s,
+    model: doc.model,
+    look: doc.look,
+    version: doc.version,
+    hlc: doc.hlc,
+    canUndo: doc.history.done.length > 0,
+    canRedo: doc.history.undone.length > 0,
+    scene: drawn.scene,
+    problems: drawn.problems,
+    width: drawn.width,
+    selection: present === undefined ? s.selection : Array.filter(s.selection, kept),
+    interaction: gone ? IDLE : i
+  }
+}
+
+/**
+ * Publishes the state from the committed document and its drawing, with `next`'s changes to the view's own: the only
+ * way the state is written, so it never holds a model the document does not. A drag pressed on a version a change has
+ * since landed on is ended first. Says whether the part under the mouse went with the scene.
+ */
+export const publish = <M, E>(live: Live<M, E>, next?: Partial<Viewing<M>>): Effect.Effect<boolean> =>
+  Effect.andThen(
+    Effect.suspend(() =>
+      live.held !== undefined && live.held.baseVersion !== live.doc.value.version ? abortDrag(live) : Effect.void
+    ),
+    SubscriptionRef.modify(live.ref, (s) => {
+      const asked = next === undefined ? s : { ...s, ...next }
+      const now = project(live, asked)
+      return [asked.interaction._tag === "Hover" && now.interaction._tag !== "Hover", now] as const
+    })
+  )
+
+/** Publishes the state with `next`'s changes to the view's own (selection, interaction, camera). */
+export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>) => Effect.asVoid(publish(live, next))
 
 export const emit = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
   Effect.suspend(() => (live.onScreen = scene, live.log?.frames.push(scene), PubSub.publish(live.frames, scene)))
 
-export const tell = <M, E>(live: Live<M, E>, event: Event) =>
-  Effect.suspend(() => (live.log?.events.push(event), PubSub.publish(live.events, event)))
+/** An event in the log, in the transaction it is told in. */
+export const logged = <M, E>(live: Live<M, E>, event: Event): Effect.Effect<void> =>
+  live.log === undefined ? Effect.void : Effect.asVoid(TxQueue.offer(live.log.events, event))
+
+/** Tells an event on the bus, and logs it, in one transaction. */
+export const tell = <M, E>(live: Live<M, E>, event: Event): Effect.Effect<void> =>
+  Effect.tx(Effect.andThen(TxPubSub.publish(live.bus, event), logged(live, event)))
+
+/**
+ * Runs a commit's transaction, then publishes the state from what it left, whatever its exit: an interrupt in the
+ * transaction or just after it leaves the state agreeing with the document. Says, beside the transaction's answer,
+ * whether the part under the mouse went with the scene.
+ */
+export const committing = <M, E, A>(
+  live: Live<M, E>,
+  transaction: Effect.Effect<A>
+): Effect.Effect<{ readonly value: A; readonly hoverGone: boolean }> =>
+  Effect.suspend(() => {
+    const told = { hoverGone: false }
+    return Effect.map(
+      Effect.onExit(Effect.tx(transaction), () =>
+        Effect.map(publish(live), (gone) => {
+          told.hoverGone = gone
+        })),
+      (value) => ({ value, hoverGone: told.hoverGone })
+    )
+  })
+
+/** Shows a film's picture over the board (`Board.host`'s screen). */
+export const show = <M, E>(live: Live<M, E>, picture: Scene.Scene): Effect.Effect<void> =>
+  Effect.suspend(() => (live.shown = picture, Effect.asVoid(PubSub.publish(live.shows, picture))))
+
+/** Waits until every input offered so far is handled. */
+export const handled = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
+  Effect.andThen(Effect.yieldNow, live.settled.await)

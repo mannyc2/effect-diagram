@@ -143,15 +143,14 @@ export const engineWrapping = <M>(
     )))
 
 /**
- * `wrappingLaw` for a board's view adapter: where the board's model puts each part a drop named (`Board.landed`, which
- * reads the board through its `viewAdapter`), the same for a copy or a proxy of the board, and of its adapter, as for
- * the board.
+ * `wrappingLaw` for a board's view adapter: where the board's model puts each part a drop named (`Board.landed`), the
+ * same for a copy or a proxy of the board, and of its adapter (`viewAdapter`), as for the board.
  */
 export const boardWrapping = <M>(
   board: Board.Board<M>,
   drops: ReadonlyArray<{ readonly part: string; readonly into: string }>
 ): Effect.Effect<LawResult> => {
-  const adapter = (w: Wrap<Board.ViewAdapter>): Wrap<Board.Board<M>> => ({
+  const adapter = (w: Wrap<Board.ViewAdapter<M>>): Wrap<Board.Board<M>> => ({
     name: `${w.name} of its view adapter`,
     wrap: (b) => ({ ...b, viewAdapter: w.wrap(b.viewAdapter) })
   })
@@ -159,7 +158,7 @@ export const boardWrapping = <M>(
     "board view adapter",
     board,
     (b) => Effect.forEach(drops, (drop) => Board.landed(b, drop), { concurrency: 1 }),
-    { wraps: [...wraps<Board.Board<M>>(), ...Array.map(wraps<Board.ViewAdapter>(), adapter)] }
+    { wraps: [...wraps<Board.Board<M>>(), ...Array.map(wraps<Board.ViewAdapter<M>>(), adapter)] }
   )
 }
 

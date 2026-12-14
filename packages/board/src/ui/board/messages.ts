@@ -17,8 +17,8 @@ const Key = /*#__PURE__*/ Schema.Literals(Keys)
 export const Scheme = /*#__PURE__*/ Schema.Literals(["light", "dark", "attribute", "auto"])
 const Phase = /*#__PURE__*/ Schema.Literals(["Down", "Move", "Up", "Cancel"])
 const Size = /*#__PURE__*/ Schema.Struct({
-  width: /*#__PURE__*/ Schema.optional(Schema.Finite),
-  height: /*#__PURE__*/ Schema.optional(Schema.Finite)
+  width: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+  height: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
 })
 const Sizes = /*#__PURE__*/ Schema.Record(Schema.String, Size)
 /** A pointer's point in the drawing's box (the viewBox, before the view's zoom). */

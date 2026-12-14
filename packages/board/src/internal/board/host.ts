@@ -21,9 +21,9 @@ import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { type Viewed, viewOf } from "./board.ts"
 import type { Board, Input, PageOptions } from "./boardTypes.ts"
 import { middle } from "./input.ts"
+import { handled, liveOf, show } from "./live.ts"
 
 /** The film's hand on a board: one pointer. */
 const POINTER = 1
@@ -49,13 +49,6 @@ export const snapshotOf = (scene: Scene.Scene, options?: PageOptions): Page.Snap
   )
   return { parts, surfaces: Page.tops(parts), view: { x: 0, y: 0, width: scene.width, height: scene.height } }
 }
-
-/** The board's own reading of itself, or a defect: every board is made by `Board.make`. */
-export const viewedOf = (board: object): Viewed =>
-  Option.getOrThrowWith(
-    Option.fromNullishOr(viewOf(board)),
-    () => new Error("a board host needs a board made by Board.make")
-  )
 
 /** A board's parts as a page, read again whenever its model or scene changes. */
 export const page = <M>(board: Board<M>, options?: PageOptions): Layer.Layer<Page.Page> =>
@@ -133,8 +126,8 @@ export const landed = <M>(
   drop: { readonly part: string; readonly into: string }
 ): Effect.Effect<Option.Option<Landed>> =>
   Effect.sync(() => {
-    const viewed = viewedOf(board)
-    return viewed.drawing((diagram, model) => landedIn(diagram, model, drop))
+    const live = liveOf(board)
+    return landedIn(live.diagram, live.doc.value.model, drop)
   })
 
 const failed = (reason: string) => new Host.HostError({ operation: "perform", reason })
@@ -146,7 +139,7 @@ const failed = (reason: string) => new Host.HostError({ operation: "perform", re
  */
 export const input = <M>(board: Board<M>, options?: PageOptions): Layer.Layer<Host.Input> =>
   Layer.sync(Host.Input, () => {
-    const viewed = viewedOf(board)
+    const live = liveOf(board)
     const send = (_tag: Exclude<Input["_tag"], "Key" | "Cancel">, at: Scene.Point) =>
       board.input({ _tag, at, pointer: POINTER })
     /** Where a contact touches the board: its point, else the middle of the part it names, on the scene now. */
@@ -160,10 +153,10 @@ export const input = <M>(board: Board<M>, options?: PageOptions): Layer.Layer<Ho
     /** A drop handled, checked against the board's model: the part in the one it names, where the model says. */
     const checked = (part: string, into: string | undefined) =>
       Effect.gen(function*() {
-        yield* viewed.handled
+        yield* handled(live)
         const drop = Option.all({ part: boardKey(options, part), into: boardKey(options, into ?? "") })
         if (into === undefined || Option.isNone(drop)) return
-        const landed = viewed.drawing((diagram, model) => landedIn(diagram, model, drop.value))
+        const landed = landedIn(live.diagram, live.doc.value.model, drop.value)
         if (Option.isSome(landed) && !landed.value.inside) {
           return yield* failed(`${drop.value.part} is in ${landed.value.where}, not ${drop.value.into}`)
         }
@@ -199,8 +192,8 @@ export const input = <M>(board: Board<M>, options?: PageOptions): Layer.Layer<Ho
 /** A board's view as a film's screen: each frame's picture shown over the board, in the board's space. */
 export const screen = <M>(board: Board<M>): Layer.Layer<Host.Screen> =>
   Layer.sync(Host.Screen, () => {
-    const viewed = viewedOf(board)
-    return Host.Screen.of({ show: (frame) => viewed.show(frame.scene) })
+    const live = liveOf(board)
+    return Host.Screen.of({ show: (frame) => show(live, frame.scene) })
   })
 
 /** A board as a film's host: its parts as the page, its view as the screen, its pointer as the input. */

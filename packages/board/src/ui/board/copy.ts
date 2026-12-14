@@ -94,7 +94,7 @@ export const copy = (
         ? globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches === true
         : false
       const scale = globalThis.devicePixelRatio || 2
-      const look = v.drawing((_d, _m, l) => l)
+      const look = v.state.value.look
       return copied(() => png(v.onScreen(), { scale, scheme: dark ? "dark" : "light", look }))
     }
   })

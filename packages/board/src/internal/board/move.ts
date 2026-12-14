@@ -25,7 +25,7 @@ export const moverOf = <M, E>(
   scene: Scene.Scene
 ): Mover<M> | undefined => {
   const move = target.move
-  if (move === undefined || live.options.reduced === true || live.options.animate === false) return undefined
+  if (move === undefined || live.reduced() || live.options.animate === false) return undefined
   return {
     move,
     render: (model) => target.render(model, scene),

@@ -40,6 +40,8 @@ export interface PressOptions<M, A> {
   readonly check: Check<M, A>
   readonly keep: number
   readonly grab: Grab
+  /** The pointer's offset from the grabbed point, the drag's press's; absent, this press's own. */
+  readonly offset?: Point | undefined
   readonly feel: FeelPx
   readonly solver: VarySolverShape
   readonly kernel: Kernel
@@ -140,6 +142,7 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
     scene,
     part,
     grab: o.grab,
+    offset: o.offset ?? (start === undefined ? { x: 0, y: 0 } : { x: at.x - start.x, y: at.y - start.y }),
     root: o.root,
     leaves,
     list,

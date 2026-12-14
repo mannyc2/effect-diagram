@@ -62,12 +62,6 @@ const KNOWN: ReadonlyArray<Known> = [
     on: "line",
     bug: "a render landing under a floating line fades in over the scene drawn before the line went on the pointer, " +
       "so where it re-keys the line (a moved end) the old line falls back to where it started (m2-drag, M2)"
-  },
-  {
-    law: "chainRoundTrip",
-    on: "line",
-    bug: "a floating line is shifted to put its grabbed end under the pointer, not kept at the press's offset from " +
-      "it, so back at the press the line is not where it started (spec 04 law 13's grab offset; m2-drag, M2)"
   }
 ]
 

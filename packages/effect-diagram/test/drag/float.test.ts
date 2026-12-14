@@ -1,65 +1,111 @@
 /**
  * A floating part keeps where it was pressed under the pointer (spec 04 law 13: the original grab offset). A line
  * pressed near an end is grabbed by that end (`Drag.grabOf`), the press a few px off it: the line moves as the pointer
- * does, the press's offset from the end kept, so it never jumps, and back at the press it is where it started. Worked
- * by hand on a line from (100, 50) to (200, 50), floating over its own start, pressed at (103, 54): its from-end, 5 px
- * off (3 right, 4 down).
+ * does, the press's offset from the end kept, so it never jumps, and back at the press it is where it started. A
+ * chain's switch and a rebase each go on from a press of their own at the pointer, and the offset carries through
+ * both. Worked by hand on a line from (100, 50) to (200, 50), pressed at (103, 54): its from-end, 5 px off (3 right,
+ * 4 down), so the end is drawn at the pointer less (3, 4).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { sample } from "./slider.ts"
 
-/** A line's state: where its from-end is drawn along y = 50, its to-end 100 px right of it. */
+/** Where a line's from-end is drawn along y = 50 (its to-end 100 px right of it), and a node it does not hold. */
 interface Line {
   readonly x: number
+  readonly node: number
 }
 
 const LINE = "edges/a->c"
+const NODE = "nodes/n"
 
 const lineAt = (state: Line): Scene.Scene => ({
   ...Scene.empty(300, 100),
-  marks: [{
-    _tag: "Path",
-    id: LINE,
-    part: LINE,
-    role: "edge",
-    outline: Scene.cubicOutline([{
-      points: [state.x, 50, state.x, 50, state.x + 100, 50, state.x + 100, 50],
-      closed: false
-    }])
-  }]
+  marks: [
+    { _tag: "Rect", id: NODE, part: NODE, role: "node", x: state.node - 5, y: 15, width: 10, height: 10 },
+    {
+      _tag: "Path",
+      id: LINE,
+      part: LINE,
+      role: "edge",
+      outline: Scene.cubicOutline([{
+        points: [state.x, 50, state.x, 50, state.x + 100, 50, state.x + 100, 50],
+        closed: false
+      }])
+    }
+  ]
 })
 
-const START: Line = { x: 100 }
+const START: Line = { x: 100, node: 50 }
 
-/** The line floating over its own start, its ends read off a render. */
-const target: Drag.Target<Line> = {
-  ...Drag.target<Line>({ render: lineAt, specAt: (state) => Drag.withFloating(Drag.closest([Drag.state(state)])) }),
+/** A target whose line is grabbed by its ends, its ends read off a render. */
+const lineTarget = (specAt: (state: Line) => Drag.Spec<Line, Line>): Drag.Target<Line> => ({
+  ...Drag.target<Line>({ render: lineAt, specAt }),
   hasEnds: () => true
-}
+})
 
 const FROM: Drag.Grab = { _tag: "End", end: "from" }
+
+const pressed = (target: Drag.Target<Line>) =>
+  Drag.start(target, { state: START, scene: lineAt(START), part: LINE, pointer: Drag.sample({ x: 103, y: 54 }, 0, 0) })
+
+/** The first preview `p` passes, every render behind it landed: where it draws the from-end, and its epoch. */
+const endOn = (s: Drag.Session<Line, Line>, p: (preview: Drag.Preview<Line>) => boolean) =>
+  Effect.map(
+    Stream.runHead(Stream.filter(s.previews, (q) => q.settled && p(q))),
+    (q) => Option.map(q, (preview) => ({ end: Drag.grabPoint(preview.scene, LINE, FROM), epoch: preview.epoch }))
+  )
 
 describe("Drag session: a floating part", () => {
   it.effect("keeps the press's offset from the grabbed end, so it moves as the pointer does and comes back", () =>
     Effect.gen(function*() {
-      const s = yield* Drag.start(target, {
-        state: START,
-        scene: lineAt(START),
-        part: LINE,
-        pointer: Drag.sample({ x: 103, y: 54 }, 0, 0)
-      })
-      /** Where the from-end is drawn once the pointer is at (x, y). */
-      const fromEnd = (seq: number, x: number, y: number) =>
-        Effect.gen(function*() {
-          yield* s.move(sample(x, seq, y))
-          yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
-          return Drag.grabPoint((yield* s.latest).scene, LINE, FROM)
-        })
+      const s = yield* pressed(lineTarget((state) => Drag.withFloating(Drag.closest([Drag.state(state)]))))
       // 10 px right: the end 10 px right of where it started, at (110, 50); back at the press, at (100, 50).
-      expect([yield* fromEnd(1, 113, 54), yield* fromEnd(2, 103, 54)]).toEqual([{ x: 110, y: 50 }, { x: 100, y: 50 }])
+      yield* s.move(sample(113, 1, 54))
+      const moved = yield* endOn(s, (p) => p.pointerSeq >= 1)
+      yield* s.move(sample(103, 2, 54))
+      const back = yield* endOn(s, (p) => p.pointerSeq >= 2)
+      expect([moved, back]).toEqual([
+        Option.some({ end: { x: 110, y: 50 }, epoch: 0 }),
+        Option.some({ end: { x: 100, y: 50 }, epoch: 0 })
+      ])
+    }))
+
+  it.effect("keeps it through a chain's switch, the drag going on from the state it switched to", () =>
+    Effect.gen(function*() {
+      // The line at 100 or 140, chained: the state the line is drawn at is its own, unguessed; the other guessed.
+      const s = yield* pressed(
+        lineTarget((state) =>
+          Drag.withChaining(
+            Drag.withFloating(Drag.closest(Array.map([100, 140], (x) =>
+              Drag.state<Line>({ ...state, x }, x === state.x ? undefined : { guess: { x, y: 50 } }))))
+          )
+        )
+      )
+      // At (133, 54) the line at 140 is nearest (its end 8.06 px off, the start's 33.24): drawn, the drag goes on from
+      // it in epoch 1, a press at the pointer whose start is the line at 140. The end stays at the pointer less (3, 4).
+      yield* s.move(sample(133, 1, 54))
+      expect(yield* endOn(s, (p) => p.pointerSeq >= 1)).toEqual(Option.some({ end: { x: 130, y: 50 }, epoch: 1 }))
+    }))
+
+  it.effect("keeps it through a rebase, an edit from elsewhere moving a node", () =>
+    Effect.gen(function*() {
+      const s = yield* pressed(lineTarget((state) => Drag.withFloating(Drag.closest([Drag.state(state)]))))
+      yield* s.move(sample(113, 1, 54))
+      const moved = yield* endOn(s, (p) => p.pointerSeq >= 1)
+      // The node moves from 50 to 80, the line where it was; the drag goes on from the edit, a press at the pointer, in
+      // epoch 1.
+      const edit: Line = { ...START, node: 80 }
+      yield* s.rebase(edit, lineAt(edit))
+      const rebased = yield* endOn(s, (p) => p.epoch >= 1)
+      expect([moved, rebased]).toEqual([
+        Option.some({ end: { x: 110, y: 50 }, epoch: 0 }),
+        Option.some({ end: { x: 110, y: 50 }, epoch: 1 })
+      ])
     }))
 })

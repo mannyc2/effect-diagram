@@ -200,6 +200,11 @@ export interface Memory<M, A> {
   readonly scene: Scene.Scene
   readonly part: string
   readonly grab: Grab
+  /**
+   * The pointer's offset from the grabbed point at the drag's press, kept through a switch and a rebase: a floating
+   * part is drawn that far from the pointer, so it never jumps to put the grabbed point (a line's end) under it.
+   */
+  readonly offset: Point
   readonly root: Keyed<M, A>
   readonly leaves: Map<string, Leaf<M, A>>
   readonly list: Array<Leaf<M, A>>

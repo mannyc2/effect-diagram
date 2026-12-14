@@ -307,6 +307,7 @@ export const switched = <M, A>(
     check: m.check,
     keep: m.keep,
     grab: m.grab,
+    offset: m.offset,
     feel: m.feel,
     solver: m.solver,
     kernel: m.kernel,

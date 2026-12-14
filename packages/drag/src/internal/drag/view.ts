@@ -1,7 +1,7 @@
 /**
  * What a drag shows on a frame: the shown state's render or a blend (by the between's join, drawn, where it has one;
- * else the members' marks mixed), a floating part at the pointer, what a drop there does and the match's id. Also
- * where the keyboard goes next, as a snapshot a session reads without the actor. Plain.
+ * else the members' marks mixed), a floating part on the pointer as it was pressed, what a drop there does and the
+ * match's id. Also where the keyboard goes next, as a snapshot a session reads without the actor. Plain.
  */
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Camera from "@effect-diagram/scene/Camera"
@@ -190,16 +190,19 @@ const fadedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Drawn => {
   return { ...drawn, scene: d.fade <= 0 ? d.from : Morph.between(d.from, d.to, d.fade, { match: "id" }) }
 }
 
-/** The scene the match shows with a floating or varied part on the pointer, before the spec's `during`. */
+/**
+ * The scene the match shows with a floating or varied part on the pointer, before the spec's `during`: a floating
+ * part's grabbed point the press's offset from the pointer (`Memory.offset`), a vary's under it, where its solve puts it.
+ */
 export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   const s = m.shown
   const drawn = fadedOf(m, sceneOf(m, kept))
   const framed: Framed = { ...drawn, drawn: drawn.scene }
   if (!(s.floating || s.active._tag === "Vary")) return framed
   const g = grabIn(drawn.scene, drawn.part, m.grab)
-  return g === undefined || snappedOf(m, s)
-    ? framed
-    : { ...framed, scene: shift(drawn.scene, drawn.part, { x: m.pointer.x - g.x, y: m.pointer.y - g.y }) }
+  if (g === undefined || snappedOf(m, s)) return framed
+  const to = s.active._tag === "Vary" ? m.pointer : { x: m.pointer.x - m.offset.x, y: m.pointer.y - m.offset.y }
+  return { ...framed, scene: shift(drawn.scene, drawn.part, { x: to.x - g.x, y: to.y - g.y }) }
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */

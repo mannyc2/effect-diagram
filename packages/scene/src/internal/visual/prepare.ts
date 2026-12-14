@@ -19,7 +19,7 @@ import * as Anchors from "./anchors.ts"
 import { fail } from "./arrange.ts"
 import * as Cache from "./cache.ts"
 import * as Emit from "./emit.ts"
-import { boxIn, type Env, type Laid, link, walk } from "./laid.ts"
+import { boxIn, type Env, type Laid, link, reach, walk } from "./laid.ts"
 import { lay, type Solve, type Solves } from "./layout.ts"
 import { fontOf } from "./leaf.ts"
 import * as Names from "./names.ts"
@@ -155,6 +155,10 @@ export const pass = (
   if (solves.pending.length > 0) return undefined
   link(root)
   if (node._tag !== "Relations") settle(root, [], env, (n, k) => lay(n, k, ctx))
+  // Settling moved what the root holds right of and below its origin; the scene's size now takes in all of it.
+  const { x1, y1 } = reach(root)
+  root.width = Number.max(root.width, x1)
+  root.height = Number.max(root.height, y1)
   name(root, "v", undefined)
   links(root)
   return make(root, env.look, cache)

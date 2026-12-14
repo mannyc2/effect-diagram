@@ -686,7 +686,7 @@ export interface Snapshot<M> {
 /**
  * Public view contract (`PAT-19` — eliminates `board.ts:64-66,113` `WeakMap`s; passes Wrapping Law!). Beyond the
  * first five members, what `BoardView` already reads: the scene on screen, whether a part moves, `pin`, a film's
- * picture. M2 may add members a view needs.
+ * picture. M2 may add members a view needs; it added `changes` and `forms`, which name no model.
  */
 export interface ViewAdapter<M> {
   readonly state: SubscriptionRef.SubscriptionRef<State<M>>
@@ -698,6 +698,10 @@ export interface ViewAdapter<M> {
   readonly moves: (part: string) => boolean
   readonly pin: boolean
   readonly shown: () => Option.Option<Scene.Scene>
+  /** Every change of the state, every frame and every picture a film shows, from when it is read: a view redraws. */
+  readonly changes: Stream.Stream<unknown>
+  /** Every form for the model and look the board stands at, each from its width: what a view given no width draws. */
+  readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
 }
 
 export interface Options<M, R = never> {

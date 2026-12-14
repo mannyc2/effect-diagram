@@ -190,7 +190,12 @@ export interface StartOptions<S, A = S> {
   /** The part pressed, by its key. */
   readonly part: string
   readonly pointer: PointerSample
-  /** The camera the samples are seen through; absent, `Camera.identity`. */
+  /**
+   * The camera the samples are seen through, its point at the screen's origin: a sample at `s` is the scene's
+   * `(x, y) + s / zoom`, turned back by `rotate` (`Camera.unproject` over a 0 × 0 viewport). A host whose camera
+   * centres a viewport passes it with `(x, y)` the scene point at the viewport's `(0, 0)` (what
+   * `Camera.unproject(camera, viewport, { x: 0, y: 0 })` holds). Absent, `Camera.identity`.
+   */
   readonly camera?: Camera.Camera | undefined
   /** The spec this press drags, when the caller built it already (`Target.specAt` on the same press). */
   readonly spec?: Spec<S, A> | undefined

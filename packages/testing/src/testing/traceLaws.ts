@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { broken, check } from "../internal/testing/run.ts"
@@ -23,30 +24,52 @@ import type { LawOptions } from "./models.ts"
 const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
 const count = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 
-/** A shape to trace: a box (its corners maybe round), an ellipse, or a star around a centre, maybe with a hole. */
-const Shape = /*#__PURE__*/ Schema.Union([
-  /*#__PURE__*/ Schema.TaggedStruct("Box", {
-    x: /*#__PURE__*/ within(-500, 500),
-    y: /*#__PURE__*/ within(-500, 500),
-    width: /*#__PURE__*/ within(1, 400),
-    height: /*#__PURE__*/ within(1, 400),
-    radius: /*#__PURE__*/ within(0, 60)
-  }),
-  /*#__PURE__*/ Schema.TaggedStruct("Oval", {
-    cx: /*#__PURE__*/ within(-500, 500),
-    cy: /*#__PURE__*/ within(-500, 500),
-    rx: /*#__PURE__*/ within(1, 300),
-    ry: /*#__PURE__*/ within(1, 300)
-  }),
-  /*#__PURE__*/ Schema.TaggedStruct("Star", {
-    cx: /*#__PURE__*/ within(-500, 500),
-    cy: /*#__PURE__*/ within(-500, 500),
-    corners: /*#__PURE__*/ count(3, 12),
-    radii: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ within(5, 300)),
-    turn: /*#__PURE__*/ within(0, 6.28),
-    hole: /*#__PURE__*/ within(0, 0.45)
-  })
-])
+const Box = /*#__PURE__*/ Schema.TaggedStruct("Box", {
+  x: /*#__PURE__*/ within(-500, 500),
+  y: /*#__PURE__*/ within(-500, 500),
+  width: /*#__PURE__*/ within(1, 400),
+  height: /*#__PURE__*/ within(1, 400),
+  radius: /*#__PURE__*/ within(0, 60)
+})
+const Oval = /*#__PURE__*/ Schema.TaggedStruct("Oval", {
+  cx: /*#__PURE__*/ within(-500, 500),
+  cy: /*#__PURE__*/ within(-500, 500),
+  rx: /*#__PURE__*/ within(1, 300),
+  ry: /*#__PURE__*/ within(1, 300)
+})
+const Star = /*#__PURE__*/ Schema.TaggedStruct("Star", {
+  cx: /*#__PURE__*/ within(-500, 500),
+  cy: /*#__PURE__*/ within(-500, 500),
+  corners: /*#__PURE__*/ count(3, 12),
+  radii: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ within(5, 300)),
+  turn: /*#__PURE__*/ within(0, 6.28),
+  hole: /*#__PURE__*/ within(0, 0.45)
+})
+/**
+ * A spur: an open path through a centre, along a way (`angle`): a side across that way `near` on, then back `back`
+ * behind the centre, then out along the way to `far` past the side; its last side runs along a ray from the centre.
+ */
+const Spur = /*#__PURE__*/ Schema.TaggedStruct("Spur", {
+  cx: /*#__PURE__*/ within(-500, 500),
+  cy: /*#__PURE__*/ within(-500, 500),
+  angle: /*#__PURE__*/ within(0, 6.28),
+  near: /*#__PURE__*/ within(1, 100),
+  half: /*#__PURE__*/ within(1, 100),
+  back: /*#__PURE__*/ within(1, 200),
+  far: /*#__PURE__*/ within(0, 300)
+})
+/** A mark with no area: a point (`length` 0), or a level or upright line, drawn as a box or as a path. */
+const Flat = /*#__PURE__*/ Schema.TaggedStruct("Flat", {
+  x: /*#__PURE__*/ within(-500, 500),
+  y: /*#__PURE__*/ within(-500, 500),
+  length: /*#__PURE__*/ within(0, 400),
+  upright: Schema.Boolean,
+  path: Schema.Boolean
+})
+/** A shape to trace from inside: a box (its corners maybe round), an ellipse, a star (maybe with a hole), or a spur. */
+const Bounded = /*#__PURE__*/ Schema.Union([Box, Oval, Star, Spur])
+/** Any shape to trace: one of those, or one with no area. */
+const Shape = /*#__PURE__*/ Schema.Union([Box, Oval, Star, Spur, Flat])
 type Shape = typeof Shape.Type
 
 /** A map with a determinant over 0: turned, scaled on each axis, sheared and moved. */
@@ -67,8 +90,11 @@ const Direction = /*#__PURE__*/ Schema.Struct({
 })
 type Direction = typeof Direction.Type
 
-const Case = /*#__PURE__*/ Schema.Struct({ shape: Shape, map: Map, direction: Direction })
+const Case = /*#__PURE__*/ Schema.Struct({ shape: Bounded, map: Map, direction: Direction })
 type Case = typeof Case.Type
+/** A case with any shape, one with no area too. */
+const Mapped = /*#__PURE__*/ Schema.Struct({ shape: Shape, map: Map, direction: Direction })
+type Mapped = typeof Mapped.Type
 
 const matrixOf = (m: Map): Scene.Matrix => {
   const [c, s] = [Math.cos(m.turn), Math.sin(m.turn)]
@@ -124,8 +150,35 @@ const markOf = (shape: Shape): readonly [Scene.Mark, Scene.Point] => {
         { x: shape.cx, y: shape.cy }
       ]
     }
+    case "Spur": {
+      const [ex, ey] = [Math.cos(shape.angle), Math.sin(shape.angle)]
+      const on = (t: number, side: number) => ({ x: shape.cx + t * ex - side * ey, y: shape.cy + t * ey + side * ex })
+      const points = [
+        on(shape.near, shape.half),
+        on(shape.near, -shape.half),
+        on(-shape.back, 0),
+        on(shape.near + 1 + shape.far, 0)
+      ]
+      return [{ ...base, _tag: "Path", outline: Scene.polyline(points) }, { x: shape.cx, y: shape.cy }]
+    }
+    case "Flat": {
+      const [w, h] = shape.upright ? [0, shape.length] : [shape.length, 0]
+      const ends = [{ x: shape.x, y: shape.y }, { x: shape.x + w, y: shape.y + h }]
+      return [
+        shape.path
+          ? { ...base, _tag: "Path", outline: Scene.polyline(ends) }
+          : { ...base, _tag: "Rect", x: shape.x, y: shape.y, width: w, height: h, radius: 0 },
+        { x: shape.x + w / 2, y: shape.y + h / 2 }
+      ]
+    }
   }
 }
+
+/** The way a case's ray goes where the mark is drawn: a spur's along its last side, any other shape's as drawn. */
+const towards = (c: Case, t: Scene.Matrix): Scene.Point =>
+  c.shape._tag === "Spur"
+    ? linear(t, { x: Math.cos(c.shape.angle) * c.direction.length, y: Math.sin(c.shape.angle) * c.direction.length })
+    : vectorOf(c.direction)
 
 /** A mark's outline where it is drawn through `t`, each closed contour's way back to its start written out. */
 const drawnCubics = (mark: Scene.Mark, t: Scene.Matrix | undefined): ReadonlyArray<ReadonlyArray<number>> =>
@@ -149,6 +202,7 @@ const at = (p: ReadonlyArray<number>, i: number, s: number): Scene.Point => {
 }
 
 const SAMPLES = 256
+const tolerance = (p: Scene.Point): number => 1e-6 * (1 + Math.abs(p.x) + Math.abs(p.y))
 
 /** How far a point is from cubics: sampled along each, then closed in on near the nearest sample. */
 const away = (cubics: ReadonlyArray<ReadonlyArray<number>>, q: Scene.Point): number => {
@@ -173,12 +227,26 @@ const away = (cubics: ReadonlyArray<ReadonlyArray<number>>, q: Scene.Point): num
   return best
 }
 
-/** How far along the ray `o + t d` its last crossing of the cubics is: each sampled where it changes side, halved. */
+/** How far along the ray `o + t d` the ends of a cubic are that lie on its line (within a billionth of their size). */
+const endsOn = (p: ReadonlyArray<number>, i: number, o: Scene.Point, d: Scene.Point): Array<number> =>
+  Array.filterMap(
+    [at(p, i, 0), at(p, i, 1)],
+    (b) =>
+      Math.abs((b.x - o.x) * d.y - (b.y - o.y) * d.x) / Math.hypot(d.x, d.y) <= tolerance(b) / 1000
+        ? Result.succeed(((b.x - o.x) * d.x + (b.y - o.y) * d.y) / (d.x * d.x + d.y * d.y))
+        : Result.failVoid
+  )
+
+/**
+ * How far along the ray `o + t d` its last crossing of the cubics is: each sampled where it changes side, halved, and
+ * each cubic's ends that lie on the ray's line (a side that runs along the ray is met where it ends).
+ */
 const farthest = (cubics: ReadonlyArray<ReadonlyArray<number>>, o: Scene.Point, d: Scene.Point): number => {
   const [nx, ny, dd] = [-d.y, d.x, d.x * d.x + d.y * d.y]
   let best = -Infinity
   for (const p of cubics) {
     for (let i = 0; i + 7 < p.length; i += 6) {
+      best = Math.max(best, ...endsOn(p, i, o, d))
       const side = (s: number) => {
         const b = at(p, i, s)
         return nx * (b.x - o.x) + ny * (b.y - o.y)
@@ -201,7 +269,6 @@ const farthest = (cubics: ReadonlyArray<ReadonlyArray<number>>, o: Scene.Point, 
 }
 
 const finitePoint = (p: Scene.Point): boolean => globalThis.Number.isFinite(p.x) && globalThis.Number.isFinite(p.y)
-const tolerance = (p: Scene.Point): number => 1e-6 * (1 + Math.abs(p.x) + Math.abs(p.y))
 
 const shapes: ReadonlyArray<Case> = [
   {
@@ -213,14 +280,27 @@ const shapes: ReadonlyArray<Case> = [
     shape: { _tag: "Star", cx: 10, cy: 20, corners: 5, radii: [100, 40], turn: 0.2, hole: 0.3 },
     map: { turn: 2, sx: 1, sy: 1.5, shear: 0, tx: 0, ty: 0 },
     direction: { angle: 2.1, length: 3 }
+  },
+  {
+    shape: { _tag: "Spur", cx: 100, cy: 25, angle: 0, near: 10, half: 25, back: 100, far: 89 },
+    map: { turn: 0, sx: 1, sy: 1, shear: 0, tx: 0, ty: 0 },
+    direction: { angle: 0, length: 1 }
   }
 ]
+
+/** A line with no area, traced across. */
+const across: Mapped = {
+  shape: { _tag: "Flat", x: 0, y: 0, length: 100, upright: false, path: true },
+  map: { turn: 0.5, sx: 2, sy: 0.5, shear: 0.3, tx: 40, ty: -30 },
+  direction: { angle: 0.7, length: 1 }
+}
 
 /**
  * A ray traced at a mark stops on its outline: from a point inside the mark (given as `origin`), along a direction, the
  * point `Scene.trace` gives lies on the ray and within 1e-6 (and a millionth of its size) of the outline where it is
- * drawn, and no crossing of the ray with the outline lies farther along. Over boxes with round corners, ellipses and
- * stars with holes, each through a map drawn from a Schema.
+ * drawn, and no crossing of the ray with the outline lies farther along (a side that runs along the ray is met where it
+ * ends). Over boxes with round corners, ellipses, stars with holes and spurs traced along their last side, each through
+ * a map drawn from a Schema.
  */
 export const traceOnBoundary = (options?: LawOptions): Effect.Effect<LawResult> =>
   check("traceOnBoundary", Arbitrary.schema(Case), shapes, (c) =>
@@ -228,7 +308,7 @@ export const traceOnBoundary = (options?: LawOptions): Effect.Effect<LawResult> 
       const [local, inside] = markOf(c.shape)
       const t = matrixOf(c.map)
       const mark = { ...local, transform: t }
-      const [o, d] = [apply(t, inside), vectorOf(c.direction)]
+      const [o, d] = [apply(t, inside), towards(c, t)]
       const got = Scene.trace(mark, d, { origin: o })
       if (Option.isNone(got)) return yield* broken(c, "no point from inside the mark")
       const p = got.value
@@ -249,10 +329,10 @@ export const traceOnBoundary = (options?: LawOptions): Effect.Effect<LawResult> 
 /**
  * A mark mapped traces the same point mapped: tracing a mark drawn through a map (turned, scaled on each axis,
  * sheared and moved) along the map of a direction gives the map of the point the mark traces along the direction,
- * within a millionth of its size.
+ * within a millionth of its size; a mark with no area (a point, a level or upright line) too.
  */
 export const traceAffine = (options?: LawOptions): Effect.Effect<LawResult> =>
-  check("traceAffine", Arbitrary.schema(Case), shapes, (c) =>
+  check("traceAffine", Arbitrary.schema(Mapped), [...shapes, across], (c) =>
     Effect.gen(function*() {
       const [mark] = markOf(c.shape)
       const t = matrixOf(c.map)
@@ -305,13 +385,24 @@ const totals: ReadonlyArray<Total> = [
     stroke: "path",
     setback: 0,
     scaling: "scale"
+  },
+  {
+    shape: { _tag: "Flat", x: 10, y: 20, length: 0, upright: false, path: false },
+    map: { turn: 0, sx: 1, sy: 1, shear: 0, tx: 0, ty: 0 },
+    flat: false,
+    direction: { x: 1, y: 1 },
+    hit: "outermost",
+    origin: "anchor",
+    stroke: "path",
+    setback: 0,
+    scaling: "scale"
   }
 ]
 
 /**
- * A trace is total: whatever the shape, map (one that flattens everything too), direction (0 too), origin, crossing,
- * stroke and setback, `Scene.trace` gives none or a point whose coordinates are numbers; and from the mark's own
- * centre, through a map that can be undone, along a direction that is not 0, always a point.
+ * A trace is total: whatever the shape (one with no area too), map (one that flattens everything too), direction (0
+ * too), origin, crossing, stroke and setback, `Scene.trace` gives none or a point whose coordinates are numbers; and
+ * from the mark's own centre, through a map that can be undone, along a direction that is not 0, always a point.
  */
 export const traceTotal = (options?: LawOptions): Effect.Effect<LawResult> =>
   check("traceTotal", Arbitrary.schema(Total), totals, (c) =>

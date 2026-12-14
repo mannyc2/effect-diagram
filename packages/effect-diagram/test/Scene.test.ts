@@ -318,6 +318,35 @@ describe("scene geometry & security regressions", () => {
     )
   })
 
+  it("traces an open path to its last end when its last side runs along the ray, and a mark with no area to where the ray leaves it", () => {
+    const spur: Scene.Path = {
+      _tag: "Path",
+      id: "spur",
+      role: "node",
+      outline: Scene.polyline([{ x: 110, y: 0 }, { x: 110, y: 50 }, { x: 0, y: 25 }, { x: 200, y: 25 }])
+    }
+    // From (100, 25) along x: the upright side is crossed at (110, 25), and the last side runs on along the ray to (200, 25).
+    expect(Option.getOrUndefined(Scene.trace(spur, { x: 1, y: 0 }, { origin: { x: 100, y: 25 } }))).toEqual({
+      x: 200,
+      y: 25
+    })
+    // A point: every ray leaves it where it is.
+    const dot: Scene.Rect = { _tag: "Rect", id: "dot", role: "node", x: 10, y: 20, width: 0, height: 0 }
+    expect(Option.getOrUndefined(Scene.trace(dot, { x: 1, y: 1 }))).toEqual({ x: 10, y: 20 })
+    // A line: a ray across it leaves it at its middle, where it starts; one along it at its end.
+    const level: Scene.Path = {
+      _tag: "Path",
+      id: "level",
+      role: "edge",
+      outline: Scene.polyline([{ x: 0, y: 0 }, { x: 100, y: 0 }])
+    }
+    expect(Option.getOrUndefined(Scene.trace(level, { x: 0, y: 1 }))).toEqual({ x: 50, y: 0 })
+    expect(Option.getOrUndefined(Scene.trace(level, { x: 1, y: 0 }))).toEqual({ x: 100, y: 0 })
+    const upright: Scene.Rect = { _tag: "Rect", id: "upright", role: "node", x: 5, y: 0, width: 0, height: 40 }
+    expect(Option.getOrUndefined(Scene.trace(upright, { x: 1, y: 0 }))).toEqual({ x: 5, y: 20 })
+    expect(Option.getOrUndefined(Scene.trace(upright, { x: 0, y: 1 }))).toEqual({ x: 5, y: 40 })
+  })
+
   it("propagates NaN cubics and guards zero/singular transforms, empty text, infinite outline, num, safeHref", () => {
     const bad: Scene.Path = {
       _tag: "Path",

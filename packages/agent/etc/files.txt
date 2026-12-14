@@ -6,6 +6,8 @@ dist/Agent.d.ts
 dist/Agent.js
 dist/internal/agent/agentTypes.d.ts
 dist/internal/agent/agentTypes.js
+dist/internal/agent/animate.d.ts
+dist/internal/agent/animate.js
 dist/internal/agent/capabilities.d.ts
 dist/internal/agent/capabilities.js
 dist/internal/agent/film.d.ts

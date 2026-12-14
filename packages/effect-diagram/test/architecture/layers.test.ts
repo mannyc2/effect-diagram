@@ -100,7 +100,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
     "motion",
     /^((Motion|Script|Move|Manner|Mix|Pose|Stage|Host|Film|View|ScriptTesting|HostTesting|Signal|Position|FrameClock|Preferences|Player)\.ts|internal\/motion\/[^/]+)$/
   ],
-  ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|kit\/[^/]+\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
+  ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|Story\.ts|kit\/[^/]+\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
   ["types", /^(Types\.ts|types\/.+)$/],
   ["drag", /^(Drag(Testing)?\.ts|internal\/drag\/.+)$/],
   ["board", /^(Board\.ts|ui\/.+|internal\/board\/[^/]+)$/],

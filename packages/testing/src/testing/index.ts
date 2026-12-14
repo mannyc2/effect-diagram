@@ -135,6 +135,13 @@ export * as RenderLaws from "./renderLaws.ts"
 export * as DiagramLaws from "./diagramLaws.ts"
 
 /**
+ * `StoryLaws`: a story keeps D2's three inheritance rules apart, held by what it draws (`storyInheritanceLaw`): a
+ * layer inherits nothing, a scenario the base only, a step the step before it; and a story goes through
+ * `Story.SpecSchema`'s JSON and back to the same entries.
+ */
+export * as StoryLaws from "./storyLaws.ts"
+
+/**
  * `EcosystemLaws`: what the opt-in integrations promise, with no network, model provider or platform: `Assets.layerHttp`
  * refusing what it must (`assetsHttpSecurityLaw`), an AG-UI run's events in order (`agUiStreamProtocolLaw`), a live
  * theme reaching a running board (`hotReloadServiceLaw`), and a video's frames the same whichever encoder takes them

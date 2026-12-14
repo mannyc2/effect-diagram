@@ -40,7 +40,7 @@ import { instructions } from "./internal/agent/verbs.ts"
 
 /** What a run serves, and how. */
 export interface Options {
-  /** The verbs the model may call (`guide`, `check`, `draw` and `edit`, what MCP serves by default). */
+  /** The verbs the model may call (`guide`, `check`, `draw`, `edit` and `animate` unless given). */
   readonly verbs?: ReadonlyArray<Verb> | undefined
   /** Whether a diagram the model is still writing is drawn as it goes, as `PROVISIONAL` events (`true`). */
   readonly streamProvisional?: boolean | undefined
@@ -71,7 +71,7 @@ export interface Handler {
   readonly run: (input: AgUiSchema.RunAgentInput) => Stream.Stream<AgUiSchema.Event>
 }
 
-const SERVED: ReadonlyArray<Verb> = ["guide", "check", "draw", "edit"]
+const SERVED: ReadonlyArray<Verb> = ["guide", "check", "draw", "edit", "animate"]
 const DRAWING: ReadonlySet<string> = /*#__PURE__*/ new Set(["draw", "check", "edit"])
 
 /** The model's text from its opening `{` to the brace that closes it, or to the end while it is still open. */

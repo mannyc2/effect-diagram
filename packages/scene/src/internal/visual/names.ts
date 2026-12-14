@@ -11,7 +11,11 @@ import { holds, type Laid, qualified } from "./laid.ts"
 /** The nodes of a subtree by name, as seen from `from`: sealed subtrees that do not hold it are closed. */
 export type Index = ReadonlyMap<string, ReadonlyArray<Laid>>
 
-/** Indexes a subtree's names (its root's own left out when `withRoot` is false), as seen from `from`. */
+/**
+ * Indexes a subtree's names (its root's own left out when `withRoot` is false), as seen from `from` (from outside the
+ * subtree when none). A sealed node shows its own names and closes over the rest unless it holds `from`: the subtree's
+ * root too, so a localized visual prepared on its own shows nothing inside it.
+ */
 export const index = (root: Laid, from: Laid | undefined, withRoot: boolean): Index => {
   const out = new Map<string, Array<Laid>>()
   const add = (key: string, l: Laid) => {
@@ -24,7 +28,7 @@ export const index = (root: Laid, from: Laid | undefined, withRoot: boolean): In
       for (const n of l.names) add(n, l)
       if (l.ownId !== undefined && !l.names.includes(l.ownId)) add(`#${l.ownId}`, l)
     }
-    if (l.sealed && !top && (from === undefined || !holds(l, from))) return
+    if (l.sealed && (from === undefined || !holds(l, from))) return
     for (const c of l.children) visit(c, false)
   }
   visit(root, true)

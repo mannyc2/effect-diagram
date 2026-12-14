@@ -27,6 +27,17 @@ _Text corrected 2026-12-14, against the code. The first text didn't compile even
 - _A look override changes `light` colours, not `palette`, and density under `metrics`._
 - _G6 repairs through `Problem.fixes` and `Patch.applyUnknown`._
 
+_Built 2026-12-14 as golden tests (`packages/effect-diagram/test/golden/`: G1, G5, G6), and corrected again:_
+
+- _G1 draws its gRPC connector in the accent (`stroke: "accent"`): nothing in the first text was drawn in it, and a
+  scene's palette and its SVG hold only the tokens its marks use, so the override could not show. The override
+  reaching the scene waits on `Visual.prepare` reading `Look.Current` (M4)._
+- _G5 imports ELK from `effect-diagram/Elk`, types its model `Flowchart.Model_`, drops the unused `Solver` import, and
+  gives its two layers in one `Effect.provide([...])` (Effect's language service fails a chain of provides).
+  `PngError` gained its `cause`. Its spy solver sees nothing until `Diagram.draw` reads the `Solver` (M4)._
+- _`effect-diagram/Layers` is built (curation/04); `Layers.headless` provides `Text.Fonts` too, so G5's PNG needs no
+  more than it and the program's own rasterizer._
+
 _Still open, each settled when its program is built ([FINISH.md](FINISH.md)):_
 
 - _G2: `Motion.gen` takes `yield` today (a Clip isn't iterable), and `Story.drawAll`'s array may be shorter than
@@ -68,7 +79,7 @@ const graphic = Visual.row([
   serviceCard("Postgres", "Primary").pipe(Visual.bind(db))
 ], { gap: 56, align: "center" }).pipe(
   Visual.withOverlay([
-    Visual.connect(gateway.right, worker.left, { label: "gRPC", arrow: "end", labelSide: "auto" }),
+    Visual.connect(gateway.right, worker.left, { label: "gRPC", arrow: "end", labelSide: "auto", stroke: "accent" }),
     Visual.connect(worker.right, db.left, { label: "SQL", arrow: "end" }),
     Visual.callout(db.top, Visual.text("Read-replica ready", { size: 11 }), {
       anchor: Visual.Anchor.offset(db.top, 0, -28)

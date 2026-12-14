@@ -17,6 +17,7 @@
     "fmt": "bun --bun dprint fmt",
     "test": "vitest run",
     "laws": "vitest run --project laws",
+    "soak": "bun bench/soak.ts",
     "pure": "bun bench/gates/pure.ts",
     "build": "bun bench/build.ts",
     "api": "bun bench/api.ts",

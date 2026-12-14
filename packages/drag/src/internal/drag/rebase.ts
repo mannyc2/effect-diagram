@@ -34,6 +34,7 @@ const fresh = <M, A>(m: Memory<M, A>, state: M, scene: Scene.Scene, root: Keyed<
     check: m.check,
     keep: m.keep,
     grab: m.grab,
+    offset: m.offset,
     feel: m.feel,
     solver: m.solver,
     kernel: m.kernel,

@@ -1,6 +1,6 @@
 /**
  * `Session.awaitSettled` (drag-semantics.md 6), on the slider (`slider.ts`) whose render of 150 a test holds back: it
- * waits while that render runs, returns once every render has landed with the preview settled and the state drawn, and
+ * waits while that render runs, returns once every render has landed with the preview settled (the state fading in), and
  * returns rather than hang when the session's scope closes under a render that never lands. That a move which changes
  * no status wakes no waiter is `bugs.test.ts`'s (p4 wrote the status on every move).
  */
@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Scope from "effect/Scope"
-import { pressAt, sample, sceneAt, slider, stampOf, stops } from "./slider.ts"
+import { pressAt, restAt, sample, sceneAt, slider, stampOf, stops } from "./slider.ts"
 
 /** Turns enough for any fiber that could run to have run. */
 const turns = (n: number) => Effect.forEach(Array.range(1, n), () => Effect.yieldNow, { concurrency: 1, discard: true })
@@ -47,12 +47,16 @@ describe("Drag session: awaitSettled", () => {
       ])
       yield* Deferred.succeed(gate, undefined)
       yield* Fiber.join(waiter)
+      // Landed with the pointer at rest: settled, the render fading in over the start's scene (fade.test.ts), and all
+      // in once the pointer has rested past `admitMs`.
       const done = yield* s.latest
-      expect([stampOf(done), done.scene, done.settled]).toEqual([
+      expect([stampOf(done), done.scene === options.scene, done.settled]).toEqual([
         { pointerSeq: 1, epoch: 0, matchId: "value=150", choice: 150, shown: 150 },
-        sceneAt(150),
+        true,
         true
       ])
+      yield* restAt(s, 150, 2)
+      expect((yield* s.latest).scene).toEqual(sceneAt(150))
     }))
 
   it.effect("returns at once where no render runs or waits", () =>

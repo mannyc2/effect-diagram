@@ -50,6 +50,9 @@ const kanbanBoard = (options?: Board.Options<KanbanModel>) =>
     return { board, adapter, seen, ...commandsOf(adapter) }
   })
 
+/** The gesture mount on the box of a board given no `wheelBehavior`. */
+const gestures = TrackGestures({ wheelBehavior: undefined })
+
 /** The board as read with its state changed by `fields`. */
 const at = (seen: Read, fields: Partial<Board.State<KanbanModel>>): Read => ({
   ...seen,
@@ -218,7 +221,7 @@ describe("BoardView's view, in Scenes", () => {
     run(Effect.gen(function*() {
       const { adapter, seen, SendKey } = yield* kanbanBoard()
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).expectMount(TrackGestures()).keydown(app, "ArrowRight").expectDefaultPrevented()
+      s.shared(Seen, seen).expectMount(gestures).keydown(app, "ArrowRight").expectDefaultPrevented()
       s.expectExact(SendKey.make({ key: "ArrowRight", shift: false })).resolve(SendKey, Component.noop)
       s.keydown(app, " ", { shift: true }).expectExact(SendKey.make({ key: "Space", shift: true }))
       s.resolve(SendKey, Component.noop).keydown(app, "+").expectExact(SendKey.make({ key: "+", shift: false }))
@@ -233,7 +236,7 @@ describe("BoardView's view, in Scenes", () => {
       const { adapter, seen, SendPointer } = yield* kanbanBoard()
       const { width: w, height: h } = seen.state.scene
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).expectMount(TrackGestures()).expect(plane).toHaveAttribute("transform", false)
+      s.shared(Seen, seen).expectMount(gestures).expect(plane).toHaveAttribute("transform", false)
       // Twice the size about the scene's middle: a scene point p shows at 2p - middle.
       s.shared(Seen, at(seen, { camera: Camera.make({ x: w / 2, y: h / 2, zoom: 2 }) }))
       s.expect(plane).toHaveAttribute("transform", `matrix(2 0 0 2 ${-w / 2} ${-h / 2})`)
@@ -246,15 +249,27 @@ describe("BoardView's view, in Scenes", () => {
       )
     })))
 
-  it.effect("maps the box's measure, the wheel and a pinch to the board's inputs", () =>
+  // The board's wheelBehavior goes to the gesture mount, which says which wheels are the board's (./wheel.test.ts);
+  // each wheel it reports goes to the board as it came, with Control or Command or without.
+  it.effect("maps the box's measure, the wheels and a pinch to the board's inputs, its wheelBehavior to the mount", () =>
     run(Effect.gen(function*() {
-      const { adapter, seen, ResizeBoard, SendWheel, SendPinch } = yield* kanbanBoard()
+      const { adapter, seen, ResizeBoard, SendWheel, SendPinch } = yield* kanbanBoard({
+        camera: { wheelBehavior: "pan" }
+      })
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).expectMount(TrackGestures())
+      s.shared(Seen, seen).expectMount(TrackGestures({ wheelBehavior: "pan" }))
       s.mounted(TrackGestures, Gesture.Measured({ width: 500, sizes: {} }))
       s.expectExact(ResizeBoard.make({ width: 500, sizes: {} })).resolve(ResizeBoard, Component.noop)
-      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 0, deltaY: -500 }))
-      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 0, deltaY: -500 })).resolve(SendWheel, Component.noop)
+      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 30, deltaY: 40, ctrl: false }))
+      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 30, deltaY: 40, ctrl: false })).resolve(
+        SendWheel,
+        Component.noop
+      )
+      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 0, deltaY: -500, ctrl: true }))
+      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 0, deltaY: -500, ctrl: true })).resolve(
+        SendWheel,
+        Component.noop
+      )
       s.mounted(TrackGestures, Gesture.Pinch({ x: 3, y: 4, scale: 2 }))
       s.expectExact(SendPinch.make({ x: 3, y: 4, scale: 2 })).resolve(SendPinch, Component.noop)
       s.shared(Seen, at(seen, { camera: Camera.make({ zoom: 2 }) })).expect(status).toHaveText("Zoomed to 200%.")
@@ -264,11 +279,11 @@ describe("BoardView's view, in Scenes", () => {
     run(Effect.gen(function*() {
       const { adapter, seen } = yield* kanbanBoard()
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).expectMount(TrackGestures()).focus(app)
+      s.shared(Seen, seen).expectMount(gestures).focus(app)
       s.expect(status).toHaveText("Arrow keys choose a part. Space picks it up.")
       const still = yield* kanbanBoard({ target: Draw.dragTarget(Kanban, { drag: (g) => g.stay }) })
       const t = yield* HtmlScene.make(View, { adapter: still.adapter, plugins: [] })
-      t.shared(Seen, still.seen).expectMount(TrackGestures()).focus(app).expectIgnored().expect(status).toHaveText("")
+      t.shared(Seen, still.seen).expectMount(gestures).focus(app).expectIgnored().expect(status).toHaveText("")
     })))
 })
 

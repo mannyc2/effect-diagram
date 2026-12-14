@@ -3,12 +3,14 @@
  * board's view in Effect UI, over the board's public view adapter alone (`Board.ViewAdapter`), with open plugins.
  *
  * `make(board, options)` answers the view to place in a parent's view with the parent's `h`. It draws the scene on
- * screen under the board's camera, marked by the selection and the drag; every press, move, key, Control or Command
- * with the wheel, pinch and resize on its box goes to the board through `ViewAdapter.dispatch` and `resize`, in order,
- * and the live region says what the board did. Given no width, the server writes every form switched by container
- * queries, and the live board starts in the form for the box it measures, so nothing re-forms on load. Hydration
- * ships only the view's Model, never a scene: the board reaches the view through one `UiAtom.family` over its adapter,
- * which nothing serializes.
+ * screen under the board's camera, marked by the selection and the drag; every press, move, key, wheel the board takes,
+ * pinch and resize on its box goes to the board through `ViewAdapter.dispatch` and `resize`, in order, and the live
+ * region says what the board did. The wheels the board takes follow its `wheelBehavior` (`ViewAdapter.wheelBehavior`):
+ * every wheel where it is "zoom" or "pan", none where it is "none", and where it is not given only Control or Command
+ * with the wheel, which zooms, so an embedded board leaves a plain wheel to scroll the page. Given no width, the
+ * server writes every form switched by container queries, and the live board starts in the form for the box it
+ * measures, so nothing re-forms on load. Hydration ships only the view's Model, never a scene: the board reaches the
+ * view through one `UiAtom.family` over its adapter, which nothing serializes.
  *
  * A plugin is a value a page passes in `plugins`: what it draws over the board (`overlay`) and in the toolbar beside it
  * (`toolbar`), from the adapter alone, and what Control or Command with a key does (`chord`). `plugins` makes the

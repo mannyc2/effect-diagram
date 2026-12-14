@@ -242,6 +242,9 @@
             // corpus drawing's SVG (test/SvgXml.test.ts: well-formed, unique ids, every reference resolves); the library
             // never imports it, since it writes SVG with its own writer. They drive AG-UI (effect/ai's AgUi modules and
             // the agent's AgUi subpath on them, experimental since Effect 4.2.1) to check its events and its types.
+            // effect/FiberDiagnostics (experimental, new in 4.2.1), installed by Effect.withSupervisor (experimental),
+            // is how the drag's tests see that a session leaves no fiber running once it ends or its scope closes
+            // (test/drag/session.test.ts), by the fibers themselves rather than a count the engine keeps.
             "include": ["**/test/**/*.ts", "**/bench/**/*.ts", "**/vitest.config.ts"],
             "options": {
               "allowedExperimentalApis": [
@@ -253,7 +256,9 @@
                 "effect/ai/AgUiSchema",
                 "effect/ai/AgUiServer",
                 "@effect-diagram/agent/AgUi",
-                "effect-diagram/AgUi"
+                "effect-diagram/AgUi",
+                "effect/FiberDiagnostics",
+                "effect/Effect#withSupervisor"
               ],
               "diagnosticSeverity": {
                 "nodeBuiltinImport": "off",

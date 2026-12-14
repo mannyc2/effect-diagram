@@ -299,9 +299,29 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
 
 ## 5. Acceptance Criteria
 
-- [x] `@effect-diagram/morph` (Layer 2) extracted with `Curve` (smoothstep residual + `Extrapolate`), non-snapping per-channel `Spring` + `isSettled`, and `Morph` (`blend`/`blendInto`/`between` with union marks, polar transforms, premultiplied OKLab, winding-normalized corner-preserving `bestTurn`, contrast guard).
-- [x] `@effect-diagram/motion` (Layer 3a) implemented with `Signal.sample`/integer `Tick`/`atFrame`, GSAP `Position` grammar, WAAPI `composite`/`overwrite`, Manim `lagRatio`/`passingFlash`/`circumscribe`/`spotlight`, prop-classified `visualSignal`, `Motion.gen`, `Motion.Preferences`, and scoped `Player` with per-channel velocity `interrupt`.
+- [ ] `@effect-diagram/morph` (Layer 2) extracted with `Curve` (smoothstep residual + `Extrapolate`), non-snapping per-channel `Spring` + `isSettled`, and `Morph` (`blend`/`blendInto`/`between` with union marks, polar transforms, premultiplied OKLab, winding-normalized corner-preserving `bestTurn`, contrast guard).
+- [ ] `@effect-diagram/motion` (Layer 3a) implemented with `Signal.sample`/integer `Tick`/`atFrame`, GSAP `Position` grammar, WAAPI `composite`/`overwrite`, Manim `lagRatio`/`passingFlash`/`circumscribe`/`spotlight`, prop-classified `visualSignal`, `Motion.gen`, `Motion.Preferences`, and scoped `Player` with per-channel velocity `interrupt`.
 - [x] All 7 `MorphLaws` & `MotionLaws` suites pass under `@effect/vitest` + `TestClock` + `FiberDiagnostics`.
+
+### Open (found 2026-12-14)
+
+Items 1 and 2 were ticked when the lanes landed. A survey of the code on 2026-12-14 found the gaps below, none of them
+recorded under "Landed". Item 3 holds as worded, but two of its laws can't fail for what they name: `retargetC1Law`'s
+check is true by construction, and `playerLifecycleAndZeroLeak` turns reduced motion on before it interrupts, so the
+velocity carry it names is never tested. Each gap has a milestone in [FINISH.md](FINISH.md).
+
+- `Transition.between` runs its own engine (`tween.ts`), not `Morph.between`, and still leaves `~from` ghost
+  marks (§1.3). (M5)
+- The contrast guard skips palette fills; `"crossfade"` can reach zero contrast and `"hold"` jumps. (M5)
+- `Player.interrupt` carries no velocity for marks that `animate` and emphasis clips move: `carry.ts` reads each
+  mark's own pose, and those clips move holder groups. (M4)
+- `visualSignal` decides "paint only" from its first and last values, ignores a top-level opacity, numbers children
+  unlike `withBackdrop`, drops groups, palette and defs, and swallows `LayoutError`. (M4)
+- The last filmed frame is drawn past `durationMs` and drops the timeline's overlays. (M4)
+- `Player.awaitSettled` hangs if its scope closes while playing. (M4)
+- `extrapolate("extend")` clamps on curved signals and on combinators; `Signal` and `Motion` reject
+  `Curve.Curve`. (M5, M6)
+- Drag still depends on motion, and `Finding` has no `clipId`. (M6)
 
 ### Landed (2026-12-13, branch `v2/phases`)
 

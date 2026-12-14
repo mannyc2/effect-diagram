@@ -1,7 +1,7 @@
 /**
  * What the interaction laws share (`testing/interaction/`): how a law makes a board for a model (`BoardMaker`), which
  * part it takes (`pick`) and drives it as a hand would (`hands`, `middleOf`, `pressOn`, `Arrow`), what the board told
- * (`toldSince`, `editsOf`), a bound on a wait that needs no clock (`within`), a law over models each with a value drawn
+ * (`toldSince`, `editsOf`), a bound on a wait that needs no clock (`answered`, `within`), a law over models each with a value drawn
  * for it (`overModelsDrawn`), and how a law that met nothing to check says so (`counted`).
  */
 import * as Board from "@effect-diagram/board/Board"
@@ -13,6 +13,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
@@ -125,14 +126,22 @@ export const editsOf = (told: ReadonlyArray<Board.Event>): ReadonlyArray<Patch.P
   Array.flatMap(told, (e) => (e._tag === "Edited" ? [e.patch] : []))
 
 /**
- * Whether `wait` ends (in any way) within `turns` turns of the scheduler: a bound with no clock on what the fibers that
- * can run get done meanwhile. A fiber that cannot run, held on a lock, never ends.
+ * How `wait` ends, where it ends within `turns` turns of the scheduler: a bound with no clock on what the fibers that
+ * can run get done meanwhile. None where it is still waiting then (it is interrupted): a fiber that cannot run, held on
+ * a lock, never ends.
  */
-export const within = <A, E, R>(wait: Effect.Effect<A, E, R>, turns = 10_000): Effect.Effect<boolean, never, R> =>
+export const answered = <A, E, R>(
+  wait: Effect.Effect<A, E, R>,
+  turns = 10_000
+): Effect.Effect<Option.Option<Exit.Exit<A, E>>, never, R> =>
   Effect.raceFirst(
-    Effect.as(Effect.exit(wait), true),
-    Effect.as(Effect.repeat(Effect.yieldNow, { times: turns }), false)
+    Effect.asSome(Effect.exit(wait)),
+    Effect.as(Effect.repeat(Effect.yieldNow, { times: turns }), Option.none())
   )
+
+/** Whether `wait` ends (in any way) within `turns` turns of the scheduler (`answered`). */
+export const within = <A, E, R>(wait: Effect.Effect<A, E, R>, turns = 10_000): Effect.Effect<boolean, never, R> =>
+  Effect.map(answered(wait, turns), Option.isSome)
 
 /** How many cases a law reached: one that reached none checked nothing. */
 export interface Tally {

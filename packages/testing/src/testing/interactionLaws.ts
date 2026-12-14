@@ -10,6 +10,9 @@
  *   cancelled lands nothing. In both the board drags exactly when `ToolState.pointer` is in `dragging`.
  * - `bindingHoldsLaw`: after any edit a board lands, every binding holds, the reactions landed in the edit's own
  *   commit and undo step; `keyBetweenOrderedLaw`: a key made between two others sorts between them.
+ * - `acceptEffectServicesLaw`: an `accept` that needs a service and waits refuses a change cleanly, holding no lock
+ *   while it waits; `unifiedCameraLaw`: a zoom keeps the scene point under its anchor and moves as its options say,
+ *   pinned marks stay put on screen, and a stage's camera and a board's agree.
  * - `announceRateLaw`: an announcer says at most one thing a key every 250 ms, the latest of a burst said when its
  *   window ends; `keyboardDragLaw`: a part carried by the keys goes where a pointer could carry it and lands what a
  *   pointer's drop there lands.
@@ -18,6 +21,7 @@
  * @since 1.0.0
  */
 export type { BoardMaker, Tested } from "../internal/testing/interaction.ts"
+export * from "./interaction/acceptCamera.ts"
 export * from "./interaction/bindings.ts"
 export * from "./interaction/history.ts"
 export * from "./interaction/keyboard.ts"

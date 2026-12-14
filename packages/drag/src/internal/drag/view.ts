@@ -22,10 +22,10 @@ import {
   type Memory,
   type OnScreen,
   partAfter,
-  placedMark,
   type VaryMemory
 } from "./memory.ts"
 import { fitsConstraint, nudged } from "./nodes.ts"
+import { unseen } from "./seen.ts"
 import { predict } from "./solve.ts"
 
 type Point = Scene.Point
@@ -214,45 +214,6 @@ export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   }
 }
 
-/**
- * Half a screen px: a landing that moves no mark this far is shown at once (`landsUnseen`), and a continuous state drawn
- * this near the start's scene lands nothing of its own (`choiceOf`).
- */
-const UNSEEN_PX = 0.5
-
-/** How far a box moved: the most any of its edges did. */
-const boxMove = (a: Scene.Box, b: Scene.Box): number =>
-  Math.max(
-    Math.abs(a.x - b.x),
-    Math.abs(a.y - b.y),
-    Math.abs(a.x + a.width - b.x - b.width),
-    Math.abs(a.y + a.height - b.y - b.height)
-  )
-
-/** A mark as a landing measures it: its box as drawn (every map on it applied), and its opacity as drawn. */
-const drawnAs = (scene: Scene.Scene, mark: Scene.Mark) => ({
-  box: Scene.bounds([placedMark(scene, mark)]),
-  opacity: Scene.effectiveOpacity(scene, mark)
-})
-
-/**
- * Whether no mark changes `px` screen px from `a` to `b` at `zoom`, as the feel laws measure a mark: its box's largest
- * edge move, or its opacity's change with a whole fade counted as the scene's diagonal; a mark one lacks faded out.
- */
-const changesUnder = (a: Scene.Scene, b: Scene.Scene, zoom: number, px: number): boolean => {
-  const diag = Math.hypot(b.width, b.height) * zoom
-  const was = new Map(Array.map(a.marks, (mark) => [mark.id, drawnAs(a, mark)] as const))
-  for (const mark of b.marks) {
-    const [now, old] = [drawnAs(b, mark), was.get(mark.id)]
-    was.delete(mark.id)
-    const change = old === undefined
-      ? now.opacity * diag
-      : Math.max(boxMove(old.box, now.box) * zoom, Math.abs(old.opacity - now.opacity) * diag)
-    if (change >= px) return false
-  }
-  return Array.every(Array.fromIterable(was.values()), (old) => old.opacity * diag < px)
-}
-
 /** A vary's render at its newest numbers, once it has landed. */
 const varyLanded = <A>(v: VaryMemory<A>): Scene.Scene | undefined => (v.sceneParams === v.params ? v.scene : undefined)
 
@@ -271,19 +232,19 @@ const landedOf = <M, A>(a: Active<M, A>): Scene.Scene | undefined => {
 
 /**
  * What a drop on the shown state does, `onDrop`'s maps applied, the start a switch moved folded in. A continuous
- * match whose state is drawn back within half a screen px of the start's scene (the current start's: a switch's, a
- * rebase's) lands nothing of its own: a solver comes back only as near as it converges, and a drag out and back is no
- * edit. Only a landed render is read: till the newest numbers are drawn, a drop lands them.
+ * match whose state is drawn back where nothing seen differs from the start's scene (`unseen`; the current start's: a
+ * switch's, a rebase's) lands nothing of its own: a solver comes back only as near as it converges, and a drag out and
+ * back is no edit. Only a landed render is read: till the newest numbers are drawn, a drop lands them.
  */
 export const choiceOf = <M, A>(m: Memory<M, A>): Choice<A> | undefined => {
   const landed = landedOf(m.shown.active)
-  const back = landed !== undefined && changesUnder(m.scene, landed, 1 / m.feel.scale, UNSEEN_PX)
+  const back = landed !== undefined && unseen(m.scene, landed, 1 / m.feel.scale)
   const base = back ? undefined : landsOn(m.shown.active)
   return fromStart(m, base === undefined ? undefined : Array.reduce(m.shown.onDrop, base, (c, f) => f(c, m.model)))
 }
 
 /**
- * Whether the scene the match draws moves no mark half a screen px from the scene on screen (its parts on the pointer
+ * Whether the scene the match draws changes nothing seen from the scene on screen (`unseen`; its parts on the pointer
  * following it there): a render landing with nothing to see fade in, shown at once. Read with no landing fading in.
  */
 export const landsUnseen = <M, A>(m: Memory<M, A>, onScreen: OnScreen): boolean => {
@@ -291,7 +252,7 @@ export const landsUnseen = <M, A>(m: Memory<M, A>, onScreen: OnScreen): boolean 
     x: m.pointer.x - onScreen.at.x,
     y: m.pointer.y - onScreen.at.y
   })
-  return changesUnder(was, framedOf(m).scene, 1 / m.feel.scale, UNSEEN_PX)
+  return unseen(was, framedOf(m).scene, 1 / m.feel.scale)
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */

@@ -304,9 +304,8 @@ const rested = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
   })
 
 /**
- * A landing that changed the render the match draws fades it in over the scene on screen, but for one that moves no
- * mark half a screen px from it, shown at once (`landsUnseen`); not while a rebase keeps its scene (the reflow eases
- * that).
+ * A landing that changed the render the match draws fades it in over the scene on screen, but for one that changes
+ * nothing one sees from it, shown at once (`landsUnseen`); not while a rebase keeps its scene (the reflow eases that).
  */
 const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | undefined): void => {
   const m = actor.memory

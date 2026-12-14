@@ -1,0 +1,205 @@
+/**
+ * Whether a change is seen: a scene drawn after another looks the same where no mark's box or path point moves half a
+ * screen px, no text says other words, and no paint differs by a just-noticeable difference. A render landing that
+ * changes nothing seen shows at once (`landsUnseen`), and a continuous drag drawn back where nothing seen differs from
+ * its start lands nothing (`choiceOf`). Plain.
+ */
+import * as Color from "@effect-diagram/scene/Color"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+import * as Equal from "effect/Equal"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import { placedMark } from "./memory.ts"
+
+type Mark = Scene.Mark
+
+/** Half a screen px: a move under it is not seen. */
+const UNSEEN_PX = 0.5
+
+/**
+ * A just-noticeable colour difference: ΔE 0.02 in OKLab, the space `between` mixes colours in. OKLab is built so that
+ * its distance is how far apart two colours look, lightness 0 (black) to 1 (white), and CSS Color 4 takes 0.02 as the
+ * difference one cannot see (its gamut mapping stops within it, as `Color.toGamut` does).
+ */
+const UNSEEN_DE = 0.02
+
+/** Two drawings compared: the zoom (screen px a scene px), and a whole fade's worth, the diagonal in screen px. */
+interface Pair {
+  readonly a: Scene.Scene
+  readonly b: Scene.Scene
+  readonly zoom: number
+  readonly diag: number
+}
+
+/** A mark as one sees it: placed through every map on it, its box as drawn, and how much of it shows. */
+interface Drawn {
+  readonly placed: Mark
+  readonly box: Scene.Box
+  readonly opacity: number
+}
+
+const drawnAs = (scene: Scene.Scene, mark: Mark): Drawn => {
+  const placed = placedMark(scene, mark)
+  return { placed, box: Scene.bounds([placed]), opacity: Scene.effectiveOpacity(scene, mark) }
+}
+
+/** How far a box moved: the most any of its edges did. */
+const boxMove = (a: Scene.Box, b: Scene.Box): number =>
+  Math.max(
+    Math.abs(a.x - b.x),
+    Math.abs(a.y - b.y),
+    Math.abs(a.x + a.width - b.x - b.width),
+    Math.abs(a.y + a.height - b.y - b.height)
+  )
+
+/** How much a map stretches a length: the root of its determinant. */
+const stretchOf = (
+  t: Scene.Matrix | undefined
+): number => (t === undefined ? 1 : Math.sqrt(Math.abs(t[0] * t[3] - t[1] * t[2])))
+
+/** A point through a map. */
+const through = (t: Scene.Matrix | undefined, x: number, y: number): readonly [number, number] =>
+  t === undefined ? [x, y] : [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]]
+
+/** How far a path's points moved, each through its map: the most any did; endless where its contours differ in kind. */
+const pointsMove = (a: Scene.Path, b: Scene.Path): number => {
+  const [p, q] = [a.outline, b.outline]
+  if (p.fillRule !== q.fillRule || p.contours.length !== q.contours.length) return Infinity
+  let most = 0
+  for (let i = 0; i < p.contours.length; i++) {
+    const [c, d] = [p.contours[i], q.contours[i]]
+    if (c === undefined || d === undefined || c.closed !== d.closed || c.points.length !== d.points.length) {
+      return Infinity
+    }
+    for (let k = 0; k + 1 < c.points.length; k += 2) {
+      const [x0, y0] = through(a.transform, c.points[k] ?? 0, c.points[k + 1] ?? 0)
+      const [x1, y1] = through(b.transform, d.points[k] ?? 0, d.points[k + 1] ?? 0)
+      most = Math.max(most, Math.hypot(x1 - x0, y1 - y0))
+    }
+  }
+  return most
+}
+
+/** Whether two texts say the same words in the same face: their lines, the font's family, style, weight and file. */
+const sameWords = (a: Scene.Text, b: Scene.Text): boolean =>
+  a.lines.length === b.lines.length && Array.every(a.lines, (line, i) => line === b.lines[i]) &&
+  a.font.family === b.font.family && a.font.style === b.font.style && a.font.src === b.font.src &&
+  Math.abs((a.font.weight ?? 400) - (b.font.weight ?? 400)) < 1
+
+/** Whether two pictures show the same: their source, and how it fills and sits in its box. */
+const samePicture = (a: Scene.Image, b: Scene.Image): boolean =>
+  a.href === b.href && a.fit === b.fit && Equal.equals(a.focus, b.focus) && Equal.equals(a.natural, b.natural)
+
+/** How far a round corner moved: its radius's change, through the map. */
+const cornerMove = (a: Scene.Rect | Scene.Image, b: Scene.Rect | Scene.Image): number =>
+  Math.abs((a.radius ?? 0) - (b.radius ?? 0)) * stretchOf(b.transform)
+
+/**
+ * How far a mark's shape moved past what its box shows, in the scene's px: a path's points, a round corner; endless
+ * where it draws something else (another kind of mark, other words, another icon or picture).
+ */
+const shapeMove = (a: Mark, b: Mark): number => {
+  if (a._tag === "Path" && b._tag === "Path") return pointsMove(a, b)
+  if (a._tag === "Rect" && b._tag === "Rect") return cornerMove(a, b)
+  if (a._tag === "Ellipse" && b._tag === "Ellipse") return 0
+  if (a._tag === "Text" && b._tag === "Text") return sameWords(a, b) ? 0 : Infinity
+  if (a._tag === "Icon" && b._tag === "Icon") return a.name === b.name ? 0 : Infinity
+  if (a._tag === "Image" && b._tag === "Image") return samePicture(a, b) ? cornerMove(a, b) : Infinity
+  return Infinity
+}
+
+/** A paint value's colour in each palette, light then dark, as OKLab with its alpha; none where it names no colour. */
+const swatchOf = (scene: Scene.Scene, v: string): readonly [Color.Oklab, Color.Oklab] | undefined => {
+  if (scene.defs?.fills !== undefined && Record.has(scene.defs.fills, v)) return undefined
+  const swatch = Option.getOrUndefined(Record.get(scene.palette, v))
+  const [light, dark] = swatch === undefined ? [v, v] : [swatch.light, swatch.dark ?? swatch.light]
+  return Option.getOrUndefined(Option.all([Color.toOklab(light), Color.toOklab(dark)]))
+}
+
+/** Whether a paint value draws the same in both scenes: a gradient's own, a token's swatch; a colour is itself. */
+const sameMeaning = (pair: Pair, v: string): boolean => {
+  const [fa, fb] = [pair.a.defs?.fills ?? {}, pair.b.defs?.fills ?? {}]
+  if (Record.has(fa, v) || Record.has(fb, v)) return Equal.equals(Record.get(fa, v), Record.get(fb, v))
+  return Equal.equals(Record.get(pair.a.palette, v), Record.get(pair.b.palette, v))
+}
+
+/**
+ * Whether two colours look apart: each as much of it as shows (its alpha, by the mark's opacity), that share's change
+ * a fade (the diagonal a whole one), and the colours, premultiplied by it as `between` mixes them, more than a
+ * just-noticeable difference apart.
+ */
+const tintSeen = (pair: Pair, p: Color.Oklab, q: Color.Oklab, shows: readonly [number, number]): boolean => {
+  const [s, t] = [p[3] * shows[0], q[3] * shows[1]]
+  if (Math.abs(s - t) * pair.diag >= UNSEEN_PX) return true
+  return Math.hypot(p[0] * s - q[0] * t, p[1] * s - q[1] * t, p[2] * s - q[2] * t) > UNSEEN_DE
+}
+
+/**
+ * Whether a fill or a stroke is seen to change: its colour in either palette as `tintSeen` reads it, a gradient or a
+ * value that reads as no colour by any change at all.
+ */
+const colourSeen = (
+  pair: Pair,
+  v: string | undefined,
+  w: string | undefined,
+  shows: readonly [number, number]
+): boolean => {
+  if (v === w) return v !== undefined && !sameMeaning(pair, v) && changed(pair, v, v, shows)
+  return v === undefined || w === undefined || changed(pair, v, w, shows)
+}
+
+const changed = (pair: Pair, v: string, w: string, shows: readonly [number, number]): boolean => {
+  const [p, q] = [swatchOf(pair.a, v), swatchOf(pair.b, w)]
+  return p === undefined || q === undefined || tintSeen(pair, p[0], q[0], shows) || tintSeen(pair, p[1], q[1], shows)
+}
+
+const NO_PAINT: Scene.Paint = {}
+
+/**
+ * Whether a mark's line is seen to change: its ends, markers, effects, blend or dashes by any change; its width (half
+ * of it each side) or where its dashes start by half a screen px.
+ */
+const lineSeen = (pair: Pair, p: Scene.Paint, q: Scene.Paint, stretch: number): boolean => {
+  if (p.cap !== q.cap || p.head !== q.head || p.tail !== q.tail || p.blend !== q.blend) return true
+  if (p.strokeScaling !== q.strokeScaling || !Equal.equals(p.effect, q.effect) || !Equal.equals(p.dash, q.dash)) {
+    return true
+  }
+  const scale = stretch * pair.zoom
+  const width = (Math.abs((p.strokeWidth ?? 1) - (q.strokeWidth ?? 1)) / 2) * (q.strokeScaling === "fixed" ? 1 : scale)
+  return Math.max(width, Math.abs((p.dashOffset ?? 0) - (q.dashOffset ?? 0)) * scale) >= UNSEEN_PX
+}
+
+/** Whether a mark one drawing has and the other lacks shows: its opacity a fade from nothing. */
+const fadesOut = (pair: Pair, scene: Scene.Scene, mark: Mark): boolean =>
+  Scene.effectiveOpacity(scene, mark) * pair.diag >= UNSEEN_PX
+
+/** Whether one sees a mark change: its box, its shape, its opacity, its class or its paint. */
+const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
+  const [was, now] = [drawnAs(pair.a, old), drawnAs(pair.b, mark)]
+  if (Math.max(boxMove(was.box, now.box), shapeMove(was.placed, now.placed)) * pair.zoom >= UNSEEN_PX) return true
+  if (Math.abs(was.opacity - now.opacity) * pair.diag >= UNSEEN_PX || old.class !== mark.class) return true
+  const [p, q] = [old.paint ?? NO_PAINT, mark.paint ?? NO_PAINT]
+  const shows = [was.opacity, now.opacity] as const
+  return lineSeen(pair, p, q, stretchOf(now.placed.transform)) || colourSeen(pair, p.fill, q.fill, shows) ||
+    colourSeen(pair, p.stroke, q.stroke, shows)
+}
+
+/**
+ * Whether nothing one sees changes from `a` to `b` at `zoom` (screen px a scene px): no mark's box (as drawn, through
+ * every map, cut to its clip) or path point moves half a screen px; none says other words or draws another icon or
+ * picture; none's paint differs by a just-noticeable difference (`UNSEEN_DE`), a token read through each palette; and
+ * none fades, a change of opacity counted with a whole fade as the scene's diagonal, a mark one lacks faded out. The
+ * effects the scenes define are the same.
+ */
+export const unseen = (a: Scene.Scene, b: Scene.Scene, zoom: number): boolean => {
+  if (!Equal.equals(a.defs?.effects, b.defs?.effects)) return false
+  const pair: Pair = { a, b, zoom, diag: Math.hypot(b.width, b.height) * zoom }
+  const was = new Map(Array.map(a.marks, (mark) => [mark.id, mark] as const))
+  for (const mark of b.marks) {
+    const old = was.get(mark.id)
+    was.delete(mark.id)
+    if (old === undefined ? fadesOut(pair, b, mark) : markSeen(pair, old, mark)) return false
+  }
+  return !Array.some(Array.fromIterable(was.values()), (old) => fadesOut(pair, a, old))
+}

@@ -127,8 +127,10 @@ export const fixed = <S, A>(action: A, options?: Words & { readonly guess?: Scen
  * pointer, within `constraints` (each met where it is at most `tolerance`), by the `VarySolver` on `guess`, corrected
  * by the last landed render; with no `guess`, on the slope read off landed renders, each number first nudged by its
  * step. With no constraint the target's `apply` stands in: a solution it refuses keeps the numbers before it. Its
- * match id is its own, never its numbers. A drop lands nothing where its numbers are drawn back within half a screen px
- * of the start's scene: a solver comes back only as near as it converges, and a drag out and back is no edit.
+ * match id is its own, never its numbers. A drop lands nothing where its numbers are drawn back where nothing one sees
+ * differs from the start's scene (no box or path point half a screen px off, no other words, no colour a
+ * just-noticeable difference apart): a solver comes back only as near as it converges, and a drag out and back is no
+ * edit.
  */
 export const vary = <S, A = S>(options: VaryOptions<A>): Spec<S, A> => {
   const { action, constraints } = options
@@ -174,8 +176,8 @@ export const closest = <S, A>(
  * pointer projected onto the hull, so at most two states weigh. A `vary` among them is solved for the pointer first and
  * weighs at its solution's point. `sharpness` (2) is the inverse-distance power used where a zone is among them. With
  * a `join` the states are mixed by it and that state drawn, and a drop lands on it; else the states' marks are mixed
- * (`Morph.blend`) and a drop lands on the heaviest. Where that is drawn back within half a screen px of the start's
- * scene, a drop lands nothing, as a `vary`'s. Its match id is its own, never its weights.
+ * (`Morph.blend`) and a drop lands on the heaviest. Where that is drawn back where nothing one sees differs from the
+ * start's scene, a drop lands nothing, as a `vary`'s. Its match id is its own, never its weights.
  */
 export const between = <S, A>(
   specs: ReadonlyArray<Spec<S, A>>,

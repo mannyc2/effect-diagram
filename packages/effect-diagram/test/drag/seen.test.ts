@@ -26,8 +26,8 @@
  * A landing is read as `fade.test.ts` reads one: the slider between a stop just past 150 and one at 250, pressed on the
  * knob at 150 (its box's left at 145) and moved 3 px down, the stop's render held back till then; each mark beside the
  * knob follows the value from 150 as it does from 50 above. At 150.3 the knob moves 0.3 px, the hue 90° (ΔE 2 · 0.15 ·
- * sin 45° = 0.21), the readout from 150.0 to 150.3 and the bend 30 px: each fades in, the knob's box from 145. At 150.15
- * the lightness moves 0.015: shown at once.
+ * sin 45° = 0.21), the readout from 150.0 to 150.3 and the bend 30 px: each fades in, the knob's box from 145. At
+ * 150.15 the lightness moves 0.015: shown at once.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"

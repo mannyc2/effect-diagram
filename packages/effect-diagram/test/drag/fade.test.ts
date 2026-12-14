@@ -8,13 +8,13 @@
  * 16 ms, as m2-feel's laws drive a drag), and by the `Clock` where no sample comes (a tick a 16 ms frame, the pointer
  * at rest since well before the render landed).
  *
- * A render whose landing moves no mark half a screen px from the scene on screen (as the laws measure a mark: its box
- * as drawn, its opacity a whole fade the scene's diagonal; one it adds or drops faded in or out) is shown at once,
- * unfaded: there is nothing to see fade. On the slider between a stop just past 150 and one at 250, pressed on the knob
- * at 150 (its box's left at 145) and moved 3 screen px down, out of the tremor radius, so the stop is matched (a few px
- * off; 250 a hundred), its render held back till then: the stop at 150.3 moves the knob 0.3 px, shown at once; the
- * one at 150.6 moves it 0.6 px, faded in from 145 by the rest; and at zoom 2 the same 0.3 scene px is 0.6 screen px,
- * faded in too.
+ * A render whose landing moves no mark half a screen px from the scene on screen (a mark's box as drawn, its opacity a
+ * whole fade the scene's diagonal; one it adds or drops faded in or out), and changes nothing else one sees (its paint,
+ * words and path points: `seen.test.ts`), is shown at once, unfaded: there is nothing to see fade. On the slider
+ * between a stop just past 150 and one at 250, pressed on the knob at 150 (its box's left at 145) and moved 3 screen px
+ * down, out of the tremor radius, so the stop is matched (a few px off; 250 a hundred), its render held back till
+ * then: the stop at 150.3 moves the knob 0.3 px, shown at once; the one at 150.6 moves it 0.6 px, faded in from 145 by
+ * the rest; and at zoom 2 the same 0.3 scene px is 0.6 screen px, faded in too.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"

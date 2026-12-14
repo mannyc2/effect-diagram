@@ -9,8 +9,8 @@
  * pose, a named partial state on that layer kept in the state's poses as data, and the layer holds it, so the state
  * is the one a script's `Posed` of the name makes. A drop on a pose of the table, or on one made before, saves nothing.
  *
- * Each drag is written once as a plan (`Plan`: the states, their guesses, what a drop saves), which `drags` builds on
- * `Drag` for the board, and `PosingV1` on the v1 drag for the v1 callers left.
+ * Each drag is written as a plan (`Plan`: the states, their guesses, what a drop saves), which `specOf` builds on
+ * `Drag`: `drags` for the board.
  *
  * @since 0.1.0
  */
@@ -316,9 +316,9 @@ const shown = (n: number | undefined): string => `${hundredths(n ?? 0)}`
 export const FREE = 12
 
 /**
- * One of Parcel's own drags, as a drag engine builds it (`drags` here, `PosingV1` on the v1 drag): a vary of some
- * numbers, its drop saved; the nearest of some states, sticky by 8 px, and more than `FREE` px from any a vary of
- * `far`'s numbers, its drop saved, where given; or between some states, by Parcel's join, its drop saved.
+ * One of Parcel's own drags, as `specOf` builds it on `Drag`: a vary of some numbers, its drop saved; the nearest of
+ * some states, sticky by 8 px, and more than `FREE` px from any a vary of `far`'s numbers, its drop saved, where given;
+ * or between some states, by Parcel's join, its drop saved.
  */
 export type Plan =
   | { readonly _tag: "Vary"; readonly varied: Varied }
@@ -522,7 +522,7 @@ const fixed = (states: ReadonlyArray<Onto>): ReadonlyArray<Drag.Spec<State, Diag
   Array.map(states, ({ choice, guess }) => Drag.fixed<State, Diagram.Choice>(choice, { guess }))
 
 /** A plan as a drag, its blends mixed by `join` (Parcel's, which the generated drags carry). */
-const specOf = <E>(
+export const specOf = <E>(
   type: Type<E>,
   plan: Plan,
   join: Diagram.Join<State> | undefined

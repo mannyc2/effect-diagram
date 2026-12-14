@@ -9,7 +9,6 @@
  */
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Drag from "effect-diagram/Drag"
-import type * as DragV1 from "effect-diagram/DragV1"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
@@ -20,7 +19,6 @@ import { idle } from "./Idle.ts"
 import { align, manner } from "./Manner.ts"
 import * as Parcel from "./Parcel.ts"
 import * as Posing from "./Posing.ts"
-import * as PosingV1 from "./PosingV1.ts"
 import { ride } from "./Ride.ts"
 import { drawn, offstage, State } from "./State.ts"
 import { update } from "./Update.ts"
@@ -67,9 +65,7 @@ export const Moving = /*#__PURE__*/ State.pipe(
     },
     // A drop is checked against this type, and saved for it: the drags are handed it when a press asks for them.
     drag: (generated, model, part, press): Drag.Spec<State, Diagram.Choice> =>
-      Posing.drags(Moving)(generated, model, part, press),
-    // The same drags on the v1 drag, for its callers left (deleted with it before M2 closes).
-    dragV1: (generated, model, part, press): DragV1.Spec<State> => PosingV1.drags(Moving)(generated, model, part, press)
+      Posing.drags(Moving)(generated, model, part, press)
   }),
   /*#__PURE__*/ Diagram.moving(motion)
 )

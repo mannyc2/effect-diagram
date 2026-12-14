@@ -2,7 +2,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
+import * as Drag from "effect-diagram/Drag"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -11,9 +11,9 @@ import type { Model_ as Model } from "effect-diagram/types/sankey"
 import { mermaid } from "effect-diagram/types/sankey/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import * as Engine from "../../drag/src/internal/dragV1/engine.ts"
 import docs from "./corpus/sankey-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -292,10 +292,6 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
 
   it.effect("a press on a band holds the flow for a value drag, and a drop sets its value", () =>
     Effect.scoped(Effect.gen(function*() {
-      const settle = (n: number) =>
-        Effect.gen(function*() {
-          for (let i = 0; i < n; i++) yield* Effect.yieldNow
-        })
       // Two sources into one node: a's band, above b's, is the smaller, so its value moves it.
       const model: Model = {
         nodes: [{ name: "a" }, { name: "b" }, { name: "c" }, { name: "d" }],
@@ -306,21 +302,24 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
         }]
       }
       const { scene } = yield* draw(model, 768)
-      const part = { collection: "links", id: "a->c" }
-      const b = box(scene, "links/a->c")
+      const part = "links/a->c"
+      const target = Diagram.dragTarget(Sankey)
+      const b = box(scene, part)
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-      expect(Engine.grabAt(Diagram.dragTargetV1(Sankey), scene, part, at)._tag).toBe("Body")
-      const session = yield* Engine.start(Diagram.dragTargetV1(Sankey), model, scene, part, at)
-      expect(Array.map(Drag.reach(session.spec), (c) => [c.gesture, c.patch[0]?.path])).toEqual([
+      // A link has ends, but its band is a closed outline: a press on it holds the band's body, not an end.
+      expect(target.hasEnds?.(part)).toBe(true)
+      expect(Drag.grabOf(scene, part, at, true)._tag).toBe("Body")
+      const session = yield* Drag.start(target, { state: model, scene, part, pointer: Drag.sample(at, 0, 0) })
+      expect(Array.map(Drag.reach(yield* session.spec), (c) => [c.gesture, c.patch[0]?.path])).toEqual([
         ["value", "/links/a->c/value"],
         ["value", "/links/a->c/value"]
       ])
       // Pulled down: the band thickens under the pointer, so a's flow to c grows.
       for (let k = 1; k <= 10; k++) {
-        yield* session.move({ x: at.x, y: at.y + 6 * k })
-        yield* settle(60)
+        yield* session.move(Drag.sample({ x: at.x, y: at.y + 6 * k }, k, 16 * k))
+        yield* session.awaitSettled
       }
-      const set = (yield* session.drop)?.patch[0]
+      const set = Option.getOrUndefined(Option.flatMap(yield* session.drop, (c) => Array.head(c.patch)))
       expect(set !== undefined && "value" in set && typeof set.value === "number" && set.value > 3).toBe(true)
     })))
 })

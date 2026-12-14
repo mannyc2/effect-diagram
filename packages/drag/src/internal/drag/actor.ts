@@ -6,9 +6,11 @@
  * the cost model allows (never with under a frame left or past half done, and never where the newer one, at what
  * renders cost, would land over 100 ms after the last landing: so under steady movement a render lands at least every
  * 100 ms). Previews go out on a sliding PubSub stamped with the sample they answer, the epoch and the match's id; the
- * status `awaitSettled` waits on is written only when it changes. After a rebase the scene on screen stays till the
- * new epoch's own comes in, and then what the edit moved eases there (`reflow.ts`): a timer posts the actor a tick a
- * frame meanwhile, and the drag is busy till the reflow is done.
+ * status `awaitSettled` waits on is written only when it changes: busy while a render runs or waits. After a rebase
+ * the scene on screen stays till the new epoch's own comes in, and then what the edit moved eases there (`reflow.ts`)
+ * on the drag's time: the newest sample's `t`, run on by the `Clock` since it was handled, so that a reflow goes on
+ * while the pointer sends nothing, and on the samples' time alone where the clock stands still (as the feel laws run
+ * it). A timer posts the actor a tick a frame meanwhile; the reflow holds nothing unsettled.
  */
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -112,6 +114,9 @@ export interface Actor<S, A, R, E> {
   origin: { readonly state: S; readonly scene: Scene.Scene }
   pointerSeq: number
   lastSeq: number
+  /** The newest sample's time, ms (the memory's then), and the `Clock` when it was handled: the drag's time runs on. */
+  sampleT: number
+  sampleClock: number
   readonly ring: Array<Sample>
   velocity: Point
   running: Running<S, A> | undefined
@@ -143,6 +148,10 @@ const emit = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, preview:
     yield* PubSub.publish(ch.previews, preview)
   })
 
+/** The drag's time, ms: the newest sample's `t`, run on by the `Clock` since it was handled; never back. */
+const dragNow = <S, A, R, E>(actor: Actor<S, A, R, E>): Effect.Effect<number> =>
+  Effect.map(Clock.currentTimeMillis, (now) => Math.max(actor.memory.t, actor.sampleT + now - actor.sampleClock))
+
 /** The frame the memory shows, the scene a rebase keeps standing in for one still to land, a reflow's where it runs. */
 const show = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, settled: boolean) =>
   Effect.gen(function*() {
@@ -150,7 +159,7 @@ const show = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, settled:
     const r = actor.reflow
     const scene = r === undefined
       ? framed.scene
-      : reflowed(r.from, framed.scene, framed.part, progressOf(r, yield* Clock.currentTimeMillis))
+      : reflowed(r.from, framed.scene, framed.part, progressOf(r, yield* dragNow(actor)))
     actor.framed = scene
     const stamp = { pointerSeq: actor.pointerSeq, epoch: actor.epoch, velocity: actor.velocity, settled }
     yield* emit(actor, ch, previewOf(actor.memory, stamp, scene))
@@ -277,28 +286,28 @@ const reflowIn = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
     if (framed.standIn) return
     actor.kept = undefined
     if (!movesOutside(actor.framed, framed.scene, framed.part)) return
-    const startedAt = yield* Clock.currentTimeMillis
+    const startedAt = yield* dragNow(actor)
     actor.reflow = { from: actor.framed, startedAt, ticker: yield* FiberSet.run(ch.renders, ticker(ch)) }
   })
 
-/** The end of a turn: a render started where none runs, the preview where asked (or settledness changed), the status. */
+/**
+ * The end of a turn: a render started where none runs, a reflow begun or, its time up, ended, the preview where asked
+ * (or settledness changed), the status: settled once no render runs or waits.
+ */
 const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publish: boolean) =>
   Effect.gen(function*() {
     yield* schedule(actor, ch)
     yield* reflowIn(actor, ch)
-    const status: Status = actor.running === undefined && actor.reflow === undefined ? "settled" : "busy"
+    const r = actor.reflow
+    if (r !== undefined && progressOf(r, yield* dragNow(actor)) >= 1) yield* stopReflow(actor, ch)
+    const status: Status = actor.running === undefined ? "settled" : "busy"
     if (publish || actor.latest.settled !== (status === "settled")) yield* show(actor, ch, status === "settled")
     yield* writeStatus(actor, ch, status)
   })
 
-/** A frame of the reflow: drawn further along, or where it goes once its time is up. */
+/** A frame of the reflow: drawn further along on the drag's time, or where it goes once that is up. */
 const ticked = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
-  Effect.gen(function*() {
-    const r = actor.reflow
-    if (r === undefined) return
-    if (progressOf(r, yield* Clock.currentTimeMillis) >= 1) yield* stopReflow(actor, ch)
-    yield* settle(actor, ch, true)
-  })
+  actor.reflow === undefined ? Effect.void : settle(actor, ch, true)
 
 /** The render running belongs to an epoch that is over: interrupted, its result discarded when it posts. */
 const abandon = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
@@ -329,6 +338,8 @@ const moved = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample:
     track(actor.ring, sample)
     actor.velocity = velocityOf(actor.ring)
     for (const p of actor.kernel.matched(sample)) step(actor.memory, toScene(actor.camera, p.at), p.t)
+    actor.sampleT = actor.memory.t
+    actor.sampleClock = yield* Clock.currentTimeMillis
     actor.pointerSeq = actor.kernel.pointerSeq(sample, actor.pointerSeq)
     yield* switchIfShown(actor, ch)
     yield* settle(actor, ch, true)

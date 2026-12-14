@@ -6,8 +6,9 @@
  * `Abort`, or a new scene that no longer draws the held part, ends the drag. That every render after a rebase draws
  * from the new scene is `bugs.test.ts`'s (p4 drew from the press's). What a rebase shows (spec 04 §3.2, law 14), on
  * the slider with a tag beside the knob that an edit moves: the scene on screen stays till the new epoch's render of
- * what is shown lands, the held part under the pointer; then the marks the edit moved ease there over 150 ms, a tick a
- * frame on the `Clock`, and the drag settles once they are there.
+ * what is shown lands, the held part under the pointer; then the marks the edit moved ease there over 150 ms of the
+ * drag's time, by the `Clock` where no sample comes (a tick a frame) and by the samples' time where the clock stands
+ * still (as m2-feel's laws drive a drag). The reflow holds nothing unsettled: the drag settles once no render runs.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -191,19 +192,18 @@ describe("Drag session: what a rebase shows", () => {
       const kept = yield* s.latest
       expect(boxes(kept)).toEqual({ knob: 145, tag: 195, settled: false })
       yield* Deferred.succeed(gate, undefined)
-      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.drawn > kept.drawn))
-      // It lands at 0 ms (the TestClock's), and the tag eases from 195 to 270 over 150 ms: 75 px, 8 px a 16 ms tick.
-      // The knob stays under the pointer throughout, and the drag settles once the tag is there.
+      yield* s.awaitSettled
+      // It lands at 0 ms (the TestClock's), no sample since, and the tag eases from 195 to 270 over 150 ms of the
+      // clock: 75 px, 8 px a 16 ms tick. The knob stays under the pointer throughout; no render runs, so it is settled.
       const eased = [boxes(yield* s.latest)]
       for (let tick = 1; tick <= 10; tick++) {
         yield* TestClock.adjust(16)
         eased.push(boxes(yield* s.latest))
       }
       expect(eased).toEqual([
-        ...Array.map(Array.range(0, 9), (tick) => ({ knob: 145, tag: 195 + 8 * tick, settled: false })),
+        ...Array.map(Array.range(0, 9), (tick) => ({ knob: 145, tag: 195 + 8 * tick, settled: true })),
         { knob: 145, tag: 270, settled: true }
       ])
-      yield* s.awaitSettled
       expect((yield* s.latest).scene).toEqual(taggedAt({ value: 150, tag: 275 }))
     }))
 

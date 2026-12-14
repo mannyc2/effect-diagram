@@ -7,6 +7,7 @@
  */
 import * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
@@ -96,6 +97,8 @@ export const makeEngine =
         origin: { state, scene },
         pointerSeq: options.pointer.seq,
         lastSeq: options.pointer.seq,
+        sampleT: memory.t,
+        sampleClock: yield* Clock.currentTimeMillis,
         ring: [],
         velocity: ZERO,
         running: undefined,

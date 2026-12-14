@@ -177,7 +177,7 @@ export interface Preview<A> {
   readonly velocity: Scene.Point
   readonly drawn: number
   readonly states: number
-  /** No render runs or waits, and no rebase's reflow is under way: the scene stays as it is till the pointer moves. */
+  /** No render runs or waits. A rebase's reflow may still be easing marks on the drag's time. */
   readonly settled: boolean
 }
 
@@ -248,7 +248,9 @@ export interface Session<S, A = S> {
    * An edit from elsewhere, mid-drag: the drag goes on from `nextState` drawn as `nextScene`, in a new epoch. One actor
    * turn reads the held state, decides and acts, so no move lands between the decision and what it decided about.
    * Unless it aborts, the scene on screen stays till the new epoch's render of what is shown lands; then the marks the
-   * edit moved (all but the held part's) ease there over 150 ms of the `Clock`, a preview a 16 ms tick.
+   * edit moved (all but the held part's) ease there over 150 ms of the drag's time: the samples' `t`, run on by the
+   * `Clock` from the newest sample on (a preview a 16 ms tick of it), so under a `TestClock` that stands still the
+   * samples' time alone.
    */
   readonly rebase: (
     nextState: S,
@@ -258,8 +260,8 @@ export interface Session<S, A = S> {
   /** The keyboard, in screen px: the nearest target in `direction` (within 45°), or a `vary` nudged by its step. */
   readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Option.Option<Scene.Point>
   /**
-   * Waits (`TxRef` + `Effect.txRetry`) until no render runs and none waits, and no rebase's reflow is under way (under
-   * a `TestClock`, a reflow ends only as the clock moves on): a test settles on it.
+   * Waits (`TxRef` + `Effect.txRetry`) until no render runs and none waits: a test settles on it. A reflow under way
+   * goes on after, as time passes.
    */
   readonly awaitSettled: Effect.Effect<void>
   /** Ends the drag on the preview's choice, checked by `apply`; composed by `chain` after a switch. */

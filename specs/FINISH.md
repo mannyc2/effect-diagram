@@ -132,7 +132,8 @@ host. `apps/cli` builds no asset layer (a config's `assets` slot supplies one), 
 
 ### M1: contracts and the first golden programs
 
-_Status 2026-12-14:_ items 2–6 done; item 1 (C2, C4) is in `v2/m1-contracts`.
+_Done 2026-12-14._ Item 1: C2 and C4 are frozen as compiled declarations (see "Contracts to freeze"); G3 and G4
+already compile against them, after small fixes to their own spec text.
 
 - `Layers` lives in `@effect-diagram/board/Layers`, re-exported as `effect-diagram/Layers`.
 - G1, G5 and G6 are golden tests. G1 and G6 pass whole; G5's spy solver is `it.fails` until M4.

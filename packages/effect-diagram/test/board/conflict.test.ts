@@ -59,4 +59,11 @@ describe("Conflict.decide, node b held", () => {
       decided([{ op: "remove", path: "/nodes/b" }])
     ]).toEqual([{ _tag: "Rebase", keep: [0, 1, 2] }, { _tag: "Abort" }, { _tag: "Abort" }])
   })
+
+  it("lists the choices again when the nodes are replaced as a whole and b is still among them", () => {
+    // The nodes written as one value, reordered, b kept: b is not deleted, but the members the spec read to list its
+    // choices were rewritten, so it lists them again with nothing shown.
+    const reordered = [{ id: "b", label: "B" }, { id: "a", label: "A" }, { id: "c", label: "C" }]
+    expect(decided([{ op: "replace", path: "/nodes", value: reordered }])).toEqual({ _tag: "Regenerate" })
+  })
 })

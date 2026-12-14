@@ -490,7 +490,7 @@ const answer = (ask: Prep.Solve): Effect.Effect<LayoutResult, LayoutError> => {
 const prepareWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare")(
   function*(self: Visual, options?: CompileOptions) {
     const node = N.nodeOf(self)
-    const look = options?.look ?? Look.standard
+    const look = options?.look ?? (yield* Look.Current)
     const metrics = yield* Text.TextMetrics
     const measure = yield* metrics.prepare(Prep.fontsOf(node, look)).pipe(
       Effect.orElseSucceed(() => Text.measureBuiltin)

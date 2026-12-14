@@ -207,10 +207,9 @@ describe("golden program 1: a standalone architecture card", () => {
       expect(svg).toMatch(/--ed-accent:#[0-9a-f]{6}/)
     }))
 
-  // Fails until M4: `Visual.prepare` draws in `options.look ?? Look.standard` and never reads `Look.Current`
-  // (scene's Visual.ts, `prepareWith`), so `Look.withOverride` around `Visual.compile` changes nothing and the accent
-  // is the standard look's #3764cd. FINISH.md M4 "prepare reads Look.Current" turns this green; flip it then.
-  it.effect.fails("the SVG's accent is the override's #2563eb", () =>
+  // `Look.withOverride` around `Visual.compile` reaches the drawing: `Visual.prepare` draws in `Look.Current` when given
+  // no look (it drew in the standard look's #3764cd before).
+  it.effect("the SVG's accent is the override's #2563eb", () =>
     Effect.gen(function*() {
       const svg = yield* renderArchitectureCard
       expect(svg).toContain("--ed-accent:#2563eb")

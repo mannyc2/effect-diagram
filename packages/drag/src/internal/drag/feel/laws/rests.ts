@@ -309,15 +309,16 @@ const enter = <S, A, R, E>(ctx: Ctx<S, A, R, E>, e: Entry<S>, short: boolean) =>
       return Option.some({ before, after: yield* settledPreview(run) })
     }))
 
-/** Whether two previews show the same match in the same epoch, with as many renders drawn. */
-const sameStamp = <A>(a: Drag.Preview<A>, b: Drag.Preview<A>): boolean =>
-  a.matchId === b.matchId && a.epoch === b.epoch && a.drawn === b.drawn
+/** Whether two previews show one blend: continuous, the same match in the same epoch, with as many renders drawn. */
+const sameBlend = <A>(a: Drag.Preview<A>, b: Drag.Preview<A>): boolean =>
+  a.continuous && b.continuous && a.matchId === b.matchId && a.epoch === b.epoch && a.drawn === b.drawn
 
 /**
  * A frame pays a third of `admitPx` at most (drag-semantics §10), so a flick never lets a landed render in whole: landed
- * just before one frame to `at` from `far` or from `near`, it is let in alike, and wherever the drag showed the same
- * just before, it settles the same there (its match, and every mark within 0.5 screen px). Guesses do not matter: what
- * a render owes, whether it puts a target off its guess, enters with no guess or fades into a blend, is paid alike.
+ * just before one frame to `at` from `far` or from `near`, a blend's new member fades in alike, whatever its guess, and
+ * wherever the drag showed the same blend just before, it settles the same there (its match, and every mark within 0.5
+ * screen px). A blend only: the engine takes a landed leaf's target at once wherever that changes nothing shown, so
+ * whether a frame still owes for it hangs on where the pointer was when it landed, which no preview says.
  */
 const paysAThird = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(entries(ctx), (e) =>
@@ -325,7 +326,7 @@ const paysAThird = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       const long = yield* enter(ctx, e, false)
       if (Option.isNone(long)) return
       const short = yield* enter(ctx, e, true)
-      if (Option.isNone(short) || !sameStamp(long.value.before, short.value.before)) return
+      if (Option.isNone(short) || !sameBlend(long.value.before, short.value.before)) return
       const [a, b] = [long.value.after, short.value.after]
       const most = mostChanged(drawnOf(a.scene), drawnOf(b.scene), ctx.zoom, ctx.diag)
       const [far, near] = [(1.5 * ctx.feel.admitPx).toFixed(2), (ctx.feel.admitPx / 3 + 1).toFixed(2)]

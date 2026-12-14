@@ -104,25 +104,25 @@ describe("the engine as m2-drag built it: a landed render shown whole (drag-sema
     }))
 })
 
-describe("the admission cap shows where a state has no guess (drag-semantics §10)", () => {
-  // The zones of `e` are known only from their renders. Shown whole once landed, as built, the uncapped engine differs
-  // from the capped one there only in how much of what a zone owes one frame pays.
-  const zonesOnly: Drag.Target<Slider, Act> = {
+describe("the admission cap shows in a blend (drag-semantics §10)", () => {
+  // A blend's members fade in as admission pays, whatever their guesses. Shown whole once landed, as built, the
+  // uncapped engine differs from the capped one on the blend of `c` only in how much of a member's fade one frame pays.
+  const blendOnly: Drag.Target<Slider, Act> = {
     ...target,
     specAt: (state, scene, part, grip) =>
-      part === "knob:e" ? target.specAt(state, scene, part, grip) : new Spec(undefined, state)
+      part === "knob:c" ? target.specAt(state, scene, part, grip) : new Spec(undefined, state)
   }
-  it.effect("flick rejects uncapped admission on the zones alone", () =>
+  it.effect("flick rejects uncapped admission on the blend alone", () =>
     Effect.gen(function*() {
       const uncapped: Kernel = { ...asBuilt, admit: (travel) => travel }
-      const [result] = yield* feelWith(driver(uncapped))(zonesOnly, cases, { laws: ["flick"] })
+      const [result] = yield* feelWith(driver(uncapped))(blendOnly, cases, { laws: ["flick"] })
       expect(result?.message).toMatch(
-        /^flick fails on case \d, part knob:e, zoom [\d.]+, seed 1: a frame paid more than a third of admitPx: /
+        /^flick fails on case \d, part knob:c, zoom [\d.]+, seed 1: a frame paid more than a third of admitPx: /
       )
     }))
   it.effect("and holds there on the capped one, having checked something", () =>
     Effect.gen(function*() {
-      const [result] = yield* feelWith(driver(asBuilt))(zonesOnly, cases, { laws: ["flick"] })
+      const [result] = yield* feelWith(driver(asBuilt))(blendOnly, cases, { laws: ["flick"] })
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
     }))

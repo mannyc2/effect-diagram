@@ -131,10 +131,8 @@ export interface Actor<S, A, R, E> {
   done: boolean
 }
 
-/** How much a new cost moves the mean; a frame; the longest a drag goes without a render landing. */
+/** How much a new cost moves the mean. */
 const EWMA_ALPHA = 0.3
-const FRAME_MS = 1000 / 60
-const PROGRESS_MS = 100
 
 const emit = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, preview: Preview<A>) =>
   Effect.gen(function*() {
@@ -179,8 +177,7 @@ const mayInterrupt = <S, A, R, E>(actor: Actor<S, A, R, E>, job: Job<S, A>, now:
   const r = actor.running
   if (r === undefined) return true
   if (!wanted(actor.memory, job) || wanted(actor.memory, r.job) || actor.ewma === undefined) return false
-  const elapsed = now - r.startedAt
-  return elapsed < actor.ewma / 2 && actor.ewma - elapsed >= FRAME_MS && now - actor.landedAt <= PROGRESS_MS
+  return actor.kernel.interrupts(now - r.startedAt, actor.ewma, now - actor.landedAt)
 }
 
 /** The model a job draws, checked; undefined where the target refuses it. */
@@ -393,7 +390,7 @@ const rebase = <S, A, R, E>(
       actor.origin = { state: cmd.state, scene: cmd.scene }
       actor.epoch++
       // The scene on screen stays till the new epoch's own comes in; a reflow under way stops where it is.
-      actor.kept = actor.framed
+      if (actor.kernel.reflow) actor.kept = actor.framed
       yield* stopReflow(actor, ch)
       yield* abandon(actor, ch)
       yield* settle(actor, ch, true)

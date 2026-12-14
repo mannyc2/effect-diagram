@@ -7,10 +7,17 @@
  * A mutant is the default record with one part replaced: `makeEngine({ ...defaultKernel, admission: (moved) => moved })`
  * pays a flick's whole travel in one sample (no admission cap); `hysteresis: false` drops every hold the match has on
  * what it shows; `pointerSeq: (_, before) => before` stamps previews with a stale sample; `varyId` keyed by the numbers
- * gives a `vary` a float match id.
+ * gives a `vary` a float match id; `reflow: false` shows a rebase's new scene at once, the marks its edit moved
+ * jumping; `interrupts: () => true` gives way to every newer render, so under steady movement none lands.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type { PointerSample } from "./dragTypes.ts"
+
+/** A frame, ms. */
+export const FRAME_MS = 1000 / 60
+
+/** The longest a drag goes without a render landing, ms, while renders cost less. */
+export const PROGRESS_MS = 100
 
 /** A session's status, as `awaitSettled` waits on it: renders running or waiting, none, or the drag over. */
 export type Status = "busy" | "settled" | "ended"
@@ -43,6 +50,17 @@ export interface Kernel {
   readonly drawFrom: (press: Scene.Scene, epoch: Scene.Scene) => Scene.Scene
   /** Whether the status is written on going from `before` to `after`: only when it changes. */
   readonly writeStatus: (before: Status, after: Status) => boolean
+  /**
+   * Whether a rebase keeps the scene on screen till the new epoch's render of what is shown lands, and then eases the
+   * marks the edit moved there (`reflow.ts`).
+   */
+  readonly reflow: boolean
+  /**
+   * Whether a render no longer wanted gives way to one that is, `elapsed` ms into the `cost` a render takes (the mean
+   * of those landed), `sinceLanding` ms after the last landed: never past half done or with under a frame left, and
+   * never once no render has landed in `PROGRESS_MS`.
+   */
+  readonly interrupts: (elapsed: number, cost: number, sinceLanding: number) => boolean
 }
 
 /** The drag every caller gets. */
@@ -53,5 +71,8 @@ export const defaultKernel: Kernel = {
   varyId: (id) => id,
   matched: (sample) => [{ at: sample.at, t: sample.t }],
   drawFrom: (_press, epoch) => epoch,
-  writeStatus: (before, after) => before !== after
+  writeStatus: (before, after) => before !== after,
+  reflow: true,
+  interrupts: (elapsed, cost, sinceLanding) =>
+    elapsed < cost / 2 && cost - elapsed >= FRAME_MS && sinceLanding <= PROGRESS_MS
 }

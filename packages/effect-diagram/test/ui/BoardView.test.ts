@@ -332,6 +332,32 @@ describe("a build (features 56, 57, 58 and 77, today's BoardUpdate:193, :360 and
       yield* t.press({ x: 1, y: 1 })
       expect(shown()).toEqual(["nodes/write", "nodes/check", "nodes/draw"])
     })))
+
+  // Spec 04 §3.3: a hidden tab pauses the view's frames (`Query.Visibility`). A browser stops a hidden tab's animation
+  // frames itself; a host that still sends them, as the test host does, must not play the build on unseen.
+  it.effect("pauses while the tab is hidden, and plays on from where it was when the tab shows again", () =>
+    run(Effect.gen(function*() {
+      const t = yield* TestBoard.make(Flowchart)(flow, {
+        width: 640,
+        plugins: [BoardView.plugins.build({ step: 100 })]
+      })
+      const nodes = () =>
+        Array.filter([...t.marks().keys()], (id) => String.startsWith(id, "nodes/") && !String.includes(id, "#"))
+      const shown = () => Array.filter(nodes(), (id) => opacity(t, id) === 1)
+      // 113 ms in: the first part shown, the second begun.
+      yield* t.frame(1)
+      yield* frames(t, 7)
+      expect([nodes(), shown()]).toEqual([["nodes/write", "nodes/check"], ["nodes/write"]])
+      const before = t.marks()
+      // 1.6 s of frames while hidden, longer than the whole build: nothing moves, and the build plays on later.
+      yield* TestHost.setVisible(false)
+      yield* frames(t, 100)
+      expect(t.marks()).toEqual(before)
+      // Shown again, 112 ms more: the second part shown too, at 225 ms of the build.
+      yield* TestHost.setVisible(true)
+      yield* frames(t, 7)
+      expect(shown()).toEqual(["nodes/write", "nodes/check"])
+    })))
 })
 
 describe("draggable markup (feature 62, today's BoardElements:361)", () => {

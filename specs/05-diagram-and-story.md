@@ -146,3 +146,18 @@ Cleanly separate D2's three inheritance rules instead of conflating them:
 - [ ] `Diagram` refactored to immutable `Pipeable` struct with `.schema`, `DrawEnv`, `Diagram.dragTarget`, `.select`, `.differ`, public `Visual` compilation, and `Mermaid.ts` `WeakMap` removed across all 33 types (meeting `allocBytesPerDraw <= 1.5x` and `customLayout` share metrics).
 - [ ] `@effect-diagram/core/Story` implemented with distinct `layer`/`scenario`/`step`/`stepAt` + `Story.SpecSchema` + `Agent` `animate`/`film` verbs.
 - [ ] All 6 `StoryLaws` suites pass; `bun run ready` passes green.
+
+### Open (found 2026-12-14)
+
+None of the four items is met yet. Each gap has a milestone in [FINISH.md](FINISH.md).
+
+- Item 1: the solver layers exist, but nothing reads `Solver.Solver` from the context. `Diagram.draw` still runs the
+  32-round serial loop (`draw.ts`), so providing ELK changes nothing. (M4)
+- Item 2: the struct, `.schema`, `.select`, `.differ` and `dragTarget` exist, and the `Mermaid` WeakMap is gone.
+  But no type draws a `Visual`: `Diagram.draw` wraps the drawn `Scene` in a stand-in prepared visual (`drawn.ts`),
+  and `Diagram.toVisual` cuts the drawn marks into `fromScene` leaves (`parts.ts`). (M4, scoped by decision D1)
+- Item 3: Story (`layer`, `scenario`, `step`, `stepAt`, `SpecSchema`) and the `animate` verb landed on 2026-12-14.
+  No `film` verb takes a story yet. A step is seeded from the previous `Scene`, not its `PreparedVisual`, and the
+  spec round trip saves a failed patch as an empty one. (M6)
+- Item 4: StoryLaws run one fixed case each, with no generator, and `diagramUsesPublicVisual` and
+  `visualFoldRoundTrip` can't fail. (M5)

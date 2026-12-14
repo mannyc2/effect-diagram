@@ -2,17 +2,35 @@
  * The laws on a pointer at rest and in flight: `still` (at rest the match holds and marks settle at a bounded speed,
  * renders landing or not), `jitter` (tremor within `jitterPx` changes nothing for a second), `nestedReflow` (resting
  * by the edges of reflowing zones, no match flips back and forth) and `flick` (in flight: no period-2 flip at a rest,
- * no `pointerSeq` going back, and no landed render shown whole in one frame).
+ * no `pointerSeq` going back, and no frame paying more than a third of `admitPx`).
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
-import { check, HZ120, HZ60, land, move, rest, type Run, type Seen, settle, summary, walk } from "../drive.ts"
-import { anchorPoints, pressAt, session, unheld } from "../look.ts"
+import {
+  check,
+  HZ120,
+  HZ60,
+  land,
+  landWhere,
+  move,
+  rest,
+  type Run,
+  type Seen,
+  settle,
+  settledPreview,
+  summary,
+  walk
+} from "../drive.ts"
+import type { Job } from "../gate.ts"
+import { type Anchor, anchorPoints, pressAt, screenAnchors, session } from "../look.ts"
 import { around, flick as flickPath, line, middleOf, shuffle, tremor } from "../paths.ts"
-import { boxMove, type Drawn, drawnOf, hyp, mostChanged, partMarks, type Point, toScreen, toward } from "../space.ts"
+import { drawnOf, hyp, mostChanged, partMarks, type Point, toScreen, toward } from "../space.ts"
+import { settleFrames } from "./continuous.ts"
 import { anyOf } from "./stamps.ts"
 
 /** Rests at `at`: `n` samples within 0.4 px of it, a held render let through every other one. */
@@ -229,88 +247,122 @@ export const nestedReflow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       for (const group of restsOf(run.seen)) yield* noPeriodTwo(ctx, group)
     }))
 
-/** Whether two previews show the same discrete state in one epoch. */
-const sameDiscrete = <A>(a: Drag.Preview<A>, b: Drag.Preview<A>): boolean =>
-  a.matchId === b.matchId && a.epoch === b.epoch && !a.continuous && !b.continuous
+/** Where a listed state's render is let in: `at`, reached in one frame from `far` or from `near`. */
+interface Entry<S> {
+  readonly state: S
+  readonly at: Point
+  readonly far: Point
+  readonly near: Point
+}
 
-/** The previews seen, cut where the discrete state shown changes: each stretch shows one. */
-const stretchesOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<ReadonlyArray<Seen<A>>> => {
-  const out: Array<ReadonlyArray<Seen<A>>> = []
-  let start = 0
-  for (let i = 1; i <= seen.length; i++) {
-    const [a, b] = [seen[i - 1], seen[i]]
-    if (a !== undefined && b !== undefined && sameDiscrete(a.preview, b.preview)) continue
-    out.push(seen.slice(start, i))
-    start = i
+/**
+ * For each listed state with an anchor (four at most, in a seeded order): `at`, on the way to the nearest other anchor
+ * where that one is `2 · stickinessPx` farther (midway, where they are closer), so what admission still owes decides
+ * between the two; and two points square off the line there, `far` at `1.5 · admitPx` and `near` at a third of
+ * `admitPx` and a px. Capped, admission pays the same for one frame from either.
+ */
+const entries = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Entry<S>> => {
+  const anchors = screenAnchors(ctx)
+  const out: Array<Entry<S>> = []
+  for (const b of shuffle(ctx.random, anchors).slice(0, 4)) {
+    let other: Anchor<S, A> | undefined
+    for (const a of anchors) {
+      const d = hyp(a.at, b.at)
+      if (d >= 1 && (other === undefined || d < hyp(other.at, b.at))) other = a
+    }
+    if (other === undefined) continue
+    const [o, d] = [other.at, hyp(other.at, b.at)]
+    const s = Math.max(0, d / 2 - ctx.feel.stickinessPx) / d
+    const at = { x: b.at.x + (o.x - b.at.x) * s, y: b.at.y + (o.y - b.at.y) * s }
+    const off = (k: number): Point => ({ x: at.x - ((b.at.y - o.y) / d) * k, y: at.y + ((b.at.x - o.x) / d) * k })
+    out.push({ state: b.listed.state, at, far: off(1.5 * ctx.feel.admitPx), near: off(ctx.feel.admitPx / 3 + 1) })
   }
   return out
 }
 
-/** One mark through a stretch: no step over a third of its whole move (and half a px), once it has come to rest. */
-const settlesSlowly = <S, A, R, E>(
-  ctx: Ctx<S, A, R, E>,
-  id: string,
-  marks: ReadonlyArray<ReadonlyMap<string, Drawn>>,
-  rested: boolean
-) =>
-  Effect.gen(function*() {
-    const [begin, end] = [marks[0]?.get(id), marks[marks.length - 1]?.get(id)]
-    if (!rested || begin === undefined || end === undefined) return
-    const total = boxMove(begin.box, end.box) * ctx.zoom
-    if (total <= 1) return
-    for (let k = 1; k < marks.length; k++) {
-      const [p, q] = [marks[k - 1]?.get(id), marks[k]?.get(id)]
-      if (p === undefined || q === undefined) continue
-      const step = boxMove(p.box, q.box) * ctx.zoom
-      yield* check(
-        step <= total / 3 + 0.5,
-        `mark ${id} popped ${step.toFixed(2)} of its ${total.toFixed(2)} px in one frame`
-      )
-    }
-    ctx.tally.checked += 1
-  })
+/** What one entry showed: just before the entering render landed, and settled after the frame. */
+interface Entered<A> {
+  readonly before: Drag.Preview<A>
+  readonly after: Drag.Preview<A>
+}
 
 /**
- * No pop: in a stretch showing one discrete state, a mark not of the held part that has come to rest (still between the
- * stretch's last two samples, where a fade still running would move it by time) got there over three frames at least,
- * no step over a third of its move: admission pays a third of `admitPx` at most a frame.
+ * One entry: the drag led to `far`, every render let through but the entering state's, and `2 · admitMs` at rest so
+ * each is admitted; with `short`, on to `near` likewise. Then the entering render lands, one frame takes the pointer to
+ * `at`, and the drag settles there. None where the entering render is not held at the gate by then.
  */
-const noPop = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
-  Effect.gen(function*() {
-    for (const stretch of stretchesOf(run.seen)) {
-      const moves = Array.filter(stretch, (s) => s.why === "move")
-      const [p, q] = [moves[moves.length - 2], moves[moves.length - 1]]
-      if (stretch.length < 3 || p === undefined || q === undefined) continue
-      const marks = Array.map(stretch, (s) => unheld(ctx, s.preview))
-      const [before, after] = [unheld(ctx, p.preview), unheld(ctx, q.preview)]
-      for (const [id, end] of after) {
-        const prior = before.get(id)
-        yield* settlesSlowly(ctx, id, marks, prior !== undefined && boxMove(prior.box, end.box) * ctx.zoom <= 0.01)
-      }
-    }
-  })
-
-/**
- * `flick`: under flicks of 20 to 120 px a frame with reversals of 120° or more, `pointerSeq` never goes back, no match
- * flips back and forth at a rest, and no landed render shows whole in one frame (a settling mark not of the held part
- * moves at most a third of its way in a step).
- */
-export const flick = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
+const enter = <S, A, R, E>(ctx: Ctx<S, A, R, E>, e: Entry<S>, short: boolean) =>
   session(ctx, {}, (run) =>
     Effect.gen(function*() {
-      const press = pressAt(ctx)
-      const area = around([press, ...anchorPoints(ctx)], 60)
-      for (const frame of flickPath(ctx.random, press, area, 40)) {
-        yield* move(run, frame, HZ60)
-        yield* land(run, anyOf(ctx))
-        yield* rest(run, 3, HZ120)
+      const entering = (job: Job<S>) => Equal.equals(job.state, e.state)
+      for (const to of short ? [e.far, e.near] : [e.far]) {
+        yield* walk(run, line(run.sample.at, to, 6), HZ120)
+        for (let i = 0; i < 64 && (yield* landWhere(run, (job) => !entering(job))); i++) yield* move(run, to, HZ120)
+        yield* rest(run, settleFrames(ctx), HZ120)
       }
-      let before = 0
-      for (const s of run.seen) {
-        yield* check(s.preview.pointerSeq >= before, `pointerSeq went back from ${before} to ${s.preview.pointerSeq}`)
-        before = s.preview.pointerSeq
-        ctx.tally.checked += 1
-      }
-      for (const group of restsOf(run.seen)) yield* noPeriodTwo(ctx, group)
-      yield* noPop(ctx, run)
+      // The newest of its renders: one asked in an epoch since left lands for nothing.
+      const newest = Array.findLastIndex(run.gate.waiting(), entering)
+      if (Option.isNone(newest)) return Option.none<Entered<A>>()
+      const before = run.last
+      yield* land(run, () => newest.value)
+      yield* move(run, e.at, HZ60)
+      return Option.some({ before, after: yield* settledPreview(run) })
     }))
+
+/** Whether two previews show the same match in the same epoch, with as many renders drawn. */
+const sameStamp = <A>(a: Drag.Preview<A>, b: Drag.Preview<A>): boolean =>
+  a.matchId === b.matchId && a.epoch === b.epoch && a.drawn === b.drawn
+
+/**
+ * A frame pays a third of `admitPx` at most (drag-semantics §10), so a flick never lets a landed render in whole: landed
+ * just before one frame to `at` from `far` or from `near`, it is let in alike, and wherever the drag showed the same
+ * just before, it settles the same there (its match, and every mark within 0.5 screen px). Guesses do not matter: what
+ * a render owes, whether it puts a target off its guess, enters with no guess or fades into a blend, is paid alike.
+ */
+const paysAThird = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
+  Effect.forEach(entries(ctx), (e) =>
+    Effect.gen(function*() {
+      const long = yield* enter(ctx, e, false)
+      if (Option.isNone(long)) return
+      const short = yield* enter(ctx, e, true)
+      if (Option.isNone(short) || !sameStamp(long.value.before, short.value.before)) return
+      const [a, b] = [long.value.after, short.value.after]
+      const most = mostChanged(drawnOf(a.scene), drawnOf(b.scene), ctx.zoom, ctx.diag)
+      const [far, near] = [(1.5 * ctx.feel.admitPx).toFixed(2), (ctx.feel.admitPx / 3 + 1).toFixed(2)]
+      yield* check(
+        a.matchId === b.matchId && most.change <= 0.5,
+        `a frame paid more than a third of admitPx: after one of ${far} px the drag ${
+          a.matchId === b.matchId
+            ? `drew mark ${most.id} ${most.change.toFixed(2)} px off where it drew it`
+            : `showed "${a.matchId}" where it showed "${b.matchId}"`
+        } after one of ${near} px`,
+        () => ({ at: e.at, long: summary(a), short: summary(b) })
+      )
+      ctx.tally.checked += 1
+    }), { concurrency: 1, discard: true })
+
+/**
+ * `flick`: under flicks of 20 to 120 px a frame with reversals of 120° or more, `pointerSeq` never goes back and no
+ * match flips back and forth at a rest; and a frame pays a third of `admitPx` at most (`paysAThird`).
+ */
+export const flick = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
+  Effect.andThen(
+    session(ctx, {}, (run) =>
+      Effect.gen(function*() {
+        const press = pressAt(ctx)
+        const area = around([press, ...anchorPoints(ctx)], 60)
+        for (const frame of flickPath(ctx.random, press, area, 40)) {
+          yield* move(run, frame, HZ60)
+          yield* land(run, anyOf(ctx))
+          yield* rest(run, 3, HZ120)
+        }
+        let before = 0
+        for (const s of run.seen) {
+          yield* check(s.preview.pointerSeq >= before, `pointerSeq went back from ${before} to ${s.preview.pointerSeq}`)
+          before = s.preview.pointerSeq
+          ctx.tally.checked += 1
+        }
+        for (const group of restsOf(run.seen)) yield* noPeriodTwo(ctx, group)
+      })),
+    paysAThird(ctx)
+  )

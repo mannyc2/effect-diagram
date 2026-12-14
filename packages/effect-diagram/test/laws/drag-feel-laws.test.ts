@@ -4,9 +4,11 @@
  * Seed 1, as the gate runs (T1). A law that checks nothing is not ok.
  */
 import { describe, expect, it } from "@effect/vitest"
+import type * as Drag from "effect-diagram/Drag"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { driver } from "../feel/engine.ts"
@@ -42,6 +44,46 @@ describe("each law rejects the broken engines aimed at it", () => {
         }))
     }
   }
+})
+
+describe("a law that compares a scene with what it shows reads settled previews only", () => {
+  // drag-semantics §5: until the shown state's render lands, a preview's scene is the start's, with `settled` false.
+  // This engine is the correct one answering each sample first with just such a preview, then as it would.
+  const unsettledFirst = (base: Driver): Driver => ({
+    ...base,
+    start: (target, options) =>
+      Effect.map(base.start(target, options), (session) => {
+        let answered = 0
+        const first = <A>(p: Drag.Preview<A>): Drag.Preview<A> => {
+          if (p.pointerSeq <= answered) return p
+          answered = p.pointerSeq
+          return { ...p, scene: options.scene, settled: false }
+        }
+        return { ...session, latest: Effect.map(session.latest, first) }
+      })
+  })
+  const laws = [
+    "follow",
+    "blend",
+    "small",
+    "order",
+    "chainRoundTrip",
+    "betweenExactAtVertices",
+    "betweenFarField"
+  ] as const
+  for (const law of laws) {
+    it.effect(`${law} holds there, having checked something`, () =>
+      Effect.gen(function*() {
+        const [result] = yield* feelWith(unsettledFirst(driver(correct)))(target, cases, { laws: [law] })
+        expect(result?.message).toBeUndefined()
+        expect(result?.checked).toBeGreaterThan(0)
+      }))
+  }
+  it.effect("still does not: at rest the start's scene and the drawn one take turns", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(unsettledFirst(driver(correct)))(target, cases, { laws: ["still"] })
+      expect(result?.message).toMatch(/^still fails on case \d, part knob:[a-e], zoom [\d.]+, seed 1: mark /)
+    }))
 })
 
 describe("no vacuous pass", () => {

@@ -210,8 +210,22 @@ _In progress, led from gpu since 2026-12-14._
     - a chain that never goes on from a state that draws no held part (it used to livelock);
     - law 14(c): a reflow pairs marks by part.
 
-    The slider and flowchart feel lists are empty. G3 has one entry, `rebase`, waiting on `Visual` numbering marks
-    from their `withId`.
+    Its third round:
+    - `Visual` numbers each mark under the id above it, so a reorder no longer hands one card's ids to the next;
+    - `VisualLaws.idsOnce`: no id names two marks or two groups;
+    - a continuous drag back at its start lands nothing.
+
+    Every feel list is empty, the slider's, the flowchart's and G3's.
+  - **M2's G3 check is met** (757ee0ac). `g3.stage.test.ts` has FINISH.md's two hand-worked assertions, b to column
+    2's slot 1 and a release past 56 px. `g3.feel.test.ts` asserts 14 of the 18 laws with no `it.fails`; the four
+    continuous laws report that they checked nothing.
+  - `v2/m2-view`: `effect-diagram/BoardView`. `make` reads the board through its public `ViewAdapter` alone, through
+    one `UiAtom` family. The six plugins (`zoomHud`, `minimap`, `snapGuides`, `build`, `cards`, `copy`) are values a
+    page loads one by one. It also fixed the board's camera, which ignored its `CameraOptions`, and a build that kept
+    playing in a hidden tab, and added `viewAdapterProxyLaw`. v1's view and its closed `BoardFeature` union are gone.
+  - **M2's type check is met** (a101805d): `test/types/drag-board.type.test.ts` passes against the real `Drag`,
+    `Board`, `Stage`, `BoardView` and `Diagram`, with only its imports switched. C4 records what M2 added for the view,
+    and `boardView-contract.type.test.ts` holds BoardView to it.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,

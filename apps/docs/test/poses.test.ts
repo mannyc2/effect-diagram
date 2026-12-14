@@ -64,13 +64,14 @@ const bodyBox = (s: State): Scene.Box => Scene.bounds(Array.filter(Shapes.marksO
 layer(Text.layerBuiltin)((it) => {
   it.effect("takes the pose a reader left on its board, from the board's model through home, and holds it", () =>
     Effect.scoped(Effect.gen(function*() {
-      // A reader poses it on its board: the head pulled up into tall, then the chin pulled toward the smile.
+      // A reader poses it on its board: the head pulled up into tall, then the chin pulled 16 px toward the smile (8 px
+      // moves no mark of the face half a px, which lands nothing).
       const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
       const head = boxOf((yield* SubscriptionRef.get(recorded.board.state)).scene, Posing.parts.body)
       const top = { x: head.x + head.width / 2, y: head.y + 4 }
       yield* drag(recorded, top, { x: top.x, y: top.y - 40 })
       const chin = centre(boxOf((yield* SubscriptionRef.get(recorded.board.state)).scene, Posing.parts.face))
-      yield* drag(recorded, chin, { x: chin.x, y: chin.y + 8 })
+      yield* drag(recorded, chin, { x: chin.x, y: chin.y + 16 })
       const left = (yield* SubscriptionRef.get(recorded.board.state)).model
       // The page's character starts from home, asking the board on its page for its model.
       const board = island(left)

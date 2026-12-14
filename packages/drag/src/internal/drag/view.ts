@@ -91,12 +91,6 @@ export const fromStart = <M, A>(m: Memory<M, A>, own: Choice<A> | undefined): Ch
   return { ...own, key: Array.join([...m.beforeKeys, own.key], ">"), action }
 }
 
-/** What a drop on the shown state does, `onDrop`'s maps applied, the start a switch moved folded in. */
-export const choiceOf = <M, A>(m: Memory<M, A>): Choice<A> | undefined => {
-  const base = landsOn(m.shown.active)
-  return fromStart(m, base === undefined ? undefined : Array.reduce(m.shown.onDrop, base, (c, f) => f(c, m.model)))
-}
-
 /** The match's own id: the shown leaf's key, a vary's or a between's own id, never their numbers or weights. */
 const ownId = <M, A>(m: Memory<M, A>, a: Active<M, A>): string | undefined => {
   switch (a._tag) {
@@ -220,7 +214,10 @@ export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   }
 }
 
-/** Half a screen px: a landing that moves no mark this far is shown at once (`landsUnseen`). */
+/**
+ * Half a screen px: a landing that moves no mark this far is shown at once (`landsUnseen`), and a continuous state drawn
+ * this near the start's scene lands nothing of its own (`choiceOf`).
+ */
 const UNSEEN_PX = 0.5
 
 /** How far a box moved: the most any of its edges did. */
@@ -254,6 +251,35 @@ const changesUnder = (a: Scene.Scene, b: Scene.Scene, zoom: number, px: number):
     if (change >= px) return false
   }
   return Array.every(Array.fromIterable(was.values()), (old) => old.opacity * diag < px)
+}
+
+/** A vary's render at its newest numbers, once it has landed. */
+const varyLanded = <A>(v: VaryMemory<A>): Scene.Scene | undefined => (v.sceneParams === v.params ? v.scene : undefined)
+
+/**
+ * The render of the state a drop on a continuous match lands on, once it has landed: a vary's at its newest numbers, a
+ * blend's by its join at its newest state, else its heaviest member's own. None for a discrete match.
+ */
+const landedOf = <M, A>(a: Active<M, A>): Scene.Scene | undefined => {
+  if (a._tag === "Vary") return varyLanded(a.vary)
+  if (a._tag !== "Blended") return undefined
+  const b = a.blend
+  if (b?.choice !== undefined) return b.sceneChoice === b.choice ? b.scene : undefined
+  const h = a.heaviest
+  return h === undefined ? undefined : h._tag === "Leaf" ? leafScene(h.leaf) : varyLanded(h.vary)
+}
+
+/**
+ * What a drop on the shown state does, `onDrop`'s maps applied, the start a switch moved folded in. A continuous
+ * match whose state is drawn back within half a screen px of the start's scene (the current start's: a switch's, a
+ * rebase's) lands nothing of its own: a solver comes back only as near as it converges, and a drag out and back is no
+ * edit. Only a landed render is read: till the newest numbers are drawn, a drop lands them.
+ */
+export const choiceOf = <M, A>(m: Memory<M, A>): Choice<A> | undefined => {
+  const landed = landedOf(m.shown.active)
+  const back = landed !== undefined && changesUnder(m.scene, landed, 1 / m.feel.scale, UNSEEN_PX)
+  const base = back ? undefined : landsOn(m.shown.active)
+  return fromStart(m, base === undefined ? undefined : Array.reduce(m.shown.onDrop, base, (c, f) => f(c, m.model)))
 }
 
 /**

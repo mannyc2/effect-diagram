@@ -164,7 +164,10 @@ export interface Preview<A> {
   readonly epoch: number
   /** The shown state's key, `""` at the start. A vary's is the vary's own, never its numbers. */
   readonly matchId: string
-  /** What a drop now lands on; `None` at the start, where a drop puts the part back. */
+  /**
+   * What a drop now lands on; `None` at the start, where a drop puts the part back, and where a continuous state is
+   * drawn back within half a screen px of the start's scene (a drag out and back is no edit).
+   */
   readonly choice: Option.Option<A>
   /** The state the scene stands for, before `onDrop`'s maps (a branch transition plays its changes). */
   readonly shown: Option.Option<A>

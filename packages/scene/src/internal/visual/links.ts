@@ -168,7 +168,8 @@ const connector = <S extends Sink>(
   const pts = cutEnds(band(r, b0, b1), node.from, node.to, node.options, lookup)
   const curved = r.kind === "curved"
   const outline = outlineOf(pts, curved)
-  const own = o.paints?.get(l.id)
+  // By its id, else by the id it was given: one given twice is drawn apart (`c#2`), and a paint for `c` finds both.
+  const own = o.paints?.get(l.id) ?? (l.ownId === undefined ? undefined : o.paints?.get(l.ownId))
   const base = paintOf(node.options, { stroke: "edge", strokeWidth: look.metrics.stroke.edge })
   const paint = own === undefined ? base : { ...base, ...own }
   const g = group === undefined ? {} : { group }

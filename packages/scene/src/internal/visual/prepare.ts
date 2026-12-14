@@ -58,12 +58,36 @@ const Proto = {
 export const isPrepared = (u: unknown): u is Prepared =>
   Predicate.hasProperty(u, PreparedTypeId) && u[PreparedTypeId] === PreparedTypeId && Predicate.hasProperty(u, "cache")
 
-/** Ids: each node's own (qualified) id, else its path from the root. */
-const name = (l: Laid, key: string, parent: Laid | undefined): void => {
-  l.key = key
-  l.id = l.ownId ?? key
-  l.parent = parent
-  Array.forEach(l.children, (c, i) => name(c, `${key}.${i}`, l))
+/**
+ * Ids, given once the tree is settled. A node's id is its own (`withId`, else its first name, qualified) the first time
+ * the tree gives it, else its number under its parent's id (`v.0` under the root, `card:a.1` under `card:a`): so the
+ * marks inside a node with an id keep their ids wherever it moves among the others. No id is given twice: an own id
+ * given again, and a number some node's own id spells, take the first of `#2`, `#3`, ... that nothing holds
+ * (`card:a#2`). A node's key stays its path from the root.
+ */
+const name = (root: Laid): void => {
+  const owned = new Set<string>()
+  walk(root, (l) => {
+    if (l.ownId !== undefined) owned.add(l.ownId)
+  })
+  const held = new Set<string>()
+  const again = (id: string): string => {
+    let n = 2
+    while (held.has(`${id}#${n}`) || owned.has(`${id}#${n}`)) n++
+    return `${id}#${n}`
+  }
+  const idOf = (own: string | undefined, number: string): string => {
+    if (own !== undefined) return held.has(own) ? again(own) : own
+    return held.has(number) || owned.has(number) ? again(number) : number
+  }
+  const visit = (l: Laid, key: string, number: string, parent: Laid | undefined): void => {
+    l.key = key
+    l.id = idOf(l.ownId, number)
+    l.parent = parent
+    held.add(l.id)
+    Array.forEach(l.children, (c, i) => visit(c, `${key}.${i}`, `${l.id}.${i}`, l))
+  }
+  visit(root, "v", "v", undefined)
 }
 
 const sealedAbove = (l: Laid): Laid | undefined => {
@@ -159,7 +183,7 @@ export const pass = (
   const { x1, y1 } = reach(root)
   root.width = Number.max(root.width, x1)
   root.height = Number.max(root.height, y1)
-  name(root, "v", undefined)
+  name(root)
   links(root)
   return make(root, env.look, cache)
 }

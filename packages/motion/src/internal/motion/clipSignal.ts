@@ -44,27 +44,67 @@ const shapeOf = (u: unknown): unknown => {
   return Predicate.isObject(u) ? Record.map(Record.filter(u, (_, k) => !PAINT.has(k)), shapeOf) : u
 }
 
-/**
- * Each node's paint, from its options (a text's `color` is its fill), under the id its mark is drawn with: its own id,
- * else its first name, else its place in the tree (`v`, `v.0`, `v.0.1`: a child's index under its parent's), as
- * `Visual` names the marks it draws.
- */
-const paintsOf = (tree: unknown, key = "v", out = new Map<string, { readonly [k: string]: unknown }>()) => {
-  if (!Predicate.isObject(tree)) return out
-  const names = tree["names"]
+type Node = { readonly [k: string]: unknown }
+
+/** A node's own id in a visual's tree as data: its id, else its first name. */
+const ownOf = (node: Node): string | undefined => {
+  const names = node["names"]
   const first = Array.isArray(names) ? names[0] : undefined
-  const id = Predicate.isString(tree["id"]) ? tree["id"] : Predicate.isString(first) ? first : key
-  const options = tree["options"]
-  if (Predicate.isObject(options)) {
-    const paint = Record.mapKeys(
-      Record.filter(options, (x, k) => PAINT.has(k) && x !== undefined),
-      (k) => (k === "color" ? "fill" : k)
-    )
-    if (!Record.isEmptyRecord(paint)) out.set(id, paint)
+  return Predicate.isString(node["id"]) ? node["id"] : Predicate.isString(first) ? first : undefined
+}
+
+/** A node's children in a visual's tree as data. */
+const childrenOf = (node: Node): ReadonlyArray<unknown> => {
+  const children = node["children"]
+  return Array.isArray(children) ? children : Predicate.isObject(node["child"]) ? [node["child"]] : []
+}
+
+/** The own ids a visual's tree as data gives, at any depth. */
+const ownIds = (tree: unknown, out = new Set<string>()): Set<string> => {
+  if (!Predicate.isObject(tree)) return out
+  const own = ownOf(tree)
+  if (own !== undefined) out.add(own)
+  for (const c of childrenOf(tree)) ownIds(c, out)
+  return out
+}
+
+/** A node's paint from its options, a text's `color` its fill: none when they paint nothing. */
+const paintOf = (node: Node): Node | undefined => {
+  const options = node["options"]
+  if (!Predicate.isObject(options)) return undefined
+  const paint = Record.mapKeys(
+    Record.filter(options, (x, k) => PAINT.has(k) && x !== undefined),
+    (k) => (k === "color" ? "fill" : k)
+  )
+  return Record.isEmptyRecord(paint) ? undefined : paint
+}
+
+/**
+ * Each node's paint under the id its mark is drawn with, as `Visual` names the marks it draws (its prepare.ts's
+ * `name`): its own id, else its first name, the first time the tree gives it, else its number under its parent's id
+ * (`v`, `v.0`, `card.1`); an own id given again, and a number an own id spells, take the first `#2`, `#3`, ... that
+ * nothing holds.
+ */
+const paintsOf = (tree: unknown): ReadonlyMap<string, Node> => {
+  const [owned, held, out] = [ownIds(tree), new Set<string>(), new Map<string, Node>()]
+  const again = (id: string): string => {
+    let n = 2
+    while (held.has(`${id}#${n}`) || owned.has(`${id}#${n}`)) n++
+    return `${id}#${n}`
   }
-  const children = tree["children"]
-  if (Array.isArray(children)) Array.forEach(children, (c, i) => paintsOf(c, `${key}.${i}`, out))
-  else if (Predicate.isObject(tree["child"])) paintsOf(tree["child"], `${key}.0`, out)
+  const idOf = (own: string | undefined, number: string): string => {
+    if (own !== undefined) return held.has(own) ? again(own) : own
+    return held.has(number) || owned.has(number) ? again(number) : number
+  }
+  const visit = (node: unknown, number: string): void => {
+    if (!Predicate.isObject(node)) return
+    const id = idOf(ownOf(node), number)
+    held.add(id)
+    const paint = paintOf(node)
+    if (paint !== undefined) out.set(id, paint)
+    Array.forEach(childrenOf(node), (c, i) => visit(c, `${id}.${i}`))
+  }
+  visit(tree, "v")
   return out
 }
 

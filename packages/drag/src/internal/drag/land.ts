@@ -152,7 +152,7 @@ export const next = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job
 /** A blend's render landed: it is shown from now on, till a newer one lands. */
 export const landBlend = <A>(b: BlendMemory<A>, choice: Choice<A>, scene: Scene.Scene | undefined): void => {
   if (b.wanted === choice) b.wanted = undefined
-  if (scene !== undefined) b.scene = scene
+  if (scene !== undefined) [b.scene, b.sceneChoice] = [scene, choice]
 }
 
 /** A switch, a chain and a blend by a join go on from a state's model, once it is drawn; any other lets it go. */
